@@ -61,4 +61,31 @@ One YAML value per play session (step 5's brief). Session 1 is played untuned, o
 
 | Session | Player | Value changed | From → to | Why | Log |
 |---|---|---|---|---|---|
-| 1 | owner | none (baseline) | | | |
+| 1 | owner | none (baseline) | | | `20261124T102756.jsonl` |
+| 2 | owner | client: chat echo and mouse-drag orbit (no YAML change) | | owner, after session 1 | |
+
+## Session 1 (owner, 2026-11-24, on `03c465b`)
+
+`metrics` on `20261124T102756.jsonl`: `replay MATCHES the recorded end`. 8.1 min played (the owner forgot to go on
+to 15; nothing went wrong). Overdrive 0.2 s per minute, no trips. Puddle 14 s, entered 4 times, coolant full on
+every entry. One fire lit with F; it spread once and the vendor doused it. 29 strikes, none in Overdrive. Vendor:
+warn 2, douse 2, doused 1; 5 model lines, none canned; voice p95 1.66 s, of which queueing p95 1.09 s. Budget: 96
+windows, no overrun, tick CPU max 3.1 ms, state 1.39 KB.
+
+The owner said (2026-11-24): "everything went for the most part well". Two things weren't clear in play:
+- **The heat view (H):** not sure it works. Replaying the log, every solid cell stayed at 20 C (tint 0) until
+  about tick 3,000; after the crate lit, at most 19 cells of fuel passed a 15% tint, peaking at 259 C (byte 126 of
+  the 20-500 C scale). The view draws solids only, so it shows warm fuel, not the radiant flux or the core
+  temperature that hurt the player. The data was checked by replay; the picture wasn't.
+- **Chat:** the player's own line wasn't shown, though the vendor answered it. The client never drew it.
+
+The owner asked for a mouse-drag orbit. Both client changes go in before session 2 as its one change, with no
+YAML change beside them (owner, 2026-11-24).
+
+**Players (owner, 2026-11-24):** "without a game objective I'm hesitant to show this to any users yet, I think
+they won't really be able to see the mechanics yet since they're a bit subtle". The owner plays the sessions until
+an objective exists. This departs from plan §7 (the owner and two people new to the design); the decision record
+waits for step 4 (O81). Its cost, for the verdict: question 3 of §7, reading the alley without being told, has no
+fresh player to answer it.
+
+Still to ask the owner: why Overdrive went almost unused, and §7's five questions.

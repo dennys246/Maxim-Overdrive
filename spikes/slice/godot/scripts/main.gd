@@ -3,14 +3,19 @@ extends Node3D
 ## back into the world. Server states arrive at 10 Hz; the body is drawn one tick behind, interpolated between the
 ## last two states, so it moves smoothly at the screen's frame rate (the usual "interpolation delay").
 ##
-## Controls: WASD move (relative to the camera), Shift Overdrive, F kindle, Q/E orbit the camera, H heat view.
+## Controls: WASD move (relative to the camera), Shift Overdrive, F kindle, Q/E or a held mouse drag orbit the
+## camera (the drag tilts it too), H heat view.
 ## Optional user arguments after "--": --demo walks east and kindles the crate; --capture=<png> --frames=<n> saves
 ## the frame n frames after the first state and quits (a visual check, not a golden).
 
 const TICK_S: float = 0.1
 const CAMERA_DISTANCE_M: float = 5.5
-const CAMERA_PITCH_DEG: float = 35.0
+const CAMERA_PITCH_DEG: float = 35.0  # where the tilt starts
+const PITCH_MIN_DEG: float = 10.0  # short of level, so the camera never looks along the floor
+const PITCH_MAX_DEG: float = 80.0  # short of straight down, where yaw stops meaning a direction
 const ORBIT_DEG_S: float = 90.0
+const DRAG_DEG_PER_PX: float = 0.3  # mouse drag: degrees of orbit or tilt per pixel moved
+const LINE_S: float = 6.0  # how long a spoken line stays over its speaker
 const RESEND_S: float = 0.25
 
 var _net: SliceNet = SliceNet.new()
@@ -24,6 +29,7 @@ var _pos: Vector3 = Vector3.ZERO
 var _since_state: float = 0.0
 var _have_state: bool = false
 var _orbit_deg: float = -90.0  # looking east, down the alley
+var _pitch_deg: float = CAMERA_PITCH_DEG
 var _heat_view: bool = false
 var _last_move: Dictionary = {}
 var _since_move: float = 0.0
@@ -38,6 +44,8 @@ var _vendor: MeshInstance3D = MeshInstance3D.new()
 var _vendor_label: Label3D = Label3D.new()  # a billboard label: always faces the camera, drawn in the 3-D scene
 var _vendor_state: String = ""
 var _line_left_s: float = 0.0
+var _player_label: Label3D = Label3D.new()  # what the player last said, over the body, as the vendor's line is
+var _said_left_s: float = 0.0
 var _say_box: LineEdit = LineEdit.new()
 var _typing: bool = false
 var _speed: float = 0.0
@@ -106,14 +114,10 @@ func _build_scene() -> void:
 	cloth.albedo_color = Color(0.95, 0.6, 0.2)
 	apron.material = cloth
 	_vendor.mesh = apron
-	_vendor_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_vendor_label.position = Vector3(0.0, 1.35, 0.0)
-	_vendor_label.pixel_size = 0.004
-	_vendor_label.font_size = 40
-	_vendor_label.outline_size = 10
-	_vendor_label.width = 600.0
-	_vendor_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_line_label(_vendor_label)
 	_vendor.add_child(_vendor_label)
+	_style_line_label(_player_label)
+	_body.add_child(_player_label)
 	add_child(_vendor)
 	_camera.fov = 60.0
 	add_child(_camera)
@@ -131,6 +135,17 @@ func _build_scene() -> void:
 	var _connected: int = _say_box.text_submitted.connect(_on_say)
 	layer.add_child(_say_box)
 	add_child(layer)
+
+
+## A spoken line over its speaker: a billboard label, so it always faces the camera from inside the 3-D scene.
+static func _style_line_label(label: Label3D) -> void:
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = Vector3(0.0, 1.35, 0.0)
+	label.pixel_size = 0.004
+	label.font_size = 40
+	label.outline_size = 10
+	label.width = 600.0
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func _process(delta: float) -> void:
@@ -158,14 +173,16 @@ func _on_message(message: Dictionary) -> void:
 			var text: String = message["text"]
 			var source: String = message["source"]
 			_vendor_label.text = text
-			_line_left_s = 6.0
-			var _logged: bool = _events.append("vendor (%s): %s" % [source, text])
-			if _events.size() > 4:
-				_events.remove_at(0)
+			_line_left_s = LINE_S
+			_log_event("vendor (%s): %s" % [source, text])
 		"event", "error":
-			var _added: bool = _events.append(JSON.stringify(message))
-			if _events.size() > 4:
-				_events.remove_at(0)
+			_log_event(JSON.stringify(message))
+
+
+func _log_event(text: String) -> void:
+	var _added: bool = _events.append(text)
+	if _events.size() > 4:
+		_events.remove_at(0)
 
 
 func _on_welcome(message: Dictionary) -> void:
@@ -321,8 +338,12 @@ func _pressed_once(key: Key) -> bool:
 
 
 func _on_say(text: String) -> void:
-	if not text.strip_edges().is_empty() and _net.is_connected_to_server():
-		_net.send({"type": "say", "text": text.strip_edges().left(200)})
+	var said: String = text.strip_edges().left(200)  # the server's MAX_SAY
+	if not said.is_empty() and _net.is_connected_to_server():
+		_net.send({"type": "say", "text": said})
+		_player_label.text = "you: " + said  # an echo of what was sent, drawn only: the server never sees it
+		_said_left_s = LINE_S
+		_log_event("you: " + said)
 	_say_box.clear()
 	_say_box.visible = false
 	_say_box.release_focus()
@@ -332,6 +353,8 @@ func _on_say(text: String) -> void:
 func _read_input(delta: float) -> void:
 	_line_left_s = maxf(0.0, _line_left_s - delta)
 	_vendor_label.visible = _line_left_s > 0.0
+	_said_left_s = maxf(0.0, _said_left_s - delta)
+	_player_label.visible = _said_left_s > 0.0
 	if _typing:
 		_send_move(Vector2.ZERO, false, delta)  # stand still while typing: the keys are words now
 		return
@@ -380,6 +403,17 @@ func _demo_input(_delta: float) -> Array:
 	return [Vector2(0.0, 1.0) if walked < 38 else Vector2.ZERO, kindle_now]  # forward: east at the starting orbit
 
 
+## A held mouse drag orbits and tilts the camera. Engine choice: _unhandled_input, not polling, so a click the chat
+## box takes never reaches the camera (Godot offers each event to the UI first). The camera is drawn only: the
+## move intent reads the orbit as Q/E set it, and the tilt never reaches the server.
+func _unhandled_input(event: InputEvent) -> void:
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion == null or motion.button_mask == 0:
+		return
+	_orbit_deg -= motion.relative.x * DRAG_DEG_PER_PX  # drag right, look right (as E)
+	_pitch_deg = clampf(_pitch_deg + motion.relative.y * DRAG_DEG_PER_PX, PITCH_MIN_DEG, PITCH_MAX_DEG)
+
+
 ## WASD is relative to the camera: forward is where the camera looks, flattened onto the ground.
 func _send_move(wish: Vector2, overdrive: bool, delta: float) -> void:
 	if not _net.is_connected_to_server():
@@ -402,7 +436,7 @@ func _send_move(wish: Vector2, overdrive: bool, delta: float) -> void:
 func _place_camera() -> void:
 	var target: Vector3 = _body.position + Vector3(0.0, 0.6, 0.0)
 	var yaw: float = deg_to_rad(_orbit_deg)
-	var pitch: float = deg_to_rad(CAMERA_PITCH_DEG)
+	var pitch: float = deg_to_rad(_pitch_deg)
 	# Behind the body: server -forward is (sin, -cos) in x, y, which is Godot (sin, _, cos).
 	var back: Vector3 = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	_camera.position = target + back * CAMERA_DISTANCE_M
@@ -414,7 +448,7 @@ func _hud_text() -> String:
 		"slice-0  %s  %d fps" % [_status, Engine.get_frames_per_second()],
 		"state %.1f KB/tick   speed %.2f m/s   drive work %.0f J" % [_state_kb, _speed, _work_j],
 		"burning: %s   heat view (H): %s" % [", ".join(PackedStringArray(_flames.keys())), "on" if _heat_view else "off"],
-		"WASD move   Shift Overdrive   F kindle   Space strike   Enter talk   Q/E orbit   vendor: %s" % _vendor_state,
+		"WASD move   Shift Overdrive   F kindle   Space strike   Enter talk   Q/E or drag orbit   vendor: %s" % _vendor_state,
 	])
 	lines.append_array(_fire_lines)
 	lines.append_array(_events)
