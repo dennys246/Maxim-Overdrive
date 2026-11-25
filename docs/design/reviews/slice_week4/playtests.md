@@ -177,3 +177,26 @@ is the prompt: an answer also carries the last three lines as "The player said",
 **Next (owner, 2026-11-24, agreeing to my recommendation):** no more features; record the rest as findings; answer
 §7's five questions; one more free playtest, session 4, with one readability change, the cooling made readable.
 Sessions 2, 3 and 4 are the three replays on the current rules; session 1 replays only on `a147467`.
+
+## §7's five questions (owner, 2026-11-24, after sessions 1 to 3, verbatim)
+
+1. **Heat changed where you went or fought?** "I didn't really change my behavior because of heat, but heat also
+   doesn't really affect me at the moment so I'm not suprised by that, it needs to be tangentially related to the
+   objective I think before I would change my behavior."
+2. **Fire on purpose?** "I did use fire to try and destroy the box."
+3. **Read the alley's state untold?** "I kind of read the alley's state but honestly just because I'm a coder, it
+   definitely needs to be better illuminated visually/audibly/etc. and just enable user's to percieve the state
+   rather than read if that makes sense, can be a long term thing as we develop assets."
+4. **What the vendor added:** "honestly I loved it, I loved that it remembered me and reacted to me in relation to
+   the environment, the fact it got sassy with me because of the fire is exactly the type of NPC interactions this
+   game is for."
+5. **When fun stopped:** "if I'm being honest I never anticipated having fun with this until we define an objective
+   and build out the assets, kinda thought this initial part will be the boring but important work to refine the
+   game mechanics. That being said chatting with the NPC was a ton of fun and I think this will definitely be a
+   highlight of the game, NPC interaction."
+
+**An objective idea (owner, same message), not a decision:** the player starts as a scientist or engineer who
+creates an artificial superintelligence, "kinda Maxim agent with god like powers over the simulation, because able
+to move around SEM computer components (maybe a core motherboard component things eminate from)"; the goal is to
+interact with the Maxim ASI and work with NPCs to do something with it, perhaps "a general kind of like GTA
+open-world vibe where they just go exist and are trying to learn about each other and react to each other".
