@@ -194,6 +194,7 @@ def line_numbers(lines: list[dict[str, object]]) -> dict[str, object]:
         "lines": len(lines),
         "from_model": len(lines) - len(canned),
         "canned": len(canned),
+        "replies": sum(1 for line in lines if line.get("reply") is True),  # answers to the player's words
         "canned_reasons": sorted({str(line["why_canned"]) for line in canned}),
         "latency_p95_s": _p95(latency),
         "latency_median_s": statistics.median(latency) if latency else None,
@@ -254,7 +255,8 @@ def report(m: dict[str, object]) -> str:
         f"{r['burnouts']} burnt out, {r['douses']} doused",
         f"vendor: {r['vendor_states'] or 'never left idle'}",
         f"strikes: {r['strikes']} ({r['overdrive_strikes']} in Overdrive)",
-        f"voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}; "
+        f"voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}, "
+        f"{v['replies']} answering the player; "
         f"latency p95 {v['latency_p95_s']} s, queue p95 {v['queued_p95_s']} s",
         f"budget: {b}",
     ]

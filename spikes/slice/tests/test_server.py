@@ -139,7 +139,7 @@ def test_a_change_of_the_vendors_state_sends_a_line_and_logs_it(tmp_path: Path) 
             sock.sendall(encode({"type": "say", "text": "two bowls, please"}))
             reader = FrameReader()
             sock.settimeout(10)
-            while not any(m["type"] == "npc_line" for m in got):  # until the line arrives, not until a close
+            while not any(m["type"] == "npc_line" and not m["reply"] for m in got):  # the state's line, not a close
                 data = sock.recv(65536)
                 if not data:
                     break
@@ -150,7 +150,7 @@ def test_a_change_of_the_vendors_state_sends_a_line_and_logs_it(tmp_path: Path) 
     finally:
         thread.join(timeout=30)
         server.close()
-    lines = [m for m in got if m["type"] == "npc_line"]
+    lines = [m for m in got if m["type"] == "npc_line" and not m["reply"]]
     assert lines, "a line reached the client"
     assert lines[0]["source"] == "canned"
     assert lines[0]["text"] in cfg.npc.canned[lines[0]["state"]]
@@ -289,3 +289,34 @@ def test_a_silent_connection_is_dropped_after_the_hello_deadline() -> None:
 def test_a_pacing_of_zero_is_refused() -> None:
     with pytest.raises(ValueError, match="wall_tick_s must be positive"):
         Server(Sim(config.load()), token=TOKEN, log=io.StringIO(), wall_tick_s=0.0)
+
+
+def test_the_vendor_answers_what_the_player_says_without_a_change_of_state(tmp_path: Path) -> None:
+    # Check run, 2026-11-24: three questions in a quiet alley got no answer, because the vendor spoke only when its
+    # state changed. A say is a turn of talk now; the answer is a line, logged, and the session still replays.
+    cfg = config.load()
+    log = io.StringIO()
+    log.write(META)
+    sim = Sim(cfg)
+    server = Server(sim, token=TOKEN, log=log, voice=Voice(cfg.npc.voice, cfg.npc.canned, None))
+    thread = threading.Thread(target=server.run, args=(30,), daemon=True)
+    thread.start()
+    try:
+        with socket.create_connection(("127.0.0.1", server.port)) as sock:
+            sock.sendall(_hello() + encode({"type": "say", "text": "what's going on in this alley?"}))
+            reader, got = FrameReader(), []
+            sock.settimeout(10)
+            while not any(m["type"] == "npc_line" for m in got):  # until the answer arrives, not until a close
+                data = sock.recv(65536)
+                if not data:
+                    break
+                got += list(reader.feed(data))
+    finally:
+        thread.join(timeout=30)
+        server.close()
+    (answer,) = [m for m in got if m["type"] == "npc_line"]
+    assert sim.vendor_state == "idle", "a precondition: nothing changed the vendor's state"
+    assert (answer["reply"], answer["state"], answer["text"]) == (True, "idle", cfg.npc.canned["idle"][0])
+    path = tmp_path / "session.jsonl"
+    path.write_text(log.getvalue())
+    assert check_replay(path), "an answer changes nothing the replay reads"

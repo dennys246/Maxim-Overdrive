@@ -41,6 +41,7 @@ class Line:
     latency_s: float  # from the request to the line, queue included: what the player waited
     why_canned: str | None = None
     queued_s: float = 0.0  # of which waiting behind earlier requests on the one worker
+    reply: bool = False  # an answer to the player's words, not a change of the vendor's state
 
 
 class VoiceFailed(RuntimeError):
@@ -100,10 +101,24 @@ class Voice:
     def request(self, state: str, facts: str) -> Line | None:
         """Ask for a line for ``state``. With no model it returns the canned line at once; with one, it queues the
         request and its line arrives later from ``ready``."""
+        return self._queue(state, self._prompt(state, facts), reply=False)
+
+    def answer(self, state: str, facts: str, said: str) -> Line | None:
+        """Answer what the player just said, in ``state``: a turn of talk, so the vendor replies without waiting
+        for a change of state (owner, 2026-11-24, after a check run where three questions got no answer). The words
+        are kept for later prompts too. Like ``request``, canned at once with no model, else later from ``ready``."""
+        prompt = (
+            f'{self._prompt_head(facts)}\nThe customer just said to you: "{said}".\n'
+            f"Answer them out loud in one short line (at most {self._params.max_words} words), no stage directions."
+        )
+        self.heard(said)
+        return self._queue(state, prompt, reply=True)
+
+    def _queue(self, state: str, prompt: str, *, reply: bool) -> Line | None:
         if self._pool is None or self._ask is None:
-            return self._fallback(state, 0.0, "no model configured")
+            return self._fallback(state, 0.0, "no model configured", reply=reply)
         asked = self._clock()
-        self._pending.append(self._pool.submit(self._speak, self._ask, state, self._prompt(state, facts), asked))
+        self._pending.append(self._pool.submit(self._speak, self._ask, state, prompt, asked, reply))
         return None
 
     def ready(self) -> list[Line]:
@@ -121,28 +136,31 @@ class Voice:
         if self._pool is not None:
             self._pool.shutdown(wait=False, cancel_futures=True)
 
-    def _prompt(self, state: str, facts: str) -> str:
+    def _prompt_head(self, facts: str) -> str:
         heard = " ".join(f'The player said: "{t}".' for t in self._heard)
+        return f"{self._params.persona}\nWhat is happening: {facts}. {heard}"
+
+    def _prompt(self, state: str, facts: str) -> str:
         return (
-            f"{self._params.persona}\nWhat is happening: {facts}. {heard}\n"
+            f"{self._prompt_head(facts)}\n"
             f"Say one short line out loud (at most {self._params.max_words} words), no stage directions."
         )
 
-    def _speak(self, ask: Ask, state: str, prompt: str, asked: float) -> Line:
+    def _speak(self, ask: Ask, state: str, prompt: str, asked: float, reply: bool) -> Line:
         queued = self._clock() - asked
         try:
             text = cap(ask(prompt, self._params.timeout_s), self._params.max_words)
         except VoiceFailed as exc:
-            return self._fallback(state, self._clock() - asked, str(exc), queued)
+            return self._fallback(state, self._clock() - asked, str(exc), queued, reply=reply)
         if not text:
-            return self._fallback(state, self._clock() - asked, "the model said nothing", queued)
-        return Line(text, state, "llm", self._clock() - asked, queued_s=queued)
+            return self._fallback(state, self._clock() - asked, "the model said nothing", queued, reply=reply)
+        return Line(text, state, "llm", self._clock() - asked, queued_s=queued, reply=reply)
 
-    def _fallback(self, state: str, latency_s: float, why: str, queued_s: float = 0.0) -> Line:
+    def _fallback(self, state: str, latency_s: float, why: str, queued_s: float = 0.0, *, reply: bool) -> Line:
         lines = self._canned[state]
         text = lines[self._turn[state] % len(lines)]
         self._turn[state] += 1
-        return Line(text, state, "canned", latency_s, why, queued_s)
+        return Line(text, state, "canned", latency_s, why, queued_s, reply)
 
 
 def facts(event: Mapping[str, object]) -> str:

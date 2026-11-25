@@ -17,6 +17,7 @@ import selectors
 import socket
 import threading
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
@@ -100,6 +101,7 @@ class Server:
         self.meter = Meter()
         self._voice = voice  # the vendor's lines: server side, never read by the simulation
         self._stop = threading.Event()
+        self._last_npc_event: Mapping[str, object] = {"state": "idle"}  # what the vendor last saw, for its answers
 
     # The loop ---------------------------------------------------------------------------------------------------
 
@@ -168,9 +170,17 @@ class Server:
             return
         for event in events:
             if event["what"] == "npc":
+                self._last_npc_event = event
                 line = self._voice.request(str(event["state"]), facts(event))
                 if line is not None:
                     self._send_line(line)
+
+    def _answer(self, said: str) -> None:
+        """A turn of talk: the vendor answers in the state it is in, told what it last saw happen."""
+        assert self._voice is not None
+        line = self._voice.answer(self.sim.vendor_state, facts(self._last_npc_event), said)
+        if line is not None:
+            self._send_line(line)
 
     def _deliver_lines(self) -> None:
         if self._voice is not None:
@@ -187,6 +197,7 @@ class Server:
             "latency_s": line.latency_s,
             "queued_s": line.queued_s,
             "why_canned": line.why_canned,
+            "reply": line.reply,
         }
         self._log_line({"line": message, "tick": self.sim.tick})
         if self._client is not None and self._client.authed:
@@ -247,7 +258,7 @@ class Server:
             self._send(encode({"type": "error", "code": exc.code, "detail": exc.detail}))
             return
         if isinstance(intent, Say) and self._voice is not None:
-            self._voice.heard(intent.text)  # words reach the voice; the simulation ignores them
+            self._answer(intent.text)  # words reach the voice; the simulation ignores them
         self._pending.append((intent, message))
 
     def _hello(self, message: dict[str, object]) -> None:

@@ -81,13 +81,14 @@ def test_events_are_counted_by_kind() -> None:
 def test_voice_and_budget_numbers_from_the_log() -> None:
     lines = [
         {"source": "llm", "latency_s": 0.2, "queued_s": 0.0, "why_canned": None},
-        {"source": "llm", "latency_s": 1.0, "queued_s": 0.8, "why_canned": None},
+        {"source": "llm", "latency_s": 1.0, "queued_s": 0.8, "why_canned": None, "reply": True},
         {"source": "canned", "latency_s": 2.5, "queued_s": 0.0, "why_canned": "TimeoutError: timed out"},
     ]
     v = line_numbers(lines)
     assert (v["lines"], v["from_model"], v["canned"]) == (3, 2, 1)
     assert v["canned_reasons"] == ["TimeoutError: timed out"]
     assert v["latency_p95_s"] == 2.5
+    assert v["replies"] == 1  # a log from before replies has no "reply" key and counts none
     stats = [
         {"ticks": 50, "overruns": 5, "tick_cpu_ms_mean": 10.0, "tick_cpu_ms_max": 20.0, "state_kb_mean": 1.0},
         {"ticks": 50, "overruns": 0, "tick_cpu_ms_mean": 20.0, "tick_cpu_ms_max": 30.0, "state_kb_mean": 2.0},

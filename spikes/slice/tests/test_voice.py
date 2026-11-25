@@ -200,3 +200,37 @@ def test_a_lines_latency_includes_its_time_in_the_queue() -> None:
     assert second.queued_s == 5.0
     assert second.latency_s == 5.0
     assert first.latency_s == 5.0
+
+
+def test_an_answer_carries_what_was_just_said_and_is_marked_a_reply() -> None:
+    prompts: list[str] = []
+    voice = Voice(NPC.voice, NPC.canned, lambda prompt, timeout: (prompts.append(prompt), "Noodles, two creds.")[1])
+    assert voice.answer("idle", "it is quiet", "what's going on in this alley?") is None  # queued, not dropped
+    (line,) = _wait(voice)
+    voice.request("idle", "it is quiet")  # a later bark still hears it
+    _wait(voice)
+    voice.close()
+    assert (line.source, line.reply, line.state) == ("llm", True, "idle")
+    assert 'The customer just said to you: "what\'s going on in this alley?".' in prompts[0]
+    assert "Answer them" in prompts[0]
+    assert 'The player said: "what\'s going on in this alley?".' in prompts[1]
+
+
+def test_without_a_model_an_answer_is_canned_at_once_and_a_bark_is_not_a_reply() -> None:
+    voice = Voice(NPC.voice, NPC.canned, None)
+    answer, bark = voice.answer("warn", "the crate is burning", "help?"), voice.request("warn", "x")
+    assert answer is not None
+    assert bark is not None
+    assert (answer.source, answer.reply, answer.text) == ("canned", True, NPC.canned["warn"][0])
+    assert bark.reply is False
+
+
+def test_a_failed_answer_falls_back_and_stays_a_reply() -> None:
+    def broken(prompt: str, timeout: float) -> str:
+        raise VoiceFailed("TimeoutError: timed out")
+
+    voice = Voice(NPC.voice, NPC.canned, broken)
+    voice.answer("idle", "quiet", "hello?")
+    (line,) = _wait(voice)
+    voice.close()
+    assert (line.source, line.reply, line.why_canned) == ("canned", True, "TimeoutError: timed out")

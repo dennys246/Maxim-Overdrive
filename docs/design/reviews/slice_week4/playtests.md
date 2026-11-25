@@ -62,7 +62,8 @@ One YAML value per play session (step 5's brief). Session 1 is played untuned, o
 | Session | Player | Value changed | From → to | Why | Log |
 |---|---|---|---|---|---|
 | 1 | owner | none (baseline) | | | `20261124T102756.jsonl` |
-| 2 | owner | client: chat echo and mouse-drag orbit; sim: Overdrive on while held, moving or not (no YAML change) | | owner, after session 1 | |
+| 2 | owner | client: chat echo and mouse-drag orbit; sim: Overdrive on while held, moving or not (no YAML change) | | owner, after session 1 | `20261124T211433.jsonl` |
+| 3 | owner | server: the vendor answers a `say` at once, in its current state (no YAML change, no sim change) | | owner, after the check run | |
 
 ## Session 1 (owner, 2026-11-24, on `03c465b`)
 
@@ -133,3 +134,9 @@ Overdrive while standing included.
   toggle) until the crate lit near the end; peak 155 C on 7 cells, byte 71, a 24% blend toward orange on a crate
   already glowing. The view shows only solids' temperature, as hue only; the core and the radiant flux that trip the
   player aren't in it.
+
+**Chat fix (owner, 2026-11-24, "go ahead and fix the chat first"):** a `say` now asks the voice for an answer at
+once, through the same worker, timeout and canned fallback as the barks, in the vendor's current state and told
+the last thing it saw. A line carries `reply`, and `metrics` counts the answers. The simulation is untouched, so
+every earlier log still replays (session 2 and the check run checked: MATCHES). Not bounded: a player who types
+faster than the model answers queues lines behind one worker, which shows as queueing in the voice numbers.
