@@ -101,3 +101,35 @@ replay: the committed fixture was rebuilt on purpose, and session 1's log replay
 where it reported MATCHES.
 
 Still to ask the owner: §7's five questions.
+
+## Session 2 (owner, 2026-11-24, on `0e0febb`)
+
+`metrics` on `20261124T211433.jsonl`: `replay MATCHES the recorded end`. 7.8 min played. Overdrive 13.1 s per
+minute (session 1: 0.2); 1 trip, 216 s tripped, 46% of the session. Puddle never entered. Four fires lit with F
+(7 refused), one doused. 7 strikes, all in Overdrive. Vendor: warn 3, flee 2, douse 1, doused 1; 8 model lines,
+none canned; voice p95 0.41 s, queueing p95 0.17 s. Budget: 93 windows, no overrun, tick CPU max 6.5 ms.
+
+The trip held while the core stayed at or above `trip_c`, then `trip_s` more; in still air the node's time
+constant is C / hA = 1,500 / 4.5 = 333 s, and only the puddle cools fast.
+
+**Two servers ran.** Mine started at 21:12; a second, from the same command in the walkthrough I gave, started at
+21:14 and overwrote the server log, pid file and run file, so the client joined it. My walkthrough listed the
+command without saying it had already run. My server's log, `20261124T211214.jsonl`, had no player and is not a
+playtest. **SIGINT did not stop** the background server (sent twice, ignored); SIGTERM stopped it in 1 s with its
+end digest. Cause not found; servers are stopped with SIGTERM from here.
+
+## Check run (owner, 2026-11-24, on `0e0febb`, directed, not a playtest)
+
+`20261124T212542.jsonl`: `replay MATCHES the recorded end`. A checklist I gave, so its numbers are steered and
+don't count toward the three playtests. The owner: "overall most worked great", the echo, the drag orbit and
+Overdrive while standing included.
+
+- **Chat:** "when I send a message now the vendor doesn't seem to respond", though it reacted to the fire. The log
+  has all three lines (ticks 15,922 to 17,316) and no line after them until the fire's, at 18,970. As built (plan
+  §3.5): a `say` only enters the next prompt, and the vendor speaks only when its state changes, so a player in a
+  quiet alley gets no answer. In session 1 a state change 53 s after "What are you doing?" carried "what's your
+  job?", which read as a reply.
+- **Heat view:** "I really don't feel like I'm seeing it". The replay: every solid at 20 C (byte 0, no change on
+  toggle) until the crate lit near the end; peak 155 C on 7 cells, byte 71, a 24% blend toward orange on a crate
+  already glowing. The view shows only solids' temperature, as hue only; the core and the radiant flux that trip the
+  player aren't in it.
