@@ -1,101 +1,109 @@
-# Recognizing a person across encounters: a proposal that rides on the EC (DRAFT)
+# Recognizing a person across encounters: questions to the fabric plan's emergent identity (DRAFT)
 
 **Overdrive id:** OD-C16 (`docs/roadmap.md`, Phase 3, tier C), the perception half of OD-C15 (Maxim #1807, Q1).
-**Venue:** one Maxim issue proposing a sub-plan. If Maxim's owner takes it, it becomes a plan with Maxim's three-lens
-plan review, and each PR gets a three-lens code review (Maxim `CONTRIBUTING.md`). Any experiment it needs has its own
-pre-registration on Maxim's side; game runs never go on Maxim's ledger. **Maxim tree read:** `origin/main` `0f50fdc9`
-(2026-11-25). Re-check against a fresh fetch before filing.
+**Venue:** questions to `deferred/cross_modal_perception_fabric.md` §B ("Emergent identity"), filed as one Maxim
+issue. The plan already designs identity as an EC cluster, and it revives on a recorded trigger (`DECISIONS.md` G4:
+GL3's registry and provenance stage ships AND a 1.4 rung needs cross-modal binding). Overdrive's search rule makes an
+ask that a plan covers a question to that plan, so this is not a new sub-plan. Game runs never go on Maxim's ledger.
+**Maxim tree read:** `origin/main` `0dd412e4` (2026-11-25). Re-check against a fresh fetch before filing. Review:
+`docs/design/reviews/person_reid/`.
 
-## 1. The gap, in one scenario
+## 1. The need, in one scenario
 
 A vendor NPC watches a player put out the fire beside its stall. The player walks round a corner and comes back a
-minute later. The vendor should be able to tell that this is the same person, from what it perceives, and not because
-the world handed it an id. Without that, any value the vendor learns about "this person" (#1807) is either class
-grain (every person shares it) or lost when the track is lost. Recognition comes before valuation: an NPC can't value
-someone it can't recognize.
+minute later. The vendor should be able to tell that this is the same person, from what it perceives, not because the
+world handed it an id. Without that, any value it learns about "this person" (#1807) is either class grain (every
+person shares it) or lost when the track is lost. Recognition comes before valuation.
 
-## 2. What Maxim has (searched)
+## 2. What Maxim has and plans (searched)
 
-Searched at `0f50fdc9`, in `docs/plans/` (deferred and archive included), `DECISIONS.md` and `CLAUDE.md`, for
-re-identification, person identity, face recognition and embedding, known or familiar people, identity across, and
-`track_id`; in `src/maxim`, for the same terms plus `detected_people`, `find_or_create` and `pattern_complete`.
+Searched at `0dd412e4`, in `docs/plans/` (deferred and archive included), `DECISIONS.md` and `CLAUDE.md`: identity,
+emergent identity, re-identification, face, person, familiar, `track_id`, source, cast member. In `src/maxim`: the
+same terms plus `detected_people`, `find_or_create`, `pattern_complete`, `activate_substrate_node`,
+`threshold_override`, `DECLARABLE_MODALITY_TAGS`, `hivemind/identity`.
 
-1. **Tracking, within an encounter.** `models/vision/tracker.py::IoUTracker` matches detections frame to frame by
-   box overlap and retires a track after `max_age` unmatched frames. It holds no appearance, so a track that is
-   lost is gone; a person who returns gets a new `track_id`.
-2. **Per-person state, keyed by the track.** `default_network/behaviors/social.py::SocialAttention` keeps dwell and
-   habituation per `track_id` (`_person_dwell`), and so do `spatial/spatial_map.py` (`_track_index`) and
-   `agents/memory_agent.py` (`seen_tracks`). All of it dies with the track, and tracks break even within one encounter:
-   `attention/salience_map.py` works around a `track_id` that "fragments during head movement".
-3. **People in semantic memory are one concept.** `agents/memory_agent.py` builds an episode's `detected_people` from
-   each person detection's `label`, defaulting to `"person"`. `memory/concept_extractor.py` registers each as
-   `atl.find_or_create(name, "person")`, so every person maps to one ATL concept. Its docstring names the right
-   biology ("the ventral visual stream feeds object/face recognition into the ATL"), but no stage of it recognizes an
-   individual.
-4. **The SEM path names entities.** An SEM `Entity` carries `name`, and cause and percept keys read it
-   (`autonomic_layer.md` §3.4; #1807 Q1). A world that names each person uniquely hands Maxim identity as an oracle,
-   and one that names them by kind gives class grain. Either way, recognition is the world's work, not the agent's.
-5. **The match-or-new decision exists.** `similarity/ec.py::EntorhinalCortex.pattern_complete_or_separate` decides
-   "whether an input matches an existing representation or warrants a new one", by cosine-threshold clustering over
-   embedding centroids, per modality (bio-mapping FUNCTIONAL; its docstring corrects the attribution to dentate gyrus
-   and CA3).
-6. **Identity is a named trigger elsewhere.** `deferred/retrosplenial_spatial_frames.md` §4's trigger T2 is
-   "multi-vantage identity": one identity for a source seen or heard from several poses. Its open questions note
-   that T2 across sessions likely needs an anchor. `deferred/modality_resolution_and_alignment.md` adds that
-   session-relative bearings make T2 unreachable without a world anchor. Both are about one source across poses, not
-   one person across encounters.
-7. **Nothing found** keys a value or a memory to an individual person across encounters.
+1. **Emergent identity is designed.** `cross_modal_perception_fabric.md` §B: "Identity is never declared. Repeated
+   (content, foveal-content) pairs pattern-complete into a stable EC cluster; the cluster *is* the identity. No class
+   vocabulary, no labels." It fixes cardinality on purpose: "One canonical region, not N detections". The table in
+   its rev 2 notes routes vision as its own encoder, straight into the EC. The revive trigger is G4's.
+2. **Within an encounter, state is per track.** `models/vision/tracker.py::IoUTracker` matches boxes frame to frame
+   and retires a track after `max_age` unmatched frames. It holds no appearance.
+   `default_network/behaviors/social.py::SocialAttention` keeps dwell and habituation per `track_id`, and bridges
+   track fragmentation with spatial hysteresis. `attention/salience_map.py` works around a `track_id` that "fragments
+   during head movement".
+3. **Every cluster already has a concept.** `memory/atl.py::ATL.activate_substrate_node` gives each EC cluster an
+   ATL concept, and NAc keeps eligibility on it. What's missing is the edge from such a concept to a person concept. Detected people
+   reach ATL only by label (`agents/memory_agent.py` defaults it to `"person"`; `memory/concept_extractor.py`), and
+   the binding graph is inert (ATL docstring, bugs ledger D6), planned under the 1.4 grounding line.
+4. **A modality is a measured change.** `runtime/substrate_proposal.py`'s channels ("a selection-dynamics change"),
+   `embodiment/sensory_streams.py::DECLARABLE_MODALITY_TAGS`, the centroid policy that `SensorEncoderConfig` says is
+   "measured, not assumed", and per-path thresholds that `ec_merge` can't follow
+   (`deferred/modality_resolution_and_alignment.md`). `thalamic_relay.md` (GL3.B1) makes the channel list the core of
+   the Receptor registry. `retrosplenial_spatial_frames.md` §5 holds a new modality to a re-validation table.
+5. **Value widens matching.** `similarity/ec.py::EntorhinalCortex.pattern_complete_or_separate` takes
+   `threshold_override`, which NAc uses to widen the recognition radius of rewarded nodes. The text path passes it
+   and the sensor path doesn't.
+6. **Sharing.** `maxim_hivemind.md` ships EC centroids by default after identity-bearing detection, and
+   `hivemind/identity.py` detects identity from text labels; `hivemind/bundle.py` drops EC nodes whose domain is
+   `IDENTITY_DOMAIN_MARKER`.
+7. **Clusters don't expire** on the experience clock.
+8. **The SEM path names entities.** `SensorReading.entity_name`, `Entity.name` and `CauseRef.entity` all carry a
+   world-assigned name (#1807 Q1).
 
-## 3. The front-gate answer: ride on the EC, not a new mechanism
+## 3. The questions
 
-Maxim's front-gate rule (`CLAUDE.md`) asks whether this needs its own mechanism. We think it mostly doesn't:
-- **Not the tracker.** It matches by box overlap between consecutive frames, by design (its docstring: "sufficient
-  without Kalman prediction"). It holds no appearance and can't bridge a gap; extending it would turn a frame-to-frame
-  tracker into a memory.
-- **Not `SocialAttention`.** Its job is where to look: a priority and habituation over people in view. Identity
-  across encounters is memory's job, and keying its dwell table by person would make an attention behaviour own
-  long-term state.
-- **The EC already makes the decision.** Re-identification is "does this appearance match someone I've seen, or is
-  it someone new": exactly `pattern_complete_or_separate`, over an appearance modality. So the proposal is an input
-  and a key, not a mechanism:
-  1. **A person-appearance modality** into the EC. Its embedding comes from what the body senses (on camera, a face or
-     body embedding; in an SEM world, the person's perceivable features, §4). Its matches are the person clusters.
-  2. **The cluster as the individual's key.** ATL's person concept is `find_or_create` on the cluster, not on the
-     label `"person"`, and #1807's cause key can name it. That gives individual grain from perception, which #1807 Q1
-     asks for.
-  3. **The track as the binding.** While a track lives, its frames update one cluster (a track is one person); at a
-     new track, the EC decides match or new. That links item 2's per-track state to the individual without the
-     tracker holding memory.
+**Q1. Does §B's emergent identity cover a person across encounters?** §B binds a sound to what is at centre. A person
+re-met after a gap is the same decision on one modality: the foveated person's appearance pattern-completes into the
+cluster it formed last time, or separates as someone new. That is fixed cardinality, as §B chose. Overdrive doesn't
+propose per-track binding. Making frames of one track update one cluster would need a path that adds a frame to a node the
+caller chooses. The EC decides the node itself, and `register_substrate_node` replaces a centroid rather than adding
+to it. And `{modality: cluster_id}` holds one cluster per modality per tick. Is the person case in §B's scope,
+or a separate plan?
 
-**Errors are the point, and they must stay possible.** Two people who look alike will sometimes be merged and one
-person will sometimes be split (lighting, distance, a change of clothes). An NPC that never confuses people is being
-handed identity. The thresholds are learned or tuned against cited human data, never set so the test passes. Bio
-mapping, as we read it (Maxim sets the label): ANALOG. Primate face and person recognition is a familiarity
-judgement over stored appearance in ventral temporal cortex, feeding person knowledge in the anterior temporal lobe.
-Recollecting *where we met* is hippocampal and separate. A cosine-threshold match is a functional stand-in for the
-familiarity side only.
+**Q2. Does G4's trigger cover a game's need?** The trigger names a 1.4 rung needing cross-modal binding. Overdrive's
+need is single-modality identity on the SEM path, with no camera. Does it count, does it need its own trigger, or
+does it wait for the fabric as it stands?
+
+**Q3. Which route, and with what measurements?** Through the Receptor registry as a channel, or through §B's own
+encoder? Either way, item 4 applies: a measured centroid policy (a running mean drifts look-alikes together; a frozen
+first sighting can't learn a face's variability; averaged appearance supports identity, Burton et al. 2005), a
+threshold of its own pre-registered on Maxim's side, and a re-validation walk.
+
+**Q4. Should value widen recognition of a person?** By item 5, the route decides it. If the person path takes reward
+overrides, a person the NPC values absorbs look-alikes, and #1807's test can't separate learned value from wider
+matching. There is biology on both sides. It is Maxim's call, and we ask that the plan state it.
+
+**Q5. Is a person cluster identity-bearing by construction?** By item 6, a face or body centroid has no text label
+and no identity domain unless one is set, so on a camera body it could be exported to an Oasis, and in a game it would share one NPC's
+private recognition with every agent. Should a person cluster carry the identity marker from birth and never be
+shared?
+
+**Q6. A naming rule for SEM worlds.** By item 8, a world can hand identity through any of three names. Should the
+SEM contract state that a perceived person's features are the observer's own sense readings (its own body's
+`entity_name`), and that `Entity.name` and `CauseRef.entity` name kinds, never individuals?
+
+**Q7. Forgetting.** By item 7, every stranger seen once leaves a permanent cluster. Does the person case need the
+experience clock's forgetting?
 
 ## 4. What Overdrive brings, and what it won't do
 
-- **A world that can withhold identity.** Overdrive will not name a person entity uniquely to Maxim. Each body has
-  physical, perceivable features (height, build, clothing colour, voice pitch, gait speed), sensed through distance,
-  light and smoke as readings, the way every Overdrive percept is built from the world (Overdrive's rule that the
-  world produces every signal an NPC uses). Features are drawn so look-alikes exist; a test without them can't fail.
-- **A scripted baseline:** an NPC given the oracle id, beside one that must recognize, on the same replay
-  (bit-identical, Overdrive's determinism rule).
-- **What isn't built:** no Overdrive sensor perceives another body yet. That sensor is Overdrive's half of R6, built
-  on our side and reviewed there before anything is claimed. The future-bar rule then applies: if Maxim can't
-  recognize yet, the test is a strict red gate naming this item, beside a passing test that the membrane hands Maxim
-  the person's features.
-- **No workaround here.** Overdrive will not keep a person table and feed Maxim its ids.
-
-## 5. Questions for Maxim
-
-1. Does re-identification ride on the EC as §3 proposes, or does Maxim see a reason (a mechanism, a review finding)
-   that needs its own?
-2. Is item 6's T2 the same need from another side? If so, should one plan serve both, and does a person key need the
-   world anchor T2's notes expect?
-3. Which release line takes it? It has no trigger today, and #1807 Q1 makes it the precondition for any individual
-   person value.
-4. Should the SEM path's `Entity.name` gain a declared rule (identity names are kinds, never individuals), so that no
-   world hands Maxim an oracle by accident?
+- **A world that can withhold identity.** Overdrive won't name a person to Maxim in any of item 8's fields. Each body
+  has physical, perceivable features (height, build, clothing colour, voice pitch, gait), sensed through distance,
+  light and smoke, as readings of the observer's own senses. The world produces every signal an NPC uses (Overdrive's
+  standing rule). Features are drawn so that look-alikes exist, because a test without them can't fail.
+- **Continuity only as perceived.** Where an NPC follows someone frame to frame, it does so from sensed position, never
+  from a slot or name. Object files are addressed by spatiotemporal continuity (Kahneman, Treisman & Gibbs 1992), but
+  the continuity has to be perceived.
+- **One person at a time, chosen by the observer.** When several people are in view, the person whose features the
+  observer reads is the one its own attention selects from perceived positions, never a slot order the world sets
+  (`seen_0_height`, …), which would bring the oracle back under the observer's own `entity_name`.
+- **A baseline:** an NPC given the oracle id, beside one that has to recognize, on the same bit-identical replay.
+- **Errors are the point.** Two people who look alike will sometimes merge, and one person will sometimes split. An
+  NPC that never confuses people is being handed identity. The comparison data are on matching unfamiliar faces,
+  where people err often (Megreya & Burton 2006; Burton et al. 2010). Familiar-face identification is a later stage
+  (Bruce & Young 1986), with person-identity coding in the medial temporal lobe (Quian Quiroga et al. 2005).
+- **What isn't built:** no Overdrive sensor perceives another body; `src/simcore/adapters/sem/` exposes region
+  quantities only. That sensor is Overdrive's half of R6, built and reviewed on our side before anything is claimed.
+  Until Maxim can recognize, the test is a strict red gate naming this item, beside a passing test that the membrane
+  hands Maxim the features.
+- **No workaround here.** Overdrive won't keep a person table and feed Maxim its ids.
