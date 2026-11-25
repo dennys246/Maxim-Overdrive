@@ -89,7 +89,7 @@ Each entry says which half each piece of work is.
 | | |
 |---|---|
 | **Goal** | Objects bear load and fail under it, and intact objects move as physical bodies (pushed, toppled, dragged, thrown) on the authoritative server, so that an NPC can learn what holds and what falls (owner, 2026-11-22, D31, D32) |
-| **Documents** | `../roadmap.md` Phase 2; `../design/world_v2.md` §3.2 (strength) and §4 (connectivity, loose solids, settling by angle of repose); research in `../design/research/subcell_solids/`; no design document yet |
+| **Documents** | `../roadmap.md` Phase 2; `../design/world_v2.md` §3.2 (strength) and §4 (connectivity, loose solids, settling by angle of repose); research in `../design/research/subcell_solids/`; `../design/kinematics.md` (D38) for kinematic moves; no design document yet for dynamics |
 | **Contract** (to decide) | what a body is against the grid, and how it hands back to cells at rest; the formats a body adds to frames, saves and the intent log; determinism (bit-identical on one machine, the outcome class across machines and grids); what NPCs sense (weight, contact, motion) |
 | **Laws** (to choose) | load against capacity (crushing, bending, buckling), rechecked on events and as strength changes; rigid-body dynamics with contacts and friction; each with a closed-form test and a cross-grid test |
 | **Decided** | load is in (D31); moving bodies are in if they can be done honestly, and a declined cost is a valid result (D32); imagined objects meet the support rule when placed (D33); sub-cell solids that aren't fuel get a contract, designed and reviewed before code (D34); a metric threshold in data, analytic primitives, one store with fuel objects (D35) |
