@@ -1,11 +1,12 @@
-# Kinematic poses: moving regions (design, 2026-11-25, fold 1 for the delta round)
+# Kinematic poses: moving regions (design, 2026-11-25, fold 2: paper rounds closed)
 
 The owner ruled that slice 2 tests moving and toggling regions in the engine, not in spike code (`reviews/slice2/
 rulings.md` R2, on `phase1/slice2-design`). Round 1 (`reviews/kinematics/`, seven lenses) found that moves of a whole
 number of cells are exact, and that moves of part of a cell are not. The owner's rulings on that round are
 `reviews/kinematics/rulings.md` KR1–KR4: cell regions move in whole steps of 0.2 m; the door slides in slice 2 and the
 dumpster waits for objects; K1 lands after step 5b; and moves of any distance are taken up when the object store is
-available.
+available. On the delta round (`reviews/kinematics/delta1_*.md`) the owner closed the paper rounds (KR5, B33) and
+ruled that a movable region runs in a declared track (KR6).
 
 This document holds the contract: the pose, the act, what a move does to cells, its bars, its formats and the order
 in which it lands beside the sub-cell object store. Reviewed before code (`docs/code_review.md`, "Design reviews"),
@@ -54,7 +55,8 @@ this run", so it holds the resolution rule: every grid sees the same motion.
 A scene marks a named region movable with a `movable` block (§6). The region must be:
 - **one axis-aligned box**, solid, not fuel, with every face on the 0.2 m lattice (each bound a multiple of
   `STEP_UM` in µm). On the lattice the box's cells are exactly the box on every grid, so its voxelization has no
-  knife edge (B28) and a door shut flush against its frame leaves no gap on any grid;
+  knife edge (B28). A door shut flush against a frame that is also on the lattice leaves no gap on any grid; a frame
+  off the lattice can leave a slot that differs by grid, which K1 measures;
 - **at least 0.4 m thick on every axis**, so it stays cells after S1 and meets the thin-feature rule. A thinner or a
   fuel part is an object after S1 and 6.0a, and moves only from K2 (§7.2);
 - **free of carves**: no carve overlaps any pose it can take.
@@ -76,15 +78,25 @@ Scene build refuses:
   rule or repeated, more than 8 poses, more than `movable_max` movable regions in a scene, or a region larger than
   `movable_max_m3`;
 - `outside_extent`: any travel that leaves the world;
-- `space_taken`: a travel range whose swept box (§3.3, over the whole range) overlaps another solid region's
-  authored footprint. Build checks the whole range as one box, so an obstacle in the middle of the travel is caught,
-  not only at its ends.
+- `space_taken`: any solid primitive other than the region itself, named or not, whose authored shape overlaps the
+  region's track (§2.3), judged in µm. A carve may cross a track; a solid may not.
 
 Walls around a sliding door are authored as separate boxes around the opening and the pocket the door slides into,
 not as a wall with a carve: a carved wall's footprint is its bounding box, which contains the door
 (`scene._check_no_solid_overlaps`).
 
-### 2.3 The pose and where it lives
+### 2.3 The track
+
+A movable region's **track** is the box it can ever occupy: its authored box swept along its axis over the whole of
+`travel_m`, in µm, on the lattice. The track is reserved space, decided in metres, never in cells (KR6):
+- scene build refuses any other solid in it (§2.2);
+- `imagine` and `place` refuse an object or primitive that overlaps any track (`space_taken`);
+- the cells in a track are, at every grid and every tick, the region's own or air no solid region owns.
+
+So whether a path is clear never depends on how an obstacle's edge falls on the cells. A track reserves space: a
+player can't jam a door with an imagined crate. K2's review revisits that with the step (§7.2).
+
+### 2.4 The pose and where it lives
 
 **`pose_um`** is one int64 per movable region: its offset along its axis from the authored position, a multiple of
 `STEP_UM`, zero at construction. It is the region's one position state:
@@ -109,7 +121,8 @@ region table at construction, never changes, and is the scene's to save and dige
   a door opens over several acts and each act is one bounded step.
 
 Stage 1 (`intents.parse_action`) checks the shape: exactly one of the two, `steps` a whole number with
-`|steps| × 0.2 m ≤ shift_max_m`, and `to` under the region-name rule. A zero, a float, both or neither are refused at
+`|steps| × STEP_UM ≤ shift_max_um` (the limit is converted to whole µm once, at load, by
+`geometry.whole_micrometres`; no float product is compared), and `to` under the region-name rule. A zero, a float, both or neither are refused at
 stage 1 (`out_of_range`, `not_int`, `bad_shape`). All arithmetic is on integers; there is no quantization to disagree
 about.
 
@@ -121,11 +134,11 @@ Stage 2 reads the world as it stands and refuses, in this order:
 1. the target isn't a movable region (`not_movable`); `to` names no pose of it (`unknown_pose`);
 2. the actor's body is farther than reach from the region's present footprint (`out_of_reach`; reach is
    `tile_and_client.md` §2.1's);
-3. the region has already moved this tick (`busy`): at most one shift per region per tick;
-4. the new pose is outside `travel_m` (`out_of_travel`), or the step exceeds `max_step_m` (`out_of_range`);
-5. a live pilot targets the region (`pilot_live`): a torch held to a door doesn't move with it, so the door can't
-   move from under it;
-6. the swept box isn't free (`space_taken`, §3.3).
+3. the region has already moved this tick (`moved_this_tick`): at most one shift per region per tick;
+4. the new pose is outside `travel_m` (`out_of_travel`), or the step exceeds `max_step_m` (`over_max_step`);
+5. a live pilot targets the region (`pilot_on_target`): a torch held to a door doesn't move with it, so the door
+   can't move from under it;
+6. a body is in the way (`space_taken`, §3.3).
 
 Every refusal is decided before the first write, so a refusal changes nothing, and the batch that follows cannot
 refuse: an inconsistency inside it is a programming error that fails loudly, never a refusal. That keeps one actor's
@@ -133,16 +146,14 @@ bad shift from rolling back the rest of the tick.
 
 ### 3.3 The swept box
 
-The swept box is the union of the region's present box and its box after the move: one box along the axis, exact.
-It is **free** when every cell in it is one of:
-- the moving region's own cell (intact or destroyed); or
-- air whose `original_material` is air and which no solid region owns (an air region's cell, or an unnamed one).
+The swept box is the hull of the region's box before and after the move: one box along the axis, from the lowest
+face to the highest, so a gap between the two boxes is checked too. It lies inside the track, so no solid, crater or
+object can be in it (§2.3). What stage 2 checks is **bodies** (from 5b), in µm against their authored shapes, never in
+cells: a body inside the swept box, or standing on the region's top face, refuses the move. Bodies are never pushed or
+carried.
 
-It is not free if it holds a cell of any other solid region, an unnamed solid, another region's crater, an object's
-present geometry (from S1 and 6.0b), or a body (from 5b), or if it leaves the world. Bodies are never pushed or
-carried: a body inside the swept box, or standing on the region's top face, refuses the move. The check reads cells
-and bodies, not footprints, so nothing a scene leaves unnamed is moved through. There is no contact tolerance in K1:
-the check is on cells, and cells either are free or aren't.
+The cell invariant (every cell in the swept box is the region's own or air no solid owns) is asserted by the batch.
+A breach is a programming error that fails loudly, never a refusal, because the track rule makes it unreachable.
 
 ### 3.4 Its place in the vocabulary
 
@@ -154,17 +165,19 @@ the check is on cells, and cells either are free or aren't.
 - **Authority:** any actor with a body in reach may shift any movable region.
 - **Name:** `shift`, because `move` is a body's walking. A client's or the game's `use` maps to `shift` for a movable
   region: that mapping is game code.
-- **Wire:** K1 adds no client message, as `strike` had none until step 7. A client names no region
-  (`tile_and_client.md` §3.3): when `use` reaches the wire it targets a point in integer millimetres, and stage 2
-  resolves the region, as for every other act.
+- **Target:** the record names the region, as `strike`'s does. K1 adds no client message. A client names no region
+  (`tile_and_client.md` §3.3), so when `use` reaches the wire at step 7, step 7's contract states how a point becomes a
+  record; if that adds a point-targeted form, it is a new vocabulary version, not an edit of v2.
 
 ## 4. What a move does
 
 ### 4.1 A move is a permutation of the swept box
 
-The applier's stage 2 decides (§3.2) and appends one world-edit request, `Shift(region, steps)`, as the record's
-batch (`sim_core.md` §5.1: one record's apply is one batch). It takes the same path step 5a's PR 4b builds for
-`imagine`'s requests. Topology applies it:
+The applier's stage 2 decides (§3.2) and appends one input, a **shift** (region, steps), as `loads` are appended
+for a strike. Its one resolver is a new law, **`kinematics`**, which runs per record, as `damage.loads` does, so the
+next record's stage 2 sees the moved door (`sim_core.md` §5.1, "Strikes resolve on their own tick"). The law returns
+one world-edit request, `Shift(region, steps)`, in its `Changes`, as damage returns `Destroy`, and Topology applies it
+as that law's batch. The applier never touches Topology. Topology applies it:
 - Along the axis, the swept box's cells are **rotated cyclically** by the move's length in cells. The region's cells
   advance by the move, and the air cells it displaces fill, as a block in their own order, the cells it vacates.
 - **Every per-cell value moves with its cell, verbatim:** `material`, `original_material`, `integrity`,
@@ -183,7 +196,8 @@ So:
 - **No outcome is computed outside a law.** Topology moves values; the laws compute what follows from them on the
   next substep.
 
-Topology becomes a writer of `temperature`, for permutation only; §10 lists the registry revision.
+Topology becomes a writer of `temperature`, for permutation only. The registry gains the `shifts` input (appended by
+the applier, resolved by `kinematics`) and `kinematics` in the law tuple; §10 lists the revisions.
 
 ### 4.2 What the move doesn't model
 
@@ -212,7 +226,8 @@ Every bar is verification or determinism: there is no new physical law.
 | Every region's cell count is invariant under any sequence of shifts (Hypothesis) | verification | an air region losing cells |
 | Strike a door, slide it open: `region_breached` reads 1, and the crater's cells are their pre-image moved | verification | a heal |
 | The same scene and shift sequence give the same outcome and refusal sequence, and the same present footprint, at the three grids | cross-grid | a grid-dependent sweep |
-| Any obstacle (unnamed solid, another region's cell or crater, a body) placed in the swept box refuses the move and changes nothing (Hypothesis over placements) | trust boundary | a sweep on footprints |
+| Any solid primitive, named or not, overlapping a track refuses the scene, and any imagined object overlapping one is refused, at the three grids alike (Hypothesis over placements, including edges off the lattice) | trust boundary, cross-grid | a check in cells |
+| A body in the swept box refuses the move and changes nothing | trust boundary | a check that misses bodies |
 | A refused shift leaves the tick's other records applied | determinism | a refusal raised inside the batch |
 | A log with shifts replays bit-identically | determinism | `tests/test_determinism.py`'s pattern |
 | Every stage-1, stage-2, scene and save refusal path | trust boundary | a row in the gate registry (`scripts/lint_gates.py`) |
@@ -227,8 +242,8 @@ move bumps `topology_version` twice by design. Each bar is proved by deleting wh
 | Scene | version bump; the `movable` block (§2.2) and its refusals. An older scene has no movable region, and its migrated value gains no field, so its digest doesn't change | `scene.py`'s schema (`schema.py`) |
 | Action limits (`actions.yaml`) | version bump; `shift_max_m`, `movable_max`, `movable_max_m3` | `limits.py` |
 | Action vocabulary and log | v2 adds `shift {steps}` or `shift {to}`; the record holds the parameters as parsed, integers or a name | `tile_and_client.md` §3.2, `boundaries.md` §6.2–§6.3 |
-| Refusal codes | `not_movable`, `unknown_pose`, `out_of_travel` appended, each a world outcome in `subcell_solids.md` §11.3's classes; `busy`, `out_of_reach`, `out_of_range`, `pilot_live`, `space_taken` reused | `tile_and_client.md` §3.4 |
-| Tick digest | each movable region's entry in the region member carries `pose_um`; a scene with no movable region digests as before | `sim_core.md` §9 |
+| Refusal codes | stage 2, `intent_result`, logged: `not_movable`, `unknown_pose`, `out_of_travel`, `over_max_step`, `moved_this_tick`, `pilot_on_target` appended; `out_of_reach` reused with its meaning; `space_taken` gains a row (it is `place`'s today). At scene build `not_movable`, `out_of_range`, `outside_extent` and `space_taken` are scene refusals | `tile_and_client.md` §3.4 |
+| Tick digest | each movable region's entry in the region member carries `pose_um`, a signed integer (§9 gains a signed encoding); a scene with no movable region digests as before | `sim_core.md` §9 |
 | Save | `pose_um` per movable region, required when the scene has one. The loader refuses a pose that isn't a whole step, lies outside the travel, or disagrees with the saved cells | step 9's save v0 |
 | Published frame and snapshot | the frame carries each movable region's `pose_um`, so the client can draw a step as a slide. The carrier and version are the snapshot owner's, decided at K1. Until it lands, a move shows as a jump | `client_rendering.md` §4.1–§4.2 |
 
@@ -261,7 +276,7 @@ K2 needs revisions that K1 doesn't, each the owner section's to make:
 - `subcell_solids.md` §3.1 ("`pose` fixed at identity until D32") and §11.4 (the save refuses a non-identity pose)
   become "until K2"; S2's tiles and S4's statics are reviewed for identity poses;
 - `subcell_solids.md` §2.3 gains a row: between S1 and K2, a part under 0.4 m is an object and can't be movable,
-  while a 0.4 m part can. Scene build refuses `movable` on an object part, a spec fault whose text names the
+  while a 0.4 m part can. Scene build refuses `movable` on an object part (`not_movable`), with text that names the
   thickness. A strict red gate holds the row and flips at K2;
 - `subcell_solids.md` §6: an object's pose decides whether it blocks an opening, recomputed in the shift's batch;
 - `torch_pilot.md` §2: a pilot's `centre_m` on a moving object is held in the object's frame;
@@ -273,9 +288,10 @@ K2 needs revisions that K1 doesn't, each the owner section's to make:
 - **Readings keep their meaning.** A reading over a region reduces over its cells (`frames.Frame.reading`). A move
   keeps every region's cell count and carries each cell's state, so a room's mean is over the same volume, and a
   door's integrity and breach read the same after it slides.
-- **NPCs can't shift in K1.** The membrane refuses any act its modulator doesn't declare: `StructureModulator.execute`
-  checks the affordance against its declared list before `parse_action`, and K1 tests that a `shift` through
-  `execute` is refused. The refusal gate is K1's, not deferred.
+- **NPCs can't shift in K1.** From 5b an NPC acts through its per-actor body modulator and the agent adapter
+  (`tile_and_client.md` §3.2, DC-S7; `boundaries.md` §7.2), and every entry an NPC act can take refuses a kind its
+  actor's affordances don't declare, before `parse_action`. `shift` is declared for no NPC in K1. K1's test drives
+  each of those entries, `StructureModulator.execute` included, with a `shift` and sees it refused.
 - **Never perceivable** (in the class of `subcell_solids.md` §9): `pose_um`, pose names, `travel_m`, `axis` and
   `max_step_m`. A door's state reaches an NPC only through a stimulus at a receptor: seeing the opening, or heat
   through the doorway. Maxim's archetype mapping (a `mechanism_state` sensor, `activate`, `open`) is an analog we
@@ -312,6 +328,12 @@ Each is made in its owner section, in K1's branch unless marked K2 (§7.2 lists 
 - `decisions/world_model.md`: D38.
 - `torch_pilot.md` §3, `fire_solid.md` §1.3 and `imagination._within_world_rules`: present geometry.
 - `subcell_solids.md` §9: the contact and motion trigger (§8).
+- **At S1,** `subcell_solids.md` §3.1 and §4.1: a movable cell region's `region_geometry` and its `craters` are held
+  in the region's frame and posed by `pose_um`, so present geometry, statics, zone openings and mass follow the cells.
+  S1's review must carry this; without it a slid door's craters stay where it was, round 1's heal in the metric
+  layer.
+- `imagination.py` and `subcell_solids.md` §8 (`place`): refuse overlap with a track (§2.3).
+- `sim_core.md` §5: `kinematics` in the law tuple.
 - `long_term_features.md`, "Structure and motion": this design exists.
 - `roadmap.md`: K1 and K2 rows.
 - `docs/known_gaps.md`: the displaced air (§4.2), at K1.

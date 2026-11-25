@@ -15,3 +15,16 @@ sure to note in the plan when object store is available to do the alternative".
 
 The author's reading of KR1 (whole multiples of 0.2 m, one axis per region, authored on the 0.2 m lattice) and the
 fold's other choices are the author's, not the owner's, and the delta round reviews them.
+
+## Rulings on the delta round (2026-11-25)
+
+Each delta reader found a new blocker in folded text (`delta1_*.md`, `a778850`). The author proposed closing the
+paper rounds under B33 and making each movable region's travel a declared track. The owner: "Stopping paper rounds
+sounds reasonable here. Alos declared track makes sense, but this will still allow us later to do more dynamic
+movements right?" The author answered that the track is K1's rule for cell regions only: K2's objects and D32's
+dynamics decide contact on exact geometry in µm and need no track, and K2's review revisits whether tracks stay.
+
+| # | Decision | Ruling | What it changes |
+|---|---|---|---|
+| KR5 | Close the paper rounds | Yes, under B33: the contract blockers fold; mechanism findings move to K1's build checklist, each deferred by a reviewer with its step as the trigger | `fold2.md`; `plans/checklists.md`, "Kinematics, K1 and K2" |
+| KR6 | How the swept check stays grid-independent | A declared track: the region's whole travel is reserved space, judged in µm at scene build and at `imagine`/`place`; stage 2 checks only bodies, in µm | `kinematics.md` §2.3, §3.3 |
