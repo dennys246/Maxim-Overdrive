@@ -64,6 +64,7 @@ One YAML value per play session (step 5's brief). Session 1 is played untuned, o
 | 1 | owner | none (baseline) | | | `20261124T102756.jsonl` |
 | 2 | owner | client: chat echo and mouse-drag orbit; sim: Overdrive on while held, moving or not (no YAML change) | | owner, after session 1 | `20261124T211433.jsonl` |
 | 3 | owner | server: the vendor answers a `say` at once, in its current state (no YAML change, no sim change) | | owner, after the check run | `20261124T231031.jsonl` |
+| 4 | owner | client: cooling made readable (a label over the water while hot, the core's trend in words, steam while the water cools) | | owner, after session 3 | |
 
 ## Session 1 (owner, 2026-11-24, on `03c465b`)
 

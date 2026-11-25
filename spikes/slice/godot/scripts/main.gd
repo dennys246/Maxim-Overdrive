@@ -17,6 +17,9 @@ const ORBIT_DEG_S: float = 90.0
 const DRAG_DEG_PER_PX: float = 0.3  # mouse drag: degrees of orbit or tilt per pixel moved
 const LINE_S: float = 6.0  # how long a spoken line stays over its speaker
 const RESEND_S: float = 0.25
+const RATE_SMOOTHING: float = 0.3  # weight of the newest core-temperature rate: about a second of memory at 10 Hz
+const STEADY_C_S: float = 0.1  # below this the core reads "steady"
+const STEAM_C_S: float = -0.5  # cooling faster than this in the water draws steam
 
 var _net: SliceNet = SliceNet.new()
 var _voxels: SliceVoxels = SliceVoxels.new()
@@ -40,6 +43,11 @@ var _work_j: float = 0.0
 var _vitals: Label = Label.new()  # core temperature, coolant, Overdrive: words and bars, never colour alone
 var _fire_lines: PackedStringArray = PackedStringArray()
 var _puddle: MeshInstance3D = null
+var _puddle_label: Label3D = Label3D.new()  # "standing water cools you", shown while the player runs hot
+var _steam: CPUParticles3D = null  # rises from the body while the water is cooling it
+var _core_prev: float = 0.0
+var _core_tick: int = -1
+var _core_rate: float = 0.0  # C per second, from successive server states: display only
 var _vendor: MeshInstance3D = MeshInstance3D.new()
 var _vendor_label: Label3D = Label3D.new()  # a billboard label: always faces the camera, drawn in the 3-D scene
 var _vendor_state: String = ""
@@ -244,14 +252,42 @@ func _show_vitals(heat: Dictionary) -> void:
 	var tripped: bool = heat["tripped"]
 	var overdrive: bool = heat["overdrive"]
 	var in_puddle: bool = heat["in_puddle"]
+	_track_core_rate(core)
+	var hot: bool = tripped or core >= warn
 	var state: String = "TRIPPED: cooling down" if tripped else ("WARN: overheating" if core >= warn else "ok")
-	_vitals.text = "core  %5.1f C  [%s]  %s\ncoolant      [%s] %3.0f%%%s\nOverdrive %s   radiant %.1f kW/m2" % [
-		core, _bar((core - start) / (trip - start), 24), state,
+	if hot and not in_puddle:
+		state += ", standing water cools you"
+	_show_cooling(hot, in_puddle)
+	_vitals.text = "core  %5.1f C  [%s]  %s  %s\ncoolant      [%s] %3.0f%%%s\nOverdrive %s   radiant %.1f kW/m2" % [
+		core, _bar((core - start) / (trip - start), 24), _trend(), state,
 		_bar(coolant, 24), coolant * 100.0, "   (in the puddle: refilling)" if in_puddle else "",
 		"ON" if overdrive else "off", SliceNet.num(heat["flux_w_m2"]) / 1000.0,
 	]
 	# Colour adds to the words, never replaces them.
 	_vitals.modulate = Color(1.0, 0.45, 0.35) if tripped or core >= warn else Color.WHITE
+
+
+## How fast the core is changing, smoothed: the server sends the temperature, the client only differences it.
+func _track_core_rate(core: float) -> void:
+	if _core_tick >= 0 and _server_tick > _core_tick:
+		var rate: float = (core - _core_prev) / (float(_server_tick - _core_tick) * TICK_S)
+		_core_rate = lerpf(_core_rate, rate, RATE_SMOOTHING)
+	_core_prev = core
+	_core_tick = _server_tick
+
+
+## The trend in words (an arrow as well), never colour alone.
+func _trend() -> String:
+	if absf(_core_rate) < STEADY_C_S:
+		return "= steady"
+	return "%s %s %.1f C/s" % ["v" if _core_rate < 0.0 else "^", "cooling" if _core_rate < 0.0 else "heating", absf(_core_rate)]
+
+
+## Make the water's use visible: its label while the player runs hot, steam while it is cooling them.
+func _show_cooling(hot: bool, in_puddle: bool) -> void:
+	_puddle_label.visible = hot and not in_puddle
+	if _steam != null:
+		_steam.emitting = in_puddle and _core_rate < STEAM_C_S
 
 
 func _show_fires(fires: Array) -> void:
@@ -282,7 +318,44 @@ func _make_puddle(xy: Variant, floor_y: float) -> MeshInstance3D:
 	puddle.mesh = plane
 	puddle.position = SliceVoxels.to_godot((x0 + x1) / 2.0, (y0 + y1) / 2.0, 0.0) + Vector3(0.0, floor_y + 0.01, 0.0)
 	add_child(puddle)
+	_style_line_label(_puddle_label)
+	_puddle_label.position = Vector3(0.0, 0.6, 0.0)
+	_puddle_label.no_depth_test = true  # drawn over the wall beside the puddle, which hid half of it
+	_puddle_label.text = "standing water: cools your rig"
+	_puddle_label.visible = false
+	puddle.add_child(_puddle_label)
+	_steam = _make_steam()
+	_body.add_child(_steam)
 	return puddle
+
+
+## Steam: pale, rising, fading puffs. Shape and motion carry it, not colour (CPU particles, as the flames are, since
+## the Compatibility renderer the slice targets runs them everywhere).
+static func _make_steam() -> CPUParticles3D:
+	var steam: CPUParticles3D = CPUParticles3D.new()
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2(0.22, 0.22)
+	var look: StandardMaterial3D = StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.albedo_color = Color(0.9, 0.92, 0.95, 0.45)
+	quad.material = look
+	steam.mesh = quad
+	steam.amount = 40
+	steam.lifetime = 1.4
+	steam.emitting = false
+	steam.position = Vector3(0.0, 0.2, 0.0)
+	steam.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	steam.emission_sphere_radius = 0.3
+	steam.direction = Vector3.UP
+	steam.spread = 25.0
+	steam.gravity = Vector3(0.0, 0.6, 0.0)
+	steam.initial_velocity_min = 0.3
+	steam.initial_velocity_max = 0.7
+	steam.scale_amount_min = 0.8
+	steam.scale_amount_max = 2.0
+	return steam
 
 
 func _show_flames(burning: Array) -> void:
