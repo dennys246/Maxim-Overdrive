@@ -63,7 +63,7 @@ One YAML value per play session (step 5's brief). Session 1 is played untuned, o
 |---|---|---|---|---|---|
 | 1 | owner | none (baseline) | | | `20261124T102756.jsonl` |
 | 2 | owner | client: chat echo and mouse-drag orbit; sim: Overdrive on while held, moving or not (no YAML change) | | owner, after session 1 | `20261124T211433.jsonl` |
-| 3 | owner | server: the vendor answers a `say` at once, in its current state (no YAML change, no sim change) | | owner, after the check run | |
+| 3 | owner | server: the vendor answers a `say` at once, in its current state (no YAML change, no sim change) | | owner, after the check run | `20261124T231031.jsonl` |
 
 ## Session 1 (owner, 2026-11-24, on `03c465b`)
 
@@ -140,3 +140,40 @@ once, through the same worker, timeout and canned fallback as the barks, in the 
 the last thing it saw. A line carries `reply`, and `metrics` counts the answers. The simulation is untouched, so
 every earlier log still replays (session 2 and the check run checked: MATCHES). Not bounded: a player who types
 faster than the model answers queues lines behind one worker, which shows as queueing in the voice numbers.
+
+## Session 3 (owner, 2026-11-24, on `92d83af`)
+
+`metrics` on `20261124T231031.jsonl`: `replay MATCHES the recorded end`. 20.0 min, in two parts. The owner
+asked what hadn't been tested at 23:17:52, about tick 4,410, and I gave a checklist; from there it is a directed
+check. Specgen was resumed at 23:26 (tick about 9,600), so later voice numbers share the GPU.
+
+- **Free play, ticks 0 to 4,410 (7.35 min),** replayed alone: Overdrive 0.15 s per minute, no trips; puddle 9 s,
+  one entry; two fires lit, one spread, one burnt out, one doused; one strike, not in Overdrive; vendor douse 1,
+  doused 1, idle 1, warn 1 (warn held about 75 s). 12 questions, 12 answers, all from the model, p95 0.42 s,
+  queueing p95 0.06 s.
+- **Whole session:** Overdrive 8.1 s per minute; 1 trip, 10 s tripped; puddle 82 s in 3 entries; 13 strikes (7
+  in Overdrive); vendor comment 2; 23 model lines, none canned, 14 answers; p95 0.45 s; 240 windows, no overrun,
+  tick CPU max 6.2 ms.
+
+**Answers:** fast but weak. The model parrots the player ("Why'd you put out my fire? Customer, what kind of
+noodles?"), contradicts what the vendor did ("Oops, meant to warm up your noodles" of its own douse; "It's not my
+fire, not my problem"), loops on "can't put it out", and once wrote the player's line ("Customer: It's bad."). Part
+is the prompt: an answer also carries the last three lines as "The player said", so it sees each question twice.
+
+**The four checks (directed):**
+1. **Comment, first seen in any session:** at ticks 6,124 and 7,202, the player 2.5 m and 0.5 m away at a 70 C
+   core. An answer in it spoke to the heat ("Noodles cold, tech hot. 70C. ... Why so hot?"). Comment is the
+   vendor's last rule (`npc.py`): any fire within `warn_range_m` (8 m, the whole alley) makes it warn instead, so it
+   fires only with nothing burning. It flapped comment, idle, comment with the core at `warn_c`.
+2. **Trip and puddle:** tripped at 7,532 (85.0 C), in the puddle 7.9 s later, the trip over at 7,633: 10.1 s, the
+   `trip_s` floor (session 2: 216 s without the puddle). The core went 85 to 80 C in about 2 s, 43 C on leaving.
+3. **Talk during douse or flee: not testable as built.** The one douse took 3 ticks (0.3 s) to doused; no flee.
+4. **"I have to move before I can hit again" (owner):** an Overdrive strike pushes the striker back 40 N s along
+   its facing (`strike.recoil_ns`), and a strike lands only within `strike.reach_m` (1.0 m). At the edge of reach
+   the kick carries the player out of it: struck at x = 7.31 m, pushed to 7.34 m, the next seven strikes refused
+   "nothing within reach"; back at 7.32 m it landed. 7 landed and 13 refused in Overdrive, and the client shows a
+   refusal only as a raw event line.
+
+**Next (owner, 2026-11-24, agreeing to my recommendation):** no more features; record the rest as findings; answer
+§7's five questions; one more free playtest, session 4, with one readability change, the cooling made readable.
+Sessions 2, 3 and 4 are the three replays on the current rules; session 1 replays only on `a147467`.
