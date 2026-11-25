@@ -962,8 +962,8 @@ are mechanism findings the closed paper rounds moved here under B33 (KR5), each 
 reviewer with its step as the trigger (`reviews/kinematics/fold2_check.md`).
 
 **K1, after 5b:**
-- §2.2, §6: scene build is handed the action limits it checks (`movable_max`, `movable_max_m3`, `shift_max_m`) on
-  every path, `from_scene` and the slice's direct build alike (Wire/Bio S-K2)
+- §2.2: the scene's caps (16 movable regions, 8 m³) measured against B5 before they are frozen (Wire/Bio S-K2's
+  fold moved them into the scene format)
 - §2.4: the authored footprint in µm, so the present one is recomputed from integers (Executor N9); which name means
   authored and which present, and the slice's readers (Wire/Bio S-K3)
 - §2.4, §6: the movable block has one digest owner, the scene's (Executor N8)

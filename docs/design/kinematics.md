@@ -59,7 +59,7 @@ A scene marks a named region movable with a `movable` block (§6). The region mu
   off the lattice can leave a slot that differs by grid, which K1 measures;
 - **at least 0.4 m thick on every axis**, so it stays cells after S1 and meets the thin-feature rule. A thinner or a
   fuel part is an object after S1 and 6.0a, and moves only from K2 (§7.2);
-- **free of carves**: no carve overlaps any pose it can take.
+- **free of carves**: no carve overlaps its track (§2.3), since a carve would cut the moving box.
 
 The block gives:
 - **`axis`**: `x`, `y` or `z`, the one axis it slides along;
@@ -68,18 +68,19 @@ The block gives:
 - **`poses`** (optional): up to 8 named offsets along the axis, each a multiple of 0.2 m within `travel_m`. A door
   authors `closed: 0` and `open: 1.0`. Pose names follow the region-name rule (`grid.REGION_NAME`), match exactly and
   are unique within the region;
-- **`max_step_m`**: the most it moves in one act, a multiple of 0.2 m, at least 0.2 m and at most `shift_max_m`
-  (§6, action limits).
+- **`max_step_m`**: the most it moves in one act, a multiple of 0.2 m, at least 0.2 m. Stage 1 also caps any act
+  at `shift_max_m` (§3.1), so the scene never needs the action limits to build.
 
 Scene build refuses:
 - `not_movable`: a block naming no region or an air region, a non-box, a box off the lattice, a part thinner than
-  0.4 m, a fuel part, or a carve in its travel;
+  0.4 m, a fuel part, or a carve in its track;
 - `out_of_range`: a bound not a multiple of 0.2 m, min above max, a pose outside the travel, a pose name off the
-  rule or repeated, more than 8 poses, more than `movable_max` movable regions in a scene, or a region larger than
-  `movable_max_m3`;
+  rule or repeated, more than 8 poses, more than 16 movable regions in a scene, or a region larger than 8 m³. These
+  caps are the scene format's own, like its list caps, so a scene's legality doesn't depend on another file;
 - `outside_extent`: any travel that leaves the world;
 - `space_taken`: any solid primitive other than the region itself, named or not, whose authored shape overlaps the
-  region's track (§2.3), judged in µm. A carve may cross a track; a solid may not.
+  region's track (§2.3), judged in µm, and any **two tracks that overlap**. Two movable regions never share space, so
+  one can't move into the other's path.
 
 Walls around a sliding door are authored as separate boxes around the opening and the pocket the door slides into,
 not as a wall with a carve: a carved wall's footprint is its bounding box, which contains the door
@@ -89,8 +90,9 @@ not as a wall with a carve: a carved wall's footprint is its bounding box, which
 
 A movable region's **track** is the box it can ever occupy: its authored box swept along its axis over the whole of
 `travel_m`, in µm, on the lattice. The track is reserved space, decided in metres, never in cells (KR6):
-- scene build refuses any other solid in it (§2.2);
-- `imagine` and `place` refuse an object or primitive that overlaps any track (`space_taken`);
+- scene build refuses any other solid, and any other track, in it (§2.2);
+- `imagine`, `place` and the admin material edit (`boundaries.md` §6.1) refuse anything solid that overlaps any
+  track (`space_taken`). Every world edit that can make a cell solid checks the tracks;
 - the cells in a track are, at every grid and every tick, the region's own or air no solid region owns.
 
 So whether a path is clear never depends on how an obstacle's edge falls on the cells. A track reserves space: a
@@ -131,14 +133,16 @@ A `to` naming the pose the region is already at is applied as no motion: no batc
 ### 3.2 Stage 2: every refusal is decided before any write
 
 Stage 2 reads the world as it stands and refuses, in this order:
-1. the target isn't a movable region (`not_movable`); `to` names no pose of it (`unknown_pose`);
-2. the actor's body is farther than reach from the region's present footprint (`out_of_reach`; reach is
-   `tile_and_client.md` §2.1's);
+1. the actor's body is farther than reach from the target region's present footprint, or the target is no region
+   (`out_of_reach`; reach is `tile_and_client.md` §2.1's). Reach comes first, so an actor out of reach learns nothing
+   about the region;
+2. the target isn't movable (`not_movable`); `to` names no pose of it (`unknown_pose`);
 3. the region has already moved this tick (`moved_this_tick`): at most one shift per region per tick;
 4. the new pose is outside `travel_m` (`out_of_travel`), or the step exceeds `max_step_m` (`over_max_step`);
 5. a live pilot targets the region (`pilot_on_target`): a torch held to a door doesn't move with it, so the door
    can't move from under it;
-6. a body is in the way (`space_taken`, §3.3).
+6. a body is in the way (`space_taken`, §3.3). This tells the actor that the door met something, as pushing a real
+   door would, and never what or where. For an NPC it is a receipt under §8's rule.
 
 Every refusal is decided before the first write, so a refusal changes nothing, and the batch that follows cannot
 refuse: an inconsistency inside it is a programming error that fails loudly, never a refusal. That keeps one actor's
@@ -158,7 +162,8 @@ A breach is a programming error that fails loudly, never a refusal, because the 
 ### 3.4 Its place in the vocabulary
 
 - **Vocabulary:** `shift` is the first kind after v1, so it lands as **action vocabulary v2**, with the log header's
-  vocabulary version bumped. A v1 log still reads. A build before K1 refuses a v2 log by its version, never as an
+  vocabulary version bumped. A v1 log is read by its version, and replays against the action limits its header
+  names (`boundaries.md` §6.3), so K1 never reinterprets one. A build before K1 refuses a v2 log by its version, never as an
   `unknown_kind` (`tile_and_client.md` §3.2 owns the list, `boundaries.md` §6.3 the header).
 - **Rank:** `kind_rank` 30, with the world actions. A strike and a shift on one door in one tick resolve in log order
   (`boundaries.md` §6.2 owns the ranks).
@@ -181,7 +186,7 @@ as that law's batch. The applier never touches Topology. Topology applies it:
 - Along the axis, the swept box's cells are **rotated cyclically** by the move's length in cells. The region's cells
   advance by the move, and the air cells it displaces fill, as a block in their own order, the cells it vacates.
 - **Every per-cell value moves with its cell, verbatim:** `material`, `original_material`, `integrity`,
-  `temperature`, region membership, and any cell field a later step adds (the registry lists them). Nothing is
+  `temperature` and region membership. A cell field a later step adds moves too when its registry entry says so. Nothing is
   averaged, repainted or computed.
 - The region's `pose_um` changes by the move. `topology_version` bumps once.
 
@@ -189,7 +194,8 @@ So:
 - **A crater moves with its door.** A destroyed cell stays the region's, with its air material and solid original,
   so a breached door slid open still reads breached to every sensor and in the client.
 - **Every region keeps its cell count.** The air a door displaces keeps its region labels, so a room's cells stay a
-  room's, and a reading over the room averages over the same volume before and after.
+  room's. A room's mean is over the same number of cells after a move, but some of them now sit elsewhere in the
+  track: the labels move with the air. K1 measures how far that parts an air region's cells from its footprint.
 - **Energy and every other per-cell total is conserved exactly,** because a permutation conserves every sum. No
   remap, no residual, no energy reference.
 - **There and back is the identity:** the return move rotates the same box back.
@@ -211,8 +217,8 @@ the applier, resolved by `kinematics`) and `kinematics` in the law tuple; §10 l
 ### 4.3 Caches and cost
 
 A move changes `material`'s version, so face conductances, deposit weights and region reductions rebuild, keyed as
-`sim_core.md` §7 says. The move itself costs the swept box's cells, at most `(movable_max_m3 + travel)` worth, never
-the whole grid. Shifts per tick are bounded by `movable_max` (one per region per tick, §3.2). `work.py` gains a
+`sim_core.md` §7 says. The move itself costs the swept box's cells, at most a track's worth (8 m³ plus its travel), never
+the whole grid. Shifts per tick are bounded by the scene's 16 movable regions (one per region per tick, §3.2). `work.py` gains a
 `cells_shifted` counter, so a B5 budget can be set from measurement (`sim_core.md` §10 owns the counters).
 
 ## 5. Bars
@@ -239,15 +245,16 @@ move bumps `topology_version` twice by design. Each bar is proved by deleting wh
 
 | Format | Change | Owner |
 |---|---|---|
-| Scene | version bump; the `movable` block (§2.2) and its refusals. An older scene has no movable region, and its migrated value gains no field, so its digest doesn't change | `scene.py`'s schema (`schema.py`) |
-| Action limits (`actions.yaml`) | version bump; `shift_max_m`, `movable_max`, `movable_max_m3` | `limits.py` |
+| Scene | version bump; the `movable` block (§2.2), its caps and refusals. The scene format is repo-only, so there is no migration: K1's commit rewrites every scene in the repository at the new version. The `movable` block is in the scene's digest, which the replay header names; the tick digest carries only the pose | `scene.py`'s schema (`schema.py`) |
+| Action limits (`actions.yaml`) | version bump; `shift_max_m` | `limits.py` |
 | Action vocabulary and log | v2 adds `shift {steps}` or `shift {to}`; the record holds the parameters as parsed, integers or a name | `tile_and_client.md` §3.2, `boundaries.md` §6.2–§6.3 |
 | Refusal codes | stage 2, `intent_result`, logged: `not_movable`, `unknown_pose`, `out_of_travel`, `over_max_step`, `moved_this_tick`, `pilot_on_target` appended; `out_of_reach` reused with its meaning; `space_taken` gains a row (it is `place`'s today). At scene build `not_movable`, `out_of_range`, `outside_extent` and `space_taken` are scene refusals | `tile_and_client.md` §3.4 |
 | Tick digest | each movable region's entry in the region member carries `pose_um`, a signed integer (§9 gains a signed encoding); a scene with no movable region digests as before | `sim_core.md` §9 |
 | Save | `pose_um` per movable region, required when the scene has one. The loader refuses a pose that isn't a whole step, lies outside the travel, or disagrees with the saved cells | step 9's save v0 |
 | Published frame and snapshot | the frame carries each movable region's `pose_um`, so the client can draw a step as a slide. The carrier and version are the snapshot owner's, decided at K1. Until it lands, a move shows as a jump | `client_rendering.md` §4.1–§4.2 |
 
-**What K1 breaks:** the action-limits digest (every replay header names it) and the vocabulary version. K1's commit
+**What K1 breaks:** the action-limits digest and the law tuple (every replay header names both; `kinematics` joins
+the tuple), the scene version, and the vocabulary version. K1's commit
 regenerates the replay goldens that 5a's PR 4b and 5b record, and says so, as `sim_core.md` §12 asks.
 
 ## 7. Landing order, and the object store
@@ -286,8 +293,8 @@ K2 needs revisions that K1 doesn't, each the owner section's to make:
 ## 8. NPCs and the membrane
 
 - **Readings keep their meaning.** A reading over a region reduces over its cells (`frames.Frame.reading`). A move
-  keeps every region's cell count and carries each cell's state, so a room's mean is over the same volume, and a
-  door's integrity and breach read the same after it slides.
+  keeps every region's cell count and carries each cell's state, so a door's integrity and breach read the same
+  after it slides, and a room's mean is over the same number of cells, some relocated within the track (§4.1).
 - **NPCs can't shift in K1.** From 5b an NPC acts through its per-actor body modulator and the agent adapter
   (`tile_and_client.md` §3.2, DC-S7; `boundaries.md` §7.2), and every entry an NPC act can take refuses a kind its
   actor's affordances don't declare, before `parse_action`. `shift` is declared for no NPC in K1. K1's test drives
@@ -320,9 +327,13 @@ K2 needs revisions that K1 doesn't, each the owner section's to make:
 ## 10. Revisions this design requires
 
 Each is made in its owner section, in K1's branch unless marked K2 (§7.2 lists K2's):
-- `sim_core.md` §5.1: the `Shift` request; Topology writes `temperature` by permutation only. §6: the registry row.
+- `sim_core.md` §5.1: the `Shift` request; Topology writes `temperature`, and existing cells' `integrity` (today
+  "a new cell's value" only), by permutation only. Whether Topology moves every future cell field is §6's to state
+  for each field as it joins. §6: the registry row.
   §7: the present footprint beside the authored one. §9: the pose in the region member. §14: vocabulary v2.
-- `tile_and_client.md` §3.2: v2 and `shift` in the `intent.kinds` marker. §3.4: the three new codes' rows.
+- `tile_and_client.md` §3.2: v2 and `shift` in the `intent.kinds` marker. §3.4: the new codes' rows, and `space_taken`'s. §3.2 (DC-S7): the body
+  modulator refuses undeclared kinds.
+- `boundaries.md` §6.1: the admin material edit checks tracks. §7.2: the adapter refuses undeclared kinds.
 - `boundaries.md` §6.2: `shift` among the rank-30 kinds. §6.3: the header's vocabulary version.
 - `world_model.md` §5 and `world_v2.md` §2.4: a region's present footprint is derived from its pose.
 - `decisions/world_model.md`: D38.
