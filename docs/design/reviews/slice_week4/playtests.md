@@ -200,3 +200,15 @@ creates an artificial superintelligence, "kinda Maxim agent with god like powers
 to move around SEM computer components (maybe a core motherboard component things eminate from)"; the goal is to
 interact with the Maxim ASI and work with NPCs to do something with it, perhaps "a general kind of like GTA
 open-world vibe where they just go exist and are trying to learn about each other and react to each other".
+
+**The idea, refined (owner, 2026-11-24, verbatim where quoted):** not godlike but "out of control ASI powers on
+theme": "accessing essentially any motherboard (with maybe some restraints, like accessing a 'government or
+corperation network' being extra slow or something) and being able to control the connected SEM components to the
+extent of the motherboard with risk of exposure". Not GTA scale now, but "a more dynamic environment where a
+user/NPC/Maxim can dynamically interact with it based on their state", each NPC with homeostatic signals that needs
+money for food for energy, and missions and mini-games acting "directly with the entropy and homeostatic systems".
+Tiles: "treat each tile as potentially combinable in the future", so two perfected tiles stitched together can both
+be played. The novel will likely end with the ASI's creation; the player is a scientist with body modifications.
+A first test: "expanding the alley simulation to have one of our walls be wood and a data center holding Maxim",
+then little things "to explore how the user, the NPC and Maxim interact with each other to put out a dumpter fire
+that will damage Maxim and/or the NPC stall".
