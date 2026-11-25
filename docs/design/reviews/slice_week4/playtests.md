@@ -62,7 +62,7 @@ One YAML value per play session (step 5's brief). Session 1 is played untuned, o
 | Session | Player | Value changed | From → to | Why | Log |
 |---|---|---|---|---|---|
 | 1 | owner | none (baseline) | | | `20261124T102756.jsonl` |
-| 2 | owner | client: chat echo and mouse-drag orbit (no YAML change) | | owner, after session 1 | |
+| 2 | owner | client: chat echo and mouse-drag orbit; sim: Overdrive on while held, moving or not (no YAML change) | | owner, after session 1 | |
 
 ## Session 1 (owner, 2026-11-24, on `03c465b`)
 
@@ -88,4 +88,16 @@ an objective exists. This departs from plan §7 (the owner and two people new to
 waits for step 4 (O81). Its cost, for the verdict: question 3 of §7, reading the alley without being told, has no
 fresh player to answer it.
 
-Still to ask the owner: why Overdrive went almost unused, and §7's five questions.
+**Overdrive (owner, 2026-11-24):** "oh forgot to use overdrive, I don't think I understood how to properly use it
+and what it does". The log: Shift was held in 38 move intents standing still and 10 moving; of 43 strikes asked,
+29 landed, none with Shift held. Standing with Shift held showed `Overdrive off` and cost no heat, though a strike
+then would have been an Overdrive strike (`sim.py` gated heat and `overdrive_on` on moving, the strike on holding).
+I first told the owner standing strikes were ordinary; that was wrong, and was corrected before the ruling.
+
+**Rule change (owner, 2026-11-24):** Overdrive is on while it is held, moving or not, "especially because I'd like
+all SEM embodiment components to be modifiable by overcharge, and not all of them will be related to moving". So
+session 2 carries two changes, the client's and this one, and can't separate them. The change moves the slice's
+replay: the committed fixture was rebuilt on purpose, and session 1's log replays only on `a147467` or earlier,
+where it reported MATCHES.
+
+Still to ask the owner: §7's five questions.

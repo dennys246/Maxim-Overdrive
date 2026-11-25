@@ -118,3 +118,20 @@ def test_a_refused_record_is_a_bug_and_says_so() -> None:
     sim._submit(FIRE, "no_such_region", Ignite(1000.0, C.fuel.fire.source_radius_m))
     with pytest.raises(RuntimeError, match="refused the ignite on the no_such_region"):
         sim.step([])
+
+
+def test_overdrive_held_standing_still_is_on_and_costs_its_heat() -> None:
+    # Session 1 (2026-11-24): Shift held while standing showed "Overdrive off" and cost nothing, though a strike then
+    # was an Overdrive strike. Overdrive is on while it is held (owner, 2026-11-24): every embodiment component, not
+    # only movement, is to be modifiable by it, so being on can't depend on moving.
+    held, idle = Sim(C), Sim(C)
+    ticks = 50
+    for _ in range(ticks):
+        held.step([Move(Command(0.0, 0.0, 0.0, overdrive=True))])
+        idle.step([Move(Command(0.0, 0.0, 0.0, overdrive=False))])
+    assert held.overdrive_on()
+    assert not idle.overdrive_on()
+    # The bar: P_od t / C is the heat Overdrive adds. The only other term that differs between the two bodies is
+    # convection on their temperature difference, at most hA x (P_od t / C) x t / C, about 1.5% of it here.
+    added = C.heat.overdrive_w * ticks * held.tick_s / C.heat.capacity_j_k
+    assert held.heat.core_c - idle.heat.core_c > 0.95 * added

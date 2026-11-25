@@ -37,11 +37,14 @@ def test_a_demo_shaped_session_counts_the_kindle_and_the_vendors_douse() -> None
     assert seen.ticks == len(ticks)
 
 
-def test_overdrive_seconds_count_only_while_moving_in_overdrive() -> None:
+def test_overdrive_seconds_count_while_it_is_held_moving_or_not() -> None:
+    # Held standing still counts too (owner, 2026-11-24, after session 1); released, it doesn't.
     run = Move(Command(1.0, 0.0, 1.0, overdrive=True))
     held_still = Move(Command(0.0, 0.0, 0.0, overdrive=True))
-    seen, _ = observe([[run]] + [[] for _ in range(19)] + [[held_still]] + [[] for _ in range(9)])
-    assert seen.overdrive_ticks == 20
+    released = Move(Command(0.0, 0.0, 0.0, overdrive=False))
+    ticks = [[run]] + [[] for _ in range(19)] + [[held_still]] + [[] for _ in range(9)]
+    seen, _ = observe(ticks + [[released]] + [[] for _ in range(9)])
+    assert seen.overdrive_ticks == 30
 
 
 def test_walking_into_the_puddle_counts_an_entry_with_the_coolant_left() -> None:
