@@ -36,18 +36,20 @@ IMPLEMENTATION_NOTES = (
     "than one whose optimum lies high (L-encoding). Both layers are therefore also selected on a common fine "
     "grid (0.500 to 0.995 in 0.005 steps). §7's rows 1 and 2 are read on the fine selection, and every cell "
     "where the protocol grid's selection would give a different reading is flagged (reading_flip).",
-    "Frames (code review C3): an encounter pair is scored by §6's majority rule. For encounters a and b, each "
-    "of b's 3 frames takes its best similarity to a's frames, and the pair's score is the median of those "
-    "three: b matches a at a threshold when at least 2 of its 3 frames do. The mean-of-frames scores are "
-    "written too, labelled diagnostic.",
+    "Frames (code review C3, delta D2): an encounter pair is scored by §6's majority rule on b's side: each of"
+    " b's 3 frames is compared with a, and the pair's score is the median of the three, so b matches a at a "
+    "threshold when at least 2 of its frames do. a is represented by its first frame, the frozen prototype the"
+    " online layers keep (primary). Two diagnostics are written, labelled: a as the best of its 3 frames (an "
+    "upper bound, diag_best3) and both encounters as the mean of their frames (diag_mean).",
     "False-match (code review C2) is per pair of people, as §6 says: a pair of different people falsely "
     "matches when any encounter of one matches any encounter of the other, in either direction. Twin pairs are"
     " reported separately; the encounter-pair rate is also written, labelled secondary.",
     "Miss: a return encounter of a person is missed when its score against the person's first encounter is "
     "under the threshold. Offline, every first encounter is resolved.",
-    "Per-person merge (code review C7) is reported at P = 20, the game bar's population, as the mean over 5 "
-    "random subsets of 20 from the seed's 100 people, and at P = 100. A twin counts as another person for "
-    "merge, since mistaking a twin is a recognition error a player would see.",
+    "Per-person merge (code review C7, delta D4, D6) is reported at P = 20, the game bar's population, as the "
+    "mean over 5 subsets of 20 from the seed's 100 people that keep §4's twin share: with twins, 2 whole twin "
+    "pairs and 16 others. Both layers use the same subsets. It is also reported at P = 100. A twin counts as "
+    "another person for merge, since mistaking a twin is a recognition error a player would see.",
     "Verdicts (code review C8): a selected pair is scored by its worse member, max over both thresholds of "
     "max(median false-match, median miss). meets_band: both thresholds have median false-match and median miss"
     " at or under 0.20; meets_well: the same at 0.10; game_bar: both thresholds have median P = 20 merge at or"
@@ -66,6 +68,11 @@ IMPLEMENTATION_NOTES = (
     "The N = 6 ablations and 20 distinct random 6-feature subsets (none equal to the first six) run over "
     "ranges x sigma_w, at twins 20%, no stress and name set a. Name sets: a is the bare sensor names; b to e "
     "append _b to _e.",
+    "AUC and d' (delta D1) compare the within-person scores (return against first encounter) with the "
+    "encounter-level between-person scores (non-twin), both under the primary score.",
+    "Row readings (delta D3): row_protocol and row_fine give §7's offline reading per cell, from both layers' "
+    "meets_band: 1, 2, or 3+ (decided online in Stage 2); row_flip marks a cell whose reading differs between "
+    "the two selections. Twin false-match is blank in cells without twins (delta D5).",
 )
 
 GRID = (0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.96, 0.97, 0.98, 0.99)
@@ -167,9 +174,14 @@ def _feature_sim(v: np.ndarray) -> np.ndarray:
     return 1.0 - np.sqrt(d2) / np.sqrt(v.shape[1])
 
 
-def _encounter_scores(frame_sim: np.ndarray, n_enc: int, per: int) -> np.ndarray:
-    """score[b, a]: the median over b's frames of each frame's best similarity to a's frames (§6's majority rule)."""
-    s = frame_sim.reshape(n_enc, per, n_enc, per).max(axis=3)
+def _encounter_scores(frame_sim: np.ndarray, n_enc: int, per: int, *, exemplar: str) -> np.ndarray:
+    """score[b, a]: the median over b's frames of each frame's similarity to a (§6's 2-of-3 rule on b's side).
+
+    a is represented by its first frame (exemplar="first", primary: the frozen prototype the online layers keep) or by
+    the best of its frames (exemplar="best", diagnostic: an upper bound, code review delta D2).
+    """
+    s = frame_sim.reshape(n_enc, per, n_enc, per)
+    s = s[..., 0] if exemplar == "first" else s.max(axis=3)
     return np.median(s, axis=1)
 
 
@@ -185,7 +197,22 @@ def _merge(person: np.ndarray, members: np.ndarray, t: np.ndarray) -> np.ndarray
     return (sub.max(1)[None, :] >= t[:, None]).mean(1)
 
 
-def _rates(enc: np.ndarray, pop: popmod.Population, rng: np.random.Generator) -> dict[str, np.ndarray]:
+def p20_subsets(rng: np.random.Generator, pop: popmod.Population, n: int = 5) -> list[np.ndarray]:
+    """n populations of 20 drawn from the seed's people, keeping §4's twin share: with twins, 2 whole twin pairs and
+    16 others (floor(0.2 * 20) // 2 = 2 pairs), so a subset holds as many twins as a real P = 20 (delta D4)."""
+    p = len(pop.twin_of)
+    if not (pop.twin_of >= 0).any():
+        return [rng.choice(p, 20, replace=False) for _ in range(n)]
+    partners = np.where((pop.twin_of >= 0) & (np.arange(p) < pop.twin_of))[0]
+    singles = np.where(pop.twin_of < 0)[0]
+    out = []
+    for _ in range(n):
+        pairs = rng.choice(partners, 2, replace=False)
+        out.append(np.concatenate([pairs, pop.twin_of[pairs], rng.choice(singles, 16, replace=False)]))
+    return out
+
+
+def _rates(enc: np.ndarray, pop: popmod.Population, subsets: list[np.ndarray]) -> dict[str, np.ndarray]:
     p, k = len(pop.twin_of), K
     t = np.array(GRID + FINE)
     person = _person_scores(enc, p, k)
@@ -200,13 +227,13 @@ def _rates(enc: np.ndarray, pop: popmod.Population, rng: np.random.Generator) ->
         "false_match": (person[i, j][~twin][None, :] >= t[:, None]).mean(1),
         "twin_false_match": (person[i, j][twin][None, :] >= t[:, None]).mean(1)
         if twin.any()
-        else np.full(len(t), -1.0),
+        else np.full(len(t), np.nan),
         "encounter_false_match": (enc_between[None, :] >= t[:, None]).mean(1),
         "miss": (within[None, :] < t[:, None]).mean(1),
         "merge_p100": _merge(person, np.arange(p), t),
-        "merge_p20": np.mean([_merge(person, rng.choice(p, 20, replace=False), t) for _ in range(5)], axis=0),
+        "merge_p20": np.mean([_merge(person, members, t) for members in subsets], axis=0),
     }
-    out["auc"], out["dprime"] = _auc_dprime(within, person[i, j][~twin])
+    out["auc"], out["dprime"] = _auc_dprime(within, enc_between)
     return out
 
 
@@ -230,14 +257,17 @@ def run_seed(cell: Cell, seed: int, ref: popmod.Reference, emb: Embedder) -> dic
     v = emb.normalize(x, ranges, sensors)
     per = v.shape[2]
     frames_v = v.reshape(P * K * per, -1)
+    subsets = p20_subsets(rng, pop)
     out = {}
     for layer, frame_sim, mean_sim in (
         ("features", _feature_sim(frames_v), _feature_sim(v.mean(2).reshape(P * K, -1))),
         ("encoding", _cos(emb.embed(frames_v)), _cos(emb.embed(v).mean(2).reshape(P * K, -1))),
     ):
-        r = _rates(_encounter_scores(frame_sim, P * K, per), pop, rng)
-        diag = _rates(mean_sim, pop, rng)
-        r["diag_mean_false_match"], r["diag_mean_miss"] = diag["false_match"], diag["miss"]
+        r = _rates(_encounter_scores(frame_sim, P * K, per, exemplar="first"), pop, subsets)
+        best = _rates(_encounter_scores(frame_sim, P * K, per, exemplar="best"), pop, subsets)
+        mean = _rates(mean_sim, pop, subsets)
+        for tag, diag in (("best3", best), ("mean", mean)):
+            r[f"diag_{tag}_false_match"], r[f"diag_{tag}_miss"] = diag["false_match"], diag["miss"]
         if cell.sigma_w == 0.0 and not cell.stress and r["miss"].max() > 0.0:
             raise SystemExit(f"stage1: the positive control failed ({layer}) in {cell}")
         out[layer] = r
@@ -268,12 +298,13 @@ def _verdicts(med: dict[str, np.ndarray], pair: tuple[int, int]) -> dict[str, bo
 def summarize(cell: Cell, runs: list[dict[str, dict]]) -> list[dict]:
     thresholds = GRID + FINE
     protocol_idx, fine_idx = list(range(len(GRID))), list(range(len(GRID), len(thresholds)))
-    keys = (*RATES, "diag_mean_false_match", "diag_mean_miss")
+    keys = (*RATES, *(f"diag_{a}_{b}" for a in ("best3", "mean") for b in ("false_match", "miss")))
     rows = []
     for layer in ("features", "encoding"):
 
         def pct(seeds: range, key: str, q: float, layer: str = layer) -> np.ndarray:
-            return np.percentile(np.stack([runs[s][layer][key] for s in seeds]), q, axis=0)
+            stack = np.stack([runs[s][layer][key] for s in seeds])
+            return np.full(stack.shape[1], np.nan) if np.isnan(stack).all() else np.percentile(stack, q, axis=0)
 
         sel_fm, sel_miss = pct(SEEDS_SELECT, "false_match", 50), pct(SEEDS_SELECT, "miss", 50)
         p_lo, p_hi, _ = _select(sel_fm, sel_miss, protocol_idx)
@@ -308,8 +339,23 @@ def summarize(cell: Cell, runs: list[dict[str, dict]]) -> list[dict]:
             }
             for key in keys:
                 for q, tag in ((50, "med"), (10, "p10"), (90, "p90")):
-                    row[f"{key}_{tag}"] = round(float(pct(SEEDS_REPORT, key, q)[i]), 4)
+                    value = float(pct(SEEDS_REPORT, key, q)[i])
+                    row[f"{key}_{tag}"] = "" if np.isnan(value) else round(value, 4)
             rows.append(row)
+    return _with_row_readings(rows)
+
+
+def _with_row_readings(rows: list[dict]) -> list[dict]:
+    """§7's offline reading per selection, which needs both layers (delta D3): row 1 if L-features doesn't meet the
+    band, row 2 if it does and L-encoding doesn't, else "3+" (decided online, Stage 2)."""
+    by_layer = {r["layer"]: r for r in rows}
+    readings = {}
+    for sel in ("protocol", "fine"):
+        feat, enc = by_layer["features"][f"meets_band_{sel}"], by_layer["encoding"][f"meets_band_{sel}"]
+        readings[sel] = "1" if not feat else ("2" if not enc else "3+")
+    for r in rows:
+        r["row_protocol"], r["row_fine"] = readings["protocol"], readings["fine"]
+        r["row_flip"] = readings["protocol"] != readings["fine"]
     return rows
 
 
