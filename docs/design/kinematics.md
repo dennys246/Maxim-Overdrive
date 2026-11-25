@@ -52,7 +52,8 @@ this run", so it holds the resolution rule: every grid sees the same motion.
 
 ### 2.2 What a scene may mark movable
 
-A scene marks a named region movable with a `movable` block (§6). The region must be:
+A scene marks a named region movable with a `movable` block (§6) on the region's one primitive, beside its `name`.
+The region must be:
 - **one axis-aligned box**, solid, not fuel, with every face on the 0.2 m lattice (each bound a multiple of
   `STEP_UM` in µm). On the lattice the box's cells are exactly the box on every grid, so its voxelization has no
   knife edge (B28). A door shut flush against a frame that is also on the lattice leaves no gap on any grid; a frame
@@ -68,11 +69,12 @@ The block gives:
 - **`poses`** (optional): up to 8 named offsets along the axis, each a multiple of 0.2 m within `travel_m`. A door
   authors `closed: 0` and `open: 1.0`. Pose names follow the region-name rule (`grid.REGION_NAME`), match exactly and
   are unique within the region;
-- **`max_step_m`**: the most it moves in one act, a multiple of 0.2 m, at least 0.2 m. Stage 1 also caps any act
-  at `shift_max_m` (§3.1), so the scene never needs the action limits to build.
+- **`max_step_m`**: the most it moves in one act, a multiple of 0.2 m, at least 0.2 m. `shift_max_m` bounds every
+  act as well, at stage 1 for `steps` and at stage 2 for `to` (§3.1), so the scene never needs the action limits to
+  build.
 
 Scene build refuses:
-- `not_movable`: a block naming no region or an air region, a non-box, a box off the lattice, a part thinner than
+- `not_movable`: a block on an unnamed primitive or an air region, a non-box, a box off the lattice, a part thinner than
   0.4 m, a fuel part, or a carve in its track;
 - `out_of_range`: a bound not a multiple of 0.2 m, min above max, a pose outside the travel, a pose name off the
   rule or repeated, more than 8 poses, more than 16 movable regions in a scene, or a region larger than 8 m³. These
@@ -119,8 +121,8 @@ region table at construction, never changes, and is the scene's to save and dige
 
 `shift` targets a movable region and takes exactly one of:
 - **`steps`**: a non-zero integer, the signed number of 0.2 m steps along the region's axis;
-- **`to`**: a pose name. The region moves toward that pose by the smaller of `max_step_m` and the distance left, so
-  a door opens over several acts and each act is one bounded step.
+- **`to`**: a pose name. The region moves toward that pose by the smallest of `max_step_m`, `shift_max_m` and the
+  distance left, so a door opens over several acts and each act is one bounded step.
 
 Stage 1 (`intents.parse_action`) checks the shape: exactly one of the two, `steps` a whole number with
 `|steps| × STEP_UM ≤ shift_max_um` (the limit is converted to whole µm once, at load, by
@@ -133,9 +135,9 @@ A `to` naming the pose the region is already at is applied as no motion: no batc
 ### 3.2 Stage 2: every refusal is decided before any write
 
 Stage 2 reads the world as it stands and refuses, in this order:
-1. the actor's body is farther than reach from the target region's present footprint, or the target is no region
-   (`out_of_reach`; reach is `tile_and_client.md` §2.1's). Reach comes first, so an actor out of reach learns nothing
-   about the region;
+1. the actor has no body (`no_body`); its body is farther than reach from the target region's present footprint, or
+   the target is no region (`out_of_reach`; reach is `tile_and_client.md` §2.1's). Reach comes first, so an actor
+   out of reach learns nothing about the region, not even whether its name exists;
 2. the target isn't movable (`not_movable`); `to` names no pose of it (`unknown_pose`);
 3. the region has already moved this tick (`moved_this_tick`): at most one shift per region per tick;
 4. the new pose is outside `travel_m` (`out_of_travel`), or the step exceeds `max_step_m` (`over_max_step`);
@@ -162,8 +164,8 @@ A breach is a programming error that fails loudly, never a refusal, because the 
 ### 3.4 Its place in the vocabulary
 
 - **Vocabulary:** `shift` is the first kind after v1, so it lands as **action vocabulary v2**, with the log header's
-  vocabulary version bumped. A v1 log is read by its version, and replays against the action limits its header
-  names (`boundaries.md` §6.3), so K1 never reinterprets one. A build before K1 refuses a v2 log by its version, never as an
+  vocabulary version bumped. A log recorded before K1 is refused by a K1 build: its header's action-limits digest no
+  longer matches (§6, "What K1 breaks"), and the limits format is repo-only, so nothing migrates it. A build before K1 refuses a v2 log by its version, never as an
   `unknown_kind` (`tile_and_client.md` §3.2 owns the list, `boundaries.md` §6.3 the header).
 - **Rank:** `kind_rank` 30, with the world actions. A strike and a shift on one door in one tick resolve in log order
   (`boundaries.md` §6.2 owns the ranks).
@@ -248,7 +250,7 @@ move bumps `topology_version` twice by design. Each bar is proved by deleting wh
 | Scene | version bump; the `movable` block (§2.2), its caps and refusals. The scene format is repo-only, so there is no migration: K1's commit rewrites every scene in the repository at the new version. The `movable` block is in the scene's digest, which the replay header names; the tick digest carries only the pose | `scene.py`'s schema (`schema.py`) |
 | Action limits (`actions.yaml`) | version bump; `shift_max_m` | `limits.py` |
 | Action vocabulary and log | v2 adds `shift {steps}` or `shift {to}`; the record holds the parameters as parsed, integers or a name | `tile_and_client.md` §3.2, `boundaries.md` §6.2–§6.3 |
-| Refusal codes | stage 2, `intent_result`, logged: `not_movable`, `unknown_pose`, `out_of_travel`, `over_max_step`, `moved_this_tick`, `pilot_on_target` appended; `out_of_reach` reused with its meaning; `space_taken` gains a row (it is `place`'s today). At scene build `not_movable`, `out_of_range`, `outside_extent` and `space_taken` are scene refusals | `tile_and_client.md` §3.4 |
+| Refusal codes | stage 2, `intent_result`, logged: `not_movable`, `unknown_pose`, `out_of_travel`, `over_max_step`, `moved_this_tick`, `pilot_on_target` appended; `out_of_reach` widened to a target that is no region (§3.2 item 1), so a name can't be probed from afar; `space_taken` gains a row (it is `place`'s today). At scene build `not_movable`, `out_of_range`, `outside_extent` and `space_taken` are scene refusals | `tile_and_client.md` §3.4 |
 | Tick digest | each movable region's entry in the region member carries `pose_um`, a signed integer (§9 gains a signed encoding); a scene with no movable region digests as before | `sim_core.md` §9 |
 | Save | `pose_um` per movable region, required when the scene has one. The loader refuses a pose that isn't a whole step, lies outside the travel, or disagrees with the saved cells | step 9's save v0 |
 | Published frame and snapshot | the frame carries each movable region's `pose_um`, so the client can draw a step as a slide. The carrier and version are the snapshot owner's, decided at K1. Until it lands, a move shows as a jump | `client_rendering.md` §4.1–§4.2 |
@@ -331,7 +333,7 @@ Each is made in its owner section, in K1's branch unless marked K2 (§7.2 lists 
   "a new cell's value" only), by permutation only. Whether Topology moves every future cell field is §6's to state
   for each field as it joins. §6: the registry row.
   §7: the present footprint beside the authored one. §9: the pose in the region member. §14: vocabulary v2.
-- `tile_and_client.md` §3.2: v2 and `shift` in the `intent.kinds` marker. §3.4: the new codes' rows, and `space_taken`'s. §3.2 (DC-S7): the body
+- `tile_and_client.md` §3.2: v2 and `shift` in the `intent.kinds` marker. §3.4: the new codes' rows, `space_taken`'s, and `out_of_reach`'s widened meaning. §3.2 (DC-S7): the body
   modulator refuses undeclared kinds.
 - `boundaries.md` §6.1: the admin material edit checks tracks. §7.2: the adapter refuses undeclared kinds.
 - `boundaries.md` §6.2: `shift` among the rank-30 kinds. §6.3: the header's vocabulary version.

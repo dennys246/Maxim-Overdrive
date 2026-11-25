@@ -504,6 +504,14 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 
 It needs step 7: the host's stage 1 for worker speech calls `engine.text.player_text` (TB-S9).
 
+**Red-first tests** (moved from `foundations_plan.md`'s agent line, word budget):
+1. a hash probe in the worker's first frame (`-I` ignores `PYTHONHASHSEED`);
+2. the worker's environment (`npcs_and_sem.md` §6.6), probed, with a planted real-home read;
+3. the codec refuses a pickle;
+4. resume at the modelled landing tick, with a state digest that can go red;
+5. credit shares at two step rates, a strict red gate against pymaxim;
+6. a tool's duration comes from the host in world time, never `tool_dispatch.py:1419`'s wall clock.
+
 **The SEM stimulus contract's agent half** (`sem_stimuli.md` v5 §3.2, §4, §6.2, §7.3):
 - `stimuli/wire.py` (importing only `checks`, `readonly` and numpy), and `schema.py`'s rows, site sets and binding
   validation, land here, before the codec (Y3, S-F2); `CORE_PUBLIC_SURFACE` gains both and `MEMBRANE_SURFACE`
@@ -968,7 +976,8 @@ reviewer with its step as the trigger (`reviews/kinematics/fold2_check.md`).
   authored and which present, and the slice's readers (Wire/Bio S-K3)
 - §2.4, §6: the movable block has one digest owner, the scene's (Executor N8)
 - §3.2: reach is checked before identity, so a refusal leaks nothing §8 lists as never perceivable (Arch/Trust N5)
-- §4.1: a test that Topology writes `temperature` only by permutation (Arch/Trust N6, Executor N10)
+- §4.1: a test that Topology writes `temperature` and existing cells' `integrity` only by permutation (Arch/Trust N6,
+  Executor N10)
 - §4.1, §8: air labels move in place, so an air region's cells and its footprint part over moves; a named doorway's
   reading after a door opens (Wire/Bio S-K1, Physics N4); measure and record it as a known gap or fix it
 - §4.2: the known gap's numbers for a move along the door's face, and the jump distance (Executor N6, Physics S4)
@@ -977,9 +986,12 @@ reviewer with its step as the trigger (`reviews/kinematics/fold2_check.md`).
 - §5: bar 1 compares the whole grid, not the swept box (Physics N1); bars 3–4 see masks left behind (Executor N11);
   the save's "disagrees with the saved cells" named as a check (Physics N3)
 - §3.3: "standing on the top face" stated as a µm contact rule (Physics N2)
-- §3.4, §6: a v1 log reads under the bumped action limits, or the claim is narrowed (Physics S3)
+- §3.4, §6: a log recorded before K1 is refused by a K1 build, by its action-limits digest (Physics S3, F3-S1)
+- §2.3: two tracks that overlap are refused at build, and the admin `set_material` is refused inside a track (F3-S3)
+- §3.1: a `to` act never moves more than `shift_max_m` (F3-B1)
 - §10: the owners Arch/Trust N8 lists, added before K1's code
-- the round 1 findings the delta readers left open: A1, A6, A15, T8, P8, D6, D8, W4, W6, W11, W16, X19, X21, X22, N3
+- the round 1 findings the delta readers left open: A1, A6, D6, D8, W4, W16, X19, X21, X22, N3 (A15, P8, T8, W6 and
+  W11's migration part fixed, `fold3_check.md`)
   of bio
 
 **K2, after S1:** A9 and T15 (deferred by the delta readers to K2's review), and KR6's tracks, revisited with the
