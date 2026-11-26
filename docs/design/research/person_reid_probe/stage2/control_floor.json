@@ -1,0 +1,62 @@
+{
+ "ideal:0.98": {
+  "false_match": {
+   "median": 0.07368421052631578,
+   "null_2.5": 0.06315789473684211,
+   "null_97.5": 0.07894736842105263,
+   "inside": true
+  },
+  "miss": {
+   "median": 1.0,
+   "null_2.5": 1.0,
+   "null_97.5": 1.0,
+   "inside": true
+  },
+  "passes": true
+ },
+ "ideal:0.99": {
+  "false_match": {
+   "median": 0.010526315789473684,
+   "null_2.5": 0.005263157894736842,
+   "null_97.5": 0.010526315789473684,
+   "inside": true
+  },
+  "miss": {
+   "median": 1.0,
+   "null_2.5": 1.0,
+   "null_97.5": 1.0,
+   "inside": true
+  },
+  "passes": true
+ },
+ "shipped:0.98": {
+  "false_match": {
+   "median": 0.08947368421052632,
+   "null_2.5": 0.08421052631578947,
+   "null_97.5": 0.09473684210526316,
+   "inside": true
+  },
+  "miss": {
+   "median": 1.0,
+   "null_2.5": 1.0,
+   "null_97.5": 1.0,
+   "inside": true
+  },
+  "passes": true
+ },
+ "shipped:0.99": {
+  "false_match": {
+   "median": 0.010526315789473684,
+   "null_2.5": 0.010526315789473684,
+   "null_97.5": 0.015789473684210527,
+   "inside": true
+  },
+  "miss": {
+   "median": 1.0,
+   "null_2.5": 1.0,
+   "null_97.5": 1.0,
+   "inside": true
+  },
+  "passes": true
+ }
+}

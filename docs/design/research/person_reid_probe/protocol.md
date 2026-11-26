@@ -268,3 +268,9 @@ these questions were asked; both rulings keep the text as written.
 - **The Stage 3 trigger as written.** "The centre's held-out threshold" is read as both members of the centre's
   extended pair, in both layers; a level triggers if its reading changes or any of those medians falls outside the
   centre's 10th–90th seed range. No effect-size floor is added.
+
+**Ruling after Stage 2: one triggered level not run** (owner, 2026-11-26). This departs from §5, which crosses every
+triggered level. The ruling came after all 160 cells were read: 12 levels triggered, and Stage 3 came to 235
+process-hours. Stage 3 runs the 10 levels below P = 500, then A-person's P = 500 (`stage3/triggers.json`). A-world's
+P = 500 is not run. It read the centre's row 3 and triggered only by a median miss of 0.717 against the centre's
+0.703 upper limit, at about 94 process-hours. The results report it as triggered and not crossed.
