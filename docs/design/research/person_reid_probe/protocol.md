@@ -229,7 +229,28 @@ Each amendment was ruled by the owner and recorded before the data it changes wa
   it, and merge counting everyone stays in the results.
 - **A2, the fine grid's top** (owner, 2026-11-25). The fine selection declared before Stage 1 (0.500–0.995 in
   0.005 steps) put the encoding's pair at its top in 157 cells. It runs to 0.999: 0.996, 0.997, 0.998, 0.999.
-  Stage 2's online layers use the same grid.
+  (Its last sentence, "Stage 2's online layers use the same grid", was the author's, not the owner's ruling, and
+  A4 replaces it.)
 - **Disclosed:** §8 says the run goes through the shared-machine waiter. Stage 1 at `0829865` was run directly at
   `nice 15` instead. The outputs are deterministic, so the numbers don't depend on it. Every later run goes through
   the waiter.
+
+Stage 2's code review raised four questions, and its first end-to-end run a fifth. The owner ruled them on
+2026-11-25, before Stage 2 ran. A5 is skipped as a name, since §5 uses it for Maxim's A5.
+
+- **A3, the positive control online.** With frozen prototypes, a person whose first frame joins another's
+  cluster can move when a closer prototype appears later. So even at σ_w = 0, misses appear at 0.70–0.97, in
+  both L-online-ideal and Maxim's EC (0.04–0.10 on one seed). The control is read at each layer's selected
+  pairs: miss 0 on every reported seed, or the run is void. Misses at other thresholds are reported as a finding
+  about online leader clustering. **Disclosed:** at the first end-to-end run, the control cell carried the
+  centre's 20% twins (the author's choice, which the protocol doesn't specify). It failed on 1 of 25 reported
+  seeds at 0.98: a person first joined a stranger's cluster, then moved to their twin's once the twin appeared.
+  Without twins, the same thresholds gave 0 misses on all 50 seeds in both layers. The owner ruled that the
+  control runs with twins 0%. A twin is a second near-identical person, which is crowding, not a pipeline
+  fault. The twins version is run and reported as a finding.
+- **A4, the shipped grid.** L-shipped runs §5's grid plus 0.996–0.999, about 22 h measured. L-online-ideal runs
+  all 114. Both layers get the protocol selection and this extended one, so rows 3 and 4 compare like with like.
+- **A6, A-world's centre.** A-world's centre and one-at-a-time sweeps are A-world as Maxim ships it: frozen
+  centroid, physical units, `min_delta` 0.05, gain on, E = 6. The mechanism cross is unchanged.
+- **A7, the miss rule.** §6 as written: returns before the first resolved encounter miss, and that encounter
+  itself doesn't. The stricter count, which also counts it, is a labelled diagnostic.

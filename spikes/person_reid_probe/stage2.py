@@ -1,0 +1,546 @@
+"""Stage 2 of the person re-identification probe: the online layers (protocol §3, §5, §6; amendments §10).
+
+L-online-ideal is our leader clustering with frozen first prototypes and no cache, on embeddings Maxim's own
+``_sensor_embed`` makes (so no mirror is involved). L-shipped is Maxim's ``SensorEncoder.encode_sensors`` on a
+fresh ``EntorhinalCortex`` per (seed, threshold), configured explicitly for every mechanism. Run with the probe's
+Maxim venv:
+
+    <maxim-clone>/.venv/bin/python -E -s -W error spikes/person_reid_probe/stage2.py <out_dir> [--only KIND]
+        [--limit N] [--seeds N] [--shipped-grid protocol|fine]
+
+``--seeds`` and ``--limit`` exist for timing; a reported run uses all 50 seeds.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import importlib
+import itertools
+import json
+import sys
+import time
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+
+import numpy as np
+import population as popmod
+import stage1
+
+GRID = stage1.GRID
+FINE = stage1.FINE
+SEEDS_SELECT = stage1.SEEDS_SELECT
+SEEDS_REPORT = stage1.SEEDS_REPORT
+EXTENDED = (*GRID, 0.996, 0.997, 0.998, 0.999)  # A4: L-shipped's grid, and a selection both layers get
+K, PER, PLACES, DIM, GAIN = 5, 3, 4, 384, 3.0
+RATES = (
+    "false_match",
+    "twin_false_match",
+    "miss",
+    "miss_strict",
+    "merge",
+    "merge_nontwin",
+    "split",
+    "clusters_per_person",
+    "tie_rate",
+    "none_rate",
+)
+
+IMPLEMENTATION_NOTES = (
+    "L-online-ideal: each frame in stream order is compared (cosine) with every prototype so far; the best at or "
+    "over the threshold (first on a tie, as Maxim's scan) takes it, else the frame founds a prototype. Prototypes "
+    "are the founding frame's embedding, frozen. Embeddings come from Maxim's _sensor_embed with the cell's ranges "
+    "and gain; an all-zero embedding (a gained reading at rest) is None, as Maxim's encoder returns.",
+    "L-shipped: a fresh EntorhinalCortex and SensorEncoder per (seed, threshold), with pattern_threshold, "
+    "min_delta, gain_modalities and frozen_centroid_modalities set explicitly; one agent_id; no ATL, NAc or "
+    "persistence. Node ids are uuid4, so labels are the order of first appearance.",
+    "Gate firing rate: the share of calls Maxim's min_delta gate bypassed, read from Maxim itself (a bypassed call "
+    "leaves last_encode_margin None, #786), at the first threshold of the shipped grid (the gate runs before the "
+    "scan, so it doesn't depend on the threshold).",
+    "Encounters (§6): an encounter's cluster is the label at least 2 of its 3 frames share, None frames not "
+    "voting; otherwise unresolved. tie_rate is the share of encounters unresolved; none_rate the share of frames "
+    "that returned None.",
+    "Miss (§6, A7): returns are a person's encounters 1 to K-1. Against the first resolved encounter r, a later "
+    "return misses when its cluster differs; returns before r miss and r itself doesn't; with none resolved, all "
+    "K-1 miss. miss_strict also counts r > 0 as a miss, a labelled diagnostic.",
+    "False-match (§6): a pair of different people falsely matches when any resolved encounter of one shares a "
+    "cluster with any of the other's. Twin pairs are reported apart (twin_false_match). Online merge is "
+    "clusters shared, so it is transitive, unlike Stage 1's direct match.",
+    "Merge (A1): merge_nontwin is the share of people outside a twin pair who share a cluster with anyone; merge "
+    "counts everyone. game_bar is computed at every P; the bar is P = 20's, and P = 100 is reported against it.",
+    "Order (§4): each person K times, no back-to-back repeats, drawn by choosing among the people with encounters "
+    "left (weighted by how many), excluding the last; a dead end restarts the draw.",
+    "A-world (§3): the person's sensors plus E environment sensors env_0.., each on (0, 1), in one call. 4 "
+    "places per seed, each with a uniform value per env sensor; a place per encounter (drawn, or fixed per "
+    "person); per-frame Gaussian jitter of SD 0.02, clipped to (0, 1).",
+    "Inputs: 'normalized' passes values pre-normalized to [0, 1] with every range (0, 1); 'physical' passes "
+    "physical values with the declared ranges. Embeddings are equal either way; only the cache differs.",
+    "Floor control (§6): features are redrawn per encounter (K independent populations), so slots carry no "
+    "identity. Its null deals the encounters' clusters to people at random, 100 permutations per seed, for both "
+    "layers. It is checked at each threshold of the centre's protocol-selected pair (control_floor.json): median "
+    "false-match within the null's 2.5th-97.5th percentile, and median miss at least 0.5.",
+    "Seeds come from a SHA-256 of the cell's description and the seed number (not the cell's index, §5), so they "
+    "don't depend on the cell's position. The cross contains exact copies of the centre's settings; the centre "
+    "Stage 3 reads against is the cell of kind 'centre'.",
+    "A5 (§5): a5:person-gained is the centre with gain on for the A-person arm. Gain with a threshold other than "
+    "0.85 contradicts Maxim's recorded finding (A4 is wrong for N = 6, A5 combines it with a moved threshold), "
+    "and every A-world row away from 0.85 is the same combination; both are labelled so in the results.",
+    "Each cell is written to cells/<index>_<kind>.csv only when it finishes, so a run can stop and resume; "
+    "timing.jsonl gets one line per cell run.",
+    "Positive control (A3), with twins 0% (a twin is a second near-identical person, a crowding effect; "
+    "finding:positive-twins runs the same cell with twins 20% and is reported, not checked): at sigma_w = 0, "
+    "L-online-ideal and A-person's L-shipped (frozen, min_delta 0) must "
+    "miss nothing at each of their selected pairs on every reported seed (control_positive.json, 'check'); a "
+    "failure voids the run. Misses at other thresholds are listed as a finding: online, a person founded inside "
+    "another's cluster can move when a closer prototype appears later.",
+    "Grids (A4): L-shipped runs EXTENDED (§5's grid plus 0.996-0.999); L-online-ideal runs all 114. Both layers "
+    "get the protocol and extended selections, so rows 3 and 4 compare like with like; the ideal also gets the "
+    "fine one.",
+    "A-world's centre (A6) is frozen, physical units, min_delta 0.05, gained, E = 6; its one-at-a-time sweeps move "
+    "from it. The mechanism cross is unchanged.",
+)
+
+
+@dataclass(frozen=True)
+class Cell:
+    kind: str
+    arm: str = "person"
+    n: int = 6
+    ranges: str = "tight"
+    sigma_w: float = 0.1
+    p: int = 20
+    stress: bool = False
+    twins: bool = True
+    names: str = "a"
+    centroid: str = "running"
+    min_delta: float = 0.05
+    units: str = "normalized"
+    e: int = 6
+    place: str = "drawn"
+    identity: bool = True
+    gain_on: bool | None = None  # None: the arm's shipped default (world gained, person not)
+
+    def seed_for(self, seed: int) -> list[int]:
+        return [int.from_bytes(hashlib.sha256(repr(self).encode()).digest()[:8], "big"), seed]
+
+    @property
+    def gain(self) -> bool:
+        return self.arm == "world" if self.gain_on is None else self.gain_on
+
+
+CENTRE = Cell("centre")
+# A6 (owner, 2026-11-25): A-world's centre is the route as Maxim ships it.
+WORLD_CENTRE = Cell("centre:world", "world", centroid="frozen", units="physical")
+
+
+def cells() -> list[Cell]:
+    out = [CENTRE, replace(CENTRE, kind="control:floor", identity=False)]
+    positive = replace(CENTRE, kind="control:positive", sigma_w=0.0, centroid="frozen", min_delta=0.0, twins=False)
+    out.append(positive)
+    out.append(WORLD_CENTRE)
+    for arm, cen, md, un, rg, sw, p in itertools.product(
+        ("person", "world"), ("running", "frozen"), (0.05, 0.0), ("physical", "normalized"), ("tight", "loose"),
+        (0.1, 0.4), (20, 100),
+    ):  # fmt: skip
+        out.append(Cell("cross", arm, ranges=rg, sigma_w=sw, p=p, centroid=cen, min_delta=md, units=un))
+    for arm in ("person", "world"):
+        c = CENTRE if arm == "person" else WORLD_CENTRE
+        sweeps = [("n", 4), ("n", 10), ("p", 5), ("p", 500), ("stress", True), ("twins", False)]
+        sweeps += [("names", nm) for nm in "bcde"]
+        if arm == "world":
+            sweeps += [("e", 0), ("e", 20), ("place", "fixed")]
+        out += [replace(c, kind=f"oat:{f}={v}", **{f: v}) for f, v in sweeps]
+    out += [Cell("shipped", "world", centroid="frozen", min_delta=0.05, units="physical", e=e) for e in (0, 6, 20)]
+    out.append(replace(CENTRE, kind="a5:person-gained", gain_on=True))
+    out.append(replace(positive, kind="finding:positive-twins", twins=True))  # A3: reported, not a control
+    return out
+
+
+def encounter_order(rng: np.random.Generator, p: int, k: int) -> list[int]:
+    while True:
+        left, order = np.full(p, k), []
+        while left.sum():
+            w = left.astype(float)
+            if order:
+                w[order[-1]] = 0.0
+            if not w.sum():
+                break
+            order.append(int(rng.choice(p, p=w / w.sum())))
+            left[order[-1]] -= 1
+        if not left.sum():
+            return order
+
+
+@dataclass
+class Stream:
+    """One seed's frames in stream order: who, which of their encounters, and the call's sensor dict."""
+
+    person: np.ndarray  # (F,)
+    enc: np.ndarray  # (F,) the person's encounter index
+    calls: list[dict[str, float]]
+    ranges: dict[str, tuple[float, float]]
+    twin_of: np.ndarray
+
+
+def _frames(rng: np.random.Generator, cell: Cell, sensors: tuple[str, ...], ref: popmod.Reference):
+    if cell.identity:
+        pop = popmod.draw_population(rng, cell.p, cell.twins, ref)
+        return pop.twin_of, popmod.frames(rng, pop, sensors, sigma_w=cell.sigma_w, stress=cell.stress, ref=ref)
+    per = []
+    for _ in range(K):
+        pop = popmod.draw_population(rng, cell.p, False, ref)
+        per.append(popmod.frames(rng, pop, sensors, sigma_w=cell.sigma_w, stress=False, ref=ref, k=1)[:, 0])
+    return np.full(cell.p, -1), np.stack(per, axis=1)
+
+
+def _environment(rng: np.random.Generator, cell: Cell, order: list[int]) -> np.ndarray:
+    """(encounters, PER, E) environment values per frame, in stream order."""
+    places = rng.random((PLACES, cell.e))
+    fixed = rng.integers(PLACES, size=cell.p)
+    where = [fixed[q] if cell.place == "fixed" else rng.integers(PLACES) for q in order]
+    jitter = rng.normal(0.0, 0.02, (len(order), PER, cell.e))
+    return np.clip(places[where][:, None, :] + jitter, 0.0, 1.0)
+
+
+def build_stream(cell: Cell, seed: int, ref: popmod.Reference) -> Stream:
+    rng = np.random.default_rng(cell.seed_for(seed))
+    sensors = popmod.sensors_of(popmod.FEATURES[: cell.n])
+    twin_of, fr = _frames(rng, cell, sensors, ref)
+    order = encounter_order(rng, cell.p, K)
+    declared = ref.tight if cell.ranges == "tight" else popmod.LOOSE
+    keys = [s if cell.names == "a" else f"{s}_{cell.names}" for s in sensors]
+    env = _environment(rng, cell, order) if cell.arm == "world" else None
+    seen = np.zeros(cell.p, dtype=int)
+    person, enc, calls = [], [], []
+    lo = np.array([declared[s][0] for s in sensors])
+    span = np.array([declared[s][1] for s in sensors]) - lo
+    for i, q in enumerate(order):
+        k = seen[q]
+        seen[q] += 1
+        for f in range(PER):
+            x = fr[q, k, f]
+            x = np.clip((x - lo) / span, 0.0, 1.0) if cell.units == "normalized" else x
+            call = dict(zip(keys, map(float, x), strict=True))
+            if env is not None:
+                call.update({f"env_{j}": float(v) for j, v in enumerate(env[i, f])})
+            person.append(q)
+            enc.append(k)
+            calls.append(call)
+    if cell.units == "normalized":
+        ranges = {k: (0.0, 1.0) for k in calls[0]}
+    else:
+        ranges = {k: declared[s] for k, s in zip(keys, sensors, strict=True)}
+        ranges.update({f"env_{j}": (0.0, 1.0) for j in range(cell.e if env is not None else 0)})
+    return Stream(np.array(person), np.array(enc), calls, ranges, twin_of)
+
+
+def ideal_labels(stream: Stream, cell: Cell, thresholds: tuple[float, ...]) -> np.ndarray:
+    """(T, F) labels from leader clustering with frozen first prototypes; -1 for a None embedding."""
+    embed = importlib.import_module("maxim.similarity.encoder")._sensor_embed  # noqa: SLF001 - the function under test
+    e = np.array(
+        [embed(c, ranges=stream.ranges, dim=DIM, gain_exponent=GAIN if cell.gain else None) for c in stream.calls]
+    )
+    norm = np.linalg.norm(e, axis=1)
+    valid = norm > 0
+    u = np.where(valid[:, None], e / np.where(valid, norm, 1.0)[:, None], 0.0)
+    sim = u @ u.T
+    out = np.full((len(thresholds), len(e)), -1)
+    for ti, t in enumerate(thresholds):
+        protos: list[int] = []
+        for f in np.where(valid)[0]:
+            if protos:
+                s = sim[f, protos]
+                j = int(np.argmax(s))
+                if s[j] >= t:
+                    out[ti, f] = j
+                    continue
+            out[ti, f] = len(protos)
+            protos.append(int(f))
+    return out
+
+
+def shipped_labels(stream: Stream, cell: Cell, t: float) -> tuple[np.ndarray, float]:
+    """Labels per frame (-1 for None) and the share of calls Maxim's min_delta gate bypassed."""
+    ec_mod = importlib.import_module("maxim.similarity.ec")
+    enc_mod = importlib.import_module("maxim.similarity.encoder")
+    modality = cell.arm
+    frozen = frozenset({modality}) if cell.centroid == "frozen" else frozenset()
+    ec = ec_mod.EntorhinalCortex(ec_mod.ECConfig(frozen_centroid_modalities=frozen, persistence_path=None))
+    gain = frozenset({modality}) if cell.gain else frozenset()
+    config = enc_mod.SensorEncoderConfig(
+        pattern_threshold=t, min_delta=cell.min_delta, gain_modalities=gain, gain_exponent=GAIN
+    )
+    encoder = enc_mod.SensorEncoder(ec=ec, config=config)
+    ids: dict[str, int] = {}
+    out = np.full(len(stream.calls), -1)
+    gated = 0
+    for f, call in enumerate(stream.calls):
+        node = encoder.encode_sensors(agent_id="observer", sensors=call, modality=modality, ranges=stream.ranges)
+        # Maxim leaves no margin for a call its min_delta gate bypassed (#786); every later call scans or is gated.
+        gated += f > 0 and encoder.last_encode_margin(agent_id="observer", modality=modality) is None
+        if node is not None:
+            out[f] = ids.setdefault(node, len(ids))
+    return out, gated / len(stream.calls)
+
+
+def encounter_clusters(labels: np.ndarray, stream: Stream, p: int) -> tuple[np.ndarray, int]:
+    """(p, K) cluster per encounter (-1 unresolved) and the number of unresolved encounters."""
+    out = np.full((p, K), -1)
+    lab = labels.reshape(-1, PER)
+    who, k = stream.person[::PER], stream.enc[::PER]
+    unresolved = 0
+    for i in range(len(lab)):
+        votes = lab[i][lab[i] >= 0]
+        vals, counts = np.unique(votes, return_counts=True)
+        if len(counts) and counts.max() >= 2:
+            out[who[i], k[i]] = vals[np.argmax(counts)]
+        else:
+            unresolved += 1
+    return out, unresolved
+
+
+def _miss(ec: np.ndarray, *, strict: bool) -> float:
+    """§6 (A7): returns before the first resolved encounter r miss, r itself doesn't; strict also counts r > 0."""
+    total = 0
+    for row in ec:
+        resolved = np.where(row >= 0)[0]
+        if not len(resolved):
+            total += K - 1
+            continue
+        r = int(resolved[0])
+        before = r if strict else max(r - 1, 0)
+        total += before + int(np.sum(row[r + 1 :] != row[r]))
+    return total / (len(ec) * (K - 1))
+
+
+def _share(ec: np.ndarray) -> np.ndarray:
+    """(p, p) whether two people share any resolved cluster, diagonal False."""
+    p = len(ec)
+    n_cl = int(ec.max()) + 1 if (ec >= 0).any() else 1
+    member = np.zeros((p, n_cl), dtype=bool)
+    for q in range(p):
+        member[q, ec[q][ec[q] >= 0]] = True
+    share = (member.astype(int) @ member.T.astype(int)) > 0
+    np.fill_diagonal(share, False)
+    return share
+
+
+def _false_match(share: np.ndarray, twin_of: np.ndarray) -> tuple[float, float]:
+    i, j = np.triu_indices(len(share), 1)
+    twin = twin_of[i] == j
+    return float(share[i, j][~twin].mean()), float(share[i, j][twin].mean()) if twin.any() else float("nan")
+
+
+def rates(labels: np.ndarray, stream: Stream, p: int) -> dict[str, float]:
+    ec, unresolved = encounter_clusters(labels, stream, p)
+    share = _share(ec)
+    fm, twin_fm = _false_match(share, stream.twin_of)
+    single = stream.twin_of < 0
+    per_person = np.array([len(np.unique(row[row >= 0])) for row in ec])
+    return {
+        "false_match": fm,
+        "twin_false_match": twin_fm,
+        "miss": _miss(ec, strict=False),
+        "miss_strict": _miss(ec, strict=True),
+        "merge": float(share.any(1).mean()),
+        "merge_nontwin": float(share.any(1)[single].mean()) if single.any() else float("nan"),
+        "split": float((per_person > 1).mean()),
+        "clusters_per_person": float(per_person.mean()),
+        "tie_rate": unresolved / (p * K),
+        "none_rate": float((labels < 0).mean()),
+    }
+
+
+def permuted_false_match(labels: np.ndarray, stream: Stream, p: int, rng: np.random.Generator, n: int = 100):
+    """The floor control's null: false-match with the encounters' clusters dealt to people at random."""
+    ec, _ = encounter_clusters(labels, stream, p)
+    flat = ec.ravel()
+    return [_false_match(_share(flat[rng.permutation(len(flat))].reshape(p, K)), stream.twin_of)[0] for _ in range(n)]
+
+
+@dataclass
+class SeedResult:
+    ideal: dict[float, dict[str, float]]
+    shipped: dict[float, dict[str, float]]
+    gate: float
+    seconds_ideal: float
+    seconds_shipped: float
+    null: dict[str, dict[float, list[float]]] | None
+
+
+def run_seed(cell: Cell, seed: int, ref: popmod.Reference, shipped_grid: tuple[float, ...]) -> SeedResult:
+    stream = build_stream(cell, seed, ref)
+    t0 = time.perf_counter()
+    ideal_grid = (*GRID, *FINE)
+    lab = ideal_labels(stream, cell, ideal_grid)
+    ideal = {t: rates(lab[i], stream, cell.p) for i, t in enumerate(ideal_grid)}
+    t1 = time.perf_counter()
+    runs = {t: shipped_labels(stream, cell, t) for t in shipped_grid}
+    shipped = {t: rates(labels, stream, cell.p) for t, (labels, _) in runs.items()}
+    t2 = time.perf_counter()
+    null = None
+    if not cell.identity:
+        rng = np.random.default_rng(cell.seed_for(seed + 1000))
+        null = {
+            "ideal": {t: permuted_false_match(lab[i], stream, cell.p, rng) for i, t in enumerate(GRID)},
+            "shipped": {t: permuted_false_match(runs[t][0], stream, cell.p, rng) for t in GRID},
+        }
+    return SeedResult(ideal, shipped, runs[shipped_grid[0]][1], t1 - t0, t2 - t1, null)
+
+
+def _median(results: list[SeedResult], layer: str, seeds: range, key: str, grid: tuple[float, ...]) -> np.ndarray:
+    out = []
+    for t in grid:
+        vals = np.array([getattr(results[s], layer)[t][key] for s in seeds])
+        out.append(float("nan") if np.isnan(vals).all() else float(np.nanmedian(vals)))
+    return np.array(out)
+
+
+def _verdict(med: dict[str, np.ndarray], pair: tuple[int, int]) -> dict[str, bool]:
+    a, b = pair
+
+    def both(key: str, bar: float) -> bool:
+        return bool(med[key][a] <= bar and med[key][b] <= bar)
+
+    return {
+        "meets_band": both("false_match", 0.20) and both("miss", 0.20),
+        "meets_well": both("false_match", 0.10) and both("miss", 0.10),
+        "game_bar": both("merge_nontwin", 0.10) and both("miss", 0.20),
+    }
+
+
+def _selections(results: list[SeedResult], layer: str, grid: tuple[float, ...]) -> dict[str, tuple[int, int]]:
+    fm = _median(results, layer, SEEDS_SELECT, "false_match", grid)
+    miss = _median(results, layer, SEEDS_SELECT, "miss", grid)
+    out = {"protocol": stage1._select(fm, miss, list(range(len(GRID))))[:2]}  # noqa: SLF001 - Stage 1's rule
+    extended = sorted((i for i, t in enumerate(grid) if t in EXTENDED), key=lambda i: grid[i])
+    if len(extended) > len(GRID):
+        out["extended"] = stage1._select(fm, miss, extended)[:2]  # noqa: SLF001 - as above
+    if len(grid) > len(EXTENDED):
+        out["fine"] = stage1._select(fm, miss, list(range(len(GRID), len(grid))))[:2]  # noqa: SLF001 - as above
+    if layer == "shipped":
+        lo, mid, hi = (grid.index(t) for t in (0.80, 0.85, 0.90))
+        worse = np.maximum(fm, miss)
+        out["at_0.85"] = (lo, mid) if max(worse[lo], worse[mid]) <= max(worse[mid], worse[hi]) else (mid, hi)
+    return out
+
+
+def summarize(cell: Cell, results: list[SeedResult], shipped_grid: tuple[float, ...]) -> list[dict]:
+    rows = []
+    for layer, grid in (("ideal", (*GRID, *FINE)), ("shipped", shipped_grid)):
+        med = {k: _median(results, layer, SEEDS_REPORT, k, grid) for k in RATES}
+        sels = _selections(results, layer, grid)
+        base = {**asdict(cell), "layer": layer, "gate_rate": float(np.median([r.gate for r in results]))}
+        for name, pair in sels.items():
+            base[f"sel_{name}"] = f"{grid[pair[0]]}/{grid[pair[1]]}"
+            base.update({f"{k}_{name}": v for k, v in _verdict(med, pair).items()})
+        for i, t in enumerate(grid):
+            row = {**base, "threshold": t, "selected": ",".join(n for n, pr in sels.items() if i in pr)}
+            for k in RATES:
+                vals = [getattr(results[s], layer)[t][k] for s in SEEDS_REPORT]
+                for q, tag in ((50, "med"), (10, "p10"), (90, "p90")):
+                    v = float(np.nanpercentile(vals, q)) if not np.isnan(vals).all() else float("nan")
+                    row[f"{k}_{tag}"] = "" if np.isnan(v) else round(v, 4)
+            rows.append(row)
+    return rows
+
+
+def _positive(results: list[SeedResult], shipped_grid: tuple[float, ...]) -> dict:
+    """A3: at sigma_w = 0 each layer misses nothing at its selected pairs, on every reported seed. Every
+    (seed, layer, threshold) with a non-zero miss is listed too, as the finding about online leader clustering."""
+    check = {}
+    for layer, grid in (("ideal", (*GRID, *FINE)), ("shipped", shipped_grid)):
+        for name, (a, b) in _selections(results, layer, grid).items():
+            worst = max(getattr(results[s], layer)[grid[i]]["miss"] for s in SEEDS_REPORT for i in (a, b))
+            check[f"{layer}:{name}:{grid[a]}/{grid[b]}"] = {"max_miss": worst, "passes": worst == 0.0}
+    misses = {
+        f"{s}:{layer}": {str(t): rs["miss"] for t, rs in getattr(results[s], layer).items() if rs["miss"] > 0}
+        for s in range(len(results))
+        for layer in ("ideal", "shipped")
+    }
+    return {"check": check, "misses_at_any_threshold": misses}
+
+
+def _floor(results: list[SeedResult], centre_pairs: dict[str, list[float]]) -> dict:
+    """§6's floor check per layer, at each threshold of the centre's protocol-selected pair."""
+    out = {}
+    for layer, ts in centre_pairs.items():
+        for t in ts:
+            fm = float(np.median([getattr(results[s], layer)[t]["false_match"] for s in SEEDS_REPORT]))
+            miss = float(np.median([getattr(results[s], layer)[t]["miss"] for s in SEEDS_REPORT]))
+            null = [np.median([results[s].null[layer][t][j] for s in SEEDS_REPORT]) for j in range(100)]
+            lo, hi = np.percentile(null, [2.5, 97.5]).tolist()
+            out[f"{layer}:{t}"] = {
+                "false_match": fm, "null_2.5": lo, "null_97.5": hi, "miss": miss,
+                "passes": bool(lo <= fm <= hi and miss >= 0.5),
+            }  # fmt: skip
+    return out
+
+
+def _centre_pairs(cell_dir: Path) -> dict[str, list[float]]:
+    with (cell_dir / _cell_file(0, CENTRE)).open() as f:
+        rows = list(csv.DictReader(f))
+    return {
+        layer: sorted({float(r["threshold"]) for r in rows if r["layer"] == layer and "protocol" in r["selected"]})
+        for layer in ("ideal", "shipped")
+    }
+
+
+def _controls(cell: Cell, results: list[SeedResult], out: Path, shipped_grid: tuple[float, ...]) -> None:
+    if cell.kind == "control:positive":
+        (out / "control_positive.json").write_text(json.dumps(_positive(results, shipped_grid), indent=1))
+    if cell.kind == "control:floor":
+        (out / "control_floor.json").write_text(json.dumps(_floor(results, _centre_pairs(out / "cells")), indent=1))
+
+
+def _cell_file(index: int, cell: Cell) -> str:
+    return f"{index:03d}_{cell.kind.replace(':', '-').replace('=', '-')}.csv"
+
+
+def _write_cell(path: Path, rows: list[dict]) -> None:
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for r in rows for k in r)), restval="")
+        writer.writeheader()
+        writer.writerows(rows)
+    tmp.replace(path)
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--only", default=None, help="run only cells whose kind starts with this")
+    ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--seeds", type=int, default=50)
+    ap.add_argument("--shipped-grid", choices=("protocol", "extended", "fine"), default="extended")
+    args = ap.parse_args(argv)
+    out = Path(args.out)
+    (out / "cells").mkdir(parents=True, exist_ok=True)
+    ref = popmod.reference()
+    grid = {"protocol": GRID, "extended": EXTENDED, "fine": (*GRID, *FINE)}[args.shipped_grid]
+    todo = [(i, c) for i, c in enumerate(cells()) if args.only is None or c.kind.startswith(args.only)][: args.limit]
+    (out / "implementation_notes.json").write_text(json.dumps(IMPLEMENTATION_NOTES, indent=1))
+    for n, (index, cell) in enumerate(todo):
+        path = out / "cells" / _cell_file(index, cell)
+        if path.exists():  # resume: a cell's file is written whole, only after the cell finishes
+            print(f"stage2: cell {n + 1}/{len(todo)} {cell.kind} done already", flush=True)
+            continue
+        start = time.perf_counter()
+        results = [run_seed(cell, s, ref, grid) for s in range(args.seeds)]
+        timing = {
+            "wall_s": round(time.perf_counter() - start, 2), "seeds": args.seeds, "shipped_thresholds": len(grid),
+            "ideal_s": round(sum(r.seconds_ideal for r in results), 2),
+            "shipped_s": round(sum(r.seconds_shipped for r in results), 2),
+        }  # fmt: skip
+        with (out / "timing.jsonl").open("a") as f:
+            f.write(json.dumps({"index": index, **asdict(cell), **timing}) + "\n")
+        if args.seeds == 50:
+            _controls(cell, results, out, grid)
+            _write_cell(path, summarize(cell, results, grid))
+        print(f"stage2: cell {n + 1}/{len(todo)} {cell.kind} {timing['wall_s']} s", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
