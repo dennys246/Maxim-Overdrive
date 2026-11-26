@@ -241,7 +241,9 @@ Stage 2's code review raised four questions, and its first end-to-end run a fift
 - **A3, the positive control online.** With frozen prototypes, a person whose first frame joins another's
   cluster can move when a closer prototype appears later. So even at σ_w = 0, misses appear at 0.70–0.97, in
   both L-online-ideal and Maxim's EC (0.04–0.10 on one seed). The control is read at each layer's selected
-  pairs: miss 0 on every reported seed, or the run is void. Misses at other thresholds are reported as a finding
+  pairs: miss 0 on every reported seed, or the run is void. The pairs are those each layer selects on the
+  centre (owner, 2026-11-25), since pairs selected on the control's own zero-noise seeds would be nearly
+  self-fulfilling. The control's own pairs are reported. The fixed 0.85 pair isn't checked. Misses at other thresholds are reported as a finding
   about online leader clustering. **Disclosed:** at the first end-to-end run, the control cell carried the
   centre's 20% twins (the author's choice, which the protocol doesn't specify). It failed on 1 of 25 reported
   seeds at 0.98: a person first joined a stranger's cluster, then moved to their twin's once the twin appeared.
@@ -254,3 +256,6 @@ Stage 2's code review raised four questions, and its first end-to-end run a fift
   centroid, physical units, `min_delta` 0.05, gain on, E = 6. The mechanism cross is unchanged.
 - **A7, the miss rule.** §6 as written: returns before the first resolved encounter miss, and that encounter
   itself doesn't. The stricter count, which also counts it, is a labelled diagnostic.
+- **Floor control, as §6 states it:** both median pairwise rates, false-match and miss, are checked against the
+  permutation null, along with miss ≥ 0.5, at the centre's protocol pair. Stage 2's first draft checked
+  false-match only.

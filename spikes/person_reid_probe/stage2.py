@@ -79,7 +79,8 @@ IMPLEMENTATION_NOTES = (
     "Floor control (§6): features are redrawn per encounter (K independent populations), so slots carry no "
     "identity. Its null deals the encounters' clusters to people at random, 100 permutations per seed, for both "
     "layers. It is checked at each threshold of the centre's protocol-selected pair (control_floor.json): median "
-    "false-match within the null's 2.5th-97.5th percentile, and median miss at least 0.5.",
+    "false-match and median miss each within the null's 2.5th-97.5th percentile, and median miss at least 0.5. "
+    "The centre must have finished first; the run refuses to start a control otherwise.",
     "Seeds come from a SHA-256 of the cell's description and the seed number (not the cell's index, §5), so they "
     "don't depend on the cell's position. The cross contains exact copies of the centre's settings; the centre "
     "Stage 3 reads against is the cell of kind 'centre'.",
@@ -90,10 +91,12 @@ IMPLEMENTATION_NOTES = (
     "timing.jsonl gets one line per cell run.",
     "Positive control (A3), with twins 0% (a twin is a second near-identical person, a crowding effect; "
     "finding:positive-twins runs the same cell with twins 20% and is reported, not checked): at sigma_w = 0, "
-    "L-online-ideal and A-person's L-shipped (frozen, min_delta 0) must "
-    "miss nothing at each of their selected pairs on every reported seed (control_positive.json, 'check'); a "
-    "failure voids the run. Misses at other thresholds are listed as a finding: online, a person founded inside "
-    "another's cluster can move when a closer prototype appears later.",
+    "L-online-ideal and A-person's L-shipped (frozen, min_delta 0) must miss nothing on every reported seed at "
+    "the protocol and extended pairs each layer selected on the centre (owner, A3; control_positive.json, "
+    "'check_at_centre_pairs'); a failure voids the run. The pairs selected on the control's own seeds are "
+    "reported, not checked, since at sigma_w = 0 they are nearly self-fulfilling. Misses at other thresholds are "
+    "listed as a finding: online, a person founded inside another's cluster can move when a closer prototype "
+    "appears later.",
     "Grids (A4): L-shipped runs EXTENDED (§5's grid plus 0.996-0.999); L-online-ideal runs all 114. Both layers "
     "get the protocol and extended selections, so rows 3 and 4 compare like with like; the ideal also gets the "
     "fine one.",
@@ -281,7 +284,7 @@ def shipped_labels(stream: Stream, cell: Cell, t: float) -> tuple[np.ndarray, fl
         gated += f > 0 and encoder.last_encode_margin(agent_id="observer", modality=modality) is None
         if node is not None:
             out[f] = ids.setdefault(node, len(ids))
-    return out, gated / len(stream.calls)
+    return out, gated / max(len(stream.calls) - 1, 1)
 
 
 def encounter_clusters(labels: np.ndarray, stream: Stream, p: int) -> tuple[np.ndarray, int]:
@@ -352,11 +355,15 @@ def rates(labels: np.ndarray, stream: Stream, p: int) -> dict[str, float]:
     }
 
 
-def permuted_false_match(labels: np.ndarray, stream: Stream, p: int, rng: np.random.Generator, n: int = 100):
-    """The floor control's null: false-match with the encounters' clusters dealt to people at random."""
+def permuted_null(labels: np.ndarray, stream: Stream, p: int, rng: np.random.Generator, n: int = 100):
+    """The floor control's null (§6): false-match and miss with the encounters' clusters dealt to people at random."""
     ec, _ = encounter_clusters(labels, stream, p)
     flat = ec.ravel()
-    return [_false_match(_share(flat[rng.permutation(len(flat))].reshape(p, K)), stream.twin_of)[0] for _ in range(n)]
+    out = []
+    for _ in range(n):
+        dealt = flat[rng.permutation(len(flat))].reshape(p, K)
+        out.append((_false_match(_share(dealt), stream.twin_of)[0], _miss(dealt, strict=False)))
+    return out
 
 
 @dataclass
@@ -366,7 +373,7 @@ class SeedResult:
     gate: float
     seconds_ideal: float
     seconds_shipped: float
-    null: dict[str, dict[float, list[float]]] | None
+    null: dict[str, dict[float, list[tuple[float, float]]]] | None
 
 
 def run_seed(cell: Cell, seed: int, ref: popmod.Reference, shipped_grid: tuple[float, ...]) -> SeedResult:
@@ -383,8 +390,8 @@ def run_seed(cell: Cell, seed: int, ref: popmod.Reference, shipped_grid: tuple[f
     if not cell.identity:
         rng = np.random.default_rng(cell.seed_for(seed + 1000))
         null = {
-            "ideal": {t: permuted_false_match(lab[i], stream, cell.p, rng) for i, t in enumerate(GRID)},
-            "shipped": {t: permuted_false_match(runs[t][0], stream, cell.p, rng) for t in GRID},
+            "ideal": {t: permuted_null(lab[i], stream, cell.p, rng) for i, t in enumerate(GRID)},
+            "shipped": {t: permuted_null(runs[t][0], stream, cell.p, rng) for t in GRID},
         }
     return SeedResult(ideal, shipped, runs[shipped_grid[0]][1], t1 - t0, t2 - t1, null)
 
@@ -414,7 +421,7 @@ def _selections(results: list[SeedResult], layer: str, grid: tuple[float, ...]) 
     fm = _median(results, layer, SEEDS_SELECT, "false_match", grid)
     miss = _median(results, layer, SEEDS_SELECT, "miss", grid)
     out = {"protocol": stage1._select(fm, miss, list(range(len(GRID))))[:2]}  # noqa: SLF001 - Stage 1's rule
-    extended = sorted((i for i, t in enumerate(grid) if t in EXTENDED), key=lambda i: grid[i])
+    extended = [grid.index(t) for t in EXTENDED if t in grid]  # first occurrence: FINE repeats GRID's values
     if len(extended) > len(GRID):
         out["extended"] = stage1._select(fm, miss, extended)[:2]  # noqa: SLF001 - as above
     if len(grid) > len(EXTENDED):
@@ -431,7 +438,8 @@ def summarize(cell: Cell, results: list[SeedResult], shipped_grid: tuple[float, 
     for layer, grid in (("ideal", (*GRID, *FINE)), ("shipped", shipped_grid)):
         med = {k: _median(results, layer, SEEDS_REPORT, k, grid) for k in RATES}
         sels = _selections(results, layer, grid)
-        base = {**asdict(cell), "layer": layer, "gate_rate": float(np.median([r.gate for r in results]))}
+        base = {**asdict(cell), "layer": layer, "grid": ",".join(map(str, grid)),
+                "gate_rate": float(np.median([r.gate for r in results]))}  # fmt: skip
         for name, pair in sels.items():
             base[f"sel_{name}"] = f"{grid[pair[0]]}/{grid[pair[1]]}"
             base.update({f"{k}_{name}": v for k, v in _verdict(med, pair).items()})
@@ -446,52 +454,74 @@ def summarize(cell: Cell, results: list[SeedResult], shipped_grid: tuple[float, 
     return rows
 
 
-def _positive(results: list[SeedResult], shipped_grid: tuple[float, ...]) -> dict:
-    """A3: at sigma_w = 0 each layer misses nothing at its selected pairs, on every reported seed. Every
-    (seed, layer, threshold) with a non-zero miss is listed too, as the finding about online leader clustering."""
-    check = {}
-    for layer, grid in (("ideal", (*GRID, *FINE)), ("shipped", shipped_grid)):
-        for name, (a, b) in _selections(results, layer, grid).items():
-            worst = max(getattr(results[s], layer)[grid[i]]["miss"] for s in SEEDS_REPORT for i in (a, b))
-            check[f"{layer}:{name}:{grid[a]}/{grid[b]}"] = {"max_miss": worst, "passes": worst == 0.0}
-    misses = {
+def _misses(results: list[SeedResult]) -> dict:
+    return {
         f"{s}:{layer}": {str(t): rs["miss"] for t, rs in getattr(results[s], layer).items() if rs["miss"] > 0}
         for s in range(len(results))
         for layer in ("ideal", "shipped")
     }
-    return {"check": check, "misses_at_any_threshold": misses}
 
 
-def _floor(results: list[SeedResult], centre_pairs: dict[str, list[float]]) -> dict:
-    """§6's floor check per layer, at each threshold of the centre's protocol-selected pair."""
+def _positive(results: list[SeedResult], centre: dict[str, dict[str, list[float]]], shipped_grid) -> dict:
+    """A3: at sigma_w = 0 each layer misses nothing, on every reported seed, at the pairs it selected on the centre
+    (the void condition). The pairs selected on this cell's own seeds are reported beside it, not checked."""
+
+    def worst(layer: str, ts: list[float]) -> float:
+        return max(getattr(results[s], layer)[t]["miss"] for s in SEEDS_REPORT for t in ts)
+
+    check = {
+        f"{layer}:{name}:{'/'.join(map(str, ts))}": {"max_miss": worst(layer, ts), "passes": worst(layer, ts) == 0.0}
+        for layer, sels in centre.items()
+        for name, ts in sels.items()
+    }
+    own = {
+        f"{layer}:{name}:{grid[a]}/{grid[b]}": worst(layer, [grid[a], grid[b]])
+        for layer, grid in (("ideal", (*GRID, *FINE)), ("shipped", shipped_grid))
+        for name, (a, b) in _selections(results, layer, grid).items()
+    }
+    return {"check_at_centre_pairs": check, "own_pairs_max_miss": own, "misses_at_any_threshold": _misses(results)}
+
+
+def _floor(results: list[SeedResult], centre: dict[str, dict[str, list[float]]]) -> dict:
+    """§6's floor check per layer at the centre's protocol pair: median false-match and median miss each inside the
+    permutation null's 2.5th-97.5th percentile, and median miss at least 0.5."""
     out = {}
-    for layer, ts in centre_pairs.items():
-        for t in ts:
-            fm = float(np.median([getattr(results[s], layer)[t]["false_match"] for s in SEEDS_REPORT]))
-            miss = float(np.median([getattr(results[s], layer)[t]["miss"] for s in SEEDS_REPORT]))
-            null = [np.median([results[s].null[layer][t][j] for s in SEEDS_REPORT]) for j in range(100)]
-            lo, hi = np.percentile(null, [2.5, 97.5]).tolist()
-            out[f"{layer}:{t}"] = {
-                "false_match": fm, "null_2.5": lo, "null_97.5": hi, "miss": miss,
-                "passes": bool(lo <= fm <= hi and miss >= 0.5),
-            }  # fmt: skip
+    for layer, sels in centre.items():
+        for t in sels["protocol"]:
+            got = {}
+            for m, key in enumerate(("false_match", "miss")):
+                med = float(np.median([getattr(results[s], layer)[t][key] for s in SEEDS_REPORT]))
+                null = [np.median([results[s].null[layer][t][j][m] for s in SEEDS_REPORT]) for j in range(100)]
+                lo, hi = np.percentile(null, [2.5, 97.5]).tolist()
+                got[key] = {"median": med, "null_2.5": lo, "null_97.5": hi, "inside": bool(lo <= med <= hi)}
+            ok = got["false_match"]["inside"] and got["miss"]["inside"] and got["miss"]["median"] >= 0.5
+            out[f"{layer}:{t}"] = {**got, "passes": bool(ok)}
     return out
 
 
-def _centre_pairs(cell_dir: Path) -> dict[str, list[float]]:
+def _centre_pairs(cell_dir: Path) -> dict[str, dict[str, list[float]]]:
+    """Each layer's protocol and extended pairs, as the centre's file records them."""
     with (cell_dir / _cell_file(0, CENTRE)).open() as f:
         rows = list(csv.DictReader(f))
     return {
-        layer: sorted({float(r["threshold"]) for r in rows if r["layer"] == layer and "protocol" in r["selected"]})
+        layer: {
+            name: sorted(
+                float(r["threshold"]) for r in rows if r["layer"] == layer and name in r["selected"].split(",")
+            )
+            for name in ("protocol", "extended")
+        }
         for layer in ("ideal", "shipped")
     }
 
 
 def _controls(cell: Cell, results: list[SeedResult], out: Path, shipped_grid: tuple[float, ...]) -> None:
-    if cell.kind == "control:positive":
-        (out / "control_positive.json").write_text(json.dumps(_positive(results, shipped_grid), indent=1))
-    if cell.kind == "control:floor":
-        (out / "control_floor.json").write_text(json.dumps(_floor(results, _centre_pairs(out / "cells")), indent=1))
+    if cell.kind.startswith("control:"):
+        centre = _centre_pairs(out / "cells")
+        positive = cell.kind == "control:positive"
+        body = _positive(results, centre, shipped_grid) if positive else _floor(results, centre)
+        (out / f"{cell.kind.replace(':', '_')}.json").write_text(json.dumps(body, indent=1))
+    if cell.kind == "finding:positive-twins":
+        (out / "finding_positive_twins.json").write_text(json.dumps(_misses(results), indent=1))
 
 
 def _cell_file(index: int, cell: Cell) -> str:
@@ -505,6 +535,14 @@ def _write_cell(path: Path, rows: list[dict]) -> None:
         writer.writeheader()
         writer.writerows(rows)
     tmp.replace(path)
+
+
+def _check_resumed(path: Path, grid: tuple[float, ...]) -> None:
+    """A finished cell is skipped on resume only if it ran on the same shipped grid."""
+    with path.open() as f:
+        recorded = {r["grid"] for r in csv.DictReader(f) if r["layer"] == "shipped"}
+    if recorded != {",".join(map(str, grid))}:
+        raise SystemExit(f"stage2: {path.name} was written with another shipped grid; use a fresh output directory")
 
 
 def main(argv: list[str]) -> int:
@@ -521,9 +559,13 @@ def main(argv: list[str]) -> int:
     grid = {"protocol": GRID, "extended": EXTENDED, "fine": (*GRID, *FINE)}[args.shipped_grid]
     todo = [(i, c) for i, c in enumerate(cells()) if args.only is None or c.kind.startswith(args.only)][: args.limit]
     (out / "implementation_notes.json").write_text(json.dumps(IMPLEMENTATION_NOTES, indent=1))
+    centre_file = out / "cells" / _cell_file(0, CENTRE)
+    if any(c.kind.startswith("control:") for _, c in todo) and not centre_file.exists() and todo[0][0] != 0:
+        raise SystemExit("stage2: the controls are read at the centre's pairs; run the centre (cell 0) first")
     for n, (index, cell) in enumerate(todo):
         path = out / "cells" / _cell_file(index, cell)
         if path.exists():  # resume: a cell's file is written whole, only after the cell finishes
+            _check_resumed(path, grid)
             print(f"stage2: cell {n + 1}/{len(todo)} {cell.kind} done already", flush=True)
             continue
         start = time.perf_counter()
@@ -536,8 +578,8 @@ def main(argv: list[str]) -> int:
         with (out / "timing.jsonl").open("a") as f:
             f.write(json.dumps({"index": index, **asdict(cell), **timing}) + "\n")
         if args.seeds == 50:
-            _controls(cell, results, out, grid)
             _write_cell(path, summarize(cell, results, grid))
+            _controls(cell, results, out, grid)
         print(f"stage2: cell {n + 1}/{len(todo)} {cell.kind} {timing['wall_s']} s", flush=True)
     return 0
 
