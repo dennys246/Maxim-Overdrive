@@ -6,9 +6,11 @@ fresh ``EntorhinalCortex`` per (seed, threshold), configured explicitly for ever
 Maxim venv:
 
     <maxim-clone>/.venv/bin/python -E -s -W error spikes/person_reid_probe/stage2.py <out_dir> [--only KIND]
-        [--limit N] [--seeds N] [--shipped-grid protocol|fine]
+        [--limit N] [--seeds N] [--shipped-grid protocol|fine] [--list-only]
 
-``--seeds`` and ``--limit`` exist for timing; a reported run uses all 50 seeds.
+``--seeds`` and ``--limit`` exist for timing; a reported run uses all 50 seeds. Every run writes the plan listing
+(``stage2_cells.json``, cellfile.py's format) that the readers check the cell files against; ``--list-only``
+writes it and runs nothing. Cell files are written and checked on resume through cellfile.py.
 """
 
 from __future__ import annotations
@@ -21,9 +23,10 @@ import itertools
 import json
 import sys
 import time
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, fields, replace
 from pathlib import Path
 
+import cellfile
 import numpy as np
 import population as popmod
 import stage1
@@ -137,6 +140,16 @@ class Cell:
 CENTRE = Cell("centre")
 # A6 (owner, 2026-11-25): A-world's centre is the route as Maxim ships it.
 WORLD_CENTRE = Cell("centre:world", "world", centroid="frozen", units="physical")
+# The cell file's format has one owner, cellfile.py; Cell and the centres are held to it here.
+if tuple(f.name for f in fields(Cell)) != ("kind", *cellfile.SETTINGS):
+    raise SystemExit("stage2: Cell's fields and cellfile.SETTINGS differ")
+if {CENTRE.arm: CENTRE.kind, WORLD_CENTRE.arm: WORLD_CENTRE.kind} != cellfile.CENTRE_KINDS:
+    raise SystemExit("stage2: the centres' kinds and cellfile.CENTRE_KINDS differ")
+# The mechanism cross's levels, in Stage 2's product order; Stage 3 crosses the same levels.
+MECHANISMS = {
+    "centroid": ("running", "frozen"), "min_delta": (0.05, 0.0), "units": ("physical", "normalized"),
+    "ranges": ("tight", "loose"), "sigma_w": (0.1, 0.4),
+}  # fmt: skip
 
 
 def cells() -> list[Cell]:
@@ -144,10 +157,7 @@ def cells() -> list[Cell]:
     positive = replace(CENTRE, kind="control:positive", sigma_w=0.0, centroid="frozen", min_delta=0.0, twins=False)
     out.append(positive)
     out.append(WORLD_CENTRE)
-    for arm, cen, md, un, rg, sw, p in itertools.product(
-        ("person", "world"), ("running", "frozen"), (0.05, 0.0), ("physical", "normalized"), ("tight", "loose"),
-        (0.1, 0.4), (20, 100),
-    ):  # fmt: skip
+    for arm, cen, md, un, rg, sw, p in itertools.product(("person", "world"), *MECHANISMS.values(), (20, 100)):
         out.append(Cell("cross", arm, ranges=rg, sigma_w=sw, p=p, centroid=cen, min_delta=md, units=un))
     for arm in ("person", "world"):
         c = CENTRE if arm == "person" else WORLD_CENTRE
@@ -159,6 +169,8 @@ def cells() -> list[Cell]:
     out += [Cell("shipped", "world", centroid="frozen", min_delta=0.05, units="physical", e=e) for e in (0, 6, 20)]
     out.append(replace(CENTRE, kind="a5:person-gained", gain_on=True))
     out.append(replace(positive, kind="finding:positive-twins", twins=True))  # A3: reported, not a control
+    # Owner, 2026-11-26 (§10): the #1810 vendor case, one place for everyone; "fixed" is a place per person.
+    out.append(replace(WORLD_CENTRE, kind="oat:place=shared", place="shared"))
     return out
 
 
@@ -203,7 +215,12 @@ def _environment(rng: np.random.Generator, cell: Cell, order: list[int]) -> np.n
     """(encounters, PER, E) environment values per frame, in stream order."""
     places = rng.random((PLACES, cell.e))
     fixed = rng.integers(PLACES, size=cell.p)
-    where = [fixed[q] if cell.place == "fixed" else rng.integers(PLACES) for q in order]
+    if cell.place not in ("drawn", "fixed", "shared"):
+        raise SystemExit(f"stage2: unknown place rule {cell.place!r}")
+    if cell.place == "shared":
+        where = [0] * len(order)
+    else:
+        where = [fixed[q] if cell.place == "fixed" else rng.integers(PLACES) for q in order]
     jitter = rng.normal(0.0, 0.02, (len(order), PER, cell.e))
     return np.clip(places[where][:, None, :] + jitter, 0.0, 1.0)
 
@@ -503,7 +520,7 @@ def _floor(results: list[SeedResult], centre: dict[str, dict[str, list[float]]])
 
 def _centre_pairs(cell_dir: Path) -> dict[str, dict[str, list[float]]]:
     """Each layer's protocol and extended pairs, as the centre's file records them."""
-    with (cell_dir / _cell_file(0, CENTRE)).open() as f:
+    with (cell_dir / cellfile.file_name(0, CENTRE.kind)).open() as f:
         rows = list(csv.DictReader(f))
     return {
         layer: {
@@ -526,25 +543,44 @@ def _controls(cell: Cell, results: list[SeedResult], out: Path, shipped_grid: tu
         (out / "finding_positive_twins.json").write_text(json.dumps(_misses(results), indent=1))
 
 
-def _cell_file(index: int, cell: Cell) -> str:
-    return f"{index:03d}_{cell.kind.replace(':', '-').replace('=', '-')}.csv"
+def cell_settings(cell: Cell) -> dict[str, str]:
+    return {k: cellfile.as_text(v) for k, v in asdict(cell).items() if k != "kind"}
 
 
-def _write_cell(path: Path, rows: list[dict]) -> None:
-    tmp = path.with_suffix(".tmp")
-    with tmp.open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for r in rows for k in r)), restval="")
-        writer.writeheader()
-        writer.writerows(rows)
-    tmp.replace(path)
+def run_cell(out: Path, index: int, cell: Cell, *, grid: tuple[float, ...], seeds: int, ref: popmod.Reference) -> bool:
+    """Run one cell into out/cells, or skip it if its finished file holds this cell; True if it ran."""
+    path = out / "cells" / cellfile.file_name(index, cell.kind)
+    if path.exists():  # resume: a cell's file is written whole, only after the cell finishes
+        cellfile.check_finished(path, cell.kind, cell_settings(cell), ",".join(map(str, grid)))
+        return False
+    start = time.perf_counter()
+    results = [run_seed(cell, s, ref, grid) for s in range(seeds)]
+    timing = {
+        "wall_s": round(time.perf_counter() - start, 2), "seeds": seeds, "shipped_thresholds": len(grid),
+        "ideal_s": round(sum(r.seconds_ideal for r in results), 2),
+        "shipped_s": round(sum(r.seconds_shipped for r in results), 2), "code": code_version(),
+    }  # fmt: skip
+    with (out / "timing.jsonl").open("a") as f:
+        f.write(json.dumps({"index": index, **asdict(cell), **timing}) + "\n")
+    if seeds == 50:
+        cellfile.write_cell(path, summarize(cell, results, grid))
+        _controls(cell, results, out, grid)
+    print(f"cell {index} {cell.kind} {timing['wall_s']} s", flush=True)
+    return True
 
 
-def _check_resumed(path: Path, grid: tuple[float, ...]) -> None:
-    """A finished cell is skipped on resume only if it ran on the same shipped grid."""
-    with path.open() as f:
-        recorded = {r["grid"] for r in csv.DictReader(f) if r["layer"] == "shipped"}
-    if recorded != {",".join(map(str, grid))}:
-        raise SystemExit(f"stage2: {path.name} was written with another shipped grid; use a fresh output directory")
+CODE_FILES = ("cellfile.py", "population.py", "stage1.py", "stage2.py", "stage3.py")
+
+
+def code_version() -> dict[str, str]:
+    """The sha256 of each probe module a cell is computed by, recorded with the cell's timing."""
+    here = Path(__file__).resolve().parent
+    return {name: hashlib.sha256((here / name).read_bytes()).hexdigest() for name in CODE_FILES}
+
+
+def write_listing(out: Path) -> None:
+    entries = [cellfile.listing_entry(i, c.kind, asdict(c)) for i, c in enumerate(cells())]
+    cellfile.write_listing(out / "stage2_cells.json", entries, stage=2)
 
 
 def main(argv: list[str]) -> int:
@@ -555,6 +591,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--seeds", type=int, default=50)
     ap.add_argument("--shipped-grid", choices=("protocol", "extended", "fine"), default="extended")
     ap.add_argument("--shard", default="0/1", help="k/n: run every n-th selected cell from the k-th (parallel runs)")
+    ap.add_argument("--list-only", action="store_true", help="write the plan listing and run nothing")
     args = ap.parse_args(argv)
     k, n_shards = (int(x) for x in args.shard.split("/"))
     out = Path(args.out)
@@ -563,29 +600,16 @@ def main(argv: list[str]) -> int:
     grid = {"protocol": GRID, "extended": EXTENDED, "fine": (*GRID, *FINE)}[args.shipped_grid]
     todo = [(i, c) for i, c in enumerate(cells()) if args.only is None or c.kind.startswith(args.only)][: args.limit]
     todo = todo[k::n_shards]
+    write_listing(out)
+    if args.list_only:
+        return 0
     (out / "implementation_notes.json").write_text(json.dumps(IMPLEMENTATION_NOTES, indent=1))
-    centre_file = out / "cells" / _cell_file(0, CENTRE)
+    centre_file = out / "cells" / cellfile.file_name(0, CENTRE.kind)
     if any(c.kind.startswith("control:") for _, c in todo) and not centre_file.exists() and (not todo or todo[0][0]):
         raise SystemExit("stage2: the controls are read at the centre's pairs; run the centre (cell 0) first")
     for n, (index, cell) in enumerate(todo):
-        path = out / "cells" / _cell_file(index, cell)
-        if path.exists():  # resume: a cell's file is written whole, only after the cell finishes
-            _check_resumed(path, grid)
-            print(f"stage2: cell {n + 1}/{len(todo)} {cell.kind} done already", flush=True)
-            continue
-        start = time.perf_counter()
-        results = [run_seed(cell, s, ref, grid) for s in range(args.seeds)]
-        timing = {
-            "wall_s": round(time.perf_counter() - start, 2), "seeds": args.seeds, "shipped_thresholds": len(grid),
-            "ideal_s": round(sum(r.seconds_ideal for r in results), 2),
-            "shipped_s": round(sum(r.seconds_shipped for r in results), 2),
-        }  # fmt: skip
-        with (out / "timing.jsonl").open("a") as f:
-            f.write(json.dumps({"index": index, **asdict(cell), **timing}) + "\n")
-        if args.seeds == 50:
-            _write_cell(path, summarize(cell, results, grid))
-            _controls(cell, results, out, grid)
-        print(f"stage2: cell {n + 1}/{len(todo)} {cell.kind} {timing['wall_s']} s", flush=True)
+        ran = run_cell(out, index, cell, grid=grid, seeds=args.seeds, ref=ref)
+        print(f"stage2: cell {n + 1}/{len(todo)} {cell.kind} {'ran' if ran else 'done already'}", flush=True)
     return 0
 
 

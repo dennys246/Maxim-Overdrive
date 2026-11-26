@@ -8,3 +8,5 @@ rebalanced=2026-11-26T14:37:41Z stopped=shard1/4,shard3/4 cells_done=     124 re
 early=2026-11-26T17:40:07Z started oat:p=500 alone (world: --only oat:p=500 --shard 1/2, index 145; person: --shard 0/2, index 135); guard_shard1.sh stops shard 1/8 after 137 and runs 153 (--only oat:e=20) alone
 stopped=2026-11-26T17:40:57Z the early person oat:p=500 run (index 135): shard 7/8 reaches it first and finishes before index 145 anyway
 guard: stopped shard 1/8 at 2026-11-26T18:00:44Z
+chain_v1: start 2026-11-26T22:09:37Z
+chain_v1: vendor cell and Stage 2 read done 2026-11-26T22:19:25Z

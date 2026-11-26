@@ -1,6 +1,6 @@
 {
- "from": "read_stage2.py triggers.json, 160 cells read",
- "ruling": "owner, 2026-11-26: run the 10 levels below P = 500, then person P = 500; world P = 500 not run",
+ "from": "read_stage2.py triggers.json, all 161 Stage 2 cells read (the vendor cell, oat:place=shared, included)",
+ "ruling": "owner, 2026-11-26: run the 10 levels below P = 500, then person P = 500; world P = 500 not run. world place=shared (the vendor case, run after the Stage 2 review) triggered; it is not run until the owner rules on crossing it",
  "triggered": [
   {
    "arm": "person",
@@ -63,6 +63,11 @@
    "arm": "world",
    "factor": "p",
    "value": "500"
+  },
+  {
+   "arm": "world",
+   "factor": "place",
+   "value": "shared"
   }
  ]
 }

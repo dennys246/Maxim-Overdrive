@@ -274,3 +274,19 @@ triggered level. The ruling came after all 160 cells were read: 12 levels trigge
 process-hours. Stage 3 runs the 10 levels below P = 500, then A-person's P = 500 (`stage3/triggers.json`). A-world's
 P = 500 is not run. It read the centre's row 3 and triggered only by a median miss of 0.717 against the centre's
 0.703 upper limit, at about 94 process-hours. The results report it as triggered and not crossed.
+
+**Rulings after the review of the Stage 2 and 3 readers** (owner, 2026-11-26; the review is in
+`docs/design/reviews/person_reid_probe/stage3_scripts_*.md`).
+- **Row 3 reads L-online-ideal on its fine selection**, as L-encoding is read (Stage 1's fine row): like with like.
+  Rows 4 to 6 keep the extended selection (A4). On the extended grid, 8 person cells read row 3 only because
+  nothing lies between 0.90 and 0.95; row 7's examples go from 8 to 3.
+- **No Stage 2 cell is reused in Stage 3.** The one cell a level shares with Stage 2 is the draw that triggered it,
+  so Stage 3 reruns those 11 cells on its own seeds.
+- **"A fixed place per person" (§5) is not the #1810 vendor case.** It ties the environment to identity, and is
+  reported as "a place per person". One place for everyone is run as one Stage 2 cell (`oat:place=shared`). Its
+  environment is static, so it is the vendor's best case: in #1810's scenario the world channel changes between
+  encounters (the fire is put out). It triggered; it isn't crossed unless the owner rules so.
+- **A-world's encoding is checked offline**, as a labelled diagnostic beside its reading, since Stage 1 has no
+  environment and an A-world encoding failure reads row 3. Its cost comes to the owner before it runs.
+- **World P = 500 stays not run.** The 94 process-hours it was ruled on were estimated at Stage 2's load. Stage 3's
+  first 68 cells ran at 0.48 of the estimate, about 45 process-hours for this level; the owner has been told.

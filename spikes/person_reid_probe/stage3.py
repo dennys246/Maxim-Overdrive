@@ -1,18 +1,19 @@
 """Stage 3 of the person re-identification probe: each triggered factor level, crossed (protocol §5).
 
-§5: "A triggered factor is crossed with ranges, sigma_w and the mechanisms." The triggered levels come from
-read_stage2.py's triggers.json. Each level is crossed over ranges {tight, loose} x sigma_w {0.1, 0.4} x centroid
-{running, frozen} x min_delta {0.05, 0} x units {physical, normalized}, from its arm's centre (A-person's centre,
-or A-world's as shipped, A6), at the level's own value: 32 cells a level. A cell whose settings equal a Stage 2
-cell's is that cell, reused, not rerun. Run with the probe's Maxim venv, as Stage 2:
+§5: "A triggered factor is crossed with ranges, sigma_w and the mechanisms." The triggered levels are
+read_stage2.py's triggers.json, as the owner's §10 rulings narrow and order them (`stage3/triggers.json`: the
+levels to run, in order, and `not_run`). Each level is crossed over Stage 2's levels of ranges x sigma_w x centroid
+x min_delta x units (stage2.MECHANISMS), from its arm's centre (A-person's centre, or A-world's as shipped, A6), at
+the level's own value: 32 cells a level, every one run here on Stage 3's own seeds. Run with the probe's Maxim
+venv, as Stage 2:
 
-    <maxim-venv>/bin/python -E -s -W error spikes/person_reid_probe/stage3.py <triggers.json> <stage2-out> <out>
-    ... --estimate    print each cell's estimated wall time from Stage 2's measured timings, and run nothing
+    <maxim-venv>/bin/python -E -s -W error spikes/person_reid_probe/stage3.py <triggers.json> <stage2-read>
+        <stage2-out> <out> [--estimate] [--seeds N] [--shard k/n] [--indices i,j,...]
 
-The estimate is Stage 2's measured time for the cross cell with the same mechanisms, ranges and sigma_w at P = 20,
-scaled by the ratio of the level's one-at-a-time cell to its arm's centre. Stage 2's times were measured on four to
-five processes sharing one machine, so the estimate is for that load. §5: if a stage would take more than a day,
-its plan goes back to the owner before it runs.
+<stage2-read> is read_stage2.py's output directory: its triggers.json must equal the run's levels plus `not_run`,
+and Stage 2's controls must have passed. ``--estimate`` prints the plan's estimated time from Stage 2's measured
+timings and runs nothing; ``--indices`` runs only the named cells (cells rerun alone). §5: if a stage would take
+more than a day, its plan goes back to the owner before it runs.
 """
 
 from __future__ import annotations
@@ -21,29 +22,27 @@ import argparse
 import itertools
 import json
 import sys
-import time
 from dataclasses import asdict, fields, replace
 from pathlib import Path
 
+import cellfile
 import population as popmod
+import read_stage2
 import stage2
 from stage2 import CENTRE, EXTENDED, WORLD_CENTRE, Cell
 
-CROSS = {
-    "ranges": ("tight", "loose"),
-    "sigma_w": (0.1, 0.4),
-    "centroid": ("running", "frozen"),
-    "min_delta": (0.05, 0.0),
-    "units": ("physical", "normalized"),
-}
-TIMING_KEY = ("arm", "centroid", "min_delta", "units", "ranges", "sigma_w")
+ORDER = ("ranges", "sigma_w", "centroid", "min_delta", "units")  # the plan's order; changing it moves every index
+CROSS = {k: stage2.MECHANISMS[k] for k in ORDER}
+LEVEL_FACTORS = ("n", "p", "stress", "twins", "names", "e", "place")  # Stage 2's one-at-a-time factors
+CENTRES = {"person": CENTRE, "world": WORLD_CENTRE}
 NOTES = (
-    "Stage 3 (§5): each triggered level (read_stage2.py's triggers.json) crossed over ranges, sigma_w and the "
-    "three mechanisms (centroid, min_delta, units), 32 cells a level, from its arm's centre at the level's value. "
-    "Other settings stay at the arm's centre (P = 20 unless P is the level).",
-    "A cell whose settings, kind aside, equal a Stage 2 cell's is that cell, read from Stage 2's output; it is "
-    "listed in stage3_cells.json as reused.",
-    "Seeds come from the cell's description, kind 's3:<factor>=<value>' included, as in Stage 2.",
+    "Stage 3 (§5): each level in stage3/triggers.json crossed over ranges, sigma_w and the three mechanisms "
+    "(centroid, min_delta, units) at Stage 2's levels, 32 cells a level, from its arm's centre at the level's "
+    "value. Other settings stay at the arm's centre (P = 20 unless P is the level).",
+    "Every cell runs here, on seeds from its own description (kind 's3:<factor>=<value>' included). No Stage 2 "
+    "cell is reused: the one cell a level shares with Stage 2 is the draw that made the level trigger, so reusing "
+    "it would carry that selection into Stage 3 (review, determinism SHOULD-FIX 2; owner, 2026-11-26).",
+    "Each cell's timing line records the sha256 of the probe modules it was computed by (stage2.code_version).",
 )
 
 
@@ -57,36 +56,46 @@ def _value(factor: str, text: str) -> object:
     return type(default)(text)
 
 
-def _settings(cell: Cell) -> tuple[object, ...]:
-    return tuple(v for k, v in asdict(cell).items() if k != "kind")
+def _level(t: dict[str, str]) -> dict[str, object]:
+    """One trigger, checked: a known arm, a one-at-a-time factor, and a value that isn't its centre's."""
+    if t.get("arm") not in CENTRES or t.get("factor") not in LEVEL_FACTORS:
+        raise SystemExit(f"stage3: {t} is not a one-at-a-time level of a known arm")
+    value = _value(t["factor"], t["value"])
+    if getattr(CENTRES[t["arm"]], t["factor"]) == value:
+        raise SystemExit(f"stage3: {t} is its arm's centre value, not a level")
+    return {t["factor"]: value}
 
 
 def plan(triggered: list[dict[str, str]]) -> list[Cell]:
-    """Every Stage 3 cell, once, in a fixed order."""
+    """Every Stage 3 cell, in a fixed order; refused if two levels would plan the same cell."""
     out: list[Cell] = []
     seen: set[tuple[object, ...]] = set()
     for t in triggered:
-        base = CENTRE if t["arm"] == "person" else WORLD_CENTRE
-        level = {t["factor"]: _value(t["factor"], t["value"])}
+        level = _level(t)
         for combo in itertools.product(*CROSS.values()):
-            cell = replace(base, kind=f"s3:{t['factor']}={t['value']}", **dict(zip(CROSS, combo, strict=True)))
+            crossed = dict(zip(CROSS, combo, strict=True))
+            cell = replace(CENTRES[t["arm"]], kind=f"s3:{t['factor']}={t['value']}", **crossed)
             cell = replace(cell, **level)
-            if _settings(cell) not in seen:
-                seen.add(_settings(cell))
-                out.append(cell)
+            key = tuple(stage2.cell_settings(cell).values())
+            if key in seen:
+                raise SystemExit(f"stage3: two levels plan the same cell ({cell.kind})")
+            seen.add(key)
+            out.append(cell)
     return out
 
 
-def reused(cells: list[Cell]) -> dict[int, int]:
-    """Stage 3 index -> Stage 2 index, for cells Stage 2 already ran with the same settings.
-
-    When two Stage 2 cells share settings (A-world's one-at-a-time E = 0 and the as-shipped E = 0 cell), the
-    first is reused: the one-at-a-time cell, whose level is the trigger.
-    """
-    by_settings: dict[tuple[object, ...], int] = {}
-    for i, c in enumerate(stage2.cells()):
-        by_settings.setdefault(_settings(c), i)
-    return {i: by_settings[_settings(c)] for i, c in enumerate(cells) if _settings(c) in by_settings}
+def load_triggers(path: Path, stage2_read: Path) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """The run's levels and the ruled-out ones, refused unless together they are the Stage 2 reader's triggers."""
+    body = json.loads(path.read_text())
+    run, not_run = body["triggered"], body.get("not_run", [])
+    reader_body = json.loads((stage2_read / "triggers.json").read_text())
+    if reader_body.get("partial", True):
+        raise SystemExit(f"stage3: {stage2_read}/triggers.json is from a partial read of Stage 2, or predates the flag")
+    reader = reader_body["triggered"]
+    as_set = {(t["arm"], t["factor"], t["value"]) for t in (*run, *not_run)}
+    if as_set != {(t["arm"], t["factor"], t["value"]) for t in reader} or len(as_set) != len(run) + len(not_run):
+        raise SystemExit(f"stage3: {path} is not {stage2_read}/triggers.json split into levels run and not run")
+    return run, not_run
 
 
 def _timings(stage2_out: Path) -> list[dict[str, object]]:
@@ -95,67 +104,77 @@ def _timings(stage2_out: Path) -> list[dict[str, object]]:
 
 
 def estimate(cell: Cell, factor: str, timings: list[dict[str, object]]) -> float | None:
-    """Estimated wall seconds, or None when Stage 2 has no timing to scale from."""
+    """Estimated wall seconds at Stage 2's load, or None when Stage 2 has no timing to scale from.
+
+    Stage 2's measured time for the cross cell with the same mechanisms, ranges and sigma_w at P = 20, scaled by
+    the level's one-at-a-time cell over its arm's centre. Stage 2 ran four to five processes on one machine; the
+    first 68 Stage 3 cells took 0.48 of this estimate (measured on the mini, 2026-11-26).
+    """
     me = asdict(cell)
-    cross = [t for t in timings if t["kind"] == "cross" and t["p"] == 20 and all(t[k] == me[k] for k in TIMING_KEY)]
+    same = ("arm", *ORDER)
+    cross = [t for t in timings if t["kind"] == "cross" and t["p"] == 20 and all(t[k] == me[k] for k in same)]
     level = [t for t in timings if t["kind"] == f"oat:{factor}={me[factor]}" and t["arm"] == me["arm"]]
-    centre = [t for t in timings if t["kind"] == ("centre" if me["arm"] == "person" else "centre:world")]
+    centre = [t for t in timings if t["kind"] == CENTRES[cell.arm].kind]
     if not (cross and level and centre):
         return None
     return float(cross[0]["wall_s"]) * float(level[0]["wall_s"]) / float(centre[0]["wall_s"])
 
 
-def _report_estimate(cells: list[Cell], skip: dict[int, int], timings: list[dict[str, object]]) -> None:
+def _report_estimate(cells: list[Cell], timings: list[dict[str, object]]) -> None:
     total, unknown = 0.0, []
     for i, c in enumerate(cells):
-        if i in skip:
-            continue
-        factor = c.kind[3:].split("=", 1)[0]
-        est = estimate(c, factor, timings)
+        est = estimate(c, c.kind[3:].split("=", 1)[0], timings)
         if est is None:
             unknown.append(i)
         else:
             total += est
-    print(f"stage3: {len(cells)} cells, {len(skip)} reused from Stage 2, {len(cells) - len(skip)} to run")
-    print(f"stage3: estimated {total / 3600:.1f} h of one process at Stage 2's load; no estimate for {unknown}")
+    print(f"stage3: {len(cells)} cells; estimated {total / 3600:.1f} h of one process at Stage 2's load")
+    print(f"stage3: no estimate for {unknown}")
+
+
+def _listing(cells: list[Cell]) -> list[dict[str, object]]:
+    def entry(i: int, c: Cell) -> dict[str, object]:
+        factor, value = c.kind[3:].split("=", 1)
+        return cellfile.listing_entry(i, c.kind, asdict(c), factor=factor, value=value)
+
+    return [entry(i, c) for i, c in enumerate(cells)]
+
+
+def _todo(cells: list[Cell], shard: str, indices: str | None) -> list[tuple[int, Cell]]:
+    if indices is not None:
+        wanted = [int(x) for x in indices.split(",")]
+        if any(not 0 <= i < len(cells) for i in wanted):
+            raise SystemExit("stage3: --indices names a cell outside the plan")
+        return [(i, cells[i]) for i in wanted]
+    k, n_shards = (int(x) for x in shard.split("/"))
+    return list(enumerate(cells))[k::n_shards]
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("triggers")
-    ap.add_argument("stage2_out")
-    ap.add_argument("out")
+    for name in ("triggers", "stage2_read", "stage2_out", "out"):
+        ap.add_argument(name)
     ap.add_argument("--estimate", action="store_true")
     ap.add_argument("--seeds", type=int, default=50)
     ap.add_argument("--shard", default="0/1", help="k/n: run every n-th cell from the k-th (parallel runs)")
+    ap.add_argument("--indices", default=None, help="comma-separated cell indices to run alone")
     args = ap.parse_args(argv)
-    triggered = json.loads(Path(args.triggers).read_text())["triggered"]
-    cells, out = plan(triggered), Path(args.out)
-    skip = reused(cells)
+    run, not_run = load_triggers(Path(args.triggers), Path(args.stage2_read))
+    cells, out = plan(run), Path(args.out)
     if args.estimate:
-        _report_estimate(cells, skip, _timings(Path(args.stage2_out)))
+        _report_estimate(cells, _timings(Path(args.stage2_out)))
         return 0
+    failed = read_stage2.check_controls(Path(args.stage2_out))
+    if failed:
+        raise SystemExit(f"stage3: Stage 2 is void, a control failed: {failed}")
     (out / "cells").mkdir(parents=True, exist_ok=True)
-    listing = [{"index": i, **asdict(c), "reused_stage2_index": skip.get(i)} for i, c in enumerate(cells)]
-    (out / "stage3_cells.json").write_text(json.dumps(listing, indent=1))
+    header = {"stage": 3, "triggered": run, "not_run": not_run}
+    cellfile.write_listing(out / "stage3_cells.json", _listing(cells), **header)
     (out / "implementation_notes.json").write_text(json.dumps([*stage2.IMPLEMENTATION_NOTES, *NOTES], indent=1))
-    k, n_shards = (int(x) for x in args.shard.split("/"))
-    todo = [(i, c) for i, c in enumerate(cells) if i not in skip][k::n_shards]
-    ref = popmod.reference()
+    todo, ref = _todo(cells, args.shard, args.indices), popmod.reference()
     for n, (index, cell) in enumerate(todo):
-        path = out / "cells" / stage2._cell_file(index, cell)  # noqa: SLF001 - Stage 2's own file rule
-        if path.exists():
-            stage2._check_resumed(path, EXTENDED)  # noqa: SLF001 - as above
-            print(f"stage3: cell {n + 1}/{len(todo)} {cell.kind} done already", flush=True)
-            continue
-        start = time.perf_counter()
-        results = [stage2.run_seed(cell, s, ref, EXTENDED) for s in range(args.seeds)]
-        wall = round(time.perf_counter() - start, 2)
-        with (out / "timing.jsonl").open("a") as f:
-            f.write(json.dumps({"index": index, **asdict(cell), "wall_s": wall, "seeds": args.seeds}) + "\n")
-        if args.seeds == 50:
-            stage2._write_cell(path, stage2.summarize(cell, results, EXTENDED))  # noqa: SLF001 - as above
-        print(f"stage3: cell {n + 1}/{len(todo)} {cell.kind} {wall} s", flush=True)
+        ran = stage2.run_cell(out, index, cell, grid=EXTENDED, seeds=args.seeds, ref=ref)
+        print(f"stage3: cell {n + 1}/{len(todo)} {cell.kind} {'ran' if ran else 'done already'}", flush=True)
     return 0
 
 
