@@ -64,7 +64,7 @@ The name sets made no difference (62 / 0 / 58 for each set), so Maxim's hashed b
 So offline, Maxim's encoding doesn't limit person features against the pairwise human band. The limits are ours:
 clothing that changes, and the noisiest viewing (N = 4, loose ranges, σ_w 0.4).
 
-### The game bar: two findings, the first about the bar itself
+### The game bar: two findings, the first about the bar itself (superseded by the rerun below)
 
 **Correction first.** The game bar I recommended can't be met in any twins cell, by construction. A twin is its
 partner plus 0.25 SD of clipped jitter (§4), less than the frame noise at σ_w ≥ 0.25 and close to it at 0.1. The
@@ -127,3 +127,70 @@ apart, a fifth of the steps below, which favours a pair there; each selected pai
 A correction: an earlier version of this section called the protocol grid's reading the frozen one. The note declared
 before the run reads §7 on the fine selection, and the text now says so. This run, too, went straight to `nice 15`
 instead of the waiter §8 names.
+
+## Stage 1 rerun under A1 and A2 (2026-11-26)
+
+**Correction first.** The first run's section says the encoding "needs a higher threshold to separate as well, and at
+that threshold per-person merge runs higher". The rerun shows that was mostly the grid stopping at 0.995. With the
+top extended, the encoding's merge in the example table is within 0.03 of the features layer's in five of six rows
+(N = 4 loose: 0.28/0.23 against 0.31/0.25, where it read 0.63/0.35); N = 4 tight is the exception, 0.22/0.12 against
+0.12/0.10. It fails the game bar where the features layer passes in 4 of 150 twin-free cells, not 30.
+
+Run: `spikes/person_reid_probe/stage1.py` at `a08971c` (unchanged through `d7ec179`, which `run.log` stamps),
+through the shared-machine waiter, 860 cells × 50 seeds, exit 0, about 2 h 40 min. Files in `stage1_a1a2/`:
+`stage1_selected.csv` (as before: every selected row, and each cell's protocol-grid row at 0.85),
+`implementation_notes.json`, `reference.json` (identical to the first run's) and `run.log`. The full CSV (196,080
+rows, 75 MB) is kept outside the tree, sha256 `c5cff7ef…c7116`.
+
+**What reproduces.** All 189,200 rows of the first run are bit-identical in the rerun (30 rate columns, AUC and d′);
+the rerun adds the rows at 0.996–0.999 and the non-twin merge columns. No band or well verdict changed in any cell
+or layer, so the map of rows 1 and 2 above stands: 310 main cells read row 1 and 290 read 3+, row 2 holds in the same
+5 ablation and subset cells, and the same 48 main cells flip between the grids.
+
+**The game bar** (fine selection, both pair members, P = 20, main cross without stress, 150 cells a column):
+
+| | features, no twins | features, twins | encoding, no twins | encoding, twins |
+|---|---|---|---|---|
+| first run | 87 | 20 | 57 | 0 |
+| rerun (A1, A2) | 87 | 87 | 83 | 83 |
+
+- **A1 works as ruled.** A twins cell now reads like its twin-free counterpart (298 of 300 encoding verdicts agree).
+  Twin confusion beside it, median twin false-match at the selected pair: 0.45–0.50 at σ_w 0, 0.70–0.80 at 0.05,
+  1.0 from 0.1 up. Counting everyone, P = 20 merge in twins cells at σ_w 0.05–0.1 is 0.20; outside twins, 0.00.
+- **A2 flipped 26 encoding cells to pass, every one on a pair 0.001 wide** (11 at 0.997/0.998, 10 at 0.998/0.999, 5 at
+  0.995/0.996). The uneven top steps favour such pairs (A2 delta review), so these 26 passes test about a fifth of
+  the threshold robustness the others do; `sel_fine_width` marks them.
+- **Where the layers differ:** the encoding fails and the features layer passes in 8 cells, N 10 loose σ_w 0.2 (the
+  encoding's lower member merges 0.18–0.28, against 0.09–0.10) and N 4 loose σ_w 0.05 (0.11–0.17 against 0.06–0.08).
+  The encoding never passes where the features layer fails.
+- **Where both fail:** N = 4 from σ_w 0.1, N = 6 from 0.2, and N = 10 at 0.4 (features also pass 2 of 5 N 10 loose
+  cells at 0.2; the encoding passes only N 10 tight there). The game bar is met at σ_w ≤ 0.1 with N ≥ 6, and below
+  that noise at N = 4.
+- **At P = 100** (300 cells, twins included): features 141, encoding 109; by σ_w 0 / 0.05 / 0.1 / 0.2 / 0.4,
+  features 60 / 50 / 29 / 2 / 0 and encoding 50 / 40 / 19 / 0 / 0.
+
+**The top of the grid.** Of the 157 cells whose encoding pair sat at 0.99/0.995, 28 keep it, 94 move to a pair inside
+the new steps and 35 sit at the new top, 0.998/0.999. Those 35 are all σ_w ≤ 0.05 (σ_w 0 at N 4 and at N 6 loose;
+σ_w 0.05 at N 4 loose) and all meet the game bar at P = 20; they are still bounds. Ten of them (N 4, loose, σ_w 0)
+fail it at P = 100: at 0.998, 14–19% of 100 noise-free people share a cluster. Four features over physical-limit
+ranges compress so far toward cos 1 that 0.999 doesn't separate a hundred people.
+
+**Example table, replaced** (σ_w 0.1, name set a, no twins, P = 20 merge at the pair's members):
+
+| N, ranges | features: pair, merge | encoding: pair, merge | d′ features / encoding |
+|---|---|---|---|
+| 4, tight | 0.935/0.94, 0.12/0.10 | 0.99/0.995, 0.22/0.12 | 4.0 / 2.5 |
+| 4, loose | 0.945/0.95, 0.31/0.25 | 0.996/0.997, 0.28/0.23 | 3.4 / 2.2 |
+| 6, tight | 0.93/0.935, 0.02/0.00 | 0.99/0.995, 0.02/0.00 | 4.9 / 3.0 |
+| 6, loose | 0.94/0.945, 0.07/0.04 | 0.995/0.996, 0.06/0.04 | 4.1 / 2.6 |
+| 10, tight | 0.915/0.92, 0.00/0.00 | 0.99/0.995, 0.00/0.00 | 6.1 / 3.6 |
+| 10, loose | 0.945/0.95, 0.00/0.00 | 0.995/0.996, 0.00/0.00 | 5.0 / 3.0 |
+
+The encoding's d′ is lower in every row while its merge is the same: d′ assumes Gaussian scores, and the encoding's
+are squeezed toward 1. A threshold cares about ranking (AUC, within 0.016 everywhere), which the encoding keeps.
+
+**At 0.85, unchanged:** non-twin merge at P = 20 is 1.00 in every cell checked (name set a, σ_w 0.1 and 0.4, with
+and without twins), miss 0, false-match 0.32–0.81.
+
+**For Stage 2:** its shipped grid runs to 0.999 (A4), so the online layers meet the same top. Where an online pair
+sits at 0.998/0.999 it is a bound, and the Stage 2 section reports it as one.
