@@ -259,3 +259,12 @@ Stage 2's code review raised four questions, and its first end-to-end run a fift
 - **Floor control, as §6 states it:** both median pairwise rates, false-match and miss, are checked against the
   permutation null, along with miss ≥ 0.5, at the centre's protocol pair. Stage 2's first draft checked
   false-match only.
+
+**Rulings during Stage 2, no amendment** (owner, 2026-11-26). The author had seen 140 of Stage 2's 160 cells when
+these questions were asked; both rulings keep the text as written.
+- **Row 7 stays literal.** Under "the first row that holds", a cell whose L-online-ideal fails reads row 3 even
+  when L-shipped meets, which is row 7's own example, so row 7 is unreachable. The reading keeps row 3, and those
+  cells are flagged and explained in the results (`read_stage2.py`, `row7_example`).
+- **The Stage 3 trigger as written.** "The centre's held-out threshold" is read as both members of the centre's
+  extended pair, in both layers; a level triggers if its reading changes or any of those medians falls outside the
+  centre's 10th–90th seed range. No effect-size floor is added.
