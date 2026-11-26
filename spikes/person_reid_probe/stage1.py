@@ -36,7 +36,9 @@ IMPLEMENTATION_NOTES = (
     "one whose optimum lies high (L-encoding). Both layers are therefore also selected on a common fine grid "
     "(0.500 to 0.995 in 0.005 steps, then 0.996 to 0.999 in 0.001 steps, amendment A2). §7's rows 1 and 2 are "
     "read on the fine selection, and every cell where the protocol grid's selection would give a different "
-    "reading is flagged (reading_flip).",
+    "reading is flagged (reading_flip). Because a pair is scored by its worse member, a pair 0.001 apart in the "
+    "top steps has an advantage over a pair 0.005 apart, and tests about a fifth of the robustness to the "
+    "threshold (A2 delta review, finding 2); sel_fine_width gives each selected pair's width.",
     "Frames (code review C3, delta D2): an encounter pair is scored by §6's majority rule on b's side: each of"
     " b's 3 frames is compared with a, and the pair's score is the median of the three, so b matches a at a "
     "threshold when at least 2 of its frames do. a is represented by its first frame, the frozen prototype the"
@@ -52,7 +54,8 @@ IMPLEMENTATION_NOTES = (
     "pairs and 16 others. Both layers use the same subsets. It is also reported at P = 100. A twin counts as "
     "another person for merge, since mistaking a twin is a recognition error a player would see. Amendment A1 "
     "(owner, 2026-11-25): merge_p20_nontwin and merge_p100_nontwin count only people outside a twin pair, a "
-    "person merging with anyone (a twin included); twin confusion is reported beside them as twin_false_match.",
+    "person merging with anyone (a twin included); twin confusion is reported beside them as twin_false_match. "
+    "Offline, merge is a direct match (a best score at or over the threshold), not a transitive cluster.",
     "Verdicts (code review C8): a selected pair is scored by its worse member, max over both thresholds of "
     "max(median false-match, median miss). meets_band: both thresholds have median false-match and median miss"
     " at or under 0.20; meets_well: the same at 0.10; game_bar (amendment A1): both thresholds have median "
@@ -343,6 +346,7 @@ def summarize(cell: Cell, runs: list[dict[str, dict]]) -> list[dict]:
             "sel_protocol": f"{thresholds[p_lo]}/{thresholds[p_hi]}",
             "sel_fine": f"{thresholds[f_lo]}/{thresholds[f_hi]}",
             "sel_fine_at_edge": f_lo == fine_idx[0] or f_hi == fine_idx[-1],
+            "sel_fine_width": round(thresholds[f_hi] - thresholds[f_lo], 3),
             **{f"{k}_protocol": v for k, v in v_protocol.items()},
             **{f"{k}_fine": v for k, v in v_fine.items()},
             "reading_flip": v_protocol != v_fine,

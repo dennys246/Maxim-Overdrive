@@ -119,8 +119,11 @@ Two questions for the owner, neither of which changes a frozen bar unless the ow
 
 The owner ruled amendments A1 (the game bar on non-twin people) and A2 (the fine grid to 0.999) in `protocol.md` §10.
 Stage 1 is rerun under them through the shared-machine waiter. The game-bar counts and the 157 cells at the grid's top
-above are replaced by the rerun's section below. The pairwise readings shouldn't move, since the rerun reproduces
-the old rates at every old threshold (two cells checked, 440 rows, no difference), and A2 only adds thresholds.
+above are replaced by the rerun's section below. The rerun reproduces the old rates at every old threshold (two
+cells checked, 440 rows, no difference), but A2 widens the search, so a fine pair can move and so can its reading.
+The review measured one that does (N = 4, tight, σ_w 0.05, twins: 0.99/0.995 becomes 0.997/0.998 and the game bar
+flips from fail to pass). Every reading is recomputed by the rerun, none carried over. The top steps are 0.001
+apart, a fifth of the steps below, which favours a pair there; each selected pair's width is reported.
 A correction: an earlier version of this section called the protocol grid's reading the frozen one. The note declared
 before the run reads §7 on the fine selection, and the text now says so. This run, too, went straight to `nice 15`
 instead of the waiter §8 names.
