@@ -290,3 +290,6 @@ P = 500 is not run. It read the centre's row 3 and triggered only by a median mi
   environment and an A-world encoding failure reads row 3. Its cost comes to the owner before it runs.
 - **World P = 500 stays not run.** The 94 process-hours it was ruled on were estimated at Stage 2's load. Stage 3's
   first 68 cells ran at 0.48 of the estimate, about 45 process-hours for this level; the owner has been told.
+- **The vendor level is crossed** (owner, 2026-11-26): `world place=shared`'s 32 cells run as their own Stage 3
+  directory (`stage3_vendor/`), since the main run's plan is fixed while it runs; seeds come from each cell's
+  description, so they are the cells the main plan would have run.
