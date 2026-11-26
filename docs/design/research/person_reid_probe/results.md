@@ -19,3 +19,98 @@ Reading: the `"person"` modality is accepted by `SensorEncoder.encode_sensors` o
 runtime, ATL or NAc. One person's frames complete and a different person separates, at threshold 0.95. Nothing opened
 a socket, including at import, and nothing was written under the temporary HOME or working directory. Two runs gave
 the same partition. Step 0 passes; Stage 1 may start.
+
+## Stage 1, offline geometry (2026-11-25)
+
+Run: `spikes/person_reid_probe/stage1.py` at `0829865`, with the probe's Maxim venv, `-E -s -W error`, `nice 15`.
+860 cells × 50 seeds, exit 0, about 3 h 30 min (14.6 s a cell, not the 8.5 s timed beforehand). Thresholds were
+selected on seeds 0–24 and every rate below is a median over seeds 25–49. The positive control (miss 0 at σ_w = 0)
+is an assertion in the run, and it passed. The floor control is online and runs in Stage 2.
+
+Files in `stage1/`: `stage1_selected.csv` (the selected thresholds of every cell and layer, and each cell's row at
+0.85), `implementation_notes.json`, `reference.json` and `run.log`. The full CSV (189,200 rows, 53 MB) is too large
+for the tree. It is kept outside it, sha256 `03b1b7e8…a1eb6ec`, and a rerun at `0829865` reproduces it.
+
+Two selections are reported, as the implementation notes declared before the run (C1). **Protocol** is the frozen
+§5 grid. **Fine** is 0.500–0.995 in steps of 0.005. §7's frozen reading is the protocol grid's. The fine grid shows
+where that grid's spacing, not the system, decided a reading.
+
+### The map, rows 1 and 2
+
+Main cross, 600 cells (N {4, 6, 10} × ranges × σ_w {0, 0.05, 0.1, 0.2, 0.4} × twins × stress × name sets a–e):
+
+| Condition | Cells | Row 1 (protocol / fine) | Row 2 | 3+ (fine) |
+|---|---|---|---|---|
+| clothing stress | 300 | 300 / 300 | 0 | 0 |
+| no stress, σ_w ≤ 0.1 | 180 | 0 / 0 | 0 | 180 |
+| no stress, σ_w 0.2 | 60 | 8 / 0 | 0 | 60 |
+| no stress, σ_w 0.4 | 60 | 50 / 10 | 0 | 50 |
+
+The name sets made no difference (62 / 0 / 58 for each set), so Maxim's hashed bases aren't a factor at these N.
+
+1. **Clothing stress is row 1 everywhere, even at N = 10.** When every return encounter redraws hue and clothing
+   lightness, the features layer misses 0.41–0.85 of returns at its best threshold, with false-match 0.40–0.85. At
+   N = 10 those two features are 3 of 11 sensors (hue is two), and that's enough. The encoding's miss is within
+   0.04 of it everywhere. This is ours: equally weighted features let a changed coat outvote a body. Stage 1 can't say
+   whether clothing-free features survive stress, because the ablations and subsets ran without stress.
+2. **Row 2 never holds in the main cross.** Wherever the raw features meet the human band, Maxim's encoding meets
+   it too. Row 2 holds in 5 of 260 ablation and subset cells under the fine selection. All five are loose ranges,
+   σ_w 0.4 and twins, and the margins are narrow: the encoding's lower pair member has false-match 0.21–0.29, against
+   the features layer's 0.17–0.20.
+3. **48 cells read row 1 on the protocol grid and 3+ on the fine one.** All 48 are σ_w 0.2–0.4 without stress. The
+   features layer's best pair falls between the protocol grid's 0.05 steps (0.82/0.825 against 0.80/0.85, say). That
+   is the grid's spacing, not the features. The frozen reading stays row 1, and these cells are flagged.
+
+So offline, Maxim's encoding doesn't limit person features against the pairwise human band. The limits are ours:
+clothing that changes, and the noisiest viewing (N = 4, loose ranges, σ_w 0.4).
+
+### The game bar: two findings, the first about the bar itself
+
+**Correction first.** The game bar I recommended can't be met in any twins cell, by construction. A twin is its
+partner plus 0.25 SD of clipped jitter (§4), less than the frame noise at σ_w ≥ 0.25 and close to it at 0.1. The
+selected thresholds merge twin pairs in nearly every cell (twin false-match median 1.0, and at least 0.8 in 91% of selected rows; 0.3–0.9 only at σ_w 0.05). At P = 20 the subsets hold two
+whole twin pairs, so 4 of 20 people (0.20) merge however good everything else is, against a bar of 0.10. I didn't
+check that when I proposed the bar.
+
+- **Twins:** encoding meets the game bar in 0 of 300 main cells, the features layer in 20 (σ_w ≤ 0.05, where twins
+  still separate). Every ablation and subset cell ran with twins, and none meets it. The tight σ_w = 0 cells sit
+  exactly at the 0.20 floor.
+- **No twins, no stress:** the features layer meets it in 87 of 150 cells, the encoding in 57. The encoding needs a
+  higher threshold to separate as well (at σ_w 0.1, d′ 2.2–3.6 against the features layer's 3.4–6.2, at nearly equal AUC), and at that
+  threshold per-person merge runs higher. Examples at σ_w 0.1, name set a:
+
+| N, ranges | features: pair, merge_p20 | encoding: pair, merge_p20 |
+|---|---|---|
+| 4, tight | 0.935/0.94, 0.12/0.10 | 0.99/0.995, 0.22/0.12 |
+| 4, loose | 0.945/0.95, 0.31/0.25 | 0.99/0.995, 0.63/0.35 |
+| 6, tight | 0.93/0.935, 0.02/0.00 | 0.99/0.995, 0.02/0.00 |
+| 6, loose | 0.94/0.945, 0.07/0.04 | 0.99/0.995, 0.23/0.06 |
+| 10, tight | 0.915/0.92, 0.00/0.00 | 0.99/0.995, 0.00/0.00 |
+
+- **The encoding's selection hits the top of the grid** in 157 main cells (fine pair 0.99/0.995; every one at
+  σ_w ≤ 0.1). The encoding numbers there are bounds: a threshold above 0.995 might do better. Stage 1's pairwise
+  verdicts don't depend on it, since those cells meet the band already. The game bar does.
+
+### At Maxim's default threshold, 0.85
+
+The encoding's false-match at 0.85 is 0.32–0.81 without stress or twins (name set a, σ_w 0.1 and 0.4), and per-person
+merge at P = 20 is 1.00 in every one of those cells. Miss is 0. At the shipped default, everyone a vendor sees is one
+person. That's the offline basis for #1810 Q3's question about a person-specific threshold. It is read against §7
+only in Stage 2, where the online layers run.
+
+### The diagnostics
+
+Best-of-3 is far kinder than the single first-frame prototype under stress and high σ_w, for example N = 6 tight
+σ_w 0.4: miss 0.075 first-frame, 0.0025 best-of-3. That gap is what a frozen single prototype costs, and Stage 2
+measures it online. AUC is nearly equal across the layers in every cell (within 0.016). d′ is lower for the encoding in every cell
+without stress, and within 0.09 of the features layer under stress.
+The encoding preserves the ranking and compresses it toward cos 1.
+
+### What this changes before Stage 2
+
+Two questions for the owner, neither of which changes a frozen bar unless the owner rules:
+1. **The game bar and twins.** Either the bar keeps counting twin merges (and twins cells always fail it, which is a
+   true statement about look-alikes and appearance alone), or it is read on non-twin people with twin confusion
+   reported beside it. As written it measures the population's design in those cells.
+2. **The fine grid's top.** Extending it above 0.995 (0.996–0.999) for Stage 2 would turn 157 bounds into
+   measurements. It would be an amendment to the declared deviation, recorded before Stage 2 runs.
