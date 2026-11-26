@@ -32,10 +32,11 @@ from scipy.stats import rankdata
 
 IMPLEMENTATION_NOTES = (
     "DEVIATION (code review C1): §3 selects each layer's threshold pair on §5's grid. That grid steps by 0.05 "
-    "below 0.95 and by 0.01 above, so a layer whose optimum lies low (L-features) is selected more coarsely "
-    "than one whose optimum lies high (L-encoding). Both layers are therefore also selected on a common fine "
-    "grid (0.500 to 0.995 in 0.005 steps). §7's rows 1 and 2 are read on the fine selection, and every cell "
-    "where the protocol grid's selection would give a different reading is flagged (reading_flip).",
+    "below 0.95 and by 0.01 above, so a layer whose optimum lies low (L-features) is selected more coarsely than "
+    "one whose optimum lies high (L-encoding). Both layers are therefore also selected on a common fine grid "
+    "(0.500 to 0.995 in 0.005 steps, then 0.996 to 0.999 in 0.001 steps, amendment A2). §7's rows 1 and 2 are "
+    "read on the fine selection, and every cell where the protocol grid's selection would give a different "
+    "reading is flagged (reading_flip).",
     "Frames (code review C3, delta D2): an encounter pair is scored by §6's majority rule on b's side: each of"
     " b's 3 frames is compared with a, and the pair's score is the median of the three, so b matches a at a "
     "threshold when at least 2 of its frames do. a is represented by its first frame, the frozen prototype the"
@@ -49,11 +50,13 @@ IMPLEMENTATION_NOTES = (
     "Per-person merge (code review C7, delta D4, D6) is reported at P = 20, the game bar's population, as the "
     "mean over 5 subsets of 20 from the seed's 100 people that keep §4's twin share: with twins, 2 whole twin "
     "pairs and 16 others. Both layers use the same subsets. It is also reported at P = 100. A twin counts as "
-    "another person for merge, since mistaking a twin is a recognition error a player would see.",
+    "another person for merge, since mistaking a twin is a recognition error a player would see. Amendment A1 "
+    "(owner, 2026-11-25): merge_p20_nontwin and merge_p100_nontwin count only people outside a twin pair, a "
+    "person merging with anyone (a twin included); twin confusion is reported beside them as twin_false_match.",
     "Verdicts (code review C8): a selected pair is scored by its worse member, max over both thresholds of "
     "max(median false-match, median miss). meets_band: both thresholds have median false-match and median miss"
-    " at or under 0.20; meets_well: the same at 0.10; game_bar: both thresholds have median P = 20 merge at or"
-    " under 0.10 and median miss at or under 0.20.",
+    " at or under 0.20; meets_well: the same at 0.10; game_bar (amendment A1): both thresholds have median "
+    "P = 20 non-twin merge at or under 0.10 and median miss at or under 0.20.",
     "The positive control (code review C9) is asserted: at sigma_w = 0 without stress, every miss must be 0 on"
     " both layers, or the run aborts.",
     "Population (code review C4, C5, C11): correlations are applied within each sex, so the population-level r"
@@ -76,13 +79,22 @@ IMPLEMENTATION_NOTES = (
 )
 
 GRID = (0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.96, 0.97, 0.98, 0.99)
-FINE = tuple(round(0.5 + 0.005 * i, 3) for i in range(100))
+FINE = (*(round(0.5 + 0.005 * i, 3) for i in range(100)), 0.996, 0.997, 0.998, 0.999)
 SEEDS_SELECT = range(25)
 SEEDS_REPORT = range(25, 50)
 DIM = 384
 P = 100
 K = 5
-RATES = ("false_match", "twin_false_match", "encounter_false_match", "miss", "merge_p20", "merge_p100")
+RATES = (
+    "false_match",
+    "twin_false_match",
+    "encounter_false_match",
+    "miss",
+    "merge_p20",
+    "merge_p100",
+    "merge_p20_nontwin",
+    "merge_p100_nontwin",
+)
 
 
 @dataclass(frozen=True)
@@ -191,10 +203,12 @@ def _person_scores(enc: np.ndarray, p: int, k: int) -> np.ndarray:
     return np.maximum(blocks, blocks.T)
 
 
-def _merge(person: np.ndarray, members: np.ndarray, t: np.ndarray) -> np.ndarray:
+def _merge(person: np.ndarray, members: np.ndarray, t: np.ndarray, counted: np.ndarray | None = None) -> np.ndarray:
+    """The share of the members (or of those `counted` marks) whose best score against another member reaches t."""
     sub = person[np.ix_(members, members)].copy()
     np.fill_diagonal(sub, -np.inf)
-    return (sub.max(1)[None, :] >= t[:, None]).mean(1)
+    best = sub.max(1) if counted is None else sub.max(1)[counted[members]]
+    return (best[None, :] >= t[:, None]).mean(1)
 
 
 def p20_subsets(rng: np.random.Generator, pop: popmod.Population, n: int = 5) -> list[np.ndarray]:
@@ -218,6 +232,7 @@ def _rates(enc: np.ndarray, pop: popmod.Population, subsets: list[np.ndarray]) -
     person = _person_scores(enc, p, k)
     i, j = np.triu_indices(p, 1)
     twin = pop.twin_of[i] == j
+    single = pop.twin_of < 0
     within = np.stack([enc[q * k + 1 : q * k + k, q * k] for q in range(p)]).ravel()
     enc_person = np.repeat(np.arange(p), k)
     diff = enc_person[:, None] != enc_person[None, :]
@@ -232,6 +247,8 @@ def _rates(enc: np.ndarray, pop: popmod.Population, subsets: list[np.ndarray]) -
         "miss": (within[None, :] < t[:, None]).mean(1),
         "merge_p100": _merge(person, np.arange(p), t),
         "merge_p20": np.mean([_merge(person, members, t) for members in subsets], axis=0),
+        "merge_p100_nontwin": _merge(person, np.arange(p), t, single),
+        "merge_p20_nontwin": np.mean([_merge(person, members, t, single) for members in subsets], axis=0),
     }
     out["auc"], out["dprime"] = _auc_dprime(within, enc_between)
     return out
@@ -291,7 +308,7 @@ def _verdicts(med: dict[str, np.ndarray], pair: tuple[int, int]) -> dict[str, bo
     return {
         "meets_band": both("false_match", 0.20) and both("miss", 0.20),
         "meets_well": both("false_match", 0.10) and both("miss", 0.10),
-        "game_bar": both("merge_p20", 0.10) and both("miss", 0.20),
+        "game_bar": both("merge_p20_nontwin", 0.10) and both("miss", 0.20),
     }
 
 

@@ -32,8 +32,8 @@ Files in `stage1/`: `stage1_selected.csv` (the selected thresholds of every cell
 for the tree. It is kept outside it, sha256 `03b1b7e8…a1eb6ec`, and a rerun at `0829865` reproduces it.
 
 Two selections are reported, as the implementation notes declared before the run (C1). **Protocol** is the frozen
-§5 grid. **Fine** is 0.500–0.995 in steps of 0.005. §7's frozen reading is the protocol grid's. The fine grid shows
-where that grid's spacing, not the system, decided a reading.
+§5 grid. **Fine** is 0.500–0.995 in steps of 0.005. That note, written before the run, reads §7 on the fine
+selection and flags each cell where the protocol grid's reading differs. The fine reading is the declared one.
 
 ### The map, rows 1 and 2
 
@@ -59,7 +59,7 @@ The name sets made no difference (62 / 0 / 58 for each set), so Maxim's hashed b
    the features layer's 0.17–0.20.
 3. **48 cells read row 1 on the protocol grid and 3+ on the fine one.** All 48 are σ_w 0.2–0.4 without stress. The
    features layer's best pair falls between the protocol grid's 0.05 steps (0.82/0.825 against 0.80/0.85, say). That
-   is the grid's spacing, not the features. The frozen reading stays row 1, and these cells are flagged.
+   is the grid's spacing, not the features. Their declared reading is the fine one, 3+, and they are flagged.
 
 So offline, Maxim's encoding doesn't limit person features against the pairwise human band. The limits are ours:
 clothing that changes, and the noisiest viewing (N = 4, loose ranges, σ_w 0.4).
@@ -114,3 +114,13 @@ Two questions for the owner, neither of which changes a frozen bar unless the ow
    reported beside it. As written it measures the population's design in those cells.
 2. **The fine grid's top.** Extending it above 0.995 (0.996–0.999) for Stage 2 would turn 157 bounds into
    measurements. It would be an amendment to the declared deviation, recorded before Stage 2 runs.
+
+### Superseded in part (2026-11-25)
+
+The owner ruled amendments A1 (the game bar on non-twin people) and A2 (the fine grid to 0.999) in `protocol.md` §10.
+Stage 1 is rerun under them through the shared-machine waiter. The game-bar counts and the 157 cells at the grid's top
+above are replaced by the rerun's section below. The pairwise readings shouldn't move, since the rerun reproduces
+the old rates at every old threshold (two cells checked, 440 rows, no difference), and A2 only adds thresholds.
+A correction: an earlier version of this section called the protocol grid's reading the frozen one. The note declared
+before the run reads §7 on the fine selection, and the text now says so. This run, too, went straight to `nice 15`
+instead of the waiter §8 names.

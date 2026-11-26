@@ -217,3 +217,19 @@ that is the case for the Maxim change. No outcome is a failure of the run, unles
 - Frames are independent draws. Real frames correlate, so the cache fires more often than here.
 - One appearance channel. Voice and appearance would be separate in Maxim; here they're one.
 - The preview in §2 means the threshold region isn't a blind prediction, though the online EC's behaviour is.
+
+## 10. Amendments (after Stage 1, before Stage 2)
+
+Each amendment was ruled by the owner and recorded before the data it changes was run. Stage 1 is rerun under them.
+
+- **A1, the game bar and twins** (owner, 2026-11-25). Stage 1 showed the §7 game bar can't be met in any twins cell
+  by construction: twins merge at every useful threshold, and two merged pairs are 0.20 of P = 20. The game bar
+  is read on people outside a twin pair: the median share of them who share a cluster with anyone (a twin
+  included) at P = 20 is ≤ 0.10, with median miss ≤ 0.20. Twin confusion (twin false-match) is reported beside
+  it, and merge counting everyone stays in the results.
+- **A2, the fine grid's top** (owner, 2026-11-25). The fine selection declared before Stage 1 (0.500–0.995 in
+  0.005 steps) put the encoding's pair at its top in 157 cells. It runs to 0.999: 0.996, 0.997, 0.998, 0.999.
+  Stage 2's online layers use the same grid.
+- **Disclosed:** §8 says the run goes through the shared-machine waiter. Stage 1 at `0829865` was run directly at
+  `nice 15` instead. The outputs are deterministic, so the numbers don't depend on it. Every later run goes through
+  the waiter.
