@@ -88,7 +88,9 @@ IMPLEMENTATION_NOTES = (
     "0.85 contradicts Maxim's recorded finding (A4 is wrong for N = 6, A5 combines it with a moved threshold), "
     "and every A-world row away from 0.85 is the same combination; both are labelled so in the results.",
     "Each cell is written to cells/<index>_<kind>.csv only when it finishes, so a run can stop and resume; "
-    "timing.jsonl gets one line per cell run.",
+    "timing.jsonl gets one line per cell run. --shard k/n splits the cells across parallel processes on one "
+    "output directory (the centre runs alone first, since the controls read its pairs); a cell's numbers don't "
+    "depend on which process or order ran it, since its seeds come from its own description.",
     "Positive control (A3), with twins 0% (a twin is a second near-identical person, a crowding effect; "
     "finding:positive-twins runs the same cell with twins 20% and is reported, not checked): at sigma_w = 0, "
     "L-online-ideal and A-person's L-shipped (frozen, min_delta 0) must miss nothing on every reported seed at "
@@ -552,15 +554,18 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--seeds", type=int, default=50)
     ap.add_argument("--shipped-grid", choices=("protocol", "extended", "fine"), default="extended")
+    ap.add_argument("--shard", default="0/1", help="k/n: run every n-th selected cell from the k-th (parallel runs)")
     args = ap.parse_args(argv)
+    k, n_shards = (int(x) for x in args.shard.split("/"))
     out = Path(args.out)
     (out / "cells").mkdir(parents=True, exist_ok=True)
     ref = popmod.reference()
     grid = {"protocol": GRID, "extended": EXTENDED, "fine": (*GRID, *FINE)}[args.shipped_grid]
     todo = [(i, c) for i, c in enumerate(cells()) if args.only is None or c.kind.startswith(args.only)][: args.limit]
+    todo = todo[k::n_shards]
     (out / "implementation_notes.json").write_text(json.dumps(IMPLEMENTATION_NOTES, indent=1))
     centre_file = out / "cells" / _cell_file(0, CENTRE)
-    if any(c.kind.startswith("control:") for _, c in todo) and not centre_file.exists() and todo[0][0] != 0:
+    if any(c.kind.startswith("control:") for _, c in todo) and not centre_file.exists() and (not todo or todo[0][0]):
         raise SystemExit("stage2: the controls are read at the centre's pairs; run the centre (cell 0) first")
     for n, (index, cell) in enumerate(todo):
         path = out / "cells" / _cell_file(index, cell)
