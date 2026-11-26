@@ -261,9 +261,13 @@ def main(argv: list[str]) -> int:
     stage1 = load_stage1(stage1_csv)
     cells = [load_cell(p) for p in sorted((out / "cells").glob("*.csv"))]
     rows = [reading_row(c, stage1) for c in cells]
-    by_kind = {(c.settings["arm"], c.kind): c for c in cells if c.kind != "cross"}
-    rows_by_kind = {(str(r["arm"]), str(r["kind"])): r for r in rows if r["kind"] != "cross"}
-    if len(by_kind) != sum(c.kind != "cross" for c in cells):
+    # Only the centres and the one-at-a-time cells are looked up by kind; the three as-shipped cells share one.
+    keyed = {*CENTRES.values()}
+    by_kind = {(c.settings["arm"], c.kind): c for c in cells if c.kind in keyed or c.kind.startswith("oat:")}
+    rows_by_kind = {
+        (str(r["arm"]), str(r["kind"])): r for r in rows if r["kind"] in keyed or str(r["kind"]).startswith("oat:")
+    }
+    if len(by_kind) != sum(c.kind in keyed or c.kind.startswith("oat:") for c in cells):
         raise SystemExit("read_stage2: two cells share an arm and a kind")
     oat = one_at_a_time(by_kind, rows_by_kind)
     cross = [c for c in cells if c.kind == "cross"]
