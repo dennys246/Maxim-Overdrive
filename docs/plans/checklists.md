@@ -417,9 +417,9 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
     sends faster than the client polls; trigger: step 8's live client.
   - `WireFrame.index(z, y, x)` and `CellSnapshot.index(x, y, z)` take their axes in opposite orders; trigger: step
     8's decoder filling `CellSnapshot`, which picks one.
-  - Guest text's hidden channels, bounded but not closed (Trust D-N4, T3-N2, T4-S1): O73 holds the measured bounds,
-    and the cap's cost to Tibetan Sanskrit and pointed Hebrew. Tighter needs the script property (a mark matching its
-    base's script) or fewer marks, which real text refuses. A message ending in spaces is refused, not trimmed; the
+  - Guest text's hidden channels, bounded but not closed (Trust D-N4, T3-N2, T4-S1): two Known gaps own them,
+    `guest-text-carries-a-bounded-hidden-channel` and `presentation-selectors-and-joiners-carry-a-bit-or-two-per`
+    (`docs/known_gaps.md`, RL6), each citing O73 for its bound. A message ending in spaces is refused, not trimmed; the
     `speak` step decides whether the client trims or says why (Executor E-N3); trigger: the first guest text an NPC
     reads (`phase1/agents`).
   - Open NITs from the review rounds, each a test or a code to tighten: a test that asserts the stage-1 fuzz's reach
