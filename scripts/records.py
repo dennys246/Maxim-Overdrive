@@ -21,7 +21,6 @@ Run: ``python scripts/records.py index`` (regenerate every generated file), ``re
 
 from __future__ import annotations
 
-import datetime
 import os
 import re
 import sys
@@ -31,20 +30,25 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+from records_fields import (
+    NUMBERED_ID,
+    SLUG_CHARS,
+    UNKNOWN,
+    Day,
+    Line,
+    LogName,
+    OrUnknown,
+    RecordId,
+    Slug,
+    Strings,
+)
 
 from simcore.adapters.loaders import read_yaml_text
 from simcore.core.checks import shown
-from simcore.core.converters import Choice, Flag
+from simcore.core.converters import Choice
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.schema import Bad, Converter, Field, Format, ListOf, Nested, Schema, Whole
+from simcore.core.schema import Field, Format, ListOf, Nested, Schema
 
-UNKNOWN = "unknown"  # what the migration writes where a source lacks a required value (§4)
-SLUG_CHARS = 60
-LINE_CHARS = 400  # a front-matter line: a title, a who, a gate's test id
-_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
-_NUMBERED_ID = re.compile(r"((?:[A-Z]+\d*-)?[A-Z]+)(\d+)([a-z]?)")
-_BACKLOG_ID = re.compile(r"B[1-9]\d*")
 FENCE = "---"
 HEADER = "_header.md"
 
@@ -62,176 +66,30 @@ QUALIFIERS = ("provisional", "re-ruled")  # a ruling's standing beside its id to
 BACKLOG_STATUSES = ("open", "done in part", "done")
 
 
-# -- converters: free text the schema module's name rules would refuse (titles hold code spans and punctuation) ------
-
-
-# YAML's line breaks (a title "a\x85b" reads back as "a b"), NUL, and the table cell separator: a front-matter line
-# is rendered into a Markdown table cell, so a | would split the cell.
-_NOT_IN_A_LINE = "\n\r\x00\x85\u2028\u2029|"
-
-
-@dataclass(frozen=True)
-class Line:
-    """One line of text: a str of 1 to ``max_chars`` characters, no line break, no outer spaces. ``allow_empty``
-    is for a legacy cell, which keeps a source's empty cell as it was."""
-
-    max_chars: int = LINE_CHARS
-    allow_empty: bool = False
-
-    def convert(self, value: object, what: str) -> str:
-        shortest = 0 if self.allow_empty else 1
-        ok = type(value) is str and shortest <= len(value) <= self.max_chars and value == value.strip()
-        if not ok or any(c in str(value) for c in _NOT_IN_A_LINE):
-            message = f"{what} must be one line of 1 to {self.max_chars} characters, no |, got {shown(value)}"
-            raise Refused(message, code=RefusalCode.BAD_TEXT)
-        return str(value)
-
-    @property
-    def bad(self) -> Bad:
-        long = "x" * (self.max_chars + 1)
-        empty = () if self.allow_empty else ("",)
-        lines = ("a\nb", "a\x00b", "a\x85b", "a\u2028b", "a\u2029b", "a|b")
-        return tuple((v, RefusalCode.BAD_TEXT) for v in (7, *empty, " x", *lines, long, ["x"]))
-
-
-@dataclass(frozen=True)
-class Slug:
-    """Lowercase ASCII words joined by hyphens, at most ``SLUG_CHARS`` characters (§3)."""
-
-    def convert(self, value: object, what: str) -> str:
-        if type(value) is not str or len(value) > SLUG_CHARS or not _SLUG.fullmatch(value):
-            message = (
-                f"{what} must be lowercase ASCII words joined by hyphens, at most {SLUG_CHARS}, got {shown(value)}"
-            )
-            raise Refused(message, code=RefusalCode.BAD_NAME)
-        return value
-
-    @property
-    def bad(self) -> Bad:
-        return tuple((v, RefusalCode.BAD_NAME) for v in (7, "", "A-b", "a--b", "-a", "a_b", "é", "a" * 61))
-
-
-@dataclass(frozen=True)
-class Day:
-    """A date written as the quoted string ``"YYYY-MM-DD"``; an unquoted date loads as a date object and is refused."""
-
-    def convert(self, value: object, what: str) -> str:
-        if type(value) is not str or not _DAY.fullmatch(value):
-            message = f'{what} must be a quoted "YYYY-MM-DD" date, got {shown(value)}'
-            raise Refused(message, code=RefusalCode.BAD_SHAPE)
-        try:
-            datetime.date.fromisoformat(value)
-        except ValueError:
-            raise Refused(f"{what}: {value} is not a calendar date", code=RefusalCode.BAD_SHAPE) from None
-        return value
-
-    @property
-    def bad(self) -> Bad:
-        dates = (7, "2026-11-1", "2026-02-30", datetime.date(2026, 11, 24), "2026-11-24x")
-        return tuple((v, RefusalCode.BAD_SHAPE) for v in dates)
-
-
-@dataclass(frozen=True)
-class RecordId:
-    """A family's id: a lesson number, a ``B`` number, a numbered decision id (``O7a``, ``PH2-S2``) or a slug."""
-
-    family: str
-
-    def convert(self, value: object, what: str) -> object:
-        if self.family == "lessons":
-            return Whole(1, 10**6).convert(value, what)
-        if type(value) is str and _ID_SHAPES[self.family](value):
-            return value
-        raise Refused(f"{what} is not a {self.family} id, got {shown(value)}", code=RefusalCode.BAD_NAME)
-
-    @property
-    def bad(self) -> Bad:
-        if self.family == "lessons":
-            return Whole(1, 10**6).bad
-        wrong = {"backlog": ("b1", "B0", "B1a"), "decisions": ("A_1", "O-1", "Ab"), "gaps": ("A-gap", "a_gap", "O1")}
-        return tuple((v, RefusalCode.BAD_NAME) for v in (7, "", *wrong[self.family]))
-
-
-@dataclass(frozen=True)
-class LogName:
-    """A decision log's name, as its file is named under ``docs/design/decisions/`` (``npcs_and_sem``)."""
-
-    def convert(self, value: object, what: str) -> str:
-        if type(value) is not str or len(value) > SLUG_CHARS or not _LOG.fullmatch(value):
-            raise Refused(f"{what} must be a decision log's name, got {shown(value)}", code=RefusalCode.BAD_NAME)
-        return value
-
-    @property
-    def bad(self) -> Bad:
-        return tuple((v, RefusalCode.BAD_NAME) for v in (7, "", "Npcs", "a/b", "a.md"))
-
-
-_LOG = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)*")
-_ID_SHAPES = {
-    "decisions": lambda v: bool(_NUMBERED_ID.fullmatch(v) or (len(v) <= SLUG_CHARS and _SLUG.fullmatch(v))),
-    "gaps": lambda v: bool(len(v) <= SLUG_CHARS and _SLUG.fullmatch(v)),
-    "backlog": lambda v: bool(_BACKLOG_ID.fullmatch(v)),
-}
-
-
-@dataclass(frozen=True)
-class OrUnknown:
-    """``inner``'s value, or the word ``unknown`` the migration writes where a source lacks the value (§4)."""
-
-    inner: Converter
-
-    def convert(self, value: object, what: str) -> object:
-        return UNKNOWN if value == UNKNOWN and type(value) is str else self.inner.convert(value, what)
-
-    @property
-    def bad(self) -> Bad:
-        return self.inner.bad
-
-
-@dataclass(frozen=True)
-class Strings:
-    """A list of at most ``max_items`` values, each read by ``item``, counted before any is read."""
-
-    item: Converter
-    max_items: int = 64
-
-    def convert(self, value: object, what: str) -> tuple[object, ...]:
-        if not isinstance(value, list):
-            raise Refused(f"{what} must be a list, got {type(value).__name__}", code=RefusalCode.BAD_SHAPE)
-        if len(value) > self.max_items:
-            raise Refused(f"{what} holds at most {self.max_items} items", code=RefusalCode.OVER_BUDGET)
-        return tuple(self.item.convert(v, f"{what}[{i}]") for i, v in enumerate(value))
-
-    @property
-    def bad(self) -> Bad:
-        return (({}, RefusalCode.BAD_SHAPE), ("x", RefusalCode.BAD_SHAPE), ([7], self.item.bad[0][1]))
-
-
 # -- the four formats (§4), each at version 1 ----------------------------------------------------------------------
 
 _LINE = Line()
 RELATIONS = ("supersedes", "amends", "confirms", "corrects")  # held by the later ruling (§4)
 _AMENDED = ListOf(Nested(Schema((Field("date", Day()), Field("why", _LINE)))), max_items=256)
 _EXTERNAL = ListOf(Nested(Schema((Field("path", _LINE), Field("ruling", _LINE)))), max_items=16)
-_LOG_ROW = Schema(
-    (
-        Field("log", LogName()),
-        Field("position", Whole(1, 10**4)),
-        *(Field(c, Line(allow_empty=True), required=False) for c in ("id_cell", "who_date", "owner_section", "status")),
-        Field("ruling", Line(max_chars=8000, allow_empty=True), required=False),
-    )
+# Each log's own owner-section cell, with the document it was written against (owner's ruling on W3, 2026-11-28): a
+# cross-listed decision's cells differ per log, and a bare "§8" read in another log's table would cite the wrong design.
+_OWNER_SECTIONS = ListOf(
+    Nested(Schema((Field("log", LogName()), Field("path", _LINE), Field("cell", _LINE)))), max_items=16
 )
 
 
-# TEMPORARY(phase1/records-build): each format's legacy field holds today's presentation facts for the migration's
-# byte-for-byte proof (RL11); R3's presentation commit removes it from every record and every format (a version bump).
-def _common(family: str, legacy: Schema) -> tuple[Field, ...]:
+# A cross-listed decision's ruling as another log worded it, where the wording differs from the record's body (the
+# R3 fold of A3 and W1): those wordings carry content the first log's lacks, and a decision never changes after merge.
+_WORDINGS = ListOf(Nested(Schema((Field("log", LogName()), Field("ruling", Line(max_chars=8000))))), max_items=16)
+
+
+def _common(family: str) -> tuple[Field, ...]:
     return (
         Field("id", RecordId(family)),
         Field("slug", Slug()),
         Field("title", _LINE),
         Field("date", OrUnknown(Day())),
-        Field("legacy", Nested(legacy), required=False),
     )
 
 
@@ -240,7 +98,7 @@ LESSON = Format(
     1,
     Schema(
         (
-            *_common("lessons", Schema((Field("heading_tail", _LINE, required=False),))),
+            *_common("lessons"),
             Field("section", OrUnknown(Choice(LESSON_SECTIONS))),
             Field("amended", _AMENDED),
         )
@@ -251,14 +109,15 @@ DECISION = Format(
     1,
     Schema(
         (
-            *_common("decisions", Schema((Field("rows", ListOf(Nested(_LOG_ROW), max_items=16)),))),
+            *_common("decisions"),
             Field("who", OrUnknown(_LINE)),
-            Field("owner_section", OrUnknown(_LINE)),
+            Field("owner_section", OrUnknown(_OWNER_SECTIONS)),
             *(Field(rel, Strings(RecordId("decisions")), required=False, default=()) for rel in RELATIONS),
             Field("amended_by_external", _EXTERNAL, required=False, default=()),
             Field("qualifier", Choice(QUALIFIERS), required=False),
             Field("also_in", Strings(LogName(), max_items=16), required=False, default=()),
             Field("restates", Strings(_LINE), required=False, default=()),
+            Field("wordings", _WORDINGS, required=False, default=()),
         )
     ),
 )
@@ -267,7 +126,7 @@ GAP = Format(
     1,
     Schema(
         (
-            *_common("gaps", Schema((Field("position", Whole(1, 10**4)), Field("group", _LINE)))),
+            *_common("gaps"),
             Field("kind", OrUnknown(Choice(GAP_KINDS))),
             Field("gate", OrUnknown(_LINE)),  # a test id, or "none: <reason>"
             Field("closes_at", OrUnknown(_LINE)),  # a named step, or "unscheduled: <reason>"
@@ -279,7 +138,7 @@ BACKLOG = Format(
     1,
     Schema(
         (
-            *_common("backlog", Schema((Field("three_cells", Flag()),))),
+            *_common("backlog"),
             Field("rule", OrUnknown(_LINE)),
             Field("lands_with", OrUnknown(_LINE)),
             Field("status", OrUnknown(Choice(BACKLOG_STATUSES))),
@@ -339,12 +198,6 @@ class Record:
         """A list-of-mappings field's entries (``amended``, ``amended_by_external``)."""
         value = self.meta[key]
         return tuple(v for v in value if isinstance(v, Mapping)) if isinstance(value, tuple) else ()
-
-    @property
-    def legacy(self) -> Mapping[str, object]:
-        """The record's ``legacy`` fields, empty when it holds none."""
-        value = self.meta["legacy"]
-        return value if isinstance(value, Mapping) else {}
 
     @property
     def log(self) -> str:
@@ -441,7 +294,7 @@ def id_key(ident: object) -> tuple[int, str, int, str]:
     """Id order (§5): by prefix, then number, then letter suffix; slug ids after the numbered ones, by slug."""
     if isinstance(ident, int) or str(ident).isdigit():  # a lesson's number, as an int or as Record.id's text
         return (0, "", int(str(ident)), "")
-    m = _NUMBERED_ID.fullmatch(str(ident))
+    m = NUMBERED_ID.fullmatch(str(ident))
     return (0, m.group(1), int(m.group(2)), m.group(3)) if m else (1, str(ident), 0, "")
 
 
@@ -463,8 +316,8 @@ _DONE = re.compile(r"^\*\*(done in part|done)\*\*(.*)$", re.S)
 
 
 def stated_status(check: str, lands_with: str | None) -> tuple[str, str | None]:
-    """A backlog row's status as its prose states it, and where it was done, the one reading of that prose (§4,
-    "One owner per fact"): the converter takes the field from it and lint_records holds the field to it.
+    """A backlog row's status as its prose states it, and where it was done: the converter's one reading of that
+    prose (§4) when it parses today's backlog table.
 
     A cell (Lands with, then the check) opening with a bold **done in part** is done in part; with a bold **done**
     that is limited to a scope ("**done** for enumerations"), done in part too; with a bare bold **done**, done. Where

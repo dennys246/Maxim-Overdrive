@@ -26,6 +26,7 @@ def _load(name: str):
 
 
 markers = _load("lint_markers")
+_load("records_fields")  # records imports it by name
 _load("records")  # lint_guards and lint_ids read the record files through it
 guards = _load("lint_guards")
 sizes = _load("lint_sizes")
@@ -286,17 +287,30 @@ STANDARDS = """\
 - **Honest rule.** Guard: B1
 - **Unguarded honest rule.** Nothing checks it.
 """
-BACKLOG = "| B1 | something |\n"
+
+
+def _row(n: int, slug: str) -> dict[str, str]:
+    """A backlog record (records_layout §4), as the tracked files hold it."""
+    front = (f"---\nversion: 1\nid: B{n}\nslug: {slug}\ntitle: A rule\ndate: unknown\nrule: A rule\n"
+             "lands_with: open\nstatus: open\n---\n")  # fmt: skip
+    return {f"docs/standards_backlog/B{n}-{slug}.md": front + "The check.\n"}
+
+
+BACKLOG = _row(1, "something")
+TWICE = {**BACKLOG, **_row(1, "other")}
 
 
 def test_a_backlog_id_defined_twice_is_reported():
     claude_md = (
         "## First principle: brutal honesty\n\n- **H.** Guard: B1\n\n## Engineering standards\n\n- **R.** Guard: B1"
     )
-    problems, _, _ = guards.check_guards(claude_md, BACKLOG + BACKLOG, ROOT)
-    assert problems == ["docs/standards_backlog.md: backlog row B1 is defined 2 times"]
-    problems, _, _ = guards.check_guards("# no standards section\n", BACKLOG + BACKLOG, ROOT)
-    assert "docs/standards_backlog.md: backlog row B1 is defined 2 times" in problems
+    problems, _, _ = guards.check_guards(claude_md, TWICE, ROOT)
+    assert problems == [
+        "docs/standards_backlog/: backlog row B1 is defined 2 times: the branch merged second runs "
+        "`scripts/records.py renumber B1=<next free id>`"
+    ]
+    problems, _, _ = guards.check_guards("# no standards section\n", TWICE, ROOT)
+    assert any(p.startswith("docs/standards_backlog/: backlog row B1 is defined 2 times") for p in problems)
 
 
 def test_guard_citations_are_checked():
@@ -418,7 +432,6 @@ def repo(tmp_path):
     """A minimal repository that passes: CLAUDE.md, roadmap, backlog, pyproject, and a binary file."""
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs/roadmap.md").write_text("## Phase 1: Tile (next)\n")
-    (tmp_path / "docs/standards_backlog.md").write_text("| B1 | x |\n")
     (tmp_path / "CLAUDE.md").write_text(
         "## First principle: brutal honesty\n\n- **H.** Guard: `pyproject.toml`\n\n"
         "## Engineering standards\n\n- **R.** Guard: `pyproject.toml::fail_under`\n"
@@ -465,13 +478,13 @@ def test_main_runs_the_contracts_check_once_there_are_designs(repo, capsys):
 
 
 def test_main_runs_the_id_check(repo, capsys):
-    (repo / "docs/lessons_maxim_in_games.md").write_text("### 1. a\n\n### 1. b\n")
+    (repo / "docs/x.md").write_text("see lesson 7\n")  # no lesson record holds 7
     assert lint.main([], root=repo) == 1
-    assert "two branches took lesson 1" in capsys.readouterr().err
+    assert "docs/x.md:1: cites lesson 7, which no lesson has" in capsys.readouterr().err
 
 
 def test_main_without_a_base_or_backlog_still_runs(repo, capsys):
-    (repo / "docs/standards_backlog.md").unlink()
+    assert not (repo / "docs/standards_backlog").exists()
     assert lint.main([], root=repo) == 0
     assert gitfiles.base_pyproject(repo, None) == (None, [])
 
@@ -678,3 +691,11 @@ def test_main_prints_the_ratchet_notes(repo, capsys):
     _git(repo, "add", "-A")
     assert lint.main(["--base", "bare"], root=repo) == 0
     assert "bare has no pyproject.toml" in capsys.readouterr().out
+
+
+def test_a_tracked_file_deleted_from_disk_is_skipped_not_read(repo):
+    """lint_repo.tracked_text_files reads what is on disk: a tracked file deleted in the working tree has no text."""
+    (repo / "logo.png").unlink()
+    files = gitfiles.tracked_text_files(repo)
+    assert "logo.png" not in files
+    assert "CLAUDE.md" in files

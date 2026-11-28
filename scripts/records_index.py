@@ -1,9 +1,9 @@
 """The generated files (records_layout §6): each written from its family's records and ``_header.md``.
 
 Every generated file begins with one marker line naming the command, then its ``_header.md`` verbatim, then its
-entries. Generation is deterministic: a fixed order, and nothing but the records' own fields (no dates, SHAs, clock
-or locale). Until R3's presentation commit the forms are today's (RL11): each file as it was before the migration,
-rebuilt from the records and their ``legacy`` fields, so the migration can prove byte for byte that nothing is lost.
+entries, in §6's forms. Generation is deterministic: a fixed order, and nothing but the records' own fields (no dates,
+SHAs, clock or locale). The id-ordered indexes (the lessons file's head, the decisions index, the backlog table) are
+the duplicate-id detector of §5: two branches adding to one family both change them.
 
 Status is derived, never stored (§4): a decision's status comes from every other record's ``supersedes``,
 ``amends``, ``confirms`` and ``corrects``, and its own ``amended_by_external``, ``restates`` and ``also_in``.
@@ -18,18 +18,17 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from records import BY_NAME, HEADER, LESSON_SECTIONS, UNKNOWN, Record, id_key, load_records
+from records import BY_NAME, HEADER, LESSON_SECTIONS, Record, id_key, load_records
+from records_fields import UNKNOWN
 
-# TEMPORARY(phase1/records-build): today's forms, rebuilt from the records' legacy fields, until R3's presentation
-# commit switches the generator to §6's (RL11) and removes these renderers and this switch. While they hold, the prose
-# duplicating a field stays in the body, and lint_records holds the two to agree.
-TODAYS_FORM = True
 LESSONS_FILE = "docs/lessons_maxim_in_games.md"
 GAPS_FILE = "docs/known_gaps.md"
 BACKLOG_FILE = "docs/standards_backlog.md"
 DECISIONS_INDEX = "docs/generated/decisions_index.md"
 DECISION_HEAD = "| Id | Ruling | Who, date | Owner section | Status |\n|---|---|---|---|---|\n"
-BACKLOG_HEAD = "| ID | Rule it enforces | The check | Lands with |\n|---|---|---|---|\n"
+BACKLOG_TABLE = "| ID | Rule it enforces | The check | Lands with | Status |\n|---|---|---|---|---|\n"
+LESSONS_INDEX = "## Index\n\n| Lesson | Slug | Title |\n|---|---|---|\n"
+GAP_HEADINGS = {"physics": "Physics", "performance": "Performance", "trust boundary": "Trust boundary"}
 INDEX_HEAD = (
     "# Decisions index\n\nEvery decision record, one line each, in id order (`docs/design/records_layout.md` §5, §6). "
     "Two branches adding decisions both change this file, so their conflict is the duplicate-id detector: resolve it "
@@ -117,98 +116,93 @@ def logs_of(record: Record) -> list[str]:
     return sorted({record.log, *record.strings("also_in")})
 
 
-def _legacy_row(record: Record, log: str) -> dict[str, object]:
-    """A decision's legacy row for ``log``, without its absent cells, which render from the fields."""
-    rows = record.legacy.get("rows", ())
-    for row in rows if isinstance(rows, tuple) else ():
-        if isinstance(row, Mapping) and row["log"] == log:
-            return {k: v for k, v in row.items() if v is not None}
-    return {}
+def cell(text: str) -> str:
+    """Text as one Markdown table cell: its lines joined, and a ``|`` escaped so it can't split the cell."""
+    return " ".join(line.strip() for line in text.strip().split("\n")).replace("|", "\\|")
+
+
+QUALIFIER_SHOWN = {"provisional": "ruled provisional", "re-ruled": "re-ruled"}  # how it was ruled (RL18)
 
 
 def decision_row(record: Record, log: str, relations: Relations) -> str:
-    """A decision's row in ``log``: each cell from the fields, or from ``legacy`` where today's text differs."""
-    meta, legacy = record.meta, _legacy_row(record, log)
-    qualifier = f", {meta['qualifier']}" if meta["qualifier"] else ""
+    """A decision's row in ``log``'s table: its ruling as that log worded it, its owner section as that log wrote it
+    (RL16), and its qualifier as how it was ruled (RL18), never as its standing, which the status column derives."""
+    meta = record.meta
+    ident = f"{record.id} ({QUALIFIER_SHOWN[str(meta['qualifier'])]})" if meta["qualifier"] else record.id
     when = "" if meta["date"] == UNKNOWN else f", {meta['date']}"
-    cells = (
-        legacy.get("id_cell", f"{record.id}{qualifier}"),
-        legacy.get("ruling", record.body.rstrip("\n")),
-        legacy.get("who_date", f"{meta['who']}{when}"),
-        legacy.get("owner_section", meta["owner_section"]),
-        legacy.get("status", status(record, log, relations)),
-    )
+    ruling = next((str(w["ruling"]) for w in record.maps("wordings") if w["log"] == log), record.body)
+    cells = (ident, cell(ruling), f"{meta['who']}{when}", owner_cell(record, log), status(record, log, relations))
     return "| " + " | ".join(map(str, cells)) + " |\n"
 
 
-def _position(record: Record, log: str) -> tuple[int, tuple[int, str, int, str]]:
-    """Where a row stands in its log: its recorded position, else after every positioned row, in id order."""
-    position = _legacy_row(record, log).get("position")
-    return (position if isinstance(position, int) else 10**6, id_key(record.id))
+def owner_cell(record: Record, log: str) -> str:
+    """A decision's owner-section cell in ``log``'s table: that log's own cell, a dash when it names none."""
+    if record.meta["owner_section"] == UNKNOWN:
+        return UNKNOWN
+    return next((str(e["cell"]) for e in record.maps("owner_section") if e["log"] == log), "\u2014")
 
 
 def decision_log(log: str, header: str, decisions: list[Record], relations: Relations) -> str:
-    listed = [r for r in decisions if log in logs_of(r)]
-    rows = "".join(decision_row(r, log, relations) for r in sorted(listed, key=lambda r: _position(r, log)))
+    listed = sorted((r for r in decisions if log in logs_of(r)), key=lambda r: id_key(r.id))
+    rows = "".join(decision_row(r, log, relations) for r in listed)
     return marker(f"docs/design/decisions/{log}/") + header + DECISION_HEAD + rows
 
 
 def decisions_index(decisions: list[Record], relations: Relations) -> str:
     rows = [
-        f"| {r.id} | {r.slug} | {r.title} | `{r.log}.md` | {status(r, r.log, relations)} |\n"
+        f"| {r.id} | {r.slug} | {cell(r.title)} | `{r.log}.md` | {status(r, r.log, relations)} |\n"
         for r in sorted(decisions, key=lambda r: (id_key(r.id), r.log))
     ]
     return marker("docs/design/decisions/*/") + INDEX_HEAD + "".join(rows)
 
 
-def lesson_heading(record: Record) -> str:
-    tail = record.legacy.get("heading_tail") or ""
-    when = "" if record.meta["date"] == UNKNOWN else f"{record.meta['date']}"
-    return f"### {record.id}. {record.title} ({when}{tail})\n"
+def lesson_block(record: Record) -> str:
+    """A lesson under its ``### N.`` heading (RL2), its date from ``date``, then its amended trail (RL10)."""
+    when = "date unknown" if record.meta["date"] == UNKNOWN else str(record.meta["date"])
+    trail = "".join(f"- *Amended {a['date']}:* {a['why']}\n" for a in record.maps("amended"))
+    return f"### {record.id}. {record.title} ({when})\n\n{record.body.rstrip()}\n" + (f"\n{trail}" if trail else "")
 
 
 def lessons_file(header: str, lessons: list[Record]) -> str:
-    """Today's form: the header, then each section's lessons in id order, each heading over its body."""
-    blocks: list[str] = []
-    for section in LESSON_SECTIONS:
-        members = sorted((r for r in lessons if r.meta["section"] == section), key=lambda r: id_key(r.id))
+    """The header; the id-ordered index of every lesson (§5's detector); then each section's lessons in id order."""
+    ordered = sorted(lessons, key=lambda r: id_key(r.id))
+    index = LESSONS_INDEX + "".join(f"| {r.id} | {r.slug} | {cell(r.title)} |\n" for r in ordered)
+    blocks = [index]
+    for section in (*LESSON_SECTIONS, UNKNOWN):
+        members = [r for r in ordered if r.meta["section"] == section]
         if members:
-            blocks.append(f"## {section}\n")
-            blocks += [lesson_heading(r) + "\n" + r.body for r in members]
+            heading = "Section unknown" if section == UNKNOWN else section
+            blocks.append(f"## {heading}\n\n" + "\n".join(lesson_block(r) for r in members))
     return marker("docs/lessons/") + header + "\n".join(blocks)
 
 
-def _bullet(body: str) -> str:
-    lines = body.rstrip("\n").split("\n")
-    return "".join(("- " if i == 0 else "  ") + line + "\n" for i, line in enumerate(lines))
+def gap_block(record: Record) -> str:
+    """A gap under its slug's heading, with its gate and its closing step rendered from their fields (§4)."""
+    gate, closes = str(record.meta["gate"]), str(record.meta["closes_at"])
+    gate_text = f"`{gate}`" if gate.startswith("tests/") else gate
+    return f"### `{record.slug}`\n\n{record.body.rstrip()}\n\n*Red gate:* {gate_text}. *Closes at:* {closes}.\n"
 
 
 def gaps_file(header: str, gaps: list[Record]) -> str:
-    """Today's form: the gaps in their recorded order under their group lines; gaps added later come last."""
-
-    def place(r: Record) -> tuple[int, str]:
-        position = r.legacy.get("position")
-        return (position if isinstance(position, int) else 10**6, r.slug)
-
-    out, group = [], None
-    for record in sorted(gaps, key=place):
-        mine = record.legacy.get("group", group)
-        if mine != group and mine is not None:
-            out.append(("\n" if group is not None else "") + f"{mine}\n")
-            group = mine
-        out.append(_bullet(record.body))
-    return marker("docs/known_gaps/") + header + "".join(out)
+    """The header, then the gaps grouped by ``kind`` (RL6), each group in slug order."""
+    blocks = []
+    for kind in (*GAP_HEADINGS, UNKNOWN):
+        members = sorted((r for r in gaps if r.meta["kind"] == kind), key=lambda r: r.slug)
+        if members:
+            blocks.append(f"## {GAP_HEADINGS.get(kind, 'Kind unknown')}\n\n" + "\n".join(gap_block(r) for r in members))
+    return marker("docs/known_gaps/") + header + "\n".join(blocks)
 
 
 def backlog_file(header: str, rows: list[Record]) -> str:
-    """Today's form: the table in id order; a row recorded with three cells keeps three."""
+    """The header and the table in id order, its status column rendered from ``status`` and ``done_in`` (§4)."""
     lines = []
     for r in sorted(rows, key=lambda r: id_key(r.id)):
-        cells = [r.id, str(r.meta["rule"]), r.body.rstrip("\n")]
-        if not r.legacy.get("three_cells"):
-            cells.append(str(r.meta["lands_with"]))
-        lines.append("| " + " | ".join(cells) + " |\n")
-    return marker("docs/standards_backlog/") + header + BACKLOG_HEAD + "".join(lines)
+        done_in = r.meta["done_in"]
+        shown = done_in and done_in != UNKNOWN and r.meta["status"] != "open"  # done_in is where, when not open (§4)
+        state = str(r.meta["status"]) + (f" ({done_in})" if shown else "")
+        lands = "\u2014" if r.meta["lands_with"] == UNKNOWN else str(r.meta["lands_with"])
+        lines.append("| " + " | ".join((r.id, cell(str(r.meta["rule"])), cell(r.body), lands, state)) + " |\n")
+    return marker("docs/standards_backlog/") + header + BACKLOG_TABLE + "".join(lines)
 
 
 def headers_of(files: Mapping[str, str]) -> dict[str, str]:

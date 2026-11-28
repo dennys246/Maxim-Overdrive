@@ -15,6 +15,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 ORDER = (
+    "records_fields",
     "records",
     "records_index",
     "lint_ids",
@@ -22,6 +23,7 @@ ORDER = (
     "records_git",
     "lint_records",
     "records_decisions",
+    "records_hand",
     "records_decisions_build",
     "records_migrate",
     "records_renumber",
@@ -44,7 +46,7 @@ def _load(name: str) -> ModuleType:
 
 
 M = {name: _load(name) for name in ORDER}
-records, index, lint_ids, _repo, rgit, lint, decisions, build, migrate, renumber, rtree, branch, cli = (
+_fields, records, index, lint_ids, _repo, rgit, lint, decisions, hands, build, migrate, renumber, rtree, branch, cli = (
     M[n] for n in ORDER
 )
 
@@ -54,6 +56,12 @@ HEADERS = {
     "docs/standards_backlog/_header.md": "# Backlog\n\nThe head.\n\n",
     "docs/design/decisions/alpha/_header.md": "# Decisions of `alpha.md`\n\n",
     "docs/design/decisions/beta/_header.md": "# Decisions of `beta.md`\n\n",
+}
+
+
+DESIGNS = {  # the documents the fixture decisions' owner sections cite (RL16, R3's A2)
+    "docs/design/alpha.md": "# Alpha\n",
+    "docs/design/beta.md": "# Beta\n",
 }
 
 
@@ -77,7 +85,7 @@ RULING = "**A ruling.** Its text.\n"
 
 def decision(ident: str, slug: str, *, log: str = "alpha", body: str = RULING, **over: object) -> tuple[str, str]:
     fields = {"id": ident, "slug": slug, "title": "A ruling.", "date": "2026-11-20", "who": "owner",
-              "owner_section": "§1", **over}  # fmt: skip
+              "owner_section": [{"log": log, "path": f"docs/design/{log}.md", "cell": "§1"}], **over}  # fmt: skip
     name = f"{slug}.md" if ident == slug else f"{ident}-{slug}.md"
     return f"docs/design/decisions/{log}/{name}", front(**fields) + body
 
@@ -90,13 +98,13 @@ def gap(slug: str, *, body: str = "**A gap.** It is measured; step 8 closes it.\
 
 def backlog_row(n: int, slug: str, *, body: str = "The check.\n", **over: object) -> tuple[str, str]:
     fields = {"id": f"B{n}", "slug": slug, "title": "A rule", "date": "2026-11-20", "rule": "A rule",
-              "lands_with": "open", "status": "open", **over}  # fmt: skip
+              "lands_with": "step 9", "status": "open", **over}  # fmt: skip
     return f"docs/standards_backlog/B{n}-{slug}.md", front(**fields) + body
 
 
 def tree(*items: tuple[str, str], generated: bool = True) -> dict[str, str]:
     """Headers, the given records, and (by default) every generated file regenerated from them."""
-    files = {**HEADERS, **dict(items)}
+    files = {**HEADERS, **DESIGNS, **dict(items)}
     if generated:
         recs, problems = records.load_records(files)
         assert problems == []

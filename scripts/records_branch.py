@@ -19,24 +19,21 @@ commits nothing.
 
 from __future__ import annotations
 
+# TEMPORARY(phase1/records-build): the migration's converter, kept only so late branches can run migrate-branch;
+# deleted with it (RL17) once phase1/regions-design and phase1/slice2-design have migrated and merged.
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from records import BY_NAME, Record, load_records, read_record, record_text
+from records import BY_NAME, HEADER, Record, load_records, read_record, record_text
 from records_decisions import MigrationError, split_log
-from records_decisions_build import Hand, build
+from records_decisions_build import build
 from records_git import Git
-from records_index import BACKLOG_FILE, GAPS_FILE, LESSONS_FILE, MARKER, generate, headers_of
-from records_migrate import DECISION_LOGS, backlog, gaps, lessons, migrate, read_hand
+from records_hand import Hand, load_hand
+from records_index import BACKLOG_FILE, GAPS_FILE, LESSONS_FILE, MARKER, generate, headers_of, unedited
+from records_migrate import DECISION_LOGS, backlog, gaps, lessons, migrate
 from records_tree import ROOTS, TODAY, tree_files, write
-
-from simcore.adapters.loaders import read_yaml
-
-
-def _hand(path: Path) -> Hand:
-    return read_hand(read_yaml(path))
 
 
 def old_files(files: Mapping[str, str]) -> dict[str, str]:
@@ -57,7 +54,7 @@ def migrate_tree(root: Path, git: Git, hand_path: Path) -> int:
         return 1
     files = old_files(tree_files(root, (*TODAY, DECISION_LOGS)))
     try:
-        result = migrate(files, _hand(hand_path))
+        result = migrate(files, load_hand(hand_path))
     except (MigrationError, ValueError) as exc:  # a converter bug or a bad hand file: reported, nothing written
         print(f"records migrate: {exc}", file=sys.stderr)
         return 1
@@ -86,7 +83,7 @@ def _parsed(files: Mapping[str, str], hand: Hand) -> dict[tuple[str, str], Recor
     if GAPS_FILE in files:
         out |= {("gaps", r.id): r for r in gaps(files[GAPS_FILE], hand)[1]}
     if BACKLOG_FILE in files:
-        out |= {("backlog", r.id): r for r in backlog(files[BACKLOG_FILE])[1]}
+        out |= {("backlog", r.id): r for r in backlog(files[BACKLOG_FILE], hand)[1]}
     logs = {rel[len(DECISION_LOGS) : -3]: t for rel, t in files.items() if rel.startswith(DECISION_LOGS)}
     if logs:
         out |= {("decisions", f"{r.log}/{r.id}"): r for r in build(logs, hand)[1]}
@@ -94,9 +91,8 @@ def _parsed(files: Mapping[str, str], hand: Hand) -> dict[tuple[str, str], Recor
 
 
 def _fresh(record: Record) -> Record:
-    """A new record from a late branch's entry: no ``legacy``, which only the migration writes."""
-    meta = {**record.meta, "legacy": None}
-    return read_record(record.path, record_text(Record(record.family, record.path, meta, record.body)))
+    """A new record from a late branch's entry, as its file would read back."""
+    return read_record(record.path, record_text(record))
 
 
 def _edited(
@@ -106,9 +102,7 @@ def _edited(
     if mine is None:
         return f"{key[0]} {key[1]}: edited on the branch but not on main"
     family, before, after = key[0], dict(old.meta), dict(new.meta)
-    moved = {k for k in before if k != "legacy" and before[k] != after[k]} | (
-        {"body"} if old.body != new.body else set()
-    )
+    moved = {k for k in before if before[k] != after[k]} | ({"body"} if old.body != new.body else set())
     allowed = {"lessons": {"body", "title", "section", "slug"}, "backlog": {"body", "lands_with", "status", "done_in"},
                "gaps": {"body", "gate"}}.get(family, set())  # fmt: skip
     if family == "lessons":
@@ -146,7 +140,7 @@ def map_changes(
             )
     for key in sorted(before.keys() & after.keys()):
         old, new = before[key], after[key]
-        if (old.meta, old.body) == (new.meta, new.body) or _same_but_legacy(old, new):
+        if (old.meta, old.body) == (new.meta, new.body):
             continue
         if key[0] == "decisions":
             out.refused.append(f"decision {key[1]}: edited on the branch; a decision never changes")
@@ -157,15 +151,6 @@ def map_changes(
         else:
             out.writes[edited.path] = edited
     return out
-
-
-def _same_but_legacy(old: Record, new: Record) -> bool:
-    """Equal apart from ``legacy``, which records presentation the branch can't have meant to edit."""
-
-    def content(r: Record) -> tuple[dict[str, object], str]:
-        return {k: v for k, v in r.meta.items() if k != "legacy"}, r.body
-
-    return content(old) == content(new)
 
 
 def changed_heads(before: Mapping[str, str], after: Mapping[str, str], hand: Hand) -> list[str]:
@@ -184,7 +169,7 @@ def _head(rel: str, text: str, hand: Hand) -> str:
     if rel == GAPS_FILE:
         return gaps(text, hand)[0]
     if rel == BACKLOG_FILE:
-        return backlog(text)[0]
+        return backlog(text, hand)[0]
     return split_log(rel[len(DECISION_LOGS) : -3], text)[0]
 
 
@@ -214,6 +199,51 @@ def _writes(git: Git, main_files: Mapping[str, str], changes: Changes) -> tuple[
     return writes, problems
 
 
+SCOPE = (*TODAY, DECISION_LOGS)
+
+
+def branch_diff(git: Git, branch: str) -> tuple[dict[str, str], dict[str, str], list[str]]:
+    """The four old files before and after the branch's own edits, and the commits refused by name.
+
+    The branch's edits of today's files are the ones it made before its first-parent history first held the
+    migration: before a merge of migrated ``main``, the branch's tip; after one, that merge's first parent (or the
+    first ``migrate-branch`` commit's parent). The diff is taken from that point's merge base with ``origin/main``,
+    as before any merge, so main's own edits since the branch forked are never the branch's (R3's C1, E4). A branch
+    commit after that point that leaves a generated file unsealed is a hand edit, refused by name (§6)."""
+    migrated = git.run("rev-list", "--first-parent", "--reverse", branch, "--", HEADER_PATH).split()
+    edited_to = f"{migrated[0]}^1" if migrated else branch
+    base = git.merge_base("origin/main", edited_to)
+    refused = _hand_edits(git, migrated[0], branch) if migrated else []
+    return old_files(git.files_at(base, SCOPE)), old_files(git.files_at(edited_to, SCOPE)), refused
+
+
+GENERATED_OLD = (*TODAY, f":(glob){DECISION_LOGS}*.md")  # the four old files, now generated
+
+
+def _hand_edits(git: Git, migrated: str, branch: str) -> list[str]:
+    """The branch's own commits after ``migrated`` that leave a generated old file unsealed: a hand edit (§6, RL19).
+    A commit whose generated files match their seals (``index``'s, or migrate-branch's own committed run) moved its
+    edit into records already, so it is the branch's ordinary work (R3's DA1, DE1)."""
+    commits = git.run("rev-list", "--no-merges", f"{migrated}..{branch}", "--not", "origin/main", "--", *GENERATED_OLD)
+    out = []
+    for commit in commits.split():
+        touched = git.run("diff-tree", "--no-commit-id", "--name-only", "-r", commit, "--", *GENERATED_OLD).split()
+        texts = git.files_at(commit, tuple(touched))
+        if any(not unedited(text) for text in texts.values()):
+            subject = git.run("log", "-1", "--format=%h %s", commit).strip()
+            out.append(
+                f"commit {subject} edits a generated file by hand after the migration; move that edit into its record"
+            )
+    return out
+
+
+HEADER_PATH = f"{BY_NAME['lessons'].root}{HEADER}"  # the migration's first file: its arrival marks the migration
+
+
+def _migrated(files: Mapping[str, str]) -> bool:
+    return files.get(LESSONS_FILE, "").startswith(MARKER)
+
+
 def migrate_branch(git: Git, branch: str, hand_path: Path) -> int:
     """Move ``branch``'s committed edits of the old files into records, written into its worktree ``git.root``.
 
@@ -223,14 +253,13 @@ def migrate_branch(git: Git, branch: str, hand_path: Path) -> int:
         print(f"records migrate-branch: {why}", file=sys.stderr)
         return 1
     base = git.fetch_base()
-    scope = (*TODAY, DECISION_LOGS)
     main_files = git.files_at("origin/main", ROOTS)
     when = git.run("log", "-1", "--format=%cs", branch).strip()
     try:
-        hand = _hand(hand_path)
-        before, after = old_files(git.files_at(base, scope)), old_files(git.files_at(branch, scope))
+        hand = load_hand(hand_path)
+        before, after, late = branch_diff(git, branch)
         changes = map_changes(before, after, main=load_records(main_files)[0], hand=hand, when=when, branch=branch)
-        changes.refused += changed_heads(before, after, hand)
+        changes.refused += changed_heads(before, after, hand) + late
     except (MigrationError, ValueError) as exc:
         print(f"records migrate-branch: {exc}", file=sys.stderr)
         return 1
@@ -243,4 +272,16 @@ def migrate_branch(git: Git, branch: str, hand_path: Path) -> int:
     for line in [*(f"wrote {p}" for p in sorted(changes.writes)), *problems]:
         print(f"records migrate-branch: {line}")
     print("records migrate-branch: review the records (a new one may not hold unknown), then commit them")
+    if not _migrated(git.files_at(base, (LESSONS_FILE,))):
+        print(MERGE_NEXT)
     return 1 if problems else 0
+
+
+# Delta D3 and R3's C2, C6: before the branch merges main, its commit adds main's records too, so the merge that
+# follows conflicts on any record either side changed. Taking main's side of everything and running migrate-branch
+# again maps the branch's edits onto main's newest records, refusing by name an edit main also made since.
+MERGE_NEXT = (
+    "records migrate-branch: next, commit this, merge origin/main, take main's side of every conflicted or generated "
+    "record file (git checkout origin/main -- <paths>), commit the merge, and run migrate-branch again: it maps the "
+    "branch's edits onto main's newest records and refuses by name one main also changed"
+)

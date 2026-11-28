@@ -6,12 +6,10 @@
 - a change §4 doesn't allow, compared with the base: a decision changed or deleted; a lesson deleted, or changed
   outside its body, title and section, or changed without a new ``amended`` entry, or with its trail cut; a backlog
   row deleted or changed outside its body, ``lands_with``, ``status`` and ``done_in``; any record's id or slug
-  changed. Removing ``legacy`` alone is always allowed (R3's presentation commit), and so is a duplicate's rename
-  while the base holds two records with that id and the branch leaves one (§5);
-- once the base holds records (the migration has landed), an ``unknown`` in a record the base doesn't hold, and a
-  ``legacy`` field written or changed;
-- while the generator writes today's forms, a field that disagrees with the prose it duplicates (§4): a gap's
-  ``gate`` that its body doesn't name, a backlog ``status`` its prose doesn't state;
+  changed. A duplicate's rename is allowed while the base holds two records with that id and the branch leaves
+  one (§5);
+- once the base holds records (the migration has landed), an ``unknown`` or an ``amended_by_external`` in a record
+  the base doesn't hold;
 - a lesson cited in a line added under ``docs/maxim_upstream/`` that the base doesn't hold (§5);
 - a generated file that differs from its regeneration, naming what to edit, or ``migrate-branch`` when it holds an
   entry no record holds (§6, §8);
@@ -35,9 +33,10 @@ from pathlib import Path
 
 from lint_ids import cited_lessons, frozen_files
 from lint_repo import tracked_text_files
-from records import BY_NAME, UNKNOWN, Record, load_records, stated_status, words
+from records import BY_NAME, Record, load_records, stated_status, words
+from records_fields import UNKNOWN
 from records_git import Git
-from records_index import TODAYS_FORM, edit_found, generate, headers_of
+from records_index import edit_found, generate, headers_of, logs_of
 
 ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = "docs/maxim_upstream/"
@@ -67,8 +66,8 @@ def _by_path(records: list[Record]) -> dict[str, Record]:
 
 
 def _fields(record: Record) -> dict[str, object]:
-    """A record's comparable content: its front matter without ``legacy``, and its body."""
-    return {**{k: v for k, v in record.meta.items() if k != "legacy"}, "body": record.body}
+    """A record's comparable content: its front matter and its body."""
+    return {**record.meta, "body": record.body}
 
 
 def _changed(old: Record, new: Record) -> set[str]:
@@ -113,7 +112,7 @@ def _duplicate_fix(old: Record, base: list[Record], branch: list[Record]) -> boo
 
 
 def changes(base: list[Record], branch: list[Record]) -> list[str]:
-    """Every change §4 refuses between the base's records and the branch's, and what the migration rules hold."""
+    """Every change §4 refuses between the base's records and the branch's, and what only the migration may write."""
     now, problems = _by_path(branch), []
     migrated = bool(base)
     for old in base:
@@ -122,45 +121,18 @@ def changes(base: list[Record], branch: list[Record]) -> list[str]:
             problems.append(f"{old.path}: a {BY_NAME[old.family].format.name} is never deleted or renamed (§4)")
         elif new is not None:
             problems += _change_problems(old, new)
-            if new.meta["legacy"] is not None and new.meta["legacy"] != old.meta["legacy"]:
-                problems.append(f"{new.path}: only the migration writes legacy (§4)")
+            problems += [f"{new.path}: {k} became unknown; only the migration writes unknown (§4)" for k, v in
+                         new.meta.items() if v == UNKNOWN and old.meta.get(k) != UNKNOWN]  # fmt: skip
     was = {r.path for r in base}
     for new in branch:
         if migrated and new.path not in was:
             problems += [f"{new.path}: {k} is unknown, but only a migrated record may hold unknown" for k, v in
                          new.meta.items() if v == UNKNOWN]  # fmt: skip
-            problems += [f"{new.path}: only the migration writes legacy (§4)"] if new.meta["legacy"] is not None else []
             if new.family == "decisions" and new.maps("amended_by_external"):
                 problems.append(
                     f"{new.path}: only the migration writes amended_by_external; a later ruling is a record"
                 )
     return problems
-
-
-def prose_agrees(records: list[Record]) -> list[str]:
-    """While the prose still duplicates a field (§4, "One owner per fact"), the two must agree."""
-    if not TODAYS_FORM:
-        return []
-    problems = []
-    for r in records:
-        if r.family == "gaps":
-            problems += _gap_prose(r)
-        if r.family == "backlog":
-            lands_with = None if r.meta["lands_with"] == UNKNOWN else str(r.meta["lands_with"])
-            said, _ = stated_status(r.body.rstrip("\n"), lands_with)
-            if UNKNOWN not in (said, r.meta["status"]) and r.meta["status"] != said:
-                problems.append(f"{r.path}: status {r.meta['status']} but its prose says {said}")
-    return problems
-
-
-def _gap_prose(r: Record) -> list[str]:
-    """A gap's ``gate`` and ``closes_at`` must each be named in its body, unless unknown or explained as absent."""
-    out = []
-    for name, absent in (("gate", "none"), ("closes_at", "unscheduled")):
-        value = str(r.meta[name])
-        if value != UNKNOWN and not value.startswith(absent) and value not in r.body:
-            out.append(f"{r.path}: {name} {value} is not what its body names")
-    return out
 
 
 def _base_lessons(base: Base) -> set[int]:
@@ -186,7 +158,7 @@ def upstream_citations(files: Mapping[str, str], base: Base) -> list[str]:
 
 HAND_EDIT = (
     "a hand edit. Move it into its record or _header.md; a late branch's edit of the old files is moved by "
-    "`scripts/records.py migrate-branch <branch> --into <its worktree> --hand <the migration's hand file>` "
+    "`scripts/records.py migrate-branch <branch> --into <its worktree>`, run from a checkout of origin/main "
     "(records_layout §8). Then run `scripts/records.py index`"
 )
 
@@ -240,12 +212,42 @@ def relations(records: list[Record], files: Mapping[str, str]) -> list[str]:
     """Every relation names something that exists, and no ruling reaches itself through them."""
     decisions = [r for r in records if r.family == "decisions"]
     ids = {r.id for r in decisions}
-    problems = [p for r in decisions for p in _relation_targets(r, ids, files)]
+    problems = [p for r in decisions for p in _relation_targets(r, ids, files) + _owner_sections(r, files)]
     edges: dict[str, set[str]] = defaultdict(set)
     for r in decisions:
         for rel in ("supersedes", "amends", "confirms", "corrects", "restates"):
             edges[r.id] |= {t for t in r.strings(rel) if t in ids}
     return problems + [f"decision {c} reaches itself through its relations" for c in _cycles(edges)]
+
+
+def _owner_sections(record: Record, files: Mapping[str, str]) -> list[str]:
+    """Each owner-section entry (RL16) is one of the record's own logs and names a document that exists (R3's A2),
+    and each wording is one of its other logs' (DA2): a stray entry never renders, and a decision never changes."""
+    out = []
+    for entry in record.maps("owner_section"):
+        if entry["log"] not in logs_of(record):
+            out.append(f"{record.path}: owner_section names log {entry['log']}, which doesn't list this decision")
+        if entry["path"] not in files:
+            out.append(f"{record.path}: owner_section's path {entry['path']} is no file in the tree")
+    worded = [str(w["log"]) for w in record.maps("wordings")]
+    for log in worded:  # another log's wording, once each (R3's DA2): an entry under its own log hides the body
+        if log not in record.strings("also_in") or worded.count(log) > 1:
+            out.append(f"{record.path}: wordings names log {log}, which isn't one of its other logs or is named twice")
+    return out
+
+
+def stated_in_prose(records: list[Record]) -> list[str]:
+    """From the presentation commit a backlog row's status is its field alone (§4, "One owner per fact"; R3's E1):
+    prose that states one, in the check or the lands-with cell, would be a second owner nothing holds to the first."""
+    out = []
+    for r in records:
+        if r.family != "backlog":
+            continue
+        lands_with = None if r.meta["lands_with"] == UNKNOWN else str(r.meta["lands_with"])
+        said, _ = stated_status(r.body.rstrip("\n"), lands_with)
+        if said != UNKNOWN:
+            out.append(f"{r.path}: its prose states the status ({said}); set the status field and say it nowhere else")
+    return out
 
 
 def _cycles(edges: Mapping[str, set[str]]) -> list[str]:
@@ -278,7 +280,7 @@ def check_records(files: Mapping[str, str], *, base: Base | None, merging: bool)
     frozen = frozen_files(dict(files))
     live = {k: v for k, v in files.items() if k not in frozen}
     records, problems = load_records(live)
-    problems += prose_agrees(records) + generated(files, records) + relations(records, files)
+    problems += stated_in_prose(records) + generated(files, records) + relations(records, files)
     problems += budgets(records)
     if base is None:
         return problems

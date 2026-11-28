@@ -72,11 +72,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     parser.add_argument("--base", help="git ref whose coverage floor and size limits this branch may not loosen")
     args = parser.parse_args(argv)
 
-    backlog_path = root / "docs/standards_backlog.md"
-    backlog = backlog_path.read_text() if backlog_path.exists() else ""
     files = tracked_text_files(root)
     problems = check_markers(files, (root / "docs/roadmap.md").read_text())
-    guard_problems, checked, review_only = check_guards((root / "CLAUDE.md").read_text(), backlog, root)
+    guard_problems, checked, review_only = check_guards((root / "CLAUDE.md").read_text(), files, root)
     problems += guard_problems
     problems += check_inputs(files)
     problems += check_paths(files)
