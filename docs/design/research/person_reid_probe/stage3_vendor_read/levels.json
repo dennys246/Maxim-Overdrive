@@ -1,0 +1,99 @@
+{
+ "notes": [
+  "Rows 1 and 2 come from Stage 1's fine reading of the same condition (N, ranges, sigma_w, twins, stress, name set), read at Stage 1's P = 100. stage1_row_protocol and stage1_row_flip carry Stage 1's protocol-grid reading: where they differ, the grid alone decides whether the cell is row 1. Cells whose Stage 1 condition is row 1 (clothing stress) read row 1 whatever Stage 2 or 3 measures.",
+  "Row 3 compares L-online-ideal with L-encoding like with like: both on their fine selection (L-encoding is Stage 1's row_fine; owner, 2026-11-26, \u00a710). Rows 4 to 6 compare L-online-ideal and L-shipped on the extended selection (A4). ideal_fine_only marks a cell whose ideal meets the band on its fine selection but not on extended: its row 4, 5 or 6 rests on L-shipped's extended grid, which has no threshold between 0.90 and 0.95. Row 5 is L-shipped meeting the band at its extended pair but not at the fixed 0.85 pair; row 6 is meeting it at the 0.85 pair (\u00a73). shipped_0.85_only marks a cell that fails at its extended pair and meets at 0.85; by the first-row rule it reads row 4.",
+  "The first row that holds is the reading (\u00a77). Row 7 is unreachable that way: an ideal failure is row 3 whatever L-shipped does. Cells where L-shipped meets and L-online-ideal doesn't (row 7's own example) are flagged row7_example and counted apart in every summary; the reading keeps the literal row (owner, 2026-11-26). In running-centroid cells, L-online-ideal (frozen first prototypes) is a different algorithm from L-shipped, not a bound on it, so a row 3 or 4 there can't separate online clustering from the centroid policy.",
+  "A-world's rows 1 and 2 are its person features' (Stage 1 has no environment and no gain), so an A-world failure of the encoding itself, the person features summed with the environment into one vector, cannot read row 2 and falls through to row 3. A-world's row 3 does not say the EC's online decision is the limit (review, bio-faithful B1); world_row3_unattributed marks each such cell until the offline check of A-world's own vector is run.",
+  "A-world's numbers are conditional on this probe's environment: 4 places, each environment sensor uniform on its range per place, jitter 0.02, a place drawn per encounter. 'place=fixed' is a place per person, so the environment is tied to identity; it is not the #1810 vendor case. 'place=shared' is one place for everyone with a static environment: the vendor's best case, not #1810's scenario, in which the world channel changes between encounters (the fire is put out), as 'drawn' does. The paired 'arm' comparison is not computed: A-person and A-world differ in gain, environment and place at once.",
+  "A pair at an end of the extended grid (0.998/0.999, or 0.70/0.75) is a bound, flagged per layer. ideal_fine is L-online-ideal's pair on its fine grid (0.500 to 0.999), which says whether a threshold past a bottom bound does better.",
+  "gained_pair_above_0.85 marks a gained cell read at rows 5 or 6, away from a bound, whose L-shipped pair lies above 0.85: \u00a75's A5 direction (Maxim's L11 A5 is gain plus the scaled threshold 1 - 0.30/N, above 0.85 for N >= 3; Maxim 0dd412e4, docs/limits/l11_sensor_dilution.md). gained_pair_below_0.85 marks the other direction, which L11 never measured, so it says nothing about A5.",
+  "shipped_0.85_worst is the worse of L-shipped's median false-match and miss over the fixed 0.85 pair; shipped_0.85_band_in_seed_range says whether the band (0.20) lies inside that rate's 10th-90th seed range, a reading that seeds or the sensor-name salt can flip. A row 5 or 6 is quoted with its game-bar columns.",
+  "Stage 3 trigger (\u00a75): a one-at-a-time level triggers if its reading differs from its arm's centre's (A6), or if at either member of the centre's extended pair, in either layer, its median false-match or miss lies outside the centre's 10th-90th seed range at that threshold (owner, 2026-11-26, no effect-size floor). triggers.json records each arm's pair and whether it is a bound: A-world's is the grid's floor, where every threshold fails.",
+  "Paired comparisons: cross cells of one arm that differ only in one crossed factor. Each pair reports both readings and the change in L-shipped's score at its own extended pair (the worse of median false-match and median miss over both members).",
+  "A-world cells with a running centroid are Maxim's unmeasured configuration for the world channel (ECConfig.frozen_centroid_modalities ships world frozen; Maxim 0dd412e4, src/maxim/similarity/ec.py); they don't describe the channel as shipped.",
+  "Stage 3 levels are read with the Stage 2 reader's rules and notes, above. world:place=fixed is a place per person (the environment tied to identity), not the vendor case. A-world cells with a running centroid are Maxim's unmeasured configuration for the world channel, not the channel as shipped."
+ ],
+ "partial": false,
+ "missing": [],
+ "not_run": [
+  {
+   "arm": "person",
+   "factor": "n",
+   "value": "4"
+  },
+  {
+   "arm": "person",
+   "factor": "p",
+   "value": "5"
+  },
+  {
+   "arm": "person",
+   "factor": "stress",
+   "value": "True"
+  },
+  {
+   "arm": "person",
+   "factor": "names",
+   "value": "c"
+  },
+  {
+   "arm": "person",
+   "factor": "names",
+   "value": "d"
+  },
+  {
+   "arm": "world",
+   "factor": "n",
+   "value": "10"
+  },
+  {
+   "arm": "world",
+   "factor": "stress",
+   "value": "True"
+  },
+  {
+   "arm": "world",
+   "factor": "e",
+   "value": "0"
+  },
+  {
+   "arm": "world",
+   "factor": "e",
+   "value": "20"
+  },
+  {
+   "arm": "world",
+   "factor": "place",
+   "value": "fixed"
+  },
+  {
+   "arm": "person",
+   "factor": "p",
+   "value": "500"
+  },
+  {
+   "arm": "world",
+   "factor": "p",
+   "value": "500"
+  }
+ ],
+ "levels": {
+  "world:place=shared": {
+   "cells": 32,
+   "readings": {
+    "3": 16,
+    "5": 3,
+    "6": 13
+   },
+   "counterpart_to_level": {
+    "3->3": 16,
+    "3->5": 3,
+    "3->6": 13
+   },
+   "shipped_score_delta_median": -0.46315,
+   "code_versions": {
+    "cellfile.py:fdc180f7de69,population.py:5df6bfc7d36f,stage1.py:127b248310fd,stage2.py:9e38bcc9c716,stage3.py:afc25fa10773": 32
+   }
+  }
+ }
+}
