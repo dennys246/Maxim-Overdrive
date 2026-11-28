@@ -90,7 +90,10 @@ Left, each with its trigger:
 - **A12's gap lines.** These are long lines in gap bodies, as today's file had them.
 - **DA6's §9 traceability.** The trimmed finding ids are in git history and the step-1a review record.
 
-For the owner, from the delta round:
-- the `wordings` field is an author's contract fold (an RL20 to confirm or overrule);
+For the owner, from the delta round, with the owner's rulings of 2026-11-28 (statuses set by the author after the
+owner decided):
+- the `wordings` field was an author's contract fold. Confirmed as RL20.
 - client_rendering's D20 and O31 rows rendered "restates …" in their status cell. Since commit 1 the cell reads
-  "live", though the row's wording is now kept.
+  "live", though the row's wording is now kept. The loss is accepted, in RL20.
+- C3 and E11's cost, that concurrent edits of one family conflict on its seal: accepted as RL21.
+- C4: the regions-design session is told to take main's side of `foundations_plan.md` §4.
