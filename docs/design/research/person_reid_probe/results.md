@@ -194,3 +194,113 @@ and without twins), miss 0, false-match 0.32–0.81.
 
 **For Stage 2:** its shipped grid runs to 0.999 (A4), so the online layers meet the same top. Where an online pair
 sits at 0.998/0.999 it is a bound, and the Stage 2 section reports it as one.
+
+## Stage 2, online (2026-11-26)
+
+**Correction first,** to `7be45a1`'s message: Stage 3's shards finished at 2026-11-28T00:18Z (17:18 MST on the 27th),
+not 2026-11-27 at 00:18Z.
+
+Run: `stage2.py` on the mini, 4 shards at nice 10, Maxim `0dd412e4`, then the rebalanced shards and the vendor run
+(`stage2/provenance.txt`). Read by `read_stage2.py` (`stage2_read/`): **161 cells, 0 missing, both controls pass**
+(`control_positive.json`, `control_floor.json`; `read_stage3.py` voids Stage 3 if either fails). The centre's pairs:
+A-person 0.98/0.99; A-world 0.70/0.75, at the bottom of its grid, so a bound.
+
+**The rows** (§7; the first row that holds is the reading):
+
+| Cells | row 1 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|
+| A-person, mechanism cross (64) | | 23 | 3 | 33 | 5 |
+| A-world, mechanism cross (64) | | 64 | | | |
+| A-world as shipped (centre and 3 shipped cells) | | 3 | | | 1 |
+| one at a time from the centre (24) | 2 | 10 | | 6 | 6 |
+
+- **A-person is limited by noise, not by Maxim's mechanisms.** In its cross, every row 3 and row 4 is at σ_w 0.4
+  (23 and 3 of the 32 cells there). At σ_w 0.1 all 32 read row 5 or 6. Row 3 says our L-online-ideal (frozen first
+  prototype, no cache) already fails where L-encoding passes. It is spread evenly over centroid and units (5 to 7
+  cells in each of the four), so it is the online decision itself, not one mechanism.
+- **Row 4 is three cells,** all σ_w 0.4 and frozen centroid (two physical, one normalized). That is too few to name a
+  mechanism, so no pushback is drawn from it.
+- **A-world reads row 3 in every cross cell,** and in its centre. Whether that is the online layers or the vector they
+  were handed is the encoding check's question, below.
+- **The game bar** (P = 20, seeds 25–49) is met in 17 of the 37 P = 20 cells that read row 5 or 6, every one at its
+  own threshold pair and **none at 0.85**. All 17 are σ_w ≤ 0.1: 15 at N = 6, tight ranges (the positive control and
+  the twins finding among them, at σ_w 0), one at N = 6 loose, and one at N = 10.
+- **At 0.85:** row 6 cells meet the pairwise band there, but none meets the game bar there. That repeats Stage 1's
+  finding at 0.85 in the online layers.
+
+**Triggers.** 12 levels triggered (`stage2_read/triggers.json`), and the owner ruled the trigger as written (protocol
+§10). Stage 3 runs 11 of them; A-world's P = 500 was not run (§10, a recorded deviation). The vendor level, A-world
+`place=shared`, is crossed as its own Stage 3 run (owner, 2026-11-26).
+
+## Stage 3, interactions (2026-11-28)
+
+Run: `stage3.py` on the mini from 2026-11-26T21:04Z, 4 shards, plus the chain that reran the 11 formerly reused cells
+(`stage3/provenance.txt`). The shards finished at 2026-11-28T00:18Z. The P = 500 cells took 4,800–9,800 s each. No log
+holds an error, refusal or traceback. Copied with rsync and checked against SHA-256 sums taken on the mini (363 and
+38 files, all match). Read by `read_stage3.py` without `--partial`: **352 of 352 cells, and the vendor run's 32 of
+32.** Each cell is paired with its Stage 2 counterpart, the same settings with the level's factor at its centre value.
+
+| Level (32 cells; stress 64) | row 1 | 3 | 4 | 5 | 6 | Game bar, own pair | Moved from Stage 2 |
+|---|---|---|---|---|---|---|---|
+| A-person N = 4 | 8 | 7 | 1 | 16 | | 0 | 3→1 in 6, 4→1 and 5→1 in 1 each |
+| A-person P = 5 | | | 1 | 18 | 13 | (P = 5) | 3→5 in 6 |
+| A-person P = 500 | | 16 | | 9 | 7 | (P = 500) | 5→3 in 5, 4→3 in 3, 6→3 in 1 |
+| A-person name set c | | 10 | 2 | 13 | 7 | 10 | 5→6 in 6 |
+| A-person name set d | | 7 | 4 | 12 | 9 | 9 | 5→6 in 8 |
+| A-person and A-world, stress | 64 | | | | | 0 | row 1 by construction |
+| A-world E = 0 | | 16 | | | 16 | 0 | 3→6 in 16 |
+| A-world E = 20 | | 32 | | | | 0 | none |
+| A-world N = 10 | | 32 | | | | 0 | none |
+| A-world place fixed | | 16 | | | 16 | 0 | 3→6 in 16 |
+| **vendor: A-world place shared** | | 16 | | 3 | 13 | 0 | **3→6 in 13, 3→5 in 3** |
+
+The counts include cells flagged `row7_example` (L-shipped meets where L-online-ideal doesn't), which read their
+literal row (owner, 2026-11-26) and support no claim: 8 in place fixed, 6 in name set c, 4 in N = 4 and 4 in name set d.
+`ideal_fine_only` cells are counted in their row as well.
+
+**What it shows:**
+- **Noise still decides.** Every level's row 3 cells are σ_w 0.4 and every σ_w 0.1 cell reads 5 or 6, apart from
+  A-world at E = 20 and N = 10, which read row 3 throughout. At P = 500, σ_w 0.1 cells read 5 or 6 (16 of 16), and
+  σ_w 0.4 cells read row 3 (16 of 16) in all four mechanism combinations alike. Of those 16, 7 were row 3 in Stage 2
+  already, and 9 moved down (5→3 in 5, 4→3 in 3, 6→3 in 1). So the large population brings the rest of the σ_w 0.4
+  cells to the online decision's limit. It does not touch σ_w 0.1.
+- **The game bar is met only by name sets c and d** (19 cells, all σ_w 0.1, N = 6), each at its own threshold pair.
+  No cell meets it at 0.85. The P = 5 and P = 500 columns are computed at their own P (`stage2.py`'s note), so they
+  aren't the game bar, which is P = 20's.
+- **A-world leaves row 3 only where the environment says less, or says who it is.** That means E = 0, no environment
+  sensors, or a place tied to each person. In the vendor case, the regulars share one place, and 16 of 32 cells read
+  row 5 or 6, all σ_w 0.1. More environment (E = 20) or more person features (N = 10) keeps every cell at row 3.
+
+## The encoding check, joined (2026-11-28)
+
+`read_encoding_check.py` joined all 274 check cells to their run cells and reading rows: Stage 2's 82 A-world cells,
+Stage 3's 160 and the vendor run's 32 (`encoding_check_read/`). **0 missing, none refused,** in 40 conditions: 10 with
+no row 3, 28 whose row 3 cells all fail offline, 2 whose row 3 cells all pass. It is a labelled diagnostic: it changes
+no §7 row (owner, 2026-11-26).
+
+| Plan | row 3 cells | A-world's own vector fails offline | passes |
+|---|---|---|---|
+| Stage 2 | 77 | 77 | 0 |
+| Stage 3 | 96 | 80 | 16 |
+| vendor | 16 | 16 | 0 |
+
+- **"Fails"** says the online layers were handed a vector that Stage 1's offline rule can't separate either. So for
+  173 of A-world's 189 row 3 cells, what limits recognition is the summed person and environment vector, not the
+  online decision. It is not proof that no rule could separate it: the EC picks a best match (review, bio S1).
+- **"Passes" is one case:** place fixed, σ_w 0.4, both ranges (2 conditions, 16 cells). There the environment carries
+  identity, and offline verification separates the vector (encoding AUC 0.965–0.974). Our L-online-ideal loses that.
+  It speaks about Maxim's EC only where our clusterer stands in for it, and it doesn't separate order effects from
+  transitive merging (review, bio N2).
+
+## What this is, and isn't, for #1810
+
+These are synthetic people in drawn places, on Maxim `0dd412e4` with pymaxim 1.3.4, and no part of them has been
+reviewed yet. Nothing here is evidence for a Maxim rung (JP1's conditions aren't met: no pre-registration in Maxim,
+no world). The candidate questions for #1810 are:
+1. **A person encoder with its own threshold (#1810 Q3).** No online cell meets the game bar at 0.85. Where it is met
+   (σ_w ≤ 0.1, mostly N = 6), its pair is 0.97/0.98 to 0.99/0.996, 0.98/0.99 in 27 of 36 cells.
+2. **Summing person features with environment sensors in one world vector costs identity.** 173 of 189 A-world row 3
+   cells fail offline on that vector, and only environment that says less, or says who it is, lifts them.
+3. **At high within-person noise, online leader clustering is the limit,** in every mechanism combination alike, and a
+   larger population makes it so where it wasn't. This is a finding about the online decision, not a pushback on a
+   named Maxim mechanism.
