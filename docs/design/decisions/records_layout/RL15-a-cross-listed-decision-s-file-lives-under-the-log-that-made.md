@@ -4,10 +4,6 @@ id: RL15
 slug: a-cross-listed-decision-s-file-lives-under-the-log-that-made
 title: A cross-listed decision's file lives under the log that made the ruling
 date: '2026-11-28'
-legacy:
-  rows:
-  - log: records_layout
-    position: 15
 who: owner
 owner_section:
 - log: records_layout

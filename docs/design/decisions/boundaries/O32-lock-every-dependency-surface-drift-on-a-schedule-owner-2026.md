@@ -4,10 +4,6 @@ id: O32
 slug: lock-every-dependency-surface-drift-on-a-schedule-owner-2026
 title: Lock every dependency; surface drift on a schedule (owner, 2026-11-18, after the flexibility review).
 date: '2026-11-18'
-legacy:
-  rows:
-  - log: boundaries
-    position: 14
 who: owner
 owner_section: []
 ---

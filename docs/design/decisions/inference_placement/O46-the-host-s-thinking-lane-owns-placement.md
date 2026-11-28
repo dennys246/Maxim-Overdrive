@@ -4,10 +4,6 @@ id: O46
 slug: the-host-s-thinking-lane-owns-placement
 title: The host's thinking lane owns placement.
 date: '2026-11-21'
-legacy:
-  rows:
-  - log: inference_placement
-    position: 1
 who: owner
 owner_section:
 - log: inference_placement

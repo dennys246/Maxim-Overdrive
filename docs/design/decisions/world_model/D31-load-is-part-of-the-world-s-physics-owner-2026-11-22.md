@@ -4,10 +4,6 @@ id: D31
 slug: load-is-part-of-the-world-s-physics-owner-2026-11-22
 title: Load is part of the world's physics (owner, 2026-11-22).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: world_model
-    position: 12
 who: owner
 owner_section:
 - log: world_model

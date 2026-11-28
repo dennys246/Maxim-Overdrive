@@ -4,10 +4,6 @@ id: OA1
 slug: a-thought-s-kind-is-chosen-by-the-agent-s-policy-from-a
 title: A thought's kind is chosen by the agent's policy, from a closed vocabulary
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 6
 who: owner
 owner_section:
 - log: npcs_and_sem

@@ -4,10 +4,6 @@ id: O21
 slug: merge-never-rebase-owner-2026-11-17
 title: Merge, never rebase (owner, 2026-11-17).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: boundaries
-    position: 9
 who: owner
 owner_section:
 - log: boundaries

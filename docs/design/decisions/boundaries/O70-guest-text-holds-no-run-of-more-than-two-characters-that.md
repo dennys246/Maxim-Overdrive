@@ -4,10 +4,6 @@ id: O70
 slug: guest-text-holds-no-run-of-more-than-two-characters-that
 title: Guest text holds no run of more than two characters that draw nothing, and U+1D159 is listed as one (owner, 2026-11-23; step 7 review T4-S1, N-N2).
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: boundaries
-    position: 33
 who: owner
 owner_section:
 - log: boundaries

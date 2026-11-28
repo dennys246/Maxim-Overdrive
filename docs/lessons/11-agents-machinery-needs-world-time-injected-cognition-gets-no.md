@@ -4,10 +4,10 @@ id: 11
 slug: agents-machinery-needs-world-time-injected-cognition-gets-no
 title: Agents' machinery needs world time, injected; cognition gets no clock
 date: '2026-11-15'
-legacy:
-  heading_tail: ', reworded 2026-11-20'
 section: Time
-amended: []
+amended:
+- date: '2026-11-20'
+  why: reworded
 ---
 **Maxim's substrate reads the wall clock widely, so paused NPCs get hungry and replays diverge.** *Evidence:*
 `time.time()` in 178 pymaxim files; the SCN on the host calendar with local time zones; hippocampus de-duplication on

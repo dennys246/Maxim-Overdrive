@@ -4,10 +4,6 @@ id: O13
 slug: each-real-maxim-agent-runs-in-its-own-worker-process-the
 title: Each real Maxim agent runs in its own worker process; the process boundary is the trust boundary (TBR-3).
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 15
 who: owner
 owner_section:
 - log: npcs_and_sem

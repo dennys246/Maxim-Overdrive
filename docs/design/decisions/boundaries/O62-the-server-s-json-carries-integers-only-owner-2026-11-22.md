@@ -4,10 +4,6 @@ id: O62
 slug: the-server-s-json-carries-integers-only-owner-2026-11-22
 title: The server's JSON carries integers only (owner, 2026-11-22).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: boundaries
-    position: 25
 who: owner
 owner_section:
 - log: boundaries

@@ -4,10 +4,6 @@ id: RL3
 slug: four-families-move-now-lessons-decisions-known-gaps-and
 title: 'Four families move now: lessons, decisions, Known gaps and backlog rows'
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: records_layout
-    position: 3
 who: owner
 owner_section:
 - log: records_layout

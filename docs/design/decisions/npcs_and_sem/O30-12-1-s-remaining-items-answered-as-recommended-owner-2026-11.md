@@ -4,10 +4,6 @@ id: O30
 slug: 12-1-s-remaining-items-answered-as-recommended-owner-2026-11
 title: §12.1's remaining items answered as recommended (owner, 2026-11-17).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 29
 who: owner
 owner_section:
 - log: npcs_and_sem

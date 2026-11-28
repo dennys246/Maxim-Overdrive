@@ -4,10 +4,6 @@ id: O65
 slug: guest-text-refuses-every-default-ignorable-code-point-owner
 title: Guest text refuses every default-ignorable code point (owner, 2026-11-22; amends O61; step 7 review T-B2, E-S4).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: boundaries
-    position: 28
 who: owner
 owner_section:
 - log: boundaries

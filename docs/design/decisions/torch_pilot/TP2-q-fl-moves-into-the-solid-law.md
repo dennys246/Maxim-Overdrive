@@ -4,10 +4,6 @@ id: TP2
 slug: q-fl-moves-into-the-solid-law
 title: q''_fl moves into the solid law
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: torch_pilot
-    position: 2
 who: owner
 owner_section:
 - log: torch_pilot

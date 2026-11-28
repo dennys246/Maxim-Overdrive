@@ -4,10 +4,6 @@ id: RL11
 slug: the-migration-s-proof-has-two-stages
 title: The migration's proof has two stages
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: records_layout
-    position: 11
 who: owner
 owner_section:
 - log: records_layout

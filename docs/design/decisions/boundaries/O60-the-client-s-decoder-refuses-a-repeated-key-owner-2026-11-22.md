@@ -4,10 +4,6 @@ id: O60
 slug: the-client-s-decoder-refuses-a-repeated-key-owner-2026-11-22
 title: The client's decoder refuses a repeated key (owner, 2026-11-22).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: boundaries
-    position: 23
 who: owner
 owner_section:
 - log: boundaries

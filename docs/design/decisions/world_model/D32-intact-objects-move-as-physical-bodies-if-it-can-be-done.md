@@ -4,10 +4,6 @@ id: D32
 slug: intact-objects-move-as-physical-bodies-if-it-can-be-done
 title: Intact objects move as physical bodies, if it can be done honestly (owner, 2026-11-22).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: world_model
-    position: 13
 who: owner
 owner_section: []
 ---

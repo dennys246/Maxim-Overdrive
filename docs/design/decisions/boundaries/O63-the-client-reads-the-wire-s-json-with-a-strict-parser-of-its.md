@@ -4,10 +4,6 @@ id: O63
 slug: the-client-reads-the-wire-s-json-with-a-strict-parser-of-its
 title: The client reads the wire's JSON with a strict parser of its own (owner, 2026-11-22; step 7 review E-S1, W-S1, C-S1).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: boundaries
-    position: 26
 who: owner
 owner_section:
 - log: boundaries

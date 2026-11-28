@@ -1,18 +1,20 @@
-"""Decision records built from today's logs (records_layout §8 stage 1), with the proof that statuses survive.
+"""Decision records built from today's logs (records_layout §8), with the proof that statuses survive.
 
-``build`` turns the logs into one record per decision and a ``_header.md`` per log. Each row's cells that the
-fields don't render byte for byte (a slug id's ``D26``-to-``D28``, a non-ISO date, a status worded "restates realtime
-decisions 1 to 4", a cross-listed decision's second wording) are kept in its ``legacy`` row, with the row's position.
-Every derived status must mean what the original cell meant, or the build fails: a converter bug, never a listed
-exception.
+``build`` turns the logs into one record per decision and a ``_header.md`` per log: the migration's stage 1, and
+``migrate-branch``'s reading of a late branch's old logs. Every derived status must mean what the original cell meant,
+or the build fails: a converter bug, never a listed exception. The migration commit kept the cells the fields don't
+render byte for byte in ``legacy`` for its round trip (RL11); the presentation commit removed them.
 """
 
 from __future__ import annotations
 
+# TEMPORARY(phase1/records-build): the migration's converter, kept only so late branches can run migrate-branch;
+# deleted with it (RL17) once phase1/regions-design and phase1/slice2-design have migrated and merged.
 from collections.abc import Mapping
 
-from records import DECISION, Record, file_name, plain, read_record, record_text, slugify
+from records import DECISION, Record, file_name, slugify
 from records_decisions import (
+    Meaning,
     MigrationError,
     Row,
     group_rows,
@@ -23,16 +25,17 @@ from records_decisions import (
     owner_sections,
     primary,
     relations,
+    restated_ids,
     slug_id,
     split_log,
     who_and_date,
+    wordings,
 )
 from records_fields import UNKNOWN
 from records_hand import Hand
-from records_index import Relations, decision_row
+from records_index import Relations, status
 
 ROOT = "docs/design/decisions/"
-CELLS = ("id_cell", "ruling", "who_date", "owner_section", "status")
 
 
 def row_keys(rows: list[Row]) -> dict[tuple[str, int], str]:
@@ -61,8 +64,11 @@ Held = Mapping[str, Mapping[str, set[str]]]
 External = Mapping[tuple[str, int], list[dict[str, str]]]
 
 
-def _raw(group: list[Row], held: Held, external: External, title: str, hand: Hand) -> dict[str, object]:
-    """The record's front matter, before legacy: every field from the primary row and the relations held by it."""
+def _raw(
+    group: list[Row], held: Held, external: External, title: str, *, hand: Hand, known: set[str]
+) -> dict[str, object]:
+    """The record's front matter: every field from the primary row and the relations held by it; ``known`` are the
+    numbered ids the logs hold, so a restating row's ids are kept only where they are records."""
     source = primary(group)
     parsed = numbered_id(source.id_cell)
     ident, qualifier = parsed if parsed else (slug_id(source.id_cell, title), None)
@@ -73,11 +79,12 @@ def _raw(group: list[Row], held: Held, external: External, title: str, hand: Han
     mine = held.get(str(ident), {})
     raw: dict[str, object] = {
         "version": 1, "id": ident, "slug": slugify_for(ident, title), "title": title, "date": date, "who": who,
-        "owner_section": owner_sections(group),
+        "owner_section": owner_sections(group, hand.documents), "wordings": wordings(group, source),
         **{rel: sorted(mine.get(rel, ())) for rel in ("supersedes", "amends", "confirms", "corrects")},
         "amended_by_external": _externals(group, external),
         "also_in": sorted({r.log for r in group} - {source.log}),
-        "restates": [restated.removeprefix("restates ")] if restated.startswith("restates ") else [],
+        "restates": [i for i in ([] if parsed else restated_ids(source.id_cell)) if i in known]
+        + ([restated.removeprefix("restates ")] if restated.startswith("restates ") else []),
     }  # fmt: skip
     if qualifier:
         raw["qualifier"] = qualifier
@@ -113,51 +120,50 @@ def build(logs: Mapping[str, str], hand: Hand) -> tuple[dict[str, str], list[Rec
     held, external = relations(rows)
     listed: list[str] = []
     groups = group_rows(rows)
+    known = {str(p[0]) for r in rows if (p := numbered_id(r.id_cell))}
     bare = []
     for group in groups:
         source = primary(group)
-        raw = _raw(group, held, external, _title(source, keys, hand, listed), hand)
+        raw = _raw(group, held, external, _title(source, keys, hand, listed), hand=hand, known=known)
         bare.append(_record(raw, source.ruling + "\n", source.log))
-    records = _with_legacy(groups, bare, hand)
+    records = _checked(groups, bare, hand)
     listed += _unknowns(records)
+    listed += [  # a restated id that is no record here (RT1 to RT4): listed, never dropped silently (DA5)
+        f"restated id that is no record: decisions/{g[0].log}.md {g[0].id_cell}: {i}"
+        for g in groups
+        if numbered_id(g[0].id_cell) is None
+        for i in restated_ids(g[0].id_cell)
+        if i not in known
+    ]
     listed += [f"hand alias: {name} restates {path}" for name, path in sorted(hand.aliases.items())]
     return heads, records, listed
 
 
-def _with_legacy(groups: list[list[Row]], bare: list[Record], hand: Hand) -> list[Record]:
-    """Each record with a legacy row per log it is listed in: its position, and each cell its fields don't render
-    byte for byte. Then the proof: each derived status means what its original cell meant."""
-    rel = Relations.of(bare)
-    out = []
-    for group, record in zip(groups, bare, strict=True):
-        legacy_rows = []
-        for row in sorted(group, key=lambda r: r.log):
-            rendered = decision_row(record, row.log, rel)[2:-3].split(" | ")
-            original = (row.id_cell, row.ruling, row.who_date, row.owner_section, row.status)
-            _same_meaning(row, rendered[4], hand, restates_ok=is_restatement(row) and row is not primary(group))
-            legacy = {"log": row.log, "position": row.position}
-            legacy |= {c: o for c, o, r in zip(CELLS, original, rendered, strict=True) if o != r}
-            legacy_rows.append(legacy)
-        raw = {"version": 1, **_plain(record.meta), "legacy": {"rows": legacy_rows}}
-        out.append(
-            read_record(
-                record.path, record_text(Record("decisions", record.path, DECISION.read(raw, record.path), record.body))
-            )
-        )
-    return out
-
-
-def _plain(meta: Mapping[str, object]) -> dict[str, object]:
-    return {k: plain(v) for k, v in meta.items() if v is not None and k != "legacy"}
+def _checked(groups: list[list[Row]], records: list[Record], hand: Hand) -> list[Record]:
+    """The records, once each row's derived status is shown to mean what its original cell meant."""
+    rel = Relations.of(records)
+    for group, record in zip(groups, records, strict=True):
+        for row in group:
+            restates_ok = is_restatement(row) and row is not primary(group)
+            _same_meaning(row, status(record, row.log, rel), hand, restates_ok=restates_ok)
+    return records
 
 
 def _same_meaning(row: Row, derived: str, hand: Hand, *, restates_ok: bool) -> None:
+    """A derived status means what its cell meant: the same relations, and the same base, where a restating row's
+    derived base may name the decision ids its id cell restates beside the target its cell named (R3's W4)."""
     was, now = meaning(row.status, hand.aliases), meaning(derived, hand.aliases)
-    if was == now or (restates_ok and was.parts == now.parts):
+    if was == now or (restates_ok and was.parts == now.parts) or _restates_more(was, now):
         return
     raise MigrationError(
         f"decisions/{row.log}.md row {row.position} ({row.id_cell}): status {row.status!r} derives as {derived!r}"
     )
+
+
+def _restates_more(was: Meaning, now: Meaning) -> bool:
+    if was.parts != now.parts or not (was.base.startswith("restates ") and now.base.startswith("restates ")):
+        return False
+    return was.base.removeprefix("restates ") in now.base.removeprefix("restates ").split(", ")
 
 
 def _unknowns(records: list[Record]) -> list[str]:

@@ -4,10 +4,6 @@ id: T13
 slug: frozen-at-v3-no-more-paper-rounds-on-the-fire-physics
 title: Frozen at v3; no more paper rounds on the fire physics
 date: '2026-11-18'
-legacy:
-  rows:
-  - log: tile_and_client
-    position: 8
 who: owner
 owner_section:
 - log: tile_and_client

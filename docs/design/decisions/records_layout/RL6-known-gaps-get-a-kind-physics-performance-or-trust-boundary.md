@@ -4,10 +4,6 @@ id: RL6
 slug: known-gaps-get-a-kind-physics-performance-or-trust-boundary
 title: 'Known gaps get a `kind`: `physics`, `performance` or `trust boundary`'
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: records_layout
-    position: 6
 who: owner
 owner_section:
 - log: records_layout

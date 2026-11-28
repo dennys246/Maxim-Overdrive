@@ -4,10 +4,6 @@ id: O10
 slug: no-developer-mode-with-real-maxim-before-tier-a
 title: No developer mode with real Maxim before tier A
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 11
 who: owner
 owner_section:
 - log: npcs_and_sem

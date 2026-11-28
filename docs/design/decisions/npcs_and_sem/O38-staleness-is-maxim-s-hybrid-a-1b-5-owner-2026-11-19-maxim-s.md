@@ -4,10 +4,6 @@ id: O38
 slug: staleness-is-maxim-s-hybrid-a-1b-5-owner-2026-11-19-maxim-s
 title: Staleness is Maxim's hybrid §A.1b.5 (owner, 2026-11-19, Maxim's plan review).
 date: '2026-11-19'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 33
 who: owner
 owner_section:
 - log: npcs_and_sem

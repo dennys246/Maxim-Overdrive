@@ -4,10 +4,6 @@ id: O12
 slug: processing-speed-is-a-per-npc-trait-in-world-time-2026-11-16
 title: Processing speed is a per-NPC trait, in world time (2026-11-16).
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 13
 who: owner
 owner_section:
 - log: npcs_and_sem

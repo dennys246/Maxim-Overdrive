@@ -4,10 +4,6 @@ id: RL18
 slug: qualifier-is-a-historical-label-how-a-ruling-was-made-never
 title: '`qualifier` is a historical label: how a ruling was made, never its current standing'
 date: '2026-11-28'
-legacy:
-  rows:
-  - log: records_layout
-    position: 18
 who: owner
 owner_section:
 - log: records_layout

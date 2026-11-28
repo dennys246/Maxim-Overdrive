@@ -4,10 +4,6 @@ id: O77
 slug: one-lane-owns-docs-maxim-upstream-and-the-roadmap-s-phase-3
 title: One lane owns `docs/maxim_upstream/` and the roadmap's Phase 3 (owner, 2026-11-23).
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: boundaries
-    position: 40
 who: owner
 owner_section: []
 ---

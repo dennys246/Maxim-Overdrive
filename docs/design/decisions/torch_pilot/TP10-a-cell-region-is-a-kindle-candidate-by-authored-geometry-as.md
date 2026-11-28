@@ -4,10 +4,6 @@ id: TP10
 slug: a-cell-region-is-a-kindle-candidate-by-authored-geometry-as
 title: A cell region is a `kindle` candidate by authored geometry, as `applier._check_region`'s "gone" is
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: torch_pilot
-    position: 10
 who: owner
 owner_section:
 - log: torch_pilot

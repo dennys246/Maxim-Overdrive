@@ -4,10 +4,6 @@ id: O59
 slug: json-integers-are-pinned-below-253-on-both-sides-owner-2026
 title: JSON integers are pinned below 2⁵³, on both sides (owner, 2026-11-22).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: boundaries
-    position: 22
 who: owner
 owner_section:
 - log: boundaries

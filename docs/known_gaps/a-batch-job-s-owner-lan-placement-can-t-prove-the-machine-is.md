@@ -4,11 +4,8 @@ id: a-batch-job-s-owner-lan-placement-can-t-prove-the-machine-is
 slug: a-batch-job-s-owner-lan-placement-can-t-prove-the-machine-is
 title: A batch job's `owner_lan` placement can't prove the machine is the owner's.
 date: unknown
-legacy:
-  position: 18
-  group: '**Known gaps (tracked, not gated yet):**'
 kind: trust boundary
-gate: unknown
+gate: 'none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)'
 closes_at: 'unscheduled: resolved with the peer-mesh refinement between Maxim and Overdrive, which has no step'
 ---
 **A batch job's `owner_lan` placement can't prove the machine is the owner's.** The generation harness hard-codes

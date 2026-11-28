@@ -4,10 +4,6 @@ id: O27
 slug: co-op-listeners-perceive-lateness-owner-2026-11-17-db-s5-a
 title: Co-op listeners perceive lateness (owner, 2026-11-17; DB-S5 (a)).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 26
 who: owner
 owner_section:
 - log: npcs_and_sem

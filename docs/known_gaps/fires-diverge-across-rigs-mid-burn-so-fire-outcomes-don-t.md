@@ -4,9 +4,6 @@ id: fires-diverge-across-rigs-mid-burn-so-fire-outcomes-don-t
 slug: fires-diverge-across-rigs-mid-burn-so-fire-outcomes-don-t
 title: Fires diverge across rigs mid-burn, so fire outcomes don't yet keep the verification rule.
 date: unknown
-legacy:
-  position: 8
-  group: '**Known gaps (tracked, not gated yet):**'
 kind: physics
 gate: tests/test_act_validation.py::test_the_fiercest_allowed_fire_has_the_same_outcome_at_every_rig_on_every_turn
 closes_at: 6.1b, the torch pilot (TP6), deletes its gate (`docs/roadmap.md`)
@@ -25,8 +22,6 @@ limit, in `damage/thermal.py`) is 1.3–1.5× larger at rig. The law does conver
 (CLAUDE.md, "Reconstruct, decide at the point, integrate upward"). Scaling the rate by cell size would make the gate
 pass and is a band-aid; the law itself is held by a closed-form test at every rig
 (`tests/test_validation.py::test_thermal_degradation_follows_its_closed_form_at_every_rig`). The fix is the Phase 1
-fuel model, with burning as a rate driven by heat content. Held by a strict red gate that checks the spread on every
-turn for 60 turns,
-`tests/test_act_validation.py::test_the_fiercest_allowed_fire_has_the_same_outcome_at_every_rig_on_every_turn`. Until
+fuel model, with burning as a rate driven by heat content. Its red gate checks the spread on every turn for 60 turns. Until
 then, `ignite`'s ceilings in `data/world/actions.yaml` (at most 500 kW, a radius of at least 0.3 m) keep fires at the
 powers this physics has been measured at; they make no claim about agreement across rigs.

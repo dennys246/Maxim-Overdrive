@@ -4,10 +4,6 @@ id: D22
 slug: rubble-and-collapse-move-to-phase-2
 title: Rubble and collapse move to Phase 2
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: world_model
-    position: 3
 who: owner
 owner_section:
 - log: world_model

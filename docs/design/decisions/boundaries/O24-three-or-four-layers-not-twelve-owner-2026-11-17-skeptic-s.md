@@ -4,10 +4,6 @@ id: O24
 slug: three-or-four-layers-not-twelve-owner-2026-11-17-skeptic-s
 title: Three or four layers, not twelve (owner, 2026-11-17; skeptic S-S4).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: boundaries
-    position: 12
 who: owner
 owner_section:
 - log: boundaries

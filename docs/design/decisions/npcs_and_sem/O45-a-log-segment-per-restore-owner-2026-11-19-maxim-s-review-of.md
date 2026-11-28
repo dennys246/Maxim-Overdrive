@@ -4,10 +4,6 @@ id: O45
 slug: a-log-segment-per-restore-owner-2026-11-19-maxim-s-review-of
 title: A log segment per restore (owner, 2026-11-19, Maxim's review of v6).
 date: '2026-11-19'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 38
 who: owner
 owner_section:
 - log: npcs_and_sem

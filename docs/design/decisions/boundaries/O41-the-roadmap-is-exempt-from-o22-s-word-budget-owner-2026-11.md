@@ -4,10 +4,6 @@ id: O41
 slug: the-roadmap-is-exempt-from-o22-s-word-budget-owner-2026-11
 title: The roadmap is exempt from O22's word budget (owner, 2026-11-19).
 date: '2026-11-19'
-legacy:
-  rows:
-  - log: boundaries
-    position: 17
 who: owner
 owner_section: []
 ---

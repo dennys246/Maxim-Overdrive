@@ -5,7 +5,7 @@ slug: versioned-formats
 title: Versioned formats
 date: unknown
 rule: Versioned formats
-lands_with: '**done** (the owner''s decision, 2026-11-17)'
+lands_with: —
 status: done
 done_in: the owner's decision, 2026-11-17
 ---

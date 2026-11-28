@@ -691,3 +691,11 @@ def test_main_prints_the_ratchet_notes(repo, capsys):
     _git(repo, "add", "-A")
     assert lint.main(["--base", "bare"], root=repo) == 0
     assert "bare has no pyproject.toml" in capsys.readouterr().out
+
+
+def test_a_tracked_file_deleted_from_disk_is_skipped_not_read(repo):
+    """lint_repo.tracked_text_files reads what is on disk: a tracked file deleted in the working tree has no text."""
+    (repo / "logo.png").unlink()
+    files = gitfiles.tracked_text_files(repo)
+    assert "logo.png" not in files
+    assert "CLAUDE.md" in files

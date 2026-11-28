@@ -101,7 +101,6 @@ def test_a_roadmap_cell_that_only_mentions_an_item_is_not_an_item() -> None:
     assert ids.check_roadmap_ids({}) == []
 
 
-
 def test_two_lessons_with_one_number_fail() -> None:
     problems = ids.check_lessons({**LESSON_FILES, **dict([_lesson(2, "another")])})
     assert len(problems) == 1

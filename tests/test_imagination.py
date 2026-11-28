@@ -185,7 +185,8 @@ def test_a_space_an_unnamed_solid_fills_is_occupied_and_refusing_it_changes_noth
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason="place never checks the placed bounds against the grid, so a crate placed 0.3 m below the floor is "
+    reason="Known gap `place-accepts-an-object-that-loses-most-of-its-geometry-or` (docs/known_gaps.md): "
+    "place never checks the placed bounds against the grid, so a crate placed 0.3 m below the floor is "
     "accepted and clipped (docs/known_gaps.md). A bounds refusal at step 5a, where place becomes the "
     "imagine intent's stage 2, flips this gate.",
 )

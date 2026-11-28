@@ -4,10 +4,6 @@ id: O56
 slug: a-spec-generator-spike-is-allowed-as-o20-s-sibling-owner
 title: A spec generator spike is allowed, as O20's sibling (owner, 2026-11-22).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 24
 who: owner
 owner_section: []
 ---

@@ -4,10 +4,6 @@ id: OA2
 slug: the-player-sees-dilation-on-a-three-handed-analogue-clock
 title: The player sees dilation on a three-handed analogue clock
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 7
 who: owner
 owner_section:
 - log: npcs_and_sem

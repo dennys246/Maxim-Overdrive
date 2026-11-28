@@ -4,10 +4,6 @@ id: O16
 slug: phase-4-s-interim-live-play-policy-owner-2026-11-17-12-1
 title: Phase 4's interim live-play policy (owner, 2026-11-17; §12.1 item 6).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 19
 who: owner
 owner_section:
 - log: npcs_and_sem

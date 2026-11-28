@@ -55,10 +55,6 @@ class Git:
     def ok(self, *args: str) -> bool:
         return _git(self.root, self.env, list(args), check=False).returncode == 0
 
-    def ok_with(self, stdin: str, *args: str) -> bool:
-        """True when git, given ``stdin``, succeeds (``apply`` a patch, say)."""
-        return _git(self.root, self.env, list(args), check=False, stdin=stdin.encode("utf-8")).returncode == 0
-
     def merging(self) -> bool:
         """True during an uncommitted merge (``MERGE_HEAD`` exists)."""
         return self.ok("rev-parse", "-q", "--verify", "MERGE_HEAD")

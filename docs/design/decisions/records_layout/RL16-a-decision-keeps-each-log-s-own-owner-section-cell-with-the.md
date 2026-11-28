@@ -4,10 +4,6 @@ id: RL16
 slug: a-decision-keeps-each-log-s-own-owner-section-cell-with-the
 title: A decision keeps each log's own owner-section cell, with the document it was written against
 date: '2026-11-28'
-legacy:
-  rows:
-  - log: records_layout
-    position: 16
 who: owner
 owner_section:
 - log: records_layout

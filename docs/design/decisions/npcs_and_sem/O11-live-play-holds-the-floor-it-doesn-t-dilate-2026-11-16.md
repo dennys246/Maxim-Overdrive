@@ -4,11 +4,6 @@ id: O11
 slug: live-play-holds-the-floor-it-doesn-t-dilate-2026-11-16
 title: Live play holds the floor; it doesn't dilate (2026-11-16).
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 12
-    status: amended by O11a
 who: owner
 owner_section:
 - log: npcs_and_sem

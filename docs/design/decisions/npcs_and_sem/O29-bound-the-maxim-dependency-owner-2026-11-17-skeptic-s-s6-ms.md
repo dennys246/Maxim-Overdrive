@@ -4,10 +4,6 @@ id: O29
 slug: bound-the-maxim-dependency-owner-2026-11-17-skeptic-s-s6-ms
 title: Bound the Maxim dependency (owner, 2026-11-17; skeptic S-S6, MS-S9).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 28
 who: owner
 owner_section:
 - log: npcs_and_sem

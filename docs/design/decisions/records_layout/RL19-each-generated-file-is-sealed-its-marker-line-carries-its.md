@@ -4,10 +4,6 @@ id: RL19
 slug: each-generated-file-is-sealed-its-marker-line-carries-its
 title: 'Each generated file is sealed: its marker line carries its body''s SHA-256'
 date: '2026-11-27'
-legacy:
-  rows:
-  - log: records_layout
-    position: 19
 who: owner
 owner_section:
 - log: records_layout

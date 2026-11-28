@@ -4,11 +4,6 @@ id: D29
 slug: step-6-carries-three-laws-d26-deferred-owner-2026-11-18
 title: Step 6 carries three laws D26 deferred (owner, 2026-11-18, after the tile spec's review).
 date: '2026-11-18'
-legacy:
-  rows:
-  - log: world_model
-    position: 10
-    status: amended by D30
 who: owner
 owner_section:
 - log: world_model

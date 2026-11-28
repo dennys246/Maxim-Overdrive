@@ -4,10 +4,6 @@ id: O68
 slug: a-float-on-the-wire-is-judged-by-its-class-never-its-digits
 title: A float on the wire is judged by its class, never its digits (author, 2026-11-22; awaiting the owner).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: boundaries
-    position: 31
 who: author
 owner_section:
 - log: boundaries

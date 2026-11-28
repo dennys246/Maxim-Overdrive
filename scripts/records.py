@@ -45,9 +45,9 @@ from records_fields import (
 
 from simcore.adapters.loaders import read_yaml_text
 from simcore.core.checks import shown
-from simcore.core.converters import Choice, Flag
+from simcore.core.converters import Choice
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.schema import Field, Format, ListOf, Nested, Schema, Whole
+from simcore.core.schema import Field, Format, ListOf, Nested, Schema
 
 FENCE = "---"
 HEADER = "_header.md"
@@ -77,25 +77,19 @@ _EXTERNAL = ListOf(Nested(Schema((Field("path", _LINE), Field("ruling", _LINE)))
 _OWNER_SECTIONS = ListOf(
     Nested(Schema((Field("log", LogName()), Field("path", _LINE), Field("cell", _LINE)))), max_items=16
 )
-_LOG_ROW = Schema(
-    (
-        Field("log", LogName()),
-        Field("position", Whole(1, 10**4)),
-        *(Field(c, Line(allow_empty=True), required=False) for c in ("id_cell", "who_date", "owner_section", "status")),
-        Field("ruling", Line(max_chars=8000, allow_empty=True), required=False),
-    )
-)
 
 
-# TEMPORARY(phase1/records-build): each format's legacy field holds today's presentation facts for the migration's
-# byte-for-byte proof (RL11); R3's presentation commit removes it from every record and every format (a version bump).
-def _common(family: str, legacy: Schema) -> tuple[Field, ...]:
+# A cross-listed decision's ruling as another log worded it, where the wording differs from the record's body (the
+# R3 fold of A3 and W1): those wordings carry content the first log's lacks, and a decision never changes after merge.
+_WORDINGS = ListOf(Nested(Schema((Field("log", LogName()), Field("ruling", Line(max_chars=8000))))), max_items=16)
+
+
+def _common(family: str) -> tuple[Field, ...]:
     return (
         Field("id", RecordId(family)),
         Field("slug", Slug()),
         Field("title", _LINE),
         Field("date", OrUnknown(Day())),
-        Field("legacy", Nested(legacy), required=False),
     )
 
 
@@ -104,7 +98,7 @@ LESSON = Format(
     1,
     Schema(
         (
-            *_common("lessons", Schema((Field("heading_tail", _LINE, required=False),))),
+            *_common("lessons"),
             Field("section", OrUnknown(Choice(LESSON_SECTIONS))),
             Field("amended", _AMENDED),
         )
@@ -115,7 +109,7 @@ DECISION = Format(
     1,
     Schema(
         (
-            *_common("decisions", Schema((Field("rows", ListOf(Nested(_LOG_ROW), max_items=16)),))),
+            *_common("decisions"),
             Field("who", OrUnknown(_LINE)),
             Field("owner_section", OrUnknown(_OWNER_SECTIONS)),
             *(Field(rel, Strings(RecordId("decisions")), required=False, default=()) for rel in RELATIONS),
@@ -123,6 +117,7 @@ DECISION = Format(
             Field("qualifier", Choice(QUALIFIERS), required=False),
             Field("also_in", Strings(LogName(), max_items=16), required=False, default=()),
             Field("restates", Strings(_LINE), required=False, default=()),
+            Field("wordings", _WORDINGS, required=False, default=()),
         )
     ),
 )
@@ -131,7 +126,7 @@ GAP = Format(
     1,
     Schema(
         (
-            *_common("gaps", Schema((Field("position", Whole(1, 10**4)), Field("group", _LINE)))),
+            *_common("gaps"),
             Field("kind", OrUnknown(Choice(GAP_KINDS))),
             Field("gate", OrUnknown(_LINE)),  # a test id, or "none: <reason>"
             Field("closes_at", OrUnknown(_LINE)),  # a named step, or "unscheduled: <reason>"
@@ -143,7 +138,7 @@ BACKLOG = Format(
     1,
     Schema(
         (
-            *_common("backlog", Schema((Field("three_cells", Flag()),))),
+            *_common("backlog"),
             Field("rule", OrUnknown(_LINE)),
             Field("lands_with", OrUnknown(_LINE)),
             Field("status", OrUnknown(Choice(BACKLOG_STATUSES))),
@@ -203,12 +198,6 @@ class Record:
         """A list-of-mappings field's entries (``amended``, ``amended_by_external``)."""
         value = self.meta[key]
         return tuple(v for v in value if isinstance(v, Mapping)) if isinstance(value, tuple) else ()
-
-    @property
-    def legacy(self) -> Mapping[str, object]:
-        """The record's ``legacy`` fields, empty when it holds none."""
-        value = self.meta["legacy"]
-        return value if isinstance(value, Mapping) else {}
 
     @property
     def log(self) -> str:
@@ -327,8 +316,8 @@ _DONE = re.compile(r"^\*\*(done in part|done)\*\*(.*)$", re.S)
 
 
 def stated_status(check: str, lands_with: str | None) -> tuple[str, str | None]:
-    """A backlog row's status as its prose states it, and where it was done, the one reading of that prose (§4,
-    "One owner per fact"): the converter takes the field from it and lint_records holds the field to it.
+    """A backlog row's status as its prose states it, and where it was done: the converter's one reading of that
+    prose (§4) when it parses today's backlog table.
 
     A cell (Lands with, then the check) opening with a bold **done in part** is done in part; with a bold **done**
     that is limited to a scope ("**done** for enumerations"), done in part too; with a bare bold **done**, done. Where

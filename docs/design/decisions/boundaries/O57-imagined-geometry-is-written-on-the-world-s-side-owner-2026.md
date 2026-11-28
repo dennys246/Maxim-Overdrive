@@ -4,10 +4,6 @@ id: O57
 slug: imagined-geometry-is-written-on-the-world-s-side-owner-2026
 title: Imagined geometry is written on the world's side (owner, 2026-11-22).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: boundaries
-    position: 21
 who: owner
 owner_section:
 - log: boundaries

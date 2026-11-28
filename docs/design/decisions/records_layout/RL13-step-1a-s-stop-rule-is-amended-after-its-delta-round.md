@@ -4,10 +4,6 @@ id: RL13
 slug: step-1a-s-stop-rule-is-amended-after-its-delta-round
 title: Step 1a's stop rule is amended after its delta round
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: records_layout
-    position: 13
 who: owner
 owner_section:
 - log: records_layout

@@ -4,10 +4,6 @@ id: D28
 slug: a-grey-box-heat-debt-prototype-precedes-the-tile-owner-2026
 title: A grey-box heat-debt prototype precedes the tile (owner, 2026-11-17, S-S7; VS5).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: world_model
-    position: 9
 who: owner
 owner_section:
 - log: world_model

@@ -4,10 +4,6 @@ id: D21
 slug: resolution-follows-the-world-not-the-machine
 title: Resolution follows the world, not the machine.
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: world_model
-    position: 2
 who: owner
 owner_section:
 - log: world_model

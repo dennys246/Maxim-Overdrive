@@ -4,10 +4,6 @@ id: UP1
 slug: od-i11-goes-to-maxim-as-a-private-security-advisory-and-od
 title: 'OD-I11 goes to Maxim as a private security advisory, and OD-I13 as a comment on #1305.'
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: upstream_sync
-    position: 1
 who: owner
 owner_section:
 - log: upstream_sync

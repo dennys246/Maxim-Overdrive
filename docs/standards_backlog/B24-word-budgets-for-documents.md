@@ -4,8 +4,6 @@ id: B24
 slug: word-budgets-for-documents
 title: Word budgets for documents
 date: unknown
-legacy:
-  three_cells: true
 rule: Word budgets for documents
 lands_with: unknown
 status: done in part

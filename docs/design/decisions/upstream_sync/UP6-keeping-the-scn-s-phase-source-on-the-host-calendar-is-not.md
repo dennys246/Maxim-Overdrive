@@ -4,10 +4,6 @@ id: UP6
 slug: keeping-the-scn-s-phase-source-on-the-host-calendar-is-not
 title: Keeping the SCN's phase source on the host calendar is not described as covered by OD-A20's decline.
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: upstream_sync
-    position: 6
 who: owner
 owner_section:
 - log: upstream_sync

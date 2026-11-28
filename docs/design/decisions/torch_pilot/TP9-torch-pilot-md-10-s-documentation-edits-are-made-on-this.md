@@ -4,10 +4,6 @@ id: TP9
 slug: torch-pilot-md-10-s-documentation-edits-are-made-on-this
 title: '`torch_pilot.md` §10''s documentation edits are made on this branch'
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: torch_pilot
-    position: 9
 who: owner
 owner_section:
 - log: torch_pilot

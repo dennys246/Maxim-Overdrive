@@ -4,10 +4,6 @@ id: RL9
 slug: merge-conflicts-in-the-generated-indexes-are-the-duplicate
 title: Merge conflicts in the generated indexes are the duplicate-id detector
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: records_layout
-    position: 9
 who: owner
 owner_section:
 - log: records_layout

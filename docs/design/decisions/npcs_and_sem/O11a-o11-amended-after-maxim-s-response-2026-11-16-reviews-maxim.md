@@ -4,10 +4,6 @@ id: O11a
 slug: o11-amended-after-maxim-s-response-2026-11-16-reviews-maxim
 title: O11 amended after Maxim's response (2026-11-16, `reviews/maxim_response_1/`).
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 14
 who: owner
 owner_section:
 - log: npcs_and_sem

@@ -4,10 +4,6 @@ id: O72
 slug: no-ink-lists-every-character-that-draws-nothing-without-a
 title: '`NO_INK` lists every character that draws nothing without a property saying so; names are not matched (author''s call, confirmed by the owner, 2026-11-23; review E-N1).'
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: boundaries
-    position: 35
 who: owner
 owner_section:
 - log: boundaries

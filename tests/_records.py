@@ -59,6 +59,12 @@ HEADERS = {
 }
 
 
+DESIGNS = {  # the documents the fixture decisions' owner sections cite (RL16, R3's A2)
+    "docs/design/alpha.md": "# Alpha\n",
+    "docs/design/beta.md": "# Beta\n",
+}
+
+
 def front(**fields: object) -> str:
     return (
         "---\n" + yaml.safe_dump({"version": 1, **fields}, sort_keys=False, allow_unicode=True, width=10**6) + "---\n"
@@ -92,13 +98,13 @@ def gap(slug: str, *, body: str = "**A gap.** It is measured; step 8 closes it.\
 
 def backlog_row(n: int, slug: str, *, body: str = "The check.\n", **over: object) -> tuple[str, str]:
     fields = {"id": f"B{n}", "slug": slug, "title": "A rule", "date": "2026-11-20", "rule": "A rule",
-              "lands_with": "open", "status": "open", **over}  # fmt: skip
+              "lands_with": "step 9", "status": "open", **over}  # fmt: skip
     return f"docs/standards_backlog/B{n}-{slug}.md", front(**fields) + body
 
 
 def tree(*items: tuple[str, str], generated: bool = True) -> dict[str, str]:
     """Headers, the given records, and (by default) every generated file regenerated from them."""
-    files = {**HEADERS, **dict(items)}
+    files = {**HEADERS, **DESIGNS, **dict(items)}
     if generated:
         recs, problems = records.load_records(files)
         assert problems == []

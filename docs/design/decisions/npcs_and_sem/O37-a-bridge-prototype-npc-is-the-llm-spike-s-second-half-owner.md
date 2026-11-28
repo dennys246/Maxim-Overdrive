@@ -4,10 +4,6 @@ id: O37
 slug: a-bridge-prototype-npc-is-the-llm-spike-s-second-half-owner
 title: A bridge prototype NPC is the LLM spike's second half (owner, 2026-11-19).
 date: '2026-11-19'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 32
 who: owner
 owner_section:
 - log: npcs_and_sem

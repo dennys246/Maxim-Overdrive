@@ -4,10 +4,6 @@ id: D35
 slug: sub-cell-solids-three-answers-before-the-design-owner-2026
 title: 'Sub-cell solids: three answers before the design (owner, 2026-11-22).'
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: world_model
-    position: 16
 who: owner
 owner_section:
 - log: world_model

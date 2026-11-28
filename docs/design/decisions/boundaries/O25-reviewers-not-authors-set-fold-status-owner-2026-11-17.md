@@ -4,10 +4,6 @@ id: O25
 slug: reviewers-not-authors-set-fold-status-owner-2026-11-17
 title: Reviewers, not authors, set fold status (owner, 2026-11-17).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: boundaries
-    position: 19
 who: owner
 owner_section: []
 ---

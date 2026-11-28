@@ -4,12 +4,9 @@ id: fires-don-t-consume-fuel-once-nothing-solid-is-left-under-a
 slug: fires-don-t-consume-fuel-once-nothing-solid-is-left-under-a
 title: 'Fires don''t consume fuel: once nothing solid is left under a fire, it heats air.'
 date: unknown
-legacy:
-  position: 6
-  group: '**Known gaps (tracked, not gated yet):**'
 kind: physics
 gate: tests/test_cross_tier.py::test_a_fire_that_has_burned_its_fuel_stops_heating
-closes_at: Phase 1's fires that go out when their fuel is gone, before the exit is gated (`docs/roadmap.md`)
+closes_at: 6.1b, the torch pilot (TP6), deletes its gate (`docs/design/torch_pilot.md` §9.4, `docs/roadmap.md`)
 ---
 **Fires don't consume fuel: once nothing solid is left under a fire, it heats air.** Heat's deposit spreads a
 fire's power over the solid cells its sphere overlaps, and falls back to the air cells when there are none. Air has
@@ -18,8 +15,7 @@ crate goes and a cell passes 2000 °C at 243 s at 0.2 m (201.5 s at 0.1 m); peak
 360 s (2026-11-22). The snapshot clamps at 6000 °C; the heat
 still conducts. The fix is a fire that goes out
 when it has nothing to burn. It blocks the exit test's "burn away", so it lands before the tile's crate scenario
-is gated. Red gate: `tests/test_cross_tier.py::test_a_fire_that_has_burned_its_fuel_stops_heating`
-(`xfail(strict=True)`).
+is gated.
 *Fixed 2026-11-15, the other half:* power went into cells destroyed mid-turn (16,619 °C by turn 30); it is now
 recomputed after any substep that destroys cells (peaks 538 °C at 0.2 m, 613 °C at 0.1 m). Guards: `tests/test_heat.py::test_a_cell_destroyed_mid_turn_gets_no_more_source_power`
 and `tests/test_cross_tier.py::test_a_fierce_fire_never_heats_any_cell_past_the_flame_temperature`.

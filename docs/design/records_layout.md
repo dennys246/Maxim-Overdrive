@@ -51,7 +51,8 @@ Out of scope:
 Each record is one Markdown file, in a directory per family:
 - lessons: `docs/lessons/<n>-<slug>.md`;
 - decisions: `docs/design/decisions/<design>/<id>-<slug>.md`, where `<design>` is the log that holds it today, or, for
-  a cross-listed decision, the log that made the ruling, whose row restates no other (RL15); a slug id is `<slug>.md`;
+  a cross-listed decision, the first of its logs by name whose row restates no other (RL15); a slug id is
+  `<slug>.md`;
 - Known gaps: `docs/known_gaps/<slug>.md`;
 - backlog rows: `docs/standards_backlog/<id>-<slug>.md`.
 
@@ -95,23 +96,24 @@ The body holds the lesson's text, with its *Evidence* and *Consequence*. The bod
 lesson 29's stays visible where the lesson is read.
 
 **Decisions:**
-- `who`, as the log's column; `owner_section`, each log's own cell with the document it was written against,
-  `{log, path, cell}` (RL16).
+- `who`, as the log's column; `owner_section`, each log's own cell with the document its first citation is in,
+  `{log, path, cell}` (RL16); `wordings`, each other log's ruling where it differs, `{log, ruling}`, shown in that
+  log's table.
 - `supersedes`, `amends`, `confirms`, `corrects`: lists of decision ids, held by the later ruling.
 - `amended_by_external`: rulings outside the decision records that amended this one (today's "amended by
   docs-contracts ruling 41"). Each is a repository path and the ruling's first cell in that file's table
   (`{path: docs/design/reviews/docs_contracts/rulings.md, ruling: "41"}`), which must exist. Only the migration
   writes it. A ruling made after it is a decision record.
 - `qualifier`: optional, how a ruling was made (`provisional` for D12, `re-ruled` for PH2-S2), rendered "ruled
-  provisional": a historical label, never its current standing (RL18).
+  provisional" or "re-ruled": a historical label, never its current standing (RL18).
 - `also_in`: the other logs that list it (a cross-listed decision, today's "also in").
-- `restates`: for a row that restates others (today's `D26–D28`, `RT1–4`), what it restates. Each entry is a decision
-  id, or a repository path with an optional section (`docs/design/world_model.md §0`, `CLAUDE.md`).
+- `restates`: for a row that restates others (today's `D26–D28`), each decision id it names, then a repository
+  path with an optional section (`docs/design/world_model.md §0`, `CLAUDE.md`).
 
 The body is the ruling's text. The title is the ruling's bold lead sentence; a row without one, or whose lead only
-repeats its id, is given a title by hand, listed in the migration commit. A decision's status (live, superseded, amended, confirmed, corrected,
-restates) is **derived** from these fields across every record, never stored. So a new ruling changes an old one's
-status without editing it.
+repeats its id, is given a title by hand, listed in the migration commit. A decision's status (live, superseded,
+amended, confirmed, corrected, restates) is **derived** from these fields across every record, never stored. So a new
+ruling changes an old one's status without editing it.
 
 **Known gaps:**
 - `kind`: `physics`, `performance` or `trust boundary` (RL6).
@@ -131,9 +133,9 @@ bold lead is given a title by hand in the migration commit, listed there.
 The body is the check's text.
 
 **One owner per fact.** A gap's `gate` and `closes_at`, and a backlog row's `status`, are also stated in prose today.
-Until R3's presentation commit, the body keeps that prose verbatim for the byte-for-byte proof, and `check_records`
-refuses a field that disagrees with it. From that commit, the field is the one owner: the prose is removed and the
-generated file renders the field.
+Until R3's presentation commit, the prose stays verbatim for the byte-for-byte proof, and `check_records` refuses a
+field that disagrees with it. From that commit, the field is the one owner: the prose is removed, the generated file
+renders the field, and `check_records` refuses backlog prose that states a status as the converter reads it.
 
 **What may change.** Compared with the base (§5, RL12):
 - a decision file never changes and is never deleted;
@@ -168,7 +170,8 @@ own tree.
 order, one line per record: id, slug, title (§6). Two branches adding to one family both insert lines after the same
 last record, so git reports a conflict and GitHub refuses the second PR's merge. Its session merges `main` locally,
 runs `scripts/records.py index`, and the duplicate check fails if the ids collide. Two branches adding one id with one
-slug would write the same file name, an add/add conflict. GitHub's "require up to date" rule stays off (RL8).
+slug would write the same file name, an add/add conflict. The seal (RL19) also makes any two branches that change
+one family conflict on its marker line, which `index` resolves. GitHub's "require up to date" rule stays off (RL8).
 
 **The duplicate check** is `lint_ids`, retargeted at the record files: two records with one id in a family fail,
 naming both. It runs in the gate and in CI.
@@ -207,12 +210,13 @@ because Maxim's decision ids and frozen pre-registrations share their shapes. Ba
 
 ## 6. Generated indexes
 
-`scripts/records.py index` writes every generated file from the records and the family's `_header.md`. Each begins
-with one marker line naming the command and sealed with its body's SHA-256 (RL19), and is committed. Generation is deterministic:
-fixed order, no dates, SHAs, clock or locale beyond the records' own fields. The check (§7) regenerates and compares
-bytes, as `tests/test_fields.py` does for `docs/generated/fields.md`. A conflict in a generated file is resolved by
-regenerating it, never by hand, and regeneration never discards text: a body that no longer matches its seal, or a
-line no side of a merge generates, is a hand edit, and `index` refuses, names it and names `migrate-branch` (§8).
+`scripts/records.py index` writes every generated file from the records and the family's `_header.md`. Each begins with
+one marker line naming the command and sealed with its body's SHA-256 (RL19), and is committed. Generation is
+deterministic: fixed order, no dates, SHAs, clock or locale beyond the records' own fields. The check (§7) regenerates
+and compares bytes, as `tests/test_fields.py` does for `docs/generated/fields.md`. A conflict in a generated file is
+resolved by regenerating it, never by hand, and regeneration never discards text: a body that no longer matches its
+seal, or a line no side of a merge generates, is a hand edit, and `index` refuses, names it and names `migrate-branch`
+(§8).
 
 The forms below are §6's forms, the ones R3's presentation commit switches to. Until that commit, the generator writes
 today's form, from the records and their `legacy` fields (RL11, §8).
@@ -244,13 +248,12 @@ its own. Each record has one: its family's longest record at R1 rounded up to th
   - a record that `read_record` refuses, or whose file name disagrees with its `id` and `slug`;
   - a change §4 doesn't allow, compared with the base (§5), as `lint_sizes.py`'s ratchet compares, including a
     lesson change without a new `amended` entry;
-  - an `unknown` in a record added after the migration commit, a `legacy` field written after it, and a field that
-    disagrees with the prose it duplicates (§4);
+  - an `unknown` in a record added after the migration commit or newly set, and prose that duplicates a field (§4);
   - a citation added under `docs/maxim_upstream/` of a lesson not on the base (§5);
   - a generated file that differs from its regeneration, naming the record or `_header.md` to edit, or `migrate-branch`
     when the generated file was edited by hand (§8);
-  - a `supersedes`, `amends`, `confirms`, `corrects`, `restates` or `amended_by_external` entry naming an unknown id,
-    path, section or external ruling, and cycles among them;
+  - a relation, `restates`, `amended_by_external` or `owner_section` entry naming an unknown id, log, path, section
+    or external ruling, and cycles among them;
   - a record over its family's budget.
 
 **`scripts/check_plan.py`** keeps its open-question checks, its budget, and the half of `missing_ids` that requires
@@ -281,14 +284,14 @@ change this design needs.
    derive is a converter bug, never a listed exception.
 2. **The new forms.** A separate commit switches the generator to §6's forms, removes every `legacy` field and the
    duplicated prose (§4), and lists each removal. It is reviewed as presentation only: its diff changes no record's
-   `id`, `slug`, `title` or relation fields, and no body text but the duplicated prose (§4). A cross-listed decision's second wording, a restatement, is
-   dropped there by name, as "One owner per contract" asks.
+   `id`, `slug`, `title` or relation fields, and no body text but the duplicated prose (§4). A `legacy` fact that is
+   a record's own (another log's wording, restated ids, a dated rewording) moves into its field first, listed.
 
 **`scripts/records.py migrate-branch <branch>`** is for a branch that edited the old files after the migration
 landed. It runs from a checkout of a freshly fetched `origin/main` and writes into the branch's worktree. It reads the
-branch's own commits' diff to the four old files against the base (§5); once the base holds the migration, it replays
-those commits onto the old files at the last base before it. So it works before the branch merges `main` and after.
-Both read the hand file, `scripts/records_hand.yaml` (RL17). It:
+branch's diff to the four old files up to the first commit that holds the migration (a merge of `main`, or its own
+first run), against that point's base (§5), so it works before the branch merges `main` and after. It refuses a later
+commit that edits a generated file. Both read the hand file, `scripts/records_hand.yaml` (RL17). It:
 - writes each added row, lesson or gap as a new record;
 - maps each edit of an existing entry onto a change §4 allows (a lesson body with an `amended` entry, a backlog status,
   a gap's body), or refuses it by name;
@@ -316,14 +319,10 @@ before it merges.
   - every refusal in §4 and §7, each proven by deleting its check;
   - two fixture branches adding records to one family conflict in the generated index, adding one id with two slugs
     included, and after regeneration the duplicate check fails (A-B1, C1, W1);
-  - on a file both branches share, `renumber` rewrites the branch's own added citation and lists, without rewriting,
-    `main`'s citation of the same id (C3, W2, A-S1). It does the same with a stale local `main` behind `origin/main`,
-    and refuses during an uncommitted merge (RL12; delta Concurrency B1, Executor S6). A hand-resolved line holding both
-    branches' citations is listed, not rewritten (delta Concurrency N2);
-  - `renumber` never rewrites a frozen file or a file under `docs/maxim_upstream/`, and still renumbers the branch's
-    record when `main`'s record of that number is cited upstream (S4, A-S10; delta Architecture N-S1, Concurrency SF3,
-    Executor S2); a range mapping applies at once (W-N4); a review finding id shaped like a decision id is never
-    rewritten (delta Wire S5);
+  - on a shared file, `renumber` rewrites the branch's own citation and lists `main`'s, also with a stale local
+    `main`; it refuses during an uncommitted merge, and lists a hand-resolved line holding both (RL12; C3, W2, A-S1);
+  - `renumber` never rewrites a frozen file, an upstream draft or a review finding id, and still renumbers the
+    branch's record when `main`'s of that number is cited upstream; a range mapping applies at once (S4, A-S10, W-N4);
   - the duplicate-on-`main` rename is allowed only in its case, and `--merged` rewrites the second PR's own citations
     (C2; delta Concurrency SF2, Executor S5);
   - a body containing `---` reads back whole, an unquoted date and an unknown version are refused, and a slug id makes

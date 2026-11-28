@@ -4,10 +4,6 @@ id: O6a
 slug: o6-s-mechanism-corrected-after-maxim-s-answers-2026-11-17
 title: O6's mechanism, corrected after Maxim's answers (2026-11-17, O7a).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 5
 who: owner
 owner_section:
 - log: npcs_and_sem

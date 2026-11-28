@@ -320,8 +320,9 @@ def _burn_every_turn(dx_m, turns):
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason="fires diverge across rigs mid-burn: at the allowed corner the crate's integrity differs by up to 0.19 "
-    "between rigs at turn 22 (132 s; measured on the retired 6 s turn), and past about 30 turns (180 s) the fuel gap "
+    reason="Known gap `fires-diverge-across-rigs-mid-burn-so-fire-outcomes-don-t` (docs/known_gaps.md): "
+    "fires diverge across rigs mid-burn: at the allowed corner the 0.2 and 0.1 m spread in crate integrity first "
+    "exceeds 0.1 at 114 s and peaks at 0.259 (2026-11-22), and past about 30 turns (180 s) the fuel gap "
     "heats air. Burning is a threshold on a cell's "
     "mean temperature, which lags in coarse cells (docs/known_gaps.md). The Phase 1 fuel model "
     "(a burn rate driven by heat content) is the fix; this gate then flips.",
@@ -368,7 +369,8 @@ def test_a_crater_of_radius_at_least_a_third_of_a_metre_matches_the_closed_form_
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason="whether a strike breaches a thin wall flips across rigs near the threshold: a 0.4 m concrete wall "
+    reason="Known gap `strikes-near-the-fracture-threshold-and-breaches-of-thin` (docs/known_gaps.md): "
+    "whether a strike breaches a thin wall flips across rigs near the threshold: a 0.4 m concrete wall "
     "struck at 1.5x the threshold is breached at 0.1 m and 0.05 m but not 0.2 m (docs/known_gaps.md). "
     "Craters narrower than two coarse cells are below what the coarse grid resolves.",
 )
@@ -851,7 +853,8 @@ def test_region_names_that_maxim_would_confuse_are_refused(materials, first, sec
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason="a region carved hollow keeps its authored centroid, so a fire on a wall with a doorway through its middle "
+    reason="Known gap `a-region-carved-hollow-keeps-its-authored-centroid` (docs/known_gaps.md): "
+    "a region carved hollow keeps its authored centroid, so a fire on a wall with a doorway through its middle "
     "lands in the doorway and heats only air (docs/known_gaps.md). Deciding from the region's cells "
     "would move with the grid spacing; per-cell ownership with authored geometry (design v2) is the fix.",
 )

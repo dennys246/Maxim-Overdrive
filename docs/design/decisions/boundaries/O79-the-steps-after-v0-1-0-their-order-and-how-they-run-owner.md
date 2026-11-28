@@ -4,10 +4,6 @@ id: O79
 slug: the-steps-after-v0-1-0-their-order-and-how-they-run-owner
 title: The steps after `v0.1.0`, their order and how they run (owner, 2026-11-23; parts 3 to 5 after round 1 of this PR's review, A1, A6, A11).
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: boundaries
-    position: 42
 who: owner
 owner_section: []
 ---

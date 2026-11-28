@@ -5,7 +5,7 @@ slug: everything-in-pre-push
 title: Everything in pre-push
 date: unknown
 rule: Everything in pre-push
-lands_with: '**done** (first green run at cf4020e, all four jobs)'
+lands_with: —
 status: done
 done_in: first green run at cf4020e, all four jobs
 ---

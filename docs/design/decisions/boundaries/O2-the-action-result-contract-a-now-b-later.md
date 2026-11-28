@@ -4,10 +4,6 @@ id: O2
 slug: the-action-result-contract-a-now-b-later
 title: The action result contract (a) now, (b) later
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: boundaries
-    position: 2
 who: owner
 owner_section: []
 ---

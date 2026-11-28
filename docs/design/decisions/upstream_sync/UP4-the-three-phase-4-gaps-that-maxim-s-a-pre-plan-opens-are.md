@@ -4,10 +4,6 @@ id: UP4
 slug: the-three-phase-4-gaps-that-maxim-s-a-pre-plan-opens-are
 title: 'The three Phase 4 gaps that Maxim''s A-pre plan opens are recorded as open questions beside O29, and one is asked on #1787.'
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: upstream_sync
-    position: 4
 who: owner
 owner_section:
 - log: upstream_sync

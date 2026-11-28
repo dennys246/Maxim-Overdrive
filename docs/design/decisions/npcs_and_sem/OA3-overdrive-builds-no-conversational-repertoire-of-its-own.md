@@ -4,10 +4,6 @@ id: OA3
 slug: overdrive-builds-no-conversational-repertoire-of-its-own
 title: Overdrive builds no conversational repertoire of its own
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 8
 who: owner
 owner_section:
 - log: npcs_and_sem

@@ -4,10 +4,6 @@ id: O44
 slug: crash-recovery-and-event-ids-owner-2026-11-19
 title: Crash recovery and event ids (owner, 2026-11-19).
 date: '2026-11-19'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 37
 who: owner
 owner_section:
 - log: npcs_and_sem

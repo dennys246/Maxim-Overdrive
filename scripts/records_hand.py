@@ -1,15 +1,18 @@
 """The migration's hand file (records_layout §4, §8; owner's ruling on A5, 2026-11-28): what today's files lack and
 the converter must not invent, given by hand and listed in the migration commit.
 
-It holds titles for rows and gaps with no bold lead (or whose lead only repeats the row's id cell), the repository
-paths that restated names stand for, Known gaps' kinds and closing steps, and the statuses of backlog rows whose
-prose states none, each set only where the tree proves it (owner, 2026-11-28). It lives at ``HAND_FILE``, beside the
-only code that reads it, because every ``migrate-branch`` run re-parses a late branch's old files through it. It is
-deleted together with ``migrate-branch`` once no branch older than the migration remains.
+It holds titles for rows and gaps with no bold lead (or whose lead only repeats the row's id cell); the paths that
+restated names and owner-section abbreviations stand for; Known gaps' kinds, provable ``none`` gates and closing
+steps; and the statuses of backlog rows whose prose states none, each set only where the tree proves it (owner,
+2026-11-28). It lives at ``HAND_FILE``, beside the only code that reads it, because every ``migrate-branch`` run
+re-parses a late branch's old files through it. It is deleted together with ``migrate-branch`` once no branch older
+than the migration remains.
 """
 
 from __future__ import annotations
 
+# TEMPORARY(phase1/records-build): the migration's converter, kept only so late branches can run migrate-branch;
+# deleted with it (RL17) once phase1/regions-design and phase1/slice2-design have migrated and merged.
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -21,7 +24,7 @@ from simcore.adapters.loaders import read_yaml
 from simcore.core.schema import Field, Format, ListOf, Nested, Schema
 
 HAND_FILE = "scripts/records_hand.yaml"
-SECTIONS = ("titles", "aliases", "kinds", "closes_at", "statuses", "done_in")
+SECTIONS = ("titles", "aliases", "documents", "kinds", "gates", "closes_at", "statuses", "done_in")
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,8 @@ class Hand:
     aliases: Mapping[str, str]
     kinds: Mapping[str, str]
     closes_at: Mapping[str, str]
+    documents: Mapping[str, str] = field(default_factory=dict)  # a cell's leading name (``IG``) to its design's path
+    gates: Mapping[str, str] = field(default_factory=dict)  # a gap's ``none: <reason>`` where its prose names none
     statuses: Mapping[str, str] = field(default_factory=dict)  # a backlog row's status where its prose states none
     done_in: Mapping[str, str] = field(default_factory=dict)
 
@@ -56,9 +61,13 @@ def read_hand(raw: object) -> Hand:
             else []
         )
         keys = [k for k, _ in pairs]
-        if len(set(keys)) != len(keys):
-            raise MigrationError(f"the hand file's {name} names a key twice")
+        twice = sorted({k for k in keys if keys.count(k) > 1})
+        if twice:
+            raise MigrationError(f"the hand file's {name} names {twice[0]!r} twice")
         out[name] = dict(pairs)
+    orphan = sorted(set(out["done_in"]) - set(out["statuses"]))
+    if orphan:
+        raise MigrationError(f"the hand file gives {orphan[0]} a done_in but no status")
     return Hand(**out)
 
 

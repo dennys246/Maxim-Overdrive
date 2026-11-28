@@ -4,11 +4,8 @@ id: overlap-is-judged-on-bounding-boxes-and-it-has-an-authoring
 slug: overlap-is-judged-on-bounding-boxes-and-it-has-an-authoring
 title: Overlap is judged on bounding boxes, and it has an authoring cost.
 date: unknown
-legacy:
-  position: 11
-  group: '**Known gaps (tracked, not gated yet):**'
 kind: physics
-gate: unknown
+gate: 'none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)'
 closes_at: 'unscheduled: per-cell ownership (design v2''s region id array) removes it, decided by the flames design; no step is named'
 ---
 **Overlap is judged on bounding boxes, and it has an authoring cost.** Named solids may not overlap a later solid

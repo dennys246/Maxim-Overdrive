@@ -4,10 +4,6 @@ id: O15
 slug: engineering-seams-are-accepted-on-engineering-grounds
 title: Engineering seams are accepted on engineering grounds.
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 17
 who: owner
 owner_section:
 - log: npcs_and_sem

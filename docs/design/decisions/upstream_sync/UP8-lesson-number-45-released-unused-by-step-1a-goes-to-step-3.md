@@ -4,10 +4,6 @@ id: UP8
 slug: lesson-number-45-released-unused-by-step-1a-goes-to-step-3
 title: 'Lesson number 45, released unused by step 1a, goes to step 3 for the lesson #74''s update merge owed (lesson 45).'
 date: '2026-11-25'
-legacy:
-  rows:
-  - log: upstream_sync
-    position: 8
 who: owner
 owner_section:
 - log: upstream_sync

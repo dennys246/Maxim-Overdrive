@@ -4,11 +4,6 @@ id: D26
 slug: tile-first-owner-2026-11-17-after-the-plan-review
 title: Tile first (owner, 2026-11-17, after the plan review).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: world_model
-    position: 7
-    status: amended by D29; amended by docs-contracts ruling 59
 who: owner
 owner_section:
 - log: world_model

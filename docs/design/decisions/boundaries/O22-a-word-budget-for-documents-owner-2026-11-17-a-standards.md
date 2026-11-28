@@ -4,10 +4,6 @@ id: O22
 slug: a-word-budget-for-documents-owner-2026-11-17-a-standards
 title: A word budget for documents (owner, 2026-11-17; a standards change still to make).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: boundaries
-    position: 10
 who: owner
 owner_section: []
 ---

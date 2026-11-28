@@ -4,11 +4,8 @@ id: a-source-smaller-than-a-cell-heats-one-cell
 slug: a-source-smaller-than-a-cell-heats-one-cell
 title: A source smaller than a cell heats one cell.
 date: unknown
-legacy:
-  position: 7
-  group: '**Known gaps (tracked, not gated yet):**'
 kind: physics
-gate: unknown
+gate: 'none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)'
 closes_at: 'unscheduled: closed for actions; a `HeatSource` built in code has no step'
 ---
 **A source smaller than a cell heats one cell.** Heat's deposit puts all of a sub-cell source's power into

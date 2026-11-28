@@ -4,11 +4,8 @@ id: whether-an-imagined-object-fits-in-the-world-can-depend-on
 slug: whether-an-imagined-object-fits-in-the-world-can-depend-on
 title: Whether an imagined object fits in the world can depend on the rig.
 date: unknown
-legacy:
-  position: 13
-  group: '**Known gaps (tracked, not gated yet):**'
 kind: physics
-gate: unknown
+gate: 'none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)'
 closes_at: 'unscheduled: the thin-features rule as a minimum authored size would remove it; no step is named'
 ---
 **Whether an imagined object fits in the world can depend on the rig.** `imagination.place` refuses an object

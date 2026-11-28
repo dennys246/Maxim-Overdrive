@@ -4,10 +4,6 @@ id: O42
 slug: docs-plans-checklists-md-is-exempt-from-o22-s-word-budget
 title: '`docs/plans/checklists.md` is exempt from O22''s word budget (owner, 2026-11-19).'
 date: '2026-11-19'
-legacy:
-  rows:
-  - log: boundaries
-    position: 18
 who: owner
 owner_section: []
 ---

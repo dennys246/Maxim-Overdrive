@@ -4,10 +4,6 @@ id: O80
 slug: a-nit-stays-in-its-review-record-owner-2026-11-23-this-pr-s
 title: A NIT stays in its review record (owner, 2026-11-23; this PR's review, A10, and its delta, AD6).
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: boundaries
-    position: 43
 who: owner
 owner_section: []
 ---

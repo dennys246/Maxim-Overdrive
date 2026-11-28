@@ -4,10 +4,6 @@ id: O71
 slug: a-character-carries-at-most-four-combining-marks-and-five
 title: A character carries at most four combining marks, and five invisible joiner marks are listed (owner, 2026-11-23; review E-S1, TW-S1).
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: boundaries
-    position: 34
 who: owner
 owner_section:
 - log: boundaries

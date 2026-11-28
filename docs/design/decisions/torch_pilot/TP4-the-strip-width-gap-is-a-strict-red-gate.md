@@ -4,10 +4,6 @@ id: TP4
 slug: the-strip-width-gap-is-a-strict-red-gate
 title: The strip-width gap is a strict red gate
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: torch_pilot
-    position: 4
 who: owner
 owner_section:
 - log: torch_pilot

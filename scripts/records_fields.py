@@ -33,15 +33,12 @@ NOT_IN_A_LINE = "\n\r\x00\x85\u2028\u2029|"
 
 @dataclass(frozen=True)
 class Line:
-    """One line of text: a str of 1 to ``max_chars`` characters, no line break, no outer spaces. ``allow_empty``
-    is for a legacy cell, which keeps a source's empty cell as it was."""
+    """One line of text: a str of 1 to ``max_chars`` characters, no line break, no outer spaces."""
 
     max_chars: int = LINE_CHARS
-    allow_empty: bool = False
 
     def convert(self, value: object, what: str) -> str:
-        shortest = 0 if self.allow_empty else 1
-        ok = type(value) is str and shortest <= len(value) <= self.max_chars and value == value.strip()
+        ok = type(value) is str and 1 <= len(value) <= self.max_chars and value == value.strip()
         if not ok or any(c in str(value) for c in NOT_IN_A_LINE):
             message = f"{what} must be one line of 1 to {self.max_chars} characters, no |, got {shown(value)}"
             raise Refused(message, code=RefusalCode.BAD_TEXT)
@@ -50,9 +47,8 @@ class Line:
     @property
     def bad(self) -> Bad:
         long = "x" * (self.max_chars + 1)
-        empty = () if self.allow_empty else ("",)
         lines = ("a\nb", "a\x00b", "a\x85b", "a\u2028b", "a\u2029b", "a|b")
-        return tuple((v, RefusalCode.BAD_TEXT) for v in (7, *empty, " x", *lines, long, ["x"]))
+        return tuple((v, RefusalCode.BAD_TEXT) for v in (7, "", " x", *lines, long, ["x"]))
 
 
 @dataclass(frozen=True)

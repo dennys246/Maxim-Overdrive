@@ -4,10 +4,6 @@ id: D30
 slug: the-crate-is-a-porous-fuel-bed-and-its-embers-glow-owner
 title: The crate is a porous fuel bed, and its embers glow (owner, 2026-11-18, after the delta review).
 date: '2026-11-18'
-legacy:
-  rows:
-  - log: world_model
-    position: 11
 who: owner
 owner_section: []
 amends:

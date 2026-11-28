@@ -4,10 +4,6 @@ id: O14
 slug: guest-sessions-with-real-maxim
 title: Guest sessions with real Maxim
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 16
 who: owner
 owner_section:
 - log: npcs_and_sem

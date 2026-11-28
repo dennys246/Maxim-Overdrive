@@ -4,10 +4,6 @@ id: D37
 slug: sub-cell-solids-the-owner-s-rulings-on-delta-1-owner-2026-11
 title: 'Sub-cell solids: the owner''s rulings on delta 1 (owner, 2026-11-22).'
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: world_model
-    position: 18
 who: owner
 owner_section:
 - log: world_model

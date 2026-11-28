@@ -4,10 +4,6 @@ id: O78
 slug: the-pymaxim-lock-moves-to-1-3-4-now-and-to-1-3-5-when-it-is
 title: The pymaxim lock moves to 1.3.4 now, and to 1.3.5 when it is released (owner, 2026-11-23).
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: boundaries
-    position: 41
 who: owner
 owner_section: []
 ---

@@ -4,10 +4,6 @@ id: O67
 slug: wire-text-never-holds-u-0000-author-2026-11-22-awaiting-the
 title: Wire text never holds U+0000 (author, 2026-11-22; awaiting the owner).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: boundaries
-    position: 30
 who: author
 owner_section:
 - log: boundaries

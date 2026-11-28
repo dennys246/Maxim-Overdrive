@@ -4,10 +4,6 @@ id: D27
 slug: the-clinic-follows-the-exit-owner-2026-11-17
 title: The clinic follows the exit (owner, 2026-11-17).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: world_model
-    position: 8
 who: owner
 owner_section:
 - log: world_model

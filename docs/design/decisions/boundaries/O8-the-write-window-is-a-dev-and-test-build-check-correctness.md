@@ -4,10 +4,6 @@ id: O8
 slug: the-write-window-is-a-dev-and-test-build-check-correctness
 title: The write window is a dev and test-build check; correctness rests on structure.
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: boundaries
-    position: 20
 who: owner
 owner_section: []
 amended_by_external:

@@ -4,10 +4,6 @@ id: O36
 slug: maxim-s-review-of-that-draft-is-a-reopen-trigger-for-the
 title: Maxim's review of that draft is a reopen trigger for the frozen agent half (owner, 2026-11-19).
 date: '2026-11-19'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 31
 who: owner
 owner_section:
 - log: npcs_and_sem

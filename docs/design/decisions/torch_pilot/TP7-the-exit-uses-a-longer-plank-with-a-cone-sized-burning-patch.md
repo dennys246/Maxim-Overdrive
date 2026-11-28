@@ -4,10 +4,6 @@ id: TP7
 slug: the-exit-uses-a-longer-plank-with-a-cone-sized-burning-patch
 title: The exit uses a longer plank with a cone-sized burning patch
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: torch_pilot
-    position: 7
 who: owner
 owner_section:
 - log: torch_pilot

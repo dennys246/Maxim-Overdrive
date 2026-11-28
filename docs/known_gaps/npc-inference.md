@@ -4,11 +4,8 @@ id: npc-inference
 slug: npc-inference
 title: NPC inference
 date: unknown
-legacy:
-  position: 1
-  group: '**Known gaps (tracked, not gated yet):**'
 kind: performance
-gate: unknown
+gate: 'none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)'
 closes_at: 'unscheduled: the gap names its design section (`docs/design/inference_placement.md` §6.3), not a step'
 ---
 NPC inference (no streaming yet, load versus failure, first hops, spend): `docs/design/inference_placement.md` §6.3.

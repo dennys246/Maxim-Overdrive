@@ -4,10 +4,6 @@ id: O61
 slug: guest-text-lets-zwnj-and-zwj-through-only-between-two
 title: Guest text lets ZWNJ and ZWJ through only between two visible characters (owner, 2026-11-22; TB-N5).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: boundaries
-    position: 24
 who: owner
 owner_section:
 - log: boundaries

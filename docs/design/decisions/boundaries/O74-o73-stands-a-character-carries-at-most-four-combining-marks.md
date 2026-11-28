@@ -4,10 +4,6 @@ id: O74
 slug: o73-stands-a-character-carries-at-most-four-combining-marks
 title: 'O73 stands: a character carries at most four combining marks (owner, 2026-11-23).'
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: boundaries
-    position: 37
 who: owner
 owner_section:
 - log: boundaries

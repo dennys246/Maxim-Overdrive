@@ -4,10 +4,6 @@ id: D25
 slug: physics-standard
 title: Physics standard
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: world_model
-    position: 6
 who: owner
 owner_section: []
 ---

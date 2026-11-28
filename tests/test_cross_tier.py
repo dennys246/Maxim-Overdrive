@@ -103,7 +103,8 @@ def _time_below(dx_m, materials, level, *, refine=1):
     strict=True,
     raises=AssertionError,
     reason=(
-        "Known gap (docs/known_gaps.md): the coarsest rig lags in the burn, because a coarse cell degrades as one "
+        "Known gap `late-in-a-burn-the-coarsest-rig-lags` (docs/known_gaps.md): "
+        "the coarsest rig lags in the burn, because a coarse cell degrades as one "
         "block. Measured 2026-11-22 through Simulation.step at the 0.5 s step: the crate falls below 0.7 at 830 s at "
         "0.2 m against 629.5 s at 0.1 m (31.9%, against tile §6.3's 15%); below 0.5 the lag is 916.5 s against 811 s "
         "(13.0%). In 6 s turns it was turn 137 against 104. The fix is the reconstructed burn rate (roadmap Phase 2, "
@@ -155,7 +156,8 @@ def test_a_fierce_fire_never_heats_any_cell_past_the_flame_temperature(spacings,
     strict=True,
     raises=AssertionError,
     reason=(
-        "Known gap (docs/known_gaps.md): fires don't consume fuel. Once no solid is left under a fire, the deposit "
+        "Known gap `fires-don-t-consume-fuel-once-nothing-solid-is-left-under-a` (docs/known_gaps.md): "
+        "fires don't consume fuel. Once no solid is left under a fire, the deposit "
         "puts its power into air. Measured 2026-11-22 through Simulation.step: a cell passes 2000 C at 243 s at 0.2 m "
         "and 201.5 s at 0.1 m, and peaks at 423,810 C and 578,046 C by 360 s (in 6 s turns: 207,350 C at 0.2 m by "
         "turn 50). Fix before the Phase 1 crate scenario is gated; this gate then flips and must be removed."

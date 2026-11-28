@@ -4,11 +4,6 @@ id: D23
 slug: the-phase-1-lab-is-a-physics-benchmark-tile
 title: The Phase 1 lab is a physics benchmark tile.
 date: '2026-11-16'
-legacy:
-  rows:
-  - log: world_model
-    position: 4
-    status: amended by D26
 who: owner
 owner_section: []
 ---

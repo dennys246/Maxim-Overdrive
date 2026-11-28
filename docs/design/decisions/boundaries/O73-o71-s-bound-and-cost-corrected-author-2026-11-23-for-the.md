@@ -4,10 +4,6 @@ id: O73
 slug: o71-s-bound-and-cost-corrected-author-2026-11-23-for-the
 title: O71's bound and cost, corrected (author, 2026-11-23; for the owner to confirm, or to revisit the cap; delta review D1-S1, D1-S2, D1-S3, D2 SF-1).
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: boundaries
-    position: 36
 who: author
 owner_section:
 - log: boundaries

@@ -4,10 +4,6 @@ id: TP11
 slug: the-pilots-table-ships-with-5b-not-step-7
 title: The pilots table ships with 5b, not step 7
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: torch_pilot
-    position: 11
 who: owner
 owner_section:
 - log: torch_pilot

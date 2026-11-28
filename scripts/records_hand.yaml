@@ -1,10 +1,15 @@
 # The records migration's hand file (records_layout §4, §8; owner's ruling on A5, 2026-11-28): what today's files lack
 # and the converter must not invent. Every value here is listed by `records.py migrate` and in the migration commit.
-# Titles are each row's or bullet's own opening words, cut to a title; a lead that only repeats its row's id cell
-# (D12, PH2-S2) is no title. Kinds are RL6's; a step is named only where the gap or `docs/roadmap.md` names one, and is
-# otherwise `unscheduled` with its reason. A backlog status fills only a row whose prose states none, and only where
-# the tree proves it (owner, 2026-11-28); each carries its evidence in a comment. B41 stays unknown: nothing proves it. Read by `scripts/records_hand.py`; deleted with `migrate-branch` once no
-# branch older than the migration remains.
+# Titles are a row's or bullet's own opening words, cut to a title; a lead that only repeats its row's id cell is no
+# title, so those rows (D12, PH2-S2 and the other sem_stimuli question rows) are titled from `sem_stimuli.md` and its
+# reviews. `documents` maps a leading name in an owner-section cell to its design (RL16). Kinds are RL6's. A gate is
+# `none` only where no strict red gate in tests/ names the gap. A step is named only where the gap, `docs/roadmap.md`
+# or the design it cites names one, and is otherwise `unscheduled` with its reason. A backlog status fills only a row
+# whose prose states none by the converter's reading (`records.py::stated_status`), and only where the tree proves it
+# (owner, 2026-11-28); each carries its evidence in a comment, and B41 stays unknown. Read by
+# `scripts/records_hand.py`; deleted with `migrate-branch` once no branch older than the migration remains.
+# TEMPORARY(phase1/records-build): the migration's hand file, kept only so late branches can run migrate-branch;
+# deleted with it (RL17) once phase1/regions-design and phase1/slice2-design have migrated and merged.
 version: 1
 titles:
   - {key: "boundaries:O1", value: "One repository, with an enforced engine/game boundary and a written split trigger"}
@@ -75,6 +80,9 @@ aliases:
   - {key: "`client_rendering.md`", value: "docs/design/client_rendering.md"}
   - {key: "CLAUDE.md", value: "CLAUDE.md"}
   - {key: "realtime decisions 1–4", value: "docs/design/realtime_lanes_coop.md §Decisions"}
+documents:
+  - {key: "IG", value: "docs/design/inference_gateway.md"}
+  - {key: "client_rendering", value: "docs/design/client_rendering.md"}
 kinds:
   - {key: "npc-inference", value: "performance"}
   - {key: "late-in-a-burn-the-coarsest-rig-lags", value: "physics"}
@@ -94,19 +102,31 @@ kinds:
   - {key: "a-region-s-temperature-reading-can-leave-its-declared-range", value: "physics"}
   - {key: "physics-runs-slower-than-real-time-at-tile-scale", value: "performance"}
   - {key: "a-batch-job-s-owner-lan-placement-can-t-prove-the-machine-is", value: "trust boundary"}
+gates:
+  - {key: "a-batch-job-s-owner-lan-placement-can-t-prove-the-machine-is", value: "none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)"}
+  - {key: "a-destroyed-region-still-claims-its-space", value: "none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)"}
+  - {key: "a-region-s-temperature-reading-can-leave-its-declared-range", value: "none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)"}
+  - {key: "a-source-smaller-than-a-cell-heats-one-cell", value: "none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)"}
+  - {key: "destroying-a-cell-removes-its-heat", value: "none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)"}
+  - {key: "no-convection-or-radiation", value: "none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)"}
+  - {key: "npc-inference", value: "none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)"}
+  - {key: "overlap-is-judged-on-bounding-boxes-and-it-has-an-authoring", value: "none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)"}
+  - {key: "physics-runs-slower-than-real-time-at-tile-scale", value: "none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)"}
+  - {key: "structural-glow-reads-the-cell-mean-temperature-not-the-face", value: "none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)"}
+  - {key: "whether-an-imagined-object-fits-in-the-world-can-depend-on", value: "none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)"}
 closes_at:
   - {key: "npc-inference", value: "unscheduled: the gap names its design section (`docs/design/inference_placement.md` §6.3), not a step"}
   - {key: "late-in-a-burn-the-coarsest-rig-lags", value: "6.1b, the torch pilot (TP6), deletes its gate, and the 6.2 design restates the crate's bar (`docs/roadmap.md`, Phase 2)"}
   - {key: "structural-glow-reads-the-cell-mean-temperature-not-the-face", value: "unscheduled: face skins would fix it (`docs/design/client_objects.md` §5.1); no step is named"}
   - {key: "no-convection-or-radiation", value: "Phase 2's convection (`docs/roadmap.md`); radiation has no step"}
   - {key: "destroying-a-cell-removes-its-heat", value: "unscheduled: no step is named"}
-  - {key: "fires-don-t-consume-fuel-once-nothing-solid-is-left-under-a", value: "Phase 1's fires that go out when their fuel is gone, before the exit is gated (`docs/roadmap.md`)"}
+  - {key: "fires-don-t-consume-fuel-once-nothing-solid-is-left-under-a", value: "6.1b, the torch pilot (TP6), deletes its gate (`docs/design/torch_pilot.md` §9.4, `docs/roadmap.md`)"}
   - {key: "a-source-smaller-than-a-cell-heats-one-cell", value: "unscheduled: closed for actions; a `HeatSource` built in code has no step"}
   - {key: "fires-diverge-across-rigs-mid-burn-so-fire-outcomes-don-t", value: "6.1b, the torch pilot (TP6), deletes its gate (`docs/roadmap.md`)"}
   - {key: "strikes-near-the-fracture-threshold-and-breaches-of-thin", value: "unscheduled: how the verification rule treats outcomes at a class boundary is an open decision"}
   - {key: "a-destroyed-region-still-claims-its-space", value: "unscheduled: per-cell ownership (design v2's region id array) removes it, decided by the flames design; no step is named"}
   - {key: "overlap-is-judged-on-bounding-boxes-and-it-has-an-authoring", value: "unscheduled: per-cell ownership (design v2's region id array) removes it, decided by the flames design; no step is named"}
-  - {key: "a-region-carved-hollow-keeps-its-authored-centroid", value: "unscheduled: per-cell ownership (design v2's region id array) removes it, decided by the flames design; no step is named"}
+  - {key: "a-region-carved-hollow-keeps-its-authored-centroid", value: "6.1b, the torch pilot (TP6), deletes its gate (`docs/design/torch_pilot.md` §9.4, `docs/roadmap.md`)"}
   - {key: "whether-an-imagined-object-fits-in-the-world-can-depend-on", value: "unscheduled: the thin-features rule as a minimum authored size would remove it; no step is named"}
   - {key: "place-accepts-an-object-that-loses-most-of-its-geometry-or", value: "step 5a, for the bounds refusal; the lost geometry waits on spec v1's sub-cell geometry, which has no step"}
   - {key: "region-breached-picks-its-axis-from-cell-extents-so-the-axis", value: "step 8a (`phase1/fuel-surface`)"}

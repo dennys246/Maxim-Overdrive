@@ -4,10 +4,6 @@ id: RL14
 slug: step-1a-ends-with-a-narrow-fold-of-the-status-check-s-two
 title: Step 1a ends with a narrow fold of the status check's two new BLOCKERs, and no further check
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: records_layout
-    position: 14
 who: owner
 owner_section:
 - log: records_layout

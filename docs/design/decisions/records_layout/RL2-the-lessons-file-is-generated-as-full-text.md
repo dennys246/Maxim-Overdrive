@@ -4,10 +4,6 @@ id: RL2
 slug: the-lessons-file-is-generated-as-full-text
 title: The lessons file is generated as full text
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: records_layout
-    position: 2
 who: owner
 owner_section:
 - log: records_layout

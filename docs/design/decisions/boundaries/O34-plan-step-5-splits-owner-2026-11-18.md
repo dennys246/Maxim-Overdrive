@@ -4,10 +4,6 @@ id: O34
 slug: plan-step-5-splits-owner-2026-11-18
 title: Plan step 5 splits (owner, 2026-11-18).
 date: '2026-11-18'
-legacy:
-  rows:
-  - log: boundaries
-    position: 16
 who: owner
 owner_section: []
 ---

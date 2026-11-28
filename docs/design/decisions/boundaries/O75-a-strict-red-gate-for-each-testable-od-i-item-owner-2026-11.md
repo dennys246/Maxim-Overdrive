@@ -4,10 +4,6 @@ id: O75
 slug: a-strict-red-gate-for-each-testable-od-i-item-owner-2026-11
 title: A strict red gate for each testable OD-I item (owner, 2026-11-23; planning after `v0.1.0`).
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: boundaries
-    position: 38
 who: owner
 owner_section: []
 ---

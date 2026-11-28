@@ -4,10 +4,6 @@ id: O76
 slug: maxim-s-issue-is-the-one-owner-of-a-maxim-item-s-status
 title: Maxim's issue is the one owner of a Maxim item's status (owner, 2026-11-23).
 date: '2026-11-23'
-legacy:
-  rows:
-  - log: boundaries
-    position: 39
 who: owner
 owner_section: []
 ---

@@ -4,10 +4,6 @@ id: O81
 slug: slice-week-4-starts-now-beside-step-1a-owner-2026-11-24-this
 title: Slice week 4 starts now, beside step 1a (owner, 2026-11-24); this amends O79's order.
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: boundaries
-    position: 44
 who: owner
 owner_section: []
 ---

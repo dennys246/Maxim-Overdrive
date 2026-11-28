@@ -4,10 +4,6 @@ id: O26
 slug: a-guest-s-purge-leaves-redaction-records-owner-2026-11-17-tb
 title: A guest's purge leaves redaction records (owner, 2026-11-17; TB-B3).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 25
 who: owner
 owner_section:
 - log: npcs_and_sem

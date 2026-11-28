@@ -4,10 +4,6 @@ id: O23
 slug: 12-s-questions-answered-as-recommended-owner-2026-11-17
 title: §12's questions answered as recommended (owner, 2026-11-17, after the plan's fold).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: boundaries
-    position: 11
 who: owner
 owner_section:
 - log: boundaries

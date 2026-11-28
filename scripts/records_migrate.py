@@ -1,14 +1,17 @@
-"""Stage 1 of the migration (records_layout §8, RL11): today's four files parsed into records, losing nothing.
+"""Today's four files parsed into records (records_layout §8): the migration's stage 1, and how ``migrate-branch``
+reads a late branch's old files.
 
 ``migrate`` reads the lessons file, every decision log, the Known gaps file and the standards backlog, and returns the
-records and the ``_header.md`` of each family directory. Regenerating today's forms from them (``records_index``)
-reproduces each original byte for byte, apart from the marker line. Every presentation fact no other field holds goes
-into ``legacy``; a value the source lacks is ``unknown``; a title the source lacks comes from the hand file. Each of
-those is listed, for the migration commit to carry. Nothing is invented.
+records and the ``_header.md`` of each family directory. A value the source lacks is ``unknown``, and a title, kind,
+step or status the source lacks comes from the hand file; each is listed. Nothing is invented. The migration commit
+proved the parse lost nothing by regenerating today's forms byte for byte (RL11); the presentation commit removed
+those forms.
 """
 
 from __future__ import annotations
 
+# TEMPORARY(phase1/records-build): the migration's converter, kept only so late branches can run migrate-branch;
+# deleted with it (RL17) once phase1/regions-design and phase1/slice2-design have migrated and merged.
 import itertools
 import re
 from collections.abc import Mapping
@@ -19,11 +22,12 @@ from records_decisions import MigrationError
 from records_decisions_build import build
 from records_fields import UNKNOWN
 from records_hand import Hand
-from records_index import BACKLOG_FILE, BACKLOG_HEAD, GAPS_FILE, LESSONS_FILE
+from records_index import BACKLOG_FILE, GAPS_FILE, LESSONS_FILE
 
 from simcore.core.schema import Format
 
 DECISION_LOGS = "docs/design/decisions/"
+BACKLOG_HEAD = "| ID | Rule it enforces | The check | Lands with |\n|---|---|---|---|\n"  # today's form, frozen (A7)
 _LESSON_HEADING = re.compile(r"^### (\d+)\. (.*) \((\d{4}-\d{2}-\d{2})(.*)\)$")
 _SECTION = re.compile(r"^## (.+)$")
 _GAP_LEAD = re.compile(r"^\*\*(.+?)\*\*")
@@ -60,11 +64,23 @@ def lessons(text: str) -> tuple[str, list[Record]]:
             raise MigrationError(f"{LESSONS_FILE}:{start + 1}: a lesson heading without its date: {lines[start]}")
         body = "\n".join(lines[start + 1 : end]).strip("\n") + "\n"
         raw: dict[str, object] = {"id": int(h.group(1)), "slug": slugify(h.group(2)), "title": h.group(2)}
-        raw |= {"date": h.group(3), "section": section, "amended": []}
-        if h.group(4):
-            raw["legacy"] = {"heading_tail": h.group(4)}
+        raw |= {"date": h.group(3), "section": section, "amended": _heading_trail(h.group(4), start)}
         out.append(_record(LESSON, "lessons", "docs/lessons/", raw, body))
     return head, out
+
+
+_REWORDED = re.compile(r"^, reworded (\d{4}-\d{2}-\d{2})$")
+
+
+def _heading_trail(tail: str, line: int) -> list[dict[str, str]]:
+    """A heading's tail after its date as the lesson's amended trail (RL10): lesson 11's ", reworded 2026-11-20" is a
+    dated amendment, not presentation (R3's A4, W3, E7). Any other tail is refused rather than dropped."""
+    if not tail:
+        return []
+    m = _REWORDED.match(tail)
+    if m is None:
+        raise MigrationError(f"{LESSONS_FILE}:{line + 1}: a heading tail the converter can't read: {tail!r}")
+    return [{"date": m.group(1), "why": "reworded"}]
 
 
 def _bullets(lines: list[str]) -> list[tuple[str | None, list[str]]]:
@@ -85,11 +101,13 @@ def _bullets(lines: list[str]) -> list[tuple[str | None, list[str]]]:
 
 def gaps(text: str, hand: Hand) -> tuple[str, list[Record], list[str]]:
     """The Known gaps file's head and its gaps: a title from the bold lead or the hand file, the red gate when the
-    prose names one, the kind and the closing step only from the hand file, and the bullet's group and position."""
+    prose names one, and the kind and the closing step only from the hand file."""
     lines = text.split("\n")
-    first = next(i for i, line in enumerate(lines) if line.startswith("**") and line.endswith("**"))
+    first = next((i for i, line in enumerate(lines) if line.startswith("**") and line.endswith("**")), None)
+    if first is None:
+        raise MigrationError(f"{GAPS_FILE}: no group line, so not today's form (a generated file, say)")
     head, out, listed = "\n".join(lines[:first]) + "\n", [], []
-    for position, (group, body_lines) in enumerate(_bullets(lines[first:]), start=1):
+    for _group, body_lines in _bullets(lines[first:]):
         body = "\n".join(body_lines) + "\n"
         key = body[:GAP_KEY_CHARS]
         lead = _GAP_LEAD.match(body)
@@ -101,13 +119,17 @@ def gaps(text: str, hand: Hand) -> tuple[str, list[Record], list[str]]:
         gate = _RED_GATE.search(body)
         slug = slugify(title)
         raw: dict[str, object] = {"id": slug, "slug": slug, "title": title, "date": UNKNOWN}
-        raw |= {"kind": hand.kinds.get(slug, UNKNOWN), "gate": gate.group(1) if gate else UNKNOWN}
+        raw |= {"kind": hand.kinds.get(slug, UNKNOWN), "gate": gate.group(1) if gate else hand.gates.get(slug, UNKNOWN)}
         listed += [
             f"hand {name}: gap {slug}: {given[slug]}"
-            for name, given in (("kind", hand.kinds), ("closes_at", hand.closes_at))
+            for name, given in (
+                ("kind", hand.kinds),
+                ("gate", {} if gate else hand.gates),
+                ("closes_at", hand.closes_at),
+            )
             if slug in given
         ]
-        raw |= {"closes_at": hand.closes_at.get(slug, UNKNOWN), "legacy": {"position": position, "group": group}}
+        raw |= {"closes_at": hand.closes_at.get(slug, UNKNOWN)}
         out.append(_record(GAP, "gaps", "docs/known_gaps/", raw, body))
     return head, out, listed
 
@@ -136,8 +158,6 @@ def backlog(text: str, hand: Hand) -> tuple[str, list[Record], list[str]]:
         raw |= {"lands_with": lands_with or UNKNOWN, "status": status}
         if done_in:
             raw["done_in"] = done_in
-        if len(cells) == 3:
-            raw["legacy"] = {"three_cells": True}
         out.append(_record(BACKLOG, "backlog", "docs/standards_backlog/", raw, check + "\n"))
     return head, out, listed
 

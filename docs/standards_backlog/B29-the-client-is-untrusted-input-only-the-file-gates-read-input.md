@@ -5,7 +5,7 @@ slug: the-client-is-untrusted-input-only-the-file-gates-read-input
 title: The client is untrusted input (only the file gates read input)
 date: unknown
 rule: The client is untrusted input (only the file gates read input)
-lands_with: '**done** (step 3b part b)'
+lands_with: —
 status: done
 done_in: step 3b part b
 ---

@@ -4,10 +4,6 @@ id: O35
 slug: refresh-the-embeddable-agent-draft-and-send-it-for-maxim-s
 title: Refresh the embeddable-agent draft and send it for Maxim's review now (owner, 2026-11-19).
 date: '2026-11-19'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 30
 who: owner
 owner_section:
 - log: npcs_and_sem

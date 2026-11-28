@@ -4,10 +4,6 @@ id: RL5
 slug: the-claude-md-wording-in-8-is-accepted-as-redrafted-at-step
 title: The CLAUDE.md wording in §8 is accepted as redrafted at step 1a
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: records_layout
-    position: 5
 who: owner
 owner_section:
 - log: records_layout

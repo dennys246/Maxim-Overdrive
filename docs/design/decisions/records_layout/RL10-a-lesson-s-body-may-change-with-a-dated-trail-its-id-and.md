@@ -4,10 +4,6 @@ id: RL10
 slug: a-lesson-s-body-may-change-with-a-dated-trail-its-id-and
 title: A lesson's body may change, with a dated trail; its id and slug never do
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: records_layout
-    position: 10
 who: owner
 owner_section:
 - log: records_layout

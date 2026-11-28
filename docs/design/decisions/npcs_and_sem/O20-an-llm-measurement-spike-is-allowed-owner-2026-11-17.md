@@ -4,10 +4,6 @@ id: O20
 slug: an-llm-measurement-spike-is-allowed-owner-2026-11-17
 title: An LLM measurement spike is allowed (owner, 2026-11-17).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 23
 who: owner
 owner_section:
 - log: npcs_and_sem

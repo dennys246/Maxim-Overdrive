@@ -13,6 +13,8 @@ converter bug, never a listed exception.
 
 from __future__ import annotations
 
+# TEMPORARY(phase1/records-build): the migration's converter, kept only so late branches can run migrate-branch;
+# deleted with it (RL17) once phase1/regions-design and phase1/slice2-design have migrated and merged.
 import re
 from collections import defaultdict
 from collections.abc import Mapping
@@ -20,7 +22,6 @@ from dataclasses import dataclass, field
 
 from records import slugify
 from records_fields import UNKNOWN
-from records_index import DECISION_HEAD
 
 _ID_CELL = re.compile(r"^((?:[A-Z]+\d*-)?[A-Z]+\d+[a-z]?)(?:,\s*([a-z][a-z -]*)|\s+\(([a-z][a-z -]*)\))?$")
 _WHO_DATE = re.compile(r"^(.+), (\d{4}-\d{2}-\d{2})$")
@@ -29,7 +30,7 @@ _EXTERNAL = re.compile(r"^amended by ([a-z][a-z-]*) ruling (\S+)$")
 _RELATION = re.compile(r"^(superseded|amended|confirmed|corrected) by ((?:[A-Z]+\d*-)?[A-Z]+\d+[a-z]?)$")
 _ALSO_IN = re.compile(r"^also in `decisions/([a-z0-9_]+)\.md`$")
 RELATION_OF = {"superseded": "supersedes", "amended": "amends", "confirmed": "confirms", "corrected": "corrects"}
-TABLE_HEAD = DECISION_HEAD.split("\n", 1)[0]  # the table head the generator writes, its one owner
+TABLE_HEAD = "| Id | Ruling | Who, date | Owner section | Status |"  # today's logs, frozen: the converter's own (A7)
 
 
 class MigrationError(ValueError):
@@ -97,7 +98,8 @@ def numbered_id(id_cell: str) -> tuple[str, str | None] | None:
 
 
 def who_and_date(cell: str) -> tuple[str, str]:
-    """(who, date) from a "Who, date" cell; a date that isn't ISO is ``unknown``, and its cell stays in legacy."""
+    """(who, date) from a "Who, date" cell; a date that isn't ISO is ``unknown`` (a restating row's restated ids
+    carry their own dates)."""
     m = _WHO_DATE.match(cell)
     if m:
         return m.group(1), m.group(2)
@@ -169,26 +171,55 @@ def relations(rows: list[Row]) -> tuple[dict[str, dict[str, set[str]]], dict[tup
 
 
 _OPENING_DOCUMENT = re.compile(r"^`([^`\s]+\.md)`")
+_LEADING_NAME = re.compile(r"^([A-Za-z_]+) §")
+_CITES = re.compile(r"^(?:cites|refines) ")
 NO_SECTION = ("\u2014", "")  # a dash, or an empty cell: the row names no owner section
 
 
-def cell_document(log: str, cell: str) -> str:
-    """The document an owner-section cell was written against: the one it opens with in a code span
-    (```torch_pilot.md` §3``, ```docs/roadmap.md` OD-I11``), else its log's design, ``docs/design/<log>.md``."""
-    m = _OPENING_DOCUMENT.match(cell)
-    if m is None:
-        return f"docs/design/{log}.md"
-    return m.group(1) if "/" in m.group(1) else f"docs/design/{m.group(1)}"
+def cell_document(log: str, cell: str, documents: Mapping[str, str]) -> str:
+    """The document an owner-section cell's first citation is in (RL16): past a leading "cites" or "refines", the
+    document it opens with in a code span (```npcs_and_sem.md` §6``, ```docs/roadmap.md` OD-I11``), or a leading
+    name the hand file maps (``IG §6``, ``client_rendering §4.1``), else its log's design, ``docs/design/<log>.md``."""
+    first = _CITES.sub("", cell)
+    m = _OPENING_DOCUMENT.match(first)
+    if m is not None:
+        return m.group(1) if "/" in m.group(1) else f"docs/design/{m.group(1)}"
+    named = _LEADING_NAME.match(first)
+    if named is not None and named.group(1) in documents:
+        return documents[named.group(1)]
+    return f"docs/design/{log}.md"
 
 
-def owner_sections(group: list[Row]) -> list[dict[str, str]] | str:
+def owner_sections(group: list[Row], documents: Mapping[str, str]) -> list[dict[str, str]] | str:
     """Each log's own owner-section cell with its document, in log order (owner's ruling on W3, 2026-11-28); a dash
     names none, and a decision whose every cell is empty is ``unknown``."""
     rows = sorted(group, key=lambda r: r.log)
     if all(r.owner_section == "" for r in rows):
         return UNKNOWN
     return [
-        {"log": r.log, "path": cell_document(r.log, r.owner_section), "cell": r.owner_section}
+        {"log": r.log, "path": cell_document(r.log, r.owner_section, documents), "cell": r.owner_section}
         for r in rows
         if r.owner_section not in NO_SECTION
     ]
+
+
+def wordings(group: list[Row], source: Row) -> list[dict[str, str]]:
+    """Each other log's ruling where its wording differs from the record's body (the fold of R3's A3 and W1)."""
+    return [{"log": r.log, "ruling": r.ruling} for r in sorted(group, key=lambda r: r.log) if r is not source
+            and r.ruling != source.ruling]  # fmt: skip
+
+
+_RANGE = re.compile(r"^((?:[A-Z]+\d*-)?[A-Z]+)(\d+)\u2013(?:\1)?(\d+)$")
+
+
+def restated_ids(id_cell: str) -> list[str]:
+    """The decision ids a restating row's id cell names (``D26``-to-``D28``, ``O23, O24, O31``), in order; a cell that
+    names none (``\u2014``, ``ruled 1``) gives none (the fold of R3's W4)."""
+    out: list[str] = []
+    for part in id_cell.split(", "):
+        m = _RANGE.match(part)
+        if m:
+            out += [f"{m.group(1)}{n}" for n in range(int(m.group(2)), int(m.group(3)) + 1)]
+        elif numbered_id(part):
+            out.append(part)
+    return out

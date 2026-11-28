@@ -4,11 +4,6 @@ id: ruled-1
 slug: ruled-1
 title: Cost model
 date: '2026-11-20'
-legacy:
-  rows:
-  - log: fire_model
-    position: 1
-    id_cell: ruled 1
 who: owner
 owner_section: []
 ---

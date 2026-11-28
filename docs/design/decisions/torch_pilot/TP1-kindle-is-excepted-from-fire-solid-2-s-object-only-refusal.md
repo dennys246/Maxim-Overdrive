@@ -4,10 +4,6 @@ id: TP1
 slug: kindle-is-excepted-from-fire-solid-2-s-object-only-refusal
 title: '`kindle` is excepted from fire_solid §2''s object-only refusal'
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: torch_pilot
-    position: 1
 who: owner
 owner_section:
 - log: torch_pilot

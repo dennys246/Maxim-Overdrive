@@ -4,10 +4,6 @@ id: RL17
 slug: the-migration-s-hand-file-lives-at-scripts-records-hand-yaml
 title: The migration's hand file lives at `scripts/records_hand.yaml`
 date: '2026-11-28'
-legacy:
-  rows:
-  - log: records_layout
-    position: 17
 who: owner
 owner_section:
 - log: records_layout

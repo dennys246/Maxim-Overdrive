@@ -4,10 +4,6 @@ id: RL4
 slug: each-family-s-per-record-word-cap-is-its-longest-record-at
 title: Each family's per-record word cap is its longest record at R1, rounded up to the next 100
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: records_layout
-    position: 4
 who: owner
 owner_section:
 - log: records_layout

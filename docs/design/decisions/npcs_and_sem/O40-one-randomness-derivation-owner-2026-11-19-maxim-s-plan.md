@@ -4,10 +4,6 @@ id: O40
 slug: one-randomness-derivation-owner-2026-11-19-maxim-s-plan
 title: One randomness derivation (owner, 2026-11-19, Maxim's plan review)
 date: '2026-11-19'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 35
 who: owner
 owner_section:
 - log: npcs_and_sem

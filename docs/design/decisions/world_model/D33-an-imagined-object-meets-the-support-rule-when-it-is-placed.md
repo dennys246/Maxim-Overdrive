@@ -4,10 +4,6 @@ id: D33
 slug: an-imagined-object-meets-the-support-rule-when-it-is-placed
 title: An imagined object meets the support rule when it is placed (owner, 2026-11-22).
 date: '2026-11-22'
-legacy:
-  rows:
-  - log: world_model
-    position: 14
 who: owner
 owner_section: []
 ---

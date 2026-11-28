@@ -4,11 +4,8 @@ id: structural-glow-reads-the-cell-mean-temperature-not-the-face
 slug: structural-glow-reads-the-cell-mean-temperature-not-the-face
 title: Structural glow reads the cell-mean temperature, not the face's
 date: unknown
-legacy:
-  position: 3
-  group: '**Known gaps (tracked, not gated yet):**'
 kind: physics
-gate: unknown
+gate: 'none: no strict red gate in tests/ names this gap (counted at R3, 2026-11-28)'
 closes_at: 'unscheduled: face skins would fix it (`docs/design/client_objects.md` §5.1); no step is named'
 ---
 Structural glow reads the cell-mean temperature, not the face's: a heated face glows late and dim, by up to

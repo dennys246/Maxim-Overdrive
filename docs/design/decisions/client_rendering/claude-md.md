@@ -4,11 +4,6 @@ id: claude-md
 slug: claude-md
 title: The client standards CLAUDE.md states
 date: unknown
-legacy:
-  rows:
-  - log: client_rendering
-    position: 10
-    id_cell: CLAUDE.md
 who: standing
 owner_section: []
 restates:

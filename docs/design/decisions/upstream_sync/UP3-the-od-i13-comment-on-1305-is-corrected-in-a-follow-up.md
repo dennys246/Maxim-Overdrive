@@ -4,10 +4,6 @@ id: UP3
 slug: the-od-i13-comment-on-1305-is-corrected-in-a-follow-up
 title: 'The OD-I13 comment on #1305 is corrected in a follow-up comment, not edited in place.'
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: upstream_sync
-    position: 3
 who: owner
 owner_section:
 - log: upstream_sync

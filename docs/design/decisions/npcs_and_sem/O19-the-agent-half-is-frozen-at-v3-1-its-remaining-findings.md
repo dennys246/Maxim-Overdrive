@@ -4,10 +4,6 @@ id: O19
 slug: the-agent-half-is-frozen-at-v3-1-its-remaining-findings
 title: The agent half is frozen at v3.1; its remaining findings become tests (owner, 2026-11-17).
 date: '2026-11-17'
-legacy:
-  rows:
-  - log: npcs_and_sem
-    position: 22
 who: owner
 owner_section:
 - log: npcs_and_sem

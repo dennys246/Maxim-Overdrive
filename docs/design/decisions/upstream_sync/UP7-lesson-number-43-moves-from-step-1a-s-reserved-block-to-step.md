@@ -4,10 +4,6 @@ id: UP7
 slug: lesson-number-43-moves-from-step-1a-s-reserved-block-to-step
 title: Lesson number 43 moves from step 1a's reserved block to step 3, amending O79 (3) as capped by O81 (2); step 1a's block becomes 44 to 45.
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: upstream_sync
-    position: 7
 who: owner
 owner_section:
 - log: upstream_sync

@@ -69,7 +69,8 @@ OD-I8.
 
 ## 4. Decisions
 
-Every decision, with its title, owning design and derived status, is in `docs/generated/decisions_index.md`, generated from the decision records (`docs/design/records_layout.md` §6).
+Every decision, with its title, owning design and derived status, is in `docs/generated/decisions_index.md`,
+generated from the decision records (`docs/design/records_layout.md` §6).
 
 ## 5. Open questions
 

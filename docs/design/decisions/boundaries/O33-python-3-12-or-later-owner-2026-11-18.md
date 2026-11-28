@@ -4,10 +4,6 @@ id: O33
 slug: python-3-12-or-later-owner-2026-11-18
 title: Python 3.12 or later (owner, 2026-11-18).
 date: '2026-11-18'
-legacy:
-  rows:
-  - log: boundaries
-    position: 15
 who: owner
 owner_section: []
 ---

@@ -4,10 +4,6 @@ id: RL8
 slug: github-s-require-branches-to-be-up-to-date-before-merging
 title: GitHub's "require branches to be up to date before merging" stays off
 date: '2026-11-24'
-legacy:
-  rows:
-  - log: records_layout
-    position: 8
 who: owner
 owner_section:
 - log: records_layout
