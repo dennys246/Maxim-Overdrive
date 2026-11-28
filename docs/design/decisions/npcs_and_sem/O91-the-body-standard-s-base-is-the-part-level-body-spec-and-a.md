@@ -1,7 +1,7 @@
 ---
 version: 1
 id: O91
-slug: the-body-standard-s-base-is-the-part-level-sem-body-spec-and
+slug: the-body-standard-s-base-is-the-part-level-body-spec-and-a
 title: "The body standard's base is the part-level body spec, and a skeleton is one view of it (owner, 2026-11-27)."
 date: '2026-11-27'
 who: owner

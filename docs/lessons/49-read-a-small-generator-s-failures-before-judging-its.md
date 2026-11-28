@@ -1,7 +1,7 @@
 ---
 version: 1
 id: 49
-slug: a-generator-s-failures-can-be-its-format-not-its-capacity
+slug: read-a-small-generator-s-failures-before-judging-its
 title: "Read a small generator's failures before judging its capacity: they may be its output format"
 date: '2026-11-28'
 section: Acting, refusals and learning
