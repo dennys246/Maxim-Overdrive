@@ -426,7 +426,8 @@ and cancelling a model call is a `cancelled(prefix)` reply under OD-A14.
 - In-game imagination, bound to the materials table and a power budget. The world validates every spec before the
   object exists. A generator on the world's side writes the spec, never the agent's imagination (O57), on local
   models first (O58). The research line is the spec generator spike (`docs/design/research/specgen_spike/plan.md`,
-  O56). When this phase's design starts, ask Maxim the two questions O57 defers.
+  O56). Its stage 1 is scored (`docs/design/research/specgen_spike/results.md`, #85, 2026-11-28); its §6 decision
+  waits on the owner's blind labels. When this phase's design starts, ask Maxim the two questions O57 defers.
 - An IP gate in front of `simcore.core.imagination.place`, shipped with the LLM caller that feeds it, never after it
   (design: `docs/design/ip_and_licensing.md` §3, once reviewed).
 - Assets are derived deterministically from specs: meshes from cells, procedural impact and burn sounds from
