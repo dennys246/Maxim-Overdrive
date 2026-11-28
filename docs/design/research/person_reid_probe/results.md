@@ -250,7 +250,8 @@ run (§10, a recorded deviation). All tested comparisons are in `stage2_read/com
   files (`stage3/provenance.txt`; `stage2/chain_v1.sh` ran the reruns). The one exception is `read_stage2.py`
   (sha256 `0e67ac1b…`), an uncommitted version that matches no commit. Stage 3 reads only its `triggers.json`, to
   check the plan's levels, and that file's levels, centre pairs and counts equal the committed `stage2_read/`'s
-  (compared on the mini, 2026-11-27). So it changes no cell, but the tree doesn't hold the file.
+  (compared on the mini, 2026-11-27). So it changes no cell. Both files are committed as the mini held them: `stage3/probe_v1/read_stage2.py` and its
+  output `stage3/probe_v1/read2_triggers.json` (sha256 `bc6a7f7e…`).
 - **The versions agree:** cells 53 and 134 are byte-identical across them and across machines
   (`reviews/person_reid_probe/stage3_scripts_delta_determinism.md`, (2); `stage3_scripts_delta_wire.md`).
 - **The run itself:** Maxim `0dd412e4`, selection file `stage1_a1a2/stage1_selected.csv` (identical to the mini's).
