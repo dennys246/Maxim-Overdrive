@@ -51,3 +51,28 @@ Each guard was proven by breaking what it guards:
 - After an on-disk edit, `code_version` is unchanged, while a fresh hash differs. With hashing moved back to call time, it follows the disk.
 
 All four readers then reran on the new code and wrote outputs byte-identical to the committed ones: `stage2_read`, `stage3_read`, `stage3_vendor_read` and `encoding_check_read`. The committed run outputs, `implementation_notes.json` included, are left as the run wrote them.
+- The owner's ruling (2026-11-27, "add them and rerun the read") is the author's report, given in the session. It
+  closes the deferral that `stage3_scripts_delta_determinism.md`'s author notes record. That file is kept verbatim,
+  so this row is the pointer to `5545586`.
+
+## The delta round's fold (the author's claims)
+
+The delta reports are `results_delta_*.md`. Their round-1 statuses are the reviewers'. Under the stop rule set before
+the round, it was the last paper round, so the claims below are text corrections that no further round reviews. Each
+was checked against the data or against Maxim at `0dd412e4` before folding.
+
+| Finding | Section | Author's claim |
+|---|---|---|
+| Bio D1, Arch SF-3, Exec N5 | encoding check; #1810 item 2 | The 26 are split: E = 0 (15, N = 6, consistent with the N = 6 record) and shared (11, N = 12, where A4 is the bake-off's best arm). For the shared cells, L11's range-declaration finding is quoted ("maximally loud"). "predicts" becomes "consistent with", with stability against AUC stated. Verified: L11 lines 50, 122–128 and 243–250 at `0dd412e4`; `stage2.py::build_stream` |
+| Exec S1, Bio N2, Arch NIT-1 | encoding check | Gain-only cells per condition (8, 7, 8, 3 of 8). Medians recomputed over the 26. Verified: `attribution.csv` |
+| Bio D2, Bio N3 | #1810 item 1 | "pairwise synthetic measurement", superseded as `world`'s mitigation, A1 ahead at N = 6/8 (0.88 against 0.62), "the retirement path". The probe's pairs are on the ungained path. L11's pairwise-versus-full-metric sentence is the parallel. Retuning is conditional. Verified: L11 lines 45, 50, 140 and 243; `encoder.py` comment; `stage2.py::shipped_labels` |
+| Bio D3, Exec N4 | #1810 item 2 | The "separate reason" quote is removed; L11's "shrinks per-channel N" warning joins items 1 and 2. Verified: L11 lines 93 and 97–100 |
+| Bio D4, Arch NIT-3, Exec N2 | Stage 3 flags; Stage 2 A5 bullet | "the combination Maxim's record says never to use … say nothing against A5's stability finding" |
+| Arch SF-1 | Stage 2 and Stage 3 game bar; #1810 item 1 | "Replicate" kept for row 3 only; the game bar is given as k of n mechanism combinations per condition; robustness across EC settings is called unsettled. Verified: `reading.csv` (Stage 2's centre condition 8 of 9) |
+| Arch SF-2 | Stage 2 first bullet | σ_w 0.4 row 3 by ranges × P (1/8, 6/8, 8/8, 8/8) replaces "varies with the seed". Verified |
+| Arch NIT-2, Exec N3 | Stage 2 game bar | 15 cells, all σ_w 0.1, without the controls |
+| Exec N1 | Stage 3 P = 500 | "the spread across them is uninformative by construction" |
+| Exec N6 | encoding check | Maxim's EC met the band in 8 of the 16 place-fixed cells |
+| Bio N1 | encoding check | One bullet on the 6 ungained-fail cells |
+| Exec S2 | Stage 3 provenance | `probe_v1/read_stage2.py` (`0e67ac1b…`) is named as uncommitted. Stage 3 reads only its `triggers.json`, whose levels, centre pairs and counts equal the committed reader's. Verified: the mini's `read2/triggers.json` compared field by field, 2026-11-27, and `stage3.py::load_triggers` |
+| Arch NIT-4 | heading | "read 2026-11-28 UTC" |

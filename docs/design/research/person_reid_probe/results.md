@@ -216,10 +216,11 @@ so a row 3 cell says nothing about Maxim's mechanisms. Only rows 4 to 6 read L-s
 | one at a time from the centre (24) | 2 | 10 | | 6 | 6 |
 | A-person centre, the two controls, A5, the twins finding (5) | | 1 (floor control) | | 3 | 1 (A5) |
 
-- **In A-person's cross, every row 3 and row 4 is at σ_w 0.4,** and every σ_w 0.1 cell reads 5 or 6. Cells that
-  differ only in centroid, `min_delta` or units are replicates of one condition on other seeds (`checkfile.py`). So
-  row 3's spread over them (5 to 7 cells each) is expected, not evidence. At σ_w 0.4, 9 of the 32 replicates are not
-  row 3, so the row varies with the seed there.
+- **In A-person's cross, every row 3 and row 4 is at σ_w 0.4,** and every σ_w 0.1 cell reads 5 or 6. For row 3,
+  cells that differ only in centroid, `min_delta` or units are replicates (`checkfile.py`): row 3 reads none of them,
+  so its spread over them (5 to 7 cells each) is uninformative. For rows 4 to 6 and the game bar they are real
+  factors, the mechanism combinations, since L-shipped reads them. At σ_w 0.4 the row follows P and ranges: row 3 in
+  1 of 8 cells at tight ranges and P = 20, 6 of 8 at loose and P = 20, and 8 of 8 at both ranges at P = 100.
 - **Three row 3 cells are `row7_example`** (A-person cross, σ_w 0.4): L-shipped meets the band where our L-online-ideal
   doesn't. They read their literal row (owner, 2026-11-26) and support no claim, for or against Maxim.
 - **Row 4 is three cells, and all three are `ideal_fine_only`.** Their ideal meets the band on the fine selection
@@ -227,13 +228,14 @@ so a row 3 cell says nothing about Maxim's mechanisms. Only rows 4 to 6 read L-s
   cell here, or in Stage 3 (8 cells, all `ideal_fine_only`), escapes that gap. So the probe holds no evidence for a
   pushback on a named mechanism. Five row 5 cells are `ideal_fine_only` too.
 - **A-world reads row 3 in every cross cell and in its centre.** The encoding check, below, asks why.
-- **The game bar** (P = 20, seeds 25–49) is met in 17 of the 37 P = 20 cells that read row 5 or 6: 15 cells in 8 conditions once
-  the positive control and the twins finding (both σ_w 0) are set aside, counting mechanism replicates as one. Every one meets it at its own threshold pair,
-  and **none at 0.85.** All are σ_w ≤ 0.1: 15 at N = 6, tight ranges, one at N = 6 loose and one at N = 10. At P = 100
+- **The game bar** (P = 20, seeds 25–49) is met in 17 of the 37 P = 20 cells that read row 5 or 6. Without the positive
+  control and the twins finding (both σ_w 0) that is 15 cells, all σ_w 0.1, each at its own threshold pair and
+  **none at 0.85.** By condition (mechanism combinations met of those run): the centre's condition 8 of 9, N = 6
+  loose 1 of 8, and 1 of 1 in each of N = 10, no twins and name sets b to e. At P = 100
   (§7 reports it against the bar too), 0 of 64 cells meet it.
 - **A5** (§5): the `a5:person-gained` cell, gain on at 0.85, reads row 6. It meets the band well (worst rate 0.064,
-  against 0.234 ungained at 0.85) and fails the game bar. It is gain at the unchanged threshold, so not A5's
-  moved-threshold contradiction.
+  against 0.234 ungained at 0.85) and fails the game bar. It is gain at the unchanged threshold, so not the
+  gain-plus-moved-threshold combination A5's record says never to use.
 
 **Triggers and comparisons.** `stage2_read/triggers.json` lists 13 levels: §10's 12, then `world place=shared`
 after the vendor cell ran. Stage 3 crosses 11 of them, the vendor level is its own run, and A-world's P = 500 was not
@@ -245,7 +247,10 @@ run (§10, a recorded deviation). All tested comparisons are in `stage2_read/com
 **Provenance.**
 - **Two code versions.** 341 cells ran at `d4b83a0` (`stage3.py` from 2026-11-26T21:04Z). The 11 cells Stage 2 used
   to share were rerun on its own seeds, and the 32 vendor cells ran too, both on `probe_v1`, which holds `03a31b7`'s
-  files (`stage3/provenance.txt`; `stage2/chain_v1.sh` ran the reruns).
+  files (`stage3/provenance.txt`; `stage2/chain_v1.sh` ran the reruns). The one exception is `read_stage2.py`
+  (sha256 `0e67ac1b…`), an uncommitted version that matches no commit. Stage 3 reads only its `triggers.json`, to
+  check the plan's levels, and that file's levels, centre pairs and counts equal the committed `stage2_read/`'s
+  (compared on the mini, 2026-11-27). So it changes no cell, but the tree doesn't hold the file.
 - **The versions agree:** cells 53 and 134 are byte-identical across them and across machines
   (`reviews/person_reid_probe/stage3_scripts_delta_determinism.md`, (2); `stage3_scripts_delta_wire.md`).
 - **The run itself:** Maxim `0dd412e4`, selection file `stage1_a1a2/stage1_selected.csv` (identical to the mini's).
@@ -287,18 +292,20 @@ run (§10, a recorded deviation). All tested comparisons are in `stage2_read/com
   and 4 in name set d.
 - All 8 row 4 cells and 3 row 5 cells are `ideal_fine_only`.
 - The 3 row 5 cells in place shared are `gained_pair_above_0.85`, the gain-on, moved-threshold combination §5 labels
-  A5. They contradict Maxim's recorded A5 finding, as `implementation_notes.json` labels every A-world row away from
-  0.85.
+  A5. They run the combination Maxim's record says never to use, labelled as §5 requires (`implementation_notes.json`
+  labels every A-world row away from 0.85 so). They meet the pairwise band at σ_w 0.1 and fail the game bar, so they
+  say nothing against A5's stability finding.
 
 **What it shows:**
 - **σ_w decides the row, and the level then shifts it.** Outside stress, every σ_w 0.1 cell reads 5 or 6, except in
   A-world at E = 20 and N = 10, which read row 3 throughout. Every row 3 cell outside those two levels is at σ_w 0.4.
   - **P = 500** brings all 16 of its σ_w 0.4 cells to row 3 (9 moved down, 7 were row 3 already), across all eight
-    centroid × `min_delta` × units combinations. That holds by construction, as in Stage 2. At σ_w 0.1 it moves 7 of
+    centroid × `min_delta` × units combinations. The spread across them is uninformative by construction, as in Stage 2. At σ_w 0.1 it moves 7 of
     16 cells from 5 to 6 and none down.
   - **N = 4** also moves 6 cells down to row 3, and 8 to row 1.
   - **Name sets c and d** lift some cells (5→6 in 6 and 8) and lower others (4 and 3 cells down to row 3).
-- **The game bar is met only in name sets c and d** (19 cells in 4 conditions: each name set at tight and loose ranges, σ_w 0.1, N = 6), each at its own pair,
+- **The game bar is met only in name sets c and d** (σ_w 0.1, N = 6), in 7 of 8 mechanism combinations at tight
+  ranges and 3 of 8 at loose for set c, and 6 of 8 and 3 of 8 for set d. Each meets it at its own pair,
   0.98/0.99 or 0.99/0.996. No cell meets it at 0.85. P = 5 and P = 500 compute it at their own P (`stage2.py`'s note),
   so it isn't the bar there.
 - **A-world leaves row 3 only at σ_w 0.1, and only where the environment says less or says who someone is:** E = 0,
@@ -306,7 +313,7 @@ run (§10, a recorded deviation). All tested comparisons are in `stage2_read/com
   static best case (§10): in #1810's scenario the place changes between encounters. It still meets the game bar in no
   cell. More environment (E = 20) or more person features (N = 10) leaves every cell at row 3.
 
-## The encoding check, joined (2026-11-28)
+## The encoding check, joined (read 2026-11-28 UTC)
 
 `read_encoding_check.py` joined all 274 check cells to their run cells and reading rows. That is Stage 2's 82 A-world
 cells, Stage 3's 160 and the vendor run's 32 (`encoding_check_read/`): **0 missing, none refused,** in 40
@@ -326,14 +333,27 @@ embedding and the gained one.
   metric, and the check's notes say it is "not a measured scene". These cells describe our scenario, not Maxim's
   fusion.
 - **In 26 cells only Maxim's gain breaks separation.** The features and the ungained embedding pass; the gained
-  embedding, `gain_modalities = {"world"}` on the person block, fails. At E = 0 there are no environment sensors at
-  all. Median AUC, gained against ungained: 0.928 vs 0.993 (E = 0, tight), 0.890 vs 0.982 (E = 0, loose), 0.924 vs
-  0.992 (shared, tight), 0.892 vs 0.981 (shared, loose).
-  - This is what Maxim's own record predicts. `SensorEncoderConfig`'s comment at `0dd412e4` says A4's stability
-    "COLLAPSES" at N = 6, and L11's bake-off row calls A4 "a many-sensor tool".
+  embedding, `gain_modalities = {"world"}`, fails. By condition (σ_w 0.4, 8 row 3 cells each), the gain-only cells
+  are 8 of 8 at E = 0 tight, 7 of 8 at E = 0 loose, 8 of 8 shared tight and 3 of 8 shared loose. In shared loose
+  most cells already fail ungained. Median AUC over the 26, gained against ungained: 0.928 vs 0.993 (E = 0, tight),
+  0.892 vs 0.982 (E = 0, loose), 0.924 vs 0.992 (shared, tight), 0.895 vs 0.983 (shared, loose, 3 cells).
+  - **At E = 0 (15 cells), `world` holds the 6 person features alone.** This is consistent with Maxim's N = 6 record:
+    `SensorEncoderConfig`'s comment at `0dd412e4` says A4's stability "COLLAPSES" at N = 6, and L11's bake-off row
+    says A4 "is not the best arm below N=12".
+  - **In place shared (11 cells), `world` holds 12 sensors:** 6 person features plus 6 static environment sensors,
+    each drawn once per cell. At N = 12 the bake-off has A4 as the best arm, so N doesn't explain these cells. The
+    closer Maxim record is L11's range-declaration finding: "rest-at-extreme range declarations make the gained
+    background maximally loud (event cos 0.926 — blind)". A static environment away from 0.5 keeps its gain while
+    person features near their range centre are suppressed. That mechanism isn't measured here.
+  - Maxim's records measure cluster stability, and the probe measures verification AUC. So "consistent with" is as
+    far as either goes.
+- **In 6 cells the ungained embedding already fails where the features pass** (E = 0: 1; shared: 5). These are the
+  only cells where Maxim's ungained `_sensor_embed` loses what the features hold, which is L11's dilution geometry at
+  A0. They are too few to read further.
 - **Place fixed at σ_w 0.4 passes offline** (2 conditions, 16 cells; per-cell AUC 0.958–0.979). There the environment
   carries identity, and our L-online-ideal loses what offline verification finds. That speaks about Maxim's EC only
   where our clusterer stands in for it, and doesn't separate order effects from transitive merging (review, bio N2).
+  Maxim's EC met the band in 8 of these 16 cells (all running centroid, the `row7_example` cells in Flags).
 
 ## What this is, and isn't, for #1810
 
@@ -346,19 +366,30 @@ embedding and the gained one.
 
 **The candidate points** for #1810:
 1. **A person threshold set by a per-person merge bar, not the pairwise band (#1810 Q3).**
-   - **What Maxim already records:** the 0.85 default was tuned for interoception and is due to be retuned
-     (`SensorEncoderConfig.pattern_threshold`'s comment). L11 recorded a scaled threshold, 1 − 0.30/N, with full
-     separation at N = 6–80, which its own bake-off later superseded.
+   - **What Maxim already records:** the 0.85 default was tuned for interoception, to be retuned "once we have
+     cluster-purity data" (`SensorEncoderConfig.pattern_threshold`'s comment). L11 recorded a scaled threshold,
+     1 − 0.30/N, in a pairwise synthetic measurement: "100% signal separation AND 100% noise rejection, N=6…80". It was
+     superseded as `world`'s mitigation, but at N = 6/8 the bake-off had it ahead of A4 (primary 0.88 against 0.62), and
+     L11 still calls it "the retirement path". The probe's A-person pairs are on the ungained path, so they test that
+     kind of threshold, not A5.
    - **At the person centre:** at 0.95 (that rule at N = 6), L-shipped's false-match is 0.027 and its miss 0, so it
      meets the pairwise band well. But its non-twin merge at P = 20 is 0.31. The game bar needs about 0.98 (merge
      0.06).
-   - **In short:** Maxim's scaled rule is enough for pairwise verification, but not for a population of regulars.
-     The game bar is met in 10 distinct conditions across both stages (34 cells, controls set aside), all σ_w 0.1, at pairs 0.97/0.98 to
-     0.99/0.996, and never at 0.85.
-2. **The world gain hurts a small person block.** In 26 A-world cells the raw features and the ungained embedding
-   separate people, and `world`'s A4 gain doesn't. Maxim's N = 6 bake-off predicts this. It supports Q3's route, a
-   person path outside `world`'s gain, rather than being a new pushback. L11 already calls per-type channels "worth
-   doing for a separate reason".
+   - **In short:** this repeats L11's own lesson, that "pairwise synthetic measurement did not reveal it. Only the
+     full metric" did, here on a per-person merge bar. Maxim's scaled rule is enough for pairwise verification, but
+     not for a population of regulars: the threshold has to go from 0.95 to about 0.98. The game bar is met in 10
+     conditions across both stages, all σ_w 0.1, at pairs 0.97/0.98 to 0.99/0.996, and never at 0.85. Within a
+     condition it holds in 1 to 8 of the mechanism combinations, so how robust it is across Maxim's EC settings is
+     unsettled.
+2. **The world gain costs a person block its identity.** In 26 A-world cells the raw features and the ungained
+   embedding separate people, and `world`'s A4 gain doesn't.
+   - In the 15 cells with no environment sensors, that is consistent with Maxim's N = 6 record.
+   - In the 11 shared-place cells (12 sensors), it is consistent with L11's finding that gain makes a background
+     away from neutral "maximally loud". That is the vendor-relevant case, unmeasured as a mechanism.
+
+   It supports Q3's route, a person path outside `world`'s gain, rather than being a new pushback. L11's own warning
+   joins it to item 1: splitting a channel "shrinks per-channel N, which loosens `1 − k/N`", so a person path needs
+   its own threshold.
 3. **No claim about Maxim's online decision.** Row 3 is our frozen-first-prototype clusterer, not Maxim's EC. Where
    Maxim's EC was read on the same cells, it met the band in 17 A-person row 3 cells, 16 of them with a running centroid. Those are
    the `row7_example` cells, so they support no claim either. What stands is only that at σ_w 0.4 our reference
