@@ -7,7 +7,9 @@ only through Maxim's process:
 - **a plan** with a three-lens plan review (Executor, Architecture, Wire integrity) and a three-lens code review per PR;
 - **an experiment** with a four-lens design review, a frozen pre-registration and a ledger row.
 
-Game runs never go on Maxim's ledger.
+Game runs never go on Maxim's ledger, until Maxim records the owner's ruling of 2026-11-26 that game evidence may
+earn rungs through Maxim's own process ([joint_plan_DRAFT.md](joint_plan_DRAFT.md) §1, link JP1; the entry is
+[decisions_entry_game_evidence_DRAFT.md](decisions_entry_game_evidence_DRAFT.md)).
 
 **Maxim tree read:** each draft names the `origin/main` it was read against (first `7084f561`, 2026-11-16); the statuses
 below were read at `5bcc2cf0` (2026-11-24). Citations are `file::symbol` where a symbol exists, with line numbers only
@@ -33,6 +35,8 @@ as a hint (Maxim's rule: line numbers drift, symbols hold). Re-check against a f
 | [exp64_cradle_conduct_prereg_DRAFT.md](exp64_cradle_conduct_prereg_DRAFT.md) | experiment (Exp 64) | Phase 4 exit | not filed |
 | [person_valence_DRAFT.md](person_valence_DRAFT.md) | questions to GL2c's joint review (`autonomic_layer.md` §3.4, §3.5) | OD-C15 (with OD-C16) | filed: Maxim #1807 (2026-11-25) |
 | [person_reid_DRAFT.md](person_reid_DRAFT.md) | questions to `cross_modal_perception_fabric.md` §B (emergent identity) | OD-C16 | filed: Maxim #1810 (2026-11-25) |
+| [joint_plan_DRAFT.md](joint_plan_DRAFT.md) | one dated plan across both repositories | links JP1–JP18: every draft above, line 6's asks and answers, and the probe's results | not filed; one review round and its delta, folded |
+| [decisions_entry_game_evidence_DRAFT.md](decisions_entry_game_evidence_DRAFT.md) | a `DECISIONS.md` entry for Maxim's owner, and Overdrive's matching records | JP1 | not filed; the ruling is the owner's (2026-11-26) |
 
 `sem_breaking_change_plan_DRAFT.md` keeps its file name because other Overdrive documents link to it. Its content is
 now an additive SEM refinement plan: under Maxim's own CC3 text, only one change needs a breaking path, and that one
