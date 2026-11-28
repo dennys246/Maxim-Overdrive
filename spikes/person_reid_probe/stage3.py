@@ -42,7 +42,9 @@ NOTES = (
     "Every cell runs here, on seeds from its own description (kind 's3:<factor>=<value>' included). No Stage 2 "
     "cell is reused: the one cell a level shares with Stage 2 is the draw that made the level trigger, so reusing "
     "it would carry that selection into Stage 3 (review, determinism SHOULD-FIX 2; owner, 2026-11-26).",
-    "Each cell's timing line records the sha256 of the probe modules it was computed by (stage2.code_version).",
+    "Each cell's timing line records the sha256 of the probe modules its process imported (stage2.code_version, "
+    "hashed at import). Cells computed before that field existed record no code; the reader labels them "
+    "unrecorded, and provenance.txt names the commit they ran at (review, determinism NIT-D).",
 )
 
 

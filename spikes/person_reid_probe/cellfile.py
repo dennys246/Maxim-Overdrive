@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from pathlib import Path
 
 SETTINGS = (
@@ -41,9 +42,14 @@ def index_of(path: Path) -> int:
     return int(path.name.split("_", 1)[0])
 
 
+def _tmp_of(path: Path) -> Path:
+    """A temporary name of this process's own, so two processes never share one (review, determinism NIT-C)."""
+    return path.with_name(f"{path.name}.{os.getpid()}.tmp")
+
+
 def write_cell(path: Path, rows: list[dict[str, object]]) -> None:
     """Write a cell file whole: a crash leaves only the .tmp, which no reader globs."""
-    tmp = path.with_suffix(".tmp")
+    tmp = _tmp_of(path)
     with tmp.open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(dict.fromkeys(k for r in rows for k in r)), restval="")
         writer.writeheader()
@@ -73,12 +79,20 @@ def _check_layer(path: Path, layer: str, rows: list[dict[str, str]]) -> None:
         raise CellFileError(f"cellfile: {path.name} has bar values that are not True or False: {bad}")
 
 
+def _check_widths(path: Path, rows: list[dict[str, str]]) -> None:
+    """Refuse a short row (DictReader fills None) or a long one (a None key): a row cut mid-field, say (SF-A)."""
+    for number, row in enumerate(rows, start=2):
+        if None in row or any(v is None for v in row.values()):
+            raise CellFileError(f"cellfile: {path.name} line {number} has the wrong number of fields")
+
+
 def read_cell(path: Path) -> dict[str, list[dict[str, str]]]:
     """A cell file's rows by layer, refused unless every layer is complete and the columns are the format's."""
     with path.open(newline="") as f:
         reader = csv.DictReader(f)
         _check_header(path, list(reader.fieldnames or []))
         rows = list(reader)
+    _check_widths(path, rows)
     by_layer = {lay: [r for r in rows if r["layer"] == lay] for lay in LAYERS}
     if len(rows) != sum(len(v) for v in by_layer.values()):
         raise CellFileError(f"cellfile: {path.name} has rows of an unknown layer")
@@ -118,7 +132,7 @@ def write_listing(path: Path, entries: list[dict[str, object]], **header: object
         ident = [(e["index"], e["kind"], e["settings"]) for e in entries]
         if [(e["index"], e["kind"], e["settings"]) for e in old["cells"]] != ident:
             raise CellFileError(f"cellfile: {path} plans other cells; use a fresh output directory")
-    tmp = path.with_suffix(".tmp")
+    tmp = _tmp_of(path)
     tmp.write_text(json.dumps(body, indent=1))
     tmp.replace(path)
 

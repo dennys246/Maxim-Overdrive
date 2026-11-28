@@ -39,3 +39,15 @@ These are the author's claims, not statuses (O25). A reviewer sets each status f
 **For the joint plan's owner,** after step 4 (Architecture, "checked" list): `joint_plan_DRAFT.md` §6 item 1 quotes
 the check as "all three layers" for Stage 2, which still holds. Its next sentence, and any Stage 3 summary, should
 follow this fold's split.
+
+**After the owner's ruling (2026-11-27), the skipped deferral is folded** (`cellfile.py`, `stage2.py`, `stage3.py`):
+- **SF-A:** `read_cell` refuses a short or long row.
+- **SF-B:** `code_version` hashes at import.
+- **NIT-C:** temporary names are per process.
+- **NIT-D:** the notes say which cells record no code.
+
+Each guard was proven by breaking what it guards:
+- A copy of cell 53 with its last row cut is refused, as is one with a field added. With the width check stubbed out, the cut copy is accepted again.
+- After an on-disk edit, `code_version` is unchanged, while a fresh hash differs. With hashing moved back to call time, it follows the disk.
+
+All four readers then reran on the new code and wrote outputs byte-identical to the committed ones: `stage2_read`, `stage3_read`, `stage3_vendor_read` and `encoding_check_read`. The committed run outputs, `implementation_notes.json` included, are left as the run wrote them.

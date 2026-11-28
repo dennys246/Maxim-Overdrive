@@ -572,10 +572,18 @@ def run_cell(out: Path, index: int, cell: Cell, *, grid: tuple[float, ...], seed
 CODE_FILES = ("cellfile.py", "population.py", "stage1.py", "stage2.py", "stage3.py")
 
 
-def code_version() -> dict[str, str]:
-    """The sha256 of each probe module a cell is computed by, recorded with the cell's timing."""
+def _hash_code() -> dict[str, str]:
     here = Path(__file__).resolve().parent
     return {name: hashlib.sha256((here / name).read_bytes()).hexdigest() for name in CODE_FILES}
+
+
+# Hashed once, at import: the code a process runs, not the files on disk when a cell ends (review, determinism SF-B).
+_CODE_VERSION = _hash_code()
+
+
+def code_version() -> dict[str, str]:
+    """The sha256 of each probe module this process imported, recorded with each cell's timing."""
+    return dict(_CODE_VERSION)
 
 
 def write_listing(out: Path) -> None:
