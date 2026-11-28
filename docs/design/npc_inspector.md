@@ -5,7 +5,7 @@ Architecture, Wire integrity, Bio-faithful, Trust boundary, and Determinism and 
 rounds here under the charter's stop rule (NI1), and the mechanism findings are deferred to the build steps §9 names.
 The owner asked on 2026-11-27 for a way for players, and us, to explore what an NPC is internally experiencing. This
 note holds the contract on Overdrive's side and one question for Maxim. The owner's rulings on its questions are
-`reviews/npc_inspector/rulings.md` (NI1 to NI9, 2026-11-27).
+O82 to O90 (§10).
 
 **What it owns** (one owner per contract, B36):
 - the mind record: its kinds, its gap reasons, its stamps, its format, its lane, who writes it and who may read it
@@ -353,8 +353,7 @@ made here.
   log. The same hole §2's replay column avoids.
 - **B5:** a row for the record (its copy cost and the world log's write time with it on and off) **[lanes]**.
 - `pyproject.toml`: the import contract (§4).
-- **NI6's handover rule:** the world log's speech and the audit record's guest text, at their owners, filed as an `O`
-  decision after step 4.
+- **NI6's handover rule (O87):** the world log's speech and the audit record's guest text, at their owners.
 
 ## 9. When, and the tests
 
@@ -396,4 +395,4 @@ made here.
 
 ## 10. Rulings
 
-The owner's rulings on this design's questions are `reviews/npc_inspector/rulings.md` (NI1 to NI9, 2026-11-27).
+The owner's rulings on this design's questions are O82 to O90 (`decisions/npc_inspector/`; NI1 to NI9, 2026-11-27).

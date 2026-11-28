@@ -165,7 +165,7 @@ None of this is needed for R1 to R6. Each item is a candidate Phase 3 row, after
 ## 5. The owner's rulings (2026-11-27)
 
 The owner answered each question through a multiple-choice prompt. These rulings are inputs to the planning session
-and step 5b's design, and each is filed as an `O` decision after step 4 merges, while the decision files are frozen.
+and step 5b's design, and are filed as O91 to O96 (`decisions/npcs_and_sem/`).
 
 | # | Question | Ruling |
 |---|---|---|
