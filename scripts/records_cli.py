@@ -16,6 +16,7 @@ import records_branch
 from lint_records import HAND_EDIT
 from records import load_records
 from records_git import Git
+from records_hand import HAND_FILE
 from records_index import edit_found, generate, generation, headers_of
 from records_renumber import RenumberError, merged_commit, merged_own, parse_mapping, plan
 from records_tree import ROOTS, tree_files, write
@@ -74,7 +75,7 @@ def renumber(root: Path, git: Git, pairs: list[str], merged: str | None) -> int:
         print(f"records renumber: {exc}", file=sys.stderr)
         return 1
     except subprocess.CalledProcessError as exc:  # a fetch with no network, say: reported, nothing written
-        print(f"records renumber: git {' '.join(exc.cmd[1:3])} failed: {exc.stderr.strip()}", file=sys.stderr)
+        print(f"records renumber: {git_failure(exc)}", file=sys.stderr)
         return 1
     write(root, writes)
     for old, new in report.renamed:
@@ -100,7 +101,22 @@ def git_tracked(git: Git) -> dict[str, str]:
     return out
 
 
+def git_failure(exc: subprocess.CalledProcessError) -> str:
+    stderr = exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else str(exc.stderr or "")
+    return f"git {' '.join(map(str, exc.cmd[1:3]))} failed: {stderr.strip()}"
+
+
 def main(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
+    """Run one command; a git failure (``cwd`` outside a repository, no merge base with ``origin/main``) is a
+    refusal that names git's error, never a traceback (delta N2)."""
+    try:
+        return _dispatch(argv, cwd=cwd, env=env)
+    except subprocess.CalledProcessError as exc:
+        print(f"records: {git_failure(exc)}", file=sys.stderr)
+        return 1
+
+
+def _dispatch(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
     """Run one command on the repository the caller is in (``cwd``'s top level), never the one this script lives
     in: a late branch runs ``origin/main``'s copy of the script. Git runs with ``env``, the command's own."""
     parser = argparse.ArgumentParser(prog="records.py", description="the shared records' commands")
@@ -110,11 +126,11 @@ def main(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
     p.add_argument("pairs", nargs="+", metavar="OLD=NEW")
     p.add_argument("--merged", metavar="PR", help="rename the record PR's merge added (a duplicate on main)")
     m = sub.add_parser("migrate", help="stage 1: today's four files into records")
-    m.add_argument("--hand", required=True, help="the hand file: titles, aliases, kinds and steps (listed)")
+    m.add_argument("--hand", help=f"the hand file: titles, aliases, kinds and steps (default {HAND_FILE})")
     b = sub.add_parser("migrate-branch", help="a late branch's edits of the old files into records")
     b.add_argument("branch")
     b.add_argument("--into", required=True, help="the late branch's worktree, which receives the records")
-    b.add_argument("--hand", required=True, help="the migration's hand file, as R3 committed it")
+    b.add_argument("--hand", help=f"the migration's hand file (default: this checkout's {HAND_FILE})")
     args = parser.parse_args(argv)
     root = Path(Git(cwd, env).run("rev-parse", "--show-toplevel").strip())
     git = Git(root, env)
@@ -122,7 +138,11 @@ def main(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
         return index(root, git)
     if args.command == "renumber":
         return renumber(root, git, args.pairs, args.merged)
+    hand = Path(args.hand).resolve() if args.hand else root / HAND_FILE  # cwd's checkout: origin/main's copy (§8)
     if args.command == "migrate":
-        return records_branch.migrate_tree(root, git, Path(args.hand))
+        return records_branch.migrate_tree(root, git, hand)
     into = Git(Path(args.into).resolve(), env)
-    return records_branch.migrate_branch(into, args.branch, Path(args.hand).resolve())
+    if Path(into.run("rev-parse", "--show-toplevel").strip()).resolve() != into.root:  # delta D4
+        print(f"records migrate-branch: --into must be a worktree's top level, not {into.root}", file=sys.stderr)
+        return 1
+    return records_branch.migrate_branch(into, args.branch, hand)

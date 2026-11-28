@@ -18,7 +18,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from records import BY_NAME, HEADER, LESSON_SECTIONS, UNKNOWN, Record, id_key, load_records
+from records import BY_NAME, HEADER, LESSON_SECTIONS, Record, id_key, load_records
+from records_fields import UNKNOWN
 
 # TEMPORARY(phase1/records-build): today's forms, rebuilt from the records' legacy fields, until R3's presentation
 # commit switches the generator to §6's (RL11) and removes these renderers and this switch. While they hold, the prose
@@ -135,10 +136,17 @@ def decision_row(record: Record, log: str, relations: Relations) -> str:
         legacy.get("id_cell", f"{record.id}{qualifier}"),
         legacy.get("ruling", record.body.rstrip("\n")),
         legacy.get("who_date", f"{meta['who']}{when}"),
-        legacy.get("owner_section", meta["owner_section"]),
+        legacy.get("owner_section", owner_cell(record, log)),
         legacy.get("status", status(record, log, relations)),
     )
     return "| " + " | ".join(map(str, cells)) + " |\n"
+
+
+def owner_cell(record: Record, log: str) -> str:
+    """A decision's owner-section cell in ``log``'s table: that log's own cell, a dash when it names none."""
+    if record.meta["owner_section"] == UNKNOWN:
+        return UNKNOWN
+    return next((str(e["cell"]) for e in record.maps("owner_section") if e["log"] == log), "\u2014")
 
 
 def _position(record: Record, log: str) -> tuple[int, tuple[int, str, int, str]]:

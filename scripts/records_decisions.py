@@ -18,7 +18,8 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from records import UNKNOWN, slugify
+from records import slugify
+from records_fields import UNKNOWN
 from records_index import DECISION_HEAD
 
 _ID_CELL = re.compile(r"^((?:[A-Z]+\d*-)?[A-Z]+\d+[a-z]?)(?:,\s*([a-z][a-z -]*)|\s+\(([a-z][a-z -]*)\))?$")
@@ -122,7 +123,9 @@ def is_restatement(row: Row) -> bool:
 
 
 def primary(rows: list[Row]) -> Row:
-    """The row a cross-listed decision's fields come from: the first log's, unless that row restates another."""
+    """The row a cross-listed decision's fields come from, and the log whose directory holds its file (owner's
+    ruling on A1, 2026-11-28): the first log's by name that doesn't restate another, so the record lives with the
+    design that made the ruling."""
     ordered = sorted(rows, key=lambda r: r.log)
     return next((r for r in ordered if not is_restatement(r)), ordered[0])
 
@@ -163,3 +166,29 @@ def relations(rows: list[Row]) -> tuple[dict[str, dict[str, set[str]]], dict[tup
                 path = f"docs/design/reviews/{e.group(1).replace('-', '_')}/rulings.md"
                 external[(row.log, row.position)].append({"path": path, "ruling": e.group(2)})
     return held, external
+
+
+_OPENING_DOCUMENT = re.compile(r"^`([^`\s]+\.md)`")
+NO_SECTION = ("\u2014", "")  # a dash, or an empty cell: the row names no owner section
+
+
+def cell_document(log: str, cell: str) -> str:
+    """The document an owner-section cell was written against: the one it opens with in a code span
+    (```torch_pilot.md` §3``, ```docs/roadmap.md` OD-I11``), else its log's design, ``docs/design/<log>.md``."""
+    m = _OPENING_DOCUMENT.match(cell)
+    if m is None:
+        return f"docs/design/{log}.md"
+    return m.group(1) if "/" in m.group(1) else f"docs/design/{m.group(1)}"
+
+
+def owner_sections(group: list[Row]) -> list[dict[str, str]] | str:
+    """Each log's own owner-section cell with its document, in log order (owner's ruling on W3, 2026-11-28); a dash
+    names none, and a decision whose every cell is empty is ``unknown``."""
+    rows = sorted(group, key=lambda r: r.log)
+    if all(r.owner_section == "" for r in rows):
+        return UNKNOWN
+    return [
+        {"log": r.log, "path": cell_document(r.log, r.owner_section), "cell": r.owner_section}
+        for r in rows
+        if r.owner_section not in NO_SECTION
+    ]

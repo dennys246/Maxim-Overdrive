@@ -15,6 +15,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 ORDER = (
+    "records_fields",
     "records",
     "records_index",
     "lint_ids",
@@ -22,6 +23,7 @@ ORDER = (
     "records_git",
     "lint_records",
     "records_decisions",
+    "records_hand",
     "records_decisions_build",
     "records_migrate",
     "records_renumber",
@@ -44,7 +46,7 @@ def _load(name: str) -> ModuleType:
 
 
 M = {name: _load(name) for name in ORDER}
-records, index, lint_ids, _repo, rgit, lint, decisions, build, migrate, renumber, rtree, branch, cli = (
+_fields, records, index, lint_ids, _repo, rgit, lint, decisions, hands, build, migrate, renumber, rtree, branch, cli = (
     M[n] for n in ORDER
 )
 
@@ -77,7 +79,7 @@ RULING = "**A ruling.** Its text.\n"
 
 def decision(ident: str, slug: str, *, log: str = "alpha", body: str = RULING, **over: object) -> tuple[str, str]:
     fields = {"id": ident, "slug": slug, "title": "A ruling.", "date": "2026-11-20", "who": "owner",
-              "owner_section": "§1", **over}  # fmt: skip
+              "owner_section": [{"log": log, "path": f"docs/design/{log}.md", "cell": "§1"}], **over}  # fmt: skip
     name = f"{slug}.md" if ident == slug else f"{ident}-{slug}.md"
     return f"docs/design/decisions/{log}/{name}", front(**fields) + body
 

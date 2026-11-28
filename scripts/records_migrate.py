@@ -14,12 +14,14 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from records import BACKLOG, GAP, LESSON, UNKNOWN, Line, Record, file_name, slugify, stated_status
+from records import BACKLOG, GAP, LESSON, Record, file_name, slugify, stated_status
 from records_decisions import MigrationError
-from records_decisions_build import Hand, build
+from records_decisions_build import build
+from records_fields import UNKNOWN
+from records_hand import Hand
 from records_index import BACKLOG_FILE, BACKLOG_HEAD, GAPS_FILE, LESSONS_FILE
 
-from simcore.core.schema import Field, Format, ListOf, Nested, Schema
+from simcore.core.schema import Format
 
 DECISION_LOGS = "docs/design/decisions/"
 _LESSON_HEADING = re.compile(r"^### (\d+)\. (.*) \((\d{4}-\d{2}-\d{2})(.*)\)$")
@@ -27,33 +29,6 @@ _SECTION = re.compile(r"^## (.+)$")
 _GAP_LEAD = re.compile(r"^\*\*(.+?)\*\*")
 _RED_GATE = re.compile(r"red gate[^`]{0,80}`(tests/[^`\s]+::[^`\s]+)`", re.S | re.I)
 GAP_KEY_CHARS = 40  # a gap's hand key: the first characters of its bullet
-
-_PAIRS = ListOf(Nested(Schema((Field("key", Line(max_chars=200)), Field("value", Line())))), max_items=512)
-HAND = Format(
-    "records migration hand file",
-    1,
-    Schema(
-        tuple(Field(name, _PAIRS, required=False, default=()) for name in ("titles", "aliases", "kinds", "closes_at"))
-    ),
-)
-
-
-def read_hand(raw: object) -> Hand:
-    """The hand file, read by its format, as a ``Hand``; a key given twice is refused by name."""
-    doc = HAND.read(raw, "the migration's hand file")
-    out: dict[str, dict[str, str]] = {}
-    for name in ("titles", "aliases", "kinds", "closes_at"):
-        entries = doc[name]
-        pairs = (
-            [(str(p["key"]), str(p["value"])) for p in entries if isinstance(p, Mapping)]
-            if isinstance(entries, tuple)
-            else []
-        )
-        keys = [k for k, _ in pairs]
-        if len(set(keys)) != len(keys):
-            raise MigrationError(f"the hand file's {name} names a key twice")
-        out[name] = dict(pairs)
-    return Hand(out["titles"], out["aliases"], out["kinds"], out["closes_at"])
 
 
 @dataclass(frozen=True)
@@ -137,12 +112,14 @@ def gaps(text: str, hand: Hand) -> tuple[str, list[Record], list[str]]:
     return head, out, listed
 
 
-def backlog(text: str) -> tuple[str, list[Record]]:
-    """The backlog's head and its rows: id, rule, check and lands-with cells, and the status its prose states."""
+def backlog(text: str, hand: Hand) -> tuple[str, list[Record], list[str]]:
+    """The backlog's head and its rows: id, rule, check and lands-with cells, and the status its prose states, or,
+    where the prose states none, the one the hand file gives (each listed). A hand status for a row whose prose
+    states one is refused: the prose is the owner until the presentation commit."""
     head, sep, table = text.partition(BACKLOG_HEAD)
     if not sep:
         raise MigrationError(f"{BACKLOG_FILE}: no table headed as today's")
-    out = []
+    out, listed = [], []
     for line in table.split("\n")[:-1]:
         cells = line[2:-2].split(" | ")
         if not (line.startswith("| B") and line.endswith(" |") and len(cells) in (3, 4)):
@@ -150,6 +127,11 @@ def backlog(text: str) -> tuple[str, list[Record]]:
         ident, rule, check = cells[:3]
         lands_with = cells[3] if len(cells) == 4 else None
         status, done_in = stated_status(check, lands_with)
+        if ident in hand.statuses and status != UNKNOWN:
+            raise MigrationError(f"{BACKLOG_FILE}: the hand file gives {ident} a status, but its prose states {status}")
+        if ident in hand.statuses:
+            status, done_in = hand.statuses[ident], hand.done_in.get(ident)
+            listed.append(f"hand status: backlog {ident}: {status}" + (f", done in {done_in}" if done_in else ""))
         raw: dict[str, object] = {"id": ident, "slug": slugify(rule), "title": rule, "date": UNKNOWN, "rule": rule}
         raw |= {"lands_with": lands_with or UNKNOWN, "status": status}
         if done_in:
@@ -157,7 +139,7 @@ def backlog(text: str) -> tuple[str, list[Record]]:
         if len(cells) == 3:
             raw["legacy"] = {"three_cells": True}
         out.append(_record(BACKLOG, "backlog", "docs/standards_backlog/", raw, check + "\n"))
-    return head, out
+    return head, out, listed
 
 
 def migrate(files: Mapping[str, str], hand: Hand) -> Migration:
@@ -169,7 +151,7 @@ def migrate(files: Mapping[str, str], hand: Hand) -> Migration:
     }
     lesson_head, lesson_records = lessons(files[LESSONS_FILE])
     gap_head, gap_records, gap_listed = gaps(files[GAPS_FILE], hand)
-    backlog_head, backlog_records = backlog(files[BACKLOG_FILE])
+    backlog_head, backlog_records, backlog_listed = backlog(files[BACKLOG_FILE], hand)
     decision_heads, decision_records, decision_listed = build(logs, hand)
     records = [*lesson_records, *decision_records, *gap_records, *backlog_records]
     headers = {
@@ -181,4 +163,4 @@ def migrate(files: Mapping[str, str], hand: Hand) -> Migration:
     unknown = [
         f"unknown: {r.path}: {k}" for r in records if r.family != "decisions" for k, v in r.meta.items() if v == UNKNOWN
     ]
-    return Migration(records, headers, [*decision_listed, *gap_listed, *unknown])
+    return Migration(records, headers, [*decision_listed, *gap_listed, *backlog_listed, *unknown])

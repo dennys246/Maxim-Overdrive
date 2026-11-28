@@ -16,10 +16,10 @@ from tests._records import (
     HEADERS,
     backlog_row,
     branch,
-    build,
     cli,
     decision,
     gap,
+    hands,
     index,
     lesson,
     lint_ids,
@@ -391,9 +391,39 @@ def _assert_migrated(work: Path) -> None:
     assert all(files[p] == t for p, t in out.items())
 
 
-def test_migrate_branch_before_the_branch_merges_main(tmp_path):
+def test_migrate_branch_before_the_branch_merges_main(tmp_path, capsys):
     _, work = _migrated_main(tmp_path)
     assert branch.migrate_branch(_git(work), "phase1/late", _hand(tmp_path)) == 0
+    _assert_migrated(work)
+    assert branch.MERGE_NEXT in capsys.readouterr().out  # delta D3: the merge that follows, and how to resolve it
+
+
+def test_the_merge_after_a_pre_merge_run_keeps_mains_later_amendment_when_resolved_as_printed(tmp_path, capsys):
+    """Delta D3: main amends lesson 2 after the run; resolving the merge as the command says keeps main's amendment
+    and the branch's own records."""
+    origin, work = _migrated_main(tmp_path)
+    assert branch.migrate_branch(_git(work), "phase1/late", _hand(tmp_path)) == 0
+    prefix = "records migrate-branch: wrote "
+    written = {line[len(prefix) :] for line in capsys.readouterr().out.splitlines() if line.startswith(prefix)}
+    git(work, "add", "-A")
+    git(work, "commit", "-qm", "migrate-branch")
+    other = _clone(tmp_path, origin, "later")
+    rel = next(p for p in (other / "docs/lessons").glob("2-*.md")).relative_to(other).as_posix()
+    amended = (other / rel).read_text().replace("amended: []", "amended:\n- date: '2026-11-27'\n  why: main's")
+    _commit(other, {rel: amended.replace("The second.", "The second, main's.")}, "amend on main")
+    _regenerate(other)
+    _commit(other, {}, "index")
+    git(other, "push", "-q", "origin", "main")
+    git(work, "fetch", "-q", "origin")
+    assert git(work, "merge", "-q", "--no-edit", "origin/main", check=False).returncode != 0
+    for path in git(work, "diff", "--name-only", "--diff-filter=U").stdout.split():
+        if records.family_of(path) is not None:
+            git(work, "checkout", "--ours" if path in written else "--theirs", "--", path)
+            git(work, "add", path)
+    _regenerate(work)
+    git(work, "add", "-A")
+    git(work, "commit", "-qm", "merge main")
+    assert "The second, main's." in (work / rel).read_text()
     _assert_migrated(work)
 
 
@@ -508,8 +538,8 @@ def test_migrate_reports_a_converter_failure_and_writes_nothing(tmp_path, capsys
 
 
 def _mapped(base: dict[str, str], head: dict[str, str]):
-    main = rmigrate.migrate(base, build.Hand({}, {}, {}, {})).records
-    return branch.map_changes(base, head, main=main, hand=build.Hand({}, {}, {}, {}), when="2026-11-26", branch="b")
+    main = rmigrate.migrate(base, hands.Hand({}, {}, {}, {})).records
+    return branch.map_changes(base, head, main=main, hand=hands.Hand({}, {}, {}, {}), when="2026-11-26", branch="b")
 
 
 def test_migrate_branch_maps_a_deleted_gap_and_refuses_a_deleted_lesson():
@@ -563,7 +593,7 @@ def test_two_branches_adding_backlog_rows_conflict_in_its_table_and_the_duplicat
     assert git(work, "merge", "-q", "theirs", check=False).returncode != 0
     assert "docs/standards_backlog.md" in git(work, "diff", "--name-only", "--diff-filter=U").stdout
     _regenerate(work)
-    ids, _ = guards.backlog_numbers("", work)
+    ids = guards.backlog_numbers(rtree.tree_files(work))
     assert sorted(ids) == [1, 2, 2]
 
 
@@ -671,21 +701,21 @@ def test_renumber_renames_only_the_family_an_id_belongs_to():
 def test_migrate_branch_reads_only_the_old_files_a_side_holds():
     base = {"docs/lessons_maxim_in_games.md": OLD_LESSONS}
     head = {"docs/lessons_maxim_in_games.md": OLD_LESSONS + "\n### 44. Late (2026-11-25)\n\nIt.\n"}
-    changes = branch.map_changes(base, head, main=[], hand=build.Hand({}, {}, {}, {}), when="2026-11-26", branch="b")
+    changes = branch.map_changes(base, head, main=[], hand=hands.Hand({}, {}, {}, {}), when="2026-11-26", branch="b")
     assert [r.id for r in changes.writes.values()] == ["44"]
-    assert branch.map_changes({}, {}, main=[], hand=build.Hand({}, {}, {}, {}), when="x", branch="b").writes == {}
+    assert branch.map_changes({}, {}, main=[], hand=hands.Hand({}, {}, {}, {}), when="x", branch="b").writes == {}
 
 
 def test_migrate_branch_refuses_an_edit_of_an_entry_main_no_longer_holds():
     base = {"docs/standards_backlog.md": OLD_BACKLOG}
     head = {"docs/standards_backlog.md": OLD_BACKLOG.replace("| The check. |", "| A new check. |")}
-    changes = branch.map_changes(base, head, main=[], hand=build.Hand({}, {}, {}, {}), when="x", branch="b")
+    changes = branch.map_changes(base, head, main=[], hand=hands.Hand({}, {}, {}, {}), when="x", branch="b")
     assert changes.refused == ["backlog B1: edited on the branch but not on main"]
 
 
 def test_migrate_branch_refuses_a_changed_gaps_head():
     head = OLD | {"docs/known_gaps.md": OLD_GAPS.replace("The head.", "A new head.")}
-    assert branch.changed_heads(OLD, head, build.Hand({}, {}, {}, {})) == [
+    assert branch.changed_heads(OLD, head, hands.Hand({}, {}, {}, {})) == [
         "docs/known_gaps.md: the branch changed its head; make that edit in its _header.md by hand"
     ]
 
@@ -810,3 +840,76 @@ def test_index_resolves_a_conflict_whichever_side_the_record_keeps(tmp_path, sty
     git(work, "checkout", f"--{keep}", "--", "docs/known_gaps/a-gap.md")
     _regenerate(work)
     assert f"{keep.capitalize()}; step 8" in (work / "docs/known_gaps.md").read_text()
+
+
+OLD_FILES = (
+    "docs/lessons_maxim_in_games.md",
+    "docs/known_gaps.md",
+    "docs/standards_backlog.md",
+    "docs/design/decisions/",
+)
+
+
+def test_migrate_branch_replays_the_branchs_commits_after_a_merge_that_took_mains_old_files(tmp_path):
+    """C SF-5, E8: once main is migrated, a late branch merges it taking main's side of the four old files (their
+    lines are generated now), then runs migrate-branch, which replays the branch's own commits onto the pre-migration
+    files and so still finds every edit."""
+    _, work = _migrated_main(tmp_path)
+    git(work, "fetch", "-q", "origin")
+    git(work, "merge", "-q", "--no-edit", "--no-commit", "origin/main")
+    git(work, "checkout", "origin/main", "--", *OLD_FILES)
+    git(work, "commit", "-qm", "merge main, its side of the old files")
+    assert "The late lesson." not in (work / "docs/lessons_maxim_in_games.md").read_text()  # the merge dropped it
+    assert branch.migrate_branch(_git(work), "phase1/late", _hand(tmp_path)) == 0
+    _assert_migrated(work)
+    assert not list((work / ".git").rglob(branch.REPLAY_INDEX))  # the temporary index is gone
+
+
+def test_migrate_branch_refuses_a_commit_that_edits_a_generated_file_by_name(tmp_path, capsys):
+    _, work = _migrated_main(tmp_path)
+    git(work, "fetch", "-q", "origin")
+    git(work, "merge", "-q", "--no-edit", "--no-commit", "origin/main")
+    git(work, "checkout", "origin/main", "--", *OLD_FILES)
+    git(work, "commit", "-qm", "merge main")
+    lessons = work / "docs/lessons_maxim_in_games.md"
+    first, rest = lessons.read_text().split("\n", 1)
+    _commit(work, {"docs/lessons_maxim_in_games.md": f"{first}\nA hand line.\n{rest}"}, "edit the generated file")
+    assert branch.migrate_branch(_git(work), "phase1/late", _hand(tmp_path)) == 1
+    err = capsys.readouterr().err
+    assert "edit the generated file edits the old files in a way today's form can't take" in err
+    assert not list((work / ".git").rglob(branch.REPLAY_INDEX))
+
+
+def test_migrate_branch_refuses_into_a_subdirectory(tmp_path, capsys):
+    """Delta D4: ``--into <worktree>/docs`` read paths relative to docs/, checked nothing, and exited 0."""
+    origin, work = _migrated_main(tmp_path)
+    main_checkout = _clone(tmp_path, origin, "main-checkout")
+    argv = ["migrate-branch", "phase1/late", "--into", str(work / "docs"), "--hand", str(_hand(tmp_path))]
+    assert cli.main(argv, cwd=main_checkout, env=isolated_env()) == 1
+    assert "--into must be a worktree's top level" in capsys.readouterr().err
+
+
+def test_a_command_outside_a_repository_is_a_refusal_not_a_traceback(tmp_path, capsys):
+    """Delta N2."""
+    outside = tmp_path / "plain"
+    outside.mkdir()
+    assert cli.main(["index"], cwd=outside, env=isolated_env(GIT_CEILING_DIRECTORIES=str(tmp_path))) == 1
+    assert "records: git rev-parse --show-toplevel failed: fatal: not a git repository" in capsys.readouterr().err
+
+
+def test_hunks_key_a_c_quoted_name_by_its_real_name(tmp_path):
+    """Delta N1: a quote or a backslash in a name is C-quoted even with core.quotePath=false."""
+    name = 'docs/a"q\\b.md'
+    _, work = _repo(tmp_path, {name: "one\n"})
+    (work / name).write_text("one\ntwo\n")
+    assert _git(work).hunks("HEAD") == {name: [rgit.Hunk((), (2,))]}
+    assert rgit.unquote('"b/a\\"q\\\\b.md"') == 'b/a"q\\b.md'
+    assert rgit.unquote("plain.md") == "plain.md"
+
+
+def test_files_at_reads_every_blob_in_one_batch_byte_for_byte(tmp_path):
+    """Delta D5: one cat-file --batch for every file; sizes are bytes, so non-ASCII text and a file without a final
+    newline read back whole."""
+    files = {"docs/café.md": "été\n", "docs/b.md": "no newline", "docs/c.md": "", "docs/d.txt": "x"}
+    _, work = _repo(tmp_path, files)
+    assert _git(work).files_at("HEAD") == {k: v for k, v in files.items() if k.endswith(".md")}

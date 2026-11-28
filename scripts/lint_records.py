@@ -35,7 +35,8 @@ from pathlib import Path
 
 from lint_ids import cited_lessons, frozen_files
 from lint_repo import tracked_text_files
-from records import BY_NAME, UNKNOWN, Record, load_records, stated_status, words
+from records import BY_NAME, Record, load_records, stated_status, words
+from records_fields import UNKNOWN
 from records_git import Git
 from records_index import TODAYS_FORM, edit_found, generate, headers_of
 
@@ -154,13 +155,13 @@ def prose_agrees(records: list[Record]) -> list[str]:
 
 
 def _gap_prose(r: Record) -> list[str]:
-    """A gap's ``gate`` and ``closes_at`` must each be named in its body, unless unknown or explained as absent."""
-    out = []
-    for name, absent in (("gate", "none"), ("closes_at", "unscheduled")):
-        value = str(r.meta[name])
-        if value != UNKNOWN and not value.startswith(absent) and value not in r.body:
-            out.append(f"{r.path}: {name} {value} is not what its body names")
-    return out
+    """A gap's ``gate`` must be the test its body names, unless unknown or explained as absent. Its ``closes_at``
+    isn't held to the body: a step the roadmap names is given in the hand file, and the body may never have named
+    it, so nothing in the body duplicates it."""
+    value = str(r.meta["gate"])
+    if value != UNKNOWN and not value.startswith("none") and value not in r.body:
+        return [f"{r.path}: gate {value} is not what its body names"]
+    return []
 
 
 def _base_lessons(base: Base) -> set[int]:

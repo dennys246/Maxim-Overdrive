@@ -109,7 +109,7 @@ another step.
   all five CI jobs exist, then read every one. Don't merge: the owner merges.
 - **Public repo:** no home-directory or scratchpad paths, hostnames or private addresses in committed files or PR
   text (`scripts/lint_paths.py`, B45).
-- **Lessons and ids:** record any lesson about Maxim in a game in `docs/lessons_maxim_in_games.md`, in the same PR.
+- **Lessons and ids:** record any lesson about Maxim in a game in `docs/lessons/`, one file per lesson, in the same PR.
   Steps 1a, 2 and 3 run together, so each takes only the ids O79 reserves for it, and releases an unused one in
   its PR. The reservations are for a step's first run. A rerun takes the ids the owner names when starting it, and
   without them writes no record id. After step 4 merges, the record files live where step 4 moved them.

@@ -10,9 +10,8 @@ exception.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
 
-from records import DECISION, UNKNOWN, Record, file_name, plain, read_record, record_text, slugify
+from records import DECISION, Record, file_name, plain, read_record, record_text, slugify
 from records_decisions import (
     MigrationError,
     Row,
@@ -21,27 +20,19 @@ from records_decisions import (
     lead_title,
     meaning,
     numbered_id,
+    owner_sections,
     primary,
     relations,
     slug_id,
     split_log,
     who_and_date,
 )
+from records_fields import UNKNOWN
+from records_hand import Hand
 from records_index import Relations, decision_row
 
 ROOT = "docs/design/decisions/"
 CELLS = ("id_cell", "ruling", "who_date", "owner_section", "status")
-
-
-@dataclass(frozen=True)
-class Hand:
-    """What the migration is given by hand, each listed in its commit (§4, §8): titles for rows and gaps with no
-    bold lead, the repository paths that restated names stand for, and Known gaps' kinds and steps."""
-
-    titles: Mapping[str, str]
-    aliases: Mapping[str, str]
-    kinds: Mapping[str, str]
-    closes_at: Mapping[str, str]
 
 
 def row_keys(rows: list[Row]) -> dict[tuple[str, int], str]:
@@ -57,11 +48,11 @@ def row_keys(rows: list[Row]) -> dict[tuple[str, int], str]:
 
 def _title(row: Row, keys: Mapping[tuple[str, int], str], hand: Hand, listed: list[str]) -> str:
     lead = lead_title(row.ruling)
-    if lead:
+    if lead and lead != row.id_cell:  # D12's lead is "D12, provisional": its id cell, not a title (W13)
         return lead
     key = keys[(row.log, row.position)]
     if key not in hand.titles:
-        raise MigrationError(f"decision row {key} has no bold lead and no hand title")
+        raise MigrationError(f"decision row {key} has no bold lead (or one that only repeats its id) and no hand title")
     listed.append(f"hand title: decision {key}: {hand.titles[key]}")
     return hand.titles[key]
 
@@ -82,10 +73,10 @@ def _raw(group: list[Row], held: Held, external: External, title: str, hand: Han
     mine = held.get(str(ident), {})
     raw: dict[str, object] = {
         "version": 1, "id": ident, "slug": slugify_for(ident, title), "title": title, "date": date, "who": who,
-        "owner_section": source.owner_section or UNKNOWN,
+        "owner_section": owner_sections(group),
         **{rel: sorted(mine.get(rel, ())) for rel in ("supersedes", "amends", "confirms", "corrects")},
         "amended_by_external": _externals(group, external),
-        "also_in": sorted({r.log for r in group} - {sorted(r.log for r in group)[0]}),
+        "also_in": sorted({r.log for r in group} - {source.log}),
         "restates": [restated.removeprefix("restates ")] if restated.startswith("restates ") else [],
     }  # fmt: skip
     if qualifier:
@@ -126,7 +117,7 @@ def build(logs: Mapping[str, str], hand: Hand) -> tuple[dict[str, str], list[Rec
     for group in groups:
         source = primary(group)
         raw = _raw(group, held, external, _title(source, keys, hand, listed), hand)
-        bare.append(_record(raw, source.ruling + "\n", sorted(r.log for r in group)[0]))
+        bare.append(_record(raw, source.ruling + "\n", source.log))
     records = _with_legacy(groups, bare, hand)
     listed += _unknowns(records)
     listed += [f"hand alias: {name} restates {path}" for name, path in sorted(hand.aliases.items())]

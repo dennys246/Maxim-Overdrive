@@ -2,14 +2,15 @@
 
 Every rule bullet under CLAUDE.md's "Engineering standards" (and its first principle) ends with ``Guard:`` and names
 files that exist (``path``, or ``path::symbol`` where the symbol appears as a whole word outside comments, and, in a
-``.py`` file, as a definition) and/or backlog rows (``B7``) in docs/standards_backlog.md. A rule whose only guards are
-documents must also cite a backlog row: a document is not a check. The counts returned say how many rules a check
-enforces and how many only review holds, so neither number hides.
+``.py`` file, as a definition) and/or backlog rows (``B7``), the records in docs/standards_backlog/. A rule whose
+only guards are documents must also cite a backlog row: a document is not a check. The counts returned say how many
+rules a check enforces and how many only review holds, so neither number hides.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
 
 from records import BY_NAME, load_records
@@ -19,7 +20,6 @@ STANDARDS_HEADINGS = ("## First principle: brutal honesty", "## Engineering stan
 GUARD = re.compile(r"Guard:\s*(.+)$")
 PATH_REF = re.compile(r"`([^`]+)`")
 BACKLOG_REF = re.compile(r"\bB(\d+)\b")
-BACKLOG_ROW = re.compile(r"^\|\s*B(\d+)\s*\|")
 COMMENT_PREFIX = {".py": "#", ".toml": "#", ".sh": "#", ".yml": "#", ".yaml": "#", ".gitignore": "#", ".gd": "#"}
 
 
@@ -81,33 +81,21 @@ def _path_problem(root: Path, ref: str) -> str | None:
     return None
 
 
-def backlog_numbers(backlog: str, root: Path) -> tuple[list[int], str]:
-    """Every backlog row's number, from the records under ``docs/standards_backlog/`` when it holds any, and where
-    they were read. A record the reader refuses is lint_records' finding."""
-    directory = root / BY_NAME["backlog"].root
-    texts = {
-        f"{BY_NAME['backlog'].root}{p.name}": p.read_text(encoding="utf-8") for p in sorted(directory.glob("*.md"))
-    }
-    records = load_records(texts)[0] if directory.is_dir() else []
-    if records:
-        return [int(r.id[1:]) for r in records], BY_NAME["backlog"].root
-    # TEMPORARY(phase1/records-build): the backlog is a hand-written table until R3's migration commit makes it
-    # generated from its records; R3 removes this table reading.
-    return [int(m.group(1)) for ln in backlog.splitlines() if (m := BACKLOG_ROW.match(ln))], "docs/standards_backlog.md"
+def backlog_numbers(files: Mapping[str, str]) -> list[int]:
+    """Every backlog row's number, from the records under ``docs/standards_backlog/`` among ``files`` (the tracked
+    files, as every check reads them). A record the reader refuses is lint_records' finding."""
+    return [int(r.id[1:]) for r in load_records(files)[0] if r.family == "backlog"]
 
 
-def check_guards(claude_md: str, backlog: str, root: Path) -> tuple[list[str], int, int]:
-    """Findings, plus how many rules a check enforces and how many only review holds."""
-    ids, source = backlog_numbers(backlog, root)
+def check_guards(claude_md: str, files: Mapping[str, str], root: Path) -> tuple[list[str], int, int]:
+    """Findings, plus how many rules a check enforces and how many only review holds. ``files`` are the tracked
+    files, which hold the backlog's records; ``root`` is where a guard's path must exist."""
+    ids = backlog_numbers(files)
     rows = set(ids)
     # Branches add rows in parallel; a merge that keeps two rows with one id would let a guard cite the wrong row.
     problems = [
-        f"{source}: backlog row B{b} is defined {ids.count(b)} times"
-        + (
-            f": the branch merged second runs `scripts/records.py renumber B{b}=<next free id>`"
-            if source.endswith("/")
-            else ""
-        )
+        f"{BY_NAME['backlog'].root}: backlog row B{b} is defined {ids.count(b)} times: the branch merged second runs "
+        f"`scripts/records.py renumber B{b}=<next free id>`"
         for b in sorted(rows)
         if ids.count(b) > 1
     ]
@@ -129,7 +117,7 @@ def check_guards(claude_md: str, backlog: str, root: Path) -> tuple[list[str], i
         problems += [f"{where}: {p}" for ref in paths if (p := _path_problem(root, ref))]
         for b in refs:
             if b not in rows:
-                problems.append(f"{where}: backlog row B{b} is not in docs/standards_backlog.md")
+                problems.append(f"{where}: backlog row B{b} is not in docs/standards_backlog/")
         checks = [p for p in paths if not p.partition("::")[0].startswith("docs/")]
         if checks:
             checked += 1

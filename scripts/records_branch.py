@@ -24,19 +24,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from records import BY_NAME, Record, load_records, read_record, record_text
+from records import BY_NAME, HEADER, Record, load_records, read_record, record_text
 from records_decisions import MigrationError, split_log
-from records_decisions_build import Hand, build
+from records_decisions_build import build
 from records_git import Git
+from records_hand import Hand, load_hand
 from records_index import BACKLOG_FILE, GAPS_FILE, LESSONS_FILE, MARKER, generate, headers_of
-from records_migrate import DECISION_LOGS, backlog, gaps, lessons, migrate, read_hand
+from records_migrate import DECISION_LOGS, backlog, gaps, lessons, migrate
 from records_tree import ROOTS, TODAY, tree_files, write
-
-from simcore.adapters.loaders import read_yaml
-
-
-def _hand(path: Path) -> Hand:
-    return read_hand(read_yaml(path))
 
 
 def old_files(files: Mapping[str, str]) -> dict[str, str]:
@@ -57,7 +52,7 @@ def migrate_tree(root: Path, git: Git, hand_path: Path) -> int:
         return 1
     files = old_files(tree_files(root, (*TODAY, DECISION_LOGS)))
     try:
-        result = migrate(files, _hand(hand_path))
+        result = migrate(files, load_hand(hand_path))
     except (MigrationError, ValueError) as exc:  # a converter bug or a bad hand file: reported, nothing written
         print(f"records migrate: {exc}", file=sys.stderr)
         return 1
@@ -86,7 +81,7 @@ def _parsed(files: Mapping[str, str], hand: Hand) -> dict[tuple[str, str], Recor
     if GAPS_FILE in files:
         out |= {("gaps", r.id): r for r in gaps(files[GAPS_FILE], hand)[1]}
     if BACKLOG_FILE in files:
-        out |= {("backlog", r.id): r for r in backlog(files[BACKLOG_FILE])[1]}
+        out |= {("backlog", r.id): r for r in backlog(files[BACKLOG_FILE], hand)[1]}
     logs = {rel[len(DECISION_LOGS) : -3]: t for rel, t in files.items() if rel.startswith(DECISION_LOGS)}
     if logs:
         out |= {("decisions", f"{r.log}/{r.id}"): r for r in build(logs, hand)[1]}
@@ -184,7 +179,7 @@ def _head(rel: str, text: str, hand: Hand) -> str:
     if rel == GAPS_FILE:
         return gaps(text, hand)[0]
     if rel == BACKLOG_FILE:
-        return backlog(text)[0]
+        return backlog(text, hand)[0]
     return split_log(rel[len(DECISION_LOGS) : -3], text)[0]
 
 
@@ -214,6 +209,46 @@ def _writes(git: Git, main_files: Mapping[str, str], changes: Changes) -> tuple[
     return writes, problems
 
 
+SCOPE = (*TODAY, DECISION_LOGS)
+REPLAY_INDEX = "records-replay-index"  # a per-worktree file under the git directory, removed after each replay
+
+
+def branch_diff(git: Git, base: str, branch: str) -> tuple[dict[str, str], dict[str, str]]:
+    """The four old files before and after the branch's own commits.
+
+    Before the branch merges a migrated ``main``, the base holds today's files, so it is the base's files against the
+    branch's. Once the base holds the migration, its old files are generated, so the branch's own non-merge commits
+    (those ``origin/main`` lacks) are replayed onto the old files at the last base before the migration (C SF-5)."""
+    if not _migrated(git.files_at(base, (LESSONS_FILE,))):
+        return old_files(git.files_at(base, SCOPE)), old_files(git.files_at(branch, SCOPE))
+    first = git.run("log", "--format=%H", "--diff-filter=A", "origin/main", "--", f"{BY_NAME['lessons'].root}{HEADER}")
+    migration = first.split()[-1]
+    old_base = git.merge_base(f"{migration}^", branch)
+    own = git.run("rev-list", "--reverse", "--no-merges", branch, "--not", "origin/main", old_base).split()
+    return old_files(git.files_at(old_base, SCOPE)), old_files(git.files_at(_replayed(git, old_base, own), SCOPE))
+
+
+def _migrated(files: Mapping[str, str]) -> bool:
+    return files.get(LESSONS_FILE, "").startswith(MARKER)
+
+
+def _replayed(git: Git, onto: str, commits: list[str]) -> str:
+    """The tree of ``onto`` with each commit's change to the old files applied in order, built in a temporary index;
+    a commit whose change doesn't apply to today's files (an edit of a generated file, say) is refused by name."""
+    index = git.run("rev-parse", "--git-path", REPLAY_INDEX).strip()
+    scratch = Git(git.root, {**git.env, "GIT_INDEX_FILE": str(git.root / index)})
+    try:
+        scratch.run("read-tree", onto)
+        for commit in commits:
+            patch = git.run("diff-tree", "-p", "--binary", "--no-renames", "--root", commit, "--", *SCOPE)
+            if patch.strip() and not scratch.ok_with(patch, "apply", "--cached", "-"):
+                subject = git.run("log", "-1", "--format=%h %s", commit).strip()
+                raise MigrationError(f"commit {subject} edits the old files in a way today's form can't take")
+        return scratch.run("write-tree").strip()
+    finally:
+        (git.root / index).unlink(missing_ok=True)
+
+
 def migrate_branch(git: Git, branch: str, hand_path: Path) -> int:
     """Move ``branch``'s committed edits of the old files into records, written into its worktree ``git.root``.
 
@@ -223,12 +258,11 @@ def migrate_branch(git: Git, branch: str, hand_path: Path) -> int:
         print(f"records migrate-branch: {why}", file=sys.stderr)
         return 1
     base = git.fetch_base()
-    scope = (*TODAY, DECISION_LOGS)
     main_files = git.files_at("origin/main", ROOTS)
     when = git.run("log", "-1", "--format=%cs", branch).strip()
     try:
-        hand = _hand(hand_path)
-        before, after = old_files(git.files_at(base, scope)), old_files(git.files_at(branch, scope))
+        hand = load_hand(hand_path)
+        before, after = branch_diff(git, base, branch)
         changes = map_changes(before, after, main=load_records(main_files)[0], hand=hand, when=when, branch=branch)
         changes.refused += changed_heads(before, after, hand)
     except (MigrationError, ValueError) as exc:
@@ -243,4 +277,16 @@ def migrate_branch(git: Git, branch: str, hand_path: Path) -> int:
     for line in [*(f"wrote {p}" for p in sorted(changes.writes)), *problems]:
         print(f"records migrate-branch: {line}")
     print("records migrate-branch: review the records (a new one may not hold unknown), then commit them")
+    if not _migrated(git.files_at(base, (LESSONS_FILE,))):
+        print(MERGE_NEXT)
     return 1 if problems else 0
+
+
+# Delta D3: before the branch merges main, its commit adds main's records too, so the merge that follows conflicts
+# (add/add) on records the branch changed and on any main changed since this run. Main's side is right for all but
+# the records this run wrote.
+MERGE_NEXT = (
+    "records migrate-branch: next, merge origin/main: for a conflicted record this run didn't write, take main's side "
+    "(git checkout --theirs <path>), for one it wrote, keep yours; then run records.py index. Or merge first, taking "
+    "main's side of the four old files, and run migrate-branch after: it replays the branch's own commits"
+)

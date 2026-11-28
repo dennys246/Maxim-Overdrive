@@ -4,16 +4,12 @@ Parallel sessions add decisions and lessons on their own branches, and the owner
 can take the same next number and both pass their own gate. This check catches the collision on the first gate that
 sees both, with a message that says who renumbers.
 
-**Decisions.** Every table row in ``docs/design/decisions/*.md`` whose first cell is a single id is a record:
-``O57``, ``D34``, ``T1``, ``TP1``, ``OA3``, ``O7a``, ``PH2-S2``. Backticks and bold around the id are ignored, and a
-trailing qualifier is allowed (``D12, provisional``, ``O58 (provisional)``), so a decorated cell can't dodge the
-check. A family is an id **prefix across every decision log**. ``D`` is used by two designs (``sem_stimuli`` D1-D15
-and ``world_model`` D20 onward), and their numbers don't overlap today; holding the prefix unique keeps a bare
-citation like "D3" unambiguous. An id may appear in two logs only when the decision is cross-listed: each row's status
-cell names the other log as ``also in `decisions/<log>.md```. Anything else is a collision. First cells that aren't a
-single id are not records and are skipped: ranges and lists that restate other rows (en-dash ranges such as
-``D26``-to-``D28`` or ``RT1``-to-``4``, and lists such as ``O23, O24, O31``) and unnumbered rulings (``ruled 1``,
-``the split``, ``—``).
+**Decisions and lessons** are records, one file each (``docs/design/decisions/<log>/``, ``docs/lessons/``;
+``docs/design/records_layout.md`` §3): two records with one id in a family fail, naming both and who renumbers. A
+decision family is an id **prefix across every log**. ``D`` is used by two designs (``sem_stimuli`` D1-D15 and
+``world_model`` D20 onward); holding the prefix unique keeps a bare citation like "D3" unambiguous. A cross-listed
+decision is one record with ``also_in``; a decision whose id is a slug (a restating or id-less row) is unique within
+its log's directory, which its path already holds.
 
 **Phase 3 items.** Every table row of ``docs/roadmap.md`` whose first cell is an ``OD-<letters><n>`` id
 (``OD-I13``) is an item, and each id is defined once.
@@ -23,13 +19,13 @@ use the same shapes, so a bare ``D36`` can't be told apart from one of ours. A r
 to move, and a green check doesn't say the renumber is complete: a missed citation still resolves to the other
 branch's record.
 
-**Lessons.** Headings ``### N.`` in ``docs/lessons_maxim_in_games.md`` must be unique. A citation of a lesson number
-with no heading fails. The spellings read: ``lesson N``, ``Lesson N``, ``lessons N and N``, ``lessons N, N and N``,
-en-dash ranges ``lessons N``-to-``N`` and ``lessons N to N`` (both ends), ``lesson §N``, and the file name followed
-by ``§N``, ``N``, ``::N`` or ``§N, §N``. A four-digit number after a separator ends the list, so
-``lesson 24, 2026-11-20`` cites lesson 24 only. They are read in ``docs/**/*.md`` and in the ``reason=`` strings of
-``tests/*.py``. Files listed in any ``freeze.sha256`` are skipped: they can never be edited, so a renumber must leave
-them alone. Without the lessons file, any citation is a finding: a moved or renamed file must not turn the check off.
+**Lesson citations.** A citation of a lesson number no record holds fails. The spellings read: ``lesson N``,
+``Lesson N``, ``lessons N and N``, ``lessons N, N and N``, en-dash ranges ``lessons N``-to-``N`` and ``lessons N to N``
+(both ends), ``lesson §N``, and the file name followed by ``§N``, ``N``, ``::N`` or ``§N, §N``. A four-digit number
+after a separator ends the list, so ``lesson 24, 2026-11-20`` cites lesson 24 only. They are read in ``docs/**/*.md``
+and in the ``reason=`` strings of ``tests/*.py``. Files listed in any ``freeze.sha256`` are skipped: they can never be
+edited, so a renumber must leave them alone. With no lesson records, every citation is a finding: a moved directory
+must not turn the check off.
 
 The backlog's B-ids are not checked here: ``lint_guards`` already refuses a backlog row defined twice, and one rule
 has one owner.
@@ -45,48 +41,16 @@ from pathlib import PurePosixPath
 
 from records import Record, family_of, id_key, load_records
 
-DECISIONS = "docs/design/decisions/"
-LESSONS = "docs/lessons_maxim_in_games.md"
 ROADMAP = "docs/roadmap.md"
-_ID_CELL = re.compile(r"^((?:[A-Z]+\d*-)?[A-Z]+)(\d+)([a-z]?)(?:,\s*[a-z][a-z -]*|\s+\([a-z][a-z -]*\))?$")
 _DECORATION = re.compile(r"[`*]")
 _ROADMAP_ID = re.compile(r"^(OD-[A-Z]+\d+[a-z]?)$")
 _ROW = re.compile(r"^\|\s*([^|]+?)\s*\|")
-_ALSO_IN = re.compile(r"also in `decisions/([a-z_]+\.md)`")
-_HEADING = re.compile(r"^### (\d+)\.", re.M)
 _GAP = r"(?:[ \t]+|[ \t]*\n[ \t]*)"  # whitespace that never crosses a blank line
 _SEP_GAP = r"[ \t]*(?:\n[ \t]*)?"  # the same, but possibly none, after a list separator (an en-dash range)
 CITATION = re.compile(
     rf"\b[Ll]essons?{_GAP}(?:§[ \t]*)?(\d+(?:[ \t]*(?:,|and|\u2013|-|to){_SEP_GAP}(?!\d{{4}})(?:§[ \t]*)?\d+)*)"
     rf"|lessons_maxim_in_games\.md`?(?:::|[ \t]*§?[ \t]*)(\d+(?:[ \t]*(?:,|and|\u2013){_SEP_GAP}§[ \t]*\d+)*)"
 )
-
-
-def _decision_rows(files: dict[str, str]) -> dict[str, list[tuple[str, int, str]]]:
-    """Each record id with where it is defined: (log, line, status cell)."""
-    rows: dict[str, list[tuple[str, int, str]]] = defaultdict(list)
-    for rel in sorted(files):
-        if not (rel.startswith(DECISIONS) and rel.endswith(".md")):
-            continue
-        for number, line in enumerate(files[rel].splitlines(), start=1):
-            m = _ROW.match(line)
-            if m is None:
-                continue
-            cell = _ID_CELL.match(_DECORATION.sub("", m.group(1)).strip())
-            if cell is None:
-                continue
-            ident = f"{cell.group(1)}{cell.group(2)}{cell.group(3)}"
-            status = line.rstrip().rstrip("|").rsplit("|", 1)[-1]
-            rows[ident].append((PurePosixPath(rel).name, number, status))
-    return rows
-
-
-def _cross_listed(defs: list[tuple[str, int, str]]) -> bool:
-    """Two definitions in two logs, each naming the other as ``also in``."""
-    if len(defs) != 2 or defs[0][0] == defs[1][0]:
-        return False
-    (log_a, _, status_a), (log_b, _, status_b) = defs
-    return log_b in _ALSO_IN.findall(status_a) and log_a in _ALSO_IN.findall(status_b)
 
 
 def family_records(files: dict[str, str], family: str) -> list[Record]:
@@ -113,21 +77,7 @@ def duplicate_records(records: list[Record], family: str) -> list[str]:
 
 
 def check_decisions(files: dict[str, str]) -> list[str]:
-    records = family_records(files, "decisions")
-    if records:
-        return duplicate_records(records, "decisions")
-    # TEMPORARY(phase1/records-build): the decision logs are hand-written tables until R3's migration commit
-    # makes them generated; R3 removes this table reading, and the records hold every id from then on.
-    problems = []
-    for ident, defs in sorted(_decision_rows(files).items()):
-        if len(defs) > 1 and not _cross_listed(defs):
-            where = ", ".join(f"{DECISIONS}{log}:{line}" for log, line, _ in defs)
-            problems.append(
-                f"decision id {ident} is defined {len(defs)} times ({where}): two branches took the same id; the one "
-                "merged second renumbers its own decision and its own citations, or a cross-listed decision says "
-                "'also in `decisions/<log>.md`' in both rows"
-            )
-    return problems
+    return duplicate_records(family_records(files, "decisions"), "decisions")
 
 
 def check_roadmap_ids(files: dict[str, str]) -> list[str]:
@@ -202,22 +152,7 @@ def _citations(files: dict[str, str]) -> list[tuple[int, str, int]]:
 
 def check_lessons(files: dict[str, str]) -> list[str]:
     records = family_records(files, "lessons")
-    if records:
-        return duplicate_records(records, "lessons") + _unresolved(files, {int(r.id) for r in records})
-    # TEMPORARY(phase1/records-build): the lessons file is hand-written until R3's migration commit makes it generated
-    # from docs/lessons/; R3 removes this heading reading.
-    if LESSONS not in files:
-        cited = _citations(files)
-        if not cited:
-            return []  # a tree with no lessons and no citation of one (a fixture) has nothing to hold
-        n, rel, line = cited[0]
-        return [f"{LESSONS} is missing, but {len(cited)} citation(s) cite it, first {rel}:{line} (lesson {n})"]
-    headings = [int(n) for n in _HEADING.findall(files[LESSONS])]
-    problems = [
-        f"{LESSONS}: two branches took lesson {n}: the one merged second renumbers its own lesson and its own citations"
-        for n in sorted({n for n in headings if headings.count(n) > 1})
-    ]
-    return problems + _unresolved(files, set(headings))
+    return duplicate_records(records, "lessons") + _unresolved(files, {int(r.id) for r in records})
 
 
 def _unresolved(files: dict[str, str], known: set[int]) -> list[str]:

@@ -11,19 +11,19 @@ Step 4 builds it.
 
 ## 1. The problem, measured
 
-On 2026-11-22 alone, parallel branches lost time to collisions in shared records four ways:
-- **Lessons.** Two branches each added lessons 32 and 33. At the merge one branch's pair became 35 and 36, and every
-  citation in its files was renumbered by hand.
-- **Decisions.** Two branches appended rows after the same row of `docs/design/decisions/world_model.md`, one D31–D35
-  and the other D36–D37, giving a merge conflict resolved by hand.
+On 2026-11-22, parallel branches collided in shared records four ways:
+- **Lessons.** Two branches each added lessons 32 and 33; one pair became 35 and 36, its citations renumbered by
+  hand.
+- **Decisions.** Two branches appended D31–D35 and D36–D37 after the same row of `world_model`'s log, a conflict
+  resolved by hand.
 - **The decision index.** `docs/plans/foundations_plan.md` lists every decision id, sits at its 2,500-word budget,
   and `scripts/check_plan.py` requires every id there. Its §4 table is about 1,083 of those words. About five times in
   one day a branch cut someone else's wording to fit its own ids.
-- **Known gaps** are one bullet list in one file, the same pattern on a smaller scale.
+- **Known gaps** are one bullet list in one file, the same pattern.
 
-Since then, `scripts/lint_ids.py` (#55) detects a duplicated decision, lesson or `OD-` id on the first gate that
-sees both, and steps take reserved id blocks (O79, O81). That catches a duplicate, but not before both PRs merge:
-`main` is unprotected and a PR's checks don't rerun when `main` moves (round 1, C1).
+Since then, `scripts/lint_ids.py` (#55) catches a duplicated id on the first gate that sees both, and steps take
+reserved id blocks (O79, O81), but not before both PRs merge: `main` is unprotected and a PR's checks don't rerun when
+`main` moves (round 1, C1).
 
 **What this design fixes, and what it doesn't** (RL9). Records stop sharing a file, so editing two records never
 conflicts. Additions to one family still conflict, in that family's generated index, and that is deliberate: the
@@ -51,7 +51,7 @@ Out of scope:
 Each record is one Markdown file, in a directory per family:
 - lessons: `docs/lessons/<n>-<slug>.md`;
 - decisions: `docs/design/decisions/<design>/<id>-<slug>.md`, where `<design>` is the log that holds it today, or, for
-  a cross-listed decision, the first of its logs by name; a decision whose id is a slug (§5) is `<slug>.md`;
+  a cross-listed decision, the log that made the ruling, whose row restates no other (RL15); a slug id is `<slug>.md`;
 - Known gaps: `docs/known_gaps/<slug>.md`;
 - backlog rows: `docs/standards_backlog/<id>-<slug>.md`.
 
@@ -95,20 +95,21 @@ The body holds the lesson's text, with its *Evidence* and *Consequence*. The bod
 lesson 29's stays visible where the lesson is read.
 
 **Decisions:**
-- `who` and `owner_section`, as the log's columns today.
+- `who`, as the log's column; `owner_section`, each log's own cell with the document it was written against,
+  `{log, path, cell}` (RL16).
 - `supersedes`, `amends`, `confirms`, `corrects`: lists of decision ids, held by the later ruling.
 - `amended_by_external`: rulings outside the decision records that amended this one (today's "amended by
   docs-contracts ruling 41"). Each is a repository path and the ruling's first cell in that file's table
   (`{path: docs/design/reviews/docs_contracts/rulings.md, ruling: "41"}`), which must exist. Only the migration
   writes it. A ruling made after it is a decision record.
-- `qualifier`: optional, a ruling's standing written beside its id today (`provisional` for D12, `re-ruled` for
-  PH2-S2).
+- `qualifier`: optional, how a ruling was made (`provisional` for D12, `re-ruled` for PH2-S2), rendered "ruled
+  provisional": a historical label, never its current standing (RL18).
 - `also_in`: the other logs that list it (a cross-listed decision, today's "also in").
 - `restates`: for a row that restates others (today's `D26–D28`, `RT1–4`), what it restates. Each entry is a decision
   id, or a repository path with an optional section (`docs/design/world_model.md §0`, `CLAUDE.md`).
 
-The body is the ruling's text. The title is the ruling's bold lead sentence; a row without one is given a title by
-hand in the migration commit, listed there. A decision's status (live, superseded, amended, confirmed, corrected,
+The body is the ruling's text. The title is the ruling's bold lead sentence; a row without one, or whose lead only
+repeats its id, is given a title by hand, listed in the migration commit. A decision's status (live, superseded, amended, confirmed, corrected,
 restates) is **derived** from these fields across every record, never stored. So a new ruling changes an old one's
 status without editing it.
 
@@ -207,12 +208,11 @@ because Maxim's decision ids and frozen pre-registrations share their shapes. Ba
 ## 6. Generated indexes
 
 `scripts/records.py index` writes every generated file from the records and the family's `_header.md`. Each begins
-with one marker line saying it is generated and naming the command, and is committed. Generation is deterministic:
+with one marker line naming the command and sealed with its body's SHA-256 (RL19), and is committed. Generation is deterministic:
 fixed order, no dates, SHAs, clock or locale beyond the records' own fields. The check (§7) regenerates and compares
 bytes, as `tests/test_fields.py` does for `docs/generated/fields.md`. A conflict in a generated file is resolved by
-regenerating it, never by hand, and regeneration never discards text. If a generated file holds an entry that no
-record holds (a late branch's hand edit merged cleanly), `index` refuses, names the entry and names `migrate-branch`
-(§8).
+regenerating it, never by hand, and regeneration never discards text: a body that no longer matches its seal, or a
+line no side of a merge generates, is a hand edit, and `index` refuses, names it and names `migrate-branch` (§8).
 
 The forms below are §6's forms, the ones R3's presentation commit switches to. Until that commit, the generator writes
 today's form, from the records and their `legacy` fields (RL11, §8).
@@ -285,9 +285,10 @@ change this design needs.
    dropped there by name, as "One owner per contract" asks.
 
 **`scripts/records.py migrate-branch <branch>`** is for a branch that edited the old files after the migration
-landed. It runs in a detached worktree of a freshly fetched `origin/main` and writes its result into the branch's
-worktree. It reads the branch's own commits' diff to the four old files against the base (§5). So it works before the
-branch merges `main`, and after a merge that went through cleanly. It:
+landed. It runs from a checkout of a freshly fetched `origin/main` and writes into the branch's worktree. It reads the
+branch's own commits' diff to the four old files against the base (§5); once the base holds the migration, it replays
+those commits onto the old files at the last base before it. So it works before the branch merges `main` and after.
+Both read the hand file, `scripts/records_hand.yaml` (RL17). It:
 - writes each added row, lesson or gap as a new record;
 - maps each edit of an existing entry onto a change §4 allows (a lesson body with an `amended` entry, a backlog status,
   a gap's body), or refuses it by name;
@@ -357,5 +358,4 @@ because these are formats other tooling reads and ids that concurrent branches a
 
 ## 10. Owner questions
 
-Ruled at step 1a, 2026-11-24, as RL1–RL5 (`docs/design/decisions/records_layout.md`). The two added questions, three
-contract choices from round 1 and three from the delta round and one from its status check are RL6–RL14. None is open.
+All ruled, as RL1–RL19 (`docs/design/decisions/records_layout.md`). None is open.

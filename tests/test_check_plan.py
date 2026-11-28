@@ -71,16 +71,6 @@ def test_a_complete_plan_passes(repo: Path, capsys: pytest.CaptureFixture[str]) 
 @pytest.mark.parametrize(
     ("drop", "complaint"),
     [
-        ("O1, ", "O1 is in the sources"),
-        ("O3, ", "O3 is in the sources"),
-        ("O12, ", "O12 is in the sources"),
-        ("D21, ", "D21 is in the sources"),
-        ("T3, ", "T3 is in the sources"),
-        ("T8 and", "T8 is in the sources"),
-        ("O11a, ", "O11a is in the sources"),
-        ("D20, ", "D20 is in the sources"),
-        ("T1, ", "T1 is in the sources"),
-        ("T2, ", "T2 is in the sources"),
         ("### Open: tile §9\n1. Tick.\n", "tile §9 question 1"),
         ("### Open: client §10\n1. Renderer.\n", "client §10 question 1"),
         (" and OD-A1", "OD-A1 is in the sources"),
@@ -119,6 +109,13 @@ def test_a_plan_over_its_word_budget_fails(repo: Path) -> None:
     plan = repo / check.PLAN
     plan.write_text(plan.read_text() + " word" * check.WORD_BUDGET)
     assert any("its budget is 2500" in f for f in check.findings(repo))
+
+
+def test_a_decision_id_is_no_longer_required(repo: Path) -> None:
+    """Records_layout §7: the generated decisions index holds every decision id, so the plan needn't."""
+    plan = repo / check.PLAN
+    plan.write_text(plan.read_text().replace("O1, ", "", 1))
+    assert check.findings(repo) == []
 
 
 def test_a_section_ends_at_the_next_heading_of_its_level() -> None:
