@@ -842,3 +842,20 @@ def test_a_reply_that_crashes_the_json_parser_is_a_parse_failure(monkeypatch: py
     monkeypatch.setattr(json, "loads", deep)
     monkeypatch.setattr(json.JSONDecoder, "raw_decode", deep)
     assert protocol.parse_reply('{"primitives": [[[[]]]]}', arm) is None
+
+
+def test_box_faults_counts_inverted_zero_and_size_for_corner_axes() -> None:
+    import posthoc  # noqa: PLC0415 - posthoc imports score, already loaded above
+
+    box = lambda lo, hi: {"kind": "box", "min_cm": lo, "max_cm": hi, "material": "wood"}  # noqa: E731
+    spec = {
+        "primitives": [
+            box([0, 0, 40], [40, 40, 8]),  # z inverted, max at most half of min
+            box([0, 0, 10], [5, 5, 9]),  # z inverted, max above half of min
+            box([0, 0, 20], [5, 5, 10]),  # z inverted, max exactly half of min: counted
+            box([0, 0, 0], [0, 4, 4]),  # x zero extent
+            {"kind": "cylinder", "material": "wood"},  # not a box: ignored
+        ]
+    }
+    assert posthoc.box_faults(spec) == ({"max below min", "zero extent"}, 3, 2)
+    assert posthoc.box_faults({"primitives": [box([0, 0, 0], [1, 1, 1])]}) == (set(), 0, 0)

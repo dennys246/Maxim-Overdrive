@@ -389,7 +389,7 @@ def decision(samples: list[Sample], draws: labelling.Draws, labels: Labels) -> d
     def good(model: str, prompts: Sequence[str]) -> dict[str, list[float]]:
         return {
             p: [
-                float(_is_good(index[(model, "A3", p, seed)], labels.label.get((model, "A3", p, seed))))
+                float(is_good(index[(model, "A3", p, seed)], labels.label.get((model, "A3", p, seed))))
                 for seed in labelling.PAIRED_SEEDS
             ]
             for p in prompts
@@ -419,7 +419,7 @@ def decision(samples: list[Sample], draws: labelling.Draws, labels: Labels) -> d
     }
 
 
-def _is_good(s: Sample | None, label: str | None) -> bool:
+def is_good(s: Sample | None, label: str | None) -> bool:
     """Plan §5's composite: passes M1, is not degenerate, and the owner labelled it "yes"."""
     return s is not None and s.verdict.m1_pass and not any(s.degenerate.values()) and label == "yes"
 
@@ -497,7 +497,7 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
         result["decision"] = decision(samples, draws, labels)
         result.update(m6_m8_labels(samples, labels))
         index = {s.key: s for s in samples}
-        good = {k: _is_good(index.get(k), v) for k, v in labels.label.items()}
+        good = {k: is_good(index.get(k), v) for k, v in labels.label.items()}
     result["m9"] = m9(samples, good)
     return result
 
