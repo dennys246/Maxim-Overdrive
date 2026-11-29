@@ -1,11 +1,11 @@
-# Spec generator spike, stage 1: results (scored 2026-11-28; §6 waits on the owner's labels)
+# Spec generator spike, stage 1: results (scored 2026-11-28; labelled and decided 2026-11-29)
 
 The plan is `plan.md`, frozen on 2026-11-22, with its readings in `../../../../spikes/specgen/errata.md`. Every metric
-here was defined there before any measurement; "Post-hoc" was not. **§6 is not decided:** it needs the owner's 218
-blind labels (§5, M6). The paired set's counts and the analysis of how much §6 turns on R-A3's labels are held out of
-the tree until the labels are committed, so they can't steer blind labelling (owner, 2026-11-28; delta review AW SF-C).
-The owner labels having heard that analysis in the session on 2026-11-28, before this hold; the labels carry that
-exposure.
+here was defined there before any measurement, except M6's instrument ("What ran"); "Post-hoc" was not. **§6 decides rule 3, neither** ("§6, decided"): on
+the owner's 218 blind labels (§5, M6), committed on 2026-11-29, neither model's good-spec rate comes near P = 0.8. The
+paired set's counts and the slack analysis were held out of the tree until the labels were in (owner, 2026-11-28; delta
+review AW SF-C). The owner labelled having heard that analysis in the session on 2026-11-28, before the hold; the labels
+carry that exposure.
 
 ## What ran
 
@@ -21,9 +21,9 @@ exposure.
   golden, and a Known gap's numbers belong to the engine that has the gap. What ties that engine to generation's:
   - **M1:** every verdict is re-derived from each sample's last attempt, and **0 of 12,800** (9,600 dev, 3,200
     held-out) disagree with the class recorded on `397e8db`. The per-code breakdown also matches in every cell
-    (the Executor review, `docs/design/reviews/specgen_spike/results_executor.md` once committed; `score.py` compares
+    (the Executor review, `docs/design/reviews/specgen_spike/results_executor.md`; `score.py` compares
     class only).
-  - **M3:** the Determinism review (`…/results_determinism.md`, likewise) reran M3 on `397e8db`'s `src` and `data`
+  - **M3:** the Determinism review (`…/results_determinism.md`) reran M3 on `397e8db`'s `src` and `data`
     and got the committed M3 exactly, on both splits.
   - **M5:** its engine check matched `../../../../spikes/specgen/m5_golden_c6d4f10.json` before any burn.
     `c6d4f10:src` is generation's tree (`970001b`), so the golden was recorded on generation's engine. Its six specs
@@ -31,6 +31,15 @@ exposure.
   - **M2 and M4** were not rerun on `397e8db`. They read `place`'s output, which M1's and M3's agreement exercises,
     but that is not a check of them.
   The commands and each output's SHA-256 are under "Reproduce".
+- **Labelling departs from plan §5 M6's instrument** (owner, 2026-11-28). §5 fixes three orthographic views and one
+  isometric view; the sheet's SVG renders paint the isometric view's parts in centroid order, so 135 of 218 showed
+  pixels of the wrong part (found by the owner). The owner had labelled a few items on the SVGs; those labels were
+  discarded, and all 218 were labelled from the start on a 3D page instead. It draws the same authored primitives,
+  coloured by `color_rgb`, in front, back, top, angled and x-ray views with free rotation, so it shows more than §5's
+  four views. It was checked against a CPU ray cast on all 218 (worst per-part miss 0.21%). The ruling: finish all 218
+  on it under the frozen rubric, and redesign the labelling instrument as a new pre-registered round. The page, its
+  tools and why are in `../../../../spikes/specgen/labelling/` (its README); the SVGs stay out of the tree. As §5's M6
+  intends, the page shows exact shapes, not cells, so a wall that vanishes at 0.1 m (M3) was judged as present.
 - **One code change to scoring:** `score.py`'s composite is renamed from `_is_good` to `is_good` so that `posthoc.py`
   can call it rather than restate it. No number moves.
 
@@ -110,8 +119,8 @@ carry these numbers (`docs/known_gaps/`).
   S-A2 is the least diverse cell (3.3 distinct).
 - **M8, impossible prompts accepted (dev, 23 prompts):** S-A3 0.70 [0.58, 0.80], R-A3 0.85 [0.76, 0.92]. By the
   limit each prompt breaks, R-A3 and S-A3 are: extent 0.88 and 0.66, mass 0.77 and 0.84, primitive count 0.92 and
-  0.58. A0 accepts 0.11 in both models. Whether an accepted spec is the closest object that fits needs M8's labels: 12 of
-  its 20 S-A3 items pass M1 and are rendered (E11).
+  0.58. A0 accepts 0.11 in both models. **Closest fit** (12 of its 20 S-A3 items pass M1 and were labelled, E11):
+  3 yes, 7 partly, 2 no, a rate of 0.25 [0.00, 0.55] over 8 prompts.
 
   Under A1–A3 the grammar bounds a box at 300 cm, so extent acceptance partly measures the grammar (§5).
 - **M9, cost on the mini (dev):**
@@ -122,23 +131,72 @@ carry these numbers (`docs/known_gaps/`).
   | R-A3 | 2,830 | 66.0 | 3,019 | 70.5 | 22.0 h |
 
   S-A3 spends more tokens per sample than R-A3, because it retries more: 599 of S's 1,200 samples used all 4 attempts,
-  against 119 of R's. Per good spec (E8) waits on the labels.
+  against 119 of R's. **Per good spec** (E8), over every sample drawn for the paired set, failures included: S-A3
+  84,379 tokens and 258.0 s (7 good), R-A3 12,754 tokens and 278.3 s (20 good). A good spec from R costs about a
+  seventh of S's tokens and about the same wall time. The trend set gives S-A0 13,524 tokens and 131.1 s and S-A1
+  12,472 and 104.4 s, one good spec each; S-A2 has none. A first scoring counted only the labelled samples, which
+  leaves out every sample failing M1, and added M8's three "closest fit" yeses to S-A3; review caught it, and
+  `score.py::good_on_labelling_sets` now gives M9 every drawn paired and trend sample and leaves M8 out.
 
-## Where §6 stands
+## M6, semantic fit
 
-§6 decides on the paired set: 30 prompts × 4 samples × S-A3 and R-A3, with §5's composite for a good spec. There are 120
-paired samples per model; their M1 and degeneracy counts land with the labels.
+The owner labelled all 218 renders, one per labelling item that passes M1 (E11), blind to model and arm: 34 yes, 139
+partly, 45 no. The labels, sheet and key are `../../../../spikes/specgen/labelling/`; 156 labels carry a note.
+"Yes" rates, prompt-clustered:
 
-The labelling sheet holds 218 renders, one per labelling item that passes M1 (E11). It stays outside the tree until
-the labels are in, so its key isn't in the reader's view. Labels are committed as their own file (§7), and then
-`score.py --labels` decides §6.
+| Set | n | yes / partly / no | "Yes" rate |
+|---|---|---|---|
+| Paired, S-A3, plain prompts | 65 | 7 / 41 / 17 | 0.11 [0.03, 0.21] |
+| Paired, R-A3, plain prompts | 113 | 21 / 76 / 16 | 0.19 [0.09, 0.29] |
+| Paired, `hard: shape` (S, R) | 2, 3 | S 0 / 0 / 2, R 0 / 3 / 0 | 0 |
+| Trend, S-A0, A1, A2 | 8, 9, 6 | 2 / 3 / 3, 1 / 4 / 4, 0 / 5 / 1 | 0.25, 0.11, 0.00 |
+
+"Partly" is the commonest label in both paired sets. The trend sets are descriptive only (§5).
+
+## §6, decided
+
+§6 decides on the paired set: 30 prompts × 4 samples × S-A3 and R-A3, with §5's composite for a good spec.
+
+| | Pass M1 | Not degenerate | Labelled yes, so good | Rate |
+|---|---|---|---|---|
+| S-A3 (L) | 67 of 120 | 63 | 7 | 0.058 [0.008, 0.125] |
+| R-A3 (H) | 116 of 120 | 106 | 20 | 0.167 [0.083, 0.267] |
+
+Δ = H − L is 0.108 [0.025, 0.200], paired over prompts. Neither L's nor H's lower bound is near P = 0.8 (both are
+under 0.09), so rules 1 and 2 fail and **rule 3, neither, holds: this data doesn't justify training, and the owner decides
+the next step** (§6). Without `template` prompts (13 prompts, diagnostic only): L 0.10 [0.00, 0.23], H 0.23 [0.08,
+0.40]. One R-A3 sample labelled yes is degenerate, so it isn't good.
+
+**Which failure classes dominate** (§6 asks). Of S-A3's 113 samples that aren't good, 53 fail M1, 4 are degenerate and
+56 are labelled partly (39) or no (17). Of R-A3's 100, 4 fail M1, 10 are degenerate and 86 are labelled partly (71) or
+no (15). For S the world's checks and the owner's judgement fail about equally; **for R almost every miss is semantic:
+the world accepts the object, and the owner judges it only partly the object asked for, or not at all.** The notes say why case by case; they
+are not tallied here, because no category scheme was pre-registered.
+
+The labels carry the owner's exposure to the slack analysis (header). That analysis said rule 2 needed nearly every
+R-A3 render labelled yes (Post-hoc 1: even all 106 give H's lower bound 0.808, against P = 0.8). The labels gave 20
+of 106, and H's lower bound is 0.083.
 
 ## Post-hoc (not pre-registered; decides nothing)
 
-`../../../../spikes/specgen/posthoc.py` computes its analyses from the run records alone. The `boxes` output is
-`scores/posthoc_boxes.json`; the `slack` output (§6's bounds and how they move with R-A3's labels) lands with the labels.
+`../../../../spikes/specgen/posthoc.py` computes both analyses from the run records alone, and their outputs are in
+`scores/posthoc_*.json`. Both were computed before the labels.
 
-1. **What S's `out_of_range` is.** It reads the codes generation recorded; the Executor review's recount found the same
+1. **§6's bounds, and rule 2's slack.** With every paired sample labelled "yes" (§6's best case, `best_case`):
+   - **L is 0.525 [0.417, 0.633].** L's lower bound can only fall as labels drop from "yes", so **rule 1 can't hold**,
+     whatever the labels.
+   - **H is 0.883 [0.808, 0.942] and Δ 0.358 [0.233, 0.475]:** rule 2, by 0.008 on H's lower bound, one sample in 120.
+
+   Then k of R-A3's 106 good-if-yes samples are relabelled "no". S's labels can't change rule 2, because lowering L
+   only widens Δ. Rule 2 still holds in:
+   - **k = 1:** 101 of 106 choices, exact;
+   - **k = 2:** 368 of 5,565 choices (0.066), exact;
+   - **k = 3 to 6:** 0 of 200 random draws each, with one generator per k.
+
+   So rule 2 survives one non-"yes" label among R-A3's paired renders unless it falls on one of five samples, and two in
+   6.6% of choices. The plan's power note expected a Δ under about 0.25 to fall to rule 3. Δ's best case (0.358) is larger; what leaves
+   no room is P, since H's best case is only 0.08 above it.
+2. **What S's `out_of_range` is.** It reads the codes generation recorded; the Executor review's recount found the same
    per-code breakdown on the scoring engine. All 487 of S-A3's final `out_of_range` replies on dev contain a box fault:
    - 219 have a box of zero extent on some axis;
    - 165 have a box whose `max_cm` is below its `min_cm`;
@@ -172,26 +230,31 @@ python spikes/specgen/score.py --split heldout --runs spikes/specgen/runs/*-held
     --out docs/design/research/specgen_spike/scores/heldout_full.json      # sha256 1b5423e8…f3cb5da0a
 cd spikes/specgen
 python posthoc.py boxes --runs runs > ../../docs/design/research/specgen_spike/scores/posthoc_boxes.json  # 9776c668…265077
+python posthoc.py slack --runs runs > ../../docs/design/research/specgen_spike/scores/posthoc_slack.json  # 40394ed6…37a5e2, ~12 min
+cd ../..
+python spikes/specgen/score.py --split dev --runs spikes/specgen/runs/*-dev.jsonl --m3 --m5 \
+    --labelling-dir spikes/specgen/labelling --labels spikes/specgen/labelling/labels.jsonl \
+    --out docs/design/research/specgen_spike/scores/dev_labelled.json      # sha256 a3de1dc7…f43644
 ```
+
+`--check` printed `a3de1dc7…f43644` twice for the labelled score, and `posthoc.py slack` reran to `40394ed6…37a5e2`,
+both on 2026-11-29. The labelling page rebuilds to sha256 `579afac8…2cc198` (`../../../../spikes/specgen/labelling/README.md`).
+
+The labelled score ran on main `dbdb405` (`src` tree `744ee08`), on 2026-11-29, on the owner's main Mac. Beside
+`dev_full.json` it adds `decision`, `m6`, `m8_closest_fit` and M9's per-good-spec rows; every other value is equal but
+M5's recorded `src` tree, and M5's golden check passed on that tree.
 
 Don't run `score.py --labelling-dir <dir>` except to make the sheet: it writes a sheet and its blind key into
 `<dir>`, which stay out of the tree, and out of the owner's sight, until the labels are in.
 
 ## What this is, and isn't
 
-- It is stage 1's M1–M5 and M7–M9 on both splits, complete, and reproducible from the committed records on one
-  machine ("Reproduce").
-- It isn't §6's decision, M6, M8's closest-fit rate, or M9 per good spec: all four wait on the labels.
+- It is stage 1, complete: M1–M5 and M7–M9 on both splits, and M6, §6, M8's closest fit and M9 per good spec on the
+  owner's dev labels, reproducible from the committed records on one machine ("Reproduce").
+- It doesn't choose the next step: rule 3 leaves that to the owner.
 - It says nothing about §8's list: physical plausibility, combustion realism, hosted models, NPC use, or players.
 
 ## Owed
 
-- **After the labels,** by this branch's session: commit the labels, the sheet and its key (`spikes/specgen/labelling/`),
-  and the round-1 reviews, the fold and the delta round (`docs/design/reviews/specgen_spike/results_*.md`). Then run
-  `score.py --split dev --runs spikes/specgen/runs/*-dev.jsonl --m3 --m5 --labelling-dir spikes/specgen/labelling
-  --labels spikes/specgen/labelling/labels.jsonl --out …/scores/dev_labelled.json`, add it to Reproduce, and fill §6, M6,
-  M8's closest fit and M9 per good spec here. Restore what was held back for blinding: the paired counts in "Where §6
-  stands", the slack analysis under Post-hoc, and `scores/posthoc_slack.json` (sha256 `40394ed6…37a5e2`; `posthoc.py
-  slack --runs runs`, about 12 minutes).
-- **Done after R3** (`phase1/record-filings`): M3's and M5's numbers in the two Known gaps named above, the Phase 6
-  row's state in `docs/roadmap.md`, and lesson 49.
+- **The owner's call under rule 3** (§6), with the planning session: what, if anything, comes before stage 2. Post-hoc
+  2's candidates and the notes on the labels are its inputs.

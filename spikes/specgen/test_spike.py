@@ -770,6 +770,18 @@ def test_m9_counts_prompt_tokens_and_its_ratios() -> None:
     assert got["per_m1_pass"] == {"tokens": 60.0, "wall_s": 2.0}
 
 
+def test_m9_per_good_spec_pays_for_unlabelled_failures_and_leaves_m8_out() -> None:
+    a, b = (p["id"] for p in furniture(2))
+    samples_, _, lab = _paired({"S": {a: [TWO, HEAVY, TWO, TWO]}})
+    meta = score.prompt_meta()
+    m8 = score.from_record(record(meta[b], 0, TWO, "A3"), protocol.load_arms(), meta[b])
+    lab = score.Labels({**lab.label, m8.key: "yes"}, {**lab.sets, m8.key: "m8"})
+    good = score.good_on_labelling_sets([*samples_, m8], labelling.Draws((a,), (), (b,)), lab)
+    assert len(good) == 8 and sum(good.values()) == 3  # S's four paired seeds and R's four, absent; M8 left out
+    got = score.m9([*samples_, m8], good)["S/A3"]["per_good_spec_labelling_sets"]
+    assert got == {"tokens": 4 * 30 / 3, "wall_s": 4 * 1.0 / 3}  # the over-budget seed's cost counts; M8's doesn't
+
+
 def test_a_spec_id_ignores_names_and_nothing_else() -> None:
     a = json.loads(spec("one", box([0, 0, 0], [40, 40, 50])))
     b = json.loads(spec("two", box([0, 0, 0], [40, 40, 50])))
