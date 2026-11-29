@@ -33,6 +33,8 @@ as a hint (Maxim's rule: line numbers drift, symbols hold). Re-check against a f
 | [hybrid_1_5_line_DRAFT.md](hybrid_1_5_line_DRAFT.md) | Overdrive's contribution to Maxim's hybrid arbitration line | OD-H1 to OD-H4 | not filed; OD-H2 is cand. C2 |
 | [decisions_entry_DRAFT.md](decisions_entry_DRAFT.md) | a `DECISIONS.md` entry for Maxim's owner | none | not filed; its question answered yes (Maxim's owner, 2026-11-19) |
 | [exp64_cradle_conduct_prereg_DRAFT.md](exp64_cradle_conduct_prereg_DRAFT.md) | experiment (Exp 64) | Phase 4 exit | not filed |
+| [person_valence_DRAFT.md](person_valence_DRAFT.md) | questions to GL2c's joint review (`autonomic_layer.md` §3.4, §3.5) | OD-C15 (with OD-C16) | filed: Maxim #1807 (2026-11-25) |
+| [person_reid_DRAFT.md](person_reid_DRAFT.md) | questions to `cross_modal_perception_fabric.md` §B (emergent identity) | OD-C16 | filed: Maxim #1810 (2026-11-25) |
 | [joint_plan_DRAFT.md](joint_plan_DRAFT.md) | one dated plan across both repositories | links JP1–JP18: every draft above, line 6's asks and answers, and the probe's results | not filed; one review round and its delta, folded |
 | [decisions_entry_game_evidence_DRAFT.md](decisions_entry_game_evidence_DRAFT.md) | a `DECISIONS.md` entry for Maxim's owner, and Overdrive's matching records | JP1 | not filed; the ruling is the owner's (2026-11-26) |
 
