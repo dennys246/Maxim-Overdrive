@@ -132,9 +132,9 @@ M1, no M2 flag, no step 3 fault, labelled yes. S1 is reported apart.
 - **An iteration** runs the four B arms on a tuning slice whose size the pre-registration sets from cost: at R's
   66 s a sample, the whole pool at 4 seeds takes 11 h per arm, so about 44 h for four. It reports every automatic
   metric.
-- **Labels per iteration:** a small blind set from the slice, mixing the B arms and the A3 rerun. Its size is open
-  (§9). Each label may carry `failures`, a list from a fixed vocabulary (§1's ten themes, fixed at pre-registration),
-  if item 5 is ruled in.
+- **Labels per iteration:** a small blind set from the slice, mixing the B arms and the A3 rerun. 40 renders per
+  iteration (O97). Each label may carry `failures`, a list from a fixed vocabulary (§1's ten themes, fixed at
+  pre-registration), ticked on the labelling page beside the label (O97).
 - **Stop:** when the owner calls it or after a pack count fixed at pre-registration. The last pack is frozen and the
   test set runs once.
 
@@ -157,9 +157,7 @@ M1, no M2 flag, no step 3 fault, labelled yes. S1 is reported apart.
 ## 9. Owner decisions
 
 Ruled (O97): item 1, new prompts dealt by family; item 2, the ceiling arm, a diagnostic only; the upcoming spec rules
-over v0's; feedback by part index, which closes item 4. Open:
-3. **The per-iteration label budget.**
-5. **Failure checkboxes** on the labelling page (§7).
+over v0's; feedback by part index, which closes item 4; item 3, 40 labels per iteration; item 5, failure checkboxes. Open:
 6. **The power target** (§8).
 
 ## 10. Out of scope, and the next step
