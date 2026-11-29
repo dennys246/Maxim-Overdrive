@@ -504,6 +504,14 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 
 It needs step 7: the host's stage 1 for worker speech calls `engine.text.player_text` (TB-S9).
 
+**Red-first tests** (moved from `foundations_plan.md`'s agent line, word budget):
+1. a hash probe in the worker's first frame (`-I` ignores `PYTHONHASHSEED`);
+2. the worker's environment (`npcs_and_sem.md` §6.6), probed, with a planted real-home read;
+3. the codec refuses a pickle;
+4. resume at the modelled landing tick, with a state digest that can go red;
+5. credit shares at two step rates, a strict red gate against pymaxim;
+6. a tool's duration comes from the host in world time, never `tool_dispatch.py:1419`'s wall clock.
+
 **The SEM stimulus contract's agent half** (`sem_stimuli.md` v5 §3.2, §4, §6.2, §7.3):
 - `stimuli/wire.py` (importing only `checks`, `readonly` and numpy), and `schema.py`'s rows, site sets and binding
   validation, land here, before the codec (Y3, S-F2); `CORE_PUBLIC_SURFACE` gains both and `MEMBRANE_SURFACE`
@@ -954,3 +962,38 @@ with its step as the trigger.
 - `client_objects.md` §7's goldens and measured checks for the new tables.
 - **(delta 1)** the tile mapping on the wire: a per-face tile count, or explicit tile geometry, with §3.1's remainder
   rule, so the client never recounts from f32 geometry (Wire NS2); `support_lost` stays off the wire (Wire N4)
+
+## Kinematics, K1 and K2 (`../design/kinematics.md` §7)
+
+Items name the design section they serve and the finding they come from (`reviews/kinematics/delta1_*.md`). They
+are mechanism findings the closed paper rounds moved here under B33 (KR5), each to be recorded as deferred by a
+reviewer with its step as the trigger (`reviews/kinematics/fold2_check.md`).
+
+**K1, after 5b:**
+- §2.2: the scene's caps (16 movable regions, 8 m³) measured against B5 before they are frozen (Wire/Bio S-K2's
+  fold moved them into the scene format)
+- §2.4: the authored footprint in µm, so the present one is recomputed from integers (Executor N9); which name means
+  authored and which present, and the slice's readers (Wire/Bio S-K3)
+- §2.4, §6: the movable block has one digest owner, the scene's (Executor N8)
+- §3.2: reach is checked before identity, so a refusal leaks nothing §8 lists as never perceivable (Arch/Trust N5)
+- §4.1: a test that Topology writes `temperature` and existing cells' `integrity` only by permutation (Arch/Trust N6,
+  Executor N10)
+- §4.1, §8: air labels move in place, so an air region's cells and its footprint part over moves; a named doorway's
+  reading after a door opens (Wire/Bio S-K1, Physics N4); measure and record it as a known gap or fix it
+- §4.2: the known gap's numbers for a move along the door's face, and the jump distance (Executor N6, Physics S4)
+- §4.3: region-membership cost over the whole grid in today's masks (Executor N7); a move changes `material`'s
+  version only where cells differ (Physics N5)
+- §5: bar 1 compares the whole grid, not the swept box (Physics N1); bars 3–4 see masks left behind (Executor N11);
+  the save's "disagrees with the saved cells" named as a check (Physics N3)
+- §3.3: "standing on the top face" stated as a µm contact rule (Physics N2)
+- §3.4, §6: a log recorded before K1 is refused by a K1 build, by its action-limits digest (Physics S3, F3-S1)
+- §2.3: two tracks that overlap are refused at build, and the admin `set_material` is refused inside a track (F3-S3)
+- §3.1: a `to` act never moves more than `shift_max_m`, and is a whole number of steps at every grid; `shift_max_m` off the 0.2 m lattice is refused at load (F3-B1, F4-B1)
+- §3.2: `no_body` beats an absent target: a bodiless actor naming no region gets `no_body`, not `out_of_reach` (fold4_check)
+- §2.2: the scene build refuses a `max_step_m` off the 0.2 m lattice or below 0.2 m with `out_of_range`, and the refusal has a gate-registry row (fold5_check)
+- §10: the owners Arch/Trust N8 lists, added before K1's code
+- the round 1 findings the delta readers left open: A1, A6, D6, D8, W4, W16, X19, X21, X22, N3 (A15, P8, T8, W6 and
+  W11's migration part fixed, `fold3_check.md`)
+
+**K2, after S1:** A9 and T15 (deferred by the delta readers to K2's review), and KR6's tracks, revisited with the
+0.2 m step (§7.2).
