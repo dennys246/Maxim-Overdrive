@@ -1,0 +1,57 @@
+{
+ "R": {
+  "attempts_used": {
+   "1": 814,
+   "2": 176,
+   "3": 91,
+   "4": 119
+  },
+  "final_out_of_range": {
+   "max below min": 3,
+   "max below min + zero extent": 1,
+   "not a box": 6,
+   "zero extent": 30
+  },
+  "first_attempt_out_of_range": 76,
+  "first_out_of_range_ends_as": {
+   "accepted": 25,
+   "out_of_range": 35,
+   "over_budget": 3,
+   "too_small": 13
+  },
+  "fixed_by_retries": {
+   "accepted": 25,
+   "too_small": 13
+  },
+  "inverted_axes": 8,
+  "inverted_max_at_most_half_min": 6,
+  "samples": 1200
+ },
+ "S": {
+  "attempts_used": {
+   "1": 343,
+   "2": 169,
+   "3": 89,
+   "4": 599
+  },
+  "final_out_of_range": {
+   "max below min": 165,
+   "max below min + zero extent": 103,
+   "zero extent": 219
+  },
+  "first_attempt_out_of_range": 637,
+  "first_out_of_range_ends_as": {
+   "accepted": 131,
+   "out_of_range": 475,
+   "over_budget": 12,
+   "too_small": 19
+  },
+  "fixed_by_retries": {
+   "accepted": 131,
+   "too_small": 19
+  },
+  "inverted_axes": 638,
+  "inverted_max_at_most_half_min": 584,
+  "samples": 1200
+ }
+}

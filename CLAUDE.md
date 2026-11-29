@@ -138,15 +138,16 @@ the measured checks, advisory.
   the write window, one per tick. Every write happens inside the write window, as a writer the field registry
   declares, holding its token. The SEM membrane is handed a port and a frame view, never the simulation, and the
   import contracts and the ownership scans hold it to them.
-- Record known physics gaps in `docs/known_gaps.md`, their one owner, with numbers, instead of hiding them.
+- Record known gaps (physics, performance or trust boundary) in `docs/known_gaps/`, one file per gap and its one
+  owner, with numbers, instead of hiding them; `docs/known_gaps.md` is generated from them.
 
 ## Engineering standards
 
 Treat this as a serious engineering project from the first commit. Each rule ends with `Guard:`, naming the check
-that enforces it, or, for a rule held only by review or attention today, a row in `docs/standards_backlog.md`, so
-the gap is visible. A document is not a check: a rule guarded only by `docs/` must cite a backlog row too.
-`scripts/lint_standards.py` fails if a rule loses its guard, and prints how many rules a check enforces and how many
-only review holds.
+that enforces it, or, for a rule held only by review or attention today, a row in `docs/standards_backlog/` (one
+file per row; `docs/standards_backlog.md` is generated), so the gap is visible. A document is not a check: a rule
+guarded only by `docs/` must cite a backlog row too. `scripts/lint_standards.py` fails if a rule loses its guard, and
+prints how many rules a check enforces and how many only review holds.
 
 ### Fix root causes
 
@@ -251,8 +252,9 @@ only review holds.
   author's claim. A status the author sets (after the owner decides, say) is marked as the author's. Fold tables
   overstated five times before this rule. Guard: B23
 - **Documents have a word budget** (owner, 2026-11-17, O22): an existing design document doesn't grow; a new one is
-  at most 6,000 words, a plan at most 2,500, a review report at most 3,000. Cut or move text rather than raise a
-  limit. Guard: B24
+  at most 6,000 words, a plan at most 2,500, a review report at most 3,000. Generated files have no budget of their
+  own; each record family has a per-record budget (`docs/design/records_layout.md` §6). Cut or move text rather than
+  raise a limit. Guard: B24
 - **`scripts/prepush.sh` must print `prepush: PASS <sha>` for the exact commit handed over.** It refuses a dirty
   tree (`ALLOW_DIRTY=1` checks work in progress but says the result doesn't count). Rerun it after every fold.
   Guard: `scripts/prepush.sh::HEAD_SHA`, B11
@@ -397,17 +399,23 @@ only review holds.
   not a new item. Guard: `docs/code_review.md` (the Bio-faithful integration lens asks it of every upstream draft),
   B22
 - **Record lessons as they're learned.** Whenever the work teaches something about putting Maxim into a game (a
-  finding, a measurement, a pushback, a design reversal), add or update an entry in `docs/lessons_maxim_in_games.md`
-  in the same commit as the work that taught it, with its evidence and its consequence. Don't save lessons for a
-  session's wrap-up: a lesson that lives only in a conversation is lost. This file is the seed of an engine's
-  documentation and the evidence base for pushbacks to Maxim. Guard: `scripts/lint_ids.py::check_lessons` (lesson
+  finding, a measurement, a pushback, a design reversal), add or update an entry in `docs/lessons/`, one file per
+  lesson (`docs/lessons_maxim_in_games.md` is generated from them), in the same commit as the work that taught it,
+  with its evidence and its consequence. Don't save lessons for a session's wrap-up: a lesson that lives only in a
+  conversation is lost. This file is the seed of an engine's documentation and the evidence base for pushbacks to
+  Maxim. Guard: `scripts/lint_ids.py::check_lessons` (lesson
   numbers and citations), B18
-- **A record id names one record** (owner, 2026-11-23). Sessions number decisions, lessons and roadmap items on their
-  own branches, so two can take the same next id. Each decision id is defined once across `docs/design/decisions/`
-  (a decision filed in two logs says `also in` in both rows), each `OD-` item once in `docs/roadmap.md`, and each
-  lesson number once. When ids collide, the branch merged second renumbers its own record and its citations; a green
-  check doesn't prove every citation moved. Guard: `scripts/lint_ids.py::check_decisions`,
-  `scripts/lint_ids.py::check_roadmap_ids`, `scripts/lint_ids.py::check_lessons`
+- **A record id names one record** (owner, 2026-11-23; one file per record, `docs/design/records_layout.md`).
+  Sessions number decisions, lessons, backlog rows and roadmap items on their own branches, so two can take the
+  same next id. Each decision id is defined once across `docs/design/decisions/` (a decision in two logs is one
+  record with `also_in`), each lesson number and each `B` row once, and each `OD-` item once in
+  `docs/roadmap.md`. Two branches adding to one family conflict in its generated index on purpose: that conflict
+  is the detector, and `scripts/records.py index` resolves it, never a hand edit. When ids collide, the branch
+  merged second renumbers its own record and its citations with `scripts/records.py renumber`, which rewrites
+  only the lines the branch added or changed and lists the rest; a green check doesn't prove a listed citation
+  moved. Guard: `scripts/lint_ids.py::check_decisions`, `scripts/lint_ids.py::check_lessons`,
+  `scripts/lint_ids.py::check_roadmap_ids`, `scripts/lint_guards.py::check_guards`,
+  `scripts/lint_records.py::generated`
 - **No personal details in the tree.** The repository is public, and so are CI's logs. No file holds a path under a
   home directory (`/Users/<name>`, `/home/<name>`, a session scratchpad's dash-encoded `-Users-<name>-`), a local
   account name, a hostname or a private address; the public GitHub account and the authorship name are not private.

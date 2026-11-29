@@ -1,0 +1,16 @@
+window open: 2026-11-22T22:00
+generate: 1200 samples written
+generate: 1200 samples written
+generate: 1200 samples written
+spikes/specgen/run_window.sh: line 72: 90143 Terminated: 15          "$py" "$here/generate.py" --endpoint "http://$host:$port" --model "$model" --arm "$arm" --split "$split" --weights-sha256 "$weights" --machine mini --out "$runs/$model-$arm-$split.jsonl"
+window closed during S A3 dev
+window open: 2026-11-23T22:00
+generate: 0 samples written
+generate: 0 samples written
+generate: 0 samples written
+generate: 400 samples written
+generate: 400 samples written
+generate: 400 samples written
+generate: 400 samples written
+generate: 400 samples written
+all cells of S done: 2026-11-24T04:08

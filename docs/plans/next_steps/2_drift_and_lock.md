@@ -2,7 +2,7 @@
 
 You are the drift-and-lock session. You run beside step 1a, the only other session allowed then (O79), and you
 take only the ids O79 reserves for you: lesson number 41 and B49 to B51. Record any owner ruling in
-`docs/design/decisions/drift_and_lock.md` (new; ids `DK1`, `DK2` and so on). Your one job has three parts, in order:
+`docs/design/decisions/drift_and_lock/` (new; ids `DK1`, `DK2` and so on). Your one job has three parts, in order:
 
 1. **The drift job is red for our own bug.** Run 45238153656 (2026-11-23, on `5960606`) installed pymaxim 1.3.4
    unpinned and failed on all four jobs. Of the tests, 3,559 passed. Two failed, both in `tests/test_check_lock.py`:
@@ -39,7 +39,7 @@ take only the ids O79 reserves for you: lesson number 41 and B49 to B51. Record 
 **Files you may touch:** `tests/test_check_lock.py`, `scripts/check_lock.py` (only if the root fix is there),
 `tests/conftest.py` (only if the root fix is there), one new test module for the gates, `constraints/py3.12.txt`,
 `constraints/py3.14.txt`, `docs/roadmap.md` (the OD-I1, OD-I3, OD-I5, OD-I6 and OD-I7 rows only),
-`docs/design/reviews/drift_and_lock/`, `docs/design/decisions/drift_and_lock.md`, `docs/standards_backlog.md` (B49 to B51 only), `docs/lessons_maxim_in_games.md` (lesson number 41 only). No workflow edits: the job is right, the tests
+`docs/design/reviews/drift_and_lock/`, `docs/design/decisions/drift_and_lock/`, `docs/standards_backlog/` (B49 to B51 only), `docs/lessons/` (lesson number 41 only). No workflow edits: the job is right, the tests
 are wrong.
 
 **Review:** Executor, Architecture, Wire integrity, plus Determinism and replay (the lock moves the stack the goldens
@@ -115,7 +115,7 @@ another step.
   all five CI jobs exist, then read every one. Don't merge: the owner merges.
 - **Public repo:** no home-directory or scratchpad paths, hostnames or private addresses in committed files or PR
   text (`scripts/lint_paths.py`, B45).
-- **Lessons and ids:** record any lesson about Maxim in a game in `docs/lessons_maxim_in_games.md`, in the same PR.
+- **Lessons and ids:** record any lesson about Maxim in a game in `docs/lessons/`, one file per lesson, in the same PR.
   Steps 1a, 2 and 3 run together, so each takes only the ids O79 reserves for it, and releases an unused one in
   its PR. The reservations are for a step's first run. A rerun takes the ids the owner names when starting it, and
   without them writes no record id. After step 4 merges, the record files live where step 4 moved them.

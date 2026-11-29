@@ -3,7 +3,7 @@
 You are the upstream lane (O77). You own `docs/maxim_upstream/` and the roadmap's Phase 3, and you are the
 "Overdrive session that owns `maxim_upstream`" that Maxim's 1.3.5 world-clock session (D9 in Maxim's
 `docs/plans/release_1_3_5.md`) reports its OD-A ids to. You run beside step 1a (O79), on the ids it reserves for you:
-lesson number 42 and B52 to B54. Record any owner ruling in `docs/design/decisions/upstream_sync.md` (new; ids
+lesson number 42 and B52 to B54. Record any owner ruling in `docs/design/decisions/upstream_sync/` (new; ids
 `UP1`, `UP2` and so on). This step is docs only.
 
 **Why now.** Maxim's D9 session writes the A-pre world-clock plan, which isn't on Maxim's `origin/main` yet (read at
@@ -45,8 +45,8 @@ roadmap's OD-A4 row now cites it. The authoritative sources are the roadmap's ti
    Do only what the owner says.
 
 **Files you may touch:** `docs/maxim_upstream/` (any file), `docs/roadmap.md` (Phase 3 only), `docs/plans/foundations_plan.md`
-§3 (only if `scripts/check_plan.py` needs an id, and within its 2,500-word budget), `docs/design/reviews/upstream_sync/`, `docs/design/decisions/upstream_sync.md`,
-`docs/standards_backlog.md` (B52 to B54 only), `docs/lessons_maxim_in_games.md` (lesson number 42 only). No code.
+§3 (only if `scripts/check_plan.py` needs an id, and within its 2,500-word budget), `docs/design/reviews/upstream_sync/`, `docs/design/decisions/upstream_sync/`,
+`docs/standards_backlog/` (B52 to B54 only), `docs/lessons/` (lesson number 42 only). No code.
 
 **Review:** Architecture, Wire integrity, Executor, plus Bio-faithful integration, which asks of every upstream draft
 whether Maxim was searched first (CLAUDE.md, B22). One round, one delta, then stop.
@@ -116,7 +116,7 @@ another step.
   all five CI jobs exist, then read every one. Don't merge: the owner merges.
 - **Public repo:** no home-directory or scratchpad paths, hostnames or private addresses in committed files or PR
   text (`scripts/lint_paths.py`, B45).
-- **Lessons and ids:** record any lesson about Maxim in a game in `docs/lessons_maxim_in_games.md`, in the same PR.
+- **Lessons and ids:** record any lesson about Maxim in a game in `docs/lessons/`, one file per lesson, in the same PR.
   Steps 1a, 2 and 3 run together, so each takes only the ids O79 reserves for it, and releases an unused one in
   its PR. The reservations are for a step's first run. A rerun takes the ids the owner names when starting it, and
   without them writes no record id. After step 4 merges, the record files live where step 4 moved them.
