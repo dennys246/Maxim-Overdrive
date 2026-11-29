@@ -185,6 +185,13 @@ ceiling arm, as a diagnostic only. Items 3 to 5 are open.
 Rotation, wedges, curves and subtraction (a spec v1 of the world's types, a `src/` change with its own design);
 hollows and thin walls (D34's sub-cell solids); fine-tuning (stage 2); the world's support rule itself (D32, D33).
 
+**The named next step: decomposition with assembly (owner, 2026-11-29).** Stage 1b's plan-first reply is one call in
+one frame. The next level splits it: a first call writes the parts and their relations (B1's `parts` list, kept as
+its format), one call per part writes that part's primitives in its own local frame, and a deterministic spike-side
+assembler places each part from its stated relations. It needs no world type, only the assembler, and costs several
+calls per object. It gets its own arm and brief once stage 1b has a result: if plan first helps, its parts list is
+that design's first call; if it doesn't, the larger pipeline is reconsidered before it is built.
+
 ## 11. Next
 
 A design review of this brief: Executor, Architecture, Wire integrity, and Bio-faithful integration (O57 places the
