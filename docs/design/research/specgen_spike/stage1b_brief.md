@@ -171,8 +171,7 @@ upcoming rules (O97); stage 1's 0.167 and 0.058 are C0 values and sit beside C0 
 ## 9. Owner decisions
 
 Ruled (O97): item 1, new prompts dealt by family; item 2, the ceiling arm, a diagnostic only; the upcoming spec rules
-over v0's; feedback by index, which closes item 4; item 3, 40 labels per iteration; item 5, failure checkboxes. Open:
-6. **The power target** (§8).
+over v0's; feedback by index, which closes item 4; item 3, 40 labels per iteration; item 5, failure checkboxes; item 6, a power target of ±0.10 on each Δ.
 
 ## 10. Out of scope, and the next step
 
