@@ -425,7 +425,7 @@ after insertion.
 - **v0 is defined explicitly:** an unversioned `{name, primitives}`, the one spec form `Format` reads without a version
   key, as a named exception in `schema.py` (§12). It migrates to v1 with every primitive a structural part and no
   role. The migration never changes geometry, so a v0 spec whose parts overlap is refused under v1's rules. The
-  spike's committed specs stay readable. Stage 1 is scored under v0, as frozen, and v1 scoring is stage 2's (§12).
+  spike's committed specs stay readable. Stage 1 is scored under v0, as frozen, and v1 scoring is stage 1b's (O97, §12).
 - **`SpecId`** (`ip_and_licensing.md` §6.1) hashes the migrated v1 form, so `version` and `role` join the hash.
 - **Scene:** the next version after `main`'s when S1 lands. A primitive may carry `role: inert`. Scenes are
   repo-only, so the old version gets a bump and a refusal test.
@@ -501,7 +501,7 @@ S0's rows are applied on this branch (D37 (2)); the rest are proposed for their 
 | `client_objects.md` §3 | §10's tables, the protocol bump, and the re-derived bytes and join cap |
 | `ip_and_licensing.md` §6.1; `imagination.py` (`SPEC_KEYS`, docstring); `scene.py` docstring | v1 and the migration; §2's rule; §2.4's voxelization |
 | `docs/known_gaps.md` | §2.3's rows; §2.4's aliasing; side contacts; §5.2's ambient gap; §8.3's hold-in-place gap |
-| The spec generator spike's stage 2 design | what v1 replaces: the instruction "may touch or overlap" becomes "may touch"; M2's connectivity becomes §8.4's; the scene places at z = 0; the A3 loop feeds back spec faults only |
+| The spec generator spike's stage 1b design (O97) | what v1 replaces: the instruction "may touch or overlap" becomes "may touch"; M2's connectivity becomes §8.4's; the scene places at z = 0; the A3 loop feeds back spec faults only |
 
 ## 13. Build steps
 
