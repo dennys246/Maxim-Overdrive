@@ -988,11 +988,12 @@ reviewer with its step as the trigger (`reviews/kinematics/fold2_check.md`).
 - §3.3: "standing on the top face" stated as a µm contact rule (Physics N2)
 - §3.4, §6: a log recorded before K1 is refused by a K1 build, by its action-limits digest (Physics S3, F3-S1)
 - §2.3: two tracks that overlap are refused at build, and the admin `set_material` is refused inside a track (F3-S3)
-- §3.1: a `to` act never moves more than `shift_max_m` (F3-B1)
+- §3.1: a `to` act never moves more than `shift_max_m`, and is a whole number of steps at every grid; `shift_max_m` off the 0.2 m lattice is refused at load (F3-B1, F4-B1)
+- §3.2: `no_body` beats an absent target: a bodiless actor naming no region gets `no_body`, not `out_of_reach` (fold4_check)
+- §2.2: the scene build refuses a `max_step_m` off the 0.2 m lattice or below 0.2 m with `out_of_range`, and the refusal has a gate-registry row (fold5_check)
 - §10: the owners Arch/Trust N8 lists, added before K1's code
 - the round 1 findings the delta readers left open: A1, A6, D6, D8, W4, W16, X19, X21, X22, N3 (A15, P8, T8, W6 and
   W11's migration part fixed, `fold3_check.md`)
-  of bio
 
 **K2, after S1:** A9 and T15 (deferred by the delta readers to K2's review), and KR6's tracks, revisited with the
 0.2 m step (§7.2).
