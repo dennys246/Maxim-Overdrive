@@ -164,6 +164,9 @@ nobody tunes on.
 
 ## 9. Owner decisions this brief needs
 
+Ruled (owner, 2026-11-29, taking the recommendations): item 1, new prompts dealt by family; item 2, the frontier
+ceiling arm, as a diagnostic only. Items 3 to 5 are open.
+
 1. **The test set:** new prompts dealt by family (recommended), or stage 1's held-out 50, whose specs nobody has
    labelled but whose texts are in the tree.
 2. **A hosted frontier model as a ceiling arm**, B2's pack run on it as a diagnostic. It separates "the instructions are
