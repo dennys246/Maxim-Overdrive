@@ -1,199 +1,181 @@
-# Spec generator spike, stage 1b: structure and support (brief, 2026-11-29; draft for design review)
+# Spec generator spike, stage 1b: structure and support (brief, 2026-11-29; round 1 folded)
 
-Stage 1 (`plan.md`, `results.md`) ended in §6's rule 3: neither model comes near P = 0.8 (R-A3 0.167 [0.083, 0.267],
-S-A3 0.058 [0.008, 0.125]), and the owner decides the next step. The owner chose structure and support first, run as
-iterated prompt engineering (owner, 2026-11-29). This brief holds stage 1b's contract: its question, the reply's new
-fields, the checks and their codes, the iteration protocol and the final test. Laws behind the checks stay simple and
-swappable; their tests go to the build checklist. It changes no `src/`, and like stage 1 it is throwaway spike code.
+Stage 1 (`plan.md`) ended in §6's rule 3: neither model comes near P = 0.8, and the owner decides the next step. The
+labelled decision lands with `phase6/specgen-labels` (`results.md`, "§6, decided", not yet on main): R-A3 0.167
+[0.083, 0.267], S-A3 0.058 [0.008, 0.125]. The owner chose structure and support, run as iterated prompt engineering
+(O97). This brief holds stage 1b's contract: its question, the reply format, the checks, the loop, the iteration
+protocol and the final test. Mechanisms go to the build checklist. No `src/` change; spike code, throwaway.
 
 ## 1. What stage 1 showed
 
-- **R's misses are semantic.** Of R-A3's 100 paired samples that aren't good, 4 fail M1, 10 are degenerate and 86 are
-  accepted by the world but labelled partly or no (`results.md`, "§6, decided"). More acceptance won't move R.
-- **The owner's notes, tallied post hoc.** 156 of the 218 labels carry a note. One reader tagged each note with one or
-  more themes after the labels were in. No scheme was pre-registered, so these counts steer this brief and decide
-  nothing (`scores/posthoc_note_tags.json`, keyed by labelling item id):
-
-  | Theme | Notes | Expressible in spec v0? |
-  |---|---|---|
-  | wrong structure or orientation (upside-down carts and chairs, a back on the legs) | 48 | yes |
-  | needs a hollow or an opening (bins, wells, drawers, knee space) | 34 | panels yes, but walls vanish at 0.1 m |
-  | proportions (tables too small, a "5 m" pole at 0.5 m) | 28 | yes |
-  | a named part missing (hooks, top, a leg) | 27 | mostly |
-  | a part floating or detached | 20 | yes |
-  | a part buried in another | 18 | yes |
-  | the wrong shape for a part (square column, flat handle) | 15 | yes |
-  | needs rotation or a curve | 8 | no |
-
-  Six of the eight themes are failures the current primitives can express correctly. Hollows need D34's sub-cell
-  solids, not this stage; rotation and curves need a new spec version, not this stage.
-- **The instruction alone doesn't hold support.** `arms.yaml` already says "Every part must touch another part or the
-  floor", and M2(c) still flags 0.04 to 0.09 of M1 passes as floating. The owner noted 20 floating parts; M2(c) flagged
-  5 of them, because it counts contact along an edge or a corner as connected (r050's seat meets its legs on one 20 cm
-  line).
-- **S's `out_of_range` is the box encoding.** All 487 of S-A3's final `out_of_range` replies on dev hold a box of zero
-  extent or with `max_cm` below `min_cm` (`results.md`, Post-hoc 1).
-- **The labels judged the exact shape**, as the labelling page told the owner to. Thin walls that the 0.1 m grid loses
-  were judged present, so the labels are generous to the generator where D34 bites.
+- **R's misses are semantic.** Of R-A3's 100 paired samples that aren't good, 4 fail M1, 10 are degenerate and 86
+  pass M1 but are labelled partly or no; 13 to 20 of those 86 passed only as `too_small` refusals (round 1, E4).
+- **The owner's notes, tallied post hoc.** One reader tagged the 156 notes after all 218 labels were in
+  (`scores/posthoc_note_tags.json`). No scheme was pre-registered, so the counts steer and decide nothing: wrong
+  structure or orientation 48, a hollow or opening 34, proportions 28, a named part missing 27, floating or detached
+  20, a part buried in another 18, the wrong shape for a part 15, rotation or a curve 8, the viewer 7, beyond the
+  prompt 3. Hollows need D34's sub-cell solids; rotation and curves need new world types. The rest the current
+  primitives can express.
+- **The instruction alone doesn't hold support.** `arms.yaml` says "Every part must touch another part or the floor",
+  yet M2(c) flags 0.04 to 0.09 of M1 passes. Of the 20 notes tagged floating, M2(c) flags 5. Area contact would catch
+  5 more of the 15 it misses; most of the rest are detached parts that each stand on the floor (E3).
+- **S's `out_of_range` replies all hold a box fault** the `min_cm`, `max_cm` encoding allows: 487 of 487 on dev
+  (`results.md`, Post-hoc). Whether the encoding causes them, no stage 1 arm separates.
+- **The labels judged exact shapes,** as the labelling page asked. Thin walls the 0.1 m grid loses were judged
+  present, so the labels are generous where D34 bites.
 
 ## 2. Question
 
-Does a reply that names its parts and how each one rests, checked against its own geometry and against support, with
-the findings fed back, raise the good-spec rate over stage 1's A3?
+Does a reply that names its parts and what each rests on, checked against the world's upcoming spec rules and fed
+back, raise the good-spec rate? Three hypotheses, read on adjacent arms (§6):
+- **H1, plan first:** naming parts and supports before geometry improves structure.
+- **H2, structure feedback:** feeding back the check's spec faults fixes what H1 doesn't.
+- **H3, encoding:** a corner-plus-size box removes the box faults by construction.
 
-Three separable hypotheses, each with its own arm (§6):
-- **H1, plan first.** Naming parts and their supports before writing geometry improves structure.
-- **H2, structure feedback.** Feeding back the structure check's findings, as A3 feeds back refusals, fixes what H1
-  doesn't.
-- **H3, encoding.** A corner-plus-size box encoding, with sizes bounded below by the grammar, removes S's
-  `out_of_range` faults by construction.
+## 3. The reply format, r1
 
-## 3. The reply, schema v1
-
-v1 adds two fields and changes the box encoding. Every addition is dropped before `place`, as `intent` is in v0, so
-`place` and spec v0 are unchanged.
+Stage 1's reply is r0 (`arms.yaml`). r1 is this stage's, named so it can't be read as the world's spec v1 (D36 (4)).
+Every reply carries `"format": "r0"` or `"r1"`.
 
 ```
-{ "intent": str (≤ 300),
-  "name": snake_case (as v0),
-  "parts": [ { "name": snake_case (≤ 24 chars, unique), "role": enum, "material": enum (v0's five),
-               "rests_on": [ part name | "floor" ] (1 to 4) } ] (1 to 16),
-  "primitives": [ { "part": part name, ...v0 cylinder fields }
-                | { "part": part name, "kind": "box", "at_cm": [x,y,z] 0..300, "size_cm": [dx,dy,dz] 1..300,
-                    "material": enum } ] (1 to 32) }
+{ "format": "r1", "intent": str (≤ 300), "name": snake_case (as r0),
+  "parts": [ { "name": snake_case (≤ 24), "function": enum, "rests_on": [ part index | "floor" ] (1 to 4) } ] (1 to 16),
+  "primitives": [ { "part": part index, ...r0 cylinder fields }
+                | { "part": part index, "kind": "box", ...H3: "at_cm": [x,y,z] 0..300, "size_cm": [dx,dy,dz] 1..300,
+                    or r0's "min_cm", "max_cm", "material": enum } ] (1 to 32) }
 ```
 
-- **`role`** is a closed list fixed at freeze from the prompt families (seat, back, leg, top, shelf, panel, door,
-  handle, rail, post, base, frame, rung, drawer, hook, other, measured at the build step against the dev families).
-  It gives the checks a type without parsing names.
-- **`at_cm` plus `size_cm`** converts to v0's `min_cm`, `max_cm` exactly (`max = at + size`) before the cm-to-m step
-  that stage 1's protocol fixes. The grammar enforces `size ≥ 1`. A box's far corner beyond 300 cm is caught by the
-  bounds check, as a cylinder's radius already is.
-- **Arms without H3** keep v0's `min_cm`, `max_cm` box beside the new fields, so H1 and H3 can be read apart.
-- Every reference in the reply is checked before geometry: an unknown part name, a primitive with no part or a part
-  with no primitive is refused with its own code (§4).
+- **Key order is contract:** `format`, `intent`, `name`, `parts`, `primitives`, so the plan is written before the
+  geometry (the grammar emits properties in schema order, checked at the build step).
+- **Parts are referred to by index,** never by name, so the grammar's integer ranges bound every reference and
+  feedback never echoes model text (§4). Names are for the model and the labeller only.
+- **`function`** is a closed list fixed at pre-registration from the prompt families (seat, back, leg, top, shelf,
+  panel, door, handle, rail, post, base, frame, rung, drawer, hook, other). It is not the world's `role`
+  (`subcell_solids.md` §3.2) and nothing in the world reads it. A part has no material; its primitives carry it.
+- **Conversion** (a stage 1b module, `spikes/specgen1b/`): checks the plan (§4, step 1), maps `at + size` to
+  `min_cm`, `max_cm` exactly (whole centimetres, before stage 1's `v / 100`), refuses a far corner beyond 300 cm as
+  `out_of_range` (the grammar can't bound a sum; round 1, W5), strips `format`, `parts` and each `part`, and hands
+  `place` an r0 spec. Stage 1's `protocol.convert` is unchanged; it refuses r1 fields as `unknown_field` (W4).
 
-## 4. The structure check
+## 4. The checks and the loop
 
-A spike-local check, `structure.py`, judged from authored geometry in metres, never from cells, so its verdict can't
-depend on the grid (the resolution rule). It runs after `place` accepts a spec. It is **provisional**: D33 makes
-support `place`'s job once Phase 2's support lands, and D32's bodies settle what "loose" means. When that rule exists
-this check is replaced by it, and stage 1b's results say which rule judged them. Nothing in `src/` imports it.
+Every attempt runs these steps in order. The first refusal ends the attempt's checks.
 
-**Contact** is a shared face region of positive area: two primitives' boundaries overlap in a two-dimensional patch.
-Contact along an edge or at a point is not contact. Overlapping volume counts as contact. The floor is the plane z = 0.
-This is the only law the codes below depend on, and it is the one that differs from M2(c).
+1. **Plan** (r1 only), before conversion: `plan_ref` (an index out of range, a duplicate part name, a part resting on
+   itself, a part with no primitive) and `plan_rest` (a `rests_on` entry with no contact, as step 3 defines it). Both
+   are spec faults of the reply. An attempt refused here fails M1.
+2. **Stage 1's order:** truncation, the scorer's bounds check, `place` (`arms.yaml`, `a3_conversation`).
+3. **The upcoming spec rules,** on authored geometry in metres, also when `place` refused only `too_small` (round 1,
+   A3, E1): stage 1b implements, spike-side and ahead of `src/`, the spec faults that `subcell_solids.md` §11.3 owns
+   and that read only the spec: `parts_overlap` (§4.2) and `parts_disconnected` (§8.4), with contact, the base and
+   the tolerances as §4.1, §4.2 and §8.4 define them, and `out_of_range`'s thickness clause (D37 (1)). This brief
+   restates none of their laws; when the S steps land, `src/` replaces this module and the report says which judged.
+   r0 arms get step 3 too, so every arm meets the same rules.
 
-Codes, in check order. Each finding names the part (by the reply's own part name) and, where it applies, the other
-part:
+**Diagnostics, never fed back and never part of M1:** the count of connected components ignoring the floor (catches
+detached parts that each stand, E3), and whether the centre of mass, from authored volume and stage 1's densities,
+lies over the base's footprint. Stability itself is the world's, after acceptance (§8.3); this is a preview only.
 
-| Code | Holds when | Fed back (H2 arms) |
-|---|---|---|
-| `part_ref` | a primitive names no listed part, a part has no primitive, or `rests_on` names an unknown part | yes |
-| `loose` | a part has no contact chain to the floor | yes |
-| `rest_mismatch` | a part's `rests_on` entry has no contact with that part (or the floor) | yes |
-| `buried` | a primitive lies wholly inside a later one, so the world keeps none of it (`imagination.py`: the later part's material wins) | yes |
-| `unstable` | the object's centre of mass, from authored volume and density, lies outside the convex hull of its floor contact | yes |
-| `upside_down` | a part whose role is `leg` or `base` doesn't touch the floor, or one whose role is `seat` or `top` does while a `leg` doesn't | yes |
+**Feedback.** A spec fault from steps 1 and 3 is fed back in H2 arms as its code, a fixed sentence per code and the
+part's index (D36 (3)); never a name or any model text, and never a world outcome (`too_small`, `outside_extent`).
+Faults from step 2 are fed back as in stage 1's A3. The findings live only in the generator's loop: never a
+`RefusalCode`, `agent_text` or anything an NPC reads (round 1, SF-1). "Adopt" in §8 means into that loop.
 
-- The codes and their order are contract; the hull test, the role rules and the tolerances are mechanisms with tests
-  at the build step. `upside_down` is a heuristic over roles and reports only in arms whose feedback the owner rules
-  on (§9, item 4).
-- **What's fed back** follows stage 1's rule for refusals: the code and a fixed sentence per code, plus the part names
-  from the reply. Naming the model's own parts is an echo stage 1 didn't allow; it is the point of H2 (§9, item 4).
-  `too_small` is still never fed back (D34).
-- **Retries:** at most 3, as A3, so cost compares. A refusal from `place` and a structure finding share the budget.
+**The loop.** At most 3 retries, as A3. An attempt **passes** when it passes M1 and, in H2 arms, has no step 1 or
+step 3 fault. The loop ends at a pass, a truncated reply, or the third retry. In arms without H2, a step 3 fault ends
+nothing and is only recorded. Each fault in an attempt is fed back, in check order, in one message. **The scored
+attempt** is the first that passes; else the last that passed M1; else the last. So feedback never lowers M1 (W2).
 
 ## 5. Metrics
 
-Stage 1's metrics carry over unchanged. Three are added, all automatic and all reported per arm:
-- **S1, structure pass:** the fraction of M1 passes with no structure finding.
-- **S2, finding mix:** the counts per code, at the last attempt.
-- **M2(c′):** M2(c) recomputed with §4's area contact. M2(c) itself stays in the composite, so the composite reads as
-  stage 1's did.
+Stage 1's metrics apply unchanged to the scored attempt. Added, all automatic, per arm:
+- **S1, rules pass:** the fraction of M1 passes with no step 3 fault (every M1 pass is checked, `too_small` included).
+- **S2, fault mix:** counts per code at the scored attempt, steps 1 and 3.
+- **S3, the diagnostics** of §4.
 
-The primary outcome is stage 1's: a good spec passes M1, isn't degenerate, and is labelled yes. S1 is reported, never
-counted as good: a spec can stand and still not be the object.
+The primary outcome is stage 1's good spec. A spec with a step 3 fault is not good in this stage: its composite is
+M1, no M2 flag, no step 3 fault, labelled yes. S1 is reported apart.
 
 ## 6. Arms
 
-All arms keep stage 1's A3 decoding, examples and retry budget. Its examples are rewritten to v1, still four, and
-still outside the test families (§7).
+| Arm | Plan first (H1) | Feedback of steps 1 and 3 (H2) | Corner-plus-size (H3) | Reply |
+|---|---|---|---|---|
+| B0 | no | no | no | r0 |
+| B1 | yes | no | no | r1, r0 boxes |
+| B2 | yes | yes | no | r1, r0 boxes |
+| B3 | yes | yes | yes | r1, H3 boxes |
+| C2 | as B2, on a hosted frontier model | | | r1 |
 
-| Arm | Plan first (H1) | Structure feedback (H2) | Corner-plus-size (H3) |
-|---|---|---|---|
-| B0 | no | no | no (stage 1's A3, rerun on the same prompts, as the baseline) |
-| B1 | yes | no | no |
-| B2 | yes | yes | no |
-| B3 | yes | yes | yes |
+- **Every arm, B0 included, comes from the same pack** (§7): each iteration revises all four B arms' instructions
+  and examples together, so tuning can't be credited to H1 (round 1, A2, W3, E6). Each pack holds three example
+  forms (r0; r1 with r0 boxes; r1 with H3 boxes), four examples each, outside the test families.
+- **Stage 1's A3 is rerun once,** unchanged, on the tuning slice and on the test set, as the drift reference.
+- **C2** is the ceiling diagnostic (O97): it runs B2's pack once on the test set, never during tuning, under the
+  provider's schema-constrained output where it accepts r1's schema, else parsed as A0; its run header names the
+  provider, model and date. It can't meet
+  rule 1 (O58), and its outputs never become examples, prompts or training data.
+- Each B arm runs on R and S, with A3's decoding and retry budget.
 
-B0 is rerun rather than read from stage 1, so model, engine and prompts match. Its stage 1 samples give a second
-baseline, for drift.
+## 7. Prompts and iteration
 
-## 7. Prompts and the iteration protocol
+- **Tuning pool:** stage 1's 150 dev prompts (38 have owner labels).
+- **Test set:** new prompts, written and dealt **by family** (a new `family` field) before the first iteration, with
+  every field stage 1's metrics read (`stratum`, `expect`, `single_ok`, `hard`, `breaks`, `template`), committed with
+  a hash at pre-registration, run only at the final test. Prompts that need a wall or ceiling to hang from are left
+  out, since the scene's only anchor is the floor.
+- **The pack** is a versioned file, `pack.yaml` (`version: 1`): instructions, examples, schemas, the `function`
+  list and the feedback sentences for all arms. Each pack is a new file, never edited; its SHA-256 is in each run's
+  header and each sample. **The instrument is fixed:** the checks, their tolerances and the scorer are frozen at
+  pre-registration and are not in the pack (A8).
+- **Records:** a sample's key is (pack hash, model, arm, prompt, seed), so runs and labels from different iterations
+  never collide (W10). Run files, label sheets, keys and label files carry `version` fields.
+- **An iteration** runs the four B arms on a tuning slice whose size the pre-registration sets from cost: at R's
+  66 s a sample, the whole pool at 4 seeds takes 11 h per arm, so about 44 h for four. It reports every automatic
+  metric.
+- **Labels per iteration:** a small blind set from the slice, mixing the B arms and the A3 rerun. Its size is open
+  (§9). Each label may carry `failures`, a list from a fixed vocabulary (§1's ten themes, fixed at pre-registration),
+  if item 5 is ruled in.
+- **Stop:** when the owner calls it or after a pack count fixed at pre-registration. The last pack is frozen and the
+  test set runs once.
 
-The owner treats this as prompt engineering, and iteration is how it's done. What keeps iteration honest is a test set
-nobody tunes on.
-- **Tuning pool:** stage 1's 150 dev prompts. Their stage 1 labels and notes are known, so they make no fair test.
-- **Test set:** new prompts, written and dealt **by family** before the first iteration (stage 1's follow-up 4: doors,
-  ladders and booths cross today's split). Their texts are committed with a hash in this stage's pre-registration and
-  never run until the final test. The count is set there from §8's power calculation, not chosen.
-- **An iteration** is a versioned prompt pack: instructions, examples, schema, role list and feedback sentences, each
-  hashed. Each run records the pack's hash, as stage 1's runs record `arms.yaml`'s. Packs are never edited in place;
-  the next iteration is a new pack.
-- **Each iteration runs** a tuning slice of the pool (its size set by §8's cost: at R's 66 s a sample, the whole pool
-  at 4 seeds takes 11 h on the mini), and reports every automatic metric.
-- **Labels per iteration:** a small blind set drawn from the slice, mixed with B0 samples, so a gain is read against
-  the baseline on the same day. Its size is the owner's call (§9, item 3).
-- **The stop rule:** iterations end when the owner calls it or after a pack count fixed at pre-registration. The last
-  pack is frozen, and the test set runs once.
+## 8. The final test and its rule
 
-## 8. The final test and its decision rule
+- **Run:** the test set; B0 to B3 on R and S with the frozen pack; the A3 rerun; C2.
+- **Labels:** one blind set mixing every arm and model, with stage 1's rubric (exact shape, as before; D34's losses
+  stay a separate measurement), with the same per-iteration mix's A3 samples to read drift.
+- **Intervals** in the rule are family-wise 95%, Bonferroni-adjusted over the comparisons each rule makes per
+  model (four lower bounds for rule 1, three pairs for rule 2).
+- **The rule, per model, checked in order:** (1) any B arm whose good-spec rate's lower bound reaches P becomes the
+  Phase 6 caller candidate; (2) each hypothesis is read on its pair, H1 on B1 − B0, H2 on B2 − B1, H3 on B3 − B2
+  (H3 on M1 overall, since a corner past 300 cm is now `out_of_range`): a mechanism whose paired Δ excludes zero, with
+  the later arm higher, is adopted into the generator's loop, and the owner decides whether decomposition (§10),
+  stage 2 or a world spec change comes next; (3) otherwise the structure line isn't the bottleneck, and the report
+  says what the notes point to.
+- **Power:** the target half-width of each Δ's interval is the owner's to set at pre-registration; the test set's
+  size follows from it and stage 1's within-prompt correlation, measured on the paired labels at pre-registration.
 
-- **Run:** the test set, B0 to B3, with the frozen pack, on R and S.
-- **Labels:** one blind set mixing every arm and both models, with stage 1's rubric, labelled on the 3D page (exact
-  shape, as before; D34's losses stay a separate measurement). Stage 1's B0 samples on matching prompts aren't
-  available, since the test prompts are new; drift is read from the per-iteration sets instead.
-- **The rule, checked in order:** (1) the best arm's lower bound reaches P: it becomes the Phase 6 caller candidate;
-  (2) the best arm's paired Δ over B0 excludes zero: adopt its mechanisms, and the owner decides whether stage 2
-  (fine-tuning) or spec v1 comes next; (3) otherwise, the structure line isn't the bottleneck, and the report says
-  what the notes point to.
-- **Power:** the test set's size is set so that Δ's interval half-width is at most a figure derived from stage 1's
-  measured within-prompt correlation on the paired set, computed and written at pre-registration, before any test
-  sample exists.
+## 9. Owner decisions
 
-## 9. Owner decisions this brief needs
+Ruled (O97): item 1, new prompts dealt by family; item 2, the ceiling arm, a diagnostic only; the upcoming spec rules
+over v0's; feedback by part index, which closes item 4. Open:
+3. **The per-iteration label budget.**
+5. **Failure checkboxes** on the labelling page (§7).
+6. **The power target** (§8).
 
-Ruled (owner, 2026-11-29, taking the recommendations): item 1, new prompts dealt by family; item 2, the frontier
-ceiling arm, as a diagnostic only. Items 3 to 5 are open.
+## 10. Out of scope, and the next step
 
-1. **The test set:** new prompts dealt by family (recommended), or stage 1's held-out 50, whose specs nobody has
-   labelled but whose texts are in the tree.
-2. **A hosted frontier model as a ceiling arm**, B2's pack run on it as a diagnostic. It separates "the instructions are
-   insufficient" from "the model is too small", which is the prompt-engineering question. It costs money, and it sends
-   the prompts (in-house texts, no personal data) to an outside service; O47's gateway and the game's local-model
-   target are unchanged by a diagnostic. Recommended, as a diagnostic only.
-3. **The per-iteration label budget:** how many renders the owner labels per pack.
-4. **Feedback that names parts** (H2's echo of the model's own words), and whether `upside_down` is fed back or
-   only reported.
-5. **Failure checkboxes on the labelling page:** stage 1's notes, tallied post hoc, become a fixed list the owner
-   ticks beside the label, so stage 1b's failure classes are counted, not inferred. The list is §1's themes, fixed at
-   pre-registration.
+Rotation, wedges, curves and subtraction (new world types); hollows and thin walls (D34); fine-tuning (stage 2); the
+world's support and stability (`subcell_solids.md` §8, D32, D33); wall-mounted objects.
 
-## 10. Out of scope
-
-Rotation, wedges, curves and subtraction (a spec v1 of the world's types, a `src/` change with its own design);
-hollows and thin walls (D34's sub-cell solids); fine-tuning (stage 2); the world's support rule itself (D32, D33).
-
-**The named next step: decomposition with assembly (owner, 2026-11-29).** Stage 1b's plan-first reply is one call in
-one frame. The next level splits it: a first call writes the parts and their relations (B1's `parts` list, kept as
-its format), one call per part writes that part's primitives in its own local frame, and a deterministic spike-side
-assembler places each part from its stated relations. It needs no world type, only the assembler, and costs several
-calls per object. It gets its own arm and brief once stage 1b has a result: if plan first helps, its parts list is
-that design's first call; if it doesn't, the larger pipeline is reconsidered before it is built.
+**The named next step: decomposition with assembly (O97).** A first call writes the parts and their relations, one
+call per part writes its primitives in its own local frame, and a deterministic spike-side assembler places them.
+r1's `parts` list doesn't yet carry what an assembler needs (frames, attachment points); decomposition's own brief
+adds them as a new reply format, and says whose budget its several calls per object spend on the shipped path. It
+waits for stage 1b's result: if H1 helps, r1's plan is its first call's starting point.
 
 ## 11. Next
 
-A design review of this brief: Executor, Architecture, Wire integrity, and Bio-faithful integration (O57 places the
-generator on the world's side; the lens checks that stays true). Then the owner's rulings on §9, then a pre-registered
-plan with its frozen files, as stage 1's was.
+A positive H1 is also evidence for O57's question deferred to Phase 6 (should `ImaginationDesigner` emit part
+structure?); its report routes it there. A delta round on this fold (Wire integrity reads every section using a changed contract), then the open rulings, then
+a pre-registered plan with frozen files. Stage 1b's code lives in `spikes/specgen1b/`, importing stage 1's modules
+read-only, so stage 1's reproduce commands don't change.
