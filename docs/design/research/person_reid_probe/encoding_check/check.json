@@ -1,0 +1,39 @@
+{
+ "version": 1,
+ "notes": [
+  "A labelled diagnostic beside the Stage 2 and 3 readings; it changes no \u00a77 row (owner, 2026-11-26).",
+  "A-world (\u00a73): the person's sensors plus E environment sensors env_0.., each on (0, 1), in one call. 4 places per seed, each with a uniform value per env sensor; a place per encounter (drawn, or fixed per person); per-frame Gaussian jitter of SD 0.02, clipped to (0, 1).",
+  "A-world's centre (A6) is frozen, physical units, min_delta 0.05, gained, E = 6; its one-at-a-time sweeps move from it. The mechanism cross is unchanged.",
+  "The environment is the probe's: four places a seed, each a uniform value per env sensor, and with place 'drawn' every env sensor changes between encounters at once; it is not a measured scene (review, bio S2).",
+  "Vectors: each frame's call as the cell's online layers made it (stage2.build_stream), embedded by Maxim's _sensor_embed with the cell's gain (gain_exponent 3.0 where gained), the call L-online-ideal makes. Seed 0's labels at 0.85 must equal L-online-ideal's (stage2.ideal_labels), or the run aborts; that guards this file's copy of the embedding and clustering. replay (checkfile.py) ties the streams to the run's recorded cells.",
+  "Layers: encoding is the gained embedding (the cell's own); encoding_ungained the same call embedded without gain (Stage 1's numpy mirror of _sensor_embed, checked against Maxim's to 1e-9 on seed 0); features the call in normalized feature space (Stage 1's L-features similarity, environment included). Together with the e=0 cells (no environment) and the place levels they separate gain, the embedding and the environment (review, bio S3).",
+  "Scoring is Stage 1's, unchanged: frames put back in person-major order, an encounter pair scored by the median of b's 3 frames against a's first frame, false-match per pair of people (any encounter, either direction, twins apart), miss of a return against the person's first encounter, merge a direct match. Selection on seeds 0-24, rates on 25-49, verdicts on the fine and protocol selections.",
+  "Merge is over the cell's whole population (one subset, every person), as Stage 2 computes game_bar at every P. The field keeps Stage 1's name, merge_p20_nontwin, and holds the cell's own P.",
+  "An all-zero embedding (a gained reading at rest, which Maxim returns as None) aborts the run: offline it would miss as a first frame where online it only fails to vote (review, executor N3).",
+  "Cells that differ only in checkfile.NOT_IN_VECTOR are the same condition on other seeds, replicates, and are counted per condition (review, bio S4)."
+ ],
+ "code": {
+  "cellfile.py": "fdc180f7de6944bf4a0e6cb6c3b9a86c473a950f75724b12813138db1bdf4324",
+  "population.py": "5df6bfc7d36f3ac371e762d386fce9405068075145e3cc176fe33f25bc38e4f7",
+  "stage1.py": "127b248310fd6526e41566d0b665a868ee3520b33f9eef8558dbc4575f054e9b",
+  "stage2.py": "9e38bcc9c71690f78e64c1c84343427e2e3b3a7840bb6f1a6a397a53c4926d28",
+  "stage3.py": "afc25fa1077327d8fa8350a223fe97a22e77c7493c32e6841c0edd427339ea66",
+  "checkfile.py": "fdd97eb38bb9679e77793aa9a456bb3271892f1b00403d56527774c177ccdd7c",
+  "encoding_check.py": "40f201ed90cb3737fbe16de9c99a7f42cf60e2edbcd7b33bf792cf00c711b34c"
+ },
+ "maxim": {
+  "pymaxim": "1.3.4",
+  "similarity/encoder.py": "27fb1ca21158c5a5ad66bd34de6a3e68716259007460d1e41d0d3e9ca72dacae",
+  "similarity/ec.py": "374a2fae9ed8aa65077e6a20b0507924aed89de5807a4c7d88f23a3968d60e3c"
+ },
+ "stage3": {
+  "stage3": {
+   "path": "../../docs/design/research/person_reid_probe/stage3/triggers.json",
+   "sha256": "959418a991f0324cbd82f90f64b4d3ce702f5dfd22f1fd854c5f7565a539efa1"
+  },
+  "stage3_vendor": {
+   "path": "../../docs/design/research/person_reid_probe/stage3_vendor/triggers.json",
+   "sha256": "4dad59219ca22a8654259015a1042fd01a1d7abf7ccab9d52958eb97eb261b6f"
+  }
+ }
+}

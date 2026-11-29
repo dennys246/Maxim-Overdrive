@@ -83,8 +83,8 @@ Ranges are across the eight cells, dev first, then held-out.
 ## M3 and M5, the world's side (reported only)
 
 These measure simcore, not the generator (§5). §6's last line sends their numbers to `docs/architecture.md`, whose Known
-gaps moved to `docs/known_gaps.md` on 2026-11-22 (`architecture.md`, "Known gaps"). That file is a record file, frozen
-until R3 merges, so the rows wait for R3 (see "Owed").
+gaps moved to `docs/known_gaps.md` on 2026-11-22 (`architecture.md`, "Known gaps"). The two Known gaps named below
+carry these numbers (`docs/known_gaps/`).
 
 - **M3, voxel fidelity at 0.1 m:**
 
@@ -193,7 +193,5 @@ Don't run `score.py --labelling-dir <dir>` except to make the sheet: it writes a
   M8's closest fit and M9 per good spec here. Restore what was held back for blinding: the paired counts in "Where §6
   stands", the slack analysis under Post-hoc, and `scores/posthoc_slack.json` (sha256 `40394ed6…37a5e2`; `posthoc.py
   slack --runs runs`, about 12 minutes).
-- **After R3 merges,** by this branch's session, in records: add M3's and M5's numbers to the two Known gaps named
-  above, add the Phase 6 row's state to `docs/roadmap.md`, and add the lesson this spike taught (a generator's failures
-  can be its output format; a bare refusal code barely steers it). All three are record files frozen until then; the PR
-  says so.
+- **Done after R3** (`phase1/record-filings`): M3's and M5's numbers in the two Known gaps named above, the Phase 6
+  row's state in `docs/roadmap.md`, and lesson 49.

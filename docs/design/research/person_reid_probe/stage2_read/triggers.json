@@ -1,0 +1,90 @@
+{
+ "version": 1,
+ "listing_sha256": "35059a0046c5b6e8c01a2e24915ea7f397dd0cbd99f9ffad5a4bfefa85ea9bc0",
+ "cells_read": 161,
+ "missing": [],
+ "partial": false,
+ "centre_pairs": {
+  "person": {
+   "pair": [
+    0.98,
+    0.99
+   ],
+   "bound": ""
+  },
+  "world": {
+   "pair": [
+    0.7,
+    0.75
+   ],
+   "bound": "bottom"
+  }
+ },
+ "triggered": [
+  {
+   "arm": "person",
+   "factor": "n",
+   "value": "4"
+  },
+  {
+   "arm": "person",
+   "factor": "p",
+   "value": "5"
+  },
+  {
+   "arm": "person",
+   "factor": "p",
+   "value": "500"
+  },
+  {
+   "arm": "person",
+   "factor": "stress",
+   "value": "True"
+  },
+  {
+   "arm": "person",
+   "factor": "names",
+   "value": "c"
+  },
+  {
+   "arm": "person",
+   "factor": "names",
+   "value": "d"
+  },
+  {
+   "arm": "world",
+   "factor": "n",
+   "value": "10"
+  },
+  {
+   "arm": "world",
+   "factor": "p",
+   "value": "500"
+  },
+  {
+   "arm": "world",
+   "factor": "stress",
+   "value": "True"
+  },
+  {
+   "arm": "world",
+   "factor": "e",
+   "value": "0"
+  },
+  {
+   "arm": "world",
+   "factor": "e",
+   "value": "20"
+  },
+  {
+   "arm": "world",
+   "factor": "place",
+   "value": "fixed"
+  },
+  {
+   "arm": "world",
+   "factor": "place",
+   "value": "shared"
+  }
+ ]
+}

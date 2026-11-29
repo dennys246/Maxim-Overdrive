@@ -1,0 +1,12 @@
+overdrive_commit=d7ec179 maxim=0dd412e4 shipped_grid=extended shards=4 host_arch=arm64 macos=26.5.1 started=2026-11-26T06:39:27Z
+d694aa75e5a596616490e191c6e16e2b21eefcf1a618993922a214a17728e553  maxim-0dd412e4.tar.gz
+5df6bfc7d36f3ac371e762d386fce9405068075145e3cc176fe33f25bc38e4f7  probe/population.py
+127b248310fd6526e41566d0b665a868ee3520b33f9eef8558dbc4575f054e9b  probe/stage1.py
+398dfa65aad4d134acd81eddfeff1166f08c1e8d09aaa390d5f38280157be816  probe/stage2.py
+080014df3032adb39c508e524370f76ed655fc7ad688e6e2bfd17fe9e96b10b9  requirements.txt
+rebalanced=2026-11-26T14:37:41Z stopped=shard1/4,shard3/4 cells_done=     124 relaunched=shards 1,3,5,7 of 8 (same files, same command; finished cells skipped)
+early=2026-11-26T17:40:07Z started oat:p=500 alone (world: --only oat:p=500 --shard 1/2, index 145; person: --shard 0/2, index 135); guard_shard1.sh stops shard 1/8 after 137 and runs 153 (--only oat:e=20) alone
+stopped=2026-11-26T17:40:57Z the early person oat:p=500 run (index 135): shard 7/8 reaches it first and finishes before index 145 anyway
+guard: stopped shard 1/8 at 2026-11-26T18:00:44Z
+chain_v1: start 2026-11-26T22:09:37Z
+chain_v1: vendor cell and Stage 2 read done 2026-11-26T22:19:25Z

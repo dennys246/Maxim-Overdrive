@@ -1,0 +1,722 @@
+{
+ "version": 1,
+ "notes": [
+  "A labelled diagnostic beside the Stage 2 and 3 readings; it changes no \u00a77 row (owner, 2026-11-26).",
+  "A-world (\u00a73): the person's sensors plus E environment sensors env_0.., each on (0, 1), in one call. 4 places per seed, each with a uniform value per env sensor; a place per encounter (drawn, or fixed per person); per-frame Gaussian jitter of SD 0.02, clipped to (0, 1).",
+  "A-world's centre (A6) is frozen, physical units, min_delta 0.05, gained, E = 6; its one-at-a-time sweeps move from it. The mechanism cross is unchanged.",
+  "The environment is the probe's: four places a seed, each a uniform value per env sensor, and with place 'drawn' every env sensor changes between encounters at once; it is not a measured scene (review, bio S2).",
+  "Vectors: each frame's call as the cell's online layers made it (stage2.build_stream), embedded by Maxim's _sensor_embed with the cell's gain (gain_exponent 3.0 where gained), the call L-online-ideal makes. Seed 0's labels at 0.85 must equal L-online-ideal's (stage2.ideal_labels), or the run aborts; that guards this file's copy of the embedding and clustering. replay (checkfile.py) ties the streams to the run's recorded cells.",
+  "Layers: encoding is the gained embedding (the cell's own); encoding_ungained the same call embedded without gain (Stage 1's numpy mirror of _sensor_embed, checked against Maxim's to 1e-9 on seed 0); features the call in normalized feature space (Stage 1's L-features similarity, environment included). Together with the e=0 cells (no environment) and the place levels they separate gain, the embedding and the environment (review, bio S3).",
+  "Scoring is Stage 1's, unchanged: frames put back in person-major order, an encounter pair scored by the median of b's 3 frames against a's first frame, false-match per pair of people (any encounter, either direction, twins apart), miss of a return against the person's first encounter, merge a direct match. Selection on seeds 0-24, rates on 25-49, verdicts on the fine and protocol selections.",
+  "Merge is over the cell's whole population (one subset, every person), as Stage 2 computes game_bar at every P. The field keeps Stage 1's name, merge_p20_nontwin, and holds the cell's own P.",
+  "An all-zero embedding (a gained reading at rest, which Maxim returns as None) aborts the run: offline it would miss as a first frame where online it only fails to vote (review, executor N3).",
+  "Cells that differ only in checkfile.NOT_IN_VECTOR are the same condition on other seeds, replicates, and are counted per condition (review, bio S4).",
+  "row3_offline is read on the encoding layer's fine selection, like with like with row 3 (L-online-ideal on its fine selection; owner, 2026-11-26). encoding_ungained and features are the same vector without gain and in normalized feature space; with the e=0 cells and the place levels they separate gain, the embedding and the environment (review, bio S3). encoding_0.85 is the offline encoding at 0.85, the shipped world route's threshold (review, bio N1).",
+  "row3_offline 'fails' says the online layers were handed a vector Stage 1's pairwise verification can't separate either; it is not proof that no rule could (Maxim's EC picks a best match). 'passes' says our L-online-ideal (frozen first prototypes, no cache) loses what offline verification finds; it speaks for Maxim's EC only where that clusterer stands in for it: frozen cells whose min_delta gate is silent (physical units or min_delta 0, gate rate at most 0.001 in Stage 2; with normalized inputs and min_delta 0.05 it fires on up to 0.38 of calls). It doesn't separate order effects from transitive merging (review, bio S1, N2, delta D2).",
+  "The route is the probe's: a person's features inside Maxim's world modality, which Maxim does not ship. The places are synthetic: 'drawn' gives each encounter one of four places, changing every env sensor at once, where #1810's fire scenario changes one; 'fixed' ties a place to each person (the environment carries identity); 'shared' gives everyone one place, a static environment (the vendor's best case). Maxim is pinned at 0dd412e4 (review, bio S2)."
+ ],
+ "partial": false,
+ "missing": [],
+ "summary": {
+  "no row 3": 10,
+  "row 3, all fails": 28,
+  "row 3, all passes": 2
+ },
+ "conditions": {
+  "arm=world;e=0;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=loose;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "6": 8
+   },
+   "row3_offline": {},
+   "cells_listed": [
+    "stage3_240",
+    "stage3_241",
+    "stage3_242",
+    "stage3_243",
+    "stage3_244",
+    "stage3_245",
+    "stage3_246",
+    "stage3_247"
+   ]
+  },
+  "arm=world;e=0;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=loose;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage3_248",
+    "stage3_249",
+    "stage3_250",
+    "stage3_251",
+    "stage3_252",
+    "stage3_253",
+    "stage3_254",
+    "stage3_255"
+   ]
+  },
+  "arm=world;e=0;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 10,
+   "readings": {
+    "6": 10
+   },
+   "row3_offline": {},
+   "cells_listed": [
+    "stage2_152",
+    "stage2_155",
+    "stage3_224",
+    "stage3_225",
+    "stage3_226",
+    "stage3_227",
+    "stage3_228",
+    "stage3_229",
+    "stage3_230",
+    "stage3_231"
+   ]
+  },
+  "arm=world;e=0;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage3_232",
+    "stage3_233",
+    "stage3_234",
+    "stage3_235",
+    "stage3_236",
+    "stage3_237",
+    "stage3_238",
+    "stage3_239"
+   ]
+  },
+  "arm=world;e=20;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=loose;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage3_272",
+    "stage3_273",
+    "stage3_274",
+    "stage3_275",
+    "stage3_276",
+    "stage3_277",
+    "stage3_278",
+    "stage3_279"
+   ]
+  },
+  "arm=world;e=20;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=loose;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage3_280",
+    "stage3_281",
+    "stage3_282",
+    "stage3_283",
+    "stage3_284",
+    "stage3_285",
+    "stage3_286",
+    "stage3_287"
+   ]
+  },
+  "arm=world;e=20;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 10,
+   "readings": {
+    "3": 10
+   },
+   "row3_offline": {
+    "fails": 10
+   },
+   "cells_listed": [
+    "stage2_153",
+    "stage2_157",
+    "stage3_256",
+    "stage3_257",
+    "stage3_258",
+    "stage3_259",
+    "stage3_260",
+    "stage3_261",
+    "stage3_262",
+    "stage3_263"
+   ]
+  },
+  "arm=world;e=20;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage3_264",
+    "stage3_265",
+    "stage3_266",
+    "stage3_267",
+    "stage3_268",
+    "stage3_269",
+    "stage3_270",
+    "stage3_271"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=10;names=a;p=20;place=drawn;ranges=loose;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage3_176",
+    "stage3_177",
+    "stage3_178",
+    "stage3_179",
+    "stage3_180",
+    "stage3_181",
+    "stage3_182",
+    "stage3_183"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=10;names=a;p=20;place=drawn;ranges=loose;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage3_184",
+    "stage3_185",
+    "stage3_186",
+    "stage3_187",
+    "stage3_188",
+    "stage3_189",
+    "stage3_190",
+    "stage3_191"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=10;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 9,
+   "readings": {
+    "3": 9
+   },
+   "row3_offline": {
+    "fails": 9
+   },
+   "cells_listed": [
+    "stage2_143",
+    "stage3_160",
+    "stage3_161",
+    "stage3_162",
+    "stage3_163",
+    "stage3_164",
+    "stage3_165",
+    "stage3_166",
+    "stage3_167"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=10;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage3_168",
+    "stage3_169",
+    "stage3_170",
+    "stage3_171",
+    "stage3_172",
+    "stage3_173",
+    "stage3_174",
+    "stage3_175"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=4;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 1,
+   "readings": {
+    "3": 1
+   },
+   "row3_offline": {
+    "fails": 1
+   },
+   "cells_listed": [
+    "stage2_142"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=100;place=drawn;ranges=loose;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage2_73",
+    "stage2_81",
+    "stage2_89",
+    "stage2_97",
+    "stage2_105",
+    "stage2_113",
+    "stage2_121",
+    "stage2_129"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=100;place=drawn;ranges=loose;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage2_75",
+    "stage2_83",
+    "stage2_91",
+    "stage2_99",
+    "stage2_107",
+    "stage2_115",
+    "stage2_123",
+    "stage2_131"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=100;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage2_69",
+    "stage2_77",
+    "stage2_85",
+    "stage2_93",
+    "stage2_101",
+    "stage2_109",
+    "stage2_117",
+    "stage2_125"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=100;place=drawn;ranges=tight;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage2_71",
+    "stage2_79",
+    "stage2_87",
+    "stage2_95",
+    "stage2_103",
+    "stage2_111",
+    "stage2_119",
+    "stage2_127"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=loose;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage2_72",
+    "stage2_80",
+    "stage2_88",
+    "stage2_96",
+    "stage2_104",
+    "stage2_112",
+    "stage2_120",
+    "stage2_128"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=loose;sigma_w=0.1;stress=True;twins=True": {
+   "cells": 8,
+   "readings": {
+    "1": 8
+   },
+   "row3_offline": {},
+   "cells_listed": [
+    "stage3_208",
+    "stage3_209",
+    "stage3_210",
+    "stage3_211",
+    "stage3_212",
+    "stage3_213",
+    "stage3_214",
+    "stage3_215"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=loose;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage2_74",
+    "stage2_82",
+    "stage2_90",
+    "stage2_98",
+    "stage2_106",
+    "stage2_114",
+    "stage2_122",
+    "stage2_130"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=loose;sigma_w=0.4;stress=True;twins=True": {
+   "cells": 8,
+   "readings": {
+    "1": 8
+   },
+   "row3_offline": {},
+   "cells_listed": [
+    "stage3_216",
+    "stage3_217",
+    "stage3_218",
+    "stage3_219",
+    "stage3_220",
+    "stage3_221",
+    "stage3_222",
+    "stage3_223"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=False": {
+   "cells": 1,
+   "readings": {
+    "3": 1
+   },
+   "row3_offline": {
+    "fails": 1
+   },
+   "cells_listed": [
+    "stage2_147"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 10,
+   "readings": {
+    "3": 10
+   },
+   "row3_offline": {
+    "fails": 10
+   },
+   "cells_listed": [
+    "stage2_3",
+    "stage2_68",
+    "stage2_76",
+    "stage2_84",
+    "stage2_92",
+    "stage2_100",
+    "stage2_108",
+    "stage2_116",
+    "stage2_124",
+    "stage2_156"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.1;stress=True;twins=True": {
+   "cells": 9,
+   "readings": {
+    "1": 9
+   },
+   "row3_offline": {},
+   "cells_listed": [
+    "stage2_146",
+    "stage3_192",
+    "stage3_193",
+    "stage3_194",
+    "stage3_195",
+    "stage3_196",
+    "stage3_197",
+    "stage3_198",
+    "stage3_199"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage2_70",
+    "stage2_78",
+    "stage2_86",
+    "stage2_94",
+    "stage2_102",
+    "stage2_110",
+    "stage2_118",
+    "stage2_126"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=drawn;ranges=tight;sigma_w=0.4;stress=True;twins=True": {
+   "cells": 8,
+   "readings": {
+    "1": 8
+   },
+   "row3_offline": {},
+   "cells_listed": [
+    "stage3_200",
+    "stage3_201",
+    "stage3_202",
+    "stage3_203",
+    "stage3_204",
+    "stage3_205",
+    "stage3_206",
+    "stage3_207"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=fixed;ranges=loose;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "6": 8
+   },
+   "row3_offline": {},
+   "cells_listed": [
+    "stage3_304",
+    "stage3_305",
+    "stage3_306",
+    "stage3_307",
+    "stage3_308",
+    "stage3_309",
+    "stage3_310",
+    "stage3_311"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=fixed;ranges=loose;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "passes": 8
+   },
+   "cells_listed": [
+    "stage3_312",
+    "stage3_313",
+    "stage3_314",
+    "stage3_315",
+    "stage3_316",
+    "stage3_317",
+    "stage3_318",
+    "stage3_319"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=fixed;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 9,
+   "readings": {
+    "6": 9
+   },
+   "row3_offline": {},
+   "cells_listed": [
+    "stage2_154",
+    "stage3_288",
+    "stage3_289",
+    "stage3_290",
+    "stage3_291",
+    "stage3_292",
+    "stage3_293",
+    "stage3_294",
+    "stage3_295"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=fixed;ranges=tight;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "passes": 8
+   },
+   "cells_listed": [
+    "stage3_296",
+    "stage3_297",
+    "stage3_298",
+    "stage3_299",
+    "stage3_300",
+    "stage3_301",
+    "stage3_302",
+    "stage3_303"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=shared;ranges=loose;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "5": 3,
+    "6": 5
+   },
+   "row3_offline": {},
+   "cells_listed": [
+    "stage3_vendor_16",
+    "stage3_vendor_17",
+    "stage3_vendor_18",
+    "stage3_vendor_19",
+    "stage3_vendor_20",
+    "stage3_vendor_21",
+    "stage3_vendor_22",
+    "stage3_vendor_23"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=shared;ranges=loose;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage3_vendor_24",
+    "stage3_vendor_25",
+    "stage3_vendor_26",
+    "stage3_vendor_27",
+    "stage3_vendor_28",
+    "stage3_vendor_29",
+    "stage3_vendor_30",
+    "stage3_vendor_31"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=shared;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 9,
+   "readings": {
+    "6": 9
+   },
+   "row3_offline": {},
+   "cells_listed": [
+    "stage2_160",
+    "stage3_vendor_0",
+    "stage3_vendor_1",
+    "stage3_vendor_2",
+    "stage3_vendor_3",
+    "stage3_vendor_4",
+    "stage3_vendor_5",
+    "stage3_vendor_6",
+    "stage3_vendor_7"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=20;place=shared;ranges=tight;sigma_w=0.4;stress=False;twins=True": {
+   "cells": 8,
+   "readings": {
+    "3": 8
+   },
+   "row3_offline": {
+    "fails": 8
+   },
+   "cells_listed": [
+    "stage3_vendor_8",
+    "stage3_vendor_9",
+    "stage3_vendor_10",
+    "stage3_vendor_11",
+    "stage3_vendor_12",
+    "stage3_vendor_13",
+    "stage3_vendor_14",
+    "stage3_vendor_15"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=500;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 1,
+   "readings": {
+    "3": 1
+   },
+   "row3_offline": {
+    "fails": 1
+   },
+   "cells_listed": [
+    "stage2_145"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=a;p=5;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 1,
+   "readings": {
+    "3": 1
+   },
+   "row3_offline": {
+    "fails": 1
+   },
+   "cells_listed": [
+    "stage2_144"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=b;p=20;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 1,
+   "readings": {
+    "3": 1
+   },
+   "row3_offline": {
+    "fails": 1
+   },
+   "cells_listed": [
+    "stage2_148"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=c;p=20;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 1,
+   "readings": {
+    "3": 1
+   },
+   "row3_offline": {
+    "fails": 1
+   },
+   "cells_listed": [
+    "stage2_149"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=d;p=20;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 1,
+   "readings": {
+    "3": 1
+   },
+   "row3_offline": {
+    "fails": 1
+   },
+   "cells_listed": [
+    "stage2_150"
+   ]
+  },
+  "arm=world;e=6;gain_on=;identity=True;n=6;names=e;p=20;place=drawn;ranges=tight;sigma_w=0.1;stress=False;twins=True": {
+   "cells": 1,
+   "readings": {
+    "3": 1
+   },
+   "row3_offline": {
+    "fails": 1
+   },
+   "cells_listed": [
+    "stage2_151"
+   ]
+  }
+ }
+}

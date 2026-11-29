@@ -1,0 +1,73 @@
+{
+ "from": "stage2_read/triggers.json (all 161 Stage 2 cells read)",
+ "ruling": "owner, 2026-11-26: cross world place=shared (one place, a static environment: the vendor's best case). It runs in its own directory because the main Stage 3 run's plan is fixed while it runs; the other 12 levels are the main run's (11) or not run (world P = 500).",
+ "triggered": [
+  {
+   "arm": "world",
+   "factor": "place",
+   "value": "shared"
+  }
+ ],
+ "not_run": [
+  {
+   "arm": "person",
+   "factor": "n",
+   "value": "4"
+  },
+  {
+   "arm": "person",
+   "factor": "p",
+   "value": "5"
+  },
+  {
+   "arm": "person",
+   "factor": "stress",
+   "value": "True"
+  },
+  {
+   "arm": "person",
+   "factor": "names",
+   "value": "c"
+  },
+  {
+   "arm": "person",
+   "factor": "names",
+   "value": "d"
+  },
+  {
+   "arm": "world",
+   "factor": "n",
+   "value": "10"
+  },
+  {
+   "arm": "world",
+   "factor": "stress",
+   "value": "True"
+  },
+  {
+   "arm": "world",
+   "factor": "e",
+   "value": "0"
+  },
+  {
+   "arm": "world",
+   "factor": "e",
+   "value": "20"
+  },
+  {
+   "arm": "world",
+   "factor": "place",
+   "value": "fixed"
+  },
+  {
+   "arm": "person",
+   "factor": "p",
+   "value": "500"
+  },
+  {
+   "arm": "world",
+   "factor": "p",
+   "value": "500"
+  }
+ ]
+}

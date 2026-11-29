@@ -1,0 +1,10 @@
+chain_vendor: start 2026-11-26T23:48:14Z; triggers stage3_vendor_triggers.json, Stage 2 read read2b (the tree's stage2_read)
+fdc180f7de6944bf4a0e6cb6c3b9a86c473a950f75724b12813138db1bdf4324  probe_v1/cellfile.py
+5df6bfc7d36f3ac371e762d386fce9405068075145e3cc176fe33f25bc38e4f7  probe_v1/population.py
+0e67ac1bd1bce15ce78bb99eb029025f02b48ec98a30056cd5239beabf2ddc76  probe_v1/read_stage2.py
+127b248310fd6526e41566d0b665a868ee3520b33f9eef8558dbc4575f054e9b  probe_v1/stage1.py
+9e38bcc9c71690f78e64c1c84343427e2e3b3a7840bb6f1a6a397a53c4926d28  probe_v1/stage2.py
+afc25fa1077327d8fa8350a223fe97a22e77c7493c32e6841c0edd427339ea66  probe_v1/stage3.py
+4dad59219ca22a8654259015a1042fd01a1d7abf7ccab9d52958eb97eb261b6f  stage3_vendor_triggers.json
+11d1d8445b189c400c16889a74d66bc2ca13763f8c8f792058d568a144b597c6  read2b/triggers.json
+chain_vendor: done 2026-11-27T03:03:42Z
