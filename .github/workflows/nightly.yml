@@ -38,23 +38,32 @@ jobs:
         run: scripts/prepush.sh
 
   # A separate job, so a night GitHub never ran (a capacity cancel) is reported too: a step inside the job above
-  # can't run when the job never starts. It runs on Linux, which has room, and holds the only write token.
+  # can't run when the job never starts. It runs after every night on main (a pass closes the issue), on Linux,
+  # which has room, and holds the only write token. scripts/nightly_report.py decides; this job only carries it out.
   report:
     needs: nightly
-    if: always() && needs.nightly.result != 'success'
+    if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
     steps:
-      - name: Open or update the nightly issue
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Open, update or close the nightly issue
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RESULT: ${{ needs.nightly.result }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          title="Nightly macOS gate did not pass"
-          body="Result: $RESULT. Run: $RUN. A failure is a bug on main, fixed first (O102); a cancelled night means GitHub never placed the job: rerun it."
-          open="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')"
-          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
+          gh run view "${{ github.run_id }}" --json jobs > "$RUNNER_TEMP/jobs.json"
+          gh issue list --state open --limit 1000 --json number,title > "$RUNNER_TEMP/issues.json"
+          decision="$(python3 scripts/nightly_report.py --jobs "$RUNNER_TEMP/jobs.json" --issues "$RUNNER_TEMP/issues.json" --run-url "$RUN")"
+          jq -r '.body // empty' <<< "$decision" > "$RUNNER_TEMP/body.md"
+          number="$(jq -r '.number // empty' <<< "$decision")"
+          case "$(jq -r .action <<< "$decision")" in
+            create) gh issue create --title "$(jq -r .title <<< "$decision")" --body-file "$RUNNER_TEMP/body.md" ;;
+            comment) gh issue comment "$number" --body-file "$RUNNER_TEMP/body.md" ;;
+            close) gh issue close "$number" --comment "$(cat "$RUNNER_TEMP/body.md")" ;;
+            none) ;;
+            *) echo "nightly_report.py printed an unknown action: $decision" >&2; exit 1 ;;
+          esac

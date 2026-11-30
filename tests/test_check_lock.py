@@ -235,15 +235,23 @@ def test_the_nightly_runs_the_pull_request_gate_on_macos_and_reports_every_night
     nightly, gate = _workflow("nightly.yml"), _workflow("test.yml")["jobs"]["prepush"]
     assert set(nightly[True]) == {"schedule", "workflow_dispatch"}
     job = nightly["jobs"]["nightly"]
-    assert job["steps"] == gate["steps"]
+
+    def same(j: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in j.items() if k not in ("strategy", "permissions")}
+
+    assert same(job) == same(gate)  # steps, runner, env and every other job-level key
     assert job["strategy"]["matrix"] == {
         "os": ["macos-latest"],
         "python-version": gate["strategy"]["matrix"]["python-version"],
     }
     report = nightly["jobs"]["report"]
     assert report["needs"] == "nightly"
-    assert report["if"] == "always() && needs.nightly.result != 'success'"  # a cancelled night too, not only a failure
+    assert report["if"] == "always() && github.ref == 'refs/heads/main'"  # every night on main, a cancel too
     assert report["runs-on"] == "ubuntu-latest"
+    run = report["steps"][-1]["run"]
+    assert "python3 scripts/nightly_report.py" in run  # the tested rule decides; the step only carries it out
+    for action in ("create", "comment", "close", "none"):  # every action the script can print is carried out
+        assert re.search(rf"^\s*{action}\)", run, re.MULTILINE), action
 
 
 def test_installed_names_lists_this_environment() -> None:
