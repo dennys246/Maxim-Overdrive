@@ -31,7 +31,7 @@ were rewrapped. The fuzz test's reach was measured on 4,000 examples.
 | A2 | `read_pack` holds every pack: each arm says "may touch", "never overlap" and not "touch or overlap"; each example's r1 and r1_h3 forms convert to its r0 spec; the function list fills `$functions` from the instrument | fixed |
 | A3 | The three readings are in `instrument.yaml`'s `subcell_solids.readings`, so every header carries them; the owner ruled the two open ones (O102); the `src/` cross-check stays a checklist item for S1 | fixed |
 | A4 | The test key's header records the cut (`labels.read_key` refuses any but S's, at the test set); `--decide` reads it; `--decide-skip` is gone | fixed |
-| A5 | Plan §4 states the slice's 120 possible prompts (owner) | fixed |
+| A5 | Plan §4 states the slice's 120 possible prompts (owner); the count is 127, corrected in build delta 1 (AD2) | fixed |
 | DB3 | Each cell's draw and each test sample's coin has its own generator, from its seed and its name; tests show a missing cell changes no other | fixed |
 | DB4 | The two-hash-seed test scores both models, several fault codes and both candidate kinds, and compares a drawn set's files under two seeds | fixed |
 | WB2 | As X1 | fixed |

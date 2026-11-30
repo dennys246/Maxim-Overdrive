@@ -2,7 +2,8 @@
 
 The six delta reports in this directory (`build_delta1_*.md`) read 1de3889. This is the author's account of how each
 finding was folded. **Every status is the author's proposal** (O25); the next delta round's readers read the tree and
-set them. Three items wait on the owner and are marked so.
+set them. The owner ruled the three items the account first marked as waiting (2026-11-30): O103 and the plan's
+count.
 
 ## How fixes were checked
 
@@ -32,8 +33,8 @@ present at 1de3889 (mostly bare `dict` annotations), none added by this fold.
 | DD1 | The two-hash-seed test's B1 cell holds two S2 codes, and R's replies are rotated so S and R differ; it asserts both | fixed |
 | XD2 | Two in-process `--check` tests: relative paths, `--labels`, `--labels-dir`, `--test-prompts` and `--rescore-on-this-tree` reach both children absolute; a failing child exits 2 with its `refused:` line | fixed |
 | XD3 | Tests for the A3-alone split refusal and for `--draw test` on a tuning run set | fixed |
-| AD2, WD3 | Plan §4's "120 possible" is wrong: the dev pool holds 127 | **waits on the owner** (the line is theirs) |
-| WD4 | Brief §4 doesn't name `plan_form`, `out_of_range`'s `domain` cause and its second sentence, or C2's C0 | **waits on the owner**: the brief edit, and C2's C0 (not estimable, or a 25% fault draw) |
+| AD2, WD3 | Plan §4's "120 possible" was wrong: the dev pool holds 127. The owner confirmed 127, and the line says so | fixed (owner ruling) |
+| WD4 | O103 (owner): `out_of_range`'s `domain` cause and its sentence, `plan_form` as this loop's own code, and C0 reported only where the draw supports it (an iteration's B arms and C2 are not estimable). Brief §4 and §5 cite O103, at 2,496 words | fixed (owner ruling) |
 
 ## NIT
 
@@ -50,7 +51,7 @@ present at 1de3889 (mostly bare `dict` annotations), none added by this fold.
 | A2 (part 3) | `read_pack` refuses an H1 delta that doesn't name `$functions` | fixed |
 | A7 | `specgen1b.check_stage1` refuses the import when a stage 1 name resolves outside `spikes/specgen/` | fixed |
 | AD6 | `B_ARMS` imported at the top of `instrument.py` | fixed |
-| AD3, AD4, BB3 | README: step 4's engine-written exception on the feedback row; 100 m called `subcell_solids.md`'s proposed value of the rule §2.1 states; the O102 readings cited, not restated; the slice cited to plan §4's owner line | fixed (the brief's part is WD4's) |
+| AD3, AD4, BB3 | README (and O103 for the brief's part): step 4's engine-written exception on the feedback row; 100 m called `subcell_solids.md`'s proposed value of the rule §2.1 states; the O102 readings cited, not restated; the slice cited to plan §4's owner line | fixed |
 | AD5 | Kept: `estimable` infers what a draw supports from the set and arm. Both modules are frozen together, so they can't drift apart after the freeze, and a test fails if C2's or an iteration B arm's C0 becomes estimable | rejected (reason above) |
 | DD5 | The scorer doesn't compare the installed packages with the lockfile. Trigger: the final test's scoring; until then the README's scoring steps say to run `scripts/check_lock.py` first | deferred |
 | WD6 | The checklist's W14 row was marked done before its evidence held; it is done again with the rerun's numbers | fixed |

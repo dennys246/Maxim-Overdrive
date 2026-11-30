@@ -72,7 +72,7 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   - Each iteration's drift labels draw from it.
   - It is run once more on the test set at the final test.
 - **The slice, small and S first** (owner, 2026-11-29, lever 2).
-  - Each iteration draws 20 dev prompts with `numpy.random.default_rng(1000 + k)` for iteration k, from the 120
+  - Each iteration draws 20 dev prompts with `numpy.random.default_rng(1000 + k)` for iteration k, from the 127
     possible ones only (the test set holds no impossible prompt; owner, 2026-11-30), and runs B0 to B3 at seed 0 on
     S. Every second iteration (k even) also runs them on R, as the confirmation.
   - Cost on the mini, from stage 1's per-sample times scaled by r1's longer reply and unmeasured until pack v1 runs:

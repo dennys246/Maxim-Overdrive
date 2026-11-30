@@ -63,8 +63,8 @@ step 5 reports every fault it finds.
 1. **Read:** truncation, then the parse, as stage 1's protocol.
 2. **Convert** (all B arms, O101): `at + size` becomes `min_cm`, `max_cm` exactly (whole centimetres, before stage
    1's `v / 100`); any primitive reaching beyond 300 cm on an axis, a cylinder's centre plus its radius included, is
-   `out_of_range` (the grammar can't bound a sum; W5, delta 1 D11); `format`, `parts` and each `part` are stripped,
-   leaving an r0 spec.
+   `out_of_range` (the grammar can't bound a sum; W5, delta 1 D11; `plan_form`: O103); `format`, `parts` and each
+   `part` are stripped, leaving an r0 spec.
 3. **Plan** (r1), on the converted geometry: `plan_ref` (a plan index out of range, a duplicate part name, a part
    resting on itself, a part with no primitive) and `plan_rest` (a `rests_on` entry that no primitive of the part
    touches, with contact as step 5 judges it).
@@ -72,7 +72,7 @@ step 5 reports every fault it finds.
 5. **The upcoming spec rules,** on authored geometry, run on every attempt that passed steps 1 to 3 and that step 4
    accepted or refused only `too_small` (round 1, A3, E1): `parts_overlap` (§4.2) and `parts_disconnected` (§8.4),
    the spec faults that `subcell_solids.md` §11.3 owns and that read only the spec, with contact, the base, the
-   tolerances and §2.1's micrometre rule as that document defines them. This brief restates none of their laws. The
+   tolerances and §2.1's micrometre rule as that document defines them. The
    pre-registration names the `subcell_solids.md` commit the module follows and every value it copies, and each run
    header carries them (delta 1, D4). Every arm, B0 included, meets step 5.
 
@@ -81,8 +81,8 @@ An attempt refused in steps 1 to 4 fails M1. Step 5 decides no M1 verdict; it de
 **Diagnostics, never fed back:** connected components ignoring the floor (E3), and whether the centre of mass (stage
 1's densities) lies over the base's footprint, a preview of the world's stability (`subcell_solids.md` §8.3).
 
-**Feedback.** Every message is built from a fixed sentence per code (`plan_ref`: per cause, O101) and the indices the
-code concerns; never a name, never model text, and never a world outcome (`subcell_solids.md` §11.3's classes:
+**Feedback.** Every message is built from a fixed sentence per code (per cause: O101, O103) and the indices the
+code concerns; no name, no model text, no world outcome (`subcell_solids.md` §11.3's classes:
 `too_small`, `outside_extent`).
 - **Spec faults of steps 2 and 4** (stage 1's codes other than those two) are fed back in every arm as its code and
   sentence, as A3 feeds them. A step 4 world outcome gets one fixed sentence that names no code.
@@ -106,9 +106,10 @@ the S steps `place` refuses step 5's faults itself (delta 1, D9). Added, all aut
 - **S2, fault mix:** counts per code at the scored attempt, steps 2 to 5.
 - **S3, the diagnostics** of §4.
 
-**Two composites, both reported for every arm and the A3 rerun** (delta 1, D5): **C0**, stage 1's (M1, no M2 flag,
-labelled yes); **C1**, stage 1b's (C0 and no step 5 fault). §8's rule reads C1, so rule 1's P is met under the
-upcoming rules (O97); stage 1's 0.167 and 0.058 are C0 values and sit beside C0 only. Drift is read on C0.
+**Two composites, reported for every arm and the A3 rerun wherever the draw supports them** (delta 1, D5; O103): **C0**,
+stage 1's (M1, no M2 flag, labelled yes); **C1**, stage 1b's (C0 and no step 5 fault). §8's rule reads C1, so rule 1's P
+is met under the upcoming rules (O97); stage 1's 0.167 and 0.058 are C0 values and sit beside C0 only. Drift is read on
+C0.
 
 ## 6. Arms
 

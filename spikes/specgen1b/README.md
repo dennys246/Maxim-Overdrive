@@ -62,11 +62,11 @@ them; the owner ruled the two that `subcell_solids.md` §8.4 leaves open (O102, 
   with `feedback.yaml`'s `parse_failure` sentence; stage 1's A3 ended there. Under the grammar it is rare.
 - **A value beyond the coordinate domain** (100 m: `subcell_solids.md`'s proposed `coordinate_limit_um`, 10⁸ µm, the
   rule §2.1 states) is step 2's `out_of_range`, cause `domain`, before anything converts it, and an integer past Python's digit limit is a parse failure: no reply can
-  crash a check (build round 1, TB1). A malformed r1 plan is `plan_form`, this loop's own code.
+  crash a check (build round 1, TB1). A malformed r1 plan is `plan_form`, this loop's own code (O103).
 - **C0 and C1 from labels** weight each labelled candidate by the inverse of its chance of being drawn: four of a
   cell's candidates at an iteration, all C1 candidates and a quarter of the step 5 faults at the final test. A cell
   whose draw can't support a composite reports None and why: C0 for an iteration's B arms (only C1 candidates are
-  drawn), and C0 for C2 (its step 5 faults are never drawn).
+  drawn), and C0 for C2 (its step 5 faults are never drawn; O103).
 
 ## D6 recounted with exact cylinders (`python -m specgen1b.recount_d6`)
 
