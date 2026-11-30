@@ -1,0 +1,60 @@
+# Nightly macOS (owner decision O102). Pull requests run macOS as an advisory check, because GitHub's hosted macOS pool
+# cancels queued jobs it can't place; this job is the required macOS signal instead: the same gate, on main, each night.
+# Its steps are test.yml's, word for word (tests/test_check_lock.py holds them equal).
+name: nightly
+
+on:
+  schedule:
+    - cron: "41 7 * * *"  # 07:41 UTC daily, off the US working day, when the macOS pool has room
+  workflow_dispatch:
+
+jobs:
+  nightly:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+        python-version: ["3.12", "3.14"]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # diff coverage needs the merge base with main
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -c constraints/py${{ matrix.python-version }}.txt -e '.[dev,maxim]'
+      # The gate's Godot step (scripts/godot_check.py) needs the pinned Godot, which the runners don't have.
+      - name: Install Godot
+        run: godot="$(ci/install_godot.sh "$RUNNER_TEMP/godot")" && echo "GODOT=$godot" >> "$GITHUB_ENV"
+      - name: Gate
+        env:
+          BASE: origin/main
+        run: scripts/prepush.sh
+
+  # A separate job, so a night GitHub never ran (a capacity cancel) is reported too: a step inside the job above
+  # can't run when the job never starts. It runs on Linux, which has room, and holds the only write token.
+  report:
+    needs: nightly
+    if: always() && needs.nightly.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open or update the nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.nightly.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Nightly macOS gate did not pass"
+          body="Result: $RESULT. Run: $RUN. A failure is a bug on main, fixed first (O102); a cancelled night means GitHub never placed the job: rerun it."
+          open="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')"
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi

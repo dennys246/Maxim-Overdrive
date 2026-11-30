@@ -235,7 +235,7 @@ def test_the_golden_job_renders_under_xvfb_and_keeps_its_frames():
 
 
 def test_every_job_that_runs_the_gate_installs_the_pinned_godot_first():
-    for workflow, job in (("test.yml", "prepush"), ("drift.yml", "drift")):
+    for workflow, job in (("test.yml", "prepush"), ("drift.yml", "drift"), ("nightly.yml", "nightly")):
         steps = yaml.safe_load((ROOT / ".github" / "workflows" / workflow).read_text())["jobs"][job]["steps"]
         names = [s.get("name") for s in steps]
         assert names.index("Install Godot") < names.index("Gate"), workflow
@@ -299,11 +299,13 @@ def test_every_action_is_pinned_by_sha_at_a_release_that_runs_on_node_24():
         assert int(release[1]) >= NODE24_MAJOR[pinned[1]], (name, value, rest)
 
 
-# Each workflow's token, per job: read the repository, and only the drift job may open its issue.
+# Each workflow's token, per job: read the repository; only drift's job and the nightly report may write issues.
+READ = {"contents": "read"}
 PERMISSIONS = {
-    "drift.yml": {"contents": "read", "issues": "write"},
-    "golden.yml": {"contents": "read"},
-    "test.yml": {"contents": "read"},
+    "drift.yml": {"drift": {"contents": "read", "issues": "write"}},
+    "golden.yml": {"golden": READ},
+    "nightly.yml": {"nightly": READ, "report": {"contents": "read", "issues": "write"}},
+    "test.yml": {"prepush": READ},
 }
 
 
@@ -311,8 +313,9 @@ def test_every_workflow_reads_the_repository_and_nothing_more():
     assert [p.name for p in _workflows()] == sorted(PERMISSIONS)  # a new workflow is given its token on purpose
     for path in _workflows():
         workflow = yaml.safe_load(path.read_text())
-        for job in workflow["jobs"].values():
-            assert job.get("permissions", workflow.get("permissions")) == PERMISSIONS[path.name], path.name
+        assert sorted(workflow["jobs"]) == sorted(PERMISSIONS[path.name]), path.name
+        for name, job in workflow["jobs"].items():
+            assert job.get("permissions", workflow.get("permissions")) == PERMISSIONS[path.name][name], (path, name)
 
 
 def test_the_gate_runs_the_godot_checks_before_the_tests_and_no_longer_refuses_client():
