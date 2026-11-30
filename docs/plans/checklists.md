@@ -481,6 +481,12 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
   each proven by deletion (PH-S3); the stage-2 refusal scripts.
 - The shader, the cut-away test at ≥ 95%, five scenario goldens per tier, staleness digests, `update_goldens.sh`
   (EX-S13).
+- The golden image from a registry, not rebuilt from `snapshot.ubuntu.com` on every run: the mirror's 503s killed
+  the job in "Build the golden image" on #76 (2026-11-25) and twice on #93 (2026-11-30; the job ran 18 and 30
+  minutes, failing on different pinned packages). A design note in `client_rendering.md` §6.5 first, since it
+  changes what the gate's result rests on: who builds the image and when, pulling it by digest, keeping T12, and
+  the publishing workflow's `packages: write`, which
+  `test_client_project.py::test_every_workflow_reads_the_repository_and_nothing_more` refuses today. B7 tracks it.
 - CR-B3's open half: a shaded golden that differs at 128 and 256 bits and agrees across Intel and AMD runners (the
   job logs the CPU); a per-object ΔE over the ID mask (S2C-S3); `golden.gd`'s missing-`--out` refusal tested.
 - The human playtest.
