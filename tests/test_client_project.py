@@ -252,6 +252,35 @@ def test_every_workflow_reads_the_repository_and_nothing_more():
         }
 
 
+# O101: every action is pinned to a full commit SHA, its release named in a comment, at a major whose default
+# runtime is Node 24. The first such major of each action, from its release notes (upload-artifact v5 still
+# defaulted to Node 20). That the comment names the commit's own release is checked at review, against GitHub.
+NODE24_MAJOR = {"actions/checkout": 5, "actions/setup-python": 6, "actions/upload-artifact": 6}
+PINNED = re.compile(r"uses: ([\w-]+/[\w-]+)@([0-9a-f]{40})  # v(\d+)\.\d+\.\d+")
+
+
+def _workflow_uses():
+    """Each workflow's `uses:` lines as written (comments kept), and the count the runner parses."""
+    lines, parsed = [], 0
+    for path in sorted((ROOT / ".github" / "workflows").iterdir()):
+        if path.suffix in (".yml", ".yaml"):
+            text = path.read_text()
+            lines += [(path.name, ln.strip(" -")) for ln in text.splitlines() if ln.strip(" -").startswith("uses:")]
+            for job in yaml.safe_load(text)["jobs"].values():  # a reusable workflow's `uses:` is at job level
+                parsed += ("uses" in job) + sum("uses" in s for s in job.get("steps", []))
+    return lines, parsed
+
+
+def test_every_action_is_pinned_by_sha_at_a_release_that_runs_on_node_24():
+    lines, parsed = _workflow_uses()
+    assert len(lines) == parsed >= 6  # every reference the runner reads is a line checked here
+    for name, line in lines:
+        match = PINNED.fullmatch(line)
+        assert match, (name, line)  # a tag, a branch, a short SHA or a missing release comment is refused
+        assert match[1] in NODE24_MAJOR, (name, line)  # a new action joins the table on purpose
+        assert int(match[3]) >= NODE24_MAJOR[match[1]], (name, line)
+
+
 def test_the_gate_runs_the_godot_checks_before_the_tests_and_no_longer_refuses_client():
     gate = (ROOT / "scripts" / "prepush.sh").read_text()
     assert "MAXIM_OVERDRIVE_GODOT=1 MAXIM_OVERDRIVE_ALL_TIERS=1" in gate  # the Godot fixtures and every tier
