@@ -62,11 +62,16 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   - the file is committed and read only when the final pack is frozen (§6).
   - The owner, who labels, sees prompts as stage 1's labelling did.
 - **Nothing that hangs from a wall or ceiling** (brief §7).
+- **Shape difficulty as in tuning:** `hard: shape` on 5–10% of the prompts, near the tuning pool's share, so rule 1's
+  absolute rates aren't depressed by a harder mix (owner, 2026-11-30). Written and sealed: 178 prompts, 14 `hard: shape`.
 
 ## 4. Iterations
 
 - **Pack v1** is the first iteration's pack. It is written from stage 1's `arms.yaml`, with the brief's deltas, and
   is hashed when its run starts.
+- **Every pack's examples are stage 1's four objects** (the footstool, the locker, the birdbath and the aquarium on a
+  stand), so no pack can add a test family's object (owner, 2026-11-30). Packs may change how they encode them.
+- **Iterations are numbered from k = 1,** so the first labels come at k = 2 (owner, 2026-11-30).
 - **The A3 rerun, once, before the first iteration.**
   - It runs stage 1's `arms.yaml` exactly, at seed 0, on all 150 dev prompts, for R and S.
   - Each iteration's drift labels draw from it.
@@ -83,6 +88,8 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   - Drawn, with a seeded generator, from the samples that are C1 candidates (M1, no M2 flag, no step 5 fault); the
     A3 rerun's draws are C0 candidates.
   - Blind to arm and model, with optional `failures` ticked from the brief's §1 themes (brief §7).
+  - The owner labels; no model judges. A local judge (qwen3-vl:32b, stage 1's rubric) agreed with the owner's 218
+    stage 1 labels at binary kappa 0.04, calling 88% "yes" against the owner's 16% (2026-11-30).
 - **What an iteration reports:**
   - every automatic metric;
   - the C1 candidate rate per arm;
@@ -92,7 +99,7 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   a tuning target sample by sample.
 - **The next pack** is written from that report, the S2 fault mix and the `failures` ticks. Its diff against the
   last pack is committed with a one-paragraph reason.
-- **Stop:** the owner calls it, or after 10 packs. The last pack is frozen, and §5 runs.
+- **Stop:** the owner calls it, or after 10 packs (owner, 2026-11-29). The last pack is frozen, and §5 runs.
 
 ## 5. The final test
 
