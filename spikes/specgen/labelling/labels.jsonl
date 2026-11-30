@@ -1,0 +1,218 @@
+{"id":"r002","label":"partly","note":"It looks overall potentially right but it seems to have made it into two sections and I can't help but wonder if it was intended to make one of the blocks thicker so one is the base step and the top is a thinner second step?"}
+{"id":"r003","label":"partly","note":"Looks more like a coffee table, there's no back to the chair and since it's a child's high chair I would expect bars around to prevent the child from falling."}
+{"id":"r005","label":"partly","note":"Overall pretty good, weirdly there is a steel rail in the middle of the ladder. Also the rail doesn't seem to extend to the end of the ladder's last step."}
+{"id":"r006","label":"partly","note":"Looks good in form but specific to the drawer unit there's an odd empty space between the top of the table and the drawer top when I'd expect it to go up to be more or less seemless with the tabletop"}
+{"id":"r008","label":"partly","note":"The glass doesn't appear to be see through, which may be expected in this moment of development. Also the bottom of the jewelry counter appears to be glass, which I'd expect to have a normal base layer connected with the legs with glass simply covering the sides and tops."}
+{"id":"r009","label":"partly","note":"The handle is not a traditional handle were it is on one side with the traditional door handle for someone to grab with their hands. Admittedly the handle that was created actually is for the most part possible, but there doesn't appear to be a gap between the glass and steel handle where someone's handle would need to go."}
+{"id":"r010","label":"no","note":"This was is pretty off but I can see what it was going for. It appears that it made the cart upside down, and placed the wooden counter on the top of the bottom of the upside down cart. The cart also doesn't have any storage space, looking more like a table, without any cooking spaces, warming trays, etc. although admittedly at this resolution maybe a little much to ask."}
+{"id":"r011","label":"no","note":"interestingly it seemed to generate like steel pipe cross sections instead of continous steel pipe for the barrier. I wonder if this is a problem with the description given to generate being too vague?"}
+{"id":"r015","label":"partly","note":"It would be good if the window was slightly thicker than the glass if possible to give a sense of glass placed into the wood if that makes sense. Overall pretty good though."}
+{"id":"r016","label":"partly","note":"Correct dimensions but it did a rectangle shape instead of a circular column."}
+{"id":"r017","label":"partly","note":"Hard to know for sure given the visibility into the component but it appears that the bottom wood planks are extruding from the box and not sure if they are barely attached to the rest of the box if that makes sense. What I see is if I look at the box, I see a small square extruding from the bottom of the planter box suggesting it may be a bit disjointed from the rest of the box is the bottom panel isn't thicker than the rest."}
+{"id":"r018","label":"yes"}
+{"id":"r019","label":"partly","note":"Looks pretty good overall. I don't know if it drew actual drawers into this one, wonder if this is a problem decomposition issue were we should try and decomposte the request into it's smaller component and then combine? Also the top and bottom pieces are bigger than the rest which actually might be right trying to give off the vibe of extending top and bottom which some dressers, nicer dressers, do actually do."}
+{"id":"r020","label":"partly","note":"The steel foot rail is like inserted into the bar and not usable, it's also square instead of circular. For the bar there also isn't any bar top and you'd expect some space for bartending on the opposite side with storage space. Might be asking a lot though?"}
+{"id":"r021","label":"no","note":"Weirdly just has a wood block on top of a steel table essentially."}
+{"id":"r022","label":"no","note":"Looks more like baby seat."}
+{"id":"r025","label":"partly","note":"General shape is altight although instead of adding hooks it appears to have added in squares, is it even capable of making hook shapes?"}
+{"id":"r027","label":"partly","note":"Generally good although I would I think a dinner table would be longer and wider to fit 8ish people."}
+{"id":"r028","label":"partly","note":"Got all the materials but the positioning and sizing of everything is. bit off. So the table should likely be bigger and wider. Also the seat's appear to be placed closer to peoples feet instead of where they would sit placed slightly outside of the table frame."}
+{"id":"r029","label":"yes"}
+{"id":"r030","label":"no","note":"right now just one block of steel and 2 blocks of glass. I'd presume that this was meant to be two cylinders, one smaller steel cylinder on the bottom and one larger glass cylinder on the top."}
+{"id":"r032","label":"yes"}
+{"id":"r033","label":"partly","note":"Just three steel pipes, two taller pipes that maybe would have acted as a barrier if there were more pipes and a small single pipe in the middle. Could this be an issue again with decomposition and limiting the number of objects available to ther system to generate?"}
+{"id":"r035","label":"partly","note":"In form this looks great, although how the wood and steel is laid out is a bit wonky. The rungs extend all the way to the end of the edges of the ladder which makes the steel rails look disjointed, I'm guessing the wood rungs were intended to have sorts of domino's or smaller connections into the steel rails."}
+{"id":"r038","label":"partly","note":"this looks overall pretty solid, but the door handle is a little too flat for someone to realistically grab. It almost looks like a reverse handle where there's the metal base on the outside with the extruding bar smooshed into the door. We'd definitely need it to be extended out of the door so someone could theoretically grasp it with their hands. Oh also this alongside all other doors don't really have hinges which I'm split on whether this should generate with it or seperately integrating into the environment. Oh also this appears to be a left handed door which would be odd, most doors are right handed considering the frequency of right handed people. Oh also there's no handle on the other side of the door, same with the other door I viewed. "}
+{"id":"r039","label":"partly","note":"No wooden front but there does appear to be a concrete counter. Also there appears to be a wooden base which wouldn't be the case for a desk otherwise a chair couldn't be used."}
+{"id":"r042","label":"yes"}
+{"id":"r043","label":"partly","note":"I think this really showcases an issue I've seen in other items. Currently it seems like it added components into the core bookcase frame but wasn't able to hollow it out, but tried to maybe? I'm guessing we don't give the AI the capacity to substract  or union items, or other methods? Maybe that could be the next step with this method to enable the AI to not only create objects but do functions to create more complex ones? "}
+{"id":"r044","label":"partly","note":"not a column, it's a square, but correctly sized."}
+{"id":"r045","label":"partly","note":"kinda right form but no entrance. Actually now that I'm seeing this guessing the AI can't do more complex shapes like trianges since it can't make a roof and instead just uses a smaller square on top."}
+{"id":"r046","label":"partly","note":"interesting form, it got the base right with square wide base and a pole, but the one hook isn't attached to the pole and the other attempted hooks aren't really hoke shapes, there's tall rectangles with a small cylinder at it's base corner."}
+{"id":"r047","label":"no","note":"way off, big blocky structure with a couple thin circles on the back top."}
+{"id":"r049","label":"partly","note":"no grill rack food would be placed on to cook, instead replaced with a solid sheet that isn't connected to the steel pillars connected to the concrete base. Also no grill pit to place coals or whatever, the concrete base is solid likely because of no ability to subtract."}
+{"id":"r050","label":"partly","note":"the bench has the right legs but has a pole instead of seat top with back and base for someone to sit on. The generated bar also isn't sitting on the legs so it would fall, which makes me wonder if  we could introduce a sort of loss function of sorts to these genertions were we use the physics of the game to see if the item remains stable if that makes sense?"}
+{"id":"r051","label":"yes"}
+{"id":"r052","label":"partly","note":"good form but needs a small a base of the bird feeder for seed to flow into and birds to land"}
+{"id":"r054","label":"partly","note":"steel appears to cover the glass as well on one side, side with handle, and the glass side doesn't have a handle like others generated. Door handle is also flat."}
+{"id":"r055","label":"yes"}
+{"id":"r056","label":"partly","note":"handle is flat and only on one side."}
+{"id":"r057","label":"partly","note":"Generally good although I'd expect a top with maybe a door for the trashcan to be taken out, emptied, and put in."}
+{"id":"r058","label":"partly","note":"Good form but seems small."}
+{"id":"r059","label":"partly","note":"no rack, not sure if boxes can go sideways to generate a crosshatch, maybe we also need a rotate function for objection alongside union/subtract. Also the front panel is a little short."}
+{"id":"r061","label":"partly","note":"Same issue as the last street vendor car. It's more like a wood body with a steel table holding it up."}
+{"id":"r062","label":"partly","note":"This one also struggles with seats, putting steel seats essentially on the ground. instead of wood at the right spot. "}
+{"id":"r063","label":"partly","note":"odd dimensions, small tall square  with one side blocked by a back between legs presumbly."}
+{"id":"r064","label":"no","note":"small steel ball with a giant wood block stacked."}
+{"id":"r065","label":"partly","note":"drawer outside of the table and very smll"}
+{"id":"r067","label":"partly","note":"no door and no top hole to toss trash into the encolsure nd trashcan"}
+{"id":"r068","label":"partly","note":"no enclosure to put a chair likely because of lck of subtraction. Also kinda large concrete counter."}
+{"id":"r069","label":"partly","note":"0.3 meters each side"}
+{"id":"r070","label":"yes"}
+{"id":"r071","label":"partly","note":"too shallow concrete bse, too long steel arms and the grill is solid plate."}
+{"id":"r073","label":"partly","note":"same as the other trash can issues mentioned."}
+{"id":"r074","label":"partly","note":"same issue as other trash can enclosures."}
+{"id":"r078","label":"yes"}
+{"id":"r079","label":"partly","note":"odd tall block added ontop of the concrete stop block."}
+{"id":"r083","label":"partly","note":"the rails don't extend long enough tot he end of the ladder. Extra rail int he middle of the ldder."}
+{"id":"r085","label":"partly","note":"I don't know if I can really see this honestly, I see 9 lines with 10 distinct sections that could create those 40 tiles if there were like nestled tiles."}
+{"id":"r086","label":"partly","note":"the main part of the grill appers to be floating and solid without a rack. the concretre base doesn't have any pit to put coals or whatever."}
+{"id":"r087","label":"partly","note":"think it tried to use a cylinder to subtract but wasn't able to subtrct to form the well leaving it with 2 cylinders, one slightly smaller and inserted into the other bigger one to emulate a well."}
+{"id":"r089","label":"partly","note":"legs are good but the bench seat itself is sideways and intersects with the legs."}
+{"id":"r090","label":"partly","note":"The frame is very deep and the window points into the ground which might cquse problems mybe?"}
+{"id":"r091","label":"partly","note":"only 0.5 meter?"}
+{"id":"r093","label":"partly","note":"no area to put a chair."}
+{"id":"r094","label":"partly","note":"1 meter wide but veeeeery tall"}
+{"id":"r096","label":"no","note":"wood tower"}
+{"id":"r098","label":"partly","note":"no ring around the chair and mini table for eating at."}
+{"id":"r099","label":"partly","note":"very off proportions, with the set being small and in betweenthe chair legs."}
+{"id":"r100","label":"partly","note":"no drawers, looks like double dresser top too."}
+{"id":"r101","label":"partly","note":"Can't see the steel, potentially because it's entirely in the drywall column correctly."}
+{"id":"r102","label":"partly","note":"no spot to put trash in, but appears like it may have tried"}
+{"id":"r104","label":"partly","note":"can't see well, possibly because there is a concrete ceiling to the block."}
+{"id":"r105","label":"partly","note":"only one steel plate it seems."}
+{"id":"r108","label":"partly","note":"no well hole, likley because no subtraction function."}
+{"id":"r109","label":"yes"}
+{"id":"r112","label":"partly","note":"think it's either entirely glass or entirely steel?"}
+{"id":"r114","label":"yes"}
+{"id":"r115","label":"partly","note":"Looks like it tried to make more of a standing bench then swithced to the slab but it's standing instead of layed down"}
+{"id":"r116","label":"partly","note":"No top"}
+{"id":"r118","label":"partly","note":"More like a block than a parking stop"}
+{"id":"r121","label":"partly","note":"seems to have made a two part wardrobe with a slit in the middle between the components. Then added in a weird like wooden block. Maybe another substraction function issue?"}
+{"id":"r122","label":"partly","note":"Overall looks pretty good although it's laying on the gorund instead of up. Also the steel handle is like flt inserted into the door like others."}
+{"id":"r123","label":"partly","note":"only 4 slats"}
+{"id":"r124","label":"yes"}
+{"id":"r126","label":"partly","note":"think it did the opposite, steel wrapped around dry wall"}
+{"id":"r127","label":"partly","note":"Very thick instead of thin like a flagpole, and also not sure it's 5 meters, looks closer to 0.5 meters."}
+{"id":"r129","label":"no"}
+{"id":"r130","label":"partly"}
+{"id":"r131","label":"yes"}
+{"id":"r132","label":"partly","note":"Looks more like a rectangle of steel with a top with a glass block"}
+{"id":"r133","label":"partly","note":"pretty good, no drawers in the drawer unit but overall good form."}
+{"id":"r134","label":"partly","note":"no drawers, good shape though."}
+{"id":"r135","label":"no","note":"Looks more like a wood block/stand with a glass box on top."}
+{"id":"r136","label":"partly","note":"overall good, although would expect wheels maybe, although maybe that's asking a lot."}
+{"id":"r138","label":"partly","note":"nothing holding the steel plate above the concrete block, and the steel is a plate instead of a grill rack."}
+{"id":"r140","label":"partly","note":"can't see steel, might just be covered."}
+{"id":"r145","label":"no","note":"not enclosed, and no top"}
+{"id":"r146","label":"yes"}
+{"id":"r148","label":"partly","note":"definitley much better than the other attempts but appears to just be a table with a steel rail, no structure of the bar itself which would be enclosed theoretically with the steel bar alongside wood wall of the bar."}
+{"id":"r150","label":"yes"}
+{"id":"r151","label":"partly","note":"Pretty good although the legs are very thick, probably would be thin, or replaced with wheels. Also the wood doesn't quite extend to the steel edge which looks slightly off."}
+{"id":"r152","label":"partly","note":"first time it attempted to make an extended handle. right now it's a bit elongated and doesn't curve into a handle."}
+{"id":"r153","label":"partly","note":"can't see steel but likely good."}
+{"id":"r154","label":"partly","note":"steel is disjointed, overall good form."}
+{"id":"r156","label":"yes"}
+{"id":"r159","label":"no"}
+{"id":"r160","label":"no"}
+{"id":"r161","label":"partly","note":"close, mybe a little too much concrete extending outside the front blocking the wood front."}
+{"id":"r162","label":"yes"}
+{"id":"r165","label":"partly","note":"can't see well."}
+{"id":"r166","label":"partly","note":"way too thick concrete base compared to a way to thin pole."}
+{"id":"r167","label":"partly","note":"not entirely enclosed"}
+{"id":"r168","label":"partly","note":"no spot to put trash into, no top hole."}
+{"id":"r169","label":"no"}
+{"id":"r170","label":"partly","note":"no hatch crosses but overall good form."}
+{"id":"r172","label":"no"}
+{"id":"r173","label":"partly","note":"maybe slightly too small seats, but overall great form. Although typically picnic tables will have a triangle steel legs, but this works."}
+{"id":"r174","label":"yes"}
+{"id":"r175","label":"partly","note":"32 tiles it seems, overall good form"}
+{"id":"r176","label":"partly","note":"no handle but overall looking better than most lanterns"}
+{"id":"r180","label":"yes"}
+{"id":"r181","label":"yes"}
+{"id":"r182","label":"partly","note":"The enclosed seat is too small for the rest of the chair frame and no leg holes for the kid to put their legs."}
+{"id":"r183","label":"partly","note":"more like steel rectangle"}
+{"id":"r184","label":"yes"}
+{"id":"r185","label":"partly","note":"only one plte it seems, although got this error \"Closest fit. This prompt breaks a limit. yes means the closest object that fits, scaled down only as far as needed.\""}
+{"id":"r186","label":"partly","note":"base of the chair appears upside down and the back of the chair is attached to the legs instead of the seat"}
+{"id":"r187","label":"no","note":"looks like an upside down table."}
+{"id":"r190","label":"partly","note":"the hooks aren't attached to the poll."}
+{"id":"r191","label":"partly","note":"can't see steel"}
+{"id":"r193","label":"no"}
+{"id":"r194","label":"partly","note":"bar looks more like a table and the steel foot rail is floating in the air."}
+{"id":"r195","label":"partly","note":"steel unattached to the bar. Also the inside of the bar doesn't have any enclosures for alcohol or drawers etc."}
+{"id":"r196","label":"partly","note":"steel grill is a plate and doesn't appear attached to the steel arms holding it up. the concrete base also has no place for embers or fuel to be put."}
+{"id":"r198","label":"partly","note":"seems upside down, the seat has it's legs up in the air with the back of the seat attached again to the legs."}
+{"id":"r199","label":"yes"}
+{"id":"r200","label":"no","note":"looks more like a steel poll with concrete base."}
+{"id":"r201","label":"no"}
+{"id":"r202","label":"yes"}
+{"id":"r204","label":"partly","note":"no hooks"}
+{"id":"r206","label":"partly","note":"looks more like a table, no attached seat for example."}
+{"id":"r207","label":"no"}
+{"id":"r208","label":"no"}
+{"id":"r209","label":"yes"}
+{"id":"r210","label":"no"}
+{"id":"r211","label":"no"}
+{"id":"r213","label":"yes"}
+{"id":"r214","label":"partly","note":"no real place to put bird feed but overall good shape"}
+{"id":"r215","label":"partly"}
+{"id":"r216","label":"no"}
+{"id":"r217","label":"partly","note":"looks like a tower of blocks"}
+{"id":"r218","label":"no","note":"looks like a wooden poll"}
+{"id":"r221","label":"partly","note":"can't see steel"}
+{"id":"r225","label":"partly","note":"looks more like a concrete base rather than top"}
+{"id":"r226","label":"no"}
+{"id":"r230","label":"no"}
+{"id":"r231","label":"no"}
+{"id":"r232","label":"yes"}
+{"id":"r233","label":"partly","note":"overall pretty good but have a couple off steel partial bars added in a disjoint way."}
+{"id":"r234","label":"yes"}
+{"id":"r235","label":"partly","note":"can't see steel, also just looks like a poll"}
+{"id":"r236","label":"partly","note":"think it added in. big wooden block, also the table is very small width/legth wise"}
+{"id":"r237","label":"yes"}
+{"id":"r238","label":"no"}
+{"id":"r240","label":"partly","note":"looks like it tried to substract and has a smaller concrete column in the middle where. hole would go."}
+{"id":"r241","label":"partly","note":"no drawers"}
+{"id":"r242","label":"yes"}
+{"id":"r243","label":"no","note":"no drawers"}
+{"id":"r246","label":"partly","note":"can't see steel"}
+{"id":"r247","label":"partly","note":"drawer placed placed appropriately but not carved out."}
+{"id":"r249","label":"partly","note":"disjointed bars."}
+{"id":"r250","label":"partly","note":"not enclosed"}
+{"id":"r254","label":"no"}
+{"id":"r256","label":"partly","note":"really good overall but the dimensions are a bit off, typically would be a bit longer to fit 2 - 3 people on one side and 1 person on the ends."}
+{"id":"r258","label":"partly","note":"missing a leg"}
+{"id":"r259","label":"partly","note":"no well hole."}
+{"id":"r260","label":"partly","note":"very small, looks more like a parking stop block."}
+{"id":"r261","label":"no","note":"block"}
+{"id":"r262","label":"partly","note":"no top to the counter, also looks like it's a glass base instead of another non-transparent base."}
+{"id":"r266","label":"yes"}
+{"id":"r268","label":"no","note":"small roof and the box looks more like a slab"}
+{"id":"r269","label":"partly","note":"looks like only the drawer unit"}
+{"id":"r270","label":"no"}
+{"id":"r271","label":"partly","note":"concrete base is very toll and somewhat thick"}
+{"id":"r272","label":"partly","note":"looks more like a stool, no back"}
+{"id":"r275","label":"no","note":"Looks more like a steel box with a glass top."}
+{"id":"r276","label":"partly","note":"no hole for putting trash"}
+{"id":"r277","label":"no","note":"Looks like a wood dresser with a steel base. No glass seen."}
+{"id":"r278","label":"partly","note":"good shape and form, no drawers to remove, just stacked blocks it appears."}
+{"id":"r280","label":"no"}
+{"id":"r284","label":"partly","note":"no hole to put the trash in."}
+{"id":"r285","label":"partly","note":"no hooks"}
+{"id":"r286","label":"partly","note":"good although theirs an odd gap between the 3rd and 4th bar, and they're also quite short."}
+{"id":"r290","label":"no"}
+{"id":"r292","label":"yes"}
+{"id":"r293","label":"yes"}
+{"id":"r294","label":"partly","note":"weirdly has like legs or arms of concrete sticking out."}
+{"id":"r295","label":"partly","note":"very short"}
+{"id":"r296","label":"no"}
+{"id":"r297","label":"partly","note":"more like a table without the table top, formed a square instead of a line."}
+{"id":"r298","label":"partly","note":"very short"}
+{"id":"r300","label":"partly","note":"Great form but doesn't have a top"}
+{"id":"r301","label":"partly","note":"no hooks"}
+{"id":"r302","label":"no","note":"only a single pipe cross section"}
+{"id":"r303","label":"partly","note":"no top or handle and kinda tall"}
+{"id":"r304","label":"yes"}
+{"id":"r305","label":"partly","note":"Little tall"}
+{"id":"r306","label":"yes"}
+{"id":"r307","label":"no"}
+{"id":"r308","label":"no"}
+{"id":"r310","label":"partly","note":"odd door configuration"}
+{"id":"r311","label":"partly","note":"Looks like the glass is on top of the window instead of in it."}
+{"id":"r313","label":"partly","note":"no well hole"}
+{"id":"r314","label":"partly","note":"more like steel rectanlge, and it's a bit off center the concrete base."}
+{"id":"r315","label":"yes"}
+{"id":"r316","label":"no"}
+{"id":"r318","label":"no"}
+{"id":"r319","label":"no"}

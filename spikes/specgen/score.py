@@ -320,9 +320,23 @@ def m8(samples: list[Sample]) -> dict[str, Any]:
     }
 
 
+def good_on_labelling_sets(samples: list[Sample], draws: labelling.Draws, labels: Labels) -> dict[SampleKey, bool]:
+    """Whether each sample drawn for the paired and trend sets is a good spec, for M9 per good spec (E8, E17): every
+    drawn sample, so one failing M1 (never rendered, never labelled) still adds its cost; M8's items are left out,
+    because their "yes" answers "closest fit", not plan §5's composite (O99: E8's "labelled set")."""
+    index = {s.key: s for s in samples}
+    keys = [(i["model"], i["arm"], i["prompt_id"], i["seed"]) for i in labelling.items(draws) if i["set"] != "m8"]
+    if missing := [k for k in keys if k not in index]:
+        raise ScoreRefused(f"M9 per good spec needs every drawn sample: {len(missing)} missing (e.g. {missing[:2]})")
+    return {
+        k: is_good(index[k], labels.label.get(k))
+        for k in keys
+    }
+
+
 def m9(samples: list[Sample], good: Mapping[SampleKey, bool] | None) -> dict[str, Any]:
     """M9 cost per cell: prompt and completion tokens and wall time, in total, per sample and per M1 pass; and per good
-    spec on the labelled set only (errata E8, E17)."""
+    spec over the cell's samples ``good`` names, the paired and trend sets' draws (errata E8, E17)."""
     out = {}
     for key in sorted({(s.model, s.arm) for s in samples}):
         cell = [s for s in samples if (s.model, s.arm) == key]
@@ -341,7 +355,7 @@ def m9(samples: list[Sample], good: Mapping[SampleKey, bool] | None) -> dict[str
         if good is not None:
             labelled = [s for s in cell if s.key in good]
             n_good = sum(good[s.key] for s in labelled)
-            row["per_good_spec_labelled_set"] = (
+            row["per_good_spec_labelling_sets"] = (
                 {
                     "tokens": sum(s.prompt_tokens + s.completion_tokens for s in labelled) / n_good,
                     "wall_s": sum(s.wall_s for s in labelled) / n_good,
@@ -496,8 +510,7 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
             raise ScoreRefused("§6's decision is computed on the complete dev split only")
         result["decision"] = decision(samples, draws, labels)
         result.update(m6_m8_labels(samples, labels))
-        index = {s.key: s for s in samples}
-        good = {k: is_good(index.get(k), v) for k, v in labels.label.items()}
+        good = good_on_labelling_sets(samples, draws, labels)
     result["m9"] = m9(samples, good)
     return result
 

@@ -5,11 +5,13 @@ slug: read-a-small-generator-s-failures-before-judging-its
 title: "Read a small generator's failures before judging its capacity: they may be its output format"
 date: '2026-11-28'
 section: Acting, refusals and learning
-amended: []
+amended:
+- date: '2026-11-29'
+  why: its evidence moved to stage1/posthoc.md when the results were split
 ---
 **Most of the small model's refused objects were malformed boxes, a pattern consistent with confusing a corner
 and a size but not yet separated from a capacity limit.** *Evidence:* the spec generator spike, stage 1
-(`docs/design/research/specgen_spike/results.md`, dev split). Qwen3.5 4B under A3 (grammar, examples, up to 3
+(`docs/design/research/specgen_spike/stage1/posthoc.md`, dev split). Qwen3.5 4B under A3 (grammar, examples, up to 3
 retries) ends `out_of_range` in 487 of 1,200 samples, each with a box fault: zero extent on an axis (219), `max_cm`
 below `min_cm` (165) or both (103). 584 of its 638 inverted axes have a max at most half the min, which fits a size
 written where a corner belongs; that rule is a heuristic, and one example was read by hand. Of 637 first-attempt
