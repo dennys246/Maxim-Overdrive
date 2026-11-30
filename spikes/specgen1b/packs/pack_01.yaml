@@ -48,9 +48,8 @@ instructions:
         Plan the parts before any geometry. Reply with {"format": "r1", "intent": one sentence saying what the parts
         are, "name": a lowercase_snake_case name, "parts": [...], "primitives": [...]}, with the keys in that order.
         - "parts" lists the object's parts, numbered from 0 in the order listed, each {"name": a short
-          lowercase_snake_case name, unique in the object, "function": one of seat, back, leg, top, shelf, panel,
-          door, handle, rail, post, base, frame, rung, drawer, hook, other, "rests_on": a list of what the part
-          rests on, each "floor" or the number of another part}.
+          lowercase_snake_case name, unique in the object, "function": one of $functions, "rests_on": a list of
+          what the part rests on, each "floor" or the number of another part}.
         - Every primitive starts with "part": the number of the part it belongs to. A part may have several
           primitives, and every part has at least one.
         - A part touches everything it rests on. "floor" means it stands at the object's lowest level. A part never
@@ -188,7 +187,7 @@ schemas:
             - *cylinder1
 
 # The same four objects in all three forms: stage 1's examples (owner, 2026-11-30), each grammar-valid in its form and
-# passing every check of steps 1 to 5 (tests/test_specgen1b_pack.py).
+# passing every check of steps 1 to 5 (tests/test_specgen1b_loop.py, the examples test).
 examples:
   - prompt: a wooden footstool
     r0:

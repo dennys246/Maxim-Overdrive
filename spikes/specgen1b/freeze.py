@@ -1,6 +1,11 @@
-"""Stage 1b's freeze manifest, ``freeze.sha256`` (plan §7): the SHA-256 of every module and data file at the package's
-root (the instrument: conversion, the plan check, step 5, the diagnostics, the loop, the scorer, the labelling sets,
-the ``function`` list, the feedback sentences and the seeds), and the sealed test prompts' hash, ``prompts_test``.
+"""Stage 1b's freeze manifest, ``freeze.sha256`` (plan §7): the SHA-256 of the instrument's files (``FROZEN``:
+conversion, the plan check, step 5, the diagnostics, the loop, the scorer, the labelling sets, the ``function`` list,
+the feedback sentences and the seeds, and what they read), and the sealed test prompts' hash, ``prompts_test``.
+
+The host side, the labelling page and the one-off tools (``UNFROZEN``) stay editable after the freeze: C2's hosted
+client is built once the owner names its provider (plan §9), and a page fix must not void every earlier run (build
+round 1, A1). Each run still records them, in its header's ``spike_tree``. Every root file is one or the other, so a
+new file must be placed before anything runs.
 
 The manifest is written once, at the freeze commit, when the owner says so, with the test file's hash the owner gives
 (the test file itself is never read before the final test). Every run refuses a tree that differs from it, so nothing
@@ -29,9 +34,25 @@ class FreezeRefused(ValueError):
     """The tree isn't the frozen one: no manifest, a file that differs, or one the manifest doesn't list."""
 
 
+FROZEN = (
+    "arms.py", "check.py", "faults.py", "feedback.py", "feedback.yaml", "freeze.py", "instrument.py",
+    "instrument.yaml", "labels.py", "labelsets.py", "loop.py", "outcomes.py", "pack.py", "plan.py", "prompts.py",
+    "provenance.py", "records.py", "reply.py", "rules.py", "runset.py", "scorer.py", "solids.py", "stats.py",
+    "strict.py",
+)  # fmt: skip
+UNFROZEN = ("__init__.py", "labelpage.py", "probe_grammar.py", "recount_d6.py", "run.py", "serve.py")
+
+
 def frozen_files(base: Path) -> list[str]:
-    """Every module and data file at the package's root, by name: a new one must be in the manifest too."""
-    return sorted(p.name for p in [*base.glob("*.py"), *base.glob("*.yaml")])
+    """The instrument's files, refused if any root file is neither frozen nor named as unfrozen."""
+    present = {p.name for p in [*base.glob("*.py"), *base.glob("*.yaml")]}
+    unplaced = sorted(present - set(FROZEN) - set(UNFROZEN))
+    if unplaced:
+        raise FreezeRefused(f"{unplaced} are neither FROZEN nor UNFROZEN in freeze.py: place each before a run")
+    missing = sorted(set(FROZEN) - present)
+    if missing:
+        raise FreezeRefused(f"frozen files {missing} are missing from the package")
+    return sorted(FROZEN)
 
 
 def sha256(path: Path) -> str:
@@ -52,6 +73,8 @@ def read_manifest(base: Path) -> tuple[dict[str, str], str]:
             raise FreezeRefused(f"{MANIFEST} line {number}: not '<sha256>  <name>'")
         digest, name = parts
         if name == PROMPTS_TEST:
+            if prompts_test is not None:
+                raise FreezeRefused(f"{MANIFEST} line {number}: a second {PROMPTS_TEST} line")
             prompts_test = digest
         elif name in files:
             raise FreezeRefused(f"{MANIFEST} line {number}: {name} listed twice")
@@ -68,7 +91,7 @@ def check(base: Path = HERE) -> dict[str, str]:
     present = frozen_files(base)
     if sorted(files) != present:
         raise FreezeRefused(
-            f"{MANIFEST} lists {sorted(files)}, the package holds {present}: "
+            f"{MANIFEST} lists {sorted(files)}, the instrument is {present}: "
             f"unlisted {sorted(set(present) - set(files))}, missing {sorted(set(files) - set(present))}"
         )
     wrong = [name for name in present if sha256(base / name) != files[name]]

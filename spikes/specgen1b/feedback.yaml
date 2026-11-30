@@ -1,7 +1,9 @@
-# Stage 1b's feedback sentences (stage1b_brief.md §4 "Feedback"; owner, 2026-11-30: a frozen file, not the pack, and
-# one sentence per plan_ref cause). Frozen by SHA-256 at the freeze commit. A message is the attempt's faults in step
-# order, each "<code>: <sentence>" with only the indices named in braces filled in (whole numbers this code wrote),
-# then `closing`. A world outcome is `world_outcome` alone, naming no code. Nothing here ever holds model text.
+# Stage 1b's feedback sentences (stage1b_brief.md §4 "Feedback"; O101: a frozen file, not the pack, and one sentence
+# per plan_ref cause). Frozen by SHA-256 at the freeze commit. A message is the attempt's faults in step order, each
+# "<code>: <sentence>" with only the indices named in braces filled in (whole numbers this code wrote), then
+# `closing`. A world outcome is `world_outcome` alone, naming no code. Step 4's spec faults lead with place's own
+# `agent_text` instead of the bare code ("code" or "code (field)"): engine-written, a closed vocabulary, never input
+# (simcore.core.refusals, `Refused.field`). Nothing here ever holds model text.
 version: 1
 
 closing: "Reply with a corrected object."
@@ -19,8 +21,9 @@ never_fed: [too_small]  # a world outcome that passes M1 (D34): never fed back i
 spec_faults:
   out_of_range:
     reach: "primitive {primitive} reaches past 300 cm on an axis."
-  bad_shape:
-    plan_form: "the reply's format, parts list or a primitive's part number is not in the required form."
+    domain: "primitive {primitive} has a value far outside 0 to 300 cm."
+  plan_form:
+    form: "the reply's format, parts list or a primitive's part number is not in the required form."
   plan_ref:
     rests_on_unknown: "part {part} rests on a part number the plan doesn't have."
     primitive_unknown: "primitive {primitive} names a part number the plan doesn't have."

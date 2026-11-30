@@ -20,10 +20,11 @@ import geometry  # stage 1's, read-only
 import protocol  # stage 1's, read-only
 import score  # stage 1's, read-only: its Sample holds M2's flags
 
+from simcore.core.digest import digest
 from specgen1b import HERE, loop, rules, solids
 from specgen1b.arms import A3_PACK, A3_RERUN, ARMS
 from specgen1b.check import check_attempt, densities
-from specgen1b.faults import Fault
+from specgen1b.faults import READ, Fault
 from specgen1b.instrument import Instrument
 from specgen1b.pack import Pack, read_pack
 from specgen1b.records import SampleKey
@@ -33,6 +34,7 @@ from specgen1b.strict import FileRefused
 @dataclass(frozen=True)
 class Outcome:
     key: SampleKey
+    run: tuple[str, str, int | None]  # the header's (what, split, iteration): a scoring reads one run's set (DB1)
     stratum: str
     family: str | None
     seen: bool | None
@@ -40,7 +42,7 @@ class Outcome:
     code: str | None
     m1_pass: bool
     degenerate: bool  # any of stage 1's M2 flags
-    faults: tuple[Fault, ...]  # the scored attempt's: steps 2 to 4's one fault, or step 5's
+    s2_codes: tuple[str, ...]  # S2 (brief §5): the scored attempt's codes of steps 2 to 5, for every arm alike
     step5_faults: int
     components: int | None
     com_over_base: bool | None
@@ -81,6 +83,8 @@ def _b_outcome(
 ) -> tuple[Any, int, bool]:
     a = ARMS[head["arm"]]
     constrained = head["schema_digest"] is not None
+    if constrained and head["schema_digest"] != digest(pack.schema(a)):
+        raise FileRefused(f"a {head['arm']} run's schema digest isn't its pack's schema: not this pack's run (DB5)")
     checked = []
     for x in rec["attempts"]:
         finish = "length" if x.get("context_overflow") else x["finish"]
@@ -94,7 +98,7 @@ def _a3_outcome(rec: Mapping[str, Any], inst: Instrument, arms_yaml: Mapping[str
     last = rec["attempts"][-1]
     finish = "length" if last.get("context_overflow") else last["finish"]
     verdict, spec = protocol.classify(last["raw"], finish, A3_RERUN, arms_yaml)
-    faults: tuple[Fault, ...] = ()
+    faults: tuple[Fault, ...] = ()  # step 5's, when it ran
     diag = None
     if verdict.m1_pass and spec is not None:
         prims = protocol.authored(spec)
@@ -119,17 +123,19 @@ def outcome(
     prompt = rec["prompt"]
     if key.pack == A3_PACK:
         verdict, spec, step5, diag = _a3_outcome(rec, inst, arms_yaml)
-        faults = step5 if verdict.m1_pass else ()
         klass, code, m1, attempts, disagrees = verdict.klass, verdict.code, verdict.m1_pass, len(rec["attempts"]), False
+        s2 = tuple(f.code for f in step5) if m1 else (() if code is None else (code,))  # steps 2-4's code, as stage 1's
     else:
         if key.pack not in packs:
             raise FileRefused(f"no pack in packs/ has the hash {key.pack}: a run's pack must stay in the tree")
         c, attempts, disagrees = _b_outcome(rec, head, packs[key.pack], inst, arms_yaml)
         spec, step5, diag = c.spec, c.rule_faults, c.diagnostics
-        faults = (c.fault,) if c.fault is not None else c.rule_faults
+        found = (c.fault,) if c.fault is not None else c.rule_faults
+        s2 = tuple(f.code for f in found if f.step != READ)  # brief §5: steps 2 to 5
         klass, code, m1 = c.klass, (c.verdict.code if c.verdict else (c.fault.code if c.fault else None)), c.m1_pass
     return Outcome(
         key=key,
+        run=(head["run"]["what"], head["run"]["split"], head["run"]["iteration"]),
         stratum=prompt["stratum"],
         family=prompt["family"],
         seen=prompt["seen"],
@@ -137,7 +143,7 @@ def outcome(
         code=code,
         m1_pass=m1,
         degenerate=m1 and _degenerate(spec, meta),
-        faults=tuple(faults),
+        s2_codes=s2,
         step5_faults=len(step5),
         components=None if diag is None else diag.components,
         com_over_base=None if diag is None else diag.com_over_base,

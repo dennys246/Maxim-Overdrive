@@ -1,5 +1,7 @@
-"""Stage 1b's feedback messages, built only from ``feedback.yaml``'s fixed sentences and whole-number indices (brief §4
-"Feedback"; build checklist: one sentence per code, tested for the indices they name and for carrying no model text).
+"""Stage 1b's feedback messages, built from ``feedback.yaml``'s fixed sentences and whole-number indices, and for step
+4's spec faults place's own ``agent_text`` (brief §4 "Feedback": "its code and sentence, as A3 feeds them"). That text
+is engine-written: a code and at most a field name simcore wrote, never input (``simcore.core.refusals``, the
+``Refused`` invariant), so no message carries model text (build checklist; build round 1, BB3).
 
 The findings live only in the generator's loop: never a ``RefusalCode``, ``agent_text`` an NPC reads, or anything an
 NPC perceives (round 1, SF-1). Which faults an arm feeds back is the loop's decision (``loop.feeds``); this module
@@ -34,7 +36,8 @@ _KEYS = {
 # The indices each code's sentences may name, and must name all of (brief §4: "the indices the code concerns").
 SLOTS = {
     ("out_of_range", "reach"): {"primitive"},
-    ("bad_shape", "plan_form"): set(),
+    ("out_of_range", "domain"): {"primitive"},
+    ("plan_form", "form"): set(),
     ("plan_ref", "rests_on_unknown"): {"part"},
     ("plan_ref", "primitive_unknown"): {"primitive"},
     ("plan_ref", "self_rest"): {"part"},
@@ -58,7 +61,7 @@ class Sentences:
     place_codes: dict[str, str]
 
     def is_world_outcome(self, code: str | None) -> bool:
-        return code in self.world_outcome_codes or code in self.never_fed
+        return code in self.world_outcome_codes
 
 
 def _fields(template: str) -> set[str]:
@@ -105,6 +108,8 @@ def sentence(f: Fault, s: Sentences) -> str:
     if f.step == READ:
         return s.parse_failure
     if f.step == WORLD:
+        if f.code in s.never_fed:  # D34: too_small passes M1, so a loop that feeds it back has a bug upstream
+            raise ValueError(f"{f.code} is never fed back (feedback.yaml never_fed)")
         if s.is_world_outcome(f.code):
             return s.world_outcome
         return f"{f.agent_text}: {s.place_codes[f.code]}"

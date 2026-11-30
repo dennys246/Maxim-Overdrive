@@ -8,7 +8,9 @@
   (W5, delta 1 D11). The reach check applies to every B arm, B0 included (owner, 2026-11-30, O101), so B0 and B1
   differ only by the plan. Stage 1's ``protocol.convert`` is unchanged and does the rest (W4).
 
-A malformed plan can't pass r1's grammar; without one (C2) it is ``bad_shape``, cause ``plan_form``, naming no index.
+A malformed plan can't pass r1's grammar; without one (C2) it is ``plan_form``, a code of this loop's own, naming no
+index. A value beyond the coordinate domain (``subcell_solids.md`` §2.1's ``coordinate_limit_um``) is ``out_of_range``,
+cause ``domain``, before anything converts it, so no reply can overflow a check (build round 1, TB1).
 """
 
 from __future__ import annotations
@@ -22,6 +24,8 @@ import protocol  # stage 1's, read-only
 from specgen1b.faults import CONVERT, READ, Fault
 
 R0, R1 = "r0", "r1"
+PLAN_FORM = "plan_form"  # step 2's own code for an r1 plan outside r1's form; never a RefusalCode (round 1, BB4)
+_CM_KEYS = ("min_cm", "max_cm", "at_cm", "size_cm", "center_xy_cm", "radius_cm", "z_cm")
 _PLAN_PART_KEYS = {"name", "function", "rests_on"}
 
 
@@ -48,7 +52,10 @@ def read(content: str, finish: str | None, *, grammar: bool) -> tuple[str | None
     """Step 1: (the class it ended in, or None) and the parsed reply."""
     if finish == "length":
         return protocol.TRUNCATED, None
-    reply = protocol.parse_reply(content, "A3" if grammar else "A0")
+    try:
+        reply = protocol.parse_reply(content, "A3" if grammar else "A0")
+    except ValueError:  # an integer past Python's 4,300-digit limit: the parse fails, as any unreadable reply does
+        reply = None
     if reply is None:
         return protocol.PARSE_FAILURE, None
     return None, reply
@@ -114,13 +121,42 @@ def _reach_cm(p: Mapping[str, Any]) -> int | None:
         return max(values)
     centre, r, z = p.get("center_xy_cm"), p.get("radius_cm"), p.get("z_cm")
     if p.get("kind") == "cylinder" and isinstance(centre, list) and _whole_list(centre, 2) and isinstance(r, int):
+        if not _whole(r):  # a boolean radius isn't whole centimetres (TB9)
+            return None
         top = max(z) if isinstance(z, list) and _whole_list(z, 2) else 0
         return max(int(centre[0]) + r, int(centre[1]) + r, int(top))
     return None
 
 
+def _beyond(p: Mapping[str, Any], limit_cm: int) -> bool:
+    """Whether any whole number among the primitive's centimetre values lies beyond the coordinate domain (§2.1):
+    checked before anything divides or sums them, so no value can overflow a float on its way to ``place``."""
+    values = [p.get(k) for k in _CM_KEYS]
+    flat = [x for v in values for x in (v if isinstance(v, list) else [v])]
+    return any(isinstance(x, int) and _whole(x) and abs(x) > limit_cm for x in flat)
+
+
+def _domain_fault(primitives: object, reach_cm: int, limit_cm: int) -> Fault | None:
+    """Step 2's refusals of a primitive's place: beyond the coordinate domain, or reaching past ``reach_cm``."""
+    for i, p in enumerate(primitives if isinstance(primitives, list) else []):
+        if not isinstance(p, dict):
+            continue
+        if _beyond(p, limit_cm):
+            return Fault(CONVERT, "out_of_range", "domain", (("primitive", i),))
+        reach = _reach_cm(p)
+        if reach is not None and reach > reach_cm:
+            return Fault(CONVERT, "out_of_range", "reach", (("primitive", i),))
+    return None
+
+
 def convert(
-    reply: Mapping[str, Any], *, form: str, reach_cm: int, functions: Sequence[str], arms: Mapping[str, Any]
+    reply: Mapping[str, Any],
+    *,
+    form: str,
+    reach_cm: int,
+    limit_cm: int,
+    functions: Sequence[str],
+    arms: Mapping[str, Any],
 ) -> Converted | Fault:
     """Step 2: the r0 spec stage 1's protocol reads, or the first fault (brief §4: the first refusal ends the
     attempt's checks)."""
@@ -129,14 +165,12 @@ def convert(
     if form == R1:
         plan, owners = _plan(reply, functions), _owners(reply.get("primitives"))
         if plan is None or owners is None:
-            return Fault(CONVERT, "bad_shape", "plan_form")
+            return Fault(CONVERT, PLAN_FORM, "form")
         body = {k: v for k, v in reply.items() if k not in ("format", "parts")}
         body["primitives"] = [
             _corner_and_size({k: v for k, v in p.items() if k != "part"}) for p in reply["primitives"]
         ]
-    listed = body.get("primitives")
-    for i, p in enumerate(listed if isinstance(listed, list) else []):
-        reach = _reach_cm(p) if isinstance(p, dict) else None
-        if reach is not None and reach > reach_cm:
-            return Fault(CONVERT, "out_of_range", "reach", (("primitive", i),))
+    fault = _domain_fault(body.get("primitives"), reach_cm, limit_cm)
+    if fault is not None:
+        return fault
     return Converted(protocol.convert(body, arms), plan, owners)

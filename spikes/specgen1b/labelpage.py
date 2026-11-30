@@ -2,7 +2,8 @@
 renders were checked against a CPU ray cast (``spikes/specgen/labelling/README.md``), with a declared delta:
 - the ten ``failures`` checkboxes beside the label, from the instrument's themes (O97), saved per labelled item;
 - its file is ``labels.py``'s versioned format: a header line naming the label set, then
-  ``{"id", "label", "failures", "note"?}`` per labelled item; a resume refuses another set's or version's file;
+  ``{"id", "label", "failures", "note"?}`` per labelled item; a resume refuses any file whose first line isn't this
+  set's header, and refuses it whole if any row is one ``labels.read_labels`` would refuse;
 - its browser storage is per label set, so two sets' progress never mixes.
 
 The page is read from stage 1's ``labelling/tools/build3d.py`` (its ``PAGE`` template, as data) and changed by
@@ -74,6 +75,62 @@ def inside(a: Mapping[str, Any], b: Mapping[str, Any], eps: float = 1e-9) -> boo
     return bool(centres + a["r"] <= b["r"] + eps)
 
 
+# Stage 1's resume read any line of any file. This one parses the whole file first, refuses it unless its first line
+# is this set's header, and refuses it whole if any row is one `labels.read_labels` would refuse, so stage 1's labels
+# (same r001 ids, no header) can never fill a stage 1b set (build round 1, WB3, X6).
+_STAGE1_LOAD = """document.getElementById("load").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const ids = new Set(ITEMS.map(it => it.id));
+  let ok = 0, bad = 0;
+  for (const line of (await f.text()).split("\\n")) {
+    if (!line.trim()) continue;
+    try {
+      const r = JSON.parse(line);
+      if (ids.has(r.id) && LABELS.includes(r.label)) {
+        labels[r.id] = r.label; ok++;
+        if (typeof r.note === "string" && r.note.trim()) notes[r.id] = r.note;
+      } else bad++;
+    } catch (err) { bad++; }
+  }
+  store(); nextUnlabelled(); shown = -1; render();
+  setStatus(`Loaded ${ok} label(s)` + (bad ? `; ${bad} line(s) refused (unknown id or label).` : "."));
+  e.target.value = "";
+};"""
+_LOAD = """document.getElementById("load").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  e.target.value = "";
+  const ids = new Set(ITEMS.map(it => it.id)), keys = ["id", "label", "failures", "note"];
+  const lines = (await f.text()).split("\\n").filter(l => l.trim());
+  let rows;
+  try { rows = lines.map(l => JSON.parse(l)); }
+  catch (err) { setStatus("Refused: that file isn't JSON lines."); return; }
+  const h = rows[0] || {};
+  if (h.kind !== "header" || h.format !== HEADER.format || h.version !== HEADER.version
+      || h.label_set !== HEADER.label_set) {
+    setStatus("Refused: that file isn't this set's saved labels; its first line must be set "
+      + HEADER.label_set + "'s header.");
+    return;
+  }
+  const seen = new Set();
+  for (const r of rows.slice(1)) {
+    const fs = r && r.failures;
+    const good = r && typeof r === "object" && Object.keys(r).every(k => keys.includes(k)) && ids.has(r.id)
+      && !seen.has(r.id) && LABELS.includes(r.label) && Array.isArray(fs) && fs.every(x => FAILURES.includes(x))
+      && new Set(fs).size === fs.length && (!("note" in r) || typeof r.note === "string");
+    if (!good) {
+      setStatus("Refused the whole file: a line isn't a label of this set (" + JSON.stringify(r) + ").");
+      return;
+    }
+    seen.add(r.id);
+  }
+  for (const r of rows.slice(1)) {
+    labels[r.id] = r.label;
+    if (r.failures.length) failures[r.id] = r.failures; else delete failures[r.id];
+    if (typeof r.note === "string" && r.note.trim()) notes[r.id] = r.note;
+  }
+  store(); nextUnlabelled(); shown = -1; render();
+  setStatus(`Loaded ${rows.length - 1} label(s).`);
+};"""
 _NOTE_AREA = (
     '        <textarea id="note" placeholder="e.g. no handle; legs float above the seat; reads as a table,'
     ' not a chair"></textarea>\n      </div>'
@@ -160,21 +217,7 @@ def substitutions(label_set: str, inst: Instrument) -> list[tuple[str, str]]:
             "`Saved all ${lines.length - 1}.`",
         ),
         ("(left ? `Saved ${lines.length};", "(left ? `Saved ${lines.length - 1};"),
-        (
-            "      const r = JSON.parse(line);\n      if (ids.has(r.id) && LABELS.includes(r.label)) {",
-            "      const r = JSON.parse(line);\n"
-            '      if (r.kind === "header") {\n'
-            "        if (r.format !== HEADER.format || r.version !== HEADER.version"
-            " || r.label_set !== HEADER.label_set) {\n"
-            "          setStatus(\"Refused: that file is another label set's, or another version's.\"); e.target.value"
-            ' = ""; return;\n'
-            "        }\n"
-            "        continue;\n"
-            "      }\n"
-            "      const fs = Array.isArray(r.failures) ? r.failures : [];\n"
-            "      if (ids.has(r.id) && LABELS.includes(r.label) && fs.every(f => FAILURES.includes(f))) {\n"
-            "        if (fs.length) failures[r.id] = fs;",
-        ),
+        (_STAGE1_LOAD, _LOAD),
     ]
 
 
@@ -184,13 +227,29 @@ def _items(path: Path, inst: Instrument) -> tuple[str, list[dict[str, Any]]]:
         raise FileRefused(f"{path.name} is empty")
     head = rows[0]
     exact_keys(head, {"kind", "format", "version", "label_set"}, f"{path.name}: header")
-    if head["format"] != ITEMS_FORMAT or head["version"] != labels.VERSION:
-        raise FileRefused(f"{path.name}: not a version {labels.VERSION} {ITEMS_FORMAT} file")
+    if head["kind"] != "header" or head["format"] != ITEMS_FORMAT or type(head["version"]) is not int:
+        raise FileRefused(f"{path.name}: not a {ITEMS_FORMAT} file")
+    if head["version"] != labels.VERSION or not labels.SET_NAME.match(str(head["label_set"])):
+        raise FileRefused(f"{path.name}: version {head['version']!r} or label set {head['label_set']!r} unknown")
     for row in rows[1:]:
         exact_keys(row, {"id", "prompt", "prims"}, f"{path.name}: {row.get('id')!r}")
+        if not (isinstance(row["id"], str) and isinstance(row["prompt"], str) and _prims_ok(row["prims"])):
+            raise FileRefused(f"{path.name}: {row['id']!r} needs a text id, a prompt and the page's primitives")
     if set(THEMES) != set(inst.failures):
         raise FileRefused("the page's theme texts must be the instrument's failures, exactly")
     return str(head["label_set"]), rows[1:]
+
+
+_PRIM_KEYS = {"box": {"t", "min", "max", "mat", "rgb"}, "cyl": {"t", "c", "r", "z", "mat", "rgb"}}
+
+
+def _prims_ok(prims: object) -> bool:
+    """``labelsets.page_prims``' form: a non-empty list of boxes and cylinders, each holding exactly its keys."""
+    return (
+        isinstance(prims, list)
+        and bool(prims)
+        and all(isinstance(p, dict) and set(p) == _PRIM_KEYS.get(str(p.get("t")), set()) for p in prims)
+    )
 
 
 def build(items_path: Path, inst: Instrument | None = None) -> str:
@@ -223,7 +282,11 @@ def main(argv: list[str] | None = None) -> int:
     if len(args) != 2:
         print("usage: python -m specgen1b.labelpage <label set dir> <out.html>", file=sys.stderr)
         return 2
-    html = build(Path(args[0]) / "items.jsonl")
+    try:
+        html = build(Path(args[0]) / "items.jsonl")
+    except (FileRefused, FileNotFoundError) as exc:
+        print(f"labelpage: refused: {exc}", file=sys.stderr)
+        return 2
     Path(args[1]).write_text(html, encoding="utf-8")
     print(f"labelpage: wrote {args[1]}")
     return 0

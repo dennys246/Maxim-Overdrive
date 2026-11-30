@@ -1,17 +1,21 @@
 """Score stage 1b's runs (brief §5, §8; plan §4, §5, §6). Throwaway spike code, never imported by ``src/``.
 
-Every verdict is re-derived from the raw replies (``outcomes.py``). Per (model, arm) it reports M1, S1 (M1 passes with
-no step 5 fault, ``too_small`` included), S2 (each code at the scored attempt, steps 2 to 5), S3 (the diagnostics),
-the attempts used, the C0 and C1 candidate rates, and the iteration's objective, the mean C1 candidate rate over the
-four B arms. With labels it adds C0 and C1 (brief §5), and at the final test plan §6's rule per model:
+One scoring reads one run set (``runset.load``): every verdict re-derived from the raw replies. Per (model, arm) it
+reports M1, S1 (M1 passes with no step 5 fault, ``too_small`` included), S2 (each code at the scored attempt, steps 2
+to 5), S3 (the diagnostics), the attempts used, the C0 and C1 candidate rates, and the iteration's objective, the mean
+C1 candidate rate over the four B arms. With labels it adds C0 and C1 (brief §5): each labelled candidate counts its
+draw weight (the inverse of its chance of being drawn), so a cell's estimate is unbiased; a cell whose draw can't
+support an estimate reports None and why. At the final test, plan §6's rule per model:
 1. any B arm whose C1 lower bound, at 98.75% two-sided, reaches P becomes the Phase 6 caller candidate;
 2. each hypothesis on its pair (H1: B1 - B0, H2: B2 - B1, both on C1; H3: B3 - B2 on M1), at 98.33%: a paired Δ that
    excludes zero with the later arm higher is adopted into the generator's loop;
 3. otherwise, neither.
-C2 and the A3 rerun are reported beside the rule and never in it (O58; brief §6).
+C2 and the A3 rerun are reported beside the rule and never in it (O58; brief §6); the rule's arms are the local B arms
+(``arms.B_ARMS``, held by ``instrument.read_instrument``). A model cut at the draw (plan §5) is read from the test key.
 
-    python -m specgen1b.scorer --runs <run files> --out <json> [--test-prompts <file>]
-        [--labels-dir <set dir> --labels <labels.jsonl>] [--draw iteration:<k> | --draw test [--cut-s]] [--check]
+    python -m specgen1b.scorer --runs <one run set> --out <json> [--test-prompts <file>]
+        [--labels-dir <set dir> --labels <labels.jsonl> [--decide]] [--draw iteration:<k> | --draw test [--cut-s]]
+        [--rescore-on-this-tree] [--check]
 """
 
 from __future__ import annotations
@@ -24,38 +28,22 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import protocol  # stage 1's, read-only
 
-from specgen1b import freeze, labels, labelsets, outcomes, prompts, stats
-from specgen1b.arms import B_ARMS
+from specgen1b import freeze, labels, labelsets, prompts, provenance, runset, stats
+from specgen1b.arms import A3_RERUN, B_ARMS
 from specgen1b.instrument import Instrument, load_instrument
 from specgen1b.labels import Label
 from specgen1b.outcomes import Outcome
-from specgen1b.records import SampleKey, read_run
+from specgen1b.records import SampleKey
 from specgen1b.strict import FileRefused
 
 Cell = tuple[str, str]  # (model, arm)
-
-
-def load(
-    paths: Iterable[Path], meta: Mapping[str, Mapping[str, Any]], inst: Instrument, frozen: Mapping[str, Any]
-) -> list[Outcome]:
-    """Every sample of every run, re-derived; refused unless each run's frozen files are this tree's."""
-    arms_yaml, packs, out = protocol.load_arms(), outcomes.packs_by_hash(inst), {}
-    for path in paths:
-        head, samples = read_run(path)
-        if head["frozen"] != frozen:
-            raise FileRefused(f"{path.name} was run on other frozen files than this tree's")
-        for rec in samples:
-            o = outcomes.outcome(rec, head, meta[rec["key"]["prompt_id"]], packs=packs, inst=inst, arms_yaml=arms_yaml)
-            if o.key in out:
-                raise FileRefused(f"{o.key} appears in two run files")
-            out[o.key] = o
-    return [out[k] for k in sorted(out)]
+Labels = Mapping[SampleKey, Label]
 
 
 def _cells(outs: Sequence[Outcome]) -> dict[Cell, list[Outcome]]:
@@ -65,7 +53,7 @@ def _cells(outs: Sequence[Outcome]) -> dict[Cell, list[Outcome]]:
     return dict(sorted(cells.items()))
 
 
-def _per_prompt(outs: Iterable[Outcome], value: Any) -> dict[str, tuple[float, float]]:
+def _per_prompt(outs: Iterable[Outcome], value: Callable[[Outcome], Any]) -> dict[str, tuple[float, float]]:
     """(Σ value, count) per prompt, skipping samples whose value is None."""
     acc: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
     for o in outs:
@@ -76,8 +64,8 @@ def _per_prompt(outs: Iterable[Outcome], value: Any) -> dict[str, tuple[float, f
     return {k: (v[0], v[1]) for k, v in acc.items()}
 
 
-def _rate(outs: Iterable[Outcome], value: Any, name: str, inst: Instrument, comparisons: int = 1) -> dict[str, Any]:
-    return stats.rate(_per_prompt(outs, value), name, stats.level(comparisons), inst.sizes["resamples"])
+def _rate(outs: Iterable[Outcome], value: Callable[[Outcome], Any], name: str, inst: Instrument) -> dict[str, Any]:
+    return stats.rate(_per_prompt(outs, value), name, stats.level(1), inst)
 
 
 def cell_metrics(cell: Cell, outs: Sequence[Outcome], inst: Instrument) -> dict[str, Any]:
@@ -88,10 +76,8 @@ def cell_metrics(cell: Cell, outs: Sequence[Outcome], inst: Instrument) -> dict[
         "samples": len(outs),
         "m1": _rate(outs, lambda o: o.m1_pass, f"m1/{name}", inst),
         "s1_rules_pass": _rate(passing, lambda o: o.step5_faults == 0, f"s1/{name}", inst),
-        "s2_fault_mix": dict(sorted(Counter(f.code for o in outs for f in o.faults).items())),
-        "s3_more_than_one_component": sum(o.components is not None and o.components > 1 for o in diag) / len(diag)
-        if diag
-        else None,
+        "s2_fault_mix": dict(sorted(Counter(c for o in outs for c in o.s2_codes).items())),
+        "s3_more_than_one_component": sum((o.components or 0) > 1 for o in diag) / len(diag) if diag else None,
         "s3_com_off_base": sum(o.com_over_base is False for o in diag) / len(diag) if diag else None,
         "c0_candidate": _rate(outs, lambda o: o.c0_candidate, f"c0cand/{name}", inst),
         "c1_candidate": _rate(outs, lambda o: o.c1_candidate, f"c1cand/{name}", inst),
@@ -122,24 +108,35 @@ def objective(cells: Mapping[Cell, Sequence[Outcome]]) -> dict[str, float]:
     return out
 
 
-def c1_value(o: Outcome, lab: Mapping[SampleKey, Label]) -> float | None:
-    """C1 per sample: 1 for a C1 candidate labelled yes, 0 for any other sample; None (unscorable) for an
-    unlabelled C1 candidate, which ``require_labels`` refuses first."""
+def c1_value(o: Outcome, lab: Labels) -> float | None:
+    """C1 at the final test, where every C1 candidate is labelled: 1 for one labelled yes, 0 for any other sample;
+    None for an unlabelled candidate, which ``require_labels`` refuses first."""
     if not o.c1_candidate:
         return 0.0
     return None if o.key not in lab else float(lab[o.key].label == "yes")
 
 
-def c0_weighted(o: Outcome, lab: Mapping[SampleKey, Label]) -> tuple[float, float]:
-    """C0 per sample as (weighted value, 1): a C0 candidate counts its label times its draw weight (4 for the 25%
-    sample, plan §5); an undrawn one counts 0; the denominator is every sample, so the estimate is unbiased."""
-    if not o.c0_candidate or o.key not in lab:
-        return 0.0, 1.0
-    return lab[o.key].weight * float(lab[o.key].label == "yes"), 1.0
+def weighted(o: Outcome, lab: Labels, candidate: Callable[[Outcome], bool]) -> float:
+    """A composite's value for one sample, weighted by its draw: a drawn candidate counts its label times the inverse
+    of its chance of being drawn; an undrawn one counts 0, the drawn ones standing for it (Horvitz-Thompson)."""
+    if not candidate(o) or o.key not in lab:
+        return 0.0
+    return lab[o.key].weight * float(lab[o.key].label == "yes")
 
 
-def require_labels(outs: Sequence[Outcome], lab: Mapping[SampleKey, Label], models: Sequence[str]) -> None:
-    """The rule is computed on complete data only: every B-arm C1 candidate of each scored model labelled."""
+def estimable(cell: Cell, cs: Sequence[Outcome], lab: Labels) -> dict[str, str | None]:
+    """Which composites a cell's draw supports, and why not, per composite (build round 1, X1, WB2). C1 needs its
+    candidates drawn; C0 needs every C0 candidate drawable, which only the A3 rerun's draws (from C0 candidates) and
+    the final test's B arms (every C1 candidate and the 25% of the rest) give."""
+    sets = {lab[o.key].label_set for o in cs if o.key in lab}
+    if not sets:
+        return {"c1": "not labelled in this set", "c0": "not labelled in this set"}
+    test_b = sets == {"test"} and cell[1] in B_ARMS
+    return {"c1": None, "c0": None if cell[1] == A3_RERUN or test_b else "the draw covers only C1 candidates"}
+
+
+def require_labels(outs: Sequence[Outcome], lab: Labels, models: Sequence[str]) -> None:
+    """The rule is computed on complete data only: every B-arm C1 candidate of each decided model labelled."""
     missing = [
         o.key for o in outs if o.key.model in models and o.key.arm in B_ARMS and o.c1_candidate and o.key not in lab
     ]
@@ -147,48 +144,55 @@ def require_labels(outs: Sequence[Outcome], lab: Mapping[SampleKey, Label], mode
         raise FileRefused(f"§6 needs every C1 candidate labelled: {len(missing)} missing (e.g. {missing[:2]})")
 
 
-def decision(outs: Sequence[Outcome], lab: Mapping[SampleKey, Label], inst: Instrument, model: str) -> dict[str, Any]:
+def decision(outs: Sequence[Outcome], lab: Labels, inst: Instrument, model: str) -> dict[str, Any]:
     cells = _cells([o for o in outs if o.key.model == model])
-    rule, resamples = inst.rule, inst.sizes["resamples"]
+    rule = inst.rule
     c1 = {a: _per_prompt(cells[(model, a)], lambda o: c1_value(o, lab)) for a in B_ARMS}
     m1 = {a: _per_prompt(cells[(model, a)], lambda o: o.m1_pass) for a in B_ARMS}
     lvl1 = stats.level(len(rule["rule1_arms"]))
-    rule1 = {a: stats.rate(c1[a], f"rule1/{model}/{a}", lvl1, resamples) for a in rule["rule1_arms"]}
+    rule1 = {a: stats.rate(c1[a], f"rule1/{model}/{a}", lvl1, inst) for a in rule["rule1_arms"]}
     candidates = [a for a, r in rule1.items() if r["lo"] is not None and r["lo"] >= rule["P"]]
     lvl2, pairs = stats.level(len(rule["rule2_pairs"])), {}
     for later, earlier in rule["rule2_pairs"]:
         metric = rule["rule2_metric"].get(f"{later}-{earlier}", "c1")
         values = m1 if metric == "m1" else c1
-        d = stats.paired_delta(values[later], values[earlier], f"rule2/{model}/{later}-{earlier}", lvl2, resamples)
+        d = stats.paired_delta(values[later], values[earlier], f"rule2/{model}/{later}-{earlier}", lvl2, inst)
         pairs[f"{later}-{earlier}"] = {**d, "metric": metric, "adopted": d["lo"] is not None and d["lo"] > 0}
     adopted = [k for k, v in pairs.items() if v["adopted"]]
     verdict = 1 if candidates else (2 if adopted else 3)
     return {"rule1": rule1, "candidates": candidates, "rule2": pairs, "adopted": adopted, "rule": verdict}
 
 
-def labelled(outs: Sequence[Outcome], lab: Mapping[SampleKey, Label], inst: Instrument) -> dict[str, Any]:
-    """C0 and C1 per cell, the labels' yes counts and each `failures` theme's ticks (reported, deciding nothing)."""
+def labelled(outs: Sequence[Outcome], lab: Labels, inst: Instrument) -> dict[str, Any]:
+    """C0 and C1 per cell where the draw supports them, the labels' counts and each `failures` theme's ticks."""
     out: dict[str, Any] = {}
     for cell, cs in _cells(outs).items():
-        name = "/".join(cell)
+        name, why = "/".join(cell), estimable(cell, cs, lab)
         drawn = [lab[o.key] for o in cs if o.key in lab]
-        out[name] = {
-            "c0": stats.rate(_c0_by_prompt(cs, lab), f"c0/{name}", stats.level(1), inst.sizes["resamples"]),
+        row: dict[str, Any] = {
             "labels": dict(sorted(Counter(x.label for x in drawn).items())),
             "failures": dict(sorted(Counter(f for x in drawn for f in x.failures).items())),
         }
-        if all(c1_value(o, lab) is not None for o in cs):
-            out[name]["c1"] = _rate(cs, lambda o: c1_value(o, lab), f"c1/{name}", inst)
+        for comp, cand in (("c1", _c1_cand), ("c0", _c0_cand)):
+            row[comp] = (
+                {"rate": None, "why": why[comp]}
+                if why[comp]
+                else _rate(cs, _weighted_by(lab, cand), f"{comp}/{name}", inst)
+            )
+        out[name] = row
     return out
 
 
-def _c0_by_prompt(outs: Sequence[Outcome], lab: Mapping[SampleKey, Label]) -> dict[str, tuple[float, float]]:
-    acc: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
-    for o in outs:
-        v, n = c0_weighted(o, lab)
-        acc[o.key.prompt_id][0] += v
-        acc[o.key.prompt_id][1] += n
-    return {k: (v[0], v[1]) for k, v in acc.items()}
+def _weighted_by(lab: Labels, candidate: Callable[[Outcome], bool]) -> Callable[[Outcome], float]:
+    return lambda o: weighted(o, lab, candidate)
+
+
+def _c1_cand(o: Outcome) -> bool:
+    return o.c1_candidate
+
+
+def _c0_cand(o: Outcome) -> bool:
+    return o.c0_candidate
 
 
 def prompt_meta(test_prompts: Path | None, frozen: Mapping[str, str]) -> dict[str, dict[str, Any]]:
@@ -202,52 +206,91 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
     inst = load_instrument()
     frozen = {"stage1": protocol.check_frozen(), "stage1b": freeze.check()}
     meta = prompt_meta(Path(args.test_prompts) if args.test_prompts else None, frozen["stage1b"])
-    outs = load([Path(p) for p in args.runs], meta, inst, frozen)
+    now = provenance.engine()
+    outs, ctx = runset.load([Path(p) for p in args.runs], meta, inst, frozen, now, rescore=args.rescore_on_this_tree)
     cells = _cells(outs)
     result: dict[str, Any] = {
+        "run_set": {"split": ctx.split, "iteration": ctx.iteration, "rescored_on_a_moved_tree": list(ctx.moved)},
         "cells": {"/".join(c): cell_metrics(c, cs, inst) for c, cs in cells.items()},
         "objective_c1_candidate_mean_b_arms": objective(cells),
     }
     if args.labels:
-        key_dir = Path(args.labels_dir)
-        lab = labels.by_sample(labels.read_labels(key_dir / "key" / "key.jsonl", Path(args.labels), inst))
-        result["labelled"] = labelled(outs, lab, inst)
-        if args.decide:
-            models = [m for m in ("S", "R") if m not in args.decide_skip]
-            require_labels(outs, lab, models)
-            result["decision"] = {m: decision(outs, lab, inst, m) for m in models}
+        result.update(_labels(args, outs, inst, ctx))
     if args.draw:
-        _draw(args, outs, inst, meta)
+        _draw(args, outs, inst, meta, ctx)
     return result
 
 
-def _draw(args: argparse.Namespace, outs: Sequence[Outcome], inst: Instrument, meta: Mapping[str, Any]) -> None:
+def _labels(args: argparse.Namespace, outs: Sequence[Outcome], inst: Instrument, ctx: runset.Context) -> dict[str, Any]:
+    key_path = Path(args.labels_dir) / "key" / "key.jsonl"
+    lab = labels.by_sample(labels.read_labels(key_path, Path(args.labels), inst))
+    found: dict[str, Any] = {"labelled": labelled(outs, lab, inst)}
+    if args.decide:
+        if ctx.split != "test":
+            raise FileRefused(f"plan §6's rule reads the final test's runs, not a {ctx.split} run set")
+        cut = labels.read_key(key_path)[1]
+        models = [m for m in ("S", "R") if m not in cut]
+        require_labels(outs, lab, models)
+        found["decision"] = {m: decision(outs, lab, inst, m) for m in models}
+        found["decision_cut"] = list(cut)
+    return found
+
+
+def _draw(
+    args: argparse.Namespace, outs: Sequence[Outcome], inst: Instrument, meta: Mapping[str, Any], ctx: runset.Context
+) -> None:
     out_dir = Path(args.labels_dir)
     if args.draw == "test":
+        if ctx.split != "test":
+            raise FileRefused(f"the test set's labels are drawn from the final test's runs, not a {ctx.split} run set")
         items, label_set, seed = labelsets.test_items(outs, inst, cut_s=args.cut_s), "test", inst.seeds["blinding"]
+        cut = ["S"] if args.cut_s else []
     else:
         k = int(args.draw.split(":")[1])
+        if (ctx.split, ctx.iteration) != ("tuning", k):
+            raise FileRefused(f"iteration {k}'s labels are drawn from its own runs, not {ctx.split} {ctx.iteration}")
         items, short = labelsets.iteration_items(outs, k, prompts.slice_ids(k, inst), inst)
-        label_set, seed = f"k{k:02d}", inst.seeds["blinding"] + k
+        label_set, seed, cut = f"k{k:02d}", inst.seeds["blinding"] + k, []
         if short:
             print(f"scorer: cells short of {inst.sizes['labels_per_cell']}: {short}", file=sys.stderr)
     texts = {pid: m["text"] for pid, m in meta.items()}
-    labelsets.write_set(out_dir, label_set, labelsets.blind(items, seed), texts, labelsets.page_prims)
+    labelsets.write_set(out_dir, label_set, labelsets.blind(items, seed), texts, labelsets.page_prims, cut=cut)
+
+
+def _with_out(argv: Sequence[str], out: Path) -> list[str]:
+    """The arguments again, every path made absolute (the children run from ``spikes/``), and ``--out`` replaced."""
+    args = parse_args(list(argv))
+    rest = ["--runs", *(str(Path(p).resolve()) for p in args.runs), "--out", str(out)]
+    for flag, value in (
+        ("--test-prompts", args.test_prompts),
+        ("--labels-dir", args.labels_dir),
+        ("--labels", args.labels),
+    ):
+        if value:
+            rest += [flag, str(Path(value).resolve())]
+    rest += [f for f, on in (("--decide", args.decide), ("--rescore-on-this-tree", args.rescore_on_this_tree)) if on]
+    return rest
 
 
 def check(argv: list[str]) -> int:
-    """Plan §7: score in two processes with different PYTHONHASHSEED; both must print one digest."""
+    """Plan §7: score in two processes with different PYTHONHASHSEED; both must write one digest."""
     args = parse_args(argv)
     digests = []
     with tempfile.TemporaryDirectory(dir=Path(args.out).resolve().parent) as tmp:
         for seed in ("1", "2"):
             out = Path(tmp) / f"out{seed}.json"
-            rest = [a for a in argv if a != "--check"]
-            rest[rest.index("--out") + 1] = str(out)
             env = {**os.environ, "PYTHONHASHSEED": seed}
-            subprocess.run(
-                [sys.executable, "-m", "specgen1b.scorer", *rest], check=True, env=env, cwd=Path(__file__).parents[1]
+            done = subprocess.run(
+                [sys.executable, "-m", "specgen1b.scorer", *_with_out(argv, out)],
+                env=env,
+                cwd=Path(__file__).parents[1],
+                check=False,
+                capture_output=True,
+                text=True,
             )
+            if done.returncode != 0:
+                print(f"scorer --check: refused: the scoring under PYTHONHASHSEED={seed} failed:\n{done.stderr}")
+                return 2
             digests.append(hashlib.sha256(out.read_bytes()).hexdigest())
     same = digests[0] == digests[1]
     print(f"scorer --check: {'PASS' if same else 'FAIL'} {digests}")
@@ -256,19 +299,23 @@ def check(argv: list[str]) -> int:
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="score stage 1b's runs")
-    ap.add_argument("--runs", nargs="+", required=True)
+    ap.add_argument("--runs", nargs="+", required=True, help="one run set: an iteration's, or the final test's")
     ap.add_argument("--out", required=True)
     ap.add_argument("--test-prompts", help="the sealed test prompts, at the final test only")
     ap.add_argument("--labels-dir", help="a label set's directory: its key, and where a draw writes")
     ap.add_argument("--labels", help="the owner's labels for the set in --labels-dir")
-    ap.add_argument("--decide", action="store_true", help="plan §6's rule (the final test)")
-    ap.add_argument("--decide-skip", nargs="*", default=[], choices=("S", "R"), help="a model whose labels were cut")
+    ap.add_argument("--decide", action="store_true", help="plan §6's rule (the final test; needs --labels)")
     ap.add_argument("--draw", help="iteration:<k> or test: draw a blind label set into --labels-dir")
     ap.add_argument("--cut-s", action="store_true", help="the pre-registered cut of S's B-arm labels (plan §5)")
+    ap.add_argument("--rescore-on-this-tree", action="store_true", help="score runs made on another src or data tree")
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args(argv)
     if (args.labels or args.draw) and not args.labels_dir:
         ap.error("--labels and --draw need --labels-dir")
+    if args.decide and not args.labels:
+        ap.error("--decide needs --labels: the rule reads labelled C1")
+    if args.cut_s and args.draw != "test":
+        ap.error("--cut-s is the final test's draw's (plan §5)")
     if args.check and args.draw:
         ap.error("--check scores twice; draw a label set in a run of its own")
     return args
@@ -281,7 +328,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(raw)
     try:
         result = score(args)
-    except (FileRefused, freeze.FreezeRefused, protocol.FrozenMismatch) as exc:
+    except (FileRefused, FileExistsError, freeze.FreezeRefused, protocol.FrozenMismatch) as exc:
         print(f"scorer: refused: {exc}", file=sys.stderr)
         return 2
     Path(args.out).write_text(json.dumps(result, sort_keys=True, indent=1) + "\n", encoding="utf-8")

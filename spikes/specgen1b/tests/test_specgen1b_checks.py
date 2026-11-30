@@ -109,15 +109,15 @@ def test_stage_1s_protocol_still_accepts_what_step_2_now_refuses() -> None:
         lambda d: d.update(primitives="none"),
     ],
 )
-def test_an_r1_plan_outside_r1s_form_is_bad_shape_naming_no_index(mutate: object) -> None:
+def test_an_r1_plan_outside_r1s_form_is_plan_form_naming_no_index(mutate: object) -> None:
     d = json.loads(r1(STOOL_PARTS, *STOOL))
     mutate(d)  # type: ignore[operator]
     c = checked(json.dumps(d), grammar=False)
-    assert fault_of(c) == (CONVERT, "bad_shape", "plan_form", {})
+    assert fault_of(c) == (CONVERT, "plan_form", "form", {})  # this loop's own code, never a RefusalCode (BB4)
 
 
-def test_an_r0_reply_in_an_r1_arm_is_bad_shape_and_an_r1_reply_in_b0_is_refused_by_place() -> None:
-    assert fault_of(checked(r0(*[box([0, 0, 0], [10, 10, 10])]), "B1")) == (CONVERT, "bad_shape", "plan_form", {})
+def test_an_r0_reply_in_an_r1_arm_is_plan_form_and_an_r1_reply_in_b0_is_refused_by_place() -> None:
+    assert fault_of(checked(r0(*[box([0, 0, 0], [10, 10, 10])]), "B1")) == (CONVERT, "plan_form", "form", {})
     c = checked(r1(STOOL_PARTS, *STOOL), "B0")
     assert (c.klass, c.fault and c.fault.code) == (protocol.REFUSED, "unknown_field")
 
@@ -255,3 +255,63 @@ def test_the_diagnostics_count_components_and_read_the_centre_of_mass() -> None:
     c = checked(leaning, "B0")
     assert c.diagnostics is not None
     assert (c.diagnostics.components, c.diagnostics.com_over_base) == (1, False)
+
+
+# --- build round 1's folds ----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("grammar", [True, False])
+def test_an_integer_past_pythons_digit_limit_is_a_parse_failure_not_a_crash(grammar: bool) -> None:
+    # TB1: json.loads raises a plain ValueError past 4,300 digits; stage 1's parse caught only JSONDecodeError.
+    huge = '{"intent": "x", "name": "slab", "primitives": [{"kind": "box", "min_cm": [' + "9" * 5000 + ", 0, 0]}]}"
+    c = checked(huge, "B0", grammar=grammar)
+    assert fault_of(c) == (READ, "parse_failure", None, {})
+
+
+@pytest.mark.parametrize(
+    "prim",
+    [
+        box([-(10**400), 0, 0], [10, 10, 10]),  # the minimum side, which the reach check never read
+        cyl([20, 20], 10, [-(10**400), 10]),  # a cylinder's bottom
+        {"kind": "cylinder", "center_xy_cm": [0.5, 20], "radius_cm": 10**400, "z_cm": [0, 10], "material": "wood"},
+        box([0, 0, 0], [10, 10, 10**6 + 1]),  # just past §2.1's 100 m domain
+    ],
+)
+def test_a_value_beyond_the_coordinate_domain_is_out_of_range_before_anything_converts_it(prim: dict) -> None:
+    # TB1: v / 100 overflowed a float on such a value; now step 2 refuses it at its primitive, in any arm.
+    c = checked(r0(box([0, 0, 0], [10, 10, 10]), prim), "B0", grammar=False)
+    assert fault_of(c) == (CONVERT, "out_of_range", "domain", {"primitive": 1})
+
+
+@pytest.mark.parametrize(
+    "prim",
+    [box([200, 0, 0], [300, 20, 20]), cyl([280, 20], 20, [0, 20]), cyl([20, 20], 20, [200, 300])],
+)
+def test_a_primitive_reaching_exactly_300_cm_passes_step_2(prim: dict) -> None:
+    c = checked(r0(prim), "B0")  # X7: the grammar allows 300, so step 2 must too
+    assert c.fault is None or c.fault.step != CONVERT
+
+
+def test_a_boolean_radius_is_not_whole_centimetres() -> None:
+    c = checked(
+        # A centre at 300: read as a radius of 1, step 2 would refuse it as reaching 301 cm; it reaches place instead.
+        r0({"kind": "cylinder", "center_xy_cm": [300, 20], "radius_cm": True, "z_cm": [0, 10], "material": "wood"}),
+        "B0",
+    )
+    assert c.fault is not None
+    assert c.fault.step == WORLD  # TB9: not read as a radius of 1 by step 2; place refuses it
+
+
+def test_step_5_faults_name_each_primitives_own_part() -> None:
+    # X3: primitives 1 and 2 overlap, in parts 2 and 0, so no index coincides with its part.
+    parts = [part("base", ["floor"]), part("post", [0]), part("cap", [1])]
+    prims = [
+        box([0, 0, 0], [40, 40, 10], part=0),
+        box([10, 10, 25], [30, 30, 40], part=2),
+        box([10, 10, 10], [30, 30, 30], part=1),
+    ]
+    c = checked(r1(parts, *prims), "B2")
+    assert c.fault is None
+    assert [(f.code, f.at) for f in c.rule_faults] == [
+        ("parts_overlap", {"primitive": 1, "other_primitive": 2, "part": 2, "other_part": 1})
+    ]

@@ -9,6 +9,10 @@ and a pack whose schema names other functions is refused (delta 1, D10). Arms ar
   hypotheses' (delta 1, D7).
 - **Examples:** the same four objects, stage 1's (owner, 2026-11-30), each in r0, r1 with r0 boxes, and r1 with H3
   boxes. An arm sees its own form.
+
+The reader holds every pack to the brief's §6, not only pack 1 (build round 1, A2): each arm's text says parts may
+touch and never overlap (``subcell_solids.md`` §12's spike row, O97); each example's r1 and r1_h3 forms convert to
+exactly its r0 spec; and the function list is the instrument's, filled into ``$functions`` wherever a text names it.
 """
 
 from __future__ import annotations
@@ -23,8 +27,9 @@ from typing import Any
 import generate  # stage 1's, read-only: compact JSON, as stage 1's examples went in
 import protocol  # stage 1's, read-only
 
-from specgen1b.arms import Arm
+from specgen1b.arms import ARMS, Arm
 from specgen1b.instrument import Instrument
+from specgen1b.reply import R1, Converted, convert
 from specgen1b.strict import FileRefused, exact_keys, read_yaml_mapping, version
 
 _KEYS = {"version", "pack", "instructions", "user_template", "examples", "schemas"}
@@ -39,6 +44,7 @@ def example_form(a: Arm) -> str:
 
 @dataclass(frozen=True)
 class Pack:
+    functions: tuple[str, ...]  # the instrument's list, which a text names as $functions
     number: int
     sha256: str
     common: str
@@ -52,7 +58,8 @@ class Pack:
         filled = dict(self.slots)
         for h in a.hypotheses:
             filled.update(self.deltas[h])
-        return string.Template(self.common).substitute(filled)
+        text = string.Template(self.common).substitute(filled)
+        return string.Template(text).substitute(functions=", ".join(self.functions))
 
     def schema(self, a: Arm) -> dict[str, Any]:
         return self.schemas[example_form(a)]
@@ -79,6 +86,9 @@ def _check_instructions(raw: Mapping[str, Any], what: str) -> None:
     if _slot_names(raw["common"]) != set(raw["slots"]):
         raise FileRefused(f"{what}: the common text's slots {sorted(_slot_names(raw['common']))} aren't its slots")
     exact_keys(raw["deltas"], set(_HYPOTHESES), f"{what}: deltas")
+    texts = [*raw["slots"].values(), *(t for h in _HYPOTHESES for t in raw["deltas"][h].values())]
+    if any(_slot_names(t) - {"functions"} for t in texts):
+        raise FileRefused(f"{what}: a slot's or delta's text may name only $functions")
     claimed: dict[str, str] = {}
     for h in _HYPOTHESES:
         for slot in raw["deltas"][h]:
@@ -118,6 +128,36 @@ def _check_examples(raw: object, what: str) -> None:
                 raise FileRefused(f"{what}: {ex['prompt']} in {form} must have the keys {R1_KEY_ORDER}, in order")
 
 
+_TOUCH_NEVER_OVERLAP = ("may touch", "never overlap")
+_OVERLAP_ALLOWED = ("touch or overlap", "may overlap")
+
+
+def _check_arm_texts(pack: Pack, what: str) -> None:
+    """Every arm says parts may touch, never overlap (brief §6; O97)."""
+    for a in ARMS.values():
+        text = pack.instructions(a).lower()
+        if not all(t in text for t in _TOUCH_NEVER_OVERLAP) or any(t in text for t in _OVERLAP_ALLOWED):
+            raise FileRefused(f"{what}: {a.name}'s instructions must say parts may touch, never overlap")
+
+
+def _check_same_objects(pack: Pack, inst: Instrument, what: str) -> None:
+    """Each example's r1 and r1_h3 forms are its r0 object: the same spec once converted (brief §6)."""
+    arms_yaml = protocol.load_arms()
+    for ex in pack.examples:
+        r0 = protocol.convert(ex["r0"], arms_yaml)
+        for form in ("r1", "r1_h3"):
+            got = convert(
+                ex[form],
+                form=R1,
+                reach_cm=inst.reach_cm,
+                limit_cm=inst.limit_cm,
+                functions=inst.functions,
+                arms=arms_yaml,
+            )
+            if not isinstance(got, Converted) or got.spec != r0:
+                raise FileRefused(f"{what}: {ex['prompt']} in {form} isn't the r0 object once converted")
+
+
 def read_pack(path: Path, inst: Instrument) -> Pack:
     raw = read_yaml_mapping(path)
     exact_keys(raw, _KEYS, path.name)
@@ -130,7 +170,8 @@ def read_pack(path: Path, inst: Instrument) -> Pack:
     _check_schemas(raw["schemas"], inst, f"{path.name}: schemas")
     _check_examples(raw["examples"], f"{path.name}: examples")
     ins = raw["instructions"]
-    return Pack(
+    pack = Pack(
+        functions=inst.functions,
         number=raw["pack"],
         sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
         common=ins["common"],
@@ -140,3 +181,6 @@ def read_pack(path: Path, inst: Instrument) -> Pack:
         examples=tuple(raw["examples"]),
         schemas=dict(raw["schemas"]),
     )
+    _check_arm_texts(pack, path.name)
+    _check_same_objects(pack, inst, f"{path.name}: examples")
+    return pack

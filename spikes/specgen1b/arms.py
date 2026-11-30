@@ -32,7 +32,10 @@ ARMS = {
         Arm("C2", R1, h1=True, h2=True, h3=False, hosted=True),  # B2's pack on a hosted model (brief §6)
     )
 }
-B_ARMS = ("B0", "B1", "B2", "B3")
+# The arms the rule may read: every local B arm, never the hosted ceiling (O58: a hosted model is never the caller
+# candidate), derived from the flags so a new arm can't join by its name.
+B_ARMS = tuple(a.name for a in ARMS.values() if not a.hosted)
+HOSTED = tuple(a.name for a in ARMS.values() if a.hosted)
 A3_RERUN = "A3"  # stage 1's A3, rerun with stage 1's arms.yaml and protocol exactly (brief §6)
 A3_PACK = "stage1-a3"  # what an A3 rerun sample's key carries in place of a pack hash (brief §6, §7)
 

@@ -14,11 +14,8 @@ from _support import INST
 from specgen1b import labelpage, labels
 from specgen1b.strict import FileRefused
 
-ITEM = {
-    "id": "r001",
-    "prompt": "a stool",
-    "prims": [{"t": "box", "min": [0, 0, 0], "max": [0.4, 0.4, 0.4], "mat": "wood", "rgb": [1, 2, 3]}],
-}
+BOX = {"t": "box", "min": [0, 0, 0], "max": [0.4, 0.4, 0.4], "mat": "wood", "rgb": [1, 2, 3]}
+ITEM = {"id": "r001", "prompt": "a stool", "prims": [BOX]}
 
 
 def _items(tmp_path: Path, head: dict, rows: list[dict]) -> Path:
@@ -77,3 +74,36 @@ def test_a_part_wholly_inside_a_later_one_is_marked_gone_as_stage_1s_page_marks_
     assert not labelpage.inside(big, drum)  # its corners stick out of the disc
     assert labelpage.inside(post, big)
     assert not labelpage.inside({**post, "z": [0.1, 1.1]}, big)
+
+
+@pytest.mark.parametrize(
+    ("head", "rows"),
+    [
+        ({**labels.header(labelpage.ITEMS_FORMAT, "k02"), "kind": "row"}, [ITEM]),  # TB6
+        ({**labels.header(labelpage.ITEMS_FORMAT, "k02"), "version": True}, [ITEM]),
+        (labels.header(labelpage.ITEMS_FORMAT, 'x"</title><script>'), [ITEM]),
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": []}]),
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": [{**BOX, "extra": 1}]}]),
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": [{"t": "cone"}]}]),
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "id": 7}]),
+    ],
+)
+def test_items_with_an_unchecked_header_or_shapes_are_refused(tmp_path: Path, head: dict, rows: list[dict]) -> None:
+    with pytest.raises(FileRefused):
+        labelpage.build(_items(tmp_path, head, rows))
+
+
+def test_the_page_resumes_only_this_sets_file_and_refuses_a_bad_one_whole(tmp_path: Path) -> None:
+    # WB3, X6: the load handler is the strict one (driven in headless Chrome at the build: stage 1's labels refused,
+    # a good file loaded, a file with one unknown theme refused whole); here, that it is the one the page carries.
+    html = labelpage.build(_items(tmp_path, labels.header(labelpage.ITEMS_FORMAT, "k02"), [ITEM]))
+    assert labelpage._LOAD in html
+    assert labelpage._STAGE1_LOAD not in html
+    assert "its first line must be set" in html
+    assert "Refused the whole file" in html
+
+
+def test_the_page_tool_refuses_without_a_traceback(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert labelpage.main([str(tmp_path / "nowhere"), str(tmp_path / "out.html")]) == 2  # X14
+    assert "refused" in capsys.readouterr().err
+    assert labelpage.main(["one argument"]) == 2

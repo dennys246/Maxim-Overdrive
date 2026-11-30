@@ -17,37 +17,53 @@ was held to `mypy --strict` by hand at the build.
 | `arms.py`, `pack.py`, `packs/pack_01.yaml` | the arms table; packs (common text, disjoint deltas, three example forms, schemas) |
 | `loop.py`, `serve.py`, `run.py` | the retry loop; the host side (the only clock); the entry points |
 | `records.py`, `freeze.py`, `prompts.py` | run files and their keys; the freeze manifest; the slice and the sealed test set |
-| `outcomes.py`, `stats.py`, `scorer.py` | re-derived outcomes; plan §6's bootstrap; the metrics, composites and rule |
+| `provenance.py`, `runset.py` | what a run ran on, and the drift check; one run set per scoring (one split, one iteration, one pack per cell) |
+| `outcomes.py`, `stats.py`, `scorer.py` | re-derived outcomes; plan §6's bootstrap; the metrics, the weighted composites, the rule |
 | `labels.py`, `labelsets.py`, `labelpage.py` | the label formats; the seeded draws; the labelling page |
 | `probe_grammar.py`, `recount_d6.py` | checklist W14's probe for the mini; delta 1's D6 recount |
 
 ## Running (nothing runs before the freeze)
 
-Every entry point refuses a tree without a `freeze.sha256` that matches it, and the freeze is the owner's call (plan
-§8). From `spikes/`, on the machine that reaches the server:
+The runs and the scorer refuse a tree whose instrument doesn't match `freeze.sha256`, and the freeze is the owner's
+call (plan §8). The manifest covers plan §7's instrument (`freeze.FROZEN`); the host side, the page and the one-off
+tools (`freeze.UNFROZEN`) stay editable, so C2's client can be built after it, and each run records them in its
+header. The page, the D6 recount and the grammar probe don't check the freeze (the probe runs before it). The scorer
+reads one run set at a time and refuses runs made on another `src/`, data or lock unless `--rescore-on-this-tree`,
+which its output names. From `spikes/`, on the machine that reaches the server:
 
 ```
 python -m specgen1b.run a3-rerun --split dev --model S --endpoint <url> --weights-sha256 <measured> --out-dir <dir>
 python -m specgen1b.run b-arms --iteration 1 --model S --pack specgen1b/packs/pack_01.yaml --endpoint <url> ...
-python -m specgen1b.scorer --runs <dir>/*.jsonl --out <json> [--draw iteration:2 --labels-dir <set>]
+python -m specgen1b.scorer --runs <iteration k's files and the dev A3 rerun> --out <json> [--draw iteration:<k> --labels-dir <set>]
 python -m specgen1b.labelpage <set> <set>/label.html
 python -m specgen1b.scorer --runs ... --out ... --labels-dir <set> --labels <set>/labels.jsonl
 ```
 
-## How the cited laws are read (for review to judge)
+## How the cited laws are read
+
+`instrument.yaml`'s `subcell_solids.readings` holds the three that decide step 5 verdicts, so every run header carries
+them; the owner ruled the two that `subcell_solids.md` §8.4 leaves open (O102).
 
 - **Contact on a curved side.** §4.1's "overlap exceeds the tolerance along each face axis" is read, for a face
   touching a cylinder's side, as the stretch of the face within the tolerance of the cylinder. At a gap of exactly
   1 mm that stretch has no width, so a cylinder's side contact ends at a gap of about 998 µm, not 1,000 µm; and an
   exactly tangent cylinder is a line at zero tolerance, contact only through the tolerance. Stacked faces involving a
   disc use the footprints' penetration depth (for two boxes, §4.1's own words: both axes' overlap).
-- **Overlap joins.** For `parts_disconnected` (§8.4's "contact path"), overlapping parts count as joined;
-  `parts_overlap` reports the overlap itself. So one bad joint is one fault, not two.
+- **Overlap joins, and side contacts count** (owner, O102). For `parts_disconnected` (§8.4's "contact path"),
+  overlapping parts are joined (`parts_overlap` reports the overlap itself, so one bad joint is one fault), and §4.1's
+  side contacts count (§8.1's bearing-only islands are statics, a later stage).
 - **`plan_rest`** reads touching as step 5's joined (in contact or overlapping); `"floor"` holds when one of the
   part's primitives is in the base (O101).
 - **The slice** draws from the dev pool's possible strata only: the test set holds no impossible prompt (plan §3).
 - **A parse failure** is fed back and retried (brief §4's loop ends only at a pass, a truncation or the third retry),
-  with `feedback.yaml`'s `parse_failure` sentence; stage 1's A3 ended there.
+  with `feedback.yaml`'s `parse_failure` sentence; stage 1's A3 ended there. Under the grammar it is rare.
+- **A value beyond the coordinate domain** (§2.1's `coordinate_limit_um`, 100 m) is step 2's `out_of_range`, cause
+  `domain`, before anything converts it, and an integer past Python's digit limit is a parse failure: no reply can
+  crash a check (build round 1, TB1). A malformed r1 plan is `plan_form`, this loop's own code.
+- **C0 and C1 from labels** weight each labelled candidate by the inverse of its chance of being drawn: four of a
+  cell's candidates at an iteration, all C1 candidates and a quarter of the step 5 faults at the final test. A cell
+  whose draw can't support a composite reports None and why: C0 for an iteration's B arms (only C1 candidates are
+  drawn), and C0 for C2 (its step 5 faults are never drawn).
 
 ## D6 recounted with exact cylinders (`python -m specgen1b.recount_d6`)
 
@@ -62,13 +78,14 @@ The last attempt of every dev M1 pass of stage 1's runs, under step 5 (delta 1's
 The 1 mm tolerance decides 58 of 106,546 pairs (each an exactly tangent curved side, apart at 0 and touching at
 1 mm) and 7 of the 2,622 specs' step 5 verdicts (4, 1, 2).
 
-## What the build did not verify
+## Verified outside the gate, and what isn't
 
-- **The grammar on the frozen llama.cpp build** (W14): `probe_grammar.py` and its checker are built and tested; the
-  probe runs on the mini, which waits on the owner.
-- **The labelling page's resume** (loading a saved file): its save was run once in headless Chrome (label, tick two
-  themes, add a note, save) and the file read back by `labels.read_labels`; loading wasn't driven. The gate holds the
-  page's build, not its JavaScript.
-- **The test prompts' key names** (`family`, `seen`): `prompts.read_test_prompts` reads the plan's fields, written
-  against fixtures; the sealed file's names wait on the owner's confirmation.
-- **The cross-check against `src/`'s `place`** once the S steps land (delta 1, D4): a checklist item for then.
+- **The grammar on the frozen llama.cpp build** (W14): `probe_grammar.py` ran on the mini (build 10621, model S, pack
+  1): 40 replies through B1's and B3's grammars, 0 violations of key order, integer ranges or patterns
+  (`evidence/probe_grammar_S.json`). That run didn't count truncated replies apart; the fold added the count.
+- **The labelling page** in headless Chrome: a save (label, two themes, a note) read back by `labels.read_labels`;
+  and the resume: stage 1's headerless labels refused, a good file loaded, a file with one unknown theme refused
+  whole. The gate holds the page's build and that it carries the strict handler, not its JavaScript.
+- **Not verified: the test prompts' key names** (`family`, `seen`): `prompts.read_test_prompts` reads the plan's
+  fields, written against fixtures; the sealed file's names wait on the owner's confirmation.
+- **Not yet: the cross-check against `src/`'s `place`** once the S steps land (delta 1, D4; O102's readings).

@@ -102,3 +102,23 @@ def test_the_d6_recount_counts_faults_and_what_the_tolerance_decides(tmp_path: P
 def _sample(prims: list[dict]) -> dict:
     raw = json.dumps({"intent": "x", "name": "thing", "primitives": prims})
     return {"kind": "sample", "arm": "A3", "attempts": [{"raw": raw, "finish": "stop", "context_overflow": False}]}
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        '{"format": "r1", "intent": "x", "name": "a", "parts": [], "primitives": [{"part": ' + "9" * 5000 + "}]}",
+        "[" * 200_000,
+    ],
+)
+def test_the_checker_reports_the_breaks_it_hunts_instead_of_crashing(reply: str) -> None:
+    found = probe_grammar.check_reply(reply, R1)  # TB5: a broken range or a runaway nesting is a violation
+    assert found
+    assert found[0].startswith(("not JSON", "nested"))
+
+
+def test_the_probe_counts_the_truncated_replies_it_cannot_check() -> None:
+    model = FakeModel([generate.Reply("", "length", 0, 1, 1), generate.Reply("", None, 0, 1, 1, context_overflow=True)]
+                      + [CLEAN, generate.compact(pack().examples[0]["r1_h3"])] * 2)  # fmt: skip
+    report = probe_grammar.probe(model, PACK_PATH, 1, [0, 1, 2])
+    assert (report["replies"], report["truncated"], report["checked"]) == (6, 2, 4)

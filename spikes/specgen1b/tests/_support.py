@@ -8,7 +8,7 @@ from typing import Any
 
 import generate
 import protocol
-from specgen1b import HERE
+from specgen1b import HERE, run
 from specgen1b.arms import ARMS, Arm
 from specgen1b.instrument import Instrument, load_instrument
 from specgen1b.pack import Pack, read_pack
@@ -83,3 +83,54 @@ CLEAN = r1(
     [part("a", ["floor"]), part("b", [0])], box([0, 0, 0], [20, 20, 20], part=0), box([0, 0, 20], [20, 20, 40], part=1)
 )
 HEAVY = r1([part("block", ["floor"])], box([0, 0, 0], [100, 100, 100], "concrete", part=0))
+
+
+# A run's record of the tree it ran on, and the same tree as provenance.engine() reports it: the two agree, so a run
+# made on PROV scores on NOW without drift (build round 1, DB2).
+PROV: dict[str, Any] = {  # what provenance.provenance() reads from a frozen tree, stood in for here
+    "frozen": {"stage1": {"arms.yaml": "a"}, "stage1b": {"check.py": "b", "prompts_test": "c"}},
+    "simcore_commit": "0" * 40,
+    "src_tree": "1" * 40,
+    "spike_tree": {"stage1": "2", "stage1b": "3"},
+    "lockfile": {"name": "py3.12.txt", "sha256": "4"},
+    "data_sha256": {"materials/core.yaml": "5", "world/actions.yaml": "6"},
+}
+MODEL = {"id": "S", "repo": "r", "revision": "v", "file": "f", "weights_sha256": "w", "weights_measured": True}
+PROMPTS = [
+    {"id": "f01", "stratum": "furniture", "text": "a box"},
+    {"id": "f02", "stratum": "furniture", "text": "a crate"},
+]
+
+
+def head(
+    arm: str = "B2", *, model: str = "S", run_set: tuple[str, str, int | None] | None = None, **over: Any
+) -> dict[str, Any]:
+    """A run header as ``run.header`` writes it, on ``PROV``'s stand-in tree: iteration 1's tuning run unless told."""
+    p = pack()
+    h = run.header(
+        PROV,
+        run={"what": "b-arms", "split": "tuning", "iteration": 1},
+        pack=None if arm == "A3" else p,
+        arm=arm,
+        model={**MODEL, "id": model},
+        runtime="b10621-c1d0e7a00",
+        machine="test",
+        prompt_source={"source": "slice", "sha256": "x", "ids": ["f01", "f02"]},
+        schema=ARMS_YAML["schema"] if arm == "A3" else p.schema(ARMS[arm]),
+        inst=INST,
+        arms_yaml=ARMS_YAML,
+    )
+    if arm == "A3":
+        h["run"] = {"what": "a3-rerun", "split": "dev", "iteration": None}
+    if run_set is not None:
+        h["run"] = dict(zip(("what", "split", "iteration"), run_set, strict=True))
+    h.update(over)
+    return h
+
+
+NOW: dict[str, Any] = {
+    "src_tree": PROV["src_tree"],
+    "lockfile": PROV["lockfile"],
+    "data_sha256": PROV["data_sha256"],
+    "stage1_tree": PROV["spike_tree"]["stage1"],
+}

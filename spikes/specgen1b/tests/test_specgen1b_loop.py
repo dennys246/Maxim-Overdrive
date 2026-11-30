@@ -58,6 +58,13 @@ def test_the_loop_stops_after_the_third_retry_and_at_a_truncated_reply() -> None
     assert [a["klass"] for a in attempts] == [protocol.REFUSED, protocol.TRUNCATED]
 
 
+def test_a_context_overflow_is_a_truncated_reply_and_ends_the_loop() -> None:
+    # X8: stage 1's server wrapper reports an overflow as an empty reply with no finish; it must end the loop.
+    attempts, model = run("B2", [generate.Reply("", None, 0, None, None, context_overflow=True), CLEAN])
+    assert [a["klass"] for a in attempts] == [protocol.TRUNCATED]
+    assert len(model.replies) == 1
+
+
 def test_a_parse_failure_is_fed_back_and_retried() -> None:
     attempts, model = run("B1", ["{not json", CLEAN])
     assert (
@@ -170,6 +177,37 @@ def test_feedback_never_carries_text_the_model_wrote(a: str, b: str, tail: str) 
     assert not [m for m in messages if "qz" in m]
 
 
+@settings(max_examples=60, deadline=None)
+@given(_marked, st.sampled_from(["primitive", "top", "material", "kind", "plan"]))
+def test_step_4_and_plan_form_feedback_never_carries_model_text(marker: str, where: str) -> None:
+    # BB3: step 4 feeds place's agent_text back; it holds only what simcore wrote, never a key or value the model did.
+    d = json.loads(CLEAN)
+    if where == "primitive":
+        d["primitives"][0][marker] = 1
+    elif where == "top":
+        d[marker] = 1
+    elif where == "material":
+        d["primitives"][0]["material"] = marker
+    elif where == "kind":
+        d["primitives"][0]["kind"] = marker
+    else:
+        d["parts"][0][marker] = 1  # outside r1's form: only C2, unconstrained, can write it
+    arm_name = "C2" if where == "plan" else "B2"
+    model = FakeModel([json.dumps(d), CLEAN])
+    attempts = loop.run_sample(
+        model,
+        pack=PACK,
+        arm=ARMS[arm_name],
+        prompt_text="x",
+        seed=0,
+        inst=INST,
+        arms_yaml=ARMS_YAML,
+        constrained=where != "plan",
+    )
+    assert attempts[0]["fed_back"] is not None
+    assert marker not in attempts[0]["fed_back"]
+
+
 # --- the feedback sentences ---------------------------------------------------------------------------------------
 
 
@@ -210,9 +248,27 @@ def test_every_code_place_can_raise_has_its_sentence_or_is_a_world_outcome() -> 
     assert feedback.sentence(Fault(WORLD, "over_budget", "primitives", (), "over_budget (primitives)"), s).startswith(
         "over_budget (primitives): "
     )
-    for code in ("outside_extent", "space_taken", "too_small"):
+    for code in ("outside_extent", "space_taken"):
         assert code not in feedback.sentence(Fault(WORLD, code, None, (), code), s)
+    with pytest.raises(ValueError, match="never fed back"):  # BB2: a too_small fault reaching here is a bug, raised
+        feedback.sentence(Fault(WORLD, "too_small", None, (), "too_small"), s)
     assert feedback.sentence(Fault(READ, "parse_failure"), s) == s.parse_failure
+
+
+def test_the_sentences_numbers_are_their_owners_values() -> None:
+    # WB6: a frozen sentence must not tell the model a limit its owner no longer holds.
+    from simcore.core.imagination import Budget  # noqa: PLC0415 - read once, for its numbers
+
+    s = feedback.load_sentences()
+    budget = Budget()
+    assert f"{INST.reach_cm} cm" in s.fixed[("out_of_range", "reach")]
+    over = s.place_codes["over_budget"]
+    for number in (
+        f"{budget.max_mass_kg:g} kg",
+        f"{budget.max_extent_m * 100:g} cm",
+        f"{budget.max_primitives} primitives",
+    ):
+        assert number in over, number
 
 
 def _rewritten(tmp_path: Path, path: Path, edit: object) -> Path:
@@ -256,9 +312,11 @@ def test_the_arms_share_every_word_but_their_hypotheses_deltas() -> None:
     base = PACK.slots
     for name, delta in (("B1", "H1"), ("B2", "H2"), ("B3", "H3")):
         for slot, text in PACK.deltas[delta].items():
-            assert text in texts[name]
+            assert text.replace("$functions", ", ".join(INST.functions)) in texts[name]
             assert base[slot] not in texts[name] or base[slot] == ""
-    assert texts["B0"].replace(base["reply"], PACK.deltas["H1"]["reply"]) == texts["B1"]
+    h1 = PACK.deltas["H1"]["reply"].replace("$functions", ", ".join(INST.functions))
+    assert texts["B0"].replace(base["reply"], h1) == texts["B1"]
+    assert "$" not in texts["B1"]
 
 
 def test_the_examples_are_stage_1s_four_objects_and_pass_every_check_in_each_form() -> None:
@@ -303,3 +361,25 @@ def test_an_arm_sees_its_own_example_form_and_schema() -> None:
 def test_a_pack_outside_its_contract_is_refused(tmp_path: Path, edit: object) -> None:
     with pytest.raises(FileRefused):
         read_pack(_rewritten(tmp_path, PACK_PATH, edit), INST)
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda d: (
+            d["instructions"]["common"].update()
+            if False
+            else d["instructions"].update(
+                common=d["instructions"]["common"].replace("may touch, but never overlap", "may touch or overlap")
+            )
+        ),
+        lambda d: d["examples"][0]["r1"]["primitives"][0].update(max_cm=[40, 40, 35]),  # not r0's object any more
+        lambda d: d["examples"][2]["r1_h3"]["primitives"][1].update(radius_cm=31),
+        lambda d: d["instructions"]["deltas"]["H2"].update(checks="$colour"),  # a slot the reader doesn't fill
+    ],
+)
+def test_the_reader_holds_every_pack_to_the_briefs_section_6(tmp_path: Path, edit: object) -> None:
+    # A2: a later pack, which no test reads, is held by its reader: may touch, never overlap; the same four objects.
+    path = _rewritten(tmp_path, PACK_PATH, edit)
+    with pytest.raises(FileRefused):
+        read_pack(path, INST)

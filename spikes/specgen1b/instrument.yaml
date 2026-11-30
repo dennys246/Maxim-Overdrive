@@ -9,6 +9,13 @@ subcell_solids:
   contact_tolerance_um: 1000  # §4.1, §8.4; §2.2 states it as 1,000 beside min_part_thickness_um
   quantum: "q(v) = rint(v * 10**6) micrometres, once per coordinate and radius, in the spec's own frame (§2.1)"
   base: "every part whose lowest point lies within contact_tolerance_um of the spec's lowest point (§8.4)"
+  coordinate_limit_um: 100000000  # §2.1's domain (§11.1 proposes 10^8, 100 m): beyond it, out_of_range, cause domain
+  # How the build reads what the cited laws leave open (build round 1, A3). Each decides step 5 verdicts.
+  readings:
+    overlap_joins: "two overlapping parts are joined on §8.4's contact path (owner, O102)"
+    side_contacts_join: "§4.1's side contacts count on §8.4's contact path; §8.1's bearing rule is statics (owner, O102)"
+    curved_side_contact: "for a cylinder's side, §4.1's overlap along the face is the stretch of the face within
+      contact_tolerance_um of the cylinder (each arc's, for two cylinders); forced by §4.1's text (solids.py)"
 
 # Step 2's bound (brief §4): no primitive may reach past this on any axis, a cylinder's centre plus its radius included.
 reach_cm: 300
@@ -23,13 +30,15 @@ functions: [seat, back, leg, top, shelf, panel, door, handle, rail, post, base, 
 failures: [structure, hollow, proportion, missing_part, floating, buried, shape_choice, rotation_or_curve, viewer,
   beyond_prompt]
 
-# Seeds (plan §4, §5, §6). The slice's is the plan's; the others are fixed here so no one chooses a draw.
+# Seeds (plan §4, §5, §6). The slice's is the plan's; the others are fixed here so no one chooses a draw. A draw that
+# picks within a cell or a sample has a generator of its own, seeded by the seed below and that cell's or sample's
+# name (labelsets.named_rng), so no draw depends on what else was passed (build round 1, DB3).
 seeds:
   slice: 1000          # numpy.random.default_rng(1000 + k) draws iteration k's 20 prompts
-  iteration_labels: 2000  # default_rng(2000 + k) draws iteration k's 40 labels
-  test_labels: 3000    # default_rng(3000) draws the final test's labelling set and its 25% sample
+  iteration_labels: 2000  # (2000 + k, the cell "<model>/<arm>") draws a cell's four of iteration k's 40 labels
+  test_labels: 3000    # (3000, the sample's key) tosses each fault sample's 25% coin at the final test
   blinding: 4000       # default_rng(4000 + k) shuffles a label set's ids (k = 0 for the final test)
-  bootstrap: 0         # plan §6: seed 0, one generator per statistic, named as stage 1's score.rng_for names them
+  bootstrap: 0         # plan §6: seed 0, one generator per statistic named as stage 1's score.rng_for names them
   sample: 0            # every sample runs at seed 0 (plan §2)
 
 sizes:
@@ -42,6 +51,6 @@ sizes:
 # Plan §6: family-wise 95%, Bonferroni over the comparisons each rule makes per model.
 rule:
   P: 0.8
-  rule1_arms: [B0, B1, B2, B3]
+  rule1_arms: [B0, B1, B2, B3]  # never C2 or the A3 rerun (O58, O97): read_instrument refuses any but a local B arm
   rule2_pairs: [[B1, B0], [B2, B1], [B3, B2]]  # (later, earlier): H1, H2, H3
   rule2_metric: {B3-B2: m1}  # brief §8: H3 is read on M1 overall; every other pair on C1

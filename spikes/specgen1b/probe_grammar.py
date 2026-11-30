@@ -88,8 +88,10 @@ def _object(v: Mapping[str, Any], s: Mapping[str, Any], at: str) -> list[str]:
 def check_reply(content: str, schema: Mapping[str, Any]) -> list[str]:
     try:
         obj = json.loads(content, object_pairs_hook=_pairs)
-    except json.JSONDecodeError as exc:
-        return [f"not JSON: {exc.msg}"]
+    except ValueError as exc:  # JSONDecodeError, or an integer past Python's digit limit: a range the grammar broke
+        return [f"not JSON the grammar allows: {str(exc)[:80]}"]
+    except RecursionError:
+        return ["nested deeper than any r1 reply can be"]
     return violations(obj, schema)
 
 
@@ -97,7 +99,7 @@ def probe(chat: loop.Chat, pack_path: Path, n_prompts: int, seeds: Sequence[int]
     inst, arms_yaml = load_instrument(), protocol.load_arms()
     pack = read_pack(pack_path, inst)
     chosen = [p for p in prompts.tuning_pool() if p["stratum"] in prompts.POSSIBLE][:n_prompts]
-    report: dict[str, Any] = {"pack": pack.sha256, "replies": 0, "violations": []}
+    report: dict[str, Any] = {"pack": pack.sha256, "replies": 0, "truncated": 0, "checked": 0, "violations": []}
     for name in ("B1", "B3"):
         schema = pack.schema(ARMS[name])
         for p in chosen:
@@ -105,8 +107,10 @@ def probe(chat: loop.Chat, pack_path: Path, n_prompts: int, seeds: Sequence[int]
                 body = loop.request_body(arms_yaml, pack.messages(ARMS[name], p["text"]), seed, schema)
                 reply, _ = chat(body)
                 report["replies"] += 1
-                if reply.finish == "length":
-                    continue  # a truncated reply can't be held to the grammar's end
+                if reply.finish == "length" or reply.context_overflow:
+                    report["truncated"] += 1  # a truncated reply can't be held to the grammar's end: counted apart
+                    continue
+                report["checked"] += 1
                 bad = check_reply(reply.content, schema)
                 if bad:
                     report["violations"].append({"arm": name, "prompt": p["id"], "seed": seed, "where": bad[:5]})
@@ -125,7 +129,10 @@ def main(argv: list[str] | None = None) -> int:
     chat, runtime = serve.local(args.endpoint, protocol.load_arms(), args.model)
     report = {"runtime": runtime, "model": args.model, **probe(chat, Path(args.pack), args.prompts, args.seeds)}
     Path(args.out).write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
-    print(f"probe_grammar: {report['replies']} replies, {len(report['violations'])} with violations")
+    print(
+        f"probe_grammar: {report['replies']} replies, {report['truncated']} truncated, {report['checked']} checked,"
+        f" {len(report['violations'])} with violations"
+    )
     return 0 if not report["violations"] else 1
 
 

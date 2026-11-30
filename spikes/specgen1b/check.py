@@ -76,7 +76,9 @@ def check_attempt(
     if reply is None:
         assert klass is not None
         return Checked(klass, parse_fault() if klass == protocol.PARSE_FAILURE else None, None, None)
-    converted = convert(reply, form=arm.form, reach_cm=inst.reach_cm, functions=inst.functions, arms=arms_yaml)
+    converted = convert(
+        reply, form=arm.form, reach_cm=inst.reach_cm, limit_cm=inst.limit_cm, functions=inst.functions, arms=arms_yaml
+    )
     if isinstance(converted, Fault):
         return Checked(protocol.REFUSED, converted, None, None)
     prims = protocol.authored(converted.spec)

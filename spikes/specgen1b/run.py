@@ -15,7 +15,6 @@ holds, after checking the file is this run's (``records.done``).
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -26,39 +25,15 @@ import generate  # stage 1's, read-only
 import protocol  # stage 1's, read-only
 
 from simcore.core.digest import digest
-from specgen1b import HERE, freeze, loop, prompts, serve
+from specgen1b import freeze, loop, prompts, serve
 from specgen1b.arms import A3_PACK, A3_RERUN, ARMS, B_ARMS, Arm
 from specgen1b.instrument import Instrument, load_instrument
 from specgen1b.pack import Pack, read_pack
+from specgen1b.provenance import provenance
 from specgen1b.records import SampleKey, done, sample_record
 from specgen1b.strict import FileRefused
 
 Sampler = Callable[[Mapping[str, Any]], list[dict[str, Any]]]  # a prompt -> its attempts
-
-
-def spike_tree(base: Path = HERE) -> str:
-    """One digest of stage 1b's code and data (every file at the root and in packs/, by name)."""
-    h = hashlib.sha256()
-    for path in sorted([*base.glob("*.py"), *base.glob("*.yaml"), *(base / "packs").glob("*.yaml")]):
-        h.update(path.relative_to(base).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
-    return h.hexdigest()
-
-
-def provenance(base: Path = HERE) -> dict[str, Any]:
-    """What ran, for the header: refused unless stage 1's and stage 1b's frozen files are the frozen ones and src is
-    committed (stage 1's ``engine_tree``)."""
-    frozen = {"stage1": protocol.check_frozen(), "stage1b": freeze.check(base)}
-    tree = protocol.engine_tree()
-    lock = f"py{sys.version_info.major}.{sys.version_info.minor}.txt"
-    data = protocol.ROOT / "data"
-    return {
-        "frozen": frozen,
-        "simcore_commit": protocol.git(protocol.ROOT, "rev-parse", "HEAD"),
-        "src_tree": tree,
-        "spike_tree": {"stage1": protocol.spike_tree(), "stage1b": spike_tree(base)},
-        "lockfile": {"name": lock, "sha256": protocol.sha256_file(protocol.ROOT / "constraints" / lock)},
-        "data_sha256": {p: protocol.sha256_file(data / p) for p in ("materials/core.yaml", "world/actions.yaml")},
-    }
 
 
 def header(
@@ -100,7 +75,7 @@ def header(
             **generate.sampling(arms_yaml),
             "max_output_tokens": arms_yaml["sampling"]["max_output_tokens"],
             "thinking": arms_yaml["sampling"]["thinking"],
-            "retries": inst.retries,
+            "retries": int(arms_yaml["arms"]["A3"]["retries"]) if pack is None else inst.retries,
             "retry_seed": arms_yaml["sampling"]["retry_seed"],
         },
         "schema_digest": None if schema is None else digest(dict(schema)),

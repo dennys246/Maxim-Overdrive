@@ -11,46 +11,11 @@ import generate
 import protocol
 import pytest
 import yaml
-from _support import ARMS_YAML, CLEAN, HEAVY, INST, OVERLAP, FakeModel, pack
+from _support import ARMS_YAML, CLEAN, HEAVY, INST, OVERLAP, PROMPTS, FakeModel, head, pack
 from specgen1b import HERE, freeze, prompts, records, run, serve
 from specgen1b import arms as arms_module
 from specgen1b.arms import A3_PACK, ARMS
 from specgen1b.strict import FileRefused
-
-PROV: dict[str, Any] = {  # what provenance() reads from a frozen tree, stood in for here
-    "frozen": {"stage1": {"arms.yaml": "a"}, "stage1b": {"check.py": "b", "prompts_test": "c"}},
-    "simcore_commit": "0" * 40,
-    "src_tree": "1" * 40,
-    "spike_tree": {"stage1": "2", "stage1b": "3"},
-    "lockfile": {"name": "py3.12.txt", "sha256": "4"},
-    "data_sha256": {"materials/core.yaml": "5", "world/actions.yaml": "6"},
-}
-MODEL = {"id": "S", "repo": "r", "revision": "v", "file": "f", "weights_sha256": "w", "weights_measured": True}
-PROMPTS = [
-    {"id": "f01", "stratum": "furniture", "text": "a box"},
-    {"id": "f02", "stratum": "furniture", "text": "a crate"},
-]
-
-
-def head(arm: str = "B2", **over: Any) -> dict[str, Any]:
-    p = pack()
-    h = run.header(
-        PROV,
-        run={"what": "b-arms", "split": "tuning", "iteration": 1},
-        pack=None if arm == "A3" else p,
-        arm=arm,
-        model=MODEL,
-        runtime="b10621-c1d0e7a00",
-        machine="test",
-        prompt_source={"source": "slice", "sha256": "x", "ids": ["f01", "f02"]},
-        schema=ARMS_YAML["schema"] if arm == "A3" else p.schema(ARMS[arm]),
-        inst=INST,
-        arms_yaml=ARMS_YAML,
-    )
-    if arm == "A3":
-        h["run"] = {"what": "a3-rerun", "split": "dev", "iteration": None}
-    h.update(over)
-    return h
 
 
 def b_sampler(model: FakeModel, arm: str = "B2") -> run.Sampler:
@@ -103,6 +68,19 @@ def test_a_stopped_run_resumes_and_a_file_of_another_run_is_refused(tmp_path: Pa
         (1, lambda r: r["key"].update(arm="B1"), "another run"),
         (1, lambda r: r.update(scored=5), "scored"),
         (2, lambda r: r["key"].update(prompt_id="f01"), "twice"),
+        # TB3: wrongly typed fields are refused with the file and line, never a crash later in the scorer
+        (0, lambda r: r.update(pack=[]), "pack and model"),
+        (0, lambda r: r["run"].update(iteration=None), "iteration"),
+        (0, lambda r: r["run"].update(iteration=True), "iteration"),
+        (0, lambda r: r.update(schema_digest=7), "schema digest"),
+        (1, lambda r: r["attempts"].append(3), "attempt 1"),
+        (1, lambda r: r["attempts"][0].pop("raw"), "holding"),
+        (1, lambda r: r["attempts"][0].update(raw=7), "raw is text"),
+        (1, lambda r: r["attempts"][0].update(prompt_tokens="9"), "token counts"),
+        (1, lambda r: r["attempts"][0].update(wall_s="fast"), "wall_s"),
+        (1, lambda r: r.update(scored=True), "scored"),
+        (1, lambda r: r["key"].update(seed={}), "whole-number seed"),
+        (1, lambda r: r["prompt"].update(seen="yes"), "stratum, family and seen"),
     ],
 )
 def test_the_run_reader_refuses_what_isnt_its_format(tmp_path: Path, line: int, edit: Any, match: str) -> None:
@@ -159,7 +137,7 @@ def test_the_freeze_manifest_holds_every_root_file_and_the_test_prompts_hash(tmp
     freeze.write(base, "a" * 64)
     hashes = freeze.check(base)
     assert hashes[freeze.PROMPTS_TEST] == "a" * 64
-    assert set(hashes) - {freeze.PROMPTS_TEST} == {p.name for p in [*HERE.glob("*.py"), *HERE.glob("*.yaml")]}
+    assert set(hashes) - {freeze.PROMPTS_TEST} == set(freeze.FROZEN)  # plan §7's instrument, by name (A1)
     with pytest.raises(freeze.FreezeRefused, match="frozen once"):
         freeze.write(base, "b" * 64)
     (base / "feedback.yaml").write_text((base / "feedback.yaml").read_text() + "\n# tuned\n")
@@ -176,11 +154,42 @@ def test_a_manifest_without_the_test_prompts_hash_is_refused(tmp_path: Path) -> 
         freeze.check(base)
 
 
+def test_the_host_side_and_the_tools_may_change_after_the_freeze(tmp_path: Path) -> None:
+    # C2's hosted client is built after the freeze (plan §9), and a page fix must not void earlier runs (A1).
+    base = _copy(tmp_path)
+    freeze.write(base, "a" * 64)
+    before = freeze.check(base)
+    for name in freeze.UNFROZEN:
+        (base / name).write_text((base / name).read_text() + "\n# changed after the freeze\n")
+    assert freeze.check(base) == before
+    assert set(freeze.FROZEN) | set(freeze.UNFROZEN) == {p.name for p in [*HERE.glob("*.py"), *HERE.glob("*.yaml")]}
+
+
+@pytest.mark.parametrize(
+    ("edit", "match"),
+    [
+        (lambda lines: [*lines, lines[-1]], "second prompts_test"),  # TB8
+        (lambda lines: [*lines, next(x for x in lines if x.endswith("solids.py"))], "listed twice"),
+        (lambda lines: [*lines, "abc  extra.py"], "not '<sha256>  <name>'"),
+    ],
+)
+def test_a_manifest_with_a_line_twice_or_malformed_is_refused(tmp_path: Path, edit: Any, match: str) -> None:
+    base = _copy(tmp_path)
+    path = freeze.write(base, "a" * 64)
+    path.write_text("\n".join(edit(path.read_text().splitlines())) + "\n")
+    with pytest.raises(freeze.FreezeRefused, match=match):
+        freeze.check(base)
+
+
 def test_a_file_the_manifest_does_not_list_is_refused(tmp_path: Path) -> None:
     base = _copy(tmp_path)
     freeze.write(base, "a" * 64)
     (base / "extra.py").write_text("x = 1\n")
-    with pytest.raises(freeze.FreezeRefused, match="unlisted"):
+    with pytest.raises(freeze.FreezeRefused, match="neither FROZEN nor UNFROZEN"):
+        freeze.check(base)
+    (base / "extra.py").unlink()
+    (base / "solids.py").unlink()
+    with pytest.raises(freeze.FreezeRefused, match="missing"):
         freeze.check(base)
     with pytest.raises(freeze.FreezeRefused, match="64"):
         freeze.write(_copy(tmp_path / "again"), "not a hash")
@@ -260,6 +269,9 @@ def test_the_test_prompts_are_read_only_at_the_frozen_hash(tmp_path: Path) -> No
         [GOOD, {**GOOD, "id": "t002"}],  # a repeated text
         [],
         ["a bench"],
+        [{**GOOD, "id": ["t001"]}],  # TB7
+        [{**GOOD, "expect": "wood"}],
+        [{**GOOD, "id": "f01"}],  # WB5: stage 1's dev prompt f01 has this id
     ],
 )
 def test_a_test_file_outside_its_format_is_refused(tmp_path: Path, rows: list[Any]) -> None:

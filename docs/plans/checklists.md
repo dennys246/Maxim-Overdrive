@@ -1003,14 +1003,15 @@ reviewer with its step as the trigger (`reviews/kinematics/fold2_check.md`).
 Mechanism findings from the brief's paper rounds (`../design/reviews/specgen_stage1b/`), moved here when the rounds
 closed under the stop rule (owner, 2026-11-29).
 
-- The labelling page's output: a versioned labels format with the optional `failures` list, and a reader that
-  refuses an unknown `failures` value or version (delta 1, W11).
-- Stage 1b's own entry points: stage 1's `generate.py` and `score.py` hard-code arm names; B0 to B3 and C2 must not
-  reach a branch by accident (round 1, W16; deferred by the Wire reader, delta 1).
-- A test that the grammar emits r1's keys in the brief's §3 order on the frozen llama.cpp build, and that it honours
-  every integer range r1 relies on (round 1, W14; `uniqueItems` support was unverified).
-- Step 5's module: exact box-cylinder and cylinder-cylinder overlap per `subcell_solids.md` §4.2 (delta 1's D6
-  counts approximated cylinders), each code's test proven by deleting its check, and a cross-check against `src/`'s
-  `place` when the S steps land (delta 1, Architecture D4).
-- The feedback sentences: one per code, tested for the indices they name and for carrying no model text (round 1,
-  E14, W15).
+- done: the labelling page's output: a versioned labels format with the optional `failures` list, and a reader that
+  refuses an unknown `failures` value or version (delta 1, W11; `spikes/specgen1b/labels.py`, `labelpage.py`).
+- done: stage 1b's own entry points: stage 1's `generate.py` and `score.py` hard-code arm names; B0 to B3 and C2 must
+  not reach a branch by accident (round 1, W16; `spikes/specgen1b/arms.py`, `run.py`).
+- done: a test that the grammar emits r1's keys in the brief's §3 order on the frozen llama.cpp build, and that it
+  honours every integer range r1 relies on (round 1, W14; `spikes/specgen1b/probe_grammar.py`, its report in
+  `evidence/`; r1 uses no `uniqueItems`).
+- done: step 5's module: exact box-cylinder and cylinder-cylinder overlap per `subcell_solids.md` §4.2 (D6 recounted,
+  `spikes/specgen1b/recount_d6.py`), each code's test proven by deleting its check. Open: a cross-check against
+  `src/`'s `place` when the S steps land (delta 1, Architecture D4; O102's readings).
+- done: the feedback sentences: one per code, tested for the indices they name and for carrying no model text (round
+  1, E14, W15; `spikes/specgen1b/feedback.yaml`).

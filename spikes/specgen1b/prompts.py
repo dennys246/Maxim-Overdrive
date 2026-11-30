@@ -16,13 +16,14 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+import labelling  # stage 1's, read-only: its strata, never its renderer (O100)
 import numpy as np
 import protocol  # stage 1's, read-only
 
 from specgen1b.instrument import Instrument
 from specgen1b.strict import FileRefused, exact_keys, read_yaml_mapping, version
 
-POSSIBLE = ("furniture", "barriers", "glass", "mixed")  # stage 1's possible strata (labelling.POSSIBLE)
+POSSIBLE = labelling.POSSIBLE  # stage 1's four possible strata
 # The test prompts' keys (plan §3: every field stage 1's metrics read, plus `family` and its seen or unseen tag).
 TEST_REQUIRED = {"id", "stratum", "text", "expect", "family", "seen"}
 TEST_OPTIONAL = {"single_ok", "hard", "template"}
@@ -46,6 +47,10 @@ def _check_test_prompt(p: object, n: int) -> None:
     if not isinstance(p, dict):
         raise FileRefused(f"test prompt {n}: a mapping is required")
     exact_keys(p, TEST_REQUIRED, f"test prompt {p.get('id', n)!r}", optional=TEST_OPTIONAL)
+    if not isinstance(p["id"], str) or not p["id"]:
+        raise FileRefused(f"test prompt {n}: its id is non-empty text")
+    if not isinstance(p["expect"], list) or not all(isinstance(m, str) for m in p["expect"]):
+        raise FileRefused(f"test prompt {p['id']!r}: expect is a list of material names")
     if p["stratum"] not in POSSIBLE:
         raise FileRefused(f"test prompt {p['id']!r}: stratum {p['stratum']!r} isn't a possible one (plan §3)")
     if not isinstance(p["text"], str) or not p["text"].strip() or not isinstance(p["family"], str):
@@ -71,4 +76,7 @@ def read_test_prompts(path: Path, expected_sha256: str) -> list[dict[str, Any]]:
     ids = [p["id"] for p in prompts]
     if len(set(ids)) != len(ids) or len({p["text"] for p in prompts}) != len(prompts):
         raise FileRefused(f"{path.name}: prompt ids and texts must be unique")
+    stage1 = {p["id"] for split in protocol.SPLITS for p in protocol.load_prompts(split)}
+    if shared := sorted(set(ids) & stage1):
+        raise FileRefused(f"{path.name}: ids {shared[:3]} are stage 1's too; a test id must name one prompt (WB5)")
     return prompts

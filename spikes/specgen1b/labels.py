@@ -3,7 +3,9 @@ labels, each a JSON-lines file whose first line is a versioned header naming the
 
 - **Sheet** (``specgen1b-sheet``): what the labelling page shows, by blind id: the prompt, and nothing of the key.
 - **Key** (``specgen1b-key``): each blind id's sample key (pack, model, arm, prompt, seed), why it was drawn, and its
-  weight when C0 is estimated (4 for the final test's 25% sample, plan §5).
+  weight, the inverse of its chance of being drawn (4 for the final test's 25% sample, plan §5; a cell's candidates
+  over the four drawn at an iteration). Its header names the models whose B-arm labels were cut at the draw
+  (plan §5: only S, only at the final test), which the rule then reads (build round 1, A4).
 - **Labels** (``specgen1b-labels``): the page's output, one row per labelled id: ``label`` (yes, partly or no), the
   optional ``failures`` ticked from the instrument's ten themes (brief §7, O97), and an optional ``note``.
 
@@ -13,6 +15,8 @@ unknown version, label, failure theme, id, a repeated id or theme, or files of d
 
 from __future__ import annotations
 
+import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,12 +31,14 @@ SHEET, KEY, LABELS = "specgen1b-sheet", "specgen1b-key", "specgen1b-labels"
 LABEL_VALUES = ("yes", "partly", "no")
 DRAWN_AS = ("c1", "c0", "fault_sample")  # a C1 candidate; a C0 candidate (the A3 rerun); plan §5's 25% sample
 _HEADER = {"kind", "format", "version", "label_set"}
+SET_NAME = re.compile(r"^(test|k[0-9]{2})$")  # the final test's set, or iteration k's
 _KEY_ROW = {"id", "pack", "model", "arm", "prompt_id", "seed", "drawn_as", "weight"}
 _LABEL_ROW = {"id", "label", "failures"}
 
 
 @dataclass(frozen=True)
 class Label:
+    label_set: str
     sample: SampleKey
     label: str
     failures: tuple[str, ...]
@@ -40,34 +46,51 @@ class Label:
     weight: float
 
 
-def header(fmt: str, label_set: str) -> dict[str, Any]:
-    return {"kind": "header", "format": fmt, "version": VERSION, "label_set": label_set}
+def header(fmt: str, label_set: str, *, cut: list[str] | None = None) -> dict[str, Any]:
+    head = {"kind": "header", "format": fmt, "version": VERSION, "label_set": label_set}
+    return head if cut is None else {**head, "cut": cut}
 
 
-def _rows(path: Path, fmt: str) -> tuple[str, list[dict[str, Any]]]:
+def _rows(path: Path, fmt: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     rows = read_jsonl(path)
     if not rows:
         raise FileRefused(f"{path.name} is empty")
     head = rows[0]
-    exact_keys(head, _HEADER, f"{path.name}: header")
+    exact_keys(head, _HEADER | ({"cut"} if fmt == KEY else set()), f"{path.name}: header")
     if head["kind"] != "header" or head["format"] != fmt:
         raise FileRefused(f"{path.name}: not a {fmt} file")
     if type(head["version"]) is not int or head["version"] != VERSION:
         raise FileRefused(f"{path.name}: {fmt} version {head['version']!r} is not {VERSION}")
-    return str(head["label_set"]), rows[1:]
+    if not isinstance(head["label_set"], str) or not SET_NAME.match(head["label_set"]):
+        raise FileRefused(f"{path.name}: label_set {head['label_set']!r} is neither test nor kNN")
+    return head, rows[1:]
 
 
-def read_key(path: Path) -> tuple[str, dict[str, dict[str, Any]]]:
-    label_set, rows = _rows(path, KEY)
+def _key_row(row: Mapping[str, Any], where: str) -> None:
+    exact_keys(row, _KEY_ROW, where)
+    strings = ("id", "pack", "model", "arm", "prompt_id", "drawn_as")
+    if not all(isinstance(row[k], str) for k in strings) or type(row["seed"]) is not int:
+        raise FileRefused(f"{where}: {strings} are text and seed a whole number")
+    w = row["weight"]
+    if isinstance(w, bool) or not isinstance(w, (int, float)) or not math.isfinite(w) or w < 1:
+        raise FileRefused(f"{where}: weight {w!r} must be a finite number of at least 1 (an inverse chance)")
+    if row["drawn_as"] not in DRAWN_AS:
+        raise FileRefused(f"{where}: drawn as {row['drawn_as']!r}")
+
+
+def read_key(path: Path) -> tuple[str, tuple[str, ...], dict[str, dict[str, Any]]]:
+    """A key's label set, the models cut at its draw, and its rows by blind id."""
+    head, rows = _rows(path, KEY)
+    cut = head["cut"]
+    if not isinstance(cut, list) or cut not in ([], ["S"]) or (cut and head["label_set"] != "test"):
+        raise FileRefused(f"{path.name}: cut {cut!r}: the only pre-registered cut is S's, at the final test (plan §5)")
     key: dict[str, dict[str, Any]] = {}
     for row in rows:
-        exact_keys(row, _KEY_ROW, f"{path.name}: {row.get('id')!r}")
+        _key_row(row, f"{path.name}: {row.get('id')!r}")
         if row["id"] in key:
             raise FileRefused(f"{path.name}: id {row['id']} appears twice")
-        if row["drawn_as"] not in DRAWN_AS:
-            raise FileRefused(f"{path.name}: {row['id']} drawn as {row['drawn_as']!r}")
         key[row["id"]] = row
-    return label_set, key
+    return head["label_set"], tuple(cut), key
 
 
 def _label_row(row: Mapping[str, Any], inst: Instrument, where: str) -> tuple[str, tuple[str, ...]]:
@@ -87,21 +110,22 @@ def _label_row(row: Mapping[str, Any], inst: Instrument, where: str) -> tuple[st
 
 def read_labels(key_path: Path, labels_path: Path, inst: Instrument) -> dict[tuple[str, str], Label]:
     """Labels joined through their key, keyed by (label set, item id)."""
-    key_set, key = read_key(key_path)
-    label_set, rows = _rows(labels_path, LABELS)
+    key_set, _, key = read_key(key_path)
+    head, rows = _rows(labels_path, LABELS)
+    label_set = head["label_set"]
     if label_set != key_set:
         raise FileRefused(f"{labels_path.name} labels set {label_set!r}, its key is set {key_set!r}")
     out: dict[tuple[str, str], Label] = {}
     for row in rows:
         where = f"{labels_path.name}: {row.get('id')!r}"
-        if row.get("id") not in key:
+        if not isinstance(row.get("id"), str) or row["id"] not in key:
             raise FileRefused(f"{where}: no such id in the key")
         if (label_set, row["id"]) in out:
             raise FileRefused(f"{where}: labelled twice")
         value, failures = _label_row(row, inst, where)
         k = key[row["id"]]
         sample = SampleKey(k["pack"], k["model"], k["arm"], k["prompt_id"], k["seed"])
-        out[(label_set, row["id"])] = Label(sample, value, failures, k["drawn_as"], float(k["weight"]))
+        out[(label_set, row["id"])] = Label(label_set, sample, value, failures, k["drawn_as"], float(k["weight"]))
     return out
 
 

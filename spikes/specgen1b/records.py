@@ -9,6 +9,7 @@ frozen files (stage 1's and stage 1b's), the ``subcell_solids.md`` revision step
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -45,6 +46,8 @@ RUN_KEYS = {"what", "split", "iteration"}
 SAMPLE_KEYS = {"kind", "version", "key", "prompt", "attempts", "scored"}
 KEY_KEYS = {"pack", "model", "arm", "prompt_id", "seed"}
 PROMPT_KEYS = {"stratum", "family", "seen"}
+# What any attempt holds, stage 1's (the A3 rerun) and stage 1b's alike; stage 1b's carry more.
+ATTEMPT_KEYS = {"raw", "finish", "context_overflow", "prompt_tokens", "completion_tokens", "wall_s"}
 WHATS = {"b-arms": ("tuning", "test"), "a3-rerun": ("dev", "test"), "c2": ("test",)}
 # What a resumed run must share with the file it continues (as stage 1's HEADER_KEYS_THAT_MUST_MATCH).
 MUST_MATCH = sorted(HEADER_KEYS - {"machine"})
@@ -82,8 +85,24 @@ def _check_header(head: Mapping[str, Any], name: str) -> None:
         raise FileRefused(f"{name}: run format version {head.get('version')!r} is not {VERSION}")
     exact_keys(head, HEADER_KEYS, f"{name}: header")
     exact_keys(head["run"], RUN_KEYS, f"{name}: header run")
-    if head["run"]["split"] not in WHATS.get(head["run"]["what"], ()):
-        raise FileRefused(f"{name}: a {head['run']['what']!r} run has no split {head['run']['split']!r}")
+    run = head["run"]
+    if (
+        not isinstance(run["what"], str)
+        or not isinstance(run["split"], str)
+        or run["split"] not in WHATS.get(run["what"], ())
+    ):
+        raise FileRefused(f"{name}: a {run['what']!r} run has no split {run['split']!r}")
+    if not (run["iteration"] is None or _whole(run["iteration"])) or (run["split"] == "tuning") != _whole(
+        run["iteration"]
+    ):
+        raise FileRefused(f"{name}: a tuning run, and only one, names its iteration (a whole number)")
+    pack, model = head["pack"], head["model"]
+    if not (isinstance(pack, dict) and isinstance(pack.get("key"), str) and isinstance(model, dict)):
+        raise FileRefused(f"{name}: the header's pack and model must be mappings, the pack naming its key")
+    if not (isinstance(model.get("id"), str) and isinstance(head["arm"], str)):
+        raise FileRefused(f"{name}: the header's model id and arm are text")
+    if not (head["schema_digest"] is None or isinstance(head["schema_digest"], str)):
+        raise FileRefused(f"{name}: the schema digest is text or null")
 
 
 def _sample_key(rec: Mapping[str, Any], name: str, n: int) -> SampleKey:
@@ -92,9 +111,47 @@ def _sample_key(rec: Mapping[str, Any], name: str, n: int) -> SampleKey:
         raise FileRefused(f"{name} line {n}: not a version {VERSION} sample")
     exact_keys(rec["key"], KEY_KEYS, f"{name} line {n}: key")
     exact_keys(rec["prompt"], PROMPT_KEYS, f"{name} line {n}: prompt")
-    if not (isinstance(rec["attempts"], list) and rec["attempts"] and 0 <= rec["scored"] < len(rec["attempts"])):
+    attempts, scored = rec["attempts"], rec["scored"]
+    if not (isinstance(attempts, list) and attempts and _whole(scored) and 0 <= scored < len(attempts)):
         raise FileRefused(f"{name} line {n}: attempts and the scored index don't agree")
-    return SampleKey(**rec["key"])
+    for i, a in enumerate(attempts):
+        _check_attempt(a, f"{name} line {n} attempt {i}")
+    key = rec["key"]
+    if not (all(isinstance(key[k], str) for k in ("pack", "model", "arm", "prompt_id")) and _whole(key["seed"])):
+        raise FileRefused(f"{name} line {n}: a key is four texts and a whole-number seed")
+    prompt = rec["prompt"]
+    if not (
+        isinstance(prompt["stratum"], str) and _text_or_none(prompt["family"]) and prompt["seen"] in (True, False, None)
+    ):
+        raise FileRefused(
+            f"{name} line {n}: the prompt's stratum, family and seen are text, text or null, a flag or null"
+        )
+    return SampleKey(**key)
+
+
+def _whole(v: object) -> bool:
+    return type(v) is int
+
+
+def _text_or_none(v: object) -> bool:
+    return v is None or isinstance(v, str)
+
+
+def _count(v: object) -> bool:
+    return v is None or _whole(v)
+
+
+def _check_attempt(a: object, where: str) -> None:
+    """What re-derivation and cost read from an attempt: its raw text, how it finished, and its counts."""
+    if not isinstance(a, dict) or not set(a) >= ATTEMPT_KEYS:
+        raise FileRefused(f"{where}: an attempt is a mapping holding {sorted(ATTEMPT_KEYS)}")
+    if not (isinstance(a["raw"], str) and _text_or_none(a["finish"]) and type(a["context_overflow"]) is bool):
+        raise FileRefused(f"{where}: raw is text, finish text or null, context_overflow a flag")
+    wall = a["wall_s"]
+    if not (_count(a["prompt_tokens"]) and _count(a["completion_tokens"])):
+        raise FileRefused(f"{where}: token counts are whole numbers or null")
+    if not (wall is None or (isinstance(wall, (int, float)) and not isinstance(wall, bool) and math.isfinite(wall))):
+        raise FileRefused(f"{where}: wall_s is a finite number or null")
 
 
 def read_run(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
