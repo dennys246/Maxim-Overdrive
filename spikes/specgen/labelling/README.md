@@ -29,7 +29,7 @@ cp labelling/tools/build3d.py labelling/tools/three.min.js <tmp>/ && (cd <tmp> &
 ```
 
 `<tmp>/label.html` then equals the committed page byte for byte (sha256 in
-`../../../docs/design/research/specgen_spike/results.md`). The pixel check runs in the same directory with
+`../../../docs/design/research/specgen_spike/stage1/method.md`). The pixel check runs in the same directory with
 `reference.py`, `compare.py` and `gpu_counts2.json` copied beside `items.json` and `build3d.py`: `python compare.py`.
 `gpu_counts2.json` was read from the page in a headless browser by a script that wasn't kept, so the check reruns
 against that recorded capture; no command here regenerates it.
