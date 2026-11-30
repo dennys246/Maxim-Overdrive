@@ -1014,3 +1014,5 @@ closed under the stop rule (owner, 2026-11-29).
   `place` when the S steps land (delta 1, Architecture D4).
 - The feedback sentences: one per code, tested for the indices they name and for carrying no model text (round 1,
   E14, W15).
+- O100: stage 1b's labelling sets write no SVG renders; the 3D page is the only instrument. A test that the sets'
+  output holds no `.svg` and that nothing in `spikes/specgen1b/` calls `labelling.py::svg`, proven by adding a call.
