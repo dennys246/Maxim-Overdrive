@@ -5,8 +5,9 @@ issues (``gh issue list --json number,title``), and runs the one ``gh issue`` co
 ``create`` the tracking issue, ``comment`` on it, ``close`` it after a passing night, or ``none``. The rule lives here,
 where it is tested; the workflow only carries it out.
 
-A matrix leg that ran no step was never placed on a runner (GitHub's capacity cancel), so a night with no leg that
-failed after running is reported as one to rerun, not as a bug on main.
+A matrix leg that ran no step was never placed on a runner (GitHub's capacity cancel), so a night whose only misses
+are such legs is reported as one to rerun. A leg that ran and didn't pass (a failure, or a cancel after it started,
+such as a hang reaching the job's time limit) is a bug on main.
 """
 
 from __future__ import annotations
@@ -40,11 +41,11 @@ def describe(job: dict[str, Any]) -> str:
 
 
 def report_body(gate_legs: list[dict[str, Any]], run_url: str) -> str:
-    failed = any(ran(j) and j["conclusion"] == "failure" for j in gate_legs)
+    broke = any(ran(j) and j["conclusion"] != "success" for j in gate_legs)
     advice = (
-        "A leg failed after running: a bug on main, fixed first (O102)."
-        if failed
-        else "No leg failed after running: GitHub didn't run or finish it. Rerun the night."
+        "A leg ran and didn't pass: a bug on main, fixed first (O102)."
+        if broke
+        else "Every leg that ran passed; the rest were never placed. Rerun the night."
     )
     return "\n".join([f"Run: {run_url}", *(describe(j) for j in gate_legs), "", advice])
 

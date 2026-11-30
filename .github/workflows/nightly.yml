@@ -45,6 +45,7 @@ jobs:
     if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
+      actions: read  # gh run view reads the run's jobs; public today, but not if the repository goes private
       contents: read
       issues: write
     steps:

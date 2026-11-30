@@ -49,7 +49,7 @@ def test_a_failed_leg_is_a_bug_on_main_and_opens_the_issue():
         "- nightly (macos-latest, 3.12): failure",
         "- nightly (macos-latest, 3.14): success",
         "",
-        "A leg failed after running: a bug on main, fixed first (O102).",
+        "A leg ran and didn't pass: a bug on main, fixed first (O102).",
     ]
 
 
@@ -58,7 +58,14 @@ def test_a_leg_never_placed_is_a_rerun_not_a_bug_even_when_github_calls_it_a_fai
     body = report.decide(jobs=jobs, issues=[TRACKING], run_url=RUN)["body"]
     assert "- nightly (macos-latest, 3.12): never placed (GitHub found no runner): rerun it" in body
     assert "- nightly (macos-latest, 3.14): never placed (GitHub found no runner): rerun it" in body
-    assert body.endswith("No leg failed after running: GitHub didn't run or finish it. Rerun the night.")
+    assert body.endswith("Every leg that ran passed; the rest were never placed. Rerun the night.")
+
+
+def test_a_leg_cancelled_after_it_started_is_a_bug_not_a_rerun():
+    # A hang reaching the job's time limit, or a runner lost mid-gate: it ran, so GitHub placed it.
+    body = report.decide(jobs=[leg("3.12", "cancelled"), leg("3.14", "success")], issues=[], run_url=RUN)["body"]
+    assert "- nightly (macos-latest, 3.12): cancelled" in body
+    assert body.endswith("A leg ran and didn't pass: a bug on main, fixed first (O102).")
 
 
 def test_a_bad_night_comments_on_the_issue_with_the_exact_title_only():

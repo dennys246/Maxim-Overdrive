@@ -230,7 +230,7 @@ def test_linux_and_macos_run_on_githubs_runners_for_every_pull_request_and_the_w
             assert labels <= hosted, (name, labels)  # GitHub-hosted only: no custom or self-hosted label
 
 
-def test_the_nightly_runs_the_pull_request_gate_on_macos_and_reports_every_night_it_did_not_pass() -> None:
+def test_the_nightly_runs_the_pull_request_gate_on_macos_and_reports_every_night_on_main() -> None:
     # O102: macOS is advisory on pull requests and required nightly; the nightly is that gate, not a variant of it.
     nightly, gate = _workflow("nightly.yml"), _workflow("test.yml")["jobs"]["prepush"]
     assert set(nightly[True]) == {"schedule", "workflow_dispatch"}
