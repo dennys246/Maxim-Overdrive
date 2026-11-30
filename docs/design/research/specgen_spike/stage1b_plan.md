@@ -83,6 +83,8 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   - Drawn, with a seeded generator, from the samples that are C1 candidates (M1, no M2 flag, no step 5 fault); the
     A3 rerun's draws are C0 candidates.
   - Blind to arm and model, with optional `failures` ticked from the brief's §1 themes (brief §7).
+  - The owner labels; no model judges. A local judge (qwen3-vl:32b, stage 1's rubric) agreed with the owner's 218
+    stage 1 labels at binary kappa 0.04, calling 88% "yes" against the owner's 16% (2026-11-30).
 - **What an iteration reports:**
   - every automatic metric;
   - the C1 candidate rate per arm;
@@ -92,7 +94,7 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   a tuning target sample by sample.
 - **The next pack** is written from that report, the S2 fault mix and the `failures` ticks. Its diff against the
   last pack is committed with a one-paragraph reason.
-- **Stop:** the owner calls it, or after 10 packs. The last pack is frozen, and §5 runs.
+- **Stop:** the owner calls it, or after 10 packs (owner, 2026-11-29). The last pack is frozen, and §5 runs.
 
 ## 5. The final test
 
