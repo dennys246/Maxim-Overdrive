@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import subprocess
@@ -343,3 +344,21 @@ def test_the_scorer_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) 
     )
     assert done.returncode == 0, done.stderr
     assert "scorer --check: PASS" in done.stdout
+
+
+def test_no_set_writes_an_svg_and_no_module_reaches_stage_1s_svg_renderer(tmp_path: Path) -> None:
+    # O100 (PR #93): stage 1b retires labelling.py::svg; the 3D page is the only instrument.
+    items = [labelsets.Item(mk("S", "B1", pid), "c1", 1.0) for pid in SLICE[:3]]
+    labelsets.write_set(
+        tmp_path, "k02", labelsets.blind(items, 4002), {p: POOL[p]["text"] for p in SLICE}, lambda o: []
+    )
+    assert not list(tmp_path.rglob("*.svg"))
+    for path in sorted(HERE.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                assert "labelling" not in {a.name for a in node.names}, path.name
+            if isinstance(node, ast.ImportFrom):
+                assert node.module != "labelling", path.name
+            if isinstance(node, ast.Attribute) and node.attr == "svg":
+                raise AssertionError(f"{path.name} reaches an svg renderer: {ast.unparse(node)}")
