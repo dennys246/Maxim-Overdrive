@@ -15,7 +15,8 @@
     unchanged (2026-11-29).
 
 **Why a page, not the sheet's SVGs.** `labelling.py::svg` paints the isometric view's parts in centroid order, so 135 of
-218 renders showed pixels of the wrong part (found by the owner, 2026-11-28). The SVGs are left out of the tree. The
+218 renders showed pixels of the wrong part (found by the owner, 2026-11-28). The SVGs are left out of the tree, and
+stage 1b retires the renderer (O100). The
 page was checked on all 218 against the CPU ray cast: the worst per-part miss is 0.21%, and the 52 parts lying wholly
 inside a later part draw 0 pixels. The labels given on the SVGs before the fault was found, fewer than 10, were
 discarded, and all 218 were labelled on the page. The owner ruled to finish all 218 on it under the frozen rubric (no
