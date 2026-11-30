@@ -34,6 +34,20 @@ _HEADER = {"kind", "format", "version", "label_set"}
 SET_NAME = re.compile(r"^(test|k[0-9]{2})$")  # the final test's set, or iteration k's
 _KEY_ROW = {"id", "pack", "model", "arm", "prompt_id", "seed", "drawn_as", "weight"}
 _LABEL_ROW = {"id", "label", "failures"}
+TEST_SET = "test"
+
+
+def iteration_set(k: int) -> str:
+    """Iteration k's label set's name, the one place it is built (build delta 2, NA1)."""
+    return f"k{k:02d}"
+
+
+def set_name(split: str, iteration: int | None) -> str | None:
+    """The one label set a run set's context reads: the final test's, iteration k's, or none for the A3 rerun scored
+    alone."""
+    if split == "test":
+        return TEST_SET
+    return iteration_set(iteration) if split == "tuning" and iteration is not None else None
 
 
 @dataclass(frozen=True)
@@ -72,7 +86,8 @@ def _key_row(row: Mapping[str, Any], where: str) -> None:
     if not all(isinstance(row[k], str) for k in strings) or type(row["seed"]) is not int:
         raise FileRefused(f"{where}: {strings} are text and seed a whole number")
     w = row["weight"]
-    if isinstance(w, bool) or not isinstance(w, (int, float)) or not math.isfinite(w) or w < 1:
+    whole = type(w) is int and w < 2**53  # an integer past a float's range would overflow isfinite (delta 2, TE3)
+    if not (whole or (type(w) is float and math.isfinite(w))) or w < 1:
         raise FileRefused(f"{where}: weight {w!r} must be a finite number of at least 1 (an inverse chance)")
     if row["drawn_as"] not in DRAWN_AS:
         raise FileRefused(f"{where}: drawn as {row['drawn_as']!r}")

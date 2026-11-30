@@ -137,8 +137,24 @@ def estimable(
     if not here or unlabelled:
         why = f"{unlabelled} of {len(here)} drawn items unlabelled" if here else "not drawn in this set"
         return {"c1": why, "c0": why}
-    test_b = label_set == "test" and cell[1] in B_ARMS
+    test_b = label_set == labels.TEST_SET and cell[1] in B_ARMS
     return {"c1": None, "c0": None if cell[1] == A3_RERUN or test_b else "the draw covers only C1 candidates"}
+
+
+def require_complete(outs: Sequence[Outcome], ctx: runset.Context, inst: Instrument, models: Sequence[str]) -> None:
+    """Plan §6's rule reads complete runs only (owner, 2026-11-30; build delta 2, SA2, XN6): the final test's, every
+    arm the rule reads present for each decided model, and no B-arm or C2 run that stopped short."""
+    if ctx.split != "test":
+        raise FileRefused(f"plan §6's rule reads the final test's runs, not a {ctx.split} run set")
+    rule = inst.rule
+    arms = sorted({*rule["rule1_arms"], *(a for pair in rule["rule2_pairs"] for a in pair)})
+    present = {(o.key.model, o.key.arm) for o in outs}
+    absent = [f"{m}/{a}" for m in models for a in arms if (m, a) not in present]
+    if absent:
+        raise FileRefused(f"plan §6's rule needs every arm it reads; no runs of {absent}")
+    short = {name: missing for name, what, missing in ctx.incomplete if what != "a3-rerun"}
+    if short:
+        raise FileRefused(f"plan §6's rule reads complete runs; these stopped short (prompts missing): {short}")
 
 
 def require_labels(outs: Sequence[Outcome], lab: Labels, models: Sequence[str]) -> None:
@@ -170,12 +186,17 @@ def decision(outs: Sequence[Outcome], lab: Labels, inst: Instrument, model: str)
 
 
 def labelled(
-    outs: Sequence[Outcome], lab: Labels, inst: Instrument, *, label_set: str, drawn: set[SampleKey]
+    outs: Sequence[Outcome],
+    lab: Labels,
+    inst: Instrument,
+    *,
+    label_set: str,
+    drawn: set[SampleKey],
+    pop: set[str] | None,
 ) -> dict[str, Any]:
     """C0 and C1 per cell where the draw supports them, the labels' counts and each `failures` theme's ticks. An
-    iteration's set is drawn from its slice's prompts only, so each cell's population is the slice's samples (delta 1,
-    XD1: the A3 rerun runs the whole dev pool)."""
-    pop = None if label_set == "test" else set(prompts.slice_ids(int(label_set[1:]), inst))
+    iteration's set is drawn from its slice's prompts only, so each cell's population is the slice's samples, ``pop``
+    (delta 1, XD1: the A3 rerun runs the whole dev pool); None at the final test."""
     out: dict[str, Any] = {}
     for cell, every in _cells(outs).items():
         cs = every if pop is None else [o for o in every if o.key.prompt_id in pop]
@@ -229,7 +250,12 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
     outs, ctx = runset.load(paths, meta, inst, frozen, now, rescore=args.rescore_on_this_tree, test_ids=test_ids)
     cells = _cells(outs)
     result: dict[str, Any] = {
-        "run_set": {"split": ctx.split, "iteration": ctx.iteration, "rescored_on_a_moved_tree": list(ctx.moved)},
+        "run_set": {
+            "split": ctx.split,
+            "iteration": ctx.iteration,
+            "rescored_on_a_moved_tree": list(ctx.moved),
+            "incomplete_runs": {name: missing for name, _, missing in ctx.incomplete},
+        },
         "cells": {"/".join(c): cell_metrics(c, cs, inst) for c, cs in cells.items()},
         "objective_c1_candidate_mean_b_arms": objective(cells),
     }
@@ -243,16 +269,16 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
 def _labels(args: argparse.Namespace, outs: Sequence[Outcome], inst: Instrument, ctx: runset.Context) -> dict[str, Any]:
     key_path = Path(args.labels_dir) / "key" / "key.jsonl"
     label_set, cut, key = labels.read_key(key_path)
-    wanted = {"test": "test", "tuning": f"k{ctx.iteration or 0:02d}"}.get(ctx.split)
+    wanted = labels.set_name(ctx.split, ctx.iteration)
     if label_set != wanted:
         raise FileRefused(f"label set {label_set} isn't this {ctx.split} run set's ({wanted or 'none'}; delta 1, WD2)")
     lab = labels.by_sample(labels.read_labels(key_path, Path(args.labels), inst))
     drawn = {SampleKey(r["pack"], r["model"], r["arm"], r["prompt_id"], r["seed"]) for r in key.values()}
-    found: dict[str, Any] = {"labelled": labelled(outs, lab, inst, label_set=label_set, drawn=drawn)}
+    pop = None if ctx.iteration is None else set(prompts.slice_ids(ctx.iteration, inst))
+    found: dict[str, Any] = {"labelled": labelled(outs, lab, inst, label_set=label_set, drawn=drawn, pop=pop)}
     if args.decide:
-        if ctx.split != "test":
-            raise FileRefused(f"plan §6's rule reads the final test's runs, not a {ctx.split} run set")
         models = [m for m in ("S", "R") if m not in cut]
+        require_complete(outs, ctx, inst, models)
         require_labels(outs, lab, models)
         found["decision"] = {m: decision(outs, lab, inst, m) for m in models}
         found["decision_cut"] = list(cut)
@@ -266,14 +292,18 @@ def _draw(
     if args.draw == "test":
         if ctx.split != "test":
             raise FileRefused(f"the test set's labels are drawn from the final test's runs, not a {ctx.split} run set")
-        items, label_set, seed = labelsets.test_items(outs, inst, cut_s=args.cut_s), "test", inst.seeds["blinding"]
+        items, label_set, seed = (
+            labelsets.test_items(outs, inst, cut_s=args.cut_s),
+            labels.TEST_SET,
+            inst.seeds["blinding"],
+        )
         cut = ["S"] if args.cut_s else []
     else:
         k = int(args.draw.split(":")[1])
         if (ctx.split, ctx.iteration) != ("tuning", k):
             raise FileRefused(f"iteration {k}'s labels are drawn from its own runs, not {ctx.split} {ctx.iteration}")
         items, short = labelsets.iteration_items(outs, k, prompts.slice_ids(k, inst), inst)
-        label_set, seed, cut = f"k{k:02d}", inst.seeds["blinding"] + k, []
+        label_set, seed, cut = labels.iteration_set(k), inst.seeds["blinding"] + k, []
         if short:
             print(f"scorer: cells short of {inst.sizes['labels_per_cell']}: {short}", file=sys.stderr)
     texts = {pid: m["text"] for pid, m in meta.items()}

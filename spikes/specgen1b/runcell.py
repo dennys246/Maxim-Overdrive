@@ -72,9 +72,11 @@ def header(
 
 
 def run_cell(
-    head: Mapping[str, Any], out: Path, chosen: Sequence[Mapping[str, Any]], sample: Sampler, *, seed: int
+    head: Mapping[str, Any], out: Path, chosen: Sequence[Mapping[str, Any]], sample: Sampler, *, inst: Instrument
 ) -> int:
-    """Every chosen prompt's sample at ``seed``, appended to ``out`` after its header; returns the samples written."""
+    """Every chosen prompt's sample at the instrument's sample seed, appended to ``out`` after its header; returns the
+    samples written. The seed is the frozen instrument's, never the caller's (build delta 2, SA1)."""
+    seed = inst.seeds["sample"]
     generate.repair_tail(out)
     already = done(out, head)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -109,11 +111,11 @@ def b_arm_sampler(chat: loop.Chat, pack: Pack, a: Arm, inst: Instrument, arms_ya
     return sample
 
 
-def a3_sampler(server: generate.Server, arms_yaml: Mapping[str, Any], seed: int) -> Sampler:
+def a3_sampler(server: generate.Server, arms_yaml: Mapping[str, Any], inst: Instrument) -> Sampler:
     """Stage 1's A3, exactly: its own ``generate.run_sample``, protocol and arms.yaml (brief §6)."""
 
     def sample(prompt: Mapping[str, Any]) -> list[dict[str, Any]]:
-        return generate.run_sample(server, arms_yaml, A3_RERUN, prompt, seed)
+        return generate.run_sample(server, arms_yaml, A3_RERUN, prompt, inst.seeds["sample"])
 
     return sample
 

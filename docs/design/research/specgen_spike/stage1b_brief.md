@@ -63,8 +63,8 @@ step 5 reports every fault it finds.
 1. **Read:** truncation, then the parse, as stage 1's protocol.
 2. **Convert** (all B arms, O101): `at + size` becomes `min_cm`, `max_cm` exactly (whole centimetres, before stage
    1's `v / 100`); any primitive reaching beyond 300 cm on an axis, a cylinder's centre plus its radius included, is
-   `out_of_range` (the grammar can't bound a sum; W5, delta 1 D11; `plan_form`: O103); `format`, `parts` and each
-   `part` are stripped, leaving an r0 spec.
+   `out_of_range` (the grammar can't bound a sum; W5, delta 1 D11; `domain`, `plan_form`: O103); `format`, `parts` and
+   each `part` are stripped, leaving an r0 spec.
 3. **Plan** (r1), on the converted geometry: `plan_ref` (a plan index out of range, a duplicate part name, a part
    resting on itself, a part with no primitive) and `plan_rest` (a `rests_on` entry that no primitive of the part
    touches, with contact as step 5 judges it).
@@ -81,9 +81,9 @@ An attempt refused in steps 1 to 4 fails M1. Step 5 decides no M1 verdict; it de
 **Diagnostics, never fed back:** connected components ignoring the floor (E3), and whether the centre of mass (stage
 1's densities) lies over the base's footprint, a preview of the world's stability (`subcell_solids.md` §8.3).
 
-**Feedback.** Every message is built from a fixed sentence per code (per cause: O101, O103) and the indices the
-code concerns; no name, no model text, no world outcome (`subcell_solids.md` §11.3's classes:
-`too_small`, `outside_extent`).
+**Feedback.** Every message is built from a fixed sentence per code (per cause: O101, O103) and the indices the code
+concerns; no name (step 4's engine-written `code (field)` excepted), no model text, no world outcome
+(`subcell_solids.md` §11.3's classes: `too_small`, `outside_extent`).
 - **Spec faults of steps 2 and 4** (stage 1's codes other than those two) are fed back in every arm as its code and
   sentence, as A3 feeds them. A step 4 world outcome gets one fixed sentence that names no code.
 - **Plan faults (step 3)** are fed back in every r1 arm, with the plan index: they are part of H1's mechanism, so B1
@@ -136,7 +136,7 @@ C0.
 
 ## 7. Prompts and iteration
 
-- **Tuning pool:** stage 1's 150 dev prompts (38 have owner labels).
+- **Tuning pool:** stage 1's 150 dev prompts.
 - **Test set:** new prompts, written and dealt **by family** (a new `family` field) before the first iteration, with
   every field stage 1's metrics read, hashed at pre-registration, run only at the final test. Nothing that hangs from
   a wall or ceiling: the scene's only anchor is the floor.

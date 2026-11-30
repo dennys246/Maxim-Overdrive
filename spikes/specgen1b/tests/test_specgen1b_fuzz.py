@@ -34,12 +34,13 @@ HOSTILE = st.one_of(
 _coord = st.integers(0, 120)
 EXAMPLES = 600
 # Measured at the delta 1 fold (600 examples, derandomized): r1 reached step 5 58 times and step 5's faults on an r1
-# plan were fed back 14 times; the causes below were each reached (domain once). out_of_range's reach, bad_shape at step
-# 2, rests_on_unknown and no_primitive have unit tests of their own in test_specgen1b_checks.py.
-MIN_R1_STEP5 = 40
+# plan were fed back 14 times; the causes below were each reached at least 25 times. The step 5 floor sits above the 41
+# that the generator TD1 replaced reaches (random rests_on and part; build delta 2, TE4), so it alone catches that
+# regression. out_of_range's causes, bad_shape at step 2, rests_on_unknown and no_primitive have unit tests of their own
+# in test_specgen1b_checks.py; `domain`, reached once here, is held there, not by a floor one example deep (DR2).
+MIN_R1_STEP5 = 50
 MIN_R1_STEP5_FED = 10
 REACHED_CAUSES = {
-    f"{CONVERT}/out_of_range/domain",
     f"{CONVERT}/plan_form/form",
     f"{PLAN}/plan_ref/duplicate_name",
     f"{PLAN}/plan_ref/primitive_unknown",

@@ -46,14 +46,31 @@ def version(m: Mapping[str, Any], known: int, what: str) -> None:
         raise FileRefused(f"{what}: version {v!r} is not {known}, the only version this code reads")
 
 
+def _no_repeats(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    keys = [k for k, _ in pairs]
+    if len(set(keys)) != len(keys):
+        raise ValueError(f"a key appears twice in one object: {sorted(k for k in set(keys) if keys.count(k) > 1)}")
+    return dict(pairs)
+
+
+def _no_constant(name: str) -> Any:
+    raise ValueError(f"{name} is not JSON")
+
+
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
-    """A JSON-lines file, each line an object; a line that isn't one is refused with its number."""
+    """A JSON-lines file, each line an object; a line that isn't one is refused with its number. Strict as the wire
+    protocol's JSON: no repeated keys, no NaN or Infinity. An unreadable file, bytes that aren't UTF-8, an integer past
+    Python's digit limit or nesting too deep are refused too, never a traceback (build delta 2, TE2)."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise FileRefused(f"{path.name}: not a readable UTF-8 file ({type(exc).__name__})") from exc
     rows: list[dict[str, Any]] = []
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+    for number, line in enumerate(text.splitlines(), start=1):
         try:
-            row = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise FileRefused(f"{path.name} line {number}: not JSON ({exc.msg})") from exc
+            row = json.loads(line, object_pairs_hook=_no_repeats, parse_constant=_no_constant)
+        except (ValueError, RecursionError) as exc:  # JSONDecodeError is a ValueError
+            raise FileRefused(f"{path.name} line {number}: not strict JSON ({str(exc)[:80]})") from exc
         if not isinstance(row, dict):
             raise FileRefused(f"{path.name} line {number}: not a JSON object")
         rows.append(row)

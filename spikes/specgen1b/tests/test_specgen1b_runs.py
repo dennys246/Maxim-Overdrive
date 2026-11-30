@@ -30,7 +30,7 @@ def b_sampler(model: FakeModel, arm: str = "B2") -> runcell.Sampler:
 def test_a_run_file_holds_a_versioned_header_and_one_keyed_sample_per_prompt(tmp_path: Path) -> None:
     out = tmp_path / "run.jsonl"
     written = runcell.run_cell(
-        head(), out, PROMPTS, b_sampler(FakeModel([OVERLAP, CLEAN, HEAVY, HEAVY, HEAVY, HEAVY])), seed=0
+        head(), out, PROMPTS, b_sampler(FakeModel([OVERLAP, CLEAN, HEAVY, HEAVY, HEAVY, HEAVY])), inst=INST
     )
     assert written == 2
     h, samples = records.read_run(out)
@@ -45,13 +45,13 @@ def test_a_run_file_holds_a_versioned_header_and_one_keyed_sample_per_prompt(tmp
 
 def test_a_stopped_run_resumes_and_a_file_of_another_run_is_refused(tmp_path: Path) -> None:
     out = tmp_path / "run.jsonl"
-    runcell.run_cell(head(), out, PROMPTS[:1], b_sampler(FakeModel([CLEAN])), seed=0)
+    runcell.run_cell(head(), out, PROMPTS[:1], b_sampler(FakeModel([CLEAN])), inst=INST)
     with out.open("a") as f:
         f.write('{"kind": "sam')  # a stop mid-write
-    assert runcell.run_cell(head(), out, PROMPTS, b_sampler(FakeModel([CLEAN])), seed=0) == 1
+    assert runcell.run_cell(head(), out, PROMPTS, b_sampler(FakeModel([CLEAN])), inst=INST) == 1
     assert len(records.read_run(out)[1]) == 2
     with pytest.raises(FileRefused, match="another run"):
-        runcell.run_cell(head(arm="B1"), out, PROMPTS, b_sampler(FakeModel([]), "B1"), seed=0)
+        runcell.run_cell(head(arm="B1"), out, PROMPTS, b_sampler(FakeModel([]), "B1"), inst=INST)
 
 
 @pytest.mark.parametrize(
@@ -88,7 +88,7 @@ def test_a_stopped_run_resumes_and_a_file_of_another_run_is_refused(tmp_path: Pa
 )
 def test_the_run_reader_refuses_what_isnt_its_format(tmp_path: Path, line: int, edit: Any, match: str) -> None:
     out = tmp_path / "run.jsonl"
-    runcell.run_cell(head(), out, PROMPTS, b_sampler(FakeModel([CLEAN, CLEAN])), seed=0)
+    runcell.run_cell(head(), out, PROMPTS, b_sampler(FakeModel([CLEAN, CLEAN])), inst=INST)
     rows = [json.loads(x) for x in out.read_text().splitlines()]
     edit(rows[line])
     out.write_text("".join(json.dumps(r) + "\n" for r in rows))
@@ -117,7 +117,7 @@ def test_the_a3_rerun_is_stage_1s_protocol_exactly_and_keyed_stage1_a3(tmp_path:
         {"kind": "box", "min_cm": [0, 0, 0], "max_cm": [40, 40, 50], "material": "wood"}]})  # fmt: skip
     server = FakeServer([heavy_r0, good_r0])
     out = tmp_path / "a3.jsonl"
-    runcell.run_cell(head("A3"), out, PROMPTS[:1], runcell.a3_sampler(server, ARMS_YAML, 0), seed=0)  # type: ignore[arg-type]
+    runcell.run_cell(head("A3"), out, PROMPTS[:1], runcell.a3_sampler(server, ARMS_YAML, INST), inst=INST)  # type: ignore[arg-type]
     _, samples = records.read_run(out)
     assert samples[0]["key"]["pack"] == A3_PACK
     attempts = samples[0]["attempts"]
@@ -221,8 +221,9 @@ def test_this_tree_is_not_frozen_so_every_run_refuses_before_any_request(capsys:
     assert "isn't frozen yet" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("k", [1, 3])  # XN4: an iteration other than 1 reaches choose_prompts
 def test_a_run_writes_one_file_per_arm_over_the_prompts_its_kind_samples(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, k: int
 ) -> None:
     # X9: run._run past provenance, its tree and server stood in; the header names the run, and runcell chose the
     # prompts (iteration 1's slice; the whole dev pool for the A3 rerun).
@@ -231,13 +232,14 @@ def test_a_run_writes_one_file_per_arm_over_the_prompts_its_kind_samples(
     monkeypatch.setattr(serve, "local", lambda *a: (FakeModel([CLEAN] * 40), "b10621"))
     monkeypatch.setattr(generate, "Server", lambda e: FakeServer([R0_GOOD] * 150))
     common = ["--endpoint", "e", "--model", "S", "--weights-sha256", "w", "--out-dir", str(tmp_path)]
-    assert run.main(["b-arms", *common, "--pack", str(PACK_PATH), "--iteration", "1", "--arms", "B1", "B2"]) == 0
-    slice_1 = prompts.slice_ids(1, INST)
+    assert run.main(["b-arms", *common, "--pack", str(PACK_PATH), "--iteration", str(k), "--arms", "B1", "B2"]) == 0
+    slice_k = prompts.slice_ids(k, INST)
     for arm in ("B1", "B2"):
-        h, samples = records.read_run(tmp_path / f"p01-tuning-k01-S-{arm}.jsonl")
-        assert (h["run"], h["arm"], h["prompts"]["ids"]) == ({"what": "b-arms", "split": "tuning", "iteration": 1},
-                                                             arm, slice_1)  # fmt: skip
-        assert [s["key"]["prompt_id"] for s in samples] == slice_1
+        h, samples = records.read_run(tmp_path / f"p01-tuning-k{k:02d}-S-{arm}.jsonl")
+        assert (h["run"], h["arm"], h["prompts"]["ids"]) == ({"what": "b-arms", "split": "tuning", "iteration": k},
+                                                             arm, slice_k)  # fmt: skip
+        assert [s["key"]["prompt_id"] for s in samples] == slice_k
+        assert {s["key"]["seed"] for s in samples} == {INST.seeds["sample"]}
     assert run.main(["a3-rerun", *common]) == 0
     h, samples = records.read_run(tmp_path / "a3-dev-S-A3.jsonl")
     assert h["run"] == {"what": "a3-rerun", "split": "dev", "iteration": None}
@@ -342,3 +344,25 @@ def test_a_stage_1_name_resolving_elsewhere_refuses_the_import(monkeypatch: pyte
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
     with pytest.raises(ImportError, match="resolves to None"):
         specgen1b.check_stage1(("score",))
+
+
+@pytest.mark.parametrize(
+    ("data", "match"),
+    [
+        (b'{"a": ' + b"9" * 5000 + b"}\n", "not strict JSON"),  # past Python's digit limit
+        (b"[" * 200_000 + b"]" * 200_000 + b"\n", "not strict JSON"),  # nesting too deep
+        (b'{"a": "\xff"}\n', "not a readable UTF-8 file"),
+        (b'{"a": 1, "a": 2}\n', "twice"),  # the wire's strict JSON: no repeated keys
+        (b'{"a": NaN}\n', "not strict JSON"),
+        (b'{"a": -Infinity}\n', "not strict JSON"),
+        (b"[1]\n", "not a JSON object"),
+    ],
+)
+def test_every_stage_1b_jsonl_reader_refuses_a_malformed_file(tmp_path: Path, data: bytes, match: str) -> None:
+    # TE2: run files, keys, labels and items share read_jsonl; each of these was a traceback, now a refusal.
+    path = tmp_path / "bad.jsonl"
+    path.write_bytes(data)
+    with pytest.raises(FileRefused, match=match):
+        records.read_run(path)
+    with pytest.raises(FileRefused, match="readable"):
+        records.read_run(tmp_path)  # a directory

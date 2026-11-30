@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from _support import INST
@@ -104,7 +105,29 @@ def test_items_with_an_unchecked_header_or_shapes_are_refused(tmp_path: Path, he
 
 
 def test_a_box_and_a_cylinder_in_the_pages_form_build() -> None:
-    assert labelpage._prims_ok([BOX, CYL, {**BOX, "max": [1, 2.5, 3]}])
+    assert labelpage._prims_ok([BOX, CYL, {**BOX, "max": [1, 2.5, 3]}, {**BOX, "min": [-(2**53) + 1, 0, 0]}])
+
+
+@pytest.mark.parametrize(
+    "prim",
+    [
+        {**BOX, "min": [float("nan"), 0, 0]},  # XN2: isfinite guarded
+        {**BOX, "max": [float("inf"), 1, 1]},
+        {**BOX, "max": [10**400, 1, 1]},  # TE3: an integer past a float's range overflowed isfinite
+        {**BOX, "min": [2**53, 0, 0], "max": [2**53 + 1, 1, 1]},
+        {**BOX, "max": [0.4, 0.4, 0]},  # TE5: min not below max on an axis
+        {**CYL, "r": 0},
+        {**CYL, "r": -0.1},
+        {**CYL, "z": [0.5, 0.5]},
+    ],
+)
+def test_a_primitive_the_page_cannot_draw_is_refused(prim: dict[str, Any]) -> None:
+    assert not labelpage._prims_ok([prim])
+
+
+def test_an_items_file_with_no_items_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(FileRefused, match="no items"):
+        labelpage.build(_items(tmp_path, labels.header(labelpage.ITEMS_FORMAT, "k02"), []))  # TE5
 
 
 def test_the_page_resumes_only_this_sets_file_and_refuses_a_bad_one_whole(tmp_path: Path) -> None:

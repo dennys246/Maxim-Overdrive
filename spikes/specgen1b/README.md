@@ -43,7 +43,8 @@ python -m specgen1b.scorer --runs ... --out ... --labels-dir <set> --labels <set
 
 A label set scores only its own run set (`kNN` iteration k's, `test` the final test's). At an iteration, C0 and C1 are
 computed over the slice's samples only, the A3 rerun's included, since its labels are drawn from the slice; a cell
-with a drawn item still unlabelled reports no estimate.
+with a drawn item still unlabelled reports no estimate. A run is held to the instrument's sample seed; one that stopped short is scored and listed
+under `run_set.incomplete_runs`, and plan §6's rule (`--decide`) refuses it (owner, 2026-11-30).
 
 ## How the cited laws are read
 
@@ -60,9 +61,8 @@ them; the owner ruled the two that `subcell_solids.md` §8.4 leaves open (O102, 
 - **The slice** draws from the dev pool's possible strata only (plan §4's owner line).
 - **A parse failure** is fed back and retried (brief §4's loop ends only at a pass, a truncation or the third retry),
   with `feedback.yaml`'s `parse_failure` sentence; stage 1's A3 ended there. Under the grammar it is rare.
-- **A value beyond the coordinate domain** (100 m: `subcell_solids.md`'s proposed `coordinate_limit_um`, 10⁸ µm, the
-  rule §2.1 states) is step 2's `out_of_range`, cause `domain`, before anything converts it, and an integer past Python's digit limit is a parse failure: no reply can
-  crash a check (build round 1, TB1). A malformed r1 plan is `plan_form`, this loop's own code (O103).
+- **Step 2's own outcomes** (`out_of_range`'s `domain` cause and `plan_form`) are O103's; an integer past Python's
+  digit limit is a parse failure, so no reply can crash a check (build round 1, TB1).
 - **C0 and C1 from labels** weight each labelled candidate by the inverse of its chance of being drawn: four of a
   cell's candidates at an iteration, all C1 candidates and a quarter of the step 5 faults at the final test. A cell
   whose draw can't support a composite reports None and why: C0 for an iteration's B arms (only C1 candidates are

@@ -65,12 +65,12 @@ def _run(args: argparse.Namespace) -> int:
     split = "test" if test else ("tuning" if args.command == "b-arms" else "dev")
     run = {"what": args.command, "split": split, "iteration": getattr(args, "iteration", None)}
     common = {"model": _model(arms_yaml, args.model, weights), "runtime": runtime, "machine": args.machine}
-    out_dir, seed, written = Path(args.out_dir), inst.seeds["sample"], 0
+    out_dir, written = Path(args.out_dir), 0
     if args.command == "a3-rerun":
         head = header(prov, run=run, pack=None, arm=A3_RERUN, prompt_source=source, schema=arms_yaml["schema"],
                       inst=inst, arms_yaml=arms_yaml, **common)  # fmt: skip
-        sampler = a3_sampler(generate.Server(args.endpoint), arms_yaml, seed)
-        written += run_cell(head, out_dir / f"a3-{split}-{args.model}-A3.jsonl", chosen, sampler, seed=seed)
+        sampler = a3_sampler(generate.Server(args.endpoint), arms_yaml, inst)
+        written += run_cell(head, out_dir / f"a3-{split}-{args.model}-A3.jsonl", chosen, sampler, inst=inst)
     else:
         pack = read_pack(Path(args.pack), inst)
         for name in args.arms:
@@ -79,7 +79,7 @@ def _run(args: argparse.Namespace) -> int:
                           arms_yaml=arms_yaml, **common)  # fmt: skip
             stem = f"p{pack.number:02d}-{split}" + (f"-k{args.iteration:02d}" if split == "tuning" else "")
             sampler = b_arm_sampler(chat, pack, a, inst, arms_yaml)
-            written += run_cell(head, out_dir / f"{stem}-{args.model}-{name}.jsonl", chosen, sampler, seed=seed)
+            written += run_cell(head, out_dir / f"{stem}-{args.model}-{name}.jsonl", chosen, sampler, inst=inst)
     print(f"run: {written} samples written")
     return 0
 

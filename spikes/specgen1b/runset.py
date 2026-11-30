@@ -2,8 +2,9 @@
 
 A scoring reads one context: iteration k's tuning runs with the dev A3 rerun, or the final test's runs (B arms, C2
 and the test A3 rerun), or the A3 rerun alone. A file of another split or iteration, a second pack among the B-arm and
-C2 runs, a run whose kind doesn't match its arm, or a run of other prompts than its kind samples is refused, so no
-number mixes iterations, packs or populations. Each file's record of the tree outside the freezes is held
+C2 runs, a run whose kind doesn't match its arm, or a run of other prompts or another seed than its kind samples is
+refused, so no number mixes iterations, packs or populations. A run that stopped short is scored and named; plan §6's
+rule refuses one (owner, 2026-11-30; build delta 2, SA2). Each file's record of the tree outside the freezes is held
 to the tree scoring on (``provenance.drift``); a moved tree is refused unless the scoring asks to rescore on it, and
 then the output names every file that moved.
 """
@@ -32,6 +33,17 @@ class Context:
     split: str  # tuning, dev (the A3 rerun alone) or test
     iteration: int | None
     moved: tuple[str, ...]  # files whose recorded tree differs from the one scored on (only with rescore)
+    incomplete: tuple[tuple[str, str, int], ...] = ()  # (file, run kind, prompts missing), for runs that stopped short
+
+
+@dataclass(frozen=True)
+class _Against:
+    """What each run file is held to: the sealed test ids, the frozen files, the tree scored on, the rescore flag."""
+
+    test_ids: Sequence[str] | None
+    frozen: Mapping[str, Any]
+    now: Mapping[str, Any]
+    rescore: bool
 
 
 def _context(heads: Sequence[Mapping[str, Any]]) -> tuple[str, int | None]:
@@ -67,20 +79,44 @@ def _check_what(name: str, head: Mapping[str, Any]) -> None:
 def _check_prompts(
     name: str, head: Mapping[str, Any], samples: Sequence[Mapping[str, Any]], inst: Instrument,
     test_ids: Sequence[str] | None,
-) -> None:  # fmt: skip
-    """A run sampled the prompts the frozen choice names (``runcell.choose_prompts``; delta 1, AD1, WD5)."""
+) -> int:  # fmt: skip
+    """A run sampled the prompts the frozen choice names (``runcell.choose_prompts``; delta 1, AD1, WD5), each once at
+    the instrument's sample seed (delta 2, SA1); returns how many of them it hasn't sampled yet (delta 2, SA2)."""
     run = head["run"]
     if run["split"] == "test":
         if test_ids is None:
             raise FileRefused(f"{name}: a test run is scored with the sealed test prompts' file")
         expected = list(test_ids)
     else:
-        expected = prompts.run_ids(run["what"], run["iteration"], inst, prompts.tuning_pool())
+        try:
+            expected = prompts.run_ids(run["what"], run["iteration"], inst, prompts.tuning_pool())
+        except ValueError as exc:  # an iteration outside the plan's range: the file's fault, refused (delta 2, TE1)
+            raise FileRefused(f"{name}: {exc}") from exc
     if head["prompts"].get("ids") != expected:
         raise FileRefused(f"{name}: its header's prompts aren't the ones a {run['what']} {run['split']} run samples")
+    seeds = sorted({s["key"]["seed"] for s in samples} - {inst.seeds["sample"]})
+    if seeds:
+        raise FileRefused(f"{name}: samples at seeds {seeds[:3]}, not the instrument's {inst.seeds['sample']}")
     stray = sorted({s["key"]["prompt_id"] for s in samples} - set(expected))
     if stray:
         raise FileRefused(f"{name}: samples of prompts its run doesn't sample {stray[:3]}")
+    return len(set(expected) - {s["key"]["prompt_id"] for s in samples})
+
+
+def _check_file(
+    path: Path, head: Mapping[str, Any], samples: Sequence[Mapping[str, Any]], inst: Instrument,
+    against: _Against,
+) -> tuple[bool, int]:  # fmt: skip
+    """One run file against the tree and the frozen choice: whether it drifted (refused unless rescoring), and how
+    many of its prompts it is missing."""
+    _check_what(path.name, head)
+    missing = _check_prompts(path.name, head, samples, inst, against.test_ids)
+    if head["frozen"] != against.frozen:
+        raise FileRefused(f"{path.name} was run on other frozen files than this tree's")
+    drifted = provenance.drift(head, against.now)
+    if drifted and not against.rescore:
+        raise FileRefused(f"{path.name} was run on another tree ({drifted}); rescore on this one only on purpose")
+    return bool(drifted), missing
 
 
 def load(
@@ -96,16 +132,12 @@ def load(
     """Every sample of one run set, re-derived; refused unless each run's frozen files are this tree's."""
     read = [(p, *read_run(p)) for p in paths]  # a list, so a file passed twice is read twice and refused below
     heads = [h for _, h, _ in read]
-    moved = []
+    against = _Against(test_ids, frozen, now, rescore)
+    moved, incomplete = [], []
     for path, head, samples in read:
-        _check_what(path.name, head)
-        _check_prompts(path.name, head, samples, inst, test_ids)
-        if head["frozen"] != frozen:
-            raise FileRefused(f"{path.name} was run on other frozen files than this tree's")
-        drifted = provenance.drift(head, now)
-        if drifted and not rescore:
-            raise FileRefused(f"{path.name} was run on another tree ({drifted}); rescore on this one only on purpose")
+        drifted, missing = _check_file(path, head, samples, inst, against)
         moved += [path.name] if drifted else []
+        incomplete += [(path.name, head["run"]["what"], missing)] if missing else []
     split, iteration = _context(heads)
     _one_pack(heads)
     arms_yaml, packs, out = protocol.load_arms(), outcomes.packs_by_hash(inst), {}
@@ -118,4 +150,4 @@ def load(
             if o.key in out:
                 raise FileRefused(f"{o.key} appears in two run files")
             out[o.key] = o
-    return [out[k] for k in sorted(out)], Context(split, iteration, tuple(sorted(moved)))
+    return [out[k] for k in sorted(out)], Context(split, iteration, tuple(sorted(moved)), tuple(sorted(incomplete)))

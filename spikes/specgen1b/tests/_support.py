@@ -16,7 +16,13 @@ from specgen1b.pack import Pack, read_pack
 INST: Instrument = load_instrument()
 ARMS_YAML: dict[str, Any] = protocol.load_arms()
 PACK_PATH = HERE / "packs" / "pack_01.yaml"
-TEST_IDS = prompts.slice_ids(2, INST)  # stand-in ids for a sealed test file (dev ids; no test reads the sealed file)
+# Stand-in ids for a sealed test file: possible dev prompts outside slice 2 (the scorer tests' slice), so no test can
+# mistake a test run's ids for a slice's (build delta 2, XN5). No test reads the sealed file.
+TEST_IDS = [
+    p["id"]
+    for p in prompts.tuning_pool()
+    if p["stratum"] in prompts.POSSIBLE and p["id"] not in prompts.slice_ids(2, INST)
+][:20]
 
 
 def pack() -> Pack:

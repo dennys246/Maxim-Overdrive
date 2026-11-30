@@ -232,6 +232,8 @@ def _items(path: Path, inst: Instrument) -> tuple[str, list[dict[str, Any]]]:
         raise FileRefused(f"{path.name}: not a {ITEMS_FORMAT} file")
     if head["version"] != labels.VERSION or not labels.SET_NAME.match(str(head["label_set"])):
         raise FileRefused(f"{path.name}: version {head['version']!r} or label set {head['label_set']!r} unknown")
+    if len(rows) == 1:
+        raise FileRefused(f"{path.name} holds no items to label")
     seen: set[str] = set()
     for row in rows[1:]:
         exact_keys(row, {"id", "prompt", "prims"}, f"{path.name}: {row.get('id')!r}")
@@ -250,7 +252,19 @@ _VECTORS = {"min": 3, "max": 3, "c": 2, "z": 2}  # each list field's length (del
 
 
 def _number(v: object) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    """A finite float, or an integer below 2**53 as the wire's strict JSON holds them (an integer past a float's range
+    would overflow ``isfinite``; build delta 2, TE3)."""
+    if type(v) is int:
+        return abs(v) < 2**53
+    return type(v) is float and math.isfinite(v)
+
+
+def _drawable(p: dict[str, Any]) -> bool:
+    """A shape the page can draw (build delta 2, TE5): a box's min below its max on every axis, a cylinder's radius
+    above 0 and its bottom below its top."""
+    if p["t"] == "box":
+        return all(lo < hi for lo, hi in zip(p["min"], p["max"], strict=True))
+    return bool(p["r"] > 0 and p["z"][0] < p["z"][1])
 
 
 def _prim_ok(p: object) -> bool:
@@ -262,12 +276,13 @@ def _prim_ok(p: object) -> bool:
         if k in p
     )
     rgb = isinstance(p["rgb"], list) and len(p["rgb"]) == 3 and all(type(v) is int and 0 <= v <= 255 for v in p["rgb"])
-    return vectors and rgb and isinstance(p["mat"], str) and ("r" not in p or _number(p["r"]))
+    typed = vectors and rgb and isinstance(p["mat"], str) and ("r" not in p or _number(p["r"]))
+    return typed and _drawable(p)
 
 
 def _prims_ok(prims: object) -> bool:
     """``labelsets.page_prims``' form: a non-empty list of boxes and cylinders, each holding exactly its keys, every
-    coordinate a finite number, every colour three bytes."""
+    coordinate a finite number, every colour three bytes, every shape drawable."""
     return isinstance(prims, list) and bool(prims) and all(_prim_ok(p) for p in prims)
 
 
