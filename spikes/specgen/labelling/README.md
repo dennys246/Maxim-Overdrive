@@ -14,10 +14,10 @@
     `build3d` instead of running them with `runpy`, which the input allowlist bans (boundaries §5.2); its output is
     unchanged (2026-11-29).
 
-**Why a page, not the sheet's SVGs.** `labelling.py::svg` paints the isometric view's parts in centroid order, so 135
-of 218 renders showed pixels of the wrong part (found by the owner, 2026-11-28). The SVGs are left out of the tree.
-The page was checked on all 218 against the CPU ray cast: the worst per-part miss is 0.21%, and the 52 parts lying
-wholly inside a later part draw 0 pixels. The few labels given on the SVGs before the fault was found were
+**Why a page, not the sheet's SVGs.** `labelling.py::svg` paints the isometric view's parts in centroid order, so 135 of
+218 renders showed pixels of the wrong part (found by the owner, 2026-11-28). The SVGs are left out of the tree. The
+page was checked on all 218 against the CPU ray cast: the worst per-part miss is 0.21%, and the 52 parts lying wholly
+inside a later part draw 0 pixels. The labels given on the SVGs before the fault was found, fewer than 10, were
 discarded, and all 218 were labelled on the page. The owner ruled to finish all 218 on it under the frozen rubric (no
 regeneration, §7), and to redesign the labelling instrument as a new pre-registered round (2026-11-28).
 
@@ -28,10 +28,11 @@ python labelling/tools/export.py runs labelling <tmp>/items.json
 cp labelling/tools/build3d.py labelling/tools/three.min.js <tmp>/ && (cd <tmp> && python build3d.py label.html)
 ```
 
-`<tmp>/label.html` then equals the committed page byte for byte (sha256 in `../../../docs/design/research/specgen_spike/results.md`).
-The pixel check runs in the same directory with `reference.py`, `compare.py` and `gpu_counts2.json` copied beside
-`items.json` and `build3d.py`: `python compare.py`. `gpu_counts2.json` was read from the page in a headless browser by
-a script that wasn't kept, so the check reruns against that recorded capture; no command here regenerates it.
+`<tmp>/label.html` then equals the committed page byte for byte (sha256 in
+`../../../docs/design/research/specgen_spike/results.md`). The pixel check runs in the same directory with
+`reference.py`, `compare.py` and `gpu_counts2.json` copied beside `items.json` and `build3d.py`: `python compare.py`.
+`gpu_counts2.json` was read from the page in a headless browser by a script that wasn't kept, so the check reruns
+against that recorded capture; no command here regenerates it.
 
 ## Third-party code
 

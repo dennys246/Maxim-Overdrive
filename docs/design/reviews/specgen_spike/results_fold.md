@@ -39,7 +39,8 @@ adds a test, and regenerates `scores/posthoc_*.json`. "Verified" names what the 
 
 **Not folded, put to the owner:** whether to commit the review records now or after labelling. The Executor report
 names the five R-A3 samples whose single "no" breaks rule 2 (prompt and seed), which could steer blind labels. The
-reviews and this fold stay in `.worktrees/_durable/specgen_reviews/` until the labels are in.
+reviews and this fold stay in `.worktrees/_durable/specgen_reviews/` until the labels are in. (They were committed with the
+labels on 2026-11-29; `_durable` paths in these reports are outside the repository.)
 
 ## The delta round's fold (the author's claims)
 

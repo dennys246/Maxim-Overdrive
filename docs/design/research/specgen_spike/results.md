@@ -1,21 +1,22 @@
 # Spec generator spike, stage 1: results (scored 2026-11-28; labelled and decided 2026-11-29)
 
 The plan is `plan.md`, frozen on 2026-11-22, with its readings in `../../../../spikes/specgen/errata.md`. Every metric
-here was defined there before any measurement, except M6's instrument ("What ran"); "Post-hoc" was not. **§6 decides rule 3, neither** ("§6, decided"): on
-the owner's 218 blind labels (§5, M6), committed on 2026-11-29, neither model's good-spec rate comes near P = 0.8. The
-paired set's counts and the slack analysis were held out of the tree until the labels were in (owner, 2026-11-28; delta
-review AW SF-C). The owner labelled having heard that analysis in the session on 2026-11-28, before the hold; the labels
-carry that exposure.
+here was defined there before any measurement, except M6's instrument ("What ran"); "Post-hoc" was not. **§6 decides
+rule 3, neither** ("§6, decided"): on the owner's 218 blind labels (§5, M6), committed on 2026-11-29, neither model's
+good-spec rate comes near P = 0.8. The paired set's counts and the slack analysis were held out of the tree until the
+labels were in (owner, 2026-11-28; delta review AW SF-C). The owner labelled having heard that analysis in the session
+on 2026-11-28, before the hold; the labels carry that exposure.
 
 ## What ran
 
-- **Generation:** the mini, from 2026-11-22 to 2026-11-27, on simcore `397e8db`. Every run file's header records it, with
-  the data digests and frozen-file hashes; each sample records the weights' SHA-256 and runtime `b10621-c1d0e7a00`. Small model S (Qwen3.5 4B,
-  8-bit) ran in nightly windows and finished on 2026-11-24 at 04:08. Reference model R (Qwen3.5 27B, 8-bit) ran around
-  the clock from then and finished on 2026-11-27 at 17:09. All 16 cells are complete: 2 models × 4 arms × 2 splits,
-  with 1,200 dev samples (150 prompts × 8 seeds) and 400 held-out samples per cell. The S A3 dev cell was cut by a
-  window's close and resumed: it holds each (prompt, seed) once. The records are `../../../../spikes/specgen/runs/`
-  (the JSONL, plus the two window logs). The model servers' logs stay out of the tree.
+- **Generation:** the mini, from 2026-11-22 to 2026-11-27, on simcore `397e8db`. Every run file's header records it,
+  with the data digests and frozen-file hashes; each sample records the weights' SHA-256 and runtime `b10621-c1d0e7a00`.
+  Small model S (Qwen3.5 4B, 8-bit) ran in nightly windows and finished on 2026-11-24 at 04:08. Reference model R
+  (Qwen3.5 27B, 8-bit) ran around the clock from then and finished on 2026-11-27 at 17:09. All 16 cells are complete: 2
+  models × 4 arms × 2 splits, with 1,200 dev samples (150 prompts × 8 seeds) and 400 held-out samples per cell. The S A3
+  dev cell was cut by a window's close and resumed: it holds each (prompt, seed) once. The records are
+  `../../../../spikes/specgen/runs/` (the JSONL, plus the two window logs). The model servers' logs stay out of the
+  tree.
 - **Scoring:** `score.py` on main `a5cf4bd` (`src` tree `f52d5a8`), on 2026-11-28, on the owner's main Mac, not the
   mini. It scored on main because the plan names no engine for M1–M4, E18 runs M5 on the current engine under its
   golden, and a Known gap's numbers belong to the engine that has the gap. What ties that engine to generation's:
@@ -33,8 +34,8 @@ carry that exposure.
   The commands and each output's SHA-256 are under "Reproduce".
 - **Labelling departs from plan §5 M6's instrument** (owner, 2026-11-28). §5 fixes three orthographic views and one
   isometric view; the sheet's SVG renders paint the isometric view's parts in centroid order, so 135 of 218 showed
-  pixels of the wrong part (found by the owner). The owner had labelled a few items on the SVGs; those labels were
-  discarded, and all 218 were labelled from the start on a 3D page instead. It draws the same authored primitives,
+  pixels of the wrong part (found by the owner). The owner had labelled fewer than 10 items on the SVGs; those labels
+  were discarded, and all 218 were labelled from the start on a 3D page instead. It draws the same authored primitives,
   coloured by `color_rgb`, in front, back, top, angled and x-ray views with free rotation, so it shows more than §5's
   four views. It was checked against a CPU ray cast on all 218 (worst per-part miss 0.21%). The ruling: finish all 218
   on it under the frozen rubric, and redesign the labelling instrument as a new pre-registered round. The page, its
@@ -103,14 +104,16 @@ carry these numbers (`docs/known_gaps/`).
   | R-A3 | 0.84 | 0.84 | 0.65 | 334 of 1,125 (433 refusals) |
 
   The ratio is placed volume over authored volume, among M1 passes; a spec refused at an offset counts 0 there, so the
-  ratio mixes `too_small` refusals with thin volume lost by placed specs. Every cell's ratios are in `scores/`. For S-A3 the loss differs by offset; for R-A3 the two ratios are equal to two places. It measures,
-  on generated objects, the Known gap "Whether an imagined object fits in the world can depend on the rig" (D34).
+  ratio mixes `too_small` refusals with thin volume lost by placed specs. Every cell's ratios are in `scores/`. For S-A3
+  the loss differs by offset; for R-A3 the two ratios are equal to two places. It measures, on generated objects, the
+  Known gap "Whether an imagined object fits in the world can depend on the rig" (D34).
 - **M5, burn diagnostic** (100 kW, 0.3 m, 30 turns of 6 s, accepted specs only):
   - **Fire on air at turn 0:** S-A3 0.03, R-A3 0.17 on dev. The other cells are 0.03 to 0.04 for S and 0.11 to 0.20
     for R.
   - **Solid gone from the sphere within 30 turns:** S-A3 126 of 577 lit solid specs, R-A3 183 of 732. From that turn
     the fuel gap ("Fires don't consume fuel") heats air.
-  - **Mean region integrity at turns 10, 20 and 30**, uncensored specs: S-A3 0.966, 0.937, 0.925; R-A3 0.986, 0.948, 0.945.
+  - **Mean region integrity at turns 10, 20 and 30**, uncensored specs: S-A3 0.966, 0.937, 0.925; R-A3 0.986, 0.948,
+    0.945.
 
 ## M7, M8 and M9
 
@@ -134,9 +137,12 @@ carry these numbers (`docs/known_gaps/`).
   against 119 of R's. **Per good spec** (E8), over every sample drawn for the paired set, failures included: S-A3
   84,379 tokens and 258.0 s (7 good), R-A3 12,754 tokens and 278.3 s (20 good). A good spec from R costs about a
   seventh of S's tokens and about the same wall time. The trend set gives S-A0 13,524 tokens and 131.1 s and S-A1
-  12,472 and 104.4 s, one good spec each; S-A2 has none. A first scoring counted only the labelled samples, which
-  leaves out every sample failing M1, and added M8's three "closest fit" yeses to S-A3; review caught it, and
-  `score.py::good_on_labelling_sets` now gives M9 every drawn paired and trend sample and leaves M8 out.
+  12,472 and 104.4 s, each on one good spec (n = 1); S-A2 has none, and R has no trend cells (`null`). **Owner,
+  2026-11-29:** E8's "labelled set" means the drawn paired and trend items, failures' cost included, M8 left out (its
+  "yes" answers "closest fit"). E8's literal reading, the labelled samples only, gives S-A3 27,165 tokens and 74.4 s
+  on the paired set and R-A3 11,177 and 249.9 s; it leaves out every sample failing M1, which were never labelled. A
+  first scoring used that reading and added M8's three yeses to S-A3; `score.py::good_on_labelling_sets` now applies
+  the ruling.
 
 ## M6, semantic fit
 
@@ -162,16 +168,16 @@ partly, 45 no. The labels, sheet and key are `../../../../spikes/specgen/labelli
 | S-A3 (L) | 67 of 120 | 63 | 7 | 0.058 [0.008, 0.125] |
 | R-A3 (H) | 116 of 120 | 106 | 20 | 0.167 [0.083, 0.267] |
 
-Δ = H − L is 0.108 [0.025, 0.200], paired over prompts. Neither L's nor H's lower bound is near P = 0.8 (both are
-under 0.09), so rules 1 and 2 fail and **rule 3, neither, holds: this data doesn't justify training, and the owner decides
-the next step** (§6). Without `template` prompts (13 prompts, diagnostic only): L 0.10 [0.00, 0.23], H 0.23 [0.08,
-0.40]. One R-A3 sample labelled yes is degenerate, so it isn't good.
+Δ = H − L is 0.108 [0.025, 0.200], paired over prompts. Neither L's nor H's lower bound is near P = 0.8 (both are under
+0.09), so rules 1 and 2 fail and **rule 3, neither, holds: this data doesn't justify training, and the owner decides the
+next step** (§6). Without `template` prompts (13 prompts, diagnostic only): L 0.10 [0.00, 0.23], H 0.23 [0.08, 0.40].
+One R-A3 sample labelled yes is degenerate, so it isn't good.
 
 **Which failure classes dominate** (§6 asks). Of S-A3's 113 samples that aren't good, 53 fail M1, 4 are degenerate and
 56 are labelled partly (39) or no (17). Of R-A3's 100, 4 fail M1, 10 are degenerate and 86 are labelled partly (71) or
 no (15). For S the world's checks and the owner's judgement fail about equally; **for R almost every miss is semantic:
-the world accepts the object, and the owner judges it only partly the object asked for, or not at all.** The notes say why case by case; they
-are not tallied here, because no category scheme was pre-registered.
+the world accepts the object, and the owner judges it only partly the object asked for, or not at all.** The notes say
+why case by case; they are not tallied here, because no category scheme was pre-registered.
 
 The labels carry the owner's exposure to the slack analysis (header). That analysis said rule 2 needed nearly every
 R-A3 render labelled yes (Post-hoc 1: even all 106 give H's lower bound 0.808, against P = 0.8). The labels gave 20
@@ -194,8 +200,8 @@ of 106, and H's lower bound is 0.083.
    - **k = 3 to 6:** 0 of 200 random draws each, with one generator per k.
 
    So rule 2 survives one non-"yes" label among R-A3's paired renders unless it falls on one of five samples, and two in
-   6.6% of choices. The plan's power note expected a Δ under about 0.25 to fall to rule 3. Δ's best case (0.358) is larger; what leaves
-   no room is P, since H's best case is only 0.08 above it.
+   6.6% of choices. The plan's power note expected a Δ under about 0.25 to fall to rule 3. Δ's best case (0.358) is
+   larger; what leaves no room is P, since H's best case is only 0.08 above it.
 2. **What S's `out_of_range` is.** It reads the codes generation recorded; the Executor review's recount found the same
    per-code breakdown on the scoring engine. All 487 of S-A3's final `out_of_range` replies on dev contain a box fault:
    - 219 have a box of zero extent on some axis;
@@ -238,7 +244,8 @@ python spikes/specgen/score.py --split dev --runs spikes/specgen/runs/*-dev.json
 ```
 
 `--check` printed `a3de1dc7…f43644` twice for the labelled score, and `posthoc.py slack` reran to `40394ed6…37a5e2`,
-both on 2026-11-29. The labelling page rebuilds to sha256 `579afac8…2cc198` (`../../../../spikes/specgen/labelling/README.md`).
+both on 2026-11-29. The labelling page rebuilds to sha256 `579afac8…2cc198`
+(`../../../../spikes/specgen/labelling/README.md`).
 
 The labelled score ran on main `dbdb405` (`src` tree `744ee08`), on 2026-11-29, on the owner's main Mac. Beside
 `dev_full.json` it adds `decision`, `m6`, `m8_closest_fit` and M9's per-good-spec rows; every other value is equal but

@@ -323,13 +323,14 @@ def m8(samples: list[Sample]) -> dict[str, Any]:
 def good_on_labelling_sets(samples: list[Sample], draws: labelling.Draws, labels: Labels) -> dict[SampleKey, bool]:
     """Whether each sample drawn for the paired and trend sets is a good spec, for M9 per good spec (E8, E17): every
     drawn sample, so one failing M1 (never rendered, never labelled) still adds its cost; M8's items are left out,
-    because their "yes" answers "closest fit", not plan §5's composite."""
+    because their "yes" answers "closest fit", not plan §5's composite (owner, 2026-11-29: E8's "labelled set")."""
     index = {s.key: s for s in samples}
+    keys = [(i["model"], i["arm"], i["prompt_id"], i["seed"]) for i in labelling.items(draws) if i["set"] != "m8"]
+    if missing := [k for k in keys if k not in index]:
+        raise ScoreRefused(f"M9 per good spec needs every drawn sample: {len(missing)} missing (e.g. {missing[:2]})")
     return {
-        k: is_good(index.get(k), labels.label.get(k))
-        for item in labelling.items(draws)
-        if item["set"] != "m8"
-        for k in [(item["model"], item["arm"], item["prompt_id"], item["seed"])]
+        k: is_good(index[k], labels.label.get(k))
+        for k in keys
     }
 
 

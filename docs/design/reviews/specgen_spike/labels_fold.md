@@ -18,3 +18,18 @@ ED). The statuses here are the author's claims; the delta round sets them from t
 | AW N4 | answered by S2's fold | fixed |
 | ED N1: M6 rows 65 and 113 | rows say "plain prompts" | fixed |
 | ED N3: no `--check` log | the rescore's `--check` log is kept outside the tree (`_durable`, `check_labelled_2026-11-29.log`) | fixed in part |
+
+## Delta round's findings, folded after `e83ae11` (author's claims; statuses for the next reviewer)
+
+The delta round (`labels_delta_executor_architecture.md`) set round 1's statuses; its open items and new findings:
+
+| Finding | What changed | Author's claim |
+|---|---|---|
+| Delta S1: E8's basis changed without a ruling | Put to the owner. **Owner, 2026-11-29:** E8's "labelled set" means the drawn paired and trend items, failures included, M8 left out. results.md M9 records the ruling and gives the literal reading's figures beside it; `good_on_labelling_sets` cites it | fixed |
+| AW S4 (open on the title) | Lesson 50's title and lead say "judged only partly, or not, the object asked for" | fixed |
+| AW N1 (open) | `results_fold.md`'s "stay in `_durable`" line notes that the reviews were committed with the labels and that `_durable` paths are outside the repository | fixed |
+| Delta N1: "a few" | **Owner, 2026-11-29:** fewer than 10, discarded; results.md and the README say so | fixed |
+| Delta N2: licence paragraph order | `ASSETS_LICENSE.md`'s third-party paragraph moved to the end, saying neither this file nor `LICENSE` covers third-party code | fixed |
+| Delta N3: `null`'s two meanings, n = 1 | results.md says S-A0 and S-A1 rest on one good spec each and that R has no trend cells (`null`) | fixed |
+| Delta N4: a missing drawn sample counts silently | `good_on_labelling_sets` refuses (`ScoreRefused`) when any drawn sample is missing; the test feeds R's samples and asserts the refusal, red with the refusal deleted; M9 on the real data equals `dev_labelled.json` (no rescore needed) | fixed |
+| Delta N5: unwrapped lines | the edited paragraphs in results.md, the README, lesson 50 and the roadmap's Phase 6 row rewrapped at 120 | fixed |
