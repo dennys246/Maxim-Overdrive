@@ -1,0 +1,538 @@
+{
+ "tags": {
+  "r002": [
+   "proportion"
+  ],
+  "r003": [
+   "missing_part",
+   "structure"
+  ],
+  "r005": [
+   "buried"
+  ],
+  "r006": [
+   "floating"
+  ],
+  "r008": [
+   "viewer",
+   "structure"
+  ],
+  "r009": [
+   "shape_choice"
+  ],
+  "r010": [
+   "structure"
+  ],
+  "r011": [
+   "rotation_or_curve"
+  ],
+  "r015": [
+   "beyond_prompt"
+  ],
+  "r016": [
+   "shape_choice"
+  ],
+  "r017": [
+   "floating"
+  ],
+  "r019": [
+   "hollow"
+  ],
+  "r020": [
+   "buried",
+   "rotation_or_curve",
+   "missing_part"
+  ],
+  "r021": [
+   "structure"
+  ],
+  "r022": [
+   "structure"
+  ],
+  "r025": [
+   "rotation_or_curve"
+  ],
+  "r027": [
+   "proportion"
+  ],
+  "r028": [
+   "proportion",
+   "structure"
+  ],
+  "r030": [
+   "structure",
+   "buried"
+  ],
+  "r033": [
+   "rotation_or_curve",
+   "missing_part"
+  ],
+  "r035": [
+   "floating"
+  ],
+  "r038": [
+   "shape_choice",
+   "beyond_prompt"
+  ],
+  "r039": [
+   "missing_part",
+   "structure"
+  ],
+  "r043": [
+   "hollow",
+   "buried"
+  ],
+  "r044": [
+   "shape_choice"
+  ],
+  "r045": [
+   "rotation_or_curve",
+   "missing_part"
+  ],
+  "r046": [
+   "floating",
+   "rotation_or_curve"
+  ],
+  "r047": [
+   "structure"
+  ],
+  "r049": [
+   "hollow",
+   "floating",
+   "shape_choice"
+  ],
+  "r050": [
+   "floating"
+  ],
+  "r052": [
+   "missing_part"
+  ],
+  "r054": [
+   "buried",
+   "missing_part",
+   "shape_choice"
+  ],
+  "r056": [
+   "shape_choice",
+   "missing_part"
+  ],
+  "r057": [
+   "hollow"
+  ],
+  "r058": [
+   "proportion"
+  ],
+  "r059": [
+   "shape_choice",
+   "rotation_or_curve"
+  ],
+  "r061": [
+   "structure"
+  ],
+  "r062": [
+   "structure"
+  ],
+  "r063": [
+   "proportion",
+   "structure"
+  ],
+  "r064": [
+   "structure"
+  ],
+  "r065": [
+   "floating",
+   "proportion"
+  ],
+  "r067": [
+   "hollow"
+  ],
+  "r068": [
+   "hollow",
+   "proportion"
+  ],
+  "r069": [
+   "proportion"
+  ],
+  "r071": [
+   "proportion",
+   "shape_choice"
+  ],
+  "r073": [
+   "hollow"
+  ],
+  "r074": [
+   "hollow"
+  ],
+  "r079": [
+   "structure"
+  ],
+  "r083": [
+   "floating",
+   "buried"
+  ],
+  "r085": [
+   "viewer"
+  ],
+  "r086": [
+   "floating",
+   "shape_choice",
+   "hollow"
+  ],
+  "r087": [
+   "hollow"
+  ],
+  "r089": [
+   "structure",
+   "buried"
+  ],
+  "r090": [
+   "structure",
+   "proportion"
+  ],
+  "r091": [
+   "proportion"
+  ],
+  "r093": [
+   "hollow"
+  ],
+  "r094": [
+   "proportion"
+  ],
+  "r096": [
+   "structure"
+  ],
+  "r098": [
+   "missing_part"
+  ],
+  "r099": [
+   "proportion",
+   "structure"
+  ],
+  "r100": [
+   "hollow"
+  ],
+  "r101": [
+   "buried"
+  ],
+  "r102": [
+   "hollow"
+  ],
+  "r104": [
+   "viewer",
+   "buried"
+  ],
+  "r105": [
+   "missing_part"
+  ],
+  "r108": [
+   "hollow"
+  ],
+  "r112": [
+   "viewer"
+  ],
+  "r115": [
+   "structure"
+  ],
+  "r116": [
+   "missing_part"
+  ],
+  "r118": [
+   "structure"
+  ],
+  "r121": [
+   "hollow",
+   "buried"
+  ],
+  "r122": [
+   "structure",
+   "shape_choice"
+  ],
+  "r123": [
+   "missing_part"
+  ],
+  "r126": [
+   "structure"
+  ],
+  "r127": [
+   "proportion"
+  ],
+  "r132": [
+   "structure"
+  ],
+  "r133": [
+   "hollow"
+  ],
+  "r134": [
+   "hollow"
+  ],
+  "r135": [
+   "structure"
+  ],
+  "r136": [
+   "beyond_prompt"
+  ],
+  "r138": [
+   "floating",
+   "shape_choice"
+  ],
+  "r140": [
+   "buried"
+  ],
+  "r145": [
+   "hollow",
+   "missing_part"
+  ],
+  "r148": [
+   "structure",
+   "missing_part"
+  ],
+  "r151": [
+   "proportion",
+   "floating"
+  ],
+  "r152": [
+   "shape_choice"
+  ],
+  "r153": [
+   "buried"
+  ],
+  "r154": [
+   "floating"
+  ],
+  "r161": [
+   "structure"
+  ],
+  "r165": [
+   "viewer"
+  ],
+  "r166": [
+   "proportion"
+  ],
+  "r167": [
+   "hollow"
+  ],
+  "r168": [
+   "hollow"
+  ],
+  "r170": [
+   "shape_choice"
+  ],
+  "r173": [
+   "proportion"
+  ],
+  "r175": [
+   "missing_part"
+  ],
+  "r176": [
+   "missing_part"
+  ],
+  "r182": [
+   "proportion",
+   "hollow"
+  ],
+  "r183": [
+   "structure"
+  ],
+  "r185": [
+   "missing_part",
+   "viewer"
+  ],
+  "r186": [
+   "structure"
+  ],
+  "r187": [
+   "structure"
+  ],
+  "r190": [
+   "floating"
+  ],
+  "r191": [
+   "buried"
+  ],
+  "r194": [
+   "floating",
+   "structure"
+  ],
+  "r195": [
+   "floating",
+   "hollow"
+  ],
+  "r196": [
+   "shape_choice",
+   "floating",
+   "hollow"
+  ],
+  "r198": [
+   "structure"
+  ],
+  "r200": [
+   "structure"
+  ],
+  "r204": [
+   "missing_part"
+  ],
+  "r206": [
+   "missing_part",
+   "structure"
+  ],
+  "r214": [
+   "hollow"
+  ],
+  "r217": [
+   "structure"
+  ],
+  "r218": [
+   "structure"
+  ],
+  "r221": [
+   "buried"
+  ],
+  "r225": [
+   "structure"
+  ],
+  "r233": [
+   "floating"
+  ],
+  "r235": [
+   "buried",
+   "structure"
+  ],
+  "r236": [
+   "buried",
+   "proportion"
+  ],
+  "r240": [
+   "hollow"
+  ],
+  "r241": [
+   "hollow"
+  ],
+  "r243": [
+   "hollow"
+  ],
+  "r246": [
+   "buried"
+  ],
+  "r247": [
+   "hollow"
+  ],
+  "r249": [
+   "floating"
+  ],
+  "r250": [
+   "hollow"
+  ],
+  "r256": [
+   "proportion"
+  ],
+  "r258": [
+   "missing_part"
+  ],
+  "r259": [
+   "hollow"
+  ],
+  "r260": [
+   "proportion"
+  ],
+  "r261": [
+   "structure"
+  ],
+  "r262": [
+   "missing_part",
+   "viewer"
+  ],
+  "r268": [
+   "structure",
+   "proportion"
+  ],
+  "r269": [
+   "missing_part"
+  ],
+  "r271": [
+   "proportion"
+  ],
+  "r272": [
+   "missing_part",
+   "structure"
+  ],
+  "r275": [
+   "structure"
+  ],
+  "r276": [
+   "hollow"
+  ],
+  "r277": [
+   "structure",
+   "buried"
+  ],
+  "r278": [
+   "hollow"
+  ],
+  "r284": [
+   "hollow"
+  ],
+  "r285": [
+   "missing_part"
+  ],
+  "r286": [
+   "proportion",
+   "floating"
+  ],
+  "r294": [
+   "structure"
+  ],
+  "r295": [
+   "proportion"
+  ],
+  "r297": [
+   "structure"
+  ],
+  "r298": [
+   "proportion"
+  ],
+  "r300": [
+   "missing_part"
+  ],
+  "r301": [
+   "missing_part"
+  ],
+  "r302": [
+   "structure",
+   "rotation_or_curve"
+  ],
+  "r303": [
+   "missing_part",
+   "proportion"
+  ],
+  "r305": [
+   "proportion"
+  ],
+  "r310": [
+   "structure"
+  ],
+  "r311": [
+   "structure"
+  ],
+  "r313": [
+   "hollow"
+  ],
+  "r314": [
+   "structure",
+   "floating"
+  ]
+ },
+ "themes": {
+  "B": "buried",
+  "E": "beyond_prompt",
+  "F": "floating",
+  "H": "hollow",
+  "K": "shape_choice",
+  "M": "missing_part",
+  "P": "proportion",
+  "R": "rotation_or_curve",
+  "S": "structure",
+  "V": "viewer"
+ },
+ "version": 1,
+ "what": "Post-hoc themes of the owner's stage 1 label notes, tagged by one reader after all 218 labels were in (2026-11-29). Not pre-registered; decides nothing. Keys are labelling item ids (spikes/specgen/labelling/)."
+}
