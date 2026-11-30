@@ -13,7 +13,9 @@ permissions:
 
 jobs:
 # Linux and macOS on every pull request and every push to main, on GitHub's hosted runners only: the repository is
-# public (2026-11-22), so macOS minutes are free, and untrusted PR code never runs on the owner's machines.
+# public (2026-11-22), so macOS minutes are free, and untrusted PR code never runs on the owner's machines. The macOS
+# jobs are advisory, not required to merge (O102): GitHub cancels queued macOS jobs it can't place, and nightly.yml
+# is the required macOS signal.
   prepush:
     strategy:
       fail-fast: false
