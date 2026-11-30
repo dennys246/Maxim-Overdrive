@@ -1,0 +1,47 @@
+# Stage 1b's instrument (stage1b_brief.md §3, §4, §7; stage1b_plan.md §4, §6, §7): what the checks, the scorer and the
+# labelling sets read. Frozen by SHA-256 at the freeze commit, never part of a pack, never tuned (brief §7, A8).
+version: 1
+
+# Step 5 previews subcell_solids.md's upcoming spec rules (§2.1, §4.1, §4.2, §8.4, §11.3) at this commit. Every value
+# below that the module copies from it is named here, and every run header carries this block (brief §4, delta 1 D4).
+subcell_solids:
+  commit: fdbe02aa986494fa65a863d35ed338f94214330c
+  contact_tolerance_um: 1000  # §4.1, §8.4; §2.2 states it as 1,000 beside min_part_thickness_um
+  quantum: "q(v) = rint(v * 10**6) micrometres, once per coordinate and radius, in the spec's own frame (§2.1)"
+  base: "every part whose lowest point lies within contact_tolerance_um of the spec's lowest point (§8.4)"
+
+# Step 2's bound (brief §4): no primitive may reach past this on any axis, a cylinder's centre plus its radius included.
+reach_cm: 300
+
+# The loop (brief §4): at most this many retries, as stage 1's A3.
+retries: 3
+
+# r1's closed `function` list (brief §3), held by the instrument; every pack's schema must name exactly these.
+functions: [seat, back, leg, top, shelf, panel, door, handle, rail, post, base, frame, rung, drawer, hook, other]
+
+# The labels' `failures` vocabulary (brief §7, O97): §1's ten themes, keyed as scores/posthoc_note_tags.json keys them.
+failures: [structure, hollow, proportion, missing_part, floating, buried, shape_choice, rotation_or_curve, viewer,
+  beyond_prompt]
+
+# Seeds (plan §4, §5, §6). The slice's is the plan's; the others are fixed here so no one chooses a draw.
+seeds:
+  slice: 1000          # numpy.random.default_rng(1000 + k) draws iteration k's 20 prompts
+  iteration_labels: 2000  # default_rng(2000 + k) draws iteration k's 40 labels
+  test_labels: 3000    # default_rng(3000) draws the final test's labelling set and its 25% sample
+  blinding: 4000       # default_rng(4000 + k) shuffles a label set's ids (k = 0 for the final test)
+  bootstrap: 0         # plan §6: seed 0, one generator per statistic, named as stage 1's score.rng_for names them
+  sample: 0            # every sample runs at seed 0 (plan §2)
+
+sizes:
+  slice_prompts: 20          # plan §4
+  labels_per_cell: 4         # plan §4: four per arm and model, B0 to B3 and the A3 rerun (40 in all)
+  test_fault_sample: 0.25    # plan §5: a seeded 25% of the M1 passes that carry a step 5 fault, weighted by 4
+  max_packs: 10              # plan §4 (owner, 2026-11-29)
+  resamples: 10000           # plan §6
+
+# Plan §6: family-wise 95%, Bonferroni over the comparisons each rule makes per model.
+rule:
+  P: 0.8
+  rule1_arms: [B0, B1, B2, B3]
+  rule2_pairs: [[B1, B0], [B2, B1], [B3, B2]]  # (later, earlier): H1, H2, H3
+  rule2_metric: {B3-B2: m1}  # brief §8: H3 is read on M1 overall; every other pair on C1
