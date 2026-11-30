@@ -1,7 +1,6 @@
 # Stage 1: post-hoc analyses (not pre-registered; decide nothing)
 
-Part of stage 1's results; the decision and the index are `../results.md`. Rates are the plan's: prompt-clustered
-95% bootstrap intervals (`../plan.md` §5).
+Part of stage 1's results; the decision and the index are `../results.md`.
 
 ## Post-hoc (not pre-registered; decides nothing)
 

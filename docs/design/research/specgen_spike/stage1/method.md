@@ -1,7 +1,6 @@
 # Stage 1: what ran, and how to reproduce it
 
-Part of stage 1's results; the decision and the index are `../results.md`. Rates are the plan's: prompt-clustered
-95% bootstrap intervals (`../plan.md` §5).
+Part of stage 1's results; the decision and the index are `../results.md`.
 
 ## What ran
 
@@ -35,8 +34,8 @@ Part of stage 1's results; the decision and the index are `../results.md`. Rates
   coloured by `color_rgb`, in front, back, top, angled and x-ray views with free rotation, so it shows more than §5's
   four views. It was checked against a CPU ray cast on all 218 (worst per-part miss 0.21%). The ruling: finish all 218
   on it under the frozen rubric, and redesign the labelling instrument as a new pre-registered round. The page, its
-  tools and why are in `../../../../../spikes/specgen/labelling/` (its README); the SVGs stay out of the tree. As §5's M6
-  intends, the page shows exact shapes, not cells, so a wall that vanishes at 0.1 m (M3) was judged as present.
+  tools and why are in `../../../../../spikes/specgen/labelling/` (its README); the SVGs stay out of the tree. As §5's
+  M6 intends, the page shows exact shapes, not cells, so a wall that vanishes at 0.1 m (M3) was judged as present.
 - **Two code changes to scoring:** `score.py`'s composite is renamed from `_is_good` to `is_good` so that `posthoc.py`
   can call it rather than restate it, and no number moves; and M9 per good spec counts every drawn paired and trend
   sample, by the owner's ruling on E8 (O99; `score.py::good_on_labelling_sets`, `diversity_closest_fit_cost.md`).

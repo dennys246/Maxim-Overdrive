@@ -17,9 +17,9 @@ carry these numbers (`docs/known_gaps/`).
   | R-A3 | 0.84 | 0.84 | 0.65 | 334 of 1,125 (433 refusals) |
 
   The ratio is placed volume over authored volume, among M1 passes; a spec refused at an offset counts 0 there, so the
-  ratio mixes `too_small` refusals with thin volume lost by placed specs. Every cell's ratios are in `../scores/`. For S-A3
-  the loss differs by offset; for R-A3 the two ratios are equal to two places. It measures, on generated objects, the
-  Known gap "Whether an imagined object fits in the world can depend on the rig" (D34).
+  ratio mixes `too_small` refusals with thin volume lost by placed specs. Every cell's ratios are in `../scores/`. For
+  S-A3 the loss differs by offset; for R-A3 the two ratios are equal to two places. It measures, on generated objects,
+  the Known gap "Whether an imagined object fits in the world can depend on the rig" (D34).
 - **M5, burn diagnostic** (100 kW, 0.3 m, 30 turns of 6 s, accepted specs only):
   - **Fire on air at turn 0:** S-A3 0.03, R-A3 0.17 on dev. The other cells are 0.03 to 0.04 for S and 0.11 to 0.20
     for R.

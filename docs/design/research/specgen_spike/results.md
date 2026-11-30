@@ -1,11 +1,11 @@
 # Spec generator spike, stage 1: results (scored 2026-11-28; labelled and decided 2026-11-29)
 
 The plan is `plan.md`, frozen on 2026-11-22, with its readings in `../../../../spikes/specgen/errata.md`. Every metric
-here was defined there before any measurement, except M6's instrument (`stage1/method.md`); "Post-hoc" was not. **§6 decides
-rule 3, neither** ("§6, decided"): on the owner's 218 blind labels (§5, M6), committed on 2026-11-29, neither model's
-good-spec rate comes near P = 0.8. The paired set's counts and the slack analysis were held out of the tree until the
-labels were in (owner, 2026-11-28; delta review AW SF-C). The owner labelled having heard that analysis in the session
-on 2026-11-28, before the hold; the labels carry that exposure.
+here was defined there before any measurement, except M6's instrument (`stage1/method.md`); "Post-hoc" was not. **§6
+decides rule 3, neither** ("§6, decided"): on the owner's 218 blind labels (§5, M6), committed on 2026-11-29, neither
+model's good-spec rate comes near P = 0.8. The paired set's counts and the slack analysis were held out of the tree
+until the labels were in (owner, 2026-11-28; delta review AW SF-C). The owner labelled having heard that analysis in the
+session on 2026-11-28, before the hold; the labels carry that exposure.
 
 This file holds the decision and the headline numbers; each experiment's results are in a sub-file of `stage1/`, and
 each figure below links to where it is measured, with its interval, its breakdown and its caveats.
@@ -19,9 +19,9 @@ Dev split, S = Qwen3.5 4B and R = Qwen3.5 27B, under A3 (grammar, examples and u
 | M1, accepted by the world (held-out agrees) | 0.55 [0.50, 0.59] | 0.95 [0.94, 0.97] | `stage1/acceptance.md` |
 | M2, degenerate among M1 passes | 0.10 [0.06, 0.14] | 0.08 [0.06, 0.11] | `stage1/degeneracy_and_material.md` |
 | M4, material fit | 0.99–1.00, every cell | | `stage1/degeneracy_and_material.md` |
-| M3, placed over authored volume at 0.1 m | 0.90 | 0.84 | `stage1/world_side.md` |
+| M3, placed over authored volume at 0.1 m, M1 passes (scene, half-cell offset) | 0.90, 0.76 | 0.84, 0.84 | `stage1/world_side.md` |
 | M5, fire on air at turn 0 | 0.03 | 0.17 | `stage1/world_side.md` |
-| M6, "yes" among labelled paired specs | 0.11 [0.03, 0.21] | 0.19 [0.09, 0.29] | `stage1/labels.md` |
+| M6, "yes" among labelled paired specs, plain prompts | 0.11 [0.03, 0.21] | 0.19 [0.09, 0.29] | `stage1/labels.md` |
 | §6, good-spec rate (L, H) against P = 0.8 | 0.058 [0.008, 0.125] | 0.167 [0.083, 0.267] | "§6, decided" below |
 | M7, distinct specs per prompt, of 8 | 4.6 | 7.3 | `stage1/diversity_closest_fit_cost.md` |
 | M8, impossible prompts accepted | 0.70 [0.58, 0.80] | 0.85 [0.76, 0.92] | `stage1/diversity_closest_fit_cost.md` |
@@ -51,9 +51,9 @@ no (15). For S the world's checks and the owner's judgement fail about equally; 
 the world accepts the object, and the owner judges it only partly the object asked for, or not at all.** The notes say
 why case by case; they are not tallied here, because no category scheme was pre-registered.
 
-The labels carry the owner's exposure to the slack analysis (header). That analysis said rule 2 needed nearly every
-R-A3 render labelled yes (`stage1/posthoc.md`, item 1: even all 106 give H's lower bound 0.808, against P = 0.8). The labels gave 20
-of 106, and H's lower bound is 0.083.
+The labels carry the owner's exposure to the slack analysis (header). That analysis said rule 2 needed nearly every R-A3
+render labelled yes (`stage1/posthoc.md`, item 1: even all 106 give H's lower bound 0.808, against P = 0.8). The labels
+gave 20 of 106, and H's lower bound is 0.083.
 
 ## Post-hoc (not pre-registered; decides nothing)
 

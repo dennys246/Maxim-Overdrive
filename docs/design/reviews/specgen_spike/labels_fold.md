@@ -33,3 +33,19 @@ The delta round (`labels_delta_executor_architecture.md`) set round 1's statuses
 | Delta N3: `null`'s two meanings, n = 1 | results.md says S-A0 and S-A1 rest on one good spec each and that R has no trend cells (`null`) | fixed |
 | Delta N4: a missing drawn sample counts silently | `good_on_labelling_sets` refuses (`ScoreRefused`) when any drawn sample is missing; the test feeds R's samples and asserts the refusal, red with the refusal deleted; M9 on the real data equals `dev_labelled.json` (no rescore needed) | fixed |
 | Delta N5: unwrapped lines | the edited paragraphs in results.md, the README, lesson 50 and the roadmap's Phase 6 row rewrapped at 120 | fixed |
+
+## The final round's findings, folded after `f0cd427` (author's claims)
+
+The final round (`labels_final_executor_architecture.md`) set the delta round's statuses; its open items and findings:
+
+| Finding | What changed | Author's claim |
+|---|---|---|
+| Delta N5 (regressed), final: lines over 120 | the split's paragraphs in results.md and `stage1/`, and the paragraph each Known gap's citation sits in, rewrapped at 120 | fixed |
+| Delta S1's scenario, final S2: errata still say the literal reading | E8 and E17 in `spikes/specgen/errata.md` now record O99 (not a hashed file: `freeze.sha256` doesn't list it) | fixed |
+| Final S1: records cite results.md for numbers in sub-files | the two Known gaps cite `stage1/world_side.md`; lesson 49 cites `stage1/posthoc.md`, with an `amended` entry | fixed |
+| Final S3: headline M6 row | says "plain prompts" | fixed |
+| Final N1: O98's dates and measurement | the discard sentence is dated 2026-11-29; the ray-cast figure is left to `stage1/method.md` | fixed |
+| Final N2: O99's "real" | "a third of its cost per good spec under this ruling" | fixed |
+| Final N3: headline M3 row | both offsets, among M1 passes | fixed |
+| Final N4: rates sentence in two headers | dropped from `method.md` and `posthoc.md` | fixed |
+| Final NIT, `is_good`'s dead `None` path | not changed: other callers (`decision`, `m6_m8_labels`) still pass a sample that may be absent | rejected (author) |
