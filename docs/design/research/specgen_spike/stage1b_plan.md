@@ -71,12 +71,14 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   - It runs stage 1's `arms.yaml` exactly, at seed 0, on all 150 dev prompts, for R and S.
   - Each iteration's drift labels draw from it.
   - It is run once more on the test set at the final test.
-- **The slice.**
-  - Each iteration draws 40 dev prompts with `numpy.random.default_rng(1000 + k)` for iteration k, and runs B0 to B3
-    on R and S at seed 0.
+- **The slice, small and S first** (owner, 2026-11-29, lever 2).
+  - Each iteration draws 20 dev prompts with `numpy.random.default_rng(1000 + k)` for iteration k, and runs B0 to B3
+    at seed 0 on S. Every second iteration (k even) also runs them on R, as the confirmation.
   - Cost on the mini, from stage 1's per-sample times scaled by r1's longer reply and unmeasured until pack v1 runs:
-    about 3.5 h for R and 1 h for S.
-- **Labels per iteration (40).**
+    about 30 min for S, plus about 2 h for R on even iterations.
+  - With 80 samples per model, the objective's standard error is about 0.05, so a change smaller than about 0.1
+    between iterations can't be told from the slice's noise. The report says so beside each change.
+- **Labels, every second iteration (40),** on even iterations only.
   - Four per arm and model, for B0 to B3 and the A3 rerun.
   - Drawn, with a seeded generator, from the samples that are C1 candidates (M1, no M2 flag, no step 5 fault); the
     A3 rerun's draws are C0 candidates.
@@ -90,7 +92,7 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   a tuning target sample by sample.
 - **The next pack** is written from that report, the S2 fault mix and the `failures` ticks. Its diff against the
   last pack is committed with a one-paragraph reason.
-- **Stop:** the owner calls it, or after 6 packs. The last pack is frozen, and §5 runs.
+- **Stop:** the owner calls it, or after 10 packs. The last pack is frozen, and §5 runs.
 
 ## 5. The final test
 
@@ -166,7 +168,7 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
    `place`) and Bio-faithful integration (the feedback boundary). Then the freeze rounds, under the stop rule.
 4. **Freeze commit:** the hashes in §7.
 5. **The A3 rerun on the dev pool:** about 3 h on R and 1 h on S.
-6. **Iterations:** up to 6, each about 4.5 h on the mini and 40 labels.
+6. **Iterations:** up to 10, each about 30 min on the mini (2.5 h on even ones), with 40 labels on even ones.
 7. **Final test.**
    - Generation, estimated: R 5 arms × 178 samples at about 80 s, about 20 h; S about 5 h.
    - C2: 178 samples, tokens and spend recorded.
@@ -174,7 +176,7 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
 8. **The report,** `stage1b_results.md`: the rule's outcome per model, everything §6 reports apart, and the lesson
    entries the result teaches.
 
-Estimated wall time on the mini, generation only: about 2 days before the final test, plus about 1 day for it. The
+Estimated wall time on the mini, generation only: about 1 day before the final test (the A3 rerun and 10 iterations), plus about 1 day for it. The
 mini is shared with gates and the playtest plan, so the runs are scheduled in windows, as stage 1's were.
 
 ## 9. What this plan doesn't decide

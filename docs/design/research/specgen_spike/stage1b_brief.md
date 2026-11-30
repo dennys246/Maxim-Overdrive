@@ -146,7 +146,7 @@ upcoming rules (O97); stage 1's 0.167 and 0.058 are C0 values and sit beside C0 
   files carry `version` fields.
 - **An iteration** runs the four B arms on a tuning slice sized at pre-registration from cost (the whole pool at
   4 seeds is about 11 h per arm on R), and reports every automatic metric.
-- **Labels per iteration:** 40 blind renders from the slice, mixing the B arms and the A3 rerun, each with optional
+- **Labels, every second iteration:** 40 blind renders from the slice, mixing the B arms and the A3 rerun, each with optional
   `failures` ticked from §1's ten themes, fixed at pre-registration (O97).
 - **Stop:** when the owner calls it or after a pack count fixed at pre-registration. The last pack is frozen and the
   test set runs once.
@@ -171,7 +171,7 @@ upcoming rules (O97); stage 1's 0.167 and 0.058 are C0 values and sit beside C0 
 ## 9. Owner decisions
 
 Ruled (O97): item 1, new prompts dealt by family; item 2, the ceiling arm, a diagnostic only; the upcoming spec rules
-over v0's; feedback by index, which closes item 4; item 3, 40 labels per iteration; item 5, failure checkboxes; item 6, a power target of ±0.10 on each Δ.
+over v0's; feedback by index, which closes item 4; item 3, 40 labels every second iteration; item 5, failure checkboxes; item 6, a power target of ±0.10 on each Δ.
 
 ## 10. Out of scope, and the next step
 
