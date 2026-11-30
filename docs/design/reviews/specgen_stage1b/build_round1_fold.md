@@ -7,7 +7,7 @@ swap (A5, WB4, A8; owner, 2026-11-30).
 
 ## How fixes were checked
 
-Every code fold has a test, and every new guard was proven by deletion: 50 single mutations of the fold's
+Every code fold has a test, and every new guard was proven by deletion: 51 single mutations (50 here at first; build delta 1, XD8) of the fold's
 mechanisms, each run against the suite (counts in the fold commit). The labelling page's resume was driven in headless
 Chrome (stage 1's labels refused, a good file loaded, a bad row refusing the whole file) before and after its lines
 were rewrapped. The fuzz test's reach was measured on 4,000 examples.

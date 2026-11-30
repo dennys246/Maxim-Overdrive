@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import ast
 import json
+import math
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -231,25 +232,43 @@ def _items(path: Path, inst: Instrument) -> tuple[str, list[dict[str, Any]]]:
         raise FileRefused(f"{path.name}: not a {ITEMS_FORMAT} file")
     if head["version"] != labels.VERSION or not labels.SET_NAME.match(str(head["label_set"])):
         raise FileRefused(f"{path.name}: version {head['version']!r} or label set {head['label_set']!r} unknown")
+    seen: set[str] = set()
     for row in rows[1:]:
         exact_keys(row, {"id", "prompt", "prims"}, f"{path.name}: {row.get('id')!r}")
         if not (isinstance(row["id"], str) and isinstance(row["prompt"], str) and _prims_ok(row["prims"])):
             raise FileRefused(f"{path.name}: {row['id']!r} needs a text id, a prompt and the page's primitives")
+        if row["id"] in seen:
+            raise FileRefused(f"{path.name}: item {row['id']} appears twice")
+        seen.add(row["id"])
     if set(THEMES) != set(inst.failures):
         raise FileRefused("the page's theme texts must be the instrument's failures, exactly")
     return str(head["label_set"]), rows[1:]
 
 
 _PRIM_KEYS = {"box": {"t", "min", "max", "mat", "rgb"}, "cyl": {"t", "c", "r", "z", "mat", "rgb"}}
+_VECTORS = {"min": 3, "max": 3, "c": 2, "z": 2}  # each list field's length (delta 1, TB6)
+
+
+def _number(v: object) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _prim_ok(p: object) -> bool:
+    if not (isinstance(p, dict) and set(p) == _PRIM_KEYS.get(str(p.get("t")), set())):
+        return False
+    vectors = all(
+        isinstance(p[k], list) and len(p[k]) == n and all(_number(v) for v in p[k])
+        for k, n in _VECTORS.items()
+        if k in p
+    )
+    rgb = isinstance(p["rgb"], list) and len(p["rgb"]) == 3 and all(type(v) is int and 0 <= v <= 255 for v in p["rgb"])
+    return vectors and rgb and isinstance(p["mat"], str) and ("r" not in p or _number(p["r"]))
 
 
 def _prims_ok(prims: object) -> bool:
-    """``labelsets.page_prims``' form: a non-empty list of boxes and cylinders, each holding exactly its keys."""
-    return (
-        isinstance(prims, list)
-        and bool(prims)
-        and all(isinstance(p, dict) and set(p) == _PRIM_KEYS.get(str(p.get("t")), set()) for p in prims)
-    )
+    """``labelsets.page_prims``' form: a non-empty list of boxes and cylinders, each holding exactly its keys, every
+    coordinate a finite number, every colour three bytes."""
+    return isinstance(prims, list) and bool(prims) and all(_prim_ok(p) for p in prims)
 
 
 def build(items_path: Path, inst: Instrument | None = None) -> str:

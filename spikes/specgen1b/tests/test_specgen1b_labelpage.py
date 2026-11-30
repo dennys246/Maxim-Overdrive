@@ -15,6 +15,7 @@ from specgen1b import labelpage, labels
 from specgen1b.strict import FileRefused
 
 BOX = {"t": "box", "min": [0, 0, 0], "max": [0.4, 0.4, 0.4], "mat": "wood", "rgb": [1, 2, 3]}
+CYL = {"t": "cyl", "c": [0.2, 0.2], "r": 0.1, "z": [0, 0.5], "mat": "wood", "rgb": [1, 2, 3]}
 ITEM = {"id": "r001", "prompt": "a stool", "prims": [BOX]}
 
 
@@ -86,11 +87,24 @@ def test_a_part_wholly_inside_a_later_one_is_marked_gone_as_stage_1s_page_marks_
         (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": [{**BOX, "extra": 1}]}]),
         (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": [{"t": "cone"}]}]),
         (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "id": 7}]),
+        # TB6 (delta 1): values typed too, and one row per id
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": [{**BOX, "min": "x"}]}]),
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": [{**BOX, "max": [0, 0]}]}]),
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": [{**BOX, "max": [0, True, 1]}]}]),
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": [{**BOX, "rgb": [1, 2, 256]}]}]),
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": [{**BOX, "mat": 3}]}]),
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": [{**CYL, "r": "x"}]}]),
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [{**ITEM, "prims": [{**CYL, "c": [0, None]}]}]),
+        (labels.header(labelpage.ITEMS_FORMAT, "k02"), [ITEM, ITEM]),
     ],
 )
 def test_items_with_an_unchecked_header_or_shapes_are_refused(tmp_path: Path, head: dict, rows: list[dict]) -> None:
     with pytest.raises(FileRefused):
         labelpage.build(_items(tmp_path, head, rows))
+
+
+def test_a_box_and_a_cylinder_in_the_pages_form_build() -> None:
+    assert labelpage._prims_ok([BOX, CYL, {**BOX, "max": [1, 2.5, 3]}])
 
 
 def test_the_page_resumes_only_this_sets_file_and_refuses_a_bad_one_whole(tmp_path: Path) -> None:

@@ -2,13 +2,15 @@
 trust boundary reader's generator: r0, r1 and H3 objects that would pass, with up to two fields mutated to hostile
 values (huge or negative integers, floats, NaN, booleans, null, text, lists), through every B arm, grammar on and off.
 
-Measured at the build (round 1 fold, 4,000 examples): the examples reach every step, step 5 included, and every step 4
-code place returns on them; the counts are in the fold's commit message.
+The test counts its own reach and fails below its floors (delta 1, TD1): r1 replies reaching step 5, step 5's faults on
+an r1 plan fed back, and the causes of steps 2 and 3 it was measured to reach. Derandomized, so the counts are the
+same on every run at ``EXAMPLES``.
 """
 
 from __future__ import annotations
 
 import json
+from collections import Counter
 from typing import Any
 
 from _support import ARMS_YAML, INST
@@ -17,6 +19,7 @@ from hypothesis import strategies as st
 from specgen1b import feedback, loop
 from specgen1b.arms import ARMS
 from specgen1b.check import Checked, check_attempt
+from specgen1b.faults import CONVERT, PLAN
 
 HOSTILE = st.one_of(
     st.integers(-50, 350),
@@ -29,6 +32,21 @@ HOSTILE = st.one_of(
     st.lists(st.integers(0, 300), max_size=4),
 )
 _coord = st.integers(0, 120)
+EXAMPLES = 600
+# Measured at the delta 1 fold (600 examples, derandomized): r1 reached step 5 58 times and step 5's faults on an r1
+# plan were fed back 14 times; the causes below were each reached (domain once). out_of_range's reach, bad_shape at step
+# 2, rests_on_unknown and no_primitive have unit tests of their own in test_specgen1b_checks.py.
+MIN_R1_STEP5 = 40
+MIN_R1_STEP5_FED = 10
+REACHED_CAUSES = {
+    f"{CONVERT}/out_of_range/domain",
+    f"{CONVERT}/plan_form/form",
+    f"{PLAN}/plan_ref/duplicate_name",
+    f"{PLAN}/plan_ref/primitive_unknown",
+    f"{PLAN}/plan_ref/self_rest",
+    f"{PLAN}/plan_rest/floor",
+    f"{PLAN}/plan_rest/part",
+}
 _materials = st.sampled_from(["wood", "steel", "concrete", "glass"])
 
 
@@ -66,11 +84,16 @@ _cyl = st.builds(
     st.integers(1, 80),
     st.integers(0, 3),
 )
-_part = st.builds(
-    lambda n, f, r: {"name": n, "function": f, "rests_on": r},
-    st.sampled_from(["a", "b", "c", "d"]), st.sampled_from(["seat", "leg", "top", "other"]),
-    st.lists(st.one_of(st.integers(0, 3), st.just("floor")), min_size=1, max_size=3),
-)  # fmt: skip
+_functions = st.sampled_from(["seat", "leg", "top", "other"])
+
+
+def _parts(draw: st.DrawFn, n: int) -> list[dict[str, Any]]:
+    """n parts whose rests_on name the floor or another part by index, so a near-valid plan passes step 3 (TD1)."""
+    rests = st.lists(st.one_of(st.integers(0, n - 1), st.just("floor")), min_size=1, max_size=3)
+    first = {"name": "p0", "function": draw(_functions), "rests_on": ["floor"]}
+    names = [draw(st.sampled_from([f"p{i}"] * 9 + ["p0"])) for i in range(1, n)]  # now and then a name taken
+    rest = [{"name": names[i - 1], "function": draw(_functions), "rests_on": draw(rests)} for i in range(1, n)]
+    return [first, *rest]
 
 
 def _mutate(draw: st.DrawFn, r: dict[str, Any]) -> None:
@@ -95,11 +118,16 @@ def _mutate(draw: st.DrawFn, r: dict[str, Any]) -> None:
 
 @st.composite
 def replies(draw: st.DrawFn) -> tuple[str, dict[str, Any]]:
-    form = draw(st.sampled_from(["r0", "r1", "h3"]))
-    prims = draw(st.lists(st.one_of(_box(form == "h3"), _cyl), min_size=1, max_size=8))
+    """An arm and its near-valid reply: each part owns a primitive, the rest name a part by index (TD1)."""
+    arm = draw(st.sampled_from(["B0", "B1", "B2", "B3"]))
+    n = draw(st.integers(1, 4))
+    shape = st.one_of(_box(arm == "B3"), _cyl)
+    prims = [draw(shape) for _ in range(n)] + draw(st.lists(shape, max_size=4))
+    for i, p in enumerate(prims):
+        p["part"] = i if i < n else draw(st.integers(0, n))  # n: now and then a part the plan doesn't hold
     r: dict[str, Any] = {"format": "r1", "intent": "x", "name": draw(st.sampled_from(["thing", "chair"])),
-                         "parts": draw(st.lists(_part, min_size=1, max_size=4)), "primitives": prims}  # fmt: skip
-    if form == "r0":
+                         "parts": _parts(draw, n), "primitives": prims}  # fmt: skip
+    if arm == "B0":
         r = {
             "intent": "x",
             "name": r["name"],
@@ -107,26 +135,35 @@ def replies(draw: st.DrawFn) -> tuple[str, dict[str, Any]]:
         }
     for _ in range(draw(st.integers(0, 2))):
         _mutate(draw, r)
-    return form, r
+    return arm, r
 
 
-ARM_OF = {"r0": "B0", "r1": "B2", "h3": "B3"}
+def test_every_reply_gets_a_verdict_and_every_fault_fed_back_has_its_sentence() -> None:
+    reach: Counter[str] = Counter()
 
+    @settings(max_examples=EXAMPLES, deadline=None, derandomize=True, suppress_health_check=list(HealthCheck))
+    @given(replies(), st.booleans())
+    def one(ar: tuple[str, dict[str, Any]], grammar: bool) -> None:
+        arm, reply = ar
+        try:
+            text = json.dumps(reply)
+        except (ValueError, OverflowError):  # a value json can't write is no reply a model sends
+            return
+        a = ARMS[arm]
+        c = check_attempt(text, "stop", arm=a, grammar=grammar, inst=INST, arms_yaml=ARMS_YAML)
+        assert isinstance(c, Checked)
+        reach[f"step5/{'r0' if arm == 'B0' else 'r1'}"] += c.step5_ran
+        if c.fault is not None:
+            reach[f"{c.fault.step}/{c.fault.code}/{c.fault.cause}"] += 1
+        if not loop.ends(a, c, 0, INST.retries):
+            message = feedback.message(loop.fed(a, c))
+            reach["fed" if arm == "B0" else "fed/r1" + ("/step5" if c.step5_ran else "")] += 1
+            assert "thing" not in message
+            assert "chair" not in message
 
-@settings(max_examples=600, deadline=None, suppress_health_check=list(HealthCheck))
-@given(replies(), st.booleans())
-def test_every_reply_gets_a_verdict_and_every_fault_fed_back_has_its_sentence(
-    fr: tuple[str, dict[str, Any]], grammar: bool
-) -> None:
-    form, reply = fr
-    try:
-        text = json.dumps(reply)
-    except (ValueError, OverflowError):  # a value json can't write is no reply a model sends
-        return
-    a = ARMS[ARM_OF[form]]
-    c = check_attempt(text, "stop", arm=a, grammar=grammar, inst=INST, arms_yaml=ARMS_YAML)
-    assert isinstance(c, Checked)
-    if not loop.ends(a, c, 0, INST.retries):
-        message = feedback.message(loop.fed(a, c))
-        assert "thing" not in message
-        assert "chair" not in message
+    one()
+    # Reach floors (TD1), below the counts measured above.
+    assert reach["step5/r1"] >= MIN_R1_STEP5, reach
+    assert reach["fed/r1/step5"] >= MIN_R1_STEP5_FED, reach
+    seen = {k for k in reach if k.startswith((f"{CONVERT}/", f"{PLAN}/"))}
+    assert seen >= REACHED_CAUSES, sorted(REACHED_CAUSES - seen)

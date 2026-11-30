@@ -1,9 +1,10 @@
 """Stage 1b's entry points (checklist W16; plan §4, §5, §8): the B arms, the A3 rerun and C2, each writing one run
-file per (model, arm) under ``--out-dir``. Run by hand on the machine that reaches the server, from ``spikes/``:
+file per (model, arm) under ``--out-dir`` through the frozen ``runcell``. Run by hand on the machine that reaches the
+server, from ``spikes/``:
 
     python -m specgen1b.run b-arms   --iteration 1 --model S --pack specgen1b/packs/pack_01.yaml ...
     python -m specgen1b.run b-arms   --test <sealed file> --model R --pack <frozen pack> ...
-    python -m specgen1b.run a3-rerun --split dev --model S ...
+    python -m specgen1b.run a3-rerun --model S ...                  (the dev pool; --test <file> at the test)
     python -m specgen1b.run c2 ...   (refuses: plan §9)
 
 each with ``--endpoint <url> --weights-sha256 <measured> --out-dir <dir> [--machine <label>]``. The endpoint is held in
@@ -15,133 +16,21 @@ holds, after checking the file is this run's (``records.done``).
 from __future__ import annotations
 
 import argparse
-import json
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import generate  # stage 1's, read-only
 import protocol  # stage 1's, read-only
 
-from simcore.core.digest import digest
-from specgen1b import freeze, loop, prompts, serve
-from specgen1b.arms import A3_PACK, A3_RERUN, ARMS, B_ARMS, Arm
-from specgen1b.instrument import Instrument, load_instrument
-from specgen1b.pack import Pack, read_pack
+from specgen1b import freeze, serve
+from specgen1b.arms import A3_RERUN, ARMS, B_ARMS
+from specgen1b.instrument import load_instrument
+from specgen1b.pack import read_pack
 from specgen1b.provenance import provenance
-from specgen1b.records import SampleKey, done, sample_record
+from specgen1b.runcell import a3_sampler, b_arm_sampler, choose_prompts, header, run_cell
 from specgen1b.strict import FileRefused
-
-Sampler = Callable[[Mapping[str, Any]], list[dict[str, Any]]]  # a prompt -> its attempts
-
-
-def header(
-    prov: Mapping[str, Any],
-    *,
-    run: Mapping[str, Any],
-    pack: Pack | None,
-    arm: str,
-    model: Mapping[str, Any],
-    runtime: str,
-    machine: str,
-    prompt_source: Mapping[str, Any],
-    schema: Mapping[str, Any] | None,
-    inst: Instrument,
-    arms_yaml: Mapping[str, Any],
-) -> dict[str, Any]:
-    half = protocol.TRUTH_DX_M / 2
-    return {
-        "kind": "header",
-        "format": "specgen1b-run",
-        "version": 1,
-        "run": dict(run),
-        "pack": {
-            "number": None if pack is None else pack.number,
-            "sha256": None if pack is None else pack.sha256,
-            "key": A3_PACK if pack is None else pack.sha256,
-        },
-        "arm": arm,
-        "model": dict(model),
-        "engine": {"llama_cpp": arms_yaml["engine"]["llama_cpp"], "server_flags": arms_yaml["engine"]["server_flags"]},
-        "runtime": runtime,
-        "machine": machine,
-        **prov,
-        "subcell_solids": inst.subcell_solids,
-        "scene": {"extent_m": list(protocol.SCENE_EXTENT_M), "truth_dx_m": protocol.TRUTH_DX_M},
-        "offsets_m": [list(protocol.OFFSET_M), [c + half for c in protocol.OFFSET_M]],
-        "prompts": dict(prompt_source),
-        "decoding": {
-            **generate.sampling(arms_yaml),
-            "max_output_tokens": arms_yaml["sampling"]["max_output_tokens"],
-            "thinking": arms_yaml["sampling"]["thinking"],
-            "retries": int(arms_yaml["arms"]["A3"]["retries"]) if pack is None else inst.retries,
-            "retry_seed": arms_yaml["sampling"]["retry_seed"],
-        },
-        "schema_digest": None if schema is None else digest(dict(schema)),
-    }
-
-
-def run_cell(
-    head: Mapping[str, Any], out: Path, chosen: Sequence[Mapping[str, Any]], sample: Sampler, *, seed: int
-) -> int:
-    """Every chosen prompt's sample at ``seed``, appended to ``out`` after its header; returns the samples written."""
-    generate.repair_tail(out)
-    already = done(out, head)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    written = 0
-    with out.open("a", encoding="utf-8") as f:
-        if out.stat().st_size == 0:
-            f.write(json.dumps(head) + "\n")
-        for prompt in chosen:
-            if (prompt["id"], seed) in already:
-                continue
-            attempts = sample(prompt)
-            scored = loop.scored(attempts) if head["arm"] != A3_RERUN else len(attempts) - 1  # stage 1 scores its last
-            key = SampleKey(head["pack"]["key"], head["model"]["id"], head["arm"], prompt["id"], seed)
-            f.write(json.dumps(sample_record(key, prompt, attempts, scored)) + "\n")
-            f.flush()
-            written += 1
-    return written
-
-
-def b_arm_sampler(chat: loop.Chat, pack: Pack, a: Arm, inst: Instrument, arms_yaml: Mapping[str, Any]) -> Sampler:
-    def sample(prompt: Mapping[str, Any]) -> list[dict[str, Any]]:
-        return loop.run_sample(
-            chat,
-            pack=pack,
-            arm=a,
-            prompt_text=prompt["text"],
-            seed=inst.seeds["sample"],
-            inst=inst,
-            arms_yaml=arms_yaml,
-        )
-
-    return sample
-
-
-def a3_sampler(server: generate.Server, arms_yaml: Mapping[str, Any], seed: int) -> Sampler:
-    """Stage 1's A3, exactly: its own ``generate.run_sample``, protocol and arms.yaml (brief §6)."""
-
-    def sample(prompt: Mapping[str, Any]) -> list[dict[str, Any]]:
-        return generate.run_sample(server, arms_yaml, A3_RERUN, prompt, seed)
-
-    return sample
-
-
-def choose_prompts(
-    args: argparse.Namespace, inst: Instrument, prompts_test_sha256: str
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """The run's prompts and the header's record of them."""
-    if getattr(args, "test", None):
-        path = Path(args.test)
-        chosen = prompts.read_test_prompts(path, prompts_test_sha256)
-        return chosen, {"source": "test", "sha256": prompts_test_sha256, "ids": [p["id"] for p in chosen]}
-    pool = prompts.tuning_pool()
-    ids = [p["id"] for p in pool] if args.command == "a3-rerun" else prompts.slice_ids(args.iteration, inst, pool)
-    chosen = [p for p in pool if p["id"] in set(ids)]
-    dev_sha = protocol.sha256_file(protocol.HERE / protocol.SPLITS["dev"])
-    return chosen, {"source": "dev" if args.command == "a3-rerun" else "slice", "sha256": dev_sha, "ids": ids}
 
 
 def _model(arms_yaml: Mapping[str, Any], model: str, weights: str) -> dict[str, Any]:
@@ -168,10 +57,12 @@ def _run(args: argparse.Namespace) -> int:
         serve.hosted(args.provider, args.hosted_model, args.spend_cap_usd)
     inst, arms_yaml = load_instrument(), protocol.load_arms()
     prov = provenance()
-    chosen, source = choose_prompts(args, inst, prov["frozen"]["stage1b"][freeze.PROMPTS_TEST])
+    test = Path(args.test) if getattr(args, "test", None) else None
+    chosen, source = choose_prompts(args.command, iteration=getattr(args, "iteration", None), test=test, inst=inst,
+                                    prompts_test_sha256=prov["frozen"]["stage1b"][freeze.PROMPTS_TEST])  # fmt: skip
     weights = generate.check_weights(args.weights_sha256, args.model)
     chat, runtime = serve.local(args.endpoint, arms_yaml, args.model)
-    split = "test" if getattr(args, "test", None) else ("tuning" if args.command == "b-arms" else "dev")
+    split = "test" if test else ("tuning" if args.command == "b-arms" else "dev")
     run = {"what": args.command, "split": split, "iteration": getattr(args, "iteration", None)}
     common = {"model": _model(arms_yaml, args.model, weights), "runtime": runtime, "machine": args.machine}
     out_dir, seed, written = Path(args.out_dir), inst.seeds["sample"], 0

@@ -34,7 +34,6 @@ from specgen1b.strict import FileRefused
 @dataclass(frozen=True)
 class Outcome:
     key: SampleKey
-    run: tuple[str, str, int | None]  # the header's (what, split, iteration): a scoring reads one run's set (DB1)
     stratum: str
     family: str | None
     seen: bool | None
@@ -135,7 +134,6 @@ def outcome(
         klass, code, m1 = c.klass, (c.verdict.code if c.verdict else (c.fault.code if c.fault else None)), c.m1_pass
     return Outcome(
         key=key,
-        run=(head["run"]["what"], head["run"]["split"], head["run"]["iteration"]),
         stratum=prompt["stratum"],
         family=prompt["family"],
         seen=prompt["seen"],

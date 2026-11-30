@@ -13,11 +13,11 @@ was held to `mypy --strict` by hand at the build.
 | `instrument.yaml`, `instrument.py` | the frozen instrument: `subcell_solids.md`'s commit and copied values, the 300 cm reach, retries, the `function` list, the ten `failures` themes, the seeds and sizes, the rule's arms, pairs and P |
 | `solids.py` | §4.1 contact, §4.2 overlap, §8.4's base, in integer micrometres |
 | `reply.py`, `plan.py`, `rules.py`, `check.py` | steps 1–2, step 3, step 5 and the diagnostics, and all five as one pure function |
-| `feedback.yaml`, `feedback.py`, `faults.py` | the frozen sentences, and messages built only from them and whole-number indices |
+| `feedback.yaml`, `feedback.py`, `faults.py` | the frozen sentences, and messages built only from them and whole-number indices, except step 4's, which carry `place`'s engine-written `code` or `code (field)` (never model text: `Refused.field` is a name simcore wrote) |
 | `arms.py`, `pack.py`, `packs/pack_01.yaml` | the arms table; packs (common text, disjoint deltas, three example forms, schemas) |
-| `loop.py`, `serve.py`, `run.py` | the retry loop; the host side (the only clock); the entry points |
+| `loop.py`, `runcell.py`, `serve.py`, `run.py` | the retry loop; what a run writes and which prompts it samples (frozen); the host side (the only clock); the entry points' argument parsing |
 | `records.py`, `freeze.py`, `prompts.py` | run files and their keys; the freeze manifest; the slice and the sealed test set |
-| `provenance.py`, `runset.py` | what a run ran on, and the drift check; one run set per scoring (one split, one iteration, one pack per cell) |
+| `provenance.py`, `runset.py` | what a run ran on, and the drift check; one run set per scoring (one split and iteration, one pack across the B arms and C2, each run's kind matching its arm, each run's prompts the ones its kind samples) |
 | `outcomes.py`, `stats.py`, `scorer.py` | re-derived outcomes; plan §6's bootstrap; the metrics, the weighted composites, the rule |
 | `labels.py`, `labelsets.py`, `labelpage.py` | the label formats; the seeded draws; the labelling page |
 | `probe_grammar.py`, `recount_d6.py` | checklist W14's probe for the mini; delta 1's D6 recount |
@@ -25,40 +25,43 @@ was held to `mypy --strict` by hand at the build.
 ## Running (nothing runs before the freeze)
 
 The runs and the scorer refuse a tree whose instrument doesn't match `freeze.sha256`, and the freeze is the owner's
-call (plan §8). The manifest covers plan §7's instrument (`freeze.FROZEN`); the host side, the page and the one-off
-tools (`freeze.UNFROZEN`) stay editable, so C2's client can be built after it, and each run records them in its
-header. The page, the D6 recount and the grammar probe don't check the freeze (the probe runs before it). The scorer
+call (plan §8). The manifest covers plan §7's instrument (`freeze.FROZEN`), `runcell.py` (what a run writes and which
+prompts it samples) included; the entry points' argument parsing, the host side, the page and the one-off tools
+(`freeze.UNFROZEN`) stay editable, so C2's client can be built after it. The page, the D6 recount and the grammar probe don't check the freeze (the probe runs before it). The scorer
 reads one run set at a time and refuses runs made on another `src/`, data or lock unless `--rescore-on-this-tree`,
-which its output names. From `spikes/`, on the machine that reaches the server:
+which its output names. Before scoring, run `scripts/check_lock.py` in the scoring environment: the scorer checks the
+lockfile's digest a run recorded, not the packages installed (build delta 1, DD5). From `spikes/`, on the machine
+that reaches the server:
 
 ```
-python -m specgen1b.run a3-rerun --split dev --model S --endpoint <url> --weights-sha256 <measured> --out-dir <dir>
+python -m specgen1b.run a3-rerun --model S --endpoint <url> --weights-sha256 <measured> --out-dir <dir>
 python -m specgen1b.run b-arms --iteration 1 --model S --pack specgen1b/packs/pack_01.yaml --endpoint <url> ...
 python -m specgen1b.scorer --runs <iteration k's files and the dev A3 rerun> --out <json> [--draw iteration:<k> --labels-dir <set>]
 python -m specgen1b.labelpage <set> <set>/label.html
 python -m specgen1b.scorer --runs ... --out ... --labels-dir <set> --labels <set>/labels.jsonl
 ```
 
+A label set scores only its own run set (`kNN` iteration k's, `test` the final test's). At an iteration, C0 and C1 are
+computed over the slice's samples only, the A3 rerun's included, since its labels are drawn from the slice; a cell
+with a drawn item still unlabelled reports no estimate.
+
 ## How the cited laws are read
 
 `instrument.yaml`'s `subcell_solids.readings` holds the three that decide step 5 verdicts, so every run header carries
-them; the owner ruled the two that `subcell_solids.md` §8.4 leaves open (O102).
+them; the owner ruled the two that `subcell_solids.md` §8.4 leaves open (O102, which states them; not restated here).
 
 - **Contact on a curved side.** §4.1's "overlap exceeds the tolerance along each face axis" is read, for a face
   touching a cylinder's side, as the stretch of the face within the tolerance of the cylinder. At a gap of exactly
   1 mm that stretch has no width, so a cylinder's side contact ends at a gap of about 998 µm, not 1,000 µm; and an
   exactly tangent cylinder is a line at zero tolerance, contact only through the tolerance. Stacked faces involving a
   disc use the footprints' penetration depth (for two boxes, §4.1's own words: both axes' overlap).
-- **Overlap joins, and side contacts count** (owner, O102). For `parts_disconnected` (§8.4's "contact path"),
-  overlapping parts are joined (`parts_overlap` reports the overlap itself, so one bad joint is one fault), and §4.1's
-  side contacts count (§8.1's bearing-only islands are statics, a later stage).
 - **`plan_rest`** reads touching as step 5's joined (in contact or overlapping); `"floor"` holds when one of the
   part's primitives is in the base (O101).
-- **The slice** draws from the dev pool's possible strata only: the test set holds no impossible prompt (plan §3).
+- **The slice** draws from the dev pool's possible strata only (plan §4's owner line).
 - **A parse failure** is fed back and retried (brief §4's loop ends only at a pass, a truncation or the third retry),
   with `feedback.yaml`'s `parse_failure` sentence; stage 1's A3 ended there. Under the grammar it is rare.
-- **A value beyond the coordinate domain** (§2.1's `coordinate_limit_um`, 100 m) is step 2's `out_of_range`, cause
-  `domain`, before anything converts it, and an integer past Python's digit limit is a parse failure: no reply can
+- **A value beyond the coordinate domain** (100 m: `subcell_solids.md`'s proposed `coordinate_limit_um`, 10⁸ µm, the
+  rule §2.1 states) is step 2's `out_of_range`, cause `domain`, before anything converts it, and an integer past Python's digit limit is a parse failure: no reply can
   crash a check (build round 1, TB1). A malformed r1 plan is `plan_form`, this loop's own code.
 - **C0 and C1 from labels** weight each labelled candidate by the inverse of its chance of being drawn: four of a
   cell's candidates at an iteration, all C1 candidates and a quarter of the step 5 faults at the final test. A cell

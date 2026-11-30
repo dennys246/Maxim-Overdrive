@@ -65,7 +65,7 @@ def provenance(base: Path = HERE) -> dict[str, Any]:
 
 def drift(head: Mapping[str, Any], now: Mapping[str, Any]) -> list[str]:
     """The header fields re-derivation depends on that differ from the tree being scored on."""
-    moved = [k for k in COMPARED if head.get(k) != now[k]]
-    if head.get("spike_tree", {}).get("stage1") != now["stage1_tree"]:
+    moved = [k for k in COMPARED if head[k] != now[k]]
+    if head["spike_tree"]["stage1"] != now["stage1_tree"]:  # typed by records._check_header
         moved.append("spike_tree.stage1")
     return moved

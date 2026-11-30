@@ -99,8 +99,18 @@ def probe(chat: loop.Chat, pack_path: Path, n_prompts: int, seeds: Sequence[int]
     inst, arms_yaml = load_instrument(), protocol.load_arms()
     pack = read_pack(pack_path, inst)
     chosen = [p for p in prompts.tuning_pool() if p["stratum"] in prompts.POSSIBLE][:n_prompts]
-    report: dict[str, Any] = {"pack": pack.sha256, "replies": 0, "truncated": 0, "checked": 0, "violations": []}
-    for name in ("B1", "B3"):
+    arms = ("B1", "B3")
+    report: dict[str, Any] = {
+        "pack": pack.sha256,
+        "arms": list(arms),
+        "prompts": [p["id"] for p in chosen],
+        "seeds": list(seeds),
+        "replies": 0,
+        "truncated": 0,
+        "checked": 0,
+        "violations": [],
+    }  # what ran, so the report shows its own arguments (build delta 1, W14)
+    for name in arms:
         schema = pack.schema(ARMS[name])
         for p in chosen:
             for seed in seeds:

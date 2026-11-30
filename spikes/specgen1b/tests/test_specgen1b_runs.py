@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 from typing import Any
@@ -10,16 +11,17 @@ from typing import Any
 import generate
 import protocol
 import pytest
+import specgen1b
 import yaml
-from _support import ARMS_YAML, CLEAN, HEAVY, INST, OVERLAP, PROMPTS, FakeModel, head, pack
-from specgen1b import HERE, freeze, prompts, records, run, serve
+from _support import ARMS_YAML, CLEAN, HEAVY, INST, OVERLAP, PACK_PATH, PROMPTS, PROV, FakeModel, head, pack
+from specgen1b import HERE, freeze, prompts, records, run, runcell, serve
 from specgen1b import arms as arms_module
 from specgen1b.arms import A3_PACK, ARMS
 from specgen1b.strict import FileRefused
 
 
-def b_sampler(model: FakeModel, arm: str = "B2") -> run.Sampler:
-    return run.b_arm_sampler(model, pack(), ARMS[arm], INST, ARMS_YAML)
+def b_sampler(model: FakeModel, arm: str = "B2") -> runcell.Sampler:
+    return runcell.b_arm_sampler(model, pack(), ARMS[arm], INST, ARMS_YAML)
 
 
 # --- records ------------------------------------------------------------------------------------------------------
@@ -27,7 +29,7 @@ def b_sampler(model: FakeModel, arm: str = "B2") -> run.Sampler:
 
 def test_a_run_file_holds_a_versioned_header_and_one_keyed_sample_per_prompt(tmp_path: Path) -> None:
     out = tmp_path / "run.jsonl"
-    written = run.run_cell(
+    written = runcell.run_cell(
         head(), out, PROMPTS, b_sampler(FakeModel([OVERLAP, CLEAN, HEAVY, HEAVY, HEAVY, HEAVY])), seed=0
     )
     assert written == 2
@@ -43,13 +45,13 @@ def test_a_run_file_holds_a_versioned_header_and_one_keyed_sample_per_prompt(tmp
 
 def test_a_stopped_run_resumes_and_a_file_of_another_run_is_refused(tmp_path: Path) -> None:
     out = tmp_path / "run.jsonl"
-    run.run_cell(head(), out, PROMPTS[:1], b_sampler(FakeModel([CLEAN])), seed=0)
+    runcell.run_cell(head(), out, PROMPTS[:1], b_sampler(FakeModel([CLEAN])), seed=0)
     with out.open("a") as f:
         f.write('{"kind": "sam')  # a stop mid-write
-    assert run.run_cell(head(), out, PROMPTS, b_sampler(FakeModel([CLEAN])), seed=0) == 1
+    assert runcell.run_cell(head(), out, PROMPTS, b_sampler(FakeModel([CLEAN])), seed=0) == 1
     assert len(records.read_run(out)[1]) == 2
     with pytest.raises(FileRefused, match="another run"):
-        run.run_cell(head(arm="B1"), out, PROMPTS, b_sampler(FakeModel([]), "B1"), seed=0)
+        runcell.run_cell(head(arm="B1"), out, PROMPTS, b_sampler(FakeModel([]), "B1"), seed=0)
 
 
 @pytest.mark.parametrize(
@@ -79,18 +81,23 @@ def test_a_stopped_run_resumes_and_a_file_of_another_run_is_refused(tmp_path: Pa
         (1, lambda r: r["attempts"][0].update(prompt_tokens="9"), "token counts"),
         (1, lambda r: r["attempts"][0].update(wall_s="fast"), "wall_s"),
         (1, lambda r: r.update(scored=True), "scored"),
+        (1, lambda r: r.update(scored=0.5), "scored"),  # XD5, RC4
         (1, lambda r: r["key"].update(seed={}), "whole-number seed"),
         (1, lambda r: r["prompt"].update(seen="yes"), "stratum, family and seen"),
     ],
 )
 def test_the_run_reader_refuses_what_isnt_its_format(tmp_path: Path, line: int, edit: Any, match: str) -> None:
     out = tmp_path / "run.jsonl"
-    run.run_cell(head(), out, PROMPTS, b_sampler(FakeModel([CLEAN, CLEAN])), seed=0)
+    runcell.run_cell(head(), out, PROMPTS, b_sampler(FakeModel([CLEAN, CLEAN])), seed=0)
     rows = [json.loads(x) for x in out.read_text().splitlines()]
     edit(rows[line])
     out.write_text("".join(json.dumps(r) + "\n" for r in rows))
     with pytest.raises(FileRefused, match=match):
         records.read_run(out)
+
+
+R0_GOOD = json.dumps({"intent": "x", "name": "crate", "primitives": [
+    {"kind": "box", "min_cm": [0, 0, 0], "max_cm": [40, 40, 50], "material": "wood"}]})  # fmt: skip
 
 
 class FakeServer:
@@ -110,13 +117,24 @@ def test_the_a3_rerun_is_stage_1s_protocol_exactly_and_keyed_stage1_a3(tmp_path:
         {"kind": "box", "min_cm": [0, 0, 0], "max_cm": [40, 40, 50], "material": "wood"}]})  # fmt: skip
     server = FakeServer([heavy_r0, good_r0])
     out = tmp_path / "a3.jsonl"
-    run.run_cell(head("A3"), out, PROMPTS[:1], run.a3_sampler(server, ARMS_YAML, 0), seed=0)  # type: ignore[arg-type]
+    runcell.run_cell(head("A3"), out, PROMPTS[:1], runcell.a3_sampler(server, ARMS_YAML, 0), seed=0)  # type: ignore[arg-type]
     _, samples = records.read_run(out)
     assert samples[0]["key"]["pack"] == A3_PACK
     attempts = samples[0]["attempts"]
     assert attempts[0]["fed_back"] == "The world refused that object: over_budget. Reply with a corrected object."
     assert server.model.bodies[0] == generate.request_body(ARMS_YAML, "A3", server.model.bodies[0]["messages"], 0)
     assert samples[0]["scored"] == 1
+
+
+def test_the_a3_reruns_header_records_stage_1s_retries_not_the_loops() -> None:
+    # XD5, WB10: the A3 rerun retries as arms.yaml's A3 does; equal today, so the test makes them differ.
+    a3_yaml = {**ARMS_YAML, "arms": {**ARMS_YAML["arms"], "A3": {**ARMS_YAML["arms"]["A3"], "retries": 2}}}
+    assert INST.retries != 2
+    h = runcell.header({}, run={}, pack=None, arm="A3", model={}, runtime="r", machine="m", prompt_source={},
+                       schema=None, inst=INST, arms_yaml=a3_yaml)  # fmt: skip
+    assert h["decoding"]["retries"] == 2
+    assert runcell.header({}, run={}, pack=pack(), arm="B2", model={}, runtime="r", machine="m", prompt_source={},
+                          schema=None, inst=INST, arms_yaml=a3_yaml)["decoding"]["retries"] == INST.retries  # fmt: skip
 
 
 # --- the freeze, and nothing running before it ------------------------------------------------------------------
@@ -201,6 +219,29 @@ def test_this_tree_is_not_frozen_so_every_run_refuses_before_any_request(capsys:
             "--pack", "p", "--iteration", "1"]  # fmt: skip
     assert run.main(argv) == 2
     assert "isn't frozen yet" in capsys.readouterr().err
+
+
+def test_a_run_writes_one_file_per_arm_over_the_prompts_its_kind_samples(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # X9: run._run past provenance, its tree and server stood in; the header names the run, and runcell chose the
+    # prompts (iteration 1's slice; the whole dev pool for the A3 rerun).
+    monkeypatch.setattr(run, "provenance", lambda: PROV)
+    monkeypatch.setattr(generate, "check_weights", lambda w, m: w)
+    monkeypatch.setattr(serve, "local", lambda *a: (FakeModel([CLEAN] * 40), "b10621"))
+    monkeypatch.setattr(generate, "Server", lambda e: FakeServer([R0_GOOD] * 150))
+    common = ["--endpoint", "e", "--model", "S", "--weights-sha256", "w", "--out-dir", str(tmp_path)]
+    assert run.main(["b-arms", *common, "--pack", str(PACK_PATH), "--iteration", "1", "--arms", "B1", "B2"]) == 0
+    slice_1 = prompts.slice_ids(1, INST)
+    for arm in ("B1", "B2"):
+        h, samples = records.read_run(tmp_path / f"p01-tuning-k01-S-{arm}.jsonl")
+        assert (h["run"], h["arm"], h["prompts"]["ids"]) == ({"what": "b-arms", "split": "tuning", "iteration": 1},
+                                                             arm, slice_1)  # fmt: skip
+        assert [s["key"]["prompt_id"] for s in samples] == slice_1
+    assert run.main(["a3-rerun", *common]) == 0
+    h, samples = records.read_run(tmp_path / "a3-dev-S-A3.jsonl")
+    assert h["run"] == {"what": "a3-rerun", "split": "dev", "iteration": None}
+    assert len(samples) == len(prompts.tuning_pool()) == len(h["prompts"]["ids"])
 
 
 def test_c2_refuses_until_the_owner_names_its_provider_model_and_cap(capsys: pytest.CaptureFixture[str]) -> None:
@@ -289,3 +330,15 @@ def test_a_test_file_of_another_version_is_refused(tmp_path: Path) -> None:
 def test_protocol_reads_the_dev_pool_it_always_did() -> None:
     assert len(prompts.tuning_pool()) == 150
     assert protocol.load_prompts("dev") == prompts.tuning_pool()
+
+
+def test_a_stage_1_name_resolving_elsewhere_refuses_the_import(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # A7: an installed module named like one of stage 1's is never used in its place.
+    specgen1b.check_stage1()
+    elsewhere = importlib.util.spec_from_file_location("protocol", tmp_path / "protocol.py")
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: elsewhere)
+    with pytest.raises(ImportError, match="not stage 1's"):
+        specgen1b.check_stage1(("protocol",))
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
+    with pytest.raises(ImportError, match="resolves to None"):
+        specgen1b.check_stage1(("score",))

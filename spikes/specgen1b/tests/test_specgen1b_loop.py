@@ -215,7 +215,7 @@ def test_step_4_and_plan_form_feedback_never_carries_model_text(marker: str, whe
 def test_each_sentence_names_exactly_its_indices(code: str, cause: str | None) -> None:
     s = feedback.load_sentences()
     names = sorted(feedback.SLOTS[(code, cause)])
-    step = RULES if cause is None else (CONVERT if code in ("out_of_range", "bad_shape") else PLAN)
+    step = RULES if cause is None else (CONVERT if code in ("out_of_range", "bad_shape", "plan_form") else PLAN)
     values = {n: 1000 + 111 * k for k, n in enumerate(names)}  # distinct, and in no sentence's own words
     text = feedback.sentence(Fault(step, code, cause, tuple(values.items())), s)
     assert text.startswith(f"{code}: ")
@@ -262,6 +262,7 @@ def test_the_sentences_numbers_are_their_owners_values() -> None:
     s = feedback.load_sentences()
     budget = Budget()
     assert f"{INST.reach_cm} cm" in s.fixed[("out_of_range", "reach")]
+    assert f"0 to {INST.reach_cm} cm" in s.fixed[("out_of_range", "domain")]  # WD7
     over = s.place_codes["over_budget"]
     for number in (
         f"{budget.max_mass_kg:g} kg",
@@ -366,12 +367,14 @@ def test_a_pack_outside_its_contract_is_refused(tmp_path: Path, edit: object) ->
 @pytest.mark.parametrize(
     "edit",
     [
-        lambda d: (
-            d["instructions"]["common"].update()
-            if False
-            else d["instructions"].update(
-                common=d["instructions"]["common"].replace("may touch, but never overlap", "may touch or overlap")
-            )
+        lambda d: d["instructions"].update(
+            common=d["instructions"]["common"].replace("may touch, but never overlap", "may touch or overlap")
+        ),
+        # XD7: the positive sentence kept, the forbidden one added, so only _OVERLAP_ALLOWED can refuse it
+        lambda d: d["instructions"].update(common=d["instructions"]["common"] + "\nThin parts may overlap.\n"),
+        # A2: H1's delta must name the instrument's list, not a copy of it
+        lambda d: d["instructions"]["deltas"]["H1"].update(
+            reply=d["instructions"]["deltas"]["H1"]["reply"].replace("$functions", "chair, leg")
         ),
         lambda d: d["examples"][0]["r1"]["primitives"][0].update(max_cm=[40, 40, 35]),  # not r0's object any more
         lambda d: d["examples"][2]["r1_h3"]["primitives"][1].update(radius_cm=31),

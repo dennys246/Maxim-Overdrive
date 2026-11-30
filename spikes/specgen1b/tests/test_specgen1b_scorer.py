@@ -12,16 +12,30 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import generate
 import numpy as np
 import pytest
 import score
-from _support import ARMS_YAML, CLEAN, HEAVY, INST, NOW, OVERLAP, PROV, FakeModel, head, pack
-from specgen1b import HERE, freeze, labels, labelsets, outcomes, prompts, provenance, run, runset, scorer, stats
+from _support import ARMS_YAML, CLEAN, HEAVY, INST, NOW, OVERLAP, PROV, TEST_IDS, FakeModel, head, pack
+from specgen1b import (
+    HERE,
+    freeze,
+    labels,
+    labelsets,
+    loop,
+    outcomes,
+    prompts,
+    provenance,
+    runcell,
+    runset,
+    scorer,
+    stats,
+)
 from specgen1b.arms import ARMS, B_ARMS, HOSTED
 from specgen1b.instrument import read_instrument
 from specgen1b.labels import Label
 from specgen1b.outcomes import Outcome
-from specgen1b.records import SampleKey, read_run
+from specgen1b.records import SampleKey, read_run, sample_record
 from specgen1b.strict import FileRefused
 
 POOL = {p["id"]: p for p in prompts.tuning_pool()}
@@ -35,7 +49,7 @@ R0_HEAVY = json.dumps({"intent": "x", "name": "block", "primitives": [
 
 def mk(model: str, arm: str, pid: str, *, m1: bool = True, deg: bool = False, step5: int = 0) -> Outcome:
     pk = "stage1-a3" if arm == "A3" else "p" * 64
-    return Outcome(SampleKey(pk, model, arm, pid, 0), ("b-arms", "test", None), "furniture", None, None, "accepted",
+    return Outcome(SampleKey(pk, model, arm, pid, 0), "furniture", None, None, "accepted",
                    None, m1, deg, (), step5, 1, True, 1, False, 10, 1.0)  # fmt: skip
 
 
@@ -43,15 +57,16 @@ def lab(o: Outcome, value: str = "yes", *, weight: float = 1.0, drawn_as: str = 
     return Label(label_set, o.key, value, (), drawn_as, weight)
 
 
-def _run(tmp_path: Path, arm: str, replies: list[str], ids: list[str], **h: Any) -> Path:
+def _run(tmp_path: Path, arm: str, replies: list[str | generate.Reply], ids: list[str], **h: Any) -> Path:
     out = tmp_path / f"{h.get('model', 'S')}-{arm}-{h.get('run_set', ('', '', 1))[2]}.jsonl"
-    sampler = run.b_arm_sampler(FakeModel(replies), pack(), ARMS[arm], INST, ARMS_YAML)
-    run.run_cell(head(arm, **h), out, [POOL[i] for i in ids], sampler, seed=0)
+    sampler = runcell.b_arm_sampler(FakeModel(replies), pack(), ARMS[arm], INST, ARMS_YAML)
+    h.setdefault("run_set", ("b-arms", "tuning", 2))  # SLICE's iteration
+    runcell.run_cell(head(arm, **h), out, [POOL[i] for i in ids], sampler, seed=0)
     return out
 
 
 def load(paths: list[Path], *, rescore: bool = False) -> tuple[list[Outcome], runset.Context]:
-    return runset.load(paths, POOL, INST, PROV["frozen"], NOW, rescore=rescore)
+    return runset.load(paths, POOL, INST, PROV["frozen"], NOW, rescore=rescore, test_ids=TEST_IDS)
 
 
 # --- re-derivation ------------------------------------------------------------------------------------------------
@@ -114,6 +129,30 @@ def test_the_a3_rerun_is_scored_by_stage_1s_protocol_and_meets_step_5_for_c1() -
     assert o.s2_codes == ("over_budget",)  # WB9: the A3 rerun's S2 counts steps 2 to 4 too, as the B arms' does
 
 
+def test_an_overflowed_attempt_is_re_derived_as_truncated(tmp_path: Path) -> None:
+    # X8, O5: the server reports an overflow as an empty reply with no finish; re-derived, it is truncated, as the loop
+    # judged it, not a parse failure.
+    overflow = generate.Reply("", None, 0, None, None, context_overflow=True)
+    ((o,), _) = load([_run(tmp_path, "B2", [overflow], SLICE[:1])])
+    assert (o.klass, o.scored_disagrees) == ("truncated", False)
+
+
+def test_c2_is_re_derived_without_the_grammar_it_ran_without(tmp_path: Path) -> None:
+    # X16, O6: C2 ran with no grammar (its schema digest null), so prose around its JSON parses; constrained, it
+    # wouldn't.
+    attempts = loop.run_sample(FakeModel(["Sure. " + CLEAN]), pack=pack(), arm=ARMS["C2"], prompt_text="x", seed=0,
+                               inst=INST, arms_yaml=ARMS_YAML, constrained=False)  # fmt: skip
+    pid = TEST_IDS[0]
+    out = tmp_path / "c2.jsonl"
+    rows = [
+        head("C2", run_set=("c2", "test", None), schema_digest=None),
+        sample_record(SampleKey(pack().sha256, "S", "C2", pid, 0), POOL[pid], attempts, loop.scored(attempts)),
+    ]
+    out.write_text("".join(json.dumps(r) + "\n" for r in rows))  # fmt: skip
+    ((o,), _) = load([out])
+    assert (o.m1_pass, o.attempts, o.scored_disagrees) == (True, 1, False)
+
+
 def test_s2_counts_steps_2_to_5_and_never_a_parse_failure(tmp_path: Path) -> None:
     # WB9: brief §5's S2 is steps 2 to 5; a B arm whose every attempt fails to parse adds nothing to it.
     out = _run(tmp_path, "B1", ["{not json"] * 4, SLICE[:1])
@@ -122,8 +161,8 @@ def test_s2_counts_steps_2_to_5_and_never_a_parse_failure(tmp_path: Path) -> Non
 
 
 def test_a_degenerate_m1_pass_is_no_candidate(tmp_path: Path) -> None:
-    single = next(p for p in POOL.values() if p["stratum"] == "furniture" and not p.get("single_ok"))
-    out = _run(tmp_path, "B0", [R0_CRATE], [single["id"]])
+    single = next(pid for pid in TEST_IDS if POOL[pid]["stratum"] == "furniture" and not POOL[pid].get("single_ok"))
+    out = _run(tmp_path, "B0", [R0_CRATE], [single], run_set=TEST_RUN)
     ((o,), _) = load([out])
     assert (o.m1_pass, o.degenerate, o.c0_candidate) == (True, True, False)
 
@@ -134,14 +173,14 @@ def test_a_degenerate_m1_pass_is_no_candidate(tmp_path: Path) -> None:
 def test_cell_metrics_report_m1_s1_s2_s3_and_the_candidates(tmp_path: Path) -> None:
     out = _run(tmp_path, "B1", [OVERLAP, CLEAN, HEAVY, HEAVY, HEAVY, HEAVY], SLICE[:3])
     outs, ctx = load([out])
-    assert (ctx.split, ctx.iteration, ctx.moved) == ("tuning", 1, ())
+    assert (ctx.split, ctx.iteration, ctx.moved) == ("tuning", 2, ())
     m = scorer.cell_metrics(("S", "B1"), outs, INST)
     assert m["m1"]["rate"] == pytest.approx(2 / 3)
     assert m["s1_rules_pass"]["rate"] == pytest.approx(1 / 2)  # B1 kept the overlap: no H2
     assert m["s2_fault_mix"] == {"over_budget": 1, "parts_overlap": 1}
     assert m["c1_candidate"]["rate"] == pytest.approx(1 / 3)
     with pytest.raises(FileRefused, match="other frozen files"):
-        runset.load([out], POOL, INST, {"stage1": {}, "stage1b": {}}, NOW, rescore=False)
+        runset.load([out], POOL, INST, {"stage1": {}, "stage1b": {}}, NOW, rescore=False, test_ids=None)
     with pytest.raises(FileRefused, match="two run files"):
         load([out, out])
 
@@ -156,15 +195,15 @@ class _Server:
 
 def test_a_run_set_is_one_split_one_iteration_and_one_pack_per_cell(tmp_path: Path) -> None:
     k1 = _run(tmp_path, "B0", [R0_CRATE], SLICE[:1])
-    k3 = _run(tmp_path, "B1", [CLEAN], SLICE[:1], run_set=("b-arms", "tuning", 3))
+    k3 = _run(tmp_path, "B1", [CLEAN], prompts.slice_ids(3, INST)[:1], run_set=("b-arms", "tuning", 3))
     with pytest.raises(FileRefused, match="more than one split or iteration"):
         load([k1, k3])
     test = _run(tmp_path, "B1", [CLEAN], SLICE[:1], run_set=("b-arms", "test", None))
     with pytest.raises(FileRefused, match="more than one split or iteration"):
         load([k1, test])
     a3_test = tmp_path / "a3.jsonl"
-    run.run_cell(head("A3", run_set=("a3-rerun", "test", None)), a3_test, [POOL[SLICE[0]]],
-                 run.a3_sampler(_Server([R0_CRATE]), ARMS_YAML, 0), seed=0)  # type: ignore[arg-type]  # fmt: skip
+    runcell.run_cell(head("A3", run_set=("a3-rerun", "test", None)), a3_test, [POOL[SLICE[0]]],
+                 runcell.a3_sampler(_Server([R0_CRATE]), ARMS_YAML, 0), seed=0)  # type: ignore[arg-type]  # fmt: skip
     with pytest.raises(FileRefused, match="reads the A3 rerun of dev"):
         load([k1, a3_test])
     assert load([test, a3_test])[1].split == "test"
@@ -175,9 +214,85 @@ def test_a_run_set_is_one_split_one_iteration_and_one_pack_per_cell(tmp_path: Pa
         load([k1, twin])
 
 
+def test_a_run_set_reads_one_pack_across_its_b_arms_and_c2(tmp_path: Path) -> None:
+    # WB1, DD2: one pack per iteration, not per (model, arm).
+    b0 = _run(tmp_path, "B0", [R0_CRATE], SLICE[:1])
+    b1 = _run(tmp_path, "B1", [CLEAN], SLICE[:1], pack={"number": 2, "sha256": "9" * 64, "key": "9" * 64})
+    with pytest.raises(FileRefused, match="more than one pack"):
+        load([b0, b1])
+
+
+def test_a_run_is_held_to_the_prompts_its_kind_samples(tmp_path: Path) -> None:
+    # AD1, WD5: the header's ids are the frozen choice's, and every sample is of one of them.
+    shuffled = {"source": "slice", "sha256": "x", "ids": SLICE[::-1]}
+    with pytest.raises(FileRefused, match="header's prompts"):
+        load([_run(tmp_path, "B0", [R0_CRATE], SLICE[:1], prompts=shuffled)])
+    off = next(p for p in prompts.slice_ids(1, INST) if p not in SLICE)
+    with pytest.raises(FileRefused, match="doesn't sample"):
+        load([_run(tmp_path, "B1", [CLEAN], [off])])
+    test = _run(tmp_path, "B2", [CLEAN], TEST_IDS[:1], run_set=TEST_RUN)
+    with pytest.raises(FileRefused, match="sealed test prompts"):
+        runset.load([test], POOL, INST, PROV["frozen"], NOW, rescore=False, test_ids=None)
+    assert load([test])[1].split == "test"
+
+
+@pytest.mark.parametrize(
+    ("arm", "run_set", "over"),
+    [
+        ("B2", ("a3-rerun", "dev", None), {}),  # TD3: a B arm relabelled as the A3 rerun
+        ("B2", ("c2", "test", None), {}),
+        ("A3", ("b-arms", "tuning", 2), {}),
+        ("B2", ("b-arms", "tuning", 2), {"pack": {"number": None, "sha256": None, "key": "stage1-a3"}}),
+    ],
+)
+def test_a_runs_kind_matches_its_arm_and_pack(
+    tmp_path: Path, arm: str, run_set: tuple[str, str, int | None], over: dict[str, Any]
+) -> None:
+    out = tmp_path / "r.jsonl"
+    rows = [head(arm, run_set=run_set, **over)]
+    out.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(FileRefused, match="run can't be arm"):
+        load([out])
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("spike_tree", "x"),  # TD2: a crash in provenance.drift before the fold
+        ("spike_tree", {"stage1": 1, "stage1b": "3"}),
+        ("src_tree", None),
+        ("lockfile", ["py3.12.txt"]),
+        ("data_sha256", {"materials/core.yaml": 5}),
+        ("prompts", {"ids": "f01"}),
+        ("prompts", []),
+    ],
+)
+def test_a_header_types_what_scoring_compares(tmp_path: Path, field: str, value: Any) -> None:
+    out = tmp_path / "r.jsonl"
+    out.write_text(json.dumps(head("B0", run_set=("b-arms", "tuning", 2), **{field: value})) + "\n")
+    with pytest.raises(FileRefused, match="must be typed"):
+        load([out])
+
+
+def test_the_a3_reruns_alone_are_one_split(tmp_path: Path) -> None:
+    # XD3, RS3: a dev and a test A3 rerun scored together would merge into one cell.
+    dev = tmp_path / "a3-dev.jsonl"
+    dev.write_text(json.dumps(head("A3")) + "\n")
+    test = tmp_path / "a3-test.jsonl"
+    test.write_text(json.dumps(head("A3", run_set=("a3-rerun", "test", None))) + "\n")
+    with pytest.raises(FileRefused, match="A3 reruns are of"):
+        load([dev, test])
+    assert load([dev])[1] == runset.Context("dev", None, ())
+
+
 @pytest.mark.parametrize(
     "field",
-    [("src_tree", "9" * 40), ("data_sha256", {}), ("lockfile", {}), ("spike_tree", {"stage1": "x", "stage1b": "3"})],
+    [
+        ("src_tree", "9" * 40),
+        ("data_sha256", {}),
+        ("lockfile", {"name": "py3.12.txt", "sha256": "9"}),
+        ("spike_tree", {"stage1": "x", "stage1b": "3"}),
+    ],
 )
 def test_a_run_made_on_another_tree_is_refused_unless_rescored_on_purpose(
     tmp_path: Path, field: tuple[str, Any]
@@ -211,37 +326,48 @@ def test_c1_needs_every_candidate_labelled_at_the_final_test() -> None:
 
 def _cell(arm: str, n: int, *, c1: int, faulty: int) -> list[Outcome]:
     """n samples: c1 C1 candidates, then faulty C0 candidates with a step 5 fault, the rest failing M1."""
-    out = [mk("R", arm, f"p{i:03d}") for i in range(c1)]
-    out += [mk("R", arm, f"p{i:03d}", step5=1) for i in range(c1, c1 + faulty)]
-    return out + [mk("R", arm, f"p{i:03d}", m1=False) for i in range(c1 + faulty, n)]
+    out = [mk("R", arm, SLICE[i]) for i in range(c1)]
+    out += [mk("R", arm, SLICE[i], step5=1) for i in range(c1, c1 + faulty)]
+    return out + [mk("R", arm, SLICE[i], m1=False) for i in range(c1 + faulty, n)]
+
+
+def _labelled(outs: list[Outcome], lab: dict[SampleKey, Label], label_set: str = "k02") -> dict[str, Any]:
+    return scorer.labelled(outs, lab, INST, label_set=label_set, drawn=set(lab))
 
 
 def test_an_iterations_four_labels_stand_for_their_whole_cell() -> None:
     # X1: 4 of a cell's 14 C1 candidates drawn, all yes: each stands for 14/4 candidates, so C1 is 14/20, not 4/20.
     cell = _cell("B1", 20, c1=14, faulty=3)
     drawn = {o.key: lab(o, weight=14 / 4, label_set="k02") for o in cell[:4]}
-    got = scorer.labelled(cell, drawn, INST)["R/B1"]
+    got = _labelled(cell, drawn)["R/B1"]
     assert got["c1"]["rate"] == pytest.approx(14 / 20)
     assert got["c0"] == {"rate": None, "why": "the draw covers only C1 candidates"}  # WB2: C0 isn't estimable here
 
 
 def test_the_a3_reruns_c0_and_the_final_tests_c0_count_every_candidate_once_in_expectation() -> None:
-    a3 = [mk("R", "A3", f"p{i:03d}") for i in range(10)] + [mk("R", "A3", f"q{i:03d}", m1=False) for i in range(10)]
+    a3 = [mk("R", "A3", p) for p in SLICE[:10]] + [mk("R", "A3", p, m1=False) for p in SLICE[10:]]
+    off_slice = [mk("R", "A3", p, m1=False) for p in POOL if p not in SLICE]  # XD1: the rerun runs the whole dev pool
     drawn = {o.key: lab(o, weight=10 / 4, drawn_as="c0", label_set="k02") for o in a3[:4]}
-    assert scorer.labelled(a3, drawn, INST)["R/A3"]["c0"]["rate"] == pytest.approx(10 / 20)
+    got = _labelled(a3 + off_slice, drawn)["R/A3"]
+    assert (got["samples"], got["c0"]["rate"]) == (20, pytest.approx(10 / 20))
     b2 = _cell("B2", 20, c1=8, faulty=8)
     final = {o.key: lab(o) for o in b2[:8]}
     final |= {o.key: lab(o, weight=4.0, drawn_as="fault_sample") for o in b2[8:10]}  # two of the eight drawn, weight 4
-    got = scorer.labelled(b2, final, INST)["R/B2"]
+    got = _labelled(b2, final, "test")["R/B2"]
     assert (got["c1"]["rate"], got["c0"]["rate"]) == (pytest.approx(8 / 20), pytest.approx(16 / 20))
 
 
 def test_a_cell_with_no_labels_or_only_c1_draws_reports_none_with_its_reason() -> None:
     c2 = [mk("R", "C2", f"p{i:03d}") for i in range(4)] + [mk("R", "C2", "q", step5=1)]
-    got = scorer.labelled(c2, {o.key: lab(o) for o in c2[:4]}, INST)["R/C2"]
+    got = _labelled(c2, {o.key: lab(o) for o in c2[:4]}, "test")["R/C2"]
     assert got["c0"]["rate"] is None  # C2's step 5 faults are never drawn (plan §5)
     s_cut = [mk("S", "B1", "p")]
-    assert scorer.labelled(s_cut, {}, INST)["S/B1"]["c1"] == {"rate": None, "why": "not labelled in this set"}
+    assert _labelled(s_cut, {}, "test")["S/B1"]["c1"] == {"rate": None, "why": "not drawn in this set"}
+    # WD1: a drawn item left unlabelled leaves the others' weights standing for it: no estimate.
+    b1 = _cell("B1", 20, c1=8, faulty=0)
+    some = {o.key: lab(o, weight=2.0) for o in b1[:3]}
+    got = scorer.labelled(b1, some, INST, label_set="test", drawn={o.key for o in b1[:4]})["R/B1"]
+    assert got["c1"] == {"rate": None, "why": "1 of 4 drawn items unlabelled"}
 
 
 def _arms(rates: dict[str, float], n: int = 60) -> tuple[list[Outcome], dict[SampleKey, Label]]:
@@ -387,6 +513,14 @@ def test_a_key_with_an_id_twice_or_an_unregistered_cut_is_refused(tmp_path: Path
         with pytest.raises(FileRefused, match="only pre-registered cut"):
             labels.read_key(_label_files(tmp_path, [], key_set=set_name, cut=cut)[0])
     assert labels.read_key(_label_files(tmp_path, [], key_set="test", cut=["S"])[0])[1] == ("S",)
+    key, labels_path = _label_files(tmp_path, [])  # XD5, LB7: a key states its cut; a labels file never does
+    key.write_text("\n".join([json.dumps(labels.header(labels.KEY, "k02")), json.dumps(KEY_ROW)]) + "\n")
+    with pytest.raises(FileRefused, match=r"missing keys \['cut'\]"):
+        labels.read_key(key)
+    key, labels_path = _label_files(tmp_path, [])
+    labels_path.write_text(json.dumps(labels.header(labels.LABELS, "k02", cut=[])) + "\n")
+    with pytest.raises(FileRefused, match=r"unknown keys \['cut'\]"):
+        labels.read_labels(key, labels_path, INST)
 
 
 def test_labels_of_another_set_version_or_name_are_refused(tmp_path: Path) -> None:
@@ -420,9 +554,10 @@ def test_an_iterations_set_is_four_c1_candidates_per_b_cell_and_four_c0_of_the_a
     assert {it.weight for it in items if it.outcome.key.arm != "A3"} == {10 / 4}  # 10 C1 candidates per B cell
     assert {it.weight for it in items if it.outcome.key.arm == "A3"} == {20 / 4}
     assert labelsets.iteration_items(outs, 2, SLICE, INST)[0] == items
-    assert labelsets.iteration_items([mk("S", "B0", SLICE[0])], 4, SLICE, INST)[1] == {"S/B0": 3}
+    every = {f"{m}/{a}": 4 for m in labelsets.MODELS for a in labelsets.CELL_ARMS}  # DD4: an absent cell is short
+    assert labelsets.iteration_items([mk("S", "B0", SLICE[0])], 4, SLICE, INST)[1] == {**every, "S/B0": 3}
     off = [mk("S", "B0", f"x{i:03d}") for i in range(6)]
-    assert labelsets.iteration_items(off, 4, SLICE, INST) == ([], {})
+    assert labelsets.iteration_items(off, 4, SLICE, INST) == ([], every)
     with pytest.raises(ValueError, match="even"):
         labelsets.iteration_items(outs, 3, SLICE, INST)
 
@@ -513,26 +648,46 @@ def _all_yes(set_dir: Path, set_name: str) -> list[str]:
 def test_the_cli_draws_an_iteration_set_and_scores_its_labels(tmp_path: Path, cli: Any, capsys: Any) -> None:
     runs = [str(_run(tmp_path, a, [R0_CRATE if a == "B0" else CLEAN] * 20, SLICE, run_set=("b-arms", "tuning", 2)))
             for a in B_ARMS]  # fmt: skip
+    a3 = tmp_path / "a3-dev.jsonl"  # XD1: the dev A3 rerun, on the whole dev pool, beside the slice's B arms
+    server: Any = _Server([R0_CRATE] * len(POOL))  # stands for stage 1's generate.Server
+    runcell.run_cell(head("A3"), a3, list(POOL.values()), runcell.a3_sampler(server, ARMS_YAML, 0), seed=0)
+    runs.append(str(a3))
     set_dir = tmp_path / "k02"
     assert cli(tmp_path, "--runs", *runs, "--labels-dir", str(set_dir), "--draw", "iteration:2")[0] == 0
     outs, _ = load([Path(r) for r in runs])
     per_cell = [min(4, sum(o.c1_candidate for o in outs if o.key.arm == a)) for a in B_ARMS]
-    assert len(labels.read_key(set_dir / "key" / "key.jsonl")[2]) == sum(per_cell) >= 12
+    a3_slice = [o for o in outs if o.key.arm == "A3" and o.key.prompt_id in SLICE]
+    per_cell.append(min(4, sum(o.c0_candidate for o in a3_slice)))
+    assert len(labels.read_key(set_dir / "key" / "key.jsonl")[2]) == sum(per_cell) >= 16
     labels_args = _all_yes(set_dir, "k02")
     code, result = cli(tmp_path, "--runs", *runs, *labels_args)
     assert code == 0
     assert result["run_set"] == {"split": "tuning", "iteration": 2, "rescored_on_a_moved_tree": []}
     b1 = sum(o.c1_candidate for o in outs if o.key.arm == "B1")  # all yes: each drawn label stands for b1/4 of them
     assert result["labelled"]["S/B1"]["c1"]["rate"] == pytest.approx(b1 / len(SLICE))
+    a3_c0 = result["labelled"]["S/A3"]  # all yes: C0 is the slice's C0 candidate rate, over the slice's 20 samples
+    assert (a3_c0["samples"], a3_c0["c0"]["rate"]) == (20, pytest.approx(sum(o.c0_candidate for o in a3_slice) / 20))
     assert cli(tmp_path, "--runs", *runs, "--labels-dir", str(set_dir), "--draw", "iteration:2")[0] == 2  # no overwrite
     assert "exists" in capsys.readouterr().err
     assert cli(tmp_path, "--runs", *runs, "--labels-dir", str(tmp_path / "k04"), "--draw", "iteration:4")[0] == 2
     assert "its own runs" in capsys.readouterr().err
+    assert cli(tmp_path, "--runs", *runs, "--labels-dir", str(tmp_path / "t"), "--draw", "test")[0] == 2  # XD3, SD2
+    assert "final test's runs" in capsys.readouterr().err
+    k04 = tmp_path / "k04-copy"  # WD2: another iteration's labels never score this one's runs
+    (k04 / "key").mkdir(parents=True)
+    for name in ("key/key.jsonl", "labels.jsonl"):
+        lines = (set_dir / name).read_text().splitlines()
+        (k04 / name).write_text("\n".join([lines[0].replace('"k02"', '"k04"'), *lines[1:]]) + "\n")
+    assert cli(tmp_path, "--runs", *runs, "--labels-dir", str(k04), "--labels", str(k04 / "labels.jsonl"))[0] == 2
+    assert "isn't this tuning run set's" in capsys.readouterr().err
     assert cli(tmp_path, "--runs", *runs, *labels_args, "--decide")[0] == 2
     assert "final test" in capsys.readouterr().err
 
 
-def test_the_cli_decides_on_the_final_test_with_the_cut_its_key_records(tmp_path: Path, cli: Any, capsys: Any) -> None:
+def test_the_cli_decides_on_the_final_test_with_the_cut_its_key_records(
+    tmp_path: Path, cli: Any, capsys: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(scorer, "prompt_meta", lambda *a: (POOL, TEST_IDS))  # the sealed file, stood in by dev ids
     runs = [
         str(_run(tmp_path, a, [R0_CRATE if a == "B0" else CLEAN] * 4, SLICE[:4], model=m, run_set=TEST_RUN))
         for m in ("S", "R") for a in B_ARMS
@@ -551,6 +706,48 @@ def test_the_cli_decides_on_the_final_test_with_the_cut_its_key_records(tmp_path
     with pytest.raises(SystemExit):
         scorer.parse_args(["--runs", "x", "--out", "y", "--labels-dir", "d", "--draw", "iteration:2", "--cut-s"])
     capsys.readouterr()
+
+
+class _Children:
+    """``scorer.check``'s two children, stood in: each argv recorded, its output written, its exit code scripted."""
+
+    def __init__(self, codes: list[int]) -> None:
+        self.codes, self.argvs = codes, []  # type: list[int], list[list[str]]
+
+    def __call__(self, argv: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        self.argvs.append(argv)
+        Path(argv[argv.index("--out") + 1]).write_text("{}")
+        return subprocess.CompletedProcess(argv, self.codes.pop(0), "", "the child's refusal")
+
+
+def test_check_hands_its_children_every_flag_and_absolute_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    # XD2: --check scores what was asked, from spikes/, so relative paths and the flags must survive the hop.
+    monkeypatch.chdir(tmp_path)
+    children = _Children([0, 0])
+    monkeypatch.setattr(subprocess, "run", children)
+    argv = ["--runs", "r.jsonl", "--out", "o.json", "--labels-dir", "k02", "--labels", "k02/l.jsonl",
+            "--test-prompts", "t.yaml", "--rescore-on-this-tree", "--check"]  # fmt: skip
+    assert scorer.main(argv) == 0
+    assert "PASS" in capsys.readouterr().out
+    for got in children.argvs:
+        rest = got[got.index("specgen1b.scorer") + 1 :]
+        assert rest[rest.index("--runs") + 1] == str(tmp_path / "r.jsonl")
+        for flag, rel in (("--labels-dir", "k02"), ("--labels", "k02/l.jsonl"), ("--test-prompts", "t.yaml")):
+            assert rest[rest.index(flag) + 1] == str(tmp_path / rel)
+        assert "--rescore-on-this-tree" in rest
+        assert "--check" not in rest
+        assert rest[rest.index("--out") + 1] != "o.json"
+
+
+def test_check_reports_a_child_that_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(subprocess, "run", _Children([0, 3]))
+    assert scorer.main(["--runs", "r.jsonl", "--out", "o.json", "--check"]) == 2
+    out = capsys.readouterr().out
+    assert "refused: the scoring under PYTHONHASHSEED=2 failed" in out
+    assert "the child's refusal" in out
 
 
 # --- the whole scorer, frozen, in two processes (DB4) --------------------------------------------------------------
@@ -575,19 +772,21 @@ def test_the_scorer_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) 
     prov = provenance.provenance(root / "specgen1b")
     mix = {
         "B0": [R0_CRATE, R0_HEAVY],
-        "B1": [CLEAN, OVERLAP, HEAVY],
+        "B1": [OVERLAP, HEAVY, HEAVY, HEAVY, HEAVY, CLEAN],
         "B2": [OVERLAP, CLEAN],
         "B3": [HEAVY],
-    }  # B3 fails every attempt: S2 holds over_budget beside B1's overlaps
+    }  # DD1: B1's cell holds parts_overlap and over_budget, so an order bug within one cell's S2 has two to reorder
     runs = []
     for m in ("S", "R"):
         for a in B_ARMS:
-            h = run.header(prov, run={"what": "b-arms", "split": "tuning", "iteration": 2}, pack=pack(), arm=a,
-                           model={"id": m}, runtime="b", machine="t", prompt_source={}, schema=pack().schema(ARMS[a]),
+            h = runcell.header(prov, run={"what": "b-arms", "split": "tuning", "iteration": 2}, pack=pack(), arm=a,
+                           model={"id": m}, runtime="b", machine="t", prompt_source={"ids": SLICE},
+                           schema=pack().schema(ARMS[a]),
                            inst=INST, arms_yaml=ARMS_YAML)  # fmt: skip
             out = tmp_path / f"{m}-{a}.jsonl"
-            sampler = run.b_arm_sampler(FakeModel((mix[a] * 80)[:80]), pack(), ARMS[a], INST, ARMS_YAML)
-            run.run_cell(h, out, [POOL[i] for i in SLICE], sampler, seed=0)
+            replies = (mix[a] * 80)[:80] if m == "S" else (mix[a] * 81)[1:81]  # R rotated: S and R differ
+            sampler = runcell.b_arm_sampler(FakeModel(replies), pack(), ARMS[a], INST, ARMS_YAML)
+            runcell.run_cell(h, out, [POOL[i] for i in SLICE], sampler, seed=0)
             runs.append(str(out))
     env = {"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path), "PYTHONPATH": str(HERE.parents[1] / "src")}
     scored = [sys.executable, "-m", "specgen1b.scorer", "--runs", *runs]
@@ -597,7 +796,8 @@ def test_the_scorer_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) 
     assert "scorer --check: PASS" in checked.stdout
     subprocess.run([*scored, "--out", str(tmp_path / "once.json")], cwd=root, env=env, check=True, capture_output=True)
     result = json.loads((tmp_path / "once.json").read_text())
-    assert len({c for cell in result["cells"].values() for c in cell["s2_fault_mix"]}) >= 2
+    assert max(len(cell["s2_fault_mix"]) for cell in result["cells"].values()) >= 2
+    assert result["cells"]["S/B1"] != result["cells"]["R/B1"]
     drawn = []
     for seed in ("1", "2"):
         set_dir = tmp_path / f"k02-{seed}"

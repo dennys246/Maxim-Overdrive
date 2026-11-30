@@ -124,14 +124,20 @@ def weighted(o: Outcome, lab: Labels, candidate: Callable[[Outcome], bool]) -> f
     return lab[o.key].weight * float(lab[o.key].label == "yes")
 
 
-def estimable(cell: Cell, cs: Sequence[Outcome], lab: Labels) -> dict[str, str | None]:
-    """Which composites a cell's draw supports, and why not, per composite (build round 1, X1, WB2). C1 needs its
-    candidates drawn; C0 needs every C0 candidate drawable, which only the A3 rerun's draws (from C0 candidates) and
-    the final test's B arms (every C1 candidate and the 25% of the rest) give."""
-    sets = {lab[o.key].label_set for o in cs if o.key in lab}
-    if not sets:
-        return {"c1": "not labelled in this set", "c0": "not labelled in this set"}
-    test_b = sets == {"test"} and cell[1] in B_ARMS
+def estimable(
+    cell: Cell, cs: Sequence[Outcome], lab: Labels, *, label_set: str, drawn: set[SampleKey]
+) -> dict[str, str | None]:
+    """Which composites a cell's draw supports, and why not, per composite (build round 1, X1, WB2; delta 1, WD1). Every
+    item drawn from the cell must be labelled, since each label's weight stands for the undrawn candidates on the
+    assumption that every drawn one came back. C1 needs its candidates drawn; C0 needs every C0 candidate drawable,
+    which only the A3 rerun's draws (from C0 candidates) and the final test's B arms (every C1 candidate and the 25% of
+    the rest) give."""
+    here = [o for o in cs if o.key in drawn]
+    unlabelled = sum(o.key not in lab for o in here)
+    if not here or unlabelled:
+        why = f"{unlabelled} of {len(here)} drawn items unlabelled" if here else "not drawn in this set"
+        return {"c1": why, "c0": why}
+    test_b = label_set == "test" and cell[1] in B_ARMS
     return {"c1": None, "c0": None if cell[1] == A3_RERUN or test_b else "the draw covers only C1 candidates"}
 
 
@@ -163,15 +169,22 @@ def decision(outs: Sequence[Outcome], lab: Labels, inst: Instrument, model: str)
     return {"rule1": rule1, "candidates": candidates, "rule2": pairs, "adopted": adopted, "rule": verdict}
 
 
-def labelled(outs: Sequence[Outcome], lab: Labels, inst: Instrument) -> dict[str, Any]:
-    """C0 and C1 per cell where the draw supports them, the labels' counts and each `failures` theme's ticks."""
+def labelled(
+    outs: Sequence[Outcome], lab: Labels, inst: Instrument, *, label_set: str, drawn: set[SampleKey]
+) -> dict[str, Any]:
+    """C0 and C1 per cell where the draw supports them, the labels' counts and each `failures` theme's ticks. An
+    iteration's set is drawn from its slice's prompts only, so each cell's population is the slice's samples (delta 1,
+    XD1: the A3 rerun runs the whole dev pool)."""
+    pop = None if label_set == "test" else set(prompts.slice_ids(int(label_set[1:]), inst))
     out: dict[str, Any] = {}
-    for cell, cs in _cells(outs).items():
-        name, why = "/".join(cell), estimable(cell, cs, lab)
-        drawn = [lab[o.key] for o in cs if o.key in lab]
+    for cell, every in _cells(outs).items():
+        cs = every if pop is None else [o for o in every if o.key.prompt_id in pop]
+        name, why = "/".join(cell), estimable(cell, cs, lab, label_set=label_set, drawn=drawn)
+        got = [lab[o.key] for o in cs if o.key in lab]
         row: dict[str, Any] = {
-            "labels": dict(sorted(Counter(x.label for x in drawn).items())),
-            "failures": dict(sorted(Counter(f for x in drawn for f in x.failures).items())),
+            "samples": len(cs),
+            "labels": dict(sorted(Counter(x.label for x in got).items())),
+            "failures": dict(sorted(Counter(f for x in got for f in x.failures).items())),
         }
         for comp, cand in (("c1", _c1_cand), ("c0", _c0_cand)):
             row[comp] = (
@@ -195,19 +208,25 @@ def _c0_cand(o: Outcome) -> bool:
     return o.c0_candidate
 
 
-def prompt_meta(test_prompts: Path | None, frozen: Mapping[str, str]) -> dict[str, dict[str, Any]]:
+def prompt_meta(
+    test_prompts: Path | None, frozen: Mapping[str, str]
+) -> tuple[dict[str, dict[str, Any]], list[str] | None]:
+    """Every prompt's metadata by id, and the sealed test file's ids in its order (None without the file)."""
     meta = {p["id"]: p for p in prompts.tuning_pool()}
-    if test_prompts is not None:
-        meta.update({p["id"]: p for p in prompts.read_test_prompts(test_prompts, frozen[freeze.PROMPTS_TEST])})
-    return meta
+    if test_prompts is None:
+        return meta, None
+    test = prompts.read_test_prompts(test_prompts, frozen[freeze.PROMPTS_TEST])
+    meta.update({p["id"]: p for p in test})
+    return meta, [p["id"] for p in test]
 
 
 def score(args: argparse.Namespace) -> dict[str, Any]:
     inst = load_instrument()
     frozen = {"stage1": protocol.check_frozen(), "stage1b": freeze.check()}
-    meta = prompt_meta(Path(args.test_prompts) if args.test_prompts else None, frozen["stage1b"])
+    meta, test_ids = prompt_meta(Path(args.test_prompts) if args.test_prompts else None, frozen["stage1b"])
     now = provenance.engine()
-    outs, ctx = runset.load([Path(p) for p in args.runs], meta, inst, frozen, now, rescore=args.rescore_on_this_tree)
+    paths = [Path(p) for p in args.runs]
+    outs, ctx = runset.load(paths, meta, inst, frozen, now, rescore=args.rescore_on_this_tree, test_ids=test_ids)
     cells = _cells(outs)
     result: dict[str, Any] = {
         "run_set": {"split": ctx.split, "iteration": ctx.iteration, "rescored_on_a_moved_tree": list(ctx.moved)},
@@ -223,12 +242,16 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
 
 def _labels(args: argparse.Namespace, outs: Sequence[Outcome], inst: Instrument, ctx: runset.Context) -> dict[str, Any]:
     key_path = Path(args.labels_dir) / "key" / "key.jsonl"
+    label_set, cut, key = labels.read_key(key_path)
+    wanted = {"test": "test", "tuning": f"k{ctx.iteration or 0:02d}"}.get(ctx.split)
+    if label_set != wanted:
+        raise FileRefused(f"label set {label_set} isn't this {ctx.split} run set's ({wanted or 'none'}; delta 1, WD2)")
     lab = labels.by_sample(labels.read_labels(key_path, Path(args.labels), inst))
-    found: dict[str, Any] = {"labelled": labelled(outs, lab, inst)}
+    drawn = {SampleKey(r["pack"], r["model"], r["arm"], r["prompt_id"], r["seed"]) for r in key.values()}
+    found: dict[str, Any] = {"labelled": labelled(outs, lab, inst, label_set=label_set, drawn=drawn)}
     if args.decide:
         if ctx.split != "test":
             raise FileRefused(f"plan §6's rule reads the final test's runs, not a {ctx.split} run set")
-        cut = labels.read_key(key_path)[1]
         models = [m for m in ("S", "R") if m not in cut]
         require_labels(outs, lab, models)
         found["decision"] = {m: decision(outs, lab, inst, m) for m in models}

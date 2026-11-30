@@ -1,7 +1,30 @@
 {
  "runtime": "b10621-c1d0e7a00",
  "model": "S",
- "pack": "7bc2d5776196c73327c4eda1588a98012095af6f88ae6910c7a03c685d8a8b03",
- "replies": 40,
+ "pack": "a2d1e446b6b0426be72baab0b5548ae53cdecb678eab4136b5514eda3f4e73b7",
+ "arms": [
+  "B1",
+  "B3"
+ ],
+ "prompts": [
+  "f01",
+  "f06",
+  "f07",
+  "f08",
+  "f09",
+  "f10",
+  "f11",
+  "f13",
+  "f14",
+  "f15"
+ ],
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "replies": 60,
+ "truncated": 0,
+ "checked": 60,
  "violations": []
 }

@@ -2,10 +2,12 @@
 conversion, the plan check, step 5, the diagnostics, the loop, the scorer, the labelling sets, the ``function`` list,
 the feedback sentences and the seeds, and what they read), and the sealed test prompts' hash, ``prompts_test``.
 
-The host side, the labelling page and the one-off tools (``UNFROZEN``) stay editable after the freeze: C2's hosted
-client is built once the owner names its provider (plan §9), and a page fix must not void every earlier run (build
-round 1, A1). Each run still records them, in its header's ``spike_tree``. Every root file is one or the other, so a
-new file must be placed before anything runs.
+The argument parsing and the server a run reaches, the labelling page and the one-off tools (``UNFROZEN``) stay
+editable after the freeze: C2's hosted client is built once the owner names its provider (plan §9), and a page fix
+must not void every earlier run (build round 1, A1). What a run writes and which prompts it samples are frozen
+(``runcell``), and the scorer holds every run file to that choice (``runset``; delta 1, AD1). A header's
+``spike_tree.stage1b`` records the unfrozen files too; the scorer doesn't compare it, since none of them decides a
+verdict. Every root file is one or the other, so a new file must be placed before anything runs.
 
 The manifest is written once, at the freeze commit, when the owner says so, with the test file's hash the owner gives
 (the test file itself is never read before the final test). Every run refuses a tree that differs from it, so nothing
@@ -35,12 +37,12 @@ class FreezeRefused(ValueError):
 
 
 FROZEN = (
-    "arms.py", "check.py", "faults.py", "feedback.py", "feedback.yaml", "freeze.py", "instrument.py",
+    "__init__.py", "arms.py", "check.py", "faults.py", "feedback.py", "feedback.yaml", "freeze.py", "instrument.py",
     "instrument.yaml", "labels.py", "labelsets.py", "loop.py", "outcomes.py", "pack.py", "plan.py", "prompts.py",
-    "provenance.py", "records.py", "reply.py", "rules.py", "runset.py", "scorer.py", "solids.py", "stats.py",
-    "strict.py",
+    "provenance.py", "records.py", "reply.py", "rules.py", "runcell.py", "runset.py", "scorer.py", "solids.py",
+    "stats.py", "strict.py",
 )  # fmt: skip
-UNFROZEN = ("__init__.py", "labelpage.py", "probe_grammar.py", "recount_d6.py", "run.py", "serve.py")
+UNFROZEN = ("labelpage.py", "probe_grammar.py", "recount_d6.py", "run.py", "serve.py")
 
 
 def frozen_files(base: Path) -> list[str]:

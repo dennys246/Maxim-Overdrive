@@ -89,6 +89,8 @@ def _check_instructions(raw: Mapping[str, Any], what: str) -> None:
     texts = [*raw["slots"].values(), *(t for h in _HYPOTHESES for t in raw["deltas"][h].values())]
     if any(_slot_names(t) - {"functions"} for t in texts):
         raise FileRefused(f"{what}: a slot's or delta's text may name only $functions")
+    if not any("functions" in _slot_names(t) for t in raw["deltas"]["H1"].values()):
+        raise FileRefused(f"{what}: H1's delta must name $functions, the instrument's list (delta 1, A2)")
     claimed: dict[str, str] = {}
     for h in _HYPOTHESES:
         for slot in raw["deltas"][h]:

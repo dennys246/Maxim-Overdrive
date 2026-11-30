@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from specgen1b import HERE
+from specgen1b.arms import B_ARMS
 from specgen1b.strict import FileRefused, exact_keys, read_yaml_mapping, version
 
 INSTRUMENT = HERE / "instrument.yaml"
@@ -71,7 +72,6 @@ def read_instrument(path: Path) -> Instrument:
 
 def _check_rule_arms(rule: dict[str, Any], name: str) -> None:
     """Only a local B arm can be read by the rule: never C2, the hosted ceiling (O58, O97), never the A3 rerun."""
-    from specgen1b.arms import B_ARMS  # noqa: PLC0415 - arms imports the reply format, which needs no instrument
 
     named = [*rule["rule1_arms"], *(a for pair in rule["rule2_pairs"] for a in pair)]
     if any(a not in B_ARMS for a in named):

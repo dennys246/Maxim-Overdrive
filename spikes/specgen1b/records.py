@@ -103,6 +103,27 @@ def _check_header(head: Mapping[str, Any], name: str) -> None:
         raise FileRefused(f"{name}: the header's model id and arm are text")
     if not (head["schema_digest"] is None or isinstance(head["schema_digest"], str)):
         raise FileRefused(f"{name}: the schema digest is text or null")
+    _check_tree_fields(head, name)
+
+
+def _texts(value: object, keys: Sequence[str]) -> bool:
+    return isinstance(value, dict) and all(isinstance(value.get(k), str) for k in keys)
+
+
+def _check_tree_fields(head: Mapping[str, Any], name: str) -> None:
+    """What scoring compares and reads beyond the run itself is typed (delta 1, TD2): a refusal, never a crash."""
+    data = head["data_sha256"]
+    ids = head["prompts"].get("ids") if isinstance(head["prompts"], dict) else None
+    if not (
+        isinstance(head["src_tree"], str)
+        and _texts(head["spike_tree"], ("stage1", "stage1b"))
+        and _texts(head["lockfile"], ("name", "sha256"))
+        and isinstance(data, dict)
+        and all(isinstance(v, str) for v in data.values())
+        and isinstance(ids, list)
+        and all(isinstance(i, str) for i in ids)
+    ):
+        raise FileRefused(f"{name}: src_tree, spike_tree, lockfile, data_sha256 and the prompts' ids must be typed")
 
 
 def _sample_key(rec: Mapping[str, Any], name: str, n: int) -> SampleKey:

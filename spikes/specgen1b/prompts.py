@@ -43,6 +43,15 @@ def slice_ids(k: int, inst: Instrument, pool: Sequence[Mapping[str, Any]] | None
     return [pid for i, pid in enumerate(possible) if i in chosen]
 
 
+def run_ids(what: str, iteration: int | None, inst: Instrument, pool: Sequence[Mapping[str, Any]]) -> list[str]:
+    """A tuning-side run's prompts: the A3 rerun samples the whole dev pool, a B-arm run iteration k's slice."""
+    if what == "a3-rerun":
+        return [p["id"] for p in pool]
+    if what != "b-arms" or iteration is None:
+        raise ValueError(f"a {what!r} run at iteration {iteration!r} has no tuning prompts")
+    return slice_ids(iteration, inst, pool)
+
+
 def _check_test_prompt(p: object, n: int) -> None:
     if not isinstance(p, dict):
         raise FileRefused(f"test prompt {n}: a mapping is required")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import protocol
 import pytest
@@ -274,13 +275,33 @@ def test_an_integer_past_pythons_digit_limit_is_a_parse_failure_not_a_crash(gram
         box([-(10**400), 0, 0], [10, 10, 10]),  # the minimum side, which the reach check never read
         cyl([20, 20], 10, [-(10**400), 10]),  # a cylinder's bottom
         {"kind": "cylinder", "center_xy_cm": [0.5, 20], "radius_cm": 10**400, "z_cm": [0, 10], "material": "wood"},
-        box([0, 0, 0], [10, 10, 10**6 + 1]),  # just past §2.1's 100 m domain
+        box([0, 0, 0], [10, 10, 10_001]),  # just past the 100 m domain (instrument.yaml, coordinate_limit_um)
+        box([-10_001, 0, 0], [10, 10, 10]),
     ],
 )
 def test_a_value_beyond_the_coordinate_domain_is_out_of_range_before_anything_converts_it(prim: dict) -> None:
     # TB1: v / 100 overflowed a float on such a value; now step 2 refuses it at its primitive, in any arm.
     c = checked(r0(box([0, 0, 0], [10, 10, 10]), prim), "B0", grammar=False)
     assert fault_of(c) == (CONVERT, "out_of_range", "domain", {"primitive": 1})
+
+
+@pytest.mark.parametrize(
+    ("prim", "cause"),
+    [
+        (box([0, 0, 0], [10, 10, 10_000]), "reach"),  # TD4, XD4: at the domain's edge, the reach check's
+        (cyl([20, 20], 20, [200, 301]), "reach"),  # X17: a cylinder's top past 300 cm
+        (cyl([20, 20], 20, [0, 10_000]), "reach"),
+    ],
+)
+def test_a_value_inside_the_domain_but_past_the_reach_gets_the_reach_sentence(prim: dict[str, Any], cause: str) -> None:
+    c = checked(r0(prim), "B0", grammar=False)
+    assert fault_of(c) == (CONVERT, "out_of_range", cause, {"primitive": 0})
+
+
+def test_a_far_minimum_inside_the_domain_reaches_place() -> None:
+    c = checked(r0(box([-10_000, 0, 0], [10, 10, 10])), "B0", grammar=False)
+    assert c.fault is not None
+    assert (c.fault.step, c.fault.code) == (WORLD, "outside_extent")  # not step 2's domain sentence
 
 
 @pytest.mark.parametrize(

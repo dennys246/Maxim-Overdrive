@@ -1008,8 +1008,9 @@ closed under the stop rule (owner, 2026-11-29).
 - done: stage 1b's own entry points: stage 1's `generate.py` and `score.py` hard-code arm names; B0 to B3 and C2 must
   not reach a branch by accident (round 1, W16; `spikes/specgen1b/arms.py`, `run.py`).
 - done: a test that the grammar emits r1's keys in the brief's §3 order on the frozen llama.cpp build, and that it
-  honours every integer range r1 relies on (round 1, W14; `spikes/specgen1b/probe_grammar.py`, its report in
-  `evidence/`; r1 uses no `uniqueItems`).
+  honours every integer range r1 relies on (round 1, W14; `spikes/specgen1b/probe_grammar.py`; r1 uses no
+  `uniqueItems`): 60 replies on pack 1, 60 checked, 0 truncated, 0 violations, its arguments in the report
+  (`evidence/probe_grammar_S.json`; build delta 1, WD6). Rerun if a pack's schemas change before the freeze.
 - done: step 5's module: exact box-cylinder and cylinder-cylinder overlap per `subcell_solids.md` §4.2 (D6 recounted,
   `spikes/specgen1b/recount_d6.py`), each code's test proven by deleting its check. Open: a cross-check against
   `src/`'s `place` when the S steps land (delta 1, Architecture D4; O102's readings).

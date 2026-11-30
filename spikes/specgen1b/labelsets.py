@@ -58,7 +58,8 @@ def iteration_items(
     cells = _cells([o for o in outcomes if o.key.prompt_id in set(slice_ids)])
     for model in MODELS:
         for arm in CELL_ARMS:
-            if (model, arm) not in cells:
+            if (model, arm) not in cells:  # a cell with no run in the slice is short by all of it (delta 1, DD4)
+                short[f"{model}/{arm}"] = want
                 continue
             is_a3 = arm == A3_RERUN
             pool = [o for o in cells[(model, arm)] if (o.c0_candidate if is_a3 else o.c1_candidate)]

@@ -122,3 +122,4 @@ def test_the_probe_counts_the_truncated_replies_it_cannot_check() -> None:
                       + [CLEAN, generate.compact(pack().examples[0]["r1_h3"])] * 2)  # fmt: skip
     report = probe_grammar.probe(model, PACK_PATH, 1, [0, 1, 2])
     assert (report["replies"], report["truncated"], report["checked"]) == (6, 2, 4)
+    assert (report["arms"], report["seeds"], len(report["prompts"])) == (["B1", "B3"], [0, 1, 2], 1)

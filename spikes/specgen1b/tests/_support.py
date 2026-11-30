@@ -8,7 +8,7 @@ from typing import Any
 
 import generate
 import protocol
-from specgen1b import HERE, run
+from specgen1b import HERE, prompts, runcell
 from specgen1b.arms import ARMS, Arm
 from specgen1b.instrument import Instrument, load_instrument
 from specgen1b.pack import Pack, read_pack
@@ -16,6 +16,7 @@ from specgen1b.pack import Pack, read_pack
 INST: Instrument = load_instrument()
 ARMS_YAML: dict[str, Any] = protocol.load_arms()
 PACK_PATH = HERE / "packs" / "pack_01.yaml"
+TEST_IDS = prompts.slice_ids(2, INST)  # stand-in ids for a sealed test file (dev ids; no test reads the sealed file)
 
 
 def pack() -> Pack:
@@ -105,25 +106,24 @@ PROMPTS = [
 def head(
     arm: str = "B2", *, model: str = "S", run_set: tuple[str, str, int | None] | None = None, **over: Any
 ) -> dict[str, Any]:
-    """A run header as ``run.header`` writes it, on ``PROV``'s stand-in tree: iteration 1's tuning run unless told."""
+    """A run header as ``runcell.header`` writes it, on ``PROV``'s stand-in tree: iteration 1's tuning run unless told,
+    its prompts the ones its kind samples (``TEST_IDS`` for a test run)."""
     p = pack()
-    h = run.header(
+    what, split, iteration = run_set or (("a3-rerun", "dev", None) if arm == "A3" else ("b-arms", "tuning", 1))
+    ids = TEST_IDS if split == "test" else prompts.run_ids(what, iteration, INST, prompts.tuning_pool())
+    h = runcell.header(
         PROV,
-        run={"what": "b-arms", "split": "tuning", "iteration": 1},
+        run={"what": what, "split": split, "iteration": iteration},
         pack=None if arm == "A3" else p,
         arm=arm,
         model={**MODEL, "id": model},
         runtime="b10621-c1d0e7a00",
         machine="test",
-        prompt_source={"source": "slice", "sha256": "x", "ids": ["f01", "f02"]},
+        prompt_source={"source": "slice", "sha256": "x", "ids": ids},
         schema=ARMS_YAML["schema"] if arm == "A3" else p.schema(ARMS[arm]),
         inst=INST,
         arms_yaml=ARMS_YAML,
     )
-    if arm == "A3":
-        h["run"] = {"what": "a3-rerun", "split": "dev", "iteration": None}
-    if run_set is not None:
-        h["run"] = dict(zip(("what", "split", "iteration"), run_set, strict=True))
     h.update(over)
     return h
 
