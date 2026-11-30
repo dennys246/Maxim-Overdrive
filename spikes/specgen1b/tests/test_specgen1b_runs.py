@@ -199,6 +199,13 @@ def test_a_manifest_with_a_line_twice_or_malformed_is_refused(tmp_path: Path, ed
         freeze.check(base)
 
 
+def test_a_manifest_that_is_not_utf8_is_refused(tmp_path: Path) -> None:
+    base = _copy(tmp_path)
+    freeze.write(base, "a" * 64).write_bytes(b"\xff\xfe not text\n")  # TF4
+    with pytest.raises(freeze.FreezeRefused, match="readable UTF-8"):
+        freeze.check(base)
+
+
 def test_a_file_the_manifest_does_not_list_is_refused(tmp_path: Path) -> None:
     base = _copy(tmp_path)
     freeze.write(base, "a" * 64)
@@ -296,6 +303,9 @@ def test_the_test_prompts_are_read_only_at_the_frozen_hash(tmp_path: Path) -> No
     assert [p["id"] for p in prompts.read_test_prompts(path, digest)] == ["t001", "t002"]
     with pytest.raises(FileRefused, match="SHA-256"):
         prompts.read_test_prompts(path, "0" * 64)
+    for wrong in (tmp_path / "typo.yaml", tmp_path):  # TF1: a missing path or a directory, refused at the final test
+        with pytest.raises(FileRefused, match="can't be read"):
+            prompts.read_test_prompts(wrong, digest)
 
 
 @pytest.mark.parametrize(
@@ -355,6 +365,9 @@ def test_a_stage_1_name_resolving_elsewhere_refuses_the_import(monkeypatch: pyte
         (b'{"a": 1, "a": 2}\n', "twice"),  # the wire's strict JSON: no repeated keys
         (b'{"a": NaN}\n', "not strict JSON"),
         (b'{"a": -Infinity}\n', "not strict JSON"),
+        (b'{"a": 1e999}\n', "overflows"),  # N1: a real past a float's range
+        (b'{"a": 9007199254740992}\n', "past 2"),  # N1: 2**53, past the wire's integer range
+        (b'{"wall_s": ' + b"9" * 401 + b"}\n", "past 2"),  # N1: once an OverflowError in _check_attempt
         (b"[1]\n", "not a JSON object"),
     ],
 )

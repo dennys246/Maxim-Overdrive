@@ -86,7 +86,7 @@ def _key_row(row: Mapping[str, Any], where: str) -> None:
     if not all(isinstance(row[k], str) for k in strings) or type(row["seed"]) is not int:
         raise FileRefused(f"{where}: {strings} are text and seed a whole number")
     w = row["weight"]
-    whole = type(w) is int and w < 2**53  # an integer past a float's range would overflow isfinite (delta 2, TE3)
+    whole = type(w) is int  # read_jsonl holds integers below 2**53, so isfinite never sees one past it (delta 3, N1)
     if not (whole or (type(w) is float and math.isfinite(w))) or w < 1:
         raise FileRefused(f"{where}: weight {w!r} must be a finite number of at least 1 (an inverse chance)")
     if row["drawn_as"] not in DRAWN_AS:

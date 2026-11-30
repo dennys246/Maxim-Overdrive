@@ -88,9 +88,10 @@ def _check_prompts(
             raise FileRefused(f"{name}: a test run is scored with the sealed test prompts' file")
         expected = list(test_ids)
     else:
+        pool = prompts.tuning_pool()  # outside the try: a fault in stage 1's pool isn't this file's (delta 3, TF2)
         try:
-            expected = prompts.run_ids(run["what"], run["iteration"], inst, prompts.tuning_pool())
-        except ValueError as exc:  # an iteration outside the plan's range: the file's fault, refused (delta 2, TE1)
+            expected = prompts.run_ids(run["what"], run["iteration"], inst, pool)
+        except ValueError as exc:  # its kind or iteration names no slice: the file's fault, refused (delta 2, TE1)
             raise FileRefused(f"{name}: {exc}") from exc
     if head["prompts"].get("ids") != expected:
         raise FileRefused(f"{name}: its header's prompts aren't the ones a {run['what']} {run['split']} run samples")

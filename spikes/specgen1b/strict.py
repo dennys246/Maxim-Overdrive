@@ -8,6 +8,7 @@ know, loudly, and never guesses at a missing key.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping, Sequence, Set
 from pathlib import Path
 from typing import Any
@@ -57,10 +58,26 @@ def _no_constant(name: str) -> Any:
     raise ValueError(f"{name} is not JSON")
 
 
+def _integer(text: str) -> int:
+    value = int(text)
+    if abs(value) >= 2**53:  # the wire's JSON_INT_MAX: past it a double can't hold the integer exactly
+        raise ValueError(f"an integer of {len(text)} digits is past 2**53")
+    return value
+
+
+def _real(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f"{text[:20]} overflows a float")
+    return value
+
+
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
-    """A JSON-lines file, each line an object; a line that isn't one is refused with its number. Strict as the wire
-    protocol's JSON: no repeated keys, no NaN or Infinity. An unreadable file, bytes that aren't UTF-8, an integer past
-    Python's digit limit or nesting too deep are refused too, never a traceback (build delta 2, TE2)."""
+    """A JSON-lines file, each line an object; a line that isn't one is refused with its number. Numbers are held as
+    the wire's strict JSON holds them (integers below 2**53, finite reals, no NaN or Infinity; build delta 3, N1), and
+    no key may repeat. An unreadable file, bytes that aren't UTF-8 or nesting too deep are refused too, never a
+    traceback (build delta 2, TE2). Unlike the wire, nesting depth and lone surrogates aren't bounded here: no stage
+    1b reader turns either into a verdict."""
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
@@ -68,7 +85,9 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for number, line in enumerate(text.splitlines(), start=1):
         try:
-            row = json.loads(line, object_pairs_hook=_no_repeats, parse_constant=_no_constant)
+            row = json.loads(
+                line, object_pairs_hook=_no_repeats, parse_constant=_no_constant, parse_int=_integer, parse_float=_real
+            )
         except (ValueError, RecursionError) as exc:  # JSONDecodeError is a ValueError
             raise FileRefused(f"{path.name} line {number}: not strict JSON ({str(exc)[:80]})") from exc
         if not isinstance(row, dict):

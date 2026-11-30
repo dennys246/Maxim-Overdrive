@@ -561,7 +561,7 @@ def test_a_labels_file_outside_its_format_is_refused(tmp_path: Path, rows: list[
         ({"weight": "abc"}, "weight"),
         ({"weight": 0.5}, "weight"),
         ({"weight": float("inf")}, "not strict JSON"),  # the reader refuses Infinity first (delta 2, TE2)
-        ({"weight": 10**400}, "weight"),  # an integer past a float's range: refused, not an OverflowError
+        ({"weight": 10**400}, "past 2"),  # the reader refuses an integer past 2**53 first (delta 3, N1)
         ({"weight": True}, "weight"),
         ({"drawn_as": "lucky"}, "drawn as"),
     ],

@@ -114,7 +114,7 @@ def test_a_box_and_a_cylinder_in_the_pages_form_build() -> None:
         {**BOX, "min": [float("nan"), 0, 0]},  # XN2: isfinite guarded
         {**BOX, "max": [float("inf"), 1, 1]},
         {**BOX, "max": [10**400, 1, 1]},  # TE3: an integer past a float's range overflowed isfinite
-        {**BOX, "min": [2**53, 0, 0], "max": [2**53 + 1, 1, 1]},
+        {**BOX, "min": [-(2**53), 0, 0]},  # N2: 2**53 alone decides it (below 2**53 is the wire's integer range)
         {**BOX, "max": [0.4, 0.4, 0]},  # TE5: min not below max on an axis
         {**CYL, "r": 0},
         {**CYL, "r": -0.1},

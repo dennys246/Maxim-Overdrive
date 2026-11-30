@@ -67,7 +67,11 @@ def read_manifest(base: Path) -> tuple[dict[str, str], str]:
         raise FreezeRefused(f"{MANIFEST} doesn't exist: stage 1b isn't frozen yet, so nothing may run (plan §8)")
     files: dict[str, str] = {}
     prompts_test = None
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:  # refused, never a traceback (build delta 3, TF4)
+        raise FreezeRefused(f"{MANIFEST} isn't a readable UTF-8 file ({type(exc).__name__})") from exc
+    for number, line in enumerate(text.splitlines(), start=1):
         if not line.strip() or line.startswith("#"):
             continue
         parts = line.split()
