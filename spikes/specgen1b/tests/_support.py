@@ -74,3 +74,12 @@ class FakeModel:
         self.bodies.append(body)
         r = self.replies.pop(0)
         return (r if isinstance(r, generate.Reply) else generate.Reply(r, "stop", 0, 100, 50)), None
+
+
+OVERLAP = r1(
+    [part("a", ["floor"]), part("b", [0])], box([0, 0, 0], [20, 20, 20], part=0), box([0, 0, 15], [20, 20, 40], part=1)
+)
+CLEAN = r1(
+    [part("a", ["floor"]), part("b", [0])], box([0, 0, 0], [20, 20, 20], part=0), box([0, 0, 20], [20, 20, 40], part=1)
+)
+HEAVY = r1([part("block", ["floor"])], box([0, 0, 0], [100, 100, 100], "concrete", part=0))

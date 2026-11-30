@@ -1,0 +1,74 @@
+"""Where a run's prompts come from (plan §3, §4): the tuning pool, iteration k's slice of it, and the sealed test set.
+
+- **The tuning pool** is stage 1's 150 dev prompts (``protocol.load_prompts("dev")``), read-only.
+- **The slice** for iteration k (from 1) is 20 of the pool's possible prompts, drawn with
+  ``numpy.random.default_rng(1000 + k)`` (plan §4). Only possible prompts are drawn: the test set holds no impossible
+  stratum, and rule 1 and rule 2 read possible prompts only (plan §3).
+- **The test set** is read only at the final test, from the path the owner gives, and only when its SHA-256 is the
+  freeze manifest's ``prompts_test``. Its format is read strictly; this code was written against fixtures, never the
+  sealed file (plan §3).
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import protocol  # stage 1's, read-only
+
+from specgen1b.instrument import Instrument
+from specgen1b.strict import FileRefused, exact_keys, read_yaml_mapping, version
+
+POSSIBLE = ("furniture", "barriers", "glass", "mixed")  # stage 1's possible strata (labelling.POSSIBLE)
+# The test prompts' keys (plan §3: every field stage 1's metrics read, plus `family` and its seen or unseen tag).
+TEST_REQUIRED = {"id", "stratum", "text", "expect", "family", "seen"}
+TEST_OPTIONAL = {"single_ok", "hard", "template"}
+
+
+def tuning_pool() -> list[dict[str, Any]]:
+    return protocol.load_prompts("dev")
+
+
+def slice_ids(k: int, inst: Instrument, pool: Sequence[Mapping[str, Any]] | None = None) -> list[str]:
+    """Iteration k's prompts, in the pool's file order."""
+    if not 1 <= k <= inst.sizes["max_packs"]:
+        raise ValueError(f"iterations count from 1 to {inst.sizes['max_packs']} (plan §4), not {k}")
+    possible = [p["id"] for p in (tuning_pool() if pool is None else pool) if p["stratum"] in POSSIBLE]
+    rng = np.random.default_rng(inst.seeds["slice"] + k)
+    chosen = set(rng.permutation(len(possible))[: inst.sizes["slice_prompts"]].tolist())
+    return [pid for i, pid in enumerate(possible) if i in chosen]
+
+
+def _check_test_prompt(p: object, n: int) -> None:
+    if not isinstance(p, dict):
+        raise FileRefused(f"test prompt {n}: a mapping is required")
+    exact_keys(p, TEST_REQUIRED, f"test prompt {p.get('id', n)!r}", optional=TEST_OPTIONAL)
+    if p["stratum"] not in POSSIBLE:
+        raise FileRefused(f"test prompt {p['id']!r}: stratum {p['stratum']!r} isn't a possible one (plan §3)")
+    if not isinstance(p["text"], str) or not p["text"].strip() or not isinstance(p["family"], str):
+        raise FileRefused(f"test prompt {p['id']!r}: text and family must be non-empty strings")
+    if type(p["seen"]) is not bool:
+        raise FileRefused(f"test prompt {p['id']!r}: seen must be true or false")
+    if p.get("hard", "shape") != "shape" or p.get("single_ok", True) is not True:
+        raise FileRefused(f"test prompt {p['id']!r}: hard is only `shape`, single_ok only true (as stage 1's)")
+
+
+def read_test_prompts(path: Path, expected_sha256: str) -> list[dict[str, Any]]:
+    """The sealed test set, refused unless its bytes are the frozen hash's (plan §3, §7)."""
+    if hashlib.sha256(path.read_bytes()).hexdigest() != expected_sha256:
+        raise FileRefused(f"{path.name}'s SHA-256 isn't the freeze manifest's prompts_test")
+    raw = read_yaml_mapping(path)
+    exact_keys(raw, {"version", "prompts"}, path.name)
+    version(raw, 1, path.name)
+    prompts = raw["prompts"]
+    if not isinstance(prompts, list) or not prompts:
+        raise FileRefused(f"{path.name}: prompts must be a non-empty list")
+    for n, p in enumerate(prompts):
+        _check_test_prompt(p, n)
+    ids = [p["id"] for p in prompts]
+    if len(set(ids)) != len(ids) or len({p["text"] for p in prompts}) != len(prompts):
+        raise FileRefused(f"{path.name}: prompt ids and texts must be unique")
+    return prompts

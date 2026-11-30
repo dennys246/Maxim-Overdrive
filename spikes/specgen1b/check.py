@@ -52,7 +52,7 @@ class Checked:
 
 
 @cache
-def _densities() -> dict[str, float]:
+def densities() -> dict[str, float]:
     return {name: m.density_kg_m3 for name, m in materials().by_name.items()}
 
 
@@ -101,5 +101,5 @@ def check_attempt(
         converted,
         step5_ran=True,
         rule_faults=rules.faults(judged, converted.owners),
-        diagnostics=rules.diagnose(prims, judged, _densities()),
+        diagnostics=rules.diagnose(prims, judged, densities()),
     )
