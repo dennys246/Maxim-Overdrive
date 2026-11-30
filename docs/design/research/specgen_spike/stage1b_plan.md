@@ -62,11 +62,16 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   - the file is committed and read only when the final pack is frozen (§6).
   - The owner, who labels, sees prompts as stage 1's labelling did.
 - **Nothing that hangs from a wall or ceiling** (brief §7).
+- **Shape difficulty as in tuning:** `hard: shape` on 5–10% of the prompts, near the tuning pool's share, so rule 1's
+  absolute rates aren't depressed by a harder mix (owner, 2026-11-30). Written and sealed: 178 prompts, 14 `hard: shape`.
 
 ## 4. Iterations
 
 - **Pack v1** is the first iteration's pack. It is written from stage 1's `arms.yaml`, with the brief's deltas, and
   is hashed when its run starts.
+- **Every pack's examples are stage 1's four objects** (the footstool, the locker, the birdbath and the aquarium on a
+  stand), so no pack can add a test family's object (owner, 2026-11-30). Packs may change how they encode them.
+- **Iterations are numbered from k = 1,** so the first labels come at k = 2 (owner, 2026-11-30).
 - **The A3 rerun, once, before the first iteration.**
   - It runs stage 1's `arms.yaml` exactly, at seed 0, on all 150 dev prompts, for R and S.
   - Each iteration's drift labels draw from it.
