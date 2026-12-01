@@ -163,8 +163,8 @@ def test_the_environment_is_a_required_keyword() -> None:
 def test_the_drift_job_sets_the_skip_and_ci_does_not() -> None:
     drift = yaml.safe_load((ROOT / ".github" / "workflows" / "drift.yml").read_text())
     assert drift["jobs"]["drift"]["env"]["MAXIM_OVERDRIVE_UNLOCKED"] == "1"
-    gate = yaml.safe_load((ROOT / ".github" / "workflows" / "test.yml").read_text())
-    assert "MAXIM_OVERDRIVE_UNLOCKED" not in str(gate)
+    for name in ("test.yml", "nightly.yml"):
+        assert "MAXIM_OVERDRIVE_UNLOCKED" not in (ROOT / ".github" / "workflows" / name).read_text(), name
 
 
 def test_the_gate_checks_the_lock_before_any_tool_runs() -> None:
@@ -221,13 +221,37 @@ def test_linux_and_macos_run_on_githubs_runners_for_every_pull_request_and_the_w
     drift = _workflow("drift.yml")["jobs"]["drift"]
     assert drift["strategy"]["matrix"]["os"] == ["ubuntu-latest", "macos-latest"]
     hosted = {"ubuntu-latest", "macos-latest"}
-    for name in ("test.yml", "drift.yml", "golden.yml"):
+    for name in sorted(p.name for p in (ROOT / ".github" / "workflows").glob("*.y*ml")):
         for job in _workflow(name)["jobs"].values():
             labels = {job["runs-on"]} if job["runs-on"] != "${{ matrix.os }}" else set()
             matrix_os = job.get("strategy", {}).get("matrix", {}).get("os", [])
             labels |= set(re.findall(r'"([^"]+)"', matrix_os)) if isinstance(matrix_os, str) else set(matrix_os)
             assert labels, name
             assert labels <= hosted, (name, labels)  # GitHub-hosted only: no custom or self-hosted label
+
+
+def test_the_nightly_runs_the_pull_request_gate_on_macos_and_reports_every_night_on_main() -> None:
+    # O102: macOS is advisory on pull requests and required nightly; the nightly is that gate, not a variant of it.
+    nightly, gate = _workflow("nightly.yml"), _workflow("test.yml")["jobs"]["prepush"]
+    assert set(nightly[True]) == {"schedule", "workflow_dispatch"}
+    job = nightly["jobs"]["nightly"]
+
+    def same(j: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in j.items() if k not in ("strategy", "permissions")}
+
+    assert same(job) == same(gate)  # steps, runner, env and every other job-level key
+    assert job["strategy"]["matrix"] == {
+        "os": ["macos-latest"],
+        "python-version": gate["strategy"]["matrix"]["python-version"],
+    }
+    report = nightly["jobs"]["report"]
+    assert report["needs"] == "nightly"
+    assert report["if"] == "always() && github.ref == 'refs/heads/main'"  # every night on main, a cancel too
+    assert report["runs-on"] == "ubuntu-latest"
+    run = report["steps"][-1]["run"]
+    assert "python3 scripts/nightly_report.py" in run  # the tested rule decides; the step only carries it out
+    for action in ("create", "comment", "close", "none"):  # every action the script can print is carried out
+        assert re.search(rf"^\s*{action}\)", run, re.MULTILINE), action
 
 
 def test_installed_names_lists_this_environment() -> None:

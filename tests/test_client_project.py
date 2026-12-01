@@ -235,7 +235,7 @@ def test_the_golden_job_renders_under_xvfb_and_keeps_its_frames():
 
 
 def test_every_job_that_runs_the_gate_installs_the_pinned_godot_first():
-    for workflow, job in (("test.yml", "prepush"), ("drift.yml", "drift")):
+    for workflow, job in (("test.yml", "prepush"), ("drift.yml", "drift"), ("nightly.yml", "nightly")):
         steps = yaml.safe_load((ROOT / ".github" / "workflows" / workflow).read_text())["jobs"][job]["steps"]
         names = [s.get("name") for s in steps]
         assert names.index("Install Godot") < names.index("Gate"), workflow
@@ -245,11 +245,82 @@ def test_every_job_that_runs_the_gate_installs_the_pinned_godot_first():
         assert "case" not in install  # the installer picks the platform (S2A-S2)
 
 
+# O101: every action is pinned to a full commit SHA, its release named in a comment, at a major whose default
+# runtime is Node 24. The first such major of each action, from its release notes (upload-artifact v5 still
+# defaulted to Node 20). That the comment names the commit's own release is checked at review, against GitHub.
+NODE24_MAJOR = {"actions/checkout": 5, "actions/setup-python": 6, "actions/upload-artifact": 6}
+PINNED = re.compile(r"([\w-]+/[\w-]+)@[0-9a-f]{40}")
+RELEASE = re.compile(r"  # v(\d+)\.\d+\.\d+")
+
+
+def _workflows():
+    return [p for p in sorted((ROOT / ".github" / "workflows").iterdir()) if p.suffix in (".yml", ".yaml")]
+
+
+def _values(node, key):
+    return [v for k, v in node.value if k.value == key]
+
+
+def _uses_nodes(root):
+    """Every `uses` value node under `jobs`, at job level (a reusable workflow) and in each step."""
+    for _, job in _values(root, "jobs")[0].value:
+        yield from _values(job, "uses")
+        for steps in _values(job, "steps"):
+            for step in steps.value:
+                yield from _values(step, "uses")
+
+
+def _parsed_uses(text):
+    jobs = yaml.safe_load(text)["jobs"].values()  # resolves aliases and merge keys, as the runner does
+    return sum(("uses" in job) + sum("uses" in s for s in job.get("steps", [])) for job in jobs)
+
+
+def _workflow_uses():
+    """Each `uses` value the runner reads, as the node that holds it, with the rest of its line."""
+    found = []
+    for path in _workflows():
+        text = path.read_text()
+        nodes = list(_uses_nodes(yaml.compose(text)))
+        assert len(nodes) == _parsed_uses(text), path.name  # a reference written in a form the walk can't see
+        lines = text.splitlines()
+        found += [(path.name, n.value, n.style, lines[n.end_mark.line][n.end_mark.column :]) for n in nodes]
+    return found
+
+
+def test_every_action_is_pinned_by_sha_at_a_release_that_runs_on_node_24():
+    found = _workflow_uses()
+    assert len(found) >= 6  # checkout in all three workflows, setup-python in two, upload-artifact in golden
+    for name, value, style, rest in found:
+        pinned, release = PINNED.fullmatch(value), RELEASE.fullmatch(rest)
+        assert pinned, (name, value)  # a tag, a branch or a short SHA is refused
+        assert release, (name, value, rest)  # its release, in the comment that follows it on the line
+        assert style is None, (name, value)  # a plain value: a quoted one hides where its comment starts
+        assert pinned[1] in NODE24_MAJOR, (name, value)  # a new action joins the table on purpose
+        assert int(release[1]) >= NODE24_MAJOR[pinned[1]], (name, value, rest)
+
+
+# Each workflow's token, per job: read the repository; only drift's job and the nightly's report and ruleset jobs may
+# write issues, and the report may read the run it reports on.
+READ = {"contents": "read"}
+PERMISSIONS = {
+    "drift.yml": {"drift": {"contents": "read", "issues": "write"}},
+    "golden.yml": {"golden": READ},
+    "nightly.yml": {
+        "nightly": READ,
+        "report": {"actions": "read", "contents": "read", "issues": "write"},
+        "ruleset": {"contents": "read", "issues": "write"},
+    },
+    "test.yml": {"prepush": READ},
+}
+
+
 def test_every_workflow_reads_the_repository_and_nothing_more():
-    for name in ("golden.yml", "test.yml"):
-        assert yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text())["permissions"] == {
-            "contents": "read"
-        }
+    assert [p.name for p in _workflows()] == sorted(PERMISSIONS)  # a new workflow is given its token on purpose
+    for path in _workflows():
+        workflow = yaml.safe_load(path.read_text())
+        assert sorted(workflow["jobs"]) == sorted(PERMISSIONS[path.name]), path.name
+        for name, job in workflow["jobs"].items():
+            assert job.get("permissions", workflow.get("permissions")) == PERMISSIONS[path.name][name], (path, name)
 
 
 def test_the_gate_runs_the_godot_checks_before_the_tests_and_no_longer_refuses_client():

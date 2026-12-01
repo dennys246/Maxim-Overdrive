@@ -13,7 +13,9 @@ permissions:
 
 jobs:
 # Linux and macOS on every pull request and every push to main, on GitHub's hosted runners only: the repository is
-# public (2026-11-22), so macOS minutes are free, and untrusted PR code never runs on the owner's machines.
+# public (2026-11-22), so macOS minutes are free, and untrusted PR code never runs on the owner's machines. The macOS
+# jobs are advisory, not required to merge (O102): GitHub cancels queued macOS jobs it can't place, and nightly.yml
+# is the required macOS signal.
   prepush:
     strategy:
       fail-fast: false
@@ -22,10 +24,10 @@ jobs:
         python-version: ["3.12", "3.14"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0  # diff coverage needs the merge base with main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
