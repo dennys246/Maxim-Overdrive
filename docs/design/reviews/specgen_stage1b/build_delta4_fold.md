@@ -20,3 +20,10 @@ end to end, and found one NIT, folded: D5-1, a test prompt's `family` must be no
 `template` text; proven by deletion on the mini. Its residual risk, that the sealed file's *values* (`hard`,
 `single_ok`, strata, unique ids, no stage 1 id) are checked by nobody until the final test, goes to the owner: closing
 it means reading the file, which only the owner can authorise.
+
+## Record ids after the merge with main
+
+Main took O101 and O102 for other records (#94, #95) before this branch merged, so this branch's records were
+renumbered (`scripts/records.py renumber`): the build rulings O101 → **O103**, the contact-path ruling O102 → **O104**,
+the step 2 codes and C0 ruling O103 → **O105**. The review reports and fold accounts in this directory are verbatim
+and keep the ids they were written with.

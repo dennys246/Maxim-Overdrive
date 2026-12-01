@@ -107,7 +107,7 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   C1's automatic parts, so only these are labelled:
   - **every C1 candidate,** for B0 to B3 on both models;
   - **a seeded 25% of the M1 passes that carry a step 5 fault,** for B0 to B3 on both models, each by its own coin
-    (owner, 2026-11-30), weighted by 4 when C0 is estimated (C0 where the draw supports it, O103);
+    (owner, 2026-11-30), weighted by 4 when C0 is estimated (C0 where the draw supports it, O105);
   - **every C0 candidate of the A3 rerun,** so drift reads C0 on the same prompts;
   - **every C1 candidate of C2.**
 - **The expected size, and its limit.** Assuming at most 60% of a model's 712 B samples are C1 candidates, at most about 430 labels per model for C1, plus about 60 for C0's sample, plus

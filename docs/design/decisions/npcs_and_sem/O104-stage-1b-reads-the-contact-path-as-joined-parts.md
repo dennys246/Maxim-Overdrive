@@ -1,6 +1,6 @@
 ---
 version: 1
-id: O102
+id: O104
 slug: stage-1b-reads-the-contact-path-as-joined-parts
 title: Stage 1b reads the base's contact path through overlap and side contacts (owner, 2026-11-30).
 date: '2026-11-30'

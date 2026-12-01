@@ -1013,6 +1013,6 @@ closed under the stop rule (owner, 2026-11-29).
   (`evidence/probe_grammar_S.json`; build delta 1, WD6). Rerun if a pack's schemas change before the freeze.
 - done: step 5's module: exact box-cylinder and cylinder-cylinder overlap per `subcell_solids.md` §4.2 (D6 recounted,
   `spikes/specgen1b/recount_d6.py`), each code's test proven by deleting its check. Open: a cross-check against
-  `src/`'s `place` when the S steps land (delta 1, Architecture D4; O102's readings).
+  `src/`'s `place` when the S steps land (delta 1, Architecture D4; O104's readings).
 - done: the feedback sentences: one per code, tested for the indices they name and for carrying no model text (round
   1, E14, W15; `spikes/specgen1b/feedback.yaml`).

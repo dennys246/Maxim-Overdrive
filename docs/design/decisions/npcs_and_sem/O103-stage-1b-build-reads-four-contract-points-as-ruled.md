@@ -1,6 +1,6 @@
 ---
 version: 1
-id: O101
+id: O103
 slug: stage-1b-build-reads-four-contract-points-as-ruled
 title: Stage 1b's build reads four contract points as the owner ruled (owner, 2026-11-30).
 date: '2026-11-30'

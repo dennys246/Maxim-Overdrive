@@ -12,8 +12,8 @@ subcell_solids:
   coordinate_limit_um: 100000000  # §2.1's domain (§11.1 proposes 10^8, 100 m): beyond it, out_of_range, cause domain
   # How the build reads what the cited laws leave open (build round 1, A3). Each decides step 5 verdicts.
   readings:
-    overlap_joins: "two overlapping parts are joined on §8.4's contact path (owner, O102)"
-    side_contacts_join: "§4.1's side contacts count on §8.4's contact path; §8.1's bearing rule is statics (owner, O102)"
+    overlap_joins: "two overlapping parts are joined on §8.4's contact path (owner, O104)"
+    side_contacts_join: "§4.1's side contacts count on §8.4's contact path; §8.1's bearing rule is statics (owner, O104)"
     curved_side_contact: "for a cylinder's side, §4.1's overlap along the face is the stretch of the face within
       contact_tolerance_um of the cylinder (each arc's, for two cylinders); forced by §4.1's text (solids.py)"
 

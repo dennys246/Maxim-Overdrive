@@ -5,7 +5,7 @@
 - **Convert:** r1's plan is taken off (``format``, ``parts``, each primitive's ``part``), an H3 box's ``at_cm`` and
   ``size_cm`` become ``min_cm`` and ``max_cm`` exactly, in whole centimetres, before stage 1's ``v / 100``; then any
   primitive reaching past ``reach_cm`` on an axis, a cylinder's centre plus its radius included, is ``out_of_range``
-  (W5, delta 1 D11). The reach check applies to every B arm, B0 included (owner, 2026-11-30, O101), so B0 and B1
+  (W5, delta 1 D11). The reach check applies to every B arm, B0 included (owner, 2026-11-30, O103), so B0 and B1
   differ only by the plan. Stage 1's ``protocol.convert`` is unchanged and does the rest (W4).
 
 A malformed plan can't pass r1's grammar; without one (C2) it is ``plan_form``, a code of this loop's own, naming no

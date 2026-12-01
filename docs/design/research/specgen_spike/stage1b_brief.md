@@ -61,9 +61,9 @@ unchanged and refuses r1 fields as `unknown_field`, W4). In steps 1 to 4 the fir
 step 5 reports every fault it finds.
 
 1. **Read:** truncation, then the parse, as stage 1's protocol.
-2. **Convert** (all B arms, O101): `at + size` becomes `min_cm`, `max_cm` exactly (whole centimetres, before stage
+2. **Convert** (all B arms, O103): `at + size` becomes `min_cm`, `max_cm` exactly (whole centimetres, before stage
    1's `v / 100`); any primitive reaching beyond 300 cm on an axis, a cylinder's centre plus its radius included, is
-   `out_of_range` (the grammar can't bound a sum; W5, delta 1 D11; `domain`, `plan_form`: O103); `format`, `parts` and
+   `out_of_range` (the grammar can't bound a sum; W5, delta 1 D11; `domain`, `plan_form`: O105); `format`, `parts` and
    each `part` are stripped, leaving an r0 spec.
 3. **Plan** (r1), on the converted geometry: `plan_ref` (a plan index out of range, a duplicate part name, a part
    resting on itself, a part with no primitive) and `plan_rest` (a `rests_on` entry that no primitive of the part
@@ -81,7 +81,7 @@ An attempt refused in steps 1 to 4 fails M1. Step 5 decides no M1 verdict; it de
 **Diagnostics, never fed back:** connected components ignoring the floor (E3), and whether the centre of mass (stage
 1's densities) lies over the base's footprint, a preview of the world's stability (`subcell_solids.md` §8.3).
 
-**Feedback.** Every message is built from a fixed sentence per code (per cause: O101, O103) and the indices the code
+**Feedback.** Every message is built from a fixed sentence per code (per cause: O103, O105) and the indices the code
 concerns; no name (step 4's engine-written `code (field)` excepted), no model text, no world outcome
 (`subcell_solids.md` §11.3's classes: `too_small`, `outside_extent`).
 - **Spec faults of steps 2 and 4** (stage 1's codes other than those two) are fed back in every arm as its code and
@@ -106,7 +106,7 @@ the S steps `place` refuses step 5's faults itself (delta 1, D9). Added, all aut
 - **S2, fault mix:** counts per code at the scored attempt, steps 2 to 5.
 - **S3, the diagnostics** of §4.
 
-**Two composites, reported for every arm and the A3 rerun wherever the draw supports them** (delta 1, D5; O103): **C0**,
+**Two composites, reported for every arm and the A3 rerun wherever the draw supports them** (delta 1, D5; O105): **C0**,
 stage 1's (M1, no M2 flag, labelled yes); **C1**, stage 1b's (C0 and no step 5 fault). §8's rule reads C1, so rule 1's P
 is met under the upcoming rules (O97); stage 1's 0.167 and 0.058 are C0 values and sit beside C0 only. Drift is read on
 C0.
@@ -141,7 +141,7 @@ C0.
   every field stage 1's metrics read, hashed at pre-registration, run only at the final test. Nothing that hangs from
   a wall or ceiling: the scene's only anchor is the floor.
 - **The pack** is a versioned file, `pack.yaml` (`version: 1`): the common instructions, each hypothesis's delta, the
-  examples, the schemas (sentences frozen apart, O101); never edited, its SHA-256 in each run header and sample. **The
+  examples, the schemas (sentences frozen apart, O103); never edited, its SHA-256 in each run header and sample. **The
   instrument is fixed:** the checks, tolerances, `function` list and scorer are frozen at pre-registration (A8).
 - **Records:** a sample's key is (pack hash or `stage1-a3`, model, arm, prompt, seed), and a label's is (label set,
   item id), so runs and labels from different iterations never collide (W10). Run files, label sheets, keys and label

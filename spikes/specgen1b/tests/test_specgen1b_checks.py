@@ -71,7 +71,7 @@ def test_corner_plus_size_converts_exactly_to_min_and_max() -> None:
     [
         (corner([250, 0, 0], [51, 10, 10], 0), "B3"),  # at + size = 301: the grammar can't bound a sum (W5)
         (cyl([290, 50], 11, [0, 10], part=0), "B1"),  # a cylinder's centre plus its radius (D11)
-        (cyl([290, 50], 11, [0, 10]), "B0"),  # B0 too (owner, 2026-11-30, O101)
+        (cyl([290, 50], 11, [0, 10]), "B0"),  # B0 too (owner, 2026-11-30, O103)
         (box([0, 0, 0], [10, 10, 301]), "B0"),  # past the grammar: only C2, unconstrained, could write it
     ],
 )

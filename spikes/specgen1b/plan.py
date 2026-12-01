@@ -3,10 +3,10 @@ attempt's checks (steps 1 to 4 stop at their first refusal), so causes are tried
 
 1. ``plan_ref``, in the brief's order: a ``rests_on`` entry that isn't a plan index (parts in order), then a
    primitive whose ``part`` isn't one (primitives in order); a part whose name an earlier part has; a part resting on
-   itself; a part with no primitive. Each cause has its own sentence (owner, 2026-11-30, O101).
+   itself; a part with no primitive. Each cause has its own sentence (owner, 2026-11-30, O103).
 2. ``plan_rest``: a ``rests_on`` entry no primitive of the part touches, with contact as step 5 judges it
    (``solids.joined``: in contact or overlapping; overlap is step 5's to report). ``"floor"`` is the spec's base
-   (``subcell_solids.md`` §8.4): it holds when one of the part's primitives is in the base (owner, 2026-11-30, O101).
+   (``subcell_solids.md`` §8.4): it holds when one of the part's primitives is in the base (owner, 2026-11-30, O103).
 """
 
 from __future__ import annotations

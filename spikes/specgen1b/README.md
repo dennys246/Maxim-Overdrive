@@ -1,7 +1,7 @@
 # Stage 1b of the spec generator spike: the build
 
 The contract is `docs/design/research/specgen_spike/stage1b_brief.md`; the pre-registration draft is
-`stage1b_plan.md`; the owner's build rulings are O101. Throwaway spike code: nothing in `src/` imports it, and it
+`stage1b_plan.md`; the owner's build rulings are O103. Throwaway spike code: nothing in `src/` imports it, and it
 imports stage 1's modules (`spikes/specgen/`) read-only, by their bare names, editing none of them. The gate runs
 `tests/` and lints the package; it isn't type-checked by the gate (mypy's files are `src`, `tests`, `scripts`), so it
 was held to `mypy --strict` by hand at the build.
@@ -49,7 +49,7 @@ under `run_set.incomplete_runs`, and plan §6's rule (`--decide`) refuses it (ow
 ## How the cited laws are read
 
 `instrument.yaml`'s `subcell_solids.readings` holds the three that decide step 5 verdicts, so every run header carries
-them; the owner ruled the two that `subcell_solids.md` §8.4 leaves open (O102, which states them; not restated here).
+them; the owner ruled the two that `subcell_solids.md` §8.4 leaves open (O104, which states them; not restated here).
 
 - **Contact on a curved side.** §4.1's "overlap exceeds the tolerance along each face axis" is read, for a face
   touching a cylinder's side, as the stretch of the face within the tolerance of the cylinder. At a gap of exactly
@@ -57,16 +57,16 @@ them; the owner ruled the two that `subcell_solids.md` §8.4 leaves open (O102, 
   exactly tangent cylinder is a line at zero tolerance, contact only through the tolerance. Stacked faces involving a
   disc use the footprints' penetration depth (for two boxes, §4.1's own words: both axes' overlap).
 - **`plan_rest`** reads touching as step 5's joined (in contact or overlapping); `"floor"` holds when one of the
-  part's primitives is in the base (O101).
+  part's primitives is in the base (O103).
 - **The slice** draws from the dev pool's possible strata only (plan §4's owner line).
 - **A parse failure** is fed back and retried (brief §4's loop ends only at a pass, a truncation or the third retry),
   with `feedback.yaml`'s `parse_failure` sentence; stage 1's A3 ended there. Under the grammar it is rare.
-- **Step 2's own outcomes** (`out_of_range`'s `domain` cause and `plan_form`) are O103's; an integer past Python's
+- **Step 2's own outcomes** (`out_of_range`'s `domain` cause and `plan_form`) are O105's; an integer past Python's
   digit limit is a parse failure, so no reply can crash a check (build round 1, TB1).
 - **C0 and C1 from labels** weight each labelled candidate by the inverse of its chance of being drawn: four of a
   cell's candidates at an iteration, all C1 candidates and a quarter of the step 5 faults at the final test. A cell
   whose draw can't support a composite reports None and why: C0 for an iteration's B arms (only C1 candidates are
-  drawn), and C0 for C2 (its step 5 faults are never drawn; O103).
+  drawn), and C0 for C2 (its step 5 faults are never drawn; O105).
 
 ## D6 recounted with exact cylinders (`python -m specgen1b.recount_d6`)
 
@@ -92,4 +92,4 @@ The 1 mm tolerance decides 58 of 106,546 pairs (each an exactly tangent curved s
 - **The test prompts' format** is the sealed file's own, read from its key names and value types only, never its
   content (2026-11-30): version 0, a `split` name and `prompts`, each with the plan's fields; the reader follows it
   (owner, 2026-11-30), tested on stand-in files of that shape.
-- **Not yet: the cross-check against `src/`'s `place`** once the S steps land (delta 1, D4; O102's readings).
+- **Not yet: the cross-check against `src/`'s `place`** once the S steps land (delta 1, D4; O104's readings).

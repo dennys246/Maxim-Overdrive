@@ -1,4 +1,4 @@
-# Stage 1b's feedback sentences (stage1b_brief.md §4 "Feedback"; O101: a frozen file, not the pack, and one sentence
+# Stage 1b's feedback sentences (stage1b_brief.md §4 "Feedback"; O103: a frozen file, not the pack, and one sentence
 # per plan_ref cause). Frozen by SHA-256 at the freeze commit. A message is the attempt's faults in step order, each
 # "<code>: <sentence>" with only the indices named in braces filled in (whole numbers this code wrote), then
 # `closing`. A world outcome is `world_outcome` alone, naming no code. Step 4's spec faults lead with place's own
