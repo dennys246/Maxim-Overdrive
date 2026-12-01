@@ -58,7 +58,7 @@ def test_no_required_checks_at_all_is_every_o102_check_missing():
     assert ruleset.findings(OTHER_RULES) == [f"in O102 but not required on main: {c}" for c in sorted(ruleset.REQUIRED)]
 
 
-@pytest.mark.parametrize(("contexts", "code"), [(ruleset.REQUIRED, 0), (("golden",), 1)])
+@pytest.mark.parametrize(("contexts", "code"), [(ruleset.REQUIRED, 0), (("golden",), 3)])
 def test_main_exits_nonzero_and_says_so_on_a_difference(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], contexts: tuple[str, ...], code: int
 ):
@@ -85,12 +85,12 @@ def _pull_request_checks() -> set[str]:
     return names
 
 
-def test_the_list_is_every_pull_request_check_but_the_macos_ones_o102_drops_and_b49_names_it():
+def test_the_list_is_every_pull_request_check_but_the_macos_ones_o102_drops_and_b49_cites_it():
     produced, dropped = _pull_request_checks(), {c for c in _pull_request_checks() if "macos" in c}
     assert dropped == {"prepush (macos-latest, 3.12)", "prepush (macos-latest, 3.14)"}
     assert all(f"`{c}`" in O102.read_text() for c in dropped)  # O102 names what it drops
     assert set(ruleset.REQUIRED) == produced - dropped
-    assert all(f"`{c}`" in B49.read_text() or c == "golden" for c in ruleset.REQUIRED)  # B49 names the list
+    assert "scripts/check_ruleset.py::REQUIRED" in B49.read_text()  # B49 cites the list's one statement
 
 
 def test_the_nightly_reads_main_s_rules_and_opens_one_issue_when_they_drift():
@@ -102,5 +102,10 @@ def test_the_nightly_reads_main_s_rules_and_opens_one_issue_when_they_drift():
     assert "python3 scripts/check_ruleset.py" in compare
     call = next(line for line in compare.splitlines() if "check_ruleset.py" in line)
     assert not re.search(r"(?<!\|)\|(?!\|)", call)  # no pipefail in GitHub's default shell: a pipe hides the status
-    assert report["if"] == "failure()"
+    # The exit status survives to the job and reaches the issue step: kept, recorded, then exited with.
+    assert job["steps"][1]["id"] == "compare"
+    assert '> "$RUNNER_TEMP/findings.txt" || status=$?' in call
+    assert compare.rstrip().splitlines()[-2:] == ['echo "status=$status" >> "$GITHUB_OUTPUT"', 'exit "$status"']
+    assert ruleset.DRIFT == 3
+    assert report["if"] == f"failure() && steps.compare.outputs.status == '{ruleset.DRIFT}'"  # a drift, not a crash
     assert "map(select(.title == env.TITLE))" in report["run"]  # the exact title, so it never duplicates the issue
