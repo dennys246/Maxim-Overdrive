@@ -22,7 +22,7 @@ was held to `mypy --strict` by hand at the build.
 | `labels.py`, `labelsets.py`, `labelpage.py` | the label formats; the seeded draws; the labelling page |
 | `probe_grammar.py`, `recount_d6.py`, `measure_rule1.py` | checklist W14's probe for the mini; delta 1's D6 recount; stage 1 under rule 1 (O106) |
 
-## Running (nothing runs before the freeze)
+## Running (frozen: `freeze.sha256`, owner, 2026-11-30)
 
 The runs and the scorer refuse a tree whose instrument doesn't match `freeze.sha256`, and the freeze is the owner's
 call (plan §8). The manifest covers plan §7's instrument (`freeze.FROZEN`), `runcell.py` (what a run writes and which
