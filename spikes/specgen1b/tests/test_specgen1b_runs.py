@@ -325,6 +325,9 @@ def test_the_test_prompts_are_read_only_at_the_frozen_hash(tmp_path: Path) -> No
         ["a bench"],
         [{**GOOD, "id": ["t001"]}],  # TB7
         [{**GOOD, "expect": "wood"}],
+        [{**GOOD, "family": ""}],  # D5-1: as the refusal says, non-empty
+        [{**GOOD, "family": "  "}],
+        [{**GOOD, "template": 3}],  # D5-1: a template is text
         [{**GOOD, "id": "f01"}],  # WB5: stage 1's dev prompt f01 has this id
     ],
 )

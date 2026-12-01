@@ -62,8 +62,9 @@ def _check_test_prompt(p: object, n: int) -> None:
         raise FileRefused(f"test prompt {p['id']!r}: expect is a list of material names")
     if p["stratum"] not in POSSIBLE:
         raise FileRefused(f"test prompt {p['id']!r}: stratum {p['stratum']!r} isn't a possible one (plan §3)")
-    if not isinstance(p["text"], str) or not p["text"].strip() or not isinstance(p["family"], str):
-        raise FileRefused(f"test prompt {p['id']!r}: text and family must be non-empty strings")
+    texts = (p["text"], p["family"])
+    if not all(isinstance(t, str) and t.strip() for t in texts) or not isinstance(p.get("template", ""), str):
+        raise FileRefused(f"test prompt {p['id']!r}: text and family must be non-empty strings, a template text")
     if type(p["seen"]) is not bool:
         raise FileRefused(f"test prompt {p['id']!r}: seen must be true or false")
     if p.get("hard", "shape") != "shape" or p.get("single_ok", True) is not True:

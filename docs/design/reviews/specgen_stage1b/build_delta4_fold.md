@@ -12,3 +12,11 @@ status is the author's proposal** (O25). Each guard was proven by deletion on th
 
 The reviewer's observation on `labelpage._number` keeping a bound the reader now owns is noted: it is the only guard
 for `_prims_ok`'s direct callers, which the tests exercise, so it stays.
+
+## Delta round 5
+
+Delta round 5 (`build_delta5_executor_trust_wire.md`) set D4-1, D4-2 and the format change to fixed, traced the format
+end to end, and found one NIT, folded: D5-1, a test prompt's `family` must be non-empty (as its refusal said) and a
+`template` text; proven by deletion on the mini. Its residual risk, that the sealed file's *values* (`hard`,
+`single_ok`, strata, unique ids, no stage 1 id) are checked by nobody until the final test, goes to the owner: closing
+it means reading the file, which only the owner can authorise.
