@@ -77,8 +77,9 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   - Each iteration's drift labels draw from it.
   - It is run once more on the test set at the final test.
 - **The slice, small and S first** (owner, 2026-11-29, lever 2).
-  - Each iteration draws 20 dev prompts with `numpy.random.default_rng(1000 + k)` for iteration k, and runs B0 to B3
-    at seed 0 on S. Every second iteration (k even) also runs them on R, as the confirmation.
+  - Each iteration draws 20 dev prompts with `numpy.random.default_rng(1000 + k)` for iteration k, from the 127
+    possible ones only (the test set holds no impossible prompt; owner, 2026-11-30), and runs B0 to B3 at seed 0 on
+    S. Every second iteration (k even) also runs them on R, as the confirmation.
   - Cost on the mini, from stage 1's per-sample times scaled by r1's longer reply and unmeasured until pack v1 runs:
     about 30 min for S, plus about 2 h for R on even iterations.
   - With 80 samples per model, the objective's standard error is about 0.05, so a change smaller than about 0.1
@@ -112,8 +113,8 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
 - **Labels, blind, in one set across arms and models, stage 1's rubric.** C1 needs no label on a sample that fails
   C1's automatic parts, so only these are labelled:
   - **every C1 candidate,** for B0 to B3 on both models;
-  - **a seeded 25% of the M1 passes that carry a step 5 fault,** for B0 to B3 on both models, weighted by 4 when C0
-    is estimated (brief §5 reports C0 for every arm);
+  - **a seeded 25% of the M1 passes that carry a step 5 fault,** for B0 to B3 on both models, each by its own coin
+    (owner, 2026-11-30), weighted by 4 when C0 is estimated (C0 where the draw supports it, O105);
   - **every C0 candidate of the A3 rerun,** so drift reads C0 on the same prompts;
   - **every C1 candidate of C2.**
 - **The expected size, and its limit.** Assuming at most 60% of a model's 712 B samples are C1 candidates, at most about 430 labels per model for C1, plus about 60 for C0's sample, plus
