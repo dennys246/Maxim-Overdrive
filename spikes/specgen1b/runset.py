@@ -12,7 +12,7 @@ then the output names every file that moved.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +22,7 @@ from specgen1b import outcomes, prompts, provenance
 from specgen1b.arms import A3_PACK, A3_RERUN, B_ARMS, HOSTED
 from specgen1b.instrument import Instrument
 from specgen1b.outcomes import Outcome
-from specgen1b.records import read_run
+from specgen1b.records import SampleKey, read_run
 from specgen1b.strict import FileRefused
 
 A3_SPLIT_FOR = {"tuning": "dev", "test": "test"}  # the A3 rerun read beside each B-arm split
@@ -34,6 +34,8 @@ class Context:
     iteration: int | None
     moved: tuple[str, ...]  # files whose recorded tree differs from the one scored on (only with rescore)
     incomplete: tuple[tuple[str, str, int], ...] = ()  # (file, run kind, prompts missing), for runs that stopped short
+    # The dev A3 rerun's attempts by sample, as this load validated them, for the replay against stage 1 (O106).
+    a3_dev_attempts: Mapping[SampleKey, Sequence[Mapping[str, Any]]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -59,6 +61,20 @@ def _context(heads: Sequence[Mapping[str, Any]]) -> tuple[str, int | None]:
     if len(a3) != 1:
         raise FileRefused(f"the A3 reruns are of {sorted(a3)} splits: score one at a time")
     return a3.pop(), None
+
+
+def _one_file_per_cell(read: Sequence[tuple[Path, Mapping[str, Any], Any]], models: Iterable[str]) -> None:
+    """Each run file one of the engine's models (stage 1's `arms.yaml`), and one file per run: a run is one file
+    (records), so no number reads a cell split across files or a model nothing pins (build O106 review)."""
+    known, seen = set(models), dict[tuple[Any, ...], str]()
+    for path, head, _ in read:
+        run = head["run"]
+        model, cell = head["model"]["id"], (head["model"]["id"], head["arm"], run["split"], run["iteration"])
+        if model not in known:
+            raise FileRefused(f"{path.name}: model {model!r} is none of the engine's {sorted(known)}")
+        if cell in seen:
+            raise FileRefused(f"{path.name} and {seen[cell]} are two run files of one run, {model}/{head['arm']}")
+        seen[cell] = path.name
 
 
 def _one_pack(heads: Sequence[Mapping[str, Any]]) -> None:
@@ -133,6 +149,8 @@ def load(
     """Every sample of one run set, re-derived; refused unless each run's frozen files are this tree's."""
     read = [(p, *read_run(p)) for p in paths]  # a list, so a file passed twice is read twice and refused below
     heads = [h for _, h, _ in read]
+    arms_yaml = protocol.load_arms()
+    _one_file_per_cell(read, arms_yaml["engine"]["models"])
     against = _Against(test_ids, frozen, now, rescore)
     moved, incomplete = [], []
     for path, head, samples in read:
@@ -141,7 +159,7 @@ def load(
         incomplete += [(path.name, head["run"]["what"], missing)] if missing else []
     split, iteration = _context(heads)
     _one_pack(heads)
-    arms_yaml, packs, out = protocol.load_arms(), outcomes.packs_by_hash(inst), {}
+    packs, out = outcomes.packs_by_hash(inst), {}
     for path, head, samples in read:
         for rec in samples:
             pid = rec["key"]["prompt_id"]
@@ -151,4 +169,11 @@ def load(
             if o.key in out:
                 raise FileRefused(f"{o.key} appears in two run files")
             out[o.key] = o
-    return [out[k] for k in sorted(out)], Context(split, iteration, tuple(sorted(moved)), tuple(sorted(incomplete)))
+    replay = {
+        SampleKey(**rec["key"]): rec["attempts"]
+        for _, head, samples in read
+        if head["run"]["what"] == "a3-rerun" and head["run"]["split"] == "dev"
+        for rec in samples
+    }
+    ctx = Context(split, iteration, tuple(sorted(moved)), tuple(sorted(incomplete)), replay)
+    return [out[k] for k in sorted(out)], ctx

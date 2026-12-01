@@ -11,7 +11,7 @@ The composites' automatic parts (brief §5): a **C0 candidate** passes M1 and ca
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -93,10 +93,16 @@ def _b_outcome(
     return checked[i][0], len(checked), i != rec["scored"]
 
 
+def a3_verdict(attempts: Sequence[Mapping[str, Any]], arms_yaml: Mapping[str, Any]) -> tuple[Any, Any]:
+    """Stage 1's A3 verdict on a sample, as stage 1 scores it: its last attempt, an overflow read as truncated. The one
+    place this is read, for the A3 rerun's outcomes and for stage 1's own replies alike (O106)."""
+    last = attempts[-1]
+    finish = "length" if last["context_overflow"] else last["finish"]
+    return protocol.classify(last["raw"], finish, A3_RERUN, arms_yaml)
+
+
 def _a3_outcome(rec: Mapping[str, Any], inst: Instrument, arms_yaml: Mapping[str, Any]) -> Any:
-    last = rec["attempts"][-1]
-    finish = "length" if last.get("context_overflow") else last["finish"]
-    verdict, spec = protocol.classify(last["raw"], finish, A3_RERUN, arms_yaml)
+    verdict, spec = a3_verdict(rec["attempts"], arms_yaml)
     faults: tuple[Fault, ...] = ()  # step 5's, when it ran
     diag = None
     if verdict.m1_pass and spec is not None:

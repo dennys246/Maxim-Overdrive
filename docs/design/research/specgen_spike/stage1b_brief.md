@@ -1,14 +1,14 @@
-# Spec generator spike, stage 1b: structure and support (brief, 2026-11-29; round 1 and delta 1 folded, rounds closed)
+# Spec generator spike, stage 1b: structure and support (brief, 2026-11-29; reviewed)
 
 Stage 1 (`plan.md`) ended in §6's rule 3: R-A3 0.167 [0.083, 0.267], S-A3 0.058 [0.008, 0.125], against P = 0.8
-(`results.md`, "§6, decided", landing with `phase6/specgen-labels`). The owner chose structure and support, run as
+(`results.md`, "§6, decided"). The owner chose structure and support, run as
 iterated prompt engineering (O97). This brief holds stage 1b's contract. No `src/` change; spike code, throwaway.
 
 ## 1. What stage 1 showed
 
 - **R's misses are semantic.** Of R-A3's 100 paired samples that aren't good, 86 pass M1 (13 to 20 only as
   `too_small`, E4) but are labelled partly or no.
-- **The owner's notes, tallied post hoc.** One reader tagged the 156 notes after all 218 labels were in
+- **The owner's notes, tallied post hoc.** One reader tagged the 156 notes after all labels were in
   (`scores/posthoc_note_tags.json`). No scheme was pre-registered, so the counts steer and decide nothing: wrong
   structure or orientation 48, a hollow or opening 34, proportions 28, a named part missing 27, floating or detached
   20, a part buried in another 18, the wrong shape for a part 15, rotation or a curve 8, the viewer 7, beyond the
@@ -107,9 +107,9 @@ the S steps `place` refuses step 5's faults itself (delta 1, D9). Added, all aut
 - **S3, the diagnostics** of §4.
 
 **Two composites, reported for every arm and the A3 rerun wherever the draw supports them** (delta 1, D5; O105): **C0**,
-stage 1's (M1, no M2 flag, labelled yes); **C1**, stage 1b's (C0 and no step 5 fault). §8's rule reads C1, so rule 1's P
-is met under the upcoming rules (O97); stage 1's 0.167 and 0.058 are C0 values and sit beside C0 only. Drift is read on
-C0.
+stage 1's (M1, no M2 flag, labelled yes); **C1**, stage 1b's (C0 and no step 5 fault). §8's rule reads C1 and what
+passes it under the upcoming rules (O97); stage 1's 0.167 and 0.058 are C0 values and sit beside C0 only. Drift is read
+on C0 and on replies (O106).
 
 ## 6. Arms
 
@@ -146,8 +146,8 @@ C0.
 - **Records:** a sample's key is (pack hash or `stage1-a3`, model, arm, prompt, seed), and a label's is (label set,
   item id), so runs and labels from different iterations never collide (W10). Run files, label sheets, keys and label
   files carry `version` fields.
-- **An iteration** runs the four B arms on a tuning slice sized at pre-registration from cost (the whole pool at
-  4 seeds is about 11 h per arm on R), and reports every automatic metric.
+- **An iteration** runs the four B arms on a tuning slice sized at pre-registration from cost (plan §4), and reports
+  every automatic metric.
 - **Labels, every second iteration:** 40 blind renders from the slice, mixing the B arms and the A3 rerun, each with optional
   `failures` ticked from §1's ten themes, fixed at pre-registration (O97).
 - **Stop:** when the owner calls it or after a pack count fixed at pre-registration. The last pack is frozen and the
@@ -158,13 +158,14 @@ C0.
 - **Run:** the test set; B0 to B3 on R and S with the frozen pack; the A3 rerun; C2.
 - **Labels:** one blind set mixing every arm and model, A3 rerun included, with stage 1's rubric (exact shape).
 - **Intervals** in the rule are family-wise 95%, Bonferroni-adjusted over the comparisons each rule makes per
-  model (four lower bounds for rule 1, three pairs for rule 2).
-- **The rule, per model, on C1, checked in order:** (1) any B arm whose good-spec rate's lower bound reaches P becomes the
-  Phase 6 caller candidate; (2) each hypothesis is read on its pair, H1 on B1 − B0, H2 on B2 − B1, H3 on B3 − B2
-  (H3 on M1 overall, since a primitive past 300 cm is now `out_of_range`): a mechanism whose paired Δ excludes zero, with
-  the later arm higher, is adopted into the generator's loop, and the owner decides whether decomposition (§10),
-  stage 2 or a world spec change comes next; (3) otherwise the structure line isn't the bottleneck, and the report
-  says what the notes point to.
+  model (four arms for rule 1, three pairs for rule 2).
+- **The rule, per model, checked in order:** (1) any B arm whose **precision**, yes among its C1 candidates, has an
+  exact lower bound reaching `P_q`, and whose **cost**, model calls per C1 candidate, has an upper bound within `C_max`
+  (`instrument.yaml`; O106), becomes the Phase 6 caller candidate; (2) each hypothesis is read on its pair, H1 on B1 −
+  B0, H2 on B2 − B1, H3 on B3 − B2 (H3 on M1 overall, since a primitive past 300 cm is now `out_of_range`): a mechanism
+  whose paired Δ excludes zero, with the later arm higher, is adopted into the generator's loop, and the owner decides
+  whether decomposition (§10), stage 2 or a world spec change comes next; (3) otherwise the structure line isn't the
+  bottleneck, and the report says what the notes point to.
 - **Step 5 verdicts are conditional** on the named `subcell_solids.md` revision. When the S steps land, the report
   rescores M1, S1 and C1 under `src/`; H2's Δ can't be rescored and stays conditional on that revision (D4).
 - **Power:** the target half-width of each Δ's interval is the owner's to set at pre-registration; the test set's

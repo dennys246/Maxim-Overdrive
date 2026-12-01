@@ -10,17 +10,17 @@ was held to `mypy --strict` by hand at the build.
 
 | Module | Does |
 |---|---|
-| `instrument.yaml`, `instrument.py` | the frozen instrument: `subcell_solids.md`'s commit and copied values, the 300 cm reach, retries, the `function` list, the ten `failures` themes, the seeds and sizes, the rule's arms, pairs and P |
+| `instrument.yaml`, `instrument.py` | the frozen instrument: `subcell_solids.md`'s commit and copied values, the 300 cm reach, retries, the `function` list, the ten `failures` themes, the seeds and sizes, the rule's arms, pairs and rule 1's bars (`P_q`, `C_max`), the pins of stage 1's A3 runs |
 | `solids.py` | §4.1 contact, §4.2 overlap, §8.4's base, in integer micrometres |
 | `reply.py`, `plan.py`, `rules.py`, `check.py` | steps 1–2, step 3, step 5 and the diagnostics, and all five as one pure function |
 | `feedback.yaml`, `feedback.py`, `faults.py` | the frozen sentences, and messages built only from them and whole-number indices, except step 4's, which carry `place`'s engine-written `code` or `code (field)` (never model text: `Refused.field` is a name simcore wrote) |
 | `arms.py`, `pack.py`, `packs/pack_01.yaml` | the arms table; packs (common text, disjoint deltas, three example forms, schemas) |
 | `loop.py`, `runcell.py`, `serve.py`, `run.py` | the retry loop; what a run writes and which prompts it samples (frozen); the host side (the only clock); the entry points' argument parsing |
 | `records.py`, `freeze.py`, `prompts.py` | run files and their keys; the freeze manifest; the slice and the sealed test set |
-| `provenance.py`, `runset.py` | what a run ran on, and the drift check; one run set per scoring (one split and iteration, one pack across the B arms and C2, each run's kind matching its arm, each run's prompts the ones its kind samples) |
-| `outcomes.py`, `stats.py`, `scorer.py` | re-derived outcomes; plan §6's bootstrap; the metrics, the weighted composites, the rule |
+| `provenance.py`, `runset.py` | what a run ran on, and the check that the code tree hasn't moved (`provenance.drift`); one run set per scoring (one split and iteration, one pack across the B arms and C2, each run's kind matching its arm, each run's prompts the ones its kind samples) |
+| `outcomes.py`, `stats.py`, `drift.py`, `scorer.py` | re-derived outcomes; plan §6's bootstrap; the A3 rerun against stage 1's replies; the metrics, the weighted composites, the rule |
 | `labels.py`, `labelsets.py`, `labelpage.py` | the label formats; the seeded draws; the labelling page |
-| `probe_grammar.py`, `recount_d6.py` | checklist W14's probe for the mini; delta 1's D6 recount |
+| `probe_grammar.py`, `recount_d6.py`, `measure_rule1.py` | checklist W14's probe for the mini; delta 1's D6 recount; stage 1 under rule 1 (O106) |
 
 ## Running (nothing runs before the freeze)
 
@@ -67,6 +67,10 @@ them; the owner ruled the two that `subcell_solids.md` §8.4 leaves open (O104, 
   cell's candidates at an iteration, all C1 candidates and a quarter of the step 5 faults at the final test. A cell
   whose draw can't support a composite reports None and why: C0 for an iteration's B arms (only C1 candidates are
   drawn), and C0 for C2 (its step 5 faults are never drawn; O105).
+- **Rule 1** is brief §8's, at the instrument's bars (O106): `scorer.rule1_arm`, with `stats.precision` (exact) and
+  `stats.calls_per` (bootstrap); `measure_rule1.py` scored stage 1's runs under it (`evidence/rule1_stage1.json`).
+- **The replay** (`drift.py`, scored as `drift_vs_stage1`) holds the dev A3 rerun to stage 1's seed-0 replies, prompt
+  by prompt (plan §4); it is reported and decides nothing (O106).
 
 ## D6 recounted with exact cylinders (`python -m specgen1b.recount_d6`)
 

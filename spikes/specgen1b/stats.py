@@ -5,12 +5,16 @@ the prompt bootstrap is a plain bootstrap.
 
 A value is (numerator, denominator) per prompt, so a weighted estimate (C0 with the 25% sample counted 4 times) is
 bootstrapped with its weights carried (plan §6). Levels are two-sided, from the family-wise 95% Bonferroni-split over
-the comparisons each rule makes per model: 98.75% for rule 1's four lower bounds, 98.33% for rule 2's three pairs.
+the comparisons each rule makes per model: 98.75% for rule 1's four arms (each arm's two bounds an intersection,
+O106), 98.33% for rule 2's three pairs. Rule 1's precision is the one exception to the bootstrap: a binomial count
+over the candidates, a few dozen per arm, where the percentile bootstrap undercovers, so it takes the exact
+Clopper-Pearson bound (owner, 2026-11-30; O106).
 """
 
 from __future__ import annotations
 
 import hashlib
+import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -72,3 +76,59 @@ def paired_delta(
     lo, hi = bounds(draws, lvl)
     delta = float(ln.sum() / ld.sum() - en.sum() / ed.sum())
     return {"delta": delta, "lo": lo, "hi": hi, "prompts": len(keys), "level": lvl}
+
+
+def _tail_at_least(k: int, n: int, p: float) -> float:
+    """P(X >= k) for X ~ Binomial(n, p), each term summed in log space, so no count overflows a float."""
+    if p <= 0.0:
+        return 0.0
+    if p >= 1.0:
+        return 1.0
+    log_p, log_q = math.log(p), math.log1p(-p)
+    return math.fsum(
+        math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * log_p + (n - i) * log_q)
+        for i in range(k, n + 1)
+    )
+
+
+def exact_lower(k: int, n: int, lvl: float) -> float | None:
+    """The Clopper-Pearson lower bound of a binomial proportion, k of n, at two-sided ``lvl``: the p at which
+    P(X >= k) equals the lower tail (1 - lvl) / 2, found by bisection to 1e-12 (the tail rises with p). None for n = 0;
+    0 for k = 0."""
+    if n == 0:
+        return None
+    if k == 0:
+        return 0.0
+    tail, lo, hi = (1 - lvl) / 2, 0.0, 1.0
+    while hi - lo > 1e-12:
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if _tail_at_least(k, n, mid) > tail else (mid, hi)
+    return lo
+
+
+def precision(values: Mapping[str, tuple[float, float]], lvl: float) -> dict[str, Any]:
+    """Rule 1's precision (O106): yes among the candidates, summed over prompts, with its exact lower bound."""
+    k = int(sum(v[0] for v in values.values()))
+    n = int(sum(v[1] for v in values.values()))
+    return {"rate": k / n if n else None, "lo": exact_lower(k, n, lvl), "yes": k, "candidates": n, "level": lvl}
+
+
+def calls_per(values: Mapping[str, tuple[float, float]], name: str, lvl: float, inst: Instrument) -> dict[str, Any]:
+    """Rule 1's cost (O106): model calls per delivered object, Σ calls / Σ C1 candidates over prompts, with its upper
+    bound from the prompt bootstrap. A resample that delivers nothing costs without bound, never 0."""
+    keys = sorted(values)
+    calls = np.array([values[k][0] for k in keys], dtype=float)
+    cands = np.array([values[k][1] for k in keys], dtype=float)
+    if not keys or cands.sum() == 0:
+        return {"rate": None, "hi": None, "unbounded": True, "prompts": len(keys), "level": lvl}
+    resamples = inst.sizes["resamples"]
+    idx = rng_for(inst.seeds["bootstrap"], name).integers(0, len(keys), size=(resamples, len(keys)))
+    delivered = cands[idx].sum(axis=1)
+    draws = np.divide(calls[idx].sum(axis=1), delivered, out=np.full(resamples, np.inf), where=delivered > 0)
+    # The order statistic at or above the upper percentile: no interpolation across an unbounded draw, and never below
+    # the interpolated bound, so the upper bound stays conservative.
+    hi = float(np.percentile(draws, 100 - 100 * (1 - lvl) / 2, method="higher"))
+    # An unbounded upper bound is reported as None with the flag, never as JSON's non-standard Infinity.
+    bounded = math.isfinite(hi)
+    return {"rate": float(calls.sum() / cands.sum()), "hi": hi if bounded else None, "unbounded": not bounded,
+            "prompts": len(keys), "level": lvl}  # fmt: skip
