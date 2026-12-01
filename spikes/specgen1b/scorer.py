@@ -6,7 +6,8 @@ to 5), S3 (the diagnostics), the attempts used, the C0 and C1 candidate rates, a
 C1 candidate rate over the four B arms. With labels it adds C0 and C1 (brief §5): each labelled candidate counts its
 draw weight (the inverse of its chance of being drawn), so a cell's estimate is unbiased; a cell whose draw can't
 support an estimate reports None and why. At the final test, plan §6's rule per model:
-1. any B arm whose C1 lower bound, at 98.75% two-sided, reaches P becomes the Phase 6 caller candidate;
+1. any B arm whose precision and cost clear the instrument's bars (brief §8, O106) becomes the Phase 6 caller
+   candidate;
 2. each hypothesis on its pair (H1: B1 - B0, H2: B2 - B1, both on C1; H3: B3 - B2 on M1), at 98.33%: a paired Δ that
    excludes zero with the later arm higher is adopted into the generator's loop;
 3. otherwise, neither.
@@ -34,7 +35,7 @@ from typing import Any
 
 import protocol  # stage 1's, read-only
 
-from specgen1b import freeze, labels, labelsets, prompts, provenance, runset, stats
+from specgen1b import drift, freeze, labels, labelsets, prompts, provenance, runset, stats
 from specgen1b.arms import A3_RERUN, B_ARMS
 from specgen1b.instrument import Instrument, load_instrument
 from specgen1b.labels import Label
@@ -166,14 +167,46 @@ def require_labels(outs: Sequence[Outcome], lab: Labels, models: Sequence[str]) 
         raise FileRefused(f"§6 needs every C1 candidate labelled: {len(missing)} missing (e.g. {missing[:2]})")
 
 
+def precision_value(o: Outcome, lab: Labels) -> float | None:
+    """A sample's part in rule 1's precision (brief §8): a C1 candidate's label, 1 for yes; None for any other
+    sample, which the game's caller never shows."""
+    if not o.c1_candidate or o.key not in lab:
+        return None
+    return float(lab[o.key].label == "yes")
+
+
+def _calls_and_deliveries(outs: Iterable[Outcome]) -> dict[str, tuple[float, float]]:
+    """(model calls, C1 candidates) per prompt: rule 1's cost, calls per delivered object (brief §8)."""
+    acc: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
+    for o in outs:
+        acc[o.key.prompt_id][0] += o.attempts
+        acc[o.key.prompt_id][1] += float(o.c1_candidate)
+    return {k: (v[0], v[1]) for k, v in acc.items()}
+
+
+def rule1_arm(outs: Sequence[Outcome], lab: Labels, inst: Instrument, name: str) -> dict[str, Any]:
+    """Brief §8's rule 1 for one arm, at the instrument's bars (`P_q`, `C_max`; O106): precision's exact lower
+    bound and cost's bootstrap upper bound, each at the rule's level, both required."""
+    unlabelled = [o.key for o in outs if o.c1_candidate and o.key not in lab]
+    if unlabelled:
+        raise FileRefused(f"rule 1 reads every C1 candidate's label: {len(unlabelled)} missing (e.g. {unlabelled[0]})")
+    rule, lvl = inst.rule, stats.level(len(inst.rule["rule1_arms"]))
+    precision = stats.precision(_per_prompt(outs, lambda o: precision_value(o, lab)), lvl)
+    cost = stats.calls_per(_calls_and_deliveries(outs), f"rule1/cost/{name}", lvl, inst)
+    holds = (
+        precision["lo"] is not None and precision["lo"] >= rule["P_q"],
+        cost["hi"] is not None and cost["hi"] <= rule["C_max"],
+    )
+    return {"precision": precision, "cost": cost, "candidate": all(holds)}
+
+
 def decision(outs: Sequence[Outcome], lab: Labels, inst: Instrument, model: str) -> dict[str, Any]:
     cells = _cells([o for o in outs if o.key.model == model])
     rule = inst.rule
     c1 = {a: _per_prompt(cells[(model, a)], lambda o: c1_value(o, lab)) for a in B_ARMS}
     m1 = {a: _per_prompt(cells[(model, a)], lambda o: o.m1_pass) for a in B_ARMS}
-    lvl1 = stats.level(len(rule["rule1_arms"]))
-    rule1 = {a: stats.rate(c1[a], f"rule1/{model}/{a}", lvl1, inst) for a in rule["rule1_arms"]}
-    candidates = [a for a, r in rule1.items() if r["lo"] is not None and r["lo"] >= rule["P"]]
+    rule1 = {a: rule1_arm(cells[(model, a)], lab, inst, f"{model}/{a}") for a in rule["rule1_arms"]}
+    candidates = [a for a, r in rule1.items() if r["candidate"]]
     lvl2, pairs = stats.level(len(rule["rule2_pairs"])), {}
     for later, earlier in rule["rule2_pairs"]:
         metric = rule["rule2_metric"].get(f"{later}-{earlier}", "c1")
@@ -258,6 +291,7 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
         },
         "cells": {"/".join(c): cell_metrics(c, cs, inst) for c, cs in cells.items()},
         "objective_c1_candidate_mean_b_arms": objective(cells),
+        "drift_vs_stage1": drift.compare(outs, ctx.a3_dev_attempts, inst, protocol.load_arms()),
     }
     if args.labels:
         result.update(_labels(args, outs, inst, ctx))

@@ -37,12 +37,12 @@ class FreezeRefused(ValueError):
 
 
 FROZEN = (
-    "__init__.py", "arms.py", "check.py", "faults.py", "feedback.py", "feedback.yaml", "freeze.py", "instrument.py",
-    "instrument.yaml", "labels.py", "labelsets.py", "loop.py", "outcomes.py", "pack.py", "plan.py", "prompts.py",
-    "provenance.py", "records.py", "reply.py", "rules.py", "runcell.py", "runset.py", "scorer.py", "solids.py",
-    "stats.py", "strict.py",
+    "__init__.py", "arms.py", "check.py", "drift.py", "faults.py", "feedback.py", "feedback.yaml", "freeze.py",
+    "instrument.py", "instrument.yaml", "labels.py", "labelsets.py", "loop.py", "outcomes.py", "pack.py", "plan.py",
+    "prompts.py", "provenance.py", "records.py", "reply.py", "rules.py", "runcell.py", "runset.py", "scorer.py",
+    "solids.py", "stats.py", "strict.py",
 )  # fmt: skip
-UNFROZEN = ("labelpage.py", "probe_grammar.py", "recount_d6.py", "run.py", "serve.py")
+UNFROZEN = ("labelpage.py", "measure_rule1.py", "probe_grammar.py", "recount_d6.py", "run.py", "serve.py")
 
 
 def frozen_files(base: Path) -> list[str]:

@@ -1,0 +1,41 @@
+{
+ "R": {
+  "c1_candidates": 399,
+  "calls": 1915,
+  "cost_calls_per_delivered": {
+   "hi": 6.1117647058823525,
+   "level": 0.9875,
+   "prompts": 150,
+   "rate": 4.799498746867168,
+   "unbounded": false
+  },
+  "precision_paired_set": {
+   "candidates": 43,
+   "level": 0.9875,
+   "lo": 0.11121479344728868,
+   "rate": 0.2558139534883721,
+   "yes": 11
+  },
+  "samples": 1200
+ },
+ "S": {
+  "c1_candidates": 292,
+  "calls": 3344,
+  "cost_calls_per_delivered": {
+   "hi": 15.648401826484019,
+   "level": 0.9875,
+   "prompts": 150,
+   "rate": 11.452054794520548,
+   "unbounded": false
+  },
+  "precision_paired_set": {
+   "candidates": 32,
+   "level": 0.9875,
+   "lo": 0.053276644136531104,
+   "rate": 0.1875,
+   "yes": 6
+  },
+  "samples": 1200
+ },
+ "what": "stage 1's A3 runs under stage 1b's rule 1 (O106)"
+}

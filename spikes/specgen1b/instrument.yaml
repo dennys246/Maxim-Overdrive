@@ -17,6 +17,12 @@ subcell_solids:
     curved_side_contact: "for a cylinder's side, §4.1's overlap along the face is the stretch of the face within
       contact_tolerance_um of the cylinder (each arc's, for two cylinders); forced by §4.1's text (solids.py)"
 
+# Stage 1's seed-0 A3 replies the A3 rerun is compared with, prompt by prompt (plan §4; owner, 2026-11-30; O106):
+# its run files in spikes/specgen/runs/, pinned by SHA-256 so the reference can't move.
+stage1_a3_runs:
+  R: a73f53b8921f24246235cbed3f18d5ba2c4855038192fe501ff5136069eccd6a
+  S: 5bf312fe6b67d17f8b97a6f893f9d584961eb65891317c835ea69f58329bddb5
+
 # Step 2's bound (brief §4): no primitive may reach past this on any axis, a cylinder's centre plus its radius included.
 reach_cm: 300
 
@@ -50,7 +56,9 @@ sizes:
 
 # Plan §6: family-wise 95%, Bonferroni over the comparisons each rule makes per model.
 rule:
-  P: 0.8
+  # Rule 1's bars (brief §8 defines precision and cost; owner, 2026-11-30; O106).
+  P_q: 0.8  # precision's exact lower bound must reach it
+  C_max: 10  # cost's upper bound, in model calls per delivered object, must not pass it
   rule1_arms: [B0, B1, B2, B3]  # never C2 or the A3 rerun (O58, O97): read_instrument refuses any but a local B arm
   rule2_pairs: [[B1, B0], [B2, B1], [B3, B2]]  # (later, earlier): H1, H2, H3
   rule2_metric: {B3-B2: m1}  # brief §8: H3 is read on M1 overall; every other pair on C1

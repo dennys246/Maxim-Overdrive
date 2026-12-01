@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -12,11 +13,15 @@ from specgen1b.arms import B_ARMS
 from specgen1b.strict import FileRefused, exact_keys, read_yaml_mapping, version
 
 INSTRUMENT = HERE / "instrument.yaml"
-_KEYS = {"version", "subcell_solids", "reach_cm", "retries", "functions", "failures", "seeds", "sizes", "rule"}
+_KEYS = {
+    "version", "subcell_solids", "stage1_a3_runs", "reach_cm", "retries", "functions", "failures", "seeds", "sizes",
+    "rule",
+}  # fmt: skip
 _SUBCELL = {"commit", "contact_tolerance_um", "quantum", "base", "coordinate_limit_um", "readings"}
 _SEEDS = {"slice", "iteration_labels", "test_labels", "blinding", "bootstrap", "sample"}
 _SIZES = {"slice_prompts", "labels_per_cell", "test_fault_sample", "max_packs", "resamples"}
-_RULE = {"P", "rule1_arms", "rule2_pairs", "rule2_metric"}
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_RULE = {"P_q", "C_max", "rule1_arms", "rule2_pairs", "rule2_metric"}
 
 
 @dataclass(frozen=True)
@@ -29,6 +34,7 @@ class Instrument:
     seeds: dict[str, int]
     sizes: dict[str, Any]
     rule: dict[str, Any]
+    stage1_a3_runs: dict[str, str]
 
     @property
     def contact_tolerance_um(self) -> int:
@@ -58,6 +64,15 @@ def read_instrument(path: Path) -> Instrument:
         if type(value) is not int or value <= 0:
             raise FileRefused(f"{path.name}: {key} must be a positive whole number of micrometres")
     _check_rule_arms(raw["rule"], path.name)
+    runs = raw["stage1_a3_runs"]
+    pinned = isinstance(runs, dict) and set(runs) == {"R", "S"}
+    if not (pinned and all(type(h) is str and _HEX64.fullmatch(h) for h in runs.values())):
+        raise FileRefused(f"{path.name}: stage1_a3_runs pins R's and S's run files, each by a SHA-256")
+    p_q, c_max = raw["rule"]["P_q"], raw["rule"]["C_max"]  # rule 1's bars (brief §8, O106)
+    if type(p_q) is not float or not 0 < p_q < 1:
+        raise FileRefused(f"{path.name}: rule P_q must be a proportion between 0 and 1, not {p_q!r}")
+    if type(c_max) not in (int, float) or not 1 <= c_max < float("inf"):
+        raise FileRefused(f"{path.name}: rule C_max must be a number of model calls of at least 1, not {c_max!r}")
     return Instrument(
         subcell_solids=dict(raw["subcell_solids"]),
         reach_cm=int(raw["reach_cm"]),
@@ -67,6 +82,7 @@ def read_instrument(path: Path) -> Instrument:
         seeds=dict(raw["seeds"]),
         sizes=dict(raw["sizes"]),
         rule=dict(raw["rule"]),
+        stage1_a3_runs=dict(raw["stage1_a3_runs"]),
     )
 
 

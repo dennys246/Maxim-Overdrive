@@ -10,8 +10,8 @@ and are hashed in the freeze commit, as stage 1's plan did (`plan.md` §7).
 
 O97 (owner, 2026-11-29): stage 1b, structure and support; new test prompts dealt by family; the hosted ceiling arm C2
 as a diagnostic only, under O58; the upcoming spec rules (`subcell_solids.md` §11.3, §12's spike row); feedback by
-index; 40 labels per iteration; failure checkboxes; and each hypothesis's paired Δ sized for ±0.10. Stage 1's P = 0.8
-stands (O56), and the brief reads it on C1.
+index; 40 labels per iteration; failure checkboxes; and each hypothesis's paired Δ sized for ±0.10. Rule 1 reads delivery
+at the instrument's bars (O106, amending O56's P = 0.8 on C1; brief §8).
 
 ## 2. Sizing (written before any stage 1b sample exists)
 
@@ -75,6 +75,8 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
 - **The A3 rerun, once, before the first iteration.**
   - It runs stage 1's `arms.yaml` exactly, at seed 0, on all 150 dev prompts, for R and S.
   - Each iteration's drift labels draw from it.
+  - Its replies are compared with stage 1's seed-0 A3 replies prompt by prompt, per model: how many are identical,
+    and how many end in the same M1 class and refusal code, reported and deciding nothing (owner, 2026-11-30; O106).
   - It is run once more on the test set at the final test.
 - **The slice, small and S first** (owner, 2026-11-29, lever 2).
   - Each iteration draws 20 dev prompts with `numpy.random.default_rng(1000 + k)` for iteration k, from the 127
@@ -130,7 +132,9 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
 - **Intervals.** Percentile bootstrap, 10,000 resamples, seed 0, resampling prompts. With m = 1 that is a plain
   bootstrap over the 178 prompts.
   - Each paired Δ resamples prompts jointly for both arms.
-  - Rule 1's lower bounds are read at a family-wise 95% over four arms, which is each interval at 98.75% two-sided.
+  - Rule 1's bounds are read at a family-wise 95% over four arms, which is each interval at 98.75% two-sided. An arm
+    needs both its bounds (brief §8), so neither needs a further correction. Precision, a binomial count over a few
+    dozen candidates, takes the exact Clopper-Pearson bound in place of the bootstrap (O106).
   - Rule 2's three pairs are each read at 98.33%.
 - **Weighting.** C0 for B arms combines the labelled C1 candidates with the 25% sample, weighted by 4. Its interval
   bootstraps prompts with the weights carried.
@@ -151,7 +155,8 @@ exists. The ICC comes from 30 prompts, and its uncertainty is accepted, not mode
   - the `function` list;
   - the feedback sentences' file;
   - the test prompts' file hash;
-  - the slice and label seeds.
+  - the slice and label seeds;
+  - the hashes of stage 1's two A3 dev run files, the drift replay's reference (O106).
   - Packs are versioned separately (brief §7) and are not frozen.
 - **Step 5's revision.** The freeze commit names the `subcell_solids.md` commit step 5 follows, and every value it
   copies (`contact_tolerance_um`, the base rule, §2.1's micrometre rule). Every run header carries them (brief §4).

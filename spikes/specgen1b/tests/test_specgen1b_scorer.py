@@ -4,6 +4,7 @@ build round 1's folds)."""
 from __future__ import annotations
 
 import ast
+import dataclasses
 import hashlib
 import json
 import os
@@ -21,6 +22,7 @@ import yaml
 from _support import ARMS_YAML, CLEAN, HEAVY, INST, NOW, OVERLAP, PROV, TEST_IDS, FakeModel, head, pack
 from specgen1b import (
     HERE,
+    drift,
     freeze,
     labels,
     labelsets,
@@ -220,7 +222,7 @@ def test_a_run_set_is_one_split_one_iteration_and_one_pack_per_cell(tmp_path: Pa
     assert load([test, a3_test])[1].split == "test"
     other = tmp_path / "other"
     other.mkdir()
-    twin = _run(other, "B0", [R0_CRATE], SLICE[1:2], pack={"number": 2, "sha256": "9" * 64, "key": "9" * 64})
+    twin = _run(other, "B1", [CLEAN], SLICE[1:2], pack={"number": 2, "sha256": "9" * 64, "key": "9" * 64})
     with pytest.raises(FileRefused, match="more than one pack"):
         load([k1, twin])
 
@@ -446,9 +448,9 @@ def _arms(rates: dict[str, float], n: int = 60) -> tuple[list[Outcome], dict[Sam
 def test_the_rule_reads_rule_1_then_rule_2_then_rule_3() -> None:
     outs, labelled = _arms({"B0": 0.6, "B1": 0.85, "B2": 1.0, "B3": 1.0, "C2": 1.0})
     d = scorer.decision(outs, labelled, INST, "R")
-    assert (d["rule"], d["candidates"]) == (1, ["B2", "B3"])  # B1's 0.85 clears P, its bound doesn't; C2 never
-    assert d["rule1"]["B1"]["rate"] >= 0.8 > d["rule1"]["B1"]["lo"]
-    assert d["rule1"]["B0"]["level"] == pytest.approx(0.9875)
+    assert (d["rule"], d["candidates"]) == (1, ["B2", "B3"])  # B1's 0.85 clears P_q, its bound doesn't; C2 never
+    assert d["rule1"]["B1"]["precision"]["rate"] >= 0.8 > d["rule1"]["B1"]["precision"]["lo"]
+    assert d["rule1"]["B0"]["precision"]["level"] == pytest.approx(0.9875)
     outs, labelled = _arms({"B0": 0.1, "B1": 0.6, "B2": 0.6, "B3": 0.6})
     d = scorer.decision(outs, labelled, INST, "R")
     assert (d["rule"], d["adopted"]) == (2, ["B1-B0"])
@@ -457,6 +459,68 @@ def test_the_rule_reads_rule_1_then_rule_2_then_rule_3() -> None:
     d = scorer.decision(outs, labelled, INST, "R")
     assert d["rule"] == 3
     assert d["rule2"]["B1-B0"]["lo"] <= 0 < d["rule2"]["B1-B0"]["delta"]  # higher, but its interval reaches zero
+
+
+def test_rule_1_needs_both_precision_on_delivery_and_an_affordable_cost() -> None:
+    # O106: precision is yes among an arm's C1 candidates (exact bound); cost is model calls per delivered object.
+    def arm(name: str, candidates: int, yes: int, n: int = 60) -> tuple[list[Outcome], dict[SampleKey, Label]]:
+        # Every other sample passes M1 with a step 5 fault and is labelled "no", as the final test's 25% sample
+        # labels some: precision must not count it, since the caller never shows a spec its checks fault.
+        outs = [mk("R", name, f"p{i:03d}", step5=0 if i < candidates else 1) for i in range(n)]
+        return outs, {o.key: lab(o, "yes" if i < yes else "no") for i, o in enumerate(outs)}
+
+    rare, rare_lab = arm("B1", candidates=6, yes=6)  # every delivered spec right, but 10 calls per delivery
+    good, good_lab = arm("B2", candidates=40, yes=40)
+    sloppy, sloppy_lab = arm("B3", candidates=60, yes=30)  # one call per delivery, but half of what it shows is wrong
+    cases = (("B1", rare, rare_lab), ("B2", good, good_lab), ("B3", sloppy, sloppy_lab))
+    rows = {name: scorer.rule1_arm(outs, labs, INST, name) for name, outs, labs in cases}
+    assert rows["B1"]["precision"]["rate"] == 1.0
+    assert rows["B1"]["cost"]["rate"] == 10.0
+    assert rows["B1"]["cost"]["hi"] > INST.rule["C_max"]  # at the bar, so its upper bound passes it
+    assert rows["B3"]["cost"]["hi"] == 1.0
+    assert rows["B3"]["precision"]["lo"] < INST.rule["P_q"]
+    assert [n for n, r in rows.items() if r["candidate"]] == ["B2"]
+    assert (rows["B2"]["precision"]["yes"], rows["B2"]["precision"]["candidates"]) == (40, 40)  # candidates only
+    assert rows["B2"]["precision"]["lo"] == pytest.approx(stats.exact_lower(40, 40, 0.9875))
+    assert scorer.precision_value(rare[10], rare_lab) is None  # not a candidate: never shown, never counted
+    costly, costly_lab = arm("B1", candidates=30, yes=30, n=400)  # right on all it shows, at 400 calls for 30
+    row = scorer.rule1_arm(costly, costly_lab, INST, "B1")
+    assert row["precision"]["lo"] >= INST.rule["P_q"]  # 30 of 30 clears precision's exact bound (0.844)...
+    assert row["cost"]["hi"] > INST.rule["C_max"]  # ...but ~13 calls per object doesn't clear the cost bar
+    assert not row["candidate"]
+    # The cost bar reads the upper bound, not the rate (delta 1 SF-2): an arm right on all it shows whose rate is
+    # within C_max but whose bound isn't.
+    near, near_lab = arm("B2", candidates=45, yes=45, n=178)
+    near = [dataclasses.replace(o, attempts=3 if i % 5 == 0 else 2) for i, o in enumerate(near)]
+    row = scorer.rule1_arm(near, near_lab, INST, "B2")
+    assert row["precision"]["lo"] >= INST.rule["P_q"]
+    assert row["cost"]["rate"] <= INST.rule["C_max"] < row["cost"]["hi"]
+    assert not row["candidate"]
+    retried = [dataclasses.replace(o, attempts=4) for o in good]  # every attempt is a model call the caller pays for
+    assert scorer.rule1_arm(retried, good_lab, INST, "B2")["cost"]["rate"] == pytest.approx(4 * 60 / 40)
+    nothing = [mk("R", "B0", f"p{i:03d}", m1=False) for i in range(20)]  # an arm that delivers nothing
+    row = scorer.rule1_arm(nothing, {}, INST, "B0")
+    assert (row["precision"]["lo"], row["cost"]["hi"], row["candidate"]) == (None, None, False)
+    with pytest.raises(FileRefused, match="every C1 candidate's label"):
+        scorer.rule1_arm(good, {}, INST, "B2")  # an unlabelled candidate is refused, never dropped
+
+
+@pytest.mark.parametrize(("k", "n"), [(30, 30), (24, 30), (1, 40), (35, 43), (0, 5), (178, 178), (11, 43)])
+def test_precisions_bound_is_the_exact_clopper_pearson_bound(k: int, n: int) -> None:
+    # O106: a binomial count over a few dozen candidates, where the bootstrap undercovers; scipy is the oracle.
+    from scipy.stats import beta  # noqa: PLC0415 - the oracle, in this test only
+
+    want = 0.0 if k == 0 else float(beta.ppf((1 - 0.9875) / 2, k, n - k + 1))
+    assert stats.exact_lower(k, n, 0.9875) == pytest.approx(want, abs=1e-9)
+    assert stats.exact_lower(0, 0, 0.9875) is None
+
+
+def test_a_cost_resample_that_delivers_nothing_costs_without_bound() -> None:
+    one = stats.calls_per({"p1": (1.0, 1.0), "p2": (5.0, 0.0)}, "t/cost", 0.9875, INST)
+    assert (one["rate"], one["hi"], one["unbounded"]) == (6.0, None, True)  # never 0; never JSON's Infinity
+    none = stats.calls_per({"p1": (3.0, 0.0)}, "t/none", 0.9875, INST)
+    assert (none["hi"], none["unbounded"]) == (None, True)
+    assert stats.exact_lower(550, 1100, 0.9875) == pytest.approx(0.4618, abs=1e-3)  # no overflow past ~1,030
 
 
 def test_h3_is_read_on_m1_overall() -> None:
@@ -468,6 +532,33 @@ def test_h3_is_read_on_m1_overall() -> None:
     d = scorer.decision(outs, labelled, INST, "R")
     assert d["rule2"]["B3-B2"]["delta"] == pytest.approx(0.5)
     assert "B3-B2" in d["adopted"]
+
+
+@pytest.mark.parametrize(
+    ("old", "bad"),
+    [
+        ("  P_q: 0.8", "  P_q: 80"),
+        ("  P_q: 0.8", "  P_q: 1.0"),
+        ("  C_max: 10", "  C_max: 0.5"),
+        ("  C_max: 10", "  C_max: true"),
+        ("  C_max: 10", "  C_max: .inf"),
+        ("  R: a73f", "  X: a73f"),
+        ("  S: 5bf3", "  S: zz"),
+        ("  S: 5bf3", "  S: 1111111111111111111111111111111111111111111111111111111111111111\n  Z: 5bf3"),
+        ("  S: 5bf312fe6b67d17f8b97a6f893f9d584961eb65891317c835ea69f58329bddb5", "  S: " + "1" * 64),  # an int
+        (
+            "  S: 5bf312fe6b67d17f8b97a6f893f9d584961eb65891317c835ea69f58329bddb5",
+            '  S: "5bf312fe6b67d17f8b97a6f893f9d584961eb65891317c835ea69f58329bddb5\\n"',
+        ),  # a trailing newline
+    ],
+)
+def test_the_rule_1_bars_and_the_stage_1_pins_are_held_to_their_form(tmp_path: Path, old: str, bad: str) -> None:
+    text = (HERE / "instrument.yaml").read_text()
+    assert text.count(old) == 1
+    path = tmp_path / "instrument.yaml"
+    path.write_text(text.replace(old, bad))
+    with pytest.raises(FileRefused, match=r"proportion|C_max|stage1_a3_runs|unknown keys"):
+        read_instrument(path)
 
 
 def test_the_rule_reads_only_the_local_b_arms(tmp_path: Path) -> None:
@@ -735,6 +826,9 @@ def test_the_cli_draws_an_iteration_set_and_scores_its_labels(tmp_path: Path, cl
     }
     b1 = sum(o.c1_candidate for o in outs if o.key.arm == "B1")  # all yes: each drawn label stands for b1/4 of them
     assert result["labelled"]["S/B1"]["c1"]["rate"] == pytest.approx(b1 / len(SLICE))
+    drifted = result["drift_vs_stage1"]["models"]["S"]  # O106: the stand-in rerun's replies aren't stage 1's
+    assert (drifted["prompts"], drifted["replies_identical"]) == (150, 0)
+    assert drifted["m1_class_agrees"] + len(drifted["class_differs"]) == 150
     a3_c0 = result["labelled"]["S/A3"]  # all yes: C0 is the slice's C0 candidate rate, over the slice's 20 samples
     assert (a3_c0["samples"], a3_c0["c0"]["rate"]) == (20, pytest.approx(sum(o.c0_candidate for o in a3_slice) / 20))
     assert cli(tmp_path, "--runs", *runs, "--labels-dir", str(set_dir), "--draw", "iteration:2")[0] == 2  # no overwrite
@@ -877,11 +971,30 @@ def _b_runs(tmp_path: Path, prov: dict[str, Any], run: dict[str, Any], chosen: l
     return runs
 
 
+def _replay_run(where: Path, prov: dict[str, Any]) -> str:
+    """A dev A3 rerun on five prompts, stage 1's own seed-0 attempts, one reply changed: the replay has both an
+    identical and a differing prompt to report (O106)."""
+    h = runcell.header(prov, run={"what": "a3-rerun", "split": "dev", "iteration": None}, pack=None, arm="A3",
+                       model={"id": "S"}, runtime="b", machine="t", prompt_source={"ids": list(POOL)},
+                       schema=ARMS_YAML["schema"], inst=INST, arms_yaml=ARMS_YAML)  # fmt: skip
+    reference = drift.stage1_replies("S", INST)
+    rows = []
+    for n, pid in enumerate(sorted(reference)[:5]):
+        attempts = json.loads(json.dumps(reference[pid]))
+        if n == 2:
+            attempts[-1]["raw"] = "{not json"
+        rows.append(sample_record(SampleKey("stage1-a3", "S", "A3", pid, 0), POOL[pid], attempts, len(attempts) - 1))
+    out = where / "a3-dev-S.jsonl"
+    out.write_text("".join(json.dumps(r) + "\n" for r in [h, *rows]))
+    return str(out)
+
+
 def test_the_scorer_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) -> None:
     # Both models, faults of several codes, both kinds of candidate, so an order bug has something to reorder.
     root, sealed = _frozen_copy(tmp_path)
     prov = provenance.provenance(root / "specgen1b")
     runs = _b_runs(tmp_path, prov, {"what": "b-arms", "split": "tuning", "iteration": 2}, [POOL[i] for i in SLICE])
+    runs.append(_replay_run(tmp_path, prov))  # the replay's output is in what --check compares (O106 review)
     env = {"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path), "PYTHONPATH": str(HERE.parents[1] / "src")}
     scored = [sys.executable, "-m", "specgen1b.scorer", "--runs", *runs]
     checked = subprocess.run([*scored, "--out", str(tmp_path / "r.json"), "--check"], cwd=root, env=env,
@@ -892,6 +1005,8 @@ def test_the_scorer_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) 
     result = json.loads((tmp_path / "once.json").read_text())
     assert max(len(cell["s2_fault_mix"]) for cell in result["cells"].values()) >= 2
     assert result["cells"]["S/B1"] != result["cells"]["R/B1"]
+    replay = result["drift_vs_stage1"]["models"]["S"]
+    assert (replay["prompts"], replay["replies_identical"], len(replay["class_differs"])) == (5, 4, 1)
     # DR3: the final test's draw (every C1 candidate, each fault sample's own coin, the blinding) as well as an
     # iteration's: each label set drawn under two hash seeds is the same three files.
     test_dir = tmp_path / "test"
@@ -907,3 +1022,87 @@ def test_the_scorer_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) 
             drawn.append([(set_dir / f).read_bytes() for f in ("sheet.jsonl", "key/key.jsonl", "items.jsonl")])
         assert drawn[0] == drawn[1], draw
         assert drawn[0][1].count(b"\n") > 1, draw  # the key holds items, not just its header
+
+
+# --- the A3 rerun against stage 1's own replies (O106) -------------------------------------------------------------
+
+
+def _rerun_from_stage1(tmp_path: Path, model: str, pids: list[str], edit: Callable[[list[Any]], None]) -> Path:
+    """A dev A3 rerun file whose attempts are stage 1's own seed-0 attempts, `edit` applied to them."""
+    reference = drift.stage1_replies(model, INST)
+    out = tmp_path / f"a3-dev-{model}.jsonl"
+    samples = []
+    for pid in pids:
+        attempts = json.loads(json.dumps(reference[pid]))
+        samples.append(
+            sample_record(SampleKey("stage1-a3", model, "A3", pid, 0), POOL[pid], attempts, len(attempts) - 1)
+        )
+    edit(samples)
+    out.write_text("".join(json.dumps(r) + "\n" for r in [head("A3", model=model), *samples]))
+    return out
+
+
+def _replayed(paths: list[Path]) -> dict[str, Any]:
+    outs, ctx = load(paths)
+    return drift.compare(outs, ctx.a3_dev_attempts, INST, ARMS_YAML)
+
+
+def test_the_a3_rerun_is_held_to_stage_1s_seed_0_replies_prompt_by_prompt(tmp_path: Path) -> None:
+    stage1 = [json.loads(line) for line in (drift.STAGE1_RUNS / "S-A3-dev.jsonl").read_text().splitlines()][1:]
+    seed0 = {r["prompt_id"]: r["attempts"] for r in stage1 if r["seed"] == 0}
+    reference = drift.stage1_replies("S", INST)
+    assert reference == seed0  # the reference is stage 1's seed-0 run, read independently here
+    assert len(drift.stage1_replies("R", INST)) == len(POOL)  # R's pin is its committed file's too (O106 N5)
+    assert reference != {r["prompt_id"]: r["attempts"] for r in stage1 if r["seed"] == 1}
+    pids = [pid for pid in sorted(seed0) if len(seed0[pid]) >= 2][:3]  # several attempts: every one is compared
+    assert "f06" not in pids  # stage 1 refused f06 as out_of_range at its last attempt
+
+    def change(samples: list[Any]) -> None:
+        samples[1]["attempts"][-1]["raw"] = "{not json"  # a parse failure stage 1 didn't have
+        samples[2]["attempts"][0]["raw"] += " "  # an earlier attempt's text differs; the last, which M1 reads, doesn't
+        samples[3]["attempts"][-1]["raw"] = R0_HEAVY  # refused too, but over_budget: the code differs (O106)
+
+    out = _rerun_from_stage1(tmp_path, "S", [*pids, "f06"], change)
+    got = _replayed([out])["models"]["S"]
+    assert (got["prompts"], got["replies_identical"]) == (4, 1)
+    assert (got["m1_class_agrees"], got["class_differs"]) == (2, sorted([pids[1], "f06"]))
+    assert got["stage1_run_sha256"] == INST.stage1_a3_runs["S"]
+    tuning = _run(tmp_path, "B0", [R0_CRATE], SLICE[:1])
+    assert _replayed([tuning]) == {"models": {}, "why": "no dev A3 rerun in this run set"}
+    test = tmp_path / "a3-test.jsonl"  # the final test's A3 rerun has no stage 1 counterpart: never replayed
+    server: Any = _Server([R0_CRATE])
+    runcell.run_cell(head("A3", run_set=("a3-rerun", "test", None)), test, [POOL[TEST_IDS[0]]],
+                     runcell.a3_sampler(server, ARMS_YAML, INST), inst=INST)  # fmt: skip
+    assert _replayed([test])["models"] == {}
+
+
+def test_a_rerun_prompt_stage_1_lacks_is_refused() -> None:
+    o = mk("S", "A3", "zz-no-such-prompt")
+    with pytest.raises(FileRefused, match="has no prompt"):
+        drift.compare([o], {o.key: [{"raw": "x"}]}, INST, ARMS_YAML)
+
+
+def test_a_run_of_another_model_or_a_second_file_of_one_cell_is_refused(tmp_path: Path) -> None:
+    # The O106 review's Trust blocker: the replay keys stage 1's pins by model; "r" opened R's file on macOS, then
+    # crashed.
+    for model in ("r", "../runs/R", "Q"):
+        bad = tmp_path / f"{model.replace('/', '_')}.jsonl"
+        bad.write_text(json.dumps(head("A3", model=model)) + "\n")
+        with pytest.raises(FileRefused, match="none of the engine's"):
+            load([bad])
+    first = _run(tmp_path, "B1", [CLEAN], SLICE[:1])
+    other = tmp_path / "other"
+    other.mkdir()
+    second = _run(other, "B1", [CLEAN], SLICE[1:2])  # the other half of one cell, in a second file
+    with pytest.raises(FileRefused, match="two run files"):
+        load([first, second])
+
+
+def test_a_stage_1_run_that_isnt_the_pinned_one_is_refused(tmp_path: Path) -> None:
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    (runs / "S-A3-dev.jsonl").write_bytes((drift.STAGE1_RUNS / "S-A3-dev.jsonl").read_bytes() + b"\n")
+    with pytest.raises(FileRefused, match="pins"):
+        drift.stage1_replies("S", INST, runs)
+    with pytest.raises(FileRefused, match="can't be read"):
+        drift.stage1_replies("R", INST, runs)
