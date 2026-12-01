@@ -89,6 +89,7 @@ The 1 mm tolerance decides 58 of 106,546 pairs (each an exactly tangent curved s
 - **The labelling page** in headless Chrome: a save (label, two themes, a note) read back by `labels.read_labels`;
   and the resume: stage 1's headerless labels refused, a good file loaded, a file with one unknown theme refused
   whole. The gate holds the page's build and that it carries the strict handler, not its JavaScript.
-- **Not verified: the test prompts' key names** (`family`, `seen`): `prompts.read_test_prompts` reads the plan's
-  fields, written against fixtures; the sealed file's names wait on the owner's confirmation.
+- **The test prompts' format** is the sealed file's own, read from its key names and value types only, never its
+  content (2026-11-30): version 0, a `split` name and `prompts`, each with the plan's fields; the reader follows it
+  (owner, 2026-11-30), tested on stand-in files of that shape.
 - **Not yet: the cross-check against `src/`'s `place`** once the S steps land (delta 1, D4; O102's readings).

@@ -288,9 +288,10 @@ def test_the_slice_is_20_possible_dev_prompts_drawn_from_1000_plus_k() -> None:
             prompts.slice_ids(bad, INST)
 
 
-def _test_file(tmp_path: Path, rows: list[dict[str, Any]], version: int = 1) -> tuple[Path, str]:
+def _test_file(tmp_path: Path, rows: list[dict[str, Any]], version: int = 0, **over: Any) -> tuple[Path, str]:
+    """A stand-in sealed file in the sealed file's own format: version 0, a split name, the prompts."""
     path = tmp_path / "prompts_test.yaml"
-    path.write_text(yaml.safe_dump({"version": version, "prompts": rows}, sort_keys=False))
+    path.write_text(yaml.safe_dump({"version": version, "split": "test", "prompts": rows, **over}, sort_keys=False))
     return path, hashlib.sha256(path.read_bytes()).hexdigest()
 
 
@@ -333,10 +334,29 @@ def test_a_test_file_outside_its_format_is_refused(tmp_path: Path, rows: list[An
         prompts.read_test_prompts(path, digest)
 
 
-def test_a_test_file_of_another_version_is_refused(tmp_path: Path) -> None:
-    path, digest = _test_file(tmp_path, [GOOD], version=2)
-    with pytest.raises(FileRefused, match="version"):
+@pytest.mark.parametrize(
+    ("version", "over", "match"),
+    [
+        (1, {}, "version"),  # the sealed file is version 0 (owner, 2026-11-30)
+        (2, {}, "version"),
+        (0, {"split": ""}, "split"),
+        (0, {"split": 3}, "split"),
+        (0, {"extra": 1}, "unknown keys"),
+    ],
+)
+def test_a_test_file_outside_the_sealed_files_format_is_refused(
+    tmp_path: Path, version: int, over: dict[str, Any], match: str
+) -> None:
+    path, digest = _test_file(tmp_path, [GOOD], version, **over)
+    with pytest.raises(FileRefused, match=match):
         prompts.read_test_prompts(path, digest)
+
+
+def test_a_test_file_without_its_split_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "prompts_test.yaml"
+    path.write_text(yaml.safe_dump({"version": 0, "prompts": [GOOD]}, sort_keys=False))
+    with pytest.raises(FileRefused, match="missing keys"):
+        prompts.read_test_prompts(path, hashlib.sha256(path.read_bytes()).hexdigest())
 
 
 def test_protocol_reads_the_dev_pool_it_always_did() -> None:
@@ -367,6 +387,7 @@ def test_a_stage_1_name_resolving_elsewhere_refuses_the_import(monkeypatch: pyte
         (b'{"a": -Infinity}\n', "not strict JSON"),
         (b'{"a": 1e999}\n', "overflows"),  # N1: a real past a float's range
         (b'{"a": 9007199254740992}\n', "past 2"),  # N1: 2**53, past the wire's integer range
+        (b'{"a": -9007199254740992}\n', "past 2"),  # D4-1: the bound is on the magnitude
         (b'{"wall_s": ' + b"9" * 401 + b"}\n", "past 2"),  # N1: once an OverflowError in _check_attempt
         (b"[1]\n", "not a JSON object"),
     ],

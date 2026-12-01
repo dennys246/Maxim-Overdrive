@@ -71,7 +71,8 @@ def _check_test_prompt(p: object, n: int) -> None:
 
 
 def read_test_prompts(path: Path, expected_sha256: str) -> list[dict[str, Any]]:
-    """The sealed test set, refused unless its bytes are the frozen hash's (plan §3, §7)."""
+    """The sealed test set, refused unless its bytes are the frozen hash's (plan §3, §7). Its format is the one the
+    sealed file was written in (owner, 2026-11-30): version 0, a `split` name and the `prompts` list."""
     try:
         data = path.read_bytes()
     except OSError as exc:  # a mistyped path at the final test: refused, never a traceback (build delta 3, TF1)
@@ -79,8 +80,10 @@ def read_test_prompts(path: Path, expected_sha256: str) -> list[dict[str, Any]]:
     if hashlib.sha256(data).hexdigest() != expected_sha256:
         raise FileRefused(f"{path.name}'s SHA-256 isn't the freeze manifest's prompts_test")
     raw = read_yaml_mapping(path)
-    exact_keys(raw, {"version", "prompts"}, path.name)
-    version(raw, 1, path.name)
+    exact_keys(raw, {"version", "split", "prompts"}, path.name)
+    version(raw, 0, path.name)
+    if not isinstance(raw["split"], str) or not raw["split"]:
+        raise FileRefused(f"{path.name}: split must be non-empty text")
     prompts = raw["prompts"]
     if not isinstance(prompts, list) or not prompts:
         raise FileRefused(f"{path.name}: prompts must be a non-empty list")

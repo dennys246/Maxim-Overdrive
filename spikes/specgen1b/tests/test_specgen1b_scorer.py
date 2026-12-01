@@ -842,7 +842,7 @@ SEALED = [  # a stand-in sealed test file for the frozen copy: ids no stage 1 sp
 def _frozen_copy(tmp_path: Path) -> tuple[Path, Path]:
     """A copy of the package, frozen with a stand-in sealed test file's hash; returns the copy's root and that file."""
     sealed = tmp_path / "prompts_test.yaml"
-    sealed.write_text(yaml.safe_dump({"version": 1, "prompts": SEALED}, sort_keys=False))
+    sealed.write_text(yaml.safe_dump({"version": 0, "split": "test", "prompts": SEALED}, sort_keys=False))
     root = tmp_path / "spikes"
     base = root / "specgen1b"
     (base / "packs").mkdir(parents=True)

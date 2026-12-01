@@ -61,7 +61,7 @@ def _no_constant(name: str) -> Any:
 def _integer(text: str) -> int:
     value = int(text)
     if abs(value) >= 2**53:  # the wire's JSON_INT_MAX: past it a double can't hold the integer exactly
-        raise ValueError(f"an integer of {len(text)} digits is past 2**53")
+        raise ValueError(f"an integer of {len(text)} characters is past 2**53")
     return value
 
 
