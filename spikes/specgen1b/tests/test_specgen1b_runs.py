@@ -220,12 +220,19 @@ def test_a_file_the_manifest_does_not_list_is_refused(tmp_path: Path) -> None:
         freeze.write(_copy(tmp_path / "again"), "not a hash")
 
 
-def test_this_tree_is_not_frozen_so_every_run_refuses_before_any_request(capsys: pytest.CaptureFixture[str]) -> None:
-    assert not (HERE / freeze.MANIFEST).exists()  # the freeze is the owner's call (plan §8)
-    argv = ["b-arms", "--endpoint", "never-contacted", "--model", "S", "--weights-sha256", "x", "--out-dir", "o",
-            "--pack", "p", "--iteration", "1"]  # fmt: skip
-    assert run.main(argv) == 2
-    assert "isn't frozen yet" in capsys.readouterr().err
+SEALED_SHA256 = "1588ab05a84edb5c6d2f5d01c0ee541529d7ee764268529e44b3e56cc5225913"  # the owner's, at the freeze
+
+
+def test_this_tree_is_the_frozen_one_and_a_run_on_other_weights_refuses_before_any_request(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The freeze (owner, 2026-11-30; plan §8): every frozen file matches freeze.sha256, which pins the sealed file.
+    assert freeze.check(HERE)[freeze.PROMPTS_TEST] == SEALED_SHA256
+    argv = ["b-arms", "--endpoint", "never-contacted", "--model", "S", "--weights-sha256", "x",
+            "--out-dir", str(tmp_path / "o"), "--pack", str(PACK_PATH), "--iteration", "1"]  # fmt: skip
+    assert run.main(argv) == 2  # refused at the weights, before any request reaches the endpoint
+    assert "measured weights" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
 
 
 @pytest.mark.parametrize("k", [1, 3])  # XN4: an iteration other than 1 reaches choose_prompts
