@@ -299,13 +299,17 @@ def test_every_action_is_pinned_by_sha_at_a_release_that_runs_on_node_24():
         assert int(release[1]) >= NODE24_MAJOR[pinned[1]], (name, value, rest)
 
 
-# Each workflow's token, per job: read the repository; only drift's job and the nightly report may write issues,
-# and the report may read the run it reports on.
+# Each workflow's token, per job: read the repository; only drift's job and the nightly's report and ruleset jobs may
+# write issues, and the report may read the run it reports on.
 READ = {"contents": "read"}
 PERMISSIONS = {
     "drift.yml": {"drift": {"contents": "read", "issues": "write"}},
     "golden.yml": {"golden": READ},
-    "nightly.yml": {"nightly": READ, "report": {"actions": "read", "contents": "read", "issues": "write"}},
+    "nightly.yml": {
+        "nightly": READ,
+        "report": {"actions": "read", "contents": "read", "issues": "write"},
+        "ruleset": {"contents": "read", "issues": "write"},
+    },
     "test.yml": {"prepush": READ},
 }
 

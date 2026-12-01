@@ -68,3 +68,35 @@ jobs:
             none) ;;
             *) echo "nightly_report.py printed an unknown action: $decision" >&2; exit 1 ;;
           esac
+
+  # B49: which checks a merge into main must pass is a GitHub setting the tree can't see, so each night this job reads
+  # the rules that apply to main and compares their required checks with O102's list (scripts/check_ruleset.py).
+  # Its own job: a drift here says nothing about macOS, and the gate's report never mixes the two.
+  ruleset:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Required checks on main differ from O102
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Compare main's required checks with O102
+        id: compare
+        run: |
+          gh api "repos/$GH_REPO/rules/branches/main" > "$RUNNER_TEMP/rules.json"
+          # No pipe: GitHub's default shell has no pipefail, so `| tee` would hide the script's exit status.
+          status=0
+          python3 scripts/check_ruleset.py "$RUNNER_TEMP/rules.json" > "$RUNNER_TEMP/findings.txt" || status=$?
+          cat "$RUNNER_TEMP/findings.txt"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+      # Only a drift (the script's exit 3): a crash, a failed checkout or a failed gh api call is a red run, not a claim.
+      - name: Open the ruleset issue, unless one is open
+        if: failure() && steps.compare.outputs.status == '3'
+        run: |
+          open="$(gh issue list --state open --limit 1000 --json number,title --jq 'map(select(.title == env.TITLE))[0].number // empty')"
+          if [ -z "$open" ]; then gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/findings.txt"; fi
