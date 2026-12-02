@@ -1,0 +1,364 @@
+# Stage 1b's pack 2, `packs/pack_02.yaml` (stage1b_plan.md §4): pack 1 with three wording changes, written from
+# iteration 1's report (scores/k01.json). Never edited once a run has used it. Its SHA-256 is in every run header and
+# sample. The instrument (the checks, the function list, the feedback sentences) is not here and is never tuned.
+#
+# Why (iteration 1, S, 20 prompts): in the min/max arms S wrote flat or inverted boxes on about 30 attempts per arm
+# (96 with max equal to min, 45 with max below min, e.g. min [0, 40, 0] with max [120, 5, 40]: max read as a size), so
+# the common box text says min and max are both corners, with a worked example. B3, whose corner-plus-size boxes had
+# no box faults, failed on rests_on claims its geometry didn't meet (plan_rest: part, 33 attempts), so H3's box text
+# says where a box resting on another starts. B2's retries named part numbers the plan lacked (plan_ref:
+# primitive_unknown, 21 attempts), so H1's reply text bounds a primitive's part number and says what "rests on" needs.
+version: 1
+pack: 2
+
+# Every arm's system text is `common` with each $slot filled: by `slots` (B0's text), then by each of the arm's
+# hypotheses' deltas, which override disjoint slots (brief §6: one common text plus a declared delta per hypothesis).
+# Every arm says parts may touch, never overlap (subcell_solids.md §12's spike row, O97).
+instructions:
+  common: |
+    You design physical objects for a simulated world. Reply with one JSON object and nothing else.
+
+    The object is built from solid primitives:
+    $box
+    - an upright cylinder: {"kind": "cylinder", "center_xy_cm": [x, y], "radius_cm": r, "z_cm": [bottom, top],
+      "material": M}, its axis vertical, with top greater than bottom.
+    All lengths are whole centimetres. z points up. The object's minimum corner is at its origin, so every point of
+    every primitive (a cylinder's centre plus or minus its radius included) lies between 0 and 300, and z = 0 is the
+    floor it stands on. Primitives may touch, but never overlap: two primitives may share a face, never any volume.
+    Every primitive must stand on the floor or on another primitive, through a chain of touching faces down to the
+    floor.
+
+    Materials and their densities: concrete 2400 kg/m3, steel 7850, glass 2500, wood 600, drywall 800.
+
+    The world refuses an object that:
+    - is wider, deeper or taller than 300 cm, or reaches past 300 cm on any axis;
+    - weighs more than 500 kg (volume times density, summed over primitives);
+    - has more than 32 primitives;
+    - uses any other material.
+    $checks
+    $reply
+    If the request can't be met within these limits, make the closest object that fits, scaled down only as far as
+    the limits require.
+  slots:
+    box: >-
+      - a box: {"kind": "box", "min_cm": [x, y, z], "max_cm": [x, y, z], "material": M}, axis-aligned. min_cm and
+      max_cm are its two opposite corners, both positions and never a size: every max_cm value is greater than its
+      min_cm value, so a 5 cm thick board whose low face is at y = 40 has min y 40 and max y 45, and no box is flat;
+    checks: ""
+    reply: >-
+      Reply with {"intent": one sentence saying what the parts are, "name": a lowercase_snake_case name,
+      "primitives": [...]}.
+  deltas:
+    # H1, plan first: the parts and what each rests on come before any geometry (brief §2, §3), with plan feedback.
+    H1:
+      reply: |-
+        Plan the parts before any geometry. Reply with {"format": "r1", "intent": one sentence saying what the parts
+        are, "name": a lowercase_snake_case name, "parts": [...], "primitives": [...]}, with the keys in that order.
+        - "parts" lists the object's parts, numbered from 0 in the order listed, each {"name": a short
+          lowercase_snake_case name, unique in the object, "function": one of $functions, "rests_on": a list of
+          what the part rests on, each "floor" or the number of another part}.
+        - Every primitive starts with "part": the number of the part it belongs to, one of the numbers "parts" has,
+          0 up to one less than the number of parts. A part may have several primitives, and every part has at least
+          one.
+        - A part touches everything it rests on: one of its primitives shares a face with a primitive of each part it
+          rests on. "floor" means one of its primitives stands at the object's lowest level. A part never rests on
+          itself. A fault in the plan is reported by part number.
+    # H2, step 5's faults fed back: the reply is also judged by the upcoming spec rules (brief §4).
+    H2:
+      checks: |-
+        After the world accepts the object, it is also checked for two faults: two primitives that overlap, and a
+        primitive with no chain of touching primitives down to the object's lowest level. Each fault is reported by
+        primitive number and part number, counted from 0, and you are asked for a corrected object.
+    # H3, corner-plus-size boxes (brief §2, §3).
+    H3:
+      box: >-
+        - a box: {"kind": "box", "at_cm": [x, y, z], "size_cm": [dx, dy, dz], "material": M}, axis-aligned: at_cm
+        is its corner nearest the origin and size_cm its size along each axis, each at least 1, so its far corner
+        is at_cm plus size_cm. A box that rests on another starts where that box ends: its at_cm z is the lower
+        box's at_cm z plus its size_cm dz;
+
+user_template: "Design: {prompt}"
+
+# The JSON schemas llama.cpp compiles into each arm's grammar. r0 is stage 1's, as arms.yaml holds it (B0). r1's keys
+# are in the brief's order, which is contract (§3): format, intent, name, parts, primitives; a primitive's `part`
+# first. Plan indices are bounded by the grammar (0 to 15, as parts are at most 16); what it can't bound (an index past
+# the plan's length, a repeated name) is step 3's plan_ref. The function enum must be instrument.yaml's list. A part's
+# name pattern bounds its length itself (at most 24), since llama.cpp drops maxLength beside a pattern (arms.yaml).
+schemas:
+  r0:
+    type: object
+    additionalProperties: false
+    required: [intent, name, primitives]
+    properties:
+      intent: {type: string, maxLength: 300}
+      name: {type: string, pattern: "^[a-z0-9]{1,12}(_[a-z0-9]{1,12}){0,4}$"}
+      primitives:
+        type: array
+        minItems: 1
+        maxItems: 32
+        items:
+          anyOf:
+            - type: object
+              additionalProperties: false
+              required: [kind, min_cm, max_cm, material]
+              properties:
+                kind: {const: box}
+                min_cm: {type: array, minItems: 3, maxItems: 3, items: {type: integer, minimum: 0, maximum: 300}}
+                max_cm: {type: array, minItems: 3, maxItems: 3, items: {type: integer, minimum: 0, maximum: 300}}
+                material: {enum: [concrete, steel, glass, wood, drywall]}
+            -
+              type: object
+              additionalProperties: false
+              required: [kind, center_xy_cm, radius_cm, z_cm, material]
+              properties:
+                kind: {const: cylinder}
+                center_xy_cm: {type: array, minItems: 2, maxItems: 2, items: {type: integer, minimum: 0, maximum: 300}}
+                radius_cm: {type: integer, minimum: 1, maximum: 150}
+                z_cm: {type: array, minItems: 2, maxItems: 2, items: {type: integer, minimum: 0, maximum: 300}}
+                material: {enum: [concrete, steel, glass, wood, drywall]}
+  r1:
+    type: object
+    additionalProperties: false
+    required: [format, intent, name, parts, primitives]
+    properties:
+      format: {const: r1}
+      intent: {type: string, maxLength: 300}
+      name: {type: string, pattern: "^[a-z0-9]{1,12}(_[a-z0-9]{1,12}){0,4}$"}
+      parts:
+        type: array
+        minItems: 1
+        maxItems: 16
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, function, rests_on]
+          properties:
+            name: {type: string, pattern: "^[a-z0-9]{1,8}(_[a-z0-9]{1,7}){0,2}$"}
+            function: {enum: [seat, back, leg, top, shelf, panel, door, handle, rail, post, base, frame, rung, drawer,
+              hook, other]}
+            rests_on:
+              type: array
+              minItems: 1
+              maxItems: 4
+              items: {anyOf: [{type: integer, minimum: 0, maximum: 15}, {const: floor}]}
+      primitives:
+        type: array
+        minItems: 1
+        maxItems: 32
+        items:
+          anyOf:
+            - type: object
+              additionalProperties: false
+              required: [part, kind, min_cm, max_cm, material]
+              properties:
+                part: &part {type: integer, minimum: 0, maximum: 15}
+                kind: {const: box}
+                min_cm: {type: array, minItems: 3, maxItems: 3, items: {type: integer, minimum: 0, maximum: 300}}
+                max_cm: {type: array, minItems: 3, maxItems: 3, items: {type: integer, minimum: 0, maximum: 300}}
+                material: &material {enum: [concrete, steel, glass, wood, drywall]}
+            - &cylinder1
+              type: object
+              additionalProperties: false
+              required: [part, kind, center_xy_cm, radius_cm, z_cm, material]
+              properties:
+                part: *part
+                kind: {const: cylinder}
+                center_xy_cm: {type: array, minItems: 2, maxItems: 2, items: {type: integer, minimum: 0, maximum: 300}}
+                radius_cm: {type: integer, minimum: 1, maximum: 150}
+                z_cm: {type: array, minItems: 2, maxItems: 2, items: {type: integer, minimum: 0, maximum: 300}}
+                material: *material
+  r1_h3:
+    type: object
+    additionalProperties: false
+    required: [format, intent, name, parts, primitives]
+    properties:
+      format: {const: r1}
+      intent: {type: string, maxLength: 300}
+      name: {type: string, pattern: "^[a-z0-9]{1,12}(_[a-z0-9]{1,12}){0,4}$"}
+      parts: {type: array, minItems: 1, maxItems: 16, items: {type: object, additionalProperties: false,
+        required: [name, function, rests_on], properties: {name: {type: string, pattern: "^[a-z0-9]{1,8}(_[a-z0-9]{1,7}){0,2}$"},
+        function: {enum: [seat, back, leg, top, shelf, panel, door, handle, rail, post, base, frame, rung, drawer, hook, other]},
+        rests_on: {type: array, minItems: 1, maxItems: 4, items: {anyOf: [{type: integer, minimum: 0, maximum: 15}, {const: floor}]}}}}}
+      primitives:
+        type: array
+        minItems: 1
+        maxItems: 32
+        items:
+          anyOf:
+            - type: object
+              additionalProperties: false
+              required: [part, kind, at_cm, size_cm, material]
+              properties:
+                part: *part
+                kind: {const: box}
+                at_cm: {type: array, minItems: 3, maxItems: 3, items: {type: integer, minimum: 0, maximum: 300}}
+                size_cm: {type: array, minItems: 3, maxItems: 3, items: {type: integer, minimum: 1, maximum: 300}}
+                material: *material
+            - *cylinder1
+
+# The same four objects in all three forms: stage 1's examples (owner, 2026-11-30), each grammar-valid in its form and
+# passing every check of steps 1 to 5 (tests/test_specgen1b_loop.py, the examples test).
+examples:
+  - prompt: a wooden footstool
+    r0:
+      intent: A square wooden seat on four square legs.
+      name: wooden_footstool
+      primitives:
+        - {"kind": "box", "min_cm": [0, 0, 30], "max_cm": [40, 40, 34], "material": "wood"}
+        - {"kind": "box", "min_cm": [0, 0, 0], "max_cm": [4, 4, 30], "material": "wood"}
+        - {"kind": "box", "min_cm": [36, 0, 0], "max_cm": [40, 4, 30], "material": "wood"}
+        - {"kind": "box", "min_cm": [0, 36, 0], "max_cm": [4, 40, 30], "material": "wood"}
+        - {"kind": "box", "min_cm": [36, 36, 0], "max_cm": [40, 40, 30], "material": "wood"}
+    r1:
+      format: r1
+      intent: A square wooden seat on four square legs.
+      name: wooden_footstool
+      parts:
+        - {"name": "seat", "function": "seat", "rests_on": [1]}
+        - {"name": "legs", "function": "leg", "rests_on": ["floor"]}
+      primitives:
+        - {"part": 0, "kind": "box", "min_cm": [0, 0, 30], "max_cm": [40, 40, 34], "material": "wood"}
+        - {"part": 1, "kind": "box", "min_cm": [0, 0, 0], "max_cm": [4, 4, 30], "material": "wood"}
+        - {"part": 1, "kind": "box", "min_cm": [36, 0, 0], "max_cm": [40, 4, 30], "material": "wood"}
+        - {"part": 1, "kind": "box", "min_cm": [0, 36, 0], "max_cm": [4, 40, 30], "material": "wood"}
+        - {"part": 1, "kind": "box", "min_cm": [36, 36, 0], "max_cm": [40, 40, 30], "material": "wood"}
+    r1_h3:
+      format: r1
+      intent: A square wooden seat on four square legs.
+      name: wooden_footstool
+      parts:
+        - {"name": "seat", "function": "seat", "rests_on": [1]}
+        - {"name": "legs", "function": "leg", "rests_on": ["floor"]}
+      primitives:
+        - {"part": 0, "kind": "box", "at_cm": [0, 0, 30], "size_cm": [40, 40, 4], "material": "wood"}
+        - {"part": 1, "kind": "box", "at_cm": [0, 0, 0], "size_cm": [4, 4, 30], "material": "wood"}
+        - {"part": 1, "kind": "box", "at_cm": [36, 0, 0], "size_cm": [4, 4, 30], "material": "wood"}
+        - {"part": 1, "kind": "box", "at_cm": [0, 36, 0], "size_cm": [4, 4, 30], "material": "wood"}
+        - {"part": 1, "kind": "box", "at_cm": [36, 36, 0], "size_cm": [4, 4, 30], "material": "wood"}
+  - prompt: a steel locker
+    r0:
+      intent: A tall steel box of thin sheets, open inside, with a door panel on the front.
+      name: steel_locker
+      primitives:
+        - {"kind": "box", "min_cm": [0, 0, 0], "max_cm": [1, 45, 180], "material": "steel"}
+        - {"kind": "box", "min_cm": [39, 0, 0], "max_cm": [40, 45, 180], "material": "steel"}
+        - {"kind": "box", "min_cm": [1, 44, 0], "max_cm": [39, 45, 180], "material": "steel"}
+        - {"kind": "box", "min_cm": [1, 0, 0], "max_cm": [39, 44, 1], "material": "steel"}
+        - {"kind": "box", "min_cm": [1, 0, 179], "max_cm": [39, 44, 180], "material": "steel"}
+        - {"kind": "box", "min_cm": [1, 0, 1], "max_cm": [39, 1, 179], "material": "steel"}
+    r1:
+      format: r1
+      intent: A tall steel box of thin sheets, open inside, with a door panel on the front.
+      name: steel_locker
+      parts:
+        - {"name": "left_side", "function": "panel", "rests_on": ["floor"]}
+        - {"name": "right_side", "function": "panel", "rests_on": ["floor"]}
+        - {"name": "back", "function": "panel", "rests_on": ["floor"]}
+        - {"name": "bottom", "function": "base", "rests_on": ["floor"]}
+        - {"name": "top", "function": "top", "rests_on": [0, 1, 2]}
+        - {"name": "door", "function": "door", "rests_on": [3]}
+      primitives:
+        - {"part": 0, "kind": "box", "min_cm": [0, 0, 0], "max_cm": [1, 45, 180], "material": "steel"}
+        - {"part": 1, "kind": "box", "min_cm": [39, 0, 0], "max_cm": [40, 45, 180], "material": "steel"}
+        - {"part": 2, "kind": "box", "min_cm": [1, 44, 0], "max_cm": [39, 45, 180], "material": "steel"}
+        - {"part": 3, "kind": "box", "min_cm": [1, 0, 0], "max_cm": [39, 44, 1], "material": "steel"}
+        - {"part": 4, "kind": "box", "min_cm": [1, 0, 179], "max_cm": [39, 44, 180], "material": "steel"}
+        - {"part": 5, "kind": "box", "min_cm": [1, 0, 1], "max_cm": [39, 1, 179], "material": "steel"}
+    r1_h3:
+      format: r1
+      intent: A tall steel box of thin sheets, open inside, with a door panel on the front.
+      name: steel_locker
+      parts:
+        - {"name": "left_side", "function": "panel", "rests_on": ["floor"]}
+        - {"name": "right_side", "function": "panel", "rests_on": ["floor"]}
+        - {"name": "back", "function": "panel", "rests_on": ["floor"]}
+        - {"name": "bottom", "function": "base", "rests_on": ["floor"]}
+        - {"name": "top", "function": "top", "rests_on": [0, 1, 2]}
+        - {"name": "door", "function": "door", "rests_on": [3]}
+      primitives:
+        - {"part": 0, "kind": "box", "at_cm": [0, 0, 0], "size_cm": [1, 45, 180], "material": "steel"}
+        - {"part": 1, "kind": "box", "at_cm": [39, 0, 0], "size_cm": [1, 45, 180], "material": "steel"}
+        - {"part": 2, "kind": "box", "at_cm": [1, 44, 0], "size_cm": [38, 1, 180], "material": "steel"}
+        - {"part": 3, "kind": "box", "at_cm": [1, 0, 0], "size_cm": [38, 44, 1], "material": "steel"}
+        - {"part": 4, "kind": "box", "at_cm": [1, 0, 179], "size_cm": [38, 44, 1], "material": "steel"}
+        - {"part": 5, "kind": "box", "at_cm": [1, 0, 1], "size_cm": [38, 1, 178], "material": "steel"}
+  - prompt: a concrete birdbath
+    r0:
+      intent: A concrete pedestal holding a wide, shallow concrete basin.
+      name: concrete_birdbath
+      primitives:
+        - {"kind": "cylinder", "center_xy_cm": [30, 30], "radius_cm": 12, "z_cm": [0, 70], "material": "concrete"}
+        - {"kind": "cylinder", "center_xy_cm": [30, 30], "radius_cm": 30, "z_cm": [70, 80], "material": "concrete"}
+    r1:
+      format: r1
+      intent: A concrete pedestal holding a wide, shallow concrete basin.
+      name: concrete_birdbath
+      parts:
+        - {"name": "pedestal", "function": "post", "rests_on": ["floor"]}
+        - {"name": "basin", "function": "top", "rests_on": [0]}
+      primitives:
+        - {"part": 0, "kind": "cylinder", "center_xy_cm": [30, 30], "radius_cm": 12, "z_cm": [0, 70], "material": "concrete"}
+        - {"part": 1, "kind": "cylinder", "center_xy_cm": [30, 30], "radius_cm": 30, "z_cm": [70, 80], "material": "concrete"}
+    r1_h3:
+      format: r1
+      intent: A concrete pedestal holding a wide, shallow concrete basin.
+      name: concrete_birdbath
+      parts:
+        - {"name": "pedestal", "function": "post", "rests_on": ["floor"]}
+        - {"name": "basin", "function": "top", "rests_on": [0]}
+      primitives:
+        - {"part": 0, "kind": "cylinder", "center_xy_cm": [30, 30], "radius_cm": 12, "z_cm": [0, 70], "material": "concrete"}
+        - {"part": 1, "kind": "cylinder", "center_xy_cm": [30, 30], "radius_cm": 30, "z_cm": [70, 80], "material": "concrete"}
+  - prompt: a glass aquarium on a steel stand
+    r0:
+      intent: A steel stand of four legs and a top plate, holding an open glass tank of five panes.
+      name: aquarium_on_stand
+      primitives:
+        - {"kind": "box", "min_cm": [0, 0, 0], "max_cm": [3, 3, 70], "material": "steel"}
+        - {"kind": "box", "min_cm": [77, 0, 0], "max_cm": [80, 3, 70], "material": "steel"}
+        - {"kind": "box", "min_cm": [0, 37, 0], "max_cm": [3, 40, 70], "material": "steel"}
+        - {"kind": "box", "min_cm": [77, 37, 0], "max_cm": [80, 40, 70], "material": "steel"}
+        - {"kind": "box", "min_cm": [0, 0, 70], "max_cm": [80, 40, 72], "material": "steel"}
+        - {"kind": "box", "min_cm": [0, 0, 72], "max_cm": [80, 40, 73], "material": "glass"}
+        - {"kind": "box", "min_cm": [0, 0, 73], "max_cm": [80, 1, 113], "material": "glass"}
+        - {"kind": "box", "min_cm": [0, 39, 73], "max_cm": [80, 40, 113], "material": "glass"}
+        - {"kind": "box", "min_cm": [0, 1, 73], "max_cm": [1, 39, 113], "material": "glass"}
+        - {"kind": "box", "min_cm": [79, 1, 73], "max_cm": [80, 39, 113], "material": "glass"}
+    r1:
+      format: r1
+      intent: A steel stand of four legs and a top plate, holding an open glass tank of five panes.
+      name: aquarium_on_stand
+      parts:
+        - {"name": "legs", "function": "leg", "rests_on": ["floor"]}
+        - {"name": "stand_top", "function": "top", "rests_on": [0]}
+        - {"name": "tank", "function": "panel", "rests_on": [1]}
+      primitives:
+        - {"part": 0, "kind": "box", "min_cm": [0, 0, 0], "max_cm": [3, 3, 70], "material": "steel"}
+        - {"part": 0, "kind": "box", "min_cm": [77, 0, 0], "max_cm": [80, 3, 70], "material": "steel"}
+        - {"part": 0, "kind": "box", "min_cm": [0, 37, 0], "max_cm": [3, 40, 70], "material": "steel"}
+        - {"part": 0, "kind": "box", "min_cm": [77, 37, 0], "max_cm": [80, 40, 70], "material": "steel"}
+        - {"part": 1, "kind": "box", "min_cm": [0, 0, 70], "max_cm": [80, 40, 72], "material": "steel"}
+        - {"part": 2, "kind": "box", "min_cm": [0, 0, 72], "max_cm": [80, 40, 73], "material": "glass"}
+        - {"part": 2, "kind": "box", "min_cm": [0, 0, 73], "max_cm": [80, 1, 113], "material": "glass"}
+        - {"part": 2, "kind": "box", "min_cm": [0, 39, 73], "max_cm": [80, 40, 113], "material": "glass"}
+        - {"part": 2, "kind": "box", "min_cm": [0, 1, 73], "max_cm": [1, 39, 113], "material": "glass"}
+        - {"part": 2, "kind": "box", "min_cm": [79, 1, 73], "max_cm": [80, 39, 113], "material": "glass"}
+    r1_h3:
+      format: r1
+      intent: A steel stand of four legs and a top plate, holding an open glass tank of five panes.
+      name: aquarium_on_stand
+      parts:
+        - {"name": "legs", "function": "leg", "rests_on": ["floor"]}
+        - {"name": "stand_top", "function": "top", "rests_on": [0]}
+        - {"name": "tank", "function": "panel", "rests_on": [1]}
+      primitives:
+        - {"part": 0, "kind": "box", "at_cm": [0, 0, 0], "size_cm": [3, 3, 70], "material": "steel"}
+        - {"part": 0, "kind": "box", "at_cm": [77, 0, 0], "size_cm": [3, 3, 70], "material": "steel"}
+        - {"part": 0, "kind": "box", "at_cm": [0, 37, 0], "size_cm": [3, 3, 70], "material": "steel"}
+        - {"part": 0, "kind": "box", "at_cm": [77, 37, 0], "size_cm": [3, 3, 70], "material": "steel"}
+        - {"part": 1, "kind": "box", "at_cm": [0, 0, 70], "size_cm": [80, 40, 2], "material": "steel"}
+        - {"part": 2, "kind": "box", "at_cm": [0, 0, 72], "size_cm": [80, 40, 1], "material": "glass"}
+        - {"part": 2, "kind": "box", "at_cm": [0, 0, 73], "size_cm": [80, 1, 40], "material": "glass"}
+        - {"part": 2, "kind": "box", "at_cm": [0, 39, 73], "size_cm": [80, 1, 40], "material": "glass"}
+        - {"part": 2, "kind": "box", "at_cm": [0, 1, 73], "size_cm": [1, 38, 40], "material": "glass"}
+        - {"part": 2, "kind": "box", "at_cm": [79, 1, 73], "size_cm": [1, 38, 40], "material": "glass"}
