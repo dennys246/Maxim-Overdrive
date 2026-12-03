@@ -7,8 +7,8 @@ client and the clock that call it.
   the model takes none (O109). Effort ``high`` (O109) and 16,000 tokens (O110): thinking is always on and counts
   against ``max_tokens``. The arm's schema goes through the SDK's ``transform_schema`` into ``output_config.format``.
   The API can't hold numeric bounds, patterns, string lengths or most array lengths, so those leave the constraint;
-  every reply is then held to the arm's full schema on this side (``schema_errors``), and one that breaks it reads as
-  a parse failure (O110), so C2 is scored on B2's output space.
+  every reply is then held to the arm's full schema on this side (``reply.breaks_schema``), and one that breaks it
+  reads as a parse failure (O110), so C2 is scored on the output space r1's grammar allows B2.
 - **The reply** (``reply``) is stage 1's ``generate.Reply``: its text, its finish in the loop's words, and every token
   the API reports. A safety decline is finish ``refusal``, which ends the sample (O110); a stop at the context window
   is an overflow, read as truncated, as a local server's is. Thinking is hidden by the API, so ``reasoning_chars`` is
@@ -32,7 +32,6 @@ from typing import Any, Protocol
 
 import anthropic
 import generate  # stage 1's, read-only
-import jsonschema
 
 from simcore.core.digest import digest
 from specgen1b.strict import FileRefused, exact_keys, read_jsonl
@@ -45,7 +44,6 @@ MAX_TOKENS = 16_000  # O110
 EFFORT = "high"  # O109
 MAX_RETRIES = 2  # the client's own retries of one call; each is reserved at its worst case
 PROBE_CAP_MAX_USD = 10.0  # O110: a probe's cap, apart from the final test's
-DECLINED = "declined"  # the class of a provider's safety decline: never a world refusal (protocol.REFUSED)
 _SAMPLING = {"seed", "temperature", "top_k", "top_p", "min_p", "repeat_penalty", "chat_template_kwargs", "max_tokens"}
 _KEPT = {"messages", "response_format"}
 _FINISH = {"end_turn": "stop", "stop_sequence": "stop", "max_tokens": "length", "refusal": "refusal"}
@@ -82,7 +80,7 @@ def request(body: Mapping[str, Any], *, model: str) -> dict[str, Any]:
     if system.get("role") != "system" or not turns or any(t.get("role") not in ("user", "assistant") for t in turns):
         raise ValueError("C2 takes the system text, then user and assistant turns (pack.messages)")
     if any(t["role"] == "assistant" and not t["content"].strip() for t in turns):
-        raise ValueError("C2 never sends an empty assistant turn: a decline ends the sample (O110)")
+        raise ValueError("C2 never sends an empty assistant turn: a decline or an empty reply ends the sample (O110)")
     config: dict[str, Any] = {"effort": EFFORT}
     if "response_format" in body:
         config["format"] = {
@@ -112,20 +110,17 @@ def input_tokens(usage: Usage) -> int:
 def reply(message: Any, *, model: str) -> generate.Reply:
     """Stage 1's reply for one API message, or ``HostedReplyRefused``."""
     if message.model != model:
-        raise HostedReplyRefused(f"C2 asked {model} and {message.model} answered")
+        raise HostedReplyRefused(f"C2 asked {model} and {message.model} answered; a resume repeats this call")
     tokens = (input_tokens(message.usage), message.usage.output_tokens)
     if message.stop_reason == _OVERFLOW:
         return generate.Reply("", None, 0, *tokens, context_overflow=True)
     finish = _FINISH.get(message.stop_reason)
     if finish is None:
-        raise HostedReplyRefused(f"C2's reply stopped for {message.stop_reason!r}, which a run never asks for")
+        raise HostedReplyRefused(
+            f"C2's reply stopped for {message.stop_reason!r}, which a run never asks for; a resume repeats this call"
+        )
     text = "".join(block.text for block in message.content if block.type == "text")
     return generate.Reply(text, finish, 0, *tokens)
-
-
-def schema_errors(value: object, schema: Mapping[str, Any]) -> bool:
-    """Whether a parsed reply breaks the arm's full schema (O110), by the reference validator."""
-    return next(jsonschema.Draft202012Validator(dict(schema)).iter_errors(value), None) is not None
 
 
 @dataclass

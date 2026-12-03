@@ -31,6 +31,7 @@ from _support import (
 from specgen1b import hosted, loop, prompts, records, run, serve
 from specgen1b.arms import ARMS
 from specgen1b.check import check_attempt
+from specgen1b.reply import DECLINED
 from specgen1b.strict import FileRefused
 
 C2 = C2_MODEL
@@ -138,7 +139,7 @@ def test_a_decline_ends_the_sample_and_no_empty_turn_is_ever_sent(tmp_path: Path
     # Executor review B1 (O110): a decline before any text ended in an empty assistant turn, which the API refuses.
     chat, api, _ = _chat(tmp_path, [Message("", stop_reason="refusal"), Message(CLEAN)])
     attempts = _sample(chat)
-    assert [(a["finish"], a["klass"], a["fed_back"]) for a in attempts] == [("refusal", hosted.DECLINED, None)]
+    assert [(a["finish"], a["klass"], a["fed_back"]) for a in attempts] == [("refusal", DECLINED, None)]
     assert len(api.requests) == 1
 
 
@@ -240,16 +241,23 @@ def test_a_call_is_settled_before_its_reply_is_read_so_a_refused_reply_still_cou
     assert meter.spent_usd == pytest.approx(0.104)  # 3,000 in and 2,000 out at $8 and $40 a million
 
 
-def test_the_client_refuses_another_provider_or_a_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_client_refuses_another_provider_or_a_missing_key_with_the_real_sdk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Delta 1, SF-1: the SDK makes a keyless client and fails only at the first request, so the check is ours.
     with pytest.raises(hosted.HostedNotBuilt, match="client for"):
         serve.client("openai")
-
-    def no_key(**kw: Any) -> Any:
-        raise anthropic.AnthropicError("no credentials")
-
-    monkeypatch.setattr(serve.anthropic, "Anthropic", no_key)
-    with pytest.raises(hosted.HostedNotBuilt, match="can't be made"):
+    for unset in ("", "  "):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", unset)
+        with pytest.raises(hosted.HostedNotBuilt, match="ANTHROPIC_API_KEY"):
+            serve.client("anthropic")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    with pytest.raises(hosted.HostedNotBuilt, match="ANTHROPIC_API_KEY"):
         serve.client("anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "stood-in")  # never sent: the client is made, no call is
+    made = serve.client("anthropic")
+    assert isinstance(made, anthropic.Anthropic)
+    assert made.max_retries == hosted.MAX_RETRIES
 
 
 # --- the run ----------------------------------------------------------------------------------------------------
@@ -260,8 +268,11 @@ def _c2(tmp_path: Path, *extra: str) -> list[str]:
             *extra]  # fmt: skip
 
 
-def _stand_in(monkeypatch: pytest.MonkeyPatch, api: Any, date: str = "2026-12-02") -> None:
+def _stand_in(monkeypatch: pytest.MonkeyPatch, api: Any, tmp_path: Path, date: str = "2026-12-02") -> None:
+    """The run's provenance, key, API, date and the final test's ledger place, stood in (no write leaves tmp_path)."""
     monkeypatch.setattr(run, "provenance", lambda: PROV)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "stood-in")
+    monkeypatch.setattr(run, "C2_LEDGERS", tmp_path / "ledgers")
     monkeypatch.setattr(serve.anthropic, "Anthropic", lambda **kw: api)
     monkeypatch.setattr(serve, "today", lambda: date)
 
@@ -282,7 +293,7 @@ def _sealed(monkeypatch: pytest.MonkeyPatch, n: int) -> list[str]:
 
 def test_a_probe_writes_a_file_no_scorer_reads_and_runs_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     api = FakeAPI([Message(CLEAN), Message(CLEAN)])
-    _stand_in(monkeypatch, api)
+    _stand_in(monkeypatch, api, tmp_path)
     probe = _c2(tmp_path, "--probe-iteration", "4", "--limit", "2", "--spend-cap-usd", "10")
     assert run.main(probe) == 0
     out = tmp_path / "c2-probe-p04-k04.jsonl"
@@ -310,7 +321,7 @@ def test_the_final_tests_c2_run_resumes_after_a_torn_line_on_the_date_it_started
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     api = _Flaky([Message(CLEAN), Message(CLEAN)])
-    _stand_in(monkeypatch, api)
+    _stand_in(monkeypatch, api, tmp_path)
     _sealed(monkeypatch, 3)
     assert run.main(_c2(tmp_path, "--test", "stood-in")) == 3  # two samples, then the API drops
     out = tmp_path / f"p04-test-{C2}-C2.jsonl"
@@ -322,16 +333,17 @@ def test_the_final_tests_c2_run_resumes_after_a_torn_line_on_the_date_it_started
     assert len(samples) == 2
     out.write_text(out.read_text() + '{"kind": "sam')  # a stop mid-write (review: Executor S1, Wire S2, Det SF1)
     api.replies.append(Message(CLEAN))
-    _stand_in(monkeypatch, api, date="2026-12-03")  # and the resume comes the next day
+    _stand_in(monkeypatch, api, tmp_path, date="2026-12-03")  # and the resume comes the next day
     assert run.main(_c2(tmp_path, "--test", "stood-in")) == 0
     head, samples = records.read_run(out)
     assert (head["engine"]["date"], len(samples)) == ("2026-12-02", 3)
     assert len(api.requests) == 3  # the dropped call never reached the API's log here
-    assert hosted.Spend.open(out.with_suffix(".spend.jsonl"), 150.0, C2).calls == 4  # but the ledger still holds it
-
-
-def _no_key(**kw: Any) -> Any:
-    raise anthropic.AnthropicError("no credentials")
+    assert (
+        hosted.Spend.open(
+            tmp_path / "ledgers" / f"c2-test-{INST.final_test['pack_sha256'][:16]}-{C2}.spend.jsonl", 150.0, C2
+        ).calls
+        == 4
+    )  # but the ledger still holds it
 
 
 @pytest.mark.parametrize(
@@ -341,7 +353,7 @@ def _no_key(**kw: Any) -> Any:
         (["--test", "t", "--spend-cap-usd", "1000"], "--limit and --spend-cap-usd are a probe's"),
         (["--test", "t", "PACK"], "frozen pack"),
         (["--test", "t", "MODEL"], "O109"),
-        (["--test", "t", "NOKEY"], "can't be made"),
+        (["--test", "t", "NOKEY"], "ANTHROPIC_API_KEY"),
         (["--probe-iteration", "4", "--limit", "1"], "a probe names its cap"),
         (["--probe-iteration", "4", "--spend-cap-usd", "10.5"], "a probe names its cap"),
         (["--probe-iteration", "4", "--spend-cap-usd", "5", "--limit", "0"], "from 1"),
@@ -353,10 +365,10 @@ def test_c2_refuses_before_any_request_and_a_test_run_before_any_test_prompt_is_
 ) -> None:
     # Trust review S2: every refusal comes before the sealed file is read, a missing key included.
     api = FakeAPI([])
-    _stand_in(monkeypatch, api)
+    _stand_in(monkeypatch, api, tmp_path)
     read = _sealed(monkeypatch, 1) if "--test" in extra else []  # a probe reads the real slice
     if "NOKEY" in extra:
-        monkeypatch.setattr(serve.anthropic, "Anthropic", _no_key)
+        monkeypatch.delenv("ANTHROPIC_API_KEY")
     argv = _c2(tmp_path, *[a for a in extra if a not in ("PACK", "MODEL", "NOKEY")])
     if "PACK" in extra:
         argv[argv.index(str(PACK_04))] = str(PACK_01)
@@ -385,8 +397,58 @@ def test_an_api_error_after_the_clients_retries_stops_the_run_and_its_call_stays
         def create(self, **request: Any) -> Raw:
             raise anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.invalid/v1/messages"))
 
-    _stand_in(monkeypatch, Down([]))
+    _stand_in(monkeypatch, Down([]), tmp_path)
     assert run.main(_c2(tmp_path, "--probe-iteration", "4", "--limit", "1", "--spend-cap-usd", "5")) == 3
     assert "stopped by the API" in capsys.readouterr().err
     ledger = hosted.Spend.open(tmp_path / "c2-probe-p04-k04.spend.jsonl", 5.0, C2)
     assert (ledger.calls, ledger.spent_usd > 0) == (1, True)
+
+
+def test_the_final_tests_cap_holds_across_runs_in_any_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Delta 1, SF-2 (O110 (4)): a rerun into a new --out-dir counts against the same $150.
+    api = FakeAPI([Message(CLEAN), Message(CLEAN)])
+    _stand_in(monkeypatch, api, tmp_path)
+    _sealed(monkeypatch, 1)
+    assert run.main(_c2(tmp_path / "first", "--test", "stood-in")) == 0
+    assert run.main(_c2(tmp_path / "second", "--test", "stood-in")) == 0
+    ledger = hosted.Spend.open(
+        tmp_path / "ledgers" / f"c2-test-{INST.final_test['pack_sha256'][:16]}-{C2}.spend.jsonl", 150.0, C2
+    )
+    assert (ledger.calls, ledger.spent_usd) == (2, pytest.approx(0.208))  # both runs' calls in one ledger
+    assert not list((tmp_path / "first").glob("*.spend.jsonl"))
+
+
+def test_an_empty_hosted_reply_ends_the_sample(tmp_path: Path) -> None:
+    # Delta 1, S1/NIT-1 (O110): an empty reply can't be fed back as a turn, so it ends the sample as a parse failure.
+    for n, empty in enumerate(("", "  \n")):
+        (tmp_path / str(n)).mkdir()
+        chat, api, _ = _chat(tmp_path / str(n), [Message(empty), Message(CLEAN)])
+        attempts = _sample(chat)
+        assert [(a["klass"], a["fed_back"]) for a in attempts] == [("parse_failure", None)]
+        assert len(api.requests) == 1
+
+
+def test_a_refusal_finish_is_a_decline_only_for_a_hosted_arm() -> None:
+    # Delta 1, Arch N1: O110's rule is C2's; a local reply with that finish reads as any unreadable reply.
+    args = {"grammar": True, "inst": INST, "arms_yaml": ARMS_YAML}
+    assert check_attempt("", "refusal", arm=ARMS["B2"], **args).klass == "parse_failure"
+    full = pack_for("test").schema(ARMS["C2"])
+    assert check_attempt("", "refusal", arm=ARMS["C2"], **args, schema=full).klass == DECLINED
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda t: t.replace("[0, 0, 20]", "[0, 0, 20.0]"),  # a float where r1 has an integer
+        lambda t: t.replace('"format": "r1",', '"format": "r1", "format": "r1",'),  # a repeated key
+    ],
+)
+def test_c2_is_held_to_json_integers_and_unrepeated_keys_as_r1s_grammar_holds_b2(mutate: Any) -> None:
+    # Delta 1, NIT-2: JSON Schema counts 20.0 an integer, and the parse keeps the last of a repeated key.
+    off = mutate(CLEAN)
+    assert off != CLEAN
+    full = pack_for("test").schema(ARMS["C2"])
+    c = check_attempt(off, "stop", arm=ARMS["C2"], grammar=True, inst=INST, arms_yaml=ARMS_YAML, schema=full)
+    assert c.klass == "parse_failure"

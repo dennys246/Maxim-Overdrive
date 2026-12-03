@@ -15,16 +15,25 @@ cause ``domain``, before anything converts it, so no reply can overflow a check 
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+import jsonschema
 import protocol  # stage 1's, read-only
 
-from specgen1b import hosted
 from specgen1b.faults import CONVERT, READ, Fault
 
 R0, R1 = "r0", "r1"
+DECLINED = "declined"  # a hosted model's safety decline, C2 only (O110): never a world refusal (protocol.REFUSED)
+# r1's grammar can't emit 20.0 for an integer, but JSON Schema's own type check counts it one: held to ints here.
+_STRICT = jsonschema.validators.extend(
+    jsonschema.Draft202012Validator,
+    type_checker=jsonschema.Draft202012Validator.TYPE_CHECKER.redefine(
+        "integer", lambda _, v: isinstance(v, int) and not isinstance(v, bool)
+    ),
+)
 PLAN_FORM = "plan_form"  # step 2's own code for an r1 plan outside r1's form; never a RefusalCode (round 1, BB4)
 _CM_KEYS = ("min_cm", "max_cm", "at_cm", "size_cm", "center_xy_cm", "radius_cm", "z_cm")
 _PLAN_PART_KEYS = {"name", "function", "rests_on"}
@@ -52,20 +61,39 @@ class Converted:
 def read(
     content: str, finish: str | None, *, grammar: bool, schema: Mapping[str, Any] | None = None
 ) -> tuple[str | None, dict[str, Any] | None]:
-    """Step 1: (the class it ended in, or None) and the parsed reply. A hosted model's decline is its own class, and
-    its reply is held to the arm's full ``schema``, which its provider can't enforce: a reply that breaks it is a
-    parse failure, as a grammar would have made it impossible (O110)."""
+    """Step 1: (the class it ended in, or None) and the parsed reply. ``schema`` is given for a hosted arm only (C2),
+    whose provider can't enforce the arm's schema: its decline is its own class, and a reply that breaks the full
+    schema, or repeats a key, is a parse failure, as r1's grammar would have made it impossible (O110)."""
     if finish == "length":
         return protocol.TRUNCATED, None
-    if finish == "refusal":
-        return hosted.DECLINED, None
+    if finish == "refusal" and schema is not None:
+        return DECLINED, None
     try:
         reply = protocol.parse_reply(content, "A3" if grammar else "A0")
     except ValueError:  # an integer past Python's 4,300-digit limit: the parse fails, as any unreadable reply does
         reply = None
-    if reply is None or (schema is not None and hosted.schema_errors(reply, schema)):
+    if reply is None or (schema is not None and breaks_schema(content, reply, schema, grammar=grammar)):
         return protocol.PARSE_FAILURE, None
     return None, reply
+
+
+def breaks_schema(content: str, reply: object, schema: Mapping[str, Any], *, grammar: bool) -> bool:
+    """Whether a hosted reply breaks the arm's full schema (O110), by the reference validator with integers held to
+    JSON integers, or (a whole-reply object, as under a grammar) repeats a key, which r1's grammar can't emit."""
+    if next(_STRICT(dict(schema)).iter_errors(reply), None) is not None:
+        return True
+    return grammar and _repeats(content)
+
+
+def _repeats(content: str) -> bool:
+    seen: list[bool] = []
+
+    def pairs(items: list[tuple[str, Any]]) -> dict[str, Any]:
+        seen.append(len({k for k, _ in items}) != len(items))
+        return dict(items)
+
+    json.loads(content, object_pairs_hook=pairs)  # it parsed as one object above, so it parses here
+    return any(seen)
 
 
 def parse_fault() -> Fault:

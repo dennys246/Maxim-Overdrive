@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import datetime
+import os
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -48,10 +49,10 @@ def client(provider: str) -> Any:
     """C2's API client, or ``hosted.HostedNotBuilt`` when the provider isn't one the spike has or its key is unset."""
     if provider not in h.PROVIDERS:
         raise h.HostedNotBuilt(f"C2 has a client for {list(h.PROVIDERS)}, not {provider!r} (O109)")
-    try:
-        return anthropic.Anthropic(max_retries=h.MAX_RETRIES, timeout=900.0)
-    except anthropic.AnthropicError as exc:  # no credentials: refused before any prompt is read
-        raise h.HostedNotBuilt(f"C2's client can't be made: {exc}") from exc
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not key:  # the SDK would only fail at the first request, after the test prompts are read (delta 1, SF-1)
+        raise h.HostedNotBuilt("C2's key isn't in ANTHROPIC_API_KEY (plan §7): set it before the run")
+    return anthropic.Anthropic(api_key=key, max_retries=h.MAX_RETRIES, timeout=900.0)
 
 
 def hosted(api: Any, model: str, spend: h.Spend) -> tuple[Chat, str]:

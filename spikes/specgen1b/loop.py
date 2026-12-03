@@ -1,8 +1,8 @@
 """Stage 1b's retry loop (brief §4, "The loop" and "Feedback"), for B0 to B3 and C2.
 
 - **An attempt passes** when it passes M1 and, in H2 arms, has no step 5 fault.
-- **The loop ends** at a pass, a truncated reply, a hosted model's decline (C2 only; O110), or the third retry; nothing
-  else ends it (a parse failure is fed back and retried, unlike stage 1's A3).
+- **The loop ends** at a pass, a truncated reply, a hosted model's decline or empty reply (C2 only; O110), or the
+  third retry; nothing else ends it (a parse failure is fed back and retried, unlike stage 1's A3).
 - **What is fed back,** in step order, in one message: a parse failure; a spec fault of step 2 or 4 (every arm); a plan
   fault (every r1 arm: H1's mechanism, so B1 and B2 differ only in step 5); a world outcome as one sentence naming no
   code; and step 5's faults in H2 arms only. ``too_small`` is never fed back (D34). Steps 1 to 4 stop at their first
@@ -23,12 +23,13 @@ from typing import Any
 import generate  # stage 1's, read-only
 import protocol  # stage 1's, read-only
 
-from specgen1b import feedback, hosted
+from specgen1b import feedback
 from specgen1b.arms import Arm
 from specgen1b.check import Checked, check_attempt
 from specgen1b.faults import Fault
 from specgen1b.instrument import Instrument
 from specgen1b.pack import Pack
+from specgen1b.reply import DECLINED
 
 Chat = Callable[[dict[str, Any]], tuple[generate.Reply, float | None]]
 
@@ -38,7 +39,7 @@ def passes(arm: Arm, c: Checked) -> bool:
 
 
 def ends(arm: Arm, c: Checked, attempt: int, retries: int) -> bool:
-    return passes(arm, c) or c.klass in (protocol.TRUNCATED, hosted.DECLINED) or attempt == retries
+    return passes(arm, c) or c.klass in (protocol.TRUNCATED, DECLINED) or attempt == retries
 
 
 def fed(arm: Arm, c: Checked) -> list[Fault]:
@@ -126,8 +127,8 @@ def run_sample(
         )
         record = attempt_record(attempt=attempt, seed=s, reply=reply, wall_s=wall_s, c=c, arm=arm)
         attempts.append(record)
-        if ends(arm, c, attempt, inst.retries):
-            break
+        if ends(arm, c, attempt, inst.retries) or (arm.hosted and not reply.content.strip()):
+            break  # an empty hosted reply can't be fed back as a turn: it ends the sample (O110)
         record["fed_back"] = feedback.message(fed(arm, c))
         messages = [
             *messages,

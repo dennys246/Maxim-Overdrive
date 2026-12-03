@@ -52,6 +52,12 @@ made, and the final test's cap is the instrument's. A probe runs on tuning promp
 into a file no scorer reads (O110). C2 ends a sample at a decline, and every C2 reply is held to the arm's full schema,
 which the API can't enforce (O110).
 
+**Before C2's test run, the probe must show** (what no offline test can, C2 round 1 Executor S3): the API accepts
+r1's transformed schema; at least one sample needs a retry and its next attempt is answered, so a retry that carries
+the earlier reply as text, without its thinking blocks, is accepted; every reply names `claude-fable-5-2` as its
+model; and the thinking size per attempt, from `completion_tokens`, against O109's estimate of 3,000. If any fails,
+the test run waits for a fix and, where it changes what C2 is asked, a new freeze.
+
 A label set scores only its own run set (`kNN` iteration k's, `test` the final test's). At an iteration, C0 and C1 are
 computed over the slice's samples only, the A3 rerun's included, since its labels are drawn from the slice; a cell
 with a drawn item still unlabelled reports no estimate. A run is held to the instrument's sample seed; one that stopped short is scored and listed

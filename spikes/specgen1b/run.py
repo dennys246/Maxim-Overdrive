@@ -5,9 +5,9 @@ server, from ``spikes/``:
     python -m specgen1b.run b-arms   --iteration 1 --model S --pack specgen1b/packs/pack_01.yaml ...
     python -m specgen1b.run b-arms   --test <sealed file> --model R --pack <frozen pack> ...
     python -m specgen1b.run a3-rerun --model S ...                  (the dev pool; --test <file> at the test)
-    python -m specgen1b.run c2 --provider anthropic --hosted-model claude-fable-5-2 --spend-cap-usd 150 \
-        --pack <frozen pack> --test <sealed file> --out-dir <dir>          (O109; the key in ANTHROPIC_API_KEY)
-    python -m specgen1b.run c2 ... --probe-iteration 4 --limit 5 --out-dir <dir>   (a probe on tuning prompts)
+    python -m specgen1b.run c2 --provider anthropic --hosted-model claude-fable-5-2 \
+        --pack <frozen pack> --test <sealed file> --out-dir <dir>   (O109's cap; the key in ANTHROPIC_API_KEY)
+    python -m specgen1b.run c2 ... --probe-iteration 4 --limit 5 --spend-cap-usd 5 --out-dir <dir>   (a probe, O110)
 
 the local ones each with ``--endpoint <url> --weights-sha256 <measured> --out-dir <dir> [--machine <label>]``. A test
 run of a B arm or C2 refuses any pack but the frozen one (O107), and C2 any model but the instrument's (O109). The
@@ -30,7 +30,7 @@ import anthropic
 import generate  # stage 1's, read-only
 import protocol  # stage 1's, read-only
 
-from specgen1b import freeze, hosted, serve
+from specgen1b import HERE, freeze, hosted, serve
 from specgen1b.arms import A3_RERUN, ARMS, B_ARMS
 from specgen1b.instrument import Instrument, load_instrument
 from specgen1b.pack import Pack, read_pack
@@ -42,6 +42,9 @@ from specgen1b.strict import FileRefused
 
 def _model(arms_yaml: Mapping[str, Any], model: str, weights: str) -> dict[str, Any]:
     return {"id": model, **arms_yaml["engine"]["models"][model], "weights_sha256": weights, "weights_measured": True}
+
+
+C2_LEDGERS = HERE / "runs"  # the final test's C2 ledger, committed beside the runs (O110)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -149,7 +152,7 @@ def _run_c2(args: argparse.Namespace) -> int:
     cap = _c2_cap(args, inst, test=test is not None)
     pack = frozen_pack(Path(args.pack), inst, test=test is not None)
     out = _c2_out(args, pack, test=test is not None)
-    spend = hosted.Spend.open(out.with_suffix(".spend.jsonl"), cap, args.hosted_model)
+    spend = hosted.Spend.open(_c2_ledger(out, pack, args.hosted_model, test=test is not None), cap, args.hosted_model)
     chat, runtime = serve.hosted(serve.client(args.provider), args.hosted_model, spend)
     host = c2_host(out, args, pack, cap, resumable=test is not None)
     chosen, source = _c2_prompts(args, inst, prov, test)
@@ -180,6 +183,15 @@ def _c2_cap(args: argparse.Namespace, inst: Instrument, *, test: bool) -> float:
     if args.limit is not None and args.limit < 1:
         raise generate.RunRefused(f"a probe's --limit is a number of prompts from 1, not {args.limit}")
     return float(args.spend_cap_usd)
+
+
+def _c2_ledger(out: Path, pack: Pack, model: str, *, test: bool) -> Path:
+    """The final test's ledger is one place in the tree for its pack and model, wherever its run file is written, so
+    O109's cap holds across reruns in any directory (O110; delta 1, SF-2); a probe's is beside its file."""
+    if not test:
+        return out.with_suffix(".spend.jsonl")
+    C2_LEDGERS.mkdir(parents=True, exist_ok=True)
+    return C2_LEDGERS / f"c2-test-{pack.sha256[:16]}-{model}.spend.jsonl"
 
 
 def _c2_out(args: argparse.Namespace, pack: Pack, *, test: bool) -> Path:
