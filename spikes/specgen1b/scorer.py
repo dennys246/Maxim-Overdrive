@@ -153,7 +153,7 @@ def require_complete(outs: Sequence[Outcome], ctx: runset.Context, inst: Instrum
     absent = [f"{m}/{a}" for m in models for a in arms if (m, a) not in present]
     if absent:
         raise FileRefused(f"plan §6's rule needs every arm it reads; no runs of {absent}")
-    short = {name: missing for name, what, missing in ctx.incomplete if what != "a3-rerun"}
+    short = {name: missing for name, what, missing in ctx.incomplete if what == "b-arms"}  # C2 stops at its cap (O58)
     if short:
         raise FileRefused(f"plan §6's rule reads complete runs; these stopped short (prompts missing): {short}")
 

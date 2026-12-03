@@ -38,7 +38,8 @@ class FreezeRefused(ValueError):
 
 FROZEN = (
     "__init__.py", "arms.py", "check.py", "drift.py", "faults.py", "feedback.py", "feedback.yaml", "freeze.py",
-    "instrument.py", "instrument.yaml", "labels.py", "labelsets.py", "loop.py", "outcomes.py", "pack.py", "plan.py",
+    "hosted.py", "instrument.py", "instrument.yaml", "labels.py", "labelsets.py", "loop.py", "outcomes.py", "pack.py",
+    "plan.py",
     "prompts.py", "provenance.py", "records.py", "reply.py", "rules.py", "runcell.py", "runset.py", "scorer.py",
     "solids.py", "stats.py", "strict.py",
 )  # fmt: skip

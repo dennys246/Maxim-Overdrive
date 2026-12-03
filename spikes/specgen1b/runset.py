@@ -63,18 +63,27 @@ def _context(heads: Sequence[Mapping[str, Any]]) -> tuple[str, int | None]:
     return a3.pop(), None
 
 
-def _one_file_per_cell(read: Sequence[tuple[Path, Mapping[str, Any], Any]], models: Iterable[str]) -> None:
-    """Each run file one of the engine's models (stage 1's `arms.yaml`), and one file per run: a run is one file
-    (records), so no number reads a cell split across files or a model nothing pins (build O106 review)."""
+def _one_file_per_cell(read: Sequence[tuple[Path, Mapping[str, Any], Any]], models: Iterable[str], c2: str) -> None:
+    """Each run file one of the engine's models (stage 1's `arms.yaml`), or for C2 only the instrument's hosted model
+    (O109), and one file per run: a run is one file (records), so no number reads a cell split across files or a model
+    nothing pins (build O106 review)."""
     known, seen = set(models), dict[tuple[Any, ...], str]()
     for path, head, _ in read:
         run = head["run"]
         model, cell = head["model"]["id"], (head["model"]["id"], head["arm"], run["split"], run["iteration"])
-        if model not in known:
-            raise FileRefused(f"{path.name}: model {model!r} is none of the engine's {sorted(known)}")
+        allowed = {c2} if head["arm"] in HOSTED else known
+        if model not in allowed:
+            raise FileRefused(f"{path.name}: model {model!r} isn't arm {head['arm']}'s, one of {sorted(allowed)}")
         if cell in seen:
             raise FileRefused(f"{path.name} and {seen[cell]} are two run files of one run, {model}/{head['arm']}")
         seen[cell] = path.name
+
+
+def _pinned_pack(heads: Sequence[Mapping[str, Any]], pinned: str) -> None:
+    """Every final-test run of a B arm or C2 is on the frozen pack (plan §5; O107), not merely on one pack."""
+    off = sorted({h["pack"]["key"] for h in heads if h["run"]["split"] == "test" and h["run"]["what"] != "a3-rerun"})
+    if any(key != pinned for key in off):
+        raise FileRefused(f"the final test's B-arm and C2 runs are on the frozen pack {pinned} only, not {off}")
 
 
 def _one_pack(heads: Sequence[Mapping[str, Any]]) -> None:
@@ -150,7 +159,7 @@ def load(
     read = [(p, *read_run(p)) for p in paths]  # a list, so a file passed twice is read twice and refused below
     heads = [h for _, h, _ in read]
     arms_yaml = protocol.load_arms()
-    _one_file_per_cell(read, arms_yaml["engine"]["models"])
+    _one_file_per_cell(read, arms_yaml["engine"]["models"], inst.final_test["c2_model"])
     against = _Against(test_ids, frozen, now, rescore)
     moved, incomplete = [], []
     for path, head, samples in read:
@@ -159,6 +168,7 @@ def load(
         incomplete += [(path.name, head["run"]["what"], missing)] if missing else []
     split, iteration = _context(heads)
     _one_pack(heads)
+    _pinned_pack(heads, inst.final_test["pack_sha256"])
     packs, out = outcomes.packs_by_hash(inst), {}
     for path, head, samples in read:
         for rec in samples:

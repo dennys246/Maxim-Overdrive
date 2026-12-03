@@ -15,7 +15,7 @@ was held to `mypy --strict` by hand at the build.
 | `reply.py`, `plan.py`, `rules.py`, `check.py` | steps 1–2, step 3, step 5 and the diagnostics, and all five as one pure function |
 | `feedback.yaml`, `feedback.py`, `faults.py` | the frozen sentences, and messages built only from them and whole-number indices, except step 4's, which carry `place`'s engine-written `code` or `code (field)` (never model text: `Refused.field` is a name simcore wrote) |
 | `arms.py`, `pack.py`, `packs/pack_01.yaml` | the arms table; packs (common text, disjoint deltas, three example forms, schemas) |
-| `loop.py`, `runcell.py`, `serve.py`, `run.py` | the retry loop; what a run writes and which prompts it samples (frozen); the host side (the only clock); the entry points' argument parsing |
+| `loop.py`, `runcell.py`, `hosted.py`, `serve.py`, `run.py` | the retry loop; what a run writes and which prompts it samples (frozen); what C2 is asked, how its reply is read, and its spend ledger (frozen; O109, O110); the host side (the only clock and connection); the entry points' argument parsing |
 | `records.py`, `freeze.py`, `prompts.py` | run files and their keys; the freeze manifest; the slice and the sealed test set |
 | `provenance.py`, `runset.py` | what a run ran on, and the check that the code tree hasn't moved (`provenance.drift`); one run set per scoring (one split and iteration, one pack across the B arms and C2, each run's kind matching its arm, each run's prompts the ones its kind samples) |
 | `outcomes.py`, `stats.py`, `drift.py`, `scorer.py` | re-derived outcomes; plan §6's bootstrap; the A3 rerun against stage 1's replies; the metrics, the weighted composites, the rule |
@@ -36,10 +36,30 @@ that reaches the server:
 ```
 python -m specgen1b.run a3-rerun --model S --endpoint <url> --weights-sha256 <measured> --out-dir <dir>
 python -m specgen1b.run b-arms --iteration 1 --model S --pack specgen1b/packs/pack_01.yaml --endpoint <url> ...
+python -m specgen1b.run c2 --provider anthropic --hosted-model claude-fable-5-2 \
+    --pack specgen1b/packs/pack_04.yaml --test <sealed file> --out-dir <dir>     # O109's $150; ANTHROPIC_API_KEY set
+python -m specgen1b.run c2 ... --probe-iteration 4 --limit 5 --spend-cap-usd 5 --out-dir <dir>  # a probe (O110)
 python -m specgen1b.scorer --runs <iteration k's files and the dev A3 rerun> --out <json> [--draw iteration:<k> --labels-dir <set>]
 python -m specgen1b.labelpage <set> <set>/label.html
 python -m specgen1b.scorer --runs ... --out ... --labels-dir <set> --labels <set>/labels.jsonl
 ```
+
+At the final test, every B-arm and C2 run is on the frozen pack (`instrument.yaml` `final_test`, O107) and C2 on its
+hosted model (O109): the run command refuses anything else before a request or a test prompt is read, and the
+scorer refuses the file. C2's spend is held by a ledger (`hosted.py`): the final test's is one file per pack and model
+in `runs/` (`run.C2_LEDGERS`), so run the final test from one checkout and commit the ledger after each run; a probe's
+sits beside its file. Each call is reserved at
+its worst case before it is made and settled at the tokens the API reports, a call that could pass the cap is never
+made, and the final test's cap is the instrument's. A probe runs on tuning prompts under its own cap of at most $10,
+into a file no scorer reads (O110). C2 ends a sample at a decline or an empty reply, and every C2 reply is held to the
+arm's full schema, which the API can't enforce, with integers held to JSON integers and no key repeated (O110).
+
+**Before C2's test run, the probe must show** (what no offline test can, C2 round 1 Executor S3): the API accepts
+r1's transformed schema; at least one sample needs a retry and its next attempt is answered, so a retry that carries
+the earlier reply as text, without its thinking blocks, is accepted; every reply names `claude-fable-5-2` as its
+model; and the test's projected spend (the probe's mean cost per attempt × 178 samples × 2.6 attempts, iteration 4's
+rate) is under $135, 90% of the cap. If any fails, the test run waits: a fix and, where it changes what C2 is asked, a
+new freeze; or, for the spend, the owner's ruling on the cap.
 
 A label set scores only its own run set (`kNN` iteration k's, `test` the final test's). At an iteration, C0 and C1 are
 computed over the slice's samples only, the A3 rerun's included, since its labels are drawn from the slice; a cell

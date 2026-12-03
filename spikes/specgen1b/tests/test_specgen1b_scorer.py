@@ -3,6 +3,7 @@ build round 1's folds)."""
 
 from __future__ import annotations
 
+import argparse
 import ast
 import dataclasses
 import hashlib
@@ -19,20 +20,38 @@ import numpy as np
 import pytest
 import score
 import yaml
-from _support import ARMS_YAML, CLEAN, HEAVY, INST, NOW, OVERLAP, PROV, TEST_IDS, FakeModel, head, pack
+from _support import (
+    ARMS_YAML,
+    C2_MODEL,
+    CLEAN,
+    HEAVY,
+    INST,
+    NOW,
+    OVERLAP,
+    PROV,
+    TEST_IDS,
+    FakeAPI,
+    FakeModel,
+    Message,
+    head,
+    pack_for,
+)
 from specgen1b import (
     HERE,
     drift,
     freeze,
+    hosted,
     labels,
     labelsets,
     loop,
     outcomes,
     prompts,
     provenance,
+    run,
     runcell,
     runset,
     scorer,
+    serve,
     stats,
 )
 from specgen1b.arms import ARMS, B_ARMS, HOSTED
@@ -63,8 +82,8 @@ def lab(o: Outcome, value: str = "yes", *, weight: float = 1.0, drawn_as: str = 
 
 def _run(tmp_path: Path, arm: str, replies: list[str | generate.Reply], ids: list[str], **h: Any) -> Path:
     out = tmp_path / f"{h.get('model', 'S')}-{arm}-{h.get('run_set', ('', '', 1))[2]}.jsonl"
-    sampler = runcell.b_arm_sampler(FakeModel(replies), pack(), ARMS[arm], INST, ARMS_YAML)
     h.setdefault("run_set", ("b-arms", "tuning", 2))  # SLICE's iteration
+    sampler = runcell.b_arm_sampler(FakeModel(replies), pack_for(h["run_set"][1]), ARMS[arm], INST, ARMS_YAML)
     runcell.run_cell(head(arm, **h), out, [POOL[i] for i in ids], sampler, inst=INST)
     return out
 
@@ -151,19 +170,34 @@ def test_an_overflowed_a3_attempt_is_re_derived_as_truncated(tmp_path: Path) -> 
 
 
 def test_c2_is_re_derived_without_the_grammar_it_ran_without(tmp_path: Path) -> None:
-    # X16, O6: C2 ran with no grammar (its schema digest null), so prose around its JSON parses; constrained, it
-    # wouldn't.
-    attempts = loop.run_sample(FakeModel(["Sure. " + CLEAN]), pack=pack(), arm=ARMS["C2"], prompt_text="x", seed=0,
-                               inst=INST, arms_yaml=ARMS_YAML, constrained=False)  # fmt: skip
+    # X16, O6: a C2 run without the provider's constraint (its schema digest null) is parsed as A0, so prose around its
+    # JSON parses; the shipped C2 runs constrained (O110), which test_the_scorer_scores_and_draws_alike... covers.
+    attempts = loop.run_sample(FakeModel(["Sure. " + CLEAN]), pack=pack_for("test"), arm=ARMS["C2"], prompt_text="x",
+                               seed=0, inst=INST, arms_yaml=ARMS_YAML, constrained=False)  # fmt: skip
     pid = TEST_IDS[0]
     out = tmp_path / "c2.jsonl"
-    rows = [
-        head("C2", run_set=("c2", "test", None), schema_digest=None),
-        sample_record(SampleKey(pack().sha256, "S", "C2", pid, 0), POOL[pid], attempts, loop.scored(attempts)),
-    ]
+    h = head("C2", run_set=("c2", "test", None), schema_digest=None)
+    key = SampleKey(h["pack"]["key"], h["model"]["id"], "C2", pid, 0)
+    rows = [h, sample_record(key, POOL[pid], attempts, loop.scored(attempts))]
     out.write_text("".join(json.dumps(r) + "\n" for r in rows))  # fmt: skip
     ((o,), _) = load([out])
     assert (o.m1_pass, o.attempts, o.scored_disagrees) == (True, 1, False)
+
+
+def test_c2_is_re_derived_under_the_full_schema_the_loop_held_it_to(tmp_path: Path) -> None:
+    # O110: the scorer holds a C2 reply to the arm's full schema as the loop did, so the scored attempt agrees.
+    off = CLEAN.replace('"name": "a"', '"name": "SEAT!!"')
+    assert off != CLEAN
+    attempts = loop.run_sample(FakeModel([off, CLEAN]), pack=pack_for("test"), arm=ARMS["C2"], prompt_text="x", seed=0,
+                               inst=INST, arms_yaml=ARMS_YAML)  # fmt: skip
+    assert [a["klass"] for a in attempts] == ["parse_failure", "accepted"]
+    pid = TEST_IDS[0]
+    out = tmp_path / "c2.jsonl"
+    h = head("C2", run_set=("c2", "test", None))
+    key = SampleKey(h["pack"]["key"], h["model"]["id"], "C2", pid, 0)
+    out.write_text("".join(json.dumps(r) + "\n" for r in [h, sample_record(key, POOL[pid], attempts, 1)]))
+    ((o,), _) = load([out])
+    assert (o.m1_pass, o.attempts, o.scored_disagrees) == (True, 2, False)
 
 
 def test_s2_counts_steps_2_to_5_and_never_a_parse_failure(tmp_path: Path) -> None:
@@ -315,6 +349,8 @@ def test_the_rule_reads_only_complete_runs_of_every_arm_it_reads() -> None:
     with pytest.raises(FileRefused, match="stopped short"):
         scorer.require_complete(outs, runset.Context("test", None, (), (("b2.jsonl", "b-arms", 3),)), INST, ["R"])
     scorer.require_complete(outs, runset.Context("test", None, (), (("a3.jsonl", "a3-rerun", 3),)), INST, ["R"])
+    # Wire review S1 (O58): C2 stops at its cap by design, so its shortfall is reported but never blocks the rule.
+    scorer.require_complete(outs, runset.Context("test", None, (), (("c2.jsonl", "c2", 28),)), INST, ["R"])
     with pytest.raises(FileRefused, match="final test"):
         scorer.require_complete(outs, runset.Context("tuning", 2, ()), INST, ["R"])
 
@@ -559,6 +595,54 @@ def test_the_rule_1_bars_and_the_stage_1_pins_are_held_to_their_form(tmp_path: P
     path.write_text(text.replace(old, bad))
     with pytest.raises(FileRefused, match=r"proportion|C_max|stage1_a3_runs|unknown keys"):
         read_instrument(path)
+
+
+@pytest.mark.parametrize(
+    ("old", "bad"),
+    [
+        ("  pack_sha256: 8bf0", "  pack_sha256: zz8bf0"),
+        (
+            "  pack_sha256: 8bf0b8f5f0ce4200e98c147e7718135bcf067f4df6af25bcb7fdb3c4838f7abd",
+            "  pack_sha256: " + "1" * 64,
+        ),
+        ("  c2_model: claude-fable-5-2", "  c2_model: S"),
+        ("  c2_model: claude-fable-5-2", "  c2_model: ../claude"),
+        ("  c2_model: claude-fable-5-2", "  c2_model: 5"),
+        ("  c2_model: claude-fable-5-2", "  c2_model: claude-fable-5-2\n  extra: 1"),
+        ("  c2_spend_cap_usd: 150", "  c2_spend_cap_usd: 150.5"),
+        ("  c2_spend_cap_usd: 150", "  c2_spend_cap_usd: 0"),
+        ("  c2_spend_cap_usd: 150", "  c2_spend_cap_usd: true"),
+    ],
+)
+def test_the_final_tests_pack_and_c2_model_are_held_to_their_form(tmp_path: Path, old: str, bad: str) -> None:
+    # O107, O109: the pin is a SHA-256 and C2's model an API id, never a local model's name or a path.
+    text = (HERE / "instrument.yaml").read_text()
+    assert text.count(old) == 1
+    path = tmp_path / "instrument.yaml"
+    path.write_text(text.replace(old, bad))
+    with pytest.raises(FileRefused, match=r"final_test|unknown keys"):
+        read_instrument(path)
+
+
+def test_the_pinned_pack_is_pack_4s_bytes() -> None:
+    # O107: the instrument pins the file the owner froze, read here by its bytes, not by its header's word.
+    assert INST.final_test["pack_sha256"] == hashlib.sha256((HERE / "packs" / "pack_04.yaml").read_bytes()).hexdigest()
+    assert pack_for("test").sha256 == INST.final_test["pack_sha256"]
+
+
+def test_a_final_test_run_on_any_pack_but_the_frozen_one_is_refused(tmp_path: Path) -> None:
+    # O107: one pack across the run set isn't enough at the final test; it must be the frozen one, even alone.
+    off = {"number": 2, "sha256": "9" * 64, "key": "9" * 64}
+    for arm, run_set in (("B1", ("b-arms", "test", None)), ("C2", ("c2", "test", None))):
+        where = tmp_path / arm
+        where.mkdir()
+        lone = _run(where, arm, [CLEAN], TEST_IDS[:1], run_set=run_set, pack=off)
+        with pytest.raises(FileRefused, match="frozen pack"):
+            load([lone])
+    on = _run(tmp_path, "B1", [CLEAN], TEST_IDS[:1], run_set=("b-arms", "test", None))
+    assert load([on])[1].split == "test"
+    tuning = _run(tmp_path, "B1", [CLEAN], SLICE[:1])  # a tuning run is on its iteration's pack, here pack 1
+    assert load([tuning])[1].split == "tuning"
 
 
 def test_the_rule_reads_only_the_local_b_arms(tmp_path: Path) -> None:
@@ -957,15 +1041,15 @@ def _b_runs(tmp_path: Path, prov: dict[str, Any], run: dict[str, Any], chosen: l
         "B2": [OVERLAP, CLEAN],
         "B3": [HEAVY],
     }  # DD1: B1's cell holds parts_overlap and over_budget, so an order bug within one cell's S2 has two to reorder
-    runs = []
+    runs, p = [], pack_for(run["split"])
     for m in ("S", "R"):
         for a in B_ARMS:
-            h = runcell.header(prov, run=run, pack=pack(), arm=a, model={"id": m}, runtime="b", machine="t",
-                               prompt_source={"ids": [p["id"] for p in chosen]}, schema=pack().schema(ARMS[a]),
+            h = runcell.header(prov, run=run, pack=p, arm=a, model={"id": m}, runtime="b", machine="t",
+                               prompt_source={"ids": [p["id"] for p in chosen]}, schema=p.schema(ARMS[a]),
                                inst=INST, arms_yaml=ARMS_YAML)  # fmt: skip
             out = tmp_path / f"{run['split']}-{m}-{a}.jsonl"
             replies = (mix[a] * 80)[:80] if m == "S" else (mix[a] * 81)[1:81]  # R rotated: S and R differ
-            sampler = runcell.b_arm_sampler(FakeModel(replies), pack(), ARMS[a], INST, ARMS_YAML)
+            sampler = runcell.b_arm_sampler(FakeModel(replies), p, ARMS[a], INST, ARMS_YAML)
             runcell.run_cell(h, out, chosen, sampler, inst=INST)
             runs.append(str(out))
     return runs
@@ -989,7 +1073,28 @@ def _replay_run(where: Path, prov: dict[str, Any]) -> str:
     return str(out)
 
 
-def test_the_scorer_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) -> None:
+def _c2_run(where: Path, prov: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> str:
+    """A shipped-shape C2 test run, through the hosted client and the header ``run._run_c2`` writes: passes, faults
+    and a decline, so its cell has classes to order (review: Determinism SF2, Wire N6)."""
+    replies = [Message(OVERLAP), Message(CLEAN), Message("", stop_reason="refusal"), Message(HEAVY)] * 60
+    meter = hosted.Spend.open(where / "c2.spend.jsonl", 1000.0, C2_MODEL)
+    chat, runtime = serve.hosted(FakeAPI(replies), C2_MODEL, meter)
+    p = pack_for("test")
+    monkeypatch.setattr(serve, "today", lambda: "2026-12-02")
+    args = argparse.Namespace(provider="anthropic", hosted_model=C2_MODEL)
+    out = where / f"p04-test-{C2_MODEL}-C2.jsonl"
+    h = runcell.header(prov, run={"what": "c2", "split": "test", "iteration": None}, pack=p, arm="C2",
+                       model={"id": C2_MODEL, "provider": "anthropic"}, runtime=runtime, machine="m",
+                       prompt_source={"ids": [x["id"] for x in SEALED]}, schema=p.schema(ARMS["C2"]), inst=INST,
+                       arms_yaml=ARMS_YAML)  # fmt: skip
+    h.update(run.c2_host(out, args, p, 150.0, resumable=True))
+    runcell.run_cell(h, out, SEALED, runcell.b_arm_sampler(chat, p, ARMS["C2"], INST, ARMS_YAML), inst=INST)
+    return str(out)
+
+
+def test_the_scorer_scores_and_draws_alike_under_two_hash_seeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # Both models, faults of several codes, both kinds of candidate, so an order bug has something to reorder.
     root, sealed = _frozen_copy(tmp_path)
     prov = provenance.provenance(root / "specgen1b")
@@ -1012,6 +1117,7 @@ def test_the_scorer_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) 
     test_dir = tmp_path / "test"
     test_dir.mkdir()
     test_runs = _b_runs(test_dir, prov, {"what": "b-arms", "split": "test", "iteration": None}, SEALED)
+    test_runs.append(_c2_run(test_dir, prov, monkeypatch))  # Determinism review SF2: C2 in the digest and the draw
     test_scored = [*scored[: -len(runs)], *test_runs, "--test-prompts", str(sealed)]
     for draw, argv, where in (("iteration:2", scored, tmp_path), ("test", test_scored, test_dir)):
         drawn = []
@@ -1085,10 +1191,10 @@ def test_a_rerun_prompt_stage_1_lacks_is_refused() -> None:
 def test_a_run_of_another_model_or_a_second_file_of_one_cell_is_refused(tmp_path: Path) -> None:
     # The O106 review's Trust blocker: the replay keys stage 1's pins by model; "r" opened R's file on macOS, then
     # crashed.
-    for model in ("r", "../runs/R", "Q"):
-        bad = tmp_path / f"{model.replace('/', '_')}.jsonl"
-        bad.write_text(json.dumps(head("A3", model=model)) + "\n")
-        with pytest.raises(FileRefused, match="none of the engine's"):
+    for arm, model in (("A3", "r"), ("A3", "../runs/R"), ("A3", "Q"), ("A3", C2_MODEL), ("C2", "S"), ("C2", "R")):
+        bad = tmp_path / f"{arm}-{model.replace('/', '_')}.jsonl"  # C2 is the hosted model's alone, and only C2 (O109)
+        bad.write_text(json.dumps(head(arm, model=model)) + "\n")
+        with pytest.raises(FileRefused, match=f"isn't arm {arm}'s"):
             load([bad])
     first = _run(tmp_path, "B1", [CLEAN], SLICE[:1])
     other = tmp_path / "other"

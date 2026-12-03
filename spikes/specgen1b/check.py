@@ -70,9 +70,17 @@ def _world(spec: Mapping[str, Any], arms_yaml: Mapping[str, Any]) -> protocol.Ve
 
 
 def check_attempt(
-    content: str, finish: str | None, *, arm: Arm, grammar: bool, inst: Instrument, arms_yaml: Mapping[str, Any]
+    content: str,
+    finish: str | None,
+    *,
+    arm: Arm,
+    grammar: bool,
+    inst: Instrument,
+    arms_yaml: Mapping[str, Any],
+    schema: Mapping[str, Any] | None = None,
 ) -> Checked:
-    klass, reply = read(content, finish, grammar=grammar)
+    """``schema`` is the arm's full schema for a hosted arm, whose provider can't enforce it (O110); else None."""
+    klass, reply = read(content, finish, grammar=grammar, schema=schema)
     if reply is None:
         assert klass is not None
         return Checked(klass, parse_fault() if klass == protocol.PARSE_FAILURE else None, None, None)
