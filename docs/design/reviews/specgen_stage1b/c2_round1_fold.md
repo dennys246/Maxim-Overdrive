@@ -40,15 +40,27 @@ The delta-1 statuses above are the reviewers'. The rows below are the author's a
 
 | Finding | Author's fold | Status (reviewer) |
 |---|---|---|
-| Exec SF-1 / Trust S2: a missing key isn't refused with the real SDK | `serve.client` refuses an empty or unset `ANTHROPIC_API_KEY` (plan §7) before the client, and passes the key; tested with the real SDK constructor | open |
-| Exec SF-2, AW S2: the final test's ledger is per `--out-dir` | the final test's ledger is `run.C2_LEDGERS` (`spikes/specgen1b/runs/`), keyed by pack and model; tested across two out-dirs | open |
-| AW S1, Exec NIT-1: an empty normal reply crashes the run | O110 (1): an empty hosted reply ends the sample, a parse failure, nothing fed back (`loop.run_sample`) | open |
-| AW N1: the decline rule isn't limited to C2 | `reply.read` declines only when the arm's full schema is given, i.e. a hosted arm | open |
-| Exec NIT-2, AW N5: 20.0 counts as an integer; repeated keys pass | `reply.breaks_schema` holds integers to JSON integers and refuses a repeated key in a whole-reply object; the "B2's output space" wording narrowed | open |
-| AW N3, N4: `reply` imports `hosted`; `schema_errors` returns a bool | `DECLINED` and the check (`breaks_schema`) moved into `reply.py`; `hosted.py` imports no validator | open |
-| Exec S3 and the model-echo NIT: no written trigger | the README lists what the probe must show before the test run | open |
-| Trust N2: the message should say a resume repeats the call | both `HostedReplyRefused` messages say so | open |
-| Exec NIT-3: the module docstring shows a refused command | fixed | open |
-| Exec NIT-4: a resume header mismatch refuses after the sealed read | deferred by the author: frozen `run_cell` builds the header from the prompts; nothing is sent; trigger: the next change to `runcell` | open |
-| AW N2: "full schema when hosted" decided in two places | not folded: `check_attempt` has no pack; the re-derivation test holds the two together | open |
+| Exec SF-1 / Trust S2: a missing key isn't refused with the real SDK | `serve.client` refuses an empty or unset `ANTHROPIC_API_KEY` (plan §7) before the client, and passes the key; tested with the real SDK constructor | fixed (delta 2) |
+| Exec SF-2, AW S2: the final test's ledger is per `--out-dir` | the final test's ledger is `run.C2_LEDGERS` (`spikes/specgen1b/runs/`), keyed by pack and model; tested across two out-dirs | fixed within one checkout (delta 2; N2) |
+| AW S1, Exec NIT-1: an empty normal reply crashes the run | O110 (1): an empty hosted reply ends the sample, a parse failure, nothing fed back (`loop.run_sample`) | fixed (delta 2) |
+| AW N1: the decline rule isn't limited to C2 | `reply.read` declines only when the arm's full schema is given, i.e. a hosted arm | fixed (delta 2) |
+| Exec NIT-2, AW N5: 20.0 counts as an integer; repeated keys pass | `reply.breaks_schema` holds integers to JSON integers and refuses a repeated key in a whole-reply object; the "B2's output space" wording narrowed | fixed (delta 2) |
+| AW N3, N4: `reply` imports `hosted`; `schema_errors` returns a bool | `DECLINED` and the check (`breaks_schema`) moved into `reply.py`; `hosted.py` imports no validator | fixed (delta 2) |
+| Exec S3 and the model-echo NIT: no written trigger | the README lists what the probe must show before the test run | fixed (delta 2; N4) |
+| Trust N2: the message should say a resume repeats the call | both `HostedReplyRefused` messages say so | fixed (delta 2) |
+| Exec NIT-3: the module docstring shows a refused command | fixed | fixed (delta 2) |
+| Exec NIT-4: a resume header mismatch refuses after the sealed read | deferred by the author: frozen `run_cell` builds the header from the prompts; nothing is sent; trigger: the next change to `runcell` | deferred by the reviewer: nothing is sent; trigger: the refreeze listing hosted.py or the next runcell change (delta 2) |
+| AW N2: "full schema when hosted" decided in two places | not folded: `check_attempt` has no pack; the re-derivation test holds the two together | rejected by the reviewer: a test holds both sites together (delta 2) |
+
+## Delta 2's findings and the author's folds
+
+Delta 2 (`c2_delta2.md`) set the statuses of delta 1's rows above and found four NITs, folded by the author below and
+not reviewed again.
+
+| Finding | Author's fold |
+|---|---|
+| N1: README and O110 (2) lag the code | README: the final test's ledger place, the empty-reply end, the integer and repeated-key holds; O110 (2) names both |
+| N2: the cap holds within one checkout | README: run the final test from one checkout and commit its ledger after each run |
+| N3: the refusal test doesn't check the ledger | it asserts no `*.spend.jsonl` exists after any refusal (red when a ledger is touched before the key check) |
+| N4: the thinking-size check can't fail | README: the probe's projected test spend must be under $135 (90% of the cap), else the owner rules on the cap |
 

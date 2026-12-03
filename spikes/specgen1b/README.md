@@ -46,17 +46,20 @@ python -m specgen1b.scorer --runs ... --out ... --labels-dir <set> --labels <set
 
 At the final test, every B-arm and C2 run is on the frozen pack (`instrument.yaml` `final_test`, O107) and C2 on its
 hosted model (O109): the run command refuses anything else before a request or a test prompt is read, and the
-scorer refuses the file. C2's spend is held by a ledger beside its run file (`hosted.py`): each call is reserved at
+scorer refuses the file. C2's spend is held by a ledger (`hosted.py`): the final test's is one file per pack and model
+in `runs/` (`run.C2_LEDGERS`), so run the final test from one checkout and commit the ledger after each run; a probe's
+sits beside its file. Each call is reserved at
 its worst case before it is made and settled at the tokens the API reports, a call that could pass the cap is never
 made, and the final test's cap is the instrument's. A probe runs on tuning prompts under its own cap of at most $10,
-into a file no scorer reads (O110). C2 ends a sample at a decline, and every C2 reply is held to the arm's full schema,
-which the API can't enforce (O110).
+into a file no scorer reads (O110). C2 ends a sample at a decline or an empty reply, and every C2 reply is held to the
+arm's full schema, which the API can't enforce, with integers held to JSON integers and no key repeated (O110).
 
 **Before C2's test run, the probe must show** (what no offline test can, C2 round 1 Executor S3): the API accepts
 r1's transformed schema; at least one sample needs a retry and its next attempt is answered, so a retry that carries
 the earlier reply as text, without its thinking blocks, is accepted; every reply names `claude-fable-5-2` as its
-model; and the thinking size per attempt, from `completion_tokens`, against O109's estimate of 3,000. If any fails,
-the test run waits for a fix and, where it changes what C2 is asked, a new freeze.
+model; and the test's projected spend (the probe's mean cost per attempt × 178 samples × 2.6 attempts, iteration 4's
+rate) is under $135, 90% of the cap. If any fails, the test run waits: a fix and, where it changes what C2 is asked, a
+new freeze; or, for the spend, the owner's ruling on the cap.
 
 A label set scores only its own run set (`kNN` iteration k's, `test` the final test's). At an iteration, C0 and C1 are
 computed over the slice's samples only, the A3 rerun's included, since its labels are drawn from the slice; a cell

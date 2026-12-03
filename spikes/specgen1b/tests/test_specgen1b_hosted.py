@@ -377,6 +377,7 @@ def test_c2_refuses_before_any_request_and_a_test_run_before_any_test_prompt_is_
     assert run.main(argv) == 2
     assert why in capsys.readouterr().err
     assert (read, api.requests) == ([], [])
+    assert not list(tmp_path.rglob("*.spend.jsonl"))  # delta 2, N3: no reservation is written before a refusal
 
 
 def test_a_b_arm_test_run_on_another_pack_is_refused_before_the_weights_or_the_server(
