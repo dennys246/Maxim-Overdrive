@@ -36,10 +36,18 @@ that reaches the server:
 ```
 python -m specgen1b.run a3-rerun --model S --endpoint <url> --weights-sha256 <measured> --out-dir <dir>
 python -m specgen1b.run b-arms --iteration 1 --model S --pack specgen1b/packs/pack_01.yaml --endpoint <url> ...
+python -m specgen1b.run c2 --provider anthropic --hosted-model claude-fable-5-2 --spend-cap-usd 150 \
+    --pack specgen1b/packs/pack_04.yaml --test <sealed file> --out-dir <dir>     # O109; ANTHROPIC_API_KEY set
+python -m specgen1b.run c2 ... --probe-iteration 4 --limit 5 --out-dir <dir>   # a probe: its own file, never scored
 python -m specgen1b.scorer --runs <iteration k's files and the dev A3 rerun> --out <json> [--draw iteration:<k> --labels-dir <set>]
 python -m specgen1b.labelpage <set> <set>/label.html
 python -m specgen1b.scorer --runs ... --out ... --labels-dir <set> --labels <set>/labels.jsonl
 ```
+
+At the final test, every B-arm and C2 run is on the frozen pack (`instrument.yaml` `final_test`, O107) and C2 on its
+hosted model (O109): the run command refuses anything else before a request, and the scorer refuses the file. C2's
+spend is metered from each reply's reported tokens into a ledger beside its run file, and a call that could pass the
+cap is never made (`serve.py`).
 
 A label set scores only its own run set (`kNN` iteration k's, `test` the final test's). At an iteration, C0 and C1 are
 computed over the slice's samples only, the A3 rerun's included, since its labels are drawn from the slice; a cell

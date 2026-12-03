@@ -260,13 +260,14 @@ def test_a_run_writes_one_file_per_arm_over_the_prompts_its_kind_samples(
     assert len(samples) == len(prompts.tuning_pool()) == len(h["prompts"]["ids"])
 
 
-def test_c2_refuses_until_the_owner_names_its_provider_model_and_cap(capsys: pytest.CaptureFixture[str]) -> None:
-    assert run.main(["c2"]) == 2
-    assert "provider, model, spend cap" in capsys.readouterr().err
-    assert run.main(["c2", "--provider", "p", "--hosted-model", "m", "--spend-cap-usd", "5"]) == 2
-    assert "isn't built" in capsys.readouterr().err
-    with pytest.raises(serve.HostedNotBuilt):
-        serve.hosted("p", "m", None)
+def test_c2_needs_its_provider_model_cap_pack_and_prompts(capsys: pytest.CaptureFixture[str]) -> None:
+    # O109 names all three; the run itself is test_specgen1b_hosted's.
+    with pytest.raises(SystemExit):
+        run.parse_args(["c2", "--provider", "anthropic", "--hosted-model", "m", "--spend-cap-usd", "5"])
+    with pytest.raises(SystemExit):
+        run.parse_args(["c2", "--provider", "p", "--hosted-model", "m", "--spend-cap-usd", "5", "--pack", "p",
+                        "--out-dir", "o", "--test", "t"])  # fmt: skip
+    capsys.readouterr()
 
 
 def test_the_entry_points_take_only_stage_1bs_arms() -> None:

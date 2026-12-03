@@ -9,13 +9,14 @@ from typing import Any
 import generate
 import protocol
 from specgen1b import HERE, prompts, runcell
-from specgen1b.arms import ARMS, Arm
+from specgen1b.arms import ARMS, HOSTED, Arm
 from specgen1b.instrument import Instrument, load_instrument
 from specgen1b.pack import Pack, read_pack
 
 INST: Instrument = load_instrument()
 ARMS_YAML: dict[str, Any] = protocol.load_arms()
 PACK_PATH = HERE / "packs" / "pack_01.yaml"
+FROZEN_PACK_PATH = HERE / "packs" / "pack_04.yaml"  # the final test's (O107; instrument.yaml final_test)
 # Stand-in ids for a sealed test file: possible dev prompts outside slice 2 (the scorer tests' slice), so no test can
 # mistake a test run's ids for a slice's (build delta 2, XN5). No test reads the sealed file.
 TEST_IDS = [
@@ -27,6 +28,11 @@ TEST_IDS = [
 
 def pack() -> Pack:
     return read_pack(PACK_PATH, INST)
+
+
+def pack_for(split: str) -> Pack:
+    """The pack a run of this split is on in the fixtures: the frozen one at the final test (O107), else pack 1."""
+    return read_pack(FROZEN_PACK_PATH, INST) if split == "test" else pack()
 
 
 def box(lo: Sequence[int], hi: Sequence[int], material: str = "wood", part: int | None = None) -> dict[str, Any]:
@@ -110,12 +116,14 @@ PROMPTS = [
 
 
 def head(
-    arm: str = "B2", *, model: str = "S", run_set: tuple[str, str, int | None] | None = None, **over: Any
+    arm: str = "B2", *, model: str | None = None, run_set: tuple[str, str, int | None] | None = None, **over: Any
 ) -> dict[str, Any]:
     """A run header as ``runcell.header`` writes it, on ``PROV``'s stand-in tree: iteration 1's tuning run unless told,
-    its prompts the ones its kind samples (``TEST_IDS`` for a test run)."""
-    p = pack()
+    its prompts the ones its kind samples (``TEST_IDS`` for a test run), a test run on the frozen pack, and C2 on its
+    hosted model unless told."""
     what, split, iteration = run_set or (("a3-rerun", "dev", None) if arm == "A3" else ("b-arms", "tuning", 1))
+    p = pack_for(split)
+    model = model or (INST.final_test["c2_model"] if arm in HOSTED else "S")
     ids = TEST_IDS if split == "test" else prompts.run_ids(what, iteration, INST, prompts.tuning_pool())
     h = runcell.header(
         PROV,
