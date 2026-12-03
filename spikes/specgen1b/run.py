@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -29,7 +30,7 @@ import anthropic
 import generate  # stage 1's, read-only
 import protocol  # stage 1's, read-only
 
-from specgen1b import freeze, serve
+from specgen1b import freeze, hosted, serve
 from specgen1b.arms import A3_RERUN, ARMS, B_ARMS
 from specgen1b.instrument import Instrument, load_instrument
 from specgen1b.pack import Pack, read_pack
@@ -52,14 +53,17 @@ def main(argv: list[str] | None = None) -> int:
         FileRefused,
         generate.RunRefused,
         protocol.FrozenMismatch,
-        serve.HostedNotBuilt,
-        serve.SpendCapReached,
-        serve.HostedReplyRefused,
+        hosted.HostedNotBuilt,
+        hosted.SpendCapReached,
+        hosted.HostedReplyRefused,
     ) as exc:
         print(f"run: refused: {exc}", file=sys.stderr)
         return 2
-    except anthropic.APIError as exc:  # after the SDK's own retries: the run stops, and a restart resumes it
-        print(f"run: stopped by the API: {exc}", file=sys.stderr)
+    except anthropic.APIError as exc:  # after the client's own retries: the run stops, and a restart resumes it
+        print(
+            f"run: stopped by the API (the call stays reserved in the ledger; a restart resumes): {exc}",
+            file=sys.stderr,
+        )
         return 3
 
 
@@ -122,9 +126,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     where.add_argument("--test", help="the sealed test prompts' file, at the final test only")
     sub.choices["a3-rerun"].add_argument("--test", help="the sealed test prompts' file; without it, the dev pool")
     c2 = sub.add_parser("c2", help="the hosted ceiling diagnostic (brief §6; O109)")
-    c2.add_argument("--provider", required=True, choices=serve.PROVIDERS)
+    c2.add_argument("--provider", required=True, choices=hosted.PROVIDERS)
     c2.add_argument("--hosted-model", required=True, help="the instrument's final_test c2_model (O109)")
-    c2.add_argument("--spend-cap-usd", required=True, type=float, help="O109's cap, for the run and its resumes")
+    c2.add_argument("--spend-cap-usd", type=float, help="a probe's cap, at most hosted.PROBE_CAP_MAX_USD (O110)")
     c2.add_argument("--pack", required=True)
     c2.add_argument("--out-dir", required=True)
     c2.add_argument("--machine", default="unnamed", help="a label for the machine, never its host name")
@@ -136,67 +140,115 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def _run_c2(args: argparse.Namespace) -> int:
-    """C2 (brief §6; O109): B2's pack, here the frozen one, on the hosted model; its ledger beside its file. The final
-    test writes a run file the scorer reads; a probe on tuning prompts writes a file of its own that no scorer reads,
-    since C2 is pre-registered on the test set only (plan §5)."""
+    """C2 (brief §6; O109, O110): B2's pack, here the frozen one, on the hosted model; its ledger beside its file. The
+    final test writes a run file the scorer reads; a probe on tuning prompts writes a file of its own that no scorer
+    reads, since C2 is pre-registered on the test set only (plan §5). Everything that can refuse does so before a test
+    prompt is read."""
     inst, arms_yaml, prov = load_instrument(), protocol.load_arms(), provenance()
     test = Path(args.test) if args.test else None
-    if args.hosted_model != inst.final_test["c2_model"]:
-        raise generate.RunRefused(f"C2 runs {inst.final_test['c2_model']} (O109), not {args.hosted_model}")
-    if test is not None and args.limit is not None:
-        raise generate.RunRefused("the final test's C2 runs every test prompt; --limit is for a probe")
+    cap = _c2_cap(args, inst, test=test is not None)
     pack = frozen_pack(Path(args.pack), inst, test=test is not None)
-    what, k = ("c2", None) if test else ("b-arms", args.probe_iteration)  # a probe samples iteration k's slice
-    chosen, source = choose_prompts(what, iteration=k, test=test, inst=inst,
-                                    prompts_test_sha256=prov["frozen"]["stage1b"][freeze.PROMPTS_TEST])  # fmt: skip
-    stem = f"p{pack.number:02d}-test" if test else f"c2-probe-p{pack.number:02d}-k{k:02d}"
-    out = Path(args.out_dir) / (f"{stem}-{args.hosted_model}-C2.jsonl" if test else f"{stem}.jsonl")
-    if test is None and out.exists():
-        raise generate.RunRefused(f"{out.name} exists: a probe runs once into a new file")
-    spend = serve.Spend.open(out.with_suffix(".spend.jsonl"), args.spend_cap_usd, args.hosted_model)
-    chat, runtime = serve.hosted(args.provider, args.hosted_model, spend)
+    out = _c2_out(args, pack, test=test is not None)
+    spend = hosted.Spend.open(out.with_suffix(".spend.jsonl"), cap, args.hosted_model)
+    chat, runtime = serve.hosted(serve.client(args.provider), args.hosted_model, spend)
+    host = c2_host(out, args, pack, cap, resumable=test is not None)
+    chosen, source = _c2_prompts(args, inst, prov, test)
     sampler = b_arm_sampler(chat, pack, ARMS["C2"], inst, arms_yaml)
     if test is None:
-        written = _c2_probe(out, chosen[: args.limit], sampler, args, inst)
+        probe = {"model": args.hosted_model, "pack_sha256": pack.sha256, "iteration": args.probe_iteration, **host}
+        written = _c2_probe(out, chosen, sampler, probe)
     else:
         head = header(prov, run={"what": "c2", "split": "test", "iteration": None}, pack=pack, arm="C2",
                       model={"id": args.hosted_model, "provider": args.provider}, runtime=runtime, machine=args.machine,
                       prompt_source=source, schema=pack.schema(ARMS["C2"]), inst=inst, arms_yaml=arms_yaml)  # fmt: skip
-        head.update(c2_host(out, args, inst, resumable=True))
-        written = run_cell(head, out, chosen, sampler, inst=inst)
+        written = run_cell({**head, **host}, out, chosen, sampler, inst=inst)
     print(f"run: {written} samples written; C2 has spent ${spend.spent_usd:.2f} of ${spend.cap_usd:.2f}")
     return 0
 
 
-def _c2_probe(out: Path, chosen: Sequence[Mapping[str, Any]], sampler: Sampler, args: argparse.Namespace,
-              inst: Instrument) -> int:  # fmt: skip
+def _c2_cap(args: argparse.Namespace, inst: Instrument, *, test: bool) -> float:
+    """The run's cap: the final test's is the instrument's (O109); a probe names its own, at most O110's."""
+    if args.hosted_model != inst.final_test["c2_model"]:
+        raise generate.RunRefused(f"C2 runs {inst.final_test['c2_model']} (O109), not {args.hosted_model}")
+    if test:
+        if args.limit is not None or args.spend_cap_usd is not None:
+            raise generate.RunRefused("the final test's C2 runs every test prompt under the instrument's cap (O109);"
+                                      " --limit and --spend-cap-usd are a probe's")  # fmt: skip
+        return float(inst.final_test["c2_spend_cap_usd"])
+    if args.spend_cap_usd is None or not 0 < args.spend_cap_usd <= hosted.PROBE_CAP_MAX_USD:
+        raise generate.RunRefused(f"a probe names its cap, above 0 and at most ${hosted.PROBE_CAP_MAX_USD:.0f} (O110)")
+    if args.limit is not None and args.limit < 1:
+        raise generate.RunRefused(f"a probe's --limit is a number of prompts from 1, not {args.limit}")
+    return float(args.spend_cap_usd)
+
+
+def _c2_out(args: argparse.Namespace, pack: Pack, *, test: bool) -> Path:
+    if test:
+        return Path(args.out_dir) / f"p{pack.number:02d}-test-{args.hosted_model}-C2.jsonl"
+    out = Path(args.out_dir) / f"c2-probe-p{pack.number:02d}-k{args.probe_iteration:02d}.jsonl"
+    if out.exists():
+        raise generate.RunRefused(f"{out.name} exists: a probe runs once into a new file")
+    return out
+
+
+def _c2_prompts(
+    args: argparse.Namespace, inst: Instrument, prov: Mapping[str, Any], test: Path | None
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The sealed test prompts, or a probe's first ``--limit`` of iteration k's slice (plan §4)."""
+    what, k = ("c2", None) if test else ("b-arms", args.probe_iteration)
+    try:
+        chosen, source = choose_prompts(what, iteration=k, test=test, inst=inst,
+                                        prompts_test_sha256=prov["frozen"]["stage1b"][freeze.PROMPTS_TEST])  # fmt: skip
+    except ValueError as exc:  # an iteration with no slice
+        raise generate.RunRefused(f"C2 has no prompts for that run: {exc}") from exc
+    return (chosen if test or args.limit is None else chosen[: args.limit]), source
+
+
+def _c2_probe(out: Path, chosen: Sequence[Mapping[str, Any]], sampler: Sampler, head: Mapping[str, Any]) -> int:
     """A probe's file: its own header, then each prompt's attempts as the loop records them. Not a run file."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    head = {"kind": "c2-probe", "version": 1, "model": args.hosted_model, **c2_host(out, args, inst, resumable=False)}
     with out.open("w") as f:
-        f.write(json.dumps({**head, "prompt_ids": [p["id"] for p in chosen]}) + "\n")
+        f.write(json.dumps({"kind": "c2-probe", "version": 1, **head, "prompt_ids": [p["id"] for p in chosen]}) + "\n")
         for prompt in chosen:
             f.write(json.dumps({"prompt_id": prompt["id"], "attempts": sampler(prompt)}) + "\n")
             f.flush()
     return len(chosen)
 
 
-def c2_host(out: Path, args: argparse.Namespace, inst: Instrument, *, resumable: bool) -> dict[str, Any]:
-    """C2's header in place of llama.cpp's engine and A3's decoding (brief §6: the provider, model and date). A resumed
-    run keeps the date it started on, so its header still matches its file (``records.done``)."""
-    resumed = resumable and out.exists() and out.stat().st_size > 0
-    started = read_run(out)[0]["engine"]["date"] if resumed else serve.today()
-    engine = {"provider": args.provider, "api": "messages", "date": started, "sdk": anthropic.__version__}
+def c2_host(out: Path, args: argparse.Namespace, pack: Pack, cap: float, *, resumable: bool) -> dict[str, Any]:
+    """C2's header fields in place of llama.cpp's engine and A3's decoding (brief §6: the provider, model and date),
+    with the pack it ran and what the API was sent. A resumed run keeps the date it started on, so its header still
+    matches its file (``records.done``); a torn last line is cut first, as ``run_cell`` would."""
+    started = _start_date(out) if resumable else None
+    engine = {
+        "provider": args.provider,
+        "api": "messages",
+        "date": started or serve.today(),
+        "sdk": anthropic.__version__,
+    }
     decoding = {
-        "max_output_tokens": serve.C2_MAX_TOKENS,
-        "effort": serve.C2_EFFORT,
+        "max_output_tokens": hosted.MAX_TOKENS,
+        "effort": hosted.EFFORT,
         "thinking": "adaptive, always on (O109)",
         "sampling": "the provider's; it takes no seed or temperature (O109)",
-        "schema_sent": "anthropic.transform_schema of the arm's schema (serve.hosted_request)",
-        "retries": inst.retries,
-        "spend_cap_usd": args.spend_cap_usd,
+        "schema_sent_digest": hosted.sent_schema_digest(pack.schema(ARMS["C2"])),
+        "full_schema": "every reply is held to the arm's schema on this side (O110)",
+        "client_retries": hosted.MAX_RETRIES,
+        "spend_cap_usd": cap,
     }
     return {"engine": engine, "decoding": decoding}
+
+
+def _start_date(out: Path) -> str | None:
+    """The date a C2 test run's file started on, or None for a new run."""
+    generate.repair_tail(out)
+    if not out.exists() or out.stat().st_size == 0:
+        return None
+    engine = read_run(out)[0].get("engine")
+    date = engine.get("date") if isinstance(engine, dict) else None
+    if not (isinstance(date, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date)):
+        raise FileRefused(f"{out.name}: its header names no start date, so it isn't a C2 run to resume")
+    return date
 
 
 if __name__ == "__main__":

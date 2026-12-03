@@ -21,6 +21,7 @@ from typing import Any
 
 import protocol  # stage 1's, read-only
 
+from specgen1b import hosted
 from specgen1b.faults import CONVERT, READ, Fault
 
 R0, R1 = "r0", "r1"
@@ -48,15 +49,21 @@ class Converted:
     owners: tuple[int, ...] | None
 
 
-def read(content: str, finish: str | None, *, grammar: bool) -> tuple[str | None, dict[str, Any] | None]:
-    """Step 1: (the class it ended in, or None) and the parsed reply."""
+def read(
+    content: str, finish: str | None, *, grammar: bool, schema: Mapping[str, Any] | None = None
+) -> tuple[str | None, dict[str, Any] | None]:
+    """Step 1: (the class it ended in, or None) and the parsed reply. A hosted model's decline is its own class, and
+    its reply is held to the arm's full ``schema``, which its provider can't enforce: a reply that breaks it is a
+    parse failure, as a grammar would have made it impossible (O110)."""
     if finish == "length":
         return protocol.TRUNCATED, None
+    if finish == "refusal":
+        return hosted.DECLINED, None
     try:
         reply = protocol.parse_reply(content, "A3" if grammar else "A0")
     except ValueError:  # an integer past Python's 4,300-digit limit: the parse fails, as any unreadable reply does
         reply = None
-    if reply is None:
+    if reply is None or (schema is not None and hosted.schema_errors(reply, schema)):
         return protocol.PARSE_FAILURE, None
     return None, reply
 

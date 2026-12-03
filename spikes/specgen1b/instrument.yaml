@@ -63,8 +63,10 @@ rule:
   rule2_pairs: [[B1, B0], [B2, B1], [B3, B2]]  # (later, earlier): H1, H2, H3
   rule2_metric: {B3-B2: m1}  # brief §8: H3 is read on M1 overall; every other pair on C1
 
-# The final test's inputs (plan §5): the frozen pack every test run of a B arm or C2 carries (O107), and C2's hosted
-# model (O109), the only model a C2 run may name. The scorer and the run command refuse anything else.
+# The final test's inputs (plan §5): the frozen pack every test run of a B arm or C2 carries (O107), C2's hosted
+# model (O109), the only model a C2 run may name, and C2's spend cap in US dollars (O109), the final test's alone
+# (probes have their own, O110). The scorer and the run command refuse anything else.
 final_test:
   pack_sha256: 8bf0b8f5f0ce4200e98c147e7718135bcf067f4df6af25bcb7fdb3c4838f7abd
   c2_model: claude-fable-5-2
+  c2_spend_cap_usd: 150

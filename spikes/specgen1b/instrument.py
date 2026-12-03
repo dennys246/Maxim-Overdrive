@@ -22,7 +22,7 @@ _SEEDS = {"slice", "iteration_labels", "test_labels", "blinding", "bootstrap", "
 _SIZES = {"slice_prompts", "labels_per_cell", "test_fault_sample", "max_packs", "resamples"}
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _RULE = {"P_q", "C_max", "rule1_arms", "rule2_pairs", "rule2_metric"}
-_FINAL = {"pack_sha256", "c2_model"}
+_FINAL = {"pack_sha256", "c2_model", "c2_spend_cap_usd"}
 _MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9.-]{0,63}$")
 
 
@@ -37,7 +37,7 @@ class Instrument:
     sizes: dict[str, Any]
     rule: dict[str, Any]
     stage1_a3_runs: dict[str, str]
-    final_test: dict[str, str]
+    final_test: dict[str, Any]
 
     @property
     def contact_tolerance_um(self) -> int:
@@ -99,8 +99,11 @@ def read_instrument(path: Path) -> Instrument:
 
 
 def _check_final_test(final: dict[str, Any], name: str) -> None:
-    """The frozen pack by its SHA-256 (O107) and C2's model as an API id, lower case (O109), so never R or S."""
-    pack, model = final["pack_sha256"], final["c2_model"]
+    """The frozen pack by its SHA-256 (O107), C2's model as an API id, lower case (O109), so never R or S, and its
+    cap a positive whole number of dollars (O109)."""
+    pack, model, cap = final["pack_sha256"], final["c2_model"], final["c2_spend_cap_usd"]
+    if not (type(cap) is int and cap > 0):
+        raise FileRefused(f"{name}: final_test c2_spend_cap_usd is a positive whole number of dollars, not {cap!r}")
     if not (type(pack) is str and _HEX64.fullmatch(pack)):
         raise FileRefused(f"{name}: final_test pack_sha256 is the frozen pack's SHA-256, not {pack!r}")
     if not (type(model) is str and _MODEL_ID.fullmatch(model)):

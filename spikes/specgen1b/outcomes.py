@@ -87,7 +87,8 @@ def _b_outcome(
     checked = []
     for x in rec["attempts"]:
         finish = "length" if x.get("context_overflow") else x["finish"]
-        c = check_attempt(x["raw"], finish, arm=a, grammar=constrained, inst=inst, arms_yaml=arms_yaml)
+        c = check_attempt(x["raw"], finish, arm=a, grammar=constrained, inst=inst, arms_yaml=arms_yaml,
+                          schema=pack.schema(a) if a.hosted else None)  # fmt: skip
         checked.append((c, {"passes": loop.passes(a, c), "m1_pass": c.m1_pass}))
     i = loop.scored([flags for _, flags in checked])
     return checked[i][0], len(checked), i != rec["scored"]

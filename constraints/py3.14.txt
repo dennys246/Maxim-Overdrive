@@ -1,3 +1,6 @@
+# Locked dependencies for Python 3.14 (owner decision O32). The gate and CI install with -c this file.
+# Regenerate: uv pip compile pyproject.toml --extra dev --extra maxim --python-version 3.14 --no-header -o constraints/py3.14.txt
+# The scheduled drift job (.github/workflows/drift.yml) runs the gate unpinned and shows what a regeneration would change.
 annotated-types==0.8.0
     # via pydantic
 anthropic==2.16.0
@@ -9,6 +12,10 @@ anyio==4.16.0
     #   httpx2
 ast-serialize==0.13.1
     # via mypy
+attrs==26.1.0
+    # via
+    #   jsonschema
+    #   referencing
 certifi==2026.10.23
     # via
     #   httpcore
@@ -60,6 +67,10 @@ jiter==0.19.0
     # via anthropic
 json-repair==0.64.9
     # via pymaxim
+jsonschema==4.26.0
+    # via maxim-overdrive (pyproject.toml)
+jsonschema-specifications==2025.9.1
+    # via jsonschema
 librt==0.16.0
     # via mypy
 markdown-it-py==4.3.0
@@ -113,8 +124,16 @@ pyyaml==6.0.3
     # via
     #   maxim-overdrive (pyproject.toml)
     #   pymaxim
+referencing==0.37.0
+    # via
+    #   jsonschema
+    #   jsonschema-specifications
 rich==13.9.4
     # via pymaxim
+rpds-py==2026.9.1
+    # via
+    #   jsonschema
+    #   referencing
 ruff==0.17.5
     # via maxim-overdrive (pyproject.toml)
 scipy==1.18.1

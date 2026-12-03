@@ -1,10 +1,9 @@
-"""C2's hosted client (brief §6; O109): the request it sends, the reply it reads, its spend cap and its run, against a
-stand-in for the API. No test calls a model (plan §7)."""
+"""C2's hosted client (brief §6; O109, O110): the request it sends, the reply it reads, its spend ledger and its run,
+against a stand-in for the API. No test calls a model (plan §7)."""
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -12,53 +11,37 @@ import anthropic
 import generate
 import httpx2
 import pytest
-from _support import ARMS_YAML, CLEAN, INST, PROV, TEST_IDS, FakeModel, pack_for
-from specgen1b import loop, prompts, records, run, serve
+from _support import (
+    ARMS_YAML,
+    C2_MODEL,
+    CLEAN,
+    INST,
+    PROV,
+    TEST_IDS,
+    FakeAPI,
+    FakeModel,
+    Message,
+    Raw,
+    Usage,
+    box,
+    pack_for,
+    part,
+    r1,
+)
+from specgen1b import hosted, loop, prompts, records, run, serve
 from specgen1b.arms import ARMS
 from specgen1b.check import check_attempt
 from specgen1b.strict import FileRefused
 
-C2 = INST.final_test["c2_model"]
+C2 = C2_MODEL
 PACK_04 = Path(run.__file__).parent / "packs" / "pack_04.yaml"
 PACK_01 = Path(run.__file__).parent / "packs" / "pack_01.yaml"
-
-
-@dataclass
-class Usage:
-    input_tokens: int = 3000
-    output_tokens: int = 2000
-    cache_creation_input_tokens: int | None = None
-    cache_read_input_tokens: int | None = None
-
-
-@dataclass
-class Block:
-    type: str
-    text: str = ""
-
-
-@dataclass
-class Message:
-    text: str = CLEAN
-    model: str = C2
-    stop_reason: str = "end_turn"
-    usage: Usage = field(default_factory=Usage)
-
-    @property
-    def content(self) -> list[Block]:
-        return [Block("thinking"), Block("text", self.text)]
-
-
-class FakeAPI:
-    """The SDK client's ``messages.create``: the next scripted message, every request kept."""
-
-    def __init__(self, replies: list[Message]) -> None:
-        self.replies, self.requests = list(replies), list[dict[str, Any]]()
-        self.messages = self
-
-    def create(self, **request: Any) -> Message:
-        self.requests.append(request)
-        return self.replies.pop(0)
+# CLEAN with a part name r1's pattern forbids: the API can't hold patterns, so only the full-schema check stops it.
+OFF_SCHEMA = r1(
+    [part("SEAT!!", ["floor"]), part("b", [0])],
+    box([0, 0, 0], [20, 20, 20], part=0),
+    box([0, 0, 20], [20, 20, 40], part=1),
+)
 
 
 def _body(constrained: bool = True) -> dict[str, Any]:
@@ -77,12 +60,24 @@ def _keys(value: object) -> set[str]:
     return set()
 
 
+def _chat(tmp_path: Path, replies: list[Message | Raw], cap: float = 10.0) -> tuple[Any, FakeAPI, hosted.Spend]:
+    api = FakeAPI(replies)
+    meter = hosted.Spend.open(tmp_path / "l.spend.jsonl", cap, C2)
+    chat, _ = serve.hosted(api, C2, meter)
+    return chat, api, meter
+
+
+def _sample(chat: Any) -> list[dict[str, Any]]:
+    return loop.run_sample(chat, pack=pack_for("test"), arm=ARMS["C2"], prompt_text="a chair", seed=0, inst=INST,
+                           arms_yaml=ARMS_YAML)  # fmt: skip
+
+
 # --- the request ------------------------------------------------------------------------------------------------
 
 
 def test_the_request_keeps_the_turns_and_drops_only_the_sampling_the_model_takes_none_of() -> None:
     body = _body()
-    req = serve.hosted_request(body, model=C2)
+    req = hosted.request(body, model=C2)
     assert req["system"] == body["messages"][0]["content"]
     assert req["messages"] == body["messages"][1:]  # the examples and the prompt, unchanged
     assert set(req) == {"model", "max_tokens", "system", "messages", "output_config"}
@@ -91,8 +86,7 @@ def test_the_request_keeps_the_turns_and_drops_only_the_sampling_the_model_takes
     assert req["output_config"]["format"]["type"] == "json_schema"
     assert not _keys(schema) & {"minimum", "maximum", "maxItems", "pattern"}  # the API takes none of them
     assert {"enum", "anyOf"} <= _keys(schema)  # what it takes stays a constraint
-    unconstrained = serve.hosted_request(_body(constrained=False), model=C2)
-    assert "format" not in unconstrained["output_config"]
+    assert "format" not in hosted.request(_body(constrained=False), model=C2)["output_config"]
 
 
 @pytest.mark.parametrize(
@@ -102,13 +96,14 @@ def test_the_request_keeps_the_turns_and_drops_only_the_sampling_the_model_takes
         lambda b: b["messages"].pop(0),  # no system turn first
         lambda b: b["messages"].append({"role": "tool", "content": "x"}),
         lambda b: b.update(messages=b["messages"][:1]),  # a system turn and nothing to answer
+        lambda b: b["messages"].extend([{"role": "assistant", "content": " "}, {"role": "user", "content": "x"}]),
     ],
 )
-def test_a_body_c2_cant_translate_whole_is_refused(change: Any) -> None:
+def test_a_body_c2_cant_send_whole_is_refused(change: Any) -> None:
     body = _body()
     change(body)
     with pytest.raises(ValueError, match="C2"):
-        serve.hosted_request(body, model=C2)
+        hosted.request(body, model=C2)
 
 
 # --- the reply --------------------------------------------------------------------------------------------------
@@ -120,153 +115,256 @@ def test_a_body_c2_cant_translate_whole_is_refused(change: Any) -> None:
 )
 def test_a_reply_is_its_text_its_finish_in_the_loops_words_and_every_token(stop: str, finish: str) -> None:
     usage = Usage(input_tokens=10, output_tokens=7, cache_creation_input_tokens=3, cache_read_input_tokens=2)
-    reply = serve.hosted_reply(Message("{}", stop_reason=stop, usage=usage), model=C2)
-    assert reply == generate.Reply("{}", finish, 0, 15, 7)
+    assert hosted.reply(Message("{}", stop_reason=stop, usage=usage), model=C2) == generate.Reply(
+        "{}", finish, 0, 15, 7
+    )
+
+
+def test_a_stop_at_the_context_window_is_an_overflow_as_a_local_servers_is() -> None:
+    # Determinism review SF3: recorded as truncated, never a stop that a resume would redraw.
+    r = hosted.reply(Message("", stop_reason="model_context_window_exceeded"), model=C2)
+    assert (r.context_overflow, r.prompt_tokens, r.completion_tokens) == (True, 3000, 2000)
 
 
 def test_a_reply_from_another_model_or_for_a_stop_a_run_never_asks_for_is_refused() -> None:
-    with pytest.raises(serve.HostedReplyRefused, match="answered"):
-        serve.hosted_reply(Message(model="claude-opus-5-5"), model=C2)
+    with pytest.raises(hosted.HostedReplyRefused, match="answered"):
+        hosted.reply(Message(CLEAN, model="claude-opus-5-5"), model=C2)
     for stop in ("tool_use", "pause_turn", None):
-        with pytest.raises(serve.HostedReplyRefused, match="stopped"):
-            serve.hosted_reply(Message(stop_reason=stop), model=C2)  # type: ignore[arg-type]
+        with pytest.raises(hosted.HostedReplyRefused, match="stopped"):
+            hosted.reply(Message(CLEAN, stop_reason=stop), model=C2)
 
 
-def test_a_truncated_or_refused_reply_reads_as_the_loop_reads_any() -> None:
-    # The loop's own step 1: max_tokens is truncated, before any parse; a refusal's text is fed back if unreadable.
-    for stop, klass in (("max_tokens", "truncated"), ("refusal", "parse_failure")):
-        reply = serve.hosted_reply(Message("", stop_reason=stop), model=C2)
-        checked = check_attempt(
-            reply.content, reply.finish, arm=ARMS["C2"], grammar=True, inst=INST, arms_yaml=ARMS_YAML
-        )
-        assert checked.klass == klass
+def test_a_decline_ends_the_sample_and_no_empty_turn_is_ever_sent(tmp_path: Path) -> None:
+    # Executor review B1 (O110): a decline before any text ended in an empty assistant turn, which the API refuses.
+    chat, api, _ = _chat(tmp_path, [Message("", stop_reason="refusal"), Message(CLEAN)])
+    attempts = _sample(chat)
+    assert [(a["finish"], a["klass"], a["fed_back"]) for a in attempts] == [("refusal", hosted.DECLINED, None)]
+    assert len(api.requests) == 1
 
 
-# --- the spend cap ----------------------------------------------------------------------------------------------
+def test_a_truncated_reply_reads_as_the_loop_reads_any() -> None:
+    reply = hosted.reply(Message("", stop_reason="max_tokens"), model=C2)
+    assert check_attempt(reply.content, reply.finish, arm=ARMS["C2"], grammar=True, inst=INST,
+                         arms_yaml=ARMS_YAML).klass == "truncated"  # fmt: skip
 
 
-def test_the_ledger_counts_every_call_across_a_restart_and_the_cap_stops_the_next(tmp_path: Path) -> None:
-    ledger = tmp_path / "c2.spend.jsonl"
-    meter = serve.Spend.open(ledger, 1.0, C2)
-    meter.charge(Usage(input_tokens=100_000, output_tokens=10_000))  # $0.80 + $0.40
-    assert meter.spent_usd == pytest.approx(1.2)
-    again = serve.Spend.open(ledger, 1.0, C2)
-    assert again.spent_usd == pytest.approx(1.2)
-    with pytest.raises(serve.SpendCapReached, match="isn't made"):
-        again.reserve({"max_tokens": 1})
-    ledger.write_text(ledger.read_text() + '{"input_tok')  # a torn last line, left by a stop mid-write
-    assert serve.Spend.open(ledger, 5.0, C2).spent_usd == pytest.approx(1.2)
+def test_c2_is_held_to_the_arms_full_schema_in_the_loop_and_in_the_scorer(tmp_path: Path) -> None:
+    # Trust review S3 (O110): the API can't hold r1's patterns, bounds or lengths, so this side does.
+    args = {"arm": ARMS["C2"], "grammar": True, "inst": INST, "arms_yaml": ARMS_YAML}
+    assert check_attempt(OFF_SCHEMA, "stop", **args).m1_pass  # without the full schema, it would pass
+    full = pack_for("test").schema(ARMS["C2"])
+    assert check_attempt(OFF_SCHEMA, "stop", **args, schema=full).klass == "parse_failure"
+    assert check_attempt(CLEAN, "stop", **args, schema=full).m1_pass
+    chat, _, _ = _chat(tmp_path, [Message(OFF_SCHEMA), Message(CLEAN)])
+    attempts = _sample(chat)
+    assert [a["klass"] for a in attempts] == ["parse_failure", "accepted"]  # fed back, then fixed
 
 
-def test_the_reservation_is_the_calls_worst_case(tmp_path: Path) -> None:
-    meter = serve.Spend.open(tmp_path / "l.jsonl", 0.65, C2)
-    meter.reserve({"max_tokens": 16_000})  # $0.64 of output and a few characters of request: under 0.65
-    with pytest.raises(serve.SpendCapReached):
-        serve.Spend.open(tmp_path / "m.jsonl", 0.64, C2).reserve({"max_tokens": 16_000})
+# --- the spend ledger -------------------------------------------------------------------------------------------
+
+
+def test_each_call_is_reserved_then_settled_and_a_restart_counts_both(tmp_path: Path) -> None:
+    chat, api, meter = _chat(tmp_path, [Message(CLEAN, usage=Usage(100_000, 10_000))])
+    chat(_body())
+    assert meter.spent_usd == pytest.approx(1.2)  # $0.80 in and $0.40 out
+    lines = [json.loads(x) for x in meter.ledger.read_text().splitlines()]
+    assert [set(x) for x in lines] == [{"call", "reserved_usd"}, {"call", "settled_usd"}]
+    again = hosted.Spend.open(meter.ledger, 10.0, C2)
+    assert (again.spent_usd, again.calls) == (pytest.approx(1.2), 1)
+    assert len(api.requests) == 1
+
+
+def test_a_call_never_settled_stays_at_its_worst_case_and_retries_are_charged(tmp_path: Path) -> None:
+    chat, _, meter = _chat(tmp_path, [Raw(Message(CLEAN, usage=Usage(0, 0)), retries_taken=2)])
+    req = hosted.request(_body(), model=C2)
+    chat(_body())
+    assert meter.spent_usd == pytest.approx(2 * meter.worst_try(req))  # two timed-out tries, each perhaps billed
+    meter.reserve(req)  # a call whose reply never came: a crash, or an error after the client's retries
+    restarted = hosted.Spend.open(meter.ledger, 10.0, C2)
+    assert restarted.spent_usd == pytest.approx(5 * meter.worst_try(req))
+
+
+def test_the_cap_refuses_a_call_whose_worst_case_could_pass_it_and_writes_nothing(tmp_path: Path) -> None:
+    req = hosted.request(_body(), model=C2)
+    worst = hosted.Spend.open(tmp_path / "a.jsonl", 10.0, C2).worst_try(req) * (1 + hosted.MAX_RETRIES)
+    hosted.Spend.open(tmp_path / "b.jsonl", worst + 0.01, C2).reserve(req)
+    tight = hosted.Spend.open(tmp_path / "c.jsonl", worst - 0.01, C2)
+    with pytest.raises(hosted.SpendCapReached, match="isn't made"):
+        tight.reserve(req)
+    assert not tight.ledger.exists()
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        '{"call": 1, "reserved_usd": NaN}',
+        '{"call": 1, "reserved_usd": -1.0}',
+        '{"call": 1, "reserved_usd": 1}',  # a whole number, never a cost this code writes
+        '{"call": 0, "reserved_usd": 1.0}',
+        '{"call": 1.0, "reserved_usd": 1.0}',
+        '{"call": 1, "reserved_usd": 1.0, "x": 1}',
+        '{"call": 1}',
+        '{"call": 1, "reserved_usd": 1.0}\n{"call": 1, "reserved_usd": 1.0}',
+        '{"call": 1, "settled_usd": 1.0}',
+        '{"call": 1, "reserved_usd": 1.0, "reserved_usd": 2.0}',
+        "[1, 2]",
+        "not json",
+    ],
+)
+def test_a_ledger_that_isnt_this_codes_is_refused_never_read_open(tmp_path: Path, line: str) -> None:
+    # Trust review S1: a NaN or negative line would have switched the cap off.
+    ledger = tmp_path / "l.jsonl"
+    ledger.write_text(line + "\n")
+    with pytest.raises(FileRefused):
+        hosted.Spend.open(ledger, 10.0, C2)
+
+
+def test_a_torn_last_ledger_line_is_cut_and_the_rest_still_counts(tmp_path: Path) -> None:
+    ledger = tmp_path / "l.jsonl"
+    ledger.write_text('{"call": 1, "reserved_usd": 1.5}\n{"call": 1, "settled')
+    assert hosted.Spend.open(ledger, 10.0, C2).spent_usd == pytest.approx(1.5)
 
 
 @pytest.mark.parametrize(("cap", "model"), [(0.0, C2), (-1.0, C2), (float("inf"), C2), (float("nan"), C2), (5.0, "m")])
 def test_a_cap_that_isnt_a_positive_number_or_a_model_without_a_price_is_refused(
     tmp_path: Path, cap: float, model: str
 ) -> None:
-    with pytest.raises(serve.HostedNotBuilt):
-        serve.Spend.open(tmp_path / "l.jsonl", cap, model)
+    with pytest.raises(hosted.HostedNotBuilt):
+        hosted.Spend.open(tmp_path / "l.jsonl", cap, model)
 
 
-def test_a_call_is_charged_before_its_reply_is_read_so_a_refused_reply_still_counts(tmp_path: Path) -> None:
-    meter = serve.Spend.open(tmp_path / "l.jsonl", 10.0, C2)
-    chat, runtime = serve.hosted("anthropic", C2, meter, FakeAPI([Message(model="other")]))
-    assert runtime.startswith("anthropic-python ")
-    with pytest.raises(serve.HostedReplyRefused):
+def test_a_call_is_settled_before_its_reply_is_read_so_a_refused_reply_still_counts(tmp_path: Path) -> None:
+    chat, _, meter = _chat(tmp_path, [Message(CLEAN, model="other")])
+    with pytest.raises(hosted.HostedReplyRefused):
         chat(_body())
     assert meter.spent_usd == pytest.approx(0.104)  # 3,000 in and 2,000 out at $8 and $40 a million
-    with pytest.raises(serve.HostedNotBuilt, match="client"):
-        serve.hosted("openai", C2, meter, FakeAPI([]))
+
+
+def test_the_client_refuses_another_provider_or_a_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(hosted.HostedNotBuilt, match="client for"):
+        serve.client("openai")
+
+    def no_key(**kw: Any) -> Any:
+        raise anthropic.AnthropicError("no credentials")
+
+    monkeypatch.setattr(serve.anthropic, "Anthropic", no_key)
+    with pytest.raises(hosted.HostedNotBuilt, match="can't be made"):
+        serve.client("anthropic")
 
 
 # --- the run ----------------------------------------------------------------------------------------------------
 
 
-def _c2(tmp_path: Path, *extra: str, cap: str = "5") -> list[str]:
-    return ["c2", "--provider", "anthropic", "--hosted-model", C2, "--spend-cap-usd", cap, "--pack", str(PACK_04),
-            "--out-dir", str(tmp_path), *extra]  # fmt: skip
+def _c2(tmp_path: Path, *extra: str) -> list[str]:
+    return ["c2", "--provider", "anthropic", "--hosted-model", C2, "--pack", str(PACK_04), "--out-dir", str(tmp_path),
+            *extra]  # fmt: skip
+
+
+def _stand_in(monkeypatch: pytest.MonkeyPatch, api: Any, date: str = "2026-12-02") -> None:
+    monkeypatch.setattr(run, "provenance", lambda: PROV)
+    monkeypatch.setattr(serve.anthropic, "Anthropic", lambda **kw: api)
+    monkeypatch.setattr(serve, "today", lambda: date)
+
+
+def _sealed(monkeypatch: pytest.MonkeyPatch, n: int) -> list[str]:
+    """Stand-in test prompts (the sealed file is never opened in a test), and a record of each time they're read."""
+    pool = {p["id"]: p for p in prompts.tuning_pool()}
+    source = {"source": "test", "sha256": PROV["frozen"]["stage1b"]["prompts_test"], "ids": TEST_IDS[:n]}
+    read: list[str] = []
+
+    def choose(*a: Any, **kw: Any) -> Any:
+        read.append("read")
+        return [pool[i] for i in TEST_IDS[:n]], source
+
+    monkeypatch.setattr(run, "choose_prompts", choose)
+    return read
 
 
 def test_a_probe_writes_a_file_no_scorer_reads_and_runs_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    api = FakeAPI([Message(), Message()])
-    monkeypatch.setattr(run, "provenance", lambda: PROV)
-    monkeypatch.setattr(serve.anthropic, "Anthropic", lambda **kw: api)
-    monkeypatch.setattr(serve, "today", lambda: "2026-12-02")
-    assert run.main(_c2(tmp_path, "--probe-iteration", "4", "--limit", "2")) == 0
+    api = FakeAPI([Message(CLEAN), Message(CLEAN)])
+    _stand_in(monkeypatch, api)
+    probe = _c2(tmp_path, "--probe-iteration", "4", "--limit", "2", "--spend-cap-usd", "10")
+    assert run.main(probe) == 0
     out = tmp_path / "c2-probe-p04-k04.jsonl"
     head, *rows = [json.loads(line) for line in out.read_text().splitlines()]
-    assert (head["kind"], head["model"], head["engine"]["date"]) == ("c2-probe", C2, "2026-12-02")
+    assert (head["kind"], head["model"], head["iteration"], head["engine"]["date"]) == ("c2-probe", C2, 4, "2026-12-02")
+    assert (head["pack_sha256"], head["decoding"]["spend_cap_usd"]) == (INST.final_test["pack_sha256"], 10.0)
     assert head["prompt_ids"] == [r["prompt_id"] for r in rows] == prompts.slice_ids(4, INST)[:2]
-    assert [len(r["attempts"]) for r in rows] == [1, 1]  # CLEAN passes at once
     assert len(api.requests) == 2
-    assert len((tmp_path / "c2-probe-p04-k04.spend.jsonl").read_text().splitlines()) == 2
     with pytest.raises(FileRefused):
         records.read_run(out)  # not a run file, so the scorer can't read it
-    assert run.main(_c2(tmp_path, "--probe-iteration", "4", "--limit", "2")) == 2  # a probe runs once
+    assert run.main(probe) == 2  # a probe runs once
     assert len(api.requests) == 2
 
 
-def test_the_final_tests_c2_run_resumes_on_the_date_it_started(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    api = FakeAPI([Message() for _ in range(3)])
-    pool = {p["id"]: p for p in prompts.tuning_pool()}
-    sealed = [pool[i] for i in TEST_IDS[:3]]  # stand-ins: the sealed file is never opened here
-    source = {"source": "test", "sha256": PROV["frozen"]["stage1b"]["prompts_test"], "ids": TEST_IDS[:3]}
-    monkeypatch.setattr(run, "provenance", lambda: PROV)
-    monkeypatch.setattr(serve.anthropic, "Anthropic", lambda **kw: api)
-    monkeypatch.setattr(run, "choose_prompts", lambda *a, **kw: (sealed[: len(api.requests) + 2], source))
-    monkeypatch.setattr(serve, "today", lambda: "2026-12-02")
-    assert run.main(_c2(tmp_path, "--test", "stood-in")) == 0
+class _Flaky(FakeAPI):
+    """The scripted messages, then a dropped connection: a run stopped part way."""
+
+    def create(self, **request: Any) -> Raw:
+        if not self.replies:
+            raise anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.invalid/v1/messages"))
+        return super().create(**request)
+
+
+def test_the_final_tests_c2_run_resumes_after_a_torn_line_on_the_date_it_started(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = _Flaky([Message(CLEAN), Message(CLEAN)])
+    _stand_in(monkeypatch, api)
+    _sealed(monkeypatch, 3)
+    assert run.main(_c2(tmp_path, "--test", "stood-in")) == 3  # two samples, then the API drops
     out = tmp_path / f"p04-test-{C2}-C2.jsonl"
     head, samples = records.read_run(out)
     assert (head["run"], head["arm"], head["model"]) == (
         {"what": "c2", "split": "test", "iteration": None}, "C2", {"id": C2, "provider": "anthropic"})  # fmt: skip
-    assert (head["engine"]["provider"], head["engine"]["date"], head["decoding"]["spend_cap_usd"]) == (
-        "anthropic", "2026-12-02", 5.0)  # fmt: skip
-    assert head["pack"]["sha256"] == INST.final_test["pack_sha256"]
+    assert (head["engine"]["date"], head["decoding"]["spend_cap_usd"]) == ("2026-12-02", 150.0)
+    assert head["decoding"]["schema_sent_digest"] == hosted.sent_schema_digest(pack_for("test").schema(ARMS["C2"]))
     assert len(samples) == 2
-    monkeypatch.setattr(serve, "today", lambda: "2026-12-03")  # a resume the next day keeps the first date
+    out.write_text(out.read_text() + '{"kind": "sam')  # a stop mid-write (review: Executor S1, Wire S2, Det SF1)
+    api.replies.append(Message(CLEAN))
+    _stand_in(monkeypatch, api, date="2026-12-03")  # and the resume comes the next day
     assert run.main(_c2(tmp_path, "--test", "stood-in")) == 0
     head, samples = records.read_run(out)
-    assert (head["engine"]["date"], len(samples), len(api.requests)) == ("2026-12-02", 3, 3)
+    assert (head["engine"]["date"], len(samples)) == ("2026-12-02", 3)
+    assert len(api.requests) == 3  # the dropped call never reached the API's log here
+    assert hosted.Spend.open(out.with_suffix(".spend.jsonl"), 150.0, C2).calls == 4  # but the ledger still holds it
 
 
-def test_the_cap_stops_a_run_before_its_first_request(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    api = FakeAPI([Message()])
-    monkeypatch.setattr(run, "provenance", lambda: PROV)
-    monkeypatch.setattr(serve.anthropic, "Anthropic", lambda **kw: api)
-    assert run.main(_c2(tmp_path, "--probe-iteration", "4", "--limit", "1", cap="0.5")) == 2
-    assert "O109" in capsys.readouterr().err
-    assert api.requests == []
+def _no_key(**kw: Any) -> Any:
+    raise anthropic.AnthropicError("no credentials")
 
 
 @pytest.mark.parametrize(
-    ("argv", "why"),
+    ("extra", "why"),
     [
-        (["--test", "never-read", "--limit", "3"], "--limit is for a probe"),
-        (["--test", "never-read", "--pack-swap"], "frozen pack"),
-        (["--test", "never-read", "--model-swap"], "O109"),
+        (["--test", "t", "--limit", "3"], "--limit and --spend-cap-usd are a probe's"),
+        (["--test", "t", "--spend-cap-usd", "1000"], "--limit and --spend-cap-usd are a probe's"),
+        (["--test", "t", "PACK"], "frozen pack"),
+        (["--test", "t", "MODEL"], "O109"),
+        (["--test", "t", "NOKEY"], "can't be made"),
+        (["--probe-iteration", "4", "--limit", "1"], "a probe names its cap"),
+        (["--probe-iteration", "4", "--spend-cap-usd", "10.5"], "a probe names its cap"),
+        (["--probe-iteration", "4", "--spend-cap-usd", "5", "--limit", "0"], "from 1"),
+        (["--probe-iteration", "99", "--spend-cap-usd", "5"], "no prompts"),
     ],
 )
-def test_a_c2_test_run_refuses_a_limit_another_pack_or_another_model_before_any_request(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], argv: list[str], why: str
+def test_c2_refuses_before_any_request_and_a_test_run_before_any_test_prompt_is_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], extra: list[str], why: str
 ) -> None:
-    monkeypatch.setattr(run, "provenance", lambda: PROV)
-    monkeypatch.setattr(serve.anthropic, "Anthropic", lambda **kw: pytest.fail("no client is made"))
-    args = _c2(tmp_path, *[a for a in argv if not a.endswith("-swap")])
-    if "--pack-swap" in argv:
-        args[args.index(str(PACK_04))] = str(PACK_01)
-    if "--model-swap" in argv:
-        args[args.index(C2)] = "claude-opus-5-5"
-    assert run.main(args) == 2
+    # Trust review S2: every refusal comes before the sealed file is read, a missing key included.
+    api = FakeAPI([])
+    _stand_in(monkeypatch, api)
+    read = _sealed(monkeypatch, 1) if "--test" in extra else []  # a probe reads the real slice
+    if "NOKEY" in extra:
+        monkeypatch.setattr(serve.anthropic, "Anthropic", _no_key)
+    argv = _c2(tmp_path, *[a for a in extra if a not in ("PACK", "MODEL", "NOKEY")])
+    if "PACK" in extra:
+        argv[argv.index(str(PACK_04))] = str(PACK_01)
+    if "MODEL" in extra:
+        argv[argv.index(C2)] = "claude-opus-5-5"
+    assert run.main(argv) == 2
     assert why in capsys.readouterr().err
-    assert list(tmp_path.iterdir()) == []
+    assert (read, api.requests) == ([], [])
 
 
 def test_a_b_arm_test_run_on_another_pack_is_refused_before_the_weights_or_the_server(
@@ -280,14 +378,15 @@ def test_a_b_arm_test_run_on_another_pack_is_refused_before_the_weights_or_the_s
     assert "frozen pack" in capsys.readouterr().err
 
 
-def test_an_api_error_after_the_sdks_retries_stops_the_run_for_a_resume(
+def test_an_api_error_after_the_clients_retries_stops_the_run_and_its_call_stays_reserved(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     class Down(FakeAPI):
-        def create(self, **request: Any) -> Message:
+        def create(self, **request: Any) -> Raw:
             raise anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.invalid/v1/messages"))
 
-    monkeypatch.setattr(run, "provenance", lambda: PROV)
-    monkeypatch.setattr(serve.anthropic, "Anthropic", lambda **kw: Down([]))
-    assert run.main(_c2(tmp_path, "--probe-iteration", "4", "--limit", "1")) == 3
+    _stand_in(monkeypatch, Down([]))
+    assert run.main(_c2(tmp_path, "--probe-iteration", "4", "--limit", "1", "--spend-cap-usd", "5")) == 3
     assert "stopped by the API" in capsys.readouterr().err
+    ledger = hosted.Spend.open(tmp_path / "c2-probe-p04-k04.spend.jsonl", 5.0, C2)
+    assert (ledger.calls, ledger.spent_usd > 0) == (1, True)

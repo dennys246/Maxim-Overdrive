@@ -45,6 +45,9 @@ dev = [
     # Stage 1b's C2 (spikes/specgen1b/serve.py; O109) calls Anthropic's API through its official SDK, for its schema
     # handling, typed errors and retries; MIT. Only that hand-run spike imports it, and no test calls the API.
     "anthropic>=2.16",
+    # C2's replies are held to the arm's full schema (r1), which the API can't enforce (O110); the reference
+    # validator, MIT, rather than a hand-written subset. Only that spike imports it.
+    "jsonschema>=4.23",
 ]
 
 [tool.hatch.version]
