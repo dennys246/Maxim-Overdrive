@@ -37,4 +37,14 @@ issues like putting out the fire etc."
 - **The player can't put fires out either.** The player's intents are move, kindle, strike and say (`intents.py`).
   Only the vendor can douse, and only once.
 
-Still to ask the owner: did the cooling read without being told, and did the steam show?
+**Cooling (owner, 2026-12-03, verbatim):** "I did see the cooling read above the water when I was hot and when I
+went in it see the steam." The steam was first seen in this session.
+
+**The verdict's words (owner, 2026-12-03, verbatim, to be used as the fun verdict):** "the NPC was uniquely
+responsive to me and the environment in a way I'd never experienced with an NPC and I loved that lack of rigidity I
+typically see with game NPCs."
+
+**An idea raised after the session (owner, 2026-12-03), not a decision:** an inventory and an action bar (keys 1 to
+0) holding items picked up and core actions (pick up, sense), where items and actions are joined SEM bundles with a
+joined series of modulators; sensing opens a second bar of the components the player can act on nearby. Meant to
+fix the player's trouble acting on the world, and as the foundation for NPCs to act on it the same way.
