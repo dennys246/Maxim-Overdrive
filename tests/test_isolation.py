@@ -151,6 +151,11 @@ ALLOWED_SPAWNS = {
     ("tests/test_client_project.py", "_detected"): "given",  # ci/install_godot.sh --platform, PATH only
     ("scripts/remote_gate.py", "_run"): "given",  # git, scp and ssh, with a whitelisted env (no GIT_*, no proxy)
     ("tests/test_readme.py", "test_the_readmes_python_example_runs_and_prints_a_reading"): "given",  # Python, tmp_path
+    ("spikes/specgen1b/scorer.py", "check"): "given",  # the scorer twice, under PYTHONHASHSEED 1 and 2 (plan §7)
+    (  # a frozen copy's scorer, in tmp_path, with PATH, HOME and PYTHONPATH only
+        "spikes/specgen1b/tests/test_specgen1b_scorer.py",
+        "test_the_scorer_scores_and_draws_alike_under_two_hash_seeds",
+    ): "given",
 }
 SPAWN_MODULES = {
     "subprocess": {"run", "call", "check_call", "check_output", "Popen", "getoutput", "getstatusoutput"},

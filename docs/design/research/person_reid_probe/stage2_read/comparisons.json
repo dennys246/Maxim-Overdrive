@@ -1,0 +1,514 @@
+{
+ "notes": [
+  "Rows 1 and 2 come from Stage 1's fine reading of the same condition (N, ranges, sigma_w, twins, stress, name set), read at Stage 1's P = 100. stage1_row_protocol and stage1_row_flip carry Stage 1's protocol-grid reading: where they differ, the grid alone decides whether the cell is row 1. Cells whose Stage 1 condition is row 1 (clothing stress) read row 1 whatever Stage 2 or 3 measures.",
+  "Row 3 compares L-online-ideal with L-encoding like with like: both on their fine selection (L-encoding is Stage 1's row_fine; owner, 2026-11-26, \u00a710). Rows 4 to 6 compare L-online-ideal and L-shipped on the extended selection (A4). ideal_fine_only marks a cell whose ideal meets the band on its fine selection but not on extended: its row 4, 5 or 6 rests on L-shipped's extended grid, which has no threshold between 0.90 and 0.95. Row 5 is L-shipped meeting the band at its extended pair but not at the fixed 0.85 pair; row 6 is meeting it at the 0.85 pair (\u00a73). shipped_0.85_only marks a cell that fails at its extended pair and meets at 0.85; by the first-row rule it reads row 4.",
+  "The first row that holds is the reading (\u00a77). Row 7 is unreachable that way: an ideal failure is row 3 whatever L-shipped does. Cells where L-shipped meets and L-online-ideal doesn't (row 7's own example) are flagged row7_example and counted apart in every summary; the reading keeps the literal row (owner, 2026-11-26). In running-centroid cells, L-online-ideal (frozen first prototypes) is a different algorithm from L-shipped, not a bound on it, so a row 3 or 4 there can't separate online clustering from the centroid policy.",
+  "A-world's rows 1 and 2 are its person features' (Stage 1 has no environment and no gain), so an A-world failure of the encoding itself, the person features summed with the environment into one vector, cannot read row 2 and falls through to row 3. A-world's row 3 does not say the EC's online decision is the limit (review, bio-faithful B1); world_row3_unattributed marks each such cell until the offline check of A-world's own vector is run.",
+  "A-world's numbers are conditional on this probe's environment: 4 places, each environment sensor uniform on its range per place, jitter 0.02, a place drawn per encounter. 'place=fixed' is a place per person, so the environment is tied to identity; it is not the #1810 vendor case. 'place=shared' is one place for everyone with a static environment: the vendor's best case, not #1810's scenario, in which the world channel changes between encounters (the fire is put out), as 'drawn' does. The paired 'arm' comparison is not computed: A-person and A-world differ in gain, environment and place at once.",
+  "A pair at an end of the extended grid (0.998/0.999, or 0.70/0.75) is a bound, flagged per layer. ideal_fine is L-online-ideal's pair on its fine grid (0.500 to 0.999), which says whether a threshold past a bottom bound does better.",
+  "gained_pair_above_0.85 marks a gained cell read at rows 5 or 6, away from a bound, whose L-shipped pair lies above 0.85: \u00a75's A5 direction (Maxim's L11 A5 is gain plus the scaled threshold 1 - 0.30/N, above 0.85 for N >= 3; Maxim 0dd412e4, docs/limits/l11_sensor_dilution.md). gained_pair_below_0.85 marks the other direction, which L11 never measured, so it says nothing about A5.",
+  "shipped_0.85_worst is the worse of L-shipped's median false-match and miss over the fixed 0.85 pair; shipped_0.85_band_in_seed_range says whether the band (0.20) lies inside that rate's 10th-90th seed range, a reading that seeds or the sensor-name salt can flip. A row 5 or 6 is quoted with its game-bar columns.",
+  "Stage 3 trigger (\u00a75): a one-at-a-time level triggers if its reading differs from its arm's centre's (A6), or if at either member of the centre's extended pair, in either layer, its median false-match or miss lies outside the centre's 10th-90th seed range at that threshold (owner, 2026-11-26, no effect-size floor). triggers.json records each arm's pair and whether it is a bound: A-world's is the grid's floor, where every threshold fails.",
+  "Paired comparisons: cross cells of one arm that differ only in one crossed factor. Each pair reports both readings and the change in L-shipped's score at its own extended pair (the worse of median false-match and median miss over both members).",
+  "A-world cells with a running centroid are Maxim's unmeasured configuration for the world channel (ECConfig.frozen_centroid_modalities ships world frozen; Maxim 0dd412e4, src/maxim/similarity/ec.py); they don't describe the channel as shipped."
+ ],
+ "missing": [],
+ "one_at_a_time": [
+  {
+   "arm": "person",
+   "factor": "n",
+   "value": "4",
+   "kind": "oat:n=4",
+   "reading": "5",
+   "centre_reading": "5",
+   "reading_changed": false,
+   "outside_centre_range": [
+    "shipped:0.98:false_match=0.016 vs [0.0, 0.0106]"
+   ],
+   "triggers": true
+  },
+  {
+   "arm": "person",
+   "factor": "n",
+   "value": "10",
+   "kind": "oat:n=10",
+   "reading": "5",
+   "centre_reading": "5",
+   "reading_changed": false,
+   "outside_centre_range": [],
+   "triggers": false
+  },
+  {
+   "arm": "person",
+   "factor": "p",
+   "value": "5",
+   "kind": "oat:p=5",
+   "reading": "6",
+   "centre_reading": "5",
+   "reading_changed": true,
+   "outside_centre_range": [],
+   "triggers": true
+  },
+  {
+   "arm": "person",
+   "factor": "p",
+   "value": "500",
+   "kind": "oat:p=500",
+   "reading": "5",
+   "centre_reading": "5",
+   "reading_changed": false,
+   "outside_centre_range": [
+    "ideal:0.98:miss=0.129 vs [0.0, 0.05]",
+    "ideal:0.99:false_match=0.0004 vs [0.0, 0.0]",
+    "ideal:0.99:miss=0.057 vs [0.0, 0.05]",
+    "shipped:0.98:miss=0.0505 vs [0.0, 0.0]",
+    "shipped:0.99:false_match=0.0006 vs [0.0, 0.0]",
+    "shipped:0.99:miss=0.02 vs [0.0, 0.0]"
+   ],
+   "triggers": true
+  },
+  {
+   "arm": "person",
+   "factor": "stress",
+   "value": "True",
+   "kind": "oat:stress=True",
+   "reading": "1",
+   "centre_reading": "5",
+   "reading_changed": true,
+   "outside_centre_range": [
+    "ideal:0.98:false_match=0.0479 vs [0.0, 0.0106]",
+    "ideal:0.98:miss=0.95 vs [0.0, 0.05]",
+    "ideal:0.99:false_match=0.0053 vs [0.0, 0.0]",
+    "ideal:0.99:miss=0.975 vs [0.0, 0.05]",
+    "shipped:0.98:false_match=0.0532 vs [0.0, 0.0106]",
+    "shipped:0.98:miss=0.925 vs [0.0, 0.0]",
+    "shipped:0.99:false_match=0.0106 vs [0.0, 0.0]",
+    "shipped:0.99:miss=0.9625 vs [0.0, 0.0]"
+   ],
+   "triggers": true
+  },
+  {
+   "arm": "person",
+   "factor": "twins",
+   "value": "False",
+   "kind": "oat:twins=False",
+   "reading": "5",
+   "centre_reading": "5",
+   "reading_changed": false,
+   "outside_centre_range": [],
+   "triggers": false
+  },
+  {
+   "arm": "person",
+   "factor": "names",
+   "value": "b",
+   "kind": "oat:names=b",
+   "reading": "5",
+   "centre_reading": "5",
+   "reading_changed": false,
+   "outside_centre_range": [],
+   "triggers": false
+  },
+  {
+   "arm": "person",
+   "factor": "names",
+   "value": "c",
+   "kind": "oat:names=c",
+   "reading": "6",
+   "centre_reading": "5",
+   "reading_changed": true,
+   "outside_centre_range": [],
+   "triggers": true
+  },
+  {
+   "arm": "person",
+   "factor": "names",
+   "value": "d",
+   "kind": "oat:names=d",
+   "reading": "6",
+   "centre_reading": "5",
+   "reading_changed": true,
+   "outside_centre_range": [],
+   "triggers": true
+  },
+  {
+   "arm": "person",
+   "factor": "names",
+   "value": "e",
+   "kind": "oat:names=e",
+   "reading": "5",
+   "centre_reading": "5",
+   "reading_changed": false,
+   "outside_centre_range": [],
+   "triggers": false
+  },
+  {
+   "arm": "world",
+   "factor": "n",
+   "value": "4",
+   "kind": "oat:n=4",
+   "reading": "3",
+   "centre_reading": "3",
+   "reading_changed": false,
+   "outside_centre_range": [],
+   "triggers": false
+  },
+  {
+   "arm": "world",
+   "factor": "n",
+   "value": "10",
+   "kind": "oat:n=10",
+   "reading": "3",
+   "centre_reading": "3",
+   "reading_changed": false,
+   "outside_centre_range": [
+    "ideal:0.75:false_match=0.1436 vs [0.1447, 0.4734]",
+    "shipped:0.75:false_match=0.1436 vs [0.1447, 0.4734]"
+   ],
+   "triggers": true
+  },
+  {
+   "arm": "world",
+   "factor": "p",
+   "value": "5",
+   "kind": "oat:p=5",
+   "reading": "3",
+   "centre_reading": "3",
+   "reading_changed": false,
+   "outside_centre_range": [],
+   "triggers": false
+  },
+  {
+   "arm": "world",
+   "factor": "p",
+   "value": "500",
+   "kind": "oat:p=500",
+   "reading": "3",
+   "centre_reading": "3",
+   "reading_changed": false,
+   "outside_centre_range": [
+    "ideal:0.7:miss=0.7165 vs [0.4325, 0.7025]",
+    "shipped:0.7:miss=0.7165 vs [0.4325, 0.7025]"
+   ],
+   "triggers": true
+  },
+  {
+   "arm": "world",
+   "factor": "stress",
+   "value": "True",
+   "kind": "oat:stress=True",
+   "reading": "1",
+   "centre_reading": "3",
+   "reading_changed": true,
+   "outside_centre_range": [
+    "ideal:0.7:false_match=0.6277 vs [0.1777, 0.5819]",
+    "ideal:0.7:miss=0.875 vs [0.4325, 0.7025]",
+    "ideal:0.75:false_match=0.5479 vs [0.1447, 0.4734]",
+    "ideal:0.75:miss=0.9 vs [0.4975, 0.7375]",
+    "shipped:0.7:false_match=0.6277 vs [0.1777, 0.5819]",
+    "shipped:0.7:miss=0.875 vs [0.4325, 0.7025]",
+    "shipped:0.75:false_match=0.5479 vs [0.1447, 0.4734]",
+    "shipped:0.75:miss=0.9 vs [0.4975, 0.7375]"
+   ],
+   "triggers": true
+  },
+  {
+   "arm": "world",
+   "factor": "twins",
+   "value": "False",
+   "kind": "oat:twins=False",
+   "reading": "3",
+   "centre_reading": "3",
+   "reading_changed": false,
+   "outside_centre_range": [],
+   "triggers": false
+  },
+  {
+   "arm": "world",
+   "factor": "names",
+   "value": "b",
+   "kind": "oat:names=b",
+   "reading": "3",
+   "centre_reading": "3",
+   "reading_changed": false,
+   "outside_centre_range": [],
+   "triggers": false
+  },
+  {
+   "arm": "world",
+   "factor": "names",
+   "value": "c",
+   "kind": "oat:names=c",
+   "reading": "3",
+   "centre_reading": "3",
+   "reading_changed": false,
+   "outside_centre_range": [],
+   "triggers": false
+  },
+  {
+   "arm": "world",
+   "factor": "names",
+   "value": "d",
+   "kind": "oat:names=d",
+   "reading": "3",
+   "centre_reading": "3",
+   "reading_changed": false,
+   "outside_centre_range": [],
+   "triggers": false
+  },
+  {
+   "arm": "world",
+   "factor": "names",
+   "value": "e",
+   "kind": "oat:names=e",
+   "reading": "3",
+   "centre_reading": "3",
+   "reading_changed": false,
+   "outside_centre_range": [],
+   "triggers": false
+  },
+  {
+   "arm": "world",
+   "factor": "e",
+   "value": "0",
+   "kind": "oat:e=0",
+   "reading": "6",
+   "centre_reading": "3",
+   "reading_changed": true,
+   "outside_centre_range": [
+    "ideal:0.7:false_match=0.1117 vs [0.1777, 0.5819]",
+    "ideal:0.7:miss=0.1125 vs [0.4325, 0.7025]",
+    "ideal:0.75:false_match=0.0851 vs [0.1447, 0.4734]",
+    "ideal:0.75:miss=0.0875 vs [0.4975, 0.7375]",
+    "shipped:0.7:false_match=0.1117 vs [0.1777, 0.5819]",
+    "shipped:0.7:miss=0.1125 vs [0.4325, 0.7025]",
+    "shipped:0.75:false_match=0.0851 vs [0.1447, 0.4734]",
+    "shipped:0.75:miss=0.0875 vs [0.4975, 0.7375]"
+   ],
+   "triggers": true
+  },
+  {
+   "arm": "world",
+   "factor": "e",
+   "value": "20",
+   "kind": "oat:e=20",
+   "reading": "3",
+   "centre_reading": "3",
+   "reading_changed": false,
+   "outside_centre_range": [
+    "ideal:0.7:false_match=0.883 vs [0.1777, 0.5819]",
+    "ideal:0.7:miss=0.7875 vs [0.4325, 0.7025]",
+    "ideal:0.75:false_match=0.7021 vs [0.1447, 0.4734]",
+    "ideal:0.75:miss=0.7875 vs [0.4975, 0.7375]",
+    "shipped:0.7:false_match=0.883 vs [0.1777, 0.5819]",
+    "shipped:0.7:miss=0.7875 vs [0.4325, 0.7025]",
+    "shipped:0.75:false_match=0.7021 vs [0.1447, 0.4734]",
+    "shipped:0.75:miss=0.7875 vs [0.4975, 0.7375]"
+   ],
+   "triggers": true
+  },
+  {
+   "arm": "world",
+   "factor": "place",
+   "value": "fixed",
+   "kind": "oat:place=fixed",
+   "reading": "6",
+   "centre_reading": "3",
+   "reading_changed": true,
+   "outside_centre_range": [
+    "ideal:0.7:false_match=0.0798 vs [0.1777, 0.5819]",
+    "ideal:0.7:miss=0.1 vs [0.4325, 0.7025]",
+    "ideal:0.75:false_match=0.0585 vs [0.1447, 0.4734]",
+    "ideal:0.75:miss=0.0875 vs [0.4975, 0.7375]",
+    "shipped:0.7:false_match=0.0798 vs [0.1777, 0.5819]",
+    "shipped:0.7:miss=0.1 vs [0.4325, 0.7025]",
+    "shipped:0.75:false_match=0.0585 vs [0.1447, 0.4734]",
+    "shipped:0.75:miss=0.0875 vs [0.4975, 0.7375]"
+   ],
+   "triggers": true
+  },
+  {
+   "arm": "world",
+   "factor": "place",
+   "value": "shared",
+   "kind": "oat:place=shared",
+   "reading": "6",
+   "centre_reading": "3",
+   "reading_changed": true,
+   "outside_centre_range": [
+    "ideal:0.7:miss=0.125 vs [0.4325, 0.7025]",
+    "ideal:0.75:false_match=0.1436 vs [0.1447, 0.4734]",
+    "ideal:0.75:miss=0.125 vs [0.4975, 0.7375]",
+    "shipped:0.7:miss=0.125 vs [0.4325, 0.7025]",
+    "shipped:0.75:false_match=0.1436 vs [0.1447, 0.4734]",
+    "shipped:0.75:miss=0.125 vs [0.4975, 0.7375]"
+   ],
+   "triggers": true
+  }
+ ],
+ "paired": {
+  "person:centroid": {
+   "levels": [
+    "frozen",
+    "running"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "3->3": 10,
+    "3->5": 2,
+    "4->3": 1,
+    "4->5": 2,
+    "5->5": 12,
+    "6->5": 5
+   },
+   "shipped_score_delta_median": -0.05499999999999999
+  },
+  "person:min_delta": {
+   "levels": [
+    "0.0",
+    "0.05"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "3->3": 10,
+    "3->4": 1,
+    "3->5": 1,
+    "4->3": 1,
+    "4->6": 1,
+    "5->5": 16,
+    "6->6": 2
+   },
+   "shipped_score_delta_median": 0.0
+  },
+  "person:units": {
+   "levels": [
+    "normalized",
+    "physical"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "3->3": 10,
+    "3->4": 2,
+    "4->6": 1,
+    "5->3": 1,
+    "5->5": 16,
+    "6->6": 2
+   },
+   "shipped_score_delta_median": -0.002
+  },
+  "person:ranges": {
+   "levels": [
+    "loose",
+    "tight"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "3->3": 9,
+    "3->4": 1,
+    "3->5": 3,
+    "3->6": 1,
+    "4->4": 1,
+    "5->5": 13,
+    "5->6": 4
+   },
+   "shipped_score_delta_median": -0.037500000000000006
+  },
+  "person:sigma_w": {
+   "levels": [
+    "0.1",
+    "0.4"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "5->3": 19,
+    "5->4": 3,
+    "5->5": 5,
+    "5->6": 1,
+    "6->3": 4
+   },
+   "shipped_score_delta_median": 0.22905
+  },
+  "person:p": {
+   "levels": [
+    "20",
+    "100"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "3->3": 7,
+    "4->3": 3,
+    "5->3": 5,
+    "5->5": 12,
+    "5->6": 4,
+    "6->3": 1
+   },
+   "shipped_score_delta_median": 0.057349999999999984
+  },
+  "world:centroid": {
+   "levels": [
+    "frozen",
+    "running"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "3->3": 32
+   },
+   "shipped_score_delta_median": -0.028749999999999998
+  },
+  "world:min_delta": {
+   "levels": [
+    "0.0",
+    "0.05"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "3->3": 32
+   },
+   "shipped_score_delta_median": -0.007500000000000007
+  },
+  "world:units": {
+   "levels": [
+    "normalized",
+    "physical"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "3->3": 32
+   },
+   "shipped_score_delta_median": 0.0012499999999999734
+  },
+  "world:ranges": {
+   "levels": [
+    "loose",
+    "tight"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "3->3": 32
+   },
+   "shipped_score_delta_median": -0.023749999999999938
+  },
+  "world:sigma_w": {
+   "levels": [
+    "0.1",
+    "0.4"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "3->3": 32
+   },
+   "shipped_score_delta_median": 0.0625
+  },
+  "world:p": {
+   "levels": [
+    "20",
+    "100"
+   ],
+   "pairs": 32,
+   "readings_first_to_second": {
+    "3->3": 32
+   },
+   "shipped_score_delta_median": 0.04749999999999999
+  }
+ }
+}

@@ -1,0 +1,55 @@
+# Stage 1b's feedback sentences (stage1b_brief.md §4 "Feedback"; O103: a frozen file, not the pack, and one sentence
+# per plan_ref cause). Frozen by SHA-256 at the freeze commit. A message is the attempt's faults in step order, each
+# "<code>: <sentence>" with only the indices named in braces filled in (whole numbers this code wrote), then
+# `closing`. A world outcome is `world_outcome` alone, naming no code. Step 4's spec faults lead with place's own
+# `agent_text` instead of the bare code ("code" or "code (field)"): engine-written, a closed vocabulary, never input
+# (simcore.core.refusals, `Refused.field`). Nothing here ever holds model text.
+version: 1
+
+closing: "Reply with a corrected object."
+
+# Step 1: a reply that isn't one parseable object. The loop continues after it (brief §4), so it needs a sentence.
+parse_failure: "That reply was not one JSON object of the required form."
+
+# Step 4's world outcomes (subcell_solids.md §11.3's class column): never named, never fed as a code (D36 (3)).
+world_outcome: "The world could not place that object as it is."
+world_outcome_codes: [outside_extent, space_taken, name_taken]
+never_fed: [too_small]  # a world outcome that passes M1 (D34): never fed back in any arm
+
+# Steps 2 and 3, keyed by code and cause. {primitive} is a position in `primitives`, {part} and {other} positions in
+# `parts`, all counted from 0 as the reply writes them (brief §3).
+spec_faults:
+  out_of_range:
+    reach: "primitive {primitive} reaches past 300 cm on an axis."
+    domain: "primitive {primitive} has a value far outside 0 to 300 cm."
+  plan_form:
+    form: "the reply's format, parts list or a primitive's part number is not in the required form."
+  plan_ref:
+    rests_on_unknown: "part {part} rests on a part number the plan doesn't have."
+    primitive_unknown: "primitive {primitive} names a part number the plan doesn't have."
+    self_rest: "part {part} rests on itself."
+    duplicate_name: "part {part} has the same name as part {other}."
+    no_primitive: "part {part} has no primitive."
+  plan_rest:
+    part: "part {part} is planned to rest on part {other}, but none of its primitives touches part {other}."
+    floor: "part {part} is planned to rest on the floor, but none of its primitives stands at the object's lowest level."
+
+# Step 5, fed back only in H2 arms, with the primitive index and the plan index of its part (brief §4).
+rule_faults:
+  parts_overlap: "primitive {primitive} (part {part}) overlaps primitive {other_primitive} (part {other_part}); parts may touch, never overlap."
+  parts_disconnected: "primitive {primitive} (part {part}) has no chain of touching parts down to the object's lowest level."
+
+# Step 4's spec faults from place, as stage 1's A3 fed them: refusals.agent_text ("code" or "code (field)"), then
+# the code's sentence. Every spec-fault code place can raise has one; a code missing here is a bug, raised loudly.
+place_codes:
+  out_of_range: "a value is outside its range, such as a box whose max_cm isn't above its min_cm on every axis, or a cylinder whose top isn't above its bottom."
+  over_budget: "the object is over a limit: more than 500 kg, wider, deeper or taller than 300 cm, or more than 32 primitives."
+  unknown_field: "a primitive or the object has a key the format doesn't have."
+  missing_field: "a primitive or the object lacks a required key."
+  bad_shape: "a value has the wrong shape, such as a list of the wrong length."
+  not_int: "a value that must be a whole number isn't one."
+  not_finite: "a value is not a finite number."
+  unknown_material: "a material isn't one of concrete, steel, glass, wood or drywall."
+  not_solid: "a material isn't solid."
+  unknown_kind: "a primitive's kind isn't box or cylinder."
+  bad_name: "the object's name isn't a lowercase_snake_case name."

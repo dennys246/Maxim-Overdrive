@@ -1,0 +1,15 @@
+overdrive_commit=d4b83a0 maxim=0dd412e4 shipped_grid=extended shards=4 started=2026-11-26T21:04:39Z triggers=triggers3.json (owner 2026-11-26: 10 levels below P=500, then person P=500; world P=500 not run)
+5df6bfc7d36f3ac371e762d386fce9405068075145e3cc176fe33f25bc38e4f7  probe/population.py
+127b248310fd6526e41566d0b665a868ee3520b33f9eef8558dbc4575f054e9b  probe/stage1.py
+398dfa65aad4d134acd81eddfeff1166f08c1e8d09aaa390d5f38280157be816  probe/stage2.py
+b53927951c8ac81819ef00d35b2b2114604e896eea7b86d55261cf53f0c49db1  probe/stage3.py
+bab55302f2f99fcc3364666be3e307c3c83fcdb2e24063e6512b791d89e89bdd  triggers3.json
+chain_v1: 2026-11-26T22:19:25Z old-format listing moved to stage3_cells.v0.json; reruns of the 11 formerly reused cells on probe_v1
+fdc180f7de6944bf4a0e6cb6c3b9a86c473a950f75724b12813138db1bdf4324  probe_v1/cellfile.py
+5df6bfc7d36f3ac371e762d386fce9405068075145e3cc176fe33f25bc38e4f7  probe_v1/population.py
+0e67ac1bd1bce15ce78bb99eb029025f02b48ec98a30056cd5239beabf2ddc76  probe_v1/read_stage2.py
+127b248310fd6526e41566d0b665a868ee3520b33f9eef8558dbc4575f054e9b  probe_v1/stage1.py
+9e38bcc9c71690f78e64c1c84343427e2e3b3a7840bb6f1a6a397a53c4926d28  probe_v1/stage2.py
+afc25fa1077327d8fa8350a223fe97a22e77c7493c32e6841c0edd427339ea66  probe_v1/stage3.py
+959418a991f0324cbd82f90f64b4d3ce702f5dfd22f1fd854c5f7565a539efa1  triggers3b.json
+chain_v1: reruns done 2026-11-27T01:02:11Z

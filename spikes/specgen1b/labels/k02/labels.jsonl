@@ -1,0 +1,41 @@
+{"kind":"header","format":"specgen1b-labels","version":1,"label_set":"k02"}
+{"id":"r001","label":"partly","failures":["floating"],"note":"honestly very close"}
+{"id":"r002","label":"yes","failures":[]}
+{"id":"r003","label":"yes","failures":[]}
+{"id":"r004","label":"yes","failures":[]}
+{"id":"r005","label":"yes","failures":[]}
+{"id":"r006","label":"yes","failures":[]}
+{"id":"r007","label":"yes","failures":[]}
+{"id":"r008","label":"yes","failures":[]}
+{"id":"r009","label":"no","failures":[]}
+{"id":"r010","label":"partly","failures":["beyond_prompt"],"note":"added in a concrete top"}
+{"id":"r011","label":"yes","failures":[]}
+{"id":"r012","label":"partly","failures":["structure","floating"],"note":"very close, I think it needs the capacigy to rotate to get this one right?"}
+{"id":"r013","label":"partly","failures":["structure"],"note":"glass wall above the bus shelter, funny enough it's technically true according to the prompt so this might be a specificity issue"}
+{"id":"r014","label":"no","failures":["shape_choice"],"note":"no entrance I think"}
+{"id":"r015","label":"yes","failures":[]}
+{"id":"r016","label":"partly","failures":[],"note":"door seems thick"}
+{"id":"r017","label":"no","failures":["structure","missing_part"]}
+{"id":"r018","label":"partly","failures":["structure","shape_choice"]}
+{"id":"r019","label":"no","failures":[]}
+{"id":"r020","label":"yes","failures":[]}
+{"id":"r021","label":"yes","failures":[]}
+{"id":"r022","label":"no","failures":["structure"],"note":"table"}
+{"id":"r023","label":"yes","failures":[]}
+{"id":"r024","label":"yes","failures":[]}
+{"id":"r025","label":"no","failures":["structure"],"note":"more like a door with a glass top window"}
+{"id":"r026","label":"yes","failures":[]}
+{"id":"r027","label":"yes","failures":[]}
+{"id":"r028","label":"yes","failures":[]}
+{"id":"r029","label":"yes","failures":[]}
+{"id":"r030","label":"partly","failures":[],"note":"loooks like a box, not sure"}
+{"id":"r031","label":"yes","failures":[]}
+{"id":"r032","label":"partly","failures":["structure"],"note":"mising wheels but closes one yet, also handles are wierd orientsation"}
+{"id":"r033","label":"partly","failures":["structure","shape_choice"]}
+{"id":"r034","label":"yes","failures":[]}
+{"id":"r035","label":"yes","failures":[]}
+{"id":"r036","label":"yes","failures":[]}
+{"id":"r037","label":"partly","failures":[],"note":"unsure about well"}
+{"id":"r038","label":"yes","failures":[]}
+{"id":"r039","label":"partly","failures":["floating"]}
+{"id":"r040","label":"partly","failures":["structure"]}

@@ -1,0 +1,33 @@
+{"kind":"header","format":"specgen1b-labels","version":1,"label_set":"k04"}
+{"id":"r001","label":"partly","failures":["structure"],"note":"sign is a box"}
+{"id":"r002","label":"partly","failures":["beyond_prompt"],"note":"Added in legs like a table, overall pretty godo though"}
+{"id":"r003","label":"yes","failures":[]}
+{"id":"r004","label":"yes","failures":[]}
+{"id":"r005","label":"partly","failures":["structure"],"note":"looks like concrete"}
+{"id":"r006","label":"yes","failures":[]}
+{"id":"r007","label":"yes","failures":[]}
+{"id":"r008","label":"yes","failures":[]}
+{"id":"r009","label":"partly","failures":["structure"],"note":"missing legs, seat is a bit small"}
+{"id":"r010","label":"yes","failures":[]}
+{"id":"r011","label":"partly","failures":["structure"],"note":"no opening"}
+{"id":"r012","label":"yes","failures":[]}
+{"id":"r013","label":"partly","failures":["shape_choice"],"note":"square instead of circular"}
+{"id":"r014","label":"yes","failures":[]}
+{"id":"r015","label":"partly","failures":["structure"],"note":"needs the cross hatch bars"}
+{"id":"r016","label":"yes","failures":[]}
+{"id":"r017","label":"partly","failures":["shape_choice"],"note":"Missing a set of legs"}
+{"id":"r018","label":"yes","failures":[]}
+{"id":"r019","label":"no","failures":[],"note":"more like a half dresser"}
+{"id":"r020","label":"yes","failures":[]}
+{"id":"r021","label":"yes","failures":[]}
+{"id":"r022","label":"yes","failures":[]}
+{"id":"r023","label":"yes","failures":[]}
+{"id":"r024","label":"no","failures":[]}
+{"id":"r025","label":"yes","failures":[]}
+{"id":"r026","label":"yes","failures":[]}
+{"id":"r027","label":"no","failures":[]}
+{"id":"r028","label":"no","failures":[]}
+{"id":"r029","label":"no","failures":[]}
+{"id":"r030","label":"yes","failures":[]}
+{"id":"r031","label":"no","failures":[]}
+{"id":"r032","label":"yes","failures":[]}
