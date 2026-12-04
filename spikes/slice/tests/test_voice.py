@@ -234,3 +234,43 @@ def test_a_failed_answer_falls_back_and_stays_a_reply() -> None:
     (line,) = _wait(voice)
     voice.close()
     assert (line.source, line.reply, line.why_canned) == ("canned", True, "TimeoutError: timed out")
+
+
+# --- review round 1 (2026-12-03): one answer in flight (Wire S3, Executor N3, Architecture N14; owner's ruling) ----
+
+
+def test_while_an_answer_is_in_flight_more_words_wait_for_the_next_prompt() -> None:
+    # Five quick questions used to queue five generations ahead of the vendor's next fire warning.
+    release, prompts = threading.Event(), []
+
+    def slow(prompt: str, timeout: float) -> str:
+        prompts.append(prompt)
+        release.wait(10)
+        return "One moment."
+
+    voice = Voice(NPC.voice, NPC.canned, slow)
+    voice.answer("idle", "it is quiet", "first question")
+    voice.answer("idle", "it is quiet", "second question")  # while the first is still being answered
+    voice.answer("idle", "it is quiet", "third question")
+    queued = len(voice._pending)
+    release.set()
+    (line,) = _wait(voice)
+    voice.request("warn", "the crate is burning")  # the next prompt carries what waited
+    _wait(voice)
+    voice.close()
+    assert queued == 1, "one generation for the three questions"
+    assert line.reply
+    assert voice.merged == 2, "the two that waited are counted"
+    assert 'The player said: "second question".' in prompts[1]
+    assert 'The player said: "third question".' in prompts[1]
+
+
+def test_once_an_answer_is_done_the_next_question_gets_its_own() -> None:
+    voice = Voice(NPC.voice, NPC.canned, lambda prompt, timeout: "Sure.")
+    voice.answer("idle", "quiet", "one")
+    _wait(voice)
+    voice.answer("idle", "quiet", "two")
+    (line,) = _wait(voice)
+    voice.close()
+    assert line.reply
+    assert voice.merged == 0

@@ -379,3 +379,62 @@ def test_play_time_counts_only_the_ticks_the_player_was_in(tmp_path: Path) -> No
     assert m["play_minutes"] == pytest.approx(5 * 0.1 / 60), "ticks 0 to 4, not the 10 the log ran"
     assert m["replayed"]["ticks"] == 5
     assert "(the player's ticks 0 to 5, of 10 logged)" in report(m)
+
+
+# --- review round 1 (2026-12-03), Executor S1: what an answer is told ----------------------------------------------
+
+
+def test_an_answer_is_made_in_the_vendors_current_state_and_told_what_it_last_saw() -> None:
+    cfg = config.load()
+    prompts: list[str] = []
+    voice = Voice(cfg.npc.voice, cfg.npc.canned, lambda prompt, timeout: (prompts.append(prompt), "Busy!")[1])
+    sim = Sim(cfg)
+    server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
+    sim.vendor_state = "warn"
+    server._ask_for_lines([{"what": "npc", "state": "warn", "target": "crate"}])  # the vendor saw the crate burn
+    server._answer("what do I do?")
+    lines = []
+    while len(lines) < 2:  # the bark, then the answer, in the order they were asked
+        voice._pending[0].result(timeout=10)
+        lines += voice.ready()
+    server.close()
+    answer = lines[1]
+    assert (answer.reply, answer.state) == (True, "warn")
+    assert "the crate is burning and you can't put it out" in prompts[1]
+
+
+def test_an_answer_in_comment_is_told_the_core_temperature_now() -> None:
+    # Architecture N15 / Executor N7: the event's temperature was frozen when the vendor began to comment.
+    cfg = config.load()
+    prompts: list[str] = []
+    voice = Voice(cfg.npc.voice, cfg.npc.canned, lambda prompt, timeout: (prompts.append(prompt), "Hot!")[1])
+    sim = Sim(cfg)
+    server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
+    sim.vendor_state = "comment"
+    server._last_npc_event = {"what": "npc", "state": "comment", "player_core_c": 82.0}
+    sim.heat.core_c = 110.0
+    server._answer("how bad is it?")
+    voice._pending[0].result(timeout=10)
+    server.close()
+    assert "overheating, at 110 C" in prompts[0]
+
+
+def test_an_answer_is_logged_as_a_reply(tmp_path: Path) -> None:
+    # Executor N6: the answer test said "logged" and never looked.
+    cfg = config.load()
+    log = io.StringIO()
+    log.write(META)
+    server = Server(
+        Sim(cfg), token=TOKEN, log=log, voice=Voice(cfg.npc.voice, cfg.npc.canned, None), wall_tick_s=FAST_S
+    )
+    with socket.create_connection(("127.0.0.1", server.port)) as sock:
+        sock.sendall(_hello() + encode({"type": "say", "text": "hi"}))
+        server.run(3, start_after_auth=True)
+        server.close()
+    lines = [json.loads(x)["line"] for x in log.getvalue().splitlines() if '"line"' in x]
+    assert [line["reply"] for line in lines] == [True]
+    path = tmp_path / "said.jsonl"
+    path.write_text(log.getvalue())
+    m = session_metrics(path)
+    assert (m["said"], m["voice"]["replies"]) == (1, 1)
+    assert "1 answering the player (of 1 said)" in report(m)

@@ -185,9 +185,11 @@ class Server:
                     self._send_line(line)
 
     def _answer(self, said: str) -> None:
-        """A turn of talk: the vendor answers in the state it is in, told what it last saw happen."""
+        """A turn of talk: the vendor answers in the state it is in, told what it last saw happen and the player's
+        core temperature now (the event's was the one when the state began)."""
         assert self._voice is not None
-        line = self._voice.answer(self.sim.vendor_state, facts(self._last_npc_event), said)
+        seen = {**self._last_npc_event, "player_core_c": self.sim.heat.core_c}
+        line = self._voice.answer(self.sim.vendor_state, facts(seen), said)
         if line is not None:
             self._send_line(line)
 

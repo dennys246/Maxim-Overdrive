@@ -2,8 +2,8 @@
 
 Server side, not simulation: the voice does IO and takes wall-clock time, so it lives beside the tick loop and never
 inside ``Sim``. Its output is text for the client and the session log. Nothing reads it back: no simulation code
-imports this module, and a line can't become an act (``tests/test_voice.py`` holds both). The player's ``say`` text
-goes into the next prompt as words, and can change what the vendor says, never what it does.
+imports this module, and a line can't become an act (``tests/test_voice.py`` holds both). The player's ``say`` gets an
+answer, and its words go into later prompts; they can change what the vendor says, never what it does.
 
 A request runs on one worker thread with a timeout, so a slow model never stalls a tick. Any failure (the server is
 down, the call times out, the reply is malformed or empty) falls back to a canned line for the state, and the reason
@@ -93,6 +93,8 @@ class Voice:
         self._heard: deque[str] = deque(maxlen=3)
         self._pool = ThreadPoolExecutor(max_workers=1) if ask is not None else None
         self._pending: list[Future[Line]] = []
+        self._answering: Future[Line] | None = None  # the one answer being generated, if any
+        self.merged = 0  # player lines that waited for the next prompt because an answer was already in flight
 
     def heard(self, text: str) -> None:
         """What the player said, for the next prompts."""
@@ -106,13 +108,23 @@ class Voice:
     def answer(self, state: str, facts: str, said: str) -> Line | None:
         """Answer what the player just said, in ``state``: a turn of talk, so the vendor replies without waiting
         for a change of state (owner, 2026-11-24, after a check run where three questions got no answer). The words
-        are kept for later prompts too. Like ``request``, canned at once with no model, else later from ``ready``."""
+        are kept for later prompts too. Like ``request``, canned at once with no model, else later from ``ready``.
+
+        One answer is in flight at a time: words said while one is being generated go into the next prompt instead of
+        queueing a generation each, so chat never holds the vendor's state lines back by more than one answer."""
+        if self._answering is not None and not self._answering.done():
+            self.heard(said)
+            self.merged += 1
+            return None
         prompt = (
             f'{self._prompt_head(facts)}\nThe customer just said to you: "{said}".\n'
             f"Answer them out loud in one short line (at most {self._params.max_words} words), no stage directions."
         )
         self.heard(said)
-        return self._queue(state, prompt, reply=True)
+        line = self._queue(state, prompt, reply=True)
+        if line is None:
+            self._answering = self._pending[-1]
+        return line
 
     def _queue(self, state: str, prompt: str, *, reply: bool) -> Line | None:
         if self._pool is None or self._ask is None:

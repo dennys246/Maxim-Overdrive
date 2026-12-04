@@ -21,7 +21,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from slice_server import LOG_VERSION, RULES_VERSION, alley, config
-from slice_server.intents import Intent, parse
+from slice_server.intents import Intent, Say, parse
 from slice_server.sim import ENGINE, Sim
 
 TICK_S = 0.1
@@ -263,6 +263,7 @@ def session_metrics(path: Path) -> dict[str, object]:
         "puddle_s": seen.puddle_ticks * TICK_S,
         "replayed": counts,
         "voice": line_numbers(parts.lines),
+        "said": sum(isinstance(i, Say) for t in counted for i in parts.ticks[t]),  # player lines, answered or not
         "budget": stat_numbers(parts.stats),
     }
 
@@ -308,7 +309,7 @@ def report(m: dict[str, object]) -> str:
         f"vendor: {r['vendor_states'] or 'never left idle'}",
         f"strikes: {r['strikes']} ({r['overdrive_strikes']} in Overdrive)",
         f"voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}, "
-        f"{v['replies']} answering the player; "
+        f"{v['replies']} answering the player (of {m.get('said', 0)} said); "
         f"latency p95 {v['latency_p95_s']} s, queue p95 {v['queued_p95_s']} s",
         f"budget: {b}",
     ]
