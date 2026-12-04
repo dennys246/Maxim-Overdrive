@@ -15,3 +15,12 @@ beside this file.
 - A NIT is the author's call, fixed in a fold or left. Either way it is recorded here with its reviewer's trigger.
   It becomes a backlog row only if it is a rule waiting for a check (O80).
 - Reviewers, not the author, set each finding's status (O25).
+
+## Round 1 (at `12d3159`)
+
+Four reports, kept verbatim beside this file: `round1_executor.md`, `round1_architecture.md`,
+`round1_wire_integrity.md` and `round1_client_rendering.md`. The text is each reviewer's own hand-back, extracted
+from the transcript without retyping. One substitution was made: a scratchpad path in the Wire integrity report is
+written `<scratchpad>`, because the repository is public. No BLOCKER. SHOULD-FIX: Executor 2, Architecture 6, Wire
+integrity 3, Client and rendering 1, with overlaps (the third wall-clock test; the unbounded answer queue). Every
+status is `open` until a reviewer reads the folds.
