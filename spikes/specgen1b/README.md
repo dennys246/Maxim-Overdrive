@@ -110,6 +110,14 @@ The 1 mm tolerance decides 58 of 106,546 pairs (each an exactly tangent curved s
 - **The grammar on the frozen llama.cpp build** (W14): `probe_grammar.py` ran on the mini (build 10621, model S, pack
   1): 40 replies through B1's and B3's grammars, 0 violations of key order, integer ranges or patterns
   (`evidence/probe_grammar_S.json`). That run didn't count truncated replies apart; the fold added the count.
+- **C2's probe** (2026-12-03, owner's Mac, main at a45ffed, SDK 2.16.0; `evidence/c2_probe/`): 5 iteration-4
+  prompts on pack 4, 7 calls, $0.63 of a $5 cap. Each condition above held: the transformed schema was accepted;
+  2 samples (f16, f34) needed a retry and both retries were answered and accepted; every reply named
+  `claude-fable-5-2` (the client refuses any other); projected test spend $0.090 × 178 × 2.6 = $42 (every sample
+  at 4 attempts at the dearest call, $0.133: $95), under $135. Both first-attempt failures were r1's part-name
+  pattern (`stretchers`, `threshold`: over 8 characters), which the API can't enforce and B2's grammar makes
+  impossible; C2 spends an attempt where B2 can't fail. Completion tokens track reply length (about one per
+  character), so adaptive thinking at effort `high` thought little or not at all on these prompts.
 - **The labelling page** in headless Chrome: a save (label, two themes, a note) read back by `labels.read_labels`;
   and the resume: stage 1's headerless labels refused, a good file loaded, a file with one unknown theme refused
   whole. The gate holds the page's build and that it carries the strict handler, not its JavaScript.
