@@ -246,7 +246,9 @@ def stat_numbers(stats: list[dict[str, float]]) -> dict[str, object]:
 def session_metrics(path: Path) -> dict[str, object]:
     """Every number the playtest kit asks of a session, with whether the replay can be trusted."""
     parts = read_log(path)
-    counted = range(parts.joined or 0, len(parts.ticks) if parts.left is None else parts.left)
+    # A cut-off log's ticks stop at its last intent, which can be short of the "left" tick: never count past them.
+    stop = len(parts.ticks) if parts.left is None else min(parts.left, len(parts.ticks))
+    counted = range(min(parts.joined or 0, stop), stop)
     seen, sim = observe(parts.ticks, cfg=parts.cfg, dx_m=parts.dx_m, counted=counted)
     minutes = seen.ticks * TICK_S / 60
     counts = {k: v for k, v in asdict(seen).items() if not k.startswith("_")}
@@ -271,14 +273,14 @@ def session_metrics(path: Path) -> dict[str, object]:
 def _why_not(m: dict[str, object]) -> str:
     """Why a replay may not match, in words: other rules first, since a rule change is the usual cause."""
     rules = m.get("rules")
+    if m["ended"] != "cleanly":  # no digest to match, whatever the rules
+        return {"crashed": "the session crashed", "cut off": "the session was cut off, with no end record"}[
+            str(m["ended"])
+        ]
     if rules != RULES_VERSION:
         recorded = "rules from before they were logged" if rules is None else str(rules)
         return f"recorded under {recorded}, this code runs {RULES_VERSION}: replay it on the code it was recorded on"
-    return {
-        "crashed": "the session crashed",
-        "cut off": "the session was cut off, with no end record",
-        "cleanly": "the session ended cleanly on another digest",
-    }[str(m["ended"])]
+    return "the session ended cleanly on another digest"
 
 
 def _window(m: dict[str, object]) -> str:

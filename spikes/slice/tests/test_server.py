@@ -438,3 +438,68 @@ def test_an_answer_is_logged_as_a_reply(tmp_path: Path) -> None:
     m = session_metrics(path)
     assert (m["said"], m["voice"]["replies"]) == (1, 1)
     assert "1 answering the player (of 1 said)" in report(m)
+
+
+# --- delta round (2026-12-03), Executor-Wire S2: a cut-off log with a "left" record crashed metrics --------------
+
+
+def test_metrics_read_a_cut_off_log_whose_player_left(tmp_path: Path) -> None:
+    # The player leaves at tick 5, the server runs on and is killed before close() writes the end: the log's ticks
+    # stop at its last intent, short of the "left" tick.
+    log = io.StringIO()
+    log.write(META)
+    server = Server(Sim(config.load()), token=TOKEN, log=log, wall_tick_s=FAST_S)
+    with socket.create_connection(("127.0.0.1", server.port)) as sock:
+        sock.sendall(_hello() + encode({"type": "move", "dir": [1, 0], "effort": 1, "overdrive": False}))
+        server.run(5, start_after_auth=True)
+    assert server._client is not None
+    select.select([server._client.sock], [], [], 5)
+    server.run(10)  # no close(): cut off, as by a kill
+    path = tmp_path / "cut.jsonl"
+    path.write_text(log.getvalue())
+    m = session_metrics(path)
+    assert m["ended"] == "cut off"
+    assert m["player_ticks"][1] <= m["logged_ticks"]
+    server._sel.close()
+    server._listener.close()
+
+
+# --- delta round (2026-12-03), Executor-Wire S1: the shipped defaults had no test ----------------------------------
+
+
+def test_by_default_a_server_paces_ticks_at_the_simulations_own_tick() -> None:
+    # On the test's clock, so nothing waits: the guard refuses the default pacing only on the wall clock.
+    sim = Sim(config.load())
+    server = Server(sim, token=TOKEN, log=io.StringIO(), clock=FakeClock(sim.tick_s))
+    server.close()
+    assert server._wall_tick_s == sim.tick_s
+
+
+def test_serve_by_default_starts_the_world_when_the_player_joins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import slice_server.__main__ as entry  # noqa: PLC0415 - the module whose run-file writer this test watches
+
+    written, served = threading.Event(), threading.Event()
+    real_write = entry.write_run_file
+
+    def write_and_tell(path: Path, port: int, token: str) -> None:
+        real_write(path, port, token)
+        written.set()
+
+    def player() -> None:  # joins once the run file is written, and stays in until serve is done
+        assert written.wait(10)
+        run = json.loads((tmp_path / "run" / "session.json").read_text())
+        with socket.create_connection(("127.0.0.1", run["port"])) as sock:
+            sock.sendall(_hello(run["token"]))
+            served.wait(30)
+
+    monkeypatch.setattr(entry, "write_run_file", write_and_tell)
+    thread = threading.Thread(target=player, daemon=True)
+    thread.start()
+    serve(0.2, 0, llm=False, root=tmp_path, ticks=3, wall_tick_s=FAST_S)  # on this thread: serve sets signal handlers
+    served.set()
+    thread.join(timeout=30)
+    (log_path,) = (tmp_path / "sessions").iterdir()
+    records = [json.loads(line) for line in log_path.read_text().splitlines()]
+    assert [(r["client"], r["tick"]) for r in records if r.get("client") == "joined"] == [("joined", 0)]

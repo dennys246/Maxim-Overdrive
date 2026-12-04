@@ -1,12 +1,13 @@
 """The slice's tests import ``slice_server`` from ``spikes/slice`` (it is not an installed package).
 
-B47: no slice test runs the server at the wall clock's real pacing. Every ``Server`` a test builds, directly or
-through ``serve``, is paced at ``FAST_S`` or faster; a test that needs time to pass for a deadline hands the server
-its own clock. ``_no_real_pacing`` fails a test that builds one at the real tick, so the rule can't erode one test at
-a time (three server tests had come to wait about 3 s each on the 0.1 s tick).
+B47: no slice test runs the server at the real pacing on the wall clock. Every ``Server`` a test builds, directly or
+through ``serve``, is paced at ``FAST_S`` or faster, or runs on a clock the test hands it (so a test can check the real
+pacing without waiting for it). ``_no_real_pacing`` fails a test that builds one at the real tick on the wall clock,
+so the rule can't erode one test at a time (three server tests had come to wait about 3 s each on the 0.1 s tick).
 """
 
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -24,7 +25,8 @@ def _no_real_pacing(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def paced_init(self: server_module.Server, *args: object, **kwargs: object) -> None:
         pacing = kwargs.get("wall_tick_s")
-        if pacing is None or (isinstance(pacing, (int, float)) and pacing > FAST_S):
+        on_the_wall_clock = kwargs.get("clock", time.monotonic) is time.monotonic
+        if on_the_wall_clock and (pacing is None or (isinstance(pacing, (int, float)) and pacing > FAST_S)):
             raise AssertionError(f"B47: a test built a Server paced at {pacing!r}; pass wall_tick_s=FAST_S or faster")
         real_init(self, *args, **kwargs)  # type: ignore[arg-type]
 

@@ -94,7 +94,6 @@ class Voice:
         self._pool = ThreadPoolExecutor(max_workers=1) if ask is not None else None
         self._pending: list[Future[Line]] = []
         self._answering: Future[Line] | None = None  # the one answer being generated, if any
-        self.merged = 0  # player lines that waited for the next prompt because an answer was already in flight
 
     def heard(self, text: str) -> None:
         """What the player said, for the next prompts."""
@@ -113,8 +112,7 @@ class Voice:
         One answer is in flight at a time: words said while one is being generated go into the next prompt instead of
         queueing a generation each, so chat never holds the vendor's state lines back by more than one answer."""
         if self._answering is not None and not self._answering.done():
-            self.heard(said)
-            self.merged += 1
+            self.heard(said)  # metrics count these from the log: lines said beside the answers given
             return None
         prompt = (
             f'{self._prompt_head(facts)}\nThe customer just said to you: "{said}".\n'

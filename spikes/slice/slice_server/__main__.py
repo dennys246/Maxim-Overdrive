@@ -49,7 +49,8 @@ def serve(
 ) -> None:
     """Serve until Ctrl-C (or for ``ticks`` ticks), writing the run file and the session log under ``root``. The world
     starts when the player joins (``start_after_auth``), so a session's minutes are its player's; ``wall_tick_s``
-    is ``Server``'s pacing (the simulation's tick in play)."""
+    is ``Server``'s pacing (the simulation's tick in play). With ``ticks`` set and the default start, it still waits
+    for a player before the first tick."""
     log_path = _new_log(root / "sessions")
     token = secrets.token_hex(16)
     with log_path.open("w") as log:

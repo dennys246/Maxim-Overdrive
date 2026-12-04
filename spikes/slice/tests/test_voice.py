@@ -260,7 +260,6 @@ def test_while_an_answer_is_in_flight_more_words_wait_for_the_next_prompt() -> N
     voice.close()
     assert queued == 1, "one generation for the three questions"
     assert line.reply
-    assert voice.merged == 2, "the two that waited are counted"
     assert 'The player said: "second question".' in prompts[1]
     assert 'The player said: "third question".' in prompts[1]
 
@@ -272,5 +271,4 @@ def test_once_an_answer_is_done_the_next_question_gets_its_own() -> None:
     voice.answer("idle", "quiet", "two")
     (line,) = _wait(voice)
     voice.close()
-    assert line.reply
-    assert voice.merged == 0
+    assert line.reply, "a second answer of its own, not words merged into a later prompt"

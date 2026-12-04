@@ -284,3 +284,13 @@ def test_a_clean_mismatch_on_the_same_rules_is_worded_as_one(tmp_path: Path) -> 
     text = report(session_metrics(log))
     assert "the session ended cleanly on another digest" in text
     assert "the session cleanly" not in text
+
+
+def test_a_cut_off_log_says_it_was_cut_off_before_naming_its_rules(tmp_path: Path) -> None:
+    # Delta round, Executor-Wire N3: with no end there is no digest to match, whatever the rules.
+    log = _session_log(tmp_path)
+    _rewrite(log, 0, lambda r: r["meta"].pop("rules"))
+    log.write_text("\n".join(log.read_text().splitlines()[:-1]) + "\n")  # no end record
+    text = report(session_metrics(log))
+    assert "the session was cut off, with no end record" in text
+    assert "recorded under" not in text
