@@ -32,8 +32,9 @@ issues like putting out the fire etc."
   switch is a state change that triggers a line.
 - **The voice describes efforts the body never made.** After its one charge was gone: "Throw water from a bucket",
   "Trying hoses but crate won't go out", "Used a mop, then some water", "tried water, oil, nothing works". The prompt
-  carries the state's name and what the vendor last saw, not what its body did or can still do (no charges left), so
-  the model makes up the effort.
+  said, in `warn`, "the {target} is burning and you can't put it out", with no cause (no charges left) and nothing
+  the body had done, so the model made up the attempts (corrected 2026-12-03, delta round S-1: an earlier wording
+  here said the prompt carried no inability at all).
 - **The player can't put fires out either.** The player's intents are move, kindle, strike and say (`intents.py`).
   Only the vendor can douse, and only once.
 

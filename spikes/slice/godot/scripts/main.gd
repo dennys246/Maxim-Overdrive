@@ -299,6 +299,7 @@ func _show_disconnected() -> void:
 	_core_rate = 0.0
 	if _steam != null:
 		_steam.emitting = false
+	_puddle_label.visible = false
 	_vitals.text = "(no longer updating: disconnected)\n" + _vitals.text
 
 

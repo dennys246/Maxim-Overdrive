@@ -26,7 +26,7 @@ claims were rechecked against the source before being written here.
   provenance, `speech_param`). The nearest plan is the deferred "grayscale visibility in `tools_block`", meant to stop
   a model taking an unavailable tool as invokable (Maxim `docs/plans/deferred/sense_tool_registry.md:142`).
 - **Overdrive plans one held item per body**: the actor table's `held_item` (`docs/design/tile_and_client.md:142`).
-  `kindle` takes its power from the held item (`docs/design/fire_model.md:230-231`), item entities and `carry`, `drop`
+  `kindle` takes its power from the held item (`docs/design/fire_model.md:232`), item entities and `carry`, `drop`
   and `place` come in Phase 4 (`fire_model.md:237-238`), and `requires` names only the body's sensors (`fire_model.md:244`). No
   multi-item inventory or action bar appears anywhere.
 - **`douse` is in action vocabulary v1** but has no wire message until a client caller exists

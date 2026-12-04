@@ -17,7 +17,7 @@ definitely be a highlight of the game, NPC interaction."
   until a game objective exists (O112). So reading the alley untold has no fresh player behind it.
 - **No YAML value was tuned.** Each change between sessions was a rule or readability change the owner chose
   (`playtests.md`, "Tuning log"). Nothing on the cut list was cut.
-- **The vendor changed after session 2.** From session 3 it answers each `say` at once; the plan (§3.5) had words
+- **The vendor changed after session 2.** From session 3 it answers each `say` at once; the plan first had words
   reach only its next state line. The vendor this verdict praises is the answering one.
 
 ## The three playtests on the current rules
@@ -65,7 +65,7 @@ sassy with me because of the fire is exactly the type of NPC interactions this g
 
 What it couldn't do, from the logs (`session4.md`):
 - **Its words weren't tied to its body.** Its one extinguisher charge was gone, yet it claimed buckets, hoses and a
-  mop. Its prompt carries the state's name, not what the body did or can still do.
+  mop. Its prompt said it couldn't put the fire out, never why or what it did.
 - **It chattered.** It switched between flee and warn about every 8 s, nine times, because one threshold has no
   hysteresis.
 - **It parroted** the player and contradicted its own actions (session 3).
