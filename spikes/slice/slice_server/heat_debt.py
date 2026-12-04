@@ -69,11 +69,21 @@ def step(
     tripped): the caller decides that, this function only books its heat."""
     heat_in = (p.overdrive_w if overdrive else 0.0) + radiant_w_m2 * p.radiant_area_m2
     convected = p.h_a_w_k * (h.core_c - air_c)
-    evaporated = min(p.evap_max_kg_s, h.coolant_kg / dt) if h.core_c > p.boil_c else 0.0
+    evaporated = _evaporated_kg_s(h, p, dt)
     h.core_c += (heat_in - convected - evaporated * p.latent_j_kg) / p.capacity_j_k * dt
     refill = p.puddle_refill_kg_s if in_puddle else p.coolant_refill_kg_s
     h.coolant_kg = min(p.coolant_kg, h.coolant_kg - evaporated * dt + refill * dt)
     h.tripped_s = p.trip_s if h.core_c >= p.trip_c else max(0.0, h.tripped_s - dt)
+
+
+def _evaporated_kg_s(h: BodyHeat, p: HeatParams, dt: float) -> float:
+    """Coolant boiling off this tick, in kg/s: above ``boil_c``, as fast as ``evap_max_kg_s`` and what is left allow."""
+    return min(p.evap_max_kg_s, h.coolant_kg / dt) if h.core_c > p.boil_c else 0.0
+
+
+def boiling_w(h: BodyHeat, p: HeatParams, *, dt: float) -> float:
+    """The power the next step takes out of the core by boiling coolant: what the client shows as steam."""
+    return _evaporated_kg_s(h, p, dt) * p.latent_j_kg
 
 
 def add_heat(h: BodyHeat, p: HeatParams, joules: float) -> None:

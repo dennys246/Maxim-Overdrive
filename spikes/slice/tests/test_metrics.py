@@ -1,10 +1,12 @@
 """The playtest numbers: replayed counts, log-read counts, and the trust check."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from slice_server import config
+from slice_pacing import FAST_S
+from slice_server import RULES_VERSION, config
 from slice_server.__main__ import main, serve
 from slice_server.body import Command
 from slice_server.intents import Kindle, Move
@@ -37,11 +39,14 @@ def test_a_demo_shaped_session_counts_the_kindle_and_the_vendors_douse() -> None
     assert seen.ticks == len(ticks)
 
 
-def test_overdrive_seconds_count_only_while_moving_in_overdrive() -> None:
+def test_overdrive_seconds_count_while_it_is_held_moving_or_not() -> None:
+    # Held standing still counts too (owner, 2026-11-24, after session 1); released, it doesn't.
     run = Move(Command(1.0, 0.0, 1.0, overdrive=True))
     held_still = Move(Command(0.0, 0.0, 0.0, overdrive=True))
-    seen, _ = observe([[run]] + [[] for _ in range(19)] + [[held_still]] + [[] for _ in range(9)])
-    assert seen.overdrive_ticks == 20
+    released = Move(Command(0.0, 0.0, 0.0, overdrive=False))
+    ticks = [[run]] + [[] for _ in range(19)] + [[held_still]] + [[] for _ in range(9)]
+    seen, _ = observe(ticks + [[released]] + [[] for _ in range(9)])
+    assert seen.overdrive_ticks == 30
 
 
 def test_walking_into_the_puddle_counts_an_entry_with_the_coolant_left() -> None:
@@ -78,13 +83,14 @@ def test_events_are_counted_by_kind() -> None:
 def test_voice_and_budget_numbers_from_the_log() -> None:
     lines = [
         {"source": "llm", "latency_s": 0.2, "queued_s": 0.0, "why_canned": None},
-        {"source": "llm", "latency_s": 1.0, "queued_s": 0.8, "why_canned": None},
+        {"source": "llm", "latency_s": 1.0, "queued_s": 0.8, "why_canned": None, "reply": True},
         {"source": "canned", "latency_s": 2.5, "queued_s": 0.0, "why_canned": "TimeoutError: timed out"},
     ]
     v = line_numbers(lines)
     assert (v["lines"], v["from_model"], v["canned"]) == (3, 2, 1)
     assert v["canned_reasons"] == ["TimeoutError: timed out"]
     assert v["latency_p95_s"] == 2.5
+    assert v["replies"] == 1  # a log from before replies has no "reply" key and counts none
     stats = [
         {"ticks": 50, "overruns": 5, "tick_cpu_ms_mean": 10.0, "tick_cpu_ms_max": 20.0, "state_kb_mean": 1.0},
         {"ticks": 50, "overruns": 0, "tick_cpu_ms_mean": 20.0, "tick_cpu_ms_max": 30.0, "state_kb_mean": 2.0},
@@ -116,7 +122,7 @@ def test_a_log_from_another_engine_is_refused_by_name(tmp_path: Path, capsys, me
 
 
 def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path) -> None:
-    serve(0.2, 0, llm=False, root=tmp_path, ticks=5)
+    serve(0.2, 0, llm=False, root=tmp_path, ticks=5, wall_tick_s=FAST_S, start_after_auth=False)
     (log,) = (tmp_path / "sessions").iterdir()
     m = session_metrics(log)
     assert m["replay_matches"] is True
@@ -236,6 +242,55 @@ def test_a_session_runs_on_the_data_it_logged(tmp_path: Path, monkeypatch: pytes
 
     monkeypatch.setattr(config, "raw", raw_once)
     monkeypatch.setattr(config, "load", no_load)
-    serve(0.2, 0, llm=False, root=tmp_path, ticks=5)
+    serve(0.2, 0, llm=False, root=tmp_path, ticks=5, wall_tick_s=FAST_S, start_after_auth=False)
     (log,) = (tmp_path / "sessions").iterdir()
     assert session_metrics(log)["replay_matches"] is True
+
+
+# --- review round 1 (2026-12-03), Wire integrity S1: a mismatch didn't say whether the rules had changed ----------
+
+
+def _session_log(tmp_path: Path) -> Path:
+    serve(0.2, 0, llm=False, root=tmp_path, ticks=5, wall_tick_s=FAST_S, start_after_auth=False)
+    (log,) = (tmp_path / "sessions").iterdir()
+    return log
+
+
+def _rewrite(log: Path, index: int, change: Callable[[dict], None]) -> None:
+    lines = log.read_text().splitlines()
+    record = json.loads(lines[index])
+    change(record)
+    lines[index] = json.dumps(record)
+    log.write_text("\n".join(lines) + "\n")
+
+
+def test_a_log_names_the_rules_it_was_recorded_under(tmp_path: Path) -> None:
+    meta = json.loads(_session_log(tmp_path).read_text().splitlines()[0])["meta"]
+    assert meta["rules"] == RULES_VERSION
+
+
+def test_a_log_from_other_rules_says_so_when_its_replay_does_not_match(tmp_path: Path) -> None:
+    log = _session_log(tmp_path)
+    _rewrite(log, 0, lambda r: r["meta"].pop("rules"))  # a log from before the rules were logged
+    _rewrite(log, -1, lambda r: r["end"].update(digest="0" * 64))  # whose replay, on these rules, diverges
+    text = report(session_metrics(log))
+    assert "recorded under rules from before they were logged" in text
+    assert f"this code runs {RULES_VERSION}" in text
+
+
+def test_a_clean_mismatch_on_the_same_rules_is_worded_as_one(tmp_path: Path) -> None:
+    log = _session_log(tmp_path)
+    _rewrite(log, -1, lambda r: r["end"].update(digest="0" * 64))
+    text = report(session_metrics(log))
+    assert "the session ended cleanly on another digest" in text
+    assert "the session cleanly" not in text
+
+
+def test_a_cut_off_log_says_it_was_cut_off_before_naming_its_rules(tmp_path: Path) -> None:
+    # Delta round, Executor-Wire N3: with no end there is no digest to match, whatever the rules.
+    log = _session_log(tmp_path)
+    _rewrite(log, 0, lambda r: r["meta"].pop("rules"))
+    log.write_text("\n".join(log.read_text().splitlines()[:-1]) + "\n")  # no end record
+    text = report(session_metrics(log))
+    assert "the session was cut off, with no end record" in text
+    assert "recorded under" not in text
