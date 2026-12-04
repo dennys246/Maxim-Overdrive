@@ -15,7 +15,7 @@ from conftest import FAST_S
 from slice_server import WIRE_VERSION, config
 from slice_server.__main__ import check_replay, main, serve, ticks_of
 from slice_server.intents import parse as parse_intent
-from slice_server.metrics import log_meta
+from slice_server.metrics import log_meta, report, session_metrics
 from slice_server.server import Client, Server
 from slice_server.sim import Sim
 from slice_server.voice import Voice
@@ -344,3 +344,38 @@ def test_a_server_waiting_for_its_player_runs_no_tick_and_stops_when_asked() -> 
     assert not thread.is_alive()
     assert server.sim.tick == 0
     server.close()
+
+
+# --- review round 1 (2026-12-03), Wire integrity S2: the log never said when the player left ----------------------
+
+
+def _a_session_whose_player_leaves(tmp_path: Path) -> Path:
+    """Five ticks with the player in, then the player closes the client and five more ticks run without them."""
+    log = io.StringIO()
+    log.write(META)
+    server = Server(Sim(config.load()), token=TOKEN, log=log, wall_tick_s=FAST_S)
+    with socket.create_connection(("127.0.0.1", server.port)) as sock:
+        sock.sendall(_hello())
+        server.run(5, start_after_auth=True)
+    assert server._client is not None
+    select.select([server._client.sock], [], [], 5)  # the close has reached the server before the next tick
+    server.run(10)
+    server.close()
+    path = tmp_path / "left.jsonl"
+    path.write_text(log.getvalue())
+    return path
+
+
+def test_the_log_records_when_the_player_joins_and_leaves(tmp_path: Path) -> None:
+    records = [json.loads(line) for line in _a_session_whose_player_leaves(tmp_path).read_text().splitlines()]
+    seen = [(r["client"], r["tick"]) for r in records if "client" in r]
+    assert seen == [("joined", 0), ("left", 5)]
+    assert check_replay(tmp_path / "left.jsonl"), "the records change nothing a replay reads"
+
+
+def test_play_time_counts_only_the_ticks_the_player_was_in(tmp_path: Path) -> None:
+    m = session_metrics(_a_session_whose_player_leaves(tmp_path))
+    assert m["replay_matches"]
+    assert m["play_minutes"] == pytest.approx(5 * 0.1 / 60), "ticks 0 to 4, not the 10 the log ran"
+    assert m["replayed"]["ticks"] == 5
+    assert "(the player's ticks 0 to 5, of 10 logged)" in report(m)

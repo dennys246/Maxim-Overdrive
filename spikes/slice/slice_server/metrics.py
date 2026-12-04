@@ -88,13 +88,22 @@ class Observer:
 
 
 def observe(
-    ticks: Sequence[Sequence[Intent]], *, cfg: config.SliceConfig | None = None, dx_m: float = 0.2
+    ticks: Sequence[Sequence[Intent]],
+    *,
+    cfg: config.SliceConfig | None = None,
+    dx_m: float = 0.2,
+    counted: range | None = None,
 ) -> tuple[Observer, Sim]:
-    """Replay ``ticks`` (one sequence of intents per tick) on ``cfg`` (the shipped data by default) and watch it."""
+    """Replay ``ticks`` (one sequence of intents per tick) on ``cfg`` (the shipped data by default) and watch the
+    ticks in ``counted`` (all of them by default): the replay runs every tick, the numbers cover the player's."""
     sim, seen = Sim(cfg or config.load(), dx_m=dx_m), Observer()
-    for intents in ticks:
-        seen.before(sim)
-        seen.after(sim, sim.step(list(intents)))
+    for t, intents in enumerate(ticks):
+        watched = counted is None or t in counted
+        if watched:
+            seen.before(sim)
+        events = sim.step(list(intents))
+        if watched:
+            seen.after(sim, events)
     return seen, sim
 
 
@@ -134,6 +143,8 @@ class LogParts:
     crashed: bool
     lines: list[dict[str, object]]
     stats: list[dict[str, float]]
+    joined: int | None = None  # the tick the player's hello came, if the log says (logs before 2026-12-03 don't)
+    left: int | None = None  # the tick the player's client left, if it did before the end
 
 
 def _records(path: Path) -> list[dict[str, object]]:
@@ -162,9 +173,13 @@ def read_log(path: Path) -> LogParts:
 
 def _parts(cfg: config.SliceConfig, dx_m: float, records: list[dict[str, object]]) -> LogParts:
     by_tick: dict[int, list[Intent]] = {}
-    end = crashed = None
+    end = crashed = joined = left = None
     lines, stats = [], []
     for r in records:
+        if r.get("client") == "joined" and joined is None:
+            joined = int(r["tick"])
+        if r.get("client") == "left":
+            left = int(r["tick"])
         if "intents" in r:
             by_tick[int(r["tick"])] = [parse(raw) for raw in r["intents"]]
         lines += [r["line"]] if "line" in r else []
@@ -176,7 +191,8 @@ def _parts(cfg: config.SliceConfig, dx_m: float, records: list[dict[str, object]
     else:
         last = (int(crashed["tick"]) if crashed is not None else max(by_tick, default=-1)) + 1
     ticks = [by_tick.get(t, []) for t in range(last)]
-    return LogParts(cfg, dx_m, ticks, None if end is None else str(end["digest"]), crashed is not None, lines, stats)
+    digest = None if end is None else str(end["digest"])
+    return LogParts(cfg, dx_m, ticks, digest, crashed is not None, lines, stats, joined, left)
 
 
 def _p95(values: list[float]) -> float | None:
@@ -219,7 +235,8 @@ def stat_numbers(stats: list[dict[str, float]]) -> dict[str, object]:
 def session_metrics(path: Path) -> dict[str, object]:
     """Every number the playtest kit asks of a session, with whether the replay can be trusted."""
     parts = read_log(path)
-    seen, sim = observe(parts.ticks, cfg=parts.cfg, dx_m=parts.dx_m)
+    counted = range(parts.joined or 0, len(parts.ticks) if parts.left is None else parts.left)
+    seen, sim = observe(parts.ticks, cfg=parts.cfg, dx_m=parts.dx_m, counted=counted)
     minutes = seen.ticks * TICK_S / 60
     counts = {k: v for k, v in asdict(seen).items() if not k.startswith("_")}
     return {
@@ -227,6 +244,8 @@ def session_metrics(path: Path) -> dict[str, object]:
         "replay_matches": parts.digest is not None and sim.digest() == parts.digest,
         "ended": "crashed" if parts.crashed else ("cleanly" if parts.digest is not None else "cut off"),
         "play_minutes": minutes,
+        "player_ticks": [counted.start, counted.stop],  # the ticks counted, of the log's
+        "logged_ticks": len(parts.ticks),
         "overdrive_s_per_min": seen.overdrive_ticks * TICK_S / minutes if minutes else 0.0,
         "tripped_s": seen.tripped_ticks * TICK_S,
         "puddle_s": seen.puddle_ticks * TICK_S,
@@ -234,6 +253,14 @@ def session_metrics(path: Path) -> dict[str, object]:
         "voice": line_numbers(parts.lines),
         "budget": stat_numbers(parts.stats),
     }
+
+
+def _window(m: dict[str, object]) -> str:
+    """Says so when the numbers count only part of the log: the ticks between the player joining and leaving."""
+    start, stop = m.get("player_ticks", [0, m.get("logged_ticks")])  # type: ignore[misc]
+    if [start, stop] == [0, m.get("logged_ticks")]:
+        return ""
+    return f" (the player's ticks {start} to {stop}, of {m['logged_ticks']} logged)"
 
 
 def report(m: dict[str, object]) -> str:
@@ -247,7 +274,7 @@ def report(m: dict[str, object]) -> str:
     )  # fmt: skip
     out = [
         f"{m['log']}: {trust}",
-        f"play: {m['play_minutes']:.1f} min",
+        f"play: {m['play_minutes']:.1f} min{_window(m)}",
         f"Overdrive: {m['overdrive_s_per_min']:.1f} s per minute; trips {r['trips']}, {m['tripped_s']:.0f} s tripped",
         f"puddle: {m['puddle_s']:.0f} s, entered {len(r['puddle_entries'])} times "
         f"(coolant on entry: {', '.join(f'{c:.0%}' for c in r['puddle_entries']) or 'never'})",

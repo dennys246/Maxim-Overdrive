@@ -277,6 +277,7 @@ class Server:
             raise WireRefused("bad_hello", f"the first frame must be a {WIRE_VERSION} hello with this launch's token")
         assert self._client is not None
         self._client.authed = True
+        self._log_line({"client": "joined", "tick": self.sim.tick})  # telemetry: when the player's minutes start
         self._send(encode(self._welcome()))
 
     def _welcome(self) -> dict[str, object]:
@@ -316,6 +317,8 @@ class Server:
     def _drop(self, why: str) -> None:
         assert self._client is not None
         print(f"client dropped: {why}", flush=True)
+        if self._client.authed:  # telemetry: when the player's minutes end (replay ignores it)
+            self._log_line({"client": "left", "why": why, "tick": self.sim.tick})
         self._sel.unregister(self._client.sock)
         self._client.sock.close()
         self._client = None
