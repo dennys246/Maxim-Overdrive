@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from conftest import FAST_S
+from slice_pacing import FAST_S
 from slice_server import WIRE_VERSION, config
 from slice_server.__main__ import check_replay, main, serve, ticks_of
 from slice_server.intents import parse as parse_intent

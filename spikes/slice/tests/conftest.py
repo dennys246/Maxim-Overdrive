@@ -11,10 +11,9 @@ import time
 from pathlib import Path
 
 import pytest
+from slice_pacing import FAST_S
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-FAST_S = 0.001  # a test's wall pacing: a thousandth of a second per tick, so 30 ticks take about 30 ms
 
 
 @pytest.fixture(autouse=True)

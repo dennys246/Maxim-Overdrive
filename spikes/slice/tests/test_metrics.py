@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from conftest import FAST_S
+from slice_pacing import FAST_S
 from slice_server import RULES_VERSION, config
 from slice_server.__main__ import main, serve
 from slice_server.body import Command
