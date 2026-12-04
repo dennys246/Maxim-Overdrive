@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 from simcore.protocol.encoding import snapshot
-from slice_server import alley
+from slice_server import alley, heat_debt
 from slice_server.sim import Sim
 from slice_server.wire import pack_cells
 
@@ -41,6 +41,7 @@ def client_state(sim: Sim) -> dict[str, object]:
             "overdrive": sim.overdrive_on(),
             "flux_w_m2": sim.fire.flux_at(sim.chest()),
             "in_puddle": alley.in_puddle(b.x, b.y),
+            "boiling_w": heat_debt.boiling_w(h, p, dt=sim.tick_s),  # coolant boiling off: the client's steam
         },
         "burning": [{"region": f.name, "at": list(f.centroid)} for f in sim.fire.fuels.values() if f.burning],
         "fires": [

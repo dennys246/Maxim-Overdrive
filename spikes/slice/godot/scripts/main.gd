@@ -8,7 +8,6 @@ extends Node3D
 ## Optional user arguments after "--": --demo walks east and kindles the crate; --capture=<png> --frames=<n> saves
 ## the frame n frames after the first state and quits (a visual check, not a golden).
 
-const TICK_S: float = 0.1
 const CAMERA_DISTANCE_M: float = 5.5
 const CAMERA_PITCH_DEG: float = 35.0  # where the tilt starts
 const PITCH_MIN_DEG: float = 10.0  # short of level, so the camera never looks along the floor
@@ -17,9 +16,8 @@ const ORBIT_DEG_S: float = 90.0
 const DRAG_DEG_PER_PX: float = 0.3  # mouse drag: degrees of orbit or tilt per pixel moved
 const LINE_S: float = 6.0  # how long a spoken line stays over its speaker
 const RESEND_S: float = 0.25
-const RATE_SMOOTHING: float = 0.3  # weight of the newest core-temperature rate: about a second of memory at 10 Hz
+const RATE_SMOOTHING: float = 0.3  # weight of the newest core-temperature rate: a time constant of about 0.3 s at 10 Hz
 const STEADY_C_S: float = 0.1  # below this the core reads "steady"
-const STEAM_C_S: float = -0.5  # cooling faster than this in the water draws steam
 
 var _net: SliceNet = SliceNet.new()
 var _voxels: SliceVoxels = SliceVoxels.new()
@@ -48,6 +46,7 @@ var _steam: CPUParticles3D = null  # rises from the body while the water is cool
 var _core_prev: float = 0.0
 var _core_tick: int = -1
 var _core_rate: float = 0.0  # C per second, from successive server states: display only
+var _tick_s: float = 0.1  # the server's tick, from its welcome; this default only until it arrives
 var _vendor: MeshInstance3D = MeshInstance3D.new()
 var _vendor_label: Label3D = Label3D.new()  # a billboard label: always faces the camera, drawn in the 3-D scene
 var _vendor_state: String = ""
@@ -161,9 +160,10 @@ func _process(delta: float) -> void:
 		_on_message(message)
 	if _status == "connected" and not _net.is_connected_to_server():
 		_status = "DISCONNECTED: the server closed the connection"  # the HUD must not keep saying connected
+		_show_disconnected()
 	_since_state += delta
 	if _have_state:
-		_body.position = _prev_pos.lerp(_pos, clampf(_since_state / TICK_S, 0.0, 1.0)) + Vector3(0.0, 0.9, 0.0)
+		_body.position = _prev_pos.lerp(_pos, clampf(_since_state / _tick_s, 0.0, 1.0)) + Vector3(0.0, 0.9, 0.0)
 	_read_input(delta)
 	_place_camera()
 	_hud.text = _hud_text()
@@ -180,9 +180,10 @@ func _on_message(message: Dictionary) -> void:
 		"npc_line":
 			var text: String = message["text"]
 			var source: String = message["source"]
+			var reply: bool = message.get("reply", false)
 			_vendor_label.text = text
 			_line_left_s = LINE_S
-			_log_event("vendor (%s): %s" % [source, text])
+			_log_event("%s (%s): %s" % ["vendor -> you" if reply else "vendor", source, text])  # an answer, or a reaction
 		"event", "error":
 			_log_event(JSON.stringify(message))
 
@@ -202,6 +203,7 @@ func _on_welcome(message: Dictionary) -> void:
 		palette[key.to_int()] = Color8(SliceNet.num_int(rgb[0]), SliceNet.num_int(rgb[1]), SliceNet.num_int(rgb[2]))
 	var size: Vector3i = Vector3i(SliceNet.num_int(shape[0]), SliceNet.num_int(shape[1]), SliceNet.num_int(shape[2]))
 	_voxels.configure(size, SliceNet.num(message["dx_m"]), palette)
+	_tick_s = SliceNet.num(message["tick_s"])
 	_status = "connected"
 
 
@@ -252,12 +254,13 @@ func _show_vitals(heat: Dictionary) -> void:
 	var tripped: bool = heat["tripped"]
 	var overdrive: bool = heat["overdrive"]
 	var in_puddle: bool = heat["in_puddle"]
+	var boiling: bool = SliceNet.num(heat["boiling_w"]) > 0.0  # the server's fact: coolant is boiling off
 	_track_core_rate(core)
 	var hot: bool = tripped or core >= warn
 	var state: String = "TRIPPED: cooling down" if tripped else ("WARN: overheating" if core >= warn else "ok")
 	if hot and not in_puddle:
 		state += ", standing water cools you"
-	_show_cooling(hot, in_puddle)
+	_show_cooling(hot, in_puddle, boiling)
 	_vitals.text = "core  %5.1f C  [%s]  %s  %s\ncoolant      [%s] %3.0f%%%s\nOverdrive %s   radiant %.1f kW/m2" % [
 		core, _bar((core - start) / (trip - start), 24), _trend(), state,
 		_bar(coolant, 24), coolant * 100.0, "   (in the puddle: refilling)" if in_puddle else "",
@@ -270,7 +273,7 @@ func _show_vitals(heat: Dictionary) -> void:
 ## How fast the core is changing, smoothed: the server sends the temperature, the client only differences it.
 func _track_core_rate(core: float) -> void:
 	if _core_tick >= 0 and _server_tick > _core_tick:
-		var rate: float = (core - _core_prev) / (float(_server_tick - _core_tick) * TICK_S)
+		var rate: float = (core - _core_prev) / (float(_server_tick - _core_tick) * _tick_s)
 		_core_rate = lerpf(_core_rate, rate, RATE_SMOOTHING)
 	_core_prev = core
 	_core_tick = _server_tick
@@ -283,11 +286,20 @@ func _trend() -> String:
 	return "%s %s %.1f C/s" % ["v" if _core_rate < 0.0 else "^", "cooling" if _core_rate < 0.0 else "heating", absf(_core_rate)]
 
 
-## Make the water's use visible: its label while the player runs hot, steam while it is cooling them.
-func _show_cooling(hot: bool, in_puddle: bool) -> void:
+## Make the water's use visible: its label while the player runs hot, steam while they stand in it and the server
+## says coolant is boiling off (the water refills the coolant; the boiling is what cools the core).
+func _show_cooling(hot: bool, in_puddle: bool, boiling: bool) -> void:
 	_puddle_label.visible = hot and not in_puddle
 	if _steam != null:
-		_steam.emitting = in_puddle and _core_rate < STEAM_C_S
+		_steam.emitting = in_puddle and boiling
+
+
+## The connection is gone: the cues stop rather than keep showing the last state as if it were current.
+func _show_disconnected() -> void:
+	_core_rate = 0.0
+	if _steam != null:
+		_steam.emitting = false
+	_vitals.text = "(no longer updating: disconnected)\n" + _vitals.text
 
 
 func _show_fires(fires: Array) -> void:
@@ -477,8 +489,8 @@ func _demo_input(_delta: float) -> Array:
 
 
 ## A held mouse drag orbits and tilts the camera. Engine choice: _unhandled_input, not polling, so a click the chat
-## box takes never reaches the camera (Godot offers each event to the UI first). The camera is drawn only: the
-## move intent reads the orbit as Q/E set it, and the tilt never reaches the server.
+## box takes never reaches the camera (Godot offers each event to the UI first). The tilt is drawn only; the orbit,
+## like Q/E's, also sets which way WASD walks (camera-relative input), and reaches the server only as a move's dir.
 func _unhandled_input(event: InputEvent) -> void:
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion == null or motion.button_mask == 0:

@@ -3,7 +3,7 @@ import itertools
 
 import numpy as np
 import pytest
-from slice_server import config
+from slice_server import config, heat_debt
 from slice_server.body import Body, Command
 from slice_server.intents import Kindle, Move, Strike
 from slice_server.sim import FIRE, Sim, replay
@@ -135,3 +135,12 @@ def test_overdrive_held_standing_still_is_on_and_costs_its_heat() -> None:
     # convection on their temperature difference, at most hA x (P_od t / C) x t / C, about 1.5% of it here.
     added = C.heat.overdrive_w * ticks * held.tick_s / C.heat.capacity_j_k
     assert held.heat.core_c - idle.heat.core_c > 0.95 * added
+
+
+def test_the_client_is_told_the_power_boiling_off_its_coolant() -> None:
+    # Review round 1, Client S1: steam was a client guess from the net core rate; the server sends its own number.
+    sim = Sim(config.load())
+    p = sim.config.heat
+    assert client_state(sim)["heat"]["boiling_w"] == 0.0, "at the start the core is below the boil"
+    sim.heat.core_c = p.boil_c + 10.0
+    assert client_state(sim)["heat"]["boiling_w"] == heat_debt.boiling_w(sim.heat, p, dt=sim.tick_s) > 0.0
