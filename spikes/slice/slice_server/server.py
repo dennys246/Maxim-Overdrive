@@ -17,7 +17,7 @@ import selectors
 import socket
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO
@@ -37,10 +37,10 @@ STATS_EVERY = 50  # ticks between printed and logged stats
 @dataclass
 class Client:
     sock: socket.socket
+    accepted_at: float  # on the server's clock, for the hello deadline
     reader: FrameReader = field(default_factory=FrameReader)
     outbox: bytearray = field(default_factory=bytearray)
     authed: bool = False
-    accepted_at: float = field(default_factory=time.monotonic)  # for the hello deadline (wall clock: server side)
 
 
 @dataclass
@@ -84,10 +84,13 @@ class Server:
         voice: Voice | None = None,
         hello_s: float = 5.0,
         wall_tick_s: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """``wall_tick_s`` is the wall time each tick is paced to: the simulation's own tick in play, so the world runs
-        in real time, and shorter in tests, which run ticks as fast as they like. It never changes a tick's length."""
-        self.sim, self._token, self._log, self._hello_s = sim, token, log, hello_s
+        in real time, and shorter in tests, which run ticks as fast as they like. It never changes a tick's length.
+        ``clock`` paces the ticks and times the hello deadline: the wall clock in play, a test's own clock where a
+        test needs time to pass (B47)."""
+        self.sim, self._token, self._log, self._hello_s, self._clock = sim, token, log, hello_s, clock
         self._wall_tick_s = sim.tick_s if wall_tick_s is None else wall_tick_s
         if not self._wall_tick_s > 0:  # zero or less would spin the loop without pacing anything
             raise ValueError(f"wall_tick_s must be positive, got {wall_tick_s}")
@@ -105,27 +108,33 @@ class Server:
 
     # The loop ---------------------------------------------------------------------------------------------------
 
-    def run(self, ticks: int | None = None) -> None:
+    def run(self, ticks: int | None = None, *, start_after_auth: bool = False) -> None:
         """Serve until ``stop``, or for ``ticks`` ticks. The stop is checked only between ticks, so a tick always
-        runs whole: the state the final digest records is one replay can reach."""
-        deadline = time.monotonic()
+        runs whole: the state the final digest records is one replay can reach. With ``start_after_auth`` the first
+        tick waits for a client's hello, so a session's world starts when its player joins (B47: a test then knows
+        every tick runs with its client in)."""
+        deadline = self._clock()
         while not self._stop.is_set() and (ticks is None or self.sim.tick < ticks):
-            for key, events in self._sel.select(max(0.0, deadline - time.monotonic())):
+            waiting = start_after_auth and self.sim.tick == 0 and not (self._client is not None and self._client.authed)
+            timeout = self._wall_tick_s if waiting else max(0.0, deadline - self._clock())
+            for key, events in self._sel.select(timeout):
                 self._ready(key.fileobj, events)  # type: ignore[arg-type]
             self._deliver_lines()
             self._enforce_hello_deadline()
-            if time.monotonic() >= deadline:
+            if waiting:
+                deadline = self._clock()  # the first tick runs at once after the hello
+            elif self._clock() >= deadline:
                 self._tick()
                 deadline += self._wall_tick_s
-                if time.monotonic() - deadline > self._wall_tick_s:
+                if self._clock() - deadline > self._wall_tick_s:
                     self.meter.overruns += 1
-                    deadline = time.monotonic()
+                    deadline = self._clock()
 
     def _enforce_hello_deadline(self) -> None:
         """A connection that hasn't said hello in ``hello_s`` is closed, so a silent local process can't hold the
         only client slot."""
         c = self._client
-        if c is not None and not c.authed and time.monotonic() - c.accepted_at > self._hello_s:
+        if c is not None and not c.authed and self._clock() - c.accepted_at > self._hello_s:
             self._refuse(WireRefused("hello_timeout", f"no hello within {self._hello_s:g} s"))
 
     def stop(self) -> None:
@@ -226,7 +235,7 @@ class Server:
             conn.close()  # one player in the slice
             return
         conn.setblocking(False)
-        self._client = Client(conn)
+        self._client = Client(conn, self._clock())
         self._sel.register(conn, selectors.EVENT_READ)
 
     def _read(self) -> None:

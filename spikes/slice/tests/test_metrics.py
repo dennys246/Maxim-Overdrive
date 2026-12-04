@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from conftest import FAST_S
 from slice_server import config
 from slice_server.__main__ import main, serve
 from slice_server.body import Command
@@ -120,7 +121,7 @@ def test_a_log_from_another_engine_is_refused_by_name(tmp_path: Path, capsys, me
 
 
 def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path) -> None:
-    serve(0.2, 0, llm=False, root=tmp_path, ticks=5)
+    serve(0.2, 0, llm=False, root=tmp_path, ticks=5, wall_tick_s=FAST_S, start_after_auth=False)
     (log,) = (tmp_path / "sessions").iterdir()
     m = session_metrics(log)
     assert m["replay_matches"] is True
@@ -240,6 +241,6 @@ def test_a_session_runs_on_the_data_it_logged(tmp_path: Path, monkeypatch: pytes
 
     monkeypatch.setattr(config, "raw", raw_once)
     monkeypatch.setattr(config, "load", no_load)
-    serve(0.2, 0, llm=False, root=tmp_path, ticks=5)
+    serve(0.2, 0, llm=False, root=tmp_path, ticks=5, wall_tick_s=FAST_S, start_after_auth=False)
     (log,) = (tmp_path / "sessions").iterdir()
     assert session_metrics(log)["replay_matches"] is True
