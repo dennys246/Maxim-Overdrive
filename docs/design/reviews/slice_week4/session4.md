@@ -48,3 +48,15 @@ typically see with game NPCs."
 0) holding items picked up and core actions (pick up, sense), where items and actions are joined SEM bundles with a
 joined series of modulators; sensing opens a second bar of the components the player can act on nearby. Meant to
 fix the player's trouble acting on the world, and as the foundation for NPCs to act on it the same way.
+
+## The three playtest logs (for the verdict's replays)
+
+The logs stay on the Mac mini, uncommitted (`spikes/slice/sessions/` is gitignored). Their SHA-256, so a later copy can
+be checked against what the verdict replayed (review round 1, Executor N5). Each replays "replay MATCHES the recorded
+end" on `6e105cc`.
+
+| Session | Log | SHA-256 |
+|---|---|---|
+| 2 | `20261124T211433.jsonl` | `930d372361877d362f585c887bf4fdd0ab07a11f6d73538233bce3484fa83653` |
+| 3 | `20261124T231031.jsonl` | `0c558b7e750efbc5dbbb2792cf62d83250ee4fc4acffaaf00734e604e5515a8f` |
+| 4 | `20261203T163328.jsonl` | `c6fadbfb8957a9526b8693efc7bef9e29cae7e386e41e2713f9aa331cab7b5e4` |

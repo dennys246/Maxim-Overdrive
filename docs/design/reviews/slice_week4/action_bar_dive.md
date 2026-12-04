@@ -15,16 +15,19 @@ claims were rechecked against the source before being written here.
   `src/maxim/runtime/executor.py:818-850`). `AffordanceSchema.requires` gates an act on the body's sensors. So an
   item's modulators become the holder's actions, which is the "joined bundle" in the idea.
 - **Maxim has no chained affordance** (a macro, or a series of modulators run as one act). The only mention is one
-  future-directions line (Maxim `docs/plans/deferred/tool_refinement_plan.md:278`). A sequence field on
-  `AffordanceSchema` would touch a SHAPE-FROZEN type. A composite tool also gets its own NAc credit key and inherits
-  none of its parts' learning (Maxim `docs/plans/deferred/sem_motor_binding.md:12`).
+  future-directions line (Maxim `docs/plans/deferred/tool_refinement_plan.md:278`). `AffordanceSchema` is
+  SHAPE-FROZEN, but its fields all have defaults, so a field appended with a default stays non-breaking and needs only
+  review; a required one is a major version (Maxim `src/maxim/embodiment/sem.py:107-116`). The author infers that a
+  composite tool would get its own NAc credit key and inherit none of its parts' learning, since NAc keys credit by
+  exact tool name (Maxim `docs/plans/deferred/sem_motor_binding.md:12` shows a renamed tool losing its learning).
 - **In Maxim, an agent acts on nearby things only through its own tools**, aimed at a target. `sense_tools` searches
   only the agent's own entities, and a scene entity "you cannot control" (Maxim `src/maxim/tools/discovery.py:328-345`).
 - **Maxim does not tie speech to the action record.** "Searched, nothing found" (terms: speech, hallucination,
-  provenance, `speech_param`).
+  provenance, `speech_param`). The nearest plan is the deferred "grayscale visibility in `tools_block`", meant to stop
+  a model taking an unavailable tool as invokable (Maxim `docs/plans/deferred/sense_tool_registry.md:142`).
 - **Overdrive plans one held item per body**: the actor table's `held_item` (`docs/design/tile_and_client.md:142`).
-  `kindle` takes its power from the held item, item entities and `carry`, `drop` and `place` come in Phase 4
-  (`docs/design/fire_model.md:237-238`), and `requires` names only the body's sensors (`fire_model.md:244`). No
+  `kindle` takes its power from the held item (`docs/design/fire_model.md:230-231`), item entities and `carry`, `drop`
+  and `place` come in Phase 4 (`fire_model.md:237-238`), and `requires` names only the body's sensors (`fire_model.md:244`). No
   multi-item inventory or action bar appears anywhere.
 - **`douse` is in action vocabulary v1** but has no wire message until a client caller exists
   (`tile_and_client.md:194-195,233-234`). A player douse would be that caller. The shipped core still has

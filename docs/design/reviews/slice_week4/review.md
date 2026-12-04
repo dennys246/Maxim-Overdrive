@@ -24,3 +24,31 @@ from the transcript without retyping. One substitution was made: a scratchpad pa
 written `<scratchpad>`, because the repository is public. No BLOCKER. SHOULD-FIX: Executor 2, Architecture 6, Wire
 integrity 3, Client and rendering 1, with overlaps (the third wall-clock test; the unbounded answer queue). Every
 status is `open` until a reviewer reads the folds.
+
+## The folds (author's account; the delta round sets each status)
+
+Owner's rulings before folding (2026-12-03): fold Wire S2 (over the earlier "leave it a finding"), fold the answer
+queue as one answer in flight, fix B47 now, file the owner-only ruling as O112. main moved and was merged first
+(`8576387`, Architecture N10).
+
+| Finding | What the fold did | Where |
+|---|---|---|
+| Executor S2, Architecture S3 (B47) | Server takes a clock and can start after the hello; every slice test runs at test pacing, held by `conftest.py::_no_real_pacing`; B47's record says the slice's part landed | `cb590b3`; B47 record |
+| Wire S2 | `client` joined and left records; metrics count only the player's ticks | `81b2d5d` |
+| Wire S1 | `RULES_VERSION` in the log header; a mismatch says why, worded per case | `0ec66be` |
+| Wire S3, Executor N3, Architecture N14 | One answer in flight; `said` counted beside the answers | `ab0da78` |
+| Executor S1, N6, N7, Architecture N15 | Tests of an answer's state, facts and log record; an answer is told the temperature now | `ab0da78` |
+| Client S1, N1, N3, N4; Wire N5; Architecture N11 | Steam from `heat.boiling_w`; tick from `welcome`; cues stop on disconnect; answers shown as answers; two comments corrected | `6e105cc` |
+| Architecture S1 | Row 5b separates the owner's idea from the note's unruled recommendations | `docs/roadmap.md` |
+| Architecture S2 | The verdict names the vendor change after session 2 | verdict |
+| Architecture S4, Executor N4 | Coverage measured again at `6e105cc` | verdict, row 10 |
+| Architecture S5 | Records written before the delta round: lesson 46, O112, B47's update; B58 to B60 released unused | records |
+| Architecture S6 | The four remaining findings are in row 5b, with its design session as owner and trigger | `docs/roadmap.md` |
+| Executor N5 | The three logs' SHA-256 in `session4.md` | notes |
+| Wire N4 | Plan §3.5 and §3.7 describe the answer, the join and leave records and the rules header | plan |
+| Architecture N7, N8, N9 | The research note's frozen-type cost, inference and nearest Maxim plan corrected | note |
+| Architecture N13 | The verdict names the commit its replays ran on | verdict |
+
+**NITs left, with their reviewer's trigger:** Client N2 and Architecture N12 (the echo shows before the server accepts
+a line; the 200-character limit is a copy of `MAX_SAY`): when the slice's wire moves into `simcore.protocol`, where
+`welcome` can carry the limit.

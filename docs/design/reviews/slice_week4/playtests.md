@@ -30,7 +30,8 @@ time); a playtest that overlaps one of its generations shares the GPU with the v
   at 2.51 s and fell back. The p95 bar passes and hides this: a session's first line, and any line after five quiet
   minutes, would be canned.
 - **B47 (open item 3): no trigger.** The vendor-line test took 2.92 s and the hello deadline 0.91 s, both under
-  3 s, no flake. The vendor test's margin is 0.08 s; its time is read again in each later run.
+  3 s, no flake. The vendor test's margin is 0.08 s; its time is read again in each later run. (2026-12-03: a third
+  such test was added in this branch; B47's slice part then landed, review round 1, `review.md`.)
 
 ## Open item 1: does `src` coverage lean on the slice's tests? (2026-11-24, `03c465b`, on the mini)
 
@@ -86,8 +87,8 @@ YAML change beside them (owner, 2026-11-24).
 
 **Players (owner, 2026-11-24):** "without a game objective I'm hesitant to show this to any users yet, I think
 they won't really be able to see the mechanics yet since they're a bit subtle". The owner plays the sessions until
-an objective exists. This departs from plan §7 (the owner and two people new to the design); the decision record
-waits for step 4 (O81). Its cost, for the verdict: question 3 of §7, reading the alley without being told, has no
+an objective exists. This departs from plan §7 (the owner and two people new to the design); it is O112, filed
+2026-12-03 after step 4. Its cost, for the verdict: question 3 of §7, reading the alley without being told, has no
 fresh player to answer it.
 
 **Overdrive (owner, 2026-11-24):** "oh forgot to use overdrive, I don't think I understood how to properly use it
