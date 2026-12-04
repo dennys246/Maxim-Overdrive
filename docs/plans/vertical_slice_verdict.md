@@ -83,7 +83,7 @@ entities, waits for step 5b's design (lesson 46; `action_bar_dive.md`).
 
 ## Step 10's open items
 
-1. **Coverage:** `src` branch coverage is 100.00% with `spikes/slice/tests` and 100.00% without them (3,636 statements and 784 branches, none missed, 2026-11-24). Deleting the slice leaves the floor where it is.
+1. **Coverage,** at `6e105cc`: `src` branch coverage is 100.00% with `spikes/slice/tests` and 100.00% without them (3,641 statements and 788 branches, none missed). Deleting the slice leaves the floor where it is.
 2. **`Voice.ready()` after `close()`:** untouched; no caller was added.
 3. **B47:** the slice's part landed (owner, 2026-12-03). The branch had added a third wall-clock test (2.96 s). The
    server can now start after the player's hello, and every slice server test runs under 0.15 s.
