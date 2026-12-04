@@ -1,0 +1,76 @@
+# Slice 2: the fire drill, as a spike (`phase1/slice2`)
+
+The second thin cut (`docs/plans/slice2.md`), started now beside step 6 as throwaway spike code (O115), with the
+door cut until K1 lands after step 5b. It asks one question by playing: does a shared threat with conflicting stakes
+make the player spend heat, and make an NPC and an AI worth dealing with? Follow [`rules.md`](rules.md).
+
+**More than one session.** Building and the playtests run over weeks, on the owner's time. If your session ends
+before the exit test passes, commit what you have on the branch and hand back; a fresh session from this brief
+continues on the same branch. The PR opens when the exit test passes.
+
+## First: fold the plan, and ask for the time-box
+
+`docs/plans/slice2.md` still reads "draft for review". The owner's rulings R1 to R9
+(`docs/design/reviews/slice2/rulings.md`, filed as O117) were never folded into it, although the rulings page says
+they were: S2-1 still says `src/` is untouched (R2 changed it), and there is no window (R5) and no pain point (R4).
+Your first commit folds them, within the plan's 2,500 words, and shows the owner the diff:
+- R2's door needs K1 in `src/`, which lands after 5b: the door is cut (the plan's §7 already allows it), and the
+  room's air loses heat through the fan alone;
+- R4: heat by default, pain above a pain point below the trip;
+- R5: a glass window drawn transparent, opaque to R2's ray, with a cut-away camera;
+- R1 and R3 as the rulings page says;
+- R9: §9's items now live in the roadmap (the premise section, Phase 5 and Phase 8), so §9 shrinks to pointers;
+- S2-6's time-box is proposed, not ruled. Ask the owner to set it, then write it down.
+
+## Scope
+
+`docs/plans/slice2.md`'s §3 to §8 as folded: the space, the room's node, the rack, `use`, the scripted AI with its
+voice, exposure, telemetry, the lane's tests (§5), three playtests and the verdict note
+(`docs/plans/slice2_verdict.md`, at most 1,000 words, the owner's words quoted). §6 leaves open whether slice 2
+extends `spikes/slice/` or copies it to `spikes/slice2/`; ask the owner with the fold. The recommendation is to
+copy: slice 1's verdict replays stay reproducible, and its replay golden in `main`'s gate stays untouched. A copy is
+wired into the gate by name: `pyproject.toml`'s `testpaths` and per-file ignores, `scripts/prepush.sh`'s ruff paths,
+`tests/test_determinism.py::SPIKE_HOST` for host modules that read the clock, and `tests/test_isolation.py`'s
+`ALLOWED_SPAWNS` if it starts a process.
+
+- **Playtests on the Mac mini,** in your own clone with its own venv and a Godot import, as step 5's brief did. Never
+  commit the mini's hostname or address. Keep every session log you cite outside the clone before deleting it
+  ([`rules.md`](rules.md), clean-up), as slice 1's are kept.
+- **One tuning change per play session,** recorded with its reason.
+- **Players:** R7 rules that the first fresh player plays slice 2, whose fire drill is the objective O112 waited
+  for. Ask the owner who the fresh players are before session 2; session 1 may be the owner's.
+- A line from the voice never becomes an act, for the AI as for the vendor (§3.5).
+
+**Not yours:** any `src/` change (K1 is its own step after 5b, `kinematics.md` §7.1); the Phase 3 asks the verdict
+names (they go to the upstream lane); the roadmap's §9 items (filed by the planning PR).
+
+## Files you may touch
+
+`spikes/slice2/` (new; or `spikes/slice/`, if the owner rules to extend it), the gate wiring above
+(`pyproject.toml`, `scripts/prepush.sh`, `tests/test_determinism.py`, `tests/test_isolation.py`, for the spike's
+entries only), `docs/plans/slice2.md`, `docs/plans/slice2_verdict.md` (new), `docs/roadmap.md` (the slice
+2 row only), `docs/design/reviews/slice2_build/`.
+
+## Review
+
+Executor, Architecture, Wire integrity, Client and rendering, and Determinism and replay (a session counts only if its
+replay MATCHES). One round, one delta, then stop ([`rules.md`](rules.md)).
+
+## Reserved ids
+
+O133 to O136, lesson numbers 58 and 59, B62 and B63 (O116).
+
+## Exit test
+
+```bash
+set -e
+V=docs/plans/slice2_verdict.md
+test -f $V && test "$(wc -w < $V)" -le 1000
+test "$(grep -c 'replay MATCHES the recorded end' $V)" -ge 3   # three trusted replays, each report quoted
+for h in H1 H2 H3 H4; do grep -qE "^[-*#| ]*\**$h[,:*]" $V || { echo "no item for $h"; exit 1; }; done   # each its own item
+git diff --quiet origin/main -- src
+.venv/bin/python scripts/lint_standards.py >/dev/null
+```
+
+Then `prepush: PASS <sha>` and all five CI jobs read. The verdict is the owner's: write down what the owner says,
+not your reading of it.

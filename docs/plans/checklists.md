@@ -188,13 +188,13 @@ fails.
 - **§11:** bars 1 to 7 as stated; bar 3 reverses within each cadence group and its planted order-sensitive pair turns
   it red (DA-S5, X-N2); bar 5's reference path is today's `heat.step` and damage callback, frozen as test fixtures
   (X-N5); bar 7 records 0.2 m and 0.1 m and gates 0.1 m (Perf S2).
-- **§12:** each break named in the commit; the first replay golden committed in 5a, regenerated in 6.0a.
+- **§12:** each break named in the commit; the first replay golden committed in 6c, after 6.0a (O114).
 - **§13:**
   - the SEM bridge keeps its `TEMPORARY(phase1/agents)` synchronous path through a submit-and-step port its test or
     host owns, one tick per `execute`; the marker's reason is rewritten to the interim rules (`sim_core.md` §13); its
     `ModulatorResult` stops carrying the destroyed volume and absorbed energy (X-S3, DA-S10, D-N-N3);
   - the `Applier(`/`region_parts` call sites (61 in `src/` and `tests/` at review) move to `Simulation`;
-  - `tests/test_ownership.py`'s writer scan names the new owners; the three `TEMPORARY(phase1/sim-clock)` window
+  - `tests/test_ownership.py`'s writer scan names the new owners; the two `TEMPORARY(phase1/sim-clock)` window
     markers and `heat.py`'s floor marker go, and the roadmap's Phase 1 list with them;
   - CLAUDE.md's "only `World.advance` moves time", the membrane's "handed an applier and a frame view", the
     verification rule's "until step 5a's fixed physics step" and the determinism rule's "Time comes from
@@ -206,7 +206,7 @@ fails.
   commands (D-N-S2); vocabulary v0 in 5a's logs (tile §3.2 amended; W-S2); the refusal codes produced today get their
   stage, reply and logging class beside tile §3.4's (from step 3b part (b)'s review, Wire N6).
 - **6.0a rides this line** (`fire_solid.md` §0, §5): the split material data, its loaders and versions, and the fuel
-  tables' registry entries, before the first golden is regenerated.
+  tables' registry entries, before the first golden is recorded.
 - **The SEM stimulus contract's 5a half** (`sem_stimuli.md` v5 §5, §7.1, §11.1): reserve lane chains (row lanes keyed
   `(name, derivation_version, producers)`, producers the closure over every law's declared reads and writes at any
   cadence, an events lane and a per-tick bound lane per NPC; A3-S5, W11, DP3-N2, S-F3, A3-N3), header slots (schema,
