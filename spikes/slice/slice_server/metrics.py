@@ -17,10 +17,10 @@ from __future__ import annotations
 import json
 import statistics
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-from slice_server import LOG_VERSION, alley, config
+from slice_server import LOG_VERSION, RULES_VERSION, alley, config
 from slice_server.intents import Intent, parse
 from slice_server.sim import ENGINE, Sim
 
@@ -116,7 +116,16 @@ def log_meta(dx_m: float, *, data: dict[str, object]) -> dict[str, object]:
     """The log's first record: its layout version, the grid, the engine's cadence and the data files (``config.raw``)
     it was played on, so a replay after a retune still runs the tuning the session had."""
     engine = {"tick_us": ENGINE.tick_us, "physics_every": ENGINE.physics_every}
-    return {"meta": {"log": LOG_VERSION, "dx_m": dx_m, "tick_s": ENGINE.tick_us / 1e6, "engine": engine, "data": data}}
+    return {
+        "meta": {
+            "log": LOG_VERSION,
+            "rules": RULES_VERSION,
+            "dx_m": dx_m,
+            "tick_s": ENGINE.tick_us / 1e6,
+            "engine": engine,
+            "data": data,
+        }
+    }
 
 
 def _check_meta(path: Path, records: list[dict[str, object]]) -> dict[str, object]:
@@ -143,6 +152,7 @@ class LogParts:
     crashed: bool
     lines: list[dict[str, object]]
     stats: list[dict[str, float]]
+    rules: str | None = None  # the rules the session was recorded under, if the log says (from 2026-12-03)
     joined: int | None = None  # the tick the player's hello came, if the log says (logs before 2026-12-03 don't)
     left: int | None = None  # the tick the player's client left, if it did before the end
 
@@ -166,7 +176,8 @@ def read_log(path: Path) -> LogParts:
     meta = _check_meta(path, records)
     try:
         cfg, dx_m = config.parse(meta.get("data")), float(meta["dx_m"])  # type: ignore[arg-type]
-        return _parts(cfg, dx_m, records[1:])
+        rules = meta.get("rules")
+        return replace(_parts(cfg, dx_m, records[1:]), rules=None if rules is None else str(rules))
     except (ValueError, KeyError, TypeError) as exc:  # LogRefused and the wire's refusals are ValueErrors too
         raise LogRefused(f"{path.name} can't be replayed: {type(exc).__name__}: {exc}") from exc
 
@@ -192,7 +203,7 @@ def _parts(cfg: config.SliceConfig, dx_m: float, records: list[dict[str, object]
         last = (int(crashed["tick"]) if crashed is not None else max(by_tick, default=-1)) + 1
     ticks = [by_tick.get(t, []) for t in range(last)]
     digest = None if end is None else str(end["digest"])
-    return LogParts(cfg, dx_m, ticks, digest, crashed is not None, lines, stats, joined, left)
+    return LogParts(cfg, dx_m, ticks, digest, crashed is not None, lines, stats, joined=joined, left=left)
 
 
 def _p95(values: list[float]) -> float | None:
@@ -243,6 +254,7 @@ def session_metrics(path: Path) -> dict[str, object]:
         "log": str(path),
         "replay_matches": parts.digest is not None and sim.digest() == parts.digest,
         "ended": "crashed" if parts.crashed else ("cleanly" if parts.digest is not None else "cut off"),
+        "rules": parts.rules,
         "play_minutes": minutes,
         "player_ticks": [counted.start, counted.stop],  # the ticks counted, of the log's
         "logged_ticks": len(parts.ticks),
@@ -253,6 +265,19 @@ def session_metrics(path: Path) -> dict[str, object]:
         "voice": line_numbers(parts.lines),
         "budget": stat_numbers(parts.stats),
     }
+
+
+def _why_not(m: dict[str, object]) -> str:
+    """Why a replay may not match, in words: other rules first, since a rule change is the usual cause."""
+    rules = m.get("rules")
+    if rules != RULES_VERSION:
+        recorded = "rules from before they were logged" if rules is None else str(rules)
+        return f"recorded under {recorded}, this code runs {RULES_VERSION}: replay it on the code it was recorded on"
+    return {
+        "crashed": "the session crashed",
+        "cut off": "the session was cut off, with no end record",
+        "cleanly": "the session ended cleanly on another digest",
+    }[str(m["ended"])]
 
 
 def _window(m: dict[str, object]) -> str:
@@ -270,7 +295,7 @@ def report(m: dict[str, object]) -> str:
     if not (isinstance(r, dict) and isinstance(v, dict) and isinstance(b, dict)):
         raise TypeError("report() takes what session_metrics() returns")
     trust = "replay MATCHES the recorded end" if m["replay_matches"] else (
-        f"WARNING: replay does NOT match (the session {m['ended']}); the replayed numbers describe some other run"
+        f"WARNING: replay does NOT match ({_why_not(m)}); the replayed numbers describe some other run"
     )  # fmt: skip
     out = [
         f"{m['log']}: {trust}",

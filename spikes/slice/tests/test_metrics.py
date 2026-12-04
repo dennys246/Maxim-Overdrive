@@ -1,11 +1,12 @@
 """The playtest numbers: replayed counts, log-read counts, and the trust check."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from conftest import FAST_S
-from slice_server import config
+from slice_server import RULES_VERSION, config
 from slice_server.__main__ import main, serve
 from slice_server.body import Command
 from slice_server.intents import Kindle, Move
@@ -244,3 +245,42 @@ def test_a_session_runs_on_the_data_it_logged(tmp_path: Path, monkeypatch: pytes
     serve(0.2, 0, llm=False, root=tmp_path, ticks=5, wall_tick_s=FAST_S, start_after_auth=False)
     (log,) = (tmp_path / "sessions").iterdir()
     assert session_metrics(log)["replay_matches"] is True
+
+
+# --- review round 1 (2026-12-03), Wire integrity S1: a mismatch didn't say whether the rules had changed ----------
+
+
+def _session_log(tmp_path: Path) -> Path:
+    serve(0.2, 0, llm=False, root=tmp_path, ticks=5, wall_tick_s=FAST_S, start_after_auth=False)
+    (log,) = (tmp_path / "sessions").iterdir()
+    return log
+
+
+def _rewrite(log: Path, index: int, change: Callable[[dict], None]) -> None:
+    lines = log.read_text().splitlines()
+    record = json.loads(lines[index])
+    change(record)
+    lines[index] = json.dumps(record)
+    log.write_text("\n".join(lines) + "\n")
+
+
+def test_a_log_names_the_rules_it_was_recorded_under(tmp_path: Path) -> None:
+    meta = json.loads(_session_log(tmp_path).read_text().splitlines()[0])["meta"]
+    assert meta["rules"] == RULES_VERSION
+
+
+def test_a_log_from_other_rules_says_so_when_its_replay_does_not_match(tmp_path: Path) -> None:
+    log = _session_log(tmp_path)
+    _rewrite(log, 0, lambda r: r["meta"].pop("rules"))  # a log from before the rules were logged
+    _rewrite(log, -1, lambda r: r["end"].update(digest="0" * 64))  # whose replay, on these rules, diverges
+    text = report(session_metrics(log))
+    assert "recorded under rules from before they were logged" in text
+    assert f"this code runs {RULES_VERSION}" in text
+
+
+def test_a_clean_mismatch_on_the_same_rules_is_worded_as_one(tmp_path: Path) -> None:
+    log = _session_log(tmp_path)
+    _rewrite(log, -1, lambda r: r["end"].update(digest="0" * 64))
+    text = report(session_metrics(log))
+    assert "the session ended cleanly on another digest" in text
+    assert "the session cleanly" not in text

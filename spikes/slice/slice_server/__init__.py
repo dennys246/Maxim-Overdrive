@@ -11,3 +11,9 @@ WIRE_VERSION = "slice-0"
 # and physics cadence, refused when they differ; a change to the engine's arithmetic shows as a replay that doesn't
 # match, which the committed log in tests/fixtures/ turns red in the gate.
 LOG_VERSION = "slice-log-2"
+# The slice's rules, bumped when a change to the simulation's rules makes an old log replay differently. The log's
+# header records them (from 2026-12-03; older logs don't), so a replay that doesn't match can say the rules changed
+# instead of looking like nondeterminism. 1: Overdrive on only while held and moving (to a147467). 2: on while held,
+# moving or not (0e0febb). A new key in the header and the client records are additions a reader ignores, not a new
+# layout, so LOG_VERSION stays.
+RULES_VERSION = "slice-rules-2"
