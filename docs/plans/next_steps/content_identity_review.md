@@ -15,7 +15,8 @@ has a step that builds it.
    the spec reader's closed keys; region identity on the wire; material ids not a creator namespace), and §7's open
    questions where §6 depends on them, with the lenses the note names.
 2. **For each item, a decision:** in v0 or not; if in, its one owner section (`boundaries.md` §6.3 for the header,
-   `tile_and_client.md` §3.3 for client messages, step 9's save for the spec store) and the step that builds it (6c,
+   `boundaries.md` §6.2 for a record field, `tile_and_client.md` §3.3 for client messages, step 9's save for the spec
+   store) and the step that builds it (6c,
    step 7, step 9, or a later one). `place` today keeps only a name and a mask and drops the spec (§6 item 1); say
    which step gives it a spec store, and whether 6b's `imagine` record carries the `SpecId`.
 3. **The header's part:** list the exact slots 6c's header carries for the initial spec store and provenance (§6 item
@@ -28,9 +29,9 @@ has a step that builds it.
 
 ## Files you may touch
 
-`docs/design/ip_and_licensing.md`, `docs/design/boundaries.md` §6.3 and `docs/design/tile_and_client.md` §3.3 (in
-place, only where a decision changes them), `docs/plans/next_steps/6c_intent_log.md` (the header slots, if the
-decisions add or remove any), `docs/plans/checklists.md` (a test per mechanism, in the step that builds it),
+`docs/design/ip_and_licensing.md`, `docs/design/boundaries.md` §6.2 and §6.3 and `docs/design/tile_and_client.md` §3.3 (in
+place, only where a decision changes them), `docs/plans/next_steps/6c_intent_log.md` (the header slots and
+any record field the decisions rule into v0), `docs/plans/checklists.md` (a test per mechanism, in the step that builds it),
 `docs/roadmap.md` (the Phase 1 bullet on this review, and this step's row), and `docs/design/reviews/content_identity/`.
 
 ## Review

@@ -4,7 +4,7 @@ Step 4 kept the converter `migrate-branch` needs under `TEMPORARY(phase1/records
 older than the migration remained (RL17; the roadmap's step 4 row). Both late branches merged on 2026-11-28 (#88
 `phase1/slice2-design`, #89 `phase1/regions-design`). The one unmerged branch older than the migration,
 `phase6/specgen-spike` (session -18's run checkout), will never merge (O115). So the trigger has fired. This step
-runs beside step 6 (O115) and touches no file step 6 touches. Follow [`rules.md`](rules.md).
+runs beside step 6 (O115); it shares only the roadmap's Phase 1 marker list with 6a and 6b, a merge overlap. Follow [`rules.md`](rules.md).
 
 **Your one job:** delete the converter and its tests, and leave `scripts/records.py` with the commands a branch
 still needs (`index`, `renumber`).
@@ -47,7 +47,7 @@ for f in records_hand.py records_hand.yaml records_migrate.py records_decisions.
          records_branch.py; do test ! -e "scripts/$f" || exit 1; done
 ! grep -rq 'TEMPORARY(phase1/records-build)' scripts tests src || exit 1   # `set -e` ignores a bare `!`
 ! grep -rq 'migrate-branch' scripts tests || exit 1
-.venv/bin/python scripts/records.py index && git diff --quiet -- docs
+.venv/bin/python scripts/records.py index && git diff --quiet -- docs   # on the committed tree
 .venv/bin/pytest -q tests/test_records.py tests/test_records_branches.py
 .venv/bin/python scripts/lint_standards.py >/dev/null
 ```

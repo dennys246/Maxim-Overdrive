@@ -70,6 +70,14 @@ the green drift run. Closing issues is outward-facing, so ask the owner first.
 (O78), not by reading the drift job, which O75's gates turn red then. A fresh session runs this brief's part 2 at
 1.3.5 and removes the gates that flipped. It waits while step 4 is open (O79).
 
+**For the 1.3.5 repeat** (the second planning session, 2026-12-04, from a peer session's run at Maxim `origin/main`
+`7f0e9de0`, unverified at the tag): OD-I1's gate may not flip cleanly. `CostTracker` now ignores the caller's time
+(D-WC5, #1769), and its `DeprecationWarning` turns into an error under the gate's warnings-as-errors, which strict
+xfail reports as a failure, not an XPASS. Read all five OD-I1 sites in the tagged release before deciding whether the
+gate's bar still means anything; a gate whose bar Maxim has made moot is removed with the owner's ruling, not kept.
+OD-I6 shows only through the installed package's dist-info, never an overlay. Moving `constraints/` makes stage 1b's
+scorer refuse its run (`spikes/specgen1b/provenance.py`), so tell the stage 1b session and the owner before pushing.
+
 ## Rules every step after `v0.1.0` follows
 
 You are one short session with one step. You start after the planning PR (`phase1/planning`) has merged, because

@@ -31,7 +31,9 @@ extends `spikes/slice/` or copies it to `spikes/slice2/`; ask the owner with the
 copy: slice 1's verdict replays stay reproducible, and its replay golden in `main`'s gate stays untouched. A copy is
 wired into the gate by name: `pyproject.toml`'s `testpaths` and per-file ignores, `scripts/prepush.sh`'s ruff paths,
 `tests/test_determinism.py::SPIKE_HOST` for host modules that read the clock, and `tests/test_isolation.py`'s
-`ALLOWED_SPAWNS` if it starts a process.
+`ALLOWED_SPAWNS` if it starts a process. A copied server joins `SPIKE_HOST`'s exempt modules, which is B47's
+trigger for the general scan, unless its tests never reach the wall clock: carry slice 1's
+`spikes/slice/tests/conftest.py::_no_real_pacing` guard into the copy, so B47 stays waiting.
 
 - **Playtests on the Mac mini,** in your own clone with its own venv and a Godot import, as step 5's brief did. Never
   commit the mini's hostname or address. Keep every session log you cite outside the clone before deleting it
@@ -48,8 +50,8 @@ names (they go to the upstream lane); the roadmap's §9 items (filed by the plan
 
 `spikes/slice2/` (new; or `spikes/slice/`, if the owner rules to extend it), the gate wiring above
 (`pyproject.toml`, `scripts/prepush.sh`, `tests/test_determinism.py`, `tests/test_isolation.py`, for the spike's
-entries only), `docs/plans/slice2.md`, `docs/plans/slice2_verdict.md` (new), `docs/roadmap.md` (the slice
-2 row only), `docs/design/reviews/slice2_build/`.
+entries only), `docs/plans/slice2.md`, `docs/plans/slice2_verdict.md` (new), `docs/roadmap.md` (row 10's slice 2 sentence and
+the next-steps table's slice 2 row only), `docs/design/reviews/slice2_build/`.
 
 ## Review
 

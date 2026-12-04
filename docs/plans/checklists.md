@@ -204,7 +204,7 @@ fails.
 - **§14:** the intent log's `Format` (version 0, held by others), its reader, gate-registry row and golden fixtures,
   including a `tick_digest` line (D-N-S5); `kind_rank` from `boundaries.md` §6.2, now ranking `ignite` and host
   commands (D-N-S2); vocabulary v0 in 5a's logs (tile §3.2 amended; W-S2); the refusal codes produced today get their
-  stage, reply and logging class beside tile §3.4's (from step 3b part (b)'s review, Wire N6).
+  stage, reply and logging class in `refusals.py` (O118; from step 3b part (b)'s review, Wire N6).
 - **6.0a rides this line** (`fire_solid.md` §0, §5): the split material data, its loaders and versions, and the fuel
   tables' registry entries, before the first golden is recorded.
 - **The SEM stimulus contract's 5a half** (`sem_stimuli.md` v5 §5, §7.1, §11.1): reserve lane chains (row lanes keyed

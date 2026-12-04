@@ -31,8 +31,8 @@ Record the ruling as one of your ids and write it into §6.3 in place.
    (`ignite`, `strike`, `douse`) and `imagine`.
 3. **The header** (`boundaries.md` §6.3, as the owner rules above): `SimConfig`, the law tuple with each law's version
    and cadence (a log recorded under the reversed tuple is refused: checklist §5), the digest scheme, each material
-   data file from 6.0a by logical name, version and digest plus one digest over the sorted recipe set, the slots the
-   content-identity review rules in, and `sem_stimuli.md` §5's slots.
+   data file from 6.0a by logical name, version and digest plus one digest over the sorted recipe set, the slots and any
+   record field the content-identity review rules into v0, and `sem_stimuli.md` §5's slots.
 4. **Identities** (checklist, "Deferred from PR 1's review"): `(actor_id, seq)` unique across ticks, a receipt id on
    each outcome, and a validated `TickBatch` built by the log reader.
 5. **The writer and replay reader in `simcore/host`** (`sim_core.md` §2: `Simulation` writes no log). The host logs
@@ -50,20 +50,21 @@ Record the ruling as one of your ids and write it into §6.3 in place.
    included. `tile_and_client.md` §3.4's table is replaced by a link to the artifact. The contracts registry has no
    form for a code-primary owner yet (the field registry, the precedent, isn't in `docs/design/contracts.md`), so
    settle how `refusal.codes` is registered with `scripts/lint_contracts.py`, and say so in the review.
-8. **The checklist's remaining PR 4b items**, as state. Correct `sim_core.md` §12's sentence that 6.0a regenerates
-   the golden (O114): it no longer does.
+8. **The checklist's remaining PR 4b items**, as state.
 
-**Not yours:** the SEM lane chains, the per-NPC lanes and the toy-row digest plants (checklist "Step 5a", the SEM
-5a half; O113 gives them their own step before `phase1/agents`); the save's file format (step 9).
+**Not yours:** the SEM 5a half, as checklist "Step 5a" lists it, apart from the header slots (O113 gives it its own
+step after you and before 5b's code); the save's file format (step 9). Your reviewers set the statuses of the SEM fold
+rows that are header slots you build (DP3-N3, DP-F-S3).
 
 ## Files you may touch
 
-`src/simcore/core/` (`intents.py`, `refusals.py`, `simulation.py`, `applier.py`), `src/simcore/host/` (a new log
+`src/simcore/core/` (`intents.py`, `refusals.py`, `simulation.py`, `applier.py`, `imagination.py` for a record field
+the content-identity review rules in), `src/simcore/host/` (a new log
 module), `src/simcore/adapters/loaders.py`, `scripts/lint_gates.py`, `scripts/lint_inputs.py`, `scripts/lint_contracts.py`, `pyproject.toml` (the
 import contract's ignore list), `tests/`, `tests/fixtures/formats/`, `docs/generated/` (the refusal artifact),
 `docs/design/contracts.md`, `docs/design/sim_core.md` §12 and §14,
 `docs/design/boundaries.md` §6.2 and §6.3, `docs/design/tile_and_client.md` §3.4 (in place), `CLAUDE.md`'s replay
-sentence (scoped to the world, `boundaries.md` §6.2), `docs/plans/checklists.md` ("Step 5a", and "Step 5b"'s
+sentence and its Layout line for the new module (scoped to the world, `boundaries.md` §6.2), `docs/plans/checklists.md` ("Step 5a", and "Step 5b"'s
 `invocation` item, as state),
 `docs/roadmap.md` (step 6c's row and the 5a row), and `docs/design/reviews/intent_log/`.
 
