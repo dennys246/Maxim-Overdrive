@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from simcore.core.applier import Applier, Outcome
 from simcore.core.checkpoint import Checkpoint, take
-from simcore.core.checks import whole_number
+from simcore.core.config import T3, SimConfig
 from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
 from simcore.core.intents import LogRecord
@@ -25,43 +25,13 @@ from simcore.core.law import Law
 from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
 from simcore.core.physics import DEFAULT_LAWS, Physics
-from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Scene
 from simcore.core.tick_digest import PER_TICK, Member, StateDigest
 from simcore.core.work import Work, WorkCounters
 from simcore.core.world import World
 
-
-def _positive(value: object, what: str) -> int:
-    n = whole_number(value, what)
-    if n < 1:
-        raise Refused(f"{what} must be at least 1, got {n}", code=RefusalCode.OUT_OF_RANGE)
-    return n
-
-
-@dataclass(frozen=True)
-class SimConfig:
-    """The truth constants (tile_and_client.md §6.1, T3; sim_core.md §3): a tick's length in world microseconds, how
-    many ticks one physics step covers, and `substep_refine`, the factor the fixed physics step multiplies its
-    stability count by (§8; 1 in shipped play, raised by tests to refine time on the shipped path). Integers, so
-    nothing stores time as a float."""
-
-    tick_us: int = 100_000
-    physics_every: int = 5
-    substep_refine: int = 1
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "tick_us", _positive(self.tick_us, "tick_us"))  # stored as a plain int
-        object.__setattr__(self, "physics_every", _positive(self.physics_every, "physics_every"))
-        object.__setattr__(self, "substep_refine", _positive(self.substep_refine, "substep_refine"))
-
-    @property
-    def physics_seconds(self) -> float:
-        """One physics step's length, derived for the laws' float arithmetic where it is needed, never stored."""
-        return self.physics_every * self.tick_us / 1_000_000
-
-
-T3 = SimConfig()
+# T3 and SimConfig live in simcore.core.config; callers have always taken them from here.
+__all__ = ["T3", "Clock", "SimConfig", "Simulation", "TickReport"]
 
 
 @dataclass(frozen=True)
@@ -97,16 +67,21 @@ class Simulation:
 
     def __init__(self, world: World, *, config: SimConfig, laws: Sequence[Law] = DEFAULT_LAWS) -> None:
         """A simulation of the authored ``world`` at tick 0, published as frame 0, as `from_scene` builds it. A state
-        from later in a run enters only through `restore`, at its own tick (sim_core.md §2)."""
+        from later in a run enters only through `restore`, at its own tick (sim_core.md §2), so cells that are not a new
+        world's (`MaterialGrid.authored`) are refused here."""
+        if not world.grid.authored:
+            raise ValueError("these cells are not a new world's: a state from later in a run enters through restore")
         exposure = SourceExposure(world.sources, tick=1)  # construction's sources stand from tick 1
-        self._adopt(world, config, laws, tick=1, exposure=exposure, frame=(0, 0))
+        frame0 = Frame(CellFrame.of(world.grid, 0, tick=0, time_us=0))
+        self._adopt(world, config, laws, tick=1, exposure=exposure, first=frame0)
 
     @classmethod
     def restore(cls, checkpoint: Checkpoint, *, laws: Sequence[Law] = DEFAULT_LAWS) -> Simulation:
         """The simulation of ``checkpoint`` at its own tick (sim_core.md §2): its first frame is the frame the run last
-        published, its sequence and tick, of this state (the quiet ticks since changed nothing), so an observer reads
-        what it read in the live run; its next `step` runs the tick the run would have. The state's member digests are
+        published, republished as it was, so an observer reads what it read in the live run; its next `step` runs the
+        tick the run would have. A checkpoint whose parts disagree is refused, and the state's member digests are
         recomputed and must equal the checkpoint's, or nothing is adopted."""
+        checkpoint.check()
         sim = cls.__new__(cls)
         cls._adopt(  # the class initialising its own new instance, as __init__ would
             sim,
@@ -115,7 +90,7 @@ class Simulation:
             laws,
             tick=checkpoint.tick,
             exposure=checkpoint.exposure(),
-            frame=(checkpoint.frame_sequence, checkpoint.frame_tick),
+            first=checkpoint.frame,
             members=checkpoint.members,
         )
         return sim
@@ -128,21 +103,19 @@ class Simulation:
         *,
         tick: int,
         exposure: SourceExposure,
-        frame: tuple[int, int],
+        first: Frame,
         members: tuple[Member, ...] | None = None,
     ) -> None:
-        """Become the one simulation of ``world``, whose next tick is ``tick``, publishing it as ``frame`` (its sequence
-        and tick: frame 0 for an authored world). The orchestrator is built over the
-        world's own grid, so the two can't disagree; every cache and member digest is built eagerly, at rest, counted
-        in no tick (§2, §9); and the cells are adopted once everything that can refuse has run, so a construction or
-        restore that raised leaves them free and no other simulation can own them."""
-        sequence, published = frame
+        """Become the one simulation of ``world``, whose next tick is ``tick``, with ``first`` as its latest frame
+        (frame 0 for an authored world). The orchestrator is built over the world's own grid, so the two can't
+        disagree; every cache and member digest is built eagerly, at rest, counted in no tick (§2, §9); and the cells
+        are adopted once everything that can refuse has run, so a construction or restore that raised leaves them free
+        and no other simulation can own them."""
         self._world, self._config, self._exposure = world, config, exposure
         self._physics = physics = Physics(world.grid, laws)
         self._applier = Applier(world)
         self._clock = Clock(tick)
-        first = CellFrame.of(world.grid, sequence, tick=published, time_us=published * config.tick_us)
-        self._feed = FrameFeed(Frame(first))
+        self._feed = FrameFeed(first)
         self._frames = FrameView(self._feed)
         self._digest = StateDigest()
         self._digest.update(world.grid, exposure, tick=tick - 1, outcomes=())  # the tick whose end the world is at
@@ -187,15 +160,19 @@ class Simulation:
         return self._frames
 
     def checkpoint(self) -> Checkpoint:
-        """The state at rest before the next tick (sim_core.md §2), for `restore`."""
+        """The state at rest before the next tick (sim_core.md §2), for `restore`. Its member digests are hashed from
+        this state, not reused from the last tick's end: cells may change between ticks (`imagination.place`'s window,
+        until 6b), and a publication that raised leaves its tick's changes without a frame. Hashing them here touches
+        none of this simulation's own digests or counters."""
+        fresh = StateDigest()
+        fresh.rest(self._world.grid, self._exposure)
         return take(
             self._world,
             self._exposure,
             tick=self._clock.tick,
             config=self._config,
-            frame_sequence=self._feed.latest.sequence,
-            frame_tick=self._feed.latest.tick,
-            members=self._state_members(),
+            frame=self._feed.latest,
+            members=fresh.members(),
         )
 
     def _state_members(self) -> tuple[Member, ...]:

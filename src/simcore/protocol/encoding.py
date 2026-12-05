@@ -39,16 +39,28 @@ def _temperature_c(frame: CellFrame, temperature: npt.NDArray[Any]) -> npt.NDArr
     return shown
 
 
-# The quantized channels a registry field may name (sim_core.md §6's snapshot column). A channel named for its own
-# field is that field as it is, copied.
+# The quantized channels and how each is drawn from its field.
 QUANTIZATIONS: Mapping[str, Quantize] = MappingProxyType(
     {"crack": _crack, "glow": _glow, "temperature_c": _temperature_c}
 )
 
+# Which snapshot channels each registry cell field draws, in order (O119: the protocol names channels; the registry
+# names fields). A channel named for its field is the field as it is, copied; a field with no entry is drawn that
+# way under its own name, so a field the registry gains reaches the snapshot without an edit here.
+CHANNELS: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {
+        "material": ("material",),
+        "original_material": (),
+        "integrity": ("crack",),
+        "temperature": ("glow", "temperature_c"),
+        "region_id": (),
+    }
+)
+
 
 def snapshot(frame: CellFrame) -> dict[str, object]:
-    """Quantized per-cell state for a renderer: the arrays a client uploads as 3-D textures, each registry field's
-    snapshot channels in registry order (sim_core.md §6).
+    """Quantized per-cell state for a renderer: the arrays a client uploads as 3-D textures, each registry cell field's
+    channels (``CHANNELS``) in registry order (sim_core.md §6).
 
     ``crack`` (1 - integrity) and ``glow`` are ready shader inputs, so the finest physical state shows up directly as
     cracks, scorching and glowing metal without the renderer knowing any physics.
@@ -56,6 +68,6 @@ def snapshot(frame: CellFrame) -> dict[str, object]:
     out: dict[str, object] = {"shape": frame.shape, "cell_size_m": frame.dx_m, "time_s": frame.time_s}
     for spec in registry.cell_fields():
         values = frame.fields[spec.name]
-        for channel in spec.snapshot:
+        for channel in CHANNELS.get(spec.name, (spec.name,)):
             out[channel] = values.copy() if channel == spec.name else QUANTIZATIONS[channel](frame, values)
     return out

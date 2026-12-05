@@ -73,9 +73,9 @@ the measured checks, advisory.
   orchestrator, which runs each law as itself and holds each law's caches), `work.py` (the work counters), `intents.py`
   (typed actions, stage-1 parsing and the log record), `frames.py` (published frames and the `Observation` protocol
   observers read), `world.py` (the cell state: the grid, heat sources and the world's window), `simulation.py`
-  (`Simulation`, the integer clock, `step` and its one window per tick, frame publication), `tick_digest.py` (the
-  per-tick `sha256/raw-1` digest every `TickReport` carries), `checkpoint.py` (a loaded state, which
-  `Simulation.restore` adopts at its own tick), `applier.py` (stage 2: the
+  (`Simulation`, the integer clock, `step` and its one window per tick, frame publication), `config.py` (`SimConfig`,
+  the truth constants), `tick_digest.py` (the per-tick `sha256/raw-1` digest every `TickReport` carries),
+  `checkpoint.py` (a loaded state, which `Simulation.restore` adopts at its own tick), `applier.py` (stage 2: the
   only code that applies an action, inside the step's window), `imagination.py` (imagined objects as validated specs
   that become cells)
 - `src/simcore/adapters/`: `loaders.py` (the file gates: material table, action limits, strict YAML, and `DataPath`,

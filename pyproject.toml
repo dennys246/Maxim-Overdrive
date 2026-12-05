@@ -172,7 +172,8 @@ name = "the SEM membrane reads frames and writes through its port only (boundari
 type = "forbidden"
 source_modules = ["simcore.adapters.sem"]
 forbidden_modules = [
-    "simcore.core.checkpoint", "simcore.core.converters", "simcore.core.damage", "simcore.core.deposit",
+    "simcore.core.checkpoint", "simcore.core.config", "simcore.core.converters", "simcore.core.damage",
+    "simcore.core.deposit",
     "simcore.core.digest",
     "simcore.core.exposure", "simcore.core.geometry", "simcore.core.text", "simcore.core.text_tables",
     "simcore.core.grid", "simcore.core.heat",

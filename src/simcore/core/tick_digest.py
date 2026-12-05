@@ -80,8 +80,9 @@ class Hashed:
 def array_member(name: str, values: npt.NDArray[np.generic]) -> Hashed:
     """An array member: its C-order little-endian bytes."""
     le = values.dtype.newbyteorder("<")
-    data = np.ascontiguousarray(values, dtype=le).tobytes()
-    return Hashed(Member(name, le.str, tuple(int(n) for n in values.shape), hashlib.sha256(data).digest()), len(data))
+    data = np.ascontiguousarray(values, dtype=le)  # hashed through its buffer: no copy when it is already in order
+    digest = hashlib.sha256(data).digest()
+    return Hashed(Member(name, le.str, tuple(int(n) for n in values.shape), digest), int(data.nbytes))
 
 
 def record_member(name: str, rows: Sequence[Row]) -> Hashed:
@@ -196,5 +197,5 @@ def _cell_member(grid: MaterialGrid, name: str) -> Hashed:
 
 def _regions(grid: MaterialGrid) -> Hashed:
     table = grid.regions
-    rows = [(name, table[name].id, footprint_digest(table[name].footprint)) for name in sorted(table)]
+    rows = [(n, table[n].id, int(table[n].solid), footprint_digest(table[n].footprint)) for n in sorted(table)]
     return record_member("regions", rows)

@@ -21,9 +21,9 @@ import pytest
 
 from maxim_overdrive import data
 from simcore.adapters.sem.bridge import region_parts
-from simcore.core import fields
+from simcore.core import fields, topology
 from simcore.core import grid as grid_module
-from simcore.core.grid import MaterialGrid
+from simcore.core.grid import MaterialGrid, Region
 from simcore.core.intents import Extinguish, Ignite, Strike
 from simcore.core.readonly import frozen
 from simcore.core.scene import Box, Scene, constructing
@@ -875,3 +875,39 @@ def test_a_world_out_of_region_ids_refuses_another_region(monkeypatch):
     with pytest.raises(ValueError, match="at most"), constructing(g):
         paint(g, corner, "steel", region="one-too-many", footprint=footprint)
     assert "one-too-many" not in g.regions
+
+
+def test_a_region_reads_only_a_read_only_region_id():
+    # Round 1 A1: inside a window, regions handed out the writable region_id, so a law could write it through
+    # region.ids, unversioned. A Region refuses a writable array, and the store builds them over its frozen view.
+    g = _world().grid
+    entry = next(iter(g.regions.values()))
+    with pytest.raises(ValueError, match="read-only region_id"):
+        Region(entry.id, entry.footprint, entry.solid, np.zeros(g.shape, np.uint16))
+    corner = np.zeros(g.shape, dtype=np.bool_)
+    corner[0, 0, 0] = True
+    with constructing(g):
+        paint(g, corner, "air")  # an edit of region_id inside the window: the table is rebuilt from the window's ids
+        ids = next(iter(g.regions.values())).ids
+        assert not ids.flags.writeable
+        with pytest.raises(ValueError, match="read-only"):
+            ids[0, 0, 0] = 9
+
+
+def test_a_region_named_inside_a_block_is_in_the_table_at_once():
+    # The region cache's key counts the table's rows: a name that takes no cell moves neither region_id's version nor,
+    # until the block ends, the topology version, and a read in the same block must still see it.
+    g = _world().grid
+    footprint = next(iter(g.regions.values())).footprint
+    with constructing(g), g.as_writer(topology._TOPOLOGY):
+        assert "void" not in g.regions
+        g.name_region("void", np.zeros(g.shape, dtype=np.bool_), footprint, solid=False)
+        assert "void" in g.regions
+
+
+def test_frames_share_their_regions_masks_while_region_id_stands():
+    # Round 1 P1: each read of `regions` built new Regions, so every frame kept a private copy of every mask it read.
+    g = _world().grid
+    first = g.regions
+    assert g.regions is first
+    assert next(iter(g.regions.values())).cells is next(iter(first.values())).cells

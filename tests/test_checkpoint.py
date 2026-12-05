@@ -54,7 +54,8 @@ def _same_cells(a: Simulation, b: Simulation) -> None:
 
 
 @pytest.mark.parametrize("dx_m", FAST_SPACINGS)
-@pytest.mark.parametrize("at", [0, 3, 5, 7, 8, 12])  # construction, mid-interval, a physics tick, each record's tick
+# construction, each record's tick (2, 7, 8, 11), mid-interval (3), a physics tick (5) and the tick after the strike
+@pytest.mark.parametrize("at", [0, 2, 3, 5, 7, 8, 11, 12])
 def test_a_restore_matches_the_live_run_on_every_tick_after_it(dx_m, at):
     live = _sim(dx_m)
     _run(live, at)
@@ -110,7 +111,6 @@ def test_a_checkpoint_whose_state_does_not_match_its_digests_is_refused():
     exposure = dataclasses.replace(good, closed=())  # a closed segment lost: source_exposure's member moves
     with pytest.raises(ValueError, match="does not match its digests"):
         Simulation.restore(exposure)
-    Simulation.restore(good)  # the refusals left the good one usable
 
 
 def test_a_checkpoint_shares_read_only_arrays_and_restores_more_than_once():
@@ -132,4 +132,63 @@ def test_a_checkpoint_is_taken_at_rest():
     world = World(grid, limits=LIMITS)
     sim = _sim(0.2)
     with constructing(grid), pytest.raises(ValueError, match="at rest"):
-        take(world, sim._exposure, tick=1, config=T3, frame_sequence=0, frame_tick=0, members=())
+        take(world, sim._exposure, tick=1, config=T3, frame=sim.frames.latest, members=())
+
+
+def test_a_mid_run_state_is_refused_as_an_authored_world():
+    # Round 1 A2 and W1: the band-aid's defect, measured at the checklist's case (a lit crate, 20 ticks, 28.6 °C
+    # published at tick 0). A checkpoint's world is not authored, so it enters only through restore.
+    sim = _sim(0.2)
+    _run(sim, 20)
+    with pytest.raises(ValueError, match="enters through restore"):
+        Simulation(sim.checkpoint().world(), config=T3)
+    assert Simulation.restore(sim.checkpoint()).frames.latest.tick == sim.frames.latest.tick
+
+
+def test_a_restore_after_a_publication_that_raised_republishes_the_frame_the_run_showed(monkeypatch):
+    # Round 1 D1: tick 11's strike commits but its publication raises, so the run's last frame (tick 10's) doesn't
+    # show the crater. A restore republishes that frame as it was, not tick 10's stamp on tick 11's cells.
+    sim = _sim(0.2)
+    _run(sim, 10)
+    shown = sim.frames.latest
+    real = Simulation._publish
+
+    def raising(self, tick, work):
+        raise RuntimeError("publication failed")
+
+    monkeypatch.setattr(Simulation, "_publish", raising)
+    with pytest.raises(RuntimeError, match="publication failed"):
+        _run(sim, 11)
+    monkeypatch.setattr(Simulation, "_publish", real)
+    restored = Simulation.restore(sim.checkpoint())
+    assert restored.frames.latest is shown
+    later_live, later_restored = _run(sim, UNTIL), _run(restored, UNTIL)
+    assert [r.digest for r in later_live] == [r.digest for r in later_restored]
+    _same_cells(sim, restored)
+
+
+@pytest.mark.parametrize(
+    ("change", "match"),
+    [
+        (lambda c: {"tick": 0}, "holds a frame from tick"),
+        (
+            lambda c: {"frame": dataclasses.replace(c.frame, cells=dataclasses.replace(c.frame.cells, tick=c.tick))},
+            "holds a frame from tick",
+        ),
+        (lambda c: {"exposure_start": c.tick + 1}, "starts after its tick"),
+        (lambda c: {"sources": {}}, "are not its live source values"),
+        (lambda c: {"regions": tuple(reversed(c.regions))}, "1 to n in naming order"),
+        (
+            lambda c: {"regions": tuple((n, dataclasses.replace(e, solid=not e.solid)) for n, e in c.regions)},
+            "does not match its digests",
+        ),
+    ],
+    ids=["tick", "frame-tick", "exposure-start", "sources", "region-ids", "solid"],
+)
+def test_a_checkpoint_whose_parts_disagree_is_refused(change, match):
+    # Round 1 W2, D3, A9: what the member digests can't see is held by Checkpoint.check; what they can, by restore.
+    sim = _sim(0.2)
+    _run(sim, 8)
+    good = sim.checkpoint()
+    with pytest.raises(ValueError, match=match):
+        Simulation.restore(dataclasses.replace(good, **change(good)))

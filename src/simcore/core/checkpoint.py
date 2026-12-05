@@ -2,9 +2,10 @@
 
 A `Checkpoint` is a frozen value holding everything the per-tick digest (§9) and the caches (§7) read at rest between
 ticks: the cells, the region table and topology version, the sources, `source_exposure`, the tick and the state
-members' digests. It has no file format; step 9's save serializes it (O113). `Simulation.checkpoint` takes one and
-`Simulation.restore` adopts one at its own tick. The cells' arrays are read-only, so a checkpoint shares them with the
-world it was taken from and copies nothing; the next window copies them, as it copies any owner.
+members' digests, and the frame the run last published. It has no file format; step 9's save serializes it (O113).
+`Simulation.checkpoint` takes one and `Simulation.restore` adopts one at its own tick. The cells' arrays are read-only,
+so a checkpoint shares them with the world it was taken from rather than copying them; the next window copies them, as
+it copies any owner.
 """
 
 from __future__ import annotations
@@ -12,27 +13,25 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
 
 from simcore.core import fields as registry
+from simcore.core.config import SimConfig
 from simcore.core.exposure import Share, Source, SourceExposure
+from simcore.core.frames import Frame
 from simcore.core.grid import MaterialGrid, RegionEntry
 from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
-from simcore.core.tick_digest import PER_TICK, Member
+from simcore.core.tick_digest import Member
 from simcore.core.world import HeatSource, World
-
-if TYPE_CHECKING:
-    from simcore.core.simulation import SimConfig
 
 
 @dataclass(frozen=True)
 class Checkpoint:
     """A simulation's state at rest after tick ``tick - 1``: what `Simulation.restore` needs to run tick ``tick`` and
-    every tick after it as the live run does (sim_core.md §2), with the same digests and work counters."""
+    every tick after it as the live run does (sim_core.md §2), with the same digests, work counters and frames."""
 
     tick: int  # the tick the restored simulation runs next
     config: SimConfig
@@ -47,12 +46,25 @@ class Checkpoint:
     exposure_start: int  # the current physics step's first tick
     live: tuple[tuple[str, Source, int], ...]  # each live source value and the tick it took effect
     closed: tuple[Share, ...]  # source_exposure's closed segments, by key and then tick
-    frame_sequence: int  # the latest published frame's sequence
-    frame_tick: int  # and the tick it was published at; no tick after it changed anything (a quiet tick writes nothing)
-    members: tuple[Member, ...]  # the state members' digests (§9), in member order
+    frame: Frame  # the frame the run last published: immutable, republished as the restored run's first
+    members: tuple[Member, ...]  # the state members' digests (§9), in member order, taken from this state
+
+    def check(self) -> None:
+        """Refuse a checkpoint whose parts disagree with each other where the member digests can't see it (the
+        digests then hold the state itself, `Simulation.restore`): a ValueError, before anything is built."""
+        last = self.tick - 1
+        if self.tick < 1 or not 0 <= self.frame.tick <= last:
+            raise ValueError(f"a checkpoint for tick {self.tick} holds a frame from tick {self.frame.tick}")
+        if not 1 <= self.exposure_start <= self.tick or any(since > self.tick for _, _, since in self.live):
+            raise ValueError("a checkpoint's source_exposure starts after its tick")
+        if {key: value for key, value, _ in self.live} != dict(self.sources):
+            raise ValueError("a checkpoint's sources are not its live source values")
+        if [entry.id for _, entry in self.regions] != list(range(1, len(self.regions) + 1)):
+            raise ValueError("a checkpoint's region ids are not 1 to n in naming order")
 
     def world(self) -> World:
-        """A new world over a new grid holding this state's cells, regions and sources."""
+        """A new world over a new grid holding this state's cells, regions and sources. Not authored: it starts a
+        simulation only through `Simulation.restore`."""
         grid = MaterialGrid(
             self.dx_m,
             self.shape,
@@ -73,12 +85,11 @@ def take(
     *,
     tick: int,
     config: SimConfig,
-    frame_sequence: int,
-    frame_tick: int,
+    frame: Frame,
     members: tuple[Member, ...],
 ) -> Checkpoint:
-    """The checkpoint of ``world`` and ``exposure`` at rest before ``tick``; ``members`` are the digest's members, of
-    which it keeps the state's (§9: the tick's records and pilots don't outlive their tick)."""
+    """The checkpoint of ``world`` and ``exposure`` at rest before ``tick``, with ``frame``, the last one published,
+    and ``members``, the state members' digests of exactly this state (§9)."""
     grid = world.grid
     if grid.is_writing:
         raise ValueError("a checkpoint is taken at rest, never while the write window is open")
@@ -97,7 +108,6 @@ def take(
         exposure_start=exposure.start,
         live=exposure.live(),
         closed=exposure.closed,
-        frame_sequence=frame_sequence,
-        frame_tick=frame_tick,
-        members=tuple(m for m in members if m.name not in PER_TICK),
+        frame=frame,
+        members=members,
     )

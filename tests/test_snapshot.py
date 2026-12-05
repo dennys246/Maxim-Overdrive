@@ -8,9 +8,10 @@ import numpy as np
 import pytest
 
 from maxim_overdrive import data
+from simcore.core import fields
 from simcore.core.readonly import frozen
 from simcore.core.scene import Box, Scene
-from simcore.protocol.encoding import GLOW_FULL_C, GLOW_START_C, snapshot
+from simcore.protocol.encoding import CHANNELS, GLOW_FULL_C, GLOW_START_C, QUANTIZATIONS, snapshot
 from tests._sim import make, physics_steps
 
 LIMITS = data.action_limits()
@@ -103,3 +104,13 @@ def test_snapshot_arrays_do_not_alias_the_frame(dx_m, materials):
     s = snapshot(g)
     np.asarray(s["material"])[:] = 99
     assert (g.material != 99).all()
+
+
+def test_the_snapshots_channels_are_the_v0_display_set_in_order_and_name_only_registry_fields(materials):
+    # Round 1 W6: no test pinned the keys or their order after the snapshot came to read the registry. O119: the
+    # protocol names channels (encoding.CHANNELS) and the registry names fields; a stale entry would name neither.
+    frame = _grid(0.2, materials)
+    assert list(snapshot(frame)) == ["shape", "cell_size_m", "time_s", "material", "crack", "glow", "temperature_c"]
+    assert set(CHANNELS) <= {f.name for f in fields.cell_fields()}
+    for field_name, channels in CHANNELS.items():
+        assert all(c == field_name or c in QUANTIZATIONS for c in channels), field_name

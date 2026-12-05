@@ -14,7 +14,10 @@ import numpy as np
 import pytest
 
 from simcore.core import fields
+from simcore.core.exposure import SourceExposure
 from simcore.core.fields import CONSTRUCTION, LOADER, FieldSpec
+from simcore.core.grid import MaterialGrid, RegionEntry
+from simcore.core.imagination import Budget, place
 from simcore.core.intents import Ignite, Strike
 from simcore.core.refusals import RefusalCode
 from simcore.core.simulation import T3, Simulation
@@ -23,6 +26,7 @@ from simcore.core.tick_digest import (
     SCHEME,
     Member,
     MemberDigests,
+    StateDigest,
     array_member,
     combine,
     record_member,
@@ -92,8 +96,9 @@ def test_refusal_numbers_follow_the_append_only_enum_from_one():
 # -- golden bytes for one tick -----------------------------------------------------------------------------------------
 
 # The determinism scene at 0.2 m, its crate lit at tick 1 (not a physics tick, so every value is construction's or the
-# record's: no float the laws compute). Recorded once at step 6a; a change is a digest break (sim_core.md §12).
-GOLDEN_TICK_1 = "d28af8771a72f9eecaf20c2923c50222ed735e9abc5b54e09662787c84ebf206"
+# record's: no float the laws compute). Recorded at step 6a (re-recorded in its round-1 fold, when member 4 gained each
+# region's solid flag); a change is a digest break (sim_core.md §12).
+GOLDEN_TICK_1 = "cf7de9ef5f95b01592c7ea552e110dad51864841eeef58ec958f934c9cb89702"
 
 
 def test_the_digest_of_one_tick_is_its_golden_bytes():
@@ -109,7 +114,7 @@ def test_a_zero_power_source_alone_moves_the_digest():
     lit, unlit = _sim(), _sim()
     a = lit.step([record(Ignite(power_w=0.0, radius_m=0.3), "crate", tick=1)])
     b = unlit.step(())
-    assert a.digest != b.digest
+    assert a.digest != b.digest  # holds through the records member alone (one run has a record); the guard is next
     assert _members(lit)["sources"] != _members(unlit)["sources"]  # the source itself, not only its record
 
 
@@ -156,7 +161,7 @@ def test_an_unchanged_member_reuses_its_digest_and_a_written_one_is_rehashed():
 
 def test_a_planted_field_appears_in_storage_the_frame_the_snapshot_and_the_digest(monkeypatch):
     plain = _sim().step(()).digest  # before the plant: this world has no smoke
-    smoke = FieldSpec("smoke", "float32", "1", "cells", True, True, (CONSTRUCTION, LOADER), 0.25, ("smoke",))
+    smoke = FieldSpec("smoke", "float32", "1", "cells", True, True, (CONSTRUCTION, LOADER), 0.25)
     planted = (*fields.FIELDS[:-1], smoke, fields.FIELDS[-1])  # a cell field, before the region table
     monkeypatch.setattr(fields, "FIELDS", planted)
     sim = _sim()
@@ -165,7 +170,7 @@ def test_a_planted_field_appears_in_storage_the_frame_the_snapshot_and_the_diges
     assert (grid.field("smoke") == 0.25).all()
     frame = sim.frames.latest.cells
     assert list(frame.fields) == [f.name for f in fields.cell_fields()]
-    assert np.array_equal(snapshot(frame)["smoke"], grid.field("smoke"))  # type: ignore[arg-type]
+    assert np.array_equal(snapshot(frame)["smoke"], grid.field("smoke"))  # type: ignore[arg-type]  # drawn raw by name
     assert "smoke" in _members(sim)
     assert sim.step(()).digest != plain
 
@@ -181,3 +186,40 @@ def test_a_frame_holds_the_registrys_cell_fields_in_order():
     shuffled = dict(reversed(list(cells.fields.items())))
     with pytest.raises(ValueError, match="in order"):
         dataclasses.replace(cells, fields=shuffled)
+
+
+# -- the regions member (§9 member 4) ----------------------------------------------------------------------------------
+
+
+def test_a_region_named_between_ticks_moves_the_regions_member_and_still_restores():
+    # Round 1 E2: member 4's key had no test that failed when it broke. `place` names a region between ticks (its
+    # window until 6b); the checkpoint hashes that state, so its member 4 moves and a restore accepts it.
+    sim = _sim()
+    sim.step(())
+    before = _members(sim)["regions"]
+    crate = {"name": "box", "primitives": [{"min_m": [0, 0, 0], "max_m": [0.4, 0.4, 0.4], "material": "wood"}]}
+    place(world_of(sim).grid, crate, (2.4, 2.4, 0.0), Budget(max_extent_m=1.0, max_mass_kg=1000.0))
+    checkpoint = sim.checkpoint()
+    fresh = {m.name: m for m in checkpoint.members}["regions"]
+    assert fresh != before
+    Simulation.restore(checkpoint)
+    sim.step(())  # the live run's own member 4 must follow too: its key is the topology version, which place moved
+    assert {m.name: m for m in sim._digest.members()}["regions"] == fresh
+
+
+def test_a_regions_solidity_is_in_its_member():
+    # Round 1 W2: a region's solid flag decides whether a strike is refused, so the digest must see it.
+    sim = _sim()
+    grid = world_of(sim).grid
+    flipped = {n: RegionEntry(r.id, r.footprint, not r.solid) for n, r in grid.regions.items()}
+    twin = MaterialGrid(
+        grid.dx, grid.shape, grid.materials, channels={f.name: grid.field(f.name) for f in fields.cell_fields()},
+        regions=flipped,
+    )  # fmt: skip
+    assert _regions_member(twin) != _regions_member(grid)
+
+
+def _regions_member(grid: MaterialGrid) -> Member:
+    held = StateDigest()
+    held.rest(grid, SourceExposure({}, tick=1))
+    return {m.name: m for m in held.members()}["regions"]

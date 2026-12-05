@@ -5,9 +5,9 @@ a declared writer holding its token (`simcore.core.writers`). Each input names i
 `render()` is the committed artifact `docs/generated/fields.md`, compared byte for byte by `tests/test_fields.py`.
 
 Every reader takes its fields from here (§6): the cell store makes one array per cell field, a published frame carries
-each, the snapshot draws each field's channels (`simcore.protocol.encoding`) and the per-tick digest hashes each
-digested one (`simcore.core.tick_digest`), so a field added here appears in all four. The body and keyed fuel tables
-(5b, 6.0a) and the save's column (step 9) join as their steps land.
+each, the snapshot draws each field's channels (`simcore.protocol.encoding`, which owns the channels' names, O119) and
+the per-tick digest hashes each digested one (`simcore.core.tick_digest`), so a field added here appears in all four.
+The body and keyed fuel tables (5b, 6.0a) and the save's column (step 9) join as their steps land.
 """
 
 from __future__ import annotations
@@ -34,9 +34,8 @@ APPENDERS = (APPLIER, SIMULATION)
 @dataclass(frozen=True)
 class FieldSpec:
     """One field: its storage, what it means, and who writes it, in order (laws, then Topology, construction and the
-    save's loader). ``default`` fills a cell field an older save lacks, and is a new grid's value unless construction
-    paints another. ``snapshot`` names the field's snapshot channels in order (a channel named for its field is the
-    field itself; the others are `simcore.protocol.encoding`'s quantizations), or none."""
+    save's loader). ``default`` fills a cell field an older save lacks, and is a new grid's value (temperature's is the
+    scene's ambient, which construction sets)."""
 
     name: str
     dtype: str
@@ -46,7 +45,6 @@ class FieldSpec:
     digested: bool
     writers: tuple[str, ...]
     default: float = 0.0
-    snapshot: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -61,7 +59,7 @@ class InputSpec:
 _BUILT = (CONSTRUCTION, LOADER)
 
 FIELDS = (
-    FieldSpec("material", "uint8", "material id", "cells", True, True, (TOPOLOGY, *_BUILT), snapshot=("material",)),
+    FieldSpec("material", "uint8", "material id", "cells", True, True, (TOPOLOGY, *_BUILT)),
     FieldSpec("original_material", "uint8", "material id", "cells", True, True, (TOPOLOGY, *_BUILT)),
     FieldSpec(
         "integrity",
@@ -71,11 +69,8 @@ FIELDS = (
         True,
         True,
         ("damage.loads", "damage.thermal", TOPOLOGY, *_BUILT),
-        snapshot=("crack",),
     ),
-    FieldSpec(
-        "temperature", "float64", "degC", "cells", True, True, ("heat", *_BUILT), 20.0, ("glow", "temperature_c")
-    ),
+    FieldSpec("temperature", "float64", "degC", "cells", True, True, ("heat", *_BUILT), 20.0),
     # sim_core.md §7: each cell's one owner, 0 for none. Topology paints and names, so it is its only runtime writer.
     FieldSpec("region_id", "uint16", "region id", "cells", True, True, (TOPOLOGY, *_BUILT)),
     FieldSpec("regions", "region table", "-", "table", True, True, (TOPOLOGY, *_BUILT)),
@@ -110,15 +105,14 @@ def render() -> str:
         "Generated from `src/simcore/core/fields.py` by `simcore.core.fields.render()`; `tests/test_fields.py`",
         "compares it byte for byte. Edit the code, never this file. The contract is `docs/design/sim_core.md` §6.",
         "",
-        "| Field | dtype | units | container | saved | digested | default | snapshot channels | writers, in order |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Field | dtype | units | container | saved | digested | default | writers, in order |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for f in FIELDS:
         default = f"{f.default:g}" if f.container == "cells" else "-"
-        channels = ", ".join(f"`{c}`" for c in f.snapshot) or "-"
         lines.append(
             f"| `{f.name}` | {f.dtype} | {f.units} | {f.container} | {'yes' if f.saved else 'no'} | "
-            f"{'yes' if f.digested else 'no'} | {default} | {channels} | {', '.join(f.writers)} |"
+            f"{'yes' if f.digested else 'no'} | {default} | {', '.join(f.writers)} |"
         )
     lines += ["", "| Input | appended by | resolved by |", "|---|---|---|"]
     lines += [f"| `{i.name}` | {i.appender} | {i.resolver} |" for i in INPUTS]

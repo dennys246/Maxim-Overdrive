@@ -37,9 +37,9 @@ short list of named steps (§3).
   in `engine.host` (`boundaries.md` §2.2, layer 8). The host logs what `TickReport` carries; `Simulation` writes no
   log.
 - **Constructors:** `from_scene` builds the world through the topology owner; `Simulation(world)` adopts an authored
-  world at tick 0, publishing frame 0; `restore(checkpoint)` adopts a checkpoint (§9) at its own tick, its first frame
-  the run's last (sequence and tick), and refuses a state its member digests don't match. Cells have one simulation;
-  each constructor builds every cache and member digest eagerly.
+  world (`MaterialGrid.empty`'s) at tick 0, publishing frame 0; `restore(checkpoint)` adopts a checkpoint (§9) at its
+  own tick, republishing the run's last frame, refusing one whose parts or digests disagree. Cells have one
+  simulation; each constructor builds every cache and member digest eagerly.
 - **One owner of time,** `Simulation` (`boundaries.md` §7.3).
 - **Where the new types live** (`boundaries.md` §2.2's layers): `FieldSpec`, `Topology` and its request type with
   the cells, since laws (a layer above) emit requests; `Load` and `Changes` (with load effects) with
@@ -162,7 +162,7 @@ Simulation.frames -> FrameView                                   # the latest pu
   - container (cells, zone, pool, body, or a keyed table: fire's object, segment and coupling tables, `fire_model.md`
     §10, join here in 6.0a), grid and phase;
   - saved or derived, the default for older saves, and `required`;
-  - its snapshot channel and quantization, or none;
+  - no snapshot channel: `simcore.protocol.encoding` names those (O119);
   - whether it is digested, and whether it is perceivable (`sem_stimuli.md` §7.4, default false);
   - its conservation law and ledger, or none;
   - its writers, ordered: laws in cadence and tuple order, `Topology`, construction (and the save's loader), or an
@@ -220,22 +220,23 @@ Simulation.frames -> FrameView                                   # the latest pu
 - **A member's bytes:** an array's C-order little-endian bytes. A record member (`dtype.str` `"rec"`, shape its row
   count) writes each row in order, strings and integers as above and reals as f64 little-endian.
 - **Members, in order:**
-  1. each digested registry field, in registry order;
+  1. each digested cell field, in registry order;
   2. `sources`, sorted by key: key, point, radius, power and the tick the value took effect;
   3. `source_exposure`'s closed segments, sorted by key and then tick: key, value and ticks;
-  4. regions, sorted by name: name, id and the footprint's c14n-1 digest (bounds and centroid in metres);
+  4. regions, sorted by name: name, id, solid (0 or 1) and the footprint's c14n-1 digest text;
   5. the tick's records in key order: index, refusal number (`refusals.py`'s enum order from 1; 0 none), effect
      count, and each effect's destroyed cells, volume and absorbed energy;
   6. pilots (`torch_pilot.md` §2).
 - **Not members:** `WorkCounters` (bar 6 checks them apart), loads (they never outlive their record) and
   `sem_stimuli.md` §5's per-lane digests, which are their own.
 - **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest, as the caches are.
-  A member is rehashed only when its key moves (a cell field's `field_version`, the topology version, a source
-  member's rows; records every tick), so a replay hashes the live run's bytes.
-- **A checkpoint** holds members 1–4's state and digests, the tick and the last frame's sequence and tick, in
-  memory; step 9's save serializes it (O113).
-- **Cost on the T3 tile** (step 6a): 1.6 ms for the five cell fields at 0.1 m (12.7 ms at 0.05 m) on a tick that
-  writes them all; 6.4 µs to combine. `boundaries.md` §6.2's derived-value check reads this digest.
+  A member is rehashed only when its key moves (a field's `field_version`, the regions' included; a source member's
+  rows; records every tick), so a replay hashes the live run's bytes.
+- **A checkpoint** holds members 1–4's state and digests, hashed when taken, the tick and the last published frame,
+  in memory; step 9's save serializes it (O113).
+- **Cost on the T3 tile** (step 6a): the five cell fields hash in 1.6 ms at 0.1 m (12.7 ms at 0.05 m); a tick rehashes
+  only what it wrote, adding 30–40% to a physics or strike tick. Combining takes 6–10 µs. `boundaries.md` §6.2's
+  derived-value check reads this digest.
 
 ## 10. The work counters
 
