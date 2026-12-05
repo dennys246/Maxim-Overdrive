@@ -152,7 +152,7 @@ class Sim:
         heat_debt.step(
             self.heat,
             self.config.heat,
-            overdrive=command.overdrive and command.effort > 0,
+            overdrive=command.overdrive,  # on while held, moving or not (owner, 2026-11-24)
             air_c=air_mean_c(self.frame, self._chest(), self.config.heat.sense_radius_m),
             radiant_w_m2=self.fire.flux_at(self._chest()),
             in_puddle=alley.in_puddle(self.body.x, self.body.y),
@@ -241,8 +241,9 @@ class Sim:
         return player.x, player.y
 
     def overdrive_on(self) -> bool:
-        """Whether Overdrive is actually on this tick: held, moving, and not tripped."""
-        return self._effective(self.command).overdrive and self.command.effort > 0
+        """Whether Overdrive is actually on this tick: held and not tripped. Moving isn't needed: every embodiment
+        component is to be modifiable by it, not only movement (owner, 2026-11-24)."""
+        return self._effective(self.command).overdrive
 
     def chest(self) -> Point:
         return self._chest()

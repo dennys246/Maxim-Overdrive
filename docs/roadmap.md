@@ -5,6 +5,13 @@ Each has an exit test, so it is clear when a phase is done. Phases 2 and 3 can r
 
 Status key: **done**, **next**, **later**.
 
+## The game's premise and objective (owner, 2026-11-24; O117, R9)
+
+The novel ends with the creation of an AI; the game begins there. The player is a scientist with body modifications.
+The AI reaches out through motherboards and the SEM components wired to them; slow or guarded networks cost it time,
+and every push risks exposure. Objectives are missions that touch the world's entropy and the NPCs' homeostasis.
+Slice 2 is its first test (`docs/plans/slice2.md` §9.1).
+
 ## Phase 0: Foundations (done)
 
 The world server v0: material cells authored in metres, heat conduction, damage, a turn loop, the SEM bridge for
@@ -30,7 +37,7 @@ environment regions, imagination specs, and render snapshots (`docs/architecture
 - Review the content-identity proposal (`docs/design/ip_and_licensing.md` §6: content-addressed spec ids, a
   provenance and licence record per placement) before the intent-log header (`docs/design/boundaries.md` §6.3),
   protocol v0 (`docs/design/tile_and_client.md` §3.3) and save v0 freeze. Its design review uses the note's own
-  lenses.
+  lenses, and runs beside steps 6a and 6b, before 6c (O118).
 - Fires that go out when their fuel is gone, so a burnt-out crate's fire stops instead of heating air to millions of
   degrees (`docs/known_gaps.md`; the red gate is
   `tests/test_cross_tier.py::test_a_fire_that_has_burned_its_fuel_stops_heating`). Needed before the Phase 1 exit
@@ -45,23 +52,18 @@ environment regions, imagination specs, and render snapshots (`docs/architecture
   also removes the marked band-aid in `data/world/actions.yaml`, whose ceilings keep fires at the powers the current
   physics has been measured at.
 - The write window's last owner outside `Simulation.step`, a marked band-aid (`docs/design/boundaries.md` §4.1): `place`
-  in `src/simcore/core/imagination.py` opens it because the `imagine` intent kind doesn't exist yet; step 5a's PR 4b,
-  with the intent log, makes it the applier's stage 2 of that kind. PR 4a moved `World.advance`'s and the applier's
+  in `src/simcore/core/imagination.py` opens it because the `imagine` intent kind doesn't exist yet; step 6b of the
+  next steps (5a's PR 4b, cut in three by O113) makes it the applier's stage 2 of that kind. PR 4a moved `World.advance`'s and the applier's
   windows into the step, made a strike a `Load`, and handed the sources to heat's `prepare`.
 - A built world's frame 0, a marked band-aid in `src/simcore/core/simulation.py` (`docs/design/sim_core.md` §2, §3):
   `Simulation(world)` publishes any built grid as frame 0 at tick 0, so a grid rebuilt from a stepped state shows as
-  the authored world; step 5a's PR 4b loader states a loaded state's tick and frame 0 (PR 4a's review, Arch S5).
+  the authored world; step 6a of the next steps states a loaded state's tick and frame 0 (PR 4a's review, Arch S5).
 - The SEM membrane submits through a submit-and-step port with no log, a marked band-aid in
   `src/simcore/adapters/sem/bridge.py` (`docs/design/boundaries.md` §6.4): `phase1/agents` makes `execute` only parse,
   check the bound actor and append the intent to the stepping agent's outbox.
-- **One file per record: steps 1a and 4 of the next steps (below).** `phase1/records-layout` (pushed, no PR) holds
-  the design `docs/design/records_layout.md`: each lesson, decision, Known gap and backlog row in its own file, every
-  index generated from them, and id collisions caught mechanically. Its round-1 review, on that branch, found eleven
-  BLOCKERs (A-B1–A-B4, C1–C3, W1–W4; C1 and W1 are one defect), none folded yet. Among them: committed generated
-  indexes bring the merge conflicts back (A-B1), and a CI result that goes stale when `main` moves still lets a
-  duplicate id merge (C1, W1). The owner ruled it unfinished for `v0.1.0` (tagged 2026-11-23 on `41036dc`). It
-  runs first after that tag (O79): step 1a folds the design, with steps 2 and 3 beside it on reserved ids, and step
-  4 builds it and migrates, alone, because the migration touches every shared record file.
+- **One file per record: done** (steps 1a and 4 of the next steps; #76, #84, #86). Each lesson, decision, Known gap
+  and backlog row is its own file, every index is generated, and id collisions are caught mechanically
+  (`docs/design/records_layout.md`). Open: the migration's converter, deleted by a step beside step 6 (O115).
 - **Exit (the fire fallback, owner, 2026-11-20):** walk into the alley, light a slab with the torch, and watch it
   char, burn and flame out. It must look the same, apart from detail, at the laptop and rig profiles. The crate moves
   to Phase 2 (`docs/design/research/solid_spike/results_rerun1.md` §7).
@@ -69,9 +71,10 @@ environment regions, imagination specs, and render snapshots (`docs/architecture
 ### Phase 1 at `v0.1.0` (reconciled 2026-11-23)
 
 The steps are `docs/plans/foundations_plan.md` §2's; this table is their status, read from `git log v0.1.0`, the
-merged PRs and the tree at `41036dc`. Each item is done, with its PR and merge commit, or open, with an owner and a
-trigger. "Planning" means the planning session the owner starts when step 5 of the next steps merges, which
-reconciles this table again and writes step 6's brief (O79).
+merged PRs and the tree at `41036dc`, and reconciled again at `ff80d15` (2026-12-04) by the second planning session
+(`phase1/planning-step6`), which cut step 6 in three (O113) and briefed what runs beside it (O115). Each item is done,
+with its PR and merge commit, or open, with an owner and a trigger. "The third planning session" starts when step 6c
+merges (O118).
 
 | Step | State at `v0.1.0` | Owner and trigger of what is open |
 |---|---|---|
@@ -82,32 +85,43 @@ reconciles this table again and writes step 6's brief (O79).
 | 3a | done: `simcore` in layers, import contracts (#15, `fa27d5f`) | — |
 | 3b | done: the membrane (#18, `67e96ad`); one schema per format, scene v1, refusal codes (#32, `5c054f6`). Not built: units and provenance on `Field`, and loaders for body archetypes and items | 6.0a (units and provenance); 5b (archetypes and items) |
 | 4 | done: the verification harness and the verification rule (#28, `8ba049d`; #30, `d1f1443`) | — |
-| 5a | open. Done: the design (#36, `2e67af2`), PR 1 (#39, `073abdc`), PR 2 (#44, `c95e861`), PR 3 (#45, `bfb12f8`), PR 4a (#49, `1fa7f9d`; #59, `b578761`; its last round's record #69, `03e1346`). Open: PR 4b (the intent log, `imagine` as an intent kind, a loaded state's tick and frame 0), which removes both `TEMPORARY(phase1/sim-clock)` markers | step 6 of the next steps (O79): after step 5, from the brief planning writes |
-| 5b | open, not started | planning assigns it; trigger: 5a PR 4b merged |
-| 6 | open, designs only: the ladder and the solid (#20, `35a1702`), the solid spike (#22, `a710193`), sub-cell solids S0 (#51, `d7b6233`), the torch pilot (#67, `cf2168e`). No fire-ladder code is in `src`: 6.0a, 6.0b, 6.1 and 6.1b are unbuilt, and every `ignite` red gate and `data/world/actions.yaml`'s marker wait on 6.1b. W-N1 (that marker's reason cites `docs/architecture.md`, where Known gaps no longer live) is fixed when 6.1b removes the marker | planning assigns it; trigger: 5a PR 4b merged (6.0a rides the 5a line) |
-| 7 | open. Done: the half before 5a's clock (#57, `5960606`), guest text's rulings (#65, `c7f081a`; #66, `cf9886a`). The rest is `checklists.md`'s "Step 7" | planning assigns it; trigger: 5a PR 4b (`intent_result`, `seq`, `tick`) and 5b |
-| 8 | open. Done: the cell shader and goldens (#31, `738d6d7`), the fuel-object design (#40, `00d9e53`), the fuel pass (#46, `2586ed7`; #56, `7500a85`). Open: the game package, the alley, the exit script, the playtest | planning assigns it; trigger: 6.1b and 7 |
-| 9 | open, not started | planning assigns it; trigger: 8 |
-| 10 | open. Done: the plan and weeks 1–3 (#25, `c1847b0`), playtest numbers from a log (#35, `34c20ee`), the slice on step 5a's `Simulation`, with its tests in the gate (#68, `c95ab24`). Open: week 4 (tuning, three playtests, the verdict due 2026-12-18), and three open items from `reviews/vertical_slice/port_fold.md`: (1) before the slice is deleted at step 10's close, measure `src` coverage with and without `spikes/slice/tests`, and if it drops, write tests for `src` first; (2) `Voice.ready()` after `close()` can lose lines, which is latent because the shipped path never calls it after `close()`; (3) two server tests run on the wall clock (B47) | week 4 and item 1: step 5 of the next steps. Item 2: whoever moves the voice out of the spike, or adds a caller of `ready()` after `close()`. Item 3: B47's trigger (either test passes 3 s or flakes, or the loop gains a start-after-authentication hook) |
-| K1, K2 | open, design only: `kinematics.md` (D38), on `phase1/regions-design`. K1: cell regions slide in whole 0.2 m steps, slice 2's door. K2: objects take poses of any distance, with rotation (the alternative D38 keeps), so the dumpster can be pulled, and K2's review revisits the 0.2 m step | K1: planning assigns it; trigger: 5b merged. K2: planning assigns it; trigger: `subcell_solids.md` S1 merged |
-| Off the path | done: the LLM spike (#11, `62e749f`), the spec generator spike's plan and code (#42, `aaebc1b`; #50, `c6d4f10`; its run chain is session -18's), the generation harness's design (#54, `06c2774`). Open: the agent line, as tests | the agent line: planning assigns it; trigger: 5a PR 4b and 7 |
+| 5a | open. Done: the design (#36, `2e67af2`), PR 1 (#39, `073abdc`), PR 2 (#44, `c95e861`), PR 3 (#45, `bfb12f8`), PR 4a (#49, `1fa7f9d`; #59, `b578761`; its last round's record #69, `03e1346`). Open: PR 4b, measured at about 2,000 to 2,500 lines and cut in three (O113; `reviews/planning_step6/audit.md`): 6a, the per-tick digest, `region_id` and a loaded state's tick and frame 0; 6b, `imagine` as an intent kind; 6c, the intent log, replay and the first golden. Between them they remove both `TEMPORARY(phase1/sim-clock)` markers. The SEM 5a half (checklist "Step 5a" lists it) and the SEM fold rows 5a settles, apart from the header slots 6c builds, are a step of their own, before 5b's code, which implements the `body_points` and `join` the half reserves (row 5b) | 6a and 6b now, beside each other; 6c when 6a, 6b, 6.0a and the content-identity review have merged (O113, O114, O118). The SEM 5a half: the third planning session assigns it (O118); trigger: 6c merged, before `phase1/agents` |
+| 5b | open. Its design runs now, on paper, beside step 6 (O115), with the body standard (O91–O96, `docs/plans/body_standard_note.md`) and these inputs: For its design (owner, 2026-12-03): the owner's idea, an inventory and an action bar (keys 1 to 0) whose items and actions are joined SEM bundles, and a sense key that opens a bar of nearby components, for the player and NPCs alike; an idea, not a ruling (`reviews/slice_week4/session4.md`). The research note's recommendations, not ruled: items as SEM entity subtrees whose pick-up the world applies rather than Maxim's executor (a Phase 3 question), one intent vocabulary for the player and NPCs, sense as an in-world scanner, never an NPC oracle (`reviews/slice_week4/action_bar_dive.md`). The slice's four findings (`docs/plans/vertical_slice_verdict.md`): a player `douse`; a voice that sees its affordances and its last action's result (lesson 46); hysteresis on the vendor's flee; more than one extinguisher charge | The design: the next steps' 5b design brief. The code: after 6c and the SEM 5a half (vocabulary v1 and `join` records extend 6c's log, and 5b implements what the half reserves); the third planning session briefs it (O118) |
+| 6 | open, designs only: the ladder and the solid (#20, `35a1702`), the solid spike (#22, `a710193`), sub-cell solids S0 (#51, `d7b6233`), the torch pilot (#67, `cf2168e`). No fire-ladder code is in `src`: 6.0a, 6.0b, 6.1 and 6.1b are unbuilt, and every `ignite` red gate and `data/world/actions.yaml`'s marker wait on 6.1b. W-N1 (that marker's reason cites `docs/architecture.md`, where Known gaps no longer live) is fixed when 6.1b removes the marker. 6.0a runs now, beside steps 6a and 6b, and merges before 6c's first golden (O114) | 6.0a: the next steps' 6.0a brief. 6.0b, 6.1 and 6.1b: the third planning session assigns them (O118); 6.0b's trigger: 5b merged; 6.1 follows 6.0b; 6.1b follows 6.1 |
+| 7 | open. Done: the half before 5a's clock (#57, `5960606`), guest text's rulings (#65, `c7f081a`; #66, `cf9886a`). The rest is `checklists.md`'s "Step 7" | the third planning session assigns it (O118); trigger: 6c (`intent_result`, `seq`, `tick`) and 5b |
+| 8 | open. Done: the cell shader and goldens (#31, `738d6d7`), the fuel-object design (#40, `00d9e53`), the fuel pass (#46, `2586ed7`; #56, `7500a85`). Open: the game package, the alley, the exit script, the playtest | the third planning session assigns it (O118); trigger: 6.1b and 7 |
+| 9 | open, not started | the third planning session assigns it (O118); trigger: 8 |
+| 10 | open. Done: the plan and weeks 1–3 (#25, `c1847b0`), playtest numbers from a log (#35, `34c20ee`), the slice on step 5a's `Simulation`, with its tests in the gate (#68, `c95ab24`). Week 4 done (#103, `ff80d15`): four playtests, three of them on the current rules, and the verdict (`docs/plans/vertical_slice_verdict.md`): fun because of the NPC, not the heat, and heat debt needs an objective. Item 1 of `reviews/vertical_slice/port_fold.md` measured at `6e105cc`: `src` branch coverage is 100.00% with and without `spikes/slice/tests`. Item 3 done: B47's slice part landed (no slice test waits on the real tick). Open: (2) `Voice.ready()` after `close()` can lose lines, which is latent because the shipped path never calls it after `close()`. Next: slice 2 (`docs/plans/slice2.md`), a spike, beside step 6 with the door cut until K1 (O115, O117) | Slice 2: the next steps' slice 2 brief. Item 2: whoever moves the voice out of the spike, or adds a caller of `ready()` after `close()` |
+| K1, K2 | open, design only: `kinematics.md` (D38), merged with #89 (`dbdb405`). K1: cell regions slide in whole 0.2 m steps, slice 2's door. K2: objects take poses of any distance, with rotation (the alternative D38 keeps), so the dumpster can be pulled, and K2's review revisits the 0.2 m step | K1: the third planning session assigns it (O118); trigger: 5b merged. K2: the third planning session assigns it (O118); trigger: `subcell_solids.md` S1 merged |
+| Off the path | done: the LLM spike (#11, `62e749f`), the spec generator spike's plan and code (#42, `aaebc1b`; #50, `c6d4f10`; its run chain is session -18's), the generation harness's design (#54, `06c2774`). Open: the agent line, as tests. The spec generator's stage 1 (#85, #91, #93) and stage 1b's build and runs (#97–#102) merged; stage 1b's final test runs on the Mac mini. Its scorer refuses a moved `src_tree`, lockfile, `data/materials/core.yaml` or `data/world/actions.yaml` (`spikes/specgen1b/provenance.py`), so from the first merge that moves any of them (the 1.3.5 lock move, 6a, 6b, or 6.0a if it touches those) it is scored from its recorded commit. Open, stage 1b's: `spikes/specgen1b/serve.py` is the last host module B47's scan exempts (it reads the clock only to measure; B47's general scan stays waiting on its own trigger, which slice 2's copy must not fire), and five of its default-tier tests take 9–34 s each unmarked `slow` | the agent line: the third planning session assigns it (O118); trigger: 6c and 7. Stage 1b's items: the stage 1b session, at its results PR |
 
 ### The next steps after `v0.1.0` (O79)
 
 O79 owns the order, what may run together and the ids each parallel step reserves, as amended by O81: step 5 runs
-now, beside step 1a, and writes no record file until step 4 merges. Each step is one short session
+now, beside step 1a, and writes no record file until step 4 merges. Steps 1a to 5 are done. The second planning
+session (2026-12-04) amends it: O113 cuts step 6 in three, O114 puts 6.0a before the first golden, O115 names what
+runs beside step 6, O116 reserves each step's ids, and O118 adds the content-identity review before 6c and the third planning session; the rules those steps follow are
+`docs/plans/next_steps/rules.md`'s. Each step is one short session
 on its own branch and worktree, from a committed brief that is the one owner of its done: an exit test a script can
 check, the files the step may touch, its review rounds and its stop rule. A session ends when its PR is handed to
 the owner.
 
 | # | Step | Brief |
 |---|---|---|
-| 1a | `phase1/records-layout`: fold the records-layout design's round-1 BLOCKERs, and record the owner's rulings. State: folded, rulings RL1–RL14, PR with the owner | `docs/plans/next_steps/1a_records_design.md` |
-| 2 | `phase1/drift-and-lock`: the drift job's own bug (#60–#63), the lock to 1.3.4 (O78), O75's red gates | `docs/plans/next_steps/2_drift_and_lock.md` |
-| 3 | `phase3/upstream-sync`: the upstream lane's first reconciliation (O77), the world-clock draft first | `docs/plans/next_steps/3_upstream_sync.md` |
-| 4 | `phase1/records-build`: the folded design's R1 to R3, the migration included. State: R1 and R2 built (#84); R3's two commits moved the four families into records and switched the generated files to §6's forms, and the R1–R2 markers are gone. R4 is each late branch's own session (`migrate-branch`). Open: the converter `migrate-branch` needs (`scripts/records_hand.py`, `scripts/records_hand.yaml`, `scripts/records_migrate.py`, `scripts/records_decisions.py`, `scripts/records_decisions_build.py`, `scripts/records_branch.py`) stays under `TEMPORARY(phase1/records-build)` markers until `phase1/regions-design` and `phase1/slice2-design` have migrated and merged, then is deleted with its tests (RL17) | `docs/plans/next_steps/4_records_build.md` |
-| 5 | `phase1/slice-week4`: the owner's tuning and playtests, the verdict, step 10's coverage item | `docs/plans/next_steps/5_slice_week4.md` |
-| 6 | Step 5a's PR 4b | written by planning when step 5 merges |
+| 1a | `phase1/records-layout`: fold the records-layout design's round-1 BLOCKERs, and record the owner's rulings. Done: #76 (`cf289a2`), rulings RL1–RL14 | `docs/plans/next_steps/1a_records_design.md` |
+| 2 | `phase1/drift-and-lock`: the drift job's own bug (#60–#63), the lock to 1.3.4 (O78), O75's red gates. Done: #73 (`7cb15b1`) | `docs/plans/next_steps/2_drift_and_lock.md` |
+| 3 | `phase3/upstream-sync`: the upstream lane's first reconciliation (O77), the world-clock draft first. Done: #74 (`1268f4e`), #77 (`7adc604`), #79 (`3b3999c`) | `docs/plans/next_steps/3_upstream_sync.md` |
+| 4 | `phase1/records-build`: the folded design's R1 to R3, the migration included. Done: #84 (`2b5a0b2`), #86 (`fcbecf7`). State: R1 and R2 built (#84); R3's two commits moved the four families into records and switched the generated files to §6's forms, and the R1–R2 markers are gone. R4 is each late branch's own session (`migrate-branch`). Open: the converter `migrate-branch` needs (`scripts/records_hand.py`, `scripts/records_hand.yaml`, `scripts/records_migrate.py`, `scripts/records_decisions.py`, `scripts/records_decisions_build.py`, `scripts/records_branch.py`) stays under `TEMPORARY(phase1/records-build)` markers. Both late branches migrated and merged (#88, #89), and the one older unmerged branch never merges (O115), so RL17's trigger has fired: the 4 clean-up step deletes it with its tests | `docs/plans/next_steps/4_records_build.md` |
+| 5 | `phase1/slice-week4`: the owner's tuning and playtests, the verdict, step 10's coverage item. Done: #103 (`ff80d15`) | `docs/plans/next_steps/5_slice_week4.md` |
+| 6a | `phase1/sim-digest`: the per-tick digest, `region_id` and a loaded state's tick and frame 0 (O113) | `docs/plans/next_steps/6a_digest_and_load.md` |
+| 6b | `phase1/imagine-intent`: `imagine` as an intent kind and the per-record batch boundary, beside 6a (O113) | `docs/plans/next_steps/6b_imagine_intent.md` |
+| 6.0a | `phase1/fire-data`: fire's data files, loaders and catalogue, beside 6a and 6b, before 6c (O114) | `docs/plans/next_steps/6_0a_fire_data.md` |
+| Content id | `phase1/content-identity-review`: the content-identity proposal reviewed, before 6c (O118) | `docs/plans/next_steps/content_identity_review.md` |
+| 6c | `phase1/intent-log`: the intent log, replay and the first golden, after 6a, 6b, 6.0a and the content-identity review (O113, O118) | `docs/plans/next_steps/6c_intent_log.md` |
+| 5b design | `phase1/bodies-design`: step 5b's design, on paper (O115) | `docs/plans/next_steps/5b_bodies_design.md` |
+| Slice 2 | `phase1/slice2`: slice 2 as a spike, the door cut until K1 (O115, O117) | `docs/plans/next_steps/slice2.md` |
+| 4 clean-up | `phase1/records-converter-cleanup`: delete step 4's converter (RL17, O115) | `docs/plans/next_steps/records_converter_cleanup.md` |
+| Lock 1.3.5 | `phase1/lock-135`: the lock to pymaxim 1.3.5 and O75's gates retired, OD-I1, OD-I3 and OD-I6 closed (O78; its own brief, owner, 2026-12-05) | `docs/plans/next_steps/2r_lock_135.md` |
 
 ## Phase 2: Physics breadth (later; in parallel with Phase 3)
 
@@ -240,9 +254,6 @@ on #1787, or Phase 4's start, whichever is first.
 - (f) Hippocampus `context_index` and NAc `outcome_index` are serialised from a set, so a saved home isn't
   byte-stable across processes (Maxim's world-clock session, 2026-11-24; a writer fix is coming). A Phase 4 save or
   replay test that compares homes byte for byte waits on it; trigger: the fix's release.
-- Not a Maxim question: the step 3 brief's exit test treats any line starting with `#` as a heading, a false green
-  (round 1, E3). Fix `/^#/` to `/^#+ /` (verified). Owner: the next planning session, which owns
-  `docs/plans/next_steps/` (O79); trigger: the lane's next run from that brief.
 
 **Timing, from Maxim (2026-11-19, `reviews/maxim_response_1/response_4.md`; a planning range, not a commitment):**
 1.4.0 earliest February 2027, planned March to May 2027, after 1.3.4 to 1.3.6 and 1.4.0's release gates (#1305's
@@ -415,14 +426,21 @@ and cancelling a model call is a `cancelled(prefix)` reply under OD-A14.
 
 - The player's body is an SEM entity with the same body grammar as the NPCs.
 - Cyberware is installed and removed at the ripperdoc. Hacking is a `target_effect` on another body's sensors.
-- **Overdrive:** forcing an action through a part below its integrity limit, paid for in pain.
+- **Overdrive:** forcing an action through a part below its integrity limit, paid in heat debt and then pain
+  (`docs/design/world_v2.md` §10 owns the cost; O117, R4).
 - **Action energy and homeostasis** (owner idea, 2026-11-15): what a body can do comes from its energy, not from a
   fixed cap. A bodily action (a strike, a lift) draws on a metabolic store that feeds Maxim's drives (fatigue,
-  hunger), so an NPC's own homeostasis steers it away from exhausting itself; Overdrive is spending past it, paid in
-  pain. A fire is not powered by the body: the actor supplies a spark, and the power comes from the fuel (the Phase 1
+  hunger), so an NPC's own homeostasis steers it away from exhausting itself; Overdrive is spending past it. A fire is not powered by the body: the actor supplies a spark, and the power comes from the fuel (the Phase 1
   fuel model). It replaces "refuse or clamp" for NPC requests beyond their means, and it is tested as homeostasis: do
   NPCs regulate, or run themselves into the ground? Until then, `data/world/actions.yaml` holds physics-safety
   ceilings only, and requests past them are refused for every caller.
+- **An economy of needs** (owner, 2026-11-24; O117, R9): an NPC earns money, buys food and turns it into the energy
+  its actions draw on. Needs-driven NPCs with open goals did harm in shipped games until they were bound, so the
+  first test is a closed scene with numbers, before any NPC in the open world runs on needs
+  (`docs/plans/slice2.md` §9.3).
+- **The AI's reach** (`docs/plans/slice2.md` §9.2; O117, R9 gives it to a design document): a motherboard as an SEM
+  entity whose components it controls, its reach set by network, its pushes paid in rack heat. Owner: Phase 5's
+  design; trigger: slice 2's verdict.
 - Rumour: fear and reputation spread between NPCs through hivemind merges of learned state, never of episodes.
 - **Exit:** an NPC who never met the player avoids them because another NPC got hurt.
 
@@ -451,7 +469,9 @@ See `docs/book_to_world.md`. Extraction, timeline and the perspective split, the
 
 ## Phase 8: Expand and ship (later)
 
-- More tiles and a world map.
+- More tiles and a world map. **Tiles that combine** (owner, 2026-11-24; O117, R9): before a second tile is built,
+  the tile design (`docs/design/tile_and_client.md`) states the seam's contract (what crosses, in what units, each
+  tick), and two stitched tiles must give the outcome one tile of their union gives (`docs/plans/slice2.md` §9.5).
 - **Steam:** the Steamworks SDK in a private module, a trademark search and filing for the name, and the WashU OTM
   question settled before any store page.
 - **A creator marketplace, decided, not assumed.** Once players exist, decide whether to run one, from the costs in

@@ -3,4 +3,4 @@
 {"intents": [{"dir": [0.0, 0.0], "effort": 0.0, "overdrive": false, "type": "move"}, {"type": "kindle"}], "tick": 32}
 {"intents": [{"dir": [0.0, 0.0], "effort": 0.0, "overdrive": true, "type": "move"}, {"type": "strike"}], "tick": 33}
 {"intents": [{"dir": [0.0, 0.0], "effort": 0.0, "overdrive": false, "type": "move"}], "tick": 34}
-{"end": {"digest": "3d4a98221f525ea6c5dbd53c32f62bb1de1a793751d69b50a9d2d3c33944aca7", "tick": 200}}
+{"end": {"digest": "a21006dac9f793c7e772c4fac3eabb3b9db75770d7640fb86816e3b52a4d88d9", "tick": 200}}

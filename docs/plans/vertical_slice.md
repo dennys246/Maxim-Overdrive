@@ -111,13 +111,14 @@ One NPC, a street vendor at a stall near the alley mouth.
 5. **idle** otherwise.
 
 **How it speaks:**
-- Each change of the tree's state requests a line; the server words the prompt from the event's fields.
+- Each change of the tree's state requests a line, and each `say` an answer, one in flight (from 2026-11-24, after
+  session 2); the server words the prompt from the event's fields.
 - The reply is capped at 25 words, asked of Ollama on 127.0.0.1 off the tick thread, with a 2.5 s timeout.
 - Any failure falls back to a canned line and logs why.
 - Measured (lesson 30): 0.23 s warm with the game alone on the Mac mini; 8 s with other work loading the machine.
 
-**Talking to it:** the player's `say` text goes into the next prompt as words. It can change what the NPC says, never
-what it does.
+**Talking to it:** the player's `say` gets an answer, and its words reach later prompts. They can change what the NPC
+says, never what it does.
 
 **It senses by oracle, on purpose.** It reads heat and glow within 4 m and the player's core temperature straight
 from the frame, exactly what lesson 24 rules out for real NPCs. They stay in `spikes/` and set no precedent for SEM sensors.
@@ -142,8 +143,9 @@ a number the NPC line has to beat.
 
 ### 3.7 Telemetry
 
-Each session writes `spikes/slice/sessions/<n>.jsonl` (gitignored): intents by tick, tick stats every 50 ticks,
-each vendor line with its source, latency and queue time, and a clean end's digest (or where it crashed).
+Each session writes `spikes/slice/sessions/<n>.jsonl` (gitignored): a header naming its rules, intents by tick, tick
+stats every 50 ticks, each vendor line with its source, latency, queue time and whether it answers the player, when the
+player joined and left, and a clean end's digest (or where it crashed).
 
 The intent log plus the scene reruns a session bit for bit, which is the slice's replay test (§5). Heat, Overdrive
 seconds, fires and the vendor's states are read out by replaying it, not stored twice.

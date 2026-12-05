@@ -85,3 +85,18 @@ def test_a_burst_of_heat_past_the_trip_point_trips_at_once() -> None:
     cool = BodyHeat(40.0, P.coolant_kg)
     heat_debt.add_heat(cool, P, P.capacity_j_k)
     assert not cool.tripped
+
+
+# --- review round 1 (2026-12-03), Client S1: the client guessed when the coolant was boiling ----------------------
+
+
+def test_the_boiling_power_is_what_a_step_books_and_zero_below_the_boil_or_dry() -> None:
+    p = config.load().heat
+    hot = BodyHeat(core_c=p.boil_c + 20.0, coolant_kg=p.coolant_kg)
+    boiling_w = heat_debt.boiling_w(hot, p, dt=0.1)
+    before = hot.core_c
+    heat_debt.step(hot, p, overdrive=False, air_c=hot.core_c, radiant_w_m2=0.0, in_puddle=False, dt=0.1)
+    assert boiling_w == pytest.approx(p.evap_max_kg_s * p.latent_j_kg)
+    assert (before - hot.core_c) * p.capacity_j_k / 0.1 == pytest.approx(boiling_w), "the step books exactly that"
+    assert heat_debt.boiling_w(BodyHeat(core_c=p.boil_c - 1.0, coolant_kg=p.coolant_kg), p, dt=0.1) == 0.0
+    assert heat_debt.boiling_w(BodyHeat(core_c=p.boil_c + 20.0, coolant_kg=0.0), p, dt=0.1) == 0.0

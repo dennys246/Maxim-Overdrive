@@ -280,7 +280,7 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 - **They hold:** a single strike's crater arithmetic, the conductance and overlap caches, and the bounding-box
   overlap (§7), each proven against its reference path.
 - **How it's recorded:** 5a's PR names each break in its commit and commits the first replay golden (a log carrying
-  its per-tick digests, §14). 6.0a regenerates it in a commit that says so. From then a golden changes only on a
+  its per-tick digests, §14), after 6.0a (O114). From then a golden changes only on a
   recorded change (`boundaries.md` §6.3).
 
 ## 13. Writers under `Simulation`

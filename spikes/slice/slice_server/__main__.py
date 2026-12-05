@@ -37,8 +37,20 @@ def _new_log(sessions: Path) -> Path:
     raise RuntimeError(f"no free session log name for {stamp} in {sessions}")
 
 
-def serve(dx_m: float, port: int, *, llm: bool, root: Path = HERE, ticks: int | None = None) -> None:
-    """Serve until Ctrl-C (or for ``ticks`` ticks), writing the run file and the session log under ``root``."""
+def serve(
+    dx_m: float,
+    port: int,
+    *,
+    llm: bool,
+    root: Path = HERE,
+    ticks: int | None = None,
+    wall_tick_s: float | None = None,
+    start_after_auth: bool = True,
+) -> None:
+    """Serve until Ctrl-C (or for ``ticks`` ticks), writing the run file and the session log under ``root``. The world
+    starts when the player joins (``start_after_auth``), so a session's minutes are its player's; ``wall_tick_s``
+    is ``Server``'s pacing (the simulation's tick in play). With ``ticks`` set and the default start, it still waits
+    for a player before the first tick."""
     log_path = _new_log(root / "sessions")
     token = secrets.token_hex(16)
     with log_path.open("w") as log:
@@ -48,14 +60,14 @@ def serve(dx_m: float, port: int, *, llm: bool, root: Path = HERE, ticks: int | 
         cfg = config.parse(json.loads(meta)["meta"]["data"])
         # Engine choice: the voice talks to Ollama on 127.0.0.1 with stdlib urllib, so the slice adds no dependency.
         voice = Voice(cfg.npc.voice, cfg.npc.canned, ollama(cfg.npc.voice) if llm else None)
-        server = Server(Sim(cfg, dx_m=dx_m), token=token, log=log, port=port, voice=voice)
+        server = Server(Sim(cfg, dx_m=dx_m), token=token, log=log, port=port, voice=voice, wall_tick_s=wall_tick_s)
         write_run_file(root / "run" / "session.json", server.port, token)
         print(f"slice: 127.0.0.1:{server.port}, logging to {log_path}", flush=True)
         # Ctrl-C and SIGTERM only ask: KeyboardInterrupt would land mid-tick, half an advance into the final digest,
         # and that session would fail replay (it did, once, on a loaded machine).
         previous = {sig: signal.signal(sig, lambda *_: server.stop()) for sig in (signal.SIGINT, signal.SIGTERM)}
         try:
-            server.run(ticks)
+            server.run(ticks, start_after_auth=start_after_auth)
         except BaseException:
             server.close(clean=False)  # the log says where it crashed and keeps that tick for replay
             raise

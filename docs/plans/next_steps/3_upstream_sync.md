@@ -62,7 +62,7 @@ done
 grep -qE 'read at Maxim `origin/main` `[0-9a-f]{8,}`' "$F"
 # the five supersessions: each is applied or marked, and the tripwire survives only under a superseded heading
 for w in OD-H6 OD-A20 'perceived-time port' 'machinery clock' '1.4.0' '#1305'; do grep -q -- "$w" "$F" || { echo "missing $w"; exit 1; }; done
-awk '/^#/{h=$0} /setprofile/ && h !~ /[Ss]uperseded/ {print "setprofile outside a superseded section: " NR; bad=1} END{exit bad}' "$F"
+awk '/^#+ /{h=$0} /setprofile/ && h !~ /[Ss]uperseded/ {print "setprofile outside a superseded section: " NR; bad=1} END{exit bad}' "$F"
 .venv/bin/python scripts/check_plan.py && .venv/bin/python scripts/lint_standards.py >/dev/null
 ```
 Then `prepush: PASS <sha>` and all five CI jobs green.
