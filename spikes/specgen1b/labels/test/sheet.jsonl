@@ -1,0 +1,935 @@
+{"kind": "header", "format": "specgen1b-sheet", "version": 1, "label_set": "test"}
+{"id": "r001", "prompt": "a steel twin-socket charging pillar on a square base plate"}
+{"id": "r002", "prompt": "a tall glass curio cabinet with a steel frame and three glass shelves"}
+{"id": "r003", "prompt": "a tall wooden pantry cupboard two metres high"}
+{"id": "r004", "prompt": "a wooden apothecary cabinet with a grid of twelve small drawer fronts"}
+{"id": "r005", "prompt": "a steel charger unit on a free-standing steel post"}
+{"id": "r006", "prompt": "a wooden sandpit frame one and a half metres square"}
+{"id": "r007", "prompt": "a steel free-paper dispenser on a single post"}
+{"id": "r008", "prompt": "a steel parking ticket machine on a short pedestal"}
+{"id": "r009", "prompt": "a glass console table with a wooden frame"}
+{"id": "r010", "prompt": "a steel-framed gate filled with vertical wooden boards"}
+{"id": "r011", "prompt": "a steel anvil with a horn, on a square wooden base"}
+{"id": "r012", "prompt": "a round glass side table on a single steel pedestal"}
+{"id": "r013", "prompt": "a steel hand truck with a wooden toe plate and two wheels"}
+{"id": "r014", "prompt": "a concrete wall section one metre square and ten centimetres thick with a square window opening"}
+{"id": "r015", "prompt": "a steel handball goal frame three metres across and two metres high"}
+{"id": "r016", "prompt": "a drafting table with a steel base and a tilted wooden board"}
+{"id": "r017", "prompt": "a tall narrow steel pellet stove with a glass door"}
+{"id": "r018", "prompt": "a round wooden caf\u00e9 table on a single central pedestal"}
+{"id": "r019", "prompt": "a steel recycling container with two square slots in its lid"}
+{"id": "r020", "prompt": "an L-shaped concrete wall corner, each leg sixty centimetres long, half a metre high and ten centimetres thick"}
+{"id": "r021", "prompt": "a flat steel blast panel one metre wide and one metre tall on two steel feet"}
+{"id": "r022", "prompt": "a low wooden speaker's platform with a steel handrail along the back"}
+{"id": "r023", "prompt": "a row of three short concrete bollards half a metre apart"}
+{"id": "r024", "prompt": "a tall wooden pantry cupboard two metres high"}
+{"id": "r025", "prompt": "a wooden potting counter with a cast concrete worktop and a slatted lower shelf"}
+{"id": "r026", "prompt": "a square mirror on a wooden pedestal stand"}
+{"id": "r027", "prompt": "a floor loom with a wooden frame and steel heddle bars"}
+{"id": "r028", "prompt": "a wooden cheese press with a steel lever"}
+{"id": "r029", "prompt": "a steel free-paper dispenser on a single post"}
+{"id": "r030", "prompt": "a wooden plant trolley with a low steel chassis"}
+{"id": "r031", "prompt": "a long, low wooden sideboard with three doors"}
+{"id": "r032", "prompt": "a three-panel dressing mirror with wooden frames, standing folded partly open"}
+{"id": "r033", "prompt": "a wooden fence panel between two concrete posts"}
+{"id": "r034", "prompt": "a low concrete garden wall eighty centimetres long, forty centimetres high and ten centimetres thick"}
+{"id": "r035", "prompt": "a steel electric-vehicle charging post"}
+{"id": "r036", "prompt": "a wooden end table with one drawer under its top"}
+{"id": "r037", "prompt": "a wooden claw-machine cabinet with glass walls on its upper half"}
+{"id": "r038", "prompt": "a wooden boot bench with three open cubbies below the seat"}
+{"id": "r039", "prompt": "a steel wood-burning stove with a glass door, on four short legs"}
+{"id": "r040", "prompt": "a long wooden refectory table on six legs"}
+{"id": "r041", "prompt": "a drywall wall section with a doorway, on a steel stud frame"}
+{"id": "r042", "prompt": "a wooden cheese press with a steel lever"}
+{"id": "r043", "prompt": "a wooden fence panel between two concrete posts"}
+{"id": "r044", "prompt": "a wooden ladder-back chair with three horizontal back slats"}
+{"id": "r045", "prompt": "a steel safety railing forming an L around a corner, one metre each way"}
+{"id": "r046", "prompt": "a single wooden hive box with a flat lid"}
+{"id": "r047", "prompt": "a steel stair handrail with a sloped top rail on three posts"}
+{"id": "r048", "prompt": "a glass door in a concrete door surround one and a half metres wide"}
+{"id": "r049", "prompt": "a backless wooden hallway bench"}
+{"id": "r050", "prompt": "a table saw with a steel top on a wooden cabinet base"}
+{"id": "r051", "prompt": "a horizontal-slat wooden privacy screen on steel posts"}
+{"id": "r052", "prompt": "a children's wooden sandbox whose lid folds out into two benches"}
+{"id": "r053", "prompt": "a wooden dollhouse with a pitched roof and four rooms"}
+{"id": "r054", "prompt": "a wooden storage bench whose seat lifts to reveal a box underneath"}
+{"id": "r055", "prompt": "a three-bay wooden compost bin with solid board dividers"}
+{"id": "r056", "prompt": "a steel newspaper honesty box on four short legs"}
+{"id": "r057", "prompt": "a wooden dollhouse shaped like a narrow three-storey townhouse"}
+{"id": "r058", "prompt": "a steel five-a-side football goal frame"}
+{"id": "r059", "prompt": "a wooden dollhouse with a pitched roof and four rooms"}
+{"id": "r060", "prompt": "an open-topped steel builder's skip one metre long with straight sides"}
+{"id": "r061", "prompt": "a quarter-turn set of two concrete steps, each tread fifty centimetres wide"}
+{"id": "r062", "prompt": "a square wooden sandbox with a corner seat at each corner"}
+{"id": "r063", "prompt": "a square concrete bollard ninety centimetres tall and twenty-five centimetres on a side"}
+{"id": "r064", "prompt": "a small steel hockey goal frame with a back bar along the floor"}
+{"id": "r065", "prompt": "a small wooden chair sized for a four-year-old"}
+{"id": "r066", "prompt": "a slatted wooden compost bin about one metre on each side"}
+{"id": "r067", "prompt": "a small steel bench anvil on a concrete block"}
+{"id": "r068", "prompt": "a wooden claw-machine cabinet with glass walls on its upper half"}
+{"id": "r069", "prompt": "a coffee-shop service counter with a drywall front and a wooden top"}
+{"id": "r070", "prompt": "a wooden apothecary cabinet with a grid of twelve small drawer fronts"}
+{"id": "r071", "prompt": "a wooden compost box with a hinged lid"}
+{"id": "r072", "prompt": "a museum display case of glass panes on a wooden plinth"}
+{"id": "r073", "prompt": "a wooden play shop counter for children with a flat canopy on two posts"}
+{"id": "r074", "prompt": "an upright wooden arcade game cabinet with a glass screen"}
+{"id": "r075", "prompt": "a steel office desk with a wooden modesty panel across the front"}
+{"id": "r076", "prompt": "a wooden beehive with a flat telescoping lid over two boxes"}
+{"id": "r077", "prompt": "a square wooden card table for four players"}
+{"id": "r078", "prompt": "a twin-head steel parking meter on one post"}
+{"id": "r079", "prompt": "a wooden beehive of three stacked boxes on a low stand"}
+{"id": "r080", "prompt": "a steel twin-socket charging pillar on a square base plate"}
+{"id": "r081", "prompt": "a steel metal lathe on a wooden bench with two legs at each end"}
+{"id": "r082", "prompt": "a steel laboratory glove box with a glass viewing window"}
+{"id": "r083", "prompt": "an open-fronted wooden compost bay made of planks"}
+{"id": "r084", "prompt": "a two-level display podium of drywall on a wooden frame"}
+{"id": "r085", "prompt": "a wooden playground climbing tower with a flat-roofed lookout, two and a half metres tall"}
+{"id": "r086", "prompt": "a small steel bench anvil on a concrete block"}
+{"id": "r087", "prompt": "an L-shaped concrete wall corner, each leg sixty centimetres long, half a metre high and ten centimetres thick"}
+{"id": "r088", "prompt": "a single wooden hive box with a flat lid"}
+{"id": "r089", "prompt": "a wooden compost box with a hinged lid"}
+{"id": "r090", "prompt": "an L-shaped concrete wall corner, each leg sixty centimetres long, half a metre high and ten centimetres thick"}
+{"id": "r091", "prompt": "a round wooden caf\u00e9 table on a single central pedestal"}
+{"id": "r092", "prompt": "a wooden climbing frame with a slide down one side"}
+{"id": "r093", "prompt": "a steel charger unit on a free-standing steel post"}
+{"id": "r094", "prompt": "a wooden fruit press with a slatted round basket and a steel screw, on a wooden base"}
+{"id": "r095", "prompt": "a steel electrical transformer box on a concrete pad"}
+{"id": "r096", "prompt": "a steel metal lathe on a wooden bench with two legs at each end"}
+{"id": "r097", "prompt": "a narrow wooden console table for a hallway"}
+{"id": "r098", "prompt": "a glass console table with a wooden frame"}
+{"id": "r099", "prompt": "a glass-lidded wooden display table for a coin collection"}
+{"id": "r100", "prompt": "a steel wine press with a square wooden crate for a basket, on a concrete slab"}
+{"id": "r101", "prompt": "a school desk with a wooden top and a steel chair joined to it by a bar"}
+{"id": "r102", "prompt": "a flat steel blast panel one metre wide and one metre tall on two steel feet"}
+{"id": "r103", "prompt": "a removable steel bollard standing in a flush steel base plate"}
+{"id": "r104", "prompt": "a wooden storage bench whose seat lifts to reveal a box underneath"}
+{"id": "r105", "prompt": "an upright piano with a wooden case and a steel frame inside"}
+{"id": "r106", "prompt": "a steel anvil on a wooden stump"}
+{"id": "r107", "prompt": "a wooden fruit press with a slatted round basket and a steel screw, on a wooden base"}
+{"id": "r108", "prompt": "a wooden beehive of three stacked boxes on a low stand"}
+{"id": "r109", "prompt": "a steel safety cabinet with a glass viewing panel"}
+{"id": "r110", "prompt": "a pair of glass French doors in a wooden frame"}
+{"id": "r111", "prompt": "a round glass side table on a single steel pedestal"}
+{"id": "r112", "prompt": "a row of three short concrete bollards half a metre apart"}
+{"id": "r113", "prompt": "a single wooden hive box with a flat lid"}
+{"id": "r114", "prompt": "a cider press with a wooden frame and a steel screw"}
+{"id": "r115", "prompt": "a steel safety railing forming an L around a corner, one metre each way"}
+{"id": "r116", "prompt": "a removable steel bollard standing in a flush steel base plate"}
+{"id": "r117", "prompt": "a steel handball goal frame three metres across and two metres high"}
+{"id": "r118", "prompt": "a wooden playground climbing tower with a flat-roofed lookout, two and a half metres tall"}
+{"id": "r119", "prompt": "a wooden garden bench with armrests at both ends"}
+{"id": "r120", "prompt": "a steel electric-vehicle charging post"}
+{"id": "r121", "prompt": "a coffee-shop service counter with a drywall front and a wooden top"}
+{"id": "r122", "prompt": "an L-shaped drywall partition on steel studs, one metre each way"}
+{"id": "r123", "prompt": "a steel-framed gate filled with vertical wooden boards"}
+{"id": "r124", "prompt": "a glass console table with a wooden frame"}
+{"id": "r125", "prompt": "a quarter-turn set of two concrete steps, each tread fifty centimetres wide"}
+{"id": "r126", "prompt": "a steel stair handrail with a sloped top rail on three posts"}
+{"id": "r127", "prompt": "a wooden fence panel between two concrete posts"}
+{"id": "r128", "prompt": "a steel anvil on a wooden stump"}
+{"id": "r129", "prompt": "a standing desk with a steel frame and a wooden worktop"}
+{"id": "r130", "prompt": "a two-storey wooden dollhouse with an open back"}
+{"id": "r131", "prompt": "a wooden apothecary cabinet with a grid of twelve small drawer fronts"}
+{"id": "r132", "prompt": "a small wooden spinet piano on four legs with a steel string plate"}
+{"id": "r133", "prompt": "a twin-head steel parking meter on one post"}
+{"id": "r134", "prompt": "a steel bench grinder on a wooden pedestal"}
+{"id": "r135", "prompt": "a wooden fence panel between two concrete posts"}
+{"id": "r136", "prompt": "a steel safety railing forming an L around a corner, one metre each way"}
+{"id": "r137", "prompt": "a small steel bench anvil on a concrete block"}
+{"id": "r138", "prompt": "a round glass side table on a single steel pedestal"}
+{"id": "r139", "prompt": "a wooden top-bar beehive with sloping sides, on four legs"}
+{"id": "r140", "prompt": "a steel five-a-side football goal frame"}
+{"id": "r141", "prompt": "a freestanding steel handrail on two posts, one and a half metres long"}
+{"id": "r142", "prompt": "a steel work platform with two steps up to a railed deck"}
+{"id": "r143", "prompt": "a glass door in a concrete door surround one and a half metres wide"}
+{"id": "r144", "prompt": "a glass conference table two metres long on two concrete pedestals"}
+{"id": "r145", "prompt": "a round wooden caf\u00e9 table on a single central pedestal"}
+{"id": "r146", "prompt": "a wooden grandfather clock case"}
+{"id": "r147", "prompt": "a steel charger unit on a free-standing steel post"}
+{"id": "r148", "prompt": "a steel recycling container with two square slots in its lid"}
+{"id": "r149", "prompt": "a small wooden chair sized for a four-year-old"}
+{"id": "r150", "prompt": "a glass conference table two metres long on two concrete pedestals"}
+{"id": "r151", "prompt": "a small wooden dollhouse on a table-height stand"}
+{"id": "r152", "prompt": "a single steel scaffold bay with horizontal ledgers and a steel deck"}
+{"id": "r153", "prompt": "a wooden garden bench with armrests at both ends"}
+{"id": "r154", "prompt": "a steel charger unit on a free-standing steel post"}
+{"id": "r155", "prompt": "a low concrete garden wall eighty centimetres long, forty centimetres high and ten centimetres thick"}
+{"id": "r156", "prompt": "a wooden compost box with a hinged lid"}
+{"id": "r157", "prompt": "a wooden linen cupboard with two doors and a shelf inside"}
+{"id": "r158", "prompt": "a one-metre steel bollard with a flat top, bolted to a square plate"}
+{"id": "r159", "prompt": "a concrete stoop of three steps sixty centimetres wide"}
+{"id": "r160", "prompt": "a full-length mirror in a wooden frame standing on two feet"}
+{"id": "r161", "prompt": "a mobile steel access tower with a ladder built into one end"}
+{"id": "r162", "prompt": "a small steel hockey goal frame with a back bar along the floor"}
+{"id": "r163", "prompt": "a steel safety cabinet with a glass viewing panel"}
+{"id": "r164", "prompt": "a small wooden chair sized for a four-year-old"}
+{"id": "r165", "prompt": "a one-metre steel bollard with a flat top, bolted to a square plate"}
+{"id": "r166", "prompt": "a wooden potting counter with a cast concrete worktop and a slatted lower shelf"}
+{"id": "r167", "prompt": "a steel office desk with a wooden modesty panel across the front"}
+{"id": "r168", "prompt": "a steel boarding step with four narrow treads, seventy centimetres tall"}
+{"id": "r169", "prompt": "a pair of steel newspaper boxes standing side by side"}
+{"id": "r170", "prompt": "a two-level display podium of drywall on a wooden frame"}
+{"id": "r171", "prompt": "a slatted wooden compost bin about one metre on each side"}
+{"id": "r172", "prompt": "a wooden end table with one drawer under its top"}
+{"id": "r173", "prompt": "a steel junior football goal on a rectangular ground frame"}
+{"id": "r174", "prompt": "a single steel scaffold bay with horizontal ledgers and a steel deck"}
+{"id": "r175", "prompt": "a steel handball goal frame three metres across and two metres high"}
+{"id": "r176", "prompt": "a wooden checkout counter with a steel kick plate along its base"}
+{"id": "r177", "prompt": "a steel bench grinder on a wooden pedestal"}
+{"id": "r178", "prompt": "a steel charger unit on a free-standing steel post"}
+{"id": "r179", "prompt": "a twin-head steel parking meter on one post"}
+{"id": "r180", "prompt": "a wooden rug loom on a steel base frame"}
+{"id": "r181", "prompt": "a wooden floor-standing clock with a narrow waist and a wide base"}
+{"id": "r182", "prompt": "a low wooden speaker's platform with a steel handrail along the back"}
+{"id": "r183", "prompt": "a steel wine press with a square wooden crate for a basket, on a concrete slab"}
+{"id": "r184", "prompt": "a wooden armchair with flat wide armrests"}
+{"id": "r185", "prompt": "a wooden climbing frame with a slide down one side"}
+{"id": "r186", "prompt": "a three-panel dressing mirror with wooden frames, standing folded partly open"}
+{"id": "r187", "prompt": "a wooden piano bench"}
+{"id": "r188", "prompt": "a steel electrical transformer box on a concrete pad"}
+{"id": "r189", "prompt": "a concrete wall section one metre square and ten centimetres thick with a square window opening"}
+{"id": "r190", "prompt": "a wooden-framed fence panel with a steel sheet infill"}
+{"id": "r191", "prompt": "a drafting table with a steel base and a tilted wooden board"}
+{"id": "r192", "prompt": "a round glass side table on a single steel pedestal"}
+{"id": "r193", "prompt": "a steel car-park pay station the size of a tall cabinet"}
+{"id": "r194", "prompt": "a horizontal-slat wooden privacy screen on steel posts"}
+{"id": "r195", "prompt": "a steel charger unit on a free-standing steel post"}
+{"id": "r196", "prompt": "a tall wooden longcase clock with a hood on top"}
+{"id": "r197", "prompt": "a glass console table with a wooden frame"}
+{"id": "r198", "prompt": "a wooden beehive with a flat telescoping lid over two boxes"}
+{"id": "r199", "prompt": "a steel log burner with a glass front on a concrete hearth slab"}
+{"id": "r200", "prompt": "a small steel hockey goal frame with a back bar along the floor"}
+{"id": "r201", "prompt": "a small steel waste skip with straight sides and two lifting lugs"}
+{"id": "r202", "prompt": "a wooden picket fence section two metres long on steel posts"}
+{"id": "r203", "prompt": "a long wooden refectory table on six legs"}
+{"id": "r204", "prompt": "a freestanding steel handrail on two posts, one and a half metres long"}
+{"id": "r205", "prompt": "a steel electrical switch cabinet on a raised concrete plinth"}
+{"id": "r206", "prompt": "a wooden garden bench with armrests at both ends"}
+{"id": "r207", "prompt": "a two-storey wooden dollhouse with an open back"}
+{"id": "r208", "prompt": "a wooden schoolroom chair with a curved backrest"}
+{"id": "r209", "prompt": "a wooden teacher's desk on a steel frame, with one drawer"}
+{"id": "r210", "prompt": "a wooden sandbox with a cover that slides off in two halves"}
+{"id": "r211", "prompt": "a steel electric-vehicle charging post"}
+{"id": "r212", "prompt": "a wooden climbing frame with a slide down one side"}
+{"id": "r213", "prompt": "a library book trolley with a steel frame and three flat wooden shelves"}
+{"id": "r214", "prompt": "a wooden cabinet for vinyl records with open square compartments"}
+{"id": "r215", "prompt": "a square concrete bollard ninety centimetres tall and twenty-five centimetres on a side"}
+{"id": "r216", "prompt": "a museum display case of glass panes on a wooden plinth"}
+{"id": "r217", "prompt": "a steel newspaper box with a solid front and a flat hinged lid"}
+{"id": "r218", "prompt": "a wooden-framed fence panel with a steel sheet infill"}
+{"id": "r219", "prompt": "a steel log burner with a glass front on a concrete hearth slab"}
+{"id": "r220", "prompt": "a steel laboratory fume cupboard with a glass sash"}
+{"id": "r221", "prompt": "a row of three short concrete bollards half a metre apart"}
+{"id": "r222", "prompt": "a low concrete garden wall eighty centimetres long, forty centimetres high and ten centimetres thick"}
+{"id": "r223", "prompt": "a wooden cheval mirror held between two uprights"}
+{"id": "r224", "prompt": "a steel wood-burning stove with a glass door, on four short legs"}
+{"id": "r225", "prompt": "a small steel bench anvil on a concrete block"}
+{"id": "r226", "prompt": "a concrete wall section one metre square and ten centimetres thick with a square window opening"}
+{"id": "r227", "prompt": "a tall wooden longcase clock with a hood on top"}
+{"id": "r228", "prompt": "a steel metal lathe on a wooden bench with two legs at each end"}
+{"id": "r229", "prompt": "a wooden writing table with tapered legs"}
+{"id": "r230", "prompt": "a backless wooden hallway bench"}
+{"id": "r231", "prompt": "a library book trolley with a steel frame and three flat wooden shelves"}
+{"id": "r232", "prompt": "a flatbed cart with a steel frame, a wooden bed and a push handle"}
+{"id": "r233", "prompt": "a small steel transformer behind a low wooden screen, on a concrete base"}
+{"id": "r234", "prompt": "a square wooden card table for four players"}
+{"id": "r235", "prompt": "a small steel hockey goal frame with a back bar along the floor"}
+{"id": "r236", "prompt": "a square concrete bollard ninety centimetres tall and twenty-five centimetres on a side"}
+{"id": "r237", "prompt": "a horizontal-slat wooden privacy screen on steel posts"}
+{"id": "r238", "prompt": "a bakery display case with a curved glass front and a wooden base"}
+{"id": "r239", "prompt": "a winners' podium of three concrete steps forty centimetres wide and at most half a metre tall, with wooden tops"}
+{"id": "r240", "prompt": "a steel twin-socket charging pillar on a square base plate"}
+{"id": "r241", "prompt": "a sturdy wooden kitchen chair with spindles in its back"}
+{"id": "r242", "prompt": "a steel parking meter on a single post"}
+{"id": "r243", "prompt": "a pad-mounted steel transformer with four cooling fins, on a concrete slab"}
+{"id": "r244", "prompt": "a full-length mirror in a wooden frame standing on two feet"}
+{"id": "r245", "prompt": "a wooden pinball machine with a glass playfield cover, on four legs"}
+{"id": "r246", "prompt": "a steel drill press standing on a wooden workbench"}
+{"id": "r247", "prompt": "a square wooden card table for four players"}
+{"id": "r248", "prompt": "a small steel waste skip with straight sides and two lifting lugs"}
+{"id": "r249", "prompt": "a steel roll-off container one and a half metres long"}
+{"id": "r250", "prompt": "a drywall wall section with a doorway, on a steel stud frame"}
+{"id": "r251", "prompt": "a wooden grandmother clock about one and a half metres tall"}
+{"id": "r252", "prompt": "a corner wooden play kitchen in two units set at right angles"}
+{"id": "r253", "prompt": "a steel hand truck with a wooden toe plate and two wheels"}
+{"id": "r254", "prompt": "a coffee-shop service counter with a drywall front and a wooden top"}
+{"id": "r255", "prompt": "an open-topped steel builder's skip one metre long with straight sides"}
+{"id": "r256", "prompt": "a sit-down wooden arcade table with a glass top over the screen"}
+{"id": "r257", "prompt": "a wooden climbing frame with a platform and a ladder"}
+{"id": "r258", "prompt": "a row of three short concrete bollards half a metre apart"}
+{"id": "r259", "prompt": "an open-fronted wooden compost bay made of planks"}
+{"id": "r260", "prompt": "a steel newspaper box with a solid front and a flat hinged lid"}
+{"id": "r261", "prompt": "a small wooden spinet piano on four legs with a steel string plate"}
+{"id": "r262", "prompt": "a steel bandsaw on a concrete block base"}
+{"id": "r263", "prompt": "a row of three short concrete bollards half a metre apart"}
+{"id": "r264", "prompt": "a steel drill press standing on a wooden workbench"}
+{"id": "r265", "prompt": "a steel free-paper dispenser on a single post"}
+{"id": "r266", "prompt": "a single steel scaffold bay with horizontal ledgers and a steel deck"}
+{"id": "r267", "prompt": "a wooden grandfather clock case"}
+{"id": "r268", "prompt": "a long, low wooden sideboard with three doors"}
+{"id": "r269", "prompt": "a drywall half-wall on a wooden frame with a wooden cap rail"}
+{"id": "r270", "prompt": "a table saw with a steel top on a wooden cabinet base"}
+{"id": "r271", "prompt": "a small steel waste skip with straight sides and two lifting lugs"}
+{"id": "r272", "prompt": "a steel anvil on a wooden stump"}
+{"id": "r273", "prompt": "a small steel bench anvil on a concrete block"}
+{"id": "r274", "prompt": "a wooden floor-standing clock with a narrow waist and a wide base"}
+{"id": "r275", "prompt": "a wooden harmonium on a steel pedal frame"}
+{"id": "r276", "prompt": "a small wooden dollhouse on a table-height stand"}
+{"id": "r277", "prompt": "a wooden playground climbing tower with a flat-roofed lookout, two and a half metres tall"}
+{"id": "r278", "prompt": "a steel anvil with a horn, on a square wooden base"}
+{"id": "r279", "prompt": "a steel biosafety cabinet with a glass front on a steel stand"}
+{"id": "r280", "prompt": "a low concrete garden wall eighty centimetres long, forty centimetres high and ten centimetres thick"}
+{"id": "r281", "prompt": "a steel handball goal frame three metres across and two metres high"}
+{"id": "r282", "prompt": "a two-level steel scaffold tower with a toe-board around the top deck"}
+{"id": "r283", "prompt": "a wooden climbing frame with a slide down one side"}
+{"id": "r284", "prompt": "a table saw with a steel top on a wooden cabinet base"}
+{"id": "r285", "prompt": "a horizontal-slat wooden privacy screen on steel posts"}
+{"id": "r286", "prompt": "a wooden cheval mirror held between two uprights"}
+{"id": "r287", "prompt": "a tall narrow steel pellet stove with a glass door"}
+{"id": "r288", "prompt": "a steel parking meter on a single post"}
+{"id": "r289", "prompt": "a wooden schoolroom chair with a curved backrest"}
+{"id": "r290", "prompt": "a wooden floor-standing clock with a narrow waist and a wide base"}
+{"id": "r291", "prompt": "a corner wooden play kitchen in two units set at right angles"}
+{"id": "r292", "prompt": "a drywall wall section with a doorway, on a steel stud frame"}
+{"id": "r293", "prompt": "an L-shaped concrete wall corner, each leg sixty centimetres long, half a metre high and ten centimetres thick"}
+{"id": "r294", "prompt": "a wooden cabinet for vinyl records with open square compartments"}
+{"id": "r295", "prompt": "a steel anvil with a horn, on a square wooden base"}
+{"id": "r296", "prompt": "a steel electrical transformer box on a concrete pad"}
+{"id": "r297", "prompt": "a low wooden speaker's platform with a steel handrail along the back"}
+{"id": "r298", "prompt": "a square concrete bollard ninety centimetres tall and twenty-five centimetres on a side"}
+{"id": "r299", "prompt": "a bakery display case with a curved glass front and a wooden base"}
+{"id": "r300", "prompt": "a drywall half-wall on a wooden frame with a wooden cap rail"}
+{"id": "r301", "prompt": "a wooden armchair with flat wide armrests"}
+{"id": "r302", "prompt": "an open-fronted wooden compost bay made of planks"}
+{"id": "r303", "prompt": "a steel junior football goal on a rectangular ground frame"}
+{"id": "r304", "prompt": "a wooden sandbox with a cover that slides off in two halves"}
+{"id": "r305", "prompt": "a museum display case of glass panes on a wooden plinth"}
+{"id": "r306", "prompt": "a low concrete garden wall eighty centimetres long, forty centimetres high and ten centimetres thick"}
+{"id": "r307", "prompt": "a glass door in a concrete door surround one and a half metres wide"}
+{"id": "r308", "prompt": "a drafting table with a steel base and a tilted wooden board"}
+{"id": "r309", "prompt": "an open-topped steel builder's skip one metre long with straight sides"}
+{"id": "r310", "prompt": "a wooden grand piano with a steel frame, its lid closed"}
+{"id": "r311", "prompt": "a steel laboratory fume cupboard with a glass sash"}
+{"id": "r312", "prompt": "a wooden climbing frame with a platform and a ladder"}
+{"id": "r313", "prompt": "a removable steel bollard standing in a flush steel base plate"}
+{"id": "r314", "prompt": "a square mirror on a wooden pedestal stand"}
+{"id": "r315", "prompt": "a square wooden card table for four players"}
+{"id": "r316", "prompt": "a steel five-a-side football goal frame"}
+{"id": "r317", "prompt": "a freestanding steel handrail on two posts, one and a half metres long"}
+{"id": "r318", "prompt": "a steel electrical distribution box with two doors, on a concrete footing"}
+{"id": "r319", "prompt": "a wooden sandbox with a cover that slides off in two halves"}
+{"id": "r320", "prompt": "a wooden beehive of three stacked boxes on a low stand"}
+{"id": "r321", "prompt": "a small wooden table loom on a steel stand"}
+{"id": "r322", "prompt": "a steel recycling container with two square slots in its lid"}
+{"id": "r323", "prompt": "a wooden piano bench"}
+{"id": "r324", "prompt": "a drywall half-wall on a wooden frame with a wooden cap rail"}
+{"id": "r325", "prompt": "a steel stove with a glass door and an open log store underneath"}
+{"id": "r326", "prompt": "a wooden toy kitchen with a hob, a sink and a cupboard"}
+{"id": "r327", "prompt": "a small wooden chair sized for a four-year-old"}
+{"id": "r328", "prompt": "a square wooden card table for four players"}
+{"id": "r329", "prompt": "a wooden cheese press with a steel lever"}
+{"id": "r330", "prompt": "a pad-mounted steel transformer with four cooling fins, on a concrete slab"}
+{"id": "r331", "prompt": "a wooden boot bench with three open cubbies below the seat"}
+{"id": "r332", "prompt": "a steel boarding step with four narrow treads, seventy centimetres tall"}
+{"id": "r333", "prompt": "a tall wooden longcase clock with a hood on top"}
+{"id": "r334", "prompt": "a wooden armchair with flat wide armrests"}
+{"id": "r335", "prompt": "a wooden sandpit frame one and a half metres square"}
+{"id": "r336", "prompt": "a steel office desk with a wooden modesty panel across the front"}
+{"id": "r337", "prompt": "a wooden linen cupboard with two doors and a shelf inside"}
+{"id": "r338", "prompt": "a two-storey wooden dollhouse with an open back"}
+{"id": "r339", "prompt": "a wooden floor-standing clock with a narrow waist and a wide base"}
+{"id": "r340", "prompt": "a steel parking meter on a single post"}
+{"id": "r341", "prompt": "a wooden plant trolley with a low steel chassis"}
+{"id": "r342", "prompt": "a steel-framed gate filled with vertical wooden boards"}
+{"id": "r343", "prompt": "a square mirror on a wooden pedestal stand"}
+{"id": "r344", "prompt": "a square mirror on a wooden pedestal stand"}
+{"id": "r345", "prompt": "a wooden compost bin built from four old pallets stood on edge"}
+{"id": "r346", "prompt": "a steel anvil on a wooden stump"}
+{"id": "r347", "prompt": "a wooden fence panel between two concrete posts"}
+{"id": "r348", "prompt": "a free-standing drywall exhibition wall on a wooden base"}
+{"id": "r349", "prompt": "a standing desk with a steel frame and a wooden worktop"}
+{"id": "r350", "prompt": "a glass-lidded wooden display table for a coin collection"}
+{"id": "r351", "prompt": "a square concrete bollard ninety centimetres tall and twenty-five centimetres on a side"}
+{"id": "r352", "prompt": "a wooden claw-machine cabinet with glass walls on its upper half"}
+{"id": "r353", "prompt": "a drywall half-wall on a wooden frame with a wooden cap rail"}
+{"id": "r354", "prompt": "a wooden dollhouse with a pitched roof and four rooms"}
+{"id": "r355", "prompt": "a glass conference table two metres long on two concrete pedestals"}
+{"id": "r356", "prompt": "a wooden grandmother clock about one and a half metres tall"}
+{"id": "r357", "prompt": "a wooden beehive with a flat telescoping lid over two boxes"}
+{"id": "r358", "prompt": "a small wooden dollhouse on a table-height stand"}
+{"id": "r359", "prompt": "a wooden rug loom on a steel base frame"}
+{"id": "r360", "prompt": "a three-panel dressing mirror with wooden frames, standing folded partly open"}
+{"id": "r361", "prompt": "a flat steel blast panel one metre wide and one metre tall on two steel feet"}
+{"id": "r362", "prompt": "a full-length mirror in a wooden frame standing on two feet"}
+{"id": "r363", "prompt": "an upright wooden arcade game cabinet with a glass screen"}
+{"id": "r364", "prompt": "a square concrete bollard ninety centimetres tall and twenty-five centimetres on a side"}
+{"id": "r365", "prompt": "a table saw with a steel top on a wooden cabinet base"}
+{"id": "r366", "prompt": "a cider press with a wooden frame and a steel screw"}
+{"id": "r367", "prompt": "a sliding glass patio door in a steel frame"}
+{"id": "r368", "prompt": "a steel loading-dock step with two treads and open sides"}
+{"id": "r369", "prompt": "a wooden armchair with flat wide armrests"}
+{"id": "r370", "prompt": "a school desk with a wooden top and a steel chair joined to it by a bar"}
+{"id": "r371", "prompt": "a steel wine press with a square wooden crate for a basket, on a concrete slab"}
+{"id": "r372", "prompt": "a steel free-paper dispenser on a single post"}
+{"id": "r373", "prompt": "a low concrete garden wall eighty centimetres long, forty centimetres high and ten centimetres thick"}
+{"id": "r374", "prompt": "a square concrete bollard ninety centimetres tall and twenty-five centimetres on a side"}
+{"id": "r375", "prompt": "a single wooden hive box with a flat lid"}
+{"id": "r376", "prompt": "a free-standing drywall exhibition wall on a wooden base"}
+{"id": "r377", "prompt": "a sit-down wooden arcade table with a glass top over the screen"}
+{"id": "r378", "prompt": "a pad-mounted steel transformer with four cooling fins, on a concrete slab"}
+{"id": "r379", "prompt": "a wooden fruit press with a slatted round basket and a steel screw, on a wooden base"}
+{"id": "r380", "prompt": "a steel bench grinder on a wooden pedestal"}
+{"id": "r381", "prompt": "a freestanding steel handrail on two posts, one and a half metres long"}
+{"id": "r382", "prompt": "a bakery display case with a curved glass front and a wooden base"}
+{"id": "r383", "prompt": "a wooden storage bench whose seat lifts to reveal a box underneath"}
+{"id": "r384", "prompt": "a bistro table with a glass top on a concrete pedestal"}
+{"id": "r385", "prompt": "a two-level steel scaffold tower with a toe-board around the top deck"}
+{"id": "r386", "prompt": "a wooden floor-standing clock with a narrow waist and a wide base"}
+{"id": "r387", "prompt": "a wooden picket fence section two metres long on steel posts"}
+{"id": "r388", "prompt": "a glass-lidded wooden display table for a coin collection"}
+{"id": "r389", "prompt": "a wooden fence panel between two concrete posts"}
+{"id": "r390", "prompt": "a steel boarding step with four narrow treads, seventy centimetres tall"}
+{"id": "r391", "prompt": "a steel bench grinder on a wooden pedestal"}
+{"id": "r392", "prompt": "a wooden floor-standing clock with a narrow waist and a wide base"}
+{"id": "r393", "prompt": "a three-bay wooden compost bin with solid board dividers"}
+{"id": "r394", "prompt": "a wooden stacking chair with a square back panel"}
+{"id": "r395", "prompt": "a wooden cabinet for vinyl records with open square compartments"}
+{"id": "r396", "prompt": "a wooden rug loom on a steel base frame"}
+{"id": "r397", "prompt": "a wooden fruit press with a slatted round basket and a steel screw, on a wooden base"}
+{"id": "r398", "prompt": "a flat steel blast panel one metre wide and one metre tall on two steel feet"}
+{"id": "r399", "prompt": "a square wooden sandbox with a corner seat at each corner"}
+{"id": "r400", "prompt": "a wooden piano bench"}
+{"id": "r401", "prompt": "a wooden dollhouse shaped like a narrow three-storey townhouse"}
+{"id": "r402", "prompt": "a wooden pinball machine with a glass playfield cover, on four legs"}
+{"id": "r403", "prompt": "a wooden grandfather clock case"}
+{"id": "r404", "prompt": "a wooden climbing cube for toddlers with bars on every side"}
+{"id": "r405", "prompt": "a steel-framed gate filled with vertical wooden boards"}
+{"id": "r406", "prompt": "a steel anvil with a horn, on a square wooden base"}
+{"id": "r407", "prompt": "a drafting table with a steel base and a tilted wooden board"}
+{"id": "r408", "prompt": "a steel newspaper honesty box on four short legs"}
+{"id": "r409", "prompt": "a sit-down wooden arcade table with a glass top over the screen"}
+{"id": "r410", "prompt": "a single steel scaffold bay with horizontal ledgers and a steel deck"}
+{"id": "r411", "prompt": "a wooden pinball machine with a glass playfield cover, on four legs"}
+{"id": "r412", "prompt": "a steel scaffold tower two metres tall with a deck on top"}
+{"id": "r413", "prompt": "a steel blacksmith's anvil bolted to a three-legged wooden stand"}
+{"id": "r414", "prompt": "a low wooden speaker's platform with a steel handrail along the back"}
+{"id": "r415", "prompt": "a one-metre steel bollard with a flat top, bolted to a square plate"}
+{"id": "r416", "prompt": "a steel drill press standing on a wooden workbench"}
+{"id": "r417", "prompt": "a wooden grand piano with a steel frame, its lid closed"}
+{"id": "r418", "prompt": "a wooden dollhouse with a pitched roof and four rooms"}
+{"id": "r419", "prompt": "a glass trophy cabinet with a wooden frame and sliding glass doors"}
+{"id": "r420", "prompt": "a wooden compost box with a hinged lid"}
+{"id": "r421", "prompt": "a flatbed cart with a steel frame, a wooden bed and a push handle"}
+{"id": "r422", "prompt": "a wooden plant trolley with a low steel chassis"}
+{"id": "r423", "prompt": "a winners' podium of three concrete steps forty centimetres wide and at most half a metre tall, with wooden tops"}
+{"id": "r424", "prompt": "a table saw with a steel top on a wooden cabinet base"}
+{"id": "r425", "prompt": "a concrete stoop of three steps sixty centimetres wide"}
+{"id": "r426", "prompt": "a round wooden caf\u00e9 table on a single central pedestal"}
+{"id": "r427", "prompt": "a wooden play shop counter for children with a flat canopy on two posts"}
+{"id": "r428", "prompt": "a small wooden chair sized for a four-year-old"}
+{"id": "r429", "prompt": "a wooden picket fence section two metres long on steel posts"}
+{"id": "r430", "prompt": "a quarter-turn set of two concrete steps, each tread fifty centimetres wide"}
+{"id": "r431", "prompt": "a pair of steel newspaper boxes standing side by side"}
+{"id": "r432", "prompt": "a wooden climbing cube for toddlers with bars on every side"}
+{"id": "r433", "prompt": "a steel loading-dock step with two treads and open sides"}
+{"id": "r434", "prompt": "a steel scaffold tower two metres tall with a deck on top"}
+{"id": "r435", "prompt": "a wooden beehive of three stacked boxes on a low stand"}
+{"id": "r436", "prompt": "a wooden storage bench whose seat lifts to reveal a box underneath"}
+{"id": "r437", "prompt": "a steel electrical transformer box on a concrete pad"}
+{"id": "r438", "prompt": "a steel bench grinder on a wooden pedestal"}
+{"id": "r439", "prompt": "a small steel transformer behind a low wooden screen, on a concrete base"}
+{"id": "r440", "prompt": "a low wooden speaker's platform with a steel handrail along the back"}
+{"id": "r441", "prompt": "a wooden boot bench with three open cubbies below the seat"}
+{"id": "r442", "prompt": "a drafting table with a steel base and a tilted wooden board"}
+{"id": "r443", "prompt": "a steel anvil on a wooden stump"}
+{"id": "r444", "prompt": "a wooden pinball machine with a glass playfield cover, on four legs"}
+{"id": "r445", "prompt": "a wooden climbing cube for toddlers with bars on every side"}
+{"id": "r446", "prompt": "a narrow wooden console table for a hallway"}
+{"id": "r447", "prompt": "an L-shaped concrete wall corner, each leg sixty centimetres long, half a metre high and ten centimetres thick"}
+{"id": "r448", "prompt": "a steel five-a-side football goal frame"}
+{"id": "r449", "prompt": "a steel twin-socket charging pillar on a square base plate"}
+{"id": "r450", "prompt": "a row of three short concrete bollards half a metre apart"}
+{"id": "r451", "prompt": "a wooden writing table with tapered legs"}
+{"id": "r452", "prompt": "a steel free-paper dispenser on a single post"}
+{"id": "r453", "prompt": "a steel roll-off container one and a half metres long"}
+{"id": "r454", "prompt": "a small steel waste skip with straight sides and two lifting lugs"}
+{"id": "r455", "prompt": "a small steel bench anvil on a concrete block"}
+{"id": "r456", "prompt": "a steel boarding step with four narrow treads, seventy centimetres tall"}
+{"id": "r457", "prompt": "a steel scaffold tower two metres tall with a deck on top"}
+{"id": "r458", "prompt": "a wooden sandbox with a cover that slides off in two halves"}
+{"id": "r459", "prompt": "a square wooden sandbox with a corner seat at each corner"}
+{"id": "r460", "prompt": "a steel electric-vehicle charging post"}
+{"id": "r461", "prompt": "a steel laboratory glove box with a glass viewing window"}
+{"id": "r462", "prompt": "a small steel hockey goal frame with a back bar along the floor"}
+{"id": "r463", "prompt": "a wooden toy kitchen with a hob, a sink and a cupboard"}
+{"id": "r464", "prompt": "a wooden-framed fence panel with a steel sheet infill"}
+{"id": "r465", "prompt": "a twin-head steel parking meter on one post"}
+{"id": "r466", "prompt": "a steel loading-dock step with two treads and open sides"}
+{"id": "r467", "prompt": "a steel loading-dock step with two treads and open sides"}
+{"id": "r468", "prompt": "a wooden sandpit frame one and a half metres square"}
+{"id": "r469", "prompt": "a wooden compost bin built from four old pallets stood on edge"}
+{"id": "r470", "prompt": "a steel electric-vehicle charging post"}
+{"id": "r471", "prompt": "a concrete stoop of three steps sixty centimetres wide"}
+{"id": "r472", "prompt": "a three-panel dressing mirror with wooden frames, standing folded partly open"}
+{"id": "r473", "prompt": "a steel newspaper box with a solid front and a flat hinged lid"}
+{"id": "r474", "prompt": "a sit-down wooden arcade table with a glass top over the screen"}
+{"id": "r475", "prompt": "a steel-framed glass revolving door with four wings"}
+{"id": "r476", "prompt": "a steel stove with a glass window and a flue pipe rising from its top"}
+{"id": "r477", "prompt": "a steel drill press standing on a wooden workbench"}
+{"id": "r478", "prompt": "a wooden beehive of three stacked boxes on a low stand"}
+{"id": "r479", "prompt": "a small wooden spinet piano on four legs with a steel string plate"}
+{"id": "r480", "prompt": "a slatted wooden compost bin about one metre on each side"}
+{"id": "r481", "prompt": "a wooden dollhouse shaped like a narrow three-storey townhouse"}
+{"id": "r482", "prompt": "a pad-mounted steel transformer with four cooling fins, on a concrete slab"}
+{"id": "r483", "prompt": "a wooden schoolroom chair with a curved backrest"}
+{"id": "r484", "prompt": "a flat steel blast panel one metre wide and one metre tall on two steel feet"}
+{"id": "r485", "prompt": "a long wooden refectory table on six legs"}
+{"id": "r486", "prompt": "a square wooden card table for four players"}
+{"id": "r487", "prompt": "a wooden garden bench with armrests at both ends"}
+{"id": "r488", "prompt": "a row of three short concrete bollards half a metre apart"}
+{"id": "r489", "prompt": "a glass console table with a wooden frame"}
+{"id": "r490", "prompt": "a narrow wooden console table for a hallway"}
+{"id": "r491", "prompt": "a row of three short concrete bollards half a metre apart"}
+{"id": "r492", "prompt": "a pair of steel newspaper boxes standing side by side"}
+{"id": "r493", "prompt": "a square concrete bollard ninety centimetres tall and twenty-five centimetres on a side"}
+{"id": "r494", "prompt": "a concrete stoop of three steps sixty centimetres wide"}
+{"id": "r495", "prompt": "a wooden playground climbing tower with a flat-roofed lookout, two and a half metres tall"}
+{"id": "r496", "prompt": "a steel stove with a glass door and an open log store underneath"}
+{"id": "r497", "prompt": "a wooden fruit press with a slatted round basket and a steel screw, on a wooden base"}
+{"id": "r498", "prompt": "a wooden checkout counter with a steel kick plate along its base"}
+{"id": "r499", "prompt": "an L-shaped concrete wall corner, each leg sixty centimetres long, half a metre high and ten centimetres thick"}
+{"id": "r500", "prompt": "a wooden compost bin built from four old pallets stood on edge"}
+{"id": "r501", "prompt": "a fishmonger's display counter with a concrete top on a steel frame"}
+{"id": "r502", "prompt": "a tall wooden longcase clock with a hood on top"}
+{"id": "r503", "prompt": "a glass trophy cabinet with a wooden frame and sliding glass doors"}
+{"id": "r504", "prompt": "a wooden compost box with a hinged lid"}
+{"id": "r505", "prompt": "a steel safety cabinet with a glass viewing panel"}
+{"id": "r506", "prompt": "a steel rapid-charging cabinet two metres tall"}
+{"id": "r507", "prompt": "a two-storey wooden dollhouse with an open back"}
+{"id": "r508", "prompt": "a steel parking ticket machine on a short pedestal"}
+{"id": "r509", "prompt": "a standing desk with a steel frame and a wooden worktop"}
+{"id": "r510", "prompt": "a wooden beehive with a flat telescoping lid over two boxes"}
+{"id": "r511", "prompt": "a three-tier winners' podium of wooden boxes on a steel frame"}
+{"id": "r512", "prompt": "a steel five-a-side football goal frame"}
+{"id": "r513", "prompt": "a small wooden dollhouse on a table-height stand"}
+{"id": "r514", "prompt": "a steel electrical switch cabinet on a raised concrete plinth"}
+{"id": "r515", "prompt": "a steel twin-socket charging pillar on a square base plate"}
+{"id": "r516", "prompt": "a row of three short concrete bollards half a metre apart"}
+{"id": "r517", "prompt": "a round wooden caf\u00e9 table on a single central pedestal"}
+{"id": "r518", "prompt": "a small wooden chair sized for a four-year-old"}
+{"id": "r519", "prompt": "a square wooden sandbox with a corner seat at each corner"}
+{"id": "r520", "prompt": "a wooden dollhouse shaped like a narrow three-storey townhouse"}
+{"id": "r521", "prompt": "a removable steel bollard standing in a flush steel base plate"}
+{"id": "r522", "prompt": "a steel parking meter on a single post"}
+{"id": "r523", "prompt": "a pair of steel newspaper boxes standing side by side"}
+{"id": "r524", "prompt": "a table saw with a steel top on a wooden cabinet base"}
+{"id": "r525", "prompt": "a wooden checkout counter with a steel kick plate along its base"}
+{"id": "r526", "prompt": "a corner wooden play kitchen in two units set at right angles"}
+{"id": "r527", "prompt": "a narrow wooden console table for a hallway"}
+{"id": "r528", "prompt": "a glass console table with a wooden frame"}
+{"id": "r529", "prompt": "a child's wooden play kitchen with an oven door and a tall back panel"}
+{"id": "r530", "prompt": "a steel drill press standing on a wooden workbench"}
+{"id": "r531", "prompt": "a steel parking ticket machine on a short pedestal"}
+{"id": "r532", "prompt": "a single wooden hive box with a flat lid"}
+{"id": "r533", "prompt": "a two-level steel scaffold tower with a toe-board around the top deck"}
+{"id": "r534", "prompt": "a wooden writing table with tapered legs"}
+{"id": "r535", "prompt": "a flatbed cart with a steel frame, a wooden bed and a push handle"}
+{"id": "r536", "prompt": "a steel recycling container with two square slots in its lid"}
+{"id": "r537", "prompt": "a backless wooden hallway bench"}
+{"id": "r538", "prompt": "a wooden stacking chair with a square back panel"}
+{"id": "r539", "prompt": "a tall narrow steel pellet stove with a glass door"}
+{"id": "r540", "prompt": "a long wooden refectory table on six legs"}
+{"id": "r541", "prompt": "a low concrete garden wall eighty centimetres long, forty centimetres high and ten centimetres thick"}
+{"id": "r542", "prompt": "a round wooden caf\u00e9 table on a single central pedestal"}
+{"id": "r543", "prompt": "a steel free-paper dispenser on a single post"}
+{"id": "r544", "prompt": "a drywall wall section with a doorway, on a steel stud frame"}
+{"id": "r545", "prompt": "a full-length mirror in a wooden frame standing on two feet"}
+{"id": "r546", "prompt": "a wooden storage bench whose seat lifts to reveal a box underneath"}
+{"id": "r547", "prompt": "an L-shaped drywall partition on steel studs, one metre each way"}
+{"id": "r548", "prompt": "a tall narrow steel pellet stove with a glass door"}
+{"id": "r549", "prompt": "a glass door in a concrete door surround one and a half metres wide"}
+{"id": "r550", "prompt": "a wooden plant trolley with a low steel chassis"}
+{"id": "r551", "prompt": "a steel loading-dock step with two treads and open sides"}
+{"id": "r552", "prompt": "a library book trolley with a steel frame and three flat wooden shelves"}
+{"id": "r553", "prompt": "a bakery display case with a curved glass front and a wooden base"}
+{"id": "r554", "prompt": "a steel free-paper dispenser on a single post"}
+{"id": "r555", "prompt": "a wooden writing table with tapered legs"}
+{"id": "r556", "prompt": "a one-metre steel bollard with a flat top, bolted to a square plate"}
+{"id": "r557", "prompt": "a steel handball goal frame three metres across and two metres high"}
+{"id": "r558", "prompt": "a single wooden hive box with a flat lid"}
+{"id": "r559", "prompt": "a wooden compost bin built from four old pallets stood on edge"}
+{"id": "r560", "prompt": "a steel newspaper honesty box on four short legs"}
+{"id": "r561", "prompt": "a one-metre steel bollard with a flat top, bolted to a square plate"}
+{"id": "r562", "prompt": "a bistro table with a glass top on a concrete pedestal"}
+{"id": "r563", "prompt": "a wooden schoolroom chair with a curved backrest"}
+{"id": "r564", "prompt": "a steel parking ticket machine on a short pedestal"}
+{"id": "r565", "prompt": "a wooden play shop counter for children with a flat canopy on two posts"}
+{"id": "r566", "prompt": "a steel dumpster with a flat lid, one and a half metres wide"}
+{"id": "r567", "prompt": "an L-shaped drywall partition on steel studs, one metre each way"}
+{"id": "r568", "prompt": "a wooden playground climbing tower with a flat-roofed lookout, two and a half metres tall"}
+{"id": "r569", "prompt": "a small wooden spinet piano on four legs with a steel string plate"}
+{"id": "r570", "prompt": "a steel safety railing forming an L around a corner, one metre each way"}
+{"id": "r571", "prompt": "an upright piano with a wooden case and a steel frame inside"}
+{"id": "r572", "prompt": "a glass conference table two metres long on two concrete pedestals"}
+{"id": "r573", "prompt": "a steel-framed glass revolving door with four wings"}
+{"id": "r574", "prompt": "a round wooden caf\u00e9 table on a single central pedestal"}
+{"id": "r575", "prompt": "a square mirror on a wooden pedestal stand"}
+{"id": "r576", "prompt": "a wooden bathroom vanity cabinet with a single door"}
+{"id": "r577", "prompt": "a wooden grandmother clock about one and a half metres tall"}
+{"id": "r578", "prompt": "a sturdy wooden kitchen chair with spindles in its back"}
+{"id": "r579", "prompt": "a square mirror on a wooden pedestal stand"}
+{"id": "r580", "prompt": "a concrete wall section one metre square and ten centimetres thick with a square window opening"}
+{"id": "r581", "prompt": "a square mirror on a wooden pedestal stand"}
+{"id": "r582", "prompt": "a wooden grandfather clock case"}
+{"id": "r583", "prompt": "a wooden beehive of three stacked boxes on a low stand"}
+{"id": "r584", "prompt": "a steel biosafety cabinet with a glass front on a steel stand"}
+{"id": "r585", "prompt": "a quarter-turn set of two concrete steps, each tread fifty centimetres wide"}
+{"id": "r586", "prompt": "a steel five-a-side football goal frame"}
+{"id": "r587", "prompt": "a wooden cabinet for vinyl records with open square compartments"}
+{"id": "r588", "prompt": "a wooden cabinet for vinyl records with open square compartments"}
+{"id": "r589", "prompt": "a wooden checkout counter with a steel kick plate along its base"}
+{"id": "r590", "prompt": "a pad-mounted steel transformer with four cooling fins, on a concrete slab"}
+{"id": "r591", "prompt": "a steel free-paper dispenser on a single post"}
+{"id": "r592", "prompt": "a wooden apothecary cabinet with a grid of twelve small drawer fronts"}
+{"id": "r593", "prompt": "a steel anvil with a horn, on a square wooden base"}
+{"id": "r594", "prompt": "a backless wooden hallway bench"}
+{"id": "r595", "prompt": "a table saw with a steel top on a wooden cabinet base"}
+{"id": "r596", "prompt": "a steel scaffold tower two metres tall with a deck on top"}
+{"id": "r597", "prompt": "a long wooden refectory table on six legs"}
+{"id": "r598", "prompt": "a museum display case of glass panes on a wooden plinth"}
+{"id": "r599", "prompt": "a wooden piano bench"}
+{"id": "r600", "prompt": "a bistro table with a glass top on a concrete pedestal"}
+{"id": "r601", "prompt": "a wooden plant trolley with a low steel chassis"}
+{"id": "r602", "prompt": "a wooden playground climbing tower with a flat-roofed lookout, two and a half metres tall"}
+{"id": "r603", "prompt": "a wooden-framed fence panel with a steel sheet infill"}
+{"id": "r604", "prompt": "a small wooden spinet piano on four legs with a steel string plate"}
+{"id": "r605", "prompt": "an open-fronted wooden compost bay made of planks"}
+{"id": "r606", "prompt": "a steel drill press standing on a wooden workbench"}
+{"id": "r607", "prompt": "a wooden bathroom vanity cabinet with a single door"}
+{"id": "r608", "prompt": "a wooden sandpit frame one and a half metres square"}
+{"id": "r609", "prompt": "a wooden pinball machine with a glass playfield cover, on four legs"}
+{"id": "r610", "prompt": "a steel anvil on a wooden stump"}
+{"id": "r611", "prompt": "a small wooden chair sized for a four-year-old"}
+{"id": "r612", "prompt": "a steel anvil on a wooden stump"}
+{"id": "r613", "prompt": "a steel metal lathe on a wooden bench with two legs at each end"}
+{"id": "r614", "prompt": "a cider press with a wooden frame and a steel screw"}
+{"id": "r615", "prompt": "a drywall half-wall on a wooden frame with a wooden cap rail"}
+{"id": "r616", "prompt": "a steel boarding step with four narrow treads, seventy centimetres tall"}
+{"id": "r617", "prompt": "a wooden playground climbing tower with a flat-roofed lookout, two and a half metres tall"}
+{"id": "r618", "prompt": "a steel bench grinder on a wooden pedestal"}
+{"id": "r619", "prompt": "an L-shaped drywall partition on steel studs, one metre each way"}
+{"id": "r620", "prompt": "a drywall half-wall on a wooden frame with a wooden cap rail"}
+{"id": "r621", "prompt": "a wooden grand piano with a steel frame, its lid closed"}
+{"id": "r622", "prompt": "a drafting table with a steel base and a tilted wooden board"}
+{"id": "r623", "prompt": "a wooden floor-standing clock with a narrow waist and a wide base"}
+{"id": "r624", "prompt": "a child's wooden play kitchen with an oven door and a tall back panel"}
+{"id": "r625", "prompt": "a steel handball goal frame three metres across and two metres high"}
+{"id": "r626", "prompt": "a winners' podium of three concrete steps forty centimetres wide and at most half a metre tall, with wooden tops"}
+{"id": "r627", "prompt": "a steel parking ticket machine on a short pedestal"}
+{"id": "r628", "prompt": "a wooden stacking chair with a square back panel"}
+{"id": "r629", "prompt": "a wooden-framed fence panel with a steel sheet infill"}
+{"id": "r630", "prompt": "a tall mirror in a steel frame on a steel T-shaped base"}
+{"id": "r631", "prompt": "a wooden top-bar beehive with sloping sides, on four legs"}
+{"id": "r632", "prompt": "a coffee-shop service counter with a drywall front and a wooden top"}
+{"id": "r633", "prompt": "a three-bay wooden compost bin with solid board dividers"}
+{"id": "r634", "prompt": "a three-bay wooden compost bin with solid board dividers"}
+{"id": "r635", "prompt": "a removable steel bollard standing in a flush steel base plate"}
+{"id": "r636", "prompt": "a pair of glass French doors in a wooden frame"}
+{"id": "r637", "prompt": "a cider press with a wooden frame and a steel screw"}
+{"id": "r638", "prompt": "a sturdy wooden kitchen chair with spindles in its back"}
+{"id": "r639", "prompt": "a winners' podium of three concrete steps forty centimetres wide and at most half a metre tall, with wooden tops"}
+{"id": "r640", "prompt": "a steel newspaper box with a solid front and a flat hinged lid"}
+{"id": "r641", "prompt": "a winners' podium of three concrete steps forty centimetres wide and at most half a metre tall, with wooden tops"}
+{"id": "r642", "prompt": "a wooden dollhouse with a pitched roof and four rooms"}
+{"id": "r643", "prompt": "a backless wooden hallway bench"}
+{"id": "r644", "prompt": "a wooden checkout counter with a steel kick plate along its base"}
+{"id": "r645", "prompt": "a steel junior football goal on a rectangular ground frame"}
+{"id": "r646", "prompt": "a steel hand truck with a wooden toe plate and two wheels"}
+{"id": "r647", "prompt": "a wooden checkout counter with a steel kick plate along its base"}
+{"id": "r648", "prompt": "a steel safety railing forming an L around a corner, one metre each way"}
+{"id": "r649", "prompt": "a wooden rug loom on a steel base frame"}
+{"id": "r650", "prompt": "a sit-down wooden arcade table with a glass top over the screen"}
+{"id": "r651", "prompt": "a wooden-framed fence panel with a steel sheet infill"}
+{"id": "r652", "prompt": "a small wooden table loom on a steel stand"}
+{"id": "r653", "prompt": "a concrete stoop of three steps sixty centimetres wide"}
+{"id": "r654", "prompt": "a row of three short concrete bollards half a metre apart"}
+{"id": "r655", "prompt": "a tall glass curio cabinet with a steel frame and three glass shelves"}
+{"id": "r656", "prompt": "a steel log burner with a glass front on a concrete hearth slab"}
+{"id": "r657", "prompt": "a one-metre steel bollard with a flat top, bolted to a square plate"}
+{"id": "r658", "prompt": "a steel car-park pay station the size of a tall cabinet"}
+{"id": "r659", "prompt": "an open-topped steel builder's skip one metre long with straight sides"}
+{"id": "r660", "prompt": "a glass-lidded wooden display table for a coin collection"}
+{"id": "r661", "prompt": "a wooden-framed fence panel with a steel sheet infill"}
+{"id": "r662", "prompt": "a low concrete garden wall eighty centimetres long, forty centimetres high and ten centimetres thick"}
+{"id": "r663", "prompt": "a wooden grandfather clock case"}
+{"id": "r664", "prompt": "a wooden writing table with tapered legs"}
+{"id": "r665", "prompt": "a steel junior football goal on a rectangular ground frame"}
+{"id": "r666", "prompt": "a steel safety railing forming an L around a corner, one metre each way"}
+{"id": "r667", "prompt": "a standing desk with a steel frame and a wooden worktop"}
+{"id": "r668", "prompt": "a steel bench grinder on a wooden pedestal"}
+{"id": "r669", "prompt": "a steel safety cabinet with a glass viewing panel"}
+{"id": "r670", "prompt": "a children's wooden sandbox whose lid folds out into two benches"}
+{"id": "r671", "prompt": "a wooden toy kitchen with a hob, a sink and a cupboard"}
+{"id": "r672", "prompt": "a free-standing drywall exhibition wall on a wooden base"}
+{"id": "r673", "prompt": "a winners' podium of three concrete steps forty centimetres wide and at most half a metre tall, with wooden tops"}
+{"id": "r674", "prompt": "a wooden fruit press with a slatted round basket and a steel screw, on a wooden base"}
+{"id": "r675", "prompt": "a low wooden speaker's platform with a steel handrail along the back"}
+{"id": "r676", "prompt": "a wooden beehive with a flat telescoping lid over two boxes"}
+{"id": "r677", "prompt": "a steel loading-dock step with two treads and open sides"}
+{"id": "r678", "prompt": "a standing desk with a steel frame and a wooden worktop"}
+{"id": "r679", "prompt": "a two-level steel scaffold tower with a toe-board around the top deck"}
+{"id": "r680", "prompt": "a drafting table with a steel base and a tilted wooden board"}
+{"id": "r681", "prompt": "a quarter-turn set of two concrete steps, each tread fifty centimetres wide"}
+{"id": "r682", "prompt": "a concrete stoop of three steps sixty centimetres wide"}
+{"id": "r683", "prompt": "a glass conference table two metres long on two concrete pedestals"}
+{"id": "r684", "prompt": "a square wooden sandbox with a corner seat at each corner"}
+{"id": "r685", "prompt": "a round glass side table on a single steel pedestal"}
+{"id": "r686", "prompt": "an open-fronted wooden compost bay made of planks"}
+{"id": "r687", "prompt": "a coffee-shop service counter with a drywall front and a wooden top"}
+{"id": "r688", "prompt": "a steel blacksmith's anvil bolted to a three-legged wooden stand"}
+{"id": "r689", "prompt": "a round glass side table on a single steel pedestal"}
+{"id": "r690", "prompt": "a steel handball goal frame three metres across and two metres high"}
+{"id": "r691", "prompt": "a wooden rug loom on a steel base frame"}
+{"id": "r692", "prompt": "a steel recycling container with two square slots in its lid"}
+{"id": "r693", "prompt": "a wooden tapestry loom standing upright, with steel tension rods"}
+{"id": "r694", "prompt": "a long wooden refectory table on six legs"}
+{"id": "r695", "prompt": "a mobile steel access tower with a ladder built into one end"}
+{"id": "r696", "prompt": "a wooden cheval mirror held between two uprights"}
+{"id": "r697", "prompt": "a steel boarding step with four narrow treads, seventy centimetres tall"}
+{"id": "r698", "prompt": "a square concrete bollard ninety centimetres tall and twenty-five centimetres on a side"}
+{"id": "r699", "prompt": "a square concrete bollard ninety centimetres tall and twenty-five centimetres on a side"}
+{"id": "r700", "prompt": "a bistro table with a glass top on a concrete pedestal"}
+{"id": "r701", "prompt": "a free-standing drywall exhibition wall on a wooden base"}
+{"id": "r702", "prompt": "a backless wooden hallway bench"}
+{"id": "r703", "prompt": "a wooden harmonium on a steel pedal frame"}
+{"id": "r704", "prompt": "a two-level steel scaffold tower with a toe-board around the top deck"}
+{"id": "r705", "prompt": "a steel metal lathe on a wooden bench with two legs at each end"}
+{"id": "r706", "prompt": "a wooden armchair with flat wide armrests"}
+{"id": "r707", "prompt": "a removable steel bollard standing in a flush steel base plate"}
+{"id": "r708", "prompt": "a wooden grandfather clock case"}
+{"id": "r709", "prompt": "a wooden stacking chair with a square back panel"}
+{"id": "r710", "prompt": "a steel car-park pay station the size of a tall cabinet"}
+{"id": "r711", "prompt": "a twin-head steel parking meter on one post"}
+{"id": "r712", "prompt": "a wooden fruit press with a slatted round basket and a steel screw, on a wooden base"}
+{"id": "r713", "prompt": "a single wooden hive box with a flat lid"}
+{"id": "r714", "prompt": "a low wooden speaker's platform with a steel handrail along the back"}
+{"id": "r715", "prompt": "a steel recycling container with two square slots in its lid"}
+{"id": "r716", "prompt": "a steel loading-dock step with two treads and open sides"}
+{"id": "r717", "prompt": "a steel newspaper honesty box on four short legs"}
+{"id": "r718", "prompt": "a full-length mirror in a wooden frame standing on two feet"}
+{"id": "r719", "prompt": "a small wooden table loom on a steel stand"}
+{"id": "r720", "prompt": "a freestanding steel handrail on two posts, one and a half metres long"}
+{"id": "r721", "prompt": "a long, low wooden sideboard with three doors"}
+{"id": "r722", "prompt": "a fishmonger's display counter with a concrete top on a steel frame"}
+{"id": "r723", "prompt": "a steel dumpster with a flat lid, one and a half metres wide"}
+{"id": "r724", "prompt": "a freestanding steel handrail on two posts, one and a half metres long"}
+{"id": "r725", "prompt": "a table saw with a steel top on a wooden cabinet base"}
+{"id": "r726", "prompt": "a wooden grand piano with a steel frame, its lid closed"}
+{"id": "r727", "prompt": "a tall wooden longcase clock with a hood on top"}
+{"id": "r728", "prompt": "a steel railing two and a half metres long with a small gate in the middle"}
+{"id": "r729", "prompt": "a wooden teacher's desk on a steel frame, with one drawer"}
+{"id": "r730", "prompt": "a drywall half-wall on a wooden frame with a wooden cap rail"}
+{"id": "r731", "prompt": "a steel junior football goal on a rectangular ground frame"}
+{"id": "r732", "prompt": "a wooden rug loom on a steel base frame"}
+{"id": "r733", "prompt": "a low concrete garden wall eighty centimetres long, forty centimetres high and ten centimetres thick"}
+{"id": "r734", "prompt": "a wooden cheese press with a steel lever"}
+{"id": "r735", "prompt": "a glass door in a concrete door surround one and a half metres wide"}
+{"id": "r736", "prompt": "a wooden end table with one drawer under its top"}
+{"id": "r737", "prompt": "a sit-down wooden arcade table with a glass top over the screen"}
+{"id": "r738", "prompt": "a steel twin-socket charging pillar on a square base plate"}
+{"id": "r739", "prompt": "a tall mirror in a steel frame on a steel T-shaped base"}
+{"id": "r740", "prompt": "a steel parking meter on a single post"}
+{"id": "r741", "prompt": "a quarter-turn set of two concrete steps, each tread fifty centimetres wide"}
+{"id": "r742", "prompt": "a small steel transformer behind a low wooden screen, on a concrete base"}
+{"id": "r743", "prompt": "a wooden pinball machine with a glass playfield cover, on four legs"}
+{"id": "r744", "prompt": "a removable steel bollard standing in a flush steel base plate"}
+{"id": "r745", "prompt": "a full-length mirror in a wooden frame standing on two feet"}
+{"id": "r746", "prompt": "a steel stove with a glass window and a flue pipe rising from its top"}
+{"id": "r747", "prompt": "a steel loading-dock step with two treads and open sides"}
+{"id": "r748", "prompt": "a floor loom with a wooden frame and steel heddle bars"}
+{"id": "r749", "prompt": "a steel scaffold tower two metres tall with a deck on top"}
+{"id": "r750", "prompt": "a museum display case of glass panes on a wooden plinth"}
+{"id": "r751", "prompt": "a steel wood-burning stove with a glass door, on four short legs"}
+{"id": "r752", "prompt": "a steel electric-vehicle charging post"}
+{"id": "r753", "prompt": "a standing desk with a steel frame and a wooden worktop"}
+{"id": "r754", "prompt": "a steel stair handrail with a sloped top rail on three posts"}
+{"id": "r755", "prompt": "an L-shaped concrete wall corner, each leg sixty centimetres long, half a metre high and ten centimetres thick"}
+{"id": "r756", "prompt": "a small steel bench anvil on a concrete block"}
+{"id": "r757", "prompt": "a steel twin-socket charging pillar on a square base plate"}
+{"id": "r758", "prompt": "a children's wooden sandbox whose lid folds out into two benches"}
+{"id": "r759", "prompt": "a row of three short concrete bollards half a metre apart"}
+{"id": "r760", "prompt": "a round glass side table on a single steel pedestal"}
+{"id": "r761", "prompt": "a wooden pinball machine with a glass playfield cover, on four legs"}
+{"id": "r762", "prompt": "a small wooden chair sized for a four-year-old"}
+{"id": "r763", "prompt": "a wooden piano bench"}
+{"id": "r764", "prompt": "a concrete wall section one metre square and ten centimetres thick with a square window opening"}
+{"id": "r765", "prompt": "a small steel bench anvil on a concrete block"}
+{"id": "r766", "prompt": "an L-shaped concrete wall corner, each leg sixty centimetres long, half a metre high and ten centimetres thick"}
+{"id": "r767", "prompt": "a steel anvil with a horn, on a square wooden base"}
+{"id": "r768", "prompt": "a wooden cheval mirror held between two uprights"}
+{"id": "r769", "prompt": "a wooden stacking chair with a square back panel"}
+{"id": "r770", "prompt": "a free-standing drywall exhibition wall on a wooden base"}
+{"id": "r771", "prompt": "a wooden beehive with a flat telescoping lid over two boxes"}
+{"id": "r772", "prompt": "an L-shaped concrete wall corner, each leg sixty centimetres long, half a metre high and ten centimetres thick"}
+{"id": "r773", "prompt": "a small wooden table loom on a steel stand"}
+{"id": "r774", "prompt": "a wooden apothecary cabinet with a grid of twelve small drawer fronts"}
+{"id": "r775", "prompt": "a twin-head steel parking meter on one post"}
+{"id": "r776", "prompt": "a wooden rug loom on a steel base frame"}
+{"id": "r777", "prompt": "a steel work platform with two steps up to a railed deck"}
+{"id": "r778", "prompt": "an L-shaped drywall partition on steel studs, one metre each way"}
+{"id": "r779", "prompt": "a steel boarding step with four narrow treads, seventy centimetres tall"}
+{"id": "r780", "prompt": "a wooden schoolroom chair with a curved backrest"}
+{"id": "r781", "prompt": "a small steel transformer behind a low wooden screen, on a concrete base"}
+{"id": "r782", "prompt": "a museum display case of glass panes on a wooden plinth"}
+{"id": "r783", "prompt": "a glass conference table two metres long on two concrete pedestals"}
+{"id": "r784", "prompt": "a free-standing drywall exhibition wall on a wooden base"}
+{"id": "r785", "prompt": "a wooden climbing frame with a slide down one side"}
+{"id": "r786", "prompt": "a long, low wooden sideboard with three doors"}
+{"id": "r787", "prompt": "a corner wooden play kitchen in two units set at right angles"}
+{"id": "r788", "prompt": "a tall wooden longcase clock with a hood on top"}
+{"id": "r789", "prompt": "a steel laboratory fume cupboard with a glass sash"}
+{"id": "r790", "prompt": "a single wooden hive box with a flat lid"}
+{"id": "r791", "prompt": "a child's wooden play kitchen with an oven door and a tall back panel"}
+{"id": "r792", "prompt": "a wooden cheval mirror held between two uprights"}
+{"id": "r793", "prompt": "a steel wood-burning stove with a glass door, on four short legs"}
+{"id": "r794", "prompt": "a wooden ladder-back chair with three horizontal back slats"}
+{"id": "r795", "prompt": "a wooden harmonium on a steel pedal frame"}
+{"id": "r796", "prompt": "a wooden armchair with flat wide armrests"}
+{"id": "r797", "prompt": "a steel recycling container with two square slots in its lid"}
+{"id": "r798", "prompt": "a wooden compost box with a hinged lid"}
+{"id": "r799", "prompt": "a horizontal-slat wooden privacy screen on steel posts"}
+{"id": "r800", "prompt": "a concrete wall section one metre square and ten centimetres thick with a square window opening"}
+{"id": "r801", "prompt": "a fishmonger's display counter with a concrete top on a steel frame"}
+{"id": "r802", "prompt": "a small wooden spinet piano on four legs with a steel string plate"}
+{"id": "r803", "prompt": "a two-storey wooden dollhouse with an open back"}
+{"id": "r804", "prompt": "a small wooden dollhouse on a table-height stand"}
+{"id": "r805", "prompt": "a small steel transformer behind a low wooden screen, on a concrete base"}
+{"id": "r806", "prompt": "a round wooden caf\u00e9 table on a single central pedestal"}
+{"id": "r807", "prompt": "a small wooden dollhouse on a table-height stand"}
+{"id": "r808", "prompt": "a fishmonger's display counter with a concrete top on a steel frame"}
+{"id": "r809", "prompt": "a wooden climbing frame with a slide down one side"}
+{"id": "r810", "prompt": "a quarter-turn set of two concrete steps, each tread fifty centimetres wide"}
+{"id": "r811", "prompt": "a wooden-framed fence panel with a steel sheet infill"}
+{"id": "r812", "prompt": "a steel office desk with a wooden modesty panel across the front"}
+{"id": "r813", "prompt": "a steel anvil on a wooden stump"}
+{"id": "r814", "prompt": "a twin-head steel parking meter on one post"}
+{"id": "r815", "prompt": "an L-shaped concrete wall corner, each leg sixty centimetres long, half a metre high and ten centimetres thick"}
+{"id": "r816", "prompt": "a slatted wooden compost bin about one metre on each side"}
+{"id": "r817", "prompt": "a wooden compost bin built from four old pallets stood on edge"}
+{"id": "r818", "prompt": "a square mirror on a wooden pedestal stand"}
+{"id": "r819", "prompt": "a small steel waste skip with straight sides and two lifting lugs"}
+{"id": "r820", "prompt": "a wooden sandpit frame one and a half metres square"}
+{"id": "r821", "prompt": "a steel electrical distribution box with two doors, on a concrete footing"}
+{"id": "r822", "prompt": "a tall glass curio cabinet with a steel frame and three glass shelves"}
+{"id": "r823", "prompt": "a standing desk with a steel frame and a wooden worktop"}
+{"id": "r824", "prompt": "a glass console table with a wooden frame"}
+{"id": "r825", "prompt": "a wooden stacking chair with a square back panel"}
+{"id": "r826", "prompt": "a flat steel blast panel one metre wide and one metre tall on two steel feet"}
+{"id": "r827", "prompt": "a quarter-turn set of two concrete steps, each tread fifty centimetres wide"}
+{"id": "r828", "prompt": "a steel hand truck with a wooden toe plate and two wheels"}
+{"id": "r829", "prompt": "a low wooden speaker's platform with a steel handrail along the back"}
+{"id": "r830", "prompt": "a steel electrical distribution box with two doors, on a concrete footing"}
+{"id": "r831", "prompt": "a small steel bench anvil on a concrete block"}
+{"id": "r832", "prompt": "a square wooden card table for four players"}
+{"id": "r833", "prompt": "a steel metal lathe on a wooden bench with two legs at each end"}
+{"id": "r834", "prompt": "a steel dumpster with a flat lid, one and a half metres wide"}
+{"id": "r835", "prompt": "a drywall wall section with a doorway, on a steel stud frame"}
+{"id": "r836", "prompt": "an upright wooden arcade game cabinet with a glass screen"}
+{"id": "r837", "prompt": "a tall wooden pantry cupboard two metres high"}
+{"id": "r838", "prompt": "a wooden grandmother clock about one and a half metres tall"}
+{"id": "r839", "prompt": "a slatted wooden compost bin about one metre on each side"}
+{"id": "r840", "prompt": "a flat steel blast panel one metre wide and one metre tall on two steel feet"}
+{"id": "r841", "prompt": "a one-metre steel bollard with a flat top, bolted to a square plate"}
+{"id": "r842", "prompt": "a steel twin-socket charging pillar on a square base plate"}
+{"id": "r843", "prompt": "a steel biosafety cabinet with a glass front on a steel stand"}
+{"id": "r844", "prompt": "a corner wooden play kitchen in two units set at right angles"}
+{"id": "r845", "prompt": "a cider press with a wooden frame and a steel screw"}
+{"id": "r846", "prompt": "a small steel transformer behind a low wooden screen, on a concrete base"}
+{"id": "r847", "prompt": "a bistro table with a glass top on a concrete pedestal"}
+{"id": "r848", "prompt": "a steel anvil on a wooden stump"}
+{"id": "r849", "prompt": "a two-level display podium of drywall on a wooden frame"}
+{"id": "r850", "prompt": "a round wooden caf\u00e9 table on a single central pedestal"}
+{"id": "r851", "prompt": "a wooden top-bar beehive with sloping sides, on four legs"}
+{"id": "r852", "prompt": "a freestanding steel handrail on two posts, one and a half metres long"}
+{"id": "r853", "prompt": "a steel rapid-charging cabinet two metres tall"}
+{"id": "r854", "prompt": "a wooden teacher's desk on a steel frame, with one drawer"}
+{"id": "r855", "prompt": "a free-standing drywall exhibition wall on a wooden base"}
+{"id": "r856", "prompt": "a steel railing two and a half metres long with a small gate in the middle"}
+{"id": "r857", "prompt": "a tall wooden pantry cupboard two metres high"}
+{"id": "r858", "prompt": "a square wooden sandbox with a corner seat at each corner"}
+{"id": "r859", "prompt": "a steel free-paper dispenser on a single post"}
+{"id": "r860", "prompt": "a three-tier winners' podium of wooden boxes on a steel frame"}
+{"id": "r861", "prompt": "a floor loom with a wooden frame and steel heddle bars"}
+{"id": "r862", "prompt": "a wooden play shop counter for children with a flat canopy on two posts"}
+{"id": "r863", "prompt": "a steel parking meter on a single post"}
+{"id": "r864", "prompt": "a sliding glass patio door in a steel frame"}
+{"id": "r865", "prompt": "a tall mirror in a steel frame on a steel T-shaped base"}
+{"id": "r866", "prompt": "a sit-down wooden arcade table with a glass top over the screen"}
+{"id": "r867", "prompt": "a steel laboratory glove box with a glass viewing window"}
+{"id": "r868", "prompt": "a concrete wall section one metre square and ten centimetres thick with a square window opening"}
+{"id": "r869", "prompt": "a steel stair handrail with a sloped top rail on three posts"}
+{"id": "r870", "prompt": "a wooden-framed fence panel with a steel sheet infill"}
+{"id": "r871", "prompt": "a steel metal lathe on a wooden bench with two legs at each end"}
+{"id": "r872", "prompt": "a full-length mirror in a wooden frame standing on two feet"}
+{"id": "r873", "prompt": "a steel electrical switch cabinet on a raised concrete plinth"}
+{"id": "r874", "prompt": "a concrete wall section one metre square and ten centimetres thick with a square window opening"}
+{"id": "r875", "prompt": "a wooden stacking chair with a square back panel"}
+{"id": "r876", "prompt": "a steel parking meter on a single post"}
+{"id": "r877", "prompt": "a steel blacksmith's anvil bolted to a three-legged wooden stand"}
+{"id": "r878", "prompt": "a concrete stoop of three steps sixty centimetres wide"}
+{"id": "r879", "prompt": "a low concrete garden wall eighty centimetres long, forty centimetres high and ten centimetres thick"}
+{"id": "r880", "prompt": "a long, low wooden sideboard with three doors"}
+{"id": "r881", "prompt": "a wooden checkout counter with a steel kick plate along its base"}
+{"id": "r882", "prompt": "a slatted wooden compost bin about one metre on each side"}
+{"id": "r883", "prompt": "a children's wooden sandbox whose lid folds out into two benches"}
+{"id": "r884", "prompt": "a steel office desk with a wooden modesty panel across the front"}
+{"id": "r885", "prompt": "a wooden potting counter with a cast concrete worktop and a slatted lower shelf"}
+{"id": "r886", "prompt": "a museum display case of glass panes on a wooden plinth"}
+{"id": "r887", "prompt": "a free-standing drywall exhibition wall on a wooden base"}
+{"id": "r888", "prompt": "an open-fronted wooden compost bay made of planks"}
+{"id": "r889", "prompt": "a long wooden refectory table on six legs"}
+{"id": "r890", "prompt": "a wooden writing table with tapered legs"}
+{"id": "r891", "prompt": "a steel anvil on a wooden stump"}
+{"id": "r892", "prompt": "an open-topped steel builder's skip one metre long with straight sides"}
+{"id": "r893", "prompt": "a fishmonger's display counter with a concrete top on a steel frame"}
+{"id": "r894", "prompt": "a pair of glass French doors in a wooden frame"}
+{"id": "r895", "prompt": "a glass door in a concrete door surround one and a half metres wide"}
+{"id": "r896", "prompt": "a winners' podium of three concrete steps forty centimetres wide and at most half a metre tall, with wooden tops"}
+{"id": "r897", "prompt": "a wooden linen cupboard with two doors and a shelf inside"}
+{"id": "r898", "prompt": "a tall wooden pantry cupboard two metres high"}
+{"id": "r899", "prompt": "a small steel hockey goal frame with a back bar along the floor"}
+{"id": "r900", "prompt": "a steel charger unit on a free-standing steel post"}
+{"id": "r901", "prompt": "a small wooden table loom on a steel stand"}
+{"id": "r902", "prompt": "a bistro table with a glass top on a concrete pedestal"}
+{"id": "r903", "prompt": "a small steel transformer behind a low wooden screen, on a concrete base"}
+{"id": "r904", "prompt": "a steel safety railing forming an L around a corner, one metre each way"}
+{"id": "r905", "prompt": "a concrete stoop of three steps sixty centimetres wide"}
+{"id": "r906", "prompt": "a standing desk with a steel frame and a wooden worktop"}
+{"id": "r907", "prompt": "a steel blacksmith's anvil bolted to a three-legged wooden stand"}
+{"id": "r908", "prompt": "a corner wooden play kitchen in two units set at right angles"}
+{"id": "r909", "prompt": "a wooden piano bench"}
+{"id": "r910", "prompt": "an upright piano with a wooden case and a steel frame inside"}
+{"id": "r911", "prompt": "a wooden garden bench with armrests at both ends"}
+{"id": "r912", "prompt": "an open-fronted wooden compost bay made of planks"}
+{"id": "r913", "prompt": "a steel boarding step with four narrow treads, seventy centimetres tall"}
+{"id": "r914", "prompt": "a square concrete bollard ninety centimetres tall and twenty-five centimetres on a side"}
+{"id": "r915", "prompt": "a backless wooden hallway bench"}
+{"id": "r916", "prompt": "a steel wine press with a square wooden crate for a basket, on a concrete slab"}
+{"id": "r917", "prompt": "a glass door in a concrete door surround one and a half metres wide"}
+{"id": "r918", "prompt": "a wooden grandfather clock case"}
+{"id": "r919", "prompt": "a serving cart with a steel frame and two wooden trays"}
+{"id": "r920", "prompt": "a free-standing drywall exhibition wall on a wooden base"}
+{"id": "r921", "prompt": "a steel bandsaw on a concrete block base"}
+{"id": "r922", "prompt": "a one-metre steel bollard with a flat top, bolted to a square plate"}
+{"id": "r923", "prompt": "a long, low wooden sideboard with three doors"}
+{"id": "r924", "prompt": "a pair of steel newspaper boxes standing side by side"}
+{"id": "r925", "prompt": "a wooden cheese press with a steel lever"}
+{"id": "r926", "prompt": "a cider press with a wooden frame and a steel screw"}
+{"id": "r927", "prompt": "a three-tier winners' podium of wooden boxes on a steel frame"}
+{"id": "r928", "prompt": "a free-standing drywall exhibition wall on a wooden base"}
+{"id": "r929", "prompt": "a glass-lidded wooden display table for a coin collection"}
+{"id": "r930", "prompt": "a steel blacksmith's anvil bolted to a three-legged wooden stand"}
+{"id": "r931", "prompt": "a removable steel bollard standing in a flush steel base plate"}
+{"id": "r932", "prompt": "a steel wood-burning stove with a glass door, on four short legs"}
+{"id": "r933", "prompt": "a steel roll-off container one and a half metres long"}
+{"id": "r934", "prompt": "a steel car-park pay station the size of a tall cabinet"}
