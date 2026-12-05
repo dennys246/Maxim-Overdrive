@@ -106,7 +106,7 @@ def test_snapshot_arrays_do_not_alias_the_frame(dx_m, materials):
     assert (g.material != 99).all()
 
 
-def test_the_snapshots_channels_are_the_v0_display_set_in_order_and_name_only_registry_fields(materials):
+def test_the_legacy_snapshots_channels_are_pinned_in_order_and_name_only_registry_fields(materials):
     # Round 1 W6: no test pinned the keys or their order after the snapshot came to read the registry. O119: the
     # protocol names channels (encoding.CHANNELS) and the registry names fields; a stale entry would name neither.
     frame = _grid(0.2, materials)

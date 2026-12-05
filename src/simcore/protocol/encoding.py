@@ -44,9 +44,11 @@ QUANTIZATIONS: Mapping[str, Quantize] = MappingProxyType(
     {"crack": _crack, "glow": _glow, "temperature_c": _temperature_c}
 )
 
-# Which snapshot channels each registry cell field draws, in order (O119: the protocol names channels; the registry
-# names fields). A channel named for its field is the field as it is, copied; a field with no entry is drawn that
-# way under its own name, so a field the registry gains reaches the snapshot without an edit here.
+# Which channels this legacy snapshot (the slice viewer's display set) draws from each registry cell field, in order
+# (O119: the protocol names channels, the registry fields). The wire's channels are client_rendering.md §4.2's,
+# implemented by catalogue.V0; this set differs from them (glow, no region) until step 7 builds the wire's frames from
+# fields. A channel named for its field is the field as it is; a field with no entry is drawn that way under its own
+# name, so a field the registry gains reaches the snapshot without an edit here.
 CHANNELS: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
         "material": ("material",),

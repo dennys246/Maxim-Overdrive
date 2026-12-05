@@ -161,11 +161,14 @@ class Simulation:
 
     def checkpoint(self) -> Checkpoint:
         """The state at rest before the next tick (sim_core.md §2), for `restore`. Its member digests are hashed from
-        this state, not reused from the last tick's end: cells may change between ticks (`imagination.place`'s window,
-        until 6b), and a publication that raised leaves its tick's changes without a frame. Hashing them here touches
-        none of this simulation's own digests or counters."""
+        this state and must equal the live run's own: a state its digest doesn't reflect, as after a write between
+        ticks (`imagination.place`'s window, until 6b), would restore to a run that counts other work on its next ticks
+        than this one, so it is refused until the next tick (delta DD1). Hashing here touches none of this
+        simulation's digests or counters."""
         fresh = StateDigest()
         fresh.rest(self._world.grid, self._exposure)
+        if fresh.members() != self._state_members():
+            raise ValueError("the state changed since the last tick ended: take a checkpoint after the next tick")
         return take(
             self._world,
             self._exposure,

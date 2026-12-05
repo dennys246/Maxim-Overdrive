@@ -52,9 +52,13 @@ class Checkpoint:
     def check(self) -> None:
         """Refuse a checkpoint whose parts disagree with each other where the member digests can't see it (the
         digests then hold the state itself, `Simulation.restore`): a ValueError, before anything is built."""
-        last = self.tick - 1
+        last, cells = self.tick - 1, self.frame.cells
         if self.tick < 1 or not 0 <= self.frame.tick <= last:
             raise ValueError(f"a checkpoint for tick {self.tick} holds a frame from tick {self.frame.tick}")
+        if (cells.shape, cells.dx_m) != (self.shape, self.dx_m) or cells.time_us != cells.tick * self.config.tick_us:
+            raise ValueError("a checkpoint's frame is not of its grid and clock")
+        if cells.sequence > cells.tick:  # at most one frame per tick, from frame 0 at tick 0
+            raise ValueError("a checkpoint's frame has more frames before it than ticks")
         if not 1 <= self.exposure_start <= self.tick or any(since > self.tick for _, _, since in self.live):
             raise ValueError("a checkpoint's source_exposure starts after its tick")
         if {key: value for key, value, _ in self.live} != dict(self.sources):

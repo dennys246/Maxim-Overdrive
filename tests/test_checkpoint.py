@@ -176,6 +176,16 @@ def test_a_restore_after_a_publication_that_raised_republishes_the_frame_the_run
             "holds a frame from tick",
         ),
         (lambda c: {"exposure_start": c.tick + 1}, "starts after its tick"),
+        (lambda c: {"live": tuple((k, v, c.tick + 1) for k, v, _ in c.live)}, "starts after its tick"),
+        (lambda c: {"frame": _other_grid_frame()}, "not of its grid and clock"),
+        (
+            lambda c: {"config": dataclasses.replace(c.config, tick_us=c.config.tick_us // 2)},
+            "not of its grid and clock",
+        ),
+        (
+            lambda c: {"frame": dataclasses.replace(c.frame, cells=dataclasses.replace(c.frame.cells, sequence=9))},
+            "more frames before it than ticks",
+        ),
         (lambda c: {"sources": {}}, "are not its live source values"),
         (lambda c: {"regions": tuple(reversed(c.regions))}, "1 to n in naming order"),
         (
@@ -183,7 +193,18 @@ def test_a_restore_after_a_publication_that_raised_republishes_the_frame_the_run
             "does not match its digests",
         ),
     ],
-    ids=["tick", "frame-tick", "exposure-start", "sources", "region-ids", "solid"],
+    ids=[
+        "tick",
+        "frame-tick",
+        "exposure-start",
+        "live-since",
+        "frame-grid",
+        "frame-clock",
+        "frame-sequence",
+        "sources",
+        "region-ids",
+        "solid",
+    ],
 )
 def test_a_checkpoint_whose_parts_disagree_is_refused(change, match):
     # Round 1 W2, D3, A9: what the member digests can't see is held by Checkpoint.check; what they can, by restore.
@@ -192,3 +213,10 @@ def test_a_checkpoint_whose_parts_disagree_is_refused(change, match):
     good = sim.checkpoint()
     with pytest.raises(ValueError, match=match):
         Simulation.restore(dataclasses.replace(good, **change(good)))
+
+
+def _other_grid_frame():
+    """A published frame from a run at another spacing (delta DW1: a 0.1 m frame restored into a 0.2 m world)."""
+    other = _sim(0.1)
+    _run(other, 8)
+    return other.frames.latest

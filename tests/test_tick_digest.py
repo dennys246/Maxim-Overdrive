@@ -191,20 +191,22 @@ def test_a_frame_holds_the_registrys_cell_fields_in_order():
 # -- the regions member (§9 member 4) ----------------------------------------------------------------------------------
 
 
-def test_a_region_named_between_ticks_moves_the_regions_member_and_still_restores():
+def test_a_region_named_between_ticks_moves_the_regions_member_at_the_next_tick():
     # Round 1 E2: member 4's key had no test that failed when it broke. `place` names a region between ticks (its
-    # window until 6b); the checkpoint hashes that state, so its member 4 moves and a restore accepts it.
+    # window until 6b). Delta DD1: until a tick ends, the live digest doesn't reflect it, so a checkpoint is refused
+    # (a restore would count other work than the live run); after the next tick, member 4 has moved and one restores.
     sim = _sim()
     sim.step(())
     before = _members(sim)["regions"]
     crate = {"name": "box", "primitives": [{"min_m": [0, 0, 0], "max_m": [0.4, 0.4, 0.4], "material": "wood"}]}
     place(world_of(sim).grid, crate, (2.4, 2.4, 0.0), Budget(max_extent_m=1.0, max_mass_kg=1000.0))
+    with pytest.raises(ValueError, match="after the next tick"):
+        sim.checkpoint()
+    sim.step(())  # the live run's member 4 follows: its key is the topology version, which place moved
     checkpoint = sim.checkpoint()
-    fresh = {m.name: m for m in checkpoint.members}["regions"]
-    assert fresh != before
-    Simulation.restore(checkpoint)
-    sim.step(())  # the live run's own member 4 must follow too: its key is the topology version, which place moved
-    assert {m.name: m for m in sim._digest.members()}["regions"] == fresh
+    assert {m.name: m for m in checkpoint.members}["regions"] != before
+    restored = Simulation.restore(checkpoint)
+    assert [r.work for r in (sim.step(()), sim.step(()))] == [r.work for r in (restored.step(()), restored.step(()))]
 
 
 def test_a_regions_solidity_is_in_its_member():
