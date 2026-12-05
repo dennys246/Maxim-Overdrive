@@ -63,7 +63,8 @@ the measured checks, advisory.
   are: spacing, shape, the micrometre rule), `materials.py` (the material table's types), `readonly.py` (arrays nothing
   can make writable), `limits.py` (`ActionLimits`), `writers.py` (writers as tokens their owners claim, and the gate:
   who may read and write inside the window), `window.py` (the window's lifecycle: one owner, commit or roll back),
-  `grid.py` (cells: read-only at rest, written only inside `writing()`), `topology.py` (the one owner of world edits:
+  `grid.py` (cells: one array per registry cell field, `region_id` each cell's one owner, read-only at rest, written
+  only inside `writing()`), `topology.py` (the one owner of world edits:
   paint, name and destroy requests, applied per batch), `scene.py` (authoring in metres; `constructing`, construction's
   window), `law.py` (what a law is: cadence, reads, writes, `step`), `stepping.py` (the substep loop), `heat.py` and
   `damage/` (the laws, one module each, and damage's load resolvers; no law imports another), `exposure.py`
@@ -72,7 +73,9 @@ the measured checks, advisory.
   orchestrator, which runs each law as itself and holds each law's caches), `work.py` (the work counters), `intents.py`
   (typed actions, stage-1 parsing and the log record), `frames.py` (published frames and the `Observation` protocol
   observers read), `world.py` (the cell state: the grid, heat sources and the world's window), `simulation.py`
-  (`Simulation`, the integer clock, `step` and its one window per tick, frame publication), `applier.py` (stage 2: the
+  (`Simulation`, the integer clock, `step` and its one window per tick, frame publication), `tick_digest.py` (the
+  per-tick `sha256/raw-1` digest every `TickReport` carries), `checkpoint.py` (a loaded state, which
+  `Simulation.restore` adopts at its own tick), `applier.py` (stage 2: the
   only code that applies an action, inside the step's window), `imagination.py` (imagined objects as validated specs
   that become cells)
 - `src/simcore/adapters/`: `loaders.py` (the file gates: material table, action limits, strict YAML, and `DataPath`,

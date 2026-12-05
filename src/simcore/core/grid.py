@@ -1,9 +1,10 @@
 """The world as material cells: a structure of arrays, one value per cell.
 
-Every cell holds a material id, an integrity in [0, 1] and a temperature in °C. Physics fields (heat today; sound,
-light and gas later) and damage write these arrays in place, inside the write window (``CellStore.writing``), and
-nowhere else: at rest every array is read-only, and nothing can make it writable again (boundaries §4.1). Observers
-read published frames (``simcore.core.frames``), never the grid.
+Every cell holds one value of each cell field the registry declares (``simcore.core.fields``): a material id, an
+integrity in [0, 1], a temperature in °C and the id of the region that owns it (0 for none). Physics fields (heat
+today; sound, light and gas later) and damage write these arrays in place, inside the write window
+(``CellStore.writing``), and nowhere else: at rest every array is read-only, and nothing can make it writable again
+(boundaries §4.1). Observers read published frames (``simcore.core.frames``), never the grid.
 
 Cell ``(i, j, k)`` covers ``[i*dx, (i+1)*dx) x [j*dx, (j+1)*dx) x [k*dx, (k+1)*dx)`` in metres; z is up.
 """
@@ -12,13 +13,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import cached_property
 from types import MappingProxyType
 from typing import NoReturn, Protocol
 
 import numpy as np
 import numpy.typing as npt
 
+from simcore.core import fields as registry
 from simcore.core.checks import MAXIM_TARGET_ALIASES, entity_key, finite_real, shown
 from simcore.core.geometry import Field, GridGeometry, Mask, whole_micrometres
 from simcore.core.materials import AIR_ID, MaterialTable
@@ -33,7 +36,8 @@ from simcore.core.writers import Gate, WindowClosed, WriterToken
 REGION_NAME = Text(reserved=tuple(MAXIM_TARGET_ALIASES))
 
 # Topology's fields: never handed out writable, so they change only through its edits, which count its batches.
-_EDITED_ONLY = frozenset({"material", "original_material"})
+_EDITED_ONLY = frozenset({"material", "original_material", "region_id"})
+_MAX_REGION_ID = 2**16 - 1  # region_id is u16 (sim_core.md §7); id 0 is unowned
 
 
 # A region's authored extent in metres, (min corner, max corner). It is kept beside the region's cells because the
@@ -52,18 +56,28 @@ class Footprint:
 
 
 @dataclass(frozen=True)
-class Region:
-    """A named part of the world. ``cells`` move with the grid spacing (and lose cells to later paints);
-    ``footprint``, the authored shape, doesn't, so "where is it" and "is this point on it" get the same answer at
-    every spacing."""
+class RegionEntry:
+    """A row of the region table (sim_core.md §7): the region's id in ``region_id``, its authored footprint, and
+    whether it was solid when named. Ids are given in naming order from 1 and never reused (no region is removed)."""
 
-    cells: Mask
+    id: int
     footprint: Footprint
     solid: bool  # made of a solid material when named; air regions (rooms, doorways) never own a strike point
 
-    def __post_init__(self) -> None:
-        # Frozen means deep (boundaries §5.1): the mask is a read-only copy, so no holder can repaint the region.
-        object.__setattr__(self, "cells", frozen(np.asarray(self.cells, dtype=np.bool_)))
+
+@dataclass(frozen=True)
+class Region(RegionEntry):
+    """A named part of the world. ``cells`` move with the grid spacing (and lose cells to later paints);
+    ``footprint``, the authored shape, doesn't, so "where is it" and "is this point on it" get the same answer at
+    every spacing. The cells are the region's ``region_id`` cells (world_v2.md §2.4's one accessor), found when first
+    read: at rest the id array is read-only, so a region taken at rest is a snapshot of that moment."""
+
+    ids: npt.NDArray[np.generic] = field(default_factory=lambda: np.zeros(0, "uint16"), compare=False, repr=False)
+
+    @cached_property
+    def cells(self) -> Mask:
+        # Frozen means deep (boundaries §5.1): a read-only mask, so no holder can repaint the region through it.
+        return frozen(self.ids == self.id)
 
 
 class CellState(Protocol):
@@ -82,29 +96,33 @@ class CellState(Protocol):
     def regions(self) -> Mapping[str, Region]: ...
 
 
-def _bounding_box(mask: Mask) -> tuple[slice, slice, slice] | None:
-    """The smallest box of cells holding every True cell of ``mask``, or None when it has none."""
-    spans = []
-    for axis in range(3):
-        hits = np.flatnonzero(mask.any(axis=tuple(a for a in range(3) if a != axis)))
-        if hits.size == 0:
-            return None
-        spans.append(slice(int(hits[0]), int(hits[-1]) + 1))
-    return spans[0], spans[1], spans[2]
+# What a cell window's rollback restores: the channels, the region table, the versions and the topology version.
+_Saved = tuple[dict[str, npt.NDArray[np.generic]], dict[str, RegionEntry], dict[str, int], int]
 
 
-# What a cell window's rollback restores: the channels, the region table, the clock and the topology version.
-_Saved = tuple[dict[str, npt.NDArray[np.generic]], dict[str, "Region"], dict[str, int], int]
+def _checked_channels(channels: Mapping[str, npt.NDArray[np.generic]]) -> dict[str, npt.NDArray[np.generic]]:
+    """One read-only array per registry cell field, each of its declared dtype and all of one 3-D shape, in registry
+    order; anything else is a programming error, refused before any array is adopted."""
+    specs = registry.cell_fields()
+    names = [f.name for f in specs]
+    if sorted(channels) != sorted(names):
+        raise ValueError(f"the cells need exactly the registry's cell fields {names}, got {sorted(channels)}")
+    shapes = {channels[n].shape for n in names}
+    if len(shapes) != 1 or len(next(iter(shapes))) != 3:
+        raise ValueError(f"every cell field needs one 3-D shape, got {sorted(shapes)}")
+    for spec in specs:
+        if channels[spec.name].dtype != spec.dtype:  # a numpy dtype equals its name
+            raise ValueError(f"{spec.name} is {spec.dtype} in the registry, got {channels[spec.name].dtype}")
+    return {n: frozen(channels[n]) for n in names}
 
 
 class CellStore(WindowOwner[_Saved]):
     """The cells' owner: which arrays exist, and the one window in which they may be written (boundaries §4.1).
 
-    At rest every channel, every region mask and the region table are read-only. A window (``writing``, whose
-    lifecycle is `simcore.core.window`'s) holds fresh writable copies as the channels while it is open, and at exit
-    swaps in read-only copies of them as the new owners, so a write through a handle kept past the window lands in
-    memory the world no longer reads. The region table works the same way: a window that paints holds writable masks
-    of its own, narrowed in place, and freezes each once at exit.
+    At rest every channel and the region table are read-only. A window (``writing``, whose lifecycle is
+    `simcore.core.window`'s) holds fresh writable copies as the channels while it is open, and at exit swaps in
+    read-only copies of them as the new owners, so a write through a handle kept past the window lands in memory the
+    world no longer reads. A region's cells are its ``region_id`` cells, so painting one moves its cells with the rest.
 
     Inside the window the gate (`simcore.core.writers.Gate`) decides access. A writable array goes only to a declared
     writer, and never for `material` or `original_material`, which change only through Topology's edits; anyone else
@@ -114,28 +132,21 @@ class CellStore(WindowOwner[_Saved]):
 
     def __init__(
         self,
+        channels: Mapping[str, npt.NDArray[np.generic]],
         *,
-        material: npt.NDArray[np.uint8],
-        original_material: npt.NDArray[np.uint8],
-        integrity: npt.NDArray[np.float32],
-        temperature: Field,
+        regions: Mapping[str, RegionEntry] | None = None,
+        topology_version: int = 0,
     ) -> None:
+        """Cells holding ``channels``, one array per registry cell field (a new grid's, or a checkpoint's), with the
+        region table ``regions`` and the topology version they were left at."""
         WindowOwner.__init__(self)
         self._gate = Gate()
-        self._topology_version = 0
+        self._topology_version = topology_version
         self._edited = False  # Topology's open block has painted, named or destroyed something
         self._handed: set[str] = set()  # fields handed out writable in the open narrowed block
         self._views: dict[str, npt.NDArray[np.generic]] = {}  # in the window: each field's frozen read-only copy
-        self._channels: dict[str, npt.NDArray[np.generic]] = {
-            "material": frozen(material),
-            "original_material": frozen(original_material),
-            "integrity": frozen(integrity),
-            "temperature": frozen(temperature),
-        }
-        self._regions: dict[str, Region] = {}
-        # Inside a window that paints: each region's writable mask, and its footprint and solidity, in table order.
-        self._masks: dict[str, Mask] | None = None
-        self._meta: dict[str, tuple[Footprint, bool]] = {}
+        self._channels = _checked_channels(channels)
+        self._regions: dict[str, RegionEntry] = dict(regions or {})  # in naming order, so ids rise along it
         # How many times each field may have changed: a cache keyed on a law's bound_reads reads these (sim_core.md
         # §7). Bumped for each block or window a field was handed writable in, and for each edit that changed it.
         self._versions: dict[str, int] = dict.fromkeys(self._channels, 0)
@@ -188,6 +199,11 @@ class CellStore(WindowOwner[_Saved]):
     def _counted(self, arr: npt.NDArray[np.generic]) -> npt.NDArray[np.generic]:
         self._copied += arr.size
         return arr
+
+    def field(self, name: str) -> npt.NDArray[np.generic]:
+        """The cell field ``name``, under the same rules as its named property: a reader that takes every registry
+        field by name (a frame, the snapshot, the digest) reads it here."""
+        return self._channel(name)
 
     def field_version(self, name: str) -> tuple[int, int]:
         """A key that moves whenever ``name``'s values may have changed (it may move when they didn't): the grid's
@@ -251,43 +267,12 @@ class CellStore(WindowOwner[_Saved]):
 
     @property
     def regions(self) -> Mapping[str, Region]:
+        """The region table, in naming order. A region's cells are read when first asked for: inside a window that
+        is the cells as they then are, so read them after the edits that concern them."""
         if self._open or self._gate.narrowed:
             self._gate.require_read("regions")
-        return MappingProxyType(self._region_table())
-
-    def _window_table(self) -> tuple[dict[str, Mask], dict[str, tuple[Footprint, bool]]]:
-        """This window's changed region masks (writable, narrowed in place) and every region's footprint and
-        solidity in table order, set up at the first paint or naming in the window."""
-        if self._masks is None:
-            self._masks = {}
-            self._meta = {n: (r.footprint, r.solid) for n, r in self._regions.items()}
-        return self._masks, self._meta
-
-    def _take_cells(self, mask: Mask) -> bool:
-        """A later paint takes cells from any earlier region; returns whether it took any. Only a region it actually
-        takes cells from is copied and later refrozen, and only the box the mask covers is read (step 3b review,
-        Trust S5)."""
-        self._window_table()
-        assert self._masks is not None
-        box = _bounding_box(mask)
-        if box is None:
-            return False
-        keep, took = ~mask[box], False
-        for name in self._meta:
-            cells = self._masks[name] if name in self._masks else self._regions[name].cells
-            if np.all(cells[box] <= keep):  # it holds no cell the paint takes
-                continue
-            if name not in self._masks:
-                self._masks[name] = cells.copy()
-            np.logical_and(self._masks[name][box], keep, out=self._masks[name][box])
-            took = True
-        return took
-
-    def _region_table(self) -> dict[str, Region]:
-        if self._masks is None:
-            return self._regions
-        masks = self._masks
-        return {n: Region(masks[n], *m) if n in masks else self._regions[n] for n, m in self._meta.items()}
+        ids = self._channels["region_id"]
+        return MappingProxyType({n: Region(e.id, e.footprint, e.solid, ids) for n, e in self._regions.items()})
 
     # -- the window (its lifecycle is WindowOwner's) --------------------------------------------------------------
 
@@ -295,13 +280,13 @@ class CellStore(WindowOwner[_Saved]):
         self._gate.open(writer)
         saved = (self._channels, self._regions, dict(self._versions), self._topology_version)
         self._channels = {name: self._counted(arr.copy()) for name, arr in self._channels.items()}
-        self._masks = None
+        self._regions = dict(self._regions)
         self._views.clear()
         return saved
 
     def _prepare_commit(self) -> Callable[[], None]:
         channels = {name: self._counted(frozen(arr)) for name, arr in self._channels.items()}
-        table = self._region_table()
+        table = self._regions
 
         def install() -> None:
             self._channels, self._regions = channels, table
@@ -315,7 +300,7 @@ class CellStore(WindowOwner[_Saved]):
         self._rollbacks += 1
 
     def _close_window(self) -> None:
-        self._masks, self._views, self._handed_open = None, {}, set()
+        self._views, self._handed_open = {}, set()
         self._gate.close()
 
 
@@ -328,15 +313,14 @@ class MaterialGrid(GridGeometry, CellStore):
         shape: tuple[int, int, int],
         materials: MaterialTable,
         *,
-        material: npt.NDArray[np.uint8],
-        original_material: npt.NDArray[np.uint8],
-        integrity: npt.NDArray[np.float32],
-        temperature: Field,
+        channels: Mapping[str, npt.NDArray[np.generic]],
+        regions: Mapping[str, RegionEntry] | None = None,
+        topology_version: int = 0,
     ) -> None:
         GridGeometry.__init__(self, dx, shape)
-        CellStore.__init__(
-            self, material=material, original_material=original_material, integrity=integrity, temperature=temperature
-        )
+        CellStore.__init__(self, channels, regions=regions, topology_version=topology_version)
+        if any(arr.shape != self.shape for arr in channels.values()):
+            raise ValueError(f"the cells' arrays must be {self.shape}")
         self._materials = materials
 
     @property
@@ -371,15 +355,10 @@ class MaterialGrid(GridGeometry, CellStore):
                 )
             cells.append(n)
         shape = (cells[0], cells[1], cells[2])
-        return cls(
-            dx,
-            shape,
-            materials,
-            material=np.zeros(shape, dtype=np.uint8),
-            original_material=np.zeros(shape, dtype=np.uint8),
-            integrity=np.zeros(shape, dtype=np.float32),
-            temperature=np.full(shape, ambient_c, dtype=np.float64),
-        )
+        specs = registry.cell_fields()
+        values = {f.name: ambient_c if f.name == "temperature" else f.default for f in specs}
+        channels = {f.name: np.full(shape, values[f.name], dtype=f.dtype) for f in specs}
+        return cls(dx, shape, materials, channels=channels)
 
     # -- writing (inside the window) ----------------------------------------
 
@@ -390,20 +369,22 @@ class MaterialGrid(GridGeometry, CellStore):
 
         A named region needs its ``footprint``, its authored shape in metres (see ``Region``).
         """
-        if region is not None and any(entity_key(r) == entity_key(region) for r in self._region_names()):
+        if region is not None and any(entity_key(r) == entity_key(region) for r in self._regions):
             raise Refused(f"region {shown(region)} already exists", code=RefusalCode.NAME_TAKEN)
         if region is not None and footprint is None:
             raise Refused(
                 f"region {shown(region)} needs its authored footprint in metres", code=RefusalCode.MISSING_FIELD
             )
-        self._require_edit("a paint", "material", "original_material", "integrity", "regions")
+        self._require_edit("a paint", "material", "original_material", "integrity", "region_id", "regions")
         mid = self.materials[material_name].id
-        values = (("material", mid), ("original_material", mid), ("integrity", float(mid != AIR_ID)))
-        if self._set_cells(mask, values) | self._take_cells(mask):  # both run: `|`, not `or`
-            self._edited = True
-        if region is not None:
+        if region is None:  # a later paint takes its cells from any earlier region
+            owner = 0
+        else:
             assert footprint is not None
-            self.name_region(region, mask, footprint, solid=mid != AIR_ID)
+            owner = self._new_region(region, footprint, solid=mid != AIR_ID)
+        values = (("material", mid), ("original_material", mid), ("integrity", float(mid != AIR_ID)))
+        if self._set_cells(mask, (*values, ("region_id", owner))) or region is not None:
+            self._edited = True
 
     def name_region(self, region: str, mask: Mask, footprint: Footprint, *, solid: bool) -> None:
         """Name the cells in ``mask`` as a region with its footprint, without changing what they are made of.
@@ -412,20 +393,25 @@ class MaterialGrid(GridGeometry, CellStore):
         "crate" to whichever entity normalises to it: two regions "Crate" and "crate" would let a call aimed at one
         burn the other.
         """
+        self._require_edit("a region", "region_id", "regions")
+        self._set_cells(
+            np.asarray(mask, dtype=np.bool_), (("region_id", self._new_region(region, footprint, solid=solid)),)
+        )
+        self._edited = True  # a new name changes the table even when it takes no cell
+
+    def _new_region(self, region: str, footprint: Footprint, *, solid: bool) -> int:
+        """A new row of the region table for ``region``, or a Refused: its name broken or taken under Maxim's name
+        normalisation, or no id left. Ids are given in naming order from 1 (sim_core.md §7)."""
         REGION_NAME.convert(region, "a region's name")
-        clash = next((r for r in self._region_names() if entity_key(r) == entity_key(region)), None)
+        clash = next((r for r in self._regions if entity_key(r) == entity_key(region)), None)
         if clash is not None:
             message = f"region {shown(region)} already exists" + ("" if clash == region else f" (as {shown(clash)})")
             raise Refused(message, code=RefusalCode.NAME_TAKEN)
-        self._require_edit("a region", "regions")
-        self._window_table()
-        assert self._masks is not None
-        self._masks[region] = np.array(mask, dtype=np.bool_)  # broadcast or not, a mask of its own
-        self._meta[region] = (footprint, solid)
-        self._edited = True
-
-    def _region_names(self) -> Iterator[str]:
-        return iter(self._meta if self._masks is not None else self._regions)
+        rid = len(self._regions) + 1  # no region is ever removed, so the count is the highest id
+        if rid > _MAX_REGION_ID:
+            raise Refused(f"a world holds at most {_MAX_REGION_ID} regions", code=RefusalCode.OUT_OF_RANGE)
+        self._regions[region] = RegionEntry(rid, footprint, solid)
+        return rid
 
     def destroy(self, mask: Mask) -> int:
         """Turn solid cells in ``mask`` to air. Returns how many cells were destroyed. Topology's (sim_core.md §5.1)."""
@@ -452,8 +438,8 @@ class MaterialGrid(GridGeometry, CellStore):
     def _require_edit(self, what: str, *fields: str) -> None:
         self._require_window(what)
         self._gate.require_editor(what)
-        for field in fields:
-            self._gate.require_writer(field)
+        for name in fields:
+            self._gate.require_writer(name)
 
     # -- reading ------------------------------------------------------------
 

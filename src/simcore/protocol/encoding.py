@@ -7,29 +7,55 @@ never the grid, so the protocol layer reaches no cells, laws or geometry (bounda
 
 from __future__ import annotations
 
-import numpy as np
+from collections.abc import Callable, Mapping
+from types import MappingProxyType
+from typing import Any
 
+import numpy as np
+import numpy.typing as npt
+
+from simcore.core import fields as registry
 from simcore.core.frames import CellFrame
 
 # Glow starts near the Draper point (~525 °C), where hot solids first emit visible red light.
 GLOW_START_C = 525.0
 GLOW_FULL_C = 1500.0
 
+Quantize = Callable[[CellFrame, npt.NDArray[Any]], npt.NDArray[Any]]
+
+
+def _crack(frame: CellFrame, integrity: npt.NDArray[Any]) -> npt.NDArray[Any]:
+    crack: npt.NDArray[np.uint8] = np.round((1.0 - np.clip(integrity, 0.0, 1.0)) * frame.solid * 255).astype(np.uint8)
+    return crack
+
+
+def _glow(frame: CellFrame, temperature: npt.NDArray[Any]) -> npt.NDArray[Any]:
+    glow = np.clip((temperature - GLOW_START_C) / (GLOW_FULL_C - GLOW_START_C), 0.0, 1.0) * frame.solid
+    return np.round(glow * 255).astype(np.uint8)
+
+
+def _temperature_c(frame: CellFrame, temperature: npt.NDArray[Any]) -> npt.NDArray[Any]:
+    shown: npt.NDArray[np.float16] = np.clip(temperature, -273.0, 6000.0).astype(np.float16)
+    return shown
+
+
+# The quantized channels a registry field may name (sim_core.md §6's snapshot column). A channel named for its own
+# field is that field as it is, copied.
+QUANTIZATIONS: Mapping[str, Quantize] = MappingProxyType(
+    {"crack": _crack, "glow": _glow, "temperature_c": _temperature_c}
+)
+
 
 def snapshot(frame: CellFrame) -> dict[str, object]:
-    """Quantized per-cell state for a renderer: the arrays a client uploads as 3-D textures.
+    """Quantized per-cell state for a renderer: the arrays a client uploads as 3-D textures, each registry field's
+    snapshot channels in registry order (sim_core.md §6).
 
     ``crack`` (1 - integrity) and ``glow`` are ready shader inputs, so the finest physical state shows up directly as
     cracks, scorching and glowing metal without the renderer knowing any physics.
     """
-    integrity = np.clip(frame.integrity, 0.0, 1.0)
-    glow = np.clip((frame.temperature - GLOW_START_C) / (GLOW_FULL_C - GLOW_START_C), 0.0, 1.0) * frame.solid
-    return {
-        "shape": frame.shape,
-        "cell_size_m": frame.dx_m,
-        "time_s": frame.time_s,
-        "material": frame.material.copy(),
-        "crack": np.round((1.0 - integrity) * frame.solid * 255).astype(np.uint8),
-        "glow": np.round(glow * 255).astype(np.uint8),
-        "temperature_c": np.clip(frame.temperature, -273.0, 6000.0).astype(np.float16),
-    }
+    out: dict[str, object] = {"shape": frame.shape, "cell_size_m": frame.dx_m, "time_s": frame.time_s}
+    for spec in registry.cell_fields():
+        values = frame.fields[spec.name]
+        for channel in spec.snapshot:
+            out[channel] = values.copy() if channel == spec.name else QUANTIZATIONS[channel](frame, values)
+    return out

@@ -60,6 +60,26 @@ class SourceExposure:
         self._live: dict[str, tuple[Source, int]] = {key: (sources[key], tick) for key in sorted(sources)}
         self._closed: list[Share] = []  # in the order the values ended, so per key in tick order
 
+    @classmethod
+    def restored(
+        cls, *, start: int, live: tuple[tuple[str, Source, int], ...], closed: tuple[Share, ...]
+    ) -> SourceExposure:
+        """The exposure a checkpoint carried (sim_core.md §2): the current step's first tick, each live value with the
+        tick it took effect, and the closed segments, by key and then tick."""
+        twin = SourceExposure({}, tick=start)
+        twin._live = {key: (value, since) for key, value, since in live}
+        twin._closed = list(closed)
+        return twin
+
+    @property
+    def start(self) -> int:
+        """The first tick of the current physics step."""
+        return self._start
+
+    def live(self) -> tuple[tuple[str, Source, int], ...]:
+        """Each live value by key, with the tick it took effect (§9 member 2; a checkpoint's)."""
+        return tuple((key, value, since) for key, (value, since) in sorted(self._live.items()))
+
     def copy(self) -> SourceExposure:
         """An independent copy: a tick works on one and keeps it only if the tick commits (sim_core.md §4)."""
         twin = SourceExposure({}, tick=self._start)

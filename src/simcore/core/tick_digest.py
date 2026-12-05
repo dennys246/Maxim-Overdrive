@@ -1,0 +1,200 @@
+"""The per-tick digest (`docs/design/sim_core.md` §9, its one owner): scheme ``sha256/raw-1``, two-level.
+
+Each member has its own SHA-256 over its bytes; the tick digest is a SHA-256 over the scheme tag, the tick, the topology
+version and, per member in order, its name, dtype string, ndim, shape and 32-byte digest. Integers are u64
+little-endian, a string is its u64 length and its UTF-8 bytes, and a real is f64 little-endian. An array member's bytes
+are its C-order little-endian bytes; a record member (dtype ``"rec"``, shape its row count) writes each row in order.
+
+`MemberDigests` holds the last digest of each member with the key it was taken at, and rehashes a member only when its
+key moves, so a run and its replay from a checkpoint hash the same bytes (§9, §10's "digest bytes hashed"). It is
+bookkeeping, not a law: it reads the state a tick left and writes nothing.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import struct
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
+from functools import partial
+
+import numpy as np
+import numpy.typing as npt
+
+from simcore.core import fields as registry
+from simcore.core.applier import Outcome
+from simcore.core.digest import digest as content_digest
+from simcore.core.exposure import SourceExposure
+from simcore.core.grid import Footprint, MaterialGrid
+from simcore.core.refusals import RefusalCode
+
+SCHEME = "sha256/raw-1"
+RECORD = "rec"  # a record member's dtype string
+
+Row = tuple[object, ...]
+
+
+def _u64(n: int) -> bytes:
+    return struct.pack("<Q", n)  # a negative or oversized int raises struct.error: a programming error
+
+
+def _text(s: str) -> bytes:
+    data = s.encode("utf-8")
+    return _u64(len(data)) + data
+
+
+def _value(v: object) -> bytes:
+    """One value of a record row. Exact types only, as in c14n-1: a bool is not an int here, and a numpy scalar is
+    neither, so a row's bytes never depend on which library computed a value."""
+    if type(v) is int:
+        return _u64(v)
+    if type(v) is float:
+        return struct.pack("<d", v)
+    if type(v) is str:
+        return _text(v)
+    raise TypeError(f"{SCHEME} has no form for a {type(v).__name__} in a record row")
+
+
+def row_bytes(row: Row) -> bytes:
+    return b"".join(_value(v) for v in row)
+
+
+@dataclass(frozen=True)
+class Member:
+    """One member's identity and digest, as the tick digest combines it."""
+
+    name: str
+    dtype: str  # numpy's ``dtype.str`` of the little-endian array, or "rec"
+    shape: tuple[int, ...]
+    digest: bytes  # 32 bytes
+
+
+@dataclass(frozen=True)
+class Hashed:
+    """A member and the number of bytes its digest read (§10's counter)."""
+
+    member: Member
+    nbytes: int
+
+
+def array_member(name: str, values: npt.NDArray[np.generic]) -> Hashed:
+    """An array member: its C-order little-endian bytes."""
+    le = values.dtype.newbyteorder("<")
+    data = np.ascontiguousarray(values, dtype=le).tobytes()
+    return Hashed(Member(name, le.str, tuple(int(n) for n in values.shape), hashlib.sha256(data).digest()), len(data))
+
+
+def record_member(name: str, rows: Sequence[Row]) -> Hashed:
+    """A record member: each row in order."""
+    data = b"".join(row_bytes(r) for r in rows)
+    return Hashed(Member(name, RECORD, (len(rows),), hashlib.sha256(data).digest()), len(data))
+
+
+def combine(tick: int, topology_version: int, members: Iterable[Member]) -> Hashed:
+    """The tick digest over ``members`` in order. Its ``member`` is named for the scheme, a record of no rows."""
+    parts = [_text(SCHEME), _u64(tick), _u64(topology_version)]
+    for m in members:
+        parts += [_text(m.name), _text(m.dtype), _u64(len(m.shape)), *(_u64(n) for n in m.shape), m.digest]
+    data = b"".join(parts)
+    return Hashed(Member(SCHEME, RECORD, (0,), hashlib.sha256(data).digest()), len(data))
+
+
+class MemberDigests:
+    """Each member's last digest and the key it was taken at, in member order (§9). `refresh` rehashes a member only
+    when its key moved; `seed` hashes every member, at construction and on load, counted in no tick."""
+
+    def __init__(self) -> None:
+        self._held: dict[str, tuple[object, Member]] = {}
+
+    def refresh(self, name: str, key: object, make: Callable[[], Hashed]) -> int:
+        """Rehash ``name`` with ``make`` if ``key`` differs from the key its digest was taken at; returns the bytes
+        hashed (0 when the digest was reused)."""
+        held = self._held.get(name)
+        if held is not None and held[0] == key:
+            return 0
+        hashed = make()
+        if hashed.member.name != name:
+            raise ValueError(f"member {name} was hashed as {hashed.member.name}")
+        self._held[name] = (key, hashed.member)
+        return hashed.nbytes
+
+    def members(self) -> tuple[Member, ...]:
+        return tuple(member for _, member in self._held.values())
+
+
+# -- the members of a simulation's state (§9's list) -------------------------------------------------------------------
+
+# A refusal code's number in a record row: its place in the append-only enum, from 1; 0 is no refusal (§9 member 5).
+REFUSAL_NUMBER = {code: n for n, code in enumerate(RefusalCode, start=1)}
+PER_TICK = ("records", "pilots")  # the members that don't outlive their tick; a checkpoint carries the others (§9)
+
+
+def source_row(key: str, point_m: Sequence[float], radius_m: float, power_w: float, ticks: int) -> Row:
+    """A source value as a row: its key, point, radius and power, and a tick count (when it took effect, for member
+    2; the ticks it stood, for member 3)."""
+    return (key, *(float(v) for v in point_m), float(radius_m), float(power_w), ticks)
+
+
+def footprint_digest(footprint: Footprint) -> str:
+    """A region footprint's scene digest (§9 member 4): its authored bounds and centroid in metres, in c14n-1."""
+    lo, hi = footprint.bounds_m
+    shape = {"bounds_m": [[float(v) for v in lo], [float(v) for v in hi]]}
+    return content_digest({**shape, "centroid_m": [float(v) for v in footprint.centroid_m]})
+
+
+def outcome_row(index: int, outcome: Outcome) -> Row:
+    """A tick's record as a row (§9 member 5): its index in the batch, its refusal's number (0 for none), how many
+    load effects it has, and each effect's destroyed cells, destroyed volume and absorbed energy."""
+    values = (
+        v for e in outcome.effects for v in (int(e.destroyed_cells), float(e.destroyed_volume_m3), float(e.absorbed_j))
+    )
+    code = 0 if outcome.code is None else REFUSAL_NUMBER[outcome.code]
+    return (index, code, len(outcome.effects), *values)
+
+
+class StateDigest:
+    """The members of one simulation's state and its tick digest (§9). Seeded at construction and on load; after
+    each tick, `update` rehashes the members whose key moved."""
+
+    def __init__(self) -> None:
+        self._held = MemberDigests()
+
+    def update(self, grid: MaterialGrid, exposure: SourceExposure, *, tick: int, outcomes: Sequence[Outcome]) -> int:
+        """Bring every member to the state ``tick`` left, its records included; returns the bytes hashed."""
+        records = tuple(outcome_row(i, o) for i, o in enumerate(outcomes))
+        n = self.rest(grid, exposure)
+        n += self._held.refresh("records", tick, lambda: record_member("records", records))  # always new
+        return n + self._held.refresh("pilots", (), lambda: record_member("pilots", ()))  # torch_pilot.md §2: none yet
+
+    def rest(self, grid: MaterialGrid, exposure: SourceExposure) -> int:
+        """Bring the state's members to ``grid`` and ``exposure`` at rest; returns the bytes hashed. A cell field's key
+        is its ``field_version``, the regions' is theirs (the topology version), and the source members' are their
+        rows. After a rolled-back tick the simulation calls it at rest, as it rewarms the caches, so a retry hashes
+        what an uninterrupted run hashes (§10)."""
+        held, n = self._held, 0
+        for name in (f.name for f in registry.cell_fields() if f.digested):  # member 1, in registry order
+            n += held.refresh(name, grid.field_version(name), partial(_cell_member, grid, name))
+        live = exposure.live()
+        sources = tuple(source_row(k, v.point_m, v.radius_m, v.power_w, since) for k, v, since in live)
+        n += held.refresh("sources", sources, lambda: record_member("sources", sources))
+        closed = tuple(
+            source_row(s.key, s.source.point_m, s.source.radius_m, s.source.power_w, s.ticks) for s in exposure.closed
+        )
+        n += held.refresh("source_exposure", closed, lambda: record_member("source_exposure", closed))
+        return n + held.refresh("regions", grid.field_version("regions"), partial(_regions, grid))
+
+    def members(self) -> tuple[Member, ...]:
+        return self._held.members()
+
+    def tick_digest(self, tick: int, topology_version: int) -> Hashed:
+        return combine(tick, topology_version, self.members())
+
+
+def _cell_member(grid: MaterialGrid, name: str) -> Hashed:
+    return array_member(name, grid.field(name))
+
+
+def _regions(grid: MaterialGrid) -> Hashed:
+    table = grid.regions
+    rows = [(name, table[name].id, footprint_digest(table[name].footprint)) for name in sorted(table)]
+    return record_member("regions", rows)

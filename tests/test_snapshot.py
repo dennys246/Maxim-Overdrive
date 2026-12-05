@@ -16,6 +16,11 @@ from tests._sim import make, physics_steps
 LIMITS = data.action_limits()
 
 
+def _with(frame, **arrays):
+    """The frame with some of its cell fields replaced (each a read-only array)."""
+    return replace(frame, fields={**frame.fields, **arrays})
+
+
 def _grid(dx_m, materials):
     """The published frame the encoder reads, never the grid (boundaries §4.2). Tests build their states as frames."""
     return make(
@@ -51,7 +56,7 @@ def test_an_intact_cold_world_has_no_crack_and_no_glow(dx_m, materials):
 def test_crack_is_one_minus_integrity_on_solids(dx_m, materials):
     g = _grid(dx_m, materials)
     wall = g.regions["wall"].cells
-    g = replace(g, integrity=frozen(np.where(wall, 0.5, g.integrity).astype(np.float32)))
+    g = _with(g, integrity=frozen(np.where(wall, 0.5, g.integrity).astype(np.float32)))
     crack = np.asarray(snapshot(g)["crack"])
     assert (crack[wall] == 128).all()  # round(0.5 * 255) under numpy's round-half-even
     assert (crack[~g.solid] == 0).all()
@@ -76,7 +81,7 @@ def test_glow_starts_at_the_draper_point():
 )
 def test_glow_ramps_from_the_draper_point_on_solids_only(dx_m, materials, temp_c, expected):
     g = _grid(dx_m, materials)
-    g = replace(g, temperature=frozen(np.full(g.shape, temp_c)))
+    g = _with(g, temperature=frozen(np.full(g.shape, temp_c)))
     glow = np.asarray(snapshot(g)["glow"])
     assert (glow[g.solid] == expected).all()
     assert (glow[~g.solid] == 0).all()  # hot air does not glow
@@ -84,11 +89,11 @@ def test_glow_ramps_from_the_draper_point_on_solids_only(dx_m, materials, temp_c
 
 def test_temperature_is_clamped_to_the_float16_range_it_promises(dx_m, materials):
     g = _grid(dx_m, materials)
-    g = replace(g, temperature=frozen(np.full(g.shape, 1.0e9)))
+    g = _with(g, temperature=frozen(np.full(g.shape, 1.0e9)))
     t = np.asarray(snapshot(g)["temperature_c"])
     assert np.isfinite(t).all()
     assert t.max() == pytest.approx(6000.0, rel=1e-3)
-    g = replace(g, temperature=frozen(np.full(g.shape, -1.0e9)))
+    g = _with(g, temperature=frozen(np.full(g.shape, -1.0e9)))
     t = np.asarray(snapshot(g)["temperature_c"])
     assert t.min() == pytest.approx(-273.0, rel=1e-3)
 

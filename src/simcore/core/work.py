@@ -31,6 +31,7 @@ class WorkCounters:
     frames_published: int = 0
     power_field_builds: int = 0
     rebuilds: Counts = ()  # per cache
+    digest_bytes_hashed: int = 0  # the per-tick digest's members rehashed and its combination (§9)
 
 
 class Work:
@@ -46,6 +47,7 @@ class Work:
         self.frames_published = 0
         self.power_field_builds = 0
         self.rebuilds: Counter[str] = Counter()
+        self.digest_bytes_hashed = 0
 
     def reading(self) -> WorkCounters:
         return WorkCounters(
@@ -58,4 +60,5 @@ class Work:
             self.frames_published,
             self.power_field_builds,
             _sorted(self.rebuilds),
+            self.digest_bytes_hashed,
         )

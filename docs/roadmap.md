@@ -55,9 +55,6 @@ environment regions, imagination specs, and render snapshots (`docs/architecture
   in `src/simcore/core/imagination.py` opens it because the `imagine` intent kind doesn't exist yet; step 6b of the
   next steps (5a's PR 4b, cut in three by O113) makes it the applier's stage 2 of that kind. PR 4a moved `World.advance`'s and the applier's
   windows into the step, made a strike a `Load`, and handed the sources to heat's `prepare`.
-- A built world's frame 0, a marked band-aid in `src/simcore/core/simulation.py` (`docs/design/sim_core.md` §2, §3):
-  `Simulation(world)` publishes any built grid as frame 0 at tick 0, so a grid rebuilt from a stepped state shows as
-  the authored world; step 6a of the next steps states a loaded state's tick and frame 0 (PR 4a's review, Arch S5).
 - The SEM membrane submits through a submit-and-step port with no log, a marked band-aid in
   `src/simcore/adapters/sem/bridge.py` (`docs/design/boundaries.md` §6.4): `phase1/agents` makes `execute` only parse,
   check the bound actor and append the intent to the stepping agent's outbox.
@@ -113,7 +110,7 @@ the owner.
 | 3 | `phase3/upstream-sync`: the upstream lane's first reconciliation (O77), the world-clock draft first. Done: #74 (`1268f4e`), #77 (`7adc604`), #79 (`3b3999c`) | `docs/plans/next_steps/3_upstream_sync.md` |
 | 4 | `phase1/records-build`: the folded design's R1 to R3, the migration included. Done: #84 (`2b5a0b2`), #86 (`fcbecf7`). State: R1 and R2 built (#84); R3's two commits moved the four families into records and switched the generated files to §6's forms, and the R1–R2 markers are gone. R4 is each late branch's own session (`migrate-branch`). Open: the converter `migrate-branch` needs (`scripts/records_hand.py`, `scripts/records_hand.yaml`, `scripts/records_migrate.py`, `scripts/records_decisions.py`, `scripts/records_decisions_build.py`, `scripts/records_branch.py`) stays under `TEMPORARY(phase1/records-build)` markers. Both late branches migrated and merged (#88, #89), and the one older unmerged branch never merges (O115), so RL17's trigger has fired: the 4 clean-up step deletes it with its tests | `docs/plans/next_steps/4_records_build.md` |
 | 5 | `phase1/slice-week4`: the owner's tuning and playtests, the verdict, step 10's coverage item. Done: #103 (`ff80d15`) | `docs/plans/next_steps/5_slice_week4.md` |
-| 6a | `phase1/sim-digest`: the per-tick digest, `region_id` and a loaded state's tick and frame 0 (O113) | `docs/plans/next_steps/6a_digest_and_load.md` |
+| 6a | `phase1/sim-digest`: the per-tick digest, `region_id` and a loaded state's tick and frame 0 (O113). Built on its branch: §9's digest on every `TickReport`, `region_id` as the regions' one storage, the checkpoint and `Simulation.restore`, the registry's readers; `simulation.py`'s `TEMPORARY(phase1/sim-clock)` marker is gone, and `region_id` doesn't close the destroyed-region gap (its file names Phase 6's CSG footprints) | `docs/plans/next_steps/6a_digest_and_load.md` |
 | 6b | `phase1/imagine-intent`: `imagine` as an intent kind and the per-record batch boundary, beside 6a (O113) | `docs/plans/next_steps/6b_imagine_intent.md` |
 | 6.0a | `phase1/fire-data`: fire's data files, loaders and catalogue, beside 6a and 6b, before 6c (O114) | `docs/plans/next_steps/6_0a_fire_data.md` |
 | Content id | `phase1/content-identity-review`: the content-identity proposal reviewed, before 6c (O118) | `docs/plans/next_steps/content_identity_review.md` |
