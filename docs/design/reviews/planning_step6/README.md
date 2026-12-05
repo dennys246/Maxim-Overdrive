@@ -50,4 +50,6 @@ read them: brief 2's note for the 1.3.5 repeat (OD-I1's expected `DeprecationWar
 slice 2's brief carrying slice 1's `_no_real_pacing` guard so B47's general scan stays waiting.
 
 **Added after the review closed, with no round:** O139 (the owner's ruling on slice 1's playtest logs, 2026-12-05,
-confirmed directly) and the matching item in slice 2's brief, after `main` brought in #104.
+confirmed directly) and the matching item in slice 2's brief, after `main` brought in #104. Then a fix to that item,
+from the same cross-checking session: it redacted only `say` text, but a vendor line can quote the player, so it now
+redacts both, and its exit check reads every text instead of trusting the hashes (proven on planted logs).

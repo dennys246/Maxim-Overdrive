@@ -41,8 +41,10 @@ trigger for the general scan, unless its tests never reach the wall clock: carry
 - **One tuning change per play session,** recorded with its reason.
 - **Players:** R7 rules that the first fresh player plays slice 2, whose fire drill is the objective O112 waited
   for. Ask the owner who the fresh players are before session 2; session 1 may be the owner's.
-- **Slice 1's playtest logs, redacted and committed (O139; `docs/plans/playtest_data_note.md` §5):** a redaction
-  command in the slice server beside `replay` and `metrics`, replacing `say` text with text of the same length; on the
+- **Slice 1's playtest logs, redacted and committed (O139, O140; `docs/plans/playtest_data_note.md` §5):** a redaction
+  command in the slice server beside `replay` and `metrics`, replacing each `say` intent's text and each vendor line's
+  text (`{"line": {"text": …}}`, which can quote the player: the vendor's prompts carry the player's words) with the
+  placeholder `x` repeated to the same length (the note's §3); on the
   mini, every log's `replay` and `metrics` output identical before and after redaction; the redacted logs committed
   under `spikes/slice/playtest_logs/` with their own `SHA256SUMS` and the commit each replays on; the originals on the
   owner's external drive (ask the owner to confirm they are there before anything on the mini is deleted); and a line
@@ -80,6 +82,19 @@ for h in H1 H2 H3 H4; do grep -qE "^[-*#| ]*\**$h[,:*]" $V || { echo "no item fo
 git diff --quiet origin/main -- src
 test -f spikes/slice/playtest_logs/SHA256SUMS
 (cd spikes/slice/playtest_logs; shasum -c SHA256SUMS >/dev/null)
+.venv/bin/python - <<'PY'   # every say and vendor-line text is redacted, not merely hashed
+import glob, json, sys
+logs = sorted(glob.glob("spikes/slice/playtest_logs/*.jsonl"))
+bad = [] if logs else ["no logs"]
+for path in logs:
+    for n, raw in enumerate(open(path), 1):
+        rec = json.loads(raw)
+        texts = [i.get("text", "") for i in rec.get("intents", []) if isinstance(i, dict) and i.get("type") == "say"]
+        if isinstance(rec.get("line"), dict):
+            texts.append(rec["line"].get("text", ""))
+        bad += [f"{path}:{n}" for t in texts if not t or set(t) != {"x"}]
+sys.exit("\n".join(bad) if bad else 0)
+PY
 .venv/bin/python scripts/lint_standards.py >/dev/null
 ```
 

@@ -118,6 +118,7 @@ the owner.
 | 5b design | `phase1/bodies-design`: step 5b's design, on paper (O115) | `docs/plans/next_steps/5b_bodies_design.md` |
 | Slice 2 | `phase1/slice2`: slice 2 as a spike, the door cut until K1 (O115, O117) | `docs/plans/next_steps/slice2.md` |
 | 4 clean-up | `phase1/records-converter-cleanup`: delete step 4's converter (RL17, O115) | `docs/plans/next_steps/records_converter_cleanup.md` |
+| Lock 1.3.5 | `phase1/lock-135`: the lock to pymaxim 1.3.5 and O75's gates retired, OD-I1, OD-I3 and OD-I6 closed (O78; its own brief, owner, 2026-12-05) | `docs/plans/next_steps/2r_lock_135.md` |
 
 ## Phase 2: Physics breadth (later; in parallel with Phase 3)
 
