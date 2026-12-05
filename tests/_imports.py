@@ -37,7 +37,9 @@ _NUMERIC = {
     "enum": "StrEnum, the closed vocabularies: refusal codes and law cadences",
     "unicodedata": "NFC and NFKC forms, categories and digit values for names and guest text (core.text); pure, no IO",
     "idna": "IDNA2008's code-point tables and contextual rules for a name's characters (schema.Text); pure, no IO",
-    "hashlib": "sha256 for versioned content digests (simcore.core.digest); not the builtin hash()",
+    "hashlib": "sha256 for versioned content digests (simcore.core.digest) and the per-tick digest; not hash()",
+    "struct": "u64 and f64 little-endian bytes, the per-tick digest's byte form (simcore.core.tick_digest, §9)",
+    "functools": "cached_property, a region's cells found once from region_id; partial, a member's deferred hash",
     "re": "the shape of a stored digest",
     "math": "scalar maths",
     "numbers": "Real and Integral, to refuse bools and strings posing as numbers",
@@ -76,6 +78,7 @@ ALLOWED: dict[str, dict[str, str]] = {
         "math": "a grid's cell count (prod)",
         "numpy": "display quantization of a frame's arrays; a frame's arrays as bytes and back",
         "types": "MappingProxyType, read-only mappings",
+        "typing": "types only",
     },
     # the wire's one JSON parser (boundaries §9.1): no other protocol module may import json
     "simcore.protocol.strict_json": {
@@ -135,12 +138,14 @@ _NAMES_CORE = frozenset({
     "__future__.annotations", "collections.Counter", "collections.abc.Callable", "collections.abc.Collection",
     "collections.abc.Iterable",
     "collections.abc.Iterator", "collections.abc.Mapping", "collections.abc.Sequence", "contextlib.contextmanager",
-    "dataclasses.asdict", "dataclasses.dataclass", "dataclasses.field", "enum.StrEnum", "hashlib.sha256", "math.ceil",
+    "dataclasses.asdict", "dataclasses.dataclass", "dataclasses.field", "enum.StrEnum", "functools.cached_property",
+    "functools.partial", "hashlib.sha256", "math.ceil",
     "math.inf", "math.isfinite", "math.log", "math.nan", "math.pi", "math.prod", "math.sqrt", "numbers.Integral",
-    "numbers.Real", "numpy.all", "numpy.arange", "numpy.argmin", "numpy.argwhere", "numpy.array", "numpy.asarray",
-    "numpy.bool_", "numpy.diff", "numpy.errstate", "numpy.flatnonzero", "numpy.float32", "numpy.float64",
+    "numbers.Real", "numpy.arange", "numpy.argmin", "numpy.argwhere", "numpy.asarray",
+    "numpy.ascontiguousarray", "struct.pack",
+    "numpy.bool_", "numpy.diff", "numpy.errstate", "numpy.float32", "numpy.float64",
     "numpy.floating", "numpy.floor", "numpy.frombuffer", "numpy.full", "numpy.generic", "numpy.inf", "numpy.integer",
-    "numpy.intersect1d", "numpy.logical_and", "numpy.max", "numpy.mean", "numpy.take", "numpy.typing.NDArray",
+    "numpy.intersect1d", "numpy.max", "numpy.mean", "numpy.take", "numpy.typing.NDArray",
     "numpy.uint8", "numpy.where", "numpy.zeros", "re.compile", "reprlib.Repr", "scipy.ndimage", "scipy.ndimage.label",
     "scipy.special.ndtr", "types.MappingProxyType", "typing.Any", "typing.ClassVar", "typing.Literal",
     "typing.NoReturn", "typing.Protocol", "typing.SupportsFloat", "idna.IDNAError", "idna.check_label",
@@ -164,9 +169,10 @@ _NAMES_SEM = frozenset({
 
 # display quantization and the rig profile's type
 _NAMES_PROTOCOL = frozenset({
-    "__future__.annotations", "collections.abc.Mapping", "collections.abc.Sequence", "dataclasses.dataclass",
-    "math.prod", "numpy.ascontiguousarray", "numpy.clip", "numpy.dtype", "numpy.float16", "numpy.frombuffer",
-    "numpy.generic", "numpy.round", "numpy.typing.NDArray", "numpy.uint8", "types.MappingProxyType",
+    "__future__.annotations", "collections.abc.Callable", "collections.abc.Mapping", "collections.abc.Sequence",
+    "dataclasses.dataclass", "math.prod", "numpy.ascontiguousarray", "numpy.clip", "numpy.dtype", "numpy.float16",
+    "numpy.frombuffer", "numpy.generic", "numpy.round", "numpy.typing.NDArray", "numpy.uint8",
+    "types.MappingProxyType", "typing.Any",
 })  # fmt: skip
 
 # the wire's strict JSON: its parser with every hook set, and finiteness

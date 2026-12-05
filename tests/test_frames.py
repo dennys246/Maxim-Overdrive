@@ -149,7 +149,7 @@ def test_a_frame_refuses_writable_arrays_and_a_grid_whose_window_is_open():
     grid = world_of(sim).grid
     cells = sim.frames.latest.cells
     with pytest.raises(ValueError, match="read-only"):
-        dataclasses.replace(cells, temperature=np.zeros(cells.shape))
+        dataclasses.replace(cells, fields={**cells.fields, "temperature": np.zeros(cells.shape)})
     with constructing(grid), pytest.raises(WindowClosed, match="open"):
         frames.CellFrame.of(grid, 1, tick=1, time_us=100_000)
 

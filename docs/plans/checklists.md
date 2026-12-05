@@ -116,14 +116,15 @@ fails.
 - **Step 4's three items** (`verify_harness.md` §7): the scenario studies move to `Simulation` (§11 bars 2, 2b); the
   reversed-order test (§11 bar 3); the work counters (§10).
 - **§2:** `World` keeps cell state only; `from_scene`, publication and source power leave it, and `World.advance`,
-  `World.turn`, `turn_seconds` and `grid.time_s` go. The caches are built eagerly, and a replay from a loaded state
-  gives the same `WorkCounters` as the live run from its first tick (fails if a cache builds lazily). The log writer
+  `World.turn`, `turn_seconds` and `grid.time_s` go. Done (6a, `test_checkpoint.py`): the caches are built eagerly,
+  and a replay from a loaded state gives the same `WorkCounters` as the live run from its first tick. The log writer
   and replay reader live in `engine.host`.
 - **§3:**
   - a closed form: a source on for k ticks delivers `k · tick_us · power` in its physics step, for k = 1 to 5 (fails
     under today's whole-interval rule, where an ignite at tick 66 and one at 69 give identical bits);
   - the same closed form for a source doused inside an interval, and for one re-ignited under its key at a new power
-    (each tick at its own value), with a save and restore mid-interval matching the live run (X-B2, D-N-S1);
+    (each tick at its own value), with a save and restore mid-interval matching the live run (X-B2, D-N-S1; the
+    restore done in 6a, `test_checkpoint.py`);
   - `from_scene` publishes frame 0, the first `step` runs tick 1, and tick T's physics covers `(T − 5, T]` (BF-5a-S4);
   - frames carry `tick: int`, and seconds are derived (no float time stored).
 - **§4:** `step` validates the whole batch first: a batch with one bad record changes nothing (plant a valid record
@@ -145,8 +146,8 @@ fails.
   - an import contract that no law module imports another, proven by a planted import;
   - the write window refuses an undeclared writer, tested with one;
   - the applier writes no outcome field (the ownership scan);
-  - `Topology` is the only path to `material`, `original_material` and `region_id`; `imagine` and `set_material`
-    produce requests;
+  - `Topology` is the only path to `material`, `original_material` and `region_id` (done for `region_id` in 6a,
+    `test_ownership.py`); `imagine` and `set_material` produce requests;
   - a strike resolves as a `Load` in the apply phase, on its own tick: its crater is in that tick's frame, its effect
     in that tick's `TickReport`, and a second strike on the destroyed region applies and destroys nothing, at every
     grid (owner, 2026-11-22: `REGION_GONE` is authored geometry only);
@@ -160,9 +161,9 @@ fails.
   - keyed-table rows (`fire_solid.md` §1.4's `pending`, the id counter) go through `Topology` (DA-S3);
   - then cite these checks in CLAUDE.md's rule in place of B43.
 - **§6:** `simcore/core/fields.py` holds the registry; `docs/generated/fields.md` matches it byte for byte (name the
-  regeneration command, LF endings; W-N6, deferred to this test); a planted field appears in storage, the snapshot
-  and the digest; construction and the save's loader are declared writers, so `from_scene`'s `temperature` write
-  passes without a carve-out (DA-S2).
+  regeneration command, LF endings; W-N6, deferred to this test); done (6a, `test_tick_digest.py`): a planted field
+  appears in storage, the snapshot and the digest, and construction and the save's loader are declared writers, so
+  `from_scene`'s `temperature` write passes without a carve-out (DA-S2).
 - **§7:**
   - a re-ignite with a new radius under the same id gives the uncached result (fails with today's
     `(source id, topology_version)` key);
@@ -172,17 +173,18 @@ fails.
     loop that turns it red (two sources can't fail: IEEE addition commutes);
   - each cache equals its uncached path;
   - a region reduction reads the current temperature after a physics step with no topology change (X-S1 delta);
-  - caches hold only the current sources' entries: re-ignite at 0.3 m, then 0.5 m, checkpoint, then 0.3 m, and the
-    replay's `rebuilds` equal the live run's (Perf S4);
+  - done (6a, `test_checkpoint.py`): caches hold only the current sources' entries: re-ignite at 0.3 m, then 0.5 m,
+    checkpoint, then 0.3 m, and the replay's `rebuilds` equal the live run's (Perf S4);
   - a quiet tick opens no cell window (`windows opened == 0`; Perf S4, P6);
   - the bounding box builds its coordinates with `sphere_overlap`'s expression, `np.arange(i0, i1) * dx + off`
     (D-N-N2).
 - **§8:** a constructed material table that tightens the bound mid-step replans from counts; the floor,
   `FLOOR_AREA_M2` and `TURN_SUBSTEPS` are gone, and `test_heat.py`'s floor callers are reworked; bar 1 measured, and
   an accuracy floor added only if it fails.
-- **§9:** the two-level digest and its byte form, with golden bytes for one tick; a run that differs only in a
-  zero-power source, only in a refusal, or only in a source's key has a different digest on that tick; an unchanged
-  member reuses its digest, and a replay from a loaded state hashes the same bytes as the live run (D-N-B1, Perf S1).
+- **§9, done (6a, `test_tick_digest.py`, `test_checkpoint.py`):** the two-level digest and its byte form, with golden
+  bytes for one tick; a run that differs only in a zero-power source, only in a refusal, or only in a source's key has
+  a different digest on that tick; an unchanged member reuses its digest, and a replay from a loaded state hashes the
+  same bytes as the live run (D-N-B1, Perf S1).
 - **§10:** counters hold exact expected values (for example `physics_steps == N // physics_every` after N steps
   from construction; D-N-S4).
 - **§11:** bars 1 to 7 as stated; bar 3 reverses within each cadence group and its planted order-sensitive pair turns
@@ -233,7 +235,8 @@ fails.
     requests, and `imagine` as stage 2 will. A test: one record whose stage 2 and load both edit cells bumps
     `topology_version` once.
 - **Deferred from PR 3's review (`reviews/sim_step/fold.md`), each to the PR that owns it:**
-  - PR 4b: `source_exposure` as digest member 3 (§9) and in the save, with a save and restore mid-interval (X-B2).
+  - Done (6a): `source_exposure` as digest member 3 (§9) and in the checkpoint, with a restore mid-interval (X-B2).
+    Step 9's save serializes the checkpoint.
   - PR 4a: a physics step that raises loses its exposure (`Simulation.step` clears it before `advance`); with the
     window in the step it rolls back with the cells, tested beside the interrupted tick above.
   - PR 4a: the scenario tests move from `World`'s 6 s turn to `Simulation`'s 0.5 s step, and bar 2b reruns there.
@@ -263,10 +266,10 @@ fails.
   - PR 4b: a publication that raises leaves its tick committed, with the clock moved and no frame or `TickReport`
     (`Simulation.step`, PR 4a delta 2). A host that logs from the report would drop that tick and its replay would
     diverge; the log's design covers it, with a test that plants the raise.
-  - PR 4b: `Simulation(world)` takes any built grid at tick 0, so a grid rebuilt from a stepped state's arrays is
-    published as frame 0, against §3's "publishes the authored world" (round 1 Arch S5, delta 4 D4-N2, measured: a
-    lit crate's grid from tick 20, 28.6 °C, published at tick 0). The loader states its tick and what frame 0 is for
-    a loaded state, and a test holds a loaded world to it.
+  - Done (6a, `Simulation.restore`, `test_checkpoint.py`): `Simulation(world)` took any built grid at tick 0, so a
+    grid rebuilt from a stepped state's arrays was published as frame 0, against §3's "publishes the authored world"
+    (round 1 Arch S5, delta 4 D4-N2, measured: a lit crate's grid from tick 20, 28.6 °C, published at tick 0). A
+    loaded state now publishes the run's last frame at its own tick (sim_core.md §2), and tests hold it there.
 ## Step 5b, bodies and movement (`tile_and_client.md` §2, §3, §4.1)
 
 - From step 3b part (b)'s review (Determinism N7): a spawn maps to a cell in integers (`at_mm * 1000 // dx_um`), with

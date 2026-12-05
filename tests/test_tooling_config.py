@@ -325,6 +325,9 @@ def _core_modules() -> set[str]:
 CORE_PUBLIC_SURFACE = {
     "simcore.core.world",
     "simcore.core.simulation",  # step 5a: the world's one owner of time
+    "simcore.core.checkpoint",  # step 6a: a loaded state, which step 9's host-side save serializes
+    "simcore.core.config",  # step 6a: SimConfig, the truth constants 6c's log header hashes
+    "simcore.core.tick_digest",  # step 6a: the per-tick digest's scheme, which 6c's log header names
     "simcore.core.applier",
     "simcore.core.frames",
     "simcore.core.intents",
@@ -350,6 +353,9 @@ MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
     "simcore.core.schema",
     "simcore.core.digest",
     "simcore.core.work",  # a TickReport is never a stimulus (sim_core.md §4)
+    "simcore.core.checkpoint",  # it holds the world's cells: the membrane is handed frames and a port only
+    "simcore.core.config",
+    "simcore.core.tick_digest",
 }
 
 

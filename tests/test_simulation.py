@@ -417,10 +417,10 @@ def test_the_work_counters_hold_their_exact_values_and_repeat_on_a_rerun():
     assert step.physics_steps == 1
     assert step.substeps == (("damage.thermal", 1), ("heat", 1))
     assert step.cell_substeps == (("damage.thermal", cells), ("heat", cells))
-    # Every copy the window made, counted where it is made (PR 4a review, Performance S3): the four fields at open and
-    # again at commit, read-only views of material and temperature for the laws that read them without writing, and
-    # heat's temperature revoked when its block ends. Eleven fields' worth, not the four a formula assumed.
-    assert (step.windows_opened, step.cells_copied, step.frames_published) == (1, (4 + 2 + 1 + 4) * cells, 1)
+    # Every copy the window made, counted where it is made (PR 4a review, Performance S3): the five cell fields at open
+    # and again at commit (region_id joined in 6a), read-only views of material and temperature for the laws that read
+    # them without writing, and heat's temperature revoked when its block ends. Thirteen fields' worth.
+    assert (step.windows_opened, step.cells_copied, step.frames_published) == (1, (5 + 2 + 1 + 5) * cells, 1)
     assert step.power_field_builds == 1
     # Every cache was ready: the physics steps rebuild nothing and evaluate no bound while the topology stands.
     assert all((w.stable_dt_evaluations, w.rebuilds) == (0, ()) for w in first)
