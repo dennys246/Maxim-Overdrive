@@ -263,9 +263,8 @@ regenerates the replay goldens that 5a's PR 4b and 5b record, and says so, as `s
 
 ### 7.1 K1
 
-K1 lands **after step 5b**, which brings bodies to collide with and vocabulary v1 to follow. 5b is open and not
-started, and planning assigns it (`roadmap.md`, step 5b). So K1 has no date yet, and slice 2's door can't be promised
-until planning schedules 5b.
+K1 lands **after step 5b**, which brings bodies to collide with and vocabulary v1 to follow. 5b's code follows step
+6c (O113, O115), so K1 has no date yet, and slice 2 cuts its door until K1 lands.
 
 ### 7.2 K2: when the object store is available
 

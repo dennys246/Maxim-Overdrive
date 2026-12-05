@@ -408,9 +408,9 @@ and rig profiles, with the outcome margin of §3.3. A burning crate can still be
 Pushing a body past its limits (the Overdrive mechanic) overruns the cyberware's cooling, and cooling works by
 changing phase: sweat evaporates, coolant boils, you plunge into water. So where you are sets how long you can
 Overdrive: in the rain, longer; in a burning bay, shorter. This ties the game's central mechanic to the matter
-model, and is the strongest gameplay argument for decision 12 (research/states_of_matter/gameplay.md §1). It sits
-beside the owner's action-energy and homeostasis idea (roadmap Phase 5): a body's energy store and its heat budget
-are the two limits Overdrive spends.
+model, and is the strongest gameplay argument for decision 12 (research/states_of_matter/gameplay.md §1). Its cost is
+heat debt by default and pain above a pain point below the trip (O117, R4), beside the body's energy store (roadmap
+Phase 5).
 
 ## 11. Order of work
 
