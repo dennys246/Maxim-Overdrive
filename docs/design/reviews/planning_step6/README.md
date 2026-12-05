@@ -48,3 +48,6 @@ step); W10, the table's heading still says `v0.1.0` (left: briefs cite it by tha
 read them: brief 2's note for the 1.3.5 repeat (OD-I1's expected `DeprecationWarning`, from its run at Maxim
 `7f0e9de0`, unverified at the tag); the stage 1b scorer's exact trigger in the roadmap's "Off the path" row; and
 slice 2's brief carrying slice 1's `_no_real_pacing` guard so B47's general scan stays waiting.
+
+**Added after the review closed, with no round:** O139 (the owner's ruling on slice 1's playtest logs, 2026-12-05,
+confirmed directly) and the matching item in slice 2's brief, after `main` brought in #104.

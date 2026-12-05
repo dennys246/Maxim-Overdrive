@@ -41,6 +41,12 @@ trigger for the general scan, unless its tests never reach the wall clock: carry
 - **One tuning change per play session,** recorded with its reason.
 - **Players:** R7 rules that the first fresh player plays slice 2, whose fire drill is the objective O112 waited
   for. Ask the owner who the fresh players are before session 2; session 1 may be the owner's.
+- **Slice 1's playtest logs, redacted and committed (O139; `docs/plans/playtest_data_note.md` §5):** a redaction
+  command in the slice server beside `replay` and `metrics`, replacing `say` text with text of the same length; on the
+  mini, every log's `replay` and `metrics` output identical before and after redaction; the redacted logs committed
+  under `spikes/slice/playtest_logs/` with their own `SHA256SUMS` and the commit each replays on; the originals on the
+  owner's external drive (ask the owner to confirm they are there before anything on the mini is deleted); and a line
+  in `spikes/slice/README.md` saying where a session's log goes when it ends. Slice 2's own logs follow the same rule.
 - A line from the voice never becomes an act, for the AI as for the vendor (§3.5).
 
 **Not yours:** any `src/` change (K1 is its own step after 5b, `kinematics.md` §7.1); the Phase 3 asks the verdict
@@ -48,7 +54,8 @@ names (they go to the upstream lane); the roadmap's §9 items (filed by the plan
 
 ## Files you may touch
 
-`spikes/slice2/` (new; or `spikes/slice/`, if the owner rules to extend it), the gate wiring above
+`spikes/slice2/` (new; or `spikes/slice/`, if the owner rules to extend it), `spikes/slice/` for the redaction command,
+its test, `playtest_logs/` and the README line, the gate wiring above
 (`pyproject.toml`, `scripts/prepush.sh`, `tests/test_determinism.py`, `tests/test_isolation.py`, for the spike's
 entries only), `docs/plans/slice2.md`, `docs/plans/slice2_verdict.md` (new), `docs/roadmap.md` (row 10's slice 2 sentence and
 the next-steps table's slice 2 row only), `docs/design/reviews/slice2_build/`.
@@ -71,6 +78,8 @@ test -f $V && test "$(wc -w < $V)" -le 1000
 test "$(grep -c 'replay MATCHES the recorded end' $V)" -ge 3   # three trusted replays, each report quoted
 for h in H1 H2 H3 H4; do grep -qE "^[-*#| ]*\**$h[,:*]" $V || { echo "no item for $h"; exit 1; }; done   # each its own item
 git diff --quiet origin/main -- src
+test -f spikes/slice/playtest_logs/SHA256SUMS
+(cd spikes/slice/playtest_logs; shasum -c SHA256SUMS >/dev/null)
 .venv/bin/python scripts/lint_standards.py >/dev/null
 ```
 
