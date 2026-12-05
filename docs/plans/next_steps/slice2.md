@@ -41,7 +41,7 @@ trigger for the general scan, unless its tests never reach the wall clock: carry
 - **One tuning change per play session,** recorded with its reason.
 - **Players:** R7 rules that the first fresh player plays slice 2, whose fire drill is the objective O112 waited
   for. Ask the owner who the fresh players are before session 2; session 1 may be the owner's.
-- **Slice 1's playtest logs, redacted and committed (O139; `docs/plans/playtest_data_note.md` §5):** a redaction
+- **Slice 1's playtest logs, redacted and committed (O139, O140; `docs/plans/playtest_data_note.md` §5):** a redaction
   command in the slice server beside `replay` and `metrics`, replacing each `say` intent's text and each vendor line's
   text (`{"line": {"text": …}}`, which can quote the player: the vendor's prompts carry the player's words) with the
   placeholder `x` repeated to the same length (the note's §3); on the
