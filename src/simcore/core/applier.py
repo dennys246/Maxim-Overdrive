@@ -13,15 +13,15 @@ with the grid spacing, so a reach built from them would accept a strike at one s
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from types import MappingProxyType
 from typing import Protocol
 
-from simcore.core import imagination, topology
+from simcore.core import imagination
 from simcore.core.checks import shown
 from simcore.core.grid import Point
-from simcore.core.imagination import Imagine
+from simcore.core.imagination import Imagine, Requests
 from simcore.core.intents import AFFORDANCE_OF, Action, ActionRefused, Ignite, Strike
 from simcore.core.law import Load, LoadEffect
 from simcore.core.refusals import RefusalCode, Refused, agent_text
@@ -64,7 +64,7 @@ class Resolve(Protocol):
     """One record's batch (sim_core.md §5.1): its loads resolved by the per-record laws, then its stage 2's world-edit
     requests and the laws' applied by Topology as one batch (`Physics.resolve_loads`)."""
 
-    def __call__(self, loads: Sequence[Load], requests: Iterable[topology.Request] = ()) -> tuple[LoadEffect, ...]: ...
+    def __call__(self, loads: Sequence[Load], requests: Requests = ()) -> tuple[LoadEffect, ...]: ...
 
 
 class Applier:

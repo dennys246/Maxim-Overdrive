@@ -12,7 +12,7 @@ separately; see docs/architecture.md.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from typing import ClassVar
@@ -51,6 +51,10 @@ class Budget:
         for name, value in _BUDGET.check(asdict(self), "budget").items():
             object.__setattr__(self, name, value)
 
+
+# A record's world-edit requests, as stage 2 hands them to its batch (sim_core.md §5.1): named here so the applier,
+# which never applies an edit itself, needn't import Topology to pass them on.
+Requests = Iterable[topology.Request]
 
 # What one imagined object may cost in a simulation: every stage 2 judges against it. One budget for every actor until
 # a host configures them per actor (boundaries §6.1 rule 3); 6c's log header digests it (§6.3).
