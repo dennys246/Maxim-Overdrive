@@ -21,7 +21,7 @@ import numpy as np
 
 from simcore.core import grid as cells
 from simcore.core import topology
-from simcore.core.checks import IDENTITY_KEY_CHARS, entity_key, finite_vector, known_keys, shown
+from simcore.core.checks import IDENTITY_KEY_CHARS, entity_key, finite_vector, identity_key, known_keys, shown
 from simcore.core.grid import REGION_NAME, Footprint, MaterialGrid
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box, Cylinder, Primitive, boxes_overlap, footprint_of, primitives_from_data
@@ -94,8 +94,11 @@ def _within_budget(spec: Mapping[object, object], budget: Budget) -> None:
 
 
 def _named(name: object) -> str:
-    try:  # a region's one name rule (grid.REGION_NAME): an LLM's name is the most hostile one there is
-        return REGION_NAME.convert(name, "an imagined object's name")
+    """A region's one name rule (grid.REGION_NAME), and an identity key's, since the name is its imagine record's
+    target (delta DW1: the region rule lets a zero-width joiner through, the key's refuses it). An LLM's name is the
+    most hostile one there is."""
+    try:
+        return identity_key(REGION_NAME.convert(name, "an imagined object's name"), "an imagined object's name")
     except Refused as exc:
         raise SpecRejected(str(exc), code=exc.code) from exc
 

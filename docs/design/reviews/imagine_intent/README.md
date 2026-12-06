@@ -39,8 +39,9 @@ independently; their reports are kept here verbatim, one file per lens and round
 - **The per-record batch.** `Physics.resolve_loads` runs the per-record laws on the state the record found, then
   applies the record's stage-2 requests and every law's edits as one Topology batch. With one per-record law and no
   action that has both, nothing shipped changes; the destroyed-cell cross-check now sums over the batch.
-- **One budget.** Stage 2 judges against `imagination.DEFAULT_BUDGET`; stage 1 takes the caller's budget, so a stricter
-  door is possible and a looser one is refused at stage 2. No per-actor budget and no header digest yet (6c's header,
+- **One budget.** Stage 2 judges against `imagination.DEFAULT_BUDGET`; stage 1 takes the caller's budget but holds
+  only its primitive count and name length (stricter there is possible, looser is refused at stage 2), while extent
+  and mass are always the default's (delta DA2). No per-actor budget and no header digest yet (6c's header,
   `boundaries.md` §6.3).
 - **An imagine record's target is the object's name**, so an imagined name must also be an identity key. (Corrected
   by round 1 T4: `REGION_NAME` already refused `:`; the real narrowing was names of 65 to 128 characters under a
@@ -92,6 +93,35 @@ invariants against `object.__setattr__`: recorded), T5 (`LogRecord`'s and `Appli
 test modules than the new paths'; a forged `Judged` skips the world's rules but nothing shipped builds one: the next
 registry edit).
 
+## Delta round: statuses (the reviewers') and the author's fold notes
+
+The delta reports are `delta_*.md`, committed verbatim before their fold (a8114c4); each reviewer read only the
+fold's diff (`6e9d2d9..691af95`) and set its round-1 findings' statuses from the tree:
+
+- Executor: E1, E2, E3, E5, E7 fixed; E4 deferred (the first action with both a stage 2 and a load, or the next
+  per-record law); E6 deferred (the next change to `judge`'s world rules).
+- Architecture: A2 fixed; A1, A6 deferred (the owner's rulings); A3, A4, A5, A7 deferred with their triggers.
+- Wire integrity: W1, W5 fixed; W2, W4 deferred; W3 open, as DW1.
+- Trust boundary: T1, T2, T4 fixed; T3 deferred (the first code that makes an `Imagine` without its constructor, or
+  an `object.__setattr__` on an action outside its `__post_init__`); T5 deferred.
+
+No delta finding is a BLOCKER. The stop rule ends the rounds here; the delta's SHOULD-FIXes fold without a further
+round:
+
+| Finding | Fold (the author's) |
+|---|---|
+| DE1, DA3, DT2 | The applier scan counts a plain `import` of an outcome module (`import simcore.core.topology as t`), with two plants; the reviewer's fix, verified by them. |
+| DW1 (closes W3) | Stage 1 holds an imagined name to the identity-key rule as well as the region name rule (`_named`), so a name with a zero-width joiner is refused `bad_identity_key` at stage 1, not by the record: `test_a_name_the_record_would_refuse_is_refused_at_stage_1` (red with the key check removed). The corpus test still matches all 26,041 verdicts. |
+| DA1 | The owner's ruling: the budget item's trigger is "before any host passes an actor's budget", and 6c asks the owner before freezing its header (open items, roadmap row). |
+| DA2 | The "One budget." flag above. |
+| DA4 | `checklists.md`'s "Step 5a" names the per-record batch item where the next per-record law's session looks. |
+| DE2 | The hand-built test is named for the count it tests (the name's length can't reach stage 2 through a record: the record's target refuses past 64 first). |
+| DE3 | The full-table test accepts one region below the cap first (red with the cap checked one early). |
+
+NITs left, each with its reviewer's trigger: DA5 and DT1 (the region cap's rule, count plus one is the next id, is
+written in `judge` and `grid._new_region`: one grid query both call, at the next change to how region ids are
+assigned).
+
 ## Open items this step leaves, each with an owner and a trigger
 
 - The known gap `place-accepts-an-object-that-loses-most-of-its-geometry-or` says its bounds refusal closes at step
@@ -100,7 +130,9 @@ registry edit).
 - **The imagination budget's home** (round 1 A1, the owner's ruling, 2026-12-06): stage 2 judges against
   `imagination.DEFAULT_BUDGET`, a code constant, where O23 makes per-actor budget values game data loaded through a
   gate (as `ActionLimits` is), and no 6c header member names it. Owner: the third planning session (O118); trigger:
-  before any host passes an actor's budget to `parse`, or 6c's header, whichever comes first.
+  before any host passes an actor's budget to `parse`. 6c asks the owner before freezing its log header whether the
+  budget is a member, since adding it later is a format bump (the owner's ruling on delta DA1, 2026-12-06; 6c's
+  brief doesn't say so yet, and the owner was told).
 - **The per-record batch's semantics** (round 1 A3): every per-record law now steps on the state its record found,
   and Topology applies the record's stage-2 requests and then every law's edits as one batch, so a second per-record
   law no longer sees the first's edits in the same record, and a load's destroy mask is judged before a same-record

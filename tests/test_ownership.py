@@ -710,6 +710,9 @@ def applier_outcome_writes(source: str) -> list[str]:
             found += [f"imports {a.name}" for a in node.names if f"simcore.core.{a.name}" in OUTCOME_MODULES]
         if isinstance(node, ast.ImportFrom) and _under(node.module, OUTCOME_MODULES - {"simcore.core.grid"}):
             found.append(f"imports from {node.module}")
+        if isinstance(node, ast.Import):  # delta DE1: `import simcore.core.topology as t` reaches it too
+            outcome = OUTCOME_MODULES - {"simcore.core.grid"}
+            found += [f"imports {a.name}" for a in node.names if _under(a.name, outcome)]
         if isinstance(node, ast.ImportFrom) and node.module != "simcore.core":
             found += [f"imports {a.name} from {node.module}" for a in node.names if a.name in OUTCOME_NAMES]
         if isinstance(node, ast.Attribute) and node.attr in OUTCOME_NAMES:
@@ -736,6 +739,8 @@ def test_the_applier_writes_no_outcome_field():
         "def f(self, m):\n    imagination.topology.Paint(m, 'steel')\n",
         "from simcore.core.imagination import topology\n",
         "def f(self, g, r):\n    self.t.apply(g, r)\n",
+        "import simcore.core.topology as t\n",  # delta DE1
+        "import simcore.core.damage.loads\n",
     ],
 )
 def test_the_applier_scan_catches(planted):

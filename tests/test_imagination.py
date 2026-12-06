@@ -303,7 +303,7 @@ def test_stage_1_reads_no_world_and_stage_2_judges_against_the_world_now(materia
     assert imagine(sim, CRATE, (1.2, 1.2, 0.0)).success  # 129.6 kg: within the world's budget (DEFAULT_BUDGET)
 
 
-def test_stage_2_holds_a_hand_built_imagine_to_the_worlds_count_and_name_budget(materials, limits):
+def test_stage_2_holds_a_hand_built_imagine_to_the_worlds_count_budget(materials, limits):
     """Round 1 E1: a hand-built `Imagine` (a host's, 6c's log decoder's) meets no stage 1, so stage 2 counts it."""
     sim = make(SCENE, materials, dx_m=0.2, limits=limits)
     boxes = tuple(Box((0.1 * i, 0.0, 0.0), (0.1 * i + 0.1, 0.1, 0.1), "wood") for i in range(33))
@@ -349,12 +349,23 @@ def test_a_full_region_table_refuses_the_imagine_and_keeps_the_ticks_other_recor
     from simcore.core import grid as cells  # noqa: PLC0415
 
     sim = make(SCENE, materials, dx_m=0.2, limits=limits)
-    monkeypatch.setattr(cells, "MAX_REGION_ID", len(world_of(sim).grid.regions))
+    monkeypatch.setattr(cells, "MAX_REGION_ID", len(world_of(sim).grid.regions) + 1)  # room for one more: accepted
+    assert imagine(sim, {**CRATE, "name": "first"}, (2.0, 2.0, 0.0)).success  # delta DE3: the boundary's other side
     tick, crate = sim.tick, parse(CRATE, (1.2, 1.2, 0.0), Budget())
     fire = record(intents.Ignite(1.0e3, 0.3), "wall", tick=tick, actor=1)
     report = sim.step([fire, record(crate, "imagined_crate", tick=tick, actor=2)])
     lit, refused = report.outcomes
     assert lit.success
-    assert (refused.code, refused.error) == (RefusalCode.OUT_OF_RANGE, "this world holds as many regions as it can (1)")
+    assert (refused.code, refused.error) == (RefusalCode.OUT_OF_RANGE, "this world holds as many regions as it can (2)")
     assert sim.tick == tick + 1
     assert "imagined_crate" not in world_of(sim).grid.regions
+
+
+@pytest.mark.parametrize("name", ["\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645", "\u0915\u094d\u200d\u0937"])
+def test_a_name_the_record_would_refuse_is_refused_at_stage_1(name):
+    """Delta DW1: the region name rule lets a zero-width joiner through (it joins Persian and Indic words); the record's
+    target, an identity key, refuses it. Stage 1 holds the name to both, so a host gets a SpecRejected, not another
+    exception from building the record, and the validator's verdict is the record's."""
+    with pytest.raises(SpecRejected) as refused:
+        parse({**CRATE, "name": name}, (1.2, 1.2, 0.0), Budget())
+    assert refused.value.code is RefusalCode.BAD_IDENTITY_KEY

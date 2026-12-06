@@ -232,7 +232,9 @@ fails.
 - **Deferred from PR 2's review (`reviews/sim_laws/fold.md`, Exec NIT 5 and Wire N6):**
   - Done (6b, `physics.Physics.resolve_loads`): the per-record batch boundary (`sim_core.md` §5.1). A record's stage
     2 requests and its per-record laws' edits are applied by Topology as one batch, the laws judging the state the
-    record found; `test_imagination.py::test_one_records_stage_2_and_its_loads_are_one_topology_batch` holds it.
+    record found; `test_imagination.py::test_one_records_stage_2_and_its_loads_are_one_topology_batch` holds it. Open: whether a
+    second per-record law sees the first's edits, and whether a load's mask sees a same-record paint, are not stated
+    in §5.1 (step 6b's review, A3): the next per-record law's step settles them with the owner.
 - **Deferred from PR 3's review (`reviews/sim_step/fold.md`), each to the PR that owns it:**
   - Done (6a): `source_exposure` as digest member 3 (§9) and in the checkpoint, with a restore mid-interval (X-B2).
     Step 9's save serializes the checkpoint.
