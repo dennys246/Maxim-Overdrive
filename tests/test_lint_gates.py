@@ -164,7 +164,7 @@ def test_an_agent_facing_gate_claims_the_closed_code_vocabulary_only_because_it_
     each is called with a bad input here to show its refusal is a code, never words (WT-S1)."""
     from maxim_overdrive import data  # noqa: PLC0415
     from simcore.adapters.sem.bridge import region_parts  # noqa: PLC0415
-    from simcore.core.imagination import SpecRejected, place  # noqa: PLC0415
+    from simcore.core.imagination import Imagine  # noqa: PLC0415
     from simcore.core.intents import ActionRefused, Ignite, parse_action  # noqa: PLC0415
     from simcore.core.refusals import RefusalCode  # noqa: PLC0415
     from simcore.core.scene import Box, Scene  # noqa: PLC0415
@@ -172,7 +172,8 @@ def test_an_agent_facing_gate_claims_the_closed_code_vocabulary_only_because_it_
 
     for name in (
         "src/simcore/adapters/sem/bridge.py::StructureModulator.execute",
-        "src/simcore/core/imagination.py::place",
+        "src/simcore/core/imagination.py::parse",
+        "src/simcore/core/imagination.py::validate",
         "src/simcore/core/intents.py::parse_action",
         "src/simcore/core/applier.py::Applier.apply",
     ):
@@ -188,9 +189,8 @@ def test_an_agent_facing_gate_claims_the_closed_code_vocabulary_only_because_it_
         parse_action("ignite", {"power_w": 1e30}, world.limits)
     assert refused.value.agent_text == "out_of_range (power_w)"
     assert act(sim, "nowhere", Ignite(1.0, 0.3)).agent_text == "no_region"  # the applier's refusal, through a record
-    with pytest.raises(SpecRejected) as rejected:
-        place(world.grid, {"name": "crate", "primitives": []}, (0.0, 0.0, 0.0))
-    assert rejected.value.agent_text == "name_taken"
+    crate = Imagine("crate", (0.0, 0.0, 0.0), (Box((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), "wood"),))
+    assert act(sim, "crate", crate).agent_text == "name_taken"  # imagine's stage 2, through a record
 
 
 def test_a_test_module_names_its_gate_as_code_not_in_a_comment_or_a_string():

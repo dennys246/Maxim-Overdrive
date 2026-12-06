@@ -35,7 +35,8 @@ import labelling
 import numpy as np
 import protocol
 
-from simcore.core.imagination import SpecRejected, place
+from simcore.core import imagination, topology
+from simcore.core.imagination import SpecRejected
 from simcore.core.scene import Primitive
 
 SEED, RESAMPLES, P_BAR = 0, 10_000, 0.8  # plan §5 (rates) and §2 (the product bar)
@@ -275,13 +276,17 @@ def m3(samples: list[Sample]) -> dict[str, Any]:
 
 
 def _voxel_m3(spec: Mapping[str, Any], offset: Sequence[float], dx_m: float) -> float | None:
-    """The placed cells' volume, or None when place refuses the spec at this offset."""
+    """The placed cells' volume, or None when the world refuses the spec at this offset: the cells the accepted
+    object's requests would name (its last request), judged and counted without writing (step 6b)."""
     grid = protocol.empty_grid(dx_m)
     try:
-        place(grid, dict(spec), tuple(offset))
+        budget = imagination.DEFAULT_BUDGET
+        judged = imagination.judge(grid, imagination.parse(dict(spec), tuple(offset), budget), budget)
     except SpecRejected:
         return None
-    return float(np.count_nonzero(grid.regions[spec["name"]].cells)) * dx_m**3
+    *_, named = imagination.requests(grid, judged)
+    assert isinstance(named, topology.NameRegion)
+    return float(np.count_nonzero(named.mask)) * dx_m**3
 
 
 def m7(samples: list[Sample]) -> dict[str, Any]:
@@ -328,10 +333,7 @@ def good_on_labelling_sets(samples: list[Sample], draws: labelling.Draws, labels
     keys = [(i["model"], i["arm"], i["prompt_id"], i["seed"]) for i in labelling.items(draws) if i["set"] != "m8"]
     if missing := [k for k in keys if k not in index]:
         raise ScoreRefused(f"M9 per good spec needs every drawn sample: {len(missing)} missing (e.g. {missing[:2]})")
-    return {
-        k: is_good(index[k], labels.label.get(k))
-        for k in keys
-    }
+    return {k: is_good(index[k], labels.label.get(k)) for k in keys}
 
 
 def m9(samples: list[Sample], good: Mapping[SampleKey, bool] | None) -> dict[str, Any]:

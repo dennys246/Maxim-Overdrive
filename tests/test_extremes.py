@@ -1,9 +1,10 @@
 """Extreme numbers at the geometry gates: every one becomes a refusal before any arithmetic (step 3b review, B1).
 
 A tile is at most ``MAX_EXTENT_M`` across, so a coordinate or radius beyond it is not a shape. The primitive
-constructors refuse it, so ``place`` and ``Scene.build`` never square a 1e200 m radius (which raised OverflowError
-through ``place``, an LLM-facing gate). The property tests count how far their examples reach, because a fuzzer
-that never builds a primitive guards nothing (the measure-fuzz-reach rule).
+constructors refuse it, so imagination (``validate``, and ``imagine``'s two stages) and ``Scene.build`` never square
+a 1e200 m radius (which raised OverflowError through ``place``, an LLM-facing gate, before the fix). The property
+tests count how far their examples reach, because a fuzzer that never builds a primitive guards nothing (the
+measure-fuzz-reach rule).
 """
 
 from __future__ import annotations
@@ -20,19 +21,22 @@ from hypothesis import strategies as st
 
 from maxim_overdrive import data
 from simcore.core import scene as scene_module
-from simcore.core.imagination import SpecRejected, place
+from simcore.core.imagination import Budget, SpecRejected, parse, validate
 from simcore.core.refusals import Refused
 from simcore.core.scene import MAX_EXTENT_M, Box, Cylinder, Scene
+from tests._sim import act, make, world_of
 
 MATERIALS = data.materials()
 HUGE = [1e300, -1e300, 1e200, 1.4e154, 1e20, 2 * MAX_EXTENT_M, -2 * MAX_EXTENT_M, 10**400, 10**20]
 NON_FINITE = [math.inf, -math.inf, math.nan]
 
 
+LIMITS = data.action_limits()
+SCENE = Scene((3.0, 3.0, 2.0), (Box((0.0, 0.0, 0.0), (0.6, 3.0, 2.0), "concrete", "wall"),))
+
+
 def _grid():
-    return Scene((3.0, 3.0, 2.0), (Box((0.0, 0.0, 0.0), (0.6, 3.0, 2.0), "concrete", "wall"),)).build(
-        MATERIALS, dx_m=0.2
-    )
+    return SCENE.build(MATERIALS, dx_m=0.2)
 
 
 def _cylinder(**change: Any) -> dict[str, Any]:
@@ -45,21 +49,18 @@ def _cylinder(**change: Any) -> dict[str, Any]:
 def test_an_extreme_cylinder_number_is_refused_by_place(field, value):
     # radius_m=1e200 raised OverflowError from Cylinder.mask before the fix.
     change = {"radius_m": value} if field == "radius_m" else {field: [value, 0.5]}
-    g = _grid()
-    before = g.material.copy()
     with pytest.raises(SpecRejected):
-        place(g, {"name": "c", "primitives": [_cylinder(**change)]}, (0.0, 0.0, 0.0))
-    assert np.array_equal(g.material, before)
+        validate(_grid(), {"name": "c", "primitives": [_cylinder(**change)]}, (0.0, 0.0, 0.0))
 
 
 @pytest.mark.parametrize("value", HUGE + NON_FINITE, ids=repr)
 def test_an_extreme_box_corner_or_origin_is_refused_by_place(value):
     box = {"min_m": [0.0, 0.0, 0.0], "max_m": [value, 0.5, 0.5], "material": "wood"}
     with pytest.raises(SpecRejected):
-        place(_grid(), {"name": "b", "primitives": [box]}, (1.0, 1.0, 0.0))
+        validate(_grid(), {"name": "b", "primitives": [box]}, (1.0, 1.0, 0.0))
     small = {"min_m": [0.0, 0.0, 0.0], "max_m": [0.4, 0.4, 0.4], "material": "wood"}
     with pytest.raises(SpecRejected):
-        place(_grid(), {"name": "b", "primitives": [small]}, (value, 1.0, 0.0))
+        validate(_grid(), {"name": "b", "primitives": [small]}, (value, 1.0, 0.0))
 
 
 @pytest.mark.parametrize("value", [*HUGE, *NON_FINITE, -0.0])
@@ -136,26 +137,33 @@ def test_an_imagined_object_with_any_numbers_is_placed_or_refused(reach):
     @settings(max_examples=400, deadline=None, derandomize=True, suppress_health_check=[HealthCheck.too_slow])
     @given(prims=st.lists(_primitive(), min_size=1, max_size=2), origin=st.just([0.0, 0.0, 0.0]) | _triple)
     def run(prims, origin):
-        g = _grid()  # its own wall is not counted
+        sim = make(SCENE, MATERIALS, dx_m=0.2, limits=LIMITS)  # its own wall is not counted
+        g = world_of(sim).grid
         before = g.material.copy()
         reach["examples"] += 1
+        calls = dict(reach)
         reach["on"] = 1
         try:
-            place(g, {"name": "thing", "primitives": prims}, origin)
-        except SpecRejected:
-            assert np.array_equal(g.material, before)
+            action = parse({"name": "thing", "primitives": prims}, origin, Budget())
+        except SpecRejected:  # stage 1 reads no world
+            return
+        else:
+            outcome = act(sim, "thing", action)  # stage 2, through a record
+            assert outcome.success or np.array_equal(g.material, before)
         finally:
             reach["on"] = 0
+            for stage in ("constructed", "valid", "masked"):  # each example counted once, however many calls it made
+                reach[f"examples {stage}"] += reach[stage] > calls.get(stage, 0)
 
     run()
-    # Measured reach (2026-11-21, step 3b part b): the schema's reader now runs the field rules the constructor used
-    # to run first, so a primitive is constructed only once its fields pass (59% of examples, was 100%, the same rules
-    # one layer earlier). The round 1 fold refuses a shape whose volume underflows to 0 m³ at its first constructor,
-    # before imagination offsets it and constructs it again: 43% (172 of 400), valid 31%, masked 5.5%. The floors
-    # keep the fuzzer from drifting back to junk.
-    assert reach["constructed"] >= 0.4 * reach["examples"], reach
-    assert reach["valid"] >= 0.2 * reach["examples"], reach
-    assert reach["masked"] >= 0.02 * reach["examples"], reach
+    # Measured reach, in examples (step 6b). Until 6b the counts were constructor and mask calls, which one example
+    # makes several of, so they overstated reach: main at 2109aa1 passed the 40% floor at 189 constructor calls in 400
+    # examples, while 97 examples (24%) built a primitive, 74 (18.5%) a valid one and 14 (3.5%) a mask. Here, on this
+    # test's own examples (derandomize seeds from the test's source, so the two drew different ones): 122 (30.5%), 94
+    # (23.5%) and 10 (2.5%). The floors sit under both, so the fuzzer can't drift back to junk.
+    assert reach["examples constructed"] >= 0.2 * reach["examples"], reach
+    assert reach["examples valid"] >= 0.15 * reach["examples"], reach
+    assert reach["examples masked"] >= 0.02 * reach["examples"], reach
 
 
 def test_a_scene_with_any_numbers_is_built_or_refused(reach):

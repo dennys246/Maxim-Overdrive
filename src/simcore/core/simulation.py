@@ -6,8 +6,7 @@ a tick that raises before the window commits changes nothing, its source exposur
 at the tick's end when the tick applied a record or ran physics, stamped with the tick (§4). Every tick's report
 carries its per-tick digest (§9), and a checkpoint taken between ticks restores at its own tick (§2).
 
-Still to come, each named with the step that ends it: the intent log, its header with the law tuple, and replay (6c,
-§14); `imagine` as an intent kind (6b, §13).
+Still to come, named with the step that ends it: the intent log, its header with the law tuple, and replay (6c, §14).
 """
 
 from __future__ import annotations
@@ -161,10 +160,10 @@ class Simulation:
 
     def checkpoint(self) -> Checkpoint:
         """The state at rest before the next tick (sim_core.md §2), for `restore`. Its member digests are hashed from
-        this state and must equal the live run's own: a state its digest doesn't reflect, as after a write between
-        ticks (`imagination.place`'s window, until 6b), would restore to a run that counts other work on its next ticks
-        than this one, so it is refused until the next tick (delta DD1). Hashing here touches none of this
-        simulation's digests or counters."""
+        this state and must equal the live run's own: a state its digest doesn't reflect (a write between ticks, which
+        nothing shipped makes since every input is a record, but a test's grid edit can) would restore to a run that
+        counts other work on its next ticks than this one, so it is refused until the next tick (delta DD1). Hashing
+        here touches none of this simulation's digests or counters."""
         fresh = StateDigest()
         fresh.rest(self._world.grid, self._exposure)
         if fresh.members() != self._state_members():

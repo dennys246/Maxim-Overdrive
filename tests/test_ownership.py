@@ -475,7 +475,6 @@ WINDOW_OWNERS = {
     "simcore/core/simulation.py::Simulation._run": "the tick's one window: its records, then physics",
     "simcore/core/world.py::World.writing": "the world's window opens the grid's",
     "simcore/core/scene.py::constructing": "construction (Scene.build is its shipped caller)",
-    "simcore/core/imagination.py::_voxelize": "place, under a phase1/sim-clock marker: imagine has no intent kind yet",
 }
 
 
@@ -690,8 +689,11 @@ def test_the_world_window_has_one_owner_at_a_time_too():
 # them; it writes no cell field and makes no world edit itself. The writer scan above finds every write, so here it
 # must find only the two that touch the sources table, and no call may reach a cell writer or Topology.
 APPLIER = "simcore/core/applier.py"
-OUTCOME_CALLS = {"destroy", "paint", "name_region", "substep", "as_writer"}
+OUTCOME_CALLS = {"destroy", "paint", "name_region", "substep", "as_writer", "apply"}
 OUTCOME_MODULES = {"simcore.core.topology", "simcore.core.damage", "simcore.core.heat", "simcore.core.grid"}
+# The outcome modules by the names they are bound to (grid's types are the applier's to read): reached through any
+# other module's attribute (``imagination.topology.apply``, round 1 A2) or imported from one, they count as imported.
+OUTCOME_NAMES = {m.rsplit(".", 1)[1] for m in OUTCOME_MODULES} - {"grid"}
 
 
 def _under(module: str | None, packages: set[str]) -> bool:
@@ -708,6 +710,13 @@ def applier_outcome_writes(source: str) -> list[str]:
             found += [f"imports {a.name}" for a in node.names if f"simcore.core.{a.name}" in OUTCOME_MODULES]
         if isinstance(node, ast.ImportFrom) and _under(node.module, OUTCOME_MODULES - {"simcore.core.grid"}):
             found.append(f"imports from {node.module}")
+        if isinstance(node, ast.Import):  # delta DE1: `import simcore.core.topology as t` reaches it too
+            outcome = OUTCOME_MODULES - {"simcore.core.grid"}
+            found += [f"imports {a.name}" for a in node.names if _under(a.name, outcome)]
+        if isinstance(node, ast.ImportFrom) and node.module != "simcore.core":
+            found += [f"imports {a.name} from {node.module}" for a in node.names if a.name in OUTCOME_NAMES]
+        if isinstance(node, ast.Attribute) and node.attr in OUTCOME_NAMES:
+            found.append(f"line {node.lineno}: reaches {node.attr}")
     return found
 
 
@@ -726,6 +735,12 @@ def test_the_applier_writes_no_outcome_field():
         "from simcore.core import damage\n",
         "from simcore.core.topology import apply\n",
         "from simcore.core.damage.loads import LOADS\n",
+        "def f(self, g, r):\n    imagination.topology.apply(g, r)\n",  # round 1 A2: Topology through another module
+        "def f(self, m):\n    imagination.topology.Paint(m, 'steel')\n",
+        "from simcore.core.imagination import topology\n",
+        "def f(self, g, r):\n    self.t.apply(g, r)\n",
+        "import simcore.core.topology as t\n",  # delta DE1
+        "import simcore.core.damage.loads\n",
     ],
 )
 def test_the_applier_scan_catches(planted):
@@ -868,7 +883,7 @@ def test_cells_of_another_shape_than_the_grids_are_refused():
 def test_a_world_out_of_region_ids_refuses_another_region(monkeypatch):
     # region_id is u16 (sim_core.md §7): the 65,536th region has no id. Lowered here to the regions the scene names.
     g = _world().grid
-    monkeypatch.setattr(grid_module, "_MAX_REGION_ID", len(g.regions))
+    monkeypatch.setattr(grid_module, "MAX_REGION_ID", len(g.regions))
     corner = np.zeros(g.shape, dtype=np.bool_)
     corner[0, 0, 0] = True
     footprint = next(iter(g.regions.values())).footprint

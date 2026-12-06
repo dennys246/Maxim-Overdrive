@@ -13,6 +13,7 @@ from types import MappingProxyType
 from typing import Any, ClassVar
 
 from simcore.core.checks import finite_real, finite_vector, identity_key, shown, whole_number
+from simcore.core.imagination import Imagine
 from simcore.core.limits import ActionLimits
 from simcore.core.refusals import RefusalCode, Refused
 
@@ -88,9 +89,12 @@ class Extinguish:
         pass
 
 
-Action = Strike | Ignite | Extinguish
+# `Imagine` is stage 1's typed spec (``simcore.core.imagination.parse``): imagined geometry has its own gate, budget
+# and refusal type, so it lives beside the validator it shares with stage 2.
+Action = Strike | Ignite | Extinguish | Imagine
 
-# Each action's affordance name, as Maxim's tool and a client's intent name it.
+# Each action's affordance name, as Maxim's tool and a client's intent name it. `imagine` has no tool or wire message
+# yet (protocol v0, T16): it reaches the world only as a record a host builds.
 AFFORDANCE_OF: Mapping[type, str] = MappingProxyType({Strike: "strike", Ignite: "ignite", Extinguish: "extinguish"})
 
 _ALLOWED_PARAMS: Mapping[str, frozenset[str]] = MappingProxyType(
@@ -148,12 +152,14 @@ def parse_action(affordance: object, params: object, limits: ActionLimits) -> Ac
 
 # A record's kind for each typed action, in the log's v0 vocabulary (sim_core.md's 5a ruling: 5a's logs carry v0).
 # `Extinguish` is the action the affordance calls "extinguish"; the log's word is "douse".
-RECORD_KIND_OF: Mapping[type, str] = MappingProxyType({Ignite: "ignite", Strike: "strike", Extinguish: "douse"})
+RECORD_KIND_OF: Mapping[type, str] = MappingProxyType(
+    {Ignite: "ignite", Strike: "strike", Extinguish: "douse", Imagine: "imagine"}
+)
 
 # kind_rank, closed: boundaries.md §6.2 owns the values. Only the kinds a record can carry today are listed; a kind
 # joins with its payload type (moves at 20 with 5b, controls and host commands with the log), so a new kind can never
 # take a rank nobody wrote.
-KIND_RANK: Mapping[str, int] = MappingProxyType({"ignite": 30, "strike": 30, "douse": 30})
+KIND_RANK: Mapping[str, int] = MappingProxyType({"ignite": 30, "strike": 30, "douse": 30, "imagine": 30})
 
 _U32 = 2**32
 _I64 = 2**63
@@ -199,6 +205,10 @@ class LogRecord:
             raise Refused(f"unknown record kind {shown(self.kind)}", code=RefusalCode.UNKNOWN_KIND)
         if RECORD_KIND_OF.get(type(self.params)) != self.kind:
             raise Refused(f"a {self.kind} record's params must be its typed action", code=RefusalCode.BAD_SHAPE)
+        if isinstance(self.params, Imagine) and self.target != self.params.name:  # the region it would create
+            raise Refused(
+                "an imagine record's target is the name of the object it imagines", code=RefusalCode.BAD_SHAPE
+            )
 
     @property
     def kind_rank(self) -> int:

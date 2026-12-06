@@ -51,6 +51,7 @@ _SIM = "tests/test_simulation.py"
 _WIRE = "tests/test_wire.py"
 _HOST = "tests/test_host.py"
 _REC = "tests/test_records.py"
+_IMG = "tests/test_imagination.py"
 # §5.4 asks anything agent-facing (errors, receipts) to answer in a closed code vocabulary. Since step 3b part (b) every
 # refusal these gates give carries a code (simcore.core.refusals, WT-S1), and the membrane answers an agent with the
 # code alone (step 3b review, Trust S3).
@@ -241,9 +242,16 @@ GATES: dict[str, Gate] = {
     "src/simcore/core/intents.py::LogRecord.kind_rank": Gate(_V, _SIM, "no input"),
     # stage 2: the world checks, which the host's step will call directly from phase1/agents
     "src/simcore/core/applier.py::Applier.apply": Gate("authorization", _CON, "meets"),
-    # imagined objects: spec constructors, budgets before allocation, then the world's rules
+    # imagined objects: stage 1 (spec constructors, budgets before allocation), then stage 2, the world's one judgement
     "src/simcore/core/imagination.py::Budget": Gate(_V, _CON, "meets"),
-    "src/simcore/core/imagination.py::place": Gate(_V, "tests/test_imagination.py", "meets"),
+    "src/simcore/core/imagination.py::parse": Gate(_V, _IMG, "meets"),
+    "src/simcore/core/imagination.py::Imagine": Gate(_V, _IMG, "meets"),
+    "src/simcore/core/imagination.py::Imagine.placed": Gate(_V, _IMG, "no input"),
+    "src/simcore/core/imagination.py::Imagine.check": Gate(_V, _IMG, "no input"),
+    "src/simcore/core/imagination.py::judge": Gate("authorization", _IMG, "meets"),
+    "src/simcore/core/imagination.py::Judged": Gate(_V, _IMG, "no input"),
+    "src/simcore/core/imagination.py::requests": Gate(_V, _IMG, "no input"),
+    "src/simcore/core/imagination.py::validate": Gate(_V, _IMG, "meets"),
     "src/simcore/core/scene.py::primitives_from_data": Gate(_V, _VAL, "meets"),
     "src/simcore/core/scene.py::Box": Gate(_V, _EXT, "meets"),
     "src/simcore/core/scene.py::Cylinder": Gate(_V, _EXT, "meets"),

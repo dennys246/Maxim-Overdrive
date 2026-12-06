@@ -14,6 +14,7 @@ import re
 import subprocess
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,7 @@ import maxim_overdrive
 import simcore
 from maxim_overdrive.data import materials
 from simcore.core.grid import MaterialGrid
-from simcore.core.imagination import SpecRejected, place
+from simcore.core.imagination import SpecRejected, validate
 from simcore.core.refusals import RefusalCode, Refused, agent_text
 from simcore.core.scene import Primitive, Scene, primitives_from_data
 
@@ -234,6 +235,12 @@ def empty_grid(dx_m: float = TRUTH_DX_M) -> MaterialGrid:
     return Scene(SCENE_EXTENT_M).build(materials(), dx_m=dx_m)
 
 
+@cache
+def _judging_grid(dx_m: float) -> MaterialGrid:
+    """One empty scene per spacing for verdicts: `validate` writes nothing, so every verdict can share it."""
+    return empty_grid(dx_m)
+
+
 @dataclass(frozen=True)
 class Verdict:
     """How one attempt ended: its class, and for a refusal its code, field and the agent_text A3 feeds back."""
@@ -251,9 +258,10 @@ class Verdict:
 
 
 def place_verdict(spec: Mapping[str, Any], offset: Sequence[float] = OFFSET_M, dx_m: float = TRUTH_DX_M) -> Verdict:
-    """place in a fresh empty scene. Only SpecRejected is a verdict; anything else is a bug and propagates."""
+    """The world's verdict in an empty scene (`imagination.validate`, stage 1 and stage 2's one judgement, as `place`
+    gave it until step 6b). Only SpecRejected is a verdict; anything else is a bug and propagates."""
     try:
-        mass = place(empty_grid(dx_m), dict(spec), tuple(offset))
+        mass = validate(_judging_grid(dx_m), dict(spec), tuple(offset))
     except SpecRejected as exc:
         code = exc.code.value
         return Verdict(REFUSED, code, exc.field, exc.agent_text)

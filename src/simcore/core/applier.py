@@ -13,16 +13,22 @@ with the grid spacing, so a reach built from them would accept a strike at one s
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from types import MappingProxyType
+from typing import Protocol
 
+from simcore.core import imagination
 from simcore.core.checks import shown
 from simcore.core.grid import Point
+from simcore.core.imagination import Imagine, Requests
 from simcore.core.intents import AFFORDANCE_OF, Action, ActionRefused, Ignite, Strike
 from simcore.core.law import Load, LoadEffect
 from simcore.core.refusals import RefusalCode, Refused, agent_text
 from simcore.core.world import HeatSource, World
+
+# Each action's name in its outcome: the affordances, and `imagine`, which has no tool yet (`intents.AFFORDANCE_OF`).
+_NAME_OF: Mapping[type, str] = MappingProxyType({**AFFORDANCE_OF, Imagine: "imagine"})
 
 
 @dataclass(frozen=True)
@@ -54,7 +60,11 @@ def _refused(affordance: str, params: Mapping[str, object], exc: Refused) -> Out
     return Outcome(affordance, params, False, str(exc), code=exc.code, field=exc.field)
 
 
-Resolve = Callable[[Sequence[Load]], tuple[LoadEffect, ...]]
+class Resolve(Protocol):
+    """One record's batch (sim_core.md §5.1): its loads resolved by the per-record laws, then its stage 2's world-edit
+    requests and the laws' applied by Topology as one batch (`Physics.resolve_loads`)."""
+
+    def __call__(self, loads: Sequence[Load], requests: Requests = ()) -> tuple[LoadEffect, ...]: ...
 
 
 class Applier:
@@ -66,10 +76,12 @@ class Applier:
     def apply(self, region: str, action: Action, *, sources: dict[str, HeatSource], resolve: Resolve) -> Outcome:
         """Apply a typed action to ``region``: re-checked against this world's limits, then against the world now.
         ``sources`` is the open window's sources table, and ``resolve`` the per-record laws (sim_core.md §5.1)."""
-        if type(action) not in AFFORDANCE_OF:
+        if type(action) not in _NAME_OF:
             raise TypeError(f"not an action: {type(action).__name__}")  # a programming error, not untrusted input
-        affordance = AFFORDANCE_OF[type(action)]
+        affordance = _NAME_OF[type(action)]
         params = MappingProxyType({k: list(v) if isinstance(v, tuple) else v for k, v in asdict(action).items()})
+        if isinstance(action, Imagine):  # its region doesn't exist yet: the target is the name it would take
+            return self._imagine(action, params, resolve)
         try:
             action.check(self._world.limits)
             self._check_region(region)
@@ -80,6 +92,17 @@ class Applier:
         if isinstance(action, Ignite):
             return self._ignite(region, action, params, sources)
         return self._extinguish(region, params, sources)
+
+    def _imagine(self, action: Imagine, params: Mapping[str, object], resolve: Resolve) -> Outcome:
+        """Stage 2 of ``imagine``: the world's one judgement (`imagination.judge`) against the world as it is now,
+        then the object's paints and name as its record's Topology batch. A refusal changes nothing."""
+        grid = self._world.grid
+        try:
+            judged = imagination.judge(grid, action, imagination.DEFAULT_BUDGET)
+        except imagination.SpecRejected as exc:
+            return _refused("imagine", params, exc)
+        resolve((), imagination.requests(grid, judged))
+        return Outcome("imagine", params, True)
 
     def _centroid_m(self, region: str) -> Point:
         """Where a fire or an aimless strike lands: the authored centroid, so it doesn't move with the grid spacing."""

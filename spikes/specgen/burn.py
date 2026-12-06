@@ -1,7 +1,8 @@
 """M5, the burn diagnostic (plan.md §5), reported only: it measures known gaps, never the generator.
 
-On the shipped path: ``place`` into a fresh world, an ignite record (100 kW, 0.3 m) on its first tick, then turns of
-6 s through ``Simulation.step`` (errata E4, E18). (a) a fire on air has no solid cell centre inside its sphere at
+On the shipped path: an imagine record and then an ignite record (100 kW, 0.3 m) on a fresh world's first tick (step
+6b; ``place`` into the world before tick 1 until then), then turns of 6 s through ``Simulation.step`` (errata E4,
+E18). (a) a fire on air has no solid cell centre inside its sphere at
 turn 0; (b) for the rest, the turn at which the sphere's solid fraction reaches zero, and the region's integrity at
 turns 10, 20 and 30, censored from that turn on. Throwaway spike code.
 """
@@ -19,7 +20,7 @@ import protocol
 
 from maxim_overdrive.data import action_limits
 from simcore.core import reductions
-from simcore.core.imagination import place
+from simcore.core.imagination import DEFAULT_BUDGET, parse
 from simcore.core.intents import Ignite, LogRecord
 from simcore.core.simulation import SimConfig, Simulation
 from simcore.core.world import World
@@ -43,13 +44,15 @@ def solid_in_sphere(world: World, name: str) -> int:
 
 
 def lit(spec: dict[str, Any]) -> tuple[Simulation, World, Any]:
-    """The spec placed in a fresh world and the ignite applied on tick 1: the simulation, its world, the outcome."""
+    """The spec imagined in a fresh world and the ignite applied after it on tick 1: the simulation, its world and the
+    ignite's outcome (a refused imagine leaves nothing to ignite, so the ignite is refused too)."""
     world = World(protocol.empty_grid(), limits=action_limits())
-    place(world.grid, spec, protocol.OFFSET_M)
     sim = Simulation(world, config=CONFIG)
+    thing = parse(spec, protocol.OFFSET_M, DEFAULT_BUDGET)
     fire = Ignite(POWER_W, RADIUS_M)
-    record = LogRecord(apply_tick=1, apply_us=0, actor_id=1, seq=0, kind="ignite", target=spec["name"], params=fire)
-    (outcome,) = sim.step([record]).outcomes
+    imagined = LogRecord(apply_tick=1, apply_us=0, actor_id=1, seq=0, kind="imagine", target=thing.name, params=thing)
+    record = LogRecord(apply_tick=1, apply_us=0, actor_id=1, seq=1, kind="ignite", target=spec["name"], params=fire)
+    _, outcome = sim.step([imagined, record]).outcomes
     return sim, world, outcome
 
 

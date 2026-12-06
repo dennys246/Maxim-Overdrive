@@ -107,8 +107,8 @@ owner stopped the paper rounds (2026-11-21), so the delta round's mechanism find
 finding id, and 5a's code reviewers set their statuses. Each item cites the section it serves, and says how its test
 fails.
 
-- When `imagine` becomes an intent kind, fold `boundaries.md` §6.1's separate `imagine` record kind into `intent`
-  (docs-contracts round 1 ruling 5).
+- Done (6b): `boundaries.md` §6.1's separate `imagine` record kind is folded into `intent` (docs-contracts round 1
+  ruling 5).
 
 - **The SEM fold rows 5a settles** (owner, 2026-11-21: each build step names them; 5a's reviewers set each status):
   round 1 Executor S2 and A-S3; delta 1 X2, A-S10 and A2-S4; delta 2 A-S10 (the composition note cites §11.1), Y5, Y7,
@@ -230,10 +230,11 @@ fails.
   - PR 4b: `(actor_id, seq)` unique across ticks, a receipt id on each outcome, and a validated `TickBatch` built by the
     log reader.
 - **Deferred from PR 2's review (`reviews/sim_laws/fold.md`, Exec NIT 5 and Wire N6):**
-  - PR 4b: the per-record batch boundary (`sim_core.md` §5.1). A record's stage 2 and its loads are one batch, but
-    `physics.resolve_loads` closes one batch per per-record law; the two agree only while stage 2 emits no topology
-    requests, and `imagine` as stage 2 will. A test: one record whose stage 2 and load both edit cells bumps
-    `topology_version` once.
+  - Done (6b, `physics.Physics.resolve_loads`): the per-record batch boundary (`sim_core.md` §5.1). A record's stage
+    2 requests and its per-record laws' edits are applied by Topology as one batch, the laws judging the state the
+    record found; `test_imagination.py::test_one_records_stage_2_and_its_loads_are_one_topology_batch` holds it. Open: whether a
+    second per-record law sees the first's edits, and whether a load's mask sees a same-record paint, are not stated
+    in §5.1 (step 6b's review, A3): the next per-record law's step settles them with the owner.
 - **Deferred from PR 3's review (`reviews/sim_step/fold.md`), each to the PR that owns it:**
   - Done (6a): `source_exposure` as digest member 3 (§9) and in the checkpoint, with a restore mid-interval (X-B2).
     Step 9's save serializes the checkpoint.
@@ -260,9 +261,9 @@ fails.
     edits, bit for bit the full rebuild, with a test holding the two equal.
   - `rho_cp` is recomputed every substep (round 1 Exec N2): a cache beside the face conductances, triggered by B5's
     profile pass (`reviews/sim_tick/fold.md`).
-  - PR 4b: a `place` refused inside its own window changes the next physics tick's work counters, because only
-    `Simulation.step`'s rollbacks rebuild the caches at rest (PR 4a delta, measured); it ends when `imagine` joins
-    the tick and `place` runs inside the step's window.
+  - Done (6b): a `place` refused inside its own window changed the next physics tick's work counters (PR 4a delta,
+    measured). `imagine` is a record now, and stage 2 refuses before any request, so a refused record leaves nothing
+    to rebuild; `test_imagination.py::test_a_refused_imagine_leaves_the_next_physics_ticks_work_as_if_it_never_came`.
   - PR 4b: a publication that raises leaves its tick committed, with the clock moved and no frame or `TickReport`
     (`Simulation.step`, PR 4a delta 2). A host that logs from the report would drop that tick and its replay would
     diverge; the log's design covers it, with a test that plants the raise.
