@@ -19,6 +19,7 @@ counted the warning as the defect and kept the gate quietly XFAIL. Reading the f
 showed the bar had become moot, and O141 closed the row on that reading. Three reviewers in the step's round caught a
 first draft of this lesson that said the gate couldn't tell the two apart.
 
-*Consequence:* when a lock move turns a gate red, read the reason before acting. `XPASS(strict)` means fixed: delete
-the gate. Any other exception means upstream changed the contract the gate calls, and the row needs an owner ruling,
-not a wider `raises=` and not a wait for another release.
+*Consequence:* when a lock move turns a gate red, read the reason before acting. `XPASS(strict)` should mean fixed, once the bar
+is read again in the release. Any other exception means the gate no longer reaches its bar: find out why. Here it was
+upstream changing the contract the gate calls, which needed an owner ruling, not a wider `raises=` and not a wait for
+another release; a gate's own precondition breaking is the other common cause.

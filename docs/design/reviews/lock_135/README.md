@@ -46,3 +46,18 @@ more than one lens, so they are folded once.
 - D3: stage 1b's provenance hashes the whole lockfile, so a dev-tool bump forces `--rescore-on-this-tree`. Trigger:
   the stage 1b session, at its next rescore.
 - A5, W5: O142 and B67 are released in the PR body; stage 1b's session and the owner are told before the first push.
+
+## Delta round
+
+Report, verbatim apart from masked local paths: `delta.md`, on the fold `9fd6d01..e7c29ee`. It sets round 1's
+statuses: E1, W2, A2, W3 and D1 fixed on the owner's rulings; E2, A1, W1 and E3 fixed; A3 fixed in part, the rest
+deferred to 5b or `phase1/agents`; E4, A4, W4, D2, D3, A5 and W5 deferred with their triggers. No BLOCKER. New: DE1
+(SHOULD-FIX), DE2 and DE3 (NIT). No round follows it.
+
+**Folded after it, as the author describes them** (the owner allowed DE1's two files outside the brief's list,
+2026-12-05):
+- DE1: CLAUDE.md's "Dependencies are locked" rule cites B66 in its `Guard:` line, and O78 carries an owner's amendment
+  pointing to B66.
+- DE2: lesson 61's consequence says another exception means the gate no longer reaches its bar, and names a gate's own
+  precondition as the other common cause.
+- DE3: the OD-I1 row marks its opening line numbers as 1.3.4's.

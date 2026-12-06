@@ -298,7 +298,7 @@ prints how many rules a check enforces and how many only review holds.
   resolve one numerical stack, and replay goldens are recorded on it; a regeneration that splits them is a decision.
   Guard: `scripts/check_lock.py`, `tests/test_check_lock.py::test_every_ci_python_has_a_lockfile_and_ci_installs_from_it`,
   `tests/test_check_lock.py::test_the_drift_job_runs_on_a_schedule_and_unpinned`,
-  `tests/test_check_lock.py::test_only_the_scheduled_drift_job_may_skip`
+  `tests/test_check_lock.py::test_only_the_scheduled_drift_job_may_skip`, B66 (a lock move before step 6c)
 - **Data and assets.** Tunables live in `data/` YAML, not code, and every data file loads and validates in a test.
   Every non-code asset is listed with its source and licence before it is committed. Never commit the Steamworks SDK,
   licensed third-party assets or `.env` files. Guard: B8, B12
