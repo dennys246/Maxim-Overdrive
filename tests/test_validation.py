@@ -25,7 +25,7 @@ from simcore.core import damage, physics, reductions
 from simcore.core.deposit import Deposit
 from simcore.core.exposure import standing
 from simcore.core.grid import Footprint, MaterialGrid
-from simcore.core.imagination import Budget, SpecRejected, place
+from simcore.core.imagination import Budget, Imagine, SpecRejected, parse, validate
 from simcore.core.law import STATELESS, LawInputs
 from simcore.core.limits import ACTION_LIMITS
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
@@ -35,7 +35,7 @@ from simcore.core.world import HeatSource
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile
 from tests._cells import heat_alone, name_region, paint
 from tests._gitutil import git
-from tests._sim import SteppingPort, make, physics_steps, world_of
+from tests._sim import SteppingPort, act, imagine, make, physics_steps, world_of
 
 LIMITS = data.action_limits()
 MATERIAL_REQUIRED = frozenset(f.name for f in MATERIAL.fields if f.required)
@@ -252,8 +252,7 @@ def test_an_imagined_object_over_its_mass_budget_is_refused(dx_m, materials):
     g = Scene((3.0, 3.0, 2.0)).build(materials, dx_m=dx_m)
     crate = {"name": "c", "primitives": [{"min_m": [0, 0, 0], "max_m": [0.6, 0.6, 0.6], "material": "wood"}]}
     with pytest.raises(SpecRejected, match="too heavy: 130 kg, the limit is 100 kg"):
-        place(g, crate, (1.0, 1.0, 0.0), Budget(max_mass_kg=100.0))
-    assert "c" not in g.regions
+        validate(g, crate, (1.0, 1.0, 0.0), Budget(max_mass_kg=100.0))
 
 
 def test_the_game_data_is_found_installed_or_in_a_checkout_or_refused(tmp_path):
@@ -375,8 +374,9 @@ def test_an_imagined_objects_size_budget_is_judged_the_same_at_every_rig(spacing
     # there only. Measured from its authored geometry it is 1.5 m at every rig.
     slab = {"name": "slab", "primitives": [{"min_m": [0, 0, 0], "max_m": [1.5, 0.3, 0.3], "material": "wood"}]}
     for dx_m in spacings:
-        g = Scene((4.0, 3.0, 2.0)).build(materials, dx_m=dx_m)
-        place(g, slab, (1.25, 1.0, 0.0), Budget(max_extent_m=1.5, max_mass_kg=1000.0))
+        sim = make(Scene((4.0, 3.0, 2.0)), materials, dx_m=dx_m, limits=LIMITS)
+        assert imagine(sim, slab, (1.25, 1.0, 0.0)).success
+        g = world_of(sim).grid
         assert g.regions["slab"].footprint.bounds_m == ((1.25, 1.0, 0.0), (2.75, 1.3, 0.3)), dx_m
 
 
@@ -388,14 +388,15 @@ def test_a_multi_primitive_objects_footprint_covers_every_primitive(dx_m, materi
             {"kind": "cylinder", "center_xy_m": [0.1, 0.1], "radius_m": 0.05, "z_m": [0, 1.4], "material": "wood"},
         ],
     }
-    g = Scene((3.0, 3.0, 2.0)).build(materials, dx_m=dx_m)
-    place(g, spec, (1.0, 1.0, 0.0), Budget(max_extent_m=1.5, max_mass_kg=1000.0))
+    sim = make(Scene((3.0, 3.0, 2.0)), materials, dx_m=dx_m, limits=LIMITS)
+    assert imagine(sim, spec, (1.0, 1.0, 0.0)).success
+    g = world_of(sim).grid
     footprint = g.regions["table"].footprint
     low, high = footprint.bounds_m
     assert low == (1.0, 1.0, 0.0)
     assert high == pytest.approx((2.0, 1.6, 1.4))
     with pytest.raises(SpecRejected, match=r"too large: 1\.40 m across"):  # the tallest axis, not the first
-        place(g, {**spec, "name": "tall"}, (0.0, 0.0, 0.0), Budget(max_extent_m=1.2, max_mass_kg=1000.0))
+        validate(g, {**spec, "name": "tall"}, (0.0, 0.0, 0.0), Budget(max_extent_m=1.2, max_mass_kg=1000.0))
 
 
 def test_a_later_paint_takes_cells_from_earlier_regions_and_a_refused_paint_changes_nothing(dx_m, materials):
@@ -484,12 +485,12 @@ def test_a_later_solid_may_fill_an_earlier_named_air_region(dx_m, materials):
 def test_an_imagined_object_may_not_sit_in_a_named_solids_footprint(dx_m, materials):
     wall = Box((1.0, 0.0, 0.0), (1.6, 3.0, 2.0), "concrete", "wall")
     doorway = Box((1.0, 1.0, 0.0), (1.6, 2.0, 2.0), "air", "doorway")
-    g = Scene((3.0, 3.0, 2.0), (wall, doorway)).build(materials, dx_m=dx_m)
+    sim = make(Scene((3.0, 3.0, 2.0), (wall, doorway)), materials, dx_m=dx_m, limits=LIMITS)
     box = {"name": "box", "primitives": [{"min_m": [0, 0, 0], "max_m": [0.4, 0.4, 0.4], "material": "wood"}]}
-    with pytest.raises(SpecRejected, match="that space belongs to 'wall'"):
-        place(g, box, (1.1, 1.3, 0.0))  # in the doorway's air, inside the wall's footprint
-    place(g, box, (2.0, 1.3, 0.0))  # beside the wall is fine
-    assert "box" in g.regions
+    inside = imagine(sim, box, (1.1, 1.3, 0.0))  # in the doorway's air, inside the wall's footprint
+    assert (inside.code, inside.error) == (RefusalCode.SPACE_TAKEN, "that space belongs to 'wall'")
+    assert imagine(sim, box, (2.0, 1.3, 0.0)).success  # beside the wall is fine
+    assert "box" in world_of(sim).grid.regions
 
 
 def test_thermal_degradation_is_proportional_to_the_excess(spacings, materials):
@@ -509,11 +510,13 @@ def test_thermal_degradation_is_proportional_to_the_excess(spacings, materials):
 
 @pytest.mark.parametrize("name", ["Crate", "CRATE", "crAte"])
 def test_an_imagined_object_named_like_an_existing_region_is_refused_before_painting(dx_m, materials, name):
-    g = Scene((3.0, 3.0, 2.0), (Box((0.2, 0.2, 0), (0.8, 0.8, 0.6), "wood", "crate"),)).build(materials, dx_m=dx_m)
+    scene = Scene((3.0, 3.0, 2.0), (Box((0.2, 0.2, 0), (0.8, 0.8, 0.6), "wood", "crate"),))
+    sim = make(scene, materials, dx_m=dx_m, limits=LIMITS)
+    g = world_of(sim).grid
     before = g.material.copy()
     box = {"name": name, "primitives": [{"min_m": [0, 0, 0], "max_m": [0.4, 0.4, 0.4], "material": "wood"}]}
-    with pytest.raises(SpecRejected, match="something called 'crate' already exists"):
-        place(g, box, (2.0, 2.0, 0.0))
+    refused = imagine(sim, box, (2.0, 2.0, 0.0))
+    assert (refused.code, refused.error) == (RefusalCode.NAME_TAKEN, "something called 'crate' already exists")
     assert np.array_equal(g.material, before)  # refused, not half-applied
 
 
@@ -528,9 +531,9 @@ def test_name_region_itself_refuses_a_name_maxim_would_confuse(dx_m, materials):
 def test_an_imagined_object_may_sit_in_a_named_air_room_but_no_primitive_may_enter_a_solids_footprint(dx_m, materials):
     room = Box((0.0, 0.0, 0.0), (3.0, 3.0, 2.0), "air", "room")
     crate = Cylinder((2.3, 2.3), 0.3, (0.0, 0.6), "wood", "crate")  # its box's corners are empty space
-    g = Scene((3.0, 3.0, 2.0), (room, crate)).build(materials, dx_m=dx_m)
+    sim = make(Scene((3.0, 3.0, 2.0), (room, crate)), materials, dx_m=dx_m, limits=LIMITS)
     box = {"name": "box", "primitives": [{"min_m": [0, 0, 0], "max_m": [0.4, 0.4, 0.4], "material": "wood"}]}
-    place(g, box, (0.2, 0.2, 0.0))  # inside the air room is fine
+    assert imagine(sim, box, (0.2, 0.2, 0.0)).success  # inside the air room is fine
     two = {
         "name": "two",
         "primitives": [
@@ -538,8 +541,8 @@ def test_an_imagined_object_may_sit_in_a_named_air_room_but_no_primitive_may_ent
             {"min_m": [1.0, 1.0, 0], "max_m": [1.08, 1.08, 0.2], "material": "wood"},  # in the box's empty corner
         ],
     }
-    with pytest.raises(SpecRejected, match="that space belongs to 'crate'"):
-        place(g, two, (1.0, 1.0, 0.0))
+    refused = imagine(sim, two, (1.0, 1.0, 0.0))
+    assert (refused.code, refused.error) == (RefusalCode.SPACE_TAKEN, "that space belongs to 'crate'")
 
 
 def test_paint_refuses_a_confusable_name_before_painting(dx_m, materials):
@@ -618,8 +621,9 @@ def test_a_scene_accepts_every_key_it_knows():
 def test_an_imagined_object_refuses_unknown_keys(dx_m, materials, spec, message):
     g = Scene((3.0, 3.0, 2.0)).build(materials, dx_m=dx_m)
     with pytest.raises(SpecRejected, match=message):
-        place(g, spec, (1.0, 1.0, 0.0))
-    assert not g.regions  # refused before anything was painted
+        parse(spec, (1.0, 1.0, 0.0), Budget())  # stage 1: refused before the world is read
+    with pytest.raises(SpecRejected, match=message):
+        validate(g, spec, (1.0, 1.0, 0.0))
 
 
 @pytest.mark.parametrize("kind", [["box"], {}, 3, None])
@@ -682,7 +686,7 @@ class _OddMapping(dict[str, object]):  # a Python caller's mapping with a key no
 def test_an_imagined_object_with_an_unhashable_key_is_refused_not_crashed_on(dx_m, materials):
     g = Scene((3.0, 3.0, 2.0)).build(materials, dx_m=dx_m)
     with pytest.raises(SpecRejected, match="unknown key"):
-        place(g, _OddMapping(name="crate", primitives=[BOX_RAW]), (1.0, 1.0, 0.0))
+        validate(g, _OddMapping(name="crate", primitives=[BOX_RAW]), (1.0, 1.0, 0.0))
 
 
 _json = st.recursive(
@@ -745,6 +749,14 @@ def test_a_scene_built_from_any_json_is_built_or_refused_never_crashed_on(raw):
         Scene.from_dict(raw)
 
 
+def _verdict(judge: Callable[[], object]) -> object:
+    """What ``judge`` returns, or its refusal's (code, field)."""
+    try:
+        return judge()
+    except SpecRejected as exc:
+        return (exc.code, exc.field)
+
+
 _spec_like = st.fixed_dictionaries(
     {
         "name": st.text(min_size=1, max_size=8),
@@ -761,17 +773,27 @@ _spec_like = st.fixed_dictionaries(
 def test_an_imagined_object_from_any_json_is_placed_or_refused_and_a_refusal_changes_nothing(
     dx_m, materials, spec, origin
 ):
+    """Through a record, stage 2 agrees with the validator on every input: the same verdict, its code and field, and a
+    refusal changes nothing (one judgement, `imagination.judge`, serves both)."""
     # A named wall, so the occupied, namesake and footprint refusals are reachable too.
-    g = Scene((3.0, 3.0, 2.0), (Box((0.0, 0.0, 0.0), (0.6, 3.0, 2.0), "concrete", "wall"),)).build(materials, dx_m=dx_m)
+    scene = Scene((3.0, 3.0, 2.0), (Box((0.0, 0.0, 0.0), (0.6, 3.0, 2.0), "concrete", "wall"),))
+    sim = make(scene, materials, dx_m=dx_m, limits=LIMITS)
+    g = world_of(sim).grid
     before, regions = g.material.copy(), set(g.regions)
-    try:
-        mass = place(g, spec, origin)
-    except SpecRejected:
+    verdict = _verdict(lambda: validate(scene.build(materials, dx_m=dx_m), spec, origin))
+    action = _verdict(lambda: parse(spec, origin, Budget()))
+    if not isinstance(action, Imagine):  # refused at stage 1, which the validator runs first
+        assert verdict == action
+        return
+    outcome = act(sim, action.name, action)
+    if outcome.success:
+        assert isinstance(verdict, float)
+        assert verdict > 0
+        assert set(g.regions) == regions | {spec["name"]}
+    else:
+        assert verdict == (outcome.code, outcome.field)
         assert np.array_equal(g.material, before)
         assert set(g.regions) == regions
-    else:
-        assert mass > 0
-        assert set(g.regions) == regions | {spec["name"]}
 
 
 def _mutation_paths(doc: object, prefix: tuple[object, ...] = ()) -> list[tuple[object, ...]]:

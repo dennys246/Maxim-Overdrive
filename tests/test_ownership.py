@@ -475,7 +475,6 @@ WINDOW_OWNERS = {
     "simcore/core/simulation.py::Simulation._run": "the tick's one window: its records, then physics",
     "simcore/core/world.py::World.writing": "the world's window opens the grid's",
     "simcore/core/scene.py::constructing": "construction (Scene.build is its shipped caller)",
-    "simcore/core/imagination.py::_voxelize": "place, under a phase1/sim-clock marker: imagine has no intent kind yet",
 }
 
 

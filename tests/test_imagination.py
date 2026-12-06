@@ -1,13 +1,22 @@
-"""Imagined objects pass the world's rules, then become ordinary cells."""
+"""Imagined objects pass the world's rules, then become ordinary cells.
+
+An object reaches the world as an ``imagine`` record through `Simulation.step` (stage 1 `imagination.parse`, stage 2
+`imagination.judge` in the applier); the refusal paths are read through `imagination.validate`, which is stage 1 and
+the same `judge`, so the two can't disagree.
+"""
 
 from typing import Any
 
 import numpy as np
 import pytest
 
-from simcore.core import physics, reductions
-from simcore.core.imagination import Budget, SpecRejected, place
+from simcore.core import imagination, intents, physics, reductions
+from simcore.core.imagination import Budget, Imagine, Judged, SpecRejected, parse, validate
+from simcore.core.intents import LogRecord, Strike
+from simcore.core.law import Load
+from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box, Scene
+from tests._sim import act, imagine, make, physics_steps, record, world_of
 
 CRATE: dict[str, Any] = {
     "name": "imagined_crate",
@@ -15,17 +24,20 @@ CRATE: dict[str, Any] = {
 }
 
 
+SCENE = Scene((3.0, 3.0, 2.0), (Box((0, 0, 0), (0.6, 3.0, 2.0), "concrete", "wall"),))
+
+
 def _grid(dx_m, materials):
-    return Scene((3.0, 3.0, 2.0), (Box((0, 0, 0), (0.6, 3.0, 2.0), "concrete", "wall"),)).build(materials, dx_m=dx_m)
+    return SCENE.build(materials, dx_m=dx_m)
 
 
-def test_an_imagined_crate_is_destructible_like_any_other(dx_m, materials):
-    g = _grid(dx_m, materials)
-    mass = place(g, CRATE, (1.2, 1.2, 0.0))
-    assert mass == pytest.approx(0.216 * 600)  # from authored geometry, the same at every rig
+def test_an_imagined_crate_is_destructible_like_any_other(dx_m, materials, limits):
+    sim = make(SCENE, materials, dx_m=dx_m, limits=limits)
+    assert validate(_grid(dx_m, materials), CRATE, (1.2, 1.2, 0.0)) == pytest.approx(0.216 * 600)  # authored geometry
+    assert imagine(sim, CRATE, (1.2, 1.2, 0.0)).success
+    g = world_of(sim).grid
     assert g.volume_m3(g.regions["imagined_crate"].cells) == pytest.approx(0.216, rel=1e-6)
-    with g.writing(writer=None):
-        physics.strike(g, (1.5, 1.5, 0.3), 5.0e6, 0.3)
+    assert act(sim, "imagined_crate", Strike(5.0e6, 0.3, (1.5, 1.5, 0.3))).success
     assert reductions.region_integrity(g, "imagined_crate") < 1.0
 
 
@@ -140,23 +152,22 @@ def test_an_imagined_crate_is_destructible_like_any_other(dx_m, materials):
     ],
 )
 def test_the_world_refuses_impossible_objects(dx_m, materials, spec, origin, reason):
-    g = _grid(dx_m, materials)
-    before = g.material.copy()
     with pytest.raises(SpecRejected, match=reason):
-        place(g, spec, origin, Budget(max_mass_kg=500, max_extent_m=1.5))
-    assert (g.material == before).all()
+        validate(_grid(dx_m, materials), spec, origin, Budget(max_mass_kg=500, max_extent_m=1.5))
 
 
-def test_an_imagined_cylinder_lands_where_it_was_placed(dx_m, materials):
-    g = _grid(dx_m, materials)
+def test_an_imagined_cylinder_lands_where_it_was_placed(dx_m, materials, limits):
+    sim = make(SCENE, materials, dx_m=dx_m, limits=limits)
     barrel = {
         "name": "barrel",
         "primitives": [
             {"kind": "cylinder", "center_xy_m": [0.0, 0.0], "radius_m": 0.3, "z_m": [0.0, 0.8], "material": "wood"}
         ],
     }
-    mass = place(g, barrel, (2.0, 2.0, 0.0))
-    assert mass == pytest.approx(np.pi * 0.3**2 * 0.8 * g.materials["wood"].density_kg_m3)
+    mass = validate(_grid(dx_m, materials), barrel, (2.0, 2.0, 0.0))
+    assert mass == pytest.approx(np.pi * 0.3**2 * 0.8 * materials.by_name["wood"].density_kg_m3)
+    assert imagine(sim, barrel, (2.0, 2.0, 0.0)).success
+    g = world_of(sim).grid
     idx = np.argwhere(g.regions["barrel"].cells)
     centre_m = (idx.mean(axis=0) + 0.5) * g.dx
     assert centre_m[:2] == pytest.approx([2.0, 2.0], abs=g.dx / 2)  # offset by the origin, not left at (0, 0)
@@ -165,35 +176,127 @@ def test_an_imagined_cylinder_lands_where_it_was_placed(dx_m, materials):
 def test_numpy_scalars_are_numbers(dx_m, materials):
     g = _grid(dx_m, materials)
     crate = {**CRATE, "primitives": [{**CRATE["primitives"][0], "max_m": [np.int64(1), np.float64(0.6), 0.6]}]}
-    assert place(g, crate, (np.float32(1.2), 1.2, 0)) == pytest.approx(0.36 * 600)
+    assert validate(g, crate, (np.float32(1.2), 1.2, 0)) == pytest.approx(0.36 * 600)
 
 
-def test_a_space_an_unnamed_solid_fills_is_occupied_and_refusing_it_changes_nothing(dx_m, materials):
-    # No footprint claims an unnamed solid, so only the cells can say the space is taken: this refusal comes from
-    # inside the write window, which rolls back the primitives already painted.
+def test_a_space_an_unnamed_solid_fills_is_occupied_and_refusing_it_changes_nothing(dx_m, materials, limits):
+    # No footprint claims an unnamed solid, so only the cells can say the space is taken: stage 2 reads them inside the
+    # tick's window, and refuses before any request is made.
     slab = Box((1.0, 1.0, 0.0), (2.0, 2.0, 0.4), "concrete")
-    g = Scene((3.0, 3.0, 2.0), (slab,)).build(materials, dx_m=dx_m)
-    before = g.material.copy()
-    above = {"min_m": [0, 0, 1.0], "max_m": [0.4, 0.4, 1.4], "material": "concrete"}  # free: painted first
+    sim = make(Scene((3.0, 3.0, 2.0), (slab,)), materials, dx_m=dx_m, limits=limits)
+    g = world_of(sim).grid
+    before, version = g.material.copy(), g.topology_version
+    above = {"min_m": [0, 0, 1.0], "max_m": [0.4, 0.4, 1.4], "material": "concrete"}  # free, and first in the spec
     two = {"name": "two", "primitives": [above, CRATE["primitives"][0]]}  # the crate's cells are the slab's
-    with pytest.raises(SpecRejected, match="occupied"):
-        place(g, two, (1.2, 1.2, 0.0))
+    refused = imagine(sim, two, (1.2, 1.2, 0.0))
+    assert (refused.success, refused.code, refused.error) == (False, RefusalCode.SPACE_TAKEN, "that space is occupied")
     assert np.array_equal(g.material, before)
     assert "two" not in g.regions
+    assert g.topology_version == version
 
 
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
     reason="Known gap `place-accepts-an-object-that-loses-most-of-its-geometry-or` (docs/known_gaps.md): "
-    "place never checks the placed bounds against the grid, so a crate placed 0.3 m below the floor is "
-    "accepted and clipped (docs/known_gaps.md). A bounds refusal at step 5a, where place becomes the "
-    "imagine intent's stage 2, flips this gate.",
+    "imagination.judge never checks the placed bounds against the grid, so a crate placed 0.3 m below the floor "
+    "is accepted and clipped (docs/known_gaps.md). A bounds refusal in judge, stage 2 of the imagine intent, "
+    "flips this gate.",
 )
 def test_an_object_partly_outside_the_world_is_refused(dx_m, materials):
     g = _grid(dx_m, materials)
     try:
-        place(g, CRATE, (1.2, 1.2, -0.3))
+        validate(g, CRATE, (1.2, 1.2, -0.3))
     except SpecRejected:
         return
     raise AssertionError("a crate 0.3 m below the floor was placed")
+
+
+# -- imagine as an intent kind (sim_core.md §13; boundaries.md §6.1, §6.2) --------------------------------------------
+
+
+def test_an_imagined_object_enters_as_a_record_in_its_ticks_window_and_frame(materials, limits):
+    sim = make(SCENE, materials, dx_m=0.2, limits=limits)
+    g = world_of(sim).grid
+    version, tick = g.topology_version, sim.tick
+    report = sim.step([record(parse(CRATE, (1.2, 1.2, 0.0), Budget()), "imagined_crate", tick=tick)])
+    (outcome,) = report.outcomes
+    assert (outcome.affordance, outcome.success, outcome.effects) == ("imagine", True, ())
+    assert g.topology_version == version + 1  # the record's one batch: paints and the name
+    assert report.work.windows_opened == 1
+    frame = sim.frames.latest
+    assert frame.tick == tick
+    assert frame.cells.material[g.regions["imagined_crate"].cells].min() > 0  # the crate is in this tick's frame
+
+
+def test_one_records_stage_2_and_its_loads_are_one_topology_batch(materials):
+    """sim_core.md §5.1: a record's apply (its stage 2 and its loads) is one batch, so it bumps topology_version once
+    however many of its parts edit cells. No action has both today, so the record's two halves are built by hand: an
+    imagined crate's requests and a strike's load on the wall."""
+    g = _grid(0.2, materials)
+    judged = imagination.judge(g, parse(CRATE, (1.8, 1.8, 0.0), Budget()), Budget())
+    assert isinstance(judged, Judged)
+    assert judged.name == "imagined_crate"
+    assert judged.mass_kg == pytest.approx(0.216 * 600)
+    orchestrator = physics.Physics(g)
+    with g.writing(writer=None):
+        version = g.topology_version
+        (effect,) = orchestrator.resolve_loads(
+            (Load("strike", (0.3, 1.5, 1.0), 5.0e7, 0.3),), imagination.requests(g, judged)
+        )
+        assert effect.destroyed_cells > 0
+        assert g.regions["imagined_crate"].cells.any()
+        assert g.topology_version == version + 1
+
+
+def test_a_refused_imagine_leaves_the_next_physics_ticks_work_as_if_it_never_came(materials, limits):
+    """The PR 4a deferral: a `place` refused inside its own window once moved the next physics tick's work counters.
+    Stage 2 refuses before any request, so a refused record leaves nothing for the next tick to rebuild."""
+    slab = Scene((3.0, 3.0, 2.0), (Box((1.0, 1.0, 0.0), (2.0, 2.0, 0.4), "concrete"),))
+    occupied = {"name": "box", "primitives": [CRATE["primitives"][0]]}
+    refused, quiet = make(slab, materials, dx_m=0.2, limits=limits), make(slab, materials, dx_m=0.2, limits=limits)
+    assert imagine(refused, occupied, (1.2, 1.2, 0.0)).code is RefusalCode.SPACE_TAKEN
+    quiet.step(())
+    assert physics_steps(refused, 1)[0].work == physics_steps(quiet, 1)[0].work
+    left, right = world_of(refused).grid, world_of(quiet).grid
+    assert left.topology_version == right.topology_version
+    assert np.array_equal(left.material, right.material)  # the refusal changed no cell
+
+
+def test_an_imagine_record_names_the_object_it_imagines(materials):
+    action = parse(CRATE, (1.2, 1.2, 0.0), Budget())
+    assert record(action, "imagined_crate", tick=1).kind_rank == intents.KIND_RANK["imagine"] == 30
+    with pytest.raises(Refused, match="target is the name"):
+        LogRecord(apply_tick=1, apply_us=0, actor_id=1, seq=0, kind="imagine", target="wall", params=action)
+    with pytest.raises(Refused, match="params must be its typed action"):
+        LogRecord(apply_tick=1, apply_us=0, actor_id=1, seq=0, kind="strike", target="crate", params=action)
+
+
+@pytest.mark.parametrize(
+    ("build", "reason"),
+    [
+        (lambda p: Imagine("crate", (0.0, 0.0, 0.0), [p]), "tuple of primitives"),  # type: ignore[arg-type]
+        (lambda p: Imagine("crate", (0.0, 0.0, 0.0), ({"kind": "box"},)), "tuple of primitives"),  # type: ignore[arg-type]
+        (lambda p: Imagine("crate", (0.0, 0.0, 0.0), ()), "at least one primitive"),
+        (lambda p: Imagine(" crate", (0.0, 0.0, 0.0), (p,)), "no outer spaces"),
+        (lambda p: Imagine("crate", (float("nan"), 0.0, 0.0), (p,)), "malformed.*origin_m"),
+        (lambda p: Imagine("crate", (1e308, 0.0, 0.0), (p,)), "malformed"),
+    ],
+)
+def test_a_hand_built_imagine_is_held_to_stage_1s_rules(build, reason):
+    with pytest.raises(SpecRejected, match=reason):
+        build(Box((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), "wood"))
+
+
+def test_stage_1_reads_no_world_and_stage_2_judges_against_the_world_now(materials, limits):
+    action = parse({**CRATE, "name": "wall"}, (1.2, 1.2, 0.0), Budget())  # no world: the clash is stage 2's
+    action.check(limits)  # an imagined object has no ActionLimits ceiling: its budget is stage 2's
+    assert (action.name, action.origin_m) == ("wall", (1.2, 1.2, 0.0))
+    (placed,) = action.placed
+    assert isinstance(placed, Box)
+    assert placed.min_m == (1.2, 1.2, 0.0)
+    sim = make(SCENE, materials, dx_m=0.2, limits=limits)
+    assert act(sim, "wall", action).code is RefusalCode.NAME_TAKEN
+    heavy = Imagine("heavy", (1.2, 1.2, 0.0), (Box((0, 0, 0), (1.0, 1.0, 1.0), "concrete"),))  # 2,400 kg
+    assert act(sim, "heavy", heavy).code is RefusalCode.OVER_BUDGET  # stage 2 holds it to the world's budget
+    assert imagine(sim, CRATE, (1.2, 1.2, 0.0)).success  # 129.6 kg: within the world's budget (DEFAULT_BUDGET)

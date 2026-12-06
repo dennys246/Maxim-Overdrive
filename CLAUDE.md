@@ -134,11 +134,11 @@ the measured checks, advisory.
   `simcore/adapters/sem/_compat.py` mirrors the three dataclasses field for field, with the same flags and slots
   (`tests/test_sem_compat.py` holds it to that); without pymaxim there is no `Entity`, and `to_maxim_entity` refuses.
   Don't add fields Maxim doesn't have.
-- Imagined objects enter only through `simcore.core.imagination.place`, which validates them. Never write cells
-  directly from LLM output.
-- Actions change cells through `simcore.core.applier`, and imagined objects through `place`, until step 5a makes
-  `imagine` an intent kind. Only `Simulation.step` moves time, as an integer tick (seconds are derived), and it owns
-  the write window, one per tick. Every write happens inside the write window, as a writer the field registry
+- Imagined objects enter only as `imagine` records, through `simcore.core.imagination.parse` (stage 1) and
+  `imagination.judge` (stage 2), which validate them. Never write cells directly from LLM output.
+- Actions change cells through `simcore.core.applier`, an imagined object as an `imagine` record whose stage 2 is
+  `simcore.core.imagination.judge`. Only `Simulation.step` moves time, as an integer tick (seconds are derived), and
+  it owns the write window, one per tick. Every write happens inside the write window, as a writer the field registry
   declares, holding its token. The SEM membrane is handed a port and a frame view, never the simulation, and the
   import contracts and the ownership scans hold it to them.
 - Record known gaps (physics, performance or trust boundary) in `docs/known_gaps/`, one file per gap and its one

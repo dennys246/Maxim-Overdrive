@@ -377,11 +377,10 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
    against the world at apply. NPC and player intents share the validators and the log.
 2. **Authority per record kind,** from an actor role the host stamps:
 
-<!-- contract: record.kinds: intent imagine speak control thought_cancelled thought_failed join leave agent_ready agent_failed floor_event reply_landed | not: tile_and_client.md latency_policy inference_placement.md set_material npcs_and_sem.md -->
+<!-- contract: record.kinds: intent speak control thought_cancelled thought_failed join leave agent_ready agent_failed floor_event reply_landed | not: tile_and_client.md latency_policy inference_placement.md set_material npcs_and_sem.md -->
 | Kind | Who may emit it |
 |---|---|
-| `intent` (the kinds of `tile_and_client.md` §3.2) | any actor |
-| `imagine` | any actor, within its budget |
+| `intent` (the kinds of `tile_and_client.md` §3.2, and since step 6b the imagine intent, whose payload is a typed spec) | any actor; an imagined object within the actor's budget |
 | `speak` | any actor: an NPC only through a thought, a player only through a protocol message (foundations TB2-S1) |
 | `control` (dial, pause, presets, `latency_policy`, the thought-pace table) | host sessions only, through `TimeAuthority`. **NPCs can never emit it, and dilation is never a lever a guest can request** (foundations TB2-S7, DR-S11) |
 | `thought_cancelled` | the host, from world events in `cancel_on` only, rate-limited per source; a guest can't cancel thoughts by talking repeatedly (foundations TB2-S7) |
@@ -511,7 +510,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 | `Simulation.from_scene`, the save's construction half | cells, regions, through `Topology` | construction (opens the window before the clock starts) |
 | the applier: strike | a damage `Load` (`sim_core.md` §5.1) | intent application |
 | the applier: ignite, douse | `sources` | intent application |
-| the applier: `imagine` (today's `place`) | topology requests | intent application |
+| the applier: `imagine` (stage 2, `imagination.judge`) | topology requests, in its record's batch | intent application |
 | `Topology` | cells, regions: every world edit, per batch | world edit (`sim_core.md` §5.1) |
 | the laws in `Simulation.step` | their declared fields | physics |
 

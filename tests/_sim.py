@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 
+from simcore.core import imagination
 from simcore.core.applier import Outcome
 from simcore.core.intents import RECORD_KIND_OF, Action, LogRecord
 from simcore.core.law import Law
@@ -48,6 +49,15 @@ def act(sim: Simulation, target: str, action: Action, *, actor: int = 1) -> Outc
     """Apply one action as this tick's only record, and return its outcome. The tick runs physics if it is due."""
     (outcome,) = sim.step([record(action, target, tick=sim.tick, actor=actor)]).outcomes
     return outcome
+
+
+def imagine(
+    sim: Simulation, spec: object, origin_m: object, *, budget: imagination.Budget = imagination.DEFAULT_BUDGET
+) -> Outcome:
+    """Imagine an object as this tick's only record: stage 1 (`imagination.parse`, which raises `SpecRejected`), then
+    the record through `step`, whose stage 2 judges it against the world. Returns the record's outcome."""
+    action = imagination.parse(spec, origin_m, budget)
+    return act(sim, action.name, action)
 
 
 def ticks(sim: Simulation, n: int) -> list[TickReport]:

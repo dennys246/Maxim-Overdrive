@@ -13,8 +13,9 @@ separately; see docs/architecture.md.
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from typing import Any, SupportsFloat
+from typing import ClassVar
 
 import numpy as np
 
@@ -51,6 +52,11 @@ class Budget:
             object.__setattr__(self, name, value)
 
 
+# What one imagined object may cost in a simulation: every stage 2 judges against it. One budget for every actor until
+# a host configures them per actor (boundaries §6.1 rule 3); 6c's log header digests it (§6.3).
+DEFAULT_BUDGET = Budget()
+
+
 class SpecRejected(Refused):
     """The world refused an imagined object. Its code is what an agent is told; the message says why, in words, for
     logs, tests and the player's own view."""
@@ -82,8 +88,73 @@ def _within_budget(spec: Mapping[object, object], budget: Budget) -> None:
         raise SpecRejected(message, code=RefusalCode.OVER_BUDGET, field="primitives")
 
 
-def _read(grid: MaterialGrid, spec: object, origin_m: object, budget: Budget) -> tuple[str, list[Primitive]]:
-    """The spec's name and its primitives placed at ``origin_m``, or SpecRejected. Nothing here touches the grid."""
+def _named(name: object) -> str:
+    try:  # a region's one name rule (grid.REGION_NAME): an LLM's name is the most hostile one there is
+        return REGION_NAME.convert(name, "an imagined object's name")
+    except Refused as exc:
+        raise SpecRejected(str(exc), code=exc.code) from exc
+
+
+@contextmanager
+def _malformed() -> Iterator[None]:
+    """Report a Refused as a malformed spec, keeping the code and field it was found with (schema, checks or a
+    primitive's constructor)."""
+    try:
+        yield
+    except Refused as exc:
+        raise SpecRejected(f"malformed spec: {exc}", code=exc.code, field=exc.field) from exc
+
+
+def _placed(
+    origin_m: object, authored: tuple[Primitive, ...]
+) -> tuple[tuple[float, float, float], tuple[Primitive, ...]]:
+    """The origin as three finite numbers and the primitives offset to it, or SpecRejected: offsetting re-validates,
+    so a primitive that is valid where it was authored but not where it lands is refused too."""
+    with _malformed():
+        x, y, z = finite_vector(origin_m, 3, "origin_m")
+        placed = tuple(_offset(p, (x, y, z)) for p in authored)
+    if not placed:
+        raise SpecRejected("an imagined object needs at least one primitive", code=RefusalCode.MISSING_FIELD)
+    return (x, y, z), placed
+
+
+@dataclass(frozen=True)
+class Imagine:
+    """An imagined object as a typed action (boundaries §6.2: ``imagine`` logs its typed spec): its name, where its
+    origin is in the world, and its primitives as authored, relative to that origin. Built by `parse` (stage 1) or by
+    hand; either way the name obeys the region name rule, the origin is finite and every primitive is valid where it
+    lands, or the action is refused. What the world can't judge without the world (materials, ownership, occupancy)
+    and the extent and mass budgets are stage 2's (`judge`), in the order `place` always judged them."""
+
+    edits_cells: ClassVar[bool] = True  # an accepted object is painted in its record's tick
+    name: str
+    origin_m: tuple[float, float, float]
+    primitives: tuple[Primitive, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.primitives, tuple) or not all(isinstance(p, Box | Cylinder) for p in self.primitives):
+            raise SpecRejected(
+                "an imagined object's primitives must be a tuple of primitives", code=RefusalCode.BAD_SHAPE
+            )
+        object.__setattr__(self, "name", _named(self.name))
+        origin, _ = _placed(self.origin_m, self.primitives)
+        object.__setattr__(self, "origin_m", origin)
+
+    @property
+    def placed(self) -> tuple[Primitive, ...]:
+        """The primitives where they land in the world."""
+        return _placed(self.origin_m, self.primitives)[1]
+
+    def check(self, limits: object) -> None:
+        """Every action's stage-2 re-check against the world's `ActionLimits`: an imagined object has no limit there.
+        Its ceiling is its `Budget`, which `judge` holds it to."""
+
+
+def parse(spec: object, origin_m: object, budget: Budget) -> Imagine:
+    """Stage 1 of ``imagine`` (boundaries §5.3, §6.1): an untrusted spec and origin as a typed `Imagine`, or
+    SpecRejected saying why. It reads nothing from the world, so it runs wherever the spec arrives, and every count a
+    spec carries is held to ``budget`` before a primitive is built. ``spec`` usually comes from an LLM, so every
+    malformed shape is a rejection, never another exception."""
     if not isinstance(spec, Mapping):
         message = f"an imagined object must be a mapping, got {type(spec).__name__}"
         raise SpecRejected(message, code=RefusalCode.BAD_SHAPE)
@@ -92,31 +163,34 @@ def _read(grid: MaterialGrid, spec: object, origin_m: object, budget: Budget) ->
     except Refused as exc:  # reported as the refusal, with its code
         raise SpecRejected(str(exc), code=exc.code, field=exc.field) from exc
     _within_budget(spec, budget)
-    try:  # a region's one name rule (grid.REGION_NAME): an LLM's name is the most hostile one there is
-        name = REGION_NAME.convert(spec.get("name"), "an imagined object's name")
-    except Refused as exc:
-        raise SpecRejected(str(exc), code=exc.code) from exc
-    clash = next((r for r in grid.regions if entity_key(r) == entity_key(name)), None)
-    if clash is not None:  # by Maxim's name rule, checked before anything is painted
-        raise SpecRejected(f"something called {shown(clash)} already exists", code=RefusalCode.NAME_TAKEN)
-    try:
-        origin = finite_vector(origin_m, 3, "origin_m")
-        prims = primitives_from_data(spec.get("primitives", []))
-        placed = [_offset(p, (origin[0], origin[1], origin[2])) for p in prims]  # offsetting re-validates
-    except Refused as exc:  # every malformed shape is coded where it is found (schema, checks, constructors)
-        raise SpecRejected(f"malformed spec: {exc}", code=exc.code, field=exc.field) from exc
-    if not prims:
-        raise SpecRejected("an imagined object needs at least one primitive", code=RefusalCode.MISSING_FIELD)
-    for p in prims:
+    name = _named(spec.get("name"))
+    with _malformed():  # the origin first, then the primitives, as place always read them
+        finite_vector(origin_m, 3, "origin_m")
+        authored = primitives_from_data(spec.get("primitives", []))
+    origin, _ = _placed(origin_m, authored)
+    return Imagine(name, origin, authored)
+
+
+@dataclass(frozen=True)
+class Judged:
+    """An imagined object the world accepted: what `requests` paints and names, and its mass in kg."""
+
+    name: str
+    placed: tuple[Primitive, ...]
+    footprint: Footprint
+    mass_kg: float
+
+
+def _materials(grid: MaterialGrid, placed: tuple[Primitive, ...]) -> None:
+    for p in placed:
         if p.material not in grid.materials:
             message = f"{shown(p.material)} is not a material this world knows"
             raise SpecRejected(message, code=RefusalCode.UNKNOWN_MATERIAL)
         if p.material == "air":
             raise SpecRejected("objects cannot be made of air", code=RefusalCode.NOT_SOLID)
-    return name, placed
 
 
-def _within_world_rules(grid: MaterialGrid, placed: list[Primitive], budget: Budget) -> tuple[Footprint, float]:
+def _within_world_rules(grid: MaterialGrid, placed: tuple[Primitive, ...], budget: Budget) -> tuple[Footprint, float]:
     """The footprint and mass of the placed primitives, or SpecRejected, judged from authored geometry alone: no cell
     is allocated, and the answer is the same at every grid spacing (boundaries §5.4: budgets before allocation)."""
     footprint = footprint_of(placed)
@@ -134,47 +208,56 @@ def _within_world_rules(grid: MaterialGrid, placed: list[Primitive], budget: Bud
     if mass > budget.max_mass_kg:
         message = f"too heavy: {mass:.0f} kg, the limit is {budget.max_mass_kg:g} kg"
         raise SpecRejected(message, code=RefusalCode.OVER_BUDGET)
-    return footprint, mass
+    return footprint, float(mass)
 
 
-def _voxelize(grid: MaterialGrid, name: str, placed: list[Primitive], footprint: Footprint) -> None:
-    """Paint the primitives and name them as one batch of Topology requests, each mask made as it is painted, so the
-    batch never holds every primitive's full-grid mask at once. A refusal (the space is occupied, or the object covers
-    no cell) raises inside the window, which rolls the batch back whole: it changes nothing."""
-    solid = grid.solid  # before anything is painted: overlap among the object's own primitives is allowed
+def _occupies(grid: MaterialGrid, placed: tuple[Primitive, ...]) -> None:
+    """Refuse an object that would overlap a solid cell, or that covers no cell at this spacing. Each primitive's
+    full-grid mask is made, read and dropped in turn, so no more than one mask and the union are held at once. Overlap
+    among the object's own primitives is allowed: the solid is read before anything is painted."""
+    solid = grid.solid
     union = np.zeros(grid.shape, dtype=np.bool_)
-
-    def requests() -> Iterator[topology.Request]:
-        for p in placed:  # in the spec's order: where two overlap, the later one's material is the cell's (§5.1)
-            mask = p.mask(grid)
-            if (mask & solid).any():
-                raise SpecRejected("that space is occupied", code=RefusalCode.SPACE_TAKEN)
-            union[...] |= mask
-            yield topology.Paint(mask, p.material)
-        if not union.any():
-            message = "the object is smaller than one cell at this resolution, or outside the world"
-            raise SpecRejected(message, code=RefusalCode.TOO_SMALL)
-        yield topology.NameRegion(name, union, footprint, solid=True)  # imagined objects are never air (_read)
-
-    # TEMPORARY(phase1/sim-clock): place opens the write window itself because the imagine intent kind doesn't exist
-    # yet (boundaries §5.3, §6.4); step 5a's intent log (its PR 4b) is where every input joins one pipeline, and there
-    # place becomes the applier's stage 2 of an imagine intent, inside Simulation.step's window. Until then it
-    # publishes no frame (only Simulation.step publishes): the next tick's frame shows the object.
-    with grid.writing(writer=None):  # Topology applies the batch, holding its own token
-        topology.apply(grid, requests())
+    for p in placed:
+        mask = p.mask(grid)
+        if (mask & solid).any():
+            raise SpecRejected("that space is occupied", code=RefusalCode.SPACE_TAKEN)
+        union |= mask
+    if not union.any():
+        message = "the object is smaller than one cell at this resolution, or outside the world"
+        raise SpecRejected(message, code=RefusalCode.TOO_SMALL)
 
 
-def place(
-    grid: MaterialGrid, spec: Mapping[str, Any], origin_m: Sequence[SupportsFloat], budget: Budget = Budget()
-) -> float:
-    """Validate an imagined object and voxelize it as a new region. Returns its mass in kg.
-
-    Raises ``SpecRejected`` with a reason if any rule fails; the grid is unchanged in that case. ``spec`` and
-    ``origin_m`` usually come from an LLM, so every malformed shape is a rejection, never another exception. Every
-    budget is checked before a cell is allocated: counts and names first (``_within_budget``), then extent, ownership
-    and mass from the authored geometry; only occupancy needs the cells.
-    """
-    name, placed = _read(grid, spec, origin_m, budget)
+def judge(grid: MaterialGrid, action: Imagine, budget: Budget) -> Judged:
+    """The world's one judgement of an imagined object (CLAUDE.md: imagined objects enter only through it), or
+    SpecRejected. It writes nothing, so it serves both stage 2, inside the tick's window, and `validate`, on any grid
+    at rest. Its order is the order `place` always judged in: the counts, the name against the world's, the materials,
+    then extent, ownership and mass from authored geometry (no cell allocated), and occupancy last, from the cells."""
+    _within_budget({"name": action.name, "primitives": action.primitives}, budget)
+    clash = next((r for r in grid.regions if entity_key(r) == entity_key(action.name)), None)
+    if clash is not None:  # by Maxim's name rule, checked before anything is painted
+        raise SpecRejected(f"something called {shown(clash)} already exists", code=RefusalCode.NAME_TAKEN)
+    placed = action.placed
+    _materials(grid, placed)
     footprint, mass = _within_world_rules(grid, placed, budget)
-    _voxelize(grid, name, placed, footprint)
-    return float(mass)
+    _occupies(grid, placed)
+    return Judged(action.name, placed, footprint, mass)
+
+
+def requests(grid: MaterialGrid, judged: Judged) -> Iterator[topology.Request]:
+    """A judged object as Topology requests (sim_core.md §5.1): each primitive painted in the spec's order, so where
+    two overlap the later one's material is the cell's, then the union named as one solid region (imagined objects
+    are never air). Each mask is made as it is painted, so the batch never holds every primitive's mask at once. It
+    judges nothing: `judge` has."""
+    union = np.zeros(grid.shape, dtype=np.bool_)
+    for p in judged.placed:
+        mask = p.mask(grid)
+        union |= mask
+        yield topology.Paint(mask, p.material)
+    yield topology.NameRegion(judged.name, union, judged.footprint, solid=True)
+
+
+def validate(grid: MaterialGrid, spec: object, origin_m: object, budget: Budget = DEFAULT_BUDGET) -> float:
+    """Whether ``grid``'s world would accept the imagined object, without changing it: its mass in kg, or SpecRejected
+    with the code and field stage 2 would refuse it with. Stage 1 then `judge`, the one judgement stage 2 makes too,
+    so the two can't disagree. The spec generator's scorer reads its verdicts on a fresh grid."""
+    return judge(grid, parse(spec, origin_m, budget), budget).mass_kg
