@@ -38,8 +38,9 @@ dev = [
     "markdown-it-py>=3.0",
     "pillow>=11.0",  # reads and writes PNG goldens for scripts/golden_compare.py
     # The layer contracts (boundaries §10, [tool.importlinter] below); BSD-2-Clause. Pinned, since a release can change
-    # how a contract is read, and raised only when lint-imports reads every contract the same (pymaxim 1.3.5 lifted
-    # the rich cap that held them at 2.6 and 3.13, OD-I6; phase1/lock-135).
+    # how a contract is read. 2.17 (raised from 2.6 when pymaxim 1.3.5 lifted its rich cap, OD-I6; phase1/lock-135)
+    # skips a forbidden contract's pair when one module contains the other, and refuses nested modules in one layer;
+    # no contract here has either, and all eleven read as on 2.6. Check both when adding a contract.
     "import-linter==2.17",
     "grimp==3.20",
     # Stage 1b's C2 (spikes/specgen1b/serve.py; O109) calls Anthropic's API through its official SDK, for its schema

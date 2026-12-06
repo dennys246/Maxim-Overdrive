@@ -285,7 +285,9 @@ def _gate_lint_imports_command() -> list[str]:
 
 def _lint_imports(tree: Path) -> subprocess.CompletedProcess[str]:
     """The gate's own import-contract command, read from scripts/prepush.sh, run on a copy of the tree."""
-    env = {**os.environ, "PYTHONPATH": str(tree / "src")}
+    # import-linter 2.7+ renders through rich and wraps at $COLUMNS, which would split a contract name the tests
+    # look for in stdout; a wide terminal keeps each name on one line (lock-135 review W3).
+    env = {**os.environ, "PYTHONPATH": str(tree / "src"), "COLUMNS": "1000"}
     cmd = [sys.executable, *_gate_lint_imports_command()]
     return subprocess.run(cmd, cwd=tree, env=env, capture_output=True, text=True, check=False)
 
