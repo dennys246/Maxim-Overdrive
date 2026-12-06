@@ -21,6 +21,9 @@ import pytest
 
 from maxim_overdrive import data
 from simcore.adapters.sem.bridge import region_parts
+from simcore.core import fields, topology
+from simcore.core import grid as grid_module
+from simcore.core.grid import MaterialGrid, Region
 from simcore.core.intents import Extinguish, Ignite, Strike
 from simcore.core.readonly import frozen
 from simcore.core.scene import Box, Scene, constructing
@@ -48,10 +51,11 @@ def _world() -> World:
 
 
 def _surfaces(w: World) -> Iterator[tuple[str, np.ndarray]]:
-    """Every array the core hands outward: the grid's channels, region masks, the material table's lookups."""
+    """Every array the core hands outward: every registry cell field, each region's cells, the material table's
+    lookups."""
     g = w.grid
-    for name in ("material", "original_material", "integrity", "temperature"):
-        yield name, getattr(g, name)
+    for spec in fields.cell_fields():
+        yield spec.name, g.field(spec.name)
     for name, region in g.regions.items():
         yield f"regions[{name}].cells", region.cells
     for name in ("rho_cp", "conductivity", "fracture", "degrade_above", "degrade_rate"):
@@ -269,21 +273,45 @@ def _ignite_inside_a_failing_grid_window(w: World) -> None:
         raise AssertionError("the nested window was not refused")  # pragma: no cover - reached only if the guard fails
 
 
-def test_a_paint_far_from_every_region_copies_no_region_mask():
-    # Delta review, Executor N-b: the copy-only-what-a-paint-takes speedup (Trust S5) has a guard of its own.
+def test_each_cell_has_one_owner_and_ids_are_given_in_naming_order():
+    # sim_core.md §7, world_v2.md §2.4: regions are one u16 id array, 0 unowned. A later paint takes cells from an
+    # earlier region, named or not, and a region's cells are exactly its id's.
     g = _world().grid
-    far = np.zeros(g.shape, dtype=np.bool_)
-    far[-1, -1, -1] = True
+    before = dict(g.regions)
+    corner = np.zeros(g.shape, dtype=np.bool_)
+    corner[0, 0, 0] = True
+    taken = next(n for n, r in before.items() if r.cells[0, 0, 0])
     with constructing(g):
-        paint(g, far, "steel")
-        assert g._masks == {}
+        paint(g, corner, "steel", region="patch", footprint=before[taken].footprint)
+    ids = g.field("region_id")
+    assert ids.dtype == np.uint16
+    assert ids[0, 0, 0] == g.regions["patch"].id == len(before) + 1
+    assert [r.id for r in g.regions.values()] == list(range(1, len(before) + 2))
+    assert not g.regions[taken].cells[0, 0, 0]  # taken from the earlier region
+    for region in g.regions.values():
+        assert np.array_equal(region.cells, ids == region.id)
+    with constructing(g):
+        paint(g, corner, "air")  # an unnamed paint leaves the cell unowned
+    assert g.field("region_id")[0, 0, 0] == 0
+    assert not g.regions["patch"].cells.any()
+
+
+def test_region_id_changes_only_through_topologys_edits():
+    # Checklist §5.1: Topology is the only path to material, original_material and region_id. Construction declares
+    # region_id, so only the edited-only rule keeps it from handing the array out writable. Proven by deleting
+    # "region_id" from grid._EDITED_ONLY: the write lands and this goes red.
+    g = _world().grid
+    with constructing(g):
+        with pytest.raises(ValueError, match="read-only"):
+            g.field("region_id")[0, 0, 0] = 7
+        assert g.field("region_id")[0, 0, 0] != 7
 
 
 # -- the writers (boundaries §3, D-B1) ---------------------------------------------------------------------------------
 
-# Names whose element writes change the world: the grid's channels, region masks and tables, and the heat sources.
+# Names whose element writes change the world: the grid's channels, the region table, and the heat sources.
 OWNED = {"material", "original_material", "integrity", "temperature", "cells", "regions", "sources"}
-OWNER_STORES = {"_channels", "_regions", "_sources", "_masks", "_meta"}
+OWNER_STORES = {"_channels", "_regions", "_sources"}
 CORE = "simcore/core/"
 
 
@@ -387,9 +415,8 @@ KNOWN_WRITERS = {
     "simcore/core/damage/thermal.py::ThermalLaw.step",
     "simcore/core/heat.py::substep",
     "simcore/core/grid.py::MaterialGrid._set_cells",  # paint's and destroy's in-place edits
-    "simcore/core/grid.py::MaterialGrid.name_region",
+    "simcore/core/grid.py::MaterialGrid._new_region",  # the region table's rows
     "simcore/core/grid.py::CellStore._open_window",
-    "simcore/core/grid.py::CellStore._take_cells",
     "simcore/core/world.py::World.writing",
     "simcore/core/applier.py::Applier._ignite",
     "simcore/core/applier.py::Applier._extinguish",
@@ -562,7 +589,7 @@ def _origin(obj: object) -> str | None:
 
 def _simcore_names(tree: ast.Module) -> dict[str, object]:
     """Local names bound to simcore objects by an import: ``import simcore.core.frames as fr`` binds fr to the module,
-    ``from simcore.core import applier`` binds applier, ``import simcore.core.frames`` binds simcore."""
+    ``from simcore.core import fields, applier`` binds applier, ``import simcore.core.frames`` binds simcore."""
     out: dict[str, object] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -810,3 +837,77 @@ def test_each_owned_call_is_made_by_one_of_its_owners(name):
 )
 def test_the_token_scan_catches(rel, planted):
     assert token_uses(rel, planted), planted
+
+
+@pytest.mark.parametrize(
+    ("change", "match"),
+    [
+        (lambda c: c.pop("region_id"), "exactly the registry's cell fields"),
+        (lambda c: c.update(extra=np.zeros_like(c["material"])), "exactly the registry's cell fields"),
+        (lambda c: c.update(integrity=np.zeros((2, 2, 2), np.float32)), "one 3-D shape"),
+        (lambda c: c.update(temperature=c["temperature"].astype(np.float32)), "float64 in the registry"),
+    ],
+    ids=["missing", "extra", "shape", "dtype"],
+)
+def test_cells_take_exactly_the_registrys_cell_fields(change, match):
+    # sim_core.md §6: the cell store makes one array per registry cell field, of its declared dtype, all one shape.
+    g = _world().grid
+    channels = {f.name: np.array(g.field(f.name)) for f in fields.cell_fields()}
+    change(channels)
+    with pytest.raises(ValueError, match=match):
+        MaterialGrid(g.dx, g.shape, g.materials, channels=channels)
+
+
+def test_cells_of_another_shape_than_the_grids_are_refused():
+    g = _world().grid
+    channels = {f.name: np.zeros((1, 1, 1), f.dtype) for f in fields.cell_fields()}
+    with pytest.raises(ValueError, match="must be"):
+        MaterialGrid(g.dx, g.shape, g.materials, channels=channels)
+
+
+def test_a_world_out_of_region_ids_refuses_another_region(monkeypatch):
+    # region_id is u16 (sim_core.md §7): the 65,536th region has no id. Lowered here to the regions the scene names.
+    g = _world().grid
+    monkeypatch.setattr(grid_module, "_MAX_REGION_ID", len(g.regions))
+    corner = np.zeros(g.shape, dtype=np.bool_)
+    corner[0, 0, 0] = True
+    footprint = next(iter(g.regions.values())).footprint
+    with pytest.raises(ValueError, match="at most"), constructing(g):
+        paint(g, corner, "steel", region="one-too-many", footprint=footprint)
+    assert "one-too-many" not in g.regions
+
+
+def test_a_region_reads_only_a_read_only_region_id():
+    # Round 1 A1: inside a window, regions handed out the writable region_id, so a law could write it through
+    # region.ids, unversioned. A Region refuses a writable array, and the store builds them over its frozen view.
+    g = _world().grid
+    entry = next(iter(g.regions.values()))
+    with pytest.raises(ValueError, match="read-only region_id"):
+        Region(entry.id, entry.footprint, entry.solid, np.zeros(g.shape, np.uint16))
+    corner = np.zeros(g.shape, dtype=np.bool_)
+    corner[0, 0, 0] = True
+    with constructing(g):
+        paint(g, corner, "air")  # an edit of region_id inside the window: the table is rebuilt from the window's ids
+        ids = next(iter(g.regions.values())).ids
+        assert not ids.flags.writeable
+        with pytest.raises(ValueError, match="read-only"):
+            ids[0, 0, 0] = 9
+
+
+def test_a_region_named_inside_a_block_is_in_the_table_at_once():
+    # The region cache's key counts the table's rows: a name that takes no cell moves neither region_id's version nor,
+    # until the block ends, the topology version, and a read in the same block must still see it.
+    g = _world().grid
+    footprint = next(iter(g.regions.values())).footprint
+    with constructing(g), g.as_writer(topology._TOPOLOGY):
+        assert "void" not in g.regions
+        g.name_region("void", np.zeros(g.shape, dtype=np.bool_), footprint, solid=False)
+        assert "void" in g.regions
+
+
+def test_frames_share_their_regions_masks_while_region_id_stands():
+    # Round 1 P1: each read of `regions` built new Regions, so every frame kept a private copy of every mask it read.
+    g = _world().grid
+    first = g.regions
+    assert g.regions is first
+    assert next(iter(g.regions.values())).cells is next(iter(first.values())).cells
