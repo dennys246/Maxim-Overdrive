@@ -42,8 +42,9 @@ independently; their reports are kept here verbatim, one file per lens and round
 - **One budget.** Stage 2 judges against `imagination.DEFAULT_BUDGET`; stage 1 takes the caller's budget, so a stricter
   door is possible and a looser one is refused at stage 2. No per-actor budget and no header digest yet (6c's header,
   `boundaries.md` §6.3).
-- **An imagine record's target is the object's name**, so an imagined name must also be an identity key (at most 64
-  characters, no `:`): a narrowing for names with `:`.
+- **An imagine record's target is the object's name**, so an imagined name must also be an identity key. (Corrected
+  by round 1 T4: `REGION_NAME` already refused `:`; the real narrowing was names of 65 to 128 characters under a
+  name budget above 64, and the fold caps `Budget.max_name_chars` at 64, so stage 1 can't accept one.)
 - **Fuzz reach is counted per example now** (`tests/test_extremes.py`): the old counts were calls, several per example.
   Main at 2109aa1 measured 24% / 18.5% / 3.5% per example (constructed, valid, masked); this branch 30.5% / 23.5% /
   2.5% on its own examples. The floors are 20% / 15% / 2%; masked sits at 2.5% against 2%.
@@ -54,16 +55,61 @@ independently; their reports are kept here verbatim, one file per lens and round
 - **The brief is wrong about `m5_golden_recorder.py`:** it runs only inside a `git archive c6d4f10` (its header),
   where `place` and `World.advance` exist, and never steps; it is left unchanged. `burn.py` moved to records and still
   matches its committed golden (`burn.check_engine`).
-- **Files beyond the brief's list:** `tests/_spec_corpus.py` and `tests/fixtures/imagination/` (under `tests/`),
+- **Files beyond the brief's list:** `src/simcore/core/grid.py` (round 1's E2 fold, on the owner's ruling: the
+  region cap made public), `tests/_spec_corpus.py` and `tests/fixtures/imagination/` (under `tests/`),
   `tests/_imports.py` (an unused name the core's list no longer needs), and CLAUDE.md's line on imagined objects
   entering through `place`, rewritten on the owner's ruling (2026-12-06), beside the sentence the brief names.
+
+## Round 1: the author's fold notes
+
+The four reports are `round1_*.md`, committed verbatim before the fold (6e9d2d9). Each finding's status is the delta
+round's reviewers' (O25); this table is the author's account of what the fold did.
+
+| Finding | Fold |
+|---|---|
+| E1 | `test_stage_2_holds_a_hand_built_imagine_to_the_worlds_count_and_name_budget`: a hand-built `Imagine` of 33 primitives through `step` is refused `over_budget`; red with `judge`'s count check deleted. |
+| E2, T1 | The owner's ruling (2026-12-06): `grid._MAX_REGION_ID` becomes the public `grid.MAX_REGION_ID` (a file beyond the brief), and `judge` refuses a full region table with `out_of_range` before any request, so the tick and its other records stand: `test_a_full_region_table_refuses_the_imagine_and_keeps_the_ticks_other_records` (red with the check removed). |
+| A1 | The owner's ruling (2026-12-06): an open item below, owned by the third planning session. `parse`'s docstring now says stage 1 holds only the count and the name's length, and `validate`'s that its verdict is a record's only at the default budget. |
+| A2 | `tests/test_ownership.py::applier_outcome_writes` now counts `apply` calls and any reach of `topology`, `damage` or `heat` through another module's attribute or import; four plants (`imagination.topology.apply`, `.Paint`, `from simcore.core.imagination import topology`, `self.t.apply`) join `test_the_applier_scan_catches`. |
+| A3 | An open item below (the per-record batch's semantics, `sim_core.md` §5.1). |
+| W1 | Recorded here: stage 1b's 41 committed run and score headers carry `spike_tree.stage1` `ea0447…01f7` (2109aa1's tree); this branch's tree is `a84803…5573`, and `src_tree` moves too. Stage 1b scores from its recorded commit; the stage 1b session and the owner are told before the first push. |
+| E3 | The test's docstring says what holds the work counters (each tick's warm), and it holds the cells and the topology version. |
+| E5 | `test_the_origin_is_judged_before_the_primitives` (red with the leading origin check deleted). |
+| E7 | The `SPEC_KEYS` comment names `parse`; `Imagine.check`'s docstring says it exists for the `Action` union and never runs. |
+| T2 | `Imagine` takes exactly a `Box` or a `Cylinder`: `test_a_primitive_subclass_is_refused`. |
+| W3, T4 | `Budget.max_name_chars` is at most 64 (`IDENTITY_KEY_CHARS`): `test_a_name_budget_longer_than_a_record_target_is_refused`. The README's narrowing claim is corrected above. |
+| W5 | `checklists.md`'s fold item is marked done. |
+| E4, E6, A4, A5, A6, A7, W2, W4, T3, T5 | Left, each with its reviewer's trigger below. |
+
+NITs left, each with its reviewer's trigger: E4 (the order of stage 2's and the laws' requests in one batch is
+untested: the first action with both halves), E6 (the fuzz test's thin stage-2 reach and unchecked success: recorded,
+not a stage-2 coverage claim), A4 (`intents` imports `imagination`; three maps name actions: `phase1/agents`, which
+retypes the port), A5 (`Applier.apply` ignores `region` for an `Imagine`; `LogRecord` holds it: 6c's `TickBatch` or
+the next applier edit), A6 and A7 (stale `place` text: the open items below), W2 (`Outcome.params` for an `Imagine`
+holds nested dicts and primitive names the world drops: the first serializer of outcome params, 6c's log or
+`intent_result`), W4 (more live documents naming `place`: below), T3 (`judge` trusts `Imagine`'s construction
+invariants against `object.__setattr__`: recorded), T5 (`LogRecord`'s and `Applier.apply`'s registry rows name other
+test modules than the new paths'; a forged `Judged` skips the world's rules but nothing shipped builds one: the next
+registry edit).
 
 ## Open items this step leaves, each with an owner and a trigger
 
 - The known gap `place-accepts-an-object-that-loses-most-of-its-geometry-or` says its bounds refusal closes at step
   5a's stage 2, which 6b built without it (owner's ruling, 2026-12-06: leave it). Its gate stays red and its
   `closes_at` is stale: the third planning session assigns it (O118).
+- **The imagination budget's home** (round 1 A1, the owner's ruling, 2026-12-06): stage 2 judges against
+  `imagination.DEFAULT_BUDGET`, a code constant, where O23 makes per-actor budget values game data loaded through a
+  gate (as `ActionLimits` is), and no 6c header member names it. Owner: the third planning session (O118); trigger:
+  before any host passes an actor's budget to `parse`, or 6c's header, whichever comes first.
+- **The per-record batch's semantics** (round 1 A3): every per-record law now steps on the state its record found,
+  and Topology applies the record's stage-2 requests and then every law's edits as one batch, so a second per-record
+  law no longer sees the first's edits in the same record, and a load's destroy mask is judged before a same-record
+  paint. `sim_core.md` §5.1 doesn't say which; nothing exercises it today. Owner: a step allowed to edit §5.1, with
+  the owner's ruling; trigger: the next per-record law, or the first action with both a stage 2 and a load.
 - Design documents outside 6b's list still name `place` for imagine's validation: `generation_harness.md`,
   `fire_solid.md`, `kinematics.md`, `subcell_solids.md`, `boundaries.md` §2–§5, `sim_core.md` §13, `fire_model.md`,
-  `docs/code_review.md`'s Call row and the roadmap's Phase 6 IP gate line. Owner: the next edit of each, or the third
+  `docs/code_review.md`'s Call row and the roadmap's Phase 6 IP gate line; and (round 1 W4) the known gaps
+  `overlap-is-judged-on-bounding-boxes-and-it-has-an-authoring` and
+  `whether-an-imagined-object-fits-in-the-world-can-depend-on`, `ip_and_licensing.md` (lines 36 and 94, the spec
+  store's hook) and `checklists.md`'s later sections. Owner: the next edit of each, or the third
   planning session.

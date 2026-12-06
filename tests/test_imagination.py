@@ -251,7 +251,8 @@ def test_one_records_stage_2_and_its_loads_are_one_topology_batch(materials):
 
 def test_a_refused_imagine_leaves_the_next_physics_ticks_work_as_if_it_never_came(materials, limits):
     """The PR 4a deferral: a `place` refused inside its own window once moved the next physics tick's work counters.
-    Stage 2 refuses before any request, so a refused record leaves nothing for the next tick to rebuild."""
+    Every input is a record now, and each tick's window ends by warming the caches, so the next physics tick's work
+    can't move (round 1 E3); what a refusal could still change is the cells, so those are held too."""
     slab = Scene((3.0, 3.0, 2.0), (Box((1.0, 1.0, 0.0), (2.0, 2.0, 0.4), "concrete"),))
     occupied = {"name": "box", "primitives": [CRATE["primitives"][0]]}
     refused, quiet = make(slab, materials, dx_m=0.2, limits=limits), make(slab, materials, dx_m=0.2, limits=limits)
@@ -300,3 +301,60 @@ def test_stage_1_reads_no_world_and_stage_2_judges_against_the_world_now(materia
     heavy = Imagine("heavy", (1.2, 1.2, 0.0), (Box((0, 0, 0), (1.0, 1.0, 1.0), "concrete"),))  # 2,400 kg
     assert act(sim, "heavy", heavy).code is RefusalCode.OVER_BUDGET  # stage 2 holds it to the world's budget
     assert imagine(sim, CRATE, (1.2, 1.2, 0.0)).success  # 129.6 kg: within the world's budget (DEFAULT_BUDGET)
+
+
+def test_stage_2_holds_a_hand_built_imagine_to_the_worlds_count_and_name_budget(materials, limits):
+    """Round 1 E1: a hand-built `Imagine` (a host's, 6c's log decoder's) meets no stage 1, so stage 2 counts it."""
+    sim = make(SCENE, materials, dx_m=0.2, limits=limits)
+    boxes = tuple(Box((0.1 * i, 0.0, 0.0), (0.1 * i + 0.1, 0.1, 0.1), "wood") for i in range(33))
+    many = act(sim, "many", Imagine("many", (1.0, 1.0, 0.0), boxes))
+    assert (many.code, many.field, many.error) == (
+        RefusalCode.OVER_BUDGET,
+        "primitives",
+        "too many primitives: 33, the limit is 32",
+    )
+    assert "many" not in world_of(sim).grid.regions
+
+
+def test_a_name_budget_longer_than_a_record_target_is_refused():
+    """Round 1 W3: a name is its record's target, an identity key of at most 64 characters, so no budget may let
+    stage 1 accept a longer one that the record would then refuse with another exception."""
+    with pytest.raises(Refused, match="max_name_chars must be"):
+        Budget(max_name_chars=65)
+    assert Budget(max_name_chars=64).max_name_chars == 64
+
+
+def test_the_origin_is_judged_before_the_primitives():
+    """Round 1 E5: `place`'s order, kept at stage 1: a bad origin is refused as the origin's even when a primitive
+    is malformed too."""
+    bad = {**CRATE, "primitives": [{**CRATE["primitives"][0], "min_m": [0, 0]}]}
+    with pytest.raises(SpecRejected, match=r"malformed.*origin_m"):
+        parse(bad, (float("nan"), 0.0, 0.0), Budget())
+
+
+def test_a_primitive_subclass_is_refused():
+    """Round 1 T2: only a Box or a Cylinder itself: a subclass could skip their checks and be logged as the spec."""
+
+    class Lid(Box):
+        pass
+
+    with pytest.raises(SpecRejected, match="tuple of primitives"):
+        Imagine("crate", (0.0, 0.0, 0.0), (Lid((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), "wood"),))
+
+
+def test_a_full_region_table_refuses_the_imagine_and_keeps_the_ticks_other_records(materials, limits, monkeypatch):
+    """Round 1 E2 and T1: Topology refuses a region past the u16 id range inside the window, which would abort the
+    tick; stage 2 refuses it first, with a code, so the tick and its other records stand. The cap is lowered here to
+    the regions the scene names."""
+    from simcore.core import grid as cells  # noqa: PLC0415
+
+    sim = make(SCENE, materials, dx_m=0.2, limits=limits)
+    monkeypatch.setattr(cells, "MAX_REGION_ID", len(world_of(sim).grid.regions))
+    tick, crate = sim.tick, parse(CRATE, (1.2, 1.2, 0.0), Budget())
+    fire = record(intents.Ignite(1.0e3, 0.3), "wall", tick=tick, actor=1)
+    report = sim.step([fire, record(crate, "imagined_crate", tick=tick, actor=2)])
+    lit, refused = report.outcomes
+    assert lit.success
+    assert (refused.code, refused.error) == (RefusalCode.OUT_OF_RANGE, "this world holds as many regions as it can (1)")
+    assert sim.tick == tick + 1
+    assert "imagined_crate" not in world_of(sim).grid.regions

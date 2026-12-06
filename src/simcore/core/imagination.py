@@ -19,8 +19,9 @@ from typing import ClassVar
 
 import numpy as np
 
+from simcore.core import grid as cells
 from simcore.core import topology
-from simcore.core.checks import entity_key, finite_vector, known_keys, shown
+from simcore.core.checks import IDENTITY_KEY_CHARS, entity_key, finite_vector, known_keys, shown
 from simcore.core.grid import REGION_NAME, Footprint, MaterialGrid
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box, Cylinder, Primitive, boxes_overlap, footprint_of, primitives_from_data
@@ -32,7 +33,7 @@ _BUDGET = Schema(
         Field("max_mass_kg", Real(lo=0.0, lo_open=True)),
         Field("max_extent_m", Real(lo=0.0, lo_open=True)),
         Field("max_primitives", Whole(1, 4096)),  # at most a scene's (scene.MAX_PRIMITIVES)
-        Field("max_name_chars", Whole(1, 1024)),
+        Field("max_name_chars", Whole(1, IDENTITY_KEY_CHARS)),  # the name is its record's target, an identity key
     )
 )
 
@@ -75,7 +76,7 @@ def _offset(p: Primitive, o: tuple[float, float, float]) -> Primitive:
     )
 
 
-# The keys an imagined object may carry; each is checked by _read itself, with its own refusal ("needs a name", "at
+# The keys an imagined object may carry; each is checked by `parse` itself, with its own refusal ("needs a name", "at
 # least one primitive"). A new one (a description, provenance, a licence) is added here and to the content its id
 # hashes, as one list (docs/design/ip_and_licensing.md, section 6).
 SPEC_KEYS = frozenset({"name", "primitives"})
@@ -136,7 +137,8 @@ class Imagine:
     primitives: tuple[Primitive, ...]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.primitives, tuple) or not all(isinstance(p, Box | Cylinder) for p in self.primitives):
+        # Exactly a Box or a Cylinder: a subclass could skip their checks, and it would be logged as the typed spec.
+        if not isinstance(self.primitives, tuple) or not all(type(p) in {Box, Cylinder} for p in self.primitives):
             raise SpecRejected(
                 "an imagined object's primitives must be a tuple of primitives", code=RefusalCode.BAD_SHAPE
             )
@@ -150,15 +152,17 @@ class Imagine:
         return _placed(self.origin_m, self.primitives)[1]
 
     def check(self, limits: object) -> None:
-        """Every action's stage-2 re-check against the world's `ActionLimits`: an imagined object has no limit there.
-        Its ceiling is its `Budget`, which `judge` holds it to."""
+        """Every action has one, for the `Action` union; an imagined object has no limit among the world's
+        `ActionLimits`, and the applier sends it to `judge` before any action's `check` would run. Its ceiling is its
+        `Budget`, which `judge` holds it to."""
 
 
 def parse(spec: object, origin_m: object, budget: Budget) -> Imagine:
     """Stage 1 of ``imagine`` (boundaries §5.3, §6.1): an untrusted spec and origin as a typed `Imagine`, or
-    SpecRejected saying why. It reads nothing from the world, so it runs wherever the spec arrives, and every count a
-    spec carries is held to ``budget`` before a primitive is built. ``spec`` usually comes from an LLM, so every
-    malformed shape is a rejection, never another exception."""
+    SpecRejected saying why. It reads nothing from the world, so it runs wherever the spec arrives. Of ``budget`` it
+    holds only what needs no world, the primitive count and the name's length, before a primitive is built; extent and
+    mass are stage 2's, against the world's budget (`DEFAULT_BUDGET`), whatever ``budget`` says (round 1 A1). ``spec``
+    usually comes from an LLM, so every malformed shape is a rejection, never another exception."""
     if not isinstance(spec, Mapping):
         message = f"an imagined object must be a mapping, got {type(spec).__name__}"
         raise SpecRejected(message, code=RefusalCode.BAD_SHAPE)
@@ -234,12 +238,16 @@ def _occupies(grid: MaterialGrid, placed: tuple[Primitive, ...]) -> None:
 def judge(grid: MaterialGrid, action: Imagine, budget: Budget) -> Judged:
     """The world's one judgement of an imagined object (CLAUDE.md: imagined objects enter only through it), or
     SpecRejected. It writes nothing, so it serves both stage 2, inside the tick's window, and `validate`, on any grid
-    at rest. Its order is the order `place` always judged in: the counts, the name against the world's, the materials,
+    at rest. Its order is the order `place` always judged in: the counts, the name against the world's (and room for
+    one more region, which Topology would otherwise refuse inside the window and so abort the tick), the materials,
     then extent, ownership and mass from authored geometry (no cell allocated), and occupancy last, from the cells."""
     _within_budget({"name": action.name, "primitives": action.primitives}, budget)
     clash = next((r for r in grid.regions if entity_key(r) == entity_key(action.name)), None)
     if clash is not None:  # by Maxim's name rule, checked before anything is painted
         raise SpecRejected(f"something called {shown(clash)} already exists", code=RefusalCode.NAME_TAKEN)
+    if len(grid.regions) >= cells.MAX_REGION_ID:  # Topology would refuse its name inside the window (round 1 E2, T1)
+        message = f"this world holds as many regions as it can ({cells.MAX_REGION_ID})"
+        raise SpecRejected(message, code=RefusalCode.OUT_OF_RANGE)
     placed = action.placed
     _materials(grid, placed)
     footprint, mass = _within_world_rules(grid, placed, budget)
@@ -262,6 +270,7 @@ def requests(grid: MaterialGrid, judged: Judged) -> Iterator[topology.Request]:
 
 def validate(grid: MaterialGrid, spec: object, origin_m: object, budget: Budget = DEFAULT_BUDGET) -> float:
     """Whether ``grid``'s world would accept the imagined object, without changing it: its mass in kg, or SpecRejected
-    with the code and field stage 2 would refuse it with. Stage 1 then `judge`, the one judgement stage 2 makes too,
-    so the two can't disagree. The spec generator's scorer reads its verdicts on a fresh grid."""
+    with its code and field. Stage 1 then `judge`, the one judgement stage 2 makes too; at the default ``budget``,
+    stage 2's own, the verdict is the one a record gets. The spec generator's scorer reads its verdicts on a fresh
+    grid."""
     return judge(grid, parse(spec, origin_m, budget), budget).mass_kg

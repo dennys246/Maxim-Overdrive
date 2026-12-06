@@ -107,8 +107,8 @@ owner stopped the paper rounds (2026-11-21), so the delta round's mechanism find
 finding id, and 5a's code reviewers set their statuses. Each item cites the section it serves, and says how its test
 fails.
 
-- When `imagine` becomes an intent kind, fold `boundaries.md` §6.1's separate `imagine` record kind into `intent`
-  (docs-contracts round 1 ruling 5).
+- Done (6b): `boundaries.md` §6.1's separate `imagine` record kind is folded into `intent` (docs-contracts round 1
+  ruling 5).
 
 - **The SEM fold rows 5a settles** (owner, 2026-11-21: each build step names them; 5a's reviewers set each status):
   round 1 Executor S2 and A-S3; delta 1 X2, A-S10 and A2-S4; delta 2 A-S10 (the composition note cites §11.1), Y5, Y7,
