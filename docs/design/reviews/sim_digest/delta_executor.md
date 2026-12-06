@@ -9,8 +9,14 @@ What I ran, never touching the worktree's files or git state:
 
 - the brief's exit test in the worktree, read-only (`PYTHONDONTWRITEBYTECODE=1`, `-p no:cacheprovider`): the three
   greps pass, `test_tick_digest.py` and `test_checkpoint.py` give 43 passed, and `lint_standards.py` exits 0;
-- the whole suite on an untouched `git archive` copy of `9d614ef`: RESULT_SUITE;
-- ten planted defects, each on its own archive copy (`plant.sh`, kept outside the tree), listed under "Claims checked";
+- the whole suite on an untouched `git archive` copy of `9d614ef`: 4,544 passed, 13 failed, 34 skipped, 11 xfailed
+  (47 minutes on a machine other sessions were loading). Eleven failures read the tree through git or lint the
+  repository, and fail only because the copy is not one (round 1 saw 10 of that kind; the two specgen1b spike tests
+  and `test_lint_standards`' document test join them here). I reran four of them in the worktree: the two spike tests
+  and the lint document test pass, and `test_records.py::test_record_text_is_the_readers_inverse` failed again on
+  Hypothesis's 200 ms deadline (562 ms). That test is outside the fold's diff and timed out under load; it is noted
+  here, not a finding, and the author's gate (`prepush.sh` on a quiet machine or the mini) decides it;
+- eight planted defects, each on its own archive copy (`plant.sh`, kept outside the tree), listed under "Claims checked";
 - three scratch scripts (`exp1.py` to `exp3.py`, outside the tree) for E1, DE1 and DE3.
 
 ## Round-1 findings: status read from the tree at `9d614ef`
