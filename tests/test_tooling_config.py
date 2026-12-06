@@ -285,7 +285,9 @@ def _gate_lint_imports_command() -> list[str]:
 
 def _lint_imports(tree: Path) -> subprocess.CompletedProcess[str]:
     """The gate's own import-contract command, read from scripts/prepush.sh, run on a copy of the tree."""
-    env = {**os.environ, "PYTHONPATH": str(tree / "src")}
+    # import-linter 2.7+ renders through rich and wraps at $COLUMNS, which would split a contract name the tests
+    # look for in stdout; a wide terminal keeps each name on one line (lock-135 review W3).
+    env = {**os.environ, "PYTHONPATH": str(tree / "src"), "COLUMNS": "1000"}
     cmd = [sys.executable, *_gate_lint_imports_command()]
     return subprocess.run(cmd, cwd=tree, env=env, capture_output=True, text=True, check=False)
 
@@ -325,6 +327,9 @@ def _core_modules() -> set[str]:
 CORE_PUBLIC_SURFACE = {
     "simcore.core.world",
     "simcore.core.simulation",  # step 5a: the world's one owner of time
+    "simcore.core.checkpoint",  # step 6a: a loaded state, which step 9's host-side save serializes
+    "simcore.core.config",  # step 6a: SimConfig, the truth constants 6c's log header hashes
+    "simcore.core.tick_digest",  # step 6a: the per-tick digest's scheme, which 6c's log header names
     "simcore.core.applier",
     "simcore.core.frames",
     "simcore.core.intents",
@@ -350,6 +355,9 @@ MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
     "simcore.core.schema",
     "simcore.core.digest",
     "simcore.core.work",  # a TickReport is never a stimulus (sim_core.md §4)
+    "simcore.core.checkpoint",  # it holds the world's cells: the membrane is handed frames and a port only
+    "simcore.core.config",
+    "simcore.core.tick_digest",
 }
 
 

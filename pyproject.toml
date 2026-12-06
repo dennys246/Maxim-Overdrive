@@ -38,10 +38,11 @@ dev = [
     "markdown-it-py>=3.0",
     "pillow>=11.0",  # reads and writes PNG goldens for scripts/golden_compare.py
     # The layer contracts (boundaries §10, [tool.importlinter] below); BSD-2-Clause. Pinned, since a release can change
-    # how a contract is read. 2.6 is the newest that resolves beside pymaxim: import-linter 2.7+ needs rich>=14, and
-    # pymaxim 1.3 caps rich below 14 (2026-11-19). Raise both pins when pymaxim lifts its cap.
-    "import-linter==2.6",
-    "grimp==3.13",
+    # how a contract is read. 2.17 (raised from 2.6 when pymaxim 1.3.5 lifted its rich cap, OD-I6; phase1/lock-135)
+    # skips a forbidden contract's pair when one module contains the other, and refuses nested modules in one layer;
+    # no contract here has either, and all eleven read as on 2.6. Check both when adding a contract.
+    "import-linter==2.17",
+    "grimp==3.20",
     # Stage 1b's C2 (spikes/specgen1b/serve.py; O109) calls Anthropic's API through its official SDK, for its schema
     # handling, typed errors and retries; MIT. Only that hand-run spike imports it, and no test calls the API.
     "anthropic>=2.16",
@@ -142,8 +143,8 @@ forbidden_modules = [
 ]
 
 # Skip-layer rule (boundaries §2.2, S2): the adapters and the protocol reach the core only through its public surface,
-# the simulation (world, applier, frames, work counters), the intents (intents, limits), the material types, the checks,
-# the refusal codes, the format schemas, the digests and the field registry. Never the cells or their writers, the laws and their
+# the simulation (world, applier, frames, work counters, its checkpoint), the intents (intents, limits), the material types, the checks,
+# the refusal codes, the format schemas, the digests (content and per-tick) and the field registry. Never the cells or their writers, the laws and their
 # orchestrator, the geometry and scene build, imagination's internals or the core's array helpers. Direct imports only: reaching the cells through the world is the point of the public surface.
 # tests/test_tooling_config.py holds the list to every core module outside that surface, so a new core module must be
 # classified.
@@ -172,14 +173,16 @@ name = "the SEM membrane reads frames and writes through its port only (boundari
 type = "forbidden"
 source_modules = ["simcore.adapters.sem"]
 forbidden_modules = [
-    "simcore.core.converters", "simcore.core.damage", "simcore.core.deposit", "simcore.core.digest",
+    "simcore.core.checkpoint", "simcore.core.config", "simcore.core.converters", "simcore.core.damage",
+    "simcore.core.deposit",
+    "simcore.core.digest",
     "simcore.core.exposure", "simcore.core.geometry", "simcore.core.text", "simcore.core.text_tables",
     "simcore.core.grid", "simcore.core.heat",
     "simcore.core.imagination", "simcore.core.law", "simcore.core.materials", "simcore.core.physics",
     "simcore.core.readonly", "simcore.core.reductions", "simcore.core.scene", "simcore.core.schema",
     "simcore.core.simulation",
-    "simcore.core.stepping", "simcore.core.topology", "simcore.core.window", "simcore.core.work",
-    "simcore.core.world", "simcore.core.writers",
+    "simcore.core.stepping", "simcore.core.tick_digest", "simcore.core.topology", "simcore.core.window",
+    "simcore.core.work", "simcore.core.world", "simcore.core.writers",
     "simcore.adapters.loaders",
 ]  # fmt: skip
 allow_indirect_imports = true

@@ -26,26 +26,24 @@ short list of named steps (§3).
 
 | Part | Type | Holds | Changes through |
 |---|---|---|---|
-| Cell state | `World` (kept, minus `advance`, `_power_field`, publication and construction) | the `MaterialGrid`, `sources`, regions, `topology_version`; `Simulation` holds `source_exposure` (owner, 2026-11-22, `reviews/sim_tick/fold.md`) | declared writers (§5.1), inside the write window |
+| Cell state | `World` | the `MaterialGrid`, `sources`, regions, `topology_version`; `Simulation` holds `source_exposure` (owner, 2026-11-22, `reviews/sim_tick/fold.md`) | declared writers (§5.1), inside the write window |
 | Topology | `Topology` | nothing of its own; it applies world-edit requests | requests, applied per batch (§5.1) |
 | Body state | reserved | 5b's `body_points` container (`sem_stimuli.md` §7.1) | 5b |
 | Ledger | reserved | `world_v2.md` §2.6 | the fuel and zone PRs |
 | Clock | `Clock` | `tick: int` | `Simulation.step` only |
 | Frames | `FrameFeed` | the published frames | construction (frame 0) and `Simulation.step`'s last step |
 
-- **`Simulation` is a pure function of the records it is given.** The intent log's writer and its replay reader live
-  in `engine.host` (`boundaries.md` §2.2, layer 8). The host logs what `TickReport` carries; `Simulation` writes no
-  log.
-- **Constructors:** `Simulation.from_scene` builds the world through the topology owner; `Simulation(world)` adopts
-  a world's cells at tick 0, and cells have one simulation (the loader's tick is PR 4b's). Each builds every
-  cache and member digest (§9) eagerly and publishes frame 0, so a run from construction and a replay from a loaded
-  state start alike.
-- **One owner of time,** `Simulation` (`boundaries.md` §7.3). `World.advance`, `World.turn`, `turn_seconds` and
-  `grid.time_s` go.
+- **`Simulation` is a pure function of the records it is given.** The intent log's writer and replay reader live in
+  `engine.host` (`boundaries.md` §2.2, layer 8); `Simulation` writes no log.
+- **Constructors:** `from_scene` builds the world through the topology owner; `Simulation(world)` adopts an authored
+  world (`MaterialGrid.empty`'s) at tick 0, publishing frame 0; `restore(checkpoint)` adopts a checkpoint (§9) at its
+  own tick, republishing the run's last frame, refusing one whose parts or digests disagree (config, materials and
+  limits are trusted until step 9). Cells have one simulation; each constructor builds caches and digests eagerly.
+- **One owner of time,** `Simulation` (`boundaries.md` §7.3).
 - **Where the new types live** (`boundaries.md` §2.2's layers): `FieldSpec`, `Topology` and its request type with
   the cells, since laws (a layer above) emit requests; `Load` and `Changes` (with load effects) with
-  the laws (owner, 2026-11-22, `reviews/sim_laws/fold.md`); `Clock`, `SimConfig`, `TickReport` and `WorkCounters` with the
-  simulation.
+  the laws (owner, 2026-11-22, `reviews/sim_laws/fold.md`); `Clock`, `SimConfig`, `TickReport` and `WorkCounters` with
+  the simulation.
 
 ## 3. The clock and the tick
 
@@ -163,7 +161,7 @@ Simulation.frames -> FrameView                                   # the latest pu
   - container (cells, zone, pool, body, or a keyed table: fire's object, segment and coupling tables, `fire_model.md`
     §10, join here in 6.0a), grid and phase;
   - saved or derived, the default for older saves, and `required`;
-  - its snapshot channel and quantization, or none;
+  - no snapshot channel: `simcore.protocol.encoding` names those (O119);
   - whether it is digested, and whether it is perceivable (`sem_stimuli.md` §7.4, default false);
   - its conservation law and ledger, or none;
   - its writers, ordered: laws in cadence and tuple order, `Topology`, construction (and the save's loader), or an
@@ -176,8 +174,9 @@ Simulation.frames -> FrameView                                   # the latest pu
 
 ## 7. Region ids, topology and caches
 
-- **Regions become one `region_id` u16 array** (`world_v2.md` §2.4). Id 0 is unowned. `Region` keeps its authored
-  footprint.
+- **Regions are one `region_id` u16 array** (`world_v2.md` §2.4): one owner per cell, 0 none, ids in naming order
+  from 1. Paints take cells from earlier regions; destruction leaves them owned. `Region` keeps its footprint; its
+  cells are `region_id == id`.
 - **`topology_version: int`** is Topology's version; §5.1 says when it moves.
 - **A cache's key is the versions of what its result reads** (`CellStore.field_version`, counting rollbacks so no
   rolled-back key recurs; owner, 2026-11-22, `reviews/sim_tick/fold.md`). So:
@@ -187,16 +186,12 @@ Simulation.frames -> FrameView                                   # the latest pu
     its weights per `(source value, material's version)`. A re-ignite at a new radius misses;
   - region reductions, per `topology_version` and the write tick of each field they read.
 - **A cache holds only what the current state needs:** entries for the current sources at the current versions,
-  rebuilt at construction, at each windowed tick's end and after a rollback (owner, 2026-11-22: this,
-  `reviews/sim_tick/fold.md`; the rollback rule, `reviews/sim_step/fold.md` S1). Contents are then a function of
-  state, which the eager build reproduces on load.
+  rebuilt at construction, at each windowed tick's end and after a rollback (owner, 2026-11-22; `reviews/sim_tick/`,
+  `reviews/sim_step/fold.md` S1), so their contents are a function of state.
 - **The overlap is computed over the source's bounding box, padded by one cell.** That is bit-identical to the
   whole-grid computation while `sphere_overlap`'s values are multiples of 1/64, which its 4³ sub-sample guarantees:
   their sums are exact in any order (verified, `reviews/sim_core/fold.md`). An exact-overlap replacement would break
   that and must be recorded as a digest break (§12).
-- **Cost on the T3 tile,** measured per 6 world seconds against PR 2's `advance(6.0)`, at 0.1 and 0.2 m: 0.32–0.35×
-  and 0.72–0.98× with both caches (PR 4a), 0.88–0.96× and 2.4× with the deposit's alone (PR 3,
-  `reviews/sim_step/round1_det_perf.md`).
 - **Accumulations over named collections iterate in sorted-key order** (`boundaries.md` §6.2; string keys by code
   point).
 
@@ -223,20 +218,24 @@ Simulation.frames -> FrameView                                   # the latest pu
 - **A member's bytes:** an array's C-order little-endian bytes. A record member (`dtype.str` `"rec"`, shape its row
   count) writes each row in order, strings and integers as above and reals as f64 little-endian.
 - **Members, in order:**
-  1. each digested registry field, in registry order;
-  2. `sources`, sorted by key: key, point, radius, power and the tick the value took effect;
-  3. `source_exposure`'s closed segments, sorted by key and then tick: key, value and ticks;
-  4. regions, sorted by name: name, id and the footprint's scene digest;
-  5. the tick's records in key order: index, refusal code (`refusals.py`; 0 for none) and effect values;
-  6. pilots (`torch_pilot.md` §2).
+  1. each digested cell field, named for it, in registry order;
+  2. `sources`, by key: key, point, radius, power and the tick it took effect;
+  3. `source_exposure`, closed segments by key, then tick: key, point, radius, power and ticks stood;
+  4. `regions`, by name: name, id, solid (0 or 1) and the c14n-1 digest text of
+     `{"bounds_m": [min, max], "centroid_m": c}` in metres;
+  5. `records`, the tick's in key order: index, refusal number (`refusals.py`'s enum order from 1; 0 none), effect
+     count, and each effect's destroyed cells, volume and absorbed energy;
+  6. `pilots` (`torch_pilot.md` §2), no rows yet.
 - **Not members:** `WorkCounters` (bar 6 checks them apart), loads (they never outlive their record) and
   `sem_stimuli.md` §5's per-lane digests, which are their own.
-- **Member digests are seeded** by `from_scene` and on load, as the caches are. A member is rehashed only on a tick
-  whose window wrote it, so a replay hashes the bytes the live run did.
-- **Cost, measured on the T3 tile:** 1.7 ms for the four cell fields at 0.1 m (19 ms at 0.05 m) on a tick that writes
-  all four (a physics tick, or a strike's), and about 0.7 µs to combine. c14n-1 JSON of the four fields at 10 ticks a
-  second would be slower than real time (`temperature` alone is 76 ms at 0.1 m and 594 ms at 0.05 m).
-  `boundaries.md` §6.2's derived-value check reads this digest.
+- **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest.
+  A member is rehashed only when its key moves (a field's `field_version`, the regions' included; a source member's
+  rows; records every tick), so a replay hashes the live run's bytes.
+- **A checkpoint** holds members 1–4's state and digests, the tick and the last published frame, in memory, taken
+  only where the live digest reflects it; step 9's save serializes it (O113).
+- **Cost on the T3 tile** (step 6a): the five cell fields hash in 1.6 ms at 0.1 m (12.7 ms at 0.05 m); a tick rehashes
+  only what it wrote, adding 30–40% to a physics or strike tick; combining takes 6–10 µs. `boundaries.md` §6.2 reads
+  it.
 
 ## 10. The work counters
 
