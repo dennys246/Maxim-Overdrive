@@ -22,6 +22,7 @@ from typing import Protocol
 import numpy as np
 import numpy.typing as npt
 
+from simcore.core import fields as registry
 from simcore.core import reductions
 from simcore.core.checks import shown
 from simcore.core.geometry import Field, Mask
@@ -37,30 +38,40 @@ QUANTITIES: Mapping[str, str] = MappingProxyType(
 
 @dataclass(frozen=True)
 class CellFrame:
-    """The cells at one publication: read-only arrays that no window writes again, and the regions of that moment."""
+    """The cells at one publication: read-only arrays that no window writes again, one per registry cell field
+    (sim_core.md §6), and the regions of that moment."""
 
     sequence: int  # how many frames this world published before this one
     tick: int  # the tick it was published at the end of; 0 is construction
     time_us: int  # the tick's end in whole world microseconds: seconds are derived, never stored (sim_core.md §3)
     dx_m: float
     shape: tuple[int, int, int]
-    material: npt.NDArray[np.uint8]
-    original_material: npt.NDArray[np.uint8]
-    integrity: npt.NDArray[np.float32]
-    temperature: Field
+    fields: Mapping[str, npt.NDArray[np.generic]]  # every registry cell field, in registry order
     regions: Mapping[str, Region]
 
     def __post_init__(self) -> None:
         # Frozen means deep, of the type (step 3b review, Executor N6): a frame holds read-only arrays only.
-        arrays: dict[str, npt.NDArray[np.generic]] = {
-            "material": self.material,
-            "original_material": self.original_material,
-            "integrity": self.integrity,
-            "temperature": self.temperature,
-        }
-        for name, array in arrays.items():
+        if list(self.fields) != [f.name for f in registry.cell_fields()]:
+            raise ValueError(f"a frame holds the registry's cell fields in order, got {list(self.fields)}")
+        for name, array in self.fields.items():
             if array.flags.writeable:
                 raise ValueError(f"a frame's {name} must be read-only (simcore.core.readonly.frozen)")
+
+    @property
+    def material(self) -> npt.NDArray[np.uint8]:
+        return self.fields["material"]  # type: ignore[return-value]
+
+    @property
+    def original_material(self) -> npt.NDArray[np.uint8]:
+        return self.fields["original_material"]  # type: ignore[return-value]
+
+    @property
+    def integrity(self) -> npt.NDArray[np.float32]:
+        return self.fields["integrity"]  # type: ignore[return-value]
+
+    @property
+    def temperature(self) -> Field:
+        return self.fields["temperature"]  # type: ignore[return-value]
 
     @property
     def time_s(self) -> float:
@@ -78,10 +89,7 @@ class CellFrame:
             time_us,
             grid.dx,
             grid.shape,
-            grid.material,
-            grid.original_material,
-            grid.integrity,
-            grid.temperature,
+            MappingProxyType({f.name: grid.field(f.name) for f in registry.cell_fields()}),
             MappingProxyType(dict(grid.regions)),
         )
 

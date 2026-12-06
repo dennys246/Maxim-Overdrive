@@ -3,10 +3,11 @@
 `Simulation` is the world's one owner of time and of the write window. A tick applies its records in the log's key
 order, each record's loads resolved right after its stage 2, then runs physics on physics ticks, all in one window:
 a tick that raises before the window commits changes nothing, its source exposure included. It publishes one frame
-at the tick's end when the tick applied a record or ran physics, stamped with the tick (§4).
+at the tick's end when the tick applied a record or ran physics, stamped with the tick (§4). Every tick's report
+carries its per-tick digest (§9), and a checkpoint taken between ticks restores at its own tick (§2).
 
-Still to come in step 5a, each named with the PR that ends it: the per-tick digest, the intent log, its header with
-the law tuple, and replay (PR 4b, §9, §14); `imagine` as an intent kind (PR 4b, §13).
+Still to come, each named with the step that ends it: the intent log, its header with the law tuple, and replay (6c,
+§14); `imagine` as an intent kind (6b, §13).
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from simcore.core.applier import Applier, Outcome
-from simcore.core.checks import whole_number
+from simcore.core.checkpoint import Checkpoint, take
+from simcore.core.config import T3, SimConfig
 from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
 from simcore.core.intents import LogRecord
@@ -23,62 +25,34 @@ from simcore.core.law import Law
 from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
 from simcore.core.physics import DEFAULT_LAWS, Physics
-from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Scene
+from simcore.core.tick_digest import PER_TICK, Member, StateDigest
 from simcore.core.work import Work, WorkCounters
 from simcore.core.world import World
 
-
-def _positive(value: object, what: str) -> int:
-    n = whole_number(value, what)
-    if n < 1:
-        raise Refused(f"{what} must be at least 1, got {n}", code=RefusalCode.OUT_OF_RANGE)
-    return n
-
-
-@dataclass(frozen=True)
-class SimConfig:
-    """The truth constants (tile_and_client.md §6.1, T3; sim_core.md §3): a tick's length in world microseconds, how
-    many ticks one physics step covers, and `substep_refine`, the factor the fixed physics step multiplies its
-    stability count by (§8; 1 in shipped play, raised by tests to refine time on the shipped path). Integers, so
-    nothing stores time as a float."""
-
-    tick_us: int = 100_000
-    physics_every: int = 5
-    substep_refine: int = 1
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "tick_us", _positive(self.tick_us, "tick_us"))  # stored as a plain int
-        object.__setattr__(self, "physics_every", _positive(self.physics_every, "physics_every"))
-        object.__setattr__(self, "substep_refine", _positive(self.substep_refine, "substep_refine"))
-
-    @property
-    def physics_seconds(self) -> float:
-        """One physics step's length, derived for the laws' float arithmetic where it is needed, never stored."""
-        return self.physics_every * self.tick_us / 1_000_000
-
-
-T3 = SimConfig()
+# T3 and SimConfig live in simcore.core.config; callers have always taken them from here.
+__all__ = ["T3", "Clock", "SimConfig", "Simulation", "TickReport"]
 
 
 @dataclass(frozen=True)
 class TickReport:
     """What one tick did (sim_core.md §4): its records' outcomes in key order (each with its loads' effects), whether
-    physics ran, its substeps, and the work counters (§10). Host-side: never a stimulus. The per-tick digest joins
-    in PR 4b (§9)."""
+    physics ran, its substeps, the work counters (§10) and the tick's digest (§9, ``sha256/raw-1``, 32 bytes).
+    Host-side: never a stimulus."""
 
     tick: int
     outcomes: tuple[Outcome, ...]
     physics: bool
     substeps: int
     work: WorkCounters
+    digest: bytes
 
 
 class Clock:
     """The integer tick (sim_core.md §2, §3). Only `Simulation.step` moves it."""
 
-    def __init__(self) -> None:
-        self._tick = 1  # tick 0 is construction; the first step runs tick 1
+    def __init__(self, tick: int = 1) -> None:
+        self._tick = tick  # tick 0 is construction, so a new world's first step runs tick 1
 
     @property
     def tick(self) -> int:
@@ -92,21 +66,63 @@ class Simulation:
     """The world's one owner of time and of its write window. `step` runs exactly one tick (sim_core.md §4)."""
 
     def __init__(self, world: World, *, config: SimConfig, laws: Sequence[Law] = DEFAULT_LAWS) -> None:
-        """A simulation of an already constructed ``world`` at tick 0, as `from_scene` builds it; a loaded tick is PR
-        4b's (sim_core.md §2). Its orchestrator is built here over the world's own grid, so the two can't disagree, and
-        its cells are adopted once everything that can refuse has run, so no other simulation can own them."""
-        # TEMPORARY(phase1/sim-clock): any built grid is taken at tick 0 and published as frame 0, so a grid rebuilt
-        # from a stepped state's arrays shows as the authored world (sim_core.md §3; round 1 Arch S5, delta 4 D4-N2).
-        # PR 4b's loader states its tick and what frame 0 is for a loaded state, with a test (its checklist row).
-        self._world, self._config = world, config
+        """A simulation of the authored ``world`` at tick 0, published as frame 0, as `from_scene` builds it. A state
+        from later in a run enters only through `restore`, at its own tick (sim_core.md §2), so cells that are not a new
+        world's (`MaterialGrid.authored`) are refused here."""
+        if not world.grid.authored:
+            raise ValueError("these cells are not a new world's: a state from later in a run enters through restore")
+        exposure = SourceExposure(world.sources, tick=1)  # construction's sources stand from tick 1
+        frame0 = Frame(CellFrame.of(world.grid, 0, tick=0, time_us=0))
+        self._adopt(world, config, laws, tick=1, exposure=exposure, first=frame0)
+
+    @classmethod
+    def restore(cls, checkpoint: Checkpoint, *, laws: Sequence[Law] = DEFAULT_LAWS) -> Simulation:
+        """The simulation of ``checkpoint`` at its own tick (sim_core.md §2): its first frame is the frame the run last
+        published, republished as it was, so an observer reads what it read in the live run; its next `step` runs the
+        tick the run would have. A checkpoint whose parts disagree is refused, and the state's member digests are
+        recomputed and must equal the checkpoint's, or nothing is adopted."""
+        checkpoint.check()
+        sim = cls.__new__(cls)
+        cls._adopt(  # the class initialising its own new instance, as __init__ would
+            sim,
+            checkpoint.world(),
+            checkpoint.config,
+            laws,
+            tick=checkpoint.tick,
+            exposure=checkpoint.exposure(),
+            first=checkpoint.frame,
+            members=checkpoint.members,
+        )
+        return sim
+
+    def _adopt(
+        self,
+        world: World,
+        config: SimConfig,
+        laws: Sequence[Law],
+        *,
+        tick: int,
+        exposure: SourceExposure,
+        first: Frame,
+        members: tuple[Member, ...] | None = None,
+    ) -> None:
+        """Become the one simulation of ``world``, whose next tick is ``tick``, with ``first`` as its latest frame
+        (frame 0 for an authored world). The orchestrator is built over the world's own grid, so the two can't
+        disagree; every cache and member digest is built eagerly, at rest, counted in no tick (§2, §9); and the cells
+        are adopted once everything that can refuse has run, so a construction or restore that raised leaves them free
+        and no other simulation can own them."""
+        self._world, self._config, self._exposure = world, config, exposure
         self._physics = physics = Physics(world.grid, laws)
         self._applier = Applier(world)
-        self._clock = Clock()
-        self._exposure = SourceExposure(world.sources, tick=self._clock.tick)  # construction's stand from tick 1
-        self._feed = FrameFeed(Frame(CellFrame.of(world.grid, 0, tick=0, time_us=0)))
+        self._clock = Clock(tick)
+        self._feed = FrameFeed(first)
         self._frames = FrameView(self._feed)
-        physics.warm(self._exposure.values())  # every cache built eagerly, at rest (§2): counted in no tick
-        world.grid.adopt()  # last, so a construction that raised leaves the cells free for a retry
+        self._digest = StateDigest()
+        self._digest.update(world.grid, exposure, tick=tick - 1, outcomes=())  # the tick whose end the world is at
+        if members is not None and self._state_members() != members:
+            raise ValueError("the checkpoint's state does not match its digests (sim_core.md §9)")
+        physics.warm(exposure.values())
+        world.grid.adopt()  # last
 
     @classmethod
     def from_scene(
@@ -143,6 +159,28 @@ class Simulation:
         """The latest published frame (§4), and no way to publish one."""
         return self._frames
 
+    def checkpoint(self) -> Checkpoint:
+        """The state at rest before the next tick (sim_core.md §2), for `restore`. Its member digests are hashed from
+        this state and must equal the live run's own: a state its digest doesn't reflect, as after a write between
+        ticks (`imagination.place`'s window, until 6b), would restore to a run that counts other work on its next ticks
+        than this one, so it is refused until the next tick (delta DD1). Hashing here touches none of this
+        simulation's digests or counters."""
+        fresh = StateDigest()
+        fresh.rest(self._world.grid, self._exposure)
+        if fresh.members() != self._state_members():
+            raise ValueError("the state changed since the last tick ended: take a checkpoint after the next tick")
+        return take(
+            self._world,
+            self._exposure,
+            tick=self._clock.tick,
+            config=self._config,
+            frame=self._feed.latest,
+            members=fresh.members(),
+        )
+
+    def _state_members(self) -> tuple[Member, ...]:
+        return tuple(m for m in self._digest.members() if m.name not in PER_TICK)
+
     def step(self, records: Iterable[LogRecord]) -> TickReport:
         """Run one tick: apply its records in key order, then physics if it is a physics tick, in one window.
 
@@ -167,13 +205,23 @@ class Simulation:
                 # tick of fires alone moved none. Either way the caches still hold what it built: bring them back to
                 # the restored state at rest, so a retry counts the work an uninterrupted run counts (§7, §10).
                 self._physics.warm(self._exposure.values())
+                self._digest.rest(self._world.grid, self._exposure)  # the members too, at rest, in no tick (§9)
                 raise
         after = self._physics.builds()
         work.rebuilds.update({name: n - before.get(name, 0) for name, n in after.items()})
         self._clock.advance()
+        digest = self._tick_digest(tick, outcomes, work)
         if batch or physics:  # a quiet tick: no window, no frame (tile_and_client.md §4)
             self._publish(tick, work)
-        return TickReport(tick, outcomes, physics, substeps, work.reading())
+        return TickReport(tick, outcomes, physics, substeps, work.reading(), digest)
+
+    def _tick_digest(self, tick: int, outcomes: tuple[Outcome, ...], work: Work) -> bytes:
+        """The digest of the state ``tick`` left (§9), rehashing only the members it moved, every byte counted."""
+        grid = self._world.grid
+        work.digest_bytes_hashed += self._digest.update(grid, self._exposure, tick=tick, outcomes=outcomes)
+        hashed = self._digest.tick_digest(tick, grid.topology_version)
+        work.digest_bytes_hashed += hashed.nbytes
+        return hashed.member.digest
 
     def _run(
         self, tick: int, batch: tuple[LogRecord, ...], *, physics: bool, work: Work

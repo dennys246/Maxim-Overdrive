@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 from scipy.special import ndtr
 
-from simcore.core import damage, heat, physics, scene, topology
+from simcore.core import damage, fields, heat, physics, scene, topology
 from simcore.core.deposit import Deposit
 from simcore.core.exposure import Exposure, standing
 from simcore.core.grid import MaterialGrid
@@ -349,7 +349,7 @@ def _writable_bases(arr: object) -> list[object]:
     return found
 
 
-@pytest.mark.parametrize("field", ["material", "original_material", "integrity", "temperature"])
+@pytest.mark.parametrize("field", [f.name for f in fields.cell_fields()])
 def test_a_read_only_view_reaches_no_writable_memory(field):
     """PR 2 delta D2, plant P1: ``grid.material.base.obj[0, 0, 0] = 0`` wrote the world through the old memoryview
     view. A reader's view is a frozen copy now, whose chain ends in immutable bytes. Proven by restoring the
@@ -357,11 +357,11 @@ def test_a_read_only_view_reaches_no_writable_memory(field):
     g = _grid()
     seen: list[list[object]] = []
     reader = ("damage.thermal", ("integrity",)) if field == "temperature" else ("heat", ("temperature",))
-    plant = _Plant(lambda grid: seen.append(_writable_bases(getattr(grid, field))), name=reader[0], reads=(field,),
+    plant = _Plant(lambda grid: seen.append(_writable_bases(grid.field(field))), name=reader[0], reads=(field,),
                    writes=reader[1])  # fmt: skip
     with g.writing(writer=None):
         physics._run_as(g, plant, 1.0, LawInputs())  # a law that doesn't write ``field`` reads it
-        seen.append(_writable_bases(getattr(g, field)))  # the orchestrator's own window reads too
+        seen.append(_writable_bases(g.field(field)))  # the orchestrator's own window reads too
     assert seen == [[], []]
 
 
