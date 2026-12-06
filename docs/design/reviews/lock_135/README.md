@@ -56,8 +56,9 @@ deferred to 5b or `phase1/agents`; E4, A4, W4, D2, D3, A5 and W5 deferred with t
 
 **Folded after it, as the author describes them** (the owner allowed DE1's two files outside the brief's list,
 2026-12-05):
-- DE1: CLAUDE.md's "Dependencies are locked" rule cites B66 in its `Guard:` line, and O78 carries an owner's amendment
-  pointing to B66.
+- DE1: CLAUDE.md's "Dependencies are locked" rule cites B66 in its `Guard:` line, and O142 records the owner's
+  amendment of O78's wording (a first try edited O78 itself, which the gate's base-aware lint refused: a decision
+  never changes).
 - DE2: lesson 61's consequence says another exception means the gate no longer reaches its bar, and names a gate's own
   precondition as the other common cause.
 - DE3: the OD-I1 row marks its opening line numbers as 1.3.4's.
