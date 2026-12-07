@@ -34,6 +34,7 @@ from simcore.core.chemistry import (
     checked,
     dangling,
     duplicate_ids,
+    names_once,
     sums_to_one,
 )
 from simcore.core.fuel_catalogue import RECIPE, FuelCatalogue, Interval, Recipe, Variant, bulk_tolerance
@@ -111,8 +112,20 @@ def test_the_fixture_catalogue_loads_recipes_in_sorted_path_order_with_their_fil
 def test_recipe_files_load_by_name_whatever_order_the_directory_lists_them(tmp_path, monkeypatch):
     for name in ("b_board.yaml", "a_stick.yaml"):
         (tmp_path / name).write_text((FIRE / "recipes" / name).read_text())
-    real = os.listdir
-    monkeypatch.setattr("os.listdir", lambda p: sorted(real(p), reverse=True))
+    real = os.scandir
+
+    class _Reversed:  # the directory lists its entries in reverse name order (delta Executor S3)
+        def __init__(self, path: Path) -> None:
+            with real(path) as listing:
+                self.entries = sorted(listing, key=lambda e: e.name, reverse=True)
+
+        def __enter__(self) -> list[os.DirEntry[str]]:
+            return self.entries
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+    monkeypatch.setattr("os.scandir", _Reversed)
     assert [r.name for r in load_recipes(tmp_path)] == ["stick_like", "board_like"]
 
 
@@ -217,7 +230,7 @@ def test_a_name_that_is_both_a_component_and_a_species_is_refused():
     def edit(doc: dict[str, Any]) -> None:
         doc["species"]["wax_like"] = {"id": 9}
 
-    _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _chemistry(edit), "is one name")
+    _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _chemistry(edit), "are one name")
 
 
 @pytest.mark.parametrize("key", ["transitions", "ramps"])
@@ -267,9 +280,15 @@ def test_provenance_is_the_schemas_own_field_and_only_for_required_fields():
 
 
 def test_a_schema_rebuilt_from_a_cited_schemas_fields_is_the_same_schema():
-    # Architecture S1: a flattened or replaced schema finds its own provenance field and keeps it, never a second one
+    # Architecture S1 and delta D-S1: a rebuilt schema drops the provenance field the old one made and makes it anew
     assert Schema(REACTION.fields) == REACTION
     assert dataclasses.replace(REACTION, reserved={"x": "y"}).by_name["provenance"] == REACTION.by_name["provenance"]
+    narrowed = Schema(tuple(f for f in REACTION.fields if f.name != "yields"))
+    assert "yields" not in narrowed.by_name["provenance"].convert.schema.by_name  # type: ignore[attr-defined]
+    assert Schema(tuple(reversed(REACTION.fields))).by_name["provenance"].required
+    flattened = Schema((*COMPONENT.fields, *(f for f in REACTION.fields if f.name != "provenance")))
+    cited = flattened.by_name["provenance"].convert.schema.by_name  # type: ignore[attr-defined]
+    assert {"density_kg_m3", "t_cut_k", "yields"} <= set(cited)
 
 
 @pytest.mark.parametrize("value", ["A handbook (2003), Table 3", "Société, Année 2003: §3 [p. 12]"])
@@ -323,19 +342,19 @@ def test_name_in_two_namespaces_a_recipe_named_like_a_material_component_or_spec
     def edit(docs: list[dict[str, Any]]) -> None:
         docs[0]["name"] = name
 
-    _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _catalogue(edit), "is both a")
+    _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _catalogue(edit), "are one name")
 
 
 def test_name_in_two_namespaces_a_component_named_like_a_material():
     chemistry = _chemistry(lambda d: d["components"].update({"steel": d["components"].pop("wax_like")}))
-    _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _catalogue(chemistry=chemistry), "both a material and a")
+    _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _catalogue(chemistry=chemistry), "material .steel. are one")
 
 
 def test_two_recipes_with_one_name_is_a_taken_name():
     def edit(docs: list[dict[str, Any]]) -> None:
         docs[1]["name"] = docs[0]["name"]
 
-    _refused(RefusalCode.NAME_TAKEN, lambda: _catalogue(edit), "two recipe names")
+    _refused(RefusalCode.NAME_TAKEN, lambda: _catalogue(edit), "recipe .* and recipe .* are one name")
 
 
 def test_duplicate_id_two_recipes_or_a_retired_one():
@@ -418,7 +437,7 @@ def test_a_segment_length_must_be_whole_micrometres():
 
 def test_joint_loading_a_bulk_density_its_parts_dont_give():
     def edit(docs: list[dict[str, Any]]) -> None:
-        docs[1]["bulk_density_kg_m3"] = 775.8620689655172 * (1 + 1e-5)  # past 2e-6, the bound at void 0.5
+        docs[1]["bulk_density_kg_m3"] = 775.8620689655172 * (1 + 1e-4)  # past 2e-5, the bound at void 0.5
 
     error = _refused(RefusalCode.JOINT_LOADING, lambda: _catalogue(edit), "its parts give")
     assert error.field == "bulk_density_kg_m3"
@@ -508,11 +527,15 @@ def test_the_segment_count_rounds_up():
     _refused(RefusalCode.RANGE_EXCEEDS_LIMITS, lambda: _catalogue(edit, limits=_limits(max_segments=50)), "51")
 
 
-@pytest.mark.parametrize(("written", "accepted"), [(155.172, True), (155.172 * (1 + 1e-5), False)])
-def test_the_bulk_tolerance_grows_with_the_void_as_its_derivation_says(written, accepted):
-    # Physics P2: at void 0.9 six significant figures are 2.7e-6 off, past a flat 1e-6; the derived bound is 6e-6
+@pytest.mark.parametrize(
+    ("void", "written", "accepted"),
+    [(0.3, 1086.21, True), (0.9, 155.172, True), (0.3, 1086.21 * (1 + 1e-4), False)],
+)
+def test_the_bulk_tolerance_grows_with_the_void_as_its_derivation_says(void, written, accepted):
+    # Physics P2 and its delta D1: six significant figures are up to 5e-6 off with a leading 1. At void 0.3 the exact
+    # 1086.2069 written 1086.21 is 2.9e-6 off, which round 1's 5e-7 constant refused (1.7e-6); the bound is 1.7e-5
     def edit(docs: list[dict[str, Any]]) -> None:
-        docs[1].update(void_fraction=0.9, bulk_density_kg_m3=written, loadings={"wax_like": 50.0})
+        docs[1].update(void_fraction=void, bulk_density_kg_m3=written, loadings={"wax_like": 50.0})
 
     if accepted:
         _catalogue(edit)
@@ -555,7 +578,12 @@ def test_leaving_retired_out_and_writing_it_empty_read_alike():
 
 @pytest.mark.parametrize(
     "retired",
-    [{"components": {"wax_like": 3}}, {"components": {"old_a": 7, "old_b": 7}}],
+    [
+        {"components": {"wax_like": 3}},
+        {"components": {"wax_like": 99}},  # live, on a free id: only the never-live rule refuses it (delta Executor S1)
+        {"components": {"Wax_like": 99}},  # one name with a live one under Maxim's rule (delta Wire D-N2)
+        {"components": {"old_a": 7, "old_b": 7}},
+    ],
 )
 def test_a_retired_name_is_never_live_and_never_shares_an_id(retired):
     _refused(RefusalCode.DUPLICATE_ID, lambda: _chemistry(lambda d: d.update(retired=retired)))
@@ -565,6 +593,8 @@ def test_a_hand_built_chemistry_meets_the_files_rules():
     # Trust S1: names, retired ids and table keys were unchecked when built by hand
     chem_ = _chemistry()
     bads: list[tuple[Any, RefusalCode]] = [
+        ({"compnents": {"gone": 1}}, RefusalCode.UNKNOWN_FIELD),  # misspelt: was silently dropped (delta Trust D1)
+        (None, RefusalCode.BAD_SHAPE),
         ({"recipes": {"x": math.inf}}, RefusalCode.NOT_INT),
         ({"recipes": [1]}, RefusalCode.BAD_SHAPE),
     ]
@@ -583,7 +613,7 @@ def test_two_components_that_are_one_name_under_maxims_rule_are_refused():
     def edit(doc: dict[str, Any]) -> None:
         doc["components"]["Wax_like"] = {**doc["components"]["wax_like"], "id": 9}
 
-    _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _chemistry(edit), "is one name")
+    _refused(RefusalCode.NAME_TAKEN, lambda: _chemistry(edit), "are one name")  # one namespace (delta D-S2)
 
 
 @pytest.mark.parametrize("name", [".yaml", "x.yaml.txt"])
@@ -618,5 +648,18 @@ def test_the_recipes_typed_accessors_read_its_validated_mappings():
     board = _catalogue().by_name["board_like"]
     assert board.variant_specs == {"wax_loading": Variant("wax_like", 0.0, 200.0, 50.0)}
     assert (board.strip_length_m, board.max_nodes_per_part) == (0.02, 12)
-    assert bulk_tolerance(0.5) == pytest.approx(2e-6)
-    assert bulk_tolerance(0.9) == pytest.approx(6e-6)
+    assert bulk_tolerance(0.5) == pytest.approx(2e-5)
+    assert bulk_tolerance(0.9) == pytest.approx(6e-5)
+
+
+def test_the_one_name_rule_codes_by_namespace():
+    # delta D-S2: one helper for chemistry and the catalogue; one namespace is name_taken, two are the other
+    _refused(RefusalCode.NAME_TAKEN, lambda: names_once((("a", ["Wood", "wood"]),), "t"), "are one name")
+    _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: names_once((("a", ["Wood"]), ("b", ["wood"])), "t"))
+    names_once((("a", ["wood"]), ("b", ["steel"])), "t")
+
+
+def test_a_hand_built_variant_holds_its_own_bounds():
+    # delta Trust D5: Variant was a public constructor that checked nothing
+    _refused(RefusalCode.VARIANT_BOUNDS, lambda: Variant("wax_like", 10.0, 5.0, 7.0), "min <= default <= max")
+    assert Variant("wax_like", 0.0, 10.0, 0.0).default_kg_m3 == 0.0

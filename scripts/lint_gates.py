@@ -247,6 +247,7 @@ GATES: dict[str, Gate] = {
             "Amounts.convert",
             "Citation",
             "Citation.convert",
+            "names_once",
             "sums_to_one",
             "checked",
             "Component",
@@ -269,13 +270,12 @@ GATES: dict[str, Gate] = {
     },
     **{
         f"src/simcore/core/fuel_catalogue.py::{n}": Gate(_V, _FUEL, "meets")
-        for n in ("Interval", "Interval.convert", "Recipe", "FuelCatalogue")
+        for n in ("Interval", "Interval.convert", "Variant", "Recipe", "FuelCatalogue")
     },
     **{
         f"src/simcore/core/fuel_catalogue.py::{n}": Gate(_V, _FUEL, "no input")
         for n in (
             "Interval.bad",
-            "Variant",
             "Recipe.from_document",
             "Recipe.admitted",
             "Recipe.variant_specs",

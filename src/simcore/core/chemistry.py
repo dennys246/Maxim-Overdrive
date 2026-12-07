@@ -15,7 +15,7 @@ file can't use them early. The helpers both fuel modules share (``checked``, ``s
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
@@ -277,7 +277,7 @@ class Chemistry:
         object.__setattr__(self, "components", MappingProxyType(dict(self.components)))
         object.__setattr__(self, "species", MappingProxyType(dict(self.species)))
         object.__setattr__(self, "reactions", MappingProxyType(dict(self.reactions)))
-        object.__setattr__(self, "retired", RETIRED.check(_filled(self.retired), "chemistry retired"))
+        object.__setattr__(self, "retired", RETIRED.read(self.retired, "chemistry retired"))
         for check in (self._keys_are_names, self._names_once, self._ids_once, self._references_resolve):
             check()
 
@@ -306,15 +306,7 @@ class Chemistry:
                     raise Refused(message, code=RefusalCode.BAD_NAME, field="name")
 
     def _names_once(self) -> None:
-        """Names once across components and species, compared as Maxim resolves them (``entity_key``), the rule the
-        catalogue applies across every namespace (Architecture S5)."""
-        owners: dict[str, str] = {}
-        for space, names in (("component", self.components), ("species", self.species)):
-            for name in names:
-                if (key := entity_key(name)) in owners:
-                    message = f"chemistry: {shown(name)} is a {space} and {shown(owners[key])} is one name"
-                    raise Refused(message, code=RefusalCode.NAME_IN_TWO_NAMESPACES, field="name")
-                owners[key] = f"{space} {name}"
+        names_once((("component", list(self.components)), ("species", list(self.species))), "chemistry")
 
     def _ids_once(self) -> None:
         tables: tuple[tuple[str, Mapping[str, Component | Species]], ...] = (
@@ -336,16 +328,28 @@ class Chemistry:
                     raise dangling(f"reaction {name}", "yields", product, "component or species")
 
 
-def _filled(retired: Mapping[str, object]) -> dict[str, object]:
-    return {f.name: retired.get(f.name, f.default) for f in RETIRED.fields}
+def names_once(spaces: Sequence[tuple[str, Sequence[str]]], what: str) -> None:
+    """The one name rule (Architecture S5, delta D-S2): names compared as Maxim resolves them (``entity_key``), so two
+    names in one namespace that are one name are ``name_taken``, and in two namespaces ``name_in_two_namespaces``."""
+    owners: dict[str, tuple[str, str]] = {}
+    for space, names in spaces:
+        for name in names:
+            key = entity_key(name)
+            if key in owners:
+                other_space, other = owners[key]
+                code = RefusalCode.NAME_TAKEN if other_space == space else RefusalCode.NAME_IN_TWO_NAMESPACES
+                message = f"{what}: {space} {shown(name)} and {other_space} {shown(other)} are one name"
+                raise Refused(message, code=code, field="name")
+            owners[key] = (space, name)
 
 
 def duplicate_ids(ids: Mapping[str, int], retired: Mapping[str, int], what: str) -> None:
     """A Refused (``duplicate_id``) for two names with one id, a name with an id ``retired`` lists, a retired name
     still in use, or two retired names on one id."""
     by_id: dict[int, str] = {}
+    live = {entity_key(n) for n in ids}
     for name, value in sorted(retired.items()):
-        if name in ids or value in by_id:
+        if entity_key(name) in live or value in by_id:
             message = f"{what}: retired {shown(name)} (id {value}) is still in use or shares its id"
             raise Refused(message, code=RefusalCode.DUPLICATE_ID)
         by_id[value] = f"retired {name}"

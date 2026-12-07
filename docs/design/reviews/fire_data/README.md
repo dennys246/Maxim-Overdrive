@@ -53,7 +53,7 @@ chemistry's units). Each reads independently; their reports are kept here verbat
   catalogue checks, chemistry's three, the yields sum, the provenance field, the void below 1, the slab floor and the
   walk's next-float probe each turned a test red.
 - **New tolerances, with their derivations in the code:** `SUM_TOLERANCE` (1e-12, fire_model §9.1's own number) and
-  `BULK_TOLERANCE` (1e-6 relative: six significant figures per authored value).
+  the bulk density's (round 1 had a flat 1e-6; the folds replaced it with `bulk_tolerance`, below).
 - **A generator fix in the format walk.** `Real.bad` probed `hi + 1.0`, which is `hi` itself past 2⁵³: a 1e40 bound
   (the Arrhenius `a_per_s`) was never probed past its edge. It now probes the next float past each bound, which
   tightens the probe for every existing format too. Found by the walk failing on the new chemistry format.
@@ -107,3 +107,35 @@ format repeats it), A-N4 (the test's file map; the next shipped data file), W-N3
 (the new codes aren't in tile §3.4; 6c, which moves the refusal-class table into `refusals.py`), W-N8 and the
 recipe set's digest order (6c's header), W-N9 and the unread `reserved` flag (6.0b builds `FuelStore`), T's symlink
 out of the recipe directory (step 8's `content/`), P's rod floor (6.1b's `kindle`) and §4.2's normalisation (6.1).
+
+## Delta round (ad1d093..7c1345a): 0 BLOCKER; the stop rule ends review here
+
+Reports: `delta_executor.md`, `delta_architecture.md`, `delta_wire_integrity.md`, `delta_trust_boundary.md`,
+`delta_physics.md`, each with its lens's round-1 statuses, set by its reviewer. No BLOCKER, so nothing goes to the
+owner as a ruling; the SHOULD-FIXes below are folded with no further round, and each fold is proved by deletion.
+
+| Finding | Author's fold (after the delta, unreviewed by rule) |
+|---|---|
+| A-S1 (open), D-S1 | the made field is a `schema._Cited`, dropped and made anew on any rebuild: narrowed, reordered and flattened schemas tested |
+| D-S2, Wire D-N1, Executor N1 | one name rule, `chemistry.names_once`, which chemistry and the catalogue both call: one namespace is `name_taken`, two are `name_in_two_namespaces` |
+| Physics D1 (P2 open) | `AUTHORED_RELATIVE_ERROR` is 5e-6 (a leading 1 in six figures); the reviewer's 1086.21 case is a test |
+| W-S2 (open in part) | every value of each fire golden is written out in the test and compared whole; a rod golden (`recipe_rod.yaml`); six single-value edits each turn it red |
+| Executor S1 | a live retired name on a free id is a case of its own |
+| Executor S2, Trust D1 | `retired` is read through `RETIRED.read`: a misspelt table is `unknown_field`, a non-mapping `bad_shape` |
+| Executor S3 | the order test patches `os.scandir`, which the loader uses |
+| Trust D5 | `Variant` holds its own min <= default <= max |
+| Wire D-N2 | a retired name is compared to live ones under Maxim's rule |
+| Executor N4 | the stale tolerance line above |
+
+**For the owner (Physics D2, a design question, not folded):** holding T_cut to its definition is right, but then the
+design's own NIST-StMU-FSRI `PMMA1` set can cut off only at 252 K or below, so at room temperature its rate is 1.15e-7
+/s, and fire_solid §4.2's "a cooled profile is exactly quiescent" is false for real data. §4.2 is outside this step.
+
+**Left, with triggers:** the delta NITs not above: Architecture D-N1 (`PROVENANCE`'s own module; materials v1),
+D-N2 (§5.1 "densities" means component densities), D-N3 (the accessors ignore `kind`; 6.2's second kind), D-N4
+(a variant on an unwritten loading is the catalogue's; 6.0b); Physics D3 (dependent rounding of a complement fraction
+at density spans past real fuels), D4 (the T_cut message's advice), D5 (n's citation), N3/N4 (range maxima in
+micrometres, the fuel nodes' K in the registry; 6.0b); Trust D2 (worst-case load times, a Known gap if a real file
+nears them), D3 (an unbounded directory echo; paths come from code), D4 (a file growing after its stat), D6 (`No`
+reads as false in YAML); Executor N2 (the listing's early break), N3 (the A = 1e40 case); Wire W-N5's other half
+(boundaries §8.2's licence table omits the two files; outside this step's files, the third planning session).

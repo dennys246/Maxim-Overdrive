@@ -375,18 +375,22 @@ class Schema:
         return MappingProxyType({f.name: f.read(values[f.name], what) for f in self.fields})
 
 
+class _Cited(Nested):
+    """The ``provenance`` field a schema makes for its cited fields: a ``Nested`` marked as made, so a schema rebuilt
+    from another's fields (reordered, narrowed, flattened from two sections) drops it and makes it anew."""
+
+
 def _with_provenance(fields: tuple[Field, ...], cited: list[Field]) -> tuple[Field, ...]:
-    """``fields`` plus one ``provenance`` field holding each cited field's record. Idempotent: rebuilding a schema
-    from another's fields (``dataclasses.replace``, a flattened schema) finds the same field and keeps it."""
+    """``fields``, less any ``provenance`` field a schema made, plus one made from ``cited``: idempotent under any
+    rebuild (Architecture S1, delta D-S1)."""
+    authored = tuple(f for f in fields if not isinstance(f.convert, _Cited))
     records = {id(f.provenance) for f in cited}
     if len(records) != 1 or any(not f.required for f in cited):
         raise TypeError(f"cited fields must be required and share one record: {[f.name for f in cited]}")
-    entries = tuple(Field(f.name, Nested(f.provenance)) for f in cited if f.provenance is not None)
-    made = Field("provenance", Nested(Schema(entries)))
-    authored = tuple(f for f in fields if f != made)
     if any(f.name == "provenance" for f in authored):
         raise TypeError("provenance is the schema's own field when it cites a value")
-    return (*authored, made)
+    entries = tuple(Field(f.name, Nested(f.provenance)) for f in cited if f.provenance is not None)
+    return (*authored, Field("provenance", _Cited(Schema(entries))))
 
 
 Migration = Callable[[Mapping[str, object]], Mapping[str, object]]

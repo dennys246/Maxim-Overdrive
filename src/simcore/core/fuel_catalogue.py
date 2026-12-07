@@ -16,7 +16,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from simcore.core.checks import entity_key, finite_real, shown
+from simcore.core.checks import finite_real, shown
 from simcore.core.chemistry import (
     ID,
     NAME,
@@ -26,6 +26,7 @@ from simcore.core.chemistry import (
     checked,
     dangling,
     duplicate_ids,
+    names_once,
     sums_to_one,
 )
 from simcore.core.converters import Choice
@@ -36,8 +37,9 @@ from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Bad, Field, Format, MapOf, Nested, Real, Schema, Tagged, Whole, item_count
 
 # A recipe's skeleton density is held to the one its void and components give within a tolerance derived per recipe
-# (``bulk_tolerance``) from authored values carrying six significant figures, each within this of what its author meant.
-AUTHORED_RELATIVE_ERROR = 5e-7
+# (``bulk_tolerance``) from authored values carrying six significant figures: at worst a leading 1, so each is within
+# this, relative, of what its author meant.
+AUTHORED_RELATIVE_ERROR = 5e-6  # half a unit in the sixth figure of 1.00000 (delta Physics D1)
 MAX_VARIANTS = 8  # the joint check visits every corner of the variant box: 2**8 = 256 corners at most
 MAX_LENGTH_M = 1000.0  # a scene's extent bound (scene v1), so no recipe admits an object no world could hold
 
@@ -134,12 +136,19 @@ Ranges = Mapping[str, tuple[float, float]]
 
 @dataclass(frozen=True)
 class Variant:
-    """One closed variant key of a recipe: the loading it sets, its bounds and its default, in kg per m3 of bulk."""
+    """One closed variant key of a recipe: the loading it sets, its bounds and its default, in kg per m3 of bulk, with
+    min <= default <= max (a non-finite bound is refused by the recipe's field rule first)."""
 
     loading: str
     min_kg_m3: float
     max_kg_m3: float
     default_kg_m3: float
+
+    def __post_init__(self) -> None:
+        if not self.min_kg_m3 <= self.default_kg_m3 <= self.max_kg_m3:
+            bounds = f"{self.min_kg_m3!r}, {self.default_kg_m3!r}, {self.max_kg_m3!r}"
+            message = f"variant on {shown(self.loading)}: needs min <= default <= max, got {bounds}"
+            raise Refused(message, code=RefusalCode.VARIANT_BOUNDS, field="variants")
 
 
 @dataclass(frozen=True)
@@ -206,11 +215,7 @@ def _variants_hold(recipe: Recipe, what: str) -> None:
     """Each variant's min <= default <= max, one variant per loading, and the loading it sets written at its default,
     so the written value is a corner-checked one (Physics P1). A non-finite bound is the field's ``not_finite``."""
     targets: dict[str, str] = {}
-    for name, v in recipe.variant_specs.items():
-        if not v.min_kg_m3 <= v.default_kg_m3 <= v.max_kg_m3:
-            bounds = f"{v.min_kg_m3!r}, {v.default_kg_m3!r}, {v.max_kg_m3!r}"
-            message = f"{what} variant {shown(name)}: needs min <= default <= max, got {bounds}"
-            raise Refused(message, code=RefusalCode.VARIANT_BOUNDS, field="variants")
+    for name, v in recipe.variant_specs.items():  # each Variant holds its own min <= default <= max
         if v.loading in targets:
             message = f"{what}: variants {shown(targets[v.loading])} and {shown(name)} both set {shown(v.loading)}"
             raise Refused(message, code=RefusalCode.VARIANT_BOUNDS, field="variants")
@@ -242,25 +247,15 @@ class FuelCatalogue:
 
 
 def _names_once(cat: FuelCatalogue) -> None:
-    """No name in two namespaces (materials, components, species, recipes) under Maxim's name rule, and no recipe
-    name twice: a recipe named ``wood`` beside the material is refused (Wire N-S6)."""
-    owners: dict[str, str] = {}
+    """No name in two namespaces (materials, components, species, recipes) and none twice in one, under the one name
+    rule (``chemistry.names_once``): a recipe named ``wood`` beside the material is refused (Wire N-S6)."""
     spaces = (
         ("material", list(cat.materials.by_name)),
         ("component", list(cat.chemistry.components)),
         ("species", list(cat.chemistry.species)),
         ("recipe", [r.name for r in cat.recipes]),
     )
-    for space, names in spaces:
-        for name in names:
-            key = entity_key(name)
-            if key in owners and owners[key] == space:
-                message = f"two {space} names are one name: {shown(name)}"
-                raise Refused(message, code=RefusalCode.NAME_TAKEN, field="name")
-            if key in owners:
-                message = f"{shown(name)} is both a {owners[key]} and a {space}"
-                raise Refused(message, code=RefusalCode.NAME_IN_TWO_NAMESPACES, field="name")
-            owners[key] = space
+    names_once(spaces, "fuel catalogue")
 
 
 def _ids_once(cat: FuelCatalogue) -> None:
