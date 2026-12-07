@@ -17,8 +17,8 @@ Citations: "ruling R*n*" is the owner's (`reviews/slice2/rulings.md`, O117); "ph
 | Id | Decision | Who, when |
 |---|---|---|
 | O143 (S3-1) | Survival needs are a layer under the missions, never the objective on their own | owner, 2026-12-07 |
-| O144 (S3-2) | Starts when slice 2's verdict has merged and the entry re-check (§10) has passed | owner, 2026-12-07 (re-check); proposed |
-| O145 (S3-3) | Three needs: energy (hunger), water, warmth. Air is cut: in this scene a fire's heat harms before its gases can (review delta round); it waits for a scene with an air hazard that isn't a fire. Nutrients are cut: deficiency takes weeks | owner, 2026-12-07 (air); proposed |
+| O144 (S3-2) | Starts when slice 2's verdict has merged and the entry re-check (§10) has passed | owner, 2026-12-07 |
+| O145 (S3-3) | Three needs: energy (hunger), water, warmth. Air is cut: in this scene a fire's heat harms before its gases can (review delta round); it waits for a scene with an air hazard that isn't a fire. Nutrients are cut: deficiency takes weeks | owner, 2026-12-07 |
 | O146 (S3-4) | One clock, nothing scaled. Every store has its faithful size and every rate its faithful value. Needs bite across **fast-forwarded rests** (§3.6) | owner, 2026-12-07 |
 | O147 (S3-5) | A session is a **shift**: three drills, each followed by a rest, the body and the world carried through. Collapse ends the shift | owner, 2026-12-07 (as proposed) |
 | O148 (S3-6) | No NPC has needs; the roadmap's Phase 5 economy of needs gets its own closed scene first | owner, 2026-12-07 (as proposed) |
@@ -57,6 +57,11 @@ The predictions:
 Slice 1's free-play Overdrive fell from 13.1 s per minute (session 2) to 0.0–0.15 (sessions 3, 4).
 
 ## 3. What slice 3 adds
+
+**Needs are factored to be added (owner, 2026-12-07).** Each need is one store with its own data block, bands,
+sources, cue and log fields, registered by name; the step, the wire, the log and the metrics iterate the registry and
+name no need. Adding nutrients or air is a new store and its data, never an edit to another need. A test registers a
+test-only need from data and checks it reaches the wire, the log and replay.
 
 ### 3.1 Sources
 
@@ -151,7 +156,7 @@ surface. The entry re-check decides what comes from step 5b's body instead (§10
 ## 5. Tests the lane keeps
 
 Slice 2's, plus, as closed forms: water's books (outside water never changes `D`); the liver's draw and the gut's
-capped transfer; the skin and hand nodes; trip time monotonic in `D`. Also: each spike's tests import their own
+capped transfer; the skin and hand nodes; trip time monotonic in `D`. Also: the test-only need of §3; each spike's tests import their own
 package; a request delivered late is logged at the tick it applied and replays without the voice; a replay under two
 hash seeds agrees; a shift's log replays bit-identically.
 
@@ -185,5 +190,4 @@ When slice 2's verdict merges, and before any code, the session that starts slic
 1. rechecks this plan against slice 2's verdict and its folded plan, and states what changed;
 2. maps each store onto step 5b's body where it has merged and provides it, keeping the slice's own nodes only where
    it doesn't, each named in §3.8;
-3. resolves every finding `fold.md` defers to this re-check, or asks the owner to rule on it;
-4. asks the owner to rule on the decisions still awaiting the owner (O144's timing, O145's nutrients).
+3. resolves every finding `fold.md` defers to this re-check, or asks the owner to rule on it.
