@@ -33,7 +33,12 @@ wired into the gate by name: `pyproject.toml`'s `testpaths` and per-file ignores
 `tests/test_determinism.py::SPIKE_HOST` for host modules that read the clock, and `tests/test_isolation.py`'s
 `ALLOWED_SPAWNS` if it starts a process. A copied server joins `SPIKE_HOST`'s exempt modules, which is B47's
 trigger for the general scan, unless its tests never reach the wall clock: carry slice 1's
-`spikes/slice/tests/conftest.py::_no_real_pacing` guard into the copy, so B47 stays waiting.
+`spikes/slice/tests/conftest.py::_no_real_pacing` guard into the copy, so B47 stays waiting. A copy also takes its
+own names: package `slice2_server`, test helper `slice2_pacing`, test files `test_slice2_*.py` and log version
+`slice2-log-1`, with a test that each spike's tests import their own package. Copied under slice 1's names, test
+collection fails; with only the test files renamed, each conftest puts its own spike first on `sys.path`, and one
+spike's tests run the other's server code while the gate stays green (shown by experiment in #113's review, Wire
+integrity W1 and Determinism D7). A golden that then fails invites rebuilding slice 1's replay golden.
 
 - **Playtests on the Mac mini,** in your own clone with its own venv and a Godot import, as step 5's brief did. Never
   commit the mini's hostname or address. Keep every session log you cite outside the clone before deleting it
