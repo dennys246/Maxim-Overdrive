@@ -337,7 +337,7 @@ persist to about 1 g/m²s (D, Executor S1, ±30 s mass differences over 0.01 m²
 
 ### 5.1 Data files and loaders (6.0a)
 
-Built in 6.0a (owner, 2026-12-07). Loaders are in `adapters/loaders.py`; each format starts at `version: 0`.
+Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts at `version: 0`.
 
 | File | Format | Loader | Holds |
 |---|---|---|---|
