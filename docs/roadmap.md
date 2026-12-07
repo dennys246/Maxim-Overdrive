@@ -36,9 +36,9 @@ environment regions, imagination specs, and render snapshots (`docs/architecture
   embeddable agent contract.
 - Content identity (`docs/design/ip_and_licensing.md` §6: content-addressed spec ids, a provenance and licence
   record per placement), reviewed before 6c (O118, O137; `docs/design/reviews/content_identity/`). 6c's header gains
-  no slot. **The content store step,** a core step of its own before step 7, builds the store, references and
+  no slot. **The content store step,** a core step of its own after 5b's code and before step 7, builds the store, references and
   provenance as checkpointed, digested state; step 7 sends the ids, step 9 saves them, and the step that builds spec
-  v1's `Format` adds its version to the header (`docs/plans/checklists.md`, "Content identity"). The third planning
+  v1's `Format` (6.0b) adds its version to the header (`docs/plans/checklists.md`, "Content identity"). The third planning
   session schedules the content store step.
 - Fires that go out when their fuel is gone, so a burnt-out crate's fire stops instead of heating air to millions of
   degrees (`docs/known_gaps.md`; the red gate is

@@ -410,7 +410,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 
 ### 6.2 The log record (D-B3, D-S7, D-S8, D-S9)
 
-- **The log holds every input** to the `Simulation`, not only actor intents: every kind in §6.1, including refused
+- **The log holds every input** to the `Simulation`: every kind in §6.1, including refused
   intents (a refusal at apply depends on world state), controls (a `latency_policy` change included) and host
   commands. `advance` takes ticks, never wall-derived seconds.
 <!-- contract: intent_record.fields: schema_version kind actor_id seq observed_tick issued_tick apply_tick apply_us params target invocation | not: invocation_id PhysicalEventId -->
@@ -428,7 +428,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
     exists any non-null value that isn't a pid.
 - **The record's `seq`** is the client message's (`tile_and_client.md` §3.3).
 - **Derived, never input:** receipts, refusal reasons, destroyed volume, `ModulatorResult`s, spec ids, provenance
-  (`ip_and_licensing.md` §6). Replay recomputes and digest-checks them.
+  (within a segment, `ip_and_licensing.md` §6). Replay recomputes and digest-checks them.
 - **What is logged, kind by kind (foundations TB2-S2, DR-S8):**
   - **an NPC's thought is never a log input:** prompts, raw LLM text and tool-call text stay out; what a thought
     contributes is the intents and speech it produced, and those are logged;

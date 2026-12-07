@@ -111,10 +111,57 @@ it); and rewrote 6c's brief, the checklist section and the roadmap bullet.
   2fa8a2f61, not run). Before it becomes a Phase 3 item, run it and search Maxim's plans and `DECISIONS.md`.
   Trigger: the agent line, before an NPC imagines.
 - T8 (the IP gate keys on the name too): `generation_harness.md` §5.2 already keys verdicts on the `SpecId` and the
-  name. T10 (an id lets a guest confirm exact geometry): accepted, recorded here.
+  name (its §5.5; round 1's README said §5.2). T10 (an id lets a guest confirm exact geometry): accepted, recorded here.
 
 **Word budgets after the fold:** `ip_and_licensing.md` 1,526 (main 1,580), `boundaries.md` 10,750 (main 10,750).
 
-## Delta round
+## Delta round (on d34b0e1..92c2a0e)
 
-Filled after it runs.
+Six reports, verbatim beside this file (`delta_*.md`). **No new BLOCKER,** so nothing went to the owner. The
+brief's exit test passed at 92c2a0e (Executor delta).
+
+**Round-1 statuses, as each reviewer set them from the tree at 92c2a0e (O25):**
+- Executor: E1, E4–E11 fixed; E2 and E3 open (narrowed; ED-E2, ED1).
+- Architecture: A1, A3, A5–A13 fixed; A2 open (narrowed: the digest's owner unnamed); A4 deferred (the third
+  planning session's sweep, or the next edit of either file).
+- Bio-faithful: BF1–BF3 fixed; BF4 deferred (`phase1/agents`); BF5 deferred (the agent line, before an NPC
+  imagines; holds only with BD4 folded); BF6 rejected (item 2's heading says which provenance).
+- Trust boundary: T1–T5, T7, T11 fixed; T6 fixed (reader), deferred (registry marker, the content store step); T9
+  deferred (spec v1's step); T8, T10 rejected (the author's NIT calls, reasons accepted).
+- Wire integrity: W1, W3–W5, W7, W8, W10 fixed; W2 deferred (spec v1's step: migrate or refuse a v0 log's
+  `imagine` records); W6 deferred in part (the content store step: member order, the `NameRegion` field); W9
+  deferred (the sweep); W11 deferred (S1).
+- Determinism: D2–D9 fixed; D1 deferred (the content store step amends `sim_core.md` §9).
+
+**Correction:** round 1's fold table said §6 names `sim_core.md` §9 as the digest's owner. It didn't (Architecture
+delta); the delta fold below adds it.
+
+**The delta fold** (after the last round, so every status here is the author's, per the stop rule):
+
+| Finding | What the fold did | Status (author's) |
+|---|---|---|
+| ED1, DD1, WD1, TD1 (the micrometre rule's order and ties) | item 1 links `subcell_solids.md` §2.1's quantum, once per value in the spec's own frame, then integer translation; the claim narrowed to a band near half a micrometre; checklist tests sit away from ties | fixed |
+| ED-E2 (spec v1 is 6.0b's, not S1's) | item 1, the checklist and the roadmap name 6.0b (`fire_solid.md` §5.2) | fixed |
+| ED2 (restore identity rests on 6c's ruling) | item 4, 6c's brief and its test: a differing restored state fails the segment's first tick digest at the latest | fixed |
+| ED3, DD2, WD2, TD3, AD1 (`body_key` has no source; step order) | item 2: fixed when 5b creates the body and carried on `join`; the store step after 5b's code (item 4, roadmap, checklist) | fixed |
+| A2, DD3, WD5 (the digest's owner) | item 4 links `sim_core.md` §9 | fixed |
+| WD3 (the row's form) | item 4: the row in item 1's quantized, nameless form; the region keeps its own name | fixed |
+| TD2 (derived unscoped; a loaded record proven?) | `boundaries.md` §6.2 says "within a segment"; item 2: a loaded record is its save's claim; §4's table says "within a world" | fixed |
+| BD1 (receipts and outcomes) | item 6 names them | fixed |
+| BD2, AD2 (lesson 60 overstated; "host metadata") | lesson 60 rewritten: an NPC bound to the entity, pymaxim 1.3.5 cited (`maxim/tools/discovery.py`, read), no shipped caller yet, core state | fixed |
+| BD4 (BF5 lives only here) | a bullet in the checklist's agent-line section, with BF4 | fixed |
+| TD4, TD5, AD3 (save references; `licensed`; a gone body) | step 9's checklist: references and orphans, rows through the spec reader, `licensed` refused, no live body needed; item 2: v0 refuses `licensed` | fixed |
+| DD4 (a scene region's form) | item 1: a one-part spec | fixed |
+| W6's step 9 pointer | the checklist's "Step 9" points to "Content identity" | fixed |
+
+**Left, with triggers:**
+- BD3 (the name channel is wider than O14's gates: host or NPC names, perceived without seeing): the SEM 5a half.
+- ED4 (saved parent spec ids would be stored `SpecId`s; empty in v0): the first intent that derives one spec from
+  another.
+- WD4 (6c's test passes by construction if the segment slot is reserved): 6c, now that its test is the first tick
+  digest's.
+- §6.3's tier-1 replay inputs ("scene, header, log") don't name the checkpoint a restored segment starts from
+  (Determinism delta, D3's remainder): 6c's owner question.
+- A rod's axis under the quantum: 6.0b (checklist).
+
+**Word budgets after the delta fold:** `ip_and_licensing.md` 1,571 (main 1,580), `boundaries.md` 10,749 (main 10,750).

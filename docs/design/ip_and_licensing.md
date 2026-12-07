@@ -27,8 +27,8 @@ pass from 2026-11-17 and the owner's agreement with its direction; the IP gate i
 
 ## 3. The gate
 
-It runs on the spec, before `imagination.judge`, where all imagined content already passes. A rendered-output gate (logo and
-character detection) is added only when the game generates images.
+It runs on the spec, before `imagination.judge`, where all imagined content already passes. A rendered-output gate (logo
+and character detection) is added only when the game generates images.
 
 1. **A lexicon pass** over name and description, with normalised and fuzzy matching. Sources: Wikidata (CC0)
    fictional characters, franchises and objects with their aliases (P1080, P1441, P8345), plus a curated list of
@@ -60,7 +60,7 @@ What does protect creators:
 
 | Mechanism | What it protects | Cost |
 |---|---|---|
-| Content-addressed spec ids plus provenance | Attribution; proving who made what first; spotting re-uploads by hash and by similarity | Low, and it starts now (section 6) |
+| Content-addressed spec ids plus provenance | Attribution; who made what first within a world; spotting re-uploads by hash and by similarity | Low, and it starts now (section 6) |
 | **Signatures, not encryption** | A creator signs their spec; the store signs licence grants. The server refuses a licensed spec without a valid grant. A forged or stripped spec fails loudly. | Low to medium |
 | Licences plus takedown | The legal remedy, which is what actually deters commercial copying | The marketplace's operational cost (section 5) |
 | Store-hosted behaviour | If creators ever supply *code* (scripted behaviour), not just specs, it runs on a studio-run service and never reaches the player | High: a hosted service plus sandboxing untrusted code. Avoid unless it is the product. |
@@ -75,36 +75,39 @@ Moved to `docs/design/ip_marketplace.md` §3, unchanged.
 
 ## 6. Content identity (the contract)
 
-This section owns `SpecId`, the spec store and provenance. Links: the log, `boundaries.md` §6.2–§6.3; the messages,
-`client_rendering.md` §4.1; the spec format, `subcell_solids.md` §11.2; the tests, `checklists.md`, "Content identity".
+This section owns `SpecId`, the spec store and provenance. Links: the log, `boundaries.md` §6.2–§6.3; the
+messages, `client_rendering.md` §4.1; the spec format, `subcell_solids.md` §11.2; the tests, `checklists.md`,
+"Content identity".
 
 1. **`SpecId`, by content alone:** `v<N>:` plus a `sha256/c14n-1` digest of the spec in format version N, the current
-   one, an older spec migrated first; until v1 (S1), N is 0, the unversioned form. Its content is every key the spec
-   reader accepts, parts included, except the spec's and each part's `name`. Lengths and positions are whole
-   micrometres (nearest, ties to even), translated so the parts' joint lower corner is the origin, so placement,
-   float noise and the split between `origin_m` and the parts never change an id. A scene region is its one named
-   primitive in that form. Same id means the same content to the micrometre; similarity is section 4's check.
-   Ids are computed, never stored by a world file; comparing ids of two versions is refused.
+   one, an older spec migrated first; until spec v1 (6.0b, `fire_solid.md` §5.2), N is 0, the unversioned form. Its
+   content is every key the spec reader accepts, parts included, except the spec's and each part's `name`, with every
+   coordinate and radius quantized once in the spec's own frame (`subcell_solids.md` §2.1), then translated in integers
+   so the parts' joint lower corner is the origin. Placement never changes an id; a value within float noise of a half
+   micrometre can. A scene region is a one-part spec of its named primitive. Ids are computed, never stored by a world
+   file; comparing ids of two versions is refused.
 2. **Provenance and licence: a record per placement, not part of the id.** Origin (`authored`, `imagined`, later
-   `licensed`), creator (the acting body's `body_key`, `tile_and_client.md` §2.1, resolved at apply; none for
-   authored), tick (`apply_tick`, 0 at construction), parent spec ids (empty in v0), licence
-   (`first-party/all-rights-reserved`, the one value; a reader refuses others). Two placements of one object: one
-   `SpecId`, two records. Priority is the earlier by `boundaries.md` §6.2's ordering key, within one world (section
-   7). Offline-generated props gain an origin before the first ships (`generation_harness.md` U11).
+   `licensed`, which v0 refuses), creator (the acting body's `body_key`, fixed when step 5b creates the body and carried
+   on its `join` record; none for authored), tick (`apply_tick`, 0 at construction), parent spec ids (empty in v0),
+   licence (`first-party/all-rights-reserved`, the one value; a reader refuses others). Two placements of one object:
+   one `SpecId`, two records. Priority is the earlier by `boundaries.md` §6.2's ordering key, within one world (section
+   7). A loaded record is its save's claim, checked for form, not proven. Offline-generated props gain an origin before
+   the first ships (`generation_harness.md` U11).
 3. **The spec reader refuses unknown keys** (built: `imagination.SPEC_KEYS`). A change to the hashed keys at any level,
    a shared primitive key from a scene format change included, is a spec format bump.
-4. **Region identity, the store and the log.** The world keeps each placed spec once (store rows) and each region a
-   reference to its row, plus the provenance records. Each is set by Topology in the batch that names the region and
-   rolls back with it; damage and material edits never change it. Declared writers: Topology, construction, the
-   loader; checkpointed, saved, never perceivable. They join the tick digest under a new scheme name, so older logs
-   are refused by name; a reader checks counts (at most one row per region) before allocating. Within a log segment
-   all of it follows from the scene and the records (derived, `boundaries.md` §6.2); at a restore it is checkpoint
-   state, covered by whatever identifies that state. Built by its own core step before step 7, which sends the ids.
-5. **Material ids are not a creator namespace.** `core.yaml`'s ids are permanent `uint8` values; third-party
-   materials would get string ids mapped to per-world indices at load, recorded in the save.
-6. **Never a percept.** No SEM row, entity field, sensor or `Observation` carries a `SpecId` or provenance
-   (`sem_stimuli.md` §7.4). A region's name is perceived, and its creator chose it: that channel is text, under
-   `npcs_and_sem.md` O14's gates.
+4. **Region identity, the store and the log.** The world keeps each placed spec once, as a row in item 1's quantized,
+   nameless form, and each region a reference to its row with its own name, plus the provenance records. Each is set by
+   Topology in the batch that names the region and rolls back with it; damage and material edits never change it.
+   Declared writers: Topology, construction, the loader; checkpointed, saved, never perceivable. They join the tick
+   digest (`sim_core.md` §9 owns its members) under a new scheme name, so older logs are refused by name; a reader
+   checks counts and references before allocating. Within a log segment all of it follows from the scene and the records
+   (derived, `boundaries.md` §6.2); at a restore it is checkpoint state, and a differing one fails the segment's first
+   tick digest at the latest. Built by its own core step after 5b's code and before step 7, which sends the ids.
+5. **Material ids are not a creator namespace.** `core.yaml`'s ids are permanent `uint8` values; third-party materials
+   would get string ids mapped to per-world indices at load, recorded in the save.
+6. **Never a percept.** No SEM row, entity field, sensor, receipt, outcome or `Observation` carries a `SpecId` or
+   provenance (`sem_stimuli.md` §7.4). A region's name is perceived, and its creator chose it: that channel is text,
+   under `npcs_and_sem.md` O14's gates.
 
 ## 7. Open questions
 

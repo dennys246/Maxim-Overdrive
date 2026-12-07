@@ -33,8 +33,8 @@ Record the ruling as one of your ids and write it into §6.3 in place.
    and cadence (a log recorded under the reversed tuple is refused: checklist §5), the digest scheme, each material
    data file from 6.0a by logical name, version and digest plus one digest over the sorted recipe set, and
    `sem_stimuli.md` §5's slots. The content-identity review adds no slot and no `imagine` field (O137,
-   `ip_and_licensing.md` §6 item 4): spec ids and provenance are derived within a segment, and whatever your ruling
-   uses to identify a restored state must cover every checkpoint member, so the store joins it later unchanged.
+   `ip_and_licensing.md` §6 item 4): spec ids and provenance are derived within a segment, and a restored state that
+   differs fails the segment's first tick digest at the latest, so the later store needs no slot.
 4. **Identities** (checklist, "Deferred from PR 1's review"): `(actor_id, seq)` unique across ticks, a receipt id on
    each outcome, and a validated `TickBatch` built by the log reader.
 5. **The writer and replay reader in `simcore/host`** (`sim_core.md` §2: `Simulation` writes no log). The host logs
