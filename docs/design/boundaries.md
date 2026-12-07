@@ -427,8 +427,8 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
     G17 stage builds `PhysicalEventId`; until then any non-null value is refused with a typed code, and once the type
     exists any non-null value that isn't a pid.
 - **The record's `seq`** is the client message's (`tile_and_client.md` §3.3).
-- **Derived, never input:** receipts, refusal reasons, destroyed volume, `ModulatorResult`s. Replay recomputes them
-  and checks them against a per-tick digest.
+- **Derived, never input:** receipts, refusal reasons, destroyed volume, `ModulatorResult`s, spec ids and
+  provenance (`ip_and_licensing.md` §6). Replay recomputes them and checks them against a per-tick digest.
 - **What is logged, kind by kind (foundations TB2-S2, DR-S8):**
   - **an NPC's thought is never a log input:** prompts, raw LLM text and tool-call text stay out; what a thought
     contributes is the intents and speech it produced, and those are logged;
@@ -464,15 +464,15 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   stay out.
 - **Each material data file** (`fire_solid.md` §5.1) by logical name (no path), its version and its digest, plus
   one digest over the sorted recipe set (Wire S7).
-- **Every version:** vocabulary, scene format, action limits (`actions.yaml`), protocol, registry, materials
-  (world_model F16).
-- **The log's root id and the segment number** (each restore opens a segment), recorded so replay reproduces
-  `session_id` (O43, O45; `npcs_and_sem.md` §6.6).
+- **Every version:** vocabulary, scene format, spec format, action limits (`actions.yaml`), protocol, registry,
+  materials (world_model F16).
+- **The log's root id and the segment number** (each restore opens a segment, naming the restored state's digest),
+  so replay reproduces `session_id` (O43, O45; `npcs_and_sem.md` §6.6).
 - **The SEM stimulus slots** (`sem_stimuli.md` §5): `STIMULUS_SCHEMA_VERSION`, the `BoundFrame` and receipt
   versions, rows by sorted name with unit, site set and version, each law's version, the lanes, id maps, truth
   constants (K tolerance and its Ω error, the event byte budget, the largest cognition divisor, the maximum emitter
   count, refresh and clustering parameters, cutoff floors). Bodies and bindings ride `join` records.
-- **The rig** (while it still feeds anything until the truth constants absorb it), the **engine SHA** and the
+- **The rig** (until the truth constants absorb it), the **engine SHA** and the
   `derivation_version` (world_model F15) (foundations Wire S8).
 - **One digest form:** SHA-256 over a canonical serialisation of the loaded, typed value (sorted keys, fixed number
   format), so a YAML comment change doesn't refuse a replay. It is stored versioned, as `sha256/c14n-1:<hex>`, so a
@@ -484,8 +484,8 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   BLAS thread count, the worker's `PYTHONHASHSEED` (pinned per run, `npcs_and_sem.md` §6.6), and a dirty flag
   (world_model F16, DLP S-7).
 - **A content mismatch is refused, loudly.** An environment mismatch downgrades the replay to an outcome-class check,
-  and says so, like the rig rule.
-- **Goldens are regenerated only** on a recorded content or environment change, in a commit that says which; never to
+  saying so.
+- **Goldens are regenerated only** on a recorded content or environment change, named in the commit; never to
   make a red test green.
 - **A rerun manifest beside the header (foundations DR-S7, Wire S8),** with the same refuse-on-mismatch rule
   (except the items `inference_placement.md` §4.3 records, reports and never refuses), for

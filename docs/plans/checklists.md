@@ -512,6 +512,32 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 - No zero-valued `energy` or `dose` columns: they arrive in Phase 4 with defaults.
 - No agent state: the `EventSequencer`'s high-water seq in each agent home is save v1, Phase 4 (O43).
 
+## Content identity (`../design/ip_and_licensing.md` §6; the content-identity review)
+
+Each item is a test to write in the step named.
+
+- **6c:** the header names the spec format's version, and a log recorded under another is refused as a content
+  mismatch; a restored segment names the restored state's digest, and replaying it from another state is refused;
+  an `imagine` record carrying a spec id or a provenance field is refused as an unknown field.
+- **Step 7, `SpecId`:** two specs that differ only in the spec's or a part's `name` share an id, and a change to
+  any other accepted key changes it; one object at two origins has one id; `1` and `1.0` in a raw payload give one
+  id (the typed form is hashed); the hashed key set is derived from `SPEC_KEYS`, so a key added to one and not the
+  other fails a test.
+- **Step 7, the store:** a region keeps its id after a strike carves it and after it is destroyed; two placements of
+  one object are one store entry and two provenance records; the store never holds more entries than regions; a
+  planted change to a region's `SpecId` changes the tick digest. The new digested tables are a digest break
+  recorded under `sim_core.md` §12, named in the commit that regenerates the goldens.
+- **Step 7, provenance:** an imagined placement's record is (`imagined`, its `actor_id`, its `apply_tick`, no
+  parents, `first-party/all-rights-reserved`), an authored one's (`authored`, no actor, 0, no parents, the same
+  licence); any other licence value is refused.
+- **Step 7, the wire:** `welcome`'s region map and each `regions` entry carry the region's spec id, with goldens.
+- **Step 9:** the save holds the store and the provenance records; loading recomputes every `SpecId` and refuses a
+  mismatch.
+- **The step that builds spec v1** (`subcell_solids.md` §11.2): a v0 spec's id is its migrated v1 form's, and no id
+  from v0 is compared with one from v1.
+- **The SEM 5a half:** no SEM row, entity field or bound frame carries a spec id or a provenance field, by a scan
+  like the fuel view's leak test; `sem_stimuli.md` §9's never-perceivable list names them.
+
 ## The agent line's PR (after steps 5 and 7)
 
 - Decide frame retention per agent before agents land: a frame pins a full grid (~100 MB at 5e6 cells); owner,
