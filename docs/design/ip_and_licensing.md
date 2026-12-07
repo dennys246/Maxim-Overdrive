@@ -75,40 +75,36 @@ Moved to `docs/design/ip_marketplace.md` §3, unchanged.
 
 ## 6. Content identity (the contract)
 
-This section owns `SpecId` and the provenance record; the log is `boundaries.md` §6.2–§6.3's, the messages
-`client_rendering.md` §4.1's, the spec format `subcell_solids.md` §11.2's. Tests: `checklists.md`, "Content identity".
+This section owns `SpecId`, the spec store and provenance. Links: the log, `boundaries.md` §6.2–§6.3; the messages,
+`client_rendering.md` §4.1; the spec format, `subcell_solids.md` §11.2; the tests, `checklists.md`, "Content identity".
 
-1. **`SpecId`, by content alone.** A `sha256/c14n-1` digest (`simcore/core/digest.py`) of a spec's typed form after
-   stage 1, migrated to the spec format's current version first, so `version` is hashed. Its content is every key
-   the spec reader accepts except the spec's `name` and each part's own `name`: two objects that differ only in
-   names share an id, so a re-upload is spotted by hash (section 4). Parts are hashed as authored: an imagined
-   object's relative to its `origin_m` (placement, not content), a scene region's named primitives in world
-   coordinates, so identical scene objects in two places have two ids. One id means the same authored content,
-   not the same shape; similarity is section 4's check.
-2. **Derived, never input.** No file, message or record carries a `SpecId` that a reader trusts: a stored id is
-   recomputed on load and a mismatch refused. A spec format bump re-derives every id without a migration; ids
-   from different spec versions are never compared (`generation_harness.md` §8).
-3. **The spec store.** The world keeps `SpecId` → content (names left out) and gives each region the `SpecId` of
-   the spec that named it, set once, when construction or `imagination.judge` names it: damage never changes it,
-   and a destroyed region's entry stays. It is world state, saved, checkpointed and digested per tick as registry
-   tables (`sim_core.md` §6), one entry per region at most. **Step 7 builds it,** for `welcome`'s region map.
-4. **Provenance and licence: a separate record per placement, not part of the id.** Origin (`authored`,
-   `imagined`, later `licensed`), creator actor (none for authored), tick (the record's `apply_tick`, or 0 at
-   construction), parent spec ids (always empty in v0: no intent derives one spec from another), and a licence
-   reference: `first-party/all-rights-reserved`, the one value, which the reader refuses any other. Two
-   placements of one object are one `SpecId` and two records. In v0 every field follows from the scene or the
-   `imagine` record, so the log carries none; a field that stops being derivable (a parent, another licence) joins
-   its record, versioned, with its first producer. Step 7 builds it with the store. Actor ids are a world's own,
-   so priority holds within one world (section 7).
-5. **The log** carries neither in the `imagine` record. Its header holds no store or provenance digest: at
-   construction the scene's digest covers both, and a restored segment starts from the restored state's digest,
-   which covers them as digested tables. It names the spec format's version (`boundaries.md` §6.3).
-6. **The spec reader refuses unknown keys** (built: `imagination.SPEC_KEYS`, `boundaries.md` §5.4). A key added
-   to the accepted set joins the hashed content in the same change, with a spec format bump.
-7. **Never a percept.** A `SpecId` and a provenance record are host metadata. No SEM row, entity field or sensor
-   carries them: an NPC learns who made something only by perceiving the act (`boundaries.md` §4.4).
-8. **Material ids are not a creator namespace.** `core.yaml`'s ids are permanent `uint8` values; third-party
+1. **`SpecId`, by content alone:** `v<N>:` plus a `sha256/c14n-1` digest of the spec in format version N, the current
+   one, an older spec migrated first; until v1 (S1), N is 0, the unversioned form. Its content is every key the spec
+   reader accepts, parts included, except the spec's and each part's `name`. Lengths and positions are whole
+   micrometres (nearest, ties to even), translated so the parts' joint lower corner is the origin, so placement,
+   float noise and the split between `origin_m` and the parts never change an id. A scene region is its one named
+   primitive in that form. Same id means the same content to the micrometre; similarity is section 4's check.
+   Ids are computed, never stored by a world file; comparing ids of two versions is refused.
+2. **Provenance and licence: a record per placement, not part of the id.** Origin (`authored`, `imagined`, later
+   `licensed`), creator (the acting body's `body_key`, `tile_and_client.md` §2.1, resolved at apply; none for
+   authored), tick (`apply_tick`, 0 at construction), parent spec ids (empty in v0), licence
+   (`first-party/all-rights-reserved`, the one value; a reader refuses others). Two placements of one object: one
+   `SpecId`, two records. Priority is the earlier by `boundaries.md` §6.2's ordering key, within one world (section
+   7). Offline-generated props gain an origin before the first ships (`generation_harness.md` U11).
+3. **The spec reader refuses unknown keys** (built: `imagination.SPEC_KEYS`). A change to the hashed keys at any level,
+   a shared primitive key from a scene format change included, is a spec format bump.
+4. **Region identity, the store and the log.** The world keeps each placed spec once (store rows) and each region a
+   reference to its row, plus the provenance records. Each is set by Topology in the batch that names the region and
+   rolls back with it; damage and material edits never change it. Declared writers: Topology, construction, the
+   loader; checkpointed, saved, never perceivable. They join the tick digest under a new scheme name, so older logs
+   are refused by name; a reader checks counts (at most one row per region) before allocating. Within a log segment
+   all of it follows from the scene and the records (derived, `boundaries.md` §6.2); at a restore it is checkpoint
+   state, covered by whatever identifies that state. Built by its own core step before step 7, which sends the ids.
+5. **Material ids are not a creator namespace.** `core.yaml`'s ids are permanent `uint8` values; third-party
    materials would get string ids mapped to per-world indices at load, recorded in the save.
+6. **Never a percept.** No SEM row, entity field, sensor or `Observation` carries a `SpecId` or provenance
+   (`sem_stimuli.md` §7.4). A region's name is perceived, and its creator chose it: that channel is text, under
+   `npcs_and_sem.md` O14's gates.
 
 ## 7. Open questions
 

@@ -380,6 +380,9 @@ grids, and its refusal held by a cross-grid test.
 
 ## Step 7, `phase1/protocol`
 
+Content identity's wire half, the spec ids in `welcome` and `regions`, is this step's; its tests are in "Content
+identity", below, after the content store step.
+
 Landed on `phase1/protocol`: the frame grammar and its extension rule, the six goldens and the decode and stage-1
 rejection fixtures (both decoders read one manifest), the JSON pins (below 2⁵³, O59; integers only, O62), the
 catalogue and its hash checked on every frame, `welcome`'s `build` and the version `error`, the handshake (Origin
@@ -512,31 +515,35 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 - No zero-valued `energy` or `dose` columns: they arrive in Phase 4 with defaults.
 - No agent state: the `EventSequencer`'s high-water seq in each agent home is save v1, Phase 4 (O43).
 
-## Content identity (`../design/ip_and_licensing.md` §6; the content-identity review)
+## Content identity (`../design/ip_and_licensing.md` §6; the content-identity review, O137)
 
 Each item is a test to write in the step named.
 
-- **6c:** the header names the spec format's version, and a log recorded under another is refused as a content
-  mismatch; a restored segment names the restored state's digest, and replaying it from another state is refused;
-  an `imagine` record carrying a spec id or a provenance field is refused as an unknown field.
-- **Step 7, `SpecId`:** two specs that differ only in the spec's or a part's `name` share an id, and a change to
-  any other accepted key changes it; one object at two origins has one id; `1` and `1.0` in a raw payload give one
-  id (the typed form is hashed); the hashed key set is derived from `SPEC_KEYS`, so a key added to one and not the
-  other fails a test.
-- **Step 7, the store:** a region keeps its id after a strike carves it and after it is destroyed; two placements of
-  one object are one store entry and two provenance records; the store never holds more entries than regions; a
-  planted change to a region's `SpecId` changes the tick digest. The new digested tables are a digest break
-  recorded under `sim_core.md` §12, named in the commit that regenerates the goldens.
-- **Step 7, provenance:** an imagined placement's record is (`imagined`, its `actor_id`, its `apply_tick`, no
-  parents, `first-party/all-rights-reserved`), an authored one's (`authored`, no actor, 0, no parents, the same
-  licence); any other licence value is refused.
-- **Step 7, the wire:** `welcome`'s region map and each `regions` entry carry the region's spec id, with goldens.
-- **Step 9:** the save holds the store and the provenance records; loading recomputes every `SpecId` and refuses a
-  mismatch.
-- **The step that builds spec v1** (`subcell_solids.md` §11.2): a v0 spec's id is its migrated v1 form's, and no id
-  from v0 is compared with one from v1.
-- **The SEM 5a half:** no SEM row, entity field or bound frame carries a spec id or a provenance field, by a scan
-  like the fuel view's leak test; `sem_stimuli.md` §9's never-perceivable list names them.
+- **6c:** an `imagine` record carrying a spec id or a provenance field is refused as an unknown field; a planted
+  change to any checkpoint member changes whatever the header uses to identify a restored state.
+- **The content store step** (its own core step before step 7, O137):
+  - `SpecId`: two specs that differ only in the spec's or a part's `name` share an id; moving the split between
+    `origin_m` and the parts, a 1-ulp change and two identical scene objects at two places each keep one id; a 1 µm
+    change makes a new id; a tie at half a micrometre rounds to even; the hashed key set at every level, parts
+    included, is derived from the readers' accepted keys, so a key added to a part schema alone fails a test;
+    comparing a `v0:` id with a `v1:` id is refused.
+  - The store: the reference is set in the naming batch and a rolled-back tick leaves no row or record; a region keeps
+    its reference after a strike, a destroy and an admin material edit; two placements of one object are one row and
+    two records; the store, references and records are `Checkpoint` members, restored equal; the tick digest's new
+    scheme name refuses a log recorded under the old one; a leak scan finds no spec id or provenance field on any
+    SEM row, entity, sensor or `Observation` member, and planting one turns it red; the registry flags them not
+    perceivable.
+  - Provenance: an imagined placement's record is (`imagined`, the acting body's `body_key`, its `apply_tick`, no
+    parents, `first-party/all-rights-reserved`), an authored one's (`authored`, none, 0, no parents, the same
+    licence); of two placements in one tick, priority goes to the earlier by the ordering key.
+- **Step 7:** `welcome`'s region map and each `regions` entry carry the computed spec id, with goldens.
+- **Step 9:** the save holds rows, references and records, never a `SpecId`; its reader checks row, part and parent
+  counts before allocating (rows at most the region count) and refuses an unknown origin or licence value; a saved
+  provenance record's `body_key` resolves to a body in the save.
+- **The step that builds spec v1's `Format`** (`subcell_solids.md` §11.2): the log header names the spec format's
+  version, with an `intent_log` version bump that reads an absent value as v0; a v0 spec's id is its migrated v1
+  form's, written `v1:`; an absent `role` and its explicit default give one id.
+- **The first shipped offline-generated prop** (`generation_harness.md` H4): §6 item 2 gains its origin value first.
 
 ## The agent line's PR (after steps 5 and 7)
 
