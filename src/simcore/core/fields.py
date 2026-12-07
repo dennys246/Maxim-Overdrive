@@ -7,7 +7,9 @@ a declared writer holding its token (`simcore.core.writers`). Each input names i
 Every reader takes its fields from here (§6): the cell store makes one array per cell field, a published frame carries
 each, the snapshot draws each field's channels (`simcore.protocol.encoding`, which owns the channels' names, O119) and
 the per-tick digest hashes each digested one (`simcore.core.tick_digest`), so a field added here appears in all four.
-The body and keyed fuel tables (5b, 6.0a) and the save's column (step 9) join as their steps land.
+The keyed fuel tables (fire_solid §1.1) are declared reserved since 6.0a, as world_model §7 reserves its channels:
+named, typed and owned here, with no storage and no writer until 6.0b builds `FuelStore`. The body tables (5b) and the
+save's column (step 9) join as their steps land.
 """
 
 from __future__ import annotations
@@ -35,7 +37,8 @@ APPENDERS = (APPLIER, SIMULATION)
 class FieldSpec:
     """One field: its storage, what it means, and who writes it, in order (laws, then Topology, construction and the
     save's loader). ``default`` fills a cell field an older save lacks, and is a new grid's value (temperature's is the
-    scene's ambient, which construction sets)."""
+    scene's ambient, which construction sets). A ``reserved`` field is declared before its store exists: no reader
+    allocates, publishes or digests it, and its writers arrive with the step that builds it."""
 
     name: str
     dtype: str
@@ -45,6 +48,7 @@ class FieldSpec:
     digested: bool
     writers: tuple[str, ...]
     default: float = 0.0
+    reserved: bool = False
 
 
 @dataclass(frozen=True)
@@ -74,6 +78,17 @@ FIELDS = (
     # sim_core.md §7: each cell's one owner, 0 for none. Topology paints and names, so it is its only runtime writer.
     FieldSpec("region_id", "uint16", "region id", "cells", True, True, (TOPOLOGY, *_BUILT)),
     FieldSpec("regions", "region table", "-", "table", True, True, (TOPOLOGY, *_BUILT)),
+    # fire_solid §1.1's keyed tables, reserved (6.0a): `contact` is derived (F15), so neither saved nor digested
+    *(
+        FieldSpec(name, f"table keyed by {key}", "-", "fuel table", saved, saved, (), reserved=True)
+        for name, key, saved in (
+            ("fuel_objects", "object_id u32", True),
+            ("fuel_segments", "(object_id, seg)", True),
+            ("fuel_nodes", "(object_id, seg, part, node)", True),
+            ("fuel_contact", "(cell, object_id, seg)", False),
+            ("fuel_pending", "object_id u32", True),
+        )
+    ),
 )
 
 
@@ -112,7 +127,7 @@ def render() -> str:
         default = f"{f.default:g}" if f.container == "cells" else "-"
         lines.append(
             f"| `{f.name}` | {f.dtype} | {f.units} | {f.container} | {'yes' if f.saved else 'no'} | "
-            f"{'yes' if f.digested else 'no'} | {default} | {', '.join(f.writers)} |"
+            f"{'yes' if f.digested else 'no'} | {default} | {', '.join(f.writers) or 'reserved'} |"
         )
     lines += ["", "| Input | appended by | resolved by |", "|---|---|---|"]
     lines += [f"| `{i.name}` | {i.appender} | {i.resolver} |" for i in INPUTS]

@@ -139,7 +139,7 @@ _NAMES_CORE = frozenset({
     "collections.abc.Iterable",
     "collections.abc.Iterator", "collections.abc.Mapping", "collections.abc.Sequence", "contextlib.contextmanager",
     "dataclasses.asdict", "dataclasses.dataclass", "dataclasses.field", "enum.StrEnum", "functools.cached_property",
-    "functools.partial", "hashlib.sha256", "math.ceil",
+    "functools.partial", "hashlib.sha256", "math.ceil", "math.fsum", "math.nextafter",
     "math.inf", "math.isfinite", "math.log", "math.nan", "math.pi", "math.prod", "math.sqrt", "numbers.Integral",
     "numbers.Real", "numpy.arange", "numpy.argmin", "numpy.argwhere", "numpy.asarray",
     "numpy.ascontiguousarray", "struct.pack",
@@ -155,6 +155,7 @@ _NAMES_CORE = frozenset({
 # the file gate: paths, and strict YAML through a SafeLoader subclass
 _NAMES_LOADERS = frozenset({
     "__future__.annotations", "collections.Counter", "collections.abc.Sequence", "os.O_NOCTTY", "os.O_NONBLOCK",
+    "os.scandir", "os.stat",
     "os.O_RDONLY", "os.close", "os.fdopen", "os.fstat", "os.open", "pathlib.Path", "re.compile", "stat.S_ISREG",
     "weakref.WeakKeyDictionary", "typing.Any", "yaml.MappingNode", "yaml.SafeLoader", "yaml.YAMLError", "yaml.load",
     "yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG",

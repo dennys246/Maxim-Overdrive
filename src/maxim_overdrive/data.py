@@ -9,14 +9,31 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from simcore.adapters.loaders import DataPath, existing_directory, load_action_limits, load_materials
+from simcore.adapters.loaders import (
+    DataPath,
+    existing_directory,
+    load_action_limits,
+    load_chemistry,
+    load_materials,
+    load_world_limits,
+)
 from simcore.core.checks import shown
-from simcore.core.limits import ActionLimits
+from simcore.core.chemistry import Chemistry
+from simcore.core.fuel_catalogue import FuelCatalogue
+from simcore.core.limits import ActionLimits, WorldLimits
 from simcore.core.materials import MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.protocol.tiers import RigProfile
 
-__all__ = ["action_limits", "data_dir", "materials", "rig_profile"]
+__all__ = [
+    "action_limits",
+    "chemistry",
+    "data_dir",
+    "fuel_catalogue",
+    "materials",
+    "rig_profile",
+    "world_limits",
+]
 
 # This module does path arithmetic only; the file gate (simcore.adapters.loaders) touches the filesystem.
 # tests/test_input_allowlist.py holds its Path attributes to PATH_ARITHMETIC (delta round 4, S-d).
@@ -42,6 +59,22 @@ def materials() -> MaterialTable:
 def action_limits() -> ActionLimits:
     """The game's action limits (``data/world/actions.yaml``)."""
     return load_action_limits(data_dir() / "world" / "actions.yaml")
+
+
+def chemistry() -> Chemistry:
+    """The game's fire chemistry (``data/materials/chemistry.yaml``): empty until its entries can be cited (owner,
+    2026-12-07); the PMMA and pine sets are test fixtures."""
+    return load_chemistry(data_dir() / "materials" / "chemistry.yaml")
+
+
+def world_limits() -> WorldLimits:
+    """The game's world limits (``data/world/limits.yaml``)."""
+    return load_world_limits(data_dir() / "world" / "limits.yaml")
+
+
+def fuel_catalogue() -> FuelCatalogue:
+    """Every fuel table the game ships, judged together. It has no recipes until step 8's ``content/`` brings them."""
+    return FuelCatalogue(materials(), chemistry(), (), world_limits())
 
 
 def rig_profile(name: str) -> RigProfile:

@@ -52,6 +52,7 @@ _WIRE = "tests/test_wire.py"
 _HOST = "tests/test_host.py"
 _REC = "tests/test_records.py"
 _IMG = "tests/test_imagination.py"
+_FUEL = "tests/test_fuel_catalogue.py"
 # §5.4 asks anything agent-facing (errors, receipts) to answer in a closed code vocabulary. Since step 3b part (b) every
 # refusal these gates give carries a code (simcore.core.refusals, WT-S1), and the membrane answers an agent with the
 # code alone (step 3b review, Trust S3).
@@ -62,6 +63,8 @@ GATE_MODULES = (
     "src/simcore/adapters/sem/bridge.py",
     "src/simcore/core/imagination.py",
     "src/simcore/core/intents.py",
+    "src/simcore/core/chemistry.py",
+    "src/simcore/core/fuel_catalogue.py",
     "src/simcore/protocol/tiers.py",
     "src/simcore/core/converters.py",
     "src/simcore/core/text.py",
@@ -104,6 +107,10 @@ GATES: dict[str, Gate] = {
     ),
     "src/simcore/adapters/loaders.py::load_materials": Gate(_V, _VAL, "meets"),
     "src/simcore/adapters/loaders.py::load_action_limits": Gate(_V, _ACT, "meets"),
+    # fire's data (6.0a, fire_solid §5.1): the chemistry, the recipes (a directory, in sorted name order) and the limits
+    "src/simcore/adapters/loaders.py::load_chemistry": Gate(_V, _FUEL, "meets"),
+    "src/simcore/adapters/loaders.py::load_recipes": Gate(_V, _FUEL, "meets"),
+    "src/simcore/adapters/loaders.py::load_world_limits": Gate(_V, _FUEL, "meets"),
     "src/simcore/protocol/tiers.py::RigProfile": Gate(_V, _VAL, "meets"),
     "src/simcore/protocol/tiers.py::RigProfile.load": Gate(_V, _VAL, "meets"),
     # builders from a document their Format has already read: the Format is the gate (step 3b(b) review, A1)
@@ -228,6 +235,56 @@ GATES: dict[str, Gate] = {
     "src/simcore/core/materials.py::Material": Gate(_V, _CON, "meets"),
     "src/simcore/core/materials.py::MaterialTable": Gate(_V, _CON, "meets"),
     "src/simcore/core/limits.py::ActionLimits": Gate(_V, _ACT, "meets"),
+    "src/simcore/core/limits.py::WorldLimits": Gate(_V, _FUEL, "meets"),
+    "src/simcore/core/limits.py::WorldLimits.from_document": Gate(_V, _FMT, "no input"),
+    # fire's chemistry and recipes: converters, validating constructors and the catalogue over all the tables (6.0a)
+    **{
+        f"src/simcore/core/chemistry.py::{n}": Gate(_V, _FUEL, "meets")
+        for n in (
+            "Element",
+            "Element.convert",
+            "Amounts",
+            "Amounts.convert",
+            "Citation",
+            "Citation.convert",
+            "names_once",
+            "sums_to_one",
+            "checked",
+            "Component",
+            "Species",
+            "Reaction",
+            "Chemistry",
+            "duplicate_ids",
+        )
+    },
+    **{
+        f"src/simcore/core/chemistry.py::{n}": Gate(_V, _FUEL, "no input")
+        for n in (
+            "Element.bad",
+            "Amounts.bad",
+            "Citation.bad",
+            "Component.has_composition",
+            "Chemistry.from_document",
+            "dangling",
+        )
+    },
+    **{
+        f"src/simcore/core/fuel_catalogue.py::{n}": Gate(_V, _FUEL, "meets")
+        for n in ("Interval", "Interval.convert", "Variant", "Recipe", "FuelCatalogue")
+    },
+    **{
+        f"src/simcore/core/fuel_catalogue.py::{n}": Gate(_V, _FUEL, "no input")
+        for n in (
+            "Interval.bad",
+            "Recipe.from_document",
+            "Recipe.admitted",
+            "Recipe.variant_specs",
+            "Recipe.strip_length_m",
+            "Recipe.max_nodes_per_part",
+            "FuelCatalogue.by_name",
+            "bulk_tolerance",
+        )
+    },
     "src/simcore/core/world.py::HeatSource": Gate(_V, _ACT, "meets"),
     # stage 1 of every action: typed parsing, finiteness and ceilings
     "src/simcore/core/intents.py::parse_action": Gate(_V, _ACT, "meets"),

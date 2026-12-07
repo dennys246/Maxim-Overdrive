@@ -335,6 +335,8 @@ CORE_PUBLIC_SURFACE = {
     "simcore.core.intents",
     "simcore.core.limits",
     "simcore.core.materials",
+    "simcore.core.chemistry",  # step 6.0a: fire's data types, which the file gates build
+    "simcore.core.fuel_catalogue",  # step 6.0a: recipes and the catalogue over every fuel table
     "simcore.core.checks",
     "simcore.core.refusals",  # the closed vocabulary every refusal answers in
     "simcore.core.schema",  # the format declarations and their one reader, which the file gates and tiers apply
@@ -347,6 +349,8 @@ CORE_PUBLIC_SURFACE = {
 # What the membrane may import from the core (B-13): frames to read, the intents to parse, and the applier's Outcome its
 # port returns. Not the world or the simulation: it is handed a port and a frame view instead (sim_core.md §13).
 MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
+    "simcore.core.chemistry",  # fire's data reaches an NPC through the world's state, never its files' types
+    "simcore.core.fuel_catalogue",
     "simcore.core.converters",
     "simcore.core.text",
     "simcore.core.materials",

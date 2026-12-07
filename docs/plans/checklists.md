@@ -73,8 +73,9 @@ authenticated for the private repository; Godot 4.7.2 at `/Applications/Godot.ap
     `tests/test_scene_v1.py`).
   - done: one schema and one reader per data format; `MaterialTable`'s lookup arrays and every rejection test
     generated from it (`simcore/core/schema.py`; `tests/test_formats.py` finds every `Format`, fail closed, walks
-    every tagged kind, and pins each schema in `tests/fixtures/formats/schemas.txt`). Not built: units and provenance
-    on `Field` (flexibility review row 7), which land with 6.0a's material table v1 (tile §5.1's provenance rows);
+    every tagged kind, and pins each schema in `tests/fixtures/formats/schemas.txt`). Units and provenance on `Field`
+    (flexibility review row 7): done in 6.0a, with no material table v1; tile §5.1's rows go in `chemistry.yaml` once
+    cited, and `core.yaml` stays v0 without them (owner, 2026-12-07);
     stage-1 intent parsing (`intents.py`) stays its own idiom until step 7 moves the wire format onto the schema.
   - done: one small migration mechanism (`read_version` plus `Format.migrations`, keyed by format and version),
     refused for a repo-only format at declaration; no shipped format is held by others yet, so none migrates.
@@ -317,6 +318,10 @@ fails.
 **Superseded (owner, 2026-11-20).** Step 6 is the ladder of `fire_model.md` v2, built from `fire_solid.md` (6.0b,
 6.1) and the later rung designs. The list below is kept as the record of what the tile spec asked; each item is
 answered, replaced or carried by those documents (their §10 and §7 tables).
+
+**6.0a built (`phase1/fire-data`; fire_solid §5.1):** the four files at v0, their loaders, `FuelCatalogue` and its six
+refusals, the reserved fuel tables, units and provenance on `Field`. Open, before 6.1: chemistry v1 (transitions,
+RAMPs, thermal properties, the closure checks, retention caps, the check that a recipe's node count covers its thickest admitted part).
 
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before
