@@ -1,9 +1,47 @@
-# Fire's chemistry (fire_solid §5.1): components and species by name with declared ids, and Arrhenius reactions with
-# their cutoffs. Empty on purpose (owner, 2026-12-07): every candidate value is still tagged "from memory"
-# (tile_and_client §5.1), and a value enters data/ only with a primary source read. The validation sets (PMMA, pine)
-# are test fixtures under tests/fixtures/fire/. Ids, once used, are never reused: a retired one is listed under
-# retired, by the name it had.
-version: 0  # the chemistry format (simcore.core.chemistry.CHEMISTRY)
-components: {}
-species: {}
-reactions: {}
+# Golden file at format version 0, a synthetic chemistry (not real data, tests/fixtures/fire/README.md). Never edit it to match a
+# newer format: tests/test_validation.py::test_the_committed_fire_v0_files_still_load holds the reader to it.
+version: 0
+components:
+  cellulose_like:
+    id: 1
+    density_kg_m3: 1500.0
+    formula: {C: 6, H: 10, O: 5}
+    provenance:
+      density_kg_m3: {tag: engineering, source: "synthetic test fixture (tests/fixtures/fire/README.md)"}
+  char_like:
+    id: 2
+    density_kg_m3: 1800.0
+    mass_fractions: {C: 0.9, H: 0.02, O: 0.08}
+    provenance:
+      density_kg_m3: {tag: engineering, source: "synthetic test fixture (tests/fixtures/fire/README.md)"}
+  wax_like:
+    id: 3
+    density_kg_m3: 900.0
+    provenance:
+      density_kg_m3: {tag: engineering, source: "synthetic test fixture (tests/fixtures/fire/README.md)"}
+species:
+  volatiles_like:
+    id: 1
+    formula: {C: 1, H: 2, O: 1}
+  vapour_like:
+    id: 2
+reactions:
+  pyrolysis_like:
+    reactant: cellulose_like
+    a_per_s: 1.0e+10
+    e_j_mol: 1.5e+5
+    n: 1.0
+    t_cut_k: 400.0
+    heat_of_reaction_j_kg: 4.0e+5
+    yields: {char_like: 0.25, volatiles_like: 0.75}
+    provenance:
+      a_per_s: {tag: engineering, source: "synthetic test fixture"}
+      e_j_mol: {tag: engineering, source: "synthetic test fixture"}
+      n: {tag: engineering, source: "synthetic test fixture"}
+      t_cut_k: {tag: engineering, source: "synthetic test fixture"}
+      heat_of_reaction_j_kg: {tag: engineering, source: "synthetic test fixture"}
+      yields: {tag: engineering, source: "synthetic test fixture"}
+retired:
+  components: {old_resin: 7}
+  species: {}
+  recipes: {old_crate: 9}

@@ -4,6 +4,7 @@ catalogue's six cross-file refusals, each tested at its gate. The fixtures are s
 from __future__ import annotations
 
 import copy
+import dataclasses
 import functools
 import math
 import os
@@ -21,8 +22,11 @@ from simcore.core import chemistry as chem
 from simcore.core.chemistry import (
     CHEMISTRY,
     COMPONENT,
+    PROVENANCE,
+    REACTION,
     Amounts,
     Chemistry,
+    Citation,
     Component,
     Element,
     Reaction,
@@ -32,10 +36,10 @@ from simcore.core.chemistry import (
     duplicate_ids,
     sums_to_one,
 )
-from simcore.core.fuel_catalogue import RECIPE, FuelCatalogue, Interval, Recipe
+from simcore.core.fuel_catalogue import RECIPE, FuelCatalogue, Interval, Recipe, Variant, bulk_tolerance
 from simcore.core.limits import WORLD_LIMITS, WorldLimits
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.schema import Citation, Field, Real, Schema, Text
+from simcore.core.schema import Field, Real, Schema, Text
 
 FIRE = Path(__file__).parent / "fixtures" / "fire"
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -122,7 +126,7 @@ def test_a_recipe_directory_that_is_missing_or_a_file_is_refused(tmp_path):
     with pytest.raises(FileNotFoundError, match="no such directory"):
         load_recipes(tmp_path / "missing")
     (tmp_path / "file.yaml").write_text("version: 0\n")
-    _refused(RefusalCode.BAD_SHAPE, lambda: load_recipes(tmp_path / "file.yaml"), "not a directory")
+    _refused(RefusalCode.BAD_SHAPE, lambda: load_recipes(tmp_path / "file.yaml"), "can.t be listed")
 
 
 def test_a_recipe_directory_is_counted_before_any_file_is_read(tmp_path, monkeypatch):
@@ -199,21 +203,21 @@ def test_two_entries_with_one_id_are_refused(table):
         first, second = list(doc[table])[:2]
         doc[table][second]["id"] = doc[table][first]["id"]
 
-    _refused(RefusalCode.DUPLICATE_ID, lambda: _chemistry(edit), "share id")
+    _refused(RefusalCode.DUPLICATE_ID, lambda: _chemistry(edit), "takes id")
 
 
 def test_a_retired_id_is_never_reused():
     def edit(doc: dict[str, Any]) -> None:
         doc["components"]["wax_like"]["id"] = 7  # old_resin's
 
-    _refused(RefusalCode.DUPLICATE_ID, lambda: _chemistry(edit), "retired from old_resin")
+    _refused(RefusalCode.DUPLICATE_ID, lambda: _chemistry(edit), "retired old_resin")
 
 
 def test_a_name_that_is_both_a_component_and_a_species_is_refused():
     def edit(doc: dict[str, Any]) -> None:
         doc["species"]["wax_like"] = {"id": 9}
 
-    _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _chemistry(edit), "both a component and a species")
+    _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _chemistry(edit), "is one name")
 
 
 @pytest.mark.parametrize("key", ["transitions", "ramps"])
@@ -229,9 +233,9 @@ def test_a_component_built_by_hand_meets_the_files_rules():
     _refused(RefusalCode.OUT_OF_RANGE, lambda: Component("x", 4, 0.0, {"density_kg_m3": source}))
     _refused(RefusalCode.MISSING_FIELD, lambda: Component("x", 4, 900.0, {}))
     _refused(RefusalCode.BAD_SHAPE, lambda: Species("x", 4, formula="C6"))  # type: ignore[arg-type]
-    good = {k: source for k in ("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg")}
+    good = {k: source for k in ("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "yields")}
     _refused(RefusalCode.OUT_OF_RANGE, lambda: Reaction("r", "x", 0.0, 1.0, 1.0, 400.0, 0.0, {"x": 1.0}, good))
-    assert Reaction("r", "x", 1.0, 1.0, 1.0, 400.0, 0.0, {"x": 1.0}, good).yields == {"x": 1.0}
+    assert Reaction("r", "x", 1e-10, 1.0, 1.0, 400.0, 0.0, {"x": 1.0}, good).yields == {"x": 1.0}
 
 
 # -- provenance on schema.Field (fire_model §9.1; tile §5.1) ----------------------------------------------------------
@@ -254,10 +258,18 @@ def test_a_value_without_its_provenance_is_refused():
 def test_provenance_is_the_schemas_own_field_and_only_for_required_fields():
     assert COMPONENT.by_name["provenance"].required
     assert set(COMPONENT.by_name["provenance"].convert.schema.by_name) == {"density_kg_m3"}  # type: ignore[attr-defined]
-    with pytest.raises(TypeError, match="required fields only"):
-        Schema((Field("x", Real(), required=False, provenance=True),))
+    with pytest.raises(TypeError, match="must be required"):
+        Schema((Field("x", Real(), required=False, provenance=PROVENANCE),))
     with pytest.raises(TypeError, match="schema's own field"):
-        Schema((Field("x", Real(), provenance=True), Field("provenance", Text())))
+        Schema((Field("x", Real(), provenance=PROVENANCE), Field("provenance", Text())))
+    with pytest.raises(TypeError, match="share one record"):
+        Schema((Field("x", Real(), provenance=PROVENANCE), Field("y", Real(), provenance=Schema(()))))
+
+
+def test_a_schema_rebuilt_from_a_cited_schemas_fields_is_the_same_schema():
+    # Architecture S1: a flattened or replaced schema finds its own provenance field and keeps it, never a second one
+    assert Schema(REACTION.fields) == REACTION
+    assert dataclasses.replace(REACTION, reserved={"x": "y"}).by_name["provenance"] == REACTION.by_name["provenance"]
 
 
 @pytest.mark.parametrize("value", ["A handbook (2003), Table 3", "Société, Année 2003: §3 [p. 12]"])
@@ -323,7 +335,7 @@ def test_two_recipes_with_one_name_is_a_taken_name():
     def edit(docs: list[dict[str, Any]]) -> None:
         docs[1]["name"] = docs[0]["name"]
 
-    _refused(RefusalCode.NAME_TAKEN, lambda: _catalogue(edit), "two recipes")
+    _refused(RefusalCode.NAME_TAKEN, lambda: _catalogue(edit), "two recipe names")
 
 
 def test_duplicate_id_two_recipes_or_a_retired_one():
@@ -333,8 +345,8 @@ def test_duplicate_id_two_recipes_or_a_retired_one():
     def retired(docs: list[dict[str, Any]]) -> None:
         docs[1]["id"] = 9  # old_crate's
 
-    _refused(RefusalCode.DUPLICATE_ID, lambda: _catalogue(same), "share id")
-    _refused(RefusalCode.DUPLICATE_ID, lambda: _catalogue(retired), "retired from old_crate")
+    _refused(RefusalCode.DUPLICATE_ID, lambda: _catalogue(same), "takes id")
+    _refused(RefusalCode.DUPLICATE_ID, lambda: _catalogue(retired), "retired old_crate")
 
 
 @pytest.mark.parametrize(
@@ -354,7 +366,7 @@ def test_variant_bounds_two_variants_on_one_loading():
     def edit(docs: list[dict[str, Any]]) -> None:
         docs[1]["variants"]["more_wax"] = dict(docs[1]["variants"]["wax_loading"])
 
-    _refused(RefusalCode.VARIANT_BOUNDS, lambda: _catalogue(edit), "both set wax_like")
+    _refused(RefusalCode.VARIANT_BOUNDS, lambda: _catalogue(edit), "both set 'wax_like'")
 
 
 def test_variant_bounds_a_non_finite_bound_is_refused_by_its_fields_rule():
@@ -406,7 +418,7 @@ def test_a_segment_length_must_be_whole_micrometres():
 
 def test_joint_loading_a_bulk_density_its_parts_dont_give():
     def edit(docs: list[dict[str, Any]]) -> None:
-        docs[1]["bulk_density_kg_m3"] = 775.8620689655172 * (1 + 2e-6)
+        docs[1]["bulk_density_kg_m3"] = 775.8620689655172 * (1 + 1e-5)  # past 2e-6, the bound at void 0.5
 
     error = _refused(RefusalCode.JOINT_LOADING, lambda: _catalogue(edit), "its parts give")
     assert error.field == "bulk_density_kg_m3"
@@ -462,7 +474,7 @@ def test_the_converters_refuse_what_they_list_and_return_what_they_read():
 
 
 def test_the_shared_helpers_name_what_they_refuse():
-    _refused(RefusalCode.DUPLICATE_ID, lambda: duplicate_ids({"a": 1, "b": 1}, {}, "t"), "a and b share id 1")
+    _refused(RefusalCode.DUPLICATE_ID, lambda: duplicate_ids({"a": 1, "b": 1}, {}, "t"), "'b' takes id 1")
     assert dangling("r", "yields", "x", "species").field == "yields"
 
     class _Box:
@@ -473,3 +485,138 @@ def test_the_shared_helpers_name_what_they_refuse():
         checked(
             _Box(), Schema((Field("x", Real()),)), "box", {"x": "2.0"}
         )  # a hand-built value meets the schema's rule
+
+
+# -- round 1's folds ----------------------------------------------------------------------------------------------
+
+
+def test_a_loading_a_variant_sets_is_written_at_its_default():
+    # Physics P1, Executor S1: a written value under a variant was replaced at every corner, so it went unchecked
+    def edit(docs: list[dict[str, Any]]) -> None:
+        docs[1]["loadings"]["wax_like"] = 460.0  # 0.511 of the 0.5 void, beside a variant of [0, 200] defaulting to 50
+
+    assert _refused(RefusalCode.VARIANT_BOUNDS, lambda: _catalogue(edit), "written 460.0").field == "loadings"
+
+
+def test_the_segment_count_rounds_up():
+    # Executor S2: a 1.01 m rod in 0.02 m strips needs 51 segments, so 50 is refused (floor would give 50 and pass)
+    def edit(docs: list[dict[str, Any]]) -> None:
+        docs[0]["kinds"]["rod"]["length_m"] = [0.05, 1.01]
+
+    limits = _limits(max_segments=100)
+    _catalogue(edit, limits=limits)
+    _refused(RefusalCode.RANGE_EXCEEDS_LIMITS, lambda: _catalogue(edit, limits=_limits(max_segments=50)), "51")
+
+
+@pytest.mark.parametrize(("written", "accepted"), [(155.172, True), (155.172 * (1 + 1e-5), False)])
+def test_the_bulk_tolerance_grows_with_the_void_as_its_derivation_says(written, accepted):
+    # Physics P2: at void 0.9 six significant figures are 2.7e-6 off, past a flat 1e-6; the derived bound is 6e-6
+    def edit(docs: list[dict[str, Any]]) -> None:
+        docs[1].update(void_fraction=0.9, bulk_density_kg_m3=written, loadings={"wax_like": 50.0})
+
+    if accepted:
+        _catalogue(edit)
+    else:
+        _refused(RefusalCode.JOINT_LOADING, lambda: _catalogue(edit), "its parts give")
+
+
+@pytest.mark.parametrize(("a", "e", "t_cut", "ok"), [
+    (1e10, 1.5e5, 400.0, True),  # the rate falls to 1e-9 /s at 412.4 K: a cutoff below it zeroes less
+    (1e10, 1.5e5, 450.0, False),  # above it, the cutoff zeroes a rate that isn't negligible
+    (1e40, 1.5e5, 100.0, True),  # in log space: no overflow at A = 1e40
+    (1e-10, 0.0, 9000.0, True),  # a rate never above the floor may be cut anywhere
+    (1e10, 0.0, 1.0, False),  # E = 0: the rate is A everywhere, so any cutoff zeroes it
+])  # fmt: skip
+def test_a_cutoff_is_no_hotter_than_its_definition(a, e, t_cut, ok):
+    # Physics P3: T_cut was free, so 9000 K silently switched a reaction off
+    def edit(doc: dict[str, Any]) -> None:
+        doc["reactions"]["pyrolysis_like"].update(a_per_s=a, e_j_mol=e, t_cut_k=t_cut)
+
+    if ok:
+        _chemistry(edit)
+    else:
+        assert _refused(RefusalCode.OUT_OF_RANGE, lambda: _chemistry(edit), "rate is").field == "t_cut_k"
+
+
+def test_leaving_retired_out_and_writing_it_empty_read_alike():
+    # Wire S1: the two spellings read, build and digest as one value
+    bare = {k: v for k, v in CHEM_DOC.items() if k != "retired"}
+    spellings: list[dict[str, Any]] = [
+        {},
+        {"retired": {}},
+        {"retired": {"components": {}, "species": {}, "recipes": {}}},
+    ]
+    for spelling in spellings:
+        assert CHEMISTRY.read({**bare, **spelling}, "c")["retired"] == CHEMISTRY.read(bare, "c")["retired"]
+    assert Chemistry.from_document(CHEMISTRY.read({**bare, "retired": {}}, "c")) == Chemistry.from_document(
+        CHEMISTRY.read(bare, "c")
+    )
+
+
+@pytest.mark.parametrize(
+    "retired",
+    [{"components": {"wax_like": 3}}, {"components": {"old_a": 7, "old_b": 7}}],
+)
+def test_a_retired_name_is_never_live_and_never_shares_an_id(retired):
+    _refused(RefusalCode.DUPLICATE_ID, lambda: _chemistry(lambda d: d.update(retired=retired)))
+
+
+def test_a_hand_built_chemistry_meets_the_files_rules():
+    # Trust S1: names, retired ids and table keys were unchecked when built by hand
+    chem_ = _chemistry()
+    bads: list[tuple[Any, RefusalCode]] = [
+        ({"recipes": {"x": math.inf}}, RefusalCode.NOT_INT),
+        ({"recipes": [1]}, RefusalCode.BAD_SHAPE),
+    ]
+    for bad, code in bads:
+        _refused(code, functools.partial(Chemistry, chem_.components, chem_.species, chem_.reactions, bad))
+    swapped = {"pine": chem_.components["wax_like"], **{k: v for k, v in chem_.components.items() if k != "wax_like"}}
+    _refused(RefusalCode.BAD_NAME, lambda: Chemistry(swapped, chem_.species, chem_.reactions), "holds the entry")
+    source = {"density_kg_m3": {"tag": "engineering", "source": "x"}}
+    names: list[Any] = ["a\u202eb", 7, "x" * 10**6]
+    for name in names:
+        error = _refused(RefusalCode.BAD_NAME, functools.partial(Component, name, 4, 900.0, source))
+        assert len(str(error)) < 2000  # the echo is bounded
+
+
+def test_two_components_that_are_one_name_under_maxims_rule_are_refused():
+    def edit(doc: dict[str, Any]) -> None:
+        doc["components"]["Wax_like"] = {**doc["components"]["wax_like"], "id": 9}
+
+    _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _chemistry(edit), "is one name")
+
+
+@pytest.mark.parametrize("name", [".yaml", "x.yaml.txt"])
+def test_a_recipe_file_name_needs_a_stem_and_the_suffix(tmp_path, name):
+    (tmp_path / name).write_text("version: 0\n")
+    _refused(RefusalCode.BAD_NAME, lambda: load_recipes(tmp_path), "not a recipe file")
+
+
+def test_a_recipe_directory_that_cant_be_listed_or_holds_a_broken_link_is_refused(tmp_path):
+    # Trust S3: these escaped as PermissionError, a bare ValueError and FileNotFoundError
+    _refused(RefusalCode.BAD_NAME, lambda: load_recipes(str(tmp_path) + "\0x"), "not a directory name")
+    (tmp_path / "x.yaml").symlink_to(tmp_path / "missing.yaml")
+    _refused(RefusalCode.BAD_SHAPE, lambda: load_recipes(tmp_path), "can.t be read")
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0)
+    try:
+        _refused(RefusalCode.BAD_SHAPE, lambda: load_recipes(locked), "can.t be listed")
+    finally:
+        locked.chmod(0o700)
+
+
+def test_a_recipe_set_is_held_to_one_data_files_budget_before_any_file_is_read(tmp_path, monkeypatch):
+    # Trust S2: 65,536 files of 16 MiB each passed every per-file budget
+    for name in ("a.yaml", "b.yaml"):
+        (tmp_path / name).write_text("x" * 600)  # never parsed: the budget refuses first
+    monkeypatch.setattr(loaders, "MAX_FILE_BYTES", 1000)
+    _refused(RefusalCode.OVER_BUDGET, lambda: load_recipes(tmp_path), "1200 bytes")
+
+
+def test_the_recipes_typed_accessors_read_its_validated_mappings():
+    board = _catalogue().by_name["board_like"]
+    assert board.variant_specs == {"wax_loading": Variant("wax_like", 0.0, 200.0, 50.0)}
+    assert (board.strip_length_m, board.max_nodes_per_part) == (0.02, 12)
+    assert bulk_tolerance(0.5) == pytest.approx(2e-6)
+    assert bulk_tolerance(0.9) == pytest.approx(6e-6)

@@ -907,8 +907,6 @@ def test_a_data_file_no_reader_owns_stays_an_error(rel):
     [
         (load_materials, "core.yaml"),
         (load_action_limits, "actions.yaml"),
-        (load_chemistry, "chemistry.yaml"),
-        (load_world_limits, "limits.yaml"),
     ],
 )
 def test_the_committed_v0_files_still_load(load, fixture):
@@ -920,8 +918,6 @@ def test_the_committed_v0_files_still_load(load, fixture):
         {
             "core.yaml": DATA / "materials" / "core.yaml",
             "actions.yaml": DATA / "world" / "actions.yaml",
-            "chemistry.yaml": DATA / "materials" / "chemistry.yaml",
-            "limits.yaml": DATA / "world" / "limits.yaml",
         }[fixture]
     )
     if isinstance(golden, MaterialTable):
@@ -931,13 +927,28 @@ def test_the_committed_v0_files_still_load(load, fixture):
         assert golden == shipped
 
 
-def test_the_committed_v0_recipe_file_still_loads(tmp_path):
-    # Recipes ship with step 8's content/, so the v0 golden is held to the fixture it was copied from.
-    golden, fixture = tmp_path / "golden", tmp_path / "fixture"
-    for where, source in ((golden, "formats/v0/recipe.yaml"), (fixture, "fire/recipes/b_board.yaml")):
-        where.mkdir()
-        (where / "r.yaml").write_text((Path(__file__).parent / "fixtures" / source).read_text())
-    assert load_recipes(golden) == load_recipes(fixture)
+def test_the_committed_fire_v0_files_still_load(tmp_path):
+    # Fire's v0 goldens (6.0a) are held to values written here, not to the shipped files: chemistry ships empty and
+    # gains cited values at v0, and 6.1 retunes the limits, so a shipped-file comparison would go red on the first such
+    # commit and invite a golden rewrite (Wire S2). Each golden pins every part of its format a v1 migration must keep.
+    golden = Path(__file__).parent / "fixtures" / "formats" / "v0"
+    chemistry = load_chemistry(golden / "chemistry.yaml")
+    assert sorted(chemistry.components) == ["cellulose_like", "char_like", "wax_like"]
+    assert chemistry.components["char_like"].mass_fractions == {"C": 0.9, "H": 0.02, "O": 0.08}
+    reaction = chemistry.reactions["pyrolysis_like"]
+    assert (reaction.a_per_s, reaction.e_j_mol, reaction.n, reaction.t_cut_k) == (1.0e10, 1.5e5, 1.0, 400.0)
+    assert reaction.yields == {"char_like": 0.25, "volatiles_like": 0.75}
+    assert reaction.provenance["t_cut_k"] == {"tag": "engineering", "source": "synthetic test fixture"}
+    assert chemistry.retired["recipes"] == {"old_crate": 9}
+    limits = load_world_limits(golden / "limits.yaml")
+    assert (limits.max_objects, limits.max_segments, limits.max_padded_nodes) == (2000, 20000, 480000)
+    assert (limits.max_surface_m2, limits.contact_spacing_m, limits.min_slab_thickness_m) == (200.0, 0.05, 0.002)
+    (tmp_path / "r.yaml").write_text((golden / "recipe.yaml").read_text())
+    (recipe,) = load_recipes(tmp_path)
+    assert (recipe.name, recipe.id, recipe.void_fraction, recipe.loadings) == ("board_like", 2, 0.5, {"wax_like": 50.0})
+    assert recipe.admitted["slab"]["thickness_m"] == (0.005, 0.05)
+    assert recipe.variant_specs["wax_loading"].max_kg_m3 == 200.0
+    assert (recipe.strip_length_m, recipe.max_nodes_per_part) == (0.02, 12)
 
 
 def test_the_committed_v0_rig_file_is_refused_by_version_not_migrated():

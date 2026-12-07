@@ -118,10 +118,6 @@ GATES: dict[str, Gate] = {
     # the one reader every format applies (simcore.core.schema): its converters, fields, schemas and versions
     **{f"src/simcore/core/schema.py::{name}": Gate(_V, _FMT, "meets") for name in _SCHEMA_READERS},
     **{f"src/simcore/core/schema.py::{name}": Gate(_V, _FMT, "no input") for name in _SCHEMA_DESCRIPTIONS},
-    # a value's provenance record (6.0a): its source text, held in the fuel tests beside the tag it travels with
-    "src/simcore/core/schema.py::Citation": Gate(_V, _FUEL, "meets"),
-    "src/simcore/core/schema.py::Citation.convert": Gate(_V, _FUEL, "meets"),
-    "src/simcore/core/schema.py::Citation.bad": Gate(_V, _FUEL, "no input"),
     # converters beyond schema's numbers and names (the wire's first), and the two text rules
     **{
         f"src/simcore/core/converters.py::{n}": Gate(_V, "tests/test_converters.py", "meets")
@@ -249,6 +245,8 @@ GATES: dict[str, Gate] = {
             "Element.convert",
             "Amounts",
             "Amounts.convert",
+            "Citation",
+            "Citation.convert",
             "sums_to_one",
             "checked",
             "Component",
@@ -260,7 +258,14 @@ GATES: dict[str, Gate] = {
     },
     **{
         f"src/simcore/core/chemistry.py::{n}": Gate(_V, _FUEL, "no input")
-        for n in ("Element.bad", "Amounts.bad", "Component.has_composition", "Chemistry.from_document", "dangling")
+        for n in (
+            "Element.bad",
+            "Amounts.bad",
+            "Citation.bad",
+            "Component.has_composition",
+            "Chemistry.from_document",
+            "dangling",
+        )
     },
     **{
         f"src/simcore/core/fuel_catalogue.py::{n}": Gate(_V, _FUEL, "meets")
@@ -268,7 +273,17 @@ GATES: dict[str, Gate] = {
     },
     **{
         f"src/simcore/core/fuel_catalogue.py::{n}": Gate(_V, _FUEL, "no input")
-        for n in ("Interval.bad", "Recipe.from_document", "Recipe.admitted", "FuelCatalogue.by_name")
+        for n in (
+            "Interval.bad",
+            "Variant",
+            "Recipe.from_document",
+            "Recipe.admitted",
+            "Recipe.variant_specs",
+            "Recipe.strip_length_m",
+            "Recipe.max_nodes_per_part",
+            "FuelCatalogue.by_name",
+            "bulk_tolerance",
+        )
     },
     "src/simcore/core/world.py::HeatSource": Gate(_V, _ACT, "meets"),
     # stage 1 of every action: typed parsing, finiteness and ceilings

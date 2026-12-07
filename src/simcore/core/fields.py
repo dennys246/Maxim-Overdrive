@@ -7,9 +7,9 @@ a declared writer holding its token (`simcore.core.writers`). Each input names i
 Every reader takes its fields from here (§6): the cell store makes one array per cell field, a published frame carries
 each, the snapshot draws each field's channels (`simcore.protocol.encoding`, which owns the channels' names, O119) and
 the per-tick digest hashes each digested one (`simcore.core.tick_digest`), so a field added here appears in all four.
-The keyed fuel tables (fire_solid §1.1) are declared reserved since 6.0a, as world_model §7 reserves `loose`: named,
-typed and owned here, with no storage and no writer until 6.0b builds `FuelStore`. The body tables (5b) and the save's
-column (step 9) join as their steps land.
+The keyed fuel tables (fire_solid §1.1) are declared reserved since 6.0a, as world_model §7 reserves its channels:
+named, typed and owned here, with no storage and no writer until 6.0b builds `FuelStore`. The body tables (5b) and the
+save's column (step 9) join as their steps land.
 """
 
 from __future__ import annotations
@@ -80,8 +80,8 @@ FIELDS = (
     FieldSpec("regions", "region table", "-", "table", True, True, (TOPOLOGY, *_BUILT)),
     # fire_solid §1.1's keyed tables, reserved (6.0a): `contact` is derived (F15), so neither saved nor digested
     *(
-        FieldSpec(name, "keyed table", units, "fuel table", saved, saved, (), reserved=True)
-        for name, units, saved in (
+        FieldSpec(name, f"table keyed by {key}", "-", "fuel table", saved, saved, (), reserved=True)
+        for name, key, saved in (
             ("fuel_objects", "object_id u32", True),
             ("fuel_segments", "(object_id, seg)", True),
             ("fuel_nodes", "(object_id, seg, part, node)", True),

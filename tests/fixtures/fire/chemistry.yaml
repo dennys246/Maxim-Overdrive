@@ -39,6 +39,7 @@ reactions:
       n: {tag: engineering, source: "synthetic test fixture"}
       t_cut_k: {tag: engineering, source: "synthetic test fixture"}
       heat_of_reaction_j_kg: {tag: engineering, source: "synthetic test fixture"}
+      yields: {tag: engineering, source: "synthetic test fixture"}
 retired:
   components: {old_resin: 7}
   species: {}

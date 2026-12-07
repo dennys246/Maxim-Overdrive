@@ -342,19 +342,18 @@ Built in 6.0a (owner, 2026-12-07). Loaders are in `adapters/loaders.py`; each fo
 | File | Format | Loader | Holds |
 |---|---|---|---|
 | `data/materials/core.yaml` | v0, unchanged | `load_materials` | today's fields, u8 ids stable; no provenance |
-| `data/materials/chemistry.yaml` | v0, structural | `load_chemistry` | components and species by name with u16 ids, a reacting component with a formula or elemental mass fractions; Arrhenius reactions with T_cut; retired ids by name. Shipped empty until values are cited; v1 (before 6.1) adds transitions, RAMPs, thermal properties and fire_model §9.1's closure checks (atom balance, Hess, net-heat cycles), whose keys v0 reserves |
+| `data/materials/chemistry.yaml` | v0, structural | `load_chemistry` | components and species by name with u16 ids, a reacting component with a formula or elemental mass fractions; Arrhenius reactions (heat per kg reactant, positive endothermic; T_cut no hotter than its §4.2 definition); retired ids by name, recipes' too. Shipped empty until cited; v1 (before 6.1) adds transitions, RAMPs, thermal properties, the node-count check and fire_model §9.1's closure checks, whose keys v0 reserves |
 | recipe files, one per recipe | v0 | `load_recipes` | name, u16 `id`, representation, component fractions, void fraction, bulk density, loadings, per admitted kind its geometry ranges, segment class, node rule, `variants:` |
 | `data/world/limits.yaml` | v0 | `load_world_limits` | §1.3's limits and the 2 mm slab floor |
 
-- **Provenance:** a field may require it (`schema.Field`); its record's tag is closed (`primary`, `secondhand`,
-  `derived`, `engineering`), so a value from memory can't enter `data/`.
+- **Provenance:** densities, kinetics, cutoffs, heats, yields, void and bulk density each need a closed record
+  (`primary`, `secondhand`, `derived`, `engineering`); a remembered value can't enter. Composition is cited from v1.
 - **`FuelCatalogue`** (`core/fuel_catalogue.py`), all or nothing, gate row, refuses each with a test:
   `dangling_reference`; `name_in_two_namespaces` (materials, components, species, recipes; Wire N-S6);
-  `duplicate_id` (retired ids listed); `variant_bounds` (min > max, default outside, two variants on one loading; a
-  non-finite bound is the field's `not_finite`); `range_exceeds_limits` (the largest object per kind, slabs ≤ 2 mm);
-  `joint_loading` at every corner of the variant box (loadings past the void, bulk density). Retention caps need v1's
-  liquid densities.
-- **Recipes load in sorted name order,** ids from the files. Game recipes arrive with step 8's `content/`; engine
+  `duplicate_id`; `variant_bounds` (min > max, default outside, two variants on one loading, a written loading off its
+  default; recipe-level); `range_exceeds_limits` (each kind's largest object, slabs ≤ 2 mm); `joint_loading` at every
+  corner (loadings past the void, bulk density within a derived tolerance). Retention caps wait for v1.
+- **Recipes load in sorted file name order,** ids from the files. Game recipes arrive with step 8's `content/`; engine
   tests use synthetic fixtures under `tests/fixtures/fire/`.
 - **The shipped-data test** keys readers by file; an unowned file stays an error.
 - **The log header** records these files as boundaries §6.3 says (Wire S7).
@@ -473,7 +472,7 @@ for segment temperature; fire_model §2.2's "SEM … read" is corrected in fire_
 
 | Code | Layer | Module |
 |---|---|---|
-| Recipe, component, reaction and limit types; `FuelCatalogue` | 1 | `core/chemistry.py`; `WorldLimits` in `core/limits.py` |
+| Recipe, component, reaction and limit types; `FuelCatalogue` | 1 | `core/chemistry.py`, recipes and `FuelCatalogue` in `core/fuel_catalogue.py`; `WorldLimits` in `core/limits.py` |
 | Rod and slab geometry; metric overlap and contact tests | 2 | `core/fuel_geometry.py` |
 | `FuelStore`, tables, `pending`, window | 3 | `core/fuel.py` |
 | The solid: conduction, absorption, kinetics, regression, flash, q''_fl, extinction | 4 | `core/solid.py` |

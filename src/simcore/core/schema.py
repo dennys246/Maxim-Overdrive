@@ -317,50 +317,11 @@ class Converter(Protocol):
 
 
 @dataclass(frozen=True)
-class Citation:
-    """Where a value came from: printable text of 1 to ``max_chars`` characters with no outer spaces. Never shown to
-    an agent, so punctuation is fine; a control or bidi character (``str.isprintable``) is still refused."""
-
-    max_chars: int = 512
-
-    def convert(self, value: object, what: str) -> str:
-        ok = type(value) is str and 0 < len(value) <= self.max_chars and value.isprintable() and value == value.strip()
-        if not ok:
-            rule = f"printable text of 1 to {self.max_chars} characters with no outer spaces"
-            raise Refused(f"{what} must be {rule}, got {shown(value)}", code=RefusalCode.BAD_TEXT)
-        return str(value)
-
-    @property
-    def bad(self) -> Bad:
-        return tuple((v, RefusalCode.BAD_TEXT) for v in (7, "", " x", "a\u202eb", "x" * (self.max_chars + 1)))
-
-
-@dataclass(frozen=True)
-class _Tag:
-    """One of ``PROVENANCE_TAGS`` (``converters.Choice``'s rule; that module imports this one)."""
-
-    def convert(self, value: object, what: str) -> str:
-        if type(value) is not str or value not in PROVENANCE_TAGS:
-            message = f"{what} must be one of {list(PROVENANCE_TAGS)}, got {shown(value)}"
-            raise Refused(message, code=RefusalCode.UNKNOWN_KIND)
-        return value
-
-    @property
-    def bad(self) -> Bad:
-        return (("memory", RefusalCode.UNKNOWN_KIND), (7, RefusalCode.UNKNOWN_KIND))
-
-
-# A value's provenance (fire_model §9.1, tile §5.1): the tags fire_solid's header defines, less M. A value from memory
-# is verified before it enters data/, so ``memory`` is not a tag a file may carry; it is refused as an unknown kind.
-PROVENANCE_TAGS = ("derived", "engineering", "primary", "secondhand")
-_TAG = _Tag()
-
-
-@dataclass(frozen=True)
 class Field:
     """One field of a format. An optional field takes ``default`` when absent; a ``nullable`` one may be null.
     ``lookup`` is for per-id tables: the value an id with no entry gets in the generated lookup array. ``units`` is
-    what a number is in. A required field with ``provenance`` can't be written without saying where it came from."""
+    what a number is in. ``provenance``, on a required field, is the schema of the record that must say where its
+    value came from: the format that cites values owns that record (``chemistry.PROVENANCE``), not this module."""
 
     name: str
     convert: Converter
@@ -369,7 +330,7 @@ class Field:
     nullable: bool = False
     lookup: float | None = None
     units: str | None = None
-    provenance: bool = False
+    provenance: Schema | None = None
 
     def read(self, value: object, what: str) -> object:
         if value is None and self.nullable:
@@ -390,12 +351,8 @@ class Schema:
         if len(set(names)) != len(names):  # a schema contradicting itself is a programming error, not bad input
             raise TypeError(f"a schema names a field twice: {sorted(names)}")
         object.__setattr__(self, "reserved", MappingProxyType(dict(self.reserved)))
-        if cited := [f.name for f in self.fields if f.provenance]:
-            if "provenance" in names or any(not f.required for f in self.fields if f.provenance):
-                raise TypeError(f"provenance is the schema's own field, for required fields only: {cited}")
-            record = Nested(Schema((Field("tag", _TAG), Field("source", Citation()))))
-            entries = Field("provenance", Nested(Schema(tuple(Field(n, record) for n in cited))))
-            object.__setattr__(self, "fields", (*self.fields, entries))
+        if cited := [f for f in self.fields if f.provenance is not None]:
+            object.__setattr__(self, "fields", _with_provenance(self.fields, cited))
 
     @property
     def by_name(self) -> Mapping[str, Field]:
@@ -416,6 +373,20 @@ class Schema:
     def check(self, values: Mapping[str, object], what: str) -> Mapping[str, object]:
         """The fields of a hand-built value converted by the same rules as ``read``, for a validating constructor."""
         return MappingProxyType({f.name: f.read(values[f.name], what) for f in self.fields})
+
+
+def _with_provenance(fields: tuple[Field, ...], cited: list[Field]) -> tuple[Field, ...]:
+    """``fields`` plus one ``provenance`` field holding each cited field's record. Idempotent: rebuilding a schema
+    from another's fields (``dataclasses.replace``, a flattened schema) finds the same field and keeps it."""
+    records = {id(f.provenance) for f in cited}
+    if len(records) != 1 or any(not f.required for f in cited):
+        raise TypeError(f"cited fields must be required and share one record: {[f.name for f in cited]}")
+    entries = tuple(Field(f.name, Nested(f.provenance)) for f in cited if f.provenance is not None)
+    made = Field("provenance", Nested(Schema(entries)))
+    authored = tuple(f for f in fields if f != made)
+    if any(f.name == "provenance" for f in authored):
+        raise TypeError("provenance is the schema's own field when it cites a value")
+    return (*authored, made)
 
 
 Migration = Callable[[Mapping[str, object]], Mapping[str, object]]

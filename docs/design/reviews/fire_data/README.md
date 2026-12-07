@@ -64,3 +64,46 @@ chemistry's units). Each reads independently; their reports are kept here verbat
 - **Stage 1b.** Its scorer pins `data_sha256` over `core.yaml` and `actions.yaml` only, which this step doesn't touch,
   but the `src/` changes move its `src_tree` (`spikes/specgen1b/provenance.py`), so from this merge it scores from its
   recorded commit. Its session and the owner are told before the first push.
+
+## Round 1 (a22a9fe): 0 BLOCKER, 21 SHOULD-FIX, 30 NIT
+
+Reports: `round1_executor.md`, `round1_architecture.md`, `round1_wire_integrity.md`, `round1_trust_boundary.md`,
+`round1_physics.md`. The author's fold is below; the delta round's reviewers set each status (O25).
+
+**The owner's rulings on round 1 (2026-12-07):** A-S4 rejected: retired recipe ids stay in `chemistry.yaml`, since
+retiring a recipe deletes its file, which already moves the recipe-set digest 6c's header records. A-S7: fire_solid
+§7's placement cell is corrected here, outside the brief's list.
+
+| Finding | Author's fold |
+|---|---|
+| E-S1, P1 | a loading a variant sets must be written at its default (`variant_bounds`, field `loadings`); test |
+| E-S2 | the 1.01 m rod test: 51 segments refused at 50 |
+| E-S3, W-S2 | fire's v0 goldens are standalone and non-empty, with the never-edit header, held to values written in `test_the_committed_fire_v0_files_still_load`, not to shipped files |
+| A-S1 | `schema._with_provenance` is idempotent: a schema rebuilt from a cited schema's fields is equal; test |
+| A-S2 | the provenance record (`Citation`, the tags) moves to `chemistry.PROVENANCE`, built with `converters.Choice`; `Field.provenance` is that record's schema, so `schema.py` holds no fire vocabulary and `_Tag` is gone |
+| A-S3 | yields are cited; fire_solid §5.1 now lists exactly which fields are cited, and says composition is cited from v1 |
+| A-S4 | rejected by the owner (above) |
+| A-S5 | `Chemistry._names_once` compares under `entity_key`, within and across components and species; test |
+| A-S6 | `Variant`, and `Recipe.variant_specs`, `strip_length_m`, `max_nodes_per_part`: the one place each mapping is read |
+| A-S7 | §7's cell names both modules (owner) |
+| W-S1 | `retired:` left out, `{}` and three empty maps read, build and digest alike; test |
+| T-S1 | hand-built `Component`, `Species`, `Reaction` check their name (`shown` echo); `Chemistry` checks table keys against names and reads `retired` through its schema; tests |
+| T-S2 | tables 256 rows, inner maps 32 (a product bound per table); a recipe directory is listed with a running count and held to one data file's bytes in total before any file is read; tests |
+| T-S3 | listing and stat errors are coded refusals (NUL, unlistable, broken link); tests |
+| P2 | `bulk_tolerance(void)`: 5e-7 × (3 + void/(1 − void)) by first-order propagation; tests at void 0.9 |
+| P3 | T_cut no hotter than where the rate reaches 1e-9 /s, in log space; five cases tested |
+| P4 | n ≤ 10, past every published set; the law's own guard at small remaining fractions is 6.1's |
+| P5 | heat per kg of reactant, positive endothermic (FDS's sign), in the schema's units and §5.1 |
+| P6 | proposed deferred to chemistry v1 (it needs the thermal properties v1 brings): roadmap and checklist list it |
+
+**NITs.** Fixed: E-N1, W-N1 and T's "two recipes" message (one name rule, true messages); E-N4, E-N5, W-N2 (keys,
+retired ids validated, never live, never shared); A-N1 (a table's key is its dtype); A-N3 (the helpers' home is
+documented); A-N5 (variant rules are the recipe's); W-N4 (§5.1 says file name order); W-N5 (the replay rule cites
+realtime_lanes_coop §2.2); W-N7 (the tags' comment); T's unbounded messages, `.yaml` alone, and listing before
+counting; P's "per m³ of bulk". Left, each with its trigger: E-N2 (corners equal the all-max corner while the check
+is linear; v1's retention caps), E-N3 (no test of fsum's key order; v1's closure sums), E-N6 and P's lower-bound
+micrometres (6.0b, the first reader of a range's minimum), A-N2 (units beside a name's suffix; a B row if a second
+format repeats it), A-N4 (the test's file map; the next shipped data file), W-N3 (no engine caller; 6.0b), W-N6
+(the new codes aren't in tile §3.4; 6c, which moves the refusal-class table into `refusals.py`), W-N8 and the
+recipe set's digest order (6c's header), W-N9 and the unread `reserved` flag (6.0b builds `FuelStore`), T's symlink
+out of the recipe directory (step 8's `content/`), P's rod floor (6.1b's `kindle`) and §4.2's normalisation (6.1).

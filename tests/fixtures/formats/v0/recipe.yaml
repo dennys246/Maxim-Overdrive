@@ -1,4 +1,5 @@
-# Synthetic recipe for the 6.0a tests (../README.md): a slab of two components with a loading and a variant.
+# Golden file at format version 0, a synthetic recipe (not real data, tests/fixtures/fire/README.md). Never edit it to match a
+# newer format: tests/test_validation.py::test_the_committed_fire_v0_files_still_load holds the reader to it.
 version: 0
 name: board_like
 id: 2

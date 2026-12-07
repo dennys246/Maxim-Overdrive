@@ -321,7 +321,7 @@ answered, replaced or carried by those documents (their §10 and §7 tables).
 
 **6.0a built (`phase1/fire-data`; fire_solid §5.1):** the four files at v0, their loaders, `FuelCatalogue` and its six
 refusals, the reserved fuel tables, units and provenance on `Field`. Open, before 6.1: chemistry v1 (transitions,
-RAMPs, thermal properties, the closure checks, retention caps).
+RAMPs, thermal properties, the closure checks, retention caps, the check that a recipe's node count covers its thickest admitted part).
 
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before

@@ -227,27 +227,55 @@ def load_world_limits(path: FilePath) -> WorldLimits:
     return WorldLimits.from_document(WORLD_LIMITS.read(read_yaml(path), f"world limits {path}"))
 
 
-MAX_RECIPES = 2**16  # one per u16 id, counted before any file is read (boundaries §5.4)
+MAX_RECIPES = 2**16  # one per u16 id, counted while the directory is listed (boundaries §5.4)
+_RECIPE_FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.yaml")  # a bare name with a stem; never ".yaml" alone
 
 
 def load_recipes(directory: FilePath) -> tuple[Recipe, ...]:
-    """Every recipe in ``directory``, one per ``.yaml`` file, in sorted name order (fire_solid §5.1: ids come from the
-    files, never from the order a directory lists them), or a ValueError saying why not. Anything else in the
-    directory (a subdirectory, a link to one, another suffix) is refused, so no file is silently skipped."""
+    """Every recipe in ``directory``, one per ``.yaml`` file, in sorted file name order (fire_solid §5.1: ids come
+    from the files, never from the order a directory lists them), or a ValueError saying why not. Anything else in the
+    directory (a subdirectory, a dotfile, another suffix, a broken link) is refused, so no file is silently skipped, and
+    the whole set is held to one data file's budget, ``MAX_FILE_BYTES``, before any of it is read."""
     entries = _recipe_files(_path(directory))
     return tuple(Recipe.from_document(RECIPE.read(read_yaml(p), f"recipe {p}")) for p in entries)
 
 
 def _recipe_files(directory: Path) -> list[Path]:
+    names = _listed(directory)
+    for name in names:
+        if not _RECIPE_FILE.fullmatch(name):
+            raise Refused(f"{directory}: {shown(name)} is not a recipe file", code=RefusalCode.BAD_NAME)
+    total = sum(_size(directory / name) for name in names)
+    if total > MAX_FILE_BYTES:
+        raise Refused(
+            f"{directory}: its recipes hold {total} bytes, past {MAX_FILE_BYTES}", code=RefusalCode.OVER_BUDGET
+        )
+    return [directory / name for name in names]
+
+
+def _listed(directory: Path) -> list[str]:
+    """The directory's entry names in code-point order (the same on every machine and locale), counted as they are
+    listed, or a coded refusal for a directory that can't be listed."""
+    names: list[str] = []
     try:
-        names = sorted(os.listdir(directory))  # code-point order: the same on every machine and locale
+        with os.scandir(directory) as listing:
+            for entry in listing:
+                names.append(entry.name)
+                if len(names) > MAX_RECIPES:  # stop listing; refused below, outside the handlers
+                    break
+    except ValueError:  # an embedded NUL: no directory has that name
+        raise Refused(f"{shown(str(directory))}: not a directory name", code=RefusalCode.BAD_NAME) from None
     except FileNotFoundError:
         raise FileNotFoundError(f"{directory}: no such directory") from None
-    except NotADirectoryError:
-        raise Refused(f"{directory}: not a directory", code=RefusalCode.BAD_SHAPE) from None
+    except OSError as exc:  # not a directory, unreadable: reported, with the directory, as the refusal
+        raise Refused(f"{directory}: can't be listed ({exc.strerror})", code=RefusalCode.BAD_SHAPE) from None
     if len(names) > MAX_RECIPES:
         raise Refused(f"{directory}: more than {MAX_RECIPES} entries", code=RefusalCode.OVER_BUDGET)
-    for name in names:
-        if not name.endswith(".yaml") or not _BARE_NAME.fullmatch(name):
-            raise Refused(f"{directory}: {shown(name)} is not a recipe file", code=RefusalCode.BAD_NAME)
-    return [directory / name for name in names]
+    return sorted(names)
+
+
+def _size(path: Path) -> int:
+    try:
+        return os.stat(path).st_size
+    except OSError as exc:  # a broken link, a loop, unreadable: refused, with the file named
+        raise Refused(f"{path}: can't be read ({exc.strerror})", code=RefusalCode.BAD_SHAPE) from None

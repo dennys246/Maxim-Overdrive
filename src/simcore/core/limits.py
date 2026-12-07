@@ -96,7 +96,7 @@ WORLD_LIMITS = Format(
 @dataclass(frozen=True)
 class WorldLimits:
     """How much fuel the whole world may hold (``data/world/limits.yaml``; fire_solid §1.3). World config, not server
-    config: the simulation refuses past them and a replay needs the same values (boundaries §8.2)."""
+    config: the simulation refuses past them and a replay needs the same values (realtime_lanes_coop §2.2)."""
 
     max_objects: int
     max_segments: int
