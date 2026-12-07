@@ -116,3 +116,29 @@ The author's call (charter, step 4). Taken: E6, E7, E8 (the baseline quoted exac
 P10, P12, D10, D11, C12, G13 (each drill at a different object), G14, G15, and plan and scope's NITs on citations,
 the breathing sound's source and the third copy in the gate. Not taken: D9 (nothing uses an RNG or a time of day),
 C13 and C14 (left to the build), BF12 (food's water slows the stall fire, recorded in §3.1's books, not discussed).
+
+## Delta round 1 and the stop (owner, 2026-12-07)
+
+The delta round's readers set round 1's statuses in their `delta1_*.md` reports; those statuses stand, and the
+author's claims in the tables above are superseded by them. The round found one new BLOCKER in text the fold added
+(Client D1), which stops the rounds (CLAUDE.md, "Review finds; it doesn't design"). The owner accepted the stop and
+ruled:
+
+4. **Park the plan** behind an entry re-check (plan §10); every finding still open is deferred to it.
+5. **Cut air** from slice 3 (heat harms first in this scene: Executor DE2, Physics Q2, Game design D3). Slice 3 no
+   longer waits for K1; the vending machine moves to the alley face of the data center's wall.
+6. **Drop muscle glycogen;** Overdrive keeps slice 2's cost, heat then pain (ruling R4).
+7. **Decide the body at entry:** the re-check maps stores onto step 5b's body where it provides them.
+
+**Every status below is the author's, set on those rulings (O25),** not a reader's.
+
+| Disposition | Findings |
+|---|---|
+| Moot: air cut (ruling 5) | round 1 open: E4, W2, W3; new: DE1, DE2, DN (lung-washout lag), Q1, Q2, N4, DW1, BFD5, BFD6, BFD7, Game design D3, Client D5, Client D3, plan and scope D1 |
+| Moot: muscle glycogen dropped (ruling 6) | round 1 open: W6; new: AD3, BFD1, BFD9, DE3, Q4, N1, Game design D4, plan and scope D6 |
+| Folded: errors in the fold | BFD2, DE4 and Physics N2 (the liver pays a third of the resting draw and lasts about a day); Q5 and DW8 (night is one ambient, used by the air cells and the fire law); AD2's citation half is not folded (below) |
+| Deferred to the entry re-check (author's, on ruling 4) | round 1 open: A2, A3, A5, BF7, D8, C6, C9, G5, G6, G7, G10, W7, W11, W13, S3, S8, S9; deferred with its trigger (the owner's id): A7. New: Client D1 (BLOCKER: the rest's presentation and wire contract), AD1, AD2 (a player `rest` against `world_v2.md` §0's host-only time dial), AD4, DD1, DD2, DD3, BFD3, BFD4, Q3, DW2, DW3, DW4, Client D2, D4, D6, D7, Game design D1, D2, D5, plan and scope D2, D3, D4 |
+
+Client D1 is a contract BLOCKER, and the rule says contract blockers fold or the owner overrules them. Ruling 4
+defers it to the entry re-check, which is the owner's recorded overrule for now; the re-check folds it before any
+code. NITs from the delta round are left to the entry re-check.
