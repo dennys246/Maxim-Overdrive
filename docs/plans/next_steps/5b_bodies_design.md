@@ -33,6 +33,14 @@ the change is a contract edit in that section, in place, never a second statemen
    charge. Say for each whether it is engine contract (5b), game data, or a slice 2 or agent-line concern.
 4. **K1** (`kinematics.md` §7.1) lands after 5b, and needs bodies to collide with. State what K1 reads from 5b.
 5. **Checklist "Step 5b"'s open questions**, including body radiation's closed forms and the core node.
+6. **Needs are factored to be added** (owner, 2026-12-07; O145). Survival needs layer under the missions (O143), and
+   slice 3 tries energy, water and warmth (`docs/plans/slice3.md` §3), with air and nutrients cut for now. The body
+   is factored so a need can be added later as a new need, never an edit to another: each need one store with its
+   own data, bands, sources and log fields, registered by name, and the body law, the wire, the log and the SEM
+   bindings iterate the registry and name no need. Thermal comfort is already one (`sem_stimuli.md` §3.1). Whether
+   5b builds any non-thermal store is yours to place; either way the note states the interface a need plugs into,
+   checked against the two cut needs: nutrients (several stores, deficits over weeks) and air (a gas exchange with a
+   lag). Its test is a checklist item: a test-only need, registered from data, reaches the wire, the log and replay.
 
 ## The document
 
