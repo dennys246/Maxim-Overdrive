@@ -33,9 +33,8 @@ Nothing 6.0 leans on is built at gates 396ae10:
 | Table grammar | `encoding.snapshot` returns a dict of arrays | step 7 |
 
 **The order:**
-1. **6.0a lands on step 5a's line, after its field registry and before its log writer records the first golden.** It
-   adds the data files, loaders, catalogue and registry entries for the fuel tables (declared reserved, as world_model
-   reserves `loose`).
+1. **6.0a: built before step 6c's first golden** (`phase1/fire-data`): data files, loaders, catalogue, and the fuel
+   tables reserved in the registry (§5.1).
 2. **6.0b lands after step 5b.** **6.1 follows 6.0b.**
 
 **What the early landing buys:** the header's list of digested files is fixed before the first log, so no header
@@ -338,29 +337,26 @@ persist to about 1 g/m²s (D, Executor S1, ±30 s mass differences over 0.01 m²
 
 ### 5.1 Data files and loaders (6.0a)
 
-All loaders are in `adapters/loaders.py` (`boundaries.md` §5.3). New formats start at `version: 0`, as every format
-here did.
+Built in 6.0a (owner, 2026-12-07). Loaders are in `adapters/loaders.py`; each format starts at `version: 0`.
 
 | File | Format | Loader | Holds |
 |---|---|---|---|
-| `data/materials/core.yaml` | v0, unchanged | `load_materials` | today's fields, u8 ids stable; no bump, so `materials_v0_to_v1` is dropped (Wire S4) |
-| `data/materials/chemistry.yaml` | v0 | `load_chemistry` | components and species by name with declared ids, each reacting component with a formula or elemental mass fractions; Arrhenius reactions with T_cut; transitions; the RAMP schema; fire_model §9.1's per-file refusals |
-| recipe files, one per recipe | v0 | `load_recipes` | a declared `id`, representation, components, void fraction, bulk density, admitted kinds, geometry ranges, segment class, node rule, and its `variants:` |
-| `data/world/limits.yaml` | v0 | `load_world_limits` | §1.3's limits |
+| `data/materials/core.yaml` | v0, unchanged | `load_materials` | today's fields, u8 ids stable; no provenance |
+| `data/materials/chemistry.yaml` | v0, structural | `load_chemistry` | components and species by name with u16 ids, a reacting component with a formula or elemental mass fractions; Arrhenius reactions with T_cut; retired ids by name. Shipped empty until values are cited; v1 (before 6.1) adds transitions, RAMPs, thermal properties and fire_model §9.1's closure checks (atom balance, Hess, net-heat cycles), whose keys v0 reserves |
+| recipe files, one per recipe | v0 | `load_recipes` | name, u16 `id`, representation, component fractions, void fraction, bulk density, loadings, per admitted kind its geometry ranges, segment class, node rule, `variants:` |
+| `data/world/limits.yaml` | v0 | `load_world_limits` | §1.3's limits and the 2 mm slab floor |
 
-- **Variants live in their recipe file,** which deletes a cross-file reference.
-- **One catalogue owns the cross-file references:** `FuelCatalogue`, a validating constructor over all loaded tables,
-  all or nothing, with a gate row. It refuses, each with a test:
-  - `dangling_reference`;
-  - `name_in_two_namespaces` (a recipe named `wood`, a material; Wire N-S6);
-  - `duplicate_id` (retired ids are listed, like 5a's retired verbs);
-  - `variant_bounds` (min > max, non-finite, a default out of bounds);
-  - `range_exceeds_limits`, with slabs ≤ 2 mm (`torch_pilot.md` §3);
-  - `joint_loading`, checked at every corner of the variant box: loadings past the void, inconsistent bulk density,
-    retention caps (Wire N-S5).
-- **Recipes load in sorted path order,** and ids come from the files, never glob order. The game's recipes arrive
-  with `content/` at step 8. Engine tests use Apache fixtures under `tests/fixtures/fire/`, beside the cone fixtures.
-- **The shipped-data test** keys readers by directory; 6.0a keys it by file, and an unowned file stays an error.
+- **Provenance:** a field may require it (`schema.Field`); its record's tag is closed (`primary`, `secondhand`,
+  `derived`, `engineering`), so a value from memory can't enter `data/`.
+- **`FuelCatalogue`** (`core/fuel_catalogue.py`), all or nothing, gate row, refuses each with a test:
+  `dangling_reference`; `name_in_two_namespaces` (materials, components, species, recipes; Wire N-S6);
+  `duplicate_id` (retired ids listed); `variant_bounds` (min > max, default outside, two variants on one loading; a
+  non-finite bound is the field's `not_finite`); `range_exceeds_limits` (the largest object per kind, slabs ≤ 2 mm);
+  `joint_loading` at every corner of the variant box (loadings past the void, bulk density). Retention caps need v1's
+  liquid densities.
+- **Recipes load in sorted name order,** ids from the files. Game recipes arrive with step 8's `content/`; engine
+  tests use synthetic fixtures under `tests/fixtures/fire/`.
+- **The shipped-data test** keys readers by file; an unowned file stays an error.
 - **The log header** records these files as boundaries §6.3 says (Wire S7).
 - **The FDS outputs and MaCFP data** committed as fixtures are listed with source and licence first (A-N6).
 

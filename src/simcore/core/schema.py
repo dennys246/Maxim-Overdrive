@@ -57,6 +57,9 @@ def item_count(value: Sequence[object] | Mapping[object, object]) -> int:
         return 2**63
 
 
+_OOR = RefusalCode.OUT_OF_RANGE
+
+
 def _out_of_range(what: str, value: object, rule: str) -> Refused:
     return Refused(f"{what} must be {rule}, got {shown(value)}", code=RefusalCode.OUT_OF_RANGE)
 
@@ -83,8 +86,9 @@ class Real:
 
     @property
     def bad(self) -> Bad:
-        edges = [] if self.lo is None else [(self.lo if self.lo_open else self.lo - 1.0, RefusalCode.OUT_OF_RANGE)]
-        edges += [] if self.hi is None else [(self.hi + 1.0, RefusalCode.OUT_OF_RANGE)]
+        # the next float past each bound: hi + 1.0 is hi itself past 2**53 (a 1e40 bound), so it never left the range
+        edges = [] if self.lo is None else [(self.lo if self.lo_open else math.nextafter(self.lo, -math.inf), _OOR)]
+        edges += [] if self.hi is None else [(math.nextafter(self.hi, math.inf), _OOR)]
         return (*_NOT_NUMBERS, *edges)
 
 
@@ -313,9 +317,50 @@ class Converter(Protocol):
 
 
 @dataclass(frozen=True)
+class Citation:
+    """Where a value came from: printable text of 1 to ``max_chars`` characters with no outer spaces. Never shown to
+    an agent, so punctuation is fine; a control or bidi character (``str.isprintable``) is still refused."""
+
+    max_chars: int = 512
+
+    def convert(self, value: object, what: str) -> str:
+        ok = type(value) is str and 0 < len(value) <= self.max_chars and value.isprintable() and value == value.strip()
+        if not ok:
+            rule = f"printable text of 1 to {self.max_chars} characters with no outer spaces"
+            raise Refused(f"{what} must be {rule}, got {shown(value)}", code=RefusalCode.BAD_TEXT)
+        return str(value)
+
+    @property
+    def bad(self) -> Bad:
+        return tuple((v, RefusalCode.BAD_TEXT) for v in (7, "", " x", "a\u202eb", "x" * (self.max_chars + 1)))
+
+
+@dataclass(frozen=True)
+class _Tag:
+    """One of ``PROVENANCE_TAGS`` (``converters.Choice``'s rule; that module imports this one)."""
+
+    def convert(self, value: object, what: str) -> str:
+        if type(value) is not str or value not in PROVENANCE_TAGS:
+            message = f"{what} must be one of {list(PROVENANCE_TAGS)}, got {shown(value)}"
+            raise Refused(message, code=RefusalCode.UNKNOWN_KIND)
+        return value
+
+    @property
+    def bad(self) -> Bad:
+        return (("memory", RefusalCode.UNKNOWN_KIND), (7, RefusalCode.UNKNOWN_KIND))
+
+
+# A value's provenance (fire_model §9.1, tile §5.1): the tags fire_solid's header defines, less M. A value from memory
+# is verified before it enters data/, so ``memory`` is not a tag a file may carry; it is refused as an unknown kind.
+PROVENANCE_TAGS = ("derived", "engineering", "primary", "secondhand")
+_TAG = _Tag()
+
+
+@dataclass(frozen=True)
 class Field:
     """One field of a format. An optional field takes ``default`` when absent; a ``nullable`` one may be null.
-    ``lookup`` is for per-id tables: the value an id with no entry gets in the generated lookup array."""
+    ``lookup`` is for per-id tables: the value an id with no entry gets in the generated lookup array. ``units`` is
+    what a number is in. A required field with ``provenance`` can't be written without saying where it came from."""
 
     name: str
     convert: Converter
@@ -323,6 +368,8 @@ class Field:
     default: object = None
     nullable: bool = False
     lookup: float | None = None
+    units: str | None = None
+    provenance: bool = False
 
     def read(self, value: object, what: str) -> object:
         if value is None and self.nullable:
@@ -343,6 +390,12 @@ class Schema:
         if len(set(names)) != len(names):  # a schema contradicting itself is a programming error, not bad input
             raise TypeError(f"a schema names a field twice: {sorted(names)}")
         object.__setattr__(self, "reserved", MappingProxyType(dict(self.reserved)))
+        if cited := [f.name for f in self.fields if f.provenance]:
+            if "provenance" in names or any(not f.required for f in self.fields if f.provenance):
+                raise TypeError(f"provenance is the schema's own field, for required fields only: {cited}")
+            record = Nested(Schema((Field("tag", _TAG), Field("source", Citation()))))
+            entries = Field("provenance", Nested(Schema(tuple(Field(n, record) for n in cited))))
+            object.__setattr__(self, "fields", (*self.fields, entries))
 
     @property
     def by_name(self) -> Mapping[str, Field]:

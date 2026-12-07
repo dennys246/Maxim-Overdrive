@@ -68,6 +68,13 @@ class RefusalCode(StrEnum):
     HOST_ONLY = "host_only"
     # the handshake's order (boundaries §5.3): no hello within the deadline, another message first, or a second hello
     HELLO_FIRST = "hello_first"
+    # step 6.0a: the fuel catalogue's cross-file refusals (fire_solid §5.1)
+    DANGLING_REFERENCE = "dangling_reference"
+    NAME_IN_TWO_NAMESPACES = "name_in_two_namespaces"
+    DUPLICATE_ID = "duplicate_id"
+    VARIANT_BOUNDS = "variant_bounds"
+    RANGE_EXCEEDS_LIMITS = "range_exceeds_limits"
+    JOINT_LOADING = "joint_loading"
 
 
 class Refused(ValueError):

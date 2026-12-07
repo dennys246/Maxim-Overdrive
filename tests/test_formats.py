@@ -23,7 +23,9 @@ import yaml
 import maxim_overdrive
 import simcore
 from simcore.core import schema as schema_module
-from simcore.core.limits import ACTION_LIMITS, ActionLimits
+from simcore.core.chemistry import CHEMISTRY, Chemistry
+from simcore.core.fuel_catalogue import RECIPE, Recipe
+from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import PRIMITIVE, SCENE, Scene
@@ -67,12 +69,23 @@ def _scene_sample() -> dict[str, Any]:
     return doc
 
 
+def _recipe_sample() -> dict[str, Any]:
+    """The board fixture admitting a rod too, so the walk reaches both kinds' ranges."""
+    doc = _yaml("tests/fixtures/fire/recipes/b_board.yaml")
+    doc["kinds"]["rod"] = {"length_m": [0.05, 1.0], "radius_m": [0.002, 0.02]}
+    return doc
+
+
 # Every format, a valid document of it, and what builds the format's type from a read document.
 SAMPLES: dict[str, tuple[Format, dict[str, Any], Callable[[Any], object]]] = {
     "material table": (MATERIAL_TABLE, _yaml("data/materials/core.yaml"), MaterialTable.from_document),
     "action limits": (ACTION_LIMITS, _yaml("data/world/actions.yaml"), ActionLimits.from_document),
     "rig profile": (RIG_PROFILE, _yaml("data/rigs/rig.yaml"), RigProfile.from_document),
     "scene": (SCENE, _scene_sample(), lambda doc: doc),
+    # fire's data (6.0a): the shipped chemistry is empty, so its sample is the synthetic fixture (tests/fixtures/fire/)
+    "chemistry": (CHEMISTRY, _yaml("tests/fixtures/fire/chemistry.yaml"), Chemistry.from_document),
+    "recipe": (RECIPE, _recipe_sample(), Recipe.from_document),
+    "world limits": (WORLD_LIMITS, _yaml("data/world/limits.yaml"), WorldLimits.from_document),
 }
 
 
@@ -414,6 +427,8 @@ def _describe(schema: Schema, prefix: str) -> list[str]:
         flags = "required" if f.required else f"optional, default {f.default!r}"
         flags += ", nullable" if f.nullable else ""
         flags += f", lookup {f.lookup!r}" if f.lookup is not None else ""
+        flags += f", units {f.units}" if f.units is not None else ""
+        flags += ", provenance" if f.provenance else ""
         c = f.convert
         inner = c.item if isinstance(c, ListOf) else c.value if isinstance(c, MapOf) else c
         lines.append(f"{prefix}.{f.name}: {type(c).__name__} {_rule(c)} ({flags})")

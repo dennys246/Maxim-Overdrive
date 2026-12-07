@@ -1,4 +1,5 @@
-"""File gates: the material table and action limits read from YAML, strictly, into the core's types.
+"""File gates: the material table, fire's chemistry and recipes, and the action and world limits, read from YAML,
+strictly, into the core's types.
 
 The core reads no files (boundaries §3); these loaders are the engine's edge to the file system. Each takes an
 explicit path: where a game keeps its data is the game's business (``maxim_overdrive.data``), never the engine's.
@@ -18,7 +19,9 @@ from typing import Any
 import yaml
 
 from simcore.core.checks import shown
-from simcore.core.limits import ACTION_LIMITS, ActionLimits
+from simcore.core.chemistry import CHEMISTRY, Chemistry
+from simcore.core.fuel_catalogue import RECIPE, Recipe
+from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 
@@ -32,7 +35,10 @@ __all__ = [
     "FilePath",
     "existing_directory",
     "load_action_limits",
+    "load_chemistry",
     "load_materials",
+    "load_recipes",
+    "load_world_limits",
     "read_yaml",
     "read_yaml_text",
 ]
@@ -207,3 +213,41 @@ def load_materials(path: FilePath) -> MaterialTable:
 def load_action_limits(path: FilePath) -> ActionLimits:
     """The action limits in the file at ``path``, at their format's version, or a ValueError saying why not."""
     return ActionLimits.from_document(ACTION_LIMITS.read(read_yaml(path), f"action limits {path}"))
+
+
+def load_chemistry(path: FilePath) -> Chemistry:
+    """Fire's chemistry in the file at ``path`` (fire_solid §5.1), at its format's version, or a ValueError saying
+    why not."""
+    return Chemistry.from_document(CHEMISTRY.read(read_yaml(path), f"chemistry {path}"))
+
+
+def load_world_limits(path: FilePath) -> WorldLimits:
+    """The world limits in the file at ``path`` (fire_solid §1.3), at their format's version, or a ValueError saying
+    why not."""
+    return WorldLimits.from_document(WORLD_LIMITS.read(read_yaml(path), f"world limits {path}"))
+
+
+MAX_RECIPES = 2**16  # one per u16 id, counted before any file is read (boundaries §5.4)
+
+
+def load_recipes(directory: FilePath) -> tuple[Recipe, ...]:
+    """Every recipe in ``directory``, one per ``.yaml`` file, in sorted name order (fire_solid §5.1: ids come from the
+    files, never from the order a directory lists them), or a ValueError saying why not. Anything else in the
+    directory (a subdirectory, a link to one, another suffix) is refused, so no file is silently skipped."""
+    entries = _recipe_files(_path(directory))
+    return tuple(Recipe.from_document(RECIPE.read(read_yaml(p), f"recipe {p}")) for p in entries)
+
+
+def _recipe_files(directory: Path) -> list[Path]:
+    try:
+        names = sorted(os.listdir(directory))  # code-point order: the same on every machine and locale
+    except FileNotFoundError:
+        raise FileNotFoundError(f"{directory}: no such directory") from None
+    except NotADirectoryError:
+        raise Refused(f"{directory}: not a directory", code=RefusalCode.BAD_SHAPE) from None
+    if len(names) > MAX_RECIPES:
+        raise Refused(f"{directory}: more than {MAX_RECIPES} entries", code=RefusalCode.OVER_BUDGET)
+    for name in names:
+        if not name.endswith(".yaml") or not _BARE_NAME.fullmatch(name):
+            raise Refused(f"{directory}: {shown(name)} is not a recipe file", code=RefusalCode.BAD_NAME)
+    return [directory / name for name in names]
