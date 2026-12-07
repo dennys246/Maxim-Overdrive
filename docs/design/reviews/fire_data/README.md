@@ -139,3 +139,8 @@ micrometres, the fuel nodes' K in the registry; 6.0b); Trust D2 (worst-case load
 nears them), D3 (an unbounded directory echo; paths come from code), D4 (a file growing after its stat), D6 (`No`
 reads as false in YAML); Executor N2 (the listing's early break), N3 (the A = 1e40 case); Wire W-N5's other half
 (boundaries §8.2's licence table omits the two files; outside this step's files, the third planning session).
+
+**After review, from the gate:** `docs/generated/protocol.md` prints each wire field's `repr`, so `Field`'s two new
+attributes (`units`, `provenance`, both `None` on the wire) changed its text and failed
+`test_wire.py::test_the_protocol_artifact_is_what_the_registry_renders`. The artifact is regenerated; no wire byte
+moved (`tests/test_wire.py`, golden wire fixtures included: 321 passed). The local runs had left `test_wire.py` out.
