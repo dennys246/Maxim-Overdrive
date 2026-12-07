@@ -10,7 +10,8 @@ Status key: **done**, **next**, **later**.
 The novel ends with the creation of an AI; the game begins there. The player is a scientist with body modifications.
 The AI reaches out through motherboards and the SEM components wired to them; slow or guarded networks cost it time,
 and every push risks exposure. Objectives are missions that touch the world's entropy and the NPCs' homeostasis.
-Slice 2 is its first test (`docs/plans/slice2.md` §9.1).
+Slice 2 is its first test (`docs/plans/slice2.md` §9.1). Survival needs (air, food, water, warmth) are a layer under
+the missions, never the objective on their own (O143).
 
 ## Phase 0: Foundations (done)
 

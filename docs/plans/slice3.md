@@ -16,16 +16,16 @@ Citations: "ruling R*n*" is the owner's (`reviews/slice2/rulings.md`, O117); "ph
 
 | Id | Decision | Who, when |
 |---|---|---|
-| S3-1 | Survival needs are a layer under the missions, never the objective on their own | owner, 2026-12-07 |
-| S3-2 | Starts when slice 2's verdict has merged and the entry re-check (§10) has passed | owner, 2026-12-07 (re-check); proposed |
-| S3-3 | Three needs: energy (hunger), water, warmth. Air is cut: in this scene a fire's heat harms before its gases can (review delta round); it waits for a scene with an air hazard that isn't a fire. Nutrients are cut: deficiency takes weeks | owner, 2026-12-07 (air); proposed |
-| S3-4 | One clock, nothing scaled. Every store has its faithful size and every rate its faithful value. Needs bite across **fast-forwarded rests** (§3.6) | owner, 2026-12-07 |
-| S3-5 | A session is a **shift**: three drills, each followed by a rest, the body and the world carried through. Collapse ends the shift | proposed |
-| S3-6 | No NPC has needs; the roadmap's Phase 5 economy of needs gets its own closed scene first | proposed |
-| S3-7 | Overdrive costs what slice 2's does: heat debt, then pain past a pain point (ruling R4). No energy store pays for it | owner, 2026-12-07 |
-| S3-8 | Time-box: four weeks from the start (§4); overruns cut scope (§7), never extend. The owner sets it | proposed |
+| O143 (S3-1) | Survival needs are a layer under the missions, never the objective on their own | owner, 2026-12-07 |
+| O144 (S3-2) | Starts when slice 2's verdict has merged and the entry re-check (§10) has passed | owner, 2026-12-07 (re-check); proposed |
+| O145 (S3-3) | Three needs: energy (hunger), water, warmth. Air is cut: in this scene a fire's heat harms before its gases can (review delta round); it waits for a scene with an air hazard that isn't a fire. Nutrients are cut: deficiency takes weeks | owner, 2026-12-07 (air); proposed |
+| O146 (S3-4) | One clock, nothing scaled. Every store has its faithful size and every rate its faithful value. Needs bite across **fast-forwarded rests** (§3.6) | owner, 2026-12-07 |
+| O147 (S3-5) | A session is a **shift**: three drills, each followed by a rest, the body and the world carried through. Collapse ends the shift | proposed |
+| O148 (S3-6) | No NPC has needs; the roadmap's Phase 5 economy of needs gets its own closed scene first | proposed |
+| O149 (S3-7) | Overdrive costs what slice 2's does: heat debt, then pain past a pain point (ruling R4). No energy store pays for it | owner, 2026-12-07 |
+| O150 (S3-8) | Time-box: four weeks from the start (§4); overruns cut scope (§7), never extend. The owner sets it | proposed |
 
-The owner assigns the records' ids (O116).
+Filed as O143 to O150 (`docs/design/decisions/boundaries/`), ids assigned by the owner on 2026-12-07.
 
 **What changes from slice 2**, stated because N3 is confounded by it: the body, rests, night air, the stall's stock,
 a vending machine (a new AI act) and three drills relit at different objects.
@@ -186,4 +186,4 @@ When slice 2's verdict merges, and before any code, the session that starts slic
 2. maps each store onto step 5b's body where it has merged and provides it, keeping the slice's own nodes only where
    it doesn't, each named in §3.8;
 3. resolves every finding `fold.md` defers to this re-check, or asks the owner to rule on it;
-4. asks the owner for the records' ids and the time-box.
+4. asks the owner to rule on the decisions still awaiting the owner (O144's timing, O145's nutrients, O147, O148, O150).

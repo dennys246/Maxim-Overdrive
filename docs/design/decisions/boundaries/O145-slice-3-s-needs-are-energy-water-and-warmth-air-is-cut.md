@@ -1,0 +1,10 @@
+---
+version: 1
+id: O145
+slug: slice-3-s-needs-are-energy-water-and-warmth-air-is-cut
+title: Slice 3's needs are energy (hunger), water and warmth; air is cut (owner, 2026-12-07).
+date: '2026-12-07'
+who: owner
+owner_section: []
+---
+**Slice 3's needs are energy (hunger), water and warmth; air is cut (owner, 2026-12-07).** In slice 2's scene a fire's heat harms before its gases can (delta round: Executor DE2, Physics Q2, Game design D3), so air waits for a scene with an air hazard that isn't a fire. Cutting nutrients, whose deficiencies take weeks, is the author's, awaiting the owner. S3-3.
