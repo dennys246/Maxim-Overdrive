@@ -19,15 +19,25 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from maxim_overdrive import data
-from simcore.adapters.loaders import DataPath, load_action_limits, load_materials, read_yaml
+from simcore.adapters.loaders import (
+    DataPath,
+    load_action_limits,
+    load_chemistry,
+    load_materials,
+    load_recipes,
+    load_world_limits,
+    read_yaml,
+)
 from simcore.adapters.sem import bridge
 from simcore.core import damage, physics, reductions
+from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Reaction, Species
 from simcore.core.deposit import Deposit
 from simcore.core.exposure import standing
+from simcore.core.fuel_catalogue import RECIPE, Recipe
 from simcore.core.grid import Footprint, MaterialGrid
 from simcore.core.imagination import Budget, Imagine, SpecRejected, parse, validate
 from simcore.core.law import STATELESS, LawInputs
-from simcore.core.limits import ACTION_LIMITS
+from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, WorldLimits
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box, Cylinder, Scene, Spawn, constructing
@@ -853,23 +863,33 @@ ROOT = Path(__file__).resolve().parents[1]
 # Rig format v1 (D20): 0 is the retired physics format, refused by version and never migrated.
 
 
-def test_every_shipped_data_file_is_at_its_formats_current_version():
-
-    # Each data directory has one reader and one format; a file in a directory no reader owns is an error, so a new
-    # kind of data file can't ship without a version and a loader.
-    readers: dict[str, tuple[Callable[[Path], object], int]] = {
-        "rigs": (RigProfile.load, RIG_PROFILE.version),
-        "materials": (load_materials, MATERIAL_TABLE.version),
-        "world": (load_action_limits, ACTION_LIMITS.version),
+def _reader_of(rel: str) -> tuple[Callable[[Path], object], int] | None:
+    """The one reader that owns a shipped data file, keyed by file (fire_solid §5.1): a named file, or a rig."""
+    named: dict[str, tuple[Callable[[Path], object], int]] = {
+        "materials/core.yaml": (load_materials, MATERIAL_TABLE.version),
+        "materials/chemistry.yaml": (load_chemistry, CHEMISTRY.version),
+        "world/actions.yaml": (load_action_limits, ACTION_LIMITS.version),
+        "world/limits.yaml": (load_world_limits, WORLD_LIMITS.version),
     }
+    if rel in named:
+        return named[rel]
+    if rel.startswith("rigs/") and rel.count("/") == 1:
+        return RigProfile.load, RIG_PROFILE.version
+    return None
+
+
+def test_every_shipped_data_file_is_at_its_formats_current_version():
+    # Each data file has one reader and one format, keyed by file, not by directory: chemistry.yaml sits beside
+    # core.yaml with another reader. A file no reader owns is an error, so a new kind of data file can't ship without
+    # a version and a loader.
     # The files git tracks, not whatever is on disk: a Finder .DS_Store is not a data file.
     listed = git(ROOT, "ls-files", "data").stdout
     files = [ROOT / line for line in listed.splitlines()]
     assert files
     for path in files:
-        kind = path.relative_to(DATA).parts[0]
-        assert kind in readers, f"{path}: no reader owns data/{kind}/"
-        load, version = readers[kind]
+        owner = _reader_of(path.relative_to(DATA).as_posix())
+        assert owner is not None, f"{path}: no reader owns it"
+        load, version = owner
         assert path.suffix == ".yaml", path
         shipped = yaml.safe_load(path.read_text())["version"]
         assert type(shipped) is int, path  # False == 0, but false is not version 0
@@ -877,9 +897,17 @@ def test_every_shipped_data_file_is_at_its_formats_current_version():
         load(path)
 
 
+@pytest.mark.parametrize("rel", ["materials/notes.yaml", "world/zones.yaml", "rigs/old/rig.yaml", "fire/x.yaml"])
+def test_a_data_file_no_reader_owns_stays_an_error(rel):
+    assert _reader_of(rel) is None
+
+
 @pytest.mark.parametrize(
     ("load", "fixture"),
-    [(load_materials, "core.yaml"), (load_action_limits, "actions.yaml")],
+    [
+        (load_materials, "core.yaml"),
+        (load_action_limits, "actions.yaml"),
+    ],
 )
 def test_the_committed_v0_files_still_load(load, fixture):
     # Golden files at version 0. When a format moves on, its reader must still load these (a migration) or refuse
@@ -897,6 +925,92 @@ def test_the_committed_v0_files_still_load(load, fixture):
         assert golden.by_name == shipped.by_name
     else:
         assert golden == shipped
+
+
+_CITED = {"tag": "engineering", "source": "synthetic test fixture"}
+_FIXTURE = {"tag": "engineering", "source": "synthetic test fixture (tests/fixtures/fire/README.md)"}
+_BOARD_BULK = "(1 - void_fraction) / sum(fraction / density)"
+_STICK_BULK = "(1 - void_fraction) x the component's density"
+
+
+def _fire_v0_chemistry() -> Chemistry:
+    """Every value of the v0 chemistry golden, written out: a migration that drops or moves any of them is caught."""
+    return Chemistry(
+        components={
+            "cellulose_like": Component(
+                "cellulose_like", 1, 1500.0, {"density_kg_m3": _FIXTURE}, formula={"C": 6, "H": 10, "O": 5}
+            ),
+            "char_like": Component(
+                "char_like", 2, 1800.0, {"density_kg_m3": _FIXTURE}, mass_fractions={"C": 0.9, "H": 0.02, "O": 0.08}
+            ),
+            "wax_like": Component("wax_like", 3, 900.0, {"density_kg_m3": _FIXTURE}),
+        },
+        species={
+            "volatiles_like": Species("volatiles_like", 1, {"C": 1, "H": 2, "O": 1}),
+            "vapour_like": Species("vapour_like", 2),
+        },
+        reactions={
+            "pyrolysis_like": Reaction(
+                "pyrolysis_like", "cellulose_like", 1.0e10, 1.5e5, 1.0, 400.0, 4.0e5,
+                {"char_like": 0.25, "volatiles_like": 0.75},
+                dict.fromkeys(("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "yields"), _CITED),
+            )
+        },
+        retired={"components": {"old_resin": 7}, "species": {}, "recipes": {"old_crate": 9}},
+    )  # fmt: skip
+
+
+def _fire_v0_recipes() -> tuple[Recipe, Recipe]:
+    """Every value of the two v0 recipe goldens (a slab with a variant, a rod), written out."""
+    strip, nodes = (
+        {"kind": "strip", "length_m": 0.02},
+        {"kind": "fds_stretch", "stretch": 1.2, "max_nodes_per_part": 12},
+    )
+    board = Recipe(
+        "board_like",
+        2,
+        "object",
+        {"cellulose_like": 0.8, "char_like": 0.2},
+        0.5,
+        775.8620689655172,
+        {"rod": None, "slab": {"length_m": (0.1, 2.0), "width_m": (0.05, 0.5), "thickness_m": (0.005, 0.05)}},
+        strip,
+        nodes,
+        {
+            "void_fraction": _CITED,
+            "bulk_density_kg_m3": {"tag": "derived", "source": "(1 - void_fraction) / sum(fraction / density)"},
+        },
+        loadings={"wax_like": 50.0},
+        variants={"wax_loading": {"loading": "wax_like", "min_kg_m3": 0.0, "max_kg_m3": 200.0, "default_kg_m3": 50.0}},
+    )
+    stick = Recipe(
+        "stick_like",
+        1,
+        "object",
+        {"cellulose_like": 1.0},
+        0.6,
+        600.0,
+        {"rod": {"length_m": (0.05, 1.0), "radius_m": (0.002, 0.02)}, "slab": None},
+        strip,
+        nodes,
+        {
+            "void_fraction": _CITED,
+            "bulk_density_kg_m3": {"tag": "derived", "source": "(1 - void_fraction) x the component's density"},
+        },
+    )
+    return board, stick  # fmt: skip
+
+
+def test_the_committed_fire_v0_files_still_load(tmp_path):
+    # Fire's v0 goldens (6.0a) are held to every value they hold, written out here (Wire S2 and its delta), not to the
+    # shipped files: chemistry ships empty and gains cited values at v0, and 6.1 retunes the limits, so a shipped-file
+    # comparison would go red on the first such commit and invite a golden rewrite.
+    golden = Path(__file__).parent / "fixtures" / "formats" / "v0"
+    assert load_chemistry(golden / "chemistry.yaml") == _fire_v0_chemistry()
+    assert load_world_limits(golden / "limits.yaml") == WorldLimits(2000, 20000, 480000, 200.0, 0.05, 0.002)
+    for name in ("recipe.yaml", "recipe_rod.yaml"):
+        (tmp_path / name).write_text((golden / name).read_text())
+    assert load_recipes(tmp_path) == _fire_v0_recipes()
 
 
 def test_the_committed_v0_rig_file_is_refused_by_version_not_migrated():
@@ -926,6 +1040,8 @@ def _newer(text: str) -> str:
         (RigProfile.load, DATA / "rigs" / "rig.yaml", "rig profile .* version must be 1, got 2"),
         (load_materials, DATA / "materials" / "core.yaml", "material table .* version must be 0, got 1"),
         (load_action_limits, DATA / "world" / "actions.yaml", "action limits .* version must be 0, got 1"),
+        (load_chemistry, DATA / "materials" / "chemistry.yaml", "chemistry .* version must be 0, got 1"),
+        (load_world_limits, DATA / "world" / "limits.yaml", "world limits .* version must be 0, got 1"),
     ],
 )
 def test_a_file_from_a_newer_format_is_refused_for_its_version_not_its_new_fields(tmp_path, load, source, message):
@@ -933,6 +1049,13 @@ def test_a_file_from_a_newer_format_is_refused_for_its_version_not_its_new_field
     path.write_text(_newer(source.read_text()))
     with pytest.raises(ValueError, match=message):
         load(path)
+
+
+def test_a_recipe_from_a_newer_format_is_refused_for_its_version_not_its_new_fields(tmp_path):
+    source = Path(__file__).parent / "fixtures" / "fire" / "recipes" / "a_stick.yaml"
+    (tmp_path / "a.yaml").write_text(_newer(source.read_text()))
+    with pytest.raises(ValueError, match=f"recipe .* version must be {RECIPE.version}, got {RECIPE.version + 1}"):
+        load_recipes(tmp_path)
 
 
 def test_a_scene_from_a_newer_format_is_refused_for_its_version_not_its_new_fields():

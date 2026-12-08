@@ -1,0 +1,15 @@
+# Synthetic recipe for the 6.0a tests (../README.md): a rod of one component, no loadings.
+version: 0
+name: stick_like
+id: 1
+representation: object
+components: {cellulose_like: 1.0}
+void_fraction: 0.6
+bulk_density_kg_m3: 600.0
+kinds:
+  rod: {length_m: [0.05, 1.0], radius_m: [0.002, 0.02]}
+segment_class: {kind: strip, length_m: 0.02}
+node_rule: {kind: fds_stretch, stretch: 1.2, max_nodes_per_part: 12}
+provenance:
+  void_fraction: {tag: engineering, source: "synthetic test fixture"}
+  bulk_density_kg_m3: {tag: derived, source: "(1 - void_fraction) x the component's density"}

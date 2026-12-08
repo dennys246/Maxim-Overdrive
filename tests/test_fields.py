@@ -55,3 +55,16 @@ def test_every_law_writes_only_fields_that_declare_it():
 def test_an_unknown_field_has_no_writers():
     with pytest.raises(KeyError):
         fields.writers_of("pressure")
+
+
+def test_the_fuel_tables_are_reserved_owned_here_and_read_by_nothing_yet():
+    # fire_solid §1.1 (6.0a): named and typed before FuelStore exists. No reader allocates, publishes or digests a
+    # reserved table, because every reader takes cell_fields(); its writers arrive with 6.0b.
+    reserved = [spec for spec in fields.FIELDS if spec.reserved]
+    assert [s.name for s in reserved] == ["fuel_objects", "fuel_segments", "fuel_nodes", "fuel_contact", "fuel_pending"]
+    assert all(s.writers == () and s.container == "fuel table" for s in reserved)
+    assert not set(fields.cell_fields()) & set(reserved)
+    assert all(spec.writers for spec in fields.FIELDS if not spec.reserved)
+    contact = next(s for s in reserved if s.name == "fuel_contact")
+    assert not contact.saved  # derived (F15)
+    assert not contact.digested

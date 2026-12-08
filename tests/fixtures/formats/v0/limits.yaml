@@ -1,0 +1,10 @@
+# Golden file at format version 0, copied from data/world/limits.yaml with its comments removed. Never edit it to match a
+# newer format: tests/test_validation.py::test_the_committed_fire_v0_files_still_load holds the reader to it.
+version: 0
+fuel:
+  max_objects: 2000
+  max_segments: 20000
+  max_padded_nodes: 480000
+  max_surface_m2: 200.0
+  contact_spacing_m: 0.05
+  min_slab_thickness_m: 0.002
