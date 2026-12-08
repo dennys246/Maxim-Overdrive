@@ -661,7 +661,8 @@ Fields and tests laid now (detail and test designs in `npcs_and_sem.md` §2–§
 
 ### 8.2 Content and licence (B-5; S9, X S-9, TB-S8)
 
-Code: Apache-2.0 (`LICENSE`). Story, characters, lore, art and audio: all rights reserved (`ASSETS_LICENSE.md`).
+Code: Apache-2.0 (`LICENSE`). Story, characters, lore, art and audio: all rights reserved (`ASSETS_LICENSE.md`),
+except `content/poc/` (CC BY 4.0; O151).
 
 | `data/` file | Owner | Licence |
 |---|---|---|
@@ -673,12 +674,12 @@ Code: Apache-2.0 (`LICENSE`). Story, characters, lore, art and audio: all rights
 | the SEM vocabulary and default affordance descriptions | engine | Apache-2.0 |
 
 - **No default path into data from the core** (§3). Engine tests use Apache fixture tables under `tests/fixtures/`.
-- **The wheel:** the engine distribution excludes `content/`. Game content ships in a second distribution with its
-  own licence when it exists. A check lists each wheel's files against B8's manifest.
+- **The wheel:** the engine distribution excludes `content/`. Game content ships in a second distribution, as
+  licensed above. A check lists each wheel's files against B8's manifest.
 - **The material split** gives the engine file and the content file disjoint, closed key sets, and the merge refuses
   an override, so content (later, mods) can never set a physical property.
 - **The shipped values stay under the resolution gate (foundations Arch S12).** Calibrations decide outcome classes
-  (breach, ignition, burn-out), so moving them to content must not take them out of the cross-tier and closed-form
+  (breach, ignition, burn-out), so moving them to content must keep them in the cross-tier and closed-form
   tests. The game's gate runs `engine.verify`'s cross-tier suite over its own content tables, as a required check born
   with the content file in material table v1. A retune that puts a value inside a band where profiles disagree goes
   red in the game's gate, not in the lab.

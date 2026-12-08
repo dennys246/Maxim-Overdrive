@@ -44,4 +44,5 @@ print(RegionInstrument(sim.frames, "crate", "integrity").value())  # read from t
 ## License
 
 - **Code:** Apache-2.0 (`LICENSE`).
-- **Story, characters, lore, art and audio:** all rights reserved (`ASSETS_LICENSE.md`).
+- **Story, characters, lore, art and audio:** all rights reserved (`ASSETS_LICENSE.md`), apart from the
+  proof-of-concept slice in `content/poc/`, which is CC BY 4.0.
