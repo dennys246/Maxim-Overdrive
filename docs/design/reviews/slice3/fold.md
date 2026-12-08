@@ -129,6 +129,10 @@ ruled:
    longer waits for K1; the vending machine moves to the alley face of the data center's wall.
 6. **Drop muscle glycogen;** Overdrive keeps slice 2's cost, heat then pain (ruling R4).
 7. **Decide the body at entry:** the re-check maps stores onto step 5b's body where it provides them.
+8. **A rest is the host's** (on AD2): the time dial's sleep preset (`world_v2.md` §0, items 2, 4 and 8), taken by
+   the host on the player's request and logged as a host act, never an intent; "nothing scaled" means stores and
+   rates (O146).
+9. **Collapse costs nothing beyond ending the shift** in slice 3; whether it should goes to Phase 5's needs work (O147).
 
 **Every status below is the author's, set on those rulings (O25),** not a reader's.
 
@@ -136,8 +140,9 @@ ruled:
 |---|---|
 | Moot: air cut (ruling 5) | round 1 open: E4, W2, W3; new: DE1, DE2, DN (lung-washout lag), Q1, Q2, N4, DW1, BFD5, BFD6, BFD7, Game design D3, Client D5, Client D3, plan and scope D1 |
 | Moot: muscle glycogen dropped (ruling 6) | round 1 open: W6; new: AD3, BFD1, BFD9, DE3, Q4, N1, Game design D4, plan and scope D6 |
+| Resolved by owner ruling 8 | AD2 (a player `rest` against `world_v2.md` §0's host-only time dial): the plan's §1 and §3.6 now cite §0 and make the rest a host act |
 | Folded: errors in the fold | BFD2, DE4 and Physics N2 (the liver pays a third of the resting draw and lasts about a day); Q5 and DW8 (night is one ambient, used by the air cells and the fire law); AD2's citation half is not folded (below) |
-| Deferred to the entry re-check (author's, on ruling 4) | round 1 open: A2, A3, A5, BF7, D8, C6, C9, G5, G6, G7, G10, W7, W11, W13, S3, S8, S9; A7's trigger fired when the owner assigned O143 to O150; S3-1 is O143, cited from the roadmap's premise section. New: Client D1 (BLOCKER: the rest's presentation and wire contract), AD1, AD2 (a player `rest` against `world_v2.md` §0's host-only time dial), AD4, DD1, DD2, DD3, BFD3, BFD4, Q3, DW2, DW3, DW4, Client D2, D4, D6, D7, Game design D1, D2, D5, plan and scope D2, D3, D4 |
+| Deferred to the entry re-check (author's, on ruling 4) | round 1 open: A2, A3, A5, BF7, D8, C6, C9, G5, G6, G7, G10, W7, W11, W13, S3, S8, S9; A7's trigger fired when the owner assigned O143 to O150; S3-1 is O143, cited from the roadmap's premise section. New: Client D1 (BLOCKER: the rest's presentation and wire contract), AD1, AD4, DD1, DD2, DD3, BFD3, BFD4, Q3, DW2, DW3, DW4, Client D2, D4, D6, D7, Game design D1, D2, D5, plan and scope D2, D3, D4 |
 
 Client D1 is a contract BLOCKER, and the rule says contract blockers fold or the owner overrules them. Ruling 4
 defers it to the entry re-check, which is the owner's recorded overrule for now; the re-check folds it before any

@@ -19,8 +19,8 @@ Citations: "ruling R*n*" is the owner's (`reviews/slice2/rulings.md`, O117); "ph
 | O143 (S3-1) | Survival needs are a layer under the missions, never the objective on their own | owner, 2026-12-07 |
 | O144 (S3-2) | Starts when slice 2's verdict has merged and the entry re-check (§10) has passed | owner, 2026-12-07 |
 | O145 (S3-3) | Three needs: energy (hunger), water, warmth. Air is cut: in this scene a fire's heat harms before its gases can (review delta round); it waits for a scene with an air hazard that isn't a fire. Nutrients are cut: deficiency takes weeks | owner, 2026-12-07 |
-| O146 (S3-4) | One clock, nothing scaled. Every store has its faithful size and every rate its faithful value. Needs bite across **fast-forwarded rests** (§3.6) | owner, 2026-12-07 |
-| O147 (S3-5) | A session is a **shift**: three drills, each followed by a rest, the body and the world carried through. Collapse ends the shift | owner, 2026-12-07 (as proposed) |
+| O146 (S3-4) | One clock; stores and rates unscaled: every store has its faithful size and every rate its faithful value. Needs bite across **fast-forwarded rests** (§3.6), the time dial's sleep preset, which only the host takes | owner, 2026-12-07 |
+| O147 (S3-5) | A session is a **shift**: three drills, each followed by a rest, the body and the world carried through. Collapse ends the shift and costs nothing more | owner, 2026-12-07 (as proposed) |
 | O148 (S3-6) | No NPC has needs; the roadmap's Phase 5 economy of needs gets its own closed scene first | owner, 2026-12-07 (as proposed) |
 | O149 (S3-7) | Overdrive costs what slice 2's does: heat debt, then pain past a pain point (ruling R4). No energy store pays for it | owner, 2026-12-07 |
 | O150 (S3-8) | Time-box: four weeks from the start (§4); overruns cut scope (§7), never extend | owner, 2026-12-07 (as proposed) |
@@ -123,7 +123,9 @@ derives nothing.
 
 ### 3.6 The shift and its rests
 
-Three drills at different objects. After each, the player chooses where to rest; `rest` steps the world unpaced,
+Three drills at different objects. After each, the player chooses where to rest and asks for it; the host takes the rest as the time dial's sleep preset
+(`docs/design/world_v2.md` §0, items 2, 4 and 8: time control is host-only), logged as a host act, never an intent. It
+steps the world unpaced,
 through the same simulation step, to the next drill's tick hours later (in data), so replay is unchanged. Rest under
 the rain and you wake cold; rest without drinking and you wake thirsty. At about 1 ms per tick (measured on slice 1's
 simulation), an hour of world takes about 36 s; week 1 measures it on slice 3's.
@@ -134,7 +136,7 @@ Everything timed (relights, rests, a drill's end, slowdowns) counts ticks inside
 package is `slice3_server`, its log `slice3-log-1`, its data versioned on its own, and every tunable is in its config's
 file list. The digest covers a full serialization of the state, tested by changing each field. Collapse puts the
 simulation in an ended state at its tick, with a stated precedence when two causes cross on one tick; the server keeps
-running and metrics stop there. The log adds request records and rest choices. Each drill relights, through
+running and metrics stop there. The log adds request records, rest requests and the host's rest acts. Each drill relights, through
 `kindle`'s path, from an ordered list of objects, skipping any burnt out.
 
 ### 3.8 Divergences from the body's contract
