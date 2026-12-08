@@ -7,8 +7,8 @@ leg. Mechanisms nothing else depends on go to §13's build steps as tests to wri
 on the review (`reviews/subcell_solids/`).
 
 **Owners it leans on, never restates:** `fire_solid.md` §1–§5 (fuel objects); `sim_core.md` §4–§7 (flow, laws,
-Topology, registry); `world_model.md` §2–§6; `client_objects.md` §3 (wire); `sem_stimuli.md`; `tile_and_client.md`
-§3.4 (codes); `boundaries.md` §5.3, §5.4, §6.3.
+Topology, registry); `world_model.md` §2–§6; `client_objects.md` §3 (wire); `sem_stimuli.md`; `generated/refusals.md`
+(codes); `boundaries.md` §5.3, §5.4, §6.3.
 
 ## 1. Landing order
 
@@ -449,7 +449,7 @@ One set of codes serves fuel and structure (D36 (4)):
 | `bad_key` | yes | loader | an `h_contact` pair not in sorted order |
 
 - **The classes are what a generator may be fed:** spec faults, with the part's index (a number the world writes);
-  never world outcomes (D36 (3)). The class column belongs with `tile_and_client.md` §3.4 (§12).
+  never world outcomes (D36 (3)). The class column belongs with `refusals.py`'s class table (§12).
 - **A code is a function of authored geometry, the spec and the world in metres,** never of representation: it reads
   the same for a 0.39 m part and a 0.41 m part.
 - **`too_small` is produced by nothing.** Its producers are recoded: the cell-centre test disappears with §2.4,
@@ -492,7 +492,7 @@ S0's rows are applied on this branch (D37 (2)); the rest are proposed for their 
 | `sim_core.md` §9, §12 | the new digest members and their place; the breaks of §2.4, §11.3 and §11.4 |
 | `schema.py` (`Format`) | spec v0 as the one named format read without a version key (§11.2) |
 | `applier.py` (`_check_region`, `_on_region`) | §4.3's "gone"; the footprint as the union of cell and object parts (§7.1) |
-| `tile_and_client.md` §3.4 | the new codes, and a class column (spec fault or world outcome) |
+| `refusals.py` (`generated/refusals.md`) | the new codes, and a class column (spec fault or world outcome) |
 | `sem_stimuli.md` §6.2, §7.4, §2.2 | T11's material and support categories; the never-perceivable list (§9); the future contact-force row and its trigger |
 | `sem_stimuli.md` §7.1 | object contact read at onset into the carried sub-mesh; `radiant_emitters` keyed by tile for objects (§5.1) |
 | `client_rendering.md` §4.1 | `welcome` carries the material map (§10) |

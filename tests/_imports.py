@@ -90,8 +90,9 @@ ALLOWED: dict[str, dict[str, str]] = {
     # the host (boundaries §2.2, layer 8): sessions and their time authority, the intent log and replay, pure values
     "simcore.host": {
         "__future__": "postponed annotations",
-        "collections": "Callable, Iterable, Mapping and Sequence, types only",
+        "collections": "Callable, Iterable, Iterator, Mapping and Sequence, types only",
         "dataclasses": "the session's and the log's frozen types",
+        "functools": "partial, a log line's reader bound to its line",
         "types": "MappingProxyType, the log header's empty SEM slots, read-only",
         "typing": "TimeAuthority, a Protocol",
     },
@@ -101,7 +102,7 @@ ALLOWED: dict[str, dict[str, str]] = {
         "collections": "Mapping",
         "numpy": "its version, its build's BLAS (show_config) and the CPU features its dispatch uses (opt_func_info)",
         "os": "PYTHONHASHSEED, read from the environment",
-        "platform": "the machine and the Python version",
+        "platform": "the machine, the Python version, and the OS with its C library's or macOS's release",
         "scipy": "its version",
     },
     # the WebSocket server (boundaries §5.3): the transport, the only module that speaks to a socket
@@ -166,7 +167,7 @@ _NAMES_CORE = frozenset({
 
 # the file gate: paths, and strict YAML through a SafeLoader subclass
 _NAMES_LOADERS = frozenset({
-    "__future__.annotations", "collections.Counter", "collections.abc.Mapping", "collections.abc.Sequence",
+    "__future__.annotations", "collections.Counter", "collections.abc.Sequence",
     "os.O_NOCTTY", "os.O_NONBLOCK",
     "os.scandir", "os.stat",
     "os.O_RDONLY", "os.close", "os.fdopen", "os.fstat", "os.open", "pathlib.Path", "re.compile", "stat.S_ISREG",
@@ -203,14 +204,16 @@ _NAMES_VERIFY = frozenset({
 
 # the host's sessions: frozen values and a Protocol
 _NAMES_HOST = frozenset({
-    "__future__.annotations", "collections.abc.Callable", "collections.abc.Iterable", "collections.abc.Mapping",
-    "collections.abc.Sequence", "dataclasses.dataclass", "types.MappingProxyType", "typing.Protocol",
+    "__future__.annotations", "collections.abc.Callable", "collections.abc.Iterable", "collections.abc.Iterator",
+    "collections.abc.Mapping", "collections.abc.Sequence", "dataclasses.dataclass", "functools.partial",
+    "types.MappingProxyType", "typing.Protocol",
 })  # fmt: skip
 
 # the recording environment: versions, the machine, the BLAS build and the CPU dispatch, and the hash seed
 _NAMES_HOST_ENVIRONMENT = frozenset({
     "__future__.annotations", "collections.abc.Mapping", "numpy.__version__", "numpy.lib.introspect.opt_func_info",
-    "numpy.show_config", "os.environ.get", "platform.machine", "platform.python_version", "scipy.__version__",
+    "numpy.show_config", "os.environ.get", "platform.libc_ver", "platform.mac_ver",
+    "platform.machine", "platform.python_version", "platform.release", "platform.system", "scipy.__version__",
 })  # fmt: skip
 
 # the transport: the server, its handshake hook and close codes, and the hello deadline

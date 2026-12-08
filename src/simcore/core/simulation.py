@@ -13,7 +13,7 @@ log with the simulation actually built rather than with a description of it.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 
 from simcore.core import fields
@@ -25,12 +25,14 @@ from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
 from simcore.core.geometry import whole_micrometres
 from simcore.core.imagination import DEFAULT_BUDGET
+from simcore.core.inputs import WorldDocuments, WorldInputs, build
 from simcore.core.intents import LogRecord
 from simcore.core.law import Law
 from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
 from simcore.core.physics import DEFAULT_LAWS, Physics
-from simcore.core.scene import SCENE, Scene
+from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.scene import Scene
 from simcore.core.tick_digest import PER_TICK, SCHEME, Member, StateDigest
 from simcore.core.work import Work, WorkCounters
 from simcore.core.world import World
@@ -81,12 +83,17 @@ class Simulation:
         self._adopt(world, config, laws, tick=1, exposure=exposure, first=frame0)
 
     @classmethod
-    def restore(cls, checkpoint: Checkpoint, *, laws: Sequence[Law] = DEFAULT_LAWS) -> Simulation:
+    def restore(
+        cls, checkpoint: Checkpoint, *, laws: Sequence[Law] = DEFAULT_LAWS, documents: WorldDocuments | None = None
+    ) -> Simulation:
         """The simulation of ``checkpoint`` at its own tick (sim_core.md §2): its first frame is the frame the run last
         published, republished as it was, so an observer reads what it read in the live run; its next `step` runs the
         tick the run would have. A checkpoint whose parts disagree is refused, and the state's member digests are
-        recomputed and must equal the checkpoint's, or nothing is adopted."""
+        recomputed and must equal the checkpoint's, or nothing is adopted. Given the run's ``documents``, it carries
+        their `identity`, and documents whose material table or action limits aren't the checkpoint's are refused
+        (``content_mismatch``); a scene other than the run's is found at the segment's first tick digest (O137)."""
         checkpoint.check()
+        named = None if documents is None else _matching(build(documents), checkpoint)
         sim = cls.__new__(cls)
         cls._adopt(  # the class initialising its own new instance, as __init__ would
             sim,
@@ -97,6 +104,7 @@ class Simulation:
             exposure=checkpoint.exposure(),
             first=checkpoint.frame,
             members=checkpoint.members,
+            named=named,
         )
         return sim
 
@@ -110,6 +118,7 @@ class Simulation:
         exposure: SourceExposure,
         first: Frame,
         members: tuple[Member, ...] | None = None,
+        named: Mapping[str, object] | None = None,
     ) -> None:
         """Become the one simulation of ``world``, whose next tick is ``tick``, with ``first`` as its latest frame
         (frame 0 for an authored world). The orchestrator is built over the world's own grid, so the two can't
@@ -119,6 +128,7 @@ class Simulation:
         self._world, self._config, self._exposure = world, config, exposure
         self._physics = physics = Physics(world.grid, laws)
         self._laws = tuple(laws)  # checked by Physics; the identity names them in order
+        self._named = named  # its inputs' identity, when built from its documents
         self._applier = Applier(world)
         self._clock = Clock(tick)
         self._feed = FrameFeed(first)
@@ -147,27 +157,33 @@ class Simulation:
         return cls(World(scene.build(materials, dx_m=dx_m), limits=limits), config=config, laws=laws)
 
     @classmethod
-    def from_document(
-        cls,
-        scene: object,
-        materials: MaterialTable,
-        *,
-        dx_m: float,
-        config: SimConfig,
-        limits: ActionLimits,
-        laws: Sequence[Law] = DEFAULT_LAWS,
+    def from_documents(
+        cls, documents: WorldDocuments, *, dx_m: float, config: SimConfig, laws: Sequence[Law] = DEFAULT_LAWS
     ) -> Simulation:
-        """A scene document as `SCENE` reads it, built as `from_scene` builds it: how a host, which never reaches the
-        scene build (boundaries.md §2.2), makes a world from the document its log's header names."""
-        return cls.from_scene(Scene.from_dict(scene), materials, dx_m=dx_m, config=config, limits=limits, laws=laws)
+        """The world ``documents`` describe, each read and built by `inputs.build`, voxelized at ``dx_m`` as
+        `from_scene` builds it, and carrying their identity: how a host, which never reaches the scene build
+        (boundaries.md §2.2), makes a world an intent log can name."""
+        inputs = build(documents)
+        sim = cls.from_scene(
+            inputs.scene, inputs.materials, dx_m=dx_m, config=config, limits=inputs.limits, laws=laws
+        )  # fmt: skip
+        cls._name(sim, inputs.identity)  # the class naming its own new instance
+        return sim
+
+    def _name(self, identity: Mapping[str, object]) -> None:
+        self._named = identity
 
     @property
     def identity(self) -> dict[str, object]:
-        """What this simulation is, as an intent log's header records it (boundaries.md §6.3): the grid spacing in
-        whole micrometres, the truth constants, the law tuple in order, the tick digest's scheme, and digests of the
-        field registry and of the imagination budget. A restored simulation has its run's identity."""
+        """What this simulation is, as an intent log's header records it (boundaries.md §6.3): its scene and content
+        (its documents', `inputs.build`), the grid spacing in whole micrometres, the truth constants, the law tuple in
+        order, the tick digest's scheme, and digests of the field registry and of the imagination budget. A
+        simulation built without its documents (`from_scene`, or `restore` without them) has none."""
+        if self._named is None:
+            raise ValueError("a simulation built without its documents has no identity a log can name")
         registry = {"fields": [asdict(f) for f in fields.FIELDS], "inputs": [asdict(i) for i in fields.INPUTS]}
         return {
+            **self._named,
             "dx_um": whole_micrometres(self._world.grid.dx, "dx_m"),
             "config": asdict(self._config),
             "laws": [{"name": w.name, "version": w.version, "cadence": w.cadence.value} for w in self._laws],
@@ -308,7 +324,8 @@ class Simulation:
             raise ValueError("records must be in strictly increasing key order (boundaries.md §6.2)")
 
 
-def scene_identity(scene: object) -> dict[str, object]:
-    """A scene document's entry in a log's header (boundaries.md §6.3): its format's name and version and the digest
-    of the document as `SCENE` reads it, so two spellings of one scene name it alike."""
-    return {"name": SCENE.name, "version": SCENE.version, "digest": digest(SCENE.read(scene, "scene"))}
+def _matching(inputs: WorldInputs, checkpoint: Checkpoint) -> Mapping[str, object]:
+    """``inputs``' identity, if their material table and action limits are the ones ``checkpoint``'s world holds."""
+    if dict(inputs.materials.by_name) != dict(checkpoint.materials.by_name) or inputs.limits != checkpoint.limits:
+        raise Refused("the documents are not the checkpoint's run's", code=RefusalCode.CONTENT_MISMATCH)
+    return inputs.identity

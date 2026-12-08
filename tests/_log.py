@@ -10,19 +10,16 @@ from pathlib import Path
 
 import yaml
 
-from simcore.adapters.loaders import read_document
-from simcore.core.chemistry import CHEMISTRY
+from simcore.adapters.loaders import read_yaml
 from simcore.core.config import T3, SimConfig
 from simcore.core.imagination import Imagine
+from simcore.core.inputs import WorldDocuments
 from simcore.core.intents import RECORD_KIND_OF, Action, Extinguish, Ignite, LogRecord, Strike
 from simcore.core.law import Law
-from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits
-from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.physics import DEFAULT_LAWS
 from simcore.core.scene import Box
 from simcore.core.simulation import Simulation, TickReport
-from simcore.host.intent_log import Header, Recorder
-from simcore.host.replay import WorldDocuments, header
+from simcore.host.recorder import Recorder
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -30,22 +27,21 @@ DX_M = 0.2
 ROOT_ID = "test-root-0001"
 # A recorded environment pinned for tests that build a header but don't compare machines.
 ENVIRONMENT: Mapping[str, object] = {
-    "python": "3.12.0", "numpy": "2.0.0", "scipy": "1.0.0", "machine": "test",
+    "python": "3.12.0", "numpy": "2.0.0", "scipy": "1.0.0", "machine": "test", "os": "test",
     "cpu_features": "sha256/c14n-1:" + "0" * 64, "blas": "none", "blas_threads": None, "hash_seed": None,
     "engine_sha": None, "dirty": None,
 }  # fmt: skip
 
 
 def documents() -> WorldDocuments:
-    """The alley fixture and the shipped data files, read as a host would read them."""
-    scene = yaml.safe_load((ROOT / "tests" / "fixtures" / "scenes" / "alley_box.yaml").read_text())
+    """The alley fixture and the shipped data files, as a host's file gates parse them."""
     return WorldDocuments(
-        scene=scene,
-        materials=read_document(DATA / "materials" / "core.yaml", MATERIAL_TABLE),
-        chemistry=read_document(DATA / "materials" / "chemistry.yaml", CHEMISTRY),
+        scene=yaml.safe_load((ROOT / "tests" / "fixtures" / "scenes" / "alley_box.yaml").read_text()),
+        materials=read_yaml(DATA / "materials" / "core.yaml"),
+        chemistry=read_yaml(DATA / "materials" / "chemistry.yaml"),
         recipes=(),  # the game ships no recipes until step 8's content/
-        world_limits=read_document(DATA / "world" / "limits.yaml", WORLD_LIMITS),
-        actions=read_document(DATA / "world" / "actions.yaml", ACTION_LIMITS),
+        world_limits=read_yaml(DATA / "world" / "limits.yaml"),
+        actions=read_yaml(DATA / "world" / "actions.yaml"),
     )
 
 
@@ -69,19 +65,15 @@ def session() -> dict[int, list[LogRecord]]:
     }
 
 
-def build(docs: WorldDocuments, *, config: SimConfig = T3, laws: Sequence[Law] = DEFAULT_LAWS) -> Simulation:
-    """``docs``'s world at construction, under ``laws`` (the splitting bar's reversed tuple, say)."""
-    limits, materials = ActionLimits.from_document(docs.actions), MaterialTable.from_document(docs.materials)
-    return Simulation.from_document(docs.scene, materials, dx_m=DX_M, config=config, limits=limits, laws=laws)
-
-
 def start(
     docs: WorldDocuments | None = None, *, config: SimConfig = T3, laws: Sequence[Law] = DEFAULT_LAWS
-) -> tuple[Simulation, Header]:
-    docs = documents() if docs is None else docs
-    sim = build(docs, config=config, laws=laws)
-    head = header(docs, sim, root_id=ROOT_ID, segment=0, first_tick=sim.tick, environment=ENVIRONMENT)
-    return sim, head
+) -> Simulation:
+    """``docs``' world at construction, under ``laws`` (the splitting bar's reversed tuple, say)."""
+    return Simulation.from_documents(documents() if docs is None else docs, dx_m=DX_M, config=config, laws=laws)
+
+
+def recorder(simulation: Simulation, sink: Callable[[str], None], *, segment: int = 0) -> Recorder:
+    return Recorder(simulation, root_id=ROOT_ID, segment=segment, environment=ENVIRONMENT, sink=sink)
 
 
 class Tape:
@@ -104,9 +96,8 @@ def run(recorder: Recorder, ticks: int, schedule: Mapping[int, list[LogRecord]],
 
 def recorded(ticks: int = 14, schedule: Mapping[int, list[LogRecord]] | None = None) -> tuple[str, list[TickReport]]:
     """The scripted session recorded from construction: the log's text and each tick's report."""
-    sim, head = start()
     tape = Tape()
-    reports = run(Recorder(sim, head, sink=tape), ticks, session() if schedule is None else schedule)
+    reports = run(recorder(start(), tape), ticks, session() if schedule is None else schedule)
     return tape.text, reports
 
 

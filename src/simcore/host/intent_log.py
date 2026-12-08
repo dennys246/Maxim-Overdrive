@@ -1,6 +1,6 @@
 """The intent log (`docs/design/sim_core.md` §14; record and header `boundaries.md` §6.2 and §6.3): its format, the
-reader that turns a log's text into a header and validated tick batches, and the writer that logs a running
-simulation.
+reader that turns a log's text into a header and validated tick batches, and the one way a logged tick is stepped
+(`step_tick`), which the writer (`recorder.Recorder`) and replay share, so the two classify a tick's ending alike.
 
 A log is UTF-8 text, one c14n-1 document per line, each ending in a newline: the header first, then for each tick
 from the header's ``first_tick`` its records in key order and one ``tick_digest`` line carrying that tick's digest
@@ -14,15 +14,17 @@ line after it. A tick line's ``status`` says how the tick ended:
 - ``rolled_back``: the step raised before its window committed, so the tick changed nothing. It is the log's last
   line: a host whose simulation raised stops logging, and replay steps the batch and expects the same raise.
 
-A tick that raised names the exception's class (``raised``). A log may also end mid-tick, its last tick's records
-with no tick line, when its process stopped during a step (an interrupt, a crash): the reader keeps those records
-as the log's ``tail``, which replay reports and doesn't step, rather than refusing the log a bug report most needs.
+A tick that raised names the exception's class (``raised``, a wire name, `raised_name`). A log may also end
+mid-tick, its last tick's records with no tick line, when its process stopped during a step (an interrupt, a
+crash): the reader keeps those records as the log's ``tail``, which replay reports and doesn't step, rather than
+refusing the log a bug report most needs.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from types import MappingProxyType
 
 from simcore.core.config import SimConfig
@@ -33,23 +35,30 @@ from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, ListOf, Nested, Real, Schema, Whole
 from simcore.core.simulation import Simulation, TickReport
 from simcore.core.tick_digest import SCHEME as TICK_SCHEME
+from simcore.protocol.messages import PROTOCOL
 from simcore.protocol.strict_json import decode
 
 __all__ = [
     "INTENT_LOG",
     "STATUSES",
+    "TICK_MAX",
+    "Ending",
     "Header",
     "Log",
-    "Recorder",
     "TickBatch",
+    "TickRaised",
+    "TickRule",
     "encode_line",
+    "raised_name",
     "read_log",
+    "step_tick",
+    "world_of",
 ]
 
 VOCABULARY = 0  # the record kinds log v0 carries: action vocabulary v0 (ignite, strike, douse) and imagine
 MAX_LINE_BYTES = 2**20  # one line's budget: an imagined object's spec is its largest record
 _INT = 2**31 - 1
-_TICK_MAX = 2**53 - 1
+TICK_MAX = 2**53 - 1
 STATUSES = ("published", "unpublished", "rolled_back")
 
 # -- the header (boundaries.md §6.3, as O123 rules it for v0) ------------------------------------------------------
@@ -57,7 +66,7 @@ STATUSES = ("published", "unpublished", "rolled_back")
 ENTRY = Schema((Field("name", WireName()), Field("version", Whole(0, _INT)), Field("digest", Digest())))
 _CONFIG = Schema(
     (
-        Field("tick_us", Whole(1, _TICK_MAX)),
+        Field("tick_us", Whole(1, TICK_MAX)),
         Field("physics_every", Whole(1, _INT)),
         Field("substep_refine", Whole(1, _INT)),
     )
@@ -76,6 +85,7 @@ ENVIRONMENT = Schema(
         Field("numpy", WireName()),
         Field("scipy", WireName()),
         Field("machine", WireName()),
+        Field("os", WireName()),  # the OS and its maths libraries' release: Accelerate's on macOS, glibc's on Linux
         Field("cpu_features", Digest()),  # the sorted CPU features numpy dispatches on, as one digest
         Field("blas", WireName()),
         Field("blas_threads", Whole(1, 4096), nullable=True),
@@ -84,7 +94,9 @@ ENVIRONMENT = Schema(
         Field("dirty", Flag(), nullable=True),
     )
 )
-# sem_stimuli.md §5's slots, reserved: typed now, null until the SEM half (step 5a) fills them (O123).
+# sem_stimuli.md §5's slots, reserved: typed now, null until the SEM half (step 5a) fills them (O123). They are their
+# own part, carried and reported, never in the world part: §5 compares them lane by lane, so adding a row isn't a
+# mismatch (step 6c review BF1; owner, 2026-12-07).
 _SEM_CONSTANTS = Schema(
     (
         Field("k_tolerance", Real(lo=0.0)),
@@ -111,11 +123,13 @@ SEM_SLOTS = Schema(
 EMPTY_SEM: Mapping[str, None] = MappingProxyType({f.name: None for f in SEM_SLOTS.fields})
 
 # The header's world part: what a replay must be given exactly, or it is refused (a content mismatch). The rest,
-# the session part and the environment, a replay reports.
+# the SEM slots, the session part and the environment, a replay reports. The engine's build is the environment's
+# engine_sha, not a world entry (step 6c review A4; owner, 2026-12-07).
 WORLD_KEYS = (
     "scene", "dx_um", "config", "laws", "tick_digest", "registry", "content", "budget", "vocabulary", "protocol",
-    "engine", "sem",
 )  # fmt: skip
+# The environment entries that change a run's bits: a replay promises equal digests only where all of them match.
+BIT_ENTRIES = ("machine", "os", "numpy", "scipy", "blas", "cpu_features")
 HEADER = Schema(
     (
         Field("scene", Nested(ENTRY)),
@@ -128,11 +142,10 @@ HEADER = Schema(
         Field("budget", Digest()),  # the imagination budget
         Field("vocabulary", Whole(0, _INT)),
         Field("protocol", Whole(0, _INT)),
-        Field("engine", WireName()),  # the engine build
         Field("sem", Nested(SEM_SLOTS)),
         Field("root_id", Opaque(64)),  # the log's root id: every segment of one session shares it
         Field("segment", Whole(0, _INT)),  # 0 from construction; each restore opens the next
-        Field("first_tick", Whole(1, _TICK_MAX)),
+        Field("first_tick", Whole(1, TICK_MAX)),
         Field("environment", Nested(ENVIRONMENT)),
     )
 )
@@ -173,6 +186,10 @@ class Header:
         return self.doc["environment"]  # type: ignore[return-value]  # the schema's Nested
 
     @property
+    def sem(self) -> Mapping[str, object]:
+        return self.doc["sem"]  # type: ignore[return-value]  # the schema's Nested
+
+    @property
     def first_tick(self) -> int:
         return self.doc["first_tick"]  # type: ignore[return-value]  # a Whole
 
@@ -180,6 +197,12 @@ class Header:
     def config(self) -> SimConfig:
         values: Mapping[str, int] = self.doc["config"]  # type: ignore[assignment]  # the schema's Nested of Wholes
         return SimConfig(**values)
+
+
+def world_of(simulation: Simulation) -> dict[str, object]:
+    """The world part (``WORLD_KEYS``) of a log of ``simulation``: its identity (`Simulation.identity`, which only a
+    simulation built from its documents has) and the vocabulary and protocol this log is written in."""
+    return {**simulation.identity, "vocabulary": VOCABULARY, "protocol": PROTOCOL}
 
 
 # -- lines ------------------------------------------------------------------------------------------------------------
@@ -198,7 +221,7 @@ def tick_line(tick: int, status: str, digest: bytes | None, raised: str | None =
 _TICK = Schema(
     (
         Field("kind", Choice(("tick_digest",))),
-        Field("tick", Whole(1, _TICK_MAX)),
+        Field("tick", Whole(1, TICK_MAX)),
         Field("status", Choice(STATUSES)),
         Field("digest", WireName(), nullable=True),
         Field("raised", WireName(), nullable=True),  # the exception's class, when the tick raised
@@ -206,31 +229,27 @@ _TICK = Schema(
 )
 
 
-def _decoded(line: str, n: int) -> object:
+def _decoded(line: str) -> object:
     """A line's document, refused unless the line is its own c14n-1 text: one form per document, so two logs that
     say the same thing are the same bytes and a hand-edited line can't pass as written."""
-    doc = decode(line, max_bytes=MAX_LINE_BYTES)
-    try:
-        same = canonical(doc) == line
-    except TypeError:  # a value c14n-1 has no form for: not a line this format writes
-        same = False
-    if not same:
-        raise Refused(f"line {n} is not in c14n-1 form", code=RefusalCode.BAD_SHAPE)
+    doc = decode(line, max_bytes=MAX_LINE_BYTES)  # every value decode takes, c14n-1 has a form for
+    if canonical(doc) != line:
+        raise Refused("not in c14n-1 form", code=RefusalCode.BAD_SHAPE)
     return doc
 
 
-def _digest(raw: object, status: str, raised: object, n: int) -> bytes | None:
+def _digest(raw: object, status: str, raised: object) -> bytes | None:
     """A tick line's digest: 64 hex characters exactly when the tick published, and null otherwise; and the class of
     what it raised, exactly when it didn't publish."""
     if (raised is None) != (status == "published"):
-        raise Refused(f"line {n}: a tick names what it raised exactly when it didn't publish", code=_ORDER)
+        raise Refused("a tick names what it raised exactly when it didn't publish", code=_ORDER)
     if status != "published":
         if raw is not None:
-            raise Refused(f"line {n}: a {status} tick has no digest", code=RefusalCode.BAD_SHAPE, field="digest")
+            raise Refused(f"a {status} tick has no digest", code=RefusalCode.BAD_SHAPE, field="digest")
         return None
     text = raw if isinstance(raw, str) else ""
     if len(text) != 64 or text.strip("0123456789abcdef"):
-        raise Refused(f"line {n}: a published tick's digest is 64 hex characters", code=RefusalCode.BAD_SHAPE)
+        raise Refused("a published tick's digest is 64 hex characters", code=RefusalCode.BAD_SHAPE)
     return bytes.fromhex(text)
 
 
@@ -258,12 +277,13 @@ class Log:
     tail: tuple[LogRecord, ...] = ()
 
 
-class _Ticks:
+class TickRule:
     """The one rule for a log's ticks, which the reader and the writer share, so a writer can't log a batch its
     reader refuses: consecutive ticks from the header's first, each batch in key order within its tick, one
     (actor_id, seq) per log, and nothing after a rolled-back tick."""
 
     def __init__(self, header: Header) -> None:
+        self.header = header
         self._tick, self._tick_us = header.first_tick, header.config.tick_us
         self._intents: set[tuple[int, int]] = set()
         self.batches: list[TickBatch] = []
@@ -302,67 +322,109 @@ class _Ticks:
 _ORDER = RefusalCode.BAD_SHAPE  # a log whose lines are out of order is malformed
 
 
+def _lines(text: str) -> Iterator[str]:
+    """``text``'s lines, each without its newline, one at a time: nothing is split ahead of the line being read, so a
+    log refused at line 1 costs line 1 (step 6c review, Trust S2)."""
+    start = 0
+    while start < len(text):
+        end = text.index("\n", start)  # the text ends in a newline, so every line has one
+        yield text[start:end]
+        start = end + 1
+
+
+def _at[T](here: str, read: Callable[[], T]) -> T:
+    """``read()``, with any refusal it raises named by ``here`` (its line), keeping its code and field."""
+    try:
+        return read()
+    except Refused as refused:
+        if str(refused).startswith(here):
+            raise
+        raise Refused(f"{here}: {refused}", code=refused.code, field=refused.field) from None
+
+
+def _record(doc: object, line: str, here: str) -> LogRecord:
+    """A record line read, refused unless it is the one line its record writes: a value of another type that its
+    reader converts (``20000`` for ``20000.0``) is a second form of one record (step 6c review, Trust N1)."""
+    record = read_record(doc, here)
+    if encode_line(record_document(record)) != line + "\n":
+        raise Refused(f"{here}: not the line its record writes", code=RefusalCode.BAD_SHAPE)
+    return record
+
+
 def read_log(text: str, what: str = "intent log") -> Log:
     """A log's text as its header and tick batches, or a Refused naming the first line at fault. Every line is
-    decoded strictly, must be in c14n-1 form, and is held to its kind's reader and to the log's tick rule."""
+    decoded strictly, must be in c14n-1 form and be the one line its value writes, and is held to its kind's reader
+    and to the log's tick rule."""
     if not text.endswith("\n"):
         raise Refused(f"{what}: every line ends in a newline, the last one too", code=RefusalCode.BAD_SHAPE)
-    lines = text[:-1].split("\n")
-    header = Header.read(_decoded(lines[0], 1), f"{what} line 1 (the header)")
-    ticks, records, where = _Ticks(header), [], []
-    for n, line in enumerate(lines[1:], start=2):
-        doc, here = _decoded(line, n), f"{what} line {n}"
+    lines = _lines(text)
+    first = next(lines)
+    header = _at(f"{what} line 1", lambda: Header.read(_decoded(first), "the header"))
+    if encode_line(header.document()) != first + "\n":
+        raise Refused(f"{what} line 1: not the line its header writes", code=RefusalCode.BAD_SHAPE)
+    ticks, records, where = TickRule(header), list[LogRecord](), list[str]()
+    for n, line in enumerate(lines, start=2):
+        here = f"{what} line {n}"
+        doc = _at(here, partial(_decoded, line))
         if not (isinstance(doc, dict) and doc.get("kind") == "tick_digest"):
-            records.append(read_record(doc, here))
+            records.append(_at(here, partial(_record, doc, line, here)))
             where.append(here)
             continue
-        tick = _TICK.read(doc, here)
-        if tick["tick"] != ticks.tick:
-            raise Refused(f"{here}: tick {tick['tick']} where tick {ticks.tick} was due", code=_ORDER)
-        ticks.check(records, [*where, here])
-        status: str = tick["status"]  # type: ignore[assignment]  # a Choice
-        raised: str | None = tick["raised"]  # type: ignore[assignment]  # a nullable WireName
-        ticks.close(records, status, _digest(tick["digest"], status, raised, n), raised)
+        _at(here, partial(_close, ticks, doc, records, [*where, here]))
         records, where = [], []
     if records:  # a tail is still held to the tick rule
         ticks.check(records, where)
     return Log(header, tuple(ticks.batches), tuple(records))
 
 
-# -- the writer -------------------------------------------------------------------------------------------------------
+def _close(ticks: TickRule, doc: object, records: list[LogRecord], where: list[str]) -> None:
+    """End the due tick with ``records`` from its tick line ``doc``."""
+    tick = _TICK.read(doc, "its tick line")
+    if tick["tick"] != ticks.tick:
+        raise Refused(f"tick {tick['tick']} where tick {ticks.tick} was due", code=_ORDER)
+    ticks.check(records, where)
+    status: str = tick["status"]  # type: ignore[assignment]  # a Choice
+    raised: str | None = tick["raised"]  # type: ignore[assignment]  # a nullable WireName
+    ticks.close(records, status, _digest(tick["digest"], status, raised), raised)
 
 
-class Recorder:
-    """Steps one simulation and logs it: the header once, then each tick's records before its step and its tick line
-    after (sim_core.md §14). ``sink`` takes each line's text; the host owns the file. Stepping goes through here only:
-    a tick stepped around the recorder is a tick its log can't replay."""
+# -- stepping a logged tick -------------------------------------------------------------------------------------------
 
-    def __init__(self, simulation: Simulation, header: Header, *, sink: Callable[[str], None]) -> None:
-        if header.first_tick != simulation.tick:
-            raise Refused(
-                f"a header for tick {header.first_tick} on a simulation at tick {simulation.tick}",
-                code=RefusalCode.OUT_OF_RANGE,
-            )
-        if header.config != simulation.config:
-            raise Refused("the header's truth constants are not the simulation's", code=RefusalCode.CONTENT_MISMATCH)
-        self._sim, self._sink, self._ticks = simulation, sink, _Ticks(header)
-        sink(encode_line(header.document()))
 
-    def step(self, records: Iterable[LogRecord]) -> TickReport:
-        """One tick, logged. A batch the log's reader would refuse is refused here, before anything is logged or
-        stepped. A step that raises logs how its tick ended and the exception's class, then raises; after a
-        rolled-back tick the log is closed."""
-        batch = tuple(records)
-        self._ticks.check(batch, [f"record {i}" for i in range(len(batch))] or ["the batch"])
-        for record in batch:
-            self._sink(encode_line(record_document(record)))
-        tick = self._sim.tick
-        try:
-            report = self._sim.step(batch)
-        except Exception as exc:  # logged, then raised; an interrupt isn't an Exception, so its tick ends the log
-            status, raised = ("unpublished" if self._sim.tick != tick else "rolled_back"), type(exc).__name__
-            self._sink(encode_line(tick_line(self._ticks.close(batch, status, None, raised), status, None, raised)))
-            raise
-        done = self._ticks.close(batch, "published", report.digest, None)
-        self._sink(encode_line(tick_line(done, "published", report.digest)))
-        return report
+def raised_name(exc: BaseException) -> str:
+    """An exception's class as a tick line names it: its ``__name__``, as a wire name (printable ASCII, no ``:``, at
+    most 64 characters), so the log a crash leaves is one its own reader takes (step 6c review, Wire S2)."""
+    name = "".join(c if 0x21 <= ord(c) <= 0x7E and c != ":" else "_" for c in type(exc).__name__)
+    return name[:64] or "_"
+
+
+@dataclass(frozen=True)
+class Ending:
+    """How a tick ended, as its tick line says: its status, its digest when it published, and the class of what it
+    raised when it didn't."""
+
+    status: str
+    digest: bytes | None
+    raised: str | None = None
+
+
+class TickRaised(Exception):
+    """A logged tick's step raised: ``ending`` says how the tick ended, and ``error`` is what it raised, which the
+    recorder logs and raises again and replay compares with the log."""
+
+    def __init__(self, ending: Ending, error: Exception) -> None:
+        super().__init__(f"tick ended {ending.status}: {ending.raised}")
+        self.ending, self.error = ending, error
+
+
+def step_tick(simulation: Simulation, records: tuple[LogRecord, ...]) -> tuple[Ending, TickReport]:
+    """Step one logged tick: ``published`` with its report, or `TickRaised` saying how it ended if the step raised,
+    ``unpublished`` when the clock had moved (the tick committed and its publication raised) or ``rolled_back`` when
+    it hadn't (the window rolled back). An interrupt isn't an Exception: it leaves the tick unended."""
+    tick = simulation.tick
+    try:
+        report = simulation.step(records)
+    except Exception as exc:
+        status = "unpublished" if simulation.tick != tick else "rolled_back"
+        raise TickRaised(Ending(status, None, raised_name(exc)), exc) from exc
+    return Ending("published", report.digest), report

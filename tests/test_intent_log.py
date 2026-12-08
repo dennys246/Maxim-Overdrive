@@ -3,14 +3,17 @@ every rejection path), its writer, and the golden lines in `tests/fixtures/forma
 
 from __future__ import annotations
 
+import contextlib
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from simcore.adapters import loaders
-from simcore.adapters.loaders import read_document, read_log_text, read_recipe_documents
+from simcore.adapters.loaders import read_log_text
 from simcore.core.config import T3
 from simcore.core.imagination import Imagine
 from simcore.core.intents import (
@@ -23,21 +26,27 @@ from simcore.core.intents import (
     read_record,
     record_document,
 )
-from simcore.core.materials import MATERIAL_TABLE
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Cylinder
+from simcore.host import recorder as recorder_module
 from simcore.host.intent_log import (
     INTENT_LOG,
     WORLD_KEYS,
+    Ending,
     Header,
     Log,
-    Recorder,
     TickBatch,
+    TickRaised,
+    TickRule,
     encode_line,
+    raised_name,
     read_log,
+    step_tick,
     tick_line,
+    world_of,
 )
-from tests._log import ENVIRONMENT, ROOT, SHED, Tape, record, recorded, run, session, start
+from simcore.host.recorder import Recorder, header_of
+from tests._log import ENVIRONMENT, ROOT_ID, SHED, Tape, record, recorded, recorder, run, session, start
 
 FORMATS = Path(__file__).resolve().parent / "fixtures" / "formats" / "v0"
 
@@ -173,13 +182,16 @@ def test_host_commands_rank_after_every_world_action():
 # -- the header --------------------------------------------------------------------------------------------------------
 
 
+def _head() -> Header:
+    return header_of(start(), root_id=ROOT_ID, segment=0, environment=ENVIRONMENT)
+
+
 def _header_doc() -> dict[str, object]:
-    _, head = start()
-    return head.document()
+    return _head().document()
 
 
 def test_the_header_is_its_formats_one_reader_and_round_trips():
-    _, head = start()
+    head = _head()
     assert Header.read(json.loads(encode_line(head.document()))) == head
     assert head.document()["version"] == INTENT_LOG.version == 0
     assert INTENT_LOG.held_by_others  # bug reports carry logs
@@ -213,6 +225,14 @@ def test_the_header_reader_refuses_an_unknown_version_scheme_or_field(edit, code
     with pytest.raises(Refused) as caught:
         Header.read(edit(_header_doc()))
     assert caught.value.code is code
+
+
+def test_the_world_part_is_the_simulations_identity_and_the_logs_vocabulary_and_protocol():
+    sim = start()
+    world = world_of(sim)
+    assert set(world) == set(WORLD_KEYS)
+    assert {k: v for k, v in world.items() if k not in ("vocabulary", "protocol")} == sim.identity
+    assert _head().sem == dict.fromkeys(_head().sem)  # reported, never part of the world (O123, BF1)
 
 
 # -- the log: reading ----------------------------------------------------------------------------------------------
@@ -288,6 +308,30 @@ def test_a_log_ending_mid_tick_keeps_its_last_records_as_its_tail():
     assert _refused(swapped) is RefusalCode.BAD_SHAPE
 
 
+_SESSION = recorded(ticks=9)[0]
+_BODY = _SESSION.index("\n") + 1  # edits land past the header, whose reader has its own tests
+_EDIT = st.tuples(
+    st.integers(_BODY, len(_SESSION)), st.integers(0, 40), st.text(alphabet='{}[]":,.-0123456789ex\n', max_size=12)
+)
+
+
+def _edited(edits: list[tuple[int, int, str]]) -> str:
+    text = _SESSION
+    for at, cut, insert in edits:
+        text = text[:at] + insert + text[at + cut :]
+    return text
+
+
+@settings(max_examples=300, deadline=None)
+@given(st.lists(_EDIT, min_size=1, max_size=3))
+def test_the_log_reader_reads_or_refuses_any_edit_of_a_real_log_and_never_crashes(edits):
+    """A log is held by strangers (Trust NIT 4): any text gets a Log or a coded refusal, nothing else. The edits land
+    past the header of a recorded session (counted when written, over 300 examples: 280 refused past line 1, 13
+    read whole, 7 refused with no line named; aimed anywhere, 262 of 300 died at the header)."""
+    with contextlib.suppress(Refused):  # a refusal is an answer; any other exception fails the test
+        read_log(_edited(edits))
+
+
 # -- the file gates a log and its world's documents pass ---------------------------------------------------------------
 
 
@@ -301,24 +345,6 @@ def test_a_log_file_is_read_whole_under_its_budget(tmp_path, monkeypatch):
     assert caught.value.code is RefusalCode.OVER_BUDGET
 
 
-def test_a_document_is_read_by_its_format_and_refused_at_another_version(tmp_path):
-    (path := tmp_path / "core.yaml").write_text((ROOT / "data" / "materials" / "core.yaml").read_text())
-    assert set(read_document(path, MATERIAL_TABLE)) == {"materials"}  # the version, checked, isn't the content
-    path.write_text(path.read_text().replace("version: 0", "version: 99", 1))
-    with pytest.raises(Refused) as caught:
-        read_document(path, MATERIAL_TABLE)
-    assert caught.value.code is RefusalCode.BAD_VERSION
-
-
-def test_recipe_documents_are_read_in_file_name_order_under_load_recipes_rules(tmp_path):
-    docs = read_recipe_documents(ROOT / "tests" / "fixtures" / "fire" / "recipes")
-    assert [d["name"] for d in docs] == ["stick_like", "board_like"]
-    (tmp_path / "notes.txt").write_text("x")
-    with pytest.raises(Refused) as caught:
-        read_recipe_documents(tmp_path)
-    assert caught.value.code is RefusalCode.BAD_NAME
-
-
 # -- the log: writing --------------------------------------------------------------------------------------------------
 
 
@@ -330,48 +356,140 @@ def test_the_recorder_writes_the_header_first_and_each_tick_once():
 
 
 def test_the_recorder_refuses_a_batch_its_reader_would_refuse_before_logging_it():
-    sim, head = start()
+    sim = start()
     tape = Tape()
-    recorder = Recorder(sim, head, sink=tape)
+    rec = recorder(sim, tape)
     for bad in (
         [record(Extinguish(), "crate", tick=2, seq=1)],  # the wrong tick
         [record(Extinguish(), "crate", tick=1, seq=2), record(Extinguish(), "crate", tick=1, seq=1)],  # order
         [record(Extinguish(), "crate", tick=1, seq=1), record(Extinguish(), "crate", tick=1, seq=1, us=5)],
     ):
         with pytest.raises(Refused):
-            recorder.step(bad)
+            rec.step(bad)
     with pytest.raises(TypeError):
-        recorder.step([object()])  # type: ignore[list-item]
+        rec.step([object()])  # type: ignore[list-item]
     assert (len(tape.lines), sim.tick) == (1, 1)  # the header only: nothing logged, nothing stepped
-    recorder.step([record(Extinguish(), "crate", tick=1, seq=1)])
+    rec.step([record(Extinguish(), "crate", tick=1, seq=1)])
     with pytest.raises(Refused) as caught:  # one intent id per log, across ticks
-        recorder.step([record(Extinguish(), "crate", tick=2, seq=1)])
+        rec.step([record(Extinguish(), "crate", tick=2, seq=1)])
     assert caught.value.code is RefusalCode.DUPLICATE_KEY
 
 
-def test_the_recorder_refuses_a_header_that_is_not_its_simulations():
-    sim, head = start()
+def test_the_recorders_header_is_its_simulations_from_its_next_tick():
+    sim = start()
     sim.step([])
-    with pytest.raises(Refused, match="tick 1") as caught:
-        Recorder(sim, head, sink=Tape())
-    assert caught.value.code is RefusalCode.OUT_OF_RANGE
-    sim, head = start()
-    other = Header.read({**head.document(), "config": {"tick_us": 50_000, "physics_every": 5, "substep_refine": 1}})
-    with pytest.raises(Refused, match="truth constants") as caught:
-        Recorder(sim, other, sink=Tape())
-    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+    rec = recorder(sim, Tape(), segment=3)
+    assert (rec.header.first_tick, rec.header.document()["segment"]) == (2, 3)
+    assert rec.header.world == _head().world
+
+
+def test_a_simulation_stepped_around_its_recorder_closes_the_log():
+    sim = start()
+    tape = Tape()
+    rec = recorder(sim, tape)
+    rec.step([])
+    sim.step([])
+    with pytest.raises(RuntimeError, match="tick 3, its log at 2"):
+        rec.step([])
+    with pytest.raises(RuntimeError, match="closed"):
+        rec.step([])
+    assert len(tape.lines) == 2  # the header and tick 1
+
+
+def test_a_record_whose_line_passes_a_lines_budget_is_refused_before_it_is_logged(monkeypatch):
+    sim = start()
+    tape = Tape()
+    rec = recorder(sim, tape)
+    monkeypatch.setattr(recorder_module, "MAX_LINE_BYTES", 64)
+    with pytest.raises(Refused) as caught:
+        rec.step([record(SHED, "shed", tick=1, seq=1)])
+    assert (caught.value.code, len(tape.lines), sim.tick) == (RefusalCode.OVER_BUDGET, 1, 1)
+
+
+def test_a_record_its_reader_reads_as_another_is_refused(monkeypatch):
+    sim = start()
+    rec = recorder(sim, Tape())
+    other = record(Extinguish(), "crate", tick=1, seq=2)
+    monkeypatch.setattr(recorder_module, "read_record", lambda doc, where: other)
+    with pytest.raises(Refused) as caught:
+        rec.step([record(Extinguish(), "crate", tick=1, seq=1)])
+    assert caught.value.code is RefusalCode.BAD_SHAPE
+
+
+def test_a_tick_that_could_take_the_log_past_its_budget_is_refused_before_anything_happens(monkeypatch):
+    sim = start()
+    tape = Tape()
+    rec = recorder(sim, tape)
+    monkeypatch.setattr(recorder_module, "MAX_LOG_BYTES", len(tape.text.encode()) + 10)
+    with pytest.raises(Refused, match="next segment") as caught:
+        rec.step([])
+    assert (caught.value.code, len(tape.lines), sim.tick) == (RefusalCode.OVER_BUDGET, 1, 1)
+    monkeypatch.undo()
+    rec.step([])  # refused before the log closed: the log goes on once the tick fits
+    assert sim.tick == 2
 
 
 class Planted(RuntimeError):
     pass
 
 
+def test_the_tick_rule_closes_ticks_in_order_and_refuses_after_a_rolled_back_one():
+    rule = TickRule(_head())
+    batch = [record(Extinguish(), "crate", tick=1, seq=1)]
+    rule.check(batch, ["r0"])
+    assert (rule.close(batch, "published", bytes(32), None), rule.tick) == (1, 2)
+    with pytest.raises(Refused, match="r0: intent") as caught:  # one id per log, across ticks
+        rule.check([record(Extinguish(), "crate", tick=2, seq=1)], ["r0"])
+    assert caught.value.code is RefusalCode.DUPLICATE_KEY
+    rule.close([], "rolled_back", None, "Planted")
+    with pytest.raises(Refused, match="rolled-back"):
+        rule.check([], ["the batch"])
+
+
+class Odd(Exception):
+    pass
+
+
+Odd.__name__ = "Bad:Näme " + "x" * 80  # a class name its tick line can't hold as it is
+
+
+def test_an_exceptions_class_is_named_as_a_wire_name_its_reader_takes():
+    name = raised_name(Odd())
+    assert (name[:9], len(name)) == ("Bad_N_me_", 64)
+    assert raised_name(Planted()) == "Planted"
+    assert read_log(_text([_header_doc(), tick_line(1, "rolled_back", None, name)])).batches[0].raised == name
+
+
+def test_step_tick_says_how_a_tick_ended(monkeypatch):
+    sim = start()
+    ending, report = step_tick(sim, ())
+    assert ending == Ending("published", report.digest)
+    monkeypatch.setattr(sim, "_run", lambda *a, **k: (_ for _ in ()).throw(Planted("window")))
+    with pytest.raises(TickRaised) as caught:  # a tick with a record opens the window
+        step_tick(sim, (record(Extinguish(), "crate", tick=2, seq=1),))
+    assert caught.value.ending == Ending("rolled_back", None, "Planted")
+    assert isinstance(caught.value.error, Planted)
+
+
+def test_the_recorder_takes_every_collaborator_by_keyword():
+    with pytest.raises(TypeError):
+        Recorder(start(), root_id=ROOT_ID, segment=0, environment=ENVIRONMENT)  # type: ignore[call-arg]
+    with pytest.raises(ValueError, match="without its documents"):  # no identity, no header
+        Recorder(_bare(), root_id=ROOT_ID, segment=0, environment=ENVIRONMENT, sink=Tape())
+
+
+def _bare():
+    from simcore.core.simulation import Simulation  # noqa: PLC0415 - only this test builds a world unnamed
+
+    return Simulation.restore(start().checkpoint())
+
+
 def test_a_publication_that_raises_logs_its_committed_tick_with_no_digest(monkeypatch):
     """The checklist's PR 4a deferral: a publication that raises leaves its tick committed with no report. The log
     keeps the tick, unpublished, and the next tick's digest covers its state (sim_core.md §14)."""
-    sim, head = start()
+    sim = start()
     tape = Tape()
-    recorder = Recorder(sim, head, sink=tape)
+    rec = recorder(sim, tape)
     original = sim._publish
 
     def raise_once(tick, work):
@@ -380,9 +498,9 @@ def test_a_publication_that_raises_logs_its_committed_tick_with_no_digest(monkey
 
     monkeypatch.setattr(sim, "_publish", raise_once)
     with pytest.raises(Planted):
-        recorder.step(session()[1])
+        rec.step(session()[1])
     assert sim.tick == 2  # the tick committed
-    recorder.step([])
+    rec.step([])
     log = read_log(tape.text)
     assert [(b.status, b.raised, b.digest is None) for b in log.batches] == [
         ("unpublished", "Planted", True),
@@ -391,27 +509,27 @@ def test_a_publication_that_raises_logs_its_committed_tick_with_no_digest(monkey
 
 
 def test_a_step_that_raises_before_it_commits_ends_the_log(monkeypatch):
-    sim, head = start()
+    sim = start()
     tape = Tape()
-    recorder = Recorder(sim, head, sink=tape)
-    run(recorder, 2, session())
+    rec = recorder(sim, tape)
+    run(rec, 2, session())
     monkeypatch.setattr(sim, "_run", lambda *a, **k: (_ for _ in ()).throw(Planted("window")))
     with pytest.raises(Planted):
-        recorder.step([record(Strike(5.0e5, 0.2, None), "crate", tick=3, seq=9)])
+        rec.step([record(Strike(5.0e5, 0.2, None), "crate", tick=3, seq=9)])
     assert sim.tick == 3  # rolled back: the tick never happened
-    with pytest.raises(Refused, match="rolled-back"):
-        recorder.step([])
+    with pytest.raises(RuntimeError, match="rolled-back"):
+        rec.step([])
     last = read_log(tape.text).batches[-1]
     assert (last.tick, last.status, last.raised, len(last.records)) == (3, "rolled_back", "Planted", 1)
 
 
 def test_an_interrupt_mid_step_leaves_the_log_ending_mid_tick(monkeypatch):
-    sim, head = start()
+    sim = start()
     tape = Tape()
-    recorder = Recorder(sim, head, sink=tape)
+    rec = recorder(sim, tape)
     monkeypatch.setattr(sim, "step", lambda records: (_ for _ in ()).throw(KeyboardInterrupt()))
     with pytest.raises(KeyboardInterrupt):
-        recorder.step(session()[1])
+        rec.step(session()[1])
     assert read_log(tape.text).tail == tuple(session()[1])
 
 
@@ -429,7 +547,7 @@ GOLDEN = {
 
 
 def _golden_header_doc() -> dict[str, object]:
-    return {**start()[1].document(), "environment": dict(ENVIRONMENT)}
+    return _header_doc()
 
 
 @pytest.mark.parametrize("name", sorted(GOLDEN))

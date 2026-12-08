@@ -39,9 +39,8 @@ Not registered yet, and why:
 The references that set the counts above three (2026-11-21):
 - `intent.kinds` (4): `boundaries.md` §6.2's `kind_rank` ranks the kinds; tile §2.3, §3.1 and §3.3 name the kinds a
   rule or a message carries; `checklists.md` step 5's body motion; `vertical_slice.md` §3's throwaway messages.
-- `refusal.codes` (7, 6c): `fire_solid.md` §5.3 names the codes each spec and scene gate refuses with, and §5.1 the
-  `FuelCatalogue`'s six; tile §6.3's exit script asserts five stage-2 refusals; tile §3.2's `kindle` names its codes.
-  The owner became the generated table, which holds every code, so these references became visible.
+- `refusal.codes` (7, 6c): `fire_solid.md` §5.1, §5.3 name gate codes; tile §6.3 asserts five
+  stage-2 refusals; tile §3.2's `kindle` names its codes.
 - `record.kinds` (4): `checklists.md` step 5a's SEM-contract item names the lifecycle records it reserves;
   `sem_stimuli.md` §4.5's lifecycle table; `boundaries.md` §5.3's gate table and §6.2's log-record
   bullets name the kinds they gate or log.

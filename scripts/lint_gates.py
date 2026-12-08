@@ -54,6 +54,8 @@ _REC = "tests/test_records.py"
 _IMG = "tests/test_imagination.py"
 _FUEL = "tests/test_fuel_catalogue.py"
 _LOG = "tests/test_intent_log.py"
+_INPUTS = "tests/test_inputs.py"
+_REPLAY = "tests/test_replay.py"
 # §5.4 asks anything agent-facing (errors, receipts) to answer in a closed code vocabulary. Since step 3b part (b) every
 # refusal these gates give carries a code (simcore.core.refusals, WT-S1), and the membrane answers an agent with the
 # code alone (step 3b review, Trust S3).
@@ -78,6 +80,8 @@ GATE_MODULES = (
     "src/simcore/host/tokens.py",
     "src/simcore/host/sessions.py",
     "src/simcore/host/intent_log.py",
+    "src/simcore/host/recorder.py",
+    "src/simcore/core/inputs.py",
 )
 
 _SCHEMA_READERS = (
@@ -114,8 +118,7 @@ GATES: dict[str, Gate] = {
     "src/simcore/adapters/loaders.py::load_recipes": Gate(_V, _FUEL, "meets"),
     "src/simcore/adapters/loaders.py::load_world_limits": Gate(_V, _FUEL, "meets"),
     # the documents a world is built from and its log's header digests, and a log's text (6c, boundaries §6.3)
-    "src/simcore/adapters/loaders.py::read_document": Gate(_V, _LOG, "meets"),
-    "src/simcore/adapters/loaders.py::read_recipe_documents": Gate(_V, _LOG, "meets"),
+    "src/simcore/adapters/loaders.py::read_recipe_documents": Gate(_V, _INPUTS, "meets"),
     "src/simcore/adapters/loaders.py::read_log_text": Gate(_V, _LOG, "meets"),
     "src/simcore/protocol/tiers.py::RigProfile": Gate(_V, _VAL, "meets"),
     "src/simcore/protocol/tiers.py::RigProfile.load": Gate(_V, _VAL, "meets"),
@@ -310,20 +313,36 @@ GATES: dict[str, Gate] = {
     "src/simcore/host/intent_log.py::read_log": Gate(_V, _LOG, "meets"),
     "src/simcore/host/intent_log.py::Header": Gate(_V, _LOG, "meets"),
     "src/simcore/host/intent_log.py::Header.read": Gate(_V, _LOG, "meets"),
-    "src/simcore/host/intent_log.py::Recorder": Gate(_V, _LOG, "meets"),
-    "src/simcore/host/intent_log.py::Recorder.step": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/intent_log.py::TickRule": Gate(_V, _LOG, "no input"),
+    "src/simcore/host/intent_log.py::TickRule.check": Gate(_V, _LOG, "meets"),  # the reader's and the writer's one rule
+    # the writer: a batch its reader would refuse, a line past its budget or a tick past the log's, refused unlogged
+    "src/simcore/host/recorder.py::Recorder": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/recorder.py::Recorder.step": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/recorder.py::Recorder.header": Gate(_V, _LOG, "no input"),
+    "src/simcore/host/recorder.py::header_of": Gate(_V, _LOG, "no input"),
+    # a world's documents (6c review BLOCKER): each read by its format, the fuel tables judged, before a world is built
+    "src/simcore/core/inputs.py::build": Gate(_V, _INPUTS, "meets"),
+    "src/simcore/core/inputs.py::WorldDocuments": Gate(_V, _INPUTS, "no input"),
+    "src/simcore/core/inputs.py::WorldInputs": Gate(_V, _INPUTS, "no input"),
     **{
         f"src/simcore/host/intent_log.py::{n}": Gate(_V, _LOG, "no input")
         for n in (
             "Header.document",
             "Header.world",
             "Header.environment",
+            "Header.sem",
             "Header.first_tick",
             "Header.config",
             "encode_line",
             "tick_line",
             "TickBatch",
             "Log",
+            "TickRule.close",
+            "TickRule.tick",
+            "world_of",
+            "raised_name",
+            "Ending",
+            "step_tick",
         )
     },
     # stage 2: the world checks, which the host's step will call directly from phase1/agents

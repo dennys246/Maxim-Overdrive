@@ -212,7 +212,8 @@ fails.
   tables' registry entries, before the first golden is recorded.
 - **The SEM stimulus contract's 5a half** (`sem_stimuli.md` v5 §5, §7.1, §11.1): reserve lane chains (row lanes keyed
   `(name, derivation_version, producers)`, producers the closure over every law's declared reads and writes at any
-  cadence, an events lane and a per-tick bound lane per NPC; A3-S5, W11, DP3-N2, S-F3, A3-N3), header slots (schema,
+  cadence, an events lane and a per-tick bound lane per NPC; A3-S5, W11, DP3-N2, S-F3, A3-N3), the header slots
+  6c reserved (`intent_log.SEM_SLOTS`, null in v0 and reported apart from the world part; 5a fills them: schema,
   `BoundFrame` and receipt versions, each law's version, truth constants including the per-tick event budget, the
   largest cognition divisor and the maximum emitter count; DP3-N3, DP-F-S3) and the `join`, `leave`, `agent_ready`,
   `agent_failed` records; the per-tick law slot, the two-rate contact exchange, the `body_points` container (A3-S4)
@@ -228,8 +229,8 @@ fails.
   - PR 2: rewrite CLAUDE.md's "only `World.advance` moves time" and "Time comes from `World.advance`" for `Simulation`.
   - PR 4a: a tick an exception interrupts leaves no half-applied state, once the write window moves into the step
     (`docs/roadmap.md`, Phase 1, names the PR).
-  - PR 4b: `(actor_id, seq)` unique across ticks, a receipt id on each outcome, and a validated `TickBatch` built by the
-    log reader.
+  - PR 4b, done (6c, `test_intent_log.py`): `(actor_id, seq)` unique across ticks, a receipt id on each outcome, and a
+    validated `TickBatch` built by the log reader.
 - **Deferred from PR 2's review (`reviews/sim_laws/fold.md`, Exec NIT 5 and Wire N6):**
   - Done (6b, `physics.Physics.resolve_loads`): the per-record batch boundary (`sim_core.md` §5.1). A record's stage
     2 requests and its per-record laws' edits are applied by Topology as one batch, the laws judging the state the
@@ -386,6 +387,12 @@ Landed on `phase1/protocol`: the frame grammar and its extension rule, the six g
 rejection fixtures (both decoders read one manifest), the JSON pins (below 2⁵³, O59; integers only, O62), the
 catalogue and its hash checked on every frame, `welcome`'s `build` and the version `error`, the handshake (Origin
 capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_text` (O61). Remaining:
+
+- The host logs its session (6c; `sim_core.md` §14): it builds its world with `Simulation.from_documents` from the
+  documents its file gates read (`read_yaml`, `read_recipe_documents`), and steps it only through
+  `simcore.host.recorder.Recorder`, which closes the log when the world is stepped around it; a log that reaches its
+  budget opens the next segment from a checkpoint (step 9). A test: a session over the socket replays tick for tick
+  (`simcore.host.replay`).
 
 - Region ids' exhausted-u16 refusal belongs to step 5a's Topology (owner, 2026-11-22); this step ships the u16
   `region` channel in fixtures and decoders only.

@@ -270,7 +270,7 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 ## 12. Bit-identity: which digests 5a breaks, and how that is recorded
 
 - **They break:**
-  - dropping the substep floor (a behaviour change owed to step 5a);
+  - dropping the substep floor;
   - the retired 6 s turn (T3);
   - sources integrated per tick (§3);
   - publication cadence, frame stamps and tick 0 as construction (§3, §4);
@@ -302,15 +302,16 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 ## 14. Formats on this line
 
 - **The intent log** is a declared `Format` (`intent log` v0, held by others: bug reports
-  carry logs; not content, O123): UTF-8, one c14n-1 document per newline-ended line; the header, then per tick its records in key
-  order and one `tick_digest` line: `published` with §9's digest, `unpublished` when publication raised after the
-  commit, or `rolled_back` when the tick raised before it (the last line). A tick that didn't publish names the
-  exception's class. A log may end mid-tick; replay doesn't step that tail. Its reader refuses unknown versions and
-  digest schemes; it has a gate row and goldens per line kind. Record, header and key: `boundaries.md` §6.2, §6.3.
+  carry logs; not content, O123): UTF-8, one c14n-1 document per newline-ended line of at most 1 MiB, the log at
+  most 64 MiB, both also enforced by the writer; the header, then per tick its records in key order and one line
+  `{kind: tick_digest, tick, status, digest, raised}`: `published` with §9's digest (64 lowercase hex),
+  `unpublished` when publication raised after the commit, or `rolled_back` when the tick raised before it (the last
+  line), naming the exception's class as a wire name. A log may end mid-tick; replay doesn't step that tail. Its
+  reader refuses unknown versions and digest schemes; gate row, goldens per line kind. Record, header and key:
+  `boundaries.md` §6.2, §6.3.
 - **5a's logs carry action vocabulary v0** (`ignite`, `strike`, `douse`); 5b's v1 adds `kindle`, so the v0-log
   refusal test returns with 5b (`tile_and_client.md` §3.2).
 - **The header** is `boundaries.md` §6.3's, with `SimConfig`, the law tuple (versions, cadences), the digest scheme
   and `sem_stimuli.md` §5's slots.
 - **6.0a's tables** declare their `Format`s beside their types, per #32's pattern, and join the registry (§6).
 
-The SEM fold rows 5a settles are listed in the checklist's Step 5a section.

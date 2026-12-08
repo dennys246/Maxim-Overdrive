@@ -250,7 +250,7 @@ move bumps `topology_version` twice by design. Each bar is proved by deleting wh
 | Scene | version bump; the `movable` block (§2.2), its caps and refusals. The scene format is repo-only, so there is no migration: K1's commit rewrites every scene in the repository at the new version. The `movable` block is in the scene's digest, which the replay header names; the tick digest carries only the pose | `scene.py`'s schema (`schema.py`) |
 | Action limits (`actions.yaml`) | version bump; `shift_max_m`, a multiple of 0.2 m and at least 0.2 m, refused at load (`out_of_range`) as `max_step_m` is (§2.2), so a `to` act sized by it is whole steps (§3.1) | `limits.py` |
 | Action vocabulary and log | v2 adds `shift {steps}` or `shift {to}`; the record holds the parameters as parsed, integers or a name | `tile_and_client.md` §3.2, `boundaries.md` §6.2–§6.3 |
-| Refusal codes | stage 2, `intent_result`, logged: `not_movable`, `unknown_pose`, `out_of_travel`, `over_max_step`, `moved_this_tick`, `pilot_on_target` appended; `out_of_reach` widened to a target that is no region (§3.2 item 1), so a name can't be probed from afar; `space_taken` gains a row (it is `place`'s today). At scene build `not_movable`, `out_of_range`, `outside_extent` and `space_taken` are scene refusals | `tile_and_client.md` §3.4 |
+| Refusal codes | stage 2, `intent_result`, logged: `not_movable`, `unknown_pose`, `out_of_travel`, `over_max_step`, `moved_this_tick`, `pilot_on_target` appended; `out_of_reach` widened to a target that is no region (§3.2 item 1), so a name can't be probed from afar; `space_taken` gains a row (it is `place`'s today). At scene build `not_movable`, `out_of_range`, `outside_extent` and `space_taken` are scene refusals | `generated/refusals.md` §1 |
 | Tick digest | each movable region's entry in the region member carries `pose_um`, a signed integer (§9 gains a signed encoding); a scene with no movable region digests as before | `sim_core.md` §9 |
 | Save | `pose_um` per movable region, required when the scene has one. The loader refuses a pose that isn't a whole step, lies outside the travel, or disagrees with the saved cells | step 9's save v0 |
 | Published frame and snapshot | the frame carries each movable region's `pose_um`, so the client can draw a step as a slide. The carrier and version are the snapshot owner's, decided at K1. Until it lands, a move shows as a jump | `client_rendering.md` §4.1–§4.2 |
@@ -332,7 +332,7 @@ Each is made in its owner section, in K1's branch unless marked K2 (§7.2 lists 
   "a new cell's value" only), by permutation only. Whether Topology moves every future cell field is §6's to state
   for each field as it joins. §6: the registry row.
   §7: the present footprint beside the authored one. §9: the pose in the region member. §14: vocabulary v2.
-- `tile_and_client.md` §3.2: v2 and `shift` in the `intent.kinds` marker. §3.4: the new codes' rows, `space_taken`'s, and `out_of_reach`'s widened meaning; its rows are by step, and `shift`'s check order is §3.2's. §3.2 (DC-S7): the body
+- `tile_and_client.md` §3.2: v2 and `shift` in the `intent.kinds` marker. `generated/refusals.md` (from `refusals.py`): the new codes' rows, `space_taken`'s, and `out_of_reach`'s widened meaning; and `shift`'s check order is §3.2's. §3.2 (DC-S7): the body
   modulator refuses undeclared kinds.
 - `boundaries.md` §6.1: the admin material edit checks tracks. §7.2: the adapter refuses undeclared kinds.
 - `boundaries.md` §6.2: `shift` among the rank-30 kinds. §6.3: the header's vocabulary version.

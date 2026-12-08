@@ -12,7 +12,7 @@ import re
 import stat
 import weakref
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +24,6 @@ from simcore.core.fuel_catalogue import RECIPE, Recipe
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.schema import Format
 
 # Each data format is a simcore.core.schema.Format declared beside its type (MATERIAL_TABLE in materials,
 # ACTION_LIMITS in limits, RIG_PROFILE in simcore.protocol.tiers, SCENE in scene), so its version, its keys and its
@@ -32,6 +31,7 @@ from simcore.core.schema import Format
 # The gate's API. Code outside the gates imports only these names from here, never a module this file imports
 # (pathlib, yaml): tests/test_input_allowlist.py holds every import from a gate to its __all__ (delta round 4, D4-S2).
 __all__ = [
+    "MAX_LOG_BYTES",
     "DataPath",
     "FilePath",
     "existing_directory",
@@ -40,7 +40,6 @@ __all__ = [
     "load_materials",
     "load_recipes",
     "load_world_limits",
-    "read_document",
     "read_log_text",
     "read_recipe_documents",
     "read_yaml",
@@ -209,32 +208,26 @@ def read_yaml_text(text: str, what: str) -> object:
         raise Refused(message, code=RefusalCode.BAD_SHAPE) from None
 
 
-def read_document(path: FilePath, fmt: Format) -> Mapping[str, object]:
-    """The file at ``path`` read by ``fmt``: the loaded, typed document a world is built from and the intent log's
-    header digests (boundaries §6.3), so the two can't come from different reads. A ValueError says why not."""
-    return fmt.read(read_yaml(path), f"{fmt.name} {path}")
-
-
 def load_materials(path: FilePath) -> MaterialTable:
     """The material table in the file at ``path``, at its format's version, or a ValueError saying why not."""
-    return MaterialTable.from_document(read_document(path, MATERIAL_TABLE))
+    return MaterialTable.from_document(MATERIAL_TABLE.read(read_yaml(path), f"material table {path}"))
 
 
 def load_action_limits(path: FilePath) -> ActionLimits:
     """The action limits in the file at ``path``, at their format's version, or a ValueError saying why not."""
-    return ActionLimits.from_document(read_document(path, ACTION_LIMITS))
+    return ActionLimits.from_document(ACTION_LIMITS.read(read_yaml(path), f"action limits {path}"))
 
 
 def load_chemistry(path: FilePath) -> Chemistry:
     """Fire's chemistry in the file at ``path`` (fire_solid §5.1), at its format's version, or a ValueError saying
     why not."""
-    return Chemistry.from_document(read_document(path, CHEMISTRY))
+    return Chemistry.from_document(CHEMISTRY.read(read_yaml(path), f"chemistry {path}"))
 
 
 def load_world_limits(path: FilePath) -> WorldLimits:
     """The world limits in the file at ``path`` (fire_solid §1.3), at their format's version, or a ValueError saying
     why not."""
-    return WorldLimits.from_document(read_document(path, WORLD_LIMITS))
+    return WorldLimits.from_document(WORLD_LIMITS.read(read_yaml(path), f"world limits {path}"))
 
 
 MAX_RECIPES = 2**16  # one per u16 id, counted while the directory is listed (boundaries §5.4)
@@ -246,13 +239,15 @@ def load_recipes(directory: FilePath) -> tuple[Recipe, ...]:
     from the files, never from the order a directory lists them), or a ValueError saying why not. Anything else in the
     directory (a subdirectory, a dotfile, another suffix, a broken link) is refused, so no file is silently skipped, and
     the whole set is held to one data file's budget, ``MAX_FILE_BYTES``, before any of it is read."""
-    return tuple(Recipe.from_document(doc) for doc in read_recipe_documents(directory))
+    entries = _recipe_files(_path(directory))
+    return tuple(Recipe.from_document(RECIPE.read(read_yaml(p), f"recipe {p}")) for p in entries)
 
 
-def read_recipe_documents(directory: FilePath) -> tuple[Mapping[str, object], ...]:
-    """Every recipe document in ``directory``, read by ``RECIPE`` in sorted file name order, under ``load_recipes``'
-    rules: the set a fuel catalogue is built from and the log header digests as one (boundaries §6.3)."""
-    return tuple(read_document(p, RECIPE) for p in _recipe_files(_path(directory)))
+def read_recipe_documents(directory: FilePath) -> tuple[object, ...]:
+    """Every recipe file in ``directory`` as parsed (``read_yaml``), in sorted file name order, under
+    ``load_recipes``' directory rules: a world's recipe set (``WorldDocuments.recipes``), which the core reads by
+    ``RECIPE`` when it builds the world (``simcore.core.inputs.build``), so the set is read once, in one place."""
+    return tuple(read_yaml(p) for p in _recipe_files(_path(directory)))
 
 
 MAX_LOG_BYTES = 64 * 2**20  # an intent log's budget in v0, checked before it is read (boundaries §5.4)

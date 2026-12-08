@@ -184,7 +184,7 @@ class LogRecord:
     The last four fields have defaults so that a submit-and-step host (the SEM port, the slice) builds a record as it
     always did: version 0, no ``invocation`` (a player's, and every agent's until Maxim's G17 builds
     ``PhysicalEventId``; any other value is refused, ``not_a_pid``), issued in the tick it applies at, having observed
-    the frame the tick before published. A host that tracks observation (5b's lanes) passes both ticks."""
+    the frame the tick before it was issued published. A host that tracks observation (5b's lanes) passes both ticks."""
 
     apply_tick: int
     apply_us: int
@@ -194,7 +194,7 @@ class LogRecord:
     target: str
     params: Action
     schema_version: int = RECORD_VERSION
-    observed_tick: int | None = None  # None: the tick before apply_tick
+    observed_tick: int | None = None  # None: the tick before issued_tick
     issued_tick: int | None = None  # None: apply_tick
     invocation: None = None
 
@@ -205,8 +205,9 @@ class LogRecord:
         object.__setattr__(self, "apply_us", _bounded(self.apply_us, "apply_us", _TICKS))  # step holds it in its tick
         object.__setattr__(self, "actor_id", _bounded(self.actor_id, "actor_id", _U32))  # integer keys (§6.2, D-N2)
         object.__setattr__(self, "seq", _bounded(self.seq, "seq", _U32))
-        issued = apply if self.issued_tick is None else _bounded(self.issued_tick, "issued_tick", apply + 1)
-        observed = apply - 1 if self.observed_tick is None else _bounded(self.observed_tick, "observed_tick", issued)
+        given = apply if self.issued_tick is None else self.issued_tick
+        issued = _bounded(given, "issued_tick", apply + 1, minimum=1)  # a frame, tick 0's at least, came before it
+        observed = issued - 1 if self.observed_tick is None else _bounded(self.observed_tick, "observed_tick", issued)
         object.__setattr__(self, "issued_tick", issued)  # observed < issued <= applied: a frame precedes its intent
         object.__setattr__(self, "observed_tick", observed)
         _check_version(self.schema_version, "schema_version")

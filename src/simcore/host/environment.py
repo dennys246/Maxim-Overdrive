@@ -2,10 +2,12 @@
 header. A replay on another environment is downgraded and says so, never refused, so this block is read-only
 reporting: nothing the simulation computes reads it.
 
-Python, numpy and scipy versions, the machine, the SIMD target each numpy loop runs on, the BLAS it was built against,
-and the worker's ``PYTHONHASHSEED``. The BLAS thread count needs ``threadpoolctl``, which the engine doesn't depend
-on, so it is recorded unknown (None); the engine's commit and dirty flag are the caller's to give (a host built from
-a checkout knows them, an installed wheel doesn't), and unknown otherwise.
+Python, numpy and scipy versions, the machine, the OS and its maths libraries' release (macOS's, which ships
+Accelerate and libm; glibc's on Linux), the SIMD target each numpy loop runs on, the BLAS numpy was built against,
+and the worker's ``PYTHONHASHSEED``. Which of these change a run's bits is ``intent_log.BIT_ENTRIES``. The BLAS
+thread count needs ``threadpoolctl``, which the engine doesn't depend on, so it is recorded unknown (None); the
+engine's commit and dirty flag are the caller's to give (a host built from a checkout knows them, an installed wheel
+doesn't), and unknown otherwise.
 """
 
 from __future__ import annotations
@@ -36,17 +38,29 @@ def _blas() -> str:
     return f"{blas['name']} {blas['version']}"
 
 
+def _os() -> str:
+    """The OS and the release of the maths libraries it brings: macOS's version, or the C library's on Linux."""
+    system = platform.system()
+    if system == "Darwin":
+        return f"macOS-{platform.mac_ver()[0] or 'unknown'}"
+    if system == "Linux":
+        library, version = platform.libc_ver()
+        return f"Linux-{library or 'unknown'}-{version or 'unknown'}"
+    return f"{system or 'unknown'}-{platform.release() or 'unknown'}"
+
+
 def capture(*, engine_sha: str | None = None, dirty: bool | None = None) -> dict[str, object]:
     """This process's environment block (the header's ``ENVIRONMENT`` schema)."""
     return {
         "python": platform.python_version(),
         "numpy": np.__version__,
         "scipy": scipy.__version__,
-        "machine": platform.machine(),
+        "machine": platform.machine() or "unknown",
+        "os": _os(),
         "cpu_features": digest(_dispatch()),
         "blas": _blas(),
         "blas_threads": None,
-        "hash_seed": os.environ.get("PYTHONHASHSEED"),
+        "hash_seed": os.environ.get("PYTHONHASHSEED") or None,  # unset or empty: unknown
         "engine_sha": engine_sha,
         "dirty": dirty,
     }
