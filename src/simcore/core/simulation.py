@@ -6,26 +6,32 @@ a tick that raises before the window commits changes nothing, its source exposur
 at the tick's end when the tick applied a record or ran physics, stamped with the tick (§4). Every tick's report
 carries its per-tick digest (§9), and a checkpoint taken between ticks restores at its own tick (§2).
 
-Still to come, named with the step that ends it: the intent log, its header with the law tuple, and replay (6c, §14).
+What a simulation is (its spacing, truth constants, law tuple, digest scheme, field registry and imagination budget)
+is its `identity`, which an intent log's header records (`docs/design/boundaries.md` §6.3), so a replay compares the
+log with the simulation actually built rather than with a description of it.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 
+from simcore.core import fields
 from simcore.core.applier import Applier, Outcome
 from simcore.core.checkpoint import Checkpoint, take
 from simcore.core.config import T3, SimConfig
+from simcore.core.digest import digest
 from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
+from simcore.core.geometry import whole_micrometres
+from simcore.core.imagination import DEFAULT_BUDGET
 from simcore.core.intents import LogRecord
 from simcore.core.law import Law
 from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
 from simcore.core.physics import DEFAULT_LAWS, Physics
-from simcore.core.scene import Scene
-from simcore.core.tick_digest import PER_TICK, Member, StateDigest
+from simcore.core.scene import SCENE, Scene
+from simcore.core.tick_digest import PER_TICK, SCHEME, Member, StateDigest
 from simcore.core.work import Work, WorkCounters
 from simcore.core.world import World
 
@@ -112,6 +118,7 @@ class Simulation:
         and no other simulation can own them."""
         self._world, self._config, self._exposure = world, config, exposure
         self._physics = physics = Physics(world.grid, laws)
+        self._laws = tuple(laws)  # checked by Physics; the identity names them in order
         self._applier = Applier(world)
         self._clock = Clock(tick)
         self._feed = FrameFeed(first)
@@ -138,6 +145,36 @@ class Simulation:
         ``laws`` is the law tuple (§5), the default in shipped play; the splitting bar runs it reversed (§11 bar 3).
         Every law's caches are built here, eagerly, at rest (§2)."""
         return cls(World(scene.build(materials, dx_m=dx_m), limits=limits), config=config, laws=laws)
+
+    @classmethod
+    def from_document(
+        cls,
+        scene: object,
+        materials: MaterialTable,
+        *,
+        dx_m: float,
+        config: SimConfig,
+        limits: ActionLimits,
+        laws: Sequence[Law] = DEFAULT_LAWS,
+    ) -> Simulation:
+        """A scene document as `SCENE` reads it, built as `from_scene` builds it: how a host, which never reaches the
+        scene build (boundaries.md §2.2), makes a world from the document its log's header names."""
+        return cls.from_scene(Scene.from_dict(scene), materials, dx_m=dx_m, config=config, limits=limits, laws=laws)
+
+    @property
+    def identity(self) -> dict[str, object]:
+        """What this simulation is, as an intent log's header records it (boundaries.md §6.3): the grid spacing in
+        whole micrometres, the truth constants, the law tuple in order, the tick digest's scheme, and digests of the
+        field registry and of the imagination budget. A restored simulation has its run's identity."""
+        registry = {"fields": [asdict(f) for f in fields.FIELDS], "inputs": [asdict(i) for i in fields.INPUTS]}
+        return {
+            "dx_um": whole_micrometres(self._world.grid.dx, "dx_m"),
+            "config": asdict(self._config),
+            "laws": [{"name": w.name, "version": w.version, "cadence": w.cadence.value} for w in self._laws],
+            "tick_digest": SCHEME,
+            "registry": digest(registry),
+            "budget": digest(asdict(DEFAULT_BUDGET)),
+        }
 
     @property
     def tick(self) -> int:
@@ -232,7 +269,10 @@ class Simulation:
         with self._world.writing(cells=cells) as sources:
             work.windows_opened += cells
             resolve = self._physics.resolve_loads
-            outcomes = tuple(self._applier.apply(r.target, r.params, sources=sources, resolve=resolve) for r in batch)
+            outcomes = tuple(
+                replace(self._applier.apply(r.target, r.params, sources=sources, resolve=resolve), intent=r.intent)
+                for r in batch
+            )  # each outcome carries its receipt's id, its record's (actor_id, seq) (boundaries.md §6.1)
             exposure.end_tick(tick, sources)
             if physics:
                 substeps = self._physics.run(
@@ -266,3 +306,9 @@ class Simulation:
         keys = [r.key for r in records]
         if any(keys[i + 1] <= keys[i] for i in range(len(keys) - 1)):
             raise ValueError("records must be in strictly increasing key order (boundaries.md §6.2)")
+
+
+def scene_identity(scene: object) -> dict[str, object]:
+    """A scene document's entry in a log's header (boundaries.md §6.3): its format's name and version and the digest
+    of the document as `SCENE` reads it, so two spellings of one scene name it alike."""
+    return {"name": SCENE.name, "version": SCENE.version, "digest": digest(SCENE.read(scene, "scene"))}

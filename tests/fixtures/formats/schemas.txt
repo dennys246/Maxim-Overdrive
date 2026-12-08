@@ -1,4 +1,4 @@
-action limits v0 held_by_others=False old={}
+action limits v0 held_by_others=False content=True old={}
   action limits.ignite: Nested  (required)
   action limits.ignite.max_power_w: Real Real(lo=0.0, hi=None, lo_open=True) (required, units W)
   action limits.ignite.min_radius_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
@@ -9,7 +9,7 @@ action limits v0 held_by_others=False old={}
   action limits.strike.min_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
   action limits.strike.max_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
   action limits.strike.default_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
-chemistry v0 held_by_others=False old={}
+chemistry v0 held_by_others=False content=True old={}
   chemistry reserved ['ramps', 'transitions']
   chemistry.components: MapOf max 256 (required)
   chemistry.components reserved ['absorption_coefficient_per_m', 'conductivity_w_mk', 'emissivity', 'specific_heat_j_kgk']
@@ -55,7 +55,61 @@ chemistry v0 held_by_others=False old={}
   chemistry.retired.components: Amounts Amounts(key=Text(max_chars=128, reserved=()), value=Whole(lo=0, hi=65535), max_items=256) (optional, default mappingproxy({}), units id)
   chemistry.retired.species: Amounts Amounts(key=Text(max_chars=128, reserved=()), value=Whole(lo=0, hi=65535), max_items=256) (optional, default mappingproxy({}), units id)
   chemistry.retired.recipes: Amounts Amounts(key=Text(max_chars=128, reserved=()), value=Whole(lo=0, hi=65535), max_items=256) (optional, default mappingproxy({}), units id)
-material table v0 held_by_others=False old={}
+intent log v0 held_by_others=True content=False old={}
+  intent log.scene: Nested  (required)
+  intent log.scene.name: WireName WireName() (required)
+  intent log.scene.version: Whole Whole(lo=0, hi=2147483647) (required)
+  intent log.scene.digest: Digest Digest() (required)
+  intent log.dx_um: Whole Whole(lo=1, hi=2147483647) (required)
+  intent log.config: Nested  (required)
+  intent log.config.tick_us: Whole Whole(lo=1, hi=9007199254740991) (required)
+  intent log.config.physics_every: Whole Whole(lo=1, hi=2147483647) (required)
+  intent log.config.substep_refine: Whole Whole(lo=1, hi=2147483647) (required)
+  intent log.laws: ListOf max 64 (required)
+  intent log.laws.name: WireName WireName() (required)
+  intent log.laws.version: Whole Whole(lo=0, hi=2147483647) (required)
+  intent log.laws.cadence: WireName WireName() (required)
+  intent log.tick_digest: WireName WireName() (required)
+  intent log.registry: Digest Digest() (required)
+  intent log.content: ListOf max 64 (required)
+  intent log.content.name: WireName WireName() (required)
+  intent log.content.version: Whole Whole(lo=0, hi=2147483647) (required)
+  intent log.content.digest: Digest Digest() (required)
+  intent log.budget: Digest Digest() (required)
+  intent log.vocabulary: Whole Whole(lo=0, hi=2147483647) (required)
+  intent log.protocol: Whole Whole(lo=0, hi=2147483647) (required)
+  intent log.engine: WireName WireName() (required)
+  intent log.sem: Nested  (required)
+  intent log.sem.stimulus_schema_version: Whole Whole(lo=0, hi=2147483647) (required, nullable)
+  intent log.sem.bound_frame_version: Whole Whole(lo=0, hi=2147483647) (required, nullable)
+  intent log.sem.receipt_version: Whole Whole(lo=0, hi=2147483647) (required, nullable)
+  intent log.sem.vocabulary: Digest Digest() (required, nullable)
+  intent log.sem.rows: Digest Digest() (required, nullable)
+  intent log.sem.lanes: Digest Digest() (required, nullable)
+  intent log.sem.id_maps: Digest Digest() (required, nullable)
+  intent log.sem.constants: Nested  (required, nullable)
+  intent log.sem.constants.k_tolerance: Real Real(lo=0.0, hi=None, lo_open=False) (required)
+  intent log.sem.constants.k_omega_error: Real Real(lo=0.0, hi=None, lo_open=False) (required)
+  intent log.sem.constants.event_byte_budget: Whole Whole(lo=1, hi=2147483647) (required)
+  intent log.sem.constants.max_cognition_divisor: Whole Whole(lo=1, hi=2147483647) (required)
+  intent log.sem.constants.max_emitters: Whole Whole(lo=1, hi=2147483647) (required)
+  intent log.sem.constants.refresh_and_clustering: Digest Digest() (required)
+  intent log.sem.constants.cutoff_floors: Digest Digest() (required)
+  intent log.root_id: Opaque Opaque(max_chars=64) (required)
+  intent log.segment: Whole Whole(lo=0, hi=2147483647) (required)
+  intent log.first_tick: Whole Whole(lo=1, hi=9007199254740991) (required)
+  intent log.environment: Nested  (required)
+  intent log.environment.python: WireName WireName() (required)
+  intent log.environment.numpy: WireName WireName() (required)
+  intent log.environment.scipy: WireName WireName() (required)
+  intent log.environment.machine: WireName WireName() (required)
+  intent log.environment.cpu_features: Digest Digest() (required)
+  intent log.environment.blas: WireName WireName() (required)
+  intent log.environment.blas_threads: Whole Whole(lo=1, hi=4096) (required, nullable)
+  intent log.environment.hash_seed: WireName WireName() (required, nullable)
+  intent log.environment.engine_sha: WireName WireName() (required, nullable)
+  intent log.environment.dirty: Flag Flag() (required, nullable)
+material table v0 held_by_others=False content=True old={}
   material table.materials: MapOf max 256 (required)
   material table.materials.id: Whole Whole(lo=0, hi=255) (required)
   material table.materials.density_kg_m3: Real Real(lo=0.05, hi=100000.0, lo_open=False) (required)
@@ -65,7 +119,7 @@ material table v0 held_by_others=False old={}
   material table.materials.degrade_above_c: Real Real(lo=-273.15, hi=10000.0, lo_open=False) (optional, default None, nullable, lookup inf)
   material table.materials.degrade_rate_per_s_per_100c: Real Real(lo=0.0, hi=1000.0, lo_open=False) (optional, default 0.0, lookup 0.0)
   material table.materials.color_rgb: Rgb Rgb() (required)
-recipe v0 held_by_others=False old={}
+recipe v0 held_by_others=False content=True old={}
   recipe.name: Text Text(max_chars=128, reserved=()) (required)
   recipe.id: Whole Whole(lo=0, hi=65535) (required)
   recipe.representation: Choice Choice(words=('object',)) (required)
@@ -98,9 +152,9 @@ recipe v0 held_by_others=False old={}
   recipe.provenance.bulk_density_kg_m3: Nested  (required)
   recipe.provenance.bulk_density_kg_m3.tag: Choice Choice(words=('derived', 'engineering', 'primary', 'secondhand')) (required)
   recipe.provenance.bulk_density_kg_m3.source: Citation Citation(max_chars=512) (required)
-rig profile v1 held_by_others=False old={0: 'refused'}
+rig profile v1 held_by_others=False content=True old={0: 'refused'}
   rig profile.name: Text Text(max_chars=128, reserved=()) (required)
-scene v1 held_by_others=False old={0: 'refused'}
+scene v1 held_by_others=False content=True old={0: 'refused'}
   scene reserved ['gaps', 'vents', 'zones']
   scene.extent_m: Vector Vector(n=3, bound=1000.0, positive=True) (required)
   scene.ambient_c: Real Real(lo=-273.15, hi=3000.0, lo_open=True) (optional, default 20.0)
@@ -119,7 +173,7 @@ scene v1 held_by_others=False old={0: 'refused'}
   scene.spawns.archetype: Identity Identity(max_chars=64) (required)
   scene.spawns.at_m: Vector Vector(n=3, bound=1000.0, positive=False) (required)
   scene.spawns.holding: Identity Identity(max_chars=64) (optional, default None, nullable)
-world limits v0 held_by_others=False old={}
+world limits v0 held_by_others=False content=True old={}
   world limits reserved ['structure']
   world limits.fuel: Nested  (required)
   world limits.fuel.max_objects: Whole Whole(lo=1, hi=2147483647) (required, units objects)

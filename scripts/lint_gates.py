@@ -53,6 +53,7 @@ _HOST = "tests/test_host.py"
 _REC = "tests/test_records.py"
 _IMG = "tests/test_imagination.py"
 _FUEL = "tests/test_fuel_catalogue.py"
+_LOG = "tests/test_intent_log.py"
 # §5.4 asks anything agent-facing (errors, receipts) to answer in a closed code vocabulary. Since step 3b part (b) every
 # refusal these gates give carries a code (simcore.core.refusals, WT-S1), and the membrane answers an agent with the
 # code alone (step 3b review, Trust S3).
@@ -76,6 +77,7 @@ GATE_MODULES = (
     "src/simcore/host/server.py",
     "src/simcore/host/tokens.py",
     "src/simcore/host/sessions.py",
+    "src/simcore/host/intent_log.py",
 )
 
 _SCHEMA_READERS = (
@@ -111,6 +113,10 @@ GATES: dict[str, Gate] = {
     "src/simcore/adapters/loaders.py::load_chemistry": Gate(_V, _FUEL, "meets"),
     "src/simcore/adapters/loaders.py::load_recipes": Gate(_V, _FUEL, "meets"),
     "src/simcore/adapters/loaders.py::load_world_limits": Gate(_V, _FUEL, "meets"),
+    # the documents a world is built from and its log's header digests, and a log's text (6c, boundaries §6.3)
+    "src/simcore/adapters/loaders.py::read_document": Gate(_V, _LOG, "meets"),
+    "src/simcore/adapters/loaders.py::read_recipe_documents": Gate(_V, _LOG, "meets"),
+    "src/simcore/adapters/loaders.py::read_log_text": Gate(_V, _LOG, "meets"),
     "src/simcore/protocol/tiers.py::RigProfile": Gate(_V, _VAL, "meets"),
     "src/simcore/protocol/tiers.py::RigProfile.load": Gate(_V, _VAL, "meets"),
     # builders from a document their Format has already read: the Format is the gate (step 3b(b) review, A1)
@@ -297,6 +303,29 @@ GATES: dict[str, Gate] = {
     "src/simcore/core/intents.py::LogRecord": Gate(_V, _SIM, "meets"),
     "src/simcore/core/intents.py::LogRecord.key": Gate(_V, _SIM, "no input"),
     "src/simcore/core/intents.py::LogRecord.kind_rank": Gate(_V, _SIM, "no input"),
+    "src/simcore/core/intents.py::LogRecord.intent": Gate(_V, _LOG, "no input"),
+    "src/simcore/core/intents.py::read_record": Gate(_V, _LOG, "meets"),
+    "src/simcore/core/intents.py::record_document": Gate(_V, _LOG, "no input"),
+    # the intent log (6c, sim_core §14): a format other people hold (bug reports), read whole, line by line
+    "src/simcore/host/intent_log.py::read_log": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/intent_log.py::Header": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/intent_log.py::Header.read": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/intent_log.py::Recorder": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/intent_log.py::Recorder.step": Gate(_V, _LOG, "meets"),
+    **{
+        f"src/simcore/host/intent_log.py::{n}": Gate(_V, _LOG, "no input")
+        for n in (
+            "Header.document",
+            "Header.world",
+            "Header.environment",
+            "Header.first_tick",
+            "Header.config",
+            "encode_line",
+            "tick_line",
+            "TickBatch",
+            "Log",
+        )
+    },
     # stage 2: the world checks, which the host's step will call directly from phase1/agents
     "src/simcore/core/applier.py::Applier.apply": Gate("authorization", _CON, "meets"),
     # imagined objects: stage 1 (spec constructors, budgets before allocation), then stage 2, the world's one judgement

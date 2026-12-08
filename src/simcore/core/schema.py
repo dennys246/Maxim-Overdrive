@@ -438,6 +438,9 @@ class Format:
     ``migrations`` is the registry the checklist names, keyed by format (this object) and version: entry ``v`` turns
     a version-``v`` document into a version ``v + 1`` one. A repo-only format never migrates: its files are all in
     this repository, so a change bumps the version, updates them, and refuses the old version with a test.
+
+    ``content`` is false only for a format that records the simulation rather than authoring it (the intent log, which
+    carries the integer ticks its records applied at, O123): the tick rule is content's, so only content is held to it.
     """
 
     name: str
@@ -446,9 +449,10 @@ class Format:
     held_by_others: bool = False
     refused: Mapping[int, str] = field(default_factory=lambda: MappingProxyType({}))
     migrations: Mapping[int, Migration] = field(default_factory=lambda: MappingProxyType({}))
+    content: bool = True
 
     def __post_init__(self) -> None:
-        if ticks := _tick_fields(self.schema):
+        if self.content and (ticks := _tick_fields(self.schema)):
             raise TypeError(f"content stores time in seconds, never ticks: {ticks} (tile §3.2)")
         if self.migrations and not self.held_by_others:
             raise TypeError(f"{self.name} is repo-only: bump its version and refuse the old one, never migrate")

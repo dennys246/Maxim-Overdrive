@@ -278,9 +278,9 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
   - splitting damage out of heat's callback, if a test shows it alters the arithmetic (expected not to).
 - **They hold:** a single strike's crater arithmetic, the conductance and overlap caches, and the bounding-box
   overlap (§7), each proven against its reference path.
-- **How it's recorded:** 5a's PR names each break in its commit and commits the first replay golden (a log carrying
-  its per-tick digests, §14), after 6.0a (O114). From then a golden changes only on a
-  recorded change (`boundaries.md` §6.3).
+- **How it's recorded:** 5a's PR names each break in its commit; 6c commits the first replay golden
+  (`tests/fixtures/replay/v0/`, §14; O114). Goldens change only on a recorded
+  change (`boundaries.md` §6.3).
 
 ## 13. Writers under `Simulation`
 
@@ -301,15 +301,16 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 
 ## 14. Formats on this line
 
-- **The intent log** is a declared `Format` (`intent_log`, version 0, held by others, since bug reports carry logs):
-  one c14n-1 record per line after a header record, and one `tick_digest` line per tick carrying §9's digest. Its
-  reader refuses an unknown version or digest scheme, has a gate-registry row, and has golden fixtures for a record,
-  a header and a digest line. The record, header and ordering key are `boundaries.md` §6.2 and §6.3's; `kind_rank` is
-  `boundaries.md` §6.2's, with the two values 5a's v0 logs add (owner, 2026-11-21).
+- **The intent log** is a declared `Format` (`intent log` v0, held by others: bug reports
+  carry logs; not content, O123): UTF-8, one c14n-1 document per newline-ended line; the header, then per tick its records in key
+  order and one `tick_digest` line: `published` with §9's digest, `unpublished` when publication raised after the
+  commit, or `rolled_back` when the tick raised before it (the last line). A tick that didn't publish names the
+  exception's class. A log may end mid-tick; replay doesn't step that tail. Its reader refuses unknown versions and
+  digest schemes; it has a gate row and goldens per line kind. Record, header and key: `boundaries.md` §6.2, §6.3.
 - **5a's logs carry action vocabulary v0** (`ignite`, `strike`, `douse`); 5b's v1 adds `kindle`, so the v0-log
-  refusal test returns with 5b (`tile_and_client.md` §3.2, amended to match).
-- **The header** is `boundaries.md` §6.3's. 5a adds `SimConfig`, the law tuple with each law's version and cadence,
-  the digest scheme and the slots `sem_stimuli.md` §5 reserves.
+  refusal test returns with 5b (`tile_and_client.md` §3.2).
+- **The header** is `boundaries.md` §6.3's, with `SimConfig`, the law tuple (versions, cadences), the digest scheme
+  and `sem_stimuli.md` §5's slots.
 - **6.0a's tables** declare their `Format`s beside their types, per #32's pattern, and join the registry (§6).
 
 The SEM fold rows 5a settles are listed in the checklist's Step 5a section.

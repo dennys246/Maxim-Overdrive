@@ -89,7 +89,10 @@ the measured checks, advisory.
   (`welcome`, `error`) and `registry.py` (its artifact is `docs/generated/protocol.md`); the golden fixtures, which
   the Godot decoders read too, are `client/tests/fixtures/wire/`, made by `scripts/wire_fixtures.py`
 - `src/simcore/host/`: the process that owns the world and talks to clients: `tokens.py` (per-launch tokens),
-  `sessions.py` (sessions, `TimeAuthority`, `HostOnly`) and `server.py` (the WebSocket handshake, boundaries §5.3)
+  `sessions.py` (sessions, `TimeAuthority`, `HostOnly`), `server.py` (the WebSocket handshake, boundaries §5.3),
+  `intent_log.py` (the intent log's format, its reader and `Recorder`, its writer; sim_core §14), `replay.py` (tier-1
+  replay: a log against the world its documents build) and `environment.py` (the recording environment a header
+  reports)
 - `src/simcore/verify/`: the verification harness (`docs/design/verify_harness.md`): convergence studies, agreement
   across grids, bands and splitting. It measures callables and imports nothing from the engine; only tests use it
 - `src/maxim_overdrive/`: the game. `data.py` says where its data lives (`data/rigs/`, `data/materials/`,
@@ -270,8 +273,11 @@ prints how many rules a check enforces and how many only review holds.
   clock. No builtin `hash()` in the simulation. Guard:
   `tests/test_determinism.py::test_runs_in_processes_with_different_hash_seeds_agree`,
   `tests/test_determinism.py::test_the_simulation_and_tests_have_no_hidden_sources_of_nondeterminism`
-- **Replays are first-class.** The intent log plus the scene and grid spacing reproduce any session. It is the bug
-  report, the regression test and the save format's backbone. Guard: B2
+- **Replays are first-class.** The intent log plus the scene, the data files and the grid spacing reproduce any
+  session's world, bit for bit on the recording environment; the agents need a tier-2 rerun
+  (`docs/design/boundaries.md` §6.2, §6.3). It is the bug report, the regression test and the save format's backbone. Guard:
+  `tests/test_replay.py::test_bar_4_replay_from_construction_equals_every_tick`,
+  `tests/test_replay.py::test_replay_names_the_first_tick_a_one_quantum_law_change_moves`, B2
 - **Every format is versioned:** wire protocol, saves, scene files and every data file. Readers refuse versions they
   don't know, loudly. Old fixtures stay committed, and a format change that breaks one needs a migration or a version
   bump. Guard: `tests/test_validation.py::test_every_shipped_data_file_is_at_its_formats_current_version`,

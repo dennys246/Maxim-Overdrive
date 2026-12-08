@@ -243,19 +243,12 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
 
 ### 3.4 Refusals (WT-S1, EX-S8), in check order
 
-<!-- contract: refusal.codes: bad_json unknown_kind unknown_field busy not_int bad_shape out_of_range outside_extent rate_limited coalesced out_of_reach not_on_surface ambiguous_point region_gone no_igniter over_item_max pilot_live restrike_wait no_body no_path unreachable host_only bad_version missing_field bad_identity_key over_budget bad_text bad_token token_in_use hello_first | not: 5500.0 1e3 dir kindle move_to -->
-| Code | Stage | Reply | Logged | Step |
-|---|---|---|---|---|
-| `bad_json`, `unknown_kind`, `unknown_field`, `busy` | decode | `error` | no | 7 |
-| `not_int` (bool, `5500.0`, `1e3`), `bad_shape` | stage 1 | `error` | no | 7 |
-| `out_of_range` (`dir` both zero, a ceiling exceeded), `outside_extent` | stage 1 | `intent_result` | no | 7 |
-| `rate_limited` (wall flood guards: `kindle` ≤ 5/s, `move_to` ≤ 10/s), `coalesced` | stage 1 (client protocol layer) | `intent_result` | no | 7 |
-| `out_of_reach`, `not_on_surface`, `ambiguous_point`, `region_gone`, `no_igniter`, `over_item_max`, `pilot_live`, `restrike_wait` | stage 2 | `intent_result` | yes | 6 |
-| `no_body`, `no_path`, `unreachable` | stage 2 | `intent_result` | yes | 5 |
-| time refused (`host_only`) | `TimeAuthority` | `time_decision` | yes | 7, by a direct `HostOnly` test (WT-S9) |
-| `bad_version`, `missing_field`, `bad_identity_key`, `over_budget`, `bad_text`; the handshake's `bad_token`, `token_in_use`, `hello_first` | decode, stage 1 | `error`; in the handshake, then a close (`client_rendering.md` §4.3) | no | 7 |
+Each code, the stages that refuse with it in check order, its producer, and each stage's reply and whether the refused
+input is logged: [`generated/refusals.md`](../generated/refusals.md) §1 and §2, generated from `refusals.py` (O118).
+`not_int` covers a bool, `5500.0` and `1e3`; `out_of_range` covers `dir` both zero and a ceiling exceeded.
 
-- **The code enum lives in the core;** the client protocol layer produces `rate_limited` and `coalesced` (DC-N7).
+- **The code enum lives in the core;** the client protocol layer produces `rate_limited` (wall flood guards: `kindle`
+  ≤ 5/s, `move_to` ≤ 10/s) and `coalesced` (DC-N7).
 - **A stop is never refused** (WT-S5): `move` and `move_to` are latest-wins per session per tick; the superseded
   one gets `coalesced`. Test: fill the queue while paused, release, resume; the body is still.
 - **Planning:** at most one plan per actor per tick, a B5 meter (WT-S4).

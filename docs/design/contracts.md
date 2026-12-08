@@ -18,7 +18,7 @@ both stay with review (B36). Marker lines don't count toward a design's word bud
 | `receipt.kinds` | `design/sem_stimuli.md` §6.2 | vocabulary | 3 |
 | `intent_result.outcomes` | `design/tile_and_client.md` §3.3 | vocabulary | 3 |
 | `intent.kinds` | `design/tile_and_client.md` §3.2 | vocabulary | 5 |
-| `refusal.codes` | `design/tile_and_client.md` §3.4 | vocabulary | 6 |
+| `refusal.codes` | `generated/refusals.md` §1 | vocabulary | 8 |
 | `record.kinds` | `design/boundaries.md` §6.1 | vocabulary | 5 |
 | `intent_record.fields` | `design/boundaries.md` §6.2 | vocabulary | 5 |
 | `ordering.key` | `design/boundaries.md` §6.2 | signature | 1 |
@@ -39,15 +39,16 @@ Not registered yet, and why:
 The references that set the counts above three (2026-11-21):
 - `intent.kinds` (4): `boundaries.md` §6.2's `kind_rank` ranks the kinds; tile §2.3, §3.1 and §3.3 name the kinds a
   rule or a message carries; `checklists.md` step 5's body motion; `vertical_slice.md` §3's throwaway messages.
-- `refusal.codes` (5): tile §6.3's exit script asserts five stage-2 refusals; tile §3.2's `kindle` names the codes it
-  produces.
+- `refusal.codes` (7, 6c): `fire_solid.md` §5.3 names the codes each spec and scene gate refuses with, and §5.1 the
+  `FuelCatalogue`'s six; tile §6.3's exit script asserts five stage-2 refusals; tile §3.2's `kindle` names its codes.
+  The owner became the generated table, which holds every code, so these references became visible.
 - `record.kinds` (4): `checklists.md` step 5a's SEM-contract item names the lifecycle records it reserves;
   `sem_stimuli.md` §4.5's lifecycle table; `boundaries.md` §5.3's gate table and §6.2's log-record
   bullets name the kinds they gate or log.
 - `intent_record.fields` (4): `boundaries.md` §5.3's client-frames row and §7.3's cognition rule name the timing fields
   they refuse or strip; tile §3.1's pipeline.
 - `codec.kinds` (3): `npcs_and_sem.md` §6.3's lane names the calls it serialises.
-- `server.messages` (4): tile §3.3's client table names its replies; tile §3.4's Reply column; `checklists.md`
+- `server.messages` (4): tile §3.3's client table names its replies; `checklists.md`
   step 7's fixtures.
 - `client.messages` (3): tile §3.1–§3.2 and `checklists.md` step 5 name the move and kindle messages;
   `vertical_slice.md` §3.

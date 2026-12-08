@@ -12,7 +12,7 @@ import re
 import stat
 import weakref
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +24,7 @@ from simcore.core.fuel_catalogue import RECIPE, Recipe
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.schema import Format
 
 # Each data format is a simcore.core.schema.Format declared beside its type (MATERIAL_TABLE in materials,
 # ACTION_LIMITS in limits, RIG_PROFILE in simcore.protocol.tiers, SCENE in scene), so its version, its keys and its
@@ -39,6 +40,9 @@ __all__ = [
     "load_materials",
     "load_recipes",
     "load_world_limits",
+    "read_document",
+    "read_log_text",
+    "read_recipe_documents",
     "read_yaml",
     "read_yaml_text",
 ]
@@ -141,9 +145,9 @@ def existing_directory(base: str | Path, candidates: Sequence[str], what: str) -
 MAX_FILE_BYTES = 16 * 2**20  # a data file's budget, checked before it is read (boundaries §5.4); core.yaml is 2 kB
 
 
-def _text_of(path: FilePath) -> str:
+def _text_of(path: FilePath, budget: int) -> str:
     """The file's text as UTF-8 (never the machine's locale), or a Refused: a data file is a regular file (a FIFO or
-    /dev/zero reports 0 bytes and never ends) of at most ``MAX_FILE_BYTES``.
+    /dev/zero reports 0 bytes and never ends) of at most ``budget`` bytes, read when called so a test's patch holds.
 
     Opened once, non-blocking, and judged on the open descriptor, so a symlink swapped for a FIFO between a check and
     the open can't hang the read (delta review 2, N4). At most ``MAX_FILE_BYTES + 1`` bytes are read, so a file that
@@ -160,9 +164,9 @@ def _text_of(path: FilePath) -> str:
         os.close(fd)
         raise Refused(f"{path}: not a regular file", code=RefusalCode.BAD_SHAPE)
     with os.fdopen(fd, "rb") as handle:
-        data = handle.read(MAX_FILE_BYTES + 1)
-    if len(data) > MAX_FILE_BYTES:
-        raise Refused(f"{path}: larger than {MAX_FILE_BYTES} bytes, no data file is", code=RefusalCode.OVER_BUDGET)
+        data = handle.read(budget + 1)
+    if len(data) > budget:
+        raise Refused(f"{path}: larger than {budget} bytes, past its budget", code=RefusalCode.OVER_BUDGET)
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError:
@@ -174,7 +178,7 @@ def read_yaml(path: FilePath) -> object:
 
     Every data loader reads through here, so none of them can keep the last of two values for one key. The grammar
     is ``read_yaml_text``'s, applied to the file's text."""
-    return read_yaml_text(_text_of(path), str(path))
+    return read_yaml_text(_text_of(path, MAX_FILE_BYTES), str(path))
 
 
 def read_yaml_text(text: str, what: str) -> object:
@@ -205,26 +209,32 @@ def read_yaml_text(text: str, what: str) -> object:
         raise Refused(message, code=RefusalCode.BAD_SHAPE) from None
 
 
+def read_document(path: FilePath, fmt: Format) -> Mapping[str, object]:
+    """The file at ``path`` read by ``fmt``: the loaded, typed document a world is built from and the intent log's
+    header digests (boundaries §6.3), so the two can't come from different reads. A ValueError says why not."""
+    return fmt.read(read_yaml(path), f"{fmt.name} {path}")
+
+
 def load_materials(path: FilePath) -> MaterialTable:
     """The material table in the file at ``path``, at its format's version, or a ValueError saying why not."""
-    return MaterialTable.from_document(MATERIAL_TABLE.read(read_yaml(path), f"material table {path}"))
+    return MaterialTable.from_document(read_document(path, MATERIAL_TABLE))
 
 
 def load_action_limits(path: FilePath) -> ActionLimits:
     """The action limits in the file at ``path``, at their format's version, or a ValueError saying why not."""
-    return ActionLimits.from_document(ACTION_LIMITS.read(read_yaml(path), f"action limits {path}"))
+    return ActionLimits.from_document(read_document(path, ACTION_LIMITS))
 
 
 def load_chemistry(path: FilePath) -> Chemistry:
     """Fire's chemistry in the file at ``path`` (fire_solid §5.1), at its format's version, or a ValueError saying
     why not."""
-    return Chemistry.from_document(CHEMISTRY.read(read_yaml(path), f"chemistry {path}"))
+    return Chemistry.from_document(read_document(path, CHEMISTRY))
 
 
 def load_world_limits(path: FilePath) -> WorldLimits:
     """The world limits in the file at ``path`` (fire_solid §1.3), at their format's version, or a ValueError saying
     why not."""
-    return WorldLimits.from_document(WORLD_LIMITS.read(read_yaml(path), f"world limits {path}"))
+    return WorldLimits.from_document(read_document(path, WORLD_LIMITS))
 
 
 MAX_RECIPES = 2**16  # one per u16 id, counted while the directory is listed (boundaries §5.4)
@@ -236,8 +246,22 @@ def load_recipes(directory: FilePath) -> tuple[Recipe, ...]:
     from the files, never from the order a directory lists them), or a ValueError saying why not. Anything else in the
     directory (a subdirectory, a dotfile, another suffix, a broken link) is refused, so no file is silently skipped, and
     the whole set is held to one data file's budget, ``MAX_FILE_BYTES``, before any of it is read."""
-    entries = _recipe_files(_path(directory))
-    return tuple(Recipe.from_document(RECIPE.read(read_yaml(p), f"recipe {p}")) for p in entries)
+    return tuple(Recipe.from_document(doc) for doc in read_recipe_documents(directory))
+
+
+def read_recipe_documents(directory: FilePath) -> tuple[Mapping[str, object], ...]:
+    """Every recipe document in ``directory``, read by ``RECIPE`` in sorted file name order, under ``load_recipes``'
+    rules: the set a fuel catalogue is built from and the log header digests as one (boundaries §6.3)."""
+    return tuple(read_document(p, RECIPE) for p in _recipe_files(_path(directory)))
+
+
+MAX_LOG_BYTES = 64 * 2**20  # an intent log's budget in v0, checked before it is read (boundaries §5.4)
+
+
+def read_log_text(path: FilePath) -> str:
+    """An intent log's text (sim_core.md §14) under ``MAX_LOG_BYTES``: the bytes only, for the host's log reader,
+    which holds every line to the format. Refused as a data file is, beyond its own budget."""
+    return _text_of(path, MAX_LOG_BYTES)
 
 
 def _recipe_files(directory: Path) -> list[Path]:

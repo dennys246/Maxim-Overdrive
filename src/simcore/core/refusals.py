@@ -1,20 +1,22 @@
-"""The refusal codes: one closed vocabulary for every refusal the engine gives (tile §3.4, WT-S1; boundaries §5.4).
+"""The refusal codes: one closed vocabulary for every refusal the engine gives (WT-S1; boundaries §5.4), and each
+code's class, which this module owns (O118): the stages that produce it, what each stage replies and whether the
+refused input is in the intent log. ``render`` makes the committed artifact, `docs/generated/refusals.md`.
 
 Anything agent-facing (a modulator's error, later a receipt) answers with a code, never exception text, since
 ``checks.shown`` bounds an echo but doesn't scrub it. The message stays on the exception for logs and tests.
 
-Codes that reach the wire or the log are classed by stage, reply and logging in tile §3.4; the codes produced today
-get their class with the intent log (step 5a), whose writer needs it.
-
-The enum is append-only: a code's value is its wire spelling and, from step 5a, part of the intent log, so a code is
-never renamed, reused or removed (``tests/test_refusals.py`` pins every value in order). Tile §3.4's codes are listed
-before they have a producer, so bodies (5) and fire (6) add producers, not codes; step 7 added the handshake's,
-the time authority's and guest text's codes, which tile §3.4 lists with them.
+The enum is append-only: a code's value is its wire spelling and part of the intent log, so a code is never
+renamed, reused or removed (``tests/test_refusals.py`` pins every value in order). Codes are listed before they have
+a producer, so bodies (5) and fire (6) add producers, not codes; each such code's class names the step that brings
+its producer, and a test holds the class to the tree: a built code has a producer in ``src/``, a planned one none.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from enum import StrEnum
+from types import MappingProxyType
 
 
 class RefusalCode(StrEnum):
@@ -75,6 +77,11 @@ class RefusalCode(StrEnum):
     VARIANT_BOUNDS = "variant_bounds"
     RANGE_EXCEEDS_LIMITS = "range_exceeds_limits"
     JOINT_LOADING = "joint_loading"
+    # step 6c: a record's `invocation` that is not a Maxim invocation pid (boundaries §6.2): until G17's
+    # PhysicalEventId exists, every non-null value
+    NOT_A_PID = "not_a_pid"
+    # step 6c: a replay given other inputs than its log was recorded with (boundaries §6.3: refused, loudly)
+    CONTENT_MISMATCH = "content_mismatch"
 
 
 class Refused(ValueError):
@@ -94,3 +101,141 @@ class Refused(ValueError):
 def agent_text(code: RefusalCode, field: str | None = None) -> str:
     """What an agent is told of a refusal: its code, and the name we wrote (a schema field, a call key) at fault."""
     return code.value if field is None else f"{code.value} ({field})"
+
+
+# -- each code's class (O118; tile §3.4's table, moved here) -----------------------------------------------------------
+
+
+class Stage(StrEnum):
+    """Where a refusal is given, in check order; a stage fixes the reply and whether the input is logged (`STAGES`)."""
+
+    DECODE = "decode"
+    SHAPE = "stage 1, shape"  # stage 1 refusing a malformed value: not a whole number, a missing field
+    VALUE = "stage 1, value"  # stage 1 refusing a well-formed value: past a ceiling, outside the extent
+    MEMBRANE = "membrane"  # the SEM bridge judging an NPC's call before any record exists
+    STAGE_2 = "stage 2"  # at apply, against the world as it is: the record is logged, its refusal derived
+    AUTHORITY = "time authority"
+    HANDSHAKE = "handshake"
+    LOAD = "load"  # a data file, scene, catalogue or log refused before anything runs on it
+
+
+@dataclass(frozen=True)
+class StageClass:
+    reply: str  # what answers the refused input
+    logged: bool  # whether the refused input is an intent log record (a stage-2 refusal depends on world state)
+
+
+STAGES: Mapping[Stage, StageClass] = MappingProxyType(
+    {
+        Stage.DECODE: StageClass("`error`", False),
+        Stage.SHAPE: StageClass("`error`", False),
+        Stage.VALUE: StageClass("`intent_result`", False),
+        Stage.MEMBRANE: StageClass("the modulator's result", False),
+        Stage.STAGE_2: StageClass("`intent_result`", True),
+        Stage.AUTHORITY: StageClass("`time_decision`", True),
+        Stage.HANDSHAKE: StageClass("`error`, then a close (`client_rendering.md` §4.3)", False),
+        Stage.LOAD: StageClass("none: what was being loaded is refused", False),
+    }
+)
+
+BUILT = "built"  # a code some code in src/ produces today
+
+
+@dataclass(frozen=True)
+class RefusalClass:
+    """A code's stages, in check order, and the step whose code first produces it (``BUILT`` once one does)."""
+
+    stages: tuple[Stage, ...]
+    producer: str = BUILT
+
+
+def _c(*stages: Stage, producer: str = BUILT) -> RefusalClass:
+    return RefusalClass(stages, producer)
+
+
+_D, _S, _V, _M, _2, _A, _H, _L = Stage  # in Stage's order
+
+CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
+    {
+        RefusalCode.BAD_JSON: _c(_D),
+        RefusalCode.UNKNOWN_KIND: _c(_D, _S, _M, _L),
+        RefusalCode.UNKNOWN_FIELD: _c(_D, _S, _L),
+        RefusalCode.BUSY: _c(_D),
+        RefusalCode.NOT_INT: _c(_S, _L),
+        RefusalCode.BAD_SHAPE: _c(_S, _H, _L),
+        RefusalCode.OUT_OF_RANGE: _c(_V, _2, _L),  # stage 2 re-checks a record's action against the world's limits
+        RefusalCode.OUTSIDE_EXTENT: _c(_V, _L),
+        RefusalCode.RATE_LIMITED: _c(_V, producer="the client protocol layer's flood guards (tile §3.4)"),
+        RefusalCode.COALESCED: _c(_V, producer="step 5b (`move`, `move_to`)"),
+        RefusalCode.OUT_OF_REACH: _c(_2, producer="step 6 (fire)"),
+        RefusalCode.NOT_ON_SURFACE: _c(_2, producer="step 6 (fire)"),
+        RefusalCode.AMBIGUOUS_POINT: _c(_2, producer="step 6 (fire)"),
+        RefusalCode.REGION_GONE: _c(_2),
+        RefusalCode.NO_IGNITER: _c(_2, producer="step 6 (fire)"),
+        RefusalCode.OVER_ITEM_MAX: _c(_2, producer="step 6 (fire)"),
+        RefusalCode.PILOT_LIVE: _c(_2, producer="step 6 (fire)"),
+        RefusalCode.RESTRIKE_WAIT: _c(_2, producer="step 6 (fire)"),
+        RefusalCode.NO_BODY: _c(_2, producer="step 5b (bodies)"),
+        RefusalCode.NO_PATH: _c(_2, producer="step 5b (bodies)"),
+        RefusalCode.UNREACHABLE: _c(_2, producer="step 5b (bodies)"),
+        RefusalCode.MISSING_FIELD: _c(_S, _L),
+        RefusalCode.NOT_FINITE: _c(_S, _L),
+        RefusalCode.BAD_VERSION: _c(_D, _L),
+        RefusalCode.BAD_IDENTITY_KEY: _c(_S, _L),
+        RefusalCode.BAD_NAME: _c(_S, _L),
+        RefusalCode.NO_REGION: _c(_M, _2),
+        RefusalCode.NOT_SOLID: _c(_M, _2),
+        RefusalCode.NOT_ON_REGION: _c(_2),
+        RefusalCode.NOT_BURNING: _c(_2),
+        RefusalCode.WRONG_TARGET: _c(_M),
+        RefusalCode.NAMESAKE: _c(_M),
+        RefusalCode.NAME_TAKEN: _c(_2, _L),
+        RefusalCode.UNKNOWN_MATERIAL: _c(_2, _L),
+        RefusalCode.OVER_BUDGET: _c(_S, _2, _L),  # stage 1 counts an imagined object's parts; stage 2 its extent
+        RefusalCode.SPACE_TAKEN: _c(_2, _L),
+        RefusalCode.TOO_SMALL: _c(_2, _L),
+        RefusalCode.DUPLICATE_KEY: _c(_L),
+        RefusalCode.BAD_TEXT: _c(_S, _L),
+        RefusalCode.BAD_TOKEN: _c(_H),
+        RefusalCode.TOKEN_IN_USE: _c(_H),
+        RefusalCode.HOST_ONLY: _c(_A),
+        RefusalCode.HELLO_FIRST: _c(_H),
+        RefusalCode.DANGLING_REFERENCE: _c(_L),
+        RefusalCode.NAME_IN_TWO_NAMESPACES: _c(_L),
+        RefusalCode.DUPLICATE_ID: _c(_L),
+        RefusalCode.VARIANT_BOUNDS: _c(_L),
+        RefusalCode.RANGE_EXCEEDS_LIMITS: _c(_L),
+        RefusalCode.JOINT_LOADING: _c(_L),
+        RefusalCode.NOT_A_PID: _c(_S, _L),  # a record built at the door, or read from a log
+        RefusalCode.CONTENT_MISMATCH: _c(_L),
+    }
+)
+
+
+def logged(code: RefusalCode) -> bool:
+    """Whether a refusal with ``code`` can leave its input in the intent log: some stage that produces it logs."""
+    return any(STAGES[s].logged for s in CLASSES[code].stages)
+
+
+def render() -> str:
+    """The class table as the committed artifact `docs/generated/refusals.md`, which owns the ``refusal.codes``
+    contract (`docs/design/contracts.md`): its marker lists every code in enum order."""
+    codes = " ".join(c.value for c in RefusalCode)
+    lines = [
+        "# Refusal codes and their classes (generated)",
+        "",
+        "Generated from `src/simcore/core/refusals.py` by `simcore.core.refusals.render()`; `tests/test_refusals.py`",
+        "compares it byte for byte. Edit the code, never this file. Codes are append-only; a stage fixes the reply",
+        "and whether the refused input is logged.",
+        "",
+        "## 1. The codes",
+        "",
+        f"<!-- contract: refusal.codes: {codes} -->",
+        "| Code | Stages, in check order | Producer |",
+        "|---|---|---|",
+    ]
+    for code, cls in CLASSES.items():
+        lines.append(f"| `{code.value}` | {', '.join(s.value for s in cls.stages)} | {cls.producer} |")
+    lines += ["", "## 2. The stages", "", "| Stage | Reply | Logged |", "|---|---|---|"]
+    lines += [f"| {s.value} | {c.reply} | {'yes' if c.logged else 'no'} |" for s, c in STAGES.items()]
+    return "\n".join(lines) + "\n"

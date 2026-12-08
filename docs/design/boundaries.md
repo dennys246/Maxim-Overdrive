@@ -413,7 +413,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 - **The log holds every input** to the `Simulation`: every kind in §6.1, including refused
   intents (a refusal at apply depends on world state), controls (a `latency_policy` change included) and host
   commands. `advance` takes ticks, never wall-derived seconds.
-<!-- contract: intent_record.fields: schema_version kind actor_id seq observed_tick issued_tick apply_tick apply_us params target invocation | not: invocation_id PhysicalEventId -->
+<!-- contract: intent_record.fields: schema_version kind actor_id seq observed_tick issued_tick apply_tick apply_us params target invocation | not: invocation_id PhysicalEventId not_a_pid -->
 - **An intent record** is frozen and versioned, with golden fixtures for its format:
   - `schema_version`, `kind`, `actor_id`, `seq` (per actor);
   - `observed_tick`, `issued_tick`, `apply_tick`, and **`apply_us`** (int64, the integer world-microsecond offset
@@ -424,7 +424,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
     crosses into the log;
   - `invocation`: optional and opaque, an agent's Maxim invocation pid (null for players). The host copies it and
     never mints or computes one. It is null, never a stand-in (no uuid, no executor `invocation_id`), until Maxim's
-    G17 stage builds `PhysicalEventId`; until then any non-null value is refused with a typed code, and once the type
+    G17 stage builds `PhysicalEventId`; until then any non-null value is refused (`not_a_pid`), and once the type
     exists any non-null value that isn't a pid.
 - **The record's `seq`** is the client message's (`tile_and_client.md` §3.3).
 - **Derived, never input:** receipts, refusal reasons, destroyed volume, `ModulatorResult`s, spec ids, provenance
@@ -472,8 +472,8 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   versions, rows by sorted name with unit, site set and version, each law's version, the lanes, id maps, truth
   constants (K tolerance and its Ω error, the event byte budget, the largest cognition divisor, the maximum emitter
   count, refresh and clustering parameters, cutoff floors). Bodies and bindings ride `join` records.
-- **The rig** (while it still feeds anything until the truth constants absorb it), the **engine SHA** and the
-  `derivation_version` (world_model F15) (foundations Wire S8).
+- **Header v0 (O123):** `simcore/host/intent_log.py`'s `HEADER`; its world part, grid spacing included, is refused
+  on mismatch; the rig is dropped, the engine SHA is environment, `derivation_version` waits for F15.
 - **One digest form:** SHA-256 over a canonical serialisation of the loaded, typed value (sorted keys, fixed number
   format), so a YAML comment change doesn't refuse a replay. It is stored versioned, as `sha256/c14n-1:<hex>`, so a
   change of hash or serialisation is a new prefix a reader refuses by name. One canonicalizer, in
@@ -484,7 +484,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   BLAS thread count, the worker's `PYTHONHASHSEED` (pinned per run, `npcs_and_sem.md` §6.6), and a dirty flag
   (world_model F16, DLP S-7).
 - **A content mismatch is refused, loudly.** An environment mismatch downgrades the replay to an outcome-class check,
-  and says so, like the rig rule.
+  and says so.
 - **Goldens are regenerated only** on a recorded content or environment change, in a commit that says which; never to
   make a red test green.
 - **A rerun manifest beside the header (foundations DR-S7, Wire S8),** with the same refuse-on-mismatch rule
