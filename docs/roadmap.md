@@ -34,10 +34,12 @@ environment regions, imagination specs, and render snapshots (`docs/architecture
 - The agent foundations, after the clock and before the lanes: `phase1/agents` (`docs/design/boundaries.md` §11.1,
   `docs/design/npcs_and_sem.md` §6.2). Phase 1 has no NPCs; real Maxim stays a strict red gate until it ships the
   embeddable agent contract.
-- Review the content-identity proposal (`docs/design/ip_and_licensing.md` §6: content-addressed spec ids, a
-  provenance and licence record per placement) before the intent-log header (`docs/design/boundaries.md` §6.3),
-  protocol v0 (`docs/design/tile_and_client.md` §3.3) and save v0 freeze. Its design review uses the note's own
-  lenses, and runs beside steps 6a and 6b, before 6c (O118).
+- Content identity (`docs/design/ip_and_licensing.md` §6: content-addressed spec ids, a provenance and licence
+  record per placement), reviewed before 6c (O118, O137; `docs/design/reviews/content_identity/`). 6c's header gains
+  no slot. **The content store step,** a core step of its own after 5b's code and before step 7, builds the store, references and
+  provenance as checkpointed, digested state; step 7 sends the ids, step 9 saves them, and the step that builds spec
+  v1's `Format` (6.0b) adds its version to the header (`docs/plans/checklists.md`, "Content identity"). The third planning
+  session schedules the content store step.
 - Fires that go out when their fuel is gone, so a burnt-out crate's fire stops instead of heating air to millions of
   degrees (`docs/known_gaps.md`; the red gate is
   `tests/test_cross_tier.py::test_a_fire_that_has_burned_its_fuel_stops_heating`). Needed before the Phase 1 exit
@@ -109,7 +111,7 @@ the owner.
 | 6a | `phase1/sim-digest`: the per-tick digest, `region_id` and a loaded state's tick and frame 0 (O113). Built on its branch: §9's digest on every `TickReport`, `region_id` as the regions' one storage, the checkpoint and `Simulation.restore`, the registry's readers; `simulation.py`'s `TEMPORARY(phase1/sim-clock)` marker is gone, and `region_id` doesn't close the destroyed-region gap (its file names Phase 6's CSG footprints) | `docs/plans/next_steps/6a_digest_and_load.md` |
 | 6b | `phase1/imagine-intent`: `imagine` as an intent kind and the per-record batch boundary, beside 6a (O113). Built on its branch: stage 1 `imagination.parse`, stage 2 `imagination.judge` in the applier, one record's stage 2 and loads as one Topology batch, `imagination.validate` for the spec generator (its 26,041 corpus verdicts held equal to `place`'s); `imagination.py`'s `TEMPORARY(phase1/sim-clock)` marker is gone. Open: stage 2's budget is a code constant (`imagination.DEFAULT_BUDGET`), not game data through a gate as O23 asks; the third planning session assigns it, before any host passes an actor's budget; 6c asks the owner before freezing its log header whether the budget is a member (owner, 2026-12-06; `reviews/imagine_intent/README.md`) | `docs/plans/next_steps/6b_imagine_intent.md` |
 | 6.0a | `phase1/fire-data`: fire's data files, loaders and catalogue, beside 6a and 6b, before 6c (O114) | `docs/plans/next_steps/6_0a_fire_data.md` |
-| Content id | `phase1/content-identity-review`: the content-identity proposal reviewed, before 6c (O118) | `docs/plans/next_steps/content_identity_review.md` |
+| Content id | `phase1/content-identity-review`: the content-identity proposal reviewed, before 6c (O118). Built on its branch: `ip_and_licensing.md` §6 as a contract, `boundaries.md` §6.2's derived list, 6c's brief (no header slot), the checklist's tests per step | `docs/plans/next_steps/content_identity_review.md` |
 | 6c | `phase1/intent-log`: the intent log, replay and the first golden, after 6a, 6b, 6.0a and the content-identity review (O113, O118) | `docs/plans/next_steps/6c_intent_log.md` |
 | 5b design | `phase1/bodies-design`: step 5b's design, on paper (O115) | `docs/plans/next_steps/5b_bodies_design.md` |
 | Slice 2 | `phase1/slice2`: slice 2 as a spike, the door cut until K1 (O115, O117) | `docs/plans/next_steps/slice2.md` |
