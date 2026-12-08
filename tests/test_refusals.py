@@ -29,6 +29,8 @@ SHIPPED = (
     "space_taken", "too_small", "duplicate_key",
     "bad_text", "bad_token", "token_in_use", "host_only",
     "hello_first",
+    "dangling_reference", "name_in_two_namespaces", "duplicate_id", "variant_bounds", "range_exceeds_limits",
+    "joint_loading",
 )  # fmt: skip
 
 

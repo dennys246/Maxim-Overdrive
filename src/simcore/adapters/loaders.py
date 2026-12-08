@@ -1,4 +1,5 @@
-"""File gates: the material table and action limits read from YAML, strictly, into the core's types.
+"""File gates: the material table, fire's chemistry and recipes, and the action and world limits, read from YAML,
+strictly, into the core's types.
 
 The core reads no files (boundaries §3); these loaders are the engine's edge to the file system. Each takes an
 explicit path: where a game keeps its data is the game's business (``maxim_overdrive.data``), never the engine's.
@@ -18,7 +19,9 @@ from typing import Any
 import yaml
 
 from simcore.core.checks import shown
-from simcore.core.limits import ACTION_LIMITS, ActionLimits
+from simcore.core.chemistry import CHEMISTRY, Chemistry
+from simcore.core.fuel_catalogue import RECIPE, Recipe
+from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 
@@ -32,7 +35,10 @@ __all__ = [
     "FilePath",
     "existing_directory",
     "load_action_limits",
+    "load_chemistry",
     "load_materials",
+    "load_recipes",
+    "load_world_limits",
     "read_yaml",
     "read_yaml_text",
 ]
@@ -207,3 +213,69 @@ def load_materials(path: FilePath) -> MaterialTable:
 def load_action_limits(path: FilePath) -> ActionLimits:
     """The action limits in the file at ``path``, at their format's version, or a ValueError saying why not."""
     return ActionLimits.from_document(ACTION_LIMITS.read(read_yaml(path), f"action limits {path}"))
+
+
+def load_chemistry(path: FilePath) -> Chemistry:
+    """Fire's chemistry in the file at ``path`` (fire_solid §5.1), at its format's version, or a ValueError saying
+    why not."""
+    return Chemistry.from_document(CHEMISTRY.read(read_yaml(path), f"chemistry {path}"))
+
+
+def load_world_limits(path: FilePath) -> WorldLimits:
+    """The world limits in the file at ``path`` (fire_solid §1.3), at their format's version, or a ValueError saying
+    why not."""
+    return WorldLimits.from_document(WORLD_LIMITS.read(read_yaml(path), f"world limits {path}"))
+
+
+MAX_RECIPES = 2**16  # one per u16 id, counted while the directory is listed (boundaries §5.4)
+_RECIPE_FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.yaml")  # a bare name with a stem; never ".yaml" alone
+
+
+def load_recipes(directory: FilePath) -> tuple[Recipe, ...]:
+    """Every recipe in ``directory``, one per ``.yaml`` file, in sorted file name order (fire_solid §5.1: ids come
+    from the files, never from the order a directory lists them), or a ValueError saying why not. Anything else in the
+    directory (a subdirectory, a dotfile, another suffix, a broken link) is refused, so no file is silently skipped, and
+    the whole set is held to one data file's budget, ``MAX_FILE_BYTES``, before any of it is read."""
+    entries = _recipe_files(_path(directory))
+    return tuple(Recipe.from_document(RECIPE.read(read_yaml(p), f"recipe {p}")) for p in entries)
+
+
+def _recipe_files(directory: Path) -> list[Path]:
+    names = _listed(directory)
+    for name in names:
+        if not _RECIPE_FILE.fullmatch(name):
+            raise Refused(f"{directory}: {shown(name)} is not a recipe file", code=RefusalCode.BAD_NAME)
+    total = sum(_size(directory / name) for name in names)
+    if total > MAX_FILE_BYTES:
+        raise Refused(
+            f"{directory}: its recipes hold {total} bytes, past {MAX_FILE_BYTES}", code=RefusalCode.OVER_BUDGET
+        )
+    return [directory / name for name in names]
+
+
+def _listed(directory: Path) -> list[str]:
+    """The directory's entry names in code-point order (the same on every machine and locale), counted as they are
+    listed, or a coded refusal for a directory that can't be listed."""
+    names: list[str] = []
+    try:
+        with os.scandir(directory) as listing:
+            for entry in listing:
+                names.append(entry.name)
+                if len(names) > MAX_RECIPES:  # stop listing; refused below, outside the handlers
+                    break
+    except ValueError:  # an embedded NUL: no directory has that name
+        raise Refused(f"{shown(str(directory))}: not a directory name", code=RefusalCode.BAD_NAME) from None
+    except FileNotFoundError:
+        raise FileNotFoundError(f"{directory}: no such directory") from None
+    except OSError as exc:  # not a directory, unreadable: reported, with the directory, as the refusal
+        raise Refused(f"{directory}: can't be listed ({exc.strerror})", code=RefusalCode.BAD_SHAPE) from None
+    if len(names) > MAX_RECIPES:
+        raise Refused(f"{directory}: more than {MAX_RECIPES} entries", code=RefusalCode.OVER_BUDGET)
+    return sorted(names)
+
+
+def _size(path: Path) -> int:
+    try:
+        return os.stat(path).st_size
+    except OSError as exc:  # a broken link, a loop, unreadable: refused, with the file named
+        raise Refused(f"{path}: can't be read ({exc.strerror})", code=RefusalCode.BAD_SHAPE) from None
