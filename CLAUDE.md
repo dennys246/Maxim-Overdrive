@@ -436,4 +436,5 @@ prints how many rules a check enforces and how many only review holds.
 
 ## Licensing
 
-Code is Apache-2.0; story, characters, lore, art and audio are all rights reserved (`ASSETS_LICENSE.md`).
+Code is Apache-2.0; story, characters, lore, art and audio are all rights reserved (`ASSETS_LICENSE.md`), apart from
+the proof-of-concept slice in `content/poc/`, which is CC BY 4.0 and holds no canon (O151).
