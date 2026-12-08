@@ -380,6 +380,9 @@ grids, and its refusal held by a cross-grid test.
 
 ## Step 7, `phase1/protocol`
 
+Content identity's wire half, the spec ids in `welcome` and `regions`, is this step's; its tests are in "Content
+identity", below, after the content store step.
+
 Landed on `phase1/protocol`: the frame grammar and its extension rule, the six goldens and the decode and stage-1
 rejection fixtures (both decoders read one manifest), the JSON pins (below 2⁵³, O59; integers only, O62), the
 catalogue and its hash checked on every frame, `welcome`'s `build` and the version `error`, the handshake (Origin
@@ -502,6 +505,8 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 
 ## Step 9, save v0
 
+Content identity's save half is this step's; its tests are in "Content identity", below.
+
 - The actor and pilots tables and `body_key` (BF-N3).
 - The pilot records (`torch_pilot.md` §2): load refusals, a round trip at a mid-pilot tick, at a cut, and between a
   record's end tick and its removal, and a golden (D-N2, D2-N2).
@@ -512,10 +517,48 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 - No zero-valued `energy` or `dose` columns: they arrive in Phase 4 with defaults.
 - No agent state: the `EventSequencer`'s high-water seq in each agent home is save v1, Phase 4 (O43).
 
+## Content identity (`../design/ip_and_licensing.md` §6; the content-identity review, O137)
+
+Each item is a test to write in the step named.
+
+- **6c:** an `imagine` record carrying a spec id or a provenance field is refused as an unknown field; replaying a
+  segment from a checkpoint with one member changed fails at its first tick digest at the latest.
+- **The content store step** (its own core step after 5b's code and before step 7, O137; 5b's `join` records carry
+  each body's `body_key`):
+  - `SpecId`: two specs that differ only in the spec's or a part's `name` share an id; one object placed at two
+    origins, and two identical scene objects at two places, each keep one id; a 1 µm change makes a new id; the
+    quantum is `subcell_solids.md` §2.1's one function, shared with the scene and stage 1, with test values away
+    from half-micrometre ties; the hashed key set at every level, parts included, is derived from the readers'
+    accepted keys, so a key added to a part schema alone fails a test; comparing a `v0:` id with a `v1:` id is
+    refused.
+  - The store: the reference is set in the naming batch and a rolled-back tick leaves no row or record; a region keeps
+    its reference after a strike, a destroy and an admin material edit; two placements of one object are one row and
+    two records; the store, references and records are `Checkpoint` members, restored equal; the tick digest's new
+    scheme name refuses a log recorded under the old one; a leak scan finds no spec id or provenance field on any
+    SEM row, entity, sensor or `Observation` member, and planting one turns it red; the registry flags them not
+    perceivable.
+  - Provenance: an imagined placement's record is (`imagined`, the `body_key` its actor's `join` record carries, its `apply_tick`, no
+    parents, `first-party/all-rights-reserved`), an authored one's (`authored`, none, 0, no parents, the same
+    licence); of two placements in one tick, priority goes to the earlier by the ordering key.
+- **Step 7:** `welcome`'s region map and each `regions` entry carry the computed spec id, with goldens.
+- **Step 9:** the save holds rows, references and records, never a `SpecId`; its reader checks row, part and parent
+  counts before allocating (rows at most the region count), that every reference names an existing row and region
+  and no row is orphaned, reads each row through the spec reader, and refuses an unknown origin or licence value and
+  `licensed`; a record's `body_key` needs no live body (a guest who left still made the crate).
+- **The step that builds spec v1's `Format`** (6.0b, `fire_solid.md` §5.2; `subcell_solids.md` §11.2): what the
+  quantum does with a rod's axis is stated and tested; the log header names the spec format's
+  version, with an `intent_log` version bump that reads an absent value as v0; a v0 spec's id is its migrated v1
+  form's, written `v1:`; an absent `role` and its explicit default give one id.
+- **The first shipped offline-generated prop** (`generation_harness.md` H4): §6 item 2 gains its origin value first.
+
 ## The agent line's PR (after steps 5 and 7)
 
 - Decide frame retention per agent before agents land: a frame pins a full grid (~100 MB at 5e6 cells); owner,
   2026-11-20.
+- Before an NPC imagines (content-identity review BF5): Maxim's session teardown tags causal links whose name contains
+  an imagined entity's name as a substring and halves them (read at Maxim origin/main 2fa8a2f61, not run). Run it,
+  search Maxim's plans and `DECISIONS.md`, and only then file a Phase 3 item; and memory purge (O14 gate 5) gets from
+  a provenance record's `body_key` to the session that named the object (BF4).
 
 It needs step 7: the host's stage 1 for worker speech calls `engine.text.player_text` (TB-S9).
 
