@@ -103,3 +103,46 @@ claims the fold did, with the test that holds it.
 
 Ids: O123 and lesson 54 are used. O152 is new (the next free id on `origin/main` at the fold); B56 and B57 are
 released.
+
+## The delta round and its fold (the author's claims; no round reads this fold)
+
+The delta round's reports are the `delta_*.md` files, with each finding's status as its reviewer set it. The round
+found two BLOCKERs, which went to the owner (O153, amending O152 and O102). By the stop rule no round follows, so the
+statuses below are the author's claims, each with the test or plant that holds it.
+
+- **Architecture D1, Determinism NS1, Executor S1** (a restored segment names documents it wasn't built from): a
+  checkpoint carries its run's `Identity`, and `restore` inherits it or refuses `content_mismatch` on any differing
+  entry (O153 (1)). This also corrects round 1's claim above that restore checked "material table or limits": it
+  checked the action limits only (Executor N1). `test_replay.py` refuses each of five other documents by name; with
+  the old two-document check planted back, the chemistry, scene and world-limits cases go red, and without
+  inheritance the inheritance test does.
+- **Architecture D2:** `Identity` is a frozen value, and `identity` returns fresh dicts (`test_inputs.py`).
+- **Determinism B1** (CI's image moved to 26.04): CI's Linux is pinned and the golden re-recorded there (O153 (2));
+  26/26 replay tests pass in the container with `GITHUB_ACTIONS=true`, and two recordings are byte-identical.
+  `test_the_golden_is_the_scripted_session_recorded_on_linux` ties the golden's `os` to `test.yml`'s pin.
+- **Determinism NS2:** the unbuilt outcome-class check is the known gap
+  `replay-across-environments-checks-no-outcome-class`. **NN1, Executor N2:** the docstrings no longer say the test
+  reports, and state the runner's CPU half as unmeasured. **NN2, Executor N5:** a lock regeneration re-records the
+  golden; 3.14 was measured on the earlier recording only. A lock move changes bit entries, so B66 stays open (O153).
+- **Bio-faithful D1:** `simcore.host.environment` is in `host-reaches-no-maxim`; a plant there breaks it.
+- **Trust A, Executor S2, S3, N3:** the one-form checks, the issued-only default, the early close, every refusal
+  naming its line and line-by-line reading each have a test; each was planted red. **Trust B:** the property test
+  edits typed values past the parser (reach in its docstring). **Trust NIT A:** the trailing-newline refusal names its
+  line. **Trust C, NIT B:** Step 7's checklist item derives the read budget, and the gap states its method.
+- **Wire N4's half:** `Header.read` refuses another `protocol`. **D1:** `raised_name` maps `"` and `\`, and the
+  escaped tick line fits `_TICK_LINE_BYTES` (tested). **D3:** the line goldens are read through the file gate and the
+  strict decoder, and the goldens are `-text`.
+- **Executor N4:** every `_os` branch is tested by monkeypatching `platform`.
+- **Architecture D3, D4, D6:** CLAUDE.md's layout names `recorder.py` and `core/inputs.py`; `MAX_LOG_BYTES` cites
+  sim_core §14; kinematics names `refusals.py`, and generation_harness's class column reads as planned.
+
+**Carried to checklists** (the reviewer's triggers): Step 7 takes Wire N1, N2, D2, BF3, A9, A13, the `_blas` bound and
+the read budget; Step 9 takes Determinism N1, N4 and N5; Step 5a's SEM half takes Bio-faithful D2, D3 and BF4; 6.1
+takes A2's residual (the catalogue judged, then dropped).
+
+**Left:** Architecture D5: the fold cut two passages to pay the design budgets, boundaries §6.1's TB-N4 fairness
+bullet (its finding stays in `reviews/boundaries/trust_boundary.md`) and sim_core's pointer to the Step 5a SEM rows
+(the checklist holds them). Architecture D7: `core/inputs.py` beside `fields.INPUTS`; CLAUDE.md's layout tells them apart, and a
+rename waits for a reader to trip on it. A12 at the next refusal code; A14, record only.
+
+Ids: O153 is new. No lesson or backlog row is added.

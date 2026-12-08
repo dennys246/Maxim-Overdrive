@@ -13,7 +13,7 @@ import yaml
 from simcore.adapters.loaders import read_yaml
 from simcore.core.config import T3, SimConfig
 from simcore.core.imagination import Imagine
-from simcore.core.inputs import WorldDocuments
+from simcore.core.inputs import WorldDocuments, build
 from simcore.core.intents import RECORD_KIND_OF, Action, Extinguish, Ignite, LogRecord, Strike
 from simcore.core.law import Law
 from simcore.core.physics import DEFAULT_LAWS
@@ -70,6 +70,12 @@ def start(
 ) -> Simulation:
     """``docs``' world at construction, under ``laws`` (the splitting bar's reversed tuple, say)."""
     return Simulation.from_documents(documents() if docs is None else docs, dx_m=DX_M, config=config, laws=laws)
+
+
+def unnamed() -> Simulation:
+    """The alley's world built without its documents (`from_scene`): a simulation with no identity to log."""
+    inputs = build(documents())
+    return Simulation.from_scene(inputs.scene, inputs.materials, dx_m=DX_M, config=T3, limits=inputs.limits)
 
 
 def recorder(simulation: Simulation, sink: Callable[[str], None], *, segment: int = 0) -> Recorder:

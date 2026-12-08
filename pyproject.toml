@@ -230,13 +230,17 @@ source_modules = ["simcore.host.server"]
 forbidden_modules = ["simcore.core.world", "simcore.core.simulation", "simcore.core.applier"]
 
 # Replay and its log reach no agent (boundaries §6.2; step 6c review BF2): tier 1 replays the world with Maxim absent,
-# so neither the log, its writer nor replay may reach Maxim or the SEM membrane, indirectly included. A runtime block
+# so neither the log, its writer, replay, the environment it reports, nor the gates and builder of its documents may
+# reach Maxim or the SEM membrane, indirectly included (each listed, not covered by accident; delta round, BF D1). A runtime block
 # alone misses references bound before it; this holds the import graph instead.
 [[tool.importlinter.contracts]]
 id = "host-reaches-no-maxim"
 name = "the intent log, its writer and replay reach no Maxim and no SEM membrane (boundaries §6.2)"
 type = "forbidden"
-source_modules = ["simcore.host.intent_log", "simcore.host.recorder", "simcore.host.replay"]
+source_modules = [
+    "simcore.host.intent_log", "simcore.host.recorder", "simcore.host.replay", "simcore.host.environment",
+    "simcore.adapters.loaders", "simcore.core.inputs",
+]  # fmt: skip
 forbidden_modules = ["maxim", "simcore.adapters.sem"]
 
 [[tool.importlinter.contracts]]

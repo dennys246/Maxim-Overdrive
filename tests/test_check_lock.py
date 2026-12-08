@@ -217,10 +217,10 @@ def test_linux_and_macos_run_on_githubs_runners_for_every_pull_request_and_the_w
     # with no event-dependent matrix. No job runs off GitHub's runners.
     gate = _workflow("test.yml")["jobs"]["prepush"]
     assert gate["runs-on"] == "${{ matrix.os }}"
-    assert gate["strategy"]["matrix"]["os"] == ["ubuntu-latest", "macos-latest"]
+    assert gate["strategy"]["matrix"]["os"] == ["ubuntu-26.04", "macos-latest"]  # Linux pinned with the golden (O153)
     drift = _workflow("drift.yml")["jobs"]["drift"]
-    assert drift["strategy"]["matrix"]["os"] == ["ubuntu-latest", "macos-latest"]
-    hosted = {"ubuntu-latest", "macos-latest"}
+    assert drift["strategy"]["matrix"]["os"] == ["ubuntu-26.04", "macos-latest"]
+    hosted = {"ubuntu-latest", "ubuntu-26.04", "macos-latest"}
     for name in sorted(p.name for p in (ROOT / ".github" / "workflows").glob("*.y*ml")):
         for job in _workflow(name)["jobs"].values():
             labels = {job["runs-on"]} if job["runs-on"] != "${{ matrix.os }}" else set()

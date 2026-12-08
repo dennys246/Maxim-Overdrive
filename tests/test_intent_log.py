@@ -4,7 +4,9 @@ every rejection path), its writer, and the golden lines in `tests/fixtures/forma
 from __future__ import annotations
 
 import contextlib
+import copy
 import json
+import tracemalloc
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +33,7 @@ from simcore.core.scene import Cylinder
 from simcore.host import recorder as recorder_module
 from simcore.host.intent_log import (
     INTENT_LOG,
+    MAX_LINE_BYTES,
     WORLD_KEYS,
     Ending,
     Header,
@@ -46,7 +49,8 @@ from simcore.host.intent_log import (
     world_of,
 )
 from simcore.host.recorder import Recorder, header_of
-from tests._log import ENVIRONMENT, ROOT_ID, SHED, Tape, record, recorded, recorder, run, session, start
+from simcore.protocol.strict_json import decode
+from tests._log import ENVIRONMENT, ROOT_ID, SHED, Tape, record, recorded, recorder, run, session, start, unnamed
 
 FORMATS = Path(__file__).resolve().parent / "fixtures" / "formats" / "v0"
 
@@ -93,6 +97,13 @@ def test_a_record_carries_boundaries_6_2s_fields_and_a_submit_and_step_hosts_def
     assert (rec.schema_version, rec.observed_tick, rec.issued_tick, rec.invocation) == (0, 6, 7, None)
     tracked = LogRecord(7, 0, 1, 2, "ignite", "crate", Ignite(2.0e4, 0.3), observed_tick=3, issued_tick=5)
     assert (tracked.observed_tick, tracked.issued_tick) == (3, 5)
+
+
+def test_an_intent_issued_with_no_observed_frame_saw_the_frame_before_it():
+    """Round 1's Executor S3: with ``issued_tick`` alone, ``observed_tick`` is the tick before it, never the tick
+    before application (which would put the observation after the intent)."""
+    rec = LogRecord(10, 0, 1, 2, "ignite", "crate", Ignite(2.0e4, 0.3), issued_tick=3)
+    assert (rec.observed_tick, rec.issued_tick) == (2, 3)
 
 
 @pytest.mark.parametrize(
@@ -215,6 +226,7 @@ def test_the_header_carries_the_law_tuple_in_order_and_each_data_file_by_logical
         (lambda d: {**d, "version": 1}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "tick_digest": "sha256/raw-2"}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "vocabulary": 1}, RefusalCode.BAD_VERSION),
+        (lambda d: {**d, "protocol": 99}, RefusalCode.BAD_VERSION),  # delta round, Wire N4
         (lambda d: {**d, "registry": "sha1/c14n-1:" + "0" * 64}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "sem": {**d["sem"], "lanes": 7}}, RefusalCode.BAD_SHAPE),
         (lambda d: {**d, "rig": "laptop"}, RefusalCode.UNKNOWN_FIELD),  # the rig feeds no physics: dropped (O123)
@@ -293,6 +305,8 @@ def test_a_line_must_be_its_own_c14n_1_text():
     assert _refused(json.dumps(json.loads(first), indent=1).replace("\n", "") + "\n" + rest) is RefusalCode.BAD_SHAPE
     assert _refused(text.replace('"seq":1', '"seq":1.0', 1)) is RefusalCode.NOT_INT  # canonical, but a float
     assert _refused(text[:-1]) is RefusalCode.BAD_SHAPE  # the last line's newline
+    with pytest.raises(Refused, match=f"intent log line {text.count(chr(10))}: every line ends"):
+        read_log(text[:-1])
     assert _refused(text.replace('{"actor_id":1,', '{"actor_id":1,"actor_id":1,', 1)) is RefusalCode.BAD_JSON
     assert _refused(text + "\n") is RefusalCode.BAD_JSON  # an empty line is no document
     assert _refused('{"k":NaN}\n') is RefusalCode.BAD_JSON
@@ -308,26 +322,80 @@ def test_a_log_ending_mid_tick_keeps_its_last_records_as_its_tail():
     assert _refused(swapped) is RefusalCode.BAD_SHAPE
 
 
-_SESSION = recorded(ticks=9)[0]
-_BODY = _SESSION.index("\n") + 1  # edits land past the header, whose reader has its own tests
-_EDIT = st.tuples(
-    st.integers(_BODY, len(_SESSION)), st.integers(0, 40), st.text(alphabet='{}[]":,.-0123456789ex\n', max_size=12)
+_SESSION = _lines(recorded(ticks=9)[0])  # its header, then the session's records and tick lines
+
+
+def _paths(value: object, path: tuple[object, ...] = ()) -> list[tuple[object, ...]]:
+    if isinstance(value, dict):
+        return [path] + [p for k, v in value.items() for p in _paths(v, (*path, k))]
+    if isinstance(value, list):
+        return [path] + [p for i, v in enumerate(value) for p in _paths(v, (*path, i))]
+    return [path]
+
+
+_PATHS = [(i, path) for i, doc in enumerate(_SESSION) if i for path in _paths(doc) if path]  # past the header
+_VALUE = st.one_of(
+    st.none(),
+    st.booleans(),
+    st.sampled_from([0, 1, -1, 2, 2**31 - 1, 2**31, 2**32 - 1, 2**32, 2**53 - 1, 99_999, 100_000]),
+    st.integers(-(2**53) + 1, 2**53 - 1),
+    st.floats(allow_nan=False, allow_infinity=False, width=64),
+    st.sampled_from(["", "crate", "wall_end", "a:b", "ignite", "douse", "strike", "imagine", "published", "x" * 70]),
+    st.just([]),
+    st.just({}),
+)
+_SEQS = [(i, path) for i, path in _PATHS if path == ("seq",)]
+_EDIT = st.one_of(
+    st.tuples(st.just("set"), st.sampled_from(_PATHS), _VALUE),
+    st.tuples(st.just("set"), st.sampled_from(_SEQS), st.integers(1, 5)),  # an id the session already uses
+    st.tuples(st.just("drop"), st.sampled_from(_PATHS), st.none()),
+    st.tuples(st.just("swap"), st.sampled_from(_PATHS), st.integers(1, len(_SESSION) - 1)),
 )
 
 
-def _edited(edits: list[tuple[int, int, str]]) -> str:
-    text = _SESSION
-    for at, cut, insert in edits:
-        text = text[:at] + insert + text[at + cut :]
-    return text
+def _get(doc: Any, path: tuple[object, ...]) -> Any:
+    for key in path:
+        doc = doc[key]
+    return doc
+
+
+def _edited(edits: list[tuple[str, tuple[int, tuple[object, ...]], object]]) -> str:
+    """The session with each edit made to its decoded values, every line written again in c14n-1, so an edit
+    reaches the record and tick readers and the tick rule rather than dying in the JSON parser."""
+    docs = copy.deepcopy(_SESSION)
+    for op, (line, path), arg in edits:
+        if op == "swap":
+            docs[line], docs[int(arg)] = docs[int(arg)], docs[line]  # type: ignore[call-overload]
+            continue
+        try:
+            parent = _get(docs[line], path[:-1])
+        except (KeyError, IndexError, TypeError):  # an earlier edit moved or removed this path: nothing to edit
+            continue
+        if op == "drop" and isinstance(parent, dict):
+            parent.pop(path[-1], None)
+        elif op == "set":
+            _put(parent, path[-1], arg)
+    return _text(docs)
+
+
+def _put(parent: object, key: object, value: object) -> None:
+    if isinstance(parent, list):
+        if isinstance(key, int) and key < len(parent):
+            parent[key] = value
+        return
+    if isinstance(parent, dict):
+        parent[key] = value
 
 
 @settings(max_examples=300, deadline=None)
 @given(st.lists(_EDIT, min_size=1, max_size=3))
 def test_the_log_reader_reads_or_refuses_any_edit_of_a_real_log_and_never_crashes(edits):
-    """A log is held by strangers (Trust NIT 4): any text gets a Log or a coded refusal, nothing else. The edits land
-    past the header of a recorded session (counted when written, over 300 examples: 280 refused past line 1, 13
-    read whole, 7 refused with no line named; aimed anywhere, 262 of 300 died at the header)."""
+    """A log is held by strangers (Trust NIT 4): any log gets a Log or a coded refusal, nothing else. Edits change,
+    drop or swap decoded values past the header of a recorded session and write each line again in c14n-1, so they
+    reach the typed readers and the tick rule (delta round, Trust B: a text-level fuzz died in the parser). Reach,
+    counted once, unseeded, over 300 examples: none refused as bad JSON; bad_shape 95, missing_field 89,
+    duplicate_key 32, not_int 17, unknown_field 10, bad_identity_key 9, out_of_range 7, and 31 read whole. A KeyError
+    planted in place of the range, duplicate-intent, due-tick or one-form refusal turned it red."""
     with contextlib.suppress(Refused):  # a refusal is an answer; any other exception fails the test
         read_log(_edited(edits))
 
@@ -460,6 +528,63 @@ def test_an_exceptions_class_is_named_as_a_wire_name_its_reader_takes():
     assert read_log(_text([_header_doc(), tick_line(1, "rolled_back", None, name)])).batches[0].raised == name
 
 
+class Escaped(Exception):
+    pass
+
+
+Escaped.__name__ = '"\\' * 40  # characters c14n writes as two bytes each
+
+
+def test_a_crashed_ticks_line_fits_the_writers_bound_on_a_tick_line():
+    """Delta round, Wire D1: a class name of quotes and backslashes would have written a tick line 64 bytes past the
+    bound the writer reserves, so a log at its budget could end past it."""
+    line = encode_line(tick_line(2**53 - 1, "rolled_back", None, raised_name(Escaped())))
+    assert len(line.encode()) <= recorder_module._TICK_LINE_BYTES
+
+
+def test_each_refusal_names_the_line_at_fault():
+    """Round 1's Trust S1: a refusal names its line, whatever reader refused it."""
+    lines = _lines(recorded(ticks=3)[0])
+    cases = {
+        2: {**lines[1], "actor_id": True},  # the record reader
+        3: {**lines[2], "digest": "ab"},  # the tick line's reader
+    }
+    for at, doc in cases.items():
+        edited = [*lines[: at - 1], doc, *lines[at:]]
+        with pytest.raises(Refused, match=f"^intent log line {at}: "):
+            read_log(_text(edited))
+
+
+def test_a_record_or_header_in_another_form_than_its_value_writes_is_refused():
+    """Round 1's Trust NIT 1 and Executor N1: one log, one spelling. A record whose omitted default reads back as the
+    same value, or a header with an integer where a real goes, is refused, so two byte-different logs can't replay
+    as one session."""
+    lines = _lines(recorded(ticks=3)[0])
+    with pytest.raises(Refused, match=r"line 2: .*not the line its record writes") as caught:
+        read_log(_text([lines[0], {**lines[1], "observed_tick": None}, *lines[2:]]))
+    assert caught.value.code is RefusalCode.BAD_SHAPE
+    constants = {"k_tolerance": 1, "k_omega_error": 0.5, "event_byte_budget": 1, "max_cognition_divisor": 1,
+                 "max_emitters": 1, "refresh_and_clustering": "sha256/c14n-1:" + "0" * 64,
+                 "cutoff_floors": "sha256/c14n-1:" + "0" * 64}  # fmt: skip
+    head = {**lines[0], "sem": {**lines[0]["sem"], "constants": constants}}  # type: ignore[dict-item]
+    with pytest.raises(Refused, match=r"line 1: .*not the line its header writes"):
+        read_log(_text([head, *lines[1:]]))
+
+
+def test_a_log_refused_at_line_1_reads_nothing_after_it():
+    """Round 1's Trust S2: lines are read one at a time, so a budget-sized log of bare newlines costs line 1, not a
+    list of every line (an eager split of this text allocates about 32 MiB of references)."""
+    text = "\n" * 2**22
+    tracemalloc.start()
+    try:
+        with pytest.raises(Refused):
+            read_log(text)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 2**20, peak
+
+
 def test_step_tick_says_how_a_tick_ended(monkeypatch):
     sim = start()
     ending, report = step_tick(sim, ())
@@ -475,13 +600,7 @@ def test_the_recorder_takes_every_collaborator_by_keyword():
     with pytest.raises(TypeError):
         Recorder(start(), root_id=ROOT_ID, segment=0, environment=ENVIRONMENT)  # type: ignore[call-arg]
     with pytest.raises(ValueError, match="without its documents"):  # no identity, no header
-        Recorder(_bare(), root_id=ROOT_ID, segment=0, environment=ENVIRONMENT, sink=Tape())
-
-
-def _bare():
-    from simcore.core.simulation import Simulation  # noqa: PLC0415 - only this test builds a world unnamed
-
-    return Simulation.restore(start().checkpoint())
+        Recorder(unnamed(), root_id=ROOT_ID, segment=0, environment=ENVIRONMENT, sink=Tape())
 
 
 def test_a_publication_that_raises_logs_its_committed_tick_with_no_digest(monkeypatch):
@@ -531,6 +650,10 @@ def test_an_interrupt_mid_step_leaves_the_log_ending_mid_tick(monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         rec.step(session()[1])
     assert read_log(tape.text).tail == tuple(session()[1])
+    monkeypatch.undo()
+    with pytest.raises(RuntimeError, match="closed"):  # a retry would log the batch twice (delta round, Executor S3)
+        rec.step(session()[1])
+    assert read_log(tape.text).tail == tuple(session()[1])
 
 
 # -- golden lines (tests/fixtures/formats/v0/) ---------------------------------------------------------------------
@@ -553,10 +676,11 @@ def _golden_header_doc() -> dict[str, object]:
 @pytest.mark.parametrize("name", sorted(GOLDEN))
 def test_each_golden_line_is_what_the_writer_writes_and_reads_back(name):
     """Committed as written: a change to a line's form fails here, and needs a version bump or a migration
-    (CLAUDE.md, "Every format is versioned"). Regenerate one with ``encode_line(GOLDEN[name]())``."""
-    text = (FORMATS / name).read_text()
+    (CLAUDE.md, "Every format is versioned"). Regenerate one with ``encode_line(GOLDEN[name]())``. Read as a host
+    reads a log: its bytes through the file gate, no newline translation, and the wire's strict decoder."""
+    text = read_log_text(FORMATS / name)
     assert text == encode_line(GOLDEN[name]())
-    doc = json.loads(text)
+    doc = decode(text[:-1], max_bytes=MAX_LINE_BYTES)
     if name == "intent_log_header.json":
         assert encode_line(Header.read(doc).document()) == text
     elif name == "intent_log_record.json":

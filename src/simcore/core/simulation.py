@@ -13,7 +13,7 @@ log with the simulation actually built rather than with a description of it.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, replace
 
 from simcore.core import fields
@@ -25,7 +25,7 @@ from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
 from simcore.core.geometry import whole_micrometres
 from simcore.core.imagination import DEFAULT_BUDGET
-from simcore.core.inputs import WorldDocuments, WorldInputs, build
+from simcore.core.inputs import Identity, WorldDocuments, WorldInputs, build
 from simcore.core.intents import LogRecord
 from simcore.core.law import Law
 from simcore.core.limits import ActionLimits
@@ -89,11 +89,13 @@ class Simulation:
         """The simulation of ``checkpoint`` at its own tick (sim_core.md §2): its first frame is the frame the run last
         published, republished as it was, so an observer reads what it read in the live run; its next `step` runs the
         tick the run would have. A checkpoint whose parts disagree is refused, and the state's member digests are
-        recomputed and must equal the checkpoint's, or nothing is adopted. Given the run's ``documents``, it carries
-        their `identity`, and documents whose material table or action limits aren't the checkpoint's are refused
-        (``content_mismatch``); a scene other than the run's is found at the segment's first tick digest (O137)."""
+        recomputed and must equal the checkpoint's, or nothing is adopted. It inherits the identity of what its run was
+        built from (`Checkpoint.named`), so a later segment's header names the run's documents, never the caller's.
+        Given ``documents``, they are checked against it, every one, and refused (``content_mismatch``) unless they
+        are the run's (O152; step 6c delta round, Architecture D1)."""
         checkpoint.check()
-        named = None if documents is None else _matching(build(documents), checkpoint)
+        if documents is not None:
+            _check_documents(build(documents), checkpoint)
         sim = cls.__new__(cls)
         cls._adopt(  # the class initialising its own new instance, as __init__ would
             sim,
@@ -104,7 +106,7 @@ class Simulation:
             exposure=checkpoint.exposure(),
             first=checkpoint.frame,
             members=checkpoint.members,
-            named=named,
+            named=checkpoint.named,
         )
         return sim
 
@@ -118,7 +120,7 @@ class Simulation:
         exposure: SourceExposure,
         first: Frame,
         members: tuple[Member, ...] | None = None,
-        named: Mapping[str, object] | None = None,
+        named: Identity | None = None,
     ) -> None:
         """Become the one simulation of ``world``, whose next tick is ``tick``, with ``first`` as its latest frame
         (frame 0 for an authored world). The orchestrator is built over the world's own grid, so the two can't
@@ -170,7 +172,7 @@ class Simulation:
         cls._name(sim, inputs.identity)  # the class naming its own new instance
         return sim
 
-    def _name(self, identity: Mapping[str, object]) -> None:
+    def _name(self, identity: Identity) -> None:
         self._named = identity
 
     @property
@@ -183,7 +185,7 @@ class Simulation:
             raise ValueError("a simulation built without its documents has no identity a log can name")
         registry = {"fields": [asdict(f) for f in fields.FIELDS], "inputs": [asdict(i) for i in fields.INPUTS]}
         return {
-            **self._named,
+            **self._named.document(),
             "dx_um": whole_micrometres(self._world.grid.dx, "dx_m"),
             "config": asdict(self._config),
             "laws": [{"name": w.name, "version": w.version, "cadence": w.cadence.value} for w in self._laws],
@@ -228,6 +230,7 @@ class Simulation:
             config=self._config,
             frame=self._feed.latest,
             members=fresh.members(),
+            named=self._named,
         )
 
     def _state_members(self) -> tuple[Member, ...]:
@@ -324,8 +327,15 @@ class Simulation:
             raise ValueError("records must be in strictly increasing key order (boundaries.md §6.2)")
 
 
-def _matching(inputs: WorldInputs, checkpoint: Checkpoint) -> Mapping[str, object]:
-    """``inputs``' identity, if their material table and action limits are the ones ``checkpoint``'s world holds."""
+def _check_documents(inputs: WorldInputs, checkpoint: Checkpoint) -> None:
+    """Refuse ``inputs`` unless they are the documents ``checkpoint``'s run was built from: every entry of its
+    identity, and the material table and action limits its world holds."""
+    if checkpoint.named is None:
+        raise Refused("the checkpoint's run was built without its documents", code=RefusalCode.CONTENT_MISMATCH)
+    differ = inputs.identity.differences(checkpoint.named)
     if dict(inputs.materials.by_name) != dict(checkpoint.materials.by_name) or inputs.limits != checkpoint.limits:
-        raise Refused("the documents are not the checkpoint's run's", code=RefusalCode.CONTENT_MISMATCH)
-    return inputs.identity
+        differ = differ or ["material table or action limits"]
+    if differ:
+        raise Refused(
+            f"the documents are not the checkpoint's run's: {', '.join(differ)}", code=RefusalCode.CONTENT_MISMATCH
+        )

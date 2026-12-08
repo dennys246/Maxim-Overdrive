@@ -12,7 +12,6 @@ Architecture's BLOCKER).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 from simcore.core.chemistry import CHEMISTRY, Chemistry
@@ -23,7 +22,7 @@ from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.scene import SCENE, Scene
 from simcore.core.schema import Format
 
-__all__ = ["WorldDocuments", "WorldInputs", "build"]
+__all__ = ["Entry", "Identity", "WorldDocuments", "WorldInputs", "build"]
 
 
 @dataclass(frozen=True)
@@ -40,6 +39,38 @@ class WorldDocuments:
 
 
 @dataclass(frozen=True)
+class Entry:
+    """One document as a log's header names it: its format's logical name and version, and its digest."""
+
+    name: str
+    version: int
+    digest: str
+
+    def document(self) -> dict[str, object]:
+        return {"name": self.name, "version": self.version, "digest": self.digest}
+
+
+@dataclass(frozen=True)
+class Identity:
+    """What a world was built from, as a header's ``scene`` and ``content`` (boundaries.md §6.3). Frozen, so nothing
+    holding a simulation or its checkpoint can rewrite it; `document` gives a fresh copy each time (step 6c delta
+    round, Architecture D2)."""
+
+    scene: Entry
+    content: tuple[Entry, ...]
+
+    def document(self) -> dict[str, object]:
+        return {"scene": self.scene.document(), "content": [entry.document() for entry in self.content]}
+
+    def differences(self, other: Identity) -> list[str]:
+        """The logical names of the documents whose entries differ from ``other``'s, scene first."""
+        names = ["scene"] if self.scene != other.scene else []
+        theirs = {entry.name: entry for entry in other.content}
+        names += [entry.name for entry in self.content if theirs.get(entry.name) != entry]
+        return names or (["content"] if self != other else [])
+
+
+@dataclass(frozen=True)
 class WorldInputs:
     """The documents built: the scene, the material table and the action limits a simulation is made from, and the
     identity a log's header records of all of them (``scene`` and ``content``, boundaries.md §6.3)."""
@@ -47,11 +78,11 @@ class WorldInputs:
     scene: Scene
     materials: MaterialTable
     limits: ActionLimits
-    identity: Mapping[str, object]
+    identity: Identity
 
 
-def _entry(fmt: Format, read: Mapping[str, object]) -> dict[str, object]:
-    return {"name": fmt.name, "version": fmt.version, "digest": digest(read)}
+def _entry(fmt: Format, read: object) -> Entry:
+    return Entry(fmt.name, fmt.version, digest(read))
 
 
 def build(documents: WorldDocuments) -> WorldInputs:
@@ -71,16 +102,16 @@ def build(documents: WorldDocuments) -> WorldInputs:
         tuple(Recipe.from_document(r) for r in recipes),
         WorldLimits.from_document(world_limits),
     )  # judged, all or nothing, so the header never names fuel tables their own types refuse
-    content = [
+    content = (
         _entry(MATERIAL_TABLE, materials),
         _entry(CHEMISTRY, chemistry),
         _entry(WORLD_LIMITS, world_limits),
         _entry(ACTION_LIMITS, actions),
-        {"name": RECIPE.name, "version": RECIPE.version, "digest": digest(recipes)},
-    ]
+        _entry(RECIPE, recipes),
+    )
     return WorldInputs(
         scene=Scene.from_dict(documents.scene),
         materials=table,
         limits=ActionLimits.from_document(actions),
-        identity={"scene": _entry(SCENE, scene), "content": content},
+        identity=Identity(_entry(SCENE, scene), content),
     )

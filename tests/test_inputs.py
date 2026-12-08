@@ -10,9 +10,9 @@ from typing import Any
 import pytest
 
 from simcore.adapters.loaders import read_recipe_documents, read_yaml
-from simcore.core.inputs import WorldDocuments, WorldInputs, build
+from simcore.core.inputs import Entry, Identity, WorldDocuments, WorldInputs, build
 from simcore.core.refusals import RefusalCode, Refused
-from tests._log import ROOT, documents
+from tests._log import ROOT, documents, start
 
 FIRE = ROOT / "tests" / "fixtures" / "fire"
 RECIPES = FIRE / "recipes"
@@ -39,9 +39,43 @@ def test_a_worlds_identity_names_its_scene_and_each_data_file_by_logical_name():
     built = build(documents())
     assert isinstance(built, WorldInputs)
     identity = built.identity
-    assert identity["scene"]["name"] == "scene"  # type: ignore[index]
-    names = [entry["name"] for entry in identity["content"]]  # type: ignore[attr-defined]
-    assert names == ["material table", "chemistry", "world limits", "action limits", "recipe"]
+    assert identity.scene.name == "scene"
+    assert [entry.name for entry in identity.content] == [
+        "material table", "chemistry", "world limits", "action limits", "recipe",
+    ]  # fmt: skip
+
+
+def test_an_identity_cannot_be_rewritten_through_its_document():
+    """Architecture's delta D2: the identity a simulation keeps is frozen, and each document is a fresh copy."""
+    identity = build(documents()).identity
+    doc: Any = identity.document()
+    doc["content"][0]["digest"] = "sha256/c14n-1:" + "f" * 64
+    assert identity.document() != doc
+    sim = start()
+    named: Any = sim.identity
+    named["content"][0]["digest"] = "sha256/c14n-1:" + "f" * 64
+    assert sim.identity["content"] == identity.document()["content"]
+
+
+def test_an_identity_names_each_document_that_differs():
+    ours, theirs = build(documents()).identity, build(_with()).identity
+    assert ours.differences(theirs) == ["chemistry"]
+    assert ours.differences(ours) == []
+    fueled = build(_with(recipes=read_recipe_documents(RECIPES))).identity
+    assert theirs.differences(fueled) == ["recipe"]
+
+
+def test_an_identity_names_the_scene_first_and_an_entry_only_the_other_has_as_content():
+    """Every branch of ``Identity.differences``: the scene, a shared document, and one ``other`` holds alone."""
+    scene, table = (
+        Entry("scene", 0, "sha256/c14n-1:" + "a" * 64),
+        Entry("material_table", 0, "sha256/c14n-1:" + "b" * 64),
+    )
+    ours = Identity(scene=scene, content=(table,))
+    moved = Identity(scene=replace(scene, version=1), content=(replace(table, digest="sha256/c14n-1:" + "c" * 64),))
+    assert ours.differences(moved) == ["scene", "material_table"]
+    assert ours.differences(Identity(scene=scene, content=(table, replace(table, name="recipe")))) == ["content"]
+    assert ours.document() == {"scene": scene.document(), "content": [table.document()]}
 
 
 @pytest.mark.parametrize("field", ["scene", "materials", "chemistry", "world_limits", "actions"])

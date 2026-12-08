@@ -162,14 +162,12 @@ class Header:
     @classmethod
     def read(cls, raw: object, what: str = "the intent log's header") -> Header:
         """``raw`` held to ``INTENT_LOG``, with the versions this reader knows checked by name: an unknown digest
-        scheme or record vocabulary is ``bad_version``, as an unknown format version is."""
+        scheme, record vocabulary or protocol is ``bad_version``, as an unknown format version is."""
         doc = INTENT_LOG.read(raw, what)
-        if doc["tick_digest"] != TICK_SCHEME:
-            message = f"{what}: tick digests in {doc['tick_digest']}; this reader knows {TICK_SCHEME}"
-            raise Refused(message, code=RefusalCode.BAD_VERSION, field="tick_digest")
-        if doc["vocabulary"] != VOCABULARY:
-            message = f"{what}: record vocabulary {doc['vocabulary']}; this reader knows {VOCABULARY}"
-            raise Refused(message, code=RefusalCode.BAD_VERSION, field="vocabulary")
+        for name, known in (("tick_digest", TICK_SCHEME), ("vocabulary", VOCABULARY), ("protocol", PROTOCOL)):
+            if doc[name] != known:
+                message = f"{what}: {name} {doc[name]}; this reader knows {known}"
+                raise Refused(message, code=RefusalCode.BAD_VERSION, field=name)
         return cls(doc)
 
     def document(self) -> dict[str, object]:
@@ -356,7 +354,8 @@ def read_log(text: str, what: str = "intent log") -> Log:
     decoded strictly, must be in c14n-1 form and be the one line its value writes, and is held to its kind's reader
     and to the log's tick rule."""
     if not text.endswith("\n"):
-        raise Refused(f"{what}: every line ends in a newline, the last one too", code=RefusalCode.BAD_SHAPE)
+        last = f"{what} line {text.count(chr(10)) + 1}"
+        raise Refused(f"{last}: every line ends in a newline, the last one too", code=RefusalCode.BAD_SHAPE)
     lines = _lines(text)
     first = next(lines)
     header = _at(f"{what} line 1", lambda: Header.read(_decoded(first), "the header"))
@@ -393,8 +392,9 @@ def _close(ticks: TickRule, doc: object, records: list[LogRecord], where: list[s
 
 def raised_name(exc: BaseException) -> str:
     """An exception's class as a tick line names it: its ``__name__``, as a wire name (printable ASCII, no ``:``, at
-    most 64 characters), so the log a crash leaves is one its own reader takes (step 6c review, Wire S2)."""
-    name = "".join(c if 0x21 <= ord(c) <= 0x7E and c != ":" else "_" for c in type(exc).__name__)
+    most 64 characters) with no character c14n escapes (``"``, ``\\``), so the log a crash leaves is one its own reader
+    takes, within the writer's bound on a tick line (step 6c review, Wire S2; delta round, Wire D1)."""
+    name = "".join(c if 0x21 <= ord(c) <= 0x7E and c not in ':"\\' else "_" for c in type(exc).__name__)
     return name[:64] or "_"
 
 

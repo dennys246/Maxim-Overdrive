@@ -42,15 +42,15 @@ def test_main_s_rules_match_o102_when_they_require_exactly_its_list():
 
 
 def test_every_difference_is_named_in_both_directions():
-    rules = [status_rule("golden", "prepush (ubuntu-latest, 3.12)", "prepush (macos-latest, 3.12)")]
+    rules = [status_rule("golden", "prepush (ubuntu-26.04, 3.12)", "prepush (macos-latest, 3.12)")]
     assert ruleset.findings(rules) == [
         "required on main but not in O102: prepush (macos-latest, 3.12)",
-        "in O102 but not required on main: prepush (ubuntu-latest, 3.14)",
+        "in O102 but not required on main: prepush (ubuntu-26.04, 3.14)",
     ]
 
 
 def test_checks_from_every_ruleset_on_main_count_together():
-    two = [status_rule("golden"), status_rule("prepush (ubuntu-latest, 3.12)", "prepush (ubuntu-latest, 3.14)")]
+    two = [status_rule("golden"), status_rule("prepush (ubuntu-26.04, 3.12)", "prepush (ubuntu-26.04, 3.14)")]
     assert ruleset.findings(two) == []
 
 

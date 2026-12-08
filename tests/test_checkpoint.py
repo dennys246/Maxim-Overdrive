@@ -132,7 +132,7 @@ def test_a_checkpoint_is_taken_at_rest():
     world = World(grid, limits=LIMITS)
     sim = _sim(0.2)
     with constructing(grid), pytest.raises(ValueError, match="at rest"):
-        take(world, sim._exposure, tick=1, config=T3, frame=sim.frames.latest, members=())
+        take(world, sim._exposure, tick=1, config=T3, frame=sim.frames.latest, members=(), named=None)
 
 
 def test_a_mid_run_state_is_refused_as_an_authored_world():

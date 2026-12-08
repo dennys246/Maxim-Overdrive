@@ -236,8 +236,8 @@ is never committed, and IG §8 gains a note that a batch tool keeps its own file
 ## 6. Verdict classes, and the engine-property suite
 
 A check judges the spec, not the engine. There are three outcomes and one suite:
-- **`spec_fault`:** the spec's own error. Only `place`'s refusals classed spec faults (`refusals.py`'s class column,
-  `subcell_solids.md` §11.3), plus a name failing §7's text checks.
+- **`spec_fault`:** the spec's own error. Only `place`'s refusals classed spec faults (a class `refusals.py` will carry,
+  `subcell_solids.md` §11.3, §12), plus a name failing §7's text checks.
 - **`world_outcome`:** the spec meeting the world as it is, such as not igniting, failing statics, or a `too_small`
   refusal under D34 today. Recorded, never a fault.
 - **`engine_gap`:** a failure a Known gap explains (`docs/known_gaps.md`), carrying that gap's strict red gate id. It

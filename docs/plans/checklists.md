@@ -219,6 +219,11 @@ fails.
   `agent_failed` records; the per-tick law slot, the two-rate contact exchange, the `body_points` container (A3-S4)
   and `radiant_emitters` (DP-F-N1); every `forbidden` list from `_core_modules()` with `as_packages = false`,
   asserted by its equality test (N-S3).
+  Filling the slots is not enough (step 6c's delta round, Bio-faithful D2, D3): decide per-lane typing (a v1 header,
+  or §5's lane keys carried elsewhere), since `rows` and `lanes` are each one digest and a replay can't tell which
+  lane changed or whether an NPC bound it; say whether a filled slot is reported (O152) or refused (§5's bound lane);
+  take `Replay.sem`'s replaying side from the world, not `EMPTY_SEM`; name the receipt version `receipt_version`
+  holds (BF4); and BF3, if step 7 hasn't closed it.
 - **Digest plants 5a can build, on a toy row** (§9; Y7, S-F4): a toy law change moving a digested value by at least
   one rounding quantum, requiring a first differing tick named by the per-tick lanes (N-F5); a toy producer two hops
   upstream bumped alone changes the row's key (A3-S5); an unbound row added stays green.
@@ -322,6 +327,8 @@ answered, replaced or carried by those documents (their §10 and §7 tables).
 **6.0a built (`phase1/fire-data`; fire_solid §5.1):** the four files at v0, their loaders, `FuelCatalogue` and its six
 refusals, the reserved fuel tables, units and provenance on `Field`. Open, before 6.1: chemistry v1 (transitions,
 RAMPs, thermal properties, the closure checks, retention caps, the check that a recipe's node count covers its thickest admitted part).
+From step 6c's review: `inputs.build` judges `FuelCatalogue` and then drops it; 6.1, the catalogue's first reader,
+takes it from `WorldInputs` rather than judging it again (Architecture A2's residual).
 
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before
@@ -393,6 +400,17 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
   `simcore.host.recorder.Recorder`, which closes the log when the world is stepped around it; a log that reaches its
   budget opens the next segment from a checkpoint (step 9). A test: a session over the socket replays tick for tick
   (`simcore.host.replay`).
+  Carried from step 6c's delta round (`../design/reviews/intent_log/`), each with its test:
+  - a read budget for a log or save loaded at startup, derived from the numbers in the known gap
+    `a-hostile-intent-log-holds-its-reader-for-minutes` (B5; Trust C), re-measured with a committed probe;
+  - what a session does at the log's budget until step 9 opens segments, stated and tested (Wire D2);
+  - a torn last line, from the first file sink and the first crashed live session (Wire N1), and `-0.0` once client
+    positions reach a record (Wire N2);
+  - live intents pass both `observed_tick` and `issued_tick`, never the defaults (BF3; or the SEM 5a half's port,
+    whichever records live intents first);
+  - identity as a typed value, not a dict, and `_laws` taken from `Physics` (A9); `observed_tick`, `issued_tick` and
+    `Header(doc)` typed to admit only what happens (A13); `environment._blas` held to the 64-character wire-name bound
+    so a long BLAS string can't make `header_of` refuse (Wire, N3's remainder).
 
 - Region ids' exhausted-u16 refusal belongs to step 5a's Topology (owner, 2026-11-22); this step ships the u16
   `region` channel in fixtures and decoders only.
@@ -522,6 +540,9 @@ Content identity's save half is this step's; its tests are in "Content identity"
 - A "heavy mode" test saves, loads and continues, and must match an uninterrupted run bit for bit (`world_v2.md` §8).
 - No zero-valued `energy` or `dose` columns: they arrive in Phase 4 with defaults.
 - No agent state: the `EventSequencer`'s high-water seq in each agent home is save v1, Phase 4 (O43).
+- From step 6c's review (`../design/reviews/intent_log/`), the first consumer of each being a checkpoint taken from a
+  replay: a raise matched by more than its class name (Determinism N1); a raise between the window's commit and the
+  clock's advance logged by what happened, not `rolled_back` (N4); frames after an unpublished tick (N5).
 
 ## Content identity (`../design/ip_and_licensing.md` §6; the content-identity review, O137)
 

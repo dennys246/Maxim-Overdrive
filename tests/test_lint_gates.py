@@ -16,7 +16,8 @@ from tests.test_lint_standards import _load
 
 ROOT = Path(__file__).resolve().parents[1]
 inputs = _load("lint_inputs")
-gates = _load("lint_gates")  # after lint_inputs, which it imports by name
+_load("gate_rows")
+gates = _load("lint_gates")  # after lint_inputs and gate_rows, which it imports by name
 
 
 def _repo_files() -> dict[str, str]:

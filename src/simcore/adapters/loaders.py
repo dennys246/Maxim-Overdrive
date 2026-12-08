@@ -250,7 +250,7 @@ def read_recipe_documents(directory: FilePath) -> tuple[object, ...]:
     return tuple(read_yaml(p) for p in _recipe_files(_path(directory)))
 
 
-MAX_LOG_BYTES = 64 * 2**20  # an intent log's budget in v0, checked before it is read (boundaries §5.4)
+MAX_LOG_BYTES = 64 * 2**20  # an intent log's budget in v0 (sim_core §14), checked before it is read
 
 
 def read_log_text(path: FilePath) -> str:

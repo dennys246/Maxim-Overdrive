@@ -2,11 +2,12 @@
 digest on every tick, from construction and from a checkpoint; and the first replay golden (§12), committed at
 `tests/fixtures/replay/v0/alley.log`.
 
-The golden is recorded in CI's Linux image (owner, 2026-12-07): across machines only the outcome class is promised
+The golden is recorded in CI's pinned Linux image (O152, O153): across machines only the outcome class is promised
 (CLAUDE.md, "Determinism"), so its digests are asserted where every entry that changes a run's bits matches the
-recording's, and a Linux job on GitHub Actions requires that match, so a drifted image shows red rather than silently
-unchecked. Regenerate it only on a recorded content or environment change, in a commit that says which (§6.3), with
-``.venv/bin/python -m tests.test_replay`` run inside a linux/amd64 ``ubuntu:24.04`` container on the locked stack.
+recording's, and a Linux job on GitHub Actions requires every entry its image and lock fix to match, so a drifted
+image shows red. Regenerate it only on a recorded content or environment change, in a commit that says which (§6.3),
+with ``python -m tests.test_replay`` run inside a linux/amd64 ``ubuntu:26.04`` container on the locked stack, the
+image ``.github/workflows/test.yml`` pins.
 """
 
 from __future__ import annotations
@@ -21,10 +22,12 @@ from typing import Any
 
 import numpy as np
 import pytest
+import yaml
 
-from simcore.adapters.loaders import read_log_text
+from simcore.adapters.loaders import read_log_text, read_yaml
 from simcore.core import heat
 from simcore.core.config import T3
+from simcore.core.inputs import WorldDocuments
 from simcore.core.physics import DEFAULT_LAWS
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation
@@ -32,8 +35,22 @@ from simcore.host.environment import capture
 from simcore.host.intent_log import BIT_ENTRIES, encode_line, read_log
 from simcore.host.recorder import Recorder, header_of
 from simcore.host.replay import replay
-from tests._log import DX_M, ENVIRONMENT, ROOT_ID, Tape, documents, recorded, recorder, run, session, start
+from tests._log import (
+    DX_M,
+    ENVIRONMENT,
+    ROOT,
+    ROOT_ID,
+    Tape,
+    documents,
+    recorded,
+    recorder,
+    run,
+    session,
+    start,
+    unnamed,
+)  # fmt: skip
 
+GOLDEN_IMAGE = ("ubuntu-26.04", "Linux-glibc-2.43")  # the runner test.yml pins, and its C library
 GOLDEN = Path(__file__).resolve().parent / "fixtures" / "replay" / "v0" / "alley.log"
 
 
@@ -103,11 +120,65 @@ def _hotter_wood():
     return dataclasses.replace(docs, materials=materials)
 
 
-def test_documents_other_than_the_checkpoints_run_are_refused_at_restore():
+def _edited(field: str, edit: Any) -> WorldDocuments:
+    docs = documents()
+    doc: Any = copy.deepcopy(getattr(docs, field))
+    edit(doc)
+    return dataclasses.replace(docs, **{field: doc})
+
+
+def _other_ambient(doc: Any) -> None:
+    doc["ambient_c"] += 30.0
+
+
+def _other_fuel_cap(doc: Any) -> None:
+    doc["fuel"]["max_objects"] -= 1
+
+
+def _other_ignite_cap(doc: Any) -> None:
+    doc["ignite"]["max_power_w"] /= 2
+
+
+OTHER_DOCUMENTS = {
+    "material table": _hotter_wood,
+    "chemistry": lambda: dataclasses.replace(
+        documents(), chemistry=read_yaml(ROOT / "tests/fixtures/fire/chemistry.yaml")
+    ),
+    "scene": lambda: _edited("scene", _other_ambient),
+    "world limits": lambda: _edited("world_limits", _other_fuel_cap),
+    "action limits": lambda: _edited("actions", _other_ignite_cap),
+}
+
+
+@pytest.mark.parametrize("name", sorted(OTHER_DOCUMENTS))
+def test_documents_other_than_the_checkpoints_run_are_refused_at_restore(name):
+    """Step 6c delta round, Architecture D1: every document is checked against the run's identity the checkpoint
+    carries, not only the two its world holds, so a later segment can't name a scene or fuel tables its run lacked."""
     sim = start()
     run(recorder(sim, Tape()), 3, session())
-    with pytest.raises(Refused) as caught:
-        Simulation.restore(sim.checkpoint(), documents=_hotter_wood())
+    with pytest.raises(Refused, match=name) as caught:
+        Simulation.restore(sim.checkpoint(), documents=OTHER_DOCUMENTS[name]())
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_a_restored_world_inherits_its_runs_documents_and_names_them():
+    sim = start()
+    run(recorder(sim, Tape()), 3, session())
+    restored = Simulation.restore(sim.checkpoint())  # no documents given: the run's, from the checkpoint
+    assert restored.identity == sim.identity
+    tape = Tape()
+    run(recorder(restored, tape, segment=1), 3, session(), first=4)
+    log = read_log(tape.text)
+    assert log.header.world["scene"] == sim.identity["scene"]  # the run's scene, though no scene was given
+    again = Simulation.restore(sim.checkpoint(), documents=documents())
+    assert replay(log, again, environment=ENVIRONMENT).first_difference is None
+
+
+def test_documents_cannot_name_a_checkpoint_whose_run_had_none():
+    sim = unnamed()
+    sim.step([])
+    with pytest.raises(Refused, match="without its documents") as caught:
+        Simulation.restore(sim.checkpoint(), documents=documents())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 
@@ -125,7 +196,7 @@ def test_a_world_built_from_other_documents_is_refused_before_any_tick():
 
 def test_a_world_built_without_its_documents_can_be_neither_logged_nor_replayed():
     text, _ = recorded(ticks=1)
-    restored = Simulation.restore(start().checkpoint())  # no documents: no identity
+    restored = Simulation.restore(unnamed().checkpoint())  # its run had no documents: no identity
     with pytest.raises(ValueError, match="no identity"):
         header_of(restored, root_id=ROOT_ID, segment=0, environment=ENVIRONMENT)
     with pytest.raises(ValueError, match="no identity"):
@@ -302,10 +373,11 @@ def _on_ci_linux() -> bool:
 def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
     """Read as a host reads it (``read_log_text``, which refuses a CRLF checkout). Its world must be today's, or the
     replay is refused: a content change regenerates it in a commit that says so. Where every bit entry matches the
-    recording's, every tick's digest is equal; elsewhere nothing about its digests is promised or asserted. It was
-    recorded in ubuntu:24.04 (linux/amd64) on the locked stack, dispatching numpy at X86_V3, as GitHub's AVX2 hosts
-    do; on its AVX-512 hosts only the CPU features differ, and the test reports rather than asserts (X86_V2 and
-    X86_V3 gave equal digests on every tick, measured with ``NPY_DISABLE_CPU_FEATURES``; X86_V4 is unmeasured)."""
+    recording's, every tick's digest is equal; elsewhere the test compares no digest and passes, which is the gap
+    `replay-across-environments-checks-no-outcome-class` records. It was recorded in ubuntu:26.04 (linux/amd64) on the
+    locked stack, under emulation dispatching numpy at X86_V3; whether a real runner's CPU features equal those is
+    unmeasured, and on one whose don't (an AVX-512 host, say) no digest is compared. X86_V2 and X86_V3 gave equal
+    digests on every tick, measured with ``NPY_DISABLE_CPU_FEATURES``; X86_V4 is unmeasured."""
     log = read_log(read_log_text(GOLDEN))
     result = replay(log, start(config=log.header.config), environment=capture())
     bits = [k for k in result.environment if k in BIT_ENTRIES]
@@ -318,12 +390,39 @@ def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
 
 
 def test_the_golden_is_the_scripted_session_recorded_on_linux():
-    """The golden's records are the session's, so regenerating it can't silently change what it covers."""
+    """The golden's records are the session's, so regenerating it can't silently change what it covers. Regenerating
+    the lock moves numpy, scipy or the BLAS, which are bit entries, so it re-records the golden in the same commit
+    (the unpinned drift job goes red on such a release until then). Python is not a bit entry: 3.14 replayed the
+    earlier 24.04 recording digest for digest (step 6c's delta round); on this recording CI's 3.14 job measures it."""
     log = read_log(read_log_text(GOLDEN))
     assert [b.records for b in log.batches] == [tuple(session().get(t, [])) for t in range(1, 15)]
     assert log.header.environment["machine"] == "x86_64"  # recorded in CI's Linux image
-    assert str(log.header.environment["os"]).startswith("Linux-glibc-")
+    pinned = yaml.safe_load((ROOT / ".github" / "workflows" / "test.yml").read_text())["jobs"]["prepush"]
+    assert GOLDEN_IMAGE[0] in pinned["strategy"]["matrix"]["os"]  # re-record when the pin moves (O153)
+    assert log.header.environment["os"] == GOLDEN_IMAGE[1]
     assert log.header.doc["dx_um"] == round(DX_M * 1e6)
+
+
+@pytest.mark.parametrize(
+    ("system", "expected"),
+    [("Darwin", "macOS-15.4"), ("Linux", "Linux-glibc-2.43"), ("Plan9", "Plan9-4"), ("", "unknown-4")],
+)
+def test_the_environment_names_the_os_and_its_maths_libraries(monkeypatch, system, expected):
+    """Every branch of ``_os``, not only the host's: macOS's release, the C library's on Linux, else the kernel's."""
+    monkeypatch.setattr(platform, "system", lambda: system)
+    monkeypatch.setattr(platform, "mac_ver", lambda: ("15.4", ("", "", ""), ""))
+    monkeypatch.setattr(platform, "libc_ver", lambda: ("glibc", "2.43"))
+    monkeypatch.setattr(platform, "release", lambda: "4")
+    assert capture()["os"] == expected
+
+
+def test_an_unknown_os_release_or_c_library_is_recorded_unknown(monkeypatch):
+    monkeypatch.setattr(platform, "libc_ver", lambda: ("", ""))
+    monkeypatch.setattr(platform, "system", lambda: "Linux")
+    assert capture()["os"] == "Linux-unknown-unknown"
+    monkeypatch.setattr(platform, "mac_ver", lambda: ("", ("", "", ""), ""))
+    monkeypatch.setattr(platform, "system", lambda: "Darwin")
+    assert capture()["os"] == "macOS-unknown"
 
 
 if __name__ == "__main__":  # pragma: no cover - the golden's regeneration, run by hand on a recorded change

@@ -429,9 +429,13 @@ def test_the_wheel_ships_the_game_data_beside_the_module_that_reads_it():
 def test_replay_and_its_log_reach_no_agent_indirectly_included():
     # boundaries §6.2, step 6c review BF2: bar 4's runtime block misses references bound before it. Proven by planting
     # `import simcore.adapters.sem.bridge` in simcore/protocol/strict_json.py, which the recorder imports: the
-    # contract went red through the indirect chain (commit message).
+    # contract went red through the indirect chain, and in simcore/host/environment.py once it was listed (commit
+    # messages).
     contract = _contracts()["host-reaches-no-maxim"]
-    sources = ["simcore.host.intent_log", "simcore.host.recorder", "simcore.host.replay"]
+    sources = [
+        "simcore.host.intent_log", "simcore.host.recorder", "simcore.host.replay", "simcore.host.environment",
+        "simcore.adapters.loaders", "simcore.core.inputs",
+    ]  # fmt: skip
     assert (contract["type"], contract["source_modules"]) == ("forbidden", sources)
     assert set(contract["forbidden_modules"]) == {"maxim", "simcore.adapters.sem"}
     assert contract.get("allow_indirect_imports", False) is False

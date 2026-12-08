@@ -75,7 +75,8 @@ the measured checks, advisory.
   observers read), `world.py` (the cell state: the grid, heat sources and the world's window), `simulation.py`
   (`Simulation`, the integer clock, `step` and its one window per tick, frame publication), `config.py` (`SimConfig`,
   the truth constants), `tick_digest.py` (the per-tick `sha256/raw-1` digest every `TickReport` carries),
-  `checkpoint.py` (a loaded state, which `Simulation.restore` adopts at its own tick), `applier.py` (stage 2: the
+  `checkpoint.py` (a loaded state, which `Simulation.restore` adopts at its own tick), `inputs.py` (a world's
+  documents read by their formats, and their `Identity`; not `fields.INPUTS`), `applier.py` (stage 2: the
   only code that applies an action, inside the step's window), `imagination.py` (imagined objects as validated specs
   that become cells)
 - `src/simcore/adapters/`: `loaders.py` (the file gates: material table, action limits, strict YAML, and `DataPath`,
@@ -90,9 +91,9 @@ the measured checks, advisory.
   the Godot decoders read too, are `client/tests/fixtures/wire/`, made by `scripts/wire_fixtures.py`
 - `src/simcore/host/`: the process that owns the world and talks to clients: `tokens.py` (per-launch tokens),
   `sessions.py` (sessions, `TimeAuthority`, `HostOnly`), `server.py` (the WebSocket handshake, boundaries §5.3),
-  `intent_log.py` (the intent log's format, its reader and `Recorder`, its writer; sim_core §14), `replay.py` (tier-1
-  replay: a log against the world its documents build) and `environment.py` (the recording environment a header
-  reports)
+  `intent_log.py` (the intent log's format and its reader; sim_core §14), `recorder.py` (`Recorder`, its writer),
+  `replay.py` (tier-1 replay: a log against the world its documents build) and `environment.py` (the recording
+  environment a header reports)
 - `src/simcore/verify/`: the verification harness (`docs/design/verify_harness.md`): convergence studies, agreement
   across grids, bands and splitting. It measures callables and imports nothing from the engine; only tests use it
 - `src/maxim_overdrive/`: the game. `data.py` says where its data lives (`data/rigs/`, `data/materials/`,
@@ -104,8 +105,8 @@ the measured checks, advisory.
   `tools/godot_probes/`: the §9 probes, a separate Godot project rerun on an upgrade (B26); `ci/`: the Godot pin
   (`godot.env`), `install_godot.sh` and the golden image (`godot-golden/`)
 - `scripts/`: `prepush.sh` (the gate), `lint_standards.py` (with one `lint_*.py` module per check, the input sources
-  in `lint_inputs.py` and the gate registry in `lint_gates.py` among them), `check_lock.py`,
-  `godot_check.py` (the gate's Godot step), `golden_run.py` (the golden job), `golden_compare.py` (the golden
+  in `lint_inputs.py` and the gate registry's check in `lint_gates.py`, over its rows in `gate_rows.py`, among them),
+  `check_lock.py`, `godot_check.py` (the gate's Godot step), `golden_run.py` (the golden job), `golden_compare.py` (the golden
   tolerance), `golden_measures.py` (the cut-away, never-colour-alone and tier checks) and `client_fixtures.py` (the
   snapshot fixtures); `constraints/`: the lockfiles
 - `docs/code_review.md`: the pre-push review charter. `docs/standards_backlog.md`: rules waiting for a check
