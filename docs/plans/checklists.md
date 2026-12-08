@@ -550,6 +550,8 @@ Each item is a test to write in the step named.
   version, with an `intent_log` version bump that reads an absent value as v0; a v0 spec's id is its migrated v1
   form's, written `v1:`; an absent `role` and its explicit default give one id.
 - **The first shipped offline-generated prop** (`generation_harness.md` H4): §6 item 2 gains its origin value first.
+- **The first placed object from `content/poc/`** (O151, CC BY 4.0): §6 item 2 gains a licence value for it first;
+  that placement's record carries it, and a reader still refuses any other unknown value.
 
 ## The agent line's PR (after steps 5 and 7)
 
