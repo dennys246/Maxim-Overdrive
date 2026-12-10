@@ -218,12 +218,24 @@ def test_the_golden_image_pins_every_input():
     assert 'godot="$(/opt/ci/install_godot.sh /opt/godot)" && ln -s "$godot"' in DOCKERFILE  # a failure stops it
     assert "--only-binary :all: -c /opt/ci/py3.12.txt" in DOCKERFILE
     assert 'grep -q "snapshot.ubuntu.com/ubuntu/${SNAPSHOT}"' in DOCKERFILE  # the sed really pointed apt there
-    # apt gives up on a file after one 5xx from the snapshot server, so every apt-get runs under the retry loop
-    commands = [line for line in DOCKERFILE.splitlines() if not line.lstrip().startswith("#")]
-    calls = [line for line in commands if "apt-get " in line]
-    assert len(calls) == 4
-    assert all("&& retry apt-get " in line for line in calls), calls
-    assert 'until "$@"; do [ "$n" -lt 5 ] || return 1;' in DOCKERFILE  # bounded: the last failure fails the build
+
+
+def test_every_golden_apt_command_runs_under_the_bounded_retry_and_reports_its_failures():
+    # apt gives up on a file after one 5xx from the snapshot server, so every apt command runs under `retry`, in the
+    # one RUN that defines it, and every update fails loudly enough for `retry` to see a network fault
+    runs = re.split(r"^RUN ", re.sub(r"(?m)^\s*#.*\n", "", DOCKERFILE), flags=re.MULTILINE)[1:]
+    for run in runs:
+        tokens = run.split()
+        for i, token in enumerate(tokens):
+            if token in ("apt", "apt-get", "dpkg"):
+                assert i > 0 and tokens[i - 1] == "retry", (token, " ".join(tokens[max(0, i - 3) : i + 4]))
+                assert run.startswith("retry() {"), "retry is defined in the RUN that calls it"
+        updates = re.findall(r"apt-get [^&]*\bupdate\b[^&\\]*", run)
+        assert all("--error-on=any" in u for u in updates), updates
+    assert sum("retry apt-get" in run for run in runs) == 1  # the retried commands all live in one RUN
+    # bounded with backoff: five attempts, the counter moves, and the last failure fails the build
+    loop = 'retry() { n=1; until "$@"; do [ "$n" -lt 5 ] || return 1; sleep $((n * 20)); n=$((n + 1)); done; }'
+    assert loop in DOCKERFILE
 
 
 def test_the_golden_job_renders_under_xvfb_and_keeps_its_frames():
