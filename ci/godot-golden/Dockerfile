@@ -13,15 +13,20 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 # apt checks every index and package against the Ubuntu archive's signing key, so TLS adds no integrity here. The
 # base image has no CA bundle, so the first update skips peer verification only to install the pinned one.
-RUN sed -i -e "s#http://archive.ubuntu.com/ubuntu/\?#https://snapshot.ubuntu.com/ubuntu/${SNAPSHOT}#" \
+# The snapshot server answers some requests with 500, 502 or 503 under load, and apt gives up on a file after one,
+# whatever Acquire::Retries says (measured on this image's apt 2.8.4 behind a proxy that fails each file once). So
+# `retry` reruns the whole command, with backoff: apt keeps every file it already fetched, so each attempt asks only
+# for what failed, and the fifth failure fails the build.
+RUN retry() { n=1; until "$@"; do [ "$n" -lt 5 ] || return 1; sleep $((n * 20)); n=$((n + 1)); done; } \
+ && sed -i -e "s#http://archive.ubuntu.com/ubuntu/\?#https://snapshot.ubuntu.com/ubuntu/${SNAPSHOT}#" \
            -e "s#http://security.ubuntu.com/ubuntu/\?#https://snapshot.ubuntu.com/ubuntu/${SNAPSHOT}#" \
            /etc/apt/sources.list.d/ubuntu.sources \
  && grep -q "snapshot.ubuntu.com/ubuntu/${SNAPSHOT}" /etc/apt/sources.list.d/ubuntu.sources \
  && ! grep -q "^URIs: http://" /etc/apt/sources.list.d/ubuntu.sources \
- && apt-get -o Acquire::https::Verify-Peer=false update \
- && apt-get -o Acquire::https::Verify-Peer=false install -y --no-install-recommends ca-certificates=20260816ubuntu0.24.04.1 \
- && apt-get update \
- && apt-get install -y --no-install-recommends \
+ && retry apt-get -o Acquire::https::Verify-Peer=false update \
+ && retry apt-get -o Acquire::https::Verify-Peer=false install -y --no-install-recommends ca-certificates=20260816ubuntu0.24.04.1 \
+ && retry apt-get update \
+ && retry apt-get install -y --no-install-recommends \
       libgl1-mesa-dri=${MESA} libglx-mesa0=${MESA} libegl-mesa0=${MESA} mesa-libgallium=${MESA} \
       libllvm20=1:20.1.2-0ubuntu1~24.04.3 libgl1=1.7.0-1build1 \
       xvfb=2:21.1.12-1ubuntu1.9 xauth=1:1.1.2-1build1 \

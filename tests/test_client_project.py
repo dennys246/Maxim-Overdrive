@@ -218,6 +218,12 @@ def test_the_golden_image_pins_every_input():
     assert 'godot="$(/opt/ci/install_godot.sh /opt/godot)" && ln -s "$godot"' in DOCKERFILE  # a failure stops it
     assert "--only-binary :all: -c /opt/ci/py3.12.txt" in DOCKERFILE
     assert 'grep -q "snapshot.ubuntu.com/ubuntu/${SNAPSHOT}"' in DOCKERFILE  # the sed really pointed apt there
+    # apt gives up on a file after one 5xx from the snapshot server, so every apt-get runs under the retry loop
+    commands = [line for line in DOCKERFILE.splitlines() if not line.lstrip().startswith("#")]
+    calls = [line for line in commands if "apt-get " in line]
+    assert len(calls) == 4
+    assert all("&& retry apt-get " in line for line in calls), calls
+    assert 'until "$@"; do [ "$n" -lt 5 ] || return 1;' in DOCKERFILE  # bounded: the last failure fails the build
 
 
 def test_the_golden_job_renders_under_xvfb_and_keeps_its_frames():
