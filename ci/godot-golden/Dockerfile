@@ -19,7 +19,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # downloads only what failed, and the fifth failure fails the build. A permanent error (a wrong pin) is retried too,
 # so it fails after about 200 s of waiting, with the same message five times. update exits 0 on a network fault it
 # counts as transient (a refused connection only warns, measured), which would leave the lists short and turn the
-# outage into "version not found" at install; --error-on=any makes it exit 100, so `retry` sees it.
+# outage into "version not found" at install; --error-on=any makes any warning exit 100, so `retry` sees it.
 RUN retry() { n=1; until "$@"; do [ "$n" -lt 5 ] || return 1; sleep $((n * 20)); n=$((n + 1)); done; } \
  && sed -i -e "s#http://archive.ubuntu.com/ubuntu/\?#https://snapshot.ubuntu.com/ubuntu/${SNAPSHOT}#" \
            -e "s#http://security.ubuntu.com/ubuntu/\?#https://snapshot.ubuntu.com/ubuntu/${SNAPSHOT}#" \

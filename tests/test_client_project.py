@@ -230,7 +230,9 @@ def test_every_golden_apt_command_runs_under_the_bounded_retry_and_reports_its_f
             if token in ("apt", "apt-get", "dpkg"):
                 assert i > 0 and tokens[i - 1] == "retry", (token, " ".join(tokens[max(0, i - 3) : i + 4]))
                 assert run.startswith("retry() {"), "retry is defined in the RUN that calls it"
-        updates = re.findall(r"apt-get [^&]*\bupdate\b[^&\\]*", run)
+        assert "||" not in run.partition("done; }")[2], "nothing after a retried command may swallow its failure"
+        # the update's options sit on its own line, where this reads them
+        updates = re.findall(r"\bapt(?:-get)? [^&|;]*\bupdate\b[^&|;\\]*", run)
         assert all("--error-on=any" in u for u in updates), updates
     assert sum("retry apt-get" in run for run in runs) == 1  # the retried commands all live in one RUN
     # bounded with backoff: five attempts, the counter moves, and the last failure fails the build
