@@ -220,6 +220,26 @@ def test_the_golden_image_pins_every_input():
     assert 'grep -q "snapshot.ubuntu.com/ubuntu/${SNAPSHOT}"' in DOCKERFILE  # the sed really pointed apt there
 
 
+def test_every_golden_apt_command_runs_under_the_bounded_retry_and_reports_its_failures():
+    # apt gives up on a file after one 5xx from the snapshot server, so every apt command runs under `retry`, in the
+    # one RUN that defines it, and every update fails loudly enough for `retry` to see a network fault
+    runs = re.split(r"^RUN ", re.sub(r"(?m)^\s*#.*\n", "", DOCKERFILE), flags=re.MULTILINE)[1:]
+    for run in runs:
+        tokens = run.split()
+        for i, token in enumerate(tokens):
+            if token in ("apt", "apt-get", "dpkg"):
+                assert tokens[max(0, i - 1) : i] == ["retry"], (token, " ".join(tokens[max(0, i - 3) : i + 4]))
+                assert run.startswith("retry() {"), "retry is defined in the RUN that calls it"
+        assert "||" not in run.partition("done; }")[2], "nothing after a retried command may swallow its failure"
+        # the update's options sit on its own line, where this reads them
+        updates = re.findall(r"\bapt(?:-get)? [^&|;]*\bupdate\b[^&|;\\]*", run)
+        assert all("--error-on=any" in u for u in updates), updates
+    assert sum("retry apt-get" in run for run in runs) == 1  # the retried commands all live in one RUN
+    # bounded with backoff: five attempts, the counter moves, and the last failure fails the build
+    loop = 'retry() { n=1; until "$@"; do [ "$n" -lt 5 ] || return 1; sleep $((n * 20)); n=$((n + 1)); done; }'
+    assert loop in DOCKERFILE
+
+
 def test_the_golden_job_renders_under_xvfb_and_keeps_its_frames():
     job = yaml.safe_load((ROOT / ".github" / "workflows" / "golden.yml").read_text())["jobs"]["golden"]
     assert job["runs-on"] == "ubuntu-latest"

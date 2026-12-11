@@ -495,7 +495,11 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
   (EX-S13).
 - The golden image from a registry, not rebuilt from `snapshot.ubuntu.com` on every run: the mirror's 503s killed
   the job in "Build the golden image" on #76 (2026-11-25) and twice on #93 (2026-11-30; the job ran 18 and 30
-  minutes, failing on different pinned packages). A design note in `client_rendering.md` §6.5 first, since it
+  minutes, failing on different pinned packages), and in three attempts on #120 (2026-12-10). Each apt command now
+  runs under a bounded retry (`phase1/golden-apt-retries`): apt 2.8.4 gives up on a file after one 5xx whatever
+  `Acquire::Retries` says, and `update` only warns on a refused connection without `--error-on=any` (measured, the first
+  behind a proxy). That rides out a passing error, not an outage: with the server failing about half its requests on
+  2026-12-10, five attempts still lost a package. The publishing workflow keeps the retry. A design note in `client_rendering.md` §6.5 first, since it
   changes what the gate's result rests on: who builds the image and when, pulling it by digest, keeping T12, and
   the publishing workflow's `packages: write`, which
   `test_client_project.py::test_every_workflow_reads_the_repository_and_nothing_more` refuses today. B7 tracks it.
