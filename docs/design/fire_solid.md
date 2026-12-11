@@ -373,7 +373,7 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 
 ### 5.3 Refusal codes
 
-In tile §3.4's enum, each tested at its gate:
+In `generated/refusals.md`'s enum, each tested at its gate:
 - **Spec and scene:** `unknown_recipe`, `kind_not_admitted`, `bad_axis`, `unknown_variant`, `variant_out_of_range`,
   `joint_loading`, and the existing `out_of_range`, `space_taken`, `outside_extent`, `name_taken`, `over_budget`; shared
   with `subcell_solids.md` §11.3.

@@ -31,6 +31,7 @@ from simcore.core.refusals import RefusalCode, Refused
 # The gate's API. Code outside the gates imports only these names from here, never a module this file imports
 # (pathlib, yaml): tests/test_input_allowlist.py holds every import from a gate to its __all__ (delta round 4, D4-S2).
 __all__ = [
+    "MAX_LOG_BYTES",
     "DataPath",
     "FilePath",
     "existing_directory",
@@ -39,6 +40,8 @@ __all__ = [
     "load_materials",
     "load_recipes",
     "load_world_limits",
+    "read_log_text",
+    "read_recipe_documents",
     "read_yaml",
     "read_yaml_text",
 ]
@@ -141,9 +144,9 @@ def existing_directory(base: str | Path, candidates: Sequence[str], what: str) -
 MAX_FILE_BYTES = 16 * 2**20  # a data file's budget, checked before it is read (boundaries §5.4); core.yaml is 2 kB
 
 
-def _text_of(path: FilePath) -> str:
+def _text_of(path: FilePath, budget: int) -> str:
     """The file's text as UTF-8 (never the machine's locale), or a Refused: a data file is a regular file (a FIFO or
-    /dev/zero reports 0 bytes and never ends) of at most ``MAX_FILE_BYTES``.
+    /dev/zero reports 0 bytes and never ends) of at most ``budget`` bytes, read when called so a test's patch holds.
 
     Opened once, non-blocking, and judged on the open descriptor, so a symlink swapped for a FIFO between a check and
     the open can't hang the read (delta review 2, N4). At most ``MAX_FILE_BYTES + 1`` bytes are read, so a file that
@@ -160,9 +163,9 @@ def _text_of(path: FilePath) -> str:
         os.close(fd)
         raise Refused(f"{path}: not a regular file", code=RefusalCode.BAD_SHAPE)
     with os.fdopen(fd, "rb") as handle:
-        data = handle.read(MAX_FILE_BYTES + 1)
-    if len(data) > MAX_FILE_BYTES:
-        raise Refused(f"{path}: larger than {MAX_FILE_BYTES} bytes, no data file is", code=RefusalCode.OVER_BUDGET)
+        data = handle.read(budget + 1)
+    if len(data) > budget:
+        raise Refused(f"{path}: larger than {budget} bytes, past its budget", code=RefusalCode.OVER_BUDGET)
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError:
@@ -174,7 +177,7 @@ def read_yaml(path: FilePath) -> object:
 
     Every data loader reads through here, so none of them can keep the last of two values for one key. The grammar
     is ``read_yaml_text``'s, applied to the file's text."""
-    return read_yaml_text(_text_of(path), str(path))
+    return read_yaml_text(_text_of(path, MAX_FILE_BYTES), str(path))
 
 
 def read_yaml_text(text: str, what: str) -> object:
@@ -238,6 +241,22 @@ def load_recipes(directory: FilePath) -> tuple[Recipe, ...]:
     the whole set is held to one data file's budget, ``MAX_FILE_BYTES``, before any of it is read."""
     entries = _recipe_files(_path(directory))
     return tuple(Recipe.from_document(RECIPE.read(read_yaml(p), f"recipe {p}")) for p in entries)
+
+
+def read_recipe_documents(directory: FilePath) -> tuple[object, ...]:
+    """Every recipe file in ``directory`` as parsed (``read_yaml``), in sorted file name order, under
+    ``load_recipes``' directory rules: a world's recipe set (``WorldDocuments.recipes``), which the core reads by
+    ``RECIPE`` when it builds the world (``simcore.core.inputs.build``), so the set is read once, in one place."""
+    return tuple(read_yaml(p) for p in _recipe_files(_path(directory)))
+
+
+MAX_LOG_BYTES = 64 * 2**20  # an intent log's budget in v0 (sim_core §14), checked before it is read
+
+
+def read_log_text(path: FilePath) -> str:
+    """An intent log's text (sim_core.md §14) under ``MAX_LOG_BYTES``: the bytes only, for the host's log reader,
+    which holds every line to the format. Refused as a data file is, beyond its own budget."""
+    return _text_of(path, MAX_LOG_BYTES)
 
 
 def _recipe_files(directory: Path) -> list[Path]:

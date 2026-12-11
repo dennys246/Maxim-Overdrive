@@ -87,11 +87,23 @@ ALLOWED: dict[str, dict[str, str]] = {
         "json": "the strict decoder's parser, with every hook set, and the encoder",
         "math": "isfinite, to refuse 1e400",
     },
-    # the host (boundaries §2.2, layer 8): sessions and their time authority, pure values
+    # the host (boundaries §2.2, layer 8): sessions and their time authority, the intent log and replay, pure values
     "simcore.host": {
         "__future__": "postponed annotations",
-        "dataclasses": "the session's frozen types",
+        "collections": "Callable, Iterable, Iterator, Mapping and Sequence, types only",
+        "dataclasses": "the session's and the log's frozen types",
+        "functools": "partial, a log line's reader bound to its line",
+        "types": "MappingProxyType, the log header's empty SEM slots, read-only",
         "typing": "TimeAuthority, a Protocol",
+    },
+    # the recording environment (boundaries §6.3): what a log says it ran on, reported on replay, never refused
+    "simcore.host.environment": {
+        "__future__": "postponed annotations",
+        "collections": "Mapping",
+        "numpy": "its version, its build's BLAS (show_config) and the CPU features its dispatch uses (opt_func_info)",
+        "os": "PYTHONHASHSEED, read from the environment",
+        "platform": "the machine, the Python version, and the OS with its C library's or macOS's release",
+        "scipy": "its version",
     },
     # the WebSocket server (boundaries §5.3): the transport, the only module that speaks to a socket
     "simcore.host.server": {
@@ -138,7 +150,8 @@ _NAMES_CORE = frozenset({
     "__future__.annotations", "collections.Counter", "collections.abc.Callable", "collections.abc.Collection",
     "collections.abc.Iterable",
     "collections.abc.Iterator", "collections.abc.Mapping", "collections.abc.Sequence", "contextlib.contextmanager",
-    "dataclasses.asdict", "dataclasses.dataclass", "dataclasses.field", "enum.StrEnum", "functools.cached_property",
+    "dataclasses.asdict", "dataclasses.dataclass", "dataclasses.field", "dataclasses.replace",
+    "enum.StrEnum", "functools.cached_property",
     "functools.partial", "hashlib.sha256", "math.ceil", "math.fsum", "math.nextafter",
     "math.inf", "math.isfinite", "math.log", "math.nan", "math.pi", "math.prod", "math.sqrt", "numbers.Integral",
     "numbers.Real", "numpy.arange", "numpy.argmin", "numpy.argwhere", "numpy.asarray",
@@ -154,7 +167,8 @@ _NAMES_CORE = frozenset({
 
 # the file gate: paths, and strict YAML through a SafeLoader subclass
 _NAMES_LOADERS = frozenset({
-    "__future__.annotations", "collections.Counter", "collections.abc.Sequence", "os.O_NOCTTY", "os.O_NONBLOCK",
+    "__future__.annotations", "collections.Counter", "collections.abc.Sequence",
+    "os.O_NOCTTY", "os.O_NONBLOCK",
     "os.scandir", "os.stat",
     "os.O_RDONLY", "os.close", "os.fdopen", "os.fstat", "os.open", "pathlib.Path", "re.compile", "stat.S_ISREG",
     "weakref.WeakKeyDictionary", "typing.Any", "yaml.MappingNode", "yaml.SafeLoader", "yaml.YAMLError", "yaml.load",
@@ -190,7 +204,16 @@ _NAMES_VERIFY = frozenset({
 
 # the host's sessions: frozen values and a Protocol
 _NAMES_HOST = frozenset({
-    "__future__.annotations", "dataclasses.dataclass", "typing.Protocol",
+    "__future__.annotations", "collections.abc.Callable", "collections.abc.Iterable", "collections.abc.Iterator",
+    "collections.abc.Mapping", "collections.abc.Sequence", "dataclasses.dataclass", "functools.partial",
+    "types.MappingProxyType", "typing.Protocol",
+})  # fmt: skip
+
+# the recording environment: versions, the machine, the BLAS build and the CPU dispatch, and the hash seed
+_NAMES_HOST_ENVIRONMENT = frozenset({
+    "__future__.annotations", "collections.abc.Mapping", "numpy.__version__", "numpy.lib.introspect.opt_func_info",
+    "numpy.show_config", "os.environ.get", "platform.libc_ver", "platform.mac_ver",
+    "platform.machine", "platform.python_version", "platform.release", "platform.system", "scipy.__version__",
 })  # fmt: skip
 
 # the transport: the server, its handshake hook and close codes, and the hello deadline
@@ -221,6 +244,7 @@ EXTERNAL_NAMES: dict[str, frozenset[str]] = {
     "simcore.protocol": _NAMES_PROTOCOL,
     "simcore.protocol.strict_json": _NAMES_STRICT_JSON,
     "simcore.host": _NAMES_HOST,
+    "simcore.host.environment": _NAMES_HOST_ENVIRONMENT,
     "simcore.host.server": _NAMES_HOST_SERVER,
     "simcore.host.tokens": _NAMES_HOST_TOKENS,
     "simcore.verify": _NAMES_VERIFY,

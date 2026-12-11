@@ -1,0 +1,1 @@
+{"actor_id":1,"apply_tick":3,"apply_us":0,"invocation":null,"issued_tick":3,"kind":"strike","observed_tick":2,"params":{"energy_j":500000.0,"point_m":[11.6,2.0,1.5],"sigma_m":0.2},"schema_version":0,"seq":2,"target":"wall_end"}

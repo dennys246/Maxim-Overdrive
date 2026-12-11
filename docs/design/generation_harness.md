@@ -236,8 +236,8 @@ is never committed, and IG §8 gains a note that a batch tool keeps its own file
 ## 6. Verdict classes, and the engine-property suite
 
 A check judges the spec, not the engine. There are three outcomes and one suite:
-- **`spec_fault`:** the spec's own error. Only `place`'s refusals classed spec faults (tile §3.4's class column,
-  `subcell_solids.md` §11.3), plus a name failing §7's text checks.
+- **`spec_fault`:** the spec's own error. Only `place`'s refusals classed spec faults (a class `refusals.py` will carry,
+  `subcell_solids.md` §11.3, §12), plus a name failing §7's text checks.
 - **`world_outcome`:** the spec meeting the world as it is, such as not igniting, failing statics, or a `too_small`
   refusal under D34 today. Recorded, never a fault.
 - **`engine_gap`:** a failure a Known gap explains (`docs/known_gaps.md`), carrying that gap's strict red gate id. It
@@ -265,7 +265,7 @@ an outcome margin from `simcore.verify`'s `band_gate`. Inside the band, the verd
 
 | Check | What it judges | Path | Bar | A failure is | Until |
 |---|---|---|---|---|---|
-| U1 placement | `place` accepts, at the truth grid, inside the world | `place` (later the `imagine` intent) | process: `place`'s own rules | `spec_fault` for codes tile §3.4 classes spec faults; `world_outcome` for the rest | U1 through `imagine` at step 5a |
+| U1 placement | `place` accepts, at the truth grid, inside the world | `place` (later the `imagine` intent) | process: `place`'s own rules | `spec_fault` for codes `refusals.py` classes spec faults; `world_outcome` for the rest | U1 through `imagine` at step 5a |
 | U1c placement in context | the spec in a fixture scene with spawns and neighbours, under the world's budget | `place` in the fixture | process | `world_outcome` (`space_taken` on a neighbour's reach, a name colliding with a spawn) | — |
 | U2 representation fidelity | per part, cell volume over authored volume at each grid, and whether any part has no cells at the truth grid | `place`, then a frame read | **recorded, never judged** before S1; a part with no cells is `engine_gap` (D34) | never `spec_fault` | from `subcell_solids.md` S1, judged in µm by its §2 rule, where an object part has no cells by design |
 | U3 heat | a fixed source (power, radius and position in the battery file) for a named number of turns, at 0.1 m against 0.05 m: the object's reduction in metres and the onset tick | `Simulation`, published frames | verification: cross-grid agreement, its bar derived from the scheme's error before the first battery run | an engine defect (§6) | before S1, cell-centre cases are `engine_gap` (D34) |

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import importlib
+import json
 import pkgutil
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
@@ -46,9 +47,11 @@ from simcore.core.schema import (
     read_version,
     schemas_within,
 )
+from simcore.host.intent_log import INTENT_LOG, Header
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile
 
 ROOT = Path(__file__).resolve().parents[1]
+FORMATS = ROOT / "tests" / "fixtures" / "formats"
 
 
 def _yaml(rel: str) -> dict[str, Any]:
@@ -76,6 +79,22 @@ def _recipe_sample() -> dict[str, Any]:
     return doc
 
 
+def _log_header_sample() -> dict[str, Any]:
+    """The golden header with its reserved SEM slots filled, so the walk reaches their typed fields (null in v0)."""
+    doc: dict[str, Any] = json.loads((FORMATS / "v0" / "intent_log_header.json").read_text())
+    digest = "sha256/c14n-1:" + "0" * 64
+    constants: dict[str, object] = {
+        "k_tolerance": 1.0,
+        "k_omega_error": 1.0,
+        "event_byte_budget": 1,
+        "max_cognition_divisor": 1,
+    }
+    constants |= {"max_emitters": 1, "refresh_and_clustering": digest, "cutoff_floors": digest}
+    versions = {"stimulus_schema_version": 0, "bound_frame_version": 0, "receipt_version": 0}
+    doc["sem"] = versions | dict.fromkeys(("vocabulary", "rows", "lanes", "id_maps"), digest) | {"constants": constants}
+    return doc
+
+
 # Every format, a valid document of it, and what builds the format's type from a read document.
 SAMPLES: dict[str, tuple[Format, dict[str, Any], Callable[[Any], object]]] = {
     "material table": (MATERIAL_TABLE, _yaml("data/materials/core.yaml"), MaterialTable.from_document),
@@ -86,6 +105,8 @@ SAMPLES: dict[str, tuple[Format, dict[str, Any], Callable[[Any], object]]] = {
     "chemistry": (CHEMISTRY, _yaml("tests/fixtures/fire/chemistry.yaml"), Chemistry.from_document),
     "recipe": (RECIPE, _recipe_sample(), Recipe.from_document),
     "world limits": (WORLD_LIMITS, _yaml("data/world/limits.yaml"), WorldLimits.from_document),
+    # the log's header (6c, O123): its first line, the one document of the log a schema reads whole
+    "intent log": (INTENT_LOG, _log_header_sample(), Header),
 }
 
 
@@ -165,7 +186,7 @@ def _cases(schema: Schema, doc: Mapping[str, Any], path: tuple[object, ...] = ()
         here = (*path, f.name)
         if f.required:
             yield f"{where}: no {f.name}", _drop(here), RefusalCode.MISSING_FIELD
-        for value, code in f.convert.bad:
+        for value, code in (b for b in f.convert.bad if not (f.nullable and b[0] is None)):  # null is a value there
             yield f"{where}: {f.name} = {value!r}", _set(here, value), code
         if isinstance(f.convert, ListOf | MapOf):
             too_many = [doc[f.name][0]] * (f.convert.max_items + 1) if isinstance(f.convert, ListOf) else None
@@ -276,14 +297,25 @@ def _tagged(convert: object) -> list[Tagged]:
     return []
 
 
+def test_only_content_is_held_to_the_tick_rule():
+    """A format that records the simulation (the intent log, O123) carries its integer ticks; content never does."""
+    record = Schema((Field("apply_tick", Whole(0, 10)),))
+    assert Format("log", 0, record, content=False).content is False
+    with pytest.raises(TypeError, match="never ticks"):
+        Format("log", 0, record)  # content is the default
+    for fmt, _, _ in SAMPLES.values():  # every data file, scene and rig is content
+        if fmt.name != "intent log":
+            assert fmt.content, fmt.name
+
+
 def test_the_tick_rule_reads_words_not_letters():
     Format("doc", 1, Schema((Field("stick_length_m", Real()),)))  # "tick" inside a word is not a tick count
     with pytest.raises(TypeError, match="never ticks"):
         Format("doc", 1, Schema((Field("delay_ticks", Whole(0, 9)),)))
 
 
-def test_no_shipped_format_has_a_field_counted_in_ticks():
-    for fmt, _, _ in SAMPLES.values():
+def test_no_shipped_content_format_has_a_field_counted_in_ticks():
+    for fmt, _, _ in (s for s in SAMPLES.values() if s[0].content):
         assert not [f.name for f in _walk_fields(fmt.schema) if "tick" in f.name], fmt.name
 
 
@@ -367,11 +399,13 @@ def test_a_migration_or_refusal_must_name_an_older_version(version):
         _held(refused={version: "gone"})
 
 
-def test_no_shipped_format_migrates_because_none_is_held_by_others_yet():
-    """Saves (step 9), logs (5a) and bug reports are the first formats other people hold; each repo-only format
-    refuses an old version instead (scene v0, rig v0), with a test."""
+def test_no_shipped_format_migrates_yet_and_only_the_intent_log_is_held_by_others():
+    """The intent log (6c) is the first format other people hold, at its first version, so nothing migrates yet;
+    saves (step 9) and bug reports come next. Each repo-only format refuses an old version instead (scene v0, rig
+    v0), with a test."""
+    assert [f.name for f, _, _ in SAMPLES.values() if f.held_by_others] == ["intent log"]
+    assert INTENT_LOG.version == 0
     for fmt, _, _ in SAMPLES.values():
-        assert not fmt.held_by_others, fmt.name
         assert not fmt.migrations, fmt.name
     assert set(SCENE.refused) == {0}
     assert set(RIG_PROFILE.refused) == {0}
@@ -452,7 +486,7 @@ def _snapshot() -> str:
     out = []
     for name, (fmt, _, _) in sorted(SAMPLES.items()):
         refused = {v: "refused" for v in fmt.refused}
-        out.append(f"{name} v{fmt.version} held_by_others={fmt.held_by_others} old={refused}")
+        out.append(f"{name} v{fmt.version} held_by_others={fmt.held_by_others} content={fmt.content} old={refused}")
         out += _describe(fmt.schema, f"  {name}")
     return "\n".join(out) + "\n"
 

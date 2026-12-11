@@ -36,7 +36,9 @@ class Outcome:
     """What applying one action did. ``params`` are the action's values as applied (finite, JSON-shaped). A refusal
     carries its ``code`` (and the schema ``field`` at fault, if one is), which is all an agent is told, and ``error``,
     the words, for logs and tests. ``effects`` are what its loads did (a strike's destroyed volume and absorbed
-    energy): host-side effects in the tick's report, never a stimulus (sim_core.md §4)."""
+    energy): host-side effects in the tick's report, never a stimulus (sim_core.md §4). ``intent`` is the receipt's id,
+    its record's ``(actor_id, seq)`` (boundaries.md §6.1), which `Simulation.step` sets on every outcome a tick reports;
+    an applier called outside a tick, as a test calls it, leaves it None."""
 
     affordance: str
     params: Mapping[str, object]
@@ -45,6 +47,7 @@ class Outcome:
     effects: tuple[LoadEffect, ...] = ()
     code: RefusalCode | None = None
     field: str | None = None
+    intent: tuple[int, int] | None = None
 
     def __post_init__(self) -> None:
         if (self.code is None) != self.success:  # a refusal the agent can't be told is a programming error

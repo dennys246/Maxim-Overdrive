@@ -1,0 +1,430 @@
+"""Tier-1 replay (boundaries.md §6.2, §6.3) and bar 4 (sim_core.md §11): replay with ``maxim`` blocked gives an equal
+digest on every tick, from construction and from a checkpoint; and the first replay golden (§12), committed at
+`tests/fixtures/replay/v0/alley.log`.
+
+The golden is recorded in CI's pinned Linux image (O152, O153): across machines only the outcome class is promised
+(CLAUDE.md, "Determinism"), so its digests are asserted where every entry that changes a run's bits matches the
+recording's, and a Linux job on GitHub Actions requires every entry its image and lock fix to match, so a drifted
+image shows red. Regenerate it only on a recorded content or environment change, in a commit that says which (§6.3),
+with ``python -m tests.test_replay`` run inside a linux/amd64 ``ubuntu:26.04`` container on the locked stack, the
+image ``.github/workflows/test.yml`` pins.
+"""
+
+from __future__ import annotations
+
+import copy
+import dataclasses
+import os
+import platform
+import sys
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+import yaml
+
+from simcore.adapters.loaders import read_log_text, read_yaml
+from simcore.core import heat
+from simcore.core.config import T3
+from simcore.core.inputs import WorldDocuments
+from simcore.core.physics import DEFAULT_LAWS
+from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.simulation import Simulation
+from simcore.host.environment import capture
+from simcore.host.intent_log import BIT_ENTRIES, encode_line, read_log
+from simcore.host.recorder import Recorder, header_of
+from simcore.host.replay import replay
+from tests._log import (
+    DX_M,
+    ENVIRONMENT,
+    ROOT,
+    ROOT_ID,
+    Tape,
+    documents,
+    recorded,
+    recorder,
+    run,
+    session,
+    start,
+    unnamed,
+)  # fmt: skip
+
+GOLDEN_IMAGE = ("ubuntu-26.04", "Linux-glibc-2.43")  # the runner test.yml pins, and its C library
+GOLDEN = Path(__file__).resolve().parent / "fixtures" / "replay" / "v0" / "alley.log"
+
+
+@pytest.fixture
+def no_maxim(monkeypatch):
+    """``maxim`` blocked from import (foundations TB2-S4) for anything the test runs; the import contract
+    ``host-reaches-no-maxim`` (pyproject.toml) holds the log modules themselves to it, eager imports included."""
+    for name in [n for n in sys.modules if n == "maxim" or n.startswith("maxim.")]:
+        monkeypatch.setitem(sys.modules, name, None)
+    monkeypatch.setitem(sys.modules, "maxim", None)
+    with pytest.raises(ImportError):
+        __import__("maxim")
+
+
+def _replayed(text: str, environment=ENVIRONMENT):
+    return replay(read_log(text), start(), environment=environment)
+
+
+# -- bar 4 ------------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.usefixtures("no_maxim")
+def test_bar_4_replay_from_construction_equals_every_tick():
+    text, reports = recorded()
+    result = _replayed(text)
+    assert result.exact, result
+    assert result.ticks == len(reports) == 14
+
+
+def _segment_from_checkpoint(at: int, ticks: int, schedule=None):
+    """Segment 0 recorded to tick ``at``, a checkpoint, then segment 1 recorded from the restored simulation."""
+    schedule = session() if schedule is None else schedule
+    sim = start()
+    run(recorder(sim, Tape()), at - 1, schedule)
+    checkpoint = sim.checkpoint()
+    tape = Tape()
+    run(recorder(Simulation.restore(checkpoint, documents=documents()), tape, segment=1), ticks, schedule, first=at)
+    return checkpoint, tape.text
+
+
+@pytest.mark.usefixtures("no_maxim")
+def test_bar_4_replay_from_a_checkpoint_equals_every_tick():
+    checkpoint, text = _segment_from_checkpoint(at=4, ticks=10)  # restored mid physics step
+    log = read_log(text)
+    assert (log.header.doc["segment"], log.header.first_tick) == (1, 4)
+    result = replay(log, Simulation.restore(checkpoint, documents=documents()), environment=ENVIRONMENT)
+    assert result.exact, result
+    assert result.ticks == 10
+
+
+def test_a_restored_state_that_differs_fails_the_segments_first_tick_digest():
+    """The content-identity checklist's 6c item (O137): a segment replayed from another state at its tick fails at
+    its first tick digest at the latest, so the log needs no slot for the state it starts from."""
+    _, text = _segment_from_checkpoint(at=4, ticks=6)
+    other = session()
+    other[2] = [dataclasses.replace(other[1][0], apply_tick=2, seq=99, target="crate_far")]  # another state at 4
+    sim = start()
+    run(recorder(sim, Tape()), 3, other)
+    restored = Simulation.restore(sim.checkpoint(), documents=documents())
+    assert replay(read_log(text), restored, environment=ENVIRONMENT).first_difference == 4
+
+
+def _hotter_wood():
+    docs = documents()
+    materials: Any = copy.deepcopy(docs.materials)
+    materials["materials"]["wood"]["conductivity_w_mk"] *= 2
+    return dataclasses.replace(docs, materials=materials)
+
+
+def _edited(field: str, edit: Any) -> WorldDocuments:
+    docs = documents()
+    doc: Any = copy.deepcopy(getattr(docs, field))
+    edit(doc)
+    return dataclasses.replace(docs, **{field: doc})
+
+
+def _other_ambient(doc: Any) -> None:
+    doc["ambient_c"] += 30.0
+
+
+def _other_fuel_cap(doc: Any) -> None:
+    doc["fuel"]["max_objects"] -= 1
+
+
+def _other_ignite_cap(doc: Any) -> None:
+    doc["ignite"]["max_power_w"] /= 2
+
+
+OTHER_DOCUMENTS = {
+    "material table": _hotter_wood,
+    "chemistry": lambda: dataclasses.replace(
+        documents(), chemistry=read_yaml(ROOT / "tests/fixtures/fire/chemistry.yaml")
+    ),
+    "scene": lambda: _edited("scene", _other_ambient),
+    "world limits": lambda: _edited("world_limits", _other_fuel_cap),
+    "action limits": lambda: _edited("actions", _other_ignite_cap),
+}
+
+
+@pytest.mark.parametrize("name", sorted(OTHER_DOCUMENTS))
+def test_documents_other_than_the_checkpoints_run_are_refused_at_restore(name):
+    """Step 6c delta round, Architecture D1: every document is checked against the run's identity the checkpoint
+    carries, not only the two its world holds, so a later segment can't name a scene or fuel tables its run lacked."""
+    sim = start()
+    run(recorder(sim, Tape()), 3, session())
+    with pytest.raises(Refused, match=name) as caught:
+        Simulation.restore(sim.checkpoint(), documents=OTHER_DOCUMENTS[name]())
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_a_restored_world_inherits_its_runs_documents_and_names_them():
+    sim = start()
+    run(recorder(sim, Tape()), 3, session())
+    restored = Simulation.restore(sim.checkpoint())  # no documents given: the run's, from the checkpoint
+    assert restored.identity == sim.identity
+    tape = Tape()
+    run(recorder(restored, tape, segment=1), 3, session(), first=4)
+    log = read_log(tape.text)
+    assert log.header.world["scene"] == sim.identity["scene"]  # the run's scene, though no scene was given
+    again = Simulation.restore(sim.checkpoint(), documents=documents())
+    assert replay(log, again, environment=ENVIRONMENT).first_difference is None
+
+
+def test_documents_cannot_name_a_checkpoint_whose_run_had_none():
+    sim = unnamed()
+    sim.step([])
+    with pytest.raises(Refused, match="without its documents") as caught:
+        Simulation.restore(sim.checkpoint(), documents=documents())
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+# -- what replay refuses and reports ----------------------------------------------------------------------------------
+
+
+def test_a_world_built_from_other_documents_is_refused_before_any_tick():
+    """Step 6c review's BLOCKER: the world part is the simulation's own, so a world built from other content can't
+    pass as the log's, whatever documents the caller holds."""
+    text, _ = recorded(ticks=3)
+    with pytest.raises(Refused, match="content") as caught:
+        replay(read_log(text), start(_hotter_wood()), environment=ENVIRONMENT)
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_a_world_built_without_its_documents_can_be_neither_logged_nor_replayed():
+    text, _ = recorded(ticks=1)
+    restored = Simulation.restore(unnamed().checkpoint())  # its run had no documents: no identity
+    with pytest.raises(ValueError, match="no identity"):
+        header_of(restored, root_id=ROOT_ID, segment=0, environment=ENVIRONMENT)
+    with pytest.raises(ValueError, match="no identity"):
+        replay(read_log(text), restored, environment=ENVIRONMENT)
+
+
+def test_a_log_recorded_under_the_reversed_law_tuple_is_refused():
+    """Checklist §5: bar 3's reversed tuple is a different log, never replayed as the forward one."""
+    tape = Tape()
+    run(recorder(start(laws=tuple(reversed(DEFAULT_LAWS))), tape), 2, session())
+    with pytest.raises(Refused, match="laws") as caught:
+        _replayed(tape.text)
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_a_replay_reports_the_environment_and_only_bit_entries_break_exactness():
+    text, _ = recorded(ticks=3)
+    patch = _replayed(text, {**ENVIRONMENT, "python": "3.12.99", "hash_seed": "7"})
+    assert (patch.environment, patch.exact) == (("hash_seed", "python"), True)
+    machine = _replayed(text, {**ENVIRONMENT, "numpy": "9.9.9", "machine": "other"})
+    assert (machine.environment, machine.first_difference, machine.exact) == (("machine", "numpy"), None, False)
+
+
+def test_the_sem_slots_are_reported_never_refused():
+    """Step 6c review BF1 (owner, 2026-12-07): sem_stimuli.md §5 compares them lane by lane, so they aren't world."""
+    lines = recorded(ticks=2)[0].splitlines(keepends=True)
+    head = read_log("".join(lines)).header.document()
+    filled = encode_line({**head, "sem": {**head["sem"], "stimulus_schema_version": 3}})  # type: ignore[dict-item]
+    result = _replayed(filled + "".join(lines[1:]))
+    assert (result.sem, result.first_difference) == (("stimulus_schema_version",), None)
+
+
+def test_a_replay_starts_where_its_log_does():
+    text, _ = recorded(ticks=3)
+    sim = start()
+    sim.step([])
+    with pytest.raises(Refused, match="tick 1") as caught:
+        replay(read_log(text), sim, environment=ENVIRONMENT)
+    assert caught.value.code is RefusalCode.OUT_OF_RANGE
+
+
+def _one_ulp_hotter(monkeypatch) -> None:
+    """A one-quantum change in a law: heat leaves one cell one ulp hotter after every substep."""
+    original = heat.substep
+
+    def substep(grid, dt, power_w=None, faces=None):
+        original(grid, dt, power_w, faces)
+        grid.temperature.flat[0] = np.nextafter(grid.temperature.flat[0], np.inf)
+
+    monkeypatch.setattr(heat, "substep", substep)
+
+
+def test_replay_names_the_first_tick_a_one_quantum_law_change_moves(monkeypatch):
+    """Bar 4 can fail: a law moved by one ulp, its name and version unchanged, is found at the first physics tick."""
+    text, _ = recorded()
+    _one_ulp_hotter(monkeypatch)
+    assert _replayed(text).first_difference == 5  # physics runs every fifth tick (T3)
+
+
+class Planted(RuntimeError):
+    pass
+
+
+def _publication_raises(monkeypatch, sim: Simulation, ticks: set[int]) -> None:
+    original = sim._publish
+
+    def publish(tick, work):
+        if tick in ticks:
+            raise Planted("publication")
+        original(tick, work)
+
+    monkeypatch.setattr(sim, "_publish", publish)
+
+
+def _unpublished_log(monkeypatch, ticks: set[int], last: int = 7) -> str:
+    sim, tape = start(), Tape()
+    _publication_raises(monkeypatch, sim, ticks)
+    rec = recorder(sim, tape)
+    for t in range(1, last + 1):
+        try:
+            rec.step(session().get(t, []))
+        except Planted:
+            assert t in ticks
+    return tape.text
+
+
+def test_an_unpublished_tick_is_left_unchecked_and_the_replay_is_not_exact(monkeypatch):
+    text = _unpublished_log(monkeypatch, {1})
+    assert _replayed(text).first_difference == 1  # replay publishes tick 1: its ending differs from the log's
+    sim = start()
+    _publication_raises(monkeypatch, sim, {1})
+    again = replay(read_log(text), sim, environment=ENVIRONMENT)  # Determinism S2: the same raise reproduces
+    assert (again.unchecked, again.first_difference, again.ticks, again.exact) == ((1,), None, 7, False)
+
+
+def test_a_change_after_the_last_published_tick_keeps_a_replay_inexact(monkeypatch):
+    """Determinism S1: a final unpublished tick is never compared, so the replay can't call itself exact."""
+    text = _unpublished_log(monkeypatch, {5}, last=5)
+    sim = start()
+    _publication_raises(monkeypatch, sim, {5})
+    _one_ulp_hotter(monkeypatch)
+    result = replay(read_log(text), sim, environment=ENVIRONMENT)
+    assert (result.first_difference, result.unchecked, result.exact) == (None, (5,), False)
+
+
+def _raise_in_tick_3s_window(monkeypatch, error: Exception | None = None) -> None:
+    original = Simulation._run
+
+    def _run(self, tick, batch, **kwargs):
+        if tick == 3:
+            raise Planted("window") if error is None else error
+        return original(self, tick, batch, **kwargs)
+
+    monkeypatch.setattr(Simulation, "_run", _run)
+
+
+def _rolled_back_log(monkeypatch) -> str:
+    tape = Tape()
+    rec = recorder(start(), tape)
+    run(rec, 2, session())
+    _raise_in_tick_3s_window(monkeypatch)
+    with pytest.raises(Planted):
+        rec.step(session()[3])
+    return tape.text
+
+
+def test_a_rolled_back_tick_reproduces_when_the_replay_raises_the_same(monkeypatch):
+    text = _rolled_back_log(monkeypatch)
+    assert _replayed(text).first_difference is None  # the planted raise is still in place
+
+
+def test_a_rolled_back_tick_that_commits_on_replay_is_a_difference(monkeypatch):
+    text = _rolled_back_log(monkeypatch)
+    monkeypatch.undo()
+    assert _replayed(text).first_difference == 3
+
+
+def test_a_replay_that_raises_something_else_is_a_difference_not_a_crash(monkeypatch):
+    text = _rolled_back_log(monkeypatch)
+    monkeypatch.undo()
+    _raise_in_tick_3s_window(monkeypatch, KeyError("other"))
+    assert _replayed(text).first_difference == 3
+
+
+def test_a_replay_that_raises_where_the_recording_published_is_a_difference(monkeypatch):
+    """Executor S5: the reverse case of a rolled-back tick."""
+    text, _ = recorded(ticks=5)
+    _raise_in_tick_3s_window(monkeypatch)
+    assert _replayed(text).first_difference == 3
+
+
+def test_a_log_ending_mid_tick_replays_its_whole_ticks_and_reports_the_tail():
+    text = recorded(ticks=8)[0]
+    result = _replayed("".join(text.splitlines(keepends=True)[:-1]))
+    assert (result.ticks, result.tail, result.first_difference) == (7, 2, None)
+
+
+# -- the first replay golden (§12) ------------------------------------------------------------------------------------
+
+
+def record_golden() -> str:
+    """The scripted session, recorded with this machine's environment: the golden's text."""
+    tape = Tape()
+    rec = Recorder(start(config=T3), root_id=ROOT_ID, segment=0, environment=capture(), sink=tape)
+    run(rec, 14, session())
+    return tape.text
+
+
+def _on_ci_linux() -> bool:
+    return os.environ.get("GITHUB_ACTIONS") == "true" and platform.system() == "Linux"
+
+
+@pytest.mark.usefixtures("no_maxim")
+def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
+    """Read as a host reads it (``read_log_text``, which refuses a CRLF checkout). Its world must be today's, or the
+    replay is refused: a content change regenerates it in a commit that says so. Where every bit entry matches the
+    recording's, every tick's digest is equal; elsewhere the test compares no digest and passes, which is the gap
+    `replay-across-environments-checks-no-outcome-class` records. It was recorded in ubuntu:26.04 (linux/amd64) on the
+    locked stack, under emulation dispatching numpy at X86_V3; whether a real runner's CPU features equal those is
+    unmeasured, and on one whose don't (an AVX-512 host, say) no digest is compared. X86_V2 and X86_V3 gave equal
+    digests on every tick, measured with ``NPY_DISABLE_CPU_FEATURES``; X86_V4 is unmeasured."""
+    log = read_log(read_log_text(GOLDEN))
+    result = replay(log, start(config=log.header.config), environment=capture())
+    bits = [k for k in result.environment if k in BIT_ENTRIES]
+    if _on_ci_linux():  # the image and the lock fix all but the host's CPU, which GitHub varies between runs
+        image = [k for k in bits if k != "cpu_features"]
+        assert not image, f"CI's Linux image or lock no longer matches the golden's recording: {image}"
+    if not bits:
+        assert result.exact, result
+        assert result.ticks == 14
+
+
+def test_the_golden_is_the_scripted_session_recorded_on_linux():
+    """The golden's records are the session's, so regenerating it can't silently change what it covers. Regenerating
+    the lock moves numpy, scipy or the BLAS, which are bit entries, so it re-records the golden in the same commit
+    (the unpinned drift job goes red on such a release until then). Python is not a bit entry: 3.14 replayed the
+    earlier 24.04 recording digest for digest (step 6c's delta round); on this recording CI's 3.14 job measures it."""
+    log = read_log(read_log_text(GOLDEN))
+    assert [b.records for b in log.batches] == [tuple(session().get(t, [])) for t in range(1, 15)]
+    assert log.header.environment["machine"] == "x86_64"  # recorded in CI's Linux image
+    pinned = yaml.safe_load((ROOT / ".github" / "workflows" / "test.yml").read_text())["jobs"]["prepush"]
+    assert GOLDEN_IMAGE[0] in pinned["strategy"]["matrix"]["os"]  # re-record when the pin moves (O153)
+    assert log.header.environment["os"] == GOLDEN_IMAGE[1]
+    assert log.header.doc["dx_um"] == round(DX_M * 1e6)
+
+
+@pytest.mark.parametrize(
+    ("system", "expected"),
+    [("Darwin", "macOS-15.4"), ("Linux", "Linux-glibc-2.43"), ("Plan9", "Plan9-4"), ("", "unknown-4")],
+)
+def test_the_environment_names_the_os_and_its_maths_libraries(monkeypatch, system, expected):
+    """Every branch of ``_os``, not only the host's: macOS's release, the C library's on Linux, else the kernel's."""
+    monkeypatch.setattr(platform, "system", lambda: system)
+    monkeypatch.setattr(platform, "mac_ver", lambda: ("15.4", ("", "", ""), ""))
+    monkeypatch.setattr(platform, "libc_ver", lambda: ("glibc", "2.43"))
+    monkeypatch.setattr(platform, "release", lambda: "4")
+    assert capture()["os"] == expected
+
+
+def test_an_unknown_os_release_or_c_library_is_recorded_unknown(monkeypatch):
+    monkeypatch.setattr(platform, "libc_ver", lambda: ("", ""))
+    monkeypatch.setattr(platform, "system", lambda: "Linux")
+    assert capture()["os"] == "Linux-unknown-unknown"
+    monkeypatch.setattr(platform, "mac_ver", lambda: ("", ("", "", ""), ""))
+    monkeypatch.setattr(platform, "system", lambda: "Darwin")
+    assert capture()["os"] == "macOS-unknown"
+
+
+if __name__ == "__main__":  # pragma: no cover - the golden's regeneration, run by hand on a recorded change
+    GOLDEN.parent.mkdir(parents=True, exist_ok=True)
+    GOLDEN.write_text(record_golden())

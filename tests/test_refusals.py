@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from simcore.core import digest as digest_module
+from simcore.core import refusals
 from simcore.core.digest import SCHEME, canonical, check_digest, digest
 from simcore.core.refusals import RefusalCode, Refused
 
@@ -31,6 +34,7 @@ SHIPPED = (
     "hello_first",
     "dangling_reference", "name_in_two_namespaces", "duplicate_id", "variant_bounds", "range_exceeds_limits",
     "joint_loading",
+    "not_a_pid", "content_mismatch",
 )  # fmt: skip
 
 
@@ -155,3 +159,50 @@ def test_a_stored_digest_is_held_to_the_scheme_this_reader_knows():
 
 def test_the_digest_module_reads_nothing_and_keeps_no_state():
     assert {"open", "Path", "os", "json"}.isdisjoint(vars(digest_module))
+
+
+# -- each code's class (O118) ----------------------------------------------------------------------------------------
+
+ROOT = Path(__file__).resolve().parents[1]
+ARTIFACT = ROOT / "docs" / "generated" / "refusals.md"
+
+
+def test_the_committed_artifact_is_the_class_table_byte_for_byte():
+    # Regenerate with: PYTHONPATH=src python -c 'from simcore.core.refusals import render; print(render(), end="")'
+    assert ARTIFACT.read_bytes() == refusals.render().encode()
+
+
+def test_every_code_has_a_class_in_enum_order_and_its_stages_in_check_order():
+    assert list(refusals.CLASSES) == list(RefusalCode)
+    order = list(refusals.Stage)
+    for code, cls in refusals.CLASSES.items():
+        assert cls.stages, code
+        assert [order.index(s) for s in cls.stages] == sorted({order.index(s) for s in cls.stages}), code
+    assert set(refusals.STAGES) == set(refusals.Stage)
+
+
+def _produced_in_src() -> set[str]:
+    """Each code some module under src/ names as ``RefusalCode.<NAME>``, refusals.py (the vocabulary) aside."""
+    names: set[str] = set()
+    for path in (ROOT / "src").rglob("*.py"):
+        if path.name != "refusals.py":
+            names |= set(re.findall(r"RefusalCode\.([A-Z_0-9]+)\b", path.read_text()))
+    return names
+
+
+def test_a_built_code_has_a_producer_in_src_and_a_planned_one_has_none():
+    produced = _produced_in_src()
+    for code, cls in refusals.CLASSES.items():
+        if cls.producer == refusals.BUILT:
+            assert code.name in produced, f"{code.value} is classed as built, but nothing in src/ produces it"
+        else:
+            assert code.name not in produced, f"{code.value} has a producer now: class it as built"
+
+
+def test_only_a_stage_that_judges_the_world_or_time_logs_its_input():
+    """A stage-2 refusal depends on world state, so its record is logged and the refusal derived on replay
+    (boundaries §6.2); a time refusal is a control record. Nothing refused before a record exists is logged."""
+    assert {s for s, c in refusals.STAGES.items() if c.logged} == {refusals.Stage.STAGE_2, refusals.Stage.AUTHORITY}
+    assert refusals.logged(RefusalCode.REGION_GONE)
+    assert not refusals.logged(RefusalCode.BAD_JSON)
+    assert refusals.logged(RefusalCode.OUT_OF_RANGE)  # stage 2's re-check against the world's limits

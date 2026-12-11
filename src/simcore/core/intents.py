@@ -8,14 +8,15 @@ apply (the region exists, the point is on it, something is burning), is the appl
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from types import MappingProxyType
 from typing import Any, ClassVar
 
-from simcore.core.checks import finite_real, finite_vector, identity_key, shown, whole_number
+from simcore.core.checks import finite_real, finite_vector, identity_key, known_keys, shown, whole_number
 from simcore.core.imagination import Imagine
 from simcore.core.limits import ActionLimits
 from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.scene import primitives_from_data
 
 
 class ActionRefused(Refused):
@@ -157,12 +158,15 @@ RECORD_KIND_OF: Mapping[type, str] = MappingProxyType(
 )
 
 # kind_rank, closed: boundaries.md §6.2 owns the values. Only the kinds a record can carry today are listed; a kind
-# joins with its payload type (moves at 20 with 5b, controls and host commands with the log), so a new kind can never
-# take a rank nobody wrote.
+# joins with its payload type (moves at 20 with 5b, controls with the time and join records), so a new kind can never
+# take a rank nobody wrote. Host commands rank after every world action (§6.2, 40); none has a record kind in log v0
+# (O123): `advance` is the log's tick lines, and save, load and the admin edit have no payload type yet.
 KIND_RANK: Mapping[str, int] = MappingProxyType({"ignite": 30, "strike": 30, "douse": 30, "imagine": 30})
+HOST_COMMAND_RANK = 40
 
+RECORD_VERSION = 0  # a record's schema_version (boundaries.md §6.2)
 _U32 = 2**32
-_I64 = 2**63
+_TICKS = 2**53  # ticks and microseconds stay below 2**53, the wire and the log's integer limit (strict_json)
 
 
 def _bounded(value: object, what: str, below: int, *, minimum: int = 0) -> int:
@@ -174,11 +178,13 @@ def _bounded(value: object, what: str, below: int, *, minimum: int = 0) -> int:
 
 @dataclass(frozen=True)
 class LogRecord:
-    """One input record, with boundaries.md §6.2's field names and its ordering key.
+    """One input record, with boundaries.md §6.2's fields and its ordering key: ``params`` is the typed action and
+    ``target`` the region it acts on (an imagined object's name, for ``imagine``).
 
-    5a's first PR carries world actions only: ``params`` is the typed action, ``target`` the region it acts on. The
-    rest of §6.2's record (schema_version, the observed and issued ticks, the audit payload) and the log's file format
-    join in step 5a's PR 4b, as fields with their own payload kinds, so this type widens rather than renames."""
+    The last four fields have defaults so that a submit-and-step host (the SEM port, the slice) builds a record as it
+    always did: version 0, no ``invocation`` (a player's, and every agent's until Maxim's G17 builds
+    ``PhysicalEventId``; any other value is refused, ``not_a_pid``), issued in the tick it applies at, having observed
+    the frame the tick before it was issued published. A host that tracks observation (5b's lanes) passes both ticks."""
 
     apply_tick: int
     apply_us: int
@@ -187,19 +193,28 @@ class LogRecord:
     kind: str
     target: str
     params: Action
+    schema_version: int = RECORD_VERSION
+    observed_tick: int | None = None  # None: the tick before issued_tick
+    issued_tick: int | None = None  # None: apply_tick
+    invocation: None = None
 
     def __post_init__(self) -> None:
-        # Each is stored back as a plain int, so a numpy integer can't reach the key (it must serialise; PR 4b's log).
-        object.__setattr__(
-            self, "apply_tick", _bounded(self.apply_tick, "apply_tick", _I64, minimum=1)
-        )  # tick 0 is construction (sim_core.md §3)
-        object.__setattr__(
-            self, "apply_us", _bounded(self.apply_us, "apply_us", _I64)
-        )  # a step also holds it below its tick's length
-        object.__setattr__(
-            self, "actor_id", _bounded(self.actor_id, "actor_id", _U32)
-        )  # ordering keys are integers (§6.2, D-N2)
+        # Each is stored back as a plain int, so a numpy integer can't reach the key or the log line.
+        apply = _bounded(self.apply_tick, "apply_tick", _TICKS, minimum=1)  # tick 0 is construction (sim_core.md §3)
+        object.__setattr__(self, "apply_tick", apply)
+        object.__setattr__(self, "apply_us", _bounded(self.apply_us, "apply_us", _TICKS))  # step holds it in its tick
+        object.__setattr__(self, "actor_id", _bounded(self.actor_id, "actor_id", _U32))  # integer keys (§6.2, D-N2)
         object.__setattr__(self, "seq", _bounded(self.seq, "seq", _U32))
+        given = apply if self.issued_tick is None else self.issued_tick
+        issued = _bounded(given, "issued_tick", apply + 1, minimum=1)  # a frame, tick 0's at least, came before it
+        observed = issued - 1 if self.observed_tick is None else _bounded(self.observed_tick, "observed_tick", issued)
+        object.__setattr__(self, "issued_tick", issued)  # observed < issued <= applied: a frame precedes its intent
+        object.__setattr__(self, "observed_tick", observed)
+        _check_version(self.schema_version, "schema_version")
+        if self.invocation is not None:
+            raise Refused(
+                "invocation is a Maxim invocation pid, which no agent has yet (Maxim G17)", code=RefusalCode.NOT_A_PID
+            )
         identity_key(self.target, "target")
         if not isinstance(self.kind, str) or self.kind not in KIND_RANK:
             raise Refused(f"unknown record kind {shown(self.kind)}", code=RefusalCode.UNKNOWN_KIND)
@@ -218,3 +233,60 @@ class LogRecord:
     def key(self) -> tuple[int, int, int, int, int]:
         """The log's one ordering key (boundaries.md §6.2): (apply_tick, kind_rank, apply_us, actor_id, seq)."""
         return (self.apply_tick, self.kind_rank, self.apply_us, self.actor_id, self.seq)
+
+    @property
+    def intent(self) -> tuple[int, int]:
+        """The intent's id, ``(actor_id, seq)``, which its receipt carries (boundaries.md §6.1)."""
+        return (self.actor_id, self.seq)
+
+
+def _check_version(version: object, what: str) -> None:
+    if type(version) is not int or version != RECORD_VERSION:
+        message = f"{what} must be {RECORD_VERSION}, got {shown(version)}"
+        raise Refused(message, code=RefusalCode.BAD_VERSION, field="schema_version")
+
+
+# -- a record as a log line's document (sim_core.md §14) ---------------------------------------------------------------
+
+_FIELDS = (
+    "schema_version", "kind", "actor_id", "seq", "observed_tick", "issued_tick", "apply_tick", "apply_us", "target",
+    "params", "invocation",
+)  # fmt: skip
+_PARAMS: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {
+        "strike": ("energy_j", "sigma_m", "point_m"),
+        "ignite": ("power_w", "radius_m"),
+        "douse": (),
+        "imagine": ("name", "origin_m", "primitives"),
+    }
+)
+
+
+def record_document(record: LogRecord) -> dict[str, object]:
+    """``record`` as its log line's document: every field, and ``params`` as the typed action's canonical values."""
+    return asdict(record)  # params, a dataclass, becomes its fields' document too
+
+
+def _action(kind: str, raw: object, what: str) -> Action:
+    """A logged action rebuilt by its own typed constructor, the one stage 1 builds it with, so the reader accepts
+    exactly what a writer could log; stage 2 re-checks it against the world when the record applies."""
+    p = known_keys(raw, what, required=_PARAMS[kind])
+    if kind == "strike":
+        return Strike(p["energy_j"], p["sigma_m"], p["point_m"])  # type: ignore[arg-type]  # each checked as built
+    if kind == "ignite":
+        return Ignite(p["power_w"], p["radius_m"])  # type: ignore[arg-type]
+    if kind == "douse":
+        return Extinguish()
+    return Imagine(p["name"], p["origin_m"], primitives_from_data(p["primitives"]))  # type: ignore[arg-type]
+
+
+def read_record(raw: object, what: str) -> LogRecord:
+    """A log line's document as a typed record, or a Refused naming what is wrong: the version first, then the kind,
+    then the action and the record's own rules (``LogRecord``)."""
+    doc = known_keys(raw, what, required=_FIELDS)
+    _check_version(doc["schema_version"], f"{what}.schema_version")
+    kind = doc["kind"]
+    if not isinstance(kind, str) or kind not in KIND_RANK:
+        raise Refused(f"{what}: unknown record kind {shown(kind)}", code=RefusalCode.UNKNOWN_KIND, field="kind")
+    fields = {name: doc[name] for name in _FIELDS if name != "params"}
+    return LogRecord(params=_action(kind, doc["params"], f"{what}.params"), **fields)  # type: ignore[arg-type]

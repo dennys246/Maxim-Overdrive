@@ -33,6 +33,7 @@ sizes = _load("lint_sizes")
 ratchet = _load("lint_coverage")
 gitfiles = _load("lint_repo")
 _load("lint_inputs")  # lint_standards imports these siblings by name
+_load("gate_rows")
 _load("lint_gates")
 _load("lint_contracts")
 _load("lint_ids")

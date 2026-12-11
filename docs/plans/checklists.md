@@ -118,8 +118,8 @@ fails.
   reversed-order test (§11 bar 3); the work counters (§10).
 - **§2:** `World` keeps cell state only; `from_scene`, publication and source power leave it, and `World.advance`,
   `World.turn`, `turn_seconds` and `grid.time_s` go. Done (6a, `test_checkpoint.py`): the caches are built eagerly,
-  and a replay from a loaded state gives the same `WorkCounters` as the live run from its first tick. The log writer
-  and replay reader live in `engine.host`.
+  and a replay from a loaded state gives the same `WorkCounters` as the live run from its first tick. Done (6c): the
+  log writer and replay reader live in `simcore.host`.
 - **§3:**
   - a closed form: a source on for k ticks delivers `k · tick_us · power` in its physics step, for k = 1 to 5 (fails
     under today's whole-interval rule, where an ignite at tick 66 and one at 69 give identical bits);
@@ -136,7 +136,7 @@ fails.
     raises;
   - `prepare` reruns after a topology change: `test_a_cell_destroyed_mid_turn_gets_no_more_source_power` runs with
     `substep_refine` > 1, and fails with the rerun deleted;
-  - the header records the law tuple in order, and a log recorded under the reversed tuple is refused;
+  - done (6c, `test_replay.py`): the header records the law tuple in order; the reversed tuple's log is refused;
   - cadence groups run in §5's order: two strikes on one region in one tick, the first destroying it and the second
     applying and destroying nothing, and
     `topology_version` rises once per strike record that changes the world, and not for one that breaks nothing
@@ -191,7 +191,7 @@ fails.
 - **§11:** bars 1 to 7 as stated; bar 3 reverses within each cadence group and its planted order-sensitive pair turns
   it red (DA-S5, X-N2); bar 5's reference path is today's `heat.step` and damage callback, frozen as test fixtures
   (X-N5); bar 7 records 0.2 m and 0.1 m and gates 0.1 m (Perf S2).
-- **§12:** each break named in the commit; the first replay golden committed in 6c, after 6.0a (O114).
+- **§12:** each break named in the commit; done (6c): the first replay golden (`tests/fixtures/replay/v0/`).
 - **§13:**
   - the SEM bridge keeps its `TEMPORARY(phase1/agents)` synchronous path through a submit-and-step port its test or
     host owns, one tick per `execute`; the marker's reason is rewritten to the interim rules (`sim_core.md` §13); its
@@ -204,7 +204,7 @@ fails.
     `World.advance`" change in the same PR (X-S3);
   - `boundaries.md` §6.4's rows follow §6's writer roles: "the laws in `advance`" goes, construction writes through
     `Topology`, and a `Topology` row joins (X-N4).
-- **§14:** the intent log's `Format` (version 0, held by others), its reader, gate-registry row and golden fixtures,
+- **§14, done (6c, `test_intent_log.py`, `test_refusals.py`):** the intent log's `Format` (version 0, held by others), its reader, gate-registry row and golden fixtures,
   including a `tick_digest` line (D-N-S5); `kind_rank` from `boundaries.md` §6.2, now ranking `ignite` and host
   commands (D-N-S2); vocabulary v0 in 5a's logs (tile §3.2 amended; W-S2); the refusal codes produced today get their
   stage, reply and logging class in `refusals.py` (O118; from step 3b part (b)'s review, Wire N6).
@@ -212,12 +212,18 @@ fails.
   tables' registry entries, before the first golden is recorded.
 - **The SEM stimulus contract's 5a half** (`sem_stimuli.md` v5 §5, §7.1, §11.1): reserve lane chains (row lanes keyed
   `(name, derivation_version, producers)`, producers the closure over every law's declared reads and writes at any
-  cadence, an events lane and a per-tick bound lane per NPC; A3-S5, W11, DP3-N2, S-F3, A3-N3), header slots (schema,
+  cadence, an events lane and a per-tick bound lane per NPC; A3-S5, W11, DP3-N2, S-F3, A3-N3), the header slots
+  6c reserved (`intent_log.SEM_SLOTS`, null in v0 and reported apart from the world part; 5a fills them: schema,
   `BoundFrame` and receipt versions, each law's version, truth constants including the per-tick event budget, the
   largest cognition divisor and the maximum emitter count; DP3-N3, DP-F-S3) and the `join`, `leave`, `agent_ready`,
   `agent_failed` records; the per-tick law slot, the two-rate contact exchange, the `body_points` container (A3-S4)
   and `radiant_emitters` (DP-F-N1); every `forbidden` list from `_core_modules()` with `as_packages = false`,
   asserted by its equality test (N-S3).
+  Filling the slots is not enough (step 6c's delta round, Bio-faithful D2, D3): decide per-lane typing (a v1 header,
+  or §5's lane keys carried elsewhere), since `rows` and `lanes` are each one digest and a replay can't tell which
+  lane changed or whether an NPC bound it; say whether a filled slot is reported (O152) or refused (§5's bound lane);
+  take `Replay.sem`'s replaying side from the world, not `EMPTY_SEM`; name the receipt version `receipt_version`
+  holds (BF4); and BF3, if step 7 hasn't closed it.
 - **Digest plants 5a can build, on a toy row** (§9; Y7, S-F4): a toy law change moving a digested value by at least
   one rounding quantum, requiring a first differing tick named by the per-tick lanes (N-F5); a toy producer two hops
   upstream bumped alone changes the row's key (A3-S5); an unbound row added stays green.
@@ -228,8 +234,8 @@ fails.
   - PR 2: rewrite CLAUDE.md's "only `World.advance` moves time" and "Time comes from `World.advance`" for `Simulation`.
   - PR 4a: a tick an exception interrupts leaves no half-applied state, once the write window moves into the step
     (`docs/roadmap.md`, Phase 1, names the PR).
-  - PR 4b: `(actor_id, seq)` unique across ticks, a receipt id on each outcome, and a validated `TickBatch` built by the
-    log reader.
+  - PR 4b, done (6c, `test_intent_log.py`): `(actor_id, seq)` unique across ticks, a receipt id on each outcome, and a
+    validated `TickBatch` built by the log reader.
 - **Deferred from PR 2's review (`reviews/sim_laws/fold.md`, Exec NIT 5 and Wire N6):**
   - Done (6b, `physics.Physics.resolve_loads`): the per-record batch boundary (`sim_core.md` §5.1). A record's stage
     2 requests and its per-record laws' edits are applied by Topology as one batch, the laws judging the state the
@@ -290,9 +296,8 @@ fails.
 - The efference-copy fields (`tile_and_client.md` §3.1): bodies-part events and pilots rows carry `cause = (actor_id,
   seq)`; the intent record carries `invocation` (`boundaries.md` §6.2). A test: a `move_to`'s `arrived` and a
   `kindle`'s pilot row name their intent.
-- `invocation` stays unfilled as `boundaries.md` §6.2 says until Maxim's G17 stage (autonomic plan, post-fence
-  resume) (Maxim's review of v5, SHOULD-FIX 1). A test: null is accepted, and a stand-in is refused with a typed
-  code: a uuid string, an executor-style `invocation_id` and any other non-null value. When the type exists, the
+- Done (6c, `test_intent_log.py`): `invocation` stays null until Maxim's G17 stage (`boundaries.md` §6.2); a uuid,
+  an executor-style `invocation_id` and any other non-null value are refused (`not_a_pid`). When the type exists, the
   refusal narrows, with its own test.
 - Action vocabulary v1 with `actions.yaml` v1, refused at v0 by version, not migrated (DC-S5), and an interim sphere-overlap
   `kindle` deposit: a marked band-aid, its file listed under Phase 1 in the roadmap, removed by 6.1b. The four
@@ -322,6 +327,8 @@ answered, replaced or carried by those documents (their §10 and §7 tables).
 **6.0a built (`phase1/fire-data`; fire_solid §5.1):** the four files at v0, their loaders, `FuelCatalogue` and its six
 refusals, the reserved fuel tables, units and provenance on `Field`. Open, before 6.1: chemistry v1 (transitions,
 RAMPs, thermal properties, the closure checks, retention caps, the check that a recipe's node count covers its thickest admitted part).
+From step 6c's review: `inputs.build` judges `FuelCatalogue` and then drops it; 6.1, the catalogue's first reader,
+takes it from `WorldInputs` rather than judging it again (Architecture A2's residual).
 
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before
@@ -387,6 +394,23 @@ Landed on `phase1/protocol`: the frame grammar and its extension rule, the six g
 rejection fixtures (both decoders read one manifest), the JSON pins (below 2⁵³, O59; integers only, O62), the
 catalogue and its hash checked on every frame, `welcome`'s `build` and the version `error`, the handshake (Origin
 capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_text` (O61). Remaining:
+
+- The host logs its session (6c; `sim_core.md` §14): it builds its world with `Simulation.from_documents` from the
+  documents its file gates read (`read_yaml`, `read_recipe_documents`), and steps it only through
+  `simcore.host.recorder.Recorder`, which closes the log when the world is stepped around it; a log that reaches its
+  budget opens the next segment from a checkpoint (step 9). A test: a session over the socket replays tick for tick
+  (`simcore.host.replay`).
+  Carried from step 6c's delta round (`../design/reviews/intent_log/`), each with its test:
+  - a read budget for a log or save loaded at startup, derived from the numbers in the known gap
+    `a-hostile-intent-log-holds-its-reader-for-minutes` (B5; Trust C), re-measured with a committed probe;
+  - what a session does at the log's budget until step 9 opens segments, stated and tested (Wire D2);
+  - a torn last line, from the first file sink and the first crashed live session (Wire N1), and `-0.0` once client
+    positions reach a record (Wire N2);
+  - live intents pass both `observed_tick` and `issued_tick`, never the defaults (BF3; or the SEM 5a half's port,
+    whichever records live intents first);
+  - identity as a typed value, not a dict, and `_laws` taken from `Physics` (A9); `observed_tick`, `issued_tick` and
+    `Header(doc)` typed to admit only what happens (A13); `environment._blas` held to the 64-character wire-name bound
+    so a long BLAS string can't make `header_of` refuse (Wire, N3's remainder).
 
 - Region ids' exhausted-u16 refusal belongs to step 5a's Topology (owner, 2026-11-22); this step ships the u16
   `region` channel in fixtures and decoders only.
@@ -520,6 +544,9 @@ Content identity's save half is this step's; its tests are in "Content identity"
 - A "heavy mode" test saves, loads and continues, and must match an uninterrupted run bit for bit (`world_v2.md` §8).
 - No zero-valued `energy` or `dose` columns: they arrive in Phase 4 with defaults.
 - No agent state: the `EventSequencer`'s high-water seq in each agent home is save v1, Phase 4 (O43).
+- From step 6c's review (`../design/reviews/intent_log/`), the first consumer of each being a checkpoint taken from a
+  replay: a raise matched by more than its class name (Determinism N1); a raise between the window's commit and the
+  clock's advance logged by what happened, not `rolled_back` (N4); frames after an unpublished tick (N5).
 
 ## Content identity (`../design/ip_and_licensing.md` §6; the content-identity review, O137)
 
