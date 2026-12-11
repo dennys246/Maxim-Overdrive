@@ -228,7 +228,7 @@ def test_every_golden_apt_command_runs_under_the_bounded_retry_and_reports_its_f
         tokens = run.split()
         for i, token in enumerate(tokens):
             if token in ("apt", "apt-get", "dpkg"):
-                assert i > 0 and tokens[i - 1] == "retry", (token, " ".join(tokens[max(0, i - 3) : i + 4]))
+                assert tokens[max(0, i - 1) : i] == ["retry"], (token, " ".join(tokens[max(0, i - 3) : i + 4]))
                 assert run.startswith("retry() {"), "retry is defined in the RUN that calls it"
         assert "||" not in run.partition("done; }")[2], "nothing after a retried command may swallow its failure"
         # the update's options sit on its own line, where this reads them
