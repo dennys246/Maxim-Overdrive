@@ -467,10 +467,10 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
   - A test that a `welcome` and a `tick` at the world limits fit within the 64 KiB text cap (Architecture delta 3
     N-3); trigger: this step's `tick` and `welcome`'s maps.
   - A cap on connections that haven't sent `hello` (Concurrency N2): only local programs reach the port today;
-    trigger: guests joining from beyond localhost (Phase 5).
+    trigger: the first guest beyond the machine (a ruling under O155 (3), or Phase 9's design).
   - Every converter moves to `simcore.core.converters` and `Converter` is a closed union again (A7); deferred because
     it edits `scene.py` and the loaders, which `phase1/sim-replay` is changing; trigger: that branch's merge.
-- The shipped path: the game launches the host (tokens, the 0600 token file, `start`, the hello deadline and the
+- The shipped path: the game launches the host as its own process (O155; tokens, the 0600 token file, `start`, the hello deadline and the
   session and guest caps read from `data/server/`, Architecture N5) with a `dispatch` for the
   messages after `welcome`, the live frame encoder reads published frames (their tick and region ids come with
   step 5a), and the client's scene owns a `NetClient`. Until then the server, `encode_cells`, `player_text` and
@@ -479,6 +479,9 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 ## Step 8, the tile (`tile_and_client.md` §6; `client_rendering.md` §4–§6)
 
 - The game package and its `content/` (AR-S6).
+- `NetClient.open` takes the host's address with its port and token (O155 (4)), its first caller `main.tscn`, and
+  refuses any address but `127.0.0.1` until `boundaries.md` §5.3's bind changes (`client_rendering.md` §7.5), with a
+  test for each refusal.
 - The fuel-object pass (`client_objects.md` §4–§7). Built on `phase1/client-fuel`: the per-instance row texture
   with fixture rows past 2,048; the per-fragment segment lookup; the 2 px output floor; rod edge coverage in two
   passes (owner ruling 3); Phase 1 flames, gated by burnout and burn-through; §7.2's fuel checks, each proved by
