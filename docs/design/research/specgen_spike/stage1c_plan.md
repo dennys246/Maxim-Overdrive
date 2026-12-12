@@ -104,7 +104,7 @@ folded as O165 rules and O165a records.
   makes `engine-3`, where both T1 arms run.
 - **Deferred here:** the pipeline digest covers the view's legend and headings (S-3 N4); the decoding names `thinking`, on and off give two digests, and the reader
   refuses a decoding without it (W-4); T3's calls per C1 candidate reported apart from T2's (N-5); the runner
-  hashes what each loader parsed (F1). Step P notes pack 5's weight remedy favours thin sheets, which the
+  hashes what each loader parsed (F1). Step P notes pack 5's weight remedy favours thin sheets, which
   world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
   messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per
   pair).
@@ -156,8 +156,8 @@ folded as O165 rules and O165a records.
     (`solids.judge`), so the view and the check agree and the view never routes a part differently from the
     list's `on` (O165a, replacing part-level chains).
 12. **T3 measures `view-1` first,** and `view-1a` only if the owner asks or `view-1`'s tokens break the context
-    (O164; spaced, three 30 × 30 grids take 5,844 tokens, step 2).
-13. **Extents:** (x, y, z) of the axis-aligned bounds' low and high corners, in cm.
+    (ruled, O164; spaced, three 30 × 30 grids: up to 5,844 tokens, step 2).
+13. **Extents:** (x, y, z) of the bounds' low and high corners, in cm.
 14. **The grids:** cells start at the object's own lowest corner, not the world's 10 cm lattice; the side view is
     from +x (y right, z up), the front from -y (x right, z up), the top from above (x right, y up); nearness is the
     covering primitive's face towards the viewer, not its depth inside the cell; a part shows as its index (0-9,

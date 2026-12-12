@@ -50,8 +50,8 @@ tests hold each cell to one character with one space between (red with the space
 | 30 × 30, one solid part | 3,234 | 5,844 |
 | 30 × 30, random cells | 2,865 | 4,718 |
 
-Spaced, a cell costs about two tokens (a space and a character); unspaced, a digit costs about one, and a run of
-dots far less. The worst view is 5,844 tokens. At `engine-1` a prompt has 12,288 tokens (16,384 less the 4,096
+Spaced, a digit cell costs about two tokens (a space and the digit) and an empty cell about one (`" ."`);
+unspaced, a digit costs about one and a run of dots far less. The worst view is 5,844 tokens. At `engine-1` a prompt has 12,288 tokens (16,384 less the 4,096
 output cap), and stage 1b's longest R prompt was 10,082 without a view, so a large object's view won't fit there.
 Plan question 12 already moves T3 to `view-1a` when `view-1`'s tokens break the context; `engine-2` doubles the
 context. The cost was not measured before the change; the owner decides whether it stands.
@@ -119,9 +119,13 @@ One reader, Executor, Wire integrity and Architecture (`step2_s3_review.md`): 0 
 
 | Id | Finding | What was done | Reviewer status |
 |---|---|---|---|
-| S1 | The spaced view's token cost isn't recorded | Measured above, on the mini, at `engine-1`; plan question 12 cites it | |
-| S2 | The printed probe can't reproduce the spaced result | The two changed lines are given above | |
-| N1 | No test holds the legend's wording | `test_the_legend_tells_the_model_the_cells_are_spaced`. Red with the old legend | |
-| N2 | "Each character, one space apart, is a cell" is false of spaces and labels | The legend says a row is one character per cell after its label, a space between cells | |
-| N3 | Plan question 14 doesn't name the spacing | It does | |
-| N4 | The legend and headings are in no pipeline digest | Deferred to step 5, where the pipeline is frozen: on step 5's "Deferred here" | |
+| S1 | The spaced view's token cost isn't recorded | Measured above, on the mini, at `engine-1`; plan question 12 cites it | fixed |
+| S2 | The printed probe can't reproduce the spaced result | The two changed lines are given above | fixed |
+| N1 | No test holds the legend's wording | `test_the_legend_tells_the_model_the_cells_are_spaced`. Red with the old legend | fixed |
+| N2 | "Each character, one space apart, is a cell" is false of spaces and labels | The legend says a row is one character per cell after its label, a space between cells | fixed |
+| N3 | Plan question 14 doesn't name the spacing | It does | fixed |
+| N4 | The legend and headings are in no pipeline digest | Deferred to step 5, where the pipeline is frozen: on step 5's "Deferred here" | deferred (step 5) |
+
+The statuses are the reader's delta (`step2_s3_delta.md`), set in its own export of `ed7ff83`. Its three wording
+NITs are folded by the author: a digit cell and an empty cell are costed apart (N-a); question 12 says "up to"
+5,844 (N-b) and "ruled" again (N-c). The review stops here: docs only.
