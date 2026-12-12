@@ -54,3 +54,12 @@ categories for one rater, and a future judge should be validated against yes ver
   and checking each part against it. Plan-first (H1) already wrote a part list, and its Δ was +0.07, so a part list
   alone isn't enough.
 - **World types are small:** 4 of 48. Rotation and curves aren't the bottleneck yet.
+
+## What the world holds (`voxel_survival.py`)
+
+A second post-hoc measure, on every scored M1 pass of the final test. It counts how many primitives fill no cell
+when stage 1's protocol places the object at 0.1 m by the cell-centre rule. That is the gap `stage1b_brief.md` §1
+names: the labels judged exact shapes. Across the eleven cells, 36% to 78% of primitives fill no cell: R 55–65%,
+S 36–49%, C2 78%. Whole objects fill no cell (`too_small`, which M1 counts as a pass, D34) in 21 to 37 per cell on
+R and C2. Per-cell counts are in `voxel_survival.json`. Thin parts hold in the world once `subcell_solids.md` S1
+lands.
