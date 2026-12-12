@@ -1,0 +1,935 @@
+{"kind":"header","format":"specgen1b-labels","version":1,"label_set":"test"}
+{"id":"r001","label":"yes","failures":[]}
+{"id":"r002","label":"yes","failures":[]}
+{"id":"r003","label":"yes","failures":[]}
+{"id":"r004","label":"yes","failures":[]}
+{"id":"r005","label":"yes","failures":[]}
+{"id":"r006","label":"no","failures":[]}
+{"id":"r007","label":"yes","failures":[]}
+{"id":"r008","label":"yes","failures":[]}
+{"id":"r009","label":"partly","failures":[],"note":"the right pieces, wrong structure"}
+{"id":"r010","label":"yes","failures":[]}
+{"id":"r011","label":"yes","failures":[]}
+{"id":"r012","label":"yes","failures":[]}
+{"id":"r013","label":"partly","failures":[],"note":"not circular wheels, although can it do sideways circles?"}
+{"id":"r014","label":"yes","failures":[]}
+{"id":"r015","label":"yes","failures":[]}
+{"id":"r016","label":"partly","failures":[],"note":"no tilted board"}
+{"id":"r017","label":"partly","failures":[],"note":"no glass I think?"}
+{"id":"r018","label":"yes","failures":[]}
+{"id":"r019","label":"partly","failures":[],"note":"no slots"}
+{"id":"r020","label":"yes","failures":[]}
+{"id":"r021","label":"yes","failures":[]}
+{"id":"r022","label":"yes","failures":[]}
+{"id":"r023","label":"yes","failures":[]}
+{"id":"r024","label":"partly","failures":[],"note":"very thin"}
+{"id":"r025","label":"yes","failures":[]}
+{"id":"r026","label":"yes","failures":[]}
+{"id":"r027","label":"no","failures":[]}
+{"id":"r028","label":"no","failures":[]}
+{"id":"r029","label":"partly","failures":[],"note":"no handle"}
+{"id":"r030","label":"yes","failures":[]}
+{"id":"r031","label":"yes","failures":[]}
+{"id":"r032","label":"no","failures":[]}
+{"id":"r033","label":"yes","failures":[]}
+{"id":"r034","label":"yes","failures":[]}
+{"id":"r035","label":"yes","failures":[]}
+{"id":"r036","label":"yes","failures":[]}
+{"id":"r037","label":"yes","failures":[],"note":"maybe needs a control pannel but not mentioned int the text"}
+{"id":"r038","label":"yes","failures":[]}
+{"id":"r039","label":"partly","failures":[],"note":"no glass door"}
+{"id":"r040","label":"yes","failures":[]}
+{"id":"r041","label":"yes","failures":[]}
+{"id":"r042","label":"no","failures":[],"note":"odd item, don't even know whazt that was"}
+{"id":"r043","label":"yes","failures":[]}
+{"id":"r044","label":"yes","failures":[]}
+{"id":"r045","label":"no","failures":[],"note":"not forming an l"}
+{"id":"r046","label":"no","failures":[],"note":"two boxes and no lid"}
+{"id":"r047","label":"partly","failures":[],"note":"see this shows that the system has no way to rotate or slant things, it just did a lot of asending horizontal bars., I think we need to give it the capacity to rotate, subtract, etc\n"}
+{"id":"r048","label":"yes","failures":[]}
+{"id":"r049","label":"yes","failures":[]}
+{"id":"r050","label":"no","failures":["structure"],"note":"looks like glass"}
+{"id":"r051","label":"no","failures":[],"note":"glass and no wooden slats"}
+{"id":"r052","label":"yes","failures":[]}
+{"id":"r053","label":"partly","failures":[],"note":"no pitched room"}
+{"id":"r054","label":"yes","failures":[]}
+{"id":"r055","label":"partly","failures":[],"note":"no where to insert trash, but got three right"}
+{"id":"r056","label":"yes","failures":[]}
+{"id":"r057","label":"yes","failures":[]}
+{"id":"r058","label":"no","failures":[],"note":"confusing prompt"}
+{"id":"r059","label":"yes","failures":[]}
+{"id":"r060","label":"yes","failures":[]}
+{"id":"r061","label":"yes","failures":[]}
+{"id":"r062","label":"yes","failures":[]}
+{"id":"r063","label":"yes","failures":[]}
+{"id":"r064","label":"yes","failures":[]}
+{"id":"r065","label":"yes","failures":[]}
+{"id":"r066","label":"partly","failures":[],"note":"no slats"}
+{"id":"r067","label":"partly","failures":[]}
+{"id":"r068","label":"yes","failures":[],"note":"super good!"}
+{"id":"r069","label":"yes","failures":[]}
+{"id":"r070","label":"partly","failures":["structure"],"note":"wrong orientation and maybe a bit too deep of a cabinet"}
+{"id":"r071","label":"yes","failures":[]}
+{"id":"r072","label":"yes","failures":[]}
+{"id":"r073","label":"yes","failures":[]}
+{"id":"r074","label":"yes","failures":[]}
+{"id":"r075","label":"yes","failures":[]}
+{"id":"r076","label":"yes","failures":[]}
+{"id":"r077","label":"yes","failures":[]}
+{"id":"r078","label":"yes","failures":[]}
+{"id":"r079","label":"yes","failures":[]}
+{"id":"r080","label":"yes","failures":[]}
+{"id":"r081","label":"yes","failures":[]}
+{"id":"r082","label":"no","failures":["buried"],"note":"Glass is embedded in the steel"}
+{"id":"r083","label":"yes","failures":[]}
+{"id":"r084","label":"yes","failures":[]}
+{"id":"r085","label":"no","failures":[]}
+{"id":"r086","label":"partly","failures":[]}
+{"id":"r087","label":"no","failures":[]}
+{"id":"r088","label":"yes","failures":[]}
+{"id":"r089","label":"yes","failures":[]}
+{"id":"r090","label":"no","failures":[]}
+{"id":"r091","label":"yes","failures":[]}
+{"id":"r092","label":"partly","failures":[],"note":"blocky slide"}
+{"id":"r093","label":"yes","failures":[]}
+{"id":"r094","label":"partly","failures":[]}
+{"id":"r095","label":"yes","failures":[]}
+{"id":"r096","label":"partly","failures":[]}
+{"id":"r097","label":"yes","failures":[]}
+{"id":"r098","label":"yes","failures":[]}
+{"id":"r099","label":"yes","failures":[]}
+{"id":"r100","label":"no","failures":[]}
+{"id":"r101","label":"yes","failures":[]}
+{"id":"r102","label":"yes","failures":[]}
+{"id":"r103","label":"yes","failures":[]}
+{"id":"r104","label":"yes","failures":[]}
+{"id":"r105","label":"no","failures":[]}
+{"id":"r106","label":"partly","failures":[]}
+{"id":"r107","label":"partly","failures":[]}
+{"id":"r108","label":"yes","failures":[]}
+{"id":"r109","label":"partly","failures":[],"note":"glass only covers part"}
+{"id":"r110","label":"yes","failures":[]}
+{"id":"r111","label":"yes","failures":[]}
+{"id":"r112","label":"yes","failures":[]}
+{"id":"r113","label":"yes","failures":[]}
+{"id":"r114","label":"no","failures":[]}
+{"id":"r115","label":"yes","failures":[]}
+{"id":"r116","label":"yes","failures":[]}
+{"id":"r117","label":"yes","failures":[]}
+{"id":"r118","label":"yes","failures":[]}
+{"id":"r119","label":"partly","failures":[]}
+{"id":"r120","label":"yes","failures":[]}
+{"id":"r121","label":"yes","failures":[]}
+{"id":"r122","label":"yes","failures":[]}
+{"id":"r123","label":"yes","failures":[]}
+{"id":"r124","label":"partly","failures":[]}
+{"id":"r125","label":"yes","failures":[]}
+{"id":"r126","label":"yes","failures":[],"note":"no rotation"}
+{"id":"r127","label":"yes","failures":[]}
+{"id":"r128","label":"yes","failures":[]}
+{"id":"r129","label":"yes","failures":[]}
+{"id":"r130","label":"yes","failures":[]}
+{"id":"r131","label":"partly","failures":[],"note":"Drawers are covered by 3 covers"}
+{"id":"r132","label":"partly","failures":[],"note":"no legs"}
+{"id":"r133","label":"yes","failures":[]}
+{"id":"r134","label":"no","failures":[]}
+{"id":"r135","label":"yes","failures":[]}
+{"id":"r136","label":"partly","failures":[],"note":"rail didn't fully extend"}
+{"id":"r137","label":"no","failures":[]}
+{"id":"r138","label":"yes","failures":[]}
+{"id":"r139","label":"yes","failures":[]}
+{"id":"r140","label":"partly","failures":[]}
+{"id":"r141","label":"yes","failures":[]}
+{"id":"r142","label":"yes","failures":[]}
+{"id":"r143","label":"yes","failures":[]}
+{"id":"r144","label":"yes","failures":[]}
+{"id":"r145","label":"no","failures":[]}
+{"id":"r146","label":"yes","failures":[]}
+{"id":"r147","label":"yes","failures":[]}
+{"id":"r148","label":"partly","failures":[],"note":"Appears the slots are covered by a lid"}
+{"id":"r149","label":"yes","failures":[]}
+{"id":"r150","label":"yes","failures":[]}
+{"id":"r151","label":"yes","failures":[]}
+{"id":"r152","label":"yes","failures":[]}
+{"id":"r153","label":"partly","failures":[],"note":"looks like it was aiming to subtract out the seat"}
+{"id":"r154","label":"yes","failures":[]}
+{"id":"r155","label":"yes","failures":[]}
+{"id":"r156","label":"partly","failures":[],"note":"no hinges"}
+{"id":"r157","label":"yes","failures":[]}
+{"id":"r158","label":"yes","failures":[]}
+{"id":"r159","label":"yes","failures":[]}
+{"id":"r160","label":"yes","failures":[]}
+{"id":"r161","label":"yes","failures":[]}
+{"id":"r162","label":"no","failures":[],"note":"right material but shape is way off"}
+{"id":"r163","label":"no","failures":[]}
+{"id":"r164","label":"yes","failures":[]}
+{"id":"r165","label":"yes","failures":[]}
+{"id":"r166","label":"partly","failures":[],"note":"slats aren't connected to the table and they are quite long and thin for what I think the goal was."}
+{"id":"r167","label":"yes","failures":[]}
+{"id":"r168","label":"no","failures":[]}
+{"id":"r169","label":"partly","failures":[],"note":"look more like blocks than boxes, no opening"}
+{"id":"r170","label":"yes","failures":[]}
+{"id":"r171","label":"partly","failures":["floating"],"note":"no slats and weird floating piece"}
+{"id":"r172","label":"partly","failures":[],"note":"no drawer"}
+{"id":"r173","label":"no","failures":[]}
+{"id":"r174","label":"no","failures":[]}
+{"id":"r175","label":"yes","failures":[]}
+{"id":"r176","label":"yes","failures":[]}
+{"id":"r177","label":"partly","failures":[],"note":"likely each piece should be cylindrical but choose square, other than that incredibly close in shape!"}
+{"id":"r178","label":"yes","failures":[]}
+{"id":"r179","label":"yes","failures":[]}
+{"id":"r180","label":"partly","failures":[],"note":"some missing components but form is close"}
+{"id":"r181","label":"yes","failures":[]}
+{"id":"r182","label":"yes","failures":[]}
+{"id":"r183","label":"no","failures":[]}
+{"id":"r184","label":"partly","failures":["structure"],"note":"seat appears replaced with a big block of wood instead"}
+{"id":"r185","label":"partly","failures":[],"note":"slide isn't angled likely because it can't rotate objects or place them at angles."}
+{"id":"r186","label":"no","failures":["structure"],"note":"looks more like a dresser and a mirror had a bby than a dressing mirror, looks more like storage"}
+{"id":"r187","label":"yes","failures":[]}
+{"id":"r188","label":"yes","failures":[]}
+{"id":"r189","label":"partly","failures":[],"note":"no window opening, probably because of no capacity to subtract."}
+{"id":"r190","label":"yes","failures":[]}
+{"id":"r191","label":"partly","failures":[],"note":"used sections of slightly lowered wood planks to mimick tilting, showcases how the system cannot rotate but really needs it."}
+{"id":"r192","label":"yes","failures":[]}
+{"id":"r193","label":"yes","failures":[]}
+{"id":"r194","label":"yes","failures":[]}
+{"id":"r195","label":"yes","failures":[]}
+{"id":"r196","label":"no","failures":[]}
+{"id":"r197","label":"yes","failures":[]}
+{"id":"r198","label":"yes","failures":[]}
+{"id":"r199","label":"yes","failures":[]}
+{"id":"r200","label":"partly","failures":[],"note":"back bar not attached to the rest of the frame, but right overall form."}
+{"id":"r201","label":"yes","failures":[],"note":"not a typical shape because of lack of rotation but right idea overall"}
+{"id":"r202","label":"partly","failures":[],"note":"looks more like a goal or gate."}
+{"id":"r203","label":"yes","failures":[]}
+{"id":"r204","label":"yes","failures":[]}
+{"id":"r205","label":"yes","failures":[]}
+{"id":"r206","label":"partly","failures":[],"note":"armrests are very low"}
+{"id":"r207","label":"partly","failures":[],"note":"roof is weird becasue of lack of triangles and rotation"}
+{"id":"r208","label":"yes","failures":[]}
+{"id":"r209","label":"partly","failures":[],"note":"no drawer, potentially placed in the wrong spot"}
+{"id":"r210","label":"yes","failures":[]}
+{"id":"r211","label":"yes","failures":[]}
+{"id":"r212","label":"partly","failures":[],"note":"slide is more like stairs because of the aformentioned issue with rotation, overall great form"}
+{"id":"r213","label":"yes","failures":[]}
+{"id":"r214","label":"yes","failures":[]}
+{"id":"r215","label":"yes","failures":[]}
+{"id":"r216","label":"yes","failures":[]}
+{"id":"r217","label":"yes","failures":[]}
+{"id":"r218","label":"yes","failures":[]}
+{"id":"r219","label":"yes","failures":[]}
+{"id":"r220","label":"yes","failures":[]}
+{"id":"r221","label":"partly","failures":[],"note":"not half a meter apart"}
+{"id":"r222","label":"yes","failures":[]}
+{"id":"r223","label":"yes","failures":[]}
+{"id":"r224","label":"yes","failures":[]}
+{"id":"r225","label":"yes","failures":[]}
+{"id":"r226","label":"yes","failures":[]}
+{"id":"r227","label":"no","failures":[]}
+{"id":"r228","label":"yes","failures":[]}
+{"id":"r229","label":"partly","failures":[],"note":"fairly certain that it doesn't have the capacity to do tapered legs, good table though"}
+{"id":"r230","label":"yes","failures":[]}
+{"id":"r231","label":"yes","failures":[]}
+{"id":"r232","label":"yes","failures":[]}
+{"id":"r233","label":"yes","failures":[]}
+{"id":"r234","label":"yes","failures":[],"note":"very small legs"}
+{"id":"r235","label":"no","failures":[]}
+{"id":"r236","label":"yes","failures":[]}
+{"id":"r237","label":"yes","failures":[]}
+{"id":"r238","label":"partly","failures":[],"note":"little disjoined, the circular part is seperate from the rest of the glass, and weird indent in the bottom of the display case."}
+{"id":"r239","label":"yes","failures":[]}
+{"id":"r240","label":"yes","failures":[]}
+{"id":"r241","label":"no","failures":[]}
+{"id":"r242","label":"no","failures":[]}
+{"id":"r243","label":"partly","failures":[],"note":"no cooling fins."}
+{"id":"r244","label":"partly","failures":["missing_part"],"note":"missing 2 legs"}
+{"id":"r245","label":"yes","failures":[]}
+{"id":"r246","label":"yes","failures":[]}
+{"id":"r247","label":"yes","failures":[]}
+{"id":"r248","label":"yes","failures":[]}
+{"id":"r249","label":"yes","failures":[]}
+{"id":"r250","label":"yes","failures":[]}
+{"id":"r251","label":"partly","failures":[]}
+{"id":"r252","label":"yes","failures":[]}
+{"id":"r253","label":"yes","failures":[]}
+{"id":"r254","label":"yes","failures":[]}
+{"id":"r255","label":"yes","failures":[]}
+{"id":"r256","label":"no","failures":[]}
+{"id":"r257","label":"yes","failures":[]}
+{"id":"r258","label":"yes","failures":[]}
+{"id":"r259","label":"yes","failures":[]}
+{"id":"r260","label":"no","failures":[]}
+{"id":"r261","label":"no","failures":[],"note":"no steel"}
+{"id":"r262","label":"partly","failures":[],"note":"missing the top of the bandsaw"}
+{"id":"r263","label":"yes","failures":[]}
+{"id":"r264","label":"yes","failures":[]}
+{"id":"r265","label":"yes","failures":[]}
+{"id":"r266","label":"yes","failures":[]}
+{"id":"r267","label":"yes","failures":[]}
+{"id":"r268","label":"yes","failures":[]}
+{"id":"r269","label":"yes","failures":[]}
+{"id":"r270","label":"yes","failures":[]}
+{"id":"r271","label":"yes","failures":[]}
+{"id":"r272","label":"no","failures":[]}
+{"id":"r273","label":"no","failures":[]}
+{"id":"r274","label":"no","failures":[]}
+{"id":"r275","label":"partly","failures":[],"note":"right shape"}
+{"id":"r276","label":"yes","failures":[]}
+{"id":"r277","label":"no","failures":[],"note":"just looks like a wood rectangle"}
+{"id":"r278","label":"partly","failures":[],"note":"no horn, can it even make the shape of a horn, haven't seen a single triangle/cone"}
+{"id":"r279","label":"partly","failures":[],"note":"glass top window instead of front. Looks more like a display case"}
+{"id":"r280","label":"partly","failures":[],"note":"extra block on top of the wall"}
+{"id":"r281","label":"yes","failures":[]}
+{"id":"r282","label":"yes","failures":[]}
+{"id":"r283","label":"partly","failures":[],"note":"no slide"}
+{"id":"r284","label":"yes","failures":[]}
+{"id":"r285","label":"yes","failures":[]}
+{"id":"r286","label":"no","failures":[]}
+{"id":"r287","label":"yes","failures":[]}
+{"id":"r288","label":"yes","failures":[]}
+{"id":"r289","label":"partly","failures":[],"note":"blocky but gives the appearance of curved"}
+{"id":"r290","label":"yes","failures":[]}
+{"id":"r291","label":"yes","failures":[]}
+{"id":"r292","label":"no","failures":[],"note":"no doorway"}
+{"id":"r293","label":"no","failures":[],"note":"looks like step"}
+{"id":"r294","label":"yes","failures":[]}
+{"id":"r295","label":"partly","failures":[]}
+{"id":"r296","label":"yes","failures":[]}
+{"id":"r297","label":"yes","failures":[]}
+{"id":"r298","label":"yes","failures":[]}
+{"id":"r299","label":"yes","failures":[],"note":"blocky but gives the appearnc of curves"}
+{"id":"r300","label":"yes","failures":[]}
+{"id":"r301","label":"yes","failures":[]}
+{"id":"r302","label":"partly","failures":[],"note":"open"}
+{"id":"r303","label":"partly","failures":[],"note":"no opening for the ball to go in"}
+{"id":"r304","label":"yes","failures":[]}
+{"id":"r305","label":"yes","failures":[]}
+{"id":"r306","label":"yes","failures":[]}
+{"id":"r307","label":"yes","failures":[]}
+{"id":"r308","label":"no","failures":[]}
+{"id":"r309","label":"yes","failures":[]}
+{"id":"r310","label":"no","failures":[]}
+{"id":"r311","label":"yes","failures":[]}
+{"id":"r312","label":"partly","failures":[],"note":"no ladder or way to climb to the top"}
+{"id":"r313","label":"yes","failures":[]}
+{"id":"r314","label":"partly","failures":[],"note":"looks like a rectangular mirror"}
+{"id":"r315","label":"yes","failures":[]}
+{"id":"r316","label":"partly","failures":[],"note":"missing back"}
+{"id":"r317","label":"partly","failures":[],"note":"missing 1/2 pieces"}
+{"id":"r318","label":"yes","failures":[]}
+{"id":"r319","label":"yes","failures":[]}
+{"id":"r320","label":"yes","failures":[]}
+{"id":"r321","label":"partly","failures":[]}
+{"id":"r322","label":"yes","failures":[]}
+{"id":"r323","label":"no","failures":[]}
+{"id":"r324","label":"yes","failures":[]}
+{"id":"r325","label":"yes","failures":[]}
+{"id":"r326","label":"no","failures":[],"note":"looks like a box"}
+{"id":"r327","label":"yes","failures":[]}
+{"id":"r328","label":"yes","failures":[]}
+{"id":"r329","label":"yes","failures":[]}
+{"id":"r330","label":"partly","failures":[],"note":"missing fins but overall good shape"}
+{"id":"r331","label":"yes","failures":[]}
+{"id":"r332","label":"yes","failures":[]}
+{"id":"r333","label":"yes","failures":[]}
+{"id":"r334","label":"no","failures":[]}
+{"id":"r335","label":"partly","failures":[]}
+{"id":"r336","label":"yes","failures":[]}
+{"id":"r337","label":"yes","failures":[]}
+{"id":"r338","label":"no","failures":[]}
+{"id":"r339","label":"partly","failures":[],"note":"missing glass"}
+{"id":"r340","label":"yes","failures":[]}
+{"id":"r341","label":"yes","failures":[]}
+{"id":"r342","label":"no","failures":[],"note":"everything is weirdly thin and not gating"}
+{"id":"r343","label":"partly","failures":[],"note":"the pedastal is bigger than the stand, otherwise great"}
+{"id":"r344","label":"partly","failures":["structure"],"note":"mirror is horizontal instead of verticle as I'd think the prompt was anticipating, otherwise good"}
+{"id":"r345","label":"partly","failures":["shape_choice"],"note":"did pillars instead of pallets"}
+{"id":"r346","label":"yes","failures":[]}
+{"id":"r347","label":"partly","failures":[],"note":"it's more like a gate than a fence but got the materials right"}
+{"id":"r348","label":"yes","failures":[]}
+{"id":"r349","label":"yes","failures":[]}
+{"id":"r350","label":"yes","failures":[]}
+{"id":"r351","label":"yes","failures":[]}
+{"id":"r352","label":"partly","failures":[],"note":"no controls but good form overall. Also no top"}
+{"id":"r353","label":"partly","failures":[],"note":"bit of a gap between the try wall and the top but overall pretty good form"}
+{"id":"r354","label":"no","failures":[],"note":"no triangular roof or windows doors likely because of the absense of the functions to do so maybe?"}
+{"id":"r355","label":"partly","failures":[],"note":"the pedastools are a bit short and only covering the right half of the glass is a bit odd but overall good form"}
+{"id":"r356","label":"partly","failures":[],"note":"off extrusion"}
+{"id":"r357","label":"yes","failures":[]}
+{"id":"r358","label":"partly","failures":[],"note":"couldn't form a roof because of lack of triangles and polygons and whatnot . Good organization with like empty rooms."}
+{"id":"r359","label":"yes","failures":[]}
+{"id":"r360","label":"partly","failures":[],"note":"would be better if it was at a angle instead of forming a u for more natural coverage."}
+{"id":"r361","label":"partly","failures":["floating"],"note":"detached between pieces"}
+{"id":"r362","label":"yes","failures":[]}
+{"id":"r363","label":"partly","failures":["buried"],"note":"glass screen is burried"}
+{"id":"r364","label":"yes","failures":[]}
+{"id":"r365","label":"partly","failures":["shape_choice"],"note":"really good honestly. The only one thing I wish it did would do a verticle circle instead of square for the saw itself but maybe it's not capable of that right now?"}
+{"id":"r366","label":"yes","failures":[]}
+{"id":"r367","label":"partly","failures":[],"note":"steel back part covering the main sliding glass but overall good form, looks like no one could actually open or break the glass open"}
+{"id":"r368","label":"partly","failures":[],"note":"no slides I think\n"}
+{"id":"r369","label":"partly","failures":["buried"],"note":"there's maybe a little low and burried into another"}
+{"id":"r370","label":"partly","failures":[],"note":"the bar that connects the seat and desk is above the seat, the desk should be rotated relative to the seat. Also I think it's more just steel bars joining a seat and a wood tabletop instead of a full box with steel bars."}
+{"id":"r371","label":"yes","failures":[]}
+{"id":"r372","label":"yes","failures":[]}
+{"id":"r373","label":"yes","failures":[]}
+{"id":"r374","label":"yes","failures":[]}
+{"id":"r375","label":"partly","failures":[],"note":"open front"}
+{"id":"r376","label":"yes","failures":[]}
+{"id":"r377","label":"partly","failures":[],"note":"sideways but good form I think, no controller handles though"}
+{"id":"r378","label":"partly","failures":[],"note":"think the fins are just blocks"}
+{"id":"r379","label":"partly","failures":["buried"]}
+{"id":"r380","label":"yes","failures":[]}
+{"id":"r381","label":"yes","failures":[]}
+{"id":"r382","label":"partly","failures":[],"note":"not curved, is it even capable of curved objects? No shelves"}
+{"id":"r383","label":"yes","failures":[]}
+{"id":"r384","label":"yes","failures":[]}
+{"id":"r385","label":"partly","failures":[],"note":"no strut interconnecting the legs"}
+{"id":"r386","label":"partly","failures":[]}
+{"id":"r387","label":"yes","failures":[]}
+{"id":"r388","label":"yes","failures":[]}
+{"id":"r389","label":"yes","failures":[]}
+{"id":"r390","label":"partly","failures":[],"note":"only two treads"}
+{"id":"r391","label":"partly","failures":[],"note":"close"}
+{"id":"r392","label":"yes","failures":[],"note":"best clock it's generated"}
+{"id":"r393","label":"yes","failures":[],"note":"no base but overall good"}
+{"id":"r394","label":"yes","failures":[]}
+{"id":"r395","label":"yes","failures":[]}
+{"id":"r396","label":"partly","failures":["buried"]}
+{"id":"r397","label":"partly","failures":[],"note":"barral is closed but overall good"}
+{"id":"r398","label":"yes","failures":[]}
+{"id":"r399","label":"partly","failures":[],"note":"not an open square sandbox"}
+{"id":"r400","label":"yes","failures":[]}
+{"id":"r401","label":"partly","failures":[],"note":"not open but good shape"}
+{"id":"r402","label":"no","failures":[]}
+{"id":"r403","label":"yes","failures":[]}
+{"id":"r404","label":"partly","failures":["buried"]}
+{"id":"r405","label":"yes","failures":[]}
+{"id":"r406","label":"partly","failures":[],"note":"no horn"}
+{"id":"r407","label":"no","failures":[]}
+{"id":"r408","label":"partly","failures":[],"note":"no lid"}
+{"id":"r409","label":"no","failures":[]}
+{"id":"r410","label":"yes","failures":[]}
+{"id":"r411","label":"partly","failures":["missing_part"],"note":"no legs"}
+{"id":"r412","label":"yes","failures":[]}
+{"id":"r413","label":"yes","failures":[]}
+{"id":"r414","label":"yes","failures":[]}
+{"id":"r415","label":"yes","failures":[]}
+{"id":"r416","label":"yes","failures":[],"note":"really solid shape"}
+{"id":"r417","label":"partly","failures":[],"note":"square but overall good shape, no keys also"}
+{"id":"r418","label":"no","failures":[]}
+{"id":"r419","label":"yes","failures":[]}
+{"id":"r420","label":"yes","failures":[]}
+{"id":"r421","label":"yes","failures":[],"note":"no wheels but good shape"}
+{"id":"r422","label":"yes","failures":[]}
+{"id":"r423","label":"yes","failures":[]}
+{"id":"r424","label":"no","failures":[],"note":"no saw, just wood poll"}
+{"id":"r425","label":"yes","failures":[]}
+{"id":"r426","label":"yes","failures":[]}
+{"id":"r427","label":"yes","failures":[]}
+{"id":"r428","label":"yes","failures":[]}
+{"id":"r429","label":"no","failures":[]}
+{"id":"r430","label":"partly","failures":[],"note":"overlaps complete, looks like a square"}
+{"id":"r431","label":"yes","failures":[]}
+{"id":"r432","label":"yes","failures":[]}
+{"id":"r433","label":"yes","failures":[]}
+{"id":"r434","label":"yes","failures":[]}
+{"id":"r435","label":"yes","failures":[]}
+{"id":"r436","label":"yes","failures":[]}
+{"id":"r437","label":"yes","failures":[]}
+{"id":"r438","label":"no","failures":[],"note":"no bench grinder"}
+{"id":"r439","label":"yes","failures":[]}
+{"id":"r440","label":"yes","failures":[]}
+{"id":"r441","label":"partly","failures":[],"note":"no open cubbies, just an open top"}
+{"id":"r442","label":"no","failures":[],"note":"weird steel base"}
+{"id":"r443","label":"no","failures":[],"note":"more like wood box, and weird anvil shape"}
+{"id":"r444","label":"no","failures":["floating"],"note":"glass on top instead of along a arcade box"}
+{"id":"r445","label":"no","failures":[],"note":"nothing to climb"}
+{"id":"r446","label":"yes","failures":[]}
+{"id":"r447","label":"no","failures":["shape_choice"],"note":"not L shaped"}
+{"id":"r448","label":"yes","failures":[]}
+{"id":"r449","label":"no","failures":["shape_choice"],"note":"weird shape"}
+{"id":"r450","label":"partly","failures":[],"note":"very close, not quite half a meter apart, maybe half a meter apart when measured from it's centroid"}
+{"id":"r451","label":"no","failures":[]}
+{"id":"r452","label":"partly","failures":["structure"],"note":"works, although weird base"}
+{"id":"r453","label":"yes","failures":[]}
+{"id":"r454","label":"yes","failures":[]}
+{"id":"r455","label":"no","failures":[],"note":"odd anvil shape, just a rectangle"}
+{"id":"r456","label":"no","failures":[]}
+{"id":"r457","label":"no","failures":[]}
+{"id":"r458","label":"yes","failures":[]}
+{"id":"r459","label":"partly","failures":[],"note":"seats don't really look like seats"}
+{"id":"r460","label":"yes","failures":[]}
+{"id":"r461","label":"yes","failures":[]}
+{"id":"r462","label":"yes","failures":[]}
+{"id":"r463","label":"yes","failures":[]}
+{"id":"r464","label":"no","failures":[]}
+{"id":"r465","label":"yes","failures":[]}
+{"id":"r466","label":"no","failures":["floating","shape_choice"]}
+{"id":"r467","label":"partly","failures":[],"note":"has three treads wtih two of the treads being the same size"}
+{"id":"r468","label":"yes","failures":[]}
+{"id":"r469","label":"partly","failures":[],"note":"used one of the pallets as a roof oddly"}
+{"id":"r470","label":"yes","failures":[]}
+{"id":"r471","label":"partly","failures":[],"note":"all three steps are the same size so looks more like a rectangle block"}
+{"id":"r472","label":"partly","failures":[],"note":"thin and tall, also not angled so looks strange"}
+{"id":"r473","label":"yes","failures":[]}
+{"id":"r474","label":"no","failures":["floating"],"note":"Looks more like a box on a table rather than an integrated gaming table"}
+{"id":"r475","label":"yes","failures":[],"note":"Wow actually looks pretty solid, just needs a circular glass around it to rotate around which I anticipate it can't do right now."}
+{"id":"r476","label":"partly","failures":["floating"],"note":"pipe for fumes is a bit detached"}
+{"id":"r477","label":"no","failures":[]}
+{"id":"r478","label":"yes","failures":[]}
+{"id":"r479","label":"partly","failures":[],"note":"no steel spring plate"}
+{"id":"r480","label":"no","failures":[],"note":"weird slatting that makes it like a honeycomb box"}
+{"id":"r481","label":"yes","failures":[]}
+{"id":"r482","label":"partly","failures":["floating"],"note":"fins above the transformer and don't have slat's, just long rectangles"}
+{"id":"r483","label":"partly","failures":[],"note":"backrest isn't curved, but certain it's not capable of this at this point"}
+{"id":"r484","label":"no","failures":[]}
+{"id":"r485","label":"partly","failures":[],"note":"not refectored"}
+{"id":"r486","label":"yes","failures":[]}
+{"id":"r487","label":"no","failures":[]}
+{"id":"r488","label":"yes","failures":[]}
+{"id":"r489","label":"yes","failures":[],"note":"glass is a bit small but correct shape"}
+{"id":"r490","label":"yes","failures":[]}
+{"id":"r491","label":"partly","failures":[],"note":"not 1 meter apart"}
+{"id":"r492","label":"yes","failures":[]}
+{"id":"r493","label":"yes","failures":[]}
+{"id":"r494","label":"yes","failures":[]}
+{"id":"r495","label":"yes","failures":[]}
+{"id":"r496","label":"partly","failures":[],"note":"glass is covered by steel and no store for logs."}
+{"id":"r497","label":"no","failures":[]}
+{"id":"r498","label":"yes","failures":[]}
+{"id":"r499","label":"yes","failures":[]}
+{"id":"r500","label":"yes","failures":[]}
+{"id":"r501","label":"partly","failures":[],"note":"no fishmonger's display case"}
+{"id":"r502","label":"no","failures":[]}
+{"id":"r503","label":"yes","failures":[],"note":"really good"}
+{"id":"r504","label":"yes","failures":[]}
+{"id":"r505","label":"partly","failures":[],"note":"glass viewing panel is on top instead of int he front"}
+{"id":"r506","label":"yes","failures":[]}
+{"id":"r507","label":"no","failures":[],"note":"more like open side. No roof also"}
+{"id":"r508","label":"partly","failures":[],"note":"looks more like a transformer"}
+{"id":"r509","label":"yes","failures":[]}
+{"id":"r510","label":"no","failures":[]}
+{"id":"r511","label":"no","failures":[],"note":"weird streel frame, and odd proportions, not really capable for someone to stand on"}
+{"id":"r512","label":"no","failures":[],"note":"looks more like a door in a hallway"}
+{"id":"r513","label":"partly","failures":[],"note":"square roof"}
+{"id":"r514","label":"yes","failures":[]}
+{"id":"r515","label":"yes","failures":[]}
+{"id":"r516","label":"partly","failures":[],"note":"odd potisioning"}
+{"id":"r517","label":"yes","failures":[]}
+{"id":"r518","label":"yes","failures":[]}
+{"id":"r519","label":"partly","failures":[],"note":"covered"}
+{"id":"r520","label":"partly","failures":[],"note":"odd roof"}
+{"id":"r521","label":"yes","failures":[]}
+{"id":"r522","label":"no","failures":[]}
+{"id":"r523","label":"yes","failures":[]}
+{"id":"r524","label":"no","failures":[],"note":"no saw, looks like a square instead"}
+{"id":"r525","label":"partly","failures":[],"note":"kick plate on wrong side"}
+{"id":"r526","label":"no","failures":[],"note":"looks more like a counter"}
+{"id":"r527","label":"no","failures":[]}
+{"id":"r528","label":"yes","failures":[]}
+{"id":"r529","label":"no","failures":[]}
+{"id":"r530","label":"partly","failures":["shape_choice"],"note":"weird proportions, no drill"}
+{"id":"r531","label":"no","failures":[]}
+{"id":"r532","label":"yes","failures":[]}
+{"id":"r533","label":"yes","failures":[]}
+{"id":"r534","label":"yes","failures":[]}
+{"id":"r535","label":"yes","failures":[]}
+{"id":"r536","label":"partly","failures":[],"note":"slots aren't removed"}
+{"id":"r537","label":"no","failures":[]}
+{"id":"r538","label":"no","failures":[]}
+{"id":"r539","label":"no","failures":[]}
+{"id":"r540","label":"partly","failures":[],"note":"thick legs, and not refectored"}
+{"id":"r541","label":"yes","failures":[]}
+{"id":"r542","label":"no","failures":[]}
+{"id":"r543","label":"yes","failures":[]}
+{"id":"r544","label":"no","failures":[],"note":"no steel or doorway"}
+{"id":"r545","label":"no","failures":[]}
+{"id":"r546","label":"partly","failures":[],"note":"seat is smaller than the legs"}
+{"id":"r547","label":"no","failures":[],"note":"not L shaped, no steel studs, steel wall instead"}
+{"id":"r548","label":"partly","failures":[],"note":"looks more like a fireplace instegrated into the wall."}
+{"id":"r549","label":"partly","failures":[],"note":"no handle"}
+{"id":"r550","label":"partly","failures":[],"note":"no handle for pushing or wheels"}
+{"id":"r551","label":"no","failures":[]}
+{"id":"r552","label":"no","failures":[],"note":"looks like 2 ladders"}
+{"id":"r553","label":"partly","failures":[],"note":"not curved"}
+{"id":"r554","label":"yes","failures":[]}
+{"id":"r555","label":"partly","failures":[],"note":"looks like the opposite of tapering"}
+{"id":"r556","label":"yes","failures":[]}
+{"id":"r557","label":"yes","failures":[]}
+{"id":"r558","label":"yes","failures":[]}
+{"id":"r559","label":"yes","failures":[]}
+{"id":"r560","label":"yes","failures":[]}
+{"id":"r561","label":"yes","failures":[]}
+{"id":"r562","label":"yes","failures":[]}
+{"id":"r563","label":"no","failures":[]}
+{"id":"r564","label":"yes","failures":[]}
+{"id":"r565","label":"partly","failures":[],"note":"looks like it's missing some legs"}
+{"id":"r566","label":"yes","failures":[]}
+{"id":"r567","label":"partly","failures":["floating"],"note":"looks slightly detached"}
+{"id":"r568","label":"yes","failures":[]}
+{"id":"r569","label":"no","failures":[],"note":"Looks more like a table"}
+{"id":"r570","label":"no","failures":[]}
+{"id":"r571","label":"partly","failures":["buried"],"note":"looks more like a box/cabinet"}
+{"id":"r572","label":"yes","failures":[]}
+{"id":"r573","label":"partly","failures":[],"note":"only two wings"}
+{"id":"r574","label":"yes","failures":[]}
+{"id":"r575","label":"yes","failures":[]}
+{"id":"r576","label":"partly","failures":[],"note":"door is on top instead of the side"}
+{"id":"r577","label":"no","failures":[]}
+{"id":"r578","label":"yes","failures":[]}
+{"id":"r579","label":"partly","failures":[],"note":"think the mirror should be verticle"}
+{"id":"r580","label":"no","failures":[],"note":"no opening"}
+{"id":"r581","label":"partly","failures":[],"note":"horizontal mirror"}
+{"id":"r582","label":"no","failures":[]}
+{"id":"r583","label":"yes","failures":[]}
+{"id":"r584","label":"partly","failures":[],"note":"glass on top instead of front"}
+{"id":"r585","label":"no","failures":[]}
+{"id":"r586","label":"no","failures":["floating"]}
+{"id":"r587","label":"no","failures":[],"note":"no square compartmenrtts, just a box really"}
+{"id":"r588","label":"no","failures":[],"note":"no open"}
+{"id":"r589","label":"partly","failures":[],"note":"kickplate I think on the wrong side"}
+{"id":"r590","label":"yes","failures":[]}
+{"id":"r591","label":"no","failures":[]}
+{"id":"r592","label":"partly","failures":[],"note":"the top doesn't touch the top cabinet, overall good though"}
+{"id":"r593","label":"partly","failures":[],"note":"horn weird"}
+{"id":"r594","label":"yes","failures":[]}
+{"id":"r595","label":"no","failures":[]}
+{"id":"r596","label":"yes","failures":[]}
+{"id":"r597","label":"yes","failures":[]}
+{"id":"r598","label":"partly","failures":[],"note":"no top to the display case"}
+{"id":"r599","label":"partly","failures":["structure"],"note":"legs imbalanced"}
+{"id":"r600","label":"partly","failures":[],"note":"small glass top compared tot he thickness of the concrete pedestal"}
+{"id":"r601","label":"no","failures":[]}
+{"id":"r602","label":"no","failures":[]}
+{"id":"r603","label":"yes","failures":[]}
+{"id":"r604","label":"no","failures":[]}
+{"id":"r605","label":"no","failures":[],"note":"not open"}
+{"id":"r606","label":"no","failures":[]}
+{"id":"r607","label":"yes","failures":[]}
+{"id":"r608","label":"yes","failures":[]}
+{"id":"r609","label":"partly","failures":[],"note":"not back tall side but overall pretty good"}
+{"id":"r610","label":"no","failures":[]}
+{"id":"r611","label":"no","failures":[]}
+{"id":"r612","label":"yes","failures":[]}
+{"id":"r613","label":"no","failures":[]}
+{"id":"r614","label":"yes","failures":[]}
+{"id":"r615","label":"yes","failures":[]}
+{"id":"r616","label":"partly","failures":[],"note":"steps in position of a ladder"}
+{"id":"r617","label":"no","failures":[]}
+{"id":"r618","label":"no","failures":[]}
+{"id":"r619","label":"yes","failures":[]}
+{"id":"r620","label":"partly","failures":[],"note":"dry wall isn't meeting the top wooden cap rail"}
+{"id":"r621","label":"no","failures":[]}
+{"id":"r622","label":"no","failures":[]}
+{"id":"r623","label":"no","failures":[]}
+{"id":"r624","label":"no","failures":[]}
+{"id":"r625","label":"partly","failures":["floating"],"note":"odd extra pillar of steel"}
+{"id":"r626","label":"yes","failures":[]}
+{"id":"r627","label":"yes","failures":[]}
+{"id":"r628","label":"no","failures":[]}
+{"id":"r629","label":"no","failures":[]}
+{"id":"r630","label":"yes","failures":[]}
+{"id":"r631","label":"partly","failures":[],"note":"no sloping sides"}
+{"id":"r632","label":"yes","failures":[]}
+{"id":"r633","label":"partly","failures":[],"note":"4 bays"}
+{"id":"r634","label":"yes","failures":[]}
+{"id":"r635","label":"yes","failures":[]}
+{"id":"r636","label":"no","failures":[],"note":"no wood, and no doors"}
+{"id":"r637","label":"no","failures":[]}
+{"id":"r638","label":"no","failures":[]}
+{"id":"r639","label":"no","failures":[]}
+{"id":"r640","label":"yes","failures":[]}
+{"id":"r641","label":"yes","failures":[]}
+{"id":"r642","label":"partly","failures":[],"note":"no pitched roof, four rooms is correct"}
+{"id":"r643","label":"yes","failures":[]}
+{"id":"r644","label":"yes","failures":[]}
+{"id":"r645","label":"no","failures":[]}
+{"id":"r646","label":"no","failures":[]}
+{"id":"r647","label":"partly","failures":["floating"],"note":"detached kickplate"}
+{"id":"r648","label":"yes","failures":[]}
+{"id":"r649","label":"yes","failures":[]}
+{"id":"r650","label":"partly","failures":[],"note":"looks like a hallway table"}
+{"id":"r651","label":"yes","failures":[]}
+{"id":"r652","label":"partly","failures":[],"note":"loom isn't qite right"}
+{"id":"r653","label":"no","failures":[],"note":"not steps, more like a block"}
+{"id":"r654","label":"yes","failures":[]}
+{"id":"r655","label":"partly","failures":[],"note":"glass panes covered by steel"}
+{"id":"r656","label":"partly","failures":[],"note":"detached fume pipe, and looks off"}
+{"id":"r657","label":"yes","failures":[]}
+{"id":"r658","label":"yes","failures":[]}
+{"id":"r659","label":"yes","failures":[]}
+{"id":"r660","label":"yes","failures":[]}
+{"id":"r661","label":"yes","failures":[]}
+{"id":"r662","label":"yes","failures":[]}
+{"id":"r663","label":"yes","failures":[]}
+{"id":"r664","label":"no","failures":[],"note":"detached legs, not tapered"}
+{"id":"r665","label":"partly","failures":[],"note":"base frame covered the entire front"}
+{"id":"r666","label":"yes","failures":[]}
+{"id":"r667","label":"yes","failures":[]}
+{"id":"r668","label":"no","failures":[]}
+{"id":"r669","label":"yes","failures":[]}
+{"id":"r670","label":"no","failures":[]}
+{"id":"r671","label":"no","failures":[]}
+{"id":"r672","label":"yes","failures":[]}
+{"id":"r673","label":"yes","failures":[]}
+{"id":"r674","label":"no","failures":[]}
+{"id":"r675","label":"yes","failures":[]}
+{"id":"r676","label":"yes","failures":[]}
+{"id":"r677","label":"no","failures":[]}
+{"id":"r678","label":"no","failures":[]}
+{"id":"r679","label":"no","failures":[],"note":"no toe board and really thick pillars holding 9it up, first level is very short"}
+{"id":"r680","label":"no","failures":[]}
+{"id":"r681","label":"yes","failures":[]}
+{"id":"r682","label":"no","failures":[],"note":"not steps, looks like a wall from stacked steps"}
+{"id":"r683","label":"yes","failures":[]}
+{"id":"r684","label":"yes","failures":[]}
+{"id":"r685","label":"no","failures":[],"note":"looks like a display case"}
+{"id":"r686","label":"yes","failures":[]}
+{"id":"r687","label":"yes","failures":[]}
+{"id":"r688","label":"yes","failures":[]}
+{"id":"r689","label":"yes","failures":[]}
+{"id":"r690","label":"yes","failures":[]}
+{"id":"r691","label":"yes","failures":[]}
+{"id":"r692","label":"partly","failures":[],"note":"no square slots"}
+{"id":"r693","label":"yes","failures":[]}
+{"id":"r694","label":"partly","failures":[],"note":"not refectored legs"}
+{"id":"r695","label":"partly","failures":[],"note":"no ladder"}
+{"id":"r696","label":"partly","failures":[],"note":"no base to the mirror, and the uprights extend very high in the air"}
+{"id":"r697","label":"yes","failures":[]}
+{"id":"r698","label":"yes","failures":[]}
+{"id":"r699","label":"yes","failures":[]}
+{"id":"r700","label":"yes","failures":[]}
+{"id":"r701","label":"yes","failures":[]}
+{"id":"r702","label":"yes","failures":[]}
+{"id":"r703","label":"no","failures":[]}
+{"id":"r704","label":"no","failures":[]}
+{"id":"r705","label":"yes","failures":[]}
+{"id":"r706","label":"no","failures":[]}
+{"id":"r707","label":"yes","failures":[]}
+{"id":"r708","label":"no","failures":[]}
+{"id":"r709","label":"partly","failures":[],"note":"not sure it's stackable, although think that would require rotations"}
+{"id":"r710","label":"yes","failures":[]}
+{"id":"r711","label":"yes","failures":[]}
+{"id":"r712","label":"partly","failures":[],"note":"barral is just a fence essentially allowing juice to flow out"}
+{"id":"r713","label":"partly","failures":[]}
+{"id":"r714","label":"yes","failures":[]}
+{"id":"r715","label":"no","failures":[]}
+{"id":"r716","label":"no","failures":[]}
+{"id":"r717","label":"no","failures":[]}
+{"id":"r718","label":"no","failures":[],"note":"no glass"}
+{"id":"r719","label":"no","failures":[]}
+{"id":"r720","label":"yes","failures":[]}
+{"id":"r721","label":"yes","failures":[]}
+{"id":"r722","label":"partly","failures":[],"note":"no fishmongers display"}
+{"id":"r723","label":"yes","failures":[]}
+{"id":"r724","label":"no","failures":[]}
+{"id":"r725","label":"partly","failures":[],"note":"no saw"}
+{"id":"r726","label":"no","failures":[]}
+{"id":"r727","label":"no","failures":[]}
+{"id":"r728","label":"yes","failures":[]}
+{"id":"r729","label":"partly","failures":["floating"],"note":"Drawer is detached"}
+{"id":"r730","label":"yes","failures":[]}
+{"id":"r731","label":"no","failures":[]}
+{"id":"r732","label":"no","failures":[]}
+{"id":"r733","label":"yes","failures":[]}
+{"id":"r734","label":"no","failures":[]}
+{"id":"r735","label":"partly","failures":[],"note":"slight gap in the door between the glass and concrete"}
+{"id":"r736","label":"partly","failures":[],"note":"gap between the drawer and the tabletop"}
+{"id":"r737","label":"no","failures":[]}
+{"id":"r738","label":"yes","failures":[]}
+{"id":"r739","label":"no","failures":[]}
+{"id":"r740","label":"yes","failures":[]}
+{"id":"r741","label":"yes","failures":[]}
+{"id":"r742","label":"no","failures":[]}
+{"id":"r743","label":"partly","failures":[],"note":"close, doesn't have the backside"}
+{"id":"r744","label":"yes","failures":[]}
+{"id":"r745","label":"partly","failures":[],"note":"mirror isn't verticle"}
+{"id":"r746","label":"yes","failures":[]}
+{"id":"r747","label":"yes","failures":[]}
+{"id":"r748","label":"partly","failures":[]}
+{"id":"r749","label":"yes","failures":[]}
+{"id":"r750","label":"partly","failures":[],"note":"no top of the display"}
+{"id":"r751","label":"no","failures":[]}
+{"id":"r752","label":"yes","failures":[]}
+{"id":"r753","label":"yes","failures":[]}
+{"id":"r754","label":"no","failures":[],"note":"no slope"}
+{"id":"r755","label":"yes","failures":[]}
+{"id":"r756","label":"no","failures":[]}
+{"id":"r757","label":"yes","failures":[]}
+{"id":"r758","label":"yes","failures":[]}
+{"id":"r759","label":"yes","failures":[]}
+{"id":"r760","label":"yes","failures":[]}
+{"id":"r761","label":"partly","failures":[],"note":"more like a table"}
+{"id":"r762","label":"no","failures":[]}
+{"id":"r763","label":"yes","failures":[]}
+{"id":"r764","label":"yes","failures":[]}
+{"id":"r765","label":"yes","failures":[]}
+{"id":"r766","label":"yes","failures":[]}
+{"id":"r767","label":"partly","failures":[],"note":"no horn, looks like a block"}
+{"id":"r768","label":"yes","failures":[]}
+{"id":"r769","label":"yes","failures":[]}
+{"id":"r770","label":"yes","failures":[]}
+{"id":"r771","label":"yes","failures":[]}
+{"id":"r772","label":"yes","failures":[]}
+{"id":"r773","label":"yes","failures":[]}
+{"id":"r774","label":"partly","failures":[],"note":"oddly oriented with the apothecary drawers into the ground and a wide opening into the base"}
+{"id":"r775","label":"yes","failures":[]}
+{"id":"r776","label":"yes","failures":[]}
+{"id":"r777","label":"partly","failures":[],"note":"oddly shaped, but technically accurate?"}
+{"id":"r778","label":"yes","failures":[]}
+{"id":"r779","label":"no","failures":[],"note":"more like a ladder"}
+{"id":"r780","label":"yes","failures":[]}
+{"id":"r781","label":"no","failures":[]}
+{"id":"r782","label":"no","failures":[]}
+{"id":"r783","label":"yes","failures":[]}
+{"id":"r784","label":"yes","failures":[]}
+{"id":"r785","label":"partly","failures":[],"note":"no slide"}
+{"id":"r786","label":"no","failures":[]}
+{"id":"r787","label":"no","failures":[],"note":"looks like a table"}
+{"id":"r788","label":"partly","failures":[],"note":"good shape, no glass"}
+{"id":"r789","label":"no","failures":[]}
+{"id":"r790","label":"partly","failures":[]}
+{"id":"r791","label":"yes","failures":[]}
+{"id":"r792","label":"yes","failures":[]}
+{"id":"r793","label":"no","failures":[]}
+{"id":"r794","label":"partly","failures":[],"note":"missing slants"}
+{"id":"r795","label":"yes","failures":[]}
+{"id":"r796","label":"no","failures":[]}
+{"id":"r797","label":"yes","failures":[]}
+{"id":"r798","label":"no","failures":[]}
+{"id":"r799","label":"partly","failures":[],"note":"on the ground, the wood is"}
+{"id":"r800","label":"no","failures":[]}
+{"id":"r801","label":"partly","failures":[],"note":"no fishmonger's display on top"}
+{"id":"r802","label":"no","failures":["structure"],"note":"looks like a chair"}
+{"id":"r803","label":"no","failures":[],"note":"more like 2 rooms, also no roof and weirdly long and thin"}
+{"id":"r804","label":"partly","failures":[]}
+{"id":"r805","label":"no","failures":[]}
+{"id":"r806","label":"yes","failures":[]}
+{"id":"r807","label":"no","failures":[]}
+{"id":"r808","label":"no","failures":[],"note":"no display"}
+{"id":"r809","label":"no","failures":[],"note":"no slide, or real places to climb"}
+{"id":"r810","label":"no","failures":[]}
+{"id":"r811","label":"no","failures":[]}
+{"id":"r812","label":"no","failures":[],"note":"looks like a mix between a table and a cabinet"}
+{"id":"r813","label":"no","failures":[]}
+{"id":"r814","label":"yes","failures":[]}
+{"id":"r815","label":"yes","failures":[]}
+{"id":"r816","label":"no","failures":[],"note":"the slates are like in the middle, it looks like a honeycomb"}
+{"id":"r817","label":"yes","failures":[]}
+{"id":"r818","label":"partly","failures":[],"note":"mirror verticle"}
+{"id":"r819","label":"yes","failures":[]}
+{"id":"r820","label":"no","failures":[],"note":"looks like an upside down table"}
+{"id":"r821","label":"partly","failures":[],"note":"no roof"}
+{"id":"r822","label":"yes","failures":[]}
+{"id":"r823","label":"yes","failures":[]}
+{"id":"r824","label":"partly","failures":[],"note":"add blending of the tabletop and legs, but good form"}
+{"id":"r825","label":"yes","failures":[]}
+{"id":"r826","label":"yes","failures":[]}
+{"id":"r827","label":"partly","failures":[],"note":"more like a parking  slab"}
+{"id":"r828","label":"partly","failures":[],"note":"missing somewhere to place things on"}
+{"id":"r829","label":"yes","failures":[]}
+{"id":"r830","label":"yes","failures":[]}
+{"id":"r831","label":"yes","failures":[]}
+{"id":"r832","label":"yes","failures":[]}
+{"id":"r833","label":"yes","failures":[]}
+{"id":"r834","label":"no","failures":[],"note":"looks like a stand"}
+{"id":"r835","label":"no","failures":[]}
+{"id":"r836","label":"no","failures":[]}
+{"id":"r837","label":"yes","failures":[]}
+{"id":"r838","label":"yes","failures":[]}
+{"id":"r839","label":"yes","failures":[]}
+{"id":"r840","label":"yes","failures":[]}
+{"id":"r841","label":"yes","failures":[]}
+{"id":"r842","label":"yes","failures":[]}
+{"id":"r843","label":"yes","failures":[]}
+{"id":"r844","label":"yes","failures":[]}
+{"id":"r845","label":"no","failures":[]}
+{"id":"r846","label":"no","failures":[]}
+{"id":"r847","label":"yes","failures":[]}
+{"id":"r848","label":"yes","failures":[]}
+{"id":"r849","label":"yes","failures":[]}
+{"id":"r850","label":"yes","failures":[]}
+{"id":"r851","label":"yes","failures":[]}
+{"id":"r852","label":"no","failures":[]}
+{"id":"r853","label":"yes","failures":[]}
+{"id":"r854","label":"partly","failures":[],"note":"no drawers"}
+{"id":"r855","label":"yes","failures":[]}
+{"id":"r856","label":"partly","failures":[],"note":"no gate"}
+{"id":"r857","label":"partly","failures":[]}
+{"id":"r858","label":"no","failures":[]}
+{"id":"r859","label":"yes","failures":[]}
+{"id":"r860","label":"no","failures":[],"note":"looks more like stairs"}
+{"id":"r861","label":"no","failures":[]}
+{"id":"r862","label":"yes","failures":[]}
+{"id":"r863","label":"yes","failures":[]}
+{"id":"r864","label":"yes","failures":[]}
+{"id":"r865","label":"partly","failures":[],"note":"L-shaped base"}
+{"id":"r866","label":"yes","failures":[]}
+{"id":"r867","label":"yes","failures":[]}
+{"id":"r868","label":"yes","failures":[]}
+{"id":"r869","label":"partly","failures":[],"note":"not sloped"}
+{"id":"r870","label":"yes","failures":[]}
+{"id":"r871","label":"yes","failures":[]}
+{"id":"r872","label":"partly","failures":[],"note":"weirdly has like a hallway infront of it"}
+{"id":"r873","label":"partly","failures":[]}
+{"id":"r874","label":"partly","failures":[],"note":"no window opening"}
+{"id":"r875","label":"no","failures":[]}
+{"id":"r876","label":"yes","failures":[]}
+{"id":"r877","label":"yes","failures":[]}
+{"id":"r878","label":"no","failures":[],"note":"looks like a block"}
+{"id":"r879","label":"yes","failures":[]}
+{"id":"r880","label":"yes","failures":[]}
+{"id":"r881","label":"yes","failures":[]}
+{"id":"r882","label":"partly","failures":[],"note":"weird extension"}
+{"id":"r883","label":"yes","failures":[]}
+{"id":"r884","label":"partly","failures":[],"note":"modesty panel doesn't go all the way up"}
+{"id":"r885","label":"partly","failures":["shape_choice"],"note":"slats are more like fins"}
+{"id":"r886","label":"partly","failures":[],"note":"missing top"}
+{"id":"r887","label":"no","failures":[]}
+{"id":"r888","label":"yes","failures":[]}
+{"id":"r889","label":"no","failures":[]}
+{"id":"r890","label":"partly","failures":[],"note":"tapered legs are reversed and blocky"}
+{"id":"r891","label":"no","failures":[]}
+{"id":"r892","label":"yes","failures":[]}
+{"id":"r893","label":"yes","failures":[]}
+{"id":"r894","label":"yes","failures":[]}
+{"id":"r895","label":"partly","failures":[],"note":"concrete covering the bck of the door"}
+{"id":"r896","label":"yes","failures":[]}
+{"id":"r897","label":"yes","failures":[]}
+{"id":"r898","label":"partly","failures":[],"note":"missing door and shelves"}
+{"id":"r899","label":"yes","failures":[]}
+{"id":"r900","label":"yes","failures":[]}
+{"id":"r901","label":"no","failures":[]}
+{"id":"r902","label":"yes","failures":[]}
+{"id":"r903","label":"no","failures":[]}
+{"id":"r904","label":"partly","failures":[],"note":"extra detached railing"}
+{"id":"r905","label":"no","failures":[]}
+{"id":"r906","label":"yes","failures":[]}
+{"id":"r907","label":"no","failures":[]}
+{"id":"r908","label":"no","failures":[],"note":"looks like a cabinet"}
+{"id":"r909","label":"no","failures":[]}
+{"id":"r910","label":"yes","failures":[]}
+{"id":"r911","label":"yes","failures":[]}
+{"id":"r912","label":"yes","failures":[]}
+{"id":"r913","label":"no","failures":[],"note":"looks like a ladder"}
+{"id":"r914","label":"yes","failures":[]}
+{"id":"r915","label":"yes","failures":[]}
+{"id":"r916","label":"no","failures":[]}
+{"id":"r917","label":"yes","failures":[]}
+{"id":"r918","label":"no","failures":[]}
+{"id":"r919","label":"yes","failures":[]}
+{"id":"r920","label":"no","failures":[]}
+{"id":"r921","label":"yes","failures":[]}
+{"id":"r922","label":"yes","failures":[]}
+{"id":"r923","label":"yes","failures":[]}
+{"id":"r924","label":"yes","failures":[]}
+{"id":"r925","label":"yes","failures":[]}
+{"id":"r926","label":"no","failures":[]}
+{"id":"r927","label":"yes","failures":[]}
+{"id":"r928","label":"yes","failures":[]}
+{"id":"r929","label":"yes","failures":[]}
+{"id":"r930","label":"no","failures":[]}
+{"id":"r931","label":"yes","failures":[]}
+{"id":"r932","label":"yes","failures":[]}
+{"id":"r933","label":"yes","failures":[]}
+{"id":"r934","label":"partly","failures":[],"note":"more like a cabinet"}
