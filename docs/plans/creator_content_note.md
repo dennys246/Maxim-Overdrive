@@ -40,21 +40,17 @@ draws no actors); the body standard (BS1–BS6, O91–O96).
 
 ### CC1. An asset is a physical spec plus decoration, and decoration is a player-side divergence with limits
 
-- **The physical spec** is everything the world reads, laws and NPCs alike: geometry and materials, from which a
-  law derives what it reads, such as insulation. Nothing a law or a receptor reads is a creator-declared label (A3,
-  BF4).
+- **The physical spec** is everything laws and NPCs read: geometry and materials, from which a law derives what it
+  reads, such as insulation; never a creator-declared label (A3, BF4).
 - **Appearance NPCs perceive is a physical read-out, never a vocabulary.** A colour class handed to SEM reads "red"
-  in a dark, smoky stall (BF1; lesson 24, `sem_stimuli.md` §7.4). Real perceived appearance needs optical properties
-  in the spec and a sight row; that crosses §8.2's split (Q2).
+  in a dark, smoky stall (BF1; lesson 24, `sem_stimuli.md` §7.4). Perceived appearance needs optical properties
+  in the spec and sight (§4); that crosses §8.2's split (Q2).
 - **Decoration** (mesh, texture, sound) is drawn by the client only. Players see what NPCs can't, so it is BS3's
-  divergence, named, not "kept" (CR-S4, BF2). Its limits, to be guarded where it is built:
-  - state cues draw after decoration, and decoration has no emissive channel (CR-B1, N3);
-  - on cells, a surface term inside the raymarch; on bodies and objects, a depth-composited pass like the fuel
-    pass (CR-S1);
-  - clipped per fragment to the physical surface within an engine constant in metres, with a coverage floor, so a
-    shrunk or invisible skin fails too (CR-S2);
-  - checked at import against the never-by-colour-alone and tier limits, with adversarial fixtures (CR-S3);
-  - picking reads physical state only (CR-N4); lighting uses the cell shader's includes (CR-N3).
+  divergence, named (CR-S4, BF2). Its limits, guarded where built: state cues draw after it and it has no emissive
+  channel (CR-B1, N3); a surface term in the raymarch on cells, a depth-composited pass on bodies and objects
+  (CR-S1); clipped per fragment to the physical surface within an engine constant in metres, with a coverage floor,
+  so a shrunk or invisible skin fails (CR-S2); import-time checks with adversarial fixtures (CR-S3); picking reads
+  physical state only, and lighting uses the cell shader's includes (CR-N4, CR-N3).
 - **The per-placement binding** (which body or object wears which decoration) is world state beside §6 item 4's
   region references, extended by that item's owner: a declared writer, digested, changed only by a logged record,
   never perceived (A4, D-N4).
@@ -67,8 +63,7 @@ Trigger: Q1's ruling, after Phase 8's decision.
 - **Form:** `{namespace, name}`, never `namespace:name`, which `identity_key` (O40, Maxim's stream seeds) and
   `WireName` (O63) refuse (W1, D4). First-party content keeps its bare names as the implicit first-party namespace,
   so the v0 log, its golden and every `SpecId` stay valid (W2).
-- **Namespaces** are a closed ASCII charset bound to the creator's signing key, firing B38's look-alike trigger
-  (S7).
+- **Namespaces** are closed ASCII, bound to the creator's signing key; B38's trigger (S7).
 - **Per-world indices** are sorted by `(namespace, name)`, first party first, at world start, and appended in
   play: a logged record, announced by a `regions`-style message before the first frame that uses it, which is a
   protocol change (WD1, D-N2). The name-to-digest dictionary is in the log header's world part, an O123 bump
@@ -100,8 +95,7 @@ same (W6). Whether a guest downloads a host's asset or must own a licensed copy 
   asset to a guest without a grant (S1);
 - no budget covers the transfer, and Phase 9's bandwidth item covers frames only; with permissions (CC9) it is
   routed to Phase 9's design, whose owner agrees (S1, TB-D4);
-- file bytes need a named digest scheme, not c14n-1 or the tick digest's `raw-1`; the header's 64-entry `content`
-  cap limits packs per world (W10).
+- file bytes need a named digest scheme; the header's 64-entry `content` cap limits packs (W10).
 
 Owner: Phase 9 (O155, on `phase1/remote-client`, unmerged) and `client_rendering.md` §4.1.
 
@@ -112,7 +106,7 @@ Owner: Phase 9 (O155, on `phase1/remote-client`, unmerged) and `client_rendering
   15 bones; VRChat and Cluster each required more).
 - Creator animations retarget through named chains, fitted once at import or spawn (CR-N2), and play only within
   the server's current posture, under CC1's bound (BF6, CR-S5).
-- Garments and cyberware fit the canonical body's shells (Roblox's cages), never a seller's body.
+- Garments and cyberware fit the canonical body's shells, never a seller's body.
 - Cyberware is data on engine affordances (`tile_and_client.md` §3.2) and adds no sensor; a new sense is an engine
   stimulus row with a receptor (BF5).
 - The user's coarseness is client detail only (D20); each level multiplies the golden matrix, and
@@ -125,9 +119,9 @@ Owner: step 5b's design (armature hook, fit shells), step 8 (the figure). Trigge
 
 - **Mechanisms are engine code,** each verified once: a charge store, a latch, a detector. Creator code is declined
   (`ip_and_licensing.md` §4; B39).
-- **Creator tuning is bounded by verification.** The game's cross-tier gate runs only in this repo's CI, so a value
-  a creator tunes could sit in a band where grids disagree (A1). A mechanism ships with the parameter ranges its
-  cross-tier tests cover with outcome margin; the host's loader refuses values outside them (S5, Q3).
+- **Creator tuning is bounded by verification.** The cross-tier gate runs only in this repo's CI (A1), so a
+  mechanism ships with the ranges its cross-tier tests cover with outcome margin, and the host's loader refuses
+  values outside them (S5, Q3).
 - **Composition is placed in sim_core §5.1:** mechanisms couple only through declared fields; firing order is sorted
   by id; an objective is an observer over world state, never a writer (A10, D9).
 - **Cost is bounded:** per-world counts, a per-tick budget, one tick per hop (S6, B14).
@@ -142,13 +136,13 @@ Owner: a mechanism-catalogue design. Trigger: slice 2's verdict, beside Phase 5'
   an identity entry is a header version bump with a rule for old logs (O123; W7, D7). Context changing in play is
   world state.
 - **Checked:** `judge` gains deterministic refusals over that document only, never over CC3's tags (A8).
-- **Retrieve first:** the host offers a variant of an existing asset before generating (USD's variant sets). Maxim's
-  imagination already searches a tagged component index first (`embodiment/component_index.py`; BF8).
+- **Retrieve first:** the host offers a variant of an existing asset before generating, as Maxim's imagination
+  searches its component index first (`embodiment/component_index.py`; BF8).
 - **Replay:** the record carries the resolved spec inline, never a catalogue reference (D2). Retrieval is not
   simulation input: the responses go to the response cache and the index's digest to the rerun manifest, never
   the world log (D1, A9, D-N3; §6.2, O57). Allowed categories are dropped: CC3's category is no input (A-N2, D-N1).
   Parent spec ids need a record bump.
-- **Never a percept:** zone tags reach NPCs neither as percepts nor as prompt text (BF7).
+- **Never a percept:** zone tags reach NPCs neither as percepts nor prompts (BF7).
 
 Owner: `boundaries.md` §6.2–§6.3, Phase 6's design, `generation_harness.md`. Trigger: Phase 6's design.
 
@@ -156,61 +150,62 @@ Owner: `boundaries.md` §6.2–§6.3, Phase 6's design, `generation_harness.md`.
 
 Godot's `.tres`, `.tscn`, `.res` and `.pck` bind scripts, and the pinned Godot is reported to run code from a
 `.po` file (`docs/known_gaps/the-pinned-godot-evaluates-a-po-plural-forms-header-as-code.md`, TB-D5). The client
-reads only its token file and the server's frames (X5, N1). The importer's design must meet:
-- GLB only, every `uri` refused, `data:` included, images PNG only, an empty base path: `GLTFDocument` with a base
-  path reaches `ResourceLoader` (CR-S6, verified at `4.7.2-stable`; TB-D3);
-- an allow-list of glTF extensions; meshes taken from `GLTFState`, never `generate_scene`; glTF materials dropped;
-  no `Expression` or `bytes_to_var*` on pack bytes (CR-S6);
-- budgets on decoded quantities before allocation: pixels from the PNG header, triangles, accessors, per-world totals
-  (S2, `boundaries.md` §5.4);
-- Godot's codecs still run on stranger bytes, so the design weighs transcoding in a Python gate (S3);
-- a per-tier decoration budget counted at import, calibrated on reference hardware, with a crowd cap and a share
-  in `client_rendering.md` §8's frame-time rows (CR-S7, CR-D2);
-- creator-signed, content-addressed items; store-signed grants naming the holder; key rotation and revocation; the
-  host as the only verifier, who learns what a guest owns; every viewer gets a full copy of decoration (N4).
+reads only its token file and the server's frames (X5, N1). The importer's design meets, each as its finding states:
+GLB only with every `uri` refused and an empty base path, since `GLTFDocument` with a base path reaches
+`ResourceLoader` (CR-S6, verified at `4.7.2-stable`; TB-D3); an extension allow-list, meshes from `GLTFState`, no
+`Expression` or `bytes_to_var*` (CR-S6); budgets on decoded quantities before allocation (S2, §5.4); a choice on
+transcoding outside Godot's codecs (S3); a per-tier decoration budget and crowd cap (CR-S7, CR-D2); signatures,
+holder-named grants, key rotation, and the host as the only verifier (N4). Every viewer gets a full copy of
+decoration.
 
 Owner: the importer gate's design, with a §5.3 row. Trigger: the first non-first-party asset.
 
 ### CC9. What a creator's world also needs
 
-- **Ownership and permissions** per object on a server strangers join. Permissions gate intents, never physics:
-  fire spreads into anyone's object (A11).
-- **Versions and takedown:** a placed object is pinned by `SpecId`; an update is a new spec linked through §6 item 2's
-  parent ids; a takedown against a recorded replay is `ip_and_licensing.md` §7's open question. A grant is checked
+- **Permissions** per object gate intents, never physics: fire spreads into anyone's object (A11).
+- **Versions and takedown:** an object is pinned by `SpecId`; an update is a new spec linked by §6 item 2's parent
+  ids; takedown against a replay is `ip_and_licensing.md` §7's open question. A grant is checked
   once at the host's gate and recorded beside the log as metadata, reported never refused, naming no holder in a
   shared log, never rechecked in replay (A12, D6, A-N1b, TB-D6).
-- **Composite and articulated objects:** kinematics K2 (A14).
+- **Articulated objects:** kinematics K2 (A14).
 
 Owner: Phase 9's design for permissions; `ip_and_licensing.md` §7 for takedown.
 
 ## 3. What changes and what doesn't
 
-**Changes, if Q1 and Q2 rule so:** the "specs, not assets" table for look and sound, CLAUDE.md's art line, Phase 6's
-roadmap bullet, `imagination.py`'s docstring (A2), and BS3 (CR-S4). **Unchanged:** D20; the verification rule, only if
-Q3 holds creator
-tuning and calibrations to verified ranges (A1); §8.2's split unless Q2 adds optical columns (TB-D1); no game
-callable; `SpecId` never a percept; the marketplace waits for Phase 8. Settle before a
-freeze: CC2, at the content-store step.
+**Changes, if Q1 and Q2 rule so:** "specs, not assets" for look and sound, CLAUDE.md's art line, Phase 6's roadmap
+bullet, `imagination.py`'s docstring (A2), and BS3 (CR-S4). **Unchanged:** D20; the verification rule, if Q3 holds
+tuning and calibrations to verified ranges (A1); §8.2's split, unless Q2 adds optical columns (TB-D1); `SpecId` never
+a percept; the marketplace waits for Phase 8. Before a freeze: CC2, at the content-store step.
 
 **Unchecked, measured where built:** CC1's clip (its goldens); closed tags for search; retrieval-first's cost.
 
 ## 4. What it needs from Maxim
 
 Searched Maxim `origin/main` `b96c6bc09` (BF8): no asset, marketplace or body-schema system. Perceived appearance
-needs a sight channel (M11, the dependency that closes CC1's divergence) and recognition (OD-C16); the person
-re-identification draft (`docs/maxim_upstream/person_reid_DRAFT.md`) lists clothing colour among a body's features.
+needs sight (M11, which closes CC1's divergence) and recognition (OD-C16).
+
+**Sight is Maxim's, tested here (owner, 2026-12-11).** Vision is developed in Maxim, through its process, as a
+system every Maxim agent has when visual input exists; Overdrive tests the world–agent boundary and develops its side
+in parallel, and the same system runs on the owner's Reachy. Maxim has a camera stack (`src/maxim/models/vision/`) but
+no plan for a simulated eye. Open (Q8): pixels rendered from each NPC's eye let one Maxim pipeline serve game and
+Reachy alike, but the server renders nothing today and must stay deterministic; a world-side optical reduction is
+cheap and deterministic but unlike a camera's input. Either way the world computes it from the physical spec, never
+from decoration.
+
 Phase 3 pushback candidates, filed when a design binds them: name-matched drive steering (`decisions/nac.py`; lesson
-65), and `cybernetic_arm.yaml`'s authored scalar sensors, `proprioception` among them (BF5, BF10).
+65), and `cybernetic_arm.yaml`'s authored scalar sensors (BF5, BF10).
 
 ## 5. Questions for the owner
 
 | # | Question | Recommendation |
 |---|---|---|
 | Q1 | Reverse "specs, not assets" for look and sound, so decoration exists? | Yes, as CC1's divergence, which amends BS3 whatever Q2 rules (CR-D1); the CLAUDE.md wording is written by the decoration pass's design as testable clauses with guards (CR-B1) |
-| Q2 | Perceived appearance (BF1, BF2) | Optical properties in the physical spec, sensed through a sight row, with decoration held to them; this amends §8.2 so content sets them within engine ranges. Under either ruling NPCs perceive no appearance until a sight row exists (BF-D1) |
+| Q2 | Perceived appearance (BF1, BF2) | Optical properties in the physical spec, sensed through a sight row, with decoration held to them; this amends §8.2 so content sets them within engine ranges. Under either ruling NPCs perceive no appearance until sight exists (BF-D1; §4) |
 | Q2b | May decoration carry legible text or symbols NPCs can't perceive (BF-D2)? | No: such marks are part of the physical spec, or refused at import |
 | Q3 | Creator tuning of mechanisms, and a creator world's content calibrations (A1, open BLOCKER) | Only within engine-verified ranges, refused at the host's loader |
 | Q4 | A guest who lacks a host's asset | Open: download it, or own a licensed copy |
 | Q5 | Retrieve before generating | Yes, in Phase 6's design (CC7) |
 | Q6 | Namespaced names | `{namespace, name}` for every persisted content vocabulary, first-party names bare (CC2) |
 | Q7 | Routed to Phase 9 (CC4, CC9) | The asset-transfer budget and per-object permissions, in Phase 9's design |
+| Q8 | What crosses the boundary as sight (§4) | A small image per eye, rendered on the server from the cells' optical properties, deterministic, so Maxim's one vision system reads the game and the Reachy alike; its cost per NPC per tick is measured first. A Phase 3 item and the M11 question, planned by the third planning session |
