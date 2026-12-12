@@ -277,12 +277,7 @@ a multi-session replay.
 
 ## 5. Sessions, tokens and co-op (TB-4 to TB-6, TB-14, TB-16, A8, W-F13)
 
-- **Two kinds of token, fresh each launch:** one host token and up to N guest tokens. The role is bound to the
-  token, compared with `hmac.compare_digest`. One live session per token, and no promotion. Tokens reach the client
-  by environment variable or a 0600 file, never argv, and never appear in a log or an error echo.
-- **The handshake:** `hello` comes first and only once, within a deadline; anything else closes the session. There's
-  a session cap. Client binary frames are refused. Any request carrying an `Origin` header is refused, including an
-  empty one or `null`. Plain HTTP to the port gets a 400. The server binds the literal `127.0.0.1`.
+- **Tokens and the handshake** are owned by `boundaries.md` §5.3.
 - **Joins and leaves are records** at a tick, in the log. When a guest leaves, its intents that already have a tick
   apply and the rest are discarded. **When the host leaves, the world pauses** (a logged time decision) until the
   host token reconnects.
