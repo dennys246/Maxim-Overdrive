@@ -49,3 +49,5 @@ Under the stop rule no round follows. The author folded every open finding and e
 whose message lists each; those statuses are the author's, not a reviewer's. W6 (the 100 ms buffer restated as a
 citation) is left as a NIT. W9 is deferred by its reviewer: the OD-C18 link waits until the second of #125 and #126
 merges.
+
+At the merge of main after #124 and #125 (2026-12-12), W9's deferred half fired: OD-C17's row now points to OD-C18 (author's fold, unreviewed).

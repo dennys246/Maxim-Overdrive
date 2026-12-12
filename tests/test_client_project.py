@@ -135,11 +135,34 @@ def test_the_main_scene_and_the_layout_exist():
     assert not (CLIENT / "tests" / "probes").exists()  # windowed probes live in tools/godot_probes, outside the game
 
 
+def test_every_export_preset_keeps_the_tests_out_of_player_builds():
+    """B27: Godot exports every file under ``res://`` unless a preset's ``exclude_filter`` says otherwise, so without it
+    a player build ships the test runner, the golden scene (it writes a PNG to a path from argv) and test-only global
+    classes. Measured on 4.7.2 with ``--export-pack``: this preset's pack holds 76 entries and none under ``tests/``;
+    with the filter emptied it holds 268, 189 of them under ``tests/``."""
+    presets = project_settings((CLIENT / "export_presets.cfg").read_text())
+    names = [key.removesuffix("/name") for key in presets if re.fullmatch(r"preset\.\d+/name", key)]
+    assert names
+    for preset in names:
+        assert f"{preset}/exclude_filter" in presets, f"{preset} has no exclude_filter"
+        filters = [f.strip() for f in presets[f"{preset}/exclude_filter"].strip('"').split(",")]
+        assert "tests/*" in filters, preset
+
+
 def test_every_script_and_shader_is_committed_with_its_uid():
     """Godot 4.7 gives each script and shader a .uid file; scripts/godot_check.py fails an import that creates one."""
     scripts = sorted([*CLIENT.rglob("*.gd"), *CLIENT.rglob("*.gdshader"), *CLIENT.rglob("*.gdshaderinc")])
     assert scripts
     assert [s for s in scripts if not Path(f"{s}.uid").is_file()] == []
+
+
+def test_the_client_ships_no_translation_while_its_godot_evaluates_plural_forms():
+    """The pinned Godot is reported to run code from a ``.po`` Plural-Forms header (Known gap
+    ``the-pinned-godot-evaluates-a-po-plural-forms-header-as-code``), so no translation file or setting enters the
+    client until an upgrade ships the fix; that upgrade branch removes this test with the gap."""
+    suffixes = {".po", ".pot", ".mo", ".translation", ".csv"}  # Godot imports a CSV as a translation table
+    assert [p for p in CLIENT.rglob("*") if p.suffix in suffixes] == []
+    assert not any(key.startswith("internationalization/locale/translations") for key in SETTINGS)
 
 
 def test_goldens_are_kept_out_of_the_import():

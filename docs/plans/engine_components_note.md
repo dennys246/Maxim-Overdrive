@@ -9,9 +9,8 @@ NPCs, which needs the components a general engine such as Unreal ships: a level 
 rest. The owner also wants to learn how each works while it is built.
 
 **Checked** at Overdrive `19688e1` and Maxim `b96c6bc09`; review round 1 (six lenses,
-`docs/design/reviews/engine_components/`) rechecked the Maxim facts at `cfc563733`. Two owners cited here are
-proposed in open PRs, not on main: the remote-play phase (PR #124, its Phase 9) and the creator-content note
-(PR #125, cited as CC1–CC9). The spec-generator work (#122, #123, #127) does not overlap.
+`docs/design/reviews/engine_components/`) rechecked the Maxim facts at `cfc563733`. Two owners cited here have
+since merged: the remote-play phase (#124, its Phase 9) and the creator-content note (#125, cited as CC1–CC9). The spec-generator work (#122, #123, #127) does not overlap.
 
 ## 1. The split, and the verdict
 

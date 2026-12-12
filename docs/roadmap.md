@@ -70,7 +70,8 @@ The steps are `docs/plans/foundations_plan.md` §2's; this table is their status
 merged PRs and the tree at `41036dc`, and reconciled again at `ff80d15` (2026-12-04) by the second planning session
 (`phase1/planning-step6`), which cut step 6 in three (O113) and briefed what runs beside it (O115). Each item is done,
 with its PR and merge commit, or open, with an owner and a trigger. "The third planning session" starts when step 6c
-merges (O118).
+merges (O118). Among its inputs is `docs/plans/creator_content_note.md` (how the world is abstracted for creator
+content, 2026-12-11): it names each proposal's owner section and trigger, and the owner has ruled all its §5 questions (O159, O160, O162).
 
 | Step | State at `v0.1.0` | Owner and trigger of what is open |
 |---|---|---|
@@ -357,7 +358,8 @@ Drafts: `sem_breaking_change_plan_DRAFT.md` (now an additive refinement plan; th
 | OD-C14 | `_human_is_driving()` is process-global, so one human-driven agent marks every agent in the process as driven. Status: Maxim #1803, filed, out of 1.3.5; deferred for an owner decision on who owns "a human is driving" per agent. Trigger here: Overdrive's first process with two agents and a human player (slice 2's server, R1) | new (slice 2 review, BF) |
 | OD-C15 | Positive valence keyed to the person who caused the relief (slice 2 R6). Read at Maxim `b7380ee7`: `autonomic_layer.md` §3.4 plans cause-keyed valence rows (positive at GL2c) keyed by the cause's YAML noun, a class, and rated oracle attribution, never citable as learned; no reader for positive rows is proposed; §3.5's routing (the cluster-keyed relief store, `roadmap_1_4.md` Phase 5, or a Reaction) is open. Status: filed as Maxim #1807 (2026-11-25), five questions with two pushbacks (§3.4's bystander invariant; G16, `narrated` and Recovery for another agent's physics-mediated relief), for GL2c's start; [person_valence_DRAFT.md](maxim_upstream/person_valence_DRAFT.md), reviewed in `design/reviews/person_valence/`. Q1's perception half (re-identification) is OD-C16, Maxim #1810 | new (slice 2 R6) |
 | OD-C16 | Re-identifying a person across encounters, so a value can attach to *who* someone is. Maxim's nearest design: `deferred/cross_modal_perception_fabric.md` §B, emergent identity as an EC cluster (deferred, zero code; revives on `DECISIONS.md` G4's trigger; read at `0dd412e4`). Whether §B covers a person across encounters is #1810 Q1. The 1.3.5 lane's "no home" answer missed §B (lesson 44). Status: filed as Maxim #1810 (2026-11-25), seven questions to §B; [person_reid_DRAFT.md](maxim_upstream/person_reid_DRAFT.md), reviewed in `design/reviews/person_reid/`. The re-ID probe (`design/research/person_reid_probe/results.md`) is its candidate evidence (a labelled diagnostic, no rung), posted to #1810 on 2026-11-28 (JP13) | new (slice 2 R6) |
-| OD-C17 | A mental map of places, as **questions to Maxim's `deferred/retrosplenial_spatial_frames.md`** (O161, reshaped by O163). That plan proposes a transform layer over `memory/spatial.py`, "not a new bio-system with its own store", and excludes a metric map and grid cells; its T3 (return-to-place) fires at `roadmap_1_4.md` E2's design, and its T1 (place memory across motion) has no firing point. The owner's goal: an NPC knows places from motion (path integration, which grid and head-direction cells carry and place cells read), recognises them by sight and labels them with the names people use (word binding, `grounded_word_binding.md`), and relates them to each other. Asks: what fires T1; does E2's design, or a line beside it, take that scope, since the plan as written excludes a map; may a game body be its evidence; is the planner restricted by a game-side mask of what the NPC perceived or by a channel from Maxim's memory (note §2); the divergences each get an EARN, ANALOG or OPEN tag in the draft. Pushback: a body's pathfinder over the true map (mineflayer, and this game's A\*) gives the agent a route it never learned, and with `move_to {x, z}` a target in world coordinates, so T3 measures neither (lesson 66). Read at Maxim `b96c6bc09`, rechecked at `c56fb0e03`: also `similarity/place_code.py` (Exp 46), the dormant `SpatialMemoryBridge` (D45), `memory_2s_d_situation_cue.md`'s place tier, the plan's §5 re-validation registry, `bio_faithful_roadmap.md` rows 42 and 87. Game side: a self-motion percept, ground-truth place ids for scoring only, a scene with several places, a visible-landmark percept with occlusion, egocentric moves (OD-C11), spoken place names. Status: Maxim's 1.3.6 merge-train session delivered a plan to the owner in conversation on 2026-12-11 (after 1.4.0, place re-identification from vision first); it is committed in neither repository. E2 could take T3 sooner only if it ships in 1.4.0 (conditional on its T5) after Phase 5's relief store. No draft yet; the owner decides when it is filed | new (O161, O163) |
+| OD-C17 | A mental map of places, as **questions to Maxim's `deferred/retrosplenial_spatial_frames.md`** (O161, reshaped by O163). That plan proposes a transform layer over `memory/spatial.py`, "not a new bio-system with its own store", and excludes a metric map and grid cells; its T3 (return-to-place) fires at `roadmap_1_4.md` E2's design, and its T1 (place memory across motion) has no firing point. The owner's goal: an NPC knows places from motion (path integration, which grid and head-direction cells carry and place cells read), recognises them by sight and labels them with the names people use (word binding, `grounded_word_binding.md`), and relates them to each other. Asks: what fires T1; does E2's design, or a line beside it, take that scope, since the plan as written excludes a map; may a game body be its evidence; is the planner restricted by a game-side mask of what the NPC perceived or by a channel from Maxim's memory (note §2); the divergences each get an EARN, ANALOG or OPEN tag in the draft. Pushback: a body's pathfinder over the true map (mineflayer, and this game's A\*) gives the agent a route it never learned, and with `move_to {x, z}` a target in world coordinates, so T3 measures neither (lesson 66). Read at Maxim `b96c6bc09`, rechecked at `c56fb0e03`: also `similarity/place_code.py` (Exp 46), the dormant `SpatialMemoryBridge` (D45), `memory_2s_d_situation_cue.md`'s place tier, the plan's §5 re-validation registry, `bio_faithful_roadmap.md` rows 42 and 87. Game side: a self-motion percept, ground-truth place ids for scoring only, a scene with several places, a visible-landmark percept with occlusion, egocentric moves (OD-C11), spoken place names. Status: Maxim's 1.3.6 merge-train session delivered a plan to the owner in conversation on 2026-12-11 (after 1.4.0, place re-identification from vision first); it is committed in neither repository. Its vision half rides on OD-C18. E2 could take T3 sooner only if it ships in 1.4.0 (conditional on its T5) after Phase 5's relief store. No draft yet; the owner decides when it is filed | new (O161, O163) |
+| OD-C18 | Sight for every Maxim agent, read from pixels (O159). The owner wants vision built in Maxim now, in parallel with this game's side and tested on the Reachy; the game's world renders a small image per NPC eye on the server, from the physical spec. Read at Maxim `b96c6bc09`: a camera stack exists (`src/maxim/models/vision/`, `embodied_runtime/vision_stream.py`); the vision encoder and binding are in `deferred/cross_modal_perception_fabric.md`, whose revive trigger (decision G4, 2026-10-07) is GL3's registry and provenance stage plus a 1.4 rung needing cross-modal binding. So this is a **pushback** on that trigger, bringing the owner's ruling and, once measured, the game's per-eye cost and the Reachy's runs. The mental-map line proposed on `phase1/engine-components-note` (unmerged) builds on it. Owner: the upstream lane (O77), through Maxim's process. Trigger: the third planning session places the world's renderer | new (O159) |
 | OD-H1 | The game as a test bed for the hybrid's questions (OD-HX1 to OD-HX5; HX2 is calibration only) | C11 |
 | OD-H2 | Pushback: in an embedded world, the hold's waiting cost uses modelled world-time latency, not observed latency | new (DR-B5, BF2-8) |
 | OD-H3 | Re-key the deferred reflex runtime's trigger, argued against owner decision G4 at GL3's start | C10 (cited M76 in error) |
@@ -478,12 +480,49 @@ See `docs/book_to_world.md`. Extraction, timeline and the perspective split, the
   answers whether D21's whole-world dilation scales to many tiles (`docs/plans/engine_components_note.md` EC5).
 - **Steam:** the Steamworks SDK in a private module, a trademark search and filing for the name, and the WashU OTM
   question settled before any store page.
-- **A creator marketplace, decided, not assumed.** Once players exist, decide whether to run one, from the costs in
+- **A creator marketplace, decided, not assumed** (what to build before then: `docs/plans/creator_content_note.md`).
+  Once players exist, decide whether to run one, from the costs in
   `docs/design/ip_marketplace.md` §3 (copyright takedowns and the safe harbour a cut puts at risk, EU seller
   verification, payouts through a merchant of record, Steam's rules on purchases and trading, curation, unit
   economics). Nothing for a marketplace is built before that decision; content identity (Phase 1) and the IP gate
   (Phase 6) are needed with or without one.
 - **Exit:** a store page.
+
+## Phase 9: Hosted and public servers (later; O155)
+
+Players host worlds that others join, and strangers find them in a central listing server (owner, 2026-12-11). The
+authoritative host already fits: lockstep is out, since two machines' worlds part within ticks
+(`docs/known_gaps/replay-across-environments-checks-no-outcome-class.md`), so guests receive the host's frames.
+
+- **Before this phase:** step 7 starts the host as its own process and step 8 gives `NetClient` the host's address
+  (O155); Phase 4's guest gates pass for trusted guests (O14, O28, O30). Until then a second machine plays through an
+  ssh tunnel over a private network, and the bind stays the literal `127.0.0.1`
+  (`docs/known_gaps/a-second-machine-plays-with-the-host-token-over-a-tunnel.md`).
+- **Design first, reviewed before code** (Trust boundary, Bio-faithful integration, Wire integrity, Performance,
+  Concurrency and lanes). It states the contract for:
+  - the bind beyond loopback; what replaces the per-launch token for a guest on another machine (an invite, O55's
+    guest keys or accounts); who supplies the host's address, the launcher or the player, which is then untrusted
+    input with its own row in `boundaries.md` §5.3;
+  - `wss://` and certificates for servers players host, with step 7's deferred cap on connections before `hello`
+    (`docs/plans/checklists.md`) built first;
+  - the listing server: registration, heartbeat, what a listing may claim, and abuse;
+  - reachability: port forwarding, hole punching through the listing server, or a relay someone pays for;
+  - bandwidth: the alley's full frame at 0.1 m is about 1.4 MB, sent up to 2 Hz to each guest (`client_rendering.md`
+    §4.1, §4.2), so `delta` frames and compression (reserved in the frame header) are measured first, and whether
+    frames stay encoded once for every session or are cut to what each guest sees;
+  - time with strangers: pause and the dial are host-only today, and a vote is reserved (`boundaries.md` §5.3);
+  - NPC cost and safety: a guest's words spend the host's compute or spend cap and reach its NPCs' memories, so the
+    guest gates, budgets per speaker and the worker sandbox hold for strangers too;
+  - licensing: the world's content is all rights reserved (`ASSETS_LICENSE.md`), so a player's server loads the
+    player's own licensed copy or ships under a licence that allows it; who holds the copyright is still open;
+  - creator assets: the asset-transfer budget and per-object permissions, and how a host streams a decoration its
+    guests lack (O162, Q4 and Q7; `docs/plans/creator_content_note.md` CC4 and CC9);
+  - scale: one host runs one grid in one simulation lane, which already runs slower than real time at a tile
+    (`docs/known_gaps/physics-runs-slower-than-real-time-at-tile-scale.md`), so a server holds tens of players.
+- A host with real NPCs runs on macOS or Linux until the owner decides on Windows NPCs (`docs/plans/checklists.md`);
+  clients run on Windows too, once B40 item 4's shader compile has run there.
+- **Exit:** a player on another network finds a server in the listing, joins it over `wss://`, and plays a scene with
+  the host's NPCs live and every guest gate green.
 
 ## Before the repository goes public
 
