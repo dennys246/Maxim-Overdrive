@@ -246,12 +246,14 @@ def _clock_references(path: Path, tree: ast.Module, allowed: set[int]) -> list[s
     (docs/code_review.md's threat model for the input lint)."""
     names = {n for table in SPIKE_HOST_FUNCTIONS.values() for n in table}
     own = SPIKE_HOST_FUNCTIONS.get(path.as_posix(), set())
+    # an exempt module's import name: spikes/specgen1c/host.py is specgen1c.host (delta 2, W2-5 and Exec SF-3)
+    hosts = {Path(p).with_suffix("").relative_to("spikes").as_posix().replace("/", ".") for p in SPIKE_HOST_FUNCTIONS}
     out = []
     for node in ast.walk(tree):
         hit = (
             (isinstance(node, ast.Attribute) and node.attr in names)
-            or (isinstance(node, ast.ImportFrom) and any(a.name in {*names, "*"} for a in node.names)
-                and (node.module or "").endswith("host"))
+            or (isinstance(node, ast.ImportFrom) and any(
+                a.name in names or (a.name == "*" and (node.module or "") in hosts) for a in node.names))
             or (isinstance(node, ast.Name) and node.id in own)
         )  # fmt: skip
         if hit and id(node) not in allowed:
@@ -594,6 +596,7 @@ def test_a_function_exemption_must_name_a_function_the_module_has():
         (Path("spikes/specgen1c/calls.py"), "from specgen1c.host import wall_clock\n"),
         (Path("spikes/specgen1c/calls.py"), "def f():\n    return host.wall_clock()\n"),
         (Path("spikes/specgen1c/calls.py"), "from specgen1c.host import *\n"),
+        (Path("spikes/specgen1c/calls.py"), "from specgen1c.runner import wall_clock\n"),  # a re-export
         (Path("spikes/specgen1c/replay.py"), "def main():\n    pass\ndef other():\n    return host.wall_clock\n"),
     ],
 )
@@ -612,6 +615,10 @@ def test_the_exempt_clock_is_reached_only_where_the_scan_allows(path, source):
 )
 def test_the_exempt_clock_only_reads_a_monotonic_clock(body):
     assert any("does more than read" in f for f in findings(HOST, "def wall_clock():\n" + body)), body
+
+
+def test_a_star_import_of_another_module_is_not_a_reach_of_the_clock():
+    assert findings(Path("spikes/specgen1c/calls.py"), "from specgen1c.records import *\n") == []
 
 
 def test_the_named_caller_may_hand_the_clock_in():

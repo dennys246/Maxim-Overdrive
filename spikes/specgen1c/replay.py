@@ -7,7 +7,7 @@ byte for byte, the body the loop built, or the check stops before it is sent. Ev
 compared, of two kinds:
 
 - **the server's** (``SERVER_FIELDS``): what the reply was. A difference here is the client or the server.
-- **the loop's** (``LOOP_FIELDS``): the seed sent, and what today's stage 1b code made of the replies (verdicts,
+- **the loop's** (``LOOP_FIELDS``): the seed, and what today's stage 1b code made of the replies (verdicts,
   faults, the feedback fed back). Stage 1b's frozen files have changed since its dev runs were recorded (the C2
   build, the second freeze; review F1, D-3), so a difference here names stage 1b's drift, not the client: a changed
   seed rule or feedback sentence would change the next request, and so every reply after it.
@@ -25,6 +25,7 @@ import argparse
 import http.client
 import sys
 import urllib.error
+import urllib.parse
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -46,10 +47,7 @@ from specgen1c.chat import NotTheLoopsRequest, loop_chat
 from specgen1c.engine import Engine, ServerRefused, check_server, engine
 
 PACKS_1B = Path(__file__).resolve().parents[1] / "specgen1b" / "packs"
-# The server's, and the seed the call carried on the wire (``Call.seed``), which the client sets (delta Exec SF-C)
-SERVER_FIELDS = (
-    "raw", "finish", "context_overflow", "reasoning_chars", "prompt_tokens", "completion_tokens", "sent_seed",
-)  # fmt: skip
+SERVER_FIELDS = ("raw", "finish", "context_overflow", "reasoning_chars", "prompt_tokens", "completion_tokens")
 LOOP_FIELDS = ("seed", "klass", "verdict", "m1_pass", "passes", "faults", "step5_ran", "diagnostics", "fed_back")
 REPLAYED = "engine-1"
 
@@ -138,7 +136,7 @@ def compare(
     out = [
         Mismatch(prompt_id, i, f, r.get(f), p.get(f))
         for i, (r, p) in enumerate(zip(recorded, replayed, strict=False))
-        for f in (*SERVER_FIELDS, *LOOP_FIELDS)
+        for f in (*LOOP_FIELDS, *SERVER_FIELDS)  # the loop's first: a drift there is named before what it moved
         if r.get(f) != p.get(f)
     ]
     if len(recorded) != len(replayed):
@@ -160,20 +158,30 @@ def replay(samples: Sequence[Mapping[str, Any]], post: host.Post, s: Setting, *,
         key = sample["key"]
         if key["prompt_id"] not in pool:
             raise ReplayRefused(f"prompt {key['prompt_id']!r} isn't in the tuning pool")
-        before = len(kept)
         attempts = loop.run_sample(
             chat, pack=s.pack, arm=a, prompt_text=pool[key["prompt_id"]]["text"], seed=key["seed"], inst=inst,
             arms_yaml=arms_yaml,
         )  # fmt: skip
-        sent = [{**attempt, "sent_seed": c.seed} for attempt, c in zip(attempts, kept[before:], strict=True)]
-        recorded = [{**r, "sent_seed": r.get("seed")} for r in sample["attempts"]]
-        out += compare(key["prompt_id"], recorded, sent)
+        out += compare(key["prompt_id"], sample["attempts"], attempts)
     return out
+
+
+def _check_endpoint(endpoint: str) -> None:
+    """An http(s) URL with a host and, if given, a numeric port: a mistyped one is the operator's, refused, not the
+    server failing (delta 2, Exec NIT-1)."""
+    parts = urllib.parse.urlsplit(endpoint)
+    try:
+        port_ok = parts.port is None or parts.port > 0
+    except ValueError:
+        port_ok = False  # urlsplit's word for a port that isn't a number: refused just below
+    if parts.scheme not in ("http", "https") or not parts.hostname or not port_ok:
+        raise ReplayRefused(f"--endpoint is an http(s) URL with a host and a numeric port, not {endpoint!r}")
 
 
 def _checked(args: argparse.Namespace) -> tuple[list[dict[str, Any]], Setting, host.Connection, str]:
     if not args.run.is_file():
         raise ReplayRefused(f"there is no run file {args.run}")
+    _check_endpoint(args.endpoint)
     head, samples = read_run(args.run)
     s = setting(head, protocol.load_arms())
     if args.weights_sha256.strip().lower() != s.weights_sha256:
@@ -200,6 +208,9 @@ def main(argv: list[str] | None = None, *, clock: host.Clock | None = None) -> i
     except (CallFailed, urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as exc:
         print(f"replay: the server failed: {exc}", file=sys.stderr)
         return 3
+    except OSError as exc:  # after the server's: a local file this check reads (delta 2, W2-2)
+        print(f"replay: refused: a local file: {exc}", file=sys.stderr)
+        return 2
     for m in found:
         print(f"replay: {m.prompt_id} attempt {m.attempt}: {m.field} ({m.source}): {m.recorded!r}, now {m.replayed!r}")
     verdict = "identical" if not found else f"{len(found)} mismatches: the build stops (brief §6)"

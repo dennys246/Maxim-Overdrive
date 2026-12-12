@@ -7,6 +7,8 @@ from __future__ import annotations
 import copy
 import dataclasses
 import json
+import socket
+import struct
 import threading
 from collections.abc import Iterator, Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -30,6 +32,8 @@ ROWS = read_jsonl(RUN)
 MESSAGES = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
 E1 = engine("engine-1")
 # The stub server's URL, the requests it received, the answers it gives in turn, and the /props it answers
+FAULT = 0  # a status the stub reads as "break this answer", its body naming how
+FAULTS = ["silent", "garbage", "short", "reset", "hang"]
 Stub = tuple[str, list[bytes], list[tuple[int, bytes]], dict[str, Any]]
 FAST_S = 10.0  # a stub that stops answering fails the test in seconds, not the client's 30-minute default
 
@@ -253,7 +257,7 @@ def test_a_call_sends_the_body_as_stage_1_does_and_times_it_on_the_clock_it_is_g
     body = {"messages": MESSAGES, "seed": 1}
     c = host.call(post, body, clock=fixed_clock(10.0, 12.5))
     assert sent == [("/v1/chat/completions", json.dumps(body).encode("utf-8"))]
-    assert (c.content, c.wall_s) == ("ok", 2.5)
+    assert (c.content, c.wall_s, c.seed) == ("ok", 2.5, 1)
 
 
 def test_no_test_reaches_the_real_clock() -> None:
@@ -261,13 +265,29 @@ def test_no_test_reaches_the_real_clock() -> None:
         host.wall_clock()
 
 
+def _break(handler: BaseHTTPRequestHandler, kind: str, release: threading.Event) -> None:
+    """Answer a POST the broken way ``kind`` names (FAULTS), then close the connection."""
+    handler.close_connection = True
+    if kind == "garbage":
+        handler.wfile.write(b"not a status line\r\n\r\n")
+    elif kind == "short":
+        handler.wfile.write(b'HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{"ch')
+    elif kind == "reset":  # a zero linger turns the close into a reset
+        handler.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    elif kind == "hang":
+        release.wait()
+    # "silent": nothing is written, and the connection closes
+
+
 @pytest.fixture
 def stub() -> Iterator[Stub]:
     """A llama-server stand-in on 127.0.0.1, port 0: ``/props`` is ``props`` (PROPS, or raw bytes under ``"raw"``),
-    and each POST is answered by the next of ``answers`` (status, body), its request kept in ``received``."""
+    and each POST is answered by the next of ``answers`` (status, body), its request kept in ``received``. A status
+    of FAULT breaks the answer the way its body names (FAULTS); ``hang`` waits until the test ends, on an event."""
     received: list[bytes] = []
     answers: list[tuple[int, bytes]] = []
     props: dict[str, Any] = dict(PROPS)
+    release = threading.Event()
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, status: int, data: bytes) -> None:
@@ -281,7 +301,11 @@ def stub() -> Iterator[Stub]:
 
         def do_POST(self) -> None:
             received.append(self.rfile.read(int(self.headers["Content-Length"])))
-            self._send(*answers.pop(0))
+            status, data = answers.pop(0)
+            if status == FAULT:
+                _break(self, data.decode(), release)
+            else:
+                self._send(status, data)
 
         def log_message(self, *args: object) -> None:
             return  # the stub's access log isn't the test's output
@@ -292,6 +316,7 @@ def stub() -> Iterator[Stub]:
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}/", received, answers, props
     finally:
+        release.set()
         server.shutdown()
         server.server_close()
         thread.join()
@@ -394,10 +419,7 @@ def test_a_changed_seed_rule_is_named_as_stage_1b_s_drift(stub: Stub, monkeypatc
     rule = protocol.retry_seed
     monkeypatch.setattr(protocol, "retry_seed", lambda attempt, seed: rule(attempt, seed) + 1)
     found = _replayed(url)
-    assert {(m.field, m.source) for m in found} == {
-        ("seed", "stage 1b's loop"),
-        ("sent_seed", "the server or the client"),
-    }
+    assert {(m.field, m.source) for m in found} == {("seed", "stage 1b's loop")}
 
 
 def test_a_changed_feedback_sentence_is_named_as_stage_1b_s_drift(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -416,24 +438,29 @@ SERVER_FIELDS = [
     "reasoning_chars",
     "prompt_tokens",
     "completion_tokens",
-    "sent_seed",
 ]
 LOOP_FIELDS = ["seed", "klass", "verdict", "m1_pass", "passes", "faults", "step5_ran", "diagnostics", "fed_back"]
 
 
 def test_the_replay_compares_every_field_a_recorded_attempt_holds_but_its_index_and_wall_time() -> None:
     recorded = set(SAMPLE["attempts"][0]) - {"attempt", "wall_s"}
-    assert recorded | {"sent_seed"} == set(SERVER_FIELDS) | set(LOOP_FIELDS)
+    assert recorded == set(SERVER_FIELDS) | set(LOOP_FIELDS)
     assert (set(replay.SERVER_FIELDS), set(replay.LOOP_FIELDS)) == (set(SERVER_FIELDS), set(LOOP_FIELDS))
 
 
 @pytest.mark.parametrize("field", [*SERVER_FIELDS, *LOOP_FIELDS])
 def test_compare_names_each_field_it_holds(field: str) -> None:  # delta Exec SF-A: drop one and this goes red
-    attempts = [{**a, "sent_seed": a["seed"]} for a in SAMPLE["attempts"]]
+    attempts = SAMPLE["attempts"]
     moved = [*attempts[:-1], {**attempts[-1], field: "moved"}]
     found = replay.compare("p", attempts, moved)
     assert [(m.attempt, m.field) for m in found] == [(LAST, field)]
     assert found[0].source == ("stage 1b's loop" if field in LOOP_FIELDS else "the server or the client")
+
+
+def test_compare_names_the_loop_s_drift_before_the_reply_it_moved() -> None:  # delta 2, W2-1 and W-7
+    attempts = SAMPLE["attempts"]
+    moved = [*attempts[:-1], {**attempts[-1], "seed": -1, "raw": "another reply"}]
+    assert [m.field for m in replay.compare("p", attempts, moved)] == ["seed", "raw"]
 
 
 def test_compare_names_a_different_number_of_attempts_and_an_overflow() -> None:
@@ -643,6 +670,38 @@ def test_main_says_when_the_server_fails_apart_from_a_mismatch(
     dead.server_close()  # its port is closed: a connection is refused
     assert _main(f"http://127.0.0.1:{dead.server_address[1]}/", run) == 3
     assert "the server failed" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("kind", FAULTS)
+def test_main_says_a_broken_answer_is_the_server_failing(
+    stub: Stub, tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str
+) -> None:  # delta 2, Exec SF-2: a timeout, a bad status line, a short body, a reset and a hang-up all exit 3
+    url, _, answers, _ = stub
+    answers.append((FAULT, kind.encode()))
+    argv = ["--endpoint", url, "--weights-sha256", WEIGHTS, "--run", str(_run_file(tmp_path, HEAD, SAMPLE))]
+    assert replay.main([*argv, "--timeout-s", "0.2"], clock=counting_clock()) == 3
+    assert "the server failed" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("endpoint", ["foo", "ftp://127.0.0.1/", "http:///x", "http://127.0.0.1:notaport/"])
+def test_main_refuses_an_endpoint_that_is_not_a_url_and_sends_nothing(
+    stub: Stub, capsys: pytest.CaptureFixture[str], endpoint: str
+) -> None:  # delta 2, Exec NIT-1: the operator's typo, not the server failing
+    assert _main(endpoint) == 2
+    assert "--endpoint is an http(s) URL" in capsys.readouterr().err
+    assert stub[1] == []
+
+
+def test_main_says_a_local_file_it_cannot_read_is_refused(
+    stub: Stub, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:  # delta 2, W2-2: an OSError that isn't the server's (here the split's hash) exits 2, nothing sent
+    def unreadable(path: Path) -> str:
+        raise PermissionError(f"cannot read {path.name}")
+
+    monkeypatch.setattr(protocol, "sha256_file", unreadable)
+    assert _main(stub[0], _run_file(tmp_path, HEAD, SAMPLE)) == 2
+    assert "refused: a local file: cannot read" in capsys.readouterr().err
+    assert stub[1] == []
 
 
 def test_main_reports_mismatches_by_their_source_and_fails(

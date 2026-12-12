@@ -52,9 +52,8 @@ folded as O165 rules and O165a records.
   `calls.py` (one call: reply and `reasoning_content` kept apart, tokens, finish, overflow, wall time, the seed sent,
   the messages' digest; the record of `records.py`), `chat.py` (the chat stage 1b's loop calls, each call kept
   whole), the host module, which owns the clock and the connection, and `replay.py`.
-- **Stage 1b's open items (O157 (4)):** the host's clock is a parameter its tests fake, and B47's scan exempts one
-  named function, not a module (`serve.py`'s); default-tier tests of 9 to 34 s go `slow` in this step's first
-  commit, each with its measured time.
+- **Stage 1b's open items (O157 (4)):** the host's clock is a parameter tests fake; B47's scan exempts one
+  function, not a module; tests of 9 to 34 s go `slow`, each with its measured time.
 - **Reuses from 1b:** `loop.request_body`'s decoding, `pack.Pack` (B3's pack 4 unchanged), `check_attempt`,
   `loop.run_sample` as the geometry loop, stage 1's `generate.Reply`.
 - **Exit test:** the replay check, run on the mini: a stage 1b dev B3 run rerun at `engine-1` gives identical
@@ -103,7 +102,7 @@ folded as O165 rules and O165a records.
 - **T1's first batch (O165c), before T1 is judged:** at `engine-2`, calibration only. Every thinking-on attempt has
   `reasoning_chars` > 0 and a reply that parses, or T1 stops and reports; the cap (the 99th percentile rounded up to
   1,024) makes `engine-3`, where both T1 arms run.
-- **Deferred here:** T3's calls per C1 candidate reported apart from T2's (N-5); the runner hashes the bytes each
+- **Deferred here:** the pipeline's decoding names `thinking`, and on and off give two digests (W-4); T3's calls per C1 candidate reported apart from T2's (N-5); the runner hashes the bytes each
   loader parsed, not the files later (F1). Step P's record notes pack 5's weight remedy favours thin sheets, which the
   world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
   messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per

@@ -109,3 +109,23 @@ run mypy on that one file and dismissed its import noise, instead of running the
 The plan also takes O165c: step 2's exit test is the replay on the mini and S-3, and step 5 runs T1's first
 batch. Tests: 429 stage 1c tests and the determinism and isolation scans pass. The gate's `python -m mypy` is
 clean on 189 files.
+
+**Delta 2.** Readers: Executor and Trust boundary (`step2_delta2_executor_trust.md`); Wire integrity, Architecture
+and Determinism (`step2_delta2_wire_architecture_determinism.md`). Both reviewed `19512bb..16b9bc7`, each in their
+own export. Their statuses for delta 1's rows are in the reports' §1: every row fixed or its rejection agreed, except
+W-7 (open, its rejection reason shown false) and W-4 (deferred, trigger not placed). The fold of the new findings is
+below; reviewers set the last column in delta 3.
+
+| Report | Id | Finding | What was done | Reviewer status |
+|---|---|---|---|---|
+| E, W | SF-1, W2-1, W-7 | `sent_seed` repeats `seed` and names a loop drift as the server's | `sent_seed` dropped from `SERVER_FIELDS` and `replay`. `compare` walks the loop's fields first, so a drift is named before the reply it moved. `test_compare_names_the_loop_s_drift_before_the_reply_it_moved`. Red: server fields first. The seed-rule test is back to `{("seed", "stage 1b's loop")}`. The `host.call` test asserts `Call.seed` is the body's | |
+| E | SF-2 | Three exit-3 types can be deleted green | The stub breaks an answer five ways: closes silently, a bad status line, a short body, a reset (zero linger) and a hang (waits on an event released at teardown; the client's `--timeout-s 0.2` ends it, about 0.35 s). Each exits 3. Red: all five with the tuple cut to `(CallFailed, URLError)`, three with `TimeoutError` and `HTTPException` dropped. The hang waits on a real socket timeout, not a fake: reviewers judge it against the no-wall-clock rule | |
+| E, W | SF-3, W2-5 | The star rule narrowed the named-import rule; the suffix matches `ghost` | A named import of `wall_clock` is flagged from any module; a star import only from a module derived from `SPIKE_HOST_FUNCTIONS`' paths (`specgen1c.host`). Rows: a re-export, and a star import of another module. Red: the 16b9bc7 rule, any star, and an empty module set | |
+| E | NIT-1 | A malformed `--endpoint` is a traceback or exit 3 | `_check_endpoint`: http(s), a host, a numeric port, else exit 2. Four rows, nothing sent. Red | |
+| W | W2-2 | A local fault exits 1 | `except OSError` after the server's clause exits 2, "a local file". Test: the split's hash unreadable, nothing sent. Red: narrowed to `FileNotFoundError` | |
+| W | W2-3 | W-4's trigger isn't on step 5 | Step 5's "Deferred here" carries it; step 2's closed open items cut to fit 2,500 words | |
+| W | W2-4 | The presence check adds a key to `built` | No change: no stage 1b caller trips it; step 3 derives `built`'s key and the chat's schema from its one `constrained` value (plan step 3) | |
+| W | W2-6 | B47 says "the one site" | Now "the sites ... and the conftest guard's own test" | |
+
+Gate: `prepush: PASS 16b9bc7fc08e` on the mini, before this fold. Tests: 439 stage 1c tests and the determinism and
+isolation scans pass; `python -m mypy` is clean.
