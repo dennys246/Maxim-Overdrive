@@ -38,8 +38,8 @@ lived).
 
 Six lenses, reports `delta_*.md`, with round 1's statuses set by the reviewers (O25). Round 1: 51 fixed, 4 deferred
 (W-S4, Bio-faithful S8, Trust TB-5, TB-6), 7 open (X-N1, A-S3, A-N3, W-N2, Bio-faithful S4, TB-3, Determinism SF-2).
-New: 1 BLOCKER (Bio-faithful D1: a written fact reaches the prompt by recall and credits until GL3.B1's flag), 16
-SHOULD-FIX, 17 NIT. The owner ruled Q7 on D1 (O168: no written facts on a shipped NPC yet). Under the stop rule
+New: 1 BLOCKER (Bio-faithful D1: a written fact reaches the prompt by recall and credits until GL3.B1's flag), 17
+SHOULD-FIX, 16 NIT. The owner ruled Q7 on D1 (O168: no written facts on a shipped NPC yet). Under the stop rule
 (`docs/code_review.md`) there is no third round; the fold below is the author's, unreviewed. Edit to a report:
 `delta_architecture.md`'s two "lessons 64 to 69/66" ranges were reworded so the lesson-citation lint passes.
 
