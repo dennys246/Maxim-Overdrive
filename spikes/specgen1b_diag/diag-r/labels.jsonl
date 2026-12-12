@@ -1,0 +1,61 @@
+{"kind":"header","format":"specgen1b-labels","version":1,"label_set":"diag-r"}
+{"id":"d01","label":"partly","failures":["missing_part"],"note":"missing the clock face, also quite thin"}
+{"id":"d02","label":"partly","failures":["shape_choice"],"note":"horn is poining up instead of pointing horizontally"}
+{"id":"d03","label":"yes","failures":[]}
+{"id":"d04","label":"no","failures":[],"note":"no real shelves, no door with handle"}
+{"id":"d05","label":"yes","failures":[]}
+{"id":"d06","label":"partly","failures":["shape_choice"],"note":"drafting table is more like a box"}
+{"id":"d07","label":"partly","failures":[],"note":"back is not open"}
+{"id":"d08","label":"partly","failures":["structure"],"note":"square mirror is  horizontal"}
+{"id":"d09","label":"partly","failures":["missing_part"],"note":"no window opening"}
+{"id":"d10","label":"partly","failures":["shape_choice"],"note":"no pitched roof"}
+{"id":"d11","label":"no","failures":["missing_part"],"note":"no round basket"}
+{"id":"d12","label":"partly","failures":["proportion"],"note":"the seat itself is a bit too small for it's legs"}
+{"id":"d13","label":"partly","failures":[],"note":"no drawer"}
+{"id":"d14","label":"partly","failures":["structure","missing_part","floating"],"note":"looks more like a tall seat"}
+{"id":"d15","label":"partly","failures":[],"note":"weirdly the post turns into more like a table"}
+{"id":"d16","label":"partly","failures":[],"note":"missing clock face"}
+{"id":"d17","label":"yes","failures":[]}
+{"id":"d18","label":"partly","failures":["missing_part"],"note":"no display portion"}
+{"id":"d19","label":"partly","failures":["structure"],"note":"grinders are wrong orientation, should be horizontal"}
+{"id":"d20","label":"partly","failures":["shape_choice"],"note":"press should be a circle smaller than the basket"}
+{"id":"d21","label":"partly","failures":[],"note":"steps should not be overlapping, looks like a ladder currently"}
+{"id":"d22","label":"partly","failures":[],"note":"good chair, but likely not stackable because of the straight legs, needs to be slightly oriented"}
+{"id":"d23","label":"partly","failures":["floating"],"note":"glass is floating in the middle of the stove"}
+{"id":"d24","label":"yes","failures":[]}
+{"id":"d25","label":"partly","failures":[],"note":"backrest in the middle of the chair"}
+{"id":"d26","label":"no","failures":["structure","shape_choice"],"note":"Looks more like a desk"}
+{"id":"d27","label":"partly","failures":["buried"],"note":"glass appears in the middle of the wooden frame hidden"}
+{"id":"d28","label":"partly","failures":["floating"],"note":"legs detached from table"}
+{"id":"d29","label":"partly","failures":[],"note":"no square slots"}
+{"id":"d30","label":"yes","failures":[]}
+{"id":"d31","label":"partly","failures":["floating"],"note":"steel detached from wood part"}
+{"id":"d32","label":"partly","failures":["structure","shape_choice"],"note":"waaaay over-extended piece at the top of the clock, also no clockface"}
+{"id":"d33","label":"yes","failures":[]}
+{"id":"d34","label":"yes","failures":[]}
+{"id":"d35","label":"partly","failures":["missing_part"],"note":"missing the back slats on the top of the seatback"}
+{"id":"d36","label":"yes","failures":[]}
+{"id":"d37","label":"partly","failures":[],"note":"missing doorhandle"}
+{"id":"d38","label":"partly","failures":[],"note":"tapering is the opposite of what I'd expect"}
+{"id":"d39","label":"partly","failures":[],"note":"missing clock face"}
+{"id":"d40","label":"partly","failures":[],"note":"missing many pieces, looks like a seat"}
+{"id":"d41","label":"partly","failures":[],"note":"gap between top and dry wall"}
+{"id":"d42","label":"partly","failures":["structure","floating"],"note":"missing seatand the arm chair is a bit low"}
+{"id":"d43","label":"yes","failures":[]}
+{"id":"d44","label":"partly","failures":["structure"],"note":"looks more like a glass table"}
+{"id":"d45","label":"yes","failures":[]}
+{"id":"d46","label":"partly","failures":["missing_part"],"note":"3 sides are open"}
+{"id":"d47","label":"partly","failures":["missing_part"],"note":"missing a roof"}
+{"id":"d48","label":"partly","failures":["structure"],"note":"massive gap underneath the fence that it ends up being more like a door"}
+{"id":"d49","label":"partly","failures":["structure","shape_choice"],"note":"steps are overlapping making it into a rectangle"}
+{"id":"d50","label":"partly","failures":[],"note":"gap between dry wall and half wall is really small"}
+{"id":"d51","label":"partly","failures":["missing_part"],"note":"missing front"}
+{"id":"d52","label":"partly","failures":["missing_part"],"note":"looks more like a table with an open cabit, missing kitched stuff"}
+{"id":"d53","label":"yes","failures":[]}
+{"id":"d54","label":"partly","failures":["missing_part"],"note":"missing a lot of small pieces"}
+{"id":"d55","label":"partly","failures":["structure","missing_part"],"note":"looks like a door on the ground"}
+{"id":"d56","label":"partly","failures":["structure","missing_part"],"note":"looks like a door, missed the fence"}
+{"id":"d57","label":"partly","failures":["buried"],"note":"looks like the barral is hidden in the block"}
+{"id":"d58","label":"yes","failures":[]}
+{"id":"d59","label":"partly","failures":["structure"],"note":"looks overall good but added in a steel box that needs to be hallowed around the strucutre"}
+{"id":"d60","label":"partly","failures":[],"note":"3 sided"}

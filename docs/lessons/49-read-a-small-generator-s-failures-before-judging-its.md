@@ -8,6 +8,8 @@ section: Acting, refusals and learning
 amended:
 - date: '2026-11-29'
   why: its evidence moved to stage1/posthoc.md when the results were split
+- date: '2026-12-11'
+  why: stage 1b's final test tested the encoding it proposed
 ---
 **Most of the small model's refused objects were malformed boxes, a pattern consistent with confusing a corner
 and a size but not yet separated from a capacity limit.** *Evidence:* the spec generator spike, stage 1
@@ -23,3 +25,6 @@ for a new spike plan (the stage 1 files are frozen): an encoding that can't put 
 a grammar), and feedback that names the primitive and the axis. If they work, the same question applies to the
 world's refusals a Maxim agent reads: whether saying where an action failed, within the information rules, helps
 it learn.
+*Tested (stage 1b, `docs/design/research/specgen_spike/stage1b_results.md`):* the corner-plus-size encoding (H3)
+cut S's `out_of_range` from 40 to 3 of 178 test samples and raised its M1 by 0.185 [0.084, 0.287], so S adopted H3;
+the failure was the format. It did not make S's objects good: S's C1 stayed under 0.07 in every arm (lesson 63).
