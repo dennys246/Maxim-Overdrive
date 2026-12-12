@@ -15,6 +15,9 @@
 # - how parts meet at a corner and how a pane or door sits in a frame (C2);
 # - H3's stacking rule says whose height, and covers boxes side by side (A7);
 # - rules the grammar already enforces are cut (N1), and H2's fault text follows the reply's definition of parts (N3).
+# The fold's delta (docs/design/reviews/specgen_stage1c/prompts_delta1_*.md): a pane or door fills its frame's
+# opening (D3); panels around open space only as a remedy for weight (D4); the name rule says what its words are
+# (D9); H1 keeps the part-number range, which step 3 checks and no grammar enforces (N7).
 version: 1
 pack: 5
 
@@ -34,14 +37,14 @@ instructions:
 
     Two primitives touch when they share part of a face: a top, a bottom or a side. Meeting only along an edge or at
     a corner is not touching. Primitives may touch, but never overlap: they never share any volume. Where two boards
-    meet at a corner, one ends at the other's face. A pane or a door sits beside its frame, never inside it. Every
-    primitive stands on the floor or touches another, through a chain of touching primitives down to the floor.
+    meet at a corner, one ends at the other's face. A pane or a door fills its frame's opening, touching the frame,
+    never sharing its volume. Every primitive stands on the floor or touches another, through a chain of touching
+    primitives down to the floor.
 
     The object weighs at most 500 kg. Weight is volume times the material's weight per 1,000 cm3 (a 10 cm cube):
     concrete 2.4 kg, steel 7.85 kg, glass 2.5 kg, wood 0.6 kg, drywall 0.8 kg. A steel sheet 100 by 50 by 1 cm is
-    5,000 cm3 and weighs 39 kg. Build an enclosed object from panels around open space, never as a solid block. If
-    the object would be too heavy, make its parts thinner or hollow, or use a lighter material; keep the size the
-    request implies. It has at most 32 primitives.
+    5,000 cm3 and weighs 39 kg. If the object would be too heavy, build it from panels around open space, make its
+    parts thinner, or use a lighter material; keep the size the request implies. It has at most 32 primitives.
 
     $scope
     $reply
@@ -63,12 +66,12 @@ instructions:
       reply: |-
         Plan the parts before any geometry. Reply with {"format": "r1", "intent": one sentence saying what the parts
         are, "name": a lowercase_snake_case name, "parts": [...], "primitives": [...]}, with the keys in that order.
-        - "parts" lists the object's parts, numbered from 0 in the order listed, each {"name": a short name of at
-          most 8 lowercase letters or digits, then up to two more of at most 7, joined by _, unique in the object,
-          "function": one of $functions, "rests_on": a list of what the part rests on, each "floor" or the number of
-          another part}.
-        - Every primitive starts with "part": the number of the part it belongs to. A part may have several
-          primitives, and every part has at least one.
+        - "parts" lists the object's parts, numbered from 0 in the order listed, each {"name": one to three words of
+          lowercase letters or digits joined by _, the first at most 8 characters and each other at most 7, unique in
+          the object, "function": one of $functions, "rests_on": a list of what the part rests on, each "floor" or
+          the number of another part}.
+        - Every primitive starts with "part": the number of the part it belongs to, from 0 up to one less than the
+          number of parts. A part may have several primitives, and every part has at least one.
         - A part touches everything it rests on: one of its primitives touches a primitive of each part it rests on.
           A part resting on "floor" has a primitive standing on the floor. A part never rests on itself.
     # H2, step 5's faults fed back: the reply is also judged by the spec rules.

@@ -34,7 +34,7 @@ over stage 1b's rule 3 (O156 (2)).
   "done", help? Its view and round are stated whether or not T2 was kept.
 - **T4, decomposition with assembly.** Does writing each part in its own frame, placed by an assembler, help? T4
   runs only if placement is the main reason for at least a quarter of the owner's not-yes labels in the last R&D
-  step (§7), the owner's trigger, not an outcome bar. Its contract is its own document.
+  step (§7), the owner's trigger, not an outcome bar. Its contract is its own document, with its own review.
 - **The final test** asks whether the pipeline R&D ends with is ready, on local and hosted models alike (§7).
 
 ## 3. What stays from stage 1b
@@ -80,32 +80,31 @@ a part the list forgot.
 ## 5. The text view (T3)
 
 Code turns the current object into text (`view-1`). It is a pure function of the spec: parts in index order,
-contacts in index-pair order, and no set or dict iteration order reaching the text. It is tested for one output under
-two `PYTHONHASHSEED`s. It shows (O165):
+contacts in index-pair order, and no set or dict order reaching the text. It shows (O165a):
 1. **Parts:** each part (the list's under T2, else r1's plan parts), its primitives, and under T2 its built count
-   against its listed count.
+   against the listed one.
 2. **Contacts:** which parts touch, by step 5's contact rule; each gap between them up to 5 cm, each overlap, and
    each pair meeting only at an edge or corner, in centimetres; and each primitive step 5 finds with no chain to
    the floor.
-3. **Extents:** the object's and each part's, from corner to corner in centimetres.
+3. **Extents:** the object's and each part's, corner to corner, in centimetres.
 4. **Three views:** top, front and side, as character grids at 10 cm, at most 30 × 30 each, with a legend and each
    row's height. A part marks every cell its projection overlaps by any positive area, so no part with a primitive
    is missing; where parts share a cell, the one nearest the viewer shows, then the lowest index.
 
-Every item reads the spec only. The view never states what the world holds (D36 (3)). A view without item 4 is
-`view-1a`; T3's plan says whether it measures that first.
+The view never states what the world holds (D36 (3)). A view without item 4 is `view-1a`; T3's plan says whether it
+measures that first.
 
 **The loop** runs only on a sample whose scored attempt passed M1; every other sample is scored as it stands.
-**A round** is a fresh conversation built from state: the generator's rules in the geometry call's words, the
-prompt, the list (under T2), the current object re-serialized from its parsed spec in the arm's form, without
-`name` or `intent`, its view, and one plain line per earlier round from fixed sentences that name no code ("round
-1's revision replaced the object"; "round 2's revision broke a world rule"). A round is one call, with no retry. It
-returns, under one grammar, a revised object in the arm's reply format or `{"format": "done-1"}`; under T2 the
-revision is `round-1`, a revised list with the `r1p` object built from it, the list held to §4's refusals first
-(O165). A revision runs steps 1 to 5 and the list check, and replaces the current object only if its list passes,
-it passes M1 and, each counted separately, it has no M2 flag the current object lacks, no more step 5 faults and no
-more list faults. **The scored object** is the current one when the loop ends: at `done`, at a reply that fails to
-read, or after 3 rounds. So the loop never lowers M1 or C1 candidates.
+**A round** is a fresh conversation built from state: the geometry call's rules in its words, less the fault paragraph
+(a round feeds none back) and, under T2, with the list open to change; the prompt; the list (under T2); the current
+object re-serialized from its spec in the arm's form (`r1p` under T2), without `name` or `intent`; its view; and one
+plain line per earlier round in `feedback.yaml`'s words, naming no code. A round is one call, with no retry, returning
+under one grammar a revised object in the arm's reply format or `{"format": "done-1"}`; under T2 the revision is
+`round-1`, a revised list with the `r1p` object built from it, the list held to §4's refusals first (O165). A revision
+runs steps 1 to 5 and the list check, and replaces the current object only if its list passes, it passes M1 and, each
+counted separately, it has no M2 flag the current object lacks, no more step 5 faults and no more list faults. **The
+scored object** is the current one when the loop ends: at `done`, at a reply that fails to read, or after 3 rounds. So
+the loop never lowers M1 or C1 candidates.
 
 ## 6. Thinking, tokens and context
 
@@ -168,7 +167,7 @@ A model labels in place of the owner only as `stage1c_j0.md` allows (O154).
 ## 9. Files and determinism
 
 Stage 1c's run records are `specgen1c-run` v1. A sample's key is (step or `final`, pipeline, prompt-set hash, prompt, seed),
-where pipeline is the digest of the pack, model, arm, decoding and engine configuration. Every call is recorded
+where pipeline is the digest of the pack and every other text file its calls are built from, model, arm, decoding and engine configuration. Every call is recorded
 with its role (list, geometry, round k), attempt, seed and reply, and the scored object is named. Labels are
 `specgen1c-labels` v1 (rater: owner or judge; value: `yes` or `not_yes`; main reason) and the panel is
 `specgen1c-panel` v1. `parts-1`, `r1p`, `round-1`, `done-1` and `view-1` are versioned in the frozen instrument, with each

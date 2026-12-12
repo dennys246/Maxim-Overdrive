@@ -33,8 +33,8 @@ STOOL = _stool()
 
 STOOL_VIEW = f"""\
 Parts:
-part 0 seat (seat): primitives 0; built 1 of 1 listed
-part 1 legs (leg): primitives 1, 2; built 2 of 2 listed
+part 0 seat (seat): primitives 0; 1 built, at least 1 listed
+part 1 legs (leg): primitives 1, 2; 2 built, at least 2 listed
 Contacts:
 parts 0 and 1: touch
 Not reaching the floor: none

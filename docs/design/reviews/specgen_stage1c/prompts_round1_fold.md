@@ -86,3 +86,55 @@ status stays **open** until a delta reviewer reads the tree and sets it (O25).
 - `mypy --strict` on `spikes/specgen1c` reports only stage 1b's existing missing `jsonschema` stubs.
 - ruff is clean.
 - Guards proven by mutation: the floating primitive (2 red), edge contact (1), the copy pin (1), cause indices (1), `on_floor_mixed` (4), `list_refused` (2), T2's scope slot (1), the round's blanked checks (1), and the reader's counts (1).
+
+## Delta 1
+
+Three lenses read the fold's diff (`prompts_delta1_executor_trust.md`, `prompts_delta1_architecture_wire.md`,
+`prompts_delta1_text.md`). **Two of the author's claims were false**, both found by the executor lens: `over_budget`
+is not only mass on stage 1c's paths (step 2 bounds a primitive's high side only, so a cylinder centred on x = 0 makes
+a light object 350 cm across), and C4's reason above is false (a cylinder with `z_cm [20, 5]` passes B3's schema
+and reaches `out_of_range`). The author also cited O165 for changes it doesn't rule; O165a now records them.
+
+**Statuses the delta's reviewers set on round 1's findings:** fixed: A1, A2, A3, A5, A6, A7, A10, A11, A12, A13,
+B-1, B-2, S-1, S-2, S-4, S-5, S-6, S-7, S-9, S-10, S-11, S-12, A N1, A N2, A N3, A N6, A N8, B N-1, B N-2, C1, C3,
+C5; fixed in part: A8 (the rest deferred to step P), S-3 (the rest to step 2); deferred: N-3, N-4, N-5; rejected:
+A15 (a ruled check, not a deferral), C7 (no stage 1c text calls pack 3 harmful; O165 says its run taught nothing);
+open: A4, A9, A14 (the owner's), C2 and C6 (reopened by D3 and D2), C4, S-8.
+
+**The delta's findings, with the author's proposed status** (the delta 2 reviewers set them):
+
+| Finding | Proposed | Where, and what |
+|---|---|---|
+| S-a `over_budget` can be extent; A4 | fixed | `sentences_1b.yaml`: "weighs more than 500 kg or is more than 300 cm across on some axis". Tests reach step 4 under the r1 schema with the 350 cm cylinder (extent) and the steel block (mass), and show the schema stops a 33rd primitive. |
+| S-b `read_texts` tracebacks | fixed | `texts._fields` (via `feedback.template_fields`: no spec, no conversion), `_dollars` (valid `$` naming only `$functions`, in the list call's system text and every slot override), a YAML value JSON can't hold. Each probe is a refusal test. |
+| N-a floor twice | fixed | "names floor with other entries"; `["floor", "floor"]` tested. |
+| N-b "built 5 of 4" | fixed | "5 built, at least 4 listed". |
+| N-c the copy pin | fixed | All six texts pinned exactly. |
+| N-d `written` provenance | deferred to step 4 | Docstring says it must come from `read_parts`; plan step 4 reads `round-1`'s list through it. |
+| N-e; C4 | fixed; deferred | `out_of_range`: "a primitive whose end is not past its start on some axis"; reversed ends tested reaching step 4. C4 (no primitive index) is rare; trigger in plan step 5: step P's attempts repeat a cylinder's `out_of_range`. |
+| N-f stage 1b's reader on a bad copy | fixed | `feedback.read_sentences_1b` checks the shape the frozen reader assumes, then calls it; nine refusal tests. |
+| N1, D1 the T2 round's list form | fixed | The round's T2 reply gives the item form, `$functions`, the name rule and the caps in the list call's words; a test holds both texts to the same phrases. The list is still shown as numbered lines. |
+| N2, D2 the round's scope | fixed | Non-T2 rounds keep the geometry call's scope; under T2 it is pack 5's sentence verbatim plus permission to change the list. Brief §5 says a round drops the fault paragraph and why. A test holds each round to the geometry text with only those slots changed. |
+| N3, D6 history lines | fixed | "something in it was worse than in the object shown"; "it broke one of the rules above". Pinned. O165a records the change to O164's item 15. |
+| N4 attribution | fixed | O165a (author's record) lists what went ahead without a ruling; brief §5 and plan items 3, 11 and 15 cite it. |
+| N5 pipeline binding | fixed | `records.pipeline` takes `texts`, each other text file's SHA-256, inside the digest; brief §9 says so. `header_record` now copies, after a test showed it aliased the caller's mapping. |
+| N6 `parts_budget` in rounds | deferred to step 4 | In plan step 4. |
+| N7 H1's range; deltas edited | fixed | Range restored; O165a says the fixes reach H1, H2 and H3. |
+| N8 "rests on" | fixed | `plan_rest` says "rests on", the plan's own word. |
+| N9 homes for deferrals | fixed | Plan steps 2, 4 and 5 carry S-3, N-4, N-d, N6, N-3, N-5, D12, C4 and A8. |
+| N10 | fixed | C's Q2 to Q6 moved verbatim to `prompts_round1_C_evidence_q2_q6.md` (2,682 words left); brief §5 quotes no history sentence; a test holds `round-1`'s prose key order to `ROUND_KEY_ORDER`; T4's "with its own review" is back. |
+| D3 pane in frame | fixed | "fills its frame's opening, touching the frame, never sharing its volume". |
+| D4 panels rule | fixed | Panels only as a remedy for weight. |
+| D5 the goal's overlaps | fixed | "two primitives overlap". |
+| D7 T2's fault count | fixed | T2's `checks` names three faults, `parts_count` included. |
+| D8 "build each part on it" | fixed | "build every part in it". |
+| D9 name rule | fixed | "one to three words of lowercase letters or digits joined by _, the first at most 8 characters and each other at most 7", in the list call, H1 and the T2 round. |
+| D10 `plan_rest` vocabulary | fixed in part | "rests on" (N8); under T2 the list is shown numbered, so the part numbers it names are visible. |
+| D11 grid columns | deferred | Extents cover it. Trigger: step 4's dry run shows a misread column. |
+| D12 thin sheets | deferred to step 5 | Step P's record says it. |
+
+**Checks:** 306 tests pass; source modules at 100% branch coverage; mypy reports only the `jsonschema` stub; ruff is clean.
+Guards proven by mutation (each red, none a collection error): the six pinned sentences (3 tried, each 1 red),
+`texts` refusals (7 mutations, 1 to 3 red each), the stage 1b shape check (4, 1 to 7 red), the pipeline's `texts`
+check (2) and the header copy (1), `on_floor_mixed`'s wording (2), the view's count wording (2), and the prompt
+texts (10 reverts of D1, D2, D3, D5, D6, D7, N3, N7 and N10, each 1 or 2 red).

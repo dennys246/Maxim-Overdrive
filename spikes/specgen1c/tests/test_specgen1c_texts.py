@@ -3,6 +3,7 @@ messages each call sends, and the prompt review's text findings pinned so a late
 
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -15,7 +16,7 @@ from specgen1b.arms import ARMS
 from specgen1b.pack import read_pack
 from specgen1b.reply import breaks_schema
 from specgen1b.strict import FileRefused
-from specgen1c import listcheck, texts
+from specgen1c import listcheck, parts, texts
 from specgen1c.parts import PACK_4, PartsList, check_list, insert
 
 B3 = ARMS["B3"]
@@ -42,11 +43,30 @@ def test_pack_5_reads_under_stage_1bs_reader_with_pack_4s_schemas_and_examples()
         "wheels to roll",
         "kg/m3",  # A5: weights per 1,000 cm3 instead
         "cabinets",  # no nouns in the construction advice either
+        "sits beside its frame",  # delta 1, D3: a pane fills its frame's opening
+        "never as a solid block",  # D4: panels only as a remedy for weight
+        "then up to two more",  # D9: the name rule in words that say what the words are
+        "request needs",  # D2: every call's scope is the request's named parts
+        "overlapping another",  # D5: overlaps within a part count too
+        "build each part on it",  # D8: "on" is the part-to-part relation
     ],
 )
-def test_no_arms_text_brings_back_what_the_review_removed(gone: str) -> None:
-    for arm in ARMS.values():
-        assert gone not in PACK.instructions(arm)
+def test_no_text_any_call_sends_brings_back_what_the_review_removed(gone: str) -> None:
+    for text in _every_text():
+        assert gone not in _flat(text)
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _every_text() -> list[str]:
+    """Every system text and goal a call sends: each arm's, the list call's, and under each of T2 or not, B3's
+    geometry call's and round's."""
+    found = [PACK.instructions(arm) for arm in ARMS.values()] + [TEXTS.list_system]
+    for t2 in (False, True):
+        found += [texts.geometry_instructions(PACK, TEXTS, B3, t2=t2), texts.round_instructions(PACK, TEXTS, B3, t2=t2)]
+    return found
 
 
 def test_every_arm_defines_touch_once_and_says_how_parts_meet() -> None:
@@ -127,6 +147,57 @@ def test_a_round_carries_the_geometry_rules_one_goal_and_no_fault_paragraph() ->
     assert '"format": "round-1"' not in texts.round_instructions(PACK, TEXTS, B3, t2=False)
 
 
+def test_a_round_keeps_the_geometry_calls_words_but_its_fault_paragraph_and_under_t2_its_reply_and_scope() -> None:
+    """Delta 1, D2 and N2: the round replaces only what brief §5 names."""
+    goal = "\n\n" + TEXTS.round_goal
+    no_checks = texts.instructions(PACK, B3, {"checks": ""}).rstrip()
+    assert texts.round_instructions(PACK, TEXTS, B3, t2=False) == no_checks + goal
+    t2_slots = {**TEXTS.t2_slots, "checks": "", **{k: TEXTS.round_slots_t2[k] for k in ("scope", "reply")}}
+    assert texts.round_instructions(PACK, TEXTS, B3, t2=True) == texts.instructions(PACK, B3, t2_slots).rstrip() + goal
+    assert _flat(TEXTS.round_slots_t2["scope"]).startswith(_flat(PACK.slots["scope"]) + " ")
+
+
+NAME_RULE = (
+    "one to three words of lowercase letters or digits joined by _, the first at most 8 characters and each other at "
+    "most 7"
+)
+
+
+def test_a_t2_round_states_the_lists_item_form_and_caps_as_the_list_call_does() -> None:
+    """Delta 1, D1 and N1: the round may revise the list, which is held to the list call's refusals first."""
+    list_call, t2_round = _flat(TEXTS.list_system), _flat(texts.round_instructions(PACK, TEXTS, B3, t2=True))
+    caps = [f"at most {parts.MAX_PARTS} parts", f"add up to at most {parts.MAX_PRIMITIVES}", "no part is named floor"]
+    for said in (NAME_RULE, ", ".join(INST.functions), *caps):
+        assert said in list_call, said
+        assert said in t2_round, said
+    assert all(f'"{key}"' in t2_round for key in ("source", "count", "function", "on"))
+
+
+def test_the_round_1_reply_text_names_its_keys_in_the_schemas_order() -> None:
+    """Delta 1, N10: the prose and texts.ROUND_KEY_ORDER can't split."""
+    first = TEXTS.round_slots_t2["reply"].split("\n- ")[0]
+    at = [first.index(f'"{key}"') for key in texts.ROUND_KEY_ORDER]
+    assert at == sorted(at)
+
+
+def test_h1_states_the_name_rule_and_the_part_number_range() -> None:
+    """Delta 1, D9 and N7: the part-name pattern in words, and the range step 3's plan_ref checks."""
+    h1 = _flat(PACK.instructions(B3))
+    assert NAME_RULE in h1
+    assert "from 0 up to one less than the number of parts" in h1
+
+
+def test_under_t2_the_geometry_call_names_the_three_faults_its_loop_feeds() -> None:
+    """Delta 1, D7: T2's loop adds parts_count to H2's two faults."""
+    assert "checked for three faults" in _flat(texts.geometry_instructions(PACK, TEXTS, B3, t2=True))
+    assert "checked for two faults" in _flat(texts.geometry_instructions(PACK, TEXTS, B3, t2=False))
+
+
+def test_the_round_goal_names_overlaps_within_a_part_and_the_requests_named_parts() -> None:
+    assert "two primitives overlap" in _flat(TEXTS.round_goal)
+    assert "a part the request names is missing" in _flat(TEXTS.round_goal)
+
+
 # --- refusals -------------------------------------------------------------------------------------------------------
 
 
@@ -169,6 +240,14 @@ def _part(raw: dict[str, Any], example: int, part: int) -> dict[str, Any]:
         (lambda r: r["round"]["slots_t2"].update(scope=1), "maps slot names to their texts"),
         (lambda r: r["round"].update(goal=""), "goal must be text"),
         (lambda r: r["done_1"]["properties"].update(format={"const": "done-2"}), "done_1 must be"),
+        # delta 1, S-b: each was a traceback, or accepted and a crash when the text was used
+        (lambda r: r["list_call"].update(user_template="Design: {prompt"), "not a template of plain"),
+        (lambda r: r["list_call"].update(user_template="Design: {prompt!r}"), "not a template of plain"),
+        (lambda r: r["list_call"].update(system=r["list_call"]["system"] + " $"), r"\$ placeholders"),
+        (lambda r: r["list_call"].update(system=r["list_call"]["system"] + " $other"), r"\$ placeholders"),
+        (lambda r: _part(r, 0, 1).update(on=[datetime.date(2020, 1, 1)]), "isn't JSON"),
+        (lambda r: r["geometry_t2"].update(part_line=r["geometry_t2"]["part_line"] + "{count:{index}}"), "plain"),
+        (lambda r: r["geometry_t2"]["slots"].update(scope="Build it from $nothing."), r"scope: its \$ placeholders"),
     ],
 )
 def test_the_texts_file_is_refused_unless_it_holds_to_pack_5(tmp_path: Path, edit: Any, match: str) -> None:

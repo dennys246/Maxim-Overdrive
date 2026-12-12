@@ -30,6 +30,7 @@ from specgen1b.pack import Pack
 from specgen1b.strict import FileRefused, exact_keys, read_yaml_mapping, version
 
 from specgen1c import HERE
+from specgen1c.feedback import template_fields
 from specgen1c.parts import FLOOR, PartsList, check_list, parts_schema, plan_parts
 
 PACKS = HERE / "packs"
@@ -63,8 +64,21 @@ class Texts:
     schemas: dict[str, dict[str, Any]]  # r1p, round-1, done-1
 
 
-def _fields(template: str) -> set[str]:
-    return {name for _, name, _, _ in string.Formatter().parse(template) if name is not None}
+def _fields(template: str, what: str) -> set[str]:
+    """The names a ``str.format`` template fills, each a plain ``{name}`` (feedback's rule), so what the reader
+    accepts is exactly what ``format`` later fills (delta 1, S-b)."""
+    try:
+        return template_fields(template)
+    except ValueError as exc:
+        raise FileRefused(f"{what}: {template!r} is not a template of plain {{name}} slots ({exc})") from exc
+
+
+def _dollars(text: str, allowed: set[str], what: str) -> str:
+    """A text ``string.Template`` fills: every ``$`` is a valid placeholder naming one of ``allowed``."""
+    template = string.Template(text)
+    if not template.is_valid() or not set(template.get_identifiers()) <= allowed:
+        raise FileRefused(f"{what}: its $ placeholders must be valid and among {sorted(allowed)}")
+    return text
 
 
 def _text(raw: Mapping[str, Any], key: str, what: str) -> str:
@@ -80,11 +94,11 @@ def _slots(raw: object, pack: Pack, what: str) -> dict[str, str]:
     unknown = set(raw) - set(pack.slots)
     if unknown:
         raise FileRefused(f"{what}: {sorted(unknown)} are no slots of pack {pack.number}")
-    return dict(raw)
+    return {k: _dollars(v, {"functions"}, f"{what}: {k}") for k, v in raw.items()}
 
 
 def _template(text: str, key: str, what: str) -> str:
-    if _fields(text) != _TEMPLATES[key]:
+    if _fields(text, what) != _TEMPLATES[key]:
         raise FileRefused(f"{what}: {key} must name exactly {sorted(_TEMPLATES[key])}")
     return text
 
@@ -101,7 +115,11 @@ def _list_example(raw: object, pack_example: Mapping[str, Any], what: str) -> tu
     prompt = pack_example["prompt"]
     if raw["prompt"] != prompt:
         raise FileRefused(f"{what}: the examples are pack 5's prompts, in order; expected {prompt!r}")
-    listed = check_list(generate.compact({"format": "parts-1", "parts": raw["parts"]}), "stop")
+    try:
+        written = generate.compact({"format": "parts-1", "parts": raw["parts"]})
+    except TypeError as exc:  # a YAML value JSON has no form for, such as a date
+        raise FileRefused(f"{what}: {prompt}'s list holds a value that isn't JSON: {exc}") from exc
+    listed = check_list(written, "stop")
     if not isinstance(listed, PartsList):
         raise FileRefused(f"{what}: {prompt}'s list fails the list check ({listed.code}, {listed.cause})")
     shown = pack_example["r1_h3"]
@@ -116,7 +134,7 @@ def _list_call(raw: object, pack: Pack, what: str) -> tuple[str, str, tuple[tupl
     if not isinstance(raw, dict):
         raise FileRefused(f"{what}: list_call is a mapping")
     exact_keys(raw, {"system", "user_template", "examples"}, what)
-    system = _text(raw, "system", what)
+    system = _dollars(_text(raw, "system", what), {"functions"}, f"{what}: system")
     if "functions" not in string.Template(system).get_identifiers():
         raise FileRefused(f"{what}: the list call's system text must name $functions, the instrument's list")
     user = _template(_text(raw, "user_template", what), "list user_template", what)

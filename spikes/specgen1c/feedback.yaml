@@ -6,7 +6,7 @@
 version: 1
 
 # The parts-list call (§4), keyed by code and cause; each fault is fed as "<code>: <sentence>", then `closing_list`.
-# Parts are named as the model wrote them, never by an index it never wrote (O165; the prompt review's S-9).
+# Parts are named as the model wrote them, never by an index it never wrote (O165a; the prompt review's S-9).
 list_faults:
   parts_read:
     truncated: "the reply was cut off before the parts list ended."
@@ -14,7 +14,7 @@ list_faults:
   parts_ref:
     duplicate_name: "two parts are named {name}; give each part its own name."
     floor_name: "a part is named floor; floor means the ground, so it can't name a part."
-    on_floor_mixed: "{name}'s on list has floor beside part names; floor goes alone, as [\"floor\"]."
+    on_floor_mixed: "{name}'s on list names floor with other entries; floor goes alone, as [\"floor\"]."
     on_unknown: "{name}'s on list names {entry}, which is not a part in the list."
     on_self: "{name}'s on list names {name} itself."
     no_chain: "{name} has no chain of on entries down to the floor."
@@ -27,10 +27,10 @@ closing_list: "Reply with a corrected parts list."
 # exact count (the prompt review's A11).
 parts_count: "part {part} ({name}) needs at least {count} primitives and has {built}."
 
-# A round's history line (§5): one per earlier round, naming no code and no metric (O165; the prompt review's A12,
+# A round's history line (§5): one per earlier round, naming no code and no metric (O165a; the prompt review's A12,
 # S-5). "Not used" says only what the replacement rule found.
 rounds:
   kept: "round {round}'s revision replaced the object."
-  failed_m1: "round {round}'s revision was not used: it broke a rule of the reply format or the world."
-  not_kept: "round {round}'s revision was not used: it had more faults than the object shown."
+  failed_m1: "round {round}'s revision was not used: it broke one of the rules above."
+  not_kept: "round {round}'s revision was not used: something in it was worse than in the object shown."
   list_refused: "round {round}'s revision was not used: its parts list was refused."

@@ -23,6 +23,7 @@ What the header's ``provenance`` holds (the frozen instrument, trees, lock, weig
 
 from __future__ import annotations
 
+import copy
 import math
 import re
 from collections.abc import Mapping, Sequence
@@ -40,7 +41,7 @@ FORMAT, VERSION = "specgen1c-run", 1
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")  # a file's SHA-256, as stage 1b's freeze manifest and Pack.sha256 write it
 STEPS = ("P", "T1", "T2", "T3", "T4", "final")  # P: the pack step (O165)
 HEADER_KEYS = {"kind", "format", "version", "step", "pipeline", "prompt_set", "provenance"}
-PIPELINE_KEYS = {"digest", "pack", "model", "arm", "decoding", "engine"}
+PIPELINE_KEYS = {"digest", "pack", "texts", "model", "arm", "decoding", "engine"}
 SAMPLE_KEYS = {"kind", "version", "key", "prompt", "calls", "scored"}
 KEY_KEYS = {"step", "pipeline", "prompt_set", "prompt_id", "seed"}
 PROMPT_KEYS = {"stratum", "family", "seen"}
@@ -62,17 +63,23 @@ class SampleKey:
         return asdict(self)
 
 
-def pipeline(*, pack: str, model: str, arm: str, decoding: Mapping[str, Any], engine: str) -> dict[str, Any]:
-    """The header's pipeline block: its parts and their digest, the key's ``pipeline``."""
-    parts = {"pack": pack, "model": model, "arm": arm, "decoding": dict(decoding), "engine": engine}
+def pipeline(
+    *, pack: str, texts: Mapping[str, str], model: str, arm: str, decoding: Mapping[str, Any], engine: str
+) -> dict[str, Any]:
+    """The header's pipeline block: its parts and their digest, the key's ``pipeline``. ``texts`` maps each file
+    besides the pack that a call's text is built from (``texts_05.yaml``, ``feedback.yaml``, ``sentences_1b.yaml``) to
+    its SHA-256, so an edit to any of them is another pipeline (brief §9; delta 1, N5)."""
+    parts = {"pack": pack, "texts": dict(texts), "model": model, "arm": arm, "decoding": dict(decoding)}
+    parts["engine"] = engine
     return {"digest": digest(parts), **parts}
 
 
 def header_record(
     *, step: str, pipe: Mapping[str, Any], prompt_set: str, provenance: Mapping[str, Any]
 ) -> dict[str, Any]:
-    head = {"kind": "header", "format": FORMAT, "version": VERSION, "step": step, "pipeline": dict(pipe)}
-    return {**head, "prompt_set": prompt_set, "provenance": dict(provenance)}
+    """A header holding copies of its parts, never its caller's own mappings (the pipeline's are nested)."""
+    head = {"kind": "header", "format": FORMAT, "version": VERSION, "step": step, "pipeline": copy.deepcopy(pipe)}
+    return {**head, "prompt_set": prompt_set, "provenance": copy.deepcopy(provenance)}
 
 
 def sample_record(
@@ -113,6 +120,9 @@ def _check_pipeline(pipe: Mapping[str, Any], name: str) -> None:
         raise FileRefused(f"{name}: the pipeline's model and arm are text, its decoding a mapping")
     if not _sha256_hex(parts["pack"]):
         raise FileRefused(f"{name}: the pipeline's pack is its file's SHA-256 in hex (Pack.sha256)")
+    texts = parts["texts"]
+    if not isinstance(texts, dict) or not all(isinstance(f, str) and _sha256_hex(h) for f, h in texts.items()):
+        raise FileRefused(f"{name}: the pipeline's texts map each text file's name to its SHA-256 in hex")
     _digest(parts["engine"], f"{name}: the pipeline's engine")
     if pipe["digest"] != digest(parts):
         raise FileRefused(f"{name}: the pipeline's digest isn't the digest of its parts")

@@ -3,14 +3,16 @@
 # does there. Stage 1b's frozen feedback.yaml and its results are unchanged; the checks are unchanged. Six sentences
 # differ from stage 1b's, each where the prompt review (docs/design/reviews/specgen_stage1c/prompts_round1_*.md) showed
 # it misstated its check, and tests/test_specgen1c_sentences.py pins exactly those six:
-# - plan_rest part and floor: contact is a shared patch of a face, never an edge or corner (lens C, C1), and "on" is
-#   the plan's word under T2 (lens A, A6);
+# - plan_rest part and floor: contact is a shared patch of a face, never an edge or corner (lens C, C1), and "rests
+#   on" is the word the plan it fires on writes (rests_on; delta 1, N8);
 # - parts_overlap: one pair's fact; "parts may touch, never overlap" was wrong for two primitives of one part and
 #   repeated once per pair (A8); pack 5 states the rule once;
 # - parts_disconnected: the chain is of primitives, not parts (A6);
-# - out_of_range: no form-specific keys (N4: B3 writes size_cm, never max_cm);
-# - over_budget: the one cause a reply can reach here, its mass (A4, C3): extent is refused at step 2 and more than
-#   32 primitives by the schema first (the test proves both).
+# - out_of_range: no form-specific keys (N4: B3 writes size_cm, never max_cm); a primitive's end not past its start
+#   on an axis, which covers no thickness and reversed ends alike (delta 1, N-e);
+# - over_budget: both causes a reply can reach here, its extent and its mass (A4, C3; delta 1, S-a: step 2 bounds
+#   only a primitive's high side, so a cylinder can reach below 0). More than 32 primitives is refused by the schema
+#   first. The tests prove all three.
 version: 1
 
 closing: "Reply with a corrected object."
@@ -38,8 +40,8 @@ spec_faults:
     duplicate_name: "part {part} has the same name as part {other}."
     no_primitive: "part {part} has no primitive."
   plan_rest:
-    part: "part {part} is on part {other} in the plan, but none of its primitives shares part of a face with part {other}; meeting only at an edge or corner is not contact."
-    floor: "part {part} is on the floor in the plan, but none of its primitives stands at the object's lowest level, which is the floor."
+    part: "part {part} rests on part {other} in the plan, but none of its primitives shares part of a face with part {other}; meeting only at an edge or corner is not contact."
+    floor: "part {part} rests on the floor in the plan, but none of its primitives stands at the object's lowest level, which is the floor."
 
 # Step 5, fed back only in H2 arms, with the primitive index and the plan index of its part (brief §4).
 rule_faults:
@@ -49,8 +51,8 @@ rule_faults:
 # Step 4's spec faults from place, as stage 1's A3 fed them: refusals.agent_text ("code" or "code (field)"), then
 # the code's sentence. Every spec-fault code place can raise has one; a code missing here is a bug, raised loudly.
 place_codes:
-  out_of_range: "a value is outside its range, such as a primitive with no thickness on some axis."
-  over_budget: "the object weighs more than 500 kg."
+  out_of_range: "a value is outside its range, such as a primitive whose end is not past its start on some axis."
+  over_budget: "the object weighs more than 500 kg or is more than 300 cm across on some axis."
   unknown_field: "a primitive or the object has a key the format doesn't have."
   missing_field: "a primitive or the object lacks a required key."
   bad_shape: "a value has the wrong shape, such as a list of the wrong length."

@@ -15,7 +15,8 @@ from specgen1c.records import SampleKey, header_record, pipeline, read_run, samp
 from simcore.core.digest import digest
 
 ENGINE = digest({"name": "engine-2", "context": 16384})  # an engine configuration's c14n digest
-PIPE = pipeline(pack="a" * 64, model="R", arm="B3", decoding={"temperature": 0.7}, engine=ENGINE)
+TEXTS = {"texts_05.yaml": "c" * 64, "feedback.yaml": "d" * 64, "sentences_1b.yaml": "e" * 64}
+PIPE = pipeline(pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding={"temperature": 0.7}, engine=ENGINE)
 PROMPTS = "b" * 64  # the prompt file's SHA-256, as the frozen instrument holds it
 KEY = SampleKey("T2", PIPE["digest"], PROMPTS, "p1", 7)
 
@@ -55,7 +56,9 @@ def test_a_run_file_round_trips_and_its_key_is_the_briefs(tmp_path: Path) -> Non
     other = SampleKey("T2", PIPE["digest"], PROMPTS, "p2", 7)
     no_list = _sample([_call("list", 10007), _call("list", 10107, attempt=1)], None, other)  # the list never passed
     head, samples = read_run(_write(tmp_path, _head(), [_sample(), no_list]))
-    assert head["pipeline"]["digest"] == digest({k: PIPE[k] for k in ("pack", "model", "arm", "decoding", "engine")})
+    assert head["pipeline"]["digest"] == digest(
+        {k: PIPE[k] for k in ("pack", "texts", "model", "arm", "decoding", "engine")}
+    )
     assert [s["key"] for s in samples] == [KEY.record(), other.record()]
     assert list(KEY.record()) == ["step", "pipeline", "prompt_set", "prompt_id", "seed"]
     assert samples[1]["scored"] is None
@@ -113,6 +116,9 @@ def _calls(*calls: dict[str, Any], scored: int | None = 1) -> Any:
         (_edit_head(["prompt_set"], "b" * 64 + "\n"), "prompt_set is the prompt file's SHA-256"),
         (_edit_head(["pipeline", "pack"], "pack_05"), "pack is its file's SHA-256"),
         (_edit_head(["pipeline", "pack"], 5), "pack is its file's SHA-256"),
+        (_edit_head(["pipeline", "texts"], []), "texts map each text file"),
+        (_edit_head(["pipeline", "texts"], {"feedback.yaml": "x"}), "texts map each text file"),
+        (_edit_head(["pipeline", "texts", "feedback.yaml"], "f" * 64), "isn't the digest of its parts"),
         (_edit_head(["pipeline", "engine"], "engine-2"), "engine must be a digest"),
         (_edit_head(["provenance"], []), "provenance is a mapping"),
         (_edit_sample(["version"], 2), "version 2 is not 1"),
@@ -179,7 +185,15 @@ def test_an_empty_file_and_a_repeated_key_are_refused(tmp_path: Path) -> None:
 
 def test_a_digest_of_another_scheme_is_refused(tmp_path: Path) -> None:
     head = _head()
-    head["pipeline"] = pipeline(pack="a" * 64, model="R", arm="B3", decoding={}, engine="sha512/c14n-1:" + "0" * 64)
+    head["pipeline"] = pipeline(
+        pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding={}, engine="sha512/c14n-1:" + "0" * 64
+    )
     with pytest.raises(FileRefused, match="engine is a sha512/c14n-1 digest"):
         read_run(_write(tmp_path, head, []))
     assert records.STEPS == ("P", "T1", "T2", "T3", "T4", "final")
+
+
+def test_a_header_holds_copies_so_editing_it_leaves_the_pipeline_unchanged() -> None:
+    head = header_record(step="P", pipe=PIPE, prompt_set=PROMPTS, provenance={"instrument": "x"})
+    head["pipeline"]["texts"]["feedback.yaml"] = "f" * 64
+    assert PIPE["texts"] == TEXTS

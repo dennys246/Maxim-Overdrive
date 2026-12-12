@@ -2,7 +2,7 @@
 round's history lines. Every sentence's slots are fixed per key and checked when the file is read, so a message can
 hold only whole numbers this code wrote and names the model wrote in its list, each held to r1's part-name pattern
 (brief §3's one exception): the list call's faults name parts as the model did, never by an index it never wrote
-(O165; the prompt review's S-9).
+(O165a; the prompt review's S-9).
 """
 
 from __future__ import annotations
@@ -60,9 +60,10 @@ class Sentences:
     rounds: dict[str, str]
 
 
-def _fields(template: str) -> set[str]:
-    """The slots a sentence names. A slot with a conversion or a format spec (``{round!r}``, ``{round:{x}}``) is
-    refused: it could parse here and still fail when filled."""
+def template_fields(template: str) -> set[str]:
+    """The slots a ``str.format`` template names, or ValueError (the one rule texts.py's templates are held to too).
+    A slot with a conversion or a format spec (``{round!r}``, ``{round:{x}}``) is refused: it could parse here and
+    still fail when filled."""
     fields = set()
     for _, name, spec, conversion in string.Formatter().parse(template):
         if name is None:
@@ -80,7 +81,7 @@ def _held(texts: Mapping[Any, str], slots: Mapping[Any, set[str]], what: str) ->
         if not isinstance(text, str):
             raise FileRefused(f"{what}: {key}'s sentence must be text")
         try:
-            named = _fields(text)
+            named = template_fields(text)
         except ValueError as exc:
             raise FileRefused(f"{what}: {key}'s sentence isn't a format string ({exc})") from exc
         if named != slots[key]:
@@ -115,10 +116,59 @@ def load_sentences() -> Sentences:
     return read_sentences(FEEDBACK)
 
 
+def _texts_of(raw: object, depth: int, what: str) -> list[str]:
+    """The sentences a mapping of ``depth`` levels holds, or FileRefused for any other shape."""
+    if not isinstance(raw, dict):
+        raise FileRefused(f"{what}: a mapping is required, not {type(raw).__name__}")
+    if depth > 1:
+        return [s for key, inner in raw.items() for s in _texts_of(inner, depth - 1, f"{what}: {key}")]
+    if not all(isinstance(text, str) for text in raw.values()):
+        raise FileRefused(f"{what}: each sentence must be text")
+    return list(raw.values())
+
+
+_SHAPED_1B = {
+    "spec_faults",
+    "rule_faults",
+    "place_codes",
+    "closing",
+    "parse_failure",
+    "world_outcome",
+    "world_outcome_codes",
+    "never_fed",
+}
+
+
+def _shaped_1b(path: Path) -> None:
+    """The shape stage 1b's frozen reader assumes and doesn't check (delta 1, N-f): its sentences nested as it reads
+    them, its code lists lists of text, and every sentence a template ``format`` can fill. Its own checks then run."""
+    raw = read_yaml_mapping(path)
+    missing = sorted(_SHAPED_1B - set(raw))  # unknown keys are the frozen reader's to refuse
+    if missing:
+        raise FileRefused(f"{path.name}: missing keys {missing}")
+    sentences = [*_texts_of(raw["spec_faults"], 2, "spec_faults"), *_texts_of(raw["rule_faults"], 1, "rule_faults")]
+    sentences += _texts_of(raw["place_codes"], 1, "place_codes")
+    sentences += _texts_of({k: raw[k] for k in ("closing", "parse_failure", "world_outcome")}, 1, path.name)
+    for key in ("world_outcome_codes", "never_fed"):
+        if not isinstance(raw[key], list) or not all(isinstance(code, str) for code in raw[key]):
+            raise FileRefused(f"{path.name}: {key} is a list of codes")
+    for text in sentences:
+        try:
+            template_fields(text)
+        except ValueError as exc:
+            raise FileRefused(f"{path.name}: {text!r} isn't a format string ({exc})") from exc
+
+
+def read_sentences_1b(path: Path) -> feedback_1b.Sentences:
+    """Stage 1c's corrected copy of stage 1b's sentences: held to the shape stage 1b's reader assumes, then read by
+    that reader (O165), so a malformed copy is refused, never a traceback."""
+    _shaped_1b(path)
+    return feedback_1b.read_sentences(path)
+
+
 @cache
 def load_sentences_1b() -> feedback_1b.Sentences:
-    """Stage 1c's corrected copy of stage 1b's sentences, read by stage 1b's own reader (O165)."""
-    return feedback_1b.read_sentences(SENTENCES_1B)
+    return read_sentences_1b(SENTENCES_1B)
 
 
 def _filled(template: str, slots: set[str], f: Fault, **extra: object) -> str:
@@ -143,7 +193,9 @@ def _list_values(f: Fault, written: PartsList | None) -> dict[str, object]:
 
 def list_message(f: Fault, written: PartsList | None = None, s: Sentences | None = None) -> str:
     """The user turn after a refused list call: its one fault, then the closing sentence. ``written`` is the list as
-    the model wrote it (``parts.read_parts``), for the names a sentence uses."""
+    the model wrote it, for the names a sentence uses, and must come from ``parts.read_parts``: that reader holds
+    every name and ``on`` entry to the part-name pattern by a full match, so nothing else reaches a message (delta 1,
+    N-d; step 4's ``round-1`` list goes through it too)."""
     s = load_sentences() if s is None else s
     assert f.cause is not None
     key = (f.code, f.cause)

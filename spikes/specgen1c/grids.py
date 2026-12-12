@@ -11,7 +11,7 @@
 - **Orientation:** from above, x runs right and y up the page; from the front (looking along +y), x right and z up;
   from the right side (looking along -x), y right and z up. A part shows as its index (0-9, then a-f); an empty cell
   as ".".
-- **Reading aids** (O165; the prompt review's S-3): a legend line, and each row led by its cells' lower edge in cm
+- **Reading aids** (O165a; the prompt review's S-3): a legend line, and each row led by its cells' lower edge in cm
   on the up axis, right-aligned to three characters.
 """
 

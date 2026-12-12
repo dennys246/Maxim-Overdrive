@@ -7,7 +7,7 @@
   entry to the whole of the name pattern (JSON Schema's ``pattern`` searches, and ``$`` matches before a final
   newline): under a grammar neither can break, and without one a break is refused, never guessed at.
 - **References** (``parts_ref``), causes in the brief's order, the first that holds: a duplicate name, a part named
-  ``floor``, "floor" beside part names in an ``on`` (O165: floor goes alone), an ``on`` entry naming no part, a part
+  ``floor``, "floor" with other entries in an ``on`` (O165a: floor goes alone), an ``on`` entry naming no part, a part
   on itself, a part with no chain to the floor.
 - **Budget** (``parts_budget``): more than 12 parts (cause ``parts``), then counts summing past
   ``imagination.Budget``'s primitive limit (cause ``primitives``), read from the engine's default budget; each fault
@@ -173,7 +173,8 @@ def _floor_name(parts: Sequence[ListedPart]) -> Fault | None:
 
 
 def _on_floor_mixed(parts: Sequence[ListedPart]) -> Fault | None:
-    """ "floor" beside part names: the floor goes alone, as ``["floor"]`` (the prompt review's A11)."""
+    """ "floor" with other entries, part names or a second "floor": the floor goes alone, as ``["floor"]`` (the
+    prompt review's A11)."""
     for p, part in enumerate(parts):
         if FLOOR in part.on and part.on != (FLOOR,):
             return _fault("parts_ref", "on_floor_mixed", part=p, entry=part.on.index(FLOOR))

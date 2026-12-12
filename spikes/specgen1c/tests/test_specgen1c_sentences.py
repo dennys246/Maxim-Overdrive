@@ -1,88 +1,126 @@
 """Stage 1c's copy of stage 1b's sentences (O165): read by stage 1b's own reader, different from stage 1b's frozen
-file in exactly the six sentences the prompt review showed wrong, and the one claim the copy adds (``over_budget`` is
-the object's mass) proven on the checks themselves."""
+file in exactly the six sentences the prompt review showed wrong, each pinned to its text, and the two claims the copy
+makes about its checks (what ``over_budget`` and ``out_of_range`` can mean here) proven on the checks themselves."""
 
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
+from typing import Any
 
-from _support1c import INST, box, checked, plan, r1
+import pytest
+import yaml
+from _support1c import INST, box, checked, cyl, plan, r1
 from specgen1b import feedback as feedback_1b
 from specgen1b.faults import READ, WORLD
 from specgen1b.pack import read_pack
+from specgen1b.strict import FileRefused
 from specgen1c import feedback
 from specgen1c.parts import PACK_4
 
 from simcore.core.imagination import DEFAULT_BUDGET
 
 CHANGED_FIXED = {
-    ("plan_rest", "part"),
-    ("plan_rest", "floor"),
-    ("parts_overlap", None),
-    ("parts_disconnected", None),
+    ("plan_rest", "part"): (
+        "part {part} rests on part {other} in the plan, but none of its primitives shares part of a face with part "
+        "{other}; meeting only at an edge or corner is not contact."
+    ),
+    ("plan_rest", "floor"): (
+        "part {part} rests on the floor in the plan, but none of its primitives stands at the object's lowest level, "
+        "which is the floor."
+    ),
+    (
+        "parts_overlap",
+        None,
+    ): "primitive {primitive} (part {part}) overlaps primitive {other_primitive} (part {other_part}).",
+    ("parts_disconnected", None): (
+        "primitive {primitive} (part {part}) has no chain of touching primitives down to the object's lowest level."
+    ),
 }
-CHANGED_PLACE = {"out_of_range", "over_budget"}
+CHANGED_PLACE = {
+    "out_of_range": "a value is outside its range, such as a primitive whose end is not past its start on some axis.",
+    "over_budget": "the object weighs more than 500 kg or is more than 300 cm across on some axis.",
+}
 
 
-def test_the_copy_differs_from_stage_1bs_file_in_exactly_the_six_corrected_sentences() -> None:
+def test_the_copy_differs_from_stage_1bs_file_in_exactly_six_sentences_each_pinned_to_its_text() -> None:
     frozen, copy = feedback_1b.load_sentences(), feedback.load_sentences_1b()
-    assert {k for k in frozen.fixed if frozen.fixed[k] != copy.fixed[k]} == CHANGED_FIXED
-    assert {k for k in frozen.place_codes if frozen.place_codes[k] != copy.place_codes[k]} == CHANGED_PLACE
+    assert {k: copy.fixed[k] for k in frozen.fixed if frozen.fixed[k] != copy.fixed[k]} == CHANGED_FIXED
+    differ = {k: copy.place_codes[k] for k in frozen.place_codes if frozen.place_codes[k] != copy.place_codes[k]}
+    assert differ == CHANGED_PLACE
     same_rest = replace(copy, fixed=frozen.fixed, place_codes=frozen.place_codes)
     assert same_rest == frozen  # closing, parse failure, world outcome and the code lists are stage 1b's
 
 
-def test_the_overlap_sentence_states_no_rule_and_plan_rest_names_edge_contact() -> None:
-    """A8: the overlap sentence is one pair's fact; the rule is stated once, in the pack."""
-    copy = feedback.load_sentences_1b()
-    assert "never overlap" not in copy.fixed[("parts_overlap", None)]
-    assert "edge or corner" in copy.fixed[("plan_rest", "part")]
-
-
-# --- over_budget is the object's mass: the other two causes never reach step 4 ----------------------------------------
-
-CM = 100  # metres to whole centimetres
+# --- what over_budget and out_of_range can mean once a reply reaches step 4 -----------------------------------------
 
 
 def _lone(*prims: dict[str, object]) -> str:
     return r1([plan("body", ["floor"])], *prims)
 
 
-def test_an_object_as_wide_as_the_world_allows_is_not_over_budget() -> None:
-    """Extent: every coordinate passes step 2 only inside 0 to 300 cm, so no object that reaches step 4 is wider than
-    the budget's extent; one exactly that wide, and light, passes M1."""
-    side = round(DEFAULT_BUDGET.max_extent_m * CM)
-    assert side == INST.reach_cm
-    frame = _lone(
-        box([0, 0, 0], [side, 10, 10], 0), box([0, 10, 0], [10, side, 10], 0), box([0, 0, 10], [10, 10, side], 0)
-    )
-    assert checked(frame).m1_pass
+def _world_fault(reply: str, code: str) -> None:
+    """The reply passes pack 4's r1 schema (what a local grammar or a hosted check holds it to) and is refused at
+    step 4 with this code."""
+    c = checked(reply, schema=read_pack(PACK_4, INST).schemas["r1"])
+    assert c.fault is not None
+    assert (c.fault.step, c.fault.code) == (WORLD, code), c.fault
 
 
-def test_the_schemas_stop_a_reply_past_the_extent_or_the_primitive_limit_before_step_4() -> None:
-    """Primitives and coordinates: the r1 schemas bound both at the budget. A local call decodes under the grammar
-    llama.cpp compiles from them, and a hosted reply is held to them on this side (O110): step 1 refuses it."""
-    pack = read_pack(PACK_4, INST)
-    for form in ("r1", "r1_h3"):
-        prims = pack.schemas[form]["properties"]["primitives"]
-        assert prims["maxItems"] == DEFAULT_BUDGET.max_primitives
-        for kind in prims["items"]["anyOf"]:
-            coords = [v for k, v in kind["properties"].items() if k.endswith("_cm") and v.get("type") == "array"]
-            assert all(c["items"]["maximum"] == INST.reach_cm for c in coords)
-    past = _lone(box([0, 0, 0], [INST.reach_cm + 1, 10, 10], 0))
-    too_many = _lone(*(box([0, 0, z], [10, 10, z + 1], 0) for z in range(DEFAULT_BUDGET.max_primitives + 1)))
-    for reply in (past, too_many):
-        c = checked(reply, schema=pack.schemas["r1"])
-        assert c.fault is not None
-        assert c.fault.step == READ, c.fault
-    unconstrained = checked(past, grammar=False)  # and with no schema at all, step 2 refuses the reach
-    assert unconstrained.fault is not None
-    assert unconstrained.fault.step < WORLD
+def test_an_object_wider_than_300_cm_reaches_step_4_and_is_refused_over_budget() -> None:
+    """Extent (delta 1, S-a): step 2 bounds a primitive's high side only, so a cylinder centred on x = 0 reaches 50 cm
+    below it; beside a 300 cm board the object is 350 cm across and light."""
+    assert round(DEFAULT_BUDGET.max_extent_m * 100) == INST.reach_cm
+    _world_fault(_lone(box([0, 0, 0], [INST.reach_cm, 10, 10], 0), cyl([0, 40], 50, [0, 10], 0, "wood")), "over_budget")
 
 
 def test_a_heavy_object_is_refused_over_budget_for_its_mass() -> None:
-    """The one cause left: a solid steel block of 50 x 50 x 30 cm is 589 kg."""
-    c = checked(_lone(box([0, 0, 0], [50, 50, 30], 0, "steel")), grammar=False)
-    assert c.fault is not None
-    assert (c.fault.step, c.fault.code) == (WORLD, "over_budget")
-    assert c.fault.agent_text == "over_budget"  # no field: the mass branch, not the primitive count's
+    """A solid steel block of 50 x 50 x 30 cm is 589 kg."""
+    _world_fault(_lone(box([0, 0, 0], [50, 50, 30], 0, "steel")), "over_budget")
+
+
+def test_the_schemas_stop_a_reply_with_more_primitives_than_the_budget_before_step_4() -> None:
+    """The count, the third cause: the r1 schemas bound it at the budget. A local call decodes under the grammar
+    llama.cpp compiles from them, and a hosted reply is held to them on this side (O110): step 1 refuses it."""
+    pack = read_pack(PACK_4, INST)
+    too_many = _lone(*(box([0, 0, z], [10, 10, z + 1], 0) for z in range(DEFAULT_BUDGET.max_primitives + 1)))
+    for form in ("r1", "r1_h3"):
+        assert pack.schemas[form]["properties"]["primitives"]["maxItems"] == DEFAULT_BUDGET.max_primitives
+        c = checked(too_many, schema=pack.schemas[form])
+        assert c.fault is not None
+        assert c.fault.step == READ, c.fault
+
+
+def test_a_cylinder_whose_top_is_below_its_bottom_reaches_step_4_out_of_range() -> None:
+    """Delta 1 (N-e, C4): the schema bounds each value, not their order, so reversed ends reach the world's check."""
+    _world_fault(_lone(cyl([30, 30], 10, [20, 5], 0)), "out_of_range")
+
+
+# --- a malformed copy is refused, never a traceback (delta 1, N-f) --------------------------------------------------
+
+
+def _copy_edited(tmp_path: Path, edit: Any) -> Path:
+    raw = yaml.safe_load(feedback.SENTENCES_1B.read_text())
+    edit(raw)
+    out = tmp_path / "sentences_1b.yaml"
+    out.write_text(yaml.safe_dump(raw, sort_keys=False))
+    return out
+
+
+@pytest.mark.parametrize(
+    ("edit", "match"),
+    [
+        (lambda r: r.update(spec_faults=[]), "spec_faults: a mapping is required"),
+        (lambda r: r["spec_faults"].update(plan_rest="x"), "spec_faults: plan_rest: a mapping is required"),
+        (lambda r: r.update(rule_faults="x"), "rule_faults: a mapping is required"),
+        (lambda r: r["place_codes"].update(over_budget=5), "place_codes: each sentence must be text"),
+        (lambda r: r.update(closing=3), "each sentence must be text"),
+        (lambda r: r.update(world_outcome_codes=5), "world_outcome_codes is a list of codes"),
+        (lambda r: r["rule_faults"].update(parts_overlap="primitive {primitive"), "isn't a format string"),
+        (lambda r: r.pop("never_fed"), r"missing keys \['never_fed'\]"),
+        (lambda r: r.update(extra=1), "unknown keys"),  # the frozen reader's own check, still reached
+    ],
+)
+def test_a_malformed_copy_is_refused(tmp_path: Path, edit: Any, match: str) -> None:
+    with pytest.raises(FileRefused, match=match):
+        feedback.read_sentences_1b(_copy_edited(tmp_path, edit))

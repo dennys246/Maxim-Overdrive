@@ -328,7 +328,11 @@ def test_every_list_fault_has_its_sentence_and_the_closing() -> None:
             [listed("a", ["floor"]), listed("b", ["c"])],
             "parts_ref: b's on list names c, which is not a part in the list.",
         ),
-        ([listed("a", ["floor"]), listed("b", ["a", "floor"])], "parts_ref: b's on list has floor beside part names"),
+        (
+            [listed("a", ["floor"]), listed("b", ["a", "floor"])],
+            "parts_ref: b's on list names floor with other entries",
+        ),
+        ([listed("a", ["floor", "floor"])], "parts_ref: a's on list names floor with other entries"),  # delta 1, N-a
         ([listed("a", ["floor"]), listed("a", ["floor"])], "parts_ref: two parts are named a;"),
         ([listed("a", ["a"])], "parts_ref: a's on list names a itself."),
     ],
@@ -373,6 +377,15 @@ def test_history_lines_name_their_round_and_no_code_or_metric() -> None:
         assert "_" not in line
         assert "M1" not in line
         assert "better" not in line  # the replacement rule never judges "better" (the prompt review's A12)
+
+
+def test_each_not_used_line_says_only_what_its_outcome_established() -> None:
+    """Delta 1, N3 and D6: a revision is not kept for a new flag or more of any one kind of fault (rounds.replaces),
+    so "more faults" overclaimed a trade; M1 covers every rule the round's text states, not the format alone."""
+    said = "round 1's revision was not used: "
+    assert history_line(1, "not_kept") == said + "something in it was worse than in the object shown."
+    assert history_line(1, "failed_m1") == said + "it broke one of the rules above."
+    assert history_line(1, "list_refused") == said + "its parts list was refused."
 
 
 def _edited_feedback(tmp_path: Path, edit: Any) -> Path:

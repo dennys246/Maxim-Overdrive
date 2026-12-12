@@ -1,6 +1,6 @@
 """The text view (brief §5, T3): ``view-1``, items 1 to 4, and ``view-1a``, items 1 to 3, as a pure function of a
 converted spec and its plan parts. Every item reads the spec only, never what the world holds (D36 (3)), and shows only
-what can differ between objects (O165; the prompt review's B-1 and S-1).
+what can differ between objects (O165a; the prompt review's B-1 and S-1).
 
 1. **Parts:** each part (the list's under T2, else r1's plan parts), its primitives, and under T2 how many it built
    against how many the list gave it.
@@ -71,7 +71,7 @@ def parts(obj: Object) -> list[str]:
     for p, name in enumerate(obj.names):
         members = obj.members(p)
         prims = "primitives " + ", ".join(map(str, members)) if members else "no primitives"
-        listed = "" if obj.counts is None else f"; built {len(members)} of {obj.counts[p]} listed"
+        listed = "" if obj.counts is None else f"; {len(members)} built, at least {obj.counts[p]} listed"
         lines.append(f"part {p} {name} ({obj.functions[p]}): {prims}{listed}")
     return lines
 
