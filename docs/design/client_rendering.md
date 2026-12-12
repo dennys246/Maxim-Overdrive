@@ -328,12 +328,12 @@ deletion. Godot's exit status is never trusted alone.
 ### 7.5 Connecting
 
 - **The token** (boundaries §5.3) is read with `OS.get_environment` or from its file.
-- **The connection** is `WebSocketPeer.connect_to_url("ws://127.0.0.1:<port>")` [ran], polled each `_process`.
+- **The connection** is `WebSocketPeer.connect_to_url("ws://<host>:<port>")` (O155) [ran on `127.0.0.1`], polled
+  each `_process`.
   `was_string_packet()` separates JSON from frames [ran].
-- **No `Origin` header** (boundaries §5.3): `handshake_headers` is never set. A Python listener test fails if one
-  appears.
-- **The order** is the handshake (boundaries §5.3), then `snapshot`. Anything unknown is refused loudly, with the
-  reason shown.
+- **No `Origin` header** (boundaries §5.3): `handshake_headers` is never set. A Python listener test catches one.
+- **The order** is the handshake (boundaries §5.3), then `snapshot`. Anything unknown is refused loudly, the reason
+  shown.
 
 ## 8. Client budgets (EX-S12, CR-S5)
 

@@ -470,7 +470,7 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
     trigger: guests joining from beyond localhost (Phase 5).
   - Every converter moves to `simcore.core.converters` and `Converter` is a closed union again (A7); deferred because
     it edits `scene.py` and the loaders, which `phase1/sim-replay` is changing; trigger: that branch's merge.
-- The shipped path: the game launches the host (tokens, the 0600 token file, `start`, the hello deadline and the
+- The shipped path: the game launches the host as its own process (O155; tokens, the 0600 token file, `start`, the hello deadline and the
   session and guest caps read from `data/server/`, Architecture N5) with a `dispatch` for the
   messages after `welcome`, the live frame encoder reads published frames (their tick and region ids come with
   step 5a), and the client's scene owns a `NetClient`. Until then the server, `encode_cells`, `player_text` and
