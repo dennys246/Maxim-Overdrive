@@ -453,8 +453,8 @@ and cancelling a model call is a `cancelled(prefix)` reply under OD-A14.
   stays the player's opt-in, kept efficient and within the provider's rules (O158). Imagined objects hold their thin parts only once
   `subcell_solids.md` S1 lands (the S1 row: after 6.0b, O156 (6)). When this phase's design starts, ask Maxim the two questions
   O57 defers.
-- Content standards (O158): a gate on the spec beside the IP gate, with rules per region where the game is played;
-  a lawyer reviews the rules before release.
+- Content standards (O158): a gate on the spec beside the IP gate, with rules per region where the game is played,
+  designed before any hosted caller ships; a lawyer reviews the rules before release.
 - An IP gate in front of `simcore.core.imagination.place`, shipped with the LLM caller that feeds it, never after it
   (design: `docs/design/ip_and_licensing.md` §3, once reviewed).
 - Assets are derived deterministically from specs: meshes from cells, procedural impact and burn sounds from

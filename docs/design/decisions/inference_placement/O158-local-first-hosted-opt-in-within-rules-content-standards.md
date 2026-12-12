@@ -22,6 +22,8 @@ question, and the answer reaffirms O58.
    inappropriate content, likely set by the law where the game is played. The mechanism (a gate on the spec,
    beside the IP gate of `ip_and_licensing.md` §3, with rules per region) is engineering. The rules are legal
    work, and a lawyer reviews them before release, as the IP gate already requires.
+4. **Order:** the content standards are designed before any hosted caller ships (the owner, the same day, on the
+   author's question).
 
 Why: stage 1b showed a hosted model far ahead of a local one (`stage1b_results.md`), but a core mechanic that needs
 a paid online service would bind every player to it. Provider policies and local law become live constraints once
