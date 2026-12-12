@@ -328,7 +328,7 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
 | Token delivery | env var or a 0600 file | — | — | a host config reader; never echoed or logged. The host owns `os` and `secrets` | `phase1/protocol` |
 | `MAXIM_OVERDRIVE_*` env vars, the rig CLI flag | operator | — | — | a host config reader; the rig name from a closed set | `phase1/boundaries` |
 
-**The handshake** (copied from `realtime_lanes_coop.md` §5, TB-4 to TB-6):
+**The handshake** (moved from `realtime_lanes_coop.md` §5, TB-4 to TB-6):
 - **Two kinds of token, fresh each launch:** one host token and up to N guest tokens. The role is bound to the
   token, compared with `hmac.compare_digest`. One live session per token, and no promotion. Tokens reach the client
   by environment variable or a 0600 file, never argv, and never appear in a log or an error echo.
