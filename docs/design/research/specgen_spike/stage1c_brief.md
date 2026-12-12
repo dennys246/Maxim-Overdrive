@@ -130,6 +130,18 @@ sample exists.
 **Labels.** Each test labels only C1 candidates, blind to arm, yes against not-yes, with failure themes and a note
 encouraged on every not-yes.
 
+**The evolution panel** (owner, 2026-12-11). This panel is for seeing how the pipeline changes. It decides nothing.
+- **What it holds:** 10 dev prompts, chosen once before T1, at least one from each dev family stratum, and among
+  them at least three whose stage 1b samples show a missing part. Each prompt runs at seeds 0, 1 and 2, so 30
+  samples per pipeline.
+- **What runs it:** B3, then each test's arms and each adopted pipeline after it, on the same 30 keys.
+- **How it is shown:** one page, prompt by prompt, each pipeline's objects side by side in stage order. The page
+  carries no arm names until the owner opens the key.
+- **Kept apart from decisions:** the panel's prompts never enter a test's slice or test set. Its samples are never
+  pooled into a decision, and no label on it is counted.
+- **The seeds:** a fixed seed reproduces a sample only for an unchanged pipeline on the pinned engine. The panel's
+  pairing comes from its prompts. C2 takes no seed.
+
 ## 8. A judge, validated before it labels (J0)
 
 A model may label in place of the owner only after J0 passes (O154).
