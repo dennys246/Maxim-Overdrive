@@ -53,7 +53,7 @@ folded as O165 rules and O165a records.
   the messages' digest; the record of `records.py`), `chat.py` (the chat stage 1b's loop calls, each call kept
   whole), the host module, which owns the clock and the connection, and `replay.py`.
 - **Stage 1b's open items (O157 (4)):** the host's clock is a parameter tests fake; B47's scan exempts one
-  function, not a module; tests of 9 to 34 s go `slow`, each with its measured time.
+  function, not a module; tests of 9 to 34 s go `slow` with measured times.
 - **Reuses from 1b:** `loop.request_body`'s decoding, `pack.Pack` (B3's pack 4 unchanged), `check_attempt`,
   `loop.run_sample` as the geometry loop, stage 1's `generate.Reply`.
 - **Exit test:** the replay check, run on the mini: a stage 1b dev B3 run rerun at `engine-1` gives identical
@@ -100,7 +100,7 @@ folded as O165 rules and O165a records.
   `panel.py` (`specgen1c-panel` v1: the 10 prompts, seeds 0 to 2, the owner's three and the seeded rest), and the
   label page, blind to arm, reusing stage 1b's `labelpage.py` scene.
 - **T1's first batch (O165c), before T1 is judged:** at `engine-2`, calibration only. Every thinking-on attempt has
-  `reasoning_chars` > 0 and a reply that parses, or T1 stops; the cap (the 99th percentile rounded up to 1,024)
+  `reasoning_chars` > 0 and a reply that parses, or T1 stops and reports; the cap (the 99th percentile rounded up to 1,024)
   makes `engine-3`, where both T1 arms run.
 - **Deferred here:** the pipeline's decoding names `thinking`, on and off give two digests, and the reader
   refuses a decoding without it (W-4); T3's calls per C1 candidate reported apart from T2's (N-5); the runner

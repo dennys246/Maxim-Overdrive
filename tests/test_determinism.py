@@ -246,6 +246,8 @@ def _imported_module(path: Path, node: ast.ImportFrom) -> str:
         return node.module or ""
     parts = path.parent.parts
     package = parts[1:] if parts[:1] == ("spikes",) else parts  # a spike's import root is spikes/
+    if node.level > len(package):
+        return ""  # above the import root: Python refuses it (delta 4, NIT 5)
     base = package[: len(package) - node.level + 1]
     return ".".join([*base, *([node.module] if node.module else [])])
 
@@ -634,6 +636,7 @@ def test_a_star_import_of_another_module_is_not_a_reach_of_the_clock():
     assert findings(Path("spikes/specgen1c/calls.py"), "from specgen1c.records import *\n") == []
     assert findings(Path("spikes/specgen1c/calls.py"), "from .records import *\n") == []
     assert findings(Path("spikes/specgen1c/calls.py"), "from . import *\n") == []
+    assert findings(Path("spikes/specgen1c/tests/test_x.py"), "from ....host import *\n") == []  # above the root
 
 
 def test_the_named_caller_may_hand_the_clock_in():

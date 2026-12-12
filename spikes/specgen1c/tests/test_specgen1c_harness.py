@@ -22,6 +22,7 @@ import generate
 import protocol
 import pytest
 from specgen1b import feedback, loop
+from specgen1b.arms import B_ARMS
 from specgen1b.strict import FileRefused, read_jsonl
 from specgen1c import calls, host, records, replay, request, seeds
 from specgen1c.chat import NotTheLoopsRequest, loop_chat
@@ -711,6 +712,27 @@ def test_main_says_a_fault_under_the_connection_is_the_server_failing(
     monkeypatch.setattr(urllib.request.OpenerDirector, "open", fail_on_post)
     assert _main(stub[0], _run_file(tmp_path, HEAD, SAMPLE)) == 3
     assert f"the server failed: {type(error).__name__}" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("timeout", ["0", "-1", "nan", "inf"])
+def test_main_refuses_a_timeout_that_is_not_a_positive_number_of_seconds(
+    stub: Stub, capsys: pytest.CaptureFixture[str], timeout: str
+) -> None:  # delta 4, NIT 4: the operator's, refused (exit 2), not the server failing
+    argv = ["--endpoint", stub[0], "--weights-sha256", WEIGHTS, "--run", str(RUN), "--timeout-s", timeout]
+    assert replay.main(argv, clock=counting_clock()) == 2
+    assert "--timeout-s is a finite number" in capsys.readouterr().err
+    assert stub[1] == []
+
+
+def test_every_committed_b_arm_dev_run_is_one_the_replay_accepts() -> None:  # delta 4, NIT 3
+    heads = []
+    for run in sorted((Path(replay.PACKS_1B).parent / "runs").glob("k*/*.jsonl")):
+        with run.open(encoding="utf-8") as f:
+            heads.append(json.loads(f.readline()))
+    b_runs = [h for h in heads if h.get("arm") in B_ARMS]
+    assert len(b_runs) == 28
+    for head in b_runs:
+        replay.setting(head, ARMS_YAML)
 
 
 @pytest.mark.parametrize("endpoint", ["foo", "ftp://127.0.0.1/", "http:///x", "http://127.0.0.1:notaport/"])

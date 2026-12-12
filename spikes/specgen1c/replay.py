@@ -121,8 +121,9 @@ def setting(head: Mapping[str, Any], arms_yaml: Mapping[str, Any]) -> Setting:
 
 
 def _check_retries(recorded: Mapping[str, Any]) -> None:
-    """The run's retry rule is today's stage 1b's: a changed count or seed rule is stage 1b's drift, refused before
-    anything is sent, not read later as the server's through a different number of attempts (delta 3, D3-3)."""
+    """The run's retry count and seed rule's label are today's stage 1b's, refused before anything is sent, not read
+    later as the server's through a different number of attempts (delta 3, D3-3). A rule changed behind the same
+    label is caught after, by the ``seed`` comparison."""
     today = {"retries": load_instrument().retries, "retry_seed": protocol.RETRY_SEED}
     if {k: recorded.get(k) for k in today} != today:
         raise ReplayRefused(f"the run's retry rule isn't today's stage 1b's {today!r}: stage 1b has drifted")
@@ -189,6 +190,8 @@ def _check_endpoint(endpoint: str) -> None:
 
 
 def _checked(args: argparse.Namespace) -> tuple[list[dict[str, Any]], Setting, host.Connection, str]:
+    if not 0 < args.timeout_s < float("inf"):  # nan fails both sides (delta 4, NIT 4)
+        raise ReplayRefused(f"--timeout-s is a finite number of seconds above 0, not {args.timeout_s}")
     if not args.run.is_file():
         raise ReplayRefused(f"there is no run file {args.run}")
     _check_endpoint(args.endpoint)
