@@ -35,7 +35,7 @@ as a hint (Maxim's rule: line numbers drift, symbols hold). Re-check against a f
 | [exp64_cradle_conduct_prereg_DRAFT.md](exp64_cradle_conduct_prereg_DRAFT.md) | experiment (Exp 64) | Phase 4 exit | not filed |
 | [person_valence_DRAFT.md](person_valence_DRAFT.md) | questions to GL2c's joint review (`autonomic_layer.md` §3.4, §3.5) | OD-C15 (with OD-C16) | filed: Maxim #1807 (2026-11-25) |
 | [person_reid_DRAFT.md](person_reid_DRAFT.md) | questions to `cross_modal_perception_fabric.md` §B (emergent identity) | OD-C16 | filed: Maxim #1810 (2026-11-25) |
-| [vision_DRAFT.md](vision_DRAFT.md) | one issue for Maxim's owner: re-key the orienting plan's visual phase, and questions to the plans that own each part; carries #1810 Q2 forward | OD-C18 | not filed; round 1 folded, delta pending |
+| [vision_DRAFT.md](vision_DRAFT.md) | one issue for Maxim's owner: re-key the orienting plan's visual phase, and questions to the plans that own each part; carries #1810 Q2 forward | OD-C18 | not filed; round 1 and its delta folded, the delta's folds unreviewed (stop rule); waits for the owner |
 | [joint_plan_DRAFT.md](joint_plan_DRAFT.md) | one dated plan across both repositories | links JP1–JP18: every draft above, line 6's asks and answers, and the probe's results | not filed; one review round and its delta, folded |
 | [decisions_entry_game_evidence_DRAFT.md](decisions_entry_game_evidence_DRAFT.md) | a `DECISIONS.md` entry for Maxim's owner, and Overdrive's matching records | JP1 | not filed; the ruling is the owner's (2026-11-26) |
 

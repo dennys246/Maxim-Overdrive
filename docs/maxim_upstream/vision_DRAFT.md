@@ -3,7 +3,8 @@
 **Overdrive id:** OD-C18 (`docs/roadmap.md`, Phase 3, tier C). Overdrive's side is decision O159.
 **Venue:** one Maxim issue for Maxim's owner, with questions to the plans that own each part. It carries #1810's Q2
 forward ("Does G4's trigger cover a game's need?"): that question assumed a game with no camera, and O159 has since
-given the game pixels, so #1810 gets a comment pointing here and keeps its identity questions. If the owner re-keys a
+given the game pixels, so #1810 gets a comment saying that this issue supersedes its Q2 and the routing half of its
+Q3, and that its identity questions stand. If the owner re-keys a
 trigger, the vision work follows as a sub-plan through Maxim's three-lens plan review. Nothing here asks Maxim to
 build anything before its decomposition fence lifts. Game runs never go on Maxim's ledger.
 **Done when:** Maxim's owner records a G-numbered entry on the trigger (Q1), or declines it with a reason, and each of
@@ -57,8 +58,10 @@ image, pixel, camera, fovea, retina, saccade, V1, depth, "no labels" and `Vision
 - `deferred/substrate_native_orienting.md` sequences vision **before** binding: "Phase 2 — sim → hardware, VISUAL"
   (P1: a vision encoder clustering real images into EC `"vision"`, Exp 43's prerequisite), drive-level fusion in 3a
   with no binding, and binding only in 3b. It is deferred on the 2026-09-19 trigger, "a second robot body physically
-  exists". **G4 did not re-key it.** Neither the game nor Minecraft is a `maxim.robots` controller, so neither can fire
-  it.
+  exists". **G4 kept that trigger on purpose:** "The robot hardware factory (`deferred/second_body_staging.md` Stage B,
+  the orient line, the microduck) keeps its physical-robot trigger, because Minecraft is not a `maxim.robots` controller"
+  (relay §9: "Unchanged"). Neither the game nor Minecraft can fire it. Exp 43's P1 names a "CLIP/ResNet-class"
+  encoder, and the phase rests on a `PerceptSource`, the ingress before the registry.
 - `deferred/cross_modal_perception_fabric.md` placed "a NEW fixed pretrained image encoder" in its rev 2 (2026-08).
   Its pivotal Stage 0c builds that foveal encoder and runs on the Reachy (relay §9). G4 (2026-10-07) re-keyed its
   trigger to "GL3's registry+provenance stage ships AND a 1.4 rung needs cross-modal binding"; TR27 leaves a stricter
@@ -68,8 +71,8 @@ image, pixel, camera, fovea, retina, saccade, V1, depth, "no labels" and `Vision
 - `deferred/modality_resolution_and_alignment.md` revives on GL3.B1 alone, and owns per-modality geometry and
   thresholds (today `"vision"` uses the text path's `pattern_complete_threshold` and is not among
   `frozen_centroid_modalities`).
-- `deferred/perception_pipeline_placement.md` revives on GL3.B1 AND a stage placed across a wire. A game that renders
-  on its host and runs agents in worker processes puts a stage across a wire.
+- `deferred/perception_pipeline_placement.md` revives on GL3.B1 AND a stage placed across a wire. Whether a game
+  that renders on its host and runs agents in worker processes places one depends on where the cut falls (Q3).
 
 **What GL3.B1 is and when it lands.** `thalamic_relay.md`: GL3.B0 is built (#1201); GL3.B1 waits on the decomposition
 fence and the post-fence resume stage, and lands only with a consumer **of provenance** (G8: GL5's experiment or the
@@ -88,10 +91,12 @@ embedding geometry it's handed."
 
 ## 3. The pushback, and the questions
 
-**The argument.** Single-modality vision is already sequenced before binding, in the orienting plan. It is held back
-by a physical-robot trigger that G4's own reasoning retired for the three plans it re-keyed: "the physical trigger
-conflated two arguments", and five sources already satisfy the perception abstraction. The fabric's encoder is held
-back by a binding rung, though its own Stage 0c builds the encoder before any binding. Two bodies now need sight, and
+**The argument.** Single-modality vision is already sequenced before binding, in the orienting plan, and G4 kept
+that plan on its physical-robot trigger for the robot-factory argument: don't design a robot controller from one
+robot. That argument covers the plan's motor half ("bearing → motor loop", "Reachy turns toward people"). It does not
+cover P1, which is offline clustering of images and needs no robot, nor a visual receptor, which is perception, the
+argument G4 moved to capability triggers. The fabric's encoder is held back by a binding rung, though its Stage 0c
+builds the encoder as the instrument of the co-activation test that earns binding. Two bodies now need sight, and
 the owner has ruled that Maxim builds it.
 
 **Evidence from Overdrive, and its limits.** The game cannot yet show an NPC failing to tell two physically different
@@ -100,21 +105,27 @@ its creator-content design handed NPCs a declared appearance vocabulary, review 
 pixels so that no label crosses. Maxim's records count three label routes as vision (DN vision in G4, detections as
 "V1→IT", P4's class-name retrieval), and a frozen encoder trained on labels would add a fourth.
 
-1. **The trigger (Maxim's owner; G4, `substrate_native_orienting.md`).** Will the owner re-key the orienting plan's
-   Phase 2 (the visual encoder and `PerceptSource`) to the capability trigger G4 gave modality resolution, GL3.B1
-   ships, leaving 3b and the fabric's binding on their own triggers? The honest chain behind that trigger is the
-   fence, the resume stage, and G8's consumer of provenance; vision's own consumer is Q6.
+1. **The trigger (Maxim's owner; G4, `substrate_native_orienting.md`).** Will the owner split the orienting plan's
+   Phase 2, putting P1 and a visual receptor, routed through the registry rather than a `PerceptSource`, on the
+   capability trigger G4 gave modality resolution (GL3.B1 ships), while the motor half keeps G4's physical-robot
+   trigger and 3b and the fabric's binding keep theirs? A trigger for one phase of a deferred plan is a new
+   convention in Maxim, so this asks for that too. P1's encoder choice waits on Q2's answer, so the split cannot
+   revive a label-trained encoder. The honest chain behind GL3.B1 is the fence, the resume stage, and G8's consumer
+   of provenance; vision's own consumer is Q6.
 2. **The encoder's training signal (the fabric's Open decision B, three-factor's fixed-encoder stance, rule 1).** An
    encoder's geometry is set by what trained it: caption-aligned (CLIP), label-supervised (an ImageNet classifier),
-   self-supervised on unlabelled images, or hand-built (a V1 analog). Under a frozen encoder, no experience can teach
+   self-supervised on unlabelled images (whose corpus may still be curated by category), or hand-built (a V1
+   analog). Under a frozen encoder, no experience can teach
    a distinction the encoder doesn't already carve (Probe 4), so the first two put word categories into what an
    agent can ever see. Does Maxim take only the last two, naming the self-supervised corpus as a divergence? And how
    does a fixed stage square with sight that is learned: a fixed early stage with plastic stages above it (as V1
-   settles after its critical period and inferotemporal cortex keeps learning), and on what developmental schedule?
+   largely settles after its critical period while inferotemporal cortex keeps learning; adult V1 keeps some
+   plasticity, so a fixed early stage is an approximation), and on what developmental schedule?
 3. **The crossing (`thalamic_relay.md` §5.2, `perception_pipeline_placement.md`).** Which `EncoderKind` carries
    pixels, and is the receptor a pushed edge or a pulled read? Which public Maxim call does an embedder use to hand
    over a frame, on the embedder's clock, with no thread of Maxim's own? For an embedder that renders in another
-   process, is the cut a frame payload or a pre-substrate feature payload? Does a pushed frame mint a pid per frame
+   process, is the cut a frame payload or a pre-substrate feature payload, and does either count as a stage placed
+   across a wire under the placement plan's trigger? Does a pushed frame mint a pid per frame
    or per pass?
 4. **The modality and its dynamics (`modality_resolution_and_alignment.md`, relay gaps 8 and 9, rule 4).** Is the
    `"vision"` tag over transcript text a defect to fix now, as its own issue? Does image content take a new modality
@@ -124,14 +135,16 @@ pixels so that no label crosses. Maxim's records count three label routes as vis
    under MULTIPLE exteroceptive channels" (`archive/exteroception_interoception_seam.md`) fires once vision ships. Should detections move off "V1→IT", to a language
    track or a `reported` kind?
 5. **The image and the gaze (the fabric §B, §D; relay §5.4).** Who owns which number: the embedder declares its eye's
-   resolution and rate, and the receptor's contract is a minimum and a format? Where does the photometric line fall:
+   resolution and rate, and the receptor states a minimum and a format; if the encoder's input size differs, which
+   side resamples, given that a host-side resample is a world-side processing step? Where does the photometric line fall:
    radiance at the eye, with exposure, noise and adaptation as Maxim's transduction, or a camera response applied
    before? Is the fovea a parameter of the receptor, with where it points left to binding (§B's correspondence by
    orienting), and is gaze an action the body executes? Does one receptor fan out to the `reflex` and `extero_detail`
    tracks under G3? One format contract for both bodies, with calibration per body (§D)?
 6. **The consumer (G8; G13's GL5; the orienting plan).** After GL3.B1, which consumer earns the receptor: the
    fabric's Stage 0c, GL5's acquired-equivalence design (authored items whose sensed readings and consequences
-   disagree), or Phase 2's "turns toward people"?
+   disagree), or a visual consumer inside the orienting plan? Phase 2's "turns toward people" needs a person's bearing, which a
+   game could only send as a world-side reduction (§4), so it serves the Reachy, not the game.
 
 ## 4. What Overdrive brings, and what it won't do
 
@@ -139,8 +152,9 @@ pixels so that no label crosses. Maxim's records count three label routes as vis
 - **A second body with known ground truth.** The game renders each eye from a physical spec it knows exactly, so a
   stimulus set is reproducible: bit-identical on one recording environment, the same outcome class across machines
   and grid spacings. That makes the fabric's falsification checks cheap: one object under changed light, two objects
-  of one shape and different materials. The ground truth is `apparatus` (G16): an evaluation key, never a training
-  target, never credit, never on the agent's side.
+  of one shape and different materials. The ground truth stays on the evaluation side, outside the agent: never a
+  record written into it, never a training target, never credit. (G16's `apparatus` kind marks harness writes into an
+  agent, which this is not.)
 - **Its cost, measured before any design fixes a resolution.** O159 requires the per-eye render cost first; none is
   measured yet.
 - **Reachy runs,** by the owner, on the same receptor, under Maxim's experiment process.
@@ -156,5 +170,5 @@ pixels so that no label crosses. Maxim's records count three label routes as vis
   lenses'.
 
 **Overdrive's side of the contract** is the renderer's design, which the third planning session places: the image's
-format, optics, determinism and grid independence, its digest lane, and the channel beside `BoundFrame`. It amends
+format, optics, determinism and grid independence, its digest lane, and the channel the image takes (beside `BoundFrame` or as a new version of it). It amends
 `sem_stimuli.md` §2.2's scalar light rows and `boundaries.md` §8.1's membrane surface when it lands.
