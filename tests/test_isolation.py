@@ -156,6 +156,10 @@ ALLOWED_SPAWNS = {
         "spikes/specgen1b/tests/test_specgen1b_scorer.py",
         "test_the_scorer_scores_and_draws_alike_under_two_hash_seeds",
     ): "given",
+    (  # stage 1c's view in two processes, in tmp_path, with PATH, HOME, PYTHONPATH and PYTHONHASHSEED (1, 2) only
+        "spikes/specgen1c/tests/test_specgen1c_view.py",
+        "test_the_view_is_one_text_under_two_hash_seeds",
+    ): "given",
 }
 SPAWN_MODULES = {
     "subprocess": {"run", "call", "check_call", "check_output", "Popen", "getoutput", "getstatusoutput"},
