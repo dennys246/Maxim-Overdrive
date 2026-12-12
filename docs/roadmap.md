@@ -70,7 +70,8 @@ The steps are `docs/plans/foundations_plan.md` §2's; this table is their status
 merged PRs and the tree at `41036dc`, and reconciled again at `ff80d15` (2026-12-04) by the second planning session
 (`phase1/planning-step6`), which cut step 6 in three (O113) and briefed what runs beside it (O115). Each item is done,
 with its PR and merge commit, or open, with an owner and a trigger. "The third planning session" starts when step 6c
-merges (O118).
+merges (O118). Among its inputs is `docs/plans/creator_content_note.md` (how the world is abstracted for creator
+content, 2026-12-11): it places each proposal's owner section and trigger, and the owner's rulings are its §6.
 
 | Step | State at `v0.1.0` | Owner and trigger of what is open |
 |---|---|---|
@@ -470,7 +471,8 @@ See `docs/book_to_world.md`. Extraction, timeline and the perspective split, the
   tick), and two stitched tiles must give the outcome one tile of their union gives (`docs/plans/slice2.md` §9.5).
 - **Steam:** the Steamworks SDK in a private module, a trademark search and filing for the name, and the WashU OTM
   question settled before any store page.
-- **A creator marketplace, decided, not assumed.** Once players exist, decide whether to run one, from the costs in
+- **A creator marketplace, decided, not assumed** (what to build before then: `docs/plans/creator_content_note.md`).
+  Once players exist, decide whether to run one, from the costs in
   `docs/design/ip_marketplace.md` §3 (copyright takedowns and the safe harbour a cut puts at risk, EU seller
   verification, payouts through a merchant of record, Steam's rules on purchases and trading, curation, unit
   economics). Nothing for a marketplace is built before that decision; content identity (Phase 1) and the IP gate
