@@ -19,8 +19,8 @@ brief holds stage 1c's contract; the judge's has its own (`stage1c_j0.md`). Ther
   (thinking off), C2's about 1,830 (thinking on).
 - **The world doesn't hold thin parts yet.** Cell-centre voxelization at 0.1 m leaves 36–78% of the primitives of a
   cell's M1 passes without a cell (`spikes/specgen1b_diag/voxel_survival.json`). Stage 1c judges specs, as stage 1b
-  did, and never shows the model this (O156, D36 (3)). `subcell_solids.md` step S1 removes the cell-centre rule; the
-  roadmap gives it no step or trigger yet (§10).
+  did, and never shows the model this (O156, D36 (3)). `subcell_solids.md` step S1 removes the cell-centre rule; it is
+  scheduled after 6.0b (roadmap, O156 (6)).
 
 ## 2. Questions
 
@@ -183,8 +183,7 @@ Phase 6 question (should the designer emit part structure?).
   as the fallback. The latency ceiling is set with this answer.
 - **To set before the first test:** C2's spend cap. T1 to T4 stand under either answer to the hosted-caller
   question.
-- **To rule:** whether stage 1b's two open items move to stage 1c's build (§9); and whether `subcell_solids.md`
-  step S1 gets a roadmap step, or stage 1c tunes specs the world drops.
+- **To rule:** whether stage 1b's two open items move to stage 1c's build (§9).
 
 ## 11. Out of scope
 

@@ -21,6 +21,8 @@ owner_section: []
    as the stage's exit check. The owner sets no ceiling until the hosted-caller question is answered.
 5. **J0's margin is 0.10** (delta 1): a judge passes if the one-sided 95% lower bound of its κ against the owner,
    minus the owner's own retest κ, is above −0.10, with both estimates' uncertainty counted.
+6. **`subcell_solids.md` S1 gets its own roadmap step** (after the review), after 6.0b as that design's §1
+   orders it, triggered by 6.0b's merge. Stage 1c then tunes specs the world will hold, not specs it drops.
 
 Why: three of the six lenses (Architecture, Bio-faithful integration, Wire integrity) found the voxel item
 against D36 (3). Stage 1b's ±0.10 sizing had about half the power at 0.10, which left H1 and H2 undecided. A
