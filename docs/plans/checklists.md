@@ -284,6 +284,8 @@ fails.
   a stated side for a point on a cell face; the alley's spawn sits on the floor's top face at every grid.
 
 - The actor table, body motion, the walk grid and A*, the "move bodies" stage (AR-B1).
+- The planner over the true walk grid is an ANALOG divergence (O163, lesson 66): its docstring names it, and no
+  test of NPC memory reads a route it chose until it plans only over places the NPC knows (OD-C17).
 - Body heat exchange as a reduction over a volume in metres, with closed-form and cross-grid tests (BF-B2).
 - `move` and `move_to` as ordinary intents (AR-B2).
 - The Frame's cells part and per-tick body table, and the dial-invariance test (BF-B1).
