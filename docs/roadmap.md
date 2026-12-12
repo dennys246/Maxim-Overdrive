@@ -506,6 +506,13 @@ no runners, approval for first-time contributors, read-only default token). Item
    non-code asset at `v0.1.0` (no `assets/`; the client's images are rendered goldens), so B8's trigger, the first
    non-procedural asset, still owns it.
 
+## NPC authoring (proposed 2026-12-12)
+
+An NPC's dispositions are lived, not typed (O166). `docs/plans/npc_authoring_note.md` proposes a no-code workbench
+that fronts Phase 4's cradle writer, the NPC inspector and Exp 64's twin design: sketch, life, live, talk, inspect,
+compare. It also proposes a node graph over the creator-content note's mechanism format (#125) for world
+scripting. It is an input for the third planning session, and nothing is scheduled until then.
+
 ## Standing rules
 
 The engineering standards (no band-aids, testing, the pre-push review, determinism, formats, budgets, client
