@@ -3,6 +3,8 @@ conversation, checking each reply and feeding faults back, while the request is 
 engine's cap, the decoding with thinking on or off) and each call is kept whole (``calls.Call``: the thinking text,
 the messages' digest) in ``kept``, in the order made, for the runner to record with its role and round.
 
+Whether the server decodes under a schema is the loop's (its ``constrained``, which also sets how it judges a reply):
+a chat given a schema the loop's body lacks, or none where it has one, is refused in every mode (delta W-3).
 ``same_as_loop`` is the replay check's: the request must be, byte for byte, the body the loop built, or the call is
 refused before it is sent. Every other caller leaves it off, since its engine or decoding differs from stage 1b's.
 """
@@ -42,6 +44,8 @@ def loop_chat(
         ours = request.body(
             messages=built["messages"], seed=built["seed"], engine=engine, decoding=decoding, schema=schema
         )
+        if ("response_format" in built) != (schema is not None):  # delta W-3: the loop judges as the server decodes
+            raise NotTheLoopsRequest("the loop and this chat disagree on whether the server decodes under a schema")
         if same_as_loop and json.dumps(ours) != json.dumps(built):
             raise NotTheLoopsRequest("request.body builds another request than stage 1b's loop")
         c = host.call(post, ours, clock=clock)

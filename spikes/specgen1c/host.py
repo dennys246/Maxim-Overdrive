@@ -14,7 +14,7 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from specgen1c.calls import Call, from_answer
+from specgen1c.calls import Call, from_answer, read_json
 
 Clock = Callable[[], float]
 CHAT = "/v1/chat/completions"
@@ -32,7 +32,7 @@ class Connection:
     def props(self) -> object:
         """The server's ``/props`` as JSON, unchecked: ``engine.check_server`` holds it to a configuration."""
         with self._open(self._base + "/props", timeout=self._timeout) as r:
-            return json.loads(r.read())
+            return read_json(r.read())  # CallFailed, never a traceback, on an answer that isn't JSON (delta W-2)
 
     def post(self, path: str, data: bytes) -> tuple[int, bytes]:
         req = urllib.request.Request(self._base + path, data=data, headers={"Content-Type": "application/json"})
@@ -54,7 +54,7 @@ def call(post: Post, body: Mapping[str, Any], *, clock: Clock) -> Call:
     started = clock()
     status, raw = post(CHAT, data)
     wall_s = clock() - started
-    return from_answer(status, raw, messages=body["messages"], wall_s=wall_s)
+    return from_answer(status, raw, messages=body["messages"], seed=body["seed"], wall_s=wall_s)
 
 
 def wall_clock() -> float:  # pragma: no cover - the real clock: tests pass a fake one (review A-8)

@@ -172,10 +172,10 @@ def _check_call_values(c: Mapping[str, Any], where: str) -> None:
         raise FileRefused(f"{where}: raw is text, reasoning and finish text or null")
     if type(c["context_overflow"]) is not bool:
         raise FileRefused(f"{where}: context_overflow is a flag")
-    if not all(_count(c[k]) for k in ("reasoning_chars", "prompt_tokens", "completion_tokens")):
-        raise FileRefused(f"{where}: reasoning_chars and token counts are whole numbers or null")
-    if c["reasoning_chars"] != len(c["reasoning"] or ""):
-        raise FileRefused(f"{where}: reasoning_chars is the length of reasoning")  # review N3
+    if not all(_count(c[k]) for k in ("prompt_tokens", "completion_tokens")):
+        raise FileRefused(f"{where}: token counts are whole numbers or null")
+    if type(c["reasoning_chars"]) is not int or c["reasoning_chars"] != len(c["reasoning"] or ""):
+        raise FileRefused(f"{where}: reasoning_chars is the length of reasoning")  # review N3, delta W-6
     wall = c["wall_s"]
     if not (wall is None or (isinstance(wall, (int, float)) and not isinstance(wall, bool) and math.isfinite(wall))):
         raise FileRefused(f"{where}: wall_s is a finite number or null")

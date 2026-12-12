@@ -1,7 +1,7 @@
 # Stage 1c's engine configurations (brief §6, plan step 2): the llama.cpp build, the server's flags, its context and
 # slots, and the output cap a call's max_tokens takes. A run names one by its key, and its pipeline holds the entry's
-# digest (records.py), so an edited entry is another pipeline. Entries are never edited once a run names them; a
-# changed configuration is the next number.
+# digest (records.py; every field but the prose note `what`), so an edited entry is another pipeline. Entries are never
+# edited once a run names them; a changed configuration is the next number.
 #
 # The flags keep stage 1's placeholder for the host, so a header compares byte for byte (spikes/specgen/arms.yaml).
 format: specgen1c-engine
@@ -16,8 +16,9 @@ engines:
     max_output_tokens: 4096
   engine-2:
     what: >-
-      T1's first batch: room for stage 1b's longest R prompt (10,082 tokens) and a thinking reply of up to 20,480
-      tokens; the cap measured on it (brief §6) is the next entry's
+      T1's first batch, calibration only and never judged (O165c): room for stage 1b's longest R prompt (10,082
+      tokens) and a thinking reply of up to 20,480 tokens; the cap measured on it (brief §6) makes engine-3, where
+      both T1 arms run. Provisional: the mini's memory at this context is measured by the batch
     llama_cpp: "build 10621 (c1d0e7a00)"
     server_flags: "--host <the mini's Tailscale address> --jinja -ngl 999 -c 32768 --parallel 1"
     n_ctx: 32768

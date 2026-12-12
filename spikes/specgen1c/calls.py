@@ -35,6 +35,7 @@ class Call:
     completion_tokens: int | None
     wall_s: float | None
     messages_digest: str
+    seed: int  # the seed the request carried on the wire, so a record's seed is what was sent (delta Exec SF-C)
 
     @property
     def reasoning_chars(self) -> int:
@@ -47,13 +48,14 @@ class Call:
             context_overflow=self.context_overflow,
         )  # fmt: skip
 
-    def record(self, *, role: str, round_: int | None, attempt: int, seed: int) -> dict[str, Any]:
-        """The call's line in a run record (``records.CALL_KEYS``)."""
+    def record(self, *, role: str, round_: int | None, attempt: int) -> dict[str, Any]:
+        """The call's line in a run record (``records.CALL_KEYS``); its seed is the one sent, which the reader holds to
+        the schedule's for its role, attempt and round."""
         return {
             "role": role,
             "round": round_,
             "attempt": attempt,
-            "seed": seed,
+            "seed": self.seed,
             "messages_digest": self.messages_digest,
             "raw": self.content,
             "reasoning": self.reasoning,
@@ -70,13 +72,15 @@ def messages_digest(messages: Sequence[Mapping[str, str]]) -> str:
     return digest([dict(m) for m in messages])
 
 
-def from_answer(status: int, raw: bytes, *, messages: Sequence[Mapping[str, str]], wall_s: float | None) -> Call:
+def from_answer(
+    status: int, raw: bytes, *, messages: Sequence[Mapping[str, str]], seed: int, wall_s: float | None
+) -> Call:
     """The call a server's HTTP answer makes: a 200's reply, a 400 overflow's empty one, or ``CallFailed``."""
     if wall_s is not None and not (math.isfinite(wall_s) and wall_s >= 0):
         raise ValueError(f"wall_s is a finite time of at least 0, not {wall_s!r}")
     md = messages_digest(messages)
     if status == 400 and _error_type(raw) == OVERFLOW_TYPE:
-        return Call("", None, None, True, None, None, wall_s, md)
+        return Call("", None, None, True, None, None, wall_s, md, seed)
     if status != 200:
         raise CallFailed(f"the server answered {status}: {_shown(raw)}")
     message, choice, usage = _reply_parts(raw)
@@ -89,23 +93,26 @@ def from_answer(status: int, raw: bytes, *, messages: Sequence[Mapping[str, str]
         _count(usage.get("completion_tokens")),
         wall_s,
         md,
+        seed,
     )
 
 
 def _reply_parts(raw: bytes) -> tuple[Mapping[str, Any], Mapping[str, Any], Mapping[str, Any]]:
     """The first choice's message, the choice and the usage; a usage that is missing or null is unknown counts, as
     stage 1's client reads it, and anything else that isn't its shape fails the call (review F2)."""
-    payload = _json(raw)
+    payload = read_json(raw)
     choices = payload.get("choices") if isinstance(payload, dict) else None
     if not (isinstance(choices, list) and choices and isinstance(choices[0], Mapping)):
         raise CallFailed(f"the server's reply has no choice: {_shown(raw)}")
-    message, usage = choices[0].get("message"), payload.get("usage") or {}
+    message, usage = choices[0].get("message"), payload.get("usage")
+    usage = {} if usage is None else usage
     if not (isinstance(message, Mapping) and isinstance(usage, Mapping)):
         raise CallFailed(f"the server's reply has no message, or a usage that isn't a mapping: {_shown(raw)}")
     return message, choices[0], usage
 
 
-def _json(raw: bytes) -> Any:
+def read_json(raw: bytes) -> Any:
+    """A server's JSON, or ``CallFailed``: bytes that aren't UTF-8 JSON, or nest past the stack."""
     try:
         return json.loads(raw)
     except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as exc:  # RecursionError: nesting past the stack
@@ -127,7 +134,7 @@ def _count(value: object) -> int | None:
 def _error_type(raw: bytes) -> str | None:
     """llama-server's ``error.type``, or None when the answer isn't its error shape."""
     try:
-        payload = _json(raw)
+        payload = read_json(raw)
     except CallFailed:
         return None  # not its error shape: the caller refuses the answer as a failure, quoting it
     err = payload.get("error") if isinstance(payload, dict) else None

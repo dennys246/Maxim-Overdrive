@@ -48,20 +48,17 @@ folded as O165 rules and O165a records.
 ### Step 2: T1's harness (thinking, `engine-2`, the replay check)
 
 - **Files:** `engine.yaml` (versioned engine configurations: `engine-1` is stage 1b's as it ran, `engine-2` onward
-  context and flags), `request.py` (a request body from pack, arm, decoding, thinking on or off, cap and seed),
-  `calls.py` (one call: reply and `reasoning_content` kept apart, tokens in and out, finish, overflow, wall time,
-  the messages' digest; the record of `records.py`), a host module that owns the clock and the connection, and
-  `replay.py`.
-- **Stage 1b's open items (O157 (4)):** the host module takes the clock as a parameter and its tests pass a fake
-  one, so only its entry point is exempt from B47's scan (the exemption names that function, not a module, unlike
-  `serve.py`'s); the five unmarked default-tier tests of 9 to 34 s are found with `--durations` and marked `slow`
-  in this step's first commit, each with its measured time.
+  context and flags), `request.py` (a body from messages, seed, engine and a decoding that names thinking on or off),
+  `calls.py` (one call: reply and `reasoning_content` kept apart, tokens, finish, overflow, wall time, the seed sent,
+  the messages' digest; the record of `records.py`), `chat.py` (the chat stage 1b's loop calls, each call kept
+  whole), the host module, which owns the clock and the connection, and `replay.py`.
+- **Stage 1b's open items (O157 (4)):** the host's clock is a parameter its tests fake, and B47's scan exempts one
+  named function, not a module (`serve.py`'s); default-tier tests of 9 to 34 s go `slow` in this step's first
+  commit, each with its measured time.
 - **Reuses from 1b:** `loop.request_body`'s decoding, `pack.Pack` (B3's pack 4 unchanged), `check_attempt`,
   `loop.run_sample` as the geometry loop, stage 1's `generate.Reply`.
 - **Exit test:** the replay check, run on the mini: a stage 1b dev B3 run rerun at `engine-1` gives identical
-  replies, prompt by prompt, or the build stops (§6). Then T1's first batch's check (§6): every thinking-on attempt
-  has `reasoning_chars` > 0 and a reply that parses; if not, T1 stops and reports. The cap (the 99th percentile
-  rounded up to 1,024) is recorded in `engine.yaml` before T1 is judged.
+  replies, prompt by prompt, or the build stops (§6); and S-3 below. T1's first batch moves to step 5 (O165c).
 - **Deferred here (prompt review S-3):** with the pinned tokenizer, check that a grid row's characters don't merge
   into tokens that hide cells; if they do, space them.
 
@@ -103,6 +100,9 @@ folded as O165 rules and O165a records.
   stage 1b's does, and prints one digest under two `PYTHONHASHSEED`s), `labels.py` (`specgen1c-labels` v1),
   `panel.py` (`specgen1c-panel` v1: the 10 prompts, seeds 0 to 2, the owner's three and the seeded rest), and the
   label page, blind to arm, reusing stage 1b's `labelpage.py` scene.
+- **T1's first batch (O165c), before T1 is judged:** at `engine-2`, calibration only. Every thinking-on attempt has
+  `reasoning_chars` > 0 and a reply that parses, or T1 stops and reports; the cap (the 99th percentile rounded up to
+  1,024) makes `engine-3`, where both T1 arms run.
 - **Deferred here:** T3's calls per C1 candidate reported apart from T2's (N-5); the runner hashes the bytes each
   loader parsed, not the files later (F1). Step P's record notes pack 5's weight remedy favours thin sheets, which the
   world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
@@ -166,7 +166,7 @@ folded as O165 rules and O165a records.
 15. **Rounds are numbered 1 to 3,** and a round call is attempt 0. History lines say only what happened, in
     `feedback.yaml`'s words, naming no metric (O165a).
 16. **The run record:** steps are `P`, `T1` to `T4` and `final` (the replay check and the panel have their own records);
-    the prompt set and the pack are their file's SHA-256 in hex, as is each other text file a call is built from, under `texts` (delta N5), the engine configuration the `sha256/c14n-1:` digest of its mapping; calls run list, geometry, then
+    the prompt set and the pack are their file's SHA-256 in hex, as is each other text file a call is built from, under `texts` (delta N5), the engine configuration the `sha256/c14n-1:` digest of its fields but its note; calls run list, geometry, then
     rounds, attempts from 0 and rounds from 1 with none skipped or repeated, a round only after a geometry call;
     the scored object is a call's index, `null` only when the list never passed (list calls, no geometry call);
     every call carries its messages' digest and its thinking text (`reasoning`); a call may carry extra keys (the

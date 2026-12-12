@@ -75,6 +75,17 @@ def _edit_head(path: list[Any], value: Any) -> Any:
     return edit
 
 
+def _one_char_of_thinking(count: object) -> Any:
+    """A call whose reasoning is one character and whose reasoning_chars is ``count``: a flag that equals 1 passes a
+    length comparison alone (delta, G11)."""
+
+    def edit(head: dict[str, Any], samples: list[dict[str, Any]]) -> None:
+        samples[0]["calls"][0]["reasoning"] = "x"
+        samples[0]["calls"][0]["reasoning_chars"] = count
+
+    return edit
+
+
 def _edit_sample(path: list[Any], value: Any) -> Any:
     def edit(head: dict[str, Any], samples: list[dict[str, Any]]) -> None:
         node: Any = samples[0]
@@ -147,7 +158,10 @@ def _calls(*calls: dict[str, Any], scored: int | None = 1) -> Any:
         (_edit_sample(["calls", 0, "reasoning"], 3), "raw is text"),
         (_edit_sample(["calls", 0, "context_overflow"], 0), "context_overflow is a flag"),
         (_edit_sample(["calls", 0, "prompt_tokens"], -1), "token counts"),
-        (_edit_sample(["calls", 0, "reasoning_chars"], True), "token counts"),
+        (_edit_sample(["calls", 0, "reasoning_chars"], True), "the length of reasoning"),
+        (_edit_sample(["calls", 0, "reasoning_chars"], None), "the length of reasoning"),
+        (_one_char_of_thinking(True), "the length of reasoning"),
+        (_one_char_of_thinking(1.0), "the length of reasoning"),
         (_edit_sample(["calls", 0, "reasoning_chars"], 3), "the length of reasoning"),
         (_edit_sample(["calls", 0, "wall_s"], "1"), "wall_s"),
         (_edit_sample(["calls", 0, "wall_s"], True), "wall_s"),

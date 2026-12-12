@@ -55,3 +55,57 @@ Still undone in step 2:
 - the replay check against the real server on the mini;
 - S-3's tokenizer check;
 - T1's first-batch check and the cap (A-3, A-4).
+
+## Delta 1 (on 19512bb)
+
+Three readers worked on the fold's diff: Executor with Trust boundary, Wire integrity with Architecture, and
+Determinism. Their reports are `step2_delta1_*.md`. The counts are 0 BLOCKER, 8 SHOULD-FIX and 14 NIT.
+
+Two readers mutated the shared worktree at the same time, and each saw the other's edits. The Wire reader ran its
+probes on a `git archive` export instead. The tree was clean before this fold. Later rounds give each reader its own
+export.
+
+The gate failed on 19512bb. mypy flagged `ast.AST.lineno` in the new scan code, which is fixed here. The author had
+run mypy on that one file and dismissed its import noise, instead of running the gate's own `python -m mypy`.
+
+**Round 1 statuses, as the readers set them** (Executor E, Wire W, Determinism D):
+
+| Rows | Status |
+|---|---|
+| SF-1, SF-2, SF-3, F1, F2, N3, N4, A-1, A-5, A-6, A-7, A-8, S1, S2, Exec NIT 4, D N1, D N2 | fixed (E, W, D) |
+| S3 | open in part (D): prompt and schema drift went unchecked. Folded below (D SF-1) |
+| F3, Exec NIT 1 | fixed (E); open (W): a `/props` that isn't JSON escaped, and `except OSError` also caught local file errors. Folded below (W-2) |
+| F5, Exec NIT 2 | fixed (E); open (W, and E for NIT 2): a malformed header still crashed `setting`. Folded below (W-1) |
+| A-2, F4 | fixed on the request side (W). The record side is deferred (W) to step 5: the runner ships a test that thinking on and off give two pipeline digests, and that the reader refuses a local decoding without `thinking` |
+| A-3, A-4, Exec NIT 3 | open (owner); stated honestly (W). Ruled in O165c: T1's first batch is calibration at engine-2, both arms run at engine-3, and the batch moves to step 5 |
+| W N1, W N2, W N5, D N3, D N4 | rejection agreed (W, E, D) |
+
+**Delta 1's findings and the fold.** Reviewers set the last column in delta 2.
+
+| Report | Id | Finding | What was done | Reviewer status |
+|---|---|---|---|---|
+| D | SF-1 | Prompt and schema drift read as the server's | `setting` holds `prompts.sha256` to today's dev file and `schema_digest` to `digest(pack.schema(arm))`. Two rows. Red: each | |
+| W | W-1 | `setting` crashes on a malformed header | `_at(head, path, kind)` refuses a missing value or one of the wrong type (a bool isn't an int). Seven rows, plus a `main` test (exit 2). Red: 4 | |
+| E | NIT 2 | Same as W-1 | Folded with W-1 | |
+| W | W-2 | `/props` escapes; `OSError` too wide | `Connection.props` parses with `calls.read_json`, which raises `CallFailed`. Exit 3 is now `CallFailed`, `URLError`, `TimeoutError`, `ConnectionError` and `HTTPException`. A missing run file is refused (exit 2). Rows: non-UTF-8, deep nesting and non-JSON `/props`. Red: 3 | |
+| E | N-1 | Same as W-2 | Folded with W-2 | |
+| W | W-3 | Schema presence is decided in two places | `loop_chat` refuses, in every mode, a body and a chat that disagree on whether a schema is present. Red: 2 | |
+| E | SF-A | Most loop fields can be dropped with every test green | `test_compare_names_each_field_it_holds` runs over a literal field list in the test. A second test holds those lists to a recorded attempt's keys and to `replay.py`'s tuples. Red. It had survived while the list was read from `replay.py` | |
+| E | SF-B | The byte check isn't tested through `main` | `test_main_stops_before_sending_a_request_that_is_not_the_loop_s`. Red: `same_as_loop=False`, and the refusal left uncaught | |
+| E | SF-C | The kept call doesn't hold the seed sent | `Call.seed` is the body's seed, and `Call.record` writes it, so the reader holds the seed sent to the schedule. The replay compares `sent_seed`. Red: 4 with `seed=0` | |
+| W | W-8 | `kept` carries no seed | Folded with SF-C | |
+| W | W-4 | The pipeline record doesn't hold the decoding | Deferred to step 5 (A-2's record side) | |
+| W | W-5 | The plan's §3 item 16 and `engine.yaml`'s comment still describe the old digest | Both now say every field but the note | |
+| W | W-6 | `reasoning_chars` null passes one check, fails the next | `reasoning_chars` must be a whole number equal to `len(reasoning)`. Rows: null, `True` and `1.0` with one character of reasoning. Red. It had survived without the one-character rows | |
+| E | N-4 | Same as W-6 | Folded with W-6 | |
+| E | N-2 | A falsy non-mapping usage reads as unknown counts | Only a missing or null usage is unknown. Rows: `0`, `[]`. Red | |
+| E | N-5 | The weights' normalisation is untested | `test_the_measured_weights_may_be_written_as_shasum_prints_them`. Red | |
+| E, W, D | N-3, W-9, D N2 | `getattr`, `vars` and star-import escapes | Star import is flagged; red. `getattr` and `vars` are rejected: a string spelling is deliberate evasion, outside the scan's threat model, and matching the string would flag the scan's own table | |
+| D | N1 | B47 not updated | B47 records stage 1c's part | |
+| D | N3 | The reach rule flags any `.wall_clock` | Rejected: no false finding today; a new one fails loudly and is renamed | |
+| W | W-7 | Replies after a loop drift are labelled "server or client" | Rejected: the docstring says the first difference names the layer | |
+| W | W-9 (b) | The plan's step 2 doesn't list `chat.py` | Listed | |
+
+The plan also takes O165c: step 2's exit test is the replay on the mini and S-3, and step 5 runs T1's first
+batch. Tests: 429 stage 1c tests and the determinism and isolation scans pass. The gate's `python -m mypy` is
+clean on 189 files.

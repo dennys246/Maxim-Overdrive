@@ -15,14 +15,16 @@ compared, of two kinds:
 Run on the mini, against a freshly started server checked to be ``engine-1`` serving the run's model, whose weights'
 SHA-256 is measured there and must be the run's:
 ``python -m specgen1c.replay --endpoint <url> --weights-sha256 <measured> --run <stage 1b dev run>``.
-Exit 0: identical; 1: mismatches (the build stops); 2: the run or server is refused; 3: the server failed mid-run.
+Exit 0: identical; 1: mismatches (the build stops); 2: the run or server is refused; 3: the server failed (it
+could not be reached, timed out, or answered something that isn't a reply).
 """
 
 from __future__ import annotations
 
 import argparse
-import json
+import http.client
 import sys
+import urllib.error
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,13 +39,17 @@ from specgen1b.pack import Pack, read_pack
 from specgen1b.records import read_run
 from specgen1b.strict import FileRefused
 
+from simcore.core.digest import digest
 from specgen1c import host, request
 from specgen1c.calls import Call, CallFailed
 from specgen1c.chat import NotTheLoopsRequest, loop_chat
 from specgen1c.engine import Engine, ServerRefused, check_server, engine
 
 PACKS_1B = Path(__file__).resolve().parents[1] / "specgen1b" / "packs"
-SERVER_FIELDS = ("raw", "finish", "context_overflow", "reasoning_chars", "prompt_tokens", "completion_tokens")
+# The server's, and the seed the call carried on the wire (``Call.seed``), which the client sets (delta Exec SF-C)
+SERVER_FIELDS = (
+    "raw", "finish", "context_overflow", "reasoning_chars", "prompt_tokens", "completion_tokens", "sent_seed",
+)  # fmt: skip
 LOOP_FIELDS = ("seed", "klass", "verdict", "m1_pass", "passes", "faults", "step5_ran", "diagnostics", "fed_back")
 REPLAYED = "engine-1"
 
@@ -77,28 +83,53 @@ class Setting:
     decoding: dict[str, Any]
 
 
+def _at(head: Mapping[str, Any], path: str, kind: type) -> Any:
+    """The header's value at ``path`` (dotted), refused unless it is there and of ``kind``: ``read_run`` checks a
+    header's keys, not every value this check reads (delta W-1)."""
+    node: object = head
+    for key in path.split("."):
+        if not (isinstance(node, Mapping) and key in node):
+            raise ReplayRefused(f"the run's header has no {path}")
+        node = node[key]
+    if not isinstance(node, kind) or (kind is int and isinstance(node, bool)):
+        raise ReplayRefused(f"the run's header's {path} is {type(node).__name__}, not {kind.__name__}")
+    return node
+
+
 def setting(head: Mapping[str, Any], arms_yaml: Mapping[str, Any]) -> Setting:
-    """The run's pack, arm and model, held to engine-1 (``read_run`` has checked the header's shape): a dev run of a
-    local B arm, its engine and decoding engine-1's with thinking off, its model one arms.yaml freezes, its pack the
-    one in stage 1b's packs/ by its SHA-256."""
+    """The run's pack, arm and model, held to engine-1 and to today's files: a dev run of a local B arm, its engine
+    and decoding engine-1's with thinking off, its model one arms.yaml freezes, its prompts today's dev file and its
+    pack and schema today's by their hashes. A request built from a drifted prompt or schema would read as the
+    server's difference, so it is refused here (delta D SF-1)."""
     e, dec = engine(REPLAYED), request.decoding(arms_yaml, thinking=False)
-    if head["run"]["split"] != "tuning" or head["arm"] not in B_ARMS:
-        raise ReplayRefused(f"the replay check reruns a local B arm's dev run, not {head['arm']} on {head['run']}")
-    if head["engine"] != {"llama_cpp": e.llama_cpp, "server_flags": e.server_flags}:
+    arm_name = _at(head, "arm", str)
+    if _at(head, "run.split", str) != "tuning" or arm_name not in B_ARMS:
+        raise ReplayRefused(f"the replay check reruns a local B arm's dev run, not {arm_name} on {head['run']}")
+    if _at(head, "engine", dict) != {"llama_cpp": e.llama_cpp, "server_flags": e.server_flags}:
         raise ReplayRefused(f"the run's engine isn't {REPLAYED}'s: {head['engine']!r}")
-    recorded = head["decoding"]
+    recorded = _at(head, "decoding", dict)
     if {k: recorded.get(k) for k in dec} != dec or recorded.get("max_output_tokens") != e.max_output_tokens:
         raise ReplayRefused(f"the run's decoding isn't {REPLAYED}'s with thinking off: {recorded!r}")
-    model = head["model"]
-    if arms_yaml["engine"]["models"].get(model["id"], {}).get("file") != model["file"]:
-        raise ReplayRefused(f"the run's model {model['id']!r} isn't one arms.yaml freezes, file for file")
-    path = PACKS_1B / f"pack_{head['pack']['number']:02d}.yaml"
+    model_id, model_file = _at(head, "model.id", str), _at(head, "model.file", str)
+    if arms_yaml["engine"]["models"].get(model_id, {}).get("file") != model_file:
+        raise ReplayRefused(f"the run's model {model_id!r} isn't one arms.yaml freezes, file for file")
+    if _at(head, "prompts.sha256", str) != protocol.sha256_file(protocol.HERE / protocol.SPLITS["dev"]):
+        raise ReplayRefused("the run's prompts aren't today's dev prompts by their SHA-256")
+    pack = _pack(head)
+    if _at(head, "schema_digest", str) != digest(dict(pack.schema(stage1b_arm(arm_name)))):
+        raise ReplayRefused("the arm's schema today isn't the one the run sent")
+    return Setting(pack, arm_name, model_file, _at(head, "model.weights_sha256", str), e, dec)
+
+
+def _pack(head: Mapping[str, Any]) -> Pack:
+    number = _at(head, "pack.number", int)
+    path = PACKS_1B / f"pack_{number:02d}.yaml"
     if not path.is_file():
-        raise ReplayRefused(f"the run's pack {head['pack']['number']} isn't in stage 1b's packs")
+        raise ReplayRefused(f"the run's pack {number} isn't in stage 1b's packs")
     pack = read_pack(path, load_instrument())
-    if pack.sha256 != head["pack"]["sha256"]:
+    if pack.sha256 != _at(head, "pack.sha256", str):
         raise ReplayRefused(f"{path.name} isn't the pack the run used: its SHA-256 is {pack.sha256}")
-    return Setting(pack, head["arm"], model["file"], model["weights_sha256"], e, dec)
+    return pack
 
 
 def compare(
@@ -129,15 +160,20 @@ def replay(samples: Sequence[Mapping[str, Any]], post: host.Post, s: Setting, *,
         key = sample["key"]
         if key["prompt_id"] not in pool:
             raise ReplayRefused(f"prompt {key['prompt_id']!r} isn't in the tuning pool")
+        before = len(kept)
         attempts = loop.run_sample(
             chat, pack=s.pack, arm=a, prompt_text=pool[key["prompt_id"]]["text"], seed=key["seed"], inst=inst,
             arms_yaml=arms_yaml,
         )  # fmt: skip
-        out += compare(key["prompt_id"], sample["attempts"], attempts)
+        sent = [{**attempt, "sent_seed": c.seed} for attempt, c in zip(attempts, kept[before:], strict=True)]
+        recorded = [{**r, "sent_seed": r.get("seed")} for r in sample["attempts"]]
+        out += compare(key["prompt_id"], recorded, sent)
     return out
 
 
 def _checked(args: argparse.Namespace) -> tuple[list[dict[str, Any]], Setting, host.Connection, str]:
+    if not args.run.is_file():
+        raise ReplayRefused(f"there is no run file {args.run}")
     head, samples = read_run(args.run)
     s = setting(head, protocol.load_arms())
     if args.weights_sha256.strip().lower() != s.weights_sha256:
@@ -161,7 +197,7 @@ def main(argv: list[str] | None = None, *, clock: host.Clock | None = None) -> i
     except (ReplayRefused, ServerRefused, FileRefused, NotTheLoopsRequest) as exc:
         print(f"replay: refused: {exc}", file=sys.stderr)
         return 2
-    except (CallFailed, OSError, json.JSONDecodeError) as exc:  # OSError: urllib's URLError and timeouts
+    except (CallFailed, urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as exc:
         print(f"replay: the server failed: {exc}", file=sys.stderr)
         return 3
     for m in found:

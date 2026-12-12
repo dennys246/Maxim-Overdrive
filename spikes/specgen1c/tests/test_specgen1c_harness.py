@@ -175,10 +175,11 @@ def _answer(message: Mapping[str, Any], finish: object = "stop", usage: object =
 
 def test_a_reply_and_its_thinking_are_kept_apart_and_recorded() -> None:
     raw = _answer({"content": '{"a":1}', "reasoning_content": "first, the legs"})
-    c = calls.from_answer(200, raw, messages=MESSAGES, wall_s=1.23456)
+    c = calls.from_answer(200, raw, messages=MESSAGES, seed=seeds.call_seed(0, "geometry"), wall_s=1.23456)
     assert (c.content, c.reasoning, c.reasoning_chars, c.finish) == ('{"a":1}', "first, the legs", 15, "stop")
     assert c.reply() == generate.Reply('{"a":1}', "stop", 15, 12, 5)
-    rec = c.record(role="geometry", round_=None, attempt=0, seed=seeds.call_seed(0, "geometry"))
+    rec = c.record(role="geometry", round_=None, attempt=0)
+    assert rec["seed"] == c.seed == seeds.call_seed(0, "geometry")
     assert set(rec) == records.CALL_KEYS
     assert rec["wall_s"] == 1.235
     assert rec["reasoning"] == "first, the legs"
@@ -188,16 +189,16 @@ def test_a_reply_and_its_thinking_are_kept_apart_and_recorded() -> None:
 
 def test_a_reply_without_content_or_usage_reads_as_empty_and_unknown() -> None:
     raw = json.dumps({"choices": [{"message": {}}], "usage": None}).encode()
-    c = calls.from_answer(200, raw, messages=MESSAGES, wall_s=None)
+    c = calls.from_answer(200, raw, messages=MESSAGES, seed=0, wall_s=None)
     assert (c.content, c.reasoning, c.finish, c.prompt_tokens, c.wall_s) == ("", None, None, None, None)
-    c = calls.from_answer(200, b'{"choices": [{"message": {"content": null}}]}', messages=MESSAGES, wall_s=0.0)
+    c = calls.from_answer(200, b'{"choices": [{"message": {"content": null}}]}', messages=MESSAGES, seed=0, wall_s=0.0)
     assert c.content == ""
-    assert c.record(role="list", round_=None, attempt=0, seed=0)["wall_s"] == 0.0
+    assert c.record(role="list", round_=None, attempt=0)["wall_s"] == 0.0
 
 
 def test_a_context_overflow_is_an_empty_call_that_says_so() -> None:
     raw = json.dumps({"error": {"type": calls.OVERFLOW_TYPE, "message": "too long"}}).encode()
-    c = calls.from_answer(400, raw, messages=MESSAGES, wall_s=0.5)
+    c = calls.from_answer(400, raw, messages=MESSAGES, seed=0, wall_s=0.5)
     assert c.context_overflow
     assert c.content == ""
     assert c.reply().context_overflow
@@ -219,6 +220,8 @@ def test_a_context_overflow_is_an_empty_call_that_says_so() -> None:
         (200, b'{"choices": [{"message": null}]}', "no message"),
         (200, b'{"choices": [{}]}', "no message"),
         (200, _answer({"content": "x"}, usage="none"), "usage that isn't a mapping"),
+        (200, _answer({"content": "x"}, usage=0), "usage that isn't a mapping"),  # delta N-2: falsy isn't absent
+        (200, _answer({"content": "x"}, usage=[]), "usage that isn't a mapping"),
         (200, b"[" * 100_000 + b"]" * 100_000, "isn't JSON"),  # nesting past the stack: refused, not a traceback
         (400, b"[" * 100_000 + b"]" * 100_000, "answered 400"),
         (200, _answer({"content": 3}), "int, not text"),
@@ -228,13 +231,13 @@ def test_a_context_overflow_is_an_empty_call_that_says_so() -> None:
 )
 def test_an_answer_that_is_not_a_reply_fails_the_call(status: int, raw: bytes, match: str) -> None:
     with pytest.raises(calls.CallFailed, match=match):
-        calls.from_answer(status, raw, messages=MESSAGES, wall_s=0.1)
+        calls.from_answer(status, raw, messages=MESSAGES, seed=0, wall_s=0.1)
 
 
 @pytest.mark.parametrize("wall_s", [-0.1, float("nan"), float("inf")])
 def test_a_wall_time_is_a_finite_time_of_at_least_zero(wall_s: float) -> None:
     with pytest.raises(ValueError, match="wall_s"):
-        calls.from_answer(200, _answer({"content": "x"}), messages=MESSAGES, wall_s=wall_s)
+        calls.from_answer(200, _answer({"content": "x"}), messages=MESSAGES, seed=0, wall_s=wall_s)
 
 
 # --- host.py ---------------------------------------------------------------------------------------------------------
@@ -391,7 +394,10 @@ def test_a_changed_seed_rule_is_named_as_stage_1b_s_drift(stub: Stub, monkeypatc
     rule = protocol.retry_seed
     monkeypatch.setattr(protocol, "retry_seed", lambda attempt, seed: rule(attempt, seed) + 1)
     found = _replayed(url)
-    assert {(m.field, m.source) for m in found} == {("seed", "stage 1b's loop")}
+    assert {(m.field, m.source) for m in found} == {
+        ("seed", "stage 1b's loop"),
+        ("sent_seed", "the server or the client"),
+    }
 
 
 def test_a_changed_feedback_sentence_is_named_as_stage_1b_s_drift(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -400,6 +406,34 @@ def test_a_changed_feedback_sentence_is_named_as_stage_1b_s_drift(stub: Stub, mo
     message = feedback.message
     monkeypatch.setattr(feedback, "message", lambda faults: message(faults) + " ")
     assert {m.field for m in _replayed(url)} == {"fed_back"}
+
+
+# What the replay must compare, written out here and not read from replay.py, so a field dropped there is a red test
+SERVER_FIELDS = [
+    "raw",
+    "finish",
+    "context_overflow",
+    "reasoning_chars",
+    "prompt_tokens",
+    "completion_tokens",
+    "sent_seed",
+]
+LOOP_FIELDS = ["seed", "klass", "verdict", "m1_pass", "passes", "faults", "step5_ran", "diagnostics", "fed_back"]
+
+
+def test_the_replay_compares_every_field_a_recorded_attempt_holds_but_its_index_and_wall_time() -> None:
+    recorded = set(SAMPLE["attempts"][0]) - {"attempt", "wall_s"}
+    assert recorded | {"sent_seed"} == set(SERVER_FIELDS) | set(LOOP_FIELDS)
+    assert (set(replay.SERVER_FIELDS), set(replay.LOOP_FIELDS)) == (set(SERVER_FIELDS), set(LOOP_FIELDS))
+
+
+@pytest.mark.parametrize("field", [*SERVER_FIELDS, *LOOP_FIELDS])
+def test_compare_names_each_field_it_holds(field: str) -> None:  # delta Exec SF-A: drop one and this goes red
+    attempts = [{**a, "sent_seed": a["seed"]} for a in SAMPLE["attempts"]]
+    moved = [*attempts[:-1], {**attempts[-1], field: "moved"}]
+    found = replay.compare("p", attempts, moved)
+    assert [(m.attempt, m.field) for m in found] == [(LAST, field)]
+    assert found[0].source == ("stage 1b's loop" if field in LOOP_FIELDS else "the server or the client")
 
 
 def test_compare_names_a_different_number_of_attempts_and_an_overflow() -> None:
@@ -427,6 +461,30 @@ def test_the_check_stops_before_sending_a_body_that_is_not_the_loop_s() -> None:
     )  # fmt: skip
     with pytest.raises(NotTheLoopsRequest):
         chat(loop.request_body(ARMS_YAML, MESSAGES, 1, None))
+    assert sent == []
+
+
+def test_main_stops_before_sending_a_request_that_is_not_the_loop_s(
+    stub: Stub, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:  # delta Exec SF-B: the byte check on the shipped path
+    url, received, _, _ = stub
+    body = request.body
+    monkeypatch.setattr(request, "body", lambda **kw: {**body(**kw), "max_tokens": 1})
+    assert _main(url) == 2
+    assert "another request" in capsys.readouterr().err
+    assert received == []
+
+
+@pytest.mark.parametrize("with_schema", [True, False])
+def test_a_chat_and_a_loop_that_disagree_on_the_schema_are_refused_in_every_mode(with_schema: bool) -> None:
+    sent: list[bytes] = []
+    chat = loop_chat(
+        _posting(sent, b""), clock=fixed_clock(0.0, 0.0), engine=E1,
+        decoding=request.decoding(ARMS_YAML, thinking=False), schema={"type": "object"} if with_schema else None,
+        kept=[],
+    )  # fmt: skip
+    with pytest.raises(NotTheLoopsRequest, match="whether the server decodes under a schema"):  # delta W-3
+        chat(loop.request_body(ARMS_YAML, MESSAGES, 1, None if with_schema else {"type": "object"}))
     assert sent == []
 
 
@@ -480,6 +538,13 @@ def _head(**over: object) -> dict[str, Any]:
         (_head(model__file="other.gguf"), "isn't one arms.yaml freezes"),
         (_head(pack__number=9), "isn't in stage 1b's packs"),
         (_head(pack__sha256="0" * 64), "isn't the pack the run used"),
+        (_head(prompts__sha256="0" * 64), "aren't today's dev prompts"),  # delta D SF-1
+        (_head(schema_digest="sha256/c14n-1:" + "0" * 64), "isn't the one the run sent"),
+        (_head(decoding=[1]), "decoding is list, not dict"),  # delta W-1: refused, not a crash
+        (_head(pack__number="4"), "pack.number is str, not int"),
+        (_head(pack__number=True), "pack.number is bool, not int"),
+        (_head(model="S"), "has no model.id"),
+        (_head(arm=None), "arm is NoneType"),
     ],
 )
 def test_a_run_that_is_not_a_dev_b_run_at_engine_1_is_refused(head: dict[str, Any], match: str) -> None:
@@ -532,16 +597,48 @@ def test_main_refuses_a_run_or_weights_it_cannot_replay(
     assert received == []
 
 
+def test_main_refuses_a_header_missing_a_field_it_reads(
+    stub: Stub, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = copy.deepcopy(HEAD)
+    del head["model"]["weights_sha256"]
+    assert _main(stub[0], _run_file(tmp_path, head, SAMPLE)) == 2
+    assert "weights_sha256" in capsys.readouterr().err
+    assert _main(stub[0], tmp_path / "absent.jsonl") == 2
+    assert "no run file" in capsys.readouterr().err
+
+
+def test_the_measured_weights_may_be_written_as_shasum_prints_them(stub: Stub, tmp_path: Path) -> None:
+    url, _, answers, _ = stub
+    answers += _recorded([SAMPLE])
+    argv = [
+        "--endpoint",
+        url,
+        "--weights-sha256",
+        f"  {WEIGHTS.upper()} \n",
+        "--run",
+        str(_run_file(tmp_path, HEAD, SAMPLE)),
+    ]
+    assert replay.main([*argv, "--timeout-s", str(FAST_S)], clock=counting_clock()) == 0
+
+
+@pytest.mark.parametrize("props", [b"\xff", b"[" * 100_000 + b"]" * 100_000, b"not json"])
+def test_main_says_a_props_that_is_not_json_is_the_server_failing(
+    stub: Stub, capsys: pytest.CaptureFixture[str], props: bytes
+) -> None:  # delta W-2
+    stub[3]["raw"] = props
+    assert _main(stub[0]) == 3
+    assert "the server failed" in capsys.readouterr().err
+
+
 def test_main_says_when_the_server_fails_apart_from_a_mismatch(
     stub: Stub, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    url, _, answers, served = stub
+    url, _, answers, _served = stub
     run = _run_file(tmp_path, HEAD, SAMPLE)
     answers.append((500, b"oops"))
     assert _main(url, run) == 3
     assert "the server failed: the server answered 500" in capsys.readouterr().err
-    served["raw"] = b"not json"
-    assert _main(url, run) == 3
     dead = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
     dead.server_close()  # its port is closed: a connection is refused
     assert _main(f"http://127.0.0.1:{dead.server_address[1]}/", run) == 3

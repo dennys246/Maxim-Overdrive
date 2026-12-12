@@ -241,18 +241,21 @@ def _clock_shape(path: Path, f: ast.FunctionDef) -> list[str]:
 
 def _clock_references(path: Path, tree: ast.Module, allowed: set[int]) -> list[str]:
     """Each reach of an exempt clock outside the sites ``SPIKE_HOST_CALLERS`` names: ``host.wall_clock``, an import
-    of it, or, in its own module, its bare name (``call`` calling it: review D-2)."""
+    of it or a star import of its module, or, in its own module, its bare name (``call`` calling it: review D-2).
+    A name spelled as a string (``getattr``, ``vars``) is deliberate evasion, which this scan doesn't guard
+    (docs/code_review.md's threat model for the input lint)."""
     names = {n for table in SPIKE_HOST_FUNCTIONS.values() for n in table}
     own = SPIKE_HOST_FUNCTIONS.get(path.as_posix(), set())
     out = []
     for node in ast.walk(tree):
         hit = (
             (isinstance(node, ast.Attribute) and node.attr in names)
-            or (isinstance(node, ast.ImportFrom) and any(a.name in names for a in node.names))
+            or (isinstance(node, ast.ImportFrom) and any(a.name in {*names, "*"} for a in node.names)
+                and (node.module or "").endswith("host"))
             or (isinstance(node, ast.Name) and node.id in own)
-        )
+        )  # fmt: skip
         if hit and id(node) not in allowed:
-            out.append(f"{path}:{node.lineno}: reaches an exempt clock outside SPIKE_HOST_CALLERS")
+            out.append(f"{path}:{getattr(node, 'lineno', 0)}: reaches an exempt clock outside SPIKE_HOST_CALLERS")
     return out
 
 
@@ -590,6 +593,7 @@ def test_a_function_exemption_must_name_a_function_the_module_has():
         (HOST, EXEMPT_BODY + "CLOCK = wall_clock\n"),
         (Path("spikes/specgen1c/calls.py"), "from specgen1c.host import wall_clock\n"),
         (Path("spikes/specgen1c/calls.py"), "def f():\n    return host.wall_clock()\n"),
+        (Path("spikes/specgen1c/calls.py"), "from specgen1c.host import *\n"),
         (Path("spikes/specgen1c/replay.py"), "def main():\n    pass\ndef other():\n    return host.wall_clock\n"),
     ],
 )
