@@ -138,12 +138,13 @@ def test_the_main_scene_and_the_layout_exist():
 def test_every_export_preset_keeps_the_tests_out_of_player_builds():
     """B27: Godot exports every file under ``res://`` unless a preset's ``exclude_filter`` says otherwise, so without it
     a player build ships the test runner, the golden scene (it writes a PNG to a path from argv) and test-only global
-    classes. Measured on 4.7.2 with ``--export-pack``: this preset's pack holds no ``tests/`` path, and 252 of them
-    with the filter emptied."""
+    classes. Measured on 4.7.2 with ``--export-pack``: this preset's pack holds 76 entries and none under ``tests/``;
+    with the filter emptied it holds 268, 189 of them under ``tests/``."""
     presets = project_settings((CLIENT / "export_presets.cfg").read_text())
     names = [key.removesuffix("/name") for key in presets if re.fullmatch(r"preset\.\d+/name", key)]
     assert names
     for preset in names:
+        assert f"{preset}/exclude_filter" in presets, f"{preset} has no exclude_filter"
         filters = [f.strip() for f in presets[f"{preset}/exclude_filter"].strip('"').split(",")]
         assert "tests/*" in filters, preset
 

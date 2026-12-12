@@ -104,8 +104,7 @@ each message for us (raw TCP means hand-written length-prefix reassembly in GDSc
   chunking.
 - *Whole messages are buffered.* Each end's cap is `docs/design/client_rendering.md` §4.3's. Multi-tile worlds at
   0.05 m would need deltas, as any transport would.
-- *Not for real-time internet play.* Fast multiplayer would want UDP (Godot's ENet). Hosted and public servers are Phase 9's, designed and reviewed before
-  code (O155).
+- *Not for real-time internet play.* Fast multiplayer would want UDP (Godot's ENet). Out of scope until Phase 9 (O155).
 - *The faster local option is shared memory, not raw TCP.* Godot needs a GDExtension for it. A Phase 2 "Scale"
   item only if profiling asks for it.
 
