@@ -35,11 +35,31 @@ the 17 cell characters, runs of each (2 to 30), and 300 seeded random rows.
 | One space between cells (`0 0 1 1 . . a`) | 0 | 0 | 0 | 0 |
 
 Unspaced, digits stay one per token. Dots merge up to 24 cells in one token (`........................`), and so do
-`a` to `f` and dot-letter pairs (`ab`, `bbbb`, `.ef`, `ade`). A model counting a width would have to split them.
+`a` to `f` and dot-letter pairs (`ab`, `bbbb`, `.ef`, `ade`). A model counting a width would have to split them;
+whether it then miscounts was not measured. The random rows draw cells nearly independently, so they are not real
+views; the pairs and runs, which real blocky views are made of, carry the conclusion.
 Spaced, every cell is its own token. `grids.grid` now puts one space between cells, and the legend says so. The view
 tests hold each cell to one character with one space between (red with the spaces removed: 5).
 
-The probe, as run (the spaced run builds `text` with `" ".join(cells)` and counts non-space characters as cells):
+**What spacing costs** (S-3 review, S1). Whole views (legend, three titles, rows), tokenized by the same server:
+
+| Three views | Unspaced | Spaced |
+|---|---|---|
+| The test stool, 4 × 4 cells | 221 | 254 |
+| 30 × 30, all empty | 714 | 3,144 |
+| 30 × 30, one solid part | 3,234 | 5,844 |
+| 30 × 30, random cells | 2,865 | 4,718 |
+
+Spaced, a cell costs about two tokens (a space and a character); unspaced, a digit costs about one, and a run of
+dots far less. The worst view is 5,844 tokens. At `engine-1` a prompt has 12,288 tokens (16,384 less the 4,096
+output cap), and stage 1b's longest R prompt was 10,082 without a view, so a large object's view won't fit there.
+Plan question 12 already moves T3 to `view-1a` when `view-1`'s tokens break the context; `engine-2` doubles the
+context. The cost was not measured before the change; the owner decides whether it stands.
+
+The probe, as run. The spaced run changes two lines:
+`text = " 20 " + " ".join(cells)` and
+`inside = sum(1 for k in range(max(lo, start), min(hi, len(text))) if text[k] != " ")`, so a token is charged only
+for the cells it covers, not their spaces (S-3 review, S2).
 
 ```python
 """S-3 (plan step 2): do a grid row's cell characters merge into tokens that hide cells? Tokenizes rows with the
@@ -92,3 +112,16 @@ for piece, (kind, text) in sorted(examples.items())[:40]:
     print(f"{piece!r:>14} in {kind}: {text!r}")
 print("distinct merged pieces:", len(examples))
 ```
+
+## The S-3 review
+
+One reader, Executor, Wire integrity and Architecture (`step2_s3_review.md`): 0 BLOCKER, 2 SHOULD-FIX, 4 NIT. Folded:
+
+| Id | Finding | What was done | Reviewer status |
+|---|---|---|---|
+| S1 | The spaced view's token cost isn't recorded | Measured above, on the mini, at `engine-1`; plan question 12 cites it | |
+| S2 | The printed probe can't reproduce the spaced result | The two changed lines are given above | |
+| N1 | No test holds the legend's wording | `test_the_legend_tells_the_model_the_cells_are_spaced`. Red with the old legend | |
+| N2 | "Each character, one space apart, is a cell" is false of spaces and labels | The legend says a row is one character per cell after its label, a space between cells | |
+| N3 | Plan question 14 doesn't name the spacing | It does | |
+| N4 | The legend and headings are in no pipeline digest | Deferred to step 5, where the pipeline is frozen: on step 5's "Deferred here" | |

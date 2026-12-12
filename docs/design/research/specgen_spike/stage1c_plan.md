@@ -102,9 +102,9 @@ folded as O165 rules and O165a records.
 - **T1's first batch (O165c), before T1 is judged:** at `engine-2`, calibration only. Every thinking-on attempt has
   `reasoning_chars` > 0 and a reply that parses, or T1 stops and reports; the cap (the 99th percentile rounded up to 1,024)
   makes `engine-3`, where both T1 arms run.
-- **Deferred here:** the pipeline's decoding names `thinking`, on and off give two digests, and the reader
+- **Deferred here:** the pipeline digest covers the view's legend and headings (S-3 N4); the decoding names `thinking`, on and off give two digests, and the reader
   refuses a decoding without it (W-4); T3's calls per C1 candidate reported apart from T2's (N-5); the runner
-  hashes what each loader parsed (F1). Step P's record notes pack 5's weight remedy favours thin sheets, which the
+  hashes what each loader parsed (F1). Step P notes pack 5's weight remedy favours thin sheets, which the
   world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
   messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per
   pair).
@@ -150,19 +150,19 @@ folded as O165 rules and O165a records.
 10. **The view's contacts:** a pair of parts may both touch and overlap (different primitives), and both are
     printed; a pair that neither touches nor overlaps but meets at an edge or corner says so; otherwise a gap is
     printed as the smallest gap between their primitives, up to 5 cm inclusive; overlaps between primitives of one part are printed too (step 5 reports
-    them). Distances are to one decimal of a centimetre; an
+    them). Distances are to 0.1 cm; an
     overlap's depth is the smaller of the z overlap and the footprints' penetration.
 11. **The chain to the floor** is shown only where it breaks: each primitive step 5 finds with no chain
     (`solids.judge`), so the view and the check agree and the view never routes a part differently from the
     list's `on` (O165a, replacing part-level chains).
 12. **T3 measures `view-1` first,** and `view-1a` only if the owner asks or `view-1`'s tokens break the context
-    (§5 leaves it to this plan). Ruled (O164).
-13. **Extents:** (x, y, z) from the low corner to the high corner of the axis-aligned bounds, in cm.
+    (O164; spaced, three 30 × 30 grids take 5,844 tokens, step 2).
+13. **Extents:** (x, y, z) of the axis-aligned bounds' low and high corners, in cm.
 14. **The grids:** cells start at the object's own lowest corner, not the world's 10 cm lattice; the side view is
     from +x (y right, z up), the front from -y (x right, z up), the top from above (x right, y up); nearness is the
     covering primitive's face towards the viewer, not its depth inside the cell; a part shows as its index (0-9,
-    a-f), an empty cell as ".", each row led by its lower edge in cm; an object needing more than 30 cells on an axis is refused, which no M1 pass can be
-    (the 300 cm limit).
+    a-f), an empty cell as ".", one space between cells, each row led by its lower edge in cm; an object over 30
+    cells on an axis is refused (no M1 pass is: 300 cm).
 15. **Rounds are numbered 1 to 3,** and a round call is attempt 0. History lines say only what happened, in
     `feedback.yaml`'s words, naming no metric (O165a).
 16. **The run record:** steps are `P`, `T1` to `T4` and `final` (the replay check and the panel have their own records);
@@ -170,7 +170,7 @@ folded as O165 rules and O165a records.
     rounds, attempts from 0 and rounds from 1 with none skipped or repeated, a round only after a geometry call;
     the scored object is a call's index, `null` only when the list never passed (list calls, no geometry call);
     every call carries its messages' digest and its thinking text (`reasoning`); a call may carry extra keys (the
-    loop's verdicts, re-derived by the scorer), as stage 1b's attempts do; the header's `provenance` is a mapping
+    loop's verdicts), as stage 1b's attempts do; the header's `provenance` is a mapping
     whose keys step 5 fixes.
 17. **A list's text is parsed by the wire's strict JSON** (`strict_json.decode`, public), which refuses what stage
     1b's hooks refuse and more: nesting past 32, a lone surrogate and U+0000, which `parts-1`'s schema refuses

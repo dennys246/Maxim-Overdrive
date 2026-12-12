@@ -32,9 +32,9 @@ SYMBOLS = "0123456789abcdef"  # r1 holds at most 16 parts
 EMPTY = "."
 LABEL_WIDTH = 3  # 300 cm, the widest an M1 pass can be
 LEGEND = (
-    "Views: each character, one space apart, is a 10 cm cell showing the part nearest the viewer (0 to 9, then a to"
-    " f for parts 10 to 15), or . where the cell is empty. A part thinner than a cell still fills it; the extents"
-    " give true sizes. Each row starts with its cells' lower edge in cm."
+    "Views: after its label, a row is one character per 10 cm cell, a space between cells, each the part nearest"
+    " the viewer (0 to 9, then a to f for parts 10 to 15) or . where the cell is empty. A part thinner than a cell"
+    " still fills it; the extents give true sizes. Each row's label is its cells' lower edge in cm."
 )
 
 

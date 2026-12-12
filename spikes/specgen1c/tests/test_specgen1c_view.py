@@ -238,6 +238,10 @@ def test_from_the_front_and_the_side_the_face_nearer_the_viewer_shows() -> None:
     assert _rows([high_x, low_x], [0, 1], grids.VIEWS[2]) == ["0"]
 
 
+def test_the_legend_tells_the_model_the_cells_are_spaced() -> None:  # S-3 review, N1
+    assert "one character per 10 cm cell, a space between cells" in grids.LEGEND
+
+
 def _rows(shapes: list[Shape], owners: list[int], v: grids.Projection) -> list[str]:
     return [_cells(row) for row in grids.grid(shapes, owners, v)]
 
