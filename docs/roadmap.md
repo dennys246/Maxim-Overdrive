@@ -71,7 +71,7 @@ merged PRs and the tree at `41036dc`, and reconciled again at `ff80d15` (2026-12
 (`phase1/planning-step6`), which cut step 6 in three (O113) and briefed what runs beside it (O115). Each item is done,
 with its PR and merge commit, or open, with an owner and a trigger. "The third planning session" starts when step 6c
 merges (O118). Among its inputs is `docs/plans/creator_content_note.md` (how the world is abstracted for creator
-content, 2026-12-11): it names each proposal's owner section and trigger, and asks the owner its §5's questions.
+content, 2026-12-11): it names each proposal's owner section and trigger, and the owner has ruled all its §5 questions (O159, O160, O162).
 
 | Step | State at `v0.1.0` | Owner and trigger of what is open |
 |---|---|---|

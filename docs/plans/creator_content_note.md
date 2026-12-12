@@ -89,7 +89,7 @@ built (X-N1). Search starts as host-side tag filters. Owner: the catalogue's des
 
 `welcome` has no stated rule for an added field and frame tables carry no strings, so an asset map is a protocol
 decision taken when built (X2, W5, X-N2). Nothing is reserved now: a slot added later costs the
-same (W6). Whether a guest downloads a host's asset or must own a licensed copy is open (Q4). Either way:
+same (W6). A host's licence covers showing an asset to its guests, cached by `SpecId` for display only (Q4, O162). Then:
 - host bytes are untrusted input to the guest, a new `boundaries.md` §5.3 row (the remote-play session's flag);
 - guest requests are untrusted input to the host: fetch by advertised digest only, rate-limited, never a licensed
   asset to a guest without a grant (S1);
@@ -191,7 +191,7 @@ in parallel, and the same system runs on the owner's Reachy. Maxim has a camera 
 no plan for a simulated eye, and its vision encoder is deferred behind decision G4 (OD-C18). Q8 is ruled (O159):
 pixels, rendered per NPC eye on the server from the physical spec, deterministic, never from decoration, so one Maxim
 vision system reads the game and the Reachy alike. Pixels need optical properties in the physical spec, so Q2's first
-option is the one sight depends on; Q2 itself, which amends §8.2, is still open.
+option is the one sight depends on, and O162 rules it.
 
 Phase 3 pushback candidates, filed when a design binds them: name-matched drive steering (`decisions/nac.py`; lesson
 65), and `cybernetic_arm.yaml`'s authored scalar sensors (BF5, BF10).
@@ -200,12 +200,12 @@ Phase 3 pushback candidates, filed when a design binds them: name-matched drive 
 
 | # | Question | Recommendation |
 |---|---|---|
-| Q1 | Reverse "specs, not assets" for look and sound, so decoration exists? | Yes, as CC1's divergence, which amends BS3 whatever Q2 rules (CR-D1); the CLAUDE.md wording is written by the decoration pass's design as testable clauses with guards (CR-B1) |
-| Q2 | Perceived appearance (BF1, BF2) | Optical properties in the physical spec, sensed through a sight row, with decoration held to them; this amends §8.2 so content sets them within engine ranges. Under either ruling NPCs perceive no appearance until sight exists (BF-D1; §4) |
-| Q2b | May decoration carry legible text or symbols NPCs can't perceive (BF-D2)? | No: such marks are part of the physical spec, or refused at import |
+| Q1 | Reverse "specs, not assets" for look and sound, so decoration exists? | **Ruled, O162:** yes, as CC1's divergence, amending BS3 (CR-D1); the decoration pass's design writes the CLAUDE.md clauses with guards (CR-B1) |
+| Q2 | Perceived appearance (BF1, BF2) | **Ruled, O162:** optical properties in the physical spec, sensed through sight, decoration held to them; amends §8.2, within engine ranges. NPCs perceive no appearance until sight exists (BF-D1; §4) |
+| Q2b | May decoration carry legible text or symbols NPCs can't perceive (BF-D2)? | **Ruled, O162:** no: such marks are part of the physical spec, or refused at import |
 | Q3 | Creator tuning of mechanisms, and a creator world's content calibrations (A1) | **Ruled, O160:** only within engine-verified ranges, refused at the host's loader |
-| Q4 | A guest who lacks a host's asset | Open: download it, or own a licensed copy |
-| Q5 | Retrieve before generating | Yes, in Phase 6's design (CC7) |
-| Q6 | Namespaced names | `{namespace, name}` for every persisted content vocabulary, first-party names bare (CC2) |
-| Q7 | Routed to Phase 9 (CC4, CC9) | The asset-transfer budget and per-object permissions, in Phase 9's design |
+| Q4 | A guest who lacks a host's asset | **Ruled, O162:** the host's licence covers display to guests; the host streams it, the guest caches it by `SpecId` for display only, else draws the physical spec |
+| Q5 | Retrieve before generating | **Ruled, O162:** yes, in Phase 6's design (CC7) |
+| Q6 | Namespaced names | **Ruled, O162:** `{namespace, name}` for every persisted content vocabulary, first-party names bare (CC2) |
+| Q7 | Routed to Phase 9 (CC4, CC9) | **Ruled, O162:** the asset-transfer budget and per-object permissions, in Phase 9's design |
 | Q8 | What crosses the boundary as sight (§4) | **Ruled, O159:** pixels, rendered per NPC eye on the server from the physical spec; Maxim's side is OD-C18 |
