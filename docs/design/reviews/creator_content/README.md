@@ -28,7 +28,8 @@ S4's residual, D8 and D9. Two NITs were fixed in part, as the author's call (N3,
 `fixed`:
 
 - **A1 (BLOCKER), half fixed.** Mechanism tuning is bounded; a creator world's own content calibrations were not.
-  Under the stop rule it goes to the owner, as Q3, not to another round.
+  Under the stop rule it went to the owner, as Q3, not to another round. **Ruled by the owner, O160 (2026-12-11):**
+  both stay within engine-verified ranges, refused at the host's loader (the author's status: closed by ruling).
 - **A4, BF2 (the unbounded marks), X7, BF9.** Folded after the delta round, below.
 
 The delta round found no new BLOCKER and these SHOULD-FIXes and NITs, folded after it by the author, unreviewed, as

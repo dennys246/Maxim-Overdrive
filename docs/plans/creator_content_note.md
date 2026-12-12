@@ -188,10 +188,10 @@ needs sight (M11, which closes CC1's divergence) and recognition (OD-C16).
 **Sight is Maxim's, tested here (owner, 2026-12-11).** Vision is developed in Maxim, through its process, as a
 system every Maxim agent has when visual input exists; Overdrive tests the world–agent boundary and develops its side
 in parallel, and the same system runs on the owner's Reachy. Maxim has a camera stack (`src/maxim/models/vision/`) but
-no plan for a simulated eye. Open (Q8): pixels rendered from each NPC's eye let one Maxim pipeline serve game and
-Reachy alike, but the server renders nothing today and must stay deterministic; a world-side optical reduction is
-cheap and deterministic but unlike a camera's input. Either way the world computes it from the physical spec, never
-from decoration.
+no plan for a simulated eye, and its vision encoder is deferred behind decision G4 (OD-C18). Q8 is ruled (O159):
+pixels, rendered per NPC eye on the server from the physical spec, deterministic, never from decoration, so one Maxim
+vision system reads the game and the Reachy alike. Pixels need optical properties in the physical spec, so Q2's first
+option is the one sight depends on; Q2 itself, which amends §8.2, is still open.
 
 Phase 3 pushback candidates, filed when a design binds them: name-matched drive steering (`decisions/nac.py`; lesson
 65), and `cybernetic_arm.yaml`'s authored scalar sensors (BF5, BF10).
@@ -203,9 +203,9 @@ Phase 3 pushback candidates, filed when a design binds them: name-matched drive 
 | Q1 | Reverse "specs, not assets" for look and sound, so decoration exists? | Yes, as CC1's divergence, which amends BS3 whatever Q2 rules (CR-D1); the CLAUDE.md wording is written by the decoration pass's design as testable clauses with guards (CR-B1) |
 | Q2 | Perceived appearance (BF1, BF2) | Optical properties in the physical spec, sensed through a sight row, with decoration held to them; this amends §8.2 so content sets them within engine ranges. Under either ruling NPCs perceive no appearance until sight exists (BF-D1; §4) |
 | Q2b | May decoration carry legible text or symbols NPCs can't perceive (BF-D2)? | No: such marks are part of the physical spec, or refused at import |
-| Q3 | Creator tuning of mechanisms, and a creator world's content calibrations (A1, open BLOCKER) | Only within engine-verified ranges, refused at the host's loader |
+| Q3 | Creator tuning of mechanisms, and a creator world's content calibrations (A1) | **Ruled, O160:** only within engine-verified ranges, refused at the host's loader |
 | Q4 | A guest who lacks a host's asset | Open: download it, or own a licensed copy |
 | Q5 | Retrieve before generating | Yes, in Phase 6's design (CC7) |
 | Q6 | Namespaced names | `{namespace, name}` for every persisted content vocabulary, first-party names bare (CC2) |
 | Q7 | Routed to Phase 9 (CC4, CC9) | The asset-transfer budget and per-object permissions, in Phase 9's design |
-| Q8 | What crosses the boundary as sight (§4) | A small image per eye, rendered on the server from the cells' optical properties, deterministic, so Maxim's one vision system reads the game and the Reachy alike; its cost per NPC per tick is measured first. A Phase 3 item and the M11 question, planned by the third planning session |
+| Q8 | What crosses the boundary as sight (§4) | **Ruled, O159:** pixels, rendered per NPC eye on the server from the physical spec; Maxim's side is OD-C18 |
