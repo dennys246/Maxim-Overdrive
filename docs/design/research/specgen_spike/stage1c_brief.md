@@ -24,20 +24,20 @@ brief holds stage 1c's contract; the judge's has its own (`stage1c_j0.md`). Ther
 
 ## 2. Questions
 
-Each test asks one question on R against one baseline, and is decided alone by §7's rule. A test that adopts its
-mechanism makes it part of the next test's baseline. T1's baseline is B3 (pack 4: r1 with H3 boxes and both
-feedback loops), the owner's choice over stage 1b's rule 3 (O156).
+Stage 1c is R&D in small batches, then one final test (O157). Each R&D step asks one question on R against the
+current pipeline and is kept or dropped by the owner's judgement (§7). A kept mechanism joins the pipeline the next
+step starts from. The first baseline is B3 (pack 4: r1 with H3 boxes and both feedback loops), the owner's choice
+over stage 1b's rule 3 (O156 (2)).
 
-- **T1, thinking.** Does R with thinking on raise C1 over the same arm with thinking off?
-- **T2, a parts list.** Does R raise C1 when a first call lists the object's parts (§4) and the geometry call works
-  from that list, checked against it? T2 tests the call and its check together.
-- **T3, look and revise.** Does a loop that shows R a text view of its object (§5), and asks for a revised object
-  or "done", raise C1 over the same pipeline without the loop? Its view and round are stated for both outcomes of
-  T2.
-- **T4, decomposition with assembly.** Does writing each part in its own frame, placed by an assembler, raise C1?
-  T4 runs only if placement is the main reason for at least a quarter of the owner's not-yes labels in the last
-  test (§7). This is the owner's trigger to run a test, not an outcome bar. T4's contract is its own document, with
-  its own design review.
+- **T1, thinking.** Does R with thinking on make better objects than the same pipeline with thinking off?
+- **T2, a parts list.** Does it help when a first call lists the object's parts (§4) and the geometry call works
+  from that list, checked against it? T2 tries the call and its check together.
+- **T3, look and revise.** Does a loop that shows R a text view of its object (§5), and asks for a revised object or
+  "done", help? Its view and round are stated whether or not T2 was kept.
+- **T4, decomposition with assembly.** Does writing each part in its own frame, placed by an assembler, help? T4
+  runs only if placement is the main reason for at least a quarter of the owner's not-yes labels in the last R&D
+  step (§7), the owner's trigger, not an outcome bar. Its contract is its own document, with its own review.
+- **The final test** asks whether the pipeline R&D ends with is ready, on local and hosted models alike (§7).
 
 ## 3. What stays from stage 1b
 
@@ -52,8 +52,8 @@ feedback loops), the owner's choice over stage 1b's rule 3 (O156).
   `agent_text` or anything an NPC reads. Stage 1c's one exception: part names the model wrote, held to r1's
   part-name pattern, appear in feedback and in the view, inside the generator's loop only. Step 2 strips them before
   `place`.
-- **The reference.** C2 runs each adopted pipeline once on its test set, as the ceiling, and decides nothing. Its
-  outputs never become examples, prompts or training data (O58, O97).
+- **Hosted output** never becomes examples, prompts or training data (O58, O97). Hosted models run only in the
+  final test's hosted lane.
 
 ## 4. The parts list (T2)
 
@@ -113,48 +113,45 @@ that fails to read, or after 3 rounds. So the loop never lowers M1 or C1 candida
 - **T1's dev slice checks first** that every thinking-on attempt has thinking (`reasoning_chars` > 0) and a reply
   that parses under the grammar. If the pinned build can't do both, T1 stops and reports.
 - **The cap** is set on the dev slice, before the test: the 99th percentile of thinking-on output, rounded up to
-  1,024. T1's plan records it.
-- **The context.** Each test's arms run under one engine configuration, versioned (`engine-2` onward: its context
-  and flags), sized on its dev slice to hold the longest prompt of that test's call kinds plus the cap. Stage 1b's
+  1,024. T1's record holds it.
+- **The context.** Each step's arms, and the final test's local lane, run under one engine configuration, versioned
+  (`engine-2` onward: its context and flags), sized to hold the longest prompt of their call kinds plus the cap. Stage 1b's
   longest R prompt was 10,082 tokens, so a 12,288 cap already needs more than 16,384. First, the new harness reruns a stage 1b dev B3 run at stage 1b's configuration, and
   its replies must be identical; a difference stops the build.
 - **Every call reports** tokens in and out, the finish, any context overflow, and wall time. Every verdict reports,
   per arm, calls, tokens and wall time per C1 candidate. T1's thinking lengths go to OD-I12's row.
 
-## 7. Prompts, sizing and the stop
+## 7. R&D, the final test and labels
 
-**Prompts.** A test tunes on dev prompts by stage 1b's procedure (`instrument.yaml`: a 20-prompt slice, at most 10
-packs, the slice drawn with seed `1000 + k`) unless its plan says otherwise before its dev work. It decides on its own sealed test set,
-drawn by a separate session by stage 1b's procedure and spent at its decision. The set's hash is in the test's
-frozen instrument, and the arms freeze before the set is unsealed.
+**R&D steps.** Each step runs both pipelines on the same dev prompts, about 20 per batch, drawn by stage 1b's
+procedure (`instrument.yaml`; the slice drawn with seed `1000 + k`), with at most 10 batches per step. The owner
+labels the C1 candidates, blind to arm, and looks at the evolution panel. A mechanism is kept if its batch's yes
+rate isn't lower and its objects look better to the owner (O157). The step's record says so as a judgement, with
+the counts, never as a statistical result: about 20 prompts can't resolve effects near 0.10 (stage 1b's 178 couldn't).
+R&D runs on local models only, so it spends no hosted money.
 
-**The rule.** One paired Δ on C1 per test, paired by prompt, at one sample per prompt. A test adopts its mechanism
-on a one-sided test of Δ > 0 at α = 0.05, sized for 80% power at Δ_min = 0.10 (O156 (3)). The author's additions:
-the interval is the normal one on the per-prompt differences; r = 0.41, the smallest per-prompt labelled C1
-correlation among stage 1b's adjacent R arm pairs (B0–B1); one interim look at half the planned prompts, with
-O'Brien–Fleming boundaries by Lan–DeMets spending (one-sided z about 2.54 at the interim and 1.66 at the end, exact
-values in the test's plan); and a non-binding futility stop at the interim when the one-sided 95% upper bound is
-below Δ_min. α is per test, and the family T1 to T4 is not controlled; a mechanism adopted in error enters every later
-baseline, which the report says.
+**The final test** (O157) decides readiness once, on the pipeline R&D ends with, in two lanes: R (local), and the
+same pipeline on a hosted model pinned before the test. Its prompts are a sealed set drawn by a separate session
+from object types no R&D batch used, in stage 1b's strata, so it measures generalisation. The set's hash is in the
+frozen instrument, and the pipeline freezes before the set is unsealed. Each lane is ready if it meets stage 1b's
+rule 1 (O106): precision's lower bound at least `P_q` = 0.8, and calls per C1 candidate (every call: list, geometry,
+rounds) at most `C_max` = 10. Each lane also reports latency, tokens and, for the hosted lane, dollars per C1
+candidate. The test's plan sizes it for rule 1 before any sample exists.
 
-**The stage's exit,** on each adopted pipeline: precision against `P_q` = 0.8 and calls per C1 candidate (every call: list,
-geometry and rounds) against `C_max` = 10, as stage 1b's §8 defined them, plus the latency it costs (no ceiling yet; O156).
-
-**Labels.** Each test labels only C1 candidates, blind to arm, yes against not-yes. A not-yes carries one main
-reason: missing part, another object, placement, proportions, world type or other. T4's trigger reads the owner's
-labels in the last test's adopted arm (its baseline if nothing was adopted), and the report gives the count and
-its interval.
+**Labels.** Labels are yes against not-yes, on C1 candidates, blind to arm and lane. A not-yes carries one main
+reason: missing part, another object, placement, proportions, world type or other. The owner labels R&D. In the
+final test the owner labels, or a judge does if J0 passed (§8). T4's trigger reads the owner's labels in the last
+R&D step's kept pipeline.
 
 **Seeds.** A sample's base seed is `s`. Its calls take `s` (geometry) and `10000 + s` (the parts list), each plus
 `100 * attempt` on a retry, and `20000 + 1000·k + s` (round k, never retried), for `s` < 100. Pairing between arms is by
 prompt only: one seed doesn't fix the sampling once thinking, a list or a round changes what precedes the answer.
 
 **The evolution panel** (owner, 2026-12-11) shows how the pipeline changes and decides nothing. 10 dev prompts,
-chosen once before T1, at least one per dev stratum except `impossible`, three of them chosen by the owner for a
+chosen once before T1 and never in an R&D batch, at least one per dev stratum except `impossible`, three of them chosen by the owner for a
 part that stage 1b's objects lacked, the rest drawn by a seed in the instrument. Each prompt runs at seeds 0, 1 and 2: 30 samples per pipeline. B3 runs it, then
-each test's arms and each adopted pipeline, on the same 30 prompt and seed pairs. One page shows them prompt by prompt, side by
-side in stage order. A test's arms enter the panel only after that test's labels close. Its prompts never enter a
-slice or test set, and nothing on it is counted. C2 doesn't run it.
+each step's arms and each kept pipeline, on the same 30 prompt and seed pairs. One page shows them prompt by prompt, side by
+side in stage order. A step's arms enter the panel only after that step's labels close. Nothing on it is counted, and no hosted model runs it.
 
 ## 8. The judge
 
@@ -162,15 +159,15 @@ A model labels in place of the owner only as `stage1c_j0.md` allows (O154).
 
 ## 9. Files and determinism
 
-Stage 1c's run records are `specgen1c-run` v1. A sample's key is (test, pipeline, prompt-set hash, prompt, seed),
+Stage 1c's run records are `specgen1c-run` v1. A sample's key is (step, pipeline, prompt-set hash, prompt, seed),
 where pipeline is the digest of the pack, model, arm, decoding and engine configuration. Every call is recorded
 with its role (list, geometry, round k), attempt, seed and reply, and the scored object is named. Labels are
 `specgen1c-labels` v1 (rater: owner or judge; value: `yes` or `not_yes`; main reason) and the panel is
 `specgen1c-panel` v1. `parts-1`, `r1p`, `done-1` and `view-1` are versioned in the frozen instrument, with each
-round's message digest in its record. Each test has a frozen instrument and run headers with provenance. Its scorer
+round's message digest in its record. Each R&D step and the final test have a frozen instrument and run headers with provenance. Its scorer
 runs twice under different `PYTHONHASHSEED`s and prints one digest, on the tree its runs recorded. Stage 1b's two
 open items (`serve.py`'s exemption from B47's scan; five default-tier tests of 9–34 s without `slow`) move to
-stage 1c's build if the owner agrees, since its harness replaces `serve.py`.
+stage 1c's build, whose harness replaces `serve.py` (O157).
 
 A mechanism that ships sits on the generator's side of `imagination.parse` and `judge`, adds no check inside the
 gate, and reads the world's contact rule (`subcell_solids.md` §5.1, §8.4). A positive T2 is evidence for O57's
@@ -178,12 +175,11 @@ Phase 6 question (should the designer emit part structure?).
 
 ## 10. Owner decisions
 
-- **Open: may the shipped game use a hosted caller?** A "yes" amends O58. With it,
-  stage 1c is about cost and C2 is the bar; without it, a local model must reach the exit, with a curated catalogue
-  as the fallback. The latency ceiling is set with this answer.
-- **To set before the first test:** C2's spend cap. T1 to T4 stand under either answer to the hosted-caller
-  question.
-- **To rule:** whether stage 1b's two open items move to stage 1c's build (§9).
+- **Ruled (O158):** the base game works on local models, refined until it does; a hosted caller stays the
+  player's opt-in (O58), with efficient calls and the provider's rules kept. The latency ceiling is set after the
+  final test.
+- **Ruled (O157):** stage 1b's two open items move to stage 1c's build (§9).
+- **To set before the final test:** the hosted lane's model and spend cap; J0's cap.
 
 ## 11. Out of scope
 

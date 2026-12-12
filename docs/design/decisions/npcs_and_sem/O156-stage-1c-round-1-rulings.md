@@ -16,7 +16,8 @@ owner_section: []
 2. **T1's baseline is B3**, the owner's choice over stage 1b's pre-registered rule 3, which adopted nothing on R.
    B3 had the best point estimates and the fewest placement misses.
 3. **Adoption:** a test adopts its mechanism if the one-sided 95% lower bound on its paired ΔC1 is above zero. It is
-   sized for 80% power at Δ_min = 0.10, with a futility stop below Δ_min.
+   sized for 80% power at Δ_min = 0.10, with a futility stop below Δ_min. Replaced the same day by O157, which keeps R&D to the
+   owner's judgement and decides once, in a final test.
 4. **Latency:** each verdict reports latency and cost per C1 candidate, and stage 1b's precision and cost bars return
    as the stage's exit check. The owner sets no ceiling until the hosted-caller question is answered.
 5. **J0's margin is 0.10** (delta 1): a judge passes if the one-sided 95% lower bound of its κ against the owner,

@@ -1,8 +1,9 @@
 # Spec generator spike, stage 1c: J0, a judge validated before it labels (brief, 2026-12-11)
 
 A model may label in place of the owner only after J0 passes (O154). This brief holds J0's contract and the rules
-for a judge's labels in a test; the stage's contract is `stage1c_brief.md`, and the reviews that shaped this are in
-`docs/design/reviews/specgen_stage1c/`. J0 runs before T1. If it fails, or doesn't run, the owner labels every test.
+for a judge's labels in the final test; the stage's contract is `stage1c_brief.md`, and the reviews that shaped this are in
+`docs/design/reviews/specgen_stage1c/`. J0 runs only before the final test, and only if its label load needs a judge (O157); R&D is labelled by the
+owner. If J0 fails, or doesn't run, the owner labels the final test.
 A local judge reached κ 0.04 against the owner on stage 1's labels (`stage1b_plan.md`), which is why none
 judges unvalidated.
 
@@ -48,13 +49,13 @@ first labelled not-yes, so it measures only whether a not-yes stays not-yes.
 **J0 passes** if the one-sided 95% lower bound of κ_judge − κ_owner, by a bootstrap over both samples, is above
 −0.10, the owner's margin (O156 (5)). The report also gives agreement per class and per arm.
 
-## 4. A judge's labels in a test
+## 4. A judge's labels in the final test
 
-If J0 passes, the judge labels a test's bulk. The owner labels a seeded 20% of it (the seed in that test's
+If J0 passes, the judge labels the final test's bulk. The owner labels a seeded 20% of it (the seed in its
 instrument), blind to the judge's label, and on those items the owner's label is the one scored. An unreadable judge
-reply goes to the owner. The test is labelled by the owner in full if, on that 20%, either:
+reply goes to the owner. The final test is labelled by the owner in full if, on that 20%, either:
 - κ_judge against the owner fails §3's rule with J0's κ_owner; or
-- the judge's yes rate minus the owner's differs between the test's arms, with a two-sided 95% interval that
+- the judge's yes rate minus the owner's differs between the test's lanes, with a two-sided 95% interval that
   excludes zero. Judge error that differs by arm is what moves a paired Δ.
 
 ## 5. Owner decisions
