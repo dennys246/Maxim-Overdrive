@@ -90,6 +90,8 @@ are:
 - The agent picks an affordance. A game-side controller turns it into motion, playing the spinal and brainstem
   role that Reachy's daemon and Minecraft's pathfinder play.
 - The body reports summaries back, not joint vectors.
+- **Divergence, ANALOG (O163):** a route planner over the true walk grid is not spinal: it knows routes the agent
+  never saw. It stays until place memory lands (OD-C17), then plans only over places the agent knows (lesson 66).
 - Asking the language model or the action selector for joint angles would be a caricature: neither can carry a
   trajectory, and Maxim's own plan names raw joints as the dilution failure.
 - **Said plainly:** a jointed body adds nothing to Maxim's mechanisms beyond the part-level body. Its value is
