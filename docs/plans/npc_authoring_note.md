@@ -2,7 +2,7 @@
 
 **What this is.** An input for the third planning session (`docs/roadmap.md`, "The next steps after `v0.1.0`"),
 written 2026-12-12 at the owner's ask; it proposes, and nothing here is a contract. It is the NPC half of the
-engine-components note (`docs/plans/engine_components_note.md`, open PR #126), whose editor (EC1) and harness (EC2)
+engine-components note (`docs/plans/engine_components_note.md`), whose editor (EC1) and harness (EC2)
 build and test places. The owner's rulings are §5 (O166, O167, O168).
 
 **The owner's idea (2026-12-12, paraphrased).** Engines let creators build behaviour without code. Build that, and
@@ -11,8 +11,8 @@ goes into one. **Ruled first (O166, scoped by O168):** a shipped NPC's dispositi
 authors its body, life, innate temperament and world, never a dispositional persona or an initial trust. The fast
 path is *sketch to life*: a description becomes a proposed life the creator edits and the NPC lives.
 
-**Checked** at Overdrive `7b70372` and Maxim `c56fb0e03` through git refs; nothing run. Ids from open PRs carry their
-PR: EC1, EC2, EC4 (#126). CC ids are `docs/plans/creator_content_note.md`'s. Reviews: `docs/design/reviews/npc_authoring/`.
+**Checked** at Overdrive `7b70372` and Maxim `c56fb0e03` through git refs; nothing run. EC ids are the
+engine-components note's; CC ids are `docs/plans/creator_content_note.md`'s. Reviews: `docs/design/reviews/npc_authoring/`.
 
 ## 1. What exists, and the verdict
 
@@ -81,7 +81,7 @@ and says when a life changes nothing.
 
 ### NA1. The workbench loop: sketch, life, live, talk, inspect, compare
 
-One loop, each step a view in the Godot editor (EC1's plugin in `client/addons/`, #126) over documents the server
+One loop, each step a view in the Godot editor (EC1's plugin in `client/addons/`) over documents the server
 validates. The agents run in the host's agent workers on the full loop a host drives (tier A), the path the NPC
 ships on; every step and every twin uses it, never the lightweight turn (`boundaries.md` §8.1, which the design
 amends):
@@ -125,7 +125,7 @@ for creator-made NPCs (O158, `docs/design/ip_and_licensing.md`) before Q5's crea
   runs slower than real time (B5: 1.4 to 7.7 times under load), so a life is not compressed; its time is the
   world's integer tick (`npcs_and_sem.md` §1). Consolidation and sleep inside a life are the design's (OD-B11).
 - **Cost:** lived scenes cost agent steps. No counter for them exists (`work.py` counts world work); the design adds
-  one and a per-NPC budget, measured on Phase 4's first three NPCs, carried by B5's counters (EC4, #126).
+  one and a per-NPC budget, measured on Phase 4's first three NPCs, carried by B5's counters (EC4).
 - **Determinism:** a lived life is the life document (by digest) plus its run's intent log, rerun manifest and
   per-segment response cache (`boundaries.md` §6.3). Its world half replays bit for bit on the recording
   environment; its agent half is a tier-2 rerun, or tier 3 under §6.3's conditions (an `abandon` latency policy, a
