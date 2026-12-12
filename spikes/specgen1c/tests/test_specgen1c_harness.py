@@ -5,6 +5,7 @@ stage 1b dev run's recorded replies. No test calls a model."""
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
 import threading
 from collections.abc import Iterator, Mapping
@@ -15,9 +16,10 @@ from typing import Any
 import generate
 import protocol
 import pytest
-from specgen1b import loop
+from specgen1b import feedback, loop
 from specgen1b.strict import FileRefused, read_jsonl
 from specgen1c import calls, host, records, replay, request, seeds
+from specgen1c.chat import NotTheLoopsRequest, loop_chat
 from specgen1c.engine import ServerRefused, check_server, engine, load_engines, read_engines
 
 from simcore.core.digest import digest
@@ -27,7 +29,9 @@ RUN = Path(replay.PACKS_1B).parent / "runs" / "k04" / "p04-tuning-k04-S-B3.jsonl
 ROWS = read_jsonl(RUN)
 MESSAGES = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
 E1 = engine("engine-1")
-Stub = tuple[str, list[bytes], list[tuple[int, bytes]]]  # the stub server's URL, requests received, answers to give
+# The stub server's URL, the requests it received, the answers it gives in turn, and the /props it answers
+Stub = tuple[str, list[bytes], list[tuple[int, bytes]], dict[str, Any]]
+FAST_S = 10.0  # a stub that stops answering fails the test in seconds, not the client's 30-minute default
 
 
 def fixed_clock(*readings: float) -> host.Clock:
@@ -50,7 +54,12 @@ def test_engine_2_holds_the_longest_r_prompt_and_its_output_cap() -> None:
     e2 = engine("engine-2")
     assert e2.n_ctx >= 10_082 + e2.max_output_tokens  # brief §6: stage 1b's longest R prompt plus the cap
     assert e2.digest() != E1.digest()
-    assert e2.digest() == digest(e2.record())
+
+
+def test_an_engine_s_digest_is_its_configuration_not_its_note() -> None:
+    renamed = dataclasses.replace(E1, what="another note")
+    assert renamed.digest() == E1.digest()  # review A-6
+    assert dataclasses.replace(E1, n_ctx=8192).digest() != E1.digest()
 
 
 def _engines(tmp_path: Path, entry: object, *, name: object = "engine-1", head: str = "") -> Path:
@@ -130,19 +139,30 @@ def test_a_server_is_held_to_its_engine_entry() -> None:
 
 @pytest.mark.parametrize("schema", [None, {"type": "object"}])
 def test_the_body_at_engine_1_thinking_off_is_stage_1b_s_byte_for_byte(schema: Mapping[str, Any] | None) -> None:
-    ours = request.body(
-        messages=MESSAGES, seed=7, engine=E1, decoding=request.decoding(ARMS_YAML), thinking=False, schema=schema
-    )
+    dec = request.decoding(ARMS_YAML, thinking=False)
+    ours = request.body(messages=MESSAGES, seed=7, engine=E1, decoding=dec, schema=schema)
     assert json.dumps(ours) == json.dumps(loop.request_body(ARMS_YAML, MESSAGES, 7, schema))
 
 
-def test_thinking_on_is_asked_for_and_the_cap_is_the_engine_s() -> None:
-    ours = request.body(
-        messages=MESSAGES, seed=7, engine=engine("engine-2"), decoding=request.decoding(ARMS_YAML), thinking=True,
-        schema=None,
-    )  # fmt: skip
+def test_thinking_on_is_asked_for_and_named_in_the_decoding_a_pipeline_holds() -> None:
+    on, off = request.decoding(ARMS_YAML, thinking=True), request.decoding(ARMS_YAML, thinking=False)
+    ours = request.body(messages=MESSAGES, seed=7, engine=engine("engine-2"), decoding=on, schema=None)
     assert ours["chat_template_kwargs"] == {"enable_thinking": True}
     assert ours["max_tokens"] == 20480
+    assert digest(on) != digest(off)  # review A-2: two pipelines, never one sample key
+
+
+@pytest.mark.parametrize(
+    "dec",
+    [
+        {k: v for k, v in request.decoding(ARMS_YAML, thinking=False).items() if k != "thinking"},
+        {**request.decoding(ARMS_YAML, thinking=False), "thinking": "off"},
+        {**request.decoding(ARMS_YAML, thinking=False), "seed": 1},
+    ],
+)
+def test_a_decoding_without_thinking_named_true_or_false_is_refused(dec: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match="thinking true or false"):
+        request.body(messages=MESSAGES, seed=7, engine=E1, decoding=dec, schema=None)
 
 
 # --- calls.py --------------------------------------------------------------------------------------------------------
@@ -167,9 +187,10 @@ def test_a_reply_and_its_thinking_are_kept_apart_and_recorded() -> None:
 
 
 def test_a_reply_without_content_or_usage_reads_as_empty_and_unknown() -> None:
-    c = calls.from_answer(200, _answer({}, finish=None, usage="none"), messages=MESSAGES, wall_s=None)
+    raw = json.dumps({"choices": [{"message": {}}], "usage": None}).encode()
+    c = calls.from_answer(200, raw, messages=MESSAGES, wall_s=None)
     assert (c.content, c.reasoning, c.finish, c.prompt_tokens, c.wall_s) == ("", None, None, None, None)
-    c = calls.from_answer(200, b'{"choices": [{"message": "x"}]}', messages=MESSAGES, wall_s=0.0)
+    c = calls.from_answer(200, b'{"choices": [{"message": {"content": null}}]}', messages=MESSAGES, wall_s=0.0)
     assert c.content == ""
     assert c.record(role="list", round_=None, attempt=0, seed=0)["wall_s"] == 0.0
 
@@ -194,6 +215,12 @@ def test_a_context_overflow_is_an_empty_call_that_says_so() -> None:
         (200, b"[]", "no choice"),
         (200, b'{"choices": []}', "no choice"),
         (200, b'{"choices": [1]}', "no choice"),
+        (200, b'{"choices": [{"message": "hi"}]}', "no message"),  # review F2: refused, not read as empty
+        (200, b'{"choices": [{"message": null}]}', "no message"),
+        (200, b'{"choices": [{}]}', "no message"),
+        (200, _answer({"content": "x"}, usage="none"), "usage that isn't a mapping"),
+        (200, b"[" * 100_000 + b"]" * 100_000, "isn't JSON"),  # nesting past the stack: refused, not a traceback
+        (400, b"[" * 100_000 + b"]" * 100_000, "answered 400"),
         (200, _answer({"content": 3}), "int, not text"),
         (200, _answer({"content": "x"}, usage={"prompt_tokens": -1}), "not a whole number"),
         (200, _answer({"content": "x"}, usage={"completion_tokens": True}), "not a whole number"),
@@ -226,17 +253,18 @@ def test_a_call_sends_the_body_as_stage_1_does_and_times_it_on_the_clock_it_is_g
     assert (c.content, c.wall_s) == ("ok", 2.5)
 
 
-def test_the_wall_clock_moves_forward() -> None:
-    first = host.wall_clock()
-    assert host.wall_clock() >= first
+def test_no_test_reaches_the_real_clock() -> None:
+    with pytest.raises(AssertionError, match="real clock"):
+        host.wall_clock()
 
 
 @pytest.fixture
 def stub() -> Iterator[Stub]:
-    """A llama-server stand-in on 127.0.0.1, port 0: ``/props`` is PROPS, and each POST is answered by the next of
-    ``answers`` (status, body), its request kept in ``received``."""
+    """A llama-server stand-in on 127.0.0.1, port 0: ``/props`` is ``props`` (PROPS, or raw bytes under ``"raw"``),
+    and each POST is answered by the next of ``answers`` (status, body), its request kept in ``received``."""
     received: list[bytes] = []
     answers: list[tuple[int, bytes]] = []
+    props: dict[str, Any] = dict(PROPS)
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, status: int, data: bytes) -> None:
@@ -246,7 +274,7 @@ def stub() -> Iterator[Stub]:
             self.wfile.write(data)
 
         def do_GET(self) -> None:
-            self._send(200, json.dumps(PROPS).encode())
+            self._send(200, props["raw"] if "raw" in props else json.dumps(props).encode())
 
         def do_POST(self) -> None:
             received.append(self.rfile.read(int(self.headers["Content-Length"])))
@@ -259,16 +287,26 @@ def stub() -> Iterator[Stub]:
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
     thread.start()
     try:
-        yield f"http://127.0.0.1:{server.server_address[1]}/", received, answers
+        yield f"http://127.0.0.1:{server.server_address[1]}/", received, answers, props
     finally:
         server.shutdown()
         server.server_close()
         thread.join()
 
 
+def test_the_connection_ignores_a_proxy_in_the_environment(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
+    dead = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
+    dead.server_close()  # a proxy that refuses every connection: reaching it would fail the call
+    for name in ("HTTP_PROXY", "http_proxy"):
+        monkeypatch.setenv(name, f"http://127.0.0.1:{dead.server_address[1]}")
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+    assert host.Connection(stub[0], timeout_s=FAST_S).props() == PROPS
+
+
 def test_the_connection_reads_props_and_answers_errors_as_their_status(stub: Stub) -> None:
-    url, received, answers = stub
-    conn = host.Connection(url, timeout_s=10.0)
+    url, received, answers, _ = stub
+    conn = host.Connection(url, timeout_s=FAST_S)
     assert conn.props() == PROPS
     answers += [(200, b"{}"), (400, b'{"error": 1}')]
     assert conn.post(host.CHAT, b"{}") == (200, b"{}")
@@ -278,59 +316,148 @@ def test_the_connection_reads_props_and_answers_errors_as_their_status(stub: Stu
 
 # --- replay.py -------------------------------------------------------------------------------------------------------
 
+HEAD = ROWS[0]
+WEIGHTS = HEAD["model"]["weights_sha256"]
+SAMPLE = ROWS[1]  # four attempts, the most the loop makes: a change to the last can't start another
+LAST = len(SAMPLE["attempts"]) - 1
 
-def _recorded_answer(a: Mapping[str, Any]) -> tuple[int, bytes]:
+
+def _recorded_answer(a: Mapping[str, Any], reasoning: str | None = None) -> tuple[int, bytes]:
     usage = {"prompt_tokens": a["prompt_tokens"], "completion_tokens": a["completion_tokens"]}
-    return 200, _answer({"content": a["raw"], "reasoning_content": None}, finish=a["finish"], usage=usage)
+    return 200, _answer({"content": a["raw"], "reasoning_content": reasoning}, finish=a["finish"], usage=usage)
 
 
 def _recorded(rows: list[dict[str, Any]]) -> list[tuple[int, bytes]]:
     return [_recorded_answer(a) for s in rows for a in s["attempts"]]
 
 
+def counting_clock() -> host.Clock:
+    ticks = iter(range(1_000_000))
+    return lambda: float(next(ticks))
+
+
+def _main(url: str, run: Path = RUN, *extra: str) -> int:
+    argv = ["--endpoint", url, "--weights-sha256", WEIGHTS, "--run", str(run), "--timeout-s", str(FAST_S), *extra]
+    return replay.main(argv, clock=counting_clock())
+
+
 def test_the_replay_of_a_dev_run_with_its_recorded_replies_is_identical(
     stub: Stub, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    url, received, answers = stub
+    url, received, answers, _ = stub
     answers += _recorded(ROWS[1:])
-    assert replay.main(["--endpoint", url, "--run", str(RUN)]) == 0
-    assert "20 samples" in capsys.readouterr().out
+    assert _main(url) == 0
+    assert (
+        "20 samples of p04-tuning-k04-S-B3.jsonl at engine-1 (b10621-c1d0e7a00): identical" in capsys.readouterr().out
+    )
     assert not answers
-    assert len(received) == sum(len(s["attempts"]) for s in ROWS[1:]) == 74
+    sent = [json.loads(r)["seed"] for r in received]
+    assert sent == [a["seed"] for s in ROWS[1:] for a in s["attempts"]]  # review D-3: the run's seeds, call for call
+    assert len(sent) == 74
 
 
-def test_a_changed_reply_is_a_mismatch_named_by_its_field(stub: Stub) -> None:
-    url, _, answers = stub
-    sample = ROWS[1]
-    answers += _recorded([sample])
-    status, raw = answers[0]
-    answers[0] = (status, raw.replace(b'"completion_tokens": ', b'"completion_tokens": 1'))
-    last = dict(sample["attempts"][-1], raw=sample["attempts"][-1]["raw"] + " ")  # parses the same: only raw moves
-    answers[-1] = _recorded_answer(last)
-    s = replay.setting(ROWS[0], ARMS_YAML)
-    chat = replay.checked_chat(host.Connection(url).post, s, clock=fixed_clock(*range(99)))
-    assert [(m.attempt, m.field) for m in replay.replay([sample], chat, s)] == [
-        (0, "completion_tokens"),
-        (len(sample["attempts"]) - 1, "raw"),
-    ]
+def _replayed(url: str, sample: Mapping[str, Any] = SAMPLE) -> list[replay.Mismatch]:
+    s = replay.setting(HEAD, ARMS_YAML)
+    return replay.replay([sample], host.Connection(url, timeout_s=FAST_S).post, s, clock=counting_clock())
 
 
-def test_a_different_number_of_attempts_is_a_mismatch() -> None:
-    attempts = ROWS[1]["attempts"]
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        ({"raw": SAMPLE["attempts"][LAST]["raw"] + " "}, "raw"),  # parses the same: only raw moves
+        ({"finish": "length"}, "finish"),
+        ({"prompt_tokens": 1}, "prompt_tokens"),
+        ({"completion_tokens": 1}, "completion_tokens"),
+    ],
+)
+def test_each_server_field_that_moves_is_a_mismatch_named_by_it(stub: Stub, change: dict[str, Any], field: str) -> None:
+    url, _, answers, _ = stub
+    answers += _recorded([SAMPLE])
+    answers[LAST] = _recorded_answer({**SAMPLE["attempts"][LAST], **change})
+    found = _replayed(url)
+    assert (LAST, field, "the server or the client") in {(m.attempt, m.field, m.source) for m in found}
+
+
+def test_thinking_where_none_was_recorded_is_a_mismatch(stub: Stub) -> None:
+    url, _, answers, _ = stub
+    answers += _recorded([SAMPLE])
+    answers[LAST] = _recorded_answer(SAMPLE["attempts"][LAST], reasoning="hmm")
+    assert [(m.attempt, m.field) for m in _replayed(url)] == [(LAST, "reasoning_chars")]
+
+
+def test_a_changed_seed_rule_is_named_as_stage_1b_s_drift(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
+    url, _, answers, _ = stub
+    answers += _recorded([SAMPLE])
+    rule = protocol.retry_seed
+    monkeypatch.setattr(protocol, "retry_seed", lambda attempt, seed: rule(attempt, seed) + 1)
+    found = _replayed(url)
+    assert {(m.field, m.source) for m in found} == {("seed", "stage 1b's loop")}
+
+
+def test_a_changed_feedback_sentence_is_named_as_stage_1b_s_drift(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
+    url, _, answers, _ = stub
+    answers += _recorded([SAMPLE])
+    message = feedback.message
+    monkeypatch.setattr(feedback, "message", lambda faults: message(faults) + " ")
+    assert {m.field for m in _replayed(url)} == {"fed_back"}
+
+
+def test_compare_names_a_different_number_of_attempts_and_an_overflow() -> None:
+    attempts = SAMPLE["attempts"]
     n = len(attempts)
     assert replay.compare("p", attempts, attempts[:-1]) == [replay.Mismatch("p", n - 1, "attempts", n, n - 1)]
+    moved = [*attempts[:-1], {**attempts[-1], "context_overflow": True}]
+    assert [m.field for m in replay.compare("p", attempts, moved)] == ["context_overflow"]
 
 
-def test_the_check_stops_when_the_new_body_is_not_the_loop_s() -> None:
-    s = replay.setting(ROWS[0], ARMS_YAML)
-    chat = replay.checked_chat(lambda p, d: (200, b""), s, clock=fixed_clock(0.0, 0.0))
-    built = loop.request_body(ARMS_YAML, MESSAGES, 1, None)
-    with pytest.raises(replay.ReplayRefused, match="another request"):
-        chat({**built, "seed": 1, "max_tokens": 1})
+def _posting(sent: list[bytes], answer: bytes) -> host.Post:
+    def post(path: str, data: bytes) -> tuple[int, bytes]:
+        sent.append(data)
+        return 200, answer
+
+    return post
+
+
+def test_the_check_stops_before_sending_a_body_that_is_not_the_loop_s() -> None:
+    sent: list[bytes] = []
+    kept: list[calls.Call] = []
+    chat = loop_chat(
+        _posting(sent, b""), clock=fixed_clock(0.0, 0.0), engine=engine("engine-2"),
+        decoding=request.decoding(ARMS_YAML, thinking=False), schema=None, kept=kept, same_as_loop=True,
+    )  # fmt: skip
+    with pytest.raises(NotTheLoopsRequest):
+        chat(loop.request_body(ARMS_YAML, MESSAGES, 1, None))
+    assert sent == []
+
+
+def test_the_byte_check_compares_the_arm_s_schema_too() -> None:
+    sent: list[bytes] = []
+    chat = loop_chat(
+        _posting(sent, b""), clock=fixed_clock(0.0, 0.0), engine=E1,
+        decoding=request.decoding(ARMS_YAML, thinking=False), schema={"type": "object"}, kept=[], same_as_loop=True,
+    )  # fmt: skip
+    with pytest.raises(NotTheLoopsRequest):  # review N4: the schema is the arm's, not read back from the loop's body
+        chat(loop.request_body(ARMS_YAML, MESSAGES, 1, {"type": "array"}))
+    assert sent == []
+
+
+def test_the_loop_chat_keeps_every_call_whole_with_stage_1c_s_request() -> None:
+    sent: list[bytes] = []
+    kept: list[calls.Call] = []
+    answer = _answer({"content": "{}", "reasoning_content": "first, the legs"})
+    chat = loop_chat(
+        _posting(sent, answer), clock=fixed_clock(1.0, 3.0), engine=engine("engine-2"),
+        decoding=request.decoding(ARMS_YAML, thinking=True), schema=None, kept=kept,
+    )  # fmt: skip
+    reply, wall_s = chat(loop.request_body(ARMS_YAML, MESSAGES, 1, None))
+    assert (reply.reasoning_chars, wall_s) == (15, 2.0)
+    assert [c.reasoning for c in kept] == ["first, the legs"]
+    assert json.loads(sent[0])["max_tokens"] == 20480
+    assert json.loads(sent[0])["chat_template_kwargs"] == {"enable_thinking": True}
 
 
 def _head(**over: object) -> dict[str, Any]:
-    head = copy.deepcopy(ROWS[0])
+    head = copy.deepcopy(HEAD)
     for path, value in over.items():
         node = head
         *parents, leaf = path.split("__")
@@ -343,10 +470,12 @@ def _head(**over: object) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("head", "match"),
     [
-        (_head(kind="sample"), "isn't a specgen1b-run header"),
-        (_head(run__split="test"), "never a test run"),
+        (_head(run__split="test"), "a local B arm's dev run"),
+        (_head(arm="C2"), "a local B arm's dev run"),
         (_head(engine__server_flags="-c 1"), "isn't engine-1's"),
-        (_head(arm="C2"), "isn't a local stage 1b B arm"),
+        (_head(decoding__thinking=True), "decoding isn't engine-1's"),
+        (_head(decoding__max_output_tokens=2048), "decoding isn't engine-1's"),
+        (_head(decoding__temperature=0.6), "decoding isn't engine-1's"),
         (_head(model__id="X"), "isn't one arms.yaml freezes"),
         (_head(model__file="other.gguf"), "isn't one arms.yaml freezes"),
         (_head(pack__number=9), "isn't in stage 1b's packs"),
@@ -358,30 +487,74 @@ def test_a_run_that_is_not_a_dev_b_run_at_engine_1_is_refused(head: dict[str, An
         replay.setting(head, ARMS_YAML)
 
 
-def test_a_prompt_outside_the_tuning_pool_is_refused() -> None:
-    s = replay.setting(ROWS[0], ARMS_YAML)
-    sample = copy.deepcopy(ROWS[1])
+def test_a_prompt_outside_the_tuning_pool_is_refused(stub: Stub) -> None:
+    sample = copy.deepcopy(SAMPLE)
     sample["key"]["prompt_id"] = "zz99"
     with pytest.raises(replay.ReplayRefused, match="zz99"):
-        replay.replay([sample], lambda body: (generate.Reply("", "stop", 0, None, None), None), s)
+        _replayed(stub[0], sample)
 
 
-def test_main_refuses_a_run_it_cannot_replay(stub: Stub, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def _run_file(tmp_path: Path, head: Mapping[str, Any], *samples: Mapping[str, Any]) -> Path:
     run = tmp_path / "run.jsonl"
-    run.write_text(json.dumps(_head(run__split="test")) + "\n")
-    assert replay.main(["--endpoint", stub[0], "--run", str(run)]) == 2
-    assert stub[1] == []  # refused before any request
-    assert "never a test run" in capsys.readouterr().err
+    run.write_text("".join(json.dumps(r) + "\n" for r in (head, *samples)))
+    return run
 
 
-def test_main_reports_mismatches_and_fails(stub: Stub, capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
-    url, _, answers = stub
-    run = tmp_path / "run.jsonl"
-    run.write_text("".join(json.dumps(r) + "\n" for r in ROWS[:2]))
-    answers += [
-        (s, b.replace(b'"finish_reason": "stop"', b'"finish_reason": "length"')) for s, b in _recorded(ROWS[1:2])
-    ]
-    assert replay.main(["--endpoint", url, "--run", str(run)]) == 1
+@pytest.mark.parametrize(
+    ("props", "match"),
+    [
+        ({"total_slots": 2}, "2 slots"),  # review Executor SF-1: the server check runs on the shipped path
+        ({"build_info": "b1-x"}, "is build"),
+        ({"raw": b"[1]"}, "not a mapping"),
+    ],
+)
+def test_main_refuses_a_server_that_is_not_engine_1_before_any_request(
+    stub: Stub, capsys: pytest.CaptureFixture[str], props: dict[str, Any], match: str
+) -> None:
+    url, received, _, served = stub
+    served.update(props)
+    assert _main(url) == 2
+    assert match in capsys.readouterr().err
+    assert received == []
+
+
+def test_main_refuses_a_run_or_weights_it_cannot_replay(
+    stub: Stub, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    url, received, _, _ = stub
+    assert _main(url, _run_file(tmp_path, _head(engine__server_flags="-c 1"), SAMPLE)) == 2
+    assert "isn't engine-1's" in capsys.readouterr().err
+    assert _main(url, _run_file(tmp_path, {"kind": "header"}, SAMPLE)) == 2  # stage 1b's reader refuses it
+    capsys.readouterr()
+    argv = ["--endpoint", url, "--weights-sha256", "0" * 64, "--run", str(RUN)]
+    assert replay.main(argv, clock=counting_clock()) == 2
+    assert "measured weights" in capsys.readouterr().err
+    assert received == []
+
+
+def test_main_says_when_the_server_fails_apart_from_a_mismatch(
+    stub: Stub, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    url, _, answers, served = stub
+    run = _run_file(tmp_path, HEAD, SAMPLE)
+    answers.append((500, b"oops"))
+    assert _main(url, run) == 3
+    assert "the server failed: the server answered 500" in capsys.readouterr().err
+    served["raw"] = b"not json"
+    assert _main(url, run) == 3
+    dead = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
+    dead.server_close()  # its port is closed: a connection is refused
+    assert _main(f"http://127.0.0.1:{dead.server_address[1]}/", run) == 3
+    assert "the server failed" in capsys.readouterr().err
+
+
+def test_main_reports_mismatches_by_their_source_and_fails(
+    stub: Stub, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    url, _, answers, _ = stub
+    answers += _recorded([SAMPLE])
+    answers[LAST] = _recorded_answer({**SAMPLE["attempts"][LAST], "prompt_tokens": 1})
+    assert _main(url, _run_file(tmp_path, HEAD, SAMPLE)) == 1
     out = capsys.readouterr().out
-    assert "finish was 'stop', now 'length'" in out
+    assert "prompt_tokens (the server or the client):" in out
     assert "the build stops" in out

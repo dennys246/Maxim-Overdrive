@@ -148,6 +148,7 @@ def _calls(*calls: dict[str, Any], scored: int | None = 1) -> Any:
         (_edit_sample(["calls", 0, "context_overflow"], 0), "context_overflow is a flag"),
         (_edit_sample(["calls", 0, "prompt_tokens"], -1), "token counts"),
         (_edit_sample(["calls", 0, "reasoning_chars"], True), "token counts"),
+        (_edit_sample(["calls", 0, "reasoning_chars"], 3), "the length of reasoning"),
         (_edit_sample(["calls", 0, "wall_s"], "1"), "wall_s"),
         (_edit_sample(["calls", 0, "wall_s"], True), "wall_s"),
         (_edit_sample(["calls", 0, "messages_digest"], "x"), "messages_digest must be a digest"),

@@ -44,7 +44,9 @@ class Engine:
         return asdict(self)
 
     def digest(self) -> str:
-        return digest(self.record())
+        """The configuration's digest: every field but ``what``, the prose note, which names nothing a server does
+        (review A-6)."""
+        return digest({k: v for k, v in self.record().items() if k != "what"})
 
     @property
     def build_info(self) -> str:
@@ -110,9 +112,11 @@ def engine(name: str) -> Engine:
     return engines[name]
 
 
-def check_server(props: Mapping[str, Any], e: Engine, model_file: str) -> str:
+def check_server(props: object, e: Engine, model_file: str) -> str:
     """The server must be ``e``: its build, the model file, and the context and slots its flags set. Returns its
     build_info. The model path is checked by its name, never recorded: it names a private home directory."""
+    if not isinstance(props, Mapping):
+        raise ServerRefused(f"the server's /props is {type(props).__name__}, not a mapping")
     build = str(props.get("build_info", ""))
     if build != e.build_info:
         raise ServerRefused(f"the server is build {build!r}; {e.name} is {e.llama_cpp!r}")

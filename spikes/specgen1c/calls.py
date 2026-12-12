@@ -79,9 +79,7 @@ def from_answer(status: int, raw: bytes, *, messages: Sequence[Mapping[str, str]
         return Call("", None, None, True, None, None, wall_s, md)
     if status != 200:
         raise CallFailed(f"the server answered {status}: {_shown(raw)}")
-    choice, usage = _reply_parts(raw)
-    message = choice.get("message")
-    message = message if isinstance(message, Mapping) else {}
+    message, choice, usage = _reply_parts(raw)
     return Call(
         _text(message.get("content")) or "",
         _text(message.get("reasoning_content")),
@@ -94,16 +92,24 @@ def from_answer(status: int, raw: bytes, *, messages: Sequence[Mapping[str, str]
     )
 
 
-def _reply_parts(raw: bytes) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
-    try:
-        payload = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise CallFailed(f"the server's reply isn't JSON: {_shown(raw)}") from exc
+def _reply_parts(raw: bytes) -> tuple[Mapping[str, Any], Mapping[str, Any], Mapping[str, Any]]:
+    """The first choice's message, the choice and the usage; a usage that is missing or null is unknown counts, as
+    stage 1's client reads it, and anything else that isn't its shape fails the call (review F2)."""
+    payload = _json(raw)
     choices = payload.get("choices") if isinstance(payload, dict) else None
     if not (isinstance(choices, list) and choices and isinstance(choices[0], Mapping)):
         raise CallFailed(f"the server's reply has no choice: {_shown(raw)}")
-    usage = payload.get("usage")
-    return choices[0], usage if isinstance(usage, Mapping) else {}
+    message, usage = choices[0].get("message"), payload.get("usage") or {}
+    if not (isinstance(message, Mapping) and isinstance(usage, Mapping)):
+        raise CallFailed(f"the server's reply has no message, or a usage that isn't a mapping: {_shown(raw)}")
+    return message, choices[0], usage
+
+
+def _json(raw: bytes) -> Any:
+    try:
+        return json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as exc:  # RecursionError: nesting past the stack
+        raise CallFailed(f"the server's answer isn't JSON this reader takes: {_shown(raw)}") from exc
 
 
 def _text(value: object) -> str | None:
@@ -121,8 +127,8 @@ def _count(value: object) -> int | None:
 def _error_type(raw: bytes) -> str | None:
     """llama-server's ``error.type``, or None when the answer isn't its error shape."""
     try:
-        payload = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+        payload = _json(raw)
+    except CallFailed:
         return None  # not its error shape: the caller refuses the answer as a failure, quoting it
     err = payload.get("error") if isinstance(payload, dict) else None
     kind = err.get("type") if isinstance(err, dict) else None

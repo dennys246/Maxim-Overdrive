@@ -26,16 +26,18 @@ class Connection:
     def __init__(self, endpoint: str, timeout_s: float = 1800.0) -> None:
         self._base = endpoint.rstrip("/")
         self._timeout = timeout_s
+        # No proxy, whatever HTTP_PROXY or the system says: the server is on this machine or the tailnet (review D N1)
+        self._open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
 
-    def props(self) -> dict[str, Any]:
-        with urllib.request.urlopen(self._base + "/props", timeout=self._timeout) as r:
-            props: dict[str, Any] = json.loads(r.read())
-        return props
+    def props(self) -> object:
+        """The server's ``/props`` as JSON, unchecked: ``engine.check_server`` holds it to a configuration."""
+        with self._open(self._base + "/props", timeout=self._timeout) as r:
+            return json.loads(r.read())
 
     def post(self, path: str, data: bytes) -> tuple[int, bytes]:
         req = urllib.request.Request(self._base + path, data=data, headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as r:
+            with self._open(req, timeout=self._timeout) as r:
                 return r.status, r.read()
         except urllib.error.HTTPError as exc:
             with exc:  # the error's response holds the connection; close it on every path
@@ -55,7 +57,7 @@ def call(post: Post, body: Mapping[str, Any], *, clock: Clock) -> Call:
     return from_answer(status, raw, messages=body["messages"], wall_s=wall_s)
 
 
-def wall_clock() -> float:
+def wall_clock() -> float:  # pragma: no cover - the real clock: tests pass a fake one (review A-8)
     """The real clock: monotonic seconds. The one function here the determinism scan exempts."""
     import time  # noqa: PLC0415 - held inside the one exempt function, so the scan sees every other line of the module
 
