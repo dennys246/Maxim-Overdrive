@@ -356,6 +356,7 @@ Drafts: `sem_breaking_change_plan_DRAFT.md` (now an additive refinement plan; th
 | OD-C14 | `_human_is_driving()` is process-global, so one human-driven agent marks every agent in the process as driven. Status: Maxim #1803, filed, out of 1.3.5; deferred for an owner decision on who owns "a human is driving" per agent. Trigger here: Overdrive's first process with two agents and a human player (slice 2's server, R1) | new (slice 2 review, BF) |
 | OD-C15 | Positive valence keyed to the person who caused the relief (slice 2 R6). Read at Maxim `b7380ee7`: `autonomic_layer.md` §3.4 plans cause-keyed valence rows (positive at GL2c) keyed by the cause's YAML noun, a class, and rated oracle attribution, never citable as learned; no reader for positive rows is proposed; §3.5's routing (the cluster-keyed relief store, `roadmap_1_4.md` Phase 5, or a Reaction) is open. Status: filed as Maxim #1807 (2026-11-25), five questions with two pushbacks (§3.4's bystander invariant; G16, `narrated` and Recovery for another agent's physics-mediated relief), for GL2c's start; [person_valence_DRAFT.md](maxim_upstream/person_valence_DRAFT.md), reviewed in `design/reviews/person_valence/`. Q1's perception half (re-identification) is OD-C16, Maxim #1810 | new (slice 2 R6) |
 | OD-C16 | Re-identifying a person across encounters, so a value can attach to *who* someone is. Maxim's nearest design: `deferred/cross_modal_perception_fabric.md` §B, emergent identity as an EC cluster (deferred, zero code; revives on `DECISIONS.md` G4's trigger; read at `0dd412e4`). Whether §B covers a person across encounters is #1810 Q1. The 1.3.5 lane's "no home" answer missed §B (lesson 44). Status: filed as Maxim #1810 (2026-11-25), seven questions to §B; [person_reid_DRAFT.md](maxim_upstream/person_reid_DRAFT.md), reviewed in `design/reviews/person_reid/`. The re-ID probe (`design/research/person_reid_probe/results.md`) is its candidate evidence (a labelled diagnostic, no rung), posted to #1810 on 2026-11-28 (JP13) | new (slice 2 R6) |
+| OD-C17 | A mental map of places: a new memory bio-system that forms each place's concept from what is perceived there (the name people give it, the structures seen) and relates places to each other, wired into Maxim's memory and perception, an extension of vision (O161). Read at Maxim `b96c6bc09`: place and grid coding is OPEN in `bio_faithful_roadmap.md` ("not before" the robot's 1.3 perception fabric); `deferred/retrosplenial_spatial_frames.md` (no persisted spatial frame); `memory/spatial.py` dormant until the landmark-anchored location of the 1.2 spatial scoping; `deferred/cross_modal_perception_fabric.md`. Walking stays the body's (`tile_and_client.md` §2). Status: the owner asked Maxim's 1.3.6 merge-train session for a deep dive, and its plan went to the owner on 2026-12-11: a theme after 1.4.0 (a 1.5 candidate), paper until then; place re-identification from vision first, which needs a vision plan; evidence first in a scripted Maxim world, then live Minecraft. Overdrive tests follow its NPC vision (Phase 4), and would need ground-truth place ids, a scene with several places, per-tick route logs, a visible-landmark percept with occlusion, egocentric moves (OD-C11) and spoken place names. The owner decides the next step | new (O161) |
 | OD-H1 | The game as a test bed for the hybrid's questions (OD-HX1 to OD-HX5; HX2 is calibration only) | C11 |
 | OD-H2 | Pushback: in an embedded world, the hold's waiting cost uses modelled world-time latency, not observed latency | new (DR-B5, BF2-8) |
 | OD-H3 | Re-key the deferred reflex runtime's trigger, argued against owner decision G4 at GL3's start | C10 (cited M76 in error) |
@@ -502,6 +503,24 @@ no runners, approval for first-time contributors, read-only default token). Item
 5. **Assets and licences:** `ASSETS_LICENSE.md` and the asset manifest (B8) are current. The tree holds no
    non-code asset at `v0.1.0` (no `assets/`; the client's images are rendered goldens), so B8's trigger, the first
    non-procedural asset, still owns it.
+
+## Engine components (across phases; proposed 2026-12-11)
+
+Godot is the presentation engine, and this repository owns the simulation. `docs/plans/engine_components_note.md`
+maps each component a general engine ships to its owner here, and lists the owner's questions (its §4). It is an
+input for the third planning session, which places these in the step order. Nothing below is scheduled until then.
+
+- **Owned already:** navigation (`docs/design/tile_and_client.md` §2, step 5b; Maxim plans no paths, note §2),
+  animation and bodies (the body standard), creator scripting and asset import (the creator-content note), and
+  multiplayer netcode (the remote-play phase).
+- **Gaps with no owner yet:**
+  - a level editor as a Godot editor plugin that writes world documents the server validates (EC1);
+  - a content test harness, with a deterministic world half and a statistical NPC half (EC2);
+  - audio playback on the client, kept apart from Phase 2's sound field (EC3);
+  - B5's budgets before any tool runs the simulation live (EC4);
+  - what a tile no player is in does, decided in Phase 8's seam contract (EC5).
+- **Exit (proposed):** a collaborator builds a room in the editor, plays it against the real host, and the
+  harness reports both its world checks and its NPC rates.
 
 ## Standing rules
 
