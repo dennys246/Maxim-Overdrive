@@ -1,6 +1,6 @@
 ---
 version: 1
-id: O157
+id: O161
 slug: engine-components-rulings-and-a-maxim-mental-map-line
 title: 'The engine-components note''s rulings (owner, 2026-12-11): Q1 to Q5 as recommended, and an NPC''s mental map becomes a parallel Maxim line tied to vision.'
 date: '2026-12-11'
