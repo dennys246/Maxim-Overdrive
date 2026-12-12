@@ -500,6 +500,24 @@ no runners, approval for first-time contributors, read-only default token). Item
    non-code asset at `v0.1.0` (no `assets/`; the client's images are rendered goldens), so B8's trigger, the first
    non-procedural asset, still owns it.
 
+## Engine components (across phases; proposed 2026-12-11)
+
+Godot is the presentation engine, and this repository owns the simulation. `docs/plans/engine_components_note.md`
+maps each component a general engine ships to its owner here, and lists the owner's questions (its §4). It is an
+input for the third planning session, which places these in the step order. Nothing below is scheduled until then.
+
+- **Owned already:** navigation (`docs/design/tile_and_client.md` §2, step 5b; Maxim plans no paths, note §2),
+  animation and bodies (the body standard), creator scripting and asset import (the creator-content note), and
+  multiplayer netcode (the remote-play phase).
+- **Gaps with no owner yet:**
+  - a level editor as a Godot editor plugin that writes world documents the server validates (EC1);
+  - a content test harness, with a deterministic world half and a statistical NPC half (EC2);
+  - audio playback on the client, kept apart from Phase 2's sound field (EC3);
+  - B5's budgets before any tool runs the simulation live (EC4);
+  - what a tile no player is in does, decided in Phase 8's seam contract (EC5).
+- **Exit (proposed):** a collaborator builds a room in the editor, plays it against the real host, and the
+  harness reports both its world checks and its NPC rates.
+
 ## Standing rules
 
 The engineering standards (no band-aids, testing, the pre-push review, determinism, formats, budgets, client
