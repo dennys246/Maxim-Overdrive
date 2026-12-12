@@ -88,7 +88,8 @@ round:
     checks: ""
     scope: >-
       Build every part the request names. Add only the parts the object can't do its job without. You may change
-      the parts list to do that: add, remove or change parts.
+      the parts list to do that: add a missing part, change a part, or remove a part the request doesn't name and the
+      object can do its job without.
     # The list's item form and caps in the list call's words (delta 1, D1): the round is the only call that may add
     # a part, and a revised list is held to the list call's refusals first (O165).
     reply: |-
@@ -97,7 +98,7 @@ round:
       - "parts" is the whole parts list, revised. Each part is {"name": ..., "source": ..., "count": ...,
         "function": ..., "on": ...}, with the keys in that order: "name" is one to three words of lowercase letters
         or digits joined by _, the first at most 8 characters and each other at most 7; "source" is "named" if the
-        request names the part, else "implied"; "count" is how many primitives the part is built from, 1 to 8;
+        request names the part, else "implied"; "count" is how many primitives the part will be built from, 1 to 8;
         "function" is one of $functions; "on" is the names of the parts it rests on, 1 to 4 of them, or ["floor"]
         alone for a part that stands on the floor. Every part has its own name, no part is named floor, and every
         part reaches the floor through a chain of on entries. The list has at most 12 parts, and its counts add up

@@ -4,6 +4,7 @@ scored object. Every refusal path of the reader is tested."""
 from __future__ import annotations
 
 import copy
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -116,8 +117,10 @@ def _calls(*calls: dict[str, Any], scored: int | None = 1) -> Any:
         (_edit_head(["prompt_set"], "b" * 64 + "\n"), "prompt_set is the prompt file's SHA-256"),
         (_edit_head(["pipeline", "pack"], "pack_05"), "pack is its file's SHA-256"),
         (_edit_head(["pipeline", "pack"], 5), "pack is its file's SHA-256"),
-        (_edit_head(["pipeline", "texts"], []), "texts map each text file"),
-        (_edit_head(["pipeline", "texts"], {"feedback.yaml": "x"}), "texts map each text file"),
+        (_edit_head(["pipeline", "texts"], []), "texts map each of"),
+        (_edit_head(["pipeline", "texts"], {}), "texts map each of"),  # delta 2, D2-1: none may be left out
+        (_edit_head(["pipeline", "texts", "feedback.yaml"], "x"), "texts map each of"),
+        (_edit_head(["pipeline", "texts", "other.yaml"], "c" * 64), "texts map each of"),
         (_edit_head(["pipeline", "texts", "feedback.yaml"], "f" * 64), "isn't the digest of its parts"),
         (_edit_head(["pipeline", "engine"], "engine-2"), "engine must be a digest"),
         (_edit_head(["provenance"], []), "provenance is a mapping"),
@@ -197,3 +200,10 @@ def test_a_header_holds_copies_so_editing_it_leaves_the_pipeline_unchanged() -> 
     head = header_record(step="P", pipe=PIPE, prompt_set=PROMPTS, provenance={"instrument": "x"})
     head["pipeline"]["texts"]["feedback.yaml"] = "f" * 64
     assert PIPE["texts"] == TEXTS
+
+
+def test_text_hashes_are_the_shipped_files_bytes_and_satisfy_the_reader() -> None:
+    hashes = records.text_hashes()
+    assert hashes == {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in records.TEXT_FILES}
+    assert set(hashes) == {"texts_05.yaml", "feedback.yaml", "sentences_1b.yaml"}
+    assert set(hashes) == set(TEXTS)  # the fixture names the same files the runner will

@@ -258,3 +258,15 @@ def test_the_texts_file_is_refused_unless_it_holds_to_pack_5(tmp_path: Path, edi
 def test_the_shipped_texts_file_reads_and_its_hash_is_its_bytes() -> None:
     assert TEXTS.sha256 == hashlib.sha256(texts.TEXTS_5.read_bytes()).hexdigest()
     assert TEXTS.number == PACK.number
+
+
+def test_a_t2_round_may_remove_only_an_unnamed_part_and_both_texts_define_count_alike() -> None:
+    """Delta 2, E2: removal is bounded as adding is. Delta 3, F5: "count" is the number planned, not "the fewest",
+    which would cue a low count and weaken parts_count; the round's next bullet says built parts have at least it."""
+    assert "remove a part the request doesn't name and the object can do its job without" in _flat(
+        TEXTS.round_slots_t2["scope"]
+    )
+    for text in (TEXTS.list_system, TEXTS.round_slots_t2["reply"]):
+        assert "how many primitives" in _flat(text)
+        assert "fewest" not in _flat(text)
+    assert "Each part has at least its count of primitives" in _flat(TEXTS.round_slots_t2["reply"])

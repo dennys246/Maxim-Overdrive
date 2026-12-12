@@ -22,11 +22,11 @@ from simcore.core.imagination import DEFAULT_BUDGET
 
 CHANGED_FIXED = {
     ("plan_rest", "part"): (
-        "part {part} rests on part {other} in the plan, but none of its primitives shares part of a face with part "
+        "part {part} rests on part {other}, but none of its primitives shares part of a face with part "
         "{other}; meeting only at an edge or corner is not contact."
     ),
     ("plan_rest", "floor"): (
-        "part {part} rests on the floor in the plan, but none of its primitives stands at the object's lowest level, "
+        "part {part} rests on the floor, but none of its primitives stands at the object's lowest level, "
         "which is the floor."
     ),
     (
@@ -39,7 +39,7 @@ CHANGED_FIXED = {
 }
 CHANGED_PLACE = {
     "out_of_range": "a value is outside its range, such as a primitive whose end is not past its start on some axis.",
-    "over_budget": "the object weighs more than 500 kg or is more than 300 cm across on some axis.",
+    "over_budget": "the object weighs more than 500 kg, or a primitive reaches below 0 cm on some axis.",
 }
 
 
@@ -72,6 +72,14 @@ def test_an_object_wider_than_300_cm_reaches_step_4_and_is_refused_over_budget()
     below it; beside a 300 cm board the object is 350 cm across and light."""
     assert round(DEFAULT_BUDGET.max_extent_m * 100) == INST.reach_cm
     _world_fault(_lone(box([0, 0, 0], [INST.reach_cm, 10, 10], 0), cyl([0, 40], 50, [0, 10], 0, "wood")), "over_budget")
+
+
+def test_only_a_reach_below_0_makes_an_object_too_wide_for_step_4() -> None:
+    """The sentence's claim (delta 3): with no schema at all, a primitive whose high side passes 300 cm is refused
+    before step 4, so an object wider than 300 cm there has a primitive reaching below 0."""
+    c = checked(_lone(box([2, 0, 0], [INST.reach_cm + 1, 10, 10], 0)), grammar=False)
+    assert c.fault is not None
+    assert c.fault.step < WORLD, c.fault
 
 
 def test_a_heavy_object_is_refused_over_budget_for_its_mass() -> None:
@@ -118,6 +126,8 @@ def _copy_edited(tmp_path: Path, edit: Any) -> Path:
         (lambda r: r.update(world_outcome_codes=5), "world_outcome_codes is a list of codes"),
         (lambda r: r["rule_faults"].update(parts_overlap="primitive {primitive"), "isn't a format string"),
         (lambda r: r.pop("never_fed"), r"missing keys \['never_fed'\]"),
+        (lambda r: r["place_codes"].pop("over_budget"), "exactly stage 1b's codes"),  # delta 2, N2-c
+        (lambda r: r["place_codes"].update(new_code="x"), "exactly stage 1b's codes"),
         (lambda r: r.update(extra=1), "unknown keys"),  # the frozen reader's own check, still reached
     ],
 )

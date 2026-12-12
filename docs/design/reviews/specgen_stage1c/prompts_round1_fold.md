@@ -22,7 +22,7 @@ status stays **open** until a delta reviewer reads the tree and sets it (O25).
 | A1 scale-down clause | fixed | Pack 5's common text: mass named as the limit, "thinner or hollow, or a lighter material; keep the size". `test_no_arms_text_brings_back_what_the_review_removed`. |
 | A2 pack 5 inherits H1's reply | fixed | `texts_05.yaml::geometry_t2.slots.reply` (r1p) replaces H1's under T2. `test_under_t2_the_geometry_call_builds_the_fixed_list_and_is_never_asked_for_parts`. |
 | A3 named parts; leaked nouns | fixed | `$scope` slot: "Build every part the request names. Add only the parts the object can't do its job without". The list call says the same; no example nouns anywhere. |
-| A4 `over_budget` four causes | fixed | `sentences_1b.yaml`: "the object weighs more than 500 kg". The test proves extent and count can't reach step 4 on stage 1c's paths. |
+| A4 `over_budget` four causes | fixed (claim false; see Delta 1) | `sentences_1b.yaml`: "the object weighs more than 500 kg". The test proves extent and count can't reach step 4 on stage 1c's paths. |
 | A5 kg/m3 | fixed | Weights per 1,000 cm3, with a worked 39 kg sheet. |
 | A6 four words for contact | fixed | "touch" is defined once (a shared patch of a face; an edge or corner isn't). `rests_on` and `on` are glossed with it, and the sentences say "touching primitives". |
 | A7 H3's pronoun | fixed | "the lower box's size_cm dz", plus boxes side by side. |
@@ -74,7 +74,7 @@ status stays **open** until a delta reviewer reads the tree and sets it (O25).
 | C1 `plan_rest` "touches" | fixed | `sentences_1b.yaml`: "shares part of a face …; meeting only at an edge or corner is not contact". |
 | C2 overlaps are joinery | fixed | The convention is in pack 5 ("one ends at the other's face"; panes and doors beside their frame). |
 | C3 `over_budget` and shrinking | fixed | As A1 and A4. Panels around open space, not solid blocks. |
-| C4 `out_of_range` names no primitive | deferred | `place` gives no index, and B3's grammar makes the fault unreachable on the baseline. Trigger: a min/max arm in an R&D step. |
+| C4 `out_of_range` names no primitive | deferred (claim false; see Delta 1) | `place` gives no index, and B3's grammar makes the fault unreachable on the baseline. Trigger: a min/max arm in an R&D step. |
 | C5 plan-first legs on box-like objects | fixed in part | The list call's examples include the locker, which is box-like with no legs. The risk is measured by T2's labels (missing or beyond-prompt parts). |
 | C6 example nouns copied | fixed | As A3. |
 | C7 pack 3 dropped on unpaired slices | rejected as a code finding | Step P is paired by design (brief §7: both pipelines on the same prompts). Pack 3's untested clauses aren't reused. |
@@ -138,3 +138,29 @@ Guards proven by mutation (each red, none a collection error): the six pinned se
 `texts` refusals (7 mutations, 1 to 3 red each), the stage 1b shape check (4, 1 to 7 red), the pipeline's `texts`
 check (2) and the header copy (1), `on_floor_mixed`'s wording (2), the view's count wording (2), and the prompt
 texts (10 reverts of D1, D2, D3, D5, D6, D7, N3, N7 and N10, each 1 or 2 red).
+
+## Delta 2
+
+Three lenses read delta 1's fold (`prompts_delta2_*.md`): 0 BLOCKER, 3 + 2 SHOULD-FIX (architecture, text), 4 + 2
++ 5 NIT. **Statuses they set:** fixed: S-a/A4 (local lane), S-b, N-a, N-b, N-c, N-e, N-f, N1 to N4, N7 to N10, S-8,
+D1 to D9, A9, C2, C6; fixed in part: N5; deferred: N-d, C4, N6, D12; open: N5's caller (D2-1), D10's T2 half, D11,
+A14 (the owner's). **The fold of delta 2, with the author's proposed status:**
+
+| Finding | Proposed | What |
+|---|---|---|
+| D2-1, N2-b `texts` has no caller | fixed | `records.text_hashes()` hashes the three files; the reader requires exactly their names. |
+| D2-2 unruled contract edits | fixed | O165a (4). |
+| D2-3, D11 triggers can't fire | fixed | Plan step 4 has a dry run (owner's go) that fires N-3 and D11; step P's record counts what fires C4 and A8. |
+| D2-4 §3 heading | fixed | Names O165a. |
+| D2-5 hash-seed test | fixed | Step 1b's exit test names it. |
+| E1 `over_budget` names extent to a heavy object | **open for the owner** | Root fix changes a stage 1b check (step 2 bounds a cylinder's low side). |
+| E2 unbounded removal | fixed | Remove only a part the request doesn't name and the object can do without. |
+| E3, E4 history lines | fixed | "the object it would have replaced"; "the rules in the instructions". |
+| E5 count | fixed | "the fewest primitives" in the list call and the round. `source` is defined beside it. |
+| E6, D10 "in the plan" | fixed | Dropped from both `plan_rest` sentences. |
+| E7 | no change | As the lens says. |
+| N2-a hosted name newline | deferred | Same root as N-d; trigger: plan step 4, beside N-d. The YAML comment now says "local". |
+| N2-c place codes | fixed | Held to stage 1b's set. |
+| N2-d false rows | fixed | Marked. |
+
+Checks: 312 tests pass; source modules at 100% branch coverage; mypy and ruff as before.

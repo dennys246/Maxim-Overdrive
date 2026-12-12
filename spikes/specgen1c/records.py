@@ -24,6 +24,7 @@ What the header's ``provenance`` holds (the frozen instrument, trees, lock, weig
 from __future__ import annotations
 
 import copy
+import hashlib
 import math
 import re
 from collections.abc import Mapping, Sequence
@@ -35,7 +36,9 @@ from specgen1b.strict import FileRefused, exact_keys, read_jsonl
 
 from simcore.core.digest import check_digest, digest
 from simcore.core.refusals import Refused
+from specgen1c.feedback import FEEDBACK, SENTENCES_1B
 from specgen1c.seeds import BASE_SEEDS, GEOMETRY, LIST, ROLES, ROUND, SCHEDULE, SeedRefused, call_seed
+from specgen1c.texts import TEXTS_5
 
 FORMAT, VERSION = "specgen1c-run", 1
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")  # a file's SHA-256, as stage 1b's freeze manifest and Pack.sha256 write it
@@ -63,12 +66,22 @@ class SampleKey:
         return asdict(self)
 
 
+TEXT_FILES = (TEXTS_5, FEEDBACK, SENTENCES_1B)  # stage 1c's text files, all named whether an arm reads them or not
+
+
+def text_hashes() -> dict[str, str]:
+    """Each text file's name and the SHA-256 of its bytes, as a run's pipeline holds them (delta 2, D2-1): every
+    runner gets them here, so none can leave one out."""
+    return {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in TEXT_FILES}
+
+
 def pipeline(
     *, pack: str, texts: Mapping[str, str], model: str, arm: str, decoding: Mapping[str, Any], engine: str
 ) -> dict[str, Any]:
-    """The header's pipeline block: its parts and their digest, the key's ``pipeline``. ``texts`` maps each file
-    besides the pack that a call's text is built from (``texts_05.yaml``, ``feedback.yaml``, ``sentences_1b.yaml``) to
-    its SHA-256, so an edit to any of them is another pipeline (brief §9; delta 1, N5)."""
+    """The header's pipeline block: its parts and their digest, the key's ``pipeline``. ``texts`` maps each of stage
+    1c's text files (``TEXT_FILES``) to its SHA-256, read by the arm's calls or not, so an edit to any of them is
+    another pipeline (brief §9; delta 1, N5): one fixed set no runner can trim, at the cost of splitting a pipeline
+    on an edit to a file it never read (delta 3, F2)."""
     parts = {"pack": pack, "texts": dict(texts), "model": model, "arm": arm, "decoding": dict(decoding)}
     parts["engine"] = engine
     return {"digest": digest(parts), **parts}
@@ -120,9 +133,9 @@ def _check_pipeline(pipe: Mapping[str, Any], name: str) -> None:
         raise FileRefused(f"{name}: the pipeline's model and arm are text, its decoding a mapping")
     if not _sha256_hex(parts["pack"]):
         raise FileRefused(f"{name}: the pipeline's pack is its file's SHA-256 in hex (Pack.sha256)")
-    texts = parts["texts"]
-    if not isinstance(texts, dict) or not all(isinstance(f, str) and _sha256_hex(h) for f, h in texts.items()):
-        raise FileRefused(f"{name}: the pipeline's texts map each text file's name to its SHA-256 in hex")
+    texts, names = parts["texts"], {path.name for path in TEXT_FILES}
+    if not isinstance(texts, dict) or set(texts) != names or not all(_sha256_hex(h) for h in texts.values()):
+        raise FileRefused(f"{name}: the pipeline's texts map each of {sorted(names)} to its SHA-256 in hex")
     _digest(parts["engine"], f"{name}: the pipeline's engine")
     if pipe["digest"] != digest(parts):
         raise FileRefused(f"{name}: the pipeline's digest isn't the digest of its parts")

@@ -383,8 +383,8 @@ def test_each_not_used_line_says_only_what_its_outcome_established() -> None:
     """Delta 1, N3 and D6: a revision is not kept for a new flag or more of any one kind of fault (rounds.replaces),
     so "more faults" overclaimed a trade; M1 covers every rule the round's text states, not the format alone."""
     said = "round 1's revision was not used: "
-    assert history_line(1, "not_kept") == said + "something in it was worse than in the object shown."
-    assert history_line(1, "failed_m1") == said + "it broke one of the rules above."
+    assert history_line(1, "not_kept") == said + "something in it was worse than in the object it would have replaced."
+    assert history_line(1, "failed_m1") == said + "it broke one of the rules in the instructions."
     assert history_line(1, "list_refused") == said + "its parts list was refused."
 
 

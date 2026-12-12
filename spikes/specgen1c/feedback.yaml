@@ -31,6 +31,6 @@ parts_count: "part {part} ({name}) needs at least {count} primitives and has {bu
 # S-5). "Not used" says only what the replacement rule found.
 rounds:
   kept: "round {round}'s revision replaced the object."
-  failed_m1: "round {round}'s revision was not used: it broke one of the rules above."
-  not_kept: "round {round}'s revision was not used: something in it was worse than in the object shown."
+  failed_m1: "round {round}'s revision was not used: it broke one of the rules in the instructions."
+  not_kept: "round {round}'s revision was not used: something in it was worse than in the object it would have replaced."
   list_refused: "round {round}'s revision was not used: its parts list was refused."

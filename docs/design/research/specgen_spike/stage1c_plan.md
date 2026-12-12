@@ -2,7 +2,7 @@
 
 The contract is `stage1c_brief.md`; J0's is `stage1c_j0.md`; the rulings are O154, O156, O157, O158, O164 and O165. This plan
 orders the build and lists every choice the build made where the brief is silent (§3), each ruled by the owner
-unless O165a records it as the author's.
+or confirmed by the owner in O165a.
 It restates none of the brief's contract. Code lives in `spikes/specgen1c/`, beside stage 1b, which it imports
 read-only as stage 1b imports stage 1; its tests are `spikes/specgen1c/tests/`, which the gate runs (`testpaths`)
 and lints. As for stage 1b, the gate doesn't type-check or measure coverage of spike code; each step holds it to
@@ -33,19 +33,17 @@ rules, and `specgen1c-run` v1.
 
 ### Step 1b: the prompt review's fold (this piece)
 
-The review O164 asked for (`reviews/specgen_stage1c/prompts_round1_*.md`), folded as O165 rules and O165a records; its delta (`prompts_delta1_*.md`) folded too.
+The review O164 asked for (`reviews/specgen_stage1c/prompts_round1_*.md`) and its deltas (`prompts_delta*_*.md`),
+folded as O165 rules and O165a records.
 
-- **Files:** `view.py` and `grids.py` (§5 as amended: parts with built against listed counts, edge-only meetings,
-  step 5's floating primitives in place of part chains, extents, the grids' legend and row heights);
-  `feedback.yaml` (list faults by the names the model wrote, `on_floor_mixed`, counts in budget sentences, plain
-  history lines, `list_refused`); `sentences_1b.yaml` and `feedback.read_sentences_1b` (stage 1b's sentences,
-  six corrected, shape-checked, then read by stage 1b's reader); `parts.py` (`on_floor_mixed`);
-  `rounds.py` (`list_refused`); `texts.py` (malformed templates refused); `records.py` (the pipeline's `texts`);
-  pack 5.
+- **Files:** `view.py` and `grids.py` (§5 as amended); `feedback.yaml`; `sentences_1b.yaml` and
+  `feedback.read_sentences_1b` (six corrected, shape-checked, read by stage 1b's reader); `parts.py`; `rounds.py`;
+  `texts.py`; `records.py` (`texts`, from `text_hashes`); pack 5.
 - **Exit test:** a floating primitive in a grounded part is shown; the copy differs from stage 1b's file in exactly
   its six sentences, each pinned; `over_budget` reaches step 4 as extent or mass, `out_of_range` as reversed ends;
-an edit to any text file changes the pipeline digest; every list cause's indices match its
-  sentence; a refused revised list is not kept and the loop goes on; pack 5's arms and examples read.
+  an edit to any text file changes the pipeline digest; every list cause's indices match its sentence; a refused
+  revised list is not kept and the loop goes on; pack 5's arms and examples read; the view is still identical under
+  two hash seeds (step 1's test; delta D2-5).
 
 ### Step 2: T1's harness (thinking, `engine-2`, the replay check)
 
@@ -88,10 +86,11 @@ an edit to any text file changes the pipeline digest; every list cause's indices
   `check_list`'s refusals (`list_refused` when refused), and its `r1p` object for `insert`; its digest, one call with no retry at the
   round's seed, then `rounds.outcome` on the checked revision, its `Standing` built from stage 1b's `Outcome`.
   M2's flags come from stage 1's `score.Sample`, as stage 1b's `outcomes._degenerate` reads them.
-- **Deferred here:** a round's object one primitive per line (N-4); its `round-1` list read by `parts.read_parts`,
-  so every name a message echoes is held to the pattern (delta N-d); a revised list refused as `parts_budget`
-  warned and counted by call role as the list call's is (O164; delta N6); a dry-run round that "corrects" an
-  orientation reopens N-3.
+- **Deferred here:** a round's object one primitive per line (N-4); its `round-1` list read by `parts.read_parts`, so
+  every name a message echoes is held to the pattern, as a hosted object's `name` must be (N-d, N2-a); a revised
+  list's `parts_budget` warned and counted as the list call's (O164; N6); if the owner agrees (asked 2026-12-12), R's
+  rounds dry-run on three dev prompts, read by hand: a round that "corrects" an orientation reopens N-3, one that
+  misreads a grid column D11.
 - **The view first measured:** `view-1` (proposed; question 12).
 - **Exit test:** with a fake model, the loop runs only on a sample whose scored attempt passed M1, ends at `done`,
   an unread reply or round 3, keeps only a revision `rounds.replaces` allows, and records each round's message
@@ -104,9 +103,11 @@ an edit to any text file changes the pipeline digest; every list cause's indices
   stage 1b's does, and prints one digest under two `PYTHONHASHSEED`s), `labels.py` (`specgen1c-labels` v1),
   `panel.py` (`specgen1c-panel` v1: the 10 prompts, seeds 0 to 2, the owner's three and the seeded rest), and the
   label page, blind to arm, reusing stage 1b's `labelpage.py` scene.
-- **Deferred here:** T3's calls per C1 candidate reported apart from T2's (N-5). Step P's record says pack 5's
-  weight remedy steers toward thin sheets, which the world loses at 0.1 m (delta D12); if its attempts repeat a cylinder's `out_of_range`, C4 (no primitive index) reopens; if they keep
-  overlapping within a part, A8 (one line per pair) does.
+- **Deferred here:** T3's calls per C1 candidate reported apart from T2's (N-5); the runner hashes the bytes each
+  loader parsed, not the files later (F1). Step P's record notes pack 5's weight remedy favours thin sheets, which the
+  world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
+  messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per
+  pair).
 - **Exit test:** a fixture run set scores to one digest under two hash seeds; labels round-trip; a label set shows
   no arm; the panel's draw is fixed by its seed; a step's arms enter the panel only after its labels close.
 
@@ -124,7 +125,7 @@ an edit to any text file changes the pipeline digest; every list cause's indices
 `scripts/prepush.sh`: the package in the ruff steps.
 `tests/test_isolation.py`: the view's two-process hash-seed test in `ALLOWED_SPAWNS`.
 
-## 3. Choices where the brief is silent (ruled: O164, O165)
+## 3. Choices where the brief is silent (ruled: O164, O165, O165a confirmed)
 
 1. **The `parts-1` schema caps parts at 16, not 12.** §4 makes more than 12 parts `parts_budget`, a refusal with its
    own sentence. A grammar bound at 12 would make that refusal unreachable locally and a hosted schema break
@@ -150,8 +151,7 @@ an edit to any text file changes the pipeline digest; every list cause's indices
     printed; a pair that neither touches nor overlaps but meets at an edge or corner says so; otherwise a gap is
     printed as the smallest gap between their primitives, up to 5 cm inclusive; overlaps between primitives of one part are printed too (step 5 reports
     them). Distances are to one decimal of a centimetre; an
-    overlap's depth is the smaller of the z overlap and the footprints' penetration (a lower bound for one
-    primitive inside another).
+    overlap's depth is the smaller of the z overlap and the footprints' penetration.
 11. **The chain to the floor** is shown only where it breaks: each primitive step 5 finds with no chain
     (`solids.judge`), so the view and the check agree and the view never routes a part differently from the
     list's `on` (O165a, replacing part-level chains).

@@ -148,6 +148,9 @@ def _shaped_1b(path: Path) -> None:
         raise FileRefused(f"{path.name}: missing keys {missing}")
     sentences = [*_texts_of(raw["spec_faults"], 2, "spec_faults"), *_texts_of(raw["rule_faults"], 1, "rule_faults")]
     sentences += _texts_of(raw["place_codes"], 1, "place_codes")
+    frozen = set(feedback_1b.load_sentences().place_codes)  # a code missing here would raise only when it fires
+    if set(raw["place_codes"]) != frozen:
+        raise FileRefused(f"{path.name}: place_codes must hold exactly stage 1b's codes, {sorted(frozen)}")
     sentences += _texts_of({k: raw[k] for k in ("closing", "parse_failure", "world_outcome")}, 1, path.name)
     for key in ("world_outcome_codes", "never_fed"):
         if not isinstance(raw[key], list) or not all(isinstance(code, str) for code in raw[key]):
