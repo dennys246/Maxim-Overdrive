@@ -44,20 +44,20 @@ part 0 seat: (0, 0, 30) to (40, 40, 34)
 part 1 legs: (0, 0, 0) to (40, 40, 30)
 {grids.LEGEND}
 Top (from above; x right, y up)
- 30 0000
- 20 0000
- 10 0000
-  0 0000
+ 30 0 0 0 0
+ 20 0 0 0 0
+ 10 0 0 0 0
+  0 0 0 0 0
 Front (from -y; x right, z up)
- 30 0000
- 20 1..1
- 10 1..1
-  0 1..1
+ 30 0 0 0 0
+ 20 1 . . 1
+ 10 1 . . 1
+  0 1 . . 1
 Side (from +x; y right, z up)
- 30 0000
- 20 1111
- 10 1111
-  0 1111"""
+ 30 0 0 0 0
+ 20 1 1 1 1
+ 10 1 1 1 1
+  0 1 1 1 1"""
 
 # A table: a top on two legs, a lamp on the top, a shelf 2 cm short of each leg, a peg 2 cm into the top.
 TABLE_PLAN = [
@@ -183,8 +183,10 @@ def _grids(content: str) -> list[list[str]]:
 
 
 def _cells(row: str) -> str:
-    """A row without its lower-edge label."""
-    return row[grids.LABEL_WIDTH + 1 :]
+    """A row's cells without its lower-edge label, each cell held to one character with one space between (S-3)."""
+    cells = row[grids.LABEL_WIDTH + 1 :].split(" ")
+    assert all(len(c) == 1 for c in cells), row
+    return "".join(cells)
 
 
 def test_a_1_cm_part_marks_a_cell_in_every_view_and_only_where_it_has_area() -> None:
