@@ -326,10 +326,10 @@ OD-B1 to OD-B7 are also Exp 64's prerequisites.
 | OD-B11 | Consolidation without ending the session, on experience time, with idle replay | B11 (14) |
 | OD-B12 | A mental-fatigue drive that rises with deliberation load (not a depleting reserve), and the ask that `CouplingSpec`'s threshold step can't carry it (OD-X2) | C5 |
 | OD-B13 | The weekly, monthly and annual oscillator scales are cue-driven or off for embedders, never read from a calendar | new (BF2-7) |
-| OD-B14 | **Pushback** against `docs/plans/archive/persona_cleanup_and_mode_transition.md`'s "do not touch" NPC `persona_prompt`: a shipped NPC's persona carries a role and a voice, never a disposition, by the plan's own principle that identity emerges from learned experience (O166, O168) | new (2026-12-12) |
-| OD-B15 | **Question** to `docs/plans/deferred/bio_system_plugin_plan.md` Phase 4: a per-agent `NACConfig` threaded through `bio_stack` and the pool (`create.nac` builds one standalone), and a verified range per exposed knob (`docs/plans/npc_authoring_note.md` NA4) | new (2026-12-12) |
-| OD-B16 | **Question** to GL3.B1 (`grounding.md` G6, G16): the open `reported` kind for speech an NPC heard, and `apparatus` for seed-memory writes (OD-B3), so a written fact is never credited (note NA3) | new (2026-12-12) |
-| OD-B17 | **Experiment proposal:** a lived-scene arm for Exp 64, or a follow-up, with scenes lived through an embedder's membrane; and whether a game's runs may count toward the persona crucible's revival (GL4 S1) through Maxim's process. Its verdict gates the NPC-authoring design (O168) | new (2026-12-12) |
+| OD-B14 | **Proposal:** component NPCs' `persona_prompt` (`_data/components/npcs/*`) and the lightweight turn's "Your personality:" prompt carry a role and a voice, never a disposition, by `docs/plans/archive/persona_cleanup_and_mode_transition.md`'s own principle; its "do not touch" covers only campaign NPCs (O166, O168) | new (2026-12-12) |
+| OD-B15 | **New ask:** per-agent NAc gains threaded through `bio_stack` and the pool (`create.nac` builds one standalone; `bio_system_plugin_plan.md` Phase 4 toggles whole systems), and a verified range per exposed knob (`docs/plans/npc_authoring_note.md` NA4) | new (2026-12-12) |
+| OD-B16 | **Question** to GL3.B1 (`grounding.md` G6, G16, G24): the open `reported` kind for told content, a kind for seed-memory writes (OD-B3), and how an embedder declares the kind of a write it makes; until it lands a shipped NPC gets no written facts (O168) | new (2026-12-12) |
+| OD-B17 | **Question** to the persona crucible (`deferred/persona_convergence_crucible.md`): run its Roy-1 Adversarial design, a lived betrayal, in an embedder's world on Phase 4's cradle writer, after GL4 S1 ships, as a pre-registered Maxim experiment (workbench runs stay off the ledger). Its verdict gates the NPC-authoring design and O166's revisit clause (O168). Draft in `docs/maxim_upstream/` when filed; trigger: GL4 S1 shipped and Phase 4's cradle writer built | new (2026-12-12) |
 
 Experiments (drafts in `time_sense_DRAFT.md`):
 - **OD-X1:** does an entrained clock carry what an exact one does?
@@ -416,6 +416,8 @@ and cancelling a model call is a `cancelled(prefix)` reply under OD-A14.
   Deferred by name (O30): a worker OS sandbox, decided before guest sessions open.
 - The cradle writer: an arc's fixed event pool plus handcrafted inflection points, assembled per NPC in code.
 - Three NPCs on the first tile (the ripperdoc, a fixer, a street kid), each cradled from an authored life.
+- Their lives are lived as scenes in the world through the membrane, never written into memory, and they get no
+  written facts until O168's conditions hold (O166, O168); the cradle writer is the scene runner OD-B17 runs on.
 - A dialogue screen and turn order; movement is substrate-primary (no LLM), speech is the LLM's; no NPC meets fire
   before its body has a pain path (`docs/design/sem_stimuli.md` §4.6's test).
 - Save format v1: the world plus each NPC's agent home, including the agent's `EventSequencer` high-water seq, so a

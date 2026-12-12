@@ -8,7 +8,7 @@ who: owner
 owner_section: []
 ---
 **NPC authoring: the owner accepts the six recommendations of `docs/plans/npc_authoring_note.md` §5 (owner,
-2026-12-12).** The table there is now the ruling; in short:
+2026-12-12).** In short (O168 amends Q1, Q2, Q3's scope and Q5; this record and O168, not the plan, are the ruling):
 - Q1: a formative past is both lived and written, and labelled: scenes lived (`experienced`), background facts
   written (`narrated`).
 - Q2: the workbench is designed after Exp 64's first verdict and built after Phase 4's three cradled NPCs; until

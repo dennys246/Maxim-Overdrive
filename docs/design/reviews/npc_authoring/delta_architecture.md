@@ -7,7 +7,7 @@ the fold claims in `README.md`, `docs/roadmap.md` (Phase 3 tier B, Phase 4, "The
 `docs/design/boundaries.md` §5.3 and §8.1, `docs/design/records_layout.md` §4 and §5, and Maxim `c56fb0e03` through
 git refs only (`git show`, `git grep`, `git ls-tree`): `docs/plans/archive/persona_cleanup_and_mode_transition.md`,
 `docs/plans/deferred/bio_system_plugin_plan.md`, `docs/plans/grounding.md`, `src/maxim/create.py`. I also ran a
-collision scan of every `origin/*` branch for O166 to O168, lessons 64 to 69 and OD-B14 to OD-B19. Nothing else was
+collision scan of every `origin/*` branch for O166 to O168, lesson ids 6x (64 to 69) and OD-B14 to OD-B19. Nothing else was
 run.
 
 **Statuses (O25, read from the tree):** 8 fixed, 2 open (A-S3, A-N3), 0 deferred, 0 rejected. A-B1's unfolded
@@ -147,7 +147,7 @@ harm today, because it is the stricter reading.
 
 ## Not found
 
-- **No id collisions:** no other `origin/*` branch holds O166 to O168, lesson 67 or OD-B14 to OD-B17. Lessons 64 to 66
+- **No id collisions:** no other `origin/*` branch holds O166 to O168, lesson 67 or OD-B14 to OD-B17. Lesson ids 6x (64 to 66)
   are on #125 and #126, so 67 skips correctly.
 - **Records are well-formed:** O168's `amends: [O166, O167]` derives "amended by O168" on both rows of both indexes,
   and lesson 67's slug may differ from its title (`records_layout.md` §5). O168 is about 280 words, under the
