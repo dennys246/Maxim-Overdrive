@@ -326,6 +326,10 @@ OD-B1 to OD-B7 are also Exp 64's prerequisites.
 | OD-B11 | Consolidation without ending the session, on experience time, with idle replay | B11 (14) |
 | OD-B12 | A mental-fatigue drive that rises with deliberation load (not a depleting reserve), and the ask that `CouplingSpec`'s threshold step can't carry it (OD-X2) | C5 |
 | OD-B13 | The weekly, monthly and annual oscillator scales are cue-driven or off for embedders, never read from a calendar | new (BF2-7) |
+| OD-B14 | **Pushback** against `docs/plans/archive/persona_cleanup_and_mode_transition.md`'s "do not touch" NPC `persona_prompt`: a shipped NPC's persona carries a role and a voice, never a disposition, by the plan's own principle that identity emerges from learned experience (O166, O168) | new (2026-12-12) |
+| OD-B15 | **Question** to `docs/plans/deferred/bio_system_plugin_plan.md` Phase 4: a per-agent `NACConfig` threaded through `bio_stack` and the pool (`create.nac` builds one standalone), and a verified range per exposed knob (`docs/plans/npc_authoring_note.md` NA4) | new (2026-12-12) |
+| OD-B16 | **Question** to GL3.B1 (`grounding.md` G6, G16): the open `reported` kind for speech an NPC heard, and `apparatus` for seed-memory writes (OD-B3), so a written fact is never credited (note NA3) | new (2026-12-12) |
+| OD-B17 | **Experiment proposal:** a lived-scene arm for Exp 64, or a follow-up, with scenes lived through an embedder's membrane; and whether a game's runs may count toward the persona crucible's revival (GL4 S1) through Maxim's process. Its verdict gates the NPC-authoring design (O168) | new (2026-12-12) |
 
 Experiments (drafts in `time_sense_DRAFT.md`):
 - **OD-X1:** does an entrained clock carry what an exact one does?
@@ -542,9 +546,11 @@ no runners, approval for first-time contributors, read-only default token). Item
 
 ## NPC authoring (proposed 2026-12-12)
 
-An NPC's dispositions are lived, not typed (O166); the note's six questions are ruled (O167). `docs/plans/npc_authoring_note.md` proposes a no-code workbench
-that fronts Phase 4's cradle writer, the NPC inspector and Exp 64's twin design: sketch, life, live, talk, inspect,
-compare. It also proposes a node graph over the creator-content note's mechanism format (#125) for world
+A shipped NPC's dispositions are lived, not typed (O166); the note's questions are ruled (O167, amended by O168).
+`docs/plans/npc_authoring_note.md` proposes a no-code workbench that fronts Phase 4's cradle writer, the NPC
+inspector and a twin design: sketch, life, live in Overdrive's world, talk, inspect, compare. Its design waits on a
+lived-path verdict (OD-B17), its build on Phase 4's three NPCs; the third planning session schedules the first slice,
+the inspector plus twins. It also proposes a node graph over the creator-content note's mechanism format (#125) for world
 scripting. It is an input for the third planning session, and nothing is scheduled until then.
 
 ## Standing rules
