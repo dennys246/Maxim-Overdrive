@@ -142,6 +142,15 @@ def test_every_script_and_shader_is_committed_with_its_uid():
     assert [s for s in scripts if not Path(f"{s}.uid").is_file()] == []
 
 
+def test_the_client_ships_no_translation_while_its_godot_evaluates_plural_forms():
+    """The pinned Godot is reported to run code from a ``.po`` Plural-Forms header (Known gap
+    ``the-pinned-godot-evaluates-a-po-plural-forms-header-as-code``), so no translation file or setting enters the
+    client until an upgrade ships the fix; that upgrade branch removes this test with the gap."""
+    suffixes = {".po", ".pot", ".mo", ".translation", ".csv"}  # Godot imports a CSV as a translation table
+    assert [p for p in CLIENT.rglob("*") if p.suffix in suffixes] == []
+    assert not any(key.startswith("internationalization/locale/translations") for key in SETTINGS)
+
+
 def test_goldens_are_kept_out_of_the_import():
     """Without .gdignore Godot imports each golden PNG as a game texture and writes a .import file beside it."""
     assert (CLIENT / "tests" / "goldens" / ".gdignore").is_file()

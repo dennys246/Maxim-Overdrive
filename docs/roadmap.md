@@ -70,7 +70,8 @@ The steps are `docs/plans/foundations_plan.md` §2's; this table is their status
 merged PRs and the tree at `41036dc`, and reconciled again at `ff80d15` (2026-12-04) by the second planning session
 (`phase1/planning-step6`), which cut step 6 in three (O113) and briefed what runs beside it (O115). Each item is done,
 with its PR and merge commit, or open, with an owner and a trigger. "The third planning session" starts when step 6c
-merges (O118).
+merges (O118). Among its inputs is `docs/plans/creator_content_note.md` (how the world is abstracted for creator
+content, 2026-12-11): it names each proposal's owner section and trigger, and the owner has ruled all its §5 questions (O159, O160, O162).
 
 | Step | State at `v0.1.0` | Owner and trigger of what is open |
 |---|---|---|
@@ -356,6 +357,7 @@ Drafts: `sem_breaking_change_plan_DRAFT.md` (now an additive refinement plan; th
 | OD-C14 | `_human_is_driving()` is process-global, so one human-driven agent marks every agent in the process as driven. Status: Maxim #1803, filed, out of 1.3.5; deferred for an owner decision on who owns "a human is driving" per agent. Trigger here: Overdrive's first process with two agents and a human player (slice 2's server, R1) | new (slice 2 review, BF) |
 | OD-C15 | Positive valence keyed to the person who caused the relief (slice 2 R6). Read at Maxim `b7380ee7`: `autonomic_layer.md` §3.4 plans cause-keyed valence rows (positive at GL2c) keyed by the cause's YAML noun, a class, and rated oracle attribution, never citable as learned; no reader for positive rows is proposed; §3.5's routing (the cluster-keyed relief store, `roadmap_1_4.md` Phase 5, or a Reaction) is open. Status: filed as Maxim #1807 (2026-11-25), five questions with two pushbacks (§3.4's bystander invariant; G16, `narrated` and Recovery for another agent's physics-mediated relief), for GL2c's start; [person_valence_DRAFT.md](maxim_upstream/person_valence_DRAFT.md), reviewed in `design/reviews/person_valence/`. Q1's perception half (re-identification) is OD-C16, Maxim #1810 | new (slice 2 R6) |
 | OD-C16 | Re-identifying a person across encounters, so a value can attach to *who* someone is. Maxim's nearest design: `deferred/cross_modal_perception_fabric.md` §B, emergent identity as an EC cluster (deferred, zero code; revives on `DECISIONS.md` G4's trigger; read at `0dd412e4`). Whether §B covers a person across encounters is #1810 Q1. The 1.3.5 lane's "no home" answer missed §B (lesson 44). Status: filed as Maxim #1810 (2026-11-25), seven questions to §B; [person_reid_DRAFT.md](maxim_upstream/person_reid_DRAFT.md), reviewed in `design/reviews/person_reid/`. The re-ID probe (`design/research/person_reid_probe/results.md`) is its candidate evidence (a labelled diagnostic, no rung), posted to #1810 on 2026-11-28 (JP13) | new (slice 2 R6) |
+| OD-C18 | Sight for every Maxim agent, read from pixels (O159). The owner wants vision built in Maxim now, in parallel with this game's side and tested on the Reachy; the game's world renders a small image per NPC eye on the server, from the physical spec. Read at Maxim `b96c6bc09`: a camera stack exists (`src/maxim/models/vision/`, `embodied_runtime/vision_stream.py`); the vision encoder and binding are in `deferred/cross_modal_perception_fabric.md`, whose revive trigger (decision G4, 2026-10-07) is GL3's registry and provenance stage plus a 1.4 rung needing cross-modal binding. So this is a **pushback** on that trigger, bringing the owner's ruling and, once measured, the game's per-eye cost and the Reachy's runs. The mental-map line proposed on `phase1/engine-components-note` (unmerged) builds on it. Owner: the upstream lane (O77), through Maxim's process. Trigger: the third planning session places the world's renderer | new (O159) |
 | OD-H1 | The game as a test bed for the hybrid's questions (OD-HX1 to OD-HX5; HX2 is calibration only) | C11 |
 | OD-H2 | Pushback: in an embedded world, the hold's waiting cost uses modelled world-time latency, not observed latency | new (DR-B5, BF2-8) |
 | OD-H3 | Re-key the deferred reflex runtime's trigger, argued against owner decision G4 at GL3's start | C10 (cited M76 in error) |
@@ -473,7 +475,8 @@ See `docs/book_to_world.md`. Extraction, timeline and the perspective split, the
   tick), and two stitched tiles must give the outcome one tile of their union gives (`docs/plans/slice2.md` §9.5).
 - **Steam:** the Steamworks SDK in a private module, a trademark search and filing for the name, and the WashU OTM
   question settled before any store page.
-- **A creator marketplace, decided, not assumed.** Once players exist, decide whether to run one, from the costs in
+- **A creator marketplace, decided, not assumed** (what to build before then: `docs/plans/creator_content_note.md`).
+  Once players exist, decide whether to run one, from the costs in
   `docs/design/ip_marketplace.md` §3 (copyright takedowns and the safe harbour a cut puts at risk, EU seller
   verification, payouts through a merchant of record, Steam's rules on purchases and trading, curation, unit
   economics). Nothing for a marketplace is built before that decision; content identity (Phase 1) and the IP gate
