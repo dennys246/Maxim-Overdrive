@@ -31,3 +31,21 @@ commit; its message lists each finding with what was done.
   findings changed the text. It sets each round-1 finding's status (O25): fixed, deferred (with its trigger),
   rejected (with a reason) or open.
 - A BLOCKER the delta round finds goes to the owner, not to another round.
+
+## Delta round (fold 18dff99 against 5a2b2b6)
+
+Three readers, two lenses each; reports `delta_<lens>.md`. No BLOCKER. Statuses the reviewers set for round 1:
+
+| Lens | Fixed | Open | Deferred | New SHOULD-FIX | New NIT |
+|---|---|---|---|---|---|
+| Executor | 10 | 1 (E6) | 0 | 1 | 2 |
+| Wire integrity | 7 | 1 (W6) | 1 (W9) | 1 | 1 |
+| Architecture | 8 | 1 (A6) | 0 | 4 | 3 |
+| Bio-faithful integration | 5 | 3 (BF3, BF4, BF7) | 0 | 2 | 3 |
+| Trust boundary | 6 | 3 (T2, T5, T9) | 0 | 2 | 2 |
+| Client and rendering | 13 | 2 (SF2, SF8) | 0 | 2 | 2 |
+
+Under the stop rule no round follows. The author folded every open finding and every new SHOULD-FIX in one commit,
+whose message lists each; those statuses are the author's, not a reviewer's. W6 (the 100 ms buffer restated as a
+citation) is left as a NIT. W9 is deferred by its reviewer: the OD-C18 link waits until the second of #125 and #126
+merges.

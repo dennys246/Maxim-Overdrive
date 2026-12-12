@@ -13,7 +13,8 @@ map knows routes through places the agent never saw.** *Evidence:* at Maxim `b96
 persisted spatial frame: `retrosplenial_spatial_frames.md` is deferred, and `memory/spatial.py` is dormant. This
 game's design (`tile_and_client.md` §2) runs A\* over the true 0.1 m walk grid, and the body standard's R2 files that
 as the spinal role. The engine-components review (round 1, Bio-faithful, BF2) found the gap. Route planning to an
-unseen place is hippocampal and prefrontal work, not spinal. *Consequence:* the omniscient planner is an ANALOG
+unseen place is hippocampal and prefrontal work, not spinal. The confound has two halves: the free route, and a
+`move_to {x, z}` target in world coordinates, which no body senses (OD-C11). *Consequence:* the omniscient planner is an ANALOG
 divergence, named in the note and in R2 (O163). Any return-to-place bar has to restrict the planner to the agent's
-own map first; otherwise it measures the pathfinder, not memory. The same applies to Maxim's live-Minecraft evidence,
+own map and to egocentric targets first; otherwise it measures the pathfinder and the GPS, not memory. The same applies to Maxim's live-Minecraft evidence,
 which reaches Maxim as a pushback within OD-C17.

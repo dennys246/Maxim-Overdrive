@@ -46,27 +46,31 @@ bridges and one harness (§3), plus decisions where the architecture and a creat
 The owner asked first whether Maxim plans paths. **It doesn't, by design.**
 
 - **Searched** Maxim `b96c6bc09`'s `src/`, `docs/plans/` and `DECISIONS.md` for pathfind, navigat, navmesh, A\*,
-  waypoint, locomot, place, location, place cell, grid cell, cognitive map. Found:
+  waypoint, locomot, place, location, landmark, place cell, grid cell, cognitive map. Found:
   - `minecraft_player.yaml`: `avatar.move_to {x, z}`, "Pathfind to the given x/z coordinates", walked by
     mineflayer's pathfinder (`simulation/minecraft.py`); a long path times out as an *unknown* outcome
     (`embodiment/backends/minecraft.py`).
   - `spatial/spatial_map.py`: a reachability grid over image coordinates for gaze and reach, and a gaze memory
-    behind the dormant `SpatialMemoryBridge` (D45); `similarity/place_code.py`, a head-direction code behind a flag
-    (Exp 46).
+    behind the dormant `SpatialMemoryBridge` (D45); `similarity/place_code.py`, a sound-azimuth tuning code behind a
+    flag, with no path integration (Exp 46); `memory_2s_d_situation_cue.md`'s same-place recall tier.
   - `deferred/retrosplenial_spatial_frames.md`: no persisted spatial frame today; its §3 proposes a transform
-    layer over `memory/spatial.py`, "not a new bio-system with its own store", and its §4 triggers include T1
-    (place memory across motion) and T3 (return-to-place), which `roadmap_1_4.md` says "fires at E2's DESIGN".
+    layer over `memory/spatial.py`, "not a new bio-system with its own store", and excludes a metric map and grid
+    cells. Its §4 triggers include T1 (place memory across motion), which nothing schedules, and T3
+    (return-to-place), which `roadmap_1_4.md` says "fires at E2's DESIGN"; its §5 is a re-validation registry.
   - `bio_faithful_roadmap.md`: place and grid coding OPEN, "not before" the 1.3 perception fabric, itself
-    deferred, so that wait has no date.
+    deferred, so that wait has no date; its rows 42 and 87 give place coding two statuses.
+    `modality_resolution_and_alignment.md` and `grounded_word_binding.md` hold the biology of frames and names.
 - **Not run:** there is no code path to run.
 - **What it means here.** The walker sits below the agent (`tile_and_client.md` §2, step 5b), with walking a body
   affordance (T6). OD-C11 decided to ask Maxim for egocentric moves and targets by percept (no draft yet), because
   `move_to {x, z}` is a GPS no body has.
 - **A divergence, named (O163).** A planner over the true walk grid finds routes through places the NPC never saw.
   Route planning is hippocampal and prefrontal work, not the spinal role the body standard's R2 gives the
-  controller, so this is an ANALOG: the body knows the map. It stays until the place memory (OD-C17) lands; then the
-  planner plans only over places the NPC knows. Maxim's Minecraft body has the same gap through mineflayer, a
-  pushback in OD-C17. Lesson 66.
+  controller, so this is an ANALOG: the body knows the map. With an allocentric target (`move_to {x, z}`, OD-C11)
+  the agent still holds where; with a free route it doesn't hold how. It stays until the place memory (OD-C17)
+  lands; then the planner plans only over places the NPC knows, by a game-side mask of what it perceived or by a
+  channel from Maxim's memory, a choice OD-C17 asks. Maxim's Minecraft body has the same gap through mineflayer, a
+  pushback in OD-C17. Step 5b's checklist carries it; lesson 66.
 
 **Three gaps remain:**
 1. **Paths across tiles:** the seam contract Phase 8 requires before a second tile.
@@ -80,28 +84,33 @@ The owner asked first whether Maxim plans paths. **It doesn't, by design.**
 
 - **Where it lives.** An `EditorPlugin` in `client/addons/`, excluded from export, so the shipped game carries none
   of it while it shares the real renderer and stays under the typed-warnings gate (a typed `@tool` plugin loads
-  under the client's settings; round 1, Client and rendering). It is engine half; it reads the game half's palettes.
-- **What it writes.** Scene and content documents only (`simcore/core/inputs.py`), in metres, never cells, and
-  never the action limits or the engine's material columns (`boundaries.md` §8.2). It is a second producer of the
+  under the client's settings; round 1, Client and rendering). It is engine half, so the game half injects its
+  palettes, as `use_palette` does today; B25's check is a precondition.
+- **What it writes.** Scene documents and the content documents CC2 names (`simcore/core/inputs.py`), in metres,
+  never cells, and never `world_limits`, the action limits or the engine's material columns (`boundaries.md` §8.2). It is a second producer of the
   scene format, so the design adds a Python and GDScript round trip with committed fixtures, and amends
   `tile_and_client.md` §1.3's "repo-only" premise. A shared unit is data documents, never `.tscn`, `.tres` or
-  `@tool` scripts, which can run code when opened (to verify by probe).
+  `@tool` scripts, which can run code when opened (to verify by probe), and shared documents sit outside `res://`
+  or under a `.gdignore`, so Godot's importers never run on them.
 - **Validation is the server's.** The editor's output is untrusted input. Its checks are advisory, its refusals
   are not shown by colour alone, and the server's refusal decides. **Preconditions of the build**, none of which
   exists today: a thin-feature check, a scene cell budget before `Scene.build` allocates (T1-S6, partial in the
-  gate registry), and a support rule for authored objects (D33 covers imagined ones, after Phase 2).
+  gate registry), a support rule for authored objects (D33 covers imagined ones, after Phase 2), an export filter
+  with a check that keeps the plugin out of a build, and a gate step that runs the enabled plugin's lifecycle code,
+  which runs on every editor launch after the first import, where a fresh-import gate never sees it.
 - **Play-in-editor.** Godot's Play runs `client/` in its own process; the editor starts a local host with the
   documents. The editor draws no construction of its own, so a creator sees the real simulation. An edit restarts
-  the host: no live edit or hot reload, which would write outside the step window. The launch's inputs (the
-  document directory, token delivery, refusals back to the editor) get `boundaries.md` §5.3 rows in the design.
+  the host and the Play session with a fresh token: no live edit or hot reload, which would change the world with
+  nothing in the log to replay. The host dies with the editor. The launch's inputs (the host program, the document
+  directory, token delivery, refusals back to the editor) get `boundaries.md` §5.3 rows in the design.
 - **Owner:** a new design, `docs/design/authoring.md`, reviewed with Bio-faithful integration, Trust boundary and
   Client among its lenses; each Godot claim it relies on gets a probe in `tools/godot_probes/` (B26). **Trigger:**
   the content store's frozen scene format (CC2) and step 5b's actor table.
 
 ### EC2. A content test harness: a scenario, a run, a report
 
-- **What it is.** A scenario is `tile_and_client.md` §6.2's versioned input script with expectations, never a new
-  format. Its intents pass `boundaries.md` §6.1's pipeline, expectations are a closed vocabulary of observers over
+- **What it is.** A scenario extends `tile_and_client.md` §6.2's input script, which has no reader yet, into one
+  versioned format with a schema and a gate row, since scenarios come from other machines. Its intents pass `boundaries.md` §6.1's pipeline, expectations are a closed vocabulary of observers over
   frames (CC6), and N and the cost cap come from the harness, not the file.
 - **Two halves, because NPCs are not deterministic.** A tier-1 replay reproduces the world bit for bit; a fresh run
   with agents does not (`boundaries.md` §6.3).
@@ -109,18 +118,20 @@ The owner asked first whether Maxim plans paths. **It doesn't, by design.**
   - The **NPC half** is statistical: N runs, rates with intervals, each run open in the NPC inspector. Recorded
     seeds identify runs; they don't reproduce them (OD-I13). Each rate is paired with a deterministic check that
     the membrane carried the stimulus. It is a tool, never a pytest test. It needs Phase 4's NPCs and meets
-    OD-C14's several-agent process.
+    OD-C14's several-agent process. Free text a scenario hands an NPC passes CC7's gate.
 - **Owner:** EC1's design. **Trigger:** EC1's design.
 
 ### EC3. Audio playback on the client
 
 - **Two sources, kept apart.** The *sound field* (Phase 2) is physics NPCs hear. *Presentation sound* is the client's
   (Phase 6's impact and burn sounds; creator audio only through CC8's gate).
-- **What the wire carries.** Burn crackle can come from the fuel tables' `ignited_fraction` and segments today.
+- **What the wire carries.** Burn crackle can come from the fuel tables' `ignited_fraction` once they reach the
+  wire (`client_objects.md` §1, §3, designed, not built).
   Impact sounds need events the wire lacks (`tile_and_client.md` designs only arrived, path_blocked and pilot_ended), acoustic material
   columns, and timing finer than 2 Hz frames: a protocol change, owned by the audio step's design.
-- **Parity.** `client_objects.md` §5.4 owns what the player perceives that no NPC does; an early crackle is added
-  there (O161 Q4). Matching it later needs a sound channel at the listener on the wire, and occlusion: Godot's 3D
+- **Parity** (O161 Q4): no NPC gets a channel the player lacks, nor the other way round, without a record. The
+  audio design keeps that record beside `client_objects.md` §5.4's sight list, which closes against OD-C8, not the
+  sound field. Matching it later needs a sound channel at the listener on the wire, and occlusion: Godot's 3D
   audio could let the player hear through walls NPCs can't (to verify).
 - **Owner:** a client section; `client_rendering.md` is frozen (T13), so it needs the owner's unfreeze and a
   review. The design states the test method and that audio is the same at every tier.
@@ -153,7 +164,7 @@ first player-facing text. Cinematics are dropped unless the story asks for them.
 
 **Ruled (owner, 2026-12-11; O161):** Q1 to Q5 as recommended. Q6 is changed: the mental map becomes a parallel
 Maxim line now (OD-C17). **Ruled after review round 1 (owner, 2026-12-12; O163):** Q5's options are withdrawn,
-superseded by D21 (EC5); OD-C17 becomes questions to Maxim's retrosplenial plan; the planner's map knowledge is a
+superseded by D21 (EC5); OD-C17 becomes questions to Maxim's retrosplenial plan; O163 amends O161; the planner's map knowledge is a
 named divergence (§2); EC1's preconditions and place stand, with Q1 and Q2 unchanged.
 
 | # | Question | Recommendation |
@@ -161,6 +172,6 @@ named divergence (§2); EC1's preconditions and place stand, with Q1 and Q2 unch
 | Q1 | The editor's form: a Godot editor plugin (desktop, creators and collaborators), an in-game build mode through intents (anyone on a server), or both? | The plugin first. An in-game build mode needs per-object permissions (CC9, routed to Phase 9 by #125's Q7) and `imagine`'s gate, so it comes later |
 | Q2 | When to schedule EC1 and EC2 | The design after the third planning session places it, built after step 5b, EC4 and EC1's preconditions. Not before slice 2's verdict |
 | Q3 | What a creator's "it works with NPCs" means | A deterministic world half in CI plus a statistical NPC half with a cost budget per run. Never a pass/fail on one agent run |
-| Q4 | Play presentation sounds, such as burn crackle, before the sound field exists? | Yes, listed in `client_objects.md` §5.4, removed or matched when the sound field lands |
+| Q4 | Play presentation sounds, such as burn crackle, before the sound field exists? | Yes, recorded as a player-only cue, removed or matched when the sound field lands |
 | Q5 | Far tiles | Superseded by D21 (O163); Phase 8 answers EC5's one question |
 | Q6 | Where an NPC's learned map of places lives | Maxim's, as questions to its retrosplenial plan and E2 (OD-C17) |

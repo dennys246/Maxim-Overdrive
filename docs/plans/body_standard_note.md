@@ -88,7 +88,7 @@ are:
 
 **R2. Joints live in a controller beneath the agent, never in Maxim.**
 - The agent picks an affordance. A game-side controller turns it into motion, playing the spinal and brainstem
-  role that Reachy's daemon and Minecraft's pathfinder play.
+  role that Reachy's daemon and Minecraft's stepping play; choosing a route is not spinal (below).
 - The body reports summaries back, not joint vectors.
 - **Divergence, ANALOG (O163):** a route planner over the true walk grid is not spinal: it knows routes the agent
   never saw. It stays until place memory lands (OD-C17), then plans only over places the agent knows (lesson 66).
