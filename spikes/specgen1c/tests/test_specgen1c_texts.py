@@ -3,7 +3,6 @@ messages each call sends, and the prompt review's text findings pinned so a late
 
 from __future__ import annotations
 
-import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -245,7 +244,6 @@ def _part(raw: dict[str, Any], example: int, part: int) -> dict[str, Any]:
         (lambda r: r["list_call"].update(user_template="Design: {prompt!r}"), "not a template of plain"),
         (lambda r: r["list_call"].update(system=r["list_call"]["system"] + " $"), r"\$ placeholders"),
         (lambda r: r["list_call"].update(system=r["list_call"]["system"] + " $other"), r"\$ placeholders"),
-        (lambda r: _part(r, 0, 1).update(on=[datetime.date(2020, 1, 1)]), "isn't JSON"),
         (lambda r: r["geometry_t2"].update(part_line=r["geometry_t2"]["part_line"] + "{count:{index}}"), "plain"),
         (lambda r: r["geometry_t2"]["slots"].update(scope="Build it from $nothing."), r"scope: its \$ placeholders"),
     ],
@@ -270,3 +268,12 @@ def test_a_t2_round_may_remove_only_an_unnamed_part_and_both_texts_define_count_
         assert "how many primitives" in _flat(text)
         assert "fewest" not in _flat(text)
     assert "Each part has at least its count of primitives" in _flat(TEXTS.round_slots_t2["reply"])
+
+
+def test_a_list_holding_a_yaml_date_is_refused_not_a_traceback(tmp_path: Path) -> None:
+    """Delta 1, S-b: the strict YAML reader builds a date from an unquoted 2020-01-01, which JSON has no form for.
+    The date is written as YAML text, so the test imports no clock module."""
+    out = _edited(tmp_path, lambda r: _part(r, 0, 1).update(on=["DATE_HERE"]))
+    out.write_text(out.read_text().replace("DATE_HERE", "2020-01-01"))
+    with pytest.raises(FileRefused, match="isn't JSON"):
+        texts.read_texts(out, PACK)
