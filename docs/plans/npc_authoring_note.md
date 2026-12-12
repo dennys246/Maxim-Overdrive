@@ -12,7 +12,7 @@ authors its body, life, innate temperament and world, never a dispositional pers
 path is *sketch to life*: a description becomes a proposed life the creator edits and the NPC lives.
 
 **Checked** at Overdrive `7b70372` and Maxim `c56fb0e03` through git refs; nothing run. Ids from open PRs carry their
-PR: EC1, EC2, EC4 (#126); CC3, CC5, CC6, CC7, CC9 and O160 (#125). Reviews: `docs/design/reviews/npc_authoring/`.
+PR: EC1, EC2, EC4 (#126). CC ids are `docs/plans/creator_content_note.md`'s. Reviews: `docs/design/reviews/npc_authoring/`.
 
 ## 1. What exists, and the verdict
 
@@ -60,7 +60,7 @@ and says when a life changes nothing.
 
 ## 2. What "lived, not typed" means, concretely
 
-- **Born versus learned.** The body (CC5, #125) and innate temperament (NA4) may be set. What an NPC learned (trust,
+- **Born versus learned.** The body (CC5) and innate temperament (NA4) may be set. What an NPC learned (trust,
   fear, grudges, loyalties, skills) must have happened to it.
 - **Lived means through the senses.** A consequence is lived when it arose in Overdrive's world and reached the NPC
   through the membrane. A scripted actor in the world can give an NPC a lived episode; a scripted write to the NPC's
@@ -103,8 +103,8 @@ for creator-made NPCs (O158, `docs/design/ip_and_licensing.md`) before Q5's crea
   written to an agent, a world or a log before that gate passes.
 - Local by default; hosted only as an opt-in, as O58 and O158 set for players, after O158's content standards. Feedback to the model is fixed sentences filled with engine-written numbers
   (`docs/design/research/specgen_spike/stage1b_brief.md` §4).
-- A scene's people, places and objects exist in the NPC's world or are created through their own gates (EC1; CC7,
-  #125). What scripted actors *say*, and any text a scene writes into the world (a sign, a letter, a name), is told
+- A scene's people, places and objects exist in the NPC's world or are created through their own gates (EC1;
+  CC7). What scripted actors *say*, and any text a scene writes into the world (a sign, a letter, a name), is told
   content: it passes `engine.text.player_text` and O14's line, speaker and provenance rules, and is `reported`
   (pending OD-B16), not lived. Scene lines are model text in the intent log and follow `boundaries.md` §6's
   redaction rule. A creator's note on what a scene "meant" never reaches the agent.
@@ -139,7 +139,7 @@ for creator-made NPCs (O158, `docs/design/ip_and_licensing.md`) before Q5's crea
 - A small set of born traits, each mapped to a Maxim parameter: drive set points and pain scales (per body), and
   NAc's learning and aversion gains (global in the pool today).
 - **Needs from Maxim:** per-agent gains threaded through the pool and, per exposed knob, a range in which Maxim's behaviour is verified (OD-B15). A knob without a measured
-  range is not exposed; the host's loader refuses a value outside its range, as O160 (#125) does for tuning.
+  range is not exposed; the host's loader refuses a value outside its range, as O160 does for tuning.
 
 ### NA5. Compare against twins, and report a null
 
@@ -155,7 +155,7 @@ for creator-made NPCs (O158, `docs/design/ip_and_licensing.md`) before Q5's crea
 
 ### NA6. No-code scripting for creators: a graph over CC6
 
-- A node graph in EC1's plugin edits CC6's mechanism-composition format (#125); the format and its rules are CC6's
+- A node graph in EC1's plugin edits CC6's mechanism-composition format; the format and its rules are CC6's
   and `sim_core.md` §5.1's, and the graph is only their editor.
 - **Not for NPCs.** A graph never scripts what an NPC does; that is the agent's. It scripts the world NPCs live in.
 
@@ -181,7 +181,7 @@ a search of Maxim's `origin/main` that this note cites:
 | Q2 | When to build | Design after a lived-path verdict (OD-B17); build after Phase 4's three cradled NPCs. The first slice, the inspector plus twins, is the third planning session's to schedule (O168) |
 | Q3 | The persona string Maxim's paths need | A role and a voice only, for shipped NPCs; experiments may hold a dispositional one constant (O167, O168) |
 | Q4 | Which temperament knobs a creator sees | Only those with a per-agent path and a measured range in Maxim; none until then (O167) |
-| Q5 | Who may use the workbench | The owner and collaborators first, on the machine that lives the NPCs; creators when Phase 9's permissions allow (CC9, #125) and the design has settled content safety, privacy and licence (O167, O168) |
+| Q5 | Who may use the workbench | The owner and collaborators first, on the machine that lives the NPCs; creators when Phase 9's permissions allow (CC9) and the design has settled content safety, privacy and licence (O167, O168) |
 | Q6 | Where the no-code world scripting lives | A node graph over CC6's format in EC1's plugin; never over NPC behaviour (O167) |
 | Q7 | Written facts on a shipped NPC | None until GL3.B1's credit flag, OD-B16 and OD-A18 land (O168) |
 | — | O166's revisit clause | Revisit "lived, not typed" if the lived-path verdict, run after GL4 S1, is null (O168) |
