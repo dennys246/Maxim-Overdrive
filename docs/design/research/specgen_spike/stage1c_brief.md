@@ -17,9 +17,10 @@ waits on its design review, with Bio-faithful integration among the lenses (CLAU
   object. 14 are placement; per arm, placement falls from 6 under B0 to 1 under B3. 4 need world types.
 - **The local models stop early.** No local attempt reached 4,096 tokens. R's median reply is about 350 tokens,
   with thinking off. C2's is 1,835, with its thinking included.
-- **The world doesn't hold thin parts yet.** At 0.1 m cells, cell-centre voxelization leaves no cell for 55% (R B0),
-  65% (R B3) and 78% (C2) of the primitives of objects that pass M1 (stage1b_brief §1 named the gap; these are its
-  sizes). Stage 1c judges specs, as stage 1b did. They hold in the world once `subcell_solids.md` S1 lands (roadmap).
+- **The world doesn't hold thin parts yet.** At 0.1 m cells, voxelization by cell centre leaves 36–78% of the
+  primitives of a cell's M1 passes without a cell: R 55–65%, S 36–49%, C2 78%
+  (`spikes/specgen1b_diag/voxel_survival.json`). `stage1b_brief.md` §1 named the gap; these are its sizes. Stage 1c
+  judges specs, as stage 1b did. Specs hold in the world once `subcell_solids.md` S1 lands (roadmap).
 - **The owner's partly and no are unstable for one rater.** On re-labelling the 60 diagnostic items, 32 kept their
   label. On yes against not-yes, 48 of 60 kept it (0.80). Stage 1c labels yes against not-yes only.
 
