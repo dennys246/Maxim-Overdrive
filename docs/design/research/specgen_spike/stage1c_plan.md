@@ -100,10 +100,11 @@ folded as O165 rules and O165a records.
   `panel.py` (`specgen1c-panel` v1: the 10 prompts, seeds 0 to 2, the owner's three and the seeded rest), and the
   label page, blind to arm, reusing stage 1b's `labelpage.py` scene.
 - **T1's first batch (O165c), before T1 is judged:** at `engine-2`, calibration only. Every thinking-on attempt has
-  `reasoning_chars` > 0 and a reply that parses, or T1 stops and reports; the cap (the 99th percentile rounded up to
-  1,024) makes `engine-3`, where both T1 arms run.
-- **Deferred here:** the pipeline's decoding names `thinking`, and on and off give two digests (W-4); T3's calls per C1 candidate reported apart from T2's (N-5); the runner hashes the bytes each
-  loader parsed, not the files later (F1). Step P's record notes pack 5's weight remedy favours thin sheets, which the
+  `reasoning_chars` > 0 and a reply that parses, or T1 stops; the cap (the 99th percentile rounded up to 1,024)
+  makes `engine-3`, where both T1 arms run.
+- **Deferred here:** the pipeline's decoding names `thinking`, on and off give two digests, and the reader
+  refuses a decoding without it (W-4); T3's calls per C1 candidate reported apart from T2's (N-5); the runner
+  hashes what each loader parsed (F1). Step P's record notes pack 5's weight remedy favours thin sheets, which the
   world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
   messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per
   pair).

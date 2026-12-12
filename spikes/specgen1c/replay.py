@@ -15,16 +15,14 @@ compared, of two kinds:
 Run on the mini, against a freshly started server checked to be ``engine-1`` serving the run's model, whose weights'
 SHA-256 is measured there and must be the run's:
 ``python -m specgen1c.replay --endpoint <url> --weights-sha256 <measured> --run <stage 1b dev run>``.
-Exit 0: identical; 1: mismatches (the build stops); 2: the run or server is refused; 3: the server failed (it
-could not be reached, timed out, or answered something that isn't a reply).
+Exit 0: identical; 1: mismatches (the build stops); 2: the run or server is refused, or a local file can't be read;
+3: the server failed (it could not be reached, timed out, or answered something that isn't a reply).
 """
 
 from __future__ import annotations
 
 import argparse
-import http.client
 import sys
-import urllib.error
 import urllib.parse
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -48,7 +46,9 @@ from specgen1c.engine import Engine, ServerRefused, check_server, engine
 
 PACKS_1B = Path(__file__).resolve().parents[1] / "specgen1b" / "packs"
 SERVER_FIELDS = ("raw", "finish", "context_overflow", "reasoning_chars", "prompt_tokens", "completion_tokens")
-LOOP_FIELDS = ("seed", "klass", "verdict", "m1_pass", "passes", "faults", "step5_ran", "diagnostics", "fed_back")
+LOOP_INPUT = ("seed",)  # what the loop sends, before any reply: compared first
+LOOP_OUTCOMES = ("klass", "verdict", "m1_pass", "passes", "faults", "step5_ran", "diagnostics", "fed_back")
+LOOP_FIELDS = (*LOOP_INPUT, *LOOP_OUTCOMES)
 REPLAYED = "engine-1"
 
 
@@ -108,6 +108,7 @@ def setting(head: Mapping[str, Any], arms_yaml: Mapping[str, Any]) -> Setting:
     recorded = _at(head, "decoding", dict)
     if {k: recorded.get(k) for k in dec} != dec or recorded.get("max_output_tokens") != e.max_output_tokens:
         raise ReplayRefused(f"the run's decoding isn't {REPLAYED}'s with thinking off: {recorded!r}")
+    _check_retries(recorded)
     model_id, model_file = _at(head, "model.id", str), _at(head, "model.file", str)
     if arms_yaml["engine"]["models"].get(model_id, {}).get("file") != model_file:
         raise ReplayRefused(f"the run's model {model_id!r} isn't one arms.yaml freezes, file for file")
@@ -117,6 +118,14 @@ def setting(head: Mapping[str, Any], arms_yaml: Mapping[str, Any]) -> Setting:
     if _at(head, "schema_digest", str) != digest(dict(pack.schema(stage1b_arm(arm_name)))):
         raise ReplayRefused("the arm's schema today isn't the one the run sent")
     return Setting(pack, arm_name, model_file, _at(head, "model.weights_sha256", str), e, dec)
+
+
+def _check_retries(recorded: Mapping[str, Any]) -> None:
+    """The run's retry rule is today's stage 1b's: a changed count or seed rule is stage 1b's drift, refused before
+    anything is sent, not read later as the server's through a different number of attempts (delta 3, D3-3)."""
+    today = {"retries": load_instrument().retries, "retry_seed": protocol.RETRY_SEED}
+    if {k: recorded.get(k) for k in today} != today:
+        raise ReplayRefused(f"the run's retry rule isn't today's stage 1b's {today!r}: stage 1b has drifted")
 
 
 def _pack(head: Mapping[str, Any]) -> Pack:
@@ -136,7 +145,8 @@ def compare(
     out = [
         Mismatch(prompt_id, i, f, r.get(f), p.get(f))
         for i, (r, p) in enumerate(zip(recorded, replayed, strict=False))
-        for f in (*LOOP_FIELDS, *SERVER_FIELDS)  # the loop's first: a drift there is named before what it moved
+        for f in (*LOOP_INPUT, *SERVER_FIELDS, *LOOP_OUTCOMES)  # cause before effect: what was sent, what came back,
+        # then what the loop made of it, so the first line names the layer that moved (delta 3, D3-1)
         if r.get(f) != p.get(f)
     ]
     if len(recorded) != len(replayed):
@@ -205,10 +215,10 @@ def main(argv: list[str] | None = None, *, clock: host.Clock | None = None) -> i
     except (ReplayRefused, ServerRefused, FileRefused, NotTheLoopsRequest) as exc:
         print(f"replay: refused: {exc}", file=sys.stderr)
         return 2
-    except (CallFailed, urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as exc:
+    except CallFailed as exc:  # the connection turns every fault of its own into this (host._server_io, D3-2)
         print(f"replay: the server failed: {exc}", file=sys.stderr)
         return 3
-    except OSError as exc:  # after the server's: a local file this check reads (delta 2, W2-2)
+    except OSError as exc:  # never the server's, which host.Connection raises as CallFailed: a local file (W2-2)
         print(f"replay: refused: a local file: {exc}", file=sys.stderr)
         return 2
     for m in found:

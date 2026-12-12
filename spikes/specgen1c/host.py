@@ -8,13 +8,15 @@ stage 1b's ``serve.py``), so a clock read anywhere else here is still caught. Th
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from typing import Any
 
-from specgen1c.calls import Call, from_answer, read_json
+from specgen1c.calls import Call, CallFailed, from_answer, read_json
 
 Clock = Callable[[], float]
 CHAT = "/v1/chat/completions"
@@ -31,17 +33,29 @@ class Connection:
 
     def props(self) -> object:
         """The server's ``/props`` as JSON, unchecked: ``engine.check_server`` holds it to a configuration."""
-        with self._open(self._base + "/props", timeout=self._timeout) as r:
+        with _server_io(), self._open(self._base + "/props", timeout=self._timeout) as r:
             return read_json(r.read())  # CallFailed, never a traceback, on an answer that isn't JSON (delta W-2)
 
     def post(self, path: str, data: bytes) -> tuple[int, bytes]:
         req = urllib.request.Request(self._base + path, data=data, headers={"Content-Type": "application/json"})
-        try:
-            with self._open(req, timeout=self._timeout) as r:
-                return r.status, r.read()
-        except urllib.error.HTTPError as exc:
-            with exc:  # the error's response holds the connection; close it on every path
-                return exc.code, exc.read()
+        with _server_io():
+            try:
+                with self._open(req, timeout=self._timeout) as r:
+                    return r.status, r.read()
+            except urllib.error.HTTPError as exc:
+                with exc:  # the error's response holds the connection; close it on every path
+                    return exc.code, exc.read()
+
+
+@contextmanager
+def _server_io() -> Iterator[None]:
+    """Every fault on the connection, as ``CallFailed``: refused, unreachable, reset, timed out, a broken answer. The
+    connection is the one place server I/O happens, so a caller never sorts the server's faults from its own by
+    exception type (delta 3, D3-2: a host unreachable mid-reply is an ``OSError`` that isn't a local file's)."""
+    try:
+        yield
+    except (OSError, http.client.HTTPException) as exc:
+        raise CallFailed(f"{type(exc).__name__}: {exc}") from exc
 
 
 Post = Callable[[str, bytes], tuple[int, bytes]]

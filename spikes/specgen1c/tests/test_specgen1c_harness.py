@@ -6,10 +6,13 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import errno
 import json
 import socket
+import ssl
 import struct
 import threading
+import urllib.request
 from collections.abc import Iterator, Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -33,7 +36,7 @@ MESSAGES = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}
 E1 = engine("engine-1")
 # The stub server's URL, the requests it received, the answers it gives in turn, and the /props it answers
 FAULT = 0  # a status the stub reads as "break this answer", its body naming how
-FAULTS = ["silent", "garbage", "short", "reset", "hang"]
+FAULTS = ["silent", "garbage", "short", "reset"]
 Stub = tuple[str, list[bytes], list[tuple[int, bytes]], dict[str, Any]]
 FAST_S = 10.0  # a stub that stops answering fails the test in seconds, not the client's 30-minute default
 
@@ -265,7 +268,7 @@ def test_no_test_reaches_the_real_clock() -> None:
         host.wall_clock()
 
 
-def _break(handler: BaseHTTPRequestHandler, kind: str, release: threading.Event) -> None:
+def _break(handler: BaseHTTPRequestHandler, kind: str) -> None:
     """Answer a POST the broken way ``kind`` names (FAULTS), then close the connection."""
     handler.close_connection = True
     if kind == "garbage":
@@ -274,8 +277,6 @@ def _break(handler: BaseHTTPRequestHandler, kind: str, release: threading.Event)
         handler.wfile.write(b'HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{"ch')
     elif kind == "reset":  # a zero linger turns the close into a reset
         handler.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
-    elif kind == "hang":
-        release.wait()
     # "silent": nothing is written, and the connection closes
 
 
@@ -283,11 +284,10 @@ def _break(handler: BaseHTTPRequestHandler, kind: str, release: threading.Event)
 def stub() -> Iterator[Stub]:
     """A llama-server stand-in on 127.0.0.1, port 0: ``/props`` is ``props`` (PROPS, or raw bytes under ``"raw"``),
     and each POST is answered by the next of ``answers`` (status, body), its request kept in ``received``. A status
-    of FAULT breaks the answer the way its body names (FAULTS); ``hang`` waits until the test ends, on an event."""
+    of FAULT breaks the answer the way its body names (FAULTS)."""
     received: list[bytes] = []
     answers: list[tuple[int, bytes]] = []
     props: dict[str, Any] = dict(PROPS)
-    release = threading.Event()
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, status: int, data: bytes) -> None:
@@ -303,7 +303,7 @@ def stub() -> Iterator[Stub]:
             received.append(self.rfile.read(int(self.headers["Content-Length"])))
             status, data = answers.pop(0)
             if status == FAULT:
-                _break(self, data.decode(), release)
+                _break(self, data.decode())
             else:
                 self._send(status, data)
 
@@ -316,7 +316,6 @@ def stub() -> Iterator[Stub]:
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}/", received, answers, props
     finally:
-        release.set()
         server.shutdown()
         server.server_close()
         thread.join()
@@ -463,6 +462,12 @@ def test_compare_names_the_loop_s_drift_before_the_reply_it_moved() -> None:  # 
     assert [m.field for m in replay.compare("p", attempts, moved)] == ["seed", "raw"]
 
 
+def test_compare_names_the_server_s_drift_before_what_the_loop_made_of_it() -> None:  # delta 3, D3-1
+    attempts = SAMPLE["attempts"]
+    moved = [*attempts[:-1], {**attempts[-1], "raw": "another reply", "klass": "moved", "faults": ["moved"]}]
+    assert [m.field for m in replay.compare("p", attempts, moved)] == ["raw", "klass", "faults"]
+
+
 def test_compare_names_a_different_number_of_attempts_and_an_overflow() -> None:
     attempts = SAMPLE["attempts"]
     n = len(attempts)
@@ -561,6 +566,8 @@ def _head(**over: object) -> dict[str, Any]:
         (_head(decoding__thinking=True), "decoding isn't engine-1's"),
         (_head(decoding__max_output_tokens=2048), "decoding isn't engine-1's"),
         (_head(decoding__temperature=0.6), "decoding isn't engine-1's"),
+        (_head(decoding__retries=2), "retry rule isn't today's"),  # delta 3, D3-3
+        (_head(decoding__retry_seed="attempt + seed"), "retry rule isn't today's"),
         (_head(model__id="X"), "isn't one arms.yaml freezes"),
         (_head(model__file="other.gguf"), "isn't one arms.yaml freezes"),
         (_head(pack__number=9), "isn't in stage 1b's packs"),
@@ -675,12 +682,35 @@ def test_main_says_when_the_server_fails_apart_from_a_mismatch(
 @pytest.mark.parametrize("kind", FAULTS)
 def test_main_says_a_broken_answer_is_the_server_failing(
     stub: Stub, tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str
-) -> None:  # delta 2, Exec SF-2: a timeout, a bad status line, a short body, a reset and a hang-up all exit 3
+) -> None:  # delta 2, Exec SF-2: a hang-up, a bad status line, a short body and a reset all exit 3
     url, _, answers, _ = stub
     answers.append((FAULT, kind.encode()))
-    argv = ["--endpoint", url, "--weights-sha256", WEIGHTS, "--run", str(_run_file(tmp_path, HEAD, SAMPLE))]
-    assert replay.main([*argv, "--timeout-s", "0.2"], clock=counting_clock()) == 3
+    assert _main(url, _run_file(tmp_path, HEAD, SAMPLE)) == 3
     assert "the server failed" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        OSError(errno.EHOSTUNREACH, "No route to host"),  # a tailnet drop mid-call (delta 3, D3-2)
+        TimeoutError("timed out"),  # --timeout-s spent, raised here, not waited for (delta 3, Exec on SF-2)
+        ConnectionResetError(errno.ECONNRESET, "reset"),  # held apart from the stub's reset (delta 3, NIT-B)
+        ssl.SSLError("bad record"),  # an https endpoint's fault
+    ],
+)
+def test_main_says_a_fault_under_the_connection_is_the_server_failing(
+    stub: Stub, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, error: OSError
+) -> None:  # raised beneath host.Connection, in urllib's opener, so the connection's own handling is what's tested
+    real = urllib.request.OpenerDirector.open
+
+    def fail_on_post(self: urllib.request.OpenerDirector, req: Any, *args: Any, **kwargs: Any) -> Any:
+        if isinstance(req, urllib.request.Request) and req.data is not None:
+            raise error
+        return real(self, req, *args, **kwargs)
+
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", fail_on_post)
+    assert _main(stub[0], _run_file(tmp_path, HEAD, SAMPLE)) == 3
+    assert f"the server failed: {type(error).__name__}" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("endpoint", ["foo", "ftp://127.0.0.1/", "http:///x", "http://127.0.0.1:notaport/"])

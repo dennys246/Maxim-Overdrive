@@ -239,6 +239,17 @@ def _clock_shape(path: Path, f: ast.FunctionDef) -> list[str]:
     return []
 
 
+def _imported_module(path: Path, node: ast.ImportFrom) -> str:
+    """The absolute name an import reads, a relative one resolved against the file's package under ``spikes/``
+    (``from .host import *`` in spikes/specgen1c/calls.py is specgen1c.host; delta 3, D3-4)."""
+    if not node.level:
+        return node.module or ""
+    parts = path.parent.parts
+    package = parts[1:] if parts[:1] == ("spikes",) else parts  # a spike's import root is spikes/
+    base = package[: len(package) - node.level + 1]
+    return ".".join([*base, *([node.module] if node.module else [])])
+
+
 def _clock_references(path: Path, tree: ast.Module, allowed: set[int]) -> list[str]:
     """Each reach of an exempt clock outside the sites ``SPIKE_HOST_CALLERS`` names: ``host.wall_clock``, an import
     of it or a star import of its module, or, in its own module, its bare name (``call`` calling it: review D-2).
@@ -253,7 +264,7 @@ def _clock_references(path: Path, tree: ast.Module, allowed: set[int]) -> list[s
         hit = (
             (isinstance(node, ast.Attribute) and node.attr in names)
             or (isinstance(node, ast.ImportFrom) and any(
-                a.name in names or (a.name == "*" and (node.module or "") in hosts) for a in node.names))
+                a.name in names or (a.name == "*" and _imported_module(path, node) in hosts) for a in node.names))
             or (isinstance(node, ast.Name) and node.id in own)
         )  # fmt: skip
         if hit and id(node) not in allowed:
@@ -597,6 +608,8 @@ def test_a_function_exemption_must_name_a_function_the_module_has():
         (Path("spikes/specgen1c/calls.py"), "def f():\n    return host.wall_clock()\n"),
         (Path("spikes/specgen1c/calls.py"), "from specgen1c.host import *\n"),
         (Path("spikes/specgen1c/calls.py"), "from specgen1c.runner import wall_clock\n"),  # a re-export
+        (Path("spikes/specgen1c/calls.py"), "from .host import *\n"),  # delta 3, D3-4
+        (Path("spikes/specgen1c/tests/test_x.py"), "from ..host import *\n"),
         (Path("spikes/specgen1c/replay.py"), "def main():\n    pass\ndef other():\n    return host.wall_clock\n"),
     ],
 )
@@ -619,6 +632,8 @@ def test_the_exempt_clock_only_reads_a_monotonic_clock(body):
 
 def test_a_star_import_of_another_module_is_not_a_reach_of_the_clock():
     assert findings(Path("spikes/specgen1c/calls.py"), "from specgen1c.records import *\n") == []
+    assert findings(Path("spikes/specgen1c/calls.py"), "from .records import *\n") == []
+    assert findings(Path("spikes/specgen1c/calls.py"), "from . import *\n") == []
 
 
 def test_the_named_caller_may_hand_the_clock_in():
