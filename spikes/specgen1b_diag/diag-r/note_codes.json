@@ -1,0 +1,28 @@
+{
+  "format": "specgen1b-diag-note-codes",
+  "version": 1,
+  "coder": "Claude (the session's model), from the owner's notes alone; post hoc, not checked by a second coder",
+  "codes": {
+    "missing_part": "a part the prompt names or the object needs is absent",
+    "wrong_object": "the whole reads as another object, or has a part it shouldn't",
+    "placement": "parts are detached, floating, buried, overlapping, gapped or mis-sized against each other",
+    "orientation_axis": "a part points the wrong way but an axis-aligned box could point the right way",
+    "shape_choice": "a box where a cylinder belongs, or the reverse",
+    "world_types": "needs a slope, taper, tilt or hollow the world's primitives can't express"
+  },
+  "items": {
+    "d01": ["missing_part"], "d02": ["orientation_axis"], "d04": ["missing_part"], "d06": ["wrong_object"],
+    "d07": ["wrong_object"], "d08": ["orientation_axis"], "d09": ["missing_part"], "d10": ["world_types"],
+    "d11": ["missing_part", "shape_choice"], "d12": ["placement"], "d13": ["missing_part"], "d14": ["wrong_object"],
+    "d15": ["wrong_object"], "d16": ["missing_part"], "d18": ["missing_part"], "d19": ["orientation_axis"],
+    "d20": ["shape_choice"], "d21": ["placement", "wrong_object"], "d22": ["world_types"], "d23": ["placement"],
+    "d25": ["placement"], "d26": ["wrong_object"], "d27": ["placement"], "d28": ["placement"],
+    "d29": ["missing_part"], "d31": ["placement"], "d32": ["placement", "missing_part"], "d35": ["missing_part"],
+    "d37": ["missing_part"], "d38": ["world_types"], "d39": ["missing_part"], "d40": ["missing_part", "wrong_object"],
+    "d41": ["placement"], "d42": ["missing_part", "placement"], "d44": ["wrong_object"], "d46": ["missing_part"],
+    "d47": ["missing_part"], "d48": ["placement", "wrong_object"], "d49": ["placement", "wrong_object"],
+    "d50": ["placement"], "d51": ["missing_part"], "d52": ["wrong_object", "missing_part"], "d54": ["missing_part"],
+    "d55": ["wrong_object"], "d56": ["wrong_object", "missing_part"], "d57": ["placement"], "d59": ["world_types"],
+    "d60": ["missing_part"]
+  }
+}
