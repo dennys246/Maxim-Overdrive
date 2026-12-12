@@ -480,6 +480,40 @@ See `docs/book_to_world.md`. Extraction, timeline and the perspective split, the
   (Phase 6) are needed with or without one.
 - **Exit:** a store page.
 
+## Phase 9: Hosted and public servers (later; O155)
+
+Players host worlds that others join, and strangers find them in a central listing server (owner, 2026-12-11). The
+authoritative host already fits: lockstep is out, since two machines' worlds part within ticks
+(`docs/known_gaps/replay-across-environments-checks-no-outcome-class.md`), so guests receive the host's frames.
+
+- **Before this phase:** step 7 starts the host as its own process and step 8 gives `NetClient` the host's address
+  (O155); Phase 4's guest gates pass for trusted guests (O14, O28, O30). Until then a second machine plays through an
+  ssh tunnel over a private network, and the bind stays the literal `127.0.0.1`
+  (`docs/known_gaps/a-second-machine-plays-with-the-host-token-over-a-tunnel.md`).
+- **Design first, reviewed before code** (Trust boundary, Bio-faithful integration, Wire integrity, Performance,
+  Concurrency and lanes). It states the contract for:
+  - the bind beyond loopback; what replaces the per-launch token for a guest on another machine (an invite, O55's
+    guest keys or accounts); who supplies the host's address, the launcher or the player, which is then untrusted
+    input with its own row in `boundaries.md` §5.3;
+  - `wss://` and certificates for servers players host, with step 7's deferred cap on connections before `hello`
+    (`docs/plans/checklists.md`) built first;
+  - the listing server: registration, heartbeat, what a listing may claim, and abuse;
+  - reachability: port forwarding, hole punching through the listing server, or a relay someone pays for;
+  - bandwidth: the alley's full frame at 0.1 m is about 1.4 MB, sent up to 2 Hz to each guest (`client_rendering.md`
+    §4.1, §4.2), so `delta` frames and compression (reserved in the frame header) are measured first, and whether
+    frames stay encoded once for every session or are cut to what each guest sees;
+  - time with strangers: pause and the dial are host-only today, and a vote is reserved (`boundaries.md` §5.3);
+  - NPC cost and safety: a guest's words spend the host's compute or spend cap and reach its NPCs' memories, so the
+    guest gates, budgets per speaker and the worker sandbox hold for strangers too;
+  - licensing: the world's content is all rights reserved (`ASSETS_LICENSE.md`), so a player's server loads the
+    player's own licensed copy or ships under a licence that allows it; who holds the copyright is still open;
+  - scale: one host runs one grid in one simulation lane, which already runs slower than real time at a tile
+    (`docs/known_gaps/physics-runs-slower-than-real-time-at-tile-scale.md`), so a server holds tens of players.
+- A host with real NPCs runs on macOS or Linux until the owner decides on Windows NPCs (`docs/plans/checklists.md`);
+  clients run on Windows too, once B40 item 4's shader compile has run there.
+- **Exit:** a player on another network finds a server in the listing, joins it over `wss://`, and plays a scene with
+  the host's NPCs live and every guest gate green.
+
 ## Before the repository goes public
 
 The repository was private until Maxim published its fix for OD-I5 (owner, 2026-11-21). It is public again since

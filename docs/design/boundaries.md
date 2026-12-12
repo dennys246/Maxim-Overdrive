@@ -328,13 +328,13 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
 | Token delivery | env var or a 0600 file | — | — | a host config reader; never echoed or logged. The host owns `os` and `secrets` | `phase1/protocol` |
 | `MAXIM_OVERDRIVE_*` env vars, the rig CLI flag | operator | — | — | a host config reader; the rig name from a closed set | `phase1/boundaries` |
 
-**The handshake** (copied from `realtime_lanes_coop.md` §5, TB-4 to TB-6):
+**The handshake** (moved from `realtime_lanes_coop.md` §5, TB-4 to TB-6):
 - **Two kinds of token, fresh each launch:** one host token and up to N guest tokens. The role is bound to the
   token, compared with `hmac.compare_digest`. One live session per token, and no promotion. Tokens reach the client
   by environment variable or a 0600 file, never argv, and never appear in a log or an error echo.
 - **The handshake:** `hello` comes first and only once, within a deadline, its protocol read first; anything else
-  ends it (`hello_first`), as client_rendering §4.3 ends a refused connection. There's a session cap. Client binary frames are refused. Any request carrying an `Origin` header is refused, including an
-  empty one or `null`. Plain HTTP to the port gets a 400. The server binds the literal `127.0.0.1`.
+  ends it (`hello_first`; client_rendering §4.3). There's a session cap. Client binary frames are refused. Any request carrying an `Origin` header is refused, including an
+  empty one or `null`. Plain HTTP to the port gets a 400. The host, its own process, binds the literal `127.0.0.1` (O155).
 
 **Actor ids and time authority** (copied from `realtime_lanes_coop.md` §4.2 and §5):
 - **Actor ids are integers from the simulation lane's allocator**, issued when a join is applied, never reused,
