@@ -1,0 +1,35 @@
+# Stage 1c's own reply formats (stage1c_brief.md §4, §9), versioned here until the frozen instrument holds them.
+# `parts_1` is the JSON Schema a parts-list call decodes under (llama.cpp compiles it into the call's grammar) and that
+# this side holds every reply to. Two of its values are copies whose owners are elsewhere, and the reader refuses this
+# file unless they match: a part's name pattern is pack 4's r1 part-name pattern (r1_h3, B3's form), and `function`
+# is stage 1b's instrument list. The parts cap is r1's own (16, the most plan parts an r1 object can hold), not §4's
+# 12: past 12 is `parts_budget`, a refusal with its own sentence, which a grammar bound at 12 would make unreachable.
+version: 1
+
+parts_1:
+  type: object
+  additionalProperties: false
+  required: [format, parts]
+  properties:
+    format: {const: parts-1}
+    parts:
+      type: array
+      minItems: 1
+      maxItems: 16
+      items:
+        type: object
+        additionalProperties: false
+        required: [name, source, count, function, "on"]
+        properties:
+          name: {type: string, pattern: "^[a-z0-9]{1,8}(_[a-z0-9]{1,7}){0,2}$"}
+          source: {enum: [named, implied]}
+          count: {type: integer, minimum: 1, maximum: 8}
+          function: {enum: [seat, back, leg, top, shelf, panel, door, handle, rail, post, base, frame, rung, drawer,
+            hook, other]}
+          "on":
+            anyOf:
+              - {type: array, minItems: 1, maxItems: 1, items: {const: floor}}
+              - type: array
+                minItems: 1
+                maxItems: 4
+                items: {type: string, pattern: "^[a-z0-9]{1,8}(_[a-z0-9]{1,7}){0,2}$"}
