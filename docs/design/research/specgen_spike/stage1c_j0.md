@@ -39,15 +39,15 @@ no live call.
 ## 3. The bar
 
 Agreement depends on the share of yes, so J0 measures Cohen's κ, not raw agreement, and on the population the judge
-will label: R's C1 candidates in the validation part. An unreadable reply counts as the label opposite the owner's.
+will label, in each lane: R's C1 candidates and C2's, in the validation part, each population on its own. An unreadable reply counts as the label opposite the owner's.
 
-**The owner's repeatability** is the reference. The owner re-labels 60 of R's C1 candidates in the validation part,
+**The owner's repeatability** is the reference. The owner re-labels 60 C1 candidates in the validation part, 30 from each lane's population,
 drawn in proportion to their earlier yes and not-yes labels, blind to those labels and to the judge's; their κ
-against the earlier labels is κ_owner. The diagnostic's 48 of 60 (0.80) is not used: every one of its items was
+against the earlier labels, per population, is κ_owner. The diagnostic's 48 of 60 (0.80) is not used: every one of its items was
 first labelled not-yes, so it measures only whether a not-yes stays not-yes.
 
-**J0 passes** if the one-sided 95% lower bound of κ_judge − κ_owner, by a bootstrap over both samples, is above
-−0.10, the owner's margin (O156 (5)). The report also gives agreement per class and per arm.
+**J0 passes** if, for each population, the one-sided 95% lower bound of κ_judge − κ_owner, by a bootstrap over
+both samples, is above −0.10, the owner's margin (O156 (5)). The report also gives agreement per class and per arm.
 
 ## 4. A judge's labels in the final test
 
@@ -55,10 +55,9 @@ If J0 passes, the judge labels the final test's bulk. The owner labels a seeded 
 instrument), blind to the judge's label, and on those items the owner's label is the one scored. An unreadable judge
 reply goes to the owner. The final test is labelled by the owner in full if, on that 20%, either:
 - κ_judge against the owner fails §3's rule with J0's κ_owner; or
-- the judge's yes rate minus the owner's differs between the test's lanes, with a two-sided 95% interval that
-  excludes zero. Judge error that differs by arm is what moves a paired Δ.
+- within a lane, the judge's yes rate minus the owner's has a two-sided 95% interval that excludes zero. A lane is
+  read against an absolute bar, so a judge that leans yes would make it look ready.
 
 ## 5. Owner decisions
 
-- J0's spend cap, set from the 50-item cost slice.
-- The 60 re-labels, about an hour of the owner's time, which this bar needs.
+- J0's spend cap, set from the 50-item cost slice. The 60 re-labels are accepted (O157 (3)).

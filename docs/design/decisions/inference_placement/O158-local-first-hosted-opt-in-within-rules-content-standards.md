@@ -6,6 +6,8 @@ title: The base game works on local models; a hosted caller stays the player's o
 date: '2026-12-11'
 who: owner
 owner_section: []
+amends: [O154]
+confirms: [O58]
 ---
 **The base game works on local models; a hosted caller stays the player's opt-in, kept efficient and within the
 provider's rules; content standards are to be designed (owner, 2026-12-11).** The owner answered O154's open

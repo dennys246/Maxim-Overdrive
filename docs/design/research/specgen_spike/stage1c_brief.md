@@ -1,26 +1,24 @@
 # Spec generator spike, stage 1c: think, list, look (brief, 2026-12-11; reviewed: `reviews/specgen_stage1c/`)
 
 Stage 1b ended with no local caller candidate: R's best arm, B3, made a good object on 0.34 of test prompts, with
-precision 0.58 against `P_q` = 0.8, and a hosted model (C2) reached 0.89 (`stage1b_results.md`). The owner chose a
-sequence of small tests with one question each, ending in decomposition (O154), and ruled on round 1 (O156). This
+precision 0.58 against `P_q` = 0.8, and a hosted model (C2) reached 0.89 (`stage1b_results.md`). The owner chose
+small steps with one question each, ending in decomposition (O154), as R&D then one final test (O157), and ruled
+on the review (O156). This
 brief holds stage 1c's contract; the judge's has its own (`stage1c_j0.md`). There is no `src/` change.
 
 ## 1. What stage 1b showed
 
-- **No local arm is good enough.** On R, plan-first (H1) and the step 5 retry loop (H2) each moved C1 by about
-  +0.07, with intervals reaching zero; stage 1b's rule adopted nothing on R. Corner-plus-size (H3) was adopted on S.
-- **The arms cleaned faults, not objects** (post hoc). On R, C1 candidates rose from 0.27 to 0.60; C0 stayed
-  between 0.41 and 0.46.
-- **Most remaining misses are semantic.** `spikes/specgen1b_diag/` covers 60 of R's partly and no items, with notes
-  on 48. Of those, 35 are semantic (a missing part such as a clock face, an object that reads as another, a wrong
-  axis or shape; an item may carry several), 14 are placement, falling from 6 under B0 to 1 under B3, and 4 need
-  world types.
+- **No local arm is good enough.** On R, H1 and H2 each moved C1 by about +0.07, intervals reaching zero; the rule
+  adopted nothing on R (H3 on S). The arms cleaned faults, not objects: C1 candidates rose from 0.27 to 0.60, C0
+  stayed at 0.41–0.46.
+- **Most remaining misses are semantic.** Of 48 noted weak R items (`spikes/specgen1b_diag/`), 35 are
+  semantic (a missing part, another object, a wrong axis or shape; an item may carry several), 14 placement (6
+  under B0, 1 under B3), 4 world types.
 - **The local models stop early.** No local attempt reached 4,096 tokens; B3's median reply is about 350 tokens
   (thinking off), C2's about 1,830 (thinking on).
 - **The world doesn't hold thin parts yet.** Cell-centre voxelization at 0.1 m leaves 36–78% of the primitives of a
-  cell's M1 passes without a cell (`spikes/specgen1b_diag/voxel_survival.json`). Stage 1c judges specs, as stage 1b
-  did, and never shows the model this (O156, D36 (3)). `subcell_solids.md` step S1 removes the cell-centre rule; it is
-  scheduled after 6.0b (roadmap, O156 (6)).
+  cell's M1 passes without a cell (`spikes/specgen1b_diag/voxel_survival.json`). Stage 1c judges specs and never shows
+  the model this (O156, D36 (3)). `subcell_solids.md` S1, scheduled after 6.0b (O156 (6)), removes the rule.
 
 ## 2. Questions
 
@@ -52,7 +50,7 @@ over stage 1b's rule 3 (O156 (2)).
   `agent_text` or anything an NPC reads. Stage 1c's one exception: part names the model wrote, held to r1's
   part-name pattern, appear in feedback and in the view, inside the generator's loop only. Step 2 strips them before
   `place`.
-- **Hosted output** never becomes examples, prompts or training data (O58, O97). Hosted models run only in the
+- **Hosted output** never becomes examples, prompts or training data (O58, O97). Hosted generators run only in the
   final test's hosted lane.
 
 ## 4. The parts list (T2)
@@ -110,33 +108,40 @@ that fails to read, or after 3 rounds. So the loop never lowers M1 or C1 candida
 
 - **Thinking text** is kept apart from the reply (`reasoning_content`). It is recorded in full, never parsed, never
   fed back, and never shown on a label page or to a judge.
-- **T1's dev slice checks first** that every thinking-on attempt has thinking (`reasoning_chars` > 0) and a reply
+- **T1's first batch checks first** that every thinking-on attempt has thinking (`reasoning_chars` > 0) and a reply
   that parses under the grammar. If the pinned build can't do both, T1 stops and reports.
-- **The cap** is set on the dev slice, before the test: the 99th percentile of thinking-on output, rounded up to
-  1,024. T1's record holds it.
-- **The context.** Each step's arms, and the final test's local lane, run under one engine configuration, versioned
-  (`engine-2` onward: its context and flags), sized to hold the longest prompt of their call kinds plus the cap. Stage 1b's
-  longest R prompt was 10,082 tokens, so a 12,288 cap already needs more than 16,384. First, the new harness reruns a stage 1b dev B3 run at stage 1b's configuration, and
-  its replies must be identical; a difference stops the build.
-- **Every call reports** tokens in and out, the finish, any context overflow, and wall time. Every verdict reports,
-  per arm, calls, tokens and wall time per C1 candidate. T1's thinking lengths go to OD-I12's row.
+- **The cap,** set on T1's first batches before T1 is judged, is the 99th percentile of thinking-on output,
+  rounded up to 1,024.
+- **The context.** Each step's arms, and the final local lane, run under one versioned engine configuration
+  (`engine-2` onward: context and flags) holding the longest prompt of their call kinds plus the cap (stage 1b's
+  longest R prompt: 10,082 tokens). First, the new harness reruns a stage 1b dev B3 run at stage 1b's
+  configuration; its replies must be identical, or the build stops.
+- **Every call reports** tokens in and out, the finish, any context overflow and wall time; each step and the final
+  test, per arm, calls, tokens and wall time per C1 candidate. T1's thinking lengths go to OD-I12's row.
 
 ## 7. R&D, the final test and labels
 
-**R&D steps.** Each step runs both pipelines on the same dev prompts, about 20 per batch, drawn by stage 1b's
-procedure (`instrument.yaml`; the slice drawn with seed `1000 + k`), with at most 10 batches per step. The owner
-labels the C1 candidates, blind to arm, and looks at the evolution panel. A mechanism is kept if its batch's yes
-rate isn't lower and its objects look better to the owner (O157). The step's record says so as a judgement, with
-the counts, never as a statistical result: about 20 prompts can't resolve effects near 0.10 (stage 1b's 178 couldn't).
+**R&D steps.** Each step runs both pipelines on the same dev prompts, about 20 per batch, drawn from the 150-prompt
+dev pool less the panel's prompts with seed `1000 + k`, k continuing from stage 1b's k04; at most 10 batches per
+step, and the owner may stop sooner. The owner labels the C1 candidates, blind to arm, and looks at the evolution
+panel. A mechanism is kept if its yes rate over the step's batches isn't lower and its objects look better to the
+owner (O157). The record calls it a judgement, with the
+counts: about 20 prompts can't resolve effects near 0.10.
 R&D runs on local models only, so it spends no hosted money.
 
 **The final test** (O157) decides readiness once, on the pipeline R&D ends with, in two lanes: R (local), and the
-same pipeline on a hosted model pinned before the test. Its prompts are a sealed set drawn by a separate session
-from object types no R&D batch used, in stage 1b's strata, so it measures generalisation. The set's hash is in the
-frozen instrument, and the pipeline freezes before the set is unsealed. Each lane is ready if it meets stage 1b's
-rule 1 (O106): precision's lower bound at least `P_q` = 0.8, and calls per C1 candidate (every call: list, geometry,
-rounds) at most `C_max` = 10. Each lane also reports latency, tokens and, for the hosted lane, dollars per C1
-candidate. The test's plan sizes it for rule 1 before any sample exists.
+same pack and loop on a hosted model pinned before the test. The hosted lane follows stage 1b's hosted path (O109,
+O110): the provider's decoding with no seed, thinking at the pinned effort, the schema checked on this side, and a
+schema break counted as a call; its pipeline digest names that path. The prompts are new, written by a separate
+session in stage 1b's strata and in `family` values absent from the dev pool, so no R&D batch can have seen their
+kind. The set's hash is in the frozen instrument, and the pipeline freezes before the set is unsealed.
+
+Each lane is read by stage 1b's rule 1 (O106), its two bounds at 97.5% each, O106's family-wise 95% over two lanes:
+precision's Clopper-Pearson lower bound at least `P_q` = 0.8, and calls per C1 candidate (every call: list,
+geometry, rounds) at most `C_max` = 10. Each lane reports latency and tokens, and the hosted lane dollars per C1
+candidate. The test is sized, before unsealing, for 80% power on the local lane at a true precision of 0.90, its
+prompt count from the local C1-candidate rate in the last R&D step. If the local lane isn't ready, R&D resumes, and a
+later final test needs a fresh set: a spent set never decides again.
 
 **Labels.** Labels are yes against not-yes, on C1 candidates, blind to arm and lane. A not-yes carries one main
 reason: missing part, another object, placement, proportions, world type or other. The owner labels R&D. In the
@@ -159,29 +164,29 @@ A model labels in place of the owner only as `stage1c_j0.md` allows (O154).
 
 ## 9. Files and determinism
 
-Stage 1c's run records are `specgen1c-run` v1. A sample's key is (step, pipeline, prompt-set hash, prompt, seed),
+Stage 1c's run records are `specgen1c-run` v1. A sample's key is (step or `final`, pipeline, prompt-set hash, prompt, seed),
 where pipeline is the digest of the pack, model, arm, decoding and engine configuration. Every call is recorded
 with its role (list, geometry, round k), attempt, seed and reply, and the scored object is named. Labels are
 `specgen1c-labels` v1 (rater: owner or judge; value: `yes` or `not_yes`; main reason) and the panel is
 `specgen1c-panel` v1. `parts-1`, `r1p`, `done-1` and `view-1` are versioned in the frozen instrument, with each
-round's message digest in its record. Each R&D step and the final test have a frozen instrument and run headers with provenance. Its scorer
+round's message digest in its record. Each step and the final test have a frozen instrument and provenance headers. A scorer
 runs twice under different `PYTHONHASHSEED`s and prints one digest, on the tree its runs recorded. Stage 1b's two
 open items (`serve.py`'s exemption from B47's scan; five default-tier tests of 9–34 s without `slow`) move to
 stage 1c's build, whose harness replaces `serve.py` (O157).
 
 A mechanism that ships sits on the generator's side of `imagination.parse` and `judge`, adds no check inside the
-gate, and reads the world's contact rule (`subcell_solids.md` §5.1, §8.4). A positive T2 is evidence for O57's
-Phase 6 question (should the designer emit part structure?).
+gate, and reads the world's contact rule (`subcell_solids.md` §5.1, §8.4). A kept T2 is evidence for O57's Phase 6
+question.
 
 ## 10. Owner decisions
 
 - **Ruled (O158):** the base game works on local models, refined until it does; a hosted caller stays the
-  player's opt-in (O58), with efficient calls and the provider's rules kept. The latency ceiling is set after the
-  final test.
+  player's opt-in (O58), with efficient calls and the provider's rules kept.
+- **Open:** the latency ceiling per object (O156 (4) left it to this answer; proposed: set after the final test).
 - **Ruled (O157):** stage 1b's two open items move to stage 1c's build (§9).
 - **To set before the final test:** the hosted lane's model and spend cap; J0's cap.
 
 ## 11. Out of scope
 
-New world types (rotation, curves, hollows); objects past the budget, or assemblies; fine-tuning (stage 2); thin
-parts in the world (`subcell_solids.md` S1); NPC use.
+New world types; objects past the budget, or assemblies; fine-tuning (stage 2); thin parts in the world (S1);
+NPCs.
