@@ -133,7 +133,9 @@ The owner asked first whether Maxim plans paths. **It doesn't, by design.**
 ### What this note leaves to its owners
 
 Animation (CC5, the body standard), creator scripting (CC6), asset import (CC8) and netcode (Phase 9) keep their
-owners. One tension is flagged for Phase 9 in §4 Q6. Localization and accessibility beyond "never colour alone" wait
+owners. Client-side prediction is already ruled out: `client_rendering.md` §3.1 (T9) allows interpolating drawn
+motion behind a 100 ms buffer and forbids the client moving bodies itself. Phase 9 revisits only the buffer's length
+over internet round trips, a latency number, not a new rule. Localization and accessibility beyond "never colour alone" wait
 for the first player-facing text. Cinematics are dropped unless the story asks for them.
 
 ## 4. Questions for the owner
@@ -145,5 +147,4 @@ for the first player-facing text. Cinematics are dropped unless the story asks f
 | Q3 | What a creator's "it works with NPCs" means | A deterministic world half in CI plus a statistical NPC half with a cost budget per run. Never a pass/fail on one agent run |
 | Q4 | Play presentation sounds, such as fire crackle from fire channels, before the sound field exists? | Yes, recorded as a named player-side divergence, removed or matched when the sound field lands. NPCs must not get a channel the player lacks, nor the other way round, without a record |
 | Q5 | Far tiles: all at full fidelity, dormant until a body or a field crosses the seam, or caught up on entry? | Decide in Phase 8's tile design, from EC4's measurements. Lean: full fidelity while compute allows, dormancy only where a closed-form quiescence test proves nothing changes (fire_solid's quiescence question is the same physics) |
-| Q6 | Client-side prediction in multiplayer, which conflicts with "the client computes nothing" | Phase 9's design decides. Lean: no prediction of world state; only interpolation of drawn motion, which feeds nothing back and is allowed today |
-| Q7 | Where an NPC's learned map of places lives | Maxim's (place coding is its open gap). File under Phase 3 when Phase 4 NPCs first need to reach an unseen place; until then, targets by percept (OD-C11) |
+| Q6 | Where an NPC's learned map of places lives | Maxim's (place coding is its open gap). File under Phase 3 when Phase 4 NPCs first need to reach an unseen place; until then, targets by percept (OD-C11) |
