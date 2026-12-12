@@ -37,7 +37,7 @@ REGION_NAME = Text(reserved=tuple(MAXIM_TARGET_ALIASES))
 
 # Topology's fields: never handed out writable, so they change only through its edits, which count its batches.
 _EDITED_ONLY = frozenset({"material", "original_material", "region_id"})
-_MAX_REGION_ID = 2**16 - 1  # region_id is u16 (sim_core.md §7); id 0 is unowned
+MAX_REGION_ID = 2**16 - 1  # region_id is u16 (sim_core.md §7); id 0 is unowned. judge refuses before Topology would
 
 
 # A region's authored extent in metres, (min corner, max corner). It is kept beside the region's cells because the
@@ -436,8 +436,8 @@ class MaterialGrid(GridGeometry, CellStore):
             message = f"region {shown(region)} already exists" + ("" if clash == region else f" (as {shown(clash)})")
             raise Refused(message, code=RefusalCode.NAME_TAKEN)
         rid = len(self._regions) + 1  # no region is ever removed, so the count is the highest id
-        if rid > _MAX_REGION_ID:
-            raise Refused(f"a world holds at most {_MAX_REGION_ID} regions", code=RefusalCode.OUT_OF_RANGE)
+        if rid > MAX_REGION_ID:
+            raise Refused(f"a world holds at most {MAX_REGION_ID} regions", code=RefusalCode.OUT_OF_RANGE)
         self._regions[region] = RegionEntry(rid, footprint, solid)
         return rid
 

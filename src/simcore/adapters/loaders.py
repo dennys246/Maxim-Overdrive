@@ -1,4 +1,5 @@
-"""File gates: the material table and action limits read from YAML, strictly, into the core's types.
+"""File gates: the material table, fire's chemistry and recipes, and the action and world limits, read from YAML,
+strictly, into the core's types.
 
 The core reads no files (boundaries §3); these loaders are the engine's edge to the file system. Each takes an
 explicit path: where a game keeps its data is the game's business (``maxim_overdrive.data``), never the engine's.
@@ -18,7 +19,9 @@ from typing import Any
 import yaml
 
 from simcore.core.checks import shown
-from simcore.core.limits import ACTION_LIMITS, ActionLimits
+from simcore.core.chemistry import CHEMISTRY, Chemistry
+from simcore.core.fuel_catalogue import RECIPE, Recipe
+from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 
@@ -28,11 +31,17 @@ from simcore.core.refusals import RefusalCode, Refused
 # The gate's API. Code outside the gates imports only these names from here, never a module this file imports
 # (pathlib, yaml): tests/test_input_allowlist.py holds every import from a gate to its __all__ (delta round 4, D4-S2).
 __all__ = [
+    "MAX_LOG_BYTES",
     "DataPath",
     "FilePath",
     "existing_directory",
     "load_action_limits",
+    "load_chemistry",
     "load_materials",
+    "load_recipes",
+    "load_world_limits",
+    "read_log_text",
+    "read_recipe_documents",
     "read_yaml",
     "read_yaml_text",
 ]
@@ -135,9 +144,9 @@ def existing_directory(base: str | Path, candidates: Sequence[str], what: str) -
 MAX_FILE_BYTES = 16 * 2**20  # a data file's budget, checked before it is read (boundaries §5.4); core.yaml is 2 kB
 
 
-def _text_of(path: FilePath) -> str:
+def _text_of(path: FilePath, budget: int) -> str:
     """The file's text as UTF-8 (never the machine's locale), or a Refused: a data file is a regular file (a FIFO or
-    /dev/zero reports 0 bytes and never ends) of at most ``MAX_FILE_BYTES``.
+    /dev/zero reports 0 bytes and never ends) of at most ``budget`` bytes, read when called so a test's patch holds.
 
     Opened once, non-blocking, and judged on the open descriptor, so a symlink swapped for a FIFO between a check and
     the open can't hang the read (delta review 2, N4). At most ``MAX_FILE_BYTES + 1`` bytes are read, so a file that
@@ -154,9 +163,9 @@ def _text_of(path: FilePath) -> str:
         os.close(fd)
         raise Refused(f"{path}: not a regular file", code=RefusalCode.BAD_SHAPE)
     with os.fdopen(fd, "rb") as handle:
-        data = handle.read(MAX_FILE_BYTES + 1)
-    if len(data) > MAX_FILE_BYTES:
-        raise Refused(f"{path}: larger than {MAX_FILE_BYTES} bytes, no data file is", code=RefusalCode.OVER_BUDGET)
+        data = handle.read(budget + 1)
+    if len(data) > budget:
+        raise Refused(f"{path}: larger than {budget} bytes, past its budget", code=RefusalCode.OVER_BUDGET)
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError:
@@ -168,7 +177,7 @@ def read_yaml(path: FilePath) -> object:
 
     Every data loader reads through here, so none of them can keep the last of two values for one key. The grammar
     is ``read_yaml_text``'s, applied to the file's text."""
-    return read_yaml_text(_text_of(path), str(path))
+    return read_yaml_text(_text_of(path, MAX_FILE_BYTES), str(path))
 
 
 def read_yaml_text(text: str, what: str) -> object:
@@ -207,3 +216,85 @@ def load_materials(path: FilePath) -> MaterialTable:
 def load_action_limits(path: FilePath) -> ActionLimits:
     """The action limits in the file at ``path``, at their format's version, or a ValueError saying why not."""
     return ActionLimits.from_document(ACTION_LIMITS.read(read_yaml(path), f"action limits {path}"))
+
+
+def load_chemistry(path: FilePath) -> Chemistry:
+    """Fire's chemistry in the file at ``path`` (fire_solid §5.1), at its format's version, or a ValueError saying
+    why not."""
+    return Chemistry.from_document(CHEMISTRY.read(read_yaml(path), f"chemistry {path}"))
+
+
+def load_world_limits(path: FilePath) -> WorldLimits:
+    """The world limits in the file at ``path`` (fire_solid §1.3), at their format's version, or a ValueError saying
+    why not."""
+    return WorldLimits.from_document(WORLD_LIMITS.read(read_yaml(path), f"world limits {path}"))
+
+
+MAX_RECIPES = 2**16  # one per u16 id, counted while the directory is listed (boundaries §5.4)
+_RECIPE_FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.yaml")  # a bare name with a stem; never ".yaml" alone
+
+
+def load_recipes(directory: FilePath) -> tuple[Recipe, ...]:
+    """Every recipe in ``directory``, one per ``.yaml`` file, in sorted file name order (fire_solid §5.1: ids come
+    from the files, never from the order a directory lists them), or a ValueError saying why not. Anything else in the
+    directory (a subdirectory, a dotfile, another suffix, a broken link) is refused, so no file is silently skipped, and
+    the whole set is held to one data file's budget, ``MAX_FILE_BYTES``, before any of it is read."""
+    entries = _recipe_files(_path(directory))
+    return tuple(Recipe.from_document(RECIPE.read(read_yaml(p), f"recipe {p}")) for p in entries)
+
+
+def read_recipe_documents(directory: FilePath) -> tuple[object, ...]:
+    """Every recipe file in ``directory`` as parsed (``read_yaml``), in sorted file name order, under
+    ``load_recipes``' directory rules: a world's recipe set (``WorldDocuments.recipes``), which the core reads by
+    ``RECIPE`` when it builds the world (``simcore.core.inputs.build``), so the set is read once, in one place."""
+    return tuple(read_yaml(p) for p in _recipe_files(_path(directory)))
+
+
+MAX_LOG_BYTES = 64 * 2**20  # an intent log's budget in v0 (sim_core §14), checked before it is read
+
+
+def read_log_text(path: FilePath) -> str:
+    """An intent log's text (sim_core.md §14) under ``MAX_LOG_BYTES``: the bytes only, for the host's log reader,
+    which holds every line to the format. Refused as a data file is, beyond its own budget."""
+    return _text_of(path, MAX_LOG_BYTES)
+
+
+def _recipe_files(directory: Path) -> list[Path]:
+    names = _listed(directory)
+    for name in names:
+        if not _RECIPE_FILE.fullmatch(name):
+            raise Refused(f"{directory}: {shown(name)} is not a recipe file", code=RefusalCode.BAD_NAME)
+    total = sum(_size(directory / name) for name in names)
+    if total > MAX_FILE_BYTES:
+        raise Refused(
+            f"{directory}: its recipes hold {total} bytes, past {MAX_FILE_BYTES}", code=RefusalCode.OVER_BUDGET
+        )
+    return [directory / name for name in names]
+
+
+def _listed(directory: Path) -> list[str]:
+    """The directory's entry names in code-point order (the same on every machine and locale), counted as they are
+    listed, or a coded refusal for a directory that can't be listed."""
+    names: list[str] = []
+    try:
+        with os.scandir(directory) as listing:
+            for entry in listing:
+                names.append(entry.name)
+                if len(names) > MAX_RECIPES:  # stop listing; refused below, outside the handlers
+                    break
+    except ValueError:  # an embedded NUL: no directory has that name
+        raise Refused(f"{shown(str(directory))}: not a directory name", code=RefusalCode.BAD_NAME) from None
+    except FileNotFoundError:
+        raise FileNotFoundError(f"{directory}: no such directory") from None
+    except OSError as exc:  # not a directory, unreadable: reported, with the directory, as the refusal
+        raise Refused(f"{directory}: can't be listed ({exc.strerror})", code=RefusalCode.BAD_SHAPE) from None
+    if len(names) > MAX_RECIPES:
+        raise Refused(f"{directory}: more than {MAX_RECIPES} entries", code=RefusalCode.OVER_BUDGET)
+    return sorted(names)
+
+
+def _size(path: Path) -> int:
+    try:
+        return os.stat(path).st_size
+    except OSError as exc:  # a broken link, a loop, unreadable: refused, with the file named
+        raise Refused(f"{path}: can't be read ({exc.strerror})", code=RefusalCode.BAD_SHAPE) from None

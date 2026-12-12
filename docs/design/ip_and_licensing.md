@@ -1,17 +1,14 @@
 # IP protection, content identity and a possible creator marketplace
 
-Status: **note, not a reviewed design.** It records a research pass from 2026-11-17 and the owner's agreement with its
-direction. Before code, it gets a design review like any other architecture change, with Bio-faithful integration,
-Trust boundary, Wire integrity and Determinism and replay as lenses.
+Status: **section 6 is a reviewed contract** (`reviews/content_identity/`, 2026-12-07). The rest records a research
+pass from 2026-11-17 and the owner's agreement with its direction; the IP gate is reviewed before its Phase 6 code.
 
 ## 1. Decisions in brief
 
-1. **An IP gate in front of `imagination.spec.place`** ships in the same phase as the LLM caller that feeds it
-   (Phase 6). It does not wait for a marketplace.
-2. **Content identity is proposed for protocol v0, intent log v0 and save v0.** Every placed object refers to a
-   content-addressed spec, with a provenance record and a licence reference beside it. That is cheap before those
-   formats freeze and a migration of every save after. It is a proposal for the real-time design's next delta
-   round, not settled scope (section 6).
+1. **An IP gate in front of stage 2 (`imagination.judge`)** ships with the LLM caller that feeds it (Phase 6),
+   not a marketplace.
+2. **Content identity enters before the log, protocol and save freeze** (section 6): cheap now, a migration of
+   every save later.
 3. **The marketplace is a business decision, not an infrastructure task.** No marketplace code is written until
    players exist and the owner decides to run one. `docs/design/ip_marketplace.md` lists what it would cost.
 4. **No DRM.** Creators are protected by where their content lives, by licences and by takedowns, not by encrypting
@@ -19,22 +16,19 @@ Trust boundary, Wire integrity and Determinism and replay as lenses.
 
 ## 2. Why the gate is ours to build
 
-- **The operator is liable for output.** In *Getty v. Stability* (UK High Court, 4 Nov 2025), Stability, not its
-  users, was held responsible for outputs carrying Getty's watermark. A game that turns LLM output into world
-  objects is the operator.
-- **Provider indemnities don't cover us.** Anthropic's commercial indemnity excludes modified outputs, outputs
-  combined with other content, and outputs from customer prompts, and trademark claims are largely outside these
-  programmes. A validated, placed spec is both modified and combined.
-- **Name blocking fails.** He et al., "Fantastic Copyrighted Beasts" (ICLR 2025), reproduce Mario from "videogame,
-  plumber" and bypass DALL·E 3's name block with descriptions.
-- **Similar is not safe by default.** Copyright protects expression, not ideas. An energy sword is an idea and stock
-  genre material; a specific hilt, colour code and name are expression. *DC Comics v. Towle* (9th Cir. 2015) held
-  that the Batmobile is a protected character. A renamed near-copy is the classic way to infringe.
+- **The operator is liable for output** (*Getty v. Stability*, UK High Court, 4 Nov 2025). A game that turns LLM
+  output into world objects is the operator.
+- **Provider indemnities don't cover us:** Anthropic's excludes modified and combined outputs, and a placed spec is
+  both.
+- **Name blocking fails:** He et al. (ICLR 2025) reproduce Mario from "videogame, plumber".
+- **Similar is not safe by default.** Copyright protects expression, not ideas: an energy sword is stock genre; a
+  specific hilt, colour code and name are expression (*DC Comics v. Towle*, 9th Cir. 2015). A renamed near-copy is
+  the classic infringement.
 
 ## 3. The gate
 
-It runs on the spec, before `place`, where all imagined content already passes. A rendered-output gate (logo and
-character detection) is added only when the game generates images.
+It runs on the spec, before `imagination.judge`, where all imagined content already passes. A rendered-output gate (logo
+and character detection) is added only when the game generates images.
 
 1. **A lexicon pass** over name and description, with normalised and fuzzy matching. Sources: Wikidata (CC0)
    fictional characters, franchises and objects with their aliases (P1080, P1441, P8345), plus a curated list of
@@ -66,7 +60,7 @@ What does protect creators:
 
 | Mechanism | What it protects | Cost |
 |---|---|---|
-| Content-addressed spec ids plus provenance | Attribution; proving who made what first; spotting re-uploads by hash and by similarity | Low, and it starts now (section 6) |
+| Content-addressed spec ids plus provenance | Attribution; who made what first within a world; spotting re-uploads by hash and by similarity | Low, and it starts now (section 6) |
 | **Signatures, not encryption** | A creator signs their spec; the store signs licence grants. The server refuses a licensed spec without a valid grant. A forged or stripped spec fails loudly. | Low to medium |
 | Licences plus takedown | The legal remedy, which is what actually deters commercial copying | The marketplace's operational cost (section 5) |
 | Store-hosted behaviour | If creators ever supply *code* (scripted behaviour), not just specs, it runs on a studio-run service and never reaches the player | High: a hosted service plus sandboxing untrusted code. Avoid unless it is the product. |
@@ -79,37 +73,41 @@ provider, not by us, which keeps us out of PCI scope.
 
 Moved to `docs/design/ip_marketplace.md` §3, unchanged.
 
-## 6. What changes now
+## 6. Content identity (the contract)
 
-These belong in protocol v0, intent log v0 and save v0 (`boundaries.md` §6.3 for the log header,
-`tile_and_client.md` §3.3 for the client messages, roadmap Phase 1), and are proposed for their design review rather
-than edited into them here.
+This section owns `SpecId`, the spec store and provenance. Links: the log, `boundaries.md` §6.2–§6.3; the
+messages, `client_rendering.md` §4.1; the spec format, `subcell_solids.md` §11.2; the tests, `checklists.md`,
+"Content identity".
 
-1. **Specs are content-addressed, by content alone.** A `SpecId` is a SHA-256 of the object's content under the log
-   header's one canonicalizer (`boundaries.md` §6.3: sorted keys, fixed number format, no `hash()`). The content is
-   every key the spec reader accepts except `name`, today `primitives` alone, with each primitive's own optional
-   `name` left out too, so two identical objects whose parts are named differently share an id. A key added later,
-   such as a description, joins the accepted set and the hashed content together, as one list; this depends on
-   item 3, since the accepted set is the reader's closed key set. The same object made twice has the same id, which
-   is what lets a re-upload be spotted by hash (section 4). `place` stores the spec in a spec store keyed by id, and
-   the region keeps a reference to its id. Today `imagination.spec.place` keeps only a name and a mask and drops the
-   spec.
-2. **Provenance and licence are a separate record per placement, not part of the id.**
-   - Provenance: origin (`authored`, `imagined`, later `licensed`), creator actor, tick, and parent spec ids (the
-     derivation chain). Two people who make the same object get one `SpecId` and two provenance records. Within
-     one world, "who made it first" is the earliest tick; ticks from different worlds don't compare, so proving
-     priority across players needs a timestamp signed at publish (an open question for the design review).
-   - Licence reference: one value today, `first-party/all-rights-reserved`. The reader refuses unknown values.
-3. **The spec reader refuses unknown keys** (`boundaries.md` §5.4): closed key sets at every level through
-   `checks.known_keys` (PR #2, the owner's choice of 2026-11-17), with `imagination.spec.SPEC_KEYS` as the accepted
-   set this item names.
-4. **Region identity crosses the wire,** as each region's spec id in `welcome` (`client_rendering.md` §4.1). The
-   intent log header digests the *initial* spec store, as it digests the scene, the material files, the action limits
-   and the imagination budgets (`boundaries.md` §6.3). Specs imagined mid-session arrive later as logged thought
-   results, so their content is in the records, not the header.
-5. **Material ids are not a creator namespace.** `data/materials/core.yaml` ids are permanent `uint8` values (at most
-   255). Third-party materials, if they come, get string ids mapped to per-world compact indices at load, recorded
-   in the save. Nothing changes now; the constraint is written down so nobody spends the `uint8` space on content.
+1. **`SpecId`, by content alone:** `v<N>:` plus a `sha256/c14n-1` digest of the spec in format version N, the current
+   one, an older spec migrated first; until spec v1 (6.0b, `fire_solid.md` §5.2), N is 0, the unversioned form. Its
+   content is every key the spec reader accepts, parts included, except the spec's and each part's `name`, with every
+   coordinate and radius quantized once in the spec's own frame (`subcell_solids.md` §2.1), then translated in integers
+   so the parts' joint lower corner is the origin. Placement never changes an id; a value within float noise of a half
+   micrometre can. A scene region is a one-part spec of its named primitive. Ids are computed, never stored by a world
+   file; comparing ids of two versions is refused.
+2. **Provenance and licence: a record per placement, not part of the id.** Origin (`authored`, `imagined`, later
+   `licensed`, which v0 refuses), creator (the acting body's `body_key`, fixed when step 5b creates the body and carried
+   on its `join` record; none for authored), tick (`apply_tick`, 0 at construction), parent spec ids (empty in v0),
+   licence (`first-party/all-rights-reserved`, the one value; a reader refuses others). Two placements of one object:
+   one `SpecId`, two records. Priority is the earlier by `boundaries.md` §6.2's ordering key, within one world (section
+   7). A loaded record is its save's claim, checked for form, not proven. Offline-generated props gain an origin before
+   the first ships (`generation_harness.md` U11).
+3. **The spec reader refuses unknown keys** (built: `imagination.SPEC_KEYS`). A change to the hashed keys at any level,
+   a shared primitive key from a scene format change included, is a spec format bump.
+4. **Region identity, the store and the log.** The world keeps each placed spec once, as a row in item 1's quantized,
+   nameless form, and each region a reference to its row with its own name, plus the provenance records. Each is set by
+   Topology in the batch that names the region and rolls back with it; damage and material edits never change it.
+   Declared writers: Topology, construction, the loader; checkpointed, saved, never perceivable. They join the tick
+   digest (`sim_core.md` §9 owns its members) under a new scheme name, so older logs are refused by name; a reader
+   checks counts and references before allocating. Within a log segment all of it follows from the scene and the records
+   (derived, `boundaries.md` §6.2); at a restore it is checkpoint state, and a differing one fails the segment's first
+   tick digest at the latest. Built by its own core step after 5b's code and before step 7, which sends the ids.
+5. **Material ids are not a creator namespace.** `core.yaml`'s ids are permanent `uint8` values; third-party materials
+   would get string ids mapped to per-world indices at load, recorded in the save.
+6. **Never a percept.** No SEM row, entity field, sensor, receipt, outcome or `Observation` carries a `SpecId` or
+   provenance (`sem_stimuli.md` §7.4). A region's name is perceived, and its creator chose it: that channel is text,
+   under `npcs_and_sem.md` O14's gates.
 
 ## 7. Open questions
 
@@ -122,6 +120,7 @@ than edited into them here.
   third-party licensing.
 - **Style licensing.** No game platform pays a source creator when their style seeds a generation; the live schemes
   are in music (LANDR, Suno with WMG, Udio with Kobalt). Novel, and it needs an attribution method first.
+- **Priority across worlds** needs a persistent creator identity and a timestamp signed at publish (Phase 8).
 - **Unverified facts from the research pass:** the Core platform's status, Minecraft's and Bethesda's official
   splits, the DSA small-enterprise exemption, the current 1099-K threshold, and the WIPO Global Brand Database's
   API. No merits ruling yet in *Disney v. Midjourney* or *NYT v. OpenAI*.

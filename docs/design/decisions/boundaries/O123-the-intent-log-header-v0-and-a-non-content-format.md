@@ -1,0 +1,10 @@
+---
+version: 1
+id: O123
+slug: the-intent-log-header-v0-and-a-non-content-format
+title: 'Two rulings for step 6c (owner, 2026-12-07): the intent log''s header v0 carries what exists today and reserves only the SEM slots, and the log is a Format that is not content.'
+date: '2026-12-07'
+who: owner
+owner_section: []
+---
+**Two rulings for step 6c (owner, 2026-12-07): the intent log's header v0 carries what exists today and reserves only the SEM slots, and the log is a Format that is not content.** (1) **Header v0, "as proposed".** It carries the scene's digest and format version, `SimConfig`, the law tuple (name, version, cadence; a reversed tuple is refused), the tick-digest scheme, the field registry's digest, each material data file by logical name, version and digest plus one digest over the recipe set, the action and world limits, the imagination budget, the intent vocabulary, protocol and engine versions, the log's root id and segment, and the environment block, whose mismatch downgrades a replay and never refuses it. It reserves `sem_stimuli.md` §5's slots as typed fields, null until the SEM 5a half fills them. Everything else in `boundaries.md` §6.3 (bodies, items, spawns, navigation, the run seed, `latency_policy`, the thought-pace table, `derivation_version`, dilation, the rerun manifest) arrives later by a version bump and a migration that reads an absent entry as none in this world. The rig is dropped: it feeds no physics (D20). The author added two entries the proposal didn't list, both marked as the author's: the grid spacing `dx_um`, which §6.3 omits and without which a replay at another spacing would pass the header, and the session's `first_tick`, which a segment opened at a restore needs. (2) **`schema.py` gains a `content` flag** (default true): the intent log records the simulation's ticks, so it is declared `content=False` and is exempt from the rule that content never counts in ticks; every data file, scene and rig stays held to it. The proposal and the build are in `docs/plans/next_steps/6c_intent_log.md` and `docs/design/reviews/intent_log/`.

@@ -3,3 +3,7 @@ docs/generated/* text eol=lf
 # The wire fixtures are compared byte for byte by both decoders' tests and scripts/wire_fixtures.py --check: no
 # line-ending or text conversion may touch them (review D4).
 client/tests/fixtures/wire/** -text
+# The format and replay goldens are read as a host reads them, byte for byte, and a log's reader refuses a CR: no
+# conversion may touch them, on checkout or on add, so a CRLF fixture committed on purpose stays one (step 6c review).
+tests/fixtures/formats/** -text
+tests/fixtures/replay/** -text

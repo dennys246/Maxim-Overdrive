@@ -14,7 +14,7 @@ law never narrows itself, and holds no token to narrow with.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator, Sequence
 
 from simcore.core import damage, heat, topology
 from simcore.core.exposure import Exposure, Source
@@ -62,24 +62,37 @@ def run_law(grid: MaterialGrid, law: Law, dt_s: float, inputs: LawInputs, *, sta
     """One law's one step, as itself, then its world edits applied by Topology as one batch, inside the window.
     Returns its changes and the cells Topology destroyed. Only the registered law object holds its token: anything
     else, a same-named impostor included, runs as no writer and writes nothing."""
+    changes = _step_law(grid, law, dt_s, inputs, state=state)
+    return changes, topology.apply(grid, changes.requests) if changes.requests else 0  # no requests, no batch
+
+
+def _step_law(grid: MaterialGrid, law: Law, dt_s: float, inputs: LawInputs, *, state: LawState) -> Changes:
+    """One law's one step, as itself, its world edits returned as requests, not applied."""
     token = _TOKENS[law.name] if _REGISTERED.get(law.name) is law else None
-    return _run_with(grid, law, token, dt_s, inputs, state=state)
+    return _step_with(grid, law, token, dt_s, inputs, state=state)
 
 
 def _run_as(grid: MaterialGrid, law: Law, dt_s: float, inputs: LawInputs) -> tuple[Changes, int]:
     """Run ``law`` holding the token its name registers: the tests' way to write a law's field the way a law does.
     The ownership scan holds this name to physics.py in ``src/``, so shipped code can't reach it."""
-    return _run_with(grid, law, _TOKENS.get(law.name), dt_s, inputs, state=STATELESS)
+    changes = _step_with(grid, law, _TOKENS.get(law.name), dt_s, inputs, state=STATELESS)
+    return changes, topology.apply(grid, changes.requests) if changes.requests else 0
 
 
-def _run_with(
+def _step_with(
     grid: MaterialGrid, law: Law, token: WriterToken | None, dt_s: float, inputs: LawInputs, *, state: LawState
-) -> tuple[Changes, int]:
+) -> Changes:
     if law.reads is None:  # only Topology reads anything; a law declares what it reads (PR 2 delta, D1)
         raise ValueError(f"{law.name} declares no reads; a law names the fields it reads")
     with grid.as_writer(token, reads=law.reads):
-        changes = law.step(grid, dt_s, inputs, state)
-    return changes, topology.apply(grid, changes.requests) if changes.requests else 0  # no requests, no batch
+        return law.step(grid, dt_s, inputs, state)
+
+
+def _one_batch(requests: Iterable[topology.Request], changes: Sequence[Changes]) -> Iterator[topology.Request]:
+    """A record's stage-2 requests, then each per-record law's, in that order: one batch, made as it is applied."""
+    yield from requests
+    for c in changes:
+        yield from c.requests
 
 
 class Physics:
@@ -112,20 +125,22 @@ class Physics:
                 self._states[law.name].warm(self._grid, sources)
         self.bound(self.group(Cadence.PER_SUBSTEP))
 
-    def resolve_loads(self, loads: Sequence[Load]) -> tuple[LoadEffect, ...]:
-        """Resolve one record's loads, inside the window: the per-record laws in tuple order, each one's world edits
-        applied by Topology as one batch. Returns each load's effect, in the order the loads came."""
-        effects: list[LoadEffect] = []
+    def resolve_loads(self, loads: Sequence[Load], requests: Iterable[topology.Request] = ()) -> tuple[LoadEffect, ...]:
+        """Resolve one record's loads, inside the window, and apply its batch (sim_core.md §5.1: one record's apply,
+        its stage 2 and its loads, is one batch): the per-record laws run in tuple order on the state the record found,
+        then Topology applies ``requests`` (its stage 2's) and every law's world edits after them, in that order, as
+        one batch. Returns each load's effect, in the order the loads came."""
         inputs = LawInputs(loads=tuple(loads))
-        for law in self.group(Cadence.PER_RECORD):
-            changes, destroyed = run_law(self._grid, law, 0.0, inputs, state=self._states[law.name])
-            predicted = sum(e.destroyed_cells for e in changes.effects)
-            if destroyed != predicted:  # the effects report what Topology did, so the two counts are one fact
-                raise RuntimeError(
-                    f"{law.name} reported {predicted} destroyed cells, but Topology destroyed {destroyed}"
-                )
-            effects.extend(changes.effects)
-        return tuple(effects)
+        changes = [
+            _step_law(self._grid, law, 0.0, inputs, state=self._states[law.name])
+            for law in self.group(Cadence.PER_RECORD)
+        ]
+        destroyed = topology.apply(self._grid, _one_batch(requests, changes))
+        effects = tuple(e for c in changes for e in c.effects)
+        predicted = sum(e.destroyed_cells for e in effects)
+        if destroyed != predicted:  # the effects report what Topology did, so the two counts are one fact
+            raise RuntimeError(f"the loads reported {predicted} destroyed cells, but Topology destroyed {destroyed}")
+        return effects
 
     def bound(self, group: Sequence[Law]) -> float:
         """The tightest stable step of ``group`` now, each law's bound cached on its ``bound_reads``' versions."""

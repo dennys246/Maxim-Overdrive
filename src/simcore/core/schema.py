@@ -57,6 +57,9 @@ def item_count(value: Sequence[object] | Mapping[object, object]) -> int:
         return 2**63
 
 
+_OOR = RefusalCode.OUT_OF_RANGE
+
+
 def _out_of_range(what: str, value: object, rule: str) -> Refused:
     return Refused(f"{what} must be {rule}, got {shown(value)}", code=RefusalCode.OUT_OF_RANGE)
 
@@ -83,8 +86,9 @@ class Real:
 
     @property
     def bad(self) -> Bad:
-        edges = [] if self.lo is None else [(self.lo if self.lo_open else self.lo - 1.0, RefusalCode.OUT_OF_RANGE)]
-        edges += [] if self.hi is None else [(self.hi + 1.0, RefusalCode.OUT_OF_RANGE)]
+        # the next float past each bound: hi + 1.0 is hi itself past 2**53 (a 1e40 bound), so it never left the range
+        edges = [] if self.lo is None else [(self.lo if self.lo_open else math.nextafter(self.lo, -math.inf), _OOR)]
+        edges += [] if self.hi is None else [(math.nextafter(self.hi, math.inf), _OOR)]
         return (*_NOT_NUMBERS, *edges)
 
 
@@ -315,7 +319,9 @@ class Converter(Protocol):
 @dataclass(frozen=True)
 class Field:
     """One field of a format. An optional field takes ``default`` when absent; a ``nullable`` one may be null.
-    ``lookup`` is for per-id tables: the value an id with no entry gets in the generated lookup array."""
+    ``lookup`` is for per-id tables: the value an id with no entry gets in the generated lookup array. ``units`` is
+    what a number is in. ``provenance``, on a required field, is the schema of the record that must say where its
+    value came from: the format that cites values owns that record (``chemistry.PROVENANCE``), not this module."""
 
     name: str
     convert: Converter
@@ -323,6 +329,8 @@ class Field:
     default: object = None
     nullable: bool = False
     lookup: float | None = None
+    units: str | None = None
+    provenance: Schema | None = None
 
     def read(self, value: object, what: str) -> object:
         if value is None and self.nullable:
@@ -343,6 +351,8 @@ class Schema:
         if len(set(names)) != len(names):  # a schema contradicting itself is a programming error, not bad input
             raise TypeError(f"a schema names a field twice: {sorted(names)}")
         object.__setattr__(self, "reserved", MappingProxyType(dict(self.reserved)))
+        if cited := [f for f in self.fields if f.provenance is not None]:
+            object.__setattr__(self, "fields", _with_provenance(self.fields, cited))
 
     @property
     def by_name(self) -> Mapping[str, Field]:
@@ -363,6 +373,24 @@ class Schema:
     def check(self, values: Mapping[str, object], what: str) -> Mapping[str, object]:
         """The fields of a hand-built value converted by the same rules as ``read``, for a validating constructor."""
         return MappingProxyType({f.name: f.read(values[f.name], what) for f in self.fields})
+
+
+class _Cited(Nested):
+    """The ``provenance`` field a schema makes for its cited fields: a ``Nested`` marked as made, so a schema rebuilt
+    from another's fields (reordered, narrowed, flattened from two sections) drops it and makes it anew."""
+
+
+def _with_provenance(fields: tuple[Field, ...], cited: list[Field]) -> tuple[Field, ...]:
+    """``fields``, less any ``provenance`` field a schema made, plus one made from ``cited``: idempotent under any
+    rebuild (Architecture S1, delta D-S1)."""
+    authored = tuple(f for f in fields if not isinstance(f.convert, _Cited))
+    records = {id(f.provenance) for f in cited}
+    if len(records) != 1 or any(not f.required for f in cited):
+        raise TypeError(f"cited fields must be required and share one record: {[f.name for f in cited]}")
+    if any(f.name == "provenance" for f in authored):
+        raise TypeError("provenance is the schema's own field when it cites a value")
+    entries = tuple(Field(f.name, Nested(f.provenance)) for f in cited if f.provenance is not None)
+    return (*authored, Field("provenance", _Cited(Schema(entries))))
 
 
 Migration = Callable[[Mapping[str, object]], Mapping[str, object]]
@@ -410,6 +438,9 @@ class Format:
     ``migrations`` is the registry the checklist names, keyed by format (this object) and version: entry ``v`` turns
     a version-``v`` document into a version ``v + 1`` one. A repo-only format never migrates: its files are all in
     this repository, so a change bumps the version, updates them, and refuses the old version with a test.
+
+    ``content`` is false only for a format that records the simulation rather than authoring it (the intent log, which
+    carries the integer ticks its records applied at, O123): the tick rule is content's, so only content is held to it.
     """
 
     name: str
@@ -418,9 +449,10 @@ class Format:
     held_by_others: bool = False
     refused: Mapping[int, str] = field(default_factory=lambda: MappingProxyType({}))
     migrations: Mapping[int, Migration] = field(default_factory=lambda: MappingProxyType({}))
+    content: bool = True
 
     def __post_init__(self) -> None:
-        if ticks := _tick_fields(self.schema):
+        if self.content and (ticks := _tick_fields(self.schema)):
             raise TypeError(f"content stores time in seconds, never ticks: {ticks} (tile §3.2)")
         if self.migrations and not self.held_by_others:
             raise TypeError(f"{self.name} is repo-only: bump its version and refuse the old one, never migrate")

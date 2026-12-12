@@ -377,11 +377,10 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
    against the world at apply. NPC and player intents share the validators and the log.
 2. **Authority per record kind,** from an actor role the host stamps:
 
-<!-- contract: record.kinds: intent imagine speak control thought_cancelled thought_failed join leave agent_ready agent_failed floor_event reply_landed | not: tile_and_client.md latency_policy inference_placement.md set_material npcs_and_sem.md -->
+<!-- contract: record.kinds: intent speak control thought_cancelled thought_failed join leave agent_ready agent_failed floor_event reply_landed | not: tile_and_client.md latency_policy inference_placement.md set_material npcs_and_sem.md -->
 | Kind | Who may emit it |
 |---|---|
-| `intent` (the kinds of `tile_and_client.md` §3.2) | any actor |
-| `imagine` | any actor, within its budget |
+| `intent` (the kinds of `tile_and_client.md` §3.2, and since step 6b the imagine intent, whose payload is a typed spec) | any actor; an imagined object within the actor's budget |
 | `speak` | any actor: an NPC only through a thought, a player only through a protocol message (foundations TB2-S1) |
 | `control` (dial, pause, presets, `latency_policy`, the thought-pace table) | host sessions only, through `TimeAuthority`. **NPCs can never emit it, and dilation is never a lever a guest can request** (foundations TB2-S7, DR-S11) |
 | `thought_cancelled` | the host, from world events in `cancel_on` only, rate-limited per source; a guest can't cancel thoughts by talking repeatedly (foundations TB2-S7) |
@@ -406,30 +405,28 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   from the host's thought gate. A guest sending `"actor": 0` changes nothing.
 - **The intent id receipts carry is `(actor_id, seq)`** (foundations Wire S4); the thought request id is a separate
   id space for thoughts.
-- The "fairness" argument is a game-design goal and no longer part of the trust rationale (TB-N4). Asymmetries are
-  explicit in the table above.
 
 ### 6.2 The log record (D-B3, D-S7, D-S8, D-S9)
 
-- **The log holds every input** to the `Simulation`, not only actor intents: every kind in §6.1, including refused
+- **The log holds every input** to the `Simulation`: every kind in §6.1, including refused
   intents (a refusal at apply depends on world state), controls (a `latency_policy` change included) and host
   commands. `advance` takes ticks, never wall-derived seconds.
-<!-- contract: intent_record.fields: schema_version kind actor_id seq observed_tick issued_tick apply_tick apply_us params target invocation | not: invocation_id PhysicalEventId -->
+<!-- contract: intent_record.fields: schema_version kind actor_id seq observed_tick issued_tick apply_tick apply_us params target invocation | not: invocation_id PhysicalEventId not_a_pid tick_us -->
 - **An intent record** is frozen and versioned, with golden fixtures for its format:
   - `schema_version`, `kind`, `actor_id`, `seq` (per actor);
-  - `observed_tick`, `issued_tick`, `apply_tick`, and **`apply_us`** (int64, the integer world-microsecond offset
-    within the tick; foundations Arch S7, DR-S2, Wire S4). Never a float;
-  - `params`: the **typed canonical** form after stage 1, so later gate tightening doesn't change old replays; the
-    raw payload is an optional audit field only;
+  - `observed_tick`, `issued_tick`, `apply_tick`, and **`apply_us`** (the integer world-microsecond offset within
+    the tick, below `tick_us`; foundations Arch S7, DR-S2, Wire S4). Never a float;
+  - `params`: the **typed canonical** form after stage 1, so later gate tightening doesn't change old replays; a
+    raw-payload audit field is optional, and absent from v0;
   - `target`: a **stable id** (a region name or persisted entity id), resolved at the door. Nothing identity-based
     crosses into the log;
   - `invocation`: optional and opaque, an agent's Maxim invocation pid (null for players). The host copies it and
     never mints or computes one. It is null, never a stand-in (no uuid, no executor `invocation_id`), until Maxim's
-    G17 stage builds `PhysicalEventId`; until then any non-null value is refused with a typed code, and once the type
+    G17 stage builds `PhysicalEventId`; until then any non-null value is refused (`not_a_pid`), and once the type
     exists any non-null value that isn't a pid.
 - **The record's `seq`** is the client message's (`tile_and_client.md` §3.3).
-- **Derived, never input:** receipts, refusal reasons, destroyed volume, `ModulatorResult`s. Replay recomputes them
-  and checks them against a per-tick digest.
+- **Derived, never input:** receipts, refusal reasons, destroyed volume, `ModulatorResult`s, spec ids, provenance
+  (within a segment, `ip_and_licensing.md` §6). Replay recomputes and digest-checks them.
 - **What is logged, kind by kind (foundations TB2-S2, DR-S8):**
   - **an NPC's thought is never a log input:** prompts, raw LLM text and tool-call text stay out; what a thought
     contributes is the intents and speech it produced, and those are logged;
@@ -473,19 +470,20 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   versions, rows by sorted name with unit, site set and version, each law's version, the lanes, id maps, truth
   constants (K tolerance and its Ω error, the event byte budget, the largest cognition divisor, the maximum emitter
   count, refresh and clustering parameters, cutoff floors). Bodies and bindings ride `join` records.
-- **The rig** (while it still feeds anything until the truth constants absorb it), the **engine SHA** and the
-  `derivation_version` (world_model F15) (foundations Wire S8).
+- **Header v0 (O123):** `simcore/host/intent_log.py`'s `HEADER`; its world part, grid spacing included, is refused
+  on mismatch, and the SEM slots are reported; the rig is dropped, the engine SHA is environment, `derivation_version`
+  waits for F15.
 - **One digest form:** SHA-256 over a canonical serialisation of the loaded, typed value (sorted keys, fixed number
   format), so a YAML comment change doesn't refuse a replay. It is stored versioned, as `sha256/c14n-1:<hex>`, so a
   change of hash or serialisation is a new prefix a reader refuses by name. One canonicalizer, in
   `simcore/core/digest.py` (as built).
 - **Dilation by cause** is log metadata the `Simulation` never reads (foundations Wire S7); it reaches the client
   through a host status message (`npcs_and_sem.md` §5.4).
-- The environment: Python, numpy, scipy and BLAS versions, `platform.machine()`, numpy's CPU dispatch features, the
-  BLAS thread count, the worker's `PYTHONHASHSEED` (pinned per run, `npcs_and_sem.md` §6.6), and a dirty flag
-  (world_model F16, DLP S-7).
+- The environment: Python, numpy, scipy and BLAS versions, `platform.machine()`, the OS with its libc or macOS
+  release, numpy's CPU dispatch features, the BLAS thread count, the worker's `PYTHONHASHSEED` (pinned per run,
+  `npcs_and_sem.md` §6.6), and a dirty flag (world_model F16, DLP S-7).
 - **A content mismatch is refused, loudly.** An environment mismatch downgrades the replay to an outcome-class check,
-  and says so, like the rig rule.
+  and says so.
 - **Goldens are regenerated only** on a recorded content or environment change, in a commit that says which; never to
   make a red test green.
 - **A rerun manifest beside the header (foundations DR-S7, Wire S8),** with the same refuse-on-mismatch rule
@@ -511,7 +509,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 | `Simulation.from_scene`, the save's construction half | cells, regions, through `Topology` | construction (opens the window before the clock starts) |
 | the applier: strike | a damage `Load` (`sim_core.md` §5.1) | intent application |
 | the applier: ignite, douse | `sources` | intent application |
-| the applier: `imagine` (today's `place`) | topology requests | intent application |
+| the applier: `imagine` (stage 2, `imagination.judge`) | topology requests, in its record's batch | intent application |
 | `Topology` | cells, regions: every world edit, per batch | world edit (`sim_core.md` §5.1) |
 | the laws in `Simulation.step` | their declared fields | physics |
 
@@ -662,7 +660,8 @@ Fields and tests laid now (detail and test designs in `npcs_and_sem.md` §2–§
 
 ### 8.2 Content and licence (B-5; S9, X S-9, TB-S8)
 
-Code: Apache-2.0 (`LICENSE`). Story, characters, lore, art and audio: all rights reserved (`ASSETS_LICENSE.md`).
+Code: Apache-2.0 (`LICENSE`). Story, characters, lore, art and audio: all rights reserved (`ASSETS_LICENSE.md`),
+except `content/poc/` (CC BY 4.0; O151).
 
 | `data/` file | Owner | Licence |
 |---|---|---|
@@ -674,12 +673,12 @@ Code: Apache-2.0 (`LICENSE`). Story, characters, lore, art and audio: all rights
 | the SEM vocabulary and default affordance descriptions | engine | Apache-2.0 |
 
 - **No default path into data from the core** (§3). Engine tests use Apache fixture tables under `tests/fixtures/`.
-- **The wheel:** the engine distribution excludes `content/`. Game content ships in a second distribution with its
-  own licence when it exists. A check lists each wheel's files against B8's manifest.
+- **The wheel:** the engine distribution excludes `content/`. Game content ships in a second distribution, as
+  licensed above. A check lists each wheel's files against B8's manifest.
 - **The material split** gives the engine file and the content file disjoint, closed key sets, and the merge refuses
   an override, so content (later, mods) can never set a physical property.
 - **The shipped values stay under the resolution gate (foundations Arch S12).** Calibrations decide outcome classes
-  (breach, ignition, burn-out), so moving them to content must not take them out of the cross-tier and closed-form
+  (breach, ignition, burn-out), so moving them to content must keep them in the cross-tier and closed-form
   tests. The game's gate runs `engine.verify`'s cross-tier suite over its own content tables, as a required check born
   with the content file in material table v1. A retune that puts a value inside a band where profiles disagree goes
   red in the game's gate, not in the lab.

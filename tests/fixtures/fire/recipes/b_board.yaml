@@ -1,0 +1,18 @@
+# Synthetic recipe for the 6.0a tests (../README.md): a slab of two components with a loading and a variant.
+version: 0
+name: board_like
+id: 2
+representation: object
+components: {cellulose_like: 0.8, char_like: 0.2}
+void_fraction: 0.5
+bulk_density_kg_m3: 775.8620689655172
+loadings: {wax_like: 50.0}
+kinds:
+  slab: {length_m: [0.1, 2.0], width_m: [0.05, 0.5], thickness_m: [0.005, 0.05]}
+segment_class: {kind: strip, length_m: 0.02}
+node_rule: {kind: fds_stretch, stretch: 1.2, max_nodes_per_part: 12}
+variants:
+  wax_loading: {loading: wax_like, min_kg_m3: 0.0, max_kg_m3: 200.0, default_kg_m3: 50.0}
+provenance:
+  void_fraction: {tag: engineering, source: "synthetic test fixture"}
+  bulk_density_kg_m3: {tag: derived, source: "(1 - void_fraction) / sum(fraction / density)"}

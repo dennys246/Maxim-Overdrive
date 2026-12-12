@@ -13,11 +13,10 @@ from collections.abc import Mapping
 import numpy as np
 import pytest
 
-from simcore.core import fields
+from simcore.core import fields, imagination, topology
 from simcore.core.exposure import SourceExposure
 from simcore.core.fields import CONSTRUCTION, LOADER, FieldSpec
 from simcore.core.grid import MaterialGrid, RegionEntry
-from simcore.core.imagination import Budget, place
 from simcore.core.intents import Ignite, Strike
 from simcore.core.refusals import RefusalCode
 from simcore.core.simulation import T3, Simulation
@@ -33,7 +32,7 @@ from simcore.core.tick_digest import (
 )
 from simcore.core.world import HeatSource, World
 from simcore.protocol.encoding import snapshot
-from tests._sim import record, world_of
+from tests._sim import imagine, record, world_of
 from tests.test_determinism import FIRE_W, LIMITS, MATERIALS, SCENE
 
 IGNITE = Ignite(power_w=FIRE_W, radius_m=0.3)
@@ -191,18 +190,37 @@ def test_a_frame_holds_the_registrys_cell_fields_in_order():
 # -- the regions member (§9 member 4) ----------------------------------------------------------------------------------
 
 
-def test_a_region_named_between_ticks_moves_the_regions_member_at_the_next_tick():
-    # Round 1 E2: member 4's key had no test that failed when it broke. `place` names a region between ticks (its
-    # window until 6b). Delta DD1: until a tick ends, the live digest doesn't reflect it, so a checkpoint is refused
-    # (a restore would count other work than the live run); after the next tick, member 4 has moved and one restores.
+BOX = {"name": "box", "primitives": [{"min_m": [0, 0, 0], "max_m": [0.4, 0.4, 0.4], "material": "wood"}]}
+
+
+def test_a_region_an_imagine_record_names_moves_the_regions_member_in_its_tick():
+    # Round 1 E2: member 4's key had no test that failed when it broke. An imagine record names a region inside its
+    # tick's window, so that tick's digest has member 4 moved, and a checkpoint after it restores to the same work.
     sim = _sim()
     sim.step(())
     before = _members(sim)["regions"]
-    crate = {"name": "box", "primitives": [{"min_m": [0, 0, 0], "max_m": [0.4, 0.4, 0.4], "material": "wood"}]}
-    place(world_of(sim).grid, crate, (2.4, 2.4, 0.0), Budget(max_extent_m=1.0, max_mass_kg=1000.0))
+    assert imagine(sim, BOX, (2.4, 2.4, 0.0)).success
+    assert _members(sim)["regions"] != before
+    restored = Simulation.restore(sim.checkpoint())
+    assert [r.work for r in (sim.step(()), sim.step(()))] == [r.work for r in (restored.step(()), restored.step(()))]
+
+
+def test_a_write_between_ticks_refuses_a_checkpoint_until_the_next_tick():
+    # Delta DD1: until a tick ends, the live digest doesn't reflect a write made between ticks, so a checkpoint is
+    # refused (a restore would count other work than the live run). Nothing shipped writes between ticks since every
+    # input is a record (6b); a test still can, through Topology in a window of its own.
+    sim = _sim()
+    sim.step(())
+    before = _members(sim)["regions"]
+    grid = world_of(sim).grid
+    judged = imagination.judge(
+        grid, imagination.parse(BOX, (2.4, 2.4, 0.0), imagination.DEFAULT_BUDGET), imagination.DEFAULT_BUDGET
+    )
+    with grid.writing(writer=None):
+        topology.apply(grid, imagination.requests(grid, judged))
     with pytest.raises(ValueError, match="after the next tick"):
         sim.checkpoint()
-    sim.step(())  # the live run's member 4 follows: its key is the topology version, which place moved
+    sim.step(())  # the live run's member 4 follows: its key is the topology version, which the write moved
     checkpoint = sim.checkpoint()
     assert {m.name: m for m in checkpoint.members}["regions"] != before
     restored = Simulation.restore(checkpoint)

@@ -22,6 +22,7 @@ from simcore.core.config import SimConfig
 from simcore.core.exposure import Share, Source, SourceExposure
 from simcore.core.frames import Frame
 from simcore.core.grid import MaterialGrid, RegionEntry
+from simcore.core.inputs import Identity
 from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
 from simcore.core.tick_digest import Member
@@ -48,6 +49,9 @@ class Checkpoint:
     closed: tuple[Share, ...]  # source_exposure's closed segments, by key and then tick
     frame: Frame  # the frame the run last published: immutable, republished as the restored run's first
     members: tuple[Member, ...]  # the state members' digests (§9), in member order, taken from this state
+    # What the run's world was built from (`inputs.Identity`), or None for a world built without its documents: a
+    # restored world inherits it, so a later segment's header names its run's documents (O152; step 6c delta, D1).
+    named: Identity | None = None
 
     def check(self) -> None:
         """Refuse a checkpoint whose parts disagree with each other where the member digests can't see it (the
@@ -91,9 +95,10 @@ def take(
     config: SimConfig,
     frame: Frame,
     members: tuple[Member, ...],
+    named: Identity | None,
 ) -> Checkpoint:
     """The checkpoint of ``world`` and ``exposure`` at rest before ``tick``, with ``frame``, the last one published,
-    and ``members``, the state members' digests of exactly this state (§9)."""
+    ``members``, the state members' digests of exactly this state (§9), and ``named``, what its run was built from."""
     grid = world.grid
     if grid.is_writing:
         raise ValueError("a checkpoint is taken at rest, never while the write window is open")
@@ -114,4 +119,5 @@ def take(
         closed=exposure.closed,
         frame=frame,
         members=members,
+        named=named,
     )

@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "recorded_at": "2109aa1",
+ "calls": 26041,
+ "verdicts_sha256": "b07b8d735b69353980170d7dad7aa3c9f30ea838ed08bd66dd1cebfcc68860f8",
+ "counts": {
+  "accepted": 10439,
+  "bad_shape": 11,
+  "not_solid": 3,
+  "out_of_range": 4868,
+  "over_budget": 7933,
+  "too_small": 2650,
+  "unknown_field": 128,
+  "unknown_material": 9
+ }
+}

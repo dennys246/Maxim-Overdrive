@@ -20,7 +20,7 @@ import pytest
 from maxim_overdrive import data
 from simcore.core.applier import Applier, Outcome
 from simcore.core.checks import finite_real, finite_vector, known_keys, shown, whole_number
-from simcore.core.imagination import Budget, SpecRejected, place
+from simcore.core.imagination import Budget, SpecRejected, validate
 from simcore.core.intents import Action, Extinguish, Ignite, Strike
 from simcore.core.law import LoadEffect
 from simcore.core.materials import MaterialTable
@@ -103,14 +103,13 @@ def test_too_many_primitives_are_refused_before_any_is_built_or_voxelized():
     prim: dict[str, Any] = {"min_m": [0, 0, 0], "max_m": [0.01, 0.01, 0.01], "material": "wood"}
     spec = {"name": "dust", "primitives": [prim] * 1000}  # 1,000 one-centimetre boxes: once ~5 GB at max
     with pytest.raises(SpecRejected, match="too many primitives: 1000, the limit is 32"):
-        place(g, spec, (1.0, 1.0, 0.0))
-    assert "dust" not in g.regions
-    assert place(g, {**spec, "primitives": [{**prim, "max_m": [0.2, 0.2, 0.2]}] * 32}, (1.0, 1.0, 0.0)) > 0
+        validate(g, spec, (1.0, 1.0, 0.0))
+    assert validate(g, {**spec, "primitives": [{**prim, "max_m": [0.2, 0.2, 0.2]}] * 32}, (1.0, 1.0, 0.0)) > 0
 
 
 def test_a_name_past_its_budget_is_refused_and_never_echoed_whole():
     with pytest.raises(SpecRejected, match="name is at most 64 characters") as exc:
-        place(_grid(), {"name": "x" * 10_000, "primitives": []}, (1.0, 1.0, 0.0))
+        validate(_grid(), {"name": "x" * 10_000, "primitives": []}, (1.0, 1.0, 0.0))
     assert len(str(exc.value)) < 200
 
 
@@ -284,7 +283,7 @@ def test_extent_mass_and_ownership_are_refused_before_any_mask_is_built(monkeypa
     origin = box.pop("at", (1.0, 1.0, 0.0))
     _no_masks(monkeypatch)
     with pytest.raises(SpecRejected, match=reason):
-        place(g, {"name": "x", "primitives": [box] * 32}, origin)
+        validate(g, {"name": "x", "primitives": [box] * 32}, origin)
 
 
 def test_the_applier_echoes_a_hostile_region_bounded():
@@ -335,7 +334,7 @@ def test_size_and_mass_refusals_read_as_plain_numbers():
         {"min_m": [999.5, 0, 0], "max_m": [999.9, 0.4, 0.4], "material": "wood"},
     ]  # 1,999.8 m apart: ".3g" read it as "2e+03" (delta review, Trust D-N2)
     with pytest.raises(SpecRejected, match=r"too large: 1999\.80 m across"):
-        place(_grid(), {"name": "x", "primitives": ends}, (0.0, 0.0, 0.0))
+        validate(_grid(), {"name": "x", "primitives": ends}, (0.0, 0.0, 0.0))
 
 
 def test_a_material_built_in_code_keeps_the_files_name_rule():

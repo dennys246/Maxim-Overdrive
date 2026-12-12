@@ -20,7 +20,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Linux is pinned (O153): the replay golden is recorded in this image, and a runner upgrade is its own branch
+        # with a re-recorded golden. Renaming the image renames the required checks (scripts/check_ruleset.py).
+        os: [ubuntu-26.04, macos-latest]
         python-version: ["3.12", "3.14"]
     runs-on: ${{ matrix.os }}
     steps:

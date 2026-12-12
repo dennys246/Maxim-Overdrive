@@ -40,7 +40,7 @@ dev = [
     # The layer contracts (boundaries §10, [tool.importlinter] below); BSD-2-Clause. Pinned, since a release can change
     # how a contract is read. 2.17 (raised from 2.6 when pymaxim 1.3.5 lifted its rich cap, OD-I6; phase1/lock-135)
     # skips a forbidden contract's pair when one module contains the other, and refuses nested modules in one layer;
-    # no contract here has either, and all eleven read as on 2.6. Check both when adding a contract.
+    # no contract here has either, and all eleven read as on 2.6 (host-reaches-no-maxim, the twelfth, came after). Check both when adding a contract.
     "import-linter==2.17",
     "grimp==3.20",
     # Stage 1b's C2 (spikes/specgen1b/serve.py; O109) calls Anthropic's API through its official SDK, for its schema
@@ -173,12 +173,13 @@ name = "the SEM membrane reads frames and writes through its port only (boundari
 type = "forbidden"
 source_modules = ["simcore.adapters.sem"]
 forbidden_modules = [
-    "simcore.core.checkpoint", "simcore.core.config", "simcore.core.converters", "simcore.core.damage",
+    "simcore.core.checkpoint", "simcore.core.chemistry", "simcore.core.config", "simcore.core.converters",
+    "simcore.core.damage", "simcore.core.fuel_catalogue",
     "simcore.core.deposit",
     "simcore.core.digest",
     "simcore.core.exposure", "simcore.core.geometry", "simcore.core.text", "simcore.core.text_tables",
     "simcore.core.grid", "simcore.core.heat",
-    "simcore.core.imagination", "simcore.core.law", "simcore.core.materials", "simcore.core.physics",
+    "simcore.core.imagination", "simcore.core.inputs", "simcore.core.law", "simcore.core.materials", "simcore.core.physics",
     "simcore.core.readonly", "simcore.core.reductions", "simcore.core.scene", "simcore.core.schema",
     "simcore.core.simulation",
     "simcore.core.stepping", "simcore.core.tick_digest", "simcore.core.topology", "simcore.core.window",
@@ -227,6 +228,20 @@ name = "the WebSocket server never reaches the world, the simulation or the appl
 type = "forbidden"
 source_modules = ["simcore.host.server"]
 forbidden_modules = ["simcore.core.world", "simcore.core.simulation", "simcore.core.applier"]
+
+# Replay and its log reach no agent (boundaries §6.2; step 6c review BF2): tier 1 replays the world with Maxim absent,
+# so neither the log, its writer, replay, the environment it reports, nor the gates and builder of its documents may
+# reach Maxim or the SEM membrane, indirectly included (each listed, not covered by accident; delta round, BF D1). A runtime block
+# alone misses references bound before it; this holds the import graph instead.
+[[tool.importlinter.contracts]]
+id = "host-reaches-no-maxim"
+name = "the intent log, its writer and replay reach no Maxim and no SEM membrane (boundaries §6.2)"
+type = "forbidden"
+source_modules = [
+    "simcore.host.intent_log", "simcore.host.recorder", "simcore.host.replay", "simcore.host.environment",
+    "simcore.adapters.loaders", "simcore.core.inputs",
+]  # fmt: skip
+forbidden_modules = ["maxim", "simcore.adapters.sem"]
 
 [[tool.importlinter.contracts]]
 id = "maxim-through-adapters"
