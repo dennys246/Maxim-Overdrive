@@ -211,12 +211,24 @@ def _call_findings(node: ast.Call) -> list[str]:
     return out
 
 
+def _exempt_nodes(path: Path, tree: ast.Module) -> set[int]:
+    """The nodes inside the module-level functions ``SPIKE_HOST_FUNCTIONS`` names for ``path``; a named function the
+    module lacks fails, so an exemption can't outlive the code it names."""
+    named = SPIKE_HOST_FUNCTIONS.get(path.as_posix(), set())
+    found = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in named}
+    assert set(found) == named, f"{path}: SPIKE_HOST_FUNCTIONS names {sorted(named - set(found))}, which it lacks"
+    return {id(inner) for f in found.values() for stmt in f.body for inner in ast.walk(stmt)}
+
+
 def findings(path: Path, source: str) -> list[str]:
     tree = ast.parse(source)
     # Judge only the outermost attribute of a chain, so np.random.rand is one finding, not three.
     inner = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    exempt = _exempt_nodes(path, tree)
     out = []
     for node in ast.walk(tree):
+        if id(node) in exempt:
+            continue
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             hits = _import_findings(node)
         elif isinstance(node, (ast.Attribute, ast.Name)) and id(node) not in inner:
@@ -311,7 +323,12 @@ SPIKE_HOST = {
     "spikes/slice/slice_server/voice.py",
     "spikes/specgen1b/serve.py",  # stage 1b's host side: each model call's wall time (M9's cost) and C2's start date
 }
-MUST_SCAN_SPIKES = {"spikes/slice/slice_server/sim.py", "spikes/slice/tests/test_voice.py"}
+# A spike host whose clock is a parameter is exempt by function, not module (stage 1c plan step 2, O157 (4)): the
+# body of each named module-level function is skipped, and every other line of the module is scanned.
+SPIKE_HOST_FUNCTIONS = {"spikes/specgen1c/host.py": {"wall_clock"}}
+MUST_SCAN_SPIKES = {
+    "spikes/slice/slice_server/sim.py", "spikes/slice/tests/test_voice.py", *SPIKE_HOST_FUNCTIONS,
+}  # fmt: skip
 
 
 def scanned_files() -> list[Path]:
@@ -493,6 +510,23 @@ def test_the_scan_ignores(source):
 
 def test_a_chain_is_one_finding():
     assert len(findings(Path("x.py"), "x = np.random.rand(3)\n")) == 1
+
+
+HOST = Path("spikes/specgen1c/host.py")
+EXEMPT_BODY = "def wall_clock():\n    import time\n    return time.monotonic()\n"
+
+
+def test_a_function_exemption_skips_only_that_functions_body():
+    assert findings(HOST, EXEMPT_BODY) == []
+    elsewhere = EXEMPT_BODY + "def call():\n    return time.monotonic()\n"
+    assert [f.split(": ", 1)[1] for f in findings(HOST, elsewhere)] == ["uses time.monotonic: the wall clock"]
+    assert findings(HOST, "import time\n" + EXEMPT_BODY), "a module-level import is outside the function"
+    assert findings(Path("spikes/other.py"), EXEMPT_BODY), "the exemption names one module's function"
+
+
+def test_a_function_exemption_must_name_a_function_the_module_has():
+    with pytest.raises(AssertionError, match="wall_clock"):
+        findings(HOST, "def clock():\n    return 0.0\n")
 
 
 # The digest scene has boxes only. A cylinder's mask squares its radius as radius_m**2, as fa27d5f did; r*r is not
