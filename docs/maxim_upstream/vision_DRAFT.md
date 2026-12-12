@@ -1,106 +1,160 @@
-# Sight from pixels for every Maxim agent: a visual receptor ahead of the fabric's binding (DRAFT)
+# Sight from pixels for every Maxim agent: questions to the plans that gate a visual receptor (DRAFT)
 
 **Overdrive id:** OD-C18 (`docs/roadmap.md`, Phase 3, tier C). Overdrive's side is decision O159.
-**Venue:** one Maxim issue that carries a proposed `DECISIONS.md` amendment to G4 for its owner, and questions to
-`deferred/cross_modal_perception_fabric.md` and `thalamic_relay.md`. If the amendment is taken, a sub-plan follows
-through Maxim's three-lens plan review. Nothing here asks Maxim to build anything before its decomposition fence
-lifts. Game runs never go on Maxim's ledger.
+**Venue:** one Maxim issue for Maxim's owner, with questions to the plans that own each part. It carries #1810's Q2
+forward ("Does G4's trigger cover a game's need?"): that question assumed a game with no camera, and O159 has since
+given the game pixels, so #1810 gets a comment pointing here and keeps its identity questions. If the owner re-keys a
+trigger, the vision work follows as a sub-plan through Maxim's three-lens plan review. Nothing here asks Maxim to
+build anything before its decomposition fence lifts. Game runs never go on Maxim's ledger.
+**Done when:** Maxim's owner records a G-numbered entry on the trigger (Q1), or declines it with a reason, and each of
+Q2 to Q6 is answered in its owning plan or recorded there as open with a trigger.
+**Why now, not at GL3.B1 (where `thalamic_relay.md` §11 asks TR27):** paper may start before code, as GL3's own did,
+and Overdrive's third planning session places the world's renderer; it needs to know which Maxim surface the image
+crosses into.
 **Maxim tree read:** `origin/main` `1e5df996e` (2026-12-12). Re-check against a fresh fetch before filing. Review:
 `docs/design/reviews/vision_upstream/`.
 
 ## 1. The need, in two bodies
 
-The owner's direction (2026-12-11, recorded in Overdrive as O159): vision is built in Maxim, as a system every Maxim
-agent has when visual input exists. Overdrive develops its side of the boundary in parallel, and the same system runs
-on the owner's Reachy Mini.
+The owner's direction (2026-12-11; Overdrive O159): vision is built in Maxim, as a system every Maxim agent has when
+visual input exists. Overdrive develops its side of the boundary in parallel, and the same system runs on the owner's
+Reachy Mini.
 
 - **In the game,** an NPC watches a player carry a red canister into an alley. The world renders a small image from
   the NPC's eye, on the server, from the physical spec. The NPC should come to tell canisters from crates, and this
-  alley from the next, from what it saw, not because the world named them.
-- **On the Reachy,** the camera sees a mug on a desk. Today the robot's detector can name it "cup", and that name is
-  all that reaches memory.
+  alley from the next, from what it saw, not because the world or an encoder named them.
+- **On the Reachy,** the camera sees a mug on a desk. Today a detector's label can reach memory, and nothing of what
+  the mug looks like does.
 
-Both bodies need the same thing: image content that enters the substrate as a percept. Neither needs cross-modal
-binding to start.
+Both bodies need image content entering the substrate as a percept. Neither needs cross-modal binding to start.
 
 ## 2. What Maxim has and plans (searched)
 
-Searched at `1e5df996e`: `docs/plans/` for vision, visual, camera, image, fovea, retina and V1; `DECISIONS.md`;
-`src/maxim/models/vision/`, `embodied_runtime/vision_stream.py`, `agents/perception_agent.py`,
-`similarity/ec.py` and `memory/`; Maxim issues with "vision" in the title.
+Searched at `1e5df996e`: `docs/plans/` (active, `deferred/`, `archive/`) and `docs/experiments/` for vision, visual,
+image, pixel, camera, fovea, retina, saccade, V1, depth, "no labels" and `VisionEncoder`; `DECISIONS.md`;
+`src/maxim/models/vision/`, `embodied_runtime/vision_stream.py`, `agents/perception_agent.py`, `similarity/ec.py`,
+`memory/hippocampus.py`, `attention/gaze_controller.py`; issues mentioning the fabric, G4 or vision (#1790, #1810).
 
-- **A camera stack, with nothing visual in the substrate.** `models/vision/engine.py::VisionEngine` and
-  `ultralytics_engine.py` detect, track and estimate pose. `embodied_runtime/vision_stream.py::VisionStreamMixin`
-  captures and logs. The fabric's audit table says it plainly: vision is "YOLO detections → DefaultNetwork behaviors",
-  and reaches the substrate: "No. Nothing visual is encoded into EC at all".
-- **The `"vision"` modality holds text.** `agents/perception_agent.py::PerceptionAgent` tags percepts
-  `modality="vision"`, and EC and Hippocampus accept `"text"` or `"vision"` (`similarity/ec.py`,
-  `memory/hippocampus.py`). `thalamic_relay.md`'s correction of 2026-10-24 (environment S7, citing its §2 gap 8)
-  records that this "vision" is a sentence embedding of percept text, live only on a robot with detections. Issue
-  #1790 shows the two kinds of percept already sharing one novelty measure.
-- **A dormant image encoder.** `models/vision/clip_encoder.py::VisionEncoder` wraps `clip-ViT-B-32` (512-dim) for the
-  P4 cross-modal line. No `src/` module imports it; only P4's scripts and tests do. P4's Stage 2 measurements were
-  withdrawn as construction identities (`docs/experiments/p4_stage2_v2_post_mortem.md`).
-- **The design that owns a vision encoder is deferred.** The fabric's target state adds a "Vision foveal" stream:
-  a "NEW fixed pretrained image encoder" into EC `"vision"`, for emergent identity, at its Stage 3, after the Stage 0c
-  co-activation test. Its Open decision B asks whether vision needs a pretrained encoder at all or could use a
-  hand-built V1 analog, and keeps the pretrained one for now.
-- **The trigger.** G4 (2026-10-07) re-keyed the fabric: it revives when "GL3's registry+provenance stage ships AND a
-  1.4 rung needs cross-modal binding". `thalamic_relay.md`'s status: GL3.B0 is built (#1201); "GL3.B1 onward still
-  waits on the decomposition fence". Its TR27 already leaves the trigger's wording open, in the strict direction (add
-  "AND the join the binding needs exists"), decided at GL3.B1.
-- **Every percept enters through the registry.** `thalamic_relay.md`'s M39 lint allows EC encoding only from the
-  relay. GL3.B1 "lands only with its consumer".
-- **A rule against imported alignment.** `latent_forward_model.md` carries G2's four rules; rule 1 reads "No
-  pretrained cross-modal weights. No CLIP, ImageBind or any imported alignment."
+**What exists.**
+- A camera stack with nothing visual in the substrate: `models/vision/engine.py::VisionEngine` detects, tracks and
+  estimates pose; `embodied_runtime/vision_stream.py::VisionStreamMixin` captures and logs. The fabric's audit table:
+  vision reaches the substrate "No. Nothing visual is encoded into EC at all".
+- A `"vision"` tag over text. `agents/perception_agent.py::PerceptionAgent` tags percepts `modality="vision"`; read
+  in the code (not run), what such a percept encodes on the `MemoryHub` path is transcript text carried on a
+  vision-sourced percept, not detection labels and not image content. The relay's 2026-10-24 correction (§9, citing
+  §2 gap 8) records "vision" as percept text, and gap 8 says to leave it "until a vision receptor exists". EC's
+  modality is an open string; `ec.py::_EC_TRACE_MODALITY_TAG_MAP` maps `"vision"` to `sensor`, so the fabric's Stage
+  0c instrument would count these text nodes as sensory. Hippocampus's cross-modal retrieval accepts only `"text"` or
+  `"vision"`. #1790 shows text and detection percepts sharing one novelty measure.
+- Detections counted as vision. G4's premise counts "DN vision" among five live perception sources, and the relay's
+  §5.4 track table maps "vision detections" to `extero_detail`, "V1→IT".
+- A dormant image encoder. `models/vision/clip_encoder.py::VisionEncoder` wraps `clip-ViT-B-32`; no `src/` module
+  imports it. P4 used it: Stage 2's v1 and v2 conclusions were withdrawn as construction identities and v3 measured
+  no lift; Stage 3 passed and gated 1.0 (`archive/substrate_p4_cross_modal_binding.md`), measuring class-name
+  retrieval over a labelled image set through a caption-aligned encoder.
+
+**What gates a visual encoder: two plans, two triggers.**
+- `deferred/substrate_native_orienting.md` sequences vision **before** binding: "Phase 2 — sim → hardware, VISUAL"
+  (P1: a vision encoder clustering real images into EC `"vision"`, Exp 43's prerequisite), drive-level fusion in 3a
+  with no binding, and binding only in 3b. It is deferred on the 2026-09-19 trigger, "a second robot body physically
+  exists". **G4 did not re-key it.** Neither the game nor Minecraft is a `maxim.robots` controller, so neither can fire
+  it.
+- `deferred/cross_modal_perception_fabric.md` placed "a NEW fixed pretrained image encoder" in its rev 2 (2026-08).
+  Its pivotal Stage 0c builds that foveal encoder and runs on the Reachy (relay §9). G4 (2026-10-07) re-keyed its
+  trigger to "GL3's registry+provenance stage ships AND a 1.4 rung needs cross-modal binding"; TR27 leaves a stricter
+  wording open at GL3.B1.
+
+**The other two plans G4 re-keyed.**
+- `deferred/modality_resolution_and_alignment.md` revives on GL3.B1 alone, and owns per-modality geometry and
+  thresholds (today `"vision"` uses the text path's `pattern_complete_threshold` and is not among
+  `frozen_centroid_modalities`).
+- `deferred/perception_pipeline_placement.md` revives on GL3.B1 AND a stage placed across a wire. A game that renders
+  on its host and runs agents in worker processes puts a stage across a wire.
+
+**What GL3.B1 is and when it lands.** `thalamic_relay.md`: GL3.B0 is built (#1201); GL3.B1 waits on the decomposition
+fence and the post-fence resume stage, and lands only with a consumer **of provenance** (G8: GL5's experiment or the
+forward model's contamination guard). Its `ReceptorSpec.encoder` is a closed, persisted `EncoderKind`
+(`sensor_sum`, `linguistic`, `linguistic_affordance`, `precomputed`); `AfferentEvent.payload` is JSON-safe sensor
+values or text; receptors derive from a body's declared sensors. M39, the lint that keeps EC encoding inside the
+relay, lands with GL3.B1 and is a process invariant until then. G3: tracks are logical channels on the loop clock,
+hardware edges post into an inbox, and one receptor may fan out onto several tracks.
+
+**The encoder stance.** The fabric: "Fixed pretrained encoder at the sensory boundary: YES. Already the house
+pattern", with Open decision B asking whether a hand-built V1 analog could serve instead.
+`deferred/three_factor_credit_assignment.md`: "Fixed encoders at the sensory boundary stay fixed". `latent_forward_model.md`
+rule 1: "No CLIP, ImageBind or any imported alignment"; its next sentence keeps sentence-transformers as "runtime
+infrastructure for the word block only". Exp 43 Probe 4: "The substrate's generalization is exactly as good as the
+embedding geometry it's handed."
 
 ## 3. The pushback, and the questions
 
-**The argument.** G4 placed a visual encoder inside a plan whose purpose is cross-modal binding, so vision waits for
-a rung that needs binding. But seeing is a single-modality need first: an agent in a world of pixels perceives
-nothing of what things look like, whatever any rung needs. Binding needs vision; vision does not need binding. Two
-bodies now need it, the owner's robot and the game, and the owner has ruled that it is built in Maxim.
+**The argument.** Single-modality vision is already sequenced before binding, in the orienting plan. It is held back
+by a physical-robot trigger that G4's own reasoning retired for the three plans it re-keyed: "the physical trigger
+conflated two arguments", and five sources already satisfy the perception abstraction. The fabric's encoder is held
+back by a binding rung, though its own Stage 0c builds the encoder before any binding. Two bodies now need sight, and
+the owner has ruled that Maxim builds it.
 
-**Proposed amendment to G4 (the owner's to take):** the visual receptor (pixels in, an image-content percept out,
-through the GL3 registry) is separated from the fabric's binding and gets its own trigger: **GL3.B1 ships**. The
-fabric keeps its trigger, and TR27's strict clause, for binding. Design work on the receptor may start now, as paper,
-since GL3 itself was designed and reviewed before its code. Its code waits for the fence like every other `src/`
-change.
+**Evidence from Overdrive, and its limits.** The game cannot yet show an NPC failing to tell two physically different
+objects apart for want of sight, because its renderer is unbuilt. What it can show is lesson 64: the first draft of
+its creator-content design handed NPCs a declared appearance vocabulary, review found that a label, and O159 chose
+pixels so that no label crosses. Maxim's records count three label routes as vision (DN vision in G4, detections as
+"V1→IT", P4's class-name retrieval), and a frozen encoder trained on labels would add a fourth.
 
-Questions:
-
-1. **The trigger.** Will Maxim's owner split the visual receptor from the fabric's binding, as above? If not, which
-   recorded reason keeps a single-modality receptor behind a binding rung?
-2. **The modality name.** A pixel receptor's content would land in the modality that holds percept text today. Does the text-of-detections stream get renamed, or does the new receptor take a new modality, and who owns that
-   rename?
-3. **Rule 1 and the encoder.** The fabric's target encoder is a fixed pretrained network, and the only one in the tree
-   is CLIP, which rule 1 names. Does rule 1 bind every receptor or only the forward model's training pairs? If it binds
-   every receptor, does Open decision B (a V1 analog, or a vision-only pretrained network without text alignment)
-   become the first design question? Overdrive's interest: an encoder trained to align with captions carries word
-   categories into what the agent "sees", the label percept that Overdrive's own design refuses (lesson 64).
-4. **The clock.** G3 makes tracks logical channels on the loop's clock. A camera and a world renderer produce frames
-   at their own rates. Is the visual track's cadence the loop's, with frames as an inbox the loop drains, and who
-   picks the frame a tick reads?
-5. **The image.** Size, field of view, colour and depth, and whether a fovea is a crop or a retinotopic code, are the
-   receptor's contract. Should the Reachy's camera and a game eye be held to one contract, so evidence from one body
-   transfers to the other?
-6. **A consumer for GL3.B1.** GL3.B1 lands only with its consumer. Could the visual receptor be one, or must it wait
-   for GL5's experiment and the forward model's contamination guard?
+1. **The trigger (Maxim's owner; G4, `substrate_native_orienting.md`).** Will the owner re-key the orienting plan's
+   Phase 2 (the visual encoder and `PerceptSource`) to the capability trigger G4 gave modality resolution, GL3.B1
+   ships, leaving 3b and the fabric's binding on their own triggers? The honest chain behind that trigger is the
+   fence, the resume stage, and G8's consumer of provenance; vision's own consumer is Q6.
+2. **The encoder's training signal (the fabric's Open decision B, three-factor's fixed-encoder stance, rule 1).** An
+   encoder's geometry is set by what trained it: caption-aligned (CLIP), label-supervised (an ImageNet classifier),
+   self-supervised on unlabelled images, or hand-built (a V1 analog). Under a frozen encoder, no experience can teach
+   a distinction the encoder doesn't already carve (Probe 4), so the first two put word categories into what an
+   agent can ever see. Does Maxim take only the last two, naming the self-supervised corpus as a divergence? And how
+   does a fixed stage square with sight that is learned: a fixed early stage with plastic stages above it (as V1
+   settles after its critical period and inferotemporal cortex keeps learning), and on what developmental schedule?
+3. **The crossing (`thalamic_relay.md` §5.2, `perception_pipeline_placement.md`).** Which `EncoderKind` carries
+   pixels, and is the receptor a pushed edge or a pulled read? Which public Maxim call does an embedder use to hand
+   over a frame, on the embedder's clock, with no thread of Maxim's own? For an embedder that renders in another
+   process, is the cut a frame payload or a pre-substrate feature payload? Does a pushed frame mint a pid per frame
+   or per pass?
+4. **The modality and its dynamics (`modality_resolution_and_alignment.md`, relay gaps 8 and 9, rule 4).** Is the
+   `"vision"` tag over transcript text a defect to fix now, as its own issue? Does image content take a new modality
+   name, given rule 4 ("the EC's existing modalities are not edited")? A per-tick image stream is the dense stream
+   the fabric's drift lesson warns about: frozen or running-mean centroids, at what threshold? Stage 0b(ii)'s
+   visibility floor (~0.11) applies once images split into many clusters, and the seam plan's open "operant credit target
+   under MULTIPLE exteroceptive channels" (`archive/exteroception_interoception_seam.md`) fires once vision ships. Should detections move off "V1→IT", to a language
+   track or a `reported` kind?
+5. **The image and the gaze (the fabric §B, §D; relay §5.4).** Who owns which number: the embedder declares its eye's
+   resolution and rate, and the receptor's contract is a minimum and a format? Where does the photometric line fall:
+   radiance at the eye, with exposure, noise and adaptation as Maxim's transduction, or a camera response applied
+   before? Is the fovea a parameter of the receptor, with where it points left to binding (§B's correspondence by
+   orienting), and is gaze an action the body executes? Does one receptor fan out to the `reflex` and `extero_detail`
+   tracks under G3? One format contract for both bodies, with calibration per body (§D)?
+6. **The consumer (G8; G13's GL5; the orienting plan).** After GL3.B1, which consumer earns the receptor: the
+   fabric's Stage 0c, GL5's acquired-equivalence design (authored items whose sensed readings and consequences
+   disagree), or Phase 2's "turns toward people"?
 
 ## 4. What Overdrive brings, and what it won't do
 
 **Brings:**
-- **A second body with ground truth.** The game renders each eye deterministically from a physical spec it knows
-  exactly, so a stimulus set is reproducible bit for bit, and what is in front of the eye is known without labelling.
-  That makes the fabric's "what would falsify what" checks cheap to run: the same object under changed light, two
-  objects of one shape and different material.
-- **Its cost, measured before any design fixes a resolution.** O159 requires the per-eye render cost to be measured
-  first; the numbers go to the sub-plan when they exist. None exist yet.
-- **Reachy runs,** by the owner, on the same receptor, under Maxim's own experiment process.
+- **A second body with known ground truth.** The game renders each eye from a physical spec it knows exactly, so a
+  stimulus set is reproducible: bit-identical on one recording environment, the same outcome class across machines
+  and grid spacings. That makes the fabric's falsification checks cheap: one object under changed light, two objects
+  of one shape and different materials. The ground truth is `apparatus` (G16): an evaluation key, never a training
+  target, never credit, never on the agent's side.
+- **Its cost, measured before any design fixes a resolution.** O159 requires the per-eye render cost first; none is
+  measured yet.
+- **Reachy runs,** by the owner, on the same receptor, under Maxim's experiment process.
 
 **Won't do:**
-- hand an NPC a label, a class or a world-side reduction as "vision": what crosses the boundary is pixels (O159);
+- hand an NPC a label, a class, a depth buffer or another world-side reduction as "vision": what crosses is a
+  rendered image through an optics model the renderer's design states;
 - read from the client's decoration: the eye renders the physical spec only;
+- stand in for the receptor: until Maxim's visual receptor exists, NPCs perceive no appearance (O162), and no
+  Overdrive-side classifier or encoder feeds them text about what they see;
 - patch Maxim, or count a game run as evidence outside Maxim's process (Overdrive's joint plan, link JP1);
-- treat this draft as Maxim's decision: the trigger, the modality and the encoder are Maxim's owner's and its review
+- treat this draft as Maxim's decision: the triggers, the encoder and the modality are Maxim's owner's and its review
   lenses'.
+
+**Overdrive's side of the contract** is the renderer's design, which the third planning session places: the image's
+format, optics, determinism and grid independence, its digest lane, and the channel beside `BoundFrame`. It amends
+`sem_stimuli.md` §2.2's scalar light rows and `boundaries.md` §8.1's membrane surface when it lands.
