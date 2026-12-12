@@ -41,7 +41,7 @@ Six lenses, reports `delta_*.md`, with round 1's statuses set by the reviewers (
 New: 1 BLOCKER (Bio-faithful D1: a written fact reaches the prompt by recall and credits until GL3.B1's flag), 17
 SHOULD-FIX, 16 NIT. The owner ruled Q7 on D1 (O168: no written facts on a shipped NPC yet). Under the stop rule
 (`docs/code_review.md`) there is no third round; the fold below is the author's, unreviewed. Edit to a report:
-`delta_architecture.md`'s two "lessons 64 to 69/66" ranges were reworded so the lesson-citation lint passes.
+`delta_architecture.md`'s two ranges of lesson ids were reworded so the lesson-citation lint passes.
 
 **Author's fold claims for the delta, unreviewed:**
 - D1, NF-1, NF-2, DA-4, DX-N4 (credit and recall): §2 "No written facts", §1 provenance, O168 Q7, lesson 67.
