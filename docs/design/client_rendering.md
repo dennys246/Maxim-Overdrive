@@ -297,8 +297,7 @@ client/tests/                    runner, unit tests, goldens
 ### 7.2 GDScript
 
 - **Every warning is set to Error** unless `client/WARNINGS.md` lists a reason, and a test reads `project.godot`
-  (CR-S7). The 4.7.2 defaults leave `unsafe_void_return`, `narrowing_conversion`, `integer_division`,
-  `unused_variable` and `shadowed_variable` at Warn, and exempt `res://addons` (the engine half), so
+  (CR-S7). The 4.7.2 defaults leave five warnings at Warn, and exempt `res://addons` (the engine half), so
   `directory_rules` is `{}` [ran].
 - **Returned `Error` values are checked and reported,** never bound to `_`. `return_value_discarded` fires on
   `PackedByteArray.resize` and `Image.save_png` [ran].
@@ -328,12 +327,12 @@ deletion. Godot's exit status is never trusted alone.
 ### 7.5 Connecting
 
 - **The token** (boundaries §5.3) is read with `OS.get_environment` or from its file.
-- **The connection** is `WebSocketPeer.connect_to_url("ws://127.0.0.1:<port>")` [ran], polled each `_process`.
+- **The connection** is `WebSocketPeer.connect_to_url("ws://<host>:<port>")` [ran], polled each `_process`;
+  `<host>` is `127.0.0.1` until boundaries §5.3's bind changes (O155).
   `was_string_packet()` separates JSON from frames [ran].
-- **No `Origin` header** (boundaries §5.3): `handshake_headers` is never set. A Python listener test fails if one
-  appears.
-- **The order** is the handshake (boundaries §5.3), then `snapshot`. Anything unknown is refused loudly, with the
-  reason shown.
+- **No `Origin` header:** `handshake_headers` is never set. A Python listener test fails if one appears.
+- **The order** is the handshake, then `snapshot`. Anything unknown is refused loudly, the reason
+  shown.
 
 ## 8. Client budgets (EX-S12, CR-S5)
 
