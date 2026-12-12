@@ -55,7 +55,7 @@ rules, and `specgen1c-run` v1.
   retries on stage 1b's loop rules, seeds from `seeds.call_seed`, feedback from `feedback.list_message`); the T2
   geometry loop (stage 1b's loop on `parts.insert`'s text, a pass also needing no `parts_count`, whose sentence is
   appended after stage 1b's in step order). `insert`'s `grammar` and step 1's are the call's one `constrained`
-  value; `parts.PACK_4` becomes pack 5, and `read_formats` holds `parts-1`'s copies to pack 5's r1 schema.
+  value; `parts.PACK_4` becomes pack 5, and `read_formats` holds `parts-1`'s copies to pack 5's `r1_h3`.
 - **Exit test:** with a scripted fake model, a list that never passes makes no geometry call and the sample names no
   scored object and fails M1; a list fault is fed back with its sentence; the inserted r1 runs steps 1 to 5
   unchanged; a `parts_count` fault keeps an attempt from passing and is fed back with the part's index and name;
@@ -66,8 +66,8 @@ rules, and `specgen1c-run` v1.
 - **Files:** `round.py`: the round's message from state (the prompt, the list under T2, the current object
   re-serialized from its parsed spec in the arm's form without `name` or `intent`, its view, one history line per
   earlier round), its grammar (the arm's reply form or `done-1`), its digest, one call with no retry at the
-  round's seed, then `rounds.outcome` on the checked revision, its `Standing` built from stage 1b's `Outcome`. M2's flags come from stage 1's `score.Sample`, as
-  stage 1b's `outcomes._degenerate` reads them.
+  round's seed, then `rounds.outcome` on the checked revision, its `Standing` built from stage 1b's `Outcome`.
+  M2's flags come from stage 1's `score.Sample`, as stage 1b's `outcomes._degenerate` reads them.
 - **The view first measured:** `view-1` (proposed; question 12).
 - **Exit test:** with a fake model, the loop runs only on a sample whose scored attempt passed M1, ends at `done`,
   an unread reply or round 3, keeps only a revision `rounds.replaces` allows, and records each round's message
@@ -93,8 +93,9 @@ rules, and `specgen1c-run` v1.
 
 ## 2. What this piece added outside `spikes/specgen1c/`
 
-`pyproject.toml`: the tests directory in `testpaths`, and its tests' per-file ruff ignores (no `SLF001`). `scripts/prepush.sh`:
-the package in the ruff steps. `tests/test_isolation.py`: the view's two-process hash-seed test in `ALLOWED_SPAWNS`.
+`pyproject.toml`: the tests directory in `testpaths`, and its tests' per-file ruff ignores (no `SLF001`).
+`scripts/prepush.sh`: the package in the ruff steps.
+`tests/test_isolation.py`: the view's two-process hash-seed test in `ALLOWED_SPAWNS`.
 
 ## 3. Choices where the brief is silent (questions for the owner)
 
@@ -149,7 +150,8 @@ the package in the ruff steps. `tests/test_isolation.py`: the view's two-process
     whose keys step 5 fixes.
 17. **A list's text is parsed by the wire's strict JSON** (`strict_json.decode`, public), which refuses what stage
     1b's hooks refuse and more: nesting past 32, a lone surrogate and U+0000, which `parts-1`'s schema refuses
-    anyway, and a text past 1 MiB, which the list call's token cap truncates long before; names and `on` entries are then held to the whole name pattern (`re.fullmatch`).
+    anyway, and a text past 1 MiB, which the list call's token cap truncates long before; names and `on` entries
+    are then held to the whole name pattern (`re.fullmatch`).
 
 ## 4. What the brief leaves unresolved
 

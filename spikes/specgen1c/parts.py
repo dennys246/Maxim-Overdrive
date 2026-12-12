@@ -86,36 +86,41 @@ _COPIES = {
 _FUNCTIONS = ("properties", "parts", "items", "properties", "function", "enum")
 
 
-def _copies(schema: Mapping[str, Any], r1_h3: Mapping[str, Any]) -> list[tuple[str, Any, Any]]:
-    return [(what, _schema_at(schema, *here), _schema_at(r1_h3, *there)) for what, (here, there) in _COPIES.items()]
+def _copies(schema: Mapping[str, Any], owners: Mapping[str, Any]) -> list[tuple[str, Any, Any]]:
+    return [(what, _schema_at(schema, *here), owners[what]) for what, (here, _) in _COPIES.items()]
 
 
 def read_formats(path: Path, pack_path: Path = PACK_4) -> dict[str, Any]:
     """``formats.yaml``: version 1, and ``parts_1``'s copied values equal to their owners' (pack 4's r1_h3, and the
-    instrument's function list). A file of another shape is refused, never a traceback."""
+    instrument's function list). A file of another shape, this one or the pack, is refused by name, never a
+    traceback."""
     raw = read_yaml_mapping(path)
     exact_keys(raw, {"version", "parts_1"}, path.name)
     version(raw, 1, path.name)
     schema = raw["parts_1"]
-    r1_h3 = _pack_r1_h3(pack_path)
+    owners = _pack_owners(pack_path)
     try:
-        copies, functions = _copies(schema, r1_h3), tuple(_schema_at(schema, *_FUNCTIONS))
+        copies, functions = _copies(schema, owners), tuple(_schema_at(schema, *_FUNCTIONS))
     except (KeyError, IndexError, TypeError) as exc:
         raise FileRefused(f"{path.name}: parts_1 isn't the schema this code reads ({type(exc).__name__})") from exc
     for what, here, owner in copies:
         if here != owner:
-            raise FileRefused(f"{path.name}: {what} must be pack 4's, {owner!r}, not {here!r}")
+            raise FileRefused(f"{path.name}: {what} must be {pack_path.name}'s, {owner!r}, not {here!r}")
     if functions != load_instrument().functions:
         raise FileRefused(f"{path.name}: parts_1's function enum isn't stage 1b's instrument list")
     return dict(schema)
 
 
-def _pack_r1_h3(pack_path: Path) -> Any:
-    """The pack's ``schemas.r1_h3``, which ``parts_1``'s copies are held to; a pack without one is refused."""
+def _pack_owners(pack_path: Path) -> dict[str, Any]:
+    """The values ``parts_1``'s copies are held to, each read from the pack's ``schemas.r1_h3``; a pack without them
+    is refused by its own name."""
     try:
-        return read_yaml_mapping(pack_path)["schemas"]["r1_h3"]
-    except (KeyError, TypeError) as exc:
-        raise FileRefused(f"{pack_path.name}: no schemas.r1_h3 for parts_1's copies ({type(exc).__name__})") from exc
+        r1_h3 = read_yaml_mapping(pack_path)["schemas"]["r1_h3"]
+        return {what: _schema_at(r1_h3, *there) for what, (_, there) in _COPIES.items()}
+    except (KeyError, IndexError, TypeError) as exc:
+        raise FileRefused(
+            f"{pack_path.name}: r1_h3 isn't the schema parts_1's copies are read from ({type(exc).__name__})"
+        ) from exc
 
 
 @cache

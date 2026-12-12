@@ -60,11 +60,11 @@ def _item(raw: dict[str, Any]) -> dict[str, Any]:
     [
         (lambda r: r.update(version=2), "version 2 is not 1"),
         (lambda r: r.update(extra=1), "unknown keys"),
-        (lambda r: _item(r)["name"].update(pattern="^[a-z]+$"), "pack 4's"),
-        (lambda r: _item(r)["on"]["anyOf"][1]["items"].update(pattern="^[a-z]+$"), "pack 4's"),
+        (lambda r: _item(r)["name"].update(pattern="^[a-z]+$"), r"pack_04\.yaml's"),
+        (lambda r: _item(r)["on"]["anyOf"][1]["items"].update(pattern="^[a-z]+$"), r"pack_04\.yaml's"),
         (lambda r: _item(r)["function"]["enum"].append("lamp"), "function enum"),
-        (lambda r: r["parts_1"]["properties"]["parts"].update(maxItems=17), "the parts cap must be pack 4's"),
-        (lambda r: _item(r)["on"]["anyOf"][1].update(maxItems=5), "an on list's cap must be pack 4's"),
+        (lambda r: r["parts_1"]["properties"]["parts"].update(maxItems=17), r"the parts cap must be pack_04\.yaml's"),
+        (lambda r: _item(r)["on"]["anyOf"][1].update(maxItems=5), r"an on list's cap must be pack_04\.yaml's"),
         (lambda r: r.update(parts_1=[]), "parts_1 isn't the schema this code reads"),
         (lambda r: _item(r).update(where=_item(r).pop("on")), "parts_1 isn't the schema this code reads"),
         (lambda r: _item(r)["on"].update(anyOf=[]), "parts_1 isn't the schema this code reads"),
@@ -82,17 +82,28 @@ def test_the_formats_file_is_refused_against_a_pack_with_another_pattern(tmp_pat
     pack["schemas"]["r1_h3"]["properties"]["parts"]["items"]["properties"]["name"]["pattern"] = "^[a-z]{1,4}$"
     other = tmp_path / "pack_04.yaml"
     other.write_text(yaml.safe_dump(pack))
-    with pytest.raises(FileRefused, match="pack 4's"):
+    with pytest.raises(FileRefused, match=r"pack_04\.yaml's"):
         read_formats(FORMATS, other)
 
 
-@pytest.mark.parametrize("edit", [lambda p: p["schemas"].pop("r1_h3"), lambda p: p.update(schemas=["r1_h3"])])
-def test_the_formats_file_is_refused_by_name_against_a_pack_without_r1_h3(tmp_path: Path, edit: Any) -> None:
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda p: p["schemas"].pop("r1_h3"),
+        lambda p: p.update(schemas=["r1_h3"]),
+        lambda p: p["schemas"].update(r1_h3=None),
+        lambda p: p["schemas"].update(r1_h3={}),
+        lambda p: p["schemas"]["r1_h3"]["properties"]["parts"].pop("maxItems"),
+    ],
+)
+def test_the_formats_file_is_refused_by_name_against_a_pack_whose_r1_h3_is_another_shape(
+    tmp_path: Path, edit: Any
+) -> None:
     pack = yaml.safe_load(PACK_4.read_text())
     edit(pack)
     other = tmp_path / "pack_04.yaml"
     other.write_text(yaml.safe_dump(pack))
-    with pytest.raises(FileRefused, match=r"pack_04\.yaml: no schemas\.r1_h3"):
+    with pytest.raises(FileRefused, match=r"pack_04\.yaml: r1_h3 isn't the schema"):
         read_formats(FORMATS, other)
 
 
@@ -331,6 +342,9 @@ def _edited_feedback(tmp_path: Path, edit: Any) -> Path:
         (lambda r: r.update(list_faults=[]), "list_faults maps each code"),
         (lambda r: r.update(rounds=["kept"]), "rounds maps each outcome"),
         (lambda r: r.update(closing_list="Reply {now."), "isn't a format string"),
+        (lambda r: r["rounds"].update(kept="round {round!z} was kept."), "isn't a format string"),
+        (lambda r: r["rounds"].update(kept="round {round:{x}} was kept."), "isn't a format string"),
+        (lambda r: r["rounds"].update(kept="round {round:Q} was kept."), "isn't a format string"),
     ],
 )
 def test_the_sentence_file_is_refused_unless_every_sentence_names_its_slots(

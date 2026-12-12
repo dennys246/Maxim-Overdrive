@@ -43,7 +43,16 @@ class Sentences:
 
 
 def _fields(template: str) -> set[str]:
-    return {f for _, f, _, _ in string.Formatter().parse(template) if f is not None}
+    """The slots a sentence names. A slot with a conversion or a format spec (``{round!r}``, ``{round:{x}}``) is
+    refused: it could parse here and still fail when filled."""
+    fields = set()
+    for _, name, spec, conversion in string.Formatter().parse(template):
+        if name is None:
+            continue
+        if spec or conversion:
+            raise ValueError(f"slot {{{name}}} carries a conversion or format spec")
+        fields.add(name)
+    return fields
 
 
 def _held(texts: Mapping[Any, str], slots: Mapping[Any, set[str]], what: str) -> None:

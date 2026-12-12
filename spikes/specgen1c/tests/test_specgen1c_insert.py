@@ -212,9 +212,18 @@ _JSON = st.recursive(
 )
 
 
+_R1P = st.dictionaries(st.text(max_size=8), _JSON, max_size=4).map(
+    lambda d: json.dumps({**{k: v for k, v in d.items() if k != "parts"}, "format": "r1p"})
+)
+# Measured: 95 of 600 examples are r1p replies (Hypothesis doesn't draw one_of's arms evenly); the floor sits a third
+# below, as REACH_FLOORS' do, so a generator that stops reaching insert's r1p path goes red.
+R1P_FLOOR = 63
+
+
 def test_any_text_or_json_gets_a_list_verdict_and_insert_never_raises() -> None:
     """B9 over the whole input space, not only well-formed lists: arbitrary text and arbitrary JSON values (as a whole
-    reply and as one part) each get a verdict, never a traceback, and ``insert`` takes them in both modes."""
+    reply and as one part) each get a verdict, never a traceback, and ``insert`` takes them in both modes. An
+    arbitrary ``r1p`` reply without its own parts always gets the list, in both modes."""
     reach: Counter[str] = Counter()
 
     @settings(max_examples=EXAMPLES, deadline=None, derandomize=True, suppress_health_check=list(HealthCheck))
@@ -223,16 +232,23 @@ def test_any_text_or_json_gets_a_list_verdict_and_insert_never_raises() -> None:
             st.text(),
             _JSON.map(json.dumps),
             _JSON.map(lambda v: json.dumps({"parts": [v]})),
+            _R1P,
         )
     )
     def one(text: str) -> None:
         found = check_list(text, "stop")
         reach["pass" if not isinstance(found, Fault) else f"{found.code}/{found.cause}"] += 1
+        is_r1p = text.startswith("{") and json.loads(text).get("format") == "r1p"
         for grammar in (True, False):
-            assert isinstance(insert(text, _stool(), grammar=grammar), str)
+            inserted = insert(text, _stool(), grammar=grammar)
+            assert isinstance(inserted, str)
+            if is_r1p:
+                assert "parts" in json.loads(inserted)
+        reach["r1p"] += is_r1p
 
     one()
     assert reach["parts_read/form"] >= EXAMPLES // 2, dict(reach)
+    assert reach["r1p"] >= R1P_FLOOR, dict(reach)
 
 
 def test_an_r1p_reply_with_an_extra_key_keeps_it_for_r1s_checks() -> None:
