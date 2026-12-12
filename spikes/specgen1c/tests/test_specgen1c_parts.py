@@ -174,12 +174,14 @@ def test_a_truncated_reply_is_parts_read_before_it_is_parsed() -> None:
         ([listed("a", ["floor"]), listed("b", ["a"]), listed("a", ["b"])], "duplicate_name", {"part": 2, "other": 0}),
         ([listed("a", ["floor"]), listed("floor", ["a"])], "floor_name", {"part": 1}),
         ([listed("a", ["floor"]), listed("b", ["c"])], "on_unknown", {"part": 1, "entry": 0}),
-        ([listed("a", ["floor"]), listed("b", ["a", "floor"])], "on_unknown", {"part": 1, "entry": 1}),
+        ([listed("a", ["floor"]), listed("b", ["a", "floor"])], "on_floor_mixed", {"part": 1, "entry": 1}),
         ([listed("a", ["floor"]), listed("b", ["a", "b"])], "on_self", {"part": 1}),
         ([listed("a", ["floor"]), listed("b", ["c"]), listed("c", ["b"])], "no_chain", {"part": 1}),
-        # the causes' order: a duplicate is found before a part named floor, a floor name before an unknown entry
+        # the causes' order: a duplicate is found before a part named floor, a floor name before floor beside names,
+        # floor beside names before an unknown entry
         ([listed("floor", ["x"]), listed("floor", ["floor"])], "duplicate_name", {"part": 1, "other": 0}),
         ([listed("floor", ["x"])], "floor_name", {"part": 0}),
+        ([listed("a", ["x", "floor"])], "on_floor_mixed", {"part": 0, "entry": 1}),
         ([listed("a", ["x", "a"])], "on_unknown", {"part": 0, "entry": 0}),
         ([listed("a", ["a"]), listed("b", ["c"])], "on_unknown", {"part": 1, "entry": 0}),
         ([listed("a", ["a"])], "on_self", {"part": 0}),
@@ -203,7 +205,7 @@ def _many(n: int, count: int = 1) -> str:
 
 def test_twelve_parts_pass_and_thirteen_are_parts_budget() -> None:
     assert isinstance(check_list(_many(12), "stop"), PartsList)
-    assert _cause(check_list(_many(13), "stop")) == ("parts_budget", "parts", {"limit": 12})
+    assert _cause(check_list(_many(13), "stop")) == ("parts_budget", "parts", {"count": 13, "limit": 12})
 
 
 def test_counts_summing_past_the_engines_primitive_limit_are_parts_budget() -> None:
@@ -211,10 +213,14 @@ def test_counts_summing_past_the_engines_primitive_limit_are_parts_budget() -> N
     five = parts_text(
         listed("p0", ["floor"], 8), *(listed(f"p{i}", ["p0"], 6) for i in range(1, 5)), listed("p5", ["p0"], 1)
     )
-    assert _cause(check_list(five, "stop")) == ("parts_budget", "primitives", {"limit": 32})
+    assert _cause(check_list(five, "stop")) == ("parts_budget", "primitives", {"count": 33, "limit": 32})
     assert isinstance(STOOL, PartsList)  # the stool lists 3 primitives: the limit is the one passed, not a copy
     assert parts.parts_budget(STOOL.parts, max_primitives=3) is None
-    assert _cause(parts.parts_budget(STOOL.parts, max_primitives=2)) == ("parts_budget", "primitives", {"limit": 2})
+    assert _cause(parts.parts_budget(STOOL.parts, max_primitives=2)) == (
+        "parts_budget",
+        "primitives",
+        {"count": 3, "limit": 2},
+    )
 
 
 def test_references_are_checked_before_the_budget() -> None:
@@ -287,35 +293,86 @@ def test_the_list_check_runs_only_after_step_5() -> None:
 # --- the sentences --------------------------------------------------------------------------------------------------
 
 
+def test_every_list_cause_has_its_indices_and_its_sentences_slots() -> None:
+    assert set(feedback.LIST_AT) == set(feedback.LIST_SLOTS)
+    gives = {"part": {"name"}, "entry": {"entry"}, "count": {"count"}, "limit": {"limit"}, "other": set()}
+    for key, at in feedback.LIST_AT.items():  # each sentence's slots come from what its fault carries
+        assert feedback.LIST_SLOTS[key] <= set().union(*(gives[k] for k in at)), key
+    causes = {c.__name__.lstrip("_") for c in parts.PARTS_REF_CAUSES}
+    assert {cause for code, cause in feedback.LIST_AT if code == "parts_ref"} == causes
+
+
+WRITTEN = PartsList(
+    (
+        parts.ListedPart("seat", "named", 1, "seat", ("legs",)),
+        parts.ListedPart("legs", "named", 2, "leg", ("seat", "floor")),
+    )
+)
+
+
 def test_every_list_fault_has_its_sentence_and_the_closing() -> None:
     s = load_sentences()
-    for (code, cause), slots in feedback.LIST_SLOTS.items():
-        f = Fault(parts.LIST_STEP, code, cause, tuple((k, 3) for k in sorted(slots)))
-        text = list_message(f, s)
+    for (code, cause), at in feedback.LIST_AT.items():
+        f = Fault(parts.LIST_STEP, code, cause, tuple((k, 1) for k in sorted(at)))
+        text = list_message(f, WRITTEN, s)
         assert text.startswith(f"{code}: ")
         assert text.endswith(s.closing_list)
         assert "{" not in text
+        assert "part 1" not in text  # the list call's faults name parts as the model did, never by index
+
+
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [
+        (
+            [listed("a", ["floor"]), listed("b", ["c"])],
+            "parts_ref: b's on list names c, which is not a part in the list.",
+        ),
+        ([listed("a", ["floor"]), listed("b", ["a", "floor"])], "parts_ref: b's on list has floor beside part names"),
+        ([listed("a", ["floor"]), listed("a", ["floor"])], "parts_ref: two parts are named a;"),
+        ([listed("a", ["a"])], "parts_ref: a's on list names a itself."),
+    ],
+)
+def test_a_refused_lists_message_names_its_parts_as_written(given: list[dict[str, Any]], said: str) -> None:
+    text = parts_text(*given)
+    f = check_list(text, "stop")
+    assert isinstance(f, Fault)
+    written = parts.read_parts(text, "stop", parts.parts_schema())
+    assert isinstance(written, PartsList)
+    assert list_message(f, written).startswith(said)
+
+
+def test_a_budget_message_gives_the_count_found_and_the_limit() -> None:
+    f = check_list(_many(13), "stop")
+    assert isinstance(f, Fault)
+    assert list_message(f).startswith("parts_budget: the list has 13 parts; the most it may have is 12.")
 
 
 def test_a_count_sentence_names_the_part_by_its_listed_name() -> None:
     assert isinstance(STOOL, PartsList)
     f = Fault(listcheck.COUNT_STEP, "parts_count", None, (("part", 1), ("count", 2), ("built", 1)))
-    assert count_sentence(f, STOOL) == "parts_count: part 1 (legs) is listed with 2 primitives but has 1."
+    assert count_sentence(f, STOOL) == "parts_count: part 1 (legs) needs at least 2 primitives and has 1."
     with pytest.raises(KeyError, match="parts_count"):
         count_sentence(Fault(listcheck.COUNT_STEP, "parts_count", None, (("part", 1),)), STOOL)
 
 
-def test_a_fault_whose_indices_dont_fit_its_sentence_is_a_bug() -> None:
+def test_a_fault_whose_indices_dont_fit_its_cause_is_a_bug() -> None:
     with pytest.raises(KeyError, match="parts_ref"):
-        list_message(Fault(parts.LIST_STEP, "parts_ref", "on_self", (("primitive", 1),)))
-    with pytest.raises(KeyError, match="parts_ref"):  # an index the sentence doesn't name is never dropped silently
-        list_message(Fault(parts.LIST_STEP, "parts_ref", "on_self", (("part", 1), ("entry", 2))))
+        list_message(Fault(parts.LIST_STEP, "parts_ref", "on_self", (("primitive", 1),)), WRITTEN)
+    with pytest.raises(KeyError, match="parts_ref"):  # an index the cause doesn't carry is never dropped silently
+        list_message(Fault(parts.LIST_STEP, "parts_ref", "on_self", (("part", 1), ("entry", 0))), WRITTEN)
+    with pytest.raises(KeyError, match="no written list"):  # a part's name needs the list the model wrote
+        list_message(Fault(parts.LIST_STEP, "parts_ref", "on_self", (("part", 1),)))
 
 
-def test_history_lines_name_their_round_and_no_code() -> None:
-    assert history_line(1, "kept") == "round 1's revision was kept."
-    assert history_line(2, "failed_m1") == "round 2's revision failed M1."
-    assert "_" not in history_line(3, "not_kept")
+def test_history_lines_name_their_round_and_no_code_or_metric() -> None:
+    assert history_line(1, "kept") == "round 1's revision replaced the object."
+    assert history_line(2, "failed_m1").startswith("round 2's revision was not used: ")
+    for outcome in feedback.ROUND_OUTCOMES:
+        line = history_line(3, outcome)
+        assert "_" not in line
+        assert "M1" not in line
+        assert "better" not in line  # the replacement rule never judges "better" (the prompt review's A12)
 
 
 def _edited_feedback(tmp_path: Path, edit: Any) -> Path:
@@ -332,7 +389,7 @@ def _edited_feedback(tmp_path: Path, edit: Any) -> Path:
         (lambda r: r.update(version=0), "version 0 is not 1"),
         (lambda r: r.pop("rounds"), "missing keys"),
         (lambda r: r["list_faults"]["parts_ref"].pop("on_self"), "expected"),
-        (lambda r: r["list_faults"]["parts_ref"].update(on_self="part {name} is on itself."), "on_self"),
+        (lambda r: r["list_faults"]["parts_ref"].update(on_self="part {part} is on itself."), "on_self"),
         (lambda r: r.update(closing_list="Reply {now}."), "closing_list"),
         (lambda r: r.update(parts_count="part {part} is short."), "parts_count"),
         (lambda r: r["rounds"].update(kept="kept."), "kept"),

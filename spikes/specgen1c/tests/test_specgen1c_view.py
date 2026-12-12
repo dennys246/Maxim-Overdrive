@@ -31,35 +31,33 @@ def _stool() -> PartsList:
 
 STOOL = _stool()
 
-STOOL_VIEW = """\
-Coverage:
-part 0 seat (seat): primitives 0; listed 1; present
-part 1 legs (leg): primitives 1, 2; listed 2; present
+STOOL_VIEW = f"""\
+Parts:
+part 0 seat (seat): primitives 0; built 1 of 1 listed
+part 1 legs (leg): primitives 1, 2; built 2 of 2 listed
 Contacts:
 parts 0 and 1: touch
-Chains to the floor:
-part 0: 0 -> 1 -> floor
-part 1: 1 -> floor
-Sizes (width x depth x height):
-object: 40 x 40 x 34 cm
-part 0 seat: 40 x 40 x 4 cm
-part 1 legs: 40 x 40 x 30 cm
-Views (each character is 10 cm):
+Not reaching the floor: none
+Extents in cm, (x, y, z) low corner to high corner:
+object: (0, 0, 0) to (40, 40, 34)
+part 0 seat: (0, 0, 30) to (40, 40, 34)
+part 1 legs: (0, 0, 0) to (40, 40, 30)
+{grids.LEGEND}
 Top (from above; x right, y up)
-0000
-0000
-0000
-0000
+ 30 0000
+ 20 0000
+ 10 0000
+  0 0000
 Front (from -y; x right, z up)
-0000
-1..1
-1..1
-1..1
+ 30 0000
+ 20 1..1
+ 10 1..1
+  0 1..1
 Side (from +x; y right, z up)
-0000
-1111
-1111
-1111"""
+ 30 0000
+ 20 1111
+ 10 1111
+  0 1111"""
 
 # A table: a top on two legs, a lamp on the top, a shelf 2 cm short of each leg, a peg 2 cm into the top.
 TABLE_PLAN = [
@@ -89,18 +87,47 @@ def _converted(content: str) -> Converted:
 def test_the_stool_under_t2_reads_as_the_brief_lists_it() -> None:
     converted = _converted(insert(r1p(*STOOL_PRIMS), STOOL, grammar=True))
     assert view.render(view.VIEW_1, converted, tol=TOL, listed=STOOL) == STOOL_VIEW
-    assert view.render(view.VIEW_1A, converted, tol=TOL, listed=STOOL) == STOOL_VIEW.split("\nViews", maxsplit=1)[0]
+    assert (
+        view.render(view.VIEW_1A, converted, tol=TOL, listed=STOOL)
+        == STOOL_VIEW.split("\n" + grids.LEGEND, maxsplit=1)[0]
+    )
 
 
-def test_contacts_name_touches_overlaps_gaps_up_to_5_cm_and_each_chain() -> None:
+def test_contacts_name_touches_overlaps_gaps_up_to_5_cm_and_each_floating_primitive() -> None:
     text = view.render(view.VIEW_1A, _converted(TABLE), tol=TOL)
-    contacts = text.split("Contacts:\n")[1].split("\nSizes")[0]
+    contacts = text.split("Contacts:\n")[1].split("\nExtents")[0]
     assert contacts == (
         "parts 0 and 1: touch\nparts 0 and 2: touch\nparts 0 and 4: overlap by 2 cm\nparts 1 and 3: 2 cm apart\n"
-        "parts 2 and 4: 2 cm apart\nChains to the floor:\npart 0: 0 -> 1 -> floor\npart 1: 1 -> floor\n"
-        "part 2: 2 -> 0 -> 1 -> floor\npart 3: no chain to the floor\npart 4: 4 -> 0 -> 1 -> floor"
+        "parts 2 and 4: 2 cm apart\nNot reaching the floor:\n"
+        "primitive 4 (part 3 shelf): no chain of contacts down to the floor"
     )
-    assert "part 2 lamp: 20 x 20 x 6 cm" in text
+    assert "part 2 lamp: (40, 20, 74) to (60, 40, 80)" in text
+
+
+def test_a_floating_primitive_inside_a_grounded_part_is_shown() -> None:
+    """The prompt review's B-1: one leg of four floats 5 cm up. Step 5 finds it, and so must the view; the part's other
+    primitives reach the floor, so a part-level chain would have called it grounded."""
+    legs = [box([0, 0, 0], [4, 4, 30], 1), box([36, 0, 0], [40, 4, 30], 1), box([0, 36, 0], [4, 40, 30], 1)]
+    floating = r1(
+        [plan("seat", [1], "seat"), plan("legs", ["floor"], "leg")],
+        box([0, 0, 30], [40, 40, 34], 0),
+        *legs,
+        box([36, 36, 5], [40, 40, 25], 1),
+    )
+    c = checked(floating)
+    assert [f.code for f in c.rule_faults] == ["parts_disconnected"]
+    assert c.converted is not None
+    text = view.render(view.VIEW_1A, c.converted, tol=TOL)
+    assert "primitive 4 (part 1 legs): no chain of contacts down to the floor" in text
+
+
+def test_two_parts_meeting_only_at_an_edge_are_named_as_not_in_contact() -> None:
+    """The prompt review's N-1: an edge reads as "0 cm apart" otherwise, which looks like touching."""
+    edge = r1(
+        [plan("a", ["floor"]), plan("b", ["floor"])], box([0, 0, 0], [10, 10, 10], 0), box([10, 10, 0], [20, 20, 10], 1)
+    )
+    text = view.render(view.VIEW_1A, _converted(edge), tol=TOL)
+    assert "parts 0 and 1: meet only at an edge or corner, which is not contact" in text
 
 
 def test_a_gap_past_5_cm_one_part_alone_and_an_overlap_within_a_part() -> None:
@@ -122,21 +149,6 @@ def _object(shapes: list[Shape], owners: list[int], n: int) -> view.Object:
     return view.Object(tuple(shapes), tuple(owners), names, ("other",) * n, None)
 
 
-def test_a_chains_tie_goes_to_the_lowest_index_one_level_closer_to_the_floor() -> None:
-    """Plan §3 item 11: 0 and 1 on the floor, 5 on 0, 3 on 1, and 7 on both 5 and 3: 7's chain runs through 3."""
-    shapes = [
-        _box((0, 0, 0), (10, 10, 10)),  # part 0
-        _box((50, 0, 0), (60, 10, 10)),  # part 1
-        _box((0, 0, 10), (10, 10, 20)),  # part 5, on 0
-        _box((50, 0, 10), (60, 10, 20)),  # part 3, on 1
-        _box((0, 0, 20), (60, 10, 30)),  # part 7, on 5 and 3
-    ]
-    lines = view.chains(_object(shapes, [0, 1, 5, 3, 7], 8), TOL)
-    assert lines[8] == "part 7: 7 -> 3 -> 1 -> floor"
-    assert lines[6] == "part 5: 5 -> 0 -> floor"
-    assert lines[3] == "part 2: no chain to the floor"
-
-
 def test_a_pair_of_parts_overlapping_twice_prints_the_deeper_overlap() -> None:
     shapes = [
         _box((0, 0, 0), (100, 100, 10)),  # part 0, a slab
@@ -147,13 +159,12 @@ def test_a_pair_of_parts_overlapping_twice_prints_the_deeper_overlap() -> None:
     assert any(line.startswith("parts 0 and 1:") and line.endswith("overlap by 4 cm") for line in pairs), pairs
 
 
-def test_a_part_with_no_primitive_is_missing_with_no_size_and_no_chain() -> None:
+def test_a_part_with_no_primitive_shows_none_and_no_extent() -> None:
     plan_ = (PlanPart("a", "top", ("floor",)), PlanPart("b", "leg", ("floor",)))
     converted = Converted(_converted(TABLE).spec, plan_, (0,) * len(TABLE_PRIMS))
     text = view.render(view.VIEW_1A, converted, tol=TOL)
-    assert "part 1 b (leg): no primitives; missing" in text
+    assert "part 1 b (leg): no primitives\n" in text
     assert "part 1 b: none" in text
-    assert "part 1: no chain to the floor" in text
 
 
 # --- the grids ------------------------------------------------------------------------------------------------------
@@ -161,14 +172,19 @@ def test_a_part_with_no_primitive_is_missing_with_no_size_and_no_chain() -> None
 
 def _grids(content: str) -> list[list[str]]:
     """The top, front and side views' rows."""
-    text = view.render(view.VIEW_1, _converted(content), tol=TOL).split("Views (each character is 10 cm):\n")[1]
+    text = view.render(view.VIEW_1, _converted(content), tol=TOL).split(grids.LEGEND + "\n")[1]
     found: list[list[str]] = []
     for line in text.split("\n"):
         if line.startswith(("Top", "Front", "Side")):
             found.append([])
         else:
-            found[-1].append(line)
+            found[-1].append(_cells(line))
     return found
+
+
+def _cells(row: str) -> str:
+    """A row without its lower-edge label."""
+    return row[grids.LABEL_WIDTH + 1 :]
 
 
 def test_a_1_cm_part_marks_a_cell_in_every_view_and_only_where_it_has_area() -> None:
@@ -205,7 +221,7 @@ def test_a_disc_marks_only_the_cells_it_meets_inside_its_bounding_square() -> No
     """Brief §5 item 4: positive area. A 50 cm disc at (50, 50): the corner cells stay empty, and a cell the disc
     meets at one point (its corner 50 cm from the centre: 30, 40, 50) is not marked."""
     disc = _cyl(50, 50, 50, 0, 10)
-    top = grids.grid([disc], [0], grids.VIEWS[0])
+    top = _rows([disc], [0], grids.VIEWS[0])
     assert top[0] == top[-1] == "..000000.."
     assert top[1] == top[-2] == ".00000000."
     assert all(row == "0000000000" for row in top[3:7])
@@ -214,10 +230,21 @@ def test_a_disc_marks_only_the_cells_it_meets_inside_its_bounding_square() -> No
 def test_from_the_front_and_the_side_the_face_nearer_the_viewer_shows() -> None:
     """Two parts one behind the other in one cell: the nearer face shows, not the lower index."""
     far, near = _box((0, 50, 0), (10, 60, 10)), _box((0, 0, 0), (10, 10, 10))
-    assert grids.grid([far, near], [0, 1], grids.VIEWS[1]) == ["1"]  # from -y the least y is nearer
+    assert _rows([far, near], [0, 1], grids.VIEWS[1]) == ["1"]  # from -y the least y is nearer
     low_x, high_x = _box((0, 0, 0), (10, 10, 10)), _box((50, 0, 0), (60, 10, 10))
-    assert grids.grid([low_x, high_x], [0, 1], grids.VIEWS[2]) == ["1"]  # from +x the greatest x is nearer
-    assert grids.grid([high_x, low_x], [0, 1], grids.VIEWS[2]) == ["0"]
+    assert _rows([low_x, high_x], [0, 1], grids.VIEWS[2]) == ["1"]  # from +x the greatest x is nearer
+    assert _rows([high_x, low_x], [0, 1], grids.VIEWS[2]) == ["0"]
+
+
+def _rows(shapes: list[Shape], owners: list[int], v: grids.Projection) -> list[str]:
+    return [_cells(row) for row in grids.grid(shapes, owners, v)]
+
+
+def test_each_row_is_led_by_its_cells_lower_edge_in_cm() -> None:
+    """The prompt review's S-3: rows print top first, so the model needn't count to find a row's height."""
+    tall = _box((0, 20, 15), (10, 30, 45))
+    assert grids.grid([tall], [0], grids.VIEWS[1]) == [" 35 0", " 25 0", " 15 0"]  # from the object's lowest corner
+    assert grids.grid([tall], [0], grids.VIEWS[0]) == [" 20 0"]
 
 
 def test_every_object_m1_can_pass_fits_the_grids() -> None:
@@ -231,7 +258,7 @@ def test_an_object_wider_than_30_cells_is_refused() -> None:
     with pytest.raises(ValueError, match="past 30"):
         grids.grid([wide], [0], grids.VIEWS[0])
     full = Shape(((0, 0, 0), (3_000_000, 100_000, 100_000)), None)
-    assert len(grids.grid([full], [0], grids.VIEWS[0])[0]) == 30
+    assert len(_rows([full], [0], grids.VIEWS[0])[0]) == 30
 
 
 # --- refusals -------------------------------------------------------------------------------------------------------

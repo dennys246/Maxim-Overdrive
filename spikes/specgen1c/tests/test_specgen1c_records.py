@@ -182,4 +182,4 @@ def test_a_digest_of_another_scheme_is_refused(tmp_path: Path) -> None:
     head["pipeline"] = pipeline(pack="a" * 64, model="R", arm="B3", decoding={}, engine="sha512/c14n-1:" + "0" * 64)
     with pytest.raises(FileRefused, match="engine is a sha512/c14n-1 digest"):
         read_run(_write(tmp_path, head, []))
-    assert records.STEPS == ("T1", "T2", "T3", "T4", "final")
+    assert records.STEPS == ("P", "T1", "T2", "T3", "T4", "final")

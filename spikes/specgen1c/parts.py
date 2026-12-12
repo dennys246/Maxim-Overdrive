@@ -7,9 +7,11 @@
   entry to the whole of the name pattern (JSON Schema's ``pattern`` searches, and ``$`` matches before a final
   newline): under a grammar neither can break, and without one a break is refused, never guessed at.
 - **References** (``parts_ref``), causes in the brief's order, the first that holds: a duplicate name, a part named
-  ``floor``, an ``on`` entry naming no part, a part on itself, a part with no chain to the floor.
+  ``floor``, "floor" beside part names in an ``on`` (O165: floor goes alone), an ``on`` entry naming no part, a part
+  on itself, a part with no chain to the floor.
 - **Budget** (``parts_budget``): more than 12 parts (cause ``parts``), then counts summing past
-  ``imagination.Budget``'s primitive limit (cause ``primitives``), read from the engine's default budget.
+  ``imagination.Budget``'s primitive limit (cause ``primitives``), read from the engine's default budget; each fault
+  carries the count it found and the limit.
 
 A fault carries whole-number indices only (stage 1b's ``Fault``); a part's name, held to r1's part-name pattern, is
 looked up by index where a sentence names it (brief §3's one exception). ``insert`` turns an ``r1p`` geometry reply
@@ -170,8 +172,16 @@ def _floor_name(parts: Sequence[ListedPart]) -> Fault | None:
     return None
 
 
+def _on_floor_mixed(parts: Sequence[ListedPart]) -> Fault | None:
+    """ "floor" beside part names: the floor goes alone, as ``["floor"]`` (the prompt review's A11)."""
+    for p, part in enumerate(parts):
+        if FLOOR in part.on and part.on != (FLOOR,):
+            return _fault("parts_ref", "on_floor_mixed", part=p, entry=part.on.index(FLOOR))
+    return None
+
+
 def _on_unknown(parts: Sequence[ListedPart]) -> Fault | None:
-    """An entry naming no part: ``["floor"]`` alone is the floor; "floor" beside part names names no part."""
+    """An entry naming no part (``["floor"]`` alone is the floor, and floor beside names is refused before this)."""
     names = [part.name for part in parts]
     for p, part in enumerate(parts):
         if part.on == (FLOOR,):
@@ -205,7 +215,7 @@ def _no_chain(parts: Sequence[ListedPart]) -> Fault | None:
     return None
 
 
-PARTS_REF_CAUSES = (_duplicate_name, _floor_name, _on_unknown, _on_self, _no_chain)
+PARTS_REF_CAUSES = (_duplicate_name, _floor_name, _on_floor_mixed, _on_unknown, _on_self, _no_chain)
 
 
 def parts_ref(parts: Sequence[ListedPart]) -> Fault | None:
@@ -219,9 +229,10 @@ def parts_ref(parts: Sequence[ListedPart]) -> Fault | None:
 
 def parts_budget(parts: Sequence[ListedPart], max_primitives: int = MAX_PRIMITIVES) -> Fault | None:
     if len(parts) > MAX_PARTS:
-        return _fault("parts_budget", "parts", limit=MAX_PARTS)
-    if sum(p.count for p in parts) > max_primitives:
-        return _fault("parts_budget", "primitives", limit=max_primitives)
+        return _fault("parts_budget", "parts", count=len(parts), limit=MAX_PARTS)
+    total = sum(p.count for p in parts)
+    if total > max_primitives:
+        return _fault("parts_budget", "primitives", count=total, limit=max_primitives)
     return None
 
 

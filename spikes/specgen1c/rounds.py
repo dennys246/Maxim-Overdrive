@@ -8,8 +8,10 @@
   rounds. The loop runs only on an object that passed M1. So the loop never lowers M1 or C1 candidates (C1's
   automatic part is stage 1b's ``outcomes.Outcome.c1_candidate``; the test holds the loop to it, never a copy).
 
-A round's outcome is ``kept``, ``failed_m1`` or ``not_kept`` for a revision, or ``done`` or ``unread`` for a reply
-that ends the loop; the first three become the next rounds' history lines (``feedback.history_line``).
+A round's outcome is ``kept``, ``failed_m1`` or ``not_kept`` for a revision, ``list_refused`` for a T2 revision
+whose revised list fails the list call's refusals (O165: it is never checked further, and the loop goes on), or
+``done`` or ``unread`` for a reply that ends the loop; the first four become the next rounds' history lines
+(``feedback.history_line``).
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from dataclasses import dataclass
 
 ROUNDS = 3  # brief §5: the loop ends after 3 rounds (the seed schedule reads it here)
 KEPT, FAILED_M1, NOT_KEPT, DONE, UNREAD = "kept", "failed_m1", "not_kept", "done", "unread"
+LIST_REFUSED = "list_refused"
 ENDS = (DONE, UNREAD)
 
 
@@ -34,14 +37,19 @@ class Standing:
 
 @dataclass(frozen=True)
 class RoundReply:
-    """One round's reply as read: ``done``, ``unread`` (it failed to read), or a revision with its standing."""
+    """One round's reply as read: ``done``, ``unread`` (it failed to read), ``list_refused`` (a T2 revision whose
+    list was refused), or a revision with its standing."""
 
-    kind: str  # "done", "unread" or "revision"
+    kind: str  # "done", "unread", "list_refused" or "revision"
     standing: Standing | None = None
 
     def __post_init__(self) -> None:
-        if (self.kind == "revision") != (self.standing is not None) or self.kind not in (*ENDS, "revision"):
-            raise ValueError(f"a round reply is done, unread, or a revision with its standing: {self!r}")
+        if (self.kind == "revision") != (self.standing is not None) or self.kind not in (
+            *ENDS,
+            LIST_REFUSED,
+            "revision",
+        ):
+            raise ValueError(f"a round reply is done, unread, list_refused, or a revision with its standing: {self!r}")
 
 
 def replaces(current: Standing, revision: Standing) -> bool:

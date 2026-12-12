@@ -1,0 +1,109 @@
+# Stage 1c's own call texts for pack 5 (stage1c_brief.md §4, §5; O164, O165): what only stage 1c sends, beside
+# pack_05.yaml, whose common text, slots and deltas they extend. Read by texts.py, which holds every example to the
+# list check and to pack 5's own example objects, and derives the r1p and round-1 schemas from pack 5's r1_h3 and
+# parts-1 (formats.yaml), so neither can drift. Never edited once a run has used it.
+#
+# Each text says what to do in plain words and claims no more than the checks find (O164). The prompt review's
+# findings each answers: the list call's terms are defined where the model writes them (B S-11, A N8) and it lists
+# no example nouns (A3, C6); under T2 the geometry call is told the list is fixed and given it numbered, and is never
+# told to add parts (A2, B-2, S-10); a round carries the same rules as the geometry call, states one goal in the
+# view's terms, and promises nothing about how a revision or "done" is judged (A12, S-6, S-12); under T2 a round
+# may revise the list (O165).
+version: 1
+pack: 5
+
+list_call:
+  system: |
+    You plan physical objects for a simulated world, part by part, before they are built. Reply with one JSON object
+    and nothing else: {"format": "parts-1", "parts": [...]}.
+
+    Include every part the request names, and only the other parts the object can't do its job without. Each part is
+    {"name": ..., "source": ..., "count": ..., "function": ..., "on": ...}, with the keys in that order:
+    - "name": a short name of at most 8 lowercase letters or digits, then up to two more of at most 7, joined by _.
+      Every part has its own name, and no part is named floor.
+    - "source": "named" if the request names the part, else "implied".
+    - "count": how many primitives (boxes or upright cylinders) the part will be built from, 1 to 8. Several alike
+      pieces can be one part with that count.
+    - "function": one of $functions.
+    - "on": the names of the parts it rests on, 1 to 4 of them, or ["floor"] for a part that stands on the floor.
+      Floor goes alone. A part touches every part it rests on: it shares part of a face with it.
+    Every part reaches the floor through a chain of on entries. A list has at most 12 parts, and its counts add up to
+    at most 32.
+  user_template: "Design: {prompt}"
+  # Stage 1's four objects, as pack 5's examples hold them: each list's names, functions and "on" are the example's
+  # plan, each count its built primitives (texts.py holds both).
+  examples:
+    - prompt: a wooden footstool
+      parts:
+        - {"name": "seat", "source": "implied", "count": 1, "function": "seat", "on": ["legs"]}
+        - {"name": "legs", "source": "implied", "count": 4, "function": "leg", "on": ["floor"]}
+    - prompt: a steel locker
+      parts:
+        - {"name": "left_side", "source": "implied", "count": 1, "function": "panel", "on": ["floor"]}
+        - {"name": "right_side", "source": "implied", "count": 1, "function": "panel", "on": ["floor"]}
+        - {"name": "back", "source": "implied", "count": 1, "function": "panel", "on": ["floor"]}
+        - {"name": "bottom", "source": "implied", "count": 1, "function": "base", "on": ["floor"]}
+        - {"name": "top", "source": "implied", "count": 1, "function": "top", "on": ["left_side", "right_side", "back"]}
+        - {"name": "door", "source": "implied", "count": 1, "function": "door", "on": ["bottom"]}
+    - prompt: a concrete birdbath
+      parts:
+        - {"name": "pedestal", "source": "implied", "count": 1, "function": "post", "on": ["floor"]}
+        - {"name": "basin", "source": "implied", "count": 1, "function": "top", "on": ["pedestal"]}
+    - prompt: a glass aquarium on a steel stand
+      parts:
+        - {"name": "legs", "source": "implied", "count": 4, "function": "leg", "on": ["floor"]}
+        - {"name": "stand_top", "source": "named", "count": 1, "function": "top", "on": ["legs"]}
+        - {"name": "tank", "source": "named", "count": 5, "function": "panel", "on": ["stand_top"]}
+
+# T2's geometry call: pack 5's instructions for the arm, with these slots in place of the arm's own. `scope` is the
+# list's, so nothing here asks for a part the list lacks; `reply` replaces H1's, whose `parts` key the r1p grammar
+# forbids.
+geometry_t2:
+  slots:
+    scope: "Build the object from the parts list given with the request. The list is fixed: build each part on it."
+    reply: |-
+      Reply with {"format": "r1p", "intent": one sentence saying what the parts are, "name": a lowercase_snake_case
+      name, "primitives": [...]}, with the keys in that order.
+      - Every primitive starts with "part": the number of its part in the list.
+      - Each part has at least its count of primitives.
+      - A part touches every part it is on: one of its primitives touches a primitive of that part. A part on the
+        floor has a primitive standing on the floor.
+  user_template: "Design: {prompt}\n\nParts list, fixed:\n{parts}"
+  part_line: "{index}: {name} ({function}), {count} or more primitives, on {on}"
+
+# A round (brief §5): the arm's geometry instructions (T2's under T2), these slots in place, then the round's goal.
+# `checks` is empty: a round feeds no fault back, and its view shows overlaps and floating primitives itself.
+round:
+  slots:
+    scope: "Build every part the request needs."
+    checks: ""
+  slots_t2:
+    checks: ""
+    scope: "Build every part the request needs; you may add, remove or change parts in the list."
+    reply: |-
+      Reply with {"format": "round-1", "parts": [...], "intent": one sentence saying what the parts are, "name": a
+      lowercase_snake_case name, "primitives": [...]}, with the keys in that order.
+      - "parts" is the whole parts list, as the list shown gives it, changed where a part must be added, removed or
+        changed.
+      - Every primitive starts with "part": the number of its part in your list.
+      - Each part has at least its count of primitives, and touches every part it is on; a part on the floor has a
+        primitive standing on the floor.
+  goal: |-
+    This is a revision round. You are shown the request, the object you built, a text view of it, and what happened
+    to your earlier revisions. Compare the view with the request. If a part the request needs is missing, placed
+    wrongly, the wrong shape or size, overlapping another, or not reaching the floor, reply with the whole corrected
+    object. Otherwise reply {"format": "done-1"}.
+  headings:
+    parts: "Parts list:"
+    object: "Your object (write intent and name afresh):"
+    view: "Its view:"
+    history: "Earlier revisions:"
+
+# done-1 (brief §5). r1p and round-1 are derived by texts.py from pack 5's r1_h3 and formats.yaml's parts-1, never
+# written here.
+done_1:
+  type: object
+  additionalProperties: false
+  required: [format]
+  properties:
+    format: {const: done-1}

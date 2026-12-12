@@ -8,17 +8,15 @@ brief holds stage 1c's contract; the judge's has its own (`stage1c_j0.md`). Ther
 
 ## 1. What stage 1b showed
 
-- **No local arm is good enough.** On R, H1 and H2 each moved C1 by about +0.07, intervals reaching zero; the rule
-  adopted nothing on R (H3 on S). The arms cleaned faults, not objects: C1 candidates rose from 0.27 to 0.60, C0
-  stayed at 0.41–0.46.
+- **No local arm is good enough.** The arms cleaned faults, not objects: C1 candidates rose from 0.27 to 0.60
+  while C0 stayed at 0.41–0.46, and the rule adopted nothing on R (H3 on S).
 - **Most remaining misses are semantic.** Of 48 noted weak R items (`spikes/specgen1b_diag/`), 35 are
-  semantic (a missing part, another object, a wrong axis or shape; an item may carry several), 14 placement (6
-  under B0, 1 under B3), 4 world types.
+  semantic (a missing part, another object, a wrong axis or shape), 14 placement, 4 world types.
 - **The local models stop early.** No local attempt reached 4,096 tokens; B3's median reply is about 350 tokens
   (thinking off), C2's about 1,830 (thinking on).
 - **The world doesn't hold thin parts yet.** Cell-centre voxelization at 0.1 m leaves 36–78% of the primitives of a
   cell's M1 passes without a cell (`spikes/specgen1b_diag/voxel_survival.json`). Stage 1c judges specs and never shows
-  the model this (O156, D36 (3)). `subcell_solids.md` S1, scheduled after 6.0b (O156 (6)), removes the rule.
+  the model this (O156, D36 (3)).
 
 ## 2. Questions
 
@@ -27,6 +25,8 @@ current pipeline and is kept or dropped by the owner's judgement (§7). A kept m
 step starts from. The first baseline is B3 (pack 4: r1 with H3 boxes and both feedback loops), the owner's choice
 over stage 1b's rule 3 (O156 (2)).
 
+- **P, the pack.** Does pack 5, pack 4 with the prompt review's fixes, make better objects on B3? It runs first,
+  so later steps aren't read through a rewrite (O165).
 - **T1, thinking.** Does R with thinking on make better objects than the same pipeline with thinking off?
 - **T2, a parts list.** Does it help when a first call lists the object's parts (§4) and the geometry call works
   from that list, checked against it? T2 tries the call and its check together.
@@ -34,7 +34,7 @@ over stage 1b's rule 3 (O156 (2)).
   "done", help? Its view and round are stated whether or not T2 was kept.
 - **T4, decomposition with assembly.** Does writing each part in its own frame, placed by an assembler, help? T4
   runs only if placement is the main reason for at least a quarter of the owner's not-yes labels in the last R&D
-  step (§7), the owner's trigger, not an outcome bar. Its contract is its own document, with its own review.
+  step (§7), the owner's trigger, not an outcome bar. Its contract is its own document.
 - **The final test** asks whether the pipeline R&D ends with is ready, on local and hosted models alike (§7).
 
 ## 3. What stays from stage 1b
@@ -43,13 +43,13 @@ over stage 1b's rule 3 (O156 (2)).
   read-only and unchanged. The list check and the view decide no M1 or C1 verdict. Under T2 the list reaches M1
   through its own refusals and through step 3, which judges its parts and `on` as plan parts (§4).
 - **The decoding.** Temperature 0.7 with every other sampler off; retry seeds by `protocol.retry_seed`.
-- **The world's limits** are `imagination.Budget`'s. Larger objects built from several imagined objects are left
-  out (O154).
+- **The world's limits** are `imagination.Budget`'s.
 - **The fences.** The generator is the world's writer, not the agent's imagination (O57). Stage 1b's feedback rule
   holds (`stage1b_brief.md` §4): fixed sentences per code, no world outcome, nothing that becomes a `RefusalCode`,
   `agent_text` or anything an NPC reads. Stage 1c's one exception: part names the model wrote, held to r1's
   part-name pattern, appear in feedback and in the view, inside the generator's loop only. Step 2 strips them before
-  `place`.
+  `place`. Stage 1b's codes are fed through stage 1c's own versioned copy of its sentences, corrected
+  where they misstate their check; the checks are unchanged (O165).
 - **Hosted output** never becomes examples, prompts or training data (O58, O97). Hosted generators run only in the
   final test's hosted lane.
 
@@ -73,36 +73,39 @@ than 12 parts, or counts summing past `imagination.Budget`'s primitive limit; th
 **The geometry call** receives the list and writes `r1p`: r1 without `parts`. Code inserts the list as r1's plan
 parts (each `on` resolved to indices), so the plan is stored once, and steps 1 to 5 run unchanged.
 
-**The list check,** after step 5, on authored geometry: every listed part has at least `count` primitives (step 3
-already holds each `on` and each part's first primitive). Its fault, `parts_count`, is fed back with the part's
-index and name, and an attempt with one doesn't pass the loop; it decides no M1 or C1 verdict. Stage 1c's codes and
-sentences live in its own `feedback.yaml`. It catches a listed part never built, not
+**The list check,** after step 5, on authored geometry: every listed part has at least `count` primitives. Its fault, `parts_count`, is fed back with the part's
+index and name, and an attempt with one doesn't pass the loop; it decides no M1 or C1 verdict. It catches a listed part never built, not
 a part the list forgot.
 
 ## 5. The text view (T3)
 
 Code turns the current object into text (`view-1`). It is a pure function of the spec: parts in index order,
-contacts in index-pair order, and no set or dict iteration order reaching the text. It is tested for one output under two `PYTHONHASHSEED`s. It shows:
-1. **Coverage:** each part (the list's under T2, else r1's plan parts), its primitives, and whether it is present.
-2. **Contacts:** which parts touch, by step 5's contact rule; each gap between them up to 5 cm and each overlap,
-   in centimetres; and each part's chain to the floor.
-3. **Sizes:** the object's width, depth and height, and each part's, in centimetres.
-4. **Three views:** top, front and side, as character grids at 10 cm, at most 30 × 30 each. A part marks every
-   character cell its projection overlaps by any positive area, so no part with a primitive is missing; where parts
-   share a cell, the one nearest the viewer shows, then the lowest index.
+contacts in index-pair order, and no set or dict iteration order reaching the text. It is tested for one output under
+two `PYTHONHASHSEED`s. It shows (O165):
+1. **Parts:** each part (the list's under T2, else r1's plan parts), its primitives, and under T2 its built count
+   against its listed count.
+2. **Contacts:** which parts touch, by step 5's contact rule; each gap between them up to 5 cm, each overlap, and
+   each pair meeting only at an edge or corner, in centimetres; and each primitive step 5 finds with no chain to
+   the floor.
+3. **Extents:** the object's and each part's, from corner to corner in centimetres.
+4. **Three views:** top, front and side, as character grids at 10 cm, at most 30 × 30 each, with a legend and each
+   row's height. A part marks every cell its projection overlaps by any positive area, so no part with a primitive
+   is missing; where parts share a cell, the one nearest the viewer shows, then the lowest index.
 
 Every item reads the spec only. The view never states what the world holds (D36 (3)). A view without item 4 is
 `view-1a`; T3's plan says whether it measures that first.
 
 **The loop** runs only on a sample whose scored attempt passed M1; every other sample is scored as it stands.
-**A round** is a fresh conversation built from state: the prompt, the list (under T2), the current object
-re-serialized from its parsed spec in the arm's form (H3's corner and size under B3), without `name` or `intent`,
-its view, and one line per earlier round, built by code from fixed sentences that name no code ("round 1's revision
-was kept"; "round 2's revision failed M1"). A round is one call, with no retry. It returns, under one grammar, a
-revised object in the arm's reply format (`r1p` under T2, so its parts stay the list's) or `{"format": "done-1"}`. A revision runs steps
-1 to 5 and the list check, and replaces the current object only if it passes M1 and, each counted separately, has no
-M2 flag the current object lacks, no more step 5 faults and no more list faults. **The scored object** is the current one when the loop ends: at `done`, at a reply
-that fails to read, or after 3 rounds. So the loop never lowers M1 or C1 candidates.
+**A round** is a fresh conversation built from state: the generator's rules in the geometry call's words, the
+prompt, the list (under T2), the current object re-serialized from its parsed spec in the arm's form, without
+`name` or `intent`, its view, and one plain line per earlier round from fixed sentences that name no code ("round
+1's revision replaced the object"; "round 2's revision broke a world rule"). A round is one call, with no retry. It
+returns, under one grammar, a revised object in the arm's reply format or `{"format": "done-1"}`; under T2 the
+revision is `round-1`, a revised list with the `r1p` object built from it, the list held to §4's refusals first
+(O165). A revision runs steps 1 to 5 and the list check, and replaces the current object only if its list passes,
+it passes M1 and, each counted separately, it has no M2 flag the current object lacks, no more step 5 faults and no
+more list faults. **The scored object** is the current one when the loop ends: at `done`, at a reply that fails to
+read, or after 3 rounds. So the loop never lowers M1 or C1 candidates.
 
 ## 6. Thinking, tokens and context
 
@@ -127,7 +130,7 @@ step, and the owner may stop sooner. The owner labels the C1 candidates, blind t
 panel. A mechanism is kept if its yes rate over the step's batches isn't lower and its objects look better to the
 owner (O157). The record calls it a judgement, with the
 counts: about 20 prompts can't resolve effects near 0.10.
-R&D runs on local models only, so it spends no hosted money.
+R&D runs on local models only.
 
 **The final test** (O157) decides readiness once, on the pipeline R&D ends with, in two lanes: R (local), and the
 same pack and loop on a hosted model pinned before the test. The hosted lane follows stage 1b's hosted path (O109,
@@ -153,7 +156,7 @@ R&D step's kept pipeline.
 prompt only: one seed doesn't fix the sampling once thinking, a list or a round changes what precedes the answer.
 
 **The evolution panel** (owner, 2026-12-11) shows how the pipeline changes and decides nothing. 10 dev prompts,
-chosen once before T1 and never in an R&D batch, at least one per dev stratum except `impossible`, three of them chosen by the owner for a
+chosen once before P and never in an R&D batch, at least one per dev stratum except `impossible`, three of them chosen by the owner for a
 part that stage 1b's objects lacked, the rest drawn by a seed in the instrument. Each prompt runs at seeds 0, 1 and 2: 30 samples per pipeline. B3 runs it, then
 each step's arms and each kept pipeline, on the same 30 prompt and seed pairs. One page shows them prompt by prompt, side by
 side in stage order. A step's arms enter the panel only after that step's labels close. Nothing on it is counted, and no hosted model runs it.
@@ -168,11 +171,9 @@ Stage 1c's run records are `specgen1c-run` v1. A sample's key is (step or `final
 where pipeline is the digest of the pack, model, arm, decoding and engine configuration. Every call is recorded
 with its role (list, geometry, round k), attempt, seed and reply, and the scored object is named. Labels are
 `specgen1c-labels` v1 (rater: owner or judge; value: `yes` or `not_yes`; main reason) and the panel is
-`specgen1c-panel` v1. `parts-1`, `r1p`, `done-1` and `view-1` are versioned in the frozen instrument, with each
+`specgen1c-panel` v1. `parts-1`, `r1p`, `round-1`, `done-1` and `view-1` are versioned in the frozen instrument, with each
 round's message digest in its record. Each step and the final test have a frozen instrument and provenance headers. A scorer
-runs twice under different `PYTHONHASHSEED`s and prints one digest, on the tree its runs recorded. Stage 1b's two
-open items (`serve.py`'s exemption from B47's scan; five default-tier tests of 9–34 s without `slow`) move to
-stage 1c's build, whose harness replaces `serve.py` (O157).
+runs twice under different `PYTHONHASHSEED`s and prints one digest, on the tree its runs recorded. Stage 1b's two open items move to stage 1c's build (O157).
 
 A mechanism that ships sits on the generator's side of `imagination.parse` and `judge`, adds no check inside the
 gate, and reads the world's contact rule (`subcell_solids.md` §5.1, §8.4). A kept T2 is evidence for O57's Phase 6
@@ -183,7 +184,6 @@ question.
 - **Ruled (O158):** the base game works on local models, refined until it does; a hosted caller stays the
   player's opt-in (O58), with efficient calls and the provider's rules kept.
 - **Open:** the latency ceiling per object (O156 (4) left it to this answer; proposed: set after the final test).
-- **Ruled (O157):** stage 1b's two open items move to stage 1c's build (§9).
 - **To set before the final test:** the hosted lane's model and spend cap; J0's cap.
 
 ## 11. Out of scope

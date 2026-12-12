@@ -38,7 +38,7 @@ from specgen1c.seeds import BASE_SEEDS, GEOMETRY, LIST, ROLES, ROUND, SCHEDULE, 
 
 FORMAT, VERSION = "specgen1c-run", 1
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")  # a file's SHA-256, as stage 1b's freeze manifest and Pack.sha256 write it
-STEPS = ("T1", "T2", "T3", "T4", "final")
+STEPS = ("P", "T1", "T2", "T3", "T4", "final")  # P: the pack step (O165)
 HEADER_KEYS = {"kind", "format", "version", "step", "pipeline", "prompt_set", "provenance"}
 PIPELINE_KEYS = {"digest", "pack", "model", "arm", "decoding", "engine"}
 SAMPLE_KEYS = {"kind", "version", "key", "prompt", "calls", "scored"}
