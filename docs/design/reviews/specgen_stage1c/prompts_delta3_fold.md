@@ -17,11 +17,11 @@ module is at 100%.
 | F1 `text_hashes` reads the files when called | deferred to step 5 | The runner hashes the bytes each loader parsed. Nothing runs a batch before then. |
 | F2 every arm names all three files | fixed by stating it | Brief §9, O165a (4) and `records.pipeline` say the three files are named read or not: a fixed set no runner can trim, at the cost of a split pipeline on an edit to an unread file. |
 | F3 N2-a names the wrong field | fixed | Plan step 4 says the hosted object's `name`. |
-| F4 the dry run's go | for the owner | Asked with A14; plan step 4 says so. |
+| F4 the dry run's go | fixed | Approved (O165b); plan step 4 cites it. |
 | F5 "the fewest primitives" | fixed | Reverted to "how many primitives the part will be built from"; the round's later bullet says built parts have at least it. A test holds both. |
 | D2-3, D11 | as F4 | Both fire on the dry run. |
 
 **The rounds stop here (owner, 2026-12-12: "stop the rounds").** This is the third paper round
 on the prompt text, and each has found new SHOULD-FIX items in text the previous fold added, the point at which the
-charter stops paper rounds; what is left is mechanism (F1) or the owner's (F4, A14; the owner confirmed O165a). Checks after this fold: 313 tests pass; source modules at 100% branch coverage;
+charter stops paper rounds; what is left is mechanism (F1) and the owner has ruled the rest: O165a confirmed, A14 kept as is and the dry run approved (O165b). Checks after this fold: 313 tests pass; source modules at 100% branch coverage;
 mypy shows only stage 1b's `jsonschema` stub error; ruff is clean.

@@ -32,7 +32,7 @@ status stays **open** until a delta reviewer reads the tree and sets it (O25).
 | A11 `on_unknown` and `parts_count` misstate | fixed | `on_floor_mixed`; "needs at least {count}". |
 | A12 history jargon, false "no better", no goal | fixed | Plain lines naming no metric; the round's goal (`texts_05.yaml::round.goal`). |
 | A13 coverage can't say missing | fixed | `view.parts`: "built n of m listed"; "present" is gone. |
-| A14 examples (1 cm sheets, solid basin, no handle) | **open for the owner** | Stage 1b's reader fixes the examples to stage 1's four objects. Changing them is a reader change O165 didn't rule on. |
+| A14 examples (1 cm sheets, solid basin, no handle) | kept as is (owner, O165b) | Stage 1b's reader fixes the examples to stage 1's four objects. Changing them is a reader change O165 didn't rule on. |
 | A15 no wheel or roof function | deferred (O165) | The function list is a check and stays. Trigger: T2's labels show a part forced into `other`. |
 | N1 grammar-enforced rules | fixed | The extent rule is stated once; the refusal list is cut. |
 | N2 floor and lowest level | fixed | "The floor is z = 0, the object's lowest level", and the lowest corner is at the origin. |

@@ -1,6 +1,6 @@
 # Spec generator spike, stage 1c: build plan (draft, 2026-12-11; not frozen)
 
-The contract is `stage1c_brief.md`; J0's is `stage1c_j0.md`; the rulings are O154, O156, O157, O158, O164 and O165. This plan
+The contract is `stage1c_brief.md`; J0's is `stage1c_j0.md`; the rulings are O154, O156, O157, O158, O164, O165 and O165b. This plan
 orders the build and lists every choice the build made where the brief is silent (§3), each ruled by the owner
 or confirmed by the owner in O165a.
 It restates none of the brief's contract. Code lives in `spikes/specgen1c/`, beside stage 1b, which it imports
@@ -88,9 +88,9 @@ folded as O165 rules and O165a records.
   M2's flags come from stage 1's `score.Sample`, as stage 1b's `outcomes._degenerate` reads them.
 - **Deferred here:** a round's object one primitive per line (N-4); its `round-1` list read by `parts.read_parts`, so
   every name a message echoes is held to the pattern, as a hosted object's `name` must be (N-d, N2-a); a revised
-  list's `parts_budget` warned and counted as the list call's (O164; N6); if the owner agrees (asked 2026-12-12), R's
-  rounds dry-run on three dev prompts, read by hand: a round that "corrects" an orientation reopens N-3, one that
-  misreads a grid column D11.
+  list's `parts_budget` warned and counted as the list call's (O164; N6); approved (O165b), R's rounds dry-run on
+  three dev prompts, read by hand: a round that "corrects" an orientation reopens N-3, one that misreads a grid column
+  D11.
 - **The view first measured:** `view-1` (proposed; question 12).
 - **Exit test:** with a fake model, the loop runs only on a sample whose scored attempt passed M1, ends at `done`,
   an unread reply or round 3, keeps only a revision `rounds.replaces` allows, and records each round's message
