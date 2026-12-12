@@ -70,8 +70,8 @@ The owner asked first whether Maxim plans paths. **It doesn't, by design.**
 2. **Moving obstacles.** Phase 1 replans only on `imagine` and admin `set_material`. Bodies blocking each other,
    crowds and doors need a replanning rule. That belongs to step 5b's successor once more than one body walks.
 3. **Where an NPC remembers things are.** Without place coding in Maxim, an NPC can walk to what it perceives
-   but has no learned map of the district. That is Maxim's open gap. Game evidence for it comes when Phase 4 NPCs
-   need to travel between places they can't see.
+   but has no learned map of the district. That is Maxim's open gap, which the owner made a parallel Maxim line
+   (O157, OD-C17).
 
 ## 3. Proposals
 
@@ -139,6 +139,10 @@ over internet round trips, a latency number, not a new rule. Localization and ac
 for the first player-facing text. Cinematics are dropped unless the story asks for them.
 
 ## 4. Questions for the owner
+
+**Ruled (owner, 2026-12-11; O157):** Q1 to Q5 as recommended. Q6 is changed: the mental map becomes a parallel
+Maxim line now, a new memory bio-system that extends vision (OD-C17), with a deep dive asked of Maxim's 1.3.6
+merge-train session.
 
 | # | Question | Recommendation |
 |---|---|---|
