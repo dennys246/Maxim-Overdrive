@@ -542,7 +542,7 @@ no runners, approval for first-time contributors, read-only default token). Item
 
 ## NPC authoring (proposed 2026-12-12)
 
-An NPC's dispositions are lived, not typed (O166). `docs/plans/npc_authoring_note.md` proposes a no-code workbench
+An NPC's dispositions are lived, not typed (O166); the note's six questions are ruled (O167). `docs/plans/npc_authoring_note.md` proposes a no-code workbench
 that fronts Phase 4's cradle writer, the NPC inspector and Exp 64's twin design: sketch, life, live, talk, inspect,
 compare. It also proposes a node graph over the creator-content note's mechanism format (#125) for world
 scripting. It is an input for the third planning session, and nothing is scheduled until then.

@@ -3,7 +3,7 @@
 **What this is.** An input for the third planning session (`docs/roadmap.md`, "The next steps after `v0.1.0`"),
 written 2026-12-12 at the owner's ask. It proposes; nothing here is a contract. It is the NPC half of what
 `docs/plans/engine_components_note.md` (PR #126) does for the world: that note's editor (EC1) and content harness
-(EC2) build and test places; this one builds and tests the people in them. The owner's questions are §5.
+(EC2) build and test places; this one builds and tests the people in them. The owner's questions and rulings are §5 (O167).
 
 **The owner's idea (2026-12-12, paraphrased).** Engines give creators interfaces to build behaviour without writing
 code. Build that, and in parallel something unique to Maxim: a tool where a creator makes and modifies Maxim NPCs,
@@ -148,9 +148,11 @@ Already filed: OD-B1 (replies recall memory), OD-B2 (a persona hook; under O166 
 - a question to the crucible's revival (GL4 S1): which evidence would show a lived life changing conduct, and may a
   game's workbench runs count, through Maxim's process.
 
-## 5. Questions for the owner
+## 5. Questions for the owner, ruled
 
-| # | Question | Recommendation |
+The owner accepted every recommendation (O167, 2026-12-12).
+
+| # | Question | Ruling |
 |---|---|---|
 | Q1 | How does an NPC get its formative past: lived as scenes, written as memories, or both? | Both, labelled: formative episodes lived as scenes (`experienced`), background facts written (`narrated`) (NA3) |
 | Q2 | When to build, given Maxim's lived carry-over is inert today | Design after Exp 64's first verdict; build after Phase 4's three cradled NPCs. Until then, the loop's first slice is the inspector plus twins on the hand-built NPCs |
