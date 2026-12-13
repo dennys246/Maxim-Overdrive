@@ -42,5 +42,15 @@ Delta 2 (Client and rendering, Wire integrity) read delta 1's fold, `9bb3053..91
 
 | Finding | What the author did | Status |
 |---|---|---|
-| N1: `cross_renderer_key` refuses only logs `RENDERER_LINE` parses, so a git build's Mesa (a space in its version) is judged across renderers | The refusal matches `llvmpipe` in any line; the test gains that log, red under the old condition | open |
-| N2: O169's text never says which part of O155 it amends | One sentence: it amends O155 (5) only where the Direct3D 11 compile waited for the owner's PC (O169 stays under its family's 400 words) | open |
+| N1: `cross_renderer_key` refuses only logs `RENDERER_LINE` parses, so a git build's Mesa (a space in its version) is judged across renderers | The refusal matches `llvmpipe` in any line; the test gains that log, red under the old condition | fixed (delta 3: the old condition and `if False:` each turn it red) |
+| N2: O169's text never says which part of O155 it amends | One sentence: it amends O155 (5) only where the Direct3D 11 compile waited for the owner's PC (O169 stays under its family's 400 words) | fixed (delta 3: 345 words; the clause matches O155 (5)) |
+
+## Delta 3
+
+Delta 3 (Client and rendering, Wire integrity) read delta 2's fold, `914d10a..44b4c38`: 0 BLOCKER, 0 SHOULD-FIX, 1
+NIT, and found that no line of an ANGLE run's log names llvmpipe (ANGLE on Vulkan over lavapipe would, on Linux
+only, and fails loudly). The report is `delta3.md`.
+
+| Finding | What the author did | Status |
+|---|---|---|
+| N1: O169's inserted sentence left a 145-character line | The record's body rewrapped at 120, its words unchanged | fixed, the author's: a whitespace-only change to a record, no code (no delta round) |
