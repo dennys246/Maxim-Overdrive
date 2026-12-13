@@ -180,7 +180,7 @@ def test_the_engine_pin_agrees_everywhere():
     assert 'const STATUS: String = "stable"\n' in pin
     assert all(
         re.search(rf"^GODOT_{p}_SHA256=[0-9a-f]{{64}}$", PINS, re.MULTILINE)
-        for p in ("LINUX_X86_64", "MACOS_UNIVERSAL")
+        for p in ("LINUX_X86_64", "MACOS_UNIVERSAL", "WINDOWS_X86_64")
     )
 
 
@@ -190,8 +190,10 @@ def test_the_installer_refuses_a_download_with_another_digest():
     assert "check=(shasum -a 256 -c -)" in script
     assert 'rm -f "$dest/$zip"' in script  # a download that fails its digest is deleted
     assert "--proto '=https'" in script
-    assert '"$dest/$bin" --headless --version)"' in script
+    assert '"$dest/$bin" --headless --version | tr -d \'\\r\')"' in script  # Windows ends the line with \r\n
+    assert "set -euo pipefail" in script  # so the pipe keeps Godot's own failure
     assert 'version="$(HOME="$home" XDG_DATA_HOME=' in script  # Godot runs with HOME inside <dest> (S2D-N3)
+    assert 'APPDATA="$home/AppData/Roaming" LOCALAPPDATA="$home/AppData/Local"' in script  # and Windows' APPDATA
 
 
 def _detected(tmp_path: Path, system: str, machine: str) -> subprocess.CompletedProcess[str]:
@@ -211,6 +213,7 @@ def _detected(tmp_path: Path, system: str, machine: str) -> subprocess.Completed
         ("Linux", "x86_64", "linux-x86_64"),
         ("Darwin", "arm64", "macos-universal"),
         ("Darwin", "x86_64", "macos-universal"),
+        ("MINGW64_NT-10.0-26100", "x86_64", "windows-x86_64"),  # Git Bash on windows-2025
     ],
 )
 def test_the_installer_picks_the_build_for_this_machine(tmp_path, system, machine, platform):
@@ -219,7 +222,9 @@ def test_the_installer_picks_the_build_for_this_machine(tmp_path, system, machin
     assert (done.returncode, done.stdout) == (0, f"{platform}\n")
 
 
-@pytest.mark.parametrize(("system", "machine"), [("Linux", "aarch64"), ("MINGW64_NT", "x86_64")])
+@pytest.mark.parametrize(
+    ("system", "machine"), [("Linux", "aarch64"), ("MINGW64_NT-10.0-26100", "aarch64"), ("MSYS_NT-10.0-26100", "x86_64")]
+)
 def test_the_installer_refuses_a_machine_with_no_pinned_build(tmp_path, system, machine):
     done = _detected(tmp_path, system, machine)
     assert done.returncode != 0

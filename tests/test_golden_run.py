@@ -48,6 +48,8 @@ if "--import" in sys.argv:
     os.makedirs(os.path.dirname(mark), exist_ok=True)
     open(mark, "w").close()
     sys.exit(0)
+if os.environ.get("FAKE_GODOT_DRIVERS"):  # each draw's GL driver, one line per call
+    open(os.environ["FAKE_GODOT_DRIVERS"], "a").write(sys.argv[sys.argv.index("--rendering-driver") + 1] + "\\n")
 print({LOG!r}, end="")
 if not os.path.exists(mark):  # as the real Godot fails on a class_name in a project never imported
     print('SCRIPT ERROR: Parse Error: Identifier "EnginePin" not declared in the current scope.')
@@ -239,9 +241,26 @@ def test_by_default_godot_draws_under_xvfb(setup, tmp_path, monkeypatch, capsys)
 def test_the_real_wrapper_is_xvfb_at_the_golden_resolution():
     assert gr.XVFB == ("xvfb-run", "-a", "-s", "-screen 0 1280x720x24")
     assert " ".join(gr.DRAW) == (
-        "--audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --fixed-fps 60 "
-        "--resolution 1280x720"
+        "--audio-driver Dummy --rendering-method gl_compatibility --fixed-fps 60 --resolution 1280x720"
     )
+    assert gr.DRIVERS == ("opengl3", "opengl3_angle")
+
+
+@pytest.mark.parametrize(("extra", "driver"), [((), "opengl3"), (("--rendering-driver", "opengl3_angle"), "opengl3_angle")])
+def test_every_draw_goes_through_the_driver_asked_for(setup, tmp_path, monkeypatch, capsys, extra, driver):
+    """B40 item 4: the Windows job draws through ANGLE; every scene's call gets the driver, not only the goldens'."""
+    drivers = tmp_path / "drivers"
+    monkeypatch.setenv("FAKE_GODOT_DRIVERS", str(drivers))
+    assert _main(tmp_path, setup[0], *extra) == 0, capsys.readouterr().err
+    calls = len(gr.TIERS) + 4 + 1  # one golden call per tier, one cut-away call per yaw step, one stability call
+    assert drivers.read_text().splitlines() == [driver] * calls
+
+
+def test_a_driver_godot_has_no_compatibility_renderer_for_is_refused(tmp_path, capsys):
+    with pytest.raises(SystemExit) as refused:
+        gr.main(["--out", str(tmp_path / "out"), "--rendering-driver", "vulkan"])
+    assert refused.value.code == 2
+    assert "invalid choice: 'vulkan'" in capsys.readouterr().err
 
 
 def test_without_godot_the_job_fails(tmp_path, monkeypatch, capsys):

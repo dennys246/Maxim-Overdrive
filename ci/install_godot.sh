@@ -25,10 +25,13 @@ detect() {
 if [ "${1:-}" = "--platform" ]; then detect; exit; fi
 dest="${1:?usage: $0 <dest> [platform]}"
 platform="${2:-$(detect)}"
+# Windows' own tar (bsdtar) reads a zip; GitHub's Windows image has no unzip.
+extract=(unzip -q -o)
 case "$platform" in
   linux-x86_64) zip="$GODOT_LINUX_X86_64_ZIP" sha="$GODOT_LINUX_X86_64_SHA256" bin="$GODOT_LINUX_X86_64_BIN" ;;
   macos-universal) zip="$GODOT_MACOS_UNIVERSAL_ZIP" sha="$GODOT_MACOS_UNIVERSAL_SHA256" bin="$GODOT_MACOS_UNIVERSAL_BIN" ;;
-  windows-x86_64) zip="$GODOT_WINDOWS_X86_64_ZIP" sha="$GODOT_WINDOWS_X86_64_SHA256" bin="$GODOT_WINDOWS_X86_64_BIN" ;;
+  windows-x86_64) zip="$GODOT_WINDOWS_X86_64_ZIP" sha="$GODOT_WINDOWS_X86_64_SHA256" bin="$GODOT_WINDOWS_X86_64_BIN"
+    extract=(/c/Windows/System32/tar.exe -xf) ;;
   *) echo "unknown platform '$platform' (linux-x86_64, macos-universal or windows-x86_64)" >&2; exit 2 ;;
 esac
 
@@ -41,7 +44,7 @@ if ! echo "$sha  $dest/$zip" | "${check[@]}" >&2; then
   echo "the download's SHA-256 is not the pinned $sha; deleted it" >&2
   exit 1
 fi
-unzip -q -o "$dest/$zip" -d "$dest"
+if [ "${extract[0]}" = unzip ]; then "${extract[@]}" "$dest/$zip" -d "$dest"; else "${extract[@]}" "$dest/$zip" -C "$dest"; fi
 rm "$dest/$zip"
 # Godot writes per-user files under HOME (XDG on Linux, APPDATA on Windows) even for --version: keep them out of the
 # real home.

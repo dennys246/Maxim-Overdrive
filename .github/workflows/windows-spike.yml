@@ -21,8 +21,8 @@ jobs:
           python-version: "3.12"
       - name: Probe
         run: |
-          uname -s; uname -m; command -v unzip sha256sum curl
-          powershell -NoProfile -Command "(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name) -join '; '; [Environment]::UserInteractive; (Get-Process -Id $PID).SessionId"
+          uname -s; uname -m; command -v unzip sha256sum curl /c/Windows/System32/tar.exe || true
+          powershell -NoProfile -Command "(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name) -join '; '; [Environment]::UserInteractive; (Get-Process -Id \$PID).SessionId"
       - name: Install
         run: |
           python -m venv .venv
