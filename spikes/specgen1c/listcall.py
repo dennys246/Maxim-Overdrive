@@ -54,7 +54,8 @@ def ends(verdict: PartsList | Fault, attempt: int) -> bool:
 
 
 def budget_warning(f: Fault, *, prompt: str, seed: int) -> str:
-    """The sample is its prompt and seed: every prompt runs at seeds 0 to 2 (brief §7), so the seed alone isn't one."""
+    """Names the sample for a reader: its prompt's first 40 characters, escaped, and its seed (every prompt runs at
+    seeds 0 to 2, brief §7, so a seed alone names none). The record's sample key is the sample's identity."""
     at = dict(f.at)
     asks = f"the list asks for {at['count']}, the limit is {at['limit']}"
     return f"warning: parts_budget ({f.cause}) at {prompt[:40]!r}, seed {seed}: {asks}"

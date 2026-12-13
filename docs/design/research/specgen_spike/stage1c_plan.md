@@ -113,8 +113,8 @@ folded as O165 rules and O165a records.
 ### Step 6: the final test
 
 - **Files:** the frozen instrument for the final pipeline and its provenance header; the hosted lane on stage 1b's
-  hosted path (O109, O110), a schema break counted as a call, T2's and T3's loops reading A0 and ending on a
-  decline; the sizing script (80% power on the local lane at a true precision of 0.90, from the last R&D step's
+  hosted path (O109, O110), a schema break counted as a call, T2's and T3's loops on that path (O110's ends
+  included); the sizing script (80% power on the local lane at a true precision of 0.90, from the last R&D step's
   C1-candidate rate); rule 1 per lane (O106).
 - **Exit test:** before the set is unsealed: the instrument frozen, the set's hash in it, the sizing recorded and
   the hosted model and spend cap set by the owner (§10). T4, if its trigger fires, has its own document first.

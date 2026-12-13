@@ -166,6 +166,18 @@ def test_the_budget_count_counts_only_parts_budget_refusals() -> None:
     held_as_a_record(sample)
 
 
+def test_the_budget_warning_names_a_long_prompt_by_its_escaped_start() -> None:
+    """At most 40 characters of the prompt, a newline and quotes escaped, so one warning is one line (delta 2, N-1)."""
+    fault = Fault(0, "parts_budget", "parts", (("count", 13), ("limit", 12)))
+    prompt = 'a "tall"\nbookshelf with six shelves and a door that opens left'
+    line = listcall.budget_warning(fault, prompt=prompt, seed=2)
+    assert line == (
+        "warning: parts_budget (parts) at 'a \"tall\"\\nbookshelf with six shelves and ', seed 2: "
+        "the list asks for 13, the limit is 12"
+    )
+    assert "\n" not in line
+
+
 def test_a_sample_s_budget_refusal_is_printed_on_stderr(capsys: pytest.CaptureFixture[str]) -> None:
     """On the shipped path (``t2.run_sample`` passes no ``warn``), the warning reaches stderr (O164: loud)."""
     many = parts_text(*[listed(f"p{i}", ["floor"]) for i in range(13)])
