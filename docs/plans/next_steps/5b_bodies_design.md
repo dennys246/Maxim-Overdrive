@@ -27,7 +27,12 @@ the change is a contract edit in that section, in place, never a second statemen
    action bar, keys 1 to 0, whose items and actions are joined SEM bundles, and a sense key that opens a bar of nearby
    components, for the player and NPCs alike. The research note's recommendations (`reviews/slice_week4/
    action_bar_dive.md`) are not ruled either. Ask the owner whether it belongs in 5b, a later step or Phase 5, with
-   your recommendation, before writing it in.
+   your recommendation, before writing it in. A narrower version (owner, 2026-12-12; an idea, not a ruling): one
+   held thing, discovered in range, touched and grabbed, whose two or three acts sit on fixed keys (M1, M2, a modified
+   M1) for the player and are offered tools for NPCs; under the ruled model those acts are body acts the held thing
+   allows (`fire_model.md` §5.4). Its Maxim half is OD-C19 (O170); left-click is `move_to` today
+   (`client_rendering.md` §3). The research note's account of Maxim's pick-up is optimistic: Maxim's bug D86 finds it
+   unreachable in production (OD-I14).
 3. **Slice 1's four findings** (`docs/plans/vertical_slice_verdict.md`): a player `douse`; a voice that sees its
    affordances and its last action's result (lesson 46); hysteresis on the vendor's flee; more than one extinguisher
    charge. Say for each whether it is engine contract (5b), game data, or a slice 2 or agent-line concern.

@@ -37,6 +37,7 @@ as a hint (Maxim's rule: line numbers drift, symbols hold). Re-check against a f
 | [person_reid_DRAFT.md](person_reid_DRAFT.md) | questions to `cross_modal_perception_fabric.md` §B (emergent identity) | OD-C16 | filed: Maxim #1810 (2026-11-25) |
 | [joint_plan_DRAFT.md](joint_plan_DRAFT.md) | one dated plan across both repositories | links JP1–JP18: every draft above, line 6's asks and answers, and the probe's results | not filed; one review round and its delta, folded |
 | [decisions_entry_game_evidence_DRAFT.md](decisions_entry_game_evidence_DRAFT.md) | a `DECISIONS.md` entry for Maxim's owner, and Overdrive's matching records | JP1 | not filed; the ruling is the owner's (2026-11-26) |
+| [affordance_lifecycle_DRAFT.md](affordance_lifecycle_DRAFT.md) | an issue of questions to the plans owning each part, and a comment on Maxim's bug D86 | OD-C19, OD-I14 | not filed |
 
 `sem_breaking_change_plan_DRAFT.md` keeps its file name because other Overdrive documents link to it. Its content is
 now an additive SEM refinement plan: under Maxim's own CC3 text, only one change needs a breaking path, and that one
