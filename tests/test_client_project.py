@@ -180,7 +180,7 @@ def test_the_engine_pin_agrees_everywhere():
     assert 'const STATUS: String = "stable"\n' in pin
     assert all(
         re.search(rf"^GODOT_{p}_SHA256=[0-9a-f]{{64}}$", PINS, re.MULTILINE)
-        for p in ("LINUX_X86_64", "MACOS_UNIVERSAL")
+        for p in ("LINUX_X86_64", "MACOS_UNIVERSAL", "WINDOWS_X86_64")
     )
 
 
@@ -190,8 +190,10 @@ def test_the_installer_refuses_a_download_with_another_digest():
     assert "check=(shasum -a 256 -c -)" in script
     assert 'rm -f "$dest/$zip"' in script  # a download that fails its digest is deleted
     assert "--proto '=https'" in script
-    assert '"$dest/$bin" --headless --version)"' in script
+    assert '"$dest/$bin" --headless --version | tr -d \'\\r\')"' in script  # Windows ends the line with \r\n
+    assert "set -euo pipefail" in script  # so the pipe keeps Godot's own failure
     assert 'version="$(HOME="$home" XDG_DATA_HOME=' in script  # Godot runs with HOME inside <dest> (S2D-N3)
+    assert 'APPDATA="$home/AppData/Roaming" LOCALAPPDATA="$home/AppData/Local"' in script  # and Windows' APPDATA
 
 
 def _detected(tmp_path: Path, system: str, machine: str) -> subprocess.CompletedProcess[str]:
@@ -211,6 +213,7 @@ def _detected(tmp_path: Path, system: str, machine: str) -> subprocess.Completed
         ("Linux", "x86_64", "linux-x86_64"),
         ("Darwin", "arm64", "macos-universal"),
         ("Darwin", "x86_64", "macos-universal"),
+        ("MINGW64_NT-10.0-26100", "x86_64", "windows-x86_64"),  # Git Bash on windows-2025
     ],
 )
 def test_the_installer_picks_the_build_for_this_machine(tmp_path, system, machine, platform):
@@ -219,7 +222,10 @@ def test_the_installer_picks_the_build_for_this_machine(tmp_path, system, machin
     assert (done.returncode, done.stdout) == (0, f"{platform}\n")
 
 
-@pytest.mark.parametrize(("system", "machine"), [("Linux", "aarch64"), ("MINGW64_NT", "x86_64")])
+@pytest.mark.parametrize(
+    ("system", "machine"),
+    [("Linux", "aarch64"), ("MINGW64_NT-10.0-26100", "aarch64"), ("MSYS_NT-10.0-26100", "x86_64")],
+)
 def test_the_installer_refuses_a_machine_with_no_pinned_build(tmp_path, system, machine):
     done = _detected(tmp_path, system, machine)
     assert done.returncode != 0
@@ -275,6 +281,27 @@ def test_the_golden_job_renders_under_xvfb_and_keeps_its_frames():
     script = (ROOT / "ci" / "godot-golden" / "run.sh").read_text()
     assert 'exec python3 scripts/golden_run.py --godot godot --out "$out"' in script
     assert "grep" not in script.replace('grep -m1 "model name"', "")  # no second copy of the gate's error scan
+
+
+def test_the_windows_job_draws_every_golden_scene_through_angle_and_keeps_its_frames():
+    """B40 item 4, O169: the shaders on ANGLE (Direct3D 11) on every pull request, with the pinned Godot."""
+    job = yaml.safe_load((ROOT / ".github" / "workflows" / "golden.yml").read_text())["jobs"]["windows-shaders"]
+    assert job["runs-on"] == "windows-2025"  # pinned, as the Linux gate's image (O153)
+    assert job["defaults"]["run"]["shell"] == "bash"
+    steps = {s.get("name"): s for s in job["steps"]}
+    assert "-c constraints/py3.12.txt" in steps["Install"]["run"]
+    assert steps["Install Godot"]["run"] == (
+        'godot="$(ci/install_godot.sh "$RUNNER_TEMP/godot")" && echo "GODOT=$godot" >> "$GITHUB_ENV"'
+    )
+    render = " ".join(steps["Render through ANGLE"]["run"].replace("\\\n", " ").split())
+    assert render == (
+        ".venv/Scripts/python scripts/golden_run.py --no-xvfb --rendering-driver opengl3_angle --cross-renderer "
+        '--out "$RUNNER_TEMP/golden"'
+    )
+    names = list(steps)
+    assert names.index("Install Godot") < names.index("Render through ANGLE")
+    assert steps["Keep the frames"]["if"] == "always()"
+    assert steps["Keep the frames"]["uses"].startswith("actions/upload-artifact")
 
 
 def test_every_job_that_runs_the_gate_installs_the_pinned_godot_first():
@@ -347,7 +374,7 @@ def test_every_action_is_pinned_by_sha_at_a_release_that_runs_on_node_24():
 READ = {"contents": "read"}
 PERMISSIONS = {
     "drift.yml": {"drift": {"contents": "read", "issues": "write"}},
-    "golden.yml": {"golden": READ},
+    "golden.yml": {"golden": READ, "windows-shaders": READ},
     "nightly.yml": {
         "nightly": READ,
         "report": {"actions": "read", "contents": "read", "issues": "write"},
