@@ -1,0 +1,102 @@
+"""Redaction (O139, O140): the player's words leave a session log, and its replay and numbers don't move."""
+
+import json
+from pathlib import Path
+
+import pytest
+from slice2_server.__main__ import main
+from slice2_server.metrics import LogRefused, session_metrics
+from slice2_server.redact import redact_log
+
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-1.jsonl"
+SAID = "the box behind you is on fire, Ama"
+LINE = {
+    "type": "npc_line",
+    "text": "You said 'the box behind you is on fire, Ama' and you lit it!",
+    "state": "warn",
+    "source": "model",
+    "latency_s": 0.41,
+    "queued_s": 0.0,
+    "why_canned": None,
+    "reply": True,
+}
+
+
+def _spoken_log(tmp_path: Path) -> Path:
+    """The committed session with a player's `say` and a vendor's line in it, as a played session would hold them."""
+    records = FIXTURE.read_text().splitlines()
+    first = json.loads(records[1])
+    first["intents"].append({"type": "say", "text": SAID})
+    records[1] = json.dumps(first, separators=(",", ":"))
+    records.insert(2, json.dumps({"line": LINE, "tick": first["tick"]}, separators=(",", ":")))
+    log = tmp_path / "spoken.jsonl"
+    log.write_text("".join(f"{r}\n" for r in records))
+    return log
+
+
+def test_every_say_and_vendor_line_is_blanked_to_its_own_length(tmp_path: Path) -> None:
+    out = tmp_path / "redacted.jsonl"
+    assert redact_log(_spoken_log(tmp_path), out) == 2
+    text = out.read_text()
+    assert "Ama" not in text
+    assert "behind you" not in text
+    records = [json.loads(r) for r in text.splitlines()]
+    says = [i["text"] for r in records for i in r.get("intents", []) if i["type"] == "say"]
+    lines = [r["line"] for r in records if "line" in r]
+    assert says == ["x" * len(SAID)]
+    assert lines == [{**LINE, "text": "x" * len(LINE["text"])}]
+
+
+def test_a_record_without_words_is_copied_byte_for_byte(tmp_path: Path) -> None:
+    source = _spoken_log(tmp_path)
+    out = tmp_path / "redacted.jsonl"
+    redact_log(source, out)
+    before, after = source.read_text().splitlines(), out.read_text().splitlines()
+    assert len(before) == len(after)
+    untouched = [(b, a) for b, a in zip(before, after, strict=True) if '"say"' not in b and '"line"' not in b]
+    assert untouched
+    assert all(b == a for b, a in untouched)  # the meta line keeps its default separators too
+    assert before[0] == after[0]
+
+
+def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> None:
+    source = _spoken_log(tmp_path)
+    out = tmp_path / "redacted.jsonl"
+    redact_log(source, out)
+    original, redacted = session_metrics(source), session_metrics(out)
+    assert original["replay_matches"] is True
+    assert redacted == {**original, "log": str(out)}  # every number; only the file's own name differs
+    assert main(["replay", str(out)]) == 0
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("not json", "isn't a whole record"),
+        ("[1, 2]", "isn't a record"),
+        ('{"tick": 0, "intents": [{"type": "say", "text": 3}]}', "isn't a string"),
+        ('{"tick": 0, "line": {"type": "npc_line"}}', "isn't a string"),
+    ],
+)
+def test_a_record_it_cannot_read_is_refused_and_nothing_is_written(tmp_path: Path, case: tuple[str, str]) -> None:
+    raw, why = case
+    source, out = tmp_path / "bad.jsonl", tmp_path / "out.jsonl"
+    source.write_text(f"{raw}\n")
+    with pytest.raises(LogRefused, match=why):
+        redact_log(source, out)
+    assert not out.exists()
+
+
+def test_it_never_writes_over_a_file(tmp_path: Path) -> None:
+    source = _spoken_log(tmp_path)
+    with pytest.raises(LogRefused, match="never writes over a file"):
+        redact_log(source, source)
+    assert main(["redact", str(source), str(source)]) == 2
+    assert "Ama" in source.read_text()
+
+
+def test_the_command_writes_the_copy(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    out = tmp_path / "redacted.jsonl"
+    assert main(["redact", str(_spoken_log(tmp_path)), str(out)]) == 0
+    assert "redacted 2 records" in capsys.readouterr().out
+    assert out.exists()

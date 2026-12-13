@@ -309,9 +309,17 @@ SPIKE_HOST = {
     "spikes/slice/slice_server/server.py",
     "spikes/slice/slice_server/__main__.py",
     "spikes/slice/slice_server/voice.py",
+    "spikes/slice2/slice2_server/server.py",  # slice 2's copy of the same host side
+    "spikes/slice2/slice2_server/__main__.py",
+    "spikes/slice2/slice2_server/voice.py",
     "spikes/specgen1b/serve.py",  # stage 1b's host side: each model call's wall time (M9's cost) and C2's start date
 }
-MUST_SCAN_SPIKES = {"spikes/slice/slice_server/sim.py", "spikes/slice/tests/test_voice.py"}
+MUST_SCAN_SPIKES = {
+    "spikes/slice/slice_server/sim.py",
+    "spikes/slice/tests/test_voice.py",
+    "spikes/slice2/slice2_server/sim.py",
+    "spikes/slice2/tests/test_slice2_voice.py",
+}
 
 
 def scanned_files() -> list[Path]:
