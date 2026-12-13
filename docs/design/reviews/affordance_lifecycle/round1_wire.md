@@ -33,7 +33,7 @@ match (`:808`), `on_acquire` only in the two cradle YAMLs, `SensePresenceTool` "
 
 ## NIT
 
-**W5. `docs/roadmap.md::OD-C19` conflicts textually with open PR #131.** #131 rewrites the OD-C18 row; this branch inserts OD-C19 on the next line. Checked with `git merge-file` on the three versions: one conflict in `roadmap.md`; `maxim_upstream/README.md` merges cleanly; the lessons index conflicts by design (`records.py index`). The roadmap is hand-edited, so whichever merges second resolves by hand. No id collision: no branch, remote or local, nor any other worktree, holds lesson 70, OD-C19 or OD-I14; #131 takes lesson numbers `68` and `69`, so 70 is the right next number.
+**W5. `docs/roadmap.md::OD-C19` conflicts textually with open PR #131.** #131 rewrites the OD-C18 row; this branch inserts OD-C19 on the next line. Checked with `git merge-file` on the three versions: one conflict in `roadmap.md`; `maxim_upstream/README.md` merges cleanly; the lessons index conflicts by design (`records.py index`). The roadmap is hand-edited, so whichever merges second resolves by hand. No id collision: no branch, remote or local, nor any other worktree, holds lesson 70, OD-C19 or OD-I14; #131 takes lessons 68 and 69, so 70 is the right next number.
 
 **W6. `affordance_lifecycle_DRAFT.md::L6` cites "OD-C18, Maxim #1967"; on `origin/main` the OD-C18 row names no #1967 and README has no `vision_DRAFT.md` row.** Both arrive with #131. If this branch merges first, a reader following OD-C18 finds no #1967. Say "(#131)" or merge after it.
 
@@ -58,7 +58,7 @@ match (`:808`), `on_acquire` only in the two cradle YAMLs, `SensePresenceTool` "
 | `scripts/lint_standards.py --base origin/main` (ids, lessons, roadmap ids, records generated) | record id rules | PASS |
 | `scripts/check_plan.py` | foundations plan id coverage | PASS; OD-C19, OD-I14 added to "Not in it yet" |
 | `docs/lessons_maxim_in_games.md` (generated) | lessons index | matches the record (title, section, body); hash regenerated |
-| Open PRs #128, #131, #132 and every remote branch and worktree | lesson numbers `68`–`69`, O164–O169, B40, B47 | no collision; roadmap textual conflict with #131 (W5) |
+| Open PRs #128, #131, #132 and every remote branch and worktree | lessons 68–69, O164–O169, B40, B47 | no collision; roadmap textual conflict with #131 (W5) |
 | `docs/maxim_upstream/README.md` table | drafts and venues | row agrees with the draft; placed below the joint plan, which correctly does not claim it |
 | `docs/plans/next_steps/5b_bodies_design.md` input 2 | 5b session's inputs | not updated (W2) |
 | roadmap 5b row | 5b inputs | extension hedged correctly ("an idea, not a ruling") |

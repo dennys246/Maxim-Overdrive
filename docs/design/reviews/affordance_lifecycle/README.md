@@ -55,7 +55,7 @@ rounds end there; fold 2 below is the author's and unreviewed.
 | W12 (lesson 65 muddle) | sentence removed with L4's rewrite | fixed |
 | W13, A-N5 (review dir missing) | this directory | fixed |
 
-`round1_wire.md` and `delta_wire.md` cite the lesson numbers that PR #131 adds as `lesson number` code spans, only so the standards lint accepts them on this branch; the reports are otherwise verbatim, with private paths replaced by `<home>`, `<scratchpad>` and `<worktree>`.
+The reports are verbatim, with private paths replaced by `<home>`, `<scratchpad>` and `<worktree>`.
 
 ## Fold 2 (author's, after the delta round; unreviewed under the stop rule)
 

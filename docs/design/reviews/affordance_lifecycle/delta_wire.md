@@ -84,7 +84,7 @@ that M1 conflicts with `move_to`. Each should carry both, since the brief is the
 
 | Neighbour | Verdict |
 |---|---|
-| O170 against open PRs and every branch and worktree | No collision. `git ls-remote` matches the local `origin/*` refs (none stale). #128 holds O164–O165d, #132 (`phase1/windows-ci`) holds O169, and no remote branch, local branch or worktree (including untracked files) holds O170, OD-C19 or OD-I14. Lesson numbers `68` and `69` are only on `phase3/vision-upstream` (#131), so 70 is free. |
+| O170 against open PRs and every branch and worktree | No collision. `git ls-remote` matches the local `origin/*` refs (none stale). #128 holds O164–O165d, #132 (`phase1/windows-ci`) holds O169, and no remote branch, local branch or worktree (including untracked files) holds O170, OD-C19 or OD-I14. Lessons 68 and 69 are only on `phase3/vision-upstream` (#131), so 70 is free. |
 | Links in the new text | The roadmap and README links to `maxim_upstream/affordance_lifecycle_DRAFT.md` resolve. The cited lessons (24, 46, 66) and decisions (O6, O77, O159, O170) exist. `docs/design/reviews/affordance_lifecycle/` is staged. |
 | `fire_model.md` §5.4, `tile_and_client.md` §3.2 | Agree with draft §1 and the brief. |
 | `client_rendering.md` §3 | Left click is `move_to`, as the brief says. |

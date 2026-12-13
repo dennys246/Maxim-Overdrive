@@ -99,7 +99,8 @@ Each names its divergence as Maxim's EARN, ANALOG or OPEN intent (`bio_faithful_
 - Both owners are deferred, and neither revive trigger (the registry's sensory-event split; the cost of spending an
   action on `sense_tools`) is this. *Owner question:* is this a trigger for either, and default or opt-in? Opt-in
   keeps EARNED apparatus as it is; a default makes every body honest.
-- *Divergence:* EARN. A host-supplied perceived set stands in until a receptor delivers it, its target sight (OD-C18).
+- *Divergence:* EARN. A host-supplied perceived set stands in until a receptor delivers it, its target sight
+  (OD-C18, Maxim #1967).
 
 **L2. One writer of "held".** To D86's owner and `thalamic_relay.md` (its `mechano_proprio` track), with Overdrive's
 OD-B7 (attach and regenerate in one call).
@@ -148,7 +149,8 @@ so its NPCs never learn a `crowbar_7_pry`.
 - Asked: when an agent sees another use a thing it can also hold, the act becomes surfaced (L5), not known, and
   nothing is gained from a body it doesn't share.
 - The hard part, named: correspondence, mapping another body's act to one of the observer's own. It needs sight
-  (OD-C18) and action recognition from it; a host label naming the act would be an oracle (Overdrive rule B-13).
+  (OD-C18, Maxim #1967) and action recognition from it; a host label naming the act would be an oracle (Overdrive
+  rule B-13).
 - *Owner question:* which plan owns action recognition? *Divergence:* OPEN.
 
 **L7. Sequences bound to a held thing.** E7's owner pointer moved to GL4, a forward model, and
