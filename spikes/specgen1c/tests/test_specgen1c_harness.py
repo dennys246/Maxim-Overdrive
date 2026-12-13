@@ -12,6 +12,7 @@ import socket
 import ssl
 import struct
 import threading
+import types
 import urllib.request
 from collections.abc import Iterator, Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -230,7 +231,6 @@ def test_a_context_overflow_is_an_empty_call_that_says_so() -> None:
         (200, _answer({"content": "x"}, usage="none"), "usage that isn't a mapping"),
         (200, _answer({"content": "x"}, usage=0), "usage that isn't a mapping"),  # delta N-2: falsy isn't absent
         (200, _answer({"content": "x"}, usage=[]), "usage that isn't a mapping"),
-        (200, b"[" * 100_000 + b"]" * 100_000, "isn't JSON"),  # nesting past the stack: refused, not a traceback
         (400, b"[" * 100_000 + b"]" * 100_000, "answered 400"),
         (200, _answer({"content": 3}), "int, not text"),
         (200, _answer({"content": "x"}, usage={"prompt_tokens": -1}), "not a whole number"),
@@ -240,6 +240,23 @@ def test_a_context_overflow_is_an_empty_call_that_says_so() -> None:
 def test_an_answer_that_is_not_a_reply_fails_the_call(status: int, raw: bytes, match: str) -> None:
     with pytest.raises(calls.CallFailed, match=match):
         calls.from_answer(status, raw, messages=MESSAGES, seed=0, wall_s=0.1)
+
+
+def _too_deep(_raw: object) -> object:
+    """The parser at its stack's end. The depth that reaches it is the interpreter's: 100,000 levels on 3.12, past
+    10,000,000 on 3.14, so the test raises it and doesn't count on one (CI on 3.14, 2026-12-12)."""
+    raise RecursionError("maximum recursion depth exceeded")
+
+
+def _deep_json() -> types.SimpleNamespace:
+    """``calls``' own ``json``, its parser at the stack's end: only the reply reader sees it, not the run's reader."""
+    return types.SimpleNamespace(loads=_too_deep, JSONDecodeError=json.JSONDecodeError)
+
+
+def test_an_answer_nested_past_the_stack_fails_the_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(calls, "json", _deep_json())
+    with pytest.raises(calls.CallFailed, match="isn't JSON"):
+        calls.from_answer(200, b"[[[]]]", messages=MESSAGES, seed=0, wall_s=0.1)
 
 
 @pytest.mark.parametrize("wall_s", [-0.1, float("nan"), float("inf")])
@@ -657,10 +674,13 @@ def test_the_measured_weights_may_be_written_as_shasum_prints_them(stub: Stub, t
     assert replay.main([*argv, "--timeout-s", str(FAST_S)], clock=counting_clock()) == 0
 
 
-@pytest.mark.parametrize("props", [b"\xff", b"[" * 100_000 + b"]" * 100_000, b"not json"])
+@pytest.mark.parametrize("props", [b"\xff", "too deep", b"not json"])
 def test_main_says_a_props_that_is_not_json_is_the_server_failing(
-    stub: Stub, capsys: pytest.CaptureFixture[str], props: bytes
+    stub: Stub, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, props: bytes | str
 ) -> None:  # delta W-2
+    if props == "too deep":
+        monkeypatch.setattr(calls, "json", _deep_json())
+        props = b"[[[]]]"
     stub[3]["raw"] = props
     assert _main(stub[0]) == 3
     assert "the server failed" in capsys.readouterr().err
