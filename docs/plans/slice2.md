@@ -44,7 +44,7 @@ first fresh player plays slice 2 (R7, O112); session 1 may be the owner's.
 ### 3.1 The space
 
 Slice 1's alley, 0.2 m grid, with:
-- **A wooden wall** on the south side, at least 0.4 m thick (two cells of the 0.2 m grid; CLAUDE.md, thin
+- **A wooden wall** on the north side (where the stall and the crate already stand), at least 0.4 m thick (two cells of the 0.2 m grid; CLAUDE.md, thin
   features), between the alley and the data center. It is a barrier, not fuel (S2-7).
 - **A glass window** in the wall, so the player sees the room and the AI's acts, and a **cut-away camera** that
   lifts the wall's near face (S2-8).
@@ -129,8 +129,8 @@ through the applier; a line never becomes an act; a session log replays bit-iden
 ## 6. Reuse
 
 Slice 1 lives in `spikes/slice/` and is deleted at step 10's close. Slice 2 either extends it or copies it to
-`spikes/slice2/`. **Proposed: copy,** under its own names, so slice 1's verdict replays stay reproducible and its
-replay golden in `main`'s gate stays untouched (`next_steps/slice2.md` lists the wiring). The owner rules.
+`spikes/slice2/`. **Copy** (owner, 2026-12-13), under its own names, so slice 1's verdict replays stay reproducible
+and its replay golden in `main`'s gate stays untouched (`next_steps/slice2.md` lists the wiring).
 
 ## 7. Cut list
 
@@ -171,6 +171,6 @@ Phase 3's OD-C15 and OD-C16 (`docs/roadmap.md`), under Maxim's process; slice 2'
 ## 10. Open for the owner
 
 1. The time-box (S2-6).
-2. Copy or extend (§6).
+2. Copy or extend (§6): copy, ruled 2026-12-13.
 3. The proposed choices: the two-headed tank (§3.3), `use` cut with the door (§3.4), the cut list's order (§7).
 4. Who the fresh players are, before session 2.

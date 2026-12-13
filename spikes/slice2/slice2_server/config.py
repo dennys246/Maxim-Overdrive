@@ -15,6 +15,7 @@ from slice2_server.body import BodyParams
 from slice2_server.fire import FireParams
 from slice2_server.heat_debt import HeatParams
 from slice2_server.npc import NpcParams
+from slice2_server.room import RoomParams
 from slice2_server.voice import VoiceParams
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -59,6 +60,24 @@ class FuelConfig:
 
 
 @dataclass(frozen=True)
+class RackParams:
+    heat_w: float
+
+
+@dataclass(frozen=True)
+class IntakeParams:
+    max_excess_k: float
+
+
+@dataclass(frozen=True)
+class RoomConfig:
+    room: RoomParams
+    rack: RackParams
+    intake: IntakeParams
+    outdoor_c: float  # the alley's air: the fire's ambient, so the plume and the skins agree on it
+
+
+@dataclass(frozen=True)
 class SliceConfig:
     body: BodyParams
     kindle: KindleParams
@@ -66,6 +85,7 @@ class SliceConfig:
     strike: StrikeParams
     fuel: FuelConfig
     npc: NpcConfig
+    room: RoomConfig
 
 
 def _positive(value: object, where: str) -> float:
@@ -164,7 +184,14 @@ def parse_npc(raw: object) -> NpcConfig:
     return NpcConfig(NpcParams(**vendor, charges=charges), params, lines)
 
 
-FILES = ("body", "fuel", "npc")
+def parse_room(raw: object, *, outdoor_c: float) -> RoomConfig:
+    top = _top(raw, {"version", "room", "rack", "intake"}, "room")
+    room = RoomParams(**_section(top, "room", _fields(RoomParams)))
+    rack = RackParams(**_section(top, "rack", _fields(RackParams)))
+    return RoomConfig(room, rack, IntakeParams(**_section(top, "intake", _fields(IntakeParams))), outdoor_c)
+
+
+FILES = ("body", "fuel", "npc", "room")
 
 
 def raw(data: Path = DATA) -> dict[str, object]:
@@ -179,7 +206,8 @@ def parse(files: object, *, ambient_c: float = 20.0) -> SliceConfig:
         raise ValueError(f"the slice's data is the files {list(FILES)}, got {shown(files)}")
     body, kindle, heat, strike = parse_body(files["body"])
     fuel = parse_fuel(files["fuel"], ambient_c=ambient_c)
-    return SliceConfig(body, kindle, heat, strike, fuel, parse_npc(files["npc"]))
+    room = parse_room(files["room"], outdoor_c=ambient_c)
+    return SliceConfig(body, kindle, heat, strike, fuel, parse_npc(files["npc"]), room)
 
 
 def load(data: Path = DATA, *, ambient_c: float = 20.0) -> SliceConfig:

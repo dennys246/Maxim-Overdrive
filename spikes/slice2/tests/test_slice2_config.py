@@ -15,8 +15,30 @@ def test_the_shipped_files_load() -> None:
     assert c.body.substeps == 8
     assert c.kindle.reach_m > 0
     assert c.heat.warn_c < c.heat.trip_c
-    assert set(c.fuel.objects) == {"crate", "crate_far", "pallet"}
+    assert set(c.fuel.objects) == {"crate", "crate_far", "pallet", "dumpster"}
     assert c.fuel.fire.ambient_c == 20.0
+    assert c.room.outdoor_c == c.fuel.fire.ambient_c, "the plume and the skins read one outdoor air"
+    assert c.room.room.fan_flow_kg_s > 0
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda r: r.update(version="slice2-1"), "version"),
+        (lambda r: r.pop("rack"), "top-level"),
+        (lambda r: r["room"].pop("capacity_j_k"), "missing"),
+        (lambda r: r["room"].update(typo=1.0), "unknown"),
+        (lambda r: r["room"].update(envelope_w_k=0.0), "finite positive"),
+        (lambda r: r["rack"].update(heat_w=float("inf")), "finite positive"),
+        (lambda r: r["intake"].update(max_excess_k="hot"), "finite positive"),
+        (lambda r: r.update(intake=[]), "mapping"),
+    ],
+)
+def test_a_bad_room_file_is_refused_by_name(change, message: str) -> None:
+    raw = copy.deepcopy(_raw("room.yaml"))
+    change(raw)
+    with pytest.raises(ValueError, match=message):
+        config.parse_room(raw, outdoor_c=20.0)
 
 
 @pytest.mark.parametrize(
@@ -92,7 +114,7 @@ def test_a_file_must_be_a_mapping() -> None:
 
 def test_a_duplicated_tunable_is_refused_not_silently_overridden(tmp_path) -> None:
     # Architecture N5: yaml.safe_load keeps the last of two equal keys, so a tuning edit could be silently lost.
-    for name in ("body.yaml", "fuel.yaml", "npc.yaml"):
+    for name in ("body.yaml", "fuel.yaml", "npc.yaml", "room.yaml"):
         shutil.copy(config.DATA / name, tmp_path / name)
     body = (tmp_path / "body.yaml").read_text()
     (tmp_path / "body.yaml").write_text(body.replace("  mass_kg: 80.0\n", "  mass_kg: 80.0\n  mass_kg: 60.0\n", 1))

@@ -50,6 +50,7 @@ var _tick_s: float = 0.1  # the server's tick, from its welcome; this default on
 var _vendor: MeshInstance3D = MeshInstance3D.new()
 var _vendor_label: Label3D = Label3D.new()  # a billboard label: always faces the camera, drawn in the 3-D scene
 var _vendor_state: String = ""
+var _room_line: String = ""  # the data center's air, behind the north wall: text until the window shows the room
 var _line_left_s: float = 0.0
 var _player_label: Label3D = Label3D.new()  # what the player last said, over the body, as the vendor's line is
 var _said_left_s: float = 0.0
@@ -234,6 +235,10 @@ func _on_state(message: Dictionary) -> void:
 	_vendor.position = SliceNet.vec3(vendor["pos"]) + Vector3(0.0, 0.9, 0.0)
 	_vendor.rotation.y = SliceNet.num(vendor["yaw"]) - PI / 2.0  # server yaw is from +x; Godot's from -z
 	_vendor_state = vendor["state"]
+	var room: Dictionary = message["room"]
+	_room_line = "room air %.1f C   fan intake %.1f C   fan %s" % [
+		SliceNet.num(room["air_c"]), SliceNet.num(room["intake_c"]), "on" if room["fan_on"] else "off",
+	]
 	if _puddle == null:
 		_puddle = _make_puddle(message["puddle"], now.y)
 	_state_kb = JSON.stringify(message).length() / 1024.0
@@ -534,6 +539,7 @@ func _hud_text() -> String:
 		"slice2-0  %s  %d fps" % [_status, Engine.get_frames_per_second()],
 		"state %.1f KB/tick   speed %.2f m/s   drive work %.0f J" % [_state_kb, _speed, _work_j],
 		"burning: %s   heat view (H): %s" % [", ".join(PackedStringArray(_flames.keys())), "on" if _heat_view else "off"],
+		_room_line,
 		"WASD move   Shift Overdrive   F kindle   Space strike   Enter talk   Q/E or drag orbit   vendor: %s" % _vendor_state,
 	])
 	lines.append_array(_fire_lines)

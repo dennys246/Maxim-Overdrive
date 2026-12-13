@@ -4,7 +4,7 @@ Two sources, so nothing is stored twice:
 
 - **Replayed:** the log keeps every intent and the simulation is deterministic, so a replay reproduces the session
   tick by tick. An ``Observer`` watches it: Overdrive seconds, trips, time in the puddle, fires lit and spread, the
-  vendor's states, strikes.
+  vendor's states, strikes, the room's air and the fan's intake at their hottest.
 - **Read from the log:** what the server recorded beside the intents: the vendor's lines (source, latency, queue
   time) and the tick stats (CPU, overruns).
 
@@ -45,6 +45,9 @@ class Observer:
     vendor_states: dict[str, int] = field(default_factory=dict)  # state -> times entered
     strikes: int = 0
     overdrive_strikes: int = 0
+    room_max_c: float | None = None  # the room's air at its hottest, of the ticks watched
+    intake_max_c: float | None = None  # the fan's intake air at its hottest
+    fan_ticks: int = 0
     _was_tripped: bool = False
     _was_in_puddle: bool = False
 
@@ -63,6 +66,10 @@ class Observer:
             self.trips += 1
         self._was_tripped = sim.heat.tripped
         self.puddle_ticks += alley.in_puddle(sim.body.x, sim.body.y)
+        self.room_max_c = max(sim.room_c, self.room_max_c if self.room_max_c is not None else sim.room_c)
+        intake = sim.intake_c()
+        self.intake_max_c = max(intake, self.intake_max_c if self.intake_max_c is not None else intake)
+        self.fan_ticks += sim.fan_on
         for event in events:
             self._count(event)
 
@@ -291,6 +298,10 @@ def _window(m: dict[str, object]) -> str:
     return f" (the player's ticks {start} to {stop}, of {m['logged_ticks']} logged)"
 
 
+def _c(value: object) -> str:
+    return "not watched" if value is None else f"{value:.1f} C"
+
+
 def report(m: dict[str, object]) -> str:
     """The numbers as a short text block for the verdict note's working."""
     r = m["replayed"]
@@ -310,6 +321,8 @@ def report(m: dict[str, object]) -> str:
         f"{r['burnouts']} burnt out, {r['douses']} doused",
         f"vendor: {r['vendor_states'] or 'never left idle'}",
         f"strikes: {r['strikes']} ({r['overdrive_strikes']} in Overdrive)",
+        f"room: hottest {_c(r['room_max_c'])}, intake hottest {_c(r['intake_max_c'])}, "
+        f"fan on {r['fan_ticks'] * TICK_S:.0f} s",
         f"voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}, "
         f"{v['replies']} answering the player (of {m.get('said', 0)} said); "
         f"latency p95 {v['latency_p95_s']} s, queue p95 {v['queued_p95_s']} s",

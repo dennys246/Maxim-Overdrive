@@ -24,10 +24,10 @@ from simcore.core.intents import Strike as StrikeAction
 from simcore.core.scene import Box
 from simcore.core.simulation import SimConfig, Simulation
 from simcore.core.world import HeatSource, World
-from slice2_server import alley, heat_debt, npc
+from slice2_server import alley, heat_debt, npc, room
 from slice2_server.body import Body, Cells, Command, blocked, check_no_tunnelling, impulse, step
 from slice2_server.config import NPC_STATES, SliceConfig
-from slice2_server.fire import Decision, Fire, FuelMaterial, Point, fuels_from, nearest_point
+from slice2_server.fire import Decision, Fire, Fuel, FuelMaterial, Point, fuels_from, nearest_point
 from slice2_server.intents import Intent, Kindle, Move, Say, Strike
 from slice2_server.reach import nearest_in_front
 
@@ -61,6 +61,10 @@ class Sim:
         v = config.npc.vendor
         self.vendor = Body(v.stall_x, v.stall_y, feet_z=alley.FLOOR_TOP_M, yaw=math.pi)
         self.vendor_state, self.charges = "idle", v.charges
+        self.room_c = config.room.room.start_c
+        # The fan runs all session until the AI's tree (plan §3.5, week 2) decides when; it is state, so the digest
+        # and the client read it, and the AI will only switch it.
+        self.fan_on = True
         if blocked(
             Cells(self.frame.solid, self.frame.dx_m), self.vendor.x, self.vendor.y, self.vendor.feet_z, config.body
         ):
@@ -101,6 +105,7 @@ class Sim:
         for decision in decisions:
             self._apply(decision)
         events += fire_events + self._after_fire(fire_events)
+        self._ventilate()
         self._run_engine_tick(events)
         self.tick += 1
         return events
@@ -156,6 +161,29 @@ class Sim:
             air_c=air_mean_c(self.frame, self._chest(), self.config.heat.sense_radius_m),
             radiant_w_m2=self.fire.flux_at(self._chest()),
             in_puddle=alley.in_puddle(self.body.x, self.body.y),
+            dt=self.tick_s,
+        )
+
+    def intake_c(self) -> float:
+        """The air the fan's intake draws now: the alley's air plus every burning fire's plume at the intake."""
+        r = self.config.room
+        return room.intake_c(
+            (_plume_fire(f, self.config.fuel.fire.radiant_fraction) for f in self.fire.fuels.values() if f.burning),
+            room.Intake(*alley.INTAKE_M),
+            outdoor_c=r.outdoor_c,
+            max_excess_k=r.intake.max_excess_k,
+        )
+
+    def _ventilate(self) -> None:
+        """Step the room's air over the tick, with the fires as they burn this tick held over it."""
+        r = self.config.room
+        self.room_c = room.step(
+            self.room_c,
+            r.room,
+            rack_w=r.rack.heat_w,
+            fan_on=self.fan_on,
+            intake_c=self.intake_c(),
+            outdoor_c=r.outdoor_c,
             dt=self.tick_s,
         )
 
@@ -250,7 +278,8 @@ class Sim:
 
     def digest(self) -> str:
         """Every bit of state that replay must reproduce, and that later ticks depend on: cells, body, command, heat,
-        the vendor, the fires (their growth clocks included) and the world's heat sources. Complete only because
+        the vendor, the room's air and its fan, the fires (their growth clocks included) and the world's heat
+        sources. Complete only because
         physics runs every tick (``ENGINE``)."""
         f, h = self.frame, hashlib.sha256()
         for array in (f.material, f.integrity, f.temperature):
@@ -261,6 +290,8 @@ class Sim:
             *astuple(self.heat),
             *astuple(self.vendor),
             self.charges,
+            self.room_c,
+            self.fan_on,
         ]
         numbers.append(NPC_STATES.index(self.vendor_state))
         for fuel in self.fire.fuels.values():
@@ -269,6 +300,15 @@ class Sim:
         h.update(struct.pack(f"<{len(numbers)}d", *(float(n) for n in numbers)))
         h.update(struct.pack("<qd", self.tick, f.time_s))
         return h.hexdigest()
+
+
+def _plume_fire(fuel: Fuel, radiant_fraction: float) -> room.Fire:
+    """What the plume needs of a burning object: the convective share of its power, rising from its top face (gamey:
+    a box burns on every face, and its top is where the flames gather), over a disc of its footprint's area."""
+    (x0, y0, _), (x1, y1, z1) = fuel.bounds
+    diameter = math.sqrt(4.0 * (x1 - x0) * (y1 - y0) / math.pi)
+    convective = (1.0 - radiant_fraction) * fuel.power_w()
+    return room.Fire(convective, fuel.centroid[0], fuel.centroid[1], z1, diameter)
 
 
 def _destroyed_m3(outcome: Outcome) -> float:

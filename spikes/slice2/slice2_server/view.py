@@ -20,7 +20,7 @@ HEAT_LOW_C, HEAT_HIGH_C = 20.0, 500.0
 
 
 def client_state(sim: Sim) -> dict[str, object]:
-    """The body, its heat, the fires, the vendor and the cells, for the client to draw."""
+    """The body, its heat, the fires, the room, the vendor and the cells, for the client to draw."""
     frame = sim.frame
     snap = snapshot(frame)
     heat = np.clip((np.asarray(frame.temperature) - HEAT_LOW_C) / (HEAT_HIGH_C - HEAT_LOW_C), 0.0, 1.0)
@@ -55,6 +55,7 @@ def client_state(sim: Sim) -> dict[str, object]:
             for f in sim.fire.fuels.values()
         ],
         "puddle": list(alley.PUDDLE_XY),
+        "room": {"air_c": sim.room_c, "intake_c": sim.intake_c(), "fan_on": sim.fan_on},
         "vendor": {"pos": [v.x, v.y, v.feet_z], "yaw": v.yaw, "state": sim.vendor_state, "charges": sim.charges},
         "cells": {name: pack_cells(snap[name]) for name in ("material", "crack", "glow", "heat")},
     }

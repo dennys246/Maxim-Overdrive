@@ -143,9 +143,13 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
 # slice's replay turns this red in the gate. If the change is meant, rebuild the log with _build_fixture (from
 # spikes/slice2: ../../.venv/bin/python -c "import sys; sys.path[:0] = ['.', 'tests']; import test_slice2_metrics as t;
 # t._build_fixture(t.FIXTURE)") and say so in the commit; a new log layout bumps LOG_VERSION and keeps the old file.
-FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-1.jsonl"
-# Slice 1's last log layout, copied with the spike: slice 2's server refuses it by its version.
-OLD_FIXTURE = Path(__file__).parent / "fixtures" / "session_slice-log-2.jsonl"
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-2.jsonl"
+# Older layouts, kept: slice 1's last, copied with the spike, and slice 2's first (before room.yaml). The server
+# refuses each by its version.
+OLD_FIXTURES = {
+    "slice-log-2": Path(__file__).parent / "fixtures" / "session_slice-log-2.jsonl",
+    "slice2-log-1": Path(__file__).parent / "fixtures" / "session_slice2-log-1.jsonl",
+}
 
 
 def _script() -> dict[int, list[dict[str, object]]]:
@@ -213,10 +217,11 @@ def test_a_damaged_log_is_refused_by_name(tmp_path: Path, capsys, damage, said: 
     assert said in capsys.readouterr().err
 
 
-def test_an_older_committed_log_is_refused_by_its_version() -> None:
-    # Slice 1's log carries its data like slice 2's, so only its version can refuse it.
-    with pytest.raises(LogRefused, match="slice-log-2 log"):
-        session_metrics(OLD_FIXTURE)
+@pytest.mark.parametrize("version", sorted(OLD_FIXTURES))
+def test_an_older_committed_log_is_refused_by_its_version(version: str) -> None:
+    # Each carries its data like today's, so only its version can refuse it.
+    with pytest.raises(LogRefused, match=f"is a {version} log"):
+        session_metrics(OLD_FIXTURES[version])
 
 
 def test_the_replay_command_runs_on_the_logged_data(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
