@@ -1,0 +1,44 @@
+# SPIKE, removed before the PR: measures whether GitHub's Windows runner can draw the goldens through ANGLE.
+name: windows-spike
+
+on:
+  push:
+    branches: [phase1/windows-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  spike:
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Probe
+        run: |
+          uname -s; uname -m; command -v unzip sha256sum curl
+          powershell -NoProfile -Command "(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name) -join '; '; [Environment]::UserInteractive; (Get-Process -Id $PID).SessionId"
+      - name: Install
+        run: |
+          python -m venv .venv
+          .venv/Scripts/pip install -c constraints/py3.12.txt -e '.[dev]'
+      - name: Install Godot
+        run: godot="$(ci/install_godot.sh "$RUNNER_TEMP/godot")" && echo "GODOT=$godot" >> "$GITHUB_ENV"
+      - name: Draw through ANGLE
+        run: .venv/Scripts/python scripts/golden_run.py --no-xvfb --rendering-driver opengl3_angle --out "$RUNNER_TEMP/golden"
+      - name: Draw through native OpenGL
+        if: always()
+        run: .venv/Scripts/python scripts/golden_run.py --no-xvfb --rendering-driver opengl3 --out "$RUNNER_TEMP/golden-gl"
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: windows-spike
+          path: |
+            ${{ runner.temp }}/golden
+            ${{ runner.temp }}/golden-gl

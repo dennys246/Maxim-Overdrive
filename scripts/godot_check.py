@@ -72,9 +72,13 @@ def find_godot(env: Mapping[str, str], platform: str, which: Callable[[str], str
 
 
 def godot_env(home: Path) -> dict[str, str]:
-    """This environment with Godot's per-user directories moved into ``home`` (macOS reads HOME; Linux, XDG first)."""
-    xdg = {"XDG_DATA_HOME": ".local/share", "XDG_CONFIG_HOME": ".config", "XDG_CACHE_HOME": ".cache"}
-    return {**os.environ, "HOME": str(home), **{k: str(home / v) for k, v in xdg.items()}}
+    """This environment with Godot's per-user directories moved into ``home`` (macOS reads HOME; Linux, XDG first;
+    Windows, APPDATA and LOCALAPPDATA)."""
+    dirs = {
+        "XDG_DATA_HOME": ".local/share", "XDG_CONFIG_HOME": ".config", "XDG_CACHE_HOME": ".cache",
+        "APPDATA": "AppData/Roaming", "LOCALAPPDATA": "AppData/Local",
+    }  # fmt: skip
+    return {**os.environ, "HOME": str(home), **{k: str(home / v) for k, v in dirs.items()}}
 
 
 def run_godot(

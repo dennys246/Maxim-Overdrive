@@ -14,10 +14,12 @@ scans. Godot's exit status is never trusted alone.
    The measured checks hold on any renderer, so the owner's Mac runs them too; only the goldens are CI's alone.
 
 The frames, logs and ΔE images land in ``--out``, which CI keeps as an artifact, so a new golden comes from CI's own
-output. ``--no-xvfb`` draws in the current display instead (the owner's Mac, advisory): the goldens are not judged,
-since only the CI image's build may be, and the exit status is the measured checks'.
+output. ``--no-xvfb`` draws in the current display instead (the owner's Mac, advisory, and the Windows job): the
+goldens are not judged, since only the CI image's build may be, and the exit status is the measured checks'.
+``--rendering-driver opengl3_angle`` draws through ANGLE on Direct3D 11, the Windows job's driver (B40 item 4).
 
-Run: ``python scripts/golden_run.py --out <dir> [--godot <binary>] [--no-xvfb]`` (exit 1 on any finding).
+Run: ``python scripts/golden_run.py --out <dir> [--godot <binary>] [--no-xvfb] [--rendering-driver <driver>]``
+(exit 1 on any finding).
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ import shutil
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import godot_check as gc
@@ -42,9 +45,22 @@ GOLDENS = CLIENT / "tests" / "goldens"
 # Xvfb is an X server that draws into memory: Godot's Linux build has no surfaceless GL mode, so it needs a display.
 XVFB = ("xvfb-run", "-a", "-s", "-screen 0 1280x720x24")
 DRAW = (
-    "--audio-driver", "Dummy", "--rendering-driver", "opengl3", "--rendering-method", "gl_compatibility",
-    "--fixed-fps", "60", "--resolution", "1280x720",
+    "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility", "--fixed-fps", "60", "--resolution", "1280x720",
 )  # fmt: skip
+# Native OpenGL (the golden image's llvmpipe, a Mac, most Windows GPUs), or ANGLE translating to Direct3D 11, which
+# Godot falls back to on Windows GPUs with weak OpenGL drivers; the Windows job draws through ANGLE (B40 item 4).
+DRIVERS = ("opengl3", "opengl3_angle")
+
+
+@dataclass(frozen=True)
+class Display:
+    """How Godot draws: under ``wrapper`` (``XVFB``, or nothing for the current display) through ``driver``."""
+
+    wrapper: tuple[str, ...]
+    driver: str
+
+
+
 GOLDEN_SCENE = "res://tests/golden.tscn"
 CUTAWAY_SCENE = "res://tests/cutaway_check.tscn"
 STABILITY_SCENE = "res://tests/stability_check.tscn"
@@ -73,14 +89,13 @@ SHOTS = tuple(
 
 
 def draw(
-    godot: str, project: Path, scene: str, user_args: list[str], *, home: Path, timeout_s: float,
-    wrapper: tuple[str, ...],
-) -> tuple[list[str], str]:  # fmt: skip
+    godot: str, project: Path, scene: str, user_args: list[str], *, home: Path, timeout_s: float, display: Display
+) -> tuple[list[str], str]:
     """Draw one scene with ``user_args`` after ``--``; returns (findings, log). Prints the call's wall time, so a scene
     creeping towards the timeout shows before it crosses it."""
-    args = [*DRAW, "--path", str(project), scene, "--", *user_args]
+    args = [*DRAW, "--rendering-driver", display.driver, "--path", str(project), scene, "--", *user_args]
     start = time.monotonic()
-    run = gc.run_godot(godot, f"draw {scene}", args, home=home, timeout_s=timeout_s, wrapper=wrapper)
+    run = gc.run_godot(godot, f"draw {scene}", args, home=home, timeout_s=timeout_s, wrapper=display.wrapper)
     print(f"golden_run: {scene} took {time.monotonic() - start:.1f} s of {timeout_s:g} s")
     return gc.error_findings(run) + gc.exit_findings(run), "\n".join(run.lines)
 
@@ -111,7 +126,7 @@ def measured_findings(out: Path, cut: Path) -> list[str]:
 
 
 def draw_all(
-    godot: str, project: Path, out: Path, *, home: Path, timeout_s: float, wrapper: tuple[str, ...]
+    godot: str, project: Path, out: Path, *, home: Path, timeout_s: float, display: Display
 ) -> tuple[list[str], str]:
     """The golden, cut-away and stability scenes, each split into calls that stay well inside the timeout (one per
     tier, one per yaw step: a loaded machine took 83 s for all twelve shots in one call); returns (findings, the golden
@@ -120,7 +135,7 @@ def draw_all(
     logs: list[str] = []
     for tier in TIERS:
         shots = [f"--shot={fx}:{t}:{kind}:{out / name}" for name, fx, t, kind in SHOTS if t == tier]
-        drawn, log = draw(godot, project, GOLDEN_SCENE, shots, home=home, timeout_s=timeout_s, wrapper=wrapper)
+        drawn, log = draw(godot, project, GOLDEN_SCENE, shots, home=home, timeout_s=timeout_s, display=display)
         found += drawn
         logs.append(log)
     log = "\n".join(logs)
@@ -131,7 +146,7 @@ def draw_all(
     for k in range(4):  # one call per yaw step: a quarter of the frames each, well inside the timeout
         cut_found, cut_log = draw(
             godot, project, CUTAWAY_SCENE, [f"--out={cut}", f"--yaw={k}"], home=home, timeout_s=timeout_s,
-            wrapper=wrapper,
+            display=display,
         )  # fmt: skip
         (out / f"cutaway-k{k}.log").write_text(cut_log + "\n")
         found += cut_found
@@ -139,7 +154,7 @@ def draw_all(
     shutil.rmtree(stab, ignore_errors=True)
     stab.mkdir()
     stab_found, stab_log = draw(
-        godot, project, STABILITY_SCENE, [f"--out={stab}"], home=home, timeout_s=timeout_s, wrapper=wrapper
+        godot, project, STABILITY_SCENE, [f"--out={stab}"], home=home, timeout_s=timeout_s, display=display
     )
     (out / "stability.log").write_text(stab_log + "\n")
     found += stab_found
@@ -153,7 +168,7 @@ def draw_all(
 
 
 def golden_job(
-    godot: str, *, work: Path, out: Path, timeout_s: float, wrapper: tuple[str, ...], goldens: bool = True
+    godot: str, *, work: Path, out: Path, timeout_s: float, display: Display, goldens: bool = True
 ) -> list[str]:
     """Import, draw, judge. ``goldens`` False skips the golden comparison (a run off the CI image, whose build the
     judge would refuse anyway), so the exit status reflects the measured checks alone."""
@@ -161,11 +176,11 @@ def golden_job(
     found = gc.import_step(godot, CLIENT, project, home=home, timeout_s=timeout_s)
     if found:
         return found
-    found, log = draw_all(godot, project, out, home=home, timeout_s=timeout_s, wrapper=wrapper)
+    found, log = draw_all(godot, project, out, home=home, timeout_s=timeout_s, display=display)
     if found:
         return found
     if not goldens:
-        print("golden_run: goldens not judged: --no-xvfb draws off the CI image, where only the measured checks count")
+        print("golden_run: goldens not judged: --no-xvfb draws off the golden image; only the measured checks count")
         return measured_findings(out, out / "cutaway")
     return golden_findings(log, out) + measured_findings(out, out / "cutaway")
 
@@ -175,6 +190,9 @@ def main(argv: list[str] | None = None, *, work_parent: Path | None = None) -> i
     parser.add_argument("--out", type=Path, required=True, help="where frames, logs and ΔE images go")
     parser.add_argument("--godot", default=None, help="the Godot binary (default: as scripts/godot_check.py finds it)")
     parser.add_argument("--no-xvfb", action="store_true", help="draw in the current display, not under xvfb-run")
+    parser.add_argument(
+        "--rendering-driver", choices=DRIVERS, default=DRIVERS[0], help="Godot's GL driver (default: %(default)s)"
+    )
     parser.add_argument("--timeout", type=float, default=gc.TIMEOUT_S, help="seconds per Godot call")
     args = parser.parse_args(argv)
     godot = args.godot or gc.find_godot(os.environ, sys.platform)
@@ -183,10 +201,10 @@ def main(argv: list[str] | None = None, *, work_parent: Path | None = None) -> i
         return 1
     args.out = args.out.resolve()  # Godot reads a relative path against the project, not this directory
     args.out.mkdir(parents=True, exist_ok=True)
-    wrapper = () if args.no_xvfb else XVFB
+    display = Display(wrapper=() if args.no_xvfb else XVFB, driver=args.rendering_driver)
     with tempfile.TemporaryDirectory(prefix="golden-", dir=work_parent or args.out) as work:
         found = golden_job(
-            godot, work=Path(work), out=args.out, timeout_s=args.timeout, wrapper=wrapper, goldens=not args.no_xvfb
+            godot, work=Path(work), out=args.out, timeout_s=args.timeout, display=display, goldens=not args.no_xvfb
         )
     for f in found:
         print(f"golden_run: {f}", file=sys.stderr)
