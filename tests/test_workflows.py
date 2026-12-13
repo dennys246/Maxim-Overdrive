@@ -42,7 +42,7 @@ def test_main_s_rules_match_o102_when_they_require_exactly_its_list():
 
 
 def test_every_difference_is_named_in_both_directions():
-    rules = [status_rule("golden", "prepush (ubuntu-26.04, 3.12)", "prepush (macos-latest, 3.12)")]
+    rules = [status_rule("golden", "prepush (ubuntu-26.04, 3.12)", "prepush (macos-latest, 3.12)", "windows-shaders")]
     assert ruleset.findings(rules) == [
         "required on main but not in O102: prepush (macos-latest, 3.12)",
         "in O102 but not required on main: prepush (ubuntu-26.04, 3.14)",
@@ -50,7 +50,10 @@ def test_every_difference_is_named_in_both_directions():
 
 
 def test_checks_from_every_ruleset_on_main_count_together():
-    two = [status_rule("golden"), status_rule("prepush (ubuntu-26.04, 3.12)", "prepush (ubuntu-26.04, 3.14)")]
+    two = [
+        status_rule("golden", "windows-shaders"),
+        status_rule("prepush (ubuntu-26.04, 3.12)", "prepush (ubuntu-26.04, 3.14)"),
+    ]
     assert ruleset.findings(two) == []
 
 
@@ -66,7 +69,8 @@ def test_main_exits_nonzero_and_says_so_on_a_difference(
     rules.write_text(json.dumps([*OTHER_RULES, status_rule(*contexts)]))
     assert ruleset.main([str(rules)]) == code
     last = capsys.readouterr().out.splitlines()[-1]
-    assert last == f"ruleset: {'matches' if code == 0 else 'differs from'} O102 (3 required checks)"
+    verdict = "matches" if code == 0 else "differs from"
+    assert last == f"ruleset: {verdict} O102 ({len(ruleset.REQUIRED)} required checks)"
 
 
 def _pull_request_checks() -> set[str]:

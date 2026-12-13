@@ -1,7 +1,7 @@
-# The Linux golden job (client_rendering.md §6.5; T12, CR-B3, EX-B3). Goldens are gated here only: the image pins the
-# base by digest, Mesa by package version from a dated snapshot, and Godot by SHA-256, and llvmpipe runs at a fixed
-# vector width under Xvfb. The owner's Mac renders the same scene advisorily. Every run keeps its frames, so a new
-# golden is taken from CI's own output, never from a laptop.
+# The Linux golden job (client_rendering.md §6.5; T12, CR-B3, EX-B3), and the Windows shader job below. Goldens are
+# gated in the Linux job only: its image pins the base by digest, Mesa by package version from a dated snapshot, and
+# Godot by SHA-256, and llvmpipe runs at a fixed vector width under Xvfb. The owner's Mac renders the same scene
+# advisorily. Every run keeps its frames, so a new golden is taken from CI's own output, never from a laptop.
 name: golden
 
 # Pull requests, and pushes to main, as test.yml.
@@ -30,4 +30,36 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: golden-frames
+          path: ${{ runner.temp }}/golden
+
+  # B40 item 4, O169: every golden scene drawn on Windows through ANGLE on Direct3D 11, so a shader edit that breaks
+  # ANGLE's GLSL-to-HLSL translation or Microsoft's HLSL compiler can't merge. The runner has no GPU: ANGLE draws on
+  # Microsoft Basic Render Driver (software D3D11), so a GPU vendor's driver is never exercised. Goldens are not judged
+  # (another renderer); the measured checks are. The image is pinned, as the Linux gate's (O153): a move is its own
+  # branch, and renaming it renames this required check (scripts/check_ruleset.py).
+  windows-shaders:
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash  # Git Bash, so ci/install_godot.sh runs as on Linux and macOS
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m venv .venv
+          .venv/Scripts/pip install -c constraints/py3.12.txt -e '.[dev]'
+      - name: Install Godot
+        run: godot="$(ci/install_godot.sh "$RUNNER_TEMP/godot")" && echo "GODOT=$godot" >> "$GITHUB_ENV"
+      - name: Render through ANGLE
+        run: |
+          .venv/Scripts/python scripts/golden_run.py --no-xvfb --rendering-driver opengl3_angle \
+            --out "$RUNNER_TEMP/golden"
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: golden-frames-windows
           path: ${{ runner.temp }}/golden

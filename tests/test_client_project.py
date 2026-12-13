@@ -223,7 +223,8 @@ def test_the_installer_picks_the_build_for_this_machine(tmp_path, system, machin
 
 
 @pytest.mark.parametrize(
-    ("system", "machine"), [("Linux", "aarch64"), ("MINGW64_NT-10.0-26100", "aarch64"), ("MSYS_NT-10.0-26100", "x86_64")]
+    ("system", "machine"),
+    [("Linux", "aarch64"), ("MINGW64_NT-10.0-26100", "aarch64"), ("MSYS_NT-10.0-26100", "x86_64")],
 )
 def test_the_installer_refuses_a_machine_with_no_pinned_build(tmp_path, system, machine):
     done = _detected(tmp_path, system, machine)
@@ -280,6 +281,27 @@ def test_the_golden_job_renders_under_xvfb_and_keeps_its_frames():
     script = (ROOT / "ci" / "godot-golden" / "run.sh").read_text()
     assert 'exec python3 scripts/golden_run.py --godot godot --out "$out"' in script
     assert "grep" not in script.replace('grep -m1 "model name"', "")  # no second copy of the gate's error scan
+
+
+def test_the_windows_job_draws_every_golden_scene_through_angle_and_keeps_its_frames():
+    """B40 item 4, O169: the shaders on ANGLE (Direct3D 11) on every pull request, with the pinned Godot."""
+    job = yaml.safe_load((ROOT / ".github" / "workflows" / "golden.yml").read_text())["jobs"]["windows-shaders"]
+    assert job["runs-on"] == "windows-2025"  # pinned, as the Linux gate's image (O153)
+    assert job["defaults"]["run"]["shell"] == "bash"
+    steps = {s.get("name"): s for s in job["steps"]}
+    assert "-c constraints/py3.12.txt" in steps["Install"]["run"]
+    assert steps["Install Godot"]["run"] == (
+        'godot="$(ci/install_godot.sh "$RUNNER_TEMP/godot")" && echo "GODOT=$godot" >> "$GITHUB_ENV"'
+    )
+    render = " ".join(steps["Render through ANGLE"]["run"].replace("\\\n", " ").split())
+    assert render == (
+        ".venv/Scripts/python scripts/golden_run.py --no-xvfb --rendering-driver opengl3_angle "
+        '--out "$RUNNER_TEMP/golden"'
+    )
+    names = list(steps)
+    assert names.index("Install Godot") < names.index("Render through ANGLE")
+    assert steps["Keep the frames"]["if"] == "always()"
+    assert steps["Keep the frames"]["uses"].startswith("actions/upload-artifact")
 
 
 def test_every_job_that_runs_the_gate_installs_the_pinned_godot_first():
@@ -352,7 +374,7 @@ def test_every_action_is_pinned_by_sha_at_a_release_that_runs_on_node_24():
 READ = {"contents": "read"}
 PERMISSIONS = {
     "drift.yml": {"drift": {"contents": "read", "issues": "write"}},
-    "golden.yml": {"golden": READ},
+    "golden.yml": {"golden": READ, "windows-shaders": READ},
     "nightly.yml": {
         "nightly": READ,
         "report": {"actions": "read", "contents": "read", "issues": "write"},

@@ -45,7 +45,8 @@ GOLDENS = CLIENT / "tests" / "goldens"
 # Xvfb is an X server that draws into memory: Godot's Linux build has no surfaceless GL mode, so it needs a display.
 XVFB = ("xvfb-run", "-a", "-s", "-screen 0 1280x720x24")
 DRAW = (
-    "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility", "--fixed-fps", "60", "--resolution", "1280x720",
+    "--audio-driver", "Dummy", "--rendering-method", "gl_compatibility", "--fixed-fps", "60",
+    "--resolution", "1280x720",
 )  # fmt: skip
 # Native OpenGL (the golden image's llvmpipe, a Mac, most Windows GPUs), or ANGLE translating to Direct3D 11, which
 # Godot falls back to on Windows GPUs with weak OpenGL drivers; the Windows job draws through ANGLE (B40 item 4).
@@ -58,7 +59,6 @@ class Display:
 
     wrapper: tuple[str, ...]
     driver: str
-
 
 
 GOLDEN_SCENE = "res://tests/golden.tscn"
@@ -97,7 +97,19 @@ def draw(
     start = time.monotonic()
     run = gc.run_godot(godot, f"draw {scene}", args, home=home, timeout_s=timeout_s, wrapper=display.wrapper)
     print(f"golden_run: {scene} took {time.monotonic() - start:.1f} s of {timeout_s:g} s")
-    return gc.error_findings(run) + gc.exit_findings(run), "\n".join(run.lines)
+    found = gc.error_findings(run) + gc.exit_findings(run) + driver_findings(run, display.driver)
+    return found, "\n".join(run.lines)
+
+
+def driver_findings(run: gc.Run, driver: str) -> list[str]:
+    """Held to the driver Godot's renderer line names, not the one asked for: without OpenGL 3.3, Godot falls back
+    from opengl3 to ANGLE with only a warning, which the error scan passes (measured on windows-2025)."""
+    api = next((line.strip() for line in run.lines if line.startswith("OpenGL API ")), None)
+    if api is None:
+        return [f"{run.step}: Godot printed no OpenGL API line, so the driver that drew is unknown"]
+    if ("ANGLE" in api) != (driver == "opengl3_angle"):
+        return [f"{run.step}: asked for {driver}, but Godot drew through {api}"]
+    return []
 
 
 def golden_findings(log: str, out: Path) -> list[str]:
