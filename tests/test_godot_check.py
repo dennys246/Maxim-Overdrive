@@ -100,7 +100,7 @@ def test_find_godot_prefers_the_environment_then_the_mac_app_then_the_path(tmp_p
 def test_godot_runs_with_every_per_user_directory_inside_its_home(tmp_path):
     env = gc.godot_env(tmp_path)
     assert env["HOME"] == str(tmp_path)
-    for key in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
+    for key in ("XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "APPDATA", "LOCALAPPDATA"):
         assert Path(env[key]).parent.parent == tmp_path or Path(env[key]).parent == tmp_path
 
 

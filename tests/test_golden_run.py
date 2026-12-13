@@ -48,7 +48,10 @@ if "--import" in sys.argv:
     os.makedirs(os.path.dirname(mark), exist_ok=True)
     open(mark, "w").close()
     sys.exit(0)
-print({LOG!r}, end="")
+if os.environ.get("FAKE_GODOT_DRIVERS"):  # each draw's GL driver, one line per call
+    open(os.environ["FAKE_GODOT_DRIVERS"], "a").write(sys.argv[sys.argv.index("--rendering-driver") + 1] + "\\n")
+api = os.environ.get("FAKE_GODOT_API")  # the renderer line, in place of the golden image's ("" prints none)
+print({LOG!r} if api is None else {LOG.splitlines()[0]!r} + "\\n" + api, end="")
 if not os.path.exists(mark):  # as the real Godot fails on a class_name in a project never imported
     print('SCRIPT ERROR: Parse Error: Identifier "EnginePin" not declared in the current scope.')
 user = sys.argv[sys.argv.index("--") + 1:]
@@ -239,9 +242,70 @@ def test_by_default_godot_draws_under_xvfb(setup, tmp_path, monkeypatch, capsys)
 def test_the_real_wrapper_is_xvfb_at_the_golden_resolution():
     assert gr.XVFB == ("xvfb-run", "-a", "-s", "-screen 0 1280x720x24")
     assert " ".join(gr.DRAW) == (
-        "--audio-driver Dummy --rendering-driver opengl3 --rendering-method gl_compatibility --fixed-fps 60 "
-        "--resolution 1280x720"
+        "--audio-driver Dummy --rendering-method gl_compatibility --fixed-fps 60 --resolution 1280x720"
     )
+    assert gr.DRIVERS == ("opengl3", "opengl3_angle")
+
+
+# What Godot 4.7.2 printed on windows-2025 (the windows job's run of 2026-12-13), for both drivers.
+ANGLE_API = (
+    "OpenGL API OpenGL ES 3.0 (ANGLE 2.1.1 git hash: aaebda1c5a40) - Compatibility - Using Device: Google Inc. "
+    "(Microsoft) - ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, "
+    "D3D11-10.0.26100.33648)\n"
+)
+
+
+@pytest.mark.parametrize("driver", gr.DRIVERS)
+def test_every_draw_goes_through_the_driver_asked_for(setup, tmp_path, monkeypatch, capsys, driver):
+    """B40 item 4: the Windows job draws through ANGLE; every scene's call gets the driver, not only the goldens'."""
+    drivers = tmp_path / "drivers"
+    monkeypatch.setenv("FAKE_GODOT_DRIVERS", str(drivers))
+    if driver == "opengl3_angle":
+        monkeypatch.setenv("FAKE_GODOT_API", ANGLE_API)
+    extra = () if driver == "opengl3" else ("--rendering-driver", driver)  # opengl3 by default
+    assert _main(tmp_path, setup[0], *extra) == 0, capsys.readouterr().err
+    calls = len(gr.TIERS) + 4 + 1  # one golden call per tier, one cut-away call per yaw step, one stability call
+    assert drivers.read_text().splitlines() == [driver] * calls
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("opengl3", ANGLE_API, "asked for opengl3, but Godot drew through OpenGL API OpenGL ES 3.0 (ANGLE"),
+        ("opengl3_angle", None, "asked for opengl3_angle, but Godot drew through OpenGL API 4.5 (Core Profile) Mesa"),
+        ("opengl3", "", "Godot printed no OpenGL API line, so the driver that drew is unknown"),
+    ],
+)
+def test_a_draw_through_another_driver_than_asked_fails(setup, tmp_path, monkeypatch, capsys, case):
+    """windows-2025 has no OpenGL 3.3: asked for opengl3, Godot warned, drew through ANGLE and exited 0."""
+    asked, api, finding = case
+    if api is not None:
+        monkeypatch.setenv("FAKE_GODOT_API", api)
+    assert _main(tmp_path, setup[0], "--rendering-driver", asked) == 1
+    err = capsys.readouterr().err
+    assert finding in err
+    assert err.count(finding) == len(gr.TIERS) + 4 + 1  # every call is held to it, not only the first
+
+
+def test_the_windows_job_holds_its_frames_to_the_goldens_across_renderers(setup, tmp_path, monkeypatch, capsys):
+    """O169: --cross-renderer judges ANGLE's frames, drawn without Xvfb, against the goldens at the same tolerance."""
+    monkeypatch.setenv("FAKE_GODOT_API", ANGLE_API)
+    angle = ("--rendering-driver", "opengl3_angle", "--cross-renderer")
+    assert _main(tmp_path, setup[0], *angle) == 0, capsys.readouterr().err
+    assert "goldens across renderers" in capsys.readouterr().out
+    Image.fromarray(np.full((72, 128, 3), 255, dtype=np.uint8)).save(tmp_path / "other.png")
+    monkeypatch.setenv("FAKE_GODOT_FRAME", str(tmp_path / "other.png"))
+    assert _main(tmp_path, setup[0], *angle) == 1
+    err = capsys.readouterr().err
+    for tier in gr.TIERS:
+        assert f"{tier}/fire.png: mean ΔE" in err
+
+
+def test_a_driver_godot_has_no_compatibility_renderer_for_is_refused(tmp_path, capsys):
+    with pytest.raises(SystemExit) as refused:
+        gr.main(["--out", str(tmp_path / "out"), "--rendering-driver", "vulkan"])
+    assert refused.value.code == 2
+    assert "invalid choice: 'vulkan'" in capsys.readouterr().err
 
 
 def test_without_godot_the_job_fails(tmp_path, monkeypatch, capsys):

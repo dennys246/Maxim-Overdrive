@@ -134,7 +134,7 @@ def _git_outside_helper(node: ast.Call) -> bool:
 # A spawned tool inherits this session's environment unless told otherwise, and Godot writes editor settings, caches
 # and logs under HOME. So in tests/ and scripts/ a process may be started only at the sites below, each named with the
 # environment it must be given; any other spawn, in any spelling, is a finding.
-#   "godot": the env must be a godot_env(...) call, which moves HOME and the XDG directories into the work directory.
+#   "godot": the env must be a godot_env(...) call, which moves HOME, XDG and APPDATA into the work directory.
 #   "given": an env= must be written (a deliberate choice, reviewed when the site was added).
 ALLOWED_SPAWNS = {
     ("scripts/godot_check.py", "run_godot"): "godot",  # the one way Godot runs
@@ -212,7 +212,7 @@ def _env_problem(node: ast.Call, kind: str) -> str | None:
         return "without env=; say which environment it gets"
     is_godot_env = isinstance(env, ast.Call) and _call_name(env) == "godot_env"
     if kind == "godot" and not is_godot_env:
-        return "Godot must get env=godot_env(home), so HOME and the XDG directories move into the work directory"
+        return "Godot must get env=godot_env(home), so HOME, XDG and APPDATA move into the work directory"
     return None
 
 
