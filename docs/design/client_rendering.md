@@ -247,18 +247,18 @@ Each tier's frame is box-filtered to 160 × 90, then laptop and max are each com
 
 ### 6.5 CI and machines (T12; CR-B3, EX-B3)
 
-- **A required Linux CI job,** added in step 2 with one renderer golden. It runs in `ci/godot-golden/Dockerfile`:
+- **A required Linux CI job** runs in `ci/godot-golden/Dockerfile`:
   - the base image pinned by digest;
   - packages pinned by version from a dated Ubuntu snapshot (the archive drops old versions);
   - Godot 4.7.2 checked by SHA-256;
   - `LIBGL_ALWAYS_SOFTWARE=1`, `GALLIUM_DRIVER=llvmpipe`, and `LP_NATIVE_VECTOR_WIDTH=256` (llvmpipe's name reports it [ran]).
-- **`scripts/golden_run.py`** imports, then runs, with the gate's timeout and scans: `xvfb-run -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --rendering-method
-  gl_compatibility --fixed-fps 60 --resolution 1280x720 --path client res://tests/golden.tscn`. Linux has no
-  surfaceless mode.
+- **`scripts/golden_run.py`** imports, then draws each scene under Xvfb (Linux has no surfaceless mode) with the
+  gate's timeout and scans (`DRAW`).
+- **A required Windows job** (ANGLE, O169) is held to these goldens at §6.2's tolerance.
 - **Golden paths** are `client/tests/goldens/compat-llvmpipe-mesa<package>-llvm<v>-godot<v>/<tier>/`, keyed from the
   run's log. A new build regenerates them in a commit of its own.
 - **The Mac is advisory:** `golden_run.py --no-xvfb` runs the tier-agreement and greyscale checks by hand; `prepush`
-  doesn't. B7 passes only when the CI job is green.
+  doesn't. B7 passes only when both CI jobs are green.
 - **Updates go through** `scripts/update_goldens.sh <reason>`: it refuses a dirty tree, renders in the CI image, and
   writes a diff image for each golden.
 
@@ -322,7 +322,7 @@ deletion. Godot's exit status is never trusted alone.
 - The shader is unshaded, so Forward+ buys little.
 - Compatibility runs on integrated GPUs and on CI's llvmpipe.
 - Its glow works with unshaded HDR output [ran].
-- Windows may draw through ANGLE (`fallback_to_angle`); that is still Compatibility.
+- Windows may draw through ANGLE (`fallback_to_angle`), still Compatibility; unasked, it fails a golden run (O169).
 
 ### 7.5 Connecting
 

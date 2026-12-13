@@ -212,6 +212,7 @@ def test_ci_runs_on_pull_requests_and_pushes_to_main_only() -> None:
 
 
 def test_linux_and_macos_run_on_githubs_runners_for_every_pull_request_and_the_weekly_drift() -> None:
+    # Windows runs only the shader job (golden.yml, O169), on GitHub's runners too.
     # The repository is public (2026-11-22), so macOS minutes are free and option B is reversed (roadmap, "Before the
     # repository goes public", item 2): the gate runs Linux and macOS on every pull request and every push to main,
     # with no event-dependent matrix. No job runs off GitHub's runners.
@@ -220,7 +221,7 @@ def test_linux_and_macos_run_on_githubs_runners_for_every_pull_request_and_the_w
     assert gate["strategy"]["matrix"]["os"] == ["ubuntu-26.04", "macos-latest"]  # Linux pinned with the golden (O153)
     drift = _workflow("drift.yml")["jobs"]["drift"]
     assert drift["strategy"]["matrix"]["os"] == ["ubuntu-26.04", "macos-latest"]
-    hosted = {"ubuntu-latest", "ubuntu-26.04", "macos-latest"}
+    hosted = {"ubuntu-latest", "ubuntu-26.04", "macos-latest", "windows-2025"}
     for name in sorted(p.name for p in (ROOT / ".github" / "workflows").glob("*.y*ml")):
         for job in _workflow(name)["jobs"].values():
             labels = {job["runs-on"]} if job["runs-on"] != "${{ matrix.os }}" else set()

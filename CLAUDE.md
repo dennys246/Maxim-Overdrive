@@ -299,8 +299,8 @@ prints how many rules a check enforces and how many only review holds.
   `scripts/godot_check.py`, `tests/test_godot_gate_fixtures.py`,
   `tests/test_client_project.py::test_every_gdscript_warning_is_an_error_and_none_is_exempt_by_directory`, B6, B7
 - **Exit tests are automated where they can be:** a scripted scenario plus golden screenshots per profile, then a
-  human playtest. Goldens are gated only in the Linux CI image. Guard: `scripts/golden_run.py`,
-  `scripts/golden_compare.py`, `.github/workflows/golden.yml`, B7
+  human playtest. Goldens are recorded only in the Linux CI image; the Windows job is held to them (O169). Guard:
+  `scripts/golden_run.py`, `scripts/golden_compare.py`, `.github/workflows/golden.yml`, B7
 - **Dependencies are locked** (owner, 2026-11-18, O32, O33): Python 3.12 or later; the gate and CI install from
   `constraints/py<version>.txt`, and the gate refuses an environment that differs from it. A scheduled job runs the
   gate unpinned, so upstream drift shows on a schedule instead of turning every branch red; its failure means
@@ -378,8 +378,8 @@ prints how many rules a check enforces and how many only review holds.
   pytest's `tmp_path`, never to a fixed temp path or the home directory; servers in tests bind port 0; in `tests/`
   and `scripts/` a process is started only at the sites `tests/test_isolation.py::ALLOWED_SPAWNS` names, in any
   spelling (aliases, `os.system`, `os.exec*`, `asyncio` subprocesses), each with an explicit environment, and Godot
-  only through `godot_check.run_godot` with `godot_env(home)`, which moves HOME and XDG into the work directory; and
-  tests run git only through `tests/_gitutil.py`, so an inherited `GIT_DIR` can't point them at someone else's
+  only through `godot_check.run_godot` with `godot_env(home)`, which moves HOME, XDG and APPDATA into the work
+  directory; and tests run git only through `tests/_gitutil.py`, so an inherited `GIT_DIR` can't point them at someone else's
   repository.
   The gate refuses `main` and the main checkout; only GitHub Actions, whose clone is fresh, is exempt, and its PASS
   line says so. Guard: `scripts/prepush.sh::refuse_main_branch`,
