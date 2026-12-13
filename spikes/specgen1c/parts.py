@@ -77,7 +77,7 @@ def _schema_at(schema: Mapping[str, Any], *path: str | int) -> Any:
 
 _NAME = ("properties", "parts", "items", "properties", "name", "pattern")
 _ON = ("properties", "parts", "items", "properties", "on", "anyOf", 1)
-# Each copied value, where parts-1 holds it and where pack 4's r1_h3 holds its owner (the function list's owner is
+# Each copied value, where parts-1 holds it and where pack 5's r1_h3 holds its owner (the function list's owner is
 # the instrument, checked apart).
 _COPIES = {
     "a part name's pattern": (_NAME, _NAME),
@@ -283,7 +283,7 @@ def insert(content: str, listed: PartsList, *, grammar: bool) -> str:
     - Under a grammar, an ``r1p`` reply that repeats a key is passed on as it is: rewriting it would keep only the
       last of the key, so a hosted whole-reply object's repeat would never reach step 1's refusal. Locally (no hosted
       schema) it reads as ``r1p``, never r1, and fails step 2 as ``plan_form``; llama.cpp's grammar can't emit one.
-    - ``grammar`` is the call's ``constrained``, the same value step 1's ``check_attempt`` is given.
+    - ``grammar`` is whether the call decoded under a grammar, the same value step 1's ``check_attempt`` is given.
     - Any other ``r1p`` reply gets the list as its plan and is otherwise kept as written, a missing or extra key
       included, so steps 1 to 5 judge its form as they judge r1's.
     """

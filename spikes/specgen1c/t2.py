@@ -9,9 +9,11 @@
 - **A sample whose list never passed** makes no geometry call and names no scored object (``scored`` is None): it
   fails M1 (brief §4).
 
-Seeds are the schedule's (``seeds.call_seed``). ``constrained`` is the call's one value for whether the server decodes
-under a schema, the one ``insert`` and step 1 are given. Only local arms run here: a hosted arm's schema is held on
-this side (O110), which this loop doesn't do, so one is refused.
+Seeds are the schedule's (``seeds.call_seed``). Both calls decode under their schema's grammar (brief §4: "under a
+grammar from its schema"), so ``insert`` and step 1 read every reply as A3 and the record needs no flag for it. Only a
+local r1 arm with corner-and-size boxes runs here (B3's form, the only one the examples and ``r1p``'s schema are
+written in), judged by its flags: a hosted arm's schema would be held on this side (O110), and an arm without H3
+would read T2's boxes as min/max corners.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ from specgen1b.check import Checked, check_attempt
 from specgen1b.faults import Fault
 from specgen1b.instrument import Instrument
 from specgen1b.pack import Pack
-from specgen1b.reply import DECLINED
+from specgen1b.reply import R1
 
 from specgen1c import host, listcall, listcheck, request
 from specgen1c.engine import Engine
@@ -54,7 +56,6 @@ class Setting:
     arm: Arm
     inst: Instrument
     arms_yaml: Mapping[str, Any]
-    constrained: bool
 
 
 @dataclass(frozen=True)
@@ -72,21 +73,22 @@ def fed_back(arm: Arm, c: Checked, counts: Sequence[Fault], listed: PartsList) -
 
 
 def _ends(c: Checked, passed: bool, attempt: int) -> bool:
-    return passed or c.klass in (protocol.TRUNCATED, DECLINED) or attempt == RETRIES
+    """Stage 1b's causes with T2's pass; ``DECLINED`` is left out, since only a hosted schema declines (O110)."""
+    return passed or c.klass == protocol.TRUNCATED or attempt == RETRIES
 
 
 def run_geometry(t: Setting, *, prompt: str, listed: PartsList, seed: int) -> tuple[dict[str, Any], ...]:
     """The geometry call on a list that passed, up to 1 + retries attempts in one conversation."""
     messages = geometry_messages(t.pack, t.texts, t.arm, prompt, listed)
-    schema = r1p_schema(t.pack) if t.constrained else None
+    schema = r1p_schema(t.pack)
     records: list[dict[str, Any]] = []
     for attempt in range(RETRIES + 1):
         s = call_seed(seed, GEOMETRY, attempt=attempt)
         body = request.body(messages=messages, seed=s, engine=t.engine, decoding=t.decoding, schema=schema)
         call = host.call(t.post, body, clock=t.clock)
         finish = "length" if call.context_overflow else call.finish  # an overflow is a truncated reply
-        text = insert(call.content, listed, grammar=t.constrained)
-        c = check_attempt(text, finish, arm=t.arm, grammar=t.constrained, inst=t.inst, arms_yaml=t.arms_yaml)
+        text = insert(call.content, listed, grammar=True)
+        c = check_attempt(text, finish, arm=t.arm, grammar=True, inst=t.inst, arms_yaml=t.arms_yaml)
         counts = listcheck.list_faults(listed, c)
         passed = listcheck.passes(t.arm, c, counts)
         stage1b = loop.attempt_record(attempt=attempt, seed=s, reply=call.reply(), wall_s=call.wall_s, c=c, arm=t.arm)
@@ -111,12 +113,11 @@ def run_geometry(t: Setting, *, prompt: str, listed: PartsList, seed: int) -> tu
 
 def run_sample(t: Setting, *, prompt: str, seed: int) -> Sample:
     """One T2 sample: the list call, then the geometry call if a list passed."""
-    if t.arm.hosted:
-        raise ValueError(f"T2 runs local arms; {t.arm.name} is hosted, and its schema is held on this side (O110)")
+    if t.arm.hosted or t.arm.form != R1 or not t.arm.h3:
+        raise ValueError(f"T2 runs a local r1 arm with corner-and-size boxes (H3), not {t.arm.name}")
     got = listcall.run_list(
-        t.post, clock=t.clock, engine=t.engine, decoding=t.decoding, texts=t.texts, prompt=prompt, seed=seed,
-        constrained=t.constrained,
-    )  # fmt: skip
+        t.post, clock=t.clock, engine=t.engine, decoding=t.decoding, texts=t.texts, prompt=prompt, seed=seed
+    )
     if got.listed is None:
         return Sample(got.calls, None)
     geometry = run_geometry(t, prompt=prompt, listed=got.listed, seed=seed)

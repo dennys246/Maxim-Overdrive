@@ -10,19 +10,17 @@ from typing import Any
 
 import pytest
 import yaml
-from _support1c import INST, checked
+from _support1c import INST, PACK_4, checked
 from specgen1b.arms import ARMS
 from specgen1b.pack import read_pack
 from specgen1b.reply import breaks_schema
 from specgen1b.strict import FileRefused
-from specgen1c import STAGE1B, listcheck, parts, texts
+from specgen1c import listcheck, parts, texts
 from specgen1c.parts import PartsList, check_list, insert
 
 B3 = ARMS["B3"]
 PACK = read_pack(parts.PACK_5, INST)
 TEXTS = texts.read_texts(texts.TEXTS_5, PACK)
-
-PACK_4 = STAGE1B / "packs" / "pack_04.yaml"  # stage 1b's pack, for what stage 1b reads
 
 
 # --- pack 5 ---------------------------------------------------------------------------------------------------------
