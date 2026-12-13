@@ -41,7 +41,8 @@ author's, not the owner's.
   not ruled.
 - **R3, direct control.** WASD moves; M1, M2 and shift+M1 do the held thing's acts, aimed at the point under the cursor.
   Left click no longer sends `move_to`, which amends T2. Whether the player keeps click-to-move on another binding or
-  loses it is not ruled; if it goes, T2 changes in substance, not only in binding. `move_to` stays an intent for pathing
-  and NPCs. `client_rendering.md` §3 changes in place in the client step that first sends a held thing's act (checklist
-  "Step 8" carries the trigger), not before, so its table keeps describing the shipped client. *(author's reading:)* For
-  5b's contract, an act aimed at the world carries its point, as `kindle` does.
+  loses it is not ruled; if it goes, T2 changes in substance, not only in binding. *(author's reading:)* `move_to` stays
+  an intent on the wire; what NPCs route by is not ruled here (OD-C17). `client_rendering.md` §3 changes in place in the
+  client step that first sends a held thing's act (checklist "Step 8" carries the trigger), not before, so its table
+  keeps describing the shipped client. *(author's reading:)* For 5b's contract, an act aimed at the world carries its
+  point, as `kindle` does.
