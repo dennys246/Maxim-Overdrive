@@ -8,6 +8,8 @@
   O165), then each ``parts_count`` (step 6) with the part's index and name, then the closing sentence: one turn.
 - **A sample whose list never passed** makes no geometry call and names no scored object (``scored`` is None): it
   fails M1 (brief §4).
+- **Under T3** (``Setting.rounds``), the rounds (``round.run_rounds``, brief §5) run on the scored attempt when it
+  passed M1; a kept revision's round call becomes the scored object.
 
 Seeds are the schedule's (``seeds.call_seed``). Both calls decode under their schema's grammar (brief §4: "under a
 grammar from its schema"), so ``insert`` and step 1 read every reply as A3 and the record needs no flag for it. Only a
@@ -26,21 +28,19 @@ import protocol  # stage 1's, read-only
 from specgen1b import feedback as feedback_1b
 from specgen1b import loop
 from specgen1b.arms import Arm
-from specgen1b.check import Checked, check_attempt
+from specgen1b.check import Checked
 from specgen1b.faults import Fault
 from specgen1b.instrument import Instrument
 from specgen1b.pack import Pack
-from specgen1b.reply import R1
 
 from specgen1c import host, listcall, listcheck, request
 from specgen1c.engine import Engine
 from specgen1c.feedback import count_sentence, load_sentences_1b
-from specgen1c.parts import PartsList, insert
+from specgen1c.listcheck import OnList, check_on_list
+from specgen1c.parts import PartsList
+from specgen1c.round import VERDICT_KEYS, Look, check_arm, current, run_rounds
 from specgen1c.seeds import GEOMETRY, RETRIES, call_seed
 from specgen1c.texts import Texts, geometry_messages, r1p_schema
-
-# What stage 1b's attempt record says of the check, kept on a geometry call beside stage 1c's own call record
-VERDICT_KEYS = ("klass", "verdict", "m1_pass", "step5_ran", "diagnostics")
 
 
 @dataclass(frozen=True)
@@ -56,6 +56,7 @@ class Setting:
     arm: Arm
     inst: Instrument
     arms_yaml: Mapping[str, Any]
+    rounds: bool  # T3: the look-and-revise loop runs after the geometry call (brief §5)
 
 
 @dataclass(frozen=True)
@@ -77,19 +78,22 @@ def _ends(c: Checked, passed: bool, attempt: int) -> bool:
     return passed or c.klass == protocol.TRUNCATED or attempt == RETRIES
 
 
-def run_geometry(t: Setting, *, prompt: str, listed: PartsList, seed: int) -> tuple[dict[str, Any], ...]:
-    """The geometry call on a list that passed, up to 1 + retries attempts in one conversation."""
+def run_geometry(
+    t: Setting, *, prompt: str, listed: PartsList, seed: int
+) -> tuple[tuple[dict[str, Any], ...], tuple[OnList, ...]]:
+    """The geometry call on a list that passed, up to 1 + retries attempts in one conversation: each call's record,
+    and each attempt as checked."""
     messages = geometry_messages(t.pack, t.texts, t.arm, prompt, listed)
     schema = r1p_schema(t.pack)
     records: list[dict[str, Any]] = []
+    attempts: list[OnList] = []
     for attempt in range(RETRIES + 1):
         s = call_seed(seed, GEOMETRY, attempt=attempt)
         body = request.body(messages=messages, seed=s, engine=t.engine, decoding=t.decoding, schema=schema)
         call = host.call(t.post, body, clock=t.clock)
         finish = "length" if call.context_overflow else call.finish  # an overflow is a truncated reply
-        text = insert(call.content, listed, grammar=True)
-        c = check_attempt(text, finish, arm=t.arm, grammar=True, inst=t.inst, arms_yaml=t.arms_yaml)
-        counts = listcheck.list_faults(listed, c)
+        on = check_on_list(call.content, finish, listed, arm=t.arm, inst=t.inst, arms_yaml=t.arms_yaml)
+        c, counts = on.checked, on.counts
         passed = listcheck.passes(t.arm, c, counts)
         stage1b = loop.attempt_record(attempt=attempt, seed=s, reply=call.reply(), wall_s=call.wall_s, c=c, arm=t.arm)
         record = {
@@ -100,8 +104,9 @@ def run_geometry(t: Setting, *, prompt: str, listed: PartsList, seed: int) -> tu
             "fed_back": None,
         }
         records.append(record)
+        attempts.append(on)
         if _ends(c, passed, attempt):
-            return tuple(records)
+            return tuple(records), tuple(attempts)
         record["fed_back"] = fed_back(t.arm, c, counts, listed)
         messages = [
             *messages,
@@ -111,14 +116,32 @@ def run_geometry(t: Setting, *, prompt: str, listed: PartsList, seed: int) -> tu
     raise AssertionError("the last attempt always ends the loop")  # pragma: no cover - _ends holds at RETRIES
 
 
-def run_sample(t: Setting, *, prompt: str, seed: int) -> Sample:
-    """One T2 sample: the list call, then the geometry call if a list passed."""
-    if t.arm.hosted or t.arm.form != R1 or not t.arm.h3:
-        raise ValueError(f"T2 runs a local r1 arm with corner-and-size boxes (H3), not {t.arm.name}")
+def look(t: Setting) -> Look:
+    """The rounds' setting from the sample's."""
+    return Look(
+        post=t.post, clock=t.clock, engine=t.engine, decoding=t.decoding, pack=t.pack, texts=t.texts, arm=t.arm,
+        inst=t.inst, arms_yaml=t.arms_yaml,
+    )  # fmt: skip
+
+
+def run_sample(t: Setting, *, row: Mapping[str, Any], seed: int) -> Sample:
+    """One T2 sample: the list call, then the geometry call if a list passed, then (T3) the rounds on the scored
+    attempt if it passed M1. ``row`` is the prompt's stage 1 row: its ``text`` is the prompt, and the whole row is
+    the meta M2's flags read (``single_ok``, ``expect``), as stage 1b's scorer reads it."""
+    check_arm(t.arm)
+    prompt, meta = row["text"], row
     got = listcall.run_list(
         t.post, clock=t.clock, engine=t.engine, decoding=t.decoding, texts=t.texts, prompt=prompt, seed=seed
     )
     if got.listed is None:
         return Sample(got.calls, None)
-    geometry = run_geometry(t, prompt=prompt, listed=got.listed, seed=seed)
-    return Sample((*got.calls, *geometry), len(got.calls) + loop.scored(geometry))
+    geometry, attempts = run_geometry(t, prompt=prompt, listed=got.listed, seed=seed)
+    calls = (*got.calls, *geometry)
+    i = loop.scored(geometry)
+    best = attempts[i]
+    if not (t.rounds and best.checked.m1_pass):
+        return Sample(calls, len(got.calls) + i)
+    start = current(best.text, best.checked, got.listed, best.counts, meta)
+    looked = run_rounds(look(t), prompt=prompt, seed=seed, start=start, meta=meta)
+    scored = len(got.calls) + i if looked.scored_round == 0 else len(calls) + looked.scored_round - 1
+    return Sample((*calls, *looked.calls), scored)
