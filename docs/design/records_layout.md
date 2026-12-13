@@ -176,7 +176,7 @@ one family conflict on its marker line, which `index` resolves. GitHub's "requir
 **The duplicate check** is `lint_ids`, retargeted at the record files: two records with one id in a family fail,
 naming both. It runs in the gate and in CI.
 
-**The base** of every comparison in this design (`renumber`'s lines, §4's changes, `migrate-branch`'s diff) is the
+**The base** of every comparison in this design (`renumber`'s lines, §4's changes) is the
 merge base with a freshly fetched `origin/main`, never local `main`, which may be days behind (RL12). `renumber` and
 the change check refuse to run during an uncommitted merge, when the working tree holds `main`'s incoming lines as
 if they were the branch's.
@@ -215,8 +215,7 @@ one marker line naming the command and sealed with its body's SHA-256 (RL19), an
 deterministic: fixed order, no dates, SHAs, clock or locale beyond the records' own fields. The check (§7) regenerates
 and compares bytes, as `tests/test_fields.py` does for `docs/generated/fields.md`. A conflict in a generated file is
 resolved by regenerating it, never by hand, and regeneration never discards text: a body that no longer matches its
-seal, or a line no side of a merge generates, is a hand edit, and `index` refuses, names it and names `migrate-branch`
-(§8).
+seal, or a line no side of a merge generates, is a hand edit, and `index` refuses, names it, and says to move it into its record or `_header.md`.
 
 The forms below are §6's forms, the ones R3's presentation commit switches to. Until that commit, the generator writes
 today's form, from the records and their `legacy` fields (RL11, §8).
@@ -250,8 +249,7 @@ its own. Each record has one: its family's longest record at R1 rounded up to th
     lesson change without a new `amended` entry;
   - an `unknown` in a record added after the migration commit or newly set, and prose that duplicates a field (§4);
   - a citation added under `docs/maxim_upstream/` of a lesson not on the base (§5);
-  - a generated file that differs from its regeneration, naming the record or `_header.md` to edit, or `migrate-branch`
-    when the generated file was edited by hand (§8);
+  - a generated file that differs from its regeneration, naming the record or `_header.md` to edit;
   - a relation, `restates`, `amended_by_external` or `owner_section` entry naming an unknown id, log, path, section
     or external ruling, and cycles among them;
   - a record over its family's budget.
@@ -273,7 +271,7 @@ change this design needs.
 ## 8. Migration
 
 **The proof has two stages** (RL11).
-1. **Nothing is lost.** `scripts/records.py migrate` parses today's four formats into records. Regenerating them in
+1. **Nothing is lost.** The converter's `migrate` parsed today's four formats into records. Regenerating them in
    today's form reproduces each original file byte for byte, apart from the marker line. Every presentation fact no
    other field holds goes into `legacy`, and only those: a row's position in its log; for a cross-listed decision, each
    log's own row cells where they differ from the record; a lesson heading's tail (lesson 11's "reworded 2026-11-20");
@@ -287,20 +285,11 @@ change this design needs.
    `id`, `slug`, `title` or relation fields, and no body text but the duplicated prose (§4). A `legacy` fact that is
    a record's own (another log's wording, restated ids, a dated rewording) moves into its field first, listed.
 
-**`scripts/records.py migrate-branch <branch>`** is for a branch that edited the old files after the migration
-landed. It runs from a checkout of a freshly fetched `origin/main` and writes into the branch's worktree. It reads the
-branch's diff to the four old files up to the first commit that holds the migration (a merge of `main`, or its own
-first run), against that point's base (§5), so it works before the branch merges `main` and after. It refuses a later
-commit that edits a generated file. Both read the hand file, `scripts/records_hand.yaml` (RL17). It:
-- writes each added row, lesson or gap as a new record;
-- maps each edit of an existing entry onto a change §4 allows (a lesson body with an `amended` entry, a backlog status,
-  a gap's body), or refuses it by name;
-- leaves the branch's worktree with the records and regenerated files, for its session to commit.
-
-**When.** O79 runs step 4 alone, and O81 keeps the slice branch free of record edits until step 4 merges, so at the
-migration no open branch should need `migrate-branch`. Steps 2 and 3 merge before step 4 starts. A branch that is
-open anyway runs `migrate-branch` at its next merge of `main`. R3 reruns `migrate` from scratch if `main` moves
-before it merges.
+**The converter is gone.** `migrate` and `migrate-branch` (a late branch's edits of the four old files moved into
+records, with the hand file `scripts/records_hand.yaml`, RL17) ran as R3 (#86, `fcbecf7`) and were kept until no
+unmerged branch older than the migration would merge; the one left, `phase6/specgen-spike`, never merges (O115).
+`phase1/records-converter-cleanup` deleted them; they stay in history at `91120b1`. A branch older than the migration
+is remade from `main`, its records written by hand and `index` run.
 
 **The CLAUDE.md wording** (RL5), applied by step 4 and nothing else:
 - in "Rules that matter here": "Record known gaps (physics, performance or trust boundary) in `docs/known_gaps/`, one
@@ -350,7 +339,7 @@ before it merges.
   today's-form generated files, the tooling changes (§7) and the CLAUDE.md wording (§8). Then: the presentation commit,
   plus the red-gate `reason=` rewrite to gap slugs (A-S7) and the two O73 channels as `trust boundary` gaps, with
   `checklists.md`'s step 7 pointing at them (RL6).
-- **R4, a late branch,** if any is open, runs `migrate-branch` (§8).
+- **R4, a late branch:** none needed it; the converter is deleted (§8).
 
 Each step gets a review round with the Executor, Architecture and Wire integrity lenses, plus Concurrency and lanes,
 because these are formats other tooling reads and ids that concurrent branches allocate.
