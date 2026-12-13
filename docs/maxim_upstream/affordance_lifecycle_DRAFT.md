@@ -2,15 +2,17 @@
 
 **Overdrive ids:** OD-C19 (the questions, §4) and OD-I14 (evidence for Maxim's open bug D86, §6), `docs/roadmap.md`
 Phase 3. Overdrive's side is the owner's direction O170.
-**Venue:** one Maxim issue for Maxim's owner, with questions to the plans that own each part, as #1807 and #1810
-were filed, and a comment on D86 (`docs/bugs/README.md`) carrying §6. Nothing here asks for `src/` before Maxim's
-decomposition fence lifts, and D86's own wiring window stands. Game runs never go on Maxim's ledger.
+**Venue:** one Maxim issue for Maxim's owner, with questions to the plans that own each part, as #1807 and #1810 were
+filed, and §6 as a bug issue naming D86 (`docs/bugs/README.md`), since D86 has no issue to comment on. Nothing here
+asks for `src/` before Maxim's decomposition fence lifts, and D86's own wiring window stands. Game runs never go on
+Maxim's ledger.
 **Done when:** each of L1 to L7 is answered in its owning plan or recorded there as open with a trigger, and D86's row
 records §6's three findings or declines them with a reason.
 **Why now:** Overdrive's step 5b designs bodies and held things on paper now, and the owner directed (2026-12-12) that
-Maxim should have this lifecycle inherently, for every Maxim body.
-**Maxim tree read:** `origin/main` `2247994bd` (2026-12-12); §6's findings 1 and 3 were also run. Not filed. Review:
-`docs/design/reviews/affordance_lifecycle/`.
+Maxim should have this lifecycle inherently.
+**Maxim tree read:** `origin/main` `2247994bd` (2026-12-12); §6's findings 1 and 3 were also run. **Filed** (owner,
+2026-12-12): Maxim #1970 (the questions) and #1969 (§6, labelled `bug` and `silent-wrong`), re-checked at `ccc57918a`
+first. Review: `docs/design/reviews/affordance_lifecycle/`.
 
 ## 1. The need
 

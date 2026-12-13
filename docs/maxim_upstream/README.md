@@ -38,7 +38,7 @@ as a hint (Maxim's rule: line numbers drift, symbols hold). Re-check against a f
 | [vision_DRAFT.md](vision_DRAFT.md) | one issue for Maxim's owner: re-key the orienting plan's visual phase, and questions to the plans that own each part; carries #1810 Q2 forward | OD-C18 | filed: Maxim #1967 (2026-12-12), after round 1, its delta and an owner-requested round 3 (no BLOCKER; its folds unreviewed) |
 | [joint_plan_DRAFT.md](joint_plan_DRAFT.md) | one dated plan across both repositories | links JP1–JP18: every draft above, line 6's asks and answers, and the probe's results | not filed; one review round and its delta, folded |
 | [decisions_entry_game_evidence_DRAFT.md](decisions_entry_game_evidence_DRAFT.md) | a `DECISIONS.md` entry for Maxim's owner, and Overdrive's matching records | JP1 | not filed; the ruling is the owner's (2026-11-26) |
-| [affordance_lifecycle_DRAFT.md](affordance_lifecycle_DRAFT.md) | an issue of questions to the plans owning each part, and a comment on Maxim's bug D86 | OD-C19, OD-I14 | not filed |
+| [affordance_lifecycle_DRAFT.md](affordance_lifecycle_DRAFT.md) | an issue of questions to the plans owning each part, and a bug issue naming Maxim's D86 | OD-C19, OD-I14 | filed: Maxim #1970 and #1969 (2026-12-12) |
 
 `sem_breaking_change_plan_DRAFT.md` keeps its file name because other Overdrive documents link to it. Its content is
 now an additive SEM refinement plan: under Maxim's own CC3 text, only one change needs a breaking path, and that one
