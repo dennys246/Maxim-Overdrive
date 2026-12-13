@@ -164,10 +164,10 @@ a protocol that isn't frozen:
 
 CLAUDE.md's rule that a thin feature be at least two cells of the 0.2 m grid thick (`docs/design/world_model.md`
 §1.1) is checked nowhere†. `scene.py`, `geometry.py` and `imagination.py` do not test thickness, no test does, and
-no backlog row or known gap names it; fuel recipes have a minimum slab thickness, but fuel objects are the rule's
-exemption. Exposure is small today (one authored scene) and grows with content. The fix is
-a refusal where primitives are made, for authored and imagined geometry, with every rejection path tested and a gate
-row. V6's scene check carries it. Until that lands, a backlog row should name the gap.
+no backlog row or known gap named it before B67; fuel recipes have a minimum slab thickness, but fuel objects are
+the rule's exemption. Exposure is small today (one authored scene) and grows with content. The fix is a refusal
+where primitives are made, for authored and imagined geometry, with every rejection path tested and a gate row.
+V6's scene check carries it. Until it lands, B67 names the gap.
 
 ## 6. Rejected
 
