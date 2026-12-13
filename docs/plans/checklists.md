@@ -278,7 +278,7 @@ fails.
     grid rebuilt from a stepped state's arrays was published as frame 0, against §3's "publishes the authored world"
     (round 1 Arch S5, delta 4 D4-N2, measured: a lit crate's grid from tick 20, 28.6 °C, published at tick 0). A
     loaded state now publishes the run's last frame at its own tick (sim_core.md §2), and tests hold it there.
-## Step 5b, bodies and movement (`tile_and_client.md` §2, §3, §4.1)
+## Step 5b, bodies and movement (`tile_and_client.md` §2, §3, §4.1; `../design/bodies.md`)
 
 - From step 3b part (b)'s review (Determinism N7): a spawn maps to a cell in integers (`at_mm * 1000 // dx_um`), with
   a stated side for a point on a cell face; the alley's spawn sits on the floor's top face at every grid.
@@ -286,7 +286,8 @@ fails.
 - The actor table, body motion, the walk grid and A*, the "move bodies" stage (AR-B1).
 - The planner over the true walk grid is an ANALOG divergence (O163, lesson 66): its docstring names it, and no
   test of NPC memory reads a route it chose until it plans only over places the NPC knows (OD-C17).
-- Body heat exchange as a reduction over a volume in metres, with closed-form and cross-grid tests (BF-B2).
+- Body heat exchange per skin point (`sem_stimuli.md` §3.1, which supersedes BF-B2's volume reduction), with
+  closed-form and cross-grid tests.
 - `move` and `move_to` as ordinary intents (AR-B2).
 - The Frame's cells part and per-tick body table, and the dial-invariance test (BF-B1).
 - The alley fixture and its B5 meters (EX-S1).
@@ -294,7 +295,9 @@ fails.
   dtype, a protocol bump and the refusal of a tick past 2³² − 1 (TP11).
 - Body radiation (skin view factors, the flame as a point source) with its closed forms: a clamped two-capacity box
   and a fixed point source (DPH-S4).
-- `join` records carry `body_key`, the archetype name and the held item's name.
+- `join` and `leave` (`bodies.md` §6.2): a golden per line kind; two joins in one tick apply in `actor_id` order;
+  a rejoin gets a new `actor_id`, and its first intent is no `duplicate_key`; a refused join is logged, consumes its id
+  and creates no item; a restored segment resumes `last_actor_id`; `leave` drops the held item at the body's feet.
 - The efference-copy fields (`tile_and_client.md` §3.1): bodies-part events and pilots rows carry `cause = (actor_id,
   seq)`; the intent record carries `invocation` (`boundaries.md` §6.2). A test: a `move_to`'s `arrived` and a
   `kindle`'s pilot row name their intent.
@@ -307,18 +310,57 @@ fails.
 
 - **The SEM stimulus contract's 5b half** (`sem_stimuli.md` v5 §3.1, §4.5, §7.1, §7.3): `body-protected` with
   layer 6's modules (`Simulation`, the applier, the frame publisher) as allowed importers, `body-layers` in the order
-  `contact`, `tissue | irradiance`, `store`, `spec | sites`, `geometry` (verified on a toy: every needed import kept,
-  `spec → store` broken; split `spec | sites` if `sites` imports `spec`), and `CORE_PUBLIC_SURFACE` gaining
+  `contact`, `tissue | irradiance | needs`, `store`, `spec | sites`, `geometry` (verified on a toy before `needs`
+  joined: every needed import kept, `spec → store` broken; rerun the toy with it; split
+  `spec | sites` if `sites` imports `spec`), and `CORE_PUBLIC_SURFACE` gaining
   `body.spec` with `MEMBRANE_SURFACE` subtracting it (A3-S2, A3-S6, A3-N1); the store's writer allowlist and its
   ownership scan (A3-S6); `store.py` implementing `body_points` with no copy, and a save–load plant of a carried field
   marked `derived` (A3-S4).
-- **The core node** (§3.1; N-F2): the 245 kJ/K store with its metabolic source and fixed effector settings; closed
-  form: the two-node steady state (core and skin) for a fixed ambient; plant: drop the source, and the `bodies`
-  ledger's residual goes red.
-- **Posture, gaze, breath and the thermoregulatory effectors** (W12, §3.1): stage-1 finite and unit-vector checks,
-  ranges in `ActionLimits` from `data/`, a gate-registry row each, every rejection path tested, a Hypothesis "never
-  crashes" property; plant: a NaN gaze is a `malformed` receipt and the world advances (W-N4). The effector kind is
-  refused `malformed` until a body declares agent regulation, the body-instance field reserved here.
+- **The core node** (§3.1; N-F2; `bodies.md` §11): its transient against the two-node closed form, the law's step
+  refined apart from the tick through `simcore.verify`, the bar (Δt/2)·∫|T″| dt for a first-order step, order 1
+  observed; plants: a 10× capacity, and a cadence-N law stepping one tick, each go red (the steady state catches
+  neither); drop the metabolic source, and the `bodies` ledger's residual goes red.
+- **Posture, gaze and the effector kind `regulate`** (W12, §3.1; `bodies.md` §6.1, which moves breath to the air
+  need): stage-1 integer checks, ceilings per `bodies.md` §6.4, a gate-registry row each, every rejection path
+  tested, a Hypothesis "never crashes" property; plant: a non-integer gaze is refused `not_int` and the world
+  advances (W-N4). `regulate` is refused `no_regulation` until a body declares agent regulation.
+
+**From the bodies design (`../design/bodies.md`), each citing its section:**
+- §2: need order forward and reversed is bit-identical; a checkpoint mid-walk restores to the live run's next tick
+  (motion state is saved); a body field changed through the window changes the digest (no stale rehash key).
+- §3.2: grid-dependent posture outcomes agree at 0.2 / 0.1 / 0.05 m: `space_taken` for a change under a ceiling,
+  per-point flux on a crouched body behind cover, each scenario placed more than one coarse cell (0.2 m, the surface
+  quantisation) from its threshold, the band inside gated with an outcome margin; reach and the predicate use the
+  posture's height (plant: standing's height while crouched); the loader refuses a step not below the radius and a
+  posture whose site points differ; a posture change replans a live path on its grid.
+- §3.3: a gaze past the archetype's range is `out_of_range`, never clamped; (0, 0) looks along `facing`; walking turns
+  the gaze with `facing`.
+- §4: an authored scar is refused as reserved; appearance fields are registered not perceivable (plant: a stimulus
+  model reading one fails the leak scan); a session that connects after a join gets every appearance row.
+- §5.1: the item-type loader refuses more than three acts, a non-held act, more than one consumable, a unit outside
+  the vocabulary; every rejection path tested, with a gate-registry row.
+- §5.2: every `grab` and `drop` refusal in check order, each changing nothing; two `grab`s on one item in one tick
+  (the second `no_item`), and a `grab` then a `drop` in one tick (applied); a point on a cell face takes the positive
+  side; a dropped item rests within one cell (dx) of its authored support at each grid, and re-rests when `imagine`
+  removes that support; no SEM entity the bridge builds is `acquirable`, and no bridge affordance named `pick_up` or
+  `drop`, nor `use`, carries a `target` or `object` parameter (scans over built entities and affordances).
+- §5.3: `empty_handed`, `act_not_offered` and `item_spent` in order (`kindle`'s `no_igniter`); an extinguisher's
+  charge falls by its per-act amount on each applied `douse {point_mm}`.
+- §6.1: the vocabulary refusal reads a log v1 fixture with `vocabulary: 0` and names `vocabulary` (plant: delete the
+  check); the bridge's `ignite` and `extinguish` are gone; a crouch and a step in one tick step crouched; an act in its
+  actor's `leave` tick is `no_body`.
+- §7: a session gets needs rows and `charge` for its own actor and held item only (plant: send another's); a leak scan
+  fails a perceiver that reads the needs table, `charge` or appearance; the tables' bytes are a B5 meter. The carrier's
+  goldens follow `reviews/bodies/README.md` Q4.
+- §8.2: a need file's every rejection path (unknown unit, missing bounds, a band with no hysteresis margin, an unknown
+  law name, a coupling that writes an effector); a store past its bound after a law step fails loudly; a `linear`
+  sink stops at an empty store; a cadence-10 law reads a square-wave effector's integral (plant: read its value at the
+  law's tick); warmth's `perfusion_exchange` closes the `bodies` ledger (plant: compute perfusion in tissue too); a
+  literal need, store or effector name in a consumer fails the lint.
+- §8.4: a test-only need from a fixture file reaches the needs table and `welcome`, the header, the tick digest and
+  replay, bit-identical, and runs past its depletion; removing its file changes the header digest and refuses the log.
+- §12: the v0 golden is refused by format version and stays committed; the `v1/` golden is recorded on CI's Linux
+  image; each break is named in the commit.
 
 ## Step 6, fire (D30, T13; `tile_and_client.md` §5)
 
