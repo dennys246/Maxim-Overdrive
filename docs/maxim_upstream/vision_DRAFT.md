@@ -95,7 +95,9 @@ embedding geometry it's handed."
 that plan on its physical-robot trigger for the robot-factory argument: don't design a robot controller from one
 robot. That argument covers the plan's motor half ("bearing → motor loop", "Reachy turns toward people"). It does not
 cover P1, which is offline clustering of images and needs no robot, nor a visual receptor, which is perception, the
-argument G4 moved to capability triggers. The fabric's encoder is held back by a binding rung, though its Stage 0c
+argument G4 moved to capability triggers; the relay's own §9 row for the orient line adds that "the grounding
+line's Receptor is a percept receptor, not this plan's robot 'engine seam'". The split into a motor half and a
+perception half is this draft's reading, not G4's. The fabric's encoder is held back by a binding rung, though its Stage 0c
 builds the encoder as the instrument of the co-activation test that earns binding. Two bodies now need sight, and
 the owner has ruled that Maxim builds it.
 
@@ -105,13 +107,18 @@ its creator-content design handed NPCs a declared appearance vocabulary, review 
 pixels so that no label crosses. Maxim's records count three label routes as vision (DN vision in G4, detections as
 "V1→IT", P4's class-name retrieval), and a frozen encoder trained on labels would add a fourth.
 
-1. **The trigger (Maxim's owner; G4, `substrate_native_orienting.md`).** Will the owner split the orienting plan's
-   Phase 2, putting P1 and a visual receptor, routed through the registry rather than a `PerceptSource`, on the
-   capability trigger G4 gave modality resolution (GL3.B1 ships), while the motor half keeps G4's physical-robot
-   trigger and 3b and the fabric's binding keep theirs? A trigger for one phase of a deferred plan is a new
-   convention in Maxim, so this asks for that too. P1's encoder choice waits on Q2's answer, so the split cannot
-   revive a label-trained encoder. The honest chain behind GL3.B1 is the fence, the resume stage, and G8's consumer
-   of provenance; vision's own consumer is Q6.
+1. **The triggers (Maxim's owner; G4, `substrate_native_orienting.md`).** Will the owner split the orienting
+   plan's Phase 2 three ways, as Maxim already gives deferred plans per-item triggers (`deferred/behavior_tiers.md`,
+   `deferred/retro_tagging_extensions.md`)?
+   - **P1**, offline image clustering with no robot, waits only on Q2's answer and runs through Maxim's
+     pre-registration process, so its result informs the receptor's design instead of following it.
+   - **A visual receptor**, routed through the registry rather than a `PerceptSource`, revives on the capability
+     trigger G4 gave modality resolution. If it is pulled, that is GL3.B1 (behind the fence, the resume stage and
+     G8's consumer of provenance); if it is pushed, as a camera or a game eye on its own clock likely is, it waits
+     for GL3.B3's edge inbox, which also needs GL2a and GL2b. Push or pull is Q3's.
+   - **The motor half** keeps G4's physical-robot trigger, and 3b and the fabric's binding keep theirs.
+   Both P1's encoder and the receptor's wait on Q2; if the owner keeps the current stance there, a label-trained
+   encoder returns by that explicit ruling, not by default. Vision's first consumer is Q6.
 2. **The encoder's training signal (the fabric's Open decision B, three-factor's fixed-encoder stance, rule 1).** An
    encoder's geometry is set by what trained it: caption-aligned (CLIP), label-supervised (an ImageNet classifier),
    self-supervised on unlabelled images (whose corpus may still be curated by category), or hand-built (a V1
@@ -134,17 +141,19 @@ pixels so that no label crosses. Maxim's records count three label routes as vis
    visibility floor (~0.11) applies once images split into many clusters, and the seam plan's open "operant credit target
    under MULTIPLE exteroceptive channels" (`archive/exteroception_interoception_seam.md`) fires once vision ships. Should detections move off "V1→IT", to a language
    track or a `reported` kind?
-5. **The image and the gaze (the fabric §B, §D; relay §5.4).** Who owns which number: the embedder declares its eye's
-   resolution and rate, and the receptor states a minimum and a format; if the encoder's input size differs, which
-   side resamples, given that a host-side resample is a world-side processing step? Where does the photometric line fall:
+5. **The image and the gaze (the fabric §B, §D; relay §5.4).** Who owns which number: the eye's sampling layout and
+   rate are anatomy the body declares, as Overdrive's stimulus design treats receptor sites, and rendering onto that
+   layout is the world's job; pooling or resampling to an encoder's input size is transduction, Maxim's. Does the
+   receptor accept a declared layout and state only a minimum and a format? Where does the photometric line fall:
    radiance at the eye, with exposure, noise and adaptation as Maxim's transduction, or a camera response applied
    before? Is the fovea a parameter of the receptor, with where it points left to binding (§B's correspondence by
    orienting), and is gaze an action the body executes? Does one receptor fan out to the `reflex` and `extero_detail`
    tracks under G3? One format contract for both bodies, with calibration per body (§D)?
 6. **The consumer (G8; G13's GL5; the orienting plan).** After GL3.B1, which consumer earns the receptor: the
    fabric's Stage 0c, GL5's acquired-equivalence design (authored items whose sensed readings and consequences
-   disagree), or a visual consumer inside the orienting plan? Phase 2's "turns toward people" needs a person's bearing, which a
-   game could only send as a world-side reduction (§4), so it serves the Reachy, not the game.
+   disagree), or the orienting plan's visual consumer? Its "turns toward people" needs bearing, which a visual receptor's
+   position code supplies from where a thing falls in the image (the reflex fan-out Q5 asks about), so it serves
+   the game eye as well as the Reachy.
 
 ## 4. What Overdrive brings, and what it won't do
 

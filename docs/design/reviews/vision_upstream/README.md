@@ -75,3 +75,22 @@ so the author folded it, with the rest, **unreviewed**; the owner rules on filin
 | DX2 N | header: the #1810 comment names Q2 and Q3's routing half as superseded |
 | D3 N | §4: beside `BoundFrame` or a new version of it |
 | D4 N | Q5: which side resamples |
+
+## Round 3 (owner-requested, on the delta fold)
+
+At `36864b0`, the same three readers, on the delta fold only (`round3_*.md`). **Statuses they set:** DX1–DX3, ND1–ND5
+and D1–D4 fixed. New: 0 BLOCKER, 5 SHOULD-FIX, 7 NIT. Two readers corrected their own earlier work: Executor's DX1
+claim that Maxim has no per-phase triggers (it has per-item ones), and Bio-faithful's BF2 scenario ("ImageNet's 1,000
+classes" overstated what a frozen encoder limits); Architecture's acceptance of "the embedder declares" named the
+wrong owner. Folded by the author, **unreviewed**:
+
+| Finding | Fold (author's claim, unreviewed) |
+|---|---|
+| Executor R3-1 S, Architecture R3-2 N | Q1 cites `behavior_tiers.md` and `retro_tagging_extensions.md`' per-item triggers; "new convention" removed |
+| Executor R3-2 S | Q1: a pulled receptor revives at GL3.B1, a pushed one waits for GL3.B3's edge inbox (needs GL2a, GL2b); push or pull stays Q3's |
+| Architecture R3-1 S | Q1 splits three ways: P1 waits only on Q2, through pre-registration; the receptor on its registry stage; the motor half on the physical trigger |
+| Bio-faithful R3-1 S, Executor R3-3 N | Q6: bearing comes from the receptor's position code, so the orienting consumer serves the game eye too |
+| Bio-faithful R3-2 S, R3-5 N; Architecture R3-4 N | lesson 68 rewritten (what the embedding keeps; three-factor deferred, decision A open; Probe 4 synthetic); its second lesson moved to lesson 69 |
+| Bio-faithful R3-3 N | Q1: both encoders wait on Q2; a label-trained encoder returns only by explicit ruling |
+| Bio-faithful R3-4 N | §3 quotes relay §9's "a percept receptor, not this plan's robot 'engine seam'", and says the split is the draft's reading |
+| Architecture R3-3 N | Q5: the eye's sampling layout is anatomy the body declares; pooling to an encoder's input is Maxim's |
