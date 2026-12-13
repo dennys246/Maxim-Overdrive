@@ -295,7 +295,7 @@ def test_the_windows_job_draws_every_golden_scene_through_angle_and_keeps_its_fr
     )
     render = " ".join(steps["Render through ANGLE"]["run"].replace("\\\n", " ").split())
     assert render == (
-        ".venv/Scripts/python scripts/golden_run.py --no-xvfb --rendering-driver opengl3_angle "
+        ".venv/Scripts/python scripts/golden_run.py --no-xvfb --rendering-driver opengl3_angle --cross-renderer "
         '--out "$RUNNER_TEMP/golden"'
     )
     names = list(steps)

@@ -287,6 +287,20 @@ def test_a_draw_through_another_driver_than_asked_fails(setup, tmp_path, monkeyp
     assert err.count(finding) == len(gr.TIERS) + 4 + 1  # every call is held to it, not only the first
 
 
+def test_the_windows_job_holds_its_frames_to_the_goldens_across_renderers(setup, tmp_path, monkeypatch, capsys):
+    """O169: --cross-renderer judges ANGLE's frames, drawn without Xvfb, against the goldens at the same tolerance."""
+    monkeypatch.setenv("FAKE_GODOT_API", ANGLE_API)
+    angle = ("--rendering-driver", "opengl3_angle", "--cross-renderer")
+    assert _main(tmp_path, setup[0], *angle) == 0, capsys.readouterr().err
+    assert "goldens across renderers" in capsys.readouterr().out
+    Image.fromarray(np.full((72, 128, 3), 255, dtype=np.uint8)).save(tmp_path / "other.png")
+    monkeypatch.setenv("FAKE_GODOT_FRAME", str(tmp_path / "other.png"))
+    assert _main(tmp_path, setup[0], *angle) == 1
+    err = capsys.readouterr().err
+    for tier in gr.TIERS:
+        assert f"{tier}/fire.png: mean ΔE" in err
+
+
 def test_a_driver_godot_has_no_compatibility_renderer_for_is_refused(tmp_path, capsys):
     with pytest.raises(SystemExit) as refused:
         gr.main(["--out", str(tmp_path / "out"), "--rendering-driver", "vulkan"])

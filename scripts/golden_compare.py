@@ -96,18 +96,34 @@ def compare(actual: Rgb, golden: Rgb) -> Verdict:
     return Verdict(float(de.mean()), float(np.percentile(de, 99.5)), largest_blob(de > BLOB_DE))
 
 
-def golden_key(log: str) -> str:
-    """``compat-llvmpipe-mesa<v>-llvm<v>-godot<v>`` from the run's log; refuses another rasterizer or vector width."""
+def godot_version(log: str) -> str:
     godot = next((m.group(1) for line in log.splitlines() if (m := GODOT_LINE.match(line))), None)
-    renderer = next((m for line in log.splitlines() if (m := RENDERER_LINE.search(line))), None)
     if godot is None:
         raise ValueError("the log has no 'Godot Engine v<version>' line")
+    return godot
+
+
+def golden_key(log: str) -> str:
+    """``compat-llvmpipe-mesa<v>-llvm<v>-godot<v>`` from the run's log; refuses another rasterizer or vector width."""
+    godot = godot_version(log)
+    renderer = next((m for line in log.splitlines() if (m := RENDERER_LINE.search(line))), None)
     if renderer is None:
         raise ValueError("the log names no Compatibility renderer on Mesa llvmpipe; goldens are drawn only there")
     mesa, llvm, bits = renderer.groups()
     if int(bits) != VECTOR_BITS:
         raise ValueError(f"llvmpipe ran at {bits} bits, not {VECTOR_BITS} (LP_NATIVE_VECTOR_WIDTH)")
     return f"compat-llvmpipe-mesa{mesa}-llvm{llvm}-godot{godot}"
+
+
+def cross_renderer_key(log: str, goldens: Path) -> str:
+    """O169: a frame from another renderer (the Windows job's ANGLE) is held to the llvmpipe goldens recorded for its
+    Godot version, at the same tolerance. Exactly one such set must exist, so the reference is never a guess."""
+    godot = godot_version(log)
+    keys = sorted(p.name for p in goldens.glob(f"compat-llvmpipe-*-godot{godot}") if p.is_dir())
+    if len(keys) != 1:
+        named = ", ".join(keys) or "none"
+        raise ValueError(f"a cross-renderer judge needs one llvmpipe golden set for Godot {godot}, found {named}")
+    return keys[0]
 
 
 def load_rgb(path: Path) -> Rgb:
@@ -122,10 +138,13 @@ def write_diff(path: Path, actual: Rgb, golden: Rgb) -> None:
     Image.fromarray(grey).save(path)
 
 
-def judge(log: str, actual: Path, goldens: Path, name: str, diff: Path | None = None) -> list[str]:
-    """Findings for the frame at ``actual``, drawn by the build ``log`` names, against ``goldens/<key>/<name>``."""
+def judge(
+    log: str, actual: Path, goldens: Path, name: str, diff: Path | None = None, *, cross_renderer: bool = False
+) -> list[str]:
+    """Findings for the frame at ``actual``, drawn by the build ``log`` names, against ``goldens/<key>/<name>``; with
+    ``cross_renderer``, against the one llvmpipe set for its Godot version instead (``cross_renderer_key``)."""
     try:
-        golden = goldens / golden_key(log) / name
+        golden = goldens / (cross_renderer_key(log, goldens) if cross_renderer else golden_key(log)) / name
     except ValueError as e:
         return [str(e)]
     if not golden.is_file():

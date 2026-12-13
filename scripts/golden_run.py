@@ -14,12 +14,13 @@ scans. Godot's exit status is never trusted alone.
    The measured checks hold on any renderer, so the owner's Mac runs them too; only the goldens are CI's alone.
 
 The frames, logs and ΔE images land in ``--out``, which CI keeps as an artifact, so a new golden comes from CI's own
-output. ``--no-xvfb`` draws in the current display instead (the owner's Mac, advisory, and the Windows job): the
-goldens are not judged, since only the CI image's build may be, and the exit status is the measured checks'.
-``--rendering-driver opengl3_angle`` draws through ANGLE on Direct3D 11, the Windows job's driver (B40 item 4).
+output. ``--no-xvfb`` draws in the current display instead (the owner's Mac, advisory): the goldens are not judged,
+since only the CI image's build is keyed, and the exit status is the measured checks'. The Windows job (O169) adds
+``--rendering-driver opengl3_angle``, ANGLE on Direct3D 11, and ``--cross-renderer``, which holds its frames to the
+llvmpipe goldens of the same Godot version at the same tolerance.
 
-Run: ``python scripts/golden_run.py --out <dir> [--godot <binary>] [--no-xvfb] [--rendering-driver <driver>]``
-(exit 1 on any finding).
+Run: ``python scripts/golden_run.py --out <dir> [--godot <binary>] [--no-xvfb] [--rendering-driver <driver>]
+[--cross-renderer]`` (exit 1 on any finding).
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import godot_check as gc
 import golden_compare
@@ -51,6 +53,11 @@ DRAW = (
 # Native OpenGL (the golden image's llvmpipe, a Mac, most Windows GPUs), or ANGLE translating to Direct3D 11, which
 # Godot falls back to on Windows GPUs with weak OpenGL drivers; the Windows job draws through ANGLE (B40 item 4).
 DRIVERS = ("opengl3", "opengl3_angle")
+
+
+# How the shaded frames are judged: against the goldens keyed by this build (the golden image), against the llvmpipe
+# goldens of its Godot version from another renderer (the Windows job, O169), or not at all (a Mac, advisory).
+Judging = Literal["build", "cross-renderer", "none"]
 
 
 @dataclass(frozen=True)
@@ -112,13 +119,14 @@ def driver_findings(run: gc.Run, driver: str) -> list[str]:
     return []
 
 
-def golden_findings(log: str, out: Path) -> list[str]:
-    """Each tier's shaded frames against ``goldens/<build key>/<tier>/{fire,fuel}.png``."""
+def golden_findings(log: str, out: Path, *, cross_renderer: bool) -> list[str]:
+    """Each tier's shaded frames against ``goldens/<key>/<tier>/{fire,fuel}.png`` (``golden_compare.judge``)."""
     found = []
     for tier in TIERS:
         for scene in GOLDEN_SCENES:
-            png = out / f"{scene}-{tier}.png"
-            found += golden_compare.judge(log, png, GOLDENS, f"{tier}/{scene}.png", png.with_suffix(".diff.png"))
+            png, name = out / f"{scene}-{tier}.png", f"{tier}/{scene}.png"
+            diff = png.with_suffix(".diff.png")
+            found += golden_compare.judge(log, png, GOLDENS, name, diff, cross_renderer=cross_renderer)
     return found
 
 
@@ -179,9 +187,7 @@ def draw_all(
     return found, log
 
 
-def golden_job(
-    godot: str, *, work: Path, out: Path, timeout_s: float, display: Display, goldens: bool = True
-) -> list[str]:
+def golden_job(godot: str, *, work: Path, out: Path, timeout_s: float, display: Display, judging: Judging) -> list[str]:
     """Import, draw, judge. ``goldens`` False skips the golden comparison (a run off the CI image, whose build the
     judge would refuse anyway), so the exit status reflects the measured checks alone."""
     home, project = work / "home", gc.copy_project(CLIENT, work / "client")
@@ -191,10 +197,11 @@ def golden_job(
     found, log = draw_all(godot, project, out, home=home, timeout_s=timeout_s, display=display)
     if found:
         return found
-    if not goldens:
+    if judging == "none":
         print("golden_run: goldens not judged: --no-xvfb draws off the golden image; only the measured checks count")
         return measured_findings(out, out / "cutaway")
-    return golden_findings(log, out) + measured_findings(out, out / "cutaway")
+    judged = golden_findings(log, out, cross_renderer=judging == "cross-renderer")
+    return judged + measured_findings(out, out / "cutaway")
 
 
 def main(argv: list[str] | None = None, *, work_parent: Path | None = None) -> int:
@@ -205,6 +212,9 @@ def main(argv: list[str] | None = None, *, work_parent: Path | None = None) -> i
     parser.add_argument(
         "--rendering-driver", choices=DRIVERS, default=DRIVERS[0], help="Godot's GL driver (default: %(default)s)"
     )
+    parser.add_argument(
+        "--cross-renderer", action="store_true", help="judge the goldens from another renderer (the Windows job, O169)"
+    )
     parser.add_argument("--timeout", type=float, default=gc.TIMEOUT_S, help="seconds per Godot call")
     args = parser.parse_args(argv)
     godot = args.godot or gc.find_godot(os.environ, sys.platform)
@@ -214,13 +224,15 @@ def main(argv: list[str] | None = None, *, work_parent: Path | None = None) -> i
     args.out = args.out.resolve()  # Godot reads a relative path against the project, not this directory
     args.out.mkdir(parents=True, exist_ok=True)
     display = Display(wrapper=() if args.no_xvfb else XVFB, driver=args.rendering_driver)
+    judging: Judging = "cross-renderer" if args.cross_renderer else "none" if args.no_xvfb else "build"
     with tempfile.TemporaryDirectory(prefix="golden-", dir=work_parent or args.out) as work:
         found = golden_job(
-            godot, work=Path(work), out=args.out, timeout_s=args.timeout, display=display, goldens=not args.no_xvfb
+            godot, work=Path(work), out=args.out, timeout_s=args.timeout, display=display, judging=judging
         )
     for f in found:
         print(f"golden_run: {f}", file=sys.stderr)
-    judged = "goldens not judged" if args.no_xvfb else f"{len(TIERS) * len(GOLDEN_SCENES)} goldens"
+    goldens = f"{len(TIERS) * len(GOLDEN_SCENES)} goldens"
+    judged = {"build": goldens, "cross-renderer": f"{goldens} across renderers", "none": "goldens not judged"}[judging]
     print(f"golden_run: {'FAIL' if found else 'PASS'} ({len(SHOTS)} shots, {judged}, cut-away, stick stability)")
     return 1 if found else 0
 
