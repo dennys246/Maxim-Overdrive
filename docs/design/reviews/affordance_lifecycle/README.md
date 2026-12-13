@@ -16,13 +16,13 @@ rounds end there; fold 2 below is the author's and unreviewed.
 
 | Finding | What the fold did | Status |
 |---|---|---|
-| X1 (D86 missed) | §6 is now a comment on Maxim's open D86, not a new issue; §2 cites D86 and its wiring window; OD-I14 row and lesson 70 rewritten | fixed |
+| X1 (D86 missed) | §6 is now a comment on Maxim's open D86, not a new issue; §2 cites D86 and its wiring window; OD-I14 row and lesson 71 rewritten | fixed |
 | BF-1 (L4 against grounding) | L4 is a question to `grounding.md` GL4/GL5 offering evidence; no kind-keyed credit asked; §2 cites the grounding thesis | fixed |
 | A-B2 (contradicts ruled body-act model) | §1 states the ruled model first (`fire_model.md` §5.4, DC-S7); L4 notes Overdrive NPCs never learn `crowbar_7_pry` | open (narrowed to SHOULD-FIX; fold 2 makes L2's Overdrive framing conditional) |
 | BF-2, X5, A-S3 (L3 owner and mechanism) | L3 goes to `autonomic_layer.md` GL2b and `thalamic_relay.md` GL3, with the 0.2 touch-burn, #1161, Exp 42 and provenance named; `sem_motor_binding.md` dropped | fixed |
 | BF-3, A-B3, X-N2 (L1 filters names only) | L1 covers contents, `sense(name)`, targeting and the `context` imagination trigger | fixed |
 | A-B1 (two writers of "held") | L2 turns the bridge's producer off for a host that owns acquisition, and names booking on a pending return | open (half: §6 lacked L2's producer switch; fold 2 adds it) |
-| W1, A-S2 (unruled 5b as settled; no `grab`) | §1 and §5 say the design is unruled and Phase 4 owns carry/drop; testbed is conditional; lesson 70's consequence is conditional | fixed |
+| W1, A-S2 (unruled 5b as settled; no `grab`) | §1 and §5 say the design is unruled and Phase 4 owns carry/drop; testbed is conditional; lesson 71's consequence is conditional | fixed |
 | W2, A-S7 (5b brief; records) | 5b brief input 2 carries the narrower idea and OD-C19; O170 records the owner's direction | fixed |
 | W3, BF-S4 (sense-tool plans missed) | §2 and L1 cite `sense_tool_registry.md`, `passive_sense_discovery.md`, `sem_entity_ownership.md`, `sem_tool_discovery.md` | fixed |
 | W4 (composite "found") | L7 says "inferred, without running" | fixed |
@@ -44,7 +44,7 @@ rounds end there; fold 2 below is the author's and unreviewed.
 | A-N4, BF-N5 ("keeps today's behaviour") | sentence removed | fixed |
 | A-N6 (player's known acts) | §3: host state, a 5b question | fixed |
 | A-N7, W8 (OD-B5) | L5 and the OD-C19 row cite OD-B5 | fixed |
-| A-N8 (lessons 24, 66) | lesson 70 cites both | fixed |
+| A-N8 (lessons 24, 66) | lesson 71 cites both | fixed |
 | BF-N3 (Gibson) | kept "to verify before filing"; ANALOG tag added | fixed |
 | W5 (conflict with #131) | none: resolved at merge time with `scripts/records.py` and by hand for the roadmap row | deferred (Wire: resolves when #131 or this branch merges second) |
 | W6 (#1967 only on #131) | citation removed | fixed |
@@ -66,7 +66,7 @@ The reports are verbatim, with private paths replaced by `<home>`, `<scratchpad>
 | Exec D3, Wire S3 (NAc rules out only the missing bridge) | §3 and the OD-I14 row: interactive mode and speculative calls remain, no acquirable tool runs under either today |
 | Exec D4 (G21's baseline reported, not gated) | §2 corrected; G19 added |
 | Exec D5 (autonomic §8 answers Exp 42) | L3 cites §8's GL2b(ii) row |
-| Exec D6, Arch D-N3 (lesson 70) | lesson 70 adds finding 2 (read, not run) and names `round1_executor.md` |
+| Exec D6, Arch D-N3 (lesson 71) | lesson 71 adds finding 2 (read, not run) and names `round1_executor.md` |
 | Arch D-S1 (§6 "Done when" vs L2) | §6's "Done when" keeps the bridge's producer switchable off for a host that owns acquisition |
 | Arch D-S2, A-B2 (L2 framed as Overdrive's need) | §3: under the ruled model "held" is a world-written body sensor and Mechanism B never runs for Overdrive's NPCs; L2 is Maxim-general, Overdrive's need conditional on 5b |
 | Arch D-S3, Wire S2 (O170 restates the split under `who: owner`) | O170 records only the owner's direction; the split is marked the author's reading, citing O6 and `boundaries.md` §4.3, §6.1; "for every body" dropped from its title |

@@ -31,7 +31,7 @@ the change is a contract edit in that section, in place, never a second statemen
    session4.md`: an inventory, a 1–0 bar and a sense key) is a later extension that 5b declines, citing O171. Its
    Maxim half is OD-C19 (O170). The research note's account of Maxim's pick-up (`reviews/slice_week4/
    action_bar_dive.md`) is optimistic: Maxim's bug D86 finds it unreachable in production (OD-I14), and the world
-   owns who holds what regardless (lesson 70).
+   owns who holds what regardless (lesson 71).
 3. **Slice 1's four findings** (`docs/plans/vertical_slice_verdict.md`): a player `douse`; a voice that sees its
    affordances and its last action's result (lesson 46); hysteresis on the vendor's flee; more than one extinguisher
    charge. Say for each whether it is engine contract (5b), game data, or a slice 2 or agent-line concern.

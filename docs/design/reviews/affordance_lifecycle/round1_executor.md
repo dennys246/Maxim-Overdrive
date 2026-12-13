@@ -92,7 +92,7 @@ So the three conditions in §6 are real (B, C and D). Case E is the finding belo
 - **What to change (verified by probe_drop.py):** state the under-match in L2, with the probe as evidence. L2's ask,
   "removes the tools that acquisition registered", already covers it; the stated why should too.
 
-### X4. L4 and lesson 70 say credit doesn't carry from one crowbar to another, but they name only one of NAc's two value stores
+### X4. L4 and lesson 71 say credit doesn't carry from one crowbar to another, but they name only one of NAc's two value stores
 
 - **Location:** `DRAFT::§2` ("NAc's learned value for an action is `_cluster_reward_bias`"), `::L4`, `lessons/70`
   ("credit is exact-match on `{entity}_{affordance}`, so learning on one crowbar doesn't reach another"), and
@@ -200,5 +200,5 @@ So the three conditions in §6 are real (B, C and D). Case E is the finding belo
 | Nothing in the issues search covers this defect | `gh search issues` for entity_acquired, acquirable, on_acquire, Mechanism B, acquisition, sense_presence: only #1159, #1028 |
 | OD-C8, OD-C10, OD-C11, OD-B7, OD-C18 (Maxim #1967, open) match their L1 to L6 uses | `roadmap.md` rows; `gh issue view 1967` |
 | O6, O77, O159, JP1, B-13, lessons 46 and 65, the action-bar composite finding | decision records; `boundaries.md` §4.4; lessons 46, 65; `reviews/slice_week4/action_bar_dive.md` line 21 |
-| Ids: lesson 70 (68 and 69 are on `origin/phase3/vision-upstream`); OD-C19 and OD-I14 unused on every remote branch | `git ls-tree`, `git grep` over remotes |
-| Budgets: draft 2,158 words, at most 2,500 for a plan; lesson 70 about 234, at most 500 | `wc -w` |
+| Ids: lesson 71 (68 and 69 are on `origin/phase3/vision-upstream`); OD-C19 and OD-I14 unused on every remote branch | `git ls-tree`, `git grep` over remotes |
+| Budgets: draft 2,158 words, at most 2,500 for a plan; lesson 71 about 234, at most 500 | `wc -w` |

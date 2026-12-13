@@ -15,13 +15,13 @@ nothing run. Proposed fixes are **unverified** (paper only).
 | BF-2 | fixed | L3 goes to `autonomic_layer.md` GL2b and `thalamic_relay.md` GL3; the 0.2 DRIVE touch-burn, #1161 and Exp 42's dependence are named; provenance is asked for; `sem_motor_binding.md` dropped. Verified: GL2b "not started" (`autonomic_layer.md` l.3); GL3.B3 is the thermal dual-track fan-out needing GL2b's `NociceptorSpec`. Residual wording as D-N1. |
 | BF-3 | fixed | L1 now limits the list **and its contents**, `sense(name)` and name targeting, "each listed fact itself a percept", and bars `context` instantiation in a host-owned world. |
 | BF-S1 | fixed | L1 to L6 each carry a tag. Two tags misread the vocabulary (D-S1, D-S2); those are new text. |
-| BF-S2 | **open** | The Reachy claim is gone from §1 and L6 rules out a host action label (B-13). But §3 still says, for every body, "The host owns the world's facts: what is in range **and in sight**", while O170 says the lifecycle is for every Maxim body and lesson 70's consequence routes discovery through sight (O159, OD-C18), i.e. Maxim's own vision. On a robot, and in Overdrive once sight lands, what is in sight is a perception output on the agent side, not a host fact. Failure: Maxim's owner reads §3 as asking every body to have a host-supplied visible set, which a Reachy has no producer for, and which in Overdrive would bypass OD-C18. L1's ANALOG tag half-addresses this; §3 does not. |
+| BF-S2 | **open** | The Reachy claim is gone from §1 and L6 rules out a host action label (B-13). But §3 still says, for every body, "The host owns the world's facts: what is in range **and in sight**", while O170 says the lifecycle is for every Maxim body and lesson 71's consequence routes discovery through sight (O159, OD-C18), i.e. Maxim's own vision. On a robot, and in Overdrive once sight lands, what is in sight is a perception output on the agent side, not a host fact. Failure: Maxim's owner reads §3 as asking every body to have a host-supplied visible set, which a Reachy has no producer for, and which in Overdrive would bypass OD-C18. L1's ANALOG tag half-addresses this; §3 does not. |
 | BF-S3 | fixed | L6 routed to grounding's observational framing (verified `grounding.md` l.224, Olsson & Phelps 2007) and the `sem_entity_ownership.md` rule (quote verified, l.22); correspondence and action recognition named; foreign-advice layer dropped. "A thing it can also hold" reconciles with the ownership rule (the act is the held thing's, not another body's). |
 | BF-S4 | fixed | L1 routes to `sense_tool_registry.md` and `passive_sense_discovery.md`; §2 cites both plus `sem_entity_ownership.md` and `sem_tool_discovery.md`. Status lines checked ("1.0 MVP SHIPPED ... grayscale-visibility"; "zero code"). |
 | BF-S5 | fixed | §2: "value persists, availability does not"; L5: known once a use had a sensed consequence, "not a mechanical success", citing `deferred/credit_on_progress_not_execution.md` (exists). |
 | BF-S6 | fixed | L1 and L2 each carry "Argues against" naming the design; L1 asks default vs opt-in. |
 | BF-S7 | fixed | L7 cites E7's move to GL4 (a forward model, not chunking) and `find_programs_for_entity`; asks who owns chunking rather than placing it in the cerebellum. |
-| BF-N1 | fixed | §2: "Cluster-keyed fear carries across bodies; biases do not"; lesson 70 no longer overstates. |
+| BF-N1 | fixed | §2: "Cluster-keyed fear carries across bodies; biases do not"; lesson 71 no longer overstates. |
 | BF-N2 | fixed | Moot: the kind-field sentence left with L4's rewrite. |
 | BF-N3 | fixed | "to verify before filing" kept; L5 tags the declared hidden list ANALOG for Gibson's relational affordance. |
 | BF-N4 | fixed | §6 finding 2 and its "Done when" cover the shared `try`. |
@@ -38,12 +38,12 @@ the biology is NOT a goal (the tag documents the divergence forever; revisiting 
 *Failure scenario.* A divergence with a named path to the biology and a trigger is EARN by Maxim's own definition. Filed
 as ANALOG, Maxim records host-supplied perception as a permanent, never-revisited analog; when OD-C18 sight lands,
 moving discovery onto it "requires a new argument" instead of being the planned trigger. The tag also contradicts
-lesson 70's consequence (discovery "through sight (O159), never a scene list").
+lesson 71's consequence (discovery "through sight (O159), never a scene list").
 *Fix (unverified).* EARN, target "perceived set produced by a receptor (sight)", trigger OD-C18 / Maxim #1967's ruling;
 or ANALOG for the game host only, with the robot case EARN. Maxim's owner picks; the draft should not pre-tag it ANALOG.
 
 ### D-S2 (SHOULD-FIX). L2 says "none added" while delivering "held" as a host flag, not through a sensed channel
-`::§4 L2` *Divergence*: "none added; it removes an unsensed decision"; lesson 70's bold claim ("come from the host").
+`::§4 L2` *Divergence*: "none added; it removes an unsensed decision"; lesson 71's bold claim ("come from the host").
 *Defect.* L2 moves the decision from Maxim's bridge to the host, which is right for authority, but the agent still
 receives "held by this part" as a symbolic fact, not as touch or proprioception at the gripping part. That is the same
 kind of divergence L1 tags (a host-supplied fact standing in for a percept), left untagged here. Maxim already has the

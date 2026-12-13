@@ -1,8 +1,8 @@
 ---
 version: 1
-id: 70
+id: 71
 slug: holding-a-thing-is-a-body-fact-not-a-learning-one
-title: "What an agent senses and holds are facts the host owns; Maxim decides both itself today, and ties holding to credit"
+title: What an agent senses and holds are facts the host owns; Maxim decides both itself today, and ties holding to credit
 date: '2026-12-12'
 section: Acting, refusals and learning
 amended: []

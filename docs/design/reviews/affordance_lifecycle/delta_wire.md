@@ -1,6 +1,6 @@
 # Wire integrity lens: affordance lifecycle, delta round (staged, uncommitted on `phase3/affordance-lifecycle`, against `origin/main` `6573987`)
 
-Read-only. Read from the tree: the draft, lesson 70, O170 and both generated indexes, the 5b brief, the roadmap's 5b,
+Read-only. Read from the tree: the draft, lesson 71, O170 and both generated indexes, the 5b brief, the roadmap's 5b,
 OD-C19 and OD-I14 rows, `maxim_upstream/README.md`, `foundations_plan.md`, the review directory, and the neighbours
 below. Checks run from the worktree: `scripts/lint_standards.py --base origin/main` PASS (0 findings);
 `scripts/check_plan.py` PASS (0 findings).
@@ -9,7 +9,7 @@ below. Checks run from the worktree: `scripts/lint_standards.py --base origin/ma
 
 | Finding | Status | Read from the tree |
 |---|---|---|
-| W1 (unruled 5b and `grab` stated as settled) | fixed | Draft §1 now opens with the ruled body-act model (`fire_model.md` §5.4, line 241; `tile_and_client.md` line 211, "never `crate.kindle`"), calls the owner's design "an idea, not yet ruled", and puts carry, drop and place in Phase 4 (`fire_model.md` line 238 agrees). §5 says "if step 5b adopts the owner's design ... a pick-up intent in a later vocabulary". Lesson 70's consequence opens with "if step 5b adopts the design". Nothing claims `grab` is in vocabulary v1. |
+| W1 (unruled 5b and `grab` stated as settled) | fixed | Draft §1 now opens with the ruled body-act model (`fire_model.md` §5.4, line 241; `tile_and_client.md` line 211, "never `crate.kindle`"), calls the owner's design "an idea, not yet ruled", and puts carry, drop and place in Phase 4 (`fire_model.md` line 238 agrees). §5 says "if step 5b adopts the owner's design ... a pick-up intent in a later vocabulary". Lesson 71's consequence opens with "if step 5b adopts the design". Nothing claims `grab` is in vocabulary v1. |
 | W2 (5b brief missing the narrower idea) | fixed | Brief input 2 adds the 2026-12-12 idea, marked not a ruling, places its acts under the ruled model, links OD-C19 and O170, and notes that left click is `move_to` today (`client_rendering.md` §3 line 47: correct). The brief is 943 words, under the 2,500 budget. A remaining gap is N2 below. |
 | W3 (sense-tool plans missed) | fixed | §2 names `sense_tool_registry.md` (1.0 shipped, grayscale visibility), `passive_sense_discovery.md`, `sem_entity_ownership.md` and `sem_tool_discovery.md`. L1 is addressed to the first two. Leftover NIT, not reopened: §5's lesson 46 bullet still doesn't name `sense_tool_registry.md`, the plan lesson 46 points to. |
 | W4 (L7 "found") | fixed | "inferred, without running". |
@@ -41,7 +41,7 @@ below. Checks run from the worktree: `scripts/lint_standards.py --base origin/ma
   world keeps every world fact (range, sight, contact, who holds what, what an act did)". That partition is the
   draft's §3, the author's framing, and its source sentence doesn't mark it as the author's. This is the failure
   `reviews/slice_week4/round1_architecture.md` A1 recorded: a later session reads a record as rulings and never
-  reviews what it contains. Lesson 70's "come from the host" and OD-C19 both cite O170 as their authority.
+  reviews what it contains. Lesson 71's "come from the host" and OD-C19 both cite O170 as their authority.
 - **Failure scenario:** the 5b session, or the step that builds held things, treats the split as ruled. The split
   says "who holds what" is world-only. If the owner meant only that Maxim should grow the lifecycle, then L2's "the
   bridge's own producer is off for that host" is being argued from a ruling that was never made.
@@ -74,7 +74,7 @@ That holds for only one of finding 1's three conditions.**
 **N1. `round1_architecture.md` (2,550 words) and `round1_bio_faithful.md` (2,781 words)** are under the 3,000-word
 report budget. No action needed. The copies match the scratchpad originals: `round1_wire.md` changes only the lesson
 spans the README discloses, and `round1_executor.md` only the placeholder paths. No home path, account name, hostname
-or address appears in any new file (I grepped the review directory, the draft, lesson 70 and O170).
+or address appears in any new file (I grepped the review directory, the draft, lesson 71 and O170).
 
 **N2. The 5b brief and the 5b row differ in two places.** Only the row warns that `action_bar_dive.md`'s pick-up
 account is optimistic (D86, OD-I14), yet the brief is what sends the 5b session to that note. Only the brief notes

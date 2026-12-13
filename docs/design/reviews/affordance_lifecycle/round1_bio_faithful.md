@@ -1,4 +1,4 @@
-# Round 1, Bio-faithful integration: affordance lifecycle draft (OD-C19, OD-I14, lesson 70)
+# Round 1, Bio-faithful integration: affordance lifecycle draft (OD-C19, OD-I14, lesson 71)
 
 Reader: Bio-faithful integration lens. Tree: worktree `affordance-lifecycle`, uncommitted. Maxim read only at
 `2247994bd` via `git show` / `git grep`; nothing run. Proposed fixes are all **unverified** (paper only).
@@ -69,7 +69,7 @@ dependence on the blindness (#1161). Keep the `sem_motor_binding` decision 3 cit
 modeled value, not as the owner.
 
 ### BF-3. L1 filters which entities are listed but leaves what is revealed about them an oracle, which defeats L3 and L5
-`affordance_lifecycle_DRAFT.md::§4 L1`, `::§2 "Discovery"`; lesson 70.
+`affordance_lifecycle_DRAFT.md::§4 L1`, `::§2 "Discovery"`; lesson 71.
 
 *Defect.* L1 scopes the entity set only. For every listed entity Maxim also hands over its full affordance list and
 its live sensor values, and a second tool reads any entity's sensors by name at any range. The draft quotes the
@@ -173,7 +173,7 @@ ProgramRegistry, and tag "chunking in the cerebellum" (chunking is usually attri
 
 ## NITs
 
-- **BF-N1.** `::§4 L4` "Why" and lesson 70 ("learning on one crowbar doesn't reach another") overstate it. The draft
+- **BF-N1.** `::§4 L4` "Why" and lesson 71 ("learning on one crowbar doesn't reach another") overstate it. The draft
   itself quotes the variant-body entry: "cluster-keyed fear carries across bodies, biases do not"; and
   `discovery.py::SensePresenceTool._annotate_aff` decomposes affordance names through the ATL, so a `pry` chunk can
   annotate another entity's tool (on the word path, which `grounding.md` says runs only with `MAXIM_SUBSTRATE_PATH=1`).

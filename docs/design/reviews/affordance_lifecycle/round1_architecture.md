@@ -1,4 +1,4 @@
-# Round 1, Architecture lens: affordance lifecycle draft (OD-C19, OD-I14, lesson 70)
+# Round 1, Architecture lens: affordance lifecycle draft (OD-C19, OD-I14, lesson 71)
 
 Reader: Architecture. Tree: worktree `phase3/affordance-lifecycle`, staged diff against `origin/main` `6573987`
 (six files, docs only). Maxim read only at `2247994bd`. Nothing was edited in either repository.
@@ -100,7 +100,7 @@ Reader: Architecture. Tree: worktree `phase3/affordance-lifecycle`, staged diff 
   - `fire_model.md` §5.4: "`carry`, `drop` and `place` come with item entities and NPC bodies (Phase 4)".
   - NPCs themselves are Phase 4.
   - Sight waits on OD-C18's trigger, the renderer's placement.
-- Lesson 70 says in the present tense, "in Overdrive the world applies a grab as a logged intent and tells the agent
+- Lesson 71 says in the present tense, "in Overdrive the world applies a grab as a logged intent and tells the agent
   as a fact". That describes an unruled design as fact.
 - **Fix.** Name the phase in which each can run (Phase 4 at the earliest, unless 5b rules otherwise), and write the
   lesson's consequence as a direction, not as current behaviour.
@@ -173,7 +173,7 @@ Reader: Architecture. Tree: worktree `phase3/affordance-lifecycle`, staged diff 
 - **A-N6. `§1`.** "Both learn actions", but a player's known-action set would be host state, saved and replayed, and
   §3's split leaves it out. Name it as a 5b question.
 - **A-N7. `L5` and the OD-C19 row.** They cite #1159 but not OD-B5, its Overdrive row. Add it.
-- **A-N8. Lesson 70.** Its perception half restates lessons 24 and 66. Cite them, so the lesson's new claim (holding
+- **A-N8. Lesson 71.** Its perception half restates lessons 24 and 66. Cite them, so the lesson's new claim (holding
   is tied to credit) stands out.
 
 ## Checked and found sound
@@ -195,7 +195,7 @@ Reader: Architecture. Tree: worktree `phase3/affordance-lifecycle`, staged diff 
   - `live_world_set_sensors` is filled from `world_owned_sensors` (`bootstrap.py` around `:574`).
 - **Ids:**
   - OD-C19 and OD-I14 appear on no other local or remote branch's roadmap.
-  - Lesson 70 correctly skips 68 and 69, which `phase3/vision-upstream` holds (unmerged).
+  - Lesson 71 correctly skips 68 and 69, which `phase3/vision-upstream` holds (unmerged).
   - The generated index and section placement are consistent (lesson 67's section).
   - `foundations_plan.md`'s "not in it yet" list and the README row are updated.
 - **The 5b roadmap note** says "an idea, not a ruling" and keeps the earlier inputs. It is honest about status.

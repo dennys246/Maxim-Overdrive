@@ -15,7 +15,7 @@ New findings: 0 BLOCKER, 3 SHOULD-FIX, 3 NIT.**
 | A-B2 (draft contradicts ruled body-act model) | **open (narrowed to SHOULD-FIX)** | §1 states the ruled model first, citing `fire_model.md` §5.4 and `tile_and_client.md` §3.2 (both read; the quotes match). L4 drops the Overdrive claim, and §5's testbed is conditional. Still open: §3 says an Overdrive NPC "is reached by … L2", and L2's *Why* argues from Overdrive's contract. Under the ruled model, Overdrive offers no `pick_up` on an acquirable entity, so Mechanism B never runs for its NPCs. See D-S2 |
 | A-B3 (L1 filters names only) | fixed | L1 now covers "its contents (affordances, sensor values)", `sense(name)`, name targeting and the `context` trigger, "each listed fact itself a percept" |
 | A-S1 (venue) | fixed | Header: one issue of questions plus a comment on D86, as #1807 and #1810 were filed. README row matches |
-| A-S2 (testbed and timeline overclaimed) | fixed | §1: "Carrying, dropping and placing are Phase 4 … none of this is built". §5: "if step 5b adopts the owner's design", "a pick-up intent in a later vocabulary". Lesson 70's consequence: "if step 5b adopts the design" |
+| A-S2 (testbed and timeline overclaimed) | fixed | §1: "Carrying, dropping and placing are Phase 4 … none of this is built". §5: "if step 5b adopts the owner's design", "a pick-up intent in a later vocabulary". Lesson 71's consequence: "if step 5b adopts the design" |
 | A-S3 (L3 restates OD-C10, wrong mechanism) | fixed (by another route) | L3 is re-aimed at GL2b and GL3 with a new ask (receptor provenance), cites OD-C10 rather than restating it, and drops the azimuth claim. It no longer duplicates OD-C10 |
 | A-S4 (kind as content label) | fixed (moot) | L4 asks for no mechanism. Its divergence tag says "naming by instance is ANALOG; similarity by consequence is the EARN path" |
 | A-S5 (L6 delivery) | fixed | L6 names correspondence, says a host label "would be an oracle (Overdrive rule B-13)", and needs sight plus action recognition |
@@ -28,7 +28,7 @@ New findings: 0 BLOCKER, 3 SHOULD-FIX, 3 NIT.**
 | A-N5 (review dir missing) | fixed | `docs/design/reviews/affordance_lifecycle/` with four reports and README |
 | A-N6 (player's known acts) | fixed | §3: "host state, saved and replayed, and step 5b's question" |
 | A-N7 (OD-B5) | fixed | L5 and the OD-C19 row cite OD-B5 |
-| A-N8 (lessons 24, 66) | fixed | Lesson 70 cites both |
+| A-N8 (lessons 24, 66) | fixed | Lesson 71 cites both |
 
 ## New findings (only in text the fold added or changed)
 
@@ -71,7 +71,7 @@ New findings: 0 BLOCKER, 3 SHOULD-FIX, 3 NIT.**
   - That list is the author's split (draft §3). It is a rule other modules depend on: what the bridge may write, and
     what Maxim may decide. Its owners are O6, `boundaries.md` §4.3 and §6.1, and `sem_stimuli.md` §4.4.
   - The list extends those owners: "range" and "sight" as host-owned facts are not stated in them. It now exists in
-    three places: O170, draft §3 and lesson 70.
+    three places: O170, draft §3 and lesson 71.
 - **Is recording the direction as a decision right?** Yes. Round 1 asked for it (A-S7), and OD-C18/O159 and OD-B14/O166
   set the precedent. What is wrong is the second sentence.
 - **Failure scenario.** A later session cites O170 as the owner's ruling that sight is a host-owned world fact. It
