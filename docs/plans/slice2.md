@@ -1,4 +1,4 @@
-# Slice 2 plan: the dumpster fire, a stall and a mind (draft for review, 2026-11-25)
+# Slice 2 plan: the dumpster fire, a stall and a mind (folded with the owner's rulings, 2026-12-13)
 
 A second thin cut, after the first slice's verdict, to answer one question by playing: **does a shared threat
 with conflicting stakes make the player spend heat, and make an NPC and an AI worth dealing with?** Slice 1's
@@ -6,19 +6,22 @@ answer was no objective, no pressure: in free play the owner held Overdrive 0.15
 (`docs/design/reviews/slice_week4/playtests.md`), said heat "needs to be tangentially related to the objective",
 and named talking to the vendor the highlight. Budget: this plan ≤ 2,500 words; the verdict ≤ 1,000.
 
-This draft also proposes the change to the roadmap the owner's direction asks for (§9). Both are reviewed before
-any code (`docs/code_review.md`, "Design reviews").
+The review (`docs/design/reviews/slice2/`, nine lenses) and the owner's rulings R1 to R9 on it
+(`reviews/slice2/rulings.md`, filed as O117) are folded here. Where a ruling left a choice open, this plan makes one
+and marks it **proposed**, for the owner to confirm or change before it is built.
 
 ## 1. Decisions
 
 | Id | Decision | Who, when |
 |---|---|---|
-| S2-1 | Slice 2 follows slice 1's verdict and uses its lane rules (`vertical_slice.md` §2): a throwaway prototype, `src/` untouched | proposed |
-| S2-2 | The scenario: the alley with one wall of wood, a data center behind it holding an AI, and a dumpster fire that threatens both the wall and the vendor's stall | owner, 2026-11-24 |
-| S2-3 | The AI is scripted, not Maxim: a behaviour tree with a voice, as the vendor is. No real Maxim agent runs before Phase 4's gate (O6, O15a, O29) | proposed |
-| S2-4 | The player is a scientist with body modifications; Overdrive stays slice 1's heat debt, on while held (owner, 2026-11-24) | owner, 2026-11-24 |
+| S2-1 | Slice 2 is a throwaway prototype in `spikes/` (O115) and changes nothing in `src/`. R2's moving and toggling region is its own core step, K1 (`kinematics.md` §7.1), after 5b; until K1 lands the door is cut (§7) | owner, R2 (O117) |
+| S2-2 | The scenario: the alley with a wooden wall, a data center behind it holding an AI, and a dumpster fire that threatens both the room and the vendor's stall | owner, 2026-11-24 |
+| S2-3 | The AI is scripted, not Maxim. No real Maxim agent runs before Phase 4's gate (O6, O15a, O29). It lists every input it reads, each an oracle or carried by a named component, and acts from a closed set. The player is a character in the world who influences the AI, never drives it: words reach it as requests mapped to that set, logged as data | owner, R1 (O117) |
+| S2-4 | The player is a scientist with body modifications. Overdrive costs heat debt by default, and pain above a pain point below the trip (`world_v2.md` §10) | owner, 2026-11-24; R4 (O117) |
 | S2-5 | The AI acts only through the SEM components wired to its motherboard, each push costing heat in its rack and raising its exposure | owner, 2026-11-24, shaped here |
-| S2-6 | Time-box: three weeks from the day slice 1's verdict merges; overruns cut scope (§7), never extend | proposed |
+| S2-6 | Time-box: **proposed** three weeks from the first build commit; overruns cut scope (§7), never extend. The owner sets it | open |
+| S2-7 | The physics is the review's set: a ventilated room zone with a plume at the intake, line of sight for radiation, the stall as a fuel object, water with a cost. The wall is a barrier, not fuel; burn-through and smoke wait | owner, R3 (O117) |
+| S2-8 | A glass window in the wall, drawn transparent and opaque to radiation's ray, which reads a property per material so transmittance can come later; a cut-away camera | owner, R5 (O117) |
 
 ## 2. The question, and what would answer it
 
@@ -33,7 +36,8 @@ check (slice 1's checklist, session 3) is reported apart and never counts.
   changes what the player does next (read from the log's order: a line, then a change of course within 10 s).
 - **H4, the budgets hold:** no tick overrun, voice p95 under its timeout, as in slice 1.
 
-A null on H1 or H2 is a result: it says the objective is not the missing piece, and the verdict says what is.
+A null on H1 or H2 is a result: it says the objective is not the missing piece, and the verdict says what is. The
+first fresh player plays slice 2 (R7, O112); session 1 may be the owner's.
 
 ## 3. What slice 2 adds
 
@@ -41,42 +45,54 @@ A null on H1 or H2 is a result: it says the objective is not the missing piece, 
 
 Slice 1's alley, 0.2 m grid, with:
 - **A wooden wall** on the south side, at least 0.4 m thick (two cells of the 0.2 m grid; CLAUDE.md, thin
-  features), between the alley and the data center.
-- **The data center:** one room behind the wall, about 3 × 4 m, with a rack (the AI's motherboard), a fan, a
-  sprinkler head, a door to the alley and a camera over it.
-- **A dumpster** beside the wall, 2 m from the stall: the fire's fuel.
-- The vendor's stall and the puddle stay where they are.
+  features), between the alley and the data center. It is a barrier, not fuel (S2-7).
+- **A glass window** in the wall, so the player sees the room and the AI's acts, and a **cut-away camera** that
+  lifts the wall's near face (S2-8).
+- **The data center:** one room behind the wall, about 3 × 4 m, closed while the door is cut, with a rack (the AI's
+  motherboard), a fan whose intake is on the alley face of the wall, a sprinkler tank (§3.3) and a camera with a
+  speaker on the alley face.
+- **A dumpster** beside the wall, under the intake's line: the fire's fuel, sized within the 500 kW cap
+  (`actions.yaml`; the review's C3 gives at most 2.52 m² of exposed area).
+- **The vendor's stall** as a fuel object, placed so a full dumpster fire reaches it with a stated margin (C5's
+  critical distance, about 1.16 m at 500 kW). The puddle stays where it is.
 
 ### 3.2 Fire
 
-Slice 1's fuel budget (`vertical_slice.md` §3.3), unchanged as a law: the dumpster and the wall are fuel objects,
-the wall with a burnable share of its box. The wall's burning is what threatens the room. No new fire law.
+Slice 1's fuel budget (`vertical_slice.md` §3.3), unchanged as a law. The dumpster and the stall are fuel objects;
+the wall is not. No new fire law.
 
 ### 3.3 New physics, the least the dilemma needs
 
 Each is a lumped node or an existing field, gamey and commented, as slice 1's heat debt was:
-- **The room's air:** one thermal node fed by the wall's inside face (through the heat field, which already
-  conducts) and by the rack, losing heat through the fan when it runs and through the door when it is open.
-- **The rack:** slice 1's heat-debt node with its own constants, heated by the AI's pushes (§3.5) and the room,
+- **The room's air:** one thermal node, ventilated by the fan alone while the door is cut. The fan draws its intake
+  air at the temperature a plume closed form (Heskestad's centreline, the review's C7) gives at the intake point in
+  metres from each fire's convective power. It cools the room only while the intake is cooler than the room: a fire
+  under the intake turns cooling into the threat. Conduction through the wall stays the heat field's (C1 shows it
+  never reaches the room within a session).
+- **The rack:** slice 1's heat-debt node with its own constants, heated by the AI's pushes (§3.5) and the room's air,
   tripping at its own limit. A tripped rack is the AI unable to act.
-- **Water:** the sprinkler is the vendor's douse at a fixed place, on the AI's command, with one tank.
+- **Radiation's line of sight:** one ray per source and target through the solid cells, each cell's material saying
+  whether it passes; glass does not, for now. Open-air values are unchanged.
+- **Water with a cost (proposed):** one tank, two heads. The alley head douses the dumpster or the stall, as the
+  vendor's douse does; the room head cools the room's air and wets the rack, which trips it. Either empties the tank.
 
 Not in slice 2 (each is a Phase 2 field, and the question doesn't need it): smoke and visibility, sound, light,
-convection, structural collapse of the wall. If a playtest shows the dilemma needs one, that is a verdict finding.
+convection as a field, the wall's burn-through and collapse. If a playtest shows the dilemma needs one, that is a
+verdict finding.
 
 ### 3.4 The player
 
-Slice 1's body, Overdrive and actions (`move`, `kindle`, `strike`, `say`), plus:
-- **`use`** on a thing within reach: open or close the door, run the fan, pull the dumpster away from the wall.
-- Talking to the AI: `say` near the door or the camera reaches it, as near the vendor reaches the vendor.
+Slice 1's body, Overdrive and actions (`move`, `kindle`, `strike`, `say`). Above the pain point the player feels
+pain, shown and logged; what pain costs beyond that is the planning session's, in its one owner (R4). `use` is cut
+with the door (K1) and the dumpster's pull (K2, `kinematics.md` §7.2) until something within reach is left to use.
+Talking to the AI: `say` near its camera reaches it, as near the vendor reaches the vendor.
 
 ### 3.5 The AI: scripted, with a voice
 
 A behaviour tree with a value table, written down in its data file so the playtest can read what it was told to
-care about. Its acts, each through a component on its motherboard:
-- run the fan (moves heat out of the room, costs rack heat);
-- fire the sprinkler (once, at the wall or the dumpster);
-- open or lock the door;
+care about, and the list of inputs it reads (S2-3). Its acts, each through a component on its motherboard:
+- run the fan (moves the room's air toward the intake's temperature, costs rack heat);
+- fire the sprinkler, at the alley or the room (once, §3.3);
 - talk, through the camera's speaker.
 
 Each act raises the rack's heat and an **exposure** count. Exposure is a number in slice 2, shown on the HUD; what
@@ -90,32 +106,37 @@ answers what it is told. No homeostasis in slice 2 (§9.3 says where it goes).
 
 ### 3.7 Telemetry
 
-Slice 1's log format, extended: the AI's state changes, its acts, rack heat, exposure and the room's air. Replay
-reads the log's data, as slice 1's does. A session is one of the three only if its replay MATCHES.
+Slice 1's log format, extended, at its own version: the AI's state changes, its acts, rack heat, exposure, the room's
+air and the intake's temperature. Replay reads the log's data, as slice 1's does. A session is one of the three only
+if its replay MATCHES.
 
 ## 4. Schedule
 
 | Week | Builds | Exit |
 |---|---|---|
-| 1 | the space, the room's node, the rack, `use` | a scripted run lights the dumpster and the wall heats the room; replay MATCHES |
-| 2 | the AI's tree and voice, its acts, exposure | the AI fans, sprinkles and talks unscripted by the player |
+| 1 | the space and window, the room's node and the plume, the rack, line of sight | a scripted run lights the dumpster, the fan draws the plume's heat into the room, and replay MATCHES |
+| 2 | the AI's tree and voice, its acts, exposure, the sprinkler | the AI fans, sprinkles and talks unscripted by the player |
 | 3 | tuning and three playtests | the verdict note |
 
 ## 5. Tests the lane keeps
 
-Slice 1's (`vertical_slice.md` §5), plus: the room's node against its closed form (an exponential approach, as the
-heat-debt node's); the AI's acts change the world only through the applier; a line never becomes an act; a session
-log replays bit-identically.
+Slice 1's (`vertical_slice.md` §5), plus: the room's node against its closed form (an exponential approach with
+ṁc_p, piece by piece across the fan's switches); the plume against Heskestad's published correlation (validation,
+cited); a target behind the wall or the glass gets no radiation, and open-air values are unchanged; the stall
+lights within its distance band at a margin; the sprinkler's state changes; the AI's acts change the world only
+through the applier; a line never becomes an act; a session log replays bit-identically.
 
 ## 6. Reuse
 
-Slice 1 lives in `spikes/slice/` and is deleted at step 10's close. Slice 2 either extends it before then or copies it
-to `spikes/slice2/`. Extending is less code; copying keeps slice 1's verdict reproducible. Open for review (§10).
+Slice 1 lives in `spikes/slice/` and is deleted at step 10's close. Slice 2 either extends it or copies it to
+`spikes/slice2/`. **Proposed: copy,** under its own names, so slice 1's verdict replays stay reproducible and its
+replay golden in `main`'s gate stays untouched (`next_steps/slice2.md` lists the wiring). The owner rules.
 
 ## 7. Cut list
 
-In order, when time runs short: the camera's speaker (the AI talks only by the HUD); the door; the fan; exposure's
-display. The fire, the wall, the room, the rack and one AI act are the floor.
+Cut already: the door (until K1) and `use` (§3.4). In order, when time runs short: the camera's speaker (the AI
+talks only by the HUD); the room head; exposure's display; the cut-away camera. The fire, the wall and its window,
+the room with its fan, the rack and one AI act are the floor.
 
 ## 8. The verdict
 
@@ -123,49 +144,33 @@ display. The fire, the wall, the room, the rack and one AI act are the floor.
 the player chose and why; what the scripted AI could not do that a Maxim AI would have to (the asks for Phase 3);
 what physics the dilemma lacked.
 
-## 9. The change to the roadmap this asks for
+## 9. Where the owner's direction went (R9)
 
-The owner's direction (2026-11-24, quoted in `playtests.md`), proposed as roadmap entries, each recorded as a
-decision once step 4 merges (O81):
+§9's proposals are filed; each subsection points at its owner.
 
 ### 9.1 The game's premise and objective
 
-The novel ends with the creation of an AI; the game begins there. The player is a scientist with body modifications.
-The AI reaches out through motherboards and the SEM components wired to them; slow or guarded networks (a
-government's, a corporation's) cost it time, and every push risks exposure. Objectives are missions that touch the
-world's entropy and the NPCs' homeostasis. Slice 2 is its first test. This belongs in `docs/roadmap.md` as a short
-section ahead of the phases, and in `docs/book_to_world.md`'s handoff.
+`docs/roadmap.md`, "The game's premise and objective".
 
 ### 9.2 The AI's reach as a Phase 5 item
 
-Phase 5 already holds hacking as a `target_effect` on another body's sensors. Proposed: a motherboard as an SEM
-entity whose components it controls, its reach set by network, its pushes paid in rack heat. Overdrive generalises:
-any SEM embodiment component can be overcharged, paid in heat (owner, 2026-11-24).
+`docs/roadmap.md` Phase 5, "The AI's reach", for a design document.
 
 ### 9.3 An economy of needs
 
-Phase 5's action energy and homeostasis, extended: an NPC earns money, buys food, and turns it into the energy its
-actions draw on. Risk named now: needs-driven NPCs with open goals did harm in shipped games until they were bound;
-the first test is a closed scene with numbers, before any NPC in the open world runs on needs.
+`docs/roadmap.md` Phase 5, "An economy of needs", with its closed scene first.
 
 ### 9.4 How Maxim values people
 
-The owner's research aim: a person is the most important thing Maxim assigns value to, and the game is a safe place
-to see how it does and to tune it. Proposed as a Phase 3 item, under Maxim's own process (a pre-registration and its
-reviews; game runs never on Maxim's ledger), after a search of Maxim's `origin/main` for what it has and plans on
-valuing external entities. Slice 2's scripted value table is the baseline it is compared with.
+Phase 3's OD-C15 and OD-C16 (`docs/roadmap.md`), under Maxim's process; slice 2's value table is the baseline.
 
 ### 9.5 Tiles that combine
 
-A tile, once finished, should stitch to another so both can be played across the seam. Proposed: the tile design
-(`docs/design/tile_and_client.md`) states the seam's contract (what crosses, in what units, each tick) before a
-second tile is built, and two stitched tiles must give the outcome one tile of their union gives.
+`docs/roadmap.md` Phase 8, the seam's contract in `tile_and_client.md` before a second tile.
 
-## 10. Open questions for the review
+## 10. Open for the owner
 
-1. Is slice 2 worth building, or does slice 1's verdict already say enough to go straight to Phase 2 and 4?
-2. Extend `spikes/slice/` or copy it (§6)?
-3. Does the dilemma need a physics measure §3.3 leaves out (smoke hiding the fire's size, sound carrying the alarm)?
-4. Is a scripted AI a fair stand-in, or does it teach the wrong lesson about what a Maxim AI would add?
-5. Are H1 to H3 measurable as written, and are their bars derived honestly?
-6. Is §9 the right home for each idea, and does any of it duplicate what the roadmap or Maxim already plans?
+1. The time-box (S2-6).
+2. Copy or extend (§6).
+3. The proposed choices: the two-headed tank (§3.3), `use` cut with the door (§3.4), the cut list's order (§7).
+4. Who the fresh players are, before session 2.
