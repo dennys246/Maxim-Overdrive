@@ -211,7 +211,9 @@ def test_a_frame_from_another_renderer_is_judged_against_the_llvmpipe_set_of_its
 def test_an_llvmpipe_run_is_never_judged_across_renderers(tmp_path):
     """A new Mesa or LLVM in the golden image regenerates the goldens (§6.5); the flag can't skip that."""
     (tmp_path / KEY).mkdir()
-    for log in (LOG, LOG.replace("LLVM 20.1.2", "LLVM 20.1.3")):
+    # a git build's Mesa version has a space, which RENDERER_LINE can't parse; it is still llvmpipe
+    git_mesa = re.sub(r"Mesa \S+", "Mesa 25.3.0-devel (git-abc123)", LOG, count=1)
+    for log in (LOG, LOG.replace("LLVM 20.1.2", "LLVM 20.1.3"), git_mesa):
         with pytest.raises(ValueError, match="an llvmpipe run is judged against its own build's goldens"):
             gcmp.cross_renderer_key(log, tmp_path)
 

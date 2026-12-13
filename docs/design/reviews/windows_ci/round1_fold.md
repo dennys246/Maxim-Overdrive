@@ -29,8 +29,18 @@ found by both. The reports are `delta1_client.md` and `delta1_wire.md`.
 
 | Finding | What the author did | Status |
 |---|---|---|
-| Client N1 = Wire N1: `golden_job`'s and the module's docstrings describe the old `goldens` flag | Both rewritten for `Judging` and the driver check | open |
-| Client N2 = Wire N2: `--cross-renderer` on an llvmpipe log skips the exact build key | `cross_renderer_key` refuses a log `RENDERER_LINE` matches; a test, red with the refusal planted out | open |
-| Wire N3: O155 (5) still says the D3D11 compile waits for the owner's PC | O169 also amends O155 | open |
-| Wire N4: §7.4 reads as the client refusing the fallback; §6.5's "the CI job" | "fails a golden run"; "both CI jobs" (3,736 words) | open |
-| Wire N5: a squash merge would carry `c609f82`'s wrong citation | The PR description carries the squash message to use | open |
+| Client N1 = Wire N1: `golden_job`'s and the module's docstrings describe the old `goldens` flag | Both rewritten for `Judging` and the driver check | fixed (delta 2) |
+| Client N2 = Wire N2: `--cross-renderer` on an llvmpipe log skips the exact build key | `cross_renderer_key` refuses a log `RENDERER_LINE` matches; a test, red with the refusal planted out | fixed (delta 2: the plant goes red); its git-Mesa edge, delta 2 N1, folded in delta 2's fold |
+| Wire N3: O155 (5) still says the D3D11 compile waits for the owner's PC | O169 also amends O155 | fixed (delta 2); naming the clause in O169's text, delta 2 N2, folded in delta 2's fold |
+| Wire N4: §7.4 reads as the client refusing the fallback; §6.5's "the CI job" | "fails a golden run"; "both CI jobs" (3,736 words) | fixed (delta 2; the word count not recounted) |
+| Wire N5: a squash merge would carry `c609f82`'s wrong citation | The PR description carries the squash message to use | fixed (delta 2: every claim in it checked against the branch diff and the spike runs) |
+
+## Delta 2
+
+Delta 2 (Client and rendering, Wire integrity) read delta 1's fold, `9bb3053..914d10a`, and PR #132's description:
+0 BLOCKER, 0 SHOULD-FIX, 2 NIT. The report is `delta2.md`.
+
+| Finding | What the author did | Status |
+|---|---|---|
+| N1: `cross_renderer_key` refuses only logs `RENDERER_LINE` parses, so a git build's Mesa (a space in its version) is judged across renderers | The refusal matches `llvmpipe` in any line; the test gains that log, red under the old condition | open |
+| N2: O169's text never says which part of O155 it amends | One sentence: it amends O155 (5) only where the Direct3D 11 compile waited for the owner's PC (O169 stays under its family's 400 words) | open |
