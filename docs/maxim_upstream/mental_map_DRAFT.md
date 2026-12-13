@@ -9,11 +9,10 @@ issue is where its paper session finds Overdrive's constraints. Nothing here ask
 place-map plan's `DECISIONS.md` entry or sub-plan, an amendment to the retrosplenial plan, or E2's plan). If the
 place-map plan is dropped instead, the issue closes saying so, and the pushback in §3 stands against E2 and the
 retrosplenial plan as written.
-**Why now:** the place-map plan's paper runs before 1.4.0, after the vision plan; constraints are cheapest before
-its sub-plan is written.
+**Why now:** the place-map plan's paper runs before 1.4.0; constraints are cheapest before its sub-plan is written.
 **Maxim tree read:** `origin/main` `ccc57918a` (2026-12-12). The place-map plan is cited as "maxim-69, owner
-conversation 2026-12-11/12": points relayed by that Maxim session on 2026-12-12, which it confirmed this draft does
-not misread; its text was not read. Review: `docs/design/reviews/mental_map_upstream/`.
+conversation 2026-12-11/12": points relayed by that Maxim session on 2026-12-12, which it confirmed round 1's five
+questions do not misread; its text was not read. Review: `docs/design/reviews/mental_map_upstream/`.
 
 ## 1. The need, in two bodies
 
@@ -31,7 +30,8 @@ Searched at `ccc57918a`: `docs/plans/` (active, `deferred/`, `archive/`), `docs/
 `CLAUDE.md` for place, map, spatial, allocentric, navigation, retrosplenial, path integration, odometry, self-motion,
 efference, grid cell, head direction, landmark, route, location, spawn, homing and descope; in `src/maxim/`,
 `similarity/place_code.py`, `memory/spatial.py`, `memory/pattern_completer.py`, `memory/concept_extractor.py`,
-`bridges/spatial_bridge.py`, `simulation/minecraft*.py`, `_data/components/bodies/minecraft_bench57.yaml`,
+`bridges/spatial_bridge.py`, `simulation/minecraft*.py`, `_data/components/bodies/minecraft_*.yaml`,
+`scripts/minecraft_bridge/index.js`,
 `agents/perception_agent.py`, `hardware/reachy/controller.py`; issues #1810 and #1967.
 
 **Plans and recorded stances.**
@@ -48,7 +48,7 @@ efference, grid cell, head direction, landmark, route, location, spawn, homing a
 - `archive/roadmap_1_1_to_1_3.md`, "Spatial — descoped, deliberately": "landmark-anchored symbolic location" via
   `SpatialContext(room/zone)`, and "Minecraft supplies coordinates directly". D45's status line: "Do NOT build
   allocentric mapping: the Reachy Mini cannot translate."
-- `thalamic_relay.md` §5.2 removed `efference` from the receptor kinds.
+- `thalamic_relay.md` §5.2 dropped `efference` from the receptor kinds until a producer exists.
 - `bio_faithful_roadmap.md` defines ANALOG as "implementing the biology is NOT a goal" and OPEN as "undecided";
   row 42 has place/grid coding OPEN, row 87 ANALOG.
 
@@ -59,8 +59,11 @@ efference, grid cell, head direction, landmark, route, location, spawn, homing a
   restores zero (D45) because it reads `observations["position"]` and nothing writes it. `ConceptExtractor` reads
   `observations.get("location")` (`concept_extractor.py:190`), also unwritten.
 - Position is already an oracle in Minecraft. The bench57 body's world channel is "the bot's SIGNED horizontal
-  position from spawn (offset_x, offset_z)", beside `distance_from_spawn`; `move_to {x, z}` is walked by mineflayer's
-  pathfinder over the server's blocks; the harness has `look_pitch` and no yaw. Situation recall already ranks by
+  position from spawn (offset_x, offset_z)"; `minecraft_bench` senses `distance_from_spawn`, the home vector's
+  length, which animals get from path integration, not a sensor. On the player body, `move_to {x, z}` is walked by
+  mineflayer's pathfinder over the server's blocks, `flee` is a pathfinder walk to the spawn anchor
+  (`index.js`, `GoalNearXZ(anchor.x, anchor.z, 2)`), and `mine_block` and `place_block` take absolute coordinates.
+  The harness has `look_pitch` and no yaw. Situation recall already ranks by
   place: `pattern_completer.py` `SITUATION_RANK_ORDER = ("world", "audio")`, keyed by the `world` EC cluster, which
   on bench57 is that position.
 - On the Reachy, `PerceptionAgent._on_captured_frame` stamps no head pose, and `controller.last_clamped_axes` records
@@ -99,12 +102,12 @@ cited as evidence; and say whether T3 fires at E2's design in 1.4 or waits for t
    its own store", and a pose with position where §3 left position "later, if ever". Will the first `DECISIONS.md`
    entry record each against its source, so no two documents govern? With no channel added, §5's stated reason
    lapses: which of its rows still bind? And since D45's listed fix writes `position` into percepts and
-   `SpatialContext` takes room and zone names, will the first build PR fix those carriers without filling them from
+   `SpatialContext` takes coordinates "from robot odometry or SEM position sensors" and room and zone names, will the first build PR fix those carriers without filling them from
    the world?
-2. **Self-motion: its carrier, its accumulation and its error (the retrosplenial open question; the relay §5.2).**
+2. **Self-motion: its carrier, its accumulation and its error (the retrosplenial open question; `thalamic_relay.md` §5.2).**
    Animals integrate both the commanded motion (efference copy) and the felt one (vestibular and proprioceptive
    reafference); their mismatch is how a blocked move is noticed. Maxim has three candidate carriers: an afferent
-   sensor, the action's outcome (item 4's param-free verbs are to report "DISPLACEMENT not elapsed time"), or an efference copy, which the relay removed.
+   sensor, the action's outcome (item 4's param-free verbs are to report "DISPLACEMENT not elapsed time"), or an efference copy, which `thalamic_relay.md` dropped until a producer exists.
    Which carries self-motion? A declared sensor today is a level, read latest-wins; increments read that way lose
    motion between the agent's passes or count it twice. Does self-motion cross as a level (a pose) or as events,
    and what sums them between passes? And who owns the error: an exact increment integrates to a perfect odometer,
@@ -115,7 +118,9 @@ cited as evidence; and say whether T3 fires at E2's design in 1.4 or waits for t
 4. **What the map hands the body.** An exit the world validates needs a world-minted exit id, and that id is the
    place identity the plan must earn: the oracle moves from routes to names. Egocentric steps with a distance or an
    angle are parameters, which `recommend_action` cannot select today (`roadmap_1_4.md` item 4); param-free verbs
-   (turn left, step forward) can be. Which does the plan's output take, and is E2's pointing response a turn scored
+   (turn left, step forward) can be. The body standard's R2 names a third shape: the body's planner, restricted to
+   places the agent knows, fed either by a world-side mask of what the NPC perceived or by a channel from Maxim's
+   place graph. Which does the plan's output take, and if the third, which feeds the restriction; and is the plan's E2 pointing response a turn scored
    by heading, a parameterised act or speech?
 5. **The skipped parts, in Maxim's tags.** Will the reconciled rows 42 and 87 list each skipped part with its tag
    and reason? Grid-cell networks: whether animal path integration needs them is debated; OPEN and ANALOG make
@@ -126,10 +131,11 @@ cited as evidence; and say whether T3 fires at E2's design in 1.4 or waits for t
 
 ## 4. What Overdrive brings, and what it won't do
 
-**Brings, when the plan reaches its third world (mid-2027 or later, its order):**
+**Brings, when the plan reaches its third world (its order of worlds):**
 - **A body without a route oracle.** The body standard's R2 says route choice is not spinal and names the true-grid
-  planner an ANALOG divergence; O163's end state restricts the planner to the NPC's own map. Until Q4 is answered,
-  step 5b picks its own move surface for OD-C11 and records it as an ANALOG to revisit then.
+  planner an ANALOG divergence; O163's end state restricts the planner to the NPC's own map. Step 5b chooses OD-C11's move
+  surface before Q4 can be answered, and must weigh item 4: OD-C11's parameterised `move {forward, turn}` cannot be
+  selected by Maxim today.
 - **Self-motion from the physical body:** the achieved motion (a refused step moves nothing), and its error where Q2
   puts it. If the error is the world's, it is a data file with a size taken from measured path-integration error,
   tagged ANALOG, drawn from the world's seeded generator in a stream per NPC, so adding an NPC shifts no other's.

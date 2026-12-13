@@ -15,7 +15,9 @@ added, the rounds stop and the owner rules.
 
 ## Fold table
 
-The "Fold" column is the author's claim; statuses are set by the delta round's readers (O25).
+The "Fold" column is the author's claim. **Statuses set by the delta round's reader** (O25; `delta.md`): 31 fixed,
+2 open (BF2: the author's decline was wrong, `flee` is a pathfinder walk to spawn in `scripts/minecraft_bridge/index.js`;
+AR6: Q4 lacked R2's restricted-planner shape). The author's rejections of EX4 and part of EX7 hold.
 
 | Finding | Fold (author's claim) |
 |---|---|
@@ -52,3 +54,21 @@ The "Fold" column is the author's claim; statuses are set by the delta round's r
 | AR9 N | §2 quotes the whole open question |
 | AR10 N | as EX2 |
 | AR11 N | Venue links #1810 too |
+
+## Delta round
+
+**Delta** (at `93e7e7e`): one reader across all three lenses, report `delta.md`. No new BLOCKER, so by the stop rule
+the rounds end here; the remaining items are text corrections, folded at the next commit without a further round.
+The statuses below are the author's claims, unreviewed.
+
+| Finding | Fold (author's claim) |
+|---|---|
+| BF2 (open) | §2 names `flee` (`index.js`, `GoalNearXZ` to the spawn anchor), `mine_block`/`place_block` coordinates and `minecraft_bench`'s `distance_from_spawn`; search list widened to every Minecraft body file and the bridge script |
+| AR6 (open) | Q4 adds R2's third shape, the body's planner restricted to known places, and asks which feeds the restriction |
+| DL1 S | §2 attributes `distance_from_spawn` to `minecraft_bench` and `move_to` to the player body, not bench57 |
+| DL2 S | header says maxim-69 confirmed round 1's five questions only |
+| DL3 S | §4 no longer tags 5b's choice ANALOG or commits 5b; it says 5b chooses before Q4 and must weigh item 4 against OD-C11's `move {forward, turn}` |
+| DL4 N | Q2 and §2 name `thalamic_relay.md`; "dropped until a producer exists" |
+| DL5 N | Q1 names `SpatialContext`'s odometry and SEM coordinates |
+| DL6 N | "after the vision plan" and "mid-2027" removed |
+| DL7 N | deferred by the delta reader: the build step that adds world-side self-motion error |
