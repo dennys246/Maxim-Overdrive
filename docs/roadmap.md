@@ -526,7 +526,8 @@ authoritative host already fits: lockstep is out, since two machines' worlds par
   - scale: one host runs one grid in one simulation lane, which already runs slower than real time at a tile
     (`docs/known_gaps/physics-runs-slower-than-real-time-at-tile-scale.md`), so a server holds tens of players.
 - A host with real NPCs runs on macOS or Linux until the owner decides on Windows NPCs (`docs/plans/checklists.md`);
-  clients run on Windows too, once B40 item 4's shader compile has run there.
+  clients run on Windows too: the shaders compiled there on ANGLE (D3D11) and native OpenGL, once and by hand
+  (B40 item 4).
 - **Exit:** a player on another network finds a server in the listing, joins it over `wss://`, and plays a scene with
   the host's NPCs live and every guest gate green.
 
