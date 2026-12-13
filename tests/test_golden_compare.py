@@ -208,6 +208,14 @@ def test_a_frame_from_another_renderer_is_judged_against_the_llvmpipe_set_of_its
     assert any("a 400 px blob with ΔE > 10" in f for f in found), found  # the same tolerance, not a looser one
 
 
+def test_an_llvmpipe_run_is_never_judged_across_renderers(tmp_path):
+    """A new Mesa or LLVM in the golden image regenerates the goldens (§6.5); the flag can't skip that."""
+    (tmp_path / KEY).mkdir()
+    for log in (LOG, LOG.replace("LLVM 20.1.2", "LLVM 20.1.3")):
+        with pytest.raises(ValueError, match="an llvmpipe run is judged against its own build's goldens"):
+            gcmp.cross_renderer_key(log, tmp_path)
+
+
 @pytest.mark.parametrize("sets", [[], [KEY, KEY.replace("llvm20.1.2", "llvm20.1.3")]])
 def test_a_cross_renderer_judge_needs_exactly_one_llvmpipe_set_for_its_godot_version(tmp_path, sets):
     for key in [*sets, KEY.replace("godot4.7.2", "godot4.7.1")]:  # another Godot version never counts

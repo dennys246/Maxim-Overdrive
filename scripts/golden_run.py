@@ -6,12 +6,13 @@ scans. Godot's exit status is never trusted alone.
 
 1. A copy of client/, as a fresh checkout has it, is imported headless (``godot_check.import_step``), so a scene may
    use any ``class_name`` and imported asset (S2E-S1).
-2. Each scene is drawn under Xvfb with the §6.5 command; any error line, a timeout, a non-zero exit or a missing PNG
-   fails it. ``client/tests/golden.tscn`` draws ``SHOTS`` from the snapshot fixtures; ``cutaway_check.tscn`` draws
-   the cut-away pairs.
+2. Each scene is drawn under Xvfb with ``DRAW``; any error line, a timeout, a non-zero exit, a missing PNG or a
+   driver other than the one asked for fails it. ``client/tests/golden.tscn`` draws ``SHOTS`` from the snapshot
+   fixtures; ``cutaway_check.tscn`` draws the cut-away pairs.
 3. The judges: each tier's shaded frame against its golden (``golden_compare.judge``, keyed by the build the log
-   names), and the measured checks (``golden_measures``): the cut-away, never colour alone, and tier agreement.
-   The measured checks hold on any renderer, so the owner's Mac runs them too; only the goldens are CI's alone.
+   names, or across renderers for the Windows job), and the measured checks (``golden_measures``): the cut-away,
+   never colour alone, and tier agreement. The measured checks hold on any renderer, so the owner's Mac runs them
+   too; goldens are recorded only in the golden image.
 
 The frames, logs and ΔE images land in ``--out``, which CI keeps as an artifact, so a new golden comes from CI's own
 output. ``--no-xvfb`` draws in the current display instead (the owner's Mac, advisory): the goldens are not judged,
@@ -188,8 +189,8 @@ def draw_all(
 
 
 def golden_job(godot: str, *, work: Path, out: Path, timeout_s: float, display: Display, judging: Judging) -> list[str]:
-    """Import, draw, judge. ``goldens`` False skips the golden comparison (a run off the CI image, whose build the
-    judge would refuse anyway), so the exit status reflects the measured checks alone."""
+    """Import, draw, judge: the goldens as ``judging`` says (``Judging``); with ``none``, the exit status reflects the
+    measured checks alone."""
     home, project = work / "home", gc.copy_project(CLIENT, work / "client")
     found = gc.import_step(godot, CLIENT, project, home=home, timeout_s=timeout_s)
     if found:

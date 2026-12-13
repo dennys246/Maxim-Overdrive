@@ -258,7 +258,7 @@ Each tier's frame is box-filtered to 160 × 90, then laptop and max are each com
 - **Golden paths** are `client/tests/goldens/compat-llvmpipe-mesa<package>-llvm<v>-godot<v>/<tier>/`, keyed from the
   run's log. A new build regenerates them in a commit of its own.
 - **The Mac is advisory:** `golden_run.py --no-xvfb` runs the tier-agreement and greyscale checks by hand; `prepush`
-  doesn't. B7 passes only when the CI job is green.
+  doesn't. B7 passes only when both CI jobs are green.
 - **Updates go through** `scripts/update_goldens.sh <reason>`: it refuses a dirty tree, renders in the CI image, and
   writes a diff image for each golden.
 
@@ -322,7 +322,7 @@ deletion. Godot's exit status is never trusted alone.
 - The shader is unshaded, so Forward+ buys little.
 - Compatibility runs on integrated GPUs and on CI's llvmpipe.
 - Its glow works with unshaded HDR output [ran].
-- Windows may draw through ANGLE (`fallback_to_angle`), still Compatibility; unasked, it fails (O169).
+- Windows may draw through ANGLE (`fallback_to_angle`), still Compatibility; unasked, it fails a golden run (O169).
 
 ### 7.5 Connecting
 

@@ -117,7 +117,10 @@ def golden_key(log: str) -> str:
 
 def cross_renderer_key(log: str, goldens: Path) -> str:
     """O169: a frame from another renderer (the Windows job's ANGLE) is held to the llvmpipe goldens recorded for its
-    Godot version, at the same tolerance. Exactly one such set must exist, so the reference is never a guess."""
+    Godot version, at the same tolerance. Exactly one such set must exist, so the reference is never a guess. A log
+    from llvmpipe is refused: its build is keyed exactly, and a new build regenerates its goldens (§6.5)."""
+    if any(RENDERER_LINE.search(line) for line in log.splitlines()):
+        raise ValueError("an llvmpipe run is judged against its own build's goldens, never across renderers")
     godot = godot_version(log)
     keys = sorted(p.name for p in goldens.glob(f"compat-llvmpipe-*-godot{godot}") if p.is_dir())
     if len(keys) != 1:

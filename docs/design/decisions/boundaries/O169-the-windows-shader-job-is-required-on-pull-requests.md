@@ -11,6 +11,7 @@ owner_section:
   cell: §6.5
 amends:
 - O102
+- O155
 ---
 **The Windows shader job is required on pull requests and held to the goldens (owner, 2026-12-13).** B40 item 4
 asked for a Windows CI runner, so that a shader edit or a Godot upgrade can't break Windows unseen. The owner chose
