@@ -354,8 +354,8 @@ def test_the_headers_fixture_matches_the_families():
 def test_the_command_line_dispatches_each_command(tmp_path, capsys):
     _, work = _repo(tmp_path, tree(decision("O1", "one")))
     env = isolated_env()
-    assert cli.main(["index"], cwd=work / "docs", env=env) == 0  # from a subdirectory too
-    assert "generated file(s)" in capsys.readouterr().out
+    assert cli.main(["index"], cwd=work / "docs", env=env) == 0  # from a subdirectory, it still reads the whole tree
+    assert "records index: 6 generated file(s), 1 record(s)" in capsys.readouterr().out
     assert cli.main(["renumber", "O1"], cwd=work, env=env) == 1
     assert "is not old=new" in capsys.readouterr().err
 

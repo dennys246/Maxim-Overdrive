@@ -413,6 +413,16 @@ def test_a_record_over_its_familys_budget_is_refused():
     assert any("501 words; a lesson record's budget is 500" in p for p in _check(files))
 
 
+RL4_BUDGETS = {"lessons": 500, "decisions": 400, "gaps": 400, "backlog": 600}  # R1's values (RL4)
+
+
+def test_no_familys_budget_is_above_rl4s():
+    """RL4: no budget is above R1's. A tightening must lower ``RL4_BUDGETS`` too, or a later raise back passes."""
+    budgets = {f.name: f.budget_words for f in records.FAMILIES}
+    assert budgets.keys() == RL4_BUDGETS.keys()
+    assert all(budgets[name] <= RL4_BUDGETS[name] for name in budgets), budgets
+
+
 # -- ids and citations, read from the records (§5, §7) ----------------------------------------------------------------
 
 

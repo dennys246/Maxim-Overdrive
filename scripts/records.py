@@ -297,8 +297,8 @@ _DONE = re.compile(r"^\*\*(done in part|done)\*\*(.*)$", re.S)
 
 
 def stated_status(check: str, lands_with: str | None) -> tuple[str, str | None]:
-    """A backlog row's status as its prose states it, and where it was done: the converter's one reading of that
-    prose (§4) when it parses today's backlog table.
+    """A backlog row's status as its prose states it, and where it was done: the one reading of that prose, which
+    ``lint_records.stated_in_prose`` refuses wherever it states a status (§4).
 
     A cell (Lands with, then the check) opening with a bold **done in part** is done in part; with a bold **done**
     that is limited to a scope ("**done** for enumerations"), done in part too; with a bare bold **done**, done. Where

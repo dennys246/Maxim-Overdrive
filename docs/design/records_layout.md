@@ -176,10 +176,9 @@ one family conflict on its marker line, which `index` resolves. GitHub's "requir
 **The duplicate check** is `lint_ids`, retargeted at the record files: two records with one id in a family fail,
 naming both. It runs in the gate and in CI.
 
-**The base** of every comparison in this design (`renumber`'s lines, §4's changes) is the
-merge base with a freshly fetched `origin/main`, never local `main`, which may be days behind (RL12). `renumber` and
-the change check refuse to run during an uncommitted merge, when the working tree holds `main`'s incoming lines as
-if they were the branch's.
+**The base** of every comparison in this design (`renumber`'s lines, §4's changes) is the merge base with a freshly
+fetched `origin/main`, never local `main`, which may be days behind (RL12). `renumber` and the change check refuse to
+run during an uncommitted merge, when the working tree holds `main`'s incoming lines as if they were the branch's.
 
 **Resolution.** CLAUDE.md names who renumbers: the branch merged second, its own records and citations. It runs
 `scripts/records.py renumber <old>=<new> …`, which applies one mapping at once, so shifting a range can't collide
@@ -215,10 +214,10 @@ one marker line naming the command and sealed with its body's SHA-256 (RL19), an
 deterministic: fixed order, no dates, SHAs, clock or locale beyond the records' own fields. The check (§7) regenerates
 and compares bytes, as `tests/test_fields.py` does for `docs/generated/fields.md`. A conflict in a generated file is
 resolved by regenerating it, never by hand, and regeneration never discards text: a body that no longer matches its
-seal, or a line no side of a merge generates, is a hand edit, and `index` refuses, names it, and says to move it into its record or `_header.md`.
+seal, or a line no side of a merge generates, is a hand edit, and `index` refuses, names it, and says to move it into
+its record or `_header.md`.
 
-The forms below are §6's forms, the ones R3's presentation commit switches to. Until that commit, the generator writes
-today's form, from the records and their `legacy` fields (RL11, §8).
+The forms below are §6's forms, the ones R3's presentation commit switched to (RL11, §8).
 
 | Generated file | From | Keeps |
 |---|---|---|
@@ -285,11 +284,11 @@ change this design needs.
    `id`, `slug`, `title` or relation fields, and no body text but the duplicated prose (§4). A `legacy` fact that is
    a record's own (another log's wording, restated ids, a dated rewording) moves into its field first, listed.
 
-**The converter is gone.** `migrate` and `migrate-branch` (a late branch's edits of the four old files moved into
-records, with the hand file `scripts/records_hand.yaml`, RL17) ran as R3 (#86, `fcbecf7`) and were kept until no
-unmerged branch older than the migration would merge; the one left, `phase6/specgen-spike`, never merges (O115).
-`phase1/records-converter-cleanup` deleted them; they stay in history at `91120b1`. A branch older than the migration
-is remade from `main`, its records written by hand and `index` run.
+**The converter is gone.** `migrate` ran as R3 (#86, `fcbecf7`), and `migrate-branch` (a late branch's edits of the
+four old files moved into records, with the hand file `scripts/records_hand.yaml`, RL17) as R4 on the two late
+branches (#88, #89). Both were kept until no unmerged branch older than the migration would merge; the one left,
+`phase6/specgen-spike`, never merges (O115). `phase1/records-converter-cleanup` deleted them; they stay in history at
+`91120b1`. A branch older than the migration is remade from `main`, its records written by hand and `index` run.
 
 **The CLAUDE.md wording** (RL5), applied by step 4 and nothing else:
 - in "Rules that matter here": "Record known gaps (physics, performance or trust boundary) in `docs/known_gaps/`, one
@@ -322,8 +321,8 @@ is remade from `main`, its records written by hand and `index` run.
   - a regeneration twice in different locales and time zones is byte-identical (C-N1).
 
   Measure each family's longest record and fix the budgets (RL4).
-- **R2, the converter,** stage 1 of §8. `migrate` and `migrate-branch`, with the byte-for-byte round trip over a copy
-  of today's four files committed as fixtures. Tests:
+- **R2, the converter,** stage 1 of §8, since deleted with its tests. `migrate` and `migrate-branch`, with the
+  byte-for-byte round trip over a copy of today's four files committed as fixtures. Tests:
   - every non-`live` status cell derives back to its meaning, the "confirmed by", "corrected by", external and
     section-restating cells included (A-B4, W5);
   - cross-listed, restating and id-less rows each come out as one record, and each cross-listed id's per-log cells
@@ -339,7 +338,7 @@ is remade from `main`, its records written by hand and `index` run.
   today's-form generated files, the tooling changes (§7) and the CLAUDE.md wording (§8). Then: the presentation commit,
   plus the red-gate `reason=` rewrite to gap slugs (A-S7) and the two O73 channels as `trust boundary` gaps, with
   `checklists.md`'s step 7 pointing at them (RL6).
-- **R4, a late branch:** none needed it; the converter is deleted (§8).
+- **R4, the late branches,** ran `migrate-branch` (#88, #89); the converter is now deleted (§8).
 
 Each step gets a review round with the Executor, Architecture and Wire integrity lenses, plus Concurrency and lanes,
 because these are formats other tooling reads and ids that concurrent branches allocate.
