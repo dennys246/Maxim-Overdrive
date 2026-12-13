@@ -39,10 +39,10 @@ from specgen1b.strict import FileRefused, exact_keys, read_yaml_mapping, version
 from simcore.core.imagination import DEFAULT_BUDGET
 from simcore.core.refusals import Refused
 from simcore.protocol.strict_json import decode
-from specgen1c import HERE, STAGE1B
+from specgen1c import HERE
 
 FORMATS = HERE / "formats.yaml"
-PACK_4 = STAGE1B / "packs" / "pack_04.yaml"
+PACK_5 = HERE / "packs" / "pack_05.yaml"  # stage 1c's pack (O165), whose r1_h3 parts_1's copies are held to
 PARTS_1, R1P = "parts-1", "r1p"
 FLOOR = "floor"
 LIST_STEP = 0  # before any geometry: stage 1b's steps are 1 to 5, so a list fault sorts first
@@ -92,8 +92,8 @@ def _copies(schema: Mapping[str, Any], owners: Mapping[str, Any]) -> list[tuple[
     return [(what, _schema_at(schema, *here), owners[what]) for what, (here, _) in _COPIES.items()]
 
 
-def read_formats(path: Path, pack_path: Path = PACK_4) -> dict[str, Any]:
-    """``formats.yaml``: version 1, and ``parts_1``'s copied values equal to their owners' (pack 4's r1_h3, and the
+def read_formats(path: Path, pack_path: Path = PACK_5) -> dict[str, Any]:
+    """``formats.yaml``: version 1, and ``parts_1``'s copied values equal to their owners' (pack 5's r1_h3, and the
     instrument's function list). A file of another shape, this one or the pack, is refused by name, never a
     traceback."""
     raw = read_yaml_mapping(path)
@@ -237,12 +237,21 @@ def parts_budget(parts: Sequence[ListedPart], max_primitives: int = MAX_PRIMITIV
     return None
 
 
-def check_list(content: str, finish: str | None, schema: Mapping[str, Any] | None = None) -> PartsList | Fault:
-    """One list call's verdict: read, then references, then the budget; the first fault ends the checks."""
+def judge_list(
+    content: str, finish: str | None, schema: Mapping[str, Any] | None = None
+) -> tuple[PartsList | None, PartsList | Fault]:
+    """One list call: the list as written (None when it didn't read) and its verdict, read, then references, then
+    the budget, the first fault ending the checks. The list as written is what a fault's sentence names parts from
+    (``feedback.list_message``)."""
     read = read_parts(content, finish, parts_schema() if schema is None else schema)
     if isinstance(read, Fault):
-        return read
-    return parts_ref(read.parts) or parts_budget(read.parts) or read
+        return None, read
+    return read, parts_ref(read.parts) or parts_budget(read.parts) or read
+
+
+def check_list(content: str, finish: str | None, schema: Mapping[str, Any] | None = None) -> PartsList | Fault:
+    """One list call's verdict (``judge_list``'s)."""
+    return judge_list(content, finish, schema)[1]
 
 
 def plan_parts(listed: PartsList) -> list[dict[str, Any]]:

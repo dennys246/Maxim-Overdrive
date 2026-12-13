@@ -17,11 +17,12 @@ from specgen1b.arms import ARMS
 from specgen1b.faults import Fault
 from specgen1b.pack import read_pack
 from specgen1b.reply import PLAN_FORM
-from specgen1c import listcheck, view
-from specgen1c.parts import MAX_PARTS, MAX_PRIMITIVES, PACK_4, PartsList, check_list, insert, plan_parts
+from specgen1c import STAGE1B, listcheck, view
+from specgen1c.parts import MAX_PARTS, MAX_PRIMITIVES, PartsList, check_list, insert, plan_parts
 
 STOOL = check_list(parts_text(*STOOL_LIST), "stop")
 C2 = ARMS["C2"]  # the hosted arm: B2's form, its schema held on this side (O110)
+PACK_4 = STAGE1B / "packs" / "pack_04.yaml"  # stage 1b's pack, for what stage 1b reads
 HOSTED_SCHEMA = read_pack(PACK_4, INST).schema(C2)
 FENCED = "Here it is:\n```json\n" + r1p(*STOOL_PRIMS) + "\n```"
 

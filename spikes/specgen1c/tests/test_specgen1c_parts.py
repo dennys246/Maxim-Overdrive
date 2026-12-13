@@ -18,7 +18,7 @@ from specgen1b.reply import PLAN_FORM
 from specgen1b.strict import FileRefused
 from specgen1c import feedback, listcheck, parts
 from specgen1c.feedback import Sentences, count_sentence, history_line, list_message, load_sentences, read_sentences
-from specgen1c.parts import FORMATS, PACK_4, PartsList, check_list, insert, parts_schema, read_formats
+from specgen1c.parts import FORMATS, PartsList, check_list, insert, parts_schema, read_formats
 
 from simcore.core.imagination import DEFAULT_BUDGET
 
@@ -34,11 +34,11 @@ def _cause(found: object) -> tuple[str, str | None, dict[str, int]]:
 # --- the schema file ------------------------------------------------------------------------------------------------
 
 
-def test_the_schema_copies_pack_4s_part_name_pattern_and_the_instruments_functions() -> None:
+def test_the_schema_copies_pack_5s_part_name_pattern_and_the_instruments_functions() -> None:
     item = SCHEMA["properties"]["parts"]["items"]["properties"]
-    pack4 = yaml.safe_load(PACK_4.read_text())["schemas"]["r1_h3"]["properties"]["parts"]["items"]["properties"]
-    assert item["name"]["pattern"] == pack4["name"]["pattern"] == item["on"]["anyOf"][1]["items"]["pattern"]
-    assert item["function"]["enum"] == pack4["function"]["enum"]
+    pack5 = yaml.safe_load(parts.PACK_5.read_text())["schemas"]["r1_h3"]["properties"]["parts"]["items"]["properties"]
+    assert item["name"]["pattern"] == pack5["name"]["pattern"] == item["on"]["anyOf"][1]["items"]["pattern"]
+    assert item["function"]["enum"] == pack5["function"]["enum"]
     assert parts.MAX_PRIMITIVES == DEFAULT_BUDGET.max_primitives == 32
 
 
@@ -60,11 +60,11 @@ def _item(raw: dict[str, Any]) -> dict[str, Any]:
     [
         (lambda r: r.update(version=2), "version 2 is not 1"),
         (lambda r: r.update(extra=1), "unknown keys"),
-        (lambda r: _item(r)["name"].update(pattern="^[a-z]+$"), r"pack_04\.yaml's"),
-        (lambda r: _item(r)["on"]["anyOf"][1]["items"].update(pattern="^[a-z]+$"), r"pack_04\.yaml's"),
+        (lambda r: _item(r)["name"].update(pattern="^[a-z]+$"), r"pack_05\.yaml's"),
+        (lambda r: _item(r)["on"]["anyOf"][1]["items"].update(pattern="^[a-z]+$"), r"pack_05\.yaml's"),
         (lambda r: _item(r)["function"]["enum"].append("lamp"), "function enum"),
-        (lambda r: r["parts_1"]["properties"]["parts"].update(maxItems=17), r"the parts cap must be pack_04\.yaml's"),
-        (lambda r: _item(r)["on"]["anyOf"][1].update(maxItems=5), r"an on list's cap must be pack_04\.yaml's"),
+        (lambda r: r["parts_1"]["properties"]["parts"].update(maxItems=17), r"the parts cap must be pack_05\.yaml's"),
+        (lambda r: _item(r)["on"]["anyOf"][1].update(maxItems=5), r"an on list's cap must be pack_05\.yaml's"),
         (lambda r: r.update(parts_1=[]), "parts_1 isn't the schema this code reads"),
         (lambda r: _item(r).update(where=_item(r).pop("on")), "parts_1 isn't the schema this code reads"),
         (lambda r: _item(r)["on"].update(anyOf=[]), "parts_1 isn't the schema this code reads"),
@@ -78,11 +78,11 @@ def test_the_formats_file_is_refused_unless_its_copies_match_their_owners(
 
 
 def test_the_formats_file_is_refused_against_a_pack_with_another_pattern(tmp_path: Path) -> None:
-    pack = yaml.safe_load(PACK_4.read_text())
+    pack = yaml.safe_load(parts.PACK_5.read_text())
     pack["schemas"]["r1_h3"]["properties"]["parts"]["items"]["properties"]["name"]["pattern"] = "^[a-z]{1,4}$"
-    other = tmp_path / "pack_04.yaml"
+    other = tmp_path / "pack_05.yaml"
     other.write_text(yaml.safe_dump(pack))
-    with pytest.raises(FileRefused, match=r"pack_04\.yaml's"):
+    with pytest.raises(FileRefused, match=r"pack_05\.yaml's"):
         read_formats(FORMATS, other)
 
 
@@ -99,11 +99,11 @@ def test_the_formats_file_is_refused_against_a_pack_with_another_pattern(tmp_pat
 def test_the_formats_file_is_refused_by_name_against_a_pack_whose_r1_h3_is_another_shape(
     tmp_path: Path, edit: Any
 ) -> None:
-    pack = yaml.safe_load(PACK_4.read_text())
+    pack = yaml.safe_load(parts.PACK_5.read_text())
     edit(pack)
-    other = tmp_path / "pack_04.yaml"
+    other = tmp_path / "pack_05.yaml"
     other.write_text(yaml.safe_dump(pack))
-    with pytest.raises(FileRefused, match=r"pack_04\.yaml: r1_h3 isn't the schema"):
+    with pytest.raises(FileRefused, match=r"pack_05\.yaml: r1_h3 isn't the schema"):
         read_formats(FORMATS, other)
 
 

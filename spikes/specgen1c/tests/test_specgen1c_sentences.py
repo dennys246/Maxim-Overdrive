@@ -15,8 +15,7 @@ from specgen1b import feedback as feedback_1b
 from specgen1b.faults import READ, WORLD
 from specgen1b.pack import read_pack
 from specgen1b.strict import FileRefused
-from specgen1c import feedback
-from specgen1c.parts import PACK_4
+from specgen1c import STAGE1B, feedback
 
 from simcore.core.imagination import DEFAULT_BUDGET
 
@@ -41,6 +40,8 @@ CHANGED_PLACE = {
     "out_of_range": "a value is outside its range, such as a primitive whose end is not past its start on some axis.",
     "over_budget": "the object weighs more than 500 kg, or a primitive reaches below 0 cm on some axis.",
 }
+
+PACK_4 = STAGE1B / "packs" / "pack_04.yaml"  # stage 1b's pack, for what stage 1b reads
 
 
 def test_the_copy_differs_from_stage_1bs_file_in_exactly_six_sentences_each_pinned_to_its_text() -> None:

@@ -34,7 +34,6 @@ from specgen1c.feedback import template_fields
 from specgen1c.parts import FLOOR, PartsList, check_list, parts_schema, plan_parts
 
 PACKS = HERE / "packs"
-PACK_5 = PACKS / "pack_05.yaml"
 TEXTS_5 = PACKS / "texts_05.yaml"
 R1P, ROUND_1, DONE_1 = "r1p", "round-1", "done-1"
 ROUND_KEY_ORDER = ["format", "parts", "intent", "name", "primitives"]
