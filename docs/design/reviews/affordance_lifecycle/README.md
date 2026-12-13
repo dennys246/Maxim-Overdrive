@@ -81,3 +81,13 @@ The reports are verbatim, with private paths replaced by `<home>`, `<scratchpad>
 | Wire S1 (row overclaims runs) | OD-I14 row: findings one and three run, the second read; the draft says so too |
 | Wire S4 (evidence only in the scratchpad) | `probes.md` and `round1_draft_snapshot.md` committed here |
 
+
+## Fold 3: O171, the owner's rulings on step 5b's input 2 (report: `delta_o171.md`; statuses are the reviewer's, O25)
+
+| Finding | What changed | Status |
+|---|---|---|
+| F1 (R3 drops "or away for the player") | R3: left click stops sending `move_to`, which amends T2; whether player click-to-move survives is not ruled, and if it goes T2 changes in substance; the wording line says so | open |
+| F2 (`fire_model.md` §5.4's Phase 4 carry and drop) | O171 names §5.4 (owner section, also in `fire_model`, with a wording); R1 says 5b builds it and edits §5.4's sentence in place; the brief lists §5.4 among 5b's contract owners | open |
+| F3 (the §3 trigger lives only in O171) | checklist "Step 8" opens with the trigger, naming the left-click and F rows and the exit script; R3 points at it | open |
+| F4 (the author's inferences read as ruled) | R2's "refuses no act" and R3's aim point are marked *(author's reading)* | open |
+| Stale draft, 5b row | OD-C19's row notes that O171 supersedes the draft's "not yet ruled", its Phase 4 carry and drop and its player line; the filed draft is unchanged; the 5b row adds the sense key to what 5b declines | open |

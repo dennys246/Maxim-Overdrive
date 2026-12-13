@@ -13,7 +13,8 @@ on, reviewed before code, with every mechanism that only running can check moved
 
 `tile_and_client.md` §2 to §4 (frozen at v3: the body model, the actor table and pilots, movement in integers,
 the intent door, the `Frame`), `sem_stimuli.md` v5's 5b half (§3.1, §4.5, §7.1, §7.3), and `boundaries.md` §6.2's
-`invocation` rule. Link to them (CLAUDE.md, "One owner per contract"). Where an input below changes one of them,
+`invocation` rule, and `fire_model.md` §5.4's body acts (O171 moves its Phase 4 `carry` and `drop` into 5b). Link
+to them (CLAUDE.md, "One owner per contract"). Where an input below changes one of them,
 the change is a contract edit in that section, in place, never a second statement.
 
 ## The inputs to place, each a contract line, a checklist test, or declined with a reason
