@@ -54,7 +54,7 @@ Spaced, a digit cell costs about two tokens (a space and the digit) and an empty
 unspaced, a digit costs about one and a run of dots far less. The worst view is 5,844 tokens. At `engine-1` a prompt has 12,288 tokens (16,384 less the 4,096
 output cap), and stage 1b's longest R prompt was 10,082 without a view, so a large object's view won't fit there.
 Plan question 12 already moves T3 to `view-1a` when `view-1`'s tokens break the context; `engine-2` doubles the
-context. The cost was not measured before the change; the owner decides whether it stands.
+context. The cost was not measured before the change. The owner keeps the spacing (O165d).
 
 The probe, as run. The spaced run changes two lines:
 `text = " 20 " + " ".join(cells)` and
