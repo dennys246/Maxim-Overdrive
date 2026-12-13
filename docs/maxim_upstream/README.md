@@ -36,6 +36,7 @@ as a hint (Maxim's rule: line numbers drift, symbols hold). Re-check against a f
 | [person_valence_DRAFT.md](person_valence_DRAFT.md) | questions to GL2c's joint review (`autonomic_layer.md` §3.4, §3.5) | OD-C15 (with OD-C16) | filed: Maxim #1807 (2026-11-25) |
 | [person_reid_DRAFT.md](person_reid_DRAFT.md) | questions to `cross_modal_perception_fabric.md` §B (emergent identity) | OD-C16 | filed: Maxim #1810 (2026-11-25) |
 | [vision_DRAFT.md](vision_DRAFT.md) | one issue for Maxim's owner: re-key the orienting plan's visual phase, and questions to the plans that own each part; carries #1810 Q2 forward | OD-C18 | filed: Maxim #1967 (2026-12-12), after round 1, its delta and an owner-requested round 3 (no BLOCKER; its folds unreviewed) |
+| [mental_map_DRAFT.md](mental_map_DRAFT.md) | one Maxim issue, linked from #1967: questions to the place-map plan (uncommitted) and the retrosplenial plan it extends | OD-C17 | not filed |
 | [joint_plan_DRAFT.md](joint_plan_DRAFT.md) | one dated plan across both repositories | links JP1–JP18: every draft above, line 6's asks and answers, and the probe's results | not filed; one review round and its delta, folded |
 | [decisions_entry_game_evidence_DRAFT.md](decisions_entry_game_evidence_DRAFT.md) | a `DECISIONS.md` entry for Maxim's owner, and Overdrive's matching records | JP1 | not filed; the ruling is the owner's (2026-11-26) |
 
