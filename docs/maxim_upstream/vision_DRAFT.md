@@ -12,7 +12,8 @@ Q2 to Q6 is answered in its owning plan or recorded there as open with a trigger
 **Why now, not at GL3.B1 (where `thalamic_relay.md` §11 asks TR27):** paper may start before code, as GL3's own did,
 and Overdrive's third planning session places the world's renderer; it needs to know which Maxim surface the image
 crosses into.
-**Maxim tree read:** `origin/main` `1e5df996e` (2026-12-12). Re-check against a fresh fetch before filing. Review:
+**Filed:** Maxim #1967 (2026-12-12), with a comment on #1810. **Maxim tree read:** `origin/main` `1e5df996e` (2026-12-12),
+re-checked at `2247994bd` before filing: the cited files were unchanged. Review:
 `docs/design/reviews/vision_upstream/`.
 
 ## 1. The need, in two bodies
