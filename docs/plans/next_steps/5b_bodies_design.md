@@ -23,16 +23,14 @@ the change is a contract edit in that section, in place, never a second statemen
    body-local metres and a cross-tier test; gaze first among the drawn behaviours; appearance as body-instance world
    state that NPCs can perceive; scars only from damage lived through; skin tone drawn per NPC. The client's figure is
    step 8's, not yours.
-2. **The owner's action-bar idea** (2026-12-03, not a ruling: `reviews/slice_week4/session4.md`): an inventory and an
-   action bar, keys 1 to 0, whose items and actions are joined SEM bundles, and a sense key that opens a bar of nearby
-   components, for the player and NPCs alike. The research note's recommendations (`reviews/slice_week4/
-   action_bar_dive.md`) are not ruled either. Ask the owner whether it belongs in 5b, a later step or Phase 5, with
-   your recommendation, before writing it in. A narrower version (owner, 2026-12-12; an idea, not a ruling): one
-   held thing, discovered in range, touched and grabbed, whose two or three acts sit on fixed keys (M1, M2, a modified
-   M1) for the player and are offered tools for NPCs; under the ruled model those acts are body acts the held thing
-   allows (`fire_model.md` §5.4). Its Maxim half is OD-C19 (O170); left-click is `move_to` today
-   (`client_rendering.md` §3). The research note's account of Maxim's pick-up is optimistic: Maxim's bug D86 finds it
-   unreachable in production (OD-I14).
+2. **Held things, ruled (O171):** one held thing per body, grabbed and dropped as body acts, whose two or three acts
+   sit on M1, M2 and shift+M1 for the player and are offered tools for NPCs; no world rule on which acts an actor
+   knows; direct control, so an act aimed at the world carries its point. O171 is the ruling; place each part as a
+   contract line or a checklist test. The owner's earlier action-bar idea (2026-12-03, `reviews/slice_week4/
+   session4.md`: an inventory, a 1–0 bar and a sense key) is a later extension that 5b declines, citing O171. Its
+   Maxim half is OD-C19 (O170). The research note's account of Maxim's pick-up (`reviews/slice_week4/
+   action_bar_dive.md`) is optimistic: Maxim's bug D86 finds it unreachable in production (OD-I14), and the world
+   owns who holds what regardless (lesson 70).
 3. **Slice 1's four findings** (`docs/plans/vertical_slice_verdict.md`): a player `douse`; a voice that sees its
    affordances and its last action's result (lesson 46); hysteresis on the vendor's flee; more than one extinguisher
    charge. Say for each whether it is engine contract (5b), game data, or a slice 2 or agent-line concern.

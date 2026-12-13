@@ -18,7 +18,7 @@ decides the grab. Maxim's open bug D86 already finds acquisition unreachable in 
 it happens only when credit booking runs (no bridge, interactive mode or a speculative call all skip it), that a
 booking exception skips it too (read, not run), and that a drop leaves `read_*` tools behind. The search also taught
 the method: a first draft missed D86 (`docs/bugs/`) and the grounding line, which owns transfer between things, and
-asked for kind-keyed credit against that line's thesis. *Consequence:* if step 5b adopts the design, the world applies
+asked for kind-keyed credit against that line's thesis. *Consequence:* step 5b adopts the design (O171), so the world applies
 a pick-up as a logged intent and tells the agent as a fact, and discovery comes through sight (O159), never a scene
 list (lesson 66 holds the same for routes). For Maxim, OD-C19 asks each owning plan (O170), and OD-I14 is evidence for
 D86. Before an upstream draft, search Maxim's `docs/bugs/` and the active lines, not only `docs/plans/`.
