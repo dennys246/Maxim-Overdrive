@@ -10,7 +10,8 @@ place-map plan's `DECISIONS.md` entry or sub-plan, an amendment to the retrosple
 place-map plan is dropped instead, the issue closes saying so, and the pushback in §3 stands against E2 and the
 retrosplenial plan as written.
 **Why now:** the place-map plan's paper runs before 1.4.0; constraints are cheapest before its sub-plan is written.
-**Maxim tree read:** `origin/main` `ccc57918a` (2026-12-12). The place-map plan is cited as "maxim-69, owner
+**Filed:** Maxim #1971 (2026-12-12), with comments on #1967 and #1810. **Maxim tree read:** `origin/main` `ccc57918a` (2026-12-12), re-checked at filing: `origin/main`
+unchanged. The place-map plan is cited as "maxim-69, owner
 conversation 2026-12-11/12": points relayed by that Maxim session on 2026-12-12, which it confirmed round 1's five
 questions do not misread; its text was not read. Review: `docs/design/reviews/mental_map_upstream/`.
 
