@@ -64,11 +64,10 @@ folded as O165 rules and O165a records.
 
 - **Files:** `listcall.py` (the list call's loop: up to 3 retries on stage 1b's loop rules, seeds from
   `seeds.call_seed`, feedback from `feedback.list_message` with the list as written; a `parts_budget` refusal
-  prints a warning and is counted per sample and per step in the record, O164); the T2 geometry loop (stage 1b's
-  loop on `parts.insert`'s text, fed through `load_sentences_1b`, a pass also needing no `parts_count`, whose
-  sentence is appended after stage 1b's in step order). both calls decode under their schema's grammar, which
-  `insert` and step 1 are given; `parts.PACK_4` becomes pack 5, and `read_formats` holds `parts-1`'s copies to pack 5's
-  `r1_h3`.
+  prints a warning and is counted per sample, O164); the T2 geometry loop (stage 1b's loop on `parts.insert`'s
+  text, fed through `load_sentences_1b`, a pass also needing no `parts_count`, whose sentence follows stage 1b's).
+  Both calls decode under their schema's grammar; pack 5 replaces pack 4, and `read_formats` holds `parts-1`'s
+  copies to pack 5's `r1_h3`.
 - **Exit test:** with a scripted fake model, a list that never passes makes no geometry call and the sample names no
   scored object and fails M1; a list fault is fed back with its sentence; the inserted r1 runs steps 1 to 5
   unchanged; a `parts_count` fault keeps an attempt from passing and is fed back with the part's index and name;
@@ -103,7 +102,7 @@ folded as O165 rules and O165a records.
   makes `engine-3`, where both T1 arms run.
 - **Deferred here:** the pipeline digest covers the view's legend and headings (S-3 N4); the decoding names `thinking`, on and off give two digests, and the reader
   refuses a decoding without it (W-4); T3's calls per C1 candidate reported apart from T2's (N-5); the runner
-  hashes what each loader parsed, `formats.yaml` included (F1); it counts a step's `parts_budget` refusals (O164).
+  hashes what each loader parsed, `formats.yaml` included (F1); it counts a step's list refusals by code (O164).
   Step P notes pack 5's weight remedy favours thin sheets, which
   world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
   messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per
@@ -114,8 +113,9 @@ folded as O165 rules and O165a records.
 ### Step 6: the final test
 
 - **Files:** the frozen instrument for the final pipeline and its provenance header; the hosted lane on stage 1b's
-  hosted path (O109, O110), a schema break counted as a call; the sizing script (80% power on the local lane at a
-  true precision of 0.90, from the last R&D step's C1-candidate rate); rule 1 per lane (O106).
+  hosted path (O109, O110), a schema break counted as a call, T2's and T3's loops reading A0 and ending on a
+  decline; the sizing script (80% power on the local lane at a true precision of 0.90, from the last R&D step's
+  C1-candidate rate); rule 1 per lane (O106).
 - **Exit test:** before the set is unsealed: the instrument frozen, the set's hash in it, the sizing recorded and
   the hosted model and spend cap set by the owner (§10). T4, if its trigger fires, has its own document first.
 

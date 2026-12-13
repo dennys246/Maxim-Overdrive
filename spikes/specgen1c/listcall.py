@@ -5,9 +5,9 @@
   one) or the last retry. Seeds are the schedule's list seeds (``seeds.call_seed``).
 - **What is fed back** is the one fault's sentence (``feedback.list_message``), its names taken from the list as the
   model wrote it (``parts.judge_list``), so a message names a part only as the model did.
-- **A ``parts_budget`` refusal** prints a warning naming the sample's seed as it happens (O164: loud) and is fed
-  back like any fault; each list call's record carries its faults, so a sample's refusals are counted from its calls
-  (``budget_refusals``) and a step's by the runner (plan step 5).
+- **A ``parts_budget`` refusal** prints a warning naming the sample (its prompt's start and seed) as it happens
+  (O164: loud) and is fed back like any fault; each list call's record carries its faults, so a sample's refusals
+  are counted from its calls (``budget_refusals``) and a step's by the runner (plan step 5).
 - **Each call** is kept whole (``calls.Call``) and recorded with its role, attempt and the loop's verdict (``passes``,
   ``faults``, ``fed_back``), extras the scorer re-derives (``records``).
 
@@ -53,14 +53,15 @@ def ends(verdict: PartsList | Fault, attempt: int) -> bool:
     return (verdict.code, verdict.cause) == ("parts_read", "truncated") or attempt == RETRIES
 
 
-def budget_warning(f: Fault, seed: int) -> str:
+def budget_warning(f: Fault, *, prompt: str, seed: int) -> str:
+    """The sample is its prompt and seed: every prompt runs at seeds 0 to 2 (brief §7), so the seed alone isn't one."""
     at = dict(f.at)
     asks = f"the list asks for {at['count']}, the limit is {at['limit']}"
-    return f"warning: parts_budget ({f.cause}) at seed {seed}: {asks}"
+    return f"warning: parts_budget ({f.cause}) at {prompt[:40]!r}, seed {seed}: {asks}"
 
 
 def budget_refusals(calls: Sequence[Mapping[str, Any]]) -> int:
-    """A sample's ``parts_budget`` refusals, counted from its calls' records (only a list call has one)."""
+    """A sample's ``parts_budget`` refusals, counted from its calls' records."""
     return sum(1 for c in calls for f in c["faults"] if f["code"] == BUDGET)
 
 
@@ -96,7 +97,7 @@ def run_list(
         }
         records.append(record)
         if fault is not None and fault.code == BUDGET:
-            warn(budget_warning(fault, seed))
+            warn(budget_warning(fault, prompt=prompt, seed=seed))
         if ends(verdict, attempt):
             return Listed(tuple(records), None if fault else written)
         assert fault is not None

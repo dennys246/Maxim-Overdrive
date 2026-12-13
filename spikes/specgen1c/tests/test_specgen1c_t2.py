@@ -35,6 +35,7 @@ def hbox(at: Sequence[int], size: Sequence[int], part: int) -> dict[str, Any]:
 
 STOOL = [listed("seat", ["legs"], 1, "seat"), listed("legs", ["floor"], 2, "leg")]
 SEAT, LEG_A, LEG_B = hbox([0, 0, 30], [40, 40, 4], 0), hbox([0, 0, 0], [4, 40, 30], 1), hbox([36, 0, 0], [4, 40, 30], 1)
+TALL = hbox([0, 0, 0], [4, 40, 32], 1)  # one leg, 2 cm into the seat: parts_overlap (step 5) and parts_count
 HIGH = hbox([0, 0, 40], [40, 40, 4], 0)  # the seat 10 cm above the legs: plan_rest (part 0 on part 1)
 
 
@@ -145,13 +146,13 @@ def test_a_budget_refusal_warns_as_it_happens_and_is_counted_from_the_record() -
         model, clock=lambda: 0.0, engine=engine("engine-1"), decoding=request.decoding(ARMS_YAML, thinking=False),
         texts=TEXTS, prompt="a stool", seed=SEED, warn=warned.append,
     )  # fmt: skip
-    assert warned == ["warning: parts_budget (parts) at seed 7: the list asks for 13, the limit is 12"]
+    assert warned == ["warning: parts_budget (parts) at 'a stool', seed 7: the list asks for 13, the limit is 12"]
     assert listcall.budget_refusals(got.calls) == 1
     assert got.listed is not None
     assert [p.name for p in got.listed.parts] == ["seat", "legs"]
 
 
-def test_the_budget_count_counts_only_list_calls_budget_refusals() -> None:
+def test_the_budget_count_counts_only_parts_budget_refusals() -> None:
     """A ``parts_ref`` list fault and a geometry fault beside one budget refusal: the count is 1 (review S4)."""
     many = parts_text(*[listed(f"p{i}", ["floor"]) for i in range(13)])
     model = Model(
@@ -169,7 +170,10 @@ def test_a_sample_s_budget_refusal_is_printed_on_stderr(capsys: pytest.CaptureFi
     """On the shipped path (``t2.run_sample`` passes no ``warn``), the warning reaches stderr (O164: loud)."""
     many = parts_text(*[listed(f"p{i}", ["floor"]) for i in range(13)])
     sample = run(Model(answer(many), answer(parts_text(*STOOL)), answer(r1p(SEAT, LEG_A, LEG_B))))
-    assert "warning: parts_budget (parts) at seed 7: the list asks for 13, the limit is 12" in capsys.readouterr().err
+    assert (
+        "warning: parts_budget (parts) at 'a small stool', seed 7: the list asks for 13, the limit is 12"
+        in capsys.readouterr().err
+    )
     assert listcall.budget_refusals(sample.calls) == 1
     held_as_a_record(sample)
 
@@ -228,6 +232,25 @@ def test_a_stage_1b_fault_is_fed_back_in_stage_1c_s_sentences_and_the_conversati
     held_as_a_record(sample)
 
 
+def test_stage_1b_s_faults_come_before_the_count_in_one_turn() -> None:
+    """The plan's order: stage 1b's faults, then each ``parts_count`` (delta 1, D1)."""
+    model = Model(answer(parts_text(*STOOL)), answer(r1p(SEAT, TALL)), answer(r1p(SEAT, LEG_A, LEG_B)))
+    sample = run(model)
+    both = sample.calls[1]
+    assert [f["code"] for f in both["faults"]] == ["parts_overlap", "parts_count"]
+    assert both["fed_back"].index("parts_overlap:") < both["fed_back"].index("parts_count:")
+    held_as_a_record(sample)
+
+
+def test_a_fenced_geometry_reply_is_read_under_the_grammar_and_refused() -> None:
+    """Every reply is read as A3, the whole reply, never A0's first object after fences (delta 1, D2)."""
+    fenced = "Here:\n```json\n" + r1p(SEAT, LEG_A, LEG_B) + "\n```"
+    sample = run(Model(answer(parts_text(*STOOL)), answer(fenced), answer(r1p(SEAT, LEG_A, LEG_B))))
+    assert sample.calls[1]["klass"] == "parse_failure"
+    assert sample.scored == 2
+    held_as_a_record(sample)
+
+
 def overflow() -> tuple[int, bytes]:
     """llama-server's answer to a request past its context."""
     return 400, json.dumps({"error": {"type": generate.OVERFLOW_TYPE, "message": "x"}}).encode()
@@ -269,6 +292,16 @@ def test_an_arm_not_in_b3_s_form_is_refused_before_any_call(name: str) -> None:
     with pytest.raises(ValueError, match=f"not {name}"):
         t2.run_sample(t2.Setting(**{**t.__dict__, "arm": ARMS[name]}), prompt="a stool", seed=SEED)
     assert model.bodies == []
+
+
+def test_an_arm_is_judged_by_its_flags_not_its_name() -> None:
+    """B3's flags under another name run a passing sample (D3)."""
+    model = Model(answer(parts_text(*STOOL)), answer(r1p(SEAT, LEG_A, LEG_B)))
+    t = setting(model)
+    sample = t2.run_sample(
+        t2.Setting(**{**t.__dict__, "arm": dataclasses.replace(B3, name="X")}), prompt="a", seed=SEED
+    )
+    assert sample.scored == 1
 
 
 @pytest.mark.parametrize("change", [{"hosted": True}, {"form": R0}, {"h3": False}], ids=["hosted", "r0", "no_h3"])
