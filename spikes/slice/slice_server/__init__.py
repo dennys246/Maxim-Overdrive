@@ -17,3 +17,7 @@ LOG_VERSION = "slice-log-2"
 # moving or not (0e0febb). A new key in the header and the client records are additions a reader ignores, not a new
 # layout, so LOG_VERSION stays.
 RULES_VERSION = "slice-rules-2"
+# The grids a session runs on: 0.2 m only. The shipped bodies move up to 0.075 m a substep, over half a 0.1 m cell, so a
+# 0.1 m world is refused when it is built (body.check_no_tunnelling); slice 2's build review (delta 4) found fold 2 had
+# offered it as a choice anyway.
+SPACINGS_M = (0.2,)

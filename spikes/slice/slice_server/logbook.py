@@ -1,16 +1,17 @@
 """A session log's records, read strictly: the one reader the redactor and the replay share.
 
-Slice 2's build review (delta 2, trust SF1 and SF3) found two readers of one format at two strictnesses: the
-redactor refused what replay then crashed on (a tick of ``1e400``, a stats value that is text), and neither looked at
-a key or a meta value. ``read`` is now both readers' first step. A record is accepted only in a shape the server
-writes (``server._log_line``, ``metrics.log_meta``), with every key from its closed set and every value the type or
-closed word it must be: each intent as the slice's own parser reads it, a line's state and source from their
-vocabularies, numbers finite, ticks whole and within a day of play, a digest as hex, the meta record on the first
-line only, at this slice's log version, with ``data`` this slice's data reader takes (``config.parse``; delta 3, trust
-SF2). Records come in the server's order: ticks never run backwards, one intents record a tick, nothing after the
-end (delta 3, trust NIT3). A line that isn't UTF-8 JSON, a repeated key, a ``NaN`` or an integer past the digit limit
-is refused too. The ``data`` is the data files the session ran on, authored text and not a player's: its keys and
-values are the data reader's to hold, and its strings are copied as they are.
+Slice 2's build review (delta 2, trust SF1 and SF3) found two readers of one format at two strictnesses: the redactor
+refused what replay then crashed on (a tick of ``1e400``, a stats value that is text), and neither looked at a key or a
+meta value. ``read`` is now both readers' first step. A record is accepted only in a shape the server writes
+(``server._log_line``, ``metrics.log_meta``), with every key from its closed set and every value the type or closed word
+it must be: each intent as the slice's own parser reads it, a line's state and source from their vocabularies, numbers
+finite, ticks whole and within two hours of play, a digest as hex, the meta record on the first line only, at this
+slice's log version and grid, with ``data`` this slice's data reader takes (``config.parse``, with its bounds; delta 3
+and 4, trust SF2) and a world built from it (the world's own checks). Records come in the server's order: ticks never
+run backwards, one intents record a tick, nothing after the end (delta 3, trust NIT3). A line that isn't UTF-8 JSON, a
+repeated key, a ``NaN`` or an integer past the digit limit is refused too. The ``data`` is the data files the session
+ran on, authored text and not a player's: its keys and values are the data reader's to hold, and its strings are copied
+as they are.
 """
 
 from __future__ import annotations
@@ -22,9 +23,10 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from simcore.core.checks import shown
-from slice_server import LOG_VERSION, config
+from slice_server import LOG_VERSION, SPACINGS_M, config
 from slice_server.config import NPC_STATES
 from slice_server.intents import parse
+from slice_server.sim import Sim
 from slice_server.wire import WireRefused
 
 
@@ -45,9 +47,9 @@ META = {"dx_m", "tick_s"}  # and "log" and "engine" from slice-log-1, "rules" fr
 OPTIONAL_META = {"log", "engine", "rules", "data"}  # optional, so metrics can refuse an older log by its version
 ENGINE = {"tick_us", "physics_every"}
 VERSION = re.compile(r"[a-z0-9-]{1,40}")  # a log's or rules' version: "slice2-log-4"
-# A day of play at the slice's 10 Hz; the longest playtest so far reached tick 20310. A server left running past it
-# writes a log this refuses (the build review's WY2): the playtests run under an hour.
-MAX_TICK = 24 * 3600 * 10
+# Two hours of play at the slice's 10 Hz (owner, 2026-12-14; O135): a replay of it runs about 3.4 minutes, where a day's
+# ran about 41 (delta 4, trust SF3). The longest playtest so far reached tick 20310. The server stops there.
+MAX_TICK = 2 * 3600 * 10
 
 
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -129,9 +131,14 @@ def _check_meta(meta: object, where: str) -> None:
             " the engine it was recorded on)"
         )
     try:
-        config.parse(meta.get("data"))
+        cfg = config.parse(meta.get("data"))
     except (ValueError, KeyError, TypeError) as exc:
         raise LogRefused(f"{where}: data this slice can't run on ({shown(str(exc))})") from exc
+    _require(meta["dx_m"] in SPACINGS_M, "a grid", where)
+    try:  # the world's own checks: the stall in open air, the action limits, no tunnelling (delta 4, trust SF2)
+        Sim(cfg, dx_m=meta["dx_m"])
+    except ValueError as exc:
+        raise LogRefused(f"{where}: a world this slice won't build ({shown(str(exc))})") from exc
 
 
 def _is_end(end: object) -> bool:
@@ -224,7 +231,11 @@ class _Order:
         if "intents" in record:
             _require(tick is not None and tick > self.intents_tick, "a second intents record for one tick", where)
             self.intents_tick = self.tick
-        self.ended = "end" in record or "crashed" in record
+        if "end" in record:
+            # the server logs a tick's intents, then steps it: a clean end comes a tick after them (delta 4, trust
+            # NIT2); a crash mid-step is logged at the intents' own tick, for replay to reach it
+            _require(tick is not None and tick > self.intents_tick, "an end at its last intents' tick", where)
+        self.ended = self.ended or "end" in record or "crashed" in record  # for good (delta 4, trust SF1, DZ1, WZ1)
 
 
 def _tick_of(record: dict[str, object]) -> int | None:

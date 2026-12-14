@@ -25,6 +25,7 @@ from typing import IO
 from maxim_overdrive import data
 from slice_server import WIRE_VERSION
 from slice_server.intents import Intent, Say, parse
+from slice_server.logbook import MAX_TICK
 from slice_server.sim import Sim
 from slice_server.view import client_state
 from slice_server.voice import Line, Voice, facts
@@ -112,9 +113,11 @@ class Server:
         """Serve until ``stop``, or for ``ticks`` ticks. The stop is checked only between ticks, so a tick always
         runs whole: the state the final digest records is one replay can reach. With ``start_after_auth`` the first
         tick waits for a client's hello, so a session's world starts when its player joins (B47: a test then knows
-        every tick runs with its client in)."""
+        every tick runs with its client in). A session ends at ``logbook.MAX_TICK``, two hours of play, at most."""
         deadline = self._clock()
-        while not self._stop.is_set() and (ticks is None or self.sim.tick < ticks):
+        # never past the log reader's bound, so the server never writes a log its own replay refuses (delta 4, WY2)
+        last = MAX_TICK if ticks is None else min(ticks, MAX_TICK)
+        while not self._stop.is_set() and self.sim.tick < last:
             waiting = start_after_auth and self.sim.tick == 0 and not (self._client is not None and self._client.authed)
             timeout = self._wall_tick_s if waiting else max(0.0, deadline - self._clock())
             for key, events in self._sel.select(timeout):

@@ -26,6 +26,20 @@ def _data(**body: object) -> dict[str, object]:
     return {**data, "body": {**data["body"], "body": {**data["body"]["body"], **body}}}  # type: ignore[dict-item]
 
 
+def _fire(**fire: object) -> dict[str, object]:
+    """The data files, with ``fire`` changed in the fuel file's fire section."""
+    data = config.raw()
+    fuel = data["fuel"]
+    return {**data, "fuel": {**fuel, "fire": {**fuel["fire"], **fire}}}  # type: ignore[dict-item]
+
+
+def _materials(**extra: object) -> dict[str, object]:
+    """The data files, with ``extra`` fuel materials."""
+    data = config.raw()
+    fuel = data["fuel"]
+    return {**data, "fuel": {**fuel, "materials": {**fuel["materials"], **extra}}}  # type: ignore[dict-item]
+
+
 FIXTURE = Path(__file__).parent / "fixtures" / "session_slice-log-2.jsonl"
 SAID = "the box behind you is on fire, Ama"
 LINE = {
@@ -196,11 +210,32 @@ def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> 
         ),  # a precondition: the stats record is one the reader takes
         (_meta(data={**config.raw(), "SECRET": {}}), "data this slice can't run on"),
         (_meta(data=_data(substeps=1e15)), "data this slice can't run on"),
+        # Delta 4 (trust SF2): data the parser takes and the world refuses, by name, never a crash in replay.
+        (_meta(data=_data(radius_m=0.9)), "a world this slice won't build"),  # the vendor's stall in a solid
+        (_meta(data=_materials(zzz_extra=config.raw()["fuel"]["materials"]["wood"])), "a world this slice won't"),
+        (_meta(data=_fire(radiant_fraction=3)), "fire.radiant_frac"),  # a fire of negative power at its first kindle
         ('{"client": null, "tick": 0}', "a client record"),
         # Delta 3 (trust NIT3): the server's order, which replay relies on.
         ('{"tick": 5, "intents": []}\n{"tick": 4, "intents": []}', "a tick before the one above it"),
         ('{"tick": 5, "intents": []}\n{"tick": 5, "intents": []}', "a second intents record for one tick"),
         ('{"end": {"tick": 5, "digest": "' + "0" * 64 + '"}}\n{"tick": 5, "intents": []}', "after the session's end"),
+        # Delta 4 (trust SF1, executor DZ1, wire WZ1): the end holds past the client's leaving; and its tick (NIT2).
+        (
+            '{"end": {"tick": 5, "digest": "' + "0" * 64 + '"}}\n{"client": "left", "why": "x", "tick": 5}\n'
+            '{"tick": 6, "intents": []}',
+            "after the session's end",
+        ),
+        ('{"crashed": {"tick": 5}}\n{"client": "left", "why": "x", "tick": 5}\n{"crashed": {"tick": 6}}', "after"),
+        ('{"tick": 5, "intents": []}\n{"end": {"tick": 5, "digest": "' + "0" * 64 + '"}}', "an end at its last"),
+        # Delta 4 (trust SF4): the checks its mechanical plants found could go with every test green.
+        ('{"stats": ' + json.dumps(STATS) + ', "tick": 0, "work_j": true}', "a body's work"),
+        ('{"tick": true, "intents": []}', "a tick"),
+        ('{"meta": ["dx_m", "tick_s"]}', "a meta record"),
+        ('{"end": ["tick", "digest"]}', "an end record"),
+        ('{"stats": ' + json.dumps(sorted(STATS)) + ', "tick": 0, "work_j": 0}', "a stats record"),
+        ('{"line": ' + json.dumps(sorted(LINE)) + ', "tick": 0}', "a line"),
+        ('{"end": {"tick": 1, "digest": ' + json.dumps(list("0" * 64)) + "}}", "an end record"),
+        (_meta(log=["slice-log-2"]), "a meta record"),
     ],
 )
 def test_a_record_it_cannot_read_is_refused_and_nothing_is_written(tmp_path: Path, case: tuple[str, str]) -> None:

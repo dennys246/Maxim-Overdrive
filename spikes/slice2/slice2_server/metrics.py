@@ -20,14 +20,12 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-from simcore.core.checks import shown
 from slice2_server import LOG_VERSION, RULES_VERSION, alley, config, logbook
 from slice2_server.intents import Intent, Say, parse
 from slice2_server.logbook import LogRefused
 from slice2_server.sim import ENGINE, Sim
 
 TICK_S = 0.1
-SPACINGS_M = (0.2, 0.1)  # the grids a session runs on: the verification ladder's two coarse ones
 
 
 @dataclass
@@ -168,23 +166,12 @@ def _records(path: Path) -> list[dict[str, object]]:
     return [record for _, record in logbook.read(path)]
 
 
-def _spacing(value: object) -> float:
-    """The log's grid spacing, refused unless it is one the slice runs on (``serve``'s choices); slice 2's build
-    review (delta, trust SF3) found 10**400, nan, 0, a negative or a bool crashed replay past the refusal."""
-    if not isinstance(value, float) or value not in SPACINGS_M:
-        raise ValueError(f"dx_m must be one of {SPACINGS_M}, got {shown(value)}")
-    return value
-
-
 def read_log(path: Path) -> LogParts:
     records = _records(path)
     meta = _check_meta(path, records)
-    try:
-        cfg, dx_m = config.parse(meta.get("data")), _spacing(meta["dx_m"])
-        rules = meta.get("rules")
-        return replace(_parts(cfg, dx_m, records[1:]), rules=None if rules is None else str(rules))
-    except (ValueError, KeyError, TypeError) as exc:  # LogRefused and the wire's refusals are ValueErrors too
-        raise LogRefused(f"{path.name} can't be replayed: {type(exc).__name__}: {exc}") from exc
+    # logbook.read has held every record, the data and the grid to what the server writes and a world builds from
+    cfg, dx_m, rules = config.parse(meta.get("data")), float(meta["dx_m"]), meta.get("rules")  # type: ignore[arg-type]
+    return replace(_parts(cfg, dx_m, records[1:]), rules=None if rules is None else str(rules))
 
 
 def _parts(cfg: config.SliceConfig, dx_m: float, records: list[dict[str, object]]) -> LogParts:

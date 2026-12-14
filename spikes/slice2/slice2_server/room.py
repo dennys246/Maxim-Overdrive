@@ -28,15 +28,16 @@ at the wall's back face. With the inputs held over a tick the node is a linear f
 which the closed-form test checks piece by piece across the fan's switches. The fan cools the room only while the
 intake is cooler than the room: a fire under the intake turns cooling into the threat, which is the dilemma.
 
-**What the fan draws.** Not the point excess at the intake (the centreline there can be several hundred kelvin), but
-a mixed sample: each fire gets the part of the fan's flow its excess there claims, and that part takes the fire's
-heat only in proportion to the plume's mass it is of, ``Q_c · min(1, ṁ_i / ṁ_plume)``, with the plume's mass from
-Heskestad's entrainment (eq. 3.17). Below the mean flame the mass shrinks to the fuel (``ṁ(L) · z / L``, the same
-section) and so, gamey, does the heat released below ``z`` (the guide says nothing of the energy inside the flame):
-the fan takes the plume's mass at the intake, never more than it holds, over the flame tip's flow, so an intake at
-height ``z`` inside the flame takes at most ``Q_c · z / L`` (the build review's DQ1 and DS1). Gamey too: where
-several plumes reach the intake, the fan's flow is split among them by their excesses there, a rule that counts the
-fan's air once (plumes merge, which a later slice's) rather than a merged plume's correlation (DQ2, DN1).
+**What the fan draws.** Not the point excess at the intake (the centreline there can be several hundred kelvin), but a
+mixed sample: each fire gets the part of the fan's flow its excess there claims, and that part takes the fire's heat
+only in proportion to the plume's mass it is of, ``Q_c · min(ṁ_i, ṁ(z)) / ṁ(max(z, L))``, with the plume's mass from
+Heskestad's entrainment (eq. 3.17), and nothing at or below the fuel, where no heat has been released (DD1). Below the
+mean flame the mass shrinks to the fuel (``ṁ(L) · z / L``, the same section) and so, gamey, does the heat released below
+``z`` (the guide says nothing of the energy inside the flame): the fan takes the plume's mass at the intake, never more
+than it holds, over the flame tip's flow, so an intake at height ``z`` inside the flame takes at most ``Q_c · z / L``
+(the build review's DQ1 and DS1). Gamey too: where several plumes reach the intake, the fan's flow is split among them
+by their excesses there, a rule that counts the fan's air once (plumes merge, which is a later slice's work) rather than
+a merged plume's correlation (DQ2, DN1).
 
 **The books.** The fan's air carries that heat into the room, so it leaves the alley: the sim debits each fire's draw
 from what the fire hands the cells. Every joule of a fire's
@@ -127,8 +128,8 @@ def _entrained(fire: Plume, above_base_m: float, ambient_k: float) -> float:
 def draws(fires: Sequence[Plume], at: Intake, *, outdoor_c: float, flow_kg_s: float) -> tuple[float, ...]:
     """The heat the fan's air takes from each fire's plume, in watts (the module's "What the fan draws"): the fan's
     flow split among the fires by their excesses at the intake, each part taking ``ṁ_i c_p ΔT_i`` (the excesses
-    capped together as one plume is), and never more than its share of the plume's mass carries,
-    ``Q_c · min(1, ṁ_i / ṁ_plume)`` (the build review's DP1, DQ1 and DQ2)."""
+    capped together as one plume is), and never more than its share of the plume's mass carries (``_share``; the build
+    review's DP1, DQ1, DQ2, DS1 and DD1)."""
     ambient_k = outdoor_c + 273.15
     excess = [plume_excess_k(f, at, ambient_k=ambient_k) for f in fires]
     total = sum(excess)
@@ -148,12 +149,13 @@ def _share(fire: Plume, at: Intake, flow_kg_s: float, ambient_k: float) -> float
     """The part of the fire's heat a flow of ``flow_kg_s`` carries off: the mass it takes from the plume at the intake
     (never more than the plume holds there), over the plume's mass where all its heat has been released, at the
     intake or, inside the flame, at its tip (the build review's DQ1 and DS1)."""
+    if at.z_m <= fire.base_z_m:
+        return 0.0  # at or below the fuel no heat has been released yet (the build review's DD1)
     tip_z_m = fire.base_z_m + flame_height_m(fire, ambient_k=ambient_k)
     whole = plume_flow_kg_s(fire, max(at.z_m, tip_z_m), ambient_k=ambient_k)
     if whole <= 0.0:
-        return 1.0
-    taken = min(flow_kg_s, plume_flow_kg_s(fire, at.z_m, ambient_k=ambient_k))
-    return min(1.0, taken / whole)
+        return 0.0  # a fire with no plume (no power): no share, never a division by zero (DZ3)
+    return min(flow_kg_s, plume_flow_kg_s(fire, at.z_m, ambient_k=ambient_k)) / whole
 
 
 @dataclass(frozen=True)

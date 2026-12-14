@@ -23,3 +23,7 @@ LOG_VERSION = "slice2-log-4"
 # the rules with it). Each of slice 2's rule changes so far also changed a data file's layout, so each bumped
 # LOG_VERSION too.
 RULES_VERSION = "slice2-rules-4"
+# The grids a session runs on: 0.2 m only. The shipped bodies move up to 0.075 m a substep, over half a 0.1 m cell, so a
+# 0.1 m world is refused when it is built (body.check_no_tunnelling); slice 2's build review (delta 4) found fold 2 had
+# offered it as a choice anyway.
+SPACINGS_M = (0.2,)

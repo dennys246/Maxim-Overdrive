@@ -223,3 +223,22 @@ def test_the_fans_flow_is_counted_once_however_many_fires_share_it() -> None:
     pair = draws([fire, fire], at, outdoor_c=20.0, flow_kg_s=0.5)
     assert sum(pair) == pytest.approx(alone, rel=1e-12)
     assert alone < 0.5 * CP * plume_excess_k(fire, at, ambient_k=AMBIENT_K), "a precondition: the mass cap binds"
+
+
+def test_at_or_below_the_fuel_the_fan_takes_nothing() -> None:
+    """The build review's DD1: no heat has been released at or below the fuel's top, and a fire whose virtual origin
+    sits below it read the far-field correlation there, giving the fan up to the whole of a small fire."""
+    for power, height in ((50e3, 0.0), (50e3, -0.1), (10e3, -0.01), (2e3, -0.01)):
+        fire = _fire(power)
+        assert draws([fire], Intake(0.0, 0.0, height), outdoor_c=20.0, flow_kg_s=0.5) == (0.0,), (power, height)
+    (above,) = draws([_fire(50e3)], Intake(0.0, 0.0, 0.3), outdoor_c=20.0, flow_kg_s=0.5)
+    assert above > 0.0, "a precondition: above the fuel the plume reaches the fan"
+
+
+def test_a_fire_with_no_power_beside_a_burning_one_gives_the_fan_nothing() -> None:
+    """DZ3: its plume holds no mass, so its share is nothing (never a division by zero), and the other fire's draw is
+    as it is alone."""
+    lit, out = _fire(200e3), Plume(0.0, 0.0, 0.0, 0.0, 0.0, 0.6)
+    at = Intake(0.0, 0.0, 3.0)
+    (alone,) = draws([lit], at, outdoor_c=20.0, flow_kg_s=0.5)
+    assert draws([lit, out], at, outdoor_c=20.0, flow_kg_s=0.5) == (alone, 0.0)

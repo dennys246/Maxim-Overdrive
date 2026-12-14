@@ -10,7 +10,8 @@ every committed log.
 
 It fails closed: it redacts only what ``logbook.read`` accepts, the one strict reader it shares with the replay
 (slice 2's build review: trust SHOULD-FIX 1, delta SF1, delta 2 SF1 and SF3), and refuses anything else, writing
-nothing; a target that exists is refused too. The meta record's ``data`` is the data files the session ran on,
+nothing; a target that exists is refused too, and so is a log at another version than the slice's (its data can't
+be checked; delta 4, wire WZ2). The meta record's ``data`` is the data files the session ran on,
 authored text and not a player's, and is copied as it is. Server-made reasons that are free text (a line's
 ``why_canned``, a client's ``why``) are blanked too. Records with no text are copied byte for byte: the meta line is
 written with JSON's default separators and the rest compactly, and a copy keeps whichever each had.
