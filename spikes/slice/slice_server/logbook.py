@@ -26,6 +26,7 @@ from simcore.core.checks import shown
 from slice_server import LOG_VERSION, SPACINGS_M, config
 from slice_server.config import NPC_STATES
 from slice_server.intents import parse
+from slice_server.sim import ENGINE as CADENCE
 from slice_server.sim import Sim
 from slice_server.wire import WireRefused
 
@@ -134,9 +135,14 @@ def _check_meta(meta: object, where: str) -> None:
         cfg = config.parse(meta.get("data"))
     except (ValueError, KeyError, TypeError) as exc:
         raise LogRefused(f"{where}: data this slice can't run on ({shown(str(exc))})") from exc
+    cadence = {"tick_us": CADENCE.tick_us, "physics_every": CADENCE.physics_every}
+    if meta.get("engine") != cadence:
+        raise LogRefused(
+            f"{where} was recorded at engine cadence {shown(str(meta.get('engine')))}, this slice runs {cadence}"
+        )
     _require(meta["dx_m"] in SPACINGS_M, "a grid", where)
-    try:  # the world's own checks: the stall in open air, the action limits, no tunnelling (delta 4, trust SF2)
-        Sim(cfg, dx_m=meta["dx_m"])
+    try:  # the world's own checks: the stall in open air, the action limits, no tunnelling (delta 4, trust SF2),
+        Sim(cfg, dx_m=meta["dx_m"], tick_s=meta["tick_s"])  # and the engine's tick (delta 5, D5-SF1)
     except ValueError as exc:
         raise LogRefused(f"{where}: a world this slice won't build ({shown(str(exc))})") from exc
 
@@ -211,6 +217,8 @@ def read(path: Path) -> list[tuple[str, dict[str, object]]]:
         check(record, where, first=number == 1)
         order.see(record, where)
         records.append((raw, record))
+    if not records:
+        raise LogRefused(f"{path.name} doesn't start with a meta record")
     return records
 
 

@@ -22,7 +22,6 @@ from pathlib import Path
 
 from slice2_server import LOG_VERSION, RULES_VERSION, alley, config, logbook
 from slice2_server.intents import Intent, Say, parse
-from slice2_server.logbook import LogRefused
 from slice2_server.sim import ENGINE, Sim
 
 TICK_S = 0.1
@@ -137,16 +136,6 @@ def log_meta(dx_m: float, *, data: dict[str, object]) -> dict[str, object]:
     }
 
 
-def _check_meta(path: Path, records: list[dict[str, object]]) -> dict[str, object]:
-    meta = records[0].get("meta") if records and isinstance(records[0], dict) else None
-    if not isinstance(meta, dict):
-        raise LogRefused(f"{path.name} doesn't start with a meta record")
-    # Its version is the reader's to refuse (logbook._check_meta), before its data is read.
-    if meta.get("engine") != log_meta(0.0, data={})["meta"]["engine"]:  # type: ignore[index]
-        raise LogRefused(f"{path.name} was recorded at engine cadence {meta.get('engine')}, this slice runs another")
-    return meta
-
-
 @dataclass(frozen=True)
 class LogParts:
     cfg: config.SliceConfig  # the data the session was played on
@@ -168,7 +157,7 @@ def _records(path: Path) -> list[dict[str, object]]:
 
 def read_log(path: Path) -> LogParts:
     records = _records(path)
-    meta = _check_meta(path, records)
+    meta: dict[str, object] = records[0]["meta"]  # type: ignore[assignment]  # logbook.read held it
     # logbook.read has held every record, the data and the grid to what the server writes and a world builds from
     cfg, dx_m, rules = config.parse(meta.get("data")), float(meta["dx_m"]), meta.get("rules")  # type: ignore[arg-type]
     return replace(_parts(cfg, dx_m, records[1:]), rules=None if rules is None else str(rules))

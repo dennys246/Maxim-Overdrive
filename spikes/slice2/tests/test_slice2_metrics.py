@@ -11,8 +11,8 @@ from slice2_server import RULES_VERSION, config
 from slice2_server.__main__ import main, serve
 from slice2_server.body import Command
 from slice2_server.intents import Kindle, Move
+from slice2_server.logbook import LogRefused
 from slice2_server.metrics import (
-    LogRefused,
     Observer,
     line_numbers,
     log_meta,

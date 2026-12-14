@@ -4,10 +4,11 @@ import json
 from pathlib import Path
 
 import pytest
-from slice2_server import config
+from slice2_server import config, logbook
 from slice2_server.__main__ import main
 from slice2_server.intents import parse
-from slice2_server.metrics import LogRefused, log_meta, session_metrics
+from slice2_server.logbook import LogRefused
+from slice2_server.metrics import log_meta, session_metrics
 from slice2_server.redact import redact_log
 from slice2_server.sim import Sim
 
@@ -208,7 +209,7 @@ def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> 
         ('{"line": ' + json.dumps({**LINE, "why_canned": 5}) + ', "tick": 0}', "a line's text"),
         ('{"client": "joined", "why": "SECRET", "tick": 0}', "a client record"),
         ('{"end": {"tick": 1, "digest": "' + "0" * 63 + '"}}', "an end record"),
-        ('{"tick": 864001, "intents": []}', "a tick"),  # a day of play and one tick
+        ('{"tick": 72001, "intents": []}', "a tick"),  # two hours of play and one tick (O135)
         # Delta 3 (trust SF1, SF2; wire WY3): a stats record over no ticks; data the slice can't run on; a null client.
         ('{"stats": ' + json.dumps({**STATS, "ticks": 0}) + ', "tick": 0, "work_j": 0}', "a stats record"),
         ('{"stats": ' + json.dumps({**STATS, "ticks": 1.5}) + ', "tick": 0, "work_j": 0}', "a stats record"),
@@ -249,6 +250,9 @@ def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> 
         ('{"line": ' + json.dumps(sorted(LINE)) + ', "tick": 0}', "a line"),
         ('{"end": {"tick": 1, "digest": ' + json.dumps(list("0" * 64)) + "}}", "an end record"),
         (_meta(log=["slice-log-2"]), "a meta record"),
+        # Delta 5 (architecture D5-SF1): the engine's cadence and tick are the reader's, the tick the world's.
+        (_meta(tick_s=7.0), "a world this slice won't build"),
+        (_meta(engine={"tick_us": 100000, "physics_every": 5}), "engine cadence"),
     ],
 )
 def test_a_record_it_cannot_read_is_refused_and_nothing_is_written(tmp_path: Path, case: tuple[str, str]) -> None:
@@ -322,3 +326,33 @@ def test_the_command_writes_the_copy(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert main(["redact", str(_spoken_log(tmp_path)), str(out)]) == 0
     assert "redacted 2 records" in capsys.readouterr().out
     assert out.exists()
+
+
+def test_the_reader_takes_the_tick_the_server_stops_at_and_none_past_it(tmp_path: Path) -> None:
+    """Delta 5 (trust SF2, executor DA1): O135's two hours of play, and an end the server writes at that tick reads
+    (the tick past it is refused in the cases above)."""
+    assert logbook.MAX_TICK == 2 * 3600 * 10
+    log = tmp_path / "bound.jsonl"
+    log.write_text(f"{META}\n" + json.dumps({"end": {"tick": logbook.MAX_TICK, "digest": "0" * 64}}) + "\n")
+    assert len(logbook.read(log)) == 2
+
+
+def test_an_empty_log_is_refused_by_the_reader(tmp_path: Path) -> None:
+    """Delta 5 (D5-SF1): with metrics' own meta check gone, the reader refuses a log with no meta record."""
+    log = tmp_path / "empty.jsonl"
+    log.write_text("")
+    with pytest.raises(LogRefused, match="doesn't start with a meta record"):
+        logbook.read(log)
+
+
+def test_a_fire_at_the_top_of_its_burnout_bound_runs_through_its_kindle() -> None:
+    """Delta 5 (trust SF1, executor DA2): at a burnout fraction of 1 a fire burnt out on its first tick, before the
+    engine lit it, and the session crashed at the first kindle. The bound's top edge now runs through it."""
+    script = [json.loads(r) for r in FIXTURE.read_text().splitlines() if '"intents"' in r]
+    kindled = [r["tick"] for r in script for i in r["intents"] if i["type"] == "kindle"]
+    assert kindled, "a precondition: the script kindles"
+    assert kindled[0] < 100, "a precondition: within the ticks run"
+    sim = Sim(config.parse(_fire(burnout_fraction=config.BOUNDS["burnout_fraction"][1])), dx_m=0.2)
+    for tick in range(100):
+        sim.step([parse(r) for r in next((r["intents"] for r in script if r["tick"] == tick), [])])
+    assert sim.tick == 100

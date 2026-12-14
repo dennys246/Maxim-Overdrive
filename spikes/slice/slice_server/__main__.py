@@ -16,7 +16,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from slice_server import SPACINGS_M, config, intents
-from slice_server.metrics import LogRefused, log_meta, read_log, report, session_metrics
+from slice_server.logbook import LogRefused
+from slice_server.metrics import log_meta, read_log, report, session_metrics
 from slice_server.redact import redact_log
 from slice_server.server import Server, write_run_file
 from slice_server.sim import Sim, replay

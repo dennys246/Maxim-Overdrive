@@ -89,8 +89,8 @@ def virtual_origin_m(fire: Plume, *, ambient_k: float) -> float:
 
 def plume_excess_k(fire: Plume, at: Intake, *, ambient_k: float) -> float:
     """The plume's temperature excess at a point, in kelvin (eqs. 3.22 and 3.24, capped at ``MAX_EXCESS_K``)."""
-    if fire.convective_w <= 0.0:
-        return 0.0
+    if fire.convective_w <= 0.0 or at.z_m <= fire.base_z_m:
+        return 0.0  # no plume, or below the fuel, where none rises (the build review's delta 5, DV1)
     r = math.hypot(at.x_m - fire.x_m, at.y_m - fire.y_m)
     height = at.z_m - (fire.base_z_m + virtual_origin_m(fire, ambient_k=ambient_k))
     if height <= 0.0:

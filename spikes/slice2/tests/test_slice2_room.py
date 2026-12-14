@@ -242,3 +242,14 @@ def test_a_fire_with_no_power_beside_a_burning_one_gives_the_fan_nothing() -> No
     at = Intake(0.0, 0.0, 3.0)
     (alone,) = draws([lit], at, outdoor_c=20.0, flow_kg_s=0.5)
     assert draws([lit, out], at, outdoor_c=20.0, flow_kg_s=0.5) == (alone, 0.0)
+
+
+def test_a_fire_above_the_intake_takes_none_of_the_fans_flow() -> None:
+    """Delta 5 (physics DV1): below a fire's fuel no plume rises, so a fire overhead reads no excess at the intake and
+    leaves a burning fire below its whole draw. Its virtual origin's cap had held anywhere under its disc."""
+    below, at = _fire(200e3), Intake(0.0, 0.0, 3.0)
+    (alone,) = draws([below], at, outdoor_c=20.0, flow_kg_s=0.5)
+    for base in (3.01, 4.0, 10.0, 50.0):
+        overhead = _fire(20e3, base=base)
+        assert plume_excess_k(overhead, at, ambient_k=AMBIENT_K) == 0.0, base
+        assert draws([below, overhead], at, outdoor_c=20.0, flow_kg_s=0.5) == (alone, 0.0), base

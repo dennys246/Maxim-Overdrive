@@ -75,6 +75,7 @@ class SliceConfig:
 # the shipped value; the world's own checks (the stall in open air, the action limits, no tunnelling) still apply
 # when it is built. tests/test_*config.py holds every field to a range and every shipped value inside its own.
 _FRACTION = (1e-6, 1.0)  # shares, efficiencies and factors
+_BURNOUT = (1e-6, 0.5)  # at 1 a fire burns out on its first tick, before it was lit (delta 5, trust SF1)
 _ALLEY_M = (1e-3, 12.0)  # a length or a place inside the 12 m by 4 m by 4.8 m alley (alley.EXTENT_M)
 BOUNDS: dict[str, tuple[float, float]] = {
     # the body
@@ -97,7 +98,7 @@ BOUNDS: dict[str, tuple[float, float]] = {
     # fuel and fire: a material's energy and burn rate span the solid fuels in the fire data
     "releasable_energy_j_kg": (1e5, 1e8), "ignition_c": (1.0, 1000.0), "burn_rate_kg_s_m2": (1e-6, 1.0),
     "radiant_fraction": _FRACTION, "growth_s": (1.0, 3600.0), "source_radius_m": (0.01, 5.0),
-    "burnout_fraction": _FRACTION, "skin_depth_m": (1e-4, 0.1), "skin_h_w_m2k": (0.1, 1000.0),
+    "burnout_fraction": _BURNOUT, "skin_depth_m": (1e-4, 0.1), "skin_h_w_m2k": (0.1, 1000.0),
     "emissivity": _FRACTION,
     # the vendor
     "stall_x": _ALLEY_M, "stall_y": _ALLEY_M, "safe_x": _ALLEY_M, "safe_y": _ALLEY_M, "effort": _FRACTION,

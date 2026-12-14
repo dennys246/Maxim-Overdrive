@@ -10,8 +10,8 @@ from slice_server import RULES_VERSION, config
 from slice_server.__main__ import main, serve
 from slice_server.body import Command
 from slice_server.intents import Kindle, Move
+from slice_server.logbook import LogRefused
 from slice_server.metrics import (
-    LogRefused,
     Observer,
     line_numbers,
     log_meta,
