@@ -138,19 +138,22 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
     assert main(["metrics", str(log)]) == 1
 
 
-# The committed session log (CLAUDE.md: "Old fixtures stay committed"): a short scripted session that walks to the
-# crate, lights it, strikes it in Overdrive and watches the vendor douse it. A change to the engine that moves the
-# slice's replay turns this red in the gate. If the change is meant, rebuild the log with _build_fixture (from
-# spikes/slice2: ../../.venv/bin/python -c "import sys; sys.path[:0] = ['.', 'tests']; import test_slice2_metrics as t;
-# t._build_fixture(t.FIXTURE)") and say so in the commit; a new log layout bumps LOG_VERSION and keeps the old file.
-FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-3.jsonl"
-# Older layouts, kept: slice 1's last, copied with the spike, slice 2's first (before room.yaml)
-# and second (before the rack's node). The server
-# refuses each by its version.
+# The committed session log (CLAUDE.md: "Old fixtures stay committed"): a short scripted session that walks south of
+# the dumpster to the crate, lights it, strikes it in Overdrive and watches the vendor douse it, then walks back and
+# lights the dumpster, whose plume heats the fan's intake and the room until the rack trips (week 1's exit, plan §4).
+# A change to the engine that moves the slice's replay turns this red in the gate. If the change is meant, rebuild the
+# log with _build_fixture (from spikes/slice2: ../../.venv/bin/python -c "import sys; sys.path[:0] = ['.', 'tests'];
+# import test_slice2_metrics as t; t._build_fixture(t.FIXTURE)") and say so in the commit; a new log layout bumps
+# LOG_VERSION and keeps the old file.
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-4.jsonl"
+FIXTURE_TICKS = 2600  # the rack trips at tick 2482
+# Older layouts, kept: slice 1's last, copied with the spike, slice 2's first (before room.yaml), second (before the
+# rack's node) and third (before the build review's fold). The server refuses each by its version.
 OLD_FIXTURES = {
     "slice-log-2": Path(__file__).parent / "fixtures" / "session_slice-log-2.jsonl",
     "slice2-log-1": Path(__file__).parent / "fixtures" / "session_slice2-log-1.jsonl",
     "slice2-log-2": Path(__file__).parent / "fixtures" / "session_slice2-log-2.jsonl",
+    "slice2-log-3": Path(__file__).parent / "fixtures" / "session_slice2-log-3.jsonl",
 }
 
 
@@ -159,14 +162,26 @@ def _script() -> dict[int, list[dict[str, object]]]:
         return {"type": "move", "dir": [x, y], "effort": effort, "overdrive": overdrive}
 
     return {
-        0: [move(1.0, 0.18, 1.0)],
-        32: [move(0.0, 0.0, 0.0), {"type": "kindle"}],
-        33: [move(0.0, 0.0, 0.0, True), {"type": "strike"}],
-        34: [move(0.0, 0.0, 0.0)],
+        0: [move(1.0, -0.5, 1.0)],
+        14: [move(0.0, 0.0, 0.0)],
+        15: [move(1.0, 0.0, 1.0)],
+        42: [move(0.0, 0.0, 0.0)],
+        43: [move(0.0, 1.0, 1.0)],
+        50: [move(0.0, 0.0, 0.0)],
+        51: [move(0.0, 0.0, 0.0), {"type": "kindle"}],
+        52: [move(0.0, 0.0, 0.0, True), {"type": "strike"}],
+        53: [move(0.0, 0.0, 0.0)],
+        57: [move(-1.0, -1.0, 1.0)],
+        64: [move(0.0, 0.0, 0.0)],
+        65: [move(-1.0, 0.0, 1.0)],
+        85: [move(0.0, 0.0, 0.0)],
+        86: [move(0.0, 1.0, 0.3)],
+        91: [move(0.0, 0.0, 0.0)],
+        92: [move(0.0, 0.0, 0.0), {"type": "kindle"}],
     }
 
 
-def _build_fixture(path: Path, ticks: int = 200) -> None:
+def _build_fixture(path: Path, ticks: int = FIXTURE_TICKS) -> None:
     from slice2_server.intents import parse  # noqa: PLC0415 - only the rebuild needs it
 
     sim, script = Sim(config.load(), dx_m=0.2), _script()
@@ -185,7 +200,10 @@ def test_the_committed_session_log_still_replays() -> None:
     assert m["replay_matches"] is True, "the engine moved the slice's replay; see FIXTURE's comment"
     r = m["replayed"]
     assert isinstance(r, dict)
-    assert (r["kindles_ok"], r["strikes"], r["overdrive_strikes"], r["douses"]) == (1, 1, 1, 1)  # it reaches them
+    assert (r["kindles_ok"], r["strikes"], r["overdrive_strikes"], r["douses"]) == (2, 1, 1, 1)  # it reaches them
+    assert r["rack_trips"] == 1, "it reaches the rack's trip"
+    assert isinstance(r["intake_max_c"], float)
+    assert r["intake_max_c"] > 400.0, "the dumpster's plume reaches the intake"
 
 
 def test_a_replay_runs_on_the_data_the_session_was_played_on(monkeypatch: pytest.MonkeyPatch) -> None:

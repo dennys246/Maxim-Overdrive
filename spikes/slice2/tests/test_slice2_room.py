@@ -1,20 +1,36 @@
 """The room's air and the plume at the fan's intake (plan §3.3, §5): each against its closed form or its correlation.
 
-The plume's reference is Heskestad's correlation as the SFPE Handbook gives it ("Fire plumes"): for normal
-atmospheric conditions, ΔT0 = 25 · (Q_c^(2/5) / (z - z0))^(5/3) with Q_c in kW. It is quoted from memory, as the
-review's C7 was, not re-read from the book: a validation reference, and the verdict says so if it matters.
+The plume's references are Heskestad's correlations as NIST's CFAST Technical Reference Guide (NIST SP 1889v1, §3.3)
+gives them, read there by the build review: the centreline (eq. 3.22) with its 900 K ceiling, and the Gaussian's 1/e
+radius 0.14 · √(T0/T∞) · (z - z0) (eq. 3.24). For normal atmospheric conditions the centreline is the handbook's
+ΔT0 = 25 · (Q_c^(2/5) / (z - z0))^(5/3) with Q_c in kW.
 """
 
 import math
 
 import pytest
-from slice2_server.room import Fire, Intake, RoomParams, intake_c, plume_excess_k, step, virtual_origin_m
+from slice2_server.room import (
+    MAX_EXCESS_K,
+    Intake,
+    Plume,
+    RoomParams,
+    draws,
+    intake_c,
+    plume_excess_k,
+    step,
+    virtual_origin_m,
+)
 
 AMBIENT_K = 293.15
-NO_CAP = 1e9
+CP = 1005.0
 
 
-def _above(fire: Fire, height_m: float, r_m: float = 0.0) -> Intake:
+def _fire(q_c_w: float, x: float = 0.0, y: float = 0.0, base: float = 0.0) -> Plume:
+    """A fire of convective power ``q_c_w`` at a convective share of 0.7, over a 0.6 m disc."""
+    return Plume(q_c_w / 0.7, q_c_w, x, y, base, 0.6)
+
+
+def _above(fire: Plume, height_m: float, r_m: float = 0.0) -> Intake:
     """A point ``height_m`` above the fire's virtual origin, ``r_m`` off its axis."""
     return Intake(fire.x_m + r_m, fire.y_m, fire.base_z_m + virtual_origin_m(fire) + height_m)
 
@@ -22,49 +38,83 @@ def _above(fire: Fire, height_m: float, r_m: float = 0.0) -> Intake:
 @pytest.mark.parametrize("case", [(100.0, 1.0), (350.0, 2.0), (500.0, 3.5)])
 def test_the_centreline_is_the_handbooks_correlation(case: tuple[float, float]) -> None:
     q_c_kw, height = case
-    fire = Fire(q_c_kw * 1000.0, 0.0, 0.0, 0.0, 0.6)
+    fire = _fire(q_c_kw * 1000.0)
     handbook = 25.0 * (q_c_kw**0.4 / height) ** (5.0 / 3.0)
-    got = plume_excess_k(fire, _above(fire, height), ambient_k=AMBIENT_K, max_excess_k=NO_CAP)
-    assert got == pytest.approx(handbook, rel=0.005)  # the handbook rounds the leading factor to 25 (24.92 here)
+    got = plume_excess_k(fire, _above(fire, height), ambient_k=AMBIENT_K)
+    assert got == pytest.approx(min(handbook, 900.0), rel=0.005)  # the handbook's 25 is 24.92 here
 
 
 def test_the_review_s_c7_value() -> None:
-    fire = Fire(350e3, 0.0, 0.0, 0.0, 0.6)  # 500 kW at a convective share of 0.7
-    got = plume_excess_k(fire, _above(fire, 2.0), ambient_k=AMBIENT_K, max_excess_k=NO_CAP)
+    fire = _fire(350e3)  # 500 kW at a convective share of 0.7
+    got = plume_excess_k(fire, _above(fire, 2.0), ambient_k=AMBIENT_K)
     assert got == pytest.approx(390.0, rel=0.005)
 
 
-def test_the_excess_falls_off_sideways_as_a_gaussian_of_its_half_width() -> None:
-    fire, height = Fire(350e3, 1.0, 2.0, 0.4, 0.6), 2.0
-    centre = plume_excess_k(fire, _above(fire, height), ambient_k=AMBIENT_K, max_excess_k=NO_CAP)
-    half_width = 0.12 * math.sqrt((AMBIENT_K + centre) / AMBIENT_K) * height
-    at_b = plume_excess_k(fire, _above(fire, height, half_width), ambient_k=AMBIENT_K, max_excess_k=NO_CAP)
-    assert at_b == pytest.approx(centre / math.e, rel=1e-12)
-    one_metre_off = plume_excess_k(fire, _above(fire, height, 1.0), ambient_k=AMBIENT_K, max_excess_k=NO_CAP)
-    assert one_metre_off < 1e-3 * centre  # the review's C7: the intake's position decides everything
+def test_the_excess_falls_off_sideways_as_cfasts_gaussian() -> None:
+    fire, height = _fire(350e3, 1.0, 2.0, 0.4), 2.0
+    centre = plume_excess_k(fire, _above(fire, height), ambient_k=AMBIENT_K)
+    sigma = 0.14 * math.sqrt((AMBIENT_K + centre) / AMBIENT_K) * height  # eq. 3.24, the source's constant
+    at_sigma = plume_excess_k(fire, _above(fire, height, sigma), ambient_k=AMBIENT_K)
+    assert at_sigma == pytest.approx(centre / math.e, rel=1e-12)
+    one_metre_off = plume_excess_k(fire, _above(fire, height, 1.0), ambient_k=AMBIENT_K)
+    assert one_metre_off < 1e-2 * centre  # the review's C7: the intake's position decides everything
 
 
-def test_inside_the_flames_or_below_the_origin_the_excess_is_the_cap() -> None:
-    fire = Fire(350e3, 0.0, 0.0, 0.0, 0.6)
-    assert plume_excess_k(fire, _above(fire, -0.1), ambient_k=AMBIENT_K, max_excess_k=800.0) == 800.0
-    assert plume_excess_k(fire, _above(fire, 0.05), ambient_k=AMBIENT_K, max_excess_k=800.0) == 800.0
-    assert (
-        plume_excess_k(Fire(0.0, 0.0, 0.0, 0.0, 0.6), Intake(0.0, 0.0, 2.0), ambient_k=AMBIENT_K, max_excess_k=800.0)
-        == 0
-    )
+def test_the_centreline_never_passes_heskestads_900_k() -> None:
+    fire = _fire(350e3)
+    assert plume_excess_k(fire, _above(fire, 0.05), ambient_k=AMBIENT_K) == MAX_EXCESS_K == 900.0
+
+
+def test_below_the_virtual_origin_only_a_point_over_the_fire_reads_the_cap() -> None:
+    fire = _fire(350e3)
+    assert plume_excess_k(fire, _above(fire, -0.1), ambient_k=AMBIENT_K) == MAX_EXCESS_K
+    assert plume_excess_k(fire, _above(fire, -0.1, 0.3), ambient_k=AMBIENT_K) == MAX_EXCESS_K  # its disc's edge
+    assert plume_excess_k(fire, _above(fire, -0.1, 0.31), ambient_k=AMBIENT_K) == 0.0  # the review's PH4: far off
+    assert plume_excess_k(fire, _above(fire, -0.1, 38.0), ambient_k=AMBIENT_K) == 0.0
+    assert plume_excess_k(Plume(0.0, 0.0, 0.0, 0.0, 0.0, 0.6), Intake(0.0, 0.0, 2.0), ambient_k=AMBIENT_K) == 0
+
+
+def test_the_virtual_origin_reads_the_total_power() -> None:
+    # 0.083 Q^(2/5) - 1.02 D with Q the total power in kW, whatever the convective share
+    for share in (0.5, 0.7, 0.9):
+        fire = Plume(500e3, share * 500e3, 0.0, 0.0, 0.0, 0.6)
+        assert virtual_origin_m(fire) == pytest.approx(0.083 * 500.0**0.4 - 1.02 * 0.6, rel=1e-12)
 
 
 def test_the_intake_adds_every_fires_plume_and_caps_the_sum() -> None:
-    a, b = Fire(200e3, 0.0, 0.0, 0.0, 0.6), Fire(150e3, 0.3, 0.0, 0.0, 0.6)
+    a, b = _fire(200e3), _fire(150e3, 0.3)
     at = Intake(0.1, 0.0, 3.0)
-    each = [plume_excess_k(f, at, ambient_k=AMBIENT_K, max_excess_k=NO_CAP) for f in (a, b)]
-    assert intake_c([a, b], at, outdoor_c=20.0, max_excess_k=NO_CAP) == pytest.approx(20.0 + sum(each))
-    assert intake_c([a, b], at, outdoor_c=20.0, max_excess_k=10.0) == 30.0
-    assert intake_c([], at, outdoor_c=20.0, max_excess_k=10.0) == 20.0
+    each = [plume_excess_k(f, at, ambient_k=AMBIENT_K) for f in (a, b)]
+    assert intake_c([a, b], at, outdoor_c=20.0) == pytest.approx(20.0 + sum(each))
+    low = Intake(0.1, 0.0, 0.8)
+    assert intake_c([a, b], low, outdoor_c=20.0) == 920.0
+    assert intake_c([], at, outdoor_c=20.0) == 20.0
 
 
-# The review's C6: 36 m³ of air (C ≈ 4.3e4 J/K), a 5 kW rack, envelope UA ≈ 100 W/K, a 0.5 m³/s fan (ṁ ≈ 0.6 kg/s).
-ROOM = RoomParams(capacity_j_k=4.3e4, envelope_w_k=100.0, fan_flow_kg_s=0.6, start_c=20.0)
+def test_the_fan_draws_each_plumes_excess_and_never_more_than_its_convective_power() -> None:
+    a, b = _fire(200e3), _fire(150e3, 0.3)
+    at = Intake(0.1, 0.0, 3.0)
+    each = [plume_excess_k(f, at, ambient_k=AMBIENT_K) for f in (a, b)]
+    got = draws([a, b], at, outdoor_c=20.0, flow_kg_s=0.5)
+    assert got == pytest.approx([0.5 * CP * e for e in each], rel=1e-12)
+    small = _fire(10e3)  # a small fire under a big fan: the fan can't take more than the fire gives
+    (capped,) = draws([small], _above(small, 0.3), outdoor_c=20.0, flow_kg_s=5.0)
+    assert capped == small.convective_w
+    assert draws([a, b], Intake(30.0, 0.0, 3.0), outdoor_c=20.0, flow_kg_s=0.5) == (0.0, 0.0)
+
+
+def test_two_plumes_past_the_cap_share_it_by_their_excess() -> None:
+    a, b = _fire(200e3), _fire(150e3, 0.1)
+    low = Intake(0.05, 0.0, 0.8)  # both near their caps: their sum is cut to one plume's
+    each = [plume_excess_k(f, low, ambient_k=AMBIENT_K) for f in (a, b)]
+    got = draws([a, b], low, outdoor_c=20.0, flow_kg_s=0.1)
+    assert sum(got) == pytest.approx(0.1 * CP * MAX_EXCESS_K, rel=1e-12)
+    assert got[0] / got[1] == pytest.approx(each[0] / each[1], rel=1e-12)
+
+
+# The review's C6: 36 m³ of air (C ≈ 4.3e4 J/K), a 5 kW rack, a 0.5 m³/s fan (ṁ ≈ 0.6 kg/s), and no envelope: the fan
+# alone ventilates it (plan §3.3; owner, 2026-12-14).
+ROOM = RoomParams(capacity_j_k=4.3e4, fan_flow_kg_s=0.6, start_c=20.0)
 
 
 def _run(air_c: float, seconds: float, dt: float, **inputs: object) -> float:
@@ -73,48 +123,38 @@ def _run(air_c: float, seconds: float, dt: float, **inputs: object) -> float:
     return air_c
 
 
-def test_a_closed_room_approaches_its_steady_state_with_its_time_constant() -> None:
-    # Steady state: 20 + 5,000 / 100 = 70 °C; τ = C / UA = 430 s. After τ the gap is 1/e of the start's.
-    tau = ROOM.capacity_j_k / ROOM.envelope_w_k
-    got = _run(20.0, tau, 0.1, rack_w=5000.0, fan_on=False, intake_c=20.0, outdoor_c=20.0)
-    assert got == pytest.approx(70.0 - 50.0 / math.e, rel=1e-9)
+def test_a_closed_room_only_accumulates_the_racks_heat() -> None:
+    assert step(20.0, ROOM, rack_w=4300.0, fan_on=False, intake_c=500.0, dt=10.0) == 21.0
+    assert _run(20.0, 100.0, 0.1, rack_w=4300.0, fan_on=False, intake_c=20.0) == pytest.approx(30.0, rel=1e-12)
 
 
 def test_the_fan_holds_the_room_near_the_intake_piece_by_piece_across_its_switches() -> None:
-    vent = ROOM.fan_flow_kg_s * 1005.0
-    on_eq = (5000.0 + vent * 20.0 + ROOM.envelope_w_k * 20.0) / (vent + ROOM.envelope_w_k)
-    on_tau = ROOM.capacity_j_k / (vent + ROOM.envelope_w_k)
-    off_tau = ROOM.capacity_j_k / ROOM.envelope_w_k
-    expected = 20.0
-    expected = 70.0 + (expected - 70.0) * math.exp(-120.0 / off_tau)  # 120 s fan off
+    vent = ROOM.fan_flow_kg_s * CP
+    on_eq, on_tau = 20.0 + 5000.0 / vent, ROOM.capacity_j_k / vent
+    expected = 20.0 + 5000.0 * 120.0 / ROOM.capacity_j_k  # 120 s fan off
     expected = on_eq + (expected - on_eq) * math.exp(-60.0 / on_tau)  # 60 s fan on
-    expected = 70.0 + (expected - 70.0) * math.exp(-30.0 / off_tau)  # 30 s fan off
-    air = _run(20.0, 120.0, 0.1, rack_w=5000.0, fan_on=False, intake_c=20.0, outdoor_c=20.0)
-    air = _run(air, 60.0, 0.1, rack_w=5000.0, fan_on=True, intake_c=20.0, outdoor_c=20.0)
-    air = _run(air, 30.0, 0.1, rack_w=5000.0, fan_on=False, intake_c=20.0, outdoor_c=20.0)
+    expected += 5000.0 * 30.0 / ROOM.capacity_j_k  # 30 s fan off
+    air = _run(20.0, 120.0, 0.1, rack_w=5000.0, fan_on=False, intake_c=20.0)
+    air = _run(air, 60.0, 0.1, rack_w=5000.0, fan_on=True, intake_c=20.0)
+    air = _run(air, 30.0, 0.1, rack_w=5000.0, fan_on=False, intake_c=20.0)
     assert air == pytest.approx(expected, rel=1e-9)
-    assert on_eq == pytest.approx(27.0, abs=0.5)  # C6: about 7 K above the intake, τ about 60 s
-    assert on_tau == pytest.approx(60.0, rel=0.1)
+    assert on_eq == pytest.approx(28.3, abs=0.1)  # C6: about 8 K above the intake, τ about 70 s
+    assert on_tau == pytest.approx(71.3, abs=0.1)
 
 
 def test_an_explicit_integration_converges_on_the_exact_step() -> None:
     """The exact step against an independent one: explicit Euler at a fine step, whose error is O(dt)."""
-    inputs = {"rack_w": 5000.0, "fan_on": True, "intake_c": 120.0, "outdoor_c": 20.0}
+    inputs = {"rack_w": 5000.0, "fan_on": True, "intake_c": 120.0}
     exact = _run(25.0, 60.0, 0.1, **inputs)
-    vent = ROOM.fan_flow_kg_s * 1005.0
+    vent = ROOM.fan_flow_kg_s * CP
     euler, dt = 25.0, 1e-3
     for _ in range(round(60.0 / dt)):
-        euler += (5000.0 + vent * (120.0 - euler) + ROOM.envelope_w_k * (20.0 - euler)) / ROOM.capacity_j_k * dt
+        euler += (5000.0 + vent * (120.0 - euler)) / ROOM.capacity_j_k * dt
     assert exact == pytest.approx(euler, abs=1e-3)
 
 
 def test_with_a_fire_under_the_intake_the_fan_heats_the_room() -> None:
-    hot_intake = {"rack_w": 5000.0, "intake_c": 220.0, "outdoor_c": 20.0}
+    hot_intake = {"rack_w": 5000.0, "intake_c": 220.0}
     fan = _run(30.0, 60.0, 0.1, fan_on=True, **hot_intake)
     no_fan = _run(30.0, 60.0, 0.1, fan_on=False, **hot_intake)
     assert fan > no_fan + 50.0  # cooling turned into the threat
-
-
-def test_a_sealed_unventilated_room_only_accumulates_the_racks_heat() -> None:
-    sealed = RoomParams(capacity_j_k=4.3e4, envelope_w_k=0.0, fan_flow_kg_s=0.6, start_c=20.0)
-    assert step(20.0, sealed, rack_w=4300.0, fan_on=False, intake_c=20.0, outdoor_c=20.0, dt=10.0) == 21.0

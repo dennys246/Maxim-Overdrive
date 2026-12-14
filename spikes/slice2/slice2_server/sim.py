@@ -65,8 +65,10 @@ class Sim:
         self.room_c = config.room.room.start_c
         self.rack = rack.start(config.room.rack)
         # The fan is switched on all session until the AI's tree (plan §3.5, week 2) decides when; it is state, so
-        # the digest and the client read it, and the AI will only switch it. It runs only while the rack is up.
+        # the digest and the client read it, and the AI will only switch it. A tripped rack leaves it as it was
+        # (owner, 2026-12-14): the trip takes the AI's hand off the switch, not the fan's power.
         self.fan_on = True
+        self._plumes: tuple[room.Plume, ...] = ()  # the fires' plumes this tick, as the room and the intake read them
         if blocked(
             Cells(self.frame.solid, self.frame.dx_m), self.vendor.x, self.vendor.y, self.vendor.feet_z, config.body
         ):
@@ -104,10 +106,10 @@ class Sim:
         events += self._vendor_step(cells)
         self._heat_body(command)
         decisions, fire_events = self.fire.step(self.tick_s)
+        drawn = self._ventilate(decisions)
         for decision in decisions:
-            self._apply(decision)
+            self._apply(decision, drawn.get(decision.region, 0.0))
         events += fire_events + self._after_fire(fire_events)
-        self._ventilate()
         self._run_engine_tick(events)
         self.tick += 1
         return events
@@ -166,19 +168,14 @@ class Sim:
             dt=self.tick_s,
         )
 
-    def intake_c(self) -> float:
-        """The air the fan's intake draws now: the alley's air plus every burning fire's plume at the intake."""
-        r = self.config.room
-        return room.intake_c(
-            (_plume_fire(f, self.config.fuel.fire.radiant_fraction) for f in self.fire.fuels.values() if f.burning),
-            room.Intake(*alley.INTAKE_M),
-            outdoor_c=r.outdoor_c,
-            max_excess_k=r.intake.max_excess_k,
-        )
+    @property
+    def plumes(self) -> tuple[room.Plume, ...]:
+        """The burning fires' plumes this tick, as the room and the intake read them."""
+        return self._plumes
 
-    def fan_running(self) -> bool:
-        """Switched on, and the rack that drives it is up: a tripped rack is the AI unable to act."""
-        return self.fan_on and not self.rack.tripped
+    def intake_c(self) -> float:
+        """The air at the fan's intake this tick: the alley's air plus every burning fire's plume there."""
+        return room.intake_c(self.plumes, room.Intake(*alley.INTAKE_M), outdoor_c=self.config.room.outdoor_c)
 
     def _sight(self, source: str, a: Point, b: Point, target: str | None) -> bool:
         """Radiation's line of sight through the cells as they are now (``los.py``)."""
@@ -186,22 +183,25 @@ class Sim:
         own = frozenset(f.regions[name].id for name in (source, target) if name is not None)
         return los.clear(f.material, f.fields["region_id"], f.dx_m, a, b, passing=self._passing, own=own)
 
-    def _ventilate(self) -> None:
-        """Step the rack and then the room's air over the tick, the room taking what the rack shed, with the fires
-        as they burn this tick held over it."""
+    def _ventilate(self, decisions: Sequence[Decision]) -> dict[str, float]:
+        """Step the rack and then the room's air over the tick, with the fires as they burn this tick held over it.
+        The room takes what the rack shed and, while the fan runs, the plume heat it draws; returns that heat per fire,
+        which leaves the fire's convective power for the cells (``room.py``, the books)."""
         r = self.config.room
+        burning = [d for d in decisions if not d.out]
+        self._plumes = tuple(
+            _plume(self.fire.fuels[d.region], d.power_w, self.config.fuel.fire.radiant_fraction) for d in burning
+        )
+        at, flow = room.Intake(*alley.INTAKE_M), r.room.fan_flow_kg_s
+        drawn = room.draws(self._plumes, at, outdoor_c=r.outdoor_c, flow_kg_s=flow) if self.fan_on else ()
+        intake_c = r.outdoor_c + sum(drawn) / (flow * room.AIR_CP_J_KG_K)
         shed_w = rack.step(self.rack, r.rack, air_c=self.room_c, dt=self.tick_s)
         self.room_c = room.step(
-            self.room_c,
-            r.room,
-            rack_w=shed_w,
-            fan_on=self.fan_running(),
-            intake_c=self.intake_c(),
-            outdoor_c=r.outdoor_c,
-            dt=self.tick_s,
+            self.room_c, r.room, rack_w=shed_w, fan_on=self.fan_on, intake_c=intake_c, dt=self.tick_s
         )
+        return {d.region: w for d, w in zip(burning, drawn, strict=False)}
 
-    def _apply(self, decision: Decision) -> None:
+    def _apply(self, decision: Decision, drawn_w: float) -> None:
         if decision.out:
             action: Ignite | Extinguish = Extinguish()
         else:
@@ -209,7 +209,8 @@ class Sim:
             # some of it reaching skins and bodies (fire.flux_at), the rest exported unreceived, as the tile spec
             # books flame radiation. Without the debit, radiation would add energy on top of the world's.
             fire = self.config.fuel.fire
-            action = Ignite(decision.power_w * (1.0 - fire.radiant_fraction), fire.source_radius_m)
+            # The fan's draw leaves too, into the room (``_ventilate``); it is never more than the convective share.
+            action = Ignite(decision.power_w * (1.0 - fire.radiant_fraction) - drawn_w, fire.source_radius_m)
         self._submit(FIRE, decision.region, action)  # powers were checked against the limits at start
 
     def _kindle(self) -> dict[str, object]:
@@ -317,13 +318,14 @@ class Sim:
         return h.hexdigest()
 
 
-def _plume_fire(fuel: Fuel, radiant_fraction: float) -> room.Fire:
-    """What the plume needs of a burning object: the convective share of its power, rising from its top face (gamey:
-    a box burns on every face, and its top is where the flames gather), over a disc of its footprint's area."""
+def _plume(fuel: Fuel, power_w: float, radiant_fraction: float) -> room.Plume:
+    """What the plume needs of a burning object: its power this tick and the convective share of it, rising from its
+    top face (gamey: a box burns on every face, and its top is where the flames gather), over a disc of its
+    footprint's area."""
     (x0, y0, _), (x1, y1, z1) = fuel.bounds
     diameter = math.sqrt(4.0 * (x1 - x0) * (y1 - y0) / math.pi)
-    convective = (1.0 - radiant_fraction) * fuel.power_w()
-    return room.Fire(convective, fuel.centroid[0], fuel.centroid[1], z1, diameter)
+    convective = (1.0 - radiant_fraction) * power_w
+    return room.Plume(power_w, convective, fuel.centroid[0], fuel.centroid[1], z1, diameter)
 
 
 def _destroyed_m3(outcome: Outcome) -> float:

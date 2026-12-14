@@ -48,7 +48,7 @@ class Observer:
     overdrive_strikes: int = 0
     room_max_c: float | None = None  # the room's air at its hottest, of the ticks watched
     intake_max_c: float | None = None  # the fan's intake air at its hottest
-    fan_ticks: int = 0  # ticks the fan ran (switched on, rack up)
+    fan_ticks: int = 0  # ticks the fan ran (switched on: a trip leaves it as it was)
     rack_max_c: float | None = None
     rack_trips: int = 0
     _rack_was_tripped: bool = False
@@ -73,7 +73,7 @@ class Observer:
         self.room_max_c = max(sim.room_c, self.room_max_c if self.room_max_c is not None else sim.room_c)
         intake = sim.intake_c()
         self.intake_max_c = max(intake, self.intake_max_c if self.intake_max_c is not None else intake)
-        self.fan_ticks += sim.fan_running()
+        self.fan_ticks += sim.fan_on
         self.rack_max_c = max(sim.rack.core_c, self.rack_max_c if self.rack_max_c is not None else sim.rack.core_c)
         self.rack_trips += sim.rack.tripped and not self._rack_was_tripped
         self._rack_was_tripped = sim.rack.tripped

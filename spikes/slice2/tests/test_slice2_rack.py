@@ -51,3 +51,14 @@ def test_a_bad_rack_section_is_refused_by_name() -> None:
     with pytest.raises(ValueError, match=r"rack: missing \['trip_c'\]"):
         config.parse_room(bad, outdoor_c=20.0)
     assert dataclasses.fields(rack.RackParams)  # the section's keys are the node's parameters, read from the class
+
+
+def test_a_rack_held_hot_by_its_air_stays_down_until_the_air_lets_it_cool() -> None:
+    # Re-armed every tick it stands at its limit, so it never flickers on for a tick each trip_s.
+    r = rack.Rack(P.trip_c + 5.0, tripped_s=P.trip_s)
+    for _ in range(round(3 * P.trip_s / DT)):
+        assert rack.step(r, P, air_c=P.trip_c + 5.0, dt=DT) == pytest.approx(0.0, abs=1e-6)
+        assert r.tripped
+    while r.tripped:
+        rack.step(r, P, air_c=20.0, dt=DT)
+    assert r.core_c < P.trip_c

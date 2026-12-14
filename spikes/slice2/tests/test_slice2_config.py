@@ -24,14 +24,18 @@ def test_the_shipped_files_load() -> None:
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        (lambda r: r.update(version="slice2-1"), "version"),
+        (lambda r: r.update(version="slice2-0"), "version"),  # the leaky room's layout
         (lambda r: r.pop("rack"), "top-level"),
         (lambda r: r["room"].pop("capacity_j_k"), "missing"),
         (lambda r: r["room"].update(typo=1.0), "unknown"),
-        (lambda r: r["room"].update(envelope_w_k=0.0), "finite positive"),
+        (lambda r: r["room"].update(envelope_w_k=50.0), "unknown"),
+        (lambda r: r["room"].update(fan_flow_kg_s=0.0), "finite positive"),
+        (lambda r: r["room"].update(capacity_j_k=10**400), "finite positive"),  # the trust review's overflow
         (lambda r: r["rack"].update(heat_w=float("inf")), "finite positive"),
-        (lambda r: r["intake"].update(max_excess_k="hot"), "finite positive"),
-        (lambda r: r.update(intake=[]), "mapping"),
+        (lambda r: r["rack"].update(trip_c="hot"), "finite positive"),
+        (lambda r: r.update(intake={"max_excess_k": 800.0}), "top-level"),
+        (lambda r: r.update(rack=[]), "mapping"),
+        (lambda r: r["rack"].update(start_c=80.0), "would open tripped"),
     ],
 )
 def test_a_bad_room_file_is_refused_by_name(change, message: str) -> None:

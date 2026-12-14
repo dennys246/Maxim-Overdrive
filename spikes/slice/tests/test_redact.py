@@ -75,7 +75,22 @@ def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> 
         ("not json", "isn't a whole record"),
         ("[1, 2]", "isn't a record"),
         ('{"tick": 0, "intents": [{"type": "say", "text": 3}]}', "isn't a string"),
-        ('{"tick": 0, "line": {"type": "npc_line"}}', "isn't a string"),
+        ('{"tick": 0, "line": {"type": "npc_line"}}', "a line the server doesn't log"),
+        # The build review's hostile shapes (round 1, trust SHOULD-FIX 1): each was copied with its text before.
+        ('{"line": {"type": "npc_line", "text": "SECRET1"}, "line": 5, "tick": 3}', "repeats a key"),
+        ('{"tick": 0, "intents": [{"type": "say", "text": "SECRET2"}], "intents": null}', "repeats a key"),
+        ('{"tick": 0, "line": "SECRET4"}', "a line the server doesn't log"),
+        ('{"tick": 0, "intents": {"type": "say", "text": "SECRET5"}}', "intents that aren't a list"),
+        ('{"tick": 0, "intents": [{"type": "say", "text": "hi", "note": "SECRET6"}]}', "an intent the server"),
+        ('{"tick": 0, "intents": [{"type": "shout", "text": "SECRET6"}]}', "an intent the server"),
+        ('{"tick": 0, "intents": ["SECRET6"]}', "an intent the server"),
+        (
+            '{"tick": 0, "line": {"type": "npc_line", "text": "a", "state": "idle", "source": "llm", "latency_s": 0,'
+            ' "queued_s": 0, "why_canned": null, "note": "SECRET7"}}',
+            "a line the server doesn't log",
+        ),
+        ('{"tick": 0, "said": "SECRET9"}', "a record the server doesn't log"),
+        ("[" * 100_000, "nested too deep"),
     ],
 )
 def test_a_record_it_cannot_read_is_refused_and_nothing_is_written(tmp_path: Path, case: tuple[str, str]) -> None:
@@ -85,6 +100,33 @@ def test_a_record_it_cannot_read_is_refused_and_nothing_is_written(tmp_path: Pat
     with pytest.raises(LogRefused, match=why):
         redact_log(source, out)
     assert not out.exists()
+
+
+def test_a_log_that_isnt_utf8_is_refused(tmp_path: Path) -> None:
+    source, out = tmp_path / "bad.jsonl", tmp_path / "out.jsonl"
+    source.write_bytes(b'{"tick": 0, "intents": []}\n\xff\n')
+    with pytest.raises(LogRefused, match="isn't UTF-8"):
+        redact_log(source, out)
+    assert not out.exists()
+
+
+def test_server_made_reasons_are_blanked_too(tmp_path: Path) -> None:
+    source, out = tmp_path / "log.jsonl", tmp_path / "out.jsonl"
+    line = {"type": "npc_line", "text": "Hi.", "state": "idle", "source": "canned", "latency_s": 0.0,
+            "queued_s": 0.0, "why_canned": "timed out: Ama", "reply": True}  # fmt: skip
+    source.write_text(
+        json.dumps({"line": line, "tick": 1}) + "\n" + json.dumps({"client": "left", "why": "Ama", "tick": 2}) + "\n"
+    )
+    assert redact_log(source, out) == 2
+    assert "Ama" not in out.read_text()
+
+
+def test_it_never_writes_through_a_dangling_link(tmp_path: Path) -> None:
+    source, link = _spoken_log(tmp_path), tmp_path / "link.jsonl"
+    link.symlink_to(tmp_path / "elsewhere.jsonl")
+    with pytest.raises(LogRefused, match="never writes over a file"):
+        redact_log(source, link)
+    assert not (tmp_path / "elsewhere.jsonl").exists()
 
 
 def test_it_never_writes_over_a_file(tmp_path: Path) -> None:

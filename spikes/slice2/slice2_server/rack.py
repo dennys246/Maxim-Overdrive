@@ -9,9 +9,11 @@ fixed, that is a linear first-order system, stepped exactly as the room is:
 The heat it sheds over the tick is what it dissipated less what it kept, ``P dt - C (T(t + dt) - T(t))``, so the
 energy the room receives is exactly the energy the rack lost: no joule is made or lost between the two nodes.
 
-At ``trip_c`` the rack shuts down for ``trip_s``: a tripped rack is the AI unable to act (its fan stops with it), and
-it dissipates nothing while it is down (gamey: a thermal shutdown, then a restart). The AI's pushes heating it are
-week 2's (plan §3.5).
+At ``trip_c`` the rack shuts down for ``trip_s``: a tripped rack is the AI unable to act, and it dissipates nothing
+while it is down (gamey: a thermal shutdown, then a restart). The fan keeps whatever state it had (owner, 2026-12-14):
+the trip takes away the AI's hand on it, not the fan, so a running fan can still cool the room once the fire dies, and
+a rack held at or over ``trip_c`` by hot air re-arms its trip every tick until the air lets it cool. The AI's pushes
+heating it are week 2's (plan §3.5).
 """
 
 from __future__ import annotations

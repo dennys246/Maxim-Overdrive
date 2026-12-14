@@ -27,12 +27,16 @@ PALLET_MIN_M, PALLET_MAX_M = (7.0, 2.6, FLOOR_TOP_M), (7.6, 3.2, 1.0)
 PUDDLE_XY = (3.0, 0.4, 4.4, 1.6)
 # The data center's wall: the north wall's span in front of the room, which runs 4 m along it and 3 m deep behind it.
 DATA_CENTER_X = (2.0, 6.0)
-# The dumpster's burnable contents, on whole cells against the wall: 0.8 x 0.6 x 0.6 m. Resting on the floor it
-# exposes 2.16 m^2, so it peaks near 430 kW at the fuel file's burn rate, under the action limits' 500 kW (C3).
-DUMPSTER_MIN_M, DUMPSTER_MAX_M = (2.6, 3.0, FLOOR_TOP_M), (3.4, 3.6, 1.0)
-# The fan's intake, on the wall's alley face above the dumpster: 1.6 m over the contents' top, 0.3 m in front of
-# their centre line. What the fan draws is the plume's air at this point (``room.intake_c``).
-INTAKE_M = (3.0, 3.6, 2.6)
+# The dumpster's burnable contents, on whole cells 1 m out from the wall, so its fire rises as a free plume (owner,
+# 2026-12-14; against the wall it would rise as its mirror image's, room.py): 0.8 x 0.6 x 0.6 m. Resting on the floor
+# it exposes 2.16 m^2, so it peaks near 430 kW at the fuel file's burn rate, under the action limits' 500 kW (C3).
+DUMPSTER_MIN_M, DUMPSTER_MAX_M = (2.6, 2.0, FLOOR_TOP_M), (3.4, 2.6, 1.0)
+# The fan's intake, at the end of a duct from the wall that hangs over the dumpster (owner, 2026-12-14): 1.6 m over the
+# contents' top, over their centre. A free plume is narrow (its 1/e radius here is about 0.35 m), so an intake on the
+# wall 1 m away would draw only clean air. The duct is not in the grid: thinner than two cells, it would be a thin
+# feature (CLAUDE.md), and nothing in this slice reads it. What the fan draws is the plume's air at this point
+# (``room.intake_c``).
+INTAKE_M = (3.0, 2.3, 2.6)
 
 
 def scene() -> Scene:

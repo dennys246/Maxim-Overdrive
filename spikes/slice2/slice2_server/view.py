@@ -59,7 +59,6 @@ def client_state(sim: Sim) -> dict[str, object]:
             "air_c": sim.room_c,
             "intake_c": sim.intake_c(),
             "fan_on": sim.fan_on,
-            "fan_running": sim.fan_running(),
             "rack_c": sim.rack.core_c,
             "rack_trip_c": sim.config.room.rack.trip_c,
             "rack_tripped": sim.rack.tripped,

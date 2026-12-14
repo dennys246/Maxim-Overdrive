@@ -49,10 +49,10 @@ Slice 1's alley, 0.2 m grid, with:
 - **A glass window** in the wall, so the player sees the room and the AI's acts, and a **cut-away camera** that
   lifts the wall's near face (S2-8).
 - **The data center:** one room behind the wall, about 3 × 4 m, closed while the door is cut, with a rack (the AI's
-  motherboard), a fan whose intake is on the alley face of the wall, a sprinkler tank (§3.3) and a camera with a
-  speaker on the alley face.
-- **A dumpster** beside the wall, under the intake's line: the fire's fuel, sized within the 500 kW cap
-  (`actions.yaml`; the review's C3 gives at most 2.52 m² of exposed area).
+  motherboard), a fan whose intake hangs at the end of a duct from the wall over the dumpster (O134), a sprinkler
+  tank (§3.3) and a camera with a speaker on the alley face. The room is one air node, not cells (§3.3).
+- **A dumpster** a metre off the wall, under the intake, so its fire rises as a free plume (O134): the fire's fuel,
+  sized within the 500 kW cap (`actions.yaml`; the review's C3 gives at most 2.52 m² of exposed area).
 - **The vendor's stall** as a fuel object, placed so a full dumpster fire reaches it with a stated margin (C5's
   critical distance, about 1.16 m at 500 kW). The puddle stays where it is.
 
@@ -65,12 +65,13 @@ the wall is not. No new fire law.
 
 Each is a lumped node or an existing field, gamey and commented, as slice 1's heat debt was:
 - **The room's air:** one thermal node, ventilated by the fan alone while the door is cut. The fan draws its intake
-  air at the temperature a plume closed form (Heskestad's centreline, the review's C7) gives at the intake point in
-  metres from each fire's convective power. It cools the room only while the intake is cooler than the room: a fire
-  under the intake turns cooling into the threat. Conduction through the wall stays the heat field's (C1 shows it
-  never reaches the room within a session).
+  air at the temperature a plume closed form (Heskestad's correlations as CFAST's technical reference states them)
+  gives at the intake point in metres from each fire's convective power, and that heat leaves the fire's share for the
+  cells (O134). It cools the room only while the intake is cooler than the room: a fire under the intake turns
+  cooling into the threat. Nothing else ventilates the room; the heat field ends at the wall's back face (C1 shows
+  conduction never reaches the room within a session).
 - **The rack:** slice 1's heat-debt node with its own constants, heated by the AI's pushes (§3.5) and the room's air,
-  tripping at its own limit. A tripped rack is the AI unable to act.
+  tripping at its own limit. A tripped rack is the AI unable to act; the fan keeps its state (O134).
 - **Radiation's line of sight:** one ray per source and target through the solid cells, each cell's material saying
   whether it passes; glass does not, for now. Open-air values are unchanged.
 - **Water with a cost (proposed):** one tank, two heads. The alley head douses the dumpster or the stall, as the
@@ -121,15 +122,15 @@ if its replay MATCHES.
 ## 5. Tests the lane keeps
 
 Slice 1's (`vertical_slice.md` §5), plus: the room's node against its closed form (an exponential approach with
-ṁc_p, piece by piece across the fan's switches); the plume against Heskestad's published correlation (validation,
-cited); a target behind the wall or the glass gets no radiation, and open-air values are unchanged; the stall
+ṁc_p, piece by piece across the fan's switches); the plume against Heskestad's correlations as CFAST's technical
+reference states them (validation, cited); a target behind the wall or the glass gets no radiation, and open-air values are unchanged; the stall
 lights within its distance band at a margin; the sprinkler's state changes; the AI's acts change the world only
 through the applier; a line never becomes an act; a session log replays bit-identically.
 
 ## 6. Reuse
 
 Slice 1 lives in `spikes/slice/` and is deleted at step 10's close. Slice 2 either extends it or copies it to
-`spikes/slice2/`. **Copy** (owner, 2026-12-13), under its own names, so slice 1's verdict replays stay reproducible
+`spikes/slice2/`. **Copy** (O133), under its own names, so slice 1's verdict replays stay reproducible
 and its replay golden in `main`'s gate stays untouched (`next_steps/slice2.md` lists the wiring).
 
 ## 7. Cut list
@@ -171,6 +172,11 @@ Phase 3's OD-C15 and OD-C16 (`docs/roadmap.md`), under Maxim's process; slice 2'
 ## 10. Open for the owner
 
 1. The time-box (S2-6).
-2. Copy or extend (§6): copy, ruled 2026-12-13.
+2. Copy or extend (§6): copy (O133).
 3. The proposed choices: the two-headed tank (§3.3), `use` cut with the door (§3.4), the cut list's order (§7).
 4. Who the fresh players are, before session 2.
+5. The window (S2-8) looks into a room that is one air node, not cells (§3.3), so there is nothing behind the glass
+   to draw: a client panel behind the glass drawn from the room's state, or the room's air put in cells (the build
+   review's A3).
+6. Where slice 1's redacted logs (`spikes/slice/playtest_logs/`, O139's evidence) go before step 10 deletes the
+   spike folders (the build review's A5).

@@ -18,4 +18,4 @@ SPIKE = Path(__file__).resolve().parents[1]
 def test_the_server_and_helpers_imported_are_slice_2s() -> None:
     for module in (slice2_server, server, sim, slice2_pacing):
         assert Path(module.__file__).resolve().is_relative_to(SPIKE), module.__name__
-    assert LOG_VERSION == "slice2-log-3"
+    assert LOG_VERSION == "slice2-log-4"

@@ -11,13 +11,16 @@ from slice2_server import config, los
 from slice2_server.fire import point_flux
 from slice2_server.sim import Sim
 
-AIR, WOOD, GLASS = 0, 4, 3
+from maxim_overdrive import data
+
+TABLE = data.materials()
+AIR, WOOD, GLASS = (TABLE.by_name[name].id for name in ("air", "wood", "glass"))
 DX, SHAPE = 0.2, (10, 10, 10)
 coordinate = st.floats(min_value=0.01, max_value=1.99, allow_nan=False)
 point = st.tuples(coordinate, coordinate, coordinate)
 
 
-@settings(max_examples=300, deadline=None)
+@settings(max_examples=300, deadline=None, derandomize=True)
 @given(point, point)
 @example((1.0, 1.0, 1.0), (1.0, 1.0, 1.6))  # found by this test: the last crossing rounded past 1 and stopped short
 def test_the_walk_steps_face_to_face_from_the_start_cell_to_the_end_cell(a, b) -> None:
@@ -28,7 +31,7 @@ def test_the_walk_steps_face_to_face_from_the_start_cell_to_the_end_cell(a, b) -
         assert sum(abs(i - j) for i, j in zip(here, there, strict=True)) == 1, "face neighbours only"
 
 
-@settings(max_examples=300, deadline=None)
+@settings(max_examples=300, deadline=None, derandomize=True)
 @given(point, point)
 def test_the_walk_visits_every_cell_the_segment_passes_through(a, b) -> None:
     # Dense samples along the segment, away from cell boundaries (where either side is right), all land in the walk.
@@ -49,7 +52,7 @@ def _grid(wall_material: int) -> tuple[np.ndarray, np.ndarray]:
 @pytest.mark.parametrize(("wall", "sees"), [(AIR, True), (WOOD, False), (GLASS, False)])
 def test_a_wall_stops_the_ray_unless_it_passes_and_glass_does_not_for_now(wall: int, sees: bool) -> None:
     material, region = _grid(wall)
-    passing = frozenset({AIR})
+    passing = frozenset(TABLE.by_name[name].id for name in los.PASSING)  # the set the sim builds
     assert sees == los.clear(material, region, DX, (0.5, 0.1, 0.1), (1.9, 0.5, 0.5), passing=passing, own=frozenset())
 
 
@@ -65,7 +68,7 @@ def test_in_the_alley_a_target_behind_the_dumpster_gets_nothing_and_one_in_open_
     crate = sim.fire.fuels["crate"]
     crate.burning, crate.burning_s = True, 1e6  # fully grown
     radiated = sim.config.fuel.fire.radiant_fraction * crate.power_w()
-    hidden, open_air = (2.2, 3.3, 0.7), (2.2, 2.6, 0.7)  # west of the dumpster, in line with the crate; and south of it
+    hidden, open_air = (2.2, 2.3, 0.7), (2.2, 3.3, 0.7)  # west of the dumpster, in line with the crate; and north of it
     assert sim.fire.flux_at(hidden) == 0.0
     assert sim.fire.flux_at(open_air) == point_flux(radiated, crate.centroid, open_air)
     assert sim.fire.flux_at(open_air) > 0.0

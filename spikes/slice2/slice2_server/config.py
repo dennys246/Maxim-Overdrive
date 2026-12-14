@@ -61,15 +61,9 @@ class FuelConfig:
 
 
 @dataclass(frozen=True)
-class IntakeParams:
-    max_excess_k: float
-
-
-@dataclass(frozen=True)
 class RoomConfig:
     room: RoomParams
     rack: RackParams
-    intake: IntakeParams
     outdoor_c: float  # the alley's air: the fire's ambient, so the plume and the skins agree on it
 
 
@@ -85,9 +79,15 @@ class SliceConfig:
 
 
 def _positive(value: object, where: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{where}: must be a finite positive number, got {value!r}")
-    return float(value)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError(f"{where}: must be a finite positive number, got {shown(value)}")
+    try:
+        number = float(value)
+    except OverflowError as e:  # an integer past a float's range
+        raise ValueError(f"{where}: must be a finite positive number, got {shown(value)}") from e
+    if not math.isfinite(number) or number <= 0:
+        raise ValueError(f"{where}: must be a finite positive number, got {shown(value)}")
+    return number
 
 
 def _mapping(value: object, where: str) -> Mapping[str, object]:
@@ -181,10 +181,12 @@ def parse_npc(raw: object) -> NpcConfig:
 
 
 def parse_room(raw: object, *, outdoor_c: float) -> RoomConfig:
-    top = _top(raw, {"version", "room", "rack", "intake"}, "room")
+    top = _top(raw, {"version", "room", "rack"}, "room")
     room = RoomParams(**_section(top, "room", _fields(RoomParams)))
     rack = RackParams(**_section(top, "rack", _fields(RackParams)))
-    return RoomConfig(room, rack, IntakeParams(**_section(top, "intake", _fields(IntakeParams))), outdoor_c)
+    if rack.start_c >= rack.trip_c:
+        raise ValueError(f"rack.start_c {rack.start_c} must be under rack.trip_c {rack.trip_c}: it would open tripped")
+    return RoomConfig(room, rack, outdoor_c)
 
 
 FILES = ("body", "fuel", "npc", "room")

@@ -69,9 +69,15 @@ class SliceConfig:
 
 
 def _positive(value: object, where: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{where}: must be a finite positive number, got {value!r}")
-    return float(value)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError(f"{where}: must be a finite positive number, got {shown(value)}")
+    try:
+        number = float(value)
+    except OverflowError as e:  # an integer past a float's range
+        raise ValueError(f"{where}: must be a finite positive number, got {shown(value)}") from e
+    if not math.isfinite(number) or number <= 0:
+        raise ValueError(f"{where}: must be a finite positive number, got {shown(value)}")
+    return number
 
 
 def _mapping(value: object, where: str) -> Mapping[str, object]:

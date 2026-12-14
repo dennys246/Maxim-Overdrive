@@ -66,7 +66,7 @@ def test_replay_is_bit_identical_and_can_tell_two_sessions_apart() -> None:
 def test_the_body_walks_into_the_alley_from_the_spawn() -> None:
     sim = Sim(C)
     for _ in range(20):
-        sim.step([Move(Command(1.0, 0.0, 1.0))])
+        sim.step([Move(Command(1.0, -0.4, 1.0))])  # south of the dumpster, which stands in line with the spawn
     assert sim.body.x > 2.5
     state = client_state(sim)
     assert state["tick"] == 20

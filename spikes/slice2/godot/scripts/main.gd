@@ -236,9 +236,7 @@ func _on_state(message: Dictionary) -> void:
 	_vendor.rotation.y = SliceNet.num(vendor["yaw"]) - PI / 2.0  # server yaw is from +x; Godot's from -z
 	_vendor_state = vendor["state"]
 	var room: Dictionary = message["room"]
-	var fan: String = "off"
-	if room["fan_on"]:
-		fan = "on" if room["fan_running"] else "on, stopped: rack down"
+	var fan: String = "on" if room["fan_on"] else "off"
 	_room_line = "room air %.1f C   fan intake %.1f C   fan %s   rack %.1f / %.0f C%s" % [
 		SliceNet.num(room["air_c"]), SliceNet.num(room["intake_c"]), fan,
 		SliceNet.num(room["rack_c"]), SliceNet.num(room["rack_trip_c"]), "  TRIPPED" if room["rack_tripped"] else "",
@@ -540,7 +538,7 @@ func _place_camera() -> void:
 
 func _hud_text() -> String:
 	var lines: PackedStringArray = PackedStringArray([
-		"slice2-0  %s  %d fps" % [_status, Engine.get_frames_per_second()],
+		"slice2-1  %s  %d fps" % [_status, Engine.get_frames_per_second()],
 		"state %.1f KB/tick   speed %.2f m/s   drive work %.0f J" % [_state_kb, _speed, _work_j],
 		"burning: %s   heat view (H): %s" % [", ".join(PackedStringArray(_flames.keys())), "on" if _heat_view else "off"],
 		_room_line,

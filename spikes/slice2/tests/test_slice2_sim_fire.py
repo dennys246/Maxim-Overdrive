@@ -80,7 +80,7 @@ def test_only_something_that_burns_is_kindled() -> None:
 
 def test_a_tripped_body_runs_slow_without_overdrive() -> None:
     sim = Sim(C)
-    sim.body = Body(2.0, 2.0, 0.4)
+    sim.body = Body(2.0, 1.2, 0.4)  # clear of the dumpster to the east
     sim.heat.tripped_s = 100.0
     core = sim.heat.core_c
     for _ in range(30):

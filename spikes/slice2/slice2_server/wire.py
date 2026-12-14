@@ -1,4 +1,4 @@
-"""The slice's wire, ``slice2-0``: length-prefixed JSON frames over TCP on 127.0.0.1 (plan §3.2).
+"""The slice's wire, ``slice2-1``: length-prefixed JSON frames over TCP on 127.0.0.1 (plan §3.2).
 
 A frame is a 4-byte big-endian length, then that many bytes of UTF-8 JSON holding one object. The reader refuses,
 and the server then closes the connection:
@@ -68,7 +68,7 @@ class FrameReader:
         if self._first and len(self._buffer) >= 4:
             self._first = False
             if bytes(self._buffer[:4]) in HTTP_STARTS:
-                raise WireRefused("http_refused", "this port speaks slice2-0, not HTTP")
+                raise WireRefused("http_refused", "this port speaks slice2-1, not HTTP")
         while len(self._buffer) >= 4:
             (length,) = _LENGTH.unpack_from(self._buffer)
             if length > MAX_FRAME:
