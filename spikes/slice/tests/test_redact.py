@@ -5,9 +5,13 @@ from pathlib import Path
 
 import pytest
 from slice_server.__main__ import main
-from slice_server.metrics import LogRefused, session_metrics
+from slice_server.metrics import LogRefused, log_meta, session_metrics
 from slice_server.redact import redact_log
 
+META = json.dumps(log_meta(0.2, data={}))
+STATS = dict.fromkeys(
+    ("ticks", "tick_cpu_ms_mean", "tick_cpu_ms_max", "encode_cpu_ms_mean", "state_kb_mean", "overruns"), 0
+)
 FIXTURE = Path(__file__).parent / "fixtures" / "session_slice-log-2.jsonl"
 SAID = "the box behind you is on fire, Ama"
 LINE = {
@@ -117,15 +121,58 @@ def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> 
         ('{"tick": "SECRET", "intents": []}', "a tick"),
         ('{"tick": ' + "9" * 5000 + ', "intents": []}', "can't be read"),
         ("[" * 100_000, "nested too deep"),
+        # Delta 2 (trust SF1): text in a key, or in a meta value.
+        ('{"stats": {"SECRET_D": 1}, "tick": 1, "work_j": 0}', "a stats record"),
+        ('{"meta": {"dx_m": 0.2, "tick_s": 0.1, "engine": "SECRET_A"}}', "a meta record"),
+        ('{"meta": {"dx_m": 0.2, "tick_s": 0.1, "log": "SECRET A"}}', "a meta record"),
+        ('{"meta": {"dx_m": 0.2, "tick_s": 0.1, "SECRET": 1}}', "a meta record"),
+        ('{"meta": {"dx_m": 0.2, "tick_s": 0.1, "engine": {"tick_us": 1, "SECRET": 1}}}', "a meta record"),
+        # Delta 2 (trust SF2): an integer past a float's range crashed the intent parser, and with it the redactor.
+        (
+            '{"tick": 0, "intents": [{"type": "move", "dir": [1'
+            + "0" * 400
+            + ', 0], "effort": 1, "overdrive": false}]}',
+            "an intent the server doesn't log",
+        ),
+        (
+            '{"tick": 0, "intents": [{"type": "move", "dir": [1, 0], "effort": 1'
+            + "0" * 400
+            + ', "overdrive": false}]}',
+            "an intent the server doesn't log",
+        ),
+        # Delta 2 (trust SF4, executor DX1): each value check, with a test that fails if it goes.
+        ('{"stats": ' + json.dumps(STATS) + ', "tick": 0, "work_j": "SECRET"}', "a body's work"),
+        ('{"stats": ' + json.dumps(STATS) + ', "tick": 0, "work_j": 1' + "0" * 400 + "}", "a body's work"),
+        ('{"end": {"tick": "SECRET", "digest": "' + "0" * 64 + '"}}', "an end record"),
+        ('{"end": {"tick": 1, "digest": "' + "0" * 64 + '", "note": "SECRET"}}', "an end record"),
+        ('{"end": {"tick": 1, "digest": "' + "S" * 64 + '"}}', "an end record"),
+        ('{"line": ' + json.dumps({**LINE, "source": "SECRET"}) + ', "tick": 0}', "a line"),
+        ('{"line": ' + json.dumps({**LINE, "type": "SECRET"}) + ', "tick": 0}', "a line"),
+        ('{"line": ' + json.dumps({**LINE, "text": 5}) + ', "tick": 0}', "a line's text"),
+        ('{"client": "left", "why": 5, "tick": 0}', "a client's reason"),
+        # Delta 2 (trust NIT2): what isn't strict JSON, or a tick before the session.
+        ('{"tick": NaN, "intents": []}', "NaN isn't a number"),
+        ('{"tick": -1, "intents": []}', "a tick"),
     ],
 )
 def test_a_record_it_cannot_read_is_refused_and_nothing_is_written(tmp_path: Path, case: tuple[str, str]) -> None:
     raw, why = case
     source, out = tmp_path / "bad.jsonl", tmp_path / "out.jsonl"
-    source.write_text(f"{raw}\n")
+    source.write_text(raw + "\n" if raw.startswith('{"meta"') else f"{META}\n{raw}\n")  # after the meta, its place
+
     with pytest.raises(LogRefused, match=why):
         redact_log(source, out)
     assert not out.exists()
+
+
+def test_the_meta_record_stands_on_the_first_line_only(tmp_path: Path) -> None:
+    """Delta 2 (trust SF1): the scan reads the meta record as authored text, so it can stand nowhere else."""
+    for text in (f"{META}\n{META}\n", '{"tick": 0, "intents": []}\n'):
+        source, out = tmp_path / "bad.jsonl", tmp_path / "out.jsonl"
+        source.write_text(text)
+        with pytest.raises(LogRefused, match="a meta record off the first line"):
+            redact_log(source, out)
+        assert not out.exists()
 
 
 def test_a_log_that_isnt_utf8_is_refused(tmp_path: Path) -> None:
@@ -141,7 +188,11 @@ def test_server_made_reasons_are_blanked_too(tmp_path: Path) -> None:
     line = {"type": "npc_line", "text": "Hi.", "state": "idle", "source": "canned", "latency_s": 0.0,
             "queued_s": 0.0, "why_canned": "timed out: Ama", "reply": True}  # fmt: skip
     source.write_text(
-        json.dumps({"line": line, "tick": 1}) + "\n" + json.dumps({"client": "left", "why": "Ama", "tick": 2}) + "\n"
+        f"{META}\n"
+        + json.dumps({"line": line, "tick": 1})
+        + "\n"
+        + json.dumps({"client": "left", "why": "Ama", "tick": 2})
+        + "\n"
     )
     assert redact_log(source, out) == 2
     assert "Ama" not in out.read_text()

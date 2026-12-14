@@ -46,6 +46,10 @@ def decode(body: bytes) -> dict[str, object]:
         value = json.loads(body.decode("utf-8"), parse_constant=_no_constants)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise WireRefused("bad_json", str(exc)) from None
+    except ValueError:  # an integer past Python's digit limit (slice 2's build review, delta 2 trust SF2)
+        raise WireRefused("bad_json", "a number has too many digits") from None
+    except RecursionError:
+        raise WireRefused("bad_json", "nested too deep") from None
     if not isinstance(value, dict):
         raise WireRefused("bad_json", f"a frame holds an object, got {type(value).__name__}")
     return value

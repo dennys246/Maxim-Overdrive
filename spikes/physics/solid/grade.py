@@ -75,7 +75,9 @@ LEDGER = Ledger()
 
 
 # ----- PMMA -----
-def pmma_eval(name: str, x: list[float], flux: int, *, record: bool = True, **kw: Any) -> tuple[harness.Series, dict[str, Any]]:
+def pmma_eval(
+    name: str, x: list[float], flux: int, *, record: bool = True, **kw: Any
+) -> tuple[harness.Series, dict[str, Any]]:
     fit_flux = PMMA_GRADED[name][0]
     kw.setdefault("refine", REFINE["pmma"])
     s, f = cone.pmma_run(flux, fit.pmma_params(x), fit_flux=fit_flux, **kw)
@@ -88,8 +90,14 @@ def pmma_grade_flux(name: str, x: list[float], flux: int) -> dict[str, Any]:
     s, f = pmma_eval(name, x, flux)
     per_lab = cone.BANDS["pmma"]["per_lab"]["DBI_Lund"][str(flux)]
     env = cone.BANDS["pmma"]["envelope"][str(flux)]
-    rows = {k: {"model": _num(f.get(k)), "band": [per_lab[k]["lo"], per_lab[k]["hi"]], "in": in_band(f.get(k), per_lab[k])} for k in cone.PMMA_FEATURES}
-    env_rows = {k: {"model": _num(f.get(k)), "band": [env[k]["lo"], env[k]["hi"]], "in": in_band(f.get(k), env[k])} for k in cone.PMMA_FEATURES}
+    rows = {
+        k: {"model": _num(f.get(k)), "band": [per_lab[k]["lo"], per_lab[k]["hi"]], "in": in_band(f.get(k), per_lab[k])}
+        for k in cone.PMMA_FEATURES
+    }
+    env_rows = {
+        k: {"model": _num(f.get(k)), "band": [env[k]["lo"], env[k]["hi"]], "in": in_band(f.get(k), env[k])}
+        for k in cone.PMMA_FEATURES
+    }
     t_flash = f.get("t_ig")
     s2 = cone.mlr10_falls(s, float(t_flash), cone.pmma_data_peak_time(flux)) if t_flash is not None else {"falls": None}
     graded_ok = all(r["in"] for r in rows.values()) and env_rows["t_ig"]["in"]
@@ -124,7 +132,9 @@ def _n1(c5: dict[str, Any], c25: dict[str, Any], t5: Any, t25: Any, p25: Any, p1
         tol = max(spec.N1_TIG_ABS, spec.N1_TIG_REL * float(t25))
         tig_ok = abs(float(t5) - float(t25)) <= tol
     vacuous = t5 is None and t25 is None and p25 is None and p125 is None  # no step ignites: nothing to compare
-    peak_ok = vacuous or (p25 is not None and p125 is not None and abs(float(p125) / float(p25) - 1) <= spec.N1_PEAK_REL)
+    peak_ok = vacuous or (
+        p25 is not None and p125 is not None and abs(float(p125) / float(p25) - 1) <= spec.N1_PEAK_REL
+    )
     out["vacuous_no_ignition_at_any_step"] = vacuous
     out |= {
         "t_ig_tol": tol,
@@ -136,7 +146,9 @@ def _n1(c5: dict[str, Any], c25: dict[str, Any], t5: Any, t25: Any, p25: Any, p1
     return out
 
 
-def _n2(c1: dict[str, Any], c2: dict[str, Any], f1: dict[str, Any], f2: dict[str, Any], feats: tuple[str, ...]) -> dict[str, Any]:
+def _n2(
+    c1: dict[str, Any], c2: dict[str, Any], f1: dict[str, Any], f2: dict[str, Any], feats: tuple[str, ...]
+) -> dict[str, Any]:
     rows: dict[str, Any] = {}
     ok = c1 == c2
     for k in feats:
@@ -144,9 +156,19 @@ def _n2(c1: dict[str, Any], c2: dict[str, Any], f1: dict[str, Any], f2: dict[str
         if a is None or b is None:
             rows[k] = {"base": _num(a), "halved": _num(b), "pass": a is None and b is None}
         elif k in TIME_FEATURES:
-            rows[k] = {"base": float(a), "halved": float(b), "diff": float(b) - float(a), "pass": abs(float(b) - float(a)) <= spec.TOL_TIME}
+            rows[k] = {
+                "base": float(a),
+                "halved": float(b),
+                "diff": float(b) - float(a),
+                "pass": abs(float(b) - float(a)) <= spec.TOL_TIME,
+            }
         else:
-            rows[k] = {"base": float(a), "halved": float(b), "rel": float(b) / float(a) - 1, "pass": abs(float(b) / float(a) - 1) <= spec.TOL_REL}
+            rows[k] = {
+                "base": float(a),
+                "halved": float(b),
+                "rel": float(b) / float(a) - 1,
+                "pass": abs(float(b) / float(a) - 1) <= spec.TOL_REL,
+            }
         ok = ok and rows[k]["pass"]
     return {"class_base": c1, "class_halved": c2, "rows": rows, "pass": bool(ok)}
 
@@ -180,7 +202,9 @@ def pine_eval(x: list[float], flux: int, *, record: bool = True, **kw: Any) -> t
     return s, f
 
 
-def pine_graded_run(x: list[float], flux: int, *, record: bool = True, **kw: Any) -> tuple[harness.Series, dict[str, Any]]:
+def pine_graded_run(
+    x: list[float], flux: int, *, record: bool = True, **kw: Any
+) -> tuple[harness.Series, dict[str, Any]]:
     t_end = cone.pine_data_window_end(flux) + 30.0
     return pine_eval(x, flux, t_end=t_end, stop_after_flash=None, record=record, **kw)
 
@@ -273,13 +297,19 @@ def n4(pmma_x: list[float], pine_x: list[float]) -> dict[str, Any]:
 
 def n4_pmma(pmma_x: list[float]) -> dict[str, Any]:
     mf = pmma_x[1] * 1e-3
-    runs = {dt: pmma_eval("pmma_forward", pmma_x, 50, dt=dt, m_ext=1.5 * mf, allow_inverted=True, record=False) for dt in spec.N1_STEPS[:2]}
+    runs = {
+        dt: pmma_eval("pmma_forward", pmma_x, 50, dt=dt, m_ext=1.5 * mf, allow_inverted=True, record=False)
+        for dt in spec.N1_STEPS[:2]
+    }
     return _n4_row(runs)
 
 
 def n4_pine(pine_x: list[float]) -> dict[str, Any]:
     mf = pine_x[1] * 1e-3
-    runs = {dt: pine_graded_run(pine_x, 50, dt=dt, m_ext=1.5 * mf, allow_inverted=True, record=False) for dt in spec.N1_STEPS[:2]}
+    runs = {
+        dt: pine_graded_run(pine_x, 50, dt=dt, m_ext=1.5 * mf, allow_inverted=True, record=False)
+        for dt in spec.N1_STEPS[:2]
+    }
     return _n4_row(runs)
 
 
@@ -289,7 +319,14 @@ def _n4_row(runs: dict[float, tuple[harness.Series, dict[str, Any]]]) -> dict[st
     t = [runs[d][1].get("t_ig") for d in spec.N1_STEPS[:2]]
     n3_red = max(flashes.values()) > 1
     n1_red = c[str(spec.N1_STEPS[0])] != c[str(spec.N1_STEPS[1])]
-    return {"flashes": flashes, "classes": c, "t_ig": t, "N3_red": n3_red, "N1_class_red": n1_red, "red": n3_red or n1_red}
+    return {
+        "flashes": flashes,
+        "classes": c,
+        "t_ig": t,
+        "N3_red": n3_red,
+        "N1_class_red": n1_red,
+        "red": n3_red or n1_red,
+    }
 
 
 N9_VARIANTS: dict[str, dict[str, Any]] = {
@@ -319,7 +356,11 @@ def n9_pmma(pmma_fwd: list[float], pmma_rev: list[float], base: dict[str, Any]) 
                 per_lab = cone.BANDS["pmma"]["per_lab"]["DBI_Lund"][str(fl)]
                 ins = {k: in_band(f.get(k), per_lab[k]) for k in cone.PMMA_FEATURES}
                 flip = any(ins[k] != ref["per_lab_DBI"][k]["in"] for k in ins) or cone.run_class(s, f) != ref["class"]
-                out[f"{name}:{fl}:{vn}"] = {"features": {k: _num(f.get(k)) for k in cone.PMMA_FEATURES}, "in_band": ins, "flip": flip}
+                out[f"{name}:{fl}:{vn}"] = {
+                    "features": {k: _num(f.get(k)) for k in cone.PMMA_FEATURES},
+                    "in_band": ins,
+                    "flip": flip,
+                }
                 if flip:
                     flips.append(f"{name}:{fl}:{vn}")
     return {"rows": out, "flips": flips, "outcome_9": bool(flips)}
@@ -334,7 +375,11 @@ def n9_pine(pine_x: list[float], base: dict[str, Any]) -> dict[str, Any]:
         env = cone.BANDS["pine"]["envelope"][str(fl)]
         ins = {k: in_band(f.get(k), env[k]) for k in cone.PINE_FEATURES}
         flip = any(ins[k] != ref["envelope"][k]["in"] for k in ins) or cone.run_class(s, f) != ref["class"]
-        out[f"pine:{fl}:kaowool"] = {"features": {k: _num(f.get(k)) for k in cone.PINE_FEATURES}, "in_band": ins, "flip": flip}
+        out[f"pine:{fl}:kaowool"] = {
+            "features": {k: _num(f.get(k)) for k in cone.PINE_FEATURES},
+            "in_band": ins,
+            "flip": flip,
+        }
         if flip:
             flips.append(f"pine:{fl}:kaowool")
     return {"rows": out, "flips": flips, "outcome_9": bool(flips)}
@@ -350,14 +395,20 @@ def seed_spread(seeds: tuple[int, ...]) -> dict[str, Any]:
             name: {
                 "x": p[name]["fit"]["x"],
                 "objective": p[name]["fit"]["objective"],
-                "graded": {fl: {k: r["model"] for k, r in g["per_lab_DBI"].items()} | {"pass": g["pass"]} for fl, g in p[name]["graded"].items()},
+                "graded": {
+                    fl: {k: r["model"] for k, r in g["per_lab_DBI"].items()} | {"pass": g["pass"]}
+                    for fl, g in p[name]["graded"].items()
+                },
             }
             for name in PMMA_GRADED
         } | {
             "pine": {
                 "x": q["fit"]["x"],
                 "objective": q["fit"]["objective"],
-                "graded": {fl: {k: r["model"] for k, r in g["envelope"].items()} | {"pass": g["pass"]} for fl, g in q["graded"].items()},
+                "graded": {
+                    fl: {k: r["model"] for k, r in g["envelope"].items()} | {"pass": g["pass"]}
+                    for fl, g in q["graded"].items()
+                },
             }
         }
     return out
@@ -375,8 +426,11 @@ def pmma_const_h_reported() -> dict[str, Any]:
             per_lab = cone.BANDS["pmma"]["per_lab"]["DBI_Lund"][str(fl)]
             env = cone.BANDS["pmma"]["envelope"][str(fl)]
             ins = {k: in_band(f.get(k), per_lab[k]) for k in cone.PMMA_FEATURES}
-            rows[str(fl)] = {"features": {k: _num(f.get(k)) for k in cone.PMMA_FEATURES}, "in_DBI_band": ins,
-                             "t_ig_in_envelope": in_band(f.get("t_ig"), env["t_ig"]),
-                             "would_pass": all(ins.values()) and in_band(f.get("t_ig"), env["t_ig"])}
+            rows[str(fl)] = {
+                "features": {k: _num(f.get(k)) for k in cone.PMMA_FEATURES},
+                "in_DBI_band": ins,
+                "t_ig_in_envelope": in_band(f.get("t_ig"), env["t_ig"]),
+                "would_pass": all(ins.values()) and in_band(f.get("t_ig"), env["t_ig"]),
+            }
         out[name] = {"x": fr["x"], "objective": fr["objective"], "flags": fr["flags"], "graded": rows}
     return out

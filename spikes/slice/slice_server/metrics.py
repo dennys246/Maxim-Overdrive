@@ -14,15 +14,15 @@ the report says it loudly when it didn't (a replay that diverged describes some 
 
 from __future__ import annotations
 
-import json
 import statistics
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from simcore.core.checks import shown
-from slice_server import LOG_VERSION, RULES_VERSION, alley, config
+from slice_server import LOG_VERSION, RULES_VERSION, alley, config, logbook
 from slice_server.intents import Intent, Say, parse
+from slice_server.logbook import LogRefused
 from slice_server.sim import ENGINE, Sim
 
 TICK_S = 0.1
@@ -109,11 +109,6 @@ def observe(
     return seen, sim
 
 
-class LogRefused(ValueError):
-    """A session log this slice can't replay: another layout or engine cadence, data that doesn't parse, or a file
-    that isn't a whole log (a server killed mid-write). The message says which."""
-
-
 def log_meta(dx_m: float, *, data: dict[str, object]) -> dict[str, object]:
     """The log's first record: its layout version, the grid, the engine's cadence and the data files (``config.raw``)
     it was played on, so a replay after a retune still runs the tuning the session had."""
@@ -160,19 +155,8 @@ class LogParts:
 
 
 def _records(path: Path) -> list[dict[str, object]]:
-    records = []
-    for number, line in enumerate(path.read_text().splitlines(), 1):
-        try:
-            record = json.loads(line)
-        except json.JSONDecodeError as exc:
-            why = f"{path.name} line {number} isn't a whole record ({exc.msg}); was the server killed mid-write?"
-            raise LogRefused(why) from exc
-        except (ValueError, RecursionError) as exc:  # an integer past Python's digit limit; nesting past the stack
-            raise LogRefused(f"{path.name} line {number} can't be read: {type(exc).__name__}") from exc
-        if not isinstance(record, dict):
-            raise LogRefused(f"{path.name} line {number} isn't a record")
-        records.append(record)
-    return records
+    """The log's records, read by the one strict reader the redactor shares (``logbook.read``)."""
+    return [record for _, record in logbook.read(path)]
 
 
 def _spacing(value: object) -> float:

@@ -193,7 +193,9 @@ def p0_all(dt: float, *, fds_h_r: bool) -> dict[str, Any]:
             key = P0_MLR[case]
             o, fd = gasif_mlr_features(x), gasif_mlr_features(f)
             for feat in ("peak_mlr", "t_peak", "t_mlr_2.7", "t_half_mass"):
-                rows[f"{case}:{feat}"] = classify(feat, o[feat], fd[feat], float(reps[key][feat]), "q50_Mass") | {"repeat": key}
+                rows[f"{case}:{feat}"] = classify(feat, o[feat], fd[feat], float(reps[key][feat]), "q50_Mass") | {
+                    "repeat": key
+                }
         if case in P0_TEMP:
             key = P0_TEMP[case]
             group = "q25_Temp" if case.startswith("25") else "q50_Temp"

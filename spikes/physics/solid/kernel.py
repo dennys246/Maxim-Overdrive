@@ -261,7 +261,9 @@ class Solid:
         return gas, heat
 
     # ----- 3. radiation -----
-    def _two_flux(self, dx: Array, kap: Array, eps0: float, q_in: float, t_r: float) -> tuple[list[float], float, list[float]]:
+    def _two_flux(
+        self, dx: Array, kap: Array, eps0: float, q_in: float, t_r: float
+    ) -> tuple[list[float], float, list[float]]:
         """Net absorbed radiation per node (W/m², primed form), q⁻(0)' and each node's τ."""
         tau = (1.0 / (1.0 + 2.0 * kap * dx)).tolist()
         e = (spec.SIGMA * (self.T**4 - t_r**4)).tolist()
@@ -303,7 +305,9 @@ class Solid:
             em = 1.0 if self.emission else 0.0
             lin = 4.0 * eps0 * spec.SIGMA * fo**3 * em
             den = kf + lin + h
-            d_old = (eps0 * q_ext - em * eps0 * spec.SIGMA * (fo**4 - t_r**4) - lin * (temp[0] - fo) + h * (t_gas - temp[0])) / den
+            d_old = (
+                eps0 * q_ext - em * eps0 * spec.SIGMA * (fo**4 - t_r**4) - lin * (temp[0] - fo) + h * (t_gas - temp[0])
+            ) / den
             bcoef = kf * (lin + h) / den
             rhs[0] += kf * d_old
             diag[0] += bcoef
@@ -333,7 +337,9 @@ class Solid:
         if self.surface_absorption:
             d_new = d_old - dtemp[0] * (lin + h) / den
             tf_new = float(new_t[0] + d_new)
-            L.out_rad = (em * eps0 * spec.SIGMA * fo**4 + lin * (tf_new - fo) + (1.0 - em) * eps0 * spec.SIGMA * t_r**4) * dt
+            L.out_rad = (
+                em * eps0 * spec.SIGMA * fo**4 + lin * (tf_new - fo) + (1.0 - em) * eps0 * spec.SIGMA * t_r**4
+            ) * dt
             L.conv_in = h * (t_gas - tf_new) * dt
             self.t_face = tf_new
         else:
@@ -364,8 +370,16 @@ class Solid:
             depleted = float(self.m0[self.reactive, 0].sum()) > 0.0 and float(self.m[self.reactive, 0].sum()) == 0.0
             if frac >= spec.REGRESS_FRACTION and not depleted:
                 return
-            c0 = float((self.m[:, 0] * np.array([np.interp(self.T[0], t, v) for t, v in zip(self.ct, self.cv, strict=True)])).sum())
-            c1 = float((self.m[:, 1] * np.array([np.interp(self.T[1], t, v) for t, v in zip(self.ct, self.cv, strict=True)])).sum())
+            c0 = float(
+                (
+                    self.m[:, 0] * np.array([np.interp(self.T[0], t, v) for t, v in zip(self.ct, self.cv, strict=True)])
+                ).sum()
+            )
+            c1 = float(
+                (
+                    self.m[:, 1] * np.array([np.interp(self.T[1], t, v) for t, v in zip(self.ct, self.cv, strict=True)])
+                ).sum()
+            )
             self.T[1] = (c0 * self.T[0] + c1 * self.T[1]) / (c0 + c1)
             self.m[:, 1] += self.m[:, 0]
             self.m0[:, 1] += self.m0[:, 0]

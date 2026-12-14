@@ -44,7 +44,9 @@ def fetch_all() -> dict[str, str]:
         want = str(tree[path]["sha"])
         dest = _cache_path(path)
         if not (dest.exists() and stage0_fetch.git_blob_sha1(dest.read_bytes()) == want):
-            url = f"https://raw.githubusercontent.com/{stage0_pins.REPO}/{stage0_pins.COMMIT}/{urllib.parse.quote(path)}"
+            url = (
+                f"https://raw.githubusercontent.com/{stage0_pins.REPO}/{stage0_pins.COMMIT}/{urllib.parse.quote(path)}"
+            )
             with urllib.request.urlopen(url, timeout=60) as resp:  # a fixed https URL at the pinned commit
                 data: bytes = resp.read()
             if stage0_fetch.git_blob_sha1(data) != want:

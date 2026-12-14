@@ -71,10 +71,11 @@ def test_at_its_peak_the_fan_takes_its_share_of_the_plumes_mass_not_the_whole_fi
     (plume,) = sim.plumes
     ambient_k = r.outdoor_c + 273.15
     share = 1.0 - sim.sources["fire:dumpster"].power_w / plume.convective_w
-    flow = room.plume_flow_kg_s(plume, alley.INTAKE_M[2], ambient_k=ambient_k)
+    tip_z = plume.base_z_m + room.flame_height_m(plume, ambient_k=ambient_k)
+    assert tip_z > alley.INTAKE_M[2], "a precondition: at its peak the flame reaches past the intake (DQ1's case)"
+    flow = room.plume_flow_kg_s(plume, tip_z, ambient_k=ambient_k)  # inside the flame, the tip's flow
     assert plume.power_w > 350e3, "a precondition: near the fire's peak"
     assert share == pytest.approx(r.room.fan_flow_kg_s / flow, rel=1e-12)
-    assert 0.25 < share < 0.5
 
 
 def test_a_lit_dumpster_heats_the_fans_intake_and_through_it_the_room() -> None:

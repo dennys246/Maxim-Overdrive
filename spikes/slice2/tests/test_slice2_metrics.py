@@ -1,6 +1,7 @@
 """The playtest numbers: replayed counts, log-read counts, and the trust check."""
 
 import json
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -148,7 +149,7 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
 # sys.path[:0] = ['.', 'tests']; import test_slice2_metrics as t; t._build_fixture(t.FIXTURE)") and say so in the
 # commit; a new log layout bumps LOG_VERSION and keeps the old file.
 FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-4.jsonl"
-FIXTURE_TICKS = 4300  # the rack trips at tick 4236, 414 s after the dumpster is lit
+FIXTURE_TICKS = 4300  # the rack trips at tick 4223, 413 s after the dumpster is lit
 # Older layouts, kept: slice 1's last, copied with the spike, slice 2's first (before room.yaml), second (before the
 # rack's node) and third (before the build review's fold). The server refuses each by its version.
 OLD_FIXTURES = {
@@ -204,6 +205,12 @@ def _short_fixture(tmp_path: Path) -> Path:
     return log
 
 
+# The full replay is about 6 s, so it is slow (CLAUDE.md, Testing; the build review's DX2) and runs under the tier
+# variable, which the gate sets: the rack's trip at its end is the fixture's point, so it is never cut short.
+@pytest.mark.slow
+@pytest.mark.skipif(
+    not os.environ.get("MAXIM_OVERDRIVE_ALL_TIERS"), reason="a 6 s replay; set MAXIM_OVERDRIVE_ALL_TIERS=1"
+)
 def test_the_committed_session_log_still_replays() -> None:
     m = session_metrics(FIXTURE)
     assert m["replay_matches"] is True, "the engine moved the slice's replay; see FIXTURE's comment"
@@ -212,7 +219,7 @@ def test_the_committed_session_log_still_replays() -> None:
     assert (r["kindles_ok"], r["strikes"], r["overdrive_strikes"], r["douses"]) == (2, 1, 1, 1)  # it reaches them
     assert r["rack_trips"] == 1, "it reaches the rack's trip"
     assert isinstance(r["intake_max_c"], float)
-    assert r["intake_max_c"] > 150.0, "the dumpster's plume reaches the fan's air (215 C at its peak)"
+    assert r["intake_max_c"] > 150.0, "the dumpster's plume reaches the fan's air (207 C at its peak)"
 
 
 def test_a_replay_runs_on_the_data_the_session_was_played_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -230,16 +237,23 @@ def test_a_replay_runs_on_the_data_the_session_was_played_on(tmp_path: Path, mon
     ("damage", "said"),
     [
         (lambda text: text[:400], "isn't a whole record"),  # a server killed mid-write
-        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": "x"'), "can't be replayed"),
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": "x"'), "a meta record the server doesn't log"),
         # Slice 2's build review (delta, trust SF3): each crashed replay past the refusal.
-        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": 1' + "0" * 400), "can't be replayed"),
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": 1' + "0" * 400), "a meta record the server doesn't log"),
         (lambda text: text.replace('"dx_m": 0.2', '"dx_m": 0.15'), "can't be replayed"),
         (lambda text: text.replace('"dx_m": 0.2', '"dx_m": -0.2'), "can't be replayed"),
-        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": true'), "can't be replayed"),
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": true'), "a meta record the server doesn't log"),
         (lambda text: text.replace('"dx_m": 0.2', '"dx_m": 0'), "can't be replayed"),
         (lambda text: text.replace('"tick_s": 0.1', '"tick_s": 0.1, "x": ' + "9" * 5000), "can't be read"),
         (lambda text: text.replace('"mass_kg": 80.0', '"mass_kg": -1.0'), "can't be replayed"),
-        (lambda text: text.replace('"type": "kindle"', '"type": "fly"'), "can't be replayed"),
+        (lambda text: text.replace('"type": "kindle"', '"type": "fly"'), "an intent the server doesn't log"),
+        # Delta 2 (trust SF3): replay's reader was looser than the redactor's; it is the same one now (logbook.read).
+        (lambda text: text.replace('"tick": 92}', '"tick": 1e400}'), "a tick the server doesn't log"),
+        (lambda text: text.replace('"tick": 92}', '"tick": -1}'), "a tick the server doesn't log"),
+        (lambda text: text.replace('"end": {"digest"', '"end": {"tick": NaN, "x"'), "NaN isn't a number"),
+        (lambda text: text.replace('"tick": 4300}', '"tick": 1000000000}'), "an end record the server doesn't log"),
+        (lambda text: text + "5\n", "isn't a record"),
+        (lambda text: text + '{"stats": {"ticks": "x"}, "tick": 1, "work_j": 0}\n', "a stats record the server"),
         (lambda text: "[1]\n" + text, "isn't a record"),
     ],
 )

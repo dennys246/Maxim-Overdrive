@@ -19,6 +19,7 @@ LOG_VERSION = "slice2-log-4"
 # moving or not (0e0febb). Slice 2's 1 copied slice 1's 2; its 2 adds the data center's wall, the dumpster and the
 # room's air node; 3, the rack's node and radiation's line of sight; 4, the review's fold: the dumpster off the wall
 # under a ducted intake, CFAST's plume constants, no envelope, a trip that leaves the fan alone, the fan's draw
-# debited from the fire. Each of slice 2's rule changes so far also changed a data file's layout, so each bumped
+# debited from the fire and capped by the fan's share of the plume's mass (never published before that cap, so 4 names
+# the rules with it). Each of slice 2's rule changes so far also changed a data file's layout, so each bumped
 # LOG_VERSION too.
 RULES_VERSION = "slice2-rules-4"

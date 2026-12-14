@@ -2,12 +2,16 @@
 
 Slice 2's build review (round 1, Architecture A4, Wire integrity W2) found the check ran once, in slice 2's brief,
 over slice 1's folder only, so an unredacted log committed later would pass every gate. This reads every
-``spikes/*/playtest_logs/*.jsonl`` and every string in it outside the meta record, which must be the placeholder or a
-closed word at its place (an allowlist, so a new free-text field fails until it is redacted), and checks the hashes.
+``spikes/*/playtest_logs/*.jsonl`` and every string and key in it, outside the meta record's ``data`` (the data files
+the session ran on, authored text): each string must be the placeholder or a closed word at its place, and each key
+one the server writes (an allowlist, so a new free-text field fails until it is redacted; delta 2 found keys and the
+rest of the meta record unread, trust SF1, wire WX3). The meta record stands on the first line only. It checks the
+hashes too.
 """
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -27,6 +31,16 @@ WORDS = {
     ("client",): {"joined", "left"},
 }
 HEX = set("0123456789abcdef")
+VERSION = re.compile(r"[a-z0-9-]{1,40}")  # a log's or rules' version, the meta record's only strings outside its data
+# Every key the server writes outside the meta record's data (``server._log_line``, ``metrics.log_meta``).
+KEYS = {
+    "meta", "log", "rules", "dx_m", "tick_s", "engine", "tick_us", "physics_every", "data",
+    "tick", "intents", "type", "dir", "effort", "overdrive", "text",
+    "line", "state", "source", "latency_s", "queued_s", "why_canned", "reply",
+    "stats", "work_j", "ticks", "tick_cpu_ms_mean", "tick_cpu_ms_max", "encode_cpu_ms_mean", "state_kb_mean",
+    "overruns",
+    "end", "digest", "crashed", "client", "why",
+}  # fmt: skip
 
 
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -36,26 +50,35 @@ def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def _strings(value: object, path: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], str]]:
-    """Every string in a record outside its meta, with its path of keys (list positions dropped)."""
+    """Every string and key in a record outside its meta's data, with its path of keys (list positions dropped); a
+    key is found at its own path with ``#key`` appended."""
+    if path[:2] == ("meta", "data"):
+        return []
     if isinstance(value, str):
         return [(path, value)]
     if isinstance(value, list):
         return [found for item in value for found in _strings(item, path)]
     if isinstance(value, dict):
-        return [found for key, item in value.items() if path or key != "meta" for found in _strings(item, (*path, key))]
+        return [f for key, item in value.items() for f in [((*path, key, "#key"), key), *_strings(item, (*path, key))]]
     return []
 
 
-def _unredacted(raw: str) -> list[str]:
-    """What in one log line is neither the placeholder, a closed word at its place, nor the end's digest."""
-    bad = []
-    for path, text in _strings(json.loads(raw, object_pairs_hook=_unique)):
-        if path == ("end", "digest") and len(text) == 64 and set(text) <= HEX:
-            continue
-        if text in WORDS.get(path, ()) or (text and set(text) == {"x"}):
-            continue
-        bad.append("/".join(path))
-    return bad
+def _allowed(path: tuple[str, ...], text: str) -> bool:
+    if path[-1:] == ("#key",):
+        return text in KEYS
+    if path == ("end", "digest"):
+        return len(text) == 64 and set(text) <= HEX
+    if path in {("meta", "log"), ("meta", "rules")}:
+        return VERSION.fullmatch(text) is not None
+    return text in WORDS.get(path, ()) or (bool(text) and set(text) == {"x"})
+
+
+def _unredacted(raw: str, *, first: bool = False) -> list[str]:
+    """What in one log line is neither the placeholder, a closed word or key at its place, nor the end's digest; and
+    a meta record anywhere but the first line, or a first line that isn't one."""
+    record = json.loads(raw, object_pairs_hook=_unique)
+    bad = [] if (isinstance(record, dict) and "meta" in record) == first else ["meta"]
+    return bad + ["/".join(path) for path, text in _strings(record) if not _allowed(path, text)]
 
 
 def test_there_are_committed_logs_to_check() -> None:
@@ -66,7 +89,8 @@ def test_there_are_committed_logs_to_check() -> None:
 
 @pytest.mark.parametrize("log", LOGS, ids=lambda p: p.name)
 def test_every_string_in_a_committed_log_is_the_placeholder_or_a_closed_word(log: Path) -> None:
-    bad = [f"{n}:{where}" for n, raw in enumerate(log.read_text().splitlines(), 1) for where in _unredacted(raw)]
+    lines = enumerate(log.read_text().splitlines(), 1)
+    bad = [f"{n}:{where}" for n, raw in lines for where in _unredacted(raw, first=n == 1)]
     assert not bad, f"{log.name}: unredacted text at {bad[:10]}"
 
 
@@ -89,11 +113,21 @@ def test_every_committed_log_has_its_hash_and_matches_it(folder: Path) -> None:
         '{"crashed": {"tick": 3, "error": "hello"}}',
         '{"end": {"tick": 3, "digest": "hello"}}',
         '{"tick": 3, "intents": {"type": "say", "text": "hello"}}',
+        # Delta 2 (trust SF1, wire WX3): text in a key, or in the meta record outside its data, or a second meta.
+        '{"stats": {"hello": 1}, "tick": 1, "work_j": 0}',
+        '{"tick": 3, "intents": [{"type": "move", "hello": 1}]}',
     ],
 )
 def test_the_scan_finds_any_text_outside_the_meta(raw: str) -> None:
     # The scan's own proof: each shape the build review planted, as a server could write it, fails.
     assert _unredacted(raw)
+
+
+@pytest.mark.parametrize(
+    "raw", ['{"meta": {"engine": "hello"}}', '{"meta": {"log": "Hello there"}}', '{"meta": {"hello": {"data": 1}}}']
+)
+def test_the_scan_reads_the_meta_record_outside_its_data(raw: str) -> None:
+    assert _unredacted(raw, first=True), "on the first line, where a meta record may stand: its text is still read"
 
 
 def test_the_scan_refuses_a_repeated_key_and_passes_a_redacted_line() -> None:
@@ -102,4 +136,6 @@ def test_the_scan_refuses_a_repeated_key_and_passes_a_redacted_line() -> None:
     assert (
         _unredacted('{"line": {"type": "npc_line", "text": "xx", "state": "warn", "source": "llm"}, "tick": 3}') == []
     )
-    assert _unredacted('{"meta": {"data": {"npc": {"persona": "authored"}}}}') == []
+    assert _unredacted('{"meta": {"log": "slice-log-2", "data": {"npc": {"persona": "authored"}}}}', first=True) == []
+    assert _unredacted('{"meta": {"log": "slice-log-2"}}') == ["meta"], "a meta record off the first line"
+    assert _unredacted('{"tick": 3, "intents": []}', first=True) == ["meta"], "a first line that isn't a meta record"

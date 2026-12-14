@@ -1,4 +1,4 @@
-"""The data center's air, ventilated by the AI's fan, and the plume that the fan's intake draws from (plan §3.3, R1).
+"""The data center's air, ventilated by the AI's fan, and the fires' plumes its intake draws from (plan §3.3, R1).
 
 Two pieces, each a closed form rather than a field, gamey where marked. The sources are Heskestad's correlations as
 NIST's CFAST Technical Reference Guide (NIST SP 1889v1, §3.3) states them; the review checked every constant there.
@@ -8,8 +8,9 @@ convective power ``Q_c`` at height ``z`` above the plume's virtual origin ``z0``
 
     ΔT0 = min(900 K, 9.1 · (T∞ / (g · c_p² · rho∞²))^(1/3) · Q_c^(2/3) · (z - z0)^(-5/3))
 
-with ``z0 = 0.083 Q^(2/5) - 1.02 D`` from the total power ``Q`` in kW (eq. 3.18). With standard air the leading factor
-is the handbook's 25 K for ``Q_c`` in kW; ``tests/test_slice2_room.py`` holds it to that. The excess falls off
+with ``z0 = D (-1.02 + 1.4 Q*^(2/5))`` from the total power's ``Q* = Q / (rho∞ c_p T∞ √g D^(5/2))`` (eq. 3.18), the
+same ``Q*`` as the mean flame height's (eq. 3.19). With standard air the leading factor is the handbook's 25 K for
+``Q_c`` in kW; ``tests/test_slice2_room.py`` holds it to that. The excess falls off
 sideways as ``ΔT0 · exp(-(r/s)²)`` with ``s = 0.14 · √(T0/T∞) · (z - z0)`` (eq. 3.24). Like CFAST, the far-field
 correlation is used inside the mean flame too, bounded only by the 900 K cap Heskestad suggests. Below the virtual
 origin the correlation is undefined: a point there over the fire's disc reads the cap and any other point reads
@@ -27,9 +28,15 @@ at the wall's back face. With the inputs held over a tick the node is a linear f
 which the closed-form test checks piece by piece across the fan's switches. The fan cools the room only while the
 intake is cooler than the room: a fire under the intake turns cooling into the threat, which is the dilemma.
 
-**The books.** The fan's air carries the plume's heat into the room, so that heat leaves the alley: ``draws`` gives
-each fire's share of what the fan takes, never more than the fan's share of the plume's mass carries (eq. 3.17), and
-the sim debits it from what the fire hands the cells. Every joule of a fire's
+**What the fan draws.** Not the point excess at the intake (the centreline there can be several hundred kelvin), but
+a mixed sample: each fire gets the part of the fan's flow its excess there claims, and that part takes the fire's
+heat only in proportion to the plume's mass it is of, ``Q_c · min(1, ṁ_i / ṁ_plume)``, with the plume's mass from
+Heskestad's entrainment (eq. 3.17). Below the mean flame the mass shrinks to the fuel (``ṁ(L) · z / L``, the same
+section) and so, gamey, does the heat released below ``z``: the share is taken against the flame tip's flow, the one
+ratio both shrink by (the guide says nothing of the energy inside the flame; the build review's DQ1).
+
+**The books.** The fan's air carries that heat into the room, so it leaves the alley: the sim debits each fire's draw
+from what the fire hands the cells. Every joule of a fire's
 convective power lands once: in the cells, or in the fan's air, which heats the room and leaves with its exhaust.
 """
 
@@ -66,10 +73,14 @@ class Intake:
     z_m: float
 
 
-def virtual_origin_m(fire: Plume) -> float:
-    """Heskestad's virtual origin above the fire's base: ``0.083 Q^(2/5) - 1.02 D``, the total power ``Q`` in kW."""
-    q_kw = fire.power_w / 1000.0
-    return 0.083 * q_kw**0.4 - 1.02 * fire.diameter_m
+def _q_star(fire: Plume, ambient_k: float) -> float:
+    """The fire's dimensionless total power, ``Q / (rho∞ c_p T∞ √g D^(5/2))`` (CFAST TR eqs. 3.18 and 3.19)."""
+    return fire.power_w / (AIR_RHO_KG_M3 * AIR_CP_J_KG_K * ambient_k * math.sqrt(G_M_S2) * fire.diameter_m**2.5)
+
+
+def virtual_origin_m(fire: Plume, *, ambient_k: float) -> float:
+    """Heskestad's virtual origin above the fire's base (CFAST TR eq. 3.18): ``z0 = D (-1.02 + 1.4 Q*^(2/5))``."""
+    return fire.diameter_m * (-1.02 + 1.4 * _q_star(fire, ambient_k) ** 0.4)
 
 
 def plume_excess_k(fire: Plume, at: Intake, *, ambient_k: float) -> float:
@@ -77,7 +88,7 @@ def plume_excess_k(fire: Plume, at: Intake, *, ambient_k: float) -> float:
     if fire.convective_w <= 0.0:
         return 0.0
     r = math.hypot(at.x_m - fire.x_m, at.y_m - fire.y_m)
-    height = at.z_m - (fire.base_z_m + virtual_origin_m(fire))
+    height = at.z_m - (fire.base_z_m + virtual_origin_m(fire, ambient_k=ambient_k))
     if height <= 0.0:
         return MAX_EXCESS_K if r <= fire.diameter_m / 2.0 else 0.0  # gamey: see the module's docstring
     factor = HESKESTAD * (ambient_k / (G_M_S2 * AIR_CP_J_KG_K**2 * AIR_RHO_KG_M3**2)) ** (1.0 / 3.0)
@@ -86,17 +97,9 @@ def plume_excess_k(fire: Plume, at: Intake, *, ambient_k: float) -> float:
     return centre * math.exp(-((r / sigma) ** 2))
 
 
-def intake_c(fires: Sequence[Plume], at: Intake, *, outdoor_c: float) -> float:
-    """The air at the intake: outdoor air plus the fires' plume excesses, summed (gamey: plumes don't add, but two
-    fires under one intake are a later slice's) and capped as one plume is."""
-    ambient_k = outdoor_c + 273.15
-    return outdoor_c + min(MAX_EXCESS_K, sum(plume_excess_k(f, at, ambient_k=ambient_k) for f in fires))
-
-
 def flame_height_m(fire: Plume, *, ambient_k: float) -> float:
     """Heskestad's mean flame height above the fuel (CFAST TR eq. 3.19): ``L = D (-1.02 + 3.7 Q*^(2/5))``."""
-    q_star = fire.power_w / (AIR_RHO_KG_M3 * AIR_CP_J_KG_K * ambient_k * math.sqrt(G_M_S2) * fire.diameter_m**2.5)
-    return fire.diameter_m * (-1.02 + 3.7 * q_star**0.4)
+    return fire.diameter_m * (-1.02 + 3.7 * _q_star(fire, ambient_k) ** 0.4)
 
 
 def plume_flow_kg_s(fire: Plume, z_m: float, *, ambient_k: float) -> float:
@@ -109,7 +112,7 @@ def plume_flow_kg_s(fire: Plume, z_m: float, *, ambient_k: float) -> float:
 
 
 def _entrained(fire: Plume, above_base_m: float, ambient_k: float) -> float:
-    height = above_base_m - virtual_origin_m(fire)
+    height = above_base_m - virtual_origin_m(fire, ambient_k=ambient_k)
     if height <= 0.0:
         return 0.0
     q_c = fire.convective_w
@@ -119,24 +122,29 @@ def _entrained(fire: Plume, above_base_m: float, ambient_k: float) -> float:
 
 
 def draws(fires: Sequence[Plume], at: Intake, *, outdoor_c: float, flow_kg_s: float) -> tuple[float, ...]:
-    """The heat the fan's air takes from each fire's plume, in watts: its excess over the outdoor air at the intake,
-    ``ṁ c_p ΔT`` (shared by each fire's excess, capped as one plume is), and never more than the fan's share of the
-    plume's own flow at that height carries, ``Q_c · min(1, ṁ / ṁ_plume)`` (the build review's DP1: a fan on the
-    plume's axis would otherwise take all of a fire's heat, which the plume's mass forbids)."""
+    """The heat the fan's air takes from each fire's plume, in watts (the module's "What the fan draws"): the fan's
+    flow split among the fires by their excesses at the intake, each part taking ``ṁ_i c_p ΔT_i`` (the excesses
+    capped together as one plume is), and never more than its share of the plume's mass carries,
+    ``Q_c · min(1, ṁ_i / ṁ_plume)`` (the build review's DP1, DQ1 and DQ2)."""
     ambient_k = outdoor_c + 273.15
     excess = [plume_excess_k(f, at, ambient_k=ambient_k) for f in fires]
     total = sum(excess)
     if total <= 0.0:
         return tuple(0.0 for _ in fires)
-    scale = min(MAX_EXCESS_K, total) / total
+    capped = min(MAX_EXCESS_K, total)
     return tuple(
-        min(_share(f, at, flow_kg_s, ambient_k) * f.convective_w, flow_kg_s * AIR_CP_J_KG_K * e * scale)
+        min(
+            _share(f, at, flow_kg_s * e / total, ambient_k) * f.convective_w,
+            flow_kg_s * AIR_CP_J_KG_K * capped * e / total,
+        )
         for f, e in zip(fires, excess, strict=True)
     )
 
 
 def _share(fire: Plume, at: Intake, flow_kg_s: float, ambient_k: float) -> float:
-    plume = plume_flow_kg_s(fire, at.z_m, ambient_k=ambient_k)
+    """The part of the plume's mass a flow of ``flow_kg_s`` is, at the intake or, inside the flame, at its tip."""
+    tip_z_m = fire.base_z_m + flame_height_m(fire, ambient_k=ambient_k)
+    plume = plume_flow_kg_s(fire, max(at.z_m, tip_z_m), ambient_k=ambient_k)
     return 1.0 if plume <= flow_kg_s else flow_kg_s / plume
 
 

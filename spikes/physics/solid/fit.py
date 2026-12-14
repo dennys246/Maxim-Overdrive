@@ -99,7 +99,9 @@ class PmmaObjective:
 
     def __call__(self, x: npt.ArrayLike) -> float:
         self.calls += 1
-        _, f = cone.pmma_run(self.fit_flux, pmma_params(x), fit_flux=self.fit_flux, fds_h_r=self.fds_h_r, refine=self.refine)
+        _, f = cone.pmma_run(
+            self.fit_flux, pmma_params(x), fit_flux=self.fit_flux, fds_h_r=self.fds_h_r, refine=self.refine
+        )
         return sum(score(f.get(k), t) for k, t in self.targets.items())
 
 
@@ -163,8 +165,11 @@ def run_fit(name: str, seed: int, refine: int = 1) -> dict[str, Any]:
 
     def progress(intermediate_result: Any) -> None:  # logging only; never stops the search
         gen[0] += 1
-        print(f"  gen {gen[0]} f={intermediate_result.fun:.6g} x={list(intermediate_result.x)} calls={obj.calls} "
-              f"cpu={time.process_time() - t0:.0f}s load={os.getloadavg()[0]:.2f}", flush=True)
+        print(
+            f"  gen {gen[0]} f={intermediate_result.fun:.6g} x={list(intermediate_result.x)} calls={obj.calls} "
+            f"cpu={time.process_time() - t0:.0f}s load={os.getloadavg()[0]:.2f}",
+            flush=True,
+        )
 
     res = differential_evolution(obj, bounds, seed=seed, polish=True, callback=progress)
     cpu = time.process_time() - t0
@@ -193,10 +198,16 @@ def main(argv: list[str]) -> int:
     if spec.NUMERICS != "run1" and OUT.resolve() == (HERE / "out" / "fit").resolve():
         raise SystemExit("refused: out/fit holds the first run's fits; set SOLID_FIT_OUT (launch_fits_rerun1.sh does)")
     OUT.mkdir(parents=True, exist_ok=True)
-    print(f"fit {name} seed {seed} refine {refine} numerics {spec.NUMERICS}: start (load {os.getloadavg()[0]:.2f})", flush=True)
+    print(
+        f"fit {name} seed {seed} refine {refine} numerics {spec.NUMERICS}: start (load {os.getloadavg()[0]:.2f})",
+        flush=True,
+    )
     r = run_fit(name, seed, refine)
     (OUT / f"{name}_s{seed}.json").write_text(json.dumps(r, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"fit {name} seed {seed}: done x={r['x']} f={r['objective']:.4g} nfev={r['nfev']} cpu={r['timing_reported_only']['cpu_s']:.0f}s", flush=True)
+    print(
+        f"fit {name} seed {seed}: done x={r['x']} f={r['objective']:.4g} nfev={r['nfev']} cpu={r['timing_reported_only']['cpu_s']:.0f}s",
+        flush=True,
+    )
     return 0
 
 

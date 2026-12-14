@@ -159,7 +159,9 @@ def pmma_from_fds(case: dict[str, Any], *, refine: int = 1, fds_h_r: bool) -> Bu
         Layer(tp, fds_cells(tp, diffusivity_at(comps[0], t_a), refine), comps[0].rho, (f[0], f[1], f[2], 0.0), True),
         Layer(tk, fds_cells(tk, diffusivity_at(comps[3], t_a), refine), comps[3].rho, (0.0, 0.0, 0.0, 1.0), False),
     ]
-    return finish(comps, reactions, layers, kinetics_rate(pmma_json()))  # the inputs are NIST-StMU (check_pmma_sets_agree)
+    return finish(
+        comps, reactions, layers, kinetics_rate(pmma_json())
+    )  # the inputs are NIST-StMU (check_pmma_sets_agree)
 
 
 # FDS's temperature-dependent heat of reaction (ADJUST_H, default on; read.f90 lines 7700-7820). FDS fits each
@@ -336,6 +338,12 @@ def pine_cone(
         comps.append(kp)
         layers = [Layer(L.thickness, L.n_nodes, L.rho_bulk, (*L.fractions, 0.0), L.shrinks) for L in layers]
         layers.append(
-            Layer(spec.PINE_THICKNESS, fds_cells(spec.PINE_THICKNESS, diffusivity_at(kp, t_a), refine), kp.rho, (0.0,) * 7 + (1.0,), False)
+            Layer(
+                spec.PINE_THICKNESS,
+                fds_cells(spec.PINE_THICKNESS, diffusivity_at(kp, t_a), refine),
+                kp.rho,
+                (0.0,) * 7 + (1.0,),
+                False,
+            )
         )
     return finish(comps, reactions, layers, kinetics_rate(j))

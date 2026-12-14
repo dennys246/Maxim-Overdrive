@@ -15,4 +15,4 @@
 {"intents": [{"dir": [0.0, 1.0], "effort": 0.3, "overdrive": false, "type": "move"}], "tick": 86}
 {"intents": [{"dir": [0.0, 0.0], "effort": 0.0, "overdrive": false, "type": "move"}], "tick": 91}
 {"intents": [{"dir": [0.0, 0.0], "effort": 0.0, "overdrive": false, "type": "move"}, {"type": "kindle"}], "tick": 92}
-{"end": {"digest": "3c272eddb4918735f76b72846a004f614bf0afc7dc26d9382314f6652b3269da", "tick": 4300}}
+{"end": {"digest": "d9837beb62515d3e6b17daa30115c90f6f5871665abd1e73d011af813aeedef6", "tick": 4300}}

@@ -11,6 +11,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from simcore.core.checks import shown
 from slice2_server.body import Command
 from slice2_server.wire import WireRefused
 
@@ -43,13 +44,21 @@ Intent = Move | Kindle | Strike | Say
 
 def _keys(raw: Mapping[str, object], allowed: set[str]) -> None:
     if set(raw) != allowed:
-        raise WireRefused("bad_intent", f"{raw.get('type')} takes keys {sorted(allowed)}, got {sorted(raw)}")
+        raise WireRefused(
+            "bad_intent", f"{shown(raw.get('type'))} takes keys {sorted(allowed)}, got {shown(sorted(raw))}"
+        )
 
 
 def _number(value: object, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, int | float):
         raise WireRefused("bad_intent", f"{name} must be a finite number")
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:  # an integer past a float's range (slice 2's build review, delta 2 trust SF2)
+        raise WireRefused("bad_intent", f"{name} must be a finite number") from None
+    if not math.isfinite(number):
+        raise WireRefused("bad_intent", f"{name} must be a finite number")
+    return number
 
 
 def _move(raw: Mapping[str, object]) -> Move:

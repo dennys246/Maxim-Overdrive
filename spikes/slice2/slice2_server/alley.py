@@ -34,8 +34,8 @@ DUMPSTER_MIN_M, DUMPSTER_MAX_M = (2.6, 2.0, FLOOR_TOP_M), (3.4, 2.6, 1.0)
 # The fan's intake, at the end of a duct from the wall that hangs over the dumpster (owner, 2026-12-14): 1.6 m over the
 # contents' top, over their centre. A free plume is narrow (its 1/e radius here is about 0.35 m), so an intake on the
 # wall 1 m away would draw only clean air. The duct is not in the grid: thinner than two cells, it would be a thin
-# feature (CLAUDE.md), and nothing in this slice reads it. What the fan draws is the plume's air at this point
-# (``room.intake_c``).
+# feature (CLAUDE.md), and nothing in this slice reads it. What the fan draws here is a mixed sample of the plume, not
+# its centreline (``room.draws``).
 INTAKE_M = (3.0, 2.3, 2.6)
 
 

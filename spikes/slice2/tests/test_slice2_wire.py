@@ -31,7 +31,12 @@ def test_http_is_refused_at_the_first_bytes(start: bytes) -> None:
     assert _refusal(start) == "http_refused"
 
 
-@pytest.mark.parametrize("body", [b"{", b"[1]", b'{"x": NaN}', b'{"x": Infinity}', b"\xff\xfe"])
+# Slice 2's build review (delta 2, trust SF2): a number past Python's digit limit, or nesting past its stack, raised
+# out of the decoder and closed the session as crashed, before any token was asked for.
+@pytest.mark.parametrize(
+    "body",
+    [b"{", b"[1]", b'{"x": NaN}', b'{"x": Infinity}', b"\xff\xfe", b'{"x": ' + b"9" * 5000 + b"}", b"[" * 60_000],
+)
 def test_a_body_that_is_not_a_finite_json_object_is_refused(body: bytes) -> None:
     assert _refusal(struct.pack(">I", len(body)) + body) == "bad_json"
 

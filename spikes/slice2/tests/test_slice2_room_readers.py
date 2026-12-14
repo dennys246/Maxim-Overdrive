@@ -39,6 +39,12 @@ def test_the_state_carries_the_room_as_the_sim_holds_it() -> None:
     assert all(type(got[k]) is bool for k in ("fan_on", "rack_tripped"))
 
 
+def test_before_its_first_tick_the_sim_reports_the_alleys_air_at_the_intake() -> None:
+    """The build review's DX4: a state sent before the first tick (the hello's) shows what the fan would draw."""
+    sim = Sim(config.load())
+    assert sim.intake_c() == sim.config.room.outdoor_c
+
+
 def test_the_hud_reads_exactly_the_room_keys_the_server_sends() -> None:
     read = set(re.findall(r'room\["(\w+)"\]', MAIN_GD.read_text()))
     assert read, "a precondition: the HUD reads the room"
