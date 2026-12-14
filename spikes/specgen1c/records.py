@@ -23,6 +23,8 @@ What the header's ``provenance`` holds (the frozen instrument, trees, lock, weig
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import math
 import re
 from collections.abc import Mapping, Sequence
@@ -34,13 +36,15 @@ from specgen1b.strict import FileRefused, exact_keys, read_jsonl
 
 from simcore.core.digest import check_digest, digest
 from simcore.core.refusals import Refused
+from specgen1c.feedback import FEEDBACK, SENTENCES_1B
 from specgen1c.seeds import BASE_SEEDS, GEOMETRY, LIST, ROLES, ROUND, SCHEDULE, SeedRefused, call_seed
+from specgen1c.texts import TEXTS_5
 
 FORMAT, VERSION = "specgen1c-run", 1
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")  # a file's SHA-256, as stage 1b's freeze manifest and Pack.sha256 write it
-STEPS = ("T1", "T2", "T3", "T4", "final")
+STEPS = ("P", "T1", "T2", "T3", "T4", "final")  # P: the pack step (O165)
 HEADER_KEYS = {"kind", "format", "version", "step", "pipeline", "prompt_set", "provenance"}
-PIPELINE_KEYS = {"digest", "pack", "model", "arm", "decoding", "engine"}
+PIPELINE_KEYS = {"digest", "pack", "texts", "model", "arm", "decoding", "engine"}
 SAMPLE_KEYS = {"kind", "version", "key", "prompt", "calls", "scored"}
 KEY_KEYS = {"step", "pipeline", "prompt_set", "prompt_id", "seed"}
 PROMPT_KEYS = {"stratum", "family", "seen"}
@@ -62,17 +66,33 @@ class SampleKey:
         return asdict(self)
 
 
-def pipeline(*, pack: str, model: str, arm: str, decoding: Mapping[str, Any], engine: str) -> dict[str, Any]:
-    """The header's pipeline block: its parts and their digest, the key's ``pipeline``."""
-    parts = {"pack": pack, "model": model, "arm": arm, "decoding": dict(decoding), "engine": engine}
+TEXT_FILES = (TEXTS_5, FEEDBACK, SENTENCES_1B)  # stage 1c's text files, all named whether an arm reads them or not
+
+
+def text_hashes() -> dict[str, str]:
+    """Each text file's name and the SHA-256 of its bytes, as a run's pipeline holds them (delta 2, D2-1): every
+    runner gets them here, so none can leave one out."""
+    return {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in TEXT_FILES}
+
+
+def pipeline(
+    *, pack: str, texts: Mapping[str, str], model: str, arm: str, decoding: Mapping[str, Any], engine: str
+) -> dict[str, Any]:
+    """The header's pipeline block: its parts and their digest, the key's ``pipeline``. ``texts`` maps each of stage
+    1c's text files (``TEXT_FILES``) to its SHA-256, read by the arm's calls or not, so an edit to any of them is
+    another pipeline (brief §9; delta 1, N5): one fixed set no runner can trim, at the cost of splitting a pipeline
+    on an edit to a file it never read (delta 3, F2)."""
+    parts = {"pack": pack, "texts": dict(texts), "model": model, "arm": arm, "decoding": dict(decoding)}
+    parts["engine"] = engine
     return {"digest": digest(parts), **parts}
 
 
 def header_record(
     *, step: str, pipe: Mapping[str, Any], prompt_set: str, provenance: Mapping[str, Any]
 ) -> dict[str, Any]:
-    head = {"kind": "header", "format": FORMAT, "version": VERSION, "step": step, "pipeline": dict(pipe)}
-    return {**head, "prompt_set": prompt_set, "provenance": dict(provenance)}
+    """A header holding copies of its parts, never its caller's own mappings (the pipeline's are nested)."""
+    head = {"kind": "header", "format": FORMAT, "version": VERSION, "step": step, "pipeline": copy.deepcopy(pipe)}
+    return {**head, "prompt_set": prompt_set, "provenance": copy.deepcopy(provenance)}
 
 
 def sample_record(
@@ -113,6 +133,9 @@ def _check_pipeline(pipe: Mapping[str, Any], name: str) -> None:
         raise FileRefused(f"{name}: the pipeline's model and arm are text, its decoding a mapping")
     if not _sha256_hex(parts["pack"]):
         raise FileRefused(f"{name}: the pipeline's pack is its file's SHA-256 in hex (Pack.sha256)")
+    texts, names = parts["texts"], {path.name for path in TEXT_FILES}
+    if not isinstance(texts, dict) or set(texts) != names or not all(_sha256_hex(h) for h in texts.values()):
+        raise FileRefused(f"{name}: the pipeline's texts map each of {sorted(names)} to its SHA-256 in hex")
     _digest(parts["engine"], f"{name}: the pipeline's engine")
     if pipe["digest"] != digest(parts):
         raise FileRefused(f"{name}: the pipeline's digest isn't the digest of its parts")
@@ -149,8 +172,10 @@ def _check_call_values(c: Mapping[str, Any], where: str) -> None:
         raise FileRefused(f"{where}: raw is text, reasoning and finish text or null")
     if type(c["context_overflow"]) is not bool:
         raise FileRefused(f"{where}: context_overflow is a flag")
-    if not all(_count(c[k]) for k in ("reasoning_chars", "prompt_tokens", "completion_tokens")):
-        raise FileRefused(f"{where}: reasoning_chars and token counts are whole numbers or null")
+    if not all(_count(c[k]) for k in ("prompt_tokens", "completion_tokens")):
+        raise FileRefused(f"{where}: token counts are whole numbers or null")
+    if type(c["reasoning_chars"]) is not int or c["reasoning_chars"] != len(c["reasoning"] or ""):
+        raise FileRefused(f"{where}: reasoning_chars is the length of reasoning")  # review N3, delta W-6
     wall = c["wall_s"]
     if not (wall is None or (isinstance(wall, (int, float)) and not isinstance(wall, bool) and math.isfinite(wall))):
         raise FileRefused(f"{where}: wall_s is a finite number or null")

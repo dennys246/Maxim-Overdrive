@@ -61,6 +61,8 @@ from specgen1b.outcomes import Outcome
 from specgen1b.records import SampleKey, read_run, sample_record
 from specgen1b.strict import FileRefused
 
+ALL_TIERS = bool(os.environ.get("MAXIM_OVERDRIVE_ALL_TIERS"))  # tests/conftest.py's switch, which the gate sets
+
 POOL = {p["id"]: p for p in prompts.tuning_pool()}
 TEST_RUN = ("b-arms", "test", None)
 SLICE = prompts.slice_ids(2, INST)
@@ -885,6 +887,10 @@ def _all_yes(set_dir: Path, set_name: str) -> list[str]:
     return ["--labels-dir", str(set_dir), "--labels", str(set_dir / "labels.jsonl")]
 
 
+@pytest.mark.slow
+@pytest.mark.skipif(
+    not ALL_TIERS, reason="slow: a full draw and score, 11 s (O157 (4)); set MAXIM_OVERDRIVE_ALL_TIERS=1"
+)
 def test_the_cli_draws_an_iteration_set_and_scores_its_labels(tmp_path: Path, cli: Any, capsys: Any) -> None:
     runs = [str(_run(tmp_path, a, [R0_CRATE if a == "B0" else CLEAN] * 20, SLICE, run_set=("b-arms", "tuning", 2)))
             for a in B_ARMS]  # fmt: skip
@@ -1092,6 +1098,10 @@ def _c2_run(where: Path, prov: dict[str, Any], monkeypatch: pytest.MonkeyPatch) 
     return str(out)
 
 
+@pytest.mark.slow
+@pytest.mark.skipif(
+    not ALL_TIERS, reason="slow: two scorer processes, 15 s (O157 (4)); set MAXIM_OVERDRIVE_ALL_TIERS=1"
+)
 def test_the_scorer_scores_and_draws_alike_under_two_hash_seeds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

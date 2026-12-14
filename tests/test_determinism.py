@@ -211,12 +211,85 @@ def _call_findings(node: ast.Call) -> list[str]:
     return out
 
 
+def _bodies(path: Path, tree: ast.Module, table: dict[str, set[str]]) -> dict[str, ast.FunctionDef]:
+    """The module-level functions ``table`` names for ``path``; a named function the module lacks fails, so an entry
+    can't outlive the code it names."""
+    named = table.get(path.as_posix(), set())
+    found = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in named}
+    assert set(found) == named, f"{path}: {sorted(named - set(found))} named in the scan's tables, which it lacks"
+    return found
+
+
+def _inside(functions: dict[str, ast.FunctionDef]) -> set[int]:
+    return {id(inner) for f in functions.values() for stmt in f.body for inner in ast.walk(stmt)}
+
+
+def _clock_shape(path: Path, f: ast.FunctionDef) -> list[str]:
+    """An exempt clock's body is a docstring, ``import time`` and ``return time.<clock>()``, nothing else, so it can
+    neither hand the clock out (a global, the function itself) nor reach another hidden source (review D-2)."""
+    for stmt in f.body:
+        doc = isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
+        imp = isinstance(stmt, ast.Import) and [a.name for a in stmt.names] == ["time"]
+        ret = (
+            isinstance(stmt, ast.Return) and isinstance(stmt.value, ast.Call) and not stmt.value.args
+            and _dotted(stmt.value.func) in EXEMPT_CLOCKS
+        )  # fmt: skip
+        if not (doc or imp or ret):
+            return [f"{path}:{stmt.lineno}: the exempt clock {f.name} does more than read {sorted(EXEMPT_CLOCKS)}"]
+    return []
+
+
+def _imported_module(path: Path, node: ast.ImportFrom) -> str:
+    """The absolute name an import reads, a relative one resolved against the file's package under ``spikes/``
+    (``from .host import *`` in spikes/specgen1c/calls.py is specgen1c.host; delta 3, D3-4)."""
+    if not node.level:
+        return node.module or ""
+    parts = path.parent.parts
+    package = parts[1:] if parts[:1] == ("spikes",) else parts  # a spike's import root is spikes/
+    if node.level > len(package):
+        return ""  # above the import root: Python refuses it (delta 4, NIT 5)
+    base = package[: len(package) - node.level + 1]
+    return ".".join([*base, *([node.module] if node.module else [])])
+
+
+def _clock_references(path: Path, tree: ast.Module, allowed: set[int]) -> list[str]:
+    """Each reach of an exempt clock outside the sites ``SPIKE_HOST_CALLERS`` names: ``host.wall_clock``, an import
+    of it or a star import of its module, or, in its own module, its bare name (``call`` calling it: review D-2).
+    A name spelled as a string (``getattr``, ``vars``) is deliberate evasion, which this scan doesn't guard
+    (docs/code_review.md's threat model for the input lint)."""
+    names = {n for table in SPIKE_HOST_FUNCTIONS.values() for n in table}
+    own = SPIKE_HOST_FUNCTIONS.get(path.as_posix(), set())
+    # an exempt module's import name: spikes/specgen1c/host.py is specgen1c.host (delta 2, W2-5 and Exec SF-3)
+    hosts = {Path(p).with_suffix("").relative_to("spikes").as_posix().replace("/", ".") for p in SPIKE_HOST_FUNCTIONS}
+    out = []
+    for node in ast.walk(tree):
+        hit = (
+            (isinstance(node, ast.Attribute) and node.attr in names)
+            or (isinstance(node, ast.ImportFrom) and any(
+                a.name in names or (a.name == "*" and _imported_module(path, node) in hosts) for a in node.names))
+            or (isinstance(node, ast.Name) and node.id in own)
+        )  # fmt: skip
+        if hit and id(node) not in allowed:
+            out.append(f"{path}:{getattr(node, 'lineno', 0)}: reaches an exempt clock outside SPIKE_HOST_CALLERS")
+    return out
+
+
+def _exempt_nodes(path: Path, tree: ast.Module) -> tuple[set[int], list[str]]:
+    """The nodes the hidden-sources scan skips (the exempt clocks' bodies) and what the exemption's own rules find."""
+    clocks = _bodies(path, tree, SPIKE_HOST_FUNCTIONS)
+    callers = _bodies(path, tree, SPIKE_HOST_CALLERS)
+    hits = [h for f in clocks.values() for h in _clock_shape(path, f)]
+    return _inside(clocks), hits + _clock_references(path, tree, _inside(clocks) | _inside(callers))
+
+
 def findings(path: Path, source: str) -> list[str]:
     tree = ast.parse(source)
     # Judge only the outermost attribute of a chain, so np.random.rand is one finding, not three.
     inner = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
-    out = []
+    exempt, out = _exempt_nodes(path, tree)
     for node in ast.walk(tree):
+        if id(node) in exempt:
+            continue
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             hits = _import_findings(node)
         elif isinstance(node, (ast.Attribute, ast.Name)) and id(node) not in inner:
@@ -311,7 +384,21 @@ SPIKE_HOST = {
     "spikes/slice/slice_server/voice.py",
     "spikes/specgen1b/serve.py",  # stage 1b's host side: each model call's wall time (M9's cost) and C2's start date
 }
-MUST_SCAN_SPIKES = {"spikes/slice/slice_server/sim.py", "spikes/slice/tests/test_voice.py"}
+# A spike host whose clock is a parameter is exempt by function, not module (stage 1c plan step 2, O157 (4)): the
+# body of each named module-level function is skipped, and every other line of the module is scanned.
+SPIKE_HOST_FUNCTIONS = {"spikes/specgen1c/host.py": {"wall_clock"}}
+EXEMPT_CLOCKS = {"time.monotonic", "time.perf_counter"}
+# The one place each exempt clock may be reached: the runners' entry points, which hand it in (review D-2). A test
+# passes a fake clock; spikes/specgen1c/tests/conftest.py makes the real one raise there (review D-1).
+SPIKE_HOST_CALLERS = {
+    "spikes/specgen1c/replay.py": {"main"},
+    # the guard's own proof: it calls the clock to show the conftest makes it raise
+    "spikes/specgen1c/tests/test_specgen1c_harness.py": {"test_no_test_reaches_the_real_clock"},
+}
+MUST_SCAN_SPIKES = {
+    "spikes/slice/slice_server/sim.py", "spikes/slice/tests/test_voice.py", *SPIKE_HOST_FUNCTIONS,
+    *SPIKE_HOST_CALLERS,
+}  # fmt: skip
 
 
 def scanned_files() -> list[Path]:
@@ -493,6 +580,68 @@ def test_the_scan_ignores(source):
 
 def test_a_chain_is_one_finding():
     assert len(findings(Path("x.py"), "x = np.random.rand(3)\n")) == 1
+
+
+HOST = Path("spikes/specgen1c/host.py")
+EXEMPT_BODY = "def wall_clock():\n    import time\n    return time.monotonic()\n"
+
+
+def test_a_function_exemption_skips_only_that_functions_body():
+    assert findings(HOST, EXEMPT_BODY) == []
+    elsewhere = EXEMPT_BODY + "def call():\n    return time.monotonic()\n"
+    assert [f.split(": ", 1)[1] for f in findings(HOST, elsewhere)] == ["uses time.monotonic: the wall clock"]
+    assert findings(HOST, "import time\n" + EXEMPT_BODY), "a module-level import is outside the function"
+    assert findings(Path("spikes/other.py"), EXEMPT_BODY), "the exemption names one module's function"
+
+
+def test_a_function_exemption_must_name_a_function_the_module_has():
+    with pytest.raises(AssertionError, match="wall_clock"):
+        findings(HOST, "def clock():\n    return 0.0\n")
+    with pytest.raises(AssertionError, match="main"):
+        findings(Path("spikes/specgen1c/replay.py"), "def run():\n    return 0\n")
+
+
+@pytest.mark.parametrize(
+    ("path", "source"),
+    [
+        (HOST, EXEMPT_BODY + "def call(clock=None):\n    return wall_clock()\n"),  # review D-2's escape
+        (HOST, EXEMPT_BODY + "CLOCK = wall_clock\n"),
+        (Path("spikes/specgen1c/calls.py"), "from specgen1c.host import wall_clock\n"),
+        (Path("spikes/specgen1c/calls.py"), "def f():\n    return host.wall_clock()\n"),
+        (Path("spikes/specgen1c/calls.py"), "from specgen1c.host import *\n"),
+        (Path("spikes/specgen1c/calls.py"), "from specgen1c.runner import wall_clock\n"),  # a re-export
+        (Path("spikes/specgen1c/calls.py"), "from .host import *\n"),  # delta 3, D3-4
+        (Path("spikes/specgen1c/tests/test_x.py"), "from ..host import *\n"),
+        (Path("spikes/specgen1c/replay.py"), "def main():\n    pass\ndef other():\n    return host.wall_clock\n"),
+    ],
+)
+def test_the_exempt_clock_is_reached_only_where_the_scan_allows(path, source):
+    assert any("outside SPIKE_HOST_CALLERS" in f for f in findings(path, source)), source
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "    global T\n    import time\n    T = time.monotonic\n    return T()\n",
+        "    import time\n    return time.monotonic\n",
+        "    import random\n    return random.random()\n",
+        "    import time\n    return time.time()\n",
+    ],
+)
+def test_the_exempt_clock_only_reads_a_monotonic_clock(body):
+    assert any("does more than read" in f for f in findings(HOST, "def wall_clock():\n" + body)), body
+
+
+def test_a_star_import_of_another_module_is_not_a_reach_of_the_clock():
+    assert findings(Path("spikes/specgen1c/calls.py"), "from specgen1c.records import *\n") == []
+    assert findings(Path("spikes/specgen1c/calls.py"), "from .records import *\n") == []
+    assert findings(Path("spikes/specgen1c/calls.py"), "from . import *\n") == []
+    assert findings(Path("spikes/specgen1c/tests/test_x.py"), "from ....host import *\n") == []  # above the root
+
+
+def test_the_named_caller_may_hand_the_clock_in():
+    source = "def main(clock=None):\n    return clock or host.wall_clock\n"
+    assert findings(Path("spikes/specgen1c/replay.py"), source) == []
 
 
 # The digest scene has boxes only. A cylinder's mask squares its radius as radius_m**2, as fa27d5f did; r*r is not
