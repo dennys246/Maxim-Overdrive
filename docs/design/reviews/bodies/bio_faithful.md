@@ -2,7 +2,7 @@
 
 Reader: the Bio-faithful integration lens (`docs/code_review.md`). Diff: `91120b1..e875376` (the draft's index tree,
 uncommitted). Read: `bodies.md` whole; the in-place edits to `tile_and_client.md`, `sem_stimuli.md`, `fire_model.md`,
-`checklists.md` and `roadmap.md`; `sem_stimuli.md` §0–§6.2, §7.4, §9; the 5b brief; O171 and lesson 70 read-only from
+`checklists.md` and `roadmap.md`; `sem_stimuli.md` §0–§6.2, §7.4, §9; the 5b brief; O171 and lesson 71 read-only from
 `phase3/affordance-lifecycle` (`91ef7b5`); lessons 24, 46, 62, 66.
 
 **Maxim, read through GitHub at `origin/main` `20230c2273524b43d8f054461f849c2e4c52ba03` (2026-12-13), read only, nothing
@@ -47,9 +47,9 @@ consequence needs the same distinction, amended in the fold's commit. Unverified
 ### BF-B2. For an NPC, holding and its refusals have no perception path, and nothing tracks the gap
 
 **Anchor:** `bodies.md::§10` (finding 2, "the world's half is here"), `§7.2`, `§6.3`; against `sem_stimuli.md::§6.2`
-(D15), lesson 46's consequence, and lesson 70 ("the world … tells the agent as a fact").
+(D15), lesson 46's consequence, and lesson 71 ("the world … tells the agent as a fact").
 
-**Defect.** The design makes holding a fact the world owns. That's right (below), and lesson 70's consequence is that
+**Defect.** The design makes holding a fact the world owns. That's right (below), and lesson 71's consequence is that
 the world then *tells the agent*. In the draft no channel does. Under D15 the receipt is `accepted` for every stage-2
 result, and no row reports what the hand holds or what a held thing has left: §10 defers it to "a later row with the
 agent line", which names no row, no site set, no owner section and no trigger. D15 strips stage-2 results because
@@ -151,7 +151,7 @@ relative to the head, an act's target by percept id), and the adapter reduces it
 (`nac.py:676-682`) cold steers to `warm`, `fire`, `blanket` or `huddle`, hunger to `eat`, `pick_up`, `food`,
 `consume` or `feed`. v1's `kindle`, `grab` and `douse` match none. The draft says neither whether the NPC builder
 renames intent kinds for Maxim nor who decides. It also doesn't say whether a held act appears on an NPC's tool
-surface only while held, which would be the host telling the agent a fact, lesson 70's consequence. If acts are always
+surface only while held, which would be the host telling the agent a fact, lesson 71's consequence. If acts are always
 present instead, every NPC is born knowing `douse`, which O171 R2 puts in the learner.
 
 **Failure scenario.** A cold Phase 4 NPC holding a torch gets no drive push toward `kindle`. Or a builder names the
@@ -189,7 +189,7 @@ gives only the physics divergence.
 
 **Failure scenario.** In Phase 4 the extinguisher lies in the alley. The player sees it; the NPC cannot perceive it,
 so it can never learn to fetch it (OD-C19 L1, "what an agent may act toward is what its senses delivered"). A fix
-then lands as a scene list for NPCs, which is the oracle lesson 70 rejects.
+then lands as a scene list for NPCs, which is the oracle lesson 71 rejects.
 
 **Proposed** (unverified): the Known gap states the perception consequence, and §7.2 names the items table as an
 input the server-side renderer must read when OD-C18's renderer is designed.

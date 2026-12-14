@@ -99,7 +99,7 @@ exist.
 
 **E10. The design depends on PR #133 and conflicts with it, and says neither.** It cites O171, OD-C19 L2 and OD-I14
 (none on main: `grep -c` in `docs/roadmap.md` gives 0 for OD-C19 and OD-I14) and "the lesson on holding, on PR #133"
-(lesson 70 there). Main's brief still reads, at input 2, "Ask the owner … before writing it in"; #133 rewrites that
+(lesson 71 there). Main's brief still reads, at input 2, "Ask the owner … before writing it in"; #133 rewrites that
 input to the O171 ruling. Both branches edit `docs/roadmap.md`'s 5b row (`git diff 91120b1...phase3/affordance-lifecycle
 -- docs/roadmap.md` shows #133's edit to the same line), so they conflict. *Failure:* merged first, this branch puts
 on main a design citing a decision and roadmap items that don't exist there, answering a brief that says the opposite;

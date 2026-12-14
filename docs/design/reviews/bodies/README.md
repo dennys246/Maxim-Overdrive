@@ -67,12 +67,11 @@ set them.
 
 **The delta round waits for the owner's rulings,** so its one round reads the fold and the rulings together.
 
-**This branch merges after #133.** The round 1 reports cite lesson 70, which is on #133, so
-`lint_standards --base origin/main` fails with six findings, all of them those citations. The fold froze the
-reports with a `freeze.sha256` to silence that. The author removed it as a band-aid: if #134 merges first, #133's
-lesson is renumbered, and frozen reports would cite the wrong lesson with nothing to catch it. Once #133 is on main,
-merge main into this branch and rerun the lint. If the lesson moved, `scripts/records.py renumber` rewrites the
-citations.
+**The lesson-70 citations, resolved.** The round 1 reports cited #133's lesson on holding as lesson 70. #134
+merged first and took 70, so #133 renumbered its lesson to 71 before merging (f6b2e62). This branch merged main
+(c9dc43b), and `scripts/records.py renumber 70=71` moved the reports' seven citations. Those are the only edits to
+the round 1 reports. Each line was read by hand. The fold had silenced these citations with a `freeze.sha256`; the
+author removed it, because frozen reports would have kept pointing at #134's lesson 70 with nothing to catch it.
 
 ## BF-S1, verified by a Maxim run (B44; run by maxim-overdrive-f0, 2026-12-12)
 
