@@ -13,7 +13,8 @@ on, reviewed before code, with every mechanism that only running can check moved
 
 `tile_and_client.md` §2 to §4 (frozen at v3: the body model, the actor table and pilots, movement in integers,
 the intent door, the `Frame`), `sem_stimuli.md` v5's 5b half (§3.1, §4.5, §7.1, §7.3), and `boundaries.md` §6.2's
-`invocation` rule. Link to them (CLAUDE.md, "One owner per contract"). Where an input below changes one of them,
+`invocation` rule, and `fire_model.md` §5.4's body acts (O171 moves its Phase 4 `carry` and `drop` into 5b). Link
+to them (CLAUDE.md, "One owner per contract"). Where an input below changes one of them,
 the change is a contract edit in that section, in place, never a second statement.
 
 ## The inputs to place, each a contract line, a checklist test, or declined with a reason
@@ -23,11 +24,14 @@ the change is a contract edit in that section, in place, never a second statemen
    body-local metres and a cross-tier test; gaze first among the drawn behaviours; appearance as body-instance world
    state that NPCs can perceive; scars only from damage lived through; skin tone drawn per NPC. The client's figure is
    step 8's, not yours.
-2. **The owner's action-bar idea** (2026-12-03, not a ruling: `reviews/slice_week4/session4.md`): an inventory and an
-   action bar, keys 1 to 0, whose items and actions are joined SEM bundles, and a sense key that opens a bar of nearby
-   components, for the player and NPCs alike. The research note's recommendations (`reviews/slice_week4/
-   action_bar_dive.md`) are not ruled either. Ask the owner whether it belongs in 5b, a later step or Phase 5, with
-   your recommendation, before writing it in.
+2. **Held things, ruled (O171):** one held thing per body, grabbed and dropped as body acts, whose two or three acts
+   sit on M1, M2 and shift+M1 for the player and are offered tools for NPCs; no world rule on which acts an actor
+   knows; direct control, so an act aimed at the world carries its point. O171 is the ruling; place each part as a
+   contract line or a checklist test. The owner's earlier action-bar idea (2026-12-03, `reviews/slice_week4/
+   session4.md`: an inventory, a 1–0 bar and a sense key) is a later extension that 5b declines, citing O171. Its
+   Maxim half is OD-C19 (O170). The research note's account of Maxim's pick-up (`reviews/slice_week4/
+   action_bar_dive.md`) is optimistic: Maxim's bug D86 finds it unreachable in production (OD-I14), and the world
+   owns who holds what regardless (lesson 71).
 3. **Slice 1's four findings** (`docs/plans/vertical_slice_verdict.md`): a player `douse`; a voice that sees its
    affordances and its last action's result (lesson 46); hysteresis on the vendor's flee; more than one extinguisher
    charge. Say for each whether it is engine contract (5b), game data, or a slice 2 or agent-line concern.
