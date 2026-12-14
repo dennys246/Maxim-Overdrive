@@ -7,9 +7,11 @@
   entry to the whole of the name pattern (JSON Schema's ``pattern`` searches, and ``$`` matches before a final
   newline): under a grammar neither can break, and without one a break is refused, never guessed at.
 - **References** (``parts_ref``), causes in the brief's order, the first that holds: a duplicate name, a part named
-  ``floor``, an ``on`` entry naming no part, a part on itself, a part with no chain to the floor.
+  ``floor``, "floor" with other entries in an ``on`` (O165a: floor goes alone), an ``on`` entry naming no part, a part
+  on itself, a part with no chain to the floor.
 - **Budget** (``parts_budget``): more than 12 parts (cause ``parts``), then counts summing past
-  ``imagination.Budget``'s primitive limit (cause ``primitives``), read from the engine's default budget.
+  ``imagination.Budget``'s primitive limit (cause ``primitives``), read from the engine's default budget; each fault
+  carries the count it found and the limit.
 
 A fault carries whole-number indices only (stage 1b's ``Fault``); a part's name, held to r1's part-name pattern, is
 looked up by index where a sentence names it (brief §3's one exception). ``insert`` turns an ``r1p`` geometry reply
@@ -37,10 +39,10 @@ from specgen1b.strict import FileRefused, exact_keys, read_yaml_mapping, version
 from simcore.core.imagination import DEFAULT_BUDGET
 from simcore.core.refusals import Refused
 from simcore.protocol.strict_json import decode
-from specgen1c import HERE, STAGE1B
+from specgen1c import HERE
 
 FORMATS = HERE / "formats.yaml"
-PACK_4 = STAGE1B / "packs" / "pack_04.yaml"
+PACK_5 = HERE / "packs" / "pack_05.yaml"  # stage 1c's pack (O165), whose r1_h3 parts_1's copies are held to
 PARTS_1, R1P = "parts-1", "r1p"
 FLOOR = "floor"
 LIST_STEP = 0  # before any geometry: stage 1b's steps are 1 to 5, so a list fault sorts first
@@ -75,7 +77,7 @@ def _schema_at(schema: Mapping[str, Any], *path: str | int) -> Any:
 
 _NAME = ("properties", "parts", "items", "properties", "name", "pattern")
 _ON = ("properties", "parts", "items", "properties", "on", "anyOf", 1)
-# Each copied value, where parts-1 holds it and where pack 4's r1_h3 holds its owner (the function list's owner is
+# Each copied value, where parts-1 holds it and where pack 5's r1_h3 holds its owner (the function list's owner is
 # the instrument, checked apart).
 _COPIES = {
     "a part name's pattern": (_NAME, _NAME),
@@ -90,8 +92,8 @@ def _copies(schema: Mapping[str, Any], owners: Mapping[str, Any]) -> list[tuple[
     return [(what, _schema_at(schema, *here), owners[what]) for what, (here, _) in _COPIES.items()]
 
 
-def read_formats(path: Path, pack_path: Path = PACK_4) -> dict[str, Any]:
-    """``formats.yaml``: version 1, and ``parts_1``'s copied values equal to their owners' (pack 4's r1_h3, and the
+def read_formats(path: Path, pack_path: Path = PACK_5) -> dict[str, Any]:
+    """``formats.yaml``: version 1, and ``parts_1``'s copied values equal to their owners' (pack 5's r1_h3, and the
     instrument's function list). A file of another shape, this one or the pack, is refused by name, never a
     traceback."""
     raw = read_yaml_mapping(path)
@@ -170,8 +172,17 @@ def _floor_name(parts: Sequence[ListedPart]) -> Fault | None:
     return None
 
 
+def _on_floor_mixed(parts: Sequence[ListedPart]) -> Fault | None:
+    """ "floor" with other entries, part names or a second "floor": the floor goes alone, as ``["floor"]`` (the
+    prompt review's A11)."""
+    for p, part in enumerate(parts):
+        if FLOOR in part.on and part.on != (FLOOR,):
+            return _fault("parts_ref", "on_floor_mixed", part=p, entry=part.on.index(FLOOR))
+    return None
+
+
 def _on_unknown(parts: Sequence[ListedPart]) -> Fault | None:
-    """An entry naming no part: ``["floor"]`` alone is the floor; "floor" beside part names names no part."""
+    """An entry naming no part (``["floor"]`` alone is the floor, and floor beside names is refused before this)."""
     names = [part.name for part in parts]
     for p, part in enumerate(parts):
         if part.on == (FLOOR,):
@@ -205,7 +216,7 @@ def _no_chain(parts: Sequence[ListedPart]) -> Fault | None:
     return None
 
 
-PARTS_REF_CAUSES = (_duplicate_name, _floor_name, _on_unknown, _on_self, _no_chain)
+PARTS_REF_CAUSES = (_duplicate_name, _floor_name, _on_floor_mixed, _on_unknown, _on_self, _no_chain)
 
 
 def parts_ref(parts: Sequence[ListedPart]) -> Fault | None:
@@ -219,18 +230,28 @@ def parts_ref(parts: Sequence[ListedPart]) -> Fault | None:
 
 def parts_budget(parts: Sequence[ListedPart], max_primitives: int = MAX_PRIMITIVES) -> Fault | None:
     if len(parts) > MAX_PARTS:
-        return _fault("parts_budget", "parts", limit=MAX_PARTS)
-    if sum(p.count for p in parts) > max_primitives:
-        return _fault("parts_budget", "primitives", limit=max_primitives)
+        return _fault("parts_budget", "parts", count=len(parts), limit=MAX_PARTS)
+    total = sum(p.count for p in parts)
+    if total > max_primitives:
+        return _fault("parts_budget", "primitives", count=total, limit=max_primitives)
     return None
 
 
-def check_list(content: str, finish: str | None, schema: Mapping[str, Any] | None = None) -> PartsList | Fault:
-    """One list call's verdict: read, then references, then the budget; the first fault ends the checks."""
+def judge_list(
+    content: str, finish: str | None, schema: Mapping[str, Any] | None = None
+) -> tuple[PartsList | None, PartsList | Fault]:
+    """One list call: the list as written (None when it didn't read) and its verdict, read, then references, then
+    the budget, the first fault ending the checks. The list as written is what a fault's sentence names parts from
+    (``feedback.list_message``)."""
     read = read_parts(content, finish, parts_schema() if schema is None else schema)
     if isinstance(read, Fault):
-        return read
-    return parts_ref(read.parts) or parts_budget(read.parts) or read
+        return None, read
+    return read, parts_ref(read.parts) or parts_budget(read.parts) or read
+
+
+def check_list(content: str, finish: str | None, schema: Mapping[str, Any] | None = None) -> PartsList | Fault:
+    """One list call's verdict (``judge_list``'s)."""
+    return judge_list(content, finish, schema)[1]
 
 
 def plan_parts(listed: PartsList) -> list[dict[str, Any]]:
@@ -262,7 +283,7 @@ def insert(content: str, listed: PartsList, *, grammar: bool) -> str:
     - Under a grammar, an ``r1p`` reply that repeats a key is passed on as it is: rewriting it would keep only the
       last of the key, so a hosted whole-reply object's repeat would never reach step 1's refusal. Locally (no hosted
       schema) it reads as ``r1p``, never r1, and fails step 2 as ``plan_form``; llama.cpp's grammar can't emit one.
-    - ``grammar`` is the call's ``constrained``, the same value step 1's ``check_attempt`` is given.
+    - ``grammar`` is whether the call decoded under a grammar, the same value step 1's ``check_attempt`` is given.
     - Any other ``r1p`` reply gets the list as its plan and is otherwise kept as written, a missing or extra key
       included, so steps 1 to 5 judge its form as they judge r1's.
     """

@@ -1,7 +1,7 @@
 # Stage 1c's own reply formats (stage1c_brief.md §4, §9), versioned here until the frozen instrument holds them.
 # `parts_1` is the JSON Schema a parts-list call decodes under (llama.cpp compiles it into the call's grammar) and that
 # this side holds every reply to. Two of its values are copies whose owners are elsewhere, and the reader refuses this
-# file unless they match: a part's name pattern is pack 4's r1 part-name pattern (r1_h3, B3's form), and `function`
+# file unless they match: a part's name pattern is pack 5's r1 part-name pattern (r1_h3, B3's form), and `function`
 # is stage 1b's instrument list. The parts cap is r1's own (16, the most plan parts an r1 object can hold), not §4's
 # 12: past 12 is `parts_budget`, a refusal with its own sentence, which a grammar bound at 12 would make unreachable.
 version: 1

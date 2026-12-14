@@ -18,7 +18,7 @@ from specgen1b.reply import PLAN_FORM
 from specgen1b.strict import FileRefused
 from specgen1c import feedback, listcheck, parts
 from specgen1c.feedback import Sentences, count_sentence, history_line, list_message, load_sentences, read_sentences
-from specgen1c.parts import FORMATS, PACK_4, PartsList, check_list, insert, parts_schema, read_formats
+from specgen1c.parts import FORMATS, PartsList, check_list, insert, parts_schema, read_formats
 
 from simcore.core.imagination import DEFAULT_BUDGET
 
@@ -34,11 +34,11 @@ def _cause(found: object) -> tuple[str, str | None, dict[str, int]]:
 # --- the schema file ------------------------------------------------------------------------------------------------
 
 
-def test_the_schema_copies_pack_4s_part_name_pattern_and_the_instruments_functions() -> None:
+def test_the_schema_copies_pack_5s_part_name_pattern_and_the_instruments_functions() -> None:
     item = SCHEMA["properties"]["parts"]["items"]["properties"]
-    pack4 = yaml.safe_load(PACK_4.read_text())["schemas"]["r1_h3"]["properties"]["parts"]["items"]["properties"]
-    assert item["name"]["pattern"] == pack4["name"]["pattern"] == item["on"]["anyOf"][1]["items"]["pattern"]
-    assert item["function"]["enum"] == pack4["function"]["enum"]
+    pack5 = yaml.safe_load(parts.PACK_5.read_text())["schemas"]["r1_h3"]["properties"]["parts"]["items"]["properties"]
+    assert item["name"]["pattern"] == pack5["name"]["pattern"] == item["on"]["anyOf"][1]["items"]["pattern"]
+    assert item["function"]["enum"] == pack5["function"]["enum"]
     assert parts.MAX_PRIMITIVES == DEFAULT_BUDGET.max_primitives == 32
 
 
@@ -60,11 +60,11 @@ def _item(raw: dict[str, Any]) -> dict[str, Any]:
     [
         (lambda r: r.update(version=2), "version 2 is not 1"),
         (lambda r: r.update(extra=1), "unknown keys"),
-        (lambda r: _item(r)["name"].update(pattern="^[a-z]+$"), r"pack_04\.yaml's"),
-        (lambda r: _item(r)["on"]["anyOf"][1]["items"].update(pattern="^[a-z]+$"), r"pack_04\.yaml's"),
+        (lambda r: _item(r)["name"].update(pattern="^[a-z]+$"), r"pack_05\.yaml's"),
+        (lambda r: _item(r)["on"]["anyOf"][1]["items"].update(pattern="^[a-z]+$"), r"pack_05\.yaml's"),
         (lambda r: _item(r)["function"]["enum"].append("lamp"), "function enum"),
-        (lambda r: r["parts_1"]["properties"]["parts"].update(maxItems=17), r"the parts cap must be pack_04\.yaml's"),
-        (lambda r: _item(r)["on"]["anyOf"][1].update(maxItems=5), r"an on list's cap must be pack_04\.yaml's"),
+        (lambda r: r["parts_1"]["properties"]["parts"].update(maxItems=17), r"the parts cap must be pack_05\.yaml's"),
+        (lambda r: _item(r)["on"]["anyOf"][1].update(maxItems=5), r"an on list's cap must be pack_05\.yaml's"),
         (lambda r: r.update(parts_1=[]), "parts_1 isn't the schema this code reads"),
         (lambda r: _item(r).update(where=_item(r).pop("on")), "parts_1 isn't the schema this code reads"),
         (lambda r: _item(r)["on"].update(anyOf=[]), "parts_1 isn't the schema this code reads"),
@@ -78,11 +78,11 @@ def test_the_formats_file_is_refused_unless_its_copies_match_their_owners(
 
 
 def test_the_formats_file_is_refused_against_a_pack_with_another_pattern(tmp_path: Path) -> None:
-    pack = yaml.safe_load(PACK_4.read_text())
+    pack = yaml.safe_load(parts.PACK_5.read_text())
     pack["schemas"]["r1_h3"]["properties"]["parts"]["items"]["properties"]["name"]["pattern"] = "^[a-z]{1,4}$"
-    other = tmp_path / "pack_04.yaml"
+    other = tmp_path / "pack_05.yaml"
     other.write_text(yaml.safe_dump(pack))
-    with pytest.raises(FileRefused, match=r"pack_04\.yaml's"):
+    with pytest.raises(FileRefused, match=r"pack_05\.yaml's"):
         read_formats(FORMATS, other)
 
 
@@ -99,11 +99,11 @@ def test_the_formats_file_is_refused_against_a_pack_with_another_pattern(tmp_pat
 def test_the_formats_file_is_refused_by_name_against_a_pack_whose_r1_h3_is_another_shape(
     tmp_path: Path, edit: Any
 ) -> None:
-    pack = yaml.safe_load(PACK_4.read_text())
+    pack = yaml.safe_load(parts.PACK_5.read_text())
     edit(pack)
-    other = tmp_path / "pack_04.yaml"
+    other = tmp_path / "pack_05.yaml"
     other.write_text(yaml.safe_dump(pack))
-    with pytest.raises(FileRefused, match=r"pack_04\.yaml: r1_h3 isn't the schema"):
+    with pytest.raises(FileRefused, match=r"pack_05\.yaml: r1_h3 isn't the schema"):
         read_formats(FORMATS, other)
 
 
@@ -174,12 +174,14 @@ def test_a_truncated_reply_is_parts_read_before_it_is_parsed() -> None:
         ([listed("a", ["floor"]), listed("b", ["a"]), listed("a", ["b"])], "duplicate_name", {"part": 2, "other": 0}),
         ([listed("a", ["floor"]), listed("floor", ["a"])], "floor_name", {"part": 1}),
         ([listed("a", ["floor"]), listed("b", ["c"])], "on_unknown", {"part": 1, "entry": 0}),
-        ([listed("a", ["floor"]), listed("b", ["a", "floor"])], "on_unknown", {"part": 1, "entry": 1}),
+        ([listed("a", ["floor"]), listed("b", ["a", "floor"])], "on_floor_mixed", {"part": 1, "entry": 1}),
         ([listed("a", ["floor"]), listed("b", ["a", "b"])], "on_self", {"part": 1}),
         ([listed("a", ["floor"]), listed("b", ["c"]), listed("c", ["b"])], "no_chain", {"part": 1}),
-        # the causes' order: a duplicate is found before a part named floor, a floor name before an unknown entry
+        # the causes' order: a duplicate is found before a part named floor, a floor name before floor beside names,
+        # floor beside names before an unknown entry
         ([listed("floor", ["x"]), listed("floor", ["floor"])], "duplicate_name", {"part": 1, "other": 0}),
         ([listed("floor", ["x"])], "floor_name", {"part": 0}),
+        ([listed("a", ["x", "floor"])], "on_floor_mixed", {"part": 0, "entry": 1}),
         ([listed("a", ["x", "a"])], "on_unknown", {"part": 0, "entry": 0}),
         ([listed("a", ["a"]), listed("b", ["c"])], "on_unknown", {"part": 1, "entry": 0}),
         ([listed("a", ["a"])], "on_self", {"part": 0}),
@@ -203,7 +205,7 @@ def _many(n: int, count: int = 1) -> str:
 
 def test_twelve_parts_pass_and_thirteen_are_parts_budget() -> None:
     assert isinstance(check_list(_many(12), "stop"), PartsList)
-    assert _cause(check_list(_many(13), "stop")) == ("parts_budget", "parts", {"limit": 12})
+    assert _cause(check_list(_many(13), "stop")) == ("parts_budget", "parts", {"count": 13, "limit": 12})
 
 
 def test_counts_summing_past_the_engines_primitive_limit_are_parts_budget() -> None:
@@ -211,10 +213,14 @@ def test_counts_summing_past_the_engines_primitive_limit_are_parts_budget() -> N
     five = parts_text(
         listed("p0", ["floor"], 8), *(listed(f"p{i}", ["p0"], 6) for i in range(1, 5)), listed("p5", ["p0"], 1)
     )
-    assert _cause(check_list(five, "stop")) == ("parts_budget", "primitives", {"limit": 32})
+    assert _cause(check_list(five, "stop")) == ("parts_budget", "primitives", {"count": 33, "limit": 32})
     assert isinstance(STOOL, PartsList)  # the stool lists 3 primitives: the limit is the one passed, not a copy
     assert parts.parts_budget(STOOL.parts, max_primitives=3) is None
-    assert _cause(parts.parts_budget(STOOL.parts, max_primitives=2)) == ("parts_budget", "primitives", {"limit": 2})
+    assert _cause(parts.parts_budget(STOOL.parts, max_primitives=2)) == (
+        "parts_budget",
+        "primitives",
+        {"count": 3, "limit": 2},
+    )
 
 
 def test_references_are_checked_before_the_budget() -> None:
@@ -287,35 +293,99 @@ def test_the_list_check_runs_only_after_step_5() -> None:
 # --- the sentences --------------------------------------------------------------------------------------------------
 
 
+def test_every_list_cause_has_its_indices_and_its_sentences_slots() -> None:
+    assert set(feedback.LIST_AT) == set(feedback.LIST_SLOTS)
+    gives = {"part": {"name"}, "entry": {"entry"}, "count": {"count"}, "limit": {"limit"}, "other": set()}
+    for key, at in feedback.LIST_AT.items():  # each sentence's slots come from what its fault carries
+        assert feedback.LIST_SLOTS[key] <= set().union(*(gives[k] for k in at)), key
+    causes = {c.__name__.lstrip("_") for c in parts.PARTS_REF_CAUSES}
+    assert {cause for code, cause in feedback.LIST_AT if code == "parts_ref"} == causes
+
+
+WRITTEN = PartsList(
+    (
+        parts.ListedPart("seat", "named", 1, "seat", ("legs",)),
+        parts.ListedPart("legs", "named", 2, "leg", ("seat", "floor")),
+    )
+)
+
+
 def test_every_list_fault_has_its_sentence_and_the_closing() -> None:
     s = load_sentences()
-    for (code, cause), slots in feedback.LIST_SLOTS.items():
-        f = Fault(parts.LIST_STEP, code, cause, tuple((k, 3) for k in sorted(slots)))
-        text = list_message(f, s)
+    for (code, cause), at in feedback.LIST_AT.items():
+        f = Fault(parts.LIST_STEP, code, cause, tuple((k, 1) for k in sorted(at)))
+        text = list_message(f, WRITTEN, s)
         assert text.startswith(f"{code}: ")
         assert text.endswith(s.closing_list)
         assert "{" not in text
+        assert "part 1" not in text  # the list call's faults name parts as the model did, never by index
+
+
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [
+        (
+            [listed("a", ["floor"]), listed("b", ["c"])],
+            "parts_ref: b's on list names c, which is not a part in the list.",
+        ),
+        (
+            [listed("a", ["floor"]), listed("b", ["a", "floor"])],
+            "parts_ref: b's on list names floor with other entries",
+        ),
+        ([listed("a", ["floor", "floor"])], "parts_ref: a's on list names floor with other entries"),  # delta 1, N-a
+        ([listed("a", ["floor"]), listed("a", ["floor"])], "parts_ref: two parts are named a;"),
+        ([listed("a", ["a"])], "parts_ref: a's on list names a itself."),
+    ],
+)
+def test_a_refused_lists_message_names_its_parts_as_written(given: list[dict[str, Any]], said: str) -> None:
+    text = parts_text(*given)
+    f = check_list(text, "stop")
+    assert isinstance(f, Fault)
+    written = parts.read_parts(text, "stop", parts.parts_schema())
+    assert isinstance(written, PartsList)
+    assert list_message(f, written).startswith(said)
+
+
+def test_a_budget_message_gives_the_count_found_and_the_limit() -> None:
+    f = check_list(_many(13), "stop")
+    assert isinstance(f, Fault)
+    assert list_message(f).startswith("parts_budget: the list has 13 parts; the most it may have is 12.")
 
 
 def test_a_count_sentence_names_the_part_by_its_listed_name() -> None:
     assert isinstance(STOOL, PartsList)
     f = Fault(listcheck.COUNT_STEP, "parts_count", None, (("part", 1), ("count", 2), ("built", 1)))
-    assert count_sentence(f, STOOL) == "parts_count: part 1 (legs) is listed with 2 primitives but has 1."
+    assert count_sentence(f, STOOL) == "parts_count: part 1 (legs) needs at least 2 primitives and has 1."
     with pytest.raises(KeyError, match="parts_count"):
         count_sentence(Fault(listcheck.COUNT_STEP, "parts_count", None, (("part", 1),)), STOOL)
 
 
-def test_a_fault_whose_indices_dont_fit_its_sentence_is_a_bug() -> None:
+def test_a_fault_whose_indices_dont_fit_its_cause_is_a_bug() -> None:
     with pytest.raises(KeyError, match="parts_ref"):
-        list_message(Fault(parts.LIST_STEP, "parts_ref", "on_self", (("primitive", 1),)))
-    with pytest.raises(KeyError, match="parts_ref"):  # an index the sentence doesn't name is never dropped silently
-        list_message(Fault(parts.LIST_STEP, "parts_ref", "on_self", (("part", 1), ("entry", 2))))
+        list_message(Fault(parts.LIST_STEP, "parts_ref", "on_self", (("primitive", 1),)), WRITTEN)
+    with pytest.raises(KeyError, match="parts_ref"):  # an index the cause doesn't carry is never dropped silently
+        list_message(Fault(parts.LIST_STEP, "parts_ref", "on_self", (("part", 1), ("entry", 0))), WRITTEN)
+    with pytest.raises(KeyError, match="no written list"):  # a part's name needs the list the model wrote
+        list_message(Fault(parts.LIST_STEP, "parts_ref", "on_self", (("part", 1),)))
 
 
-def test_history_lines_name_their_round_and_no_code() -> None:
-    assert history_line(1, "kept") == "round 1's revision was kept."
-    assert history_line(2, "failed_m1") == "round 2's revision failed M1."
-    assert "_" not in history_line(3, "not_kept")
+def test_history_lines_name_their_round_and_no_code_or_metric() -> None:
+    assert history_line(1, "kept") == "round 1's revision replaced the object."
+    assert history_line(2, "failed_m1").startswith("round 2's revision was not used: ")
+    for outcome in feedback.ROUND_OUTCOMES:
+        line = history_line(3, outcome)
+        assert "_" not in line
+        assert "M1" not in line
+        assert "better" not in line  # the replacement rule never judges "better" (the prompt review's A12)
+
+
+def test_each_not_used_line_says_only_what_its_outcome_established() -> None:
+    """Delta 1, N3 and D6: a revision is not kept for a new flag or more of any one kind of fault (rounds.replaces),
+    so "more faults" overclaimed a trade; M1 covers every rule the round's text states, not the format alone."""
+    said = "round 1's revision was not used: "
+    assert history_line(1, "not_kept") == said + "something in it was worse than in the object it would have replaced."
+    assert history_line(1, "failed_m1") == said + "it broke one of the rules in the instructions."
+    assert history_line(1, "list_refused") == said + "its parts list was refused."
 
 
 def _edited_feedback(tmp_path: Path, edit: Any) -> Path:
@@ -332,7 +402,7 @@ def _edited_feedback(tmp_path: Path, edit: Any) -> Path:
         (lambda r: r.update(version=0), "version 0 is not 1"),
         (lambda r: r.pop("rounds"), "missing keys"),
         (lambda r: r["list_faults"]["parts_ref"].pop("on_self"), "expected"),
-        (lambda r: r["list_faults"]["parts_ref"].update(on_self="part {name} is on itself."), "on_self"),
+        (lambda r: r["list_faults"]["parts_ref"].update(on_self="part {part} is on itself."), "on_self"),
         (lambda r: r.update(closing_list="Reply {now}."), "closing_list"),
         (lambda r: r.update(parts_count="part {part} is short."), "parts_count"),
         (lambda r: r["rounds"].update(kept="kept."), "kept"),
