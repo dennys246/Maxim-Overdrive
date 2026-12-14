@@ -141,12 +141,14 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
 # The committed session log (CLAUDE.md: "Old fixtures stay committed"): a short scripted session that walks south of
 # the dumpster to the crate, lights it, strikes it in Overdrive and watches the vendor douse it, then walks back and
 # lights the dumpster, whose plume heats the fan's intake and the room until the rack trips (week 1's exit, plan §4).
-# A change to the engine that moves the slice's replay turns this red in the gate. If the change is meant, rebuild the
-# log with _build_fixture (from spikes/slice2: ../../.venv/bin/python -c "import sys; sys.path[:0] = ['.', 'tests'];
-# import test_slice2_metrics as t; t._build_fixture(t.FIXTURE)") and say so in the commit; a new log layout bumps
-# LOG_VERSION and keeps the old file.
+# A change to the engine, the plume, the fan's draw or the rack that moves the slice's replay turns this red in the
+# gate. Line of sight is not reached: no solid stands between a fire and a target in this alley, so every ray is
+# clear (the build review's delta DL1); test_slice2_los.py and test_slice2_fire.py hold it instead. If the change is
+# meant, rebuild the log with _build_fixture (from spikes/slice2: ../../.venv/bin/python -c "import sys;
+# sys.path[:0] = ['.', 'tests']; import test_slice2_metrics as t; t._build_fixture(t.FIXTURE)") and say so in the
+# commit; a new log layout bumps LOG_VERSION and keeps the old file.
 FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-4.jsonl"
-FIXTURE_TICKS = 2600  # the rack trips at tick 2482
+FIXTURE_TICKS = 4300  # the rack trips at tick 4236, 414 s after the dumpster is lit
 # Older layouts, kept: slice 1's last, copied with the spike, slice 2's first (before room.yaml), second (before the
 # rack's node) and third (before the build review's fold). The server refuses each by its version.
 OLD_FIXTURES = {
@@ -195,6 +197,13 @@ def _build_fixture(path: Path, ticks: int = FIXTURE_TICKS) -> None:
     path.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
 
 
+def _short_fixture(tmp_path: Path) -> Path:
+    """The committed session's first 100 ticks, built now (one full replay is seconds; the gate needs it once)."""
+    log = tmp_path / "short.jsonl"
+    _build_fixture(log, ticks=100)
+    return log
+
+
 def test_the_committed_session_log_still_replays() -> None:
     m = session_metrics(FIXTURE)
     assert m["replay_matches"] is True, "the engine moved the slice's replay; see FIXTURE's comment"
@@ -203,17 +212,18 @@ def test_the_committed_session_log_still_replays() -> None:
     assert (r["kindles_ok"], r["strikes"], r["overdrive_strikes"], r["douses"]) == (2, 1, 1, 1)  # it reaches them
     assert r["rack_trips"] == 1, "it reaches the rack's trip"
     assert isinstance(r["intake_max_c"], float)
-    assert r["intake_max_c"] > 400.0, "the dumpster's plume reaches the intake"
+    assert r["intake_max_c"] > 150.0, "the dumpster's plume reaches the fan's air (215 C at its peak)"
 
 
-def test_a_replay_runs_on_the_data_the_session_was_played_on(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_replay_runs_on_the_data_the_session_was_played_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Delta 1: a retune of the YAML would have made every earlier playtest log report "does NOT match". The log keeps
     # its data, and the replay reads that, never the files as they are now.
     def retuned() -> config.SliceConfig:
         raise AssertionError("the replay read today's data files")
 
+    log = _short_fixture(tmp_path)
     monkeypatch.setattr(config, "load", retuned)
-    assert session_metrics(FIXTURE)["replay_matches"] is True
+    assert session_metrics(log)["replay_matches"] is True
 
 
 @pytest.mark.parametrize(
@@ -221,6 +231,13 @@ def test_a_replay_runs_on_the_data_the_session_was_played_on(monkeypatch: pytest
     [
         (lambda text: text[:400], "isn't a whole record"),  # a server killed mid-write
         (lambda text: text.replace('"dx_m": 0.2', '"dx_m": "x"'), "can't be replayed"),
+        # Slice 2's build review (delta, trust SF3): each crashed replay past the refusal.
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": 1' + "0" * 400), "can't be replayed"),
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": 0.15'), "can't be replayed"),
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": -0.2'), "can't be replayed"),
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": true'), "can't be replayed"),
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": 0'), "can't be replayed"),
+        (lambda text: text.replace('"tick_s": 0.1', '"tick_s": 0.1, "x": ' + "9" * 5000), "can't be read"),
         (lambda text: text.replace('"mass_kg": 80.0', '"mass_kg": -1.0'), "can't be replayed"),
         (lambda text: text.replace('"type": "kindle"', '"type": "fly"'), "can't be replayed"),
         (lambda text: "[1]\n" + text, "isn't a record"),
@@ -244,13 +261,14 @@ def test_an_older_committed_log_is_refused_by_its_version(version: str) -> None:
         session_metrics(OLD_FIXTURES[version])
 
 
-def test_the_replay_command_runs_on_the_logged_data(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+def test_the_replay_command_runs_on_the_logged_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     # Delta 2 S2: only metrics was held to the log's data; replay could read today's files after a retune.
     def retuned() -> config.SliceConfig:
         raise AssertionError("the replay read today's data files")
 
+    log = _short_fixture(tmp_path)
     monkeypatch.setattr(config, "load", retuned)
-    assert main(["replay", str(FIXTURE)]) == 0
+    assert main(["replay", str(log)]) == 0
     assert "MATCH" in capsys.readouterr().out
 
 

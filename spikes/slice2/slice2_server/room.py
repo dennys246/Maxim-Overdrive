@@ -28,8 +28,9 @@ which the closed-form test checks piece by piece across the fan's switches. The 
 intake is cooler than the room: a fire under the intake turns cooling into the threat, which is the dilemma.
 
 **The books.** The fan's air carries the plume's heat into the room, so that heat leaves the alley: ``draws`` gives
-each fire's share of what the fan takes, at most its own convective power, and the sim debits it from what the fire
-hands the cells. Every joule of a fire's convective power lands once, in the cells or in the room.
+each fire's share of what the fan takes, never more than the fan's share of the plume's mass carries (eq. 3.17), and
+the sim debits it from what the fire hands the cells. Every joule of a fire's
+convective power lands once: in the cells, or in the fan's air, which heats the room and leaves with its exhaust.
 """
 
 from __future__ import annotations
@@ -92,16 +93,51 @@ def intake_c(fires: Sequence[Plume], at: Intake, *, outdoor_c: float) -> float:
     return outdoor_c + min(MAX_EXCESS_K, sum(plume_excess_k(f, at, ambient_k=ambient_k) for f in fires))
 
 
+def flame_height_m(fire: Plume, *, ambient_k: float) -> float:
+    """Heskestad's mean flame height above the fuel (CFAST TR eq. 3.19): ``L = D (-1.02 + 3.7 Q*^(2/5))``."""
+    q_star = fire.power_w / (AIR_RHO_KG_M3 * AIR_CP_J_KG_K * ambient_k * math.sqrt(G_M_S2) * fire.diameter_m**2.5)
+    return fire.diameter_m * (-1.02 + 3.7 * q_star**0.4)
+
+
+def plume_flow_kg_s(fire: Plume, z_m: float, *, ambient_k: float) -> float:
+    """The mass the plume carries at height ``z_m``: Heskestad's entrainment (CFAST TR eq. 3.17) above the mean
+    flame, and below it the flame tip's flow in proportion to the height over the fuel (the same section)."""
+    above_base, tip = z_m - fire.base_z_m, flame_height_m(fire, ambient_k=ambient_k)
+    if 0.0 < above_base < tip:
+        return _entrained(fire, tip, ambient_k) * above_base / tip
+    return _entrained(fire, above_base, ambient_k)
+
+
+def _entrained(fire: Plume, above_base_m: float, ambient_k: float) -> float:
+    height = above_base_m - virtual_origin_m(fire)
+    if height <= 0.0:
+        return 0.0
+    q_c = fire.convective_w
+    lead = 0.196 * (G_M_S2 * AIR_RHO_KG_M3**2 / (AIR_CP_J_KG_K * ambient_k)) ** (1.0 / 3.0)
+    tail = 2.9 * q_c ** (2.0 / 3.0) / ((math.sqrt(G_M_S2) * AIR_CP_J_KG_K * AIR_RHO_KG_M3 * ambient_k) ** (2.0 / 3.0))
+    return lead * q_c ** (1.0 / 3.0) * height ** (5.0 / 3.0) * (1.0 + tail / height ** (5.0 / 3.0))
+
+
 def draws(fires: Sequence[Plume], at: Intake, *, outdoor_c: float, flow_kg_s: float) -> tuple[float, ...]:
-    """The heat the fan takes from each fire's plume, in watts: its air's excess over the outdoor air, ``ṁ c_p ΔT``,
-    shared by each fire's excess at the intake and never more than that fire's convective power."""
+    """The heat the fan's air takes from each fire's plume, in watts: its excess over the outdoor air at the intake,
+    ``ṁ c_p ΔT`` (shared by each fire's excess, capped as one plume is), and never more than the fan's share of the
+    plume's own flow at that height carries, ``Q_c · min(1, ṁ / ṁ_plume)`` (the build review's DP1: a fan on the
+    plume's axis would otherwise take all of a fire's heat, which the plume's mass forbids)."""
     ambient_k = outdoor_c + 273.15
     excess = [plume_excess_k(f, at, ambient_k=ambient_k) for f in fires]
     total = sum(excess)
     if total <= 0.0:
         return tuple(0.0 for _ in fires)
     scale = min(MAX_EXCESS_K, total) / total
-    return tuple(min(f.convective_w, flow_kg_s * AIR_CP_J_KG_K * e * scale) for f, e in zip(fires, excess, strict=True))
+    return tuple(
+        min(_share(f, at, flow_kg_s, ambient_k) * f.convective_w, flow_kg_s * AIR_CP_J_KG_K * e * scale)
+        for f, e in zip(fires, excess, strict=True)
+    )
+
+
+def _share(fire: Plume, at: Intake, flow_kg_s: float, ambient_k: float) -> float:
+    plume = plume_flow_kg_s(fire, at.z_m, ambient_k=ambient_k)
+    return 1.0 if plume <= flow_kg_s else flow_kg_s / plume
 
 
 @dataclass(frozen=True)

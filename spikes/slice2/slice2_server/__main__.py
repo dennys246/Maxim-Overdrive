@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from slice2_server import config, intents
-from slice2_server.metrics import LogRefused, log_meta, read_log, report, session_metrics
+from slice2_server.metrics import SPACINGS_M, LogRefused, log_meta, read_log, report, session_metrics
 from slice2_server.redact import redact_log
 from slice2_server.server import Server, write_run_file
 from slice2_server.sim import Sim, replay
@@ -116,7 +116,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="slice2_server")
     sub = parser.add_subparsers(dest="cmd")
     run = sub.add_parser("serve")
-    run.add_argument("--dx", type=float, default=0.2)
+    run.add_argument("--dx", type=float, default=0.2, choices=SPACINGS_M)
     run.add_argument("--port", type=int, default=0)
     run.add_argument("--no-llm", action="store_true", help="canned vendor lines only (the cut list's first cut)")
     check = sub.add_parser("replay")

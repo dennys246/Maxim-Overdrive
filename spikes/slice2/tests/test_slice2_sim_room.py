@@ -57,10 +57,24 @@ def test_every_joule_of_the_plume_lands_once_in_the_cells_or_the_room() -> None:
     (plume,) = sim.plumes
     (drawn,) = room.draws(sim.plumes, room.Intake(*alley.INTAKE_M), outdoor_c=r.outdoor_c, flow_kg_s=0.5)
     assert drawn > 0.1 * plume.convective_w, "a precondition: the fan draws a real share"
+    assert sim.intake_c() == pytest.approx(r.outdoor_c + drawn / (0.5 * room.AIR_CP_J_KG_K), rel=1e-12), "one intake"
     assert sim.sources["fire:dumpster"].power_w + drawn == pytest.approx(plume.convective_w, rel=1e-12)
     off = _run(kindle=True, ticks=600, fan_on=False)
     (plume_off,) = off.plumes
     assert off.sources["fire:dumpster"].power_w == plume_off.convective_w, "with the fan off the cells get it all"
+
+
+def test_at_its_peak_the_fan_takes_its_share_of_the_plumes_mass_not_the_whole_fire() -> None:
+    # The build review's delta DP1: with the intake on the plume's axis the fan took 98-100% of the fire's heat. Its
+    # air is a share of the plume's flow there (CFAST TR eq. 3.17), and only that share of the heat goes with it.
+    sim, r = _run(kindle=True, ticks=1200), NO_DOUSE.room
+    (plume,) = sim.plumes
+    ambient_k = r.outdoor_c + 273.15
+    share = 1.0 - sim.sources["fire:dumpster"].power_w / plume.convective_w
+    flow = room.plume_flow_kg_s(plume, alley.INTAKE_M[2], ambient_k=ambient_k)
+    assert plume.power_w > 350e3, "a precondition: near the fire's peak"
+    assert share == pytest.approx(r.room.fan_flow_kg_s / flow, rel=1e-12)
+    assert 0.25 < share < 0.5
 
 
 def test_a_lit_dumpster_heats_the_fans_intake_and_through_it_the_room() -> None:

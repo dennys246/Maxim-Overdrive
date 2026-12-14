@@ -196,6 +196,13 @@ def test_a_replay_runs_on_the_data_the_session_was_played_on(monkeypatch: pytest
     [
         (lambda text: text[:400], "isn't a whole record"),  # a server killed mid-write
         (lambda text: text.replace('"dx_m": 0.2', '"dx_m": "x"'), "can't be replayed"),
+        # Slice 2's build review (delta, trust SF3): each crashed replay past the refusal.
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": 1' + "0" * 400), "can't be replayed"),
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": 0.15'), "can't be replayed"),
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": -0.2'), "can't be replayed"),
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": true'), "can't be replayed"),
+        (lambda text: text.replace('"dx_m": 0.2', '"dx_m": 0'), "can't be replayed"),
+        (lambda text: text.replace('"tick_s": 0.1', '"tick_s": 0.1, "x": ' + "9" * 5000), "can't be read"),
         (lambda text: text.replace('"mass_kg": 80.0', '"mass_kg": -1.0'), "can't be replayed"),
         (lambda text: text.replace('"type": "kindle"', '"type": "fly"'), "can't be replayed"),
         (lambda text: "[1]\n" + text, "isn't a record"),

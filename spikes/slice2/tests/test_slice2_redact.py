@@ -17,7 +17,7 @@ LINE = {
     "type": "npc_line",
     "text": "You said 'the box behind you is on fire, Ama' and you lit it!",
     "state": "warn",
-    "source": "model",
+    "source": "llm",
     "latency_s": 0.41,
     "queued_s": 0.0,
     "why_canned": None,
@@ -88,7 +88,7 @@ def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> 
     [
         ("not json", "isn't a whole record"),
         ("[1, 2]", "isn't a record"),
-        ('{"tick": 0, "intents": [{"type": "say", "text": 3}]}', "isn't a string"),
+        ('{"tick": 0, "intents": [{"type": "say", "text": 3}]}', "an intent the server doesn't log"),
         ('{"tick": 0, "line": {"type": "npc_line"}}', "a line the server doesn't log"),
         # The build review's hostile shapes (round 1, trust SHOULD-FIX 1): each was copied with its text before.
         ('{"line": {"type": "npc_line", "text": "SECRET1"}, "line": 5, "tick": 3}', "repeats a key"),
@@ -103,7 +103,33 @@ def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> 
             ' "queued_s": 0, "why_canned": null, "note": "SECRET7"}}',
             "a line the server doesn't log",
         ),
-        ('{"tick": 0, "said": "SECRET9"}', "a record the server doesn't log"),
+        ('{"tick": 0, "said": "SECRET9"}', r"keys \['said', 'tick'\] the server doesn't log"),
+        # The delta's value-level shapes (delta 1, trust SHOULD-FIX 1): right keys, text in a value.
+        ('{"tick": 0, "intents": [{"type": "move", "dir": "SECRET", "effort": 1, "overdrive": false}]}', "intent"),
+        ('{"tick": 0, "intents": [{}]}', "intent"),
+        (
+            '{"line": {"type": "npc_line", "text": "a", "state": "SECRET", "source": "llm", "latency_s": 0,'
+            ' "queued_s": 0, "why_canned": null}, "tick": 0}',
+            "a line",
+        ),
+        (
+            '{"line": {"type": "npc_line", "text": "a", "state": "warn", "source": "llm", "latency_s": "SECRET",'
+            ' "queued_s": 0, "why_canned": null}, "tick": 0}',
+            "timing",
+        ),
+        (
+            '{"line": {"type": "npc_line", "text": "a", "state": "warn", "source": "llm", "latency_s": 0,'
+            ' "queued_s": 0, "why_canned": null, "reply": "SECRET"}, "tick": 0}',
+            "reply flag",
+        ),
+        ('{"crashed": "SECRET"}', "a crash"),
+        ('{"crashed": {"tick": "SECRET"}}', "a crash"),
+        ('{"end": {"tick": 1, "digest": "SECRET"}}', "an end record"),
+        ('{"stats": {"ticks": "SECRET"}, "tick": 0, "work_j": 0}', "a stats record"),
+        ('{"meta": {"log": "x", "note": "SECRET"}}', "a meta record"),
+        ('{"client": "SECRET", "tick": 0}', "a client record"),
+        ('{"tick": "SECRET", "intents": []}', "a tick"),
+        ('{"tick": ' + "9" * 5000 + ', "intents": []}', "can't be read"),
         ("[" * 100_000, "nested too deep"),
     ],
 )

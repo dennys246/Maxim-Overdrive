@@ -64,9 +64,9 @@ the wall is not. No new fire law.
 ### 3.3 New physics, the least the dilemma needs
 
 Each is a lumped node or an existing field, gamey and commented, as slice 1's heat debt was:
-- **The room's air:** one thermal node, ventilated by the fan alone while the door is cut. The fan draws its intake
-  air at the temperature a plume closed form (Heskestad's correlations as CFAST's technical reference states them)
-  gives at the intake point in metres from each fire's convective power, and that heat leaves the fire's share for the
+- **The room's air:** one thermal node, ventilated by the fan alone while the door is cut. The fan's air takes the
+  plume's heat at the intake point in metres (Heskestad's correlations as CFAST's technical reference states them),
+  never more than its share of the plume's entrained mass carries, and that heat leaves the fire's share for the
   cells (O134). It cools the room only while the intake is cooler than the room: a fire under the intake turns
   cooling into the threat. Nothing else ventilates the room; the heat field ends at the wall's back face (C1 shows
   conduction never reaches the room within a session).

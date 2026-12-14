@@ -8,9 +8,12 @@ line keeps its length. Neither text reaches the simulation's digest or the playt
 redacted log replays and measures as its original does; the tests check that on a log, and the step checks it on
 every committed log.
 
-It fails closed (build review, round 1, trust SHOULD-FIX 1): a record is redacted only in a shape the server writes
-(``server._log_line``), and any other shape, a repeated key, a line that isn't UTF-8 JSON or a target that exists is
-refused, writing nothing. Server-made reasons that are free text (a line's ``why_canned``, a client's ``why``) are
+It fails closed (slice 2's build review, trust SHOULD-FIX 1 and delta SHOULD-FIX 1): a record is redacted only in a
+shape the server writes (``server._log_line``), with every value the type or the closed word it must be: each intent
+as the slice's own parser reads it, a line's state and source from their vocabularies, numbers as numbers, a digest as
+hex. Any other shape or value, a repeated key, a line that isn't UTF-8 JSON or a target that exists is refused,
+writing nothing. The meta record's ``data`` is the data files the session ran on, authored text and not a player's,
+and is copied as it is. Server-made reasons that are free text (a line's ``why_canned``, a client's ``why``) are
 blanked too. Records with no text are copied byte for byte: the meta line is written with JSON's default separators
 and the rest compactly, and a copy keeps whichever each had.
 """
@@ -21,7 +24,11 @@ import json
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from simcore.core.checks import shown
+from slice2_server.config import NPC_STATES
+from slice2_server.intents import parse
 from slice2_server.metrics import LogRefused
+from slice2_server.wire import WireRefused
 
 PLACEHOLDER = "x"
 # Each record the server logs, by its keys; and each intent the parser takes, by its keys (``intents.parse``).
@@ -29,13 +36,9 @@ RECORDS = (
     {"meta"}, {"tick", "intents"}, {"line", "tick"}, {"stats", "tick", "work_j"}, {"end"}, {"crashed"},
     {"client", "tick"}, {"client", "why", "tick"},
 )  # fmt: skip
-INTENTS = {
-    "move": {"type", "dir", "effort", "overdrive"},
-    "kindle": {"type"},
-    "strike": {"type"},
-    "say": {"type", "text"},
-}
 LINE = {"type", "text", "state", "source", "latency_s", "queued_s", "why_canned"}  # and "reply", from session 3
+META = {"log", "rules", "dx_m", "tick_s", "engine", "data"}  # "rules" from 2026-12-03
+SOURCES = ("llm", "canned")
 
 
 def _blank(text: object, where: str) -> str:
@@ -51,27 +54,71 @@ def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return record
 
 
+def _number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
+def _whole(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _require(ok: bool, what: str, where: str) -> None:
+    if not ok:
+        raise LogRefused(f"{where}: {what} the server doesn't log")
+
+
 def _intent(intent: object, where: str) -> object:
-    if not isinstance(intent, dict) or set(intent) != INTENTS.get(str(intent.get("type")), set()):
-        raise LogRefused(f"{where}: an intent the server doesn't log")
+    _require(isinstance(intent, dict), "an intent", where)
+    assert isinstance(intent, dict)
+    try:
+        parse(intent)
+    except WireRefused as exc:
+        raise LogRefused(f"{where}: an intent the server doesn't log ({exc})") from exc
     return {**intent, "text": _blank(intent["text"], where)} if intent["type"] == "say" else intent
 
 
 def _line(line: object, where: str) -> dict[str, object]:
-    if not isinstance(line, dict) or not LINE <= set(line) <= LINE | {"reply"}:
-        raise LogRefused(f"{where}: a line the server doesn't log")
+    _require(isinstance(line, dict) and LINE <= set(line) <= LINE | {"reply"}, "a line", where)
+    assert isinstance(line, dict)
+    _require(line["type"] == "npc_line" and line["state"] in NPC_STATES and line["source"] in SOURCES, "a line", where)
+    _require(_number(line["latency_s"]) and _number(line["queued_s"]), "a line's timing", where)
+    _require(isinstance(line.get("reply", False), bool), "a line's reply flag", where)
     why = line["why_canned"]
     return {**line, "text": _blank(line["text"], where), "why_canned": why if why is None else _blank(why, where)}
 
 
+def _plain(record: dict[str, object], where: str) -> None:
+    """The records with no text: each value the type the server writes."""
+    meta, end, stats = record.get("meta"), record.get("end"), record.get("stats")
+    _require("tick" not in record or _whole(record["tick"]), "a tick", where)
+    _require("work_j" not in record or _number(record["work_j"]), "a body's work", where)
+    _require(meta is None or (isinstance(meta, dict) and set(meta) <= META), "a meta record", where)
+    _require(end is None or _is_end(end), "an end record", where)
+    _require("crashed" not in record or record["crashed"] == {"tick": _tick_of(record["crashed"])}, "a crash", where)
+    _require(stats is None or (isinstance(stats, dict) and all(map(_number, stats.values()))), "a stats record", where)
+    client = record.get("client")
+    _require(client is None or client == ("left" if "why" in record else "joined"), "a client record", where)
+
+
+def _is_end(end: object) -> bool:
+    if not isinstance(end, dict) or set(end) != {"tick", "digest"} or not _whole(end["tick"]):
+        return False
+    digest = end["digest"]
+    return isinstance(digest, str) and len(digest) == 64 and set(digest) <= set("0123456789abcdef")
+
+
+def _tick_of(crashed: object) -> object:
+    tick = crashed.get("tick") if isinstance(crashed, dict) else None
+    return tick if _whole(tick) else object()
+
+
 def _redacted(record: dict[str, object], where: str) -> dict[str, object] | None:
     """The record with its texts replaced, or None if it holds none; a shape the server doesn't write is refused."""
-    if set(record) not in RECORDS:
-        raise LogRefused(f"{where}: a record the server doesn't log, keys {sorted(record)[:8]}")
+    _require(set(record) in RECORDS, f"a record with keys {sorted(record)[:8]}", where)
+    _plain(record, where)
     if "intents" in record:
-        if not isinstance(record["intents"], list):
-            raise LogRefused(f"{where}: intents that aren't a list")
-        intents = [_intent(i, where) for i in record["intents"]]
+        _require(isinstance(record["intents"], list), "intents that aren't a list:", where)
+        intents = [_intent(i, where) for i in record["intents"]]  # type: ignore[union-attr]
         return {**record, "intents": intents} if intents != record["intents"] else None
     if "line" in record:
         return {**record, "line": _line(record["line"], where)}
@@ -95,6 +142,8 @@ def _records(source: Path) -> list[tuple[str, dict[str, object]]]:
             raise LogRefused(f"{where} isn't a whole record ({exc.msg})") from exc
         except LogRefused as exc:
             raise LogRefused(f"{where} can't be read: {exc}") from exc
+        except ValueError as exc:  # an integer past Python's digit limit
+            raise LogRefused(f"{where} can't be read: {shown(str(exc))}") from exc
         except RecursionError as exc:
             raise LogRefused(f"{where} can't be read: nested too deep") from exc
         if not isinstance(record, dict):

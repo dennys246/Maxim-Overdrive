@@ -1,6 +1,6 @@
-# The vertical slice (throwaway)
+# Slice 2: the dumpster fire, a stall and a mind (throwaway)
 
-A prototype lane, not the engine: `docs/plans/vertical_slice.md` says what it is for and what is relaxed. Nothing here
+A prototype lane, not the engine, copied from slice 1 (O133): `docs/plans/slice2.md` and `docs/plans/vertical_slice.md` say what it is for and what is relaxed. Nothing here
 is the real step 5b, 7 or 8, and nothing under `src/` changes for it.
 
 ## The engine it runs on

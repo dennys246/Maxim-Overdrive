@@ -47,6 +47,8 @@ def test_the_hud_reads_exactly_the_room_keys_the_server_sends() -> None:
 
 def test_the_observer_keeps_the_rooms_extremes_the_fans_time_and_each_trip() -> None:
     sim, seen = Sim(config.load()), Observer()
+    dumpster = sim.fire.fuels["dumpster"]
+    dumpster.burning, dumpster.burning_s = True, 30.0  # growing through the run, so the intake moves
     rooms, intakes, racks, fan = [], [], [], 0
     trip_c = sim.config.room.rack.trip_c
     for tick in range(40):
@@ -64,7 +66,7 @@ def test_the_observer_keeps_the_rooms_extremes_the_fans_time_and_each_trip() -> 
         racks.append(sim.rack.core_c)
         fan += sim.fan_on
     assert seen.room_max_c == max(rooms) != min(rooms)
-    assert seen.intake_max_c == max(intakes)
+    assert seen.intake_max_c == max(intakes) != min(intakes)
     assert seen.rack_max_c == max(racks)
     assert seen.fan_ticks == fan != 40
     assert seen.rack_trips == 2

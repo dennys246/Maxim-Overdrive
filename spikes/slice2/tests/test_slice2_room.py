@@ -15,8 +15,10 @@ from slice2_server.room import (
     Plume,
     RoomParams,
     draws,
+    flame_height_m,
     intake_c,
     plume_excess_k,
+    plume_flow_kg_s,
     step,
     virtual_origin_m,
 )
@@ -91,25 +93,37 @@ def test_the_intake_adds_every_fires_plume_and_caps_the_sum() -> None:
     assert intake_c([], at, outdoor_c=20.0) == 20.0
 
 
-def test_the_fan_draws_each_plumes_excess_and_never_more_than_its_convective_power() -> None:
+def _mass_cap(fire: Plume, at: Intake, flow: float) -> float:
+    return fire.convective_w * min(1.0, flow / plume_flow_kg_s(fire, at.z_m, ambient_k=AMBIENT_K))
+
+
+def test_off_the_axis_the_fan_draws_each_plumes_excess() -> None:
     a, b = _fire(200e3), _fire(150e3, 0.3)
-    at = Intake(0.1, 0.0, 3.0)
+    at = Intake(0.8, 0.6, 3.0)  # out in the plumes' skirts, where their excess is under their mean
     each = [plume_excess_k(f, at, ambient_k=AMBIENT_K) for f in (a, b)]
     got = draws([a, b], at, outdoor_c=20.0, flow_kg_s=0.5)
+    assert all(e > 0.0 for e in each), "a precondition: both plumes reach it"
     assert got == pytest.approx([0.5 * CP * e for e in each], rel=1e-12)
-    small = _fire(10e3)  # a small fire under a big fan: the fan can't take more than the fire gives
-    (capped,) = draws([small], _above(small, 0.3), outdoor_c=20.0, flow_kg_s=5.0)
-    assert capped == small.convective_w
+    assert all(g < _mass_cap(f, at, 0.5) for f, g in zip((a, b), got, strict=True))
     assert draws([a, b], Intake(30.0, 0.0, 3.0), outdoor_c=20.0, flow_kg_s=0.5) == (0.0, 0.0)
 
 
-def test_two_plumes_past_the_cap_share_it_by_their_excess() -> None:
+def test_a_fan_bigger_than_the_plume_takes_the_whole_fire_and_no_more() -> None:
+    small = _fire(10e3)
+    at = _above(small, 0.3)
+    assert plume_flow_kg_s(small, at.z_m, ambient_k=AMBIENT_K) < 5.0, "a precondition: the fan outdraws the plume"
+    (capped,) = draws([small], at, outdoor_c=20.0, flow_kg_s=5.0)
+    assert capped == small.convective_w
+
+
+def test_two_plumes_past_the_cap_share_it_by_their_excess_each_within_its_mass() -> None:
     a, b = _fire(200e3), _fire(150e3, 0.1)
     low = Intake(0.05, 0.0, 0.8)  # both near their caps: their sum is cut to one plume's
     each = [plume_excess_k(f, low, ambient_k=AMBIENT_K) for f in (a, b)]
-    got = draws([a, b], low, outdoor_c=20.0, flow_kg_s=0.1)
-    assert sum(got) == pytest.approx(0.1 * CP * MAX_EXCESS_K, rel=1e-12)
-    assert got[0] / got[1] == pytest.approx(each[0] / each[1], rel=1e-12)
+    assert sum(each) > MAX_EXCESS_K, "a precondition"
+    scale = MAX_EXCESS_K / sum(each)
+    expected = [min(_mass_cap(f, low, 0.1), 0.1 * CP * e * scale) for f, e in zip((a, b), each, strict=True)]
+    assert draws([a, b], low, outdoor_c=20.0, flow_kg_s=0.1) == pytest.approx(expected, rel=1e-12)
 
 
 # The review's C6: 36 m³ of air (C ≈ 4.3e4 J/K), a 5 kW rack, a 0.5 m³/s fan (ṁ ≈ 0.6 kg/s), and no envelope: the fan
@@ -158,3 +172,30 @@ def test_with_a_fire_under_the_intake_the_fan_heats_the_room() -> None:
     fan = _run(30.0, 60.0, 0.1, fan_on=True, **hot_intake)
     no_fan = _run(30.0, 60.0, 0.1, fan_on=False, **hot_intake)
     assert fan > no_fan + 50.0  # cooling turned into the threat
+
+
+def test_the_plume_carries_heskestads_entrained_mass_above_the_flame_and_a_share_of_the_tips_below() -> None:
+    # CFAST TR eq. 3.17, written out with its constants: 0.196 (g rho^2 / (c_p T))^(1/3) Q_c^(1/3) (z - z0)^(5/3)
+    # (1 + 2.9 Q_c^(2/3) / ((sqrt(g) c_p rho T)^(2/3) (z - z0)^(5/3))), and eq. 3.19 for the flame's height.
+    fire, t = _fire(280e3), AMBIENT_K
+    q_star = fire.power_w / (1.2 * CP * t * math.sqrt(9.81) * 0.6**2.5)
+    tip = 0.6 * (-1.02 + 3.7 * q_star**0.4)
+    assert flame_height_m(fire, ambient_k=t) == pytest.approx(tip, rel=1e-12)
+    z = tip + 1.0
+    h = z - virtual_origin_m(fire)
+    lead = 0.196 * (9.81 * 1.2**2 / (CP * t)) ** (1 / 3) * fire.convective_w ** (1 / 3) * h ** (5 / 3)
+    tail = 2.9 * fire.convective_w ** (2 / 3) / ((math.sqrt(9.81) * CP * 1.2 * t) ** (2 / 3) * h ** (5 / 3))
+    assert plume_flow_kg_s(fire, z, ambient_k=t) == pytest.approx(lead * (1 + tail), rel=1e-12)
+    at_tip = plume_flow_kg_s(fire, tip, ambient_k=t)
+    assert plume_flow_kg_s(fire, tip / 2, ambient_k=t) == pytest.approx(at_tip / 2, rel=1e-12)
+    assert 1.0 < plume_flow_kg_s(fire, z, ambient_k=t) < 3.0  # a few hundred kW entrains about a kg/s or two
+
+
+def test_the_fan_never_takes_more_than_its_share_of_the_plumes_flow() -> None:
+    fire = _fire(280e3)
+    tip = flame_height_m(fire, ambient_k=AMBIENT_K)
+    at = Intake(0.0, 0.0, tip + 0.5)  # on the axis, where the excess alone would give the fan the whole fire
+    flow = plume_flow_kg_s(fire, at.z_m, ambient_k=AMBIENT_K)
+    (got,) = draws([fire], at, outdoor_c=20.0, flow_kg_s=0.5)
+    assert got == pytest.approx(fire.convective_w * 0.5 / flow, rel=1e-12)
+    assert got < 0.5 * CP * plume_excess_k(fire, at, ambient_k=AMBIENT_K)

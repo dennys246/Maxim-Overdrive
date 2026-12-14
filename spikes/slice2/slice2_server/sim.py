@@ -69,6 +69,7 @@ class Sim:
         # (owner, 2026-12-14): the trip takes the AI's hand off the switch, not the fan's power.
         self.fan_on = True
         self._plumes: tuple[room.Plume, ...] = ()  # the fires' plumes this tick, as the room and the intake read them
+        self._intake_c = config.room.outdoor_c  # the fan's air this tick: what the room takes while the fan runs
         if blocked(
             Cells(self.frame.solid, self.frame.dx_m), self.vendor.x, self.vendor.y, self.vendor.feet_z, config.body
         ):
@@ -174,8 +175,9 @@ class Sim:
         return self._plumes
 
     def intake_c(self) -> float:
-        """The air at the fan's intake this tick: the alley's air plus every burning fire's plume there."""
-        return room.intake_c(self.plumes, room.Intake(*alley.INTAKE_M), outdoor_c=self.config.room.outdoor_c)
+        """The air the fan's intake takes in this tick: the alley's air plus the heat its draw carries from every
+        burning fire's plume (``room.draws``); the room reads this, and so do the client and the metrics."""
+        return self._intake_c
 
     def _sight(self, source: str, a: Point, b: Point, target: str | None) -> bool:
         """Radiation's line of sight through the cells as they are now (``los.py``)."""
@@ -185,21 +187,20 @@ class Sim:
 
     def _ventilate(self, decisions: Sequence[Decision]) -> dict[str, float]:
         """Step the rack and then the room's air over the tick, with the fires as they burn this tick held over it.
-        The room takes what the rack shed and, while the fan runs, the plume heat it draws; returns that heat per fire,
-        which leaves the fire's convective power for the cells (``room.py``, the books)."""
-        r = self.config.room
+        The room takes what the rack shed and, while the fan runs, the plume heat its air carries; returns that heat
+        per fire, which leaves the fire's convective power for the cells (``room.py``, the books)."""
+        r, rf = self.config.room, self.config.fuel.fire.radiant_fraction
         burning = [d for d in decisions if not d.out]
-        self._plumes = tuple(
-            _plume(self.fire.fuels[d.region], d.power_w, self.config.fuel.fire.radiant_fraction) for d in burning
-        )
+        self._plumes = tuple(_plume(self.fire.fuels[d.region], d.power_w, rf) for d in burning)
         at, flow = room.Intake(*alley.INTAKE_M), r.room.fan_flow_kg_s
-        drawn = room.draws(self._plumes, at, outdoor_c=r.outdoor_c, flow_kg_s=flow) if self.fan_on else ()
-        intake_c = r.outdoor_c + sum(drawn) / (flow * room.AIR_CP_J_KG_K)
+        drawn = room.draws(self._plumes, at, outdoor_c=r.outdoor_c, flow_kg_s=flow)
+        self._intake_c = r.outdoor_c + sum(drawn) / (flow * room.AIR_CP_J_KG_K)
         shed_w = rack.step(self.rack, r.rack, air_c=self.room_c, dt=self.tick_s)
         self.room_c = room.step(
-            self.room_c, r.room, rack_w=shed_w, fan_on=self.fan_on, intake_c=intake_c, dt=self.tick_s
+            self.room_c, r.room, rack_w=shed_w, fan_on=self.fan_on, intake_c=self._intake_c, dt=self.tick_s
         )
-        return {d.region: w for d, w in zip(burning, drawn, strict=False)}
+        taken = drawn if self.fan_on else tuple(0.0 for _ in drawn)
+        return {d.region: w for d, w in zip(burning, taken, strict=True)}
 
     def _apply(self, decision: Decision, drawn_w: float) -> None:
         if decision.out:

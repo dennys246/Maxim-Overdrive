@@ -20,11 +20,13 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
+from simcore.core.checks import shown
 from slice_server import LOG_VERSION, RULES_VERSION, alley, config
 from slice_server.intents import Intent, Say, parse
 from slice_server.sim import ENGINE, Sim
 
 TICK_S = 0.1
+SPACINGS_M = (0.2, 0.1)  # the grids a session runs on: the verification ladder's two coarse ones
 
 
 @dataclass
@@ -165,17 +167,27 @@ def _records(path: Path) -> list[dict[str, object]]:
         except json.JSONDecodeError as exc:
             why = f"{path.name} line {number} isn't a whole record ({exc.msg}); was the server killed mid-write?"
             raise LogRefused(why) from exc
+        except (ValueError, RecursionError) as exc:  # an integer past Python's digit limit; nesting past the stack
+            raise LogRefused(f"{path.name} line {number} can't be read: {type(exc).__name__}") from exc
         if not isinstance(record, dict):
             raise LogRefused(f"{path.name} line {number} isn't a record")
         records.append(record)
     return records
 
 
+def _spacing(value: object) -> float:
+    """The log's grid spacing, refused unless it is one the slice runs on (``serve``'s choices); the slice's build
+    review (delta, trust SF3) found 10**400, nan, 0, a negative or a bool crashed replay past the refusal."""
+    if not isinstance(value, float) or value not in SPACINGS_M:
+        raise ValueError(f"dx_m must be one of {SPACINGS_M}, got {shown(value)}")
+    return value
+
+
 def read_log(path: Path) -> LogParts:
     records = _records(path)
     meta = _check_meta(path, records)
     try:
-        cfg, dx_m = config.parse(meta.get("data")), float(meta["dx_m"])  # type: ignore[arg-type]
+        cfg, dx_m = config.parse(meta.get("data")), _spacing(meta["dx_m"])
         rules = meta.get("rules")
         return replace(_parts(cfg, dx_m, records[1:]), rules=None if rules is None else str(rules))
     except (ValueError, KeyError, TypeError) as exc:  # LogRefused and the wire's refusals are ValueErrors too

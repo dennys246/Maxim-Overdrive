@@ -3,7 +3,7 @@ version: slice2-1
 room:
   capacity_j_k: 200000.0   # 36 m^3 of air is 43 kJ/K; the rest stands for the room's light contents (gamey)
   fan_flow_kg_s: 0.5       # about 0.4 m^3/s: a large exhaust fan
-  start_c: 20.0            # the outdoor air's; with the fan on it settles 6 K over, in about 7 min
+  start_c: 20.0            # the outdoor air's; with the fan on it settles 6 K over, its time constant about 7 min
 rack:                      # the AI's motherboard (slice2_server/rack.py): gamey
   heat_w: 3000.0           # what it dissipates while it runs: a loaded rack of a few servers
   capacity_j_k: 60000.0    # about 120 kg of steel and boards
