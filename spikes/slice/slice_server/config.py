@@ -107,11 +107,16 @@ def _fields(cls: type) -> tuple[str, ...]:
     return tuple(cls.__dataclass_fields__)  # type: ignore[attr-defined]
 
 
+# The body's substeps a tick, at most: eight times the shipped 8, a ceiling on the work one tick asks of its 100 ms, so
+# a log's data can't make its replay run for ever (slice 2's build review, delta 3 trust SF2: 1e15 hung it).
+MAX_SUBSTEPS = 64
+
+
 def parse_body(raw: object) -> tuple[BodyParams, KindleParams, HeatParams, StrikeParams]:
     top = _top(raw, {"version", "body", "kindle", "heat", "strike"}, "body")
     body = _section(top, "body", _fields(BodyParams))
-    if not body["substeps"].is_integer():
-        raise ValueError(f"body.substeps: must be a whole number, got {body['substeps']!r}")
+    if not body["substeps"].is_integer() or body["substeps"] > MAX_SUBSTEPS:
+        raise ValueError(f"body.substeps: must be a whole number up to {MAX_SUBSTEPS}, got {shown(body['substeps'])}")
     substeps = int(body.pop("substeps"))
     kindle = _section(top, "kindle", _fields(KindleParams))
     heat = _section(top, "heat", _fields(HeatParams))

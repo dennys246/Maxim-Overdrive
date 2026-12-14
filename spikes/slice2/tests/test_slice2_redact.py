@@ -11,10 +11,23 @@ from slice2_server.metrics import LogRefused, log_meta, session_metrics
 from slice2_server.redact import redact_log
 from slice2_server.sim import Sim
 
-META = json.dumps(log_meta(0.2, data={}))
-STATS = dict.fromkeys(
-    ("ticks", "tick_cpu_ms_mean", "tick_cpu_ms_max", "encode_cpu_ms_mean", "state_kb_mean", "overruns"), 0
-)
+META = json.dumps(log_meta(0.2, data=config.raw()))  # a meta record the reader takes: its data is the data files
+# A stats record the reader takes: over one tick, so each case refuses only for what it changes (delta 3).
+STATS = {**dict.fromkeys(("tick_cpu_ms_mean", "tick_cpu_ms_max", "encode_cpu_ms_mean", "state_kb_mean"), 0.0)}
+STATS |= {"ticks": 1, "overruns": 0}
+
+
+def _meta(**change: object) -> str:
+    """The meta line, with ``change`` made to its record."""
+    return json.dumps({"meta": {**json.loads(META)["meta"], **change}})
+
+
+def _data(**body: object) -> dict[str, object]:
+    """The data files, with ``body`` changed in their body section."""
+    data = config.raw()
+    return {**data, "body": {**data["body"], "body": {**data["body"]["body"], **body}}}  # type: ignore[dict-item]
+
+
 FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-4.jsonl"
 SAID = "the box behind you is on fire, Ama"
 LINE = {
@@ -167,6 +180,40 @@ def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> 
         # Delta 2 (trust NIT2): what isn't strict JSON, or a tick before the session.
         ('{"tick": NaN, "intents": []}', "NaN isn't a number"),
         ('{"tick": -1, "intents": []}', "a tick"),
+        # Delta 3 (trust SF3, executor DY1): each check the delta found could go with every test green, refused by the
+        # reader alone (never a replay, so a check planted out fails at once rather than running a billion ticks).
+        (_meta(tick_s="SECRET"), "a meta record"),
+        (_meta(engine={"tick_us": "SECRET", "physics_every": 1}), "a meta record"),
+        (_meta(engine={"tick_us": 0, "physics_every": 1}), "a meta record"),
+        (_meta(data="SECRET"), "data this slice can't run on"),
+        (_meta(dx_m="SECRET"), "a meta record"),
+        (_meta(engine=["tick_us", "physics_every"]), "a meta record"),
+        (_meta(log="slice-log-0"), "is a slice-log-0 log"),
+        ('{"stats": ' + json.dumps({**STATS, "tick_cpu_ms_mean": "SECRET"}) + ', "tick": 0, "work_j": 0}', "a stats"),
+        ('{"line": ' + json.dumps({**LINE, "queued_s": "SECRET"}) + ', "tick": 0}', "a line's timing"),
+        ('{"line": ' + json.dumps({**LINE, "why_canned": 5}) + ', "tick": 0}', "a line's text"),
+        ('{"client": "joined", "why": "SECRET", "tick": 0}', "a client record"),
+        ('{"end": {"tick": 1, "digest": "' + "0" * 63 + '"}}', "an end record"),
+        ('{"tick": 864001, "intents": []}', "a tick"),  # a day of play and one tick
+        # Delta 3 (trust SF1, SF2; wire WY3): a stats record over no ticks; data the slice can't run on; a null client.
+        ('{"stats": ' + json.dumps({**STATS, "ticks": 0}) + ', "tick": 0, "work_j": 0}', "a stats record"),
+        ('{"stats": ' + json.dumps({**STATS, "ticks": 1.5}) + ', "tick": 0, "work_j": 0}', "a stats record"),
+        ('{"stats": ' + json.dumps({**STATS, "overruns": -1}) + ', "tick": 0, "work_j": 0}', "a stats record"),
+        (
+            '{"stats": '
+            + json.dumps(STATS)
+            + ', "tick": 0, "work_j": 0}\n{"end": {"tick": 0, "digest": "'
+            + "x" * 64
+            + '"}}',
+            "an end record",
+        ),  # a precondition: the stats record is one the reader takes
+        (_meta(data={**config.raw(), "SECRET": {}}), "data this slice can't run on"),
+        (_meta(data=_data(substeps=1e15)), "data this slice can't run on"),
+        ('{"client": null, "tick": 0}', "a client record"),
+        # Delta 3 (trust NIT3): the server's order, which replay relies on.
+        ('{"tick": 5, "intents": []}\n{"tick": 4, "intents": []}', "a tick before the one above it"),
+        ('{"tick": 5, "intents": []}\n{"tick": 5, "intents": []}', "a second intents record for one tick"),
+        ('{"end": {"tick": 5, "digest": "' + "0" * 64 + '"}}\n{"tick": 5, "intents": []}', "after the session's end"),
     ],
 )
 def test_a_record_it_cannot_read_is_refused_and_nothing_is_written(tmp_path: Path, case: tuple[str, str]) -> None:
@@ -186,6 +233,14 @@ def test_the_meta_record_stands_on_the_first_line_only(tmp_path: Path) -> None:
         with pytest.raises(LogRefused, match="a meta record off the first line"):
             redact_log(source, out)
         assert not out.exists()
+
+
+def test_after_the_end_only_the_clients_leaving_may_come(tmp_path: Path) -> None:
+    """``Server.close`` logs the end, then drops the client: the reader takes that order (delta 3, trust NIT3)."""
+    source, out = tmp_path / "log.jsonl", tmp_path / "out.jsonl"
+    end = json.dumps({"end": {"tick": 5, "digest": "0" * 64}})
+    source.write_text(f"{META}\n{end}\n" + json.dumps({"client": "left", "why": "server closing", "tick": 5}) + "\n")
+    assert redact_log(source, out) == 1
 
 
 def test_a_log_that_isnt_utf8_is_refused(tmp_path: Path) -> None:

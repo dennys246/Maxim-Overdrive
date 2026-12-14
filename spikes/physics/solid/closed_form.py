@@ -50,26 +50,12 @@ def thick_and_thin() -> dict[str, Any]:
     # thick: 25 mm is semi-infinite over the ~14 s (penetration 4·sqrt(αt) ≈ 4 mm)
     L = 0.025
     n = fds_cells(L, alpha)
-    s = Solid(
-        [_inert(spec.KAPPA_DEFAULT)],
-        [],
-        [Layer(L, n, PM["rho"], (1.0,), False)],
-        T0,
-        surface_absorption=True,
-        emission=False,
-    )
+    s = Solid([_inert(spec.KAPPA_DEFAULT)], [], [Layer(L, n, PM["rho"], (1.0,), False)], T0, surface_absorption=True, emission=False)
     hist = _run(s, q, 40.0)
     t_thick = math.pi * PM["k"] * PM["rho"] * PM["c"] / 4.0 * (d_t / q) ** 2
     got_thick = _cross(hist, T0 + d_t)
     # erfc profile at 60 s, same slab, node centres
-    s = Solid(
-        [_inert(spec.KAPPA_DEFAULT)],
-        [],
-        [Layer(L, n, PM["rho"], (1.0,), False)],
-        T0,
-        surface_absorption=True,
-        emission=False,
-    )
+    s = Solid([_inert(spec.KAPPA_DEFAULT)], [], [Layer(L, n, PM["rho"], (1.0,), False)], T0, surface_absorption=True, emission=False)
     _run(s, q, 60.0)
     x = (np.arange(n) + 0.5) * (L / n)
     t = 60.0
@@ -104,11 +90,7 @@ def kappa_limit() -> dict[str, Any]:
     L = 0.00659
     n = fds_cells(L, PM["k"] / (PM["rho"] * PM["c"]))
     res = {}
-    for name, sa, kap in (
-        ("surface", True, spec.KAPPA_DEFAULT),
-        ("kappa_1e9", _dispatched(1e9), 1e9),
-        ("kappa_2620", _dispatched(2620.0), 2620.0),
-    ):
+    for name, sa, kap in (("surface", True, spec.KAPPA_DEFAULT), ("kappa_1e9", _dispatched(1e9), 1e9), ("kappa_2620", _dispatched(2620.0), 2620.0)):
         s = Solid([_inert(kap, 0.963)], [], [Layer(L, n, PM["rho"], (1.0,), False)], T0, surface_absorption=sa)
         hist = _run(s, 50e3, 120.0, h=13.0)
         res[name] = {"face_T_120": hist[-1][1], "node_T": s.T.copy()}
@@ -120,10 +102,7 @@ def kappa_limit() -> dict[str, Any]:
         "face_T_120_K": {k: v["face_T_120"] for k, v in res.items()},
         "face_rel_err": face_err,
         "node_max_rel_err": node_err,
-        "modes": {
-            "kappa_1e9": "surface" if _dispatched(1e9) else "two-flux",
-            "kappa_2620": "surface" if _dispatched(2620.0) else "two-flux",
-        },
+        "modes": {"kappa_1e9": "surface" if _dispatched(1e9) else "two-flux", "kappa_2620": "surface" if _dispatched(2620.0) else "two-flux"},
         "pass": abs(face_err) <= 1e-6 and node_err <= 1e-6,
     }
 
@@ -176,17 +155,8 @@ def ambient_rates() -> dict[str, Any]:
     for name, bb in (("pmma", pmma_cone(25, fds_h_r=True)), ("pine", pine_cone(25, k_c=0.1, eps_char=0.75))):
         for i, r in enumerate(bb.reactions):
             k = r.a * math.exp(-r.e / (spec.R_GAS * T0)) if T0 >= r.t_cut else 0.0
-            rows.append(
-                {
-                    "set": name,
-                    "reaction": i + 1,
-                    "t_cut_K": r.t_cut,
-                    "t_cut_at_K_CUT_K": r.t_cut_k,
-                    "t_on_K": r.t_on,
-                    "rate_at_t_cut_per_s": r.a * math.exp(-r.e / (spec.R_GAS * r.t_cut)),
-                    "rate_at_20C_per_s": k,
-                }
-            )
+            rows.append({"set": name, "reaction": i + 1, "t_cut_K": r.t_cut, "t_cut_at_K_CUT_K": r.t_cut_k, "t_on_K": r.t_on,
+                         "rate_at_t_cut_per_s": r.a * math.exp(-r.e / (spec.R_GAS * r.t_cut)), "rate_at_20C_per_s": k})
     return {"rows": rows, "pass": all(r["rate_at_20C_per_s"] == 0.0 for r in rows)}
 
 

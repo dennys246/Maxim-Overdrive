@@ -32,15 +32,19 @@ WORDS = {
 }
 HEX = set("0123456789abcdef")
 VERSION = re.compile(r"[a-z0-9-]{1,40}")  # a log's or rules' version, the meta record's only strings outside its data
-# Every key the server writes outside the meta record's data (``server._log_line``, ``metrics.log_meta``).
+# Every key the server writes outside the meta record's data, by where it stands (``server._log_line``,
+# ``metrics.log_meta``): a key in the right set at the wrong place is text out of place (delta 3, wire WY4).
+STATS = {"ticks", "tick_cpu_ms_mean", "tick_cpu_ms_max", "encode_cpu_ms_mean", "state_kb_mean", "overruns"}
 KEYS = {
-    "meta", "log", "rules", "dx_m", "tick_s", "engine", "tick_us", "physics_every", "data",
-    "tick", "intents", "type", "dir", "effort", "overdrive", "text",
-    "line", "state", "source", "latency_s", "queued_s", "why_canned", "reply",
-    "stats", "work_j", "ticks", "tick_cpu_ms_mean", "tick_cpu_ms_max", "encode_cpu_ms_mean", "state_kb_mean",
-    "overruns",
-    "end", "digest", "crashed", "client", "why",
-}  # fmt: skip
+    (): {"meta", "tick", "intents", "line", "stats", "work_j", "end", "crashed", "client", "why"},
+    ("meta",): {"log", "rules", "dx_m", "tick_s", "engine", "data"},
+    ("meta", "engine"): {"tick_us", "physics_every"},
+    ("intents",): {"type", "dir", "effort", "overdrive", "text"},
+    ("line",): {"type", "text", "state", "source", "latency_s", "queued_s", "why_canned", "reply"},
+    ("stats",): STATS,
+    ("end",): {"tick", "digest"},
+    ("crashed",): {"tick"},
+}
 
 
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -65,7 +69,7 @@ def _strings(value: object, path: tuple[str, ...] = ()) -> list[tuple[tuple[str,
 
 def _allowed(path: tuple[str, ...], text: str) -> bool:
     if path[-1:] == ("#key",):
-        return text in KEYS
+        return text in KEYS.get(path[:-2], set())
     if path == ("end", "digest"):
         return len(text) == 64 and set(text) <= HEX
     if path in {("meta", "log"), ("meta", "rules")}:
@@ -116,6 +120,8 @@ def test_every_committed_log_has_its_hash_and_matches_it(folder: Path) -> None:
         # Delta 2 (trust SF1, wire WX3): text in a key, or in the meta record outside its data, or a second meta.
         '{"stats": {"hello": 1}, "tick": 1, "work_j": 0}',
         '{"tick": 3, "intents": [{"type": "move", "hello": 1}]}',
+        '{"stats": {"digest": 1}, "tick": 1, "work_j": 0}',  # a key the server writes, at another place
+        '{"tick": 3, "intents": [{"type": "move", "state": 1}]}',
     ],
 )
 def test_the_scan_finds_any_text_outside_the_meta(raw: str) -> None:
@@ -124,7 +130,13 @@ def test_the_scan_finds_any_text_outside_the_meta(raw: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "raw", ['{"meta": {"engine": "hello"}}', '{"meta": {"log": "Hello there"}}', '{"meta": {"hello": {"data": 1}}}']
+    "raw",
+    [
+        '{"meta": {"engine": "hello"}}',
+        '{"meta": {"log": "Hello there"}}',
+        '{"meta": {"hello": {"data": 1}}}',
+        '{"meta": {"text": 1}}',
+    ],
 )
 def test_the_scan_reads_the_meta_record_outside_its_data(raw: str) -> None:
     assert _unredacted(raw, first=True), "on the first line, where a meta record may stand: its text is still read"

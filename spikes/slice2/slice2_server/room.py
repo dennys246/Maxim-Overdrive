@@ -32,8 +32,11 @@ intake is cooler than the room: a fire under the intake turns cooling into the t
 a mixed sample: each fire gets the part of the fan's flow its excess there claims, and that part takes the fire's
 heat only in proportion to the plume's mass it is of, ``Q_c · min(1, ṁ_i / ṁ_plume)``, with the plume's mass from
 Heskestad's entrainment (eq. 3.17). Below the mean flame the mass shrinks to the fuel (``ṁ(L) · z / L``, the same
-section) and so, gamey, does the heat released below ``z``: the share is taken against the flame tip's flow, the one
-ratio both shrink by (the guide says nothing of the energy inside the flame; the build review's DQ1).
+section) and so, gamey, does the heat released below ``z`` (the guide says nothing of the energy inside the flame):
+the fan takes the plume's mass at the intake, never more than it holds, over the flame tip's flow, so an intake at
+height ``z`` inside the flame takes at most ``Q_c · z / L`` (the build review's DQ1 and DS1). Gamey too: where
+several plumes reach the intake, the fan's flow is split among them by their excesses there, a rule that counts the
+fan's air once (plumes merge, which a later slice's) rather than a merged plume's correlation (DQ2, DN1).
 
 **The books.** The fan's air carries that heat into the room, so it leaves the alley: the sim debits each fire's draw
 from what the fire hands the cells. Every joule of a fire's
@@ -142,10 +145,15 @@ def draws(fires: Sequence[Plume], at: Intake, *, outdoor_c: float, flow_kg_s: fl
 
 
 def _share(fire: Plume, at: Intake, flow_kg_s: float, ambient_k: float) -> float:
-    """The part of the plume's mass a flow of ``flow_kg_s`` is, at the intake or, inside the flame, at its tip."""
+    """The part of the fire's heat a flow of ``flow_kg_s`` carries off: the mass it takes from the plume at the intake
+    (never more than the plume holds there), over the plume's mass where all its heat has been released, at the
+    intake or, inside the flame, at its tip (the build review's DQ1 and DS1)."""
     tip_z_m = fire.base_z_m + flame_height_m(fire, ambient_k=ambient_k)
-    plume = plume_flow_kg_s(fire, max(at.z_m, tip_z_m), ambient_k=ambient_k)
-    return 1.0 if plume <= flow_kg_s else flow_kg_s / plume
+    whole = plume_flow_kg_s(fire, max(at.z_m, tip_z_m), ambient_k=ambient_k)
+    if whole <= 0.0:
+        return 1.0
+    taken = min(flow_kg_s, plume_flow_kg_s(fire, at.z_m, ambient_k=ambient_k))
+    return min(1.0, taken / whole)
 
 
 @dataclass(frozen=True)

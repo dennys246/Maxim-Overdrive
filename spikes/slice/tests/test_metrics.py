@@ -203,7 +203,7 @@ def test_a_replay_runs_on_the_data_the_session_was_played_on(monkeypatch: pytest
         (lambda text: text.replace('"dx_m": 0.2', '"dx_m": true'), "a meta record the server doesn't log"),
         (lambda text: text.replace('"dx_m": 0.2', '"dx_m": 0'), "can't be replayed"),
         (lambda text: text.replace('"tick_s": 0.1', '"tick_s": 0.1, "x": ' + "9" * 5000), "can't be read"),
-        (lambda text: text.replace('"mass_kg": 80.0', '"mass_kg": -1.0'), "can't be replayed"),
+        (lambda text: text.replace('"mass_kg": 80.0', '"mass_kg": -1.0'), "data this slice can't run on"),
         (lambda text: text.replace('"type": "kindle"', '"type": "fly"'), "an intent the server doesn't log"),
         (lambda text: "[1]\n" + text, "isn't a record"),
     ],

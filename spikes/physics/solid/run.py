@@ -64,9 +64,7 @@ def clean(o: Any) -> Any:
 def fds_h_r_check() -> dict[str, Any]:
     """Our H_R(T) for NIST-StMU against the table FDS printed in its .out for each reaction."""
     text = (fds_driver.case_dir("R3") / f"{fds_driver.chid('R3')}.out").read_text(encoding="utf-8")
-    blocks = re.findall(
-        r"H_R \(kJ/kg\) TMP_REF,\s+(\d+) K:\s+([-0-9.E+]+)\s+(\d+) K:\s+([-0-9.E+]+)\s+(\d+) K:\s+([-0-9.E+]+)", text
-    )
+    blocks = re.findall(r"H_R \(kJ/kg\) TMP_REF,\s+(\d+) K:\s+([-0-9.E+]+)\s+(\d+) K:\s+([-0-9.E+]+)\s+(\d+) K:\s+([-0-9.E+]+)", text)
     b = materials.pmma_from_fds(inputs.fds_case("R3"), fds_h_r=True)
     rows = []
     for r, blk in zip(b.reactions, blocks, strict=True):
@@ -93,42 +91,20 @@ def extras(pm: dict[str, Any], pi: dict[str, Any], refine_pmma: int = 1, refine_
         int(k): v["per_lab_DBI"]["peak"]["model"] for k, v in pm["pmma_forward"]["graded"].items()
     }
     data = {f: cone.BANDS["pmma"]["per_lab"]["DBI_Lund"][str(f)]["peak"]["mean"] for f in (25, 50, 65)}
-    out["apparent_L_g_kJ_g"] = {
-        "model_forward": apparent_lg(peaks),
-        "DBI_data": apparent_lg(data),
-        "model_peaks": peaks,
-        "data_peaks": data,
-    }
+    out["apparent_L_g_kJ_g"] = {"model_forward": apparent_lg(peaks), "DBI_data": apparent_lg(data), "model_peaks": peaks, "data_peaks": data}
     removed: dict[str, Any] = {}
     for after in (60.0, 300.0):
         b = materials.pmma_cone(50, fds_h_r=True, refine=refine_pmma)
         p = fit.pmma_params(x_pm)
         import harness
 
-        s = harness.cone(
-            b,
-            flux=50e3,
-            flame=harness.Flame(p.q_fl, p.m_flash, None, cone.PMMA_DHC[25]),
-            dt=spec.DT_SHIPPED,
-            t_end=spec.PMMA_T_CAP[50],
-            stop_after_burnout=True,
-            heater_off_after_flash=after,
-        )
-        removed[f"pmma_fwd_50_off_{after:.0f}s_after_flash"] = {
-            "note": "PMMA has no m''_ext (unset): it cannot go out",
-            "flashes": s.flashes,
-        }
+        s = harness.cone(b, flux=50e3, flame=harness.Flame(p.q_fl, p.m_flash, None, cone.PMMA_DHC[25]), dt=spec.DT_SHIPPED,
+                         t_end=spec.PMMA_T_CAP[50], stop_after_burnout=True, heater_off_after_flash=after)
+        removed[f"pmma_fwd_50_off_{after:.0f}s_after_flash"] = {"note": "PMMA has no m''_ext (unset): it cannot go out", "flashes": s.flashes}
         bp = materials.pine_cone(50, k_c=pi["fit"]["x"][2], eps_char=pi["fit"]["x"][3], refine=refine_pine)
         q = fit.pine_params(pi["fit"]["x"])
-        sp = harness.cone(
-            bp,
-            flux=50e3,
-            flame=harness.Flame(q.q_fl, q.m_flash, cone.PINE_M_EXT, cone.PINE_DHC),
-            dt=spec.DT_SHIPPED,
-            t_end=after + 900.0,
-            stop_after_burnout=False,
-            heater_off_after_flash=after,
-        )
+        sp = harness.cone(bp, flux=50e3, flame=harness.Flame(q.q_fl, q.m_flash, cone.PINE_M_EXT, cone.PINE_DHC), dt=spec.DT_SHIPPED,
+                          t_end=after + 900.0, stop_after_burnout=False, heater_off_after_flash=after)
         fl = np.array(sp.flaming)
         t = np.array(sp.t)
         t_out = next((float(t[i]) for i in range(1, fl.size) if fl[i - 1] and not fl[i]), None)
@@ -139,23 +115,16 @@ def extras(pm: dict[str, Any], pi: dict[str, Any], refine_pmma: int = 1, refine_
             "seconds_after_heater_off": None if t_out is None or t_flash is None else t_out - (t_flash + after),
         }
     out["heater_removed_prediction"] = removed
-    out["time_to_sustained_flaming"] = (
-        "equal to t_ig in every run (one flash per part, N3); pine extinctions after flash are in S1"
-    )
+    out["time_to_sustained_flaming"] = "equal to t_ig in every run (one flash per part, N3); pine extinctions after flash are in S1"
     out["pine_node_convergence_50kW"] = {}
     for r in (1, 2, 4, 8):
         _, f = cone.pine_run(50, fit.pine_params(pi["fit"]["x"]), refine=r)
         out["pine_node_convergence_50kW"][f"refine_{r}"] = {k: f.get(k) for k in cone.PINE_FEATURES}
     try:
         af = grade.pine_section(0, numerics=False, name="pine_aalto_fzj")
-        out["pine_aalto_fzj_fit_reported"] = {
-            "x": af["fit"]["x"],
-            "objective": af["fit"]["objective"],
-            "graded": {
-                k: {f: r["model"] for f, r in v["envelope"].items()} | {"pass_full_envelope": v["pass"]}
-                for k, v in af["graded"].items()
-            },
-        }
+        out["pine_aalto_fzj_fit_reported"] = {"x": af["fit"]["x"], "objective": af["fit"]["objective"],
+                                              "graded": {k: {f: r["model"] for f, r in v["envelope"].items()} | {"pass_full_envelope": v["pass"]}
+                                                         for k, v in af["graded"].items()}}
     except FileNotFoundError:
         out["pine_aalto_fzj_fit_reported"] = "not run"
     out["buwfd_variant"] = "not run: stage 0 has no BUWfd band (MaCFP-4 gives no area for it; §2 excludes it entirely)"
@@ -195,14 +164,7 @@ def build() -> tuple[dict[str, Any], dict[str, Any]]:
     doc["P1"] = pm
     doc["P2"] = pi
     doc["N4"] = timed("N4", grade.n4, pm["pmma_forward"]["fit"]["x"], pi["fit"]["x"])
-    doc["N9"] = timed(
-        "N9",
-        grade.n9,
-        pm["pmma_forward"]["fit"]["x"],
-        pm["pmma_reverse"]["fit"]["x"],
-        pi["fit"]["x"],
-        {**pm, "pine": pi},
-    )
+    doc["N9"] = timed("N9", grade.n9, pm["pmma_forward"]["fit"]["x"], pm["pmma_reverse"]["fit"]["x"], pi["fit"]["x"], {**pm, "pine": pi})
     doc["seeds_1_4_reported"] = timed("seeds", grade.seed_spread, (1, 2, 3, 4))
     doc["extras_reported"] = timed("extras", extras, pm, pi)
     doc["P1_as_registered_constant_H_reported"] = timed("P1_constH", grade.pmma_const_h_reported)

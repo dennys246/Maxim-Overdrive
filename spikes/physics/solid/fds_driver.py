@@ -61,9 +61,7 @@ def run(case: str) -> None:
     (d / f"{chid(case)}.fds").write_text(input_text(case), encoding="utf-8")
     env = {"HOME": str(d), "PATH": "/usr/bin:/bin", "OMP_NUM_THREADS": "1"}
     with open(d / "run.log", "w", encoding="utf-8") as log:
-        subprocess.run(
-            [str(FDS), f"{chid(case)}.fds"], cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT, check=True
-        )
+        subprocess.run([str(FDS), f"{chid(case)}.fds"], cwd=d, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
     if not is_complete(case):
         raise RuntimeError(f"FDS did not complete {case}")
 

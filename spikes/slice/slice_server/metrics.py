@@ -129,12 +129,7 @@ def _check_meta(path: Path, records: list[dict[str, object]]) -> dict[str, objec
     meta = records[0].get("meta") if records and isinstance(records[0], dict) else None
     if not isinstance(meta, dict):
         raise LogRefused(f"{path.name} doesn't start with a meta record")
-    version = meta.get("log")
-    if version != LOG_VERSION:
-        raise LogRefused(
-            f"{path.name} is a {version or 'pre-version'} log; this slice reads {LOG_VERSION} only (a log replays only"
-            " on the engine it was recorded on)"
-        )
+    # Its version is the reader's to refuse (logbook._check_meta), before its data is read.
     if meta.get("engine") != log_meta(0.0, data={})["meta"]["engine"]:  # type: ignore[index]
         raise LogRefused(f"{path.name} was recorded at engine cadence {meta.get('engine')}, this slice runs another")
     return meta

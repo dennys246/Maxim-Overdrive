@@ -17,11 +17,8 @@ def _inside(a: dict, b: dict, eps: float = 1e-9) -> bool:
     if not (bz[0] - eps <= az[0] and az[1] <= bz[1] + eps):
         return False
     if b["t"] == "box":
-        lo, hi = (
-            ((a["min"][0], a["min"][1]), (a["max"][0], a["max"][1]))
-            if a["t"] == "box"
-            else ((a["c"][0] - a["r"], a["c"][1] - a["r"]), (a["c"][0] + a["r"], a["c"][1] + a["r"]))
-        )
+        lo, hi = ((a["min"][0], a["min"][1]), (a["max"][0], a["max"][1])) if a["t"] == "box" else (
+            (a["c"][0] - a["r"], a["c"][1] - a["r"]), (a["c"][0] + a["r"], a["c"][1] + a["r"]))
         return all(b["min"][k] - eps <= lo[k] and hi[k] <= b["max"][k] + eps for k in (0, 1))
     if a["t"] == "box":
         corners = [(x, y) for x in (a["min"][0], a["max"][0]) for y in (a["min"][1], a["max"][1])]
@@ -31,11 +28,8 @@ def _inside(a: dict, b: dict, eps: float = 1e-9) -> bool:
 
 for it in items:  # in the game a later part's material wins where parts overlap (imagination.py, §5.1)
     P = it["prims"]
-    it["gone"] = [
-        [j + 1, next(k + 1 for k in range(len(P) - 1, j, -1) if _inside(P[j], P[k]))]
-        for j in range(len(P))
-        if any(_inside(P[j], P[k]) for k in range(j + 1, len(P)))
-    ]
+    it["gone"] = [[j + 1, next(k + 1 for k in range(len(P) - 1, j, -1) if _inside(P[j], P[k]))]
+                  for j in range(len(P)) if any(_inside(P[j], P[k]) for k in range(j + 1, len(P)))]
 three = (here / "three.min.js").read_text(encoding="utf-8")
 out = Path(sys.argv[1])
 

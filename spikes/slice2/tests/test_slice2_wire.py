@@ -52,3 +52,10 @@ def test_packed_cells_inflate_to_the_same_bytes() -> None:
     raw = zlib.decompress(base64.b64decode(packed["z"]))
     assert packed["n"] == len(raw) == 60
     assert raw == cells.tobytes()  # C order: index (i * ny + j) * nz + k, which the client relies on
+
+
+@pytest.mark.parametrize(("body", "said"), [(b'{"x": NaN}', "NaN"), (b'{"x": ' + b"9" * 5000 + b"}", "digits")])
+def test_each_refusal_says_what_it_refused(body: bytes, said: str) -> None:
+    """Delta 3 (wire WY1): the digit-limit handler also caught the NaN refusal, a ValueError too, and renamed it."""
+    with pytest.raises(WireRefused, match=said):
+        list(FrameReader().feed(struct.pack(">I", len(body)) + body))

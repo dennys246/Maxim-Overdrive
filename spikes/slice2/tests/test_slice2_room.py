@@ -105,7 +105,7 @@ def test_off_the_axis_the_fan_draws_each_plumes_excess() -> None:
 
 def test_a_fan_bigger_than_the_plume_takes_the_whole_fire_and_no_more() -> None:
     small = _fire(10e3)
-    at = _above(small, 0.3)
+    at = Intake(0.0, 0.0, small.base_z_m + flame_height_m(small, ambient_k=AMBIENT_K) + 0.3)  # above the flame
     assert plume_flow_kg_s(small, at.z_m, ambient_k=AMBIENT_K) < 5.0, "a precondition: the fan outdraws the plume"
     (capped,) = draws([small], at, outdoor_c=20.0, flow_kg_s=5.0)
     assert capped == small.convective_w
@@ -197,16 +197,21 @@ def test_the_fan_never_takes_more_than_its_share_of_the_plumes_flow() -> None:
     assert got < 0.5 * CP * plume_excess_k(fire, at, ambient_k=AMBIENT_K)
 
 
-def test_inside_the_flame_the_fan_takes_no_more_than_at_its_tip() -> None:
-    """The build review's DQ1: the mass shrinks to the fuel inside the flame, and the heat released below the intake
-    with it, so an intake low over the fuel takes what one at the tip does, not the whole fire."""
+def test_inside_the_flame_the_fan_takes_the_heat_released_below_it_at_most() -> None:
+    """The build review's DQ1 and DS1: inside the flame the mass shrinks to the fuel, and the heat released below the
+    intake with it, so an intake at height h takes the plume's mass there (never more than it holds) over the tip's,
+    at most ``Q_c · h / L``: not the whole fire, however low."""
     fire = _fire(288e3)  # about the dumpster's at its peak
     tip = flame_height_m(fire, ambient_k=AMBIENT_K)
-    at_tip = fire.convective_w * 0.5 / plume_flow_kg_s(fire, tip, ambient_k=AMBIENT_K)
+    at_tip = plume_flow_kg_s(fire, tip, ambient_k=AMBIENT_K)
     for height in (0.05, 0.3, 0.6, tip - 0.01):
         (got,) = draws([fire], Intake(0.0, 0.0, height), outdoor_c=20.0, flow_kg_s=0.5)
-        assert got == pytest.approx(at_tip, rel=1e-12), height
-    assert at_tip < 0.5 * fire.convective_w, "a precondition: the tip's plume outweighs the fan"
+        here = plume_flow_kg_s(fire, height, ambient_k=AMBIENT_K)
+        assert got == pytest.approx(fire.convective_w * min(0.5, here) / at_tip, rel=1e-12), height
+        assert got <= fire.convective_w * height / tip * (1 + 1e-12), height
+    (low,) = draws([fire], Intake(0.0, 0.0, 0.05), outdoor_c=20.0, flow_kg_s=0.5)
+    assert low == pytest.approx(fire.convective_w * 0.05 / tip, rel=1e-12), "where the plume is thinner than the fan"
+    assert at_tip > 0.5, "a precondition: the tip's plume outweighs the fan"
 
 
 def test_the_fans_flow_is_counted_once_however_many_fires_share_it() -> None:

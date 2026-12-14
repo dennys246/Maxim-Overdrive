@@ -6,9 +6,11 @@ a key or a meta value. ``read`` is now both readers' first step. A record is acc
 writes (``server._log_line``, ``metrics.log_meta``), with every key from its closed set and every value the type or
 closed word it must be: each intent as the slice's own parser reads it, a line's state and source from their
 vocabularies, numbers finite, ticks whole and within a day of play, a digest as hex, the meta record on the first
-line only. A line that isn't UTF-8 JSON, a repeated key, a ``NaN`` or an integer past the digit limit is refused too.
-The meta record's ``data`` is the data files the session ran on, authored text and not a player's, and is the one
-part not held to a closed set (``config.parse`` reads it on replay).
+line only, at this slice's log version, with ``data`` this slice's data reader takes (``config.parse``; delta 3, trust
+SF2). Records come in the server's order: ticks never run backwards, one intents record a tick, nothing after the
+end (delta 3, trust NIT3). A line that isn't UTF-8 JSON, a repeated key, a ``NaN`` or an integer past the digit limit
+is refused too. The ``data`` is the data files the session ran on, authored text and not a player's: its keys and
+values are the data reader's to hold, and its strings are copied as they are.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from simcore.core.checks import shown
+from slice_server import LOG_VERSION, config
 from slice_server.config import NPC_STATES
 from slice_server.intents import parse
 from slice_server.wire import WireRefused
@@ -42,7 +45,9 @@ META = {"dx_m", "tick_s"}  # and "log" and "engine" from slice-log-1, "rules" fr
 OPTIONAL_META = {"log", "engine", "rules", "data"}  # optional, so metrics can refuse an older log by its version
 ENGINE = {"tick_us", "physics_every"}
 VERSION = re.compile(r"[a-z0-9-]{1,40}")  # a log's or rules' version: "slice2-log-4"
-MAX_TICK = 24 * 3600 * 10  # a day of play at the slice's 10 Hz; the longest playtest so far reached tick 20310
+# A day of play at the slice's 10 Hz; the longest playtest so far reached tick 20310. A server left running past it
+# writes a log this refuses (the build review's WY2): the playtests run under an hour.
+MAX_TICK = 24 * 3600 * 10
 
 
 def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -65,8 +70,12 @@ def _number(value: object) -> bool:
         return False
 
 
+def _whole(value: object, low: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= low
+
+
 def _tick(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= MAX_TICK
+    return _whole(value, 0) and value <= MAX_TICK  # type: ignore[operator]
 
 
 def _require(ok: bool, what: str, where: str) -> None:
@@ -98,16 +107,31 @@ def _is_meta(meta: object) -> bool:
     if not isinstance(meta, dict) or not META <= set(meta) <= META | OPTIONAL_META:
         return False
     versions = [meta.get("log", "-"), meta.get("rules", "-")]
-    engine = meta.get("engine", dict.fromkeys(ENGINE, 0))
+    engine = meta.get("engine", dict.fromkeys(ENGINE, 1))  # an older log has none; its version refuses it
     return (
         all(isinstance(v, str) and VERSION.fullmatch(v) for v in versions)
         and _number(meta["dx_m"])
         and _number(meta["tick_s"])
         and isinstance(engine, dict)
         and set(engine) == ENGINE
-        and all(_tick(v) for v in engine.values())
-        and isinstance(meta.get("data", {}), dict)
+        and all(_whole(v, 1) for v in engine.values())
     )
+
+
+def _check_meta(meta: object, where: str) -> None:
+    """The meta record's shape, then its version, then its data, each refused by name."""
+    _require(_is_meta(meta), "a meta record", where)
+    assert isinstance(meta, dict)
+    version = meta.get("log")
+    if version != LOG_VERSION:
+        raise LogRefused(
+            f"{where} is a {version or 'pre-version'} log; this slice reads {LOG_VERSION} only (a log replays only on"
+            " the engine it was recorded on)"
+        )
+    try:
+        config.parse(meta.get("data"))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise LogRefused(f"{where}: data this slice can't run on ({shown(str(exc))})") from exc
 
 
 def _is_end(end: object) -> bool:
@@ -118,7 +142,10 @@ def _is_end(end: object) -> bool:
 
 
 def _is_stats(stats: object) -> bool:
-    return isinstance(stats, dict) and set(stats) == STATS and all(map(_number, stats.values()))
+    """Every figure finite, over at least one tick (the means divide by it; delta 3, trust SF1), overruns counted."""
+    if not isinstance(stats, dict) or set(stats) != STATS or not all(map(_number, stats.values())):
+        return False
+    return _whole(stats["ticks"], 1) and _whole(stats["overruns"], 0)
 
 
 def check(record: dict[str, object], where: str, *, first: bool) -> None:
@@ -128,13 +155,14 @@ def check(record: dict[str, object], where: str, *, first: bool) -> None:
     _require(("meta" in record) == first, "a meta record off the first line, or a first line that isn't one,", where)
     _require("tick" not in record or _tick(record["tick"]), "a tick", where)
     _require("work_j" not in record or _number(record["work_j"]), "a body's work", where)
-    _require("meta" not in record or _is_meta(record["meta"]), "a meta record", where)
     _require("end" not in record or _is_end(record["end"]), "an end record", where)
     _require("crashed" not in record or record["crashed"] == {"tick": _crash_tick(record["crashed"])}, "a crash", where)
     _require("stats" not in record or _is_stats(record["stats"]), "a stats record", where)
-    client = record.get("client")
-    _require(client is None or client == ("left" if "why" in record else "joined"), "a client record", where)
+    joined_or_left = "left" if "why" in record else "joined"
+    _require("client" not in record or record["client"] == joined_or_left, "a client record", where)
     _require(isinstance(record.get("why", ""), str), "a client's reason", where)
+    if "meta" in record:
+        _check_meta(record["meta"], where)
     if "intents" in record:
         _check_intents(record["intents"], where)
     if "line" in record:
@@ -167,11 +195,39 @@ def read(path: Path) -> list[tuple[str, dict[str, object]]]:
     except UnicodeDecodeError as exc:
         raise LogRefused(f"{path.name} isn't UTF-8 (byte {exc.start})") from exc
     records: list[tuple[str, dict[str, object]]] = []
+    order = _Order()
     for number, raw in enumerate(lines, 1):
         where = f"{path.name} line {number}"
         record = _decoded(raw, where)
         if not isinstance(record, dict):
             raise LogRefused(f"{where} isn't a record")
         check(record, where, first=number == 1)
+        order.see(record, where)
         records.append((raw, record))
     return records
+
+
+class _Order:
+    """The server's order, which replay relies on: it keeps one intents record a tick and stops at the end, so a log
+    out of order would replay as some other session without saying so (delta 3, trust NIT3). After the end only the
+    client's leaving may come: ``Server.close`` logs the end, then drops the client."""
+
+    def __init__(self) -> None:
+        self.tick, self.intents_tick, self.ended = -1, -1, False
+
+    def see(self, record: dict[str, object], where: str) -> None:
+        _require(not self.ended or record.get("client") == "left", "a record after the session's end", where)
+        tick = _tick_of(record)
+        if tick is not None:
+            _require(tick >= self.tick, "a tick before the one above it", where)
+            self.tick = tick
+        if "intents" in record:
+            _require(tick is not None and tick > self.intents_tick, "a second intents record for one tick", where)
+            self.intents_tick = self.tick
+        self.ended = "end" in record or "crashed" in record
+
+
+def _tick_of(record: dict[str, object]) -> int | None:
+    held = record.get("end", record.get("crashed", record))
+    tick = held.get("tick") if isinstance(held, dict) else None
+    return tick if isinstance(tick, int) else None

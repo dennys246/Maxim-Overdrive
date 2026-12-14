@@ -46,6 +46,8 @@ def decode(body: bytes) -> dict[str, object]:
         value = json.loads(body.decode("utf-8"), parse_constant=_no_constants)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise WireRefused("bad_json", str(exc)) from None
+    except WireRefused:  # a NaN or an Infinity, refused by name above; a ValueError too (delta 3, wire WY1)
+        raise
     except ValueError:  # an integer past Python's digit limit (slice 2's build review, delta 2 trust SF2)
         raise WireRefused("bad_json", "a number has too many digits") from None
     except RecursionError:
