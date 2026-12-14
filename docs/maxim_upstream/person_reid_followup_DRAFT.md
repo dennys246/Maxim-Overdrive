@@ -60,10 +60,18 @@ voice pitch waits on a hearing receptor of its own. And the sensor Overdrive owe
 (#1967), so the strict red gate waits on that receptor. Ground-truth person and place ids stay on the evaluation
 side, except through the name routes Q6 asks about, which no NPC uses yet.
 
-**Pointer comment on #1967:** "#1810 has a follow-up from Overdrive: the person re-ID probe found that `world`'s A4
-gain cost a person block its identity, evidence for this issue's Q3 (routing): [link]."
+**Posted** 2026-12-13 on the owner's go, as the
+[#1810 comment](https://github.com/dennys246/Maxim/issues/1810#issuecomment-7687076651), with paragraphs unwrapped and
+a one-line opener. The two pointers below are as posted; two words changed from the reviewed draft: the #1967 pointer
+names #1967's own Q3 ("the crossing"), and the #1971 pointer says it adds to §4 rather than corrects it, since §4 was
+incomplete, not wrong.
 
-**Pointer comment on #1971:** "#1810's follow-up asks whether the plan that answers person re-identification takes
-places (Q1), with place forms of Q4, Q5 and Q7, and corrects this issue's §4: besides `SensorReading.entity_name`
-and the `structure` target, a region's name reaches the agent through `Entity.name`, from which Maxim's tool layer
-builds every tool's name: [link]." 
+**Pointer comment on #1967** ([posted](https://github.com/dennys246/Maxim/issues/1967#issuecomment-7687077923)):
+"#1810 has a follow-up from Overdrive. The person re-ID probe found that `world`'s A4 gain cost a person block its
+identity. That is evidence for the routing half of #1810's Q3, which this issue took over (its Q3, the crossing):
+[link]."
+
+**Pointer comment on #1971** ([posted](https://github.com/dennys246/Maxim/issues/1971#issuecomment-7687078176)):
+"#1810's follow-up asks whether the plan that answers person re-identification takes places (Q1), with place forms
+of Q4, Q5 and Q7. It also adds to this issue's §4: besides `SensorReading.entity_name` and the `structure` target, a
+region's name reaches the agent through `Entity.name`, from which Maxim's tool layer builds every tool's name: [link]."
