@@ -55,7 +55,15 @@ def client_state(sim: Sim) -> dict[str, object]:
             for f in sim.fire.fuels.values()
         ],
         "puddle": list(alley.PUDDLE_XY),
-        "room": {"air_c": sim.room_c, "intake_c": sim.intake_c(), "fan_on": sim.fan_on},
+        "room": {
+            "air_c": sim.room_c,
+            "intake_c": sim.intake_c(),
+            "fan_on": sim.fan_on,
+            "fan_running": sim.fan_running(),
+            "rack_c": sim.rack.core_c,
+            "rack_trip_c": sim.config.room.rack.trip_c,
+            "rack_tripped": sim.rack.tripped,
+        },
         "vendor": {"pos": [v.x, v.y, v.feet_z], "yaw": v.yaw, "state": sim.vendor_state, "charges": sim.charges},
         "cells": {name: pack_cells(snap[name]) for name in ("material", "crack", "glow", "heat")},
     }

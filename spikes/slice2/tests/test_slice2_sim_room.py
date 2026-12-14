@@ -3,8 +3,7 @@ heats the room only through the fan, and the run replays bit for bit."""
 
 import dataclasses
 
-import pytest
-from slice2_server import alley, config, room
+from slice2_server import alley, config, rack, room
 from slice2_server.body import Body
 from slice2_server.intents import Kindle
 from slice2_server.sim import Sim
@@ -48,17 +47,20 @@ def test_with_the_fan_off_the_plume_never_reaches_the_room() -> None:
     assert lit.room_c == cold.room_c
 
 
-def test_the_room_in_the_sim_is_room_step_chained_over_the_ticks() -> None:
-    # The sim adds no physics of its own: tick by tick its room is the closed form fed the sim's own intake.
-    sim, expected = Sim(NO_DOUSE), NO_DOUSE.room.room.start_c
+def test_the_room_in_the_sim_is_the_rack_and_room_closed_forms_chained_over_the_ticks() -> None:
+    # The sim adds no physics of its own: tick by tick its rack and room are the two closed forms, the room fed what
+    # the rack shed and the sim's own intake.
+    r = NO_DOUSE.room
+    sim, expected, server = Sim(NO_DOUSE), r.room.start_c, rack.start(r.rack)
     sim.body = Body(3.0, 2.2, alley.FLOOR_TOP_M, yaw=1.5707963267948966)
     for tick in range(300):
         sim.step([Kindle()] if tick == 0 else [])
+        shed = rack.step(server, r.rack, air_c=expected, dt=sim.tick_s)
         expected = room.step(
-            expected, NO_DOUSE.room.room, rack_w=NO_DOUSE.room.rack.heat_w, fan_on=True,
-            intake_c=sim.intake_c(), outdoor_c=NO_DOUSE.room.outdoor_c, dt=sim.tick_s,
+            expected, r.room, rack_w=shed, fan_on=not server.tripped,
+            intake_c=sim.intake_c(), outdoor_c=r.outdoor_c, dt=sim.tick_s,
         )  # fmt: skip
-        assert sim.room_c == pytest.approx(expected, rel=0, abs=0)
+        assert (sim.room_c, sim.rack.core_c) == (expected, server.core_c)
 
 
 def test_the_room_and_the_fan_are_in_the_digest() -> None:
@@ -72,3 +74,27 @@ def test_the_room_and_the_fan_are_in_the_digest() -> None:
 
 def test_the_week_1_run_replays_bit_for_bit() -> None:
     assert _run(kindle=True, ticks=400).digest() == _run(kindle=True, ticks=400).digest()
+
+
+def test_a_tripped_rack_stops_the_fan_and_the_room_steps_unventilated() -> None:
+    sim, r = Sim(NO_DOUSE), NO_DOUSE.room
+    sim.rack.core_c = r.rack.trip_c + 1.0
+    sim.step([])
+    assert sim.rack.tripped
+    assert sim.fan_on
+    assert not sim.fan_running()
+    room_before, server = sim.room_c, dataclasses.replace(sim.rack)
+    sim.step([])
+    shed = rack.step(server, r.rack, air_c=room_before, dt=sim.tick_s)
+    unventilated = room.step(
+        room_before, r.room, rack_w=shed, fan_on=False, intake_c=sim.intake_c(), outdoor_c=r.outdoor_c, dt=sim.tick_s
+    )
+    assert sim.room_c == unventilated
+
+
+def test_the_rack_is_in_the_digest() -> None:
+    a, b = _run(kindle=False, ticks=1), _run(kindle=False, ticks=1)
+    b.rack.core_c += 1e-9
+    assert a.digest() != b.digest()
+    b.rack.core_c, b.rack.tripped_s = a.rack.core_c, 1.0
+    assert a.digest() != b.digest()

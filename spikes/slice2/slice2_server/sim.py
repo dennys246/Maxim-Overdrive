@@ -24,7 +24,7 @@ from simcore.core.intents import Strike as StrikeAction
 from simcore.core.scene import Box
 from simcore.core.simulation import SimConfig, Simulation
 from simcore.core.world import HeatSource, World
-from slice2_server import alley, heat_debt, npc, room
+from slice2_server import alley, heat_debt, los, npc, rack, room
 from slice2_server.body import Body, Cells, Command, blocked, check_no_tunnelling, impulse, step
 from slice2_server.config import NPC_STATES, SliceConfig
 from slice2_server.fire import Decision, Fire, Fuel, FuelMaterial, Point, fuels_from, nearest_point
@@ -56,14 +56,16 @@ class Sim:
         self.body = Body(*alley.SPAWN_M, feet_z=alley.FLOOR_TOP_M)
         self.command = Command()
         self.heat = heat_debt.start(config.heat)
-        self.fire = Fire(config.fuel.fire, _fuels(config, scene.primitives, table))
+        self._passing = frozenset(table.by_name[name].id for name in los.PASSING)
+        self.fire = Fire(config.fuel.fire, _fuels(config, scene.primitives, table), sight=self._sight)
         self._check_fits_the_limits()
         v = config.npc.vendor
         self.vendor = Body(v.stall_x, v.stall_y, feet_z=alley.FLOOR_TOP_M, yaw=math.pi)
         self.vendor_state, self.charges = "idle", v.charges
         self.room_c = config.room.room.start_c
-        # The fan runs all session until the AI's tree (plan §3.5, week 2) decides when; it is state, so the digest
-        # and the client read it, and the AI will only switch it.
+        self.rack = rack.start(config.room.rack)
+        # The fan is switched on all session until the AI's tree (plan §3.5, week 2) decides when; it is state, so
+        # the digest and the client read it, and the AI will only switch it. It runs only while the rack is up.
         self.fan_on = True
         if blocked(
             Cells(self.frame.solid, self.frame.dx_m), self.vendor.x, self.vendor.y, self.vendor.feet_z, config.body
@@ -174,14 +176,26 @@ class Sim:
             max_excess_k=r.intake.max_excess_k,
         )
 
+    def fan_running(self) -> bool:
+        """Switched on, and the rack that drives it is up: a tripped rack is the AI unable to act."""
+        return self.fan_on and not self.rack.tripped
+
+    def _sight(self, source: str, a: Point, b: Point, target: str | None) -> bool:
+        """Radiation's line of sight through the cells as they are now (``los.py``)."""
+        f = self.frame
+        own = frozenset(f.regions[name].id for name in (source, target) if name is not None)
+        return los.clear(f.material, f.fields["region_id"], f.dx_m, a, b, passing=self._passing, own=own)
+
     def _ventilate(self) -> None:
-        """Step the room's air over the tick, with the fires as they burn this tick held over it."""
+        """Step the rack and then the room's air over the tick, the room taking what the rack shed, with the fires
+        as they burn this tick held over it."""
         r = self.config.room
+        shed_w = rack.step(self.rack, r.rack, air_c=self.room_c, dt=self.tick_s)
         self.room_c = room.step(
             self.room_c,
             r.room,
-            rack_w=r.rack.heat_w,
-            fan_on=self.fan_on,
+            rack_w=shed_w,
+            fan_on=self.fan_running(),
             intake_c=self.intake_c(),
             outdoor_c=r.outdoor_c,
             dt=self.tick_s,
@@ -278,7 +292,7 @@ class Sim:
 
     def digest(self) -> str:
         """Every bit of state that replay must reproduce, and that later ticks depend on: cells, body, command, heat,
-        the vendor, the room's air and its fan, the fires (their growth clocks included) and the world's heat
+        the vendor, the room's air, its fan and the rack, the fires (their growth clocks included) and the world's heat
         sources. Complete only because
         physics runs every tick (``ENGINE``)."""
         f, h = self.frame, hashlib.sha256()
@@ -292,6 +306,7 @@ class Sim:
             self.charges,
             self.room_c,
             self.fan_on,
+            *astuple(self.rack),
         ]
         numbers.append(NPC_STATES.index(self.vendor_state))
         for fuel in self.fire.fuels.values():

@@ -8,7 +8,7 @@ from slice2_server.__main__ import main
 from slice2_server.metrics import LogRefused, session_metrics
 from slice2_server.redact import redact_log
 
-FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-2.jsonl"
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-3.jsonl"
 SAID = "the box behind you is on fire, Ama"
 LINE = {
     "type": "npc_line",

@@ -236,8 +236,12 @@ func _on_state(message: Dictionary) -> void:
 	_vendor.rotation.y = SliceNet.num(vendor["yaw"]) - PI / 2.0  # server yaw is from +x; Godot's from -z
 	_vendor_state = vendor["state"]
 	var room: Dictionary = message["room"]
-	_room_line = "room air %.1f C   fan intake %.1f C   fan %s" % [
-		SliceNet.num(room["air_c"]), SliceNet.num(room["intake_c"]), "on" if room["fan_on"] else "off",
+	var fan: String = "off"
+	if room["fan_on"]:
+		fan = "on" if room["fan_running"] else "on, stopped: rack down"
+	_room_line = "room air %.1f C   fan intake %.1f C   fan %s   rack %.1f / %.0f C%s" % [
+		SliceNet.num(room["air_c"]), SliceNet.num(room["intake_c"]), fan,
+		SliceNet.num(room["rack_c"]), SliceNet.num(room["rack_trip_c"]), "  TRIPPED" if room["rack_tripped"] else "",
 	]
 	if _puddle == null:
 		_puddle = _make_puddle(message["puddle"], now.y)

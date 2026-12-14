@@ -18,13 +18,14 @@ simulation applies each decision through ``simcore.core.applier``, so the world 
   radiated share leaves the flame, some of it reaching skins and bodies, the rest exported unreceived, the tile
   spec's accounting for flame radiation (``tile_and_client.md`` §1.2).
 - **Spread.** A burning object radiates as a point source at its centroid, ``q = chi_r P / (4 pi r^2)``, the
-  point-source model of fire engineering; a target receives it on its nearest point.
+  point-source model of fire engineering; a target receives it on its nearest point, and only if the source sees
+  that point (``Sight``: slice 2's line of sight, ``los.py``, through the world's cells).
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 STEFAN_BOLTZMANN = 5.670374419e-8
@@ -32,6 +33,9 @@ KELVIN = 273.15
 
 Point = tuple[float, float, float]
 Bounds = tuple[Point, Point]
+# Whether radiation from the source region at the first point reaches the second, on the target region if it has one
+# (a body has none). The fire is handed it, so it never reads the world's cells itself.
+Sight = Callable[[str, Point, Point, str | None], bool]
 
 
 @dataclass(frozen=True)
@@ -101,14 +105,15 @@ class Fire:
     ``kindle`` and ``douse`` only ask; ``step`` commits."""
 
     params: FireParams
-    fuels: dict[str, Fuel] = field(default_factory=dict)
+    fuels: dict[str, Fuel]
+    sight: Sight = field(kw_only=True)  # required: a fire that forgot the walls would radiate through them
     _requests: list[tuple[str, str]] = field(default_factory=list)
 
     def flux_at(self, point: Point, *, exclude: str | None = None) -> float:
-        """Radiant flux (W/m^2) at ``point`` from every burning object but ``exclude``."""
+        """Radiant flux (W/m^2) at ``point`` from every burning object but ``exclude`` that sees it."""
         total = 0.0
         for fuel in self.fuels.values():
-            if fuel.burning and fuel.name != exclude:
+            if fuel.burning and fuel.name != exclude and self.sight(fuel.name, fuel.centroid, point, None):
                 total += point_flux(self.params.radiant_fraction * fuel.power_w(), fuel.centroid, point)
         return total
 
@@ -173,11 +178,13 @@ class Fire:
         return decisions, events
 
     def _flux_on(self, fuel: Fuel) -> float:
-        """The flux on a target's face nearest each source, summed."""
+        """The flux on a target's face nearest each source that sees it, summed."""
         total = 0.0
         for src in self.fuels.values():
             if src.burning and src.name != fuel.name:
                 near = nearest_point(fuel.bounds, src.centroid)
+                if not self.sight(src.name, src.centroid, near, fuel.name):
+                    continue
                 total += point_flux(self.params.radiant_fraction * src.power_w(), src.centroid, near)
         return total
 

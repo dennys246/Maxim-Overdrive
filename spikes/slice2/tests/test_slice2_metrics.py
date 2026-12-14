@@ -143,12 +143,14 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
 # slice's replay turns this red in the gate. If the change is meant, rebuild the log with _build_fixture (from
 # spikes/slice2: ../../.venv/bin/python -c "import sys; sys.path[:0] = ['.', 'tests']; import test_slice2_metrics as t;
 # t._build_fixture(t.FIXTURE)") and say so in the commit; a new log layout bumps LOG_VERSION and keeps the old file.
-FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-2.jsonl"
-# Older layouts, kept: slice 1's last, copied with the spike, and slice 2's first (before room.yaml). The server
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-3.jsonl"
+# Older layouts, kept: slice 1's last, copied with the spike, slice 2's first (before room.yaml)
+# and second (before the rack's node). The server
 # refuses each by its version.
 OLD_FIXTURES = {
     "slice-log-2": Path(__file__).parent / "fixtures" / "session_slice-log-2.jsonl",
     "slice2-log-1": Path(__file__).parent / "fixtures" / "session_slice2-log-1.jsonl",
+    "slice2-log-2": Path(__file__).parent / "fixtures" / "session_slice2-log-2.jsonl",
 }
 
 

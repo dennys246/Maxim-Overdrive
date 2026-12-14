@@ -4,7 +4,8 @@ Two sources, so nothing is stored twice:
 
 - **Replayed:** the log keeps every intent and the simulation is deterministic, so a replay reproduces the session
   tick by tick. An ``Observer`` watches it: Overdrive seconds, trips, time in the puddle, fires lit and spread, the
-  vendor's states, strikes, the room's air and the fan's intake at their hottest.
+  vendor's states, strikes, the room's air, the fan's intake and the rack at their
+  hottest, the rack's trips.
 - **Read from the log:** what the server recorded beside the intents: the vendor's lines (source, latency, queue
   time) and the tick stats (CPU, overruns).
 
@@ -47,7 +48,10 @@ class Observer:
     overdrive_strikes: int = 0
     room_max_c: float | None = None  # the room's air at its hottest, of the ticks watched
     intake_max_c: float | None = None  # the fan's intake air at its hottest
-    fan_ticks: int = 0
+    fan_ticks: int = 0  # ticks the fan ran (switched on, rack up)
+    rack_max_c: float | None = None
+    rack_trips: int = 0
+    _rack_was_tripped: bool = False
     _was_tripped: bool = False
     _was_in_puddle: bool = False
 
@@ -69,7 +73,10 @@ class Observer:
         self.room_max_c = max(sim.room_c, self.room_max_c if self.room_max_c is not None else sim.room_c)
         intake = sim.intake_c()
         self.intake_max_c = max(intake, self.intake_max_c if self.intake_max_c is not None else intake)
-        self.fan_ticks += sim.fan_on
+        self.fan_ticks += sim.fan_running()
+        self.rack_max_c = max(sim.rack.core_c, self.rack_max_c if self.rack_max_c is not None else sim.rack.core_c)
+        self.rack_trips += sim.rack.tripped and not self._rack_was_tripped
+        self._rack_was_tripped = sim.rack.tripped
         for event in events:
             self._count(event)
 
@@ -322,7 +329,7 @@ def report(m: dict[str, object]) -> str:
         f"vendor: {r['vendor_states'] or 'never left idle'}",
         f"strikes: {r['strikes']} ({r['overdrive_strikes']} in Overdrive)",
         f"room: hottest {_c(r['room_max_c'])}, intake hottest {_c(r['intake_max_c'])}, "
-        f"fan on {r['fan_ticks'] * TICK_S:.0f} s",
+        f"fan on {r['fan_ticks'] * TICK_S:.0f} s; rack hottest {_c(r['rack_max_c'])}, tripped {r['rack_trips']} times",
         f"voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}, "
         f"{v['replies']} answering the player (of {m.get('said', 0)} said); "
         f"latency p95 {v['latency_p95_s']} s, queue p95 {v['queued_p95_s']} s",

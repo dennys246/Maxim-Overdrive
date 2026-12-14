@@ -15,6 +15,7 @@ from slice2_server.body import BodyParams
 from slice2_server.fire import FireParams
 from slice2_server.heat_debt import HeatParams
 from slice2_server.npc import NpcParams
+from slice2_server.rack import RackParams
 from slice2_server.room import RoomParams
 from slice2_server.voice import VoiceParams
 
@@ -57,11 +58,6 @@ class FuelConfig:
     materials: Mapping[str, FuelEntry]
     objects: Mapping[str, float]  # named object -> the burnable share of its box
     fire: FireParams
-
-
-@dataclass(frozen=True)
-class RackParams:
-    heat_w: float
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,7 @@ from slice2_server.fire import (
     FireParams,
     Fuel,
     FuelMaterial,
+    Point,
     exposed_area,
     fuels_from,
     nearest_point,
@@ -17,6 +18,10 @@ from slice2_server.fire import (
 WOOD = FuelMaterial(12.4e6, 300.0, 0.016, 600.0, 600.0 * 1700.0)
 PARAMS = config.load().fuel.fire
 BOX = ((6.0, 2.6, 0.4), (6.6, 3.2, 1.0))
+
+
+def open_air(source: str, a: Point, b: Point, target: str | None) -> bool:
+    return True
 
 
 def _fuel(name: str = "crate", fraction: float = 0.025, bounds=BOX) -> Fuel:
@@ -35,7 +40,7 @@ def test_geometry_helpers() -> None:
 
 
 def test_a_burn_releases_exactly_the_fuel_it_burns_times_the_releasable_energy() -> None:
-    fire = Fire(PARAMS, {"crate": _fuel()})
+    fire = Fire(PARAMS, {"crate": _fuel()}, sight=open_air)
     assert fire.kindle("crate") is None
     for _ in range(500):
         fire.step(0.1)
@@ -48,7 +53,7 @@ def test_a_burn_releases_exactly_the_fuel_it_burns_times_the_releasable_energy()
 def test_the_burnout_time_follows_the_shrinking_area_closed_form() -> None:
     # dm/dt = -k m0^(1/3) m^(2/3) with k = rate x area / m0^(2/3)... integrated: t = 3 m0 / (rate A) (1 - f^(1/3)).
     fuel = _fuel()
-    fire = Fire(PARAMS, {"crate": fuel})
+    fire = Fire(PARAMS, {"crate": fuel}, sight=open_air)
     fire.kindle("crate")
     t, dt = 0.0, 0.1
     while not fuel.burnt_out:
@@ -62,7 +67,7 @@ def test_the_burnout_time_follows_the_shrinking_area_closed_form() -> None:
 
 
 def test_burnout_returns_a_zero_power_decision_once() -> None:
-    fire = Fire(PARAMS, {"crate": _fuel(fraction=0.0005)})
+    fire = Fire(PARAMS, {"crate": _fuel(fraction=0.0005)}, sight=open_air)
     fire.kindle("crate")
     decisions = []
     for _ in range(400):
@@ -74,7 +79,7 @@ def test_burnout_returns_a_zero_power_decision_once() -> None:
 
 def _heated_skin(flux: float, seconds: float) -> Fuel:
     target = _fuel("pallet", bounds=((7.0, 2.6, 0.4), (7.6, 3.2, 1.0)))
-    fire = Fire(PARAMS, {"pallet": target})
+    fire = Fire(PARAMS, {"pallet": target}, sight=open_air)
     for _ in range(int(seconds / 0.1)):
         target.skin_c += fire._skin_rate(target, flux) * 0.1
     return target
@@ -96,7 +101,7 @@ def test_wood_lights_above_its_critical_flux_and_not_below() -> None:
 def test_a_fire_lights_a_neighbour_by_radiation() -> None:
     crate = _fuel()
     pallet = _fuel("pallet", fraction=0.03, bounds=((7.0, 2.6, 0.4), (7.6, 3.2, 1.0)))
-    fire = Fire(PARAMS, {"crate": crate, "pallet": pallet})
+    fire = Fire(PARAMS, {"crate": crate, "pallet": pallet}, sight=open_air)
     fire.kindle("crate")
     seconds = 0.0
     while not pallet.burning and seconds < 120:
@@ -106,8 +111,29 @@ def test_a_fire_lights_a_neighbour_by_radiation() -> None:
     assert seconds > 5, "not at once: its skin has to heat first"
 
 
+def test_a_neighbour_the_fire_cannot_see_gets_no_radiation_on_its_skin_or_at_a_point() -> None:
+    # Line of sight (plan §3.3): the fire asks before it books any radiation, for a skin and for a body.
+    asked: list[tuple[str, str | None]] = []
+
+    def walled(source: str, a: Point, b: Point, target: str | None) -> bool:
+        asked.append((source, target))
+        return False
+
+    crate = _fuel()
+    pallet = _fuel("pallet", fraction=0.03, bounds=((7.0, 2.6, 0.4), (7.6, 3.2, 1.0)))
+    fire = Fire(PARAMS, {"crate": crate, "pallet": pallet}, sight=walled)
+    fire.kindle("crate")
+    for _ in range(1200):  # two minutes: past the 90 s growth, when the open-air test has long lit the pallet
+        fire.step(0.1)
+    assert crate.burning, "a precondition: the source burns throughout"
+    assert pallet.skin_c == PARAMS.ambient_c, "only its own cooling, at ambient: nothing reached it"
+    assert fire.flux_at((7.0, 2.9, 0.7)) == 0.0
+    assert ("crate", "pallet") in asked
+    assert ("crate", None) in asked
+
+
 def test_only_fuel_kindles() -> None:
-    fire = Fire(PARAMS, {"crate": _fuel()})
+    fire = Fire(PARAMS, {"crate": _fuel()}, sight=open_air)
     assert fire.kindle("wall_north") == "the wall_north doesn't burn"
 
 
@@ -126,7 +152,7 @@ def test_fire_params_come_from_the_fuel_file() -> None:
 def test_a_fire_grows_as_t_squared_to_its_fuel_limited_power() -> None:
     fuel = _fuel()
     fuel.growth_s = 90.0
-    fire = Fire(PARAMS, {"crate": fuel})
+    fire = Fire(PARAMS, {"crate": fuel}, sight=open_air)
     fire.kindle("crate")
     full = fuel.peak_power_w()
     for _ in range(450):  # 45 s: half the growth time
@@ -141,7 +167,7 @@ def test_a_fire_grows_as_t_squared_to_its_fuel_limited_power() -> None:
 def test_a_doused_fire_goes_out_with_a_cool_skin_and_does_not_relight_on_its_own() -> None:
     # Executor N3: the skin reset had no test.
     fuel = _fuel()
-    fire = Fire(PARAMS, {"crate": fuel})
+    fire = Fire(PARAMS, {"crate": fuel}, sight=open_air)
     fire.kindle("crate")
     for _ in range(50):
         fire.step(0.1)
@@ -157,6 +183,6 @@ def test_a_doused_fire_goes_out_with_a_cool_skin_and_does_not_relight_on_its_own
 
 
 def test_a_douse_of_something_not_burning_does_nothing() -> None:
-    fire = Fire(PARAMS, {"crate": _fuel()})
+    fire = Fire(PARAMS, {"crate": _fuel()}, sight=open_air)
     fire.douse("crate")
     assert fire.step(0.1) == ([], [])
