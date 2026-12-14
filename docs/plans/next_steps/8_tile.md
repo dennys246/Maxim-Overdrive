@@ -12,9 +12,9 @@ tier, and the owner plays it.
 ## First: measure and cut
 
 Before code, count the remaining items as `reviews/planning_step6/audit.md` did, and propose a cut to the owner if it
-passes about 1,500 lines. A natural cut: **8a** the game package, `main.tscn` and the live client (items 1, 2, 5);
+passes about 1,500 lines. A natural cut: **8a** the game package, `main.tscn` and the live client (items 1, 2, 5, 6);
 **8b** the fuel pass's remaining items and the stick-stability measure (item 3); **8c** the exit script, goldens and
-the golden image (items 4, 6); the playtest last. The audit also answers the 5b design's `bodies.md` §14 Q5 as it was
+the golden image (items 4, 7); the playtest last. The audit also answers the 5b design's `bodies.md` §14 Q5 as it was
 ruled: if the exit script or the playtest needs a working `douse`, 6.2's water sink is pulled forward, a fire step's
 decision the owner makes, not yours.
 
@@ -41,16 +41,21 @@ decision the owner makes, not yours.
    unpaced; each control proved
    by deletion (PH-S3); the stage-2 refusal scripts; the cut-away at ≥ 95%, five scenario goldens per tier, staleness
    digests, `update_goldens.sh` (EX-S13); CR-B3's open half.
-5. **Inputs, pending the owner's rulings on #135** (`docs/plans/dev_velocity.md` §4, open in #135; planning_3 question
-   11): debug keys on the F row as InputMap actions, gameplay reading `_unhandled_input` so a focused note box takes
+5. **Direct control** (O171 R3; checklist "Step 8"), unless an earlier step already sent a held thing's act:
+   `client_rendering.md` §3 edited in place (WASD moves; M1, M2 and shift+M1 do the held thing's acts at the cursor;
+   left click stops sending `move_to`; F's `kindle` is a held thing's act), and the exit script and the playtest use
+   those bindings. Whether the player keeps click-to-move is not ruled: ask the owner before item 4's script needs it.
+6. **Inputs, pending the owner's rulings on #135** (`docs/plans/dev_velocity.md` §4, open in #135; planning_3 question
+   11): debug keys on the function keys (F1 to F12, not `client_rendering.md` §3's F row, which O171 gives a held
+   thing's act) as InputMap actions, gameplay reading `_unhandled_input` so a focused note box takes
    keys first; jump to a note's tick and camera; a bundle key packing the log, documents, notes and screenshots; a
    replayed log written as snapshots the fixture viewer scrubs; release exports strip the debug UI. Build only what is
    ruled in.
-6. **The golden image from a registry** (B7): `client_rendering.md` §6.5's design note first, then the publishing
+7. **The golden image from a registry** (B7): `client_rendering.md` §6.5's design note first, then the publishing
    workflow and pull by digest, keeping T12; `test_every_workflow_reads_the_repository_and_nothing_more` changes only
    as that note rules.
-7. **Budgets** (planning_3 question 10, EC4, if ruled in): snapshot size per profile, with a regression gate (B5).
-8. **The human playtest,** last, its logs handled under O139's rule (redacted copies only in the repository).
+8. **Budgets** (planning_3 question 10, EC4, if ruled in): snapshot size per profile, with a regression gate (B5).
+9. **The human playtest,** last, its logs handled under O139's rule (redacted copies only in the repository).
 
 **Not yours:** save v0 (step 9); remote guests (Phase 9); the crate (Phase 2).
 

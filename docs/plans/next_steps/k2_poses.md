@@ -24,7 +24,8 @@ lists revisions K1 doesn't need. This brief covers the design; the code gets its
 4. **The checklist's K2 items:** A9 and T15, which the delta readers deferred to K2's review.
 5. **The code's brief,** in this file's form, written after the owner's rulings.
 
-**Not yours:** dynamics (D32); locks; code before the design merges.
+**Not yours:** dynamics (D32); locks; code before the design merges; a held thing's pose (O171 R1): whether it
+moves with its body is the 5b design's to state, and if K2 needs that answer before 5b gives it, stop and ask the owner.
 
 ## Files you may touch
 
