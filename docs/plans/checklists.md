@@ -522,6 +522,10 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 
 ## Step 8, the tile (`tile_and_client.md` §6; `client_rendering.md` §4–§6)
 
+- Direct control (O171 R3), in the client step that first sends a held thing's act, here unless an earlier step
+  does: `client_rendering.md` §3 is edited in place, its left-click row (`move_to` leaves M1) and its F row
+  (`kindle` is a held thing's act, T4) among them, and the exit script and its playtest use the new bindings.
+
 - The game package and its `content/` (AR-S6).
 - `NetClient.open` takes the host's address with its port and token (O155 (4)), its first caller `main.tscn`, and
   refuses any address but `127.0.0.1` until `boundaries.md` §5.3's bind changes (`client_rendering.md` §7.5), with a
