@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from tests.conftest import ALL_TIERS
 from tests.test_godot_check import gc  # registers godot_check, which golden_run imports
 from tests.test_golden_compare import KEY, LOG, gcmp
 from tests.test_golden_fuel import gf  # registers golden_fuel and its imports, which golden_run imports
@@ -160,6 +161,10 @@ def test_a_draw_that_errs_exits_badly_or_writes_nothing_fails_and_judges_nothing
     assert measured == []
 
 
+@pytest.mark.slow
+@pytest.mark.skipif(
+    not ALL_TIERS, reason="slow: waits out the real timeout, 16 s (O157 (4)); set MAXIM_OVERDRIVE_ALL_TIERS=1"
+)
 def test_a_hang_is_ended_by_the_timeout(setup, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("FAKE_GODOT_MODE", "hang")
     assert _main(tmp_path, setup[0], "--timeout", "2") == 1

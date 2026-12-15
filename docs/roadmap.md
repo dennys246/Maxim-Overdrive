@@ -59,7 +59,7 @@ environment regions, imagination specs, and render snapshots (`docs/architecture
   check the bound actor and append the intent to the stepping agent's outbox.
 - **One file per record: done** (steps 1a and 4 of the next steps; #76, #84, #86). Each lesson, decision, Known gap
   and backlog row is its own file, every index is generated, and id collisions are caught mechanically
-  (`docs/design/records_layout.md`). Open: the migration's converter, deleted by a step beside step 6 (O115).
+  (`docs/design/records_layout.md`). The migration's converter is deleted (the 4 clean-up step, O115).
 - **Exit (the fire fallback, owner, 2026-11-20):** walk into the alley, light a slab with the torch, and watch it
   char, burn and flame out. It must look the same, apart from detail, at the laptop and rig profiles. The crate moves
   to Phase 2 (`docs/design/research/solid_spike/results_rerun1.md` §7).
@@ -111,7 +111,7 @@ the owner.
 | 1a | `phase1/records-layout`: fold the records-layout design's round-1 BLOCKERs, and record the owner's rulings. Done: #76 (`cf289a2`), rulings RL1–RL14 | `docs/plans/next_steps/1a_records_design.md` |
 | 2 | `phase1/drift-and-lock`: the drift job's own bug (#60–#63), the lock to 1.3.4 (O78), O75's red gates. Done: #73 (`7cb15b1`) | `docs/plans/next_steps/2_drift_and_lock.md` |
 | 3 | `phase3/upstream-sync`: the upstream lane's first reconciliation (O77), the world-clock draft first. Done: #74 (`1268f4e`), #77 (`7adc604`), #79 (`3b3999c`) | `docs/plans/next_steps/3_upstream_sync.md` |
-| 4 | `phase1/records-build`: the folded design's R1 to R3, the migration included. Done: #84 (`2b5a0b2`), #86 (`fcbecf7`). State: R1 and R2 built (#84); R3's two commits moved the four families into records and switched the generated files to §6's forms, and the R1–R2 markers are gone. R4 is each late branch's own session (`migrate-branch`). Open: the converter `migrate-branch` needs (`scripts/records_hand.py`, `scripts/records_hand.yaml`, `scripts/records_migrate.py`, `scripts/records_decisions.py`, `scripts/records_decisions_build.py`, `scripts/records_branch.py`) stays under `TEMPORARY(phase1/records-build)` markers. Both late branches migrated and merged (#88, #89), and the one older unmerged branch never merges (O115), so RL17's trigger has fired: the 4 clean-up step deletes it with its tests | `docs/plans/next_steps/4_records_build.md` |
+| 4 | `phase1/records-build`: the folded design's R1 to R3, the migration included. Done: #84 (`2b5a0b2`), #86 (`fcbecf7`). State: R1 and R2 built (#84); R3's two commits moved the four families into records and switched the generated files to §6's forms, and the R1–R2 markers are gone. Both late branches migrated and merged (#88, #89), and the one older unmerged branch never merges (O115), so RL17's trigger fired: the 4 clean-up step deleted the converter (`migrate`, `migrate-branch` and their six files) with its tests and its markers | `docs/plans/next_steps/4_records_build.md` |
 | 5 | `phase1/slice-week4`: the owner's tuning and playtests, the verdict, step 10's coverage item. Done: #103 (`ff80d15`) | `docs/plans/next_steps/5_slice_week4.md` |
 | 6a | `phase1/sim-digest`: the per-tick digest, `region_id` and a loaded state's tick and frame 0 (O113). Done: #110 (`2109aa1`) | `docs/plans/next_steps/6a_digest_and_load.md` |
 | 6b | `phase1/imagine-intent`: `imagine` as an intent kind and the per-record batch boundary (O113). Done: #112 (`0a92ba0`). Its open budget item is the imagination budget step | `docs/plans/next_steps/6b_imagine_intent.md` |
@@ -120,7 +120,7 @@ the owner.
 | 6c | `phase1/intent-log`: the intent log, replay and the first golden (O113, O118). Done: #120 (`cf6f01b`), rulings O123, O152, O153. Open: the writer's shipped caller is step 7's host loop; the outcome-class check `boundaries.md` §6.3 promises is the known gap `replay-across-environments-checks-no-outcome-class` | `docs/plans/next_steps/6c_intent_log.md` |
 | 5b design | `phase1/bodies-design`: step 5b's design, on paper (O115) | `docs/plans/next_steps/5b_bodies_design.md` |
 | Slice 2 | `phase1/slice2`: slice 2 as a spike, the door cut until K1 (O115, O117) | `docs/plans/next_steps/slice2.md` |
-| 4 clean-up | `phase1/records-converter-cleanup`: delete step 4's converter (RL17, O115) | `docs/plans/next_steps/records_converter_cleanup.md` |
+| 4 clean-up | `phase1/records-converter-cleanup`: delete step 4's converter (RL17, O115). Done: #137 (`e28b94e`): the six files, `migrate` and `migrate-branch`, their tests and fixtures, and the converter-only `slugify` are gone; `records.py` keeps `index` and `renumber` | `docs/plans/next_steps/records_converter_cleanup.md` |
 | Lock 1.3.5 | `phase1/lock-135`: the lock to pymaxim 1.3.5 and O75's gates retired, OD-I1, OD-I3 and OD-I6 closed (O78). Done: #111 (`721df8c`) | `docs/plans/next_steps/2r_lock_135.md` |
 | Sweep | `phase1/planning-sweep`: stale `place` names, `SpecId` restatements, the outlived checklist sections; after the third planning PR, beside anything | `docs/plans/next_steps/planning_sweep.md` |
 | Budget | `phase1/imagine-budget`: the imagination budget as game data through a gate (O23); after planning_3 question 5, before 6.0b, 7 and `phase1/agents` | `docs/plans/next_steps/imagination_budget.md` |

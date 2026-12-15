@@ -27,3 +27,12 @@ It changes only OD-C17's row in Phase 3 and adds lesson 70; no brief cites eithe
   first.
 - **Lessons and ids.** No brief cites lesson 70 or 71, O170 or O171 by number apart from the edits above, and this
   branch mints none.
+
+## Merging `main` at `e28b94e` (#128, #137)
+
+- **The roadmap's next-steps table.** Its "4 clean-up" row conflicted. The resolution keeps this branch's rows and
+  marks the clean-up done in the Lock row's style: "Done: #137 (`e28b94e`)", followed by #137's account of what went.
+- **The budget brief's item 4.** #128 added a fourth reader of `DEFAULT_BUDGET` in stage 1c,
+  `spikes/specgen1c/tests/test_specgen1c_sentences.py`. The brief now names the readers as of `e28b94e` and gives the
+  `git grep` that finds them, so a later reader isn't missed.
+- **Checked, unchanged:** #128 doesn't touch `place_verdict` (question 14), and #137 changes no file a brief edits.

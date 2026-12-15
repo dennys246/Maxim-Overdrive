@@ -37,8 +37,9 @@ generator's validator all read.
    its scoring module (not one of the five files `protocol.FROZEN` pins): its edit (one argument, the data budget) waits
    on planning_3 question 14. If the owner refuses it, `validate` keeps its default until stage 1b's scoring code moves,
    and the exit test's first line also allows `validate`'s signature line. Either way, tell stage 1b's session and the
-   owner before your first push that touches `spikes/`. `spikes/specgen1c/` is stage 1c's, still running (#128): leave
-   `parts.py`, `tests/test_specgen1c_parts.py` and `tests/test_specgen1c_view.py` alone (they keep working while
+   owner before your first push that touches `spikes/`. `spikes/specgen1c/` is stage 1c's, still running (step 3 merged as #128): leave
+   its readers alone (at `e28b94e`, `parts.py` and its `tests/`' parts, sentences and view tests; `git grep
+   DEFAULT_BUDGET spikes/specgen1c` for the current list) (they keep working while
    `DEFAULT_BUDGET` survives as item 3's test-only value, so keep it until they move), and record their move as an open
    item for stage 1c's next build step.
 5. **The header and the golden.** The header's `budget` member keeps its form, a digest of the budget's values. Under
