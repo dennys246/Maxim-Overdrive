@@ -1,10 +1,8 @@
 # The simulation core (step 5a): the composition and its contract
 
 **Status:** step 5a's composition note (`foundations_plan.md` row 5a, O34), 2026-11-21, folded from its round-1
-review and its delta round (`reviews/sim_core/`). The owner then stopped the paper rounds (2026-11-21): what remains
-is checked on 5a's code. The note holds only what other modules and tests depend on. Mechanisms that only running can
-check are tests in `docs/plans/checklists.md` ("Step 5a"), each citing its section here. The owner's rulings and the
-fold tables live in `reviews/sim_core/`.
+review and its delta round (`reviews/sim_core/`). The note holds only what other modules and tests depend on.
+Mechanisms that only running can check are tests in `docs/plans/checklists.md` ("Step 5a"), each citing its section here.
 
 ## 1. What 5a builds, and what it doesn't
 
@@ -28,7 +26,9 @@ short list of named steps (§3).
 |---|---|---|---|
 | Cell state | `World` | the `MaterialGrid`, `sources`, regions, `topology_version`; `Simulation` holds `source_exposure` (owner, 2026-11-22, `reviews/sim_tick/fold.md`) | declared writers (§5.1), inside the write window |
 | Topology | `Topology` | nothing of its own; it applies world-edit requests | requests, applied per batch (§5.1) |
-| Body state | reserved | 5b's `body_points` container (`sem_stimuli.md` §7.1) | 5b |
+| Bodies | `Bodies` | the actor table, motion state, `last_actor_id`, the `body_points` fields | its writers (`boundaries.md` §6.4), in the window |
+| Items | `Items` | the item table, the one record of holds, `next_item_id` | the applier, the motion step, construction |
+| Needs | `NeedRegistry` | the needs, in need order (by name) | construction only |
 | Ledger | reserved | `world_v2.md` §2.6 | the fuel and zone PRs |
 | Clock | `Clock` | `tick: int` | `Simulation.step` only |
 | Frames | `FrameFeed` | the published frames | construction (frame 0) and `Simulation.step`'s last step |
@@ -49,15 +49,14 @@ short list of named steps (§3).
 
 - **The clock is an integer tick.** World microseconds are `tick * tick_us`; nothing stores time as a float. A
   frame carries the tick it was published on, and seconds are derived from it where an observer asks. Tick 0 is
-  0 s; Maxim reading 0.0 as "no time" is OD-I1, already a Phase 3 row, not a host-side offset to add here.
+  0 s; Maxim reading 0.0 as "no time" is OD-I1.
 - **The truth constants** `tick_us` and `physics_every` are tile T3's (`tile_and_client.md` §6.1). With
   `substep_refine` (§8) they make up `SimConfig`, a frozen type built in code, hashed into the log header. No data
   file carries them in 5a.
 - **Tick 0 is construction** (owner, 2026-11-21): it runs no physics and publishes the authored world. The first
   `step` runs tick 1; `step` runs tick `T` and then sets `tick = T + 1`. A tick is a physics tick when
   `T % physics_every == 0`; its physics covers the interval `(T − physics_every, T]` (the interval is
-  `tile_and_client.md` §3.2's). This section owns the phase rule; `realtime_lanes_coop.md` §2.1, a superseded record,
-  is not edited.
+  `tile_and_client.md` §3.2's). This section owns the phase rule.
 - **A source's energy in a physics step** is the sum over the interval's ticks of the power of the source value that
   existed at the end of each tick, times `tick_us`, in integers. Ignite, douse and replacement take effect per tick.
   The state it needs is `source_exposure`, an input (§6): each live source's value carries the tick it took effect,
@@ -114,9 +113,9 @@ Simulation.frames -> FrameView                                   # the latest pu
   group, and only there.
 - **The tuple is fixed, never discovered,** ordered within each group by `research/physics_spike/splitting.md` §6,
   rule 1. In 5a it is `(damage.loads, heat, damage.thermal)`: `damage.loads` per record, heat and thermal degradation
-  per substep (owner, 2026-11-21). Damage stops being heat's `on_substep` callback.
+  per substep (owner, 2026-11-21).
 - **After any `Changes` with a topology request,** every law's `prepare` reruns (through the caches) before the next
-  substep. Today the orchestrator refreshes source power after every editing substep, and that guard stays.
+  substep. The orchestrator's source-power refresh after every editing substep stays.
 - **The header records the tuple in order,** with each law's `name`, `version` and cadence (`sem_stimuli.md` §5's
   slot). A log recorded under another order is refused.
 
@@ -200,18 +199,18 @@ Simulation.frames -> FrameView                                   # the latest pu
 - **The rule** is `splitting.md` §6 rule 3's, with its safety factor: at the start of each physics step,
   `n = substep_refine · max(1, ceil(P_s / min over laws of stable_dt))`, `dt = P_s / n`. `substep_refine` is hashed
   config, 1 in shipped play; tests raise it to refine time on the shipped path (§11).
-- **Replan when a change tightens the bound** below `substep_refine · dt` (owner, 2026-11-21; the refined trigger
-  owner, 2026-11-22, `reviews/sim_step/fold.md` N3): the rest is split evenly by the same rule. What remains
+- **Replan when a change tightens the bound** below `substep_refine · dt` (owner, 2026-11-21 and
+  2026-11-22): the rest is split evenly by the same rule. What remains
   is computed from counts, `(planned − taken) · dt`, never from a running float sum.
 - **On shipped data `n` is 1** at every verification grid (heat's bound is 240, 60 and 15 s at 0.2, 0.1 and 0.05 m,
-  measured), so the new substep is coarser than today's at 0.1 and 0.05 m, and the replan is reachable only from a
+  measured), and the replan is reachable only from a
   constructed material table.
-- **No substep floor** (PR 3 removed it). Only if bar 1 fails does a measured accuracy floor join the rule, as a
+- **No substep floor.** Only if bar 1 fails does a measured accuracy floor join the rule, as a
   truth constant (owner, 2026-11-21).
 
 ## 9. The per-tick digest
 
-- **Scheme `sha256/raw-1`, two-level,** versioned in the header. Each member has its own SHA-256 over its bytes. The
+- **Scheme `sha256/raw-2` (5b), two-level,** versioned in the header. Each member has its own SHA-256 over its bytes. The
   tick digest is a SHA-256 over: the scheme tag; the tick and `topology_version`; then, per member in order, its name,
   its numpy `dtype.str`, its ndim, its shape and its 32-byte member digest. Integers are u64 little-endian; a string
   is its u64 length and its UTF-8 bytes.
@@ -225,17 +224,19 @@ Simulation.frames -> FrameView                                   # the latest pu
      `{"bounds_m": [min, max], "centroid_m": c}` in metres;
   5. `records`, the tick's in key order: index, refusal number (`refusals.py`'s enum order from 1; 0 none), effect
      count, and each effect's destroyed cells, volume and absorbed energy;
-  6. `pilots` (`torch_pilot.md` §2), no rows yet.
+  6. `pilots` (`torch_pilot.md` §2), no rows yet;
+  7. the actor table with motion state, then `last_actor_id`, rows by `actor_id`;
+  8. each digested `body_points` field, in registry order, points in site-set order;
+  9. the item table by `item_id`, then `next_item_id`.
 - **Not members:** `WorkCounters` (bar 6 checks them apart), loads (they never outlive their record) and
   `sem_stimuli.md` §5's per-lane digests, which are their own.
 - **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest.
   A member is rehashed only when its key moves (a field's `field_version`, the regions' included; a source member's
-  rows; records every tick), so a replay hashes the live run's bytes.
-- **A checkpoint** holds members 1–4's state and digests, the tick and the last published frame, in memory, taken
+  rows; records every tick; 7–9 a version their window bumps on close), so a replay hashes the live run's bytes.
+- **A checkpoint** holds members 1–4's and 7–9's state and digests, the tick and the last published frame, in memory, taken
   only where the live digest reflects it; step 9's save serializes it (O113).
 - **Cost on the T3 tile** (step 6a): the five cell fields hash in 1.6 ms at 0.1 m (12.7 ms at 0.05 m); a tick rehashes
-  only what it wrote, adding 30–40% to a physics or strike tick; combining takes 6–10 µs. `boundaries.md` §6.2 reads
-  it.
+  only what it wrote, adding 30–40% to a physics or strike tick; combining takes 6–10 µs.
 
 ## 10. The work counters
 
@@ -248,8 +249,7 @@ Simulation.frames -> FrameView                                   # the latest pu
 - power-field builds;
 - rebuilds, per cache.
 
-Tests hold them to exact expected values (for example `physics_steps == N // physics_every` after N steps from
-construction). They are identical on any replay, because the caches and member digests are built eagerly (§2). B5's
+Tests hold them to exact expected values. They are identical on any replay, because the caches and member digests are built eagerly (§2). B5's
 budgets and step 4's deferred counters (`verify_harness.md` §7) read them.
 
 ## 11. Bars
@@ -275,7 +275,7 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
   - sources integrated per tick (§3);
   - publication cadence, frame stamps and tick 0 as construction (§3, §4);
   - sorted-key power accumulation, only where three or more sources overlap one cell;
-  - splitting damage out of heat's callback, if a test shows it alters the arithmetic (expected not to).
+  - splitting damage out of heat's callback, if a test shows it alters the arithmetic.
 - **They hold:** a single strike's crater arithmetic, the conductance and overlap caches, and the bounding-box
   overlap (§7), each proven against its reference path.
 - **How it's recorded:** 5a's PR names each break in its commit; 6c commits the first replay golden
@@ -309,8 +309,8 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
   line), naming the exception's class as a wire name. A log may end mid-tick; replay doesn't step that tail. Its
   reader refuses unknown versions and digest schemes; gate row, goldens per line kind. Record, header and key:
   `boundaries.md` §6.2, §6.3.
-- **5a's logs carry action vocabulary v0** (`ignite`, `strike`, `douse`); 5b's v1 adds `kindle`, so the v0-log
-  refusal test returns with 5b (`tile_and_client.md` §3.2).
+- **5a's logs carry action vocabulary v0** (`ignite`, `strike`, `douse`). 5b's carry v1 (`tile_and_client.md`
+  §3.2) and record v1 (`boundaries.md` §6.2) in `intent log` v1, which adds `join` and `leave` lines.
 - **The header** is `boundaries.md` §6.3's, with `SimConfig`, the law tuple (versions, cadences), the digest scheme
   and `sem_stimuli.md` §5's slots.
 - **6.0a's tables** declare their `Format`s beside their types, per #32's pattern, and join the registry (§6).

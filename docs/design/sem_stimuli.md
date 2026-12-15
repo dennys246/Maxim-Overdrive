@@ -1,6 +1,6 @@
 # The SEM stimulus interface (design v5, 2026-11-21)
 
-**Status:** v5, the contract only, and the last paper fold (owner, 2026-11-21: the next review is on code). It folds
+**Status:** v5, the contract only, and the last paper fold (owner, 2026-11-21). It folds
 the final round (`reviews/sem_stimuli/final/fold.md`). Laws and their tests are in `docs/plans/checklists.md`. Rulings:
 §10. Research: `research/sem_stimuli/`.
 
@@ -140,7 +140,8 @@ A flat body YAML in Maxim's format: root skin sensors (`skin_hand_left_temp`), `
 
 ### 4.1 The tick (D10, amended by insertion)
 
-1. apply records; 2. move bodies; **3. contact and tissue substeps** over (T−1, T] against held fields; **4. build,
+1. apply records; 2. move bodies; **3. contact and tissue substeps** over (T−1, T] against held fields, then
+need laws (`bodies.md` §2); **4. build,
 reduce and digest every body's frames**; 5. agents step on tick T's `BoundFrame`; 6. physics, on physics ticks;
 **7. merge** step outputs; 8. outputs.
 
@@ -198,7 +199,7 @@ class BoundFrame:
 - **Events are capped per tick per NPC** by a byte budget, a header truth constant; overflow coalesces that tick's
   events by `(kind, site)` into count and peak. A delivery's bound, the budget times the largest cognition divisor
   (a header constant), is refused at start unless below the measured socket buffer. Receipts are never coalesced;
-  `ActionLimits`' per-step intent cap bounds them. Inert and failed NPCs accumulate nothing. Gates: a burst keeps the agent alive; a failed NPC's buffer stays empty for 10,000 ticks.
+  `ActionLimits`' per-step intent cap bounds them. Inert and failed NPCs accumulate nothing.
 - **A non-finite value in the core is a world bug:** the server stops loudly. The decoder refuses NaN, ±Infinity and
   `1e400`; the worker refuses `bool`.
 - **`False` from `world_set_axis` is an error;** values are validated before any write; the host ends the agent as
@@ -315,10 +316,10 @@ bounds by bisection. Superseding `npcs_and_sem.md` §6.6's "measured effect":
   refused or applied its intent (`L_us ≥ 1`, §4.1).
 - **One home:** `stimuli.wire`. `intents` keeps its refusal codes and layer 6 maps them to kinds; this supersedes by
   name `boundaries.md` §2.2's "receipts" in 5b and `settle`'s receipt type.
-<!-- contract: receipt.kinds: malformed limit accepted | not: applied unavailable -->
-- **v1 kinds are target-independent (D15), decided by stage 1 alone:** `malformed`, `limit`; any stage-2 result is
-  `accepted`. Whether the target existed, was in reach or was hit is logged host-side only; the effect arrives as
-  stimuli. With no vision or touch row, `applied` against `unavailable` would be an existence and footprint oracle.
+<!-- contract: receipt.kinds: malformed limit accepted hands_full empty_handed act_not_offered item_spent | not: applied unavailable bodies.md -->
+- **v1 kinds are target-independent (D15):** stage 1's `malformed`, `limit`; the actor's own state, checked before
+  any target (O172 R3; `bodies.md` §5), `hands_full`, `empty_handed`, `act_not_offered`, `item_spent`; else `accepted`. Whether the target existed, was in reach
+  or was hit is logged host-side only; the effect arrives as stimuli. With no vision or touch row, `applied` against `unavailable` would be an existence and footprint oracle.
   Target-dependent kinds return, as a receipt version bump, when a row defines "perceived". A stale intent gets
   no credit, withheld host-side.
 - **Gates:** T4, T5, T11 over receipt bytes and the `execute` return, T11 sweeping every target-dependent refusal the
@@ -494,7 +495,7 @@ This document's decisions (20 rulings) are kept as records, with their dates, ow
 | Step | Work |
 |---|---|
 | 5a (sim-clock) | §5's reservations (lanes with their keys, header slots), §7.1's seams, recursive `_core_modules` with every module and `__init__` classified |
-| 5b (bodies) | `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node with its metabolic source and closed-form steady state; the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and breath intents with their gates |
+| 5b (bodies) | `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node with its metabolic source and closed-form steady state; the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and `regulate` intents with their gates |
 | `phase1/agents` | `stimuli/wire.py`, `schema.py`'s rows, site sets and binding validation, the `BoundFrame` codec, receipts and goldens, each versioned with a gate row; `adapters/agents`, its contract and closure test, value and thread checks; the overlap gate; the environment entity; D10; D14's Known gap |
 | with `tissue_temperature`, before Phase 4 | the `StimulusModel` protocol, `frame.py`, `reduce.py`, `events.py`, the stimuli contracts, §7.4's checks; the laws, in the checklist's order (B28 first), the thermoregulatory plant and stand-in among them; the save's body state; §6.3's gates; the first body, its YAML digest, worker check and `lint_body_rest.py`; T16a–c, T17 |
 

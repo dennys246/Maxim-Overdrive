@@ -10,9 +10,6 @@ Godot side (the split is O31). Finding ids (PH-, AR-, WT-, BF-, EX-, CR-, DPH-, 
 in §5.1.
 
 **Corrections to the repo's text** (each lands in the plan step named):
-- `docs/architecture.md:20` ("turn-based, classic Fallout") is stale: real time with pause on a fixed tick
-  (`origin/phase1/realtime-design:docs/design/realtime_lanes_coop.md`, decisions 1–4); its Transport caveats are
-  restated in `client_rendering.md` §4. Step 1.
 - `docs/roadmap.md` Phase 1 lists the clinic (D27) and a "laptop and rig profiles" exit (D20): step 8.
   `data/rigs/*.yaml`'s comments and tier fields (D20): step 3a's `config` split. `docs/standards_backlog.md` B5–B7's
   stale step numbers (EX-N7): step 2.
@@ -60,6 +57,8 @@ This document's decisions (18 rulings) are kept as records, with their dates, ow
   whole number of 0.2 m cells, judged in whole micrometres, so a scene builds at every verification grid or none.
   Zones join later, in Phase 2. v0 is refused by version, never migrated, since scenes are repo-only (step 3b); `join`
   with no spawn for its archetype is refused.
+- **Scene v2 (5b) adds an optional `items` list,** each `{type, at_m}`, converted by F13's rule; `item_id`s follow
+  list order (`bodies.md` §5.1). v1 is refused by version.
 - **The format checks syntax and extent only;** clearance is checked at construction and `join` (AR-S9); spawns
   convert to integer mm by F13's rule. Spawn names are unique under Maxim's name rule, never a region's name nor one
   of Maxim's target aliases (`self`, `aut`, `player`).
@@ -67,7 +66,7 @@ This document's decisions (18 rulings) are kept as records, with their dates, ow
   with the same boxes, `tests/fixtures/scenes/alley_box.yaml`. Cut-away walls are client data (DC-N4).
 
 ```yaml
-version: 1
+version: 2
 extent_m: [12.0, 4.0, 4.8]
 ambient_c: 15.0
 spawns:
@@ -218,12 +217,12 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
 - **Receipt meaning:** `applied` means placed, not ignited. Credit for a pilot that never lit is the **OPEN divergence
   OD-A16 / OD-C5**; the tile's numbers go to the OD-A16 draft as evidence.
 
-### 3.3 Protocol v0's client messages (DC-B2)
+### 3.3 Client messages (DC-B2)
 
 <!-- contract: client.messages: hello move move_to kindle time snapshot -->
 | Client → server | Fields | Final reply |
 |---|---|---|
-| `hello` | `protocol: 0`, `token` | `welcome`, or `error` then close |
+| `hello` | `protocol: 1`, `token` | `welcome`, or `error` then close |
 | `move` | `seq`, `dir: [int, int] \| null` | `intent_result` |
 | `move_to` | `seq`, `target_mm: [int, int]` | `intent_result` (+ `path_mm`) |
 | `kindle` | `seq`, `point_mm: [int, int, int]`, `duration_ticks` | `intent_result` |

@@ -1,8 +1,7 @@
 # The tile: client and rendering (design, step 0d, v3, 2026-11-18)
 
-**Status:** v3, frozen (owner T13, 2026-11-18); the final physics review's FPH-B1 to B3 are step 6 requirements (`docs/plans/checklists.md`). Split from v1 of `tile_and_client.md` (f6afd66) after
-its six-lens review, accepted as O31; delta-reviewed with it (`docs/design/reviews/tile_v1/`, fold status in
-`fold.md`). This document is the wire as the client reads it and the Godot side; the world side is
+**Status:** v3, frozen (owner T13, 2026-11-18). Split from `tile_and_client.md` v1 (O31; reviews in
+`reviews/tile_v1/`). This document is the wire as the client reads it and the Godot side; the world side is
 `tile_and_client.md`, cited as "world §n".
 
 **Numbers** are *measured*, *derived*, *from memory, to verify*, or `[engineering]`. **[ran]** marks Godot 4.7.2 facts
@@ -33,8 +32,8 @@ This document's decisions (10 rulings) are kept as records, with their dates, ow
   a wall face, the sightline at 40° rises 0.30 m by the face (derived); two stumps in a corner hide 1.3% (measured).
 - **Hatching:** cut faces are hatched, a shape rather than a colour, so a cut wall never reads as burned away.
 - **Never cut:** the crate and other non-wall regions, so the fire stays visible from anywhere.
-- **No pops:** the flag changes at tween start, or where the body enters a wall's shadow; a 0.25 m hold (built,
-  wired in play with `main.tscn`, B40) stops flicker.
+- **No pops:** the flag changes at tween start, or where the body enters a wall's shadow; a 0.25 m hold (B40) stops
+  flicker.
 - **Visual only:** uniforms, never fed back.
 - **Test (step 8):** the player's ID-mask pixels as cut, divided by the same with every flagged wall removed, must be
   **≥ 95%** (CR-S3; `fold.md` Check 2b), along walls, pavement and crate, all yaws. Proved by deletion: no cut fails.
@@ -74,12 +73,13 @@ This document's decisions (10 rulings) are kept as records, with their dates, ow
 
 ### 4.1 Server → client messages
 
-<!-- contract: server.messages: welcome regions tick intent_result time_decision error -->
+<!-- contract: server.messages: welcome regions tick bodies intent_result time_decision error -->
 | Message | Carries |
 |---|---|
-| `welcome` | `session`, `role`, its own `actor` id (the body the camera follows), the world config, `shape`, the channel catalogue, the region map with each region's spec id, the zone list, material table v1 (ids to names and colours), the recipe name↔id map, the object-kind vocabulary, 1-based archetype and item lists, `regions_version`, the time state, `bindings_digest`, the engine `build` |
+| `welcome` | `session`, `role`, its own `actor` id (the body the camera follows), the world config, `shape`, the channel catalogue, the region map with each region's spec id, the zone list, material table v1 (ids to names and colours), the recipe name↔id map, the object-kind vocabulary, 1-based archetype (part names, postures, cylinder heights), item (acts, item maxima, consumable unit and capacity) and store (unit, wire scale) lists, `regions_version`, the time state, `bindings_digest`, the engine `build` |
 | `regions` | new region-map entries and the new `regions_version`, sent before the first frame that uses them (DC-B1) |
-| `tick` | JSON with integer columns only (DC-S9): `tick`, scales, paused; the actor and pilots tables (world §2.2); events since the last delivery; `path_mm` for each actor whose `path_version` changed |
+| `tick` | JSON with integer columns only (DC-S9): `tick`, scales, paused; events since the last delivery; `path_mm` for each actor whose `path_version` changed |
+| `bodies` (binary) | per tick, the cell frame's layout with `kind: bodies` and no grids: the tables of `bodies.md` §7.1, a column per vector component (`pos_{x,y,z}_mm`, as `client_objects.md` §3.2's rods); built per session (`bodies.md` §7.2) |
 | cell frame (binary) | `[u32 header length][JSON header][arrays]`, little-endian; the ASCII header holds `protocol`, `kind`, `tick`, `shape: [nz, ny, nx]`, `regions_version`, `catalogue` (`welcome`'s hash), `compression` (`none` in v0), `grids` (`name`, `required`, `shape`, `cell_size_um`, `origin_um`: cell (0, 0, 0)'s corner, world x, y, z), `tables` (`name`, `required`, `rows`) and `arrays` (`channel`, `of`, `offset`, `size`, `uncompressed_size`), names printable ASCII (O63) |
 | `intent_result`, `time_decision`, `error` | world §3.3, §3.4 |
 
@@ -90,7 +90,8 @@ This document's decisions (10 rulings) are kept as records, with their dates, ow
   compression, a missing required channel, and an unknown required channel, table or grid; they ignore unknown
   optional ones. An optional channel or table bumps the registry version, not the protocol; a required table or a new
   object kind bumps the protocol; a new encoding, dtype, `kind` or
-  compression bumps the protocol. `kind: delta` is reserved, not built.
+  compression bumps the protocol. `kind: delta` is reserved, not built. Protocol 1 (5b, O172 R4) adds `i16`, `i32` and `kind: bodies`, its Godot
+  decoder and wire goldens in 5b's branch.
 - **Axis order is Godot's** (W-F4): z, y, x, x fastest, one `Image` per z-slice; only `IsoCamera.to_godot` and
   `axes.gdshaderinc` map z-up to y-up.
 - **The catalogue hash** uses boundaries §6.3's one canonicaliser. The region map is outside the
@@ -99,7 +100,7 @@ This document's decisions (10 rulings) are kept as records, with their dates, ow
   optional one may be absent (O64). The decoder refuses another hash, or a `regions_version` ahead of its map.
 - **The server's JSON holds integers only,** read by a strict parser on each side (boundaries §9.1).
 - **Events accumulate per session** until delivered, bounded at 256 `[engineering]`. An overflow forces a resync: the
-  server sends a full `tick` state and the client requests `snapshot`. State tables carry everything an event
+  server sends full `tick` and `bodies` state and the client requests `snapshot`. State tables carry everything an event
   announces, so a skipped tick at 20× loses nothing (DC-S4).
 - **Cell frames** go only when the cells' version or `fuel_version` (`fire_solid.md` §5.6) changes, at most `snapshot_hz` (2 Hz during any fire), plus a `snapshot`
   reply after `welcome` and after a reconnect (WT-S6). A `snapshot` request is served from the last published frame,
@@ -135,11 +136,8 @@ This document's decisions (10 rulings) are kept as records, with their dates, ow
 
 ### 5.1 Raymarch the cell volume
 
-| Option | Per update | Verdict |
-|---|---|---|
-| Greedy meshing in GDScript | remeshing 230,400 cells at 2 Hz, likely hundreds of ms (*to verify*), or a C++ GDExtension | no |
-| Marching cubes | the same, or compute shaders; smooth surfaces blur the cells the cracks are drawn on | no |
-| **Voxel raymarch (DDA), one fragment shader** | **an upload** | **yes** |
+**A voxel raymarch (DDA) in one fragment shader** costs an upload per update. Greedy meshing would remesh 230,400
+cells at 2 Hz (likely hundreds of ms in GDScript, *to verify*), and marching cubes blurs the cells cracks are drawn on.
 
 - **Geometry:** a `MeshInstance3D` with a `BoxMesh` over the solids' bounding box (top at z = 4.4 m) and a
   `ShaderMaterial`.
@@ -151,9 +149,8 @@ This document's decisions (10 rulings) are kept as records, with their dates, ow
 
 ### 5.2 Cost (CR-S2)
 
-- **A floor ray** from z = 4.4 m at 40° elevation and 45° yaw crosses 34 + 34 + 40 = **108 cells** (derived: 4.0/0.643
-  = 6.22 m, 3.37 m in each of x and y). A mean of 60–80 steps across the golden view gives 55–75 M texel reads per
-  frame.
+- **A floor ray** from z = 4.4 m at 40° elevation and 45° yaw crosses 34 + 34 + 40 = **108 cells** (derived). A
+  mean of 60–80 steps across the golden view gives 55–75 M texel reads per frame.
 - **Empty-space skipping:** an R8 occupancy texture of 4 × 4 × 4-cell bricks (30 × 10 × 12 = 3,600 B), the seventh
   upload per frame. The cut test runs only inside occupied bricks.
 - **The laptop tier** renders at `scaling_3d_scale` 0.5 [ran].
