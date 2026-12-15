@@ -14,6 +14,7 @@ from specgen1c.rounds import (
     DONE,
     FAILED_M1,
     KEPT,
+    LIST_REFUSED,
     NOT_KEPT,
     UNREAD,
     Loop,
@@ -102,7 +103,18 @@ def test_the_loop_runs_only_on_an_object_that_passed_m1() -> None:
         run_rounds(_s(m1=False), [])
 
 
-@pytest.mark.parametrize(("kind", "standing"), [("revision", None), ("done", CLEAN), ("maybe", None)])
+def test_a_revision_whose_list_is_refused_is_not_kept_and_the_loop_goes_on() -> None:
+    """O165: under T2 a round may revise the list; a refused list ends nothing, and the object stays as it was."""
+    start = _s(step5=2)
+    loop = run_rounds(start, [RoundReply(LIST_REFUSED), _rev(_s(step5=1))])
+    assert loop == Loop((LIST_REFUSED, KEPT), 2, _s(step5=1))
+    assert not ended([LIST_REFUSED])
+    assert run_rounds(start, [RoundReply(LIST_REFUSED)] * 3) == Loop((LIST_REFUSED,) * 3, 0, start)
+
+
+@pytest.mark.parametrize(
+    ("kind", "standing"), [("revision", None), ("done", CLEAN), (LIST_REFUSED, CLEAN), ("maybe", None)]
+)
 def test_a_round_reply_is_done_unread_or_a_revision_with_its_standing(kind: str, standing: Standing | None) -> None:
     with pytest.raises(ValueError, match="round reply"):
         RoundReply(kind, standing)
@@ -111,7 +123,10 @@ def test_a_round_reply_is_done_unread_or_a_revision_with_its_standing(kind: str,
 _FLAGS = st.frozensets(st.sampled_from(["a", "b", "c"]))
 _STANDING = st.builds(Standing, st.booleans(), _FLAGS, st.integers(0, 4), st.integers(0, 4))
 _REPLY = st.one_of(
-    st.just(RoundReply(DONE)), st.just(RoundReply(UNREAD)), _STANDING.map(lambda s: RoundReply("revision", s))
+    st.just(RoundReply(DONE)),
+    st.just(RoundReply(UNREAD)),
+    st.builds(RoundReply, st.just(LIST_REFUSED)),  # built per draw, so a broken reply fails a test, not collection
+    _STANDING.map(lambda s: RoundReply("revision", s)),
 )
 
 

@@ -11,6 +11,10 @@
 - **Orientation:** from above, x runs right and y up the page; from the front (looking along +y), x right and z up;
   from the right side (looking along -x), y right and z up. A part shows as its index (0-9, then a-f); an empty cell
   as ".".
+- **Reading aids** (O165a; the prompt review's S-3): a legend line, and each row led by its cells' lower edge in cm
+  on the up axis, right-aligned to three characters. Cells are one space apart: unspaced, the served tokenizer
+  merges runs of "." (up to 24 cells a token) and of a to f, hiding cells in 237 of 300 random rows; spaced, no token
+  covers two cells in 691 rows (step 2's S-3 check, measured on the mini at engine-1).
 """
 
 from __future__ import annotations
@@ -20,12 +24,18 @@ from dataclasses import dataclass
 
 from geometry import Shape  # stage 1's, read-only
 
-from specgen1c.measure import bounds
+from specgen1c.measure import bounds, cm
 
 CELL_UM = 100_000  # 10 cm
 MAX_CELLS = 30
 SYMBOLS = "0123456789abcdef"  # r1 holds at most 16 parts
 EMPTY = "."
+LABEL_WIDTH = 3  # 300 cm, the widest an M1 pass can be
+LEGEND = (
+    "Views: after its label, a row is one character per 10 cm cell, a space between cells, each the part nearest"
+    " the viewer (0 to 9, then a to f for parts 10 to 15) or . where the cell is empty. A part thinner than a cell"
+    " still fills it; the extents give true sizes. Each row's label is its cells' lower edge in cm."
+)
 
 
 @dataclass(frozen=True)
@@ -72,7 +82,7 @@ def _nearness(s: Shape, v: Projection) -> int:
 
 
 def grid(shapes: Sequence[Shape], owners: Sequence[int], v: Projection) -> list[str]:
-    """One view's rows, the top row first."""
+    """One view's rows, the top row first, each led by its lower edge in cm."""
     lo = [min(bounds(s)[0][a] for s in shapes) for a in range(3)]
     hi = [max(bounds(s)[1][a] for s in shapes) for a in range(3)]
     across, up = _cells(lo[v.across], hi[v.across]), _cells(lo[v.up], hi[v.up])
@@ -85,13 +95,13 @@ def grid(shapes: Sequence[Shape], owners: Sequence[int], v: Projection) -> list[
             cell = (u0, w0, u0 + CELL_UM, w0 + CELL_UM)
             hits = [(_nearness(s, v), owners[k]) for k, s in enumerate(shapes) if _meets(s, v, cell)]
             row.append(SYMBOLS[min(hits)[1]] if hits else EMPTY)
-        rows.append("".join(row))
+        rows.append(cm(w0).rjust(LABEL_WIDTH) + " " + " ".join(row))
     return rows
 
 
 def views(shapes: Sequence[Shape], owners: Sequence[int]) -> list[str]:
     """Item 4's lines: each view's title, then its rows."""
-    lines = ["Views (each character is 10 cm):"]
+    lines = [LEGEND]
     for v in VIEWS:
         lines += [v.title, *grid(shapes, owners, v)]
     return lines

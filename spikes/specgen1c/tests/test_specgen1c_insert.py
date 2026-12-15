@@ -9,7 +9,7 @@ from collections.abc import Callable
 from typing import Any
 
 import protocol
-from _support1c import B2, INST, STOOL_LIST, STOOL_PRIMS, checked, listed, parts_text, r1, r1p
+from _support1c import B2, INST, PACK_4, STOOL_LIST, STOOL_PRIMS, checked, listed, parts_text, r1, r1p
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from specgen1b import loop
@@ -18,7 +18,7 @@ from specgen1b.faults import Fault
 from specgen1b.pack import read_pack
 from specgen1b.reply import PLAN_FORM
 from specgen1c import listcheck, view
-from specgen1c.parts import MAX_PARTS, MAX_PRIMITIVES, PACK_4, PartsList, check_list, insert, plan_parts
+from specgen1c.parts import MAX_PARTS, MAX_PRIMITIVES, PartsList, check_list, insert, plan_parts
 
 STOOL = check_list(parts_text(*STOOL_LIST), "stop")
 C2 = ARMS["C2"]  # the hosted arm: B2's form, its schema held on this side (O110)

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from tests._gitutil import git
+from tests.conftest import ALL_TIERS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -502,6 +503,10 @@ def test_a_base_with_no_pyproject_has_nothing_to_ratchet_against(repo):
     assert gitfiles.base_pyproject(repo, "HEAD") == (None, [])
 
 
+@pytest.mark.slow
+@pytest.mark.skipif(
+    not ALL_TIERS, reason="slow: every lint over the whole tree, 32 s (O157 (4)); set MAXIM_OVERDRIVE_ALL_TIERS=1"
+)
 def test_the_repository_itself_passes(capsys):
     assert lint.main([], root=ROOT) == 0, capsys.readouterr().err
 
