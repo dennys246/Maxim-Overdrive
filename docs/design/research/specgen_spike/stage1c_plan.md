@@ -77,9 +77,9 @@ folded as O165 rules and O165a records.
 
 - **Files:** `round.py`: the round's message from state, as §5 lists it, in pack 5's round words; its grammar (the
   arm's reply form, `round-1` under T2, or `done-1`); a `round-1` reply split into its list, held to
-  `check_list`'s refusals (`list_refused` when refused), and its `r1p` object for `insert`; its digest, one call with no retry at the
-  round's seed, then `rounds.outcome` on the checked revision, its `Standing` built from stage 1b's `Outcome`.
-  M2's flags come from stage 1's `score.Sample`, as stage 1b's `outcomes._degenerate` reads them.
+  `check_list`'s refusals (`list_refused` when refused), and its `r1p` object for `insert`; its digest, one call, no retry, at the
+  round's seed, then `rounds.outcome` on the checked revision, its `Standing` from stage 1b's check, the list faults, and
+  M2's flags as `outcomes._degenerate` reads them.
 - **Deferred here:** a round's object one primitive per line (N-4); its `round-1` list read by `parts.read_parts`, so
   every name a message echoes is held to the pattern, as a hosted object's `name` must be (N-d, N2-a); a revised
   list's `parts_budget` warned and counted as the list call's (O164; N6); approved (O165b), R's rounds dry-run on
@@ -88,7 +88,7 @@ folded as O165 rules and O165a records.
 - **The view first measured:** `view-1` (proposed; question 12).
 - **Exit test:** with a fake model, the loop runs only on a sample whose scored attempt passed M1, ends at `done`,
   an unread reply or round 3, keeps only a revision `rounds.replaces` allows, and records each round's message
-  digest; the loop never lowers M1 or a C1 candidate (a property test over scripted replies).
+  digest; the loop never lowers M1 or a C1 candidate (a property test).
 
 ### Step 5: the R&D runner, scorer and label page
 
@@ -102,7 +102,8 @@ folded as O165 rules and O165a records.
   makes `engine-3`, where both T1 arms run.
 - **Deferred here:** the pipeline digest covers the view's legend and headings (S-3 N4); the decoding names `thinking`, on and off give two digests, and the reader
   refuses a decoding without it (W-4); T3's calls per C1 candidate reported apart from T2's (N-5); the runner
-  hashes what each loader parsed, `formats.yaml` included (F1); it counts a step's list refusals by code (O164).
+  hashes what each loader parsed, `formats.yaml` included (F1); it counts a step's list refusals by code (O164); the scorer
+  refuses a round whose messages, rebuilt from its prompt's row, differ (S-1).
   Step P notes pack 5's weight remedy favours thin sheets, which
   world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
   messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per

@@ -34,7 +34,7 @@ BUDGET = "parts_budget"
 Warn = Callable[[str], None]
 
 
-def _stderr(line: str) -> None:
+def stderr(line: str) -> None:
     print(line, file=sys.stderr)
 
 
@@ -62,7 +62,8 @@ def budget_warning(f: Fault, *, prompt: str, seed: int) -> str:
 
 
 def budget_refusals(calls: Sequence[Mapping[str, Any]]) -> int:
-    """A sample's ``parts_budget`` refusals, counted from its calls' records."""
+    """A sample's ``parts_budget`` refusals, counted from its calls' records: the list call's and each round's
+    revised list's alike (O164)."""
     return sum(1 for c in calls for f in c["faults"] if f["code"] == BUDGET)
 
 
@@ -75,7 +76,7 @@ def run_list(
     texts: Texts,
     prompt: str,
     seed: int,
-    warn: Warn = _stderr,
+    warn: Warn = stderr,
 ) -> Listed:
     """One sample's list call, up to 1 + retries attempts."""
     messages = list_messages(texts, prompt)
