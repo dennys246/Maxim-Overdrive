@@ -1,0 +1,66 @@
+# Stage 1c's copy of stage 1b's feedback sentences (O165): stage 1b's codes, fed in stage 1c's geometry loop, in stage
+# 1b's format and read by stage 1b's own reader (specgen1b.feedback.read_sentences), so every slot rule holds as it
+# does there. Stage 1b's frozen feedback.yaml and its results are unchanged; the checks are unchanged. Six sentences
+# differ from stage 1b's, each where the prompt review (docs/design/reviews/specgen_stage1c/prompts_round1_*.md) showed
+# it misstated its check, and tests/test_specgen1c_sentences.py pins exactly those six:
+# - plan_rest part and floor: contact is a shared patch of a face, never an edge or corner (lens C, C1), and "rests
+#   on" is the plan's word (rests_on; delta 1, N8), with no "in the plan", since T2's model wrote no plan (delta 2,
+#   E6);
+# - parts_overlap: one pair's fact; "parts may touch, never overlap" was wrong for two primitives of one part and
+#   repeated once per pair (A8); pack 5 states the rule once;
+# - parts_disconnected: the chain is of primitives, not parts (A6);
+# - out_of_range: no form-specific keys (N4: B3 writes size_cm, never max_cm); a primitive's end not past its start
+#   on an axis, which covers no thickness and reversed ends alike (delta 1, N-e);
+# - over_budget: both causes a local reply can reach here, its mass and its extent (A4, C3; delta 1, S-a). Step 2
+#   holds every primitive's high side to 300 cm, so an object only reaches step 4 wider than 300 cm when a primitive
+#   reaches below 0; the sentence names that, not the width, which would cue shrinking (delta 2 E1, delta 3). More
+#   than 32 primitives is refused by the schema first. The tests prove all three.
+version: 1
+
+closing: "Reply with a corrected object."
+
+# Step 1: a reply that isn't one parseable object. The loop continues after it (brief §4), so it needs a sentence.
+parse_failure: "That reply was not one JSON object of the required form."
+
+# Step 4's world outcomes (subcell_solids.md §11.3's class column): never named, never fed as a code (D36 (3)).
+world_outcome: "The world could not place that object as it is."
+world_outcome_codes: [outside_extent, space_taken, name_taken]
+never_fed: [too_small]  # a world outcome that passes M1 (D34): never fed back in any arm
+
+# Steps 2 and 3, keyed by code and cause. {primitive} is a position in `primitives`, {part} and {other} positions in
+# `parts`, all counted from 0 as the reply writes them (brief §3).
+spec_faults:
+  out_of_range:
+    reach: "primitive {primitive} reaches past 300 cm on an axis."
+    domain: "primitive {primitive} has a value far outside 0 to 300 cm."
+  plan_form:
+    form: "the reply's format, parts list or a primitive's part number is not in the required form."
+  plan_ref:
+    rests_on_unknown: "part {part} rests on a part number the plan doesn't have."
+    primitive_unknown: "primitive {primitive} names a part number the plan doesn't have."
+    self_rest: "part {part} rests on itself."
+    duplicate_name: "part {part} has the same name as part {other}."
+    no_primitive: "part {part} has no primitive."
+  plan_rest:
+    part: "part {part} rests on part {other}, but none of its primitives shares part of a face with part {other}; meeting only at an edge or corner is not contact."
+    floor: "part {part} rests on the floor, but none of its primitives stands at the object's lowest level, which is the floor."
+
+# Step 5, fed back only in H2 arms, with the primitive index and the plan index of its part (brief §4).
+rule_faults:
+  parts_overlap: "primitive {primitive} (part {part}) overlaps primitive {other_primitive} (part {other_part})."
+  parts_disconnected: "primitive {primitive} (part {part}) has no chain of touching primitives down to the object's lowest level."
+
+# Step 4's spec faults from place, as stage 1's A3 fed them: refusals.agent_text ("code" or "code (field)"), then
+# the code's sentence. Every spec-fault code place can raise has one; a code missing here is a bug, raised loudly.
+place_codes:
+  out_of_range: "a value is outside its range, such as a primitive whose end is not past its start on some axis."
+  over_budget: "the object weighs more than 500 kg, or a primitive reaches below 0 cm on some axis."
+  unknown_field: "a primitive or the object has a key the format doesn't have."
+  missing_field: "a primitive or the object lacks a required key."
+  bad_shape: "a value has the wrong shape, such as a list of the wrong length."
+  not_int: "a value that must be a whole number isn't one."
+  not_finite: "a value is not a finite number."
+  unknown_material: "a material isn't one of concrete, steel, glass, wood or drywall."
+  not_solid: "a material isn't solid."
+  unknown_kind: "a primitive's kind isn't box or cylinder."
+  bad_name: "the object's name isn't a lowercase_snake_case name."

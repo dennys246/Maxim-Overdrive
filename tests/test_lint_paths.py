@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from tests._gitutil import git
+from tests.conftest import ALL_TIERS
 from tests.test_lint_standards import _load
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -131,6 +132,10 @@ def test_a_public_account_beside_a_private_one_is_still_a_finding():
     assert paths.check_paths({"a.md": f"/Users/runner/x then {ROOTS[0]}{NAME}/y"})
 
 
+@pytest.mark.slow
+@pytest.mark.skipif(
+    not ALL_TIERS, reason="slow: every tracked file read, 21 s (O157 (4)); set MAXIM_OVERDRIVE_ALL_TIERS=1"
+)
 def test_the_repository_holds_no_home_directory():
     assert paths.check_paths(repo_files.tracked_text_files(ROOT)) == []
 

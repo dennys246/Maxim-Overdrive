@@ -1,30 +1,36 @@
 # Stage 1c's feedback sentences (stage1c_brief.md §3, §4, §5): its own codes, apart from stage 1b's frozen file. A
-# sentence fills only the slots in braces: whole numbers this code wrote, and {name}, a part's name from the list,
-# held to r1's part-name pattern, which brief §3 allows inside the generator's loop only. Nothing here is ever a
+# sentence fills only the slots in braces: whole numbers this code wrote, and names the model wrote in its list ({name},
+# {entry}), each held to r1's part-name pattern, which brief §3 allows inside the generator's loop only. Each sentence
+# states one fault or fact and what to change, and claims no more than its check found (O164). Nothing here is ever a
 # RefusalCode, agent_text or anything an NPC reads.
 version: 1
 
 # The parts-list call (§4), keyed by code and cause; each fault is fed as "<code>: <sentence>", then `closing_list`.
+# Parts are named as the model wrote them, never by an index it never wrote (O165a; the prompt review's S-9).
 list_faults:
   parts_read:
-    truncated: "that reply was cut off before the parts list ended."
-    form: "that reply was not one parts list of the required form."
+    truncated: "the reply was cut off before the parts list ended."
+    form: "the reply was not one parts list of the required form."
   parts_ref:
-    duplicate_name: "part {part} has the same name as part {other}."
-    floor_name: "part {part} is named floor; floor names the floor, never a part."
-    on_unknown: "entry {entry} of part {part}'s on list names no part in the list."
-    on_self: "part {part} is on itself."
-    no_chain: "part {part} has no chain of on entries down to the floor."
+    duplicate_name: "two parts are named {name}; give each part its own name."
+    floor_name: "a part is named floor; floor means the ground, so it can't name a part."
+    on_floor_mixed: "{name}'s on list names floor with other entries; floor goes alone, as [\"floor\"]."
+    on_unknown: "{name}'s on list names {entry}, which is not a part in the list."
+    on_self: "{name}'s on list names {name} itself."
+    no_chain: "{name} has no chain of on entries down to the floor."
   parts_budget:
-    parts: "the list has more than {limit} parts."
-    primitives: "the parts' counts sum to more than {limit} primitives."
+    parts: "the list has {count} parts; the most it may have is {limit}."
+    primitives: "the counts add up to {count} primitives; the most they may add up to is {limit}."
 closing_list: "Reply with a corrected parts list."
 
-# The list check (§4), fed in the geometry loop beside stage 1b's faults.
-parts_count: "part {part} ({name}) is listed with {count} primitives but has {built}."
+# The list check (§4), fed in the geometry loop beside stage 1b's faults. "At least": the check is a floor, not an
+# exact count (the prompt review's A11).
+parts_count: "part {part} ({name}) needs at least {count} primitives and has {built}."
 
-# A round's history line (§5): one per earlier round, naming no code.
+# A round's history line (§5): one per earlier round, naming no code and no metric (O165a; the prompt review's A12,
+# S-5). "Not used" says only what the replacement rule found.
 rounds:
-  kept: "round {round}'s revision was kept."
-  failed_m1: "round {round}'s revision failed M1."
-  not_kept: "round {round}'s revision passed M1 but was not kept, since it was no better."
+  kept: "round {round}'s revision replaced the object."
+  failed_m1: "round {round}'s revision was not used: it broke one of the rules in the instructions."
+  not_kept: "round {round}'s revision was not used: something in it was worse than in the object it would have replaced."
+  list_refused: "round {round}'s revision was not used: its parts list was refused."
