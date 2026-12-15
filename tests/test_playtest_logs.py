@@ -100,7 +100,8 @@ def test_every_string_in_a_committed_log_is_the_placeholder_or_a_closed_word(log
 
 @pytest.mark.parametrize("folder", FOLDERS, ids=lambda p: p.parent.name)
 def test_every_committed_log_has_its_hash_and_matches_it(folder: Path) -> None:
-    sums = dict(reversed(line.split(maxsplit=1)) for line in (folder / "SHA256SUMS").read_text().splitlines())
+    pairs = [line.split(maxsplit=1) for line in (folder / "SHA256SUMS").read_text().splitlines()]
+    sums = {name: digest for digest, name in pairs}  # sha256sum writes the digest, then the name
     assert sorted(sums) == sorted(p.name for p in folder.glob("*.jsonl"))
     for name, digest in sums.items():
         assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest, name
