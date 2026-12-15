@@ -84,11 +84,11 @@ holds them to five rules:
 
 ### 3.1 One body model
 
-**This extends `tile_and_client.md` §2.1's body, superseding by name its exchange-volume convection, "no
-metabolism" and closed forms (2026-11-21); it adds no second body.** The tile's 245 kJ/K store is the **core node**,
-sole producer of `core_temperature`; skin columns are its surface layer. One ledger line, `bodies`, books every watt,
-signed: radiant flux (debited from the flame's unreceived share), contact heat (against the object), convection and
-radiation at each skin point against the ambient (in Phase 1 a fixed reservoir, PH2-S1), perfusion (skin–core),
+**This extends `tile_and_client.md` §2.1's body, superseding by name its exchange-volume convection, "no metabolism" and
+closed forms (2026-11-21); it adds no second body.** The tile's 245 kJ/K store, less its skin columns', is the **core
+node**, sole producer of `core_temperature`; skin columns are its surface layer. One ledger line, `bodies`, books every
+watt, signed: radiant flux (debited from the flame's unreceived share), contact heat (against the object), convection
+and radiation at each skin point against the ambient (in Phase 1 a fixed reservoir, PH2-S1), perfusion (skin–core),
 evaporation and metabolic heat. Absorption overdrawing a flame's share is a ledger residual, never a prorated flux,
 which would make A's flux depend on B. Bodies don't shade in v1 (ANALOG, Q4). **`npc_key` is `body_key`.**
 
@@ -97,9 +97,8 @@ free. The plant is a metabolic source (about 80 W basal, **M**), skin blood flow
 as evaporative loss and shivering as raised metabolism, each within a cited range (checklist). **The effector
 commands are contract:** `skin_blood_flow` (L/min), `sweat_rate` (g/min) and `metabolic_rate` (W), per body, an
 intent kind (§4.5). Until Maxim drives them (M20), a marked ANALOG stand-in controller in the body law sets them,
-labelled to move into Maxim; an NPC's command is refused `malformed` until its body declares agent regulation, a
-body-instance field reserved now. So `core_temperature` moves: it rises beside a fire and falls in the cold until
-shivering saturates.
+labelled to move into Maxim; an NPC's command is refused `no_regulation` until its body declares agent regulation, a
+body-instance field reserved now.
 
 **Tissue has one home:** `body/store.py` implements the field registry's `body_points` container kind, registering
 its arrays as fields (`boundaries.md` §9.1). The `FieldReader` opens read-only views of them, with no copy; save
@@ -230,14 +229,14 @@ class BoundFrame:
 
 ### 4.5 Agent outputs and the lifecycle
 
-**Posture, gaze, breathing and the thermoregulatory effectors are intent kinds,** applied next tick through the
-stage-1 parser like `Strike`, with ranges in `ActionLimits` and a gate-registry row each. The worker sends intents as
-wire data and stage 1 parses them host-side, so the worker imports nothing from `intents`. An inert or
-failed agent breathes on a default schedule, so a crashed NPC is still poisoned.
+**Posture, gaze and the thermoregulatory effectors are intent kinds**, applied next tick through the stage-1
+parser like `Strike`, with ceilings per `bodies.md` §6.4 and a gate-registry row each. The worker sends intents as
+wire data and stage 1 parses them host-side, so the worker imports nothing from `intents`. Breathing is every body's
+default rhythm (`bodies.md` §8.3).
 
 | Event | World side | Log record |
 |---|---|---|
-| join | bindings validated (§3.2); tissue at its steady profile; frames built and digested | `join` with body and bindings, or `agent_failed(build)` |
+| join | bindings validated (§3.2); tissue at its steady profile; frames built and digested | `join` (`bodies.md` §6.2), or `agent_failed(build)` |
 | not ready, worker build refused | inert; built and digested, not sent | `agent_ready`; `agent_failed(build)` |
 | `agent_failed` | tissue goes on; built and digested, not sent | `agent_failed(reason)` |
 | restart | checks rerun; first delivery carries no events or receipts of the previous life, the dropped counts logged | `agent_ready` |
@@ -368,7 +367,8 @@ takes the prediction error (blocking, Kamin, **S**), so the physical cue is neve
 | Module | Owns | Layer |
 |---|---|---|
 | `core/body/spec.py`, `geometry.py`, `sites.py` | body instance and saved-state data; site sets in body metres; sites in world metres | body: spec |
-| `core/body/store.py` (5b) | pose, core node, tissue, visibility and contact state as `body_points` fields; its own write window | body: store |
+| `core/body/store.py` (5b) | pose, need stores, tissue, visibility and contact state as `body_points` fields; its own write window | body: store |
+| `core/body/needs/` (5b) | need laws (`bodies.md` §8) | body: laws |
 | `core/body/tissue.py` | the column operator and per-point error estimate; steps untouched sub-columns | body: laws |
 | `core/body/irradiance.py` | radiant flux per point: view factors, occlusion, visibility and its refresh | body: laws |
 | `core/body/contact.py` | each touched component on one time grid it owns, from tissue's operator and the carried sub-mesh | body: above tissue |
@@ -385,7 +385,7 @@ supersedes `boundaries.md` §2.2's map by name; the layer order stays §2.2's.
 writing skin through the store's window and the object through an exchange field (`sim_core.md` §5.1), **against its own
 carried sub-mesh**, kept from onset to release (rebuilt each tick, painless 90 °C wood hurts at 0.4–2.35 s, **D**).
 **The store's writers** are an allowlist in `boundaries.md` §6.4's table, held by an ownership scan: load, motion, the
-applier, `tissue.py`, `irradiance.py`, `contact.py`.
+applier, `tissue.py`, `irradiance.py`, `contact.py`, the need laws.
 
 **Stimuli sit above the laws** (L7): tissue reaches models only through the `FieldReader`; the laws run every tick,
 whatever an agent's cadence. **5a's composition note gets three seams:** a per-tick law slot;
@@ -420,7 +420,7 @@ In import-linter 2.6, `protected` sees direct imports only, and a nonexistent al
 | Contract | Rule | Lands |
 |---|---|---|
 | `body-protected` | `protected` on `simcore.core.body`; allowed: layer 6's modules (`Simulation`, the applier, the frame publisher), `simcore.core.stimuli`, `simcore.adapters` | 5b, with `store.py` |
-| `body-layers`, `stimuli-layers` | `layers` with `containers`: body `contact`, `tissue \| irradiance`, `store`, `spec \| sites`, `geometry`; stimuli `run`, `registry \| reduce \| events`, `models`, `frame \| schema`, `wire` (top to bottom) | 5b; the tissue row's PR |
+| `body-layers`, `stimuli-layers` | `layers` with `containers`: body `contact`, `tissue \| irradiance \| needs`, `store`, `spec \| sites`, `geometry`; stimuli `run`, `registry \| reduce \| events`, `models`, `frame \| schema`, `wire` (top to bottom) | 5b; the tissue row's PR |
 | `stimuli-protected` | `protected` on `simcore.core.stimuli`; allowed: layer 6's modules, `simcore.adapters` | the tissue row's PR |
 | adapters' reach | skip-layer's recursive classification holds adapters to `CORE_PUBLIC_SURFACE`, which gains only `body.spec` (5b), `stimuli.wire` and `stimuli.schema` (`phase1/agents`); `MEMBRANE_SURFACE` subtracts each as it lands | each module's step |
 | models allowlist | a grimp test: models import only `stimuli.schema`, the field-reader type, `body.geometry`, `body.sites`, `checks` | the tissue row's PR |
@@ -428,10 +428,10 @@ In import-linter 2.6, `protected` sees direct imports only, and a nonexistent al
 | `agents-reads-body-frames` | `forbidden`, `allow_indirect_imports = false`; its list equals `_core_modules() − AGENTS_SURFACE` plus `adapters.sem.bridge`; `AGENTS_SURFACE` = `stimuli.wire`, `checks`, `readonly`; a grimp test requires the surface, with each member's parent packages, closed under imports | `phase1/agents` |
 | `maxim-through-adapters` | the worker module joins `allowed_importers`, its test with it (`boundaries.md` §8.1) | `phase1/agents` |
 
-Every `forbidden` list derived from `_core_modules()` sets `as_packages = false`, and its equality test asserts it;
-a test asserts every allowed importer exists. On toy packages (**D**, rerun for v5): the orders above keep every
-import §7.2 needs and break on `spec → store` and `models → run`; a package in a forbidden list blocks `stimuli.wire`
-unless `as_packages = false`.
+Every `forbidden` list derived from `_core_modules()` sets `as_packages = false`, and its equality test asserts it; a
+test asserts every allowed importer exists. On toy packages (**D**, rerun for v5, before `needs`): v5's orders keep
+every import §7.2 needs and break on `spec → store` and `models → run`; a package in a forbidden list blocks
+`stimuli.wire` unless `as_packages = false`.
 
 ### 7.4 Checks that fail the gate on drift
 
