@@ -5,7 +5,9 @@ slug: maxim-steers-needs-by-tool-name-the-world-owns-couplings
 title: Maxim steers hunger, thirst and cold toward tools by name, but no coupling between needs runs, so the world owns every one
 date: '2026-12-07'
 section: Perception and the body
-amended: []
+amended:
+- date: '2026-12-14'
+  why: zero drift keeps a world-owned need unwritten only for homeostatic and draining drives; see lesson 72
 ---
 **A Maxim NPC already acts on survival needs without any change to Maxim: as a `hunger`, `thirst`, `fatigue` or
 `cold` drive rises, the action choice favours tools whose names contain matching words. What doesn't run is any
@@ -24,7 +26,8 @@ corrective push. Reading `nac.py` showed the opposite, and the claim was withdra
 *Consequence:* name the world's acts to match those words (`eat`, `drink`, `rest`, `warm`), and a future NPC's needs
 steer it without a Maxim change. Compute couplings between needs in the world's body law, never in body YAML. Even once
 Maxim implements `CouplingSpec`, it multiplies a drive's own `drift_rate`, and a need the world owns is a drive with
-`drift_rate: 0.0` that the world sets (`base_humanoid.yaml:54`, "world-set, no auto-return"). A multiple of zero
+`drift_rate: 0.0` that the world sets (`base_humanoid.yaml:54`, "world-set, no auto-return"); for a rising drive above 1
+that is not enough, because the body tick still clamps and writes it (lesson 72). A multiple of zero
 drift is zero, so for world-owned needs the coupling would stay a no-op by construction. That's no upstream ask while
 Maxim already records the field as reserved. Slice 3's plan (`docs/plans/slice3.md` §9) and step 5b's needs-factoring
 input are where this applies. If a game ever needs Maxim itself to couple needs, that is a question to Maxim's
