@@ -35,7 +35,7 @@ C-B2 and Wire B1 are one defect (the bodies tables have no carrier), and so are 
 here while their owner sections, outside the brief's file list, stay stale). Three lenses found the needs
 interface failing its own test from different sides (A-B1, P-B2, BF-B1).
 
-### Questions for the owner (asked by the author, 2026-12-12, while the owner was away)
+### Questions for the owner (asked by the author, 2026-12-12; ruled in O172, 2026-12-14, folded in `fold2.md`, with O173)
 
 The fold leaves these findings `open`, because each needs a ruling. The recommendations are the author's.
 
