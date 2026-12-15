@@ -11,8 +11,10 @@ import protocol
 from specgen1b.arms import ARMS, Arm
 from specgen1b.check import Checked, check_attempt
 from specgen1b.instrument import Instrument, load_instrument
+from specgen1c import STAGE1B
 
 INST: Instrument = load_instrument()
+PACK_4 = STAGE1B / "packs" / "pack_04.yaml"  # stage 1b's pack, for what stage 1b reads
 ARMS_YAML: dict[str, Any] = protocol.load_arms()
 B2 = ARMS["B2"]  # r1 with min/max boxes: the simplest r1 form to write by hand
 

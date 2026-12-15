@@ -1,0 +1,10 @@
+---
+version: 1
+id: O164
+slug: stage-1c-plan-s-seventeen-choices-and-a-loud-parts-budget
+title: Stage 1c's plan §3 choices stand as written, the parts budget is reported loudly, feedback stays plain, and the prompts are reviewed before step 3 runs (owner, 2026-12-12).
+date: '2026-12-12'
+who: owner
+owner_section: []
+---
+**Stage 1c's plan §3 choices stand as written, the parts budget is reported loudly, feedback stays plain, and the prompts are reviewed before step 3 runs (owner, 2026-12-12).** The owner accepts the 17 choices in `docs/design/research/specgen_spike/stage1c_plan.md` §3 as recommended, piece 1's code (#127) unchanged by them: `parts-1` bounds parts at 16, so more than 12 is `parts_budget` with its own sentence (item 1); T3 measures `view-1` first (item 12); the third history sentence stands for now (item 15); and both rules item 16 adds beyond the brief stand: a record's calls run list, geometry, then rounds, numbered without gaps or repeats, and the prompt set and pack are hashed as their file bytes while the engine configuration is a `sha256/c14n-1:` digest. Three further directions: (1) a list refused as `parts_budget` is reported loudly, a warning printed by the runner and counted in the run record per sample and per step, so the results show whether the 12-part limit keeps binding (the author's reading of "a louder warning ... to see if they continue to limit us"; every list refusal is counted by code too); (2) every feedback and round sentence is simple and direct, states one fault or fact and what to change, claims no more than its check established, and a round keeps the model's attention on the view of the object it is building; (3) before any step 3 run, the prompts across the whole flow (pack 4 as sent, both feedback files, the list call, the round message and the view) get one critical review for text that hurts results or works against itself, kept in `docs/design/reviews/specgen_stage1c/`, and its findings shape pack 5. The hosted model, its spend cap and J0's cap stay open until before the final test.

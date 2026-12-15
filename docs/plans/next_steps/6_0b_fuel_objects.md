@@ -1,0 +1,107 @@
+# Step 6.0b: fuel objects, contact coupling and spec v1 (`phase1/fuel-objects`)
+
+`fire_solid.md`'s second piece (its scope list and §0's order): fuel objects in their own store, contact coupling,
+insertion and the refusals, with spec v1 and the scene's `fuel:` entries (§5.2). **Start when step 5b's code and the
+imagination budget step have merged** (§0: "6.0b lands after step 5b"; item 3 judges against the budget step's
+budget); if either hasn't, stop and tell the owner. The content store and K1 may run
+beside you (planning_3 question 6): whichever merges second merges `main` and adapts, and names its digest break.
+6.1 follows you. Follow [`rules.md`](rules.md).
+
+**Your one job:** a fuel object is a store row with geometry in metres, coupled to the cells by overlap, entering the
+world through the scene or a logged `imagine` record, and judged all or nothing against the world's limits.
+
+## What depends on the 5b design's open questions (planning_3 question 2)
+
+You start after 5b's code, so the answers will be in the tree; read them there, not here.
+- **Its Q1 (scope).** Widened: `boundaries.md` §6.3 and `sim_core.md` §9 and §14 are as 5b left them, and you edit
+  them in place. Not widened: 5b's code moved them from `bodies.md` into those sections; if it didn't, stop and ask.
+- **Both answers:** the SEM 5a half and 5b's code each bump `intent_log`, and 5b the vocabulary, so your bump (scope
+  item 4) takes the next version after whatever merged before you, never a number already used.
+
+## Scope
+
+1. **The fuel store** (`fire_solid.md` §1.1–§1.4): `FuelStore`, its tables, `pending`, segments and nodes padded to
+   the largest node count (§1.2), representation, overlap and regions (§1.3), insertion and `imagine` between steps
+   (§1.4); the world limits of `data/world/limits.yaml` judged before allocation. Topology is the one writer of its
+   keyed rows (checklist "Step 5a", §5.1's keyed-table item).
+2. **Occupancy and contact coupling** (§2, §3.1–§3.2): the ambient rule (no law heats air cells), contact rows and skins
+   on contact faces only, through a skin sized in metres; the straddle and contact closed forms of §6's table. The
+   contact convergence study (through `simcore.verify`: the skin's node spacing and the time step, the 0.5 s step
+   against 0.05 s substeps, refined apart, each observed order gated) runs against a reference with the skin's own 25 mm
+   far-boundary condition (the finite-skin series, or a Richardson-extrapolated skin run), not the semi-infinite 39·ΔT:
+   at 600 s the semi-infinite profile at 25 mm is still 22–50% of ΔT for concrete k 1.0–1.8 W/m·K, so the study would
+   plateau there. The 39·ΔT closed form is a model check per dx, with a bar derived from that far-boundary error. §6's
+   round bars here (contact "within 3%", straddle "within 5%") are derived before measurement from the scheme's error,
+   never wider than today's without the owner's ruling, or go on B30 in your commit; the contact bar you commit is
+   6.1b's s_floor input.
+3. **Spec v1** (§5.2; `subcell_solids.md` §11.2; fire_model §9.2): a tagged format with structural parts, the current
+   unversioned form as v0 migrated; out of range refused, never clamped; checked against the world's imagination
+   budget (the budget step's) and the remaining limits with `pending` counted. **The bounds refusal** the known gap
+   `place-accepts-an-object-that-loses-most-of-its-geometry-or` waits on lands here: a part outside the world is
+   refused, the gap's red gate flips, and you update the gap (its lost-geometry half stays with S1).
+4. **The `intent_log` bump** (O137 (2); `checklists.md` "Content identity", the spec v1 item): the header names the spec
+   format's version, and the reader reads an absent value as v0; a v0 log's `imagine` records are migrated or refused,
+   as you state in `sim_core.md` §14. The `SpecId` items (content identity's W2, T9: the rod's axis under the quantum, a
+   v0 spec's id written `v1:`, an absent `role` and its default giving one id) belong to whichever of you and the
+   content store merges second, the first tree holding both `SpecId` and spec v1: if the store merged first, they are
+   yours (`SpecId`'s version becomes 1: a named break in the store's members, not a scheme bump); if you merge first,
+   they are the store's.
+5. **The scene's `fuel:` entries** (§5.2): the next scene version, the older refused by version with a test (scenes are
+   repo-only). If K1 bumped the scene first, take the version after K1's. If the owner ruled Physics D2 (b) or (c)
+   (planning_3 question 1) and chemistry v1 merged before you, this bump carries the refusal of a scene whose
+   `ambient_c` is above chemistry v1's declared T∞,max, with a test; you never declare the cap yourself. If you merge
+   first, chemistry v1 lands the refusal with the scene's next version: the second of you to merge owns it.
+6. **The refusal codes** (§5.3), each at its gate with a test and a gate-registry row: the spec and scene codes, the
+   limits codes, `object_ids_exhausted`, and `region_ids_exhausted`, which `grid._new_region` refuses with
+   (6a's open item).
+7. **The digest and ledger** (§5.4), and §6's tests that belong to 6.0b: a fuel-free run's per-tick digests are
+   unchanged (the replay golden's header changes with items 4 and 5: re-record it on CI's Linux image, O152 (4), and
+   name the break); the rebuild digest equals the running digest; Hypothesis mass conservation and incremental `contact`
+   equal to a full rebuild; two same-step `imagine`s; every §5.3 code; `QUANTITIES` and affordances exactly today's;
+   the work counters at the world limits.
+8. **6.0a's deferrals marked 6.0b:** Architecture D-N4 (a variant on an unwritten loading is the catalogue's), Physics
+   N3 and N4 if chemistry v1 didn't take them.
+
+**Not yours:** the solid (6.1); flames, radiation between objects, acts on objects (`fire_solid.md` §7's owners);
+the fuel view on the wire (step 7, §5.6); sub-cell structural parts (S1).
+
+## Files you may touch
+
+`src/simcore/core/` (a new `fuel.py`, `fuel_geometry.py`, `coupling.py`, and `fields.py`, `topology.py`, `scene.py`,
+`imagination.py`, `applier.py`, `world.py`, `simulation.py`, `checkpoint.py`, `tick_digest.py`, `refusals.py`,
+`limits.py`, `physics.py`), `src/simcore/adapters/loaders.py`, `src/simcore/host/intent_log.py` and `replay.py`,
+`scripts/lint_gates.py`, `scripts/gate_rows.py`, `pyproject.toml` (layer contracts for the new modules), `tests/`,
+`tests/fixtures/`, `docs/generated/` (`fields.md`, `refusals.md`), the known gap named in item 3, the content store's
+`SpecId` module (W2, T9, if the store merged first), `docs/design/fire_solid.md` §1–§3, §5.2–§5.4, `sim_core.md` §9 and
+§14, `boundaries.md` §6.3 and `ip_and_licensing.md` §6 (in place), `docs/standards_backlog/` (B30's row),
+`docs/plans/checklists.md` ("Step 6", "Content identity", as state), `docs/roadmap.md` (the step 6 row and this step's),
+and `docs/design/reviews/fuel_objects/`.
+
+## Review
+
+Executor, Architecture, Wire integrity, Trust boundary, Physics and resolution, Determinism and replay, Performance
+(the limits and counters). One round, one delta, then stop ([`rules.md`](rules.md)). **First, measure:** before
+code, count the items' lines and tests as `reviews/planning_step6/audit.md` did; past about 1,500 lines (5a's PR 4b
+measured 2,000 to 2,500 and was cut in three, O113), propose a cut to the owner.
+
+## Ids
+
+For each id you need, ask the owner for it, as `rules.md` ("Records") says, until planning_3 question 9 is ruled; if it
+is ruled as recommended, take the next free id at writing time, checked against `main` and every open branch.
+
+## Exit test
+
+```bash
+set -e
+test -f src/simcore/core/fuel.py
+PYTHONPATH=src .venv/bin/python -c 'from simcore.core.refusals import RefusalCode as R; [getattr(R, n.upper()) for n in ("unknown_recipe","kind_not_admitted","bad_axis","object_ids_exhausted","region_ids_exhausted","world_limit_objects")]'
+grep -q 'def test_an_object_partly_outside_the_world_is_refused' tests/test_imagination.py
+! grep -B12 'def test_an_object_partly_outside_the_world_is_refused' tests/test_imagination.py | grep -q xfail || exit 1  # the bounds gate flipped
+.venv/bin/pytest -q tests/test_imagination.py tests/test_intent_log.py tests/test_replay.py tests/test_formats.py tests/test_cross_tier.py
+test -f tests/test_fuel_objects.py; git cat-file -e origin/main:tests/test_fuel_objects.py 2>/dev/null && exit 1   # new
+.venv/bin/pytest -q tests/test_fuel_objects.py   # the store, contact, straddle and §6's rows, by name in the PR
+.venv/bin/python scripts/lint_standards.py --base origin/main >/dev/null
+```
+
+Then `prepush: PASS <sha>` with `MAXIM_OVERDRIVE_ALL_TIERS=1` (the straddle runs at 0.05 m), and every CI job read as
+`rules.md` says (six jobs since O169).

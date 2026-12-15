@@ -1,7 +1,6 @@
-"""The record format, its checks and the migration's round trip (``docs/design/records_layout.md`` §4 to §8, §9 R1, R2).
+"""The record format and its checks (``docs/design/records_layout.md`` §4 to §7, §9 R1).
 
-Each refusal has its own test, and each was proven by deleting the check it names (the commit says which). The round
-trip runs over a committed copy of today's four files (``tests/fixtures/records/today/``, at ``a5cf4bd``).
+Each refusal has its own test, and each was proven by deleting the check it names (the commit says which).
 """
 
 from __future__ import annotations
@@ -18,7 +17,6 @@ from hypothesis import strategies as st
 
 from simcore.adapters.loaders import MAX_FILE_BYTES, read_yaml, read_yaml_text
 from simcore.core.refusals import RefusalCode, Refused
-from tests._gitutil import git
 from tests._records import (
     ROOT,
     _fields,
@@ -26,21 +24,15 @@ from tests._records import (
     decision,
     front,
     gap,
-    hands,
     index,
     lesson,
     lint,
     lint_ids,
-    migrate,
     records,
     rtree,
     tree,
 )
 from tests._records import _load as _load_script
-
-TODAY = ROOT / "tests/fixtures/records/today"
-TODAY_FILES = ("docs/lessons_maxim_in_games.md", "docs/known_gaps.md", "docs/standards_backlog.md")
-HAND = ROOT / "scripts/records_hand.yaml"  # the committed hand file; the fixtures are its tree, a5cf4bd
 
 
 def _base(files: dict[str, str]) -> Any:
@@ -254,12 +246,12 @@ def test_a_line_the_base_generated_is_stale_not_a_hand_edit():
     assert finding.endswith("it is stale: run `scripts/records.py index`")
 
 
-def test_a_generated_file_holding_an_entry_no_record_holds_names_migrate_branch():
+def test_a_generated_file_holding_an_entry_no_record_holds_is_a_hand_edit():
     files = _sample()
     files["docs/design/decisions/alpha.md"] += "| O9 | **Hand-made.** | owner, 2026-11-20 | — | live |\n"
     (finding,) = _check(files)
     assert "'| O9 | **Hand-made.** | owner, 2026-11-20 | — | live |', which no record generates" in finding
-    assert "migrate-branch <branch> --into" in finding
+    assert finding.endswith("Move it into its record or _header.md, then run `scripts/records.py index`")
 
 
 def test_a_missing_generated_file_is_a_finding():
@@ -421,6 +413,16 @@ def test_a_record_over_its_familys_budget_is_refused():
     assert any("501 words; a lesson record's budget is 500" in p for p in _check(files))
 
 
+RL4_BUDGETS = {"lessons": 500, "decisions": 400, "gaps": 400, "backlog": 600}  # R1's values (RL4)
+
+
+def test_no_familys_budget_is_above_rl4s():
+    """RL4: no budget is above R1's. A tightening must lower ``RL4_BUDGETS`` too, or a later raise back passes."""
+    budgets = {f.name: f.budget_words for f in records.FAMILIES}
+    assert budgets.keys() == RL4_BUDGETS.keys()
+    assert all(budgets[name] <= RL4_BUDGETS[name] for name in budgets), budgets
+
+
 # -- ids and citations, read from the records (§5, §7) ----------------------------------------------------------------
 
 
@@ -471,63 +473,8 @@ def test_lint_guards_reads_backlog_ids_from_the_tracked_records(tmp_path):
     )
 
 
-# -- stage 1 of the migration, on a copy of today's four files (§8, §9 R2) ------------------------------------------
-
-
-def _today() -> dict[str, str]:
-    return {p.relative_to(TODAY).as_posix(): p.read_text(encoding="utf-8") for p in sorted(TODAY.rglob("*.md"))}
-
-
-def _migrated() -> Any:
-    return migrate.migrate(_today(), hands.load_hand(HAND))
-
-
-def test_the_converter_reads_the_migrations_base_into_the_committed_records_keys():
-    """What migrate-branch relies on (§8), held only where §4 makes it permanent (R3's E2): every decision the a5cf4bd
-    fixtures convert to is in the tree, field for field and body for body, since a decision never changes; every
-    lesson and backlog row keeps its path, since its id and slug never change; a gap may be deleted when its fix
-    lands. Records added later are free."""
-    committed = {r.path: r for r in records.load_records(rtree.tree_files(ROOT))[0]}
-    for record in _migrated().records:
-        if record.family == "gaps" and record.path not in committed:
-            continue
-        assert record.path in committed, record.path
-        if record.family == "decisions":
-            assert dict(record.meta) == dict(committed[record.path].meta), record.path
-            assert record.body == committed[record.path].body, record.path
-
-
-def test_the_migrated_tree_passes_every_record_check():
-    result = _migrated()
-    files = {r.path: records.record_text(r) for r in result.records} | result.headers
-    names = ("CLAUDE.md", "docs/design/reviews/docs_contracts/rulings.md")
-    repo = {p: (ROOT / p).read_text(encoding="utf-8") for p in names}
-    recs, _ = records.load_records(files)
-    generated = index.generate(recs, index.headers_of(files))[0]
-    docs = {p.relative_to(ROOT).as_posix(): p for p in (ROOT / "docs").rglob("*.md")}
-    repo |= {
-        r: p.read_text(encoding="utf-8")
-        for r, p in docs.items()
-        if not r.startswith(rtree.ROOTS) and r not in generated
-    }
-    files |= generated | repo
-    found = _check(files)
-    # Only the status prose remains: the presentation commit took it out of those 22 rows by hand (R3's E1)
-    assert all("its prose states the status" in p for p in found), found
-    assert len(found) == 22
-    assert lint_ids.check_decisions(files) == []
-
-
-def test_the_budgets_are_each_familys_longest_record_rounded_up_to_the_next_hundred():
-    result = _migrated()
-    for family in records.FAMILIES:
-        longest = max(records.words(r.body) for r in result.records if r.family == family.name)
-        assert family.budget_words == (longest // 100 + 1) * 100, (family.name, longest)
-
-
 def test_front_matter_dates_are_quoted_strings():
-    result = _migrated()
-    text = records.record_text(next(r for r in result.records if r.family == "lessons"))
+    text = records.record_text(records.read_record(*lesson(1, "one", date="2026-11-16")))
     assert "date: '2026-11-16'" in text
     assert front(date="2026-11-16").count("'2026-11-16'") == 1
 
@@ -535,12 +482,10 @@ def test_front_matter_dates_are_quoted_strings():
 # -- the remaining refusals and the command lines ----------------------------------------------------------------------
 
 
-def test_a_list_field_over_its_count_and_a_title_with_no_slug_are_refused():
+def test_a_list_field_over_its_count_is_refused():
     rel, text = decision("O1", "one", amends=[f"O{n}" for n in range(2, 70)])
     with pytest.raises(Refused, match="holds at most 64 items"):
         records.read_record(rel, text)
-    with pytest.raises(Refused, match="no slug can be made"):
-        records.slugify("§ — ¶")
 
 
 def test_a_refused_record_is_a_finding_not_a_crash():
@@ -611,19 +556,6 @@ def test_a_qualifier_is_one_of_todays_standings():
     rel, text = decision("D12", "d12", qualifier="superseded")
     with pytest.raises(Refused, match="must be one of"):
         records.read_record(rel, text)
-
-
-MIGRATED_FROM = "a5cf4bd"  # the main the migration ran on (R3): the fixtures are its four files, byte for byte
-
-
-def test_the_fixtures_are_the_files_the_migration_ran_on():
-    """The round trip's fixtures are a frozen copy of main at the migration's base, every decision log included."""
-    listed = git(ROOT, "ls-tree", "-r", "--name-only", MIGRATED_FROM, "--", *TODAY_FILES, "docs/design/decisions/")
-    expected = {rel for rel in listed.stdout.split() if rel.endswith(".md")}
-    copied = {p.relative_to(TODAY).as_posix() for p in TODAY.rglob("*.md")}
-    assert copied == expected
-    for rel in sorted(copied):
-        assert (TODAY / rel).read_text(encoding="utf-8") == git(ROOT, "show", f"{MIGRATED_FROM}:{rel}").stdout, rel
 
 
 # -- the remaining branches --------------------------------------------------------------------------------------------

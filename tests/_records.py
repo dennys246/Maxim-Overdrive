@@ -22,13 +22,8 @@ ORDER = (
     "lint_repo",
     "records_git",
     "lint_records",
-    "records_decisions",
-    "records_hand",
-    "records_decisions_build",
-    "records_migrate",
     "records_renumber",
     "records_tree",
-    "records_branch",
     "records_cli",
 )
 
@@ -46,9 +41,7 @@ def _load(name: str) -> ModuleType:
 
 
 M = {name: _load(name) for name in ORDER}
-_fields, records, index, lint_ids, _repo, rgit, lint, decisions, hands, build, migrate, renumber, rtree, branch, cli = (
-    M[n] for n in ORDER
-)
+_fields, records, index, lint_ids, _repo, rgit, lint, renumber, rtree, cli = (M[n] for n in ORDER)
 
 HEADERS = {
     "docs/lessons/_header.md": "# Lessons\n\nThe head.\n\n",
