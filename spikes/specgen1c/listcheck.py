@@ -9,14 +9,17 @@ list forgot.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
 
 from specgen1b import loop
 from specgen1b.arms import Arm
-from specgen1b.check import Checked
+from specgen1b.check import Checked, check_attempt
 from specgen1b.faults import Fault
+from specgen1b.instrument import Instrument
 
-from specgen1c.parts import PartsList
+from specgen1c.parts import PartsList, insert
 
 COUNT_STEP = 6  # after stage 1b's step 5
 
@@ -43,3 +46,22 @@ def list_faults(listed: PartsList, c: Checked) -> tuple[Fault, ...]:
 def passes(arm: Arm, c: Checked, faults: Sequence[Fault]) -> bool:
     """Stage 1b's pass (M1, and no step 5 fault in an H2 arm), and no list fault."""
     return loop.passes(arm, c) and not faults
+
+
+@dataclass(frozen=True)
+class OnList:
+    """A geometry reply checked on its list: the r1 text step 1 read, steps 1 to 5's check, the list's faults."""
+
+    text: str
+    checked: Checked
+    counts: tuple[Fault, ...]
+
+
+def check_on_list(
+    content: str, finish: str | None, listed: PartsList, *, arm: Arm, inst: Instrument, arms_yaml: Mapping[str, Any]
+) -> OnList:
+    """The one check of a geometry reply on a list, for T2's attempts and a round's revisions alike: the list
+    inserted as its plan (``parts.insert``), steps 1 to 5 unchanged, then the list check."""
+    text = insert(content, listed, grammar=True)
+    c = check_attempt(text, finish, arm=arm, grammar=True, inst=inst, arms_yaml=arms_yaml)
+    return OnList(text, c, list_faults(listed, c))
