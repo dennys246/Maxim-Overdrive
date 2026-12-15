@@ -2,7 +2,7 @@
 
 Reader: the Bio-faithful integration lens (`docs/code_review.md`). Subject: `git diff origin/main..HEAD` at `953b0b7`
 (fold 1 and fold 2 together, as `README.md` says). Read: the diff, the touched sections at HEAD, O172, O173, lesson 62,
-the new Known gap, and OD-C20 with lesson 72 from `phase3/vital-drift-upstream` (`7e788ff`). Maxim read through `git show 5a041bf02:` only
+the new Known gap, and OD-C20 with the zero-drift lesson OD-C20's branch adds from `phase3/vital-drift-upstream` (`7e788ff`). Maxim read through `git show 5a041bf02:` only
 (`src/maxim/embodiment/sem.py::drift_step`, lines 435-451); nothing run. This is the last paper round (stop rule,
 `README.md`).
 
@@ -14,7 +14,7 @@ Set by this reader from the tree, not from `fold.md` or `fold2.md`.
 
 | Finding | Status | Evidence in the tree, or reason and trigger |
 |---|---|---|
-| BF-B1 | **fixed** in the design; lesson 62's part **deferred** | `bodies.md` §8.2: "It writes plant inputs only, never an effector or anything that scales one", shivering is `metabolic_rate`, the example is now sweat capped by dehydration. Lesson 62 still lists "cold raising hunger" as a coupling and has `amended: []`. Deferred: lessons were outside both rulings' files. Trigger: OD-C20's branch (lesson 72 already qualifies 62) or 5b's code branch, whichever commits first |
+| BF-B1 | **fixed** in the design; lesson 62's part **deferred** | `bodies.md` §8.2: "It writes plant inputs only, never an effector or anything that scales one", shivering is `metabolic_rate`, the example is now sweat capped by dehydration. Lesson 62 still lists "cold raising hunger" as a coupling and has `amended: []`. Deferred: lessons were outside both rulings' files. Trigger: OD-C20's branch (the zero-drift lesson OD-C20's branch adds already qualifies 62) or 5b's code branch, whichever commits first |
 | BF-B2 | **fixed** | O172 R3; `sem_stimuli.md` §6.2 lists `hands_full`, `empty_handed`, `act_not_offered` and `item_spent` as kinds checked before any target; `bodies.md` §7.2, §10. What is left over is new: D-BF1 (`kindle`) and D-BF2 (sequences) |
 | BF-S1 | **deferred** to OD-C20 | The defect is Maxim's writer and tables; OD-C20 asks Maxim to skip world-set sensors and asks §3.3 about rising drives and `thirst`. 5b binds only warmth, which isn't affected: `drift_step` on a homeostatic spec at rate 0 returns the value unchanged (`sem.py:443-446` at `5a041bf02`). Trigger: OD-C20's answer, or the first non-homeostatic need row bound to a Maxim drive, whichever comes first. **Condition:** OD-C20 and its interim rule ("5b binds no rising need in natural units") exist only on `phase3/vital-drift-upstream`. If that branch doesn't merge, nothing in this tree stops slice 3 binding `water_deficit_l`, and the status goes back to open |
 | BF-S2 | **fixed** | `bodies.md` §5.2 guards the trigger: no bridge `pick_up`, `drop` or `use` carries `target` or `object`. Checklist step 5b holds the scan (line 345) |
