@@ -1,6 +1,6 @@
 # The SEM stimulus interface (design v5, 2026-11-21)
 
-**Status:** v5, the contract only, and the last paper fold (owner, 2026-11-21: the next review is on code). It folds
+**Status:** v5, the contract only, and the last paper fold (owner, 2026-11-21). It folds
 the final round (`reviews/sem_stimuli/final/fold.md`). Laws and their tests are in `docs/plans/checklists.md`. Rulings:
 §10. Research: `research/sem_stimuli/`.
 
@@ -15,16 +15,8 @@ gate states `raises=`; every gate's plant is in the checklist.
 
 - **The line.** The world computes the physical stimulus *at the receptor's site*, tissue physics included. Maxim
   transduces it: thresholds, gain, adaptation, latency, pooling.
-- **Frozen, the contract:** rows, units, site sets, cadence; `BodyFrame`, `BoundFrame`, `Binding`; the effector
-  commands; the tick placement; failure and lifecycle; lanes and keys; versions; receipt kinds; gates; module seams
-  and import contracts.
 - **Replaceable, the laws:** every model, versioned, in `core/body/` and `core/stimuli/`; a swap touches only agents
   binding a row it produces, and only that row's lanes (§5).
-- **How it arrives:** after bodies move, the core builds, reduces and digests each NPC's frames every tick; a
-  `BoundFrame` message is assembled at delivery. The contract is D5 (c), every body each tick; until a body has a pain
-  path, delivery and the Maxim body step run at the cognition rate (D14, §4.6).
-- **v1's rows** are `tissue_temperature` and `core_temperature`. Burns reach Maxim through its damage path (§3.3).
-- **Thermoregulation:** the world is the plant, the NPC the controller (§3.1).
 - **Limits:** Phase 4's first body has no felt heat the substrate acts on, and the LLM sees each sensor's name, unit
   and value, so no learning claim rests on an LLM-primary NPC (§6.4).
 
@@ -44,23 +36,27 @@ incident flux (D6), coverage, clothing and partial contact are internal to the t
 
 | Field | Identity | Meaning |
 |---|---|---|
-| `name`, `unit` | yes | a physical quantity, never a verdict; a closed unit vocabulary shared with the field registry |
+| `name`, `unit` | yes | a physical quantity or sensed state, never a verdict; units from `sim_core.md` §6's one vocabulary (O175 adds `index`, `flag`) |
 | `site_set`, `cadence` | yes | where (§3) and when (§2.2) |
 | `valid` | yes | physical validity, rounding policy, empty-patch rule |
 | `receptors`, `pooling` | no | receptor classes it can feed, pooling per class (§3.2) |
 | `tag` | no | ANALOG, EARN or OPEN; closing one bumps `derivation_version` |
 | `reads`, `derivation_version` | no | the perceivable fields its model opens (§7.4); the model's version |
 
-A row's lane key adds its **producers**, derived, never hand-kept (§5). The world declares no saturation range: the
+The world declares no saturation range: the
 body YAML does, and `world_set_axis` clamps (`audio_localization.py:748-761`) yet returns `True` (§4.4).
 
 ### 2.2 The rows and cadence
 
 **v1, frozen now:** `tissue_temperature`, `celsius`, at each declared depth of each `skin` point, cadence `tick`; its
 `valid` range and rounding freeze with the tissue law's PR; `core_temperature`, `celsius`, at the core node, cadence
-`tick` (§3.1). **Later rows** freeze
-with their field's design: contact and vibration, joints and vestibular (ANALOG); radiance after line of sight from
-**surface** temperatures only (`luminance` the EARN stopgap); `sound_event` per ear; gas per breath.
+`tick` (§3.1). **The held thing (O174),** site set `body`, cadence `tick`, as step 1 left it, before any receipt it
+explains: `held_type`, `index`, the type's permanent number (`bodies.md` §5.1; 0 empty); `held_charged`, `flag`, three
+slots in the item's act order (`bodies.md` §5.1's limit), 1 if the charge pays that act, 0 for an empty slot or hand.
+**Leak rule:** charge is only that flag, never a level (a hand feels a trigger give, not grams left), what `item_spent`
+decides. ANALOG (grip, weight) until a hand-contact row. **Later rows** freeze with their field's design: contact and
+vibration, joints and vestibular (ANALOG); radiance after line of sight from **surface** temperatures only (`luminance`
+the EARN stopgap); `sound_event` per ear; gas per breath.
 
 The world's tick and physics step are `tile_and_client.md` §6.1's (T3). `tick` rows read fields held from the last
 physics step, a zero-order hold: a sensor never interpolates fields, which would invent states the simulation never
@@ -140,7 +136,9 @@ A flat body YAML in Maxim's format: root skin sensors (`skin_hand_left_temp`), `
 
 ### 4.1 The tick (D10, amended by insertion)
 
-1. apply records; 2. move bodies; **3. contact and tissue substeps** over (T−1, T] against held fields; **4. build,
+1. apply records; 2. move bodies; **3. contact and tissue substeps** over (T−1, T] against held fields, then
+need laws, then couplings (each in name order; a need law reads body laws' fields as step 3 left them, other needs'
+fields and its plant inputs as held at the tick's start, so the order changes no result); **4. build,
 reduce and digest every body's frames**; 5. agents step on tick T's `BoundFrame`; 6. physics, on physics ticks;
 **7. merge** step outputs; 8. outputs.
 
@@ -198,7 +196,7 @@ class BoundFrame:
 - **Events are capped per tick per NPC** by a byte budget, a header truth constant; overflow coalesces that tick's
   events by `(kind, site)` into count and peak. A delivery's bound, the budget times the largest cognition divisor
   (a header constant), is refused at start unless below the measured socket buffer. Receipts are never coalesced;
-  `ActionLimits`' per-step intent cap bounds them. Inert and failed NPCs accumulate nothing. Gates: a burst keeps the agent alive; a failed NPC's buffer stays empty for 10,000 ticks.
+  `ActionLimits`' per-step intent cap bounds them. Inert and failed NPCs accumulate nothing.
 - **A non-finite value in the core is a world bug:** the server stops loudly. The decoder refuses NaN, ±Infinity and
   `1e400`; the worker refuses `bool`.
 - **`False` from `world_set_axis` is an error;** values are validated before any write; the host ends the agent as
@@ -229,10 +227,9 @@ class BoundFrame:
 
 ### 4.5 Agent outputs and the lifecycle
 
-**Posture, gaze and the thermoregulatory effectors are intent kinds**, applied next tick through the stage-1
-parser like `Strike`, with ceilings per `bodies.md` §6.4 and a gate-registry row each. The worker sends intents as
-wire data and stage 1 parses them host-side, so the worker imports nothing from `intents`. Breathing is every body's
-default rhythm (`bodies.md` §8.3).
+**Posture, gaze and the thermoregulatory effectors are intent kinds**, applied next tick, parsed
+at stage 1 like `Strike`, with ceilings per `bodies.md` §6.4 and a gate-registry row each. The worker sends intents as
+wire data and stage 1 parses them host-side, so the worker imports nothing from `intents`.
 
 | Event | World side | Log record |
 |---|---|---|
@@ -315,14 +312,19 @@ bounds by bisection. Superseding `npcs_and_sem.md` §6.6's "measured effect":
   refused or applied its intent (`L_us ≥ 1`, §4.1).
 - **One home:** `stimuli.wire`. `intents` keeps its refusal codes and layer 6 maps them to kinds; this supersedes by
   name `boundaries.md` §2.2's "receipts" in 5b and `settle`'s receipt type.
-<!-- contract: receipt.kinds: malformed limit accepted | not: applied unavailable -->
-- **v1 kinds are target-independent (D15), decided by stage 1 alone:** `malformed`, `limit`; any stage-2 result is
-  `accepted`. Whether the target existed, was in reach or was hit is logged host-side only; the effect arrives as
-  stimuli. With no vision or touch row, `applied` against `unavailable` would be an existence and footprint oracle.
+<!-- contract: receipt.kinds: malformed limit accepted hands_full empty_handed act_not_offered item_spent | not: applied unavailable bodies.md grab no_igniter over_item_max no_regulation regulate -->
+- **v1 kinds are target-independent (D15):** `malformed`, `limit` (stage 1, or `over_item_max`); the actor's own state, checked before
+  any target (O172 R3; `bodies.md` §5), `hands_full`, `empty_handed`, `act_not_offered`, `item_spent`; else `accepted`. Whether the target existed, was in reach
+  or was hit is logged host-side only; the effect arrives as stimuli. Self-state kinds, what a body feels of its hand and
+  what it holds, only confirm the held-thing rows (§2.2, O174), even after a `grab`. Layer 6 maps `no_igniter` to
+  `empty_handed` (empty hand) or `act_not_offered`. `no_regulation` stays
+  `accepted`: a body feels no refusal of a pathway it lacks, only the absent effect, and the NPC builder offers no
+  `regulate` without agent regulation. With no vision or touch row, `applied` against `unavailable` would be an existence and footprint oracle.
   Target-dependent kinds return, as a receipt version bump, when a row defines "perceived". A stale intent gets
   no credit, withheld host-side.
 - **Gates:** T4, T5, T11 over receipt bytes and the `execute` return, T11 sweeping every target-dependent refusal the
-  applier returns (existence, air, gone, footprint, burning state), per affordance; T12's sentinel in `absorbed_j`.
+  applier returns (existence, air, gone, footprint, burning state), per affordance, singly and after a `grab` at
+  each target variant; T12's sentinel in `absorbed_j`.
 
 ### 6.3 The gates
 
@@ -384,8 +386,7 @@ supersedes `boundaries.md` §2.2's map by name; the layer order stays §2.2's.
 **Contact has one owner:** `contact.py` steps touched components in step 3, before `tissue.py` steps the rest,
 writing skin through the store's window and the object through an exchange field (`sim_core.md` §5.1), **against its own
 carried sub-mesh**, kept from onset to release (rebuilt each tick, painless 90 °C wood hurts at 0.4–2.35 s, **D**).
-**The store's writers** are an allowlist in `boundaries.md` §6.4's table, held by an ownership scan: load, motion, the
-applier, `tissue.py`, `irradiance.py`, `contact.py`, the need laws.
+**The store's writers** are `boundaries.md` §6.4's.
 
 **Stimuli sit above the laws** (L7): tissue reaches models only through the `FieldReader`; the laws run every tick,
 whatever an agent's cadence. **5a's composition note gets three seams:** a per-tick law slot;
@@ -494,7 +495,7 @@ This document's decisions (20 rulings) are kept as records, with their dates, ow
 | Step | Work |
 |---|---|
 | 5a (sim-clock) | §5's reservations (lanes with their keys, header slots), §7.1's seams, recursive `_core_modules` with every module and `__init__` classified |
-| 5b (bodies) | `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node with its metabolic source and closed-form steady state; the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and breath intents with their gates |
+| 5b (bodies) | `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node with its metabolic source and closed-form steady state; the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and `regulate` intents with their gates |
 | `phase1/agents` | `stimuli/wire.py`, `schema.py`'s rows, site sets and binding validation, the `BoundFrame` codec, receipts and goldens, each versioned with a gate row; `adapters/agents`, its contract and closure test, value and thread checks; the overlap gate; the environment entity; D10; D14's Known gap |
 | with `tissue_temperature`, before Phase 4 | the `StimulusModel` protocol, `frame.py`, `reduce.py`, `events.py`, the stimuli contracts, §7.4's checks; the laws, in the checklist's order (B28 first), the thermoregulatory plant and stand-in among them; the save's body state; §6.3's gates; the first body, its YAML digest, worker check and `lint_body_rest.py`; T16a–c, T17 |
 
@@ -508,11 +509,7 @@ This document's decisions (20 rulings) are kept as records, with their dates, ow
 
 ### 11.3 Risks, said plainly
 
-- **The first body has no felt heat the substrate acts on:** a substrate-primary NPC would walk into fire, hence
-  D14.
 - **Visibility may not fit the 10-NPC budget for moving NPCs** at any per-body cap meeting the outcome bound (§8).
 - **If M4 is answered no,** every tick is a full Maxim step or D14's interim stays; the fallback is a logged wake
   predicate.
-- **D15's receipts** leave an NPC unsure a strike landed until a touch or vision row exists.
-- **Real NPCs can't run past their first LLM call** until OD-EA7 lands (§4.4).
 - **The taint scan can't see an oracle smuggled through arithmetic;** review holds that.

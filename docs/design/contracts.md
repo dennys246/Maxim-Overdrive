@@ -7,15 +7,14 @@ text disagree either way, when another block in a design, plan, the roadmap or `
 (CLAUDE.md, "One owner per contract"). "Restates at" is how many members one block must hold to count as a copy:
 three, or one more than the largest reference outside the owner, whichever is greater (owner, 2026-11-21, round 1
 ruling 1). A list counts item by item, plus the members its items lead with, so mentions scattered through a long list
-don't add up. The references that set each count above three were judged one by one and are listed below, so a
-reviewer can re-judge them. A copy below a row's count passes unseen, and so does a contract this table doesn't list:
-both stay with review (B36). Marker lines don't count toward a design's word budget (round 1 ruling 2).
+don't add up. Each count above three is justified below, for re-judging. A copy below a row's count, or of a
+contract not listed, passes unseen and stays with review (B36). Marker lines don't count toward a design's word budget (round 1 ruling 2).
 
 | Contract | Owner | Kind | Restates at |
 |---|---|---|---|
 | `thought_failed.reasons` | `design/inference_placement.md` §2.6 | vocabulary | 3 |
 | `truncated.reasons` | `design/inference_placement.md` §2.6 | vocabulary | 3 |
-| `receipt.kinds` | `design/sem_stimuli.md` §6.2 | vocabulary | 3 |
+| `receipt.kinds` | `design/sem_stimuli.md` §6.2 | vocabulary | 5 |
 | `intent_result.outcomes` | `design/tile_and_client.md` §3.3 | vocabulary | 3 |
 | `intent.kinds` | `design/tile_and_client.md` §3.2 | vocabulary | 5 |
 | `refusal.codes` | `generated/refusals.md` §1 | vocabulary | 8 |
@@ -37,6 +36,7 @@ Not registered yet, and why:
 - The log header and the tiers are prose and table text, not code-span vocabularies.
 
 The references that set the counts above three (2026-11-21):
+- `receipt.kinds` (4, O172 R3): `bodies.md` §5.3, §6.3 and `checklists.md` step 5b name them as refusal codes.
 - `intent.kinds` (4): `boundaries.md` §6.2's `kind_rank` ranks the kinds; tile §2.3, §3.1 and §3.3 name the kinds a
   rule or a message carries; `checklists.md` step 5's body motion; `vertical_slice.md` §3's throwaway messages.
 - `refusal.codes` (7, 6c): `fire_solid.md` §5.1, §5.3 name gate codes; tile §6.3 asserts five

@@ -1,14 +1,12 @@
 # Bodies, held things and needs (step 5b): the composition and its contract
 
 **Status:** step 5b's composition note, on paper (O115), 2026-12-12, round 1 of its review folded
-(`reviews/bodies/fold.md`). It holds only what other modules and tests depend on; mechanisms that only running can check
+(`reviews/bodies/fold.md`), its delta round in fold 3 (`reviews/bodies/fold3.md`). It holds only what other modules and tests depend on; mechanisms that only running can check
 are tests in `docs/plans/checklists.md` ("Step 5b"), each citing its section here. It adds no second body:
 `tile_and_client.md` §2–§4 and `sem_stimuli.md` §3.1, §4.5, §7.1 and §7.3 stay the owners of what they state, edited in
 place where this step changes them, and linked, never restated. Rulings it rests on: O91–O96 (the body standard), O137
-(the creator is a `body_key`), O143–O146 (needs), O152–O153 (the log and its golden) and O171 (held things; recorded on
-PR #133, not yet merged). **This branch merges after #133.** Lines marked **open (§14 Qn)** wait on the author's
-questions below; lines marked **open (review Qn)** wait on the owner's answer to question n of
-`reviews/bodies/README.md`.
+(the creator is a `body_key`), O143–O146 (needs), O152–O153 (the log and its golden), O171 (held things; #133 merged), O172 (the review's four questions), O173 (its §14 questions) and O174 (the
+held-thing stimulus).
 
 **Numbers** are *measured*, *derived*, *from memory, to verify*, or `[engineering]`, as in `tile_and_client.md`.
 
@@ -19,29 +17,23 @@ with their loaders (roadmap row 3b); postures with their own sites (§3); gaze (
 (§4); one held thing per body, grabbed and dropped, and the acts a held thing offers (§5, O171 R1); action
 vocabulary v1 with `actions.yaml` v1 and the `join` and `leave` records (§6); the `Frame`'s bodies part (§7); the
 need registry, with warmth (the core node) as its first need and a test-only need (§8); the SEM contract's 5b half
-(`sem_stimuli.md` §3.1, §4.5, §7.1, §7.3); the efference-copy fields (tile §3.1).
+(`sem_stimuli.md` §3.1, §4.5, §7.1, §7.3) and the held-thing rows (§2.2 there, O174); the efference-copy fields (tile §3.1); the `bodies` message at
+protocol 1, with its Godot decoder and wire goldens (§7.1, O172 R4).
 
 **Doesn't build:** the client's figure, its gait and the key bindings (step 8, O92, O171 R3); NPCs and their
 agents (`phase1/agents`); the inventory, the 1–0 bar and the sense key (declined, O171 R1); any non-thermal need
 store (§8.4); cues, which come with their first consumer (§8.2); a posture with no producer (`fallen`, §3.2); a water
 or agent sink for `douse` (fire's 6.2, §10); moving regions (K1, after 5b, §9); the content store (its own step
-after 5b's code, O137); the save (step 9). Whether 5b builds the client's wire decoders: **open (review Q4).**
+after 5b's code, O137); the save (step 9).
 
 ## 2. Composition
 
-`Simulation` gains three parts, each its own type with one job; `Simulation.step` stays a short list of named
-steps (`sim_core.md` §2, §3).
+`Simulation` gains `Bodies` (`core/body/store.py`), `Items` (`core/items.py`) and `NeedRegistry`
+(`core/body/needs/registry.py`, in **need order**, by name): `sim_core.md` §2 owns what each holds, and
+`boundaries.md` §6.4 their writers. `Simulation.step` stays a short list of named steps.
 
-| Part | Holds | Changes through |
-|---|---|---|
-| `Bodies` (`core/body/store.py`) | the actor table, each body's motion state (held direction, path and waypoints), `last_actor_id`, and every per-body field of the `body_points` container (`sem_stimuli.md` §7.1): pose, need stores, plant inputs, effectors, accumulators, tissue | the store's writer allowlist (`sem_stimuli.md` §7.1), inside the window |
-| `Items` (`core/items.py`, beside `world.py`) | the item table (§5.1), the one record of who holds what, and `next_item_id` | the applier (grab, drop, held acts), the motion step (rest, §5.2), `join` and `leave`, construction |
-| `NeedRegistry` (`core/body/needs/registry.py`) | the registered needs, in **need order** (sorted by name) | construction only; frozen at the clock's start |
-
-- **Tick placement** is `sem_stimuli.md` §4.1's: records apply (step 1); bodies move and items rest (step 2); body
-  laws run (step 3): contact, tissue, then the need laws, each on ticks where `tick % cadence == 0`, in need order.
-  A need law reads body laws' fields as step 3 left them this tick, and other needs' fields as held at the tick's
-  start, so need order changes no result. Naming the need laws in §4.1's step 3 is §13's edit.
+- **Tick placement,** the order of body laws, need laws and couplings and what each reads, is `sem_stimuli.md`
+  §4.1's.
 - **Walk grids:** one per distinct posture height among the scene's archetypes, rebuilt when topology changes them.
   `move_to` plans on its body's current posture's grid; a posture change replans a live path once, bumping
   `path_version`, else `path_state` is blocked (tile §2.3's replanning rule).
@@ -51,11 +43,9 @@ steps (`sim_core.md` §2, §3).
 - **Identity:** `actor_id` is §6.2's; a `body_key` is persistent (tile §2.1). An `item_id` is a u32 from
   `next_item_id`, starting at 1 (0 means none), assigned in the scene's item list order at construction and then in
   log order, never reused. Nothing here draws randomness.
-- **Rows and state:** every table and `body_points` array is in ascending `actor_id` (bodies) or `item_id` (items)
-  order, points in site-set order, and the digest, the checkpoint and the save write that order. Everything that
-  decides a later tick is in `Bodies` or `Items`, so it is checkpointed and digested (§12). Each new digest member
-  rehashes on a version its store's write window bumps on close, never one a writer bumps (`sim_core.md` §9's
-  `field_version` pattern).
+- **Rows and state:** every table and `body_points` array runs in ascending `actor_id` or `item_id`, points in
+  site-set order. Everything that decides a later tick (motion state, counters, plant inputs, accumulators) is in
+  `Bodies` or `Items`, so `sim_core.md` §9 digests and checkpoints it.
 
 ## 3. The body: archetypes, postures, sites and gaze (input 1)
 
@@ -77,7 +67,7 @@ by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation st
   a change; the loader refuses otherwise. Reach is measured from the posture's axis segment, so a body reaches the
   floor as easily as its chest: ANALOG, a Known gap entered with 5b's code.
 - **v1's postures** for `human` are `stand` (tile §2.1's cylinder, 140 mm per tick) and `crouch` (height and step
-  `[engineering]`, in data). **Open (§14 Q2).** Walking is motion, not a posture, and reaching is an act's moment;
+  `[engineering]`, in data) (O173 R2). Walking is motion, not a posture, and reaching is an act's moment;
   `fallen` joins with the first law that fells a body, since a posture with no producer has no caller.
 - **A posture change** is `posture {name}`, applied in step 1 of its apply tick, so step 2's motion that tick uses
   the new step and height. A change to a taller cylinder that the blocked predicate refuses at the new height is
@@ -124,11 +114,14 @@ A player's gaze is sent on change and coalesced (tile §3.4), never at frame rat
 - **An item type** is data (`content/items/<name>.yaml`, a strict loader, tile §3.2's torch among them): its
   `radius_m` (converted once at load to integer mm, rounded half to even), its mass, its **acts** (one to three held
   acts of §6.1, each with its item maximum, refused `over_item_max` past it, tile §3.2) and at most one
-  **consumable**: a name, a unit from the closed unit vocabulary, a capacity and the amount each act spends. That the
-  order binds to M1, M2 and shift+M1 is the author's reading of O171 R3, step 8's to settle.
+  **consumable**: a name, a unit from the closed unit vocabulary (`sim_core.md` §6), a capacity and the amount each act
+  spends. That the act order binds to M1, M2 and shift+M1 is the author's reading of O171 R3, step 8's to settle.
+  **Its number** is permanent (O176): `content/items/type_index.yaml` is an append-only list of type names, a type's
+  number its 1-based line; a retired type keeps its line, so no number is reused, and the loader refuses a type the
+  list lacks. `held_type` and the items table's `item` column carry it.
 - **An item instance** is a row of the item table: `item_id`, its type, `holder` (an `actor_id`, 0 when resting),
   `pos_mm` (its rest point; while held, its holder's `pos_mm`) and `charge` (its consumable's remainder, integer, in
-  the type's unit; 0 with none). Instances come from the scene's items (scene v2, §13) and from an applied `join`
+  the type's unit; 0 with none). Instances come from the scene's items (scene v2, tile §1.3) and from an applied `join`
   whose spawn has `holding` (tile §1.3), never otherwise in 5b.
 - **Items are not cells:** a resting item occupies no cell, blocks no body, conducts and burns nothing, and no NPC
   sense perceives it, since sight and touch read cells until OD-C18's renderer also reads the item table (§7.2). A
@@ -138,8 +131,7 @@ A player's gaze is sent on change and coalesced (tile §3.4), never at frame rat
 ### 5.2 One held thing per body
 
 - **The item table's `holder` is the one record of a hold;** the actor table's `held` is derived from it when the
-  `Frame` is built. One writer decides who holds what, the applier, at stage 2 of a logged `grab` or `drop` (the
-  lesson on holding, on PR #133; OD-C19 L2). No entity the SEM bridge builds is marked `acquirable`, so Maxim's
+  `Frame` is built. One writer decides who holds what, the applier, at stage 2 of a logged `grab` or `drop` (lesson 71; OD-C19 L2). No entity the SEM bridge builds is marked `acquirable`, so Maxim's
   acquisition path (D86, unreachable in production, OD-I14) can never decide a hold. Its release half emits
   `entity_released` for any `target` or `object` keyword on an affordance named `drop`, or `use` with a drop action,
   acquirable or not (pymaxim 1.3.5 `tool_bridge.py`, read), so no bridge affordance named `pick_up` or `drop`, and no
@@ -164,11 +156,12 @@ A player's gaze is sent on change and coalesced (tile §3.4), never at frame rat
 - **Every act a held thing offers is open to whoever holds it.** The world keeps no record of which acts an actor
   knows (O171 R2). Refusals are capability only: nothing held (`empty_handed`); the held item doesn't offer the act
   (`act_not_offered`); its consumable can't pay the act (`item_spent`); then the act's own checks. `kindle` keeps
-  tile §3.2's `no_igniter` for both of the first two, as tile §6.2's exit variant asserts. **Open (§14 Q1):** O171
-  marks "refuses no act as unknown" as the author's reading.
+  tile §3.2's `no_igniter` for both of the first two, as tile §6.2's exit variant asserts; an NPC's receipt for it
+  is `sem_stimuli.md` §6.2's mapping. No act is refused as
+  unknown (O173 R1).
 - **An act aimed at the world carries its point,** `point_mm`, and stage 2 derives the target as `kindle` does (tile
-  §3.2). **Open (§14 Q1).** An NPC aims by percept id, egocentric, and its adapter reduces that to `point_mm`, as for
-  `move` (tile §2.3; OD-C11).
+  §3.2; O173 R1). An NPC aims by percept id, egocentric, and its adapter reduces that to `point_mm`, as for `move`
+  (tile §2.3; OD-C11); no NPC body declares `move_to` until it plans over places it knows (OD-C17, O163).
 - **The held acts in 5b:** the torch offers `kindle`; an extinguisher offers `douse`, its consumable the agent's
   mass. `strike` keeps v0's record until fire makes it a held act for the NPC builder (`fire_model.md` §5.4).
 - **The NPC side is the agent line's:** its NPC builder (`fire_model.md` §5.4) owns each held act's tool name and
@@ -186,45 +179,37 @@ is checked at stage 2): **body acts** need a body (`no_body`): the moves and the
 acts** need a body holding an item that offers them (§5.3): `kindle`, `douse`; **unconditional:** `strike`,
 `imagine`.
 
-**Params** of the kinds 5b adds, each with `target: null`, so `LogRecord`'s target becomes nullable and the record's
-`schema_version` goes to 1: `posture {name}`, `gaze {yaw_mrad, pitch_mrad}`, `grab {point_mm}`, `drop {point_mm}`,
-`douse {point_mm}` and `regulate {need, effector, value}`, `value` an integer at the effector's declared scale (§8.2).
+**Params** of the kinds 5b adds, each with `target: null` (record v1, `boundaries.md` §6.2): `posture {name}`,
+`gaze {yaw_mrad, pitch_mrad}`, `grab {point_mm}`, `drop {point_mm}`, `douse {point_mm}`
+and `regulate {need, effector, value}`, `value` an integer at the effector's declared scale (§8.2).
 The moves and the kindle keep tile §3.3's; the strike and imagine records keep v0's.
 
 - **A kind joins when its world effect exists,** so step 8 and `phase1/agents` add callers with no vocabulary bump. In
-  5b, tests are the only callers of the body kinds. `breathe` has no world effect until the air need (§8.3), and
-  `fallen` no producer. **Said plainly:** each intake act (`drink`, `eat`) is a new kind: a vocabulary bump that
+  5b, tests are the only callers of the body kinds. `breathe` is out of v1 (O173 R3): it has no world effect until the
+  air need (§8.3). **Said plainly:** each intake act (`drink`, `eat`) is a new kind: a vocabulary bump that
   refuses every older log by version, a rank and a gate row.
 - **`regulate`** is refused `no_regulation` at stage 2 until a body declares agent regulation; no 5b body does, so
-  warmth's stand-in controller sets the effectors. What an NPC's receipt says of it: **open (review Q3).**
+  warmth's stand-in controller sets the effectors. An NPC's receipt for it is `accepted`, for `sem_stimuli.md` §6.2's reason.
 - **The bridge:** 5b removes the shipped bridge's `ignite` and `extinguish` affordances (`fire_model.md` §5.4: both
   leave), with their tests; NPCs reach v1's kinds through `phase1/agents`.
 - **A v0 log is refused by its vocabulary**, never migrated (DC-S5). The test reads a fixture at `intent log` v1
   whose only difference from a valid header is `vocabulary: 0`, and asserts the refusal names `vocabulary` (plant:
   delete the check, and it goes red); `Header.read` checks the format version first, so the v0 golden stays as the
   format-version refusal fixture. K1's `shift` is v2 (`kinematics.md` §3.4).
-- **Ranks** (`boundaries.md` §6.2, §13): posture and gaze 20 with the moves; grab, drop and regulate 30 with the
-  acts. So a crouch and a step in one tick step crouched, and an actor's own act in its `leave` tick is `no_body`.
+- **Ranks** are `boundaries.md` §6.2's. So a crouch and a step in one tick step crouched, and an actor's own act in
+  its `leave` tick is `no_body`.
 - **Stage 1** checks types, canonical forms and the ceiling; every new kind gets a gate-registry row, every rejection
   path a test and a Hypothesis "never crashes" property (checklist).
 
 ### 6.2 `join` and `leave`
 
-- **Neither is an intent record.** They are `boundaries.md` §6.1's network-lane kinds, ranked 0, with no `seq` and
-  no `apply_us`: a line sits in the ordering key at `(apply_tick, 0, 0, actor_id, 0)`, so a tick's joins and leaves
-  apply in `actor_id` order.
-- **A `join` line** carries `apply_tick`, `actor_id`, the `body_key`, the archetype's name, the spawn's name, the
-  body instance's typed content inline (appearance, initial stores, the regulation flag), so replay needs no instance
-  file and a cradle-built body needs none, and the binding table or null (`sem_stimuli.md` §3.2). The held item comes
-  from the spawn's `holding` in the digested scene, not from the line.
-- **`actor_id`:** the host stamps `last_actor_id + 1` at the door, in its network lane's arrival order, before the
-  line is logged. Replay reads the id and never assigns one, so nothing is circular. Ids start at 1 (0 means none)
-  and are never reused in a log's lineage, segments included: a rejoin is a new `actor_id` with the same `body_key`,
-  so its `seq` restarts with no `(actor_id, seq)` collision. Stage 2 refuses an id not above the world's
-  `last_actor_id` (`duplicate_id`).
-- **A refused join** (no spawn for its archetype, or its spawn's clearance fails, tile §1.3) is logged with its code,
-  consumes its `actor_id`, and creates no body and no item.
-- **A `leave` line** carries `apply_tick` and `actor_id`; it frees the body, drops its held thing (§5.2) and frees
+- **The lines** (keys, `actor_id` stamping, content) are `boundaries.md` §6.2's; the held item comes from the
+  spawn's `holding` in the digested scene. A rejoin keeps its `body_key` under a new `actor_id`. Stage 2 refuses an
+  id not above the world's `last_actor_id` (`duplicate_id`), which a join, applied or refused, raises to its id.
+- **A refused join** (no spawn for its archetype, its spawn's clearance fails, tile §1.3, or an invalid binding
+  table, `sem_stimuli.md` §3.2's `agent_failed(build)`) is logged, its code derived; it consumes its `actor_id`
+  and creates no body and no item.
+- **A `leave`** frees the body, drops its held thing (§5.2) and frees
   what `sem_stimuli.md` §4.5's table says. A `leave` for an actor with no body is `no_body`.
 - Provenance's creator is the `join`'s `body_key` (O137).
 - **Efference copy:** bodies-part events and pilot rows carry `cause = (actor_id, seq)`; `invocation` stays
@@ -248,35 +233,33 @@ reach, so they take no ceiling.
 
 ### 7.1 Tables
 
-The bodies part (tile §4) holds four per-tick tables, column-major, integer keys, no strings: the actor and pilots
-tables (tile §2.2, their owner) and two this design owns:
-- **items:** `item_id` (u32), `item` (u8, 1-based into `welcome`'s item list), `pos_mm` (3 × i32), `holder` (u32),
+The bodies part (tile §4) holds the actor and pilots tables (tile §2.2, their owner), appearance rows (§4:
+`actor_id`, skin and clothing colour as 3 × i16 each, 16 B) and two tables this design owns, column-major, integer
+keys, no strings:
+- **items:** `item_id` (u32), `item` (u8, the type's number, §5.1; `welcome`'s item list keyed by it), `pos_mm` (3 × i32), `holder` (u32),
   `charge` (i32): 25 B a row;
 - **needs:** `actor_id` (u32), `store` (u16, 1-based into `welcome`'s store list), `value` (i32, at the store's wire
   scale): 10 B a row.
 
-An appearance row (`actor_id`, skin and clothing colour as 3 × i16 each, 16 B) is sent by §4's rule. Which message
-carries the tables, at what cadence, in which encoding: **open (review Q4).**
+`charge` withheld from a session (§7.2) is −2³¹, apart from 0 (spent, or no consumable, as `welcome`'s item list
+says). The five tables (actor, pilots, appearance, items, needs) travel in the binary `bodies` message
+(`client_rendering.md` §4.1, O172 R4). In 5b its encoder's callers are its tests; step 7's push loop sends it.
 
 ### 7.2 Leak rules
 
-- **Perceivers read the `Frame`, never the wire** (tile §4), and none reads the needs table, `charge` or appearance
-  directly: an NPC's adapter reads its own body only through bound rows, and others' only through physical channels
-  (sight, O159). A held thing's state reaches an NPC only through a row at a receptor, such as its weight at the
-  hand's skin points (§10). A leak scan plants each read (checklist).
+- **Perceivers read the `Frame`, never the wire** (tile §4), and none reads the needs table or appearance
+  directly, nor `charge` but the held-thing rows (`sem_stimuli.md` §2.2), as a flag for the holder: an NPC's
+  adapter reads its own body only through bound rows, and others' only through physical channels (sight, O159).
+  A self-state receipt only confirms those rows (§10). A leak scan plants each read (checklist).
 - **A session receives needs rows and `charge` for its own actor and its held item only.** Another body's hunger or
   extinguisher is not on the client's wire; if a game shows it, it comes from what that client's body could perceive.
-  How a shared encoding carries per-session rows: **open (review Q4).**
 - **The item table is an input** OD-C18's server-side renderer must read, so items are seen once sight exists.
 
 ### 7.3 Versions
 
-- **Protocol:** the bodies tables' dtypes (`i16`, `i32`, TP11) and the bump: **open (review Q4).**
+- **Protocol 1** and `welcome`'s new lists: `client_rendering.md` §4.1.
 - **A tick past 2³² − 1:** `Simulation.step` refuses to advance past it (TP11; about 13.6 years of ticks), so no u32
   tick field overflows.
-- `welcome` gains, all 1-based: per archetype its parts' names and its postures (name and cylinder height); per item
-  type its acts by kind name, each act's item maximum, and its consumable's unit and capacity; the store list, each
-  store with its unit and wire scale.
 
 ## 8. Needs: one registry, each need added, never edited (input 6)
 
@@ -284,17 +267,19 @@ carries the tables, at what cadence, in which encoding: **open (review Q4).**
 
 A need is a **physical store in the body**, never a feeling: glycogen in grams, a water deficit in litres, the core
 node's temperature. Feeling it is Maxim's transduction (`sem_stimuli.md` §1's leak tests); the world owns the store,
-its sources and sinks, and every plant coupling between needs (lesson 62). Each need is one file,
-`data/needs/<name>.yaml`, with its own format version, registered by name. The registry holds body stores: a store
-that is not a need (a toxic `dose`) registers the same way. **Warmth is the first need:** its store is
+its sources and sinks, and every plant coupling between needs (lesson 62). Each need is registered by name (§8.2).
+The registry holds body stores: a store that is not a need (a toxic `dose`) registers the same way.
+**Warmth is the first need:** its store is
 `sem_stimuli.md` §3.1's core node, a temperature in kelvin (float64), and its row `core_temperature`. Bounds are
 physical impossibility only, so the core is free: it rises beside a fire and falls in the cold until shivering
 saturates, and viability (hypothermia, death) is a later law's outcome, never a bound.
 
 ### 8.2 The interface a need plugs into
 
-A need file declares:
-- **stores**, one or more: a name, a unit from the closed unit vocabulary, a site set (`body` for a whole-body store,
+A shipped need is a registered code module in `core/body/needs/` (D2 stands, O172 R2): it declares its fields (stores,
+effectors, plant inputs) and its law, and its data file, `data/needs/<name>.yaml`, with its own format version, holds
+their parameters. Together they give:
+- **stores**, one or more: a name, a unit from the closed unit vocabulary (`sim_core.md` §6), a site set (`body` for a whole-body store,
   or a declared one), physical bounds, an initial value per archetype that a body instance may override (its
   cradle's past), and a wire scale as an integer rational, or none (never sent). A law owns what happens at a bound
   (a sink stops at an empty store); a value outside the bounds after a law step is an engine error and fails loudly;
@@ -316,8 +301,10 @@ A need file declares:
   NPC gets none, its thresholds being Maxim's. Cues are built with their first consumer (step 8's display or slice 3),
   with their wire column, decided each tick in the simulation lane, their state world state (tile §4's dial rule).
 
-**A coupling** is its own file, `data/needs/couplings/<name>.yaml`, naming its law, the stores it reads and the plant
-input it writes. **It writes plant inputs only, never an effector or anything that scales one:** shivering and the
+**A coupling** is likewise a registered module naming its law, the stores it reads and the plant input it writes, its
+parameters in `data/needs/couplings/<name>.yaml` (the author's reading of D2): its tick place is `sem_stimuli.md`
+§4.1's, its version the header's (`boundaries.md` §6.3), its writes `boundaries.md` §6.4's.
+**It writes plant inputs only, never an effector or anything that scales one:** shivering and the
 metabolic draw are the controller's `metabolic_rate` (`sem_stimuli.md` §3.1), and the energy a body burns follows
 from that effector, which the energy law reads, so cold raises hunger through the controller's output with no
 coupling. A coupling is plant physics, such as dehydration capping the sweat the plant can deliver below what
@@ -331,11 +318,12 @@ temperatures and its own core, applies perfusion to the core, and writes it per 
 which tissue reads and resets on its next step. So each store has one writer, and perfusion is computed once.
 
 **Every consumer iterates the registry and names no need:** the body law step (§2), the needs table and `welcome`'s
-store list (§7), the header (one entry per need and coupling file by name, version and digest, §13), the tick
+store list (§7), the header (`boundaries.md` §6.3), the tick
 digest (§12), the checkpoint and save, and the stimulus models (each declares the stores it reads, the one
 statement of that relation). A literal need, store or effector name outside its file, its module and tests is a
-lint failure (`sem_stimuli.md` §7.4's "no central switch"). How stores enter the field registry: **open (review
-Q2).**
+lint failure (`sem_stimuli.md` §7.4's "no central switch"). A test-only need is a module in its test, in the
+`NeedRegistry` that test passes at construction, never in shipped code (O172 R2); the registry it joins is
+`sim_core.md` §6's.
 
 ### 8.3 Checked against the two cut needs
 
@@ -352,9 +340,10 @@ Q2).**
 
 ### 8.4 What 5b builds
 
-The registry, warmth through it, the `linear` law and a test-only need from a fixture file. **No game need beyond
+The registry, warmth through it, the `linear` law and a test-only need (§8.2) with a fixture data file.
+**No game need beyond
 warmth:** slice 3 is parked (O144), its server is its own copy, and an engine store with no consumer has no caller.
-Its test: a test-only need registered from data reaches the needs table and `welcome`, the header, the tick digest
+Its test: the test-only need reaches the needs table and `welcome`, the header, the tick digest
 and replay, bit-identical, runs past its store's depletion, and planting its name in a consumer turns the lint red
 (checklist).
 
@@ -371,11 +360,13 @@ further it does with items in its swept box.
 
 - **A player `douse`:** engine contract here: an extinguisher is an item type whose act is `douse` with a
   consumable (§5.3). Its key is step 8's (O171 R3). **Said plainly:** `douse` today removes a heat source; at 6.1b the
-  sources go, and until 6.2's water sink a `douse` is applied and fruitless (`torch_pilot.md` §9.4, a Known gap). So
-  the player can put out a 5b-era sphere fire, then, from 6.1b to 6.2, nothing. **Open (§14 Q5).**
+  sources go, and until 6.2's water sink a `douse` is applied and fruitless (`torch_pilot.md` §9.4). So
+  the player can put out a 5b-era sphere fire, then, from 6.1b to 6.2, nothing: a Known gap the owner accepted
+  (O173 R4, `known_gaps/a-player-cannot-put-a-fire-out-from-6-1b-to-phase-2.md`).
 - **A voice that sees its affordances and its last action's result (lesson 46):** the agent line's. The world's half
   for a player is here: a refusal names its cause (`item_spent`, §6.3) in `intent_result`, and an act's result is
-  state. For an NPC, whether self-state refusals reach it: **open (review Q3).**
+  state. For an NPC, the self-state refusals of §5 map to receipt kinds (`sem_stimuli.md` §6.2, O172 R3,
+  O174); a target's are `accepted`.
 - **Hysteresis on the vendor's flee:** declined for 5b. Flight is a decision, and its threshold is Maxim's
   (`sem_stimuli.md` §1); for slice 2's scripted actors it is slice 2's. The world's own banded outputs, the player's
   cues, carry hysteresis (§8.2).
@@ -414,44 +405,20 @@ further it does with items in its swept box.
 
 - **The vocabulary:** 6c's golden (`tests/fixtures/replay/v0/`) is in v0 and stays committed as the format-version
   refusal fixture (§6.1); 5b records `v1/` on CI's Linux image (O152, O153).
-- **The record:** `schema_version` 1, with a nullable `target` (§6.1).
-- **The log format:** `join` and `leave` lines are new line kinds, so `intent log` bumps to v1, refusing v0 by
-  version.
-- **The tick digest,** scheme `sha256/raw-2`: after `sim_core.md` §9's members come the actor table with each
-  body's motion state and `last_actor_id`, the `body_points` fields in field-registry order, and the item table with
-  `next_item_id`, rows as §2 orders them.
-- **The header's world part:** the scene format (v2, items), `actions.yaml` v1, the protocol (review Q4), the
-  `registry` digest (new `body_points` fields), the content list (item types, need and coupling files) and the laws
-  (body and need laws by name and version).
+- **The record, the log format and the tick digest:** record v1 (`boundaries.md` §6.2), `intent log` v1
+  (`sim_core.md` §14) and scheme `sha256/raw-2` with its new members (`sim_core.md` §9).
+- **The header's world part** (`boundaries.md` §6.3): scene v2 (tile §1.3), `actions.yaml` v1, protocol 1, the
+  `registry` digest (new `body_points` fields), the new content and the body and need laws.
 - More ticks publish a `Frame` (tile §4), which breaks no digest: the digest is taken every tick.
 5b's commit names each break, as `sim_core.md` §12 asks; goldens change only on a recorded change.
 
-## 13. Revisions this design requires, in their owner sections
+## 13. Owner sections this step edits
 
-Edited on this branch: `tile_and_client.md` §2.2, §2.3, §3.1–§3.3, §4; `sem_stimuli.md` §3.1, §4.5, §7.1 (the
-need laws as store writers) and §7.3 (`body-layers` gains `needs`); `checklists.md` "Step 5b"; `roadmap.md` row 5b.
-The rest are outside this design's files, and whether they move on this branch is **open (review Q1)**:
-- `boundaries.md` §6.2: §6.1's ranks and the nullable `target`; §6.3: the item types, the need and coupling files,
-  and the body and need laws by name and version in the refused world part; §6.4: rows for the need laws, `Items`'
-  writers and the motion step's rest.
-- `sim_core.md` §2: the composition row for `Bodies`, `Items` and `NeedRegistry`; §9: §12's members, scheme, row
-  order and checkpoint; §14: vocabulary v1, record v1 and `intent log` v1.
-- `tile_and_client.md` §1.3: scene v2's item placements (type, `at_m`, in list order), so an extinguisher can lie in
-  the alley; v1 is refused by version, as v0 was.
-- `client_rendering.md` §4.1: the carrier, dtypes and `welcome`'s additions (§7.3; review Q4).
-- `sem_stimuli.md` §4.1: step 3 names the need laws after contact and tissue; §11.1's 5b row drops breath.
-- `refusals.py`'s class strings (§6.3), in 5b's code.
+The contracts 5b changes are edited in place where they are owned (O172 R1): `boundaries.md` §6.2–§6.4;
+`sim_core.md` §2, §4, §6, §9, §14; `client_rendering.md` §4.1; `tile_and_client.md` §1.3, §2.2, §2.3, §3.1–§3.3, §4;
+`sem_stimuli.md` §2.1, §2.2, §3.1, §4.1, §4.5, §6.2, §7.1, §7.3, §11.1.
+`refusals.py`'s class strings (§6.3) move in 5b's code.
 
-## 14. Open questions for the owner
+## 14. Questions for the owner
 
-These are the author's from the draft; the review's four are `reviews/bodies/README.md`'s.
-- **Q1. O171's author's readings.** (a) An act aimed at the world carries `point_mm`: recommend yes, since no client
-  message may name a region or actor. (b) The world refuses no act as unknown: recommend yes; refusals stay
-  capability. (c) NPCs and `move_to`: recommend that no NPC body declares `move_to` until it plans over places the NPC
-  knows (OD-C17, O163); NPCs walk with `move` (OD-C11).
-- **Q2. Postures.** Recommend v1 = `stand` and `crouch`; `fallen` with its first producer.
-- **Q3. `breathe` out of v1.** Recommend yes (§6.1, §8.3).
-- **Q4.** Folded into review Q4.
-- **Q5. A player who can't put fires out from 6.1b to Phase 2.** Recommend accepting it as the Known gap it is,
-  unless slice 2 or step 8's exit script needs a working `douse`; then 6.2's water sink is pulled forward, a fire
-  step's decision.
+None open: the review's four were ruled in O172, this design's in O173.

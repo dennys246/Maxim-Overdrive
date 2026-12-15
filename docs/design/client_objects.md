@@ -82,7 +82,7 @@ Three consequences:
   dtype a protocol bump.
 - **Encodings,** from the closed list step 7's registry names: `raw` for keys, ids and floats; `linear` for u8
   fractions, scale 1/255, offset 0.
-- **Units,** from the closed unit vocabulary step 7's registry lists: `id`, `celsius`, `m`, `ratio`.
+- **Units,** from the one closed unit vocabulary (`sim_core.md` §6, O176).
 - **Every column below is `required`,** and so is every table. A client that can't draw fuel refuses the frame rather
   than draw a world without its fire. Unknown optional columns are ignored.
 - **Versioning** is `client_rendering.md` §4.1's: a required table or a new object kind bumps the protocol, and an

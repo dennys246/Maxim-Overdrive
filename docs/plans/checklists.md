@@ -295,9 +295,14 @@ fails.
   dtype, a protocol bump and the refusal of a tick past 2³² − 1 (TP11).
 - Body radiation (skin view factors, the flame as a point source) with its closed forms: a clamped two-capacity box
   and a fixed point source (DPH-S4).
-- `join` and `leave` (`bodies.md` §6.2): a golden per line kind; two joins in one tick apply in `actor_id` order;
-  a rejoin gets a new `actor_id`, and its first intent is no `duplicate_key`; a refused join is logged, consumes its id
-  and creates no item; a restored segment resumes `last_actor_id`; `leave` drops the held item at the body's feet.
+- `join` and `leave` (`bodies.md` §6.2, `boundaries.md` §6.2): a golden per line kind; two joins stamped before
+  their tick applies get distinct ids from the host's counter and apply in `actor_id` order (plant: stamp from the
+  world's `last_actor_id`, and the recorder refuses the tick); a join and a leave of one actor in one tick apply
+  join, then leave (rank 0, then 1); a rejoin gets a new `actor_id`, and its first intent is no `duplicate_key`;
+  join and leave lines stay out of `TickRule`'s intent-id set and are no `cause`, so a first join whose first intent
+  has `seq` 0 applies (delta1_determinism DD-S1); a refused join (no spawn, clearance, an invalid binding table) is
+  logged, consumes its id and creates no item; a restore seeds the host counter from `last_actor_id`; `leave` drops
+  the held item at the body's feet.
 - The efference-copy fields (`tile_and_client.md` §3.1): bodies-part events and pilots rows carry `cause = (actor_id,
   seq)`; the intent record carries `invocation` (`boundaries.md` §6.2). A test: a `move_to`'s `arrived` and a
   `kindle`'s pilot row name their intent.
@@ -339,26 +344,62 @@ fails.
   model reading one fails the leak scan); a session that connects after a join gets every appearance row.
 - §5.1: the item-type loader refuses more than three acts, a non-held act, more than one consumable, a unit outside
   the vocabulary; every rejection path tested, with a gate-registry row.
+- The unit vocabulary (`sim_core.md` §6, O176): `fields.UNITS` lands here, its first checker being this loader, and
+  holds every unit 5b carries (the registry's, `celsius`, `mm`, `mrad`, CIELAB hundredths, `index`, `flag`, each
+  consumable's); `fields.md` prints it; the item loader, need files and stimulus rows take units only from it (plant:
+  a unit outside it in a need file fails).
+- Item numbers (`bodies.md` §5.1, O176): `content/items/type_index.yaml`'s loader refuses a type the list lacks and a
+  duplicate name; a test holds the list to a committed golden that only ever grows at its end (plant: insert a name
+  mid-list); `held_type` and the items table's `item` column carry the same number.
 - §5.2: every `grab` and `drop` refusal in check order, each changing nothing; two `grab`s on one item in one tick
   (the second `no_item`), and a `grab` then a `drop` in one tick (applied); a point on a cell face takes the positive
   side; a dropped item rests within one cell (dx) of its authored support at each grid, and re-rests when `imagine`
   removes that support; no SEM entity the bridge builds is `acquirable`, and no bridge affordance named `pick_up` or
   `drop`, nor `use`, carries a `target` or `object` parameter (scans over built entities and affordances).
 - §5.3: `empty_handed`, `act_not_offered` and `item_spent` in order (`kindle`'s `no_igniter`); an extinguisher's
-  charge falls by its per-act amount on each applied `douse {point_mm}`.
+  charge falls by its per-act amount on each applied `douse {point_mm}`. At `phase1/agents`, which builds receipts: layer 6's
+  mapping of `no_igniter`, `over_item_max` and `no_regulation` (`sem_stimuli.md` §6.2), each case tested; T11
+  sweeps a grab at each target variant, then each held act.
 - §6.1: the vocabulary refusal reads a log v1 fixture with `vocabulary: 0` and names `vocabulary` (plant: delete the
   check); the bridge's `ignite` and `extinguish` are gone; a crouch and a step in one tick step crouched; an act in its
   actor's `leave` tick is `no_body`.
-- §7: a session gets needs rows and `charge` for its own actor and held item only (plant: send another's); a leak scan
-  fails a perceiver that reads the needs table, `charge` or appearance; the tables' bytes are a B5 meter. The carrier's
-  goldens follow `reviews/bodies/README.md` Q4.
-- §8.2: a need file's every rejection path (unknown unit, missing bounds, a band with no hysteresis margin, an unknown
-  law name, a coupling that writes an effector); a store past its bound after a law step fails loudly; a `linear`
+- §7: a session gets needs rows and `charge` for its own actor and held item only, others' `charge` as −2³¹ (plant:
+  send another's); a leak scan fails a perceiver that reads the needs table, appearance or `charge` (the held-thing
+  rows excepted); the tables' bytes are a B5 meter.
+- §7.1, the `bodies` message (`client_rendering.md` §4.1, O172 R4; delta1_client D1-C-S3, D1-C-N3,
+  delta1_wire_integrity S5, S6): a round trip and golden wire fixtures in the shared manifest, read by
+  `tests/test_wire.py` and `test_wire_fixtures.gd`; `welcome`'s layout, radii and acts by kind name; refusals in
+  both decoders for a posture, item or store index past `welcome`'s list, `actor_id` not rising, a `holder`
+  naming no row, a short or overlong message, a `regions_version` ahead of the map, and `i16` and `i32` at their
+  extremes; the check order stated once, in `grammar.py`'s docstring; the v0 wire fixtures kept as protocol-refusal
+  fixtures and a `hello` at `protocol: 0` refused, never rewritten in place; the parse cost per message a B5 meter
+  (D1-C-B1's 4.45 ms JSON header as the baseline). Step 7 sends it (its checklist).
+- The held-thing rows (`sem_stimuli.md` §2.2, O174): `held_type` and `held_charged` reflect step 1's grab, drop and
+  act of the same tick; `held_charged` is 0 exactly when `item_spent` would refuse that act (plant: a level instead
+  of the flag fails the leak scan).
+- §8.2: a need file's every rejection path (unknown unit, missing bounds, a band with no hysteresis margin);
+  registration, in code, refuses an unknown law name and a coupling that declares an effector write; a store past its bound after a law step fails loudly; a `linear`
   sink stops at an empty store; a cadence-10 law reads a square-wave effector's integral (plant: read its value at the
   law's tick); warmth's `perfusion_exchange` closes the `bodies` ledger (plant: compute perfusion in tissue too); a
   literal need, store or effector name in a consumer fails the lint.
-- §8.4: a test-only need from a fixture file reaches the needs table and `welcome`, the header, the tick digest and
-  replay, bit-identical, and runs past its depletion; removing its file changes the header digest and refuses the log.
+- §8.2, couplings (delta1_determinism DD-S4, delta1_architecture DA-S2), with the first coupling: they run after the
+  need laws; need and coupling order forward and reversed is bit-identical; each coupling's name, version and
+  cadence are in the header.
+- §8.4 and `sim_core.md` §6: a test-only need, a module passed in its test's `NeedRegistry` at construction, reaches
+  the needs table and `welcome`, the header's `registry` digest, member 8 and replay, bit-identical, and runs past
+  its depletion; constructing without it changes the `registry` digest and refuses the log; `fields.md` is generated
+  from the shipped needs only.
+- Ownership (`boundaries.md` §6.4; delta1_executor DE8): the store's writer scan is built from that table alone,
+  couplings and the save's loader included.
+- Refusal classes (delta1_determinism DD-N2, delta1_wire_integrity N3): `duplicate_id`'s new stage-2 producer joins
+  §6.3's class-string moves.
+- Scene v2 items (delta1_wire_integrity N2): the code and stage that refuse an unknown `type`
+  and an `at_m` inside a solid cell, each tested; member 9 seeded at construction, before step 2 first rests an item.
+- Digest bytes (`sim_core.md` §9; delta1_wire_integrity N1): members 7 and 9's row and trailer bytes, held by the
+  `v1/` golden.
+- Not 5b's, tracked here: a regulated body's effectors when its agent is inert or failed (delta1_bio_faithful D-BF4;
+  trigger: the first body that declares agent regulation, M20, OD-C12); the douse Known gap names NPCs too and runs
+  in its window seed no lived memory (D-BF5; trigger: `phase1/agents`' design).
 - §12: the v0 golden is refused by format version and stays committed; the `v1/` golden is recorded on CI's Linux
   image; each break is named in the commit.
 
@@ -430,6 +471,12 @@ grids, and its refusal held by a cross-grid test.
   deletion proofs (DPH-B3); the red gate's flip.
 
 ## Step 7, `phase1/protocol`
+
+- The `bodies` message (`client_rendering.md` §4.1, `bodies.md` §7.1; O172 R4, O175 R2; fold3_status Wire S5, N2): the
+  push loop sends one per `tick` delivery, right after it; one pending per session under a stall (latest wins); a
+  `path_version` never ahead of its `path_mm` (plant: drop the send; the client test sees no table).
+- Wire units (`sim_core.md` §6, O176): the registry's columns and `client_objects.md`'s take units only from
+  `fields.UNITS` (plant: a column with a unit outside it fails the registry test).
 
 Content identity's wire half, the spec ids in `welcome` and `regions`, is this step's; its tests are in "Content
 identity", below, after the content store step.
@@ -522,6 +569,10 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 
 ## Step 8, the tile (`tile_and_client.md` §6; `client_rendering.md` §4–§6)
 
+- The player's cues (`bodies.md` §1, §8.2; review C-S4): the display or slice 3, whichever is first, brings the
+  bands' wire column with its first consumer, never a column with no reader.
+- Bodies told apart by more than colour (`bodies.md` §4; review C-N4): the figure step gives each body a shape or
+  marking cue, held by the never-colour-alone measure.
 - Direct control (O171 R3), in the client step that first sends a held thing's act, here unless an earlier step
   does: `client_rendering.md` §3 is edited in place, its left-click row (`move_to` leaves M1) and its F row
   (`kindle` is a held thing's act, T4) among them, and the exit script and its playtest use the new bindings.
@@ -589,7 +640,7 @@ Content identity's save half is this step's; its tests are in "Content identity"
 - The actor and pilots tables and `body_key` (BF-N3).
 - The pilot records (`torch_pilot.md` §2): load refusals, a round trip at a mid-pilot tick, at a cut, and between a
   record's end tick and its removal, and a golden (D-N2, D2-N2).
-- **Names, not positions:** every index column (`archetype`, `held_item`, `material`) carries a name list in the
+- **Names, not positions:** every index column (`archetype`, the item table's `item`, `material`) carries a name list in the
   header, and loading remaps by name.
 - **The load rule** is world_model §8's (F5, F14); loading never replays the log; every grid carries its cell size.
 - A "heavy mode" test saves, loads and continues, and must match an uninterrupted run bit for bit (`world_v2.md` §8).
@@ -655,6 +706,9 @@ It needs step 7: the host's stage 1 for worker speech calls `engine.text.player_
 6. a tool's duration comes from the host in world time, never `tool_dispatch.py:1419`'s wall clock.
 
 **The SEM stimulus contract's agent half** (`sem_stimuli.md` v5 §3.2, §4, §6.2, §7.3):
+- The held-thing rows' delivery (`sem_stimuli.md` §2.2; O174, O175 R4): the stimulus model and `held_type` and
+  `held_charged` reach an NPC in this PR at the latest, before any self-state receipt kind does (plant: emit
+  `empty_handed` for an actor whose binding lacks the rows; a test refuses it).
 - `stimuli/wire.py` (importing only `checks`, `readonly` and numpy), and `schema.py`'s rows, site sets and binding
   validation, land here, before the codec (Y3, S-F2); `CORE_PUBLIC_SURFACE` gains both and `MEMBRANE_SURFACE`
   subtracts them (N-N1); `agents-reads-body-frames` with `allow_indirect_imports = false` and a grimp closure test over
