@@ -1,7 +1,7 @@
-"""The ``records.py`` commands: ``index``, ``renumber``, ``migrate`` and ``migrate-branch`` (records_layout §5, §6, §8).
+"""The ``records.py`` commands: ``index`` and ``renumber`` (records_layout §5, §6).
 
-Each reads the working tree and writes into it; none commits. The base is the merge base with a freshly fetched
-``origin/main`` (RL12), and ``renumber`` and ``migrate-branch`` refuse to run during an uncommitted merge.
+Each reads the working tree and writes into it; neither commits. The base is the merge base with a freshly fetched
+``origin/main`` (RL12), and ``renumber`` refuses to run during an uncommitted merge.
 """
 
 from __future__ import annotations
@@ -12,11 +12,9 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-import records_branch
 from lint_records import HAND_EDIT
 from records import load_records
 from records_git import Git
-from records_hand import HAND_FILE
 from records_index import edit_found, generate, generation, headers_of
 from records_renumber import RenumberError, merged_commit, merged_own, parse_mapping, plan
 from records_tree import ROOTS, tree_files, write
@@ -118,31 +116,16 @@ def main(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
 
 def _dispatch(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
     """Run one command on the repository the caller is in (``cwd``'s top level), never the one this script lives
-    in: a late branch runs ``origin/main``'s copy of the script. Git runs with ``env``, the command's own."""
+    in. Git runs with ``env``, the command's own."""
     parser = argparse.ArgumentParser(prog="records.py", description="the shared records' commands")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("index", help="regenerate every generated file from the records")
     p = sub.add_parser("renumber", help="move this branch's records off colliding ids")
     p.add_argument("pairs", nargs="+", metavar="OLD=NEW")
     p.add_argument("--merged", metavar="PR", help="rename the record PR's merge added (a duplicate on main)")
-    m = sub.add_parser("migrate", help="stage 1: today's four files into records")
-    m.add_argument("--hand", help=f"the hand file: titles, aliases, kinds and steps (default {HAND_FILE})")
-    b = sub.add_parser("migrate-branch", help="a late branch's edits of the old files into records")
-    b.add_argument("branch")
-    b.add_argument("--into", required=True, help="the late branch's worktree, which receives the records")
-    b.add_argument("--hand", help=f"the migration's hand file (default: this checkout's {HAND_FILE})")
     args = parser.parse_args(argv)
     root = Path(Git(cwd, env).run("rev-parse", "--show-toplevel").strip())
     git = Git(root, env)
     if args.command == "index":
         return index(root, git)
-    if args.command == "renumber":
-        return renumber(root, git, args.pairs, args.merged)
-    hand = Path(args.hand).resolve() if args.hand else root / HAND_FILE  # cwd's checkout: origin/main's copy (§8)
-    if args.command == "migrate":
-        return records_branch.migrate_tree(root, git, hand)
-    into = Git(Path(args.into).resolve(), env)
-    if Path(into.run("rev-parse", "--show-toplevel").strip()).resolve() != into.root:  # delta D4
-        print(f"records migrate-branch: --into must be a worktree's top level, not {into.root}", file=sys.stderr)
-        return 1
-    return records_branch.migrate_branch(into, args.branch, hand)
+    return renumber(root, git, args.pairs, args.merged)
