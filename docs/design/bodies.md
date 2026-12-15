@@ -32,10 +32,8 @@ after 5b's code, O137); the save (step 9).
 (`core/body/needs/registry.py`, in **need order**, by name): `sim_core.md` §2 owns what each holds, and
 `boundaries.md` §6.4 their writers. `Simulation.step` stays a short list of named steps.
 
-- **Tick placement** is `sem_stimuli.md` §4.1's: records apply (step 1); bodies move and items rest (step 2); body
-  laws run (step 3): contact, tissue, the need laws in need order, then couplings, each on ticks where
-  `tick % cadence == 0`. A need law reads body laws' fields as step 3 left them this tick, and other needs' fields
-  and its plant inputs as held at the tick's start, so need and coupling order change no result.
+- **Tick placement,** the order of body laws, need laws and couplings and what each reads, is `sem_stimuli.md`
+  §4.1's.
 - **Walk grids:** one per distinct posture height among the scene's archetypes, rebuilt when topology changes them.
   `move_to` plans on its body's current posture's grid; a posture change replans a live path once, bumping
   `path_version`, else `path_state` is blocked (tile §2.3's replanning rule).
@@ -414,8 +412,8 @@ further it does with items in its swept box.
 ## 13. Owner sections this step edits
 
 The contracts 5b changes are edited in place where they are owned (O172 R1): `boundaries.md` §6.2–§6.4;
-`sim_core.md` §2, §9, §14; `client_rendering.md` §4.1; `tile_and_client.md` §1.3, §2.2, §2.3, §3.1–§3.3, §4;
-`sem_stimuli.md` §3.1, §4.1, §4.5, §6.2, §7.1, §7.3, §11.1.
+`sim_core.md` §2, §4, §6, §9, §14; `client_rendering.md` §4.1; `tile_and_client.md` §1.3, §2.2, §2.3, §3.1–§3.3, §4;
+`sem_stimuli.md` §2.1, §2.2, §3.1, §4.1, §4.5, §6.2, §7.1, §7.3, §11.1.
 `refusals.py`'s class strings (§6.3) move in 5b's code.
 
 ## 14. Questions for the owner

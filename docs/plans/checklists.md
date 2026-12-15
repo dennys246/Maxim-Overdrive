@@ -366,8 +366,7 @@ fails.
   naming no row, a short or overlong message, a `regions_version` ahead of the map, and `i16` and `i32` at their
   extremes; the check order stated once, in `grammar.py`'s docstring; the v0 wire fixtures kept as protocol-refusal
   fixtures and a `hello` at `protocol: 0` refused, never rewritten in place; the parse cost per message a B5 meter
-  (D1-C-B1's 4.45 ms JSON header as the baseline). Step 7: one pending `bodies` per session under a stall (latest
-  wins), sent after its `tick`, and a `path_version` never ahead of its `path_mm`.
+  (D1-C-B1's 4.45 ms JSON header as the baseline). Step 7 sends it (its checklist).
 - The held-thing rows (`sem_stimuli.md` §2.2, O174): `held_type` and `held_charged` reflect step 1's grab, drop and
   act of the same tick; `held_charged` is 0 exactly when `item_spent` would refuse that act (plant: a level instead
   of the flag fails the leak scan).
@@ -466,6 +465,10 @@ grids, and its refusal held by a cross-grid test.
 
 ## Step 7, `phase1/protocol`
 
+- The `bodies` message (`client_rendering.md` §4.1, `bodies.md` §7.1; O172 R4, O175 R2; fold3_status Wire S5, N2): the
+  push loop sends one per `tick` delivery, right after it; one pending per session under a stall (latest wins); a
+  `path_version` never ahead of its `path_mm` (plant: drop the send; the client test sees no table).
+
 Content identity's wire half, the spec ids in `welcome` and `regions`, is this step's; its tests are in "Content
 identity", below, after the content store step.
 
@@ -557,6 +560,10 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 
 ## Step 8, the tile (`tile_and_client.md` §6; `client_rendering.md` §4–§6)
 
+- The player's cues (`bodies.md` §1, §8.2; review C-S4): the display or slice 3, whichever is first, brings the
+  bands' wire column with its first consumer, never a column with no reader.
+- Bodies told apart by more than colour (`bodies.md` §4; review C-N4): the figure step gives each body a shape or
+  marking cue, held by the never-colour-alone measure.
 - Direct control (O171 R3), in the client step that first sends a held thing's act, here unless an earlier step
   does: `client_rendering.md` §3 is edited in place, its left-click row (`move_to` leaves M1) and its F row
   (`kindle` is a held thing's act, T4) among them, and the exit script and its playtest use the new bindings.
