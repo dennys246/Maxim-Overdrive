@@ -15,8 +15,7 @@ Four families (§2, RL3), each in its own directory (§3):
 
 Each directory also holds ``_header.md``, the hand-written head of its generated file (§6), which is not a record.
 
-Run: ``python scripts/records.py index`` (regenerate every generated file), ``renumber <old>=<new> ...`` (§5),
-``migrate`` and ``migrate-branch <branch>`` (§8).
+Run: ``python scripts/records.py index`` (regenerate every generated file) and ``renumber <old>=<new> ...`` (§5).
 """
 
 from __future__ import annotations
@@ -24,7 +23,6 @@ from __future__ import annotations
 import os
 import re
 import sys
-import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,7 +30,6 @@ from pathlib import Path
 import yaml
 from records_fields import (
     NUMBERED_ID,
-    SLUG_CHARS,
     UNKNOWN,
     Day,
     Line,
@@ -44,7 +41,6 @@ from records_fields import (
 )
 
 from simcore.adapters.loaders import read_yaml_text
-from simcore.core.checks import shown
 from simcore.core.converters import Choice
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, ListOf, Nested, Schema
@@ -275,21 +271,6 @@ def record_text(record: Record) -> str:
     return f"{FENCE}\n{dumped}{FENCE}\n{record.body}"
 
 
-def slugify(title: str) -> str:
-    """A slug from a title: lowercase ASCII words joined by hyphens, cut at a word to at most ``SLUG_CHARS``."""
-    ascii_text = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower()
-    words = re.findall(r"[a-z0-9]+", ascii_text)
-    out = ""
-    for word in words:
-        joined = f"{out}-{word}" if out else word
-        if len(joined) > SLUG_CHARS:
-            break
-        out = joined
-    if not out:
-        raise Refused(f"no slug can be made from {shown(title)}: give one by hand", code=RefusalCode.BAD_NAME)
-    return out
-
-
 def id_key(ident: object) -> tuple[int, str, int, str]:
     """Id order (§5): by prefix, then number, then letter suffix; slug ids after the numbered ones, by slug."""
     if isinstance(ident, int) or str(ident).isdigit():  # a lesson's number, as an int or as Record.id's text
@@ -316,8 +297,8 @@ _DONE = re.compile(r"^\*\*(done in part|done)\*\*(.*)$", re.S)
 
 
 def stated_status(check: str, lands_with: str | None) -> tuple[str, str | None]:
-    """A backlog row's status as its prose states it, and where it was done: the converter's one reading of that
-    prose (§4) when it parses today's backlog table.
+    """A backlog row's status as its prose states it, and where it was done: the one reading of that prose, which
+    ``lint_records.stated_in_prose`` refuses wherever it states a status (§4).
 
     A cell (Lands with, then the check) opening with a bold **done in part** is done in part; with a bold **done**
     that is limited to a scope ("**done** for enumerations"), done in part too; with a bare bold **done**, done. Where

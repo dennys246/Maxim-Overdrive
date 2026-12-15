@@ -233,9 +233,10 @@ zero.
   - **Target derivation:** `torch_pilot.md` §3's.
   - **The torch's pilot** is a flame object from 6.2 (Phase 2). Phase 1's is `torch_pilot.md`'s prescribed flux,
     which replaces the sphere deposit and the 0.2 m minimum radius.
-  - The vocabulary is v1 amended before step 5 ships it.
-- **No NPC fire acts in Phase 1**, since there are no NPCs. `light`, `apply`, `carry`, `drop` and `place` come with
-  item entities and NPC bodies (Phase 4), as the same `kindle` intent from a body, sharing its validators and log.
+  - The vocabulary is `tile_and_client.md` §3.2's v1.
+- **No NPC fire acts in Phase 1**, which has no NPCs. `grab` and `drop` are body acts from 5b (O171); `light`,
+  `apply` and `place` come with item entities and NPC bodies (Phase 4), as `kindle` from a body, sharing its
+  validators and log.
 - **The bridge gets two builders.**
   - The **NPC builder** exposes no `ignite`, `extinguish`, `strike(energy_j)` or `RegionInstrument`. A golden test
     pins its tool surface, and `strike` becomes a body act with a held thing.

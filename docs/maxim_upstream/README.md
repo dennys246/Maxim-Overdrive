@@ -40,6 +40,7 @@ as a hint (Maxim's rule: line numbers drift, symbols hold). Re-check against a f
 | [joint_plan_DRAFT.md](joint_plan_DRAFT.md) | one dated plan across both repositories | links JP1–JP18: every draft above, line 6's asks and answers, and the probe's results | not filed; one review round and its delta, folded |
 | [decisions_entry_game_evidence_DRAFT.md](decisions_entry_game_evidence_DRAFT.md) | a `DECISIONS.md` entry for Maxim's owner, and Overdrive's matching records | JP1 | not filed; the ruling is the owner's (2026-11-26) |
 | [affordance_lifecycle_DRAFT.md](affordance_lifecycle_DRAFT.md) | an issue of questions to the plans owning each part, and a bug issue naming Maxim's D86 | OD-C19, OD-I14 | filed: Maxim #1970 and #1969 (2026-12-12) |
+| [vital_drift_world_owned_DRAFT.md](vital_drift_world_owned_DRAFT.md) | one issue: the body tick skips world-owned sensors, and two questions to `autonomic_layer.md` §3.3 | OD-C20 | filed 2026-12-14: a comment on #1361, and #1977 |
 
 `sem_breaking_change_plan_DRAFT.md` keeps its file name because other Overdrive documents link to it. Its content is
 now an additive SEM refinement plan: under Maxim's own CC3 text, only one change needs a breaking path, and that one
