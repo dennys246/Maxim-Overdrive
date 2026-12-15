@@ -11,8 +11,7 @@
 - once the base holds records (the migration has landed), an ``unknown`` or an ``amended_by_external`` in a record
   the base doesn't hold;
 - a lesson cited in a line added under ``docs/maxim_upstream/`` that the base doesn't hold (§5);
-- a generated file that differs from its regeneration, naming what to edit, or ``migrate-branch`` when it holds an
-  entry no record holds (§6, §8);
+- a generated file that differs from its regeneration, naming what to edit: its record, or its ``_header.md`` (§6);
 - a relation naming an unknown decision, path, section or external ruling, and a cycle among relations;
 - a record over its family's word budget (§6, RL4).
 
@@ -156,11 +155,7 @@ def upstream_citations(files: Mapping[str, str], base: Base) -> list[str]:
     return problems
 
 
-HAND_EDIT = (
-    "a hand edit. Move it into its record or _header.md; a late branch's edit of the old files is moved by "
-    "`scripts/records.py migrate-branch <branch> --into <its worktree>`, run from a checkout of origin/main "
-    "(records_layout §8). Then run `scripts/records.py index`"
-)
+HAND_EDIT = "a hand edit. Move it into its record or _header.md, then run `scripts/records.py index`"
 
 
 def generated(files: Mapping[str, str], records: list[Record]) -> list[str]:
