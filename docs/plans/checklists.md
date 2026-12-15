@@ -344,6 +344,13 @@ fails.
   model reading one fails the leak scan); a session that connects after a join gets every appearance row.
 - §5.1: the item-type loader refuses more than three acts, a non-held act, more than one consumable, a unit outside
   the vocabulary; every rejection path tested, with a gate-registry row.
+- The unit vocabulary (`sim_core.md` §6, O176): `fields.UNITS` lands here, its first checker being this loader, and
+  holds every unit 5b carries (the registry's, `celsius`, `mm`, `mrad`, CIELAB hundredths, `index`, `flag`, each
+  consumable's); `fields.md` prints it; the item loader, need files and stimulus rows take units only from it (plant:
+  a unit outside it in a need file fails).
+- Item numbers (`bodies.md` §5.1, O176): `content/items/type_index.yaml`'s loader refuses a type the list lacks and a
+  duplicate name; a test holds the list to a committed golden that only ever grows at its end (plant: insert a name
+  mid-list); `held_type` and the items table's `item` column carry the same number.
 - §5.2: every `grab` and `drop` refusal in check order, each changing nothing; two `grab`s on one item in one tick
   (the second `no_item`), and a `grab` then a `drop` in one tick (applied); a point on a cell face takes the positive
   side; a dropped item rests within one cell (dx) of its authored support at each grid, and re-rests when `imagine`
@@ -468,6 +475,8 @@ grids, and its refusal held by a cross-grid test.
 - The `bodies` message (`client_rendering.md` §4.1, `bodies.md` §7.1; O172 R4, O175 R2; fold3_status Wire S5, N2): the
   push loop sends one per `tick` delivery, right after it; one pending per session under a stall (latest wins); a
   `path_version` never ahead of its `path_mm` (plant: drop the send; the client test sees no table).
+- Wire units (`sim_core.md` §6, O176): the registry's columns and `client_objects.md`'s take units only from
+  `fields.UNITS` (plant: a column with a unit outside it fails the registry test).
 
 Content identity's wire half, the spec ids in `welcome` and `regions`, is this step's; its tests are in "Content
 identity", below, after the content store step.

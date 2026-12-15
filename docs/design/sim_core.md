@@ -154,12 +154,13 @@ Simulation.frames -> FrameView                                   # the latest pu
 
 ## 6. The field registry
 
-- **Code-primary** (`sem_stimuli.md` D2; owner, 2026-11-21), superseding `world_v2.md` §2.5's `fields.yaml`: the
-  engine's `FieldSpec` tuple in `simcore/core/fields.py`, then each registered need's and coupling's, in need then
-  coupling order (`bodies.md` §8.2). `Simulation` (layer 6, which `body-protected` admits) assembles it once at
-  construction from the `NeedRegistry` it is passed, a required keyword: the shipped one, or a test's, never a
-  module-level global. That assembled tuple is the registry. Per field:
-  - name, dtype and units;
+- **Code-primary** (`sem_stimuli.md` D2; owner, 2026-11-21): the engine's `FieldSpec` tuple in
+  `simcore/core/fields.py`, then each registered need's and coupling's, in need then coupling order (`bodies.md`
+  §8.2). `Simulation` (layer 6, which `body-protected` admits) assembles it once at construction from the
+  `NeedRegistry` it is passed, a required keyword: the shipped one, or a test's, never a module-level global.
+  That assembled tuple is the registry. Per field:
+  - name, dtype and units, from the one closed unit vocabulary (O176): `fields.UNITS`, printed in `fields.md`,
+    holds every unit any module carries, physical or delivered, and each conversion is stated once, at its seam;
   - container (cells, zone, pool, body, or a keyed table: fire's object, segment and coupling tables, `fire_model.md`
     §10, join here in 6.0a), grid and phase;
   - saved or derived, the default for older saves, and `required`;
@@ -276,14 +277,13 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 
 ## 12. Bit-identity: which digests 5a breaks, and how that is recorded
 
-- **5a's breaks and holds** were listed here until 5b's design fold 3; git history keeps the list.
 - **How it's recorded:** a step's PR names each break in its commit; 6c commits the first replay golden
   (`tests/fixtures/replay/v0/`, §14; O114). Goldens change only on a recorded
   change (`boundaries.md` §6.3).
 
 ## 13. Writers under `Simulation`
 
-`boundaries.md` §6.4 owns the classification of code writers (5a moved them under `Simulation.step`).
+`boundaries.md` §6.4 owns the classification of code writers.
 - **The SEM bridge, until `phase1/agents`** (owner, 2026-11-21), keeps its `TEMPORARY(phase1/agents)` synchronous path.
   It is handed a submit-and-step port, an object its test or host owns, never the `Simulation`. Each `execute` that
   reaches stage 2 submits one record and the port runs one tick for it, so a caller sees the effect at once; every

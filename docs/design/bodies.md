@@ -114,8 +114,11 @@ A player's gaze is sent on change and coalesced (tile §3.4), never at frame rat
 - **An item type** is data (`content/items/<name>.yaml`, a strict loader, tile §3.2's torch among them): its
   `radius_m` (converted once at load to integer mm, rounded half to even), its mass, its **acts** (one to three held
   acts of §6.1, each with its item maximum, refused `over_item_max` past it, tile §3.2) and at most one
-  **consumable**: a name, a unit from the closed unit vocabulary, a capacity and the amount each act spends. That the
-  order binds to M1, M2 and shift+M1 is the author's reading of O171 R3, step 8's to settle.
+  **consumable**: a name, a unit from the closed unit vocabulary (`sim_core.md` §6), a capacity and the amount each act
+  spends. That the act order binds to M1, M2 and shift+M1 is the author's reading of O171 R3, step 8's to settle.
+  **Its number** is permanent (O176): `content/items/type_index.yaml` is an append-only list of type names, a type's
+  number its 1-based line; a retired type keeps its line, so no number is reused, and the loader refuses a type the
+  list lacks. `held_type` and the items table's `item` column carry it.
 - **An item instance** is a row of the item table: `item_id`, its type, `holder` (an `actor_id`, 0 when resting),
   `pos_mm` (its rest point; while held, its holder's `pos_mm`) and `charge` (its consumable's remainder, integer, in
   the type's unit; 0 with none). Instances come from the scene's items (scene v2, tile §1.3) and from an applied `join`
@@ -233,7 +236,7 @@ reach, so they take no ceiling.
 The bodies part (tile §4) holds the actor and pilots tables (tile §2.2, their owner), appearance rows (§4:
 `actor_id`, skin and clothing colour as 3 × i16 each, 16 B) and two tables this design owns, column-major, integer
 keys, no strings:
-- **items:** `item_id` (u32), `item` (u8, 1-based into `welcome`'s item list), `pos_mm` (3 × i32), `holder` (u32),
+- **items:** `item_id` (u32), `item` (u8, the type's number, §5.1; `welcome`'s item list keyed by it), `pos_mm` (3 × i32), `holder` (u32),
   `charge` (i32): 25 B a row;
 - **needs:** `actor_id` (u32), `store` (u16, 1-based into `welcome`'s store list), `value` (i32, at the store's wire
   scale): 10 B a row.
@@ -276,7 +279,7 @@ saturates, and viability (hypothermia, death) is a later law's outcome, never a 
 A shipped need is a registered code module in `core/body/needs/` (D2 stands, O172 R2): it declares its fields (stores,
 effectors, plant inputs) and its law, and its data file, `data/needs/<name>.yaml`, with its own format version, holds
 their parameters. Together they give:
-- **stores**, one or more: a name, a unit from the closed unit vocabulary, a site set (`body` for a whole-body store,
+- **stores**, one or more: a name, a unit from the closed unit vocabulary (`sim_core.md` §6), a site set (`body` for a whole-body store,
   or a declared one), physical bounds, an initial value per archetype that a body instance may override (its
   cradle's past), and a wire scale as an integer rational, or none (never sent). A law owns what happens at a bound
   (a sink stops at an empty store); a value outside the bounds after a law step is an engine error and fails loudly;

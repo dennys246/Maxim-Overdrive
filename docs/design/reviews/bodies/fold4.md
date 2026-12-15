@@ -32,3 +32,10 @@ target-independent receipts, §4.4's OD-EA7 stop).
 - **BF-B1's lesson 62 part:** lesson 62 still lists "cold raising hunger" as a coupling.
 - **BF-S1:** deferred on OD-C20's merge; its branch, `phase3/vital-drift-upstream`, awaits its gate and a PR.
 - NITs the reader left: none beyond the above.
+
+## Ruled after this fold (O176, the author's claims)
+
+The owner ruled the first three items above: N3 and D1-C-N2 fold as `sim_core.md` §6's one unit vocabulary
+(`client_objects.md`, sem §2.1 and bd §5.1, §8.2 link to it); N8 as permanent item numbers (bd §5.1, §7.1, sem §2.2);
+BF-B1's lesson part as lesson 62's amendment on `phase3/vital-drift-upstream`. Checklist lines: Step 5b (the vocabulary
+and the number list), Step 7 (wire units). BF-S1 still waits on OD-C20's merge.
