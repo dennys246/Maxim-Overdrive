@@ -70,8 +70,8 @@ short list of named steps (§3).
 ## 4. `Simulation`'s public interface
 
 ```
-Simulation.from_scene(scene, materials, *, dx_m, config: SimConfig, limits, laws=DEFAULT_LAWS) -> Simulation
-Simulation(world, *, config: SimConfig, laws=DEFAULT_LAWS)        # a built world, adopted (§2)
+Simulation.from_scene(scene, materials, *, dx_m, config: SimConfig, limits, needs, laws=DEFAULT_LAWS) -> Simulation
+Simulation(world, *, config: SimConfig, needs, laws=DEFAULT_LAWS)  # a built world, adopted (§2); needs from 5b (§6)
 Simulation.step(records: Sequence[LogRecord]) -> TickReport    # exactly one tick
 Simulation.tick -> int
 Simulation.frames -> FrameView                                   # the latest published frame
@@ -154,8 +154,11 @@ Simulation.frames -> FrameView                                   # the latest pu
 
 ## 6. The field registry
 
-- **Code-primary** (`sem_stimuli.md` D2; owner, 2026-11-21): one tuple of `FieldSpec` values in
-  `simcore/core/fields.py`, superseding `world_v2.md` §2.5's `fields.yaml`. Per field:
+- **Code-primary** (`sem_stimuli.md` D2; owner, 2026-11-21), superseding `world_v2.md` §2.5's `fields.yaml`: the
+  engine's `FieldSpec` tuple in `simcore/core/fields.py`, then each registered need's and coupling's, in need then
+  coupling order (`bodies.md` §8.2). `Simulation` (layer 6, which `body-protected` admits) assembles it once at
+  construction from the `NeedRegistry` it is passed, a required keyword: the shipped one, or a test's, never a
+  module-level global. That assembled tuple is the registry. Per field:
   - name, dtype and units;
   - container (cells, zone, pool, body, or a keyed table: fire's object, segment and coupling tables, `fire_model.md`
     §10, join here in 6.0a), grid and phase;
@@ -167,9 +170,11 @@ Simulation.frames -> FrameView                                   # the latest pu
     input appender (§5.1). This column is the writers' one owner.
 - **Inputs are declared beside fields:** `sources`, `source_exposure` (§3), the tick's `loads` and pilots,
   each with its appender (the applier; `Simulation` for `source_exposure`) and one resolver (heat, damage, solid).
-- **Every reader takes it from there:** storage, the snapshot, the per-tick digest, the save and sem_stimuli §5's
-  producer closure, computed over every law in the tuple whatever its cadence.
-- **A generated artifact,** `docs/generated/fields.md`, is committed and compared byte for byte by a test.
+- **Every reader takes the assembled tuple:** storage, the snapshot, the per-tick digest (§9 member 8), the header's
+  `registry` digest, the save and sem_stimuli §5's producer closure, over every law whatever its cadence. So a test
+  need changes both digests.
+- **A generated artifact,** `docs/generated/fields.md`, from the tuple assembled with the shipped needs, is committed
+  and compared byte for byte by a test.
 
 ## 7. Region ids, topology and caches
 
@@ -215,17 +220,19 @@ Simulation.frames -> FrameView                                   # the latest pu
   its numpy `dtype.str`, its ndim, its shape and its 32-byte member digest. Integers are u64 little-endian; a string
   is its u64 length and its UTF-8 bytes.
 - **A member's bytes:** an array's C-order little-endian bytes. A record member (`dtype.str` `"rec"`, shape its row
-  count) writes each row in order, strings and integers as above and reals as f64 little-endian.
+  count) writes each row in order, each row's columns in its table's declared order (a vector column component by
+  component), strings and integers as above, reals as f64 little-endian, a list as its u64 length then its items;
+  a trailing counter follows the last row as a u64.
 - **Members, in order:**
   1. each digested cell field, named for it, in registry order;
   2. `sources`, by key: key, point, radius, power and the tick it took effect;
   3. `source_exposure`, closed segments by key, then tick: key, point, radius, power and ticks stood;
   4. `regions`, by name: name, id, solid (0 or 1) and the c14n-1 digest text of
      `{"bounds_m": [min, max], "centroid_m": c}` in metres;
-  5. `records`, the tick's in key order: index, refusal number (`refusals.py`'s enum order from 1; 0 none), effect
+  5. `records`, the tick's in key order, `join` and `leave` lines among them: index, refusal number (`refusals.py`'s enum order from 1; 0 none), effect
      count, and each effect's destroyed cells, volume and absorbed energy;
-  6. `pilots` (`torch_pilot.md` §2), no rows yet;
-  7. the actor table with motion state, then `last_actor_id`, rows by `actor_id`;
+  6. `pilots` (`torch_pilot.md` §2), live from 5b's `kindle`;
+  7. the actor table (`tile_and_client.md` §2.2's columns) then its motion state (waypoints a list), by `actor_id`, then `last_actor_id`;
   8. each digested `body_points` field, in registry order, points in site-set order;
   9. the item table by `item_id`, then `next_item_id`.
 - **Not members:** `WorkCounters` (bar 6 checks them apart), loads (they never outlive their record) and
@@ -233,7 +240,7 @@ Simulation.frames -> FrameView                                   # the latest pu
 - **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest.
   A member is rehashed only when its key moves (a field's `field_version`, the regions' included; a source member's
   rows; records every tick; 7–9 a version their window bumps on close), so a replay hashes the live run's bytes.
-- **A checkpoint** holds members 1–4's and 7–9's state and digests, the tick and the last published frame, in memory, taken
+- **A checkpoint** holds members 1–4's and 6–9's state and digests, the tick and the last published frame, in memory, taken
   only where the live digest reflects it; step 9's save serializes it (O113).
 - **Cost on the T3 tile** (step 6a): the five cell fields hash in 1.6 ms at 0.1 m (12.7 ms at 0.05 m); a tick rehashes
   only what it wrote, adding 30–40% to a physics or strike tick; combining takes 6–10 µs.
@@ -269,27 +276,14 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 
 ## 12. Bit-identity: which digests 5a breaks, and how that is recorded
 
-- **They break:**
-  - dropping the substep floor;
-  - the retired 6 s turn (T3);
-  - sources integrated per tick (§3);
-  - publication cadence, frame stamps and tick 0 as construction (§3, §4);
-  - sorted-key power accumulation, only where three or more sources overlap one cell;
-  - splitting damage out of heat's callback, if a test shows it alters the arithmetic.
-- **They hold:** a single strike's crater arithmetic, the conductance and overlap caches, and the bounding-box
-  overlap (§7), each proven against its reference path.
-- **How it's recorded:** 5a's PR names each break in its commit; 6c commits the first replay golden
+- **5a's breaks and holds** were listed here until 5b's design fold 3; git history keeps the list.
+- **How it's recorded:** a step's PR names each break in its commit; 6c commits the first replay golden
   (`tests/fixtures/replay/v0/`, §14; O114). Goldens change only on a recorded
   change (`boundaries.md` §6.3).
 
 ## 13. Writers under `Simulation`
 
-`boundaries.md` §6.4 owns the classification of code writers; 5a's PR amends its rows to §6's writer roles. 5a moves:
-- **`World.advance`** to the physics phase of `Simulation.step`. Its marker goes.
-- **The applier's window** to the apply phase. Its marker goes. `Strike` appends a `Load`; `imagine`
-  (`imagination.place` as the intent's stage 2) and the admin material edit produce topology requests. That removes
-  imagination's marker.
-- **Construction** to `Simulation.from_scene`, through `Topology`.
+`boundaries.md` §6.4 owns the classification of code writers (5a moved them under `Simulation.step`).
 - **The SEM bridge, until `phase1/agents`** (owner, 2026-11-21), keeps its `TEMPORARY(phase1/agents)` synchronous path.
   It is handed a submit-and-step port, an object its test or host owns, never the `Simulation`. Each `execute` that
   reaches stage 2 submits one record and the port runs one tick for it, so a caller sees the effect at once; every
@@ -301,7 +295,7 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 
 ## 14. Formats on this line
 
-- **The intent log** is a declared `Format` (`intent log` v0, held by others: bug reports
+- **The intent log** is a declared `Format` (`intent log` v1 since 5b, which adds `join` and `leave` lines; held by others: bug reports
   carry logs; not content, O123): UTF-8, one c14n-1 document per newline-ended line of at most 1 MiB, the log at
   most 64 MiB, both also enforced by the writer; the header, then per tick its records in key order and one line
   `{kind: tick_digest, tick, status, digest, raised}`: `published` with §9's digest (64 lowercase hex),
@@ -309,8 +303,8 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
   line), naming the exception's class as a wire name. A log may end mid-tick; replay doesn't step that tail. Its
   reader refuses unknown versions and digest schemes; gate row, goldens per line kind. Record, header and key:
   `boundaries.md` §6.2, §6.3.
-- **5a's logs carry action vocabulary v0** (`ignite`, `strike`, `douse`). 5b's carry v1 (`tile_and_client.md`
-  §3.2) and record v1 (`boundaries.md` §6.2) in `intent log` v1, which adds `join` and `leave` lines.
+- **Vocabulary:** v0 logs (5a's) are refused by format version; v1's carry vocabulary v1 (`tile_and_client.md` §3.2)
+  and record v1 (`boundaries.md` §6.2).
 - **The header** is `boundaries.md` §6.3's, with `SimConfig`, the law tuple (versions, cadences), the digest scheme
   and `sem_stimuli.md` §5's slots.
 - **6.0a's tables** declare their `Format`s beside their types, per #32's pattern, and join the registry (§6).

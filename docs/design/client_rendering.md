@@ -1,6 +1,6 @@
 # The tile: client and rendering (design, step 0d, v3, 2026-11-18)
 
-**Status:** v3, frozen (owner T13, 2026-11-18). Split from `tile_and_client.md` v1 (O31; reviews in
+**Status:** v3, frozen (owner T13, 2026-11-18). Split from `tile_and_client.md` v1 (O31,
 `reviews/tile_v1/`). This document is the wire as the client reads it and the Godot side; the world side is
 `tile_and_client.md`, cited as "world §n".
 
@@ -76,10 +76,10 @@ This document's decisions (10 rulings) are kept as records, with their dates, ow
 <!-- contract: server.messages: welcome regions tick bodies intent_result time_decision error -->
 | Message | Carries |
 |---|---|
-| `welcome` | `session`, `role`, its own `actor` id (the body the camera follows), the world config, `shape`, the channel catalogue, the region map with each region's spec id, the zone list, material table v1 (ids to names and colours), the recipe name↔id map, the object-kind vocabulary, 1-based archetype (part names, postures, cylinder heights), item (acts, item maxima, consumable unit and capacity) and store (unit, wire scale) lists, `regions_version`, the time state, `bindings_digest`, the engine `build` |
+| `welcome` | `session`, `role`, its own `actor` id (the body the camera follows), the world config, `shape`, the channel catalogue, the region map with each region's spec id, the zone list, material table v1 (ids to names and colours), the recipe name↔id map, the object-kind vocabulary, 1-based archetype (part names, radius, postures, cylinder heights), item (radius, acts by kind name, item maxima, consumable unit and capacity) and store (unit, wire scale) lists, the `bodies` layout (tables in order, columns' names and dtypes), `regions_version`, the time state, `bindings_digest`, the engine `build` |
 | `regions` | new region-map entries and the new `regions_version`, sent before the first frame that uses them (DC-B1) |
 | `tick` | JSON with integer columns only (DC-S9): `tick`, scales, paused; events since the last delivery; `path_mm` for each actor whose `path_version` changed |
-| `bodies` (binary) | per tick, the cell frame's layout with `kind: bodies` and no grids: the tables of `bodies.md` §7.1, a column per vector component (`pos_{x,y,z}_mm`, as `client_objects.md` §3.2's rods); built per session (`bodies.md` §7.2) |
+| `bodies` (binary) | after each `tick` message, the state at its tick (latest wins); `[u32 0]` (no cell frame's header is empty), u8 `protocol`, u32 `tick`, u32 `regions_version`, u32 row counts per table, then the columns in `welcome`'s layout: `bodies.md` §7.1's five tables, a column per vector component, named component before unit (`pos_x_mm`); built per session (`bodies.md` §7.2) |
 | cell frame (binary) | `[u32 header length][JSON header][arrays]`, little-endian; the ASCII header holds `protocol`, `kind`, `tick`, `shape: [nz, ny, nx]`, `regions_version`, `catalogue` (`welcome`'s hash), `compression` (`none` in v0), `grids` (`name`, `required`, `shape`, `cell_size_um`, `origin_um`: cell (0, 0, 0)'s corner, world x, y, z), `tables` (`name`, `required`, `rows`) and `arrays` (`channel`, `of`, `offset`, `size`, `uncompressed_size`), names printable ASCII (O63) |
 | `intent_result`, `time_decision`, `error` | world §3.3, §3.4 |
 
@@ -90,7 +90,7 @@ This document's decisions (10 rulings) are kept as records, with their dates, ow
   compression, a missing required channel, and an unknown required channel, table or grid; they ignore unknown
   optional ones. An optional channel or table bumps the registry version, not the protocol; a required table or a new
   object kind bumps the protocol; a new encoding, dtype, `kind` or
-  compression bumps the protocol. `kind: delta` is reserved, not built. Protocol 1 (5b, O172 R4) adds `i16`, `i32` and `kind: bodies`, its Godot
+  compression bumps the protocol. `kind: delta` is reserved, not built. Protocol 1 (5b, O172 R4) adds `i16`, `i32` and the `bodies` message, its Godot
   decoder and wire goldens in 5b's branch.
 - **Axis order is Godot's** (W-F4): z, y, x, x fastest, one `Image` per z-slice; only `IsoCamera.to_godot` and
   `axes.gdshaderinc` map z-up to y-up.
@@ -361,7 +361,7 @@ Results: `research/godot_probes.md`; an upgrade reruns `tools/godot_probes/`. Th
 
 ## 10. Open questions for the owner
 
-None: step 8's seven were decided 2026-11-21 (`reviews/step8_shader/fold.md`).
+None.
 
 ## 11. What this does not settle
 
@@ -374,6 +374,5 @@ None: step 8's seven were decided 2026-11-21 (`reviews/step8_shader/fold.md`).
 
 | Requirement | Step |
 |---|---|
-| `client/` skeleton; `project.godot` (renderer, warnings, its test); `godot_check.py` and its fixtures; the CI golden job, its image and one renderer golden; §9's probes | 2 |
 | The decoders and their fixtures, `tick` encoding, events and resync, `net_client.gd`, buffers and caps, the fuel tables (`docs/plans/checklists.md`, step 7) | 7 |
 | The shader and its includes, bricks, depth golden, crack and glow, picking, cut-away and its 95% test, input mapping, HUD, tiers, the scenario goldens, staleness digests, `update_goldens.sh`, budgets; the fuel-object pass (`client_objects.md`) | 8 |

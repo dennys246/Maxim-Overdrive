@@ -15,16 +15,8 @@ gate states `raises=`; every gate's plant is in the checklist.
 
 - **The line.** The world computes the physical stimulus *at the receptor's site*, tissue physics included. Maxim
   transduces it: thresholds, gain, adaptation, latency, pooling.
-- **Frozen, the contract:** rows, units, site sets, cadence; `BodyFrame`, `BoundFrame`, `Binding`; the effector
-  commands; the tick placement; failure and lifecycle; lanes and keys; versions; receipt kinds; gates; module seams
-  and import contracts.
 - **Replaceable, the laws:** every model, versioned, in `core/body/` and `core/stimuli/`; a swap touches only agents
   binding a row it produces, and only that row's lanes (§5).
-- **How it arrives:** after bodies move, the core builds, reduces and digests each NPC's frames every tick; a
-  `BoundFrame` message is assembled at delivery. The contract is D5 (c), every body each tick; until a body has a pain
-  path, delivery and the Maxim body step run at the cognition rate (D14, §4.6).
-- **v1's rows** are `tissue_temperature` and `core_temperature`. Burns reach Maxim through its damage path (§3.3).
-- **Thermoregulation:** the world is the plant, the NPC the controller (§3.1).
 - **Limits:** Phase 4's first body has no felt heat the substrate acts on, and the LLM sees each sensor's name, unit
   and value, so no learning claim rests on an LLM-primary NPC (§6.4).
 
@@ -51,14 +43,17 @@ incident flux (D6), coverage, clothing and partial contact are internal to the t
 | `tag` | no | ANALOG, EARN or OPEN; closing one bumps `derivation_version` |
 | `reads`, `derivation_version` | no | the perceivable fields its model opens (§7.4); the model's version |
 
-A row's lane key adds its **producers**, derived, never hand-kept (§5). The world declares no saturation range: the
+The world declares no saturation range: the
 body YAML does, and `world_set_axis` clamps (`audio_localization.py:748-761`) yet returns `True` (§4.4).
 
 ### 2.2 The rows and cadence
 
 **v1, frozen now:** `tissue_temperature`, `celsius`, at each declared depth of each `skin` point, cadence `tick`; its
 `valid` range and rounding freeze with the tissue law's PR; `core_temperature`, `celsius`, at the core node, cadence
-`tick` (§3.1). **Later rows** freeze
+`tick` (§3.1). **The held thing (5b, O174),** site set `body`, cadence `tick`, as
+step 1 left it, so it precedes any receipt it explains: `held_type`, the type (1-based over item types by name, 0 empty); `held_charged`, per offered act in order (`bodies.md` §5.1), 1 if the charge pays it. **Leak
+rule:** charge is only that flag, never a level, as a hand feels a trigger give, not grams left; it is what
+`item_spent` decides. ANALOG (grip, weight) until a hand-contact row. **Later rows** freeze
 with their field's design: contact and vibration, joints and vestibular (ANALOG); radiance after line of sight from
 **surface** temperatures only (`luminance` the EARN stopgap); `sound_event` per ear; gas per breath.
 
@@ -141,7 +136,8 @@ A flat body YAML in Maxim's format: root skin sensors (`skin_hand_left_temp`), `
 ### 4.1 The tick (D10, amended by insertion)
 
 1. apply records; 2. move bodies; **3. contact and tissue substeps** over (T−1, T] against held fields, then
-need laws (`bodies.md` §2); **4. build,
+need laws, then couplings (each in name order; a need law reads plant inputs as held at the tick's start,
+`bodies.md` §2); **4. build,
 reduce and digest every body's frames**; 5. agents step on tick T's `BoundFrame`; 6. physics, on physics ticks;
 **7. merge** step outputs; 8. outputs.
 
@@ -230,10 +226,9 @@ class BoundFrame:
 
 ### 4.5 Agent outputs and the lifecycle
 
-**Posture, gaze and the thermoregulatory effectors are intent kinds**, applied next tick through the stage-1
-parser like `Strike`, with ceilings per `bodies.md` §6.4 and a gate-registry row each. The worker sends intents as
-wire data and stage 1 parses them host-side, so the worker imports nothing from `intents`. Breathing is every body's
-default rhythm (`bodies.md` §8.3).
+**Posture, gaze and the thermoregulatory effectors are intent kinds**, applied next tick, parsed
+at stage 1 like `Strike`, with ceilings per `bodies.md` §6.4 and a gate-registry row each. The worker sends intents as
+wire data and stage 1 parses them host-side, so the worker imports nothing from `intents`.
 
 | Event | World side | Log record |
 |---|---|---|
@@ -316,14 +311,19 @@ bounds by bisection. Superseding `npcs_and_sem.md` §6.6's "measured effect":
   refused or applied its intent (`L_us ≥ 1`, §4.1).
 - **One home:** `stimuli.wire`. `intents` keeps its refusal codes and layer 6 maps them to kinds; this supersedes by
   name `boundaries.md` §2.2's "receipts" in 5b and `settle`'s receipt type.
-<!-- contract: receipt.kinds: malformed limit accepted hands_full empty_handed act_not_offered item_spent | not: applied unavailable bodies.md -->
+<!-- contract: receipt.kinds: malformed limit accepted hands_full empty_handed act_not_offered item_spent | not: applied unavailable bodies.md grab no_igniter over_item_max no_regulation regulate -->
 - **v1 kinds are target-independent (D15):** stage 1's `malformed`, `limit`; the actor's own state, checked before
   any target (O172 R3; `bodies.md` §5), `hands_full`, `empty_handed`, `act_not_offered`, `item_spent`; else `accepted`. Whether the target existed, was in reach
-  or was hit is logged host-side only; the effect arrives as stimuli. With no vision or touch row, `applied` against `unavailable` would be an existence and footprint oracle.
+  or was hit is logged host-side only; the effect arrives as stimuli. Self-state kinds, what a body feels of its hand and
+  what it holds, only confirm the held-thing rows (§2.2, O174), even after a `grab`. Layer 6 maps `no_igniter` to
+  `empty_handed` (empty hand) or `act_not_offered`, and `over_item_max` to `limit`. `no_regulation` stays
+  `accepted`: a body feels no refusal of a pathway it lacks, only the absent effect, and the NPC builder offers no
+  `regulate` without agent regulation. With no vision or touch row, `applied` against `unavailable` would be an existence and footprint oracle.
   Target-dependent kinds return, as a receipt version bump, when a row defines "perceived". A stale intent gets
   no credit, withheld host-side.
 - **Gates:** T4, T5, T11 over receipt bytes and the `execute` return, T11 sweeping every target-dependent refusal the
-  applier returns (existence, air, gone, footprint, burning state), per affordance; T12's sentinel in `absorbed_j`.
+  applier returns (existence, air, gone, footprint, burning state), per affordance, singly and after a `grab` at
+  each target variant; T12's sentinel in `absorbed_j`.
 
 ### 6.3 The gates
 
@@ -385,8 +385,7 @@ supersedes `boundaries.md` §2.2's map by name; the layer order stays §2.2's.
 **Contact has one owner:** `contact.py` steps touched components in step 3, before `tissue.py` steps the rest,
 writing skin through the store's window and the object through an exchange field (`sim_core.md` §5.1), **against its own
 carried sub-mesh**, kept from onset to release (rebuilt each tick, painless 90 °C wood hurts at 0.4–2.35 s, **D**).
-**The store's writers** are an allowlist in `boundaries.md` §6.4's table, held by an ownership scan: load, motion, the
-applier, `tissue.py`, `irradiance.py`, `contact.py`, the need laws.
+**The store's writers** are `boundaries.md` §6.4's.
 
 **Stimuli sit above the laws** (L7): tissue reaches models only through the `FieldReader`; the laws run every tick,
 whatever an agent's cadence. **5a's composition note gets three seams:** a per-tick law slot;
@@ -494,7 +493,6 @@ This document's decisions (20 rulings) are kept as records, with their dates, ow
 
 | Step | Work |
 |---|---|
-| 5a (sim-clock) | §5's reservations (lanes with their keys, header slots), §7.1's seams, recursive `_core_modules` with every module and `__init__` classified |
 | 5b (bodies) | `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node with its metabolic source and closed-form steady state; the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and `regulate` intents with their gates |
 | `phase1/agents` | `stimuli/wire.py`, `schema.py`'s rows, site sets and binding validation, the `BoundFrame` codec, receipts and goldens, each versioned with a gate row; `adapters/agents`, its contract and closure test, value and thread checks; the overlap gate; the environment entity; D10; D14's Known gap |
 | with `tissue_temperature`, before Phase 4 | the `StimulusModel` protocol, `frame.py`, `reduce.py`, `events.py`, the stimuli contracts, §7.4's checks; the laws, in the checklist's order (B28 first), the thermoregulatory plant and stand-in among them; the save's body state; §6.3's gates; the first body, its YAML digest, worker check and `lint_body_rest.py`; T16a–c, T17 |
