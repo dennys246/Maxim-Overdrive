@@ -690,6 +690,9 @@ It needs step 7: the host's stage 1 for worker speech calls `engine.text.player_
 6. a tool's duration comes from the host in world time, never `tool_dispatch.py:1419`'s wall clock.
 
 **The SEM stimulus contract's agent half** (`sem_stimuli.md` v5 §3.2, §4, §6.2, §7.3):
+- The held-thing rows' delivery (`sem_stimuli.md` §2.2; O174, O175 R4): the stimulus model and `held_type` and
+  `held_charged` reach an NPC in this PR at the latest, before any self-state receipt kind does (plant: emit
+  `empty_handed` for an actor whose binding lacks the rows; a test refuses it).
 - `stimuli/wire.py` (importing only `checks`, `readonly` and numpy), and `schema.py`'s rows, site sets and binding
   validation, land here, before the codec (Y3, S-F2); `CORE_PUBLIC_SURFACE` gains both and `MEMBRANE_SURFACE`
   subtracts them (N-N1); `agents-reads-body-frames` with `allow_indirect_imports = false` and a grimp closure test over

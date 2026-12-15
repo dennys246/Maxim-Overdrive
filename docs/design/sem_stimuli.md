@@ -36,7 +36,7 @@ incident flux (D6), coverage, clothing and partial contact are internal to the t
 
 | Field | Identity | Meaning |
 |---|---|---|
-| `name`, `unit` | yes | a physical quantity, never a verdict; a closed unit vocabulary shared with the field registry |
+| `name`, `unit` | yes | a physical quantity or sensed state, never a verdict; units from a closed vocabulary the field registry shares (O175 adds `index`, `flag`) |
 | `site_set`, `cadence` | yes | where (§3) and when (§2.2) |
 | `valid` | yes | physical validity, rounding policy, empty-patch rule |
 | `receptors`, `pooling` | no | receptor classes it can feed, pooling per class (§3.2) |
@@ -50,12 +50,12 @@ body YAML does, and `world_set_axis` clamps (`audio_localization.py:748-761`) ye
 
 **v1, frozen now:** `tissue_temperature`, `celsius`, at each declared depth of each `skin` point, cadence `tick`; its
 `valid` range and rounding freeze with the tissue law's PR; `core_temperature`, `celsius`, at the core node, cadence
-`tick` (§3.1). **The held thing (5b, O174),** site set `body`, cadence `tick`, as
-step 1 left it, so it precedes any receipt it explains: `held_type`, the type (1-based over item types by name, 0 empty); `held_charged`, per offered act in order (`bodies.md` §5.1), 1 if the charge pays it. **Leak
-rule:** charge is only that flag, never a level, as a hand feels a trigger give, not grams left; it is what
-`item_spent` decides. ANALOG (grip, weight) until a hand-contact row. **Later rows** freeze
-with their field's design: contact and vibration, joints and vestibular (ANALOG); radiance after line of sight from
-**surface** temperatures only (`luminance` the EARN stopgap); `sound_event` per ear; gas per breath.
+`tick` (§3.1). **The held thing (O174),** site set `body`, cadence `tick`, as step 1 left it, before any receipt it
+explains: `held_type`, `index` over item types by name (0 empty); `held_charged`, `flag`, per offered act in order
+(`bodies.md` §5.1), 1 if the charge pays it. **Leak rule:** charge is only that flag, never a level (a hand feels a
+trigger give, not grams left), what `item_spent` decides. ANALOG (grip, weight) until a hand-contact row. **Later rows**
+freeze with their field's design: contact and vibration, joints and vestibular (ANALOG); radiance after line of sight
+from **surface** temperatures only (`luminance` the EARN stopgap); `sound_event` per ear; gas per breath.
 
 The world's tick and physics step are `tile_and_client.md` §6.1's (T3). `tick` rows read fields held from the last
 physics step, a zero-order hold: a sensor never interpolates fields, which would invent states the simulation never
