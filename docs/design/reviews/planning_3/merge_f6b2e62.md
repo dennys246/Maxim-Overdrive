@@ -36,3 +36,20 @@ It changes only OD-C17's row in Phase 3 and adds lesson 70; no brief cites eithe
   `spikes/specgen1c/tests/test_specgen1c_sentences.py`. The brief now names the readers as of `e28b94e` and gives the
   `git grep` that finds them, so a later reader isn't missed.
 - **Checked, unchanged:** #128 doesn't touch `place_verdict` (question 14), and #137 changes no file a brief edits.
+
+## Merging `main` at `0e8a025` (#140, the 5b design)
+
+- **The roadmap's phase table.** #140 changed only the 5b row, and this branch had rewritten rows 5a to 9. The
+  resolution keeps this branch's rows 5a, 6, 7, 8 and 9. The 5b row now says the design merged with round 1 and its
+  fold, and that its review questions 1–4 and `bodies.md` §14's Q1–Q3 and Q5 are unruled. Its one delta round waits
+  on the four. The next-steps table's "5b design" row records the same.
+- **Wording #140 made stale:** question 2 here and the sweep brief's "while `phase1/bodies-design` is open".
+- **A correction of this branch's own text:** step 8's brief said `bodies.md` §14 Q5 had been "ruled". It never
+  was: `bodies.md` marks it open, and no decision record rules it. The brief now says it was open at `0e8a025`, and
+  to read the ruling in the tree or ask.
+- **Step 9's index columns.** #140 changed `tile_and_client.md` §2.2: `held_item` (u8) became `held` (u32),
+  derived from the item table's `holder`, and `posture` is a new 1-based index. The brief now lists `posture` and
+  saves a hold as `holder`.
+- **Checked, unchanged:** #140's in-place edits touch none of the sections the 5b review's Q1 would add (tile §1.3
+  and §6.2, `sem_stimuli.md` §4.1 and §11.1, `boundaries.md`, `sim_core.md`, `client_rendering.md` §4.1); and the five briefs' readings of the 5b design's Q1 (scope) and Q4 (the bodies tables'
+  carrier) match the merged README's numbering and options.

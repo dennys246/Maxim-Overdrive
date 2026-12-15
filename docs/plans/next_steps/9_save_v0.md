@@ -17,8 +17,9 @@ its budget opens its next segment from a save; the save's reader is the strictes
    row, a round trip and committed golden fixtures (CLAUDE.md, wire and save formats).
 2. **The load rule** is world_model §8's (F5, F14): loading never replays the log; counts and references checked
    before allocation; all or nothing; nothing unpickles.
-3. **Names, not positions:** every index column (`archetype`, `held_item`, `material`) carries a name list in the
-   header, and loading remaps by name.
+3. **Names, not positions:** every index column (`archetype`, `posture`, `material`, as `tile_and_client.md` §2.2
+   stands when you start) carries a name list in the header, and loading remaps by name. A hold is saved as the item
+   table's `holder` (`bodies.md` §5.2), never as the actor table's derived `held`.
 4. **The actor and pilots tables and `body_key`** (BF-N3); **the pilot records** (`torch_pilot.md` §2) with load
    refusals, a round trip at a mid-pilot tick, at a cut, and between a record's end tick and its removal, and a golden.
 5. **Content identity's save half:** rows, references and records, never a `SpecId`; the reader checks row, part and

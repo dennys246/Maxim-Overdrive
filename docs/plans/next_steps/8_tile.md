@@ -14,9 +14,9 @@ tier, and the owner plays it.
 Before code, count the remaining items as `reviews/planning_step6/audit.md` did, and propose a cut to the owner if it
 passes about 1,500 lines. A natural cut: **8a** the game package, `main.tscn` and the live client (items 1, 2, 5, 6);
 **8b** the fuel pass's remaining items and the stick-stability measure (item 3); **8c** the exit script, goldens and
-the golden image (items 4, 7); the playtest last. The audit also answers the 5b design's `bodies.md` §14 Q5 as it was
-ruled: if the exit script or the playtest needs a working `douse`, 6.2's water sink is pulled forward, a fire step's
-decision the owner makes, not yours.
+the golden image (items 4, 7); the playtest last. The audit also answers the 5b design's `bodies.md` §14 Q5, open at
+`0e8a025`: if the exit script or the playtest needs a working `douse`, 6.2's water sink is pulled forward, a fire step's
+decision the owner makes, not yours; read Q5's ruling in the tree, and if none exists, ask.
 
 ## What depends on the 5b design's questions 1 and 4 (planning_3 question 2)
 

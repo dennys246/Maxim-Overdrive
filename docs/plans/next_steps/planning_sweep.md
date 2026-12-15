@@ -41,7 +41,7 @@ holds only work that is still to do.
 
 **Not yours:** any contract change. A mention you can't rewrite without changing what a design promises is an open
 item for that design's owner, recorded in your review README with a trigger. Stage 1c's spike files; the 5b design's
-sections while `phase1/bodies-design` is open (check `git worktree list` and the open PRs before editing a section
+sections while its delta round or fold is open (check `git worktree list` and the open PRs before editing a section
 it lists).
 
 ## Files you may touch

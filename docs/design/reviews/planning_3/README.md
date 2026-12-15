@@ -89,8 +89,8 @@ and 6.1b. Every "beside" pair that touches one file follows 6a and 6b's preceden
    5.81e5·e^(−71,300/(8.3145 × 298.15)) = 1.87e-7 s⁻¹; × 86,400 s = 1.6% a day; × 1,500 s = 2.8e-4. The sleep cap (6.2)
    and the validation line (chemistry v1 cites a figure or records a Known gap) stay open under any answer. Chemistry v1
    builds the ruling.
-2. **The 5b design's questions move five briefs** (`phase1/bodies-design`, `docs/design/reviews/bodies/README.md`,
-   questions 1–4, a draft that may change before it lands). No recommendation
+2. **The 5b design's questions move five briefs** (merged in #140, `0e8a025`;
+   `docs/design/reviews/bodies/README.md`, questions 1–4, unruled). No recommendation
    here: the 5b design's author has given one, and the briefs are written for either answer.
    - **Its Q1 (scope: which owner sections 5b edits).** If widened, the 5b design edits `boundaries.md` §6.3–§6.4,
      `sim_core.md` §2, §9, §14, `client_rendering.md` §4.1, `tile_and_client.md` §1.3, §6.2 and `sem_stimuli.md`
