@@ -3,7 +3,7 @@
 **Overdrive id:** OD-C20 (`docs/roadmap.md`, Phase 3, tier C). **Venue:** a comment on Maxim #1361, a question to
 `docs/plans/experience_clock_decay.md` §(d), S4, which owns `tick_vital_drift`'s caller (§6). Two questions to
 `autonomic_layer.md` §3.3 (GL2b(i)) ride separately (§4). Related: OD-A1, OD-I8. **Maxim tree read:** `origin/main`
-`5a041bf02` (2026-12-14); re-check before posting. **Source:** the bodies review's BF-S1, verified by a Maxim run
+`5a041bf02` (2026-12-14); re-checked before posting (Maxim `main` 4 commits ahead, none in the cited files). **Filed** 2026-12-14: §6 on #1361, §4's questions as #1977. **Source:** the bodies review's BF-S1, verified by a Maxim run
 (`docs/design/reviews/bodies/README.md`); this draft's review is `docs/design/reviews/vital_drift_upstream/`.
 
 ## 1. What is argued against
