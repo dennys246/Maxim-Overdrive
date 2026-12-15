@@ -68,10 +68,65 @@ class SliceConfig:
     npc: NpcConfig
 
 
+# Each number's bounds, by field name, inclusive: a guard on authored data (a typo, or a hostile log's data), not a
+# physics bar. Slice 2's build review (delta 4, trust SF2) found 72 values a positive-number check took that crashed
+# replay or a live session (a radiant fraction of 3 made a fire's power negative at its first kindle; a sense radius
+# under a cell found no air; extremes overflowed). Each range is the quantity's plausible span in this alley, wide of
+# the shipped value; the world's own checks (the stall in open air, the action limits, no tunnelling) still apply
+# when it is built. tests/test_*config.py holds every field to a range and every shipped value inside its own.
+_FRACTION = (1e-6, 1.0)  # shares, efficiencies and factors
+_BURNOUT = (1e-6, 0.5)  # at 1 a fire burns out on its first tick, before it was lit (delta 5, trust SF1)
+_ALLEY_M = (1e-3, 12.0)  # a length or a place inside the 12 m by 4 m by 4.8 m alley (alley.EXTENT_M)
+BOUNDS: dict[str, tuple[float, float]] = {
+    # the body
+    "mass_kg": (1.0, 1000.0), "radius_m": (0.05, 1.0), "height_m": (0.2, 3.0), "step_clearance_m": (1e-3, 0.5),
+    "walk_speed_m_s": (0.01, 20.0), "overdrive_speed_m_s": (0.01, 20.0), "max_speed_m_s": (0.01, 20.0),
+    "response_s": (0.01, 10.0), "reach_m": (0.1, 5.0),
+    # substeps a tick: eight times the shipped 8 at most, a ceiling on one tick's work (1e15 hung a replay)
+    "substeps": (1.0, 64.0),
+    # its heat: capacities and conductances span a hand-held part to a room's air and contents
+    "capacity_j_k": (1.0, 1e9), "start_c": (1e-3, 1000.0), "overdrive_w": (1e-3, 1e5), "h_a_w_k": (1e-3, 1e4),
+    "radiant_area_m2": (1e-3, 10.0), "coolant_kg": (1e-4, 10.0), "coolant_refill_kg_s": (1e-9, 1.0),
+    "puddle_refill_kg_s": (1e-9, 1.0), "boil_c": (1e-3, 1000.0), "evap_max_kg_s": (1e-9, 1.0),
+    "latent_j_kg": (1e5, 1e7), "warn_c": (1e-3, 1000.0), "trip_c": (1e-3, 1000.0), "trip_s": (0.1, 3600.0),
+    "tripped_speed_factor": _FRACTION,
+    # a sensor's sphere holds air only if it is at least the 0.2 m cell's size (``Sim`` refuses "no air within")
+    "sense_radius_m": (0.2, 5.0),
+    # the strike: its energies within the action limits' 1e9 J
+    "energy_j": (1e-3, 1e9), "overdrive_energy_j": (1e-3, 1e9), "sigma_m": (0.01, 5.0), "overdrive_heat_j": (1e-3, 1e7),
+    "recoil_ns": (1e-3, 1e5),
+    # fuel and fire: a material's energy and burn rate span the solid fuels in the fire data
+    "releasable_energy_j_kg": (1e5, 1e8), "ignition_c": (1.0, 1000.0), "burn_rate_kg_s_m2": (1e-6, 1.0),
+    "radiant_fraction": _FRACTION, "growth_s": (1.0, 3600.0), "source_radius_m": (0.01, 5.0),
+    "burnout_fraction": _BURNOUT, "skin_depth_m": (1e-4, 0.1), "skin_h_w_m2k": (0.1, 1000.0),
+    "emissivity": _FRACTION,
+    # the vendor
+    "stall_x": _ALLEY_M, "stall_y": _ALLEY_M, "safe_x": _ALLEY_M, "safe_y": _ALLEY_M, "effort": _FRACTION,
+    "flee_flux_w_m2": (1.0, 1e6), "douse_range_m": _ALLEY_M, "douse_reach_m": _ALLEY_M, "small_fire_w": (1.0, 1e7),
+    "charges": (1.0, 100.0), "warn_range_m": (1e-3, 50.0), "comment_range_m": (1e-3, 50.0),
+    "timeout_s": (0.1, 60.0), "max_words": (1.0, 500.0),
+    # the room and the rack
+    "fan_flow_kg_s": (1e-3, 100.0), "heat_w": (1e-3, 1e6),
+}  # fmt: skip
+
+
+def _bounded(value: float, where: str) -> float:
+    low, high = BOUNDS[where.rsplit(".", 1)[-1]]
+    if not low <= value <= high:
+        raise ValueError(f"{where}: must be between {low:g} and {high:g}, got {shown(value)}")
+    return value
+
+
 def _positive(value: object, where: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{where}: must be a finite positive number, got {value!r}")
-    return float(value)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError(f"{where}: must be a finite positive number, got {shown(value)}")
+    try:
+        number = float(value)
+    except OverflowError as e:  # an integer past a float's range
+        raise ValueError(f"{where}: must be a finite positive number, got {shown(value)}") from e
+    if not math.isfinite(number) or number <= 0:
+        raise ValueError(f"{where}: must be a finite positive number, got {shown(value)}")
+    return number
 
 
 def _mapping(value: object, where: str) -> Mapping[str, object]:
@@ -85,7 +140,7 @@ def _section(raw: Mapping[str, object], name: str, keys: tuple[str, ...]) -> dic
     if set(section) != set(keys):
         missing, extra = sorted(set(keys) - set(section)), sorted(set(section) - set(keys))
         raise ValueError(f"{name}: missing {missing}, unknown {extra}")
-    return {key: _positive(section[key], f"{name}.{key}") for key in keys}
+    return {key: _bounded(_positive(section[key], f"{name}.{key}"), f"{name}.{key}") for key in keys}
 
 
 def _top(raw: object, keys: set[str], what: str) -> Mapping[str, object]:
@@ -105,7 +160,7 @@ def parse_body(raw: object) -> tuple[BodyParams, KindleParams, HeatParams, Strik
     top = _top(raw, {"version", "body", "kindle", "heat", "strike"}, "body")
     body = _section(top, "body", _fields(BodyParams))
     if not body["substeps"].is_integer():
-        raise ValueError(f"body.substeps: must be a whole number, got {body['substeps']!r}")
+        raise ValueError(f"body.substeps: must be a whole number, got {shown(body['substeps'])}")
     substeps = int(body.pop("substeps"))
     kindle = _section(top, "kindle", _fields(KindleParams))
     heat = _section(top, "heat", _fields(HeatParams))
@@ -145,12 +200,13 @@ def parse_npc(raw: object) -> NpcConfig:
     voice = _mapping(top["voice"], "voice")
     if set(voice) != set(_fields(VoiceParams)):
         raise ValueError(f"voice: keys must be {sorted(_fields(VoiceParams))}, got {sorted(voice)}")
-    max_words = _positive(voice["max_words"], "voice.max_words")
+    max_words = _bounded(_positive(voice["max_words"], "voice.max_words"), "voice.max_words")
     if not max_words.is_integer():
         raise ValueError(f"voice.max_words: must be a whole number, got {max_words!r}")
     params = VoiceParams(
         _text(voice["model"], "voice.model"), _text(voice["host"], "voice.host"),
-        _positive(voice["timeout_s"], "voice.timeout_s"), int(max_words), _text(voice["persona"], "voice.persona"),
+        _bounded(_positive(voice["timeout_s"], "voice.timeout_s"), "voice.timeout_s"), int(max_words),
+        _text(voice["persona"], "voice.persona"),
     )  # fmt: skip
     canned = _mapping(top["canned"], "canned")
     if set(canned) != set(NPC_STATES):

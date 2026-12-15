@@ -44,3 +44,9 @@ The tests run in main's gate; alone, `.venv/bin/pytest spikes/slice/tests` from 
 On the Mac mini (owner, 2026-11-21), with the player at its own keyboard and screen: everything local there, the
 server bound to 127.0.0.1. Not over Screen Sharing, whose input lag would change the feel being judged. Before each
 session, restart the server so the world starts fresh, and keep the session log for the verdict note.
+
+**When a session ends, its log goes three places** (owner, 2026-12-05; O139, O140; `docs/plans/playtest_data_note.md`
+§5): the original to the owner's external drive, and to the mini's playtest-log folder outside any clone, with its
+SHA-256 added to that folder's `SHA256SUMS`; and its redacted copy (`slice_server redact <log> <out>`) into
+`playtest_logs/`, with its hash and the commit it replays on, once `replay` and `metrics` give the same output on
+both. Never commit an original: its `say` and vendor-line texts hold the player's words.

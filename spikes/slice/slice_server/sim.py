@@ -18,6 +18,7 @@ import numpy as np
 
 from maxim_overdrive import data
 from simcore.core.applier import Outcome
+from simcore.core.checks import shown
 from simcore.core.frames import CellFrame
 from simcore.core.intents import RECORD_KIND_OF, Action, Extinguish, Ignite, LogRecord
 from simcore.core.intents import Strike as StrikeAction
@@ -280,6 +281,8 @@ def _fuels(config: SliceConfig, primitives: Sequence[object], table: object) -> 
     boxes = {p.name: (p.material, p.bounds_m) for p in primitives if isinstance(p, Box) and p.name}
     materials = {}
     for name, entry in config.fuel.materials.items():
+        if name not in table.by_name:  # type: ignore[attr-defined]  # a named refusal, never a KeyError (delta 4)
+            raise ValueError(f"fuel names the material {shown(name)}, which the world's material table doesn't have")
         m = table[name]  # type: ignore[index]
         materials[name] = FuelMaterial(
             entry.releasable_energy_j_kg, entry.ignition_c, entry.burn_rate_kg_s_m2,
