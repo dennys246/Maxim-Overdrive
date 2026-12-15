@@ -10,9 +10,6 @@ Godot side (the split is O31). Finding ids (PH-, AR-, WT-, BF-, EX-, CR-, DPH-, 
 in §5.1.
 
 **Corrections to the repo's text** (each lands in the plan step named):
-- `docs/architecture.md:20` ("turn-based, classic Fallout") is stale: real time with pause on a fixed tick
-  (`origin/phase1/realtime-design:docs/design/realtime_lanes_coop.md`, decisions 1–4); its Transport caveats are
-  restated in `client_rendering.md` §4. Step 1.
 - `docs/roadmap.md` Phase 1 lists the clinic (D27) and a "laptop and rig profiles" exit (D20): step 8.
   `data/rigs/*.yaml`'s comments and tier fields (D20): step 3a's `config` split. `docs/standards_backlog.md` B5–B7's
   stale step numbers (EX-N7): step 2.
@@ -60,6 +57,8 @@ This document's decisions (18 rulings) are kept as records, with their dates, ow
   whole number of 0.2 m cells, judged in whole micrometres, so a scene builds at every verification grid or none.
   Zones join later, in Phase 2. v0 is refused by version, never migrated, since scenes are repo-only (step 3b); `join`
   with no spawn for its archetype is refused.
+- **Scene v2 (5b) adds an optional `items` list,** each `{type, at_m}`, converted by F13's rule; `item_id`s follow
+  list order (`bodies.md` §5.1). v1 is refused by version.
 - **The format checks syntax and extent only;** clearance is checked at construction and `join` (AR-S9); spawns
   convert to integer mm by F13's rule. Spawn names are unique under Maxim's name rule, never a region's name nor one
   of Maxim's target aliases (`self`, `aut`, `player`).
@@ -67,7 +66,7 @@ This document's decisions (18 rulings) are kept as records, with their dates, ow
   with the same boxes, `tests/fixtures/scenes/alley_box.yaml`. Cut-away walls are client data (DC-N4).
 
 ```yaml
-version: 1
+version: 2
 extent_m: [12.0, 4.0, 4.8]
 ambient_c: 15.0
 spawns:
@@ -137,16 +136,17 @@ Frozen per tick, replaced by `Simulation.step`; column-major, integer keys, no s
 | `archetype` | u8 | 1-based index into `welcome`'s archetype list |
 | `pos_mm` | 3 × i32 | feet position |
 | `facing` | 2 × i16 | unit vector × 1000, set from movement, kept when stopped (BF-S2) |
+| `gaze`, `posture` | 2 × i16, u8 | `bodies.md` §3.3, §3.2 |
 | `motion`, `path_state` | u8, u8 | idle/held/path; none/walking/arrived/blocked |
 | `path_version` | u16 | bumps on every new or replanned path |
-| `held_item` | u8 | 1-based index into `welcome`'s item list, 0 none (DC-N10) |
-| `body_temp_mk` | i32 | body temperature in millikelvin (the core holds float64) |
-| `energy`, `dose` | i32, i32 | present as zero with a `derivation_version` until Phase 4/5 (DC-N2; F5) |
+| `held`, `appearance_version` | u32, u16 | item held, 0 none, from the item table (`bodies.md` §5.2); §4 there |
 
-38 B per actor (derived). **Pilots** are a second per-tick table (DC-S4): `actor_id` (u32), `seq` (u32), `region_id`
-(u16), `object_id` (u32), `centre_mm` (3 × i32) and `end_tick` (u32), 30 B each: one row per live pilot of
-`torch_pilot.md` §2 (TP5), `centre_mm` rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol
-bump and a refusal for ticks past 2³² − 1 (TP11).
+Body temperature is warmth's store (`bodies.md` §8); `energy` and `dose` (DC-N2) wait for stores of their own. 36 B
+per actor (derived).
+**Pilots** are a second per-tick table (DC-S4): `actor_id` (u32), `seq` (u32), `region_id` (u16), `object_id` (u32),
+`centre_mm` (3 × i32) and `end_tick` (u32), 30 B each: one row per live pilot of `torch_pilot.md` §2 (TP5), `centre_mm`
+rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bump and a refusal for ticks past 2³² − 1
+(TP11).
 
 ### 2.3 Movement in integers
 
@@ -156,11 +156,12 @@ bump and a refusal for ticks past 2³² − 1 (TP11).
   are one record. The core's step: n = isqrt((dx'² + dy'²)·10⁶), step_i = sign·(140·|d'_i|·1000 // n); axis steps
   140 mm, (1000, 1000) gives (98, 98), 1.0% slow (derived). The vector is allocentric on the wire; Phase 4's adapter
   reduces an egocentric body command to it (OD-C11).
-- **One blocked predicate** (AR-S4): the cylinder overlaps a solid truth cell in [feet + 0.05 m, feet + 1.8 m], or
-  leaves the extent less the radius; disc–square in integer mm. A fuel-bed cell counts as solid while its remaining
-  fuel fraction is above zero. **Sliding:** full step, else x part, else y part, else stay; 140 mm < the radius.
-- **Walk grid:** 2-D, 0.1 m, a node free iff the blocked predicate is false at its centre. **A\*:** 8-connected,
-  octile 10/14, no corner cutting, ties (f, h, j, i), cap = the grid's 4,800 nodes.
+- **One blocked predicate** (AR-S4): the cylinder overlaps a solid truth cell in [feet + 0.05 m, feet + the
+  posture's height (`bodies.md` §3.2)], or leaves the extent less the radius; disc–square in integer mm. A fuel-bed
+  cell counts as solid while its remaining fuel fraction is above zero. **Sliding:** full step, else x part, else y
+  part, else stay; every posture's step (140 mm standing) < the radius.
+- **Walk grid:** 2-D, 0.1 m, one per posture height, a node free iff the blocked predicate is false at its centre.
+  **A\*:** 8-connected, octile 10/14, no corner cutting, ties (f, h, j, i), cap = the grid's 4,800 nodes.
 - **Path walking** (EX-S6): first leg from the exact position; last waypoint the exact target if free, else the
   nearest free node within 0.3 m (ties (distance², j, i)), else `unreachable`; pruning keeps the farthest waypoint
   whose segment passes the predicate sampled every ≤ 50 mm; each tick steps by the normalisation, landing exactly when
@@ -181,26 +182,25 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
   (boundaries §6.2), which its adapter maps `cause` to. Step 5b owns both; step 7 freezes `cause`.
 - **`observed_tick`** is the tick of the last cell frame sent to that session (DC-S1, boundaries §4.2), not the last
   `tick` message. Phase 1 has no stale rule, so it has no caller; it is logged for Phase 4 (DC-N8).
-- **Authority** (boundaries §6.1): `move`, `move_to`, `kindle` are "any actor"; a body or an igniter is capability,
-  checked at stage 2 (DC-N1).
+- **Authority** (boundaries §6.1): every v1 kind is "any actor"; a body or a held item is capability, checked at
+  stage 2 (DC-N1; classes: `bodies.md` §6.1).
 - **A held direction applies every tick until replaced.**
-- **Walking is a body affordance NPCs will share** (T6, OD-C11). Maxim's bodies (6fee7377, `fold.md` Check 1):
-  `base_humanoid.yaml`'s `legs.move {direction: str, speed: str}` takes any string, `minecraft_player.yaml`'s
-  `avatar.move_to {x, z}` and `minecraft_bench57.yaml`'s offset sensors are a compass, a GPS and a position oracle
-  no body has. Proposed: egocentric `move {forward, turn}` and target-by-percept-id.
+- **Walking is a body affordance NPCs will share** (T6; OD-C11 holds the evidence from Maxim's bodies). Proposed:
+  egocentric `move {forward, turn}` and target-by-percept-id.
 
 ### 3.2 `kindle` (T4; WT-B2, BF-S4, BF-S5, PH-S4, DC-S5–S7)
 
-<!-- contract: intent.kinds: move move_to kindle strike douse imagine | not: ignite extinguish test_a_fire_that_has_burned_its_fuel_stops_heating torch_pilot.md -->
-- **Action vocabulary v1** is `move`, `move_to`, `kindle`, `strike`, `douse`, `imagine`. It adds `kindle` (a bounded
-  pilot) and retires `ignite`, as F7 retired `extinguish` for `douse` (water as a heat and O₂ sink, with caps). It
-  ships with 5b; 5a's logs carry v0, so the v0-log refusal test returns with 5b (owner, 2026-11-21; DC-S5).
-  Until 6.1b, step 5's `kindle` deposits by sphere volume overlap at the point with the item's radius, a marked,
-  scheduled band-aid that 6.1b removes. `test_a_fire_that_has_burned_its_fuel_stops_heating` and the other `ignite`
-  gates follow `torch_pilot.md` §9.4.
+<!-- contract: intent.kinds: move move_to kindle strike douse imagine grab drop posture gaze regulate | not: ignite extinguish test_a_fire_that_has_burned_its_fuel_stops_heating torch_pilot.md bodies.md -->
+- **Action vocabulary v1** is `move`, `move_to`, `kindle`, `strike`, `douse`, `imagine`, `grab`, `drop`, `posture`,
+  `gaze`, `regulate`. It adds `kindle` (a bounded pilot) and `bodies.md` §6.1's kinds, and retires `ignite`, as F7
+  retired `extinguish` for `douse`. It ships with 5b; 5a's logs carry v0, so the v0-log refusal test returns with 5b
+  (owner, 2026-11-21; DC-S5). Until 6.1b, step 5's `kindle` deposits by sphere volume overlap at the point with the
+  item's radius, a marked, scheduled band-aid that 6.1b removes. `test_a_fire_that_has_burned_its_fuel_stops_heating`
+  and the other `ignite` gates follow `torch_pilot.md` §9.4.
 - **`data/world/actions.yaml` v1** carries the sphere-era `kindle` ceiling (`max_power_w`, `max_duration_s`,
-  `min_radius_m` = 0.2) and drops `ignite`; 6.1b's version carries `torch_pilot.md` §6's. It is repo-only, so v0 is refused by version with a test, never migrated (step
-  3b). Limits are the ceiling intersected with the item's capability (boundaries §6.1 rule 3).
+  `min_radius_m` = 0.2) and the gaze ceiling (`bodies.md` §3.3), and drops `ignite`; 6.1b's version carries
+  `torch_pilot.md` §6's. It is repo-only, so v0 is refused by version with a test, never migrated (step 3b). Limits are
+  the ceiling intersected with the item's capability (boundaries §6.1 rule 3).
 - **The torch's physics belongs to the item,** `content/items/torch.yaml`, in world seconds: at 5b the sphere's
   `power_w` and `radius_m` (≥ 0.2 m), `max_duration_s` and `restrike_s`; from 6.1b, `torch_pilot.md` §6's.
 - **Checks:** stage 1 checks types and the ceiling; the item's maximum is a logged stage-2 code, `over_item_max`
@@ -217,12 +217,12 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
 - **Receipt meaning:** `applied` means placed, not ignited. Credit for a pilot that never lit is the **OPEN divergence
   OD-A16 / OD-C5**; the tile's numbers go to the OD-A16 draft as evidence.
 
-### 3.3 Protocol v0's client messages (DC-B2)
+### 3.3 Client messages (DC-B2)
 
 <!-- contract: client.messages: hello move move_to kindle time snapshot -->
 | Client → server | Fields | Final reply |
 |---|---|---|
-| `hello` | `protocol: 0`, `token` | `welcome`, or `error` then close |
+| `hello` | `protocol: 1`, `token` | `welcome`, or `error` then close |
 | `move` | `seq`, `dir: [int, int] \| null` | `intent_result` |
 | `move_to` | `seq`, `target_mm: [int, int]` | `intent_result` (+ `path_mm`) |
 | `kindle` | `seq`, `point_mm: [int, int, int]`, `duration_ticks` | `intent_result` |
@@ -230,8 +230,8 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
 | `snapshot` | `seq` | a cell frame with `in_reply_to` |
 
 - **No client message names a region or actor.**
-- **`strike`, `douse` and `imagine` have no wire message in v0** (T16); they join as versioned additions when a
-  client caller exists. NPCs reach them through the adapter.
+- **The other v1 kinds have no client message yet** (T16); each joins as a versioned addition when a client caller
+  exists. NPCs reach them through the adapter.
 <!-- contract: intent_result.outcomes: applied refused stale cancelled | not: intent_result `(actor_id, seq)` apply_tick path_mm sem_stimuli.md -->
 - **`intent_result`, one wire receipt for every intent:** `(actor_id, seq)`, outcome (`applied`, `refused`, `stale`,
   `cancelled`; the last two have no Phase 1 producer), refusal code, measured effect, before and after frame ids,
@@ -261,9 +261,9 @@ Its fields are boundaries §6.3's (WT-S3).
 
 - **Two parts, one tick stamp; frame ids are ticks.** The cells part is a copy published when cells' version changes
   (cells change at physics steps, every 0.5 s, and at intent apply), shared by reference otherwise. The bodies part
-  holds the actor table, the pilots table and that tick's events (`arrived`, `path_blocked`, `pilot_ended`, each with
-  its new state).
-- **A `Frame` is published every tick on which any intent was applied or refused, or any actor or pilot changed**
+  holds `bodies.md` §7.1's tables and that tick's events (`arrived`, `path_blocked`, `pilot_ended`, each with its new
+  state).
+- **A `Frame` is published every tick on which any intent was applied or refused, or any actor, item or pilot changed**
   (DC-S2; O23), usually the bodies part plus a reference to the unchanged cells. So a receipt's after-frame
   always exists.
 - **Perceivers read the `Frame`, never the wire.** Test: an adapter's pinned actor table at tick T is identical at
