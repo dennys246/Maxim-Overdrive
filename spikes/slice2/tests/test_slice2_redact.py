@@ -162,7 +162,7 @@ def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> 
         ('{"client": "SECRET", "tick": 0}', "a client record"),
         ('{"tick": "SECRET", "intents": []}', "a tick"),
         ('{"tick": ' + "9" * 5000 + ', "intents": []}', "can't be read"),
-        ("[" * 100_000, "nested too deep"),
+        ("[" * 10_000_000, "nested too deep"),  # deeper than any C stack: 3.14 parses 100,000 levels
         # Delta 2 (trust SF1): text in a key, or in a meta value.
         ('{"stats": {"SECRET_D": 1}, "tick": 1, "work_j": 0}', "a stats record"),
         ('{"meta": {"dx_m": 0.2, "tick_s": 0.1, "engine": "SECRET_A"}}', "a meta record"),
