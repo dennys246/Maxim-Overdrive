@@ -166,9 +166,9 @@ A model labels in place of the owner only as `stage1c_j0.md` allows (O154).
 
 ## 9. Files and determinism
 
-Stage 1c's run records are `specgen1c-run` v1. A sample's key is (step or `final`, pipeline, prompt-set hash, prompt, seed),
-where pipeline is the digest of the pack, stage 1c's three text files (read or not), model, arm, decoding and
-engine configuration. Every call is recorded
+Run records are `specgen1c-run` v1. A sample's key is (step or `final`, pipeline, prompt-set hash, prompt, seed),
+where pipeline is the digest of the pack, stage 1c's three text files (read or not), model, arm, decoding,
+engine configuration and mechanisms (O181). Every call is recorded
 with its role (list, geometry, round k), attempt, seed and reply, and the scored object is named. Labels are
 `specgen1c-labels` v1 (rater: owner or judge; value: `yes` or `not_yes`; main reason) and the panel is
 `specgen1c-panel` v1. `parts-1`, `r1p`, `round-1`, `done-1` and `view-1` are versioned in the frozen instrument, with each

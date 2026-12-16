@@ -1,6 +1,6 @@
 # Spec generator spike, stage 1c: build plan (draft, 2026-12-11; not frozen)
 
-The contract is `stage1c_brief.md`; J0's is `stage1c_j0.md`; the rulings are O154, O156, O157, O158, O164, O165 and O165b. This plan
+The contract is `stage1c_brief.md`; J0's is `stage1c_j0.md`; the rulings are O154, O156, O157, O158, O164, O165, O165b and O181 to O183. This plan
 orders the build and lists every choice the build made where the brief is silent (§3), each ruled by the owner
 or confirmed by the owner in O165a.
 It restates none of the brief's contract. Code lives in `spikes/specgen1c/`, beside stage 1b, which it imports
@@ -22,11 +22,6 @@ rules, and `specgen1c-run` v1.
   `parts_budget`, insertion of the list as r1's plan), `listcheck.py` (`parts_count`), `feedback.yaml` and
   `feedback.py` (stage 1c's sentences), `measure.py`, `grids.py` and `view.py` (§5's view), `rounds.py` (§5's
   replacement and scored-object rules), `records.py` (§9).
-- **Reuses from 1b:** `strict` (the YAML gate, exact keys, versions, `read_jsonl`), `faults.Fault`,
-  `reply.breaks_schema`, `reply.Converted`, `pack.R1_KEY_ORDER`, `check.check_attempt` (steps 1 to 5 unchanged on
-  the inserted r1), `solids` (step 5's contact and overlap, the base), `loop.passes`, `instrument` (retries,
-  functions, contact tolerance); stage 1's `protocol.retry_seed`, `protocol.parse_reply`, `geometry.shape`; the
-  wire's `simcore.protocol.strict_json.decode` for a list's text.
 - **Exit test:** `spikes/specgen1c/tests/` green: every allowed seed distinct and every other input refused; every
   refusal of `parts-1` and of the run reader; the review's two round scenarios (a summed fault count, an M2 trade);
   a 1 cm part marking a cell; the view identical under `PYTHONHASHSEED` 1 and 2; stage 1b's tests unchanged.
@@ -103,7 +98,7 @@ folded as O165 rules and O165a records.
 - **Deferred here:** the pipeline digest covers the view's legend and headings (S-3 N4); the decoding names `thinking`, on and off give two digests, and the reader
   refuses a decoding without it (W-4); T3's calls per C1 candidate reported apart from T2's (N-5); the runner
   hashes what each loader parsed, `formats.yaml` included (F1); it counts a step's list refusals by code (O164); the scorer
-  refuses a round whose messages, rebuilt from its prompt's row, differ (S-1).
+  refuses a round whose messages, rebuilt from its prompt's row, differ (S-1); T3 without T2's caller, built only if T2 is dropped (O182).
   Step P notes pack 5's weight remedy favours thin sheets, which
   world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
   messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per

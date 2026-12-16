@@ -238,6 +238,9 @@ def _part(raw: dict[str, Any], example: int, part: int) -> dict[str, Any]:
         (lambda r: r["round"]["headings"].pop("view"), "headings are text"),
         (lambda r: r["round"]["slots_t2"].update(scope=1), "maps slot names to their texts"),
         (lambda r: r["round"].update(goal=""), "goal must be text"),
+        # O183: the round's list line names source as well
+        (lambda r: r["round"].update(part_line=r["geometry_t2"]["part_line"]), "round part_line must name"),
+        (lambda r: r["round"].pop("part_line"), "round: missing keys"),
         (lambda r: r["done_1"]["properties"].update(format={"const": "done-2"}), "done_1 must be"),
         # delta 1, S-b: each was a traceback, or accepted and a crash when the text was used
         (lambda r: r["list_call"].update(user_template="Design: {prompt"), "not a template of plain"),

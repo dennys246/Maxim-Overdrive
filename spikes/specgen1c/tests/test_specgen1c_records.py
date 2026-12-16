@@ -17,7 +17,17 @@ from simcore.core.digest import digest
 
 ENGINE = digest({"name": "engine-2", "context": 16384})  # an engine configuration's c14n digest
 TEXTS = {"texts_05.yaml": "c" * 64, "feedback.yaml": "d" * 64, "sentences_1b.yaml": "e" * 64}
-PIPE = pipeline(pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding={"temperature": 0.7}, engine=ENGINE)
+MECH = {"t2": True, "t3": True, "view": "view-1"}  # O181: T2 and T3, rounds showing view-1
+
+
+def _pipe(mechanisms: dict[str, Any]) -> dict[str, Any]:
+    return pipeline(
+        pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding={"temperature": 0.7}, engine=ENGINE,
+        mechanisms=mechanisms,
+    )  # fmt: skip
+
+
+PIPE = _pipe(MECH)
 PROMPTS = "b" * 64  # the prompt file's SHA-256, as the frozen instrument holds it
 KEY = SampleKey("T2", PIPE["digest"], PROMPTS, "p1", 7)
 
@@ -58,7 +68,7 @@ def test_a_run_file_round_trips_and_its_key_is_the_briefs(tmp_path: Path) -> Non
     no_list = _sample([_call("list", 10007), _call("list", 10107, attempt=1)], None, other)  # the list never passed
     head, samples = read_run(_write(tmp_path, _head(), [_sample(), no_list]))
     assert head["pipeline"]["digest"] == digest(
-        {k: PIPE[k] for k in ("pack", "texts", "model", "arm", "decoding", "engine")}
+        {k: PIPE[k] for k in ("pack", "texts", "model", "arm", "decoding", "engine", "mechanisms")}
     )
     assert [s["key"] for s in samples] == [KEY.record(), other.record()]
     assert list(KEY.record()) == ["step", "pipeline", "prompt_set", "prompt_id", "seed"]
@@ -135,6 +145,16 @@ def _calls(*calls: dict[str, Any], scored: int | None = 1) -> Any:
         (_edit_head(["pipeline", "texts", "feedback.yaml"], "f" * 64), "isn't the digest of its parts"),
         (_edit_head(["pipeline", "engine"], "engine-2"), "engine must be a digest"),
         (_edit_head(["provenance"], []), "provenance is a mapping"),
+        # O181: the mechanisms, typed and in the digest
+        (_edit_head(["pipeline", "mechanisms"], []), "mechanisms are a mapping"),
+        (_edit_head(["pipeline", "mechanisms", "thinking"], True), "the pipeline's mechanisms: "),
+        (_edit_head(["pipeline", "mechanisms", "t2"], 1), "t2 and t3 are flags"),
+        (_edit_head(["pipeline", "mechanisms", "t3"], "yes"), "t2 and t3 are flags"),
+        (_edit_head(["pipeline", "mechanisms", "view"], "view-2"), "the view is one of"),
+        (_edit_head(["pipeline", "mechanisms", "view"], None), "the view is one of"),
+        (_edit_head(["pipeline", "mechanisms"], {"t2": True, "t3": False, "view": "view-1"}), "the view is one of"),
+        (_edit_head(["pipeline", "mechanisms", "view"], "view-1a"), "isn't the digest of its parts"),
+        (_edit_head(["pipeline", "mechanisms", "t3"], False), "the view is one of"),
         (_edit_sample(["version"], 2), "version 2 is not 1"),
         (_edit_sample(["kind"], "header"), "not a specgen1c-run sample"),
         (_edit_sample(["extra"], 1), "unknown keys"),
@@ -204,7 +224,13 @@ def test_an_empty_file_and_a_repeated_key_are_refused(tmp_path: Path) -> None:
 def test_a_digest_of_another_scheme_is_refused(tmp_path: Path) -> None:
     head = _head()
     head["pipeline"] = pipeline(
-        pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding={}, engine="sha512/c14n-1:" + "0" * 64
+        pack="a" * 64,
+        texts=TEXTS,
+        model="R",
+        arm="B3",
+        decoding={},
+        engine="sha512/c14n-1:" + "0" * 64,
+        mechanisms=MECH,
     )
     with pytest.raises(FileRefused, match="engine is a sha512/c14n-1 digest"):
         read_run(_write(tmp_path, head, []))
@@ -222,3 +248,51 @@ def test_text_hashes_are_the_shipped_files_bytes_and_satisfy_the_reader() -> Non
     assert hashes == {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in records.TEXT_FILES}
     assert set(hashes) == {"texts_05.yaml", "feedback.yaml", "sentences_1b.yaml"}
     assert set(hashes) == set(TEXTS)  # the fixture names the same files the runner will
+
+
+def _run_of(mechanisms: dict[str, Any], calls: list[dict[str, Any]], scored: int | None) -> tuple[Any, Any]:
+    """A header whose pipeline has ``mechanisms``, and one sample of it making ``calls``."""
+    pipe = _pipe(mechanisms)
+    head = header_record(step="T3", pipe=pipe, prompt_set=PROMPTS, provenance={})
+    return head, sample_record(SampleKey("T3", pipe["digest"], PROMPTS, "p1", 7), PROMPT, calls, scored)
+
+
+GEOMETRY_ONLY = [_call("geometry", 7)]
+WITH_ROUND = [_call("geometry", 7), _call("round", 21007, round_k=1)]
+NO_T2_T3 = {"t2": False, "t3": True, "view": "view-1a"}  # T3 on B3 alone (O182), view-1a
+
+
+@pytest.mark.parametrize(
+    ("mechanisms", "calls", "scored"),
+    [
+        (MECH, CALLS, 3),
+        ({"t2": True, "t3": False, "view": None}, CALLS[:3], 2),
+        (NO_T2_T3, WITH_ROUND, 1),
+        (NO_T2_T3, GEOMETRY_ONLY, 0),  # T3 makes no round on a sample that failed M1
+        ({"t2": False, "t3": False, "view": None}, GEOMETRY_ONLY, 0),
+    ],
+)
+def test_a_sample_makes_the_calls_its_mechanisms_make(
+    tmp_path: Path, mechanisms: dict[str, Any], calls: list[dict[str, Any]], scored: int
+) -> None:
+    head, sample = _run_of(mechanisms, calls, scored)
+    assert read_run(_write(tmp_path, head, [sample]))[1] == [sample]
+
+
+@pytest.mark.parametrize(
+    ("mechanisms", "calls", "scored", "match"),
+    [
+        ({"t2": True, "t3": False, "view": None}, CALLS, 3, "a round in a sample whose pipeline has no T3"),
+        ({"t2": False, "t3": False, "view": None}, WITH_ROUND, 1, "a round in a sample whose pipeline has no T3"),
+        (NO_T2_T3, CALLS, 3, "makes a list call exactly when its pipeline has T2"),
+        (MECH, WITH_ROUND, 1, "makes a list call exactly when its pipeline has T2"),
+    ],
+)
+def test_a_sample_making_calls_its_mechanisms_dont_is_refused(
+    tmp_path: Path, mechanisms: dict[str, Any], calls: list[dict[str, Any]], scored: int, match: str
+) -> None:
+    """O181: two pipelines differing only in a mechanism are told apart by their digest, and a header can't name
+    mechanisms its samples' calls contradict."""
+    head, sample = _run_of(mechanisms, calls, scored)
+    with pytest.raises(FileRefused, match=match):
+        read_run(_write(tmp_path, head, [sample]))
