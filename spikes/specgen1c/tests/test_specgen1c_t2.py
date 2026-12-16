@@ -61,17 +61,20 @@ class Model:
         return self.answers.pop(0)
 
 
-def setting(model: Model) -> t2.Setting:
+META: dict[str, Any] = {"text": "a small stool"}  # its stage 1 row: no single_ok, no expected materials
+
+
+def setting(model: Model, *, rounds: bool = False) -> t2.Setting:
     ticks = iter(range(1_000))
     return t2.Setting(
         post=model, clock=lambda: float(next(ticks)), engine=engine("engine-1"),
         decoding=request.decoding(ARMS_YAML, thinking=False), pack=PACK, texts=TEXTS, arm=B3, inst=INST,
-        arms_yaml=ARMS_YAML,
+        arms_yaml=ARMS_YAML, rounds=rounds,
     )  # fmt: skip
 
 
-def run(model: Model) -> t2.Sample:
-    sample = t2.run_sample(setting(model), prompt="a small stool", seed=SEED)
+def run(model: Model, *, rounds: bool = False) -> t2.Sample:
+    sample = t2.run_sample(setting(model, rounds=rounds), row=META, seed=SEED)
     assert model.answers == [], "every scripted answer is used"
     return sample
 
@@ -302,7 +305,7 @@ def test_an_arm_not_in_b3_s_form_is_refused_before_any_call(name: str) -> None:
     model = Model()
     t = setting(model)
     with pytest.raises(ValueError, match=f"not {name}"):
-        t2.run_sample(t2.Setting(**{**t.__dict__, "arm": ARMS[name]}), prompt="a stool", seed=SEED)
+        t2.run_sample(t2.Setting(**{**t.__dict__, "arm": ARMS[name]}), row={**META, "text": "a stool"}, seed=SEED)
     assert model.bodies == []
 
 
@@ -311,7 +314,7 @@ def test_an_arm_is_judged_by_its_flags_not_its_name() -> None:
     model = Model(answer(parts_text(*STOOL)), answer(r1p(SEAT, LEG_A, LEG_B)))
     t = setting(model)
     sample = t2.run_sample(
-        t2.Setting(**{**t.__dict__, "arm": dataclasses.replace(B3, name="X")}), prompt="a", seed=SEED
+        t2.Setting(**{**t.__dict__, "arm": dataclasses.replace(B3, name="X")}), row={**META, "text": "a"}, seed=SEED
     )
     assert sample.scored == 1
 
@@ -322,5 +325,5 @@ def test_each_flag_alone_refuses_an_arm(change: dict[str, Any]) -> None:
     arm = dataclasses.replace(B3, name="X", **change)
     model = Model()
     with pytest.raises(ValueError, match="not X"):
-        t2.run_sample(t2.Setting(**{**setting(model).__dict__, "arm": arm}), prompt="a stool", seed=SEED)
+        t2.run_sample(t2.Setting(**{**setting(model).__dict__, "arm": arm}), row={**META, "text": "a stool"}, seed=SEED)
     assert model.bodies == []

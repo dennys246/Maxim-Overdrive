@@ -1,0 +1,13 @@
+# The data center behind the north wall (docs/plans/slice2.md §3.3): gamey tunables for slice2_server/room.py.
+version: slice2-1
+room:
+  capacity_j_k: 200000.0   # 36 m^3 of air is 43 kJ/K; the rest stands for the room's light contents (gamey)
+  fan_flow_kg_s: 0.5       # about 0.4 m^3/s: a large exhaust fan
+  start_c: 20.0            # the outdoor air's; with the fan on it settles 6 K over, its time constant about 7 min
+rack:                      # the AI's motherboard (slice2_server/rack.py): gamey
+  heat_w: 3000.0           # what it dissipates while it runs: a loaded rack of a few servers
+  capacity_j_k: 60000.0    # about 120 kg of steel and boards
+  h_a_w_k: 150.0           # to the room's air: it runs 20 K over the room at its 3 kW
+  start_c: 40.0            # 20 K over the room's start: its offset at full load, so the rack itself opens steady
+  trip_c: 80.0             # its thermal shutdown
+  trip_s: 30.0             # how long it stays down

@@ -98,3 +98,36 @@ def test_a_duplicated_tunable_is_refused_not_silently_overridden(tmp_path) -> No
     (tmp_path / "body.yaml").write_text(body.replace("  mass_kg: 80.0\n", "  mass_kg: 80.0\n  mass_kg: 60.0\n", 1))
     with pytest.raises(ValueError, match=r"mass_kg|duplicate|repeated"):
         config.load(tmp_path)
+
+
+def _numbers(data: object, path: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], float]]:
+    """Every bounded number in the data files, by its path (the objects' burnable shares are bounded on their own)."""
+    if isinstance(data, dict):
+        return [n for key, item in data.items() if path[-1:] != ("objects",) for n in _numbers(item, (*path, key))]
+    if isinstance(data, int | float) and not isinstance(data, bool):
+        return [(path, float(data))]
+    return []
+
+
+NUMBERS = _numbers(config.raw())
+
+
+def test_every_shipped_number_is_inside_its_bounds() -> None:
+    """Slice 2's build review (delta 4, trust SF2): each field has a range, and the shipped data sits inside it."""
+    assert len(NUMBERS) > 40, "a precondition: the walk finds the data's numbers"
+    for path, value in NUMBERS:
+        low, high = config.BOUNDS[path[-1]]
+        assert low <= value <= high, path
+
+
+@pytest.mark.parametrize("path", [path for path, _ in NUMBERS], ids=".".join)
+def test_a_number_outside_its_bounds_is_refused(path: tuple[str, ...]) -> None:
+    low, high = config.BOUNDS[path[-1]]
+    for wrong in (low / 2, high * 2):
+        data = copy.deepcopy(config.raw())
+        held = data
+        for key in path[:-1]:
+            held = held[key]  # type: ignore[index]
+        held[path[-1]] = wrong  # type: ignore[index]
+        with pytest.raises(ValueError, match=f"{path[-1]}: must be (between|a whole number)"):
+            config.parse(data)

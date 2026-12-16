@@ -35,11 +35,13 @@ as a hint (Maxim's rule: line numbers drift, symbols hold). Re-check against a f
 | [exp64_cradle_conduct_prereg_DRAFT.md](exp64_cradle_conduct_prereg_DRAFT.md) | experiment (Exp 64) | Phase 4 exit | not filed |
 | [person_valence_DRAFT.md](person_valence_DRAFT.md) | questions to GL2c's joint review (`autonomic_layer.md` §3.4, §3.5) | OD-C15 (with OD-C16) | filed: Maxim #1807 (2026-11-25) |
 | [person_reid_DRAFT.md](person_reid_DRAFT.md) | questions to `cross_modal_perception_fabric.md` §B (emergent identity) | OD-C16 | filed: Maxim #1810 (2026-11-25) |
+| [person_reid_followup_DRAFT.md](person_reid_followup_DRAFT.md) | one comment on #1810: what stays there after #1967, the probe under pixels, places, Q6's evidence | OD-C16 | posted on Maxim #1810, pointers on #1967 and #1971 (2026-12-13) |
 | [vision_DRAFT.md](vision_DRAFT.md) | one issue for Maxim's owner: re-key the orienting plan's visual phase, and questions to the plans that own each part; carries #1810 Q2 forward | OD-C18 | filed: Maxim #1967 (2026-12-12), after round 1, its delta and an owner-requested round 3 (no BLOCKER; its folds unreviewed) |
 | [mental_map_DRAFT.md](mental_map_DRAFT.md) | one Maxim issue, linked from #1967: questions to the place-map plan (uncommitted) and the retrosplenial plan it extends | OD-C17 | filed: Maxim #1971 (2026-12-12), after round 1, its delta and a final unreviewed fold |
 | [joint_plan_DRAFT.md](joint_plan_DRAFT.md) | one dated plan across both repositories | links JP1–JP18: every draft above, line 6's asks and answers, and the probe's results | not filed; one review round and its delta, folded |
 | [decisions_entry_game_evidence_DRAFT.md](decisions_entry_game_evidence_DRAFT.md) | a `DECISIONS.md` entry for Maxim's owner, and Overdrive's matching records | JP1 | not filed; the ruling is the owner's (2026-11-26) |
 | [affordance_lifecycle_DRAFT.md](affordance_lifecycle_DRAFT.md) | an issue of questions to the plans owning each part, and a bug issue naming Maxim's D86 | OD-C19, OD-I14 | filed: Maxim #1970 and #1969 (2026-12-12) |
+| [vital_drift_world_owned_DRAFT.md](vital_drift_world_owned_DRAFT.md) | one issue: the body tick skips world-owned sensors, and two questions to `autonomic_layer.md` §3.3 | OD-C20 | filed 2026-12-14: a comment on #1361, and #1977 |
 
 `sem_breaking_change_plan_DRAFT.md` keeps its file name because other Overdrive documents link to it. Its content is
 now an additive SEM refinement plan: under Maxim's own CC3 text, only one change needs a breaking path, and that one

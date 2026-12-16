@@ -503,3 +503,26 @@ def test_serve_by_default_starts_the_world_when_the_player_joins(
     (log_path,) = (tmp_path / "sessions").iterdir()
     records = [json.loads(line) for line in log_path.read_text().splitlines()]
     assert [(r["client"], r["tick"]) for r in records if r.get("client") == "joined"] == [("joined", 0)]
+
+
+def test_a_session_ends_at_the_log_readers_bound(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Delta 4 (wire WY2, trust SF3; O135): the server stops at ``logbook.MAX_TICK`` (two hours of play), so it never
+    writes a log its own reader refuses. Here the bound is 5 ticks, and nothing else stops the loop."""
+    from slice_server import server as server_module  # noqa: PLC0415 - the bound is read where the loop runs
+
+    monkeypatch.setattr(server_module, "MAX_TICK", 5)
+    log = io.StringIO()
+    log.write(META)
+    server = Server(Sim(config.load()), token=TOKEN, log=log, wall_tick_s=FAST_S)
+    thread = threading.Thread(target=server.run, daemon=True)  # daemon: without the bound it would run on
+    thread.start()
+    thread.join(timeout=30)
+    stopped = not thread.is_alive()
+    server.stop()
+    thread.join(timeout=30)
+    server.close()
+    assert stopped, "the session ran past the reader's bound"
+    assert server.sim.tick == 5
+    path = tmp_path / "session.jsonl"
+    path.write_text(log.getvalue())
+    assert check_replay(path)
