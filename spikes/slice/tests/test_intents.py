@@ -55,3 +55,13 @@ def test_every_malformed_intent_is_refused_with_a_code(raw: dict, code: str) -> 
     with pytest.raises(WireRefused) as caught:
         parse(raw)
     assert caught.value.code == code
+
+
+def test_a_refusal_echoes_a_clients_keys_bounded() -> None:
+    """Slice 2's build review (delta 2 trust NIT1, delta 3 DY3): a key can be anything a client sent, so the refusal
+    shows it through ``shown``, never whole."""
+    key = "k" * 300
+    with pytest.raises(WireRefused) as caught:
+        parse({"type": "kindle", key: 1})
+    assert key not in str(caught.value)
+    assert len(str(caught.value)) < 200

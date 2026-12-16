@@ -1,4 +1,5 @@
-"""Run the slice: ``python -m slice_server`` serves; ``python -m slice_server replay <log>`` checks a session.
+"""Run the slice: ``python -m slice_server`` serves; ``python -m slice_server replay <log>`` checks a session;
+``python -m slice_server redact <log> <out>`` writes its copy with the player's words blanked (``redact.py``).
 
 Run from ``spikes/slice`` with the worktree's venv: ``cd spikes/slice && ../../.venv/bin/python -m slice_server``.
 """
@@ -14,8 +15,10 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
-from slice_server import config, intents
-from slice_server.metrics import LogRefused, log_meta, read_log, report, session_metrics
+from slice_server import SPACINGS_M, config, intents
+from slice_server.logbook import LogRefused
+from slice_server.metrics import log_meta, read_log, report, session_metrics
+from slice_server.redact import redact_log
 from slice_server.server import Server, write_run_file
 from slice_server.sim import Sim, replay
 from slice_server.voice import Voice, ollama
@@ -99,6 +102,10 @@ def check_replay(log_path: Path) -> bool:
 
 
 def _check(args: argparse.Namespace) -> int:
+    if args.cmd == "redact":
+        changed = redact_log(args.log, args.out)
+        print(f"redacted {changed} records into {args.out}")
+        return 0
     if args.cmd == "replay":
         return 0 if check_replay(args.log) else 1
     m = session_metrics(args.log)
@@ -110,7 +117,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="slice_server")
     sub = parser.add_subparsers(dest="cmd")
     run = sub.add_parser("serve")
-    run.add_argument("--dx", type=float, default=0.2)
+    run.add_argument("--dx", type=float, default=0.2, choices=SPACINGS_M)
     run.add_argument("--port", type=int, default=0)
     run.add_argument("--no-llm", action="store_true", help="canned vendor lines only (the cut list's first cut)")
     check = sub.add_parser("replay")
@@ -118,8 +125,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     numbers = sub.add_parser("metrics", help="a playtest session's numbers, by replaying its log")
     numbers.add_argument("log", type=Path)
     numbers.add_argument("--json", action="store_true")
+    redact = sub.add_parser("redact", help="a copy of a session log with every say and vendor line blanked")
+    redact.add_argument("log", type=Path)
+    redact.add_argument("out", type=Path)
     args = parser.parse_args(argv)
-    if args.cmd in ("replay", "metrics"):
+    if args.cmd in ("replay", "metrics", "redact"):
         try:
             return _check(args)
         except LogRefused as exc:  # a log this slice can't read: say which and why, as the command's result

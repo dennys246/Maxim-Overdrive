@@ -382,6 +382,9 @@ SPIKE_HOST = {
     "spikes/slice/slice_server/server.py",
     "spikes/slice/slice_server/__main__.py",
     "spikes/slice/slice_server/voice.py",
+    "spikes/slice2/slice2_server/server.py",  # slice 2's copy of the same host side
+    "spikes/slice2/slice2_server/__main__.py",
+    "spikes/slice2/slice2_server/voice.py",
     "spikes/specgen1b/serve.py",  # stage 1b's host side: each model call's wall time (M9's cost) and C2's start date
 }
 # A spike host whose clock is a parameter is exempt by function, not module (stage 1c plan step 2, O157 (4)): the
@@ -396,8 +399,8 @@ SPIKE_HOST_CALLERS = {
     "spikes/specgen1c/tests/test_specgen1c_harness.py": {"test_no_test_reaches_the_real_clock"},
 }
 MUST_SCAN_SPIKES = {
-    "spikes/slice/slice_server/sim.py", "spikes/slice/tests/test_voice.py", *SPIKE_HOST_FUNCTIONS,
-    *SPIKE_HOST_CALLERS,
+    "spikes/slice/slice_server/sim.py", "spikes/slice/tests/test_voice.py", "spikes/slice2/slice2_server/sim.py",
+    "spikes/slice2/tests/test_slice2_voice.py", *SPIKE_HOST_FUNCTIONS, *SPIKE_HOST_CALLERS,
 }  # fmt: skip
 
 
