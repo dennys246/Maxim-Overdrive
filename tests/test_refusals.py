@@ -35,6 +35,7 @@ SHIPPED = (
     "dangling_reference", "name_in_two_namespaces", "duplicate_id", "variant_bounds", "range_exceeds_limits",
     "joint_loading",
     "not_a_pid", "content_mismatch",
+    "cutoff_truncates",
 )  # fmt: skip
 
 

@@ -28,6 +28,7 @@ from simcore.core.chemistry import (
     Chemistry,
     Citation,
     Component,
+    Cutoff,
     Element,
     Reaction,
     Species,
@@ -37,7 +38,15 @@ from simcore.core.chemistry import (
     names_once,
     sums_to_one,
 )
-from simcore.core.fuel_catalogue import RECIPE, FuelCatalogue, Interval, Recipe, Variant, bulk_tolerance
+from simcore.core.fuel_catalogue import (
+    RECIPE,
+    FuelCatalogue,
+    Interval,
+    Recipe,
+    Variant,
+    bulk_tolerance,
+    largest_fractions,
+)
 from simcore.core.limits import WORLD_LIMITS, WorldLimits
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Real, Schema, Text
@@ -543,22 +552,69 @@ def test_the_bulk_tolerance_grows_with_the_void_as_its_derivation_says(void, wri
         _refused(RefusalCode.JOINT_LOADING, lambda: _catalogue(edit), "its parts give")
 
 
-@pytest.mark.parametrize(("a", "e", "t_cut", "ok"), [
-    (1e10, 1.5e5, 400.0, True),  # the rate falls to 1e-9 /s at 412.4 K: a cutoff below it zeroes less
-    (1e10, 1.5e5, 450.0, False),  # above it, the cutoff zeroes a rate that isn't negligible
-    (1e40, 1.5e5, 100.0, True),  # in log space: no overflow at A = 1e40
-    (1e-10, 0.0, 9000.0, True),  # a rate never above the floor may be cut anywhere
-    (1e10, 0.0, 1.0, False),  # E = 0: the rate is A everywhere, so any cutoff zeroes it
+@pytest.mark.parametrize(("t_cut", "cap", "ok"), [
+    (298.15, 20.0, True),  # T∞,max + δ = 20 °C + 5 K, exactly: a cutoff may sit on it
+    (298.14, 20.0, False),
+    (252.25, 20.0, False),  # where v0's 1e-9 /s floor put PMMA1's cutoff (planning_3 question 1)
+    (300.0, 30.0, False),  # the cap moves the bound with it
 ])  # fmt: skip
-def test_a_cutoff_is_no_hotter_than_its_definition(a, e, t_cut, ok):
-    # Physics P3: T_cut was free, so 9000 K silently switched a reaction off
+def test_a_cutoff_below_the_ambient_cap_plus_its_margin_is_refused(t_cut, cap, ok):
+    # O179 R1: a cooling surface only approaches the ambient, so a cutoff at or below it never fires
     def edit(doc: dict[str, Any]) -> None:
-        doc["reactions"]["pyrolysis_like"].update(a_per_s=a, e_j_mol=e, t_cut_k=t_cut)
+        doc["reactions"]["pyrolysis_like"]["t_cut_k"] = t_cut
+        doc["cutoff"]["ambient_cap_c"] = cap
 
     if ok:
-        _chemistry(edit)
+        assert _chemistry(edit).cutoff.lowest_cut_k == t_cut
     else:
-        assert _refused(RefusalCode.OUT_OF_RANGE, lambda: _chemistry(edit), "rate is").field == "t_cut_k"
+        assert _refused(RefusalCode.OUT_OF_RANGE, lambda: _chemistry(edit), "below cap plus margin").field == "t_cut_k"
+
+
+def test_a_cooled_profile_reacts_not_at_all_and_a_cut_rate_is_its_arrhenius_value():
+    # fire_solid §4.2 under O179: a profile at the ambient cap is at least δ below every cutoff, so every rate is
+    # exactly 0 there; at T_cut the rate is k(T_cut), the largest a cutoff zeroes, which the bound reads
+    chemistry_ = _chemistry()
+    cap_k = chemistry_.cutoff.ambient_cap_c + chem.ZERO_C_K
+    for reaction in chemistry_.reactions.values():
+        assert reaction.rate_per_s(cap_k) == 0.0
+        expected = reaction.a_per_s * math.exp(-reaction.e_j_mol / (chem.GAS_CONSTANT_J_MOLK * reaction.t_cut_k))
+        assert reaction.rate_per_s(reaction.t_cut_k) == expected > 0.0
+
+
+@pytest.mark.parametrize(("t_cut", "ok"), [(442.0, True), (442.5, False)])
+def test_no_recipes_cutoffs_drop_more_than_the_bound(t_cut, ok):
+    # O179 R2: Σ w·k(T_cut)·t <= 2.87e-5 over 1,500 s. The stick is all cellulose_like (w = 1), so with the fixture's
+    # A = 1e10 /s and E = 1.5e5 J/mol the bound falls at E / (R ln(A t / 2.87e-5)) = 442.20 K; k grows 9% per K there
+    def edit(doc: dict[str, Any]) -> None:
+        doc["reactions"]["pyrolysis_like"]["t_cut_k"] = t_cut
+
+    if ok:
+        _catalogue(chemistry=_chemistry(edit))
+    else:
+        found = _refused(RefusalCode.CUTOFF_TRUNCATES, lambda: _catalogue(chemistry=_chemistry(edit)), "stick_like")
+        assert found.field == "t_cut_k"
+
+
+def test_a_product_is_weighted_by_the_most_it_can_become():
+    # A cut reaction on char weighs what char can reach, not its share at insertion (none): 0.25 of the stick, through
+    # pyrolysis_like's yield; a component on a cycle of reactions may reach anything, so it weighs 1
+    stick = _recipe(RECIPE_DOCS[0])
+    assert dict(largest_fractions(stick, {}, _chemistry())) == {
+        "cellulose_like": 1.0,
+        "char_like": 0.25,
+        "wax_like": 0.0,
+    }
+
+    def cycle(doc: dict[str, Any]) -> None:
+        back = copy.deepcopy(doc["reactions"]["pyrolysis_like"])
+        back.update(reactant="char_like", yields={"cellulose_like": 1.0})
+        doc["reactions"]["back_like"] = back
+        doc["components"]["char_like"]["formula"] = {"C": 1}
+        del doc["components"]["char_like"]["mass_fractions"]
+
+    looped = largest_fractions(stick, {}, _chemistry(cycle))
+    assert looped["cellulose_like"] == looped["char_like"] == 1.0
+    assert looped["wax_like"] == 0.0
 
 
 def test_leaving_retired_out_and_writing_it_empty_read_alike():
@@ -592,6 +648,7 @@ def test_a_retired_name_is_never_live_and_never_shares_an_id(retired):
 def test_a_hand_built_chemistry_meets_the_files_rules():
     # Trust S1: names, retired ids and table keys were unchecked when built by hand
     chem_ = _chemistry()
+    cut = chem_.cutoff
     bads: list[tuple[Any, RefusalCode]] = [
         ({"compnents": {"gone": 1}}, RefusalCode.UNKNOWN_FIELD),  # misspelt: was silently dropped (delta Trust D1)
         (None, RefusalCode.BAD_SHAPE),
@@ -599,9 +656,16 @@ def test_a_hand_built_chemistry_meets_the_files_rules():
         ({"recipes": [1]}, RefusalCode.BAD_SHAPE),
     ]
     for bad, code in bads:
-        _refused(code, functools.partial(Chemistry, chem_.components, chem_.species, chem_.reactions, bad))
+        _refused(code, functools.partial(Chemistry, chem_.components, chem_.species, chem_.reactions, bad, cutoff=cut))
     swapped = {"pine": chem_.components["wax_like"], **{k: v for k, v in chem_.components.items() if k != "wax_like"}}
-    _refused(RefusalCode.BAD_NAME, lambda: Chemistry(swapped, chem_.species, chem_.reactions), "holds the entry")
+    _refused(RefusalCode.BAD_NAME, lambda: Chemistry(swapped, chem_.species, chem_.reactions, cutoff=cut), "holds the")
+    _refused(RefusalCode.MISSING_FIELD, lambda: Cutoff(20.0, 5.0, {}))  # a hand-built cutoff is cited, as the file's
+    cited = {key: {"tag": "engineering", "source": "x"} for key in ("ambient_cap_c", "margin_k")}
+    _refused(RefusalCode.OUT_OF_RANGE, lambda: Cutoff(20.0, 0.0, cited))  # a margin of 0 is no margin
+    looses: list[Any] = [{"ambient_cap_c": 20.0, "margin_k": 5.0}, None]
+    for loose in looses:  # the cutoff as the file spells it is not a Cutoff
+        made = functools.partial(Chemistry, chem_.components, chem_.species, chem_.reactions, cutoff=loose)
+        assert _refused(RefusalCode.BAD_SHAPE, made).field == "cutoff"
     source = {"density_kg_m3": {"tag": "engineering", "source": "x"}}
     names: list[Any] = ["a\u202eb", 7, "x" * 10**6]
     for name in names:

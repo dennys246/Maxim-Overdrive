@@ -152,7 +152,7 @@ _NAMES_CORE = frozenset({
     "collections.abc.Iterator", "collections.abc.Mapping", "collections.abc.Sequence", "contextlib.contextmanager",
     "dataclasses.asdict", "dataclasses.dataclass", "dataclasses.field", "dataclasses.replace",
     "enum.StrEnum", "functools.cached_property",
-    "functools.partial", "hashlib.sha256", "math.ceil", "math.fsum", "math.nextafter",
+    "functools.partial", "hashlib.sha256", "math.ceil", "math.exp", "math.fsum", "math.nextafter",
     "math.inf", "math.isfinite", "math.log", "math.nan", "math.pi", "math.prod", "math.sqrt", "numbers.Integral",
     "numbers.Real", "numpy.arange", "numpy.argmin", "numpy.argwhere", "numpy.asarray",
     "numpy.ascontiguousarray", "struct.pack",

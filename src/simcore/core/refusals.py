@@ -82,6 +82,8 @@ class RefusalCode(StrEnum):
     NOT_A_PID = "not_a_pid"
     # step 6c: a replay given other inputs than its log was recorded with (boundaries §6.3: refused, loudly)
     CONTENT_MISMATCH = "content_mismatch"
+    # chemistry v1: a recipe whose cutoffs drop more than fire_solid §4.2's bound (O179)
+    CUTOFF_TRUNCATES = "cutoff_truncates"
 
 
 class Refused(ValueError):
@@ -208,6 +210,7 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.JOINT_LOADING: _c(_L),
         RefusalCode.NOT_A_PID: _c(_S, _L),  # a record built at the door, or read from a log
         RefusalCode.CONTENT_MISMATCH: _c(_L),
+        RefusalCode.CUTOFF_TRUNCATES: _c(_L),
     }
 )
 

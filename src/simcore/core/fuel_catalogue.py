@@ -3,10 +3,10 @@
 A recipe file is read by ``RECIPE`` and built by ``Recipe``, which holds that file's own rules. ``FuelCatalogue`` is
 the one validating constructor over all the loaded tables (the material table, the chemistry, the recipes and the world
 limits), all or nothing: every name a recipe uses resolves, no name is in two namespaces, no id is taken twice or
-reused once retired, every variant's bounds hold, no recipe's largest object exceeds the world's limits alone, and the
-loadings fit the void at every corner of the variant box. Chemistry's own file is ``simcore.core.chemistry``'s; this
-module is separate because the two files change for different reasons (a reaction, a recipe) and together pass the
-module size limit.
+reused once retired, every variant's bounds hold, no recipe's largest object exceeds the world's limits alone, the
+loadings fit the void at every corner of the variant box, and no cutoff drops more than fire_solid §4.2's bound.
+Chemistry's own file is ``simcore.core.chemistry``'s; this module is separate because the two files change for
+different reasons (a reaction, a recipe) and together pass the module size limit.
 """
 
 from __future__ import annotations
@@ -42,6 +42,13 @@ from simcore.core.schema import Bad, Field, Format, MapOf, Nested, Real, Schema,
 AUTHORED_RELATIVE_ERROR = 5e-6  # half a unit in the sixth figure of 1.00000 (delta Physics D1)
 MAX_VARIANTS = 8  # the joint check visits every corner of the variant box: 2**8 = 256 corners at most
 MAX_LENGTH_M = 1000.0  # a scene's extent bound (scene v1), so no recipe admits an object no world could hold
+# fire_solid §4.2 (O179 R2): what the cutoffs may drop, as a fraction of an object's mass, over §4.6's longest graded
+# window. §4.6 grades mass lost at 300 s relatively (tolerance 2.5%) and quotes FDS's own spread to 0.1% of it; half
+# that digit, 0.05%, is 1/50 of the tolerance. At 25 kW/m² FDS's 25R1 run has lost 5.74% of the sample by 300 s
+# (surface density 7.32099 to 6.90074 kg/m²), the smaller of the two cases, so as a fraction of the object it is:
+TRUNCATION_WINDOW_S = 1500.0
+MASS_LOST_AT_300_S = 0.0574  # of the sample, FDS 6.11.1, MaCFP NIST-StMU-FSRI 25R1, as shipped
+MAX_TRUNCATED_MASS = 5e-4 * MASS_LOST_AT_300_S  # 2.87e-5
 
 
 @dataclass(frozen=True)
@@ -238,7 +245,7 @@ class FuelCatalogue:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "recipes", tuple(self.recipes))
-        for check in (_names_once, _ids_once, _references_resolve, _within_limits, _loadings_fit):
+        for check in (_names_once, _ids_once, _references_resolve, _within_limits, _loadings_fit, _cuts_negligible):
             check(self)
 
     @property
@@ -331,3 +338,52 @@ def _corners(recipe: Recipe) -> Sequence[Mapping[str, float]]:
         picked = {v.loading: v.max_kg_m3 if c >> i & 1 else v.min_kg_m3 for i, v in enumerate(variants)}
         out.append({**recipe.loadings, **picked})
     return out
+
+
+def _cuts_negligible(cat: FuelCatalogue) -> None:
+    """At every corner of the variant box, the mass the cutoffs may drop over ``TRUNCATION_WINDOW_S``, Σ w·k(T_cut)·t
+    with w each reactant's largest mass fraction (``largest_fractions``), is at most ``MAX_TRUNCATED_MASS`` of the
+    object (fire_solid §4.2). For n ≥ 0 a component loses at most k·t of its own mass: (rho/rho0)^n <= 1."""
+    reactions = sorted(cat.chemistry.reactions.items())
+    for recipe in cat.recipes:
+        for corner in _corners(recipe):
+            largest = largest_fractions(recipe, corner, cat.chemistry)
+            dropped = math.fsum(
+                largest[r.reactant] * r.rate_per_s(r.t_cut_k) * TRUNCATION_WINDOW_S for _, r in reactions
+            )
+            if dropped > MAX_TRUNCATED_MASS:
+                message = f"recipe {recipe.name}: its cutoffs drop {dropped:g} of its mass, over {MAX_TRUNCATED_MASS:g}"
+                raise Refused(message, code=RefusalCode.CUTOFF_TRUNCATES, field="t_cut_k")
+
+
+def largest_fractions(recipe: Recipe, loadings: Mapping[str, float], chemistry: Chemistry) -> Mapping[str, float]:
+    """Each component's largest mass fraction of the object over its life: its share at insertion (skeleton fraction
+    and ``loadings``, kg per m3 of bulk) plus, through each reaction's yield, what its reactant can give it, at most 1.
+    A component on or after a cycle of reactions may reach anything, so it takes 1."""
+    total = recipe.bulk_density_kg_m3 + math.fsum(loadings[n] for n in sorted(loadings))
+    start = {n: (recipe.components.get(n, 0.0) * recipe.bulk_density_kg_m3 + loadings.get(n, 0.0)) / total
+             for n in sorted(chemistry.components)}  # fmt: skip
+    feeds = {n: [(r.reactant, r.yields[n]) for _, r in sorted(chemistry.reactions.items()) if n in r.yields]
+             for n in start}  # fmt: skip
+    out: dict[str, float] = {}
+    for name in _fed_first(feeds):
+        sources = [out[src] * y for src, y in feeds[name]]  # every source is earlier in the order
+        out[name] = min(1.0, start[name] + math.fsum(sources))
+    return {n: out.get(n, 1.0) for n in start}
+
+
+def _fed_first(feeds: Mapping[str, Sequence[tuple[str, float]]]) -> list[str]:
+    """The components in an order where each comes after every component that feeds it (Kahn's), leaving out any on
+    or after a cycle, which ``largest_fractions`` sets to 1."""
+    waiting = {n: {src for src, _ in feeds[n]} for n in sorted(feeds)}
+    order: list[str] = []
+    ready = sorted(n for n, srcs in waiting.items() if not srcs)
+    while ready:
+        name = ready.pop(0)
+        order.append(name)
+        for other in sorted(waiting):
+            if name in waiting[other]:
+                waiting[other].discard(name)
+                if not waiting[other] and other not in order:
+                    ready.append(other)
+    return order

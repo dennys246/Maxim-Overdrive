@@ -30,7 +30,7 @@ from simcore.adapters.loaders import (
 )
 from simcore.adapters.sem import bridge
 from simcore.core import damage, physics, reductions
-from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Reaction, Species
+from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Cutoff, Reaction, Species
 from simcore.core.deposit import Deposit
 from simcore.core.exposure import standing
 from simcore.core.fuel_catalogue import RECIPE, Recipe
@@ -933,9 +933,10 @@ _BOARD_BULK = "(1 - void_fraction) / sum(fraction / density)"
 _STICK_BULK = "(1 - void_fraction) x the component's density"
 
 
-def _fire_v0_chemistry() -> Chemistry:
-    """Every value of the v0 chemistry golden, written out: a migration that drops or moves any of them is caught."""
+def _fire_v1_chemistry() -> Chemistry:
+    """Every value of the v1 chemistry golden, written out: a reader that drops or moves any of them is caught."""
     return Chemistry(
+        cutoff=Cutoff(20.0, 5.0, dict.fromkeys(("ambient_cap_c", "margin_k"), _CITED)),
         components={
             "cellulose_like": Component(
                 "cellulose_like", 1, 1500.0, {"density_kg_m3": _FIXTURE}, formula={"C": 6, "H": 10, "O": 5}
@@ -1003,14 +1004,26 @@ def _fire_v0_recipes() -> tuple[Recipe, Recipe]:
 
 def test_the_committed_fire_v0_files_still_load(tmp_path):
     # Fire's v0 goldens (6.0a) are held to every value they hold, written out here (Wire S2 and its delta), not to the
-    # shipped files: chemistry ships empty and gains cited values at v0, and 6.1 retunes the limits, so a shipped-file
-    # comparison would go red on the first such commit and invite a golden rewrite.
+    # shipped files: 6.1 retunes the limits, so a shipped-file comparison would go red on the first such commit and
+    # invite a golden rewrite. Chemistry left v0 with v1 (both tests below).
     golden = Path(__file__).parent / "fixtures" / "formats" / "v0"
-    assert load_chemistry(golden / "chemistry.yaml") == _fire_v0_chemistry()
     assert load_world_limits(golden / "limits.yaml") == WorldLimits(2000, 20000, 480000, 200.0, 0.05, 0.002)
     for name in ("recipe.yaml", "recipe_rod.yaml"):
         (tmp_path / name).write_text((golden / name).read_text())
     assert load_recipes(tmp_path) == _fire_v0_recipes()
+
+
+def test_the_committed_v0_chemistry_is_refused_by_version_not_migrated():
+    # Chemistry is repo-only (schema.Format): v1 bumped it and refuses v0, whose cutoff rule was false for real data
+    # (O179). The golden stays committed and unedited; its header still names
+    # test_the_committed_fire_v0_files_still_load, and this test is its holder now.
+    with pytest.raises(ValueError, match=r"chemistry .* version must be 1, got 0: v0 bounded each cutoff by a 1e-9"):
+        load_chemistry(Path(__file__).parent / "fixtures" / "formats" / "v0" / "chemistry.yaml")
+
+
+def test_the_committed_v1_chemistry_still_loads():
+    golden = Path(__file__).parent / "fixtures" / "formats" / "v1" / "chemistry.yaml"
+    assert load_chemistry(golden) == _fire_v1_chemistry()
 
 
 def test_the_committed_v0_rig_file_is_refused_by_version_not_migrated():
@@ -1028,7 +1041,7 @@ def test_the_committed_v1_rig_file_still_loads():
 
 def _newer(text: str) -> str:
     """A file from a future version: its version bumped, and a field that version added."""
-    for now in (1, 0):  # the rig format is at 1, the others at 0
+    for now in (1, 0):  # the rig and chemistry formats are at 1, the others at 0
         if f"version: {now}" in text:
             return text.replace(f"version: {now}", f"version: {now + 1}", 1) + "added_in_next: true\n"
     raise AssertionError("no version line")
@@ -1040,7 +1053,7 @@ def _newer(text: str) -> str:
         (RigProfile.load, DATA / "rigs" / "rig.yaml", "rig profile .* version must be 1, got 2"),
         (load_materials, DATA / "materials" / "core.yaml", "material table .* version must be 0, got 1"),
         (load_action_limits, DATA / "world" / "actions.yaml", "action limits .* version must be 0, got 1"),
-        (load_chemistry, DATA / "materials" / "chemistry.yaml", "chemistry .* version must be 0, got 1"),
+        (load_chemistry, DATA / "materials" / "chemistry.yaml", "chemistry .* version must be 1, got 2"),
         (load_world_limits, DATA / "world" / "limits.yaml", "world limits .* version must be 0, got 1"),
     ],
 )

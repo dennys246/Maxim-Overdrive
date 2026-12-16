@@ -3,8 +3,10 @@
 A chemistry document is read by ``CHEMISTRY`` and built by ``Chemistry.from_document``, which holds the file's own
 rules: ids and names once each (under Maxim's name rule) and never a retired one, every reaction's reactant a component
 and every yield a component or a species, yields summing to 1, a reacting component with exactly one composition, and
-each cutoff no hotter than its definition. Recipes and the catalogue that judges the files together are
-``simcore.core.fuel_catalogue``'s. The core reads no files; ``simcore.adapters.loaders`` does.
+each cutoff at least the declared ambient cap plus its margin (fire_solid §4.2, O179). The truncation bound weighs a
+cut reaction by its component's mass fraction, a recipe's, so ``FuelCatalogue`` holds it. Recipes and the catalogue
+that judges the files together are ``simcore.core.fuel_catalogue``'s. The core reads no files;
+``simcore.adapters.loaders`` does.
 
 Chemistry v0 is structural (owner, 2026-12-07): atom balance, the Hess solve, net-heat cycles, transitions and the RAMP
 schema with the components' thermal properties arrive with chemistry v1, before 6.1. Their keys are reserved here, so a
@@ -16,7 +18,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
@@ -41,9 +43,8 @@ _SYMBOLS = (
     "Mc Lv Ts Og"
 )
 ELEMENTS = tuple(_SYMBOLS.split())
-# fire_solid §4.2: below T_cut, where A e^(-E/(R T_cut)) = 1e-9 1/s [engineering], the rate is exactly zero.
-RATE_FLOOR_PER_S = 1e-9
 GAS_CONSTANT_J_MOLK = 8.314462618  # the SI value (exact since 2019)
+ZERO_C_K = 273.15
 
 
 @dataclass(frozen=True)
@@ -150,6 +151,14 @@ REACTION = Schema(
         Field("yields", Amounts(NAME, _FRACTION), units="kg/kg reactant", provenance=PROVENANCE),
     )
 )
+# fire_solid §4.2 (O179): a cooling surface only approaches the ambient, so a cutoff fires only above the warmest
+# ambient a scene may have, T∞,max, by a margin δ that cooling crosses. Both are declared here, with provenance.
+CUTOFF = Schema(
+    (
+        Field("ambient_cap_c", Real(lo=-ZERO_C_K, lo_open=True, hi=3000.0), units="C", provenance=PROVENANCE),
+        Field("margin_k", Real(lo=0.0, lo_open=True, hi=1000.0), units="K", provenance=PROVENANCE),
+    )
+)
 _NO_IDS: Mapping[str, int] = MappingProxyType({})
 RETIRED = Schema(
     tuple(
@@ -161,11 +170,16 @@ RETIRED = Schema(
 _NONE_RETIRED: Mapping[str, Mapping[str, int]] = MappingProxyType(
     dict.fromkeys(("components", "species", "recipes"), _NO_IDS)
 )
+_V0_REFUSED = (
+    "v0 bounded each cutoff by a 1e-9 /s rate, which put T_cut below room temperature for real kinetics; v1 declares "
+    "cutoff: {ambient_cap_c, margin_k} and holds each t_cut_k at or above their sum (fire_solid §4.2, O179)"
+)
 CHEMISTRY = Format(
     "chemistry",
-    0,
+    1,
     Schema(
         (
+            Field("cutoff", Nested(CUTOFF)),
             Field("components", MapOf(NAME, Nested(COMPONENT), MAX_ENTRIES)),
             Field("species", MapOf(NAME, Nested(SPECIES), MAX_ENTRIES)),
             Field("reactions", MapOf(NAME, Nested(REACTION), MAX_ENTRIES)),
@@ -175,6 +189,7 @@ CHEMISTRY = Format(
         ),
         reserved={k: "arrives with chemistry v1, before 6.1" for k in ("transitions", "ramps")},
     ),
+    refused={0: _V0_REFUSED},
 )
 
 
@@ -250,15 +265,31 @@ class Reaction:
         fields |= {"n": self.n, "t_cut_k": self.t_cut_k, "heat_of_reaction_j_kg": self.heat_of_reaction_j_kg}
         checked(self, REACTION, what, fields | {"yields": self.yields, "provenance": self.provenance})
         sums_to_one(self.yields, what, "yields")
-        self._cuts_only_a_negligible_rate(what)
 
-    def _cuts_only_a_negligible_rate(self, what: str) -> None:
-        """T_cut is no hotter than where the rate falls to ``RATE_FLOOR_PER_S``, compared in log space (no overflow at
-        A = 1e40): a cutoff above it would zero a rate that isn't negligible (Physics P3). One below it zeroes less."""
-        log_rate = math.log(self.a_per_s) - self.e_j_mol / (GAS_CONSTANT_J_MOLK * self.t_cut_k)
-        if log_rate > math.log(RATE_FLOOR_PER_S) + 1e-9:
-            message = f"{what}: at t_cut_k {self.t_cut_k!r} the rate is e^{log_rate:.6g}/s, above {RATE_FLOOR_PER_S:g}"
-            raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="t_cut_k")
+    def rate_per_s(self, t_k: float) -> float:
+        """k(T) = A e^(-E/(R T)) at ``t_k`` kelvin, and exactly 0 below the cutoff (fire_solid §4.2). At T_cut it is
+        k(T_cut), the largest rate the cutoff ever zeroes, which the truncation bound reads."""
+        if t_k < self.t_cut_k:
+            return 0.0
+        return self.a_per_s * math.exp(-self.e_j_mol / (GAS_CONSTANT_J_MOLK * t_k))
+
+
+@dataclass(frozen=True)
+class Cutoff:
+    """The declared ambient cap T∞,max (°C) and the margin δ (K) every cutoff clears (fire_solid §4.2, O179)."""
+
+    ambient_cap_c: float
+    margin_k: float
+    provenance: Provenance
+
+    def __post_init__(self) -> None:
+        fields = {"ambient_cap_c": self.ambient_cap_c, "margin_k": self.margin_k, "provenance": self.provenance}
+        checked(self, CUTOFF, "chemistry cutoff", fields)
+
+    @property
+    def lowest_cut_k(self) -> float:
+        """T∞,max + δ in kelvin: no cutoff may sit below it, and a cut reaction's rate is read there."""
+        return self.ambient_cap_c + ZERO_C_K + self.margin_k
 
 
 @dataclass(frozen=True)
@@ -272,13 +303,18 @@ class Chemistry:
     species: Mapping[str, Species]
     reactions: Mapping[str, Reaction]
     retired: Mapping[str, Mapping[str, int]] = _NONE_RETIRED
+    cutoff: Cutoff = field(kw_only=True)  # required: forgetting it is a TypeError, never a default cap
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "components", MappingProxyType(dict(self.components)))
         object.__setattr__(self, "species", MappingProxyType(dict(self.species)))
         object.__setattr__(self, "reactions", MappingProxyType(dict(self.reactions)))
         object.__setattr__(self, "retired", RETIRED.read(self.retired, "chemistry retired"))
-        for check in (self._keys_are_names, self._names_once, self._ids_once, self._references_resolve):
+        if type(self.cutoff) is not Cutoff:  # exactly: a subclass could skip its checks (as imagination's primitives)
+            message = f"chemistry cutoff must be a Cutoff, got {type(self.cutoff).__name__}"
+            raise Refused(message, code=RefusalCode.BAD_SHAPE, field="cutoff")
+        checks = (self._keys_are_names, self._names_once, self._ids_once, self._references_resolve, self._cuts_clear)
+        for check in checks:
             check()
 
     @classmethod
@@ -291,7 +327,8 @@ class Chemistry:
         }
         rows: dict[str, Mapping[str, Mapping[str, Any]]] = {t: doc[t] for t in tables}  # type: ignore[misc]
         built = {t: {n: make(name=n, **v) for n, v in rows[t].items()} for t, make in tables.items()}
-        return cls(**built, retired=doc["retired"])  # type: ignore[arg-type]
+        cutoff = Cutoff(**doc["cutoff"])  # type: ignore[arg-type]  # CHEMISTRY read it: a mapping of its fields
+        return cls(**built, cutoff=cutoff, retired=doc["retired"])  # type: ignore[arg-type]
 
     def _keys_are_names(self) -> None:
         tables: tuple[Mapping[str, Component | Species | Reaction], ...] = (
@@ -326,6 +363,15 @@ class Chemistry:
             for product in reaction.yields:
                 if product not in self.components and product not in self.species:
                     raise dangling(f"reaction {name}", "yields", product, "component or species")
+
+    def _cuts_clear(self) -> None:
+        """Each cutoff at or above T∞,max + δ (O179 R1): one at or below the ambient never fires, since a cooling
+        surface only approaches it, so the reaction it cuts would run forever at its ambient rate."""
+        lowest = self.cutoff.lowest_cut_k
+        for name, reaction in sorted(self.reactions.items()):
+            if reaction.t_cut_k < lowest:
+                message = f"reaction {name}: t_cut_k {reaction.t_cut_k!r} is below cap plus margin, {lowest!r}"
+                raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="t_cut_k")
 
 
 def names_once(spaces: Sequence[tuple[str, Sequence[str]]], what: str) -> None:

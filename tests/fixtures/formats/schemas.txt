@@ -9,8 +9,18 @@ action limits v0 held_by_others=False content=True old={}
   action limits.strike.min_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
   action limits.strike.max_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
   action limits.strike.default_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
-chemistry v0 held_by_others=False content=True old={}
+chemistry v1 held_by_others=False content=True old={0: 'refused'}
   chemistry reserved ['ramps', 'transitions']
+  chemistry.cutoff: Nested  (required)
+  chemistry.cutoff.ambient_cap_c: Real Real(lo=-273.15, hi=3000.0, lo_open=True) (required, units C, provenance)
+  chemistry.cutoff.margin_k: Real Real(lo=0.0, hi=1000.0, lo_open=True) (required, units K, provenance)
+  chemistry.cutoff.provenance: _Cited  (required)
+  chemistry.cutoff.provenance.ambient_cap_c: Nested  (required)
+  chemistry.cutoff.provenance.ambient_cap_c.tag: Choice Choice(words=('derived', 'engineering', 'primary', 'secondhand')) (required)
+  chemistry.cutoff.provenance.ambient_cap_c.source: Citation Citation(max_chars=512) (required)
+  chemistry.cutoff.provenance.margin_k: Nested  (required)
+  chemistry.cutoff.provenance.margin_k.tag: Choice Choice(words=('derived', 'engineering', 'primary', 'secondhand')) (required)
+  chemistry.cutoff.provenance.margin_k.source: Citation Citation(max_chars=512) (required)
   chemistry.components: MapOf max 256 (required)
   chemistry.components reserved ['absorption_coefficient_per_m', 'conductivity_w_mk', 'emissivity', 'specific_heat_j_kgk']
   chemistry.components.id: Whole Whole(lo=0, hi=65535) (required)

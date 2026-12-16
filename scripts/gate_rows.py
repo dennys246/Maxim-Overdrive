@@ -237,6 +237,7 @@ GATES: dict[str, Gate] = {
             "Component",
             "Species",
             "Reaction",
+            "Cutoff",
             "Chemistry",
             "duplicate_ids",
         )
@@ -248,6 +249,8 @@ GATES: dict[str, Gate] = {
             "Amounts.bad",
             "Citation.bad",
             "Component.has_composition",
+            "Reaction.rate_per_s",
+            "Cutoff.lowest_cut_k",
             "Chemistry.from_document",
             "dangling",
         )
@@ -260,6 +263,7 @@ GATES: dict[str, Gate] = {
         f"src/simcore/core/fuel_catalogue.py::{n}": Gate(_V, _FUEL, "no input")
         for n in (
             "Interval.bad",
+            "largest_fractions",
             "Recipe.from_document",
             "Recipe.admitted",
             "Recipe.variant_specs",
