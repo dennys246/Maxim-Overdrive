@@ -1,7 +1,7 @@
 # Spec generator spike, stage 1c: think, list, look (brief, 2026-12-11; reviewed: `reviews/specgen_stage1c/`)
 
-Stage 1b ended with no local caller candidate: R's best arm, B3, made a good object on 0.34 of test prompts, with
-precision 0.58 against `P_q` = 0.8, and a hosted model (C2) reached 0.89 (`stage1b_results.md`). The owner chose
+Stage 1b ended with no local caller candidate: R's best arm, B3, made a good object on 0.34 of test prompts; a hosted
+model (C2) reached 0.89 (`stage1b_results.md`). The owner chose
 small steps with one question each, ending in decomposition (O154), as R&D then one final test (O157), and ruled
 on the review (O156). This
 brief holds stage 1c's contract; the judge's has its own (`stage1c_j0.md`). There is no `src/` change.
@@ -11,7 +11,7 @@ brief holds stage 1c's contract; the judge's has its own (`stage1c_j0.md`). Ther
 - **No local arm is good enough.** The arms cleaned faults, not objects: C1 candidates rose from 0.27 to 0.60
   while C0 stayed at 0.41–0.46, and the rule adopted nothing on R (H3 on S).
 - **Most remaining misses are semantic.** Of 48 noted weak R items (`spikes/specgen1b_diag/`), 35 are
-  semantic (a missing part, another object, a wrong axis or shape), 14 placement, 4 world types.
+  semantic, 14 placement, 4 world types.
 - **The local models stop early.** No local attempt reached 4,096 tokens; B3's median reply is about 350 tokens
   (thinking off), C2's about 1,830 (thinking on).
 - **The world doesn't hold thin parts yet.** Cell-centre voxelization at 0.1 m leaves 36–78% of the primitives of a
@@ -168,12 +168,13 @@ A model labels in place of the owner only as `stage1c_j0.md` allows (O154).
 
 Run records are `specgen1c-run` v1. A sample's key is (step or `final`, pipeline, prompt-set hash, prompt, seed),
 where pipeline is the digest of the pack, stage 1c's three text files (read or not), model, arm, decoding,
-engine configuration and mechanisms (O181). Every call is recorded
+engine configuration and mechanisms (O181): flags `t2` and `t3`, and the view T3 shows, null without it. A sample
+makes a list call exactly under T2 and a round only under T3. Every call is recorded
 with its role (list, geometry, round k), attempt, seed and reply, and the scored object is named. Labels are
 `specgen1c-labels` v1 (rater: owner or judge; value: `yes` or `not_yes`; main reason) and the panel is
 `specgen1c-panel` v1. `parts-1`, `r1p`, `round-1`, `done-1` and `view-1` are versioned in the frozen instrument, with each
 round's message digest in its record. Each step and the final test have a frozen instrument and provenance headers. A scorer
-runs twice under different `PYTHONHASHSEED`s and prints one digest, on the tree its runs recorded. Stage 1b's two open items move to stage 1c's build (O157).
+runs twice under different `PYTHONHASHSEED`s and prints one digest, on the tree its runs recorded.
 
 A mechanism that ships sits on the generator's side of `imagination.parse` and `judge`, adds no check inside the
 gate, and reads the world's contact rule (`subcell_solids.md` §5.1, §8.4). A kept T2 is evidence for O57's Phase 6

@@ -338,3 +338,11 @@ def test_a_settings_mechanisms_are_what_its_calls_run_and_the_reader_accepts_the
     assert t2.look(on).view == VIEW_1A
     for t in (on, off):
         records.check_mechanisms(t2.mechanisms(t), "x")  # the reader takes what the setting names
+
+
+def test_a_setting_with_an_unknown_view_is_refused_before_any_call() -> None:
+    """Rulings review T-SF, A-N2, E-N4: a bad view fails where the setting is made, not after two calls."""
+    model = Model()
+    with pytest.raises(ValueError, match="no view 'view-9'"):
+        setting(model, rounds=True, view="view-9")
+    assert model.bodies == []

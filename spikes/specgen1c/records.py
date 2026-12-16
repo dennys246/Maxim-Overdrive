@@ -5,7 +5,8 @@ regenerated.
 - **A sample's key** is (step or ``final``, pipeline, prompt-set hash, prompt, seed). ``pipeline`` is the digest of
   the pack, texts, model, arm, decoding, engine configuration and mechanisms, which the header holds and the reader
   re-derives. The mechanisms (O181) are T2, T3 and the view T3 shows: two pipelines that differ only in a mechanism
-  are two pipelines, and every sample's calls are held to them (no list call without T2, no round without T3). Each
+  are two pipelines. The reader holds every sample's calls to them: a list call exactly under T2, a round only
+  under T3. That T3's rounds ran where they should and showed the named view is the scorer's check (plan step 5). Each
   identity is a content hash, so an edited file is another pipeline or set, never the same key: the prompt set and the
   pack are the SHA-256 of their file's bytes in hex, the scheme stage 1b's frozen instrument records the prompts in
   (``freeze.py``) and names a pack by (``Pack.sha256``); the engine configuration, an entry of a file, is the
@@ -95,6 +96,7 @@ def pipeline(
     on an edit to a file it never read (delta 3, F2). ``mechanisms`` is the sample setting's own
     (``t2.mechanisms``), so it names what the calls ran (O181)."""
     parts = {"pack": pack, "texts": dict(texts), "model": model, "arm": arm, "decoding": dict(decoding)}
+    check_mechanisms(dict(mechanisms), "pipeline()")  # a writer refuses the block the reader would (review T-SF)
     parts["engine"], parts["mechanisms"] = engine, dict(mechanisms)
     return {"digest": digest(parts), **parts}
 
@@ -282,8 +284,9 @@ def check_sample(rec: Mapping[str, Any], where: str) -> SampleKey:
 
 
 def check_mechanisms_ran(calls: Sequence[Mapping[str, Any]], mechanisms: Mapping[str, Any], where: str) -> None:
-    """A sample made only the calls its pipeline's mechanisms make: list calls only under T2, and under T2 a list
-    call first; rounds only under T3 (O181)."""
+    """A sample made a list call exactly when its pipeline has T2, and a round only when it has T3 (O181; the
+    schedule check puts a list call first). A T3 sample may make no round (its scored attempt failed M1): whether it
+    should have, and which view its rounds showed, only the scorer can tell (plan step 5)."""
     roles = [c["role"] for c in calls]
     if mechanisms["t2"] != (LIST in roles):
         raise FileRefused(f"{where}: a sample makes a list call exactly when its pipeline has T2")

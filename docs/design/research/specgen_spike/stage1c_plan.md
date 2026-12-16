@@ -98,7 +98,7 @@ folded as O165 rules and O165a records.
 - **Deferred here:** the pipeline digest covers the view's legend and headings (S-3 N4); the decoding names `thinking`, on and off give two digests, and the reader
   refuses a decoding without it (W-4); T3's calls per C1 candidate reported apart from T2's (N-5); the runner
   hashes what each loader parsed, `formats.yaml` included (F1); it counts a step's list refusals by code (O164); the scorer
-  refuses a round whose messages, rebuilt from its prompt's row, differ (S-1); T3 without T2's caller, built only if T2 is dropped (O182).
+  refuses a round whose messages, rebuilt from its prompt's row and the header's view, differ (S-1), and a T3 sample whose scored attempt passed M1 with no round; every pipeline's mechanisms derived, T2's by `t2.mechanisms`, stage 1b's loop alone (P, T1) by one function (O181); T3 without T2's caller, built only if T2 is dropped (O182).
   Step P notes pack 5's weight remedy favours thin sheets, which
   world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
   messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per

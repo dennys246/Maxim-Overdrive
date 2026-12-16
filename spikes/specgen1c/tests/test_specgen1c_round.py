@@ -401,12 +401,13 @@ import json, sys
 sys.path[:0] = sys.argv[1:4]
 import test_specgen1c_round as r
 model = r.Model(r.LIST, r.GOOD, r.WORSE, r.REFUSED, r.SAME)
-r.run(model, rounds=True)
+r.t2.run_sample(r.t2t.setting(model, rounds=True, view=sys.argv[4]), row=r.META, seed=r.SEED)
 sys.stdout.write(json.dumps(model.bodies))
 """
 
 
-def test_a_round_s_bodies_are_one_text_under_two_hash_seeds(tmp_path: Path) -> None:
+@pytest.mark.parametrize("view", [VIEW_1, VIEW_1A])  # each view this code renders (rulings review T-N2)
+def test_a_round_s_bodies_are_one_text_under_two_hash_seeds(tmp_path: Path, view: str) -> None:
     """Brief §5: no set or dict order reaches a round's text (its object, list, view, history and grammar). Two
     processes, PYTHONHASHSEED 1 and 2, and this one agree on every body of a three-round loop."""
     here_dir = Path(__file__).resolve().parent
@@ -421,7 +422,7 @@ def test_a_round_s_bodies_are_one_text_under_two_hash_seeds(tmp_path: Path) -> N
             "PYTHONDONTWRITEBYTECODE": "1",
         }
         done = subprocess.run(
-            [sys.executable, "-c", _PROBE, str(spikes), str(spikes / "specgen"), str(here_dir)],
+            [sys.executable, "-c", _PROBE, str(spikes), str(spikes / "specgen"), str(here_dir), view],
             cwd=tmp_path,
             env=env,
             capture_output=True,
@@ -431,7 +432,7 @@ def test_a_round_s_bodies_are_one_text_under_two_hash_seeds(tmp_path: Path) -> N
         assert done.returncode == 0, done.stderr
         got.append(done.stdout)
     model = Model(LIST, GOOD, WORSE, REFUSED, SAME)
-    run(model, rounds=True)
+    t2.run_sample(t2t.setting(model, rounds=True, view=view), row=META, seed=SEED)
     assert got[0] == got[1] == json.dumps(model.bodies)
 
 

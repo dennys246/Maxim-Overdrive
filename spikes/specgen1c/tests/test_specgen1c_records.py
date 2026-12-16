@@ -150,11 +150,14 @@ def _calls(*calls: dict[str, Any], scored: int | None = 1) -> Any:
         (_edit_head(["pipeline", "mechanisms", "thinking"], True), "the pipeline's mechanisms: "),
         (_edit_head(["pipeline", "mechanisms", "t2"], 1), "t2 and t3 are flags"),
         (_edit_head(["pipeline", "mechanisms", "t3"], "yes"), "t2 and t3 are flags"),
+        (_edit_head(["pipeline", "mechanisms", "t3"], 1), "t2 and t3 are flags"),  # rulings review E-N1
         (_edit_head(["pipeline", "mechanisms", "view"], "view-2"), "the view is one of"),
         (_edit_head(["pipeline", "mechanisms", "view"], None), "the view is one of"),
         (_edit_head(["pipeline", "mechanisms"], {"t2": True, "t3": False, "view": "view-1"}), "the view is one of"),
         (_edit_head(["pipeline", "mechanisms", "view"], "view-1a"), "isn't the digest of its parts"),
         (_edit_head(["pipeline", "mechanisms", "t3"], False), "the view is one of"),
+        (_edit_head(["pipeline", "mechanisms"], {"t2": True, "t3": False, "view": ""}), "the view is one of"),
+        (_edit_head(["pipeline", "mechanisms"], {"t2": True, "t3": False, "view": False}), "the view is one of"),
         (_edit_sample(["version"], 2), "version 2 is not 1"),
         (_edit_sample(["kind"], "header"), "not a specgen1c-run sample"),
         (_edit_sample(["extra"], 1), "unknown keys"),
@@ -296,3 +299,26 @@ def test_a_sample_making_calls_its_mechanisms_dont_is_refused(
     head, sample = _run_of(mechanisms, calls, scored)
     with pytest.raises(FileRefused, match=match):
         read_run(_write(tmp_path, head, [sample]))
+
+
+def test_every_sample_is_held_to_the_mechanisms_not_only_the_first(tmp_path: Path) -> None:
+    """Rulings review E-S1: a second sample's round, in a run without T3, is refused too."""
+    head, first = _run_of({"t2": True, "t3": False, "view": None}, CALLS[:3], 2)
+    second = sample_record(SampleKey("T3", head["pipeline"]["digest"], PROMPTS, "p2", 7), PROMPT, CALLS, 3)
+    with pytest.raises(FileRefused, match="line 3: a round in a sample whose pipeline has no T3"):
+        read_run(_write(tmp_path, head, [first, second]))
+
+
+@pytest.mark.parametrize(
+    ("mechanisms", "reason"),
+    [
+        ({"t2": True, "t3": True, "view": "view-9"}, "the view is one of"),
+        ({"t2": True, "t3": False, "view": "view-1"}, "the view is one of"),
+        ({"t2": 1, "t3": False, "view": None}, "t2 and t3 are flags"),  # rulings delta D-N1: the flag, not a key
+        ({"t2": True, "t3": False}, "mechanisms: "),
+    ],
+)
+def test_a_writer_refuses_a_block_the_reader_would(mechanisms: dict[str, Any], reason: str) -> None:
+    """Rulings review T-SF: ``pipeline`` holds its mechanisms to the reader's check before it digests them."""
+    with pytest.raises(FileRefused, match=r"pipeline\(\).*" + reason):
+        _pipe(mechanisms)
