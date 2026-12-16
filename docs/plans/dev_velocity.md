@@ -187,7 +187,7 @@ V6's scene check carries it. Until it lands, B67 names the gap.
 ## 7. Order
 
 1. V1's profile flag and V2, cheap and independent; then V1's xdist branch, with the lock move.
-2. The owner's rulings on A, B and C.
+2. The owner's rulings on A–D: O180.
 3. V3 and V4 on the records machinery, then B.
 4. V5 with A, in `docs/code_review.md`.
 5. V6, carrying §5's refusal, and V7, alongside the work they serve.
