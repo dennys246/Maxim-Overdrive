@@ -477,7 +477,8 @@ grids, and its refusal held by a cross-grid test.
   `path_version` never ahead of its `path_mm` (plant: drop the send; the client test sees no table).
   Each session's message is encoded for its own actor (`bodies.md` §7.2; 5b's encoder takes the viewing actor as a
   required parameter): plant, the push loop encodes one view for every session, and a two-session test sees the
-  other actor's needs and `charge`.
+  other actor's needs and `charge`. A session that connects after a join gets every appearance row (`bodies.md` §4;
+  plant: send only rows that changed since the last tick, and a late session's test sees no figure).
 - Wire units (`sim_core.md` §6, O176): the registry's columns and `client_objects.md`'s take units only from
   `fields.UNITS` (plant: a column with a unit outside it fails the registry test).
 

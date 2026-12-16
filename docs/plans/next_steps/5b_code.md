@@ -34,7 +34,8 @@ Two rules of this brief (the owner may overrule them when ruling the cut) bind i
 - **Each format's shape moves once in the step.** A format here is any versioned thing 5b creates or changes: the
   intent log and its header members (`boundaries.md` §6.3), the record and its kinds (the agent lifecycle records
   included), the action vocabulary, the tick digest's scheme and members (`sim_core.md` §9), scene, `actions.yaml`,
-  the body instance, and the archetype, item, item-number and need files. Every change to a format's shape (a member,
+  the body instance, and the archetype, item, item-number, need and coupling files (the wire protocol has its own
+  bullet below). Every change to a format's shape (a member,
   a record kind, a field) lands in the one PR that takes its next version; later PRs change only the values those
   members carry, each break named in its commit (`sim_core.md` §12). A member whose content comes later exists from
   that PR, empty in the form its owner section gives; if the owner section gives no empty form, ask the owner. A
@@ -62,7 +63,7 @@ owns the bars. Points the checklist doesn't carry:
   before measuring (B30); §11's derived core-node bar is the model. A miss is a strict red gate and a Known gap with
   its numbers, never a loosened band.
 - **Validation:** each line `bodies.md` §11 lists, against cited data. A miss ships as a Known gap with its numbers.
-- **The `kindle` deposit** is a marked, scheduled band-aid: `TEMPORARY(phase1/torch-pilot)`, in a module of its own so
+- **The `kindle` deposit** is a marked, scheduled band-aid: `TEMPORARY(phase1/torch-pilot)`, in a module of its own (`core/kindle.py`) so
   the roadmap's file entry flags nothing permanent, and the four `ignite` red gates' precondition moved onto it (checklist).
 - **`douse`:** a player can't put a fire out from 6.1b to Phase 2 (O173 R4). The Known gap is 6.1b's, not yours;
   don't build a water sink.
@@ -70,7 +71,7 @@ owns the bars. Points the checklist doesn't carry:
   receipts in `phase1/agents`, so no receipt ships before its sense (O174).
 - **What K1 reads** (`bodies.md` §9) is a contract K1 builds on; don't build K1's moving regions.
 - **Replay:** the live replay golden becomes the format-refusal fixture when 5b moves the log's version (a step
-  merging after 5b re-records the new live directory, not the old one). The old golden stays committed ; the new one is recorded on CI's Linux
+  merging after 5b re-records the new live directory, not the old one). The old golden stays committed; the new one is recorded on CI's Linux
   image, never on a Mac (O152, O153; `bodies.md` §12).
 
 **Not yours:** everything `bodies.md` §1 lists under "Doesn't build"; the receipts and their layer-6 mapping
@@ -87,7 +88,7 @@ and per-actor budget values (`phase1/agents`, O184).
   separate module; and `fields.py`, `refusals.py`, `intents.py`, `applier.py`, `physics.py`, `law.py`,
   `stepping.py`, `writers.py` (the store's writer and its token), `simulation.py`, `frames.py`, `tick_digest.py`,
   `scene.py`, `inputs.py` (the header's world part names the new documents), `checkpoint.py`, `schema.py`,
-  `limits.py`, `world.py`, `deposit.py` and `exposure.py` (`kindle`'s interim deposit, `ignite` retired),
+  `limits.py`, `world.py`, `deposit.py`, `exposure.py` and `kindle.py` (`kindle`'s interim deposit, `ignite` retired),
   `topology.py` (only where an item rests and re-rests), and `stimuli/` if the SEM 5a half created it.
 - `src/simcore/adapters/`: `loaders.py` (the new file gates) and `sem/bridge.py` (`ignite` and `extinguish` go, the
   membrane's 5b half). `src/simcore/protocol/` (the `bodies` message, `welcome`, the grammar's new dtypes, the
@@ -133,12 +134,15 @@ test -f content/items/type_index.yaml                              # item number
 ! grep -qn '^PROTOCOL = 0' src/simcore/protocol/messages.py || exit 1             # the bodies message's bump
 ! grep -qn '^VOCABULARY = 0' src/simcore/host/intent_log.py || exit 1             # action vocabulary v1
 ! grep -qn 'raw-1"' src/simcore/core/tick_digest.py || exit 1                     # the digest's new members
-test "$(ls -d tests/fixtures/replay/*/ | wc -l)" -ge 2            # the old golden kept, a new one recorded
+for d in $(git ls-tree -d --name-only origin/main tests/fixtures/replay/); do test -d "$d"; done   # every old golden kept
+test "$(ls -d tests/fixtures/replay/*/ | wc -l)" -gt "$(git ls-tree -d --name-only origin/main tests/fixtures/replay/ | wc -l)"  # one new
+grep -rqwE 'agent_ready|agent_failed' src/simcore                # the lifecycle record kinds
+grep -rqE '"(join|leave)"' src/simcore                           # join and leave
 for t in tests/test_bodies.py tests/test_items.py tests/test_needs.py tests/test_core_node.py \
-         client/tests/unit/test_bodies_decoder.gd; do
+         client/tests/unit/net/test_bodies_decoder.gd; do
   test -f "$t"; git cat-file -e "origin/main:$t" 2>/dev/null && exit 1   # each new in this step
 done
-.venv/bin/pytest -q tests/test_bodies.py tests/test_items.py tests/test_needs.py tests/test_core_node.py \
+MAXIM_OVERDRIVE_ALL_TIERS=1 .venv/bin/pytest -q tests/test_bodies.py tests/test_items.py tests/test_needs.py tests/test_core_node.py \
   tests/test_replay.py tests/test_intent_log.py tests/test_wire.py tests/test_fields.py tests/test_cross_tier.py
 .venv/bin/python scripts/godot_check.py >/dev/null                 # the decoder's tests run here
 .venv/bin/python scripts/lint_standards.py --base origin/main >/dev/null
