@@ -7,35 +7,8 @@ folds every foundations BLOCKER and SHOULD-FIX that touches it, and the owner's 
 (§7.1, §7.4, §8.1, §9.3) were revised on 2026-11-17 to match `npcs_and_sem.md` v3 (O6a, O7a, O13). Two fold tables
 (Review records, at the end) map each finding to where it landed.
 
-**What changed from v2, in short:**
-- **Mode (a) is dropped (O6).** Agents follow a host-driven embeddable contract: the host steps them, they return
-  values, and the host owns every LLM call (§7; since 2026-11-17 by executing the requests `think` returns, O6a). This removes the agent lane's data race, the
-  deadlock and the missing thought seam the review found.
-- **The write window is ownership, not a flag**, because a view unlocked in one window stayed writable after it
-  (§4.1). Frames are copies, published on change, with a stated cadence and thread scope (§4.2).
-- **The layers are fixed** where the review showed contracts that would fail the day their modules exist (§2.2).
-- **The log record gains `apply_us`, one ordering key, and kinds for speech, cancellation and failure;** `memory_write`
-  leaves the world log (§6).
-- **NPCs get a closed tool roster and a per-agent home,** and thoughts get budgets (§5.3, §5.4).
-- **`phase1/gates` ships only what has a caller then,** and the agent foundations get their own PR (§11.1).
-
-**What changed from v1, in short:**
-- The sealed core is defined by what runs on the simulation lane, deny by default, and it now includes the code that
-  writes the world (the bridge's write half and `place`). v1 sealed a package that didn't write anything.
-- Writes are guarded by ownership: the world's arrays are read-only except inside one write window. Observation reads
-  immutable per-tick frames. v1's read-only views guarded copies and could be undone in one line.
-- Untrusted input is guarded at its sources (which modules may read files, JSON, YAML, sockets or the environment)
-  plus an explicit gate registry. v1's lint keyed on parameter annotations and couldn't see the real door.
-- One pipeline for every input, with authority per record kind and identity stamped from the channel. v1's "one
-  door, same limits" had no authority model.
-- The intent log record is defined. v1 promised one log without saying what was in it.
-- The agent substrate has a home: an engine-defined `AgentPort`, run outside the sealed core. v1's seal contradicted
-  the lanes design.
-- Maxim is reached through named adapters with declared surfaces, not "only `sem_env`".
-- New boundaries: the rendering tier never reaches physics; no file IO in the core; a shared intents layer; a
-  geometry layer; percepts only through physical channels (B-13).
-- The migration is not mechanical. It creates no empty game package, measures coverage by directory, and pins a
-  merge order.
+**What changed from v1 and v2** is history, kept in their reviews and folds (`docs/design/reviews/boundaries/`,
+`reviews/foundations_v1/`); the contract is the sections below.
 
 ## 0. Decisions this design rests on (owner, 2026-11-16)
 
@@ -418,13 +391,22 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
     the tick, below `tick_us`; foundations Arch S7, DR-S2, Wire S4). Never a float;
   - `params`: the **typed canonical** form after stage 1, so later gate tightening doesn't change old replays; a
     raw-payload audit field is optional, and absent from v0;
-  - `target`: a **stable id** (a region name or persisted entity id), resolved at the door. Nothing identity-based
-    crosses into the log;
+  - `target`: a **stable id** (a region name or persisted entity id), resolved at the door; null for a kind aimed
+    at a point (record v1). Nothing identity-based crosses into the log;
   - `invocation`: optional and opaque, an agent's Maxim invocation pid (null for players). The host copies it and
     never mints or computes one. It is null, never a stand-in (no uuid, no executor `invocation_id`), until Maxim's
     G17 stage builds `PhysicalEventId`; until then any non-null value is refused (`not_a_pid`), and once the type
     exists any non-null value that isn't a pid.
 - **The record's `seq`** is the client message's (`tile_and_client.md` §3.3).
+- **`join` and `leave` lines** are network-lane records: no `seq` or `apply_us`, keyed `(apply_tick, kind_rank, 0,
+  actor_id, 0)`, so a `join` and a `leave` in one tick, one actor's included, never tie. The host stamps `actor_id`
+  at the door, before logging, from its own counter, which advances on every stamp and never reads the world; it
+  stamps a join's id and apply tick together, so ids rise with `apply_tick`. A refused join consumes its id. Ids
+  start at 1 and are never reused in a log's lineage (a rejoin is a new id). The counter is seeded from the world's
+  `last_actor_id` (`sim_core.md` §9 member 7, checkpointed) at construction and at each restore; a join stamped for a
+  tick past the checkpoint isn't in the resumed lineage. Replay reads stamped ids and runs no counter. A `join`
+  carries the tick, id, `body_key`, archetype, spawn, the body instance inline (read through its `Format`, at the
+  header's version, §6.3) and the binding table or null; a `leave`, the tick and id. Stage 2: `bodies.md` §6.2.
 - **Derived, never input:** receipts, refusal reasons, destroyed volume, `ModulatorResult`s, spec ids, provenance
   (within a segment, `ip_and_licensing.md` §6). Replay recomputes and digest-checks them.
 - **What is logged, kind by kind (foundations TB2-S2, DR-S8):**
@@ -440,9 +422,9 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 <!-- contract: ordering.key: (apply_tick, kind_rank, apply_us, actor_id, seq) -->
 - **One ordering key, stated here and nowhere else (foundations DR-S3, Wire S4; supersedes `realtime_lanes_coop.md`
   §4.2's arrival-order `host_seq`):** `(apply_tick, kind_rank, apply_us, actor_id, seq)`. Controls and joins rank
-  before intents: `kind_rank` `[engineering]` is join/leave 0, `time` 10, moves 20, `kindle`, `strike`, `douse`,
-  `imagine` 30, and `ignite` (vocabulary v0 only) 30, host commands (§6.1's: advance, rig selection, save, load,
-  admin `set_material`) 40, so a tick's world actions apply before the host's own operations (owner, 2026-11-21, via
+  before intents: `kind_rank` `[engineering]` is `join` 0, `leave` 1 (so a tick applies its joins, then its leaves, each in `actor_id` order), `time` 10, moves, posture and gaze 20,
+  `kindle`, `strike`, `douse`, `imagine`, grab, drop and regulate 30, and `ignite` (vocabulary v0 only) 30, host
+  commands (§6.1's: advance, rig selection, save, load, admin `set_material`) 40, so a tick's world actions apply before the host's own operations (owner, 2026-11-21, via
   phase1/sim-clock), leaving room. The log is written in that order, so a replay never sorts. Float accumulations over
   named collections (today the deposit over `sources`) iterate in sorted-key order. Ordering keys are
   integers (D-N2).
@@ -451,25 +433,26 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 - **Replay reproduces the world, never the agents (foundations DR-S7).** Under O3 and O6 replay never runs Maxim, so
   it reproduces `World` bit for bit and no agent state. Why an NPC chose something needs a tier-2 **rerun**, against
   the rerun manifest (§6.3). So a save is a checkpoint plus the log for the world, and agent homes are saved as state.
-  CLAUDE.md's replay sentence is scoped to the world when this lands (§11.2).
 
 ### 6.3 The log header (D-B2, D-S4)
 
 - Content digests of the scene, the registry (from `world_v2.md` §8), the truth constants (including `tick_us`), both material files after the split (the
   engine's and the content's), the action limits, the imagination budgets and the SEM vocabulary, and of the body
-  archetypes, items, spawns and the navigation constants (tile WT-S3); the run seed; the host's initial
+  archetypes, item types, need and coupling files, spawns and the navigation
+  constants (tile WT-S3); the run seed; the host's initial
   `latency_policy` and thought-pace table (later changes are control records, §6.2). Rate limits are pre-log and
   stay out.
 - **Each material data file** (`fire_solid.md` §5.1) by logical name (no path), its version and its digest, plus
   one digest over the sorted recipe set (Wire S7).
 - **Every version:** vocabulary, scene format, action limits (`actions.yaml`), protocol, registry, materials
-  (world_model F16).
+  (world_model F16), the body instance; and each body, need and coupling law's name, version and cadence in tick
+  order (`sem_stimuli.md` §4.1), in the world part, refused on mismatch.
 - **The log's root id and the segment number** (each restore opens a segment), recorded so replay reproduces
   `session_id` (O43, O45; `npcs_and_sem.md` §6.6).
 - **The SEM stimulus slots** (`sem_stimuli.md` §5): `STIMULUS_SCHEMA_VERSION`, the `BoundFrame` and receipt
   versions, rows by sorted name with unit, site set and version, each law's version, the lanes, id maps, truth
   constants (K tolerance and its Ω error, the event byte budget, the largest cognition divisor, the maximum emitter
-  count, refresh and clustering parameters, cutoff floors). Bodies and bindings ride `join` records.
+  count, refresh and clustering parameters, cutoff floors). Body instances and bindings ride `join` lines (§6.2).
 - **Header v0 (O123):** `simcore/host/intent_log.py`'s `HEADER`; its world part, grid spacing included, is refused
   on mismatch, and the SEM slots are reported; the rig is dropped, the engine SHA is environment, `derivation_version`
   waits for F15.
@@ -506,20 +489,23 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 
 | Writer | Writes | Class |
 |---|---|---|
-| `Simulation.from_scene`, the save's construction half | cells, regions, through `Topology` | construction (opens the window before the clock starts) |
+| `Simulation.from_scene`, the save's construction half | cells, regions, through `Topology`; the scene's items; at load, body and item state | construction (opens the window before the clock starts) |
 | the applier: strike | a damage `Load` (`sim_core.md` §5.1) | intent application |
 | the applier: ignite, douse | `sources` | intent application |
 | the applier: `imagine` (stage 2, `imagination.judge`) | topology requests, in its record's batch | intent application |
+| the applier: join, leave, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors | intent application |
+| the motion step | motion state, pose, resting items' points | motion |
 | `Topology` | cells, regions: every world edit, per batch | world edit (`sim_core.md` §5.1) |
-| the laws in `Simulation.step` | their declared fields | physics |
+| the laws in `Simulation.step`; the body laws (`contact.py`, `tissue.py`, `irradiance.py`), need laws and couplings | their declared fields | physics |
 
+- **The body store's writers** are exactly the rows above that write it, held by an ownership scan; this table is
+  their one owner.
 - `StructureModulator.apply` stops being public. Its world-writing half becomes the applier; its gate half stays in
   the adapter.
 - **A scheduled band-aid, marked.** After `phase1/boundaries`, `execute` calls the applier synchronously with no log.
-  It gets a `TEMPORARY(phase1/agents): …` marker in the adapter, listed under Phase 1 in `docs/roadmap.md` (S11). v2
-  targeted `phase1/sim-clock`, which can't remove it: the synchronous path ends only when `execute` stops applying,
-  which is the agent foundations PR (foundations Arch S5). There, `execute` only parses, checks the bound actor and
-  appends the intent to the stepping agent's outbox, returning a pending, `neutral` result
+  It gets a `TEMPORARY(phase1/agents): …` marker in the adapter, listed under Phase 1 in `docs/roadmap.md` (S11). It
+  ends when `execute` stops applying, in the agent foundations PR (foundations Arch S5). There, `execute` only
+  parses, checks the bound actor and appends the intent to the stepping agent's outbox, returning a pending, `neutral` result
   (`npcs_and_sem.md` §6.2).
 
 ## 7. Agents, time and the action contract
