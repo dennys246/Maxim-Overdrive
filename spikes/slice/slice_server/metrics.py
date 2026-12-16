@@ -14,13 +14,12 @@ the report says it loudly when it didn't (a replay that diverged describes some 
 
 from __future__ import annotations
 
-import json
 import statistics
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-from slice_server import LOG_VERSION, RULES_VERSION, alley, config
+from slice_server import LOG_VERSION, RULES_VERSION, alley, config, logbook
 from slice_server.intents import Intent, Say, parse
 from slice_server.sim import ENGINE, Sim
 
@@ -107,11 +106,6 @@ def observe(
     return seen, sim
 
 
-class LogRefused(ValueError):
-    """A session log this slice can't replay: another layout or engine cadence, data that doesn't parse, or a file
-    that isn't a whole log (a server killed mid-write). The message says which."""
-
-
 def log_meta(dx_m: float, *, data: dict[str, object]) -> dict[str, object]:
     """The log's first record: its layout version, the grid, the engine's cadence and the data files (``config.raw``)
     it was played on, so a replay after a retune still runs the tuning the session had."""
@@ -126,21 +120,6 @@ def log_meta(dx_m: float, *, data: dict[str, object]) -> dict[str, object]:
             "data": data,
         }
     }
-
-
-def _check_meta(path: Path, records: list[dict[str, object]]) -> dict[str, object]:
-    meta = records[0].get("meta") if records and isinstance(records[0], dict) else None
-    if not isinstance(meta, dict):
-        raise LogRefused(f"{path.name} doesn't start with a meta record")
-    version = meta.get("log")
-    if version != LOG_VERSION:
-        raise LogRefused(
-            f"{path.name} is a {version or 'pre-version'} log; this slice reads {LOG_VERSION} only (a log replays only"
-            " on the engine it was recorded on)"
-        )
-    if meta.get("engine") != log_meta(0.0, data={})["meta"]["engine"]:  # type: ignore[index]
-        raise LogRefused(f"{path.name} was recorded at engine cadence {meta.get('engine')}, this slice runs another")
-    return meta
 
 
 @dataclass(frozen=True)
@@ -158,28 +137,16 @@ class LogParts:
 
 
 def _records(path: Path) -> list[dict[str, object]]:
-    records = []
-    for number, line in enumerate(path.read_text().splitlines(), 1):
-        try:
-            record = json.loads(line)
-        except json.JSONDecodeError as exc:
-            why = f"{path.name} line {number} isn't a whole record ({exc.msg}); was the server killed mid-write?"
-            raise LogRefused(why) from exc
-        if not isinstance(record, dict):
-            raise LogRefused(f"{path.name} line {number} isn't a record")
-        records.append(record)
-    return records
+    """The log's records, read by the one strict reader the redactor shares (``logbook.read``)."""
+    return [record for _, record in logbook.read(path)]
 
 
 def read_log(path: Path) -> LogParts:
     records = _records(path)
-    meta = _check_meta(path, records)
-    try:
-        cfg, dx_m = config.parse(meta.get("data")), float(meta["dx_m"])  # type: ignore[arg-type]
-        rules = meta.get("rules")
-        return replace(_parts(cfg, dx_m, records[1:]), rules=None if rules is None else str(rules))
-    except (ValueError, KeyError, TypeError) as exc:  # LogRefused and the wire's refusals are ValueErrors too
-        raise LogRefused(f"{path.name} can't be replayed: {type(exc).__name__}: {exc}") from exc
+    meta: dict[str, object] = records[0]["meta"]  # type: ignore[assignment]  # logbook.read held it
+    # logbook.read has held every record, the data and the grid to what the server writes and a world builds from
+    cfg, dx_m, rules = config.parse(meta.get("data")), float(meta["dx_m"]), meta.get("rules")  # type: ignore[arg-type]
+    return replace(_parts(cfg, dx_m, records[1:]), rules=None if rules is None else str(rules))
 
 
 def _parts(cfg: config.SliceConfig, dx_m: float, records: list[dict[str, object]]) -> LogParts:
