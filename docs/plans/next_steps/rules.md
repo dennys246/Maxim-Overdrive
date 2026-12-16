@@ -2,7 +2,7 @@
 
 This file is the one owner of how a step started from a brief in this folder runs (O113). Briefs 1a to 5 carry their
 own copy of the older rules, and those copies stay as they were. Each brief from step 6a on links here and states
-only its own done: its scope, the files it may touch, its exit test, its review lenses and its reserved ids.
+only its own done: its scope, the files it may touch, its exit test and its review lenses.
 
 ## Before you start
 
@@ -20,7 +20,7 @@ only its own done: its scope, the files it may touch, its exit test, its review 
   `.worktrees/_tools`, or `.worktrees/_durable/` (committed reviews cite it). Before writing a file, check whether it exists, and if it does and you didn't write it, stop.
 - **Never disturb a run on the Mac mini that isn't yours:** stage 1b's final test and its scoring run there while
   they last (`spikes/specgen1b/README.md`).
-- **Scope:** touch only the files your brief lists, plus, always, the record files your reserved ids are for and the
+- **Scope:** touch only the files your brief lists, plus, always, the record files you write and the
   indexes `scripts/records.py index` regenerates from them (Records, below). Anything else you find becomes an open item with an owner and a
   trigger, in your PR's roadmap edit or its review record. It is not work for your session.
 
@@ -50,10 +50,12 @@ only its own done: its scope, the files it may touch, its exit test, its review 
 ## Records
 
 Lessons, decisions, Known gaps and backlog rows are one file per record (`docs/design/records_layout.md`). Write
-them last, take only the ids your brief reserves, regenerate the indexes with `.venv/bin/python scripts/records.py
-index` (never by hand), and release an unused id in your PR body. If you need an id your brief doesn't reserve, ask
-the owner; without an answer, write no record id. The reservations hold for a step's first run; a rerun takes the ids
-the owner names when starting it (O79 part 3). A multi-session step's later sessions share its block.
+them last. Mint each id when you write its record (O177): `git fetch origin`, then take the next number free on
+`main` and on every branch, checked with `git ls-tree` over every local and remote branch, since a session may hold
+records it hasn't pushed. Regenerate the indexes with `.venv/bin/python scripts/records.py index` (never by hand). If
+another branch takes the same id first, the branch merged second renumbers with `scripts/records.py renumber`
+(CLAUDE.md, "A record id names one record"). A brief written before O177 that reserves ids keeps its block until its
+step merges.
 
 ## Gate, push, CI, clean-up
 
@@ -65,8 +67,9 @@ the owner names when starting it (O79 part 3). A multi-session step's later sess
   must print `prepush: PASS <sha>` for the exact commit you push; rerun it after every fold. Logs go to your
   scratchpad, never the worktree. Don't edit the tree while the gate runs.
 - **Push and open the PR only with the owner's go-ahead in that turn.** Push your own branch only. Never merge.
-- **CI:** after the push, wait until all five jobs exist, then read every one. A job that never ran (no runner, a
-  mirror down, cancelled for capacity) is reported as not run, never counted as a pass.
+- **CI:** after the push, wait until all six jobs exist (four `prepush`, `golden` and `windows-shaders`, O169), then
+  read every one. A job that never ran (no runner, a mirror down, cancelled for capacity) is reported as not run,
+  never counted as a pass.
 - **After the owner merges:** remove only your own files on the mini. Before deleting any clone, run
   `git status --ignored` in it: a gitignored folder can hold the only copy of evidence a merged document cites.
 - **Public repo:** no home-directory or scratchpad paths, hostnames or private addresses in committed files or PR
