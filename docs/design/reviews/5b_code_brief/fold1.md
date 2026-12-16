@@ -21,7 +21,7 @@ author changed, by finding. "Changed" is the author's claim, which the delta rou
 | A-N2 (validation restated) | Links `bodies.md` §11 only |
 | E-N5, A-N1, W8 (#147) | Removed from the 5b design row |
 | W9 (stale row text) | Cut, O176 added |
-| W1 (binding table: 5b or the agent line) | **To the owner**: `bodies.md` §6.2 has 5b's `join` refuse an invalid binding table, while `sem_stimuli.md` §11.1 gives bindings to `phase1/agents`. Changing either is a contract ruling |
-| W7 (per-actor budget values fall between steps) | **To the owner**: no step holds them |
+| W1 (binding table: 5b or the agent line) | Ruled O184 (owner, after this fold): the refusal moves to the agent line; `bodies.md` §6.2, the checklist and the brief changed in a later commit (author's status) |
+| W7 (per-actor budget values fall between steps) | Ruled O184: the agent line's checklist holds them, and the brief's "Not yours" names them (author's status) |
 | W10 (`7_protocol.md`'s settled branch) | Not folded: outside this branch's files; trigger, step 7's session corrects its brief against O172 R4 |
 | E-N7 (`content/items/` licence) | Not folded: `content/` outside `content/poc/` is rights-reserved (`ASSETS_LICENSE.md`), and an item list is data, not an asset B8 lists; recorded |

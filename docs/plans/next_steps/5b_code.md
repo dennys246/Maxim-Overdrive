@@ -77,7 +77,8 @@ owns the bars. Points the checklist doesn't carry:
 (`phase1/agents`, checklist); the bound lane's key and its refusal (`phase1/agents`); filling the SEM header's
 `BoundFrame`, receipt and constants slots; sending the `bodies` message from the host loop (step 7, O175 R2): 5b's encoder takes the viewing actor as a required
 keyword parameter and tests each session's view (`bodies.md` §7.2); step 7's checklist holds the push loop to it; the
-content store's spec ids (its own step, O137); the imagination budget (its own step).
+content store's spec ids (its own step, O137); the imagination budget (its own step); binding tables and their refusal,
+and per-actor budget values (`phase1/agents`, O184).
 
 ## Files you may touch
 
