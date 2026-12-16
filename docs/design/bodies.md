@@ -206,8 +206,8 @@ The moves and the kindle keep tile §3.3's; the strike and imagine records keep 
 - **The lines** (keys, `actor_id` stamping, content) are `boundaries.md` §6.2's; the held item comes from the
   spawn's `holding` in the digested scene. A rejoin keeps its `body_key` under a new `actor_id`. Stage 2 refuses an
   id not above the world's `last_actor_id` (`duplicate_id`), which a join, applied or refused, raises to its id.
-- **A refused join** (no spawn for its archetype, its spawn's clearance fails, tile §1.3, or an invalid binding
-  table, `sem_stimuli.md` §3.2's `agent_failed(build)`) is logged, its code derived; it consumes its `actor_id`
+- **A refused join** (no spawn for its archetype, its spawn's clearance fails, tile §1.3; binding tables wait for
+  `phase1/agents`, O184) is logged, its code derived; it consumes its `actor_id`
   and creates no body and no item.
 - **A `leave`** frees the body, drops its held thing (§5.2) and frees
   what `sem_stimuli.md` §4.5's table says. A `leave` for an actor with no body is `no_body`.
