@@ -475,6 +475,9 @@ grids, and its refusal held by a cross-grid test.
 - The `bodies` message (`client_rendering.md` §4.1, `bodies.md` §7.1; O172 R4, O175 R2; fold3_status Wire S5, N2): the
   push loop sends one per `tick` delivery, right after it; one pending per session under a stall (latest wins); a
   `path_version` never ahead of its `path_mm` (plant: drop the send; the client test sees no table).
+  Each session's message is encoded for its own actor (`bodies.md` §7.2; 5b's encoder takes the viewing actor as a
+  required parameter): plant, the push loop encodes one view for every session, and a two-session test sees the
+  other actor's needs and `charge`.
 - Wire units (`sim_core.md` §6, O176): the registry's columns and `client_objects.md`'s take units only from
   `fields.UNITS` (plant: a column with a unit outside it fails the registry test).
 
