@@ -54,17 +54,9 @@ class Move:
 
 
 def atoms_close(given: Mapping[str, Composition | None], moves: Sequence[Move]) -> Mapping[str, Composition]:
-    """Every name's composition, the solved ones solved from ``moves``, once every move's atoms close, or a Refused
-    (``atom_balance``)."""
-    known: dict[str, Composition | None] = dict(given)
-    progress = True
-    while progress:
-        progress = False
-        for move in moves:
-            unknown = [n for n in move.coefficients if known[n] is None]
-            if len(unknown) == 1:
-                known[unknown[0]] = _solved(move, unknown[0], known)
-                progress = True
+    """Every name's composition, the solved ones solved from ``moves`` (``_solve_all``), once every move's atoms
+    close, or a Refused (``atom_balance``)."""
+    known = _solve_all(given, moves)
     for move in moves:
         if unknown := sorted(n for n in move.coefficients if known[n] is None):
             message = f"{move.name}: {', '.join(unknown)} are all solved, and one move solves one composition"
@@ -77,22 +69,50 @@ def atoms_close(given: Mapping[str, Composition | None], moves: Sequence[Move]) 
     return MappingProxyType({n: c for n, c in known.items() if c is not None})
 
 
-def _solved(move: Move, name: str, known: Mapping[str, Composition | None]) -> Composition:
-    """``name``'s composition from ``move``, every other name of which is known. The move closes to
-    ``ATOM_TOLERANCE`` per kilogram, so the solved fractions are known to that over ``name``'s coefficient: refused
-    when that is coarser than an authored composition's own precision (``AUTHORED_RELATIVE_ERROR``; a yield below
-    6e-7), and when an element comes out negative past it (Trust T1, Executor E1)."""
+def _solve_all(given: Mapping[str, Composition | None], moves: Sequence[Move]) -> dict[str, Composition | None]:
+    """Solve, in waves, each solved name from the move that leaves it the only unknown and knows it best: its error
+    bound (``_error``) is the move's ``ATOM_TOLERANCE`` plus every solved name it reads, weighted, over the name's
+    coefficient, so error carried down a chain of solves is counted (Trust DT1). A solve coarser than an authored
+    composition's precision (``AUTHORED_RELATIVE_ERROR``) waits, since a later move may know the name better; when no
+    solve is that precise and one is still possible, the best is refused (Physics DP1: names never decide which)."""
+    known: dict[str, Composition | None] = dict(given)
+    error = {n: 0.0 for n, c in given.items() if c is not None}  # a given composition's error is in ATOM_TOLERANCE
+    while True:
+        best: dict[str, tuple[float, Move]] = {}
+        for move in moves:
+            if len(unknown := [n for n in move.coefficients if known[n] is None]) == 1:
+                bound = _error(move, unknown[0], error)
+                if unknown[0] not in best or bound < best[unknown[0]][0]:
+                    best[unknown[0]] = (bound, move)
+        precise = {n: b for n, b in best.items() if b[0] <= AUTHORED_RELATIVE_ERROR}
+        if not precise:
+            if best:  # a solve is possible but none is precise enough: refuse the best of them
+                name, (bound, move) = min(best.items(), key=lambda item: (item[1][0], item[0]))
+                message = f"{move.name}: {shown(name)}'s yield {move.coefficients[name]:g} solves it only to {bound:g}"
+                raise Refused(message, code=RefusalCode.ATOM_BALANCE, field="composition")
+            return known
+        for name, (bound, move) in sorted(precise.items()):
+            known[name], error[name] = _solved(move, name, known, bound), bound
+
+
+def _error(move: Move, name: str, error: Mapping[str, float]) -> float:
+    """How well ``move`` knows ``name``'s mass fractions: (``ATOM_TOLERANCE`` + Σ |c|·error of each other name) over
+    ``name``'s |coefficient|."""
+    carried = math.fsum(abs(c) * error[n] for n, c in sorted(move.coefficients.items()) if n != name)
+    return (ATOM_TOLERANCE + carried) / abs(move.coefficients[name])
+
+
+def _solved(move: Move, name: str, known: Mapping[str, Composition | None], bound: float) -> Composition:
+    """``name``'s composition from ``move``, every other name of which is known, to within ``bound``: refused when an
+    element comes out negative past it (Trust T1, Executor E1)."""
     coefficients = move.coefficients
-    if (precision := ATOM_TOLERANCE / abs(coefficients[name])) > AUTHORED_RELATIVE_ERROR:
-        message = f"{move.name}: {shown(name)}'s yield {coefficients[name]:g} solves it only to {precision:g}"
-        raise Refused(message, code=RefusalCode.ATOM_BALANCE, field="composition")
     others = {n: c for n, c in sorted(coefficients.items()) if n != name}
     elements = sorted({e for n in others for e in known[n] or {}})
     out = {}
     for element in elements:
         rest = math.fsum(c * (known[n] or {}).get(element, 0.0) for n, c in others.items())
         out[element] = -rest / coefficients[name]
-        if out[element] < -precision:
+        if out[element] < -bound:
             message = f"{move.name}: solving {shown(name)} leaves it {out[element]:g} of {element}"
             raise Refused(message, code=RefusalCode.ATOM_BALANCE, field="composition")
     return MappingProxyType(out)

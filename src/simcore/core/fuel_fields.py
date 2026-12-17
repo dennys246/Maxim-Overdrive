@@ -2,9 +2,11 @@
 entries, number them with u16 ids, cite where a value came from, and write amounts that sum to 1.
 
 Here are the converters for those fields (``Element``, ``Amounts``, ``Citation``), the provenance record, and the rules
-both files' constructors apply (``checked``, ``sums_to_one``, ``names_once``, ``duplicate_ids``, ``dangling``). It sits
-below ``simcore.core.chemistry`` and ``simcore.core.fuel_catalogue``, which judge their own files' tables; it holds no
-table of its own.
+both files' constructors apply (``checked``, ``sums_to_one``, ``names_once``, ``duplicate_ids``, ``dangling``), and the
+tolerances more than one fuel module reads (``SUM_TOLERANCE``, ``SURFACE_T_HALF_DIGIT_K``, ``AUTHORED_RELATIVE_ERROR``,
+``KELVIN``), so none imports another's checks for a constant. ``Element`` is here because ``Amounts`` keys by it; only
+compositions (``simcore.core.fuel_composition``) use it. It sits below ``simcore.core.chemistry`` and
+``simcore.core.fuel_catalogue``, which judge their own files' tables; it holds no table of its own.
 """
 
 from __future__ import annotations

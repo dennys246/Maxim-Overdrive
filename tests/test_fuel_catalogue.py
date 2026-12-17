@@ -982,3 +982,39 @@ def test_the_v0_recipe_goldens_load_but_no_catalogue_admits_them():
     recipes = tuple(_recipe(yaml.safe_load((golden / n).read_text())) for n in ("recipe.yaml", "recipe_rod.yaml"))
     build = partial(FuelCatalogue, data.materials(), _chemistry(), recipes, data.world_limits())
     _refused(RefusalCode.NODE_COUNT, build, "deepest")
+
+
+# -- the safe-side mechanisms, each held to an exact value (delta round, Executor DE3) --------------------------------
+
+
+def test_a_share_fed_past_the_whole_object_is_held_to_one():
+    # three reactions each turning 0.4 of cellulose into wax could give the wax pool 1.2 of the stick; a share is at
+    # most the whole object
+    def three(doc: dict[str, Any]) -> None:
+        for i in range(3):
+            _smoke(doc, f"cellulose_wax_{i}", "cellulose_like", {"wax_like": 0.4})
+
+    assert _largest(_recipe(RECIPE_DOCS[0]), {}, _chemistry(three))["wax_like"] == 1.0
+
+
+def test_a_reaction_within_one_pool_moves_no_mass_into_it():
+    # a reaction freezing the liquid back to its wax (at the melt's 330 K, giving its latent heat back) stays in the
+    # wax's pool: the board's wax share stays its loading's, 50 of 825.86 kg per m3, not 1 for a cycle
+    def freeze(doc: dict[str, Any]) -> None:
+        _smoke(doc, "freeze_like", "wax_liquid_like", {"wax_like": 1.0})
+        doc["reactions"]["freeze_like"].update(heat_of_reaction_j_kg=-2e5, heat_reference_k=330.0)
+
+    board = _recipe(RECIPE_DOCS[1])
+    largest = _largest(board, {"wax_like": 50.0}, _chemistry(freeze))
+    assert largest["wax_like"] == 50.0 / (board.bulk_density_kg_m3 + 50.0)
+
+
+def test_the_heat_bound_reads_only_what_the_object_can_hold():
+    # a component no recipe holds, at the 100 J/(kg K) floor, would take c-bar to 100 and refuse the stick's 1.2e8
+    # J/kg pyrolysis (0.47 K); it is not the stick's, so c-bar stays char's 1000 and the stick loads (0.047 K)
+    def dust(doc: dict[str, Any]) -> None:
+        doc["components"]["dust_like"] = {**copy.deepcopy(doc["components"]["char_like"]), "id": 9}
+        doc["components"]["dust_like"]["specific_heat"]["value"] = 100.0
+        doc["reactions"]["pyrolysis_like"]["heat_of_reaction_j_kg"] = 1.2e8
+
+    _catalogue(chemistry=_chemistry(dust))

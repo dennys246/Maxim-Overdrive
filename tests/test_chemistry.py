@@ -507,7 +507,13 @@ _JUNK = st.recursive(
 )
 # Mostly small numeric edits, so a good file stays well formed and reaches the closure checks behind its fields
 _FACTOR = st.sampled_from([0.0, -1.0, 0.5, 1.0 + 1e-9, 2.0, 1e30]) | st.floats(-3.0, 3.0)
-_EDIT = st.tuples(st.sampled_from(_PATHS), st.sampled_from(["scale", "scale", "scale", "drop", "junk"]), _JUNK, _FACTOR)
+_GENERIC_EDIT = st.tuples(
+    st.sampled_from(_PATHS), st.sampled_from(["scale", "scale", "scale", "drop", "junk"]), _JUNK, _FACTOR
+)
+# pyrolysis_like yields a solved species: shifting its yields reaches a solve at a tiny yield (Trust DT3)
+_OPEN_YIELDS = [p for p in _PATHS if p[-1] == "yields" and "provenance" not in p]
+_TINY = st.sampled_from([1.0 - 1e-13, 1.0 - 1e-7, 1.0 - 6e-7, 1e-9]) | st.floats(0.0, 1.0)
+_EDIT = _GENERIC_EDIT | st.tuples(st.sampled_from(_OPEN_YIELDS), st.just("shift"), st.none(), _TINY)
 
 
 def _apply(doc: dict[str, Any], path: tuple[str, ...], how: str, junk: object, factor: float) -> None:
@@ -535,9 +541,9 @@ def _apply(doc: dict[str, Any], path: tuple[str, ...], how: str, junk: object, f
 
 def _shift(yields: object, share: float) -> None:
     if isinstance(yields, dict) and len(yields) >= 2:
-        a, b = sorted(yields)[:2]
-        moved = yields[a] * share
-        yields[a], yields[b] = yields[a] - moved, yields[b] + moved
+        a, b = sorted(yields)[:2]  # the second gives a share to the first: pyrolysis's solved volatiles shrink
+        moved = yields[b] * share
+        yields[a], yields[b] = yields[a] + moved, yields[b] - moved
 
 
 def _closed_doc() -> dict[str, Any]:
@@ -593,7 +599,9 @@ def test_the_chemistry_loader_builds_or_refuses_any_edit_of_a_good_file_never_cr
         Chemistry.from_document(CHEMISTRY.read(doc, "chemistry"))
         event("built")
     except Refused as refused:
-        event(f"refused {refused.code.value}")
+        event(
+            f"refused {refused.code.value}" + (" (a solve's precision)" if "solves it only to" in str(refused) else "")
+        )
 
 
 _RECIPE_PATHS = [(i, p) for i, doc in enumerate((STICK, BOARD)) for p in _paths(doc) if "provenance" not in p]
@@ -730,3 +738,47 @@ def test_a_species_specific_heat_names_a_specific_heat_ramp(ramp, quantity):
 
     found = _refused(RefusalCode.DANGLING_REFERENCE, lambda: _chemistry(edit), "species vapour_like")
     assert found.field == "specific_heat", quantity
+
+
+# -- error carried down chained solves (Trust DT1) and the best move, whatever its name (Physics DP1) ----------------
+
+
+def _chain(depth: int) -> tuple[dict[str, Mapping[str, float] | None], list[Move]]:
+    """Trust DT1's chain: s is given a hair under 1 (within its sum's tolerance); each x_i is solved from x_(i-1) at
+    yield 0.5, so each solve doubles the error it inherits."""
+    given: dict[str, Mapping[str, float] | None] = {"a": {"C": 1.0}, "t": {"C": 1.0}, "s": {"C": 1.0 - 1e-12}}
+    given |= {f"x{i:02d}": None for i in range(depth)}
+    moves = [Move("m00", "a", {"s": 0.5, "x00": 0.5}, 0.0, 300.0)]
+    moves += [Move(f"m{i:02d}", f"x{i - 1:02d}", {"t": 0.5, f"x{i:02d}": 0.5}, 0.0, 300.0) for i in range(1, depth)]
+    return given, moves
+
+
+@pytest.mark.parametrize(("depth", "ok"), [(15, True), (25, False)])
+def test_error_carried_down_a_chain_of_solves_is_counted(depth, ok):
+    # the bound at step i is about 6e-12 x 2^i: 2e-7 at the 15th solve, past 5e-6 by the 21st. Before the bound was
+    # carried, a chain of 45 built with x44 = {C: 18.6}
+    given, moves = _chain(depth)
+    if ok:
+        assert atoms_close(given, moves)[f"x{depth - 1:02d}"]["C"] == pytest.approx(1.0, abs=1e-6)
+    else:
+        _refused(RefusalCode.ATOM_BALANCE, lambda: atoms_close(given, moves), "solves it only to")
+
+
+def test_a_solve_that_reads_a_coarse_solve_inherits_its_error():
+    # one solve at yield 6.1e-7 is known to 4.9e-6, within an authored value's 5e-6; a second reading it at the same
+    # yield would be known only to 8, and is refused (Trust DT1 built it as w = {C: 8.4e6})
+    y = 6.1e-7
+    given: dict[str, Mapping[str, float] | None] = {"a": {"C": 1.0}, "b": {"C": 1.0}, "z": None, "w": None}
+    moves = [Move("m1", "a", {"b": 1 - y, "z": y}, 0.0, 300.0), Move("m2", "z", {"b": 1 - y, "w": y}, 0.0, 300.0)]
+    _refused(RefusalCode.ATOM_BALANCE, lambda: atoms_close(given, moves), "w'.s yield")
+
+
+@pytest.mark.parametrize("trace_first", [True, False])
+def test_a_name_is_solved_from_the_move_that_knows_it_best_whatever_the_order(trace_first):
+    # Physics DP1: s is yielded at 1e-7 by one move (known only to 3e-5) and at 0.5 by another; the second solves it,
+    # whichever comes first, as a file's reaction names once decided
+    given: dict[str, Mapping[str, float] | None] = {n: {"C": 1.0} for n in "abcd"} | {"s": None}
+    trace = Move("trace", "a", {"b": 1 - 1e-7, "s": 1e-7}, 0.0, 300.0)
+    big = Move("big", "c", {"d": 0.5, "s": 0.5}, 0.0, 300.0)
+    moves = [trace, big] if trace_first else [big, trace]
+    assert atoms_close(given, moves)["s"] == pytest.approx({"C": 1.0})

@@ -339,13 +339,13 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 - **Provenance:** densities, kinetics, cutoffs, heats, yields, void and bulk density each need a closed record
   (`primary`, `secondhand`, `derived`, `engineering`); a remembered value can't enter, and neither can an uncited
   composition.
-- **Closure** (fire_model §9.1): each component and species is a formula (CIAAW 2024 standard atomic weights), mass
-  fractions, or `solved`, fixed by the one move (a reaction, or a transition at yield 1) leaving it the only unknown;
-  each element closes within 3×10⁻¹², a solved yield below 6×10⁻⁷ refused. Heats close as enthalpies at each move's
+- **Closure** (fire_model §9.1): each component and species is a formula (CIAAW 2024 weights), mass fractions, or
+  `solved`, fixed by the move (a reaction, or a transition at yield 1) that knows it best, error carried down chains;
+  each element closes within 3×10⁻¹², a solve coarser than 5×10⁻⁶ refused. Heats close as enthalpies at each move's
   temperature (a reaction's `heat_reference_k`, a transition's `t_k`), Σy·h_p(T) − h_r(T) = ΔH, h(T) carrying ∫c dT
-  (Kirchhoff; species carry c; O190), each move within 0.05 K times the least c any component has at T∞,max + δ, so
-  an m-move cycle within m times that; with a cycle, κ·10⁻¹²·‖ΔH‖₂ within it too. Cited heats are coarser, so a cycle
-  needs one `derived`. No heats of formation.
+  (Kirchhoff; species carry c; O190), each move within 0.05 K times the least c any component has at T∞,max + δ, an
+  m-move cycle within m times that; with a cycle, κ·10⁻¹²·‖b‖₂ (heats less ∫c dT) within it too. A cited cycle needs one
+  `derived` heat. No heats of formation.
 - **`FuelCatalogue`** (`core/fuel_catalogue.py`), all or nothing, gate row, refuses each with a test:
   `dangling_reference`; `name_in_two_namespaces` (materials, components, species, recipes; Wire N-S6);
   `duplicate_id`; `variant_bounds` (min > max, default outside, two variants on one loading, a written loading off its

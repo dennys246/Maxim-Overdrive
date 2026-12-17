@@ -2,7 +2,7 @@
 version: 1
 id: O190
 slug: chemistry-v1-review-rulings
-title: 'Chemistry v1''s rulings: epsilon is two derived bounds, heats close with Kirchhoff, the heat bound is per residue (owner, 2026-12-16 and 2026-12-17).'
+title: 'Chemistry v1''s rulings: epsilon is two derived bounds, heats close with Kirchhoff, the heat bound stays per kilogram of the object (owner, 2026-12-16 and 2026-12-17).'
 date: '2026-12-17'
 who: owner
 owner_section: []
@@ -25,3 +25,7 @@ review round 1's findings (`docs/design/reviews/chemistry_v1/`). This record, no
   the lowest legal cutoff, 298.15 K, passing only at or below 283.1 K, below O179 R1's floor. Reversed the same day.
 - **R6 (2026-12-17, Trust T2).** The feed graph is built once per catalogue; the load time left inside the file
   budgets is a known gap until step 8's content store sets recipe counts and a load-work budget.
+- **R7 (2026-12-17, Trust DT1, the delta round's BLOCKER).** Chained solved compositions carry their error bound down
+  the chain, each name is solved from the move that knows it best, and a solve coarser than an authored value's
+  precision is refused only when no move knows it better; the fix gets one Trust boundary check on its own diff, not a
+  further round.

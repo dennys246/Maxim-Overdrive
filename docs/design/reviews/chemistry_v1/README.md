@@ -29,7 +29,7 @@ one file per lens and round.
 | Physics and resolution | 0 | 5 | 5 |
 | Determinism and replay | 0 | 0 | 2 |
 
-The owner ruled four findings on 2026-12-17 (O190): P1 is fixed in v1, P3's bound is per residue, A2's two bounds are
+The owner ruled four findings on 2026-12-17 (O190): P1 is fixed in v1, P3's bound stays per object (ruled per residue, then reversed the same day: R5), A2's two bounds are
 confirmed, and T2's remaining load time is a known gap until step 8.
 
 ## The fold of round 1 (the author's account; the delta round sets each status)
@@ -55,3 +55,19 @@ load time, the contract text and the gaps).
   precision, 5×10⁻⁶ at most; nothing reads it), P8 (c̄ read at T∞,max + δ only; trigger: a RAMP falling with
   temperature in shipped data), D2 (replay names `content` without the document; trigger: the next content-version
   bump), A5/W5 (`checklists.md` updated; the roadmap's rows move at merge).
+
+## The delta round (fold `8f0f176..b5b1a64`)
+
+Executor, Architecture, Trust boundary, Physics and Wire integrity; each set its own round-1 statuses in its report
+(`delta_*.md`). New: 1 BLOCKER (DT1), 6 SHOULD-FIX (DA1 = DP2 = DW1 = DE1, one finding four times; DP1; DT2; DT3), and
+NITs. The BLOCKER went to the owner, who ruled the root fix with one Trust boundary check on its own diff (O190 R7).
+
+Folded (the author's account): DT1 and DP1 (error carried down chained solves; the best move solves a name, whatever
+the names; a coarse solve waits for a better one), DA1 (O190 retitled, the index regenerated, this README), DT2 (the
+gap's numbers: a dense graph, about 89 minutes), DT3 (the open fuzz shifts a solved yield down: 8.4% of examples now
+reach a solve's precision refusal), DE2 (§5.1 names ‖b‖₂), DE3 (an exact-value test for each safe-side mechanism),
+DA2/DW3 (the gap cites §4.2), DA3 (`fuel_fields`' roles), DP3 and DP4 (the gaps' margins and trigger), DW2 (one
+specific-heat floor, `materials.SPECIFIC_HEAT_J_KGK`).
+Left, the author's call: DA4 (`FuelCatalogue.feeds` stays public; trigger: 6.1 reads it or builds its own), A6
+(`fuel_catalogue.py` at 479 lines; trigger: 6.1's first addition moves the node rule to a module of its own), P9's
+rest (°C and kJ in RAMPs and heats; trigger: the first FDS data entered, 6.1), the roadmap's rows (at merge).

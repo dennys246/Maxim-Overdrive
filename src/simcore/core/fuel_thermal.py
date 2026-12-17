@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from simcore.core.checks import shown
 from simcore.core.converters import Choice
 from simcore.core.fuel_fields import KELVIN, NAME, PROVENANCE, checked
+from simcore.core.materials import SPECIFIC_HEAT_J_KGK
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Bad, Field, Real, Schema, Tagged, item_count
 
@@ -62,7 +63,7 @@ class RampPoints:
 # value written in kJ, as FDS writes it, is refused rather than read a thousand times too small (Trust T3, Physics P9).
 QUANTITIES = {
     "conductivity": ("W/(m K)", Real(lo=0.0, lo_open=True, hi=1e3)),
-    "specific_heat": ("J/(kg K)", Real(lo=100.0, hi=1e5)),
+    "specific_heat": ("J/(kg K)", SPECIFIC_HEAT_J_KGK),
 }
 RAMP = Schema(
     (

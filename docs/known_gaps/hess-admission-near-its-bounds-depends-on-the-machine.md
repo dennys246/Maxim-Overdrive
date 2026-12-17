@@ -12,6 +12,6 @@ The Hess solve's rank cut, its conditioning check and its residual test read LAP
 read `math.exp`; both may round differently by platform library (Review round 1, Determinism D1). So a chemistry
 whose numbers sit within rounding of a bound can be admitted on one machine and refused on another. A flip is loud
 (a refusal at build, before any tick), and nothing derived from the SVD reaches the world's state, a digest or the
-log header. The synthetic fixtures sit far from every bound: conditioning at 1.4×10⁻⁸ of its bound, the largest
-residual at 3.5×10⁻¹² of 50 J/kg, truncated mass at most 0.0135 of its cap (the reviewer's measurement); the shipped
-chemistry is empty and never calls numpy.
+log header. The synthetic fixtures sit far from every bound (delta round, Physics, measured): the largest residual at
+4.7×10⁻¹² of 50 J/kg, no cycle so no conditioning check, truncated mass at most 0.0135 of its cap and heat 0.0031 of
+0.05 K; the shipped chemistry is empty and never calls numpy.
