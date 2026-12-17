@@ -321,7 +321,7 @@ class Field:
     """One field of a format. An optional field takes ``default`` when absent; a ``nullable`` one may be null.
     ``lookup`` is for per-id tables: the value an id with no entry gets in the generated lookup array. ``units`` is
     what a number is in. ``provenance``, on a required field, is the schema of the record that must say where its
-    value came from: the format that cites values owns that record (``chemistry.PROVENANCE``), not this module."""
+    value came from: the format that cites values owns that record (``fuel_fields.PROVENANCE``), not this module."""
 
     name: str
     convert: Converter
