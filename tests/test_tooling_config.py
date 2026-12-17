@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -406,6 +407,44 @@ def test_the_gate_exports_the_tier_switch_conftest_reads():
     assert names == {"MAXIM_OVERDRIVE_ALL_TIERS"}
     gate = (ROOT / "scripts" / "prepush.sh").read_text()
     assert all(f"{name}=1" in gate for name in names)
+
+
+def test_the_gate_runs_the_tests_on_every_core_with_each_godot_module_on_one_worker():
+    # Dev velocity V1: without its own xdist_group, a Godot module's tests spread over workers, and each worker imports
+    # the client again in its own fixture. A module counts as Godot-gated if it names the switch as a whole string,
+    # however it reads it; its pytestmark, in any shape, carries a group named after it, so two modules' imports still
+    # run on two workers at once. Modules are keyed by path: a spike's test_wire.py must not hide tests/test_wire.py.
+    code = [line.split(" #")[0] for line in (ROOT / "scripts" / "prepush.sh").read_text().splitlines()]
+    assert "-n auto --dist loadgroup" in "\n".join(line for line in code if not line.lstrip().startswith("#"))
+    modules = [*(ROOT / "tests").glob("test_*.py"), *(ROOT / "spikes").glob("*/tests/test_*.py")]
+    here = Path(__file__).resolve()  # this module names the switch to find it
+    trees = {p.relative_to(ROOT): ast.parse(p.read_text()) for p in modules if p.resolve() != here}
+    gated = {rel for rel, tree in trees.items() if _names_the_godot_switch(tree)}
+    assert gated >= {Path("tests/test_godot_gate_fixtures.py"), Path("tests/test_godot_net.py")}
+    ungrouped = [r for r in gated if f'pytest.mark.xdist_group("{r.stem}")' not in _module_marks(trees[r])]
+    assert sorted(map(str, ungrouped)) == []
+
+
+def _names_the_godot_switch(tree: ast.Module) -> bool:
+    """Whether a module holds ``MAXIM_OVERDRIVE_GODOT`` as a whole string (a read by ``os.environ.get``, a subscript,
+    an ``in`` test or a named constant all do); a longer string that only mentions it, as a docstring does, doesn't."""
+    return any(isinstance(n, ast.Constant) and n.value == "MAXIM_OVERDRIVE_GODOT" for n in ast.walk(tree))
+
+
+def _module_marks(tree: ast.Module) -> set[str]:
+    """Every call in a module's ``pytestmark``, whether a list, a tuple or one mark, assigned or annotated, as source
+    with double quotes: a comment or a string doesn't count."""
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and [ast.unparse(t) for t in node.targets] == ["pytestmark"]:
+            value: ast.expr | None = node.value
+        elif isinstance(node, ast.AnnAssign) and ast.unparse(node.target) == "pytestmark":
+            value = node.value
+        else:
+            continue
+        if value is None:  # annotated, never assigned
+            return set()
+        return {ast.unparse(c).replace("'", '"') for c in ast.walk(value) if isinstance(c, ast.Call)}
+    return set()
 
 
 def test_the_version_has_one_source():
