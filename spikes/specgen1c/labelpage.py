@@ -3,11 +3,14 @@ a declared delta for stage 1c's labels (``labels``):
 
 - the choice is **yes** or **not yes with one main reason**: one button for yes and one per reason (missing part,
   another object, placement, proportions, world type, other), so a not-yes can't be saved without its reason;
-- its file is ``specgen1c-labels`` v1: a header naming the label set and the rater (``owner``: the page is the
-  owner's; a judge writes its own, brief §8), then ``{"id", "value", "reason", "note"?}`` per labelled item; a resume
-  refuses a file whose first line isn't this set's header, and refuses it whole if any row is one
-  ``labels.read_labels`` would refuse;
-- its browser storage is per label set.
+- its file is ``specgen1c-labels`` v1: a header naming the label set, its draw and the rater (``owner``: the page is
+  the owner's; a judge writes its own, brief §8), then ``{"id", "value", "reason", "note"?}`` per labelled item, each
+  line written as ``JSON.stringify`` writes it with U+0085, U+2028 and U+2029 escaped, since Python's line reader
+  splits on them (review 5b, S1);
+- a resume takes only a file this page could have saved: its first line this page's header exactly (set, draw and
+  rater), every other line canonical (what the save would write for the row it parses to, so a key twice, ``1.0``, a
+  blank line or another spacing is refused) and a label of this set, or refuses the file whole (S2, S3);
+- its browser storage is per label set and draw, so a set drawn again starts empty (S5).
 
 Blind to arm (brief §7): the page reads only ``items.jsonl`` (each id's prompt and primitives) and never the key. The
 page is stage 1's ``PAGE`` template, read as data by stage 1b's reader, changed by exact substitutions each required
@@ -67,19 +70,23 @@ _LOAD = """document.getElementById("load").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   e.target.value = "";
   const ids = new Set(ITEMS.map(it => it.id)), keys = ["id", "value", "reason", "note"];
-  const lines = (await f.text()).split("\\n").filter(l => l.trim());
+  const lines = (await f.text()).split("\\n");
+  if (lines[lines.length - 1] === "") lines.pop();
+  if (lines[0] !== line(HEADER)) {
+    setStatus("Refused: that file isn't this draw's saved labels; its first line must be set "
+      + HEADER.label_set + "'s header, its draw and rater this page's.");
+    return;
+  }
   let rows;
   try { rows = lines.map(l => JSON.parse(l)); }
   catch (err) { setStatus("Refused: that file isn't JSON lines."); return; }
-  const h = rows[0] || {}, hk = Object.keys(h).sort().join(",");
-  if (hk !== "format,kind,label_set,rater,version" || h.kind !== "header" || h.format !== HEADER.format
-      || h.version !== HEADER.version || h.label_set !== HEADER.label_set || !RATERS.includes(h.rater)) {
-    setStatus("Refused: that file isn't this set's saved labels; its first line must be set "
-      + HEADER.label_set + "'s header.");
-    return;
-  }
   const seen = new Set();
-  for (const r of rows.slice(1)) {
+  for (const [n, r] of rows.entries()) {
+    if (n === 0) continue;
+    if (line(r) !== lines[n]) {
+      setStatus("Refused the whole file: line " + (n + 1) + " isn't one this page writes.");
+      return;
+    }
     const good = r && typeof r === "object" && !Array.isArray(r) && ["id", "value", "reason"].every(k => k in r)
       && Object.keys(r).every(k => keys.includes(k)) && ids.has(r.id) && !seen.has(r.id)
       && (r.value === "yes" ? r.reason === null : r.value === "not_yes" && REASONS.includes(r.reason))
@@ -104,8 +111,15 @@ def _buttons() -> str:
     return '        <button data-l="yes"><kbd>Y</kbd> yes</button>' + reasons
 
 
-def substitutions(label_set: str) -> list[tuple[str, str]]:
-    head = json.dumps(labels.header(labels.LABELS, label_set, rater="owner"))
+LINE = (  # JSON.stringify, with the three characters Python's line reader splits on but JSON leaves bare, escaped
+    'const line = o => JSON.stringify(o).replace(/[\\u0085\\u2028\\u2029]/g, c => "\\\\u"'
+    ' + c.charCodeAt(0).toString(16).padStart(4, "0"));'
+)
+
+
+def substitutions(label_set: str, draw: str) -> list[tuple[str, str]]:
+    head = json.dumps(labels.header(labels.LABELS, label_set, draw, rater="owner"))
+    store = f"{label_set}-{draw.removeprefix('sha256:')[:16]}"
     return [
         ("<title>Spec Labelling 3D</title>", f"<title>Spec Labelling 3D, stage 1c, {label_set}</title>"),
         ("<h1>Spec labelling, blind (3D)</h1>", f"<h1>Spec labelling, blind (3D): set {label_set}</h1>"),
@@ -127,9 +141,9 @@ def substitutions(label_set: str) -> list[tuple[str, str]]:
         ),
         (
             'const KEY = "specgen-labels-v2", NOTES_KEY = "specgen-notes-v2";\nconst LABELS = ["yes", "partly", "no"];',
-            f'const KEY = "specgen1c-labels-{label_set}", NOTES_KEY = "specgen1c-notes-{label_set}";\n'
-            f"const REASONS = {json.dumps(list(labels.REASONS))}, RATERS = {json.dumps(list(labels.RATERS))};\n"
-            f'const LABELS = ["yes", ...REASONS], HEADER = {head};',
+            f'const KEY = "specgen1c-labels-{store}", NOTES_KEY = "specgen1c-notes-{store}";\n'
+            f"const REASONS = {json.dumps(list(labels.REASONS))};\n"
+            f'const LABELS = ["yes", ...REASONS], HEADER = {head};\n{LINE}',
         ),
         (
             _TALLY,
@@ -149,11 +163,11 @@ def substitutions(label_set: str) -> list[tuple[str, str]]:
         ),
         (
             _SAVE,
-            "  const lines = [JSON.stringify(HEADER), ...ITEMS.filter(it => labels[it.id]).map(it => {\n"
+            "  const lines = [line(HEADER), ...ITEMS.filter(it => labels[it.id]).map(it => {\n"
             '    const yes = labels[it.id] === "yes";\n'
             '    const row = { id: it.id, value: yes ? "yes" : "not_yes", reason: yes ? null : labels[it.id] };\n'
             "    if (notes[it.id]) row.note = notes[it.id];\n"
-            "    return JSON.stringify(row);\n"
+            "    return line(row);\n"
             "  })];",
         ),
         ("  const left = ITEMS.length - lines.length;", "  const left = ITEMS.length - (lines.length - 1);"),
@@ -163,35 +177,36 @@ def substitutions(label_set: str) -> list[tuple[str, str]]:
     ]
 
 
-def read_items(path: Path) -> tuple[str, list[dict[str, Any]]]:
-    """A label set's page items: this format's header, at least one item, each an id, a prompt and the primitives
-    stage 1b's page draws, nothing of the key."""
+def read_items(path: Path) -> tuple[str, str, list[dict[str, Any]]]:
+    """A label set's name, draw and page items: this format's header, at least one item, each an id, a prompt and
+    the primitives stage 1b's page draws, nothing of the key."""
     head, rows = labels.rows(path, labels.ITEMS)
     if not rows:
         raise FileRefused(f"{path.name} holds no items to label")
     seen: set[str] = set()
     for row in rows:
         exact_keys(row, {"id", "prompt", "prims"}, f"{path.name}: {row.get('id')!r}")
-        if not (isinstance(row["id"], str) and isinstance(row["prompt"], str) and page_1b._prims_ok(row["prims"])):  # noqa: SLF001
+        prims_ok = page_1b._prims_ok(row["prims"])  # noqa: SLF001 - stage 1b's page's shape check, the one it draws
+        if not (isinstance(row["id"], str) and isinstance(row["prompt"], str) and prims_ok):
             raise FileRefused(f"{path.name}: {row['id']!r} needs a text id, a prompt and the page's primitives")
         if row["id"] in seen:
             raise FileRefused(f"{path.name}: item {row['id']} appears twice")
         seen.add(row["id"])
-    return str(head["label_set"]), rows
+    return str(head["label_set"]), str(head["draw"]), rows
 
 
 def build(items_path: Path) -> str:
     if set(REASON_TEXT) != set(labels.REASONS):
         raise FileRefused("the page's reason texts must be the labels' reasons, exactly")
-    label_set, items = read_items(items_path)
+    label_set, draw, items = read_items(items_path)
     page = page_1b._stage1_page()  # noqa: SLF001 - stage 1's template, read as data
-    for old, new in substitutions(label_set):
+    for old, new in substitutions(label_set, draw):
         if page.count(old) != 1:
             raise FileRefused(f"stage 1's page has {page.count(old)} copies of {old[:60]!r}; the delta needs one")
         page = page.replace(old, new)
     for it in items:  # stage 1's: in the game a later part's material wins where parts overlap
         it["question"] = None
-        it["gone"] = page_1b._gone(it["prims"])  # noqa: SLF001
+        it["gone"] = page_1b._gone(it["prims"])  # noqa: SLF001 - stage 1b's page's overlap rule, the one it draws
     three = (page_1b.TOOLS / "three.min.js").read_text(encoding="utf-8")
     return page.replace("__THREE__", three).replace("__ITEMS__", json.dumps(items).replace("</", "<\\/"))
 

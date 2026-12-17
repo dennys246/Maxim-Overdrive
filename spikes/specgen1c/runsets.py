@@ -6,11 +6,13 @@ never both: the panel is shown and never counted (brief §7). Each file is held 
 - **its draw:** the draw its provenance records is the one this tree makes for its step and batch (or the panel's
   for its step), and its samples are that draw's, each with the prompt block its row gives; a run that stopped short
   is scored and named;
-- **the instrument:** the one this tree reads, so every file of a step was drawn by one instrument (round 1 of O186,
-  W-1) and the draw above can be re-derived;
+- **the instrument:** a batch run's is the one this tree reads, so every file of a step was drawn by one instrument
+  (round 1 of O186, W-1) and the draw above can be re-derived. A panel run is run once and shown at later steps
+  (O187 (2)), whose instrument may have been edited since (it is frozen per step): its draw, re-derived above, is its
+  check;
 - **the tree:** what re-derivation runs on (stage 1b's frozen checks, ``src/``, the lockfile, ``data/``, stage 1's
   and stage 1c's spike trees and every file the run parsed), refused if it moved unless the scoring asks to rescore
-  on this tree, and then named;
+  on this tree, and then named. Panel runs are always rescored on this tree, for the same reason, and named;
 - **one key, one file:** a sample key two files hold is refused (O187, N4): two batch files of one pipeline and
   batch, or a pipeline's panel made twice in two directories (O187 (2)).
 
@@ -137,14 +139,14 @@ def load(
     moved: dict[str, tuple[str, ...]] = {}
     for path, head, samples in read:
         prov = head["provenance"]
-        if _at(prov, "instrument_sha256", str, path.name) != inst_sha:
+        if _at(prov, "instrument_sha256", str, path.name) != inst_sha and kind != PANEL:
             raise FileRefused(f"{path.name} was drawn by another instrument than this tree's (O186, W-1)")
         d, missing = _check_draw(head, samples, path.name)
         if missing:
             incomplete[path.name] = missing
         r = rescore.replay_for(head, path.name)
         found = drift(prov, now, runset.parsed_files(r.entry))
-        if found and not rescore_on_this_tree:
+        if found and not (rescore_on_this_tree or kind == PANEL):
             raise FileRefused(f"{path.name} was run on another tree ({found}); rescore on this one only on purpose")
         if found:
             moved[path.name] = tuple(found)

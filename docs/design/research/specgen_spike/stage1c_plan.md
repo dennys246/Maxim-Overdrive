@@ -93,17 +93,17 @@ folded as O165 rules and O165a records.
   10 prompts, seeds 0 to 2, the owner's four (O186) and the seeded rest), `instrument.yaml`.
   **(5b, built):** `scorer.py`, `runsets.py`, `rescore.py`, `outcomes.py` (every outcome re-derived by replaying
   the recorded replies through the pipeline's own code; one digest under two `PYTHONHASHSEED`s), `labels.py`
-  (`specgen1c-labels` v1, a set per batch) and `labelpage.py`, blind to arm.
+  (`specgen1c-labels` v1, a set per batch, each file naming its draw) and `labelpage.py`, blind to arm.
 - **T1's first batch (O165c), before T1 is judged:** at `engine-2`, calibration only. Every thinking-on attempt has
   `reasoning_chars` > 0 and a reply that parses, or T1 stops and reports; the cap (the 99th percentile rounded up to 1,024)
   makes `engine-3`, where both T1 arms run.
-- **Deferred here:** T3 without T2's caller, built only if T2 is dropped (O182); the panel page, before step P's
-  labels close. 5a closed W-4, F1, O164 per run and O181's derivation; 5b closed S-3 N4 (a golden pins view-1's
-  legend), N-5, S-1 (for every call), T3's missing round, N4 (O187) and O164's per-step count.
-  Step P notes pack 5's weight remedy favours thin sheets, which
-  world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
-  messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per
-  pair).
+- **Deferred here:** T3 without T2's caller, built only if T2 is dropped (O182); the panel page, with the exit test's
+  last clause, before step P's labels close; a gated test of the label page's script (5b's S6: the gate has no node). 5a
+  closed W-4, F1, O164 per run and O181's derivation; 5b closed S-3 N4 (a golden pins view-1's legend), N-5, S-1 (for
+  every call), T3's missing round, N4 (O187), O164's per-step count and S5 (a set's draw). Step P notes pack 5's weight
+  remedy favours thin sheets, which world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a
+  cylinder's `out_of_range` and overlap messages over 2,000 characters: any of the first reopens C4 (no primitive
+  index), any of the second A8 (one line per pair).
 - **Exit test:** a fixture run set scores to one digest under two hash seeds; labels round-trip; a label set shows
   no arm; the panel's draw is fixed by its seed; a step's arms enter the panel only after its labels close.
 
@@ -120,7 +120,8 @@ folded as O165 rules and O165a records.
 
 `pyproject.toml`: the tests directory in `testpaths`, and its tests' per-file ruff ignores (no `SLF001`).
 `scripts/prepush.sh`: the package in the ruff steps.
-`tests/test_isolation.py`: the view's two-process hash-seed test in `ALLOWED_SPAWNS`.
+`tests/test_isolation.py`: the view's and the scorer's two-process hash-seed tests, and `--check`, in
+`ALLOWED_SPAWNS`.
 
 ## 3. Choices where the brief is silent (ruled: O164, O165, O165a confirmed)
 

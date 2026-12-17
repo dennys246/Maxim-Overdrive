@@ -146,11 +146,9 @@ class Rederived:
     record's own verdicts differ."""
 
     calls: tuple[dict[str, Any], ...]
-    scored: int | None
     scored_disagrees: bool
     verdicts_disagree: bool
     checked: Checked | None  # the scored object, checked; None when no list passed
-    list_faults: int  # the scored object's list check faults (parts_count), 0 without T2
 
 
 def _differs(recorded: Mapping[str, Any], made: Mapping[str, Any]) -> bool:
@@ -168,8 +166,8 @@ def rederive(r: Replay, rec: Mapping[str, Any], row: Mapping[str, Any], where: s
         )
     replayed = tuple({**c, **{k: old[k] for k in NOT_REPLAYED}} for c, old in zip(made, rec["calls"], strict=True))
     disagree = any(_differs(old, new) for old, new in zip(rec["calls"], replayed, strict=True))
-    checked, counts = scored_object(r, replayed, scored, row, rec["key"]["seed"])
-    return Rederived(replayed, scored, scored != rec["scored"], disagree, checked, counts)
+    checked = scored_object(r, replayed, scored, row, rec["key"]["seed"])
+    return Rederived(replayed, scored != rec["scored"], disagree, checked)
 
 
 def _finish(c: Mapping[str, Any]) -> str | None:
@@ -189,20 +187,19 @@ def _quiet(line: str) -> None:
 
 def scored_object(
     r: Replay, calls: Sequence[Mapping[str, Any]], scored: int | None, row: Mapping[str, Any], seed: int
-) -> tuple[Checked | None, int]:
+) -> Checked | None:
     """The scored object, checked as its call's loop checked it: stage 1b's attempt alone, a geometry reply on its
     list under T2, or a kept round's revision."""
     if scored is None:
-        return None, 0
+        return None
     c, s = calls[scored], r.setting
     if isinstance(s, alone.Setting):
-        return check_attempt(c["raw"], _finish(c), arm=s.arm, grammar=True, inst=s.inst, arms_yaml=s.arms_yaml), 0
+        return check_attempt(c["raw"], _finish(c), arm=s.arm, grammar=True, inst=s.inst, arms_yaml=s.arms_yaml)
     listed = _passed_list(calls)
     if c["role"] == GEOMETRY:
-        on = check_on_list(c["raw"], _finish(c), listed, arm=s.arm, inst=s.inst, arms_yaml=s.arms_yaml)
-        return on.checked, len(on.counts)
+        return check_on_list(c["raw"], _finish(c), listed, arm=s.arm, inst=s.inst, arms_yaml=s.arms_yaml).checked
     assert c["role"] == ROUND
-    assert isinstance(s, t2.Setting)
+    assert isinstance(s, t2.Setting), "a round without T2 is T3 without T2's (O182), not built"  # its caller too
     j = round.judge(t2.look(s), c["raw"], _finish(c), t2=True, meta=row, warn=_quiet, prompt=row["text"], seed=seed)
     assert j.checked is not None, "only a kept revision is scored, and a kept one was checked"
-    return j.checked, len(j.counts)
+    return j.checked

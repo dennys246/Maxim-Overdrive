@@ -12,8 +12,11 @@ naming its set, then one row per item:
   main reason for a not-yes.
 
 The order is blind: ids ``r001``... follow the SHA-256 of each sample key's canonical JSON, so no arm, prompt or
-seed order shows and the set is the same however the runs were passed. The readers refuse an unknown version, value,
-reason or id, an id twice, and files of two sets.
+seed order shows and the set is the same however the runs were passed. Every header names the set's **draw**, the
+SHA-256 of its key's rows: a set drawn again under its name is another draw, so labels (and the page's browser
+storage) never join a draw they weren't made on (review 5b, S5). The readers refuse an unknown version, value,
+reason or id, an id twice, a key whose ids aren't in blind order or whose draw isn't its rows', and files of two
+sets or two draws.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,6 +33,8 @@ from typing import Any
 from specgen1b import labelsets as labelsets_1b
 from specgen1b.strict import FileRefused, exact_keys, read_jsonl, write_jsonl
 
+from specgen1c import draws
+from specgen1c.instrument import load_instrument
 from specgen1c.outcomes import Outcome
 from specgen1c.records import SampleKey
 
@@ -37,14 +43,34 @@ SHEET, ITEMS, KEY, LABELS = "specgen1c-sheet", "specgen1c-items", "specgen1c-key
 RATERS = ("owner", "judge")
 VALUES = ("yes", "not_yes")
 REASONS = ("missing_part", "another_object", "placement", "proportions", "world_type", "other")  # brief §7
-SET_NAME = re.compile(r"(P|T[1-4])-b(0[1-9]|10)|final")
-_HEADER = {"kind", "format", "version", "label_set"}
+FINAL = "final"
+_BATCH_SET = re.compile(r"([A-Z][A-Z0-9]*)-b([0-9]{2})")
+_HEADER = {"kind", "format", "version", "label_set", "draw"}
 _KEY_ROW = {"id", "step", "pipeline", "prompt_set", "prompt_id", "seed"}
 
 
 def set_name(step: str, batch: int) -> str:
     """Batch b of an R&D step's label set's name, the one place it is built."""
     return f"{step}-b{batch:02d}"
+
+
+def set_batch(label_set: str) -> tuple[str, int] | None:
+    """The R&D step and batch a set's name names (``draws``' steps, b up to the instrument's ``max_batches``), None
+    for the final test's; refused otherwise."""
+    if label_set == FINAL:
+        return None
+    m = _BATCH_SET.fullmatch(label_set)
+    if not (m and m[1] in draws.R_AND_D and 1 <= int(m[2]) <= load_instrument().max_batches):
+        raise FileRefused(f"label set {label_set!r} is neither <step>-b<bb> of an R&D step's batch nor {FINAL}")
+    return m[1], int(m[2])
+
+
+def _key_digest(key_rows: Sequence[Mapping[str, Any]]) -> str:
+    return "sha256:" + hashlib.sha256(json.dumps(list(key_rows), sort_keys=True).encode()).hexdigest()
+
+
+def _blind_digest(record: Mapping[str, Any]) -> bytes:
+    return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).digest()
 
 
 @dataclass(frozen=True)
@@ -55,8 +81,8 @@ class Label:
     reason: str | None
 
 
-def header(fmt: str, label_set: str, **extra: str) -> dict[str, Any]:
-    return {"kind": "header", "format": fmt, "version": VERSION, "label_set": label_set, **extra}
+def header(fmt: str, label_set: str, draw: str, **extra: str) -> dict[str, Any]:
+    return {"kind": "header", "format": fmt, "version": VERSION, "label_set": label_set, "draw": draw, **extra}
 
 
 def rows(path: Path, fmt: str, extra: frozenset[str] = frozenset()) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -70,14 +96,24 @@ def rows(path: Path, fmt: str, extra: frozenset[str] = frozenset()) -> tuple[dic
         raise FileRefused(f"{path.name}: not a {fmt} file")
     if type(head["version"]) is not int or head["version"] != VERSION:
         raise FileRefused(f"{path.name}: {fmt} version {head['version']!r} is not {VERSION}")
-    if not (isinstance(head["label_set"], str) and SET_NAME.fullmatch(head["label_set"])):
-        raise FileRefused(f"{path.name}: label set {head['label_set']!r} is neither <step>-b<bb> nor final")
+    if not isinstance(head["label_set"], str) or not isinstance(head["draw"], str):
+        raise FileRefused(f"{path.name}: a header's label set and draw are texts")
+    set_batch(head["label_set"])
     return head, found[1:]
 
 
-def read_key(path: Path) -> tuple[str, dict[str, SampleKey]]:
-    """A key's label set and each blind id's sample."""
+@dataclass(frozen=True)
+class Key:
+    label_set: str
+    draw: str
+    samples: Mapping[str, SampleKey]  # by blind id
+
+
+def read_key(path: Path) -> Key:
+    """A key's label set, its draw and each blind id's sample: its ids in blind order, its draw its rows', and every
+    sample of its set's step (an R&D set's)."""
     head, found = rows(path, KEY)
+    batch = set_batch(head["label_set"])
     key: dict[str, SampleKey] = {}
     for row in found:
         where = f"{path.name}: {row.get('id')!r}"
@@ -87,8 +123,15 @@ def read_key(path: Path) -> tuple[str, dict[str, SampleKey]]:
             raise FileRefused(f"{where}: an id and its key's four texts, and a whole-number seed")
         if row["id"] in key:
             raise FileRefused(f"{where}: appears twice")
+        if batch is not None and row["step"] != batch[0]:
+            raise FileRefused(f"{where}: a sample of step {row['step']!r} in set {head['label_set']}")
         key[row["id"]] = SampleKey(row["step"], row["pipeline"], row["prompt_set"], row["prompt_id"], row["seed"])
-    return head["label_set"], key
+    order = sorted(key, key=lambda i: _blind_digest(key[i].record()))
+    if order != [f"r{n + 1:03d}" for n in range(len(key))]:
+        raise FileRefused(f"{path.name}: its ids aren't r001... in the blind order of their samples")
+    if head["draw"] != _key_digest(found):
+        raise FileRefused(f"{path.name}: its header's draw isn't the digest of its rows")
+    return Key(head["label_set"], head["draw"], key)
 
 
 def _value(row: Mapping[str, Any], where: str) -> tuple[str, str | None]:
@@ -104,11 +147,14 @@ def _value(row: Mapping[str, Any], where: str) -> tuple[str, str | None]:
 
 
 def read_labels(key_path: Path, labels_path: Path) -> tuple[str, dict[str, Label]]:
-    """The rater and every label, by blind id, joined through the key."""
-    label_set, key = read_key(key_path)
+    """The rater and every label, by blind id, joined through the key of the same set and draw."""
+    k = read_key(key_path)
+    label_set, key = k.label_set, k.samples
     head, found = rows(labels_path, LABELS, frozenset({"rater"}))
     if head["label_set"] != label_set:
         raise FileRefused(f"{labels_path.name} labels set {head['label_set']!r}; its key is set {label_set!r}")
+    if head["draw"] != k.draw:
+        raise FileRefused(f"{labels_path.name} labels another draw of set {label_set} than its key's")
     if head["rater"] not in RATERS:
         raise FileRefused(f"{labels_path.name}: rater {head['rater']!r} is not one of {list(RATERS)}")
     out: dict[str, Label] = {}
@@ -125,7 +171,7 @@ def read_labels(key_path: Path, labels_path: Path) -> tuple[str, dict[str, Label
 
 def blind(drawn: Sequence[Outcome]) -> list[tuple[str, Outcome]]:
     """Ids ``r001``... in the order of each sample key's SHA-256: no arm, prompt or seed order shows."""
-    order = sorted(drawn, key=lambda o: hashlib.sha256(json.dumps(o.key.record(), sort_keys=True).encode()).digest())
+    order = sorted(drawn, key=lambda o: _blind_digest(o.key.record()))
     return [(f"r{n + 1:03d}", o) for n, o in enumerate(order)]
 
 
@@ -136,22 +182,31 @@ def page_prims(o: Outcome) -> list[dict[str, Any]]:
 
 
 def write_set(out_dir: Path, label_set: str, drawn: Sequence[Outcome], texts: Mapping[str, str]) -> int:
-    """The sheet and the page's items, the key under ``key/``; never over an existing set. Returns the item count."""
-    sheet, key_path, items = out_dir / "sheet.jsonl", out_dir / "key" / "key.jsonl", out_dir / "items.jsonl"
-    for existing in (sheet, key_path, items):
-        if existing.exists():
-            raise FileExistsError(f"{existing} exists; label it, or move it aside to draw a new set")
+    """The sheet (each id's prompt, for reading beside the page), the page's items and the key under ``key/``, into
+    a new directory: never into an existing one, and never half a set (the files are written in a sibling and moved
+    in whole). Returns the item count."""
+    if out_dir.exists():
+        raise FileExistsError(f"{out_dir} exists; label its set, or draw into a new directory")
     if not drawn:
         raise FileRefused(f"set {label_set} has no C1 candidate to label")
     blinded = blind(drawn)
-    key_path.parent.mkdir(parents=True, exist_ok=True)
-    write_jsonl(sheet, [header(SHEET, label_set), *({"id": i, "prompt": texts[o.key.prompt_id]} for i, o in blinded)])
-    write_jsonl(key_path, [header(KEY, label_set), *({"id": i, **o.key.record()} for i, o in blinded)])
-    write_jsonl(
-        items,
-        [
-            header(ITEMS, label_set),
-            *({"id": i, "prompt": texts[o.key.prompt_id], "prims": page_prims(o)} for i, o in blinded),
-        ],
-    )
+    key_rows = [{"id": i, **o.key.record()} for i, o in blinded]
+    d = _key_digest(key_rows)
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out_dir.parent) as tmp:
+        new = Path(tmp) / "set"
+        (new / "key").mkdir(parents=True)
+        write_jsonl(
+            new / "sheet.jsonl",
+            [header(SHEET, label_set, d), *({"id": i, "prompt": texts[o.key.prompt_id]} for i, o in blinded)],
+        )
+        write_jsonl(new / "key" / "key.jsonl", [header(KEY, label_set, d), *key_rows])
+        write_jsonl(
+            new / "items.jsonl",
+            [
+                header(ITEMS, label_set, d),
+                *({"id": i, "prompt": texts[o.key.prompt_id], "prims": page_prims(o)} for i, o in blinded),
+            ],
+        )
+        new.rename(out_dir)  # one rename: the set appears whole, or the rename refuses an out_dir made meanwhile
     return len(blinded)

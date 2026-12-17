@@ -5,13 +5,16 @@ One scoring reads one run set (``runsets.load``), every outcome re-derived from 
 - **An R&D step's batches:** per pipeline, its samples and batches, M1, C1 candidates, calls by role and per C1
   candidate (list and geometry apart from rounds, so T3's cost is read apart from T2's; review N-5), tokens, wall
   time, ``parts_budget`` refusals (O164's per-step count), re-derivations that disagree with the record, and step
-  P's two counts (C4, A8). With the step's label sets, each pipeline's yes and not-yes by main reason, and C1 (yes
-  over samples). These are counts for the owner's judgement (brief §7), not a test: about 20 prompts can't resolve
-  effects near 0.10.
+  P's two counts (C4, A8). With the step's label sets (the owner's: brief §7, the owner labels R&D), each pipeline's
+  yes and not-yes by main reason over its C1 candidates, and C1 (yes over the samples of the batches labelled; a
+  label on a sample that is no longer a candidate, after a rescore, is counted apart and never as a yes). These are
+  counts for the owner's judgement (brief §7), not a test: about 20 prompts can't resolve effects near 0.10.
 - **Panel runs:** re-derived and checked, and counted by pipeline only; nothing on the panel is scored (brief §7).
 
-``--draw <dir>`` writes one batch's blind label set (``labels``) into ``<dir>``. ``--check`` scores in two processes
-under different ``PYTHONHASHSEED``s and passes only if both write one digest (brief §9).
+``--draw <dir>`` writes one batch's blind label set (``labels``) into a new ``<dir>``, from complete runs of at least
+two pipelines. ``--check`` scores in two processes under different ``PYTHONHASHSEED``s, passes only if both write one
+digest (brief §9), and then writes that result to ``--out``. It is a smoke test: the result is counts, so an order
+bug shows less there than in the replay's messages digests and the draw's blind order, which are held per call.
 
     python -m specgen1c.scorer --runs <run files> --out <json> [--labels <set dir>...] [--draw <set dir>]
         [--rescore-on-this-tree] [--check]
@@ -22,7 +25,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -65,7 +70,7 @@ def pipeline_counts(outs: Sequence[Outcome]) -> dict[str, Any]:
         "calls": calls,
         "calls_per_c1_candidate": {"without_rounds": _per(every - rounds, c1), "all": _per(every, c1)},
         "tokens": sum(o.tokens for o in outs),
-        "wall_s": round(sum(o.wall_s for o in outs), 1),
+        "wall_s": round(math.fsum(o.wall_s for o in outs), 1),
         "parts_budget_refusals": sum(o.budget_refusals for o in outs),
         "scored_disagrees": sum(o.scored_disagrees for o in outs),
         "verdicts_disagree": sum(o.verdicts_disagree for o in outs),
@@ -83,45 +88,62 @@ def _by_name(outs: Sequence[Outcome]) -> dict[str, list[Outcome]]:
     return dict(sorted(found.items()))
 
 
-def labelled(outs: Sequence[Outcome], lab: Mapping[SampleKey, Label]) -> dict[str, Any]:
-    """One pipeline's labels: yes, not-yes by main reason, its candidates unlabelled, its labelled samples that
-    aren't candidates on this tree (a rescore), and C1, yes over samples."""
-    got = [lab[o.key] for o in outs if o.key in lab]
+def labelled(outs: Sequence[Outcome], lab: Mapping[SampleKey, Label], sets: set[str], kind: str) -> dict[str, Any]:
+    """One pipeline's labels over the batches whose sets were read: yes and not-yes by main reason on its C1
+    candidates, its candidates unlabelled, its labelled samples that aren't candidates on this tree (a rescore,
+    counted apart), and C1, yes over those batches' samples."""
+    read = [o for o in outs if o.batch is not None and labels.set_name(kind, o.batch) in sets]
+    got = [lab[o.key] for o in read if o.c1_candidate and o.key in lab]
     yes = sum(x.value == "yes" for x in got)
     return {
+        "samples": len(read),
         "yes": yes,
         "not_yes": dict(sorted(Counter(str(x.reason) for x in got if x.value == "not_yes").items())),
-        "unlabelled_candidates": sum(o.c1_candidate and o.key not in lab for o in outs),
-        "labelled_not_candidates": sum(o.key in lab and not o.c1_candidate for o in outs),
-        "c1": _per(yes, len(outs)),
+        "unlabelled_candidates": sum(o.c1_candidate and o.key not in lab for o in read),
+        "labelled_not_candidates": sum(o.key in lab and not o.c1_candidate for o in read),
+        "c1": _per(yes, len(read)),
     }
 
 
-def read_label_sets(dirs: Sequence[Path], rs: runsets.RunSet) -> dict[SampleKey, Label]:
-    """Every label of the step's sets, each set one of the batches read, each label's sample one of the runs'."""
-    keys = {o.key for o in rs.outcomes}
-    sets = {labels.set_name(rs.kind, b) for o in rs.outcomes if (b := o.batch) is not None}
+def read_label_sets(dirs: Sequence[Path], rs: runsets.RunSet) -> tuple[dict[SampleKey, Label], set[str]]:
+    """Every label of the step's sets and the sets read: each set the owner's (brief §7) and one of the batches
+    read, each label's sample one of the runs' and of its set's batch, no sample labelled twice."""
+    batch = {o.key: o.batch for o in rs.outcomes}
+    sets = {labels.set_name(rs.kind, b) for b in batch.values() if b is not None}
     out: dict[SampleKey, Label] = {}
+    read: set[str] = set()
     for d in dirs:
-        _, found = labels.read_labels(d / "key" / "key.jsonl", d / "labels.jsonl")
+        rater, found = labels.read_labels(d / "key" / "key.jsonl", d / "labels.jsonl")
+        if rater != "owner":
+            raise FileRefused(f"{d.name}: a {rater}'s labels; the owner labels R&D (brief §7)")
         for lab in found.values():
             if lab.label_set not in sets:
                 raise FileRefused(
                     f"{d.name}: label set {lab.label_set} isn't one of these runs' batches {sorted(sets)}"
                 )
-            if lab.sample not in keys:
+            if lab.sample not in batch:
                 raise FileRefused(f"{d.name}: a label of {lab.sample}, a sample these runs don't hold")
+            b = batch[lab.sample]
+            if b is None or labels.set_name(rs.kind, b) != lab.label_set:
+                raise FileRefused(f"{d.name}: {lab.sample} is batch {b}'s, not set {lab.label_set}'s")
             if lab.sample in out:
                 raise FileRefused(f"{d.name}: {lab.sample} is labelled in two sets")
             out[lab.sample] = lab
-    return out
+            read.add(lab.label_set)
+    return out, read
 
 
-def score(args: argparse.Namespace) -> dict[str, Any]:
-    meta = runsets.dev_meta()
-    rs = runsets.load(
-        [Path(p) for p in args.runs], meta, now=runsets.current_tree(), rescore_on_this_tree=args.rescore_on_this_tree
+def load(args: argparse.Namespace) -> runsets.RunSet:
+    paths = [Path(p) for p in args.runs]
+    for path in paths:
+        if not path.is_file():
+            raise FileRefused(f"{path} isn't a run file")
+    return runsets.load(
+        paths, runsets.dev_meta(), now=runsets.current_tree(), rescore_on_this_tree=args.rescore_on_this_tree
     )
+
+
+def score(rs: runsets.RunSet, args: argparse.Namespace) -> dict[str, Any]:
     by_name = _by_name(rs.outcomes)
     result: dict[str, Any] = {
         "run_set": {
@@ -136,18 +158,24 @@ def score(args: argparse.Namespace) -> dict[str, Any]:
     else:
         result["pipelines"] = {name: pipeline_counts(outs) for name, outs in by_name.items()}
         if args.labels:
-            lab = read_label_sets([Path(d) for d in args.labels], rs)
-            result["labels"] = {name: labelled(outs, lab) for name, outs in by_name.items()}
-    if args.draw:
-        draw(Path(args.draw), rs, meta)
+            lab, sets = read_label_sets([Path(d) for d in args.labels], rs)
+            result["label_sets"] = sorted(sets)
+            result["labels"] = {name: labelled(outs, lab, sets, rs.kind) for name, outs in by_name.items()}
     return result
 
 
 def draw(out_dir: Path, rs: runsets.RunSet, meta: Mapping[str, Mapping[str, Any]]) -> None:
-    """One batch's label set: every C1 candidate of its runs, both pipelines' (brief §7)."""
+    """One batch's label set: every C1 candidate of its complete runs, at least two pipelines' together, so the set
+    is blind to arm (brief §7)."""
     batches = sorted({o.batch for o in rs.outcomes if o.batch is not None})
     if rs.kind == runsets.PANEL or len(batches) != 1:
         raise FileRefused(f"a label set is one R&D batch's; these runs are {rs.kind}'s batches {batches}")
+    if rs.incomplete:
+        raise FileRefused(f"a label set is drawn from complete runs; these stopped short: {dict(rs.incomplete)}")
+    if len(rs.digests) < 2:
+        raise FileRefused(
+            f"a label set holds the batch's pipelines together, blind to arm; these runs are {list(rs.digests)}'s alone"
+        )
     drawn = [o for o in rs.outcomes if o.c1_candidate]
     n = labels.write_set(out_dir, labels.set_name(rs.kind, batches[0]), drawn, {k: m["text"] for k, m in meta.items()})
     print(f"scorer: drew set {labels.set_name(rs.kind, batches[0])}: {n} items into {out_dir}", file=sys.stderr)
@@ -171,7 +199,7 @@ def check(argv: list[str]) -> int:
             out = Path(tmp) / f"out{seed}.json"
             done = subprocess.run(
                 [sys.executable, "-m", "specgen1c.scorer", *_with_out(argv, out)],
-                env={**os.environ, "PYTHONHASHSEED": seed},
+                env={**os.environ, "PYTHONHASHSEED": seed, "PYTHONDONTWRITEBYTECODE": "1"},
                 cwd=Path(__file__).parents[1],
                 check=False,
                 capture_output=True,
@@ -181,8 +209,10 @@ def check(argv: list[str]) -> int:
                 print(f"scorer --check: refused: the scoring under PYTHONHASHSEED={seed} failed:\n{done.stderr}")
                 return 2
             digests.append(hashlib.sha256(out.read_bytes()).hexdigest())
-    same = digests[0] == digests[1]
-    print(f"scorer --check: {'PASS' if same else 'FAIL'} {digests}")
+        same = digests[0] == digests[1]
+        if same:
+            shutil.copyfile(out, args.out)
+    print(f"scorer --check: {'PASS' if same else 'FAIL'} {digests}" + (f", written to {args.out}" if same else ""))
     return 0 if same else 1
 
 
@@ -202,11 +232,17 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     raw = sys.argv[1:] if argv is None else argv
-    if "--check" in raw:
-        return check(raw)
     args = parse_args(raw)
+    if not Path(args.out).resolve().parent.is_dir():
+        print(f"scorer: refused: --out {args.out}'s directory doesn't exist", file=sys.stderr)
+        return 2
+    if args.check:
+        return check(raw)
     try:
-        result = score(args)
+        rs = load(args)
+        result = score(rs, args)
+        if args.draw:
+            draw(Path(args.draw), rs, runsets.dev_meta())
     except (FileRefused, FileExistsError) as exc:
         print(f"scorer: refused: {exc}", file=sys.stderr)
         return 2

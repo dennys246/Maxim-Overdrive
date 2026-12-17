@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import itertools
+import math
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -33,11 +34,9 @@ class Outcome:
     key: SampleKey
     name: str  # the pipeline's name in pipelines.yaml, from the run's provenance: a label, never an identity
     batch: int | None  # the step's batch b; None on the panel
-    stratum: str
     m1_pass: bool
     m2_flags: tuple[str, ...]
     step5_faults: int
-    list_faults: int
     calls: Mapping[str, int]  # by role
     budget_refusals: int
     scored_disagrees: bool
@@ -81,17 +80,15 @@ def outcome(rec: Mapping[str, Any], r: Rederived, meta: Mapping[str, Any], *, na
         key=SampleKey(**rec["key"]),
         name=name,
         batch=batch,
-        stratum=rec["prompt"]["stratum"],
         m1_pass=m1,
         m2_flags=tuple(sorted(round.m2_flags(c, meta))) if c is not None else (),
         step5_faults=len(c.rule_faults) if c is not None else 0,
-        list_faults=r.list_faults,
         calls=dict(sorted(Counter(x["role"] for x in calls).items())),
         budget_refusals=listcall.budget_refusals(calls),
         scored_disagrees=r.scored_disagrees,
         verdicts_disagree=r.verdicts_disagree,
         tokens=sum((x["prompt_tokens"] or 0) + (x["completion_tokens"] or 0) for x in calls),
-        wall_s=sum(x["wall_s"] or 0.0 for x in calls),
+        wall_s=math.fsum(x["wall_s"] or 0.0 for x in calls),
         oor_repeat=oor_repeat(calls),
         long_overlap=long_overlap(calls),
         spec=c.spec if m1 and c is not None else None,

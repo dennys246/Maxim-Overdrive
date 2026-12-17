@@ -13,6 +13,7 @@ from typing import Any
 from _support1c import listed, parts_text
 from specgen1b import provenance as provenance_1b
 from specgen1c import HERE, pipelines, runset, runsets
+from specgen1c.calls import OVERFLOW_TYPE
 from test_specgen1c_alone import GOOD, OVERLAP, UNREAD
 from test_specgen1c_t2 import LEG_A, LEG_B, SEAT, STOOL, TALL, answer, r1p
 
@@ -28,6 +29,7 @@ R1P_GOOD = r1p(SEAT, LEG_A, LEG_B)
 R1P_SHORT = r1p(SEAT, LEG_A)  # one leg short of its count: a list fault, which T2's geometry loop feeds back
 R1P_TALL = r1p(SEAT, TALL, LEG_B)  # a step 5 fault (parts_overlap), so not a C1 candidate
 
+OVERFLOW = "<overflow>"  # not a reply: the server's context-overflow refusal (Scripted answers 400)
 REPLIES = {GOOD, OVERLAP, UNREAD, DONE, LIST, DUPLICATE, R1P_GOOD, R1P_SHORT, R1P_TALL}
 ROLE_FORMATS = (("round", "done-1"), ("list", "parts-1"), ("r1p", "r1p"))  # each grammar names its format
 Reply = Callable[[str, str, int], str]  # (role, prompt, attempt) -> the reply's content
@@ -79,7 +81,10 @@ class Scripted:
         ours = [i for i, m in enumerate(msgs) if m["role"] == "assistant" and m["content"] in REPLIES]
         before = msgs[: ours[0]] if ours else msgs  # the conversation up to this sample's first reply
         prompt = [m["content"] for m in before if m["role"] == "user"][-1]
-        return answer(self.reply(role, prompt, len(ours)))
+        content = self.reply(role, prompt, len(ours))
+        if content == OVERFLOW:
+            return 400, json.dumps({"error": {"type": OVERFLOW_TYPE, "message": "past the context"}}).encode()
+        return answer(content)
 
 
 def entry(name: str, *, t2: bool = False, t3: bool = False, pack: int = 5) -> pipelines.Entry:

@@ -25,8 +25,8 @@ SPEC = checked(GOOD, ARMS["B3"]).spec  # a stool stage 1b's check converted: the
 
 def _outcome(pipe: str, prompt_id: str, seed: int = 0) -> Outcome:
     return Outcome(
-        key=SampleKey("P", pipe, "f" * 64, prompt_id, seed), name="p", batch=1, stratum="furniture", m1_pass=True,
-        m2_flags=(), step5_faults=0, list_faults=0, calls={"geometry": 1}, budget_refusals=0, scored_disagrees=False,
+        key=SampleKey("P", pipe, "f" * 64, prompt_id, seed), name="p", batch=1, m1_pass=True,
+        m2_flags=(), step5_faults=0, calls={"geometry": 1}, budget_refusals=0, scored_disagrees=False,
         verdicts_disagree=False, tokens=0, wall_s=0.0, oor_repeat=False, long_overlap=False, spec=SPEC,
     )  # fmt: skip
 
@@ -37,8 +37,12 @@ TEXTS = {f"f{n:02d}": f"prompt {n}" for n in range(1, 6)}
 
 @pytest.fixture
 def drawn(tmp_path: Path) -> Path:
-    labels.write_set(tmp_path, "P-b01", DRAWN, TEXTS)
-    return tmp_path
+    labels.write_set(tmp_path / "set", "P-b01", DRAWN, TEXTS)
+    return tmp_path / "set"
+
+
+def _draw(set_dir: Path) -> str:
+    return labels.read_key(set_dir / "key" / "key.jsonl").draw
 
 
 def _rows(path: Path) -> list[dict[str, Any]]:
@@ -46,14 +50,14 @@ def _rows(path: Path) -> list[dict[str, Any]]:
 
 
 def _labels(set_dir: Path, rows: list[dict[str, Any]], **head: Any) -> Path:
-    h = {**labels.header(labels.LABELS, "P-b01", rater="owner"), **head}
+    h = {**labels.header(labels.LABELS, "P-b01", _draw(set_dir), rater="owner"), **head}
     path = set_dir / "labels.jsonl"
     path.write_text("".join(json.dumps(r) + "\n" for r in [h, *rows]))
     return path
 
 
 def test_labels_round_trip_through_their_key(drawn: Path) -> None:
-    _, key = labels.read_key(drawn / "key" / "key.jsonl")
+    key = labels.read_key(drawn / "key" / "key.jsonl").samples
     assert sorted(key.values()) == sorted(o.key for o in DRAWN)
     rows: list[dict[str, Any]] = [
         {"id": "r001", "value": "yes", "reason": None},
@@ -84,11 +88,63 @@ def test_the_blind_order_doesnt_depend_on_the_order_runs_were_read(tmp_path: Pat
         assert (tmp_path / "a" / name).read_bytes() == (tmp_path / "b" / name).read_bytes()
 
 
-def test_a_set_is_never_drawn_over_and_never_empty(drawn: Path, tmp_path: Path) -> None:
+def test_a_set_is_never_drawn_over_never_empty_and_never_half_written(
+    drawn: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with pytest.raises(FileExistsError):
         labels.write_set(drawn, "P-b01", DRAWN, TEXTS)
+    (tmp_path / "made").mkdir()
+    with pytest.raises(FileExistsError):  # an empty directory too: a set appears whole or not at all
+        labels.write_set(tmp_path / "made", "P-b01", DRAWN, TEXTS)
     with pytest.raises(FileRefused, match="no C1 candidate"):
         labels.write_set(tmp_path / "empty", "P-b01", [], TEXTS)
+    assert not (tmp_path / "empty").exists()
+
+    def fail(*_: Any) -> list[dict[str, Any]]:
+        raise OSError("the disk filled")
+
+    monkeypatch.setattr(labels, "page_prims", fail)  # the last file fails: nothing of the set is left
+    with pytest.raises(OSError, match="disk filled"):
+        labels.write_set(tmp_path / "half", "P-b01", DRAWN, TEXTS)
+    assert not (tmp_path / "half").exists()
+    assert sorted(x.name for x in tmp_path.iterdir()) == ["made", "set"]
+
+
+def test_labels_of_another_draw_of_their_set_are_refused(drawn: Path, tmp_path: Path) -> None:
+    # Review 5b, S5: a set drawn again under its name (another tree's candidates) is another draw; labels made on the
+    # first never join the second's samples, though the ids and the set's name are the same.
+    labels.write_set(tmp_path / "again", "P-b01", DRAWN[:-1], TEXTS)
+    assert _draw(tmp_path / "again") != _draw(drawn)
+    rows = [{"id": "r001", "value": "yes", "reason": None}]
+    with pytest.raises(FileRefused, match="another draw"):
+        labels.read_labels(tmp_path / "again" / "key" / "key.jsonl", _labels(drawn, rows))
+
+
+def _key_rows(drawn: Path) -> list[dict[str, Any]]:
+    return _rows(drawn / "key" / "key.jsonl")
+
+
+def _with_digest(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    # The header's draw made right again for edited rows, so the check under test is the one that refuses.
+    rows[0]["draw"] = labels._key_digest(rows[1:])  # noqa: SLF001 - the digest the writer makes
+    return rows
+
+
+@pytest.mark.parametrize(
+    ("edit", "match"),
+    [
+        # Two ids swapped (the two arms of one prompt, say): the order isn't the blind one, so a yes can't move.
+        (lambda r: _with_digest([r[0], {**r[2], "id": "r001"}, {**r[1], "id": "r002"}, *r[3:]]), "blind order"),
+        (lambda r: _with_digest([r[0], *r[2:]]), "blind order"),  # an id missing: r001 no longer leads
+        (lambda r: [{**r[0], "draw": "sha256:" + "0" * 64}, *r[1:]], "isn't the digest of its rows"),
+        (lambda r: _with_digest([r[0], {**r[1], "step": "T1"}, *r[2:]]), "a sample of step 'T1' in set P-b01"),
+    ],
+)
+def test_a_key_not_as_its_draw_wrote_it_is_refused(drawn: Path, edit: Any, match: str) -> None:
+    path = drawn / "key" / "key.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in edit(_key_rows(drawn))))
+    with pytest.raises(FileRefused, match=match):
+        labels.read_key(path)
 
 
 @pytest.mark.parametrize(
@@ -122,6 +178,7 @@ def test_an_id_labelled_twice_is_refused(drawn: Path) -> None:
         ({"label_set": "P-b02"}, "its key is set"),
         ({"label_set": "k04"}, "neither"),
         ({"version": 2}, "version 2"),
+        ({"draw": 3}, "label set and draw are texts"),
         ({"format": "specgen1b-labels"}, "not a specgen1c-labels"),
         ({"extra": 1}, "header"),
     ],
@@ -132,7 +189,7 @@ def test_a_labels_header_outside_the_format_is_refused(drawn: Path, head: dict[s
 
 
 def test_a_key_outside_its_format_is_refused(tmp_path: Path) -> None:
-    head = labels.header(labels.KEY, "P-b01")
+    head = labels.header(labels.KEY, "P-b01", "sha256:" + "0" * 64)
     good = {"id": "r001", "step": "P", "pipeline": PIPES[0], "prompt_set": "f" * 64, "prompt_id": "f01", "seed": 0}
     for rows, match in (
         ([head, good, good], "appears twice"),
@@ -148,8 +205,10 @@ def test_a_key_outside_its_format_is_refused(tmp_path: Path) -> None:
 
 def test_set_names_are_a_steps_batch_or_the_final_test() -> None:
     assert labels.set_name("T3", 10) == "T3-b10"
-    assert all(labels.SET_NAME.fullmatch(n) for n in ("P-b01", "T4-b10", "final"))
-    assert not any(labels.SET_NAME.fullmatch(n) for n in ("P-b00", "P-b11", "T5-b01", "panel", "k04"))
+    assert [labels.set_batch(n) for n in ("P-b01", "T4-b10", "final")] == [("P", 1), ("T4", 10), None]
+    for n in ("P-b00", "P-b11", "T5-b01", "panel", "k04", "P-b1"):
+        with pytest.raises(FileRefused, match="neither"):
+            labels.set_batch(n)
 
 
 # --- the page --------------------------------------------------------------------------------------------------------
@@ -163,7 +222,7 @@ def test_the_page_offers_yes_and_each_reason_and_saves_the_versioned_header(draw
     assert '<button data-l="partly"' not in html
     assert '"format": "specgen1c-labels"' in html
     assert '"rater": "owner"' in html
-    assert 'const KEY = "specgen1c-labels-P-b01"' in html
+    assert f'const KEY = "specgen1c-labels-P-b01-{_draw(drawn).removeprefix("sha256:")[:16]}"' in html
     assert "<title>Spec Labelling 3D, stage 1c, P-b01</title>" in html
     assert not any(p in html for p in PIPES), "the page reads the items, never the key"
 
@@ -212,10 +271,10 @@ def test_the_page_tool_writes_the_page_and_refuses_without_a_traceback(
 
 def test_every_substitution_replaces_exactly_one_line_of_stage_1s_page() -> None:
     page = page_1b._stage1_page()  # noqa: SLF001 - stage 1's template, as the page reads it
-    for old, _ in labelpage.substitutions("P-b01"):
+    for old, _ in labelpage.substitutions("P-b01", "sha256:" + "0" * 64):
         assert page.count(old) == 1, old[:60]
     rebuilt = page
-    for old, new in labelpage.substitutions("P-b01"):
+    for old, new in labelpage.substitutions("P-b01", "sha256:" + "0" * 64):
         rebuilt = rebuilt.replace(old, new)
     script = rebuilt[rebuilt.index("const ITEMS = ") :]  # stage 1's dead CSS for partly may stay; its script may not
     assert not re.search(r'"partly"|\bn\.partly\b|setLabel\("no"\)|label: labels', script)

@@ -33,9 +33,9 @@ def test_a_run_set_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) -
         subprocess.run(cmd, cwd=SPIKES, env={**env, "PYTHONHASHSEED": seed}, check=True, capture_output=True)
         drawn.append([(set_dir / f).read_bytes() for f in ("sheet.jsonl", "items.jsonl", "key/key.jsonl")])
     assert drawn[0] == drawn[1]
-    _, key = labels.read_key(tmp_path / "set1" / "key" / "key.jsonl")
-    ids = sorted(key)
-    rows = [labels.header(labels.LABELS, "P-b01", rater="owner")]
+    key = labels.read_key(tmp_path / "set1" / "key" / "key.jsonl")
+    ids = sorted(key.samples)
+    rows = [labels.header(labels.LABELS, "P-b01", key.draw, rater="owner")]
     rows += [
         {"id": i, "value": "yes" if n % 2 else "not_yes", "reason": None if n % 2 else "other"}
         for n, i in enumerate(ids)
@@ -47,3 +47,4 @@ def test_a_run_set_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) -
     )  # fmt: skip
     assert checked.returncode == 0, checked.stdout + checked.stderr
     assert "scorer --check: PASS" in checked.stdout
+    assert json.loads((tmp_path / "r.json").read_text())["label_sets"] == ["P-b01"]  # the checked result, written

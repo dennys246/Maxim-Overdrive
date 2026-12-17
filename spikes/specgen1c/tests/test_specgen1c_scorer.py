@@ -12,10 +12,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from _runs1c import STAGE1B_PROVENANCE, entry, load, make_run, mixed, tree
+from _runs1c import OVERFLOW, STAGE1B_PROVENANCE, entry, load, make_run, mixed, pick, tree
 from specgen1b import provenance as provenance_1b
 from specgen1b.strict import FileRefused
-from specgen1c import labels, outcomes, records, runsets, scorer
+from specgen1c import labels, outcomes, records, rescore, runsets, scorer
+from specgen1c.calls import messages_digest
+from specgen1c.outcomes import Outcome
 from test_specgen1c_round import STOOL, round1
 from test_specgen1c_t2 import LEG_A, LEG_B, SEAT
 
@@ -147,6 +149,46 @@ def test_a_request_this_tree_builds_differently_from_the_run_is_refused(tmp_path
         load([_edited(step_p[0], tmp_path / "x.jsonl", other)])
 
 
+def test_a_request_at_another_seed_is_refused(tmp_path: Path, step_p: list[Path]) -> None:
+    # S-1's other half (review 5b, E5). A recorded seed off the schedule is the record reader's refusal; a request
+    # this tree sends at another seed than the record's (a schedule changed since the run) is the replay's.
+    def reseeded(rows: list[dict[str, Any]]) -> None:
+        rows[1]["calls"][0]["seed"] += 1
+
+    with pytest.raises(FileRefused, match="is not the schedule's"):
+        load([_edited(step_p[0], tmp_path / "x.jsonl", reseeded)])
+    call = {**_lines(step_p[0])[1]["calls"][0], "messages_digest": messages_digest([])}
+    post = rescore.Recorded()
+    post.load([call], "here")
+    with pytest.raises(FileRefused, match=r"here call 0: .*\(its seed or messages differ"):
+        post("/v1/chat/completions", json.dumps({"seed": call["seed"] + 1, "messages": []}).encode())
+    assert post("/v1/chat/completions", json.dumps({"seed": call["seed"], "messages": []}).encode())[0] == 200
+
+
+def test_a_retrys_request_is_held_to_the_run_as_the_first_is(tmp_path: Path, step_p: list[Path]) -> None:
+    # S-1 for every call (review 5b, E8): a retry's recorded messages digest edited; the first call stands, so the
+    # refusal is the retry's.
+    rows = _lines(step_p[0])
+    n = next(i for i, rec in enumerate(rows[1:], start=1) if len(rec["calls"]) > 1)
+    rows[n]["calls"][1]["messages_digest"] = "sha256/c14n-1:" + "0" * 64
+    with pytest.raises(FileRefused, match=r"call 1: the request this tree builds isn't the one the run sent"):
+        load([_write(tmp_path / "x.jsonl", rows)])
+
+
+def _overflow_first(role: str, prompt: str, attempt: int) -> str:
+    # Half the prompts' first attempt runs past the context: a truncated reply, retried.
+    return OVERFLOW if attempt == 0 and pick(prompt, "ab") == "a" else mixed(role, prompt, attempt)
+
+
+def test_a_context_overflow_is_replayed_as_the_servers_refusal(tmp_path: Path) -> None:
+    # Review 5b, E6: the replay answers an overflowed call as the server did (400), not with an empty reply.
+    run = make_run(tmp_path, entry("p4-b3"), "P", 1, reply=_overflow_first)
+    rows = _lines(run)
+    assert sum(c["context_overflow"] for rec in rows[1:] for c in rec["calls"]) > 0
+    rs = load([run])
+    assert not any(o.scored_disagrees or o.verdicts_disagree for o in rs.outcomes)
+
+
 def test_a_retry_whose_feedback_differs_is_refused_at_that_retry(tmp_path: Path, step_p: list[Path]) -> None:
     # The first attempt's reply edited: the retry this tree builds feeds back other words than the run sent.
     rows = _lines(step_p[0])
@@ -210,6 +252,26 @@ def test_panel_runs_are_rederived_and_counted_by_pipeline_only(panel: Path) -> N
     assert len(rs.outcomes) == 30
 
 
+def test_a_panel_run_shown_at_a_later_step_is_rescored_on_this_tree_and_named(tmp_path: Path, panel: Path) -> None:
+    # Review 5b, SF-1; O187 (2): a panel is run once and shown at later steps, whose instrument and tree have moved
+    # since (the instrument is frozen per step). Its draw, re-derived, is its check; the moves are named.
+    def later(rows: list[dict[str, Any]]) -> None:
+        prov = rows[0]["provenance"]
+        prov["instrument_sha256"] = "0" * 64
+        prov["files"]["spikes/specgen1c/pipelines.yaml"] = "0" * 64
+        prov["spike_tree"]["stage1c"] = "0" * 64
+
+    rs = load([_edited(panel, tmp_path / panel.name, later)])
+    assert rs.moved == {panel.name: ("spike_tree.stage1c", "files")}
+    assert len(rs.outcomes) == 30
+
+    def redrawn(rows: list[dict[str, Any]]) -> None:
+        rows[0]["provenance"]["draw"]["seeds"] = [0, 1, 3]
+
+    with pytest.raises(FileRefused, match="isn't the one this tree's instrument makes"):
+        load([_edited(panel, tmp_path / "b" / panel.name, redrawn)])
+
+
 def test_runs_of_two_steps_or_of_batches_and_the_panel_are_refused(
     tmp_path: Path, step_p: list[Path], panel: Path
 ) -> None:
@@ -270,18 +332,22 @@ def test_a_run_that_stopped_short_is_scored_and_named(tmp_path: Path, step_p: li
     assert len(rs.outcomes) == 19
 
 
-@pytest.mark.parametrize("field", ["src_tree", "spike_tree.stage1c", "files"])
+@pytest.mark.parametrize(
+    "field",
+    ["frozen", "src_tree", "lockfile", "data_sha256", "spike_tree.stage1", "spike_tree.stage1c", "files"],
+)
 def test_a_run_on_a_moved_tree_is_refused_unless_rescored_and_then_named(
     tmp_path: Path, step_p: list[Path], field: str
 ) -> None:
+    # Review 5b, E4: each part of the tree re-derivation runs on, moved alone.
     def moved(rows: list[dict[str, Any]]) -> None:
         prov = rows[0]["provenance"]
-        if field == "src_tree":
-            prov["src_tree"] = "elsewhere"
-        elif field == "files":
+        if field == "files":
             prov["files"]["spikes/specgen1c/pipelines.yaml"] = "0" * 64
+        elif field.startswith("spike_tree."):
+            prov["spike_tree"][field.removeprefix("spike_tree.")] = "0" * 64
         else:
-            prov["spike_tree"]["stage1c"] = "0" * 64
+            prov[field] = "elsewhere"
 
     path = _edited(step_p[0], tmp_path / "m.jsonl", moved)
     with pytest.raises(FileRefused, match="another tree"):
@@ -353,17 +419,71 @@ def test_a8_counts_an_overlap_message_over_2000_characters() -> None:
     assert not outcomes.long_overlap([_call("geometry", overlap)])
 
 
+def _o(**kw: Any) -> Outcome:
+    base: dict[str, Any] = {
+        "key": records.SampleKey("P", "d", "s", "f01", 0), "name": "p", "batch": 1, "m1_pass": True, "m2_flags": (),
+        "step5_faults": 0, "calls": {"geometry": 1}, "budget_refusals": 0, "scored_disagrees": False,
+        "verdicts_disagree": False, "tokens": 0, "wall_s": 0.0, "oor_repeat": False, "long_overlap": False,
+    }  # fmt: skip
+    return Outcome(**{**base, **kw})
+
+
+def test_a_c1_candidate_passes_m1_with_no_m2_flag_and_no_step_5_fault() -> None:
+    # Review 5b, E3: each condition alone takes a sample out of the label set.
+    assert _o().c1_candidate
+    assert not _o(m1_pass=False).c1_candidate
+    assert not _o(m2_flags=("wrong_size",)).c1_candidate
+    assert not _o(step5_faults=1).c1_candidate
+
+
+def test_every_count_is_summed_over_the_pipelines_samples() -> None:
+    # Review 5b, E7: each count, with values no other count shares.
+    outs = [
+        _o(budget_refusals=1, tokens=10, wall_s=0.1, oor_repeat=True, scored_disagrees=True, calls={"list": 1}),
+        _o(budget_refusals=2, tokens=20, wall_s=0.2, long_overlap=True, verdicts_disagree=True, batch=2),
+        _o(m1_pass=False, tokens=4, wall_s=0.3, oor_repeat=True, long_overlap=True, calls={"geometry": 3}),
+    ]
+    got = scorer.pipeline_counts(outs)
+    assert got == {
+        "samples": 3, "batches": [1, 2], "m1": 2, "c1_candidates": 2, "calls": {"geometry": 4, "list": 1},
+        "calls_per_c1_candidate": {"without_rounds": 2.5, "all": 2.5}, "tokens": 34, "wall_s": 0.6,
+        "parts_budget_refusals": 3, "scored_disagrees": 1, "verdicts_disagree": 1,
+        "step_p": {"oor_repeat_samples": 2, "long_overlap_samples": 2},
+    }  # fmt: skip
+
+
+def test_an_outcome_reads_its_counts_off_the_rederived_calls() -> None:
+    # Review 5b, E7: the wiring from a sample's calls to its outcome's counts (O164's refusals, C4, A8, tokens).
+    oor, overlap = {"step": 4, "code": "out_of_range"}, {"step": 5, "code": "parts_overlap"}
+
+    def call(role: str, faults: list[dict[str, Any]], fed: str | None = None) -> dict[str, Any]:
+        return {
+            "role": role, "faults": faults, "fed_back": fed, "prompt_tokens": 3, "completion_tokens": None,
+            "wall_s": 0.5,
+        }  # fmt: skip
+
+    budget = {"step": 1, "code": "parts_budget"}
+    calls = (call("list", [budget]), call("geometry", [oor]), call("geometry", [oor, overlap], "x" * 2001))
+    r = rescore.Rederived(calls, scored_disagrees=False, verdicts_disagree=True, checked=None)
+    rec = {"key": {"step": "P", "pipeline": "d", "prompt_set": "s", "prompt_id": "f01", "seed": 0}}
+    o = outcomes.outcome(rec, r, {}, name="p", batch=1)
+    assert (o.oor_repeat, o.long_overlap, o.tokens, o.wall_s, o.budget_refusals) == (True, True, 9, 1.5, 1)
+    assert o.calls == {"geometry": 2, "list": 1}
+    assert (o.m1_pass, o.c1_candidate, o.verdicts_disagree) == (False, False, True)
+
+
 # --- labels and the command line -----------------------------------------------------------------------------------
 
 
 def _label(set_dir: Path, values: dict[str, tuple[str, str | None]], rater: str = "owner") -> None:
     rows = [{"id": i, "value": v, "reason": r} for i, (v, r) in values.items()]
-    _write(set_dir / "labels.jsonl", [labels.header(labels.LABELS, "P-b01", rater=rater), *rows])
+    d = labels.read_key(set_dir / "key" / "key.jsonl").draw
+    _write(set_dir / "labels.jsonl", [labels.header(labels.LABELS, "P-b01", d, rater=rater), *rows])
 
 
 @pytest.fixture(scope="module")
 def drawn(tmp_path_factory: pytest.TempPathFactory, scored_p: runsets.RunSet) -> Path:
-    set_dir = tmp_path_factory.mktemp("set")
+    set_dir = tmp_path_factory.mktemp("sets") / "P-b01"
     scorer.draw(set_dir, scored_p, runsets.dev_meta())
     return set_dir
 
@@ -372,7 +492,7 @@ def test_a_batch_draws_its_c1_candidates_blind_and_scores_their_labels(
     tmp_path: Path, step_p: list[Path], scored_p: runsets.RunSet, drawn: Path
 ) -> None:
     set_dir = _copy_set(drawn, tmp_path / "set")
-    _, key = labels.read_key(set_dir / "key" / "key.jsonl")
+    key = labels.read_key(set_dir / "key" / "key.jsonl").samples
     assert set(key.values()) == {o.key for o in scored_p.outcomes if o.c1_candidate}
     ids = sorted(key)
     _label(set_dir, {ids[0]: ("yes", None), ids[1]: ("not_yes", "placement"), ids[2]: ("not_yes", "placement")})
@@ -395,7 +515,7 @@ def test_labels_of_another_batch_or_sample_or_twice_are_refused(
     tmp_path: Path, scored_p: runsets.RunSet, drawn: Path
 ) -> None:
     set_dir = _copy_set(drawn, tmp_path / "set")
-    _, key = labels.read_key(set_dir / "key" / "key.jsonl")
+    key = labels.read_key(set_dir / "key" / "key.jsonl").samples
     first = key[sorted(key)[0]]
     _label(set_dir, {sorted(key)[0]: ("yes", None)})
     with pytest.raises(FileRefused, match="labelled in two sets"):
@@ -406,12 +526,52 @@ def test_labels_of_another_batch_or_sample_or_twice_are_refused(
     batch2 = dataclasses.replace(scored_p, outcomes=tuple(dataclasses.replace(o, batch=2) for o in scored_p.outcomes))
     with pytest.raises(FileRefused, match="isn't one of these runs' batches"):
         scorer.read_label_sets([set_dir], batch2)
+    # E13: the runs hold batches 1 and 2, the labelled sample is batch 2's, its set is P-b01.
+    moved = tuple(dataclasses.replace(o, batch=2) if o.key == first else o for o in scored_p.outcomes)
+    with pytest.raises(FileRefused, match="is batch 2's, not set P-b01's"):
+        scorer.read_label_sets([set_dir], dataclasses.replace(scored_p, outcomes=moved))
+
+
+def test_a_judges_labels_are_refused_for_rnd(tmp_path: Path, scored_p: runsets.RunSet, drawn: Path) -> None:
+    # Review 5b, SF-4, S4, E1: brief §7, the owner labels R&D; a judge's labels are the final test's.
+    set_dir = _copy_set(drawn, tmp_path / "set")
+    _label(set_dir, {"r001": ("yes", None)}, rater="judge")
+    with pytest.raises(FileRefused, match="a judge's labels; the owner labels R&D"):
+        scorer.read_label_sets([set_dir], scored_p)
+
+
+def test_c1_is_over_the_labelled_batches_and_counts_yes_on_candidates_only(
+    tmp_path: Path, scored_p: runsets.RunSet, drawn: Path
+) -> None:
+    # Review 5b, SF-5, E9: a batch whose set wasn't read is out of C1's samples. E2: a label on a sample that is no
+    # longer a candidate (a rescore on a moved tree) is counted apart, never as a yes.
+    set_dir = _copy_set(drawn, tmp_path / "set")
+    key = labels.read_key(set_dir / "key" / "key.jsonl").samples
+    _label(set_dir, {i: ("yes", None) for i in key})
+    lab, sets = scorer.read_label_sets([set_dir], scored_p)
+    name = scored_p.outcomes[0].name
+    mine = [o for o in scored_p.outcomes if o.name == name]
+    candidates = sum(o.c1_candidate for o in mine)
+    gone = next(o for o in mine if o.c1_candidate)
+    unlabelled_batch = [_o(name=name, batch=2, key=records.SampleKey("P", "d", "s", f"x{n}", 0)) for n in range(5)]
+    outs = [dataclasses.replace(o, m1_pass=False) if o is gone else o for o in mine] + unlabelled_batch
+    got = scorer.labelled(outs, lab, sets, "P")
+    assert got["samples"] == 20
+    assert got["yes"] == candidates - 1
+    assert got["labelled_not_candidates"] == 1
+    assert got["c1"] == (candidates - 1) / 20
 
 
 def test_a_draw_is_one_batchs_and_never_over_a_drawn_set(scored_p: runsets.RunSet, drawn: Path) -> None:
     meta = runsets.dev_meta()
     with pytest.raises(FileExistsError):
         scorer.draw(drawn, scored_p, meta)
+    # Review 5b, SF-2: from complete runs, and at least two pipelines together, so the set is blind to arm.
+    with pytest.raises(FileRefused, match="complete runs"):
+        scorer.draw(drawn / "short", dataclasses.replace(scored_p, incomplete={"x.jsonl": 1}), meta)
+    one = dataclasses.replace(scored_p, digests={"p4-b3": scored_p.digests["p4-b3"]})
+    with pytest.raises(FileRefused, match="blind to arm"):
+        scorer.draw(drawn / "one", one, meta)
     half = [dataclasses.replace(o, batch=2) if i % 2 else o for i, o in enumerate(scored_p.outcomes)]
     with pytest.raises(FileRefused, match="one R&D batch's"):
         scorer.draw(drawn / "two", dataclasses.replace(scored_p, outcomes=tuple(half)), meta)
@@ -436,6 +596,11 @@ def test_the_scorer_writes_one_result_and_refuses_without_a_traceback(
     assert json.loads(out.read_text())["panel_samples"] == {"p4-b3": 30}
     assert scorer.main(["--runs", str(step_p[0]), str(step_p[0]), "--out", str(out)]) == 2
     assert "scorer: refused:" in capsys.readouterr().err
+    # Review 5b, N-7, E11: a missing run file or --out directory is a refusal, not a traceback.
+    assert scorer.main(["--runs", str(tmp_path / "nowhere.jsonl"), "--out", str(out)]) == 2
+    assert "isn't a run file" in capsys.readouterr().err
+    assert scorer.main(["--runs", str(step_p[0]), "--out", str(tmp_path / "no" / "o.json")]) == 2
+    assert "directory doesn't exist" in capsys.readouterr().err
 
 
 class _Children:
@@ -456,18 +621,22 @@ def test_check_hands_its_children_every_flag_and_compares_their_digests(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     argv = ["--runs", "r.jsonl", "--out", "o.json", "--labels", "set", "--rescore-on-this-tree", "--check"]
-    same = _Children([0, 0], ["{}", "{}"])
+    same = _Children([0, 0], ['{"a": 1}', '{"a": 1}'])
     monkeypatch.setattr(subprocess, "run", same)
     assert scorer.main(argv) == 0
+    assert (tmp_path / "o.json").read_text() == '{"a": 1}'  # review 5b, SF-6: the checked result is written
+    assert "written to o.json" in capsys.readouterr().out
     for child in same.argvs:
         rest = child[child.index("specgen1c.scorer") + 1 :]
         assert str(tmp_path / "r.jsonl") in rest
         assert str(tmp_path / "set") in rest
         assert "--rescore-on-this-tree" in rest
         assert "--check" not in rest
+    (tmp_path / "o.json").unlink()
     monkeypatch.setattr(subprocess, "run", _Children([0, 0], ["{}", "{ }"]))
     assert scorer.main(argv) == 1
     assert "FAIL" in capsys.readouterr().out
+    assert not (tmp_path / "o.json").exists()  # nothing is written when the digests differ
     monkeypatch.setattr(subprocess, "run", _Children([0, 3], ["{}", "{}"]))
     assert scorer.main(argv) == 2
     assert "PYTHONHASHSEED=2 failed" in capsys.readouterr().out
