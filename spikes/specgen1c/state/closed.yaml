@@ -1,4 +1,4 @@
 # Stage 1c's closed R&D steps: written by `scorer --close`, never by hand. The rule is O189's.
 format: specgen1c-closed
-version: 1
+version: 2
 steps: {}

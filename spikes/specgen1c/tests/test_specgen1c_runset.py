@@ -128,7 +128,8 @@ def test_a_closed_steps_batch_is_refused_before_any_call_and_its_panel_still_run
     tmp_path: Path, server: Server, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # O189 (1): once a step's labels close, no batch of it runs after the panel was seen.
-    closed.write_closed(closed.close(closed.Closed({}), "P", ["P-b01"]))
+    seal = closed.Seal("sha256:" + "0" * 64, "sha256:" + "0" * 64)
+    closed.write_closed(closed.close(closed.Closed({}), "P", ["sha256/c14n-1:" + "a" * 64], {"P-b01": seal}))
     assert _main(tmp_path, "--step", "P", "--batch", "2")[0] == 2
     assert "step P's labels closed" in capsys.readouterr().err
     assert (server.posts, list(tmp_path.glob("*.jsonl"))) == (0, [])

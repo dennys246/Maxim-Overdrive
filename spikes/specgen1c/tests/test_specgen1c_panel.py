@@ -13,7 +13,7 @@ from _runs1c import STAGE1B_PROVENANCE, entry, load, make_run, tree
 from specgen1b import labelpage as page_1b
 from specgen1b import provenance as provenance_1b
 from specgen1b.strict import FileRefused
-from specgen1c import closed, draws, panelpage, runset, runsets
+from specgen1c import closed, draws, panelpage, pipelines, runset, runsets
 
 
 @pytest.fixture(autouse=True)
@@ -39,7 +39,25 @@ def rs(runs: list[Path]) -> runsets.RunSet:
 
 
 T1_PIPE = entry("aa-t1", t2=True, step="T1")
-BOTH = closed.Closed({"P": ("P-b01",), "T1": ("T1-b01", "T1-b02")})
+
+
+def _digest(e: Any) -> str:
+    """A pipeline's digest, as its runs' headers hold it (no call is made)."""
+    s = pipelines.setting(e, post=lambda path, data: (500, b""), clock=lambda: 0.0)
+    return str(pipelines.block(e, s)["digest"])
+
+
+D = "sha256:" + "0" * 64
+SEAL = closed.Seal(D, D)
+P5, T1 = _digest(entry("p5-b3")), _digest(T1_PIPE)
+BOTH = closed.Closed({
+    "P": closed.Step((P5,), {"P-b01": SEAL}),
+    "T1": closed.Step((T1,), {"T1-b01": SEAL, "T1-b02": SEAL}),
+})  # fmt: skip
+
+
+def _close(c: closed.Closed, step: str, *sets: str, pipes: tuple[str, ...] = (P5,)) -> closed.Closed:
+    return closed.close(c, step, pipes, {s: SEAL for s in sets})
 
 
 # --- the closed record -----------------------------------------------------------------------------------------------
@@ -75,45 +93,76 @@ def test_a_missing_record_is_refused_not_a_traceback(tmp_path: Path) -> None:
         closed.read_closed(tmp_path / "nowhere.yaml")
 
 
-def test_a_closed_steps_other_batches_are_never_labelled_or_scored() -> None:
-    closed.check_sets(["P-b02"])
-    closed.write_closed(closed.close(closed.Closed({}), "P", ["P-b01"]))
-    closed.check_sets(["P-b01", "T1-b01"])
-    with pytest.raises(FileRefused, match=r"set P-b02: step P closed on \['P-b01'\]"):
-        closed.check_sets(["P-b01", "P-b02"])
+def test_a_closed_step_is_used_only_as_it_closed() -> None:
+    # Review 5p, delta D1: the record holds evidence, so a set drawn or labelled again, or another pipeline's runs,
+    # are told apart from what closed.
+    other = "sha256:" + "1" * 64
+    closed.check_runs("P", [2], ["anything"])  # P open: nothing to hold
+    closed.check_unlabelled("P-b01")
+    closed.write_closed(_close(closed.Closed({}), "P", "P-b01"))
+    closed.check_runs("P", [1], [P5])
+    closed.check_labels("P-b01", D, D)
+    closed.check_labels("T1-b01", other, other)  # T1 open
+    with pytest.raises(FileRefused, match=r"batch 2: step P closed on \['P-b01'\]"):
+        closed.check_runs("P", [1, 2], [P5])
+    with pytest.raises(FileRefused, match=f"pipeline {T1}: step P closed without it"):
+        closed.check_runs("P", [1], [P5, T1])
+    for draw, lab in ((other, D), (D, other)):
+        with pytest.raises(FileRefused, match="set P-b01: not the draw and labels step P closed on"):
+            closed.check_labels("P-b01", draw, lab)
+    with pytest.raises(FileRefused, match="set P-b02: step P's labels closed"):
+        closed.check_unlabelled("P-b02")
 
 
 def test_steps_close_in_stage_order_each_once_and_the_record_round_trips(tmp_path: Path) -> None:
-    c = closed.close(closed.Closed({}), "P", ["P-b02", "P-b01"])
-    assert c.steps == {"P": ("P-b01", "P-b02")}
+    c = _close(closed.Closed({}), "P", "P-b02", "P-b01", pipes=(T1, P5, P5))
+    assert c.steps == {"P": closed.Step(tuple(sorted((P5, T1))), {"P-b01": SEAL, "P-b02": SEAL})}
+    assert list(c.steps["P"].sets) == ["P-b01", "P-b02"]
     assert c.is_closed("P")
     assert not c.is_closed("T1")
     with pytest.raises(FileRefused, match="closed already"):
-        closed.close(c, "P", ["P-b01"])
+        _close(c, "P", "P-b01")
     with pytest.raises(FileRefused, match="the next to close is T1, not T2"):
-        closed.close(c, "T2", ["T2-b01"])
+        _close(c, "T2", "T2-b01")
     with pytest.raises(FileRefused, match="isn't a batch of step T1"):
-        closed.close(c, "T1", ["P-b01"])
+        _close(c, "T1", "P-b01")
+    with pytest.raises(FileRefused, match="pipelines are a list of pipeline digests"):
+        _close(c, "T1", "T1-b01", pipes=())
     closed.write_closed(c)
     assert closed.read_closed() == c
     assert not closed.CLOSED.with_suffix(".yaml.tmp").exists()
-    every = closed.Closed({s: (f"{s}-b01",) for s in draws.R_AND_D})
+    every = closed.Closed({s: closed.Step((P5,), {f"{s}-b01": SEAL}) for s in draws.R_AND_D})
     with pytest.raises(FileRefused, match="the next to close is None"):
-        closed.close(every, "P2", ["P-b01"])
+        _close(every, "P2", "P-b01")
+
+
+_HEAD = "format: specgen1c-closed\nversion: 2\nsteps:\n  P:\n"
+_PIPES = f'    pipelines: ["{P5}"]\n'
+_SEAL = f'{{draw: "{D}", labels: "{D}"}}'
 
 
 @pytest.mark.parametrize(
     ("body", "match"),
     [
-        ("format: other\nversion: 1\nsteps: {}\n", "isn't 'specgen1c-closed'"),
-        ("format: specgen1c-closed\nversion: 2\nsteps: {}\n", "version"),
-        ("format: specgen1c-closed\nversion: 1\nsteps: {}\nnote: x\n", "note"),
-        ("format: specgen1c-closed\nversion: 1\nsteps: [P]\n", "a mapping of each closed step"),
-        ("format: specgen1c-closed\nversion: 1\nsteps:\n  T1: [T1-b01]\n", "steps close in stage order"),
-        ("format: specgen1c-closed\nversion: 1\nsteps:\n  P: []\n", "a list of label set names"),
-        ("format: specgen1c-closed\nversion: 1\nsteps:\n  P: [T1-b01]\n", "isn't a batch of step P"),
-        ("format: specgen1c-closed\nversion: 1\nsteps:\n  P: [P-b02, P-b01]\n", "distinct, in batch order"),
-        ("format: specgen1c-closed\nversion: 1\nsteps:\n  P: [P-b01, P-b01]\n", "distinct, in batch order"),
+        ("format: other\nversion: 2\nsteps: {}\n", "isn't 'specgen1c-closed'"),
+        ("format: specgen1c-closed\nversion: 1\nsteps: {}\n", "version"),
+        ("format: specgen1c-closed\nversion: 2\nsteps: {}\nnote: x\n", "note"),
+        ("format: specgen1c-closed\nversion: 2\nsteps: [P]\n", "a mapping of each closed step"),
+        (
+            f"format: specgen1c-closed\nversion: 2\nsteps:\n  T1:\n{_PIPES}    sets:\n      T1-b01: {_SEAL}\n",
+            "stage order",
+        ),
+        (_HEAD + "    pipelines: []\n    sets: {}\n", "pipelines are a list of pipeline digests"),
+        (_HEAD + '    pipelines: ["sha256/c14n-1:xyz"]\n    sets: {}\n', "pipelines are a list of pipeline digests"),
+        (_HEAD + f'    pipelines: ["{T1}", "{T1}"]\n    sets:\n      P-b01: {_SEAL}\n', "distinct and sorted"),
+        (_HEAD + _PIPES + "    sets: {}\n", "sets are a mapping"),
+        (_HEAD + _PIPES + f"    sets:\n      T1-b01: {_SEAL}\n", "isn't a batch of step P"),
+        (_HEAD + _PIPES + f"    sets:\n      P-b02: {_SEAL}\n      P-b01: {_SEAL}\n", "in batch order"),
+        (_HEAD + _PIPES + "    sets:\n      P-b01: [x]\n", "holds its draw and labels digests"),
+        (_HEAD + _PIPES + f'    sets:\n      P-b01: {{draw: "{D}"}}\n', "labels"),
+        (_HEAD + _PIPES + f'    sets:\n      P-b01: {{draw: "x", labels: "{D}"}}\n', "sha256:<hex> digests"),
+        (_HEAD + _PIPES + "    sets: {}\n    note: x\n", "note"),
+        ("format: specgen1c-closed\nversion: 2\nsteps:\n  P: [x]\n", "holds its pipelines and sets"),
     ],
 )
 def test_a_record_outside_its_format_is_refused(tmp_path: Path, body: str, match: str) -> None:
@@ -124,7 +173,7 @@ def test_a_record_outside_its_format_is_refused(tmp_path: Path, body: str, match
 
 def test_a_closed_step_is_refused_more_batches() -> None:
     closed.check_open("P")
-    closed.write_closed(closed.close(closed.Closed({}), "P", ["P-b01"]))
+    closed.write_closed(_close(closed.Closed({}), "P", "P-b01"))
     with pytest.raises(FileRefused, match="step P's labels closed"):
         closed.check_open("P")
     closed.check_open("T1")
@@ -138,8 +187,12 @@ def test_only_closed_steps_arms_show_and_in_stage_order_not_name_order(rs: runse
     with pytest.raises(FileRefused, match=r"^p5-b3 \(step P\), aa-t1 \(step T1\): the labels"):
         panelpage.columns(rs, closed.Closed({}))
     with pytest.raises(FileRefused, match=r"^aa-t1 \(step T1\): the labels"):
-        panelpage.columns(rs, closed.Closed({"P": ("P-b01",)}))
+        panelpage.columns(rs, closed.Closed({"P": BOTH.steps["P"]}))
     assert panelpage.columns(rs, BOTH) == [("P", "p5-b3"), ("T1", "aa-t1")]
+    # Review 5p, delta D1, route 1: a pipeline its step closed without never shows.
+    without = closed.Closed({**BOTH.steps, "T1": closed.Step((P5,), BOTH.steps["T1"].sets)})
+    with pytest.raises(FileRefused, match=r"aa-t1 \(step T1\): the step closed without it"):
+        panelpage.columns(rs, without)
 
 
 @pytest.mark.slow

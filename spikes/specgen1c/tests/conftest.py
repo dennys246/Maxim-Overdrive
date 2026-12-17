@@ -2,6 +2,7 @@
 1's read-only modules by their bare names, as ``specgen1b/__init__.py`` arranges. No test calls a model."""
 
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 SPIKES = Path(__file__).resolve().parents[2]
@@ -34,3 +35,17 @@ def _closed_record(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.Tem
     record.write_text(closed.text(closed.Closed({})), encoding="utf-8")
     monkeypatch.setattr(closed, "CLOSED", record)
     return record
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _closed_record_for_the_session(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Module and session fixtures (a draw, say) read an empty record too, never the tree's: ``_closed_record`` above
+    covers each test, and this the fixtures made outside one."""
+    from specgen1c import closed  # noqa: PLC0415 - imported after the path above is set
+
+    record = tmp_path_factory.mktemp("closed-session") / "closed.yaml"
+    record.write_text(closed.text(closed.Closed({})), encoding="utf-8")
+    mp = pytest.MonkeyPatch()
+    mp.setattr(closed, "CLOSED", record)
+    yield
+    mp.undo()

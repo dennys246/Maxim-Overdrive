@@ -167,6 +167,9 @@ def columns(rs: runsets.RunSet, c: closed.Closed) -> list[tuple[str, str]]:
         raise FileRefused(
             f"{', '.join(waiting)}: the labels of these steps haven't closed; their arms wait (brief §7, O189)"
         )
+    for step, name in cols:
+        if rs.digests[name] not in c.steps[step].pipelines:
+            raise FileRefused(f"{name} (step {step}): the step closed without it, so it never shows (O189)")
     return cols
 
 

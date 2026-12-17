@@ -206,7 +206,7 @@ def build(items_path: Path) -> str:
     if set(REASON_TEXT) != set(labels.REASONS):
         raise FileRefused("the page's reason texts must be the labels' reasons, exactly")
     label_set, draw, items = read_items(items_path)
-    closed.check_sets([label_set])  # O189: never a closed step's set it didn't close on
+    closed.check_unlabelled(label_set)  # O189: a closed step's labels are done
     page = page_1b._stage1_page()  # noqa: SLF001 - stage 1's template, read as data
     for old, new in substitutions(label_set, draw):
         if page.count(old) != 1:

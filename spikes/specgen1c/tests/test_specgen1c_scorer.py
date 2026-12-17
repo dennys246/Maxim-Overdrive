@@ -550,9 +550,33 @@ def test_a_step_closes_on_its_labelled_batches_once_and_only_then(
     _label(set_dir, {i: ("yes", None) for i in ids})
     assert scorer.main([*argv, "--labels", str(set_dir)]) == 0
     assert json.loads(out.read_text())["closed"] == {"P": ["P-b01"]}
-    assert closed.read_closed() == closed.Closed({"P": ("P-b01",)})
+    record = closed.read_closed().steps["P"]
+    assert record.pipelines == tuple(sorted(load(step_p).digests.values()))
+    assert record.sets == {"P-b01": closed.Seal(labels.read_key(set_dir / "key" / "key.jsonl").draw,
+                                                closed.labels_digest(set_dir / "labels.jsonl"))}  # fmt: skip
     assert scorer.main([*argv, "--labels", str(set_dir)]) == 2
     assert "closed already" in capsys.readouterr().err
+    # Review 5p, delta D1, route 2: after the close, no set of P is drawn again and its labels aren't replaced.
+    score = ["--runs", *map(str, step_p), "--out", str(out)]
+    assert scorer.main([*score, "--labels", str(set_dir)]) == 0  # as it closed
+    assert scorer.main([*score, "--draw", str(tmp_path / "again")]) == 2
+    assert "set P-b01: step P's labels closed" in capsys.readouterr().err
+    _label(set_dir, {i: ("not_yes", "placement") for i in ids})
+    assert scorer.main([*score, "--labels", str(set_dir)]) == 2
+    assert "set P-b01: not the draw and labels step P closed on" in capsys.readouterr().err
+
+
+def test_check_hands_its_children_the_record_it_reads_and_a_chosen_record_is_named(
+    tmp_path: Path, step_p: list[Path]
+) -> None:
+    # Review 5p, delta: --check's two processes compare one world, the parent's record, not the tree's.
+    argv = ["--runs", *map(str, step_p), "--out", str(tmp_path / "o.json")]
+    child = scorer._with_out(argv, tmp_path / "c.json")  # noqa: SLF001 - the argv --check hands its children
+    assert child[child.index("--closed-record") + 1] == str(closed.CLOSED.resolve())
+    mine = tmp_path / "mine.yaml"
+    mine.write_text(closed.text(closed.Closed({})), encoding="utf-8")
+    assert scorer.main([*argv, "--closed-record", str(mine)]) == 0
+    assert json.loads((tmp_path / "o.json").read_text())["closed_record"] == str(mine.resolve())
 
 
 def test_a_step_closes_only_on_every_pipelines_runs_of_its_set(
@@ -574,9 +598,15 @@ def test_runs_of_a_closed_steps_batch_it_didnt_close_on_are_refused(
     tmp_path: Path, step_p: list[Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
     # Review 5p, Arch A1: the guard where labels are used, not only where batches start.
-    closed.write_closed(closed.close(closed.Closed({}), "P", ["P-b02"]))
+    digests = load(step_p).digests
+    seal = closed.Seal("sha256:" + "0" * 64, "sha256:" + "0" * 64)
+    closed.write_closed(closed.close(closed.Closed({}), "P", [digests["p4-b3"]], {"P-b02": seal}))
     assert scorer.main(["--runs", *map(str, step_p), "--out", str(tmp_path / "o.json")]) == 2
-    assert "set P-b01: step P closed on ['P-b02']" in capsys.readouterr().err
+    assert "batch 1: step P closed on ['P-b02']" in capsys.readouterr().err
+    # Review 5p, delta D1, route 1: a pipeline the step didn't close on is never scored for it.
+    closed.write_closed(closed.close(closed.Closed({}), "P", [digests["p4-b3"]], {"P-b01": seal}), closed.CLOSED)
+    assert scorer.main(["--runs", *map(str, step_p), "--out", str(tmp_path / "o.json")]) == 2
+    assert f"pipeline {digests['p5-b3']}: step P closed without it" in capsys.readouterr().err
 
 
 def test_a_step_closes_only_on_its_own_complete_batch_runs(

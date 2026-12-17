@@ -117,6 +117,8 @@ def read_label_sets(dirs: Sequence[Path], rs: runsets.RunSet) -> tuple[dict[Samp
     read: set[str] = set()
     for d in dirs:
         rater, found = labels.read_labels(d / "key" / "key.jsonl", d / "labels.jsonl")
+        key = labels.read_key(d / "key" / "key.jsonl")
+        closed.check_labels(key.label_set, key.draw, closed.labels_digest(d / "labels.jsonl"))  # O189
         if rater != "owner":
             raise FileRefused(f"{d.name}: a {rater}'s labels; the owner labels R&D (brief §7)")
         for lab in found.values():
@@ -144,7 +146,8 @@ def load(args: argparse.Namespace) -> runsets.RunSet:
     rs = runsets.load(
         paths, runsets.dev_meta(), now=runsets.current_tree(), rescore_on_this_tree=args.rescore_on_this_tree
     )
-    closed.check_sets(labels.set_name(rs.kind, o.batch) for o in rs.outcomes if o.batch is not None)  # O189
+    if rs.kind != runsets.PANEL:  # O189: a closed step's runs only as it closed
+        closed.check_runs(rs.kind, {o.batch for o in rs.outcomes if o.batch is not None}, rs.digests.values())
     return rs
 
 
@@ -181,6 +184,7 @@ def draw(out_dir: Path, rs: runsets.RunSet, meta: Mapping[str, Mapping[str, Any]
         raise FileRefused(
             f"a label set holds the batch's pipelines together, blind to arm; these runs are {list(rs.digests)}'s alone"
         )
+    closed.check_unlabelled(labels.set_name(rs.kind, batches[0]))  # O189: a closed step draws nothing
     drawn = [o for o in rs.outcomes if o.c1_candidate]
     n = labels.write_set(out_dir, labels.set_name(rs.kind, batches[0]), drawn, {k: m["text"] for k, m in meta.items()})
     print(f"scorer: drew set {labels.set_name(rs.kind, batches[0])}: {n} items into {out_dir}", file=sys.stderr)
@@ -188,7 +192,9 @@ def draw(out_dir: Path, rs: runsets.RunSet, meta: Mapping[str, Mapping[str, Any]
 
 def close(rs: runsets.RunSet, args: argparse.Namespace) -> list[str]:
     """Close the step's labels by O189's rule: complete runs, each batch's set read and drawn from exactly these runs'
-    C1 candidates (so every pipeline's run is here), every candidate labelled. Returns the sets it closed on."""
+    C1 candidates, every candidate labelled. The record keeps these runs' pipelines and each set's draw and labels
+    digests, so nothing else of the step is shown, drawn, labelled or scored after (review 5p, delta D1). Returns the
+    sets it closed on."""
     if rs.kind != args.close:
         raise FileRefused(f"--close {args.close} reads that step's batch runs; these are {rs.kind}'s")
     if rs.incomplete:
@@ -197,16 +203,20 @@ def close(rs: runsets.RunSet, args: argparse.Namespace) -> list[str]:
     every = {labels.set_name(rs.kind, o.batch) for o in rs.outcomes if o.batch is not None}
     if sets != every:
         raise FileRefused(f"a step closes on every batch's labels; no labels read for {sorted(every - sets)}")
+    seals: dict[str, closed.Seal] = {}
     for d in args.labels or []:
         key = labels.read_key(Path(d) / "key" / "key.jsonl")
         b = labels.set_batch(key.label_set)
         drawn = {o.key for o in rs.outcomes if o.c1_candidate and b is not None and o.batch == b[1]}
         if set(key.samples.values()) != drawn:
-            raise FileRefused(f"set {key.label_set} was drawn from other runs than these: pass every pipeline's run")
+            raise FileRefused(
+                f"set {key.label_set} was drawn from other runs than these: pass the runs it was drawn from"
+            )
+        seals[key.label_set] = closed.Seal(key.draw, closed.labels_digest(Path(d) / "labels.jsonl"))
     left = sorted(str(o.key) for o in rs.outcomes if o.c1_candidate and o.key not in lab)
     if left:
         raise FileRefused(f"a step closes when every C1 candidate is labelled; {len(left)} aren't, {left[0]} first")
-    closed.write_closed(closed.close(closed.read_closed(), args.close, sorted(sets)))
+    closed.write_closed(closed.close(closed.read_closed(), args.close, rs.digests.values(), seals))
     return sorted(sets)
 
 
@@ -216,6 +226,7 @@ def _with_out(argv: Sequence[str], out: Path) -> list[str]:
     rest = ["--runs", *(str(Path(p).resolve()) for p in args.runs), "--out", str(out)]
     if args.labels:
         rest += ["--labels", *(str(Path(d).resolve()) for d in args.labels)]
+    rest += ["--closed-record", str(closed.CLOSED.resolve())]  # the children read the record the parent reads
     return rest + (["--rescore-on-this-tree"] if args.rescore_on_this_tree else [])
 
 
@@ -253,6 +264,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--draw", help="write one batch's blind label set into this directory")
     ap.add_argument("--rescore-on-this-tree", action="store_true", help="score runs made on another tree")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument(
+        "--closed-record",
+        metavar="PATH",
+        help="the closed record to read (O189); the tree's state/closed.yaml if absent",
+    )
     ap.add_argument("--close", metavar="STEP", help="close this R&D step's labels (O189), on its runs and label sets")
     args = ap.parse_args(argv)
     if args.check and (args.draw or args.close):
@@ -268,11 +284,15 @@ def main(argv: list[str] | None = None) -> int:
     if not Path(args.out).resolve().parent.is_dir():
         print(f"scorer: refused: --out {args.out}'s directory doesn't exist", file=sys.stderr)
         return 2
+    if args.closed_record:
+        closed.CLOSED = Path(args.closed_record)  # this process's record: --check hands its children the parent's
     if args.check:
         return check(raw)
     try:
         rs = load(args)
         result = score(rs, args)
+        if args.closed_record:
+            result["closed_record"] = str(Path(args.closed_record).resolve())  # named, so the choice is never unseen
         if args.draw:
             draw(Path(args.draw), rs, runsets.dev_meta())
         if args.close:
