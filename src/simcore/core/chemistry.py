@@ -1,17 +1,14 @@
-"""Fire's material data as types: the chemistry file's components, species and reactions (fire_solid §5.1).
+"""Fire's material data as types: the chemistry file's components, species, reactions, transitions and RAMPs
+(fire_solid §5.1).
 
 A chemistry document is read by ``CHEMISTRY`` and built by ``Chemistry.from_document``, which holds the file's own
-rules: ids and names once each (under Maxim's name rule) and never a retired one, every reaction's reactant a component
-and every yield a component or a species, yields summing to 1, a reacting component with exactly one composition, and
-each cutoff at least the declared ambient cap plus its margin (fire_solid §4.2, O179). The truncation bound weighs a
-cut reaction by its component's mass fraction, a recipe's, so ``FuelCatalogue`` holds it. Recipes and the catalogue
-that judges the files together are ``simcore.core.fuel_catalogue``'s. The core reads no files;
-``simcore.adapters.loaders`` does.
-
-Chemistry v0 is structural (owner, 2026-12-07): atom balance, the Hess solve, net-heat cycles, transitions and the RAMP
-schema with the components' thermal properties arrive with chemistry v1, before 6.1. Their keys are reserved here, so a
-file can't use them early. The helpers both fuel modules share (``checked``, ``sums_to_one``, ``duplicate_ids``,
-``dangling``, the provenance record) live here, the lower of the two.
+rules: ids and names once each (under Maxim's name rule) and never a retired one, every reaction's and transition's
+reactant a component, every yield a component or a species, a melt's product a component and an evaporation's a
+species, yields summing to 1, a reacting component with exactly one composition, each thermal property a constant or a
+RAMP of its own quantity, and each cutoff at least the declared ambient cap plus its margin (fire_solid §4.2, O179).
+The truncation bounds weigh a cut reaction by its component's mass fraction, a recipe's, so ``FuelCatalogue`` holds
+them, as it holds the retention caps. The field vocabulary both fuel files share is ``simcore.core.fuel_fields``'s.
+The core reads no files; ``simcore.adapters.loaders`` does.
 """
 
 from __future__ import annotations
@@ -22,102 +19,80 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
-from simcore.core.checks import entity_key, shown
+from simcore.core.checks import shown
 from simcore.core.converters import Choice
-from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.schema import Bad, Field, Format, MapOf, Nested, Real, Schema, Text, Whole, item_count
-
-# fire_model §9.1: yields and fractions sum to 1 within this, by math.fsum in key-sorted order, so the sum is one number
-# whatever order the file wrote them in.
-SUM_TOLERANCE = 1e-12
-ID = Whole(0, 2**16 - 1)  # components, species and recipes are u16 ids (fire_solid §1.1's recipe_id)
-NAME = Text()
-# Budgets before allocation (boundaries §5.4), each a product bound: a table of MAX_ENTRIES rows, each holding at most
-# MAX_PARTS names, converts at most 8,192 names per table. The PMMA and pine sets need a handful of each.
-MAX_ENTRIES = 256
-MAX_PARTS = 32
-_SYMBOLS = (
-    "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr "
-    "Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir "
-    "Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl "
-    "Mc Lv Ts Og"
+from simcore.core.fuel_fields import (
+    ELEMENTS,
+    ID,
+    MAX_ENTRIES,
+    NAME,
+    PROVENANCE,
+    Amounts,
+    Element,
+    checked,
+    dangling,
+    duplicate_ids,
+    names_once,
+    sums_to_one,
 )
-ELEMENTS = tuple(_SYMBOLS.split())
+from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.schema import Bad, Field, Format, MapOf, Nested, Real, Schema, Tagged, item_count
+
 GAS_CONSTANT_J_MOLK = 8.314462618  # the SI value (exact since 2019)
 ZERO_C_K = 273.15
+MAX_RAMP_POINTS = 64  # a budget before allocation (boundaries §5.4); FDS's published RAMPs hold a handful
+_KELVIN = Real(lo=0.0, lo_open=True, hi=1e4)
 
 
 @dataclass(frozen=True)
-class Element:
-    """A chemical element's symbol, as the periodic table writes it."""
+class RampPoints:
+    """A RAMP's points, ``[[T_k, value], ...]``: 2 to ``max_points`` pairs, temperatures strictly rising within
+    ``_KELVIN``, each value read by ``value``. Counted before any pair is read."""
 
-    def convert(self, value: object, what: str) -> str:
-        if type(value) is not str or value not in ELEMENTS:
-            raise Refused(f"{what} must be an element's symbol, got {shown(value)}", code=RefusalCode.UNKNOWN_KIND)
-        return value
+    value: Real
+    max_points: int = MAX_RAMP_POINTS
 
-    @property
-    def bad(self) -> Bad:
-        return (("Xx", RefusalCode.UNKNOWN_KIND), ("c", RefusalCode.UNKNOWN_KIND), (7, RefusalCode.UNKNOWN_KIND))
-
-
-@dataclass(frozen=True)
-class Amounts:
-    """A mapping of names (read by ``key``) to numbers (read by ``value``), at most ``max_items`` of them, key-sorted:
-    a formula's atom counts, a composition's fractions, a reaction's yields, a recipe's loadings."""
-
-    key: Text | Element
-    value: Real | Whole
-    max_items: int = MAX_PARTS
-
-    def convert(self, value: object, what: str) -> Mapping[str, float]:
-        if not isinstance(value, Mapping):
-            raise Refused(f"{what} must be a mapping, got {type(value).__name__}", code=RefusalCode.BAD_SHAPE)
-        if item_count(value) > self.max_items:
-            raise Refused(f"{what} holds at most {self.max_items} entries", code=RefusalCode.OVER_BUDGET)
-        out = {self.key.convert(k, f"a name in {what}"): v for k, v in value.items()}
-        return MappingProxyType({k: self.value.convert(v, f"{what} {k}") for k, v in sorted(out.items())})
+    def convert(self, value: object, what: str) -> tuple[tuple[float, float], ...]:
+        if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
+            raise Refused(f"{what} must be a list of points, got {shown(value)}", code=RefusalCode.BAD_SHAPE)
+        if not 2 <= item_count(value) <= self.max_points:
+            code = RefusalCode.OVER_BUDGET if item_count(value) > self.max_points else RefusalCode.BAD_SHAPE
+            raise Refused(f"{what} must be a list of 2 to {self.max_points} points", code=code)
+        points: list[tuple[float, float]] = []
+        for i, pair in enumerate(value):
+            if not isinstance(pair, Sequence) or isinstance(pair, (str, bytes)) or item_count(pair) != 2:
+                raise Refused(f"{what}[{i}] must be [T_k, value], got {shown(pair)}", code=RefusalCode.BAD_SHAPE)
+            t_k = _KELVIN.convert(pair[0], f"{what}[{i}] temperature")
+            if points and t_k <= points[-1][0]:
+                message = f"{what}[{i}]: temperatures must rise, got {t_k!r} after {points[-1][0]!r}"
+                raise Refused(message, code=RefusalCode.OUT_OF_RANGE)
+            points.append((t_k, self.value.convert(pair[1], f"{what}[{i}] value")))
+        return tuple(points)
 
     @property
     def bad(self) -> Bad:
-        key = "C" if isinstance(self.key, Element) else "x"
-        value, code = self.value.bad[0]
-        return (([], RefusalCode.BAD_SHAPE), ({7: 1.0}, self.key.bad[0][1]), ({key: value}, code))
+        too_many = [[300.0 + i, 1.0] for i in range(self.max_points + 1)]
+        shapes: Bad = (({}, RefusalCode.BAD_SHAPE), ([[300.0, 1.0]], RefusalCode.BAD_SHAPE))
+        pairs: Bad = (([[1.0], [2.0]], RefusalCode.BAD_SHAPE), ([[400.0, 1.0], [300.0, 1.0]], RefusalCode.OUT_OF_RANGE))
+        return (*shapes, *pairs, (too_many, RefusalCode.OVER_BUDGET))
 
 
-@dataclass(frozen=True)
-class Citation:
-    """Where a value came from: printable text of 1 to ``max_chars`` characters with no outer spaces. Never shown to
-    an agent, so punctuation is fine; a control or bidi character (``str.isprintable``) is still refused."""
-
-    max_chars: int = 512
-
-    def convert(self, value: object, what: str) -> str:
-        ok = type(value) is str and 0 < len(value) <= self.max_chars and value.isprintable() and value == value.strip()
-        if not ok:
-            rule = f"printable text of 1 to {self.max_chars} characters with no outer spaces"
-            raise Refused(f"{what} must be {rule}, got {shown(value)}", code=RefusalCode.BAD_TEXT)
-        return str(value)
-
-    @property
-    def bad(self) -> Bad:
-        return tuple((v, RefusalCode.BAD_TEXT) for v in (7, "", " x", "a\u202eb", "x" * (self.max_chars + 1)))
+# fire_solid §4.1: k(T) and c(T) are constants or RAMPs, FDS's piecewise-linear tables, held flat past their ends. The
+# solid's matrix is strictly diagonally dominant for positive k and c, so every value is positive.
+_QUANTITIES = {"conductivity": ("W/(m K)", 1e3), "specific_heat": ("J/(kg K)", 1e5)}
+RAMP = Schema(
+    (
+        Field("quantity", Choice(tuple(_QUANTITIES))),
+        Field("points", RampPoints(Real(lo=0.0, lo_open=True, hi=1e5)), units="K, quantity", provenance=PROVENANCE),
+    )
+)
 
 
-# A cited value's record (fire_model §9.1; tile §5.1). The tags are fire_solid's evidence tags V, S and D spelt out,
-# plus `[engineering]`, the tag its tables give a chosen number; M is not one: a value from memory is verified before
-# it enters data/, so `memory` is refused as an unknown kind.
-PROVENANCE_TAGS = ("derived", "engineering", "primary", "secondhand")
-PROVENANCE = Schema((Field("tag", Choice(PROVENANCE_TAGS)), Field("source", Citation())))
-
-
-def sums_to_one(amounts: Mapping[str, float], what: str, field: str) -> None:
-    """``amounts`` sum to 1 within ``SUM_TOLERANCE`` by ``math.fsum`` in key-sorted order, or a Refused naming
-    ``field``."""
-    total = math.fsum(amounts[k] for k in sorted(amounts))
-    if abs(total - 1.0) > SUM_TOLERANCE:
-        message = f"{what}: {field} must sum to 1 within {SUM_TOLERANCE:g}, got {total!r}"
-        raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field=field)
+def _property(quantity: str) -> Tagged:
+    """A component's ``quantity``: a cited constant (``kind: constant``, the default) or a RAMP named by ``ramp``."""
+    units, hi = _QUANTITIES[quantity]
+    constant = Schema((Field("value", Real(lo=0.0, lo_open=True, hi=hi), units=units, provenance=PROVENANCE),))
+    return Tagged("kind", "constant", {"constant": constant, "ramp": Schema((Field("ramp", NAME),))})
 
 
 _FRACTION = Real(lo=0.0, lo_open=True, hi=1.0)
@@ -128,13 +103,15 @@ COMPONENT = Schema(
     (
         Field("id", ID),
         Field("density_kg_m3", Real(lo=0.05, hi=1e5), units="kg/m3", provenance=PROVENANCE),  # materials' bounds
+        # fire_solid §4.1: what the solid reads of every component, the liquid a melt makes included
+        Field("conductivity", _property("conductivity")),
+        Field("specific_heat", _property("specific_heat")),
+        Field("emissivity", Real(lo=0.0, lo_open=True, hi=1.0), units="1", provenance=PROVENANCE),
+        # in-depth absorption (§4.1); a large coefficient recovers surface absorption, as pine's opaque sets use
+        Field("absorption_coefficient_per_m", Real(lo=0.0, lo_open=True, hi=1e9), units="1/m", provenance=PROVENANCE),
         _FORMULA,
         _MASS,
-    ),
-    reserved={
-        k: "thermal properties arrive with chemistry v1's RAMPs, before 6.1"
-        for k in ("conductivity_w_mk", "specific_heat_j_kgk", "emissivity", "absorption_coefficient_per_m")
-    },
+    )
 )
 SPECIES = Schema((Field("id", ID), _FORMULA))
 # FDS's n-step Arrhenius (fire_solid §4.2): A > 0, E ≥ 0, n ≥ 0 (fire_model §9.1). n stops at 10, past every published
@@ -157,6 +134,18 @@ CUTOFF = Schema(
     (
         Field("ambient_cap_c", Real(lo=-ZERO_C_K, lo_open=True, hi=3000.0), units="C", provenance=PROVENANCE),
         Field("margin_k", Real(lo=0.0, lo_open=True, hi=1000.0), units="K", provenance=PROVENANCE),
+    )
+)
+# fire_model §2.3: a melt moves a component to its liquid (a component) at t_k, an evaporation moves it to a species;
+# each absorbs its latent heat per kilogram moved, and a melt runs back the same way when the liquid cools (one entry).
+TRANSITION_KINDS = ("evaporation", "melt")
+TRANSITION = Schema(
+    (
+        Field("kind", Choice(TRANSITION_KINDS)),
+        Field("reactant", NAME),
+        Field("product", NAME),
+        Field("t_k", _KELVIN, units="K", provenance=PROVENANCE),
+        Field("latent_heat_j_kg", Real(lo=0.0, lo_open=True, hi=1e8), units="J/kg", provenance=PROVENANCE),
     )
 )
 _NO_IDS: Mapping[str, int] = MappingProxyType({})
@@ -183,22 +172,15 @@ CHEMISTRY = Format(
             Field("components", MapOf(NAME, Nested(COMPONENT), MAX_ENTRIES)),
             Field("species", MapOf(NAME, Nested(SPECIES), MAX_ENTRIES)),
             Field("reactions", MapOf(NAME, Nested(REACTION), MAX_ENTRIES)),
+            Field("transitions", MapOf(NAME, Nested(TRANSITION), MAX_ENTRIES)),
+            Field("ramps", MapOf(NAME, Nested(RAMP), MAX_ENTRIES)),
             # ids no longer in use, by the name they had, never reused (as 5a's retired verbs); recipes have no file
             # once retired, so theirs are listed here too (owner, 2026-12-07)
             Field("retired", Nested(RETIRED), required=False, default=_NONE_RETIRED),
         ),
-        reserved={k: "arrives with chemistry v1, before 6.1" for k in ("transitions", "ramps")},
     ),
     refused={0: _V0_REFUSED},
 )
-
-
-def checked(value: object, schema: Schema, what: str, fields: Mapping[str, object]) -> None:
-    """A validating constructor's one step: ``fields`` (each of ``schema``'s fields of ``value``, a frozen dataclass,
-    named explicitly by its caller) converted by the schema's rule and set back, so a hand-built value meets the file's
-    rules."""
-    for name, converted in schema.check(fields, what).items():
-        object.__setattr__(value, name, converted)
 
 
 Composition = Mapping[str, float] | None
@@ -207,8 +189,10 @@ Provenance = Mapping[str, object]
 
 @dataclass(frozen=True)
 class Component:
-    """A condensed-phase component (virgin wood, char, PMMA, paraffin): its id, its density, and the composition a
-    reacting component must carry (a formula or elemental mass fractions, never both)."""
+    """A condensed-phase component (virgin wood, char, PMMA, paraffin, its liquid): its id, its density, what the solid
+    reads of it (fire_solid §4.1: conductivity and specific heat, each a constant or a RAMP, emissivity and in-depth
+    absorption), and the composition a reacting component must carry (a formula or elemental mass fractions, never
+    both)."""
 
     name: str
     id: int
@@ -216,16 +200,28 @@ class Component:
     provenance: Provenance
     formula: Composition = None
     mass_fractions: Composition = None
+    # required, keyword-only: forgetting one is a TypeError, never a default property
+    conductivity: Mapping[str, Any] = field(kw_only=True)
+    specific_heat: Mapping[str, Any] = field(kw_only=True)
+    emissivity: float = field(kw_only=True)
+    absorption_coefficient_per_m: float = field(kw_only=True)
 
     def __post_init__(self) -> None:
         what = f"component {NAME.convert(self.name, 'a component name')}"
         fields: dict[str, object] = {"id": self.id, "density_kg_m3": self.density_kg_m3, "formula": self.formula}
+        fields |= {"conductivity": self.conductivity, "specific_heat": self.specific_heat}
+        fields |= {"emissivity": self.emissivity, "absorption_coefficient_per_m": self.absorption_coefficient_per_m}
         checked(self, COMPONENT, what, fields | {"mass_fractions": self.mass_fractions, "provenance": self.provenance})
         if self.formula is not None and self.mass_fractions is not None:
             raise Refused(f"{what}: give a formula or mass_fractions, not both", code=RefusalCode.BAD_SHAPE,
                           field="mass_fractions")  # fmt: skip
         if self.mass_fractions is not None:
             sums_to_one(self.mass_fractions, what, "mass_fractions")
+
+    @property
+    def properties(self) -> Mapping[str, Mapping[str, Any]]:
+        """The properties that may be RAMPs, by quantity: each ``{kind: constant, value}`` or ``{kind: ramp, ramp}``."""
+        return MappingProxyType({"conductivity": self.conductivity, "specific_heat": self.specific_heat})
 
     @property
     def has_composition(self) -> bool:
@@ -275,6 +271,55 @@ class Reaction:
 
 
 @dataclass(frozen=True)
+class Ramp:
+    """A property against temperature (fire_solid §4.1), FDS's RAMP: linear between its points, flat past its ends."""
+
+    name: str
+    quantity: str
+    points: tuple[tuple[float, float], ...]
+    provenance: Provenance
+
+    def __post_init__(self) -> None:
+        what = f"ramp {NAME.convert(self.name, 'a ramp name')}"
+        checked(self, RAMP, what, {"quantity": self.quantity, "points": self.points, "provenance": self.provenance})
+
+    def value(self, t_k: float) -> float:
+        """The property at ``t_k`` kelvin."""
+        points = self.points
+        if t_k <= points[0][0]:
+            return points[0][1]
+        for i in range(1, len(points)):
+            (t0, v0), (t1, v1) = points[i - 1], points[i]
+            if t_k <= t1:
+                return v0 + (v1 - v0) * (t_k - t0) / (t1 - t0)
+        return points[-1][1]
+
+
+@dataclass(frozen=True)
+class Transition:
+    """A phase move on one component (fire_model §2.3): a ``melt`` to its liquid or an ``evaporation`` to a species,
+    at ``t_k``, absorbing ``latent_heat_j_kg`` per kilogram moved."""
+
+    name: str
+    kind: str
+    reactant: str
+    product: str
+    t_k: float
+    latent_heat_j_kg: float
+    provenance: Provenance
+
+    def __post_init__(self) -> None:
+        what = f"transition {NAME.convert(self.name, 'a transition name')}"
+        fields = {"kind": self.kind, "reactant": self.reactant, "product": self.product, "t_k": self.t_k}
+        checked(
+            self, TRANSITION, what, fields | {"latent_heat_j_kg": self.latent_heat_j_kg, "provenance": self.provenance}
+        )
+        if self.product == self.reactant:
+            message = f"{what}: moves {shown(self.reactant)} to itself"
+            raise Refused(message, code=RefusalCode.BAD_SHAPE, field="product")
+
+
+@dataclass(frozen=True)
 class Cutoff:
     """The declared ambient cap T∞,max (°C) and the margin δ (K) every cutoff clears (fire_solid §4.2, O179)."""
 
@@ -297,33 +342,42 @@ class Chemistry:
     """The chemistry file's tables, judged together: each entry keyed by its own name, names once across components and
     species under Maxim's name rule, ids once per table and never a retired one, each reaction's reactant a component
     and each yield a component or a species, every reacting component with a composition (fire_model §9.1's per-file
-    refusals, v0's structural part)."""
+    refusals that need no recipe), each transition's reactant a component and its product of its kind, each thermal
+    property a constant or a RAMP of its quantity, and each cutoff above the ambient cap plus its margin."""
 
     components: Mapping[str, Component]
     species: Mapping[str, Species]
     reactions: Mapping[str, Reaction]
     retired: Mapping[str, Mapping[str, int]] = _NONE_RETIRED
-    cutoff: Cutoff = field(kw_only=True)  # required: forgetting it is a TypeError, never a default cap
+    # required, keyword-only: forgetting one is a TypeError, never a default cap or an empty table
+    cutoff: Cutoff = field(kw_only=True)
+    transitions: Mapping[str, Transition] = field(kw_only=True)
+    ramps: Mapping[str, Ramp] = field(kw_only=True)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "components", MappingProxyType(dict(self.components)))
         object.__setattr__(self, "species", MappingProxyType(dict(self.species)))
         object.__setattr__(self, "reactions", MappingProxyType(dict(self.reactions)))
+        object.__setattr__(self, "transitions", MappingProxyType(dict(self.transitions)))
+        object.__setattr__(self, "ramps", MappingProxyType(dict(self.ramps)))
         object.__setattr__(self, "retired", RETIRED.read(self.retired, "chemistry retired"))
         if type(self.cutoff) is not Cutoff:  # exactly: a subclass could skip its checks (as imagination's primitives)
             message = f"chemistry cutoff must be a Cutoff, got {type(self.cutoff).__name__}"
             raise Refused(message, code=RefusalCode.BAD_SHAPE, field="cutoff")
-        checks = (self._keys_are_names, self._names_once, self._ids_once, self._references_resolve, self._cuts_clear)
-        for check in checks:
+        for check in (self._keys_are_names, self._names_once, self._ids_once, self._references_resolve):
             check()
+        for rule in (_transitions_resolve, _properties_resolve, _cuts_clear):
+            rule(self)
 
     @classmethod
     def from_document(cls, doc: Mapping[str, object]) -> Chemistry:
         """The chemistry from a document ``CHEMISTRY`` has read."""
-        tables: dict[str, type[Component | Species | Reaction]] = {
+        tables: dict[str, type[Component | Species | Reaction | Transition | Ramp]] = {
             "components": Component,
             "species": Species,
             "reactions": Reaction,
+            "transitions": Transition,
+            "ramps": Ramp,
         }
         rows: dict[str, Mapping[str, Mapping[str, Any]]] = {t: doc[t] for t in tables}  # type: ignore[misc]
         built = {t: {n: make(name=n, **v) for n, v in rows[t].items()} for t, make in tables.items()}
@@ -331,10 +385,12 @@ class Chemistry:
         return cls(**built, cutoff=cutoff, retired=doc["retired"])  # type: ignore[arg-type]
 
     def _keys_are_names(self) -> None:
-        tables: tuple[Mapping[str, Component | Species | Reaction], ...] = (
+        tables: tuple[Mapping[str, Component | Species | Reaction | Transition | Ramp], ...] = (
             self.components,
             self.species,
             self.reactions,
+            self.transitions,
+            self.ramps,
         )
         for table in tables:
             for key, entry in table.items():
@@ -344,6 +400,7 @@ class Chemistry:
 
     def _names_once(self) -> None:
         names_once((("component", list(self.components)), ("species", list(self.species))), "chemistry")
+        names_once((("reaction", list(self.reactions)), ("transition", list(self.transitions))), "chemistry")
 
     def _ids_once(self) -> None:
         tables: tuple[tuple[str, Mapping[str, Component | Species]], ...] = (
@@ -364,49 +421,45 @@ class Chemistry:
                 if product not in self.components and product not in self.species:
                     raise dangling(f"reaction {name}", "yields", product, "component or species")
 
-    def _cuts_clear(self) -> None:
-        """Each cutoff at or above T∞,max + δ (O179 R1): one at or below the ambient never fires, since a cooling
-        surface only approaches it, so the reaction it cuts would run forever at its ambient rate."""
-        lowest = self.cutoff.lowest_cut_k
-        for name, reaction in sorted(self.reactions.items()):
-            if reaction.t_cut_k < lowest:
-                message = f"reaction {name}: t_cut_k {reaction.t_cut_k!r} is below cap plus margin, {lowest!r}"
-                raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="t_cut_k")
+    def property_at(self, component: str, quantity: str, t_k: float) -> float:
+        """``component``'s ``quantity`` (conductivity or specific_heat) at ``t_k`` kelvin: its constant, or its RAMP
+        there."""
+        prop = self.components[component].properties[quantity]
+        return float(prop["value"]) if prop["kind"] == "constant" else self.ramps[prop["ramp"]].value(t_k)
 
 
-def names_once(spaces: Sequence[tuple[str, Sequence[str]]], what: str) -> None:
-    """The one name rule (Architecture S5, delta D-S2): names compared as Maxim resolves them (``entity_key``), so two
-    names in one namespace that are one name are ``name_taken``, and in two namespaces ``name_in_two_namespaces``."""
-    owners: dict[str, tuple[str, str]] = {}
-    for space, names in spaces:
-        for name in names:
-            key = entity_key(name)
-            if key in owners:
-                other_space, other = owners[key]
-                code = RefusalCode.NAME_TAKEN if other_space == space else RefusalCode.NAME_IN_TWO_NAMESPACES
-                message = f"{what}: {space} {shown(name)} and {other_space} {shown(other)} are one name"
-                raise Refused(message, code=code, field="name")
-            owners[key] = (space, name)
+def _transitions_resolve(chem: Chemistry) -> None:
+    """Each transition's reactant is a component, a melt's product a component and an evaporation's a species, and
+    a component has at most one transition of each kind, so the temperature it moves at is one number."""
+    seen: dict[tuple[str, str], str] = {}
+    for name, t in sorted(chem.transitions.items()):
+        if t.reactant not in chem.components:
+            raise dangling(f"transition {name}", "reactant", t.reactant, "component")
+        table, kind = (chem.components, "component") if t.kind == "melt" else (chem.species, "species")
+        if t.product not in table:
+            raise dangling(f"transition {name}", "product", t.product, kind)
+        if (t.reactant, t.kind) in seen:
+            message = f"transitions {shown(seen[t.reactant, t.kind])} and {shown(name)}: two {t.kind}s of {t.reactant}"
+            raise Refused(message, code=RefusalCode.BAD_SHAPE, field="reactant")
+        seen[t.reactant, t.kind] = name
 
 
-def duplicate_ids(ids: Mapping[str, int], retired: Mapping[str, int], what: str) -> None:
-    """A Refused (``duplicate_id``) for two names with one id, a name with an id ``retired`` lists, a retired name
-    still in use, or two retired names on one id."""
-    by_id: dict[int, str] = {}
-    live = {entity_key(n) for n in ids}
-    for name, value in sorted(retired.items()):
-        if entity_key(name) in live or value in by_id:
-            message = f"{what}: retired {shown(name)} (id {value}) is still in use or shares its id"
-            raise Refused(message, code=RefusalCode.DUPLICATE_ID)
-        by_id[value] = f"retired {name}"
-    for name, value in sorted(ids.items()):
-        if value in by_id:
-            message = f"{what}: {shown(name)} takes id {value}, already {shown(by_id[value])}"
-            raise Refused(message, code=RefusalCode.DUPLICATE_ID)
-        by_id[value] = name
+def _properties_resolve(chem: Chemistry) -> None:
+    """A property given as a RAMP names a RAMP of that quantity: a conductivity never reads a specific heat's table."""
+    for name, component in sorted(chem.components.items()):
+        for quantity in _QUANTITIES:
+            prop = component.properties[quantity]
+            if prop["kind"] == "ramp":
+                ramp = chem.ramps.get(prop["ramp"])
+                if ramp is None or ramp.quantity != quantity:
+                    raise dangling(f"component {name}", quantity, prop["ramp"], f"{quantity} ramp")
 
 
-def dangling(what: str, field: str, name: str, kind: str) -> Refused:
-    """The refusal for a reference to a name no table holds."""
-    message = f"{what}: {field} names {shown(name)}, which is no {kind}"
-    return Refused(message, code=RefusalCode.DANGLING_REFERENCE, field=field)
+def _cuts_clear(chem: Chemistry) -> None:
+    """Each cutoff at or above T∞,max + δ (O179 R1): one at or below the ambient never fires, since a cooling surface
+    only approaches it, so the reaction it cuts would run forever at its ambient rate."""
+    lowest = chem.cutoff.lowest_cut_k
+    for name, reaction in sorted(chem.reactions.items()):
+        if reaction.t_cut_k < lowest:
+            message = f"reaction {name}: t_cut_k {reaction.t_cut_k!r} is below cap plus margin, {lowest!r}"
+            raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="t_cut_k")

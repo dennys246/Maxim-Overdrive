@@ -12,19 +12,48 @@ components:
     id: 1
     density_kg_m3: 1500.0
     formula: {C: 6, H: 10, O: 5}
+    conductivity: {value: 0.2, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
+    specific_heat: {kind: ramp, ramp: cellulose_like_c}
+    emissivity: 0.9
+    absorption_coefficient_per_m: 5.0e+4
     provenance:
       density_kg_m3: {tag: engineering, source: "synthetic test fixture (tests/fixtures/fire/README.md)"}
+      emissivity: {tag: engineering, source: "synthetic test fixture"}
+      absorption_coefficient_per_m: {tag: engineering, source: "synthetic test fixture"}
   char_like:
     id: 2
     density_kg_m3: 1800.0
     mass_fractions: {C: 0.9, H: 0.02, O: 0.08}
+    conductivity: {value: 0.1, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
+    specific_heat: {value: 1000.0, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
+    emissivity: 0.95
+    absorption_coefficient_per_m: 5.0e+4
     provenance:
       density_kg_m3: {tag: engineering, source: "synthetic test fixture (tests/fixtures/fire/README.md)"}
+      emissivity: {tag: engineering, source: "synthetic test fixture"}
+      absorption_coefficient_per_m: {tag: engineering, source: "synthetic test fixture"}
   wax_like:
     id: 3
     density_kg_m3: 900.0
+    conductivity: {value: 0.25, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
+    specific_heat: {value: 2100.0, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
+    emissivity: 0.9
+    absorption_coefficient_per_m: 1.0e+3
     provenance:
       density_kg_m3: {tag: engineering, source: "synthetic test fixture (tests/fixtures/fire/README.md)"}
+      emissivity: {tag: engineering, source: "synthetic test fixture"}
+      absorption_coefficient_per_m: {tag: engineering, source: "synthetic test fixture"}
+  wax_liquid_like:
+    id: 4
+    density_kg_m3: 780.0
+    conductivity: {kind: ramp, ramp: wax_liquid_like_k}
+    specific_heat: {value: 2300.0, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
+    emissivity: 0.9
+    absorption_coefficient_per_m: 1.0e+3
+    provenance:
+      density_kg_m3: {tag: engineering, source: "synthetic test fixture"}
+      emissivity: {tag: engineering, source: "synthetic test fixture"}
+      absorption_coefficient_per_m: {tag: engineering, source: "synthetic test fixture"}
 species:
   volatiles_like:
     id: 1
@@ -47,6 +76,36 @@ reactions:
       t_cut_k: {tag: engineering, source: "synthetic test fixture"}
       heat_of_reaction_j_kg: {tag: engineering, source: "synthetic test fixture"}
       yields: {tag: engineering, source: "synthetic test fixture"}
+transitions:
+  wax_melt_like:
+    kind: melt
+    reactant: wax_like
+    product: wax_liquid_like
+    t_k: 330.0
+    latent_heat_j_kg: 2.0e+5
+    provenance:
+      t_k: {tag: engineering, source: "synthetic test fixture"}
+      latent_heat_j_kg: {tag: engineering, source: "synthetic test fixture"}
+  wax_boil_like:
+    kind: evaporation
+    reactant: wax_liquid_like
+    product: vapour_like
+    t_k: 600.0
+    latent_heat_j_kg: 3.5e+5
+    provenance:
+      t_k: {tag: engineering, source: "synthetic test fixture"}
+      latent_heat_j_kg: {tag: engineering, source: "synthetic test fixture"}
+ramps:
+  cellulose_like_c:
+    quantity: specific_heat
+    points: [[300.0, 1300.0], [600.0, 2300.0]]
+    provenance:
+      points: {tag: engineering, source: "synthetic test fixture"}
+  wax_liquid_like_k:
+    quantity: conductivity
+    points: [[330.0, 0.15], [500.0, 0.12], [700.0, 0.10]]
+    provenance:
+      points: {tag: engineering, source: "synthetic test fixture"}
 retired:
   components: {old_resin: 7}
   species: {}

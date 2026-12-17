@@ -210,9 +210,9 @@ grid-free unit tests (Executor S11).
 - **The cutoff** (O179): below T_cut the rate is exactly zero (`np.where`, never a gather). Cooling only approaches T∞,
   so T_cut ≥ T∞,max + δ, the chemistry file's cited ambient cap and margin; a scene above the cap is refused. Over a
   window t a cut reaction drops at most k(T_cut)·t of its component, so `FuelCatalogue` holds each recipe (mass
-  fractions w) to Σw·k(T_cut)·t ≤ 2.87×10⁻⁵ and Σw·|ΔH|·k(T_cut)·t/c̄ ≤ 0.05 K (c̄ at T∞,max + δ) at t = 1,500 s: half
-  the last digit of §4.6's spreads, 1/50 of its mass-lost tolerance (5.74% lost by 300 s at 25) and 1/240 of 12 K.
-  The game's t is 6.2's sleep cap.
+  fractions w) to Σw·k(T_cut)·t ≤ 2.87×10⁻⁵ and Σw·|ΔH|·k(T_cut)·t/c̄ ≤ 0.05 K (c̄ the least c at T∞,max + δ) at t =
+  1,500 s: half the last digit of §4.6's spreads, 1/50 of its mass-lost tolerance (5.74% lost by 300 s at 25) and 1/240
+  of 12 K. The game's t is 6.2's sleep cap.
 - **The frozen-T update is exact for any n:** ρ_new = max(0, ρ^(1−n) − (1−n)kΔt)^(1/(1−n)), exactly 0 past the
   depletion time ρ^(1−n)/((1−n)k). The naive form gave 155 kg/m³ from 10⁻³, or NaN (D, DP FS-S1). The heat sink
   comes from the mass consumed.

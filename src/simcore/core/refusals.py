@@ -84,6 +84,9 @@ class RefusalCode(StrEnum):
     CONTENT_MISMATCH = "content_mismatch"
     # chemistry v1: a recipe whose cutoffs drop more than fire_solid §4.2's bound (O179)
     CUTOFF_TRUNCATES = "cutoff_truncates"
+    # chemistry v1: a recipe whose melt the object can't hold, a skeleton that melts or loadings past the void once
+    # melted (fire_model §2.3: dripping is deferred)
+    RETENTION_CAP = "retention_cap"
 
 
 class Refused(ValueError):
@@ -211,6 +214,7 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.NOT_A_PID: _c(_S, _L),  # a record built at the door, or read from a log
         RefusalCode.CONTENT_MISMATCH: _c(_L),
         RefusalCode.CUTOFF_TRUNCATES: _c(_L),
+        RefusalCode.RETENTION_CAP: _c(_L),
     }
 )
 

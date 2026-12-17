@@ -156,7 +156,8 @@ name = "adapters, protocol and host reach no cells, laws, geometry or scene buil
 type = "forbidden"
 source_modules = ["simcore.adapters", "simcore.protocol", "simcore.host"]
 forbidden_modules = [
-    "simcore.core.damage", "simcore.core.deposit", "simcore.core.exposure", "simcore.core.geometry",
+    "simcore.core.damage", "simcore.core.deposit", "simcore.core.exposure", "simcore.core.fuel_fields",
+    "simcore.core.geometry",
     "simcore.core.grid", "simcore.core.heat",
     "simcore.core.imagination", "simcore.core.law",
     "simcore.core.physics", "simcore.core.readonly", "simcore.core.reductions", "simcore.core.scene",
@@ -176,7 +177,7 @@ type = "forbidden"
 source_modules = ["simcore.adapters.sem"]
 forbidden_modules = [
     "simcore.core.checkpoint", "simcore.core.chemistry", "simcore.core.config", "simcore.core.converters",
-    "simcore.core.damage", "simcore.core.fuel_catalogue",
+    "simcore.core.damage", "simcore.core.fuel_catalogue", "simcore.core.fuel_fields",
     "simcore.core.deposit",
     "simcore.core.digest",
     "simcore.core.exposure", "simcore.core.geometry", "simcore.core.text", "simcore.core.text_tables",

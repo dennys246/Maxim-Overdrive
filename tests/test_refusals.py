@@ -36,6 +36,7 @@ SHIPPED = (
     "joint_loading",
     "not_a_pid", "content_mismatch",
     "cutoff_truncates",
+    "retention_cap",
 )  # fmt: skip
 
 

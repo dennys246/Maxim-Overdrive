@@ -6,7 +6,7 @@ and whether the refused input is logged.
 
 ## 1. The codes
 
-<!-- contract: refusal.codes: bad_json unknown_kind unknown_field busy not_int bad_shape out_of_range outside_extent rate_limited coalesced out_of_reach not_on_surface ambiguous_point region_gone no_igniter over_item_max pilot_live restrike_wait no_body no_path unreachable missing_field not_finite bad_version bad_identity_key bad_name no_region not_solid not_on_region not_burning wrong_target namesake name_taken unknown_material over_budget space_taken too_small duplicate_key bad_text bad_token token_in_use host_only hello_first dangling_reference name_in_two_namespaces duplicate_id variant_bounds range_exceeds_limits joint_loading not_a_pid content_mismatch cutoff_truncates -->
+<!-- contract: refusal.codes: bad_json unknown_kind unknown_field busy not_int bad_shape out_of_range outside_extent rate_limited coalesced out_of_reach not_on_surface ambiguous_point region_gone no_igniter over_item_max pilot_live restrike_wait no_body no_path unreachable missing_field not_finite bad_version bad_identity_key bad_name no_region not_solid not_on_region not_burning wrong_target namesake name_taken unknown_material over_budget space_taken too_small duplicate_key bad_text bad_token token_in_use host_only hello_first dangling_reference name_in_two_namespaces duplicate_id variant_bounds range_exceeds_limits joint_loading not_a_pid content_mismatch cutoff_truncates retention_cap -->
 | Code | Stages, in check order | Producer |
 |---|---|---|
 | `bad_json` | decode | built |
@@ -61,6 +61,7 @@ and whether the refused input is logged.
 | `not_a_pid` | stage 1, shape, load | built |
 | `content_mismatch` | load | built |
 | `cutoff_truncates` | load | built |
+| `retention_cap` | load | built |
 
 ## 2. The stages
 

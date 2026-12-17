@@ -11,6 +11,7 @@ import dataclasses
 import math
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -30,7 +31,7 @@ from simcore.adapters.loaders import (
 )
 from simcore.adapters.sem import bridge
 from simcore.core import damage, physics, reductions
-from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Cutoff, Reaction, Species
+from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Cutoff, Ramp, Reaction, Species, Transition
 from simcore.core.deposit import Deposit
 from simcore.core.exposure import standing
 from simcore.core.fuel_catalogue import RECIPE, Recipe
@@ -933,18 +934,35 @@ _BOARD_BULK = "(1 - void_fraction) / sum(fraction / density)"
 _STICK_BULK = "(1 - void_fraction) x the component's density"
 
 
+def _constant(value: float) -> dict[str, Any]:
+    return {"kind": "constant", "value": value, "provenance": {"value": _CITED}}
+
+
+def _ramp(name: str) -> dict[str, Any]:
+    return {"kind": "ramp", "ramp": name}
+
+
+def _fire_v1_component(name: str, id_: int, density: float, *thermal: Any, **composition: Any) -> Component:
+    k, c, emissivity, kappa = thermal
+    cited = {"density_kg_m3": _CITED if name == "wax_liquid_like" else _FIXTURE}
+    cited |= dict.fromkeys(("emissivity", "absorption_coefficient_per_m"), _CITED)
+    return Component(name, id_, density, cited, **composition, conductivity=k, specific_heat=c, emissivity=emissivity,
+                     absorption_coefficient_per_m=kappa)  # fmt: skip
+
+
 def _fire_v1_chemistry() -> Chemistry:
     """Every value of the v1 chemistry golden, written out: a reader that drops or moves any of them is caught."""
+    latent = dict.fromkeys(("t_k", "latent_heat_j_kg"), _CITED)
     return Chemistry(
         cutoff=Cutoff(20.0, 5.0, dict.fromkeys(("ambient_cap_c", "margin_k"), _CITED)),
         components={
-            "cellulose_like": Component(
-                "cellulose_like", 1, 1500.0, {"density_kg_m3": _FIXTURE}, formula={"C": 6, "H": 10, "O": 5}
-            ),
-            "char_like": Component(
-                "char_like", 2, 1800.0, {"density_kg_m3": _FIXTURE}, mass_fractions={"C": 0.9, "H": 0.02, "O": 0.08}
-            ),
-            "wax_like": Component("wax_like", 3, 900.0, {"density_kg_m3": _FIXTURE}),
+            "cellulose_like": _fire_v1_component("cellulose_like", 1, 1500.0, _constant(0.2), _ramp("cellulose_like_c"),
+                                                 0.9, 5e4, formula={"C": 6, "H": 10, "O": 5}),
+            "char_like": _fire_v1_component("char_like", 2, 1800.0, _constant(0.1), _constant(1000.0), 0.95, 5e4,
+                                            mass_fractions={"C": 0.9, "H": 0.02, "O": 0.08}),
+            "wax_like": _fire_v1_component("wax_like", 3, 900.0, _constant(0.25), _constant(2100.0), 0.9, 1e3),
+            "wax_liquid_like": _fire_v1_component("wax_liquid_like", 4, 780.0, _ramp("wax_liquid_like_k"),
+                                                  _constant(2300.0), 0.9, 1e3),
         },
         species={
             "volatiles_like": Species("volatiles_like", 1, {"C": 1, "H": 2, "O": 1}),
@@ -956,6 +974,17 @@ def _fire_v1_chemistry() -> Chemistry:
                 {"char_like": 0.25, "volatiles_like": 0.75},
                 dict.fromkeys(("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "yields"), _CITED),
             )
+        },
+        transitions={
+            "wax_melt_like": Transition("wax_melt_like", "melt", "wax_like", "wax_liquid_like", 330.0, 2e5, latent),
+            "wax_boil_like": Transition("wax_boil_like", "evaporation", "wax_liquid_like", "vapour_like", 600.0, 3.5e5,
+                                        latent),
+        },
+        ramps={
+            "cellulose_like_c": Ramp("cellulose_like_c", "specific_heat", ((300.0, 1300.0), (600.0, 2300.0)),
+                                     {"points": _CITED}),
+            "wax_liquid_like_k": Ramp("wax_liquid_like_k", "conductivity",
+                                      ((330.0, 0.15), (500.0, 0.12), (700.0, 0.10)), {"points": _CITED}),
         },
         retired={"components": {"old_resin": 7}, "species": {}, "recipes": {"old_crate": 9}},
     )  # fmt: skip

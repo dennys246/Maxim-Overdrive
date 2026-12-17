@@ -19,25 +19,8 @@ from maxim_overdrive import data
 from simcore.adapters import loaders
 from simcore.adapters.loaders import load_chemistry, load_recipes, load_world_limits
 from simcore.core import chemistry as chem
-from simcore.core.chemistry import (
-    CHEMISTRY,
-    COMPONENT,
-    PROVENANCE,
-    REACTION,
-    Amounts,
-    Chemistry,
-    Citation,
-    Component,
-    Cutoff,
-    Element,
-    Reaction,
-    Species,
-    checked,
-    dangling,
-    duplicate_ids,
-    names_once,
-    sums_to_one,
-)
+from simcore.core import fuel_fields
+from simcore.core.chemistry import CHEMISTRY, COMPONENT, REACTION, Chemistry, Component, Cutoff, Reaction, Species
 from simcore.core.fuel_catalogue import (
     RECIPE,
     FuelCatalogue,
@@ -47,12 +30,33 @@ from simcore.core.fuel_catalogue import (
     bulk_tolerance,
     largest_fractions,
 )
+from simcore.core.fuel_fields import (
+    PROVENANCE,
+    Amounts,
+    Citation,
+    Element,
+    checked,
+    dangling,
+    duplicate_ids,
+    names_once,
+    sums_to_one,
+)
 from simcore.core.limits import WORLD_LIMITS, WorldLimits
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Real, Schema, Text
 
 FIRE = Path(__file__).parent / "fixtures" / "fire"
 DATA = Path(__file__).resolve().parents[1] / "data"
+
+
+# What a hand-built component must carry since chemistry v1 (fire_solid §4.1): constant properties, cited
+_SOURCE = {"tag": "engineering", "source": "synthetic test fixture"}
+THERMAL: dict[str, Any] = {
+    "conductivity": {"value": 0.2, "provenance": {"value": _SOURCE}},
+    "specific_heat": {"value": 1500.0, "provenance": {"value": _SOURCE}},
+    "emissivity": 0.9,
+    "absorption_coefficient_per_m": 5e4,
+}
 
 
 def _doc(rel: str) -> dict[str, Any]:
@@ -195,7 +199,7 @@ def test_a_sum_within_the_tolerance_passes_and_is_one_number_in_either_order(ord
     amounts = dict(zip(order, (0.1, 0.2, 0.7), strict=True))
     sums_to_one(amounts, "x", "yields")
     with pytest.raises(Refused, match="sum to 1"):
-        sums_to_one({**amounts, "d": 2 * chem.SUM_TOLERANCE}, "x", "yields")
+        sums_to_one({**amounts, "d": 2 * fuel_fields.SUM_TOLERANCE}, "x", "yields")
 
 
 def test_a_reacting_component_needs_a_composition():
@@ -243,17 +247,18 @@ def test_a_name_that_is_both_a_component_and_a_species_is_refused():
 
 
 @pytest.mark.parametrize("key", ["transitions", "ramps"])
-def test_chemistry_v1s_keys_are_reserved_not_unknown(key):
-    _refused(RefusalCode.UNKNOWN_FIELD, lambda: _chemistry(lambda d: d.update({key: {}})), "chemistry v1")
+def test_chemistry_v1s_tables_are_written_even_when_empty(key):
+    _refused(RefusalCode.MISSING_FIELD, lambda: _chemistry(lambda d: d.pop(key)))
 
 
 def test_a_component_built_by_hand_meets_the_files_rules():
     source = {"tag": "engineering", "source": "x"}
-    ok = Component("x", 4, 900.0, {"density_kg_m3": source})
+    cited = {"density_kg_m3": source, "emissivity": source, "absorption_coefficient_per_m": source}
+    ok = Component("x", 4, 900.0, cited, **THERMAL)
     assert ok.density_kg_m3 == 900.0
     assert ok.formula is None
-    _refused(RefusalCode.OUT_OF_RANGE, lambda: Component("x", 4, 0.0, {"density_kg_m3": source}))
-    _refused(RefusalCode.MISSING_FIELD, lambda: Component("x", 4, 900.0, {}))
+    _refused(RefusalCode.OUT_OF_RANGE, lambda: Component("x", 4, 0.0, cited, **THERMAL))
+    _refused(RefusalCode.MISSING_FIELD, lambda: Component("x", 4, 900.0, {}, **THERMAL))
     _refused(RefusalCode.BAD_SHAPE, lambda: Species("x", 4, formula="C6"))  # type: ignore[arg-type]
     good = {k: source for k in ("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "yields")}
     _refused(RefusalCode.OUT_OF_RANGE, lambda: Reaction("r", "x", 0.0, 1.0, 1.0, 400.0, 0.0, {"x": 1.0}, good))
@@ -279,7 +284,8 @@ def test_a_value_without_its_provenance_is_refused():
 
 def test_provenance_is_the_schemas_own_field_and_only_for_required_fields():
     assert COMPONENT.by_name["provenance"].required
-    assert set(COMPONENT.by_name["provenance"].convert.schema.by_name) == {"density_kg_m3"}  # type: ignore[attr-defined]
+    cited = {"density_kg_m3", "emissivity", "absorption_coefficient_per_m"}
+    assert set(COMPONENT.by_name["provenance"].convert.schema.by_name) == cited  # type: ignore[attr-defined]
     with pytest.raises(TypeError, match="must be required"):
         Schema((Field("x", Real(), required=False, provenance=PROVENANCE),))
     with pytest.raises(TypeError, match="schema's own field"):
@@ -355,7 +361,11 @@ def test_name_in_two_namespaces_a_recipe_named_like_a_material_component_or_spec
 
 
 def test_name_in_two_namespaces_a_component_named_like_a_material():
-    chemistry = _chemistry(lambda d: d["components"].update({"steel": d["components"].pop("wax_like")}))
+    def edit(doc: dict[str, Any]) -> None:
+        doc["components"]["steel"] = doc["components"].pop("wax_like")
+        doc["transitions"]["wax_melt_like"]["reactant"] = "steel"
+
+    chemistry = _chemistry(edit)
     _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _catalogue(chemistry=chemistry), "material .steel. are one")
 
 
@@ -603,6 +613,7 @@ def test_a_product_is_weighted_by_the_most_it_can_become():
         "cellulose_like": 1.0,
         "char_like": 0.25,
         "wax_like": 0.0,
+        "wax_liquid_like": 0.0,
     }
 
     def cycle(doc: dict[str, Any]) -> None:
@@ -649,6 +660,7 @@ def test_a_hand_built_chemistry_meets_the_files_rules():
     # Trust S1: names, retired ids and table keys were unchecked when built by hand
     chem_ = _chemistry()
     cut = chem_.cutoff
+    v1: dict[str, Any] = {"cutoff": cut, "transitions": chem_.transitions, "ramps": chem_.ramps}
     bads: list[tuple[Any, RefusalCode]] = [
         ({"compnents": {"gone": 1}}, RefusalCode.UNKNOWN_FIELD),  # misspelt: was silently dropped (delta Trust D1)
         (None, RefusalCode.BAD_SHAPE),
@@ -656,20 +668,22 @@ def test_a_hand_built_chemistry_meets_the_files_rules():
         ({"recipes": [1]}, RefusalCode.BAD_SHAPE),
     ]
     for bad, code in bads:
-        _refused(code, functools.partial(Chemistry, chem_.components, chem_.species, chem_.reactions, bad, cutoff=cut))
+        _refused(code, functools.partial(Chemistry, chem_.components, chem_.species, chem_.reactions, bad, **v1))
     swapped = {"pine": chem_.components["wax_like"], **{k: v for k, v in chem_.components.items() if k != "wax_like"}}
-    _refused(RefusalCode.BAD_NAME, lambda: Chemistry(swapped, chem_.species, chem_.reactions, cutoff=cut), "holds the")
+    _refused(RefusalCode.BAD_NAME, lambda: Chemistry(swapped, chem_.species, chem_.reactions, **v1), "holds the")
     _refused(RefusalCode.MISSING_FIELD, lambda: Cutoff(20.0, 5.0, {}))  # a hand-built cutoff is cited, as the file's
     cited = {key: {"tag": "engineering", "source": "x"} for key in ("ambient_cap_c", "margin_k")}
     _refused(RefusalCode.OUT_OF_RANGE, lambda: Cutoff(20.0, 0.0, cited))  # a margin of 0 is no margin
     looses: list[Any] = [{"ambient_cap_c": 20.0, "margin_k": 5.0}, None]
     for loose in looses:  # the cutoff as the file spells it is not a Cutoff
-        made = functools.partial(Chemistry, chem_.components, chem_.species, chem_.reactions, cutoff=loose)
+        made = functools.partial(
+            Chemistry, chem_.components, chem_.species, chem_.reactions, **(v1 | {"cutoff": loose})
+        )
         assert _refused(RefusalCode.BAD_SHAPE, made).field == "cutoff"
     source = {"density_kg_m3": {"tag": "engineering", "source": "x"}}
     names: list[Any] = ["a\u202eb", 7, "x" * 10**6]
     for name in names:
-        error = _refused(RefusalCode.BAD_NAME, functools.partial(Component, name, 4, 900.0, source))
+        error = _refused(RefusalCode.BAD_NAME, functools.partial(Component, name, 4, 900.0, source, **THERMAL))
         assert len(str(error)) < 2000  # the echo is bounded
 
 

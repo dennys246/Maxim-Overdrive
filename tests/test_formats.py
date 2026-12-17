@@ -173,8 +173,17 @@ def _inner(convert: object, value: Any, path: tuple[object, ...]) -> Iterator[tu
         for i, item in enumerate(value):  # every item, so each kind of a tagged list is reached
             yield from _inner(convert.item, item, (*path, i))
     elif isinstance(convert, MapOf) and value:
-        key = next(iter(value))
-        yield convert.value.schema, value[key], (*path, key)
+        keys = list(value)
+        yield convert.value.schema, value[keys[0]], (*path, keys[0])
+        for key in keys[1:]:  # a later entry only where it takes a kind no earlier one did, so each kind is reached
+            if _new_kinds(convert.value.schema, value[key]):
+                yield convert.value.schema, value[key], (*path, key)
+
+
+def _new_kinds(schema: Schema, entry: Any) -> bool:
+    """Whether ``entry`` takes a kind of one of ``schema``'s own tagged fields that the walk hasn't descended into."""
+    tagged = [(f.convert, entry[f.name]) for f in schema.fields if isinstance(f.convert, Tagged) and f.name in entry]
+    return any((id(c), v.get(c.tag, c.default)) not in VISITED for c, v in tagged if isinstance(v, Mapping))
 
 
 def _cases(schema: Schema, doc: Mapping[str, Any], path: tuple[object, ...] = ()) -> Iterator[Case]:
