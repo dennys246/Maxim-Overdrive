@@ -5,7 +5,7 @@ slug: the-corpus-test-is-one-test-no-worker-count-shortens
 title: The corpus test is one test, which no number of workers shortens (velocity cuts, 2026-12-17)
 date: '2026-12-17'
 rule: Tests are deterministic and fast
-lands_with: 'the corpus test is the suite''s longest test by more than half again on the gate''s Python, or the corpus grows'
+lands_with: 'the corpus test is the longest in the --durations output of CI''s ubuntu 3.14 job by more than half again, or the corpus grows'
 status: open
 ---
 `tests/test_imagination_corpus.py::test_the_validator_gives_every_corpus_spec_the_verdict_place_gave` judges all

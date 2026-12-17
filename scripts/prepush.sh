@@ -37,10 +37,8 @@ refuse_main_branch() {
 }
 refuse_main_branch
 
-# Every local gate measures branch coverage and diff coverage. A GitHub Actions job may set PREPUSH_COVERAGE=off (owner,
-# O188): on Python 3.12 coverage's line tracer doubles the suite's time, no code branches on the Python version, and
-# the 3.14 jobs measure the same lines with the cheap sys.monitoring core (.github/workflows/test.yml). The PASS line
-# says the job skipped it.
+# Every local gate measures branch coverage and diff coverage. Only a GitHub Actions job on Python 3.12 may set
+# PREPUSH_COVERAGE=off, and its PASS line says so (owner, O188).
 COVERAGE=on
 coverage_choice() {
   case "${PREPUSH_COVERAGE:-on}" in
@@ -64,6 +62,12 @@ if ! "$PY" -c 'import maxim, ruff, mypy, diff_cover, pytest_cov, xdist, markdown
     "$(pwd -P)"/*) die "'$PY' lacks the gate's tools; install with: $PY -m pip install -c constraints/py$PYV.txt -e '.[dev,maxim]'" ;;
     *) die "'$PY' lacks the gate's tools, and it is shared with other worktrees: don't install into it; make this worktree its own venv (python3.12 -m venv .venv && .venv/bin/pip install -c constraints/py3.12.txt -e '.[dev,maxim]')" ;;
   esac
+fi
+
+# O188 skips coverage only where it is costly: on 3.14 its sys.monitoring core is cheap, so a 3.14 gate always measures.
+if [ "$COVERAGE" = off ]; then
+  PYV="$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+  [ "$PYV" = "3.12" ] || die "PREPUSH_COVERAGE=off on Python $PYV: only a 3.12 gate may skip coverage (O188)"
 fi
 
 if [ -z "${BASE:-}" ]; then
@@ -129,7 +133,7 @@ if [ "$(git status --porcelain)" != "$DIRTY" ]; then
   die "the gate changed the working tree while it ran; fix the step that writes there"
 fi
 if [ -n "$DIRTY" ]; then
-  printf '\nprepush: PASS on a dirty tree (HEAD %s plus uncommitted changes; base %s); this does not clear a hand-off\n' "$HEAD_SHA" "$BASE_SAID"
+  printf '\nprepush: PASS on a dirty tree (HEAD %s plus uncommitted changes; base %s); this does not clear a hand-off%s\n' "$HEAD_SHA" "$BASE_SAID" "$SKIPPED"
 else
   printf '\nprepush: PASS %s (base %s)%s\n' "$HEAD_SHA" "$BASE_SAID" "$SKIPPED"
 fi

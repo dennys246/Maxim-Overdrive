@@ -81,8 +81,47 @@ def test_a_github_actions_job_may_skip_coverage(repo: Path) -> None:
 
 
 @pytest.mark.parametrize("value", ["on", ""])
-def test_coverage_is_measured_unless_it_is_turned_off(repo: Path, value: str) -> None:
+def test_the_coverage_switch_accepts_on_and_empty_anywhere(repo: Path, value: str) -> None:
     assert PAST_THE_REFUSAL in _gate(repo / ".worktrees" / "step", PREPUSH_COVERAGE=value).stderr
+
+
+def _logging_python(tmp_path: Path, version: str) -> tuple[Path, Path]:
+    """A fake Python every gate step passes with: it logs its arguments and answers the gate's version query."""
+    calls, fake = tmp_path / "calls", tmp_path / "fake-python"
+    fake.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> {calls}\ncase "$*" in *version_info*) echo {version};; esac\n')
+    fake.chmod(0o755)
+    return fake, calls
+
+
+@pytest.mark.parametrize(
+    ("actions", "coverage", "version"),
+    [("", "on", "3.12"), ("", "on", "3.14"), ("true", "on", "3.12"), ("true", "off", "3.12")],
+)
+def test_the_gate_measures_coverage_and_diff_coverage_unless_a_312_actions_job_turns_them_off(
+    repo: Path, tmp_path: Path, actions: str, coverage: str, version: str
+) -> None:
+    # Velocity cuts round 1, Executor B1: every other test stops at a precondition, so a gate whose `on` arm skipped
+    # coverage, or whose pytest line lost --cov, stayed green. This one runs every step with a logging fake Python.
+    fake, calls = _logging_python(tmp_path, version)
+    env = {"PREPUSH_COVERAGE": coverage, **({"GITHUB_ACTIONS": actions} if actions else {})}
+    out = _gate(repo / ".worktrees" / "step", python=str(fake), **env)
+    assert out.returncode == 0, out.stderr
+    log = calls.read_text()
+    (pytest_line,) = [c for c in log.splitlines() if c.startswith("-m pytest")]
+    measured = coverage == "on"
+    assert ("--cov --cov-report=term --cov-report=xml:coverage.xml" in pytest_line) is measured
+    assert ("-m diff_cover.diff_cover_tool coverage.xml" in log) is measured
+    assert out.stdout.rstrip().endswith("(coverage skipped: O188)") is not measured
+
+
+def test_a_314_actions_job_may_not_skip_coverage(repo: Path, tmp_path: Path) -> None:
+    # Velocity cuts round 1, Concurrency SF1: on 3.14 coverage is cheap, so skipping it there only widens the hole a
+    # hand-set GITHUB_ACTIONS opens.
+    fake, calls = _logging_python(tmp_path, "3.14")
+    out = _gate(repo / ".worktrees" / "step", python=str(fake), GITHUB_ACTIONS="true", PREPUSH_COVERAGE="off")
+    assert out.returncode == 1
+    assert "PREPUSH_COVERAGE=off on Python 3.14: only a 3.12 gate may skip coverage (O188)" in out.stderr
+    assert "-m pytest" not in calls.read_text()
 
 
 @pytest.mark.parametrize("value", ["no", "OFF", "0"])

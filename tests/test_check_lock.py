@@ -258,3 +258,17 @@ def test_the_nightly_runs_the_pull_request_gate_on_macos_and_reports_every_night
 def test_installed_names_lists_this_environment() -> None:
     names = {check.normalise(n) for n in check.installed_names()}
     assert {"pyyaml", "numpy", "pytest"} <= names
+
+
+NUMERICAL_STACK = ("numpy", "scipy")  # numpy's wheel brings the BLAS; these are the golden's bit entries a lock moves
+
+
+def test_every_lockfile_pins_one_numerical_stack() -> None:
+    # CLAUDE.md "Dependencies are locked": both lockfiles resolve one numerical stack, and a split is a decision. Until
+    # velocity cuts (round 1, Determinism D1) only the replay golden's image check on each Linux leg caught a split,
+    # and only on the leg whose lock moved.
+    locks = {p.name: check.pins(p.read_text()) for p in sorted((ROOT / "constraints").glob("py*.txt"))}
+    assert len(locks) >= 2, locks.keys()
+    stacks = {name: tuple(pinned.get(pkg) for pkg in NUMERICAL_STACK) for name, pinned in locks.items()}
+    assert all(None not in stack for stack in stacks.values()), stacks
+    assert len(set(stacks.values())) == 1, stacks

@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          fetch-depth: 0  # diff coverage needs the merge base with main
+          fetch-depth: 0  # diff coverage and the lint's ratchets need the merge base with main
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
@@ -32,7 +32,7 @@ jobs:
       # The gate's Godot step (scripts/godot_check.py) needs the pinned Godot, which the runners don't have.
       - name: Install Godot
         run: godot="$(ci/install_godot.sh "$RUNNER_TEMP/godot")" && echo "GODOT=$godot" >> "$GITHUB_ENV"
-      # Coverage is measured on 3.14, where it is cheap, and skipped on 3.12, where its tracer doubles the suite (O188).
+      # Coverage is measured on 3.14 and skipped on 3.12 (O188).
       - name: Gate
         env:
           BASE: origin/main
