@@ -114,7 +114,8 @@ def entry(head: Mapping[str, Any]) -> pipelines.Entry:
         raise FileRefused("the run's text files aren't this tree's by their SHA-256: its requests can't be rebuilt")
     m = pipe["mechanisms"]
     raw = {
-        "what": "rebuilt from a run's header", "pack": _pack_number(pipe["pack"]), "arm": pipe["arm"],
+        "what": "rebuilt from a run's header", "step": pipe["step"], "pack": _pack_number(pipe["pack"]),
+        "arm": pipe["arm"],
         "model": pipe["model"], "engine": _engine_name(pipe["engine"]), "thinking": pipe["decoding"]["thinking"],
         "t2": m["t2"], "t3": m["t3"], "view": m["view"],
     }  # fmt: skip

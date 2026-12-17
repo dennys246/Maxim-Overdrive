@@ -14,7 +14,7 @@ from _support1c import checked
 from specgen1b import labelpage as page_1b
 from specgen1b.arms import ARMS
 from specgen1b.strict import FileRefused
-from specgen1c import labelpage, labels
+from specgen1c import closed, labelpage, labels
 from specgen1c.outcomes import Outcome
 from specgen1c.records import SampleKey
 from test_specgen1c_alone import GOOD
@@ -290,6 +290,13 @@ def test_the_page_tool_writes_the_page_and_refuses_without_a_traceback(
     assert labelpage.main([str(tmp_path / "nowhere"), str(out)]) == 2
     assert labelpage.main([]) == 2
     assert "refused" in capsys.readouterr().err
+
+
+def test_a_closed_steps_set_it_didnt_close_on_gets_no_page(drawn: Path, tmp_path: Path) -> None:
+    # O189: after P closes on P-b02, P-b01's set is never labelled: the panel may have been seen.
+    closed.write_closed(closed.close(closed.Closed({}), "P", ["P-b02"]))
+    with pytest.raises(FileRefused, match="set P-b01: step P closed on"):
+        labelpage.build(drawn / "items.jsonl")
 
 
 def test_every_substitution_replaces_exactly_one_line_of_stage_1s_page() -> None:

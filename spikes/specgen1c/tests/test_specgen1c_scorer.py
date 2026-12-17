@@ -532,6 +532,7 @@ def test_labels_of_another_batch_or_sample_or_twice_are_refused(
         scorer.read_label_sets([set_dir], dataclasses.replace(scored_p, outcomes=moved))
 
 
+@pytest.mark.slow
 def test_a_step_closes_on_its_labelled_batches_once_and_only_then(
     tmp_path: Path, step_p: list[Path], drawn: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -552,6 +553,30 @@ def test_a_step_closes_on_its_labelled_batches_once_and_only_then(
     assert closed.read_closed() == closed.Closed({"P": ("P-b01",)})
     assert scorer.main([*argv, "--labels", str(set_dir)]) == 2
     assert "closed already" in capsys.readouterr().err
+
+
+def test_a_step_closes_only_on_every_pipelines_runs_of_its_set(
+    tmp_path: Path, step_p: list[Path], scored_p: runsets.RunSet, drawn: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Review 5p, Trust S1: closing on one pipeline's runs would leave the other's candidates unlabelled.
+    set_dir = _copy_set(drawn, tmp_path / "set")
+    key = labels.read_key(set_dir / "key" / "key.jsonl").samples
+    mine = {o.key for o in scored_p.outcomes if o.name == "p4-b3"}
+    _label(set_dir, {i: ("yes", None) for i, k in key.items() if k in mine})
+    one = [p for p in step_p if "p4-b3" in p.name]
+    argv = ["--runs", *map(str, one), "--out", str(tmp_path / "o.json"), "--labels", str(set_dir), "--close", "P"]
+    assert scorer.main(argv) == 2
+    assert "set P-b01 was drawn from other runs than these" in capsys.readouterr().err
+    assert closed.read_closed() == closed.Closed({})
+
+
+def test_runs_of_a_closed_steps_batch_it_didnt_close_on_are_refused(
+    tmp_path: Path, step_p: list[Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Review 5p, Arch A1: the guard where labels are used, not only where batches start.
+    closed.write_closed(closed.close(closed.Closed({}), "P", ["P-b02"]))
+    assert scorer.main(["--runs", *map(str, step_p), "--out", str(tmp_path / "o.json")]) == 2
+    assert "set P-b01: step P closed on ['P-b02']" in capsys.readouterr().err
 
 
 def test_a_step_closes_only_on_its_own_complete_batch_runs(

@@ -11,8 +11,8 @@ One scoring reads one run set (``runsets.load``), every outcome re-derived from 
   counts for the owner's judgement (brief §7), not a test: about 20 prompts can't resolve effects near 0.10.
 - **Panel runs:** re-derived and checked, and counted by pipeline only; nothing on the panel is scored (brief §7).
 
-``--close <step>`` closes the step's labels (``closed``, O189) when the runs are every batch of it, complete, and
-the label sets read label every C1 candidate: the runner then refuses its batches, and its arms enter the panel.
+``--close <step>`` closes the step's labels by O189's rule (``closed``). Runs of a closed step's batches it didn't
+close on are refused.
 
 ``--draw <dir>`` writes one batch's blind label set (``labels``) into a new ``<dir>``, from complete runs of at least
 two pipelines. ``--check`` scores in two processes under different ``PYTHONHASHSEED``s, passes only if both write one
@@ -141,9 +141,11 @@ def load(args: argparse.Namespace) -> runsets.RunSet:
     for path in paths:
         if not path.is_file():
             raise FileRefused(f"{path} isn't a run file")
-    return runsets.load(
+    rs = runsets.load(
         paths, runsets.dev_meta(), now=runsets.current_tree(), rescore_on_this_tree=args.rescore_on_this_tree
     )
+    closed.check_sets(labels.set_name(rs.kind, o.batch) for o in rs.outcomes if o.batch is not None)  # O189
+    return rs
 
 
 def score(rs: runsets.RunSet, args: argparse.Namespace) -> dict[str, Any]:
@@ -185,8 +187,8 @@ def draw(out_dir: Path, rs: runsets.RunSet, meta: Mapping[str, Mapping[str, Any]
 
 
 def close(rs: runsets.RunSet, args: argparse.Namespace) -> list[str]:
-    """Close the step's labels (O189): its complete runs, every batch with the owner's set, every C1 candidate
-    labelled. Returns the sets it closed on."""
+    """Close the step's labels by O189's rule: complete runs, each batch's set read and drawn from exactly these runs'
+    C1 candidates (so every pipeline's run is here), every candidate labelled. Returns the sets it closed on."""
     if rs.kind != args.close:
         raise FileRefused(f"--close {args.close} reads that step's batch runs; these are {rs.kind}'s")
     if rs.incomplete:
@@ -195,6 +197,12 @@ def close(rs: runsets.RunSet, args: argparse.Namespace) -> list[str]:
     every = {labels.set_name(rs.kind, o.batch) for o in rs.outcomes if o.batch is not None}
     if sets != every:
         raise FileRefused(f"a step closes on every batch's labels; no labels read for {sorted(every - sets)}")
+    for d in args.labels or []:
+        key = labels.read_key(Path(d) / "key" / "key.jsonl")
+        b = labels.set_batch(key.label_set)
+        drawn = {o.key for o in rs.outcomes if o.c1_candidate and b is not None and o.batch == b[1]}
+        if set(key.samples.values()) != drawn:
+            raise FileRefused(f"set {key.label_set} was drawn from other runs than these: pass every pipeline's run")
     left = sorted(str(o.key) for o in rs.outcomes if o.c1_candidate and o.key not in lab)
     if left:
         raise FileRefused(f"a step closes when every C1 candidate is labelled; {len(left)} aren't, {left[0]} first")

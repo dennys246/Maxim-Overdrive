@@ -3,18 +3,18 @@
 Throwaway spike code, never imported by ``src/``.
 
 The panel shows how the pipeline changes and decides nothing: its 10 prompts at seeds 0 to 2, each pipeline's panel
-run side by side in stage order (B3 first, then each step's arms and each kept pipeline). Nothing on it is counted.
+run side by side in stage order. Nothing on it is counted. Which arms it may show is O189's rule, stated there.
 
-- **Which runs:** panel runs only, each complete, re-derived and rescored on this tree (``runsets.load``), and only
-  of steps whose labels have closed (``closed``, O189): a step's arms, B3's included, never show before its labels.
-- **Order:** columns by the step each run shows (``for_step``, in ``draws.R_AND_D`` order), then by pipeline name;
-  rows in the panel's draw order, prompt by prompt, seed by seed.
+- **Which runs:** complete panel runs, re-derived on this tree (``runsets.load``), each of a closed step (O189).
+- **Order:** columns by the step each pipeline enters at (``draws.R_AND_D`` order), then by pipeline name; rows in
+  the panel's draw order, prompt by prompt, seed by seed.
 - **The page:** stage 1's 3D page (as stage 1b's ``labelpage`` reads it), changed by exact substitutions each
   required to match once. Its solid view is stage 1's per-pixel ray caster, which holds at most 64 parts, and an
   object may have 32, so the viewer draws one column's object at a time, exactly as the labelling page does. Above it
-  a strip draws every column of the row from the angled view, side by side, each through the same caster at one
-  scale for the row, so sizes compare; a click opens a column in the viewer. A sample whose scored object failed M1
-  has no object, and its column says so. The labelling controls are hidden: the panel decides nothing.
+  a strip draws every column of the row from the angled view, side by side, each through the caster (x-ray never
+  applies there) at one scale for the row, with no rulers, so sizes compare; a click opens a column in the viewer. A
+  sample whose scored object failed M1 has no object and its column says so; a row with no object at all can't be
+  shown, so a notice names it. The labelling controls are hidden: the panel decides nothing.
 
 Run from ``spikes/``:
 
@@ -54,10 +54,21 @@ _STRIP_JS = f"""
 const stripR = new THREE.WebGLRenderer({{ antialias: true, preserveDrawingBuffer: true }});
 stripR.setPixelRatio(1); stripR.setClearColor(BG); stripR.setSize({STRIP_PX}, {STRIP_PX}, false);
 let stripRow = -1;
+function primR(it) {{  // loadItem's radius, from the parts alone: the bounding sphere of their box, at least 0.02 m
+  const b = new THREE.Box3();
+  for (const p of it.prims) {{
+    if (p.t === "box") {{ b.expandByPoint(new THREE.Vector3(...p.min)); b.expandByPoint(new THREE.Vector3(...p.max)); }}
+    else {{
+      b.expandByPoint(new THREE.Vector3(p.c[0] - p.r, p.c[1] - p.r, p.z[0]));
+      b.expandByPoint(new THREE.Vector3(p.c[0] + p.r, p.c[1] + p.r, p.z[1]));
+    }}
+  }}
+  const s = new THREE.Sphere(); b.getBoundingSphere(s); return Math.max(s.radius, 0.02);
+}}
 function drawStrip(r) {{
-  const row = ROWS[r], el = document.getElementById("strip"), back = current;
-  let rowR = 0.02;
-  for (const c of row.cols) if (c.item >= 0) {{ loadItem(ITEMS[c.item]); rowR = Math.max(rowR, radius); }}
+  const row = ROWS[r], el = document.getElementById("strip"), back = current, xr = xray;
+  const rowR = Math.max(0.02, ...row.cols.filter(c => c.item >= 0).map(c => primR(ITEMS[c.item])));
+  xray = false;  // the strip draws through the caster whatever the viewer's x-ray says
   el.innerHTML = "";
   row.cols.forEach((c, n) => {{
     const b = document.createElement("button"), cap = document.createElement("span");
@@ -66,15 +77,20 @@ function drawStrip(r) {{
     cap.textContent = `${{n + 1}}. ${{c.step}} ${{c.name}}` + (c.item < 0 ? ": no object (M1 failed)" : "");
     b.append(cap, cv);
     if (c.item >= 0) {{
-      loadItem(ITEMS[c.item]); radius = rowR;
+      loadItem(ITEMS[c.item]); radius = rowR; helpers.visible = false;  // one scale; no rulers at this size
       stripR.render(scene, orthoFor("angled"));
       cv.getContext("2d").drawImage(stripR.domElement, 0, 0);
       b.addEventListener("click", () => go(c.item));
     }} else b.disabled = true;
     el.appendChild(b);
   }});
-  loadItem(back);
-}}"""
+  xray = xr; loadItem(back);
+}}
+(() => {{  // a row with no object has no item to go to: name it, so it never vanishes unseen
+  const none = ROWS.filter(row => row.cols.every(c => c.item < 0)).map(row => row.label);
+  if (none.length) document.getElementById("empty").textContent =
+    `No pipeline made an object for ${{none.join(", ")}}: those rows have nothing to show.`;
+}})();"""
 _CSS = """<style>
 .counts, .bar, aside .choices, aside .notes, aside .tools, #jump, #clear { display: none !important; }
 .strip { display: flex; gap: 8px; overflow-x: auto; margin: 8px 0; }
@@ -83,6 +99,7 @@ _CSS = """<style>
 .strip .col.cur { border: 2px solid var(--accent); }
 .strip .col:disabled { opacity: 0.6; }
 .strip canvas { width: 160px; height: 160px; }
+.empty { color: var(--muted); font-size: 13px; }
 :root {"""
 
 
@@ -93,7 +110,7 @@ def _guide(page: str) -> tuple[str, str]:
     new = (
         "    <h2>The evolution panel</h2>\n"
         "    <p>Each row is one prompt at one seed. The strip shows every pipeline's object side by side, left to right"
-        " in stage order: B3 first, then each step's arms and each kept pipeline, all at one scale. Click one to turn"
+        " by the step each pipeline enters at, in stage order, then by name, all at one scale. Click one to turn"
         " it in the viewer below.</p>\n"
         "    <p>Only steps whose labels have closed are shown (O189). Nothing here is counted or labelled: the panel"
         " shows how the pipeline changes and decides nothing.</p>"
@@ -111,7 +128,8 @@ def substitutions(page: str) -> list[tuple[str, str]]:
         (saving, ""),
         (
             '<div class="gone" id="gone"></div>',
-            '<div class="gone" id="gone"></div>\n    <div class="strip" id="strip"></div>',
+            '<div class="gone" id="gone"></div>\n    <div class="strip" id="strip"></div>\n'
+            '    <div class="empty" id="empty"></div>',
         ),
         (
             _KEYS_OLD,
@@ -127,8 +145,11 @@ def substitutions(page: str) -> list[tuple[str, str]]:
             _RENDER_HOOK,
             "    loadItem(it);\n"
             "    if (stripRow !== it.row) { stripRow = it.row; drawStrip(it.row); }\n"
-            '    document.querySelectorAll("#strip .col")'
-            '.forEach(b => b.classList.toggle("cur", +b.dataset.item === i));\n'
+            '    document.querySelectorAll("#strip .col").forEach(b => {\n'
+            '      b.classList.toggle("cur", +b.dataset.item === i);\n'
+            '      if (+b.dataset.item === i) b.scrollIntoView({ block: "nearest", inline: "nearest" });\n'
+            "    });\n"
+            '    document.getElementById("pos").textContent = `row ${it.row + 1} of ${ROWS.length}, ${it.id}`;\n'
             '  }\n  document.querySelectorAll(".choices button")',
         ),
     ]
@@ -174,12 +195,13 @@ def page_data(
                     }
                 )
             row_cols.append({"step": step, "name": name, "item": k})
-        out_rows.append({"prompt": row["text"], "cols": row_cols})
+        out_rows.append({"label": f"{row['id']} at seed {seed}", "prompt": row["text"], "cols": row_cols})
     return items, out_rows
 
 
 def _json(v: object) -> str:
-    return json.dumps(v).replace("</", "<\\/")
+    """JSON for the page's script with every ``<`` escaped, so no text closes the script or opens a comment."""
+    return json.dumps(v).replace("<", "\\u003c")
 
 
 def build(rs: runsets.RunSet, c: closed.Closed) -> str:
@@ -188,7 +210,11 @@ def build(rs: runsets.RunSet, c: closed.Closed) -> str:
     if not items:
         raise FileRefused("no panel sample here has an object to show")
     page = page_1b._stage1_page()  # noqa: SLF001 - stage 1's template, read as data
-    for old, new in substitutions(page):
+    try:
+        subs = substitutions(page)
+    except ValueError as exc:  # str.index: an anchor of the guide or the saving section is gone
+        raise FileRefused(f"stage 1's page lacks an anchor the panel replaces: {exc}") from exc
+    for old, new in subs:
         if page.count(old) != 1:
             raise FileRefused(f"stage 1's page has {page.count(old)} copies of {old[:60]!r}; the delta needs one")
         page = page.replace(old, new)
@@ -216,10 +242,13 @@ def main(argv: list[str] | None = None) -> int:
                 raise FileRefused(f"{p} isn't a run file")
         rs = runsets.load(paths, runsets.dev_meta(), now=runsets.current_tree(), rescore_on_this_tree=False)
         html = build(rs, closed.read_closed())
+        Path(args.out).write_text(html, encoding="utf-8")
     except FileRefused as exc:
         print(f"panelpage: refused: {exc}", file=sys.stderr)
         return 2
-    Path(args.out).write_text(html, encoding="utf-8")
+    except OSError as exc:
+        print(f"panelpage: refused: a local file: {exc}", file=sys.stderr)
+        return 2
     print(f"panelpage: wrote {args.out}")
     return 0
 

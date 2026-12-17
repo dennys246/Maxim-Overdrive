@@ -224,13 +224,22 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
+def _check_step(e: pipelines.Entry, step: str, *, panel: bool) -> None:
+    """A pipeline's panel run shows at the step it enters at, and its batches run from that step on (O189 (3))."""
+    if panel and step != e.step:
+        raise FileRefused(f"{e.name} enters at step {e.step}: its panel run shows there, not at {step} (O189 (3))")
+    if not panel and R_AND_D.index(step) < R_AND_D.index(e.step):
+        raise FileRefused(f"{e.name} enters at step {e.step}: it runs no batch of the earlier step {step} (O189 (3))")
+
+
 def _start(args: argparse.Namespace, clock: host.Clock) -> tuple[pipelines.Setting, dict[str, Any], Draw, Path]:
     """Everything checked before the first call: the pipeline, the draw, the endpoint and the server."""
     if not 0 < args.timeout_s < float("inf"):
         raise FileRefused(f"--timeout-s is a finite number of seconds above 0, not {args.timeout_s}")
     e, d = pipelines.pipeline(args.pipeline), draw(args.step, args.batch, panel=args.panel)
+    _check_step(e, args.step, panel=args.panel)
     if not args.panel:
-        closed.check_open(args.step)  # O189: no batch after a step's labels closed
+        closed.check_open(args.step)  # O189 (1): no batch after a step's labels closed
     host.check_endpoint(args.endpoint)
     conn = host.Connection(args.endpoint, timeout_s=args.timeout_s)
     model_file = protocol.load_arms()["engine"]["models"][e.model]["file"]

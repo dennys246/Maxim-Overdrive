@@ -1,20 +1,17 @@
-"""Which stage 1c R&D steps' labels have closed (``closed.yaml``, ``specgen1c-closed`` v1; brief §7; O189).
-Throwaway spike code, never imported by ``src/``.
+"""Which stage 1c R&D steps' labels have closed (``state/closed.yaml``, ``specgen1c-closed`` v1). Throwaway spike
+code, never imported by ``src/``.
 
-A step's arms enter the evolution panel only after its labels close (brief §7), so the owner never sees a step's
-objects before labelling them blind. A step closes by this record, which the scorer writes (``scorer --close``) only
-when the step's runs it reads are complete and every C1 candidate in them carries an owner label in its batch's set
-(closing before a batch runs ends the step there: the runner refuses it after). Then:
+The rule is O189's, stated there: a step closes by this record, which ``scorer --close`` writes, and then no batch of
+it runs, no set of it but those it closed on is drawn, labelled or scored, and its arms may enter the panel. This
+module reads and writes the record and holds those checks for the runner, the scorer and the label page.
 
-- the runner refuses a batch of a closed step (``check_open``): no batch after the panel was seen;
-- the panel page admits only closed steps' arms, B3's column included (O189 (2)): no panel before the labels.
-
-Steps close in stage order (``draws.R_AND_D``: P, then T1, ...), each once, naming the label sets it closed on.
+The record is state, not instrument: it lives in ``state/``, outside the spike tree's digest (``spike_tree`` hashes the
+package's root and ``packs/``), so closing a step moves no run's provenance.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,12 +20,10 @@ from specgen1b.strict import FileRefused, exact_keys, read_yaml_mapping, version
 from specgen1c import draws, labels
 from specgen1c.instrument import HERE
 
-CLOSED = HERE / "closed.yaml"
+CLOSED_IN_TREE = Path("state") / "closed.yaml"  # beside the code, outside the digest
+CLOSED = HERE / CLOSED_IN_TREE
 FORMAT, VERSION = "specgen1c-closed", 1
-_HEAD = (
-    "# Stage 1c's closed R&D steps (brief §7; O189): written by `scorer --close`, never by hand. A closed step's\n"
-    "# batches are refused by the runner, and only closed steps' arms enter the evolution panel.\n"
-)
+_HEAD = "# Stage 1c's closed R&D steps: written by `scorer --close`, never by hand. The rule is O189's.\n"
 
 
 @dataclass(frozen=True)
@@ -53,6 +48,8 @@ def _sets(step: str, sets: object, what: str) -> tuple[str, ...]:
 
 def read_closed(path: Path | None = None) -> Closed:
     path = CLOSED if path is None else path  # read at the call, so a test's record stands in for the tree's
+    if not path.is_file():
+        raise FileRefused(f"{path} is missing: the closed record is committed, `steps: {{}}` until a step closes")
     raw, what = read_yaml_mapping(path), path.name
     exact_keys(raw, {"format", "version", "steps"}, what)
     if raw["format"] != FORMAT:
@@ -93,7 +90,20 @@ def write_closed(c: Closed, path: Path | None = None) -> None:
     tmp.replace(path)
 
 
-def check_open(step: str, c: Closed | None = None) -> None:
-    """The runner's check: a closed step takes no more batches (O189 (1))."""
-    if (read_closed() if c is None else c).is_closed(step):
-        raise FileRefused(f"step {step}'s labels closed (closed.yaml, O189): it takes no more batches")
+def check_open(step: str) -> None:
+    """The runner's check: a closed step takes no more batches (O189)."""
+    if read_closed().is_closed(step):
+        raise FileRefused(f"step {step}'s labels closed (state/closed.yaml, O189): it takes no more batches")
+
+
+def check_sets(sets: Iterable[str]) -> None:
+    """The scorer's and the label page's: no set of a closed step but those it closed on (O189). A batch that ran but
+    wasn't closed on was never labelled blind of the panel, so it is never drawn, labelled or scored."""
+    c = read_closed()
+    for s in sorted(sets):
+        b = labels.set_batch(s)
+        if b is not None and c.is_closed(b[0]) and s not in c.steps[b[0]]:
+            raise FileRefused(
+                f"set {s}: step {b[0]} closed on {list(c.steps[b[0]])} (O189), so its other batches are never "
+                "labelled or scored: the panel may have been seen"
+            )
