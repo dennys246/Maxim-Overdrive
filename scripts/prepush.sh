@@ -37,6 +37,21 @@ refuse_main_branch() {
 }
 refuse_main_branch
 
+# Every local gate measures branch coverage and diff coverage. Only a GitHub Actions job on Python 3.12 may set
+# PREPUSH_COVERAGE=off, and its PASS line says so (owner, O188).
+COVERAGE=on
+coverage_choice() {
+  case "${PREPUSH_COVERAGE:-on}" in
+    on) ;;
+    off)
+      [ "${GITHUB_ACTIONS:-}" = "true" ] || die "PREPUSH_COVERAGE=off: only a GitHub Actions job may skip coverage (O188); every local gate measures it"
+      COVERAGE=off
+      SKIPPED="$SKIPPED (coverage skipped: O188)" ;;
+    *) die "PREPUSH_COVERAGE='${PREPUSH_COVERAGE}': it is on or off" ;;
+  esac
+}
+coverage_choice
+
 PY="${PYTHON:-.venv/bin/python}"
 command -v "$PY" >/dev/null 2>&1 || die "no Python at '$PY'; create .venv (CLAUDE.md, Commands) or set PYTHON"
 if ! "$PY" -c 'import maxim, ruff, mypy, diff_cover, pytest_cov, xdist, markdown_it, importlinter' 2>/dev/null; then
@@ -47,6 +62,12 @@ if ! "$PY" -c 'import maxim, ruff, mypy, diff_cover, pytest_cov, xdist, markdown
     "$(pwd -P)"/*) die "'$PY' lacks the gate's tools; install with: $PY -m pip install -c constraints/py$PYV.txt -e '.[dev,maxim]'" ;;
     *) die "'$PY' lacks the gate's tools, and it is shared with other worktrees: don't install into it; make this worktree its own venv (python3.12 -m venv .venv && .venv/bin/pip install -c constraints/py3.12.txt -e '.[dev,maxim]')" ;;
   esac
+fi
+
+# Only a 3.12 gate may skip coverage (O188).
+if [ "$COVERAGE" = off ]; then
+  PYV="$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')" || die "could not read the version of '$PY'"
+  [ "$PYV" = "3.12" ] || die "PREPUSH_COVERAGE=off on Python $PYV: only a 3.12 gate may skip coverage (O188)"
 fi
 
 if [ -z "${BASE:-}" ]; then
@@ -88,18 +109,20 @@ step "standards lint (TEMPORARY markers, pragmas, guard citations, home paths, s
 step "Godot client: pinned version, fresh import, every script loads, client tests (B6, CR-B1)"
 "$PY" scripts/godot_check.py
 
-step "tests, every tier and the Godot fixtures, on every core, with branch coverage (floor in pyproject.toml)"
+step "tests, every tier and the Godot fixtures, on every core; branch coverage $COVERAGE (floor in pyproject.toml)"
 rm -f .coverage .coverage.* coverage.xml
 # One worker per core (PYTEST_XDIST_AUTO_NUM_WORKERS sets fewer); loadgroup keeps each xdist_group on one worker: each
 # Godot module has its own, so its fixture imports the client once. pytest-cov combines the workers' data before the
 # report, so the floor and diff coverage read the whole suite. --durations names the slowest tests, so the next cut
 # comes from a profile (dev velocity V1).
+if [ "$COVERAGE" = on ]; then set -- --cov --cov-report=term --cov-report=xml:coverage.xml; else set --; fi
 MAXIM_OVERDRIVE_GODOT=1 MAXIM_OVERDRIVE_ALL_TIERS=1 "$PY" -m pytest -q -p no:cacheprovider \
-  -n auto --dist loadgroup --durations=30 \
-  --cov --cov-report=term --cov-report=xml:coverage.xml
+  -n auto --dist loadgroup --durations=30 "$@"
 
-step "diff coverage: lines changed since ${MERGE_BASE:0:8} ($BASE) must be >= 95% covered"
-"$PY" -m diff_cover.diff_cover_tool coverage.xml --compare-branch="$BASE" --fail-under=95
+if [ "$COVERAGE" = on ]; then
+  step "diff coverage: lines changed since ${MERGE_BASE:0:8} ($BASE) must be >= 95% covered"
+  "$PY" -m diff_cover.diff_cover_tool coverage.xml --compare-branch="$BASE" --fail-under=95
+fi
 
 HEAD_SHA="$(git rev-parse --short=12 HEAD)"
 # The base as this worktree last fetched it: the gate never fetches, so say which commit it compared against.
@@ -110,7 +133,7 @@ if [ "$(git status --porcelain)" != "$DIRTY" ]; then
   die "the gate changed the working tree while it ran; fix the step that writes there"
 fi
 if [ -n "$DIRTY" ]; then
-  printf '\nprepush: PASS on a dirty tree (HEAD %s plus uncommitted changes; base %s); this does not clear a hand-off\n' "$HEAD_SHA" "$BASE_SAID"
+  printf '\nprepush: PASS on a dirty tree (HEAD %s plus uncommitted changes; base %s); this does not clear a hand-off%s\n' "$HEAD_SHA" "$BASE_SAID" "$SKIPPED"
 else
   printf '\nprepush: PASS %s (base %s)%s\n' "$HEAD_SHA" "$BASE_SAID" "$SKIPPED"
 fi

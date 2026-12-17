@@ -28,7 +28,7 @@ A dropped connection is not survived: the remote gate may run on until it next w
 lock refuses a second gate of that branch meanwhile. Surviving a drop (``nohup`` and a log read back) is deferred
 until a run on the mini is actually lost to one.
 
-Run: ``python scripts/remote_gate.py --clone <session>-repo --python <abs python3.12> <branch> [<branch> ...]``
+Run: ``python scripts/remote_gate.py --clone <session>-repo --python <abs python3.14> <branch> [<branch> ...]``
 """
 
 from __future__ import annotations
@@ -376,7 +376,7 @@ def config(argv: list[str]) -> tuple[Config, list[str]]:
     p.add_argument("--clone", required=True, help="this session's own clone: one name ending in -repo")
     p.add_argument("--gate-root", default="overdrive-gate", help="where clones live, relative to the remote's home")
     p.add_argument("--godot", default="", help="the remote Godot binary (default: under the gate root)")
-    p.add_argument("--python", default="python3.12", help="the remote Python for each .venv: give an absolute path")
+    p.add_argument("--python", default="python3.14", help="the remote Python for each .venv: give an absolute path")
     p.add_argument("--workers", type=int, help="the gate's pytest workers (default one per core): fewer when sharing")
     p.add_argument("--base", default="origin/main")
     p.add_argument("--repo", type=Path, default=ROOT)
