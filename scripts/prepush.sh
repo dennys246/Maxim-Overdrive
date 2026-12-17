@@ -90,8 +90,8 @@ step "Godot client: pinned version, fresh import, every script loads, client tes
 
 step "tests, every tier and the Godot fixtures, on every core, with branch coverage (floor in pyproject.toml)"
 rm -f .coverage .coverage.* coverage.xml
-# One worker per core; loadgroup keeps each xdist_group (the Godot tests, which import the client once per worker)
-# on one worker. pytest-cov combines the workers' data before the report, so the floor and diff coverage read the
+# One worker per core (PYTEST_XDIST_AUTO_NUM_WORKERS sets fewer); loadgroup keeps each xdist_group on one worker: each
+# Godot module has its own, so its fixture imports the client once. pytest-cov combines the workers' data before the report, so the floor and diff coverage read the
 # whole suite. --durations names the slowest tests, so the next cut comes from a profile (dev velocity V1).
 MAXIM_OVERDRIVE_GODOT=1 MAXIM_OVERDRIVE_ALL_TIERS=1 "$PY" -m pytest -q -p no:cacheprovider \
   -n auto --dist loadgroup --durations=30 \

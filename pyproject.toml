@@ -28,8 +28,8 @@ maxim = ["pymaxim>=1.3"]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=6.0",
-    # Runs the suite on every core (dev velocity V1): `-n auto --dist loadgroup` in scripts/prepush.sh, the Godot
-    # tests kept on one worker by `xdist_group`; MIT. pytest-cov combines the workers' coverage.
+    # Runs the gate's tests on every core (dev velocity V1; scripts/prepush.sh holds the flags); MIT. pytest-cov
+    # combines the workers' coverage.
     "pytest-xdist>=3.6",
     "hypothesis>=6.100",
     "diff-cover>=9.0",

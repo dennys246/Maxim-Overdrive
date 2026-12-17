@@ -56,7 +56,7 @@ Each item is a branch of its own unless noted, through the usual gate and review
   because their session fixture imports a project. The tests are already isolated for concurrent sessions
   (`tmp_path`, port 0, `tests/test_isolation.py`), which is what makes this cheap.
 - Expected: 780 s to about 250 to 350 s on CI's 4 vCPU, 7 to 9 min off every required check; more on the mini's 12
-  cores. **Unmeasured:** the branch measures before and after with one method, and reports the result as it is.
+  cores. Measured: the mini in §1, CI with the PR.
 - Before relying on it, one run in shuffled order, to expose a hidden dependence on test order.
 - Cost: a new dev dependency is a lock move (O32, B66): both lockfiles, the drift job, and the tooling tests that parse
   `scripts/prepush.sh`. Coverage merges across workers, so the floor and diff coverage mean what they meant.
@@ -66,7 +66,8 @@ Each item is a branch of its own unless noted, through the usual gate and review
   tiers; pytest-testmon for local use only, never in the gate, because it skips tests.
 - `scripts/remote_gate.py` keeps the full log in the worktree instead of printing only its last 40 lines, so a
   failure deep in pytest's output isn't lost. Re-measure the mini's gate time and correct the stale figure.
-- Profile `scripts/lint_standards.py` (29 s, now the largest step after pytest) before touching it.
+- Profiled 2026-12-16: the home-path scan over 146 MB 25 s, Markdown parsing 11 s. A faster scan changes a
+  privacy guard: its own branch.
 
 **V3. Structured review findings, generated tables.**
 - Each finding is a front-matter block: id, severity, `file::symbol`, status, and who set the status. A script
