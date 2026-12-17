@@ -395,6 +395,7 @@ EXEMPT_CLOCKS = {"time.monotonic", "time.perf_counter"}
 # passes a fake clock; spikes/specgen1c/tests/conftest.py makes the real one raise there (review D-1).
 SPIKE_HOST_CALLERS = {
     "spikes/specgen1c/replay.py": {"main"},
+    "spikes/specgen1c/runset.py": {"main"},  # the R&D runner hands the real clock to its calls (plan step 5)
     # the guard's own proof: it calls the clock to show the conftest makes it raise
     "spikes/specgen1c/tests/test_specgen1c_harness.py": {"test_no_test_reaches_the_real_clock"},
 }

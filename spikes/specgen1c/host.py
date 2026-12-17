@@ -11,6 +11,7 @@ from __future__ import annotations
 import http.client
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -20,6 +21,22 @@ from specgen1c.calls import Call, CallFailed, from_answer, read_json
 
 Clock = Callable[[], float]
 CHAT = "/v1/chat/completions"
+
+
+class EndpointRefused(ValueError):
+    """An endpoint that isn't an http(s) URL with a host and a numeric port: the operator's, not the server's."""
+
+
+def check_endpoint(endpoint: str) -> None:
+    """Refuses a mistyped endpoint before any connection, so it is never read as the server failing (replay delta 2,
+    Exec NIT-1); every runner checks its ``--endpoint`` here."""
+    parts = urllib.parse.urlsplit(endpoint)
+    try:
+        port_ok = parts.port is None or parts.port > 0
+    except ValueError:
+        port_ok = False  # urlsplit's word for a port that isn't a number: refused just below
+    if parts.scheme not in ("http", "https") or not parts.hostname or not port_ok:
+        raise EndpointRefused(f"--endpoint is an http(s) URL with a host and a numeric port, not {endpoint!r}")
 
 
 class Connection:

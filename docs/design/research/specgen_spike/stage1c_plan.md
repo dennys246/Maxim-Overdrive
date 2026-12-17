@@ -87,18 +87,21 @@ folded as O165 rules and O165a records.
 
 ### Step 5: the R&D runner, scorer and label page
 
-- **Files:** `runset.py` (step P first: B3 on pack 5 against B3 on pack 4, both fed `sentences_1b.yaml`, O165; one step's batches: about 20 dev prompts each, `1000 + k` from k = 5, the panel's
-  prompts left out, both pipelines on the same prompts), `scorer.py` (re-derives every outcome from raw replies, as
-  stage 1b's does, and prints one digest under two `PYTHONHASHSEED`s), `labels.py` (`specgen1c-labels` v1),
-  `panel.py` (`specgen1c-panel` v1: the 10 prompts, seeds 0 to 2, the owner's three and the seeded rest), and the
-  label page, blind to arm, reusing stage 1b's `labelpage.py` scene.
+- **Files (5a, built):** `runset.py` (one `pipelines.yaml` entry on batch k or the panel; step P first: B3 on pack 5
+  against B3 on pack 4 through `alone.py`, stage 1b's loop fed `sentences_1b.yaml`, O165), `draws.py` (batches:
+  about 20 dev prompts each, `1000 + k` from k = 5, the panel's prompts left out; `panel.yaml`, `specgen1c-panel` v1:
+  10 prompts, seeds 0 to 2, the owner's three, O185, and the seeded rest), `instrument.yaml`. **(5b):** `scorer.py`
+  (re-derives every outcome from raw replies, as stage 1b's does, and prints one digest under two
+  `PYTHONHASHSEED`s), `labels.py` (`specgen1c-labels` v1), and the label page, blind to arm, reusing stage 1b's
+  `labelpage.py` scene.
 - **T1's first batch (O165c), before T1 is judged:** at `engine-2`, calibration only. Every thinking-on attempt has
   `reasoning_chars` > 0 and a reply that parses, or T1 stops and reports; the cap (the 99th percentile rounded up to 1,024)
   makes `engine-3`, where both T1 arms run.
-- **Deferred here:** the pipeline digest covers the view's legend and headings (S-3 N4); the decoding names `thinking`, on and off give two digests, and the reader
-  refuses a decoding without it (W-4); T3's calls per C1 candidate reported apart from T2's (N-5); the runner
-  hashes what each loader parsed, `formats.yaml` included (F1); it counts a step's list refusals by code (O164); the scorer
-  refuses a round whose messages, rebuilt from its prompt's row and the header's view, differ (S-1), and a T3 sample whose scored attempt passed M1 with no round; every pipeline's mechanisms derived, T2's by `t2.mechanisms`, stage 1b's loop alone (P, T1) by one function (O181); T3 without T2's caller, built only if T2 is dropped (O182).
+- **Deferred here:** the pipeline digest covers the view's legend and headings (S-3 N4); T3's calls per C1 candidate
+  reported apart from T2's (N-5); the scorer refuses a round whose messages, rebuilt from its prompt's row and the
+  header's view, differ (S-1), and a T3 sample whose scored attempt passed M1 with no round; T3 without T2's caller,
+  built only if T2 is dropped (O182). 5a closed W-4 (the reader refuses a decoding without `thinking`), F1 (the
+  runner hashes each parsed file), O164 (list refusals by code) and O181's derivation (`pipelines.mechanisms`).
   Step P notes pack 5's weight remedy favours thin sheets, which
   world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
   messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per

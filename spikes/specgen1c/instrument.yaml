@@ -1,0 +1,17 @@
+# Stage 1c's R&D instrument (stage1c_brief.md §7, §9; plan step 5): the seeds, sizes and panel rules every R&D run
+# is drawn and sampled by. A run's header holds this file's SHA-256 (runset.py), and a step's runs are scored on one
+# instrument (step 5's scorer), so it is frozen per step: an edit after a step's first run is another instrument.
+format: specgen1c-instrument
+version: 1
+seeds:
+  sample: 0        # every R&D batch sample's base seed s (brief §7), stage 1b's instrument's `sample`
+  batch: 1000      # batch k's prompts: numpy default_rng(1000 + k) (brief §7)
+  panel: 4000      # the panel's seeded prompts: numpy default_rng(4000), fixed before the draw was read
+sizes:
+  batch_prompts: 20  # about 20 dev prompts per batch (brief §7)
+  first_batch: 5     # k continues from stage 1b's k04 (brief §7)
+  max_batches: 10    # per step (brief §7); k is counted across steps, so a step's batches are any ten k's
+panel:
+  prompts: 10            # brief §7
+  owner: [m23, f30, b39] # O185: the owner's three, for a part stage 1b's objects lacked
+  seeds: [0, 1, 2]       # brief §7: each panel prompt at seeds 0, 1 and 2
