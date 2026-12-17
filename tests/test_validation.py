@@ -37,7 +37,7 @@ from simcore.core.fuel_catalogue import RECIPE, Recipe
 from simcore.core.grid import Footprint, MaterialGrid
 from simcore.core.imagination import Budget, Imagine, SpecRejected, parse, validate
 from simcore.core.law import STATELESS, LawInputs
-from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, WorldLimits
+from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box, Cylinder, Scene, Spawn, constructing
@@ -48,6 +48,7 @@ from tests._gitutil import git
 from tests._sim import SteppingPort, act, imagine, make, physics_steps, world_of
 
 LIMITS = data.action_limits()
+BUDGET = LIMITS.imagine  # the game data's imagination budget, a shipped world's
 MATERIAL_REQUIRED = frozenset(f.name for f in MATERIAL.fields if f.required)
 DATA = Path(__file__).resolve().parents[1] / "data"
 SCENE_RAW = {"version": 1, "extent_m": [1, 1, 1], "spawns": []}
@@ -633,7 +634,7 @@ def test_an_imagined_object_refuses_unknown_keys(dx_m, materials, spec, message)
     with pytest.raises(SpecRejected, match=message):
         parse(spec, (1.0, 1.0, 0.0), Budget())  # stage 1: refused before the world is read
     with pytest.raises(SpecRejected, match=message):
-        validate(g, spec, (1.0, 1.0, 0.0))
+        validate(g, spec, (1.0, 1.0, 0.0), BUDGET)
 
 
 @pytest.mark.parametrize("kind", [["box"], {}, 3, None])
@@ -696,7 +697,7 @@ class _OddMapping(dict[str, object]):  # a Python caller's mapping with a key no
 def test_an_imagined_object_with_an_unhashable_key_is_refused_not_crashed_on(dx_m, materials):
     g = Scene((3.0, 3.0, 2.0)).build(materials, dx_m=dx_m)
     with pytest.raises(SpecRejected, match="unknown key"):
-        validate(g, _OddMapping(name="crate", primitives=[BOX_RAW]), (1.0, 1.0, 0.0))
+        validate(g, _OddMapping(name="crate", primitives=[BOX_RAW]), (1.0, 1.0, 0.0), BUDGET)
 
 
 _json = st.recursive(
@@ -790,7 +791,7 @@ def test_an_imagined_object_from_any_json_is_placed_or_refused_and_a_refusal_cha
     sim = make(scene, materials, dx_m=dx_m, limits=LIMITS)
     g = world_of(sim).grid
     before, regions = g.material.copy(), set(g.regions)
-    verdict = _verdict(lambda: validate(scene.build(materials, dx_m=dx_m), spec, origin))
+    verdict = _verdict(lambda: validate(scene.build(materials, dx_m=dx_m), spec, origin, BUDGET))
     action = _verdict(lambda: parse(spec, origin, Budget()))
     if not isinstance(action, Imagine):  # refused at stage 1, which the validator runs first
         assert verdict == action
@@ -902,29 +903,12 @@ def test_a_data_file_no_reader_owns_stays_an_error(rel):
     assert _reader_of(rel) is None
 
 
-@pytest.mark.parametrize(
-    ("load", "fixture"),
-    [
-        (load_materials, "core.yaml"),
-        (load_action_limits, "actions.yaml"),
-    ],
-)
-def test_the_committed_v0_files_still_load(load, fixture):
-    # Golden files at version 0. When a format moves on, its reader must still load these (a migration) or refuse
-    # them loudly for their version; they are never rewritten to match. Loading must also read every value: today a
-    # v0 file loads to exactly what the shipped file does, and after a bump this compares with what migration gives.
-    golden = load(Path(__file__).parent / "fixtures" / "formats" / "v0" / fixture)
-    shipped = load(
-        {
-            "core.yaml": DATA / "materials" / "core.yaml",
-            "actions.yaml": DATA / "world" / "actions.yaml",
-        }[fixture]
-    )
-    if isinstance(golden, MaterialTable):
-        assert isinstance(shipped, MaterialTable)
-        assert golden.by_name == shipped.by_name
-    else:
-        assert golden == shipped
+def test_the_committed_v0_files_still_load():
+    # The golden material table at version 0. When its format moves on, its reader must still load it (a migration) or
+    # refuse it loudly for its version; it is never rewritten to match. Loading must also read every value: today it
+    # loads to exactly what the shipped file does. (The v0 action limits are refused by version, below.)
+    golden = load_materials(Path(__file__).parent / "fixtures" / "formats" / "v0" / "core.yaml")
+    assert golden.by_name == load_materials(DATA / "materials" / "core.yaml").by_name
 
 
 _CITED = {"tag": "engineering", "source": "synthetic test fixture"}
@@ -1021,6 +1005,22 @@ def test_the_committed_v0_rig_file_is_refused_by_version_not_migrated():
         RigProfile.load(Path(__file__).parent / "fixtures" / "formats" / "v0" / "rig.yaml")
 
 
+def test_the_committed_v0_action_limits_are_refused_by_version_not_migrated():
+    # Action limits v0 had no imagine: section (O178 Q5). A repo-only format, so v0 is refused loudly for its version,
+    # never migrated. Its golden stays committed, and its header still names test_the_committed_v0_files_still_load:
+    # goldens are never edited, so this test is its holder now.
+    with pytest.raises(ValueError, match=r"action limits .* version must be 1, got 0: .*imagine: section"):
+        load_action_limits(Path(__file__).parent / "fixtures" / "formats" / "v0" / "actions.yaml")
+
+
+def test_the_committed_v1_action_limits_still_load():
+    # Every value of the v1 golden, written out, so a reader that drops or moves one is caught however data/ is tuned.
+    golden = load_action_limits(Path(__file__).parent / "fixtures" / "formats" / "v1" / "actions.yaml")
+    assert golden == ActionLimits(
+        500000.0, 0.3, 3.0, 0.3, 1e9, 0.2, 2.0, 0.2, imagine=Budget(500.0, 3.0, 32, 64)
+    )  # fmt: skip
+
+
 def test_the_committed_v1_rig_file_still_loads():
     golden = RigProfile.load(Path(__file__).parent / "fixtures" / "formats" / "v1" / "rig.yaml")
     assert golden == data.rig_profile("rig")
@@ -1028,7 +1028,7 @@ def test_the_committed_v1_rig_file_still_loads():
 
 def _newer(text: str) -> str:
     """A file from a future version: its version bumped, and a field that version added."""
-    for now in (1, 0):  # the rig format is at 1, the others at 0
+    for now in (1, 0):  # the rig and action limits formats are at 1, the others at 0
         if f"version: {now}" in text:
             return text.replace(f"version: {now}", f"version: {now + 1}", 1) + "added_in_next: true\n"
     raise AssertionError("no version line")
@@ -1039,7 +1039,7 @@ def _newer(text: str) -> str:
     [
         (RigProfile.load, DATA / "rigs" / "rig.yaml", "rig profile .* version must be 1, got 2"),
         (load_materials, DATA / "materials" / "core.yaml", "material table .* version must be 0, got 1"),
-        (load_action_limits, DATA / "world" / "actions.yaml", "action limits .* version must be 0, got 1"),
+        (load_action_limits, DATA / "world" / "actions.yaml", "action limits .* version must be 1, got 2"),
         (load_chemistry, DATA / "materials" / "chemistry.yaml", "chemistry .* version must be 0, got 1"),
         (load_world_limits, DATA / "world" / "limits.yaml", "world limits .* version must be 0, got 1"),
     ],

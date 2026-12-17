@@ -32,6 +32,7 @@ NON_FINITE = [math.inf, -math.inf, math.nan]
 
 
 LIMITS = data.action_limits()
+BUDGET = LIMITS.imagine  # the game data's imagination budget, a shipped world's
 SCENE = Scene((3.0, 3.0, 2.0), (Box((0.0, 0.0, 0.0), (0.6, 3.0, 2.0), "concrete", "wall"),))
 
 
@@ -50,17 +51,17 @@ def test_an_extreme_cylinder_number_is_refused_by_place(field, value):
     # radius_m=1e200 raised OverflowError from Cylinder.mask before the fix.
     change = {"radius_m": value} if field == "radius_m" else {field: [value, 0.5]}
     with pytest.raises(SpecRejected):
-        validate(_grid(), {"name": "c", "primitives": [_cylinder(**change)]}, (0.0, 0.0, 0.0))
+        validate(_grid(), {"name": "c", "primitives": [_cylinder(**change)]}, (0.0, 0.0, 0.0), BUDGET)
 
 
 @pytest.mark.parametrize("value", HUGE + NON_FINITE, ids=repr)
 def test_an_extreme_box_corner_or_origin_is_refused_by_place(value):
     box = {"min_m": [0.0, 0.0, 0.0], "max_m": [value, 0.5, 0.5], "material": "wood"}
     with pytest.raises(SpecRejected):
-        validate(_grid(), {"name": "b", "primitives": [box]}, (1.0, 1.0, 0.0))
+        validate(_grid(), {"name": "b", "primitives": [box]}, (1.0, 1.0, 0.0), BUDGET)
     small = {"min_m": [0.0, 0.0, 0.0], "max_m": [0.4, 0.4, 0.4], "material": "wood"}
     with pytest.raises(SpecRejected):
-        validate(_grid(), {"name": "b", "primitives": [small]}, (value, 1.0, 0.0))
+        validate(_grid(), {"name": "b", "primitives": [small]}, (value, 1.0, 0.0), BUDGET)
 
 
 @pytest.mark.parametrize("value", [*HUGE, *NON_FINITE, -0.0])

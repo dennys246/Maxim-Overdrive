@@ -27,6 +27,7 @@ from simcore.adapters.sem.bridge import region_parts
 from simcore.core import damage, physics
 from simcore.core.applier import Applier
 from simcore.core.deposit import sphere_overlap
+from simcore.core.imagination import Budget
 from simcore.core.intents import CALL_KEYS, ActionRefused, Extinguish, Ignite, Strike, parse_action
 from simcore.core.limits import ActionLimits
 from simcore.core.refusals import RefusalCode
@@ -526,15 +527,18 @@ def test_no_input_crashes_the_modulator_or_leaves_a_bad_cell(dx_m, affordance, p
 # -- the limits file is a loader, so every rejection path is tested -------------------------------------------------
 
 GOOD_LIMITS = (
-    "version: 0\n"
+    "version: 1\n"
     "ignite: {max_power_w: 500000.0, min_radius_m: 0.3, max_radius_m: 3.0, default_radius_m: 0.3}\n"
     "strike: {max_energy_j: 1.0e+9, min_sigma_m: 0.2, max_sigma_m: 2.0, default_sigma_m: 0.2}\n"
+    "imagine: {max_mass_kg: 500.0, max_extent_m: 3.0, max_primitives: 32, max_name_chars: 64}\n"
 )
+_, _IGNITE, _STRIKE, _IMAGINE, _ = GOOD_LIMITS.split("\n")
 
 
 def test_the_shipped_limits_load_as_floats():
     assert load_action_limits(data.data_dir() / "world" / "actions.yaml") == LIMITS  # a DataPath, opened by the gate
-    assert all(isinstance(v, float) for v in vars(LIMITS).values())
+    assert all(isinstance(v, float) for k, v in vars(LIMITS).items() if k != "imagine")
+    assert isinstance(LIMITS.imagine, Budget)
     assert isinstance(ActionLimits(**{**vars(LIMITS), "max_power_w": 7}).max_power_w, float)
 
 
@@ -543,18 +547,20 @@ def test_the_shipped_limits_load_as_floats():
     [
         ("[1, 2]\n", "action limits .* must be a mapping, got list"),
         ("", "action limits .* must be a mapping, got NoneType"),
-        (GOOD_LIMITS.replace("version: 0", "version: 1"), "version must be 0, got 1"),
-        (GOOD_LIMITS.replace("version: 0", "version: false"), "needs a version \\(a whole number\\), got False"),
-        (GOOD_LIMITS.replace("version: 0", "version: 0.0"), "needs a version \\(a whole number\\), got 0.0"),
+        (GOOD_LIMITS.replace("version: 1", "version: 2"), "version must be 1, got 2"),
+        (GOOD_LIMITS.replace("version: 1", "version: 0"), "version must be 1, got 0: .*no imagine: section"),
+        (GOOD_LIMITS.replace("version: 1", "version: false"), "needs a version \\(a whole number\\), got False"),
+        (GOOD_LIMITS.replace("version: 1", "version: 1.0"), "needs a version \\(a whole number\\), got 1.0"),
         (GOOD_LIMITS + "teleport: {}\n", r"unknown key\(s\) \['teleport'\]"),
-        ("version: 0\n" + GOOD_LIMITS.split("\n")[1] + "\n", r"missing key\(s\) \['strike'\]"),
+        ("version: 1\n" + _IGNITE + "\n" + _IMAGINE + "\n", r"missing key\(s\) \['strike'\]"),
+        ("version: 1\n" + _IGNITE + "\n" + _STRIKE + "\n", r"missing key\(s\) \['imagine'\]"),
         (GOOD_LIMITS.replace("ignite: {", "ignite: {extra: 1, "), r"ignite: unknown key\(s\) \['extra'\]"),
         (
             GOOD_LIMITS.replace("strike: {max_energy_j: 1.0e+9, ", "strike: {"),
             r"strike: missing key\(s\) \['max_energy_j'\]",
         ),
-        ("version: 0\nignite: [1, 2]\n" + GOOD_LIMITS.split("\n")[2] + "\n", "ignite must be a mapping"),
-        ("version: 0\nignite: {max_power_w: [1\n", "not valid YAML"),
+        ("version: 1\nignite: [1, 2]\n" + _STRIKE + "\n" + _IMAGINE + "\n", "ignite must be a mapping"),
+        ("version: 1\nignite: {max_power_w: [1\n", "not valid YAML"),
         (GOOD_LIMITS.replace("500000.0", ".nan"), "max_power_w must be a finite number"),
         (GOOD_LIMITS.replace("500000.0", "-1"), "max_power_w must be above 0"),
         (GOOD_LIMITS.replace("500000.0", "true"), "max_power_w must be a finite number"),
@@ -566,6 +572,18 @@ def test_the_shipped_limits_load_as_floats():
         (GOOD_LIMITS.replace("default_radius_m: 0.3", "default_radius_m: 9.0"), "default_radius_m must lie between"),
         (GOOD_LIMITS.replace("default_sigma_m: 0.2", "default_sigma_m: 0.1"), "default_sigma_m must lie between"),
         (GOOD_LIMITS.replace("max_power_w: 500000.0", "max_power_w: 1.0, max_power_w: 2.0"), "repeated key"),
+        # the imagine: section, the imagination budget (O178 Q5): each limit held to its rule
+        (GOOD_LIMITS.replace("imagine: {", "imagine: {extra: 1, "), r"imagine: unknown key\(s\) \['extra'\]"),
+        (GOOD_LIMITS.replace("max_mass_kg: 500.0, ", ""), r"imagine: missing key\(s\) \['max_mass_kg'\]"),
+        (GOOD_LIMITS.replace(_IMAGINE, "imagine: [1, 2]"), "imagine must be a mapping"),
+        (GOOD_LIMITS.replace("max_mass_kg: 500.0", "max_mass_kg: .nan"), "max_mass_kg must be a finite number"),
+        (GOOD_LIMITS.replace("max_mass_kg: 500.0", "max_mass_kg: 0.0"), "max_mass_kg must be above 0"),
+        (GOOD_LIMITS.replace("max_extent_m: 3.0", "max_extent_m: -1.0"), "max_extent_m must be above 0"),
+        (GOOD_LIMITS.replace("max_primitives: 32", "max_primitives: 0"), "max_primitives"),
+        (GOOD_LIMITS.replace("max_primitives: 32", "max_primitives: 4097"), "max_primitives"),
+        (GOOD_LIMITS.replace("max_primitives: 32", "max_primitives: 3.5"), "max_primitives"),
+        (GOOD_LIMITS.replace("max_name_chars: 64", "max_name_chars: 65"), "max_name_chars"),
+        (GOOD_LIMITS.replace("max_name_chars: 64", "max_name_chars: '64'"), "max_name_chars"),
     ],
 )
 def test_bad_limits_files_are_refused_loudly(tmp_path, text, message):
@@ -683,7 +701,7 @@ def test_a_zero_limit_is_refused():
 @pytest.mark.parametrize(
     ("text", "message"),
     [
-        (GOOD_LIMITS.replace("version: 0", "version: 0\n? [1, 2]\n: 3"), "a mapping key must be a plain value"),
+        (GOOD_LIMITS.replace("version: 1", "version: 1\n? [1, 2]\n: 3"), "a mapping key must be a plain value"),
     ],
 )
 def test_more_bad_limits_files_are_refused(tmp_path, text, message):
@@ -695,9 +713,9 @@ def test_more_bad_limits_files_are_refused(tmp_path, text, message):
 
 def test_yaml_merge_keys_still_work_in_the_limits_file(tmp_path):
     text = (
-        "version: 0\n"
+        "version: 1\n"
         "base: &base {max_power_w: 500000.0, min_radius_m: 0.3, max_radius_m: 3.0, default_radius_m: 0.3}\n"
-        "ignite: {<<: *base}\n" + GOOD_LIMITS.split("\n")[2] + "\n"
+        "ignite: {<<: *base}\n" + _STRIKE + "\n" + _IMAGINE + "\n"
     )
     path = tmp_path / "actions.yaml"
     path.write_text(text)
@@ -777,13 +795,13 @@ def test_a_hostile_target_is_refused_with_a_short_message(target):
 
 def test_a_yaml_merge_key_can_be_overridden_but_a_written_key_cannot_repeat(tmp_path):
     base = "base: &b {max_power_w: 1.0, min_radius_m: 0.3, max_radius_m: 3.0, default_radius_m: 0.3}\n"
-    strike = GOOD_LIMITS.split("\n")[2] + "\n"
+    strike = _STRIKE + "\n" + _IMAGINE + "\n"
     path = tmp_path / "actions.yaml"
-    path.write_text("version: 0\n" + base + "ignite: {<<: *b, max_power_w: 500000.0}\n" + strike)
+    path.write_text("version: 1\n" + base + "ignite: {<<: *b, max_power_w: 500000.0}\n" + strike)
     # Merged and overridden fine; "base" is unknown.
     with pytest.raises(ValueError, match=r"unknown key\(s\) \['base'\]"):
         load_action_limits(path)
-    path.write_text("version: 0\nignite: {<<: *b, max_power_w: 1.0, max_power_w: 2.0}\n".replace("*b", "{}"))
+    path.write_text("version: 1\nignite: {<<: *b, max_power_w: 1.0, max_power_w: 2.0}\n".replace("*b", "{}"))
     with pytest.raises(ValueError, match="repeated key"):
         load_action_limits(path)
 
@@ -811,7 +829,7 @@ def test_an_entity_whose_name_is_not_a_plain_string_is_refused():
 def test_a_merged_key_is_overridden_by_the_one_written_after_it(tmp_path):
     path = tmp_path / "actions.yaml"
     merged = "{max_power_w: 1.0, min_radius_m: 0.3, max_radius_m: 3.0, default_radius_m: 0.3}"
-    path.write_text(f"version: 0\nignite: &i {merged}\n" + GOOD_LIMITS.split("\n")[2] + "\n")
+    path.write_text(f"version: 1\nignite: &i {merged}\n" + _STRIKE + "\n" + _IMAGINE + "\n")
     assert load_action_limits(path).max_power_w == 1.0
     path.write_text(f"a: &a {merged}\nb: {{<<: *a, max_power_w: 500000.0}}\n")
     raw = read_yaml(path)  # the file gate every loader reads through

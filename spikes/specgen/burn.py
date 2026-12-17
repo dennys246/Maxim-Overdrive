@@ -20,7 +20,7 @@ import protocol
 
 from maxim_overdrive.data import action_limits
 from simcore.core import reductions
-from simcore.core.imagination import DEFAULT_BUDGET, parse
+from simcore.core.imagination import parse
 from simcore.core.intents import Ignite, LogRecord
 from simcore.core.simulation import SimConfig, Simulation
 from simcore.core.world import World
@@ -48,7 +48,7 @@ def lit(spec: dict[str, Any]) -> tuple[Simulation, World, Any]:
     ignite's outcome (a refused imagine leaves nothing to ignite, so the ignite is refused too)."""
     world = World(protocol.empty_grid(), limits=action_limits())
     sim = Simulation(world, config=CONFIG)
-    thing = parse(spec, protocol.OFFSET_M, DEFAULT_BUDGET)
+    thing = parse(spec, protocol.OFFSET_M, world.limits.imagine)
     fire = Ignite(POWER_W, RADIUS_M)
     imagined = LogRecord(apply_tick=1, apply_us=0, actor_id=1, seq=0, kind="imagine", target=thing.name, params=thing)
     record = LogRecord(apply_tick=1, apply_us=0, actor_id=1, seq=1, kind="ignite", target=spec["name"], params=fire)

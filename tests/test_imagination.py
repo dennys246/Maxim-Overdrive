@@ -5,19 +5,28 @@ An object reaches the world as an ``imagine`` record through `Simulation.step` (
 the same `judge`, so the two can't disagree.
 """
 
+import copy
+import dataclasses
 from typing import Any
 
 import numpy as np
 import pytest
 
+from maxim_overdrive import data
 from simcore.core import imagination, intents, physics, reductions
+from simcore.core.digest import digest
 from simcore.core.imagination import Budget, Imagine, Judged, SpecRejected, parse, validate
+from simcore.core.inputs import WorldDocuments
 from simcore.core.intents import LogRecord, Strike
 from simcore.core.law import Load
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box, Scene
+from simcore.core.simulation import Simulation
+from tests._log import documents, start
+from tests._log import record as log_record
 from tests._sim import act, imagine, make, physics_steps, record, world_of
 
+BUDGET = data.action_limits().imagine  # the game data's imagination budget, a shipped world's
 CRATE: dict[str, Any] = {
     "name": "imagined_crate",
     "primitives": [{"kind": "box", "min_m": [0, 0, 0], "max_m": [0.6, 0.6, 0.6], "material": "wood"}],
@@ -33,7 +42,8 @@ def _grid(dx_m, materials):
 
 def test_an_imagined_crate_is_destructible_like_any_other(dx_m, materials, limits):
     sim = make(SCENE, materials, dx_m=dx_m, limits=limits)
-    assert validate(_grid(dx_m, materials), CRATE, (1.2, 1.2, 0.0)) == pytest.approx(0.216 * 600)  # authored geometry
+    # authored geometry
+    assert validate(_grid(dx_m, materials), CRATE, (1.2, 1.2, 0.0), BUDGET) == pytest.approx(0.216 * 600)
     assert imagine(sim, CRATE, (1.2, 1.2, 0.0)).success
     g = world_of(sim).grid
     assert g.volume_m3(g.regions["imagined_crate"].cells) == pytest.approx(0.216, rel=1e-6)
@@ -164,7 +174,7 @@ def test_an_imagined_cylinder_lands_where_it_was_placed(dx_m, materials, limits)
             {"kind": "cylinder", "center_xy_m": [0.0, 0.0], "radius_m": 0.3, "z_m": [0.0, 0.8], "material": "wood"}
         ],
     }
-    mass = validate(_grid(dx_m, materials), barrel, (2.0, 2.0, 0.0))
+    mass = validate(_grid(dx_m, materials), barrel, (2.0, 2.0, 0.0), BUDGET)
     assert mass == pytest.approx(np.pi * 0.3**2 * 0.8 * materials.by_name["wood"].density_kg_m3)
     assert imagine(sim, barrel, (2.0, 2.0, 0.0)).success
     g = world_of(sim).grid
@@ -176,7 +186,7 @@ def test_an_imagined_cylinder_lands_where_it_was_placed(dx_m, materials, limits)
 def test_numpy_scalars_are_numbers(dx_m, materials):
     g = _grid(dx_m, materials)
     crate = {**CRATE, "primitives": [{**CRATE["primitives"][0], "max_m": [np.int64(1), np.float64(0.6), 0.6]}]}
-    assert validate(g, crate, (np.float32(1.2), 1.2, 0)) == pytest.approx(0.36 * 600)
+    assert validate(g, crate, (np.float32(1.2), 1.2, 0), BUDGET) == pytest.approx(0.36 * 600)
 
 
 def test_a_space_an_unnamed_solid_fills_is_occupied_and_refusing_it_changes_nothing(dx_m, materials, limits):
@@ -206,7 +216,7 @@ def test_a_space_an_unnamed_solid_fills_is_occupied_and_refusing_it_changes_noth
 def test_an_object_partly_outside_the_world_is_refused(dx_m, materials):
     g = _grid(dx_m, materials)
     try:
-        validate(g, CRATE, (1.2, 1.2, -0.3))
+        validate(g, CRATE, (1.2, 1.2, -0.3), BUDGET)
     except SpecRejected:
         return
     raise AssertionError("a crate 0.3 m below the floor was placed")
@@ -300,7 +310,7 @@ def test_stage_1_reads_no_world_and_stage_2_judges_against_the_world_now(materia
     assert act(sim, "wall", action).code is RefusalCode.NAME_TAKEN
     heavy = Imagine("heavy", (1.2, 1.2, 0.0), (Box((0, 0, 0), (1.0, 1.0, 1.0), "concrete"),))  # 2,400 kg
     assert act(sim, "heavy", heavy).code is RefusalCode.OVER_BUDGET  # stage 2 holds it to the world's budget
-    assert imagine(sim, CRATE, (1.2, 1.2, 0.0)).success  # 129.6 kg: within the world's budget (DEFAULT_BUDGET)
+    assert imagine(sim, CRATE, (1.2, 1.2, 0.0)).success  # 129.6 kg: within the world's budget (its data's)
 
 
 def test_stage_2_holds_a_hand_built_imagine_to_the_worlds_count_budget(materials, limits):
@@ -369,3 +379,52 @@ def test_a_name_the_record_would_refuse_is_refused_at_stage_1(name):
     with pytest.raises(SpecRejected) as refused:
         parse({**CRATE, "name": name}, (1.2, 1.2, 0.0), Budget())
     assert refused.value.code is RefusalCode.BAD_IDENTITY_KEY
+
+
+# -- the budget is game data (O178 Q5; boundaries §12 item 4) ----------------------------------------------------------
+
+# 0.5 x 0.5 x 0.6 m of concrete: 360 kg, inside the shipped 500 kg and past half of it, in the alley's open floor
+SLAB = Imagine("slab", (3.0, 1.5, 0.4), (Box((0.0, 0.0, 0.0), (0.5, 0.5, 0.6), "concrete"),))
+
+
+def _documents_with_mass_budget(max_mass_kg: float) -> WorldDocuments:
+    docs = documents()
+    actions = copy.deepcopy(docs.actions)
+    assert isinstance(actions, dict)
+    actions["imagine"]["max_mass_kg"] = max_mass_kg
+    return dataclasses.replace(docs, actions=actions)
+
+
+def test_stage_2_judges_against_the_budget_its_worlds_data_gives():
+    """The wiring, proved by a plant: a world whose data allows half the shipped mass refuses, through `step`, an
+    object the shipped data's world accepts, and names a different budget in its header."""
+    shipped, halved = start(), start(_documents_with_mass_budget(BUDGET.max_mass_kg / 2))
+    assert halved.limits.imagine == dataclasses.replace(BUDGET, max_mass_kg=BUDGET.max_mass_kg / 2)
+    (accepted,) = shipped.step([log_record(SLAB, "slab", tick=1, seq=1)]).outcomes
+    (refused,) = halved.step([log_record(SLAB, "slab", tick=1, seq=1)]).outcomes
+    assert accepted.success
+    assert (refused.success, refused.code) == (False, RefusalCode.OVER_BUDGET)
+    assert shipped.identity["budget"] == digest(dataclasses.asdict(BUDGET))
+    assert halved.identity["budget"] != shipped.identity["budget"]
+
+
+def test_a_checkpoint_refuses_documents_whose_budget_differs():
+    sim = start()
+    sim.step(())
+    with pytest.raises(Refused, match="action limits") as caught:
+        Simulation.restore(sim.checkpoint(), documents=_documents_with_mass_budget(BUDGET.max_mass_kg / 2))
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_the_test_only_budget_is_the_game_datas():
+    """`DEFAULT_BUDGET` has no reader under src/; the stage 1c spike still reads it (its move is stage 1c's next build
+    step's). It must stay the data's value, so the spike judges at the budget the game ships."""
+    assert imagination.DEFAULT_BUDGET == BUDGET
+
+
+def test_validate_and_the_action_limits_take_a_budget_never_a_default_or_a_mapping(materials):
+    with pytest.raises(TypeError):
+        validate(_grid(0.2, materials), CRATE, (1.2, 1.2, 0.0))  # type: ignore[call-arg]
+    shipped = data.action_limits()
+    with pytest.raises(TypeError, match="imagine must be a Budget"):
+        dataclasses.replace(shipped, imagine=dataclasses.asdict(shipped.imagine))  # type: ignore[arg-type]
