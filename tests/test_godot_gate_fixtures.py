@@ -31,6 +31,7 @@ HANG_TIMEOUT_S = 5.0
 
 pytestmark = [
     pytest.mark.slow,
+    pytest.mark.xdist_group("godot"),  # one worker imports the client once (scripts/prepush.sh)
     pytest.mark.skipif(
         not os.environ.get("MAXIM_OVERDRIVE_GODOT"), reason="slow: runs Godot; set MAXIM_OVERDRIVE_GODOT=1"
     ),

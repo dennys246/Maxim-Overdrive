@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -406,6 +407,31 @@ def test_the_gate_exports_the_tier_switch_conftest_reads():
     assert names == {"MAXIM_OVERDRIVE_ALL_TIERS"}
     gate = (ROOT / "scripts" / "prepush.sh").read_text()
     assert all(f"{name}=1" in gate for name in names)
+
+
+def test_the_gate_runs_the_tests_on_every_core_with_each_godot_module_on_one_worker():
+    # Dev velocity V1: without loadgroup, xdist spreads a Godot module's tests over workers, and each worker imports
+    # the client again in its own fixture; a module gated on the Godot switch without the group does the same.
+    gate = (ROOT / "scripts" / "prepush.sh").read_text()
+    assert "-n auto --dist loadgroup" in gate
+    marks = {p.name: _module_marks(p) for p in (ROOT / "tests").glob("test_*.py")}
+    gated = {name for name, m in marks.items() if any("MAXIM_OVERDRIVE_GODOT" in ast.unparse(c) for c in m)}
+    assert gated >= {"test_godot_gate_fixtures.py", "test_godot_net.py"}
+    assert sorted(name for name in gated if 'xdist_group("godot")' not in map(_mark_call, marks[name])) == []
+
+
+def _module_marks(path: Path) -> list[ast.Call]:
+    """The calls in a module's ``pytestmark`` list, from its syntax tree: a comment or a string doesn't count."""
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.Assign) and [ast.unparse(t) for t in node.targets] == ["pytestmark"]:
+            elts = node.value.elts if isinstance(node.value, ast.List) else []
+            return [e for e in elts if isinstance(e, ast.Call)]
+    return []
+
+
+def _mark_call(call: ast.Call) -> str:
+    """A mark's call with its ``pytest.mark.`` prefix dropped, as ``xdist_group("godot")``."""
+    return ast.unparse(call).removeprefix("pytest.mark.").replace("'", '"')
 
 
 def test_the_version_has_one_source():
