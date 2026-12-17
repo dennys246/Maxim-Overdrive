@@ -18,7 +18,10 @@ review round 1's findings (`docs/design/reviews/chemistry_v1/`). This record, no
 - **R4 (2026-12-17, Physics P1).** Heats close with Kirchhoff's law, in v1: each move's heat is given at its own
   temperature (a transition's `t_k`, a reaction's declared `heat_reference_k`), species carry a specific heat, and
   the Hess solve includes every name's ∫c dT, as FDS's Technical Reference Guide eqs. P.3 and P.4 do.
-- **R5 (2026-12-17, Physics P3).** The truncation bound in temperature is per kilogram of what remains, not of the
-  object at insertion: a burnt-out node may be all of one component. Real kinetics may need their cutoffs raised.
+- **R5 (2026-12-17, Physics P3).** The truncation bound in temperature stays per kilogram of the object, each
+  reactant weighed by its largest share; that a burnt-out node holds the heat on less mass is a known gap. The owner
+  first ruled it per kilogram of what remains, on the author's claim that real kinetics would only need higher
+  cutoffs; that claim was wrong (a higher cutoff raises k(T_cut)), and per remainder MaCFP's `PMMA1` reads 0.23 K at
+  the lowest legal cutoff, 298.15 K, passing only at or below 283.1 K, below O179 R1's floor. Reversed the same day.
 - **R6 (2026-12-17, Trust T2).** The feed graph is built once per catalogue; the load time left inside the file
   budgets is a known gap until step 8's content store sets recipe counts and a load-work budget.

@@ -209,12 +209,11 @@ grid-free unit tests (Executor S11).
 
 - **One rate law,** FDS's n-step Arrhenius, r = A·(ρ_s/ρ_s0)^n·ρ_s0·e^(−E/RT). The threshold law (a) is dropped:
   published kinetics (§4.5) give it no source for T_p and L_g.
-- **The cutoff** (O179): below T_cut the rate is exactly zero (`np.where`, never a gather). Cooling only approaches T∞,
-  so T_cut ≥ T∞,max + δ, the chemistry file's cited ambient cap and margin; a scene above the cap is refused. Over a
-  window t a cut reaction drops at most k(T_cut)·t of its component, so `FuelCatalogue` holds each recipe (mass
-  fractions w) to Σw·k(T_cut)·t ≤ 2.87×10⁻⁵ and Σw·|ΔH|·k(T_cut)·t/c̄ ≤ 0.05 K (c̄ the least c at T∞,max + δ) at t =
-  1,500 s: half the last digit of §4.6's spreads, 1/50 of its mass-lost tolerance (5.74% lost by 300 s at 25) and 1/240
-  of 12 K. The game's t is 6.2's sleep cap.
+- **The cutoff** (O179): below T_cut the rate is exactly zero (`np.where`, never a gather). Cooling only approaches
+  T∞, so T_cut ≥ T∞,max + δ, the chemistry file's cited ambient cap and margin; 6.0b refuses a warmer scene. Over t =
+  1,500 s `FuelCatalogue` holds each recipe to Σw^min(n,1)·k(T_cut)·t ≤ 2.87×10⁻⁵ of its mass (w each reactant's largest
+  share), and that mass's Σ|ΔH|/c̄ ≤ 0.05 K (c̄ its least c at T∞,max + δ): half the last digit of §4.6's
+  spreads (O190 R2, R5). The game's t is 6.2's sleep cap.
 - **The frozen-T update is exact for any n:** ρ_new = max(0, ρ^(1−n) − (1−n)kΔt)^(1/(1−n)), exactly 0 past the
   depletion time ρ^(1−n)/((1−n)k). The naive form gave 155 kg/m³ from 10⁻³, or NaN (D, DP FS-S1). The heat sink
   comes from the mass consumed.
@@ -342,15 +341,17 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
   composition.
 - **Closure** (fire_model §9.1): each component and species is a formula (CIAAW 2024 standard atomic weights), mass
   fractions, or `solved`, fixed by the one move (a reaction, or a transition at yield 1) leaving it the only unknown;
-  each element closes within 3×10⁻¹² per kg of reactant. Heats close as enthalpies, Σy·h_p − h_r = ΔH, each move
-  within 0.05 K (§4.2) times any component's least c at T∞,max + δ, per kg, and the SVD's κ·10⁻¹²·max|ΔH| within
-  that. No heats of formation are declared.
+  each element closes within 3×10⁻¹², a solved yield below 6×10⁻⁷ refused. Heats close as enthalpies at each move's
+  temperature (a reaction's `heat_reference_k`, a transition's `t_k`), Σy·h_p(T) − h_r(T) = ΔH, h(T) carrying ∫c dT
+  (Kirchhoff; species carry c; O190), each move within 0.05 K times the least c any component has at T∞,max + δ, so
+  an m-move cycle within m times that; with a cycle, κ·10⁻¹²·‖ΔH‖₂ within it too. Cited heats are coarser, so a cycle
+  needs one `derived`. No heats of formation.
 - **`FuelCatalogue`** (`core/fuel_catalogue.py`), all or nothing, gate row, refuses each with a test:
   `dangling_reference`; `name_in_two_namespaces` (materials, components, species, recipes; Wire N-S6);
   `duplicate_id`; `variant_bounds` (min > max, default outside, two variants on one loading, a written loading off its
   default; recipe-level); `range_exceeds_limits` (each kind's largest object, slabs ≤ 2 mm); `joint_loading` at every
-  corner (loadings past the void, bulk density within a derived tolerance); retention caps; `node_count` (§1.2);
-  §4.2's bound.
+  corner (loadings past the void, bulk density within a derived tolerance); retention caps (a skeleton that can
+  become liquid; loadings as their least dense liquid); `node_count` (§1.2); §4.2's bounds.
 - **Recipes load in sorted file name order,** ids from the files. Game recipes arrive with step 8's `content/`; engine
   tests use synthetic fixtures under `tests/fixtures/fire/`.
 - **The shipped-data test** keys readers by file; an unowned file stays an error.

@@ -431,46 +431,49 @@ def _liquid_density(name: str, feeds: Feeds, density: Mapping[str, float]) -> fl
 
 
 def _cuts_negligible(cat: FuelCatalogue) -> None:
-    """What the cutoffs may leave undone over ``TRUNCATION_WINDOW_S`` is within fire_solid §4.2's bounds, in mass at
-    every corner of the variant box (``_mass_truncated``) and as a temperature of what remains (``_residue_heated``)
-    over every component the object can hold at any corner."""
+    """At every corner of the variant box, what the cutoffs may leave undone over ``TRUNCATION_WINDOW_S`` is within
+    fire_solid §4.2's bounds, in mass and in heat (``_truncated``), each reactant weighed by its largest share. What
+    no corner changes (each cut reaction's k(T_cut)·t, each component's c at T∞,max + δ) is found once."""
+    chem = cat.chemistry
+    cuts = [
+        _Cut(r.reactant, min(r.n, 1.0), r.rate_per_s(r.t_cut_k) * TRUNCATION_WINDOW_S, abs(r.heat_of_reaction_j_kg))
+        for _, r in sorted(chem.reactions.items())
+    ]
+    low = chem.cutoff.lowest_cut_k
+    c = {n: chem.property_at(n, "specific_heat", low) for n in sorted(chem.components)}
     for recipe in cat.recipes:
-        held: set[str] = set()
         for corner in _corners(recipe):
-            largest = cat.feeds.largest(recipe.components, recipe.bulk_density_kg_m3, corner)
-            _mass_truncated(cat.chemistry, largest, recipe.name)
-            held |= {n for n, w in largest.items() if w > 0.0}
-        _residue_heated(cat.chemistry, held, recipe.name)
+            _truncated(cuts, c, cat.feeds.largest(recipe.components, recipe.bulk_density_kg_m3, corner), recipe.name)
 
 
-def _mass_truncated(chem: Chemistry, largest: Mapping[str, float], recipe: str) -> None:
-    """Σ w^min(n,1)·k(T_cut)·t of the object's mass within ``MAX_TRUNCATED_MASS``, w each reactant's largest share
-    (``Feeds.largest``): a layer's rate is k·rho0·(rho/rho0)^n, so a component at share w loses at most k·w^n·t of the
-    object for n < 1, and k·w·t for n ≥ 1 (Physics P2)."""
-    terms = []
-    for _, r in sorted(chem.reactions.items()):
-        w = largest[r.reactant]
-        terms.append(w ** min(r.n, 1.0) * r.rate_per_s(r.t_cut_k) * TRUNCATION_WINDOW_S if w > 0.0 else 0.0)
-    if (mass := math.fsum(terms)) > MAX_TRUNCATED_MASS:
+@dataclass(frozen=True)
+class _Cut:
+    """A cut reaction as the bounds read it: its reactant, min(n, 1), k(T_cut)·t and |ΔH|."""
+
+    reactant: str
+    order: float
+    kt: float
+    heat_j_kg: float
+
+
+def _truncated(cuts: Sequence[_Cut], c: Mapping[str, float], largest: Mapping[str, float], recipe: str) -> None:
+    """Σ w^min(n,1)·k(T_cut)·t of the object's mass within ``MAX_TRUNCATED_MASS``, and that mass's Σ|ΔH| over c̄, the
+    least specific heat ``c`` at T∞,max + δ of any component the object can hold, within
+    ``MAX_TRUNCATED_TEMPERATURE_K``; w is each reactant's largest share (``Feeds.largest``). A layer's rate is
+    k·rho0·(rho/rho0)^n, so a component at share w loses at most k·w^n·t of the object for n < 1, and k·w·t for n ≥ 1
+    (Physics P2). The heat is per kilogram of the object (O190 R5): in a burnt-out node it lands on less mass (known
+    gap ``cutoff-heat-bound-is-per-kilogram-of-the-object``)."""
+    dropped, heat = [], []
+    for cut in cuts:  # in reaction name order
+        w = largest[cut.reactant]
+        kg = w**cut.order * cut.kt if w > 0.0 else 0.0
+        dropped.append(kg)
+        heat.append(kg * cut.heat_j_kg)
+    if (mass := math.fsum(dropped)) > MAX_TRUNCATED_MASS:
         message = f"recipe {recipe}: its cutoffs drop {mass:g} of its mass, over {MAX_TRUNCATED_MASS:g}"
         raise Refused(message, code=RefusalCode.CUTOFF_TRUNCATES, field="t_cut_k")
-
-
-def _residue_heated(chem: Chemistry, held: set[str], recipe: str) -> None:
-    """The heat the cutoffs leave unreleased, as a temperature of the mass that remains, within
-    ``MAX_TRUNCATED_TEMPERATURE_K`` (owner, 2026-12-17, O190; Physics P3). Per kilogram of a remainder with shares s,
-    it is Σ s·H / Σ s·c, H a component's Σ k(T_cut)·t·|ΔH| over its reactions and c its specific heat at T∞,max + δ;
-    that ratio is largest at a remainder of one component, so the bound is the largest H/c over ``held``. k·t is a
-    kilogram's loss at its initial density, which bounds it for n ≥ 1; below that, a nearly spent remainder can lose
-    more (known gap ``cutoff-heat-bound-assumes-order-at-least-one``)."""
-    low = chem.cutoff.lowest_cut_k
-    heat: dict[str, list[float]] = {n: [] for n in sorted(held)}
-    for _, r in sorted(chem.reactions.items()):
-        if r.reactant in heat:
-            heat[r.reactant].append(r.rate_per_s(r.t_cut_k) * TRUNCATION_WINDOW_S * abs(r.heat_of_reaction_j_kg))
-    for name, terms in heat.items():
-        rise = math.fsum(terms) / chem.property_at(name, "specific_heat", low)
-        if rise > MAX_TRUNCATED_TEMPERATURE_K:
-            limit = MAX_TRUNCATED_TEMPERATURE_K
-            message = f"recipe {recipe}: its cutoffs leave {rise:g} K in a remainder of {name}, over {limit:g} K"
-            raise Refused(message, code=RefusalCode.CUTOFF_TRUNCATES, field="t_cut_k")
+    c_bar = min(c[n] for n, w in sorted(largest.items()) if w > 0.0)
+    if (rise := math.fsum(heat) / c_bar) > MAX_TRUNCATED_TEMPERATURE_K:
+        limit = MAX_TRUNCATED_TEMPERATURE_K
+        message = f"recipe {recipe}: its cutoffs leave {rise:g} K of heat, over {limit:g} K"
+        raise Refused(message, code=RefusalCode.CUTOFF_TRUNCATES, field="t_cut_k")

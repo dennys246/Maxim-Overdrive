@@ -224,15 +224,15 @@ def test_a_skeleton_that_melts_drips_so_it_is_refused():
 # -- the truncation bound in temperature (fire_solid §4.2, O179 R2) ----------------------------------------------------
 
 
-@pytest.mark.parametrize(("heat", "ok"), [(1.6e8, True), (-1.6e8, True), (1.7e8, False), (-1.7e8, False)])
+@pytest.mark.parametrize(("heat", "ok"), [(1.2e8, True), (-1.2e8, True), (1.5e8, False), (-1.5e8, False)])
 def test_no_recipes_cutoffs_leave_more_than_the_temperature_bound(heat, ok):
-    # Per kilogram of what remains (O190): a remainder of cellulose_like holds pyrolysis's unreleased heat on its own
-    # specific heat at T∞,max + δ = 298.15 K, its RAMP's 1300 J/(kg K). So the bound falls at
-    # |ΔH| = 0.05 K x 1300 / (k(400 K) x 1500 s); either sign of ΔH counts.
+    # Per kilogram of the object (O190 R5): the stick is all cellulose_like (w = 1), which yields char_like (w = 0.25),
+    # so the least specific heat it can hold at T∞,max + δ = 298.15 K is char's 1000 J/(kg K) (cellulose's RAMP is 1300
+    # there), and the bound falls at |ΔH| = 0.05 K x 1000 / (k(400 K) x 1500 s); either sign of ΔH counts.
     chem = _chemistry()
     k = chem.reactions["pyrolysis_like"].rate_per_s(400.0)
-    threshold = MAX_TRUNCATED_TEMPERATURE_K * 1300.0 / (k * TRUNCATION_WINDOW_S)
-    assert 1.6e8 < threshold < 1.7e8  # 1.665e8: each case is on its side; with char's 1000, 1.6e8 would be refused
+    threshold = MAX_TRUNCATED_TEMPERATURE_K * 1000.0 / (k * TRUNCATION_WINDOW_S)
+    assert 1.2e8 < threshold < 1.5e8  # 1.28e8: each case is on its side, and with c = 1300 1.5e8 would pass
 
     def edit(doc: dict[str, Any]) -> None:
         doc["reactions"]["pyrolysis_like"]["heat_of_reaction_j_kg"] = heat
@@ -240,9 +240,7 @@ def test_no_recipes_cutoffs_leave_more_than_the_temperature_bound(heat, ok):
     if ok:
         _catalogue(chemistry=_chemistry(edit))
     else:
-        error = _refused(
-            RefusalCode.CUTOFF_TRUNCATES, lambda: _catalogue(chemistry=_chemistry(edit)), "K in a remainder"
-        )
+        error = _refused(RefusalCode.CUTOFF_TRUNCATES, lambda: _catalogue(chemistry=_chemistry(edit)), "K of heat")
         assert error.field == "t_cut_k"
 
 

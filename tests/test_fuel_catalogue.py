@@ -755,20 +755,14 @@ def test_the_mass_bound_weighs_a_reaction_below_first_order_by_its_share_to_the_
         _refused(RefusalCode.CUTOFF_TRUNCATES, build, "of its mass")
 
 
-@pytest.mark.parametrize(("heat", "ok"), [(4e7, True), (6e7, False)])
-def test_the_temperature_bound_is_per_kilogram_of_what_remains(heat, ok):
-    # Physics P3 (owner, O190): a burnt-out node may be all char, so char's k·t·|ΔH| lands on char's own 1000 J/(kg K):
-    # at k·t = 1e-6 the bound falls at |ΔH| = 0.05 x 1000 / 1e-6 = 5e7 J/kg, while weighted by char's largest share of
-    # the board, 0.4, it would read 6e7 as 0.024 K and admit it
+def test_the_temperature_bound_is_per_kilogram_of_the_object():
+    # O190 R5 (Physics P3, a known gap): at k·t = 1e-6 char's heat of 6e7 J/kg would be 0.06 K on a burnt-out node of
+    # pure char (c 1000), past 0.05 K, but weighed by char's largest share of the board, 0.4, it is 0.024 K and admitted
     def char_burn(doc: dict[str, Any]) -> None:
         _smoke(doc, "char_burn_like", "char_like", {})
-        _constant_rate(doc, "char_burn_like", 1e-6, 1.0, -heat)
+        _constant_rate(doc, "char_burn_like", 1e-6, 1.0, -6e7)
 
-    build = partial(_catalogue, chemistry=_chemistry(char_burn))
-    if ok:
-        build()
-    else:
-        _refused(RefusalCode.CUTOFF_TRUNCATES, build, "remainder of char_like")
+    _catalogue(chemistry=_chemistry(char_burn))
 
 
 @pytest.mark.parametrize(("most", "ok"), [(50.0, True), (200.0, False)])

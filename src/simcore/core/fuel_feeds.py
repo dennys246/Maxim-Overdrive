@@ -24,12 +24,12 @@ Pools = Mapping[str, str]
 class Feeds:
     """The feed graph: ``pool`` names each component's pool (its first member in name order), ``sources`` each pool's
     feeders as (pool, yield), ``order`` the pools each after every pool that feeds it (a pool on or after a cycle is
-    left out), and ``liquids`` every melt's product."""
+    left out), and ``reach`` the liquids each component can become, all found once, when the graph is built."""
 
     pool: Pools
     sources: Mapping[str, tuple[tuple[str, float], ...]]
     order: tuple[str, ...]
-    liquids: frozenset[str]
+    reach: Mapping[str, tuple[str, ...]]
 
     @classmethod
     def of(cls, chemistry: Chemistry) -> Feeds:
@@ -45,8 +45,10 @@ class Feeds:
             for target, y in sorted(into.items()):
                 sources[target].append((src, y))
         frozen = MappingProxyType({p: tuple(s) for p, s in sources.items()})
-        liquids = frozenset(t.product for t in chemistry.transitions.values() if t.kind == "melt")
-        return cls(MappingProxyType(dict(pool)), frozen, _fed_first(frozen), liquids)
+        liquids = sorted(t.product for t in chemistry.transitions.values() if t.kind == "melt")
+        downstream = _downstream(frozen)
+        reach = {n: tuple(x for x in liquids if pool[x] in downstream[pool[n]]) for n in sorted(pool)}
+        return cls(MappingProxyType(dict(pool)), frozen, _fed_first(frozen), MappingProxyType(reach))
 
     def largest(
         self, skeleton: Mapping[str, float], bulk_density_kg_m3: float, loadings: Mapping[str, float]
@@ -67,17 +69,7 @@ class Feeds:
     def liquids_reached(self, name: str) -> tuple[str, ...]:
         """Every liquid ``name``'s mass can become: one in its own pool or in a pool its reactions feed, at any
         depth, in name order."""
-        feeds_into: dict[str, set[str]] = {p: set() for p in self.sources}
-        for target, srcs in self.sources.items():
-            for src, _ in srcs:
-                feeds_into[src].add(target)
-        seen, todo = {self.pool[name]}, [self.pool[name]]
-        while todo:
-            for target in sorted(feeds_into[todo.pop()]):
-                if target not in seen:
-                    seen.add(target)
-                    todo.append(target)
-        return tuple(sorted(n for n in self.liquids if self.pool[n] in seen))
+        return self.reach[name]
 
 
 def _pools(chemistry: Chemistry) -> Pools:
@@ -95,6 +87,23 @@ def _pools(chemistry: Chemistry) -> Pools:
             a, b = sorted((root(t.reactant), root(t.product)))
             pool[b] = a
     return {n: root(n) for n in sorted(pool)}
+
+
+def _downstream(sources: Mapping[str, tuple[tuple[str, float], ...]]) -> Mapping[str, frozenset[str]]:
+    """Each pool and every pool its mass can reach through the reactions, at any depth (a walk from each pool)."""
+    feeds_into: dict[str, set[str]] = {p: set() for p in sources}
+    for target, srcs in sources.items():
+        for src, _ in srcs:
+            feeds_into[src].add(target)
+    out: dict[str, frozenset[str]] = {}
+    for start in sorted(sources):
+        seen, todo = {start}, [start]
+        while todo:
+            for target in sorted(feeds_into[todo.pop()] - seen):
+                seen.add(target)
+                todo.append(target)
+        out[start] = frozenset(seen)
+    return out
 
 
 def _fed_first(sources: Mapping[str, tuple[tuple[str, float], ...]]) -> tuple[str, ...]:
