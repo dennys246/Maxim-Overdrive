@@ -33,7 +33,7 @@ the author against the tree; the rest come from the audits' reads of git history
   to 24 min of wall time over the last 30 runs. The golden workflow takes about 2 min and is never the critical path.
 - The gate does no repeated work: one pytest run feeds both coverage and diff-cover.
 - **The mini, remeasured** (2026-12-16; the 2-min note of 2026-11-21 was stale): its gate's pytest took 546 s on one
-  core, 121 s on twelve (V1); the whole gate 150 s.
+  core, 121 s on twelve (V1); the whole gate 150 s, from load 2.1.
 
 **Missing tools:**
 - No headless way to run a scene and read results. Six physics spikes under `spikes/physics/` (about 8,700 lines)
@@ -53,8 +53,8 @@ Each item is a branch of its own unless noted, through the usual gate and review
 - First, `--durations=30` on the gate's pytest line, so the next cut comes from a profile. No one can say today
   which modules hold the 780 s.
 - Then pytest-xdist (`-n auto --dist loadgroup`), the Godot fixture tests pinned to one worker by `xdist_group`
-  because their session fixture imports a project. The tests are already isolated for concurrent sessions
-  (`tmp_path`, port 0, `tests/test_isolation.py`), which is what makes this cheap.
+  because their session fixture imports a project. The tests are isolated between sessions (`tmp_path`, port 0,
+  `tests/test_isolation.py`); within the worktree, B70.
 - Expected: 780 s to about 250 to 350 s on CI's 4 vCPU, 7 to 9 min off every required check; more on the mini's 12
   cores. Measured: the mini in §1, CI with the PR.
 - Before relying on it, one run in shuffled order, to expose a hidden dependence on test order.

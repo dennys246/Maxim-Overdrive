@@ -152,7 +152,7 @@ class Config:
     repo: Path
     work: Path
     masks: tuple[tuple[str, str], ...]  # (value, label) known before any remote call: the alias and what ssh resolves
-    workers: str  # the gate's pytest workers ("" for one per core): sessions gating at once share the remote's cores
+    workers: int | None  # the gate's pytest workers (None: one per core): sessions gating at once share the cores
 
 
 def _address(m: re.Match[str]) -> str:
@@ -346,20 +346,23 @@ def verdict(remote: Remote, head: str) -> str:
 
 
 def gate_branch(cfg: Config, branch: str) -> str:
-    head = local_head(cfg.repo, branch)
     name = flat_name(branch)
+    head = local_head(cfg.repo, branch)
     bundle = cfg.work / f"{name}.bundle"
     make_bundle(cfg.repo, branch, cfg.base, bundle)
     check_bundle(cfg.repo, bundle, branch, head)
     copy(cfg, bundle, f"{cfg.clone}/.git/remote-gate/{name}.bundle")
-    kept = cfg.work / f"{name}.log"
-    kept.unlink(missing_ok=True)  # a refusal before the gate leaves no older run's log to be read as this one's
-    remote = ssh(cfg, GATE_SCRIPT, cfg.clone, branch, name, cfg.godot, cfg.python, cfg.workers)
-    log = remote.keep(kept)
+    workers = "" if cfg.workers is None else str(cfg.workers)  # the remote script reads "" as one per core
+    remote = ssh(cfg, GATE_SCRIPT, cfg.clone, branch, name, cfg.godot, cfg.python, workers)
+    log = remote.keep(log_path(cfg, branch))
     try:
         return verdict(remote, head)
     except GateRefused as exc:
         raise GateRefused(f"{exc}\n{log}") from exc
+
+
+def log_path(cfg: Config, branch: str) -> Path:
+    return cfg.work / f"{flat_name(branch)}.log"
 
 
 def _origin_url(repo: Path) -> str:
@@ -388,14 +391,15 @@ def config(argv: list[str]) -> tuple[Config, list[str]]:
         check_branch(branch)
     godot = a.godot or f"{a.gate_root}/godot/Godot.app/Contents/MacOS/Godot"
     masks = (*ssh_masks(a.remote), *local_masks())
-    workers = "" if a.workers is None else str(a.workers)
-    cfg = Config(a.remote, clone, godot, a.python, a.base, _origin_url(a.repo), a.repo, a.work, masks, workers)
+    cfg = Config(a.remote, clone, godot, a.python, a.base, _origin_url(a.repo), a.repo, a.work, masks, a.workers)
     return cfg, a.branches
 
 
 def main(argv: list[str] | None = None) -> int:
     try:
         cfg, branches = config(sys.argv[1:] if argv is None else argv)
+        for branch in branches:  # a refusal anywhere before the gate leaves no older run's log to read as this one's
+            log_path(cfg, branch).unlink(missing_ok=True)
         prepare(cfg)
     except GateRefused as exc:
         print(f"remote_gate: {exc}", file=sys.stderr)

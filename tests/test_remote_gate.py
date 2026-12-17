@@ -226,12 +226,20 @@ def test_workers_reach_the_gate_and_none_is_refused(world: dict[str, Path], caps
     assert "--workers 0: a gate needs at least one" in capsys.readouterr().err
 
 
-def test_a_refusal_before_the_gate_leaves_no_older_log(world: dict[str, Path]) -> None:
+def test_a_refusal_before_the_gate_leaves_no_older_log(world: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
     assert rg.main(_args(world, BRANCH)) == 0
     assert (world["work"] / f"{WT}.log").exists()
     git(_clone(world) / ".worktrees" / WT, "checkout", "-q", "-b", "someone-else")
     assert rg.main(_args(world, BRANCH)) == 1
     assert not (world["work"] / f"{WT}.log").exists()  # the PASS above must not read as this run's
+    git(_clone(world) / ".worktrees" / WT, "checkout", "-q", "--detach")
+    assert rg.main(_args(world, BRANCH)) == 0
+    assert rg.main([*_args(world, BRANCH), "--base", "origin/mian"]) == 1  # refused here, before any copy
+    assert not (world["work"] / f"{WT}.log").exists()
+    assert rg.main(_args(world, BRANCH)) == 0
+    monkeypatch.setenv("OVERDRIVE_REMOTE", "unknown-host")  # the fake ssh refuses it: prepare fails first
+    assert rg.main(_args(world, BRANCH)) == 1
+    assert not (world["work"] / f"{WT}.log").exists()
 
 
 def test_control_lines_inside_the_gates_output_are_not_taken(world: dict[str, Path]) -> None:

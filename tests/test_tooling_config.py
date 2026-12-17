@@ -411,28 +411,24 @@ def test_the_gate_exports_the_tier_switch_conftest_reads():
 
 def test_the_gate_runs_the_tests_on_every_core_with_each_godot_module_on_one_worker():
     # Dev velocity V1: without its own xdist_group, a Godot module's tests spread over workers, and each worker imports
-    # the client again in its own fixture. A module counts as Godot-gated by reading the switch, whatever shape its
-    # pytestmark takes; its group is named after it, so two modules' imports still run on two workers at once.
-    command = "\n".join(
-        line for line in (ROOT / "scripts" / "prepush.sh").read_text().splitlines() if not line.lstrip().startswith("#")
-    )
-    assert "-n auto --dist loadgroup" in command
+    # the client again in its own fixture. A module counts as Godot-gated if it names the switch as a whole string,
+    # however it reads it; its pytestmark, in any shape, carries a group named after it, so two modules' imports still
+    # run on two workers at once. Modules are keyed by path: a spike's test_wire.py must not hide tests/test_wire.py.
+    code = [line.split(" #")[0] for line in (ROOT / "scripts" / "prepush.sh").read_text().splitlines()]
+    assert "-n auto --dist loadgroup" in "\n".join(line for line in code if not line.lstrip().startswith("#"))
     modules = [*(ROOT / "tests").glob("test_*.py"), *(ROOT / "spikes").glob("*/tests/test_*.py")]
-    trees = {p.stem: ast.parse(p.read_text()) for p in modules}
-    gated = {stem for stem, tree in trees.items() if _reads_the_godot_switch(tree)}
-    assert gated >= {"test_godot_gate_fixtures", "test_godot_net"}
-    assert sorted(s for s in gated if f'pytest.mark.xdist_group("{s}")' not in _module_marks(trees[s])) == []
+    here = Path(__file__).resolve()  # this module names the switch to find it
+    trees = {p.relative_to(ROOT): ast.parse(p.read_text()) for p in modules if p.resolve() != here}
+    gated = {rel for rel, tree in trees.items() if _names_the_godot_switch(tree)}
+    assert gated >= {Path("tests/test_godot_gate_fixtures.py"), Path("tests/test_godot_net.py")}
+    ungrouped = [r for r in gated if f'pytest.mark.xdist_group("{r.stem}")' not in _module_marks(trees[r])]
+    assert sorted(map(str, ungrouped)) == []
 
 
-def _reads_the_godot_switch(tree: ast.Module) -> bool:
-    """Whether a module calls ``os.environ.get`` or ``os.getenv`` on ``MAXIM_OVERDRIVE_GODOT``: a string that only
-    names it (as in a test of the gate's own command) doesn't count."""
-    return any(
-        isinstance(node, ast.Call)
-        and ast.unparse(node.func).endswith(("environ.get", "getenv"))
-        and any(isinstance(a, ast.Constant) and a.value == "MAXIM_OVERDRIVE_GODOT" for a in node.args)
-        for node in ast.walk(tree)
-    )
+def _names_the_godot_switch(tree: ast.Module) -> bool:
+    """Whether a module holds ``MAXIM_OVERDRIVE_GODOT`` as a whole string (a read by ``os.environ.get``, a subscript,
+    an ``in`` test or a named constant all do); a longer string that only mentions it, as a docstring does, doesn't."""
+    return any(isinstance(n, ast.Constant) and n.value == "MAXIM_OVERDRIVE_GODOT" for n in ast.walk(tree))
 
 
 def _module_marks(tree: ast.Module) -> set[str]:
