@@ -2,27 +2,34 @@
 version: 1
 id: O191
 slug: sem-5a-intent-log-v1-per-lane-entries-and-the-slot-policy
-title: 'The SEM 5a half: intent log v1 with per-lane entries and per-tick lane chains; unbound lanes reported, bound lanes refused (owner, 2026-12-17).'
+title: 'The SEM 5a half: intent log v1 with per-lane entries, a combined lane chain per tick and per-lane chains at an interval; unbound lanes reported, bound lanes refused; a test row with probe sites (owner, 2026-12-17).'
 date: '2026-12-17'
 who: owner
-owner_section: []
+owner_section:
+- log: boundaries
+  path: docs/design/boundaries.md
+  cell: §6.3
 amends:
 - O152
 ---
-**The SEM 5a half: intent log v1 with per-lane entries and per-tick lane chains; unbound lanes reported, bound lanes
-refused (owner, 2026-12-17).** Source: the owner's answers to the SEM 5a session's opening questions, each the
-recommended option, on `sem_5a_half.md` items 2 and 3 and the version clash with the merged 5b design. The rulings
-are stated in their owner sections, `sem_stimuli.md` §5 and `boundaries.md` §6.3.
-- **1. The version.** The 5a half takes `intent log` v1, with a migration that reads a v0 log's null slots as "no
-  lanes". `bodies.md` §6.1 and §12 claimed v1 for 5b; they are corrected in place to "the next after 5a's" (v2), and
-  §6.1's "the v0 golden stays as the format-version refusal fixture" becomes "is refused by its vocabulary": the
-  migration means a v0 log is no longer refused by format version. `sim_core.md` §14, the format's owner, is
-  corrected in place the same way, with the tick line's new member, though the 5a brief didn't list it (owner, same
-  day).
-- **2. Per-lane typing.** The header's `lanes` slot becomes a list of per-lane entries (the lane's name, its
-  `derivation_version` and its producers, the sorted `(law, version)` set), compared by name, so a replay names the
-  lane whose key changed. Each `tick_digest` line carries a `lanes` map of each lane's chain after that tick, empty in
-  every shipped world, so a replay names the first tick a lane's values differ.
-- **3. The filled-slot policy.** `sem_stimuli.md` §5's rule governs filled slots: a changed lane is reported when no
-  NPC bound it and refused when one did. This amends O152 (2) ("reported, never refused") for bound lanes. The refuse
-  side waits for `phase1/agents`, the first step that logs bindings (checklist "The agent line's PR").
+**The SEM 5a half: intent log v1 with per-lane entries, a combined lane chain per tick and per-lane chains at an
+interval; unbound lanes reported, bound lanes refused; a test row with probe sites (owner, 2026-12-17).** Source: the
+owner's answers to the SEM 5a session's questions, each the recommended option: the opening batch (`sem_5a_half.md`
+items 2 and 3, and the version clash with the merged 5b design) and a second on the contract round's findings
+(`docs/design/reviews/sem_5a/`). Stated in `sem_stimuli.md` §5, `boundaries.md` §6.3 and `sim_core.md` §14.
+- **1. The version.** 5a takes `intent log` v1, with a v0 migration. `bodies.md` §6.1 and §12 claimed v1 for 5b and
+  are corrected to v2, a v0 log being refused by its vocabulary, not its format version; `sim_core.md` §14 is
+  corrected in place with the tick line's new members, outside the brief's list (owner, same day).
+- **2. Per-lane typing.** The header's `lanes` becomes per-lane entries (name, `derivation_version`, producers),
+  compared by name. First ruled as every lane's chain on every tick line; the second batch amends that (the
+  Determinism lens's cost finding): published tick lines carry `lanes`, one hash of all chains, and `lane_chains`,
+  each lane's chain, rides a segment's first published line and then one at least 100 ticks after the last.
+- **3. The slot policy.** A lane changed or on one side only is reported when no NPC bound it and refused when one
+  did, amending O152 (2) for bound lanes; an equal key with differing chains makes the replay inexact, naming the
+  lane and tick, refused when bound. The refuse side waits for `phase1/agents`.
+- **4. A test row with probe sites** (second batch; the round's BLOCKER that no lane could exist without an NPC):
+  a test-only row over probe points in metres, fixed at construction. Shipped worlds build no rows.
+- **5. The other slots** (second batch): judged through the lane keys that hold them, else reported; a `constants`
+  member that shapes world state joins the world part once it has a source; law versions stay `laws`.
+- **6. Edits outside the brief's list** (second batch): the 5b, imagination-budget, chemistry v1 and 6.1b briefs,
+  `contracts.md` and the cross-environment replay known gap.

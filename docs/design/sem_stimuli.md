@@ -269,18 +269,21 @@ missing law is an error (checked, **D**):
 
 Frames are recomputed, not logged (`boundaries.md` §6.2).
 
-- **Lanes, never dense ids.** A row lane is keyed by `(name, derivation_version, producers)`, where `producers` is the
-  sorted `(law, version)` set of every law upstream of its `reads`: the transitive closure over each law's declared
-  reads and writes, computed from the registry. Each lane chains, per published tick, SHA-256 over the last chain
-  (zeros at a segment's start) and its `(npc_key, site index, value)` arrays in `npc_key` order (dtype, shape,
-  little-endian bytes, length-prefixed, after rounding); the header lists the keys, each tick line the chains
-  (`sim_core.md` §14), none without an NPC. An **events lane** per NPC covers `BodyFrame.events`, as coalesced. Each
-  NPC's **bound lane** chains, every tick and independent of delivery, the reduced values in binding order plus the
-  receipts produced that tick, keyed by `(npc_key, BoundFrame version, receipt-vocabulary version, bindings_digest,
-  reduce version, bound row keys)`; T9 holds delivery to it.
-- **Replay compares lanes whose key is unchanged,** naming its first differing tick, refuses when a changed
-  lane is one an NPC in the log bound (from `phase1/agents`), and reports the rest. Adding a row, or an unbound
-  row's law swap, keeps goldens green.
+- **Lanes, never dense ids.** A **row lane** exists per row the world is built with, over its sites: the NPCs' site
+  sets from 5b, or a test-only row's probe points in metres (O191). It is keyed by `(name, derivation_version,
+  producers)`, where `producers` is the sorted `(law, version)` set of every law upstream of its `reads`: the closure
+  over the laws' declared reads and writes. Each tick, step 4 digests each lane's `(site key, site index, value)` rows
+  in site-key order, encoded as `sim_core.md` §9's members with values as int64 quanta of the row's quantum; the
+  `TickReport` carries them, and the log chains them (§14 there). An **events lane** per NPC covers
+  `BodyFrame.events`, as coalesced. Each NPC's **bound lane** chains, independent of delivery, the reduced values in
+  binding order plus the receipts produced that tick, keyed by `(npc_key, BoundFrame version, receipt-vocabulary
+  version, bindings_digest, reduce version, bound row keys)`; T9 holds delivery to it. Per-NPC lanes are keyed on
+  `join` by the step that builds them, and logged from then.
+- **Replay compares lanes by name.** A lane in one header only, or with a changed key, is reported, or refused if an
+  NPC in the log bound it (from `phase1/agents`). One with an equal key and differing chains makes the replay inexact,
+  or is refused if bound; replay names the first tick the combined chain differs, when every key matches, and the
+  lane, and goes on. A law change is refused by the world part first; `producers` say which lanes it reaches (D13).
+  Adding a row keeps goldens green.
 - **The header's stimulus slots** are `boundaries.md` §6.3's.
 - **The save** holds all carried `core/body` and `core/stimuli` state as the registry and §7.1 declare it, contact
   sub-meshes and pending events included; a save anywhere reloads bit-identical.
@@ -288,8 +291,8 @@ Frames are recomputed, not logged (`boundaries.md` §6.2).
 
 **Version rules:** F1 and F15 are `world_model.md` §8's; adding a row is non-breaking; removing or renaming one bumps
 `STIMULUS_SCHEMA_VERSION`; an agent home records its bound lane keys, refused on a change the load doesn't name (D13).
-**Each format has a version and a gate row:** body instance (5b); binding table, `BoundFrame`, receipt, `welcome`,
-`step_output` (`phase1/agents`); the save's body state (the first law).
+**Each format has a version and a gate row:** body instance (5b); binding table, `BoundFrame` (a receipt's format
+rides its version), `welcome`, `step_output` (`phase1/agents`); the save's body state (the first law).
 
 ## 6. Trust
 
@@ -311,21 +314,18 @@ bounds by bisection. Superseding `npcs_and_sem.md` §6.6's "measured effect":
 - **`execute` returns `pending`;** the **receipt is `(pid, kind)`**, in the first delivery after the merge that
   refused or applied its intent (`L_us ≥ 1`, §4.1).
 - **One home:** `stimuli.wire`. `intents` keeps its refusal codes and layer 6 maps them to kinds; this supersedes by
-  name `boundaries.md` §2.2's "receipts" in 5b and `settle`'s receipt type. The header's `receipt_version` names the
-  kinds' version.
+  name `boundaries.md` §2.2's "receipts" in 5b and `settle`'s receipt type. The header's `receipt_version` is the
+  receipt-vocabulary version.
 <!-- contract: receipt.kinds: malformed limit accepted hands_full empty_handed act_not_offered item_spent | not: applied unavailable bodies.md grab no_igniter over_item_max no_regulation regulate -->
 - **v1 kinds are target-independent (D15):** `malformed`, `limit` (stage 1, or `over_item_max`); the actor's own state, checked before
   any target (O172 R3; `bodies.md` §5), `hands_full`, `empty_handed`, `act_not_offered`, `item_spent`; else `accepted`. Whether the target existed, was in reach
   or was hit is logged host-side only; the effect arrives as stimuli. Self-state kinds, what a body feels of its hand and
   what it holds, only confirm the held-thing rows (§2.2, O174), even after a `grab`. Layer 6 maps `no_igniter` to
   `empty_handed` (empty hand) or `act_not_offered`. `no_regulation` stays
-  `accepted`: a body feels no refusal of a pathway it lacks, only the absent effect, and the NPC builder offers no
-  `regulate` without agent regulation. With no vision or touch row, `applied` against `unavailable` would be an existence and footprint oracle.
-  Target-dependent kinds return, as a receipt version bump, when a row defines "perceived". A stale intent gets
+  `accepted`, and the NPC builder offers no `regulate` without agent regulation. With no vision or touch row,
+  `applied` against `unavailable` would be an existence and footprint oracle.
+  Target-dependent kinds return, as a receipt-vocabulary bump, when a row defines "perceived". A stale intent gets
   no credit, withheld host-side.
-- **Gates:** T4, T5, T11 over receipt bytes and the `execute` return, T11 sweeping every target-dependent refusal the
-  applier returns (existence, air, gone, footprint, burning state), per affordance, singly and after a `grab` at
-  each target variant; T12's sentinel in `absorbed_j`.
 
 ### 6.3 The gates
 
@@ -386,7 +386,7 @@ supersedes `boundaries.md` §2.2's map by name; the layer order stays §2.2's.
 
 **Contact has one owner:** `contact.py` steps touched components in step 3, before `tissue.py` steps the rest,
 writing skin through the store's window and the object through an exchange field (`sim_core.md` §5.1), **against its own
-carried sub-mesh**, kept from onset to release (rebuilt each tick, painless 90 °C wood hurts at 0.4–2.35 s, **D**).
+carried sub-mesh**, kept from onset to release.
 **The store's writers** are `boundaries.md` §6.4's.
 
 **Stimuli sit above the laws** (L7): tissue reaches models only through the `FieldReader`; the laws run every tick,
@@ -494,7 +494,7 @@ This document's decisions (20 rulings) are kept as records, with their dates, ow
 
 | Step | Work |
 |---|---|
-| 5a (O177) | §5's lanes with their keys and chains, the header slots, §7.1's seams, every module and `__init__` classified in the `forbidden` lists |
+| 5a (O177) | §5's lanes and header slots, §7.1's seams, the `forbidden` lists by module |
 | 5b (bodies) | `join`, `leave`, lifecycle records, `body_points` (O177); `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node with its metabolic source and closed-form steady state; the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and `regulate` intents with their gates |
 | `phase1/agents` | `stimuli/wire.py`, `schema.py`'s rows, site sets and binding validation, the `BoundFrame` codec, receipts and goldens, each versioned with a gate row; `adapters/agents`, its contract and closure test, value and thread checks; the overlap gate; the environment entity; D10; D14's Known gap |
 | with `tissue_temperature`, before Phase 4 | the `StimulusModel` protocol, `frame.py`, `reduce.py`, `events.py`, the stimuli contracts, §7.4's checks; the laws, in the checklist's order (B28 first), the thermoregulatory plant and stand-in among them; the save's body state; §6.3's gates; the first body, its YAML digest, worker check and `lint_body_rest.py`; T16a–c, T17 |

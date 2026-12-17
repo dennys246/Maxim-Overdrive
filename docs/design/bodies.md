@@ -192,9 +192,9 @@ The moves and the kindle keep tile §3.3's; the strike and imagine records keep 
   warmth's stand-in controller sets the effectors. An NPC's receipt for it is `accepted`, for `sem_stimuli.md` §6.2's reason.
 - **The bridge:** 5b removes the shipped bridge's `ignite` and `extinguish` affordances (`fire_model.md` §5.4: both
   leave), with their tests; NPCs reach v1's kinds through `phase1/agents`.
-- **A v0 log is refused by its vocabulary**, never migrated (DC-S5). The test reads a fixture at `intent log` v2
-  whose only difference from a valid header is `vocabulary: 0`, and asserts the refusal names `vocabulary` (plant:
-  delete the check, and it goes red); a format v0 or v1 log migrates first (O191). K1's `shift` is v2
+- **A vocabulary-v0 log is refused by its vocabulary**, never migrated (DC-S5). The test reads a fixture at `intent log`
+  v2 whose only difference from a valid header is `vocabulary: 0`, and asserts the refusal names `vocabulary` (plant:
+  delete the check, and it goes red); an older format migrates first (`sim_core.md` §14). K1's `shift` is v2
   (`kinematics.md` §3.4).
 - **Ranks** are `boundaries.md` §6.2's. So a crouch and a step in one tick step crouched, and an actor's own act in
   its `leave` tick is `no_body`.

@@ -83,9 +83,9 @@ Simulation.frames -> FrameView                                   # the latest pu
   at the tick's end. Observers inside a tick read the frame from before it, so an NPC's intent observed at tick T
   applies at T + 1 or later, and its effect is first in that tick's frame.
 - **`TickReport`** is frozen and host-side. It holds the tick, the refusals, the effects of each record (a strike's
-  destroyed volume and absorbed energy are effects, logged host-side), the per-tick digest (§9) and the
-  `WorkCounters` (§10). It is never a stimulus: an agent's receipt is `sem_stimuli.md` §6.2's `(pid, kind)`, and no
-  stimulus or wire path reads `TickReport`.
+  destroyed volume and absorbed energy are effects, logged host-side), the per-tick digest (§9), each lane's digest
+  (`sem_stimuli.md` §5) and the `WorkCounters` (§10). It is never a stimulus: no stimulus or wire path reads it
+  (`sem_stimuli.md` §6.2).
 - **`laws`** is hashed config. A test can pass a reordered tuple (§5); shipped code never does.
 - **The applier is not public.** Every input reaches the world as a record through `step` (`boundaries.md` §6.1),
   with one interim exception, §13's bridge.
@@ -116,8 +116,7 @@ Simulation.frames -> FrameView                                   # the latest pu
   per substep (owner, 2026-11-21).
 - **After any `Changes` with a topology request,** every law's `prepare` reruns (through the caches) before the next
   substep. The orchestrator's source-power refresh after every editing substep stays.
-- **The header records the tuple in order,** with each law's `name`, `version` and cadence (`sem_stimuli.md` §5's
-  slot). A log recorded under another order is refused.
+- **The header records the tuple** in its world part (`boundaries.md` §6.3).
 
 ### 5.1 The flow: declared, ordered writers, and one resolver per input kind (owner, 2026-11-21)
 
@@ -188,7 +187,7 @@ Simulation.frames -> FrameView                                   # the latest pu
   - face conductances, per `material`'s version;
   - each law's `stable_dt`, per the versions of its `bound_reads`;
   - each source's geometric overlap per its value `(point_m, radius_m)` (the grid's `dx` and shape are fixed), and
-    its weights per `(source value, material's version)`. A re-ignite at a new radius misses;
+    its weights per `(source value, material's version)`;
   - region reductions, per `topology_version` and the write tick of each field they read.
 - **A cache holds only what the current state needs:** entries for the current sources at the current versions,
   rebuilt at construction, at each windowed tick's end and after a rollback (owner, 2026-11-22; `reviews/sim_tick/`,
@@ -243,8 +242,8 @@ Simulation.frames -> FrameView                                   # the latest pu
   rows; records every tick; 7–9 a version their window bumps on close), so a replay hashes the live run's bytes.
 - **A checkpoint** holds members 1–4's and 6–9's state and digests, the tick and the last published frame, in memory, taken
   only where the live digest reflects it; step 9's save serializes it (O113).
-- **Cost on the T3 tile** (step 6a): the five cell fields hash in 1.6 ms at 0.1 m (12.7 ms at 0.05 m); a tick rehashes
-  only what it wrote, adding 30–40% to a physics or strike tick; combining takes 6–10 µs.
+- **Cost on the T3 tile** (step 6a, `reviews/sim_digest/delta_performance.md`): a tick rehashes only what it wrote,
+  adding 30–40% to a physics or strike tick.
 
 ## 10. The work counters
 
@@ -257,7 +256,7 @@ Simulation.frames -> FrameView                                   # the latest pu
 - power-field builds;
 - rebuilds, per cache.
 
-Tests hold them to exact expected values. They are identical on any replay, because the caches and member digests are built eagerly (§2). B5's
+Tests hold them to exact expected values, identical on any replay (§2). B5's
 budgets and step 4's deferred counters (`verify_harness.md` §7) read them.
 
 ## 11. Bars
@@ -278,8 +277,8 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 ## 12. Bit-identity: which digests 5a breaks, and how that is recorded
 
 - **How it's recorded:** a step's PR names each break in its commit; 6c commits the first replay golden
-  (`tests/fixtures/replay/v0/`, §14; O114). Goldens change only on a recorded
-  change (`boundaries.md` §6.3).
+  (`tests/fixtures/replay/v0/`, §14; O114); a later step re-records the newest directory. Goldens change only on a
+  recorded change (`boundaries.md` §6.3).
 
 ## 13. Writers under `Simulation`
 
@@ -295,15 +294,18 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 
 ## 14. Formats on this line
 
-- **The intent log** is a declared `Format` (`intent log` v1 since 5a's SEM half, O191; held by others: bug reports
-  carry logs; not content, O123): UTF-8, one c14n-1 document per newline-ended line of at most 1 MiB, the log at
-  most 64 MiB, both also enforced by the writer; the header, then per tick its records in key order and one line
-  `{kind: tick_digest, tick, status, digest, raised, lanes}`: `published` with §9's digest (64 lowercase hex),
-  `unpublished` when publication raised after the commit, or `rolled_back` when the tick raised before it (the last
-  line), naming the exception's class as a wire name; `lanes`, each lane's chain by name (`sem_stimuli.md` §5), null
-  unless published. A log may end mid-tick; replay doesn't step that tail. Its reader refuses unknown versions and
-  digest schemes; gate row, goldens per line kind. Record, header and key: `boundaries.md` §6.2, §6.3.
-- **Vocabulary:** a v0 log migrates to v1, its slots and tick lines with no lanes; v2 (5b's `join` and `leave`)
+- **The intent log** is a declared `Format` (v1, O191; held by others, not content, O123): UTF-8, one c14n-1 document
+  per newline-ended line of at most 1 MiB, the log at most 64 MiB, both also enforced by the writer; the header, then
+  per tick its records in key order and one line `{kind: tick_digest, tick, status, digest, raised, lanes,
+  lane_chains}`: `published` with §9's digest (64 lowercase hex), `unpublished` when publication raised after the
+  commit, or `rolled_back` when the tick raised before it (the last line), naming the exception's class as a wire name.
+  A lane's chain is SHA-256(last chain ‖ its `TickReport` digest), from 32 zero bytes per segment. A published line's
+  `lanes` hashes all chains in header order; `lane_chains` lists them by name on a segment's first published line and
+  100 or more ticks after the last that did, else null; both are null without lanes. A log may end mid-tick; replay
+  doesn't step that tail. Its reader refuses unknown versions and digest schemes. Record, header and key:
+  `boundaries.md` §6.2, §6.3.
+- **Versions:** a v0 log migrates to v1: each line's one form is checked at its own version, tick lines gain null
+  lanes, and a non-null `sem.lanes` is refused (`bad_shape`). v2 (5b's `join` and `leave`) migrates v1 alike and
   carries vocabulary v1 (`tile_and_client.md` §3.2) and record v1 (`boundaries.md` §6.2).
 - **6.0a's tables** declare their `Format`s beside their types, per #32's pattern, and join the registry (§6).
 

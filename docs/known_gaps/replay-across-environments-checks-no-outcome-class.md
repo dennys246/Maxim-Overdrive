@@ -12,8 +12,8 @@ closes_at: 'unscheduled: the outcome-class comparison needs outcome classes per 
 "downgrades the replay to an outcome-class check, and says so". Tier-1 replay says so (`Replay.environment` names
 the entries that differ, and `exact` is false), but it checks nothing in their place: `replay` compares per-tick
 digests, which differ by design across machines, and there is no outcome class to compare. So the committed replay
-golden (`tests/fixtures/replay/v0/alley.log`, recorded in ubuntu:26.04 on linux/amd64) is compared digest for digest
-only where every bit entry matches: on CI's pinned Linux runners whose CPU features equal the recording's. On every
+golden (the newest directory under `tests/fixtures/replay/`, `v1/alley.log` from 5a, recorded in ubuntu:26.04 on
+linux/amd64) is compared digest for digest only where every bit entry matches: on CI's pinned Linux runners whose CPU features equal the recording's. On every
 macOS job, every developer's Mac, and a Linux runner with other CPU features, the golden checks only that its world
 part matches and that replay doesn't raise (step 6c delta round, Determinism NS2). A law change that moves outcomes
 on arm64 alone would pass every such run. Measured so far: the golden's 14 digests are equal under numpy's X86_V2

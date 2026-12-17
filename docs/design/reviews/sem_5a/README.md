@@ -35,3 +35,23 @@ independently; their reports are kept here verbatim, one file per lens and round
   `npcs_and_sem.md` §5.4; `sim_core.md` §14's header bullet, `boundaries.md` §6.3) and rationale clauses.
 - **A lane chains only on published ticks;** an unpublished or rolled-back tick's line carries `lanes: null`, as its
   `digest` is null. The chain starts from 32 zero bytes at each segment's first tick.
+
+## The contract round's fold (author's notes; statuses are the delta round's to set)
+
+- **Owner's second batch** (2026-12-17, each the recommended option; recorded in O191 items 2, 4, 5 and 6): a
+  test-only row over probe points (the three BLOCKERs that no lane could exist without an NPC); a combined chain on
+  every published tick line plus per-lane chains at least every 100 ticks (Determinism's cost finding); other slots
+  judged through the lane keys holding them, physics constants joining the world part; and edits outside the
+  brief's list: the 5b, imagination-budget, chemistry v1 and 6.1b briefs, `contracts.md`'s `record.kinds` line and
+  the cross-environment replay known gap.
+- **Folded at the owner sections:** `sem_stimuli.md` §5 (row lanes, step 4's lane digests, the replay verdicts),
+  `boundaries.md` §6.3 (`binding_vocabulary`, `derivation_version`s in "Every version", the stale "SEM vocabulary"
+  out of the world part) and §4.4 (BD3), `sim_core.md` §14 (chains, `lanes`, `lane_chains`, the v0 migration) and
+  §12 (the newest golden directory), `bodies.md` §6.1 and §12.
+- **Moved to the checklist:** `sem_stimuli.md` §6.2's receipt gates (the agent line), the test row's plants (S2:
+  the one-quantum change goes to the toy row's reduction, so world digests stay equal and only the lane differs),
+  the chain format fixture (S1), the v0 golden's fate and its migration tests, the tick-line byte budget, the BD3
+  route through Maxim tool registration, and 5b's v1→v2 migration test.
+- **Word budgets** (`wc -w` against `origin/main` at the merge base): `sem_stimuli.md` 5887 → 5887, `boundaries.md`
+  10645 → 10644, `sim_core.md` 3756 → 3755 (§9's cost bullet keeps its 30–40% and cites the 6a review for the
+  hash times), `bodies.md` 5390 → 5384. O191 is 362 words, under the 400-word decision budget.
