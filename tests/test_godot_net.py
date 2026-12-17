@@ -38,6 +38,7 @@ CLOSE_WAIT_S = 5.0  # after Godot exits, how long the server may take to see the
 
 pytestmark = [
     pytest.mark.slow,
+    pytest.mark.xdist_group("test_godot_net"),  # its module fixture imports the client once, on one worker
     pytest.mark.skipif(
         not os.environ.get("MAXIM_OVERDRIVE_GODOT"), reason="slow: runs Godot; set MAXIM_OVERDRIVE_GODOT=1"
     ),

@@ -22,9 +22,9 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from specgen1b import loop
 from specgen1b.check import Checked, check_attempt
-from specgen1c import calls, feedback, listcall, listcheck, round, rounds, seeds, t2, texts
+from specgen1c import calls, feedback, grids, listcall, listcheck, round, rounds, seeds, t2, texts
 from specgen1c.parts import PartsList, check_list, insert
-from specgen1c.view import VIEW_1, render
+from specgen1c.view import VIEW_1, VIEW_1A, render
 from test_specgen1c_rounds import _c1
 
 Model, answer, run, SEED, META = t2t.Model, t2t.answer, t2t.run, t2t.SEED, t2t.META
@@ -302,7 +302,7 @@ def test_a_round_is_a_fresh_conversation_built_from_state() -> None:
     view = render(VIEW_1, c.converted, tol=INST.contact_tolerance_um, listed=listed_)
     assert user == "\n\n".join([
         "Design: a small stool",
-        h["parts"] + "\n" + texts.numbered(listed_, t2t.TEXTS),
+        h["parts"] + "\n" + texts.numbered(listed_, t2t.TEXTS.round_part_line),
         h["object"] + "\n" + shown,
         h["view"] + "\n" + view,
     ])  # fmt: skip
@@ -401,12 +401,13 @@ import json, sys
 sys.path[:0] = sys.argv[1:4]
 import test_specgen1c_round as r
 model = r.Model(r.LIST, r.GOOD, r.WORSE, r.REFUSED, r.SAME)
-r.run(model, rounds=True)
+r.t2.run_sample(r.t2t.setting(model, rounds=True, view=sys.argv[4]), row=r.META, seed=r.SEED)
 sys.stdout.write(json.dumps(model.bodies))
 """
 
 
-def test_a_round_s_bodies_are_one_text_under_two_hash_seeds(tmp_path: Path) -> None:
+@pytest.mark.parametrize("view", [VIEW_1, VIEW_1A])  # each view this code renders (rulings review T-N2)
+def test_a_round_s_bodies_are_one_text_under_two_hash_seeds(tmp_path: Path, view: str) -> None:
     """Brief §5: no set or dict order reaches a round's text (its object, list, view, history and grammar). Two
     processes, PYTHONHASHSEED 1 and 2, and this one agree on every body of a three-round loop."""
     here_dir = Path(__file__).resolve().parent
@@ -421,7 +422,7 @@ def test_a_round_s_bodies_are_one_text_under_two_hash_seeds(tmp_path: Path) -> N
             "PYTHONDONTWRITEBYTECODE": "1",
         }
         done = subprocess.run(
-            [sys.executable, "-c", _PROBE, str(spikes), str(spikes / "specgen"), str(here_dir)],
+            [sys.executable, "-c", _PROBE, str(spikes), str(spikes / "specgen"), str(here_dir), view],
             cwd=tmp_path,
             env=env,
             capture_output=True,
@@ -431,7 +432,7 @@ def test_a_round_s_bodies_are_one_text_under_two_hash_seeds(tmp_path: Path) -> N
         assert done.returncode == 0, done.stderr
         got.append(done.stdout)
     model = Model(LIST, GOOD, WORSE, REFUSED, SAME)
-    run(model, rounds=True)
+    t2.run_sample(t2t.setting(model, rounds=True, view=view), row=META, seed=SEED)
     assert got[0] == got[1] == json.dumps(model.bodies)
 
 
@@ -485,3 +486,32 @@ def test_the_loop_refuses_an_object_that_did_not_pass_m1() -> None:
     with pytest.raises(ValueError, match="passed M1"):
         round.run_rounds(t2.look(t2t.setting(model)), prompt="a", seed=SEED, start=failed, meta=META)
     assert model.bodies == []
+
+
+def test_a_round_shows_each_part_s_source_which_its_revised_list_writes_back() -> None:
+    """O183 (step 4 review, Arch SF5): the round's list line carries source; the geometry call's doesn't."""
+    model = Model(LIST, GOOD, DONE)
+    run(model, rounds=True)
+    user = model.bodies[2]["messages"][1]["content"]
+    assert "0: seat (seat), source named, 1 or more primitives, on legs" in user
+    assert "source" not in model.bodies[1]["messages"][-1]["content"]  # the geometry call's list
+
+
+def test_a_round_shows_the_view_its_setting_names() -> None:
+    """O181: the view is the setting's, which the pipeline names, never a constant of the round."""
+    shown = {}
+    for v in (VIEW_1, VIEW_1A):
+        model = Model(LIST, GOOD, DONE)
+        t2.run_sample(t2t.setting(model, rounds=True, view=v), row=META, seed=SEED)
+        shown[v] = model.bodies[2]["messages"][1]["content"]
+    assert grids.LEGEND in shown[VIEW_1]
+    assert grids.LEGEND not in shown[VIEW_1A]
+
+
+def test_round_one_s_goal_promises_no_history_it_lacks() -> None:
+    """O183 (step 4 review, Arch NIT 1): round 1 shows no history, and its goal says so."""
+    model = Model(LIST, GOOD, DONE)
+    run(model, rounds=True)
+    goal = " ".join(t2t.TEXTS.round_goal.split())
+    assert "and, after the first round, what happened to your earlier revisions" in goal
+    assert t2t.TEXTS.headings["history"] not in model.bodies[2]["messages"][1]["content"]

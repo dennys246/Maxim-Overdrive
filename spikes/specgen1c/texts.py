@@ -42,6 +42,7 @@ _TEMPLATES = {
     "list user_template": {"prompt"},
     "geometry user_template": {"prompt", "parts"},
     "part_line": {"index", "name", "function", "count", "on"},
+    "round part_line": {"index", "name", "source", "function", "count", "on"},  # a round shows source (O183)
 }
 _HEADINGS = {"parts", "object", "view", "history"}
 
@@ -56,6 +57,7 @@ class Texts:
     t2_slots: dict[str, str]
     geometry_user: str
     part_line: str
+    round_part_line: str  # the round's list line: with source, which a revised list writes back (O183)
     round_slots: dict[str, str]
     round_slots_t2: dict[str, str]
     round_goal: str
@@ -179,10 +181,10 @@ def _done(raw: object, what: str) -> dict[str, Any]:
     return expected
 
 
-def _round(raw: object, pack: Pack, what: str) -> tuple[dict[str, str], dict[str, str], str, dict[str, str]]:
+def _round(raw: object, pack: Pack, what: str) -> tuple[dict[str, str], dict[str, str], str, dict[str, str], str]:
     if not isinstance(raw, dict):
         raise FileRefused(f"{what}: round is a mapping")
-    exact_keys(raw, {"slots", "slots_t2", "goal", "headings"}, what)
+    exact_keys(raw, {"slots", "slots_t2", "part_line", "goal", "headings"}, what)
     headings = raw["headings"]
     if (
         not isinstance(headings, dict)
@@ -192,7 +194,8 @@ def _round(raw: object, pack: Pack, what: str) -> tuple[dict[str, str], dict[str
         raise FileRefused(f"{what}: headings are text for exactly {sorted(_HEADINGS)}")
     slots = _slots(raw["slots"], pack, f"{what}: slots")
     slots_t2 = _slots(raw["slots_t2"], pack, f"{what}: slots_t2")
-    return slots, slots_t2, _text(raw, "goal", what), dict(headings)
+    part_line = _template(_text(raw, "part_line", what), "round part_line", what)
+    return slots, slots_t2, _text(raw, "goal", what), dict(headings), part_line
 
 
 def read_texts(path: Path, pack: Pack) -> Texts:
@@ -209,7 +212,7 @@ def read_texts(path: Path, pack: Pack) -> Texts:
     t2_slots = _slots(geo["slots"], pack, f"{path.name}: geometry_t2 slots")
     geometry_user = _template(_text(geo, "user_template", path.name), "geometry user_template", path.name)
     part_line = _template(_text(geo, "part_line", path.name), "part_line", path.name)
-    round_slots, round_slots_t2, goal, headings = _round(raw["round"], pack, f"{path.name}: round")
+    round_slots, round_slots_t2, goal, headings, round_part_line = _round(raw["round"], pack, f"{path.name}: round")
     schemas = {R1P: r1p_schema(pack), ROUND_1: round_schema(pack), DONE_1: _done(raw["done_1"], path.name)}
     return Texts(
         number=pack.number,
@@ -220,6 +223,7 @@ def read_texts(path: Path, pack: Pack) -> Texts:
         t2_slots=t2_slots,
         geometry_user=geometry_user,
         part_line=part_line,
+        round_part_line=round_part_line,
         round_slots=round_slots,
         round_slots_t2={**t2_slots, **round_slots_t2},
         round_goal=goal,
@@ -251,12 +255,14 @@ def round_instructions(pack: Pack, texts: Texts, arm: Arm, *, t2: bool) -> str:
     return rules + "\n\n" + texts.round_goal
 
 
-def numbered(listed: PartsList, texts: Texts) -> str:
-    """The list as the geometry call and a round read it: one line per part, numbered from 0 (prompt review S-10)."""
+def numbered(listed: PartsList, part_line: str) -> str:
+    """The list one line per part, numbered from 0 (prompt review S-10), in ``part_line``: the geometry call's
+    (``Texts.part_line``) or a round's (``Texts.round_part_line``, which shows ``source``, O183)."""
     lines = []
-    for i, part in enumerate(listed.parts):
-        on = FLOOR if part.on == (FLOOR,) else ", ".join(part.on)
-        lines.append(texts.part_line.format(index=i, name=part.name, function=part.function, count=part.count, on=on))
+    for i, p in enumerate(listed.parts):
+        on = FLOOR if p.on == (FLOOR,) else ", ".join(p.on)
+        line = part_line.format(index=i, name=p.name, source=p.source, function=p.function, count=p.count, on=on)
+        lines.append(line)
     return "\n".join(lines)
 
 
@@ -287,10 +293,10 @@ def geometry_messages(pack: Pack, texts: Texts, arm: Arm, prompt: str, listed: P
     then the prompt with its list. Each example's list is the one ``texts.list_examples`` holds for it."""
     messages = [{"role": "system", "content": geometry_instructions(pack, texts, arm, t2=True)}]
     for ex, (_, ex_list) in zip(pack.examples, texts.list_examples, strict=True):
-        user = texts.geometry_user.format(prompt=ex["prompt"], parts=numbered(ex_list, texts))
+        user = texts.geometry_user.format(prompt=ex["prompt"], parts=numbered(ex_list, texts.part_line))
         messages.append({"role": "user", "content": user})
         messages.append({"role": "assistant", "content": generate.compact(_as_r1p(ex["r1_h3"]))})
     messages.append(
-        {"role": "user", "content": texts.geometry_user.format(prompt=prompt, parts=numbered(listed, texts))}
+        {"role": "user", "content": texts.geometry_user.format(prompt=prompt, parts=numbered(listed, texts.part_line))}
     )
     return messages

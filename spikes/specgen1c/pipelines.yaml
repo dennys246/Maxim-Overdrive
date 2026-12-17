@@ -1,0 +1,31 @@
+# Stage 1c's R&D pipelines (stage1c_brief.md §2, §9; plan step 5; specgen1c-pipelines v1), one entry per pipeline a
+# step runs. A run names one by its key; its header holds the pipeline's digest (records.pipeline), whose mechanisms
+# are derived from the code path the entry selects (O181), not copied from here. Entries are never edited once a run
+# names them: a changed pipeline is a new entry. Later steps add theirs (T1's thinking on and off, T2, T3).
+#
+# pack: 4 is stage 1b's pack_04.yaml, 5 is stage 1c's pack_05.yaml. model: an id in stage 1's arms.yaml. engine: an
+# entry of engine.yaml. t2: the parts list (needs pack 5, whose texts_05.yaml it reads). t3: the rounds, under T2 only
+# (O182: the caller for T3 without T2 is built only if T2 is dropped); view: the view T3 shows, null without T3.
+format: specgen1c-pipelines
+version: 1
+pipelines:
+  p4-b3:
+    what: "step P's baseline: B3 on stage 1b's pack 4, fed stage 1c's sentences (O165); the first R&D baseline (O156 (2))"
+    pack: 4
+    arm: B3
+    model: R
+    engine: engine-1
+    thinking: false
+    t2: false
+    t3: false
+    view: null
+  p5-b3:
+    what: "step P's other arm: B3 on pack 5, pack 4 with the prompt review's fixes (O165)"
+    pack: 5
+    arm: B3
+    model: R
+    engine: engine-1
+    thinking: false
+    t2: false
+    t3: false
+    view: null

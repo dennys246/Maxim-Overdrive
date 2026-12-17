@@ -38,7 +38,8 @@ BRANCH = "phase1/x-y"
 WT = "phase1+x-y"
 LEAK_CHECK = 'if [ -n "${GIT_DIR:-}${MAXIM_OVERDRIVE_UNLOCKED:-}" ]; then echo "leaked into the gate"; exit 5; fi\n'
 PASSING = (
-    "#!/bin/bash\n" + LEAK_CHECK + 'echo "godot=$GODOT"\necho "on stderr" >&2\n'
+    "#!/bin/bash\n" + LEAK_CHECK + 'echo "godot=$GODOT workers=${PYTEST_XDIST_AUTO_NUM_WORKERS:-auto}"\n'
+    'echo "on stderr" >&2\n'
     "printf '\\nprepush: PASS %s (base %s)%s\\n' \"$(git rev-parse --short=12 HEAD)\" stub ''\n"
 )
 FAILING = (
@@ -190,6 +191,66 @@ def test_a_failing_gate_exits_nonzero_and_masks_the_remote_home_user_temp_and_ho
     assert str(world["home"]) not in err
     assert getpass.getuser() not in err
     assert HOST not in err
+
+
+def test_the_whole_log_is_kept_masked_and_a_failure_names_it(
+    world: dict[str, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Dev velocity V2: the remote once kept only its last 40 lines, so a failure early in pytest's output was lost.
+    stub = '#!/bin/bash\necho "FAILED early in $HOME"\nfor i in $(seq 100); do echo "line $i"; done\nexit 3\n'
+    _commit(world["local"], "scripts/prepush.sh", stub, "a long failing gate")
+    assert rg.main(_args(world, BRANCH)) == 1
+    err = capsys.readouterr().err
+    log = world["work"] / f"{WT}.log"
+    assert "FAILED early" not in err  # beyond the tail shown
+    assert f"the full log: {WT}.log in --work" in err
+    text = log.read_text()
+    assert "FAILED early in <home>\n" in text
+    assert "line 1\n" in text
+    assert "line 100\n" in text
+    assert str(world["home"]) not in text
+
+
+def test_a_passing_gate_keeps_its_log_too(world: dict[str, Path]) -> None:
+    assert rg.main(_args(world, BRANCH)) == 0
+    text = (world["work"] / f"{WT}.log").read_text()
+    assert "prepush: PASS" in text
+    assert "workers=auto" in text  # one per core unless --workers says otherwise
+
+
+def test_workers_reach_the_gate_and_none_is_refused(world: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    # Sessions gating at once share the remote's cores; the gate's env -i would drop a variable set by hand.
+    assert rg.main([*_args(world, BRANCH), "--workers", "3"]) == 0
+    assert "workers=3" in (world["work"] / f"{WT}.log").read_text()
+    assert rg.main([*_args(world, BRANCH), "--workers", "0"]) == 1
+    assert "--workers 0: a gate needs at least one" in capsys.readouterr().err
+
+
+def test_a_refusal_before_the_gate_leaves_no_older_log(world: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    assert rg.main(_args(world, BRANCH)) == 0
+    assert (world["work"] / f"{WT}.log").exists()
+    git(_clone(world) / ".worktrees" / WT, "checkout", "-q", "-b", "someone-else")
+    assert rg.main(_args(world, BRANCH)) == 1
+    assert not (world["work"] / f"{WT}.log").exists()  # the PASS above must not read as this run's
+    git(_clone(world) / ".worktrees" / WT, "checkout", "-q", "--detach")
+    assert rg.main(_args(world, BRANCH)) == 0
+    assert rg.main([*_args(world, BRANCH), "--base", "origin/mian"]) == 1  # refused here, before any copy
+    assert not (world["work"] / f"{WT}.log").exists()
+    assert rg.main(_args(world, BRANCH)) == 0
+    monkeypatch.setenv("OVERDRIVE_REMOTE", "unknown-host")  # the fake ssh refuses it: prepare fails first
+    assert rg.main(_args(world, BRANCH)) == 1
+    assert not (world["work"] / f"{WT}.log").exists()
+
+
+def test_control_lines_inside_the_gates_output_are_not_taken(world: dict[str, Path]) -> None:
+    # A failing test's captured output reaches column 0 of the whole log: it may spell any control line.
+    spelled = "echo 'remote-gate: PRIVATE home tests'\necho 'remote-gate: HEAD " + "b" * 40 + "'\n"
+    pass_line = PASSING.splitlines()[-1]  # the real head's PASS line
+    _commit(world["local"], "scripts/prepush.sh", f"#!/bin/bash\n{spelled}{pass_line}\n", "spells control lines")
+    assert rg.main(_args(world, BRANCH)) == 0  # the later HEAD line is output, not a second gated commit
+    assert "remote-gate: PRIVATE home tests" in (world["work"] / f"{WT}.log").read_text()  # output, not a mask
+    _commit(world["local"], "scripts/prepush.sh", f"#!/bin/bash\n{pass_line}\necho 'FAILED x'\n", "pass not last")
+    assert rg.main(_args(world, BRANCH)) == 1  # a PASS line that isn't the gate's last line is no verdict
 
 
 @pytest.mark.parametrize("remote", [HOST, ALIAS])
@@ -376,6 +437,7 @@ def test_a_failed_install_shows_its_log_and_is_rebuilt_next_time(
     err = capsys.readouterr().err
     assert "pip broke" in err
     assert "(exit 4)" in err
+    assert "pip broke" in (world["work"] / f"{WT}.log").read_text()  # the remote's stderr is kept with its stdout
     assert rg.main(_args(world, BRANCH)) == 0  # no stamp was written, so the half-built venv was rebuilt
     assert len((world["home"] / "pip-installs").read_text().split()) == 2
 
@@ -459,6 +521,18 @@ def test_ssh_masks_cover_proxyjump_hosts_and_users(world: dict[str, Path]) -> No
     masks = rg.ssh_masks(ALIAS)
     text = "ssh: Could not resolve hostname jump-one.invalid as hopper, then jump-two.invalid"
     assert rg.masked(text, masks) == "ssh: Could not resolve hostname <jump> as <user>, then <jump>"
+
+
+def test_a_remote_account_that_prefixes_the_local_one_never_leaves_the_rest_of_the_local_name(
+    world: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # B46: a substring mask once printed `/Users/<user>` and then the rest of the local account name.
+    home = world["tmp"] / "remote-user-local"  # the remote account (`remote-user`, from ssh -G) is its prefix
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(rg.getpass, "getuser", lambda: "remote-user-local")
+    cfg, _ = rg.config(_args(world, BRANCH))
+    shown = rg.masked(f"scp: {home}/w/x.bundle: lost; ran as remote-user-local, then remote-user.", cfg.masks)
+    assert shown == "scp: <home>/w/x.bundle: lost; ran as <user>, then <user>."
 
 
 def test_the_address_masks_leave_test_ids_times_and_versions_alone() -> None:

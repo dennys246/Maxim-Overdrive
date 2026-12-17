@@ -44,7 +44,7 @@ generator's validator all read.
    item for stage 1c's next build step.
 5. **The header and the golden.** The header's `budget` member keeps its form, a digest of the budget's values. Under
    the recommended answer the values don't move, but the actions document's digest does, so the replay golden
-   (`tests/fixtures/replay/v0/`) is re-recorded on CI's Linux image (O152 (4), O153 (2)), and the commit names the
+   (`tests/fixtures/replay/`'s live golden: `v0/` until 5b moves the log, never an older one after) is re-recorded on CI's Linux image (O152 (4), O153 (2)), and the commit names the
    break (`sim_core.md` §12).
 
 **Not yours:** per-actor values; 5b's `actions.yaml` change for vocabulary v1 (if 5b merges first, you take the next
@@ -56,7 +56,7 @@ version; if you merge first, 5b's becomes the one after yours); the thought budg
 `data/world/actions.yaml` (or the file the owner names), `src/simcore/core/` (`limits.py`, `imagination.py`,
 `applier.py`, `inputs.py`, `world.py`, `simulation.py`), `src/simcore/adapters/loaders.py`,
 `src/maxim_overdrive/data.py`, `scripts/lint_gates.py` and `scripts/gate_rows.py` (a changed gate row), `tests/`,
-`tests/fixtures/formats/`, `tests/fixtures/replay/v0/` (the re-record), `spikes/specgen/` (the budget's callers:
+`tests/fixtures/formats/`, `tests/fixtures/replay/`'s live golden (the re-record; `v0/` until 5b moves the log), `spikes/specgen/` (the budget's callers:
 `burn.py`, `score.py`, and `protocol.py` under question 14),
 `boundaries.md` §12 item 4, §10's `Budget` line and §6.3's header list (in place), `docs/roadmap.md` (this step's rows),
 and `docs/design/reviews/imagine_budget/`.

@@ -3,7 +3,8 @@
 O165b approved a dry run of R's rounds on three dev prompts, run locally with no hosted spend and read by hand. If a
 round "corrects" an orientation, it reopens the prompt review's N-3; if it misreads a grid column, it reopens D11
 (`prompts_delta3_fold.md`). This file records the run and the reading. It is evidence only: no record was written,
-and nothing here is a step 5 result.
+and nothing here is a step 5 result. The round text R saw predates O183, which later showed each part's `source` and
+rewrote round 1's goal; O183 records the file's hash as read.
 
 ## The run
 

@@ -1,7 +1,7 @@
 # Spec generator spike, stage 1c: think, list, look (brief, 2026-12-11; reviewed: `reviews/specgen_stage1c/`)
 
-Stage 1b ended with no local caller candidate: R's best arm, B3, made a good object on 0.34 of test prompts, with
-precision 0.58 against `P_q` = 0.8, and a hosted model (C2) reached 0.89 (`stage1b_results.md`). The owner chose
+Stage 1b ended with no local caller candidate: R's best arm, B3, made a good object on 0.34 of test prompts; a hosted
+model (C2) reached 0.89 (`stage1b_results.md`). The owner chose
 small steps with one question each, ending in decomposition (O154), as R&D then one final test (O157), and ruled
 on the review (O156). This
 brief holds stage 1c's contract; the judge's has its own (`stage1c_j0.md`). There is no `src/` change.
@@ -11,7 +11,7 @@ brief holds stage 1c's contract; the judge's has its own (`stage1c_j0.md`). Ther
 - **No local arm is good enough.** The arms cleaned faults, not objects: C1 candidates rose from 0.27 to 0.60
   while C0 stayed at 0.41–0.46, and the rule adopted nothing on R (H3 on S).
 - **Most remaining misses are semantic.** Of 48 noted weak R items (`spikes/specgen1b_diag/`), 35 are
-  semantic (a missing part, another object, a wrong axis or shape), 14 placement, 4 world types.
+  semantic, 14 placement, 4 world types.
 - **The local models stop early.** No local attempt reached 4,096 tokens; B3's median reply is about 350 tokens
   (thinking off), C2's about 1,830 (thinking on).
 - **The world doesn't hold thin parts yet.** Cell-centre voxelization at 0.1 m leaves 36–78% of the primitives of a
@@ -123,12 +123,12 @@ the loop never lowers M1 or C1 candidates.
 
 ## 7. R&D, the final test and labels
 
-**R&D steps.** Each step runs both pipelines on the same dev prompts, about 20 per batch, drawn from the 150-prompt
-dev pool less the panel's prompts with seed `1000 + k`, k continuing from stage 1b's k04; at most 10 batches per
-step, and the owner may stop sooner. The owner labels the C1 candidates, blind to arm, and looks at the evolution
-panel. A mechanism is kept if its yes rate over the step's batches isn't lower and its objects look better to the
-owner (O157). The record calls it a judgement, with the
-counts: about 20 prompts can't resolve effects near 0.10.
+**R&D steps.** Each step runs both pipelines on the same batches of about 20 dev prompts, at most 10 (the owner may stop
+sooner): disjoint slices, five a pass, of a shuffle of possible-stratum prompts less the panel's, seeded
+`1000 + 10i + p` for step i (P is 1) and pass p, sampled at seed p (O187). The owner labels the C1 candidates, blind to
+arm, and looks at the evolution panel. A mechanism is kept if its yes rate over the step's batches isn't lower and its
+objects look better to the owner (O157). The record calls it a judgement, with the counts: about 20 prompts can't
+resolve effects near 0.10.
 R&D runs on local models only.
 
 **The final test** (O157) decides readiness once, on the pipeline R&D ends with, in two lanes: R (local), and the
@@ -155,9 +155,9 @@ R&D step's kept pipeline.
 prompt only: one seed doesn't fix the sampling once thinking, a list or a round changes what precedes the answer.
 
 **The evolution panel** (owner, 2026-12-11) shows how the pipeline changes and decides nothing. 10 dev prompts,
-chosen once before P and never in an R&D batch, at least one per dev stratum except `impossible`, three of them chosen by the owner for a
-part that stage 1b's objects lacked, the rest drawn by a seed in the instrument. Each prompt runs at seeds 0, 1 and 2: 30 samples per pipeline. B3 runs it, then
-each step's arms and each kept pipeline, on the same 30 prompt and seed pairs. One page shows them prompt by prompt, side by
+chosen once before P, at least one per stratum except `impossible`, four of them chosen by the owner for a
+fault stage 1b's objects showed (O186), the rest drawn by a seed in the instrument. Each prompt runs at seeds 0, 1 and 2: 30 samples per pipeline. B3 runs it, then
+each step's arms and each kept pipeline, on the same 30 pairs. One page shows them prompt by prompt, side by
 side in stage order. A step's arms enter the panel only after that step's labels close. Nothing on it is counted, and no hosted model runs it.
 
 ## 8. The judge
@@ -166,14 +166,15 @@ A model labels in place of the owner only as `stage1c_j0.md` allows (O154).
 
 ## 9. Files and determinism
 
-Stage 1c's run records are `specgen1c-run` v1. A sample's key is (step or `final`, pipeline, prompt-set hash, prompt, seed),
-where pipeline is the digest of the pack, stage 1c's three text files (read or not), model, arm, decoding and
-engine configuration. Every call is recorded
+Run records are `specgen1c-run` v1. A sample's key is (step, `final` or `panel`, pipeline, prompt-set hash, prompt,
+seed), where pipeline is the digest of the pack, stage 1c's three text files (read or not), model, arm, decoding,
+engine configuration and mechanisms (O181): flags `t2` and `t3`, and the view T3 shows, null without it. A sample
+makes a list call exactly under T2 and a round only under T3. Every call is recorded
 with its role (list, geometry, round k), attempt, seed and reply, and the scored object is named. Labels are
 `specgen1c-labels` v1 (rater: owner or judge; value: `yes` or `not_yes`; main reason) and the panel is
 `specgen1c-panel` v1. `parts-1`, `r1p`, `round-1`, `done-1` and `view-1` are versioned in the frozen instrument, with each
 round's message digest in its record. Each step and the final test have a frozen instrument and provenance headers. A scorer
-runs twice under different `PYTHONHASHSEED`s and prints one digest, on the tree its runs recorded. Stage 1b's two open items move to stage 1c's build (O157).
+runs twice under different `PYTHONHASHSEED`s and prints one digest, on the tree its runs recorded.
 
 A mechanism that ships sits on the generator's side of `imagination.parse` and `judge`, adds no check inside the
 gate, and reads the world's contact rule (`subcell_solids.md` §5.1, §8.4). A kept T2 is evidence for O57's Phase 6

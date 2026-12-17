@@ -41,6 +41,7 @@ from specgen1c.parts import PartsList
 from specgen1c.round import VERDICT_KEYS, Look, check_arm, current, run_rounds
 from specgen1c.seeds import GEOMETRY, RETRIES, call_seed
 from specgen1c.texts import Texts, geometry_messages, r1p_schema
+from specgen1c.view import VERSIONS as VIEWS
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,12 @@ class Setting:
     inst: Instrument
     arms_yaml: Mapping[str, Any]
     rounds: bool  # T3: the look-and-revise loop runs after the geometry call (brief §5)
+    view: str  # the view T3's rounds show (view.VERSIONS); named by the pipeline only under T3 (O181)
+
+    def __post_init__(self) -> None:
+        """An unknown view is refused here, before any call spends a seed (rulings review T-SF, A-N2, E-N4)."""
+        if self.view not in VIEWS:
+            raise ValueError(f"no view {self.view!r}; T3 shows one of {list(VIEWS)}")
 
 
 @dataclass(frozen=True)
@@ -120,8 +127,16 @@ def look(t: Setting) -> Look:
     """The rounds' setting from the sample's."""
     return Look(
         post=t.post, clock=t.clock, engine=t.engine, decoding=t.decoding, pack=t.pack, texts=t.texts, arm=t.arm,
-        inst=t.inst, arms_yaml=t.arms_yaml,
+        inst=t.inst, arms_yaml=t.arms_yaml, view=t.view,
     )  # fmt: skip
+
+
+def mechanisms(t: Setting) -> dict[str, Any]:
+    """The pipeline's ``mechanisms`` for samples this setting makes (O181; ``records.pipeline``): T2 always (its list
+    call runs first), T3 as ``rounds`` says, and the view only under T3, the one setting that shows it. Derived here
+    from the setting the calls run with, so a runner never writes them by hand; the reader can still check only T2
+    exactly and T3 one way (``records.check_mechanisms_ran``), and the rest is the scorer's (rulings review A-S1)."""
+    return {"t2": True, "t3": t.rounds, "view": t.view if t.rounds else None}
 
 
 def run_sample(t: Setting, *, row: Mapping[str, Any], seed: int) -> Sample:

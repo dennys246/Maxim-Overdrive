@@ -12,8 +12,9 @@ resolves to the clone every session shares). For each branch it:
 The remote script fetches the bundle (a rewritten branch is taken as rewritten), checks out a detached worktree per
 branch, rebuilds its ``.venv`` whenever the lockfile for ``--python``'s version or ``pyproject.toml`` changed, and
 runs the gate with an explicit environment. This script prints the remote's ``prepush: PASS <sha>`` line, after
-checking that the remote gated the local head, or the failure lines, stderr included. It exits 1 on any refusal or
-failure.
+checking that the remote gated the local head, or the failure lines, stderr included. The gate's whole output, masked,
+is kept in ``--work`` as ``<branch>.log`` (``/`` as ``+``), so a failure deep in pytest's output isn't lost; a failure
+names the log. It exits 1 on any refusal or failure.
 
 Nothing private is written here or printed: the host comes from ``--remote`` or ``OVERDRIVE_REMOTE`` (an ssh host or
 config alias), and the repository is public. Every remote output, ssh's and scp's own messages included, passes a mask
@@ -33,6 +34,7 @@ Run: ``python scripts/remote_gate.py --clone <session>-repo --python <abs python
 from __future__ import annotations
 
 import argparse
+import getpass
 import ipaddress
 import os
 import re
@@ -84,7 +86,7 @@ mkdir -p "${clone}/.git/remote-gate"
 """
 )
 GATE_SCRIPT = _script(
-    r"""cd "${HOME}/$1"; branch=$2; name=$3; python=$5
+    r"""cd "${HOME}/$1"; branch=$2; name=$3; python=$5; workers=$6
 case "$4" in /*) godot=$4 ;; *) godot="${HOME}/$4" ;; esac
 gatelock="${PWD}/.git/remote-gate/${name}.lock"  # mkdir is atomic: of two gates, one makes it
 owner() { cat "${gatelock}/pid" 2>/dev/null || true; }
@@ -128,9 +130,9 @@ if [ "$(cat .venv/remote-gate.stamp 2>/dev/null || true)" != "${stamp}" ]; then
   printf '%s\n' "${stamp}" > .venv/remote-gate.stamp
 fi
 set +e
-env -i PATH="${PATH}" HOME="${HOME}" LANG="${LANG:-C}" GODOT="${godot}" bash scripts/prepush.sh 2>&1 | tail -n 40
-status=${PIPESTATUS[0]}
-exit "${status}"
+env -i PATH="${PATH}" HOME="${HOME}" LANG="${LANG:-C}" GODOT="${godot}" \
+  ${workers:+PYTEST_XDIST_AUTO_NUM_WORKERS="${workers}"} bash scripts/prepush.sh 2>&1
+exit "$?"
 """
 )
 
@@ -150,6 +152,7 @@ class Config:
     repo: Path
     work: Path
     masks: tuple[tuple[str, str], ...]  # (value, label) known before any remote call: the alias and what ssh resolves
+    workers: int | None  # the gate's pytest workers (None: one per core): sessions gating at once share the cores
 
 
 def _address(m: re.Match[str]) -> str:
@@ -178,10 +181,19 @@ def _is_ipv6(text: str) -> bool:
 
 def masked(text: str, masks: tuple[tuple[str, str], ...]) -> str:
     """``text`` with each private value replaced by its label (longest first, so none is half replaced), then every
-    IP address literal: ssh names its peer by address, which ``ssh -G`` never reports."""
+    IP address literal: ssh names its peer by address, which ``ssh -G`` never reports. The local home and account are
+    masks too (``local_masks``), so a remote account that is a prefix of the local one is never replaced inside a local
+    path first, leaving the rest of the local name standing (B46). A value inside a longer word is still replaced:
+    that only garbles the text, where a boundary would let a private host show inside a longer name."""
     for value, label in sorted(masks, key=lambda p: -len(p[0])):
         text = text.replace(value, label)
     return IPV4.sub("<address>", IPV6.sub(_address, text))
+
+
+def local_masks() -> tuple[tuple[str, str], ...]:
+    """This machine's home and account: a local path in scp's or ssh's own messages names them (B46)."""
+    home = str(Path.home())  # shared-path-ok: read as text to mask, never a place to write
+    return tuple((v, k) for v, k in ((home, "<home>"), (getpass.getuser(), "<user>")) if v)
 
 
 @dataclass(frozen=True)
@@ -198,6 +210,12 @@ class Remote:
 
     def tail(self) -> str:
         return self.shown("\n".join([*self.lines[-20:], *self.errors[-20:]]))
+
+    def keep(self, path: Path) -> str:
+        """Write the whole masked output to ``path`` (the gate's log, kept here) and return a line that names it."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(self.shown("\n".join([*self.lines, *self.errors])) + "\n")
+        return f"the full log: {path.name} in --work (by default .remote_gate/)"  # no absolute path: it names a home
 
 
 def _env() -> dict[str, str]:
@@ -262,11 +280,13 @@ def ssh(cfg: Config, script: str, *args: str) -> Remote:
     labels = {"home": "<home>", "user": "<user>", "tmp": "<tmp>"}
     private = dict(cfg.masks)
     lines: list[str] = []
+    prelude = True  # the PRIVATE lines come before the HEAD line; after it, a test's captured output could spell one
     for line in r.stdout.splitlines():
-        if m := PRIVATE_LINE.match(line):
+        if prelude and (m := PRIVATE_LINE.match(line)):
             private[m.group(2).rstrip("/")] = labels[m.group(1)]
-        else:
-            lines.append(line)
+            continue
+        prelude = prelude and not HEAD_LINE.match(line)
+        lines.append(line)
     remote = Remote(
         tuple(lines), tuple(r.stderr.splitlines()), r.returncode, tuple((v, k) for v, k in private.items() if v)
     )
@@ -312,24 +332,37 @@ def ssh_masks(remote: str) -> tuple[tuple[str, str], ...]:
 
 
 def verdict(remote: Remote, head: str) -> str:
-    """The remote's PASS line, if it gated exactly ``head`` and passed; else GateRefused with the failure lines."""
-    gated = [m.group(1) for line in remote.lines if (m := HEAD_LINE.match(line))]
-    if gated != [head]:
+    """The remote's PASS line, if it gated exactly ``head`` and passed; else GateRefused with the failure lines.
+
+    Only the first HEAD line (the remote script's, before the gate starts) and the last line (prepush's verdict) count:
+    the gate's output in between is the whole log, where a failing test's captured output can spell either."""
+    gated = next((m.group(1) for line in remote.lines if (m := HEAD_LINE.match(line))), None)
+    if gated != head:
         raise GateRefused(f"the remote gated {gated or 'nothing'}, not {head[:12]}:\n{remote.tail()}")
-    passed = [line for line in remote.lines if (m := PASS.match(line)) and head.startswith(m.group(1))]
-    if remote.code != 0 or not passed:
+    last = next((line for line in reversed(remote.lines) if line.strip()), "")
+    if remote.code != 0 or not ((m := PASS.match(last)) and head.startswith(m.group(1))):
         raise GateRefused(f"the gate failed for {head[:12]} (exit {remote.code}):\n{remote.tail()}")
-    return passed[-1]
+    return last
 
 
 def gate_branch(cfg: Config, branch: str) -> str:
-    head = local_head(cfg.repo, branch)
     name = flat_name(branch)
+    head = local_head(cfg.repo, branch)
     bundle = cfg.work / f"{name}.bundle"
     make_bundle(cfg.repo, branch, cfg.base, bundle)
     check_bundle(cfg.repo, bundle, branch, head)
     copy(cfg, bundle, f"{cfg.clone}/.git/remote-gate/{name}.bundle")
-    return verdict(ssh(cfg, GATE_SCRIPT, cfg.clone, branch, name, cfg.godot, cfg.python), head)
+    workers = "" if cfg.workers is None else str(cfg.workers)  # the remote script reads "" as one per core
+    remote = ssh(cfg, GATE_SCRIPT, cfg.clone, branch, name, cfg.godot, cfg.python, workers)
+    log = remote.keep(log_path(cfg, branch))
+    try:
+        return verdict(remote, head)
+    except GateRefused as exc:
+        raise GateRefused(f"{exc}\n{log}") from exc
+
+
+def log_path(cfg: Config, branch: str) -> Path:
+    return cfg.work / f"{flat_name(branch)}.log"
 
 
 def _origin_url(repo: Path) -> str:
@@ -344,23 +377,29 @@ def config(argv: list[str]) -> tuple[Config, list[str]]:
     p.add_argument("--gate-root", default="overdrive-gate", help="where clones live, relative to the remote's home")
     p.add_argument("--godot", default="", help="the remote Godot binary (default: under the gate root)")
     p.add_argument("--python", default="python3.12", help="the remote Python for each .venv: give an absolute path")
+    p.add_argument("--workers", type=int, help="the gate's pytest workers (default one per core): fewer when sharing")
     p.add_argument("--base", default="origin/main")
     p.add_argument("--repo", type=Path, default=ROOT)
-    p.add_argument("--work", type=Path, default=ROOT / ".remote_gate", help="where bundles are made here")
+    p.add_argument("--work", type=Path, default=ROOT / ".remote_gate", help="bundles and gate logs, here")
     a = p.parse_args(argv)
     if not REMOTE.match(a.remote):
         raise GateRefused("no usable remote: pass --remote or set OVERDRIVE_REMOTE to an ssh host or alias")
     clone = clone_path(a.gate_root, a.clone)
+    if a.workers is not None and a.workers < 1:
+        raise GateRefused(f"--workers {a.workers}: a gate needs at least one")
     for branch in a.branches:
         check_branch(branch)
     godot = a.godot or f"{a.gate_root}/godot/Godot.app/Contents/MacOS/Godot"
-    masks = ssh_masks(a.remote)
-    return Config(a.remote, clone, godot, a.python, a.base, _origin_url(a.repo), a.repo, a.work, masks), a.branches
+    masks = (*ssh_masks(a.remote), *local_masks())
+    cfg = Config(a.remote, clone, godot, a.python, a.base, _origin_url(a.repo), a.repo, a.work, masks, a.workers)
+    return cfg, a.branches
 
 
 def main(argv: list[str] | None = None) -> int:
     try:
         cfg, branches = config(sys.argv[1:] if argv is None else argv)
+        for branch in branches:  # a refusal anywhere before the gate leaves no older run's log to read as this one's
+            log_path(cfg, branch).unlink(missing_ok=True)
         prepare(cfg)
     except GateRefused as exc:
         print(f"remote_gate: {exc}", file=sys.stderr)
