@@ -18,11 +18,12 @@ from simcore.core.digest import digest
 ENGINE = digest({"name": "engine-2", "context": 16384})  # an engine configuration's c14n digest
 TEXTS = {"texts_05.yaml": "c" * 64, "feedback.yaml": "d" * 64, "sentences_1b.yaml": "e" * 64}
 MECH = {"t2": True, "t3": True, "view": "view-1"}  # O181: T2 and T3, rounds showing view-1
+DECODING = {"temperature": 0.7, "top_k": 0, "top_p": 1.0, "min_p": 0.0, "repeat_penalty": 1.0, "thinking": False}
 
 
 def _pipe(mechanisms: dict[str, Any]) -> dict[str, Any]:
     return pipeline(
-        pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding={"temperature": 0.7}, engine=ENGINE,
+        pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding=DECODING, engine=ENGINE,
         mechanisms=mechanisms,
     )  # fmt: skip
 
@@ -130,7 +131,7 @@ def _calls(*calls: dict[str, Any], scored: int | None = 1) -> Any:
         (_edit_head(["step"], "T5"), "step 'T5'"),
         (_edit_head(["pipeline", "extra"], 1), "pipeline: missing keys"),
         (_edit_head(["pipeline", "model"], 3), "are text"),
-        (_edit_head(["pipeline", "decoding"], []), "are text"),
+        (_edit_head(["pipeline", "decoding"], []), "decoding holds"),
         (_edit_head(["pipeline", "model"], "S"), "isn't the digest of its parts"),
         (_edit_head(["prompt_set"], "abc"), "prompt_set is the prompt file's SHA-256"),
         (_edit_head(["prompt_set"], digest({"ids": ["p1"]})), "prompt_set is the prompt file's SHA-256"),
@@ -231,13 +232,13 @@ def test_a_digest_of_another_scheme_is_refused(tmp_path: Path) -> None:
         texts=TEXTS,
         model="R",
         arm="B3",
-        decoding={},
+        decoding=DECODING,
         engine="sha512/c14n-1:" + "0" * 64,
         mechanisms=MECH,
     )
     with pytest.raises(FileRefused, match="engine is a sha512/c14n-1 digest"):
         read_run(_write(tmp_path, head, []))
-    assert records.STEPS == ("P", "T1", "T2", "T3", "T4", "final")
+    assert records.STEPS == ("P", "T1", "T2", "T3", "T4", "final", "panel")
 
 
 def test_a_header_holds_copies_so_editing_it_leaves_the_pipeline_unchanged() -> None:
@@ -322,3 +323,33 @@ def test_a_writer_refuses_a_block_the_reader_would(mechanisms: dict[str, Any], r
     """Rulings review T-SF: ``pipeline`` holds its mechanisms to the reader's check before it digests them."""
     with pytest.raises(FileRefused, match=r"pipeline\(\).*" + reason):
         _pipe(mechanisms)
+
+
+NO_THINKING = {k: v for k, v in DECODING.items() if k != "thinking"}
+
+
+@pytest.mark.parametrize(
+    "decoding",
+    [NO_THINKING, {**DECODING, "thinking": 0}, {**DECODING, "seed": 1}, [], "off"],
+    ids=["no_thinking", "thinking_not_a_flag", "an_extra_key", "a_list", "text"],
+)
+def test_a_decoding_that_doesnt_name_thinking_as_a_flag_is_refused_by_writer_and_reader(
+    tmp_path: Path, decoding: Any
+) -> None:
+    """Review W-4: thinking on and off are two pipelines, and a decoding without it is never read as off."""
+    with pytest.raises(FileRefused, match="decoding holds"):
+        pipeline(pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding=decoding, engine=ENGINE, mechanisms=MECH)
+    head = _head()
+    parts = {k: head["pipeline"][k] for k in sorted(records.PIPELINE_KEYS - {"digest"})}
+    parts["decoding"] = decoding
+    head["pipeline"] = {"digest": digest(parts), **parts}  # a block whose digest is right, so only the decoding fails
+    with pytest.raises(FileRefused, match="decoding holds"):
+        read_run(_write(tmp_path, head, []))
+
+
+def test_thinking_on_and_off_are_two_pipeline_digests() -> None:
+    on = pipeline(
+        pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding={**DECODING, "thinking": True}, engine=ENGINE,
+        mechanisms=MECH,
+    )  # fmt: skip
+    assert on["digest"] != PIPE["digest"]

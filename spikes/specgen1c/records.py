@@ -2,15 +2,15 @@
 then one sample per line with its key, as stage 1b's ``records.py`` does it. The file is the truth and is never
 regenerated.
 
-- **A sample's key** is (step or ``final``, pipeline, prompt-set hash, prompt, seed). ``pipeline`` is the digest of
-  the pack, texts, model, arm, decoding, engine configuration and mechanisms, which the header holds and the reader
-  re-derives. The mechanisms (O181) are T2, T3 and the view T3 shows: two pipelines that differ only in a mechanism
-  are two pipelines. The reader holds every sample's calls to them: a list call exactly under T2, a round only
-  under T3. That T3's rounds ran where they should and showed the named view is the scorer's check (plan step 5). Each
-  identity is a content hash, so an edited file is another pipeline or set, never the same key: the prompt set and the
-  pack are the SHA-256 of their file's bytes in hex, the scheme stage 1b's frozen instrument records the prompts in
-  (``freeze.py``) and names a pack by (``Pack.sha256``); the engine configuration, an entry of a file, is the
-  ``sha256/c14n-1:`` digest of its mapping.
+- **A sample's key** is (step, ``final`` or ``panel``, pipeline, prompt-set hash, prompt, seed). ``pipeline`` is the
+  digest of the pack, texts, model, arm, decoding, engine configuration and mechanisms, which the header holds and the
+  reader re-derives. The mechanisms (O181) are T2, T3 and the view T3 shows: two pipelines that differ only in a
+  mechanism are two pipelines. The reader holds every sample's calls to them: a list call exactly under T2, a round
+  only under T3. That T3's rounds ran where they should and showed the named view is the scorer's check (plan step 5).
+  Each identity is a content hash, so an edited file is another pipeline or set, never the same key: the prompt set
+  and the pack are the SHA-256 of their file's bytes in hex, the scheme stage 1b's frozen instrument records the
+  prompts in (``freeze.py``) and names a pack by (``Pack.sha256``); the engine configuration, an entry of a file, is
+  the ``sha256/c14n-1:`` digest of its mapping.
 - **Every call** is recorded with its role (list, geometry, round k), attempt, seed, the digest of the messages it
   sent, its reply and its thinking text apart, its finish, any context overflow, its tokens and its wall time; its
   seed must be the schedule's (``seeds.call_seed``). Calls may carry more (the loop's verdicts), which the scorer
@@ -40,13 +40,15 @@ from specgen1b.strict import FileRefused, exact_keys, read_jsonl
 from simcore.core.digest import check_digest, digest
 from simcore.core.refusals import Refused
 from specgen1c.feedback import FEEDBACK, SENTENCES_1B
+from specgen1c.request import DECODING_KEYS
+from specgen1c.request import check_decoding as check_decoding_request
 from specgen1c.seeds import BASE_SEEDS, GEOMETRY, LIST, ROLES, ROUND, SCHEDULE, SeedRefused, call_seed
 from specgen1c.texts import TEXTS_5
 from specgen1c.view import VERSIONS as VIEWS
 
 FORMAT, VERSION = "specgen1c-run", 1
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")  # a file's SHA-256, as stage 1b's freeze manifest and Pack.sha256 write it
-STEPS = ("P", "T1", "T2", "T3", "T4", "final")  # P: the pack step (O165)
+STEPS = ("P", "T1", "T2", "T3", "T4", "final", "panel")  # P: the pack step (O165); panel: the evolution panel's runs
 HEADER_KEYS = {"kind", "format", "version", "step", "pipeline", "prompt_set", "provenance"}
 PIPELINE_KEYS = {"digest", "pack", "texts", "model", "arm", "decoding", "engine", "mechanisms"}
 MECHANISM_KEYS = {"t2", "t3", "view"}  # O181
@@ -95,8 +97,10 @@ def pipeline(
     another pipeline (brief §9; delta 1, N5): one fixed set no runner can trim, at the cost of splitting a pipeline
     on an edit to a file it never read (delta 3, F2). ``mechanisms`` is the sample setting's own
     (``t2.mechanisms``), so it names what the calls ran (O181)."""
-    parts = {"pack": pack, "texts": dict(texts), "model": model, "arm": arm, "decoding": dict(decoding)}
-    check_mechanisms(dict(mechanisms), "pipeline()")  # a writer refuses the block the reader would (review T-SF)
+    copied = dict(decoding) if isinstance(decoding, Mapping) else decoding
+    check_decoding(copied, "pipeline()")  # a writer refuses the block the reader would (review T-SF)
+    parts = {"pack": pack, "texts": dict(texts), "model": model, "arm": arm, "decoding": copied}
+    check_mechanisms(dict(mechanisms), "pipeline()")
     parts["engine"], parts["mechanisms"] = engine, dict(mechanisms)
     return {"digest": digest(parts), **parts}
 
@@ -109,6 +113,11 @@ def header_record(
     return {**head, "prompt_set": prompt_set, "provenance": copy.deepcopy(provenance)}
 
 
+def prompt_record(prompt: Mapping[str, Any]) -> dict[str, Any]:
+    """What a sample keeps of its prompt's stage 1 row: the one builder, which a resume also holds samples to."""
+    return {"stratum": prompt["stratum"], "family": prompt.get("family"), "seen": prompt.get("seen")}
+
+
 def sample_record(
     key: SampleKey, prompt: Mapping[str, Any], calls: Sequence[Mapping[str, Any]], scored: int | None
 ) -> dict[str, Any]:
@@ -116,7 +125,7 @@ def sample_record(
         "kind": "sample",
         "version": VERSION,
         "key": key.record(),
-        "prompt": {"stratum": prompt["stratum"], "family": prompt.get("family"), "seen": prompt.get("seen")},
+        "prompt": prompt_record(prompt),
         "calls": [dict(c) for c in calls],
         "scored": scored,
     }
@@ -140,6 +149,17 @@ def _sha256_hex(v: object) -> bool:
     return isinstance(v, str) and SHA256_HEX.fullmatch(v) is not None
 
 
+def check_decoding(d: object, name: str) -> None:
+    """A decoding names every sampler and whether the model thinks (review W-4): thinking on and off are two
+    pipelines, never one digest, and a decoding that leaves thinking out is refused, not read as off."""
+    try:
+        if not isinstance(d, dict):
+            raise ValueError("not a mapping")  # one refusal for both shapes, raised just below
+        check_decoding_request(d)
+    except ValueError as exc:
+        raise FileRefused(f"{name}: the pipeline's decoding holds {list(DECODING_KEYS)}, thinking a flag") from exc
+
+
 def check_mechanisms(m: object, name: str) -> None:
     """T2 and T3 are flags; the view is one this code renders under T3 and null without it (O181)."""
     if not isinstance(m, dict):
@@ -155,8 +175,9 @@ def check_mechanisms(m: object, name: str) -> None:
 def _check_pipeline(pipe: Mapping[str, Any], name: str) -> None:
     exact_keys(pipe, PIPELINE_KEYS, f"{name}: pipeline")
     parts = {k: pipe[k] for k in sorted(PIPELINE_KEYS - {"digest"})}
-    if not all(isinstance(parts[k], str) for k in ("model", "arm")) or not isinstance(parts["decoding"], dict):
-        raise FileRefused(f"{name}: the pipeline's model and arm are text, its decoding a mapping")
+    if not all(isinstance(parts[k], str) for k in ("model", "arm")):
+        raise FileRefused(f"{name}: the pipeline's model and arm are text")
+    check_decoding(parts["decoding"], name)
     if not _sha256_hex(parts["pack"]):
         raise FileRefused(f"{name}: the pipeline's pack is its file's SHA-256 in hex (Pack.sha256)")
     texts, names = parts["texts"], {path.name for path in TEXT_FILES}
