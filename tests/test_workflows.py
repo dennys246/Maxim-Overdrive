@@ -26,6 +26,7 @@ _spec.loader.exec_module(ruleset)
 
 WORKFLOWS = ROOT / ".github" / "workflows"
 O102 = next((ROOT / "docs" / "design" / "decisions" / "boundaries").glob("O102-*.md"))
+O188 = next((ROOT / "docs" / "design" / "decisions" / "boundaries").glob("O188-*.md"))
 B49 = next((ROOT / "docs" / "standards_backlog").glob("B49-*.md"))
 
 
@@ -45,6 +46,7 @@ def test_every_difference_is_named_in_both_directions():
     rules = [status_rule("golden", "prepush (ubuntu-26.04, 3.12)", "prepush (macos-latest, 3.12)", "windows-shaders")]
     assert ruleset.findings(rules) == [
         "required on main but not in O102: prepush (macos-latest, 3.12)",
+        "required on main but not in O102: prepush (ubuntu-26.04, 3.12)",
         "in O102 but not required on main: prepush (ubuntu-26.04, 3.14)",
     ]
 
@@ -52,7 +54,7 @@ def test_every_difference_is_named_in_both_directions():
 def test_checks_from_every_ruleset_on_main_count_together():
     two = [
         status_rule("golden", "windows-shaders"),
-        status_rule("prepush (ubuntu-26.04, 3.12)", "prepush (ubuntu-26.04, 3.14)"),
+        status_rule("prepush (ubuntu-26.04, 3.14)"),
     ]
     assert ruleset.findings(two) == []
 
@@ -89,10 +91,14 @@ def _pull_request_checks() -> set[str]:
     return names
 
 
-def test_the_list_is_every_pull_request_check_but_the_macos_ones_o102_drops_and_b49_cites_it():
-    produced, dropped = _pull_request_checks(), {c for c in _pull_request_checks() if "macos" in c}
-    assert dropped == {"prepush (macos-latest, 3.12)", "prepush (macos-latest, 3.14)"}
-    assert all(f"`{c}`" in O102.read_text() for c in dropped)  # O102 names what it drops
+def test_the_list_is_every_pull_request_check_but_those_o102_and_o188_drop_and_b49_cites_it():
+    produced = _pull_request_checks()
+    macos, coverage_skipped = {c for c in produced if "macos" in c}, {c for c in produced if c.endswith(", 3.12)")}
+    assert macos == {"prepush (macos-latest, 3.12)", "prepush (macos-latest, 3.14)"}
+    assert all(f"`{c}`" in O102.read_text() for c in macos)  # O102 names what it drops
+    assert coverage_skipped - macos == {"prepush (ubuntu-26.04, 3.12)"}
+    assert all(f"`{c}`" in O188.read_text() for c in coverage_skipped - macos)  # and O188 what it drops
+    dropped = macos | coverage_skipped
     assert set(ruleset.REQUIRED) == produced - dropped
     assert "scripts/check_ruleset.py::REQUIRED" in B49.read_text()  # B49 cites the list's one statement
 
@@ -113,3 +119,27 @@ def test_the_nightly_reads_main_s_rules_and_opens_one_issue_when_they_drift():
     assert ruleset.DRIFT == 3
     assert report["if"] == f"failure() && steps.compare.outputs.status == '{ruleset.DRIFT}'"  # a drift, not a crash
     assert "map(select(.title == env.TITLE))" in report["run"]  # the exact title, so it never duplicates the issue
+
+
+SKIP_ON_312 = "${{ matrix.python-version == '3.12' && 'off' || 'on' }}"
+
+
+def test_ci_skips_coverage_only_on_3_12_and_a_3_14_leg_of_each_job_measures_it():
+    # O188: the switch is set at the Gate step and nowhere else (a job or workflow env would reach every leg), only in
+    # the pull-request and nightly gates, and each of those jobs has a 3.14 leg, which measures.
+    gates = 0
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        text, workflow = path.read_text(), yaml.safe_load(path.read_text())
+        for job in workflow["jobs"].values():
+            for step in job.get("steps", []):
+                if "scripts/prepush.sh" not in step.get("run", ""):
+                    continue
+                env = step.get("env", {})
+                if path.name in {"test.yml", "nightly.yml"}:
+                    gates += 1
+                    assert env["PREPUSH_COVERAGE"] == SKIP_ON_312, path.name
+                    assert "3.14" in job["strategy"]["matrix"]["python-version"], path.name
+                else:
+                    assert "PREPUSH_COVERAGE" not in env, path.name
+        assert text.count("PREPUSH_COVERAGE") == (1 if path.name in {"test.yml", "nightly.yml"} else 0), path.name
+    assert gates == 2

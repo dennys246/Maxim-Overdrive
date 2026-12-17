@@ -33,7 +33,8 @@ def repo(tmp_path: Path) -> Path:
 
 
 def _gate(cwd: Path, python: str | None = None, **env: str) -> subprocess.CompletedProcess[str]:
-    clean = {k: v for k, v in isolated_env().items() if k not in {"CI", "GITHUB_ACTIONS", "PYTHON", "BASE"}}
+    inherited = {"CI", "GITHUB_ACTIONS", "PYTHON", "BASE", "PREPUSH_COVERAGE"}
+    clean = {k: v for k, v in isolated_env().items() if k not in inherited}
     clean |= {"PYTHON": python or str(cwd / "no-such-python"), **env}
     cmd = ["bash", "scripts/prepush.sh"]
     return subprocess.run(cmd, cwd=cwd, env=clean, capture_output=True, text=True, check=False)
@@ -60,6 +61,35 @@ def test_the_gate_runs_in_a_worktree_on_a_phase_branch(repo: Path) -> None:
 
 def test_github_actions_is_exempt_because_its_clone_is_fresh(repo: Path) -> None:
     assert PAST_THE_REFUSAL in _gate(repo, GITHUB_ACTIONS="true").stderr
+
+
+def test_a_local_gate_may_not_skip_coverage(repo: Path) -> None:
+    out = _gate(repo / ".worktrees" / "step", PREPUSH_COVERAGE="off")
+    assert out.returncode == 1
+    assert "only a GitHub Actions job may skip coverage (O188)" in out.stderr
+    assert PAST_THE_REFUSAL not in out.stderr  # refused before anything else runs
+
+
+@pytest.mark.parametrize("ci", ["true", "1"])
+def test_a_ci_variable_alone_may_not_skip_coverage(repo: Path, ci: str) -> None:
+    out = _gate(repo / ".worktrees" / "step", CI=ci, PREPUSH_COVERAGE="off")
+    assert "only a GitHub Actions job may skip coverage (O188)" in out.stderr
+
+
+def test_a_github_actions_job_may_skip_coverage(repo: Path) -> None:
+    assert PAST_THE_REFUSAL in _gate(repo, GITHUB_ACTIONS="true", PREPUSH_COVERAGE="off").stderr
+
+
+@pytest.mark.parametrize("value", ["on", ""])
+def test_coverage_is_measured_unless_it_is_turned_off(repo: Path, value: str) -> None:
+    assert PAST_THE_REFUSAL in _gate(repo / ".worktrees" / "step", PREPUSH_COVERAGE=value).stderr
+
+
+@pytest.mark.parametrize("value", ["no", "OFF", "0"])
+def test_the_coverage_switch_is_on_or_off(repo: Path, value: str) -> None:
+    out = _gate(repo, GITHUB_ACTIONS="true", PREPUSH_COVERAGE=value)
+    assert out.returncode == 1
+    assert f"PREPUSH_COVERAGE='{value}': it is on or off" in out.stderr
 
 
 @pytest.mark.parametrize("ci", ["true", "1", "false"])

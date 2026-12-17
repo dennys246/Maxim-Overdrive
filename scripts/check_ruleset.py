@@ -16,9 +16,10 @@ from pathlib import Path
 from typing import Any
 
 # O102 (owner, 2026-11-30): golden and both Linux gate jobs; macOS runs on every PR but doesn't gate the merge. The
-# Linux jobs are named for their pinned image (O153). O169 (owner, 2026-12-13) adds the Windows shader job. This tuple
-# is the list's one statement; B49 cites it.
-REQUIRED = ("golden", "prepush (ubuntu-26.04, 3.12)", "prepush (ubuntu-26.04, 3.14)", "windows-shaders")
+# Linux jobs are named for their pinned image (O153). O169 (owner, 2026-12-13) adds the Windows shader job. O188 (owner,
+# 2026-12-17) makes ubuntu 3.12 advisory: it skips coverage, so the 3.14 job is the one that gates. This tuple is the
+# list's one statement; B49 cites it.
+REQUIRED = ("golden", "prepush (ubuntu-26.04, 3.14)", "windows-shaders")
 DRIFT = 3  # not 1, which an uncaught exception also gives
 
 

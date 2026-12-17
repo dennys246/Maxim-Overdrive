@@ -37,6 +37,23 @@ refuse_main_branch() {
 }
 refuse_main_branch
 
+# Every local gate measures branch coverage and diff coverage. A GitHub Actions job may set PREPUSH_COVERAGE=off (owner,
+# O188): on Python 3.12 coverage's line tracer doubles the suite's time, no code branches on the Python version, and
+# the 3.14 jobs measure the same lines with the cheap sys.monitoring core (.github/workflows/test.yml). The PASS line
+# says the job skipped it.
+COVERAGE=on
+coverage_choice() {
+  case "${PREPUSH_COVERAGE:-on}" in
+    on) ;;
+    off)
+      [ "${GITHUB_ACTIONS:-}" = "true" ] || die "PREPUSH_COVERAGE=off: only a GitHub Actions job may skip coverage (O188); every local gate measures it"
+      COVERAGE=off
+      SKIPPED="$SKIPPED (coverage skipped: O188)" ;;
+    *) die "PREPUSH_COVERAGE='${PREPUSH_COVERAGE}': it is on or off" ;;
+  esac
+}
+coverage_choice
+
 PY="${PYTHON:-.venv/bin/python}"
 command -v "$PY" >/dev/null 2>&1 || die "no Python at '$PY'; create .venv (CLAUDE.md, Commands) or set PYTHON"
 if ! "$PY" -c 'import maxim, ruff, mypy, diff_cover, pytest_cov, xdist, markdown_it, importlinter' 2>/dev/null; then
@@ -88,18 +105,20 @@ step "standards lint (TEMPORARY markers, pragmas, guard citations, home paths, s
 step "Godot client: pinned version, fresh import, every script loads, client tests (B6, CR-B1)"
 "$PY" scripts/godot_check.py
 
-step "tests, every tier and the Godot fixtures, on every core, with branch coverage (floor in pyproject.toml)"
+step "tests, every tier and the Godot fixtures, on every core; branch coverage $COVERAGE (floor in pyproject.toml)"
 rm -f .coverage .coverage.* coverage.xml
 # One worker per core (PYTEST_XDIST_AUTO_NUM_WORKERS sets fewer); loadgroup keeps each xdist_group on one worker: each
 # Godot module has its own, so its fixture imports the client once. pytest-cov combines the workers' data before the
 # report, so the floor and diff coverage read the whole suite. --durations names the slowest tests, so the next cut
 # comes from a profile (dev velocity V1).
+if [ "$COVERAGE" = on ]; then set -- --cov --cov-report=term --cov-report=xml:coverage.xml; else set --; fi
 MAXIM_OVERDRIVE_GODOT=1 MAXIM_OVERDRIVE_ALL_TIERS=1 "$PY" -m pytest -q -p no:cacheprovider \
-  -n auto --dist loadgroup --durations=30 \
-  --cov --cov-report=term --cov-report=xml:coverage.xml
+  -n auto --dist loadgroup --durations=30 "$@"
 
-step "diff coverage: lines changed since ${MERGE_BASE:0:8} ($BASE) must be >= 95% covered"
-"$PY" -m diff_cover.diff_cover_tool coverage.xml --compare-branch="$BASE" --fail-under=95
+if [ "$COVERAGE" = on ]; then
+  step "diff coverage: lines changed since ${MERGE_BASE:0:8} ($BASE) must be >= 95% covered"
+  "$PY" -m diff_cover.diff_cover_tool coverage.xml --compare-branch="$BASE" --fail-under=95
+fi
 
 HEAD_SHA="$(git rev-parse --short=12 HEAD)"
 # The base as this worktree last fetched it: the gate never fetches, so say which commit it compared against.

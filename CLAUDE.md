@@ -34,12 +34,13 @@ MAXIM_OVERDRIVE_ALL_TIERS=1 .venv/bin/pytest  # adds the 0.05 m verification gri
 MAXIM_OVERDRIVE_GODOT=1 .venv/bin/pytest    # adds the Godot gate fixtures (about a minute; needs Godot)
 scripts/prepush.sh                          # the full gate: lint, types, standards, Godot, every tier, coverage, diff coverage
 .venv/bin/python scripts/godot_check.py     # the gate's Godot step alone: pinned version, import, every script loads, client tests
-OVERDRIVE_REMOTE=<ssh-alias> .venv/bin/python scripts/remote_gate.py --clone <session>-repo --python <abs python3.12> <branch>  # gate on the mini
+OVERDRIVE_REMOTE=<ssh-alias> .venv/bin/python scripts/remote_gate.py --clone <session>-repo --python <abs python3.14> <branch>  # gate on the mini
 ```
 
 pytest-testmon is not in the lock: the gate refuses a venv that holds it (`scripts/check_lock.py`), so use it only in a
 venv of its own, never for the gate, which must not skip tests. The remote gate keeps its whole log in
-`.remote_gate/<branch>.log` (`/` as `+`); `--workers` gives it fewer pytest workers when sessions share the mini.
+`.remote_gate/<branch>.log` (`/` as `+`); `--workers` gives it fewer pytest workers when sessions share the mini. It
+gates on 3.14, where coverage is cheap; CI's 3.12 jobs skip coverage, and only a GitHub Actions job may (O188).
 
 `[maxim]` is optional for running the server, but the gate needs it: mypy checks the SEM bridge against Maxim's own
 classes, and `tests/test_sem_compat.py` compares the mirror with whichever pymaxim is installed. The gate runs on the
