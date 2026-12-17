@@ -153,3 +153,17 @@ def test_the_room_head_cools_the_room_and_wets_the_rack() -> None:
     assert dc.air_c < 60.0
     assert dc.rack.tripped
     assert dc.rack.tripped_s == CFG.room.tank.wet_trip_s
+
+
+def test_the_ai_and_its_room_cannot_reach_the_world_but_through_sim() -> None:
+    # Plan §5: the AI's acts change the world only through the applier. Its modules import no engine and no Sim; the
+    # one act that touches cells, the alley head, goes back to Sim as a target (test_slice2_ai_server.py holds it).
+    import ast  # noqa: PLC0415 - this test alone reads source
+    from pathlib import Path  # noqa: PLC0415
+
+    package = Path(ai.__file__).parent
+    for module in ("ai.py", "data_center.py", "tank.py"):
+        tree = ast.parse((package / module).read_text())
+        names = [a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names]
+        names += [n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
+        assert not [m for m in names if m.startswith(("simcore", "slice2_server.sim"))], module
