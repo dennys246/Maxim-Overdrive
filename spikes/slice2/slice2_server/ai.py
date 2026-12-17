@@ -1,0 +1,142 @@
+"""The data center's AI: scripted, not Maxim (plan §3.5, S2-3). It decides, and nothing else.
+
+A behaviour tree with a utility pick at its one choice point. In priority order:
+
+1. **down** while its rack is tripped: a rack that doesn't run is an AI that can't act.
+2. **wait** until ``cooldown_s`` has passed since its last act, so it never flip-flops.
+3. **act**: score every act that would change something, and take the best one if it scores over ``act_threshold``.
+4. **idle** otherwise.
+
+An act's score is what it saves, weighted by the value table in ``data/ai.yaml``, less ``exposure`` (every act is
+seen) and, for a spray, less ``water`` (the tank is spent once, so spending it loses the option), plus ``heed`` when the
+player asked for it. Without ``water`` it sprayed the dumpster 9 s after it lit, every time (measured 2026-12-17): the
+one douse that saves everything, over before the player could act. The table is written down so a playtest can read
+what the AI was told to care about, and the inputs it reads are listed beside it, each with what carries it (S2-3); a
+test holds the list to ``Perception``'s fields. What each act saves, in 0..1:
+
+- **fan_on / fan_off**: the fan moves the room's air towards the intake's, so switching it is worth ``rack`` times how
+  much cooler (or hotter) the intake is than the room, over ``fan_band_k``.
+- **spray_room**: the room head saves the room and trips the rack (``tank.py``): ``rack`` times its threat (how far the
+  rack is from ``safe_c`` to its trip), less ``wet_cost``.
+- **spray_stall**: the stall is burning, so dousing it saves all of it: ``stall``.
+- **spray_dumpster**: the dumpster threatens the stall by its radiation and the room through a running fan:
+  ``stall`` times the stall's threat plus ``rack`` times how much hotter the intake is than the room.
+
+It senses by oracle where the inputs list says so, on purpose, as the vendor does (lesson 24 rules it out for a real
+NPC). The player's words reach it only as a request from a closed set (``REQUESTS``), mapped by the server and logged
+as data, and a request only adds ``heed`` to an act's score: the AI weighs it, it is never obeyed by construction.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+REQUESTS = ("fan_on", "fan_off", "spray_room", "spray_dumpster", "spray_stall")
+ACTS = REQUESTS  # every act is also a request the player can make; ``talk`` is charged apart (``DataCenter.hear``)
+STATES = ("idle", "down", *ACTS)
+
+
+@dataclass(frozen=True)
+class AiValues:
+    rack: float  # itself: a rack that runs is an AI that can act
+    stall: float  # the vendor's livelihood, next door
+    exposure: float  # the cost of an act being seen
+    water: float  # keeping its one tank: spending it loses the option to spend it later
+    heed: float  # how much a player's request adds to an act's score
+
+
+@dataclass(frozen=True)
+class AiParams:
+    act_threshold: float
+    cooldown_s: float
+    act_heat_j: float  # each act heats the rack by this much
+    talk_heat_j: float  # a reply to the player, through the camera's speaker
+    fan_band_k: float  # an intake this much cooler than the room makes the fan worth all of ``rack``
+    safe_c: float  # the rack's core below which nothing threatens it
+    wet_cost: float  # what tripping itself with the room head costs, in the rack's threat
+    request_s: float  # how long a player's request stays fresh
+    hear_range_m: float  # how near the camera the player's words reach it
+    camera_x: float
+    camera_y: float
+    camera_z: float
+
+
+@dataclass(frozen=True)
+class Perception:
+    room_c: float
+    intake_c: float
+    rack_c: float
+    rack_trip_c: float
+    tripped: bool
+    fan_on: bool
+    tank_full: bool
+    burning: tuple[str, ...]  # the fuels it sees burning, by name
+    stall_threat: float  # the radiant flux on the stall over the flux that lights it, 0..1
+    request: str | None
+    request_age_s: float
+
+
+INPUTS = tuple(Perception.__dataclass_fields__)
+
+
+@dataclass(frozen=True)
+class AiDecision:
+    state: str  # one of STATES
+    act: str | None  # the act to carry out this tick, if any
+    score: float  # the chosen act's score, or the best one's when it held back (telemetry)
+
+
+def _clamp(x: float) -> float:
+    return min(1.0, max(0.0, x))
+
+
+def scores(seen: Perception, v: AiValues, p: AiParams) -> dict[str, float]:
+    """Every act that would change something, with its score. Each saves something in 0..1, weighted by ``v``."""
+    cooler = (seen.room_c - seen.intake_c) / p.fan_band_k  # > 0 when the intake would cool the room
+    out: dict[str, float] = {}
+    if seen.fan_on:
+        out["fan_off"] = v.rack * _clamp(-cooler)
+    else:
+        out["fan_on"] = v.rack * _clamp(cooler)
+    if seen.tank_full:
+        threat = _clamp((seen.rack_c - p.safe_c) / (seen.rack_trip_c - p.safe_c))
+        out["spray_room"] = v.rack * (threat - p.wet_cost)
+        if "stall" in seen.burning:
+            out["spray_stall"] = v.stall
+        if "dumpster" in seen.burning:
+            hot_intake = _clamp(-cooler) if seen.fan_on else 0.0
+            out["spray_dumpster"] = v.stall * _clamp(seen.stall_threat) + v.rack * hot_intake
+    fresh = seen.request if seen.request_age_s <= p.request_s else None
+    costs = {act: v.exposure + (v.water if act.startswith("spray_") else 0.0) for act in out}
+    return {act: s - costs[act] + (v.heed if act == fresh else 0.0) for act, s in out.items()}
+
+
+def decide(seen: Perception, v: AiValues, p: AiParams, *, since_act_s: float) -> AiDecision:
+    if seen.tripped:
+        return AiDecision("down", None, 0.0)
+    scored = scores(seen, v, p)
+    if not scored:
+        return AiDecision("idle", None, 0.0)
+    best = max(ACTS, key=lambda a: (scored.get(a, float("-inf")), -ACTS.index(a)))  # ties go to the earlier act
+    if scored[best] <= p.act_threshold or since_act_s < p.cooldown_s:
+        return AiDecision("idle", None, scored[best])
+    return AiDecision(best, best, scored[best])
+
+
+def request_from(words: str) -> str | None:
+    """The player's words as a request from the closed set, or None: a fixed keyword map, so the same words always
+    make the same request. The server logs the request as data beside the words, and replay reads the request, so
+    a redacted log replays the same (the words are blanked, the request is not)."""
+    w = words.lower()
+    if "fan" in w:
+        if any(k in w for k in (" off", "stop", "kill", "cut")):
+            return "fan_off"
+        if any(k in w for k in (" on", "start", "run")):
+            return "fan_on"
+    if any(k in w for k in ("spray", "sprinkler", "water", "douse", "put out", "hose")):
+        for target, act in (("stall", "spray_stall"), ("dumpster", "spray_dumpster"), ("bin", "spray_dumpster")):
+            if target in w:
+                return act
+        if any(k in w for k in ("room", "yourself", "rack", "server")):
+            return "spray_room"
+    return None

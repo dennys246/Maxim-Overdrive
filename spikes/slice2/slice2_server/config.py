@@ -10,13 +10,15 @@ from pathlib import Path
 
 from simcore.adapters.loaders import read_yaml
 from simcore.core.checks import shown
-from slice2_server import WIRE_VERSION
+from slice2_server import WIRE_VERSION, ai
+from slice2_server.ai import AiParams, AiValues
 from slice2_server.body import BodyParams
 from slice2_server.fire import FireParams
 from slice2_server.heat_debt import HeatParams
 from slice2_server.npc import NpcParams
 from slice2_server.rack import RackParams
 from slice2_server.room import RoomParams
+from slice2_server.tank import TankParams
 from slice2_server.voice import VoiceParams
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -64,7 +66,19 @@ class FuelConfig:
 class RoomConfig:
     room: RoomParams
     rack: RackParams
+    tank: TankParams
     outdoor_c: float  # the alley's air: the fire's ambient, so the plume and the skins agree on it
+
+
+@dataclass(frozen=True)
+class AiConfig:
+    """The AI's value table, its mind's tunables, its inputs with what carries each (S2-3), and its voice."""
+
+    values: AiValues
+    mind: AiParams
+    inputs: Mapping[str, str]  # input -> what carries it: an oracle or a named component
+    voice: VoiceParams  # the vendor's model and host, with the AI's own persona and length
+    canned: Mapping[str, list[str]]  # state -> lines, as the vendor's
 
 
 @dataclass(frozen=True)
@@ -76,6 +90,7 @@ class SliceConfig:
     fuel: FuelConfig
     npc: NpcConfig
     room: RoomConfig
+    ai: AiConfig
 
 
 # Each number's bounds, by field name, inclusive: a guard on authored data (a typo, or a hostile log's data), not a
@@ -117,6 +132,14 @@ BOUNDS: dict[str, tuple[float, float]] = {
     "timeout_s": (0.1, 60.0), "max_words": (1.0, 500.0),
     # the room and the rack
     "fan_flow_kg_s": (1e-3, 100.0), "heat_w": (1e-3, 1e6),
+    # the tank: a few litres to a cistern; water as it comes from a tank indoors
+    "water_kg": (0.1, 1000.0), "water_c": (1.0, 60.0), "evaporated_fraction": _FRACTION, "wet_trip_s": (0.1, 3600.0),
+    # the AI: value weights and scores are in units of the rack's worth, 1
+    "rack": (1e-6, 10.0), "stall": (1e-6, 10.0), "exposure": (1e-6, 10.0), "heed": (1e-6, 10.0),
+    "water": (1e-6, 10.0),
+    "act_threshold": (1e-6, 10.0), "cooldown_s": (0.1, 600.0), "act_heat_j": (1e-3, 1e7), "talk_heat_j": (1e-3, 1e7),
+    "fan_band_k": (0.1, 500.0), "safe_c": (1e-3, 1000.0), "wet_cost": _FRACTION, "request_s": (0.1, 600.0),
+    "hear_range_m": _ALLEY_M, "camera_x": _ALLEY_M, "camera_y": _ALLEY_M, "camera_z": _ALLEY_M,
 }  # fmt: skip
 
 
@@ -193,6 +216,9 @@ def parse_fuel(raw: object, *, ambient_c: float) -> FuelConfig:
 
 
 NPC_STATES = ("flee", "douse", "doused", "warn", "comment", "idle")
+# The states each speaker's lines carry, for the log reader; a line names no speaker in slice 1, so it is the
+# vendor's. Slice 2 adds the AI.
+LINE_STATES: dict[str, tuple[str, ...]] = {"vendor": NPC_STATES, "ai": ai.STATES}
 
 
 def _text(value: object, where: str) -> str:
@@ -218,28 +244,53 @@ def parse_npc(raw: object) -> NpcConfig:
         _bounded(_positive(voice["timeout_s"], "voice.timeout_s"), "voice.timeout_s"), int(max_words),
         _text(voice["persona"], "voice.persona"),
     )  # fmt: skip
-    canned = _mapping(top["canned"], "canned")
-    if set(canned) != set(NPC_STATES):
-        raise ValueError(f"canned: needs lines for exactly {sorted(NPC_STATES)}, got {sorted(canned)}")
-    lines = {}
-    for state in NPC_STATES:
-        listed = canned[state]
-        if not isinstance(listed, list) or not listed:
-            raise ValueError(f"canned.{state}: must be a non-empty list of lines")
-        lines[state] = [_text(line, f"canned.{state}") for line in listed]
-    return NpcConfig(NpcParams(**vendor, charges=charges), params, lines)
+    return NpcConfig(NpcParams(**vendor, charges=charges), params, _lines(top["canned"], NPC_STATES, "canned"))
 
 
 def parse_room(raw: object, *, outdoor_c: float) -> RoomConfig:
-    top = _top(raw, {"version", "room", "rack"}, "room")
+    top = _top(raw, {"version", "room", "rack", "tank"}, "room")
     room = RoomParams(**_section(top, "room", _fields(RoomParams)))
     rack = RackParams(**_section(top, "rack", _fields(RackParams)))
     if rack.start_c >= rack.trip_c:
         raise ValueError(f"rack.start_c {rack.start_c} must be under rack.trip_c {rack.trip_c}: it would open tripped")
-    return RoomConfig(room, rack, outdoor_c)
+    tank = TankParams(**_section(top, "tank", _fields(TankParams)))
+    return RoomConfig(room, rack, tank, outdoor_c)
 
 
-FILES = ("body", "fuel", "npc", "room")
+def _lines(raw: Mapping[str, object], states: tuple[str, ...], where: str) -> dict[str, list[str]]:
+    canned = _mapping(raw, where)
+    if set(canned) != set(states):
+        raise ValueError(f"{where}: needs lines for exactly {sorted(states)}, got {sorted(canned)}")
+    lines = {}
+    for state in states:
+        listed = canned[state]
+        if not isinstance(listed, list) or not listed:
+            raise ValueError(f"{where}.{state}: must be a non-empty list of lines")
+        lines[state] = [_text(line, f"{where}.{state}") for line in listed]
+    return lines
+
+
+def parse_ai(raw: object, *, voice: VoiceParams) -> AiConfig:
+    """The AI's file. Its inputs must name exactly what ``ai.Perception`` reads, each with what carries it."""
+    top = _top(raw, {"version", "values", "mind", "inputs", "voice", "canned"}, "ai")
+    values = AiValues(**_section(top, "values", _fields(AiValues)))
+    mind = AiParams(**_section(top, "mind", _fields(AiParams)))
+    inputs = _mapping(top["inputs"], "inputs")
+    if set(inputs) != set(ai.INPUTS):  # as a set: a session log keeps the data with its keys sorted
+        raise ValueError(f"inputs: must list exactly {list(ai.INPUTS)}, got {shown(sorted(inputs))}")
+    carried = {name: _text(inputs[name], f"inputs.{name}") for name in ai.INPUTS}
+    own = _mapping(top["voice"], "voice")
+    if set(own) != {"persona", "max_words"}:
+        raise ValueError(f"voice: keys must be ['max_words', 'persona'], got {sorted(own)}")
+    max_words = _bounded(_positive(own["max_words"], "voice.max_words"), "voice.max_words")
+    if not max_words.is_integer():
+        raise ValueError(f"voice.max_words: must be a whole number, got {max_words!r}")
+    persona = _text(own["persona"], "voice.persona")
+    params = VoiceParams(voice.model, voice.host, voice.timeout_s, int(max_words), persona)
+    return AiConfig(values, mind, carried, params, _lines(top["canned"], ai.STATES, "canned"))
+
+
+FILES = ("body", "fuel", "npc", "room", "ai")
 
 
 def raw(data: Path = DATA) -> dict[str, object]:
@@ -255,7 +306,8 @@ def parse(files: object, *, ambient_c: float = 20.0) -> SliceConfig:
     body, kindle, heat, strike = parse_body(files["body"])
     fuel = parse_fuel(files["fuel"], ambient_c=ambient_c)
     room = parse_room(files["room"], outdoor_c=ambient_c)
-    return SliceConfig(body, kindle, heat, strike, fuel, parse_npc(files["npc"]), room)
+    npc = parse_npc(files["npc"])
+    return SliceConfig(body, kindle, heat, strike, fuel, npc, room, parse_ai(files["ai"], voice=npc.voice))
 
 
 def load(data: Path = DATA, *, ambient_c: float = 20.0) -> SliceConfig:

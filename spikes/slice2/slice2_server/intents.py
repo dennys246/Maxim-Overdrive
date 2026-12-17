@@ -2,7 +2,10 @@
 
 The client is untrusted input (CLAUDE.md, Game engineering). A refusal is an ``error`` reply and changes nothing;
 it never crashes the server or half-applies an intent. The slice knows ``move``, ``kindle``, ``strike`` and ``say``;
-the plan's ``look`` never earned its place (the client turns the camera itself) and is ``unknown_type``.
+the plan's ``look`` never earned its place (the client turns the camera itself) and is ``unknown_type``. ``ask`` is
+the server's, never the client's: the player's words near the AI's camera, mapped to a request from its closed set
+(``ai.request_from``) and logged as data beside them, so a log whose words are redacted replays the same. The server
+refuses an ``ask`` from a client (``server._handle``); the log reader takes one.
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from simcore.core.checks import shown
+from slice2_server.ai import REQUESTS
 from slice2_server.body import Command
 from slice2_server.wire import WireRefused
 
@@ -38,8 +42,16 @@ class Say:
     text: str
 
 
+@dataclass(frozen=True)
+class Ask:
+    """What the player's words near the AI's camera asked for, from its closed set, or None: words it heard that ask
+    for nothing it can do. It always gets a reply, which costs the AI a talk (``DataCenter.hear``)."""
+
+    act: str | None
+
+
 MAX_SAY = 200  # characters
-Intent = Move | Kindle | Strike | Say
+Intent = Move | Kindle | Strike | Say | Ask
 
 
 def _keys(raw: Mapping[str, object], allowed: set[str]) -> None:
@@ -94,4 +106,10 @@ def parse(raw: Mapping[str, object]) -> Intent:
         if not isinstance(text, str) or not text.strip() or len(text) > MAX_SAY:
             raise WireRefused("bad_intent", f"text must be 1 to {MAX_SAY} characters")
         return Say(text.strip())
+    if kind == "ask":
+        _keys(raw, {"type", "act"})
+        act = raw["act"]
+        if act is not None and act not in REQUESTS:
+            raise WireRefused("bad_intent", f"act must be one of {list(REQUESTS)} or null, got {shown(act)}")
+        return Ask(act)  # type: ignore[arg-type]  # checked just above: None or one of REQUESTS
     raise WireRefused("unknown_type", f"no intent called {str(kind)[:40]!r}")

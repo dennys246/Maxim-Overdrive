@@ -63,7 +63,9 @@ def serve(
         cfg = config.parse(json.loads(meta)["meta"]["data"])
         # Engine choice: the voice talks to Ollama on 127.0.0.1 with stdlib urllib, so the slice adds no dependency.
         voice = Voice(cfg.npc.voice, cfg.npc.canned, ollama(cfg.npc.voice) if llm else None)
-        server = Server(Sim(cfg, dx_m=dx_m), token=token, log=log, port=port, voice=voice, wall_tick_s=wall_tick_s)
+        ai_voice = Voice(cfg.ai.voice, cfg.ai.canned, ollama(cfg.ai.voice) if llm else None)
+        sim = Sim(cfg, dx_m=dx_m)
+        server = Server(sim, token=token, log=log, port=port, voice=voice, ai_voice=ai_voice, wall_tick_s=wall_tick_s)
         write_run_file(root / "run" / "session.json", server.port, token)
         print(f"slice: 127.0.0.1:{server.port}, logging to {log_path}", flush=True)
         # Ctrl-C and SIGTERM only ask: KeyboardInterrupt would land mid-tick, half an advance into the final digest,

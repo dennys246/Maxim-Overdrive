@@ -185,3 +185,19 @@ def facts(event: Mapping[str, object]) -> str:
         "idle": "it is quiet and you are back at your stall",
     }
     return words[str(event["state"])]
+
+
+def ai_facts(event: Mapping[str, object]) -> str:
+    """What the AI's voice is told: its state in plain words, and how often it has acted where it can be seen."""
+    words = {
+        "idle": "the room is quiet and you are watching the alley through your camera",
+        "down": "your rack has tripped from the heat; you can't act until it cools",
+        "fan_on": "you just switched on the fan that pulls the alley's air into your room",
+        "fan_off": "you just switched off the fan, so the alley's hot air stays out of your room",
+        "spray_room": "you just emptied your one water tank onto your own room, to save your rack",
+        "spray_dumpster": "you just emptied your one water tank onto the burning dumpster in the alley",
+        "spray_stall": "you just emptied your one water tank onto the vendor's burning stall",
+    }
+    exposure = event.get("exposure")
+    seen = f"; you have acted {exposure} times where people could notice" if isinstance(exposure, int) else ""
+    return words[str(event["state"])] + seen

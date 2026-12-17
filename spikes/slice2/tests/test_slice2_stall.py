@@ -17,6 +17,7 @@ import math
 import os
 
 import pytest
+from slice2_quiet import quiet
 from slice2_server import alley, config
 from slice2_server.fire import KELVIN, STEFAN_BOLTZMANN, Fire, Point, nearest_point
 from slice2_server.intents import Kindle
@@ -24,8 +25,11 @@ from slice2_server.sim import Sim
 
 C = config.load()
 HALF_CELL_M = 0.1
-# No douse: the vendor's one charge would put the young dumpster fire out before it could reach the stall.
-NO_DOUSE = dataclasses.replace(C, npc=dataclasses.replace(C.npc, vendor=dataclasses.replace(C.npc.vendor, charges=0)))
+# No douse: the vendor's one charge would put the young dumpster fire out before it could reach the stall, and the
+# AI's alley head would too.
+NO_DOUSE = dataclasses.replace(
+    quiet(C), npc=dataclasses.replace(C.npc, vendor=dataclasses.replace(C.npc.vendor, charges=0))
+)
 
 
 def open_air(source: str, a: Point, b: Point, target: str | None) -> bool:

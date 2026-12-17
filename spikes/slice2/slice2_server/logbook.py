@@ -24,7 +24,7 @@ from pathlib import Path
 
 from simcore.core.checks import shown
 from slice2_server import LOG_VERSION, SPACINGS_M, config
-from slice2_server.config import NPC_STATES
+from slice2_server.config import LINE_STATES
 from slice2_server.intents import parse
 from slice2_server.sim import ENGINE as CADENCE
 from slice2_server.sim import Sim
@@ -41,13 +41,14 @@ RECORDS = (
     {"meta"}, {"tick", "intents"}, {"line", "tick"}, {"stats", "tick", "work_j"}, {"end"}, {"crashed"},
     {"client", "tick"}, {"client", "why", "tick"},
 )  # fmt: skip
-LINE = {"type", "text", "state", "source", "latency_s", "queued_s", "why_canned"}  # and "reply", from session 3
+LINE = {"type", "text", "state", "source", "latency_s", "queued_s", "why_canned"}
+OPTIONAL_LINE = {"reply", "speaker"}  # "reply" from session 3; "speaker" from slice 2, and absent is the vendor
 SOURCES = ("llm", "canned")
 STATS = {"ticks", "tick_cpu_ms_mean", "tick_cpu_ms_max", "encode_cpu_ms_mean", "state_kb_mean", "overruns"}
 META = {"dx_m", "tick_s"}  # and "log" and "engine" from slice-log-1, "rules" from 2026-12-03, "data" from slice-log-2
 OPTIONAL_META = {"log", "engine", "rules", "data"}  # optional, so metrics can refuse an older log by its version
 ENGINE = {"tick_us", "physics_every"}
-VERSION = re.compile(r"[a-z0-9-]{1,40}")  # a log's or rules' version: "slice2-log-5"
+VERSION = re.compile(r"[a-z0-9-]{1,40}")  # a log's or rules' version, as "slice-log-2"
 # Two hours of play at the slice's 10 Hz (owner, 2026-12-14; O135): a replay of it runs about 3.4 minutes, where a day's
 # ran about 41 (delta 4, trust SF3). The longest playtest so far reached tick 20310. The server stops there.
 MAX_TICK = 2 * 3600 * 10
@@ -97,9 +98,13 @@ def _check_intents(intents: object, where: str) -> None:
 
 
 def _check_line(line: object, where: str) -> None:
-    _require(isinstance(line, dict) and LINE <= set(line) <= LINE | {"reply"}, "a line", where)
+    _require(isinstance(line, dict) and LINE <= set(line) <= LINE | OPTIONAL_LINE, "a line", where)
     assert isinstance(line, dict)
-    _require(line["type"] == "npc_line" and line["state"] in NPC_STATES and line["source"] in SOURCES, "a line", where)
+    speaker = line.get("speaker", "vendor")
+    states = LINE_STATES.get(speaker) if isinstance(speaker, str) else None
+    _require(states is not None, "a line's speaker", where)
+    assert states is not None
+    _require(line["type"] == "npc_line" and line["state"] in states and line["source"] in SOURCES, "a line", where)
     _require(_number(line["latency_s"]) and _number(line["queued_s"]), "a line's timing", where)
     _require(isinstance(line.get("reply", False), bool), "a line's reply flag", where)
     why = line["why_canned"]

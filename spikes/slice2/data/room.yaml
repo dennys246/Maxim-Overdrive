@@ -11,3 +11,8 @@ rack:                      # the AI's motherboard (slice2_server/rack.py): gamey
   start_c: 40.0            # 20 K over the room's start: its offset at full load, so the rack itself opens steady
   trip_c: 80.0             # its thermal shutdown
   trip_s: 30.0             # how long it stays down
+tank:                      # the sprinkler: one tank, two heads (slice2_server/tank.py, plan §3.3, O136): gamey
+  water_kg: 40.0           # 40 litres
+  water_c: 15.0            # the tank's water, indoors
+  evaporated_fraction: 0.1 # the share of a spray in hot air that flashes to steam
+  wet_trip_s: 120.0        # how long a wetted rack stays down

@@ -149,7 +149,7 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
 # sys.path[:0] = ['.', 'tests']; import test_slice2_metrics as t; t._build_fixture(t.FIXTURE)") and say so in the
 # commit; a new log layout bumps LOG_VERSION and keeps the old file.
 FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-5.jsonl"
-FIXTURE_TICKS = 4300  # the stall lights at tick 1283, and the rack trips at tick 4223, 413 s after the dumpster is lit
+FIXTURE_TICKS = 4300  # the stall lights at tick 1283; the player asks the AI to spray it at 1300; the plume peaks
 # Older layouts, kept: slice 1's last, copied with the spike, slice 2's first (before room.yaml), second (before the
 # rack's node), third (before the build review's fold) and fourth (before the stall burned). The server refuses each
 # by its version.
@@ -183,6 +183,8 @@ def _script() -> dict[int, list[dict[str, object]]]:
         86: [move(0.0, 1.0, 0.3)],
         91: [move(0.0, 0.0, 0.0)],
         92: [move(0.0, 0.0, 0.0), {"type": "kindle"}],
+        # The player asks the AI to spray the lit stall: the say the client sent and the ask the server made of it.
+        1300: [{"type": "say", "text": "spray the stall!"}, {"type": "ask", "act": "spray_stall"}],
     }
 
 
@@ -218,8 +220,10 @@ def test_the_committed_session_log_still_replays() -> None:
     assert m["replay_matches"] is True, "the engine moved the slice's replay; see FIXTURE's comment"
     r = m["replayed"]
     assert isinstance(r, dict)
-    assert (r["kindles_ok"], r["strikes"], r["overdrive_strikes"], r["douses"]) == (2, 1, 1, 1)  # it reaches them
-    assert r["rack_trips"] == 1, "it reaches the rack's trip"
+    assert (r["kindles_ok"], r["strikes"], r["overdrive_strikes"], r["douses"]) == (2, 1, 1, 2)  # it reaches them
+    assert r["ai_acts"] == {"fan_off": 1, "spray_stall": 1}, "the AI shuts the fan, and sprays the stall when asked"
+    assert (r["ai_heard"], r["ai_doused"]) == (1, 1)
+    assert r["rack_trips"] == 0, "with the fan off, the plume never reaches the rack"
     assert isinstance(r["intake_max_c"], float)
     assert r["intake_max_c"] > 150.0, "the dumpster's plume reaches the fan's air (207 C at its peak)"
 

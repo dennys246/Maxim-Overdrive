@@ -56,6 +56,9 @@ var _room_line: String = ""  # the data center's air, behind the north wall, in 
 var _room_panel: SliceRoomPanel = SliceRoomPanel.new()
 var _cut_away: bool = true  # C toggles it: walls between the camera and the body stop at waist height
 var _line_left_s: float = 0.0
+var _ai_label: Label3D = Label3D.new()  # the AI's lines, from its camera's speaker on the alley face
+var _ai_line_left_s: float = 0.0
+var _ai_speaker: Node3D = Node3D.new()  # a bare transform at the camera: the label rides it, as the vendor's rides the vendor
 var _player_label: Label3D = Label3D.new()  # what the player last said, over the body, as the vendor's line is
 var _said_left_s: float = 0.0
 var _say_box: LineEdit = LineEdit.new()
@@ -134,6 +137,9 @@ func _build_scene() -> void:
 	_vendor.add_child(_vendor_label)
 	_style_line_label(_player_label)
 	_body.add_child(_player_label)
+	_style_line_label(_ai_label)
+	_ai_speaker.add_child(_ai_label)
+	add_child(_ai_speaker)  # moved to the camera when the welcome says where it is
 	add_child(_vendor)
 	_camera.fov = 60.0
 	add_child(_camera)
@@ -146,7 +152,7 @@ func _build_scene() -> void:
 	layer.add_child(_vitals)
 	_say_box.position = Vector2(12, 520)
 	_say_box.size = Vector2(520, 32)
-	_say_box.placeholder_text = "say something to the vendor, Enter to send"
+	_say_box.placeholder_text = "say something (to the vendor, or to the AI near its camera), Enter to send"
 	_say_box.visible = false
 	var _connected: int = _say_box.text_submitted.connect(_on_say)
 	layer.add_child(_say_box)
@@ -190,9 +196,14 @@ func _on_message(message: Dictionary) -> void:
 			var text: String = message["text"]
 			var source: String = message["source"]
 			var reply: bool = message.get("reply", false)
-			_vendor_label.text = text
-			_line_left_s = LINE_S
-			_log_event("%s (%s): %s" % ["vendor -> you" if reply else "vendor", source, text])  # an answer, or a reaction
+			var speaker: String = message.get("speaker", "vendor")
+			if speaker == "ai":
+				_ai_label.text = "AI: " + text  # named, since its speaker is a camera, not a body
+				_ai_line_left_s = LINE_S
+			else:
+				_vendor_label.text = text
+				_line_left_s = LINE_S
+			_log_event("%s (%s): %s" % [speaker + " -> you" if reply else speaker, source, text])  # an answer, or a reaction
 		"event", "error":
 			_log_event(JSON.stringify(message))
 
@@ -218,6 +229,7 @@ func _on_welcome(message: Dictionary) -> void:
 	var hi: Array = room_box[1]
 	_room_panel.build(Vector3(SliceNet.num(lo[0]), SliceNet.num(lo[1]), SliceNet.num(lo[2])),
 		Vector3(SliceNet.num(hi[0]), SliceNet.num(hi[1]), SliceNet.num(hi[2])))  # server metres, as build() takes
+	_ai_speaker.position = SliceNet.vec3(message["ai_camera"]) - Vector3(0.0, 1.0, 0.0)  # its line hangs just above
 	_tick_s = SliceNet.num(message["tick_s"])
 	_status = "connected"
 
@@ -255,9 +267,12 @@ func _on_state(message: Dictionary) -> void:
 	var tripped: bool = room["rack_tripped"]
 	_room_panel.show_room(SliceNet.num(room["air_c"]), fan_on, SliceNet.num(room["rack_c"]),
 		SliceNet.num(room["rack_trip_c"]), tripped)
-	_room_line = "room air %.1f C   fan intake %.1f C   fan %s   rack %.1f / %.0f C%s" % [
+	var tank: String = "full" if room["tank_full"] else "spent"
+	var ai_state: String = room["ai_state"]
+	_room_line = "room air %.1f C   fan intake %.1f C   fan %s   rack %.1f / %.0f C%s\nAI %s   tank %s   exposure %d" % [
 		SliceNet.num(room["air_c"]), SliceNet.num(room["intake_c"]), fan,
 		SliceNet.num(room["rack_c"]), SliceNet.num(room["rack_trip_c"]), "  TRIPPED" if room["rack_tripped"] else "",
+		ai_state, tank, SliceNet.num_int(room["exposure"]),
 	]
 	if _puddle == null:
 		_puddle = _make_puddle(message["puddle"], now.y)
@@ -464,6 +479,8 @@ func _on_say(text: String) -> void:
 func _read_input(delta: float) -> void:
 	_line_left_s = maxf(0.0, _line_left_s - delta)
 	_vendor_label.visible = _line_left_s > 0.0
+	_ai_line_left_s = maxf(0.0, _ai_line_left_s - delta)
+	_ai_label.visible = _ai_line_left_s > 0.0
 	_said_left_s = maxf(0.0, _said_left_s - delta)
 	_player_label.visible = _said_left_s > 0.0
 	if _typing:

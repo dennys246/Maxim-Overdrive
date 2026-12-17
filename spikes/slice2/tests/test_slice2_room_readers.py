@@ -7,6 +7,7 @@ reads a missing key as a runtime error that stops the rest of its update, and th
 import re
 from pathlib import Path
 
+from slice2_quiet import quiet
 from slice2_server import config
 from slice2_server.metrics import Observer
 from slice2_server.sim import Sim
@@ -16,61 +17,66 @@ MAIN_GD = Path(__file__).parents[1] / "godot" / "scripts" / "main.gd"
 
 
 def _tripped_sim() -> Sim:
-    sim = Sim(config.load())
-    sim.rack.core_c = sim.config.room.rack.trip_c + 1.0
+    sim = Sim(quiet(config.load()))
+    sim.dc.rack.core_c = sim.config.room.rack.trip_c + 1.0
     sim.step([])
-    assert sim.rack.tripped, "a precondition"
+    assert sim.dc.rack.tripped, "a precondition"
+    assert sim.dc.ai_state != "down", "the AI senses the rack as the tick began: it thinks before the room steps"
+    sim.step([])
     return sim
 
 
 def test_the_state_carries_the_room_as_the_sim_holds_it() -> None:
     sim = _tripped_sim()
-    sim.fan_on = False
+    sim.dc.fan_on = False
     got = client_state(sim)["room"]
     assert got == {
-        "air_c": sim.room_c,
-        "intake_c": sim.intake_c(),
+        "air_c": sim.dc.air_c,
+        "intake_c": sim.dc.intake_c,
         "fan_on": False,
-        "rack_c": sim.rack.core_c,
+        "rack_c": sim.dc.rack.core_c,
         "rack_trip_c": sim.config.room.rack.trip_c,
         "rack_tripped": True,
+        "tank_full": True,
+        "ai_state": "down",
+        "exposure": 0,
     }
     assert all(type(got[k]) is float for k in ("air_c", "intake_c", "rack_c", "rack_trip_c"))
-    assert all(type(got[k]) is bool for k in ("fan_on", "rack_tripped"))
+    assert all(type(got[k]) is bool for k in ("fan_on", "rack_tripped", "tank_full"))
 
 
 def test_before_its_first_tick_the_sim_reports_the_alleys_air_at_the_intake() -> None:
     """The build review's DX4: a state sent before the first tick (the hello's) shows what the fan would draw."""
-    sim = Sim(config.load())
-    assert sim.intake_c() == sim.config.room.outdoor_c
+    sim = Sim(quiet(config.load()))
+    assert sim.dc.intake_c == sim.config.room.outdoor_c
 
 
 def test_the_hud_reads_exactly_the_room_keys_the_server_sends() -> None:
     read = set(re.findall(r'room\["(\w+)"\]', MAIN_GD.read_text()))
     assert read, "a precondition: the HUD reads the room"
-    assert read == set(client_state(Sim(config.load()))["room"])
+    assert read == set(client_state(Sim(quiet(config.load())))["room"])
 
 
 def test_the_observer_keeps_the_rooms_extremes_the_fans_time_and_each_trip() -> None:
-    sim, seen = Sim(config.load()), Observer()
+    sim, seen = Sim(quiet(config.load())), Observer()
     dumpster = sim.fire.fuels["dumpster"]
     dumpster.burning, dumpster.burning_s = True, 30.0  # growing through the run, so the intake moves
     rooms, intakes, racks, fan = [], [], [], 0
     trip_c = sim.config.room.rack.trip_c
     for tick in range(40):
-        sim.fan_on = tick % 3 != 0
+        sim.dc.fan_on = tick % 3 != 0
         if tick in (5, 25):
-            sim.rack.core_c = trip_c + 1.0  # two separate trips
+            sim.dc.rack.core_c = trip_c + 1.0  # two separate trips
         if tick == 15:
-            sim.rack.core_c, sim.rack.tripped_s = 40.0, 0.0  # back up between them
+            sim.dc.rack.core_c, sim.dc.rack.tripped_s = 40.0, 0.0  # back up between them
         if tick == 10:
-            sim.room_c = 31.0  # a peak the observer has to keep, and a low it must not take for the hottest
+            sim.dc.air_c = 31.0  # a peak the observer has to keep, and a low it must not take for the hottest
         sim.step([])
         seen.after(sim, [])
-        rooms.append(sim.room_c)
-        intakes.append(sim.intake_c())
-        racks.append(sim.rack.core_c)
-        fan += sim.fan_on
+        rooms.append(sim.dc.air_c)
+        intakes.append(sim.dc.intake_c)
+        racks.append(sim.dc.rack.core_c)
+        fan += sim.dc.fan_on
     assert seen.room_max_c == max(rooms) != min(rooms)
     assert seen.intake_max_c == max(intakes) != min(intakes)
     assert seen.rack_max_c == max(racks)

@@ -1,0 +1,155 @@
+"""The data center's AI (plan §3.5, S2-3): its scores, its choice, the words it hears, and what each act costs."""
+
+import dataclasses
+
+import pytest
+from slice2_server import ai, config
+from slice2_server.ai import AiValues, Perception, decide, request_from, scores
+from slice2_server.data_center import DataCenter
+
+CFG = config.load()
+V, P = CFG.ai.values, CFG.ai.mind
+
+
+def _seen(**changes: object) -> Perception:
+    calm = Perception(
+        room_c=25.0, intake_c=25.0, rack_c=40.0, rack_trip_c=CFG.room.rack.trip_c, tripped=False, fan_on=True,
+        tank_full=True, burning=(), stall_threat=0.0, request=None, request_age_s=0.0,
+    )  # fmt: skip
+    return dataclasses.replace(calm, **changes)  # type: ignore[arg-type]
+
+
+def test_the_listed_inputs_are_what_it_perceives() -> None:
+    assert tuple(CFG.ai.inputs) == ai.INPUTS == tuple(f.name for f in dataclasses.fields(Perception))
+
+
+def test_the_fan_is_worth_the_rack_times_how_much_the_intake_would_cool_the_room() -> None:
+    got = scores(_seen(fan_on=False, room_c=30.0, intake_c=30.0 - P.fan_band_k / 2), V, P)
+    assert got["fan_on"] == pytest.approx(V.rack * 0.5 - V.exposure)
+    hot = scores(_seen(fan_on=True, room_c=30.0, intake_c=30.0 + 2 * P.fan_band_k), V, P)
+    assert hot["fan_off"] == pytest.approx(V.rack - V.exposure), "clamped at all of the rack"
+
+
+def test_a_spray_pays_for_the_water_and_an_empty_tank_offers_none() -> None:
+    got = scores(_seen(burning=("stall",)), V, P)
+    assert got["spray_stall"] == pytest.approx(V.stall - V.exposure - V.water)
+    assert not {a for a in scores(_seen(burning=("stall",), tank_full=False), V, P) if a.startswith("spray_")}
+
+
+def test_the_dumpster_is_worth_the_stalls_threat_and_the_hot_intake() -> None:
+    seen = _seen(burning=("dumpster",), stall_threat=0.5, room_c=25.0, intake_c=25.0 + P.fan_band_k)
+    expected = V.stall * 0.5 + V.rack * 1.0 - V.exposure - V.water
+    assert scores(seen, V, P)["spray_dumpster"] == pytest.approx(expected)
+    fan_off = dataclasses.replace(seen, fan_on=False)
+    assert scores(fan_off, V, P)["spray_dumpster"] == pytest.approx(V.stall * 0.5 - V.exposure - V.water)
+
+
+def test_the_room_head_is_worth_the_racks_threat_less_the_wetting() -> None:
+    hot = _seen(rack_c=CFG.room.rack.trip_c)
+    assert scores(hot, V, P)["spray_room"] == pytest.approx(V.rack * (1.0 - P.wet_cost) - V.exposure - V.water)
+
+
+def test_a_request_adds_heed_only_while_it_is_fresh() -> None:
+    plain = scores(_seen(burning=("stall",)), V, P)["spray_stall"]
+    fresh = scores(_seen(burning=("stall",), request="spray_stall", request_age_s=P.request_s), V, P)
+    stale = scores(_seen(burning=("stall",), request="spray_stall", request_age_s=P.request_s + 0.1), V, P)
+    assert (fresh["spray_stall"], stale["spray_stall"]) == (pytest.approx(plain + V.heed), plain)
+
+
+def test_a_tripped_rack_is_down_whatever_scores() -> None:
+    assert decide(_seen(tripped=True, burning=("stall",)), V, P, since_act_s=1e9) == ai.AiDecision("down", None, 0.0)
+
+
+def test_it_acts_only_over_the_threshold_and_after_the_cooldown() -> None:
+    eager = dataclasses.replace(V, water=0.0, heed=0.0)
+    seen = _seen(burning=("stall",))
+    assert decide(seen, eager, P, since_act_s=P.cooldown_s).act == "spray_stall"
+    assert decide(seen, eager, P, since_act_s=P.cooldown_s - 0.1).state == "idle", "the cooldown holds it back"
+    timid = dataclasses.replace(P, act_threshold=eager.stall - eager.exposure)
+    held = decide(seen, eager, timid, since_act_s=1e9)
+    assert (held.state, held.score) == ("idle", pytest.approx(eager.stall - eager.exposure))
+
+
+def test_nothing_to_score_is_idle() -> None:
+    assert decide(_seen(tank_full=False, fan_on=True), V, P, since_act_s=1e9).state == "idle"
+
+
+def test_a_tie_goes_to_the_earlier_act() -> None:
+    flat = AiValues(rack=0.0, stall=1.0, exposure=0.0, water=0.0, heed=0.0)
+    seen = _seen(burning=("dumpster", "stall"), stall_threat=1.0)
+    assert decide(seen, flat, P, since_act_s=1e9).act == "spray_dumpster"  # ACTS lists the dumpster first
+
+
+@pytest.mark.parametrize(
+    ("words", "asked"),
+    [
+        ("Turn the fan off!", "fan_off"),
+        ("stop the fan", "fan_off"),
+        ("start the fan", "fan_on"),
+        ("fan on please", "fan_on"),
+        ("the fan", None),
+        ("SPRAY THE STALL", "spray_stall"),
+        ("hose the dumpster", "spray_dumpster"),
+        ("water on the bin", "spray_dumpster"),
+        ("douse your rack", "spray_room"),
+        ("water", None),
+        ("hello there", None),
+    ],
+)
+def test_words_become_a_request_from_the_closed_set_or_none(words: str, asked: str | None) -> None:
+    assert request_from(words) == asked
+    assert asked is None or asked in ai.REQUESTS
+
+
+# --- DataCenter: what acting and talking cost ------------------------------------------------------------------------
+
+
+def test_a_reply_costs_a_talk_and_one_exposure_unless_the_rack_is_down() -> None:
+    dc = DataCenter(CFG)
+    core = dc.rack.core_c
+    dc.hear("fan_off")
+    assert (dc.request, dc.exposure) == ("fan_off", 1)
+    assert dc.rack.core_c == pytest.approx(core + P.talk_heat_j / CFG.room.rack.capacity_j_k)
+    dc.rack.tripped_s = 1.0
+    dc.hear(None)
+    assert (dc.request, dc.exposure) == (None, 1), "a tripped rack hears, and can't answer"
+
+
+def test_an_act_costs_act_heat_and_one_exposure_and_restarts_the_cooldown() -> None:
+    dc = DataCenter(CFG)
+    dc.air_c, dc.intake_c, dc.since_act_s = 25.0, 25.0 + 2 * P.fan_band_k, 1e9  # a hot intake: switch the fan off
+    core = dc.rack.core_c
+    acted = dc.think([], 0.0, 0.1)
+    assert (acted.decision.act, acted.douse, dc.fan_on, dc.exposure, dc.since_act_s) == ("fan_off", None, False, 1, 0)
+    assert dc.rack.core_c == pytest.approx(core + P.act_heat_j / CFG.room.rack.capacity_j_k)
+
+
+def test_the_alley_head_empties_the_tank_and_hands_its_target_back() -> None:
+    dc = DataCenter(CFG)
+    dc.since_act_s = 1e9
+    dc.hear("spray_stall")
+    acted = dc.think(["stall"], 0.0, 0.1)
+    assert (acted.douse, dc.tank.full, dc.tank.spent_on, dc.ai_state) == ("stall", False, "stall", "spray_stall")
+
+
+def test_the_room_head_is_out_of_reach_with_the_shipped_values() -> None:
+    # Its best score, a rack at its trip and the player asking, is under the threshold (found 2026-12-17; week 3).
+    best = scores(_seen(rack_c=CFG.room.rack.trip_c, request="spray_room"), V, P)["spray_room"]
+    assert best == pytest.approx(V.rack * (1.0 - P.wet_cost) - V.exposure - V.water + V.heed)
+    assert best <= P.act_threshold
+
+
+def test_the_room_head_cools_the_room_and_wets_the_rack() -> None:
+    free = dataclasses.replace(
+        CFG.ai, values=dataclasses.replace(V, water=0.0), mind=dataclasses.replace(P, wet_cost=0)
+    )
+    keen = dataclasses.replace(CFG, ai=free)  # water and wetting free, so the room head is in reach
+    dc = DataCenter(keen)
+    dc.since_act_s, dc.fan_on = 1e9, False
+    dc.rack.core_c, dc.air_c = CFG.room.rack.trip_c - 0.01, 60.0  # a rack about to trip: the room head pays
+    dc.intake_c = dc.air_c  # and the fan would change nothing
+    acted = dc.think([], 0.0, 0.1)
+    assert (acted.decision.act, acted.douse, dc.tank.spent_on) == ("spray_room", None, "room")
+    assert dc.air_c < 60.0
+    assert dc.rack.tripped
+    assert dc.rack.tripped_s == CFG.room.tank.wet_trip_s

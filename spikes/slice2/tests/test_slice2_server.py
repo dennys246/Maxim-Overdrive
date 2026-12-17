@@ -394,7 +394,7 @@ def test_an_answer_is_made_in_the_vendors_current_state_and_told_what_it_last_sa
     server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
     sim.vendor_state = "warn"
     server._ask_for_lines([{"what": "npc", "state": "warn", "target": "crate"}])  # the vendor saw the crate burn
-    server._answer("what do I do?")
+    server._hear("what do I do?")
     lines = []
     while len(lines) < 2:  # the bark, then the answer, in the order they were asked
         voice._pending[0].result(timeout=10)
@@ -415,7 +415,7 @@ def test_an_answer_in_comment_is_told_the_core_temperature_now() -> None:
     sim.vendor_state = "comment"
     server._last_npc_event = {"what": "npc", "state": "comment", "player_core_c": 82.0}
     sim.heat.core_c = 110.0
-    server._answer("how bad is it?")
+    server._hear("how bad is it?")
     voice._pending[0].result(timeout=10)
     server.close()
     assert "overheating, at 110 C" in prompts[0]

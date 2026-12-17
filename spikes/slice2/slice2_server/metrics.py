@@ -50,6 +50,9 @@ class Observer:
     fan_ticks: int = 0  # ticks the fan ran (switched on: a trip leaves it as it was)
     rack_max_c: float | None = None
     rack_trips: int = 0
+    ai_acts: dict[str, int] = field(default_factory=dict)  # act -> times the AI did it
+    ai_heard: int = 0  # the player's words that reached the AI's camera
+    ai_doused: int = 0  # douses by the AI's alley head (of ``douses``)
     _rack_was_tripped: bool = False
     _was_tripped: bool = False
     _was_in_puddle: bool = False
@@ -69,13 +72,13 @@ class Observer:
             self.trips += 1
         self._was_tripped = sim.heat.tripped
         self.puddle_ticks += alley.in_puddle(sim.body.x, sim.body.y)
-        self.room_max_c = max(sim.room_c, self.room_max_c if self.room_max_c is not None else sim.room_c)
-        intake = sim.intake_c()
-        self.intake_max_c = max(intake, self.intake_max_c if self.intake_max_c is not None else intake)
-        self.fan_ticks += sim.fan_on
-        self.rack_max_c = max(sim.rack.core_c, self.rack_max_c if self.rack_max_c is not None else sim.rack.core_c)
-        self.rack_trips += sim.rack.tripped and not self._rack_was_tripped
-        self._rack_was_tripped = sim.rack.tripped
+        dc = sim.dc
+        self.room_max_c = max(dc.air_c, self.room_max_c if self.room_max_c is not None else dc.air_c)
+        self.intake_max_c = max(dc.intake_c, self.intake_max_c if self.intake_max_c is not None else dc.intake_c)
+        self.fan_ticks += dc.fan_on
+        self.rack_max_c = max(dc.rack.core_c, self.rack_max_c if self.rack_max_c is not None else dc.rack.core_c)
+        self.rack_trips += dc.rack.tripped and not self._rack_was_tripped
+        self._rack_was_tripped = dc.rack.tripped
         for event in events:
             self._count(event)
 
@@ -92,6 +95,12 @@ class Observer:
             self.burnouts += 1
         elif what == "doused":
             self.douses += 1
+            self.ai_doused += event.get("by") == "ai"
+        elif what == "ai" and event["act"] is not None:
+            act = str(event["act"])
+            self.ai_acts[act] = self.ai_acts.get(act, 0) + 1
+        elif what == "ai_heard":
+            self.ai_heard += 1
         elif what == "npc":
             state = str(event["state"])
             self.vendor_states[state] = self.vendor_states.get(state, 0) + 1
@@ -247,6 +256,7 @@ def session_metrics(path: Path) -> dict[str, object]:
         "replayed": counts,
         "voice": line_numbers(parts.lines),
         "said": sum(isinstance(i, Say) for t in counted for i in parts.ticks[t]),  # player lines, answered or not
+        "ai_exposure": sim.dc.exposure,  # at the log's end: every act and reply
         "budget": stat_numbers(parts.stats),
     }
 
@@ -297,6 +307,8 @@ def report(m: dict[str, object]) -> str:
         f"strikes: {r['strikes']} ({r['overdrive_strikes']} in Overdrive)",
         f"room: hottest {_c(r['room_max_c'])}, intake hottest {_c(r['intake_max_c'])}, "
         f"fan on {r['fan_ticks'] * TICK_S:.0f} s; rack hottest {_c(r['rack_max_c'])}, tripped {r['rack_trips']} times",
+        f"AI: acts {r['ai_acts'] or 'none'}, {r['ai_doused']} of the douses, heard the player {r['ai_heard']} times, "
+        f"exposure {m.get('ai_exposure', 0)}",
         f"voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}, "
         f"{v['replies']} answering the player (of {m.get('said', 0)} said); "
         f"latency p95 {v['latency_p95_s']} s, queue p95 {v['queued_p95_s']} s",

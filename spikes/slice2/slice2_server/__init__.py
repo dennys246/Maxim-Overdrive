@@ -7,11 +7,13 @@ real step 5b (bodies), 7 (protocol) or 8 (tile); each piece is deleted or rebuil
 
 WIRE_VERSION = "slice2-2"  # the wire and every data file: 1 adds the state's room and reshapes room.yaml (no leak);
 # 2 adds the welcome's see_through (the materials the client draws transparent) and room_box (where it draws the room
-# behind the window), so a client without them is refused
+# behind the window), and the AI: its ai_camera in the welcome, its lines' speaker and the state's tank_full, ai_state
+# and exposure, so a client without them is refused
 # The session log's layout (metrics.py reads and writes its header). 1 was the first on step 5a's Simulation; 2 adds
 # the data files the session was played on. Older logs are refused by name. Slice 2's 1 copied slice 1's 2; its 2
 # adds room.yaml to the logged data files; 3 gives room.yaml's rack its node's constants; 4 drops the room's envelope
-# and the intake's cap from it; 5 is the same layout under rules 5, so a log-4 log is refused by name. The header also
+# and the intake's cap from it; 5 is rules 5 and the AI: its data file (ai.yaml), room.yaml's tank, the server's ask
+# intent and a line's speaker, so a log-4 log is refused by name. The header also
 # names the engine's tick and physics cadence, refused when they differ; a change to the engine's arithmetic shows as
 # a replay that doesn't match, which the committed log in tests/fixtures/ turns red in the gate.
 LOG_VERSION = "slice2-log-5"
@@ -22,9 +24,9 @@ LOG_VERSION = "slice2-log-5"
 # room's air node; 3, the rack's node and radiation's line of sight; 4, the review's fold: the dumpster off the wall
 # under a ducted intake, CFAST's plume constants, no envelope, a trip that leaves the fan alone, the fan's draw
 # debited from the fire and capped by the fan's share of the plume's mass (never published before that cap, so 4 names
-# the rules with it); 5, the vendor's stall as a fuel object and the window's glass in the data center's wall (never
-# published between the two). Each of slice 2's rule changes bumps LOG_VERSION too, so an old log is refused by name
-# rather than replaying to a different end.
+# the rules with it); 5, the vendor's stall as a fuel object, the window's glass in the data center's wall, and the AI
+# with its tank (none published between them). Each of slice 2's rule changes bumps LOG_VERSION too, so an old log is
+# refused by name rather than replaying to a different end.
 RULES_VERSION = "slice2-rules-5"
 # The grids a session runs on: 0.2 m only. The shipped bodies move up to 0.075 m a substep, over half a 0.1 m cell, so a
 # 0.1 m world is refused when it is built (body.check_no_tunnelling); slice 2's build review (delta 4) found fold 2 had

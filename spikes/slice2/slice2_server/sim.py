@@ -25,11 +25,12 @@ from simcore.core.intents import Strike as StrikeAction
 from simcore.core.scene import Box
 from simcore.core.simulation import SimConfig, Simulation
 from simcore.core.world import HeatSource, World
-from slice2_server import alley, heat_debt, los, npc, rack, room
+from slice2_server import alley, heat_debt, los, npc, room
 from slice2_server.body import Body, Cells, Command, blocked, check_no_tunnelling, impulse, step
 from slice2_server.config import NPC_STATES, SliceConfig
+from slice2_server.data_center import DataCenter
 from slice2_server.fire import Decision, Fire, Fuel, FuelMaterial, Point, fuels_from, nearest_point
-from slice2_server.intents import Intent, Kindle, Move, Say, Strike
+from slice2_server.intents import Ask, Intent, Kindle, Move, Say, Strike
 from slice2_server.reach import nearest_in_front
 
 CHEST_M = 1.0  # where on the body radiation and air temperature are read, above the feet
@@ -63,14 +64,8 @@ class Sim:
         v = config.npc.vendor
         self.vendor = Body(v.stall_x, v.stall_y, feet_z=alley.FLOOR_TOP_M, yaw=math.pi)
         self.vendor_state, self.charges = "idle", v.charges
-        self.room_c = config.room.room.start_c
-        self.rack = rack.start(config.room.rack)
-        # The fan is switched on all session until the AI's tree (plan §3.5, week 2) decides when; it is state, so
-        # the digest and the client read it, and the AI will only switch it. A tripped rack leaves it as it was
-        # (owner, 2026-12-14): the trip takes the AI's hand off the switch, not the fan's power.
-        self.fan_on = True
-        self._plumes: tuple[room.Plume, ...] = ()  # the fires' plumes this tick, as the room and the intake read them
-        self._intake_c = config.room.outdoor_c  # the fan's air this tick: what the room takes while the fan runs
+        self.dc = DataCenter(config)  # the room's air, the fan, the rack, the tank and the AI behind the wall
+        self._douse_by: dict[str, str] = {}  # who asked for each douse the fire hasn't committed yet: vendor or ai
         if blocked(
             Cells(self.frame.solid, self.frame.dx_m), self.vendor.x, self.vendor.y, self.vendor.feet_z, config.body
         ):
@@ -106,6 +101,7 @@ class Sim:
         cells = Cells(frame.solid, frame.dx_m)
         step(self.body, command, cells, self.config.body, self.tick_s)
         events += self._vendor_step(cells)
+        events += self._ai_step()
         self._heat_body(command)
         decisions, fire_events = self.fire.step(self.tick_s)
         drawn = self._ventilate(decisions)
@@ -147,7 +143,10 @@ class Sim:
         if isinstance(intent, Strike):
             return self._strike()
         if isinstance(intent, Say):
-            return None  # words reach the vendor's voice on the server, never the simulation
+            return None  # words reach the voices on the server, never the simulation
+        if isinstance(intent, Ask):  # the server's mapping of words the AI heard: a request it weighs, and a reply
+            self.dc.hear(intent.act)
+            return {"type": "event", "what": "ai_heard", "act": intent.act}
         raise TypeError(f"not an intent: {type(intent).__name__}")  # a programming error: intents are parsed first
 
     def _effective(self, command: Command) -> Command:
@@ -158,6 +157,12 @@ class Sim:
 
     def _chest(self) -> Point:
         return (self.body.x, self.body.y, self.body.feet_z + CHEST_M)
+
+    def ai_hears(self) -> bool:
+        """Whether the player's words reach the AI: their chest within ``hear_range_m`` of its camera (plan §3.4).
+        The server asks this when words arrive and logs what it decided as an ``ask``, so replay never asks it."""
+        m = self.config.ai.mind
+        return math.dist(self._chest(), (m.camera_x, m.camera_y, m.camera_z)) <= m.hear_range_m
 
     def _heat_body(self, command: Command) -> None:
         heat_debt.step(
@@ -170,16 +175,6 @@ class Sim:
             dt=self.tick_s,
         )
 
-    @property
-    def plumes(self) -> tuple[room.Plume, ...]:
-        """The burning fires' plumes this tick, as the room and the intake read them."""
-        return self._plumes
-
-    def intake_c(self) -> float:
-        """The air the fan's intake takes in this tick: the alley's air plus the heat its draw carries from every
-        burning fire's plume (``room.draws``); the room reads this, and so do the client and the metrics."""
-        return self._intake_c
-
     def _sight(self, source: str, a: Point, b: Point, target: str | None) -> bool:
         """Radiation's line of sight through the cells as they are now (``los.py``)."""
         f = self.frame
@@ -187,21 +182,13 @@ class Sim:
         return los.clear(f.material, f.fields["region_id"], f.dx_m, a, b, passing=self._passing, own=own)
 
     def _ventilate(self, decisions: Sequence[Decision]) -> dict[str, float]:
-        """Step the rack and then the room's air over the tick, with the fires as they burn this tick held over it.
-        The room takes what the rack shed and, while the fan runs, the plume heat its air carries; returns that heat
-        per fire, which leaves the fire's convective power for the cells (``room.py``, the books)."""
-        r, rf = self.config.room, self.config.fuel.fire.radiant_fraction
+        """The data center's air over the tick, with the fires as they burn this tick held over it; returns the heat
+        the fan takes from each fire, which leaves its convective power for the cells (``room.py``, the books)."""
+        rf = self.config.fuel.fire.radiant_fraction
         burning = [d for d in decisions if not d.out]
-        self._plumes = tuple(_plume(self.fire.fuels[d.region], d.power_w, rf) for d in burning)
-        at, flow = room.Intake(*alley.INTAKE_M), r.room.fan_flow_kg_s
-        drawn = room.draws(self._plumes, at, outdoor_c=r.outdoor_c, flow_kg_s=flow)
-        self._intake_c = r.outdoor_c + sum(drawn) / (flow * room.AIR_CP_J_KG_K)
-        shed_w = rack.step(self.rack, r.rack, air_c=self.room_c, dt=self.tick_s)
-        self.room_c = room.step(
-            self.room_c, r.room, rack_w=shed_w, fan_on=self.fan_on, intake_c=self._intake_c, dt=self.tick_s
-        )
-        taken = drawn if self.fan_on else tuple(0.0 for _ in drawn)
-        return {d.region: w for d, w in zip(burning, taken, strict=True)}
+        plumes = tuple(_plume(self.fire.fuels[d.region], d.power_w, rf) for d in burning)
+        drawn = self.dc.ventilate(plumes, self.tick_s)
+        return {d.region: w for d, w in zip(burning, drawn, strict=True)}
 
     def _apply(self, decision: Decision, drawn_w: float) -> None:
         if decision.out:
@@ -260,6 +247,7 @@ class Sim:
             npc.face(v, *self._facing_point(decision, b))
         if decision.douse is not None:
             self.fire.douse(decision.douse)  # an ask: the fire commits it in its step, beside the world's change
+            self._douse_by.setdefault(decision.douse, "vendor")
         return self._vendor_becomes(decision.state, decision.target)
 
     def _vendor_becomes(self, state: str, target: str | None) -> list[dict[str, object]]:
@@ -269,14 +257,35 @@ class Sim:
         self.vendor_state = state
         return [{"type": "event", "what": "npc", "state": state, "target": target, "player_core_c": self.heat.core_c}]
 
+    def _ai_step(self) -> list[dict[str, object]]:
+        """The AI perceives (by its listed inputs), decides and acts; its alley head's douse goes to the fire."""
+        burning = [name for name, f in self.fire.fuels.items() if f.burning]
+        stall = self.fire.fuels.get("stall")
+        threat = 0.0
+        if stall is not None and not stall.burning and not stall.burnt_out:
+            threat = self.fire.flux_on("stall") / self.fire.critical_flux_w_m2("stall")
+        before = self.dc.ai_state
+        acted = self.dc.think(burning, threat, self.tick_s)
+        if acted.douse is not None:
+            self.fire.douse(acted.douse)
+            self._douse_by.setdefault(acted.douse, "ai")
+        d = acted.decision
+        if d.state == before:
+            return []
+        return [{"type": "event", "what": "ai", "state": d.state, "act": d.act, "score": d.score,
+                 "exposure": self.dc.exposure}]  # fmt: skip
+
     def _after_fire(self, fire_events: list[dict[str, object]]) -> list[dict[str, object]]:
-        """A douse the fire committed spends the vendor's charge (only the vendor douses)."""
+        """A douse the fire committed: the vendor's spends its charge; the AI's spent its tank when it acted."""
         events = []
+        asked, self._douse_by = self._douse_by, {}
         for event in fire_events:
             if event["what"] == "doused":
-                self.charges -= 1
-                event["by"] = "vendor"
-                events += self._vendor_becomes("doused", str(event["region"]))
+                by = asked.get(str(event["region"]), "vendor")
+                event["by"] = by
+                if by == "vendor":
+                    self.charges -= 1
+                    events += self._vendor_becomes("doused", str(event["region"]))
         return events
 
     def _facing_point(self, decision: npc.NpcDecision, player: Body) -> tuple[float, float]:
@@ -295,9 +304,8 @@ class Sim:
 
     def digest(self) -> str:
         """Every bit of state that replay must reproduce, and that later ticks depend on: cells, body, command, heat,
-        the vendor, the room's air, its fan and the rack, the fires (their growth clocks included) and the world's heat
-        sources. Complete only because
-        physics runs every tick (``ENGINE``)."""
+        the vendor, the data center (its air, fan, rack, tank and AI), the fires (their growth clocks included) and
+        the world's heat sources. Complete only because physics runs every tick (``ENGINE``)."""
         f, h = self.frame, hashlib.sha256()
         for array in (f.material, f.integrity, f.temperature):
             h.update(array.tobytes())
@@ -307,9 +315,7 @@ class Sim:
             *astuple(self.heat),
             *astuple(self.vendor),
             self.charges,
-            self.room_c,
-            self.fan_on,
-            *astuple(self.rack),
+            *self.dc.numbers(),
         ]
         numbers.append(NPC_STATES.index(self.vendor_state))
         for fuel in self.fire.fuels.values():

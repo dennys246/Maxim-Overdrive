@@ -5,6 +5,7 @@ import dataclasses
 import math
 
 import pytest
+from slice2_quiet import quiet
 from slice2_server import alley, config, rack, room
 from slice2_server.body import Body
 from slice2_server.intents import Kindle
@@ -12,9 +13,10 @@ from slice2_server.sim import Sim
 
 C = config.load()
 # No douse: the vendor's one charge would put the young dumpster fire out, and the vendor is week 2's to retune. No
-# stall either: the dumpster lights it near 120 s, and these tests are about one plume at the intake.
+# stall either: the dumpster lights it near 120 s, and these tests are about one plume at the intake. And an AI that
+# never acts, so the fan stays where each test puts it.
 NO_DOUSE = dataclasses.replace(
-    C,
+    quiet(C),
     npc=dataclasses.replace(C.npc, vendor=dataclasses.replace(C.npc.vendor, charges=0)),
     fuel=dataclasses.replace(C.fuel, objects={k: v for k, v in C.fuel.objects.items() if k != "stall"}),
 )
@@ -26,7 +28,7 @@ SOUTH_OF_IT = Body(2.8, 1.5, alley.FLOOR_TOP_M, yaw=math.pi / 2)  # south of the
 
 def _run(*, kindle: bool, fan_on: bool = True, ticks: int = TICKS) -> Sim:
     sim = Sim(NO_DOUSE)
-    sim.fan_on = fan_on
+    sim.dc.fan_on = fan_on
     sim.body = dataclasses.replace(SOUTH_OF_IT)
     if kindle:
         events = sim.step([Kindle()])
@@ -49,7 +51,7 @@ def test_a_burning_box_becomes_its_plume_by_its_top_face_disc_and_convective_sha
     sim = _run(kindle=True, ticks=600)
     before = sim.fire.fuels["dumpster"].released_j
     sim.step([])
-    (plume,) = sim.plumes
+    (plume,) = sim.dc.plumes
     power = (sim.fire.fuels["dumpster"].released_j - before) / sim.tick_s  # what the fire released this tick
     assert plume.power_w == pytest.approx(power, rel=1e-9)
     assert plume.convective_w == pytest.approx(0.7 * power, rel=1e-12)  # fuel.yaml's radiant fraction is 0.3
@@ -59,13 +61,13 @@ def test_a_burning_box_becomes_its_plume_by_its_top_face_disc_and_convective_sha
 
 def test_every_joule_of_the_plume_lands_once_in_the_cells_or_the_room() -> None:
     sim, r = _run(kindle=True, ticks=600), NO_DOUSE.room
-    (plume,) = sim.plumes
-    (drawn,) = room.draws(sim.plumes, room.Intake(*alley.INTAKE_M), outdoor_c=r.outdoor_c, flow_kg_s=0.5)
+    (plume,) = sim.dc.plumes
+    (drawn,) = room.draws(sim.dc.plumes, room.Intake(*alley.INTAKE_M), outdoor_c=r.outdoor_c, flow_kg_s=0.5)
     assert drawn > 0.1 * plume.convective_w, "a precondition: the fan draws a real share"
-    assert sim.intake_c() == pytest.approx(r.outdoor_c + drawn / (0.5 * room.AIR_CP_J_KG_K), rel=1e-12), "one intake"
+    assert sim.dc.intake_c == pytest.approx(r.outdoor_c + drawn / (0.5 * room.AIR_CP_J_KG_K), rel=1e-12), "one intake"
     assert sim.sources["fire:dumpster"].power_w + drawn == pytest.approx(plume.convective_w, rel=1e-12)
     off = _run(kindle=True, ticks=600, fan_on=False)
-    (plume_off,) = off.plumes
+    (plume_off,) = off.dc.plumes
     assert off.sources["fire:dumpster"].power_w == plume_off.convective_w, "with the fan off the cells get it all"
 
 
@@ -73,7 +75,7 @@ def test_at_its_peak_the_fan_takes_its_share_of_the_plumes_mass_not_the_whole_fi
     # The build review's delta DP1: with the intake on the plume's axis the fan took 98-100% of the fire's heat. Its
     # air is a share of the plume's flow there (CFAST TR eq. 3.17), and only that share of the heat goes with it.
     sim, r = _run(kindle=True, ticks=1200), NO_DOUSE.room
-    (plume,) = sim.plumes
+    (plume,) = sim.dc.plumes
     ambient_k = r.outdoor_c + 273.15
     share = 1.0 - sim.sources["fire:dumpster"].power_w / plume.convective_w
     tip_z = plume.base_z_m + room.flame_height_m(plume, ambient_k=ambient_k)
@@ -86,15 +88,15 @@ def test_at_its_peak_the_fan_takes_its_share_of_the_plumes_mass_not_the_whole_fi
 def test_a_lit_dumpster_heats_the_fans_intake_and_through_it_the_room() -> None:
     lit, cold = _run(kindle=True), _run(kindle=False)
     assert lit.fire.fuels["dumpster"].burning
-    assert cold.intake_c() == C.room.outdoor_c, "no fire: the intake draws the alley's air"
-    assert lit.intake_c() > C.room.outdoor_c + 50.0, "a grown fire's plume reaches the intake"
-    assert lit.room_c > cold.room_c + 10.0, "the fan drew the plume's heat into the room"
+    assert cold.dc.intake_c == C.room.outdoor_c, "no fire: the intake draws the alley's air"
+    assert lit.dc.intake_c > C.room.outdoor_c + 50.0, "a grown fire's plume reaches the intake"
+    assert lit.dc.air_c > cold.dc.air_c + 10.0, "the fan drew the plume's heat into the room"
 
 
 def test_with_the_fan_off_the_plume_never_reaches_the_room() -> None:
     lit, cold = _run(kindle=True, fan_on=False), _run(kindle=False, fan_on=False)
-    assert lit.intake_c() > C.room.outdoor_c + 50.0, "a precondition: the plume is there"
-    assert lit.room_c == cold.room_c
+    assert lit.dc.intake_c > C.room.outdoor_c + 50.0, "a precondition: the plume is there"
+    assert lit.dc.air_c == cold.dc.air_c
 
 
 def test_the_room_in_the_sim_is_the_rack_and_room_closed_forms_chained_over_the_ticks() -> None:
@@ -106,20 +108,20 @@ def test_the_room_in_the_sim_is_the_rack_and_room_closed_forms_chained_over_the_
     flow = r.room.fan_flow_kg_s
     for tick in range(300):
         sim.step([Kindle()] if tick == 0 else [])
-        drawn = room.draws(sim.plumes, room.Intake(*alley.INTAKE_M), outdoor_c=r.outdoor_c, flow_kg_s=flow)
+        drawn = room.draws(sim.dc.plumes, room.Intake(*alley.INTAKE_M), outdoor_c=r.outdoor_c, flow_kg_s=flow)
         shed = rack.step(server, r.rack, air_c=expected, dt=sim.tick_s)
         intake = r.outdoor_c + sum(drawn) / (flow * room.AIR_CP_J_KG_K)
         expected = room.step(expected, r.room, rack_w=shed, fan_on=True, intake_c=intake, dt=sim.tick_s)
-        assert (sim.room_c, sim.rack.core_c) == (expected, server.core_c)
-    assert sim.plumes, "a precondition: the dumpster burned"
+        assert (sim.dc.air_c, sim.dc.rack.core_c) == (expected, server.core_c)
+    assert sim.dc.plumes, "a precondition: the dumpster burned"
 
 
 def test_the_room_and_the_fan_are_in_the_digest() -> None:
     a, b = _run(kindle=False, ticks=1), _run(kindle=False, ticks=1)
     assert a.digest() == b.digest()
-    b.room_c += 1e-9
+    b.dc.air_c += 1e-9
     assert a.digest() != b.digest()
-    b.room_c, b.fan_on = a.room_c, False
+    b.dc.air_c, b.dc.fan_on = a.dc.air_c, False
     assert a.digest() != b.digest()
 
 
@@ -129,20 +131,20 @@ def test_the_week_1_run_replays_bit_for_bit() -> None:
 
 def test_a_tripped_rack_leaves_the_fan_running() -> None:
     sim, r = Sim(NO_DOUSE), NO_DOUSE.room
-    sim.rack.core_c = r.rack.trip_c + 1.0
+    sim.dc.rack.core_c = r.rack.trip_c + 1.0
     sim.step([])
-    assert sim.rack.tripped
-    assert sim.fan_on, "the trip takes the AI's hand off the switch, not the fan (owner, 2026-12-14)"
-    room_before, server = sim.room_c, dataclasses.replace(sim.rack)
+    assert sim.dc.rack.tripped
+    assert sim.dc.fan_on, "the trip takes the AI's hand off the switch, not the fan (owner, 2026-12-14)"
+    room_before, server = sim.dc.air_c, dataclasses.replace(sim.dc.rack)
     sim.step([])
     shed = rack.step(server, r.rack, air_c=room_before, dt=sim.tick_s)
     ventilated = room.step(room_before, r.room, rack_w=shed, fan_on=True, intake_c=r.outdoor_c, dt=sim.tick_s)
-    assert sim.room_c == ventilated
+    assert sim.dc.air_c == ventilated
 
 
 def test_the_rack_is_in_the_digest() -> None:
     a, b = _run(kindle=False, ticks=1), _run(kindle=False, ticks=1)
-    b.rack.core_c += 1e-9
+    b.dc.rack.core_c += 1e-9
     assert a.digest() != b.digest()
-    b.rack.core_c, b.rack.tripped_s = a.rack.core_c, 1.0
+    b.dc.rack.core_c, b.dc.rack.tripped_s = a.dc.rack.core_c, 1.0
     assert a.digest() != b.digest()

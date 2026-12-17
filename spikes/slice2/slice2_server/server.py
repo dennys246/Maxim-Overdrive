@@ -24,11 +24,12 @@ from typing import IO
 
 from maxim_overdrive import data
 from slice2_server import WIRE_VERSION, alley
-from slice2_server.intents import Intent, Say, parse
+from slice2_server.ai import request_from
+from slice2_server.intents import Ask, Intent, Say, parse
 from slice2_server.logbook import MAX_TICK
 from slice2_server.sim import Sim
 from slice2_server.view import SEE_THROUGH, client_state
-from slice2_server.voice import Line, Voice, facts
+from slice2_server.voice import Line, Voice, ai_facts, facts
 from slice2_server.wire import FrameReader, WireRefused, encode
 
 MAX_OUTBOX = 8 << 20  # a client this far behind isn't reading; drop it rather than buffer without bound
@@ -83,6 +84,7 @@ class Server:
         log: IO[str],
         port: int = 0,
         voice: Voice | None = None,
+        ai_voice: Voice | None = None,
         hello_s: float = 5.0,
         wall_tick_s: float | None = None,
         clock: Callable[[], float] = time.monotonic,
@@ -104,8 +106,10 @@ class Server:
         self._pending: list[tuple[Intent, dict[str, object]]] = []
         self.meter = Meter()
         self._voice = voice  # the vendor's lines: server side, never read by the simulation
+        self._ai_voice = ai_voice  # the AI's, through its camera's speaker: the same, never read by the simulation
         self._stop = threading.Event()
         self._last_npc_event: Mapping[str, object] = {"state": "idle"}  # what the vendor last saw, for its answers
+        self._last_ai_event: Mapping[str, object] = {"state": "idle"}  # the AI's last change of state, for its answers
 
     # The loop ---------------------------------------------------------------------------------------------------
 
@@ -155,8 +159,9 @@ class Server:
             self._drop("server closing")
         self._sel.close()
         self._listener.close()
-        if self._voice is not None:
-            self._voice.close()
+        for voice in (self._voice, self._ai_voice):
+            if voice is not None:
+                voice.close()
 
     def _tick(self) -> None:
         pending, self._pending = self._pending, []
@@ -177,34 +182,47 @@ class Server:
             self._report()
 
     def _ask_for_lines(self, events: list[dict[str, object]]) -> None:
-        """A change of the vendor's state asks its voice for a line; a canned line (no model) comes back at once."""
-        if self._voice is None:
-            return
+        """A change of the vendor's state, or of the AI's to anything but idle, asks that speaker's voice for a line;
+        a canned line (no model) comes back at once."""
         for event in events:
             if event["what"] == "npc":
                 self._last_npc_event = event
-                line = self._voice.request(str(event["state"]), facts(event))
-                if line is not None:
-                    self._send_line(line)
+                self._say(self._voice, "vendor", lambda v, e=event: v.request(str(e["state"]), facts(e)))
+            elif event["what"] == "ai":
+                self._last_ai_event = event
+                if event["state"] != "idle":
+                    self._say(self._ai_voice, "ai", lambda v, e=event: v.request(str(e["state"]), ai_facts(e)))
 
-    def _answer(self, said: str) -> None:
-        """A turn of talk: the vendor answers in the state it is in, told what it last saw happen and the player's
-        core temperature now (the event's was the one when the state began)."""
-        assert self._voice is not None
-        seen = {**self._last_npc_event, "player_core_c": self.sim.heat.core_c}
-        line = self._voice.answer(self.sim.vendor_state, facts(seen), said)
-        if line is not None:
-            self._send_line(line)
+    def _hear(self, said: str) -> list[tuple[Intent, dict[str, object]]]:
+        """Words near the AI's camera reach the AI, else the vendor (plan §3.4). The AI hears them as a request from
+        its closed set, which the server makes here and logs beside the words as an ``ask``: replay reads that, never
+        the words. Either speaker answers; the answer is a line and nothing else."""
+        if not self.sim.ai_hears():
+            seen = {**self._last_npc_event, "player_core_c": self.sim.heat.core_c}
+            self._say(self._voice, "vendor", lambda v: v.answer(self.sim.vendor_state, facts(seen), said))
+            return []
+        act = request_from(said)
+        seen = {**self._last_ai_event, "exposure": self.sim.dc.exposure}
+        self._say(self._ai_voice, "ai", lambda v: v.answer(self.sim.dc.ai_state, ai_facts(seen), said))
+        return [(Ask(act), {"type": "ask", "act": act})]
+
+    def _say(self, voice: Voice | None, speaker: str, ask: Callable[[Voice], Line | None]) -> None:
+        if voice is not None:
+            line = ask(voice)
+            if line is not None:
+                self._send_line(line, speaker)
 
     def _deliver_lines(self) -> None:
-        if self._voice is not None:
-            for line in self._voice.ready():
-                self._send_line(line)
+        for voice, speaker in ((self._voice, "vendor"), (self._ai_voice, "ai")):
+            if voice is not None:
+                for line in voice.ready():
+                    self._send_line(line, speaker)
 
-    def _send_line(self, line: Line) -> None:
+    def _send_line(self, line: Line, speaker: str) -> None:
         """To the client, and to the session log as telemetry (replay ignores it: a line changes nothing)."""
         message: dict[str, object] = {
             "type": "npc_line",
+            "speaker": speaker,
             "text": line.text,
             "state": line.state,
             "source": line.source,
@@ -271,9 +289,12 @@ class Server:
         except WireRefused as exc:  # a malformed intent gets an error reply and changes nothing
             self._send(encode({"type": "error", "code": exc.code, "detail": exc.detail}))
             return
-        if isinstance(intent, Say) and self._voice is not None:
-            self._answer(intent.text)  # words reach the voice; the simulation ignores them
+        if isinstance(intent, Ask):  # the server's mapping of words, never the client's to make
+            self._send(encode({"type": "error", "code": "bad_intent", "detail": "ask is the server's, not a client's"}))
+            return
         self._pending.append((intent, message))
+        if isinstance(intent, Say):  # words reach a voice, and the AI as a logged request; never an act
+            self._pending += self._hear(intent.text)
 
     def _hello(self, message: dict[str, object]) -> None:
         token = message.get("token")
@@ -290,8 +311,10 @@ class Server:
         table = data.materials()
         palette = {str(m.id): list(m.color_rgb) for m in table.by_id.values()}
         see_through = sorted(table.by_name[name].id for name in SEE_THROUGH)
+        m = self.sim.config.ai.mind
         return {"type": "welcome", "version": WIRE_VERSION, "shape": list(f.shape), "dx_m": f.dx_m,
                 "tick_s": self.sim.tick_s, "palette": palette, "see_through": see_through,
+                "ai_camera": [m.camera_x, m.camera_y, m.camera_z],
                 "room_box": [[alley.DATA_CENTER_X[0], alley.DATA_CENTER_Y[0], alley.FLOOR_TOP_M],
                              [alley.DATA_CENTER_X[1], alley.DATA_CENTER_Y[1], alley.WALL_TOP_M]]}  # fmt: skip
 
