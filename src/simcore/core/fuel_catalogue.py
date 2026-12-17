@@ -473,6 +473,6 @@ def _fed_first(feeds: Mapping[str, Sequence[tuple[str, float]]]) -> list[str]:
         for other in sorted(waiting):
             if name in waiting[other]:
                 waiting[other].discard(name)
-                if not waiting[other] and other not in order:
+                if not waiting[other]:  # its last feeder is placed, and this is the one time it empties
                     ready.append(other)
     return order

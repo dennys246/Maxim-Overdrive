@@ -635,6 +635,30 @@ def test_a_product_is_weighted_by_the_most_it_can_become():
     assert looped["wax_like"] == 0.0
 
 
+def test_a_product_with_two_feeders_waits_for_both_and_sums_what_each_gives():
+    # char comes from cellulose (pyrolysis_like, 0.25) and from the board's wax loading once melted (wax_char_like,
+    # 0.2), so it is placed after both, the melt's liquid ready only after the wax, and weighs its own share plus what
+    # each can give it: the liquid's largest share is the wax's, all of which the melt moves
+    def second_feeder(doc: dict[str, Any]) -> None:
+        # an oxygen-free char, so the liquid wax (C25H52) can make it and leave a solved smoke with no negative element
+        doc["components"]["char_like"]["composition"]["fractions"] = {"C": 0.98, "H": 0.02}
+        doc["species"]["smoke_like"] = {"id": 4, "composition": {"kind": "solved"}}
+        wax_char = copy.deepcopy(doc["reactions"]["pyrolysis_like"])
+        wax_char.update(reactant="wax_liquid_like", yields={"char_like": 0.2, "smoke_like": 0.8})
+        doc["reactions"]["wax_char_like"] = wax_char
+
+    board = _recipe(RECIPE_DOCS[1])
+    loadings = {"wax_like": 50.0}
+    total = board.bulk_density_kg_m3 + 50.0
+    start = {
+        n: board.components.get(n, 0.0) * board.bulk_density_kg_m3 / total for n in ("cellulose_like", "char_like")
+    }
+    wax = 50.0 / total
+    largest = largest_fractions(board, loadings, _chemistry(second_feeder))
+    assert largest["char_like"] == start["char_like"] + math.fsum([start["cellulose_like"] * 0.25, wax * 0.2])
+    assert largest["char_like"] > largest_fractions(board, loadings, _chemistry())["char_like"]
+
+
 def test_leaving_retired_out_and_writing_it_empty_read_alike():
     # Wire S1: the two spellings read, build and digest as one value
     bare = {k: v for k, v in CHEM_DOC.items() if k != "retired"}
