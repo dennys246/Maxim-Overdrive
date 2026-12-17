@@ -14,8 +14,7 @@ writer and replay; the work counters; the move of every writer under `Simulation
 §7.1, §11.1), whose seams §5 and §6 define.
 
 **Doesn't build:** bodies and movement (5b); the protocol (step 7); agents and lanes (`phase1/agents`,
-`phase1/lanes`); the save (step 9); randomness (its seed slot is reserved, §14); new physics. Preallocated temporaries
-and the memory budget (`world_v2.md` row 3) are deferred to B5's memory item, before step 9 (owner, 2026-11-21).
+`phase1/lanes`); the save (step 9); randomness (its seed slot is reserved, §14); new physics.
 
 ## 2. Composition: no god object
 
@@ -47,9 +46,8 @@ short list of named steps (§3).
 
 ## 3. The clock and the tick
 
-- **The clock is an integer tick.** World microseconds are `tick * tick_us`; nothing stores time as a float. A
-  frame carries the tick it was published on, and seconds are derived from it where an observer asks. Tick 0 is
-  0 s; Maxim reading 0.0 as "no time" is OD-I1.
+- **The clock is an integer tick.** World microseconds are `tick * tick_us`; nothing stores time as a float. A frame
+  carries the tick it was published on, and seconds are derived from it where an observer asks. Tick 0 is 0 s.
 - **The truth constants** `tick_us` and `physics_every` are tile T3's (`tile_and_client.md` §6.1). With
   `substep_refine` (§8) they make up `SimConfig`, a frozen type built in code, hashed into the log header. No data
   file carries them in 5a.
@@ -299,13 +297,15 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
   per tick its records in key order and one line `{kind: tick_digest, tick, status, digest, raised, lanes,
   lane_chains}`: `published` with §9's digest (64 lowercase hex), `unpublished` when publication raised after the
   commit, or `rolled_back` when the tick raised before it (the last line), naming the exception's class as a wire name.
-  A lane's chain is SHA-256(last chain ‖ its `TickReport` digest), from 32 zero bytes per segment. A published line's
-  `lanes` hashes all chains in header order; `lane_chains` lists them by name on a segment's first published line and
-  100 or more ticks after the last that did, else null; both are null without lanes. A log may end mid-tick; replay
+  A lane's chain is SHA-256(last chain ‖ its `TickReport` digest), raw bytes, from 32 zero bytes per segment, advanced
+  on published ticks only. A published line's `lanes` is SHA-256 over every chain in header order (by name), in hex;
+  `lane_chains` maps each name to its chain in hex on a segment's first published line and the first 100 or more ticks
+  after the last that did, naming exactly the header's lanes; both are null otherwise. A log may end mid-tick; replay
   doesn't step that tail. Its reader refuses unknown versions and digest schemes. Record, header and key:
   `boundaries.md` §6.2, §6.3.
-- **Versions:** a v0 log migrates to v1: each line's one form is checked at its own version, tick lines gain null
-  lanes, and a non-null `sem.lanes` is refused (`bad_shape`). v2 (5b's `join` and `leave`) migrates v1 alike and
-  carries vocabulary v1 (`tile_and_client.md` §3.2) and record v1 (`boundaries.md` §6.2).
+- **Versions:** a v0 log migrates to v1: each line's one form is checked at its own version, tick lines gain null lanes,
+  `sem.vocabulary` becomes `binding_vocabulary`, and a non-null v0 SEM slot is refused (`bad_shape`). v2 (5b's `join`
+  and `leave`) migrates v1 alike and carries vocabulary v1 (`tile_and_client.md` §3.2) and record v1 (`boundaries.md`
+  §6.2).
 - **6.0a's tables** declare their `Format`s beside their types, per #32's pattern, and join the registry (§6).
 

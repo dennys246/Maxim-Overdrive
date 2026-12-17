@@ -214,18 +214,23 @@ fails.
   `next_steps/sem_5a_half.md`):
   - row lanes keyed `(name, derivation_version, producers)`, producers the closure over the laws' declared reads and
     writes at any cadence; each lane's per-tick digest computed in the core and carried by `TickReport`; the log's
-    per-segment chains, `lanes` on every published line and `lane_chains` every 100 ticks (A3-S5, W11, DP3-N2, S-F3,
-    A3-N3, O191); a committed format fixture: a toy lane's digests and chains over three ticks, in hex;
+    per-segment chains, `lanes` on every published line and `lane_chains` as `sim_core.md` §14 places them, null on
+    an unpublished or rolled-back line (A3-S5, W11, DP3-N2, S-F3, A3-N3, O191); a committed format fixture of two toy
+    lanes over three ticks, one value on a rounding tie, pinning each lane digest, chain, `lanes` and `lane_chains`
+    in hex (DR N-new-1); the reader refuses a `lane_chains` that names other lanes than the header's; the writer's
+    per-line reserve grows by the header's `lane_chains` size, tested at the 64 MiB bound with the toy rows (DE N5,
+    DW D5);
   - intent log v1 (O191; 6c's delta, Bio-faithful D2, D3): the header's `lanes` as per-lane entries, filled, the
     other slots null with their filling steps and `vocabulary` renamed `binding_vocabulary` (`boundaries.md` §6.3;
     DP3-N3, DP-F-S3); `Recorder` writes and `Replay.sem` compares the world's slots, not `EMPTY_SEM`; §5's policy,
     its reported side, and a differing chain under an equal key making the replay inexact, with the lane and tick
     named; the reader refuses a lane chain the header doesn't list;
-  - the v0 migration (`sim_core.md` §14): `read_log` reads `replay/v0/alley.log` whole, and a v0 header with a
-    non-null `sem.lanes` is refused `bad_shape` with a gate row; 5a's registry reservations move the `registry`
+  - the v0 migration (`sim_core.md` §14): `read_log` reads `replay/v0/alley.log` whole, its `vocabulary` slot read
+    as `binding_vocabulary`, and a v0 header with any non-null SEM slot is refused `bad_shape` with a gate row (DW
+    D6); 5a's registry reservations move the `registry`
     digest, so `v0/` stays byte-identical as the reading fixture, refused `content_mismatch: registry` on replay, and
     `v1/` is recorded on CI's ubuntu-26.04 image (O152 (4), O153 (2)); the golden's regeneration writes the newest
-    directory, and the replay known gap names it;
+    directory, and the cross-environment known gap's measurements are rerun on `v1/` (DE N6);
   - §7.1's seams: the `per_tick` law slot, and `contact_exchange` and `radiant_emitters` reserved in the registry
     (DP-F-N1);
   - every `forbidden` list from a recursive `_core_modules()` with `as_packages = false`, held by its equality test
@@ -235,12 +240,13 @@ fails.
     lane's key and its refusal (the agent line's PR); BF3 (step 7 on the host recorder's paths, the agent line on its
     port).
 - **Digest plants 5a can build, on a toy row** (§9; Y7, S-F4; O191): a test-only row over fixed probe points, passed
-  at construction to both the recording and the replaying world. Its reduction moved by one rounding quantum, with
-  its `derivation_version` unchanged, leaves every world digest equal and makes the replay inexact, naming the lane and
-  its first differing tick (N-F5; plant: compare no lanes, and it goes green); its `derivation_version` bumped is
-  reported in `Replay.sem` (plant: restore `EMPTY_SEM` in `replay.py`); a toy producer two hops upstream bumped alone
-  changes the row's key (A3-S5, a key test: the world part refuses a law change in replay); an unbound row added
-  stays green.
+  at construction to both the recording and the replaying world. Its reduction moved by one rounding quantum from a
+  tick between `lane_chains` lines, with its `derivation_version` unchanged, leaves every world digest equal and makes
+  the replay inexact, naming that exact tick from `lanes` and the lane from the next `lane_chains` (N-F5, DR
+  SF-new-3; plants, each turning the test red: compare no lanes; compare `lane_chains` only); its
+  `derivation_version` bumped is reported by lane name in `Replay.sem`, and an unchanged row reports nothing (DE N4;
+  plant: restore `EMPTY_SEM` in `replay.py`); a toy producer two hops upstream bumped alone changes the row's key
+  (A3-S5, a key test: the world part refuses a law change in replay); an unbound row added stays green.
 - **Deferred** (owner, 2026-11-21, `reviews/sim_core/fold.md`): preallocated temporaries and the memory budget
   (`world_v2.md` row 3), to B5's memory item, before step 9 (Perf P7).
 
@@ -712,8 +718,10 @@ Each item is a test to write in the step named.
 
 - From the SEM 5a half (O191): the bound lane's key, logged with the bindings; replay refusing a bound lane whose key
   changed, that is missing on one side, or whose chains differ under an equal key (`sem_stimuli.md` §5; BIO-1), each
-  with its plant; the header slots it fills (`boundaries.md` §6.3), each null's meaning tested until then; and the
-  tick line's bytes with per-NPC lanes, measured against `_TICK_LINE_BYTES` before the budget is set.
+  with its plant; a difference no `lane_chains` names, refused when any lane in the log is bound (O191; plant: a
+  bound lane diverging in a log's last 99 ticks); per-NPC lanes listed after the header, the format bump they need
+  (DE N2); the header slots it fills (`boundaries.md` §6.3), each null's meaning tested until then; and the tick
+  line's bytes with per-NPC lanes, measured against the writer's reserve before the budget is set.
 - From 5b (O184): a `join` with an invalid binding table is refused as a logged `agent_failed(build)`, consuming its
   `actor_id` (`sem_stimuli.md` §3.2), every rejection path tested; 5b's joins carry a null table. Per-actor imagination
   budgets (O23, `boundaries.md` §12 item 4): each archetype's values as game data through the budget step's gate,
@@ -745,8 +753,8 @@ It needs step 7: the host's stage 1 for worker speech calls `engine.text.player_
   `AGENTS_SURFACE` (`stimuli.wire`, `checks`, `readonly`) and each member's parent packages, planted with a surface
   module importing `body.spec` and with a re-export in `core/stimuli/__init__.py` (W9, Y4, A3-S1, N-N2, W-N5). The
   worker sends intents as wire data; stage 1 parses them host-side (N-S2).
-- Versions and gate rows: binding table, `BoundFrame`, receipt, `welcome`, `step_output` (W13); replay refuses an
-  unknown format version by name, planted by bumping the receipt version (W11).
+- Versions and gate rows: binding table, `BoundFrame` (a receipt's format rides it), `welcome`, `step_output` (W13);
+  replay refuses an unknown format version by name, planted by bumping the `BoundFrame` version (W11, D-BIO-4).
 - A `BoundFrame` push is never logged (`sem_stimuli.md` §4.2): a rerun that re-derives every frame from the world and
   the `join` bindings reproduces each per-tick digest, and a frame built from one perturbed input turns a digest red.
 - A stale intent gets no credit (`sem_stimuli.md` §6.2): its settle books nothing, while its receipt still reads
@@ -939,8 +947,9 @@ measured in the research (L3) or the reviews, **M** are from memory and must be 
   region's name reaches Maxim through tool registration keyed on `Entity.name`, whether or not it is perceived
   (known gap `a-region-s-authored-name-reaches-maxim-as-its-entity-s-name`). With the first body, the perceiver half
   extends to names: a name reaches an agent only while legible (a vision row with line of sight, or spoken within
-  earshot; OD-C18, Maxim #1967), held by a strict red gate until then. Depends on Maxim: OD-C16 Q6 (#1810), OD-C17
-  (#1971), OD-C19 L1 (#1970).
+  earshot; OD-C18, Maxim #1967). The first NPC body's step writes its strict red gate, with a passing test of what
+  the membrane withholds, and a Phase 3 row names what flips it (D-BIO-2). Depends on Maxim: OD-C16 Q6 (#1810),
+  OD-C17 (#1971), OD-C19 L1 (#1970).
 - **Tissue:** a 3-layer Pennes column per point (0.1 / 2 / 10 mm, a node at each declared depth; Torvi & Dale, S);
   partial contact and clothing as sub-columns and layers. Closed form: the steady profile. The join and restart
   solve it directly (started uniform at the core it needs 1,060 s to settle within 0.1 K, **D**), with a test that a

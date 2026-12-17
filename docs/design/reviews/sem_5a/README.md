@@ -55,3 +55,37 @@ independently; their reports are kept here verbatim, one file per lens and round
 - **Word budgets** (`wc -w` against `origin/main` at the merge base): `sem_stimuli.md` 5887 → 5887, `boundaries.md`
   10645 → 10644, `sim_core.md` 3756 → 3755 (§9's cost bullet keeps its 30–40% and cites the 6a review for the
   hash times), `bodies.md` 5390 → 5384. O191 is 362 words, under the 400-word decision budget.
+
+## The delta round's fold (author's notes; the paper rounds stop here)
+
+- **No BLOCKER** in any of the five delta reports. Four lenses (Executor N1, Wire D4, Determinism SF-new-1,
+  Bio-faithful D-BIO-1) found one hole in the owner's combined-plus-interval ruling: replay can't always name the
+  lane that differs. The owner ruled (2026-12-17, recommended option, O191 item 3): a difference no `lane_chains`
+  names counts as bound when any lane in the log is bound, and the combined chain is compared only when both headers
+  list the same lanes.
+- **Contract clauses folded:**
+  - `sim_core.md` §14 gains the chain's raw bytes, advancing on published ticks only, `lanes` as SHA-256 in hex
+    over chains in header order (by name), and the reader's refusal of a `lane_chains` naming other lanes. The v0
+    migration renames `vocabulary` and refuses any non-null v0 SEM slot.
+  - `boundaries.md` §6.3: every law's tuple order is back in the world part, derived fields' `derivation_version`s
+    only, and `lanes` is null without rows. §4.4 now says "reaches an agent only while legible".
+  - `sem_stimuli.md` §5 gains the per-NPC lanes' format bump and site sets from `phase1/agents`.
+- **To the checklist:** the two-lane fixture with a rounding tie, the writer's reserve at the 64 MiB bound in 5a,
+  the plant that starts between checkpoints and the "compare `lane_chains` only" plant, the `derivation_version`
+  control case, the migration tests, the known gap's rerun on `v1/`, the unnamed-is-bound plant for the agent line,
+  the BD3 gate's step, and the stale receipt-version plant.
+- **Budget cuts to make room:**
+  - `sim_core.md` loses the stale OD-I1 sentence (closed at 1.3.5) and the deferral of preallocated temporaries,
+    which the checklist already holds.
+  - `sem_stimuli.md` loses "adding a row keeps goldens green" (covered by its version rules) and T16's restatement
+    of the red-gate rule.
+  - `boundaries.md` loses "Law versions are `laws`, not a slot", now implied by "Every version".
+- **Word counts against `origin/main`:** `sim_core.md` 3756 → 3753, `sem_stimuli.md` 5887 → 5887, `boundaries.md`
+  10645 → 10644, `contracts.md` 666 → 666.
+- **Left as recorded NITs:**
+  - Architecture D7: the two citations the budget cut dropped.
+  - Determinism N2: why non-law writers are outside the closure.
+  - Wire D1's scheme name for the lane digest: a digest change moves `derivation_version`, which is reported.
+  - Executor N12: both pieces of evidence are still in the checklist, lines 169/177 and 973.
+- **Not reviewed again:** this fold had no further paper round, per the stop rule. The code's pre-push round reads
+  the whole diff, these clauses included.

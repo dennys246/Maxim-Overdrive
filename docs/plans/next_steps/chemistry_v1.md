@@ -59,7 +59,7 @@ balances don't close, so 6.1 never meets a set that can't be right.
 scene (the ambient refusal and the scene's next version, only if 6.0b merged first), `src/simcore/core/refusals.py` (new
 codes, append-only), `docs/generated/refusals.md`, `src/simcore/adapters/loaders.py`, `data/materials/chemistry.yaml`,
 `scripts/lint_gates.py`, `scripts/gate_rows.py`, `tests/`, `tests/fixtures/fire/`, `tests/fixtures/formats/`,
-`tests/fixtures/replay/`'s live golden (the re-record; its newest directory, `v1/` from 5a (O191)), `docs/design/fire_solid.md` §4.2 and §5.1's chemistry row and
+`tests/fixtures/replay/`'s live golden (the re-record; its newest directory, `v1/` once 5a merges (O191)), `docs/design/fire_solid.md` §4.2 and §5.1's chemistry row and
 `docs/design/fire_model.md` §9.1 and `fire_solid.md` §6's cutoff and equilibrium rows (in place), `docs/known_gaps/`
 (the validation line), `docs/plans/checklists.md` ("Step 6", as state), `docs/roadmap.md` (this step's rows),
 `docs/design/reviews/chemistry_v1/`, and D2's ruling's record in `docs/design/decisions/boundaries/` (where O125 is).

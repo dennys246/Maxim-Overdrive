@@ -236,8 +236,8 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
   lag) and a display perceived like any other percept (foundations BF2-6; `npcs_and_sem.md` §7.1).
 - **The membrane drops `cell_size_m`** from readings and entity metadata (an instrument may carry it; foundations
   Wire S6).
-- **A name reaches a bound agent unconditionally** (content identity BD3): a mark its creator chose, accepted as
-  text, not provenance; **an entity name known without being perceived** is ANALOG until it is known only while
+- **A name reaches a bound agent unconditionally** (content identity BD3): a mark its creator chose, accepted as text,
+  not provenance; **an entity name known without being perceived** is ANALOG until it reaches an agent only while
   legible (checklist "The SEM stimulus laws").
 - **Lands:** the import half in `phase1/boundaries`; the perceiver half with the first NPC body (Phase 4).
 
@@ -445,17 +445,18 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 - **Each material data file** (`fire_solid.md` §5.1) by logical name (no path), its version and its digest, plus
   one digest over the sorted recipe set (Wire S7).
 - **Every version:** vocabulary, scene format, action limits (`actions.yaml`), protocol, registry, materials
-  (world_model F16), the body instance; and each body, need and coupling law's name, version and cadence in tick
-  order (`sem_stimuli.md` §4.1), and F15's `derivation_version`s as they land, in the world part, refused on mismatch.
+  (world_model F16), the body instance; and each law's name, version and cadence in tuple order (body, need and coupling
+  laws in `sem_stimuli.md` §4.1's), and derived fields' F15 `derivation_version`s as they land, in the world part,
+  refused on mismatch.
 - **The log's root id and the segment number** (each restore opens a segment), recorded so replay reproduces
   `session_id` (O43, O45; `npcs_and_sem.md` §6.6).
-- **The SEM stimulus slots:** `lanes`, each row lane's key by name, from the world's rows,
-  judged by `sem_stimuli.md` §5. Null until `phase1/agents`, then judged through the lane keys holding them, else
-  reported: `stimulus_schema_version`, `rows` (by sorted name, with unit, site set and version),
-  `binding_vocabulary`, `id_maps`, the `BoundFrame` version and `receipt_version` (§6.2 there). `constants` (K
-  tolerance and its Ω error, the event byte budget, the largest cognition divisor, the maximum emitter count, refresh
-  and clustering parameters, cutoff floors), null until every member has a source (checklist "The SEM stimulus
-  laws"); a member that shapes world state then joins the world part. Law versions are `laws`, not a slot.
+- **The SEM stimulus slots:** `lanes`, each row lane's key by name, from the world's rows (null without), judged by
+  `sem_stimuli.md` §5. Null until `phase1/agents`, then judged through the lane keys holding them, else reported:
+  `stimulus_schema_version`, `rows` (by sorted name, with unit, site set and version), `binding_vocabulary`, `id_maps`,
+  the `BoundFrame` version and `receipt_version` (§6.2 there). `constants` (K tolerance and its Ω error, the event byte
+  budget, the largest cognition divisor, the maximum emitter count, refresh and clustering parameters, cutoff floors),
+  null until every member has a source (checklist "The SEM stimulus laws"); a member that shapes world state then joins
+  the world part.
 - **Header v1 (O191):** `intent_log.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
   environment. Older headers migrate (`sim_core.md` §14).
 - **One digest form:** SHA-256 over a canonical serialisation of the loaded, typed value (sorted keys, fixed number

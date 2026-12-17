@@ -24,9 +24,10 @@ items 2 and 3, and the version clash with the merged 5b design) and a second on 
   compared by name. First ruled as every lane's chain on every tick line; the second batch amends that (the
   Determinism lens's cost finding): published tick lines carry `lanes`, one hash of all chains, and `lane_chains`,
   each lane's chain, rides a segment's first published line and then one at least 100 ticks after the last.
-- **3. The slot policy.** A lane changed or on one side only is reported when no NPC bound it and refused when one
-  did, amending O152 (2) for bound lanes; an equal key with differing chains makes the replay inexact, naming the
-  lane and tick, refused when bound. The refuse side waits for `phase1/agents`.
+- **3. The slot policy.** A lane changed or on one side only is reported when no NPC bound it and refused when one did,
+  amending O152 (2) for bound lanes; an equal key with differing chains makes the replay inexact, naming the lane and
+  tick, refused when bound. A difference no `lane_chains` names counts as bound when any lane in the log is (third
+  batch, after the delta round: the interval can leave a lane unnamed). The refuse side waits for `phase1/agents`.
 - **4. A test row with probe sites** (second batch; the round's BLOCKER that no lane could exist without an NPC):
   a test-only row over probe points in metres, fixed at construction. Shipped worlds build no rows.
 - **5. The other slots** (second batch): judged through the lane keys that hold them, else reported; a `constants`
