@@ -155,8 +155,8 @@ R&D step's kept pipeline.
 prompt only: one seed doesn't fix the sampling once thinking, a list or a round changes what precedes the answer.
 
 **The evolution panel** (owner, 2026-12-11) shows how the pipeline changes and decides nothing. 10 dev prompts,
-chosen once before P and never in an R&D batch, at least one per dev stratum except `impossible`, three of them chosen by the owner for a
-part that stage 1b's objects lacked, the rest drawn by a seed in the instrument. Each prompt runs at seeds 0, 1 and 2: 30 samples per pipeline. B3 runs it, then
+chosen once before P and never in an R&D batch, at least one per dev stratum except `impossible`, four of them chosen by the owner for a
+fault stage 1b's objects showed (O186), the rest drawn by a seed in the instrument. Each prompt runs at seeds 0, 1 and 2: 30 samples per pipeline. B3 runs it, then
 each step's arms and each kept pipeline, on the same 30 prompt and seed pairs. One page shows them prompt by prompt, side by
 side in stage order. A step's arms enter the panel only after that step's labels close. Nothing on it is counted, and no hosted model runs it.
 

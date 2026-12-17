@@ -1,6 +1,6 @@
 """Which dev prompts a stage 1c run samples (brief §7; plan step 5): the evolution panel's and batch k's.
 
-- **The panel** (``specgen1c-panel`` v1, ``panel.yaml``): the owner's prompts (O185), then prompts drawn with
+- **The panel** (``specgen1c-panel`` v1, ``panel.yaml``): the owner's prompts (O185, O186), then prompts drawn with
   ``numpy.random.default_rng(panel seed)``, first one for each possible stratum the owner's leave empty, then the
   rest in the draw's order, until the panel holds its size. Chosen once before step P; the file records the draw,
   and its reader redraws it, so it can't be edited by hand.
@@ -71,7 +71,7 @@ def batch_ids(k: int, inst: Instrument, pool: Pool, panel: Sequence[str]) -> lis
 
 def panel_record(inst: Instrument, pool: Pool) -> dict[str, Any]:
     """What ``panel.yaml`` holds: the draw and the seeds each prompt runs at. Not the instrument's hash: the panel
-    is fixed for all of stage 1c, while a step may freeze another instrument whose panel rules are the same."""
+    is fixed for all of stage 1c's runs, while a step may freeze another instrument whose panel rules are the same."""
     return {
         "format": PANEL_FORMAT,
         "version": PANEL_VERSION,
