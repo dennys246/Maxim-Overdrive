@@ -47,7 +47,7 @@ STATS = {"ticks", "tick_cpu_ms_mean", "tick_cpu_ms_max", "encode_cpu_ms_mean", "
 META = {"dx_m", "tick_s"}  # and "log" and "engine" from slice-log-1, "rules" from 2026-12-03, "data" from slice-log-2
 OPTIONAL_META = {"log", "engine", "rules", "data"}  # optional, so metrics can refuse an older log by its version
 ENGINE = {"tick_us", "physics_every"}
-VERSION = re.compile(r"[a-z0-9-]{1,40}")  # a log's or rules' version: "slice2-log-4"
+VERSION = re.compile(r"[a-z0-9-]{1,40}")  # a log's or rules' version: "slice2-log-5"
 # Two hours of play at the slice's 10 Hz (owner, 2026-12-14; O135): a replay of it runs about 3.4 minutes, where a day's
 # ran about 41 (delta 4, trust SF3). The longest playtest so far reached tick 20310. The server stops there.
 MAX_TICK = 2 * 3600 * 10

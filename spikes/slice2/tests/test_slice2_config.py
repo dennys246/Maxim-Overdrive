@@ -15,7 +15,7 @@ def test_the_shipped_files_load() -> None:
     assert c.body.substeps == 8
     assert c.kindle.reach_m > 0
     assert c.heat.warn_c < c.heat.trip_c
-    assert set(c.fuel.objects) == {"crate", "crate_far", "pallet", "dumpster"}
+    assert set(c.fuel.objects) == {"crate", "crate_far", "pallet", "dumpster", "stall"}
     assert c.fuel.fire.ambient_c == 20.0
     assert c.room.outdoor_c == c.fuel.fire.ambient_c, "the plume and the skins read one outdoor air"
     assert c.room.room.fan_flow_kg_s > 0

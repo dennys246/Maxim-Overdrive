@@ -48,8 +48,10 @@ def test_kindling_with_nothing_in_reach_changes_nothing() -> None:
 
 def test_a_target_behind_the_body_is_not_lit() -> None:
     sim = Sim(C)
-    sim.body = Body(5.4, 2.9, 0.4, yaw=np.pi)  # facing away from the crate
-    assert sim.step([Kindle()])[0]["ok"] is False
+    sim.body = Body(5.4, 2.9, 0.4, yaw=np.pi)  # facing away from the crate, toward the stall within reach
+    event = sim.step([Kindle()])[0]
+    assert (event["ok"], event["region"]) == (True, "stall"), "what is in front lights, the crate behind does not"
+    assert not sim.fire.fuels["crate"].burning
 
 
 def _script(turn: float) -> list[list]:

@@ -11,8 +11,13 @@ from slice2_server.intents import Kindle
 from slice2_server.sim import Sim
 
 C = config.load()
-# No douse: the vendor's one charge would put the young dumpster fire out, and the vendor is week 2's to retune.
-NO_DOUSE = dataclasses.replace(C, npc=dataclasses.replace(C.npc, vendor=dataclasses.replace(C.npc.vendor, charges=0)))
+# No douse: the vendor's one charge would put the young dumpster fire out, and the vendor is week 2's to retune. No
+# stall either: the dumpster lights it near 120 s, and these tests are about one plume at the intake.
+NO_DOUSE = dataclasses.replace(
+    C,
+    npc=dataclasses.replace(C.npc, vendor=dataclasses.replace(C.npc.vendor, charges=0)),
+    fuel=dataclasses.replace(C.fuel, objects={k: v for k, v in C.fuel.objects.items() if k != "stall"}),
+)
 TICKS = 1200  # two minutes: past the fire's 90 s growth
 
 

@@ -11,6 +11,7 @@ objects:
   crate_far: 0.025
   pallet: 0.03
   dumpster: 0.1  # bags and boxes in a bin: 17 kg of wood-equivalent, about 8 minutes at its peak
+  stall: 0.05    # a counter and its stock: 8.6 kg of wood-equivalent
 fire:
   radiant_fraction: 0.3     # the share of a fire's power radiated: 0.3 is the usual figure for wood fires
   growth_s: 90.0            # t-squared growth to full power: NFPA's "fast" fire reaches ~350 kW in about 90 s

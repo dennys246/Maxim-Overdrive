@@ -37,6 +37,13 @@ DUMPSTER_MIN_M, DUMPSTER_MAX_M = (2.6, 2.0, FLOOR_TOP_M), (3.4, 2.6, 1.0)
 # feature (CLAUDE.md), and nothing in this slice reads it. What the fan draws here is a mixed sample of the plume, not
 # its centreline (``room.draws``).
 INTAKE_M = (3.0, 2.3, 2.6)
+# The vendor's stall: a wooden counter and its stock, two cells east of the dumpster and level with it, a metre off the
+# wall so its own fire rises as a free plume too. 0.6 x 0.6 x 0.8 m on whole cells, exposing 2.28 m^2, so it peaks
+# near 450 kW, under the action limits' 500 kW. Its nearest face is 0.8 m from the dumpster's centroid: inside the
+# band where the dumpster's fire lights it (plan §3.1, §5), whose edge the fire's skin puts at 0.96 to 0.98 m and
+# whose steady-state bound is about 1.08 m (``tests/test_slice2_stall.py`` holds all three). The vendor stands at its
+# north-east corner (``data/npc.yaml``).
+STALL_MIN_M, STALL_MAX_M = (3.8, 2.0, FLOOR_TOP_M), (4.4, 2.6, 1.2)
 
 
 def scene() -> Scene:
@@ -53,6 +60,7 @@ def scene() -> Scene:
             Box(PALLET_MIN_M, PALLET_MAX_M, "wood", "pallet"),
             Box((9.0, 0.8, 0.4), (9.6, 1.4, 1.0), "wood", "crate_far"),
             Box(DUMPSTER_MIN_M, DUMPSTER_MAX_M, "wood", "dumpster"),
+            Box(STALL_MIN_M, STALL_MAX_M, "wood", "stall"),
         ),
     )
 

@@ -148,15 +148,17 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
 # meant, rebuild the log with _build_fixture (from spikes/slice2: ../../.venv/bin/python -c "import sys;
 # sys.path[:0] = ['.', 'tests']; import test_slice2_metrics as t; t._build_fixture(t.FIXTURE)") and say so in the
 # commit; a new log layout bumps LOG_VERSION and keeps the old file.
-FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-4.jsonl"
-FIXTURE_TICKS = 4300  # the rack trips at tick 4223, 413 s after the dumpster is lit
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-5.jsonl"
+FIXTURE_TICKS = 4300  # the stall lights at tick 1283, and the rack trips at tick 4223, 413 s after the dumpster is lit
 # Older layouts, kept: slice 1's last, copied with the spike, slice 2's first (before room.yaml), second (before the
-# rack's node) and third (before the build review's fold). The server refuses each by its version.
+# rack's node), third (before the build review's fold) and fourth (before the stall burned). The server refuses each
+# by its version.
 OLD_FIXTURES = {
     "slice-log-2": Path(__file__).parent / "fixtures" / "session_slice-log-2.jsonl",
     "slice2-log-1": Path(__file__).parent / "fixtures" / "session_slice2-log-1.jsonl",
     "slice2-log-2": Path(__file__).parent / "fixtures" / "session_slice2-log-2.jsonl",
     "slice2-log-3": Path(__file__).parent / "fixtures" / "session_slice2-log-3.jsonl",
+    "slice2-log-4": Path(__file__).parent / "fixtures" / "session_slice2-log-4.jsonl",
 }
 
 
