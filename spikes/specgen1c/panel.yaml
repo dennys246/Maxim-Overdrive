@@ -1,6 +1,7 @@
 # Stage 1c's evolution panel (stage1c_brief.md §7; specgen1c-panel v1), drawn once before step P by draws.py from
-# instrument.yaml: the owner's four (O185, O186), one prompt for each possible stratum they leave empty, then the seeded
-# rest. Its reader redraws it and refuses any difference, so this file is a record of the draw, never edited by hand.
+# instrument.yaml: the owner's prompts (its panel.owner), one prompt for each possible stratum they leave empty, then
+# the seeded rest. Its reader redraws it and refuses any difference, so this file is a record of the draw, never edited
+# by hand.
 format: specgen1c-panel
 version: 1
 owner: [m23, f30, b39, g07]

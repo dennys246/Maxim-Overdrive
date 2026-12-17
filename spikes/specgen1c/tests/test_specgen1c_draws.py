@@ -113,9 +113,11 @@ def test_the_panel_is_pinned_with_two_glass_prompts() -> None:
 
 
 def test_the_panel_draws_one_prompt_for_each_stratum_the_owners_leave_empty() -> None:
-    """With O185's three alone, glass is left empty: exactly one glass prompt joins first, g19."""
-    three = draws.draw_panel(_inst(panel_owner=("m23", "f30", "b39")), POOL)
-    assert [p for p in three if BY_ID[p]["stratum"] == "glass"] == ["g19"]
+    """With O185's three alone, glass is left empty. At seed 4001 and room for four, the seeded order alone would
+    take m32 and no glass prompt; the fill puts g13 in first (O186 round 1, Exec SF: at seed 4000 g19 led the order
+    anyway, so the old check passed with the fill deleted)."""
+    three = draws.draw_panel(_inst(panel_owner=("m23", "f30", "b39"), panel_prompts=4, panel_seed=4001), POOL)
+    assert three == ["f30", "b39", "g13", "m23"]
 
 
 def _inst(**over: Any) -> Instrument:
