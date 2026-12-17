@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -119,28 +120,43 @@ def _key(head: Mapping[str, Any], row: Mapping[str, Any], seed: int) -> SampleKe
     return SampleKey(head["step"], head["pipeline"]["digest"], head["prompt_set"], row["id"], seed)
 
 
-def cut_tail(path: Path) -> int:
-    """Drops bytes after a run file's last newline and returns how many: a line cut off mid-write (a full disk, an
-    interrupt) was never a sample, and the reader would refuse the whole file for it (review TD-7). Every complete line
-    stays as written."""
-    data = path.read_bytes()
-    keep = data[: data.rfind(b"\n") + 1]
-    if len(keep) != len(data):
-        path.write_bytes(keep)
-    return len(data) - len(keep)
-
-
-def _resumed(path: Path, head: Mapping[str, Any], drawn: set[SampleKey]) -> set[SampleKey]:
-    """The keys a file already holds, refused unless its header is the one this run writes and every sample is one
-    of this draw's (review TD-1: the reader alone would keep a sample of another prompt or seed)."""
-    old, samples = records.read_run(path)
+def _same_header(old: object, head: Mapping[str, Any], name: str) -> None:
     if json.dumps(old, sort_keys=True) != json.dumps(head, sort_keys=True):
-        raise FileRefused(f"{path.name} is another run's (its header differs): resume only the run that wrote it")
-    held = {SampleKey(**s["key"]) for s in samples}
-    stray = sorted(held - drawn)
-    if stray:
-        raise FileRefused(f"{path.name} holds samples outside its draw, e.g. {stray[0]}: it isn't this run's to resume")
-    return held
+        raise FileRefused(f"{name} is another run's (its header differs): resume only the run that wrote it")
+
+
+def cut_tail(path: Path, head: Mapping[str, Any]) -> int:
+    """Drops bytes after a run file's last newline, in place, and returns how many: a line cut off mid-write (a full
+    disk, an interrupt) was never a sample, and the reader would refuse the whole file for it (review TD-7). It runs
+    only on this run's own file, its header checked first, and shortens the file with ``os.truncate``, so every
+    complete line stays on disk even if the process dies here (delta 1, N1). A header cut off itself is refused:
+    there is nothing to resume, and the file is the operator's to remove (N2)."""
+    data = path.read_bytes()
+    first = data.find(b"\n")
+    if first < 0:
+        raise FileRefused(f"{path.name}: its header was cut off mid-write; nothing to resume: remove it, on purpose")
+    try:
+        old = json.loads(data[:first])
+    except ValueError as exc:
+        raise FileRefused(f"{path.name}: its header isn't JSON: {exc}") from exc
+    _same_header(old, head, path.name)
+    keep = data.rfind(b"\n") + 1
+    if keep != len(data):
+        os.truncate(path, keep)
+    return len(data) - keep
+
+
+def _resumed(path: Path, head: Mapping[str, Any], rows: Mapping[SampleKey, Mapping[str, Any]]) -> set[SampleKey]:
+    """The keys a file already holds, refused unless its header is the one this run writes and every sample is one
+    of this draw's, with the prompt block the draw's row gives (review TD-1, delta 1 N5: the reader alone would keep a
+    sample of another prompt or seed, or an edited one)."""
+    old, samples = records.read_run(path)
+    _same_header(old, head, path.name)
+    for rec in samples:
+        key = SampleKey(**rec["key"])
+        if key not in rows or rec["prompt"] != records.prompt_record(rows[key]):
+            raise FileRefused(f"{path.name} holds a sample outside its draw, {key}: it isn't this run's to resume")
+    return {SampleKey(**rec["key"]) for rec in samples}
 
 
 def run(
@@ -148,10 +164,10 @@ def run(
 ) -> list[dict[str, Any]]:  # fmt: skip
     """Every sample of the draw the file lacks, appended one line at a time; returns every sample the file holds, so
     a resumed run's summary is the whole run's (round 1 Exec SF3)."""
-    drawn = {_key(head, row, seed) for row, seed in d.rows}
-    if resume and (cut := cut_tail(path)):
+    rows = {_key(head, row, seed): row for row, seed in d.rows}
+    if resume and (cut := cut_tail(path, head)):
         print(f"runset: {path.name}: dropped a last line cut off mid-write ({cut} bytes)", file=sys.stderr)
-    done = _resumed(path, head, drawn) if resume else set()
+    done = _resumed(path, head, rows) if resume else set()
     if not resume:
         if path.exists():
             raise FileRefused(f"{path} exists: pass --resume to finish it, never overwrite a run")

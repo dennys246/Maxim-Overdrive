@@ -41,3 +41,28 @@ The status column is the author's proposal; the delta reader sets each final sta
 | TD-8 | `http://a b:80` passed, then failed as the server | an endpoint with whitespace or a control character is refused | fixed |
 | TD-9 | file hashes are a second read, not the parsed bytes | not changed: the window is one process's start-up; the 5b scorer compares a step's headers | rejected (author's reason) |
 | Exec N (flush) | `out.flush()` untested | not changed: only a kill shows it | rejected (author's reason) |
+
+## Delta 1: statuses and the second fold
+
+The delta reader (`step5a_delta1.md`) read the tree at 96bdf08 and set the statuses: 17 rows `fixed`; AW-6/TD-4
+`deferred` to the 5b scorer; AW-8 and the flush rejection accepted; TD-9's rejection accepted on its first reason
+only (the start-up window), not on "the scorer compares headers"; AW-3 and AW-5 wait on the owner. On AW-5 the reader
+noted that plan §3 (16), ruled as written by O164, was edited without a ruling, so the owner's ruling covers that edit
+as well as brief §9.
+
+**A correction:** my fold claimed each new guard's mutant went red. The delta reader's N3 mutant (the pre-write
+mechanisms check removed) stayed green, so that claim was false.
+
+The delta found 2 SHOULD-FIX and 4 NIT, folded in the next commit (author's proposed statuses):
+
+| Finding | What was wrong | Fold | Proposed status |
+|---|---|---|---|
+| N1 | `cut_tail` rewrote the whole file (a kill mid-repair lost every sample) and ran before the header check | the header is checked first, then `os.truncate`; test: another run's torn file stays byte for byte | fixed |
+| N2 | a cut-off header emptied the file | refused, the file untouched, the message says why | fixed |
+| N3 | the pre-write mechanisms check was unguarded | test: a well-formed list-only sample on step P's pipeline is refused by it alone | fixed |
+| N4 | `for_step` is in neither the file name nor the key: a second panel run of one pipeline is refused, or under another `--out` duplicates keys | not changed: a pipeline's panel samples are one set whatever step shows them, so one file per pipeline is the intended outcome; with AW-5 for the owner | open: owner |
+| N5 | a resumed sample whose prompt block was edited was kept | compared with `records.prompt_record` of the draw's row | fixed |
+| N6 | `instrument.yaml` implied `max_batches` is enforced | the comment names the 5b scorer | fixed |
+
+After this fold 31 mutants are red (the 28, N1, N3, N5; N2's went red once its test checked the message: without the
+branch the header is still refused untouched, only the reason was lost).

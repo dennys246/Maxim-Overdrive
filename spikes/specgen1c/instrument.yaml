@@ -10,7 +10,7 @@ seeds:
 sizes:
   batch_prompts: 20  # about 20 dev prompts per batch (brief §7)
   first_batch: 5     # k continues from stage 1b's k04 (brief §7)
-  max_batches: 10    # per step (brief §7); k is counted across steps, so a step's batches are any ten k's
+  max_batches: 10    # per step (brief §7), held by step 5b's scorer, which reads a step's runs; k counts across steps
 panel:
   prompts: 10            # brief §7
   owner: [m23, f30, b39] # O185: the owner's three, for a part stage 1b's objects lacked

@@ -16,6 +16,8 @@ from specgen1c.calls import CallFailed
 from test_specgen1c_alone import GOOD
 from test_specgen1c_t2 import answer
 
+from simcore.core.digest import digest
+
 WEIGHTS = "ab" * 32
 PROPS: dict[str, Any] = {
     "build_info": "b10621-c1d0e7a00",
@@ -219,14 +221,22 @@ def test_the_summary_counts_calls_by_role_and_list_refusals_by_code() -> None:
     }
 
 
-def test_resume_refuses_a_file_holding_a_sample_outside_its_draw(tmp_path: Path, server: Server) -> None:
-    """Round 1 TD-1: a sample of another prompt, appended by hand, is refused, not kept as the run's."""
-    assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 0
+@pytest.mark.parametrize("edit", ["another_prompt", "an_edited_prompt_block"])
+def test_resume_refuses_a_file_holding_a_sample_outside_its_draw(tmp_path: Path, server: Server, edit: str) -> None:
+    """Round 1 TD-1: a sample of another prompt, appended by hand, is refused, not kept as the run's; delta 1 N5: so is
+    one of the draw's keys whose prompt block isn't its row's."""
+    server.fail_after = 3
+    assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 3
+    server.fail_after = None
     path = tmp_path / "P-k05-p5-b3.jsonl"
     head, samples = _read(path)
     stray = json.loads(json.dumps(samples[0]))
-    stray["key"]["prompt_id"] = "m23"  # a panel prompt, never in a batch
-    path.write_text("".join(json.dumps(r) + "\n" for r in [head, *samples, stray]), encoding="utf-8")
+    if edit == "another_prompt":
+        stray["key"]["prompt_id"] = "m23"  # a panel prompt, never in a batch
+        samples.append(stray)
+    else:
+        samples[0]["prompt"]["stratum"] = "glass" if samples[0]["prompt"]["stratum"] != "glass" else "mixed"
+    path.write_text("".join(json.dumps(r) + "\n" for r in [head, *samples]), encoding="utf-8")
     assert _main(tmp_path, "--step", "P", "--batch", "5", "--resume")[0] == 2
 
 
@@ -246,9 +256,34 @@ def test_resume_drops_a_last_line_cut_off_mid_write_and_finishes_the_run(
     assert path.read_bytes().startswith(whole)
 
 
-def test_a_header_cut_off_mid_write_leaves_nothing_to_resume(tmp_path: Path, server: Server) -> None:
-    (tmp_path / "P-k05-p5-b3.jsonl").write_bytes(b'{"kind": "hea')
+@pytest.mark.parametrize(
+    ("cut", "says"),
+    [(b'{"kind": "hea', "header was cut off mid-write"), (b'{"kind": "header"\n', "header isn't JSON")],
+    ids=["cut_off", "not_json"],
+)
+def test_a_header_cut_off_mid_write_leaves_nothing_to_resume_and_the_file_untouched(
+    tmp_path: Path, server: Server, cut: bytes, says: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Delta 1 N2: refused, never emptied, and the operator told why; the file is theirs to remove."""
+    path = tmp_path / "P-k05-p5-b3.jsonl"
+    path.write_bytes(cut)
     assert _main(tmp_path, "--step", "P", "--batch", "5", "--resume")[0] == 2
+    assert says in capsys.readouterr().err
+    assert path.read_bytes() == cut
+
+
+def test_a_torn_tail_on_another_runs_file_is_refused_before_anything_is_cut(tmp_path: Path, server: Server) -> None:
+    """Delta 1 N1: the header is checked before the tail is touched, so another run's file stays byte for byte."""
+    server.fail_after = 3
+    assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 3
+    path = tmp_path / "P-k05-p5-b3.jsonl"
+    head, samples = _read(path)
+    head["provenance"]["model"]["weights_sha256"] = "cd" * 32
+    torn = "".join(json.dumps(r) + "\n" for r in [head, *samples]).encode() + b'{"kind": "sam'
+    path.write_bytes(torn)
+    server.fail_after = None
+    assert _main(tmp_path, "--step", "P", "--batch", "5", "--resume")[0] == 2
+    assert path.read_bytes() == torn
 
 
 def test_a_sample_the_reader_would_refuse_is_never_written(
@@ -256,6 +291,21 @@ def test_a_sample_the_reader_would_refuse_is_never_written(
 ) -> None:
     """Round 1 Exec SF2: checked before it is appended, so the batch stops at once and the file stays resumable."""
     list_call = {"role": "list", "round": None, "attempt": 0, "seed": 10000, "messages_digest": "x"}
+    monkeypatch.setattr(pipelines, "run_sample", lambda s, row, seed: ((list_call,), None))  # refused by check_sample
+    assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 2
+    assert _read(tmp_path / "P-k05-p5-b3.jsonl")[1] == []
+
+
+def test_a_sample_whose_calls_arent_its_pipelines_mechanisms_is_never_written(
+    tmp_path: Path, server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Delta 1 N3: a well-formed sample of a list that never passed, which ``check_sample`` accepts, is refused by the
+    mechanisms check alone: step P's pipeline has no T2, so it makes no list call."""
+    list_call = {
+        "role": "list", "round": None, "attempt": 0, "seed": 10000, "messages_digest": digest(["list", 0]),
+        "raw": "{}", "reasoning": None, "finish": "stop", "context_overflow": False, "reasoning_chars": 0,
+        "prompt_tokens": 1, "completion_tokens": 1, "wall_s": 0.0,
+    }  # fmt: skip
     monkeypatch.setattr(pipelines, "run_sample", lambda s, row, seed: ((list_call,), None))
     assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 2
     assert _read(tmp_path / "P-k05-p5-b3.jsonl")[1] == []

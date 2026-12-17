@@ -113,6 +113,11 @@ def header_record(
     return {**head, "prompt_set": prompt_set, "provenance": copy.deepcopy(provenance)}
 
 
+def prompt_record(prompt: Mapping[str, Any]) -> dict[str, Any]:
+    """What a sample keeps of its prompt's stage 1 row: the one builder, which a resume also holds samples to."""
+    return {"stratum": prompt["stratum"], "family": prompt.get("family"), "seen": prompt.get("seen")}
+
+
 def sample_record(
     key: SampleKey, prompt: Mapping[str, Any], calls: Sequence[Mapping[str, Any]], scored: int | None
 ) -> dict[str, Any]:
@@ -120,7 +125,7 @@ def sample_record(
         "kind": "sample",
         "version": VERSION,
         "key": key.record(),
-        "prompt": {"stratum": prompt["stratum"], "family": prompt.get("family"), "seen": prompt.get("seen")},
+        "prompt": prompt_record(prompt),
         "calls": [dict(c) for c in calls],
         "scored": scored,
     }
