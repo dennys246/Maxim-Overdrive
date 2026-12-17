@@ -44,6 +44,7 @@ RATERS = ("owner", "judge")
 VALUES = ("yes", "not_yes")
 REASONS = ("missing_part", "another_object", "placement", "proportions", "world_type", "other")  # brief §7
 FINAL = "final"
+DRAW = re.compile(r"sha256:[0-9a-f]{64}")  # a header's draw; the page pastes it into its script (review 5b, D1-S1)
 _BATCH_SET = re.compile(r"([A-Z][A-Z0-9]*)-b([0-9]{2})")
 _HEADER = {"kind", "format", "version", "label_set", "draw"}
 _KEY_ROW = {"id", "step", "pipeline", "prompt_set", "prompt_id", "seed"}
@@ -96,8 +97,8 @@ def rows(path: Path, fmt: str, extra: frozenset[str] = frozenset()) -> tuple[dic
         raise FileRefused(f"{path.name}: not a {fmt} file")
     if type(head["version"]) is not int or head["version"] != VERSION:
         raise FileRefused(f"{path.name}: {fmt} version {head['version']!r} is not {VERSION}")
-    if not isinstance(head["label_set"], str) or not isinstance(head["draw"], str):
-        raise FileRefused(f"{path.name}: a header's label set and draw are texts")
+    if not isinstance(head["label_set"], str) or not (isinstance(head["draw"], str) and DRAW.fullmatch(head["draw"])):
+        raise FileRefused(f"{path.name}: a header's label set is a text and its draw sha256:<64 hex digits>")
     set_batch(head["label_set"])
     return head, found[1:]
 
@@ -208,5 +209,6 @@ def write_set(out_dir: Path, label_set: str, drawn: Sequence[Outcome], texts: Ma
                 *({"id": i, "prompt": texts[o.key.prompt_id], "prims": page_prims(o)} for i, o in blinded),
             ],
         )
-        new.rename(out_dir)  # one rename: the set appears whole, or the rename refuses an out_dir made meanwhile
+        new.rename(out_dir)  # one rename: the set appears whole (a directory made since the check above: an empty
+        # one is replaced, a full one refuses the rename with an OSError; only that race reaches either)
     return len(blinded)

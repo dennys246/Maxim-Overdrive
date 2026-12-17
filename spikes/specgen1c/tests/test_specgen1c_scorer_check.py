@@ -24,7 +24,10 @@ SPIKES = Path(__file__).resolve().parents[2]
 def test_a_run_set_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) -> None:
     # Two pipelines, faults of several kinds and labels of both values, so an order bug has something to reorder.
     runs = [str(make_run(tmp_path / "runs", entry(n), "P", 1)) for n in ("p4-b3", "p5-b3")]
-    env = {"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path), "PYTHONPATH": str(SPIKES.parent / "src")}
+    env = {
+        "PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path), "PYTHONPATH": str(SPIKES.parent / "src"),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }  # fmt: skip
     scored = [sys.executable, "-m", "specgen1c.scorer", "--runs", *runs]
     drawn = []
     for seed in ("1", "2"):

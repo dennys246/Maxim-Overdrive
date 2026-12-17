@@ -7,9 +7,10 @@ a declared delta for stage 1c's labels (``labels``):
   the owner's; a judge writes its own, brief §8), then ``{"id", "value", "reason", "note"?}`` per labelled item, each
   line written as ``JSON.stringify`` writes it with U+0085, U+2028 and U+2029 escaped, since Python's line reader
   splits on them (review 5b, S1);
-- a resume takes only a file this page could have saved: its first line this page's header exactly (set, draw and
-  rater), every other line canonical (what the save would write for the row it parses to, so a key twice, ``1.0``, a
-  blank line or another spacing is refused) and a label of this set, or refuses the file whole (S2, S3);
+- a resume takes only a file this page could have saved, decoded strictly (a byte that isn't UTF-8 is refused, and
+  a BOM is kept, so the header no longer matches): its first line this page's header exactly (set, draw and rater),
+  every other line a label of this set and exactly the line the save writes for it, keys in its order (so a key
+  twice, ``1.0``, a blank line, another spacing or order is refused); else it refuses the file whole (S2, S3; D1-N1);
 - its browser storage is per label set and draw, so a set drawn again starts empty (S5).
 
 Blind to arm (brief §7): the page reads only ``items.jsonl`` (each id's prompt and primitives) and never the key. The
@@ -70,7 +71,10 @@ _LOAD = """document.getElementById("load").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   e.target.value = "";
   const ids = new Set(ITEMS.map(it => it.id)), keys = ["id", "value", "reason", "note"];
-  const lines = (await f.text()).split("\\n");
+  let text;
+  try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await f.arrayBuffer()); }
+  catch (err) { setStatus("Refused: that file isn't UTF-8."); return; }
+  const lines = text.split("\\n");
   if (lines[lines.length - 1] === "") lines.pop();
   if (lines[0] !== line(HEADER)) {
     setStatus("Refused: that file isn't this draw's saved labels; its first line must be set "
@@ -83,16 +87,18 @@ _LOAD = """document.getElementById("load").onchange = async e => {
   const seen = new Set();
   for (const [n, r] of rows.entries()) {
     if (n === 0) continue;
-    if (line(r) !== lines[n]) {
-      setStatus("Refused the whole file: line " + (n + 1) + " isn't one this page writes.");
-      return;
-    }
     const good = r && typeof r === "object" && !Array.isArray(r) && ["id", "value", "reason"].every(k => k in r)
       && Object.keys(r).every(k => keys.includes(k)) && ids.has(r.id) && !seen.has(r.id)
       && (r.value === "yes" ? r.reason === null : r.value === "not_yes" && REASONS.includes(r.reason))
       && (!("note" in r) || typeof r.note === "string");
     if (!good) {
       setStatus("Refused the whole file: a line isn't a label of this set (" + JSON.stringify(r) + ").");
+      return;
+    }
+    const own = { id: r.id, value: r.value, reason: r.reason };
+    if ("note" in r) own.note = r.note;
+    if (line(own) !== lines[n]) {
+      setStatus("Refused the whole file: line " + (n + 1) + " isn't the line this page writes for it.");
       return;
     }
     seen.add(r.id);

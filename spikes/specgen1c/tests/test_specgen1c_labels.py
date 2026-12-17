@@ -178,7 +178,8 @@ def test_an_id_labelled_twice_is_refused(drawn: Path) -> None:
         ({"label_set": "P-b02"}, "its key is set"),
         ({"label_set": "k04"}, "neither"),
         ({"version": 2}, "version 2"),
-        ({"draw": 3}, "label set and draw are texts"),
+        ({"draw": 3}, "its draw sha256:<64 hex digits>"),
+        ({"draw": 'sha256:a"+alert(1)+"' + "0" * 51}, "its draw sha256:<64 hex digits>"),
         ({"format": "specgen1b-labels"}, "not a specgen1c-labels"),
         ({"extra": 1}, "header"),
     ],
@@ -238,6 +239,28 @@ def test_the_pages_reasons_are_the_labels_reasons(drawn: Path, monkeypatch: pyte
     monkeypatch.setattr(labelpage, "REASON_TEXT", {**labelpage.REASON_TEXT, "colour": "colour"})
     with pytest.raises(FileRefused, match="reason texts"):
         labelpage.build(drawn / "items.jsonl")
+
+
+def test_a_crafted_draw_never_reaches_the_pages_script(drawn: Path) -> None:
+    # Review 5b, D1-S1: the draw is pasted into the page's script; a header whose draw isn't a digest is refused.
+    rows = _rows(drawn / "items.jsonl")
+    rows[0]["draw"] = 'sha256:a"+alert(1)+"x</script>'
+    (drawn / "items.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(FileRefused, match="64 hex digits"):
+        labelpage.build(drawn / "items.jsonl")
+
+
+def test_the_pages_resume_keeps_its_guards(drawn: Path) -> None:
+    # Review 5b, S6 (its static half; running the script needs node, which the gate lacks): each guard the resume and
+    # the save rely on is in the built page.
+    html = labelpage.build(drawn / "items.jsonl")
+    assert labelpage.LINE in html  # the line writer, and in it the save's escapes (S1)
+    assert r'.replace(/[\u0085\u2028\u2029]/g, c => "\\u" + c.charCodeAt(0)' in html
+    assert 'new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })' in html  # strict decoding (D1-N1)
+    assert "if (lines[0] !== line(HEADER))" in html  # the header exactly (S2, S3)
+    assert "if (line(own) !== lines[n])" in html  # each row the save's line (S2)
+    assert "const lines = [line(HEADER)" in html  # the save writes its header through line
+    assert "return line(row);" in html  # and each row
 
 
 @pytest.mark.parametrize(
