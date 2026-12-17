@@ -22,3 +22,15 @@ def _no_real_clock(monkeypatch: pytest.MonkeyPatch) -> None:
         raise AssertionError("a stage 1c test reached the host's real clock: pass a fake one")
 
     monkeypatch.setattr(host, "wall_clock", real_clock)
+
+
+@pytest.fixture(autouse=True)
+def _closed_record(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Every test reads and writes its own closed record (O189), empty at the start: never the tree's, so a step
+    the owner closes doesn't turn the runner's tests red, and no test closes a step in the tree."""
+    from specgen1c import closed  # noqa: PLC0415 - imported after the path above is set
+
+    record = tmp_path_factory.mktemp("closed") / "closed.yaml"  # beside, not in, the tmp_path a test inspects
+    record.write_text(closed.text(closed.Closed({})), encoding="utf-8")
+    monkeypatch.setattr(closed, "CLOSED", record)
+    return record

@@ -1,0 +1,5 @@
+# Stage 1c's closed R&D steps (brief §7; O189): written by `scorer --close`, never by hand. A closed step's
+# batches are refused by the runner, and only closed steps' arms enter the evolution panel.
+format: specgen1c-closed
+version: 1
+steps: {}

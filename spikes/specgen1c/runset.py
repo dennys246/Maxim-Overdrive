@@ -37,7 +37,7 @@ from specgen1b import prompts, provenance
 from specgen1b.instrument import INSTRUMENT as INSTRUMENT_1B
 from specgen1b.strict import FileRefused
 
-from specgen1c import HERE, draws, host, instrument, pipelines, records
+from specgen1c import HERE, closed, draws, host, instrument, pipelines, records
 from specgen1c.calls import CallFailed
 from specgen1c.engine import ENGINE_YAML, ServerRefused, check_server, engine
 from specgen1c.parts import FORMATS
@@ -229,6 +229,8 @@ def _start(args: argparse.Namespace, clock: host.Clock) -> tuple[pipelines.Setti
     if not 0 < args.timeout_s < float("inf"):
         raise FileRefused(f"--timeout-s is a finite number of seconds above 0, not {args.timeout_s}")
     e, d = pipelines.pipeline(args.pipeline), draw(args.step, args.batch, panel=args.panel)
+    if not args.panel:
+        closed.check_open(args.step)  # O189: no batch after a step's labels closed
     host.check_endpoint(args.endpoint)
     conn = host.Connection(args.endpoint, timeout_s=args.timeout_s)
     model_file = protocol.load_arms()["engine"]["models"][e.model]["file"]

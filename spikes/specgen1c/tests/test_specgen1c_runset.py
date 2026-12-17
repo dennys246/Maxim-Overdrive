@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from specgen1b import prompts
 from specgen1b import provenance as provenance_1b
-from specgen1c import draws, host, instrument, pipelines, records, runset
+from specgen1c import closed, draws, host, instrument, pipelines, records, runset
 from specgen1c.calls import CallFailed
 from test_specgen1c_alone import GOOD
 from test_specgen1c_t2 import answer
@@ -121,6 +121,17 @@ def test_a_pipelines_panel_set_is_made_once_and_a_later_step_cannot_remake_or_ex
     assert path.read_bytes() == before
     assert _main(tmp_path, "--panel", "--step", "P", "--resume")[0] == 0  # its own step resumes: nothing left to make
     assert path.read_bytes() == before
+
+
+def test_a_closed_steps_batch_is_refused_before_any_call_and_its_panel_still_runs(
+    tmp_path: Path, server: Server, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # O189 (1): once a step's labels close, no batch of it runs after the panel was seen.
+    closed.write_closed(closed.close(closed.Closed({}), "P", ["P-b01"]))
+    assert _main(tmp_path, "--step", "P", "--batch", "2")[0] == 2
+    assert "step P's labels closed" in capsys.readouterr().err
+    assert (server.posts, list(tmp_path.glob("*.jsonl"))) == (0, [])
+    assert _main(tmp_path, "--panel", "--step", "P")[0] == 0  # the panel is what a closed step is for
 
 
 def test_a_run_that_stops_keeps_its_samples_and_resume_makes_only_the_rest(tmp_path: Path, server: Server) -> None:

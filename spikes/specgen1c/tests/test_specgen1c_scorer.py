@@ -15,7 +15,7 @@ import pytest
 from _runs1c import OVERFLOW, STAGE1B_PROVENANCE, entry, load, make_run, mixed, pick, tree
 from specgen1b import provenance as provenance_1b
 from specgen1b.strict import FileRefused
-from specgen1c import labels, outcomes, records, rescore, runsets, scorer
+from specgen1c import closed, labels, outcomes, records, rescore, runsets, scorer
 from specgen1c.calls import messages_digest
 from specgen1c.outcomes import Outcome
 from test_specgen1c_round import STOOL, round1
@@ -530,6 +530,45 @@ def test_labels_of_another_batch_or_sample_or_twice_are_refused(
     moved = tuple(dataclasses.replace(o, batch=2) if o.key == first else o for o in scored_p.outcomes)
     with pytest.raises(FileRefused, match="is batch 2's, not set P-b01's"):
         scorer.read_label_sets([set_dir], dataclasses.replace(scored_p, outcomes=moved))
+
+
+def test_a_step_closes_on_its_labelled_batches_once_and_only_then(
+    tmp_path: Path, step_p: list[Path], drawn: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # O189 (1): scorer --close writes the record when every C1 candidate of the runs it reads carries a label.
+    set_dir = _copy_set(drawn, tmp_path / "set")
+    ids = sorted(labels.read_key(set_dir / "key" / "key.jsonl").samples)
+    out = tmp_path / "out.json"
+    argv = ["--runs", *map(str, step_p), "--out", str(out), "--close", "P"]
+    assert scorer.main(argv) == 2
+    assert "no labels read for ['P-b01']" in capsys.readouterr().err
+    _label(set_dir, {ids[0]: ("yes", None)})
+    assert scorer.main([*argv, "--labels", str(set_dir)]) == 2
+    assert f"{len(ids) - 1} aren't" in capsys.readouterr().err
+    assert closed.read_closed() == closed.Closed({})
+    _label(set_dir, {i: ("yes", None) for i in ids})
+    assert scorer.main([*argv, "--labels", str(set_dir)]) == 0
+    assert json.loads(out.read_text())["closed"] == {"P": ["P-b01"]}
+    assert closed.read_closed() == closed.Closed({"P": ("P-b01",)})
+    assert scorer.main([*argv, "--labels", str(set_dir)]) == 2
+    assert "closed already" in capsys.readouterr().err
+
+
+def test_a_step_closes_only_on_its_own_complete_batch_runs(
+    tmp_path: Path, step_p: list[Path], scored_p: runsets.RunSet, panel: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = str(tmp_path / "out.json")
+    assert scorer.main(["--runs", *map(str, step_p), "--out", out, "--close", "T1"]) == 2
+    assert "--close T1 reads that step's batch runs; these are P's" in capsys.readouterr().err
+    assert scorer.main(["--runs", str(panel), "--out", out, "--close", "P"]) == 2
+    assert "these are panel's" in capsys.readouterr().err
+    short = dataclasses.replace(scored_p, incomplete={"P-b01-p4-b3.jsonl": 3})
+    with pytest.raises(FileRefused, match="stopped short"):
+        scorer.close(short, scorer.parse_args(["--runs", "x", "--out", out, "--close", "P"]))
+    for both in (["--check"], ["--draw", str(tmp_path / "set")]):
+        with pytest.raises(SystemExit):
+            scorer.parse_args(["--runs", "x", "--out", out, "--close", "P", *both])
+    assert closed.read_closed() == closed.Closed({})
 
 
 def test_a_judges_labels_are_refused_for_rnd(tmp_path: Path, scored_p: runsets.RunSet, drawn: Path) -> None:

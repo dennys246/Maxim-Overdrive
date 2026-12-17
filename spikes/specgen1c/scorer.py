@@ -11,13 +11,16 @@ One scoring reads one run set (``runsets.load``), every outcome re-derived from 
   counts for the owner's judgement (brief §7), not a test: about 20 prompts can't resolve effects near 0.10.
 - **Panel runs:** re-derived and checked, and counted by pipeline only; nothing on the panel is scored (brief §7).
 
+``--close <step>`` closes the step's labels (``closed``, O189) when the runs are every batch of it, complete, and
+the label sets read label every C1 candidate: the runner then refuses its batches, and its arms enter the panel.
+
 ``--draw <dir>`` writes one batch's blind label set (``labels``) into a new ``<dir>``, from complete runs of at least
 two pipelines. ``--check`` scores in two processes under different ``PYTHONHASHSEED``s, passes only if both write one
 digest (brief §9), and then writes that result to ``--out``. It is a smoke test: the result is counts, so an order
 bug shows less there than in the replay's messages digests and the draw's blind order, which are held per call.
 
     python -m specgen1c.scorer --runs <run files> --out <json> [--labels <set dir>...] [--draw <set dir>]
-        [--rescore-on-this-tree] [--check]
+        [--rescore-on-this-tree] [--check] [--close <step>]
 """
 
 from __future__ import annotations
@@ -38,7 +41,7 @@ from typing import Any
 
 from specgen1b.strict import FileRefused
 
-from specgen1c import labels, runsets
+from specgen1c import closed, labels, runsets
 from specgen1c.labels import Label
 from specgen1c.outcomes import Outcome
 from specgen1c.records import SampleKey
@@ -181,6 +184,24 @@ def draw(out_dir: Path, rs: runsets.RunSet, meta: Mapping[str, Mapping[str, Any]
     print(f"scorer: drew set {labels.set_name(rs.kind, batches[0])}: {n} items into {out_dir}", file=sys.stderr)
 
 
+def close(rs: runsets.RunSet, args: argparse.Namespace) -> list[str]:
+    """Close the step's labels (O189): its complete runs, every batch with the owner's set, every C1 candidate
+    labelled. Returns the sets it closed on."""
+    if rs.kind != args.close:
+        raise FileRefused(f"--close {args.close} reads that step's batch runs; these are {rs.kind}'s")
+    if rs.incomplete:
+        raise FileRefused(f"a step closes on complete runs; these stopped short: {dict(rs.incomplete)}")
+    lab, sets = read_label_sets([Path(d) for d in args.labels or []], rs)
+    every = {labels.set_name(rs.kind, o.batch) for o in rs.outcomes if o.batch is not None}
+    if sets != every:
+        raise FileRefused(f"a step closes on every batch's labels; no labels read for {sorted(every - sets)}")
+    left = sorted(str(o.key) for o in rs.outcomes if o.c1_candidate and o.key not in lab)
+    if left:
+        raise FileRefused(f"a step closes when every C1 candidate is labelled; {len(left)} aren't, {left[0]} first")
+    closed.write_closed(closed.close(closed.read_closed(), args.close, sorted(sets)))
+    return sorted(sets)
+
+
 def _with_out(argv: Sequence[str], out: Path) -> list[str]:
     """The arguments again, every path absolute (the children run from ``spikes/``), ``--out`` replaced."""
     args = parse_args(list(argv))
@@ -224,9 +245,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--draw", help="write one batch's blind label set into this directory")
     ap.add_argument("--rescore-on-this-tree", action="store_true", help="score runs made on another tree")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--close", metavar="STEP", help="close this R&D step's labels (O189), on its runs and label sets")
     args = ap.parse_args(argv)
-    if args.check and args.draw:
-        ap.error("--check scores twice; draw a label set in a run of its own")
+    if args.check and (args.draw or args.close):
+        ap.error("--check scores twice; draw a label set or close a step in a run of its own")
+    if args.draw and args.close:
+        ap.error("draw a label set and close its step in two runs: the set is labelled between them")
     return args
 
 
@@ -243,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
         result = score(rs, args)
         if args.draw:
             draw(Path(args.draw), rs, runsets.dev_meta())
+        if args.close:
+            result["closed"] = {args.close: close(rs, args)}
     except (FileRefused, FileExistsError) as exc:
         print(f"scorer: refused: {exc}", file=sys.stderr)
         return 2

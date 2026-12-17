@@ -22,7 +22,7 @@ A pipeline's name is its provenance's, a label for the output: two digests under
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +59,7 @@ class RunSet:
     digests: Mapping[str, str]  # each pipeline name's digest
     incomplete: Mapping[str, int]  # file: prompt-seed pairs of its draw it lacks
     moved: Mapping[str, tuple[str, ...]]  # file: what moved, when rescoring on a moved tree
+    shows: Mapping[str, str] = field(default_factory=dict)  # a panel run's pipeline name: the step it shows (O187)
 
 
 def _at(prov: Mapping[str, Any], key: str, kind: type, name: str) -> Any:
@@ -137,6 +138,7 @@ def load(
     out: dict[SampleKey, tuple[str, Outcome]] = {}
     incomplete: dict[str, int] = {}
     moved: dict[str, tuple[str, ...]] = {}
+    shows: dict[str, str] = {}
     for path, head, samples in read:
         prov = head["provenance"]
         if _at(prov, "instrument_sha256", str, path.name) != inst_sha and kind != PANEL:
@@ -151,6 +153,8 @@ def load(
         if found:
             moved[path.name] = tuple(found)
         batch = None if kind == PANEL else d.record["batch"]
+        if kind == PANEL:
+            shows[prov["pipeline_name"]] = d.record["for_step"]
         for n, rec in enumerate(samples, start=2):
             key = SampleKey(**rec["key"])
             if key in out:
@@ -161,7 +165,8 @@ def load(
                 name=prov["pipeline_name"], batch=batch,
             )  # fmt: skip
             out[key] = (path.name, o)
-    return RunSet(kind, tuple(out[k][1] for k in sorted(out)), digests, dict(sorted(incomplete.items())), moved)
+    outs = tuple(out[k][1] for k in sorted(out))
+    return RunSet(kind, outs, digests, dict(sorted(incomplete.items())), moved, dict(sorted(shows.items())))
 
 
 def dev_meta() -> dict[str, dict[str, Any]]:
