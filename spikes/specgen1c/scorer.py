@@ -1,0 +1,218 @@
+"""Score stage 1c's R&D runs (brief §7, §9; plan step 5). Throwaway spike code, never imported by ``src/``.
+
+One scoring reads one run set (``runsets.load``), every outcome re-derived from the raw replies (``rescore``):
+
+- **An R&D step's batches:** per pipeline, its samples and batches, M1, C1 candidates, calls by role and per C1
+  candidate (list and geometry apart from rounds, so T3's cost is read apart from T2's; review N-5), tokens, wall
+  time, ``parts_budget`` refusals (O164's per-step count), re-derivations that disagree with the record, and step
+  P's two counts (C4, A8). With the step's label sets, each pipeline's yes and not-yes by main reason, and C1 (yes
+  over samples). These are counts for the owner's judgement (brief §7), not a test: about 20 prompts can't resolve
+  effects near 0.10.
+- **Panel runs:** re-derived and checked, and counted by pipeline only; nothing on the panel is scored (brief §7).
+
+``--draw <dir>`` writes one batch's blind label set (``labels``) into ``<dir>``. ``--check`` scores in two processes
+under different ``PYTHONHASHSEED``s and passes only if both write one digest (brief §9).
+
+    python -m specgen1c.scorer --runs <run files> --out <json> [--labels <set dir>...] [--draw <set dir>]
+        [--rescore-on-this-tree] [--check]
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from collections import Counter, defaultdict
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from specgen1b.strict import FileRefused
+
+from specgen1c import labels, runsets
+from specgen1c.labels import Label
+from specgen1c.outcomes import Outcome
+from specgen1c.records import SampleKey
+from specgen1c.seeds import ROUND
+
+
+def _per(n: int | float, d: int) -> float | None:
+    return None if d == 0 else n / d
+
+
+def _calls(outs: Sequence[Outcome]) -> dict[str, int]:
+    total: Counter[str] = Counter()
+    for o in outs:
+        total.update(o.calls)
+    return dict(sorted(total.items()))
+
+
+def pipeline_counts(outs: Sequence[Outcome]) -> dict[str, Any]:
+    """One pipeline's counts over the step's batches read."""
+    c1 = sum(o.c1_candidate for o in outs)
+    calls = _calls(outs)
+    rounds = calls.get(ROUND, 0)
+    every = sum(calls.values())
+    return {
+        "samples": len(outs),
+        "batches": sorted({o.batch for o in outs if o.batch is not None}),
+        "m1": sum(o.m1_pass for o in outs),
+        "c1_candidates": c1,
+        "calls": calls,
+        "calls_per_c1_candidate": {"without_rounds": _per(every - rounds, c1), "all": _per(every, c1)},
+        "tokens": sum(o.tokens for o in outs),
+        "wall_s": round(sum(o.wall_s for o in outs), 1),
+        "parts_budget_refusals": sum(o.budget_refusals for o in outs),
+        "scored_disagrees": sum(o.scored_disagrees for o in outs),
+        "verdicts_disagree": sum(o.verdicts_disagree for o in outs),
+        "step_p": {
+            "oor_repeat_samples": sum(o.oor_repeat for o in outs),
+            "long_overlap_samples": sum(o.long_overlap for o in outs),
+        },
+    }
+
+
+def _by_name(outs: Sequence[Outcome]) -> dict[str, list[Outcome]]:
+    found: dict[str, list[Outcome]] = defaultdict(list)
+    for o in outs:
+        found[o.name].append(o)
+    return dict(sorted(found.items()))
+
+
+def labelled(outs: Sequence[Outcome], lab: Mapping[SampleKey, Label]) -> dict[str, Any]:
+    """One pipeline's labels: yes, not-yes by main reason, its candidates unlabelled, its labelled samples that
+    aren't candidates on this tree (a rescore), and C1, yes over samples."""
+    got = [lab[o.key] for o in outs if o.key in lab]
+    yes = sum(x.value == "yes" for x in got)
+    return {
+        "yes": yes,
+        "not_yes": dict(sorted(Counter(str(x.reason) for x in got if x.value == "not_yes").items())),
+        "unlabelled_candidates": sum(o.c1_candidate and o.key not in lab for o in outs),
+        "labelled_not_candidates": sum(o.key in lab and not o.c1_candidate for o in outs),
+        "c1": _per(yes, len(outs)),
+    }
+
+
+def read_label_sets(dirs: Sequence[Path], rs: runsets.RunSet) -> dict[SampleKey, Label]:
+    """Every label of the step's sets, each set one of the batches read, each label's sample one of the runs'."""
+    keys = {o.key for o in rs.outcomes}
+    sets = {labels.set_name(rs.kind, b) for o in rs.outcomes if (b := o.batch) is not None}
+    out: dict[SampleKey, Label] = {}
+    for d in dirs:
+        _, found = labels.read_labels(d / "key" / "key.jsonl", d / "labels.jsonl")
+        for lab in found.values():
+            if lab.label_set not in sets:
+                raise FileRefused(
+                    f"{d.name}: label set {lab.label_set} isn't one of these runs' batches {sorted(sets)}"
+                )
+            if lab.sample not in keys:
+                raise FileRefused(f"{d.name}: a label of {lab.sample}, a sample these runs don't hold")
+            if lab.sample in out:
+                raise FileRefused(f"{d.name}: {lab.sample} is labelled in two sets")
+            out[lab.sample] = lab
+    return out
+
+
+def score(args: argparse.Namespace) -> dict[str, Any]:
+    meta = runsets.dev_meta()
+    rs = runsets.load(
+        [Path(p) for p in args.runs], meta, now=runsets.current_tree(), rescore_on_this_tree=args.rescore_on_this_tree
+    )
+    by_name = _by_name(rs.outcomes)
+    result: dict[str, Any] = {
+        "run_set": {
+            "kind": rs.kind,
+            "pipelines": dict(rs.digests),
+            "incomplete_runs": dict(rs.incomplete),
+            "rescored_on_a_moved_tree": {k: list(v) for k, v in sorted(rs.moved.items())},
+        }
+    }
+    if rs.kind == runsets.PANEL:
+        result["panel_samples"] = {name: len(outs) for name, outs in by_name.items()}
+    else:
+        result["pipelines"] = {name: pipeline_counts(outs) for name, outs in by_name.items()}
+        if args.labels:
+            lab = read_label_sets([Path(d) for d in args.labels], rs)
+            result["labels"] = {name: labelled(outs, lab) for name, outs in by_name.items()}
+    if args.draw:
+        draw(Path(args.draw), rs, meta)
+    return result
+
+
+def draw(out_dir: Path, rs: runsets.RunSet, meta: Mapping[str, Mapping[str, Any]]) -> None:
+    """One batch's label set: every C1 candidate of its runs, both pipelines' (brief §7)."""
+    batches = sorted({o.batch for o in rs.outcomes if o.batch is not None})
+    if rs.kind == runsets.PANEL or len(batches) != 1:
+        raise FileRefused(f"a label set is one R&D batch's; these runs are {rs.kind}'s batches {batches}")
+    drawn = [o for o in rs.outcomes if o.c1_candidate]
+    n = labels.write_set(out_dir, labels.set_name(rs.kind, batches[0]), drawn, {k: m["text"] for k, m in meta.items()})
+    print(f"scorer: drew set {labels.set_name(rs.kind, batches[0])}: {n} items into {out_dir}", file=sys.stderr)
+
+
+def _with_out(argv: Sequence[str], out: Path) -> list[str]:
+    """The arguments again, every path absolute (the children run from ``spikes/``), ``--out`` replaced."""
+    args = parse_args(list(argv))
+    rest = ["--runs", *(str(Path(p).resolve()) for p in args.runs), "--out", str(out)]
+    if args.labels:
+        rest += ["--labels", *(str(Path(d).resolve()) for d in args.labels)]
+    return rest + (["--rescore-on-this-tree"] if args.rescore_on_this_tree else [])
+
+
+def check(argv: list[str]) -> int:
+    """Brief §9: two processes under different PYTHONHASHSEEDs must write one digest."""
+    args = parse_args(argv)
+    digests = []
+    with tempfile.TemporaryDirectory(dir=Path(args.out).resolve().parent) as tmp:
+        for seed in ("1", "2"):
+            out = Path(tmp) / f"out{seed}.json"
+            done = subprocess.run(
+                [sys.executable, "-m", "specgen1c.scorer", *_with_out(argv, out)],
+                env={**os.environ, "PYTHONHASHSEED": seed},
+                cwd=Path(__file__).parents[1],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            if done.returncode != 0:
+                print(f"scorer --check: refused: the scoring under PYTHONHASHSEED={seed} failed:\n{done.stderr}")
+                return 2
+            digests.append(hashlib.sha256(out.read_bytes()).hexdigest())
+    same = digests[0] == digests[1]
+    print(f"scorer --check: {'PASS' if same else 'FAIL'} {digests}")
+    return 0 if same else 1
+
+
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="score stage 1c's R&D runs")
+    ap.add_argument("--runs", nargs="+", required=True, help="one R&D step's batch runs, or panel runs")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--labels", nargs="+", help="label set directories, each holding key/key.jsonl and labels.jsonl")
+    ap.add_argument("--draw", help="write one batch's blind label set into this directory")
+    ap.add_argument("--rescore-on-this-tree", action="store_true", help="score runs made on another tree")
+    ap.add_argument("--check", action="store_true")
+    args = ap.parse_args(argv)
+    if args.check and args.draw:
+        ap.error("--check scores twice; draw a label set in a run of its own")
+    return args
+
+
+def main(argv: list[str] | None = None) -> int:
+    raw = sys.argv[1:] if argv is None else argv
+    if "--check" in raw:
+        return check(raw)
+    args = parse_args(raw)
+    try:
+        result = score(args)
+    except (FileRefused, FileExistsError) as exc:
+        print(f"scorer: refused: {exc}", file=sys.stderr)
+        return 2
+    Path(args.out).write_text(json.dumps(result, sort_keys=True, indent=1) + "\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
