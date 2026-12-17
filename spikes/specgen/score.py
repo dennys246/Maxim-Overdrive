@@ -280,7 +280,7 @@ def _voxel_m3(spec: Mapping[str, Any], offset: Sequence[float], dx_m: float) -> 
     object's requests would name (its last request), judged and counted without writing (step 6b)."""
     grid = protocol.empty_grid(dx_m)
     try:
-        budget = imagination.DEFAULT_BUDGET
+        budget = protocol.budget()
         judged = imagination.judge(grid, imagination.parse(dict(spec), tuple(offset), budget), budget)
     except SpecRejected:
         return None

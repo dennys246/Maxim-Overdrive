@@ -213,9 +213,8 @@ def test_a_write_between_ticks_refuses_a_checkpoint_until_the_next_tick():
     sim.step(())
     before = _members(sim)["regions"]
     grid = world_of(sim).grid
-    judged = imagination.judge(
-        grid, imagination.parse(BOX, (2.4, 2.4, 0.0), imagination.DEFAULT_BUDGET), imagination.DEFAULT_BUDGET
-    )
+    budget = sim.limits.imagine
+    judged = imagination.judge(grid, imagination.parse(BOX, (2.4, 2.4, 0.0), budget), budget)
     with grid.writing(writer=None):
         topology.apply(grid, imagination.requests(grid, judged))
     with pytest.raises(ValueError, match="after the next tick"):

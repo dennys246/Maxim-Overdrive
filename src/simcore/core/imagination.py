@@ -28,12 +28,14 @@ from simcore.core.scene import Box, Cylinder, Primitive, boxes_overlap, footprin
 from simcore.core.schema import Field, Real, Schema, Whole
 
 # Budget(max_mass_kg=nan) once built, and removed the mass limit; so each limit is held to its rule (boundaries §5.1).
-_BUDGET = Schema(
+# It is also the action limits' ``imagine:`` section (``simcore.core.limits``), the budget's one data home (O178 Q5).
+BUDGET = Schema(
     (
-        Field("max_mass_kg", Real(lo=0.0, lo_open=True)),
-        Field("max_extent_m", Real(lo=0.0, lo_open=True)),
-        Field("max_primitives", Whole(1, 4096)),  # at most a scene's (scene.MAX_PRIMITIVES)
-        Field("max_name_chars", Whole(1, IDENTITY_KEY_CHARS)),  # the name is its record's target, an identity key
+        Field("max_mass_kg", Real(lo=0.0, lo_open=True), units="kg"),
+        Field("max_extent_m", Real(lo=0.0, lo_open=True), units="m"),
+        Field("max_primitives", Whole(1, 4096), units="primitives"),  # at most a scene's (scene.MAX_PRIMITIVES)
+        # the name is its record's target, an identity key
+        Field("max_name_chars", Whole(1, IDENTITY_KEY_CHARS), units="characters"),
     )
 )
 
@@ -49,7 +51,7 @@ class Budget:
 
     def __post_init__(self) -> None:
         # Validating constructor (boundaries §5.1): Budget(max_mass_kg=nan) once built, and removed the mass limit.
-        for name, value in _BUDGET.check(asdict(self), "budget").items():
+        for name, value in BUDGET.check(asdict(self), "budget").items():
             object.__setattr__(self, name, value)
 
 
@@ -57,8 +59,12 @@ class Budget:
 # which never applies an edit itself, needn't import Topology to pass them on.
 Requests = Iterable[topology.Request]
 
-# What one imagined object may cost in a simulation: every stage 2 judges against it. One budget for every actor until
-# a host configures them per actor (boundaries §6.1 rule 3); 6c's log header digests it (§6.3).
+# TEMPORARY(phase1): DEFAULT_BUDGET and Budget's field defaults copy data/world/actions.yaml's imagine: values, a
+# tunable stated twice: stage 1c's parts.py and its tests read DEFAULT_BUDGET, and stage 1b's loop test builds Budget()
+# from the defaults, all without a world; tests/test_imagination.py holds the copy equal to the data. The real fix:
+# those readers take the data's budget (stage 1c's next build step, and stage 1b's test with it), then this constant
+# and the field defaults go. No code under src/ reads it: a simulation's budget is its world's
+# (`ActionLimits.imagine`; boundaries §12 item 4).
 DEFAULT_BUDGET = Budget()
 
 
@@ -155,17 +161,16 @@ class Imagine:
         return _placed(self.origin_m, self.primitives)[1]
 
     def check(self, limits: object) -> None:
-        """Every action has one, for the `Action` union; an imagined object has no limit among the world's
-        `ActionLimits`, and the applier sends it to `judge` before any action's `check` would run. Its ceiling is its
-        `Budget`, which `judge` holds it to."""
+        """Every action has one, for the `Action` union; the applier sends an imagined object to `judge` before any
+        action's `check` would run, and `judge` holds it to the world's `ActionLimits.imagine`, its `Budget`."""
 
 
 def parse(spec: object, origin_m: object, budget: Budget) -> Imagine:
     """Stage 1 of ``imagine`` (boundaries §5.3, §6.1): an untrusted spec and origin as a typed `Imagine`, or
     SpecRejected saying why. It reads nothing from the world, so it runs wherever the spec arrives. Of ``budget`` it
     holds only what needs no world, the primitive count and the name's length, before a primitive is built; extent and
-    mass are stage 2's, against the world's budget (`DEFAULT_BUDGET`), whatever ``budget`` says (round 1 A1). ``spec``
-    usually comes from an LLM, so every malformed shape is a rejection, never another exception."""
+    mass are stage 2's, against the world's budget (`ActionLimits.imagine`), whatever ``budget`` says (round 1 A1).
+    ``spec`` usually comes from an LLM, so every malformed shape is a rejection, never another exception."""
     if not isinstance(spec, Mapping):
         message = f"an imagined object must be a mapping, got {type(spec).__name__}"
         raise SpecRejected(message, code=RefusalCode.BAD_SHAPE)
@@ -271,9 +276,9 @@ def requests(grid: MaterialGrid, judged: Judged) -> Iterator[topology.Request]:
     yield topology.NameRegion(judged.name, union, judged.footprint, solid=True)
 
 
-def validate(grid: MaterialGrid, spec: object, origin_m: object, budget: Budget = DEFAULT_BUDGET) -> float:
+def validate(grid: MaterialGrid, spec: object, origin_m: object, budget: Budget) -> float:
     """Whether ``grid``'s world would accept the imagined object, without changing it: its mass in kg, or SpecRejected
-    with its code and field. Stage 1 then `judge`, the one judgement stage 2 makes too; at the default ``budget``,
-    stage 2's own, the verdict is the one a record gets. The spec generator's scorer reads its verdicts on a fresh
-    grid."""
+    with its code and field. Stage 1 then `judge`, the one judgement stage 2 makes too; at a world's budget
+    (`ActionLimits.imagine`), the verdict is the one a record gets in that world. The spec generator's scorer reads its
+    verdicts on a fresh grid, at the game data's budget."""
     return judge(grid, parse(spec, origin_m, budget), budget).mass_kg
