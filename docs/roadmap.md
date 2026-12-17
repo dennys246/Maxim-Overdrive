@@ -124,13 +124,15 @@ the owner.
 | Lock 1.3.5 | `phase1/lock-135`: the lock to pymaxim 1.3.5 and O75's gates retired, OD-I1, OD-I3 and OD-I6 closed (O78). Done: #111 (`721df8c`) | `docs/plans/next_steps/2r_lock_135.md` |
 | Sweep | `phase1/planning-sweep`: stale `place` names, `SpecId` restatements, the outlived checklist sections; after the third planning PR, beside anything | `docs/plans/next_steps/planning_sweep.md` |
 | Budget | `phase1/imagine-budget`: the imagination budget as game data through a gate (O23); after planning_3 question 5, before 6.0b, 7 and `phase1/agents` | `docs/plans/next_steps/imagination_budget.md` |
-| Chem v1 | `phase1/chemistry-v1`: chemistry v1, after Physics D2 is ruled (planning_3 question 1), before 6.1 (O125) | `docs/plans/next_steps/chemistry_v1.md` |
+| Chem v1 | `phase1/chemistry-v1`: chemistry v1, after Physics D2 is ruled (planning_3 question 1), before 6.1 (O125). Done: #159 (`6e48771`), rulings O190 | `docs/plans/next_steps/chemistry_v1.md` |
+| Extent | `phase1/exact-catchup`: deferred extent in place of the cutoff's truncation bounds, on paper, then its design review; before 6.1's code (owner, 2026-12-17) | `docs/plans/deferred_extent_note.md` |
+| Load | the fuel catalogue's load time (known gap `fuel-catalogue-load-time-inside-the-file-budgets`): a verdict cache keyed by content digest, with the Store; a world's declared recipe set, with 6.0b's scene format; the per-corner work vectorised. Before game content ships (owner, 2026-12-17) | — |
 | 5a SEM | `phase1/sem-5a`: the SEM stimulus contract's 5a half (O113, O118); after planning_3 question 3, before 5b's code and `phase1/agents` | `docs/plans/next_steps/sem_5a_half.md` |
 | 5b code | `phase1/bodies`: step 5b's code, after the SEM 5a half; the brief proposes its cut into PRs to the owner before code (O177) | `docs/plans/next_steps/5b_code.md` |
 | 6.0b | `phase1/fuel-objects`: fuel objects, contact coupling and spec v1, after 5b's code and the budget step, beside the store and K1 | `docs/plans/next_steps/6_0b_fuel_objects.md` |
 | Store | `phase1/content-store`: spec ids, references and provenance, after 5b's code, before step 7 (O137) | `docs/plans/next_steps/content_store.md` |
 | K1 | `phase1/kinematics-k1`: cell regions slide, after 5b's code | `docs/plans/next_steps/k1_shift.md` |
-| 6.1 | `phase1/solid`: the 1D solid, verified against FDS and graded, after 6.0b and chemistry v1, beside S1 and 7 | `docs/plans/next_steps/6_1_solid.md` |
+| 6.1 | `phase1/solid`: the 1D solid, verified against FDS and graded, after 6.0b, chemistry v1 and the Extent ruling, beside S1 and 7 | `docs/plans/next_steps/6_1_solid.md` |
 | S1 | sub-cell solids S1, beside 6.1 after 6.0b (O156 (6)); brief per planning_3 question 7 | — |
 | 6.1b | `phase1/torch-pilot`: the torch's pilot, after 6.1 | `docs/plans/next_steps/6_1b_torch_pilot.md` |
 | 7 | `phase1/protocol-2`: the host loop and protocol, after 5b's code, 6.0b, the store and the budget | `docs/plans/next_steps/7_protocol.md` |
