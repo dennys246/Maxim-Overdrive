@@ -6,6 +6,7 @@ The older workflow tests stay where decisions and CLAUDE.md cite them (`tests/te
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
 import re
@@ -113,3 +114,69 @@ def test_the_nightly_reads_main_s_rules_and_opens_one_issue_when_they_drift():
     assert ruleset.DRIFT == 3
     assert report["if"] == f"failure() && steps.compare.outputs.status == '{ruleset.DRIFT}'"  # a drift, not a crash
     assert "map(select(.title == env.TITLE))" in report["run"]  # the exact title, so it never duplicates the issue
+
+
+SKIP_ON_312 = "${{ matrix.python-version == '3.12' && 'off' || 'on' }}"
+
+
+def test_ci_skips_coverage_only_on_3_12_and_a_3_14_leg_of_each_job_measures_it():
+    # O188: the switch is set at the Gate step and nowhere else (a job or workflow env would reach every leg), only in
+    # the pull-request and nightly gates, and each of those jobs has a 3.14 leg, which measures.
+    gates = 0
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        text, workflow = path.read_text(), yaml.safe_load(path.read_text())
+        for job in workflow["jobs"].values():
+            for step in job.get("steps", []):
+                if "scripts/prepush.sh" not in step.get("run", ""):
+                    continue
+                env = step.get("env", {})
+                if path.name in {"test.yml", "nightly.yml"}:
+                    gates += 1
+                    assert env["PREPUSH_COVERAGE"] == SKIP_ON_312, path.name
+                    assert "3.14" in job["strategy"]["matrix"]["python-version"], path.name
+                else:
+                    assert "PREPUSH_COVERAGE" not in env, path.name
+        assert text.count("PREPUSH_COVERAGE") == (1 if path.name in {"test.yml", "nightly.yml"} else 0), path.name
+    assert gates == 2
+
+
+VERSION_READS = {"version_info", "hexversion", "version", "python_version", "python_version_tuple", "implementation"}
+# Each site that reads the Python version or detects a feature, and why it may: none picks a code path by Python.
+VERSION_SITES = {
+    "scripts/check_lock.py": "picks the lockfile for the running Python",
+    "src/simcore/host/environment.py": "records the version in a log's header; it is not a bit entry",
+    "src/simcore/adapters/sem/bridge.py": "falls back when pymaxim is absent, whatever the Python",
+}
+
+
+def _branches_on_the_python(tree: ast.AST) -> bool:
+    """Whether a module reads the Python version (through `sys` or `platform` under any alias, an attribute,
+    `getattr` or `hasattr`, or `from ... import`) or detects a feature by catching an import error."""
+    names = {"sys", "platform"}
+    names |= {
+        a.asname for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names if a.name in names and a.asname
+    }
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            if node.value.id in names and node.attr in VERSION_READS:
+                return True
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"getattr", "hasattr"}:
+            if node.args and isinstance(node.args[0], ast.Name) and node.args[0].id in names:
+                return True
+        elif isinstance(node, ast.ImportFrom) and node.module in {"sys", "platform"}:
+            if any(alias.name in VERSION_READS for alias in node.names):
+                return True
+        elif isinstance(node, ast.ExceptHandler) and node.type is not None:
+            caught = {n.id for n in ast.walk(node.type) if isinstance(n, ast.Name)}
+            if caught & {"ImportError", "ModuleNotFoundError"}:
+                return True
+    return False
+
+
+def test_no_code_branches_on_the_python_version_outside_its_named_sites():
+    # O188 skips coverage on CI's 3.12 jobs because 3.14 measures the same lines and branches. Code that branched on the
+    # version would have a 3.12 arm nothing measures: such a site must be added here, and O188 reopened
+    # (velocity cuts round 1, Architecture S5).
+    files = sorted([*(ROOT / "src").rglob("*.py"), *(ROOT / "scripts").rglob("*.py")])
+    found = {p.relative_to(ROOT).as_posix() for p in files if _branches_on_the_python(ast.parse(p.read_text()))}
+    assert found == set(VERSION_SITES)

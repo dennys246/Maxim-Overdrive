@@ -33,7 +33,8 @@ def repo(tmp_path: Path) -> Path:
 
 
 def _gate(cwd: Path, python: str | None = None, **env: str) -> subprocess.CompletedProcess[str]:
-    clean = {k: v for k, v in isolated_env().items() if k not in {"CI", "GITHUB_ACTIONS", "PYTHON", "BASE"}}
+    inherited = {"CI", "GITHUB_ACTIONS", "PYTHON", "BASE", "PREPUSH_COVERAGE"}
+    clean = {k: v for k, v in isolated_env().items() if k not in inherited}
     clean |= {"PYTHON": python or str(cwd / "no-such-python"), **env}
     cmd = ["bash", "scripts/prepush.sh"]
     return subprocess.run(cmd, cwd=cwd, env=clean, capture_output=True, text=True, check=False)
@@ -60,6 +61,90 @@ def test_the_gate_runs_in_a_worktree_on_a_phase_branch(repo: Path) -> None:
 
 def test_github_actions_is_exempt_because_its_clone_is_fresh(repo: Path) -> None:
     assert PAST_THE_REFUSAL in _gate(repo, GITHUB_ACTIONS="true").stderr
+
+
+def test_a_local_gate_may_not_skip_coverage(repo: Path) -> None:
+    out = _gate(repo / ".worktrees" / "step", PREPUSH_COVERAGE="off")
+    assert out.returncode == 1
+    assert "only a GitHub Actions job may skip coverage (O188)" in out.stderr
+    assert PAST_THE_REFUSAL not in out.stderr  # refused before anything else runs
+
+
+@pytest.mark.parametrize("ci", ["true", "1"])
+def test_a_ci_variable_alone_may_not_skip_coverage(repo: Path, ci: str) -> None:
+    out = _gate(repo / ".worktrees" / "step", CI=ci, PREPUSH_COVERAGE="off")
+    assert "only a GitHub Actions job may skip coverage (O188)" in out.stderr
+
+
+def test_a_github_actions_job_may_skip_coverage(repo: Path) -> None:
+    assert PAST_THE_REFUSAL in _gate(repo, GITHUB_ACTIONS="true", PREPUSH_COVERAGE="off").stderr
+
+
+@pytest.mark.parametrize("value", ["on", ""])
+def test_the_coverage_switch_accepts_on_and_empty_anywhere(repo: Path, value: str) -> None:
+    assert PAST_THE_REFUSAL in _gate(repo / ".worktrees" / "step", PREPUSH_COVERAGE=value).stderr
+
+
+def _logging_python(tmp_path: Path, version: str, fails: str = "") -> tuple[Path, Path]:
+    """A fake Python every gate step passes with, but the one whose arguments contain ``fails``: it logs its arguments
+    and answers the gate's version query."""
+    calls, fake = tmp_path / "calls", tmp_path / "fake-python"
+    fail = f'case "$*" in *{fails}*) exit 1;; esac\n' if fails else ""
+    fake.write_text(
+        f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{calls}"\n{fail}case "$*" in *version_info*) echo {version};; esac\n'
+    )
+    fake.chmod(0o755)
+    return fake, calls
+
+
+@pytest.mark.parametrize(
+    ("actions", "coverage", "version"),
+    [("", "on", "3.12"), ("", "on", "3.14"), ("true", "on", "3.12"), ("true", "off", "3.12")],
+)
+def test_the_gate_measures_coverage_and_diff_coverage_unless_a_312_actions_job_turns_them_off(
+    repo: Path, tmp_path: Path, actions: str, coverage: str, version: str
+) -> None:
+    # Velocity cuts round 1, Executor B1: every other test stops at a precondition, so a gate whose `on` arm skipped
+    # coverage, or whose pytest line lost --cov, stayed green. This one runs every step with a logging fake Python.
+    fake, calls = _logging_python(tmp_path, version)
+    env = {"PREPUSH_COVERAGE": coverage, **({"GITHUB_ACTIONS": actions} if actions else {})}
+    out = _gate(repo / ".worktrees" / "step", python=str(fake), **env)
+    assert out.returncode == 0, out.stderr
+    log = calls.read_text()
+    (pytest_line,) = [c for c in log.splitlines() if c.startswith("-m pytest")]
+    measured = coverage == "on"
+    assert ("--cov --cov-report=term --cov-report=xml:coverage.xml" in pytest_line) is measured
+    diff_cover = [c for c in log.splitlines() if c.startswith("-m diff_cover.diff_cover_tool coverage.xml")]
+    assert diff_cover == (
+        ["-m diff_cover.diff_cover_tool coverage.xml --compare-branch=main --fail-under=95"] if measured else []
+    )
+    assert out.stdout.rstrip().endswith("(coverage skipped: O188)") is not measured
+
+
+def test_a_diff_coverage_failure_fails_the_gate(repo: Path, tmp_path: Path) -> None:
+    # Velocity cuts delta, NIT 1: `|| true` on the diff-cover line left every other test green.
+    fake, calls = _logging_python(tmp_path, "3.12", fails="diff_cover.diff_cover_tool")
+    out = _gate(repo / ".worktrees" / "step", python=str(fake))
+    assert calls.read_text().splitlines()[-1].startswith("-m diff_cover.diff_cover_tool")  # it got that far
+    assert out.returncode != 0
+    assert "prepush: PASS" not in out.stdout
+
+
+def test_a_314_actions_job_may_not_skip_coverage(repo: Path, tmp_path: Path) -> None:
+    # Velocity cuts round 1, Concurrency SF1: on 3.14 coverage is cheap, so skipping it there only widens the hole a
+    # hand-set GITHUB_ACTIONS opens.
+    fake, calls = _logging_python(tmp_path, "3.14")
+    out = _gate(repo / ".worktrees" / "step", python=str(fake), GITHUB_ACTIONS="true", PREPUSH_COVERAGE="off")
+    assert out.returncode == 1
+    assert "PREPUSH_COVERAGE=off on Python 3.14: only a 3.12 gate may skip coverage (O188)" in out.stderr
+    assert "-m pytest" not in calls.read_text()
+
+
+@pytest.mark.parametrize("value", ["no", "OFF", "0"])
+def test_the_coverage_switch_is_on_or_off(repo: Path, value: str) -> None:
+    out = _gate(repo, GITHUB_ACTIONS="true", PREPUSH_COVERAGE=value)
+    assert out.returncode == 1
+    assert f"PREPUSH_COVERAGE='{value}': it is on or off" in out.stderr
 
 
 @pytest.mark.parametrize("ci", ["true", "1", "false"])
