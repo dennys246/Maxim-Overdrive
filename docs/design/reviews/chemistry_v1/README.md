@@ -71,3 +71,12 @@ specific-heat floor, `materials.SPECIFIC_HEAT_J_KGK`).
 Left, the author's call: DA4 (`FuelCatalogue.feeds` stays public; trigger: 6.1 reads it or builds its own), A6
 (`fuel_catalogue.py` at 479 lines; trigger: 6.1's first addition moves the node rule to a module of its own), P9's
 rest (°C and kJ in RAMPs and heats; trigger: the first FDS data entered, 6.1), the roadmap's rows (at merge).
+
+## The Trust boundary recheck of DT1's fix (O190 R7; `recheck_trust_boundary.md`)
+
+On `b5b1a64..46e5219`: DT1, DT3 and DP1 fixed (the reviewer's statuses); 3 new SHOULD-FIX. Folded (the author's
+account): RT1 (solves are taken one at a time, the single best each time, so a route one solve opens displaces a
+coarser one), RT2 (a move closes to `ATOM_TOLERANCE` plus the error its solved names carry; over 40,000 random graphs
+of the reviewer's fuzz no outcome depends on move order, against 4 with the bare tolerance, one of which is now a
+test), RT3 (the fuzz's shift helper skips a junk yield, with the reproducing sequence as a test). The owner's stop rule
+held: no further round.

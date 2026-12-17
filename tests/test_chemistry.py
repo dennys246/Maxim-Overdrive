@@ -540,7 +540,9 @@ def _apply(doc: dict[str, Any], path: tuple[str, ...], how: str, junk: object, f
 
 
 def _shift(yields: object, share: float) -> None:
-    if isinstance(yields, dict) and len(yields) >= 2:
+    if not isinstance(yields, dict) or len(yields) < 2:
+        return
+    if all(type(v) in (int, float) for v in yields.values()):  # a junk edit may have left one that isn't (Trust RT3)
         a, b = sorted(yields)[:2]  # the second gives a share to the first: pyrolysis's solved volatiles shrink
         moved = yields[b] * share
         yields[a], yields[b] = yields[a] + moved, yields[b] - moved
@@ -782,3 +784,77 @@ def test_a_name_is_solved_from_the_move_that_knows_it_best_whatever_the_order(tr
     big = Move("big", "c", {"d": 0.5, "s": 0.5}, 0.0, 300.0)
     moves = [trace, big] if trace_first else [big, trace]
     assert atoms_close(given, moves)["s"] == pytest.approx({"C": 1.0})
+
+
+def test_a_route_one_solve_opens_displaces_a_coarser_solve():
+    # Trust RT1: s is first solvable from a trace (known to 3e-6, within 5e-6), but once p is solved a route knows it
+    # to 1.2e-11; solving the single best each time takes that route, so t, read through s at 0.5, is known well
+    given: dict[str, Mapping[str, float] | None] = {"g": {"C": 1.0}, "v": {"C": 1.0}, "q": {"C": 1.0}}
+    given |= {"p": None, "s": None, "t": None}
+    moves = [
+        Move("trace", "g", {"v": 1 - 1e-6, "s": 1e-6}, 0.0, 300.0),
+        Move("make_p", "q", {"p": 1.0}, 0.0, 300.0),
+        Move("route", "p", {"v": 0.5, "s": 0.5}, 0.0, 300.0),
+        Move("from_s", "s", {"v": 0.5, "t": 0.5}, 0.0, 300.0),
+    ]
+    assert atoms_close(given, moves)["t"] == pytest.approx({"C": 1.0})
+
+
+# Trust RT2: a graph from the reviewer's fuzz (seed 3), every number within its tolerance, whose closure depended
+# on the order its moves came in while each move was held to the bare ATOM_TOLERANCE
+_TIED_GIVEN = {
+    "n0": {"C": 0.6000000000000081, "H": 0.39999999900000544, "O": 1.0000000000000135e-09},
+    "n1": {"C": 0.599999999999927, "H": 0.39999999899995137, "O": 9.999999999998785e-10},
+    "n2": {"C": 0.6000000000001051, "H": 0.39999999900007005, "O": 1.0000000000001752e-09},
+    "n3": None,
+    "n4": None,
+    "n5": None,
+    "n6": {"C": 0.6000000000003715, "H": 0.39999999900024763, "O": 1.0000000000006192e-09},
+    "n7": None,
+    "n8": {"C": 0.6000000000004448, "H": 0.39999999900029654, "O": 1.0000000000007414e-09},
+    "n9": {"C": 0.6000000000002771, "H": 0.39999999900018474, "O": 1.0000000000004618e-09},
+}
+_TIED_MOVES: list[tuple[str, dict[str, float]]] = [
+    (
+        "n4",
+        {"n8": 0.0029403116278867254, "n6": 0.5833664895356929, "n3": 0.06469939207060885, "n0": 0.3489938067658094},
+    ),
+    ("n7", {"n2": 0.9999999999995559}),
+    (
+        "n8",
+        {
+            "n5": 1.1936261529205189e-05,
+            "n2": 0.9334998718936371,
+            "n7": 0.0007902116261969689,
+            "n0": 0.06569798021863678,
+        },
+    ),
+    ("n1", {"n2": 0.9732535860852217, "n8": 0.00010246166837918793, "n9": 0.026643952246420563}),
+    ("n3", {"n5": 0.01707969680793954, "n9": 0.956447534718373, "n2": 0.026472768473675478}),
+    ("n7", {"n8": 0.14328425471314457, "n1": 0.1900537023452519, "n3": 0.4005039915739948, "n5": 0.26615805136755755}),
+    ("n6", {"n9": 0.9936331847109875, "n2": 0.0063668152890137344}),
+    ("n7", {"n0": 0.9999999999991804}),
+    ("n4", {"n9": 0.5011603748945672, "n7": 0.49883962510541885}),
+    ("n9", {"n0": 0.05458104413502745, "n1": 0.00012159575652180517, "n6": 0.9452973601084712}),
+    ("n6", {"n9": 0.9595521337897025, "n2": 0.040447866210299895}),
+]
+_TIED_PERMUTED = [0, 7, 2, 10, 5, 4, 6, 3, 9, 8, 1]
+
+
+@pytest.mark.parametrize("permuted", [False, True])
+def test_which_tied_move_solves_a_name_cannot_decide_whether_a_file_loads(permuted):
+    # each move closes to ATOM_TOLERANCE plus the error its solved names carry, so either order builds; with the bare
+    # tolerance one order was refused ("C doesn't close") and the other built
+    moves = [Move(f"m{i}", r, ys, 0.0, 300.0) for i, (r, ys) in enumerate(_TIED_MOVES)]
+    order = [moves[i] for i in _TIED_PERMUTED] if permuted else moves
+    solved = atoms_close(_TIED_GIVEN, order)
+    assert set(solved) == set(_TIED_GIVEN)
+
+
+def test_a_shift_after_a_junk_yield_leaves_the_file_to_the_loader():
+    # Trust RT3: a junk edit on a pyrolysis yield, then a shift, made the fuzz's own helper raise TypeError at random
+    doc = copy.deepcopy(CHEM_DOC)
+    yields = ("reactions", "pyrolysis_like", "yields")
+    _apply(doc, (*yields, "char_like"), "junk", "x", 1.0)
+    _apply(doc, yields, "shift", None, 0.5)
+    _refused(RefusalCode.NOT_FINITE, lambda: Chemistry.from_document(CHEMISTRY.read(doc, "chemistry")))
