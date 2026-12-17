@@ -97,11 +97,12 @@ class Applier:
         return self._extinguish(region, params, sources)
 
     def _imagine(self, action: Imagine, params: Mapping[str, object], resolve: Resolve) -> Outcome:
-        """Stage 2 of ``imagine``: the world's one judgement (`imagination.judge`) against the world as it is now,
-        then the object's paints and name as its record's Topology batch. A refusal changes nothing."""
+        """Stage 2 of ``imagine``: the world's one judgement (`imagination.judge`) against the world as it is now and
+        its budget (`ActionLimits.imagine`), then the object's paints and name as its record's Topology batch. A refusal
+        changes nothing."""
         grid = self._world.grid
         try:
-            judged = imagination.judge(grid, action, imagination.DEFAULT_BUDGET)
+            judged = imagination.judge(grid, action, self._world.limits.imagine)
         except imagination.SpecRejected as exc:
             return _refused("imagine", params, exc)
         resolve((), imagination.requests(grid, judged))
