@@ -28,12 +28,13 @@ file per lens and round.
   `parts.py` and three of its test modules read it, and the brief keeps it until they move. A test holds the copy
   equal to the data. That is a tunable stated twice until stage 1c moves; the roadmap row carries it.
 - **Two goldens break, named.** `tests/fixtures/formats/v0/intent_log_header.json` is regenerated as its test's
-  docstring says (only the action limits entry moves); the replay golden is re-recorded in linux/amd64
-  `ubuntu:26.04` (the owner chose this over leaving it to CI, 2026-12-17).
+  docstring says (only the action limits entry moves); the replay golden is re-recorded in linux/amd64 `ubuntu:26.04`
+  (the owner chose this over leaving it to CI, 2026-12-17). A third thing breaks (round 1 W1): stage 1's committed
+  runs now score only from their recorded commit, since `spikes/specgen/score.py::read_run` refuses moved data bytes.
 - **No gate-registry row changes.** `ActionLimits`'s row already names `tests/test_act_validation.py`, which now holds
   the `imagine:` section's rejection paths, and `Budget`'s row names `tests/test_constructors.py`.
-- **`boundaries.md` grows by 29 words** (§12 item 4 states the per-actor keying, as the brief asks), against "an
-  existing design document doesn't grow".
+- **`boundaries.md` grows by 23 words** (29 before round 1's fold): §12 item 4 states the per-actor contract, as the
+  brief asks, against "an existing design document doesn't grow".
 - **Stage 1b's session was told** before any push touching `spikes/` (O178 Q14): on 2026-12-17 the coordinator relayed
   the notice to the spec generator's lane, which runs stage 1c and stage 1b's follow-ups. It answered that neither of
   its open branches adds a reader of `DEFAULT_BUDGET` or a `validate` call without a budget (round 1 Wire N2).

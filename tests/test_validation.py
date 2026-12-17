@@ -263,7 +263,7 @@ def test_an_imagined_object_over_its_mass_budget_is_refused(dx_m, materials):
     g = Scene((3.0, 3.0, 2.0)).build(materials, dx_m=dx_m)
     crate = {"name": "c", "primitives": [{"min_m": [0, 0, 0], "max_m": [0.6, 0.6, 0.6], "material": "wood"}]}
     with pytest.raises(SpecRejected, match="too heavy: 130 kg, the limit is 100 kg"):
-        validate(g, crate, (1.0, 1.0, 0.0), Budget(max_mass_kg=100.0))
+        validate(g, crate, (1.0, 1.0, 0.0), dataclasses.replace(BUDGET, max_mass_kg=100.0))
 
 
 def test_the_game_data_is_found_installed_or_in_a_checkout_or_refused(tmp_path):
@@ -406,8 +406,9 @@ def test_a_multi_primitive_objects_footprint_covers_every_primitive(dx_m, materi
     low, high = footprint.bounds_m
     assert low == (1.0, 1.0, 0.0)
     assert high == pytest.approx((2.0, 1.6, 1.4))
+    narrow = dataclasses.replace(BUDGET, max_extent_m=1.2, max_mass_kg=1000.0)
     with pytest.raises(SpecRejected, match=r"too large: 1\.40 m across"):  # the tallest axis, not the first
-        validate(g, {**spec, "name": "tall"}, (0.0, 0.0, 0.0), Budget(max_extent_m=1.2, max_mass_kg=1000.0))
+        validate(g, {**spec, "name": "tall"}, (0.0, 0.0, 0.0), narrow)
 
 
 def test_a_later_paint_takes_cells_from_earlier_regions_and_a_refused_paint_changes_nothing(dx_m, materials):

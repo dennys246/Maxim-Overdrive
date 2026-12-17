@@ -15,7 +15,7 @@ import pytest
 from maxim_overdrive import data
 from simcore.core import imagination, intents, physics, reductions
 from simcore.core.digest import digest
-from simcore.core.imagination import Budget, Imagine, Judged, SpecRejected, parse, validate
+from simcore.core.imagination import Imagine, Judged, SpecRejected, parse, validate
 from simcore.core.inputs import WorldDocuments
 from simcore.core.intents import LogRecord, Strike
 from simcore.core.law import Load
@@ -163,7 +163,7 @@ def test_an_imagined_crate_is_destructible_like_any_other(dx_m, materials, limit
 )
 def test_the_world_refuses_impossible_objects(dx_m, materials, spec, origin, reason):
     with pytest.raises(SpecRejected, match=reason):
-        validate(_grid(dx_m, materials), spec, origin, Budget(max_mass_kg=500, max_extent_m=1.5))
+        validate(_grid(dx_m, materials), spec, origin, dataclasses.replace(BUDGET, max_mass_kg=500, max_extent_m=1.5))
 
 
 def test_an_imagined_cylinder_lands_where_it_was_placed(dx_m, materials, limits):
@@ -330,8 +330,8 @@ def test_a_name_budget_longer_than_a_record_target_is_refused():
     """Round 1 W3: a name is its record's target, an identity key of at most 64 characters, so no budget may let
     stage 1 accept a longer one that the record would then refuse with another exception."""
     with pytest.raises(Refused, match="max_name_chars must be"):
-        Budget(max_name_chars=65)
-    assert Budget(max_name_chars=64).max_name_chars == 64
+        dataclasses.replace(BUDGET, max_name_chars=65)
+    assert dataclasses.replace(BUDGET, max_name_chars=64).max_name_chars == 64
 
 
 def test_the_origin_is_judged_before_the_primitives():

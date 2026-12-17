@@ -12,9 +12,9 @@ closes_at: 'step 7: its host loop sets the turn-time budget (O178 Q10, EC4; B5),
 game data (action limits v1's `imagine:` section, O178), a world's data sets `max_primitives`, and the schema
 (`imagination.BUDGET`) accepts up to 4096, the scene's construction bound. Every primitive of an accepted `imagine`
 costs a full-grid mask twice inside the tick's write window (`judge`'s occupancy check, then `requests`). Measured on
-a 200 × 200 × 40 grid (20 m × 20 m × 4 m at 0.1 m), one record of n small concrete boxes, `judge` then `requests` as
-stage 2 runs them (imagine budget review, round 1 Trust boundary T1): n = 32, the shipped value, 0.27 s and 0.34 s;
-n = 4096, 24.0 s and 58.9 s. Memory stays bounded (one mask and the union at a time), so it is a stall, not an
+a 200 × 200 × 40 grid (20 m × 20 m × 4 m at 0.1 m), one record of n small concrete boxes as
+stage 2 runs it (imagine budget review, round 1 Trust boundary T1): at n = 32, the shipped value, `judge` alone takes
+0.27 s and `judge` and `requests` together 0.34 s; at n = 4096, 24.0 s and 58.9 s. Memory stays bounded (one mask and the union at a time), so it is a stall, not an
 allocation. The shipped data's 32 is safe on that grid; a world whose data raises it (an authoring slip, or creator
 data once world data comes from creators, O159–O162) can hold one tick for a minute. A per-tick total across records
 is unbounded too. Mass and extent have no upper bound either (`1.0e+300` switches those rules off), but world

@@ -818,9 +818,8 @@ harness is born in `engine.verify`:
 
 ## 12. Open questions for the owner (all answered as recommended: O23, 2026-11-17)
 
-1. **The engine's package name.** A Maxim-neutral name is recommended (`engine` is a working placeholder).
-2. **Two PRs (structure, then behaviour) or one.** Two is recommended: the rename touches about 70 references in 25
-   files, and reviewing it apart from new behaviour keeps both reviewable.
+1. **The engine's package name.** A Maxim-neutral name is recommended.
+2. **Two PRs (structure, then behaviour) or one.** Two is recommended.
 3. **Abandoning `phase1/transport` and `foundations/world-server-v0`.**
 4. **Imagination budgets:** the mechanism is engine; the values are game data. The action limits' `imagine:` section
    (O178) is every actor's ceiling (§6.1 rule 3). An actor's own budget (O184) is its body's capability, keyed by
