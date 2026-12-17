@@ -32,8 +32,8 @@ the author against the tree; the rest come from the audits' reads of git history
 - pytest on the other jobs: 630 s (Ubuntu 3.14), 717 s (macOS 3.12), 357 s (macOS 3.14). Each prepush workflow took 17
   to 24 min of wall time over the last 30 runs. The golden workflow takes about 2 min and is never the critical path.
 - The gate does no repeated work: one pytest run feeds both coverage and diff-cover.
-- **A stale figure.** The note that a gate on the Mac mini takes about 2 min dates from 2026-11-21, when the suite was
-  far smaller. Nobody has measured it since.
+- **The mini, remeasured** (2026-12-16; the 2-min note of 2026-11-21 was stale): its gate's pytest took 546 s on one
+  core, 121 s on twelve (V1); the whole gate 150 s.
 
 **Missing tools:**
 - No headless way to run a scene and read results. Six physics spikes under `spikes/physics/` (about 8,700 lines)
