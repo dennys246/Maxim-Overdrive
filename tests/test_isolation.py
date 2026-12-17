@@ -164,6 +164,14 @@ ALLOWED_SPAWNS = {
         "spikes/specgen1c/tests/test_specgen1c_round.py",
         "test_a_round_s_bodies_are_one_text_under_two_hash_seeds",
     ): "given",
+    (
+        "spikes/specgen1c/scorer.py",
+        "check",
+    ): "given",  # stage 1c's scorer twice, under PYTHONHASHSEED 1 and 2 (brief §9)
+    (  # stage 1c's scorer, drawing and checking, from spikes/ with PATH, HOME (tmp_path) and PYTHONPATH only
+        "spikes/specgen1c/tests/test_specgen1c_scorer_check.py",
+        "test_a_run_set_scores_and_draws_alike_under_two_hash_seeds",
+    ): "given",
 }
 SPAWN_MODULES = {
     "subprocess": {"run", "call", "check_call", "check_output", "Popen", "getoutput", "getstatusoutput"},
