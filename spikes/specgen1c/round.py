@@ -3,7 +3,8 @@
 - **A round** is a fresh conversation built from state: the geometry call's rules in pack 5's words with the round's
   slots and goal (``texts.round_instructions``); then one user turn: the prompt, the list (under T2, open to change),
   the current object re-serialized from its parsed form without ``intent`` or ``name``, one primitive per line
-  (N-4), its view (``view-1``, plan question 12), and one line per earlier round (``feedback.history_line``).
+  (N-4), its view (``Look.view``, which the pipeline names, O181), and one line per earlier round
+  (``feedback.history_line``).
 - **Its grammar** is the arm's reply form (``round-1`` under T2) or ``done-1``, one call at the round's seed with no
   retry.
 - **A reply** is ``done`` (``{"format": "done-1"}``), ``unread`` (it fails step 1: truncated, an overflow, or not
@@ -41,7 +42,7 @@ from specgen1c.parts import PartsList, judge_list
 from specgen1c.rounds import DONE, LIST_REFUSED, UNREAD, RoundReply, Standing
 from specgen1c.seeds import ROUND, call_seed
 from specgen1c.texts import DONE_1, ROUND_1, Texts, numbered, round_instructions
-from specgen1c.view import VIEW_1, render
+from specgen1c.view import render
 
 VERDICT_KEYS = ("klass", "verdict", "m1_pass", "step5_ran", "diagnostics")  # T2's, kept on a revision's call
 _UNSHOWN = ("intent", "name")  # brief §5: the object is shown without them; the round writes them afresh
@@ -70,6 +71,7 @@ class Look:
     arm: Arm
     inst: Instrument
     arms_yaml: Mapping[str, Any]
+    view: str  # the view a round shows (view.VERSIONS), the one the run's pipeline names (O181)
 
 
 @dataclass(frozen=True)
@@ -128,11 +130,11 @@ def round_messages(look: Look, prompt: str, now: Current, history: Sequence[str]
     t2 = now.listed is not None
     blocks = [look.pack.user_template.format(prompt=prompt)]
     if now.listed is not None:
-        blocks.append(h["parts"] + "\n" + numbered(now.listed, look.texts))
+        blocks.append(h["parts"] + "\n" + numbered(now.listed, look.texts.round_part_line))
     tol = look.inst.contact_tolerance_um
     assert now.checked.converted is not None
     blocks.append(h["object"] + "\n" + object_text(now.parsed, t2=t2))
-    blocks.append(h["view"] + "\n" + render(VIEW_1, now.checked.converted, tol=tol, listed=now.listed))
+    blocks.append(h["view"] + "\n" + render(look.view, now.checked.converted, tol=tol, listed=now.listed))
     if history:
         blocks.append(h["history"] + "\n" + "\n".join(history))
     system = round_instructions(look.pack, look.texts, look.arm, t2=t2)

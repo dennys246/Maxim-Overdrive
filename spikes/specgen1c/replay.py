@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-import urllib.parse
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -177,24 +176,12 @@ def replay(samples: Sequence[Mapping[str, Any]], post: host.Post, s: Setting, *,
     return out
 
 
-def _check_endpoint(endpoint: str) -> None:
-    """An http(s) URL with a host and, if given, a numeric port: a mistyped one is the operator's, refused, not the
-    server failing (delta 2, Exec NIT-1)."""
-    parts = urllib.parse.urlsplit(endpoint)
-    try:
-        port_ok = parts.port is None or parts.port > 0
-    except ValueError:
-        port_ok = False  # urlsplit's word for a port that isn't a number: refused just below
-    if parts.scheme not in ("http", "https") or not parts.hostname or not port_ok:
-        raise ReplayRefused(f"--endpoint is an http(s) URL with a host and a numeric port, not {endpoint!r}")
-
-
 def _checked(args: argparse.Namespace) -> tuple[list[dict[str, Any]], Setting, host.Connection, str]:
     if not 0 < args.timeout_s < float("inf"):  # nan fails both sides (delta 4, NIT 4)
         raise ReplayRefused(f"--timeout-s is a finite number of seconds above 0, not {args.timeout_s}")
     if not args.run.is_file():
         raise ReplayRefused(f"there is no run file {args.run}")
-    _check_endpoint(args.endpoint)
+    host.check_endpoint(args.endpoint)
     head, samples = read_run(args.run)
     s = setting(head, protocol.load_arms())
     if args.weights_sha256.strip().lower() != s.weights_sha256:
@@ -215,7 +202,7 @@ def main(argv: list[str] | None = None, *, clock: host.Clock | None = None) -> i
     try:
         samples, s, conn, build = _checked(args)
         found = replay(samples, conn.post, s, clock=clock or host.wall_clock)
-    except (ReplayRefused, ServerRefused, FileRefused, NotTheLoopsRequest) as exc:
+    except (ReplayRefused, ServerRefused, FileRefused, NotTheLoopsRequest, host.EndpointRefused) as exc:
         print(f"replay: refused: {exc}", file=sys.stderr)
         return 2
     except CallFailed as exc:  # the connection turns every fault of its own into this (host._server_io, D3-2)
