@@ -22,6 +22,7 @@ from tests._cells import name_region
 ROOT = Path(__file__).resolve().parents[1]
 FORMATS = ROOT / "tests" / "fixtures" / "formats"
 MATERIALS = data.materials()
+BUDGET = data.action_limits().imagine  # the game data's imagination budget
 
 
 def _raw(**changes: object) -> dict[str, object]:
@@ -258,7 +259,7 @@ def test_a_region_name_keeps_the_one_rule_whoever_writes_it(name):
     assert caught.value.code is RefusalCode.BAD_NAME
     grid = Scene((2.0, 2.0, 2.0)).build(MATERIALS, dx_m=0.2)
     with pytest.raises(SpecRejected) as rejected:
-        validate(grid, {"name": name, "primitives": [{**box, "name": None}]}, (0.0, 0.0, 0.0))
+        validate(grid, {"name": name, "primitives": [{**box, "name": None}]}, (0.0, 0.0, 0.0), BUDGET)
     assert rejected.value.code in (RefusalCode.BAD_NAME, RefusalCode.OVER_BUDGET)  # 129 chars: the spec's budget
 
 

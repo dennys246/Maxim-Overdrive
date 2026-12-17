@@ -522,6 +522,9 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
   Carried from step 6c's delta round (`../design/reviews/intent_log/`), each with its test:
   - a read budget for a log or save loaded at startup, derived from the numbers in the known gap
     `a-hostile-intent-log-holds-its-reader-for-minutes` (B5; Trust C), re-measured with a committed probe;
+  - `imagination.BUDGET`'s `max_primitives` ceiling, derived from the turn-time budget and the per-primitive cost in
+    the known gap `an-imagination-budget-s-primitive-cap-can-stall-a-tick` (imagine budget review, Trust T1; DL2), with
+    a test that a world's data past it is refused;
   - what a session does at the log's budget until step 9 opens segments, stated and tested (Wire D2);
   - a torn last line, from the first file sink and the first crashed live session (Wire N1), and `-0.0` once client
     positions reach a record (Wire N2);
@@ -677,6 +680,8 @@ Content identity's save half is this step's; its tests are in "Content identity"
 - From step 6c's review (`../design/reviews/intent_log/`), the first consumer of each being a checkpoint taken from a
   replay: a raise matched by more than its class name (Determinism N1); a raise between the window's commit and the
   clock's advance logged by what happened, not `rolled_back` (N4); frames after an unpublished tick (N5).
+- From the imagine budget's review (`../design/reviews/imagine_budget/`, D2 and N1): a checkpoint restored without
+  documents is checked so its action limits, the imagination budget included, agree with the identity it carries.
 
 ## Content identity (`../design/ip_and_licensing.md` §6; the content-identity review, O137)
 

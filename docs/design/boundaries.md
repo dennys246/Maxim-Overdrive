@@ -439,9 +439,10 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 ### 6.3 The log header (D-B2, D-S4)
 
 - Content digests of the scene, the registry, the truth constants (including `tick_us`), the material files (next
-  bullet), the action limits, the imagination budgets, and of the body archetypes, item types, need and coupling
-  files, spawns and the navigation constants (tile WT-S3); the run seed; the host's initial `latency_policy` and
-  thought-pace table (later changes are control records, §6.2). Rate limits are pre-log and stay out.
+  bullet), the action limits (with the imagination budget, §12 item 4), and of the body archetypes, item types, need
+  and coupling files, spawns and the navigation constants (tile WT-S3); the run seed; the host's initial
+  `latency_policy` and thought-pace table (later changes are control records, §6.2). Rate limits are pre-log and stay
+  out.
 - **Each material data file** (`fire_solid.md` §5.1) by logical name (no path), its version and its digest, plus
   one digest over the sorted recipe set (Wire S7).
 - **Every version:** vocabulary, scene format, action limits (`actions.yaml`), protocol, registry, materials
@@ -743,7 +744,7 @@ OD-I1–OD-I5; each row's content and path are the roadmap's.
   copies none but still publishes. The window's owners are §4.1's. The
   membrane gets an applier and a frame view, never the world: that is the guard; the peek and re-export scans are
   tripwires. Skip-layer covers `encoding`. The registry adds
-  `no input` and `partial`. `Budget` values are engine defaults (O23).
+  `no input` and `partial`.
 - A tooling test asserts grimp resolves each root package under this repo's `src/`.
 - `.import_linter_cache/` goes in `.gitignore` (or `--no-cache`), so the gate doesn't dirty the tree.
 - `importlinter` joins the preflight import line in `prepush.sh`.
@@ -817,11 +818,12 @@ harness is born in `engine.verify`:
 
 ## 12. Open questions for the owner (all answered as recommended: O23, 2026-11-17)
 
-1. **The engine's package name.** A Maxim-neutral name is recommended (`engine` is a working placeholder).
-2. **Two PRs (structure, then behaviour) or one.** Two is recommended: the rename touches about 70 references in 25
-   files, and reviewing it apart from new behaviour keeps both reviewable.
+1. **The engine's package name.** A Maxim-neutral name is recommended.
+2. **Two PRs (structure, then behaviour) or one.** Two is recommended.
 3. **Abandoning `phase1/transport` and `foundations/world-server-v0`.**
-4. **Imagination budgets:** the mechanism is engine; per-actor budget values are game data, loaded through a gate.
+4. **Imagination budgets:** the mechanism is engine; the values are game data. The action limits' `imagine:` section
+   (O178) is every actor's ceiling (§6.1 rule 3). An actor's own budget (O184) is its body's capability, keyed by
+   archetype; both stages refuse past either.
 5. **Frame cadence:** frames publish on change (after each physics step and each tick that applied an intent), not per
    tick (§4.2). Accept that, or pay the per-tick copy cost for finer percepts?
 

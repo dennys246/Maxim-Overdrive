@@ -24,7 +24,6 @@ from simcore.core.digest import digest
 from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
 from simcore.core.geometry import whole_micrometres
-from simcore.core.imagination import DEFAULT_BUDGET
 from simcore.core.inputs import Identity, WorldDocuments, WorldInputs, build
 from simcore.core.intents import LogRecord
 from simcore.core.law import Cadence, Law
@@ -200,7 +199,7 @@ class Simulation:
     def identity(self) -> dict[str, object]:
         """What this simulation is, as an intent log's header records it (boundaries.md §6.3): its scene and content
         (its documents', `inputs.build`), the grid spacing in whole micrometres, the truth constants, the law tuple in
-        order, the tick digest's scheme, and digests of the field registry and of the imagination budget. A
+        order, the tick digest's scheme, and digests of the field registry and of its world's imagination budget. A
         simulation built without its documents (`from_scene`, or `restore` without them) has none."""
         if self._named is None:
             raise ValueError("a simulation built without its documents has no identity a log can name")
@@ -212,7 +211,7 @@ class Simulation:
             "laws": [{"name": w.name, "version": w.version, "cadence": w.cadence.value} for w in self._laws],
             "tick_digest": SCHEME,
             "registry": digest(registry),
-            "budget": digest(asdict(DEFAULT_BUDGET)),
+            "budget": digest(asdict(self._world.limits.imagine)),
         }
 
     @property

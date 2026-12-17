@@ -2,7 +2,7 @@
 # physics-safety ceilings, checked by simcore.adapters.sem.bridge before an action applies; they are not what a body can do,
 # which will come from its body and energy (Phase 4 and 5). Physical validity (finite, non-negative) is checked again
 # where each source or strike is made. Write numbers as plain decimals: YAML 1.1 reads 1.0e7 as a string.
-version: 0
+version: 1
 ignite:
   # TEMPORARY(phase1): these ceilings keep fires at the powers and sizes the current physics has been measured at
   # (at most 500 kW, a radius of at least 0.3 m). They don't make fires agree across rigs: fires diverge mid-burn,
@@ -18,3 +18,10 @@ strike:
   min_sigma_m: 0.2            # at least the coarsest rig's cell; near-threshold craters still differ (Known gaps)
   max_sigma_m: 2.0
   default_sigma_m: 0.2
+imagine:
+  # What one imagined object may cost, for every actor until a host passes an actor's own (boundaries.md §12 item 4).
+  # Every limit is checked before a cell is allocated (§5.4); stage 1 holds the counts, stage 2 the rest.
+  max_mass_kg: 500.0
+  max_extent_m: 3.0
+  max_primitives: 32   # each primitive costs a full-grid mask to voxelize, one at a time
+  max_name_chars: 64   # the name is its record's target, an identity key

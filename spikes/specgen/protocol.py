@@ -22,9 +22,9 @@ import yaml
 
 import maxim_overdrive
 import simcore
-from maxim_overdrive.data import materials
+from maxim_overdrive.data import action_limits, materials
 from simcore.core.grid import MaterialGrid
-from simcore.core.imagination import SpecRejected, validate
+from simcore.core.imagination import Budget, SpecRejected, validate
 from simcore.core.refusals import RefusalCode, Refused, agent_text
 from simcore.core.scene import Primitive, Scene, primitives_from_data
 
@@ -241,6 +241,13 @@ def _judging_grid(dx_m: float) -> MaterialGrid:
     return empty_grid(dx_m)
 
 
+@cache
+def budget() -> Budget:
+    """The game data's imagination budget (data/world/actions.yaml's ``imagine:``), the one a world built from the
+    shipped data judges against (O178 Q14): read once, since every verdict shares it."""
+    return action_limits().imagine
+
+
 @dataclass(frozen=True)
 class Verdict:
     """How one attempt ended: its class, and for a refusal its code, field and the agent_text A3 feeds back."""
@@ -258,10 +265,11 @@ class Verdict:
 
 
 def place_verdict(spec: Mapping[str, Any], offset: Sequence[float] = OFFSET_M, dx_m: float = TRUTH_DX_M) -> Verdict:
-    """The world's verdict in an empty scene (`imagination.validate`, stage 1 and stage 2's one judgement, as `place`
-    gave it until step 6b). Only SpecRejected is a verdict; anything else is a bug and propagates."""
+    """The world's verdict in an empty scene at the game data's budget (`imagination.validate`, stage 1 and stage 2's
+    one judgement, as `place` gave it until step 6b). Only SpecRejected is a verdict; anything else is a bug and
+    propagates."""
     try:
-        mass = validate(_judging_grid(dx_m), dict(spec), tuple(offset))
+        mass = validate(_judging_grid(dx_m), dict(spec), tuple(offset), budget())
     except SpecRejected as exc:
         code = exc.code.value
         return Verdict(REFUSED, code, exc.field, exc.agent_text)
