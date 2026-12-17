@@ -9,8 +9,9 @@ a declared delta for stage 1c's labels (``labels``):
   splits on them (review 5b, S1);
 - a resume takes only a file this page could have saved, decoded strictly (a byte that isn't UTF-8 is refused, and
   a BOM is kept, so the header no longer matches): its first line this page's header exactly (set, draw and rater),
-  every other line a label of this set and exactly the line the save writes for it, keys in its order (so a key
-  twice, ``1.0``, a blank line, another spacing or order is refused); else it refuses the file whole (S2, S3; D1-N1);
+  every other line a label of this set, written as the save writes a row of its fields, keys in its order (so a key
+  twice, ``1.0``, a blank line, another spacing or order is refused; an empty note, which the save leaves out, isn't,
+  and ``read_labels`` takes it too); else it refuses the file whole (S2, S3; D1-N1, D2-N2);
 - its browser storage is per label set and draw, so a set drawn again starts empty (S5).
 
 Blind to arm (brief §7): the page reads only ``items.jsonl`` (each id's prompt and primitives) and never the key. The
