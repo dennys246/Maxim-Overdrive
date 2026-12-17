@@ -31,6 +31,14 @@ def _stool() -> PartsList:
 
 STOOL = _stool()
 
+# view-1's whole text for one object, every fixed line written out, the legend included: the pipeline digest names a
+# view by its version (O181), so a change to any of this text is a new version in view.VERSIONS, never an edit
+# under the old name (S-3 N4).
+LEGEND_1 = (
+    "Views: after its label, a row is one character per 10 cm cell, a space between cells, each the part nearest"
+    " the viewer (0 to 9, then a to f for parts 10 to 15) or . where the cell is empty. A part thinner than a cell"
+    " still fills it; the extents give true sizes. Each row's label is its cells' lower edge in cm."
+)
 STOOL_VIEW = f"""\
 Parts:
 part 0 seat (seat): primitives 0; 1 built, at least 1 listed
@@ -42,7 +50,7 @@ Extents in cm, (x, y, z) low corner to high corner:
 object: (0, 0, 0) to (40, 40, 34)
 part 0 seat: (0, 0, 30) to (40, 40, 34)
 part 1 legs: (0, 0, 0) to (40, 40, 30)
-{grids.LEGEND}
+{LEGEND_1}
 Top (from above; x right, y up)
  30 0 0 0 0
  20 0 0 0 0
@@ -88,8 +96,7 @@ def test_the_stool_under_t2_reads_as_the_brief_lists_it() -> None:
     converted = _converted(insert(r1p(*STOOL_PRIMS), STOOL, grammar=True))
     assert view.render(view.VIEW_1, converted, tol=TOL, listed=STOOL) == STOOL_VIEW
     assert (
-        view.render(view.VIEW_1A, converted, tol=TOL, listed=STOOL)
-        == STOOL_VIEW.split("\n" + grids.LEGEND, maxsplit=1)[0]
+        view.render(view.VIEW_1A, converted, tol=TOL, listed=STOOL) == STOOL_VIEW.split("\n" + LEGEND_1, maxsplit=1)[0]
     )
 
 
