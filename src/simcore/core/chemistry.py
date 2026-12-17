@@ -4,8 +4,9 @@
 A chemistry document is read by ``CHEMISTRY`` and built by ``Chemistry.from_document``, which holds the file's own
 rules: ids and names once each (under Maxim's name rule) and never a retired one, every reaction's and transition's
 reactant a component, every yield a component or a species, a melt's product a component and an evaporation's a
-species, yields summing to 1, a reacting component with exactly one composition, each thermal property a constant or a
-RAMP of its own quantity, and each cutoff at least the declared ambient cap plus its margin (fire_solid §4.2, O179).
+species, yields summing to 1, each thermal property a constant or a RAMP of its own quantity, each cutoff at least the
+declared ambient cap plus its margin (fire_solid §4.2, O179), and fire_model §9.1's atom and heat closure over every
+reaction and transition (``simcore.core.fuel_closure``, which also reads each composition).
 The truncation bounds weigh a cut reaction by its component's mass fraction, a recipe's, so ``FuelCatalogue`` holds
 them, as it holds the retention caps. The field vocabulary both fuel files share is ``simcore.core.fuel_fields``'s.
 The core reads no files; ``simcore.adapters.loaders`` does.
@@ -21,14 +22,21 @@ from typing import Any
 
 from simcore.core.checks import shown
 from simcore.core.converters import Choice
+from simcore.core.fuel_closure import (
+    COMPOSITION,
+    SURFACE_T_HALF_DIGIT_K,
+    Move,
+    atoms_close,
+    elemental,
+    fractions_sum,
+    heats_close,
+)
 from simcore.core.fuel_fields import (
-    ELEMENTS,
     ID,
     MAX_ENTRIES,
     NAME,
     PROVENANCE,
     Amounts,
-    Element,
     checked,
     dangling,
     duplicate_ids,
@@ -96,9 +104,6 @@ def _property(quantity: str) -> Tagged:
 
 
 _FRACTION = Real(lo=0.0, lo_open=True, hi=1.0)
-_COUNT = Real(lo=0.0, lo_open=True, hi=1e6)  # atoms per formula unit; a polymer's repeat unit may be fractional
-_FORMULA = Field("formula", Amounts(Element(), _COUNT, len(ELEMENTS)), required=False, nullable=True, units="atoms")
-_MASS = Field("mass_fractions", Amounts(Element(), _FRACTION, len(ELEMENTS)), required=False, nullable=True, units="1")
 COMPONENT = Schema(
     (
         Field("id", ID),
@@ -109,11 +114,10 @@ COMPONENT = Schema(
         Field("emissivity", Real(lo=0.0, lo_open=True, hi=1.0), units="1", provenance=PROVENANCE),
         # in-depth absorption (§4.1); a large coefficient recovers surface absorption, as pine's opaque sets use
         Field("absorption_coefficient_per_m", Real(lo=0.0, lo_open=True, hi=1e9), units="1/m", provenance=PROVENANCE),
-        _FORMULA,
-        _MASS,
+        COMPOSITION,
     )
 )
-SPECIES = Schema((Field("id", ID), _FORMULA))
+SPECIES = Schema((Field("id", ID), COMPOSITION))
 # FDS's n-step Arrhenius (fire_solid §4.2): A > 0, E ≥ 0, n ≥ 0 (fire_model §9.1). n stops at 10, past every published
 # set: the exact update raises a remaining fraction to 1 - n, which overflows a float below 7.7e-4 at n = 100. The heat
 # of reaction is per kilogram of reactant consumed, positive when the reaction absorbs heat (FDS's sign).
@@ -183,7 +187,6 @@ CHEMISTRY = Format(
 )
 
 
-Composition = Mapping[str, float] | None
 Provenance = Mapping[str, object]
 
 
@@ -191,16 +194,14 @@ Provenance = Mapping[str, object]
 class Component:
     """A condensed-phase component (virgin wood, char, PMMA, paraffin, its liquid): its id, its density, what the solid
     reads of it (fire_solid §4.1: conductivity and specific heat, each a constant or a RAMP, emissivity and in-depth
-    absorption), and the composition a reacting component must carry (a formula or elemental mass fractions, never
-    both)."""
+    absorption), and its composition (a formula, mass fractions or solved; fire_model §9.1)."""
 
     name: str
     id: int
     density_kg_m3: float
     provenance: Provenance
-    formula: Composition = None
-    mass_fractions: Composition = None
     # required, keyword-only: forgetting one is a TypeError, never a default property
+    composition: Mapping[str, Any] = field(kw_only=True)
     conductivity: Mapping[str, Any] = field(kw_only=True)
     specific_heat: Mapping[str, Any] = field(kw_only=True)
     emissivity: float = field(kw_only=True)
@@ -208,37 +209,31 @@ class Component:
 
     def __post_init__(self) -> None:
         what = f"component {NAME.convert(self.name, 'a component name')}"
-        fields: dict[str, object] = {"id": self.id, "density_kg_m3": self.density_kg_m3, "formula": self.formula}
+        fields: dict[str, object] = {"id": self.id, "density_kg_m3": self.density_kg_m3}
         fields |= {"conductivity": self.conductivity, "specific_heat": self.specific_heat}
         fields |= {"emissivity": self.emissivity, "absorption_coefficient_per_m": self.absorption_coefficient_per_m}
-        checked(self, COMPONENT, what, fields | {"mass_fractions": self.mass_fractions, "provenance": self.provenance})
-        if self.formula is not None and self.mass_fractions is not None:
-            raise Refused(f"{what}: give a formula or mass_fractions, not both", code=RefusalCode.BAD_SHAPE,
-                          field="mass_fractions")  # fmt: skip
-        if self.mass_fractions is not None:
-            sums_to_one(self.mass_fractions, what, "mass_fractions")
+        checked(self, COMPONENT, what, fields | {"composition": self.composition, "provenance": self.provenance})
+        fractions_sum(self.composition, what)
 
     @property
     def properties(self) -> Mapping[str, Mapping[str, Any]]:
         """The properties that may be RAMPs, by quantity: each ``{kind: constant, value}`` or ``{kind: ramp, ramp}``."""
         return MappingProxyType({"conductivity": self.conductivity, "specific_heat": self.specific_heat})
 
-    @property
-    def has_composition(self) -> bool:
-        return self.formula is not None or self.mass_fractions is not None
-
 
 @dataclass(frozen=True)
 class Species:
-    """A gas-phase product (MMA vapour, CO2, H2O), which leaves to the outside reservoir in Phase 1."""
+    """A gas-phase product (MMA vapour, CO2, H2O), which leaves to the outside reservoir in Phase 1, and its
+    composition."""
 
     name: str
     id: int
-    formula: Composition = None
+    composition: Mapping[str, Any] = field(kw_only=True)
 
     def __post_init__(self) -> None:
         what = f"species {NAME.convert(self.name, 'a species name')}"
-        checked(self, SPECIES, what, {"id": self.id, "formula": self.formula})
+        checked(self, SPECIES, what, {"id": self.id, "composition": self.composition})
+        fractions_sum(self.composition, what)
 
 
 @dataclass(frozen=True)
@@ -261,6 +256,9 @@ class Reaction:
         fields |= {"n": self.n, "t_cut_k": self.t_cut_k, "heat_of_reaction_j_kg": self.heat_of_reaction_j_kg}
         checked(self, REACTION, what, fields | {"yields": self.yields, "provenance": self.provenance})
         sums_to_one(self.yields, what, "yields")
+        if self.reactant in self.yields:
+            message = f"{what}: yields its own reactant {shown(self.reactant)}"
+            raise Refused(message, code=RefusalCode.BAD_SHAPE, field="yields")
 
     def rate_per_s(self, t_k: float) -> float:
         """k(T) = A e^(-E/(R T)) at ``t_k`` kelvin, and exactly 0 below the cutoff (fire_solid §4.2). At T_cut it is
@@ -341,9 +339,9 @@ class Cutoff:
 class Chemistry:
     """The chemistry file's tables, judged together: each entry keyed by its own name, names once across components and
     species under Maxim's name rule, ids once per table and never a retired one, each reaction's reactant a component
-    and each yield a component or a species, every reacting component with a composition (fire_model §9.1's per-file
-    refusals that need no recipe), each transition's reactant a component and its product of its kind, each thermal
-    property a constant or a RAMP of its quantity, and each cutoff above the ambient cap plus its margin."""
+    and each yield a component or a species, each transition's reactant a component and its product of its kind, each
+    thermal property a constant or a RAMP of its quantity, each cutoff above the ambient cap plus its margin, and atoms
+    and heats closing over every move (fire_model §9.1's per-file refusals that need no recipe)."""
 
     components: Mapping[str, Component]
     species: Mapping[str, Species]
@@ -366,7 +364,7 @@ class Chemistry:
             raise Refused(message, code=RefusalCode.BAD_SHAPE, field="cutoff")
         for check in (self._keys_are_names, self._names_once, self._ids_once, self._references_resolve):
             check()
-        for rule in (_transitions_resolve, _properties_resolve, _cuts_clear):
+        for rule in (_transitions_resolve, _properties_resolve, _cuts_clear, _balances_close):
             rule(self)
 
     @classmethod
@@ -414,9 +412,6 @@ class Chemistry:
         for name, reaction in sorted(self.reactions.items()):
             if reaction.reactant not in self.components:
                 raise dangling(f"reaction {name}", "reactant", reaction.reactant, "component")
-            if not self.components[reaction.reactant].has_composition:
-                message = f"component {reaction.reactant} reacts, so it needs a formula or mass_fractions"
-                raise Refused(message, code=RefusalCode.MISSING_FIELD, field="formula")
             for product in reaction.yields:
                 if product not in self.components and product not in self.species:
                     raise dangling(f"reaction {name}", "yields", product, "component or species")
@@ -463,3 +458,19 @@ def _cuts_clear(chem: Chemistry) -> None:
         if reaction.t_cut_k < lowest:
             message = f"reaction {name}: t_cut_k {reaction.t_cut_k!r} is below cap plus margin, {lowest!r}"
             raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="t_cut_k")
+
+
+def _balances_close(chem: Chemistry) -> None:
+    """fire_model §9.1's closure over every reaction and transition: atoms, then heats (``fuel_closure``), the heats
+    to within the heat that moves a kilogram of the least specific heat at T∞,max + δ by ``SURFACE_T_HALF_DIGIT_K``."""
+    moves = [
+        Move(f"reaction {n}", r.reactant, r.yields, r.heat_of_reaction_j_kg) for n, r in sorted(chem.reactions.items())
+    ]
+    for name, t in sorted(chem.transitions.items()):
+        moves.append(Move(f"transition {name}", t.reactant, {t.product: 1.0}, t.latent_heat_j_kg))
+    tables: tuple[Mapping[str, Component | Species], ...] = (chem.components, chem.species)
+    atoms_close({n: elemental(e.composition) for table in tables for n, e in table.items()}, moves)
+    if chem.components:
+        low = chem.cutoff.lowest_cut_k
+        c_min = min(chem.property_at(n, "specific_heat", low) for n in sorted(chem.components))
+        heats_close(moves, SURFACE_T_HALF_DIGIT_K * c_min)

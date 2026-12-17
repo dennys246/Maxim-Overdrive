@@ -44,6 +44,7 @@ GATE_MODULES = (
     "src/simcore/core/intents.py",
     "src/simcore/core/chemistry.py",
     "src/simcore/core/fuel_fields.py",
+    "src/simcore/core/fuel_closure.py",
     "src/simcore/core/fuel_catalogue.py",
     "src/simcore/protocol/tiers.py",
     "src/simcore/core/converters.py",
@@ -259,11 +260,19 @@ GATES: dict[str, Gate] = {
     **{
         f"src/simcore/core/chemistry.py::{n}": Gate(_V, _FUEL, "no input")
         for n in (
-            "Component.has_composition",
             "Reaction.rate_per_s",
             "Cutoff.lowest_cut_k",
             "Chemistry.from_document",
         )
+    },
+    # chemistry v1: fire_model §9.1's closure over every move, and the compositions it reads
+    **{
+        f"src/simcore/core/fuel_closure.py::{n}": Gate(_V, _CHEM, "meets")
+        for n in ("fractions_sum", "atoms_close", "heats_close")
+    },
+    **{
+        f"src/simcore/core/fuel_closure.py::{n}": Gate(_V, _CHEM, "no input")
+        for n in ("Move", "Move.coefficients", "elemental")
     },
     **{
         f"src/simcore/core/fuel_catalogue.py::{n}": Gate(_V, _FUEL, "meets")

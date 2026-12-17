@@ -37,6 +37,7 @@ SHIPPED = (
     "not_a_pid", "content_mismatch",
     "cutoff_truncates",
     "retention_cap",
+    "atom_balance", "heat_balance",
 )  # fmt: skip
 
 

@@ -10,7 +10,9 @@ components:
   cellulose_like:
     id: 1
     density_kg_m3: 1500.0
-    formula: {C: 6, H: 10, O: 5}
+    composition:
+      atoms: {C: 6, H: 10, O: 5}
+      provenance: {atoms: {tag: engineering, source: "synthetic test fixture"}}
     conductivity: {value: 0.2, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
     specific_heat: {kind: ramp, ramp: cellulose_like_c}
     emissivity: 0.9
@@ -22,7 +24,10 @@ components:
   char_like:
     id: 2
     density_kg_m3: 1800.0
-    mass_fractions: {C: 0.9, H: 0.02, O: 0.08}
+    composition:
+      kind: mass_fractions
+      fractions: {C: 0.9, H: 0.02, O: 0.08}
+      provenance: {fractions: {tag: engineering, source: "synthetic test fixture"}}
     conductivity: {value: 0.1, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
     specific_heat: {value: 1000.0, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
     emissivity: 0.95
@@ -34,6 +39,9 @@ components:
   wax_like:
     id: 3
     density_kg_m3: 900.0
+    composition:
+      atoms: {C: 25, H: 52}
+      provenance: {atoms: {tag: engineering, source: "synthetic test fixture"}}
     conductivity: {value: 0.25, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
     specific_heat: {value: 2100.0, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
     emissivity: 0.9
@@ -45,6 +53,7 @@ components:
   wax_liquid_like:
     id: 4
     density_kg_m3: 780.0
+    composition: {kind: solved}  # the melt solves it: the wax's
     conductivity: {kind: ramp, ramp: wax_liquid_like_k}
     specific_heat: {value: 2300.0, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
     emissivity: 0.9
@@ -56,9 +65,15 @@ components:
 species:
   volatiles_like:
     id: 1
-    formula: {C: 1, H: 2, O: 1}
+    composition: {kind: solved}  # pyrolysis_like's atom balance solves it
   vapour_like:
     id: 2
+    composition: {kind: solved}  # wax_boil_like solves it, once the melt has solved the liquid
+  water_like:
+    id: 3
+    composition:
+      atoms: {H: 2, O: 1}
+      provenance: {atoms: {tag: engineering, source: "synthetic test fixture"}}
 reactions:
   pyrolysis_like:
     reactant: cellulose_like
@@ -67,7 +82,7 @@ reactions:
     n: 1.0
     t_cut_k: 400.0
     heat_of_reaction_j_kg: 4.0e+5
-    yields: {char_like: 0.25, volatiles_like: 0.75}
+    yields: {char_like: 0.25, volatiles_like: 0.65, water_like: 0.1}
     provenance:
       a_per_s: {tag: engineering, source: "synthetic test fixture"}
       e_j_mol: {tag: engineering, source: "synthetic test fixture"}

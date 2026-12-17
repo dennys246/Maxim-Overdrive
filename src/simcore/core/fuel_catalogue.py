@@ -20,6 +20,7 @@ from types import MappingProxyType
 from simcore.core.checks import finite_real, shown
 from simcore.core.chemistry import Chemistry
 from simcore.core.converters import Choice
+from simcore.core.fuel_closure import SURFACE_T_HALF_DIGIT_K
 from simcore.core.fuel_fields import (
     ID,
     NAME,
@@ -50,9 +51,8 @@ MAX_LENGTH_M = 1000.0  # a scene's extent bound (scene v1), so no recipe admits 
 TRUNCATION_WINDOW_S = 1500.0
 MASS_LOST_AT_300_S = 0.0574  # of the sample, FDS 6.11.1, MaCFP NIST-StMU-FSRI 25R1, as shipped
 MAX_TRUNCATED_MASS = 5e-4 * MASS_LOST_AT_300_S  # 2.87e-5
-# ... and the heat they leave unabsorbed or unreleased, as a temperature: §4.6 quotes FDS's surface-T spread to 0.1 K
-# (348.0 to 351.1 °C at 25 kW/m², 300 s); half that digit is 1/240 of its 12 K tolerance.
-MAX_TRUNCATED_TEMPERATURE_K = 0.05
+# ... and the heat they leave unabsorbed or unreleased, as a temperature: half the last digit of §4.6's surface-T spread
+MAX_TRUNCATED_TEMPERATURE_K = SURFACE_T_HALF_DIGIT_K
 
 
 @dataclass(frozen=True)

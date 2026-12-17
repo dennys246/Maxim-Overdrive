@@ -336,7 +336,13 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 | `data/world/limits.yaml` | v0 | `load_world_limits` | §1.3's limits and the 2 mm slab floor |
 
 - **Provenance:** densities, kinetics, cutoffs, heats, yields, void and bulk density each need a closed record
-  (`primary`, `secondhand`, `derived`, `engineering`); a remembered value can't enter. Composition is cited from v1.
+  (`primary`, `secondhand`, `derived`, `engineering`); a remembered value can't enter, and neither can an uncited
+  composition.
+- **Closure** (fire_model §9.1): each component and species is a formula (CIAAW 2024 standard atomic weights), mass
+  fractions, or `solved`, fixed by the one move (a reaction, or a transition at yield 1) leaving it the only unknown;
+  each element closes within 3×10⁻¹² per kg of reactant. Heats close as enthalpies, Σy·h_p − h_r = ΔH, each move
+  within 0.05 K (§4.2) times any component's least c at T∞,max + δ, per kg, and the SVD's κ·10⁻¹²·max|ΔH| within
+  that. No heats of formation are declared.
 - **`FuelCatalogue`** (`core/fuel_catalogue.py`), all or nothing, gate row, refuses each with a test:
   `dangling_reference`; `name_in_two_namespaces` (materials, components, species, recipes; Wire N-S6);
   `duplicate_id`; `variant_bounds` (min > max, default outside, two variants on one loading, a written loading off its

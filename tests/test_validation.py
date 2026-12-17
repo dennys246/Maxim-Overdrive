@@ -942,12 +942,19 @@ def _ramp(name: str) -> dict[str, Any]:
     return {"kind": "ramp", "ramp": name}
 
 
-def _fire_v1_component(name: str, id_: int, density: float, *thermal: Any, **composition: Any) -> Component:
+def _atoms(**atoms: float) -> dict[str, Any]:
+    return {"kind": "formula", "atoms": atoms, "provenance": {"atoms": _CITED}}
+
+
+_SOLVED = {"kind": "solved"}
+
+
+def _fire_v1_component(name: str, id_: int, density: float, *thermal: Any, composition: Any) -> Component:
     k, c, emissivity, kappa = thermal
     cited = {"density_kg_m3": _CITED if name == "wax_liquid_like" else _FIXTURE}
     cited |= dict.fromkeys(("emissivity", "absorption_coefficient_per_m"), _CITED)
-    return Component(name, id_, density, cited, **composition, conductivity=k, specific_heat=c, emissivity=emissivity,
-                     absorption_coefficient_per_m=kappa)  # fmt: skip
+    return Component(name, id_, density, cited, composition=composition, conductivity=k, specific_heat=c,
+                     emissivity=emissivity, absorption_coefficient_per_m=kappa)  # fmt: skip
 
 
 def _fire_v1_chemistry() -> Chemistry:
@@ -957,21 +964,25 @@ def _fire_v1_chemistry() -> Chemistry:
         cutoff=Cutoff(20.0, 5.0, dict.fromkeys(("ambient_cap_c", "margin_k"), _CITED)),
         components={
             "cellulose_like": _fire_v1_component("cellulose_like", 1, 1500.0, _constant(0.2), _ramp("cellulose_like_c"),
-                                                 0.9, 5e4, formula={"C": 6, "H": 10, "O": 5}),
+                                                 0.9, 5e4, composition=_atoms(C=6, H=10, O=5)),
             "char_like": _fire_v1_component("char_like", 2, 1800.0, _constant(0.1), _constant(1000.0), 0.95, 5e4,
-                                            mass_fractions={"C": 0.9, "H": 0.02, "O": 0.08}),
-            "wax_like": _fire_v1_component("wax_like", 3, 900.0, _constant(0.25), _constant(2100.0), 0.9, 1e3),
+                                            composition={"kind": "mass_fractions",
+                                                         "fractions": {"C": 0.9, "H": 0.02, "O": 0.08},
+                                                         "provenance": {"fractions": _CITED}}),
+            "wax_like": _fire_v1_component("wax_like", 3, 900.0, _constant(0.25), _constant(2100.0), 0.9, 1e3,
+                                           composition=_atoms(C=25, H=52)),
             "wax_liquid_like": _fire_v1_component("wax_liquid_like", 4, 780.0, _ramp("wax_liquid_like_k"),
-                                                  _constant(2300.0), 0.9, 1e3),
+                                                  _constant(2300.0), 0.9, 1e3, composition=_SOLVED),
         },
         species={
-            "volatiles_like": Species("volatiles_like", 1, {"C": 1, "H": 2, "O": 1}),
-            "vapour_like": Species("vapour_like", 2),
+            "volatiles_like": Species("volatiles_like", 1, composition=_SOLVED),
+            "vapour_like": Species("vapour_like", 2, composition=_SOLVED),
+            "water_like": Species("water_like", 3, composition=_atoms(H=2, O=1)),
         },
         reactions={
             "pyrolysis_like": Reaction(
                 "pyrolysis_like", "cellulose_like", 1.0e10, 1.5e5, 1.0, 400.0, 4.0e5,
-                {"char_like": 0.25, "volatiles_like": 0.75},
+                {"char_like": 0.25, "volatiles_like": 0.65, "water_like": 0.1},
                 dict.fromkeys(("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "yields"), _CITED),
             )
         },

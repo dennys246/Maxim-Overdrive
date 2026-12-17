@@ -87,6 +87,10 @@ class RefusalCode(StrEnum):
     # chemistry v1: a recipe whose melt the object can't hold, a skeleton that melts or loadings past the void once
     # melted (fire_model §2.3: dripping is deferred)
     RETENTION_CAP = "retention_cap"
+    # chemistry v1 (fire_model §9.1): a move whose elements don't close, or a composition no move can solve
+    ATOM_BALANCE = "atom_balance"
+    # chemistry v1 (fire_model §9.1): a cycle of moves with net heat, or a Hess solve too ill-conditioned to tell
+    HEAT_BALANCE = "heat_balance"
 
 
 class Refused(ValueError):
@@ -215,6 +219,8 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.CONTENT_MISMATCH: _c(_L),
         RefusalCode.CUTOFF_TRUNCATES: _c(_L),
         RefusalCode.RETENTION_CAP: _c(_L),
+        RefusalCode.ATOM_BALANCE: _c(_L),
+        RefusalCode.HEAT_BALANCE: _c(_L),
     }
 )
 

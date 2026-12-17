@@ -57,6 +57,7 @@ THERMAL: dict[str, Any] = {
     "emissivity": 0.9,
     "absorption_coefficient_per_m": 5e4,
 }
+SOLVED: dict[str, Any] = {"composition": {"kind": "solved"}}
 
 
 def _doc(rel: str) -> dict[str, Any]:
@@ -118,8 +119,8 @@ def test_the_fixture_catalogue_loads_recipes_in_sorted_path_order_with_their_fil
     assert [(r.name, r.id) for r in catalogue.recipes] == [("stick_like", 1), ("board_like", 2)]
     assert set(catalogue.by_name) == {"stick_like", "board_like"}
     assert set(catalogue.by_name["board_like"].admitted) == {"slab"}
-    assert catalogue.chemistry.components["cellulose_like"].has_composition
-    assert not catalogue.chemistry.components["wax_like"].has_composition
+    assert catalogue.chemistry.components["cellulose_like"].composition["kind"] == "formula"
+    assert catalogue.chemistry.components["wax_liquid_like"].composition["kind"] == "solved"
 
 
 def test_recipe_files_load_by_name_whatever_order_the_directory_lists_them(tmp_path, monkeypatch):
@@ -172,7 +173,7 @@ def test_a_recipe_file_that_is_a_directory_is_refused(tmp_path):
 
 def test_a_reaction_on_a_name_that_is_no_component_dangles():
     def edit(doc: dict[str, Any]) -> None:
-        doc["reactions"]["pyrolysis_like"]["reactant"] = "volatiles_like"  # a species, not a component
+        doc["reactions"]["pyrolysis_like"]["reactant"] = "vapour_like"  # a species, not a component
 
     error = _refused(RefusalCode.DANGLING_REFERENCE, lambda: _chemistry(edit), "reactant names")
     assert error.field == "reactant"
@@ -202,25 +203,29 @@ def test_a_sum_within_the_tolerance_passes_and_is_one_number_in_either_order(ord
         sums_to_one({**amounts, "d": 2 * fuel_fields.SUM_TOLERANCE}, "x", "yields")
 
 
-def test_a_reacting_component_needs_a_composition():
+@pytest.mark.parametrize("table", ["components", "species"])
+def test_every_entry_writes_its_composition_even_when_it_is_solved(table):
     def edit(doc: dict[str, Any]) -> None:
-        del doc["components"]["cellulose_like"]["formula"]
+        del doc[table][next(iter(doc[table]))]["composition"]
 
-    assert _refused(RefusalCode.MISSING_FIELD, lambda: _chemistry(edit), "needs a formula").field == "formula"
+    _refused(RefusalCode.MISSING_FIELD, lambda: _chemistry(edit), "composition")
 
 
-def test_a_component_gives_a_formula_or_mass_fractions_never_both():
+def test_a_composition_is_a_formula_or_mass_fractions_never_both():
     def edit(doc: dict[str, Any]) -> None:
-        doc["components"]["cellulose_like"]["mass_fractions"] = {"C": 0.5, "O": 0.5}
+        doc["components"]["cellulose_like"]["composition"]["fractions"] = {"C": 0.5, "O": 0.5}
 
-    _refused(RefusalCode.BAD_SHAPE, lambda: _chemistry(edit), "not both")
+    _refused(RefusalCode.UNKNOWN_FIELD, lambda: _chemistry(edit), "fractions")
 
 
-def test_mass_fractions_sum_to_one():
+@pytest.mark.parametrize("table", ["components", "species"])
+def test_mass_fractions_sum_to_one(table):
     def edit(doc: dict[str, Any]) -> None:
-        doc["components"]["char_like"]["mass_fractions"] = {"C": 0.9, "O": 0.09}
+        entry = next(iter(doc[table].values()))
+        entry["composition"] = {"kind": "mass_fractions", "fractions": {"C": 0.9, "O": 0.09}, "provenance": {}}
+        entry["composition"]["provenance"]["fractions"] = {"tag": "engineering", "source": "x"}
 
-    assert _refused(RefusalCode.OUT_OF_RANGE, lambda: _chemistry(edit)).field == "mass_fractions"
+    assert _refused(RefusalCode.OUT_OF_RANGE, lambda: _chemistry(edit), "sum to 1").field == "composition"
 
 
 @pytest.mark.parametrize("table", ["components", "species"])
@@ -241,7 +246,7 @@ def test_a_retired_id_is_never_reused():
 
 def test_a_name_that_is_both_a_component_and_a_species_is_refused():
     def edit(doc: dict[str, Any]) -> None:
-        doc["species"]["wax_like"] = {"id": 9}
+        doc["species"]["wax_like"] = {"id": 9, "composition": {"kind": "solved"}}
 
     _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _chemistry(edit), "are one name")
 
@@ -254,15 +259,15 @@ def test_chemistry_v1s_tables_are_written_even_when_empty(key):
 def test_a_component_built_by_hand_meets_the_files_rules():
     source = {"tag": "engineering", "source": "x"}
     cited = {"density_kg_m3": source, "emissivity": source, "absorption_coefficient_per_m": source}
-    ok = Component("x", 4, 900.0, cited, **THERMAL)
+    ok = Component("x", 4, 900.0, cited, **SOLVED, **THERMAL)
     assert ok.density_kg_m3 == 900.0
-    assert ok.formula is None
-    _refused(RefusalCode.OUT_OF_RANGE, lambda: Component("x", 4, 0.0, cited, **THERMAL))
-    _refused(RefusalCode.MISSING_FIELD, lambda: Component("x", 4, 900.0, {}, **THERMAL))
-    _refused(RefusalCode.BAD_SHAPE, lambda: Species("x", 4, formula="C6"))  # type: ignore[arg-type]
+    assert ok.composition["kind"] == "solved"
+    _refused(RefusalCode.OUT_OF_RANGE, lambda: Component("x", 4, 0.0, cited, **SOLVED, **THERMAL))
+    _refused(RefusalCode.MISSING_FIELD, lambda: Component("x", 4, 900.0, {}, **SOLVED, **THERMAL))
+    _refused(RefusalCode.BAD_SHAPE, lambda: Species("x", 4, composition="C6"))  # type: ignore[arg-type]
     good = {k: source for k in ("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "yields")}
-    _refused(RefusalCode.OUT_OF_RANGE, lambda: Reaction("r", "x", 0.0, 1.0, 1.0, 400.0, 0.0, {"x": 1.0}, good))
-    assert Reaction("r", "x", 1e-10, 1.0, 1.0, 400.0, 0.0, {"x": 1.0}, good).yields == {"x": 1.0}
+    _refused(RefusalCode.OUT_OF_RANGE, lambda: Reaction("r", "x", 0.0, 1.0, 1.0, 400.0, 0.0, {"y": 1.0}, good))
+    assert Reaction("r", "x", 1e-10, 1.0, 1.0, 400.0, 0.0, {"y": 1.0}, good).yields == {"y": 1.0}
 
 
 # -- provenance on schema.Field (fire_model §9.1; tile §5.1) ----------------------------------------------------------
@@ -620,8 +625,8 @@ def test_a_product_is_weighted_by_the_most_it_can_become():
         back = copy.deepcopy(doc["reactions"]["pyrolysis_like"])
         back.update(reactant="char_like", yields={"cellulose_like": 1.0})
         doc["reactions"]["back_like"] = back
-        doc["components"]["char_like"]["formula"] = {"C": 1}
-        del doc["components"]["char_like"]["mass_fractions"]
+        # char turns back into cellulose, so its atoms are cellulose's (and pyrolysis solves the volatiles as those)
+        doc["components"]["char_like"]["composition"] = doc["components"]["cellulose_like"]["composition"]
 
     looped = largest_fractions(stick, {}, _chemistry(cycle))
     assert looped["cellulose_like"] == looped["char_like"] == 1.0
@@ -683,7 +688,9 @@ def test_a_hand_built_chemistry_meets_the_files_rules():
     source = {"density_kg_m3": {"tag": "engineering", "source": "x"}}
     names: list[Any] = ["a\u202eb", 7, "x" * 10**6]
     for name in names:
-        error = _refused(RefusalCode.BAD_NAME, functools.partial(Component, name, 4, 900.0, source, **THERMAL))
+        error = _refused(
+            RefusalCode.BAD_NAME, functools.partial(Component, name, 4, 900.0, source, **SOLVED, **THERMAL)
+        )
         assert len(str(error)) < 2000  # the echo is bounded
 
 

@@ -13,8 +13,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 import yaml
+from hypothesis import event, given, settings
+from hypothesis import strategies as st
 
 from maxim_overdrive import data
 from simcore.core.chemistry import CHEMISTRY, Chemistry, Ramp, RampPoints, Transition
@@ -26,8 +29,10 @@ from simcore.core.fuel_catalogue import (
     Recipe,
     largest_fractions,
 )
+from simcore.core.fuel_closure import Move, atoms_close, elemental, fractions_sum, heats_close
+from simcore.core.fuel_fields import ATOMIC_WEIGHTS, PROVENANCE
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.schema import Real
+from simcore.core.schema import Real, schemas_within
 
 FIRE = Path(__file__).parent / "fixtures" / "fire"
 CHEM_DOC: dict[str, Any] = yaml.safe_load((FIRE / "chemistry.yaml").read_text())
@@ -201,10 +206,7 @@ def test_melted_loadings_must_fit_the_void(most, ok):
 def test_a_skeleton_that_melts_drips_so_it_is_refused():
     # dripping is deferred (fire_model §2.3), so nothing may melt out of the skeleton that holds an object's shape
     def edit(doc: dict[str, Any]) -> None:
-        doc["transitions"]["cellulose_melt_like"] = {
-            **doc["transitions"]["wax_melt_like"],
-            "reactant": "cellulose_like",
-        }
+        doc["transitions"]["wax_melt_like"]["reactant"] = "cellulose_like"  # its liquid is solved from cellulose's
 
     chemistry = _chemistry(edit)
     error = _refused(RefusalCode.RETENTION_CAP, lambda: _catalogue(chemistry=chemistry), "skeleton's cellulose_like")
@@ -232,3 +234,310 @@ def test_no_recipes_cutoffs_leave_more_than_the_temperature_bound(heat, ok):
     else:
         error = _refused(RefusalCode.CUTOFF_TRUNCATES, lambda: _catalogue(chemistry=_chemistry(edit)), "K of heat")
         assert error.field == "t_cut_k"
+
+
+# -- fire_model §9.1's per-entry refusals: bad kinetics and densities -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("table", "entry", "key", "bad", "edge"),
+    [
+        ("reactions", "pyrolysis_like", "a_per_s", 0.0, 1e-30),  # A ≤ 0 refused; any positive A admitted
+        ("reactions", "pyrolysis_like", "e_j_mol", -1.0, 0.0),  # E < 0
+        ("reactions", "pyrolysis_like", "n", -0.1, 0.0),  # n < 0
+        ("components", "char_like", "density_kg_m3", 0.0, 0.05),  # a density ≤ 0 (materials' floor, 0.05)
+    ],
+)
+def test_bad_kinetics_and_densities_are_refused_and_their_edges_admitted(table, entry, key, bad, edge):
+    def write(value: float) -> Edit:
+        return lambda doc: doc[table][entry].__setitem__(key, value)
+
+    _refused(RefusalCode.OUT_OF_RANGE, lambda: _chemistry(write(bad)), f"{key} must be")
+    chem = _chemistry(write(edge))
+    built: object = chem.reactions[entry] if table == "reactions" else chem.components[entry]
+    assert getattr(built, key) == edge
+
+
+# -- fire_model §9.1's closure: atoms (fuel_closure) -------------------------------------------------------------------
+
+
+def _formula(**atoms: float) -> dict[str, Any]:
+    return {"kind": "formula", "atoms": atoms}
+
+
+def test_a_formula_is_weighed_by_ciaaws_standard_atomic_weights():
+    # CIAAW 2024's abridged table: H 1.0080, O 15.999; 84 elements have a weight, Tc, Pm, Po to Ac and Np on have none
+    water = elemental(_formula(H=2, O=1))
+    assert water is not None
+    assert water["H"] == pytest.approx(2 * 1.0080 / (2 * 1.0080 + 15.999), rel=1e-15)
+    assert math.fsum(water.values()) == pytest.approx(1.0, rel=1e-15)
+    assert len(ATOMIC_WEIGHTS) == 84
+    assert elemental({"kind": "solved"}) is None
+    assert elemental({"kind": "mass_fractions", "fractions": {"Tc": 1.0}}) == {"Tc": 1.0}  # a fraction needs no weight
+
+    def technetium(doc: dict[str, Any]) -> None:
+        doc["species"]["water_like"]["composition"]["atoms"] = {"Tc": 1}
+
+    _refused(RefusalCode.UNKNOWN_KIND, lambda: _chemistry(technetium), "element's symbol")
+
+
+def test_a_solved_composition_is_its_moves_balance():
+    # volatiles = (cellulose - 0.25 char - 0.1 water) / 0.65, element by element; the melt and the boil carry the wax
+    chem = _chemistry()
+    given = {n: elemental(e.composition) for t in (chem.components, chem.species) for n, e in t.items()}
+    moves = [Move("p", "cellulose_like", chem.reactions["pyrolysis_like"].yields, 4e5)]
+    moves += [
+        Move("m", "wax_like", {"wax_liquid_like": 1.0}, 2e5),
+        Move("b", "wax_liquid_like", {"vapour_like": 1.0}, 3.5e5),
+    ]
+    assert moves[0].coefficients == {
+        "cellulose_like": -1.0,
+        "char_like": 0.25,
+        "volatiles_like": 0.65,
+        "water_like": 0.1,
+    }
+    solved = atoms_close(given, moves)
+    cellulose, char, water = (solved[n] for n in ("cellulose_like", "char_like", "water_like"))
+    for element in ("C", "H", "O"):
+        expected = (cellulose[element] - 0.25 * char[element] - 0.1 * water.get(element, 0.0)) / 0.65
+        assert solved["volatiles_like"][element] == pytest.approx(expected, rel=1e-14)
+    assert solved["vapour_like"] == solved["wax_liquid_like"] == given["wax_like"]
+
+
+@pytest.mark.parametrize(("off", "ok"), [(2e-12, True), (4e-12, False)])
+def test_a_move_closes_its_atoms_within_the_tolerance_its_sums_allow(off, ok):
+    # ATOM_TOLERANCE = 3e-12 per kilogram: a product that moves `off` of its carbon to hydrogen leaves both unbalanced
+    given = {"a": {"C": 1.0}, "b": {"C": 1.0 - off, "H": off}}
+    move = [Move("reaction r", "a", {"b": 1.0}, 0.0)]
+    if ok:
+        atoms_close(given, move)
+    else:
+        error = _refused(RefusalCode.ATOM_BALANCE, lambda: atoms_close(given, move), "C doesn't close")
+        assert error.field == "composition"
+
+
+def test_a_move_whose_atoms_dont_close_is_refused():
+    def edit(doc: dict[str, Any]) -> None:  # formaldehyde's atoms, which cellulose's pyrolysis can't make
+        doc["species"]["volatiles_like"]["composition"] = {**_formula(C=1, H=2, O=1), "provenance": {"atoms": _CITED}}
+
+    _refused(RefusalCode.ATOM_BALANCE, lambda: _chemistry(edit), "pyrolysis_like: C doesn't close")
+
+
+def test_a_solved_composition_with_a_negative_element_is_refused():
+    def edit(doc: dict[str, Any]) -> None:  # 0.6 of water takes more hydrogen than cellulose holds past the char's
+        doc["reactions"]["pyrolysis_like"]["yields"] = {"char_like": 0.25, "volatiles_like": 0.15, "water_like": 0.6}
+
+    _refused(RefusalCode.ATOM_BALANCE, lambda: _chemistry(edit), "solving 'volatiles_like' leaves it -0.0665.* of H")
+
+
+def test_two_solved_compositions_in_one_move_are_refused():
+    def edit(doc: dict[str, Any]) -> None:
+        doc["components"]["char_like"]["composition"] = {"kind": "solved"}
+
+    _refused(RefusalCode.ATOM_BALANCE, lambda: _chemistry(edit), "char_like and volatiles_like are both solved")
+
+
+def test_a_solved_composition_no_move_reaches_is_refused():
+    def edit(doc: dict[str, Any]) -> None:
+        doc["species"]["smoke_like"] = {"id": 9, "composition": {"kind": "solved"}}
+
+    _refused(RefusalCode.ATOM_BALANCE, lambda: _chemistry(edit), "'smoke_like''s composition is solved, but no")
+
+
+def test_a_reaction_never_yields_its_own_reactant():
+    def edit(doc: dict[str, Any]) -> None:
+        doc["reactions"]["pyrolysis_like"]["yields"] = {
+            "cellulose_like": 0.25,
+            "volatiles_like": 0.65,
+            "water_like": 0.1,
+        }
+
+    assert _refused(RefusalCode.BAD_SHAPE, lambda: _chemistry(edit), "yields its own reactant").field == "yields"
+
+
+# -- fire_model §9.1's closure: heats (fuel_closure) -------------------------------------------------------------------
+# The tolerance is 0.05 K over the least specific heat at T∞,max + δ = 298.15 K, char's 1000 J/(kg K): 50 J/kg per move.
+# A cycle of m moves off by δ leaves each move δ/m from the enthalpies that fit best, so it is refused past 50·m.
+
+
+def _reaction(reactant: str, yields: dict[str, float], heat: float) -> dict[str, Any]:
+    reaction: dict[str, Any] = copy.deepcopy(CHEM_DOC["reactions"]["pyrolysis_like"])
+    reaction.update(reactant=reactant, yields=yields, heat_of_reaction_j_kg=heat)
+    return reaction
+
+
+@pytest.mark.parametrize(("off", "ok"), [(90.0, True), (110.0, False)])
+def test_a_reaction_and_transition_cycle_with_net_heat_is_refused(off, ok):
+    # the wax melts for 2e5 J/kg; a reaction freezing it back must give that back, within 2 x 50 J/kg
+    def edit(doc: dict[str, Any]) -> None:
+        doc["reactions"]["freeze_like"] = _reaction("wax_liquid_like", {"wax_like": 1.0}, -2e5 + off)
+
+    if ok:
+        _chemistry(edit)
+    else:
+        error = _refused(RefusalCode.HEAT_BALANCE, lambda: _chemistry(edit), "freeze_like, transition wax_melt_like")
+        assert error.field == "heat_of_reaction_j_kg"
+
+
+@pytest.mark.parametrize(("off", "ok"), [(140.0, True), (160.0, False)])
+def test_a_hess_cycle_that_does_not_close_is_refused(off, ok):
+    # two routes from cellulose to pyrolysis_like's products: directly (4e5 J/kg), or drying to an intermediate (1.5e5)
+    # and cracking it (2.5e5 + off); three moves, so refused past 150 J/kg
+    def edit(doc: dict[str, Any]) -> None:
+        doc["components"]["dry_like"] = {**doc["components"]["char_like"], "id": 5, "composition": {"kind": "solved"}}
+        doc["reactions"]["dry_like_r"] = _reaction("cellulose_like", {"dry_like": 1.0}, 1.5e5)
+        products = doc["reactions"]["pyrolysis_like"]["yields"]
+        doc["reactions"]["crack_like"] = _reaction("dry_like", products, 2.5e5 + off)
+
+    if ok:
+        _chemistry(edit)
+    else:
+        _refused(RefusalCode.HEAT_BALANCE, lambda: _chemistry(edit), "carries net heat")
+
+
+@pytest.mark.parametrize(("split", "ok"), [(1e-7, True), (1e-9, False)])
+def test_a_hess_solve_conditioned_past_its_bound_is_refused(split, ok):
+    # Two reactions on x whose yields differ by `split`: the condition number is about 1.4/split, and the bound is
+    # 50 J/kg / (1e-12 x 4e5 J/kg) = 1.25e8, so 1e-7 (1.4e7) passes and 1e-9 (1.4e9) can't tell a cycle from a closure
+    moves = [Move("reaction a", "x", {"y": 1.0}, 4e5), Move("reaction b", "x", {"y": 1.0 - split, "z": split}, 4e5)]
+    if ok:
+        heats_close(moves, 50.0)
+    else:
+        error = _refused(RefusalCode.HEAT_BALANCE, lambda: heats_close(moves, 50.0), "condition number")
+        assert error.field == "yields"
+
+
+def test_a_hess_solve_that_fails_is_refused_with_the_gates_one_type(monkeypatch):
+    def diverge(*_: object, **__: object) -> None:
+        raise np.linalg.LinAlgError("SVD did not converge")
+
+    monkeypatch.setattr(np.linalg, "svd", diverge)  # the module fuel_closure calls through
+    error = _refused(RefusalCode.HEAT_BALANCE, _chemistry, "the Hess solve failed")
+    assert isinstance(error.__cause__, np.linalg.LinAlgError)
+    heats_close([], 50.0)  # no moves, nothing to solve
+
+
+# -- thresholds and compositions are cited (fire_model §9.1, fire_solid §5.1) ------------------------------------------
+
+
+def test_every_temperature_the_chemistry_file_holds_carries_its_closed_provenance():
+    kelvin = [f.name for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "C")]
+    assert sorted(kelvin) == ["ambient_cap_c", "margin_k", "t_cut_k", "t_k"]
+    assert all(
+        f.provenance is PROVENANCE for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "C")
+    )
+    sites = [
+        ("cutoff", None, "ambient_cap_c"),
+        ("reactions", "pyrolysis_like", "t_cut_k"),
+        ("transitions", "wax_melt_like", "t_k"),
+    ]
+    for table, entry, key in sites:
+        for record, code in (
+            (None, RefusalCode.MISSING_FIELD),
+            ({"tag": "memory", "source": "x"}, RefusalCode.UNKNOWN_KIND),
+        ):
+
+            def edit(
+                doc: dict[str, Any], table: str = table, entry: str | None = entry, key: str = key, record: Any = record
+            ) -> None:
+                cited = (doc[table] if entry is None else doc[table][entry])["provenance"]
+                if record is None:
+                    del cited[key]
+                else:
+                    cited[key] = record
+
+            _refused(code, functools.partial(_chemistry, edit))
+
+
+def test_a_given_composition_is_cited():
+    def edit(doc: dict[str, Any]) -> None:
+        del doc["components"]["char_like"]["composition"]["provenance"]
+
+    _refused(RefusalCode.MISSING_FIELD, lambda: _chemistry(edit), "provenance")
+    fractions_sum({"kind": "solved"}, "x")  # a solved composition has no sum to hold
+    _refused(RefusalCode.OUT_OF_RANGE, lambda: fractions_sum({"kind": "mass_fractions", "fractions": {"C": 0.5}}, "x"))
+
+
+# -- the loader never crashes (fire_model §9.1: every refusal is the gate's one type) ----------------------------------
+
+
+def _paths(node: object, prefix: tuple[str, ...] = ()) -> list[tuple[str, ...]]:
+    """Every key path in ``node``, containers included, so an edit can replace a whole table or one number."""
+    if not isinstance(node, dict):
+        return []
+    return [p for k, v in node.items() for p in ((*prefix, k), *_paths(v, (*prefix, k)))]
+
+
+_PATHS = _paths(CHEM_DOC)
+_JUNK = st.recursive(
+    st.none() | st.booleans() | st.integers() | st.floats() | st.text(max_size=8),
+    lambda inner: st.lists(inner, max_size=3) | st.dictionaries(st.text(max_size=8), inner, max_size=3),
+    max_leaves=8,
+)
+# Mostly small numeric edits, so a good file stays well formed and reaches the closure checks behind its fields
+_FACTOR = st.sampled_from([0.0, -1.0, 0.5, 1.0 + 1e-9, 2.0, 1e30]) | st.floats(-3.0, 3.0)
+_EDIT = st.tuples(st.sampled_from(_PATHS), st.sampled_from(["scale", "scale", "scale", "drop", "junk"]), _JUNK, _FACTOR)
+
+
+def _apply(doc: dict[str, Any], path: tuple[str, ...], how: str, junk: object, factor: float) -> None:
+    *parents, key = path
+    node: Any = doc
+    for parent in parents:
+        if not isinstance(node, dict) or parent not in node:
+            return  # an earlier edit removed it
+        node = node[parent]
+    if not isinstance(node, dict) or key not in node:
+        return
+    if how == "drop":
+        del node[key]
+    elif how == "junk":
+        node[key] = junk
+    elif type(node[key]) in (int, float):
+        node[key] = node[key] * factor
+
+
+def _closed_doc() -> dict[str, Any]:
+    """The fixture with every composition it can give given (the volatiles' as their solved mass fractions), a reaction
+    freezing the wax back, and a second route to pyrolysis_like's products, all closing: a small edit to an atom
+    count, a yield or a heat breaks a balance, so the search reaches both closure checks."""
+    doc = copy.deepcopy(CHEM_DOC)
+    _freeze_and_route(doc)
+    chem = _chemistry(_freeze_and_route)
+    given = {n: elemental(e.composition) for t in (chem.components, chem.species) for n, e in t.items()}
+    moves = [Move(n, r.reactant, r.yields, r.heat_of_reaction_j_kg) for n, r in sorted(chem.reactions.items())]
+    moves += [Move(n, t.reactant, {t.product: 1.0}, t.latent_heat_j_kg) for n, t in sorted(chem.transitions.items())]
+    volatiles = dict(atoms_close(given, moves)["volatiles_like"])
+    doc["species"]["volatiles_like"]["composition"] = {"kind": "mass_fractions", "fractions": volatiles}
+    doc["species"]["volatiles_like"]["composition"]["provenance"] = {"fractions": _CITED}
+    return doc
+
+
+def _freeze_and_route(doc: dict[str, Any]) -> None:
+    doc["reactions"]["freeze_like"] = _reaction("wax_liquid_like", {"wax_like": 1.0}, -2e5)
+    doc["components"]["dry_like"] = {**doc["components"]["char_like"], "id": 5, "composition": {"kind": "solved"}}
+    doc["reactions"]["dry_like_r"] = _reaction("cellulose_like", {"dry_like": 1.0}, 1.5e5)
+    doc["reactions"]["crack_like"] = _reaction("dry_like", doc["reactions"]["pyrolysis_like"]["yields"], 2.5e5)
+
+
+_CLOSED = _closed_doc()
+# The numbers the closure reads that no earlier check holds: atom counts and heats (a yield or a fraction edited alone
+# breaks its sum, refused before the closure), by positive factors that keep each field in range
+_CLOSURE_KEYS = ("atoms", "heat_of_reaction_j_kg", "latent_heat_j_kg")
+_CLOSED_PATHS = [p for p in _paths(_CLOSED) if "provenance" not in p and any(k in p for k in _CLOSURE_KEYS)]
+_NEAR_ONE = st.sampled_from([1.0 + 1e-9, 1.0 - 1e-9, 0.5, 2.0]) | st.floats(0.1, 3.0)
+_CLOSED_EDIT = st.tuples(st.sampled_from(_CLOSED_PATHS), st.just("scale"), st.none(), _NEAR_ONE)
+
+
+@settings(max_examples=300, deadline=None)
+@given(closed=st.booleans(), edits=st.data())
+def test_the_chemistry_loader_builds_or_refuses_any_edit_of_a_good_file_never_crashes(closed, edits):
+    # A plain ValueError, KeyError, TypeError, ZeroDivisionError or LinAlgError fails the test: every refusal is coded
+    doc = copy.deepcopy(_CLOSED if closed else CHEM_DOC)
+    edits = edits.draw(st.lists(_CLOSED_EDIT if closed else _EDIT, min_size=1, max_size=3))
+    for edit in edits:
+        _apply(doc, *edit)
+    try:
+        Chemistry.from_document(CHEMISTRY.read(doc, "chemistry"))
+        event("built")
+    except Refused as refused:
+        event(f"refused {refused.code.value}")
