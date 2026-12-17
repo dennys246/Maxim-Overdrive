@@ -14,7 +14,7 @@ from collections import Counter
 from typing import Any
 
 from _support import ARMS_YAML, INST
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 from specgen1b import feedback, loop
 from specgen1b.arms import ARMS
@@ -139,10 +139,28 @@ def replies(draw: st.DrawFn) -> tuple[str, dict[str, Any]]:
     return arm, r
 
 
+def _r1(primitive: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """A one-part B1 reply holding ``primitive``."""
+    plan = [{"name": "p0", "function": "seat", "rests_on": ["floor"]}]
+    return "B1", {"format": "r1", "intent": "x", "name": "thing", "parts": plan, "primitives": [primitive]}
+
+
+# Each reached only now and then by literals Hypothesis mined from the code under test, which the fixed profile no
+# longer draws (O193): a part that isn't a whole number, a boolean radius (TB9), a box reaching past reach_cm (300).
+_RARE = (
+    _r1({**_minmax_box([0, 0, 0], [10, 10, 10], 0, "wood"), "part": True}),
+    _r1(_cylinder([10, 10], True, 0, 20, 0)),  # the boolean radius is the point
+    _r1(_minmax_box([0, 0, 0], [301, 10, 10], 0, "wood")),
+)
+
+
 def test_every_reply_gets_a_verdict_and_every_fault_fed_back_has_its_sentence() -> None:
     reach: Counter[str] = Counter()
 
     @settings(max_examples=EXAMPLES, deadline=None, derandomize=True, suppress_health_check=list(HealthCheck))
+    @example(_RARE[0], False)
+    @example(_RARE[1], False)
+    @example(_RARE[2], False)
     @given(replies(), st.booleans())
     def one(ar: tuple[str, dict[str, Any]], grammar: bool) -> None:
         arm, reply = ar

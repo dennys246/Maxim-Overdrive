@@ -227,9 +227,12 @@ prints how many rules a check enforces and how many only review holds.
 - **Property tests for invariants over input spaces** (Hypothesis): physics conservation, protocol round trips,
   validators that never crash on any input. Guard: B9
 - **Tests are deterministic and fast.** No sleeps, wall clock, real network beyond localhost, or LLM calls in tests.
-  Mark anything over a few seconds `slow` and gate it behind a tier variable. Guard:
+  Every Hypothesis test draws fixed examples, under the one profile the root `conftest.py` loads (O193). Mark anything
+  over a few seconds `slow` and gate it behind a tier variable. Guard:
   `tests/test_determinism.py::test_the_simulation_and_tests_have_no_hidden_sources_of_nondeterminism` (RNG, clock,
-  sleep), B1 (network and LLM calls), B47 (slice tests that wait on server code the scan exempts)
+  sleep), `tests/test_hypothesis_profile.py::test_every_test_runs_under_the_profile_with_fixed_examples_and_no_local_constants`,
+  `tests/test_hypothesis_profile.py::test_no_test_file_seeds_derandomizes_off_or_loads_another_profile`, B1 (network
+  and LLM calls), B47 (slice tests that wait on server code the scan exempts)
 
 ### Review before push
 

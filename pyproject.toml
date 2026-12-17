@@ -267,7 +267,7 @@ forbidden_modules = ["pytest", "_pytest", "hypothesis", "tests"]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["src", "tests", "scripts"]
+files = ["conftest.py", "src", "tests", "scripts"]
 
 # Tests: bodies are type-checked, but fixture-heavy signatures need no annotations.
 [[tool.mypy.overrides]]

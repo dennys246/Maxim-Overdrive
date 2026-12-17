@@ -847,6 +847,27 @@ def test_every_data_loader_loads_or_refuses_one_change_to_its_real_file(tmp_path
             load(file)
 
 
+_SECTIONS = [
+    (load, source, key)
+    for load, source in _DATA_FILES
+    for key, value in yaml.safe_load(source.read_text()).items()
+    if isinstance(value, dict)
+]
+
+
+@pytest.mark.parametrize(("load", "source", "key"), _SECTIONS, ids=[f"{s.name}:{k}" for _, s, k in _SECTIONS])
+@pytest.mark.parametrize("value", [None, 7, 2.5, "x", [1], True])
+def test_every_section_of_a_data_file_replaced_by_a_non_mapping_is_refused(tmp_path, load, source, key, value):
+    """The one-change fuzz above reaches a whole section only now and then: one path among a hundred, so a fixed draw
+    (O193) may miss it. Every section, every kind of non-mapping, here."""
+    doc = yaml.safe_load(source.read_text())
+    doc[key] = value
+    (file := tmp_path / source.name).write_text(yaml.safe_dump(doc))
+    with pytest.raises(Refused) as caught:
+        load(file)
+    assert caught.value.code is RefusalCode.BAD_SHAPE
+
+
 @settings(max_examples=150, deadline=None)
 @given(raw=_json | st.dictionaries(st.text(max_size=20), _json, max_size=6), as_yaml=st.booleans(), text=st.text())
 def test_every_data_loader_loads_or_refuses_any_file(tmp_path_factory, raw, as_yaml, text):
