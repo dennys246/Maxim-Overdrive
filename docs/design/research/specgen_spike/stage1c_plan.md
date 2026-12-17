@@ -90,7 +90,7 @@ folded as O165 rules and O165a records.
 - **Files (5a, built):** `runset.py` (one `pipelines.yaml` entry on batch k or the panel; step P first: B3 on pack 5
   against B3 on pack 4 through `alone.py`, stage 1b's loop fed `sentences_1b.yaml`, O165), `draws.py` (batches:
   about 20 dev prompts each, `1000 + k` from k = 5, the panel's prompts left out; `panel.yaml`, `specgen1c-panel` v1:
-  10 prompts, seeds 0 to 2, the owner's three, O185, and the seeded rest), `instrument.yaml`. **(5b):** `scorer.py`
+  10 prompts, seeds 0 to 2, the owner's four (O185, O186) and the seeded rest), `instrument.yaml`. **(5b):** `scorer.py`
   (re-derives every outcome from raw replies, as stage 1b's does, and prints one digest under two
   `PYTHONHASHSEED`s), `labels.py` (`specgen1c-labels` v1), and the label page, blind to arm, reusing stage 1b's
   `labelpage.py` scene.

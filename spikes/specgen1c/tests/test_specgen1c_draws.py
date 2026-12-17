@@ -38,11 +38,11 @@ def _raw(path: Path) -> dict[str, Any]:
 # --- the instrument --------------------------------------------------------------------------------------------------
 
 
-def test_the_shipped_instrument_is_the_briefs_and_names_the_owners_three() -> None:
+def test_the_shipped_instrument_is_the_briefs_and_names_the_owners_four() -> None:
     assert (INST.sample_seed, INST.batch_seed, INST.batch_prompts, INST.first_batch, INST.max_batches) == (
         0, 1000, 20, 5, 10,
     )  # fmt: skip
-    assert (INST.panel_prompts, INST.panel_owner, INST.panel_seeds) == (10, ("m23", "f30", "b39"), (0, 1, 2))
+    assert (INST.panel_prompts, INST.panel_owner, INST.panel_seeds) == (10, ("m23", "f30", "b39", "g07"), (0, 1, 2))
 
 
 def _edited(path: list[str], value: Any) -> dict[str, Any]:
@@ -88,7 +88,7 @@ def test_the_instruments_hash_is_its_files_bytes(tmp_path: Path) -> None:
 # --- the panel -------------------------------------------------------------------------------------------------------
 
 
-def test_the_panel_file_is_the_instruments_draw_and_holds_the_owners_three_and_every_possible_stratum() -> None:
+def test_the_panel_file_is_the_instruments_draw_and_holds_the_owners_four_and_every_possible_stratum() -> None:
     panel = draws.load_panel()
     assert len(panel) == INST.panel_prompts
     assert len(set(panel)) == len(panel)
@@ -97,11 +97,25 @@ def test_the_panel_file_is_the_instruments_draw_and_holds_the_owners_three_and_e
     assert list(panel) == [p["id"] for p in POOL if p["id"] in set(panel)]  # in the pool's order
 
 
+PANEL = ["f16", "f29", "f30", "f44", "b35", "b39", "g07", "g19", "m23", "m41"]
+
+
+def test_the_panel_is_pinned_with_two_glass_prompts() -> None:
+    """O186: the owner's four cover every possible stratum, so the seed draws the other six; g19 stays, b34 leaves."""
+    assert {BY_ID[o]["stratum"] for o in INST.panel_owner} == set(prompts.POSSIBLE)
+    assert list(draws.load_panel()) == PANEL
+    assert collections.Counter(BY_ID[p]["stratum"] for p in PANEL) == {
+        "furniture": 4,
+        "barriers": 2,
+        "glass": 2,
+        "mixed": 2,
+    }
+
+
 def test_the_panel_draws_one_prompt_for_each_stratum_the_owners_leave_empty() -> None:
-    """The owner's three cover every possible stratum but glass: exactly one glass prompt joins first."""
-    owner_strata = {BY_ID[o]["stratum"] for o in INST.panel_owner}
-    assert set(prompts.POSSIBLE) - owner_strata == {"glass"}
-    assert collections.Counter(BY_ID[p]["stratum"] for p in draws.load_panel())["glass"] >= 1
+    """With O185's three alone, glass is left empty: exactly one glass prompt joins first, g19."""
+    three = draws.draw_panel(_inst(panel_owner=("m23", "f30", "b39")), POOL)
+    assert [p for p in three if BY_ID[p]["stratum"] == "glass"] == ["g19"]
 
 
 def _inst(**over: Any) -> Instrument:
@@ -130,7 +144,7 @@ def test_every_possible_stratum_is_in_the_panel_whatever_its_seed_draws(seed: in
 def test_a_pool_with_no_prompt_of_a_stratum_the_panel_needs_is_refused() -> None:
     no_glass = [p for p in POOL if p["stratum"] != "glass"]
     with pytest.raises(FileRefused, match="holds a glass prompt"):
-        draws.draw_panel(INST, no_glass)
+        draws.draw_panel(_inst(panel_owner=("m23", "f30", "b39")), no_glass)
 
 
 def test_a_panel_too_big_for_the_pool_is_refused() -> None:
@@ -169,7 +183,7 @@ def test_a_batch_is_its_seeds_draw_of_possible_prompts_less_the_panels() -> None
     assert b5 == [p["id"] for p in POOL if p["id"] in set(b5)]
 
 
-B5 = ["f15", "f17", "f39", "f40", "b05", "b18", "g06", "g07", "g12", "g13", "g17", "m15", "m17", "m19", "m21", "m24"]
+B5 = ["f15", "f17", "f39", "f40", "b05", "b18", "g05", "g06", "g12", "g13", "g17", "m15", "m17", "m19", "m21", "m24"]
 B5 += ["m27", "m36", "m38", "m50"]
 
 

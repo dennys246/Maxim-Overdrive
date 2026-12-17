@@ -1,6 +1,6 @@
 """Which dev prompts a stage 1c run samples (brief §7; plan step 5): the evolution panel's and batch k's.
 
-- **The panel** (``specgen1c-panel`` v1, ``panel.yaml``): the owner's prompts (O185), then prompts drawn with
+- **The panel** (``specgen1c-panel`` v1, ``panel.yaml``): the owner's prompts (O185, O186), then prompts drawn with
   ``numpy.random.default_rng(panel seed)``, first one for each possible stratum the owner's leave empty, then the
   rest in the draw's order, until the panel holds its size. Chosen once before step P; the file records the draw,
   and its reader redraws it, so it can't be edited by hand.

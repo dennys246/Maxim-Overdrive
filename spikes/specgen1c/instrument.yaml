@@ -13,5 +13,5 @@ sizes:
   max_batches: 10    # per step (brief §7), held by step 5b's scorer, which reads a step's runs; k counts across steps
 panel:
   prompts: 10            # brief §7
-  owner: [m23, f30, b39] # O185: the owner's three, for a part stage 1b's objects lacked
+  owner: [m23, f30, b39, g07] # O185, O186: the owner's four, for a fault stage 1b's objects showed
   seeds: [0, 1, 2]       # brief §7: each panel prompt at seeds 0, 1 and 2
