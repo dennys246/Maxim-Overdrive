@@ -27,7 +27,7 @@ from simcore.core.geometry import whole_micrometres
 from simcore.core.imagination import DEFAULT_BUDGET
 from simcore.core.inputs import Identity, WorldDocuments, WorldInputs, build
 from simcore.core.intents import LogRecord
-from simcore.core.law import Law
+from simcore.core.law import Cadence, Law
 from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
 from simcore.core.physics import DEFAULT_LAWS, Physics
@@ -130,6 +130,7 @@ class Simulation:
         self._world, self._config, self._exposure = world, config, exposure
         self._physics = physics = Physics(world.grid, laws)
         self._laws = tuple(laws)  # checked by Physics; the identity names them in order
+        self._ticking = any(law.cadence is Cadence.PER_TICK for law in self._laws)  # every tick then opens a window
         self._named = named  # its inputs' identity, when built from its documents
         self._applier = Applier(world)
         self._clock = Clock(tick)
@@ -237,7 +238,8 @@ class Simulation:
         return tuple(m for m in self._digest.members() if m.name not in PER_TICK)
 
     def step(self, records: Iterable[LogRecord]) -> TickReport:
-        """Run one tick: apply its records in key order, then physics if it is a physics tick, in one window.
+        """Run one tick: apply its records in key order, then the per-tick laws, then physics if it is a physics tick,
+        in one window (``sem_stimuli.md`` §4.1). A tick with no record, no per-tick law and no physics is quiet.
 
         The batch is read once and checked whole before any of it applies, so a bad batch raises ``ValueError`` and
         changes nothing, and a one-shot iterable loses no record. A tick that raises before its window commits changes
@@ -248,11 +250,12 @@ class Simulation:
         tick, batch = self._clock.tick, tuple(records)
         self._check_batch(tick, batch)
         physics = tick % self._config.physics_every == 0
+        runs = bool(batch) or physics or self._ticking
         work = self._physics.start_tick()
         before = self._physics.builds()
         outcomes: tuple[Outcome, ...] = ()
         substeps = 0
-        if batch or physics:
+        if runs:
             try:
                 outcomes, substeps = self._run(tick, batch, physics=physics, work=work)
             except BaseException:
@@ -266,7 +269,7 @@ class Simulation:
         work.rebuilds.update({name: n - before.get(name, 0) for name, n in after.items()})
         self._clock.advance()
         digest = self._tick_digest(tick, outcomes, work)
-        if batch or physics:  # a quiet tick: no window, no frame (tile_and_client.md §4)
+        if runs:  # a quiet tick: no window, no frame (tile_and_client.md §4)
             self._publish(tick, work)
         return TickReport(tick, outcomes, physics, substeps, work.reading(), digest)
 
@@ -284,7 +287,7 @@ class Simulation:
         """The tick's window: the apply phase, the tick's exposure, then the physics step on a physics tick. A strike
         or physics needs the cells; a tick of fires and douses alone holds the window without copying a cell."""
         exposure, substeps, copied = self._exposure.copy(), 0, self._world.grid.cells_copied
-        cells = physics or any(r.params.edits_cells for r in batch)
+        cells = physics or self._ticking or any(r.params.edits_cells for r in batch)
         with self._world.writing(cells=cells) as sources:
             work.windows_opened += cells
             resolve = self._physics.resolve_loads
@@ -293,6 +296,7 @@ class Simulation:
                 for r in batch
             )  # each outcome carries its receipt's id, its record's (actor_id, seq) (boundaries.md §6.1)
             exposure.end_tick(tick, sources)
+            self._physics.run_tick(self._config.tick_seconds)  # §4.1's step 3: after the records, before physics
             if physics:
                 substeps = self._physics.run(
                     self._config.physics_seconds, refine=self._config.substep_refine, exposure=exposure.step(tick)

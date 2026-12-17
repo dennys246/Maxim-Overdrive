@@ -214,7 +214,6 @@ class _Law:
         ((_Law(writes=("integrity",)),), r"writes \['integrity'\], but the field registry declares \[\]"),
         ((_Law(name="heat", writes=("integrity",)),), r"declares \['temperature'\]"),
         ((_Law(name="heat"),), r"writes \[\], but the field registry declares \['temperature'\]"),
-        ((_Law(cadence=Cadence.PER_TICK),), "a cadence nothing runs yet"),
         ((_Law(cadence=Cadence.PER_PHYSICS_STEP),), "a cadence nothing runs yet"),
         ((_Law(reads=("material",), bound_reads=("material", "temperature")),), "bound reads .* beyond its reads"),
     ],

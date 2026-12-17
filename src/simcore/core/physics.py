@@ -27,9 +27,9 @@ from simcore.core.writers import WriterToken, claim
 
 DEFAULT_LAWS: tuple[Law, ...] = (damage.LOADS, heat.HEAT, damage.THERMAL)
 
-# The cadences the orchestrator runs today. per_tick and per_physics_step laws join with 5b's body laws and 6.1's
-# solid; a tuple holding one is refused rather than silently never run.
-_RUN = (Cadence.PER_RECORD, Cadence.PER_SUBSTEP)
+# The cadences the orchestrator runs today. per_tick runs at sem_stimuli.md §4.1's step 3, the slot 5b's body laws fill
+# (5a's SEM half); per_physics_step joins with 6.1's solid, and a tuple holding one is refused rather than never run.
+_RUN = (Cadence.PER_RECORD, Cadence.PER_TICK, Cadence.PER_SUBSTEP)
 
 _TOKENS = {name: claim(name) for name in LAW_NAMES}
 # A token goes to the registered law object itself, never to whatever carries its name (PR 2 delta, SF-1 and D1): an
@@ -141,6 +141,16 @@ class Physics:
         if destroyed != predicted:  # the effects report what Topology did, so the two counts are one fact
             raise RuntimeError(f"the loads reported {predicted} destroyed cells, but Topology destroyed {destroyed}")
         return effects
+
+    def run_tick(self, seconds: float) -> None:
+        """Step each per-tick law once over the tick, in tuple order, inside the window (``sem_stimuli.md`` §4.1's
+        step 3: after the records apply, before physics). Each counts one substep. It moves no clock."""
+        group = self.group(Cadence.PER_TICK)
+        for law in group:
+            run_law(self._grid, law, seconds, LawInputs(), state=self._states[law.name])
+        for law in group:
+            self.work.substeps[law.name] += 1
+            self.work.cell_substeps[law.name] += math.prod(self._grid.shape)
 
     def bound(self, group: Sequence[Law]) -> float:
         """The tightest stable step of ``group`` now, each law's bound cached on its ``bound_reads``' versions."""

@@ -11,14 +11,19 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import math
+from dataclasses import dataclass
 from typing import cast
 
 import numpy as np
 import pytest
 
-from simcore.core import heat, physics
+from simcore.core import damage, heat, physics
+from simcore.core.exposure import Exposure
+from simcore.core.grid import MaterialGrid
 from simcore.core.intents import KIND_RANK, Extinguish, Ignite, LogRecord, Strike
-from simcore.core.law import STATELESS, LawInputs
+from simcore.core.law import STATELESS, Cadence, Changes, LawInputs, LawState
+from simcore.core.materials import AIR_ID
 from simcore.core.scene import Box, Scene
 from simcore.core.simulation import T3, SimConfig, Simulation
 from simcore.core.world import HeatSource, World
@@ -495,3 +500,62 @@ def test_a_record_and_a_config_store_plain_ints_so_the_key_serialises():
     config = SimConfig(tick_us=cast(int, np.int64(100_000)), physics_every=cast(int, np.int64(5)))
     assert type(config.tick_us) is int
     assert type(config.physics_every) is int
+
+
+# --- the per_tick slot (sem_stimuli.md §4.1's step 3; the SEM 5a half, DP-F-N1) ---
+
+
+@dataclass(frozen=True)
+class _Logged:
+    """A test law that writes nothing and logs each step: its cadence, the time it was handed, and the air cells."""
+
+    name: str
+    cadence: Cadence
+    log: list[tuple[str, float, int]]
+    version: int = 1
+    reads: tuple[str, ...] = ("material",)
+    writes: tuple[str, ...] = ()
+    bound_reads: tuple[str, ...] = ()
+
+    def new_state(self, grid: MaterialGrid) -> LawState:
+        return STATELESS
+
+    def prepare(self, grid: MaterialGrid, state: LawState, exposure: Exposure) -> LawInputs:
+        return LawInputs()
+
+    def stable_dt(self, grid: MaterialGrid, state: LawState) -> float:
+        return math.inf
+
+    def step(self, grid: MaterialGrid, dt_s: float, inputs: LawInputs, state: LawState) -> Changes:
+        air = int(np.count_nonzero(grid.field("material") == AIR_ID))
+        self.log.append((self.cadence.value, dt_s, air))
+        return Changes()
+
+
+def _logged_sim() -> tuple[Simulation, list[tuple[str, float, int]]]:
+    log: list[tuple[str, float, int]] = []
+    laws = (
+        damage.LOADS,
+        _Logged("test.tick", Cadence.PER_TICK, log),
+        _Logged("test.substep", Cadence.PER_SUBSTEP, log),
+    )
+    return _sim(laws=laws), log
+
+
+def test_a_per_tick_law_runs_once_each_tick_quiet_ones_included_and_each_publishes():
+    sim, log = _logged_sim()
+    reports = ticks(sim, 4)  # no records, no physics: quiet without a per-tick law
+    assert [entry[:2] for entry in log] == [("per_tick", 0.1)] * 4
+    assert [r.work.frames_published for r in reports] == [1, 1, 1, 1]
+    assert [dict(r.work.substeps)["test.tick"] for r in reports] == [1, 1, 1, 1]
+
+
+def test_a_per_tick_law_runs_after_the_records_and_before_physics():
+    sim, log = _logged_sim()
+    ticks(sim, 4)
+    air_before = int(np.count_nonzero(world_of(sim).grid.field("material") == AIR_ID))
+    log.clear()
+    sim.step([_record(STRIKE, tick=5, target="wall")])  # a physics tick whose record leaves a crater
+    assert [kind for kind, _, _ in log[:2]] == ["per_tick", "per_substep"]
+    assert {kind for kind, _, _ in log[1:]} == {"per_substep"}
+    assert log[0][2] > air_before  # it ran after the strike: the records come first
