@@ -51,12 +51,11 @@ def act(sim: Simulation, target: str, action: Action, *, actor: int = 1) -> Outc
     return outcome
 
 
-def imagine(
-    sim: Simulation, spec: object, origin_m: object, *, budget: imagination.Budget = imagination.DEFAULT_BUDGET
-) -> Outcome:
-    """Imagine an object as this tick's only record: stage 1 (`imagination.parse`, which raises `SpecRejected`), then
-    the record through `step`, whose stage 2 judges it against the world. Returns the record's outcome."""
-    action = imagination.parse(spec, origin_m, budget)
+def imagine(sim: Simulation, spec: object, origin_m: object, *, budget: imagination.Budget | None = None) -> Outcome:
+    """Imagine an object as this tick's only record: stage 1 (`imagination.parse`, which raises `SpecRejected`) at
+    ``budget``, the world's own (`sim.limits.imagine`) unless given, then the record through `step`, whose stage 2
+    judges it against the world and its budget. Returns the record's outcome."""
+    action = imagination.parse(spec, origin_m, sim.limits.imagine if budget is None else budget)
     return act(sim, action.name, action)
 
 

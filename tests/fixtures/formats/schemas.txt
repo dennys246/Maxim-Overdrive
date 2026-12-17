@@ -1,4 +1,4 @@
-action limits v0 held_by_others=False content=True old={}
+action limits v1 held_by_others=False content=True old={0: 'refused'}
   action limits.ignite: Nested  (required)
   action limits.ignite.max_power_w: Real Real(lo=0.0, hi=None, lo_open=True) (required, units W)
   action limits.ignite.min_radius_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
@@ -9,6 +9,11 @@ action limits v0 held_by_others=False content=True old={}
   action limits.strike.min_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
   action limits.strike.max_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
   action limits.strike.default_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
+  action limits.imagine: Nested  (required)
+  action limits.imagine.max_mass_kg: Real Real(lo=0.0, hi=None, lo_open=True) (required, units kg)
+  action limits.imagine.max_extent_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
+  action limits.imagine.max_primitives: Whole Whole(lo=1, hi=4096) (required, units primitives)
+  action limits.imagine.max_name_chars: Whole Whole(lo=1, hi=64) (required, units characters)
 chemistry v1 held_by_others=False content=True old={0: 'refused'}
   chemistry.cutoff: Nested  (required)
   chemistry.cutoff.ambient_cap_c: Real Real(lo=-273.15, hi=3000.0, lo_open=True) (required, units C, provenance)

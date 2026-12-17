@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from types import MappingProxyType
 
+from simcore.core.imagination import BUDGET, Budget
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, Nested, Real, Schema, Whole
 
@@ -23,7 +24,14 @@ SECTIONS: Mapping[str, Schema] = MappingProxyType({
     )),
 })  # fmt: skip
 _FLAT = Schema(tuple(f for section in SECTIONS.values() for f in section.fields))
-ACTION_LIMITS = Format("action limits", 0, Schema(tuple(Field(n, Nested(s)) for n, s in SECTIONS.items())))
+_V0_REFUSED = "action limits v0 had no imagine: section; v1 holds the imagination budget (O178 Q5)"
+# v1 (O178 Q5): the imagination budget, one entry for every actor until a host passes an actor's (boundaries §12 item 4)
+ACTION_LIMITS = Format(
+    "action limits",
+    1,
+    Schema((*(Field(n, Nested(s)) for n, s in SECTIONS.items()), Field("imagine", Nested(BUDGET)))),
+    refused={0: _V0_REFUSED},
+)
 
 
 @dataclass(frozen=True)
@@ -31,10 +39,11 @@ class ActionLimits:
     """How much one SEM action may ask of the world (``data/world/actions.yaml``).
 
     These are physics-safety ceilings, not what a body can do: an NPC's capability will come from its body and its
-    energy (Phase 4 and 5). They are world config, not server config, because the simulation enforces them and a
-    replay needs the same values, which makes them engine mechanism (boundaries §8.2). The minimum radius and width
-    are at least the coarsest verification grid's cell (0.2 m), so no action lands in a single cell at one spacing and
-    spreads at another. They don't make fires or near-threshold strikes agree across spacings: both diverge today
+    energy (Phase 4 and 5). They are world config, not server config, because the simulation enforces them and a replay
+    needs the same values, which makes them engine mechanism (boundaries §8.2). ``imagine`` is what one imagined object
+    may cost, the one budget every stage 2 in this world judges against (boundaries §12 item 4). The minimum radius and
+    width are at least the coarsest verification grid's cell (0.2 m), so no action lands in a single cell at one spacing
+    and spreads at another. They don't make fires or near-threshold strikes agree across spacings: both diverge today
     (docs/known_gaps.md, each held by a strict red gate).
     """
 
@@ -46,10 +55,14 @@ class ActionLimits:
     min_sigma_m: float
     max_sigma_m: float
     default_sigma_m: float
+    imagine: Budget
 
     def __post_init__(self) -> None:
-        for name, value in _FLAT.check(asdict(self), "action limit").items():
+        flat = {name: value for name, value in asdict(self).items() if name != "imagine"}  # a Budget checks itself
+        for name, value in _FLAT.check(flat, "action limit").items():
             object.__setattr__(self, name, value)
+        if type(self.imagine) is not Budget:  # a validated Budget, never a mapping a caller hoped would pass
+            raise TypeError(f"imagine must be a Budget, got {type(self.imagine).__name__}")
         if not self.min_radius_m <= self.default_radius_m <= self.max_radius_m:
             raise Refused(
                 "ignite's default_radius_m must lie between its minimum and maximum",
@@ -65,11 +78,11 @@ class ActionLimits:
 
     @classmethod
     def from_document(cls, doc: Mapping[str, object]) -> ActionLimits:
-        """The limits from a document ``ACTION_LIMITS`` has read, its sections flattened."""
+        """The limits from a document ``ACTION_LIMITS`` has read, its action sections flattened, its budget built."""
         flat: dict[str, float] = {}
         for section in SECTIONS:
             flat.update(doc[section])  # type: ignore[call-overload]  # each section is a Nested read
-        return cls(**flat)
+        return cls(**flat, imagine=Budget(**doc["imagine"]))  # type: ignore[arg-type]  # a Nested read of BUDGET
 
 
 # fire_solid §1.3's world limits, checked before allocation by scene build and imagine (6.0b). The bounds are validity
