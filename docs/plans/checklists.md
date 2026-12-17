@@ -434,8 +434,10 @@ fails.
 answered, replaced or carried by those documents (their §10 and §7 tables).
 
 **6.0a built (`phase1/fire-data`; fire_solid §5.1):** the four files at v0, their loaders, `FuelCatalogue` and its six
-refusals, the reserved fuel tables, units and provenance on `Field`. Open, before 6.1: chemistry v1 (transitions,
-RAMPs, thermal properties, the closure checks, retention caps, the check that a recipe's node count covers its thickest admitted part).
+refusals, the reserved fuel tables, units and provenance on `Field`. Chemistry v1 built (`phase1/chemistry-v1`,
+O179, O190): the chemistry at v1 (transitions, RAMPs, thermal properties, cited compositions, species' c), the
+closure checks with Kirchhoff, retention caps, the cutoff bounds and `node_count`; its review is
+`docs/design/reviews/chemistry_v1/`.
 From step 6c's review: `inputs.build` judges `FuelCatalogue` and then drops it; 6.1, the catalogue's first reader,
 takes it from `WorldInputs` rather than judging it again (Architecture A2's residual).
 

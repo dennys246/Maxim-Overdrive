@@ -28,6 +28,7 @@ _HOST = "tests/test_host.py"
 _REC = "tests/test_records.py"
 _IMG = "tests/test_imagination.py"
 _FUEL = "tests/test_fuel_catalogue.py"
+_CHEM = "tests/test_chemistry.py"
 _LOG = "tests/test_intent_log.py"
 _INPUTS = "tests/test_inputs.py"
 _REPLAY = "tests/test_replay.py"
@@ -43,6 +44,11 @@ GATE_MODULES = (
     "src/simcore/core/imagination.py",
     "src/simcore/core/intents.py",
     "src/simcore/core/chemistry.py",
+    "src/simcore/core/fuel_fields.py",
+    "src/simcore/core/fuel_closure.py",
+    "src/simcore/core/fuel_composition.py",
+    "src/simcore/core/fuel_thermal.py",
+    "src/simcore/core/fuel_feeds.py",
     "src/simcore/core/fuel_catalogue.py",
     "src/simcore/protocol/tiers.py",
     "src/simcore/core/converters.py",
@@ -226,7 +232,7 @@ GATES: dict[str, Gate] = {
     "src/simcore/core/limits.py::WorldLimits.from_document": Gate(_V, _FMT, "no input"),
     # fire's chemistry and recipes: converters, validating constructors and the catalogue over all the tables (6.0a)
     **{
-        f"src/simcore/core/chemistry.py::{n}": Gate(_V, _FUEL, "meets")
+        f"src/simcore/core/fuel_fields.py::{n}": Gate(_V, _FUEL, "meets")
         for n in (
             "Element",
             "Element.convert",
@@ -237,23 +243,47 @@ GATES: dict[str, Gate] = {
             "names_once",
             "sums_to_one",
             "checked",
-            "Component",
-            "Species",
-            "Reaction",
-            "Chemistry",
             "duplicate_ids",
         )
     },
     **{
+        f"src/simcore/core/fuel_fields.py::{n}": Gate(_V, _FUEL, "no input")
+        for n in ("Element.bad", "Amounts.bad", "Citation.bad", "dangling")
+    },
+    **{
+        f"src/simcore/core/chemistry.py::{n}": Gate(_V, _FUEL, "meets")
+        for n in ("Component", "Species", "Reaction", "Cutoff", "Chemistry")
+    },
+    # chemistry v1: RAMPs and transitions (fire_solid §4.1, fire_model §2.3)
+    **{
+        f"src/simcore/core/fuel_thermal.py::{n}": Gate(_V, _CHEM, "meets")
+        for n in ("RampPoints", "RampPoints.convert", "Ramp")
+    },
+    "src/simcore/core/chemistry.py::Transition": Gate(_V, _CHEM, "meets"),
+    **{
+        f"src/simcore/core/fuel_thermal.py::{n}": Gate(_V, _CHEM, "no input")
+        for n in ("RampPoints.bad", "Ramp.value", "Ramp.integral", "thermal_property")
+    },
+    **{
+        f"src/simcore/core/chemistry.py::{n}": Gate(_V, _CHEM, "no input")
+        for n in ("Component.properties", "Species.properties", "Chemistry.property_at", "Chemistry.sensible_j_kg")
+    },
+    **{
         f"src/simcore/core/chemistry.py::{n}": Gate(_V, _FUEL, "no input")
         for n in (
-            "Element.bad",
-            "Amounts.bad",
-            "Citation.bad",
-            "Component.has_composition",
+            "Reaction.rate_per_s",
+            "Cutoff.lowest_cut_k",
             "Chemistry.from_document",
-            "dangling",
         )
+    },
+    # chemistry v1: fire_model §9.1's closure over every move, and the compositions it reads
+    **{f"src/simcore/core/fuel_closure.py::{n}": Gate(_V, _CHEM, "meets") for n in ("atoms_close", "heats_close")},
+    "src/simcore/core/fuel_composition.py::fractions_sum": Gate(_V, _CHEM, "meets"),
+    **{f"src/simcore/core/fuel_closure.py::{n}": Gate(_V, _CHEM, "no input") for n in ("Move", "Move.coefficients")},
+    "src/simcore/core/fuel_composition.py::elemental": Gate(_V, _CHEM, "no input"),
+    **{
+        f"src/simcore/core/fuel_feeds.py::{n}": Gate(_V, _FUEL, "no input")
+        for n in ("Feeds", "Feeds.of", "Feeds.largest", "Feeds.liquids_reached")
     },
     **{
         f"src/simcore/core/fuel_catalogue.py::{n}": Gate(_V, _FUEL, "meets")
@@ -268,8 +298,13 @@ GATES: dict[str, Gate] = {
             "Recipe.variant_specs",
             "Recipe.strip_length_m",
             "Recipe.max_nodes_per_part",
+            "Recipe.stretch",
+            "Recipe.deepest_m",
             "FuelCatalogue.by_name",
+            "FuelCatalogue.feeds",
             "bulk_tolerance",
+            "first_node_m",
+            "node_reach_m",
         )
     },
     "src/simcore/core/world.py::HeatSource": Gate(_V, _ACT, "meets"),
