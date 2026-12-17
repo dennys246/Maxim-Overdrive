@@ -300,7 +300,7 @@ fails.
   world's `last_actor_id`, and the recorder refuses the tick); a join and a leave of one actor in one tick apply
   join, then leave (rank 0, then 1); a rejoin gets a new `actor_id`, and its first intent is no `duplicate_key`;
   join and leave lines stay out of `TickRule`'s intent-id set and are no `cause`, so a first join whose first intent
-  has `seq` 0 applies (delta1_determinism DD-S1); a refused join (no spawn, clearance, an invalid binding table) is
+  has `seq` 0 applies (delta1_determinism DD-S1); a refused join (no spawn, clearance; O184) is
   logged, consumes its id and creates no item; a restore seeds the host counter from `last_actor_id`; `leave` drops
   the held item at the body's feet.
 - The efference-copy fields (`tile_and_client.md` §3.1): bodies-part events and pilots rows carry `cause = (actor_id,
@@ -475,6 +475,10 @@ grids, and its refusal held by a cross-grid test.
 - The `bodies` message (`client_rendering.md` §4.1, `bodies.md` §7.1; O172 R4, O175 R2; fold3_status Wire S5, N2): the
   push loop sends one per `tick` delivery, right after it; one pending per session under a stall (latest wins); a
   `path_version` never ahead of its `path_mm` (plant: drop the send; the client test sees no table).
+  Each session's message is encoded for its own actor (`bodies.md` §7.2; 5b's encoder takes the viewing actor as a
+  required parameter): plant, the push loop encodes one view for every session, and a two-session test sees the
+  other actor's needs and `charge`. A session that connects after a join gets every appearance row (`bodies.md` §4;
+  plant: send only rows that changed since the last tick, and a late session's test sees no figure).
 - Wire units (`sim_core.md` §6, O176): the registry's columns and `client_objects.md`'s take units only from
   `fields.UNITS` (plant: a column with a unit outside it fails the registry test).
 
@@ -688,6 +692,10 @@ Each item is a test to write in the step named.
 
 ## The agent line's PR (after steps 5 and 7)
 
+- From 5b (O184): a `join` with an invalid binding table is refused as a logged `agent_failed(build)`, consuming its
+  `actor_id` (`sem_stimuli.md` §3.2), every rejection path tested; 5b's joins carry a null table. Per-actor imagination
+  budgets (O23, `boundaries.md` §12 item 4): each archetype's values as game data through the budget step's gate,
+  passed by this host; until then every actor is judged against the single entry.
 - Decide frame retention per agent before agents land: a frame pins a full grid (~100 MB at 5e6 cells); owner,
   2026-11-20.
 - Before an NPC imagines (content-identity review BF5): Maxim's session teardown tags causal links whose name contains

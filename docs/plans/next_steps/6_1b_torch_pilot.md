@@ -24,7 +24,7 @@ and the band-aids that held fires to measured powers are gone.
    `boundaries.md` §5; `content/items/torch.yaml` takes the version after 5b's sphere-era file, checked against the
    ceiling at load with a gate row; the heat-source tests in `tests/test_cross_tier.py`, `test_determinism.py`,
    `test_exposure.py` and `test_deposit.py` are deleted or rehomed on the pilot, each named in the commit. The header's
-   document digests move, so the replay golden (`tests/fixtures/replay/v0/`) is re-recorded on CI's Linux image (O152
+   document digests move, so the replay golden (`tests/fixtures/replay/`'s live golden: `v0/` until 5b moves the log, never an older one after) is re-recorded on CI's Linux image (O152
    (4), O153 (2)) and the break named, never on a Mac.
 4. **§9.4's controls,** each proved by deletion, and **the four `ignite` red gates** §9.4 names, closed by the
    deletion in item 3, never loosened: their subject is gone, so a gate deleted before item 3 lands is a gate closed
