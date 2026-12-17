@@ -8,8 +8,7 @@
   prompts drawn with ``default_rng(batch seed + k)``, from the dev pool less the panel's prompts.
 
 Both draw only from stage 1's four possible strata, as stage 1b's slices did (``prompts.slice_ids``): a prompt of the
-`impossible` stratum makes no object to label or to show. Brief §7 says batches come from "the 150-prompt dev pool"
-less the panel's, so this narrowing waits on the owner's ruling before any batch runs (round 1 AW-3, Exec SF6).
+`impossible` stratum makes no object to label or to show, and the final test holds none (O187, brief §7).
 Prompt ids are listed in the pool's file order.
 """
 

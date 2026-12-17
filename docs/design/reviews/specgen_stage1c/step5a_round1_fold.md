@@ -66,3 +66,14 @@ The delta found 2 SHOULD-FIX and 4 NIT, folded in the next commit (author's prop
 
 After this fold 31 mutants are red (the 28, N1, N3, N5; N2's went red once its test checked the message: without the
 branch the header is still refused untouched, only the reason was lost).
+
+## The owner's rulings (O187)
+
+The owner ruled both open items as recommended (O187, 2026-12-16). Statuses set by the author after the owner's
+ruling, marked as the author's:
+
+| Finding | Ruling | Status (author's, after O187) |
+|---|---|---|
+| AW-3, Exec SF6 | batches leave out `impossible`; brief §7 now says the dev pool's possible strata | fixed |
+| AW-5, Exec SF7 | step `panel` stands; brief §9's key reads "step, `final` or `panel`"; plan §3 (16)'s edit approved | fixed |
+| N4 | one panel file per pipeline is the intended outcome; a key held by two run files is refused by the 5b scorer | fixed (the cross-file refusal deferred to step 5b's scorer) |

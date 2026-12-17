@@ -165,7 +165,7 @@ folded as O165 rules and O165a records.
     cells on an axis is refused (no M1 pass is: 300 cm).
 15. **Rounds are numbered 1 to 3,** and a round call is attempt 0. History lines say only what happened, in
     `feedback.yaml`'s words, naming no metric (O165a).
-16. **The run record:** steps are `P`, `T1` to `T4`, `final` and `panel` (the panel's draw names the step it shows;
+16. **The run record:** steps are `P`, `T1` to `T4`, `final` and `panel` (O187; the panel's draw names the step it shows;
     the replay check has its own record);
     the prompt set and the pack are their file's SHA-256 in hex, as is each other text file a call is built from, under `texts` (delta N5), the engine configuration the `sha256/c14n-1:` digest of its fields but its note; calls run list, geometry, then
     rounds, attempts from 0 and rounds from 1 with none skipped or repeated, a round only after a geometry call;

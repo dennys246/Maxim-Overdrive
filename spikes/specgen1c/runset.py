@@ -59,7 +59,7 @@ class Draw:
 
 def draw(step: str | None, k: int | None, *, panel: bool) -> Draw:
     """Batch k of a step at the instrument's sample seed, or the panel at its seeds for the step whose arms it shows
-    (its samples' step is ``panel``; the draw records ``for_step``, the panel page's stage order, round 1 AW-5)."""
+    (its samples' step is ``panel``; the draw records ``for_step``, the panel page's stage order, O187)."""
     inst, pool = instrument.load_instrument(), prompts.tuning_pool()
     by_id = {p["id"]: p for p in pool}
     ids = draws.load_panel()
