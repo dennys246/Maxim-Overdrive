@@ -62,3 +62,16 @@ test. E-1 showed that test passed with the fill deleted, so the claim was false.
 | A-2 | the header says "the owner's prompts (its panel.owner)", no count | fixed |
 | A-3 | the seed's comment says the owner list was amended after the draw was read (O186) | fixed |
 | W-1 | not changed: no stage 1c run file exists on the mini or this machine (searched both for `P-k*`, `T*-k*` and `panel-*` run files, 2026-12-16), so no run predates O186; the guard belongs to the scorer, whose duty `instrument.yaml`'s header already states ("a step's runs are scored on one instrument"); one instrument fixes one panel, since `read_panel` redraws it from the instrument | deferred to step 5b's scorer |
+
+## Delta 1 (the reader's statuses, on e91d198)
+
+The delta reader set every row from its own export: E-1 **fixed** (with the fill loop deleted, the test alone is red:
+`['f30', 'b39', 'm23', 'm32']` against `['f30', 'b39', 'g13', 'm23']`); E-2 **fixed** (2,495 words); A-1, A-2 and A-3
+**fixed**; W-1 **deferred** to step 5b's scorer and panel page (one instrument hash fixes one panel through
+`read_panel`; trigger: building the scorer). The reader did not recheck the run-file search, which lies outside its
+export. Two new NITs, folded in the next commit (author's proposed statuses), and no further round needed:
+
+| Finding | What was wrong | Fold | Proposed status |
+|---|---|---|---|
+| N-1 | the plan's "the owner's four, O186," reads O186 as a list item | "the owner's four (O186)", 2,495 words; O186 amends O185, so the trail holds | fixed |
+| N-2 | `draws.py::panel_record` said the panel "is fixed for all of stage 1c", which O186 just changed | "fixed for all of stage 1c's runs" | fixed |

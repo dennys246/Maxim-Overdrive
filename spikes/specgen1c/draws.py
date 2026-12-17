@@ -71,7 +71,7 @@ def batch_ids(k: int, inst: Instrument, pool: Pool, panel: Sequence[str]) -> lis
 
 def panel_record(inst: Instrument, pool: Pool) -> dict[str, Any]:
     """What ``panel.yaml`` holds: the draw and the seeds each prompt runs at. Not the instrument's hash: the panel
-    is fixed for all of stage 1c, while a step may freeze another instrument whose panel rules are the same."""
+    is fixed for all of stage 1c's runs, while a step may freeze another instrument whose panel rules are the same."""
     return {
         "format": PANEL_FORMAT,
         "version": PANEL_VERSION,
