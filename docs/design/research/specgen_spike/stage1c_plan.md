@@ -87,9 +87,9 @@ folded as O165 rules and O165a records.
 
 ### Step 5: the R&D runner, scorer and label page
 
-- **Files (5a, built):** `runset.py` (one `pipelines.yaml` entry on batch k or the panel; step P first: B3 on pack 5
+- **Files (5a, built):** `runset.py` (one `pipelines.yaml` entry on a step's batch b or the panel; step P first: B3 on pack 5
   against B3 on pack 4 through `alone.py`, stage 1b's loop fed `sentences_1b.yaml`, O165), `draws.py` (batches:
-  about 20 dev prompts each, `1000 + k` from k = 5, the panel's prompts left out; `panel.yaml`, `specgen1c-panel` v1:
+  about 20 dev prompts each, disjoint within a pass (O187), the panel's prompts left out; `panel.yaml`, `specgen1c-panel` v1:
   10 prompts, seeds 0 to 2, the owner's four (O186) and the seeded rest), `instrument.yaml`. **(5b):** `scorer.py`
   (re-derives every outcome from raw replies, as stage 1b's does, and prints one digest under two
   `PYTHONHASHSEED`s), `labels.py` (`specgen1c-labels` v1), and the label page, blind to arm, reusing stage 1b's
@@ -100,7 +100,7 @@ folded as O165 rules and O165a records.
 - **Deferred here:** the pipeline digest covers the view's legend and headings (S-3 N4); T3's calls per C1 candidate
   reported apart from T2's (N-5); the scorer refuses a round whose messages, rebuilt from its prompt's row and the
   header's view, differ (S-1), and a T3 sample whose scored attempt passed M1 with no round; T3 without T2's caller,
-  built only if T2 is dropped (O182); a step's batches at most 10, no k in two steps (TD-4); O164's per-step count.
+  built only if T2 is dropped (O182); the scorer refuses a key two run files hold (O187, N4); O164's per-step count.
   5a closed W-4 (the reader refuses a decoding without `thinking`), F1 (each parsed file hashed by path), O164 per
   run, and O181's derivation (`pipelines.mechanisms`).
   Step P notes pack 5's weight remedy favours thin sheets, which
@@ -165,7 +165,7 @@ folded as O165 rules and O165a records.
     cells on an axis is refused (no M1 pass is: 300 cm).
 15. **Rounds are numbered 1 to 3,** and a round call is attempt 0. History lines say only what happened, in
     `feedback.yaml`'s words, naming no metric (O165a).
-16. **The run record:** steps are `P`, `T1` to `T4`, `final` and `panel` (the panel's draw names the step it shows;
+16. **The run record:** steps are `P`, `T1` to `T4`, `final` and `panel` (O187; the panel's draw names the step it shows;
     the replay check has its own record);
     the prompt set and the pack are their file's SHA-256 in hex, as is each other text file a call is built from, under `texts` (delta N5), the engine configuration the `sha256/c14n-1:` digest of its fields but its note; calls run list, geometry, then
     rounds, attempts from 0 and rounds from 1 with none skipped or repeated, a round only after a geometry call;

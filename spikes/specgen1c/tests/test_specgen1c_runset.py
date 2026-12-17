@@ -65,22 +65,23 @@ def _read(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     return records.read_run(path)
 
 
-def test_a_batch_run_samples_its_draw_at_the_sample_seed_under_the_pipelines_digest(
+def test_a_batch_run_samples_its_draw_at_its_passs_seed_under_the_pipelines_digest(
     tmp_path: Path, server: Server
 ) -> None:
-    code, said = _main(tmp_path, "--step", "P", "--batch", "5")
+    """Batch 6 is the second pass's first (O187): its samples run at the sample seed plus one, so its keys are new."""
+    code, said = _main(tmp_path, "--step", "P", "--batch", "6")
     assert code == 0
-    head, samples = _read(tmp_path / "P-k05-p5-b3.jsonl")
+    head, samples = _read(tmp_path / "P-b06-p5-b3.jsonl")
     inst = instrument.load_instrument()
-    batch = draws.batch_ids(5, inst, prompts.tuning_pool(), draws.load_panel())
+    batch = draws.batch("P", 6, inst, prompts.tuning_pool(), draws.load_panel()).ids
     assert [s["key"]["prompt_id"] for s in samples] == batch
-    assert {s["key"]["seed"] for s in samples} == {inst.sample_seed}
+    assert {s["key"]["seed"] for s in samples} == {inst.sample_seed + 1}
     e = pipelines.pipeline("p5-b3")
     assert head["pipeline"] == pipelines.block(e, pipelines.setting(e, post=server.post, clock=lambda: 0.0))
     assert head["step"] == "P"
     assert server.posts == len(batch)
     prov = head["provenance"]
-    assert prov["draw"] == {"batch": 5, "prompts": batch}
+    assert prov["draw"] == {"batch": 6, "pass": 1, "prompts": batch}
     assert prov["model"] == {"id": "R", "file": "Qwen3.5-27B-Q8_0.gguf", "weights_sha256": WEIGHTS}
     assert prov["server"] == "b10621-c1d0e7a00"
     assert prov["instrument_sha256"] == inst.sha256
@@ -93,7 +94,7 @@ def test_a_batch_run_samples_its_draw_at_the_sample_seed_under_the_pipelines_dig
     assert theirs != ours
     assert prov["spike_tree"]["stage1c"]
     assert prov["frozen"] == STAGE1B_PROVENANCE["frozen"]
-    assert said == [f"runset: P-k05-p5-b3.jsonl: {json.dumps(runset.summary(samples))}"]
+    assert said == [f"runset: P-b06-p5-b3.jsonl: {json.dumps(runset.summary(samples))}"]
 
 
 def test_a_panel_run_samples_each_panel_prompt_at_each_panel_seed_as_step_panel(tmp_path: Path, server: Server) -> None:
@@ -107,11 +108,26 @@ def test_a_panel_run_samples_each_panel_prompt_at_each_panel_seed_as_step_panel(
     assert {s["key"]["step"] for s in samples} == {"panel"}
 
 
+def test_a_pipelines_panel_set_is_made_once_and_a_later_step_cannot_remake_or_extend_it(
+    tmp_path: Path, server: Server
+) -> None:
+    """O187, N4: a pipeline's panel samples are one set, its ``for_step`` the first step that showed it. A panel run
+    of the same pipeline for another step is refused, with or without ``--resume``, and the file is left as it was."""
+    assert _main(tmp_path, "--panel", "--step", "P")[0] == 0
+    path = tmp_path / "panel-p5-b3.jsonl"
+    before = path.read_bytes()
+    assert _main(tmp_path, "--panel", "--step", "T1")[0] == 2
+    assert _main(tmp_path, "--panel", "--step", "T1", "--resume")[0] == 2
+    assert path.read_bytes() == before
+    assert _main(tmp_path, "--panel", "--step", "P", "--resume")[0] == 0  # its own step resumes: nothing left to make
+    assert path.read_bytes() == before
+
+
 def test_a_run_that_stops_keeps_its_samples_and_resume_makes_only_the_rest(tmp_path: Path, server: Server) -> None:
     server.fail_after = 7
     code, _ = _main(tmp_path, "--step", "P", "--batch", "5")
     assert code == 3
-    path = tmp_path / "P-k05-p5-b3.jsonl"
+    path = tmp_path / "P-b05-p5-b3.jsonl"
     assert len(_read(path)[1]) == 7
     server.fail_after = None
     assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 2  # never overwritten without --resume
@@ -125,7 +141,7 @@ def test_a_run_that_stops_keeps_its_samples_and_resume_makes_only_the_rest(tmp_p
 
 def test_resume_refuses_another_runs_file(tmp_path: Path, server: Server) -> None:
     assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 0
-    path = tmp_path / "P-k05-p5-b3.jsonl"
+    path = tmp_path / "P-b05-p5-b3.jsonl"
     head, samples = _read(path)
     head["provenance"]["model"]["weights_sha256"] = "cd" * 32
     path.write_text("".join(json.dumps(r) + "\n" for r in [head, *samples]), encoding="utf-8")
@@ -141,7 +157,7 @@ def test_resume_refuses_another_runs_file(tmp_path: Path, server: Server) -> Non
         ["--step", "P"],
         ["--batch", "5"],
         ["--step", "final", "--batch", "5"],
-        ["--step", "P", "--batch", "4"],
+        ["--step", "P", "--batch", "11"],
         ["--step", "P", "--batch", "5", "--timeout-s", "nan"],
         ["--step", "P", "--batch", "5", "--timeout-s", "0"],
         ["--step", "P", "--batch", "5", "--weights-sha256", "oops"],
@@ -228,7 +244,7 @@ def test_resume_refuses_a_file_holding_a_sample_outside_its_draw(tmp_path: Path,
     server.fail_after = 3
     assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 3
     server.fail_after = None
-    path = tmp_path / "P-k05-p5-b3.jsonl"
+    path = tmp_path / "P-b05-p5-b3.jsonl"
     head, samples = _read(path)
     stray = json.loads(json.dumps(samples[0]))
     if edit == "another_prompt":
@@ -246,7 +262,7 @@ def test_resume_drops_a_last_line_cut_off_mid_write_and_finishes_the_run(
     """Round 1 TD-7, Exec SF1: a line cut off by a kill was never a sample; every complete line stays."""
     server.fail_after = 5
     assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 3
-    path = tmp_path / "P-k05-p5-b3.jsonl"
+    path = tmp_path / "P-b05-p5-b3.jsonl"
     whole = path.read_bytes()
     path.write_bytes(whole + whole.splitlines(keepends=True)[-1][:40])  # half of a sixth line
     server.fail_after = None
@@ -265,7 +281,7 @@ def test_a_header_cut_off_mid_write_leaves_nothing_to_resume_and_the_file_untouc
     tmp_path: Path, server: Server, cut: bytes, says: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Delta 1 N2: refused, never emptied, and the operator told why; the file is theirs to remove."""
-    path = tmp_path / "P-k05-p5-b3.jsonl"
+    path = tmp_path / "P-b05-p5-b3.jsonl"
     path.write_bytes(cut)
     assert _main(tmp_path, "--step", "P", "--batch", "5", "--resume")[0] == 2
     assert says in capsys.readouterr().err
@@ -276,7 +292,7 @@ def test_a_torn_tail_on_another_runs_file_is_refused_before_anything_is_cut(tmp_
     """Delta 1 N1: the header is checked before the tail is touched, so another run's file stays byte for byte."""
     server.fail_after = 3
     assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 3
-    path = tmp_path / "P-k05-p5-b3.jsonl"
+    path = tmp_path / "P-b05-p5-b3.jsonl"
     head, samples = _read(path)
     head["provenance"]["model"]["weights_sha256"] = "cd" * 32
     torn = "".join(json.dumps(r) + "\n" for r in [head, *samples]).encode() + b'{"kind": "sam'
@@ -293,7 +309,7 @@ def test_a_sample_the_reader_would_refuse_is_never_written(
     list_call = {"role": "list", "round": None, "attempt": 0, "seed": 10000, "messages_digest": "x"}
     monkeypatch.setattr(pipelines, "run_sample", lambda s, row, seed: ((list_call,), None))  # refused by check_sample
     assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 2
-    assert _read(tmp_path / "P-k05-p5-b3.jsonl")[1] == []
+    assert _read(tmp_path / "P-b05-p5-b3.jsonl")[1] == []
 
 
 def test_a_sample_whose_calls_arent_its_pipelines_mechanisms_is_never_written(
@@ -308,4 +324,4 @@ def test_a_sample_whose_calls_arent_its_pipelines_mechanisms_is_never_written(
     }  # fmt: skip
     monkeypatch.setattr(pipelines, "run_sample", lambda s, row, seed: ((list_call,), None))
     assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 2
-    assert _read(tmp_path / "P-k05-p5-b3.jsonl")[1] == []
+    assert _read(tmp_path / "P-b05-p5-b3.jsonl")[1] == []

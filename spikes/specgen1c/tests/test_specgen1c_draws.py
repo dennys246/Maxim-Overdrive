@@ -39,9 +39,7 @@ def _raw(path: Path) -> dict[str, Any]:
 
 
 def test_the_shipped_instrument_is_the_briefs_and_names_the_owners_four() -> None:
-    assert (INST.sample_seed, INST.batch_seed, INST.batch_prompts, INST.first_batch, INST.max_batches) == (
-        0, 1000, 20, 5, 10,
-    )  # fmt: skip
+    assert (INST.sample_seed, INST.batch_seed, INST.batch_prompts, INST.max_batches) == (0, 1000, 20, 10)
     assert (INST.panel_prompts, INST.panel_owner, INST.panel_seeds) == (10, ("m23", "f30", "b39", "g07"), (0, 1, 2))
 
 
@@ -56,13 +54,15 @@ def _edited(path: list[str], value: Any) -> dict[str, Any]:
 
 INSTRUMENT_REFUSALS = {
     "format": (_edited(["format"], "specgen1b-instrument"), "isn't 'specgen1c-instrument'"),
-    "version": (_edited(["version"], 2), "version"),
+    "version": (_edited(["version"], 1), "version"),  # v1 numbered batches across steps (O187)
     "extra_key": ({**_raw(instrument.INSTRUMENT), "extra": 1}, "extra"),
     "seeds_not_a_mapping": (_edited(["seeds"], [0]), "seeds is a mapping"),
     "seed_not_whole": (_edited(["seeds", "batch"], 1.5), "whole numbers"),
     "seed_a_flag": (_edited(["seeds", "panel"], True), "whole numbers"),
     "sample_seed_too_big": (_edited(["seeds", "sample"], 100), "below 100"),
     "size_zero": (_edited(["sizes", "batch_prompts"], 0), "above 0"),
+    "batches_over_passes": (_edited(["sizes", "max_batches"], 11), "at most 10"),
+    "sample_seed_plus_passes": (_edited(["seeds", "sample"], 91), "the last pass's seed"),
     "owner_not_a_list": (_edited(["panel", "owner"], "m23"), "distinct prompt ids"),
     "owner_repeats": (_edited(["panel", "owner"], ["m23", "m23"]), "distinct prompt ids"),
     "owner_empty_id": (_edited(["panel", "owner"], [""]), "distinct prompt ids"),
@@ -78,6 +78,11 @@ def test_the_instrument_reader_refuses_what_isnt_its_format(tmp_path: Path, case
     raw, match = INSTRUMENT_REFUSALS[case]
     with pytest.raises(FileRefused, match=match):
         read_instrument(_yaml(tmp_path, "instrument.yaml", raw))
+
+
+def test_the_instrument_accepts_a_sample_seed_whose_last_pass_seed_is_99(tmp_path: Path) -> None:
+    """The boundary of the check above (O187 delta): sample 90 with ten batches puts the last pass at seed 99."""
+    assert read_instrument(_yaml(tmp_path, "instrument.yaml", _edited(["seeds", "sample"], 90))).sample_seed == 90
 
 
 def test_the_instruments_hash_is_its_files_bytes(tmp_path: Path) -> None:
@@ -175,31 +180,58 @@ def test_the_panel_reader_refuses_an_edited_or_foreign_file(tmp_path: Path, case
 # --- batches ---------------------------------------------------------------------------------------------------------
 
 
-def test_a_batch_is_its_seeds_draw_of_possible_prompts_less_the_panels() -> None:
+P1 = ["f11", "f14", "b16", "b17", "b24", "b29", "b34", "b36", "b38", "g09", "g14", "g21", "g23", "m21", "m25", "m28"]
+P1 += ["m31", "m43", "m47", "m50"]
+
+
+def _batches(step: str) -> list[draws.Batch]:
     panel = draws.load_panel()
-    b5 = draws.batch_ids(5, INST, POOL, panel)
-    assert len(b5) == INST.batch_prompts
-    assert not set(b5) & set(panel)
-    assert all(BY_ID[p]["stratum"] in prompts.POSSIBLE for p in b5)
-    assert b5 == draws.batch_ids(5, INST, POOL, panel) != draws.batch_ids(6, INST, POOL, panel)
-    assert b5 == [p["id"] for p in POOL if p["id"] in set(b5)]
+    return [draws.batch(step, b, INST, POOL, panel) for b in range(1, INST.max_batches + 1)]
 
 
-B5 = ["f15", "f17", "f39", "f40", "b05", "b18", "g05", "g06", "g12", "g13", "g17", "m15", "m17", "m19", "m21", "m24"]
-B5 += ["m27", "m36", "m38", "m50"]
+def test_step_ps_first_batch_is_pinned_and_holds_possible_prompts_less_the_panels() -> None:
+    """Pinned so a change to the draw is loud (O187: step P is step 1, so its first pass shuffles at seed 1010)."""
+    first = draws.batch("P", 1, INST, POOL, draws.load_panel())
+    assert (first.ids, first.pass_, first.seed) == (P1, 0, 0)
+    assert all(BY_ID[p]["stratum"] in prompts.POSSIBLE for p in first.ids)
+    assert first.ids == [p["id"] for p in POOL if p["id"] in set(first.ids)]  # in the pool's order
 
 
-def test_batch_5_is_pinned_and_no_batch_ever_holds_a_panel_prompt() -> None:
-    """Batch 5, step P's first, pinned so a change to the draw is loud; and fifty batches, which a draw that forgot
-    the panel would overlap, hold none of its prompts (brief §7: the panel is never in an R&D batch)."""
+@pytest.mark.parametrize("step", draws.R_AND_D)
+def test_a_steps_batches_never_repeat_a_prompt_within_a_pass_or_a_sample_at_all(step: str) -> None:
+    """O187: a pass is disjoint slices of one shuffle (117 prompts: five batches of 20), the next pass samples at the
+    next seed, and so no two of a step's ten batches hold the same (prompt, seed): every key is new."""
+    batches = _batches(step)
+    assert [b.pass_ for b in batches] == [0] * 5 + [1] * 5
+    assert [b.seed for b in batches] == [INST.sample_seed + b.pass_ for b in batches]
+    for p in (0, 1):
+        ids = [pid for b in batches if b.pass_ == p for pid in b.ids]
+        assert len(ids) == len(set(ids)) == 5 * INST.batch_prompts
+    pairs = [(pid, b.seed) for b in batches for pid in b.ids]
+    assert len(pairs) == len(set(pairs)) == INST.max_batches * INST.batch_prompts
+
+
+def test_each_step_and_pass_shuffles_on_its_own_seed_and_no_batch_holds_a_panel_prompt() -> None:
     panel = set(draws.load_panel())
-    assert draws.batch_ids(5, INST, POOL, sorted(panel)) == B5
-    assert not any(panel & set(draws.batch_ids(k, INST, POOL, sorted(panel))) for k in range(5, 55))
+    every = {step: _batches(step) for step in draws.R_AND_D}
+    firsts = {tuple(every[step][0].ids) for step in draws.R_AND_D}
+    assert len(firsts) == len(draws.R_AND_D)  # a step's seed is its own
+    assert set(every["P"][5].ids) != set(every["P"][0].ids)  # the second pass reshuffles
+    assert not any(panel & set(b.ids) for batches in every.values() for b in batches)
 
 
-def test_a_batch_before_the_first_is_refused() -> None:
-    with pytest.raises(ValueError, match="count from k = 5"):
-        draws.batch_ids(4, INST, POOL, draws.load_panel())
+@pytest.mark.parametrize(
+    ("step", "b", "match"),
+    [("final", 1, "R&D step"), ("panel", 1, "R&D step"), ("P", 0, "1 to 10"), ("P", 11, "1 to 10")],
+)
+def test_a_batch_outside_an_r_and_d_step_or_its_ten_is_refused(step: str, b: int, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        draws.batch(step, b, INST, POOL, draws.load_panel())
+
+
+def test_a_pool_too_small_for_one_batch_is_refused() -> None:
+    with pytest.raises(ValueError, match="fewer than one batch"):
+        draws.batch("P", 1, dataclasses.replace(INST, batch_prompts=200), POOL, draws.load_panel())
 
 
 # --- the pipelines ---------------------------------------------------------------------------------------------------

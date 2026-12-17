@@ -1,4 +1,4 @@
-"""Stage 1c's R&D instrument (``instrument.yaml``, ``specgen1c-instrument`` v1; brief §7, §9; plan step 5): the seeds,
+"""Stage 1c's R&D instrument (``instrument.yaml``, ``specgen1c-instrument`` v2; brief §7, §9; plan step 5): the seeds,
 sizes and panel rules, read strictly. A run's header holds the file's SHA-256 (``runset``), so an edit is another
 instrument, never a silent change to a step's draws."""
 
@@ -16,7 +16,8 @@ from specgen1c.seeds import BASE_SEEDS
 
 HERE = Path(__file__).resolve().parent
 INSTRUMENT = HERE / "instrument.yaml"
-FORMAT, VERSION = "specgen1c-instrument", 1
+MAX_PASSES = 10  # a step's shuffle seeds are batch + 10 i + p, so p stays below 10 (O187)
+FORMAT, VERSION = "specgen1c-instrument", 2  # v2: batches by step and pass (O187)
 
 
 @dataclass(frozen=True)
@@ -25,7 +26,6 @@ class Instrument:
     batch_seed: int
     panel_seed: int
     batch_prompts: int
-    first_batch: int
     max_batches: int
     panel_prompts: int
     panel_owner: tuple[str, ...]
@@ -66,13 +66,15 @@ def read_instrument(path: Path) -> Instrument:
         raise FileRefused(f"{what}: format {raw['format']!r} isn't {FORMAT!r}")
     version(raw, VERSION, what)
     seeds = _mapping(raw, "seeds", {"sample", "batch", "panel"}, what)
-    sizes = _mapping(raw, "sizes", {"batch_prompts", "first_batch", "max_batches"}, what)
-    if seeds["sample"] >= BASE_SEEDS or not all(sizes[k] > 0 for k in sizes):
-        raise FileRefused(f"{what}: the sample seed is below {BASE_SEEDS}, and every size above 0")
+    sizes = _mapping(raw, "sizes", {"batch_prompts", "max_batches"}, what)
+    if not all(sizes[k] > 0 for k in sizes) or sizes["max_batches"] > MAX_PASSES:
+        raise FileRefused(f"{what}: every size is above 0, and max_batches at most {MAX_PASSES} (a step's passes)")
+    if seeds["sample"] + sizes["max_batches"] > BASE_SEEDS:
+        raise FileRefused(f"{what}: the last pass's seed, sample + max_batches - 1, is below {BASE_SEEDS}")
     prompts, owner, panel_seeds = _panel(raw, what)
     return Instrument(
-        seeds["sample"], seeds["batch"], seeds["panel"], sizes["batch_prompts"], sizes["first_batch"],
-        sizes["max_batches"], prompts, owner, panel_seeds, hashlib.sha256(path.read_bytes()).hexdigest(),
+        seeds["sample"], seeds["batch"], seeds["panel"], sizes["batch_prompts"], sizes["max_batches"], prompts,
+        owner, panel_seeds, hashlib.sha256(path.read_bytes()).hexdigest(),
     )  # fmt: skip
 
 
