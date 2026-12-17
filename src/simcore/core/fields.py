@@ -89,6 +89,28 @@ FIELDS = (
             ("fuel_pending", "object_id u32", True),
         )
     ),
+    # sem_stimuli.md §7.1's seams, reserved by the SEM 5a half (O177): rebuilt each tick from carried state, so
+    # neither saved nor digested. The exchange is contact's two-rate flux, booked antisymmetrically (world_model §4).
+    FieldSpec(
+        "contact_exchange",
+        "table keyed by (contact component, object_id)",
+        "J",
+        "exchange",
+        False,
+        False,
+        (),
+        reserved=True,
+    ),
+    FieldSpec(
+        "radiant_emitters",
+        "table keyed by (writer law, object_id, primitive id)",
+        "W",
+        "emitter table",
+        False,
+        False,
+        (),
+        reserved=True,
+    ),
 )
 
 

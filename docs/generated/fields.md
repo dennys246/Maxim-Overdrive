@@ -16,6 +16,8 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `fuel_nodes` | table keyed by (object_id, seg, part, node) | - | fuel table | yes | yes | - | reserved |
 | `fuel_contact` | table keyed by (cell, object_id, seg) | - | fuel table | no | no | - | reserved |
 | `fuel_pending` | table keyed by object_id u32 | - | fuel table | yes | yes | - | reserved |
+| `contact_exchange` | table keyed by (contact component, object_id) | J | exchange | no | no | - | reserved |
+| `radiant_emitters` | table keyed by (writer law, object_id, primitive id) | W | emitter table | no | no | - | reserved |
 
 | Input | appended by | resolved by |
 |---|---|---|

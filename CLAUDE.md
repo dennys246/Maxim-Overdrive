@@ -84,7 +84,8 @@ the measured checks, advisory.
   `checkpoint.py` (a loaded state, which `Simulation.restore` adopts at its own tick), `inputs.py` (a world's
   documents read by their formats, and their `Identity`; not `fields.INPUTS`), `applier.py` (stage 2: the
   only code that applies an action, inside the step's window), `imagination.py` (imagined objects as validated specs
-  that become cells)
+  that become cells), `stimuli/` (the SEM stimulus contract's core half: `lanes.py`, row lanes' keys and per-tick
+  digests, `sem_stimuli.md` §5)
 - `src/simcore/adapters/`: `loaders.py` (the file gates: material table, action limits, strict YAML, and `DataPath`,
   the only kind of path the game's data locator hands out) and
   `sem/bridge.py` (the membrane's gate half: environment regions as Maxim SEM Entities, reading frames and writing
@@ -97,7 +98,8 @@ the measured checks, advisory.
   the Godot decoders read too, are `client/tests/fixtures/wire/`, made by `scripts/wire_fixtures.py`
 - `src/simcore/host/`: the process that owns the world and talks to clients: `tokens.py` (per-launch tokens),
   `sessions.py` (sessions, `TimeAuthority`, `HostOnly`), `server.py` (the WebSocket handshake, boundaries §5.3),
-  `intent_log.py` (the intent log's format and its reader; sim_core §14), `recorder.py` (`Recorder`, its writer),
+  `intent_log.py` (the intent log's format and its reader; sim_core §14), `intent_log_v0.py` (v0's frozen forms and
+  its migration), `lane_chains.py` (the log's lane chains), `recorder.py` (`Recorder`, its writer),
   `replay.py` (tier-1 replay: a log against the world its documents build) and `environment.py` (the recording
   environment a header reports)
 - `src/simcore/verify/`: the verification harness (`docs/design/verify_harness.md`): convergence studies, agreement

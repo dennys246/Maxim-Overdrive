@@ -80,8 +80,8 @@ def _recipe_sample() -> dict[str, Any]:
 
 
 def _log_header_sample() -> dict[str, Any]:
-    """The golden header with its reserved SEM slots filled, so the walk reaches their typed fields (null in v0)."""
-    doc: dict[str, Any] = json.loads((FORMATS / "v0" / "intent_log_header.json").read_text())
+    """The golden header with every SEM slot filled, so the walk reaches their typed fields (null but lanes in v1)."""
+    doc: dict[str, Any] = json.loads((FORMATS / "v1" / "intent_log_header.json").read_text())
     digest = "sha256/c14n-1:" + "0" * 64
     constants: dict[str, object] = {
         "k_tolerance": 1.0,
@@ -91,7 +91,9 @@ def _log_header_sample() -> dict[str, Any]:
     }
     constants |= {"max_emitters": 1, "refresh_and_clustering": digest, "cutoff_floors": digest}
     versions = {"stimulus_schema_version": 0, "bound_frame_version": 0, "receipt_version": 0}
-    doc["sem"] = versions | dict.fromkeys(("vocabulary", "rows", "lanes", "id_maps"), digest) | {"constants": constants}
+    slots = dict.fromkeys(("binding_vocabulary", "rows", "id_maps"), digest)
+    lanes = [{"name": "probe", "derivation_version": 0, "producers": [{"law": "heat", "version": 1}]}]
+    doc["sem"] = versions | slots | {"lanes": lanes, "constants": constants}
     return doc
 
 
@@ -399,14 +401,14 @@ def test_a_migration_or_refusal_must_name_an_older_version(version):
         _held(refused={version: "gone"})
 
 
-def test_no_shipped_format_migrates_yet_and_only_the_intent_log_is_held_by_others():
-    """The intent log (6c) is the first format other people hold, at its first version, so nothing migrates yet;
-    saves (step 9) and bug reports come next. Each repo-only format refuses an old version instead (scene v0, rig
-    v0), with a test."""
+def test_only_the_intent_log_is_held_by_others_and_only_it_migrates():
+    """The intent log (6c) is the first format other people hold; v1 (the SEM 5a half, O191) migrates v0, the first
+    migration; saves (step 9) and bug reports come next. Each repo-only format refuses an old version instead (scene
+    v0, rig v0), with a test."""
     assert [f.name for f, _, _ in SAMPLES.values() if f.held_by_others] == ["intent log"]
-    assert INTENT_LOG.version == 0
+    assert (INTENT_LOG.version, set(INTENT_LOG.migrations)) == (1, {0})
     for fmt, _, _ in SAMPLES.values():
-        assert not fmt.migrations, fmt.name
+        assert fmt is INTENT_LOG or not fmt.migrations, fmt.name
     assert set(SCENE.refused) == {0}
     assert set(RIG_PROFILE.refused) == {0}
 

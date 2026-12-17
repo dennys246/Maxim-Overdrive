@@ -17,7 +17,7 @@ from simcore.core.intents import LogRecord, read_record, record_document
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation, TickReport
 from simcore.host.intent_log import (
-    EMPTY_SEM,
+    INTENT_LOG,
     MAX_LINE_BYTES,
     TICK_MAX,
     Ending,
@@ -25,29 +25,35 @@ from simcore.host.intent_log import (
     TickRaised,
     TickRule,
     encode_line,
+    sem_of,
     step_tick,
     tick_line,
     world_of,
 )
+from simcore.host.lane_chains import NO_LANES, Chains, LaneLine
 from simcore.protocol.strict_json import decode
 
 __all__ = ["Recorder", "header_of"]
 
-# The longest tick line: the largest tick, with a digest or with the longest class name a line holds.
-_TICK_LINE_BYTES = max(
-    len(encode_line(tick_line(TICK_MAX, "published", bytes(32))).encode()),
-    len(encode_line(tick_line(TICK_MAX, "rolled_back", None, "x" * 64)).encode()),
-)
+
+def tick_line_bytes(lanes: tuple[str, ...]) -> int:
+    """The longest tick line a log whose header lists ``lanes`` can write: the largest tick, with a digest and every
+    lane's chain, or with the longest class name a line holds (`sim_core.md` §14)."""
+    chains = LaneLine(bytes(32), tuple((name, bytes(32)) for name in lanes)) if lanes else NO_LANES
+    return max(
+        len(encode_line(tick_line(TICK_MAX, "published", bytes(32), lanes=chains)).encode()),
+        len(encode_line(tick_line(TICK_MAX, "rolled_back", None, "x" * 64)).encode()),
+    )
 
 
 def header_of(
     simulation: Simulation, *, root_id: str, segment: int, environment: Mapping[str, object]
 ) -> Header:  # fmt: skip
     """The header of a log of ``simulation`` from its next tick: its world part (`intent_log.world_of`), the SEM slots
-    (null in v0), the session and the environment, read back through ``INTENT_LOG``."""
+    (`intent_log.sem_of`), the session and the environment, read back through ``INTENT_LOG``."""
     session = {"root_id": root_id, "segment": segment, "first_tick": simulation.tick}
-    doc = {**world_of(simulation), "sem": dict(EMPTY_SEM), **session, "environment": dict(environment)}
-    return Header.read({**doc, "version": 0}, "a new log's header")
+    doc = {**world_of(simulation), "sem": sem_of(simulation), **session, "environment": dict(environment)}
+    return Header.read({**doc, "version": INTENT_LOG.version}, "a new log's header")
 
 
 def _line(record: LogRecord, where: str) -> str:
@@ -76,6 +82,7 @@ class Recorder:
     ) -> None:
         header = header_of(simulation, root_id=root_id, segment=segment, environment=environment)
         self._sim, self._sink, self._ticks, self._closed = simulation, sink, TickRule(header), False
+        self._chains, self._line_bytes = Chains(header.lanes), tick_line_bytes(header.lanes)
         first = encode_line(header.document())
         self._bytes = len(first.encode())
         sink(first)
@@ -93,7 +100,7 @@ class Recorder:
         where = [f"record {i}" for i in range(len(batch))]
         self._ticks.check(batch, where or ["the batch"])
         lines = [_line(r, w) for r, w in zip(batch, where, strict=True)]
-        size = sum(len(line.encode()) for line in lines) + _TICK_LINE_BYTES
+        size = sum(len(line.encode()) for line in lines) + self._line_bytes
         if self._bytes + size > MAX_LOG_BYTES:
             message = f"this tick could take the log past {MAX_LOG_BYTES} bytes: open the next segment"
             raise Refused(message, code=RefusalCode.OVER_BUDGET)
@@ -103,9 +110,9 @@ class Recorder:
         try:
             ending, report = step_tick(self._sim, batch)
         except TickRaised as raised:
-            self._end(batch, raised.ending)
+            self._end(batch, raised.ending, NO_LANES)
             raise raised.error from None
-        self._end(batch, ending)
+        self._end(batch, ending, self._chains.advance(report.tick, report.lanes))
         return report
 
     def _check_open(self) -> None:
@@ -115,9 +122,9 @@ class Recorder:
             self._closed = True
             raise RuntimeError(f"the simulation is at tick {self._sim.tick}, its log at {self._ticks.tick}")
 
-    def _end(self, batch: tuple[LogRecord, ...], ending: Ending) -> None:
-        tick = self._ticks.close(batch, ending.status, ending.digest, ending.raised)
-        self._write(encode_line(tick_line(tick, ending.status, ending.digest, ending.raised)))
+    def _end(self, batch: tuple[LogRecord, ...], ending: Ending, lanes: LaneLine) -> None:
+        tick = self._ticks.close(batch, ending, lanes)
+        self._write(encode_line(tick_line(tick, ending.status, ending.digest, ending.raised, lanes)))
         self._closed = ending.status == "rolled_back"
 
     def _write(self, line: str) -> None:

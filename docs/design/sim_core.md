@@ -299,9 +299,9 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
   commit, or `rolled_back` when the tick raised before it (the last line), naming the exception's class as a wire name.
   A lane's chain is SHA-256(last chain ‖ its `TickReport` digest), raw bytes, from 32 zero bytes per segment, advanced
   on published ticks only. A published line's `lanes` is SHA-256 over every chain in header order (by name), in hex;
-  `lane_chains` maps each name to its chain in hex on a segment's first published line and the first 100 or more ticks
-  after the last that did, naming exactly the header's lanes; both are null otherwise. A log may end mid-tick; replay
-  doesn't step that tail. Its reader refuses unknown versions and digest schemes. Record, header and key:
+  `lane_chains` lists each lane's `{name, chain}` in hex on a segment's first published line and the first 100 or more
+  ticks after the last that did, naming exactly the header's lanes; both are null otherwise. A log may end mid-tick;
+  replay doesn't step that tail. Its reader refuses unknown versions and digest schemes. Record, header and key:
   `boundaries.md` §6.2, §6.3.
 - **Versions:** a v0 log migrates to v1: each line's one form is checked at its own version, tick lines gain null lanes,
   `sem.vocabulary` becomes `binding_vocabulary`, and a non-null v0 SEM slot is refused (`bad_shape`). v2 (5b's `join`

@@ -33,6 +33,7 @@ from simcore.core.materials import MaterialTable
 from simcore.core.physics import DEFAULT_LAWS, Physics
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Scene
+from simcore.core.stimuli.lanes import LaneKey, Row, check_rows, lane_digest, lane_key
 from simcore.core.tick_digest import PER_TICK, SCHEME, Member, StateDigest
 from simcore.core.work import Work, WorkCounters
 from simcore.core.world import World
@@ -53,6 +54,7 @@ class TickReport:
     substeps: int
     work: WorkCounters
     digest: bytes
+    lanes: tuple[tuple[str, bytes], ...] = ()  # each row lane's digest by name, in name order (sem_stimuli.md §5)
 
 
 class Clock:
@@ -72,7 +74,9 @@ class Clock:
 class Simulation:
     """The world's one owner of time and of its write window. `step` runs exactly one tick (sim_core.md §4)."""
 
-    def __init__(self, world: World, *, config: SimConfig, laws: Sequence[Law] = DEFAULT_LAWS) -> None:
+    def __init__(
+        self, world: World, *, config: SimConfig, laws: Sequence[Law] = DEFAULT_LAWS, rows: Sequence[Row] = ()
+    ) -> None:
         """A simulation of the authored ``world`` at tick 0, published as frame 0, as `from_scene` builds it. A state
         from later in a run enters only through `restore`, at its own tick (sim_core.md §2), so cells that are not a new
         world's (`MaterialGrid.authored`) are refused here."""
@@ -80,11 +84,16 @@ class Simulation:
             raise ValueError("these cells are not a new world's: a state from later in a run enters through restore")
         exposure = SourceExposure(world.sources, tick=1)  # construction's sources stand from tick 1
         frame0 = Frame(CellFrame.of(world.grid, 0, tick=0, time_us=0))
-        self._adopt(world, config, laws, tick=1, exposure=exposure, first=frame0)
+        self._adopt(world, config, laws, rows, tick=1, exposure=exposure, first=frame0)
 
     @classmethod
     def restore(
-        cls, checkpoint: Checkpoint, *, laws: Sequence[Law] = DEFAULT_LAWS, documents: WorldDocuments | None = None
+        cls,
+        checkpoint: Checkpoint,
+        *,
+        laws: Sequence[Law] = DEFAULT_LAWS,
+        documents: WorldDocuments | None = None,
+        rows: Sequence[Row] = (),
     ) -> Simulation:
         """The simulation of ``checkpoint`` at its own tick (sim_core.md §2): its first frame is the frame the run last
         published, republished as it was, so an observer reads what it read in the live run; its next `step` runs the
@@ -102,6 +111,7 @@ class Simulation:
             checkpoint.world(),
             checkpoint.config,
             laws,
+            rows,
             tick=checkpoint.tick,
             exposure=checkpoint.exposure(),
             first=checkpoint.frame,
@@ -115,6 +125,7 @@ class Simulation:
         world: World,
         config: SimConfig,
         laws: Sequence[Law],
+        rows: Sequence[Row],
         *,
         tick: int,
         exposure: SourceExposure,
@@ -131,6 +142,8 @@ class Simulation:
         self._physics = physics = Physics(world.grid, laws)
         self._laws = tuple(laws)  # checked by Physics; the identity names them in order
         self._ticking = any(law.cadence is Cadence.PER_TICK for law in self._laws)  # every tick then opens a window
+        check_rows(rows)
+        self._rows = tuple(sorted(rows, key=lambda row: row.name))  # a lane's place is its name's (§5)
         self._named = named  # its inputs' identity, when built from its documents
         self._applier = Applier(world)
         self._clock = Clock(tick)
@@ -153,22 +166,29 @@ class Simulation:
         config: SimConfig,
         limits: ActionLimits,
         laws: Sequence[Law] = DEFAULT_LAWS,
+        rows: Sequence[Row] = (),
     ) -> Simulation:
         """The scene voxelized at ``dx_m``, published as frame 0. Tick 0 is construction: it runs no physics.
         ``laws`` is the law tuple (§5), the default in shipped play; the splitting bar runs it reversed (§11 bar 3).
         Every law's caches are built here, eagerly, at rest (§2)."""
-        return cls(World(scene.build(materials, dx_m=dx_m), limits=limits), config=config, laws=laws)
+        return cls(World(scene.build(materials, dx_m=dx_m), limits=limits), config=config, laws=laws, rows=rows)
 
     @classmethod
     def from_documents(
-        cls, documents: WorldDocuments, *, dx_m: float, config: SimConfig, laws: Sequence[Law] = DEFAULT_LAWS
+        cls,
+        documents: WorldDocuments,
+        *,
+        dx_m: float,
+        config: SimConfig,
+        laws: Sequence[Law] = DEFAULT_LAWS,
+        rows: Sequence[Row] = (),
     ) -> Simulation:
         """The world ``documents`` describe, each read and built by `inputs.build`, voxelized at ``dx_m`` as
         `from_scene` builds it, and carrying their identity: how a host, which never reaches the scene build
         (boundaries.md §2.2), makes a world an intent log can name."""
         inputs = build(documents)
         sim = cls.from_scene(
-            inputs.scene, inputs.materials, dx_m=dx_m, config=config, limits=inputs.limits, laws=laws
+            inputs.scene, inputs.materials, dx_m=dx_m, config=config, limits=inputs.limits, laws=laws, rows=rows
         )  # fmt: skip
         cls._name(sim, inputs.identity)  # the class naming its own new instance
         return sim
@@ -194,6 +214,11 @@ class Simulation:
             "registry": digest(registry),
             "budget": digest(asdict(DEFAULT_BUDGET)),
         }
+
+    @property
+    def lanes(self) -> tuple[LaneKey, ...]:
+        """Each row lane's key, in name order (``sem_stimuli.md`` §5): none in a world built with no rows."""
+        return tuple(lane_key(row, self._laws) for row in self._rows)
 
     @property
     def tick(self) -> int:
@@ -257,7 +282,7 @@ class Simulation:
         substeps = 0
         if runs:
             try:
-                outcomes, substeps = self._run(tick, batch, physics=physics, work=work)
+                outcomes, substeps, lanes = self._run(tick, batch, physics=physics, work=work)
             except BaseException:
                 # The window rolled back. A cell window's rollback is counted, so no field version it reached recurs; a
                 # tick of fires alone moved none. Either way the caches still hold what it built: bring them back to
@@ -271,7 +296,9 @@ class Simulation:
         digest = self._tick_digest(tick, outcomes, work)
         if runs:  # a quiet tick: no window, no frame (tile_and_client.md §4)
             self._publish(tick, work)
-        return TickReport(tick, outcomes, physics, substeps, work.reading(), digest)
+        else:
+            lanes = self._lane_digests()  # at rest: the state the last tick left
+        return TickReport(tick, outcomes, physics, substeps, work.reading(), digest, lanes)
 
     def _tick_digest(self, tick: int, outcomes: tuple[Outcome, ...], work: Work) -> bytes:
         """The digest of the state ``tick`` left (§9), rehashing only the members it moved, every byte counted."""
@@ -283,7 +310,7 @@ class Simulation:
 
     def _run(
         self, tick: int, batch: tuple[LogRecord, ...], *, physics: bool, work: Work
-    ) -> tuple[tuple[Outcome, ...], int]:
+    ) -> tuple[tuple[Outcome, ...], int, tuple[tuple[str, bytes], ...]]:
         """The tick's window: the apply phase, the tick's exposure, then the physics step on a physics tick. A strike
         or physics needs the cells; a tick of fires and douses alone holds the window without copying a cell."""
         exposure, substeps, copied = self._exposure.copy(), 0, self._world.grid.cells_copied
@@ -297,6 +324,7 @@ class Simulation:
             )  # each outcome carries its receipt's id, its record's (actor_id, seq) (boundaries.md §6.1)
             exposure.end_tick(tick, sources)
             self._physics.run_tick(self._config.tick_seconds)  # §4.1's step 3: after the records, before physics
+            lanes = self._lane_digests()  # §4.1's step 4: what the tick's stimuli read, before physics
             if physics:
                 substeps = self._physics.run(
                     self._config.physics_seconds, refine=self._config.substep_refine, exposure=exposure.step(tick)
@@ -304,7 +332,15 @@ class Simulation:
             self._physics.warm(exposure.values())  # the caches follow the state the tick ends in (§7)
         self._exposure = exposure  # only once the window committed
         work.cells_copied += self._world.grid.cells_copied - copied  # open, views, revocations and commit
-        return outcomes, substeps
+        return outcomes, substeps, lanes
+
+    def _lane_digests(self) -> tuple[tuple[str, bytes], ...]:
+        """Each row lane's digest of the state now, in name order, each row reading only what it declares."""
+        grid, found = self._world.grid, []
+        for row in self._rows:
+            with grid.reading(reads=row.reads):
+                found.append((row.name, lane_digest(row, row.values(grid))))
+        return tuple(found)
 
     def _publish(self, tick: int, work: Work) -> None:
         sequence = self._feed.latest.sequence + 1

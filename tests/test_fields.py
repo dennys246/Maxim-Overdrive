@@ -60,11 +60,22 @@ def test_an_unknown_field_has_no_writers():
 def test_the_fuel_tables_are_reserved_owned_here_and_read_by_nothing_yet():
     # fire_solid §1.1 (6.0a): named and typed before FuelStore exists. No reader allocates, publishes or digests a
     # reserved table, because every reader takes cell_fields(); its writers arrive with 6.0b.
-    reserved = [spec for spec in fields.FIELDS if spec.reserved]
+    reserved = [spec for spec in fields.FIELDS if spec.reserved and spec.container == "fuel table"]
     assert [s.name for s in reserved] == ["fuel_objects", "fuel_segments", "fuel_nodes", "fuel_contact", "fuel_pending"]
-    assert all(s.writers == () and s.container == "fuel table" for s in reserved)
+    assert all(s.writers == () for s in reserved)
     assert not set(fields.cell_fields()) & set(reserved)
     assert all(spec.writers for spec in fields.FIELDS if not spec.reserved)
     contact = next(s for s in reserved if s.name == "fuel_contact")
     assert not contact.saved  # derived (F15)
     assert not contact.digested
+
+
+def test_the_sem_seams_are_reserved_and_every_reserved_field_is_named_here():
+    # sem_stimuli.md §7.1 (the SEM 5a half, DP-F-N1): contact's exchange and the radiant emitters, reserved with no
+    # writer, rebuilt each tick, so neither saved nor digested; and no field is reserved that this test doesn't name.
+    seams = {s.name: s for s in fields.FIELDS if s.name in ("contact_exchange", "radiant_emitters")}
+    assert all(s.reserved and s.writers == () and not s.saved and not s.digested for s in seams.values())
+    assert (seams["contact_exchange"].units, seams["radiant_emitters"].units) == ("J", "W")
+    assert not set(fields.cell_fields()) & set(seams.values())
+    fuel = {"fuel_objects", "fuel_segments", "fuel_nodes", "fuel_contact", "fuel_pending"}
+    assert {s.name for s in fields.FIELDS if s.reserved} == fuel | set(seams)
