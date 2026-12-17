@@ -39,7 +39,7 @@ refuse_main_branch
 
 PY="${PYTHON:-.venv/bin/python}"
 command -v "$PY" >/dev/null 2>&1 || die "no Python at '$PY'; create .venv (CLAUDE.md, Commands) or set PYTHON"
-if ! "$PY" -c 'import maxim, ruff, mypy, diff_cover, pytest_cov, markdown_it, importlinter' 2>/dev/null; then
+if ! "$PY" -c 'import maxim, ruff, mypy, diff_cover, pytest_cov, xdist, markdown_it, importlinter' 2>/dev/null; then
   PYV="$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo '<major.minor>')"
   # An editable install points the venv at one checkout, so installing into a venv another worktree shares re-points
   # it for every session. Only a venv inside this worktree is this session's to install into.
@@ -88,9 +88,14 @@ step "standards lint (TEMPORARY markers, pragmas, guard citations, home paths, s
 step "Godot client: pinned version, fresh import, every script loads, client tests (B6, CR-B1)"
 "$PY" scripts/godot_check.py
 
-step "tests, every tier and the Godot fixtures, with branch coverage (floor in pyproject.toml)"
-rm -f .coverage coverage.xml
+step "tests, every tier and the Godot fixtures, on every core, with branch coverage (floor in pyproject.toml)"
+rm -f .coverage .coverage.* coverage.xml
+# One worker per core (PYTEST_XDIST_AUTO_NUM_WORKERS sets fewer); loadgroup keeps each xdist_group on one worker: each
+# Godot module has its own, so its fixture imports the client once. pytest-cov combines the workers' data before the
+# report, so the floor and diff coverage read the whole suite. --durations names the slowest tests, so the next cut
+# comes from a profile (dev velocity V1).
 MAXIM_OVERDRIVE_GODOT=1 MAXIM_OVERDRIVE_ALL_TIERS=1 "$PY" -m pytest -q -p no:cacheprovider \
+  -n auto --dist loadgroup --durations=30 \
   --cov --cov-report=term --cov-report=xml:coverage.xml
 
 step "diff coverage: lines changed since ${MERGE_BASE:0:8} ($BASE) must be >= 95% covered"

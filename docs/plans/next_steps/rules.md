@@ -65,7 +65,7 @@ step merges.
   the waiter: `python3 <Maxim checkout>/scripts/box_quiet.py wait --kind suite -- env PYTHON=.venv/bin/python bash
   scripts/prepush.sh`. The gate
   must print `prepush: PASS <sha>` for the exact commit you push; rerun it after every fold. Logs go to your
-  scratchpad, never the worktree. Don't edit the tree while the gate runs.
+  scratchpad, never the worktree (the remote gate's own log is ignored there). Don't edit the tree while the gate runs.
 - **Push and open the PR only with the owner's go-ahead in that turn.** Push your own branch only. Never merge.
 - **CI:** after the push, wait until all six jobs exist (four `prepush`, `golden` and `windows-shaders`, O169), then
   read every one. A job that never ran (no runner, a mirror down, cancelled for capacity) is reported as not run,
