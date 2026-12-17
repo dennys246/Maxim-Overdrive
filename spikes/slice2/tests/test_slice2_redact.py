@@ -356,3 +356,31 @@ def test_a_fire_at_the_top_of_its_burnout_bound_runs_through_its_kindle() -> Non
     for tick in range(100):
         sim.step([parse(r) for r in next((r["intents"] for r in script if r["tick"] == tick), [])])
     assert sim.tick == 100
+
+
+def test_a_log_whose_player_asked_the_ai_redacts_and_replays_as_its_original(tmp_path: Path) -> None:
+    # Determinism WD4, Wire SF2: the ask keeps the request mapped from the words, so the redacted log replays the AI's
+    # choice; take the ask out and it doesn't. The player walks past the dumpster and under the camera, and speaks.
+    from test_slice2_metrics import _build_fixture  # noqa: PLC0415 - the builder routes words as the server does
+
+    def move(x: float, y: float) -> dict[str, object]:
+        return {"type": "move", "dir": [x, y], "effort": 1.0 if (x, y) != (0.0, 0.0) else 0.0, "overdrive": False}
+
+    said = {"type": "say", "text": "Switch the fan off, please"}
+    script = {0: [move(0.0, -1.0)], 4: [move(1.0, 0.0)], 47: [move(0.0, 0.0)], 55: [said]}  # south of the dumpster
+    source, out = tmp_path / "asked.jsonl", tmp_path / "redacted.jsonl"
+    _build_fixture(source, ticks=65, script=script)
+    asks = [i for _, r in logbook.read(source) if "intents" in r for i in r["intents"] if i["type"] == "ask"]
+    assert asks == [{"type": "ask", "act": "fan_off", "answered": True}], "a precondition: the AI heard it"
+    redact_log(source, out)
+    original, redacted = session_metrics(source), session_metrics(out)
+    assert original["replay_matches"] is True
+    for numbers in (original, redacted):  # the canned lines' reasons are blanked (test_server_made_reasons_...)
+        del numbers["ai_voice"]["canned_reasons"]  # type: ignore[attr-defined]
+    assert original["ai_voice"]["replies"] == 1, "the AI's answer counts as the AI's"  # type: ignore[index]
+    assert original["voice"]["lines"] == 0, "and not the vendor's"  # type: ignore[index]
+    assert redacted == {**original, "log": str(out)}
+    assert "Switch the fan" not in out.read_text()
+    stripped = tmp_path / "stripped.jsonl"
+    stripped.write_text(source.read_text().replace(', {"act": "fan_off", "answered": true, "type": "ask"}', ""))
+    assert session_metrics(stripped)["replay_matches"] is False, "replay reads the ask, so the ask must be logged"

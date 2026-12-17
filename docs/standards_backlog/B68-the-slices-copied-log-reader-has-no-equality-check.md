@@ -15,10 +15,14 @@ holds them so: a fix made to slice 2 alone would leave slice 1's reader open, an
 committed playtest logs (delta 5, Architecture D5-SF3). Each fold so far was copied by a script. The check: a test that
 compares each pair after the rename, which passes today. Recorded under O135.
 
-Done in part, 2026-12-17: `spikes/slice2/tests/test_slice2_copies.py` holds `logbook.py` and `redact.py` equal with the
-package and log names read as one. The check was shown to fail by appending a comment to slice 1's `redact.py`. It landed
+Done in part, 2026-12-17: `spikes/slice2/tests/test_slice2_copies.py` holds `logbook.py` and `redact.py` equal, reading
+the package and log names as one. The check was shown to fail by appending a comment to slice 1's `redact.py`. It landed
 late. Slice 2's week 1 had already folded `server.py`, adding the welcome's `see_through` and `room_box`, without it.
-Week 2 adds the AI's lines, and what differs between the slices now lives in each `config.py` (`LINE_STATES`), so the
-readers stay one. `server.py` and `config.py` are left out on purpose. They write and configure each slice's own
-session, and slice 1's are no longer run, so a fix to slice 2's can't leave a committed log unread. Still open: step 10
-deletes both spikes.
+Week 2's AI lines put the speaker vocabulary in each `config.py` (`LINE_STATES`), so the two `logbook.py` copies stay
+equal. Slice 1's reader therefore accepts a `speaker` key that slice 1 never writes, and only `"vendor"`. That is a
+decision, made to keep one reader. Still open, and not held by the check: `config.parse` and `intents.parse` also read
+every committed log. Each slice's `logbook` calls them on its header and its intents. They differ by design, since slice
+2 adds the room, the AI and the `ask`, and the renamed `config.py` diff is now 114 lines. A fix to a bound in one parser
+stays green and leaves the other's open (week 2's review, Architecture A2). Slice 1's own tests read its committed logs
+through its own parsers, and that holds them only against those logs. `server.py` is left out on purpose: it writes,
+and slice 1's no longer runs. Step 10 deletes both spikes.

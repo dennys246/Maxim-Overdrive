@@ -9,7 +9,7 @@ values:
   water: 0.4       # keeping its one tank, taken from every spray: without it, it doused the dumpster 9 s after it lit
   heed: 0.3        # how much a player's request adds to an act's score
 mind:
-  act_threshold: 0.2   # an act must score over this to be worth doing
+  act_threshold: 0.2   # an act must score this or more to be worth doing
   cooldown_s: 5.0      # between acts, so it never flip-flops
   act_heat_j: 30000.0  # each act heats the rack: 0.5 K on its 60 kJ/K
   talk_heat_j: 6000.0  # a reply through the camera's speaker: 0.1 K

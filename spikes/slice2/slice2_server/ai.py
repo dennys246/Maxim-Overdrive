@@ -4,7 +4,7 @@ A behaviour tree with a utility pick at its one choice point. In priority order:
 
 1. **down** while its rack is tripped: a rack that doesn't run is an AI that can't act.
 2. **wait** until ``cooldown_s`` has passed since its last act, so it never flip-flops.
-3. **act**: score every act that would change something, and take the best one if it scores over ``act_threshold``.
+3. **act**: score every act that would change something, and take the best one if it scores ``act_threshold`` or more.
 4. **idle** otherwise.
 
 An act's score is what it saves, weighted by the value table in ``data/ai.yaml``, less ``exposure`` (every act is
@@ -29,6 +29,7 @@ as data, and a request only adds ``heed`` to an act's score: the AI weighs it, i
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 REQUESTS = ("fan_on", "fan_off", "spray_room", "spray_dumpster", "spray_stall")
@@ -108,35 +109,38 @@ def scores(seen: Perception, v: AiValues, p: AiParams) -> dict[str, float]:
             out["spray_dumpster"] = v.stall * _clamp(seen.stall_threat) + v.rack * hot_intake
     fresh = seen.request if seen.request_age_s <= p.request_s else None
     costs = {act: v.exposure + (v.water if act.startswith("spray_") else 0.0) for act in out}
-    return {act: s - costs[act] + (v.heed if act == fresh else 0.0) for act, s in out.items()}
+    # Rounded to 1e-9, so a sum of table values that equals the threshold in decimal compares as equal (0.3 - 0.1
+    # was 0.19999999999999998); far below any value the table can tell apart.
+    return {act: round(s - costs[act] + (v.heed if act == fresh else 0.0), 9) for act, s in out.items()}
 
 
 def decide(seen: Perception, v: AiValues, p: AiParams, *, since_act_s: float) -> AiDecision:
     if seen.tripped:
         return AiDecision("down", None, 0.0)
-    scored = scores(seen, v, p)
-    if not scored:
-        return AiDecision("idle", None, 0.0)
+    scored = scores(seen, v, p)  # never empty: one of the fan's two switches is always on offer
     best = max(ACTS, key=lambda a: (scored.get(a, float("-inf")), -ACTS.index(a)))  # ties go to the earlier act
-    if scored[best] <= p.act_threshold or since_act_s < p.cooldown_s:
+    if scored[best] < p.act_threshold or since_act_s < p.cooldown_s:
         return AiDecision("idle", None, scored[best])
     return AiDecision(best, best, scored[best])
 
 
+SPRAY_TARGETS = {
+    "stall": "spray_stall", "dumpster": "spray_dumpster", "bin": "spray_dumpster",
+    "room": "spray_room", "yourself": "spray_room", "rack": "spray_room", "server": "spray_room",
+}  # fmt: skip
+
+
 def request_from(words: str) -> str | None:
-    """The player's words as a request from the closed set, or None: a fixed keyword map, so the same words always
-    make the same request. The server logs the request as data beside the words, and replay reads the request, so
-    a redacted log replays the same (the words are blanked, the request is not)."""
-    w = words.lower()
-    if "fan" in w:
-        if any(k in w for k in (" off", "stop", "kill", "cut")):
+    """The player's words as a request from the closed set, or None: a fixed map over whole words, so the same words
+    always make the same request ("fantastic" holds no fan). For a spray, the first target named is the one meant
+    ("the dumpster, not the stall"). The server logs the request as data beside the words, and replay reads the
+    request, so a redacted log replays the same (the words are blanked, the request is not)."""
+    said = re.findall(r"[a-z]+", words.lower())
+    if "fan" in said:
+        if {"off", "stop", "kill", "cut"} & set(said):
             return "fan_off"
-        if any(k in w for k in (" on", "start", "run")):
+        if {"on", "start", "run"} & set(said):
             return "fan_on"
-    if any(k in w for k in ("spray", "sprinkler", "water", "douse", "put out", "hose")):
-        for target, act in (("stall", "spray_stall"), ("dumpster", "spray_dumpster"), ("bin", "spray_dumpster")):
-            if target in w:
-                return act
-        if any(k in w for k in ("room", "yourself", "rack", "server")):
-            return "spray_room"
+    if {"spray", "sprinkler", "water", "douse", "hose", "extinguish"} & set(said) or "put out" in " ".join(said):
+        return next((SPRAY_TARGETS[w] for w in said if w in SPRAY_TARGETS), None)
     return None

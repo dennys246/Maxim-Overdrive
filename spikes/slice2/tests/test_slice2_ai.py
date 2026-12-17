@@ -65,13 +65,24 @@ def test_it_acts_only_over_the_threshold_and_after_the_cooldown() -> None:
     seen = _seen(burning=("stall",))
     assert decide(seen, eager, P, since_act_s=P.cooldown_s).act == "spray_stall"
     assert decide(seen, eager, P, since_act_s=P.cooldown_s - 0.1).state == "idle", "the cooldown holds it back"
-    timid = dataclasses.replace(P, act_threshold=eager.stall - eager.exposure)
-    held = decide(seen, eager, timid, since_act_s=1e9)
-    assert (held.state, held.score) == ("idle", pytest.approx(eager.stall - eager.exposure))
+    score = eager.stall - eager.exposure
+    assert decide(seen, eager, dataclasses.replace(P, act_threshold=score), since_act_s=1e9).act == "spray_stall"
+    held = decide(seen, eager, dataclasses.replace(P, act_threshold=score + 0.01), since_act_s=1e9)
+    assert (held.state, held.score) == ("idle", pytest.approx(score))
 
 
-def test_nothing_to_score_is_idle() -> None:
-    assert decide(_seen(tank_full=False, fan_on=True), V, P, since_act_s=1e9).state == "idle"
+def test_a_score_that_sums_to_the_threshold_reaches_it() -> None:
+    # Executor EX9: 0.3 - 0.1 was 0.19999999999999998, under a 0.2 threshold by one rounding.
+    bare = AiValues(rack=0.0, stall=0.0, exposure=0.1, water=0.0, heed=0.3)
+    seen = _seen(burning=("stall",), request="spray_stall")
+    assert scores(seen, bare, P)["spray_stall"] == 0.2
+    assert decide(seen, bare, dataclasses.replace(P, act_threshold=0.2), since_act_s=1e9).act == "spray_stall"
+
+
+def test_a_fan_switch_is_always_on_offer() -> None:
+    for fan_on in (True, False):
+        assert {"fan_on", "fan_off"} & set(scores(_seen(tank_full=False, fan_on=fan_on), V, P))
+    assert decide(_seen(tank_full=False), V, P, since_act_s=1e9).state == "idle", "a calm room: nothing worth doing"
 
 
 def test_a_tie_goes_to_the_earlier_act() -> None:
@@ -94,6 +105,9 @@ def test_a_tie_goes_to_the_earlier_act() -> None:
         ("douse your rack", "spray_room"),
         ("water", None),
         ("hello there", None),
+        ("spray the dumpster, not the stall", "spray_dumpster"),  # Executor EX10: the first target named
+        ("fantastic, turn it on", None),  # whole words: no "fan" in "fantastic"
+        ("put out the stall", "spray_stall"),
     ],
 )
 def test_words_become_a_request_from_the_closed_set_or_none(words: str, asked: str | None) -> None:
@@ -104,30 +118,36 @@ def test_words_become_a_request_from_the_closed_set_or_none(words: str, asked: s
 # --- DataCenter: what acting and talking cost ------------------------------------------------------------------------
 
 
-def test_a_reply_costs_a_talk_and_one_exposure_unless_the_rack_is_down() -> None:
+def test_only_a_reply_costs_a_talk_and_one_exposure() -> None:
     dc = DataCenter(CFG)
     core = dc.rack.core_c
-    dc.hear("fan_off")
+    dc.hear("fan_off", answered=True)
     assert (dc.request, dc.exposure) == ("fan_off", 1)
     assert dc.rack.core_c == pytest.approx(core + P.talk_heat_j / CFG.room.rack.capacity_j_k)
-    dc.rack.tripped_s = 1.0
-    dc.hear(None)
-    assert (dc.request, dc.exposure) == (None, 1), "a tripped rack hears, and can't answer"
+    dc.hear("spray_stall", answered=False)
+    assert (dc.request, dc.exposure) == ("spray_stall", 1), "heard and unanswered: a request, and no talk"
+    dc.hear(None, answered=False)
+    assert dc.request == "spray_stall", "words that ask nothing leave the request standing"
 
 
 def test_an_act_costs_act_heat_and_one_exposure_and_restarts_the_cooldown() -> None:
     dc = DataCenter(CFG)
-    dc.air_c, dc.intake_c, dc.since_act_s = 25.0, 25.0 + 2 * P.fan_band_k, 1e9  # a hot intake: switch the fan off
+    dc.air_c, dc.intake_c = 25.0, 25.0 + 2 * P.fan_band_k  # a hot intake: switch the fan off
     core = dc.rack.core_c
     acted = dc.think([], 0.0, 0.1)
-    assert (acted.decision.act, acted.douse, dc.fan_on, dc.exposure, dc.since_act_s) == ("fan_off", None, False, 1, 0)
+    assert (acted.decision.act, acted.douse, dc.fan_on, dc.exposure, dc.ticks_since_act) == (
+        "fan_off",
+        None,
+        False,
+        1,
+        0,
+    )
     assert dc.rack.core_c == pytest.approx(core + P.act_heat_j / CFG.room.rack.capacity_j_k)
 
 
 def test_the_alley_head_empties_the_tank_and_hands_its_target_back() -> None:
     dc = DataCenter(CFG)
-    dc.since_act_s = 1e9
-    dc.hear("spray_stall")
+    dc.hear("spray_stall", answered=False)
     acted = dc.think(["stall"], 0.0, 0.1)
     assert (acted.douse, dc.tank.full, dc.tank.spent_on, dc.ai_state) == ("stall", False, "stall", "spray_stall")
 
@@ -145,7 +165,7 @@ def test_the_room_head_cools_the_room_and_wets_the_rack() -> None:
     )
     keen = dataclasses.replace(CFG, ai=free)  # water and wetting free, so the room head is in reach
     dc = DataCenter(keen)
-    dc.since_act_s, dc.fan_on = 1e9, False
+    dc.fan_on = False
     dc.rack.core_c, dc.air_c = CFG.room.rack.trip_c - 0.01, 60.0  # a rack about to trip: the room head pays
     dc.intake_c = dc.air_c  # and the fan would change nothing
     acted = dc.think([], 0.0, 0.1)
@@ -167,3 +187,53 @@ def test_the_ai_and_its_room_cannot_reach_the_world_but_through_sim() -> None:
         names = [a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names]
         names += [n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
         assert not [m for m in names if m.startswith(("simcore", "slice2_server.sim"))], module
+
+
+# --- the digest holds every number of the data center a later tick reads (Determinism WD2) ---------------------------
+
+NOT_DIGESTED = {"_config", "plumes"}  # the data; and the plumes, written each tick before any read of them
+
+
+def _changed(value: object) -> object:
+    if isinstance(value, bool):
+        return not value
+    if isinstance(value, int | float):
+        return value + 1
+    if value is None:
+        return 0
+    if isinstance(value, str):
+        return "fan_off" if value != "fan_off" else "idle"
+    raise AssertionError(f"no change for {value!r}: say how this kind is digested")
+
+
+def _digest_moves(sim: object, owner: object, name: str) -> bool:
+    from slice2_server.sim import Sim  # noqa: PLC0415 - only these tests build one
+
+    assert isinstance(sim, Sim)
+    before = sim.digest()
+    setattr(owner, name, _changed(getattr(owner, name)))
+    return sim.digest() != before
+
+
+@pytest.mark.parametrize("name", sorted(set(vars(DataCenter(CFG))) - NOT_DIGESTED - {"rack", "tank"}))
+def test_every_number_of_the_data_center_is_in_the_digest(name: str) -> None:
+    from slice2_server.sim import Sim  # noqa: PLC0415
+
+    sim = Sim(CFG)
+    if name == "request":
+        sim.dc.request = "fan_on"
+    assert _digest_moves(sim, sim.dc, name), f"DataCenter.{name} changes and Sim.digest doesn't"
+
+
+@pytest.mark.parametrize(("part", "name"), [("rack", f.name) for f in dataclasses.fields(DataCenter(CFG).rack)]
+                         + [("tank", f.name) for f in dataclasses.fields(DataCenter(CFG).tank)])  # fmt: skip
+def test_every_number_of_the_rack_and_the_tank_is_in_the_digest(part: str, name: str) -> None:
+    from slice2_server.sim import Sim  # noqa: PLC0415
+
+    sim = Sim(CFG)
+    owner = getattr(sim.dc, part)
+    if name == "spent_on":
+        owner.full, owner.spent_on = False, "room"
+        assert sim.digest() != Sim(CFG).digest()
+        return
+    assert _digest_moves(sim, owner, name), f"{part}.{name} changes and Sim.digest doesn't"

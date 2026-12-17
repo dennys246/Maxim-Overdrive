@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from slice2_pacing import FAST_S
-from slice2_server import config, logbook
+from slice2_server import config, hearing, logbook
 from slice2_server.intents import Ask
 from slice2_server.server import Server
 from slice2_server.sim import Sim
@@ -17,23 +17,34 @@ from slice2_server.wire import encode
 from test_slice2_server import META, TOKEN, _hello, _read_to_close
 
 CFG = config.load()
+UNDER_THE_CAMERA = (7.0, 2.2)  # in the alley, nearer the camera on the room's wall than the vendor
+BESIDE_THE_VENDOR = (4.6, 2.4)  # in front of the stall: within the camera's range, but nearer the vendor (A1)
 
 
-def _near_the_camera(sim: Sim) -> None:
-    m = CFG.ai.mind
-    sim.body.x, sim.body.y = m.camera_x, m.camera_y - 1.5  # in the alley, under the camera on the room's wall
-    assert sim.ai_hears(), "a precondition: the player stands within its hearing"
+def _place(sim: Sim, at: tuple[float, float]) -> None:
+    sim.body.x, sim.body.y = at
 
 
-def _session(messages: list[dict[str, object]], *, near: bool, ai_says: str | None = None) -> tuple[list, list, Sim]:
+def _session(
+    messages: list[dict[str, object]],
+    *,
+    at: tuple[float, float] | None = None,
+    tripped: bool = False,
+    ai_says: str | None = None,
+    busy: bool = False,
+) -> tuple[list, list, Sim, Server]:
     """Run a few ticks with ``messages`` sent after the hello: (what the client got, the log's records, the sim)."""
     log = io.StringIO()
     log.write(META)
     sim = Sim(CFG)
-    if near:
-        _near_the_camera(sim)
+    if at is not None:
+        _place(sim, at)
+    if tripped:
+        sim.dc.rack.tripped_s = 60.0
     model = None if ai_says is None else (lambda prompt, timeout: ai_says)
     ai_voice = Voice(CFG.ai.voice, CFG.ai.canned, model)
+    if busy:
+        ai_voice.busy = lambda: True  # type: ignore[method-assign]  # an answer still being generated
     server = Server(sim, token=TOKEN, log=log, voice=Voice(CFG.npc.voice, CFG.npc.canned, None), ai_voice=ai_voice,
                     wall_tick_s=FAST_S)  # fmt: skip
     with socket.create_connection(("127.0.0.1", server.port)) as sock:
@@ -45,7 +56,7 @@ def _session(messages: list[dict[str, object]], *, near: bool, ai_says: str | No
             server._deliver_lines()
         server.close()
         got = _read_to_close(sock)
-    return got, [json.loads(x) for x in log.getvalue().splitlines()], sim
+    return got, [json.loads(x) for x in log.getvalue().splitlines()], sim, server
 
 
 def _intents(records: list[dict]) -> list[dict]:
@@ -56,30 +67,72 @@ def _lines(records: list[dict]) -> list[dict]:
     return [r["line"] for r in records if "line" in r]
 
 
-def test_words_near_the_camera_reach_the_ai_as_a_logged_request_and_it_answers() -> None:
-    got, records, sim = _session([{"type": "say", "text": "Spray the stall!"}], near=True)
-    assert _intents(records) == [{"type": "say", "text": "Spray the stall!"}, {"type": "ask", "act": "spray_stall"}]
-    assert sim.dc.request == "spray_stall"
-    assert [(line["speaker"], line["reply"]) for line in _lines(records)] == [("ai", True)]
+def _asks(records: list[dict]) -> list[dict]:
+    return [i for i in _intents(records) if i["type"] == "ask"]
+
+
+def _who_answered(records: list[dict]) -> list[tuple[str, bool]]:
+    return [(line["speaker"], line["reply"]) for line in _lines(records)]
+
+
+SAY = {"type": "say", "text": "Spray the stall!"}
+
+
+def test_where_the_ai_hears_and_where_the_vendor_does() -> None:
+    sim = Sim(CFG)
+    for at, ai in ((UNDER_THE_CAMERA, True), (BESIDE_THE_VENDOR, False), ((0.6, 2.0), False)):
+        _place(sim, at)
+        assert hearing.ai_hears(sim) is ai, at
+    _place(sim, (7.0, 1.2))  # 2.95 m from the camera to the chest
+    assert hearing.ai_hears(sim), "within its range"
+    _place(sim, (7.0, 1.0))  # 3.10 m
+    assert not hearing.ai_hears(sim), "beyond its 3.0 m range"
+
+
+def test_words_under_the_camera_reach_the_ai_as_a_logged_request_and_it_answers() -> None:
+    got, records, sim, _ = _session([SAY], at=UNDER_THE_CAMERA)
+    assert _intents(records) == [SAY, {"type": "ask", "act": "spray_stall", "answered": True}]
+    assert (sim.dc.request, sim.dc.exposure) == ("spray_stall", 1)
+    assert _who_answered(records) == [("ai", True)]
     assert any(m["type"] == "event" and m["what"] == "ai_heard" for m in got)
 
 
-def test_words_away_from_the_camera_reach_the_vendor_and_not_the_ai() -> None:
-    _, records, sim = _session([{"type": "say", "text": "Spray the stall!"}], near=False)
-    assert not sim.ai_hears()
-    assert _intents(records) == [{"type": "say", "text": "Spray the stall!"}]
+def test_words_beside_the_vendor_reach_the_vendor_though_the_camera_is_in_range() -> None:
+    _, records, sim, _ = _session([SAY], at=BESIDE_THE_VENDOR)
+    assert _intents(records) == [SAY]
     assert (sim.dc.request, sim.dc.exposure) == (None, 0)
-    assert [(line["speaker"], line["reply"]) for line in _lines(records)] == [("vendor", True)]
+    assert _who_answered(records) == [("vendor", True)]
 
 
-def test_words_that_ask_nothing_still_reach_it_as_an_empty_request() -> None:
-    _, records, sim = _session([{"type": "say", "text": "hello up there"}], near=True)
-    assert _intents(records)[1] == {"type": "ask", "act": None}
-    assert sim.dc.exposure == 1, "its answer is a talk, and talking is seen"
+def test_words_that_ask_nothing_reach_it_and_leave_a_fresh_request_standing() -> None:
+    _, records, sim, _ = _session([SAY, {"type": "say", "text": "hurry!"}], at=UNDER_THE_CAMERA)
+    assert [a["act"] for a in _asks(records)] == ["spray_stall", None]
+    assert sim.dc.request == "spray_stall", "'hurry!' doesn't cancel the stall (Executor EX7)"
+
+
+def test_one_answer_a_tick_and_a_burst_of_words_costs_one_talk() -> None:
+    _, records, sim, _ = _session([SAY] * 5, at=UNDER_THE_CAMERA)
+    assert [a["answered"] for a in _asks(records)] == [True, False, False, False, False]
+    assert sim.dc.exposure == 1, "only the answered ask is charged (Executor EX3, Physics WP5)"
+    assert _who_answered(records) == [("ai", True)]
+
+
+def test_a_tripped_ai_hears_and_neither_answers_nor_pays() -> None:
+    _, records, sim, _ = _session([SAY], at=UNDER_THE_CAMERA, tripped=True)
+    assert _asks(records) == [{"type": "ask", "act": "spray_stall", "answered": False}]
+    assert (sim.dc.request, sim.dc.exposure) == ("spray_stall", 0)
+    assert [who for who in _who_answered(records) if who[1]] == [], "its 'down' line is no answer"
+
+
+def test_a_busy_voice_answers_nothing_more_and_is_charged_nothing() -> None:
+    _, records, sim, _ = _session([SAY], at=UNDER_THE_CAMERA, busy=True)
+    assert [a["answered"] for a in _asks(records)] == [False]
+    assert sim.dc.exposure == 0
 
 
 def test_a_client_cannot_send_the_servers_ask() -> None:
-    got, records, sim = _session([{"type": "ask", "act": "spray_stall"}], near=True)
+    message = {"type": "ask", "act": "spray_stall", "answered": True}
+    got, records, sim, _ = _session([message], at=UNDER_THE_CAMERA)
     assert any(m["type"] == "error" and m["code"] == "bad_intent" for m in got)
     assert _intents(records) == []
     assert (sim.dc.request, sim.dc.exposure) == (None, 0)
@@ -87,11 +140,10 @@ def test_a_client_cannot_send_the_servers_ask() -> None:
 
 def test_the_ais_line_never_becomes_an_act(tmp_path: Path) -> None:
     # Its model says it will spray and switch the fan; the player's words asked nothing. Nothing in the world moves.
-    _, records, sim = _session(
-        [{"type": "say", "text": "nice evening"}], near=True, ai_says="Spraying the stall, fan off!"
-    )
+    said = {"type": "say", "text": "nice evening"}
+    _, records, sim, _ = _session([said], at=UNDER_THE_CAMERA, ai_says="Spraying the stall, fan off!")
     assert [line["text"] for line in _lines(records)] == ["Spraying the stall, fan off!"]
-    assert _intents(records)[1] == {"type": "ask", "act": None}
+    assert _asks(records) == [{"type": "ask", "act": None, "answered": True}]
     assert (sim.dc.request, sim.dc.tank.full, sim.dc.fan_on) == (None, True, True)
     path = tmp_path / "said.jsonl"
     path.write_text("".join(json.dumps(r) + "\n" for r in records))
@@ -99,8 +151,27 @@ def test_the_ais_line_never_becomes_an_act(tmp_path: Path) -> None:
     assert [line["speaker"] for line in lines] == ["ai"]
 
 
+def test_a_change_of_the_ais_state_asks_its_voice_for_a_line_and_idle_asks_none() -> None:
+    # Executor EX5: these lines ran under no test.
+    prompts: list[str] = []
+    ai_voice = Voice(CFG.ai.voice, CFG.ai.canned, lambda prompt, timeout: (prompts.append(prompt), "Fan's off.")[1])
+    log = io.StringIO()
+    server = Server(Sim(CFG), token=TOKEN, log=log, ai_voice=ai_voice, wall_tick_s=FAST_S)
+    server._ask_for_lines([{"what": "ai", "state": "idle", "exposure": 0}])
+    server._ask_for_lines([{"what": "ai", "state": "fan_off", "act": "fan_off", "exposure": 3}])
+    for pending in ai_voice._pending:
+        pending.result(timeout=10)
+    server._deliver_lines()
+    server.close()
+    assert len(prompts) == 1, "idle asks for no line"
+    assert "switched off the fan" in prompts[0]
+    assert "acted 3 times" in prompts[0]
+    lines = [json.loads(x)["line"] for x in log.getvalue().splitlines() if '"line"' in x]
+    assert [(line["speaker"], line["state"], line["reply"]) for line in lines] == [("ai", "fan_off", False)]
+
+
 def test_the_welcome_says_where_the_ais_camera_is() -> None:
-    got, _, _ = _session([], near=False)
+    got, _, _, _ = _session([])
     m = CFG.ai.mind
     assert next(x for x in got if x["type"] == "welcome")["ai_camera"] == [m.camera_x, m.camera_y, m.camera_z]
 
@@ -140,9 +211,7 @@ def test_the_ais_spray_goes_to_the_fire_and_spends_its_tank_not_the_vendors_char
     assert sim.fire.kindle("stall") is None
     sim.step([])
     assert stall.burning, "a precondition: the stall's fire reached the world through the applier"
-    sim.step([Ask("spray_stall")])
-    sim.dc.since_act_s = 1e9  # past its cooldown, so the request decides it now
-    events = [e for _ in range(3) for e in sim.step([])]
+    events = sim.step([Ask("spray_stall", answered=True)]) + [e for _ in range(3) for e in sim.step([])]
     doused = [e for e in events if e["what"] == "doused"]
     assert [(e["region"], e["by"]) for e in doused] == [("stall", "ai")]
     assert (stall.burning, sim.dc.tank.spent_on, sim.charges) == (False, "stall", 0), "the AI's douse isn't charged"

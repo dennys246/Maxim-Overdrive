@@ -4,8 +4,8 @@ The client is untrusted input (CLAUDE.md, Game engineering). A refusal is an ``e
 it never crashes the server or half-applies an intent. The slice knows ``move``, ``kindle``, ``strike`` and ``say``;
 the plan's ``look`` never earned its place (the client turns the camera itself) and is ``unknown_type``. ``ask`` is
 the server's, never the client's: the player's words near the AI's camera, mapped to a request from its closed set
-(``ai.request_from``) and logged as data beside them, so a log whose words are redacted replays the same. The server
-refuses an ``ask`` from a client (``server._handle``); the log reader takes one.
+(``ai.request_from``) and logged as data beside them, so a log whose words are redacted replays the same. A client's
+intents go through ``parse_client``, which refuses an ``ask``; the log reader's go through ``parse``, which takes one.
 """
 
 from __future__ import annotations
@@ -45,9 +45,11 @@ class Say:
 @dataclass(frozen=True)
 class Ask:
     """What the player's words near the AI's camera asked for, from its closed set, or None: words it heard that ask
-    for nothing it can do. It always gets a reply, which costs the AI a talk (``DataCenter.hear``)."""
+    for nothing it can do. ``answered`` is whether the AI spoke a reply, which only an answered ask is charged for
+    (``DataCenter.hear``); the server decides both (``hearing.hear``) and logs them, so replay never decides them."""
 
     act: str | None
+    answered: bool
 
 
 MAX_SAY = 200  # characters
@@ -90,7 +92,15 @@ def _move(raw: Mapping[str, object]) -> Move:
     return Move(Command(x / length, y / length, effort, overdrive))
 
 
+def parse_client(raw: Mapping[str, object]) -> Intent:
+    """A client's intent: any the log holds but ``ask``, which only the server makes (``hearing.hear``)."""
+    if raw.get("type") == "ask":
+        raise WireRefused("bad_intent", "ask is the server's, never a client's")
+    return parse(raw)
+
+
 def parse(raw: Mapping[str, object]) -> Intent:
+    """An intent as the session log holds it: a client's, or the server's ``ask``."""
     kind = raw.get("type")
     if kind == "move":
         return _move(raw)
@@ -107,9 +117,11 @@ def parse(raw: Mapping[str, object]) -> Intent:
             raise WireRefused("bad_intent", f"text must be 1 to {MAX_SAY} characters")
         return Say(text.strip())
     if kind == "ask":
-        _keys(raw, {"type", "act"})
-        act = raw["act"]
+        _keys(raw, {"type", "act", "answered"})
+        act, answered = raw["act"], raw["answered"]
         if act is not None and act not in REQUESTS:
             raise WireRefused("bad_intent", f"act must be one of {list(REQUESTS)} or null, got {shown(act)}")
-        return Ask(act)  # type: ignore[arg-type]  # checked just above: None or one of REQUESTS
+        if not isinstance(answered, bool):
+            raise WireRefused("bad_intent", "answered must be true or false")
+        return Ask(act, answered)  # type: ignore[arg-type]  # checked just above: None or one of REQUESTS
     raise WireRefused("unknown_type", f"no intent called {str(kind)[:40]!r}")

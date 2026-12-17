@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from slice2_pacing import FAST_S
-from slice2_server import RULES_VERSION, config
+from slice2_server import RULES_VERSION, config, hearing
 from slice2_server.__main__ import main, serve
 from slice2_server.body import Command
 from slice2_server.intents import Kindle, Move
@@ -21,7 +21,9 @@ from slice2_server.metrics import (
     session_metrics,
     stat_numbers,
 )
+from slice2_server.server import line_record
 from slice2_server.sim import Sim
+from slice2_server.voice import Voice
 
 EAST = Move(Command(1.0, 0.0, 1.0))
 STOP = Move(Command())
@@ -183,19 +185,45 @@ def _script() -> dict[int, list[dict[str, object]]]:
         86: [move(0.0, 1.0, 0.3)],
         91: [move(0.0, 0.0, 0.0)],
         92: [move(0.0, 0.0, 0.0), {"type": "kindle"}],
-        # The player asks the AI to spray the lit stall: the say the client sent and the ask the server made of it.
-        1300: [{"type": "say", "text": "spray the stall!"}, {"type": "ask", "act": "spray_stall"}],
+        # The player walks east past the stall and up under the AI's camera, and asks it to spray the lit stall; the
+        # builder makes the AI's ask as the server does (hearing.hear); the replay test's ai_heard says it heard.
+        1250: [move(1.0, 0.0, 1.0)],
+        1278: [move(0.0, 1.0, 1.0)],
+        1283: [move(0.0, 0.0, 0.0)],
+        1300: [{"type": "say", "text": "spray the stall!"}],
     }
 
 
-def _build_fixture(path: Path, ticks: int = FIXTURE_TICKS) -> None:
+def _heard(sim: Sim, raw: list[dict[str, object]], voices: dict[str, Voice]) -> tuple[list[dict], list[dict]]:
+    """The tick's intents with each say routed as the server routes it, and the answers' line records."""
+    intents, lines = [], []
+    for r in raw:
+        intents.append(r)
+        if r["type"] != "say":
+            continue
+        ask = hearing.hear(sim, str(r["text"]), voice_free=True)  # canned voices answer at once: never busy
+        speaker = "vendor" if ask is None else "ai"
+        state = sim.vendor_state if ask is None else sim.dc.ai_state
+        line = voices[speaker].answer(state, "", str(r["text"]))
+        assert line is not None, "a canned voice answers at once"
+        lines.append({"line": line_record(line, speaker), "tick": sim.tick})
+        if ask is not None:
+            intents.append(hearing.record(ask))
+    return intents, lines
+
+
+def _build_fixture(
+    path: Path, ticks: int = FIXTURE_TICKS, script: dict[int, list[dict[str, object]]] | None = None
+) -> None:
     from slice2_server.intents import parse  # noqa: PLC0415 - only the rebuild needs it
 
-    sim, script = Sim(config.load(), dx_m=0.2), _script()
+    cfg = config.load()
+    sim, script = Sim(cfg, dx_m=0.2), _script() if script is None else script
+    voices = {"vendor": Voice(cfg.npc.voice, cfg.npc.canned, None), "ai": Voice(cfg.ai.voice, cfg.ai.canned, None)}
     rows = [log_meta(0.2, data=config.raw())]
     for tick in range(ticks):
-        raw = script.get(tick, [])
-        rows += [{"tick": tick, "intents": raw}] if raw else []
+        raw, lines = _heard(sim, script.get(tick, []), voices)
+        rows += ([{"tick": tick, "intents": raw}] if raw else []) + lines
         sim.step([parse(r) for r in raw])
     rows.append({"end": {"tick": ticks, "digest": sim.digest()}})
     path.parent.mkdir(exist_ok=True)

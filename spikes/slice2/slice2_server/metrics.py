@@ -254,7 +254,9 @@ def session_metrics(path: Path) -> dict[str, object]:
         "tripped_s": seen.tripped_ticks * TICK_S,
         "puddle_s": seen.puddle_ticks * TICK_S,
         "replayed": counts,
-        "voice": line_numbers(parts.lines),
+        # Each speaker's own numbers (week 2's review, Wire SF3): the vendor's are what slice 1's voice bar reads.
+        "voice": line_numbers([x for x in parts.lines if x.get("speaker", "vendor") == "vendor"]),
+        "ai_voice": line_numbers([x for x in parts.lines if x.get("speaker") == "ai"]),
         "said": sum(isinstance(i, Say) for t in counted for i in parts.ticks[t]),  # player lines, answered or not
         "ai_exposure": sim.dc.exposure,  # at the log's end: every act and reply
         "budget": stat_numbers(parts.stats),
@@ -289,8 +291,8 @@ def _c(value: object) -> str:
 def report(m: dict[str, object]) -> str:
     """The numbers as a short text block for the verdict note's working."""
     r = m["replayed"]
-    v, b = m["voice"], m["budget"]
-    if not (isinstance(r, dict) and isinstance(v, dict) and isinstance(b, dict)):
+    v, a, b = m["voice"], m["ai_voice"], m["budget"]
+    if not (isinstance(r, dict) and isinstance(v, dict) and isinstance(a, dict) and isinstance(b, dict)):
         raise TypeError("report() takes what session_metrics() returns")
     trust = "replay MATCHES the recorded end" if m["replay_matches"] else (
         f"WARNING: replay does NOT match ({_why_not(m)}); the replayed numbers describe some other run"
@@ -309,9 +311,11 @@ def report(m: dict[str, object]) -> str:
         f"fan on {r['fan_ticks'] * TICK_S:.0f} s; rack hottest {_c(r['rack_max_c'])}, tripped {r['rack_trips']} times",
         f"AI: acts {r['ai_acts'] or 'none'}, {r['ai_doused']} of the douses, heard the player {r['ai_heard']} times, "
         f"exposure {m.get('ai_exposure', 0)}",
-        f"voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}, "
+        f"vendor's voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}, "
         f"{v['replies']} answering the player (of {m.get('said', 0)} said); "
         f"latency p95 {v['latency_p95_s']} s, queue p95 {v['queued_p95_s']} s",
+        f"AI's voice: {a['from_model']} model, {a['canned']} canned {a['canned_reasons'] or ''}, "
+        f"{a['replies']} answering the player; latency p95 {a['latency_p95_s']} s, queue p95 {a['queued_p95_s']} s",
         f"budget: {b}",
     ]
     return "\n".join(out)

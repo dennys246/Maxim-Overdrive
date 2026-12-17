@@ -23,9 +23,8 @@ from pathlib import Path
 from typing import IO
 
 from maxim_overdrive import data
-from slice2_server import WIRE_VERSION, alley
-from slice2_server.ai import request_from
-from slice2_server.intents import Ask, Intent, Say, parse
+from slice2_server import WIRE_VERSION, alley, hearing
+from slice2_server.intents import Ask, Intent, Say, parse_client
 from slice2_server.logbook import MAX_TICK
 from slice2_server.sim import Sim
 from slice2_server.view import SEE_THROUGH, client_state
@@ -194,17 +193,21 @@ class Server:
                     self._say(self._ai_voice, "ai", lambda v, e=event: v.request(str(e["state"]), ai_facts(e)))
 
     def _hear(self, said: str) -> list[tuple[Intent, dict[str, object]]]:
-        """Words near the AI's camera reach the AI, else the vendor (plan §3.4). The AI hears them as a request from
-        its closed set, which the server makes here and logs beside the words as an ``ask``: replay reads that, never
-        the words. Either speaker answers; the answer is a line and nothing else."""
-        if not self.sim.ai_hears():
+        """Words reach the AI or the vendor (``hearing``). The AI's are logged beside them as an ``ask``, which replay
+        reads, never the words. The one who hears may answer; the answer is a line and nothing else."""
+        answering = any(isinstance(i, Ask) and i.answered for i, _ in self._pending)  # one a tick, at most
+        voice_free = self._ai_voice is not None and not self._ai_voice.busy() and not answering
+        ask = hearing.hear(self.sim, said, voice_free=voice_free)
+        if ask is None:
             seen = {**self._last_npc_event, "player_core_c": self.sim.heat.core_c}
             self._say(self._voice, "vendor", lambda v: v.answer(self.sim.vendor_state, facts(seen), said))
             return []
-        act = request_from(said)
-        seen = {**self._last_ai_event, "exposure": self.sim.dc.exposure}
-        self._say(self._ai_voice, "ai", lambda v: v.answer(self.sim.dc.ai_state, ai_facts(seen), said))
-        return [(Ask(act), {"type": "ask", "act": act})]
+        if ask.answered:
+            heard = {**self._last_ai_event, "exposure": self.sim.dc.exposure}
+            self._say(self._ai_voice, "ai", lambda v: v.answer(self.sim.dc.ai_state, ai_facts(heard), said))
+        elif self._ai_voice is not None:
+            self._ai_voice.heard(said)  # unanswered, but its next prompt still hears them
+        return [(ask, hearing.record(ask))]
 
     def _say(self, voice: Voice | None, speaker: str, ask: Callable[[Voice], Line | None]) -> None:
         if voice is not None:
@@ -220,17 +223,7 @@ class Server:
 
     def _send_line(self, line: Line, speaker: str) -> None:
         """To the client, and to the session log as telemetry (replay ignores it: a line changes nothing)."""
-        message: dict[str, object] = {
-            "type": "npc_line",
-            "speaker": speaker,
-            "text": line.text,
-            "state": line.state,
-            "source": line.source,
-            "latency_s": line.latency_s,
-            "queued_s": line.queued_s,
-            "why_canned": line.why_canned,
-            "reply": line.reply,
-        }
+        message = line_record(line, speaker)
         self._log_line({"line": message, "tick": self.sim.tick})
         if self._client is not None and self._client.authed:
             self._send(encode(message))
@@ -285,12 +278,9 @@ class Server:
             self._hello(message)
             return
         try:
-            intent = parse(message)
+            intent = parse_client(message)
         except WireRefused as exc:  # a malformed intent gets an error reply and changes nothing
             self._send(encode({"type": "error", "code": exc.code, "detail": exc.detail}))
-            return
-        if isinstance(intent, Ask):  # the server's mapping of words, never the client's to make
-            self._send(encode({"type": "error", "code": "bad_intent", "detail": "ask is the server's, not a client's"}))
             return
         self._pending.append((intent, message))
         if isinstance(intent, Say):  # words reach a voice, and the AI as a logged request; never an act
@@ -358,6 +348,21 @@ class Server:
     def _log_line(self, record: dict[str, object]) -> None:
         self._log.write(json.dumps(record, separators=(",", ":")) + "\n")
         self._log.flush()
+
+
+def line_record(line: Line, speaker: str) -> dict[str, object]:
+    """A spoken line as the client and the session log get it."""
+    return {
+        "type": "npc_line",
+        "speaker": speaker,
+        "text": line.text,
+        "state": line.state,
+        "source": line.source,
+        "latency_s": line.latency_s,
+        "queued_s": line.queued_s,
+        "why_canned": line.why_canned,
+        "reply": line.reply,
+    }
 
 
 def write_run_file(path: Path, port: int, token: str) -> None:

@@ -12,6 +12,7 @@ and one exposure too (plan §3.5). Exposure is a number in slice 2: shown and lo
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import astuple, dataclass
 
@@ -37,10 +38,11 @@ class DataCenter:
         self.tank = tank.Tank()
         self.exposure = 0
         self.ai_state = "idle"
-        self.since_act_s = 0.0
+        self.ticks_since_act: int | None = None  # None until it first acts: it may act from the first tick
         self.request: str | None = None
         self.request_age_s = 0.0
         self.intake_c = r.outdoor_c  # the fan's air last tick: what the room takes, and what the AI reads
+        # The plumes the tick was ventilated with, for readers; not in the digest, as no later tick reads them.
         self.plumes: tuple[room.Plume, ...] = ()
 
     # The air ------------------------------------------------------------------------------------------------------
@@ -59,10 +61,13 @@ class DataCenter:
 
     # The AI ---------------------------------------------------------------------------------------------------------
 
-    def hear(self, act: str | None) -> None:
-        """The player's words reached the camera: a fresh request (or none), and a reply, which costs a talk."""
-        self.request, self.request_age_s = act, 0.0
-        if not self.rack.tripped:  # a rack that's down can't answer
+    def hear(self, act: str | None, *, answered: bool) -> None:
+        """The player's words reached the camera. A request is fresh from now; words that ask for nothing leave an
+        earlier request standing ("spray the stall!", then "hurry!"). Only a reply spoken costs a talk: the server
+        answers at most one at a time and none while the rack is down (``hearing.hear``)."""
+        if act is not None:
+            self.request, self.request_age_s = act, 0.0
+        if answered:
             self._cost(self._config.ai.mind.talk_heat_j)
 
     def think(self, burning: Sequence[str], stall_threat: float, dt: float) -> Acted:
@@ -71,13 +76,15 @@ class DataCenter:
             self.air_c, self.intake_c, self.rack.core_c, self._config.room.rack.trip_c, self.rack.tripped,
             self.fan_on, self.tank.full, tuple(sorted(burning)), stall_threat, self.request, self.request_age_s,
         )  # fmt: skip
-        decision = ai.decide(seen, self._config.ai.values, self._config.ai.mind, since_act_s=self.since_act_s)
-        self.since_act_s += dt
+        if self.ticks_since_act is not None:
+            self.ticks_since_act += 1  # counted in whole ticks: fifty sums of 0.1 s needn't make 5.0 s
+        since = math.inf if self.ticks_since_act is None else self.ticks_since_act * dt
+        decision = ai.decide(seen, self._config.ai.values, self._config.ai.mind, since_act_s=since)
         self.request_age_s += dt
         self.ai_state = decision.state
         if decision.act is None:
             return Acted(decision, None)
-        self.since_act_s = 0.0
+        self.ticks_since_act = 0  # an act at tick k may be followed at tick k + cooldown_s / dt
         self._cost(self._config.ai.mind.act_heat_j)
         return Acted(decision, self._carry_out(decision.act))
 
@@ -86,13 +93,15 @@ class DataCenter:
             self.fan_on = act == "fan_on"
             return None
         if act == "spray_room":
-            tank.spend(self.tank, "room")
+            spent = tank.spend(self.tank, "room")
+            assert spent, "the room head is offered only while the tank is full (ai.scores)"
             r = self._config.room
             self.air_c = tank.sprayed_room_c(self.air_c, r.room.capacity_j_k, r.tank)
             self.rack.tripped_s = max(self.rack.tripped_s, r.tank.wet_trip_s)  # the water wets the rack
             return None
         target = act.removeprefix("spray_")  # the alley head: the stall or the dumpster
-        tank.spend(self.tank, target)
+        spent = tank.spend(self.tank, target)
+        assert spent, "the alley head is offered only while the tank is full (ai.scores)"
         return target
 
     def _cost(self, heat_j: float) -> None:
@@ -106,6 +115,7 @@ class DataCenter:
         spent = (None, "room", "dumpster", "stall")
         return [
             self.air_c, self.fan_on, *astuple(self.rack), self.tank.full, spent.index(self.tank.spent_on),
-            self.exposure, ai.STATES.index(self.ai_state), self.since_act_s, self.request_age_s, self.intake_c,
+            self.exposure, ai.STATES.index(self.ai_state),
+            -1 if self.ticks_since_act is None else self.ticks_since_act, self.request_age_s, self.intake_c,
             -1 if self.request is None else ai.REQUESTS.index(self.request),
         ]  # fmt: skip

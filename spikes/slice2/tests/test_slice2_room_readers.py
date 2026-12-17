@@ -28,7 +28,7 @@ def _tripped_sim() -> Sim:
 
 def test_the_state_carries_the_room_as_the_sim_holds_it() -> None:
     sim = _tripped_sim()
-    sim.dc.fan_on = False
+    sim.dc.fan_on, sim.dc.exposure = False, 3  # a count the client shows as it stands (Executor EX11)
     got = client_state(sim)["room"]
     assert got == {
         "air_c": sim.dc.air_c,
@@ -39,7 +39,7 @@ def test_the_state_carries_the_room_as_the_sim_holds_it() -> None:
         "rack_tripped": True,
         "tank_full": True,
         "ai_state": "down",
-        "exposure": 0,
+        "exposure": 3,
     }
     assert all(type(got[k]) is float for k in ("air_c", "intake_c", "rack_c", "rack_trip_c"))
     assert all(type(got[k]) is bool for k in ("fan_on", "rack_tripped", "tank_full"))

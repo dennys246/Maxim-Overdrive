@@ -21,12 +21,12 @@ From the worktree root, with the worktree's own `.venv` (`CLAUDE.md`, Commands):
 1. **Once per checkout, import the Godot project.** Godot keeps its import cache (`godot/.godot/`) out of git, and
    without it the scripts' class names (`SliceNet`, `SliceVoxels`) don't resolve and the client won't load:
    `Godot --headless --path spikes/slice2/godot --import`
-2. **The model, for the vendor's voice:** Ollama serving `qwen2.5:3b` on 127.0.0.1:11434 (`ollama pull qwen2.5:3b`).
-   Without it, or with `--no-llm`, the vendor speaks canned lines.
+2. **The model, for the vendor's and the AI's voices:** Ollama serving `qwen2.5:3b` on 127.0.0.1:11434 (`ollama pull qwen2.5:3b`).
+   Without it, or with `--no-llm`, both speak canned lines.
 3. **The server:** `cd spikes/slice2 && ../../.venv/bin/python -m slice2_server serve`. It writes this launch's port and
    token to `run/session.json` and its session log to `sessions/`. Ctrl-C stops it between ticks.
 4. **The client:** `Godot --path spikes/slice2/godot`. WASD to move (relative to the camera), Shift for Overdrive,
-   F to kindle, Space to strike, Enter to talk to the vendor, Q/E to orbit, H for the heat view, C for the cut-away
+   F to kindle, Space to strike, Enter to talk (to the vendor, or to the AI under its camera on the data center's wall), Q/E to orbit, H for the heat view, C for the cut-away
    (walls between the camera and you stop at the waist). The data center shows through the glass window as a panel
    drawn from the room's state: the rack's lights blink faster as it heats and go dark when it trips, the fan turns or
    stands still, and the room glows brighter as its air heats.
@@ -52,4 +52,4 @@ session, restart the server so the world starts fresh, and keep the session log 
 §5): the original to the owner's external drive, and to the mini's playtest-log folder outside any clone, with its
 SHA-256 added to that folder's `SHA256SUMS`; and its redacted copy (`slice2_server redact <log> <out>`) into
 `playtest_logs/`, with its hash and the commit it replays on, once `replay` and `metrics` give the same output on
-both. Never commit an original: its `say` and vendor-line texts hold the player's words.
+both. Never commit an original: its `say` and line texts hold the player's words.

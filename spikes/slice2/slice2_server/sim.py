@@ -145,7 +145,7 @@ class Sim:
         if isinstance(intent, Say):
             return None  # words reach the voices on the server, never the simulation
         if isinstance(intent, Ask):  # the server's mapping of words the AI heard: a request it weighs, and a reply
-            self.dc.hear(intent.act)
+            self.dc.hear(intent.act, answered=intent.answered)
             return {"type": "event", "what": "ai_heard", "act": intent.act}
         raise TypeError(f"not an intent: {type(intent).__name__}")  # a programming error: intents are parsed first
 
@@ -157,12 +157,6 @@ class Sim:
 
     def _chest(self) -> Point:
         return (self.body.x, self.body.y, self.body.feet_z + CHEST_M)
-
-    def ai_hears(self) -> bool:
-        """Whether the player's words reach the AI: their chest within ``hear_range_m`` of its camera (plan §3.4).
-        The server asks this when words arrive and logs what it decided as an ``ask``, so replay never asks it."""
-        m = self.config.ai.mind
-        return math.dist(self._chest(), (m.camera_x, m.camera_y, m.camera_z)) <= m.hear_range_m
 
     def _heat_body(self, command: Command) -> None:
         heat_debt.step(
@@ -247,7 +241,7 @@ class Sim:
             npc.face(v, *self._facing_point(decision, b))
         if decision.douse is not None:
             self.fire.douse(decision.douse)  # an ask: the fire commits it in its step, beside the world's change
-            self._douse_by.setdefault(decision.douse, "vendor")
+            self._douse_by[decision.douse] = "vendor"
         return self._vendor_becomes(decision.state, decision.target)
 
     def _vendor_becomes(self, state: str, target: str | None) -> list[dict[str, object]]:
@@ -259,7 +253,8 @@ class Sim:
 
     def _ai_step(self) -> list[dict[str, object]]:
         """The AI perceives (by its listed inputs), decides and acts; its alley head's douse goes to the fire."""
-        burning = [name for name, f in self.fire.fuels.items() if f.burning]
+        # A fire the vendor is putting out this tick isn't the AI's to spray: one douse, one douser (review A4).
+        burning = [name for name, f in self.fire.fuels.items() if f.burning and name not in self._douse_by]
         stall = self.fire.fuels.get("stall")
         threat = 0.0
         if stall is not None and not stall.burning and not stall.burnt_out:
@@ -268,7 +263,7 @@ class Sim:
         acted = self.dc.think(burning, threat, self.tick_s)
         if acted.douse is not None:
             self.fire.douse(acted.douse)
-            self._douse_by.setdefault(acted.douse, "ai")
+            self._douse_by[acted.douse] = "ai"
         d = acted.decision
         if d.state == before:
             return []
@@ -281,7 +276,7 @@ class Sim:
         asked, self._douse_by = self._douse_by, {}
         for event in fire_events:
             if event["what"] == "doused":
-                by = asked.get(str(event["region"]), "vendor")
+                by = asked[str(event["region"])]  # every douse has its one douser; a missing one is a bug
                 event["by"] = by
                 if by == "vendor":
                     self.charges -= 1

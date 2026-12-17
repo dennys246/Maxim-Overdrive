@@ -1,4 +1,5 @@
-"""The vendor's voice: a local LLM writes its lines, and only its lines (plan §3.5, VS2).
+"""A speaker's voice, the vendor's or the AI's: a local LLM writes its lines, and only its lines (plan §3.5, VS2).
+Each speaker has its own ``Voice``, with its own persona and canned lines; the server says whose a line is.
 
 Server side, not simulation: the voice does IO and takes wall-clock time, so it lives beside the tick loop and never
 inside ``Sim``. Its output is text for the client and the session log. Nothing reads it back: no simulation code
@@ -95,6 +96,10 @@ class Voice:
         self._pending: list[Future[Line]] = []
         self._answering: Future[Line] | None = None  # the one answer being generated, if any
 
+    def busy(self) -> bool:
+        """Whether an answer is still being generated: the server answers no more words until it is done."""
+        return self._answering is not None and not self._answering.done()
+
     def heard(self, text: str) -> None:
         """What the player said, for the next prompts."""
         self._heard.append(text)
@@ -111,7 +116,7 @@ class Voice:
 
         One answer is in flight at a time: words said while one is being generated go into the next prompt instead of
         queueing a generation each, so chat never holds the vendor's state lines back by more than one answer."""
-        if self._answering is not None and not self._answering.done():
+        if self.busy():
             self.heard(said)  # metrics count these from the log: lines said beside the answers given
             return None
         prompt = (

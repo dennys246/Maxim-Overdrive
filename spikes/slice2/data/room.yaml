@@ -14,5 +14,4 @@ rack:                      # the AI's motherboard (slice2_server/rack.py): gamey
 tank:                      # the sprinkler: one tank, two heads (slice2_server/tank.py, plan §3.3, O136): gamey
   water_kg: 40.0           # 40 litres
   water_c: 15.0            # the tank's water, indoors
-  evaporated_fraction: 0.1 # the share of a spray in hot air that flashes to steam
   wet_trip_s: 120.0        # how long a wetted rack stays down

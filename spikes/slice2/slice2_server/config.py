@@ -133,7 +133,7 @@ BOUNDS: dict[str, tuple[float, float]] = {
     # the room and the rack
     "fan_flow_kg_s": (1e-3, 100.0), "heat_w": (1e-3, 1e6),
     # the tank: a few litres to a cistern; water as it comes from a tank indoors
-    "water_kg": (0.1, 1000.0), "water_c": (1.0, 60.0), "evaporated_fraction": _FRACTION, "wet_trip_s": (0.1, 3600.0),
+    "water_kg": (0.1, 1000.0), "water_c": (1.0, 60.0), "wet_trip_s": (0.1, 3600.0),
     # the AI: value weights and scores are in units of the rack's worth, 1
     "rack": (1e-6, 10.0), "stall": (1e-6, 10.0), "exposure": (1e-6, 10.0), "heed": (1e-6, 10.0),
     "water": (1e-6, 10.0),

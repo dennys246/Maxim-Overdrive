@@ -87,7 +87,8 @@ verdict finding.
 Slice 1's body, Overdrive and actions (`move`, `kindle`, `strike`, `say`). Above the pain point the player feels
 pain, shown and logged; what pain costs beyond that is the planning session's, in its one owner (R4). `use` is cut
 with the door (K1) and the dumpster's pull (K2, `kinematics.md` §7.2) until something within reach is left to use.
-Talking to the AI: `say` near its camera reaches it, as near the vendor reaches the vendor.
+Talking to the AI: `say` near its camera reaches it, as near the vendor reaches the vendor; where both are in reach,
+the nearer hears. The server decides it when the words arrive and logs it (`hearing.py`).
 
 ### 3.5 The AI: scripted, with a voice
 

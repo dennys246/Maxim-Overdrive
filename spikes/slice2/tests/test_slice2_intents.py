@@ -1,7 +1,7 @@
 import math
 
 import pytest
-from slice2_server.intents import Kindle, Move, Say, Strike, parse
+from slice2_server.intents import Ask, Kindle, Move, Say, Strike, parse, parse_client
 from slice2_server.wire import WireRefused
 
 
@@ -65,3 +65,27 @@ def test_a_refusal_echoes_a_clients_keys_bounded() -> None:
         parse({"type": "kindle", key: 1})
     assert key not in str(caught.value)
     assert len(str(caught.value)) < 200
+
+
+def test_the_log_reads_the_servers_ask_and_a_client_may_not_send_one() -> None:
+    raw = {"type": "ask", "act": "spray_stall", "answered": True}
+    assert parse(raw) == Ask("spray_stall", answered=True)
+    assert parse({**raw, "act": None, "answered": False}) == Ask(None, answered=False)
+    with pytest.raises(WireRefused, match="the server's"):
+        parse_client(raw)
+    assert parse_client({"type": "kindle"}) == Kindle()
+
+
+@pytest.mark.parametrize(
+    ("raw", "said"),
+    [
+        ({"type": "ask", "act": "spray_moon", "answered": True}, "act must be one of"),
+        ({"type": "ask", "act": ["spray_stall"], "answered": True}, "act must be one of"),
+        ({"type": "ask", "act": "fan_on", "answered": 1}, "answered must be true or false"),
+        ({"type": "ask", "act": "fan_on"}, "keys"),
+        ({"type": "ask", "act": "fan_on", "answered": True, "by": "me"}, "keys"),
+    ],
+)
+def test_an_ask_the_server_never_writes_is_refused(raw: dict, said: str) -> None:
+    with pytest.raises(WireRefused, match=said):
+        parse(raw)
