@@ -12,8 +12,9 @@ resolves to the clone every session shares). For each branch it:
 The remote script fetches the bundle (a rewritten branch is taken as rewritten), checks out a detached worktree per
 branch, rebuilds its ``.venv`` whenever the lockfile for ``--python``'s version or ``pyproject.toml`` changed, and
 runs the gate with an explicit environment. This script prints the remote's ``prepush: PASS <sha>`` line, after
-checking that the remote gated the local head, or the failure lines, stderr included. It exits 1 on any refusal or
-failure.
+checking that the remote gated the local head, or the failure lines, stderr included. The gate's whole output, masked,
+is kept in ``--work`` as ``<branch>.log`` (``/`` as ``+``), so a failure deep in pytest's output isn't lost; a failure
+names the log. It exits 1 on any refusal or failure.
 
 Nothing private is written here or printed: the host comes from ``--remote`` or ``OVERDRIVE_REMOTE`` (an ssh host or
 config alias), and the repository is public. Every remote output, ssh's and scp's own messages included, passes a mask
@@ -128,9 +129,8 @@ if [ "$(cat .venv/remote-gate.stamp 2>/dev/null || true)" != "${stamp}" ]; then
   printf '%s\n' "${stamp}" > .venv/remote-gate.stamp
 fi
 set +e
-env -i PATH="${PATH}" HOME="${HOME}" LANG="${LANG:-C}" GODOT="${godot}" bash scripts/prepush.sh 2>&1 | tail -n 40
-status=${PIPESTATUS[0]}
-exit "${status}"
+env -i PATH="${PATH}" HOME="${HOME}" LANG="${LANG:-C}" GODOT="${godot}" bash scripts/prepush.sh 2>&1
+exit "$?"
 """
 )
 
@@ -198,6 +198,12 @@ class Remote:
 
     def tail(self) -> str:
         return self.shown("\n".join([*self.lines[-20:], *self.errors[-20:]]))
+
+    def keep(self, path: Path) -> str:
+        """Write the whole masked output to ``path`` (the gate's log, kept here) and return a line that names it."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(self.shown("\n".join([*self.lines, *self.errors])) + "\n")
+        return f"the full log: {path.name} in --work (by default .remote_gate/)"  # no absolute path: it names a home
 
 
 def _env() -> dict[str, str]:
@@ -329,7 +335,12 @@ def gate_branch(cfg: Config, branch: str) -> str:
     make_bundle(cfg.repo, branch, cfg.base, bundle)
     check_bundle(cfg.repo, bundle, branch, head)
     copy(cfg, bundle, f"{cfg.clone}/.git/remote-gate/{name}.bundle")
-    return verdict(ssh(cfg, GATE_SCRIPT, cfg.clone, branch, name, cfg.godot, cfg.python), head)
+    remote = ssh(cfg, GATE_SCRIPT, cfg.clone, branch, name, cfg.godot, cfg.python)
+    log = remote.keep(cfg.work / f"{name}.log")
+    try:
+        return verdict(remote, head)
+    except GateRefused as exc:
+        raise GateRefused(f"{exc}\n{log}") from exc
 
 
 def _origin_url(repo: Path) -> str:
@@ -346,7 +357,7 @@ def config(argv: list[str]) -> tuple[Config, list[str]]:
     p.add_argument("--python", default="python3.12", help="the remote Python for each .venv: give an absolute path")
     p.add_argument("--base", default="origin/main")
     p.add_argument("--repo", type=Path, default=ROOT)
-    p.add_argument("--work", type=Path, default=ROOT / ".remote_gate", help="where bundles are made here")
+    p.add_argument("--work", type=Path, default=ROOT / ".remote_gate", help="bundles and gate logs, here")
     a = p.parse_args(argv)
     if not REMOTE.match(a.remote):
         raise GateRefused("no usable remote: pass --remote or set OVERDRIVE_REMOTE to an ssh host or alias")

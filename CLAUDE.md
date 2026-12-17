@@ -28,6 +28,7 @@ serious depends on it.
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -c constraints/py3.12.txt -e '.[dev,maxim]'  # 3.12 or 3.14; both extras
+.venv/bin/pytest -x --lf -q tests/test_<module>.py  # the inner loop: the module you touched, last failures first
 .venv/bin/pytest                            # 0.2 m and 0.1 m grids, several minutes; run the module you touched first
 MAXIM_OVERDRIVE_ALL_TIERS=1 .venv/bin/pytest  # adds the 0.05 m verification grid (about ten minutes)
 MAXIM_OVERDRIVE_GODOT=1 .venv/bin/pytest    # adds the Godot gate fixtures (about a minute; needs Godot)
@@ -35,6 +36,9 @@ scripts/prepush.sh                          # the full gate: lint, types, standa
 .venv/bin/python scripts/godot_check.py     # the gate's Godot step alone: pinned version, import, every script loads, client tests
 OVERDRIVE_REMOTE=<ssh-alias> .venv/bin/python scripts/remote_gate.py --clone <session>-repo --python <abs python3.12> <branch>  # gate on the mini
 ```
+
+pytest-testmon may speed the inner loop locally, but never the gate: it skips tests. The remote gate keeps its whole
+log in `.remote_gate/<branch>.log` (`/` as `+`).
 
 `[maxim]` is optional for running the server, but the gate needs it: mypy checks the SEM bridge against Maxim's own
 classes, and `tests/test_sem_compat.py` compares the mirror with whichever pymaxim is installed. The gate runs on the

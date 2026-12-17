@@ -192,6 +192,29 @@ def test_a_failing_gate_exits_nonzero_and_masks_the_remote_home_user_temp_and_ho
     assert HOST not in err
 
 
+def test_the_whole_log_is_kept_masked_and_a_failure_names_it(
+    world: dict[str, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Dev velocity V2: the remote once kept only its last 40 lines, so a failure early in pytest's output was lost.
+    stub = '#!/bin/bash\necho "FAILED early in $HOME"\nfor i in $(seq 100); do echo "line $i"; done\nexit 3\n'
+    _commit(world["local"], "scripts/prepush.sh", stub, "a long failing gate")
+    assert rg.main(_args(world, BRANCH)) == 1
+    err = capsys.readouterr().err
+    log = world["work"] / f"{WT}.log"
+    assert "FAILED early" not in err  # beyond the tail shown
+    assert f"the full log: {WT}.log in --work" in err
+    text = log.read_text()
+    assert "FAILED early in <home>\n" in text
+    assert "line 1\n" in text
+    assert "line 100\n" in text
+    assert str(world["home"]) not in text
+
+
+def test_a_passing_gate_keeps_its_log_too(world: dict[str, Path]) -> None:
+    assert rg.main(_args(world, BRANCH)) == 0
+    assert "prepush: PASS" in (world["work"] / f"{WT}.log").read_text()
+
+
 @pytest.mark.parametrize("remote", [HOST, ALIAS])
 def test_a_connection_failure_shows_ssh_stderr_with_the_alias_and_resolved_host_masked(
     world: dict[str, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], remote: str
