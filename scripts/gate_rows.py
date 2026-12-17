@@ -259,11 +259,11 @@ GATES: dict[str, Gate] = {
     "src/simcore/core/chemistry.py::Transition": Gate(_V, _CHEM, "meets"),
     **{
         f"src/simcore/core/fuel_thermal.py::{n}": Gate(_V, _CHEM, "no input")
-        for n in ("RampPoints.bad", "Ramp.value", "thermal_property")
+        for n in ("RampPoints.bad", "Ramp.value", "Ramp.integral", "thermal_property")
     },
     **{
         f"src/simcore/core/chemistry.py::{n}": Gate(_V, _CHEM, "no input")
-        for n in ("Component.properties", "Chemistry.property_at")
+        for n in ("Component.properties", "Species.properties", "Chemistry.property_at", "Chemistry.sensible_j_kg")
     },
     **{
         f"src/simcore/core/chemistry.py::{n}": Gate(_V, _FUEL, "no input")

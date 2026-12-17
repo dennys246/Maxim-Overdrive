@@ -38,7 +38,7 @@ from simcore.core.fuel_fields import (
     names_once,
     sums_to_one,
 )
-from simcore.core.fuel_thermal import QUANTITIES, RAMP, Ramp, thermal_property
+from simcore.core.fuel_thermal import RAMP, Ramp, thermal_property
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, MapOf, Nested, Real, Schema
 
@@ -60,7 +60,9 @@ COMPONENT = Schema(
         COMPOSITION,
     )
 )
-SPECIES = Schema((Field("id", ID), COMPOSITION))
+# A species' specific heat carries its sensible heat between the temperatures the moves it is in are given at (the
+# Hess solve's Kirchhoff terms, fire_solid §5.1) and, in 6.1, the gas products' enthalpy out (§5.4).
+SPECIES = Schema((Field("id", ID), Field("specific_heat", thermal_property("specific_heat")), COMPOSITION))
 # FDS's n-step Arrhenius (fire_solid §4.2): A > 0, E ≥ 0, n ≥ 0 (fire_model §9.1). n stops at 10, past every published
 # set: the exact update raises a remaining fraction to 1 - n, which overflows a float below 7.7e-4 at n = 100. The heat
 # of reaction is per kilogram of reactant consumed, positive when the reaction absorbs heat (FDS's sign).
@@ -72,6 +74,8 @@ REACTION = Schema(
         Field("n", Real(lo=0.0, hi=10.0), units="1", provenance=PROVENANCE),
         Field("t_cut_k", Real(lo=0.0, lo_open=True, hi=1e4), units="K", provenance=PROVENANCE),
         Field("heat_of_reaction_j_kg", Real(lo=-1e9, hi=1e9), units="J/kg reactant", provenance=PROVENANCE),
+        # the temperature its heat is given at (FDS's reference temperature; owner, 2026-12-17, O190)
+        Field("heat_reference_k", KELVIN, units="K", provenance=PROVENANCE),
         Field("yields", Amounts(NAME, _FRACTION), units="kg/kg reactant", provenance=PROVENANCE),
     )
 )
@@ -172,11 +176,18 @@ class Species:
     name: str
     id: int
     composition: Mapping[str, Any] = field(kw_only=True)
+    specific_heat: Mapping[str, Any] = field(kw_only=True)
 
     def __post_init__(self) -> None:
         what = f"species {NAME.convert(self.name, 'a species name')}"
-        checked(self, SPECIES, what, {"id": self.id, "composition": self.composition})
+        fields = {"id": self.id, "composition": self.composition, "specific_heat": self.specific_heat}
+        checked(self, SPECIES, what, fields)
         fractions_sum(self.composition, what)
+
+    @property
+    def properties(self) -> Mapping[str, Mapping[str, Any]]:
+        """The properties that may be RAMPs, by quantity: a species' specific heat."""
+        return MappingProxyType({"specific_heat": self.specific_heat})
 
 
 @dataclass(frozen=True)
@@ -192,11 +203,13 @@ class Reaction:
     heat_of_reaction_j_kg: float
     yields: Mapping[str, float]
     provenance: Provenance
+    heat_reference_k: float = field(kw_only=True)
 
     def __post_init__(self) -> None:
         what = f"reaction {NAME.convert(self.name, 'a reaction name')}"
         fields: dict[str, object] = {"reactant": self.reactant, "a_per_s": self.a_per_s, "e_j_mol": self.e_j_mol}
         fields |= {"n": self.n, "t_cut_k": self.t_cut_k, "heat_of_reaction_j_kg": self.heat_of_reaction_j_kg}
+        fields |= {"heat_reference_k": self.heat_reference_k}
         checked(self, REACTION, what, fields | {"yields": self.yields, "provenance": self.provenance})
         sums_to_one(self.yields, what, "yields")
         if self.reactant in self.yields:
@@ -334,11 +347,22 @@ class Chemistry:
                 if product not in self.components and product not in self.species:
                     raise dangling(f"reaction {name}", "yields", product, "component or species")
 
-    def property_at(self, component: str, quantity: str, t_k: float) -> float:
-        """``component``'s ``quantity`` (conductivity or specific_heat) at ``t_k`` kelvin: its constant, or its RAMP
-        there."""
-        prop = self.components[component].properties[quantity]
+    def property_at(self, name: str, quantity: str, t_k: float) -> float:
+        """A component's ``quantity`` (conductivity or specific_heat), or a species' specific heat, at ``t_k`` kelvin:
+        its constant, or its RAMP there."""
+        prop = self._entry(name).properties[quantity]
         return float(prop["value"]) if prop["kind"] == "constant" else self.ramps[prop["ramp"]].value(t_k)
+
+    def sensible_j_kg(self, name: str, t0_k: float, t1_k: float) -> float:
+        """∫ c dT from ``t0_k`` to ``t1_k`` for a component or a species: the heat a kilogram of it takes between the
+        two, exactly for a constant or a RAMP (Kirchhoff's terms in the Hess solve)."""
+        prop = self._entry(name).properties["specific_heat"]
+        if prop["kind"] == "constant":
+            return float(prop["value"]) * (t1_k - t0_k)
+        return self.ramps[prop["ramp"]].integral(t0_k, t1_k)
+
+    def _entry(self, name: str) -> Component | Species:
+        return self.components[name] if name in self.components else self.species[name]
 
 
 def _transitions_resolve(chem: Chemistry) -> None:
@@ -358,14 +382,16 @@ def _transitions_resolve(chem: Chemistry) -> None:
 
 
 def _properties_resolve(chem: Chemistry) -> None:
-    """A property given as a RAMP names a RAMP of that quantity: a conductivity never reads a specific heat's table."""
-    for name, component in sorted(chem.components.items()):
-        for quantity in QUANTITIES:
-            prop = component.properties[quantity]
+    """A property given as a RAMP names a RAMP of that quantity: a conductivity never reads a specific heat's table.
+    A component's and a species' alike."""
+    entries: list[tuple[str, Component | Species]] = [(f"component {n}", c) for n, c in sorted(chem.components.items())]
+    entries += [(f"species {n}", s) for n, s in sorted(chem.species.items())]
+    for what, entry in entries:
+        for quantity, prop in entry.properties.items():
             if prop["kind"] == "ramp":
                 ramp = chem.ramps.get(prop["ramp"])
                 if ramp is None or ramp.quantity != quantity:
-                    raise dangling(f"component {name}", quantity, prop["ramp"], f"{quantity} ramp")
+                    raise dangling(what, quantity, prop["ramp"], f"{quantity} ramp")
 
 
 def _cuts_clear(chem: Chemistry) -> None:
@@ -379,16 +405,19 @@ def _cuts_clear(chem: Chemistry) -> None:
 
 
 def _balances_close(chem: Chemistry) -> None:
-    """fire_model §9.1's closure over every reaction and transition: atoms, then heats (``fuel_closure``), the heats
-    to within the heat that moves a kilogram of the least specific heat at T∞,max + δ by ``SURFACE_T_HALF_DIGIT_K``."""
+    """fire_model §9.1's closure over every reaction and transition: atoms, then heats (``fuel_closure``), each heat at
+    its own temperature (a reaction's ``heat_reference_k``, a transition's ``t_k``) with every name's sensible heat
+    from T∞,max + δ (Kirchhoff), to within the heat that moves a kilogram of the least specific heat any component has
+    at T∞,max + δ by ``SURFACE_T_HALF_DIGIT_K``."""
     moves = [
-        Move(f"reaction {n}", r.reactant, r.yields, r.heat_of_reaction_j_kg) for n, r in sorted(chem.reactions.items())
+        Move(f"reaction {n}", r.reactant, r.yields, r.heat_of_reaction_j_kg, r.heat_reference_k)
+        for n, r in sorted(chem.reactions.items())
     ]
     for name, t in sorted(chem.transitions.items()):
-        moves.append(Move(f"transition {name}", t.reactant, {t.product: 1.0}, t.latent_heat_j_kg))
+        moves.append(Move(f"transition {name}", t.reactant, {t.product: 1.0}, t.latent_heat_j_kg, t.t_k))
     tables: tuple[Mapping[str, Component | Species], ...] = (chem.components, chem.species)
     atoms_close({n: elemental(e.composition) for table in tables for n, e in table.items()}, moves)
     if chem.components:
         low = chem.cutoff.lowest_cut_k
         c_min = min(chem.property_at(n, "specific_heat", low) for n in sorted(chem.components))
-        heats_close(moves, SURFACE_T_HALF_DIGIT_K * c_min)
+        heats_close(moves, SURFACE_T_HALF_DIGIT_K * c_min, lambda n, t_k: chem.sensible_j_kg(n, low, t_k))

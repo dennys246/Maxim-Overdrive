@@ -65,12 +65,15 @@ components:
 species:
   volatiles_like:
     id: 1
+    specific_heat: {value: 1500.0, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
     composition: {kind: solved}  # pyrolysis_like's atom balance solves it
   vapour_like:
     id: 2
+    specific_heat: {kind: ramp, ramp: vapour_like_c}
     composition: {kind: solved}  # wax_boil_like solves it, once the melt has solved the liquid
   water_like:
     id: 3
+    specific_heat: {value: 1900.0, provenance: {value: {tag: engineering, source: "synthetic test fixture"}}}
     composition:
       atoms: {H: 2, O: 1}
       provenance: {atoms: {tag: engineering, source: "synthetic test fixture"}}
@@ -82,6 +85,7 @@ reactions:
     n: 1.0
     t_cut_k: 400.0
     heat_of_reaction_j_kg: 4.0e+5
+    heat_reference_k: 600.0
     yields: {char_like: 0.25, volatiles_like: 0.65, water_like: 0.1}
     provenance:
       a_per_s: {tag: engineering, source: "synthetic test fixture"}
@@ -89,6 +93,7 @@ reactions:
       n: {tag: engineering, source: "synthetic test fixture"}
       t_cut_k: {tag: engineering, source: "synthetic test fixture"}
       heat_of_reaction_j_kg: {tag: engineering, source: "synthetic test fixture"}
+      heat_reference_k: {tag: engineering, source: "synthetic test fixture"}
       yields: {tag: engineering, source: "synthetic test fixture"}
 transitions:
   wax_melt_like:
@@ -113,6 +118,11 @@ ramps:
   cellulose_like_c:
     quantity: specific_heat
     points: [[300.0, 1300.0], [600.0, 2300.0]]
+    provenance:
+      points: {tag: engineering, source: "synthetic test fixture"}
+  vapour_like_c:
+    quantity: specific_heat
+    points: [[300.0, 1600.0], [900.0, 2000.0]]
     provenance:
       points: {tag: engineering, source: "synthetic test fixture"}
   wax_liquid_like_k:

@@ -984,15 +984,18 @@ def _fire_v1_chemistry() -> Chemistry:
                                                   _constant(2300.0), 0.9, 1e3, composition=_SOLVED),
         },
         species={
-            "volatiles_like": Species("volatiles_like", 1, composition=_SOLVED),
-            "vapour_like": Species("vapour_like", 2, composition=_SOLVED),
-            "water_like": Species("water_like", 3, composition=_atoms(H=2, O=1)),
+            "volatiles_like": Species("volatiles_like", 1, composition=_SOLVED, specific_heat=_constant(1500.0)),
+            "vapour_like": Species("vapour_like", 2, composition=_SOLVED,
+                                   specific_heat={"kind": "ramp", "ramp": "vapour_like_c"}),
+            "water_like": Species("water_like", 3, composition=_atoms(H=2, O=1), specific_heat=_constant(1900.0)),
         },
         reactions={
             "pyrolysis_like": Reaction(
                 "pyrolysis_like", "cellulose_like", 1.0e10, 1.5e5, 1.0, 400.0, 4.0e5,
                 {"char_like": 0.25, "volatiles_like": 0.65, "water_like": 0.1},
-                dict.fromkeys(("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "yields"), _CITED),
+                dict.fromkeys(("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "heat_reference_k",
+                               "yields"), _CITED),
+                heat_reference_k=600.0,
             )
         },
         transitions={
@@ -1003,6 +1006,8 @@ def _fire_v1_chemistry() -> Chemistry:
         ramps={
             "cellulose_like_c": Ramp("cellulose_like_c", "specific_heat", ((300.0, 1300.0), (600.0, 2300.0)),
                                      {"points": _CITED}),
+            "vapour_like_c": Ramp("vapour_like_c", "specific_heat", ((300.0, 1600.0), (900.0, 2000.0)),
+                                  {"points": _CITED}),
             "wax_liquid_like_k": Ramp("wax_liquid_like_k", "conductivity",
                                       ((330.0, 0.15), (500.0, 0.12), (700.0, 0.10)), {"points": _CITED}),
         },

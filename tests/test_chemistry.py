@@ -40,6 +40,12 @@ FIRE = Path(__file__).parent / "fixtures" / "fire"
 CHEM_DOC: dict[str, Any] = yaml.safe_load((FIRE / "chemistry.yaml").read_text())
 STICK, BOARD = (yaml.safe_load((FIRE / "recipes" / f).read_text()) for f in ("a_stick.yaml", "b_board.yaml"))
 _CITED = {"tag": "engineering", "source": "synthetic test fixture"}
+_C = {"value": 1500.0, "provenance": {"value": _CITED}}  # a species' specific heat
+
+
+def _no_sensible(_name: str, _t_k: float) -> float:  # moves at one temperature carry no sensible heat
+    return 0.0
+
 
 Edit = Callable[[dict[str, Any]], None]
 
@@ -289,10 +295,10 @@ def test_a_solved_composition_is_its_moves_balance():
     # volatiles = (cellulose - 0.25 char - 0.1 water) / 0.65, element by element; the melt and the boil carry the wax
     chem = _chemistry()
     given = {n: elemental(e.composition) for t in (chem.components, chem.species) for n, e in t.items()}
-    moves = [Move("p", "cellulose_like", chem.reactions["pyrolysis_like"].yields, 4e5)]
+    moves = [Move("p", "cellulose_like", chem.reactions["pyrolysis_like"].yields, 4e5, 300.0)]
     moves += [
-        Move("m", "wax_like", {"wax_liquid_like": 1.0}, 2e5),
-        Move("b", "wax_liquid_like", {"vapour_like": 1.0}, 3.5e5),
+        Move("m", "wax_like", {"wax_liquid_like": 1.0}, 2e5, 300.0),
+        Move("b", "wax_liquid_like", {"vapour_like": 1.0}, 3.5e5, 300.0),
     ]
     assert moves[0].coefficients == {
         "cellulose_like": -1.0,
@@ -312,7 +318,7 @@ def test_a_solved_composition_is_its_moves_balance():
 def test_a_move_closes_its_atoms_within_the_tolerance_its_sums_allow(off, ok):
     # ATOM_TOLERANCE = 3e-12 per kilogram: a product that moves `off` of its carbon to hydrogen leaves both unbalanced
     given = {"a": {"C": 1.0}, "b": {"C": 1.0 - off, "H": off}}
-    move = [Move("reaction r", "a", {"b": 1.0}, 0.0)]
+    move = [Move("reaction r", "a", {"b": 1.0}, 0.0, 300.0)]
     if ok:
         atoms_close(given, move)
     else:
@@ -343,7 +349,7 @@ def test_two_solved_compositions_in_one_move_are_refused():
 
 def test_a_solved_composition_no_move_reaches_is_refused():
     def edit(doc: dict[str, Any]) -> None:
-        doc["species"]["smoke_like"] = {"id": 9, "composition": {"kind": "solved"}}
+        doc["species"]["smoke_like"] = {"id": 9, "composition": {"kind": "solved"}, "specific_heat": _C}
 
     _refused(RefusalCode.ATOM_BALANCE, lambda: _chemistry(edit), "'smoke_like''s composition is solved, but no")
 
@@ -364,9 +370,10 @@ def test_a_reaction_never_yields_its_own_reactant():
 # A cycle of m moves off by δ leaves each move δ/m from the enthalpies that fit best, so it is refused past 50·m.
 
 
-def _reaction(reactant: str, yields: dict[str, float], heat: float) -> dict[str, Any]:
+def _reaction(reactant: str, yields: dict[str, float], heat: float, t_k: float) -> dict[str, Any]:
+    """pyrolysis_like's kinetics on ``reactant``, with ``heat`` given at ``t_k``."""
     reaction: dict[str, Any] = copy.deepcopy(CHEM_DOC["reactions"]["pyrolysis_like"])
-    reaction.update(reactant=reactant, yields=yields, heat_of_reaction_j_kg=heat)
+    reaction.update(reactant=reactant, yields=yields, heat_of_reaction_j_kg=heat, heat_reference_k=t_k)
     return reaction
 
 
@@ -374,7 +381,7 @@ def _reaction(reactant: str, yields: dict[str, float], heat: float) -> dict[str,
 def test_a_reaction_and_transition_cycle_with_net_heat_is_refused(off, ok):
     # the wax melts for 2e5 J/kg; a reaction freezing it back must give that back, within 2 x 50 J/kg
     def edit(doc: dict[str, Any]) -> None:
-        doc["reactions"]["freeze_like"] = _reaction("wax_liquid_like", {"wax_like": 1.0}, -2e5 + off)
+        doc["reactions"]["freeze_like"] = _reaction("wax_liquid_like", {"wax_like": 1.0}, -2e5 + off, 330.0)
 
     if ok:
         _chemistry(edit)
@@ -389,9 +396,9 @@ def test_a_hess_cycle_that_does_not_close_is_refused(off, ok):
     # and cracking it (2.5e5 + off); three moves, so refused past 150 J/kg
     def edit(doc: dict[str, Any]) -> None:
         doc["components"]["dry_like"] = {**doc["components"]["char_like"], "id": 5, "composition": {"kind": "solved"}}
-        doc["reactions"]["dry_like_r"] = _reaction("cellulose_like", {"dry_like": 1.0}, 1.5e5)
+        doc["reactions"]["dry_like_r"] = _reaction("cellulose_like", {"dry_like": 1.0}, 1.5e5, 600.0)
         products = doc["reactions"]["pyrolysis_like"]["yields"]
-        doc["reactions"]["crack_like"] = _reaction("dry_like", products, 2.5e5 + off)
+        doc["reactions"]["crack_like"] = _reaction("dry_like", products, 2.5e5 + off, 600.0)
 
     if ok:
         _chemistry(edit)
@@ -405,12 +412,17 @@ def test_a_hess_solve_conditioned_past_its_bound_is_refused(split, ok):
     # u -> v -> u, so the set has a cycle and its residual could move with the yields. The bound is
     # 50 J/kg / (1e-12 x ||b||, 5.66e5 J/kg) = 8.8e7, so 1e-7 (2.3e7) passes and 1e-9 (2.3e9) can't tell a cycle from a
     # closure
-    pair = [Move("reaction a", "x", {"y": 1.0}, 4e5), Move("reaction b", "x", {"y": 1.0 - split, "z": split}, 4e5)]
-    cycle = [Move("reaction c", "u", {"v": 1.0}, 1e3), Move("reaction d", "v", {"u": 1.0}, -1e3)]
+    pair = [
+        Move("reaction a", "x", {"y": 1.0}, 4e5, 300.0),
+        Move("reaction b", "x", {"y": 1.0 - split, "z": split}, 4e5, 300.0),
+    ]
+    cycle = [Move("reaction c", "u", {"v": 1.0}, 1e3, 300.0), Move("reaction d", "v", {"u": 1.0}, -1e3, 300.0)]
     if ok:
-        heats_close(pair + cycle, 50.0)
+        heats_close(pair + cycle, 50.0, _no_sensible)
     else:
-        error = _refused(RefusalCode.HEAT_BALANCE, lambda: heats_close(pair + cycle, 50.0), "condition number")
+        error = _refused(
+            RefusalCode.HEAT_BALANCE, lambda: heats_close(pair + cycle, 50.0, _no_sensible), "condition number"
+        )
         assert error.field == "yields"
 
 
@@ -418,7 +430,12 @@ def test_a_set_with_no_cycle_is_never_refused_for_its_conditioning():
     # Physics P4: with no cycle the solve is exact and its residual can't move, however close two moves' yields are
     split = 1e-9
     heats_close(
-        [Move("reaction a", "x", {"y": 1.0}, 4e5), Move("reaction b", "x", {"y": 1 - split, "z": split}, 4e5)], 50.0
+        [
+            Move("reaction a", "x", {"y": 1.0}, 4e5, 300.0),
+            Move("reaction b", "x", {"y": 1 - split, "z": split}, 4e5, 300.0),
+        ],
+        50.0,
+        _no_sensible,
     )
 
 
@@ -429,7 +446,7 @@ def test_a_hess_solve_that_fails_is_refused_with_the_gates_one_type(monkeypatch)
     monkeypatch.setattr(np.linalg, "svd", diverge)  # the module fuel_closure calls through
     error = _refused(RefusalCode.HEAT_BALANCE, _chemistry, "the Hess solve failed")
     assert isinstance(error.__cause__, np.linalg.LinAlgError)
-    heats_close([], 50.0)  # no moves, nothing to solve
+    heats_close([], 50.0, _no_sensible)  # no moves, nothing to solve
 
 
 # -- thresholds and compositions are cited (fire_model §9.1, fire_solid §5.1) ------------------------------------------
@@ -437,13 +454,14 @@ def test_a_hess_solve_that_fails_is_refused_with_the_gates_one_type(monkeypatch)
 
 def test_every_temperature_the_chemistry_file_holds_carries_its_closed_provenance():
     kelvin = [f.name for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "C")]
-    assert sorted(kelvin) == ["ambient_cap_c", "margin_k", "t_cut_k", "t_k"]
+    assert sorted(kelvin) == ["ambient_cap_c", "heat_reference_k", "margin_k", "t_cut_k", "t_k"]
     assert all(
         f.provenance is PROVENANCE for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "C")
     )
     sites = [
         ("cutoff", None, "ambient_cap_c"),
         ("reactions", "pyrolysis_like", "t_cut_k"),
+        ("reactions", "pyrolysis_like", "heat_reference_k"),
         ("transitions", "wax_melt_like", "t_k"),
     ]
     for table, entry, key in sites:
@@ -532,8 +550,13 @@ def _closed_doc() -> dict[str, Any]:
     _freeze_and_route(doc)
     chem = _chemistry(_freeze_and_route)
     given = {n: elemental(e.composition) for t in (chem.components, chem.species) for n, e in t.items()}
-    moves = [Move(n, r.reactant, r.yields, r.heat_of_reaction_j_kg) for n, r in sorted(chem.reactions.items())]
-    moves += [Move(n, t.reactant, {t.product: 1.0}, t.latent_heat_j_kg) for n, t in sorted(chem.transitions.items())]
+    moves = [
+        Move(n, r.reactant, r.yields, r.heat_of_reaction_j_kg, r.heat_reference_k)
+        for n, r in sorted(chem.reactions.items())
+    ]
+    moves += [
+        Move(n, t.reactant, {t.product: 1.0}, t.latent_heat_j_kg, t.t_k) for n, t in sorted(chem.transitions.items())
+    ]
     volatiles = dict(atoms_close(given, moves)["volatiles_like"])
     doc["species"]["volatiles_like"]["composition"] = {"kind": "mass_fractions", "fractions": volatiles}
     doc["species"]["volatiles_like"]["composition"]["provenance"] = {"fractions": _CITED}
@@ -541,10 +564,10 @@ def _closed_doc() -> dict[str, Any]:
 
 
 def _freeze_and_route(doc: dict[str, Any]) -> None:
-    doc["reactions"]["freeze_like"] = _reaction("wax_liquid_like", {"wax_like": 1.0}, -2e5)
+    doc["reactions"]["freeze_like"] = _reaction("wax_liquid_like", {"wax_like": 1.0}, -2e5, 330.0)
     doc["components"]["dry_like"] = {**doc["components"]["char_like"], "id": 5, "composition": {"kind": "solved"}}
-    doc["reactions"]["dry_like_r"] = _reaction("cellulose_like", {"dry_like": 1.0}, 1.5e5)
-    doc["reactions"]["crack_like"] = _reaction("dry_like", doc["reactions"]["pyrolysis_like"]["yields"], 2.5e5)
+    doc["reactions"]["dry_like_r"] = _reaction("cellulose_like", {"dry_like": 1.0}, 1.5e5, 600.0)
+    doc["reactions"]["crack_like"] = _reaction("dry_like", doc["reactions"]["pyrolysis_like"]["yields"], 2.5e5, 600.0)
 
 
 _CLOSED = _closed_doc()
@@ -630,7 +653,7 @@ def test_a_constant_thermal_property_is_held_to_its_quantitys_bounds(quantity, m
 def test_a_solved_composition_is_held_to_an_authored_ones_precision(y, ok):
     # Trust T1, Executor E1: a move closes to 3e-12 per kg, so a product solved at yield y is known to 3e-12 / y; past
     # an authored value's 5e-6 (a yield below 6e-7) it is refused, as is the subnormal yield that once made it infinite
-    moves = [Move("reaction r", "a", {"b": 1.0 - y, "t": y}, 0.0)]
+    moves = [Move("reaction r", "a", {"b": 1.0 - y, "t": y}, 0.0, 300.0)]
     given: dict[str, Mapping[str, float] | None] = {"a": {"C": 1.0}, "b": {"C": 1.0}, "t": None}
     if ok:
         assert atoms_close(given, moves)["t"] == pytest.approx({"C": 1.0})
@@ -660,3 +683,52 @@ def test_a_ramps_values_are_held_to_its_quantitys_bounds():
         doc["ramps"]["wax_liquid_like_k"]["points"][0][1] = 5e4
 
     _refused(RefusalCode.OUT_OF_RANGE, lambda: _chemistry(edit), "points.0. value|points\\[0\\] value")
+
+
+# -- Kirchhoff: each heat at its own temperature (Physics P1; owner, 2026-12-17, O190) --------------------------------
+
+
+@pytest.mark.parametrize("t_k", [600.0, 500.0])
+def test_a_route_through_the_melt_and_the_boil_closes_with_its_sensible_heats(t_k):
+    # Physics P1's case: wax melts at 330 K (2e5) and its liquid boils at 600 K (3.5e5); a direct reaction from wax to
+    # vapour at t_k must carry what the two moves do plus each phase's ∫c dT between them, 604,000 J/kg at 600 K. The
+    # sum of the latent heats alone, 550,000, is off by 54 kJ/kg and refused at either temperature.
+    chem = _chemistry()
+    s = chem.sensible_j_kg
+    closes = 2e5 + 3.5e5 + s("wax_liquid_like", 330.0, 600.0) + s("vapour_like", 600.0, t_k) - s("wax_like", 330.0, t_k)
+    if t_k == 600.0:
+        assert closes == 604_000.0
+
+    def direct(heat: float) -> Edit:
+        return lambda doc: doc["reactions"].__setitem__(
+            "sublime_like", _reaction("wax_like", {"vapour_like": 1.0}, heat, t_k)
+        )
+
+    _chemistry(direct(closes))
+    _refused(RefusalCode.HEAT_BALANCE, lambda: _chemistry(direct(5.5e5)), "carries net heat")
+
+
+def test_a_ramps_integral_is_exact_and_flat_past_its_ends():
+    ramp = Ramp("c", "specific_heat", ((300.0, 1300.0), (600.0, 2300.0)), {"points": _CITED})
+    assert ramp.integral(300.0, 600.0) == 300.0 * (1300.0 + 2300.0) / 2  # a trapezoid
+    assert ramp.integral(300.0, 450.0) == 150.0 * (1300.0 + 1800.0) / 2  # part of one
+    assert ramp.integral(200.0, 300.0) == 1300.0 * 100.0  # flat below the first point
+    assert ramp.integral(600.0, 700.0) == 2300.0 * 100.0  # and above the last
+    assert ramp.integral(700.0, 200.0) == -ramp.integral(200.0, 700.0)
+    assert ramp.integral(450.0, 450.0) == 0.0
+
+
+def test_a_constant_specific_heats_sensible_heat_is_c_times_the_rise():
+    chem = _chemistry()
+    assert chem.sensible_j_kg("char_like", 300.0, 400.0) == 1000.0 * 100.0
+    assert chem.sensible_j_kg("water_like", 400.0, 300.0) == -1900.0 * 100.0
+    assert chem.property_at("vapour_like", "specific_heat", 600.0) == 1600.0 + 400.0 * 300.0 / 600.0
+
+
+@pytest.mark.parametrize(("ramp", "quantity"), [("no_such_ramp", None), ("wax_liquid_like_k", "conductivity")])
+def test_a_species_specific_heat_names_a_specific_heat_ramp(ramp, quantity):
+    def edit(doc: dict[str, Any]) -> None:
+        doc["species"]["vapour_like"]["specific_heat"] = {"kind": "ramp", "ramp": ramp}
+
+    found = _refused(RefusalCode.DANGLING_REFERENCE, lambda: _chemistry(edit), "species vapour_like")
+    assert found.field == "specific_heat", quantity

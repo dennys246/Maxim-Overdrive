@@ -8,6 +8,7 @@ cross-table rule (``simcore.core.chemistry``).
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -104,3 +105,22 @@ class Ramp:
             if t_k <= t1:
                 return v0 + (v1 - v0) * (t_k - t0) / (t1 - t0)
         return points[-1][1]
+
+    def integral(self, t0_k: float, t1_k: float) -> float:
+        """∫ value dT from ``t0_k`` to ``t1_k`` kelvin, exactly for the piecewise-linear table held flat past its ends:
+        for a specific heat, the sensible heat a kilogram takes between the two (fire_solid §5.1, Kirchhoff)."""
+        return self._from_first(t1_k) - self._from_first(t0_k)
+
+    def _from_first(self, t_k: float) -> float:
+        """∫ value dT from the first point's temperature to ``t_k`` (negative below it), as a sum of trapezoids."""
+        points = self.points
+        if t_k <= points[0][0]:
+            return points[0][1] * (t_k - points[0][0])
+        parts: list[float] = []
+        for i in range(1, len(points)):
+            (t0, v0), (t1, v1) = points[i - 1], points[i]
+            end = min(t_k, t1)
+            parts.append((end - t0) * (v0 + (v0 + (v1 - v0) * (end - t0) / (t1 - t0))) / 2.0)
+            if t_k <= t1:
+                return math.fsum(parts)
+        return math.fsum([*parts, points[-1][1] * (t_k - points[-1][0])])

@@ -64,6 +64,11 @@ THERMAL: dict[str, Any] = {
     "absorption_coefficient_per_m": 5e4,
 }
 SOLVED: dict[str, Any] = {"composition": {"kind": "solved"}}
+# a species' specific heat, as the fixture's species cite theirs
+_C: dict[str, Any] = {
+    "value": 1500.0,
+    "provenance": {"value": {"tag": "engineering", "source": "synthetic test fixture"}},
+}
 
 
 def _doc(rel: str) -> dict[str, Any]:
@@ -256,7 +261,7 @@ def test_a_retired_id_is_never_reused():
 
 def test_a_name_that_is_both_a_component_and_a_species_is_refused():
     def edit(doc: dict[str, Any]) -> None:
-        doc["species"]["wax_like"] = {"id": 9, "composition": {"kind": "solved"}}
+        doc["species"]["wax_like"] = {"id": 9, "composition": {"kind": "solved"}, "specific_heat": _C}
 
     _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _chemistry(edit), "are one name")
 
@@ -274,10 +279,17 @@ def test_a_component_built_by_hand_meets_the_files_rules():
     assert ok.composition["kind"] == "solved"
     _refused(RefusalCode.OUT_OF_RANGE, lambda: Component("x", 4, 0.0, cited, **SOLVED, **THERMAL))
     _refused(RefusalCode.MISSING_FIELD, lambda: Component("x", 4, 900.0, {}, **SOLVED, **THERMAL))
-    _refused(RefusalCode.BAD_SHAPE, lambda: Species("x", 4, composition="C6"))  # type: ignore[arg-type]
-    good = {k: source for k in ("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "yields")}
-    _refused(RefusalCode.OUT_OF_RANGE, lambda: Reaction("r", "x", 0.0, 1.0, 1.0, 400.0, 0.0, {"y": 1.0}, good))
-    assert Reaction("r", "x", 1e-10, 1.0, 1.0, 400.0, 0.0, {"y": 1.0}, good).yields == {"y": 1.0}
+    c = THERMAL["specific_heat"]
+    _refused(RefusalCode.BAD_SHAPE, lambda: Species("x", 4, composition="C6", specific_heat=c))  # type: ignore[arg-type]
+    keys = ("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "heat_reference_k", "yields")
+    good = dict.fromkeys(keys, source)
+    reaction = partial(Reaction, "r", "x", heat_reference_k=600.0)
+    _refused(RefusalCode.OUT_OF_RANGE, lambda: reaction(0.0, 1.0, 1.0, 400.0, 0.0, {"y": 1.0}, good))
+    assert reaction(1e-10, 1.0, 1.0, 400.0, 0.0, {"y": 1.0}, good).yields == {"y": 1.0}
+    _refused(
+        RefusalCode.OUT_OF_RANGE,
+        lambda: Reaction("r", "x", 1.0, 1.0, 1.0, 400.0, 0.0, {"y": 1.0}, good, heat_reference_k=0.0),
+    )
 
 
 # -- provenance on schema.Field (fire_model §9.1; tile §5.1) ----------------------------------------------------------
@@ -650,7 +662,7 @@ def _smoke(doc: dict[str, Any], reaction: str, reactant: str, yields: dict[str, 
     rest = {}
     if (left := 1.0 - math.fsum(yields.values())) > 0.0:
         smoke = f"{reaction}_smoke"
-        doc["species"][smoke] = {"id": 4 + len(doc["species"]), "composition": {"kind": "solved"}}
+        doc["species"][smoke] = {"id": 4 + len(doc["species"]), "composition": {"kind": "solved"}, "specific_heat": _C}
         rest = {smoke: left}
     added = copy.deepcopy(doc["reactions"]["pyrolysis_like"])
     added.update(reactant=reactant, yields={**yields, **rest})

@@ -6,17 +6,19 @@ component and species has an elemental mass composition (``simcore.core.fuel_com
 move with exactly one solved name fixes it; the loader repeats that until nothing changes, then refuses a move still
 holding two solved names, a solved name no move reaches, a solved composition with a negative element, and a move
 whose elements don't close. **Heat:** each move's heat is the enthalpy its products gain per
-kilogram of reactant, Σ y·h_p - h_r = ΔH (positive endothermic, FDS's sign; a latent heat is a melt's or an
-evaporation's ΔH). Enthalpies h exist for those heats only if every cycle of moves (a combination that returns its
-names to where they started) carries no net heat, which is the Hess cycle's closure; the solve is refused when it is
-ill-conditioned past ``_conditioned``'s bound. The file declares no heats of formation, so the enthalpies are
-fixed only up to what no move can tell apart, and no check reads them.
+kilogram of reactant at the temperature T the heat is given at (a reaction's ``heat_reference_k``, a transition's
+``t_k``): Σ y·h_p(T) - h_r(T) = ΔH (positive endothermic, FDS's sign), with h_i(T) = h_i + ∫c_i dT from one reference
+temperature, Kirchhoff's law (FDS's Technical Reference Guide, eqs. P.3 and P.4). The sensible terms are known, so
+the solve is for one constant h_i per name: those exist only if every cycle of moves (a combination that returns its
+names to where they started) carries no net heat, the Hess cycle's closure; it is refused when a cycle is
+ill-conditioned past ``_conditioned``'s bound. The file declares no heats of formation, so the h_i are fixed only up
+to what no move can tell apart, and no check reads them.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from types import MappingProxyType
@@ -37,12 +39,13 @@ ATOM_TOLERANCE = 3 * SUM_TOLERANCE
 @dataclass(frozen=True)
 class Move:
     """A reaction or a transition as the checks read it: what it is called in a refusal, its reactant, its products by
-    yield, and its heat per kilogram of reactant."""
+    yield, its heat per kilogram of reactant, and the temperature that heat is given at."""
 
     name: str
     reactant: str
     products: Mapping[str, float]
     heat_j_kg: float
+    t_k: float
 
     @cached_property
     def coefficients(self) -> Mapping[str, float]:
@@ -104,14 +107,19 @@ def _closes(move: Move, known: Mapping[str, Composition | None]) -> None:
             raise Refused(message, code=RefusalCode.ATOM_BALANCE, field="composition")
 
 
-def heats_close(moves: Sequence[Move], tolerance_j_kg: float) -> None:
-    """Enthalpies exist that give every move its heat within ``tolerance_j_kg`` per kilogram, and the solve that finds
-    them is conditioned within ``_conditioned``'s bound, or a Refused (``heat_balance``)."""
+Sensible = Callable[[str, float], float]
+
+
+def heats_close(moves: Sequence[Move], tolerance_j_kg: float, sensible: Sensible) -> None:
+    """Enthalpies exist that give every move its heat within ``tolerance_j_kg`` per kilogram, each at its move's
+    temperature, with ``sensible(name, t_k)`` a kilogram of ``name``'s ∫c dT from the reference temperature to
+    ``t_k``; and the solve that finds them is conditioned within ``_conditioned``'s bound; or a Refused
+    (``heat_balance``)."""
     if not moves:
         return
     names = sorted({n for m in moves for n in m.coefficients})
     a = np.array([[m.coefficients.get(n, 0.0) for n in names] for m in moves], dtype=np.float64)
-    b = np.array([m.heat_j_kg for m in moves], dtype=np.float64)
+    b = np.array([m.heat_j_kg - _carried(m, sensible) for m in moves], dtype=np.float64)
     try:
         u, s, vt = np.linalg.svd(a, full_matrices=False)
     except np.linalg.LinAlgError as error:  # LAPACK's SVD did not converge: refused, as every closure failure is
@@ -125,6 +133,12 @@ def heats_close(moves: Sequence[Move], tolerance_j_kg: float) -> None:
         worst = float(np.max(np.abs(residual)))
         message = f"{', '.join(off)}: a cycle of moves carries net heat, {worst:g} J/kg past what closes"
         raise Refused(message, code=RefusalCode.HEAT_BALANCE, field="heat_of_reaction_j_kg")
+
+
+def _carried(move: Move, sensible: Sensible) -> float:
+    """The part of ``move``'s heat its names' sensible heats carry, Σ y·∫c_p - ∫c_r to its temperature, in key
+    order."""
+    return math.fsum(c * sensible(n, move.t_k) for n, c in sorted(move.coefficients.items()))
 
 
 def _conditioned(kappa: float, heats_norm: float, tolerance_j_kg: float) -> None:
