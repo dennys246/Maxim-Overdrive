@@ -192,10 +192,10 @@ The moves and the kindle keep tile §3.3's; the strike and imagine records keep 
   warmth's stand-in controller sets the effectors. An NPC's receipt for it is `accepted`, for `sem_stimuli.md` §6.2's reason.
 - **The bridge:** 5b removes the shipped bridge's `ignite` and `extinguish` affordances (`fire_model.md` §5.4: both
   leave), with their tests; NPCs reach v1's kinds through `phase1/agents`.
-- **A v0 log is refused by its vocabulary**, never migrated (DC-S5). The test reads a fixture at `intent log` v1
+- **A v0 log is refused by its vocabulary**, never migrated (DC-S5). The test reads a fixture at `intent log` v2
   whose only difference from a valid header is `vocabulary: 0`, and asserts the refusal names `vocabulary` (plant:
-  delete the check, and it goes red); `Header.read` checks the format version first, so the v0 golden stays as the
-  format-version refusal fixture. K1's `shift` is v2 (`kinematics.md` §3.4).
+  delete the check, and it goes red); a format v0 or v1 log migrates first (O191). K1's `shift` is v2
+  (`kinematics.md` §3.4).
 - **Ranks** are `boundaries.md` §6.2's. So a crouch and a step in one tick step crouched, and an actor's own act in
   its `leave` tick is `no_body`.
 - **Stage 1** checks types, canonical forms and the ceiling; every new kind gets a gate-registry row, every rejection
@@ -403,9 +403,9 @@ further it does with items in its swept box.
 
 ## 12. What 5b breaks in the replay golden
 
-- **The vocabulary:** 6c's golden (`tests/fixtures/replay/v0/`) is in v0 and stays committed as the format-version
-  refusal fixture (§6.1); 5b records `v1/` on CI's Linux image (O152, O153).
-- **The record, the log format and the tick digest:** record v1 (`boundaries.md` §6.2), `intent log` v1
+- **The vocabulary:** 6c's and 5a's goldens (`tests/fixtures/replay/v0/`, `v1/`) are in vocabulary v0 and stay
+  committed as its refusal fixtures (§6.1); 5b records `v2/` on CI's Linux image (O152, O153).
+- **The record, the log format and the tick digest:** record v1 (`boundaries.md` §6.2), `intent log` v2
   (`sim_core.md` §14) and scheme `sha256/raw-2` with its new members (`sim_core.md` §9).
 - **The header's world part** (`boundaries.md` §6.3): scene v2 (tile §1.3), `actions.yaml` v1, protocol 1, the
   `registry` digest (new `body_points` fields), the new content and the body and need laws.

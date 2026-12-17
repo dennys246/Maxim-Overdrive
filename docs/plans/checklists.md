@@ -210,20 +210,22 @@ fails.
   stage, reply and logging class in `refusals.py` (O118; from step 3b part (b)'s review, Wire N6).
 - **6.0a rides this line** (`fire_solid.md` §0, §5): the split material data, its loaders and versions, and the fuel
   tables' registry entries, before the first golden is recorded.
-- **The SEM stimulus contract's 5a half** (`sem_stimuli.md` v5 §5, §7.1, §11.1): reserve lane chains (row lanes keyed
-  `(name, derivation_version, producers)`, producers the closure over every law's declared reads and writes at any
-  cadence, an events lane and a per-tick bound lane per NPC; A3-S5, W11, DP3-N2, S-F3, A3-N3), the header slots
-  6c reserved (`intent_log.SEM_SLOTS`, null in v0 and reported apart from the world part; 5a fills them: schema,
-  `BoundFrame` and receipt versions, each law's version, truth constants including the per-tick event budget, the
-  largest cognition divisor and the maximum emitter count; DP3-N3, DP-F-S3) and the `join`, `leave`, `agent_ready`,
-  `agent_failed` records; the per-tick law slot, the two-rate contact exchange, the `body_points` container (A3-S4)
-  and `radiant_emitters` (DP-F-N1); every `forbidden` list from `_core_modules()` with `as_packages = false`,
-  asserted by its equality test (N-S3).
-  Filling the slots is not enough (step 6c's delta round, Bio-faithful D2, D3): decide per-lane typing (a v1 header,
-  or §5's lane keys carried elsewhere), since `rows` and `lanes` are each one digest and a replay can't tell which
-  lane changed or whether an NPC bound it; say whether a filled slot is reported (O152) or refused (§5's bound lane);
-  take `Replay.sem`'s replaying side from the world, not `EMPTY_SEM`; name the receipt version `receipt_version`
-  holds (BF4); and BF3, if step 7 hasn't closed it.
+- **The SEM stimulus contract's 5a half** (`sem_stimuli.md` v5 §5, §7.1, §11.1; cut by O177, ruled by O191; brief
+  `next_steps/sem_5a_half.md`):
+  - lane keys `(name, derivation_version, producers)`, producers the closure over every law's declared reads and
+    writes at any cadence, from the registry, and each lane's chain per published tick (A3-S5, W11, DP3-N2, S-F3,
+    A3-N3); the events lane and each NPC's bound lane reserved by name;
+  - intent log v1 (O191; 6c's delta, Bio-faithful D2, D3): the header's `lanes` as per-lane entries, filled, and each
+    tick line's `lanes`; the other slots null, each with its filling step (`boundaries.md` §6.3; DP3-N3, DP-F-S3); a
+    v0 log migrates; `Recorder` writes and `Replay.sem` compares the world's slots, not `EMPTY_SEM`; §5's slot policy,
+    its reported side;
+  - §7.1's seams: the `per_tick` law slot, and `contact_exchange` and `radiant_emitters` reserved in the registry
+    (DP-F-N1);
+  - every `forbidden` list from a recursive `_core_modules()` with `as_packages = false`, held by its equality test
+    (N-S3);
+  - `receipt_version` named at `sem_stimuli.md` §6.2 (BF4), and content identity's BD3 at `boundaries.md` §4.4;
+  - not this step's: `join`, `leave`, `body_points` and the lifecycle records (Step 5b, O177); the bound lane's key and
+    its refusal (the agent line's PR); BF3 (step 7 on the host recorder's paths, the agent line on its port).
 - **Digest plants 5a can build, on a toy row** (§9; Y7, S-F4): a toy law change moving a digested value by at least
   one rounding quantum, requiring a first differing tick named by the per-tick lanes (N-F5); a toy producer two hops
   upstream bumped alone changes the row's key (A3-S5); an unbound row added stays green.
@@ -295,6 +297,9 @@ fails.
   dtype, a protocol bump and the refusal of a tick past 2³² − 1 (TP11).
 - Body radiation (skin view factors, the flame as a point source) with its closed forms: a clamped two-capacity box
   and a fixed point source (DPH-S4).
+- From the SEM 5a half (O177): the `join` and `leave` records, the `body_points` container (A3-S4) and the
+  `agent_ready` and `agent_failed` record kinds (`sem_stimuli.md` §4.5, `boundaries.md` §6.1), keyed on `body_key`,
+  a vocabulary bump; the intent log is the next after 5a's v1 (O191).
 - `join` and `leave` (`bodies.md` §6.2, `boundaries.md` §6.2): a golden per line kind; two joins stamped before
   their tick applies get distinct ids from the host's counter and apply in `actor_id` order (plant: stamp from the
   world's `last_actor_id`, and the recorder refuses the tick); a join and a leave of one actor in one tick apply
@@ -360,7 +365,7 @@ fails.
   charge falls by its per-act amount on each applied `douse {point_mm}`. At `phase1/agents`, which builds receipts: layer 6's
   mapping of `no_igniter`, `over_item_max` and `no_regulation` (`sem_stimuli.md` §6.2), each case tested; T11
   sweeps a grab at each target variant, then each held act.
-- §6.1: the vocabulary refusal reads a log v1 fixture with `vocabulary: 0` and names `vocabulary` (plant: delete the
+- §6.1: the vocabulary refusal reads a log v2 fixture with `vocabulary: 0` and names `vocabulary` (plant: delete the
   check); the bridge's `ignite` and `extinguish` are gone; a crouch and a step in one tick step crouched; an act in its
   actor's `leave` tick is `no_body`.
 - §7: a session gets needs rows and `charge` for its own actor and held item only, others' `charge` as −2³¹ (plant:
@@ -396,12 +401,12 @@ fails.
 - Scene v2 items (delta1_wire_integrity N2): the code and stage that refuse an unknown `type`
   and an `at_m` inside a solid cell, each tested; member 9 seeded at construction, before step 2 first rests an item.
 - Digest bytes (`sim_core.md` §9; delta1_wire_integrity N1): members 7 and 9's row and trailer bytes, held by the
-  `v1/` golden.
+  `v2/` golden.
 - Not 5b's, tracked here: a regulated body's effectors when its agent is inert or failed (delta1_bio_faithful D-BF4;
   trigger: the first body that declares agent regulation, M20, OD-C12); the douse Known gap names NPCs too and runs
   in its window seed no lived memory (D-BF5; trigger: `phase1/agents`' design).
-- §12: the v0 golden is refused by format version and stays committed; the `v1/` golden is recorded on CI's Linux
-  image; each break is named in the commit.
+- §12: the v0 and v1 goldens migrate, are refused by vocabulary and stay committed (O191); the `v2/` golden is
+  recorded on CI's Linux image; each break is named in the commit.
 
 ## Step 6, fire (D30, T13; `tile_and_client.md` §5)
 
@@ -692,6 +697,10 @@ Each item is a test to write in the step named.
 
 ## The agent line's PR (after steps 5 and 7)
 
+- From the SEM 5a half (O191): the bound lane's key, logged with the bindings, and replay refusing a changed lane an
+  NPC bound (`sem_stimuli.md` §5), with its plant (a changed bound lane is refused); and the header slots it fills
+  (`stimulus_schema_version`, `rows`, `vocabulary`, `id_maps`, the `BoundFrame` version, `receipt_version`;
+  `boundaries.md` §6.3), each null's meaning tested until then.
 - From 5b (O184): a `join` with an invalid binding table is refused as a logged `agent_failed(build)`, consuming its
   `actor_id` (`sem_stimuli.md` §3.2), every rejection path tested; 5b's joins carry a null table. Per-actor imagination
   budgets (O23, `boundaries.md` §12 item 4): each archetype's values as game data through the budget step's gate,
@@ -906,6 +915,12 @@ workaround. Control: with the stamps unshifted both keep it.
 
 Moved out of the design by the owner's split (2026-11-21). Each item is a test to write; numbers marked **D** were
 measured in the research (L3) or the reviews, **M** are from memory and must be cited before `data/`.
+- **The header's `constants` slot** (`boundaries.md` §6.3; from the SEM 5a half, DP3-N3) stays null as a whole until
+  every member has a derived source: `k_tolerance` and `k_omega_error` from the tissue law (§2),
+  `refresh_and_clustering`, `cutoff_floors` and `max_emitters` from the irradiance law (D12's re-ruling), `event_byte_budget` from `events.py`
+  (§4.3), and `max_cognition_divisor` from `phase1/agents`' delivery bound (§4.3). No value is invented to fill it.
+- **An entity name known without being perceived** (content identity BD3, `boundaries.md` §4.4, ANALOG): with the
+  first body, the perceiver half extends to names, so a name reaches an agent only while its carrier is perceived.
 - **Tissue:** a 3-layer Pennes column per point (0.1 / 2 / 10 mm, a node at each declared depth; Torvi & Dale, S);
   partial contact and clothing as sub-columns and layers. Closed form: the steady profile. The join and restart
   solve it directly (started uniform at the core it needs 1,060 s to settle within 0.1 K, **D**), with a test that a

@@ -234,9 +234,11 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
 - **Today's region sensors are test and lab instruments,** relabelled as such (an ANALOG divergence), never an NPC's
   input. **An instrument an NPC uses is an in-world device** with a position, its own physical reduction (a probe, a
   lag) and a display perceived like any other percept (foundations BF2-6; `npcs_and_sem.md` §7.1).
-- **The membrane drops `cell_size_m`** from readings and entity metadata (an instrument may carry it), which put the
-  rendering tier in front of cognition (foundations Wire S6).
-- **Lands:** the import half in `phase1/boundaries`; the perceiver half with the first NPC body (Phase 4).
+- **The membrane drops `cell_size_m`** from readings and entity metadata (an instrument may carry it; foundations
+  Wire S6).
+- **A name reaches a bound agent unconditionally** (content identity BD3): its attribution is accepted, and **an
+  entity name known without being perceived** is ANALOG until the perceiver half covers names.
+- **Lands:** the import half in `phase1/boundaries`; the perceiver half, names included, with the first NPC body.
 
 ## 5. Untrusted input (B-4, rewritten)
 
@@ -366,9 +368,8 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   log. A reply that quoted the purged words is redacted too. A rerun reads recorded replies, never a model on purged
   text, and matches only up to the first redacted reply, which the log marks as a replay boundary.
 - **Thought requests** come from an agent's `StepOutput` only; percepts may trigger them, rate-limited per speaker.
-- **`memory_write` is not a world-log kind** (foundations Arch S6, Wire S4). Agent state lives outside `Simulation`,
-  the core can't apply it, and replay never runs Maxim. Memory writes are agent-side values in `StepOutput`, recorded
-  in an agent-side audit record after OD-A15, and saved with the agent home.
+- **`memory_write` is not a world-log kind** (foundations Arch S6, Wire S4). Memory writes are agent-side values in
+  `StepOutput`, recorded in an agent-side audit record after OD-A15, and saved with the agent home.
 
 3. **Limits are the shared physics-safety ceiling intersected with the actor's capability.** `ActionLimits` stays
    the ceiling (and a refusal, never a clamp); capability comes from the body and, later, energy (Phase 5).
@@ -449,19 +450,18 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   order (`sem_stimuli.md` §4.1), in the world part, refused on mismatch.
 - **The log's root id and the segment number** (each restore opens a segment), recorded so replay reproduces
   `session_id` (O43, O45; `npcs_and_sem.md` §6.6).
-- **The SEM stimulus slots** (`sem_stimuli.md` §5): `STIMULUS_SCHEMA_VERSION`, the `BoundFrame` and receipt
-  versions, rows by sorted name with unit, site set and version, each law's version, the lanes, id maps, truth
-  constants (K tolerance and its Ω error, the event byte budget, the largest cognition divisor, the maximum emitter
-  count, refresh and clustering parameters, cutoff floors). Body instances and bindings ride `join` lines (§6.2).
-- **Header v0 (O123):** `simcore/host/intent_log.py`'s `HEADER`; its world part, grid spacing included, is refused
-  on mismatch, and the SEM slots are reported; the rig is dropped, the engine SHA is environment, `derivation_version`
-  waits for F15.
+- **The SEM stimulus slots,** judged by `sem_stimuli.md` §5: `lanes`, each lane's key by name. Null until
+  `phase1/agents`: `stimulus_schema_version`, `rows` (by sorted name, with unit, site set and version), the binding
+  `vocabulary`, `id_maps`, the `BoundFrame` version and `receipt_version` (§6.2 there).
+  `constants` (K tolerance and its Ω error, the event byte budget, the largest cognition divisor, the maximum emitter
+  count, refresh and clustering parameters, cutoff floors), null until every member has a source. Law versions are
+  `laws`, not a slot.
+- **Header v1 (O191):** `intent_log.py`'s `HEADER`; its world part, grid spacing included, is refused on mismatch;
+  the engine SHA is environment. A v0 log (O123) migrates, null slots read as no lanes.
 - **One digest form:** SHA-256 over a canonical serialisation of the loaded, typed value (sorted keys, fixed number
-  format), so a YAML comment change doesn't refuse a replay. It is stored versioned, as `sha256/c14n-1:<hex>`, so a
-  change of hash or serialisation is a new prefix a reader refuses by name. One canonicalizer, in
-  `simcore/core/digest.py` (as built).
-- **Dilation by cause** is log metadata the `Simulation` never reads (foundations Wire S7); it reaches the client
-  through a host status message (`npcs_and_sem.md` §5.4).
+  format). It is stored versioned, as `sha256/c14n-1:<hex>`, so a change of hash or serialisation is a new prefix a
+  reader refuses by name. One canonicalizer, in `simcore/core/digest.py`.
+- **Dilation by cause** is log metadata the `Simulation` never reads (foundations Wire S7; `npcs_and_sem.md` §5.4).
 - The environment: Python, numpy, scipy and BLAS versions, `platform.machine()`, the OS with its libc or macOS
   release, numpy's CPU dispatch features, the BLAS thread count, the worker's `PYTHONHASHSEED` (pinned per run,
   `npcs_and_sem.md` §6.6), and a dirty flag (world_model F16, DLP S-7).
