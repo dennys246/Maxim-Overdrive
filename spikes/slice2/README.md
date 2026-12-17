@@ -26,10 +26,13 @@ From the worktree root, with the worktree's own `.venv` (`CLAUDE.md`, Commands):
 3. **The server:** `cd spikes/slice2 && ../../.venv/bin/python -m slice2_server serve`. It writes this launch's port and
    token to `run/session.json` and its session log to `sessions/`. Ctrl-C stops it between ticks.
 4. **The client:** `Godot --path spikes/slice2/godot`. WASD to move (relative to the camera), Shift for Overdrive,
-   F to kindle, Space to strike, Enter to talk to the vendor, Q/E to orbit, H for the heat view.
+   F to kindle, Space to strike, Enter to talk to the vendor, Q/E to orbit, H for the heat view, C for the cut-away
+   (walls between the camera and you stop at the waist). The data center shows through the glass window as a panel
+   drawn from the room's state: the rack's lights blink faster as it heats and go dark when it trips, the fan turns or
+   stands still, and the room glows brighter as its air heats.
 
 `-- --demo` walks to the crate and kindles it (counted in server ticks); `-- --capture=<png> --frames=<n>` saves a
-frame and quits.
+frame and quits; `--orbit=<deg>` and `--look=<x,y,z>` aim the camera for a capture.
 
 ## Check a session
 

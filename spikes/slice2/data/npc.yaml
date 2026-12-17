@@ -1,6 +1,6 @@
 # The slice's vendor (docs/plans/vertical_slice.md §3.5): gamey tunables, tuned by playing. The persona and lines are
 # placeholder text for the slice, not the game's characters or lore.
-version: slice2-1
+version: slice2-2
 vendor:
   stall_x: 4.6             # the stall: mid-alley on the north side, 1.4 m west of the crate
   stall_y: 3.0

@@ -4,9 +4,10 @@ extends Node3D
 ## last two states, so it moves smoothly at the screen's frame rate (the usual "interpolation delay").
 ##
 ## Controls: WASD move (relative to the camera), Shift Overdrive, F kindle, Q/E or a held mouse drag orbit the
-## camera (the drag tilts it too), H heat view.
+## camera (the drag tilts it too), H heat view, C cut-away (walls between the camera and the body stop at the waist).
 ## Optional user arguments after "--": --demo walks east and kindles the crate; --capture=<png> --frames=<n> saves
-## the frame n frames after the first state and quits (a visual check, not a golden).
+## the frame n frames after the first state and quits (a visual check, not a golden); --orbit=<deg> sets the
+## camera's starting orbit (0 looks north, -90 east); --look=<x,y,z> aims the camera at a point in server metres.
 
 const CAMERA_DISTANCE_M: float = 5.5
 const CAMERA_PITCH_DEG: float = 35.0  # where the tilt starts
@@ -14,6 +15,7 @@ const PITCH_MIN_DEG: float = 10.0  # short of level, so the camera never looks a
 const PITCH_MAX_DEG: float = 80.0  # short of straight down, where yaw stops meaning a direction
 const ORBIT_DEG_S: float = 90.0
 const DRAG_DEG_PER_PX: float = 0.3  # mouse drag: degrees of orbit or tilt per pixel moved
+const CUT_HEIGHT_M: float = 1.2  # the cut-away's height over the body's feet: walls stop at the waist
 const LINE_S: float = 6.0  # how long a spoken line stays over its speaker
 const RESEND_S: float = 0.25
 const RATE_SMOOTHING: float = 0.3  # weight of the newest core-temperature rate: a time constant of about 0.3 s at 10 Hz
@@ -50,7 +52,9 @@ var _tick_s: float = 0.1  # the server's tick, from its welcome; this default on
 var _vendor: MeshInstance3D = MeshInstance3D.new()
 var _vendor_label: Label3D = Label3D.new()  # a billboard label: always faces the camera, drawn in the 3-D scene
 var _vendor_state: String = ""
-var _room_line: String = ""  # the data center's air, behind the north wall: text until the window shows the room
+var _room_line: String = ""  # the data center's air, behind the north wall, in words beside the window's panel
+var _room_panel: SliceRoomPanel = SliceRoomPanel.new()
+var _cut_away: bool = true  # C toggles it: walls between the camera and the body stop at waist height
 var _line_left_s: float = 0.0
 var _player_label: Label3D = Label3D.new()  # what the player last said, over the body, as the vendor's line is
 var _said_left_s: float = 0.0
@@ -67,6 +71,9 @@ var _demo_kindled: bool = false
 
 func _ready() -> void:
 	_args = _user_args()
+	if _args.has("orbit"):
+		var orbit: String = _args["orbit"]
+		_orbit_deg = orbit.to_float()  # a capture's view: 0 looks north, -90 east
 	_build_scene()
 	var run_file: String = ProjectSettings.globalize_path("res://").path_join("../run/session.json")
 	var text: String = FileAccess.get_file_as_string(run_file)
@@ -107,6 +114,7 @@ func _build_scene() -> void:
 	sun.light_energy = 0.8
 	add_child(sun)
 	add_child(_voxels)
+	add_child(_room_panel)
 	var capsule: CapsuleMesh = CapsuleMesh.new()
 	capsule.radius = 0.3
 	capsule.height = 1.8
@@ -203,7 +211,13 @@ func _on_welcome(message: Dictionary) -> void:
 		var rgb: Array = raw_palette[key]
 		palette[key.to_int()] = Color8(SliceNet.num_int(rgb[0]), SliceNet.num_int(rgb[1]), SliceNet.num_int(rgb[2]))
 	var size: Vector3i = Vector3i(SliceNet.num_int(shape[0]), SliceNet.num_int(shape[1]), SliceNet.num_int(shape[2]))
-	_voxels.configure(size, SliceNet.num(message["dx_m"]), palette)
+	var see_through: Array = message["see_through"]
+	_voxels.configure(size, SliceNet.num(message["dx_m"]), palette, see_through)
+	var room_box: Array = message["room_box"]
+	var lo: Array = room_box[0]
+	var hi: Array = room_box[1]
+	_room_panel.build(Vector3(SliceNet.num(lo[0]), SliceNet.num(lo[1]), SliceNet.num(lo[2])),
+		Vector3(SliceNet.num(hi[0]), SliceNet.num(hi[1]), SliceNet.num(hi[2])))  # server metres, as build() takes
 	_tick_s = SliceNet.num(message["tick_s"])
 	_status = "connected"
 
@@ -237,6 +251,10 @@ func _on_state(message: Dictionary) -> void:
 	_vendor_state = vendor["state"]
 	var room: Dictionary = message["room"]
 	var fan: String = "on" if room["fan_on"] else "off"
+	var fan_on: bool = room["fan_on"]
+	var tripped: bool = room["rack_tripped"]
+	_room_panel.show_room(SliceNet.num(room["air_c"]), fan_on, SliceNet.num(room["rack_c"]),
+		SliceNet.num(room["rack_trip_c"]), tripped)
 	_room_line = "room air %.1f C   fan intake %.1f C   fan %s   rack %.1f / %.0f C%s" % [
 		SliceNet.num(room["air_c"]), SliceNet.num(room["intake_c"]), fan,
 		SliceNet.num(room["rack_c"]), SliceNet.num(room["rack_trip_c"]), "  TRIPPED" if room["rack_tripped"] else "",
@@ -465,6 +483,8 @@ func _read_input(delta: float) -> void:
 	if _pressed_once(KEY_H):
 		_heat_view = not _heat_view
 		_voxels.set_show_heat(_heat_view)
+	if _pressed_once(KEY_C):
+		_cut_away = not _cut_away
 	var wish: Vector2 = Vector2(_axis(KEY_D, KEY_A), _axis(KEY_W, KEY_S))
 	var kindle: bool = _pressed_once(KEY_F)
 	if _args.has("demo"):
@@ -528,19 +548,27 @@ func _send_move(wish: Vector2, overdrive: bool, delta: float) -> void:
 
 func _place_camera() -> void:
 	var target: Vector3 = _body.position + Vector3(0.0, 0.6, 0.0)
+	if _args.has("look"):  # a capture aid: aim at a point in server metres, x,y,z (display only)
+		var look: String = _args["look"]
+		var p: PackedFloat64Array = look.split_floats(",")
+		target = SliceVoxels.to_godot(p[0], p[1], p[2])
 	var yaw: float = deg_to_rad(_orbit_deg)
 	var pitch: float = deg_to_rad(_pitch_deg)
 	# Behind the body: server -forward is (sin, -cos) in x, y, which is Godot (sin, _, cos).
 	var back: Vector3 = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	_camera.position = target + back * CAMERA_DISTANCE_M
 	_camera.look_at(target)
+	var feet: Vector3 = _body.position - Vector3(0.0, 0.9, 0.0)
+	_voxels.set_cut(_cut_away, feet, Vector2(back.x, back.z), feet.y + CUT_HEIGHT_M)
+	_room_panel.set_cut(_cut_away, feet, Vector2(back.x, back.z))
 
 
 func _hud_text() -> String:
 	var lines: PackedStringArray = PackedStringArray([
-		"slice2-1  %s  %d fps" % [_status, Engine.get_frames_per_second()],
+		"%s  %s  %d fps" % [SliceNet.VERSION, _status, Engine.get_frames_per_second()],
 		"state %.1f KB/tick   speed %.2f m/s   drive work %.0f J" % [_state_kb, _speed, _work_j],
-		"burning: %s   heat view (H): %s" % [", ".join(PackedStringArray(_flames.keys())), "on" if _heat_view else "off"],
+		"burning: %s   heat view (H): %s   cut-away (C): %s" % [", ".join(PackedStringArray(_flames.keys())),
+			"on" if _heat_view else "off", "on" if _cut_away else "off"],
 		_room_line,
 		"WASD move   Shift Overdrive   F kindle   Space strike   Enter talk   Q/E or drag orbit   vendor: %s" % _vendor_state,
 	])

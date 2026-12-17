@@ -17,6 +17,9 @@ from slice2_server.wire import pack_cells
 # fire goes into the bulk (there is no surface skin in the world until fire's rung 6b), so this channel is what
 # shows a fire warming its fuel before anything glows.
 HEAT_LOW_C, HEAT_HIGH_C = 20.0, 500.0
+# The materials the client draws see-through (S2-8, display only). Radiation's ray reads its own property,
+# ``los.PASSING``, which glass is not in: the window is transparent to the eye and opaque to the ray, for now (R5).
+SEE_THROUGH = ("glass",)
 
 
 def client_state(sim: Sim) -> dict[str, object]:

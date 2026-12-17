@@ -23,11 +23,11 @@ from pathlib import Path
 from typing import IO
 
 from maxim_overdrive import data
-from slice2_server import WIRE_VERSION
+from slice2_server import WIRE_VERSION, alley
 from slice2_server.intents import Intent, Say, parse
 from slice2_server.logbook import MAX_TICK
 from slice2_server.sim import Sim
-from slice2_server.view import client_state
+from slice2_server.view import SEE_THROUGH, client_state
 from slice2_server.voice import Line, Voice, facts
 from slice2_server.wire import FrameReader, WireRefused, encode
 
@@ -287,9 +287,13 @@ class Server:
 
     def _welcome(self) -> dict[str, object]:
         f = self.sim.frame
-        palette = {str(m.id): list(m.color_rgb) for m in data.materials().by_id.values()}
+        table = data.materials()
+        palette = {str(m.id): list(m.color_rgb) for m in table.by_id.values()}
+        see_through = sorted(table.by_name[name].id for name in SEE_THROUGH)
         return {"type": "welcome", "version": WIRE_VERSION, "shape": list(f.shape), "dx_m": f.dx_m,
-                "tick_s": self.sim.tick_s, "palette": palette}  # fmt: skip
+                "tick_s": self.sim.tick_s, "palette": palette, "see_through": see_through,
+                "room_box": [[alley.DATA_CENTER_X[0], alley.DATA_CENTER_Y[0], alley.FLOOR_TOP_M],
+                             [alley.DATA_CENTER_X[1], alley.DATA_CENTER_Y[1], alley.WALL_TOP_M]]}  # fmt: skip
 
     def _refuse(self, exc: WireRefused) -> None:
         self._send(encode({"type": "error", "code": exc.code, "detail": exc.detail}))

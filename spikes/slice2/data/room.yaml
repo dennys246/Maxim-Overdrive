@@ -1,5 +1,5 @@
 # The data center behind the north wall (docs/plans/slice2.md §3.3): gamey tunables for slice2_server/room.py.
-version: slice2-1
+version: slice2-2
 room:
   capacity_j_k: 200000.0   # 36 m^3 of air is 43 kJ/K; the rest stands for the room's light contents (gamey)
   fan_flow_kg_s: 0.5       # about 0.4 m^3/s: a large exhaust fan

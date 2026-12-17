@@ -85,6 +85,8 @@ def test_a_session_handshakes_receives_states_and_replays(tmp_path: Path) -> Non
         got = _messages(sock, until=6)
     assert got[0]["type"] == "welcome"
     assert got[0]["shape"] == [60, 20, 24]
+    assert got[0]["see_through"] == [3], "glass, which the client draws transparent (S2-8)"
+    assert got[0]["room_box"] == [[2.0, 4.0, 0.4], [6.0, 7.0, 4.4]], "where the client draws the room behind the window"
     assert any(m["type"] == "error" and m["code"] == "bad_intent" for m in got), "a bad intent gets a reply"
     assert any(m["type"] == "state" for m in got), "and the connection stays up"
     path = tmp_path / "session.jsonl"

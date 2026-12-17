@@ -1,10 +1,10 @@
 class_name SliceNet
 extends RefCounted
-## The slice2-1 wire, client side: length-prefixed JSON over TCP to 127.0.0.1 (spikes/slice2/slice2_server/wire.py).
+## The slice2-2 wire, client side: length-prefixed JSON over TCP to 127.0.0.1 (spikes/slice2/slice2_server/wire.py).
 ## StreamPeerTCP, not WebSocketPeer: the slice's server is stdlib Python, which has no WebSocket server, and raw TCP
 ## with a length prefix is the simplest framing both ends can share. Step 7 designs the real protocol.
 
-const VERSION: String = "slice2-1"
+const VERSION: String = "slice2-2"
 
 var _peer: StreamPeerTCP = StreamPeerTCP.new()
 var _buffer: PackedByteArray = PackedByteArray()
