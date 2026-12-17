@@ -191,7 +191,7 @@ def test_the_reader_refuses_lanes_on_a_line_whose_header_lists_none_or_that_didn
 
 
 def test_chains_refuse_a_report_whose_lanes_are_not_the_headers():
-    with pytest.raises(ValueError, match="the header lists"):
+    with pytest.raises(RuntimeError, match="the header lists"):
         Chains(("probe",)).advance(1, (("other", bytes(32)),))
 
 

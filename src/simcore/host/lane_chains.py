@@ -36,6 +36,10 @@ class LaneLine:
 NO_LANES = LaneLine()  # an unpublished line's, or any line's when the header lists no lane
 
 
+def _chain(last: bytes, digest: bytes) -> bytes:
+    return hashlib.sha256(last + digest).digest()
+
+
 def _combined(chains: Sequence[bytes]) -> bytes:
     return hashlib.sha256(b"".join(chains)).digest()
 
@@ -56,17 +60,18 @@ class Chains:
         if not self.names:
             return NO_LANES
         if tuple(name for name, _ in digests) != self.names:
-            raise ValueError(f"tick {tick} digested lanes {[n for n, _ in digests]}; the header lists {self.names}")
+            # The writer and replay build Chains from the simulation whose reports they pass: a mismatch is their bug.
+            raise RuntimeError(f"tick {tick} digested lanes {[n for n, _ in digests]}; the header lists {self.names}")
         for name, digest in digests:
-            self._chains[name] = hashlib.sha256(self._chains[name] + digest).digest()
+            self._chains[name] = _chain(self._chains[name], digest)
         return self._line(tick)
 
     def _line(self, tick: int) -> LaneLine:
-        combined = _combined([self._chains[n] for n in self.names])
+        joint = _combined([self._chains[n] for n in self.names])
         if not self._due(tick):
-            return LaneLine(combined)
+            return LaneLine(joint)
         self._last = tick
-        return LaneLine(combined, tuple((n, self._chains[n]) for n in self.names))
+        return LaneLine(joint, tuple((n, self._chains[n]) for n in self.names))
 
     def placed(self, tick: int, status: str, line: LaneLine) -> None:
         """Refuse ``line``'s lane members (``bad_shape``) unless they are where the rule puts them: null off a published
@@ -87,6 +92,6 @@ class Chains:
         if tuple(name for name, _ in line.lane_chains) != self.names:
             message = "lane_chains name exactly the header's lanes"
             raise Refused(message, code=RefusalCode.BAD_SHAPE, field="lane_chains")
-        if _combined([chain for _, chain in line.lane_chains]) != line.lanes:
+        if _combined([value for _, value in line.lane_chains]) != line.lanes:
             raise Refused("lane_chains don't combine to the line's lanes", code=RefusalCode.BAD_SHAPE, field="lanes")
         self._last = tick
