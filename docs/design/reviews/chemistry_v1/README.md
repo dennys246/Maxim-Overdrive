@@ -29,5 +29,5 @@ one file per lens and round.
 | Physics and resolution | 0 | 5 | 5 |
 | Determinism and replay | 0 | 0 | 2 |
 
-The owner ruled four findings on 2026-12-17 (O188): P1 is fixed in v1, P3's bound is per residue, A2's two bounds are
+The owner ruled four findings on 2026-12-17 (O190): P1 is fixed in v1, P3's bound is per residue, A2's two bounds are
 confirmed, and T2's remaining load time is a known gap until step 8.

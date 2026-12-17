@@ -15,27 +15,22 @@ The core reads no files; ``simcore.adapters.loaders`` does.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
 from simcore.core.checks import shown
 from simcore.core.converters import Choice
-from simcore.core.fuel_closure import (
-    COMPOSITION,
-    SURFACE_T_HALF_DIGIT_K,
-    Move,
-    atoms_close,
-    elemental,
-    fractions_sum,
-    heats_close,
-)
+from simcore.core.fuel_closure import Move, atoms_close, heats_close
+from simcore.core.fuel_composition import COMPOSITION, elemental, fractions_sum
 from simcore.core.fuel_fields import (
     ID,
+    KELVIN,
     MAX_ENTRIES,
     NAME,
     PROVENANCE,
+    SURFACE_T_HALF_DIGIT_K,
     Amounts,
     checked,
     dangling,
@@ -43,64 +38,12 @@ from simcore.core.fuel_fields import (
     names_once,
     sums_to_one,
 )
+from simcore.core.fuel_thermal import QUANTITIES, RAMP, Ramp, thermal_property
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.schema import Bad, Field, Format, MapOf, Nested, Real, Schema, Tagged, item_count
+from simcore.core.schema import Field, Format, MapOf, Nested, Real, Schema
 
 GAS_CONSTANT_J_MOLK = 8.314462618  # the SI value (exact since 2019)
 ZERO_C_K = 273.15
-MAX_RAMP_POINTS = 64  # a budget before allocation (boundaries §5.4); FDS's published RAMPs hold a handful
-_KELVIN = Real(lo=0.0, lo_open=True, hi=1e4)
-
-
-@dataclass(frozen=True)
-class RampPoints:
-    """A RAMP's points, ``[[T_k, value], ...]``: 2 to ``max_points`` pairs, temperatures strictly rising within
-    ``_KELVIN``, each value read by ``value``. Counted before any pair is read."""
-
-    value: Real
-    max_points: int = MAX_RAMP_POINTS
-
-    def convert(self, value: object, what: str) -> tuple[tuple[float, float], ...]:
-        if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
-            raise Refused(f"{what} must be a list of points, got {shown(value)}", code=RefusalCode.BAD_SHAPE)
-        if not 2 <= item_count(value) <= self.max_points:
-            code = RefusalCode.OVER_BUDGET if item_count(value) > self.max_points else RefusalCode.BAD_SHAPE
-            raise Refused(f"{what} must be a list of 2 to {self.max_points} points", code=code)
-        points: list[tuple[float, float]] = []
-        for i, pair in enumerate(value):
-            if not isinstance(pair, Sequence) or isinstance(pair, (str, bytes)) or item_count(pair) != 2:
-                raise Refused(f"{what}[{i}] must be [T_k, value], got {shown(pair)}", code=RefusalCode.BAD_SHAPE)
-            t_k = _KELVIN.convert(pair[0], f"{what}[{i}] temperature")
-            if points and t_k <= points[-1][0]:
-                message = f"{what}[{i}]: temperatures must rise, got {t_k!r} after {points[-1][0]!r}"
-                raise Refused(message, code=RefusalCode.OUT_OF_RANGE)
-            points.append((t_k, self.value.convert(pair[1], f"{what}[{i}] value")))
-        return tuple(points)
-
-    @property
-    def bad(self) -> Bad:
-        too_many = [[300.0 + i, 1.0] for i in range(self.max_points + 1)]
-        shapes: Bad = (({}, RefusalCode.BAD_SHAPE), ([[300.0, 1.0]], RefusalCode.BAD_SHAPE))
-        pairs: Bad = (([[1.0], [2.0]], RefusalCode.BAD_SHAPE), ([[400.0, 1.0], [300.0, 1.0]], RefusalCode.OUT_OF_RANGE))
-        return (*shapes, *pairs, (too_many, RefusalCode.OVER_BUDGET))
-
-
-# fire_solid §4.1: k(T) and c(T) are constants or RAMPs, FDS's piecewise-linear tables, held flat past their ends. The
-# solid's matrix is strictly diagonally dominant for positive k and c, so every value is positive.
-_QUANTITIES = {"conductivity": ("W/(m K)", 1e3), "specific_heat": ("J/(kg K)", 1e5)}
-RAMP = Schema(
-    (
-        Field("quantity", Choice(tuple(_QUANTITIES))),
-        Field("points", RampPoints(Real(lo=0.0, lo_open=True, hi=1e5)), units="K, quantity", provenance=PROVENANCE),
-    )
-)
-
-
-def _property(quantity: str) -> Tagged:
-    """A component's ``quantity``: a cited constant (``kind: constant``, the default) or a RAMP named by ``ramp``."""
-    units, hi = _QUANTITIES[quantity]
-    constant = Schema((Field("value", Real(lo=0.0, lo_open=True, hi=hi), units=units, provenance=PROVENANCE),))
-    return Tagged("kind", "constant", {"constant": constant, "ramp": Schema((Field("ramp", NAME),))})
 
 
 _FRACTION = Real(lo=0.0, lo_open=True, hi=1.0)
@@ -109,8 +52,8 @@ COMPONENT = Schema(
         Field("id", ID),
         Field("density_kg_m3", Real(lo=0.05, hi=1e5), units="kg/m3", provenance=PROVENANCE),  # materials' bounds
         # fire_solid §4.1: what the solid reads of every component, the liquid a melt makes included
-        Field("conductivity", _property("conductivity")),
-        Field("specific_heat", _property("specific_heat")),
+        Field("conductivity", thermal_property("conductivity")),
+        Field("specific_heat", thermal_property("specific_heat")),
         Field("emissivity", Real(lo=0.0, lo_open=True, hi=1.0), units="1", provenance=PROVENANCE),
         # in-depth absorption (§4.1); a large coefficient recovers surface absorption, as pine's opaque sets use
         Field("absorption_coefficient_per_m", Real(lo=0.0, lo_open=True, hi=1e9), units="1/m", provenance=PROVENANCE),
@@ -148,7 +91,7 @@ TRANSITION = Schema(
         Field("kind", Choice(TRANSITION_KINDS)),
         Field("reactant", NAME),
         Field("product", NAME),
-        Field("t_k", _KELVIN, units="K", provenance=PROVENANCE),
+        Field("t_k", KELVIN, units="K", provenance=PROVENANCE),
         Field("latent_heat_j_kg", Real(lo=0.0, lo_open=True, hi=1e8), units="J/kg", provenance=PROVENANCE),
     )
 )
@@ -266,31 +209,6 @@ class Reaction:
         if t_k < self.t_cut_k:
             return 0.0
         return self.a_per_s * math.exp(-self.e_j_mol / (GAS_CONSTANT_J_MOLK * t_k))
-
-
-@dataclass(frozen=True)
-class Ramp:
-    """A property against temperature (fire_solid §4.1), FDS's RAMP: linear between its points, flat past its ends."""
-
-    name: str
-    quantity: str
-    points: tuple[tuple[float, float], ...]
-    provenance: Provenance
-
-    def __post_init__(self) -> None:
-        what = f"ramp {NAME.convert(self.name, 'a ramp name')}"
-        checked(self, RAMP, what, {"quantity": self.quantity, "points": self.points, "provenance": self.provenance})
-
-    def value(self, t_k: float) -> float:
-        """The property at ``t_k`` kelvin."""
-        points = self.points
-        if t_k <= points[0][0]:
-            return points[0][1]
-        for i in range(1, len(points)):
-            (t0, v0), (t1, v1) = points[i - 1], points[i]
-            if t_k <= t1:
-                return v0 + (v1 - v0) * (t_k - t0) / (t1 - t0)
-        return points[-1][1]
 
 
 @dataclass(frozen=True)
@@ -442,7 +360,7 @@ def _transitions_resolve(chem: Chemistry) -> None:
 def _properties_resolve(chem: Chemistry) -> None:
     """A property given as a RAMP names a RAMP of that quantity: a conductivity never reads a specific heat's table."""
     for name, component in sorted(chem.components.items()):
-        for quantity in _QUANTITIES:
+        for quantity in QUANTITIES:
             prop = component.properties[quantity]
             if prop["kind"] == "ramp":
                 ramp = chem.ramps.get(prop["ramp"])

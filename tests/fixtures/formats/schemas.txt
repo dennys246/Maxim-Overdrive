@@ -31,7 +31,7 @@ chemistry v1 held_by_others=False content=True old={0: 'refused'}
   chemistry.components.conductivity[kind=constant].provenance.value.source: Citation Citation(max_chars=512) (required)
   chemistry.components.conductivity[kind=ramp].ramp: Text Text(max_chars=128, reserved=()) (required)
   chemistry.components.specific_heat: Tagged  (required)
-  chemistry.components.specific_heat[kind=constant].value: Real Real(lo=0.0, hi=100000.0, lo_open=True) (required, units J/(kg K), provenance)
+  chemistry.components.specific_heat[kind=constant].value: Real Real(lo=100.0, hi=100000.0, lo_open=False) (required, units J/(kg K), provenance)
   chemistry.components.specific_heat[kind=constant].provenance: _Cited  (required)
   chemistry.components.specific_heat[kind=constant].provenance.value: Nested  (required)
   chemistry.components.specific_heat[kind=constant].provenance.value.tag: Choice Choice(words=('derived', 'engineering', 'primary', 'secondhand')) (required)

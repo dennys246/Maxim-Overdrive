@@ -9,7 +9,7 @@ from __future__ import annotations
 import copy
 import functools
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -20,17 +20,19 @@ from hypothesis import event, given, settings
 from hypothesis import strategies as st
 
 from maxim_overdrive import data
-from simcore.core.chemistry import CHEMISTRY, Chemistry, Ramp, RampPoints, Transition
+from simcore.core.chemistry import CHEMISTRY, Chemistry, Transition
 from simcore.core.fuel_catalogue import (
     MAX_TRUNCATED_TEMPERATURE_K,
     RECIPE,
     TRUNCATION_WINDOW_S,
     FuelCatalogue,
     Recipe,
-    largest_fractions,
 )
-from simcore.core.fuel_closure import Move, atoms_close, elemental, fractions_sum, heats_close
-from simcore.core.fuel_fields import ATOMIC_WEIGHTS, PROVENANCE
+from simcore.core.fuel_closure import Move, atoms_close, heats_close
+from simcore.core.fuel_composition import ATOMIC_WEIGHTS, elemental, fractions_sum
+from simcore.core.fuel_feeds import Feeds
+from simcore.core.fuel_fields import PROVENANCE
+from simcore.core.fuel_thermal import Ramp, RampPoints, thermal_property
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Real, schemas_within
 
@@ -182,7 +184,7 @@ def test_a_reaction_and_a_transition_are_never_one_name():
 def test_a_melts_liquid_can_hold_all_its_solids_share():
     # the board's wax loading (50 of 775.86 + 50 kg/m3 of bulk) reaches its liquid whole, through the melt
     board = _recipe(BOARD)
-    largest = largest_fractions(board, board.loadings, _chemistry())
+    largest = Feeds.of(_chemistry()).largest(board.components, board.bulk_density_kg_m3, board.loadings)
     assert largest["wax_liquid_like"] == largest["wax_like"] == pytest.approx(50.0 / (775.8620689655172 + 50.0))
 
 
@@ -216,15 +218,15 @@ def test_a_skeleton_that_melts_drips_so_it_is_refused():
 # -- the truncation bound in temperature (fire_solid §4.2, O179 R2) ----------------------------------------------------
 
 
-@pytest.mark.parametrize(("heat", "ok"), [(1.2e8, True), (-1.2e8, True), (1.5e8, False), (-1.5e8, False)])
+@pytest.mark.parametrize(("heat", "ok"), [(1.6e8, True), (-1.6e8, True), (1.7e8, False), (-1.7e8, False)])
 def test_no_recipes_cutoffs_leave_more_than_the_temperature_bound(heat, ok):
-    # The stick is all cellulose_like (w = 1), which yields char_like (w = 0.25): the smallest specific heat it can
-    # hold at T∞,max + δ = 298.15 K is char's 1000 J/(kg K) (cellulose's RAMP is 1300 there). So the bound falls at
-    # |ΔH| = 0.05 K x 1000 / (k(400 K) x 1500 s); either sign of ΔH counts.
+    # Per kilogram of what remains (O190): a remainder of cellulose_like holds pyrolysis's unreleased heat on its own
+    # specific heat at T∞,max + δ = 298.15 K, its RAMP's 1300 J/(kg K). So the bound falls at
+    # |ΔH| = 0.05 K x 1300 / (k(400 K) x 1500 s); either sign of ΔH counts.
     chem = _chemistry()
     k = chem.reactions["pyrolysis_like"].rate_per_s(400.0)
-    threshold = MAX_TRUNCATED_TEMPERATURE_K * 1000.0 / (k * TRUNCATION_WINDOW_S)
-    assert 1.2e8 < threshold < 1.5e8  # 1.28e8: each case is on its side, and with c = 1300 1.5e8 would pass
+    threshold = MAX_TRUNCATED_TEMPERATURE_K * 1300.0 / (k * TRUNCATION_WINDOW_S)
+    assert 1.6e8 < threshold < 1.7e8  # 1.665e8: each case is on its side; with char's 1000, 1.6e8 would be refused
 
     def edit(doc: dict[str, Any]) -> None:
         doc["reactions"]["pyrolysis_like"]["heat_of_reaction_j_kg"] = heat
@@ -232,7 +234,9 @@ def test_no_recipes_cutoffs_leave_more_than_the_temperature_bound(heat, ok):
     if ok:
         _catalogue(chemistry=_chemistry(edit))
     else:
-        error = _refused(RefusalCode.CUTOFF_TRUNCATES, lambda: _catalogue(chemistry=_chemistry(edit)), "K of heat")
+        error = _refused(
+            RefusalCode.CUTOFF_TRUNCATES, lambda: _catalogue(chemistry=_chemistry(edit)), "K in a remainder"
+        )
         assert error.field == "t_cut_k"
 
 
@@ -334,7 +338,7 @@ def test_two_solved_compositions_in_one_move_are_refused():
     def edit(doc: dict[str, Any]) -> None:
         doc["components"]["char_like"]["composition"] = {"kind": "solved"}
 
-    _refused(RefusalCode.ATOM_BALANCE, lambda: _chemistry(edit), "char_like and volatiles_like are both solved")
+    _refused(RefusalCode.ATOM_BALANCE, lambda: _chemistry(edit), "char_like, volatiles_like are all solved")
 
 
 def test_a_solved_composition_no_move_reaches_is_refused():
@@ -397,14 +401,25 @@ def test_a_hess_cycle_that_does_not_close_is_refused(off, ok):
 
 @pytest.mark.parametrize(("split", "ok"), [(1e-7, True), (1e-9, False)])
 def test_a_hess_solve_conditioned_past_its_bound_is_refused(split, ok):
-    # Two reactions on x whose yields differ by `split`: the condition number is about 1.4/split, and the bound is
-    # 50 J/kg / (1e-12 x 4e5 J/kg) = 1.25e8, so 1e-7 (1.4e7) passes and 1e-9 (1.4e9) can't tell a cycle from a closure
-    moves = [Move("reaction a", "x", {"y": 1.0}, 4e5), Move("reaction b", "x", {"y": 1.0 - split, "z": split}, 4e5)]
+    # Two reactions on x whose yields differ by `split` (condition number 2.31/split, measured), beside a closed cycle
+    # u -> v -> u, so the set has a cycle and its residual could move with the yields. The bound is
+    # 50 J/kg / (1e-12 x ||b||, 5.66e5 J/kg) = 8.8e7, so 1e-7 (2.3e7) passes and 1e-9 (2.3e9) can't tell a cycle from a
+    # closure
+    pair = [Move("reaction a", "x", {"y": 1.0}, 4e5), Move("reaction b", "x", {"y": 1.0 - split, "z": split}, 4e5)]
+    cycle = [Move("reaction c", "u", {"v": 1.0}, 1e3), Move("reaction d", "v", {"u": 1.0}, -1e3)]
     if ok:
-        heats_close(moves, 50.0)
+        heats_close(pair + cycle, 50.0)
     else:
-        error = _refused(RefusalCode.HEAT_BALANCE, lambda: heats_close(moves, 50.0), "condition number")
+        error = _refused(RefusalCode.HEAT_BALANCE, lambda: heats_close(pair + cycle, 50.0), "condition number")
         assert error.field == "yields"
+
+
+def test_a_set_with_no_cycle_is_never_refused_for_its_conditioning():
+    # Physics P4: with no cycle the solve is exact and its residual can't move, however close two moves' yields are
+    split = 1e-9
+    heats_close(
+        [Move("reaction a", "x", {"y": 1.0}, 4e5), Move("reaction b", "x", {"y": 1 - split, "z": split}, 4e5)], 50.0
+    )
 
 
 def test_a_hess_solve_that_fails_is_refused_with_the_gates_one_type(monkeypatch):
@@ -488,12 +503,25 @@ def _apply(doc: dict[str, Any], path: tuple[str, ...], how: str, junk: object, f
         node = node[parent]
     if not isinstance(node, dict) or key not in node:
         return
-    if how == "drop":
+    if how == "shift":  # move a share of one yield to another, keeping their sum (Trust T6: reaches tiny yields)
+        _shift(node[key], factor)
+    elif how == "drop":
         del node[key]
     elif how == "junk":
         node[key] = junk
+    elif type(node[key]) is int and how == "round":
+        node[key] = max(1, round(node[key] * factor))  # a count stays a count
     elif type(node[key]) in (int, float):
         node[key] = node[key] * factor
+    elif isinstance(node[key], list) and all(type(v) in (int, float) for v in node[key]):
+        node[key] = [v * factor for v in node[key]]  # a range: both ends together
+
+
+def _shift(yields: object, share: float) -> None:
+    if isinstance(yields, dict) and len(yields) >= 2:
+        a, b = sorted(yields)[:2]
+        moved = yields[a] * share
+        yields[a], yields[b] = yields[a] - moved, yields[b] + moved
 
 
 def _closed_doc() -> dict[str, Any]:
@@ -525,7 +553,11 @@ _CLOSED = _closed_doc()
 _CLOSURE_KEYS = ("atoms", "heat_of_reaction_j_kg", "latent_heat_j_kg")
 _CLOSED_PATHS = [p for p in _paths(_CLOSED) if "provenance" not in p and any(k in p for k in _CLOSURE_KEYS)]
 _NEAR_ONE = st.sampled_from([1.0 + 1e-9, 1.0 - 1e-9, 0.5, 2.0]) | st.floats(0.1, 3.0)
-_CLOSED_EDIT = st.tuples(st.sampled_from(_CLOSED_PATHS), st.just("scale"), st.none(), _NEAR_ONE)
+_CLOSED_YIELDS = [p for p in _paths(_CLOSED) if p[-1] == "yields" and "provenance" not in p]
+_SHARE = st.sampled_from([1.0 - 1e-13, 1.0 - 1e-6, 1e-9, -0.1]) | st.floats(0.0, 1.0)
+_CLOSED_EDIT = st.tuples(st.sampled_from(_CLOSED_PATHS), st.just("scale"), st.none(), _NEAR_ONE) | st.tuples(
+    st.sampled_from(_CLOSED_YIELDS), st.just("shift"), st.none(), _SHARE
+)
 
 
 @settings(max_examples=300, deadline=None)
@@ -541,3 +573,90 @@ def test_the_chemistry_loader_builds_or_refuses_any_edit_of_a_good_file_never_cr
         event("built")
     except Refused as refused:
         event(f"refused {refused.code.value}")
+
+
+_RECIPE_PATHS = [(i, p) for i, doc in enumerate((STICK, BOARD)) for p in _paths(doc) if "provenance" not in p]
+
+
+def _at(doc: object, path: tuple[str, ...]) -> object:
+    for key in path:
+        doc = doc[key]  # type: ignore[index]
+    return doc
+
+
+# Half of them a numeric field scaled near 1, so a recipe stays well formed and reaches the catalogue's own checks
+_RECIPE_NUMBERS = [
+    (i, p) for i, p in _RECIPE_PATHS if p != ("version",) and isinstance(_at((STICK, BOARD)[i], p), (int, float, list))
+]
+# Each a number scaled within a few times either way: the file fuzz (test_validation) and each format's own tests reach
+# the field checks, so these keep the recipes well formed and reach the catalogue's checks behind them
+_SCALE = _NEAR_ONE | st.floats(0.3, 3.0)
+_RECIPE_EDIT = st.tuples(st.sampled_from(_RECIPE_NUMBERS), st.just("round"), st.none(), _SCALE)
+# The chemistry beneath, edited as its kinetics, heats and thermal values scaled: the cutoff bounds and node sizes
+_CHEM_NUMBERS = [p for p in _PATHS if p[0] != "version" and "provenance" not in p and type(_at(CHEM_DOC, p)) is float]
+_CHEM_NEAR = st.tuples(st.sampled_from(_CHEM_NUMBERS), st.just("scale"), st.none(), _SCALE | st.floats(10.0, 1e3))
+
+
+@settings(max_examples=300, deadline=None)
+@given(recipe_edits=st.lists(_RECIPE_EDIT, min_size=1, max_size=3), chem_edits=st.lists(_CHEM_NEAR, max_size=1))
+def test_the_catalogue_builds_or_refuses_any_edit_of_good_recipes_never_crashes(recipe_edits, chem_edits):
+    # Trust T6: the catalogue's own checks (limits, loadings, retention, nodes, cutoffs) under edits of its recipes and,
+    # at times, of the chemistry beneath them; every refusal is coded
+    docs, chem_doc = [copy.deepcopy(STICK), copy.deepcopy(BOARD)], copy.deepcopy(CHEM_DOC)
+    for (i, path), how, junk, factor in recipe_edits:
+        _apply(docs[i], path, how, junk, factor)
+    for edit in chem_edits:
+        _apply(chem_doc, *edit)
+    try:
+        chem = Chemistry.from_document(CHEMISTRY.read(chem_doc, "chemistry"))
+        recipes = tuple(Recipe.from_document(RECIPE.read(d, "recipe")) for d in docs)
+        FuelCatalogue(data.materials(), chem, recipes, data.world_limits())
+        event("built")
+    except Refused as refused:
+        event(f"refused {refused.code.value}")
+
+
+@pytest.mark.parametrize(("quantity", "most"), [("conductivity", 1e3), ("specific_heat", 1e5)])
+def test_a_constant_thermal_property_is_held_to_its_quantitys_bounds(quantity, most):
+    prop = thermal_property(quantity)
+    cited = {"tag": "engineering", "source": "synthetic test fixture"}
+    assert prop.convert({"value": most, "provenance": {"value": cited}}, quantity)["value"] == most
+    with pytest.raises(Refused) as caught:
+        prop.convert({"value": most * 1.01, "provenance": {"value": cited}}, quantity)
+    assert caught.value.code is RefusalCode.OUT_OF_RANGE
+
+
+@pytest.mark.parametrize(("y", "ok"), [(1e-3, True), (6.1e-7, True), (5.9e-7, False), (1e-13, False), (5e-324, False)])
+def test_a_solved_composition_is_held_to_an_authored_ones_precision(y, ok):
+    # Trust T1, Executor E1: a move closes to 3e-12 per kg, so a product solved at yield y is known to 3e-12 / y; past
+    # an authored value's 5e-6 (a yield below 6e-7) it is refused, as is the subnormal yield that once made it infinite
+    moves = [Move("reaction r", "a", {"b": 1.0 - y, "t": y}, 0.0)]
+    given: dict[str, Mapping[str, float] | None] = {"a": {"C": 1.0}, "b": {"C": 1.0}, "t": None}
+    if ok:
+        assert atoms_close(given, moves)["t"] == pytest.approx({"C": 1.0})
+    else:
+        _refused(RefusalCode.ATOM_BALANCE, lambda: atoms_close(given, moves), "solves it only to")
+
+
+@pytest.mark.parametrize(("value", "ok"), [(100.0, True), (99.9, False), (2.13, False)])
+@pytest.mark.parametrize("as_ramp", [False, True])
+def test_a_specific_heat_is_at_least_the_material_tables_floor(value, ok, as_ramp):
+    # Trust T3, Physics P9: 2.13 is FDS's kJ/(kg K) for a J/(kg K) field; below 100 the first node could be infinite
+    def edit(doc: dict[str, Any]) -> None:
+        if as_ramp:
+            doc["ramps"]["cellulose_like_c"]["points"][0][1] = value
+        else:
+            doc["components"]["char_like"]["specific_heat"]["value"] = value
+
+    if ok:
+        _chemistry(edit)
+    else:
+        _refused(RefusalCode.OUT_OF_RANGE, lambda: _chemistry(edit))
+
+
+def test_a_ramps_values_are_held_to_its_quantitys_bounds():
+    # Trust T4, Executor E5: a conductivity RAMP at 5e4 was admitted though a constant 5e4 is refused
+    def edit(doc: dict[str, Any]) -> None:
+        doc["ramps"]["wax_liquid_like_k"]["points"][0][1] = 5e4
+
+    _refused(RefusalCode.OUT_OF_RANGE, lambda: _chemistry(edit), "points.0. value|points\\[0\\] value")

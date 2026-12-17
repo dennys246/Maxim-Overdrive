@@ -8,7 +8,8 @@ import dataclasses
 import functools
 import math
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -22,16 +23,19 @@ from simcore.core import chemistry as chem
 from simcore.core import fuel_fields
 from simcore.core.chemistry import CHEMISTRY, COMPONENT, REACTION, Chemistry, Component, Cutoff, Reaction, Species
 from simcore.core.fuel_catalogue import (
+    DEPTH,
+    KINDS,
     RECIPE,
+    TRUNCATION_WINDOW_S,
     FuelCatalogue,
     Interval,
     Recipe,
     Variant,
     bulk_tolerance,
     first_node_m,
-    largest_fractions,
     node_reach_m,
 )
+from simcore.core.fuel_feeds import Feeds
 from simcore.core.fuel_fields import (
     PROVENANCE,
     Amounts,
@@ -93,6 +97,10 @@ def _catalogue(
         edit_recipes(docs)
     recipes = tuple(_recipe(d) for d in docs)
     return FuelCatalogue(data.materials(), chemistry or _chemistry(), recipes, limits or data.world_limits())
+
+
+def _largest(recipe: Recipe, loadings: Mapping[str, float], chemistry: Chemistry) -> Mapping[str, float]:
+    return Feeds.of(chemistry).largest(recipe.components, recipe.bulk_density_kg_m3, loadings)
 
 
 def _refused(code: RefusalCode, build: Callable[[], object], match: str | None = None) -> Refused:
@@ -616,7 +624,7 @@ def test_a_product_is_weighted_by_the_most_it_can_become():
     # A cut reaction on char weighs what char can reach, not its share at insertion (none): 0.25 of the stick, through
     # pyrolysis_like's yield; a component on a cycle of reactions may reach anything, so it weighs 1
     stick = _recipe(RECIPE_DOCS[0])
-    assert dict(largest_fractions(stick, {}, _chemistry())) == {
+    assert dict(_largest(stick, {}, _chemistry())) == {
         "cellulose_like": 1.0,
         "char_like": 0.25,
         "wax_like": 0.0,
@@ -630,33 +638,150 @@ def test_a_product_is_weighted_by_the_most_it_can_become():
         # char turns back into cellulose, so its atoms are cellulose's (and pyrolysis solves the volatiles as those)
         doc["components"]["char_like"]["composition"] = doc["components"]["cellulose_like"]["composition"]
 
-    looped = largest_fractions(stick, {}, _chemistry(cycle))
+    looped = _largest(stick, {}, _chemistry(cycle))
     assert looped["cellulose_like"] == looped["char_like"] == 1.0
     assert looped["wax_like"] == 0.0
 
 
+def _smoke(doc: dict[str, Any], reaction: str, reactant: str, yields: dict[str, float]) -> None:
+    """Add ``reaction``, pyrolysis_like's kinetics on ``reactant``, yielding ``yields`` and, for the rest, a smoke of
+    its own that it solves; char loses its oxygen, so a reactant without any (wax, C25H52) can make it."""
+    doc["components"]["char_like"]["composition"]["fractions"] = {"C": 0.98, "H": 0.02}
+    rest = {}
+    if (left := 1.0 - math.fsum(yields.values())) > 0.0:
+        smoke = f"{reaction}_smoke"
+        doc["species"][smoke] = {"id": 4 + len(doc["species"]), "composition": {"kind": "solved"}}
+        rest = {smoke: left}
+    added = copy.deepcopy(doc["reactions"]["pyrolysis_like"])
+    added.update(reactant=reactant, yields={**yields, **rest})
+    doc["reactions"][reaction] = added
+
+
 def test_a_product_with_two_feeders_waits_for_both_and_sums_what_each_gives():
-    # char comes from cellulose (pyrolysis_like, 0.25) and from the board's wax loading once melted (wax_char_like,
-    # 0.2), so it is placed after both, the melt's liquid ready only after the wax, and weighs its own share plus what
-    # each can give it: the liquid's largest share is the wax's, all of which the melt moves
-    def second_feeder(doc: dict[str, Any]) -> None:
-        # an oxygen-free char, so the liquid wax (C25H52) can make it and leave a solved smoke with no negative element
-        doc["components"]["char_like"]["composition"]["fractions"] = {"C": 0.98, "H": 0.02}
-        doc["species"]["smoke_like"] = {"id": 4, "composition": {"kind": "solved"}}
-        wax_char = copy.deepcopy(doc["reactions"]["pyrolysis_like"])
-        wax_char.update(reactant="wax_liquid_like", yields={"char_like": 0.2, "smoke_like": 0.8})
-        doc["reactions"]["wax_char_like"] = wax_char
+    # char comes from cellulose (pyrolysis_like, 0.25) and from the wax pool (wax_char_like, 0.2), which cellulose
+    # also feeds (cellulose_wax_like, 0.1): so the wax pool is placed after cellulose, and char after both. It weighs
+    # its own share plus what each feeder can give it.
+    def feeders(doc: dict[str, Any]) -> None:
+        _smoke(doc, "cellulose_wax_like", "cellulose_like", {"wax_like": 0.1})
+        _smoke(doc, "wax_char_like", "wax_liquid_like", {"char_like": 0.2})
 
     board = _recipe(RECIPE_DOCS[1])
     loadings = {"wax_like": 50.0}
     total = board.bulk_density_kg_m3 + 50.0
-    start = {
-        n: board.components.get(n, 0.0) * board.bulk_density_kg_m3 / total for n in ("cellulose_like", "char_like")
-    }
-    wax = 50.0 / total
-    largest = largest_fractions(board, loadings, _chemistry(second_feeder))
-    assert largest["char_like"] == start["char_like"] + math.fsum([start["cellulose_like"] * 0.25, wax * 0.2])
-    assert largest["char_like"] > largest_fractions(board, loadings, _chemistry())["char_like"]
+    cellulose, char = (board.components[n] * board.bulk_density_kg_m3 / total for n in ("cellulose_like", "char_like"))
+    wax = 50.0 / total + math.fsum([cellulose * 0.1])
+    largest = _largest(board, loadings, _chemistry(feeders))
+    assert largest["wax_like"] == largest["wax_liquid_like"] == wax
+    assert largest["char_like"] == char + math.fsum([cellulose * 0.25, wax * 0.2])
+
+
+def test_a_melts_solid_can_hold_what_its_liquid_is_fed():
+    # a melt runs back when its liquid cools (fire_model §2.3), so the solid shares its liquid's pool: a reaction that
+    # feeds the liquid feeds the wax too (Executor E2, Trust T5)
+    def into_liquid(doc: dict[str, Any]) -> None:
+        _smoke(doc, "cellulose_wax_like", "cellulose_like", {"wax_liquid_like": 0.1})
+
+    chemistry = _chemistry(into_liquid)
+    largest = _largest(_recipe(RECIPE_DOCS[0]), {}, chemistry)
+    assert largest["wax_like"] == largest["wax_liquid_like"] == 0.1
+    feeds = Feeds.of(chemistry)  # and both, and cellulose through them, can become the liquid; char can't
+    assert [feeds.liquids_reached(n) for n in ("wax_like", "wax_liquid_like", "cellulose_like", "char_like")] == [
+        ("wax_liquid_like",),
+        ("wax_liquid_like",),
+        ("wax_liquid_like",),
+        (),
+    ]
+
+
+@pytest.mark.parametrize("product", ["wax_like", "wax_liquid_like"])
+def test_a_skeleton_that_can_become_a_liquid_through_a_reaction_is_refused(product):
+    # Executor E3, Physics P5: pyrolysis making wax that melts, or the liquid itself, drips out of the skeleton
+    def into(doc: dict[str, Any]) -> None:
+        _smoke(doc, "cellulose_wax_like", "cellulose_like", {product: 0.1})
+
+    found = _refused(RefusalCode.RETENTION_CAP, lambda: _catalogue(chemistry=_chemistry(into)), "can become wax_liquid")
+    assert found.field == "components"
+
+
+@pytest.mark.parametrize(("resin", "ok"), [(150.0, True), (250.0, False)])
+def test_a_loading_that_reacts_into_a_liquid_is_sized_as_that_liquid(resin, ok):
+    # resin (1500 kg/m3) turns into the wax's liquid (780): beside the wax loading at its 200 max, 250 of resin fills
+    # (200 + 250) / 780 = 0.577 of the 0.5 void as liquid, though only 0.389 as solids; 150 fills 0.449
+    def resin_like(doc: dict[str, Any]) -> None:
+        doc["components"]["resin_like"] = {**copy.deepcopy(doc["components"]["wax_like"]), "id": 9}
+        doc["components"]["resin_like"]["density_kg_m3"] = 1500.0
+        _smoke(doc, "resin_melt_like", "resin_like", {"wax_liquid_like": 1.0})
+
+    def loaded(docs: list[dict[str, Any]]) -> None:
+        docs[1]["loadings"]["resin_like"] = resin
+
+    build = partial(_catalogue, loaded, chemistry=_chemistry(resin_like))
+    if ok:
+        build()
+    else:
+        assert _refused(RefusalCode.RETENTION_CAP, build, "melted loadings").field == "loadings"
+
+
+def _constant_rate(doc: dict[str, Any], reaction: str, kt: float, n: float, heat: float) -> None:
+    """``reaction`` at a rate that is ``kt`` over the truncation window at its cutoff, of order ``n``, with ``heat``."""
+    doc["reactions"][reaction].update(a_per_s=kt / TRUNCATION_WINDOW_S, e_j_mol=0.0, n=n, heat_of_reaction_j_kg=heat)
+
+
+@pytest.mark.parametrize(("n", "ok"), [(1.0, True), (0.5, False)])
+def test_the_mass_bound_weighs_a_reaction_below_first_order_by_its_share_to_the_n(n, ok):
+    # Physics P2: char reaches 0.4 of the board without wax (0.2 skeleton + 0.8 x 0.25 by pyrolysis); at k·t = 6e-5
+    # first order drops 0.4 x 6e-5 = 2.4e-5, within 2.87e-5, but at n = 0.5 a layer's rate k·rho0·(rho/rho0)^n drops
+    # 0.4^0.5 x 6e-5 = 3.8e-5
+    def char_burn(doc: dict[str, Any]) -> None:
+        _smoke(doc, "char_burn_like", "char_like", {})
+        _constant_rate(doc, "char_burn_like", 6e-5, n, 0.0)
+
+    build = partial(_catalogue, chemistry=_chemistry(char_burn))
+    if ok:
+        build()
+    else:
+        _refused(RefusalCode.CUTOFF_TRUNCATES, build, "of its mass")
+
+
+@pytest.mark.parametrize(("heat", "ok"), [(4e7, True), (6e7, False)])
+def test_the_temperature_bound_is_per_kilogram_of_what_remains(heat, ok):
+    # Physics P3 (owner, O190): a burnt-out node may be all char, so char's k·t·|ΔH| lands on char's own 1000 J/(kg K):
+    # at k·t = 1e-6 the bound falls at |ΔH| = 0.05 x 1000 / 1e-6 = 5e7 J/kg, while weighted by char's largest share of
+    # the board, 0.4, it would read 6e7 as 0.024 K and admit it
+    def char_burn(doc: dict[str, Any]) -> None:
+        _smoke(doc, "char_burn_like", "char_like", {})
+        _constant_rate(doc, "char_burn_like", 1e-6, 1.0, -heat)
+
+    build = partial(_catalogue, chemistry=_chemistry(char_burn))
+    if ok:
+        build()
+    else:
+        _refused(RefusalCode.CUTOFF_TRUNCATES, build, "remainder of char_like")
+
+
+@pytest.mark.parametrize(("most", "ok"), [(50.0, True), (200.0, False)])
+def test_the_mass_bound_holds_at_every_corner_of_the_variant_box(most, ok):
+    # Executor E4: a reaction on the board's wax loading, k·t = 2e-4: at its default 50 kg/m3 the wax is 0.0606 of the
+    # object (1.2e-5 dropped), at the variant's 200 maximum 0.205 (4.1e-5, past 2.87e-5); only the max corner refuses
+    def wax_burn(doc: dict[str, Any]) -> None:
+        _smoke(doc, "wax_burn_like", "wax_like", {})
+        _constant_rate(doc, "wax_burn_like", 2e-4, 1.0, 0.0)
+
+    def variant(docs: list[dict[str, Any]]) -> None:
+        docs[1]["variants"]["wax_loading"]["max_kg_m3"] = most
+
+    build = partial(_catalogue, variant, chemistry=_chemistry(wax_burn))
+    if ok:
+        build()
+    else:
+        _refused(RefusalCode.CUTOFF_TRUNCATES, build, "board_like")
+
+
+def test_every_kind_says_how_deep_its_nodes_reach():
+    # Wire W4: a kind added to KINDS without a DEPTH row would fail with a bare KeyError, not a refusal
+    assert set(DEPTH) == {f.name for f in KINDS.fields}
+    for f in KINDS.fields:
+        assert DEPTH[f.name] in {g.name for g in f.convert.schema.fields}  # type: ignore[attr-defined]
 
 
 def test_leaving_retired_out_and_writing_it_empty_read_alike():
@@ -842,3 +967,12 @@ def test_the_first_node_reads_each_ramp_at_the_ambient_cap_plus_its_margin():
 )
 def test_node_reach_is_the_geometric_sum(first, stretch, count, reach):
     assert node_reach_m(first, stretch, count) == reach
+
+
+def test_the_v0_recipe_goldens_load_but_no_catalogue_admits_them():
+    # Wire W2: the recipe format stays at v0, but its goldens' 12 nodes at stretch 1.2 reach 9.3 mm of the slab's 50 mm
+    # under the v1 node rule, so they are refused node_count; no recipe ships, so no world is lost
+    golden = Path(__file__).parent / "fixtures" / "formats" / "v0"
+    recipes = tuple(_recipe(yaml.safe_load((golden / n).read_text())) for n in ("recipe.yaml", "recipe_rod.yaml"))
+    build = partial(FuelCatalogue, data.materials(), _chemistry(), recipes, data.world_limits())
+    _refused(RefusalCode.NODE_COUNT, build, "deepest")

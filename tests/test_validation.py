@@ -31,10 +31,11 @@ from simcore.adapters.loaders import (
 )
 from simcore.adapters.sem import bridge
 from simcore.core import damage, physics, reductions
-from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Cutoff, Ramp, Reaction, Species, Transition
+from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Cutoff, Reaction, Species, Transition
 from simcore.core.deposit import Deposit
 from simcore.core.exposure import standing
 from simcore.core.fuel_catalogue import RECIPE, Recipe
+from simcore.core.fuel_thermal import Ramp
 from simcore.core.grid import Footprint, MaterialGrid
 from simcore.core.imagination import Budget, Imagine, SpecRejected, parse, validate
 from simcore.core.law import STATELESS, LawInputs
@@ -816,10 +817,18 @@ def _mutation_paths(doc: object, prefix: tuple[object, ...] = ()) -> list[tuple[
     return paths
 
 
+def _recipes_beside(path: Path) -> object:
+    return load_recipes(path.parent)  # the recipe loader reads a directory: the file's own
+
+
+_FIRE = Path(__file__).parent / "fixtures" / "fire"
+# The fuel files start from the fixtures, since the shipped chemistry is empty and no recipe ships (Trust T6)
 _DATA_FILES: list[tuple[Callable[[Path], object], Path]] = [
     (RigProfile.load, DATA / "rigs" / "rig.yaml"),
     (load_materials, DATA / "materials" / "core.yaml"),
     (load_action_limits, DATA / "world" / "actions.yaml"),
+    (load_chemistry, _FIRE / "chemistry.yaml"),
+    (_recipes_beside, _FIRE / "recipes" / "b_board.yaml"),
 ]
 
 
@@ -851,7 +860,7 @@ def test_every_data_loader_loads_or_refuses_one_change_to_its_real_file(tmp_path
 def test_every_data_loader_loads_or_refuses_any_file(tmp_path_factory, raw, as_yaml, text):
     path = tmp_path_factory.mktemp("fuzz") / "f.yaml"
     path.write_text(yaml.safe_dump(raw) if as_yaml else text)
-    for load in (RigProfile.load, load_materials, load_action_limits):
+    for load in (RigProfile.load, load_materials, load_action_limits, load_chemistry, _recipes_beside):
         with contextlib.suppress(Refused):  # coded, or the test fails
             load(path)
 
