@@ -3,7 +3,10 @@ then one sample per line with its key, as stage 1b's ``records.py`` does it. The
 regenerated.
 
 - **A sample's key** is (step or ``final``, pipeline, prompt-set hash, prompt, seed). ``pipeline`` is the digest of
-  the pack, model, arm, decoding and engine configuration, which the header holds and the reader re-derives. Each
+  the pack, texts, model, arm, decoding, engine configuration and mechanisms, which the header holds and the reader
+  re-derives. The mechanisms (O181) are T2, T3 and the view T3 shows: two pipelines that differ only in a mechanism
+  are two pipelines. The reader holds every sample's calls to them: a list call exactly under T2, a round only
+  under T3. That T3's rounds ran where they should and showed the named view is the scorer's check (plan step 5). Each
   identity is a content hash, so an edited file is another pipeline or set, never the same key: the prompt set and the
   pack are the SHA-256 of their file's bytes in hex, the scheme stage 1b's frozen instrument records the prompts in
   (``freeze.py``) and names a pack by (``Pack.sha256``); the engine configuration, an entry of a file, is the
@@ -39,12 +42,14 @@ from simcore.core.refusals import Refused
 from specgen1c.feedback import FEEDBACK, SENTENCES_1B
 from specgen1c.seeds import BASE_SEEDS, GEOMETRY, LIST, ROLES, ROUND, SCHEDULE, SeedRefused, call_seed
 from specgen1c.texts import TEXTS_5
+from specgen1c.view import VERSIONS as VIEWS
 
 FORMAT, VERSION = "specgen1c-run", 1
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")  # a file's SHA-256, as stage 1b's freeze manifest and Pack.sha256 write it
 STEPS = ("P", "T1", "T2", "T3", "T4", "final")  # P: the pack step (O165)
 HEADER_KEYS = {"kind", "format", "version", "step", "pipeline", "prompt_set", "provenance"}
-PIPELINE_KEYS = {"digest", "pack", "texts", "model", "arm", "decoding", "engine"}
+PIPELINE_KEYS = {"digest", "pack", "texts", "model", "arm", "decoding", "engine", "mechanisms"}
+MECHANISM_KEYS = {"t2", "t3", "view"}  # O181
 SAMPLE_KEYS = {"kind", "version", "key", "prompt", "calls", "scored"}
 KEY_KEYS = {"step", "pipeline", "prompt_set", "prompt_id", "seed"}
 PROMPT_KEYS = {"stratum", "family", "seen"}
@@ -76,14 +81,23 @@ def text_hashes() -> dict[str, str]:
 
 
 def pipeline(
-    *, pack: str, texts: Mapping[str, str], model: str, arm: str, decoding: Mapping[str, Any], engine: str
+    *,
+    pack: str,
+    texts: Mapping[str, str],
+    model: str,
+    arm: str,
+    decoding: Mapping[str, Any],
+    engine: str,
+    mechanisms: Mapping[str, Any],
 ) -> dict[str, Any]:
     """The header's pipeline block: its parts and their digest, the key's ``pipeline``. ``texts`` maps each of stage
     1c's text files (``TEXT_FILES``) to its SHA-256, read by the arm's calls or not, so an edit to any of them is
     another pipeline (brief §9; delta 1, N5): one fixed set no runner can trim, at the cost of splitting a pipeline
-    on an edit to a file it never read (delta 3, F2)."""
+    on an edit to a file it never read (delta 3, F2). ``mechanisms`` is the sample setting's own
+    (``t2.mechanisms``), so it names what the calls ran (O181)."""
     parts = {"pack": pack, "texts": dict(texts), "model": model, "arm": arm, "decoding": dict(decoding)}
-    parts["engine"] = engine
+    check_mechanisms(dict(mechanisms), "pipeline()")  # a writer refuses the block the reader would (review T-SF)
+    parts["engine"], parts["mechanisms"] = engine, dict(mechanisms)
     return {"digest": digest(parts), **parts}
 
 
@@ -126,6 +140,18 @@ def _sha256_hex(v: object) -> bool:
     return isinstance(v, str) and SHA256_HEX.fullmatch(v) is not None
 
 
+def check_mechanisms(m: object, name: str) -> None:
+    """T2 and T3 are flags; the view is one this code renders under T3 and null without it (O181)."""
+    if not isinstance(m, dict):
+        raise FileRefused(f"{name}: the pipeline's mechanisms are a mapping")
+    exact_keys(m, MECHANISM_KEYS, f"{name}: the pipeline's mechanisms")
+    if type(m["t2"]) is not bool or type(m["t3"]) is not bool:
+        raise FileRefused(f"{name}: the pipeline's t2 and t3 are flags")
+    shown = m["view"] in VIEWS if m["t3"] else m["view"] is None
+    if not shown:
+        raise FileRefused(f"{name}: the view is one of {list(VIEWS)} under T3, and null without it")
+
+
 def _check_pipeline(pipe: Mapping[str, Any], name: str) -> None:
     exact_keys(pipe, PIPELINE_KEYS, f"{name}: pipeline")
     parts = {k: pipe[k] for k in sorted(PIPELINE_KEYS - {"digest"})}
@@ -137,6 +163,7 @@ def _check_pipeline(pipe: Mapping[str, Any], name: str) -> None:
     if not isinstance(texts, dict) or set(texts) != names or not all(_sha256_hex(h) for h in texts.values()):
         raise FileRefused(f"{name}: the pipeline's texts map each of {sorted(names)} to its SHA-256 in hex")
     _digest(parts["engine"], f"{name}: the pipeline's engine")
+    check_mechanisms(parts["mechanisms"], name)
     if pipe["digest"] != digest(parts):
         raise FileRefused(f"{name}: the pipeline's digest isn't the digest of its parts")
 
@@ -256,6 +283,17 @@ def check_sample(rec: Mapping[str, Any], where: str) -> SampleKey:
     return key
 
 
+def check_mechanisms_ran(calls: Sequence[Mapping[str, Any]], mechanisms: Mapping[str, Any], where: str) -> None:
+    """A sample made a list call exactly when its pipeline has T2, and a round only when it has T3 (O181; the
+    schedule check puts a list call first). A T3 sample may make no round (its scored attempt failed M1): whether it
+    should have, and which view its rounds showed, only the scorer can tell (plan step 5)."""
+    roles = [c["role"] for c in calls]
+    if mechanisms["t2"] != (LIST in roles):
+        raise FileRefused(f"{where}: a sample makes a list call exactly when its pipeline has T2")
+    if ROUND in roles and not mechanisms["t3"]:
+        raise FileRefused(f"{where}: a round in a sample whose pipeline has no T3")
+
+
 def read_run(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """A run file's header and samples, refused unless every line is this format's, every sample is the header's
     run (its step, pipeline and prompt set) and each key appears once."""
@@ -269,6 +307,7 @@ def read_run(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         key = check_sample(rec, f"{path.name} line {n}")
         if (key.step, key.pipeline, key.prompt_set) != (head["step"], head["pipeline"]["digest"], head["prompt_set"]):
             raise FileRefused(f"{path.name} line {n}: a sample of another run")
+        check_mechanisms_ran(rec["calls"], head["pipeline"]["mechanisms"], f"{path.name} line {n}")
         if key in seen:
             raise FileRefused(f"{path.name} line {n}: {key} appears twice")
         seen.add(key)

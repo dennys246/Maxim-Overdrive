@@ -106,9 +106,11 @@ round:
       - Every primitive starts with "part": the number of its part in your list, counted from 0.
       - Each part has at least its count of primitives, and touches every part it is on; a part on the floor has a
         primitive standing on the floor.
+  # The list as a round shows it: with each part's source, which a revised list writes back (O183).
+  part_line: "{index}: {name} ({function}), source {source}, {count} or more primitives, on {on}"
   goal: |-
-    This is a revision round. You are shown the request, the object you built, a text view of it, and what happened
-    to your earlier revisions. Compare the view with the request. If a part the request names is missing, or a part
+    This is a revision round. You are shown the request, the object you built, a text view of it and, after the first
+    round, what happened to your earlier revisions. Compare the view with the request. If a part the request names is missing, or a part
     is placed wrongly or is the wrong shape or size, or two primitives overlap, or a primitive doesn't reach the
     floor, reply with the whole corrected object. Otherwise reply {"format": "done-1"}.
   headings:

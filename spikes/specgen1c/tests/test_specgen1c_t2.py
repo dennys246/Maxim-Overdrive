@@ -20,6 +20,7 @@ from specgen1b.reply import R0
 from specgen1c import feedback, listcall, records, request, seeds, t2, texts
 from specgen1c.engine import engine
 from specgen1c.parts import PACK_5, PartsList, check_list, judge_list, parts_schema
+from specgen1c.view import VIEW_1, VIEW_1A
 
 ARMS_YAML = protocol.load_arms()
 B3 = ARMS["B3"]
@@ -64,12 +65,12 @@ class Model:
 META: dict[str, Any] = {"text": "a small stool"}  # its stage 1 row: no single_ok, no expected materials
 
 
-def setting(model: Model, *, rounds: bool = False) -> t2.Setting:
+def setting(model: Model, *, rounds: bool = False, view: str = VIEW_1) -> t2.Setting:
     ticks = iter(range(1_000))
     return t2.Setting(
         post=model, clock=lambda: float(next(ticks)), engine=engine("engine-1"),
         decoding=request.decoding(ARMS_YAML, thinking=False), pack=PACK, texts=TEXTS, arm=B3, inst=INST,
-        arms_yaml=ARMS_YAML, rounds=rounds,
+        arms_yaml=ARMS_YAML, rounds=rounds, view=view,
     )  # fmt: skip
 
 
@@ -326,4 +327,22 @@ def test_each_flag_alone_refuses_an_arm(change: dict[str, Any]) -> None:
     model = Model()
     with pytest.raises(ValueError, match="not X"):
         t2.run_sample(t2.Setting(**{**setting(model).__dict__, "arm": arm}), row={**META, "text": "a stool"}, seed=SEED)
+    assert model.bodies == []
+
+
+def test_a_settings_mechanisms_are_what_its_calls_run_and_the_reader_accepts_them() -> None:
+    """O181: T2 always (the list call runs first), T3 as rounds says, and the view only under T3."""
+    on, off = setting(Model(), rounds=True, view=VIEW_1A), setting(Model(), view=VIEW_1A)
+    assert t2.mechanisms(on) == {"t2": True, "t3": True, "view": VIEW_1A}
+    assert t2.mechanisms(off) == {"t2": True, "t3": False, "view": None}
+    assert t2.look(on).view == VIEW_1A
+    for t in (on, off):
+        records.check_mechanisms(t2.mechanisms(t), "x")  # the reader takes what the setting names
+
+
+def test_a_setting_with_an_unknown_view_is_refused_before_any_call() -> None:
+    """Rulings review T-SF, A-N2, E-N4: a bad view fails where the setting is made, not after two calls."""
+    model = Model()
+    with pytest.raises(ValueError, match="no view 'view-9'"):
+        setting(model, rounds=True, view="view-9")
     assert model.bodies == []
