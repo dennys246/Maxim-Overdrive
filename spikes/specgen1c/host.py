@@ -30,12 +30,13 @@ class EndpointRefused(ValueError):
 def check_endpoint(endpoint: str) -> None:
     """Refuses a mistyped endpoint before any connection, so it is never read as the server failing (replay delta 2,
     Exec NIT-1); every runner checks its ``--endpoint`` here."""
-    parts = urllib.parse.urlsplit(endpoint)
     try:
+        parts = urllib.parse.urlsplit(endpoint)  # raises on a broken IPv6 bracket (review TD-3)
         port_ok = parts.port is None or parts.port > 0
     except ValueError:
-        port_ok = False  # urlsplit's word for a port that isn't a number: refused just below
-    if parts.scheme not in ("http", "https") or not parts.hostname or not port_ok:
+        parts, port_ok = urllib.parse.urlsplit(""), False  # a port that isn't a number, or no URL: refused below
+    spaced = any(ch.isspace() or not ch.isprintable() for ch in endpoint)  # a host with a space (review TD-8)
+    if spaced or parts.scheme not in ("http", "https") or not parts.hostname or not port_ok:
         raise EndpointRefused(f"--endpoint is an http(s) URL with a host and a numeric port, not {endpoint!r}")
 
 

@@ -51,6 +51,8 @@ class Setting:
         """A hosted arm is refused before any call spends a seed: its schema is held on this side (O110)."""
         if self.arm.hosted:
             raise ValueError(f"stage 1b's loop alone runs a local arm here, not {self.arm.name}")
+        if self.inst.retries != RETRIES:  # the seed schedule's retries are stage 1b's loop's (round 1 AW-7)
+            raise ValueError(f"the instrument retries {self.inst.retries} times; the seed schedule allows {RETRIES}")
 
 
 @dataclass(frozen=True)

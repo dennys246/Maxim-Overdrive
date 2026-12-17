@@ -82,15 +82,22 @@ def test_a_batch_run_samples_its_draw_at_the_sample_seed_under_the_pipelines_dig
     assert prov["model"] == {"id": "R", "file": "Qwen3.5-27B-Q8_0.gguf", "weights_sha256": WEIGHTS}
     assert prov["server"] == "b10621-c1d0e7a00"
     assert prov["instrument_sha256"] == inst.sha256
-    assert {"formats.yaml", "pipelines.yaml", "instrument.yaml", "panel.yaml", "pack_05.yaml"} <= set(prov["files"])
+    files = prov["files"]
+    assert {
+        f"spikes/specgen1c/{n}" for n in ("formats.yaml", "pipelines.yaml", "panel.yaml", "packs/pack_05.yaml")
+    } <= set(files)
+    ours, theirs = files["spikes/specgen1c/instrument.yaml"], files["spikes/specgen1b/instrument.yaml"]
+    assert ours == inst.sha256  # round 1 AW-1: both instruments, neither overwriting the other
+    assert theirs != ours
     assert prov["spike_tree"]["stage1c"]
     assert prov["frozen"] == STAGE1B_PROVENANCE["frozen"]
     assert said == [f"runset: P-k05-p5-b3.jsonl: {json.dumps(runset.summary(samples))}"]
 
 
 def test_a_panel_run_samples_each_panel_prompt_at_each_panel_seed_as_step_panel(tmp_path: Path, server: Server) -> None:
-    assert _main(tmp_path, "--panel")[0] == 0
+    assert _main(tmp_path, "--panel", "--step", "P")[0] == 0
     head, samples = _read(tmp_path / "panel-p5-b3.jsonl")
+    assert head["provenance"]["draw"]["for_step"] == "P"  # the panel page's stage order (round 1 AW-5)
     inst = instrument.load_instrument()
     expected = [(p, s) for p in draws.load_panel() for s in inst.panel_seeds]
     assert [(s["key"]["prompt_id"], s["key"]["seed"]) for s in samples] == expected
@@ -106,8 +113,10 @@ def test_a_run_that_stops_keeps_its_samples_and_resume_makes_only_the_rest(tmp_p
     assert len(_read(path)[1]) == 7
     server.fail_after = None
     assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 2  # never overwritten without --resume
-    assert _main(tmp_path, "--step", "P", "--batch", "5", "--resume")[0] == 0
+    code, said = _main(tmp_path, "--step", "P", "--batch", "5", "--resume")
+    assert code == 0
     samples = _read(path)[1]
+    assert json.loads(said[0].split(": ", 2)[2])["samples"] == len(samples)  # the whole run's, not 13 (Exec SF3)
     assert len(samples) == instrument.load_instrument().batch_prompts
     assert server.posts == len(samples)
 
@@ -124,16 +133,29 @@ def test_resume_refuses_another_runs_file(tmp_path: Path, server: Server) -> Non
 @pytest.mark.parametrize(
     "args",
     [
-        ["--panel", "--step", "P"],
-        ["--panel", "--batch", "5"],
+        ["--panel"],
+        ["--panel", "--step", "P", "--batch", "5"],
+        ["--panel", "--step", "final"],
         ["--step", "P"],
         ["--batch", "5"],
         ["--step", "final", "--batch", "5"],
         ["--step", "P", "--batch", "4"],
         ["--step", "P", "--batch", "5", "--timeout-s", "nan"],
         ["--step", "P", "--batch", "5", "--timeout-s", "0"],
+        ["--step", "P", "--batch", "5", "--weights-sha256", "oops"],
     ],
-    ids=["panel_and_step", "panel_and_batch", "no_batch", "no_step", "not_r_and_d", "before_k5", "nan", "zero"],
+    ids=[
+        "panel_no_step",
+        "panel_and_batch",
+        "panel_not_r_and_d",
+        "no_batch",
+        "no_step",
+        "not_r_and_d",
+        "before_k5",
+        "nan",
+        "zero",
+        "weights_not_a_sha256",
+    ],
 )
 def test_a_draw_or_timeout_the_runner_cant_run_is_refused_before_any_call(
     tmp_path: Path, server: Server, args: list[str]
@@ -159,7 +181,8 @@ def test_a_server_that_isnt_the_pipelines_engine_and_model_is_refused(
 def test_a_mistyped_endpoint_and_an_unknown_pipeline_are_refused(tmp_path: Path, server: Server) -> None:
     said: list[str] = []
     base = ["--weights-sha256", WEIGHTS, "--out", str(tmp_path), "--step", "P", "--batch", "5"]
-    assert runset.main(["--pipeline", "p5-b3", "--endpoint", "localhost:8080", *base], write=said.append) == 2
+    for bad in ("localhost:8080", "http://[host", "http://a b:80", "http://127.0.0.1\n"):  # TD-3, TD-8
+        assert runset.main(["--pipeline", "p5-b3", "--endpoint", bad, *base], write=said.append) == 2
     assert runset.main(["--pipeline", "p9", "--endpoint", "http://127.0.0.1", *base], write=said.append) == 2
     assert server.posts == 0
     assert said == []
@@ -194,3 +217,45 @@ def test_the_summary_counts_calls_by_role_and_list_refusals_by_code() -> None:
         "wall_s": 5.0,
         "list_refusals": {"parts_budget": 1, "parts_read": 1, "parts_ref": 1},
     }
+
+
+def test_resume_refuses_a_file_holding_a_sample_outside_its_draw(tmp_path: Path, server: Server) -> None:
+    """Round 1 TD-1: a sample of another prompt, appended by hand, is refused, not kept as the run's."""
+    assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 0
+    path = tmp_path / "P-k05-p5-b3.jsonl"
+    head, samples = _read(path)
+    stray = json.loads(json.dumps(samples[0]))
+    stray["key"]["prompt_id"] = "m23"  # a panel prompt, never in a batch
+    path.write_text("".join(json.dumps(r) + "\n" for r in [head, *samples, stray]), encoding="utf-8")
+    assert _main(tmp_path, "--step", "P", "--batch", "5", "--resume")[0] == 2
+
+
+def test_resume_drops_a_last_line_cut_off_mid_write_and_finishes_the_run(
+    tmp_path: Path, server: Server, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Round 1 TD-7, Exec SF1: a line cut off by a kill was never a sample; every complete line stays."""
+    server.fail_after = 5
+    assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 3
+    path = tmp_path / "P-k05-p5-b3.jsonl"
+    whole = path.read_bytes()
+    path.write_bytes(whole + whole.splitlines(keepends=True)[-1][:40])  # half of a sixth line
+    server.fail_after = None
+    assert _main(tmp_path, "--step", "P", "--batch", "5", "--resume")[0] == 0
+    assert "dropped a last line cut off mid-write (40 bytes)" in capsys.readouterr().err
+    assert len(_read(path)[1]) == instrument.load_instrument().batch_prompts
+    assert path.read_bytes().startswith(whole)
+
+
+def test_a_header_cut_off_mid_write_leaves_nothing_to_resume(tmp_path: Path, server: Server) -> None:
+    (tmp_path / "P-k05-p5-b3.jsonl").write_bytes(b'{"kind": "hea')
+    assert _main(tmp_path, "--step", "P", "--batch", "5", "--resume")[0] == 2
+
+
+def test_a_sample_the_reader_would_refuse_is_never_written(
+    tmp_path: Path, server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Round 1 Exec SF2: checked before it is appended, so the batch stops at once and the file stays resumable."""
+    list_call = {"role": "list", "round": None, "attempt": 0, "seed": 10000, "messages_digest": "x"}
+    monkeypatch.setattr(pipelines, "run_sample", lambda s, row, seed: ((list_call,), None))
+    assert _main(tmp_path, "--step", "P", "--batch", "5")[0] == 2
+    assert _read(tmp_path / "P-k05-p5-b3.jsonl")[1] == []

@@ -120,6 +120,13 @@ def test_a_panel_owner_prompt_that_isnt_a_possible_dev_prompt_is_refused() -> No
             draws.draw_panel(_inst(panel_owner=owner), POOL)
 
 
+@pytest.mark.parametrize("seed", range(4000, 4010))
+def test_every_possible_stratum_is_in_the_panel_whatever_its_seed_draws(seed: int) -> None:
+    """Round 1 Exec SF5: with one owner prompt and room for only four, the fill alone puts each stratum in."""
+    small = _inst(panel_seed=seed, panel_owner=("m23",), panel_prompts=4)
+    assert {BY_ID[p]["stratum"] for p in draws.draw_panel(small, POOL)} == set(prompts.POSSIBLE)
+
+
 def test_a_pool_with_no_prompt_of_a_stratum_the_panel_needs_is_refused() -> None:
     no_glass = [p for p in POOL if p["stratum"] != "glass"]
     with pytest.raises(FileRefused, match="holds a glass prompt"):
@@ -137,6 +144,7 @@ PANEL_REFUSALS: dict[str, tuple[dict[str, Any], str]] = {
     "edited_prompts": ({"prompts": ["f01", *draws.load_panel()[1:]]}, "isn't the panel this instrument draws"),
     "edited_seeds": ({"seeds": [0, 1]}, "isn't the panel this instrument draws"),
     "extra_key": ({"instrument_sha256": "0" * 64}, "instrument_sha256"),
+    "seeds_as_flags": ({"seeds": [False, True, 2]}, "isn't the panel this instrument draws"),  # round 1 TD-6
 }
 
 
@@ -230,6 +238,9 @@ PIPELINE_REFUSALS = {
     "pack_a_flag": ({"x": _entry(pack=True)}, "pack is one of"),
     "arm_unknown": ({"x": _entry(arm="B9")}, "arm is one of"),
     "model_unknown": ({"x": _entry(model="Q")}, "arm is one of"),
+    "arm_a_list": ({"x": _entry(arm=["B3"])}, "arm is one of"),  # round 1 TD-2: refused, not a TypeError
+    "model_a_mapping": ({"x": _entry(model={"a": 1})}, "arm is one of"),
+    "hosted_arm": ({"x": _entry(arm="C2")}, "local arms only"),  # round 1 AW-2
     "engine_not_text": ({"x": _entry(engine=1)}, "engine is an engine.yaml entry's name"),
     "engine_unknown": ({"x": _entry(engine="engine-9")}, "has no 'engine-9'"),
     "flag_not_bool": ({"x": _entry(thinking=1)}, "flags"),

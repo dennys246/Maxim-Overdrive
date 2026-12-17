@@ -100,8 +100,9 @@ folded as O165 rules and O165a records.
 - **Deferred here:** the pipeline digest covers the view's legend and headings (S-3 N4); T3's calls per C1 candidate
   reported apart from T2's (N-5); the scorer refuses a round whose messages, rebuilt from its prompt's row and the
   header's view, differ (S-1), and a T3 sample whose scored attempt passed M1 with no round; T3 without T2's caller,
-  built only if T2 is dropped (O182). 5a closed W-4 (the reader refuses a decoding without `thinking`), F1 (the
-  runner hashes each parsed file), O164 (list refusals by code) and O181's derivation (`pipelines.mechanisms`).
+  built only if T2 is dropped (O182); a step's batches at most 10, no k in two steps (TD-4); O164's per-step count.
+  5a closed W-4 (the reader refuses a decoding without `thinking`), F1 (each parsed file hashed by path), O164 per
+  run, and O181's derivation (`pipelines.mechanisms`).
   Step P notes pack 5's weight remedy favours thin sheets, which
   world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's `out_of_range` and overlap
   messages over 2,000 characters: any of the first reopens C4 (no primitive index), any of the second A8 (one line per
@@ -164,7 +165,8 @@ folded as O165 rules and O165a records.
     cells on an axis is refused (no M1 pass is: 300 cm).
 15. **Rounds are numbered 1 to 3,** and a round call is attempt 0. History lines say only what happened, in
     `feedback.yaml`'s words, naming no metric (O165a).
-16. **The run record:** steps are `P`, `T1` to `T4` and `final` (the replay check and the panel have their own records);
+16. **The run record:** steps are `P`, `T1` to `T4`, `final` and `panel` (the panel's draw names the step it shows;
+    the replay check has its own record);
     the prompt set and the pack are their file's SHA-256 in hex, as is each other text file a call is built from, under `texts` (delta N5), the engine configuration the `sha256/c14n-1:` digest of its fields but its note; calls run list, geometry, then
     rounds, attempts from 0 and rounds from 1 with none skipped or repeated, a round only after a geometry call;
     the scored object is a call's index, `null` only when the list never passed (list calls, no geometry call);

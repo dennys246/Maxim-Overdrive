@@ -10,10 +10,11 @@
 - **Samples are appended one line at a time**, flushed, so a run that stops keeps what it made. ``--resume`` reads the
   file back with ``records.read_run``, refuses a header that differs from the one this run would write, and runs the
   samples it lacks.
-- **At the end** it prints the run's calls by role, tokens and wall time, and its list refusals by code (O164).
+- **At the end** it prints the whole file's calls by role, tokens and wall time, and its list refusals by code: the
+  run's part of O164, whose per-step count is the scorer's (plan step 5).
 
 Run on the mini, against a freshly started server checked to be the pipeline's engine serving its model:
-``python -m specgen1c.runset --pipeline <name> (--step <P|T1|...> --batch <k> | --panel) --endpoint <url>
+``python -m specgen1c.runset --pipeline <name> --step <P|T1|...> (--batch <k> | --panel) --endpoint <url>
 --weights-sha256 <measured> [--out <dir>] [--resume]``. Exit 0: done; 2: refused (the run, the server's
 configuration or a local file); 3: the server failed mid-run (the file keeps every sample made before it).
 """
@@ -56,15 +57,16 @@ class Draw:
 
 
 def draw(step: str | None, k: int | None, *, panel: bool) -> Draw:
-    """Batch k of a step at the instrument's sample seed, or the panel at its seeds."""
+    """Batch k of a step at the instrument's sample seed, or the panel at its seeds for the step whose arms it shows
+    (its samples' step is ``panel``; the draw records ``for_step``, the panel page's stage order, round 1 AW-5)."""
     inst, pool = instrument.load_instrument(), prompts.tuning_pool()
     by_id = {p["id"]: p for p in pool}
     ids = draws.load_panel()
     if panel:
-        if step is not None or k is not None:
-            raise FileRefused("a panel run names no step and no batch: its samples are step 'panel'")
+        if step not in R_AND_D or k is not None:
+            raise FileRefused(f"a panel run names the R&D step whose arms it shows, one of {list(R_AND_D)}, no batch")
         rows = tuple((by_id[pid], s) for pid in ids for s in inst.panel_seeds)
-        return Draw("panel", rows, {"panel": list(ids), "seeds": list(inst.panel_seeds)})
+        return Draw("panel", rows, {"panel": list(ids), "seeds": list(inst.panel_seeds), "for_step": step})
     if step not in R_AND_D or k is None:
         raise FileRefused(f"a batch run names an R&D step, one of {list(R_AND_D)}, and its batch k")
     try:
@@ -79,13 +81,14 @@ def _sha256(path: Path) -> str:
 
 
 def parsed_files(e: pipelines.Entry) -> dict[str, str]:
-    """Every file a loader parses for this run, by name, and its SHA-256 (review F1). The text files are the
-    pipeline's own (``records.text_hashes``)."""
+    """Every file a loader parses for this run, by its path from the repository root, and its SHA-256 (review F1;
+    a bare name would let stage 1b's and stage 1c's ``instrument.yaml`` overwrite each other, round 1 AW-1). The text
+    files are the pipeline's own (``records.text_hashes``)."""
     paths = [
         pipelines.PIPELINES, instrument.INSTRUMENT, draws.PANEL, ENGINE_YAML, FORMATS, pipelines.PACKS[e.pack],
         INSTRUMENT_1B, protocol.HERE / "arms.yaml", protocol.HERE / protocol.SPLITS["dev"],
     ]  # fmt: skip
-    return {p.name: _sha256(p) for p in paths}
+    return {p.relative_to(protocol.ROOT).as_posix(): _sha256(p) for p in paths}
 
 
 def run_provenance(
@@ -116,36 +119,60 @@ def _key(head: Mapping[str, Any], row: Mapping[str, Any], seed: int) -> SampleKe
     return SampleKey(head["step"], head["pipeline"]["digest"], head["prompt_set"], row["id"], seed)
 
 
-def _resumed(path: Path, head: Mapping[str, Any]) -> set[SampleKey]:
-    """The keys a file already holds, refused unless its header is the one this run writes."""
+def cut_tail(path: Path) -> int:
+    """Drops bytes after a run file's last newline and returns how many: a line cut off mid-write (a full disk, an
+    interrupt) was never a sample, and the reader would refuse the whole file for it (review TD-7). Every complete line
+    stays as written."""
+    data = path.read_bytes()
+    keep = data[: data.rfind(b"\n") + 1]
+    if len(keep) != len(data):
+        path.write_bytes(keep)
+    return len(data) - len(keep)
+
+
+def _resumed(path: Path, head: Mapping[str, Any], drawn: set[SampleKey]) -> set[SampleKey]:
+    """The keys a file already holds, refused unless its header is the one this run writes and every sample is one
+    of this draw's (review TD-1: the reader alone would keep a sample of another prompt or seed)."""
     old, samples = records.read_run(path)
     if json.dumps(old, sort_keys=True) != json.dumps(head, sort_keys=True):
         raise FileRefused(f"{path.name} is another run's (its header differs): resume only the run that wrote it")
-    return {SampleKey(**s["key"]) for s in samples}
+    held = {SampleKey(**s["key"]) for s in samples}
+    stray = sorted(held - drawn)
+    if stray:
+        raise FileRefused(f"{path.name} holds samples outside its draw, e.g. {stray[0]}: it isn't this run's to resume")
+    return held
 
 
 def run(
     s: pipelines.Setting, head: Mapping[str, Any], d: Draw, path: Path, *, resume: bool
 ) -> list[dict[str, Any]]:  # fmt: skip
-    """Every sample of the draw the file lacks, appended one line at a time; returns the samples made now."""
-    done = _resumed(path, head) if resume else set()
+    """Every sample of the draw the file lacks, appended one line at a time; returns every sample the file holds, so
+    a resumed run's summary is the whole run's (round 1 Exec SF3)."""
+    drawn = {_key(head, row, seed) for row, seed in d.rows}
+    if resume and (cut := cut_tail(path)):
+        print(f"runset: {path.name}: dropped a last line cut off mid-write ({cut} bytes)", file=sys.stderr)
+    done = _resumed(path, head, drawn) if resume else set()
     if not resume:
         if path.exists():
             raise FileRefused(f"{path} exists: pass --resume to finish it, never overwrite a run")
         path.write_text(json.dumps(head) + "\n", encoding="utf-8")
-    made = []
     with path.open("a", encoding="utf-8") as out:
         for row, seed in d.rows:
             key = _key(head, row, seed)
             if key in done:
                 continue
             calls, scored = pipelines.run_sample(s, row=row, seed=seed)
-            rec = records.sample_record(key, row, calls, scored)
-            out.write(json.dumps(rec) + "\n")
+            line = json.dumps(records.sample_record(key, row, calls, scored))
+            checked(json.loads(line), head)  # refused before it is written, never after the batch (round 1 Exec SF2)
+            out.write(line + "\n")
             out.flush()
-            made.append(rec)
-    records.read_run(path)  # the file as written passes its own reader
-    return made
+    return records.read_run(path)[1]  # the file as written passes its own reader; every sample in it
+
+
+def checked(rec: Mapping[str, Any], head: Mapping[str, Any]) -> None:
+    """A sample as the reader will hold it: its own checks, and the calls its pipeline's mechanisms make."""
+    records.check_sample(rec, "the sample made")
+    records.check_mechanisms_ran(rec["calls"], head["pipeline"]["mechanisms"], "the sample made")
 
 
 def summary(samples: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -191,6 +218,8 @@ def _start(args: argparse.Namespace, clock: host.Clock) -> tuple[pipelines.Setti
     server = check_server(conn.props(), engine(e.engine), model_file)
     s = pipelines.setting(e, post=conn.post, clock=clock)
     weights = args.weights_sha256.strip().lower()
+    if not records.SHA256_HEX.fullmatch(weights):
+        raise FileRefused("--weights-sha256 is the measured weights' SHA-256, 64 hex digits (review TD-5)")
     head = header(e, s, d, run_provenance(e, d, weights_sha256=weights, server=server))
     args.out.mkdir(parents=True, exist_ok=True)
     return s, head, d, _out_path(args.out, d, e)
@@ -210,7 +239,7 @@ def main(argv: Sequence[str] | None = None, *, clock: host.Clock | None = None, 
     except OSError as exc:
         print(f"runset: refused: a local file: {exc}", file=sys.stderr)
         return 2
-    write(f"runset: {path.name}: {json.dumps(summary(made))}")
+    write(f"runset: {path.name}: {json.dumps(summary(made))}")  # the whole file's, a resumed run included
     return 0
 
 

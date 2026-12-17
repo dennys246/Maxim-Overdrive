@@ -56,8 +56,11 @@ def _check_values(raw: Mapping[str, Any], what: str, models: Mapping[str, Any]) 
         raise FileRefused(f"{what}: what is text")
     if type(raw["pack"]) is not int or raw["pack"] not in PACKS:
         raise FileRefused(f"{what}: pack is one of {sorted(PACKS)}")
-    if raw["arm"] not in ARMS or raw["model"] not in models:
+    known = isinstance(raw["arm"], str) and isinstance(raw["model"], str)  # typed first (review TD-2)
+    if not (known and raw["arm"] in ARMS and raw["model"] in models):
         raise FileRefused(f"{what}: arm is one of stage 1b's arms and model one of arms.yaml's {sorted(models)}")
+    if ARMS[raw["arm"]].hosted:
+        raise FileRefused(f"{what}: R&D runs local arms only (brief §7); hosted arms are the final test's (AW-2)")
     engine(raw["engine"])  # refused unless engine.yaml has it
     if not all(type(raw[k]) is bool for k in ("thinking", "t2", "t3")):
         raise FileRefused(f"{what}: engine is an engine.yaml entry; thinking, t2 and t3 are flags")

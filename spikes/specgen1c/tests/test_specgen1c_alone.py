@@ -32,12 +32,17 @@ GOOD = r1(STOOL, SEAT, LEG_A, LEG_B)
 OVERLAP = r1(STOOL, SEAT, TALL, LEG_B)  # a step 5 fault, fed back under B3's H2
 UNREAD = "not an object"
 PROSE = f"Here it is: {GOOD}"
-SCRIPTS = {
+SCRIPTS: dict[str, list[str | tuple[str, str]]] = {
     "passes_first": [GOOD],
     "fault_then_pass": [OVERLAP, GOOD],
     "unread_then_fault_then_pass": [UNREAD, OVERLAP, GOOD],
     "never_passes": [UNREAD, OVERLAP, UNREAD, OVERLAP],
-    "prose_around_an_object": [PROSE, GOOD],  # read as under a grammar (A3): refused, not extracted as A0 would
+    # read as under a grammar (A3): refused, not extracted as A0 would
+    "prose_around_an_object": [PROSE, GOOD],
+    # round 1 Exec SF4: the scored attempt is the last M1 pass, not the last attempt
+    "scored_is_not_the_last": [OVERLAP, UNREAD, UNREAD, UNREAD],
+    # round 1 AW: a cut-off reply ends the sample, as stage 1b's loop does
+    "truncated": [(GOOD[:30], "length")],
 }
 COMPARED = (
     "attempt", "seed", "raw", "finish", "context_overflow", "reasoning_chars", "prompt_tokens", "completion_tokens",
@@ -54,13 +59,16 @@ def setting(model: Model, pack_path: Path = PACK_5) -> alone.Setting:
     )  # fmt: skip
 
 
-def stage1b(replies: Sequence[str], pack_path: Path) -> tuple[list[dict[str, Any]], list[list[dict[str, str]]]]:
+def stage1b(
+    replies: Sequence[tuple[str, str]], pack_path: Path
+) -> tuple[list[dict[str, Any]], list[list[dict[str, str]]]]:
     """Stage 1b's own loop on the same replies, and the conversation it sent each time."""
     queue, sent = list(replies), []
 
     def chat(body: dict[str, Any]) -> tuple[generate.Reply, float | None]:
         sent.append(body["messages"])
-        return generate.Reply(queue.pop(0), "stop", 0, None, None, context_overflow=False), None
+        text, finish = queue.pop(0)
+        return generate.Reply(text, finish, 0, None, None, context_overflow=False), None
 
     out = loop.run_sample(
         chat, pack=read_pack(pack_path, INST), arm=B3, prompt_text=ROW["text"], seed=SEED, inst=INST,
@@ -75,8 +83,8 @@ def stage1b(replies: Sequence[str], pack_path: Path) -> tuple[list[dict[str, Any
 def test_every_attempt_and_request_is_stage_1bs_loop_fed_stage_1cs_sentences(
     script: str, pack_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    replies = SCRIPTS[script]
-    model = Model(*[answer(r) for r in replies])
+    replies = [r if isinstance(r, tuple) else (r, "stop") for r in SCRIPTS[script]]
+    model = Model(*[answer(text, finish) for text, finish in replies])
     sample = alone.run_sample(setting(model, pack_path), row=ROW, seed=SEED)
     assert model.answers == [], "every scripted answer is used"
     monkeypatch.setattr(feedback_1b, "load_sentences", feedback.load_sentences_1b)  # stage 1b's loop, O165's words
@@ -124,3 +132,10 @@ def test_the_mechanisms_are_a_fresh_copy_naming_no_list_and_no_round() -> None:
     m["t2"] = True
     assert alone.mechanisms()["t2"] is False
     records.check_mechanisms(alone.mechanisms(), "alone")
+
+
+def test_an_instrument_whose_retries_differ_from_the_seed_schedules_is_refused() -> None:
+    """Round 1 AW-7: the loop counts attempts by the seed schedule, which is stage 1b's instrument's."""
+    model = Model()
+    with pytest.raises(ValueError, match="seed schedule allows"):
+        dataclasses.replace(setting(model), inst=dataclasses.replace(INST, retries=INST.retries + 1))

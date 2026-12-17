@@ -2,15 +2,15 @@
 then one sample per line with its key, as stage 1b's ``records.py`` does it. The file is the truth and is never
 regenerated.
 
-- **A sample's key** is (step or ``final``, pipeline, prompt-set hash, prompt, seed). ``pipeline`` is the digest of
-  the pack, texts, model, arm, decoding, engine configuration and mechanisms, which the header holds and the reader
-  re-derives. The mechanisms (O181) are T2, T3 and the view T3 shows: two pipelines that differ only in a mechanism
-  are two pipelines. The reader holds every sample's calls to them: a list call exactly under T2, a round only
-  under T3. That T3's rounds ran where they should and showed the named view is the scorer's check (plan step 5). Each
-  identity is a content hash, so an edited file is another pipeline or set, never the same key: the prompt set and the
-  pack are the SHA-256 of their file's bytes in hex, the scheme stage 1b's frozen instrument records the prompts in
-  (``freeze.py``) and names a pack by (``Pack.sha256``); the engine configuration, an entry of a file, is the
-  ``sha256/c14n-1:`` digest of its mapping.
+- **A sample's key** is (step, ``final`` or ``panel``, pipeline, prompt-set hash, prompt, seed). ``pipeline`` is the
+  digest of the pack, texts, model, arm, decoding, engine configuration and mechanisms, which the header holds and the
+  reader re-derives. The mechanisms (O181) are T2, T3 and the view T3 shows: two pipelines that differ only in a
+  mechanism are two pipelines. The reader holds every sample's calls to them: a list call exactly under T2, a round
+  only under T3. That T3's rounds ran where they should and showed the named view is the scorer's check (plan step 5).
+  Each identity is a content hash, so an edited file is another pipeline or set, never the same key: the prompt set
+  and the pack are the SHA-256 of their file's bytes in hex, the scheme stage 1b's frozen instrument records the
+  prompts in (``freeze.py``) and names a pack by (``Pack.sha256``); the engine configuration, an entry of a file, is
+  the ``sha256/c14n-1:`` digest of its mapping.
 - **Every call** is recorded with its role (list, geometry, round k), attempt, seed, the digest of the messages it
   sent, its reply and its thinking text apart, its finish, any context overflow, its tokens and its wall time; its
   seed must be the schedule's (``seeds.call_seed``). Calls may carry more (the loop's verdicts), which the scorer
@@ -41,6 +41,7 @@ from simcore.core.digest import check_digest, digest
 from simcore.core.refusals import Refused
 from specgen1c.feedback import FEEDBACK, SENTENCES_1B
 from specgen1c.request import DECODING_KEYS
+from specgen1c.request import check_decoding as check_decoding_request
 from specgen1c.seeds import BASE_SEEDS, GEOMETRY, LIST, ROLES, ROUND, SCHEDULE, SeedRefused, call_seed
 from specgen1c.texts import TEXTS_5
 from specgen1c.view import VERSIONS as VIEWS
@@ -146,8 +147,12 @@ def _sha256_hex(v: object) -> bool:
 def check_decoding(d: object, name: str) -> None:
     """A decoding names every sampler and whether the model thinks (review W-4): thinking on and off are two
     pipelines, never one digest, and a decoding that leaves thinking out is refused, not read as off."""
-    if not (isinstance(d, dict) and set(d) == set(DECODING_KEYS) and type(d["thinking"]) is bool):
-        raise FileRefused(f"{name}: the pipeline's decoding holds {list(DECODING_KEYS)}, thinking a flag")
+    try:
+        if not isinstance(d, dict):
+            raise ValueError("not a mapping")  # one refusal for both shapes, raised just below
+        check_decoding_request(d)
+    except ValueError as exc:
+        raise FileRefused(f"{name}: the pipeline's decoding holds {list(DECODING_KEYS)}, thinking a flag") from exc
 
 
 def check_mechanisms(m: object, name: str) -> None:

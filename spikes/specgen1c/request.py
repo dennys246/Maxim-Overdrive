@@ -25,6 +25,14 @@ def decoding(arms_yaml: Mapping[str, Any], *, thinking: bool) -> dict[str, Any]:
     return {**generate.sampling(arms_yaml), "thinking": thinking}
 
 
+def check_decoding(decoding: object) -> None:
+    """A decoding names every sampler and whether the model thinks, thinking a flag: the one check, which a
+    request and a run record's pipeline both apply (round 1 AW-10)."""
+    ok = isinstance(decoding, Mapping) and set(decoding) == set(DECODING_KEYS)
+    if not (ok and type(decoding["thinking"]) is bool):  # type: ignore[index]
+        raise ValueError(f"a decoding holds {list(DECODING_KEYS)}, thinking true or false: {decoding!r}")
+
+
 def body(
     *,
     messages: list[dict[str, str]],
@@ -33,8 +41,7 @@ def body(
     decoding: Mapping[str, Any],
     schema: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    if set(decoding) != set(DECODING_KEYS) or type(decoding["thinking"]) is not bool:
-        raise ValueError(f"a decoding holds {list(DECODING_KEYS)}, thinking true or false: {dict(decoding)!r}")
+    check_decoding(decoding)
     out: dict[str, Any] = {
         "messages": messages,
         "seed": seed,

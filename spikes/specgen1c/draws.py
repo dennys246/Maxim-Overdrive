@@ -8,13 +8,15 @@
   prompts drawn with ``default_rng(batch seed + k)``, from the dev pool less the panel's prompts.
 
 Both draw only from stage 1's four possible strata, as stage 1b's slices did (``prompts.slice_ids``): a prompt of the
-`impossible` stratum makes no object to label or to show (plan step 5, a choice where the brief is silent). Prompt
-ids are listed in the pool's file order.
+`impossible` stratum makes no object to label or to show. Brief §7 says batches come from "the 150-prompt dev pool"
+less the panel's, so this narrowing waits on the owner's ruling before any batch runs (round 1 AW-3, Exec SF6).
+Prompt ids are listed in the pool's file order.
 """
 
 from __future__ import annotations
 
 import functools
+import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -86,7 +88,7 @@ def read_panel(path: Path, inst: Instrument, pool: Pool) -> list[str]:
     if raw["format"] != PANEL_FORMAT:
         raise FileRefused(f"{path.name}: format {raw['format']!r} isn't {PANEL_FORMAT!r}")
     version(raw, PANEL_VERSION, path.name)
-    if raw != panel_record(inst, pool):
+    if json.dumps(raw, sort_keys=True) != json.dumps(panel_record(inst, pool), sort_keys=True):  # false isn't 0 (TD-6)
         raise FileRefused(f"{path.name} isn't the panel this instrument draws from this pool: redraw it, on purpose")
     return list(raw["prompts"])
 
