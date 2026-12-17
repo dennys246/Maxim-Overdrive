@@ -115,3 +115,24 @@ bound.
 Fixed: A1, A2 (with DL1), A5, T2/E2, T3/E1, W1/D3, N2. Deferred: A4 (the agent line's host), T1 (step 7, with DL2),
 D2/N1 (step 9). Rejected: T4 (no hole, T4's own verdict), D1 (the commits exist; the author's call on a NIT).
 Open: A3, the 23-word growth of `boundaries.md`, against O22. Only the owner can rule it, and the PR must ask.
+
+## A3 after the owner's ruling
+
+Read: `git diff 4ee6156 0dc8b41 -- docs/design/boundaries.md`, nothing else in `boundaries.md`.
+
+- **(a) Net count.** `wc -w`: origin/main (3c84bb2) 10,645; 0dc8b41 10,644; HEAD (9dc8504, the merge of origin/main)
+  10,644, since the merge doesn't touch the file. The document no longer grows.
+- **(b) The cuts.** §12 item 1 drops "(`engine` is a working placeholder)". The same fact is stated where it belongs,
+  in the document's opening list ("The engine's name is `simcore` (O23; Q1). Below it is written `engine`, a working
+  name."), so the cut removes a duplicate and every `engine.*` name in the document still reads as a working name.
+  Item 2 drops the rationale (about 70 references in 25 files; reviewability) for a question O23 answered. The
+  recommendation stays, and nothing depends on the rationale. Neither cut changes a contract's meaning.
+
+**A3: fixed** (by the owner's ruling, "cut 23 words elsewhere", carried out as ruled).
+
+The delta folds, read in 0dc8b41 (unreviewed by rule; one line each):
+- **DL1 holds.** No partial `Budget(...)` is left in `tests/`; the remaining ones are `test_constructors.py`'s bad
+  kwargs and `test_validation.py`'s explicit four-value `Budget`. The marker names both remaining readers.
+- **DL2 holds.** One item sits under `checklists.md` "Step 7, `phase1/protocol`" and one under "Step 9, save v0".
+- **DL3 holds.** The gap now separates `judge` alone from `judge` and `requests` together.
+- **DL4 holds.** The README says 23 words and names W1's third break.
