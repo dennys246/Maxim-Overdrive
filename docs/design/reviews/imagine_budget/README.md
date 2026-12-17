@@ -34,3 +34,6 @@ file per lens and round.
   the `imagine:` section's rejection paths, and `Budget`'s row names `tests/test_constructors.py`.
 - **`boundaries.md` grows by 29 words** (§12 item 4 states the per-actor keying, as the brief asks), against "an
   existing design document doesn't grow".
+- **Stage 1b's session was told** before any push touching `spikes/` (O178 Q14): on 2026-12-17 the coordinator relayed
+  the notice to the spec generator's lane, which runs stage 1c and stage 1b's follow-ups. It answered that neither of
+  its open branches adds a reader of `DEFAULT_BUDGET` or a `validate` call without a budget (round 1 Wire N2).

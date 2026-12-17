@@ -21,7 +21,7 @@ from hypothesis import strategies as st
 
 from maxim_overdrive import data
 from simcore.core import scene as scene_module
-from simcore.core.imagination import Budget, SpecRejected, parse, validate
+from simcore.core.imagination import SpecRejected, parse, validate
 from simcore.core.refusals import Refused
 from simcore.core.scene import MAX_EXTENT_M, Box, Cylinder, Scene
 from tests._sim import act, make, world_of
@@ -145,7 +145,7 @@ def test_an_imagined_object_with_any_numbers_is_placed_or_refused(reach):
         calls = dict(reach)
         reach["on"] = 1
         try:
-            action = parse({"name": "thing", "primitives": prims}, origin, Budget())
+            action = parse({"name": "thing", "primitives": prims}, origin, BUDGET)
         except SpecRejected:  # stage 1 reads no world
             return
         else:

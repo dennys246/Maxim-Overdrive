@@ -59,8 +59,11 @@ class Budget:
 # which never applies an edit itself, needn't import Topology to pass them on.
 Requests = Iterable[topology.Request]
 
-# The budget the spec generator's stage 1c spike and tests read without a world. No code under src/ reads it: a
-# simulation's budget is its world's (`ActionLimits.imagine`, from data/world/actions.yaml; boundaries §12 item 4).
+# TEMPORARY(phase1): DEFAULT_BUDGET and Budget's field defaults copy data/world/actions.yaml's imagine: values, a
+# tunable stated twice, because stage 1c's parts.py and its tests read them without a world; tests/test_imagination.py
+# holds the copy equal to the data. The real fix: those readers take the data's budget (stage 1c's next build step),
+# then this constant and the field defaults go. No code under src/ reads it: a simulation's budget is its world's
+# (`ActionLimits.imagine`; boundaries §12 item 4).
 DEFAULT_BUDGET = Budget()
 
 

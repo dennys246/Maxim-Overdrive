@@ -632,7 +632,7 @@ def test_a_scene_accepts_every_key_it_knows():
 def test_an_imagined_object_refuses_unknown_keys(dx_m, materials, spec, message):
     g = Scene((3.0, 3.0, 2.0)).build(materials, dx_m=dx_m)
     with pytest.raises(SpecRejected, match=message):
-        parse(spec, (1.0, 1.0, 0.0), Budget())  # stage 1: refused before the world is read
+        parse(spec, (1.0, 1.0, 0.0), BUDGET)  # stage 1: refused before the world is read
     with pytest.raises(SpecRejected, match=message):
         validate(g, spec, (1.0, 1.0, 0.0), BUDGET)
 
@@ -792,7 +792,7 @@ def test_an_imagined_object_from_any_json_is_placed_or_refused_and_a_refusal_cha
     g = world_of(sim).grid
     before, regions = g.material.copy(), set(g.regions)
     verdict = _verdict(lambda: validate(scene.build(materials, dx_m=dx_m), spec, origin, BUDGET))
-    action = _verdict(lambda: parse(spec, origin, Budget()))
+    action = _verdict(lambda: parse(spec, origin, BUDGET))
     if not isinstance(action, Imagine):  # refused at stage 1, which the validator runs first
         assert verdict == action
         return

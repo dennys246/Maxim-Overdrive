@@ -229,7 +229,7 @@ def test_an_imagined_object_enters_as_a_record_in_its_ticks_window_and_frame(mat
     sim = make(SCENE, materials, dx_m=0.2, limits=limits)
     g = world_of(sim).grid
     version, tick = g.topology_version, sim.tick
-    report = sim.step([record(parse(CRATE, (1.2, 1.2, 0.0), Budget()), "imagined_crate", tick=tick)])
+    report = sim.step([record(parse(CRATE, (1.2, 1.2, 0.0), BUDGET), "imagined_crate", tick=tick)])
     (outcome,) = report.outcomes
     assert (outcome.affordance, outcome.success, outcome.effects) == ("imagine", True, ())
     assert g.topology_version == version + 1  # the record's one batch: paints and the name
@@ -244,7 +244,7 @@ def test_one_records_stage_2_and_its_loads_are_one_topology_batch(materials):
     however many of its parts edit cells. No action has both today, so the record's two halves are built by hand: an
     imagined crate's requests and a strike's load on the wall."""
     g = _grid(0.2, materials)
-    judged = imagination.judge(g, parse(CRATE, (1.8, 1.8, 0.0), Budget()), Budget())
+    judged = imagination.judge(g, parse(CRATE, (1.8, 1.8, 0.0), BUDGET), BUDGET)
     assert isinstance(judged, Judged)
     assert judged.name == "imagined_crate"
     assert judged.mass_kg == pytest.approx(0.216 * 600)
@@ -275,7 +275,7 @@ def test_a_refused_imagine_leaves_the_next_physics_ticks_work_as_if_it_never_cam
 
 
 def test_an_imagine_record_names_the_object_it_imagines(materials):
-    action = parse(CRATE, (1.2, 1.2, 0.0), Budget())
+    action = parse(CRATE, (1.2, 1.2, 0.0), BUDGET)
     assert record(action, "imagined_crate", tick=1).kind_rank == intents.KIND_RANK["imagine"] == 30
     with pytest.raises(Refused, match="target is the name"):
         LogRecord(apply_tick=1, apply_us=0, actor_id=1, seq=0, kind="imagine", target="wall", params=action)
@@ -300,7 +300,7 @@ def test_a_hand_built_imagine_is_held_to_stage_1s_rules(build, reason):
 
 
 def test_stage_1_reads_no_world_and_stage_2_judges_against_the_world_now(materials, limits):
-    action = parse({**CRATE, "name": "wall"}, (1.2, 1.2, 0.0), Budget())  # no world: the clash is stage 2's
+    action = parse({**CRATE, "name": "wall"}, (1.2, 1.2, 0.0), BUDGET)  # no world: the clash is stage 2's
     action.check(limits)  # an imagined object has no ActionLimits ceiling: its budget is stage 2's
     assert (action.name, action.origin_m) == ("wall", (1.2, 1.2, 0.0))
     (placed,) = action.placed
@@ -339,7 +339,7 @@ def test_the_origin_is_judged_before_the_primitives():
     is malformed too."""
     bad = {**CRATE, "primitives": [{**CRATE["primitives"][0], "min_m": [0, 0]}]}
     with pytest.raises(SpecRejected, match=r"malformed.*origin_m"):
-        parse(bad, (float("nan"), 0.0, 0.0), Budget())
+        parse(bad, (float("nan"), 0.0, 0.0), BUDGET)
 
 
 def test_a_primitive_subclass_is_refused():
@@ -361,7 +361,7 @@ def test_a_full_region_table_refuses_the_imagine_and_keeps_the_ticks_other_recor
     sim = make(SCENE, materials, dx_m=0.2, limits=limits)
     monkeypatch.setattr(cells, "MAX_REGION_ID", len(world_of(sim).grid.regions) + 1)  # room for one more: accepted
     assert imagine(sim, {**CRATE, "name": "first"}, (2.0, 2.0, 0.0)).success  # delta DE3: the boundary's other side
-    tick, crate = sim.tick, parse(CRATE, (1.2, 1.2, 0.0), Budget())
+    tick, crate = sim.tick, parse(CRATE, (1.2, 1.2, 0.0), BUDGET)
     fire = record(intents.Ignite(1.0e3, 0.3), "wall", tick=tick, actor=1)
     report = sim.step([fire, record(crate, "imagined_crate", tick=tick, actor=2)])
     lit, refused = report.outcomes
@@ -377,7 +377,7 @@ def test_a_name_the_record_would_refuse_is_refused_at_stage_1(name):
     target, an identity key, refuses it. Stage 1 holds the name to both, so a host gets a SpecRejected, not another
     exception from building the record, and the validator's verdict is the record's."""
     with pytest.raises(SpecRejected) as refused:
-        parse({**CRATE, "name": name}, (1.2, 1.2, 0.0), Budget())
+        parse({**CRATE, "name": name}, (1.2, 1.2, 0.0), BUDGET)
     assert refused.value.code is RefusalCode.BAD_IDENTITY_KEY
 
 

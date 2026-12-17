@@ -30,7 +30,7 @@ from simcore.core.deposit import sphere_overlap
 from simcore.core.imagination import Budget
 from simcore.core.intents import CALL_KEYS, ActionRefused, Extinguish, Ignite, Strike, parse_action
 from simcore.core.limits import ActionLimits
-from simcore.core.refusals import RefusalCode
+from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box, Scene, constructing
 from simcore.core.simulation import T3, SimConfig
 from simcore.core.world import HeatSource
@@ -572,18 +572,6 @@ def test_the_shipped_limits_load_as_floats():
         (GOOD_LIMITS.replace("default_radius_m: 0.3", "default_radius_m: 9.0"), "default_radius_m must lie between"),
         (GOOD_LIMITS.replace("default_sigma_m: 0.2", "default_sigma_m: 0.1"), "default_sigma_m must lie between"),
         (GOOD_LIMITS.replace("max_power_w: 500000.0", "max_power_w: 1.0, max_power_w: 2.0"), "repeated key"),
-        # the imagine: section, the imagination budget (O178 Q5): each limit held to its rule
-        (GOOD_LIMITS.replace("imagine: {", "imagine: {extra: 1, "), r"imagine: unknown key\(s\) \['extra'\]"),
-        (GOOD_LIMITS.replace("max_mass_kg: 500.0, ", ""), r"imagine: missing key\(s\) \['max_mass_kg'\]"),
-        (GOOD_LIMITS.replace(_IMAGINE, "imagine: [1, 2]"), "imagine must be a mapping"),
-        (GOOD_LIMITS.replace("max_mass_kg: 500.0", "max_mass_kg: .nan"), "max_mass_kg must be a finite number"),
-        (GOOD_LIMITS.replace("max_mass_kg: 500.0", "max_mass_kg: 0.0"), "max_mass_kg must be above 0"),
-        (GOOD_LIMITS.replace("max_extent_m: 3.0", "max_extent_m: -1.0"), "max_extent_m must be above 0"),
-        (GOOD_LIMITS.replace("max_primitives: 32", "max_primitives: 0"), "max_primitives"),
-        (GOOD_LIMITS.replace("max_primitives: 32", "max_primitives: 4097"), "max_primitives"),
-        (GOOD_LIMITS.replace("max_primitives: 32", "max_primitives: 3.5"), "max_primitives"),
-        (GOOD_LIMITS.replace("max_name_chars: 64", "max_name_chars: 65"), "max_name_chars"),
-        (GOOD_LIMITS.replace("max_name_chars: 64", "max_name_chars: '64'"), "max_name_chars"),
     ],
 )
 def test_bad_limits_files_are_refused_loudly(tmp_path, text, message):
@@ -591,6 +579,51 @@ def test_bad_limits_files_are_refused_loudly(tmp_path, text, message):
     path.write_text(text)
     with pytest.raises(ValueError, match=message):
         load_action_limits(path)
+
+
+def _budget(old: str, new: str) -> str:
+    """GOOD_LIMITS with one edit in its imagine: line, so no other section can be what refuses it."""
+    assert old in _IMAGINE
+    return GOOD_LIMITS.replace(_IMAGINE, _IMAGINE.replace(old, new))
+
+
+@pytest.mark.parametrize(
+    ("text", "message", "code"),
+    [
+        # the imagine: section, the imagination budget (O178 Q5): each limit held to its rule, with its code
+        (_budget("{", "{extra: 1, "), r"imagine: unknown key\(s\) \['extra'\]", RefusalCode.UNKNOWN_FIELD),
+        (
+            _budget("max_mass_kg: 500.0, ", ""),
+            r"imagine: missing key\(s\) \['max_mass_kg'\]",
+            RefusalCode.MISSING_FIELD,
+        ),
+        (GOOD_LIMITS.replace(_IMAGINE, "imagine: {}"), r"imagine: missing key\(s\)", RefusalCode.MISSING_FIELD),
+        (GOOD_LIMITS.replace(_IMAGINE, "imagine: [1, 2]"), "imagine must be a mapping", RefusalCode.BAD_SHAPE),
+        (GOOD_LIMITS.replace(_IMAGINE, "imagine:"), "imagine must be a mapping", RefusalCode.BAD_SHAPE),
+        (_budget("500.0", ".nan"), "max_mass_kg must be a finite number", RefusalCode.NOT_FINITE),
+        (_budget("500.0", ".inf"), "max_mass_kg must be a finite number", RefusalCode.NOT_FINITE),
+        (_budget("500.0", "true"), "max_mass_kg must be a finite number", RefusalCode.NOT_FINITE),
+        (_budget("500.0", "5.0e5"), "max_mass_kg must be a finite number, got '5.0e5'", RefusalCode.NOT_FINITE),
+        (_budget("500.0", "0.0"), "max_mass_kg must be above 0", RefusalCode.OUT_OF_RANGE),
+        (_budget("max_extent_m: 3.0", "max_extent_m: -1.0"), "max_extent_m must be above 0", RefusalCode.OUT_OF_RANGE),
+        (_budget("max_extent_m: 3.0", "max_extent_m: -.inf"), "max_extent_m must be a finite", RefusalCode.NOT_FINITE),
+        (_budget("max_primitives: 32", "max_primitives: 0"), "max_primitives", RefusalCode.OUT_OF_RANGE),
+        (_budget("max_primitives: 32", "max_primitives: 4097"), "max_primitives", RefusalCode.OUT_OF_RANGE),
+        (_budget("max_primitives: 32", "max_primitives: " + "9" * 400), "max_primitives", RefusalCode.OUT_OF_RANGE),
+        (_budget("max_primitives: 32", "max_primitives: 3.5"), "max_primitives", RefusalCode.NOT_INT),
+        (_budget("max_primitives: 32", "max_primitives: 32.0"), "max_primitives", RefusalCode.NOT_INT),
+        (_budget("max_primitives: 32", "max_primitives: true"), "max_primitives", RefusalCode.NOT_INT),
+        (_budget("max_name_chars: 64", "max_name_chars: 0"), "max_name_chars", RefusalCode.OUT_OF_RANGE),
+        (_budget("max_name_chars: 64", "max_name_chars: 65"), "max_name_chars", RefusalCode.OUT_OF_RANGE),
+        (_budget("max_name_chars: 64", "max_name_chars: '64'"), "max_name_chars", RefusalCode.NOT_INT),
+    ],
+)
+def test_a_bad_imagination_budget_is_refused_with_its_code(tmp_path, text, message, code):
+    path = tmp_path / "actions.yaml"
+    path.write_text(text)
+    with pytest.raises(Refused, match=message) as caught:
+        load_action_limits(path)
+    assert caught.value.code is code
 
 
 def test_parsing_reads_nothing_from_the_world():
