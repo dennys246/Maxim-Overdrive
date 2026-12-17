@@ -68,8 +68,10 @@ The tables are column-major numpy arrays, registered and sorted by integer key:
 - **In 6.1 a segment flips whole at flash.** Its area and node profile move to the ignited part as a copy, so the
   front moves segment by segment. Partial transfer, with an enthalpy merge, is 6.2's (DP FS-S9). A zero-area part
   keeps its profile and is skipped; no flux is ever a mass rate over a vanishing area.
-- **Nodes** are sized per recipe (first node ≤ √(α·1 s), FDS's rule, V; a stated stretch) and allocated at
-  insertion, so preheating is kept.
+- **Nodes** are sized per recipe and allocated at insertion, so preheating is kept: the first √(α·1 s) (FDS's rule,
+  V), α the least k/(ρc) of the recipe's components and loadings at T∞,max + δ, each next the stated stretch times
+  the last. `max_nodes_per_part` of them reach the thickest admitted slab's thickness or rod's radius, or the
+  catalogue refuses it (`node_count`).
 - **Layout:** padded to the largest node count with decoupled identity rows, bit-identical to unpadded (D, DP probe
   f); the padded fraction is a work counter.
 
@@ -347,7 +349,7 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
   `dangling_reference`; `name_in_two_namespaces` (materials, components, species, recipes; Wire N-S6);
   `duplicate_id`; `variant_bounds` (min > max, default outside, two variants on one loading, a written loading off its
   default; recipe-level); `range_exceeds_limits` (each kind's largest object, slabs ≤ 2 mm); `joint_loading` at every
-  corner (loadings past the void, bulk density within a derived tolerance); retention caps; the node count (§1.2);
+  corner (loadings past the void, bulk density within a derived tolerance); retention caps; `node_count` (§1.2);
   §4.2's bound.
 - **Recipes load in sorted file name order,** ids from the files. Game recipes arrive with step 8's `content/`; engine
   tests use synthetic fixtures under `tests/fixtures/fire/`.

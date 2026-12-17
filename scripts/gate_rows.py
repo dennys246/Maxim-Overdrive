@@ -288,8 +288,12 @@ GATES: dict[str, Gate] = {
             "Recipe.variant_specs",
             "Recipe.strip_length_m",
             "Recipe.max_nodes_per_part",
+            "Recipe.stretch",
+            "Recipe.deepest_m",
             "FuelCatalogue.by_name",
             "bulk_tolerance",
+            "first_node_m",
+            "node_reach_m",
         )
     },
     "src/simcore/core/world.py::HeatSource": Gate(_V, _ACT, "meets"),

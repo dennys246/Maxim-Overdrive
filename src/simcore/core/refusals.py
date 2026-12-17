@@ -91,6 +91,8 @@ class RefusalCode(StrEnum):
     ATOM_BALANCE = "atom_balance"
     # chemistry v1 (fire_model §9.1): a cycle of moves with net heat, or a Hess solve too ill-conditioned to tell
     HEAT_BALANCE = "heat_balance"
+    # chemistry v1 (fire_solid §1.2): a recipe whose node rule can't reach through its thickest admitted part
+    NODE_COUNT = "node_count"
 
 
 class Refused(ValueError):
@@ -221,6 +223,7 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.RETENTION_CAP: _c(_L),
         RefusalCode.ATOM_BALANCE: _c(_L),
         RefusalCode.HEAT_BALANCE: _c(_L),
+        RefusalCode.NODE_COUNT: _c(_L),
     }
 )
 

@@ -4,8 +4,9 @@ A recipe file is read by ``RECIPE`` and built by ``Recipe``, which holds that fi
 the one validating constructor over all the loaded tables (the material table, the chemistry, the recipes and the world
 limits), all or nothing: every name a recipe uses resolves, no name is in two namespaces, no id is taken twice or
 reused once retired, every variant's bounds hold, no recipe's largest object exceeds the world's limits alone, the
-loadings fit the void at every corner of the variant box, before and after they melt (the retention cap), and no
-cutoff drops more than fire_solid §4.2's bounds, in mass or in temperature.
+loadings fit the void at every corner of the variant box, before and after they melt (the retention cap), each node
+rule reaches through its recipe's thickest part, and no cutoff drops more than fire_solid §4.2's bounds, in mass or
+in temperature.
 Chemistry's own file is ``simcore.core.chemistry``'s; this module is separate because the two files change for
 different reasons (a reaction, a recipe) and together pass the module size limit.
 """
@@ -94,6 +95,8 @@ KINDS = Schema(
         ),
     )
 )
+# fire_solid §1.2: the first node is at most sqrt(alpha x this), FDS's rule (V)
+FIRST_NODE_TIME_S = 1.0
 # fire_solid §1.2: a segment is a strip, fixed in metres per recipe class; nodes follow FDS's first-node rule with a
 # stated stretch, at most so many per part. 6.2's bed adds its own kinds to both.
 SEGMENT_CLASS = Tagged(
@@ -221,6 +224,17 @@ class Recipe:
         count: int = self.node_rule["max_nodes_per_part"]  # type: ignore[assignment]  # fds_stretch's Whole field
         return count
 
+    @property
+    def stretch(self) -> float:
+        return float(self.node_rule["stretch"])  # type: ignore[arg-type]  # fds_stretch's Real field
+
+    @property
+    def deepest_m(self) -> Mapping[str, float]:
+        """How deep each admitted kind's nodes must reach at most: a slab's largest thickness, a rod's largest radius
+        (fire_solid §1.2), in kind order."""
+        depth = {"rod": "radius_m", "slab": "thickness_m"}
+        return MappingProxyType({kind: ranges[depth[kind]][1] for kind, ranges in self.admitted.items()})
+
 
 def _variants_hold(recipe: Recipe, what: str) -> None:
     """Each variant's min <= default <= max, one variant per loading, and the loading it sets written at its default,
@@ -250,7 +264,7 @@ class FuelCatalogue:
     def __post_init__(self) -> None:
         object.__setattr__(self, "recipes", tuple(self.recipes))
         checks = (_names_once, _ids_once, _references_resolve, _within_limits, _loadings_fit, _melts_retained)
-        for check in (*checks, _cuts_negligible):
+        for check in (*checks, _nodes_reach, _cuts_negligible):
             check(self)
 
     @property
@@ -307,6 +321,43 @@ def _within_limits(cat: FuelCatalogue) -> None:
             if kind == "slab" and ranges["thickness_m"][0] <= lim.min_slab_thickness_m:
                 message = f"recipe {recipe.name}: a slab may not be {lim.min_slab_thickness_m:g} m thick or thinner"
                 raise Refused(message, code=RefusalCode.RANGE_EXCEEDS_LIMITS, field="kinds")
+
+
+def first_node_m(recipe: Recipe, chemistry: Chemistry) -> float:
+    """fire_solid §1.2: a recipe's first node, sqrt(alpha x ``FIRST_NODE_TIME_S``), with alpha the least k / (rho c) of
+    its components and loadings at T∞,max + δ, where nodes are allocated at insertion. The solid sizes its nodes from
+    this, and the catalogue judges their reach from it, so the two can't disagree."""
+    t_k = chemistry.cutoff.lowest_cut_k
+    held = sorted({*recipe.components, *recipe.loadings})
+    alpha = min(
+        chemistry.property_at(n, "conductivity", t_k)
+        / (chemistry.components[n].density_kg_m3 * chemistry.property_at(n, "specific_heat", t_k))
+        for n in held
+    )
+    return math.sqrt(alpha * FIRST_NODE_TIME_S)
+
+
+def node_reach_m(first_m: float, stretch: float, count: int) -> float:
+    """How deep ``count`` nodes reach, the first ``first_m`` thick and each next ``stretch`` times the last: a running
+    sum by repeated multiplication, never ``pow``, whose rounding is the platform library's."""
+    reach, node = 0.0, first_m
+    for _ in range(count):
+        reach += node
+        node *= stretch
+    return reach
+
+
+def _nodes_reach(cat: FuelCatalogue) -> None:
+    """Each recipe's ``max_nodes_per_part`` nodes reach through its thickest admitted part (fire_solid §1.2), so no
+    object the catalogue admits needs more nodes than the limits were judged with (Physics P6)."""
+    for recipe in cat.recipes:
+        first = first_node_m(recipe, cat.chemistry)
+        reach = node_reach_m(first, recipe.stretch, recipe.max_nodes_per_part)
+        for kind, depth in recipe.deepest_m.items():
+            if reach < depth:
+                rule = f"{recipe.max_nodes_per_part} nodes from {first:g} m at stretch {recipe.stretch:g}"
+                message = f"recipe {recipe.name}: {rule} reach {reach:g} m, its deepest {kind} {depth:g} m"
+                raise Refused(message, code=RefusalCode.NODE_COUNT, field="node_rule")
 
 
 def bulk_tolerance(void_fraction: float) -> float:

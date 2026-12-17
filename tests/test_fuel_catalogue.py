@@ -28,7 +28,9 @@ from simcore.core.fuel_catalogue import (
     Recipe,
     Variant,
     bulk_tolerance,
+    first_node_m,
     largest_fractions,
+    node_reach_m,
 )
 from simcore.core.fuel_fields import (
     PROVENANCE,
@@ -748,3 +750,71 @@ def test_a_hand_built_variant_holds_its_own_bounds():
     # delta Trust D5: Variant was a public constructor that checked nothing
     _refused(RefusalCode.VARIANT_BOUNDS, lambda: Variant("wax_like", 10.0, 5.0, 7.0), "min <= default <= max")
     assert Variant("wax_like", 0.0, 10.0, 0.0).default_kg_m3 == 0.0
+
+
+# -- the node count (fire_solid §1.2) ----------------------------------------------------------------------------------
+
+
+def _stretch(index: int, stretch: float) -> Callable[[list[dict[str, Any]]], None]:
+    def edit(docs: list[dict[str, Any]]) -> None:
+        docs[index]["node_rule"]["stretch"] = stretch
+
+    return edit
+
+
+@pytest.mark.parametrize(("index", "kind"), [(0, "rod"), (1, "slab")])
+def test_node_count_a_node_rule_short_of_its_thickest_part(index, kind):
+    # Physics P6's case: at stretch 1.2, 12 nodes reach 12.7 mm of the stick's 20 mm radius, 9.3 mm of a 50 mm board
+    _refused(RefusalCode.NODE_COUNT, lambda: _catalogue(_stretch(index, 1.2)), f"deepest {kind}")
+
+
+@pytest.mark.parametrize(("index", "kind", "dimension"), [(0, "rod", "radius_m"), (1, "slab", "thickness_m")])
+def test_node_count_holds_at_the_reach_itself_and_not_one_ulp_past(index, kind, dimension):
+    # a rod reaches its radius, a slab its whole thickness: the depth is that dimension's maximum and no other
+    recipe = _catalogue().recipes[index]
+    reach = node_reach_m(first_node_m(recipe, _chemistry()), recipe.stretch, recipe.max_nodes_per_part)
+
+    def deepest(depth: float) -> Callable[[list[dict[str, Any]]], None]:
+        def edit(docs: list[dict[str, Any]]) -> None:
+            docs[index]["kinds"][kind][dimension][1] = depth
+
+        return edit
+
+    assert _catalogue(deepest(reach)).recipes[index].deepest_m == {kind: reach}
+    past = math.nextafter(reach, math.inf)
+    _refused(RefusalCode.NODE_COUNT, lambda: _catalogue(deepest(past)), f"deepest {kind}")
+
+
+def test_the_first_node_is_set_by_the_least_diffusivity_the_recipe_holds():
+    # the board holds cellulose (alpha 1.03e-7), char (5.56e-8) and a wax loading (1.32e-7): char sets it
+    board = _catalogue().by_name["board_like"]
+    assert first_node_m(board, _chemistry()) == math.sqrt(0.1 / (1800.0 * 1000.0))
+
+
+def test_a_loading_counts_toward_the_first_node():
+    def char_loading(docs: list[dict[str, Any]]) -> None:
+        docs[0]["loadings"] = {"char_like": 10.0}
+
+    stick = _catalogue(char_loading).by_name["stick_like"]
+    assert first_node_m(stick, _chemistry()) == math.sqrt(0.1 / (1800.0 * 1000.0))
+
+
+def test_the_first_node_reads_each_ramp_at_the_ambient_cap_plus_its_margin():
+    # cellulose's c is a RAMP; at T∞,max + δ = 298.15 K on [[200, 1000], [400, 3000]] it is 1,981.5 J/(kg K)
+    def ramp(doc: dict[str, Any]) -> None:
+        doc["ramps"]["cellulose_like_c"]["points"] = [[200.0, 1000.0], [400.0, 3000.0]]
+
+    chemistry_ = _chemistry(ramp)
+    assert chemistry_.cutoff.lowest_cut_k == 298.15
+    c = chemistry_.property_at("cellulose_like", "specific_heat", 298.15)
+    assert c == pytest.approx(1981.5, rel=1e-12)
+    stick = _catalogue(chemistry=chemistry_).by_name["stick_like"]
+    assert first_node_m(stick, chemistry_) == math.sqrt(0.2 / (1500.0 * c))
+
+
+@pytest.mark.parametrize(
+    ("first", "stretch", "count", "reach"),
+    [(0.5, 1.0, 7, 3.5), (0.25, 2.0, 10, 0.25 * (2**10 - 1)), (1.0, 1.5, 0, 0.0), (1.0, 1.5, 3, 4.75)],
+)
+def test_node_reach_is_the_geometric_sum(first, stretch, count, reach):
+    assert node_reach_m(first, stretch, count) == reach
