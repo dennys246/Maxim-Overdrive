@@ -2,14 +2,15 @@
 version: 1
 id: O188
 slug: coverage-is-measured-on-3-14-and-skipped-on-3-12-ci
-title: 'CI''s Python 3.12 jobs run the gate without coverage; the mini''s gate runs on 3.14 (owner, 2026-12-17).'
+title: 'The pull-request and nightly Python 3.12 jobs run the gate without coverage; the mini''s gate runs on 3.14 (owner, 2026-12-17).'
 date: '2026-12-17'
 who: owner
 owner_section: []
 ---
-**CI's Python 3.12 jobs run the gate without coverage; the mini's gate runs on 3.14 (owner, 2026-12-17).** Source: the
-owner's answers to the velocity-cuts session on the 3.12 gap #153 left. This record, not `docs/plans/dev_velocity.md`
-§6, is the ruling: §6 rejected "coverage on 3.14 only", and this reverses it for CI's 3.12 jobs alone.
+**The pull-request and nightly Python 3.12 jobs run the gate without coverage; the mini's gate runs on 3.14 (owner,
+2026-12-17).** Source: the owner's answers to the velocity-cuts session on the 3.12 gap #153 left. This record, not
+`docs/plans/dev_velocity.md` §6, is the ruling: §6 rejected "coverage on 3.14 only", and this reverses it for CI's 3.12
+jobs alone.
 - **Why.** On 3.12, coverage 7.17.3 measures branches only with its C line tracer; its `sysmon` core can't measure
   branches before 3.14 (it warns `no-sysmon` and falls back). On the mini with four workers, the gate's pytest took 166
   and 225 s on 3.12 with coverage and 98 and 124 s without; on 3.14, 123 and 125 s with it and 118 and 124 s without.

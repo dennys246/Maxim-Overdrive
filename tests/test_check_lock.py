@@ -13,6 +13,8 @@ from typing import Any
 import pytest
 import yaml
 
+from simcore.host.intent_log import BIT_ENTRIES
+
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("check_lock", ROOT / "scripts" / "check_lock.py")
 assert _spec is not None
@@ -260,13 +262,15 @@ def test_installed_names_lists_this_environment() -> None:
     assert {"pyyaml", "numpy", "pytest"} <= names
 
 
-NUMERICAL_STACK = ("numpy", "scipy")  # numpy's wheel brings the BLAS; these are the golden's bit entries a lock moves
+# The replay golden's bit entries that a lockfile pins (numpy's wheel brings the BLAS, another bit entry).
+NUMERICAL_STACK = tuple(e for e in BIT_ENTRIES if e in check.pins((ROOT / "constraints" / "py3.12.txt").read_text()))
 
 
 def test_every_lockfile_pins_one_numerical_stack() -> None:
     # CLAUDE.md "Dependencies are locked": both lockfiles resolve one numerical stack, and a split is a decision. Until
     # velocity cuts (round 1, Determinism D1) only the replay golden's image check on each Linux leg caught a split,
     # and only on the leg whose lock moved.
+    assert NUMERICAL_STACK == ("numpy", "scipy")  # a new bit entry a lock pins joins it; one that leaves, this line
     locks = {p.name: check.pins(p.read_text()) for p in sorted((ROOT / "constraints").glob("py*.txt"))}
     assert len(locks) >= 2, locks.keys()
     stacks = {name: tuple(pinned.get(pkg) for pkg in NUMERICAL_STACK) for name, pinned in locks.items()}

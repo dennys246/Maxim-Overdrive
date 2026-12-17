@@ -85,10 +85,14 @@ def test_the_coverage_switch_accepts_on_and_empty_anywhere(repo: Path, value: st
     assert PAST_THE_REFUSAL in _gate(repo / ".worktrees" / "step", PREPUSH_COVERAGE=value).stderr
 
 
-def _logging_python(tmp_path: Path, version: str) -> tuple[Path, Path]:
-    """A fake Python every gate step passes with: it logs its arguments and answers the gate's version query."""
+def _logging_python(tmp_path: Path, version: str, fails: str = "") -> tuple[Path, Path]:
+    """A fake Python every gate step passes with, but the one whose arguments contain ``fails``: it logs its arguments
+    and answers the gate's version query."""
     calls, fake = tmp_path / "calls", tmp_path / "fake-python"
-    fake.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> {calls}\ncase "$*" in *version_info*) echo {version};; esac\n')
+    fail = f'case "$*" in *{fails}*) exit 1;; esac\n' if fails else ""
+    fake.write_text(
+        f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{calls}"\n{fail}case "$*" in *version_info*) echo {version};; esac\n'
+    )
     fake.chmod(0o755)
     return fake, calls
 
@@ -110,8 +114,20 @@ def test_the_gate_measures_coverage_and_diff_coverage_unless_a_312_actions_job_t
     (pytest_line,) = [c for c in log.splitlines() if c.startswith("-m pytest")]
     measured = coverage == "on"
     assert ("--cov --cov-report=term --cov-report=xml:coverage.xml" in pytest_line) is measured
-    assert ("-m diff_cover.diff_cover_tool coverage.xml" in log) is measured
+    diff_cover = [c for c in log.splitlines() if c.startswith("-m diff_cover.diff_cover_tool coverage.xml")]
+    assert diff_cover == (
+        ["-m diff_cover.diff_cover_tool coverage.xml --compare-branch=main --fail-under=95"] if measured else []
+    )
     assert out.stdout.rstrip().endswith("(coverage skipped: O188)") is not measured
+
+
+def test_a_diff_coverage_failure_fails_the_gate(repo: Path, tmp_path: Path) -> None:
+    # Velocity cuts delta, NIT 1: `|| true` on the diff-cover line left every other test green.
+    fake, calls = _logging_python(tmp_path, "3.12", fails="diff_cover.diff_cover_tool")
+    out = _gate(repo / ".worktrees" / "step", python=str(fake))
+    assert calls.read_text().splitlines()[-1].startswith("-m diff_cover.diff_cover_tool")  # it got that far
+    assert out.returncode != 0
+    assert "prepush: PASS" not in out.stdout
 
 
 def test_a_314_actions_job_may_not_skip_coverage(repo: Path, tmp_path: Path) -> None:

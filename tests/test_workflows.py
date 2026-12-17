@@ -141,18 +141,35 @@ def test_ci_skips_coverage_only_on_3_12_and_a_3_14_leg_of_each_job_measures_it()
 
 
 VERSION_READS = {"version_info", "hexversion", "version", "python_version", "python_version_tuple", "implementation"}
-# Each site that reads the Python version, and why it may: neither picks a code path the suite then measures.
+# Each site that reads the Python version or detects a feature, and why it may: none picks a code path by Python.
 VERSION_SITES = {
     "scripts/check_lock.py": "picks the lockfile for the running Python",
     "src/simcore/host/environment.py": "records the version in a log's header; it is not a bit entry",
+    "src/simcore/adapters/sem/bridge.py": "falls back when pymaxim is absent, whatever the Python",
 }
 
 
-def _reads_the_python_version(node: ast.AST) -> bool:
-    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-        return node.value.id in {"sys", "platform"} and node.attr in VERSION_READS
-    if isinstance(node, ast.ImportFrom) and node.module in {"sys", "platform"}:
-        return any(alias.name in VERSION_READS for alias in node.names)
+def _branches_on_the_python(tree: ast.AST) -> bool:
+    """Whether a module reads the Python version (through `sys` or `platform` under any alias, an attribute,
+    `getattr` or `hasattr`, or `from ... import`) or detects a feature by catching an import error."""
+    names = {"sys", "platform"}
+    names |= {
+        a.asname for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names if a.name in names and a.asname
+    }
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            if node.value.id in names and node.attr in VERSION_READS:
+                return True
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"getattr", "hasattr"}:
+            if node.args and isinstance(node.args[0], ast.Name) and node.args[0].id in names:
+                return True
+        elif isinstance(node, ast.ImportFrom) and node.module in {"sys", "platform"}:
+            if any(alias.name in VERSION_READS for alias in node.names):
+                return True
+        elif isinstance(node, ast.ExceptHandler) and node.type is not None:
+            caught = {n.id for n in ast.walk(node.type) if isinstance(n, ast.Name)}
+            if caught & {"ImportError", "ModuleNotFoundError"}:
+                return True
     return False
 
 
@@ -161,9 +178,5 @@ def test_no_code_branches_on_the_python_version_outside_its_named_sites():
     # version would have a 3.12 arm nothing measures: such a site must be added here, and O188 reopened
     # (velocity cuts round 1, Architecture S5).
     files = sorted([*(ROOT / "src").rglob("*.py"), *(ROOT / "scripts").rglob("*.py")])
-    found = {
-        p.relative_to(ROOT).as_posix()
-        for p in files
-        if any(map(_reads_the_python_version, ast.walk(ast.parse(p.read_text()))))
-    }
+    found = {p.relative_to(ROOT).as_posix() for p in files if _branches_on_the_python(ast.parse(p.read_text()))}
     assert found == set(VERSION_SITES)

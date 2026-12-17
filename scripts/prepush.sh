@@ -64,9 +64,9 @@ if ! "$PY" -c 'import maxim, ruff, mypy, diff_cover, pytest_cov, xdist, markdown
   esac
 fi
 
-# O188 skips coverage only where it is costly: on 3.14 its sys.monitoring core is cheap, so a 3.14 gate always measures.
+# Only a 3.12 gate may skip coverage (O188).
 if [ "$COVERAGE" = off ]; then
-  PYV="$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
+  PYV="$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')" || die "could not read the version of '$PY'"
   [ "$PYV" = "3.12" ] || die "PREPUSH_COVERAGE=off on Python $PYV: only a 3.12 gate may skip coverage (O188)"
 fi
 
