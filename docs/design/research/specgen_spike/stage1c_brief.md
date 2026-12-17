@@ -123,11 +123,12 @@ the loop never lowers M1 or C1 candidates.
 
 ## 7. R&D, the final test and labels
 
-**R&D steps.** Each step runs both pipelines on the same batches of about 20 dev prompts, at most 10, and the owner
-may stop sooner: disjoint slices of a shuffle of the possible strata less the panel's prompts, seeded `1000 + 10i + p`
-for step i (P is 1) and pass p, sampled at seed p (O187). The owner labels the C1 candidates, blind to arm, and looks at
-the evolution panel. A mechanism is kept if its yes rate over the step's batches isn't lower and its objects look better
-to the owner (O157). The record calls it a judgement, with the counts: about 20 prompts can't resolve effects near 0.10.
+**R&D steps.** Each step runs both pipelines on the same batches of about 20 dev prompts, at most 10 (the owner may stop
+sooner): disjoint slices, five a pass, of a shuffle of possible-stratum prompts less the panel's, seeded
+`1000 + 10i + p` for step i (P is 1) and pass p, sampled at seed p (O187). The owner labels the C1 candidates, blind to
+arm, and looks at the evolution panel. A mechanism is kept if its yes rate over the step's batches isn't lower and its
+objects look better to the owner (O157). The record calls it a judgement, with the counts: about 20 prompts can't
+resolve effects near 0.10.
 R&D runs on local models only.
 
 **The final test** (O157) decides readiness once, on the pipeline R&D ends with, in two lanes: R (local), and the
@@ -165,8 +166,8 @@ A model labels in place of the owner only as `stage1c_j0.md` allows (O154).
 
 ## 9. Files and determinism
 
-Run records are `specgen1c-run` v1. A sample's key is (step, `final` or `panel`, pipeline, prompt-set hash, prompt, seed),
-where pipeline is the digest of the pack, stage 1c's three text files (read or not), model, arm, decoding,
+Run records are `specgen1c-run` v1. A sample's key is (step, `final` or `panel`, pipeline, prompt-set hash, prompt,
+seed), where pipeline is the digest of the pack, stage 1c's three text files (read or not), model, arm, decoding,
 engine configuration and mechanisms (O181): flags `t2` and `t3`, and the view T3 shows, null without it. A sample
 makes a list call exactly under T2 and a round only under T3. Every call is recorded
 with its role (list, geometry, round k), attempt, seed and reply, and the scored object is named. Labels are

@@ -69,7 +69,8 @@ branch the header is still refused untouched, only the reason was lost).
 
 ## The owner's rulings (O187)
 
-The owner ruled both open items as recommended (O187, 2026-12-16; its review then changed the batch draw, O187 (3)). Statuses set by the author after the owner's
+The owner ruled both open items as recommended (O187, 2026-12-16; its review then changed the batch
+draw, O187 (3)). Statuses set by the author after the owner's
 ruling, marked as the author's:
 
 | Finding | Ruling | Status (author's, after O187) |
@@ -77,3 +78,6 @@ ruling, marked as the author's:
 | AW-3, Exec SF6 | batches leave out `impossible`; brief §7 now says the dev pool's possible strata | fixed |
 | AW-5, Exec SF7 | step `panel` stands; brief §9's key reads "step, `final` or `panel`"; plan §3 (16)'s edit approved | fixed |
 | N4 | one panel file per pipeline is the intended outcome; the runner refuses a second panel run into one directory (tested) | deferred: the refusal across directories, to step 5b's scorer (a key two run files hold; plan step 5, deferred) |
+
+O187 (3) also retires AW-6/TD-4 above: batches are numbered within their step, so no k is in two steps, and
+`draws.batch` refuses a batch beyond `max_batches` (tested), so the scorer no longer holds it.

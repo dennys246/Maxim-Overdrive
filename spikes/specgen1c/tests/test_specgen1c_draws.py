@@ -62,7 +62,7 @@ INSTRUMENT_REFUSALS = {
     "sample_seed_too_big": (_edited(["seeds", "sample"], 100), "below 100"),
     "size_zero": (_edited(["sizes", "batch_prompts"], 0), "above 0"),
     "batches_over_passes": (_edited(["sizes", "max_batches"], 11), "at most 10"),
-    "sample_seed_plus_passes": (_edited(["seeds", "sample"], 91), "plus a step's passes stays below 100"),
+    "sample_seed_plus_passes": (_edited(["seeds", "sample"], 91), "the last pass's seed"),
     "owner_not_a_list": (_edited(["panel", "owner"], "m23"), "distinct prompt ids"),
     "owner_repeats": (_edited(["panel", "owner"], ["m23", "m23"]), "distinct prompt ids"),
     "owner_empty_id": (_edited(["panel", "owner"], [""]), "distinct prompt ids"),
@@ -78,6 +78,11 @@ def test_the_instrument_reader_refuses_what_isnt_its_format(tmp_path: Path, case
     raw, match = INSTRUMENT_REFUSALS[case]
     with pytest.raises(FileRefused, match=match):
         read_instrument(_yaml(tmp_path, "instrument.yaml", raw))
+
+
+def test_the_instrument_accepts_a_sample_seed_whose_last_pass_seed_is_99(tmp_path: Path) -> None:
+    """The boundary of the check above (O187 delta): sample 90 with ten batches puts the last pass at seed 99."""
+    assert read_instrument(_yaml(tmp_path, "instrument.yaml", _edited(["seeds", "sample"], 90))).sample_seed == 90
 
 
 def test_the_instruments_hash_is_its_files_bytes(tmp_path: Path) -> None:

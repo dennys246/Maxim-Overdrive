@@ -58,3 +58,18 @@ reshuffles at seed `1000 + 10i + p` and samples at the next base seed, so no key
 | A-4 | `amends: [O164, O186]` | fixed |
 | E-2 | not changed: a clearer key costs four words the brief, which cannot grow, doesn't have | rejected (budget) |
 | A-3, E-4 | §7's new sentence is rewrapped at 120; the commit names the cut | fixed |
+
+## Delta 1 (the reader's statuses, on 9d7858e)
+
+The delta reader set every row from its own export, with ten mutants red: W-1, E-1, A-1/W-2, W-3, A-2, E-3, A-4 and
+A-3 **fixed**; E-2's rejection **accepted** (the brief is at its cap; a NIT); E-4 **fixed in part**, brief §9's line
+still 122 characters. Shuffle seeds span 1010 to 1059, clear of stage 1b's 1001 to 1004 and the panel's 4000; keys
+are unique over ten batches for batch sizes 20 to 117. Four new NITs, folded in the next commit (author's proposed
+statuses), and no BLOCKER or SHOULD-FIX:
+
+| Finding | What was wrong | Fold | Proposed status |
+|---|---|---|---|
+| D-1 | `step5a_round1_fold.md`'s AW-6/TD-4 row still read deferred, though O187 (3) retires it | a closing note there: numbering within a step and `draws.batch`'s bound (tested) retire it | fixed |
+| D-2 | the instrument's sample-seed boundary was untested (`>` to `>=` stayed green) and its message didn't match the check | an accept test at sample 90 (last pass seed 99); the message names `sample + max_batches - 1`; the `>=` mutant is now red | fixed |
+| D-3 | brief §7 never said what a pass is | "disjoint slices, five a pass", at 2,496 words: "the possible strata less the panel's prompts" became "possible-stratum prompts less the panel's", and "and the owner may stop sooner" a parenthesis | fixed |
+| D-4, E-4 | a fold-table line at 161 characters; brief §9's line at 122 | both rewrapped; no changed brief line is over 120 | fixed |

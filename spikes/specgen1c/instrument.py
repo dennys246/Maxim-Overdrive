@@ -70,7 +70,7 @@ def read_instrument(path: Path) -> Instrument:
     if not all(sizes[k] > 0 for k in sizes) or sizes["max_batches"] > MAX_PASSES:
         raise FileRefused(f"{what}: every size is above 0, and max_batches at most {MAX_PASSES} (a step's passes)")
     if seeds["sample"] + sizes["max_batches"] > BASE_SEEDS:
-        raise FileRefused(f"{what}: the sample seed plus a step's passes stays below {BASE_SEEDS}")
+        raise FileRefused(f"{what}: the last pass's seed, sample + max_batches - 1, is below {BASE_SEEDS}")
     prompts, owner, panel_seeds = _panel(raw, what)
     return Instrument(
         seeds["sample"], seeds["batch"], seeds["panel"], sizes["batch_prompts"], sizes["max_batches"], prompts,
