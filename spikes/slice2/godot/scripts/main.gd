@@ -4,7 +4,8 @@ extends Node3D
 ## last two states, so it moves smoothly at the screen's frame rate (the usual "interpolation delay").
 ##
 ## Controls: WASD move (relative to the camera), Shift Overdrive, F kindle, Q/E or a held mouse drag orbit the
-## camera (the drag tilts it too), H heat view, C cut-away (walls between the camera and the body stop at the waist).
+## camera (the drag tilts it too), H heat view, C cut-away (on the camera's side of the body,
+## walls stop at the waist; the window's glass and the room panel's walls go whole).
 ## Optional user arguments after "--": --demo walks east and kindles the crate; --capture=<png> --frames=<n> saves
 ## the frame n frames after the first state and quits (a visual check, not a golden); --orbit=<deg> sets the
 ## camera's starting orbit (0 looks north, -90 east); --look=<x,y,z> aims the camera at a point in server metres.
@@ -58,6 +59,7 @@ var _cut_away: bool = true  # C toggles it: walls between the camera and the bod
 var _line_left_s: float = 0.0
 var _ai_label: Label3D = Label3D.new()  # the AI's lines, from its camera's speaker on the alley face
 var _ai_line_left_s: float = 0.0
+var _ai_camera: MeshInstance3D = MeshInstance3D.new()  # the AI's camera on the data center's wall
 var _ai_speaker: Node3D = Node3D.new()  # a bare transform at the camera: the label rides it, as the vendor's rides the vendor
 var _player_label: Label3D = Label3D.new()  # what the player last said, over the body, as the vendor's line is
 var _said_left_s: float = 0.0
@@ -140,6 +142,8 @@ func _build_scene() -> void:
 	_style_line_label(_ai_label)
 	_ai_speaker.add_child(_ai_label)
 	add_child(_ai_speaker)  # moved to the camera when the welcome says where it is
+	_ai_camera.mesh = _camera_mesh()
+	add_child(_ai_camera)
 	add_child(_vendor)
 	_camera.fov = 60.0
 	add_child(_camera)
@@ -157,6 +161,19 @@ func _build_scene() -> void:
 	var _connected: int = _say_box.text_submitted.connect(_on_say)
 	layer.add_child(_say_box)
 	add_child(layer)
+
+
+## The AI's camera: a dark box with a lit lens, a thing on the wall the player can see and walk up to.
+static func _camera_mesh() -> BoxMesh:
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(0.3, 0.2, 0.25)
+	var body: StandardMaterial3D = StandardMaterial3D.new()
+	body.albedo_color = Color(0.1, 0.1, 0.12)
+	body.emission_enabled = true
+	body.emission = Color(0.9, 0.15, 0.1)  # a recording light; the box's shape says "camera" without the colour
+	body.emission_energy_multiplier = 0.4
+	box.material = body
+	return box
 
 
 ## A spoken line over its speaker: a billboard label, so it always faces the camera from inside the 3-D scene.
@@ -229,7 +246,10 @@ func _on_welcome(message: Dictionary) -> void:
 	var hi: Array = room_box[1]
 	_room_panel.build(Vector3(SliceNet.num(lo[0]), SliceNet.num(lo[1]), SliceNet.num(lo[2])),
 		Vector3(SliceNet.num(hi[0]), SliceNet.num(hi[1]), SliceNet.num(hi[2])))  # server metres, as build() takes
-	_ai_speaker.position = SliceNet.vec3(message["ai_camera"]) - Vector3(0.0, 1.0, 0.0)  # its line hangs just above
+	# Its line hangs just above the camera and 0.4 m out from the wall into the alley (server -y is Godot +z), clear of
+	# the wall's depth (Client N6); the camera itself is drawn there, so the player has something to walk up to (N3).
+	_ai_speaker.position = SliceNet.vec3(message["ai_camera"]) + Vector3(0.0, -1.0, 0.4)
+	_ai_camera.position = SliceNet.vec3(message["ai_camera"]) + Vector3(0.0, 0.0, 0.15)
 	_tick_s = SliceNet.num(message["tick_s"])
 	_status = "connected"
 
@@ -568,7 +588,11 @@ func _place_camera() -> void:
 	if _args.has("look"):  # a capture aid: aim at a point in server metres, x,y,z (display only)
 		var look: String = _args["look"]
 		var p: PackedFloat64Array = look.split_floats(",")
-		target = SliceVoxels.to_godot(p[0], p[1], p[2])
+		if p.size() == 3:
+			target = SliceVoxels.to_godot(p[0], p[1], p[2])
+		else:
+			push_error("--look needs x,y,z in server metres, got %s" % look)  # once, then the body is the target
+			var _dropped: bool = _args.erase("look")
 	var yaw: float = deg_to_rad(_orbit_deg)
 	var pitch: float = deg_to_rad(_pitch_deg)
 	# Behind the body: server -forward is (sin, -cos) in x, y, which is Godot (sin, _, cos).

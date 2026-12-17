@@ -82,3 +82,22 @@ def test_the_observer_keeps_the_rooms_extremes_the_fans_time_and_each_trip() -> 
     assert seen.rack_max_c == max(racks)
     assert seen.fan_ticks == fan != 40
     assert seen.rack_trips == 2
+
+
+def test_the_client_reads_exactly_the_welcome_keys_the_server_sends() -> None:
+    # Client N4: a rename on either side broke _on_welcome with the gate green.
+    import io  # noqa: PLC0415 - this test alone builds a server
+
+    from slice2_pacing import FAST_S  # noqa: PLC0415
+    from slice2_server.server import Server  # noqa: PLC0415
+
+    source = MAIN_GD.read_text()
+    body = source[source.index("func _on_welcome(") : source.index("\nfunc ", source.index("func _on_welcome("))]
+    read = set(re.findall(r'message\["(\w+)"\]', body))
+    server = Server(Sim(quiet(config.load())), token="t" * 32, log=io.StringIO(), wall_tick_s=FAST_S)
+    try:
+        sent = set(server._welcome())
+    finally:
+        server.close()
+    assert read, "a precondition: the client reads the welcome"
+    assert read == sent - {"type", "version"}, "type routes the message and version is the hello's (net.gd)"

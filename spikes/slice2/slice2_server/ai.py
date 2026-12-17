@@ -72,7 +72,9 @@ class Perception:
     fan_on: bool
     tank_full: bool
     burning: tuple[str, ...]  # the fuels it sees burning, by name
-    stall_threat: float  # the radiant flux on the stall over the flux that lights it, 0..1
+    # The radiant flux on the stall over its critical flux, the least that can ever light it (Physics WP8). Within
+    # a real burn it lights at about 1.2 times that, so 1 means close, not lit.
+    stall_threat: float
     request: str | None
     request_age_s: float
 

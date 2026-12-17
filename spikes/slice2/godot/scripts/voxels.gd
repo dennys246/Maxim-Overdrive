@@ -6,9 +6,11 @@ extends MultiMeshInstance3D
 ##
 ## See-through cells (the window's glass, from the welcome's see_through) go in a second MultiMesh, a child with a
 ## transparent material: the renderer draws transparent surfaces after the opaque ones, so they need their own pass.
-## An opaque cell beside glass counts as exposed, since the glass shows it. Glass that fills its bounding box (the
-## window) is drawn as one box: cubes side by side share face planes, and with depth writes on, the shared faces
-## z-fight into a sawtooth. Once any glass cell cracks it goes back to a cube per cell, so the crack shows as shape.
+## An opaque cell beside glass counts as exposed, since the glass shows it. Intact glass is drawn as a few boxes, not
+## a cube per cell: cubes side by side share face planes, and with depth writes on the shared faces z-fight into a
+## sawtooth. The boxes come from greedy meshing, the voxel engines' usual merge: take the first cell not yet drawn,
+## grow it along x as far as intact glass goes, then that row along y, then that slab along z, and repeat. A cracked
+## glass cell is its own cube, shrunk and frosted, so a crack shows as shape and shading; the rest stays whole.
 ##
 ## The server's axes are x east, y north, z up; Godot's are x right, y up, -z forward. A cell centre at server
 ## (x, y, z) is drawn at Godot (x, z, -y), which keeps both right-handed.
@@ -119,12 +121,7 @@ func show_cells(material: PackedByteArray, crack: PackedByteArray, glow: PackedB
 		_rebuild()
 	_fill(_buffer, _cells, material, crack, glow, heat)
 	multimesh.buffer = _buffer
-	if _glass_is_one_box(crack):
-		_fill_one_box(material)
-	else:
-		_glass.multimesh.instance_count = _glass_cells.size()
-		var _sized: int = _glass_buffer.resize(_glass_cells.size() * FLOATS_PER_INSTANCE)
-		_fill(_glass_buffer, _glass_cells, material, crack, glow, heat)
+	_fill_glass(material, crack, glow, heat)
 	_glass.multimesh.buffer = _glass_buffer
 
 
@@ -137,39 +134,72 @@ func _cell_ijk(c: int) -> Vector3i:
 	return Vector3i(i, j, c % _shape.z)
 
 
-## The glass cells' bounds, inclusive, in cells; and whether they fill it, none cracked.
-func _glass_is_one_box(crack: PackedByteArray) -> bool:
-	if _glass_cells.is_empty():
+## The glass: intact cells merged into boxes (greedy meshing), cracked cells one cube each.
+func _fill_glass(material: PackedByteArray, crack: PackedByteArray, glow: PackedByteArray,
+		heat: PackedByteArray) -> void:
+	var intact: Dictionary = {}  # cell index -> true, for intact glass not yet in a box
+	var cracked: PackedInt32Array = PackedInt32Array()
+	for c: int in _glass_cells:
+		if crack[c] == 0:
+			intact[c] = true
+		else:
+			var _added: bool = cracked.append(c)
+	var boxes: Array[AABB] = []
+	for c: int in _glass_cells:
+		if intact.has(c):
+			boxes.append(_grow_box(_cell_ijk(c), intact))
+	_glass.multimesh.instance_count = boxes.size() + cracked.size()
+	var _sized: int = _glass_buffer.resize((boxes.size() + cracked.size()) * FLOATS_PER_INSTANCE)
+	var colour: Color = _palette.get(int(material[_glass_cells[0]]), Color.MAGENTA) if _glass_cells.size() > 0 \
+		else Color.MAGENTA
+	for n: int in boxes.size():
+		_put_box(n, boxes[n], colour)
+	var tail: PackedFloat32Array = PackedFloat32Array()
+	var _tail_sized: int = tail.resize(cracked.size() * FLOATS_PER_INSTANCE)
+	_fill(tail, cracked, material, crack, glow, heat)
+	for n: int in tail.size():
+		_glass_buffer[boxes.size() * FLOATS_PER_INSTANCE + n] = tail[n]
+
+
+## The largest box from ``start`` that holds only cells still in ``left``, grown along x, then y, then z; its cells
+## leave ``left``. Returned in cells: position the low corner, size the extent.
+func _grow_box(start: Vector3i, left: Dictionary) -> AABB:
+	var size: Vector3i = Vector3i.ONE
+	while _all_left(start, size + Vector3i(1, 0, 0), left):
+		size.x += 1
+	while _all_left(start, size + Vector3i(0, 1, 0), left):
+		size.y += 1
+	while _all_left(start, size + Vector3i(0, 0, 1), left):
+		size.z += 1
+	for i: int in size.x:
+		for j: int in size.y:
+			for k: int in size.z:
+				var _gone: bool = left.erase(_index(start.x + i, start.y + j, start.z + k))
+	return AABB(Vector3(start), Vector3(size))
+
+
+func _all_left(start: Vector3i, size: Vector3i, left: Dictionary) -> bool:
+	var end: Vector3i = start + size
+	if end.x > _shape.x or end.y > _shape.y or end.z > _shape.z:
 		return false
-	var lo: Vector3i = _cell_ijk(_glass_cells[0])
-	var hi: Vector3i = lo
-	for c: int in _glass_cells:
-		if crack[c] != 0:
-			return false
-		var at: Vector3i = _cell_ijk(c)
-		lo = lo.min(at)
-		hi = hi.max(at)
-	var span: Vector3i = hi - lo + Vector3i.ONE
-	return span.x * span.y * span.z == _glass_cells.size()
+	for i: int in range(start.x, end.x):
+		for j: int in range(start.y, end.y):
+			for k: int in range(start.z, end.z):
+				if not left.has(_index(i, j, k)):
+					return false
+	return true
 
 
-func _fill_one_box(material: PackedByteArray) -> void:
-	var lo: Vector3i = _cell_ijk(_glass_cells[0])
-	var hi: Vector3i = lo
-	for c: int in _glass_cells:
-		lo = lo.min(_cell_ijk(c))
-		hi = hi.max(_cell_ijk(c))
-	var a: Vector3 = to_godot(lo.x * _dx, lo.y * _dx, lo.z * _dx)
-	var b: Vector3 = to_godot((hi.x + 1) * _dx, (hi.y + 1) * _dx, (hi.z + 1) * _dx)
+## One box of glass as instance ``n``: scaled from the unit cube to the box, in Godot's axes.
+func _put_box(n: int, box: AABB, colour: Color) -> void:
+	var a: Vector3 = to_godot(box.position.x * _dx, box.position.y * _dx, box.position.z * _dx)
+	var b: Vector3 = to_godot(box.end.x * _dx, box.end.y * _dx, box.end.z * _dx)
 	var at: Vector3 = (a + b) / 2.0
 	var size: Vector3 = (b - a).abs()
-	var colour: Color = _palette.get(int(material[_glass_cells[0]]), Color.MAGENTA)
-	_glass.multimesh.instance_count = 1
-	var _sized: int = _glass_buffer.resize(FLOATS_PER_INSTANCE)
 	var row: Array[float] = [size.x, 0.0, 0.0, at.x, 0.0, size.y, 0.0, at.y, 0.0, 0.0, size.z, at.z,
 		colour.r, colour.g, colour.b, 1.0, 0.0, 0.0, 0.0, 0.0]
-	for n: int in FLOATS_PER_INSTANCE:
-		_glass_buffer[n] = row[n]
+	for m: int in FLOATS_PER_INSTANCE:
+		_glass_buffer[n * FLOATS_PER_INSTANCE + m] = row[m]
 
 
 func _fill(buffer: PackedFloat32Array, cells: PackedInt32Array, material: PackedByteArray, crack: PackedByteArray,
