@@ -123,12 +123,11 @@ the loop never lowers M1 or C1 candidates.
 
 ## 7. R&D, the final test and labels
 
-**R&D steps.** Each step runs both pipelines on the same dev prompts, about 20 per batch, drawn from the 150-prompt
-dev pool's possible strata less the panel's prompts (O187) with seed `1000 + k`, k continuing from stage 1b's k04; at most 10 batches per
-step, and the owner may stop sooner. The owner labels the C1 candidates, blind to arm, and looks at the evolution
-panel. A mechanism is kept if its yes rate over the step's batches isn't lower and its objects look better to the
-owner (O157). The record calls it a judgement, with the
-counts: about 20 prompts can't resolve effects near 0.10.
+**R&D steps.** Each step runs both pipelines on the same batches of about 20 dev prompts, at most 10, and the owner
+may stop sooner: disjoint slices of a shuffle of the possible strata less the panel's prompts, seeded `1000 + 10i + p`
+for step i (P is 1) and pass p, sampled at seed p (O187). The owner labels the C1 candidates, blind to arm, and looks at
+the evolution panel. A mechanism is kept if its yes rate over the step's batches isn't lower and its objects look better
+to the owner (O157). The record calls it a judgement, with the counts: about 20 prompts can't resolve effects near 0.10.
 R&D runs on local models only.
 
 **The final test** (O157) decides readiness once, on the pipeline R&D ends with, in two lanes: R (local), and the
@@ -155,9 +154,9 @@ R&D step's kept pipeline.
 prompt only: one seed doesn't fix the sampling once thinking, a list or a round changes what precedes the answer.
 
 **The evolution panel** (owner, 2026-12-11) shows how the pipeline changes and decides nothing. 10 dev prompts,
-chosen once before P, at least one per dev stratum except `impossible`, four of them chosen by the owner for a
+chosen once before P, at least one per stratum except `impossible`, four of them chosen by the owner for a
 fault stage 1b's objects showed (O186), the rest drawn by a seed in the instrument. Each prompt runs at seeds 0, 1 and 2: 30 samples per pipeline. B3 runs it, then
-each step's arms and each kept pipeline, on the same 30 prompt and seed pairs. One page shows them prompt by prompt, side by
+each step's arms and each kept pipeline, on the same 30 pairs. One page shows them prompt by prompt, side by
 side in stage order. A step's arms enter the panel only after that step's labels close. Nothing on it is counted, and no hosted model runs it.
 
 ## 8. The judge

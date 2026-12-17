@@ -1,11 +1,13 @@
-"""Which dev prompts a stage 1c run samples (brief §7; plan step 5): the evolution panel's and batch k's.
+"""Which dev prompts a stage 1c run samples (brief §7; plan step 5): the evolution panel's and a step's batch b.
 
 - **The panel** (``specgen1c-panel`` v1, ``panel.yaml``): the owner's prompts (O185, O186), then prompts drawn with
   ``numpy.random.default_rng(panel seed)``, first one for each possible stratum the owner's leave empty, then the
   rest in the draw's order, until the panel holds its size. Chosen once before step P; the file records the draw,
   and its reader redraws it, so it can't be edited by hand.
-- **Batch k** (k from the instrument's ``first_batch``, continuing stage 1b's k04): the instrument's batch size of
-  prompts drawn with ``default_rng(batch seed + k)``, from the dev pool less the panel's prompts.
+- **Batch b of a step** (b from 1 to the instrument's ``max_batches``; O187): a step's batches are consecutive
+  slices of one shuffle of the dev pool less the panel's prompts, so no prompt repeats within a pass. A pass holds as
+  many whole batches as the pool allows; the next pass reshuffles with ``default_rng(batch seed + 10 i + p)`` (step i,
+  P being 1; pass p from 0) and samples at base seed ``sample seed + p``, so a prompt drawn again is a new sample.
 
 Both draw only from stage 1's four possible strata, as stage 1b's slices did (``prompts.slice_ids``): a prompt of the
 `impossible` stratum makes no object to label or to show, and the final test holds none (O187, brief §7).
@@ -17,6 +19,7 @@ from __future__ import annotations
 import functools
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +32,22 @@ from specgen1c.instrument import HERE, Instrument, load_instrument
 PANEL = HERE / "panel.yaml"
 PANEL_FORMAT, PANEL_VERSION = "specgen1c-panel", 1
 Pool = Sequence[Mapping[str, Any]]
+R_AND_D = (
+    "P",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+)  # the steps a batch belongs to, in order: step i of the shuffle seed is 1 + index
+
+
+@dataclass(frozen=True)
+class Batch:
+    """A step's batch b: its prompt ids in the pool's order, its pass, and the base seed its samples run at."""
+
+    ids: list[str]
+    pass_: int
+    seed: int
 
 
 def _possible(pool: Pool) -> list[Mapping[str, Any]]:
@@ -58,14 +77,20 @@ def draw_panel(inst: Instrument, pool: Pool) -> list[str]:
     return sorted(chosen, key=order.__getitem__)
 
 
-def batch_ids(k: int, inst: Instrument, pool: Pool, panel: Sequence[str]) -> list[str]:
-    """Batch k's prompt ids, in the pool's order."""
-    if not k >= inst.first_batch:
-        raise ValueError(f"stage 1c's batches count from k = {inst.first_batch} (brief §7), not {k}")
+def batch(step: str, b: int, inst: Instrument, pool: Pool, panel: Sequence[str]) -> Batch:
+    """Step ``step``'s batch ``b``: a slice of its pass's shuffle, disjoint from the pass's other batches (O187)."""
+    if step not in R_AND_D:
+        raise ValueError(f"a batch belongs to an R&D step, one of {list(R_AND_D)}, not {step!r}")
+    if not 1 <= b <= inst.max_batches:
+        raise ValueError(f"a step's batches are 1 to {inst.max_batches} (brief §7), not {b}")
     left = [p["id"] for p in _possible(pool) if p["id"] not in set(panel)]
-    rng = np.random.default_rng(inst.batch_seed + k)
-    chosen = set(rng.permutation(len(left))[: inst.batch_prompts].tolist())
-    return [pid for i, pid in enumerate(left) if i in chosen]
+    per_pass = len(left) // inst.batch_prompts
+    if per_pass < 1:
+        raise ValueError(f"the pool leaves {len(left)} prompts, fewer than one batch of {inst.batch_prompts}")
+    p, j = divmod(b - 1, per_pass)
+    order = np.random.default_rng(inst.batch_seed + 10 * (1 + R_AND_D.index(step)) + p).permutation(len(left))
+    chosen = set(order[j * inst.batch_prompts : (j + 1) * inst.batch_prompts].tolist())
+    return Batch([pid for i, pid in enumerate(left) if i in chosen], p, inst.sample_seed + p)
 
 
 def panel_record(inst: Instrument, pool: Pool) -> dict[str, Any]:

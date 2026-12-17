@@ -1,6 +1,6 @@
 """Stage 1c's R&D runner (brief §7, §9; plan step 5): one pipeline on one draw, written as a ``specgen1c-run`` file.
 
-- **A draw** is batch k of a step (``draws.batch_ids``, at the instrument's sample seed) or the evolution panel
+- **A draw** is batch b of a step (``draws.batch``, at its pass's base seed; O187) or the evolution panel
   (``draws.load_panel``, each prompt at the panel's seeds; step ``panel``). Both pipelines of a step run the same
   batch, so they are paired by prompt (brief §7).
 - **The header** holds the pipeline block (``pipelines.block``: mechanisms derived from the setting the calls run with,
@@ -14,7 +14,7 @@
   run's part of O164, whose per-step count is the scorer's (plan step 5).
 
 Run on the mini, against a freshly started server checked to be the pipeline's engine serving its model:
-``python -m specgen1c.runset --pipeline <name> --step <P|T1|...> (--batch <k> | --panel) --endpoint <url>
+``python -m specgen1c.runset --pipeline <name> --step <P|T1|...> (--batch <b> | --panel) --endpoint <url>
 --weights-sha256 <measured> [--out <dir>] [--resume]``. Exit 0: done; 2: refused (the run, the server's
 configuration or a local file); 3: the server failed mid-run (the file keeps every sample made before it).
 """
@@ -44,7 +44,7 @@ from specgen1c.parts import FORMATS
 from specgen1c.records import SampleKey
 
 RUNS = HERE / "runs"
-R_AND_D = ("P", "T1", "T2", "T3", "T4")  # the steps a batch belongs to; the final test has its own runner (step 6)
+R_AND_D = draws.R_AND_D  # the steps a batch belongs to; the final test has its own runner (step 6)
 Write = Callable[[str], None]
 
 
@@ -57,24 +57,25 @@ class Draw:
     record: Mapping[str, Any]  # the provenance's ``draw``
 
 
-def draw(step: str | None, k: int | None, *, panel: bool) -> Draw:
-    """Batch k of a step at the instrument's sample seed, or the panel at its seeds for the step whose arms it shows
+def draw(step: str | None, b: int | None, *, panel: bool) -> Draw:
+    """Batch b of a step at its pass's base seed, or the panel at its seeds for the step whose arms it shows
     (its samples' step is ``panel``; the draw records ``for_step``, the panel page's stage order, O187)."""
     inst, pool = instrument.load_instrument(), prompts.tuning_pool()
     by_id = {p["id"]: p for p in pool}
     ids = draws.load_panel()
     if panel:
-        if step not in R_AND_D or k is not None:
+        if step not in R_AND_D or b is not None:
             raise FileRefused(f"a panel run names the R&D step whose arms it shows, one of {list(R_AND_D)}, no batch")
         rows = tuple((by_id[pid], s) for pid in ids for s in inst.panel_seeds)
         return Draw("panel", rows, {"panel": list(ids), "seeds": list(inst.panel_seeds), "for_step": step})
-    if step not in R_AND_D or k is None:
-        raise FileRefused(f"a batch run names an R&D step, one of {list(R_AND_D)}, and its batch k")
+    if step not in R_AND_D or b is None:
+        raise FileRefused(f"a batch run names an R&D step, one of {list(R_AND_D)}, and its batch b")
     try:
-        batch = draws.batch_ids(k, inst, pool, ids)
+        batch = draws.batch(step, b, inst, pool, ids)
     except ValueError as exc:
         raise FileRefused(str(exc)) from exc
-    return Draw(step, tuple((by_id[pid], inst.sample_seed) for pid in batch), {"batch": k, "prompts": batch})
+    rows = tuple((by_id[pid], batch.seed) for pid in batch.ids)
+    return Draw(step, rows, {"batch": b, "pass": batch.pass_, "prompts": batch.ids})
 
 
 def _sha256(path: Path) -> str:
@@ -205,7 +206,7 @@ def summary(samples: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def _out_path(out: Path, d: Draw, e: pipelines.Entry) -> Path:
-    tag = "panel" if d.step == "panel" else f"{d.step}-k{d.record['batch']:02d}"
+    tag = "panel" if d.step == "panel" else f"{d.step}-b{d.record['batch']:02d}"
     return out / f"{tag}-{e.name}.jsonl"
 
 
