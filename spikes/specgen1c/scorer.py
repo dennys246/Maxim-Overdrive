@@ -206,6 +206,10 @@ def close(rs: runsets.RunSet, args: argparse.Namespace) -> list[str]:
     seals: dict[str, closed.Seal] = {}
     for d in args.labels or []:
         key = labels.read_key(Path(d) / "key" / "key.jsonl")
+        if key.label_set in seals:  # one seal per set: its labels are closed as one file (review 5p, delta 2 S2)
+            raise FileRefused(
+                f"set {key.label_set} is in two label directories; close on the one holding all its labels"
+            )
         b = labels.set_batch(key.label_set)
         drawn = {o.key for o in rs.outcomes if o.c1_candidate and b is not None and o.batch == b[1]}
         if set(key.samples.values()) != drawn:
@@ -226,7 +230,8 @@ def _with_out(argv: Sequence[str], out: Path) -> list[str]:
     rest = ["--runs", *(str(Path(p).resolve()) for p in args.runs), "--out", str(out)]
     if args.labels:
         rest += ["--labels", *(str(Path(d).resolve()) for d in args.labels)]
-    rest += ["--closed-record", str(closed.CLOSED.resolve())]  # the children read the record the parent reads
+    if closed.CLOSED.resolve() != closed.TREE.resolve():  # the children read the record the parent reads
+        rest += ["--closed-record", str(closed.CLOSED.resolve())]
     return rest + (["--rescore-on-this-tree"] if args.rescore_on_this_tree else [])
 
 
@@ -267,7 +272,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument(
         "--closed-record",
         metavar="PATH",
-        help="the closed record to read (O189); the tree's state/closed.yaml if absent",
+        help="the closed record to read (O189), closing at least what the tree's state/closed.yaml does",
     )
     ap.add_argument("--close", metavar="STEP", help="close this R&D step's labels (O189), on its runs and label sets")
     args = ap.parse_args(argv)
@@ -284,15 +289,16 @@ def main(argv: list[str] | None = None) -> int:
     if not Path(args.out).resolve().parent.is_dir():
         print(f"scorer: refused: --out {args.out}'s directory doesn't exist", file=sys.stderr)
         return 2
-    if args.closed_record:
-        closed.CLOSED = Path(args.closed_record)  # this process's record: --check hands its children the parent's
-    if args.check:
-        return check(raw)
     try:
+        if args.closed_record:
+            closed.check_no_weaker(Path(args.closed_record))
+            closed.CLOSED = Path(args.closed_record)  # this process's record: --check hands its children the parent's
+        if args.check:
+            return check(raw)
         rs = load(args)
         result = score(rs, args)
         if args.closed_record:
-            result["closed_record"] = str(Path(args.closed_record).resolve())  # named, so the choice is never unseen
+            result["closed_record"] = args.closed_record  # named as given, so the choice is never unseen
         if args.draw:
             draw(Path(args.draw), rs, runsets.dev_meta())
         if args.close:

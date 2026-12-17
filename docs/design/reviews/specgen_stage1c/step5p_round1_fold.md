@@ -11,7 +11,7 @@ same defect found by more than one lens. The fold is the commit after 2b8df1a.
 - 2b8df1a placed the record where the spike tree's digest reads it. The commit message didn't see that cost: every
   close would drift every run (Wire SF-1).
 
-Each status below is the delta reviewer's, read from the tree (`step5p_delta1.md` for fold 1).
+Each status below is the delta reviewer's, read from the tree (`step5p_delta1.md` for fold 1, `step5p_delta2.md` for fold 2).
 
 | Finding (lenses) | What the fold does | Status |
 |---|---|---|
@@ -51,11 +51,26 @@ the runs the set was drawn from. Delta 1 reproduced both routes past it.
 
 | Finding | What fold 2 does | Status |
 |---|---|---|
-| D1 BLOCKER: the record names sets, not what they closed on (also Arch A1, Trust N2) | `specgen1c-closed` v2 records evidence: per closed step its pipelines' digests, per set its draw and labels digests (`closed.Seal`). Route 1: `check_runs` in `scorer.load` refuses a batch or pipeline the step closed without, and `panelpage.columns` shows no such pipeline. Route 2: `check_unlabelled` in `scorer.draw` and `labelpage.build` refuses any set of a closed step, and `check_labels` in `read_label_sets` scores a set only as sealed. O189's "How (1) is held" and `scorer.close`'s docstring now say this. `--check` hands its children the parent's record (`--closed-record`) | open, for delta 2 |
-| D2 NIT: `scrollIntoView` may scroll the page | Not folded | open, for delta 2 |
-| D3 NIT: `primR` copies the template's rule, pinned to nothing | Not folded | open, for delta 2 |
+| D1 BLOCKER: the record names sets, not what they closed on (also Arch A1, Trust N2) | `specgen1c-closed` v2 records evidence: per closed step its pipelines' digests, per set its draw and labels digests (`closed.Seal`). Route 1: `check_runs` in `scorer.load` refuses a batch or pipeline the step closed without, and `panelpage.columns` shows no such pipeline. Route 2: `check_unlabelled` in `scorer.draw` and `labelpage.build` refuses any set of a closed step, and `check_labels` in `read_label_sets` scores a set only as sealed. O189's "How (1) is held" and `scorer.close`'s docstring now say this. `--check` hands its children the parent's record (`--closed-record`) | fixed (delta 2: both routes refused on the shipped CLI paths) |
+| D2 NIT: `scrollIntoView` may scroll the page | Not folded | open (delta 2; author: deferred, trigger: the owner's first look at a real panel, when P closes) |
+| D3 NIT: `primR` copies the template's rule, pinned to nothing | Not folded | open (delta 2; author: deferred, trigger: the node-in-the-gate branch, O192, which runs the page's script) |
 
 Mutations of fold 2's guards, each broken alone (`<scratchpad>/panel/mut2.py`), 7 of 7 red: `check_runs`'s batch
 and pipeline refusals, `check_labels`' seal, `check_unlabelled` in the draw and in the label page, the panel's
 membership check, and the record handed to `--check`'s children. Checks: the spike tests at every tier, mypy strict
 (only the known jsonschema stub error), ruff.
+
+## Fold 3, for delta 2 (`step5p_delta2.md`)
+
+Delta 2 set D1 fixed and re-ran fold 2's 7 mutations, all red.
+
+| Finding | What fold 3 does | Status |
+|---|---|---|
+| S1 SHOULD-FIX: `--closed-record` naming an empty record switched every scorer guard off after a close | `closed.check_no_weaker`: a named record must keep every step the tree's record (`closed.TREE`) closed, as it closed; it may close more, never less. Test: `test_a_named_record_may_close_more_than_the_trees_never_less` | open, for delta 3 |
+| S2 SHOULD-FIX: two directories of one set closed, and the seal kept only the last | `scorer.close` refuses a set in two label directories. Test: `test_a_step_closes_on_one_directory_per_set` | open, for delta 3 |
+| N1 NIT: every `--check` output names the record's absolute path | `_with_out` hands the children a record only when it isn't the tree's, and the output names it as given | open, for delta 3 |
+| N2 NIT: O189's owner-ruled sentence edited to v2 unmarked; a line past the wrap | The owner's sentence says v1 again; v2's evidence is in the author's "How (1) is held"; rewrapped | open, for delta 3 |
+| N3 observations: the mini's runner reads its clone's record; a stale label page can overwrite a sealed `labels.jsonl` | Not folded: both fail safe (wasted compute; scoring refuses the step). For the owner: keep a copy of each sealed `labels.jsonl` | open (author: rejected as defects, kept as owner notes) |
+
+Mutations of fold 3's guards, each broken alone (`<scratchpad>/panel/mut3.py`), 4 of 4 red: the `check_no_weaker`
+call, its comparison, the one-directory refusal, and `_with_out`'s tree check.

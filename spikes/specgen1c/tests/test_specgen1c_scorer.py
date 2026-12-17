@@ -567,16 +567,55 @@ def test_a_step_closes_on_its_labelled_batches_once_and_only_then(
 
 
 def test_check_hands_its_children_the_record_it_reads_and_a_chosen_record_is_named(
-    tmp_path: Path, step_p: list[Path]
+    tmp_path: Path, step_p: list[Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Review 5p, delta: --check's two processes compare one world, the parent's record, not the tree's.
     argv = ["--runs", *map(str, step_p), "--out", str(tmp_path / "o.json")]
     child = scorer._with_out(argv, tmp_path / "c.json")  # noqa: SLF001 - the argv --check hands its children
     assert child[child.index("--closed-record") + 1] == str(closed.CLOSED.resolve())
+    monkeypatch.setattr(closed, "TREE", closed.CLOSED)  # delta 2 N1: reading the tree's, the children name none
+    assert "--closed-record" not in scorer._with_out(argv, tmp_path / "c.json")  # noqa: SLF001 - as above
     mine = tmp_path / "mine.yaml"
     mine.write_text(closed.text(closed.Closed({})), encoding="utf-8")
     assert scorer.main([*argv, "--closed-record", str(mine)]) == 0
-    assert json.loads((tmp_path / "o.json").read_text())["closed_record"] == str(mine.resolve())
+    assert json.loads((tmp_path / "o.json").read_text())["closed_record"] == str(mine)
+
+
+def test_a_named_record_may_close_more_than_the_trees_never_less(
+    tmp_path: Path,
+    step_p: list[Path],
+    drawn: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Review 5p, delta 2 S1: --closed-record naming an empty record switched every scorer guard off after a close.
+    set_dir = _copy_set(drawn, tmp_path / "set")
+    _label(set_dir, {i: ("yes", None) for i in labels.read_key(set_dir / "key" / "key.jsonl").samples})
+    out = tmp_path / "o.json"
+    score = ["--runs", *map(str, step_p), "--out", str(out)]
+    assert scorer.main([*score, "--labels", str(set_dir), "--close", "P"]) == 0
+    monkeypatch.setattr(closed, "TREE", closed.CLOSED)  # the tree's record now closes P
+    empty = tmp_path / "empty.yaml"
+    empty.write_text(closed.text(closed.Closed({})), encoding="utf-8")
+    _label(set_dir, {i: ("not_yes", "placement") for i in labels.read_key(set_dir / "key" / "key.jsonl").samples})
+    assert scorer.main([*score, "--labels", str(set_dir), "--closed-record", str(empty)]) == 2
+    assert "the tree's record closed step P and this one doesn't" in capsys.readouterr().err
+    assert scorer.main([*score, "--draw", str(tmp_path / "x"), "--closed-record", str(empty)]) == 2
+    assert scorer.main([*score, "--closed-record", str(closed.CLOSED)]) == 0  # the same closes: read
+
+
+def test_a_step_closes_on_one_directory_per_set(
+    tmp_path: Path, step_p: list[Path], drawn: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Review 5p, delta 2 S2: two directories of one set closed, and the seal kept only the last one's labels.
+    a, b = _copy_set(drawn, tmp_path / "a"), _copy_set(drawn, tmp_path / "b")
+    ids = sorted(labels.read_key(a / "key" / "key.jsonl").samples)
+    _label(a, {i: ("yes", None) for i in ids[: len(ids) // 2]})
+    _label(b, {i: ("yes", None) for i in ids[len(ids) // 2 :]})
+    argv = ["--runs", *map(str, step_p), "--out", str(tmp_path / "o.json"), "--close", "P"]
+    assert scorer.main([*argv, "--labels", str(a), str(b)]) == 2
+    assert "set P-b01 is in two label directories" in capsys.readouterr().err
+    assert closed.read_closed() == closed.Closed({})
 
 
 def test_a_step_closes_only_on_every_pipelines_runs_of_its_set(

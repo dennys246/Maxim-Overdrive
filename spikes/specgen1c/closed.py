@@ -27,7 +27,8 @@ from specgen1c import draws, labels
 from specgen1c.instrument import HERE
 
 CLOSED_IN_TREE = Path("state") / "closed.yaml"  # beside the code, outside the digest
-CLOSED = HERE / CLOSED_IN_TREE
+TREE = HERE / CLOSED_IN_TREE  # the committed record
+CLOSED = TREE  # the record this process reads: the tree's, or one that closes more (check_no_weaker)
 FORMAT, VERSION = "specgen1c-closed", 2  # v2: the evidence a step closed on (review 5p, delta D1)
 _HEAD = "# Stage 1c's closed R&D steps: written by `scorer --close`, never by hand. The rule is O189's.\n"
 PIPELINE = re.compile(r"sha256/c14n-1:[0-9a-f]{64}")  # a pipeline's digest (records.pipeline)
@@ -146,6 +147,15 @@ def write_closed(c: Closed, path: Path | None = None) -> None:
     tmp = path.with_suffix(".yaml.tmp")
     tmp.write_text(text(c), encoding="utf-8")
     tmp.replace(path)
+
+
+def check_no_weaker(path: Path) -> None:
+    """A record other than the tree's is read only if it keeps every step the tree's closed, as it closed: it may close
+    more, never less, so naming one never switches a guard off (review 5p, delta 2 S1)."""
+    given, tree = read_closed(path), read_closed(TREE)
+    for step, st in tree.steps.items():
+        if given.steps.get(step) != st:
+            raise FileRefused(f"{path}: the tree's record closed step {step} and this one doesn't, as it did (O189)")
 
 
 def check_open(step: str) -> None:
