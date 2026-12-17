@@ -90,6 +90,12 @@ def _entry(name: object, raw: object, models: Mapping[str, Any]) -> Entry:
     return Entry(name=name, **raw)
 
 
+def entry(name: str, raw: Mapping[str, Any]) -> Entry:
+    """One entry held to every check ``pipelines.yaml``'s are, for an entry rebuilt from a run's header (the
+    scorer's, ``rescore.entry``), so a header names only a pipeline this file could."""
+    return _entry(name, dict(raw), protocol.load_arms()["engine"]["models"])
+
+
 def read_pipelines(path: Path) -> dict[str, Entry]:
     raw = read_yaml_mapping(path)
     exact_keys(raw, {"format", "version", "pipelines"}, path.name)
