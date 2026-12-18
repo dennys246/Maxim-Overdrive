@@ -2,10 +2,11 @@
 
 import importlib.util
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
-from simcore.core import fields, physics
+from simcore.core import fields, physics, topology
 
 ARTIFACT = Path(__file__).resolve().parents[1] / "docs" / "generated" / "fields.md"
 
@@ -90,3 +91,12 @@ def test_only_the_laws_the_registry_lists_may_request_world_edits_and_only_of_kn
     assert all(set(kinds) <= set(fields.REQUEST_KINDS) for kinds in fields.REQUESTS.values())
     assert fields.requests_of("damage.thermal") == ("destroy",)
     assert fields.requests_of("heat") == ()
+
+
+def test_each_request_type_has_one_kind_the_registry_names_and_an_unknown_type_is_refused():
+    """Delta round X3 (A N2, W N-4): `topology.KINDS` maps the `Request` union onto `REQUEST_KINDS`, one to one, and
+    `kind_of` refuses a type with no kind. Plants: misspell a kind, or count any other type as `name_region` (red)."""
+    assert set(topology.KINDS) == set(get_args(topology.Request))
+    assert sorted(topology.KINDS.values()) == sorted(fields.REQUEST_KINDS)
+    with pytest.raises(TypeError, match="no request type"):
+        topology.kind_of(object())  # type: ignore[arg-type]

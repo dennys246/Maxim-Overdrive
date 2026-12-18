@@ -62,6 +62,7 @@ GATE_MODULES = (
     "src/simcore/host/tokens.py",
     "src/simcore/host/sessions.py",
     "src/simcore/host/intent_log.py",
+    "src/simcore/host/log_step.py",
     "src/simcore/host/intent_log_v0.py",
     "src/simcore/host/lane_chains.py",
     "src/simcore/host/recorder.py",

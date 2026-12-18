@@ -8,8 +8,10 @@ while the world part refuses the change first.
 
 A lane's digest is SHA-256 over its rows in site-key order, each row its site key (a u64 length and its UTF-8 bytes),
 its site index (a u64) and its value as an int64 count of the row's quantum (little-endian; `sim_core.md` §9's
-conventions, with a signed value). A value is rounded to the nearest quantum, ties to even, so a row's bits never
-depend on which library computed it below its quantum. The chain over ticks is the log's (`sim_core.md` §14).
+conventions, with a signed value). A value is counted as ``value / quantum`` in float64, rounded to the nearest
+whole count, ties to even, so a row's bits rarely depend on which library computed it below its quantum: only a value
+within a rounding of a half-quantum boundary can count differently. The chain over ticks is the log's (`sim_core.md`
+§14).
 
 Shipped worlds build no rows: 5a's only row is a test's, over probe points in metres (O191).
 """
@@ -100,16 +102,18 @@ def lane_key(row: Row, laws: Sequence[Law]) -> LaneKey:
 
 
 def check_rows(rows: Sequence[Row]) -> None:
-    """Refuse rows a world can't be built with: a repeated name or one a log can't hold, a version below 0, a
-    quantum that isn't a positive finite number, a read the field registry doesn't know, or a repeated site key."""
+    """Refuse rows a world can't be built with: a repeated name or one a log can't hold, a version that isn't a whole
+    number of 0 or more, a quantum that isn't a positive finite number, a read the field registry doesn't know, or a
+    repeated site key."""
     names = [row.name for row in rows]
     if len(set(names)) != len(names):
         raise ValueError(f"a world's rows name each row once, got {names}")
     known = {spec.name for spec in registry.FIELDS}
     for row in rows:
         WireName().convert(row.name, "a row's name")  # a log's header names it
-        if row.derivation_version < 0 or not (math.isfinite(row.quantum) and row.quantum > 0):
-            raise ValueError(f"row {row.name}: a version of 0 or more and a positive, finite quantum")
+        version = row.derivation_version
+        if type(version) is not int or version < 0 or not (math.isfinite(row.quantum) and row.quantum > 0):
+            raise ValueError(f"row {row.name}: a whole version of 0 or more and a positive, finite quantum")
         if not set(row.reads) <= known:
             raise ValueError(f"row {row.name} reads {sorted(set(row.reads) - known)}, which no field is")
         keys = [site.key for site in row.sites]

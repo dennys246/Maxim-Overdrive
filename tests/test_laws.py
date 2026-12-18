@@ -215,6 +215,11 @@ class _Law:
         ((_Law(name="heat", writes=("integrity",)),), r"declares \['temperature'\]"),
         ((_Law(name="heat"),), r"writes \[\], but the field registry declares \['temperature'\]"),
         ((_Law(cadence=Cadence.PER_PHYSICS_STEP),), "a cadence nothing runs yet"),
+        ((_Law(cadence=Cadence.PER_TICK, reads=None),), "declares no reads"),  # type: ignore[arg-type]  # X1
+        (
+            (_Law(cadence=Cadence.PER_TICK, writes=("contact_exchange",)),),
+            r"per-tick .*\['contact_exchange'\].*Step 5b",
+        ),
         ((_Law(reads=("material",), bound_reads=("material", "temperature")),), "bound reads .* beyond its reads"),
     ],
 )

@@ -517,15 +517,18 @@ def test_a_tick_that_could_take_the_log_past_its_budget_is_refused_before_anythi
 
 
 def test_the_recorder_reserves_a_tick_line_with_every_lanes_chain(monkeypatch):
-    """DE N5, DW D5 on the shipped path (code round E1): the budget a tick is checked against reserves the tick line a
-    log with lanes writes, not a lane-free one. Plant: reserve ``tick_line_bytes(())``, and this tick fits (red)."""
-    sim = start(rows=(ProbeRow(), ProbeRow(name="probe_" + "x" * 40)))
-    tape = Tape()
-    rec = recorder(sim, tape)
-    monkeypatch.setattr(recorder_module, "MAX_LOG_BYTES", len(tape.text.encode()) + tick_line_bytes(()) + 1)
-    with pytest.raises(Refused, match="next segment") as caught:
-        rec.step([])
-    assert caught.value.code is RefusalCode.OVER_BUDGET
+    """DE N5, DW D5 on the shipped path (code round E1, delta X2): the budget a tick is checked against reserves the
+    tick line with every lane's chain, exactly: a byte short is refused, and the reserve itself fits. Plants: reserve
+    ``tick_line_bytes(())``, or the first lane's chain alone, and the byte-short tick fits (red)."""
+    rows = (ProbeRow(), ProbeRow(name="probe_" + "x" * 40))
+    reserve = tick_line_bytes(tuple(sorted(row.name for row in rows)))
+    for spare, refused in ((-1, True), (0, False)):
+        tape = Tape()
+        rec = recorder(start(rows=rows), tape)
+        monkeypatch.setattr(recorder_module, "MAX_LOG_BYTES", len(tape.text.encode()) + reserve + spare)
+        with pytest.raises(Refused, match="next segment") if refused else contextlib.nullcontext() as caught:
+            rec.step([])
+        assert caught is None or caught.value.code is RefusalCode.OVER_BUDGET
 
 
 def test_a_header_line_past_its_budget_is_refused_before_it_is_written(monkeypatch):

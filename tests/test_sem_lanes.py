@@ -88,6 +88,7 @@ def test_the_shipped_world_builds_no_lane_and_a_probe_row_is_keyed_on_the_laws_u
         ((ProbeRow(), ProbeRow()), "each row once"),
         ((ProbeRow(name="a:b"),), "a row's name"),
         ((ProbeRow(derivation_version=-1),), "positive, finite quantum"),
+        ((ProbeRow(derivation_version=True),), "whole version"),  # code round TB4: a bool is no version
         ((ProbeRow(quantum=0.0),), "positive, finite quantum"),
         ((ProbeRow(quantum=math.inf),), "positive, finite quantum"),
         ((ProbeRow(reads=("pressure",)),), "which no field is"),
@@ -263,9 +264,14 @@ def test_an_added_row_is_reported_and_stays_green():
     assert (result.exact, result.sem, result.lane_difference) == (True, ("lanes.extra",), None)
 
 
-def test_a_row_dropped_from_the_replay_is_reported():
-    result = _replayed(_recorded((ProbeRow(),), ticks=3), ())
-    assert (result.sem, result.exact) == (("lanes.probe",), True)
+def test_a_replay_that_keeps_none_of_the_logs_lanes_is_unchecked_from_its_first_tick():
+    """O195 item 1 as amended (delta round D2-BF-1, Wire N-1): a log whose every lane was dropped or re-keyed has no
+    lane comparison on any tick, so every published tick is unchecked and the replay is inexact, as a partial drop's
+    tail is. Plant: mark the tail only while some lane is kept, and both replays are exact (red)."""
+    text = _recorded((ProbeRow(),), ticks=3)
+    for rows in ((), (ProbeRow(derivation_version=1),)):  # the only lane dropped, then re-keyed
+        result = _replayed(text, rows)
+        assert (result.sem, result.exact, result.lanes_unchecked_from) == (("lanes.probe",), False, 1)
 
 
 def test_an_added_row_keeps_the_combined_chain_compared_on_every_tick():
@@ -319,12 +325,19 @@ def _header_lanes(text: str, change) -> str:
 
 @pytest.mark.parametrize(
     "change",
-    [lambda lanes: lanes[::-1], lambda lanes: [lanes[0], lanes[0]], lambda lanes: []],
-    ids=["reordered", "repeated", "empty"],
+    [
+        lambda lanes: lanes[::-1],
+        lambda lanes: [lanes[0], lanes[0]],
+        lambda lanes: [],
+        lambda lanes: [{**lanes[0], "producers": lanes[0]["producers"][::-1]}, *lanes[1:]],
+        lambda lanes: [{**lanes[0], "producers": [*lanes[0]["producers"], lanes[0]["producers"][0]]}, *lanes[1:]],
+    ],
+    ids=["reordered", "repeated", "empty", "producers-reordered", "producers-repeated"],
 )
 def test_the_reader_refuses_header_lanes_in_any_form_but_the_writers(change):
-    """Code round TB1, W2, D5, TB2: replay pairs lanes by name, so a reordered or repeated name would hide a lane from
-    it, and an empty list is a second spelling of null. Plant: drop the check, and each reads (red)."""
-    with pytest.raises(Refused, match="name order") as caught:
+    """Code round TB1, W2, D5, TB2, and delta TB N1: replay pairs lanes by name and compares keys as listed, so a
+    reordered or repeated name would hide a lane, an empty list is a second spelling of null, and reordered or repeated
+    producers change a key no writer changed. Plant: drop either check, and its cases read (red)."""
+    with pytest.raises(Refused, match="order") as caught:
         read_log(_header_lanes(_two_lanes(2), change))
     assert (caught.value.code, caught.value.field) == (RefusalCode.BAD_SHAPE, "sem.lanes")

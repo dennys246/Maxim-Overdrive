@@ -230,7 +230,8 @@ fails.
     D6); 5a's registry reservations move the `registry`
     digest, so `v0/` stays byte-identical as the reading fixture, refused `content_mismatch: registry` on replay, and
     `v1/` is recorded on CI's ubuntu-26.04 image (O152 (4), O153 (2)); the golden's regeneration writes the newest
-    directory, and the cross-environment known gap's measurements are rerun on `v1/` (DE N6);
+    directory, and the cross-environment known gap's arm64 measurement is rerun on `v1/` (DE N6, at 078f79a); its x86
+    dispatch measurements are not (trigger: the next regeneration on CI's image, delta E5);
   - §7.1's seams: the `per_tick` law slot, and `contact_exchange` and `radiant_emitters` reserved in the registry
     (DP-F-N1);
   - every `forbidden` list from a recursive `_core_modules()` with `as_packages = false`, held by its equality test
@@ -319,10 +320,11 @@ fails.
   kinds (`sem_stimuli.md` §4.5, `boundaries.md` §6.1), keyed on `body_key`, a vocabulary bump.
 - The first per-tick law (from the SEM 5a code round, Executor E4, Bio-faithful BF-5, O195): its input contract
   (`Physics.run_tick` passes empty inputs and calls no `prepare`), a stability check at `tick_seconds`, and a test
-  that §4.1's order (contact, tissue, needs, couplings) is the law tuple's; one that writes no cell field leaves a
-  quiet tick's cell window unopened.
+  that §4.1's order (contact, tissue, needs, couplings) is the law tuple's. A per-tick law writing outside the cells
+  (contact's `contact_exchange`) is refused until this step gives it a store token it holds on every tick (O195 item
+  3; delta D2-BF-2), with a test that its write lands under that token on a tick with no cell window.
 - Intent log v2 (O191): a v1 log migrates (`sim_core.md` §14); a test reads `tests/fixtures/replay/v1/` whole and
-  refuses it on replay by its vocabulary (`bodies.md` §6.1).
+  refuses it on replay by its vocabulary (`bodies.md` §6.1); the first golden with non-null `lanes` (Determinism D6).
 - `join` and `leave` (`bodies.md` §6.2, `boundaries.md` §6.2; from the SEM 5a half, O177): a golden per line kind; two
   joins stamped before their tick applies get distinct ids from the host's counter and apply in `actor_id` order (plant:
   stamp from the world's `last_actor_id`, and the recorder refuses the tick); a join and a leave of one actor in one
@@ -730,9 +732,11 @@ Each item is a test to write in the step named.
 - From the SEM 5a half (O191): the bound lane's key, logged with the bindings; replay refusing a bound lane whose key
   changed, that is missing on one side, or whose chains differ under an equal key (`sem_stimuli.md` §5; BIO-1), each
   with its plant; a difference no `lane_chains` names, refused when any lane in the log is bound (O191; plant: a
-  bound lane diverging in a log's last 99 ticks); per-NPC lanes listed after the header, the format bump they need
-  (DE N2); the header slots it fills (`boundaries.md` §6.3), each null's meaning tested until then; and the tick
-  line's bytes with per-NPC lanes, measured against the writer's reserve before the budget is set.
+  bound lane diverging in a log's last 99 ticks); an unchecked tick, likewise (O195 item 1; plant: a bound lane
+  moving after the last `lane_chains` line while another lane is re-keyed, delta D2-BF-1); per-NPC lanes listed
+  after the header, the format bump they need (DE N2); the header slots it fills (`boundaries.md` §6.3), each null's
+  meaning tested until then; and the tick line's bytes with per-NPC lanes, measured against the writer's reserve
+  before the budget is set.
 - From 5b (O184): a `join` with an invalid binding table is refused as a logged `agent_failed(build)`, consuming its
   `actor_id` (`sem_stimuli.md` §3.2), every rejection path tested; 5b's joins carry a null table. Per-actor imagination
   budgets (O23, `boundaries.md` §12 item 4): each archetype's values as game data through the budget step's gate,

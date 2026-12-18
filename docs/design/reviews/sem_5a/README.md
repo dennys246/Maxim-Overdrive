@@ -113,7 +113,7 @@ independently; their reports are kept here verbatim, one file per lens and round
   author corrected before building: Topology reads nothing, it applies the damage laws' requests); a tick opens the
   cell window only for a law that edits cells.
 - **Folded:**
-  - E2, A1, W1, D1, BF-1, TB1 (one root): `replay._Lanes` chains over the log's lanes with unchanged keys; the combined
+  - E2, A1, W1, D1, BF-1 (one root): `replay._Lanes` chains over the log's lanes with unchanged keys; the combined
     hash is compared every tick when those are all the log's, else kept lanes at `lane_chains` lines, and
     `Replay.lanes_unchecked_from` marks the tail, which `exact` holds. BF-2, W3: every differing lane is named.
   - TB1, W2, D5, TB2: `Header.read` refuses header lanes not listed once each in name order, or an empty list.
@@ -139,3 +139,27 @@ independently; their reports are kept here verbatim, one file per lens and round
   set kept; no header-lanes check; the closure without requests; no request check; any per-tick law opening the cell
   window; a lane-free reserve; no header size check; no v0 row in `FORMS`; no int64 check. One plant first stayed
   green because it was wrong (`writes or …` adds Topology's fields when a law writes none); the right one went red.
+
+## The delta round (code), and its fold
+
+Six lenses read the fold's diff (`cd165af..078f79a`); their reports are `code_delta_*.md`, verbatim, with their
+probes in `.worktrees/_durable/sem_5a_code_review/delta2/`. The statuses of the code round's findings are theirs.
+New findings: 0 BLOCKER, 3 SHOULD-FIX (D2-BF-1, D2-BF-2, X1; Architecture N1 is D2-BF-2's contract half), the rest
+NITs. The gate at 078f79a failed 8 `test_heat` tests (a test law's undeclared requests), fixed in fc07b55.
+
+- **Owner's rulings** (O195 items 1 and 3 amended, each the recommended option): a tick no kept lane's chain reached
+  is unchecked, every published tick when none kept its key, and counts as bound (D2-BF-1, Wire N-1); a per-tick law
+  that writes outside the cells is refused until 5b gives it a store token (D2-BF-2, A N1, D N1, W N-2), and
+  `sim_core.md` §5 states which ticks open the cell window and that the others publish.
+- **Folded (author's notes):** X1, A N4: `check_laws` refuses `reads=None`, so a law is refused alike on every tick.
+  X3, A N2, W N-4: `topology.KINDS`, one kind per `Request` type, and `kind_of` refuses any other. TB N1: producers
+  listed once each, in order. TB N2: `log_step.py` is a gate module. X2: the reserve test is exact. E5: the golden
+  test's docstring and the checklist line say which measurements are `v1/`'s. D3, D N2: the lane docstring's "never"
+  is "rarely", with the count's float64 form. W6: `VOCABULARY`'s comment. W N-3: TB1 under one root. TB4: a row's
+  version must be a whole number (a site point's type is left: rows are game code; the agent line's first real row).
+  D6: the first golden with non-null `lanes` is checklist "Step 5b"'s.
+- **Answered:** A N3: `Ending` and `raised_name` stay in `log_step.py`; back in `intent_log.py` they'd leave it at
+  497 of 500 lines, so the next format change would split it again; the dead banner is gone.
+- **Plants, each red, then restored:** the per-tick store refusal; `check_laws` without the reads check; the tail
+  marked only while a lane is kept; `kind_of` counting any type as `name_region`, and a misspelled kind; no producers
+  check; the reserve over the first lane only.

@@ -378,9 +378,9 @@ def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
     replay is refused: a content change regenerates it in a commit that says so. Where every bit entry matches the
     recording's, every tick's digest is equal; elsewhere the test compares no digest and passes, which is the gap
     `replay-across-environments-checks-no-outcome-class` records. It was recorded in ubuntu:26.04 (linux/amd64) on the
-    locked stack, under emulation dispatching numpy at X86_V3; whether a real runner's CPU features equal those is
-    unmeasured, and on one whose don't (an AVX-512 host, say) no digest is compared. X86_V2 and X86_V3 gave equal
-    digests on every tick, measured with ``NPY_DISABLE_CPU_FEATURES``; X86_V4 is unmeasured."""
+    locked stack, under emulation; whether a real runner's CPU features equal the emulation's is unmeasured, and on
+    one whose don't (an AVX-512 host, say) no digest is compared. On ``v0/``, X86_V2 and X86_V3 gave equal digests on
+    every tick (``NPY_DISABLE_CPU_FEATURES``); on ``v1/`` that is unmeasured, as X86_V4 is (the known gap)."""
     log = read_log(read_log_text(GOLDEN))
     result = replay(log, start(config=log.header.config), environment=capture())
     bits = [k for k in result.environment if k in BIT_ENTRIES]

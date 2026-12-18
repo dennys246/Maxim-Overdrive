@@ -18,7 +18,7 @@ from collections.abc import Iterable, Iterator, Sequence
 
 from simcore.core import damage, heat, topology
 from simcore.core.exposure import Exposure, Source
-from simcore.core.fields import FIELDS, LAW_NAMES, requests_of
+from simcore.core.fields import FIELDS, LAW_NAMES, cell_fields, requests_of
 from simcore.core.grid import MaterialGrid, Point
 from simcore.core.law import STATELESS, Cadence, Changes, Law, LawInputs, LawState, Load, LoadEffect
 from simcore.core.stepping import substep_loop
@@ -38,13 +38,20 @@ _REGISTERED: dict[str, Law] = {law.name: law for law in DEFAULT_LAWS}
 
 
 def check_laws(laws: Sequence[Law]) -> None:
-    """Refuse a law tuple the registry doesn't agree with: a repeated name, a law whose ``writes`` aren't exactly
-    the fields the registry declares it a writer of, a bound that reads beyond ``reads``, or a cadence nothing runs
-    yet. A programming error, never untrusted input."""
+    """Refuse a law tuple the registry doesn't agree with: a repeated name, a law that declares no reads, a per-tick
+    law that writes a field outside the cells, a law whose ``writes`` aren't exactly the fields the registry declares
+    it a writer of, a bound that reads beyond ``reads``, or a cadence nothing runs yet. A programming error, never
+    untrusted input. Refused here, once, so a law is refused alike on every tick, whatever else the tick carries."""
     names = [law.name for law in laws]
     if len(set(names)) != len(names):
         raise ValueError(f"a law tuple names each law once, got {names}")
+    cells = {f.name for f in cell_fields()}
     for law in laws:
+        if law.reads is None:  # only Topology reads anything; a law declares what it reads (PR 2 delta, D1)
+            raise ValueError(f"{law.name} declares no reads; a law names the fields it reads")
+        stores = sorted(set(law.writes) - cells)
+        if law.cadence is Cadence.PER_TICK and stores:  # O195: no store token yet; 5b gives one (checklist "Step 5b")
+            raise ValueError(f"{law.name} is a per-tick law writing {stores}, outside the cells: refused until Step 5b")
         declared = {f.name for f in FIELDS if law.name in f.writers}
         if set(law.writes) != declared:
             message = f"{law.name} writes {sorted(law.writes)}, but the field registry declares {sorted(declared)}"
@@ -162,7 +169,7 @@ class Physics:
         for law in group:
             if cells:
                 run_law(self._grid, law, seconds, LawInputs(), state=self._states[law.name])
-            else:  # no cell window this tick: the law writes no cell field and requests nothing (O195)
+            else:  # no cell window this tick, so the law writes nothing at all: no cell, no request, no store (O195)
                 with self._grid.reading(reads=law.reads):
                     _declared(law, law.step(self._grid, seconds, LawInputs(), self._states[law.name]))
         for law in group:

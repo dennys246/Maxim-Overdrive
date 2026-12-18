@@ -13,8 +13,10 @@ Row lanes are compared by name (`sem_stimuli.md` §5): a lane in one header only
 ``sem`` as ``lanes.<name>``. The replaying world's chains (`lane_chains.Chains`) over the log's lanes that kept their
 keys are compared with the log's (O195): the combined chain on every published tick when they are all the log's lanes,
 and each kept lane's chain where the log carries them. Differing chains make the replay inexact and are named, and
-replay goes on; when lanes changed, the ticks after the last ``lane_chains`` line are unchecked, which makes it inexact
-too. A difference no ``lane_chains`` line names leaves ``lanes`` empty, which the agent line counts as bound (O191).
+replay goes on. When lanes changed, the ticks after the last ``lane_chains`` line that compared a kept lane are
+unchecked, from the first published tick when none kept its key, which makes it inexact too. A difference no
+``lane_chains`` line names leaves ``lanes`` empty, and an unchecked tick names none either: the agent line counts both
+as bound (O191, O195).
 
 Replay calls nothing live: no model, no Maxim, no clock.
 """
@@ -82,7 +84,7 @@ class _Lanes:
     """The lane half of a replay (O195): the keys compared by name, then each published tick's chains over the log's
     lanes that kept their keys. When those are all the log's lanes, the combined hash is compared on every published
     tick; otherwise the kept lanes are compared only where the log carries ``lane_chains``, and the ticks after the
-    last such line are unchecked."""
+    last such line are unchecked, every published tick when no lane kept its key."""
 
     def __init__(self, recorded: Header, ours: Header) -> None:
         theirs, mine = _keys(recorded.sem), _keys(ours.sem)
@@ -105,9 +107,9 @@ class _Lanes:
         ours = self._chains.advance(batch.tick, tuple((n, d) for n, d in digests if n in kept))
         if self._whole and ours.lanes != batch.lanes.lanes:
             self._differs(batch.tick, ())
-        if batch.lanes.lane_chains is None:
-            if not self._whole and kept and self.unchecked_from is None:
-                self.unchecked_from = batch.tick  # checked only if a later line carries lane_chains
+        if batch.lanes.lane_chains is None or not kept:  # no kept lane's chain to compare on this tick
+            if not self._whole and self.unchecked_from is None:
+                self.unchecked_from = batch.tick  # checked only if a later line compares a kept lane's chain
             return
         self.unchecked_from = None
         mine = dict(ours.lane_chains or ())

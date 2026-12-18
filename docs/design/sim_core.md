@@ -108,7 +108,7 @@ Simulation.frames -> FrameView                                   # the latest pu
   - `per_substep`.
 
   The orchestrator runs the groups in that order within D10's steps. A law's tuple position orders it within its
-  group, and only there.
+  group alone.
 - **The tuple is fixed, never discovered,** ordered within each group by `research/physics_spike/splitting.md` §6,
   rule 1. In 5a it is `(damage.loads, heat, damage.thermal)`: `damage.loads` per record, heat and thermal degradation
   per substep (owner, 2026-11-21).
@@ -118,13 +118,13 @@ Simulation.frames -> FrameView                                   # the latest pu
 
 ### 5.1 The flow: declared, ordered writers, and one resolver per input kind (owner, 2026-11-21)
 
-- **Inputs declare; laws resolve; observers read.** The applier turns each record into inputs (a heat source, a
-  `Load`, a world-edit request) and writes no outcome. Laws resolve inputs by cadence and tuple order (§5). Observers
+- **Inputs declare; laws resolve; observers read.** The applier turns each record into inputs (a heat source,
+  `Load` or world-edit request) and writes no outcome. Laws resolve inputs by cadence and tuple order (§5). Observers
   read only published frames.
 - **Every write is declared and ordered.** A field's registry entry lists its writers (§6), and the write window hands
   a handle only to a declared writer, refusing anything else. A field may have several writers, as splitting needs:
-  `temperature`'s are heat and, as they land, the solid, contact, skin and bed laws (`splitting.md` §2.1). How
-  contact's transfer is computed is `fire_solid.md` §3.2's.
+  `temperature`'s are heat and, as they land, the solid, contact, skin and bed laws (`splitting.md` §2.1;
+  contact's transfer, `fire_solid.md` §3.2).
 - **One resolver per input kind.** Each declared input kind (a source kind, a `Load` kind; later a pilot or a flame
   flux) names exactly one resolving law in §6, and a test asserts it. Damage is the instance the owner named: every
   load kind resolves in the damage package, whose resolvers (one module per kind, a declared tuple) return
@@ -146,8 +146,9 @@ Simulation.frames -> FrameView                                   # the latest pu
 - **Strikes resolve on their own tick.** `damage.loads` runs per record: each `Load` resolves right after its
   record's stage 2, so the next record's stage 2 sees the crater; "gone" is authored geometry only, so a strike on
   a destroyed region destroys nothing (owner, 2026-11-22, `reviews/sim_tick/fold.md`). The crater is in that tick's
-  frame and its effect in that tick's `TickReport`. No load outlives its record. One cell window serves the apply
-  phase, opened only when a handle is needed.
+  frame and its effect in that tick's `TickReport`. No load outlives its record. A tick's cell window opens only for
+  a cell-editing record, physics, or a per-tick law writing cells or requesting edits; other running
+  ticks publish (O195).
 
 ## 6. The field registry
 

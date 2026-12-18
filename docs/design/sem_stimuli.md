@@ -279,11 +279,11 @@ Frames are recomputed, not logged (`boundaries.md` §6.2).
   version, bindings_digest, reduce version, bound row keys)`; T9 holds delivery to it. Per-NPC lanes, keyed on `join`
   and logged from then, need a format bump.
 - **Replay compares lanes by name.** A lane in one header only or with a changed key is reported; differing chains under
-  an equal key make the replay inexact; either is refused if an NPC in the log bound the lane (from `phase1/agents`).
-  Replay chains the log's lanes with unchanged keys, naming the first tick their combined chain differs when they are
-  all the log's, else the first `lane_chains` line showing it, and ticks after the last are unchecked, so inexact
-  (O195). It names every lane whose `lane_chains` differ; an unnamed difference counts as bound when any lane in the log
-  is (O191).
+  an equal key make the replay inexact; either is refused if a logged NPC bound the lane (from `phase1/agents`).
+  Replay chains the log's unchanged-key lanes, naming the first tick their combined chain differs when they are
+  all the log's, else the first `lane_chains` line showing it; ticks no kept chain reached are unchecked (all, if none
+  kept): inexact (O195). It names every lane whose `lane_chains` differ; an unnamed difference or unchecked tick counts
+  as bound if any log lane is (O191).
 - **The header's stimulus slots** are `boundaries.md` §6.3's.
 - **The save** holds all carried `core/body` and `core/stimuli` state as the registry and §7.1 declare it, contact
   sub-meshes and pending events included; a save anywhere reloads bit-identical.

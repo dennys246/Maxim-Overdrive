@@ -54,7 +54,7 @@ __all__ = [
     "world_of",
 ]
 
-VOCABULARY = 0  # the record kinds log v0 carries: action vocabulary v0 (ignite, strike, douse) and imagine
+VOCABULARY = 0  # the record kinds v0 and v1 logs carry: action vocabulary v0 (ignite, strike, douse) and imagine
 MAX_LINE_BYTES = 2**20  # one line's budget: an imagined object's spec is its largest record
 _INT = 2**31 - 1
 TICK_MAX = 2**53 - 1
@@ -163,13 +163,19 @@ INTENT_LOG = Format("intent log", 1, HEADER, held_by_others=True, content=False,
 
 def _check_lanes(entries: Sequence[Mapping[str, object]] | None, what: str) -> None:
     """Refuse (``bad_shape``) a header's lanes in any form but the writer's: null without a lane, else every lane once,
-    in name order. Replay pairs lanes by these names, so a repeated or reordered name would hide a lane from it."""
+    in name order, each lane's producers once each, in (law, version) order. Replay pairs lanes by name and compares
+    their keys as listed, so a second spelling of either would hide a lane from it or change a key no writer changed."""
     if entries is None:
         return
     names = [str(e["name"]) for e in entries]
     if not names or names != sorted(set(names)):
         message = f"{what}: lanes are null or listed once each, in name order"
         raise Refused(message, code=RefusalCode.BAD_SHAPE, field="sem.lanes")
+    for entry in entries:
+        pairs = [(str(p["law"]), int(p["version"])) for p in entry["producers"]]  # type: ignore[attr-defined]
+        if pairs != sorted(set(pairs)):
+            message = f"{what}: lane {entry['name']}'s producers are listed once each, in (law, version) order"
+            raise Refused(message, code=RefusalCode.BAD_SHAPE, field="sem.lanes")
 
 
 @dataclass(frozen=True)
@@ -467,6 +473,3 @@ def _close(ticks: TickRule, schema: Schema, doc: object, records: list[LogRecord
     raised: str | None = tick["raised"]  # type: ignore[assignment]  # a nullable WireName
     ending = Ending(status, _digest(tick["digest"], status, raised), raised)
     ticks.close(records, ending, _lane_line(tick))
-
-
-# -- stepping a logged tick -------------------------------------------------------------------------------------------
