@@ -25,10 +25,10 @@ provenance record, all checkpointed and digested, and none of it is ever a perce
    reference per region with its own name; set by Topology in the naming batch and rolled back with it; damage and
    material edits never change it. Declared writers in the field registry: Topology, construction, the loader.
    `Checkpoint` members, restored equal.
-3. **Provenance** (§6 item 2): one record per placement: origin (`authored` or `imagined`; `licensed` refused in
-   v0), creator (the acting body's `body_key` from its `join` record; none for authored), `apply_tick`, parents
-   (empty), licence (`first-party/all-rights-reserved`). Priority goes to the earlier by `boundaries.md` §6.2's
-   ordering key.
+3. **Provenance** (§6 item 2): one record per placement: origin (`authored` or `imagined`; `licensed` refused in v0),
+   creator (the acting body's `body_key` from its `join` record; none for authored), `apply_tick`, parents (empty),
+   licence (as §6 item 2 says, O211; how a reader checks its `content/poc/` condition is open, `checklists.md`'s
+   "Content identity"). Priority goes to the earlier by `boundaries.md` §6.2's ordering key.
 4. **The digest** (`sim_core.md` §9, which owns the members; content identity's D1): the store, references and records
    join the tick digest under a new scheme name, so a log recorded under the old one is refused by name. The replay
    golden is re-recorded on CI's Linux image (O152 (4)) and the break named (`sim_core.md` §12).
