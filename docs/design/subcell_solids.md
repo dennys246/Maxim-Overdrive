@@ -28,7 +28,7 @@ Every metric decision here is made on integers.
   2·q(r) and its height q(z₁) − q(z₀).
 - **Specs are judged in their own frame,** before `imagination._offset` adds the origin. A placed point is
   q(origin) + q(local), never q(origin + local). A scene's primitives are judged on their authored values.
-- **Every threshold is held in integer micrometres** in data (§11.1), and `scene`, `place`, the scorer and any client
+- **Every threshold is held in integer micrometres** in data (§11.1), and `scene`, `judge`, the scorer and any client
   tool share this one rule.
 
 ### 2.2 The rule
@@ -426,7 +426,7 @@ after insertion.
   key, as a named exception in `schema.py` (§12). It migrates to v1 with every primitive a structural part and no
   role. The migration never changes geometry, so a v0 spec whose parts overlap is refused under v1's rules. The
   spike's committed specs stay readable. Stage 1 is scored under v0, as frozen, and v1 scoring is stage 1b's (O97, §12).
-- **`SpecId`** (`ip_and_licensing.md` §6.1) hashes the migrated v1 form, so `version` and `role` join the hash.
+- **`SpecId`:** `ip_and_licensing.md` §6 item 1 owns its form.
 - **Scene:** the next version after `main`'s when S1 lands. A primitive may carry `role: inert`. Scenes are
   repo-only, so the old version gets a bump and a refusal test.
 
@@ -442,7 +442,7 @@ One set of codes serves fuel and structure (D36 (4)):
 | `kind_not_admitted` | 6.0b's | spec fault | a kind its form doesn't admit, or `role: fuel` on a structural part |
 | `space_taken` | no | world outcome | overlap with any existing cells or objects, fuel included |
 | `unsupported` | yes | world outcome | no contact path to an anchor at the placement (§8.4) |
-| `outside_extent` | no | world outcome | a part outside the world, from `place` and the scorer |
+| `outside_extent` | no | world outcome | a part outside the world, from `judge` and the scorer |
 | `not_on_region` | no | world outcome | a strike point off the region's footprint plus σ |
 | `world_limit_tiles`, `world_limit_object_contact` | yes | world outcome | §3.1's new limits |
 | `missing_mechanics` | yes | loader | a solid material without a `mechanics.yaml` row |

@@ -71,9 +71,7 @@ one delta, then stop ([`rules.md`](rules.md)).
 
 ## Ids
 
-The owner's D2 ruling needs a decision id: ask the owner for it, as `rules.md` ("Records") says, until planning_3
-question 9 is ruled; if it is ruled as recommended, take the next free id at writing time, checked against `main` and
-every open branch. Nothing else is expected.
+The owner's D2 ruling needs a decision id: mint it as `records_layout.md` §5 says (O200). Nothing else is expected.
 
 ## Exit test
 

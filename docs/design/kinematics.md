@@ -93,7 +93,7 @@ not as a wall with a carve: a carved wall's footprint is its bounding box, which
 A movable region's **track** is the box it can ever occupy: its authored box swept along its axis over the whole of
 `travel_m`, in µm, on the lattice. The track is reserved space, decided in metres, never in cells (KR6):
 - scene build refuses any other solid, and any other track, in it (§2.2);
-- `imagine`, `place` and the admin material edit (`boundaries.md` §6.1) refuse anything solid that overlaps any
+- `imagine`'s `judge` and the admin material edit (`boundaries.md` §6.1) refuse anything solid that overlaps any
   track (`space_taken`). Every world edit that can make a cell solid checks the tracks;
 - the cells in a track are, at every grid and every tick, the region's own or air no solid region owns.
 
@@ -250,7 +250,7 @@ move bumps `topology_version` twice by design. Each bar is proved by deleting wh
 | Scene | version bump; the `movable` block (§2.2), its caps and refusals. The scene format is repo-only, so there is no migration: K1's commit rewrites every scene in the repository at the new version. The `movable` block is in the scene's digest, which the replay header names; the tick digest carries only the pose | `scene.py`'s schema (`schema.py`) |
 | Action limits (`actions.yaml`) | version bump; `shift_max_m`, a multiple of 0.2 m and at least 0.2 m, refused at load (`out_of_range`) as `max_step_m` is (§2.2), so a `to` act sized by it is whole steps (§3.1) | `limits.py` |
 | Action vocabulary and log | v2 adds `shift {steps}` or `shift {to}`; the record holds the parameters as parsed, integers or a name | `tile_and_client.md` §3.2, `boundaries.md` §6.2–§6.3 |
-| Refusal codes | stage 2, `intent_result`, logged: `not_movable`, `unknown_pose`, `out_of_travel`, `over_max_step`, `moved_this_tick`, `pilot_on_target` appended; `out_of_reach` widened to a target that is no region (§3.2 item 1), so a name can't be probed from afar; `space_taken` gains a row (it is `place`'s today). At scene build `not_movable`, `out_of_range`, `outside_extent` and `space_taken` are scene refusals | `refusals.py` |
+| Refusal codes | stage 2, `intent_result`, logged: `not_movable`, `unknown_pose`, `out_of_travel`, `over_max_step`, `moved_this_tick`, `pilot_on_target` appended; `out_of_reach` widened to a target that is no region (§3.2 item 1), so a name can't be probed from afar; `space_taken` gains a row (it is `judge`'s today). At scene build `not_movable`, `out_of_range`, `outside_extent` and `space_taken` are scene refusals | `refusals.py` |
 | Tick digest | each movable region's entry in the region member carries `pose_um`, a signed integer (§9 gains a signed encoding); a scene with no movable region digests as before | `sim_core.md` §9 |
 | Save | `pose_um` per movable region, required when the scene has one. The loader refuses a pose that isn't a whole step, lies outside the travel, or disagrees with the saved cells | step 9's save v0 |
 | Published frame and snapshot | the frame carries each movable region's `pose_um`, so the client can draw a step as a slide. The carrier and version are the snapshot owner's, decided at K1. Until it lands, a move shows as a jump | `client_rendering.md` §4.1–§4.2 |
@@ -344,7 +344,7 @@ Each is made in its owner section, in K1's branch unless marked K2 (§7.2 lists 
   in the region's frame and posed by `pose_um`, so present geometry, statics, zone openings and mass follow the cells.
   S1's review must carry this; without it a slid door's craters stay where it was, round 1's heal in the metric
   layer.
-- `imagination.py` and `subcell_solids.md` §8 (`place`): refuse overlap with a track (§2.3).
+- `imagination.py` and `subcell_solids.md` §8 (`judge`): refuse overlap with a track (§2.3).
 - `sim_core.md` §5: `kinematics` in the law tuple.
 - `long_term_features.md`, "Structure and motion": this design exists.
 - `roadmap.md`: K1 and K2 rows.
