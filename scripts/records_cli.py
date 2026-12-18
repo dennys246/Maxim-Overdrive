@@ -115,7 +115,7 @@ def claimed(git: Git, counters: list[str], *, fetch: bool, bare_id: bool) -> int
 
 
 def _claim_header(git: Git, *, fetched: bool) -> list[str]:
-    tip = git.run("log", "-1", "--format=%h of %cs", MAIN, check=False).strip() or "absent"
+    tip = git.run("log", "-1", "--no-show-signature", "--format=%h of %cs", MAIN, check=False).strip() or "absent"
     when = "fetched now" if fetched else "as last fetched; --fetch fetches origin first"
     return [
         f"records: {MAIN} ({tip}, {when}); its branches and every local branch and worktree on this machine; another"
@@ -171,7 +171,9 @@ def _dispatch(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
         p.add_argument("counter", nargs=many, help="lesson, B, a decision prefix (O) or a roadmap prefix (OD-C)")
         p.add_argument("--fetch", action="store_true", help="fetch origin first (otherwise as last fetched)")
     args = parser.parse_args(argv)
-    root = Path(Git(cwd, env).run("rev-parse", "--show-toplevel").strip())
+    # the claims read the repository cwd is in, whatever GIT_DIR says: under GIT_DIR, git calls cwd the top level
+    finder = reading(Git(cwd, env)) if args.command in ("claimed", "next-id") else Git(cwd, env)
+    root = Path(finder.run("rev-parse", "--show-toplevel").strip())
     git = Git(root, env)
     if args.command == "index":
         return index(root, git)

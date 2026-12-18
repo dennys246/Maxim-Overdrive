@@ -18,13 +18,16 @@ sessions that run it before either writes its record get the same id; an id show
 its file is on disk, so write the record right after. Branches another machine pushed show only after a fetch. The
 generated index's conflict and ``renumber`` (records_layout §5) still settle what slips through.
 
-Ids come from record file names (``records.id_of_file``), which ``records.read_record`` holds equal to each record's
-id, and from roadmap rows (``lint_ids.roadmap_items``). A **counter** is what one series of ids counts in:
-``lesson``, ``B``, a decision prefix (``O``, ``PH2-S``) or a roadmap prefix (``OD-C``). A **lane** is one line of
-work: ``origin/main``; a branch with its remote-tracking copy and its worktree (a local ``main`` and the main checkout
-are a branch's lane like any other); or a detached worktree. Two lanes holding one id is a collision; one lane holding
-it under two names is a rename. Each holder but ``origin/main`` is dated: a commit by its committer date, uncommitted
-work by its newest file's time (UTC), so a stale holder shows as one; nothing is dropped for its age.
+Ids come from record file names (``records.id_of_file``), which ``records.read_record`` holds equal to each record's id,
+and from roadmap rows (``lint_ids.roadmap_items``). A **counter** is what one series of ids counts in: ``lesson``,
+``B``, a decision prefix (``O``, ``PH2-S``) or a roadmap prefix (``OD-C``). A **lane** is one line of work:
+``origin/main``; a branch with its remote-tracking copy and its worktree (a local ``main`` and the main checkout are a
+branch's lane like any other); or a detached worktree. Two lanes holding one id as different records is a collision; one
+lane holding it under two names is a rename. Each holder but ``origin/main`` is dated: a commit by its committer date,
+uncommitted work by its newest file's time (UTC), so a stale holder shows as one; nothing is dropped for its age. A
+roadmap item is held by its id alone: its row's text is edited in place, so no name tells a second item from the same
+one edited, and no ``OD-`` id is reported as a collision. ``next_id`` is still past every one, and two branches adding a
+row of one id meet in one file at the merge, where ``lint_ids.check_roadmap_ids`` refuses the second.
 
 It only reads. Git runs with ``GIT_OPTIONAL_LOCKS=0``, so no command refreshes another worktree's index, and without
 the variables that point git at a repository (``GIT_DIR`` and the like), so each worktree's git is its own.
@@ -111,7 +114,9 @@ def _row_claims(idents: Iterable[str], rows: Mapping[str, tuple[str, int]], hold
 def main_claims(git: Git) -> list[Claim]:
     """What ``origin/main`` holds: every record at its tip and every one it ever added, and its roadmap's items."""
     holder = Holder(MAIN, MAIN, MAIN)
-    ever = git.run("log", "--format=", "--name-only", "--no-renames", "--diff-filter=A", MAIN, "--", *ROOTS)
+    ever = git.run(
+        "log", "--no-show-signature", "--format=", "--name-only", "--no-renames", "--diff-filter=A", MAIN, "--", *ROOTS
+    )
     names = set(git.names_at(MAIN, ROOTS)) | set(filter(None, ever.splitlines()))
     rows = row_ids(git.texts_at([f"{MAIN}:{ROADMAP}"])[0]) | _removed_rows(git)
     return record_claims(sorted(names), holder) + _row_claims(rows, rows, holder)
@@ -121,7 +126,9 @@ def _removed_rows(git: Git) -> dict[str, tuple[str, int]]:
     """Each roadmap item a commit in main's history removed a row of (a reworded row too), so an item main deleted
     is not handed out again. One diff of the history, not every version: a row a merge's resolution alone removed is
     not seen."""
-    diff = git.run("log", "-p", "-U0", "--no-color", "--no-ext-diff", "--format=", MAIN, "--", ROADMAP)
+    diff = git.run(
+        "log", "--no-show-signature", "-p", "-U0", "--no-color", "--no-ext-diff", "--format=", MAIN, "--", ROADMAP
+    )
     return row_ids("\n".join(ln[1:] for ln in diff.splitlines() if ln.startswith("-") and not ln.startswith("---")))
 
 
@@ -197,7 +204,7 @@ def _worktree_claims(git: Git, wt: Mapping[str, str], label: str, has_main: bool
     if not branch and head != _UNBORN and not (has_main and git.ok("merge-base", "--is-ancestor", head, MAIN)):
         detached = Holder(f"worktree {label} (detached HEAD)", lane, head)
         out += commit_claims(git, detached)
-        dates[detached.name] = git.run("log", "-1", "--format=%cs", head).strip()
+        dates[detached.name] = git.run("log", "-1", "--no-show-signature", "--format=%cs", head).strip()
     holder = Holder(f"worktree {label} ({branch or 'detached'}, uncommitted)", lane)
     found, dates[holder.name] = uncommitted_claims(reading(git, Path(wt["worktree"])), holder, head)
     return out + found, dates

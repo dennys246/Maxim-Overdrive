@@ -398,3 +398,32 @@ def test_a_record_staged_then_deleted_from_disk_has_no_date(repo: Path) -> None:
     head = git(dirty, "rev-parse", "HEAD").stdout.strip()
     found, when = claims.uncommitted_claims(own, claims.Holder("dirty", "dirty"), head)
     assert ([c.ident for c in found], when) == (["2"], "date unknown")
+
+
+# -- delta round 2: the root under GIT_DIR, signatures in log, roadmap items held by id ------------------------------
+
+
+def test_a_git_dir_from_a_subdirectory_does_not_hide_the_committed_records(repo: Path, tmp_path: Path) -> None:
+    stray = tmp_path / "stray"
+    git(tmp_path, "init", "-q", str(stray))
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = cli.main(["next-id", "O"], cwd=repo / "docs", env=isolated_env(GIT_DIR=str(stray / ".git")))
+    assert (code, out.getvalue()) == (0, "O5\n"), err.getvalue()
+
+
+def test_every_log_the_claims_parse_leaves_out_signatures() -> None:
+    root = Path(__file__).resolve().parents[1] / "scripts"
+    for name in ("records_claims.py", "records_cli.py"):
+        calls = [ln for ln in (root / name).read_text().splitlines() if 'run("log"' in ln]
+        assert calls, name
+        assert all('"--no-show-signature"' in ln for ln in calls), (name, calls)
+
+
+def test_two_branches_adding_one_roadmap_id_are_listed_not_flagged(repo: Path) -> None:
+    for branch, title in (("one", "First take"), ("two", "Second take")):
+        git(repo, "checkout", "-q", "-b", branch, "main")
+        _commit(repo, {ROADMAP: _roadmap(FIRST, ("OD-C9", title))}, branch)
+    out = _report(repo, "OD-C")  # held by id alone: the merge's conflict and check_roadmap_ids catch the second
+    assert "held beyond origin/main: OD-C9: roadmap (one, two)" in out, out
+    assert _held(repo, "OD-C").next_id() == "OD-C10"
