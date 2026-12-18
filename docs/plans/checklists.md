@@ -355,10 +355,10 @@ fails.
   layer 6's modules (`Simulation`, the applier, the frame publisher) as allowed importers, `body-layers` in the order
   `contact`, `tissue | irradiance | needs`, `store`, `spec | sites`, `geometry` (verified on a toy before `needs`
   joined: every needed import kept, `spec → store` broken; rerun the toy with it; split
-  `spec | sites` if `sites` imports `spec`), and `CORE_PUBLIC_SURFACE` gaining
-  `body.spec` with `MEMBRANE_SURFACE` subtracting it (A3-S2, A3-S6, A3-N1); the store's writer allowlist and its
-  ownership scan (A3-S6); `store.py` implementing `body_points` with no copy, and a save–load plant of a carried field
-  marked `derived` (A3-S4).
+  `spec | sites` if `sites` imports `spec`), and `CORE_PUBLIC_SURFACE` gaining `body.spec` with `MEMBRANE_SURFACE`
+  subtracting it (A3-S2, A3-S6, A3-N1; `body-protected` and the surfaces done, PR 1, with `items`); the store's writer
+  allowlist and its ownership scan (A3-S6); `store.py` implementing `body_points` with no copy, and a save–load plant
+  of a carried field marked `derived` (A3-S4).
 - **Warmth's plant, its stand-in and the skin sinks** (moved from "The SEM stimulus laws" by O201): one skin node per
   point over the column's declared depths, its capacity the points' area × deepest depth × ρc and the core 245 kJ/K
   less it, so the three-layer column later keeps the core's capacity; that surface's slowness a Known gap with its
@@ -388,24 +388,25 @@ fails.
   height and reach its shoulder sites and `reach_m` (plants: standing's height while crouched; reach measured from the
   axis segment, which a point above the head, beyond `reach_m` of both shoulders, turns red); the loader refuses a step
   not below the radius, a posture whose site points differ, and one without both shoulder sites or with a `reach_m` not
-  above zero; a posture change replans a live path on its grid.
+  above zero (done, PR 1, `test_body_spec.py`); a posture change replans a live path on its grid.
 - §3.2 and O194: `reach_m` and the shoulder sites' heights come from a cited anthropometric source, its percentile and
   population named beside each number; a standing body's `reach_m` is below its shoulders' height (the loader refuses
-  otherwise), so a floor point beside its feet is `out_of_reach` standing and in reach crouched (R4); a held item
-  leaves reach unchanged (R5).
+  otherwise; the data and the loader done, PR 1), so a floor point beside its feet is `out_of_reach` standing and in
+  reach crouched (R4); a held item leaves reach unchanged (R5).
 - §3.3: a gaze past the archetype's range is `out_of_range`, never clamped; (0, 0) looks along `facing`; walking turns
   the gaze with `facing`.
-- §4: an authored scar is refused as reserved; appearance fields are registered not perceivable (plant: a stimulus
-  model reading one fails the leak scan); a session that connects after a join gets every appearance row.
-- §5.1: the item-type loader refuses more than three acts, a non-held act, more than one consumable, a unit outside
-  the vocabulary; every rejection path tested, with a gate-registry row.
-- The unit vocabulary (`sim_core.md` §6, O176): `fields.UNITS` lands here, its first checker being this loader, and
+- §4: an authored scar is refused as reserved (done, PR 1); appearance fields are registered not perceivable (plant: a
+  stimulus model reading one fails the leak scan); a session that connects after a join gets every appearance row.
+- §5.1 (done, PR 1, `test_items.py`): the item-type loader refuses more than three acts, a non-held act, more than one
+  consumable, a unit outside the vocabulary; every rejection path tested, with a gate-registry row.
+- The unit vocabulary (`sim_core.md` §6, O176; done, PR 1, `test_fields.py`, `test_needs.py`, but for stimulus rows,
+  `phase1/agents`): `fields.UNITS` lands here, its first checker being this loader, and
   holds every unit 5b carries (the registry's, `celsius`, `mm`, `mrad`, CIELAB hundredths, `index`, `flag`, each
   consumable's); `fields.md` prints it; the item loader, need files and stimulus rows take units only from it (plant:
   a unit outside it in a need file fails).
 - Item numbers (`bodies.md` §5.1, O176): `content/items/type_index.yaml`'s loader refuses a type the list lacks and a
   duplicate name; a test holds the list to a committed golden that only ever grows at its end (plant: insert a name
-  mid-list); `held_type` and the items table's `item` column carry the same number.
+  mid-list) (done, PR 1, `test_items.py`); `held_type` and the items table's `item` column carry the same number.
 - §5.2: every `grab` and `drop` refusal in check order, each changing nothing; two `grab`s on one item in one tick
   (the second `no_item`), and a `grab` then a `drop` in one tick (applied); a point on a cell face takes the positive
   side; a dropped item rests within one cell (dx) of its authored support at each grid, and re-rests when `imagine`
@@ -432,7 +433,8 @@ fails.
 - The held-thing rows (`sem_stimuli.md` §2.2, O174): `held_type` and `held_charged` reflect step 1's grab, drop and
   act of the same tick; `held_charged` is 0 exactly when `item_spent` would refuse that act (plant: a level instead
   of the flag fails the leak scan).
-- §8.2: a need file's every rejection path (unknown unit, missing bounds, a band with no hysteresis margin);
+- §8.2: a need file's every rejection path (unknown unit, missing bounds, a band with no hysteresis margin; done, PR 1,
+  `test_needs.py`);
   registration, in code, refuses an unknown law name and a coupling that declares an effector write; a store past its bound after a law step fails loudly; a `linear`
   sink stops at an empty store; a cadence-10 law reads a square-wave effector's integral (plant: read its value at the
   law's tick); warmth's `perfusion_exchange` closes the `bodies` ledger (plant: compute perfusion in tissue too); a

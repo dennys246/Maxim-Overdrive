@@ -62,6 +62,7 @@ UNITS = MappingProxyType(
         "W/K per L/min": "watts per kelvin per litre a minute: a conductance carried by a flow",
         "m": "metres",
         "m2": "square metres",
+        "m/s": "metres a second",
         "mm": "millimetres",
         "um": "micrometres",
         "mrad": "milliradians",

@@ -34,6 +34,8 @@ _INPUTS = "tests/test_inputs.py"
 _REPLAY = "tests/test_replay.py"
 _LANES = "tests/test_sem_lanes.py"
 _ITEMS = "tests/test_items.py"
+_BODY = "tests/test_body_spec.py"
+_NEEDS = "tests/test_needs.py"
 # §5.4 asks anything agent-facing (errors, receipts) to answer in a closed code vocabulary. Since step 3b part (b) every
 # refusal these gates give carries a code (simcore.core.refusals, WT-S1), and the membrane answers an agent with the
 # code alone (step 3b review, Trust S3).
@@ -69,6 +71,7 @@ GATE_MODULES = (
     "src/simcore/host/recorder.py",
     "src/simcore/core/inputs.py",
     "src/simcore/core/items.py",
+    "src/simcore/core/body/spec.py",
 )
 
 _SCHEMA_READERS = (
@@ -114,6 +117,20 @@ GATES: dict[str, Gate] = {
         for n in ("ItemType", "ItemType.from_document", "ItemTypes", "ItemTypes.build", "type_numbers")
     },
     "src/simcore/core/items.py::Consumable": Gate(_V, _ITEMS, "no input"),
+    # 5b (bodies.md §3, §4, §8.2): the archetype, the body instance, and need and coupling files
+    "src/simcore/adapters/loaders.py::load_archetype": Gate(_V, _BODY, "meets"),
+    "src/simcore/adapters/loaders.py::load_need_file": Gate(_V, _NEEDS, "meets"),
+    "src/simcore/adapters/loaders.py::load_coupling_file": Gate(_V, _NEEDS, "meets"),
+    **{
+        f"src/simcore/core/body/spec.py::{n}": Gate(_V, _BODY, "meets")
+        for n in ("Archetype", "Archetype.from_document", "BodyInstance", "BodyInstance.from_document")
+    },
+    **{
+        f"src/simcore/core/body/spec.py::{n}": Gate(_V, _NEEDS, "meets")
+        for n in ("NeedFile", "NeedFile.from_document", "CouplingFile", "CouplingFile.from_document")
+    },
+    **{f"src/simcore/core/body/spec.py::{n}": Gate(_V, _BODY, "no input") for n in ("Pose", "Posture", "SkinPoint")},
+    **{f"src/simcore/core/body/spec.py::{n}": Gate(_V, _NEEDS, "no input") for n in ("Range", "Store")},
     "src/simcore/protocol/tiers.py::RigProfile": Gate(_V, _VAL, "meets"),
     "src/simcore/protocol/tiers.py::RigProfile.load": Gate(_V, _VAL, "meets"),
     # builders from a document their Format has already read: the Format is the gate (step 3b(b) review, A1)

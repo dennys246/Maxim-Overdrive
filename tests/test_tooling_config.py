@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import importlib.util
 import json
 import os
 import re
@@ -267,6 +268,19 @@ def test_only_the_sem_membrane_may_import_maxim():
     assert protected["allowed_importers"] == ["simcore.adapters.sem"]
 
 
+def test_only_layer_6_the_stimuli_and_the_adapters_may_import_the_body():
+    # sem_stimuli.md §7.3: `protected` sees direct imports only, and an allowed importer that doesn't exist matches
+    # nothing, so each must exist. Proven by planting `import simcore.core.body.spec` in simcore/core/scene.py:
+    # lint-imports went red (commit message).
+    protected = _contracts()["body-protected"]
+    assert (protected["type"], protected["protected_modules"]) == ("protected", ["simcore.core.body"])
+    allowed = protected["allowed_importers"]
+    layer_6 = ["simcore.core.simulation", "simcore.core.applier", "simcore.core.frames"]
+    assert allowed == [*layer_6, "simcore.core.stimuli", "simcore.adapters"]
+    for name in allowed:
+        assert importlib.util.find_spec(name) is not None, name
+
+
 def test_the_gate_runs_the_import_contracts_on_this_worktrees_src_without_a_cache():
     gate = (ROOT / "scripts" / "prepush.sh").read_text()
     assert 'PYTHONPATH="$PWD/src" "$PY" -c \'from importlinter.cli import lint_imports_command' in gate
@@ -362,6 +376,8 @@ CORE_PUBLIC_SURFACE = {
     "simcore.core.fields",  # the field registry, which the membrane, the snapshot and the digest read (sim_core.md §6)
     "simcore.core.work",  # the work counters every TickReport carries (sim_core.md §10)
     "simcore.core.inputs",  # step 6c: a world's documents, which the host's file gates read and the simulation builds
+    "simcore.core.body.spec",  # 5b: the body's formats, which the file gates read (sem_stimuli.md §7.3)
+    "simcore.core.items",  # 5b: item types and their numbers, which the file gates build (bodies.md §5.1)
 }
 # What the membrane may import from the core (B-13): frames to read, the intents to parse, and the applier's Outcome its
 # port returns. Not the world or the simulation: it is handed a port and a frame view instead (sim_core.md §13).
@@ -380,6 +396,8 @@ MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
     "simcore.core.config",
     "simcore.core.tick_digest",
     "simcore.core.inputs",  # a world is built from its documents by the host, never by an NPC
+    "simcore.core.body.spec",  # a body reaches an NPC as stimuli, never as its data (sem_stimuli.md §7.3)
+    "simcore.core.items",  # an item reaches an NPC through the held-thing rows, never its type file (O174)
 }
 
 

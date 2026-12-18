@@ -18,7 +18,8 @@ from typing import Any
 
 import yaml
 
-from simcore.core.checks import shown
+from simcore.core.body.spec import ARCHETYPE, COUPLING_FILE, NEED_FILE, Archetype, CouplingFile, NeedFile
+from simcore.core.checks import identity_key, shown
 from simcore.core.chemistry import CHEMISTRY, Chemistry
 from simcore.core.fuel_catalogue import RECIPE, Recipe
 from simcore.core.items import ITEM_TYPE, ITEM_TYPE_INDEX, ItemTypes, type_numbers
@@ -37,9 +38,12 @@ __all__ = [
     "FilePath",
     "existing_directory",
     "load_action_limits",
+    "load_archetype",
     "load_chemistry",
+    "load_coupling_file",
     "load_item_types",
     "load_materials",
+    "load_need_file",
     "load_recipes",
     "load_world_limits",
     "read_log_text",
@@ -259,6 +263,40 @@ def read_log_text(path: FilePath) -> str:
     """An intent log's text (sim_core.md §14) under ``MAX_LOG_BYTES``: the bytes only, for the host's log reader,
     which holds every line to the format. Refused as a data file is, beyond its own budget."""
     return _text_of(path, MAX_LOG_BYTES)
+
+
+def _stem(path: Path, what: str) -> str:
+    """A named document's name, its file's stem: an identity key (``checks.identity_key``), or a Refused."""
+    if path.suffix != ".yaml":
+        raise Refused(f"{what} {path}: not a .yaml file", code=RefusalCode.BAD_NAME)
+    return identity_key(path.stem, f"{what} {path}'s name")
+
+
+def load_archetype(path: FilePath, *, tick_us: int) -> Archetype:
+    """The body archetype in the file at ``path`` (``content/bodies/<name>.yaml``, bodies.md §3), named by its
+    file, at its format's version, its walking speeds as steps at the world's ``tick_us``, or a ValueError saying why
+    not."""
+    real = _path(path)
+    name = _stem(real, "body archetype")
+    return Archetype.from_document(
+        ARCHETYPE.read(read_yaml(real), f"body archetype {real}"), name=name, tick_us=tick_us
+    )
+
+
+def load_need_file(path: FilePath) -> NeedFile:
+    """A need's parameters in the file at ``path`` (``data/needs/<name>.yaml``, bodies.md §8.2), named by its file,
+    or a ValueError saying why not. The need's module checks the names are its own when it registers."""
+    real = _path(path)
+    name = _stem(real, "need file")
+    return NeedFile.from_document(NEED_FILE.read(read_yaml(real), f"need file {real}"), name=name)
+
+
+def load_coupling_file(path: FilePath) -> CouplingFile:
+    """A coupling's parameters in the file at ``path`` (``data/needs/couplings/<name>.yaml``, bodies.md §8.2), named
+    by its file, or a ValueError saying why not."""
+    real = _path(path)
+    name = _stem(real, "coupling file")
+    return CouplingFile.from_document(COUPLING_FILE.read(read_yaml(real), f"coupling file {real}"), name=name)
 
 
 ITEM_TYPE_INDEX_FILE = "type_index.yaml"  # bodies.md §5.1: the item numbers, beside the types they number

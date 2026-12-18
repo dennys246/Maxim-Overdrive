@@ -24,7 +24,18 @@ import yaml
 import maxim_overdrive
 import simcore
 from simcore.core import schema as schema_module
+from simcore.core.body.spec import (
+    ARCHETYPE,
+    BODY_INSTANCE,
+    COUPLING_FILE,
+    NEED_FILE,
+    Archetype,
+    BodyInstance,
+    CouplingFile,
+    NeedFile,
+)
 from simcore.core.chemistry import CHEMISTRY, Chemistry
+from simcore.core.config import T3
 from simcore.core.fuel_catalogue import RECIPE, Recipe
 from simcore.core.items import ITEM_TYPE, ITEM_TYPE_INDEX, ItemType, type_numbers
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
@@ -121,6 +132,23 @@ SAMPLES: dict[str, tuple[Format, dict[str, Any], Callable[[Any], object]]] = {
     # 5b's data (bodies.md §5.1, O176): item types and their numbers
     "item type": (ITEM_TYPE, _item_type_sample(), lambda doc: ItemType.from_document(doc, name="sample", number=1)),
     "item type index": (ITEM_TYPE_INDEX, _yaml("content/items/type_index.yaml"), type_numbers),
+    # 5b's bodies and needs (bodies.md §3, §4, §8.2): the probe archetype is small, so the walk stays fast
+    "body archetype": (
+        ARCHETYPE,
+        _yaml("tests/fixtures/bodies/probe.yaml"),
+        lambda doc: Archetype.from_document(doc, name="probe", tick_us=T3.tick_us),
+    ),
+    "body instance": (BODY_INSTANCE, _yaml("tests/fixtures/bodies/instance.yaml"), BodyInstance.from_document),
+    "need file": (
+        NEED_FILE,
+        _yaml("tests/fixtures/needs/probe.yaml"),
+        lambda doc: NeedFile.from_document(doc, name="probe"),
+    ),
+    "coupling file": (
+        COUPLING_FILE,
+        _yaml("tests/fixtures/needs/couplings/probe_coupling.yaml"),
+        lambda doc: CouplingFile.from_document(doc, name="probe_coupling"),
+    ),
 }
 
 
@@ -422,11 +450,13 @@ def test_a_migration_or_refusal_must_name_an_older_version(version):
         _held(refused={version: "gone"})
 
 
-def test_only_the_intent_log_is_held_by_others_and_only_it_migrates():
+def test_only_the_intent_log_and_what_it_carries_are_held_by_others_and_only_the_log_migrates():
     """The intent log (6c) is the first format other people hold; v1 (the SEM 5a half, O191) migrates v0, the first
-    migration; saves (step 9) and bug reports come next. Each repo-only format refuses an old version instead (scene
-    v0, rig v0), with a test."""
-    assert [f.name for f, _, _ in SAMPLES.values() if f.held_by_others] == ["intent log"]
+    migration; saves (step 9) and bug reports come next. The body instance (5b) rides inside a join line, read at the
+    header's version (boundaries.md §6.2), so it is held by others too; it has no older version to migrate yet. Each
+    repo-only format refuses an old version instead (scene v0, rig v0), with a test."""
+    held = [f.name for f, _, _ in SAMPLES.values() if f.held_by_others]
+    assert held == ["intent log", "body instance"]
     assert (INTENT_LOG.version, set(INTENT_LOG.migrations)) == (1, {0})
     for fmt, _, _ in SAMPLES.values():
         assert fmt is INTENT_LOG or not fmt.migrations, fmt.name
