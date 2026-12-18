@@ -1,0 +1,7 @@
+
+body:
+  name: worm
+  entity_type: creature
+  children:
+    - {name: seg, entity_type: segment, modulators: {muscle: {sensors: {tone: {unit: ratio, range: [0,1], initial: 1.0}}, affordances: {crawl: {params: {}}}}}}
+    - {name: seg, entity_type: segment, modulators: {muscle: {sensors: {tone: {unit: ratio, range: [0,1], initial: 1.0}}, affordances: {crawl: {params: {}}}}}}

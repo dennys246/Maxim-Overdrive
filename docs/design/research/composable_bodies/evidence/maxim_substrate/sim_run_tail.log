@@ -1,0 +1,40 @@
+    infant_humanoid_cold_turn_left: 2 calls (100% success)
+    infant_humanoid_cold_turn_right: 1 calls (100% success)
+    think: 1 calls (0% success)
+    warmth_beta_safe_warm_self: 1 calls (100% success)
+    warmth_beta_safe_touch: 1 calls (100% success)
+    warmth_beta_safe_observe: 1 calls (100% success)
+    warmth_alpha_harm_warm_self: 1 calls (100% success)
+    warmth_alpha_harm_touch: 1 calls (100% success)
+    warmth_alpha_harm_observe: 1 calls (100% success)
+    speak: 1 calls (0% success)
+    set_scene: 1 calls (0% success)
+    sense_tools: 1 calls (0% success)
+    sense_presence: 1 calls (100% success)
+    sense: 1 calls (0% success)
+    say: 1 calls (0% success)
+    respond: 1 calls (0% success)
+    request_interaction: 1 calls (0% success)
+    focus_on_sound: 1 calls (100% success)
+    examine: 1 calls (0% success)
+    display_mode: 1 calls (0% success)
+
+  Session: <scratchpad>/maxim-sp-run/home/.maxim-sim/sim_reports/20261217_214422
+       59.85 real         5.12 user         1.30 sys
+            97927168  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               79367  page reclaims
+                 799  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                  25  messages sent
+                  34  messages received
+                  30  signals received
+                3136  voluntary context switches
+               18876  involuntary context switches
+         30314430538  instructions retired
+         13142906642  cycles elapsed
+            85803584  peak memory footprint
