@@ -228,8 +228,9 @@ Simulation.frames -> FrameView                                   # the latest pu
   3. `source_exposure`, closed segments by key, then tick: key, point, radius, power and ticks stood;
   4. `regions`, by name: name, id, solid (0 or 1) and the c14n-1 digest text of
      `{"bounds_m": [min, max], "centroid_m": c}` in metres;
-  5. `records`, the tick's in key order, `join` and `leave` lines among them: index, refusal number (`refusals.py`'s enum order from 1; 0 none), effect
-     count, and each effect's destroyed cells, volume and absorbed energy;
+  5. `records`, the tick's in key order, `join`, `leave` and lifecycle lines included: index, refusal number
+     (`refusals.py`'s enum order from 1; 0 none), effect count, and each effect's destroyed cells, volume and absorbed
+     energy;
   6. `pilots` (`torch_pilot.md` §2), live from 5b's `kindle`;
   7. the actor table (`tile_and_client.md` §2.2's columns) then its motion state (waypoints a list), by `actor_id`, then `last_actor_id`;
   8. each digested `body_points` field, in registry order, points in site-set order;
