@@ -308,7 +308,9 @@ def test_output_outside_the_protocol_is_refused(
 ) -> None:
     monkeypatch.setattr(chrome, "MAX_MESSAGE", 1000)
     with chrome.Browser(_fake(tmp_path, mode), tmp_path / "work") as b, pytest.raises(chrome.ChromeError, match=match):
-        b.call("Browser.getVersion", {}, timeout_s=5)
+        b.call(
+            "Browser.getVersion", {}, timeout_s=60
+        )  # the output, not this wait, ends it however slow the start (delta 5, O1)
 
 
 def test_chrome_runs_sandboxed_on_its_pipe_with_no_port_and_no_cross_file_access() -> None:
@@ -404,7 +406,9 @@ def test_every_job_that_runs_the_gate_installs_the_pinned_chrome_first() -> None
     for workflow, job in (("test.yml", "prepush"), ("drift.yml", "drift"), ("nightly.yml", "nightly")):
         steps = yaml.safe_load((ROOT / ".github" / "workflows" / workflow).read_text())["jobs"][job]["steps"]
         names = [s.get("name") for s in steps]
-        assert names.index("Install Chrome") < names.index("Gate"), workflow
+        # CI, ubuntu-26.04: without the AppArmor step every page test exits -5 (PR #174's first run)
+        assert names.index("Install Chrome") < names.index("Let Chrome's sandbox start") < names.index("Gate"), workflow
+        assert steps[names.index("Let Chrome's sandbox start")]["run"] == 'ci/chrome_apparmor.sh install "$CHROME"'
         install = steps[names.index("Install Chrome")]["run"]
         assert (
             install
@@ -437,6 +441,77 @@ def _install(tmp_path: Path, *, digest_ok: bool = True, said: str = WANT, fetche
     env = {"PATH": f"{bin_dir}{os.pathsep}/usr/bin{os.pathsep}/bin"}
     argv = ["bash", str(ci / "install_chrome.sh"), str(dest), "macos-arm64"]
     return subprocess.run(argv, env=env, capture_output=True, text=True, check=False), dest
+
+
+APPARMOR = ROOT / "ci" / "chrome_apparmor.sh"
+
+
+def _apparmor(tmp_path: Path, *args: str, restricted: str | None = "1") -> tuple[Any, Path]:
+    """ci/chrome_apparmor.sh against a sysctl file written here (or none), with a stand-in sudo that runs its command
+    and a stand-in apparmor_parser that records its argv: the profile's text and when it loads, with no root."""
+    bin_dir, profiles = tmp_path / "bin", tmp_path / "apparmor.d"
+    bin_dir.mkdir()
+    profiles.mkdir()
+    for name, body in (("sudo", '"$@"'), ("apparmor_parser", f'echo "$@" > "{tmp_path}/parsed"')):
+        (bin_dir / name).write_text(f"#!/bin/sh\n{body}\n")
+        (bin_dir / name).chmod(0o755)
+    sysctl = tmp_path / "restrict_userns"
+    if restricted is not None:
+        sysctl.write_text(restricted + "\n")
+    env = {
+        "PATH": f"{bin_dir}{os.pathsep}/usr/bin{os.pathsep}/bin",
+        "CHROME_APPARMOR_SYSCTL": str(sysctl),
+        "CHROME_APPARMOR_DIR": str(profiles),
+    }
+    return subprocess.run(
+        ["bash", str(APPARMOR), *args], env=env, capture_output=True, text=True, check=False
+    ), profiles
+
+
+def test_the_apparmor_profile_lets_only_the_pinned_binary_have_a_user_namespace(tmp_path: Path) -> None:
+    # CI, ubuntu-26.04: Chrome's sandbox exited -5 on AppArmor's user-namespace restriction (PR #174's first run).
+    binary = tmp_path / "chrome-headless-shell"
+    binary.write_text("#!/bin/sh\n")
+    binary.chmod(0o755)
+    done, profiles = _apparmor(tmp_path, "install", str(binary))
+    assert done.returncode == 0, done.stderr
+    text = (profiles / "overdrive-chrome").read_text()
+    assert f'profile overdrive-chrome "{binary}" flags=(unconfined) {{' in text
+    assert text.count("userns,") == 1
+    assert (tmp_path / "parsed").read_text().split() == ["-r", str(profiles / "overdrive-chrome")]
+    (tmp_path / "printed").mkdir()  # a second run, beside the first's stand-ins
+    printed, _ = _apparmor(tmp_path / "printed", "profile", str(binary))
+    assert printed.stdout == text
+
+
+@pytest.mark.parametrize("restricted", [None, "0"])
+def test_the_apparmor_step_does_nothing_where_namespaces_are_not_restricted(
+    tmp_path: Path, restricted: str | None
+) -> None:
+    done, profiles = _apparmor(tmp_path, "install", "/opt/chrome", restricted=restricted)
+    assert done.returncode == 0, done.stderr
+    assert "nothing to do" in done.stdout
+    assert not any(profiles.iterdir())
+    assert not (tmp_path / "parsed").exists()
+
+
+@pytest.mark.parametrize(
+    ("args", "said"),
+    [
+        (("install", "chrome"), "must be an absolute path"),
+        (("profile", '/opt/a"b'), "can't be written into a profile"),
+        (("install", "/opt/no-such-chrome"), "not an executable"),
+        (("load", "/opt/chrome"), "usage"),
+        (("profile",), "usage"),
+    ],
+)
+def test_the_apparmor_step_refuses_what_it_cannot_write_safely(
+    tmp_path: Path, args: tuple[str, ...], said: str
+) -> None:
+    done, profiles = _apparmor(tmp_path, *args)
+    assert done.returncode == 2
+    assert said in done.stderr
+    assert not any(profiles.iterdir())
 
 
 def test_the_chrome_installer_installs_the_pinned_zip_and_prints_its_binary(tmp_path: Path) -> None:

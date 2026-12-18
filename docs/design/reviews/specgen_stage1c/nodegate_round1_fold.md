@@ -93,6 +93,20 @@ Delta 4 read 3db3f1b: 0 BLOCKER, 0 SHOULD-FIX, 2 NIT new in the fold, and a SHOU
 
 | Finding | What the fold does | Status |
 |---|---|---|
-| The exit code is read before the process has ended, so a refusal says "exit None" and its test fails about 1 run in 18 (P0) | `_exit_code` waits for the process, as long as any other wait, and says `None` only if it outlives that. Red first: a fake whose pipe ends a second before it exits failed three runs in three. Tests: that fake, and one that never exits. Planted: `poll()` back, red; no timeout handler, red. 21 of 22 whole-file runs under `-n 6` green at load 88 to 174; the other had 3 failures at load 125, not captured | open |
-| Arms after a stray `*)` are skipped (N1) | The block is cut at a line-anchored fallback arm. Planted: a `macos-*)` glob arm, red; a comment holding `*)` before a third arm, red | open |
-| The Linux pin has no ruling and nothing tracks it (N2) | Asked the owner before the push | open |
+| The exit code is read before the process has ended, so a refusal says "exit None" and its test fails about 1 run in 18 (P0) | `_exit_code` waits for the process, as long as any other wait, and says `None` only if it outlives that. Red first: a fake whose pipe ends a second before it exits failed three runs in three. Tests: that fake, and one that never exits. Planted: `poll()` back, red; no timeout handler, red. 21 of 22 whole-file runs under `-n 6` green at load 88 to 174; the other had 3 failures at load 125, not captured (delta 5: O1) | fixed (delta 5) |
+| Arms after a stray `*)` are skipped (N1) | The block is cut at a line-anchored fallback arm. Planted: a `macos-*)` glob arm, red; a comment holding `*)` before a third arm, red | fixed (delta 5) |
+| The Linux pin has no ruling and nothing tracks it (N2) | Asked the owner before the push | open (delta 5: no ruling recorded yet) |
+
+Fold 5's gate failed on coverage only (99.98%): `_exit_code` kept a guard no caller can reach. 407d183 makes
+`_started()` hand over the process with its pipes, so the guard is gone; no test was added to reach a dead line.
+
+## Fold 6 (after delta 5, `nodegate_delta5.md`)
+
+Delta 5 read c38523e and 407d183: 0 BLOCKER, 0 SHOULD-FIX, 1 NIT new in the fold, and O1, a SHOULD-FIX from round 1's
+fold, captured in its addendum.
+
+| Finding | What the fold does | Status |
+|---|---|---|
+| The refusal-case test's 5 s call deadline can pass before a slow-starting fake has spoken: "Chrome sent no reply before the deadline", 3 runs in 31 under coverage at load about 100 (O1, SHOULD-FIX) | The call's deadline is 60 s, so the fake's output, not the wait, ends it. Planted: a fake that waits 6 s before starting, red at 5 s (3 of 3) and green at 60 s (3 of 3), the reviewer's run and the author's. Ten runs of the file under coverage with `-n 6` green, at load 20 to 60 | open |
+| Refusal waits stack: up to 2 or 3 times `TIMEOUT_S` on a path where Chrome already failed (N3, NIT) | Not folded | deferred (delta 5; trigger: the next change to `Browser.__exit__` or `_exit_code`, or the first gate or CI log with an "exit None" refusal) |
+| The page tests can't start Chrome on ubuntu-26.04: AppArmor's user-namespace restriction stops its sandbox, exit -5 (CI on #174's first push, 20 page tests per Ubuntu job; the mini, macOS, never sees it) | `ci/chrome_apparmor.sh` loads an AppArmor profile that grants `userns` to the pinned binary only, as Chromium's AppArmor document advises, where the restriction is on, and does nothing elsewhere; the test, drift and nightly jobs run it after installing Chrome. Not the machine-wide sysctl and not `--no-sandbox`. Tests: the profile's text, the load, the no-op and each refusal, with stand-in `sudo` and `apparmor_parser`; the workflow order. Planted: no `userns`, the sysctl ignored, the quote and absolute-path checks gone, drift's step gone, each red. Only CI's Ubuntu jobs can prove it loads | open |

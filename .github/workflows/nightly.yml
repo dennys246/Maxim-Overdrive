@@ -35,6 +35,9 @@ jobs:
       # The gate's page tests (O198) run stage 1c's pages in the pinned Chrome headless shell, which the runners lack.
       - name: Install Chrome
         run: chrome="$(ci/install_chrome.sh "$RUNNER_TEMP/chrome")" && echo "CHROME=$chrome" >> "$GITHUB_ENV"
+      # Ubuntu's AppArmor blocks the user namespace Chrome's sandbox needs; a profile lets this one binary have it.
+      - name: Let Chrome's sandbox start
+        run: ci/chrome_apparmor.sh install "$CHROME"
       # Coverage is measured on 3.14 and skipped on 3.12 (O188).
       - name: Gate
         env:

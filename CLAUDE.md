@@ -61,6 +61,8 @@ The gate also needs the pinned Chrome headless shell (`ci/chrome.env`, O198): `s
 it over its DevTools pipe. Install it once per machine with `ci/install_chrome.sh
 "$HOME/.cache/maxim-overdrive/chrome/<CHROME_VERSION>"`, where the script looks by default, or set `CHROME`; the
 remote gate passes `PATH`, `HOME`, `LANG` and `GODOT` but not `CHROME`, so the mini's gate uses its default install.
+On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Chrome's sandbox can't start until
+`ci/chrome_apparmor.sh install <binary>` grants that one binary a namespace; CI runs it, and so must any such machine.
 
 ## Layout
 
@@ -118,8 +120,8 @@ remote gate passes `PATH`, `HOME`, `LANG` and `GODOT` but not `CHROME`, so the m
   game: tiers, palette, cut-away walls), `tests/` (`run.gd` the runner, `unit/`, `load_all.gd`, `support/`, the snapshot `fixtures/`, the golden and
   cut-away scenes and `goldens/`);
   `tools/godot_probes/`: the §9 probes, a separate Godot project rerun on an upgrade (B26); `ci/`: the Godot pin
-  (`godot.env`), `install_godot.sh`, the Chrome pin (`chrome.env`), `install_chrome.sh` and the golden image
-  (`godot-golden/`)
+  (`godot.env`), `install_godot.sh`, the Chrome pin (`chrome.env`), `install_chrome.sh`, `chrome_apparmor.sh` and the
+  golden image (`godot-golden/`)
 - `scripts/`: `prepush.sh` (the gate), `lint_standards.py` (with one `lint_*.py` module per check, the input sources
   in `lint_inputs.py` and the gate registry's check in `lint_gates.py`, over its rows in `gate_rows.py`, among them),
   `check_lock.py`, `godot_check.py` (the gate's Godot step), `chrome.py` (the gate's pinned headless Chrome), `golden_run.py` (the golden job), `golden_compare.py` (the golden
