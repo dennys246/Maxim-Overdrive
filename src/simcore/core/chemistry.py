@@ -84,7 +84,7 @@ REACTION = Schema(
 # ambient a scene may have, T∞,max, by a margin δ that cooling crosses. Both are declared here, with provenance.
 CUTOFF = Schema(
     (
-        Field("ambient_cap_c", Real(lo=-ZERO_C_K, lo_open=True, hi=3000.0), units="C", provenance=PROVENANCE),
+        Field("ambient_cap_c", Real(lo=-ZERO_C_K, lo_open=True, hi=3000.0), units="celsius", provenance=PROVENANCE),
         Field("margin_k", Real(lo=0.0, lo_open=True, hi=1000.0), units="K", provenance=PROVENANCE),
     )
 )

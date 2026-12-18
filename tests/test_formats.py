@@ -23,9 +23,15 @@ import yaml
 
 import maxim_overdrive
 import simcore
+from simcore.core import frames
 from simcore.core import schema as schema_module
+from simcore.core.body.need_files import COUPLING_FILE, NEED_FILE, CouplingFile, NeedFile
+from simcore.core.body.spec import ARCHETYPE, BODY_INSTANCE, Archetype, BodyInstance
 from simcore.core.chemistry import CHEMISTRY, Chemistry
+from simcore.core.config import T3
+from simcore.core.fields import UNITS
 from simcore.core.fuel_catalogue import RECIPE, Recipe
+from simcore.core.item_types import ITEM_TYPE, ITEM_TYPE_INDEX, ItemType, type_numbers
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
@@ -48,6 +54,7 @@ from simcore.core.schema import (
     schemas_within,
 )
 from simcore.host.intent_log import INTENT_LOG, Header
+from simcore.protocol import catalogue
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,6 +104,14 @@ def _log_header_sample() -> dict[str, Any]:
     return doc
 
 
+def _item_type_sample() -> dict[str, Any]:
+    """The torch offering `douse` too, with the extinguisher's consumable, so the walk reaches both acts' fields."""
+    doc = _yaml("content/items/torch.yaml")
+    doc["acts"].append({"kind": "douse"})
+    doc["consumable"] = _yaml("content/items/extinguisher.yaml")["consumable"]
+    return doc
+
+
 # Every format, a valid document of it, and what builds the format's type from a read document.
 SAMPLES: dict[str, tuple[Format, dict[str, Any], Callable[[Any], object]]] = {
     "material table": (MATERIAL_TABLE, _yaml("data/materials/core.yaml"), MaterialTable.from_document),
@@ -109,6 +124,30 @@ SAMPLES: dict[str, tuple[Format, dict[str, Any], Callable[[Any], object]]] = {
     "world limits": (WORLD_LIMITS, _yaml("data/world/limits.yaml"), WorldLimits.from_document),
     # the log's header (6c, O123): its first line, the one document of the log a schema reads whole
     "intent log": (INTENT_LOG, _log_header_sample(), Header),
+    # 5b's data (bodies.md §5.1, O176): item types and their numbers
+    "item type": (ITEM_TYPE, _item_type_sample(), lambda doc: ItemType.from_document(doc, name="sample", number=1)),
+    "item type index": (ITEM_TYPE_INDEX, _yaml("content/items/type_index.yaml"), type_numbers),
+    # 5b's bodies and needs (bodies.md §3, §4, §8.2): the probe archetype is small, so the walk stays fast
+    "body archetype": (
+        ARCHETYPE,
+        _yaml("tests/fixtures/bodies/probe.yaml"),
+        lambda doc: Archetype.from_document(doc, name="probe", tick_us=T3.tick_us),
+    ),
+    "body instance": (
+        BODY_INSTANCE,
+        _yaml("tests/fixtures/bodies/instance.yaml"),
+        lambda d: BodyInstance.read({"version": 1, **d}),
+    ),
+    "need file": (
+        NEED_FILE,
+        _yaml("tests/fixtures/needs/probe.yaml"),
+        lambda doc: NeedFile.from_document(doc, name="probe"),
+    ),
+    "coupling file": (
+        COUPLING_FILE,
+        _yaml("tests/fixtures/needs/couplings/probe_coupling.yaml"),
+        lambda doc: CouplingFile.from_document(doc, name="probe_coupling"),
+    ),
 }
 
 
@@ -135,6 +174,26 @@ def test_every_declared_format_has_a_sample_and_every_sample_builds():
     for name, (fmt, doc, _) in SAMPLES.items():
         assert doc["version"] == fmt.version, name
         _read_and_build(name, doc)
+
+
+def test_every_unit_a_format_annotates_is_in_the_one_vocabulary():
+    # O176 R1, O214 R3: one closed vocabulary, every format's fields included. Proven by restoring chemistry's
+    # ambient_cap_c to units="C": this went red.
+    annotated = {
+        (fmt.name, f.name, f.units)
+        for fmt in _declared_formats().values()
+        for s in schemas_within(fmt.schema)
+        for f in s.fields
+        if f.units is not None
+    }
+    assert {a for a in annotated if a[2] not in UNITS} == set()
+
+
+def test_the_wire_and_the_frames_take_their_units_from_the_one_vocabulary():
+    # O214 R3: the catalogue's list and the frame quantities' units are spellings of fields.UNITS, never their own.
+    # Proven by planting "boolean" as breached's unit: this went red.
+    assert set(catalogue.UNITS) <= set(UNITS)
+    assert set(frames.QUANTITIES.values()) <= set(UNITS)
 
 
 # -- the walk: every field path of a format over its sample -----------------------------------------------------------
@@ -410,11 +469,14 @@ def test_a_migration_or_refusal_must_name_an_older_version(version):
         _held(refused={version: "gone"})
 
 
-def test_only_the_intent_log_is_held_by_others_and_only_it_migrates():
+def test_only_the_intent_log_and_what_it_carries_are_held_by_others_and_only_the_log_migrates():
     """The intent log (6c) is the first format other people hold; v1 (the SEM 5a half, O191) migrates v0, the first
-    migration; saves (step 9) and bug reports come next. Each repo-only format refuses an old version instead (scene
-    v0, rig v0), with a test."""
-    assert [f.name for f, _, _ in SAMPLES.values() if f.held_by_others] == ["intent log"]
+    migration; saves (step 9) and bug reports come next. The body instance (5b) rides inside a join line, so it is held
+    by others too, with no older version to migrate yet; that it is read at the header's version, not its own inline
+    one (boundaries.md §6.2), is PR 2's (Wire S4, checklist "Step 5b"). Each
+    repo-only format refuses an old version instead (scene v0, rig v0), with a test."""
+    held = [f.name for f, _, _ in SAMPLES.values() if f.held_by_others]
+    assert held == ["intent log", "body instance"]
     assert (INTENT_LOG.version, set(INTENT_LOG.migrations)) == (1, {0})
     for fmt, _, _ in SAMPLES.values():
         assert fmt is INTENT_LOG or not fmt.migrations, fmt.name
@@ -461,7 +523,9 @@ def test_the_material_tables_lookup_arrays_are_generated_from_the_schema():
 # The walk derives its cases from the schema, so it proves the reader keeps the schema, never that the schema is right:
 # a field made optional loses its "missing" case and the walk stays green (step 3b(b) review, Executor S1, measured).
 # Every format's fields, with their rules, are therefore pinned in a committed file; a change to one is a reviewed diff
-# of tests/fixtures/formats/schemas.txt, made with the version bump and the refusal test it needs.
+# of tests/fixtures/formats/schemas.txt. A change to which documents read needs a version bump and its refusal test;
+# a change to an annotation alone (a unit's spelling) doesn't. `Unit()` prints no words, so fields.UNITS may only
+# grow: removing a word narrows every Unit() format with no line here moving, a format change of each (Wire delta N2).
 
 SNAPSHOT = ROOT / "tests" / "fixtures" / "formats" / "schemas.txt"
 
