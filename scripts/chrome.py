@@ -238,7 +238,7 @@ class Browser:
         return result
 
     def _send(self, method: str, params: Mapping[str, Any], session: str | None) -> int:
-        to_chrome = self._started()[0]
+        to_chrome = self._started()[1]
         self._next += 1
         message: dict[str, Any] = {"id": self._next, "method": method, "params": dict(params)}
         if session is not None:
@@ -289,7 +289,7 @@ class Browser:
         return message
 
     def _chunk(self, deadline: float) -> bytes:
-        from_chrome = self._started()[1]
+        from_chrome = self._started()[2]
         with selectors.DefaultSelector() as sel:
             sel.register(from_chrome, selectors.EVENT_READ)
             if not sel.select(max(0.0, deadline - time.monotonic())):
@@ -302,10 +302,8 @@ class Browser:
     def _exit_code(self) -> int | None:
         """Chrome's exit code once its pipe has ended: its process may end a moment later (delta 4, P0), so this
         waits for it, as long as any other wait; ``None`` if it outlives that."""
-        if self._proc is None:
-            return None
         try:
-            return self._proc.wait(timeout=TIMEOUT_S)
+            return self._started()[0].wait(timeout=TIMEOUT_S)
         except subprocess.TimeoutExpired:
             return None
 
@@ -314,10 +312,11 @@ class Browser:
         text = (self._workdir / "chrome.stderr").read_text(encoding="utf-8", errors="replace")
         return text[-400:].strip() or "(nothing on stderr)"
 
-    def _started(self) -> tuple[IO[bytes], IO[bytes]]:
-        if self._pipes is None:
+    def _started(self) -> tuple[subprocess.Popen[bytes], IO[bytes], IO[bytes]]:
+        """The running process and its two pipes (to Chrome, from Chrome); one check for every use of them."""
+        if self._proc is None or self._pipes is None:
             raise ChromeError("the browser isn't started: use it as a context manager")
-        return self._pipes
+        return (self._proc, *self._pipes)
 
 
 def main(argv: list[str] | None = None) -> int:
