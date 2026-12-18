@@ -39,6 +39,71 @@ REQUEST_KINDS = ("destroy", "paint", "name_region")
 REQUESTS = MappingProxyType({"damage.loads": ("destroy",), "damage.thermal": ("destroy",)})
 
 
+# The one closed unit vocabulary (sim_core.md §6, O176 R1): every unit any module carries, physical or delivered, by
+# name, with what it means. A field, every format's field annotation, an item type's consumable, a need file's store,
+# effector or parameter, a frame's quantity, the wire catalogue and a stimulus row take units only from here
+# (`tests/test_fields.py` holds the fields, `tests/test_formats.py` the rest); each conversion between two of them is
+# stated once, at its seam.
+UNITS = MappingProxyType(
+    {
+        "-": "no unit: a keyed table, whose rows carry their own",
+        "1": "dimensionless",
+        "ratio": "a fraction from 0 to 1",
+        "flag": "0 or 1: false or true",
+        "id": "an identifier into a table the document or the catalogue names",
+        "material id": "an index into the material table",
+        "region id": "an index into the region table",
+        "index": "a 1-based index into a list a document or welcome declares, 0 for none",
+        "celsius": "degrees Celsius",
+        # TEMPORARY(phase1/bodies): the temperature field's unit, until 5b PR (2) moves the log header's registry
+        # digest (O201 R4); renaming it here would refuse every recorded log a PR early (O214 R5). PR (2) renames
+        # it celsius and removes this word.
+        "degC": "degrees Celsius, the temperature field's spelling until 5b PR (2)",
+        "K": "kelvin",
+        "K, quantity": "a ramp's points: kelvin, then the quantity's own unit",
+        "J": "joules",
+        "J/K": "joules per kelvin: a heat capacity",
+        "J/kg": "joules per kilogram",
+        "J/kg reactant": "joules per kilogram of a reaction's reactant",
+        "J/mol": "joules per mole",
+        "J/(kg K)": "joules per kilogram per kelvin: a specific heat",
+        "J/(m3 K)": "joules per cubic metre per kelvin: a volumetric heat capacity",
+        "W": "watts",
+        "W/K": "watts per kelvin: a conductance",
+        "W/(m K)": "watts per metre per kelvin: a thermal conductivity",
+        "W/(m2 K)": "watts per square metre per kelvin: a heat transfer coefficient",
+        "W/K per L/min": "watts per kelvin per litre a minute: a conductance carried by a flow",
+        "m": "metres",
+        "m2": "square metres",
+        "m/s": "metres a second",
+        "1/m": "per metre",
+        "mm": "millimetres",
+        "um": "micrometres",
+        "mrad": "milliradians",
+        "cielab_hundredths": "a CIELAB (D65) coordinate in hundredths",
+        "s": "seconds",
+        "1/s": "per second",
+        "kg": "kilograms",
+        "kg/kg": "kilograms per kilogram: a mass fraction",
+        "kg/kg reactant": "kilograms per kilogram of a reaction's reactant",
+        "kg/m3": "kilograms per cubic metre",
+        "kg/m3 of bulk": "kilograms per cubic metre of a fuel's bulk volume",
+        "g": "grams",
+        "L": "litres",
+        "L/min": "litres a minute",
+        "g/min": "grams a minute",
+        "g/s": "grams a second",
+        "K/s": "kelvin a second",
+        "atoms": "a count of atoms",
+        "characters": "a count of characters",
+        "nodes": "a count of nodes",
+        "objects": "a count of objects",
+        "primitives": "a count of primitives",
+        "segments": "a count of segments",
+    }
+)
+
+
 @dataclass(frozen=True)
 class FieldSpec:
     """One field: its storage, what it means, and who writes it, in order (laws, then Topology, construction and the
@@ -163,6 +228,8 @@ def render() -> str:
             f"| `{f.name}` | {f.dtype} | {f.units} | {f.container} | {'yes' if f.saved else 'no'} | "
             f"{'yes' if f.digested else 'no'} | {default} | {', '.join(f.writers) or 'reserved'} |"
         )
+    lines += ["", "| Unit | meaning |", "|---|---|"]
+    lines += [f"| `{name}` | {meaning} |" for name, meaning in UNITS.items()]
     lines += ["", "| Input | appended by | resolved by |", "|---|---|---|"]
     lines += [f"| `{i.name}` | {i.appender} | {i.resolver} |" for i in INPUTS]
     lines += ["", "| Law | may request of Topology |", "|---|---|"]

@@ -414,11 +414,10 @@ def test_a_hess_solve_that_fails_is_refused_with_the_gates_one_type(monkeypatch)
 
 
 def test_every_temperature_the_chemistry_file_holds_carries_its_closed_provenance():
-    kelvin = [f.name for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "C")]
+    kelvin = [f.name for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "celsius")]
     assert sorted(kelvin) == ["ambient_cap_c", "heat_reference_k", "margin_k", "t_k", "t_valid_k"]
-    assert all(
-        f.provenance is PROVENANCE for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "C")
-    )
+    temperatures = [f for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "celsius")]
+    assert all(f.provenance is PROVENANCE for f in temperatures)
     sites = [
         ("cutoff", None, "ambient_cap_c"),
         ("reactions", "pyrolysis_like", "t_valid_k"),

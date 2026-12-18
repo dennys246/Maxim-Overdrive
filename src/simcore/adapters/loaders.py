@@ -18,9 +18,12 @@ from typing import Any
 
 import yaml
 
-from simcore.core.checks import shown
+from simcore.core.body.need_files import COUPLING_FILE, NEED_FILE, CouplingFile, NeedFile
+from simcore.core.body.spec import ARCHETYPE, Archetype
+from simcore.core.checks import identity_key, shown
 from simcore.core.chemistry import CHEMISTRY, Chemistry
 from simcore.core.fuel_catalogue import RECIPE, Recipe
+from simcore.core.item_types import ITEM_TYPE, ITEM_TYPE_INDEX, MAX_ITEM_TYPES, ItemTypes, type_numbers
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
@@ -36,8 +39,12 @@ __all__ = [
     "FilePath",
     "existing_directory",
     "load_action_limits",
+    "load_archetype",
     "load_chemistry",
+    "load_coupling_file",
+    "load_item_types",
     "load_materials",
+    "load_need_file",
     "load_recipes",
     "load_world_limits",
     "read_log_text",
@@ -231,7 +238,7 @@ def load_world_limits(path: FilePath) -> WorldLimits:
 
 
 MAX_RECIPES = 2**16  # one per u16 id, counted while the directory is listed (boundaries §5.4)
-_RECIPE_FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.yaml")  # a bare name with a stem; never ".yaml" alone
+_DATA_FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.yaml")  # a bare name with a stem, never ".yaml"
 
 
 def load_recipes(directory: FilePath) -> tuple[Recipe, ...]:
@@ -239,7 +246,7 @@ def load_recipes(directory: FilePath) -> tuple[Recipe, ...]:
     from the files, never from the order a directory lists them), or a ValueError saying why not. Anything else in the
     directory (a subdirectory, a dotfile, another suffix, a broken link) is refused, so no file is silently skipped, and
     the whole set is held to one data file's budget, ``MAX_FILE_BYTES``, before any of it is read."""
-    entries = _recipe_files(_path(directory))
+    entries = _yaml_files(_path(directory), "recipe", most=MAX_RECIPES)
     return tuple(Recipe.from_document(RECIPE.read(read_yaml(p), f"recipe {p}")) for p in entries)
 
 
@@ -247,7 +254,7 @@ def read_recipe_documents(directory: FilePath) -> tuple[object, ...]:
     """Every recipe file in ``directory`` as parsed (``read_yaml``), in sorted file name order, under
     ``load_recipes``' directory rules: a world's recipe set (``WorldDocuments.recipes``), which the core reads by
     ``RECIPE`` when it builds the world (``simcore.core.inputs.build``), so the set is read once, in one place."""
-    return tuple(read_yaml(p) for p in _recipe_files(_path(directory)))
+    return tuple(read_yaml(p) for p in _yaml_files(_path(directory), "recipe", most=MAX_RECIPES))
 
 
 MAX_LOG_BYTES = 64 * 2**20  # an intent log's budget in v0 (sim_core §14), checked before it is read
@@ -259,20 +266,76 @@ def read_log_text(path: FilePath) -> str:
     return _text_of(path, MAX_LOG_BYTES)
 
 
-def _recipe_files(directory: Path) -> list[Path]:
-    names = _listed(directory)
+def _stem(path: Path, what: str) -> str:
+    """A named document's name, its file's stem, under the rule a directory's files are held to (``_DATA_FILE``) and
+    an identity key (``checks.identity_key``), or a Refused: a name reaches a join line and ``welcome`` (Trust N2)."""
+    if not _DATA_FILE.fullmatch(path.name):
+        raise Refused(f"{what} {path}: not a .yaml file with a plain name", code=RefusalCode.BAD_NAME)
+    return identity_key(path.stem, f"{what} {path}'s name")
+
+
+def load_archetype(path: FilePath, *, tick_us: int) -> Archetype:
+    """The body archetype in the file at ``path`` (``content/bodies/<name>.yaml``, bodies.md §3), named by its
+    file, at its format's version, its walking speeds as steps at the world's ``tick_us``, or a ValueError saying why
+    not."""
+    real = _path(path)
+    name = _stem(real, "body archetype")
+    return Archetype.from_document(
+        ARCHETYPE.read(read_yaml(real), f"body archetype {real}"), name=name, tick_us=tick_us
+    )
+
+
+def load_need_file(path: FilePath) -> NeedFile:
+    """A need's parameters in the file at ``path`` (``data/needs/<name>.yaml``, bodies.md §8.2), named by its file,
+    or a ValueError saying why not. The need's module checks the names are its own when it registers."""
+    real = _path(path)
+    name = _stem(real, "need file")
+    return NeedFile.from_document(NEED_FILE.read(read_yaml(real), f"need file {real}"), name=name)
+
+
+def load_coupling_file(path: FilePath) -> CouplingFile:
+    """A coupling's parameters in the file at ``path`` (``data/needs/couplings/<name>.yaml``, bodies.md §8.2), named
+    by its file, or a ValueError saying why not."""
+    real = _path(path)
+    name = _stem(real, "coupling file")
+    return CouplingFile.from_document(COUPLING_FILE.read(read_yaml(real), f"coupling file {real}"), name=name)
+
+
+ITEM_TYPE_INDEX_FILE = "type_index.yaml"  # bodies.md §5.1: the item numbers, beside the types they number
+
+
+def load_item_types(directory: FilePath) -> ItemTypes:
+    """Every item type in ``directory`` (``content/items/``, bodies.md §5.1), numbered by its ``type_index.yaml``, or
+    a ValueError saying why not (a FileNotFoundError for a missing index). The directory is held to ``load_recipes``'
+    rules, and listed and budgeted before any file is read: anything but a ``.yaml`` file is refused, the whole set is
+    held to one data file's budget, and the entries to one per type number and the index. Each other file is one
+    type, named by its file's stem; a type the index lacks is refused."""
+    root = _path(directory)
+    listed = _yaml_files(root, "item type", most=MAX_ITEM_TYPES + 1)
+    index = root / ITEM_TYPE_INDEX_FILE
+    numbers = type_numbers(ITEM_TYPE_INDEX.read(read_yaml(index), f"item type index {index}"))
+    files = [p for p in listed if p.name != ITEM_TYPE_INDEX_FILE]
+    documents = {_stem(p, "item type"): ITEM_TYPE.read(read_yaml(p), f"item type {p}") for p in files}
+    return ItemTypes.build(numbers, documents)
+
+
+def _yaml_files(directory: Path, what: str, *, most: int) -> list[Path]:
+    """The ``.yaml`` files of a directory whose every entry is one ``what`` file, at most ``most`` of them, in
+    code-point order, held together to one data file's budget before any is read."""
+    names = _listed(directory, most)
     for name in names:
-        if not _RECIPE_FILE.fullmatch(name):
-            raise Refused(f"{directory}: {shown(name)} is not a recipe file", code=RefusalCode.BAD_NAME)
+        if not _DATA_FILE.fullmatch(name):
+            article = "an" if what[0] in "aeiou" else "a"  # "an item type file" (Wire N2)
+            raise Refused(f"{directory}: {shown(name)} is not {article} {what} file", code=RefusalCode.BAD_NAME)
     total = sum(_size(directory / name) for name in names)
     if total > MAX_FILE_BYTES:
         raise Refused(
-            f"{directory}: its recipes hold {total} bytes, past {MAX_FILE_BYTES}", code=RefusalCode.OVER_BUDGET
+            f"{directory}: its {what}s hold {total} bytes, past {MAX_FILE_BYTES}", code=RefusalCode.OVER_BUDGET
         )
     return [directory / name for name in names]
 
 
-def _listed(directory: Path) -> list[str]:
+def _listed(directory: Path, most: int) -> list[str]:
     """The directory's entry names in code-point order (the same on every machine and locale), counted as they are
     listed, or a coded refusal for a directory that can't be listed."""
     names: list[str] = []
@@ -280,7 +343,7 @@ def _listed(directory: Path) -> list[str]:
         with os.scandir(directory) as listing:
             for entry in listing:
                 names.append(entry.name)
-                if len(names) > MAX_RECIPES:  # stop listing; refused below, outside the handlers
+                if len(names) > most:  # stop listing; refused below, outside the handlers
                     break
     except ValueError:  # an embedded NUL: no directory has that name
         raise Refused(f"{shown(str(directory))}: not a directory name", code=RefusalCode.BAD_NAME) from None
@@ -288,8 +351,8 @@ def _listed(directory: Path) -> list[str]:
         raise FileNotFoundError(f"{directory}: no such directory") from None
     except OSError as exc:  # not a directory, unreadable: reported, with the directory, as the refusal
         raise Refused(f"{directory}: can't be listed ({exc.strerror})", code=RefusalCode.BAD_SHAPE) from None
-    if len(names) > MAX_RECIPES:
-        raise Refused(f"{directory}: more than {MAX_RECIPES} entries", code=RefusalCode.OVER_BUDGET)
+    if len(names) > most:
+        raise Refused(f"{directory}: more than {most} entries", code=RefusalCode.OVER_BUDGET)
     return sorted(names)
 
 
