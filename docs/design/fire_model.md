@@ -101,8 +101,8 @@ and allocated from authoring, so preheating before ignition is kept (DP-S7). Eac
   not under flame).
 
 **The rate law is `fire_solid.md` §4.2's.** Without a written cutoff, Arrhenius removes 18 ulp per step even at 20 °C, so no fuel could ever
-sleep (DP-S1). FDS's `REFERENCE_TEMPERATURE` is no precedent for a threshold law (Executor
-S12, M).
+sleep (DP-S1). FDS's `REFERENCE_TEMPERATURE` derives Arrhenius A and E; it is not precedent for a threshold law
+(Executor S12, M).
 
 ### 3.2 Ignition, the front and the pilot
 
@@ -341,7 +341,7 @@ on a crate packed with cardboard; the player kindles the starter with the torch.
   conserved, and goes red when area-share routing is deleted. A floor sweep at ×0.1 and ×10 keeps the class.
 - **All tables are sorted by integer keys.** Rows are inserted and removed only in the per-step topology batch.
 - **Reductions** are `bincount` or fixed-order sums over full tables, never `np.sum` over a subset (56 of 200 differed).
-- **Sleep:** compact-support laws only, at bitwise equilibrium with zero forcing; cold fuel per `deferred_extent.md` §4.
+- **Sleep:** compact-support laws only, at bitwise equilibrium with zero forcing.
 - **Randomness**, if any, is counter-based by (cluster id, tick).
 
 ### 8.3 Cost (D, measured by L5 and the review)

@@ -1,10 +1,8 @@
 # Deferred extent: replacing the cutoff's truncation (a note, on paper)
 
-**Status:** ruled (O194, R1–R4); the contract is `docs/design/deferred_extent.md`. Written as a proposal for the owner
-and a design review (CLAUDE.md, "A design that changes the architecture is reviewed before code"), not a contract.
-Nothing here changes code. It answers the owner's ruling of 2026-12-17 after chemistry v1: close the known gap
-`cutoff-heat-bound-is-per-kilogram-of-the-object` now rather than bound it, because the error grows with world size
-and sleep length.
+**Status:** superseded. The owner first ruled this proposal (O194 R1–R4); its design review
+(`docs/design/reviews/deferred_extent/`) found the cited floor of R4 does the work, and the owner chose the floor
+alone (O194 R5), whose contract is `docs/design/validity_floor.md`. Kept as the record of the alternative weighed.
 
 ## 1. The problem
 

@@ -6,7 +6,7 @@ title: The cutoffs' heat bound is per kilogram of the object, not of what a burn
 date: '2026-12-17'
 kind: physics
 gate: 'none: `FuelCatalogue` bounds the unreleased heat per kilogram of the object, each reactant at its largest share (fire_solid §4.2, O190 R5)'
-closes_at: 'the roadmap''s Extent row: deferred extent (docs/plans/deferred_extent_note.md) removes the truncation the bound measures; until it is ruled, a source or run grading a burnt-out node cooled below its cutoffs'
+closes_at: 'the roadmap''s Floor row, when its build lands: below a cited validity floor the model claims no reaction, so the burnt-out case is no error (validity_floor.md §3)'
 ---
 fire_solid §4.2 holds the heat the cutoffs leave unreleased over 1,500 s to 0.05 K per kilogram of the object (its
 bound, each reactant at its largest share, is stated there). In a node that has burnt out and cooled below its

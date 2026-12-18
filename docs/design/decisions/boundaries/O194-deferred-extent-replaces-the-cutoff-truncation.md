@@ -2,7 +2,7 @@
 version: 1
 id: O194
 slug: deferred-extent-replaces-the-cutoff-truncation
-title: 'Deferred extent replaces the cutoff''s truncation bounds, its wake thresholds derived per node, and 6.1''s code waits on it (owner, 2026-12-17).'
+title: 'The cutoff becomes a cited validity floor; deferred extent, first ruled, is superseded after its review; 6.1''s code waits on it (owner, 2026-12-17).'
 date: '2026-12-17'
 who: owner
 owner_section: []
@@ -16,7 +16,14 @@ the coordinating session ("yes to all three of -f0's recommendations"). This rec
   between stepped and deferred progress.
 - **R2.** The wake thresholds are derived per node from `fire_solid.md` §4.6's spreads, as O190 R2 derived the bounds.
 - **R3.** 6.1's code waits until this design is ruled after its review.
-- **R4 (`deferred_extent.md` §9, option (a)).** Each reaction cites T_valid, the lowest temperature its kinetics are
-  claimed for, with provenance. Below T_valid the reaction does not proceed, a cited statement about the material,
-  not an approximation; between T_valid and T_cut its progress is deferred. Given in this session after the author
-  found that deferral would apply `PMMA1`'s fit at room temperature (0.99% a day, 97% a year).
+- **R4 (`deferred_extent.md` §9 as of dd2ff9d, option (a)).** Each reaction cites T_valid, the lowest temperature its
+  kinetics are claimed for, with provenance. Below T_valid the reaction does not proceed, a cited statement about the
+  material, not an approximation; between T_valid and T_cut its progress is deferred. Given in this session after the
+  author found that deferral would apply `PMMA1`'s fit at room temperature (0.99% a day, 97% a year).
+- **R5 (after the design review, `docs/design/reviews/deferred_extent/`).** R1 and R2 are superseded: deferred extent
+  is not built. Its review found that the floor of R4 does the work: for real data T_valid sits above where the
+  deferred band would run, so the accumulators would never run, while carrying eight BLOCKERs (a digest that breaks
+  sleep's identical bits, 181–626 ms a step, overflow, objects that never sleep again), and that the floor itself
+  needed a bound against §4.6's FDS runs. The owner chose the validity floor alone: below its cited T_valid a reaction
+  does not proceed, above it it steps exactly, and the catalogue holds what the floor leaves out to §4.6's tolerance.
+  `docs/design/validity_floor.md` holds the contract. R3 stands: 6.1's code waits until it is built.

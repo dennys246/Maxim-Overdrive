@@ -205,13 +205,15 @@ grid-free unit tests (Executor S11).
 - **Back face:** per dataset. The gasification inputs' Kaowool and aluminium are that apparatus's backing. Cone
   backings differ by lab: 25.4 mm Kaowool (NIST), 13 mm Superwool (DBI), vermiculite and a frame (UQ) (V).
 
-### 4.2 Kinetics: published Arrhenius with a written cutoff
+### 4.2 Kinetics: published Arrhenius with a cited floor
 
 - **One rate law,** FDS's n-step Arrhenius, r = A·(ρ_s/ρ_s0)^n·ρ_s0·e^(−E/RT). The threshold law (a) is dropped:
   published kinetics (§4.5) give it no source for T_p and L_g.
-- **The cutoff** (O179): T_cut ≥ T∞,max + δ, the chemistry file's cited ambient cap and margin (cooling only
-  approaches T∞; 6.0b refuses a warmer scene). Below it a reaction's progress is deferred, never dropped, and a cold
-  object sleeps: `deferred_extent.md` owns both (O194).
+- **The validity floor** (O194): below each reaction's cited T_valid the rate is exactly zero (`np.where`, never a
+  gather); T_valid ≥ T∞,max + δ, the chemistry file's cited ambient cap and margin (O179 R1; 6.0b refuses a warmer
+  scene). `FuelCatalogue` holds what the floor leaves out against FDS over 1,500 s to Σw^min(n,1)·k(T_valid)·t ≤
+  2.87×10⁻⁵ of the object and that mass's Σ|ΔH|/c̄ ≤ 0.05 K, half the last digit of §4.6's spreads (O190 R2);
+  `validity_floor.md` owns both.
 - **The frozen-T update is exact for any n:** ρ_new = max(0, ρ^(1−n) − (1−n)kΔt)^(1/(1−n)), exactly 0 past the
   depletion time ρ^(1−n)/((1−n)k). The naive form gave 155 kg/m³ from 10⁻³, or NaN (D, DP FS-S1). The heat sink
   comes from the mass consumed.
@@ -330,11 +332,11 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 | File | Format | Loader | Holds |
 |---|---|---|---|
 | `data/materials/core.yaml` | v0, unchanged | `load_materials` | today's fields, u8 ids stable; no provenance |
-| `data/materials/chemistry.yaml` | v1 | `load_chemistry` | components by name (u16 ids) with composition, thermal properties and RAMPs; species; Arrhenius reactions (heat per kg reactant, positive endothermic); transitions; the ambient cap and margin (§4.2); retired ids by name, recipes' too. Shipped empty until cited |
+| `data/materials/chemistry.yaml` | v2 (`validity_floor.md` §4) | `load_chemistry` | components by name (u16 ids) with composition, thermal properties and RAMPs; species; Arrhenius reactions (heat per kg reactant, positive endothermic); transitions; the ambient cap and margin (§4.2); retired ids by name, recipes' too. Shipped empty until cited |
 | recipe files, one per recipe | v0 | `load_recipes` | name, u16 `id`, representation, component fractions, void fraction, bulk density, loadings, per admitted kind its geometry ranges, segment class, node rule, `variants:` |
 | `data/world/limits.yaml` | v0 | `load_world_limits` | §1.3's limits and the 2 mm slab floor |
 
-- **Provenance:** densities, kinetics, cutoffs, heats, yields, void and bulk density each need a closed record
+- **Provenance:** densities, kinetics, floors, heats, yields, void and bulk density each need a closed record
   (`primary`, `secondhand`, `derived`, `engineering`); a remembered value can't enter, and neither can an uncited
   composition.
 - **Closure** (fire_model §9.1): each component and species is a formula (CIAAW 2024 weights), mass fractions, or
@@ -349,7 +351,7 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
   `duplicate_id`; `variant_bounds` (min > max, default outside, two variants on one loading, a written loading off its
   default; recipe-level); `range_exceeds_limits` (each kind's largest object, slabs ≤ 2 mm); `joint_loading` at every
   corner (loadings past the void, bulk density within a derived tolerance); retention caps (a skeleton that can
-  become liquid; loadings as their least dense liquid); `node_count` (§1.2).
+  become liquid; loadings as their least dense liquid); `node_count` (§1.2); §4.2's bounds.
 - **Recipes load in sorted file name order,** ids from the files. Game recipes arrive with step 8's `content/`; engine
   tests use synthetic fixtures under `tests/fixtures/fire/`.
 - **The shipped-data test** keys readers by file; an unowned file stays an error.
@@ -380,12 +382,12 @@ In `generated/refusals.md`'s enum, each tested at its gate:
 
 ### 5.4 Digest and ledger
 
-- **Digested:** every `FuelStore` table but `contact` (derived), with `pending`, the counter and deferred extent's
-  state (`deferred_extent.md` §6). Empty tables add no bytes.
+- **Digested:** every `FuelStore` table but `contact` (derived), with `pending` and the counter. Empty tables add no
+  bytes.
 - **Reductions** over objects or nodes are `bincount` or fixed-order sums over the full table in key order, never
   `np.sum` over a gathered subset (DP-S2: 56 of 200 mismatches).
 - **Ledger,** in tile §5.4's equation:
-  - storage: Δ(nodes) sensible, Δ(inventory) at reference enthalpies, Δ(skins), Δ(deferred heat);
+  - storage: Δ(nodes) sensible, Δ(inventory) at reference enthalpies, Δ(skins);
   - input: `incident_absorbed`, supplied by the cone harness and the torch, its test ledger naming the heater and
     the prescribed flame;
   - output: `open_air_loss`, `contact_to_cells`, `pyrolysate_out` (gas products at their temperature),
@@ -397,7 +399,7 @@ In `generated/refusals.md`'s enum, each tested at its gate:
 
 6.0–6.1 builds no save. Step 9 takes:
 - a version, a loader (decoding in loaders, construction in the core), a gate row, a round trip and a golden;
-- every `FuelStore` table but `contact`, plus `pending`, the counter, pilots (`torch_pilot.md` §2) and deferred extent's state; `contact` rebuilt on load, never read;
+- every `FuelStore` table but `contact`, plus `pending`, the counter and pilots (`torch_pilot.md` §2); `contact` rebuilt on load, never read;
 - name maps for `recipe_id` and `region_id`, remapped by name;
 - offsets monotone, in bounds and matching the segments' parts; per-part node counts equal to the recipe's node rule
   for the saved geometry; thicknesses positive and summing; part areas summing; the counter above the largest id;
@@ -425,8 +427,8 @@ Step 7, after 6.0b, builds it with the encoder.
 |---|---|---|
 | Thick and thin t_ig closed forms (losses off); the erfc profile at 60 s | conduction, node sizing | a wrong ρc or node rule |
 | Inert slab, κ finite, then κ → ∞ against surface absorption | in-depth absorption | a misplaced source |
-| Delta-form equilibrium, 200 steps at T∞ ≤ T_cut − δ | no drift | the full form drifted 200 of 200 (DP-S1) |
-| Rates exactly zero at T_cut − δ; an n = 0.5 node depletes to exactly 0 | cutoff, positivity | the naive form's 155 kg/m³ or NaN |
+| Delta-form equilibrium, 200 steps at T∞ below every T_valid | no drift | the full form drifted 200 of 200 (DP-S1) |
+| Rates exactly zero below T_valid; an n = 0.5 node depletes to exactly 0 | floor, positivity | the naive form's 155 kg/m³ or NaN |
 | dt, dt/2, dt/4 on t_ig and peak m'' | the shipped step | error past §4.6's tolerance |
 | Nodes halved, on R0's and R1's classes and times | node independence, regression | a node-scale threshold, pulsing |
 | FDS verification (§4.6) | numerics against a reference | outside tolerance |
