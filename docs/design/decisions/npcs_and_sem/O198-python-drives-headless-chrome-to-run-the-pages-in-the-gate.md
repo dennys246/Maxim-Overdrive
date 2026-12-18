@@ -1,12 +1,13 @@
 ---
 version: 1
-id: O196
+id: O198
 slug: python-drives-headless-chrome-to-run-the-pages-in-the-gate
 title: The gate runs stage 1c's pages in a pinned headless Chrome, driven by Python over its DevTools protocol; no node (owner, 2026-12-18).
 date: '2026-12-18'
 who: owner
 owner_section: []
-amends: [O192]
+amends:
+- O192
 ---
 **The gate runs stage 1c's pages in a pinned headless Chrome, driven by Python over its DevTools protocol; no node
 (owner, 2026-12-18).** O192 (1) said node would run the label page's and the panel page's scripts in the gate. The
