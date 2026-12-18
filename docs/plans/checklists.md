@@ -340,8 +340,10 @@ fails.
   axis segment, which a point above the head, beyond `reach_m` of both shoulders, turns red); the loader refuses a step
   not below the radius, a posture whose site points differ, and one without both shoulder sites or with a `reach_m` not
   above zero; a posture change replans a live path on its grid.
-- §3.2 and O194: before the archetype data, the owner rules O194's open points; `reach_m` and the shoulder sites'
-  heights come from a cited anthropometric source, its percentile and population named beside each number.
+- §3.2 and O194: `reach_m` and the shoulder sites' heights come from a cited anthropometric source, its percentile and
+  population named beside each number; a standing body's `reach_m` is below its shoulders' height (the loader refuses
+  otherwise), so a floor point beside its feet is `out_of_reach` standing and in reach crouched (R4); a held item
+  leaves reach unchanged (R5).
 - §3.3: a gaze past the archetype's range is `out_of_range`, never clamped; (0, 0) looks along `facing`; walking turns
   the gaze with `facing`.
 - §4: an authored scar is refused as reserved; appearance fields are registered not perceivable (plant: a stimulus

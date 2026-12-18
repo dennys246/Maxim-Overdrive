@@ -28,9 +28,10 @@ overhead reach of roughly 2.1–2.3 m (the author's recollection, to be replaced
 the floor 1.5 m away as easily as one at the chest. Maxim agents learn what their bodies can do from what the world
 allows, so the excess would be learned as fact (lesson 75).
 
-*Open, for the owner to rule before 5b's archetype data (author's, with recommendations):*
-- **Q1, the floor.** One radius can't fit both ends: from shoulders about 1.47 m up, a sphere that reaches the floor
-  0.3 m from the feet has a radius of about 1.5 m, so it also reaches about 3 m up and 1.5 m out at shoulder height.
-  Either a floor point needs `crouch` (one radius per posture; recommended, and a client may send `posture` before
-  `grab` for a player's convenience), or each posture adds a height cap beside `reach_m`.
-- **Q2, held things.** Whether a held item lengthens reach. Recommended: not in v1, until an item needs it.
+**The two open points, ruled (owner, 2026-12-17).** The owner accepted both of the author's recommendations
+("Agreed with your recommendations"):
+- **R4, the floor.** One radius per posture, with no height cap. A standing body's `reach_m` is less than its
+  shoulders' height, so a point on the floor needs `crouch`. A client may send `posture` before `grab` for a player's
+  convenience; the world adds none. *(Author's arithmetic:* from shoulders about 1.47 m up, a radius that reached the
+  floor 0.3 m from the feet would be about 1.5 m, reaching about 3 m up.)
+- **R5, held things.** A held item doesn't lengthen reach in v1; an item that needs to waits for its own ruling.
