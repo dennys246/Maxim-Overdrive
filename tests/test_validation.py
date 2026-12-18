@@ -11,6 +11,7 @@ import dataclasses
 import math
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -30,10 +31,11 @@ from simcore.adapters.loaders import (
 )
 from simcore.adapters.sem import bridge
 from simcore.core import damage, physics, reductions
-from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Reaction, Species
+from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Cutoff, Reaction, Species, Transition
 from simcore.core.deposit import Deposit
 from simcore.core.exposure import standing
 from simcore.core.fuel_catalogue import RECIPE, Recipe
+from simcore.core.fuel_thermal import Ramp
 from simcore.core.grid import Footprint, MaterialGrid
 from simcore.core.imagination import Budget, Imagine, SpecRejected, parse, validate
 from simcore.core.law import STATELESS, LawInputs
@@ -819,10 +821,18 @@ def _mutation_paths(doc: object, prefix: tuple[object, ...] = ()) -> list[tuple[
     return paths
 
 
+def _recipes_beside(path: Path) -> object:
+    return load_recipes(path.parent)  # the recipe loader reads a directory: the file's own
+
+
+_FIRE = Path(__file__).parent / "fixtures" / "fire"
+# The fuel files start from the fixtures, since the shipped chemistry is empty and no recipe ships (Trust T6)
 _DATA_FILES: list[tuple[Callable[[Path], object], Path]] = [
     (RigProfile.load, DATA / "rigs" / "rig.yaml"),
     (load_materials, DATA / "materials" / "core.yaml"),
     (load_action_limits, DATA / "world" / "actions.yaml"),
+    (load_chemistry, _FIRE / "chemistry.yaml"),
+    (_recipes_beside, _FIRE / "recipes" / "b_board.yaml"),
 ]
 
 
@@ -875,7 +885,7 @@ def test_every_section_of_a_data_file_replaced_by_a_non_mapping_is_refused(tmp_p
 def test_every_data_loader_loads_or_refuses_any_file(tmp_path_factory, raw, as_yaml, text):
     path = tmp_path_factory.mktemp("fuzz") / "f.yaml"
     path.write_text(yaml.safe_dump(raw) if as_yaml else text)
-    for load in (RigProfile.load, load_materials, load_action_limits):
+    for load in (RigProfile.load, load_materials, load_action_limits, load_chemistry, _recipes_beside):
         with contextlib.suppress(Refused):  # coded, or the test fails
             load(path)
 
@@ -941,28 +951,73 @@ _BOARD_BULK = "(1 - void_fraction) / sum(fraction / density)"
 _STICK_BULK = "(1 - void_fraction) x the component's density"
 
 
-def _fire_v0_chemistry() -> Chemistry:
-    """Every value of the v0 chemistry golden, written out: a migration that drops or moves any of them is caught."""
+def _constant(value: float) -> dict[str, Any]:
+    return {"kind": "constant", "value": value, "provenance": {"value": _CITED}}
+
+
+def _ramp(name: str) -> dict[str, Any]:
+    return {"kind": "ramp", "ramp": name}
+
+
+def _atoms(**atoms: float) -> dict[str, Any]:
+    return {"kind": "formula", "atoms": atoms, "provenance": {"atoms": _CITED}}
+
+
+_SOLVED = {"kind": "solved"}
+
+
+def _fire_v1_component(name: str, id_: int, density: float, *thermal: Any, composition: Any) -> Component:
+    k, c, emissivity, kappa = thermal
+    cited = {"density_kg_m3": _CITED if name == "wax_liquid_like" else _FIXTURE}
+    cited |= dict.fromkeys(("emissivity", "absorption_coefficient_per_m"), _CITED)
+    return Component(name, id_, density, cited, composition=composition, conductivity=k, specific_heat=c,
+                     emissivity=emissivity, absorption_coefficient_per_m=kappa)  # fmt: skip
+
+
+def _fire_v1_chemistry() -> Chemistry:
+    """Every value of the v1 chemistry golden, written out: a reader that drops or moves any of them is caught."""
+    latent = dict.fromkeys(("t_k", "latent_heat_j_kg"), _CITED)
     return Chemistry(
+        cutoff=Cutoff(20.0, 5.0, dict.fromkeys(("ambient_cap_c", "margin_k"), _CITED)),
         components={
-            "cellulose_like": Component(
-                "cellulose_like", 1, 1500.0, {"density_kg_m3": _FIXTURE}, formula={"C": 6, "H": 10, "O": 5}
-            ),
-            "char_like": Component(
-                "char_like", 2, 1800.0, {"density_kg_m3": _FIXTURE}, mass_fractions={"C": 0.9, "H": 0.02, "O": 0.08}
-            ),
-            "wax_like": Component("wax_like", 3, 900.0, {"density_kg_m3": _FIXTURE}),
+            "cellulose_like": _fire_v1_component("cellulose_like", 1, 1500.0, _constant(0.2), _ramp("cellulose_like_c"),
+                                                 0.9, 5e4, composition=_atoms(C=6, H=10, O=5)),
+            "char_like": _fire_v1_component("char_like", 2, 1800.0, _constant(0.1), _constant(1000.0), 0.95, 5e4,
+                                            composition={"kind": "mass_fractions",
+                                                         "fractions": {"C": 0.9, "H": 0.02, "O": 0.08},
+                                                         "provenance": {"fractions": _CITED}}),
+            "wax_like": _fire_v1_component("wax_like", 3, 900.0, _constant(0.25), _constant(2100.0), 0.9, 1e3,
+                                           composition=_atoms(C=25, H=52)),
+            "wax_liquid_like": _fire_v1_component("wax_liquid_like", 4, 780.0, _ramp("wax_liquid_like_k"),
+                                                  _constant(2300.0), 0.9, 1e3, composition=_SOLVED),
         },
         species={
-            "volatiles_like": Species("volatiles_like", 1, {"C": 1, "H": 2, "O": 1}),
-            "vapour_like": Species("vapour_like", 2),
+            "volatiles_like": Species("volatiles_like", 1, composition=_SOLVED, specific_heat=_constant(1500.0)),
+            "vapour_like": Species("vapour_like", 2, composition=_SOLVED,
+                                   specific_heat={"kind": "ramp", "ramp": "vapour_like_c"}),
+            "water_like": Species("water_like", 3, composition=_atoms(H=2, O=1), specific_heat=_constant(1900.0)),
         },
         reactions={
             "pyrolysis_like": Reaction(
                 "pyrolysis_like", "cellulose_like", 1.0e10, 1.5e5, 1.0, 400.0, 4.0e5,
-                {"char_like": 0.25, "volatiles_like": 0.75},
-                dict.fromkeys(("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "yields"), _CITED),
+                {"char_like": 0.25, "volatiles_like": 0.65, "water_like": 0.1},
+                dict.fromkeys(("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "heat_reference_k",
+                               "yields"), _CITED),
+                heat_reference_k=600.0,
             )
+        },
+        transitions={
+            "wax_melt_like": Transition("wax_melt_like", "melt", "wax_like", "wax_liquid_like", 330.0, 2e5, latent),
+            "wax_boil_like": Transition("wax_boil_like", "evaporation", "wax_liquid_like", "vapour_like", 600.0, 3.5e5,
+                                        latent),
+        },
+        ramps={
+            "cellulose_like_c": Ramp("cellulose_like_c", "specific_heat", ((300.0, 1300.0), (600.0, 2300.0)),
+                                     {"points": _CITED}),
+            "vapour_like_c": Ramp("vapour_like_c", "specific_heat", ((300.0, 1600.0), (900.0, 2000.0)),
+                                  {"points": _CITED}),
+            "wax_liquid_like_k": Ramp("wax_liquid_like_k", "conductivity",
+                                      ((330.0, 0.15), (500.0, 0.12), (700.0, 0.10)), {"points": _CITED}),
         },
         retired={"components": {"old_resin": 7}, "species": {}, "recipes": {"old_crate": 9}},
     )  # fmt: skip
@@ -1011,14 +1066,26 @@ def _fire_v0_recipes() -> tuple[Recipe, Recipe]:
 
 def test_the_committed_fire_v0_files_still_load(tmp_path):
     # Fire's v0 goldens (6.0a) are held to every value they hold, written out here (Wire S2 and its delta), not to the
-    # shipped files: chemistry ships empty and gains cited values at v0, and 6.1 retunes the limits, so a shipped-file
-    # comparison would go red on the first such commit and invite a golden rewrite.
+    # shipped files: 6.1 retunes the limits, so a shipped-file comparison would go red on the first such commit and
+    # invite a golden rewrite. Chemistry left v0 with v1 (both tests below).
     golden = Path(__file__).parent / "fixtures" / "formats" / "v0"
-    assert load_chemistry(golden / "chemistry.yaml") == _fire_v0_chemistry()
     assert load_world_limits(golden / "limits.yaml") == WorldLimits(2000, 20000, 480000, 200.0, 0.05, 0.002)
     for name in ("recipe.yaml", "recipe_rod.yaml"):
         (tmp_path / name).write_text((golden / name).read_text())
     assert load_recipes(tmp_path) == _fire_v0_recipes()
+
+
+def test_the_committed_v0_chemistry_is_refused_by_version_not_migrated():
+    # Chemistry is repo-only (schema.Format): v1 bumped it and refuses v0, whose cutoff rule was false for real data
+    # (O179). The golden stays committed and unedited; its header still names
+    # test_the_committed_fire_v0_files_still_load, and this test is its holder now.
+    with pytest.raises(ValueError, match=r"chemistry .* version must be 1, got 0: v0 bounded each cutoff by a 1e-9"):
+        load_chemistry(Path(__file__).parent / "fixtures" / "formats" / "v0" / "chemistry.yaml")
+
+
+def test_the_committed_v1_chemistry_still_loads():
+    golden = Path(__file__).parent / "fixtures" / "formats" / "v1" / "chemistry.yaml"
+    assert load_chemistry(golden) == _fire_v1_chemistry()
 
 
 def test_the_committed_v0_rig_file_is_refused_by_version_not_migrated():
@@ -1052,7 +1119,7 @@ def test_the_committed_v1_rig_file_still_loads():
 
 def _newer(text: str) -> str:
     """A file from a future version: its version bumped, and a field that version added."""
-    for now in (1, 0):  # the rig and action limits formats are at 1, the others at 0
+    for now in (1, 0):  # the rig, action limits and chemistry formats are at 1, the others at 0
         if f"version: {now}" in text:
             return text.replace(f"version: {now}", f"version: {now + 1}", 1) + "added_in_next: true\n"
     raise AssertionError("no version line")
@@ -1064,7 +1131,7 @@ def _newer(text: str) -> str:
         (RigProfile.load, DATA / "rigs" / "rig.yaml", "rig profile .* version must be 1, got 2"),
         (load_materials, DATA / "materials" / "core.yaml", "material table .* version must be 0, got 1"),
         (load_action_limits, DATA / "world" / "actions.yaml", "action limits .* version must be 1, got 2"),
-        (load_chemistry, DATA / "materials" / "chemistry.yaml", "chemistry .* version must be 0, got 1"),
+        (load_chemistry, DATA / "materials" / "chemistry.yaml", "chemistry .* version must be 1, got 2"),
         (load_world_limits, DATA / "world" / "limits.yaml", "world limits .* version must be 0, got 1"),
     ],
 )

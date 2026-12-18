@@ -370,18 +370,17 @@ The files, their versions, loaders and split are `fire_solid.md` §5.1's, and th
 
 - **Validation materials** (PMMA, birch, TN 2102's pine) are test fixtures.
 
-**The loader refuses**, each with a test, and every refusal raises the gate's one exception type (a `LinAlgError`
-from the Hess solve is caught and re-raised):
+**The loader refuses**, each with a test, and every refusal raises the gate's one exception type (the Hess solve's
+`LinAlgError` too):
 - **yields** that don't sum to 1 within 1e-12 by `math.fsum` in key-sorted order, tested in both orders;
 - **recipe fractions** that don't sum to 1;
 - **dangling references** (reactant, yield, `consumes`, a variant's recipe or key), and one name in two namespaces;
 - **bad kinetics:** A ≤ 0, E < 0, or n < 0;
 - **bad densities:** void outside [0, 1), a density ≤ 0, or a bulk density inconsistent with the components;
 - **loadings** whose joint volume exceeds the void;
-- **atom balance** that doesn't close, a solved formula with a negative count, or two unknown formulas in one
-  reaction;
-- **a Hess cycle** that doesn't close, or is ill-conditioned beyond a stated bound;
-- **a reaction or transition cycle** with net heat;
+- **atom balance** that doesn't close, a solved negative, or two solved names in one move;
+- **a Hess cycle**, or any reaction or transition cycle, with net heat, or a solve ill-conditioned past its bound (both
+  fire_solid §5.1);
 - **a threshold** without its closed provenance key.
 
 ### 9.2 Wire, save, digest and ledger
