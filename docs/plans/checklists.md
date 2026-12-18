@@ -25,22 +25,23 @@ authenticated for the private repository; Godot 4.7.2 at `/Applications/Godot.ap
 
 ## Design acceptance (CS-S6, O202–O213)
 
-Each design the owner hasn't accepted yet, and what moves it. The records name the items; this list only tracks them.
-- [ ] **`fire_solid.md`'s fold status pass (O208).** A fresh session's reviewers set each of
-  `reviews/fire_solid/fold.md`'s 98 rows (O25). Trigger: before step 6.0b, which its brief won't start without it.
-- [ ] **`boundaries.md`'s world half (O202).** A reviewer sets the statuses O202 names. Trigger: before step 7
-  (owner).
-- [ ] **`world_model.md` beyond §1.1 and §3 (O203).** A reviewer drafts each round-1 BLOCKER as overtaken (naming the
-  design) or open, for the owner's ruling. Trigger: before step 6.1 (owner),
-  whose brief won't start without it.
-- [ ] **`inference_placement.md` and `inference_gateway.md` (O205, O206).** A reviewer sets `fold_check.md`'s statuses.
-  Trigger: before `phase1/agents`' code.
-- [ ] **`npcs_and_sem.md` §2–§7 and `boundaries.md`'s agent half (O204, O202).** Trigger: `phase1/agents`.
-- [ ] **`generation_harness.md` (O207).** The owner's ruling on local-only batch jobs. Trigger: stage 1c's results.
+Each design the owner hasn't accepted yet, what moves it and when. Each record names its own items and their
+triggers; a row here only schedules the work that moves the design, and the roadmap's "CS-S6" row points here.
+- [ ] **`fire_solid.md`'s fold (O208):** a reviewer status pass on its 98 rows. Before step 6.0b, whose brief won't
+      start without it.
+- [ ] **`boundaries.md`'s world half (O202):** a reviewer sets the statuses O202 names. Before step 7, whose brief won't
+  start without it (owner).
+- [ ] **`world_model.md` beyond what O203 accepts:** each round-1 BLOCKER prepared as overtaken (naming the design) or
+  open, for the owner's ruling. Before step 6.1, whose brief won't start without it (owner).
+- [ ] **`inference_placement.md` and `inference_gateway.md` (O205, O206):** a reviewer sets `fold_check.md`'s statuses.
+  Before `phase1/agents`' code; the agent line's audit carries it into its part briefs.
+- [ ] **`npcs_and_sem.md` §2–§7 and `boundaries.md`'s agent half (O204, O202):** built by `phase1/agents`.
+- [ ] **`generation_harness.md` (O207):** the owner's ruling on local-only batch jobs, once stage 1c's results are in.
 - [ ] **`npc_inspector.md` §9's promises (O82), overdue since step 4 merged (2026-11-28):** the §6 question's draft in
-  `docs/maxim_upstream/`, its `OD-` id and Phase 3 row, and the lesson. Trigger: now; it is overdue.
-- [ ] **`world_v2.md` and `realtime_lanes_coop.md` (O212, O213).** Each clause live text cites moves to a live owner.
-  Trigger: the next edit of each citing section.
+  `docs/maxim_upstream/`, the two pushbacks' drafts, an `OD-` id and Phase 3 row, and the lesson. The roadmap's "CS-S6"
+  row schedules it.
+- [ ] **`world_v2.md` and `realtime_lanes_coop.md` (O212, O213):** each clause live text cites moves to a live owner, at
+  the next edit of each citing section.
 
 ## Step 5a, the simulation core (O34)
 
@@ -533,8 +534,8 @@ Each item is a test to write in the step named.
     SEM row, entity, sensor or `Observation` member, and planting one turns it red; the registry flags them not
     perceivable.
   - Provenance: an imagined placement's record is (`imagined`, the `body_key` its actor's `join` record carries, its `apply_tick`, no
-    parents, `first-party/all-rights-reserved`), an authored one's (`authored`, none, 0, no parents, the same
-    licence); of two placements in one tick, priority goes to the earlier by the ordering key.
+    parents, the licence §6 item 2 gives it), an authored one's (`authored`, none, 0, no parents, the licence §6 item 2
+    gives it); of two placements in one tick, priority goes to the earlier by the ordering key.
 - **Step 7:** `welcome`'s region map and each `regions` entry carry the computed spec id, with goldens.
 - **Step 9:** the save holds rows, references and records, never a `SpecId`; its reader checks row, part and parent
   counts before allocating (rows at most the region count), that every reference names an existing row and region
@@ -545,8 +546,9 @@ Each item is a test to write in the step named.
   version, with an `intent_log` version bump that reads an absent value as v0; a v0 spec's id is its migrated v1
   form's, written `v1:`; an absent `role` and its explicit default give one id.
 - **The first shipped offline-generated prop** (`generation_harness.md` H4): §6 item 2 gains its origin value first.
-- **The first placed object from `content/poc/`** (O151, CC BY 4.0): §6 item 2 gains a licence value for it first;
-  that placement's record carries it, and a reader still refuses any other unknown value.
+- **The first placed object from `content/poc/`** (O151, O211): its record carries the licence §6 item 2 admits for
+  it. Open (CS-S6 review, Wire S3): the record holds no source path, so the content store step settles whether the
+  writer alone binds "under `content/poc/`" or the record gains a source a reader can check.
 
 ## The agent line's PR (after steps 5 and 7)
 
@@ -733,6 +735,8 @@ the same locus carries none, and an in-flight thought stays fresh across the fir
   continues. Maxim's determinism claim covers single-threaded loop paths only, so a worker
   steps one agent on one thread, never a pool: a test that a worker refuses to build a second agent.
 
+**Superseded in part by O204:** the gate below, as specified, can't go red (`reviews/agent_draft_v3/fold.md`); it is
+redesigned before it is written.
 **OD-A20's divergence: two strict red gates (`npcs_and_sem.md` §12.2).** Neither exists yet: this PR lands them,
 and until it does the divergences are recorded from Maxim's code and our arithmetic, not from a run, and every
 document says the gates *will* carry the evidence (Maxim's review of v5, NIT). Each drives a real `NucleusAccumbens` in a

@@ -2,7 +2,7 @@
 
 > **Superseded 2026-11-16 by `world_v2.md`,** which folds this design and its delta review. Kept as the record of how the decisions were reached.
 
-**Status:** superseded, not accepted (O213); §2.2, §4.1, §4.3, §5 and §7 stand where live text cites them, until
+**Status:** superseded, not accepted (O213); §2.2, §4.1, §5, §6, §7, §8 and D7 stand where live text cites them, until
 moved. v0 (52e64f0) was reviewed by seven lenses: Executor, Architecture,
 Wire integrity, Bio-faithful integration, Determinism and replay, Concurrency and performance, and Trust boundary.
 Their findings, 22 BLOCKER, 61 SHOULD-FIX and 24 NIT, are kept verbatim in `docs/design/reviews/realtime_lanes_coop/`,

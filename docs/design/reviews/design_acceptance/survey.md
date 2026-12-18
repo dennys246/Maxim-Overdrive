@@ -1,4 +1,4 @@
-CS-S6 acceptance survey for the owner (main a1b591d, 2026-12-18). Proposals are the author's; every ruling is yours. No record is written yet.
+CS-S6 acceptance survey for the owner (main a1b591d, 2026-12-18). Proposals are the author's; every ruling is yours. This is the survey as the owner ruled on it, before any record was written; the rulings are O202–O213.
 
 Correction first: my brief to the bodies reader said #172 shipped step 5b's PR (1). It didn't: #172 (dc460e1) changed 21 files, all under docs/. No body code is on main.
 

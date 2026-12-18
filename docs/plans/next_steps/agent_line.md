@@ -16,17 +16,19 @@ cut and each part gets a brief. This step writes no code.
 1. **The audit,** in `reviews/planning_step6/audit.md`'s form: each checklist item's files, its estimated lines and
    tests, what it depends on, and which items share a contract and must land together. Read the tree at your base, not
    the checklist's claims: items may have landed with steps 5b, 7 or the SEM 5a half.
-2. **The items whose trigger is this line,** confirmed present in the checklist or added as state: guest text's
-   Unicode pin and its ink measure (step 7's deferrals), the `TEMPORARY(phase1/agents)` port in
+2. **The items whose trigger is this line,** confirmed present in the checklist or added as state: the design acceptance
+   items O202, O204 and O205 give it (each part brief that writes code starts only after O205's status pass; O204's
+   OD-A20 gate is redesigned before it is written); the inspector's §1–§4 tests and its D2-S6 and D2-N2 (O84); guest
+   text's Unicode pin and its ink measure (step 7's deferrals), the `TEMPORARY(phase1/agents)` port in
    `src/simcore/adapters/sem/bridge.py` (`execute` only parses, checks the bound actor and appends to the stepping
-   agent's outbox), frame retention per agent (about 100 MB a grid at 5×10⁶ cells), content identity's BF4 (purge
-   from a provenance record's `body_key`) and BF5 (before the line lets an NPC imagine, probe Maxim's teardown tagging
-   by running it, B44, search its plans and `DECISIONS.md`, and file a Phase 3 item if it discounts a world-real
-   object; premise re-read at Maxim `20230c227`: `nac.py:2122`, `sim_teardown.py:770`), 6c's BF3 for the agent port
+   agent's outbox), frame retention per agent (about 100 MB a grid at 5×10⁶ cells), content identity's BF4 (purge from a
+   provenance record's `body_key`) and BF5 (before the line lets an NPC imagine, probe Maxim's teardown tagging by
+   running it, B44, search its plans and `DECISIONS.md`, and file a Phase 3 item if it discounts a world-real object;
+   premise re-read at Maxim `20230c227`: `nac.py:2122`, `sim_teardown.py:770`), 6c's BF3 for the agent port
    (`observed_tick` is the tick of the frame pinned at the agent's last `step`, `npcs_and_sem.md` §7.3, a required
    keyword on that path), the SEM 5a half's handed-on items (the bound lane's key and §5's refuse-on-bound branch with
-   its plant; the header's `BoundFrame`, receipt and stimulus-schema versions and its `rows`, `vocabulary` and
-   `id_maps` slots), and the lock-135 review's agent-record trigger.
+   its plant; the header's `BoundFrame`, receipt and stimulus-schema versions and its `rows`, `vocabulary` and `id_maps`
+   slots), and the lock-135 review's agent-record trigger.
 3. **The cut,** each part with its trigger, its files and the contracts it settles, and the order, proposed to the
    owner. Then one brief per approved part, in this folder, in `rules.md`'s form.
 4. **What it needs from Maxim:** each Phase 3 item it waits on, read at Maxim's fetched `origin/main` and run where a

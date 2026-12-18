@@ -91,8 +91,8 @@ The precedents that fit best:
 
 ## 5. The licence record
 
-The licence reference in `ip_and_licensing.md` §6 holds one value today, `first-party/all-rights-reserved`, and the
-reader refuses unknown values. An IP licence adds a grant record, signed by the store (`ip_and_licensing.md` §4,
+The licence reference in `ip_and_licensing.md` §6 item 2 lists its values; the reader refuses
+others. An IP licence adds a grant record, signed by the store (`ip_and_licensing.md` §4,
 "Signatures, not encryption"), with at least:
 
 - the licensed work, its creator, and the spec ids and cradle it covers;

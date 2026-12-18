@@ -1,6 +1,6 @@
 # NPC inspector: the mind record and the views over it (design, v3 draft, 2026-11-27)
 
-**Status:** v3, accepted as ruled (O82: the paper rounds end; fold statuses wait for `phase1/agents`). It folds round
+**Status:** v3; its paper rounds ended (O82), and its fold statuses wait for `phase1/agents`. It folds round
 1's six lenses and their delta round (`reviews/npc_inspector/`): Executor, Architecture, Wire integrity, Bio-faithful,
 Trust boundary, and Determinism and replay. Mechanism findings are deferred to the build steps §9 names. The owner asked
 on 2026-11-27 for a way for players, and us, to explore what an NPC is internally experiencing. This note holds the

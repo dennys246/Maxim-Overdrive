@@ -1,7 +1,7 @@
 # NPCs and SEM: time, thought, action and perception (design part 2, v3.4, 2026-11-19)
 
-**Status:** v3.4: §1 and §9 accepted (O204); §2–§7, frozen (O19), not yet. §6 folded, under O36, Maxim's plan review of
-the agent draft (`reviews/agent_draft_v3/maxim_review.md`: O38 staleness, O39 three host calls, O40 `make_agent_rng`,
+**Status:** v3.4: §1 and §9 accepted (O204); §2–§7, frozen (O19), not yet. §6 was reopened under O36 (its closure is
+O204's item) for Maxim's plan review of the agent draft (`reviews/agent_draft_v3/maxim_review.md`: O38–O40,
 OD-A20 declined, OD-EA14 and OD-EA15), its delta review (`maxim_delta_review.md`: the embedded efference copy, OD-A20
 widened, wall-clock forgetting, `:` barred from keys) and its review of v5 (`maxim_review_v5.md`: the pid's owners and
 its unbuilt stage, the settle invariant, O43) and its review of v6 (O45).
