@@ -1,6 +1,6 @@
 # The offline generation harness: the contract (design, 2026-11-22; round 1 and delta 1 folded, B33 stop)
 
-**Status.** A design, written now and built after the spec generator spike's results (owner, 2026-11-22). Its first
+**Status.** Not yet accepted (O207): §2's local-only rule waits on a ruling after stage 1c. Its first
 consumer is stage 2. It replaces `docs/plans/generation_harness_plan.md`, which round 1 reviewed
 (`reviews/generation_harness/`). Until it is built, the spike's code stays frozen in `spikes/specgen/` (PR #50).
 

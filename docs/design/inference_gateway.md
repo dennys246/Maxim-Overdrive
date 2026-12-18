@@ -1,9 +1,8 @@
 # Inference gateways: the processes that make NPC model calls (design, v1, 2026-11-21)
 
 **Status:** split out of `inference_placement.md` v2 (§3 and §5 there) when folding its delta round
-(`reviews/inference_placement/delta_*.md`). The fold table is `reviews/inference_placement/fold_delta.md`. Under the
-stop rule (CLAUDE.md, "Review finds; it doesn't design"; owner, 2026-11-21), no further full paper round follows: a
-short delta check confirms the folds, and mechanism findings are in `phase1/agents`' checklist.
+(`reviews/inference_placement/`). Not yet accepted (O206): it waits on O205's status pass. Mechanism findings are in
+`phase1/agents`' checklist.
 
 **What it owns** (one owner per contract, B36):
 - the gateway's package and layer;

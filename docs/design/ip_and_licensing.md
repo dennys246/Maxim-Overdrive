@@ -1,7 +1,7 @@
 # IP protection, content identity and a possible creator marketplace
 
-Status: **section 6 is a reviewed contract** (`reviews/content_identity/`, 2026-12-07). The rest records a research
-pass from 2026-11-17 and the owner's agreement with its direction; the IP gate is reviewed before its Phase 6 code.
+Status: **section 6 is an accepted contract** (O211; `reviews/content_identity/`). The rest records a research pass
+(2026-11-17) the owner agreed with; the IP gate is reviewed before its Phase 6 code.
 
 ## 1. Decisions in brief
 
@@ -89,10 +89,10 @@ messages, `client_rendering.md` §4.1; the spec format, `subcell_solids.md` §11
 2. **Provenance and licence: a record per placement, not part of the id.** Origin (`authored`, `imagined`, later
    `licensed`, which v0 refuses), creator (the acting body's `body_key`, fixed when step 5b creates the body and carried
    on its `join` record; none for authored), tick (`apply_tick`, 0 at construction), parent spec ids (empty in v0),
-   licence (`first-party/all-rights-reserved`, the one value; a reader refuses others). Two placements of one object:
-   one `SpecId`, two records. Priority is the earlier by `boundaries.md` §6.2's ordering key, within one world (section
-   7). A loaded record is its save's claim, checked for form, not proven. Offline-generated props gain an origin before
-   the first ships (`generation_harness.md` U11).
+   licence (`first-party/all-rights-reserved`, or `CC-BY-4.0` under `content/poc/`, O151; a reader refuses others). Two
+   placements of one object: one `SpecId`, two records. Priority is the earlier by `boundaries.md` §6.2's ordering key,
+   within one world (section 7). A loaded record is its save's claim, checked for form, not proven. Offline-generated
+   props gain an origin before the first ships (`generation_harness.md` U11).
 3. **The spec reader refuses unknown keys** (built: `imagination.SPEC_KEYS`). A change to the hashed keys at any level,
    a shared primitive key from a scene format change included, is a spec format bump.
 4. **Region identity, the store and the log.** The world keeps each placed spec once, as a row in item 1's quantized,

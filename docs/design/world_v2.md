@@ -1,9 +1,9 @@
 # World, time and states of matter (design v2, 2026-11-16)
 
-> **Superseded 2026-11-16 by `world_model.md`, `npcs_and_sem.md` and the tile documents,** which replace it. Kept as the record of how the decisions were reached.
+> **Superseded 2026-11-16 by `world_model.md`, `npcs_and_sem.md` and the tile documents.** Kept as the record of how the decisions were reached.
 
-**Status:** DRAFT, for a design review before any code. It supersedes `realtime_lanes_coop.md` (v1), which stays as
-the record of the decisions and reviews that led here. Sources:
+**Status:** superseded, not accepted (O212); §2.2, §2.4, §2.6, §8 and §10 stand where live text cites them, until
+moved. It supersedes `realtime_lanes_coop.md` (v1), kept as a record. Sources:
 - v1 and its two review rounds (`reviews/realtime_lanes_coop/`, including the four `delta1_*.md` files on v1,
   folded here for the first time);
 - the signals research (`research/signals/`) and the states-of-matter deep dive (`research/states_of_matter/`:

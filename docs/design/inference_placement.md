@@ -1,9 +1,8 @@
 # Inference placement: where an NPC's model calls run (design, v3, 2026-11-21)
 
-**Status:** DRAFT v3. It folds the delta round (`reviews/inference_placement/delta_*.md`, eight lenses on v2), and
-its fold table, with the author's claim for each finding, is `reviews/inference_placement/fold_delta.md`. The paper
-rounds stop here (CLAUDE.md, "Review finds; it doesn't design"; owner, 2026-11-21). A short delta check confirms the
-folds, and mechanism findings are deferred, each with its trigger, to `phase1/agents`' checklist.
+**Status:** v3, not yet accepted (O205): a reviewer first sets `reviews/inference_placement/fold_check.md`'s statuses.
+It folds the delta round (eight lenses on v2; fold table `fold_delta.md`). The paper rounds stopped here (owner,
+2026-11-21); mechanism findings are deferred, each with its trigger, to `phase1/agents`' checklist.
 
 **What it owns** (one owner per contract, B36):
 - functions and their envelopes;
