@@ -120,14 +120,20 @@ def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> 
     [
         ("not json", "isn't a whole record"),
         ("[1, 2]", "isn't a record"),
-        ('{"tick": 0, "intents": [{"type": "say", "text": 3}]}', "an intent the server doesn't log"),
+        (
+            '{"tick": 0, "intents": [{"type": "say", "text": 3, "to": "ai", "heard": true}]}',
+            "an intent the server doesn't log",
+        ),
         ('{"tick": 0, "line": {"type": "npc_line"}}', "a line the server doesn't log"),
         # The build review's hostile shapes (round 1, trust SHOULD-FIX 1): each was copied with its text before.
         ('{"line": {"type": "npc_line", "text": "SECRET1"}, "line": 5, "tick": 3}', "repeats a key"),
         ('{"tick": 0, "intents": [{"type": "say", "text": "SECRET2"}], "intents": null}', "repeats a key"),
         ('{"tick": 0, "line": "SECRET4"}', "a line the server doesn't log"),
         ('{"tick": 0, "intents": {"type": "say", "text": "SECRET5"}}', "intents that aren't a list"),
-        ('{"tick": 0, "intents": [{"type": "say", "text": "hi", "note": "SECRET6"}]}', "an intent the server"),
+        (
+            '{"tick": 0, "intents": [{"type": "say", "text": "hi", "to": "ai", "heard": true, "note": "SECRET6"}]}',
+            "an intent the server",
+        ),
         ('{"tick": 0, "intents": [{"type": "shout", "text": "SECRET6"}]}', "an intent the server"),
         ('{"tick": 0, "intents": ["SECRET6"]}', "an intent the server"),
         (
@@ -383,4 +389,5 @@ def test_a_log_whose_player_asked_the_ai_redacts_and_replays_as_its_original(tmp
     assert "Switch the fan" not in out.read_text()
     stripped = tmp_path / "stripped.jsonl"
     stripped.write_text(source.read_text().replace(', {"act": "fan_off", "answered": true, "type": "ask"}', ""))
-    assert session_metrics(stripped)["replay_matches"] is False, "replay reads the ask, so the ask must be logged"
+    with pytest.raises(LogRefused, match="don't pair"):  # the ask must be logged; since TB1 the reader says so
+        session_metrics(stripped)

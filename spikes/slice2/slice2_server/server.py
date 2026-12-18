@@ -150,7 +150,10 @@ class Server:
 
     def close(self, *, clean: bool = True) -> None:
         """Close down. A clean close logs the final digest; after a crash the state is a half-applied tick, so the
-        log says where it crashed instead, and keeps that tick's intents for replay to reach the crash."""
+        log says where it crashed instead, and keeps that tick's intents for replay to reach the crash. Intents still
+        waiting for the next tick are dropped unlogged, as they always were: since O199 the player was already told
+        who heard a say among them, so words in the last tick before a stop can show as heard and not be in the log
+        (fix pass review, DR2)."""
         if clean:
             self._log_line({"end": {"tick": self.sim.tick, "digest": self.sim.digest()}})
         else:

@@ -2,6 +2,7 @@
 place the vendor goes, and a body walking the field from anywhere on the floor gets there. Session 1's vendor, steering
 straight, stood pinned against the dumpster for over 100 s while it fled (``playtests.md``)."""
 
+import hashlib
 import math
 import os
 
@@ -19,6 +20,7 @@ CELLS = Cells(SIM.frame.solid, SIM.frame.dx_m)
 FEET = SIM.vendor.feet_z
 FREE = nav.standable(CELLS, FEET, C.body)
 DUMPSTER = (2.6, 2.0, 3.4, 2.6)
+NO_FIRE = nav.Danger((), P.danger_m, int(P.danger_steps))
 PLACES = {
     "stall": (P.stall_x, P.stall_y),
     "mouth": (P.safe_x, P.safe_y),
@@ -42,7 +44,7 @@ def test_a_standable_square_is_one_whose_centre_collision_lets_the_body_stand_on
 
 @pytest.mark.parametrize("place", PLACES, ids=list(PLACES))
 def test_every_standable_square_reaches_each_place_the_vendor_goes(place: str) -> None:
-    field = nav.Nav(CELLS, FEET, C.body).field_for(nav.Goal(point=PLACES[place]), (), P.danger_m)
+    field = nav.Nav(CELLS, FEET, C.body).field_for(nav.Goal(point=PLACES[place]), NO_FIRE)
     unreached = [sq for sq in zip(*FREE.nonzero(), strict=True) if field[sq[0]][sq[1]] == nav.UNREACHED]
     assert unreached == []
 
@@ -51,7 +53,7 @@ def _walk(start: tuple[float, float], goal: nav.Goal, fires: tuple[nav.Rect, ...
     """The vendor's body, walking the field at full effort with the real collision, for up to ``ticks`` ticks."""
     me, way = Body(*start, FEET), nav.Nav(CELLS, FEET, C.body)
     for _ in range(ticks):
-        command = _go(me, goal, Way(way, fires, P.danger_m), 1.0)
+        command = _go(me, goal, Way(way, nav.Danger(fires, P.danger_m, int(P.danger_steps))), 1.0)
         if command.effort == 0.0:
             break
         step(me, command, CELLS, C.body, SIM.tick_s)
@@ -91,7 +93,7 @@ def test_a_douse_goal_is_reached_within_reach_of_the_fire() -> None:
         x0, y0, x1, y1 = crate
         if math.hypot(min(max(me.x, x0), x1) - me.x, min(max(me.y, y0), y1) - me.y) <= P.douse_reach_m:
             break
-        step(me, _go(me, goal, Way(way, (), P.danger_m), 1.0, arrive_m=0.0), CELLS, C.body, SIM.tick_s)
+        step(me, _go(me, goal, Way(way, NO_FIRE), 1.0, arrive_m=0.0), CELLS, C.body, SIM.tick_s)
     else:
         pytest.fail(f"never came within reach: stopped at ({me.x:.2f}, {me.y:.2f})")
 
@@ -104,7 +106,7 @@ def test_the_route_keeps_off_a_burning_fire_when_there_is_a_way_round() -> None:
     x, y = P.safe_x, P.safe_y
     closest = math.inf
     for _ in range(200):
-        wx, wy = field.waypoint(x, y, goal, (DUMPSTER,), P.danger_m)
+        wx, wy = field.waypoint(x, y, goal, nav.Danger((DUMPSTER,), P.danger_m, int(P.danger_steps)))
         d = math.dist((x, y), (wx, wy))
         if d < 1e-6:
             break
@@ -117,22 +119,44 @@ def test_the_route_keeps_off_a_burning_fire_when_there_is_a_way_round() -> None:
 
 def test_the_floor_is_worked_out_again_only_when_a_solid_at_body_height_comes_or_goes() -> None:
     field = nav.Nav(CELLS, FEET, C.body)
-    first = field.field_for(nav.Goal(point=PLACES["stall"]), (), P.danger_m)
+    first = field.field_for(nav.Goal(point=PLACES["stall"]), NO_FIRE)
     field.update(Cells(CELLS.solid.copy(), CELLS.dx))
-    assert field.field_for(nav.Goal(point=PLACES["stall"]), (), P.danger_m) is first
+    assert field.field_for(nav.Goal(point=PLACES["stall"]), NO_FIRE) is first
     overhead = CELLS.solid.copy()
     overhead[30, 10, -1] = True  # above the body's head: no change to the floor
     field.update(Cells(overhead, CELLS.dx))
-    assert field.field_for(nav.Goal(point=PLACES["stall"]), (), P.danger_m) is first
+    assert field.field_for(nav.Goal(point=PLACES["stall"]), NO_FIRE) is first
     burned = CELLS.solid.copy()
     burned[30:33, 13:16, :] = False  # the crate's columns burned away
     field.update(Cells(burned, CELLS.dx))
-    assert field.field_for(nav.Goal(point=PLACES["stall"]), (), P.danger_m) is not first
+    assert field.field_for(nav.Goal(point=PLACES["stall"]), NO_FIRE) is not first
     assert field.free.sum() > FREE.sum()
 
 
 def test_with_no_route_the_vendor_heads_straight_for_the_goal() -> None:
     field = nav.Nav(Cells(np.ones_like(CELLS.solid), CELLS.dx), FEET, C.body)
     assert not field.free.any()
-    assert field.waypoint(1.0, 2.0, nav.Goal(point=(5.0, 2.0)), (), P.danger_m) == (5.0, 2.0)
-    assert field.waypoint(1.0, 2.0, nav.Goal(rect=(6.0, 2.6, 6.6, 3.2), within_m=1.2), (), P.danger_m) == (6.0, 2.6)
+    assert field.waypoint(1.0, 2.0, nav.Goal(point=(5.0, 2.0)), NO_FIRE) == (5.0, 2.0)
+    assert field.waypoint(1.0, 2.0, nav.Goal(rect=(6.0, 2.6, 6.6, 3.2), within_m=1.2), NO_FIRE) == (6.0, 2.6)
+
+
+# The field and the steering, pinned (fix pass review, DR1): the committed log's replay walks the vendor's field too
+# rarely to notice a change to a step's cost or the look-ahead, which would make a played session's log stop matching
+# its end without a rules bump. A change here changes the slice's rules: bump RULES_VERSION and LOG_VERSION in
+# slice2_server/__init__.py, rebuild the fixture, and repin from the assertion's message. The danger's numbers are
+# data (npc.yaml), which a log carries, so they are held at the shipped values here.
+FIELDS_AND_WAYS = "4a713551d33e5f093666365f12906ff6e643f06590200cd72b2c60dde78ee12d"
+FIRES = {"none": (), "dumpster": (DUMPSTER,), "stall": ((3.8, 2.0, 4.4, 2.6),), "crate": ((6.0, 2.6, 6.6, 3.2),)}
+
+
+def test_the_field_and_the_steering_are_pinned() -> None:
+    goals = [nav.Goal(point=p) for p in PLACES.values()] + [nav.Goal(rect=(6.0, 2.6, 6.6, 3.2), within_m=1.2)]
+    field = nav.Nav(CELLS, FEET, C.body)
+    h = hashlib.sha256()
+    for goal in goals:
+        for fires in FIRES.values():
+            danger = nav.Danger(fires, 1.0, 6)
+            h.update(repr(field.field_for(goal, danger)).encode())
+            for x, y in _centres()[::7]:
+                h.update(repr(field.waypoint(x + 0.03, y - 0.02, goal, danger)).encode())
+    assert h.hexdigest() == FIELDS_AND_WAYS, f"the vendor's field or steering changed: repin to {h.hexdigest()!r}"

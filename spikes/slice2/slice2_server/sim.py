@@ -73,6 +73,10 @@ class Sim:
                              ("far safe spot", (v.safe_end_x, v.safe_end_y))):  # fmt: skip
             if blocked(cells, x, y, self.vendor.feet_z, config.body):
                 raise ValueError(f"the vendor's {spot} ({x}, {y}) is inside a solid")
+            # A free point on a square the body can't stand at the centre of has no route, and the vendor would slide
+            # straight at it and pin, as in session 1 (fix pass review, EX1).
+            if not self._nav.reaches((v.stall_x, v.stall_y), nav.Goal(point=(x, y))):
+                raise ValueError(f"the vendor's {spot} ({x}, {y}) has no route from its stall")
 
     def _check_fits_the_limits(self) -> None:
         limits, radius = self._engine.limits, self.config.fuel.fire.source_radius_m

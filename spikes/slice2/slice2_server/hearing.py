@@ -1,12 +1,14 @@
-"""Whether the player's words reach the listener they were said to, decided by the server when they arrive (plan
-§3.4, O199), and logged so replay never decides.
+"""Whether the player's words reach the listener they were said to, decided by the server when they arrive (plan §3.4,
+O199), and logged so replay never decides.
 
-The player names the listener (``Say.to``): the vendor, or the AI through its camera's microphone. Each listener
-hears within its own range of the player's chest: the vendor's chest within the vendor's ``hear_range_m``
-(``npc.yaml``), the camera within the AI's (``ai.yaml``). No one else hears them, and no rule picks a listener for
-the player. Session 1 showed why: the rule this replaces gave the words to whichever listener was nearer, and under the
-camera the vendor at its stall was nearer, so eight lines meant for the AI reached the vendor (``playtests.md``,
-session 1; lesson 78).
+The player names the listener (``Say.to``): the vendor, or the AI through its camera's microphone. Each listener hears
+within its own range of the player's chest: the vendor's chest within the vendor's ``hear_range_m`` (``npc.yaml``), the
+camera within the AI's (``ai.yaml``). No one else hears them, and no rule picks a listener for the player. That is a
+slice simplification, not Overdrive's design: there, speech reaches every listener in earshot as sound, and each decides
+whether it was addressed (``npcs_and_sem.md`` §5.2, ``boundaries.md`` §4.4 B-13), which nothing in the design or in
+Maxim decides yet (fix pass review, BF1; ``playtests.md``). Session 1 showed why: the rule this replaces gave the words
+to whichever listener was nearer, and under the camera the vendor at its stall was nearer, so eight lines meant for the
+AI reached the vendor (``playtests.md``, session 1; lesson 78).
 
 The AI hears words as a request from its closed set (``ai.request_from``), and whether it answers: not while its rack
 is down, not while its voice is still generating an answer, and not within ``reply_gap_s`` of its last answer, so a

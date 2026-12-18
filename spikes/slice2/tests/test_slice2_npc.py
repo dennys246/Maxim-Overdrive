@@ -2,7 +2,7 @@ import math
 
 from slice2_server import config, nav
 from slice2_server.body import Body, Cells
-from slice2_server.npc import Perception, SeenFire, _refuge, decide
+from slice2_server.npc import Perception, SeenFire, Way, _go, _rect, _refuge, decide
 from slice2_server.sim import Sim
 
 C = config.load()
@@ -66,6 +66,16 @@ def test_a_small_fire_near_the_stall_is_walked_to_then_doused() -> None:
     assert walking.command.dir_x > 0
     close = Body(5.2, 2.9, 0.4)  # 0.8 m from the crate's face
     assert decide(close, _seen(fires=(CRATE,)), P, NAV).douse == "crate"
+
+
+def test_the_fire_it_walks_to_douse_does_not_push_its_route_off() -> None:
+    # Fix pass review EX3: leaving the fire being doused in the danger set changed 146 squares' steps and no test saw.
+    me, crate = Body(4.1, 1.1, 0.4), _rect(CRATE.bounds)
+    goal = nav.Goal(rect=crate, within_m=P.douse_reach_m)
+    clear = _go(me, goal, Way(NAV, nav.Danger((), P.danger_m, int(P.danger_steps))), P.effort, arrive_m=0.0)
+    kept_off = _go(me, goal, Way(NAV, nav.Danger((crate,), P.danger_m, int(P.danger_steps))), P.effort, arrive_m=0.0)
+    assert clear != kept_off, "a precondition: from here the crate's own band would change the step"
+    assert decide(me, _seen(fires=(CRATE,)), P, NAV).command == clear
 
 
 def test_with_no_charge_or_a_big_fire_it_warns_instead() -> None:

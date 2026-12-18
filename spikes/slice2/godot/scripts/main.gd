@@ -166,7 +166,7 @@ func _build_scene() -> void:
 	layer.add_child(_vitals)
 	_say_box.position = Vector2(12, 520)
 	_say_box.size = Vector2(520, 32)
-	_say_box.placeholder_text = "say something, Enter to send (Tab: talk to the vendor or the AI)"
+	_say_box.placeholder_text = _say_prompt()
 	_say_box.visible = false
 	var _connected: int = _say_box.text_submitted.connect(_on_say)
 	layer.add_child(_say_box)
@@ -234,7 +234,8 @@ func _on_message(message: Dictionary) -> void:
 		"heard":
 			_show_heard(message)
 		"event":
-			_log_event(JSON.stringify(message))
+			if message.get("what", "") != "ai_heard":  # the heard message has shown it already, in words
+				_log_event(JSON.stringify(message))
 		"error":
 			_log_event(JSON.stringify(message))
 
@@ -519,9 +520,9 @@ func _on_say(text: String) -> void:
 	var said: String = text.strip_edges().left(200)  # the server's MAX_SAY
 	if not said.is_empty() and _net.is_connected_to_server():
 		_net.send({"type": "say", "text": said, "to": _talk_to})
-		_player_label.text = "you, to the %s: %s" % [_talk_to, said]  # an echo, drawn only: the server never sees it
+		_player_label.text = "you, to the %s: %s" % [_listener_name(_talk_to), said]  # an echo, drawn only
 		_said_left_s = LINE_S
-		_log_event("you -> %s: %s" % [_talk_to, said])
+		_log_event("you -> %s: %s" % [_listener_name(_talk_to), said])
 	_say_box.clear()
 	_say_box.visible = false
 	_say_box.release_focus()
@@ -585,18 +586,29 @@ func _demo_input(_delta: float) -> Array:
 	return [Vector2(0.0, 1.0) if walked < 38 else Vector2.ZERO, kindle_now]  # forward: east at the starting orbit
 
 
-## A held mouse drag orbits and tilts the camera. Engine choice: _unhandled_input, not polling, so a click the chat
-## box takes never reaches the camera (Godot offers each event to the UI first). The tilt is drawn only; the orbit,
-## like Q/E's, also sets which way WASD walks (camera-relative input), and reaches the server only as a move's dir.
-## Tab switches who the player talks to, typing or not. _input runs before the GUI, so the say box never takes Tab
-## for its own focus change.
+## Tab switches who the player talks to, typing or not. Engine choice: _input runs before the GUI, so the say box
+## never takes Tab for its own focus change.
 func _input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_TAB:
 		_talk_to = "ai" if _talk_to == "vendor" else "vendor"
+		_say_box.placeholder_text = _say_prompt()  # the box says who, where the player is looking while typing
 		get_viewport().set_input_as_handled()
 
 
+## Who the player's words go to, as the say box shows it.
+func _say_prompt() -> String:
+	return "say something to the %s, Enter to send (Tab: talk to the %s)" % [_listener_name(_talk_to),
+		_listener_name("ai" if _talk_to == "vendor" else "vendor")]
+
+
+func _listener_name(to: String) -> String:
+	return "AI" if to == "ai" else "vendor"
+
+
+## A held mouse drag orbits and tilts the camera. Engine choice: _unhandled_input, not polling, so a click the chat
+## box takes never reaches the camera (Godot offers each event to the UI first). The tilt is drawn only; the orbit,
+## like Q/E's, also sets which way WASD walks (camera-relative input), and reaches the server only as a move's dir.
 func _unhandled_input(event: InputEvent) -> void:
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion == null or motion.button_mask == 0:
@@ -653,7 +665,7 @@ func _hud_text() -> String:
 			"on" if _heat_view else "off", "on" if _cut_away else "off"],
 		_room_line,
 		"WASD move   Shift Overdrive   F kindle   Space strike   Enter talk   Q/E or drag orbit   vendor: %s" % _vendor_state,
-		"talk to (Tab): %s" % ("vendor" if _talk_to == "vendor" else "AI"),
+		"talk to (Tab): %s" % _listener_name(_talk_to),
 	])
 	lines.append_array(_fire_lines)
 	lines.append_array(_events)

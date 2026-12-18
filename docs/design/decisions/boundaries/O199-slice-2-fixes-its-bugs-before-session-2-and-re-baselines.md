@@ -19,7 +19,8 @@ session also showed:
 - it switched between flee and warn 6 times in 3 s, because its threshold has no hysteresis;
 - nothing showed the player who had heard them.
 
-Three parallel reviews (session forensics, the talk pipeline's code, and Maxim at fb34a4b0d) traced the root cause
+Three parallel reviews (session forensics, the talk pipeline's code, and Maxim at fb34a4b0d; kept in
+`docs/design/reviews/slice2_build/session1_*.md`) traced the root cause
 to an addressee that nothing in the stack decides. A tuning change, one value per session, can't fix any of this, so
 the owner chose a fix pass:
 - the say intent names its listener, chosen by the player;

@@ -11,7 +11,8 @@ vendor:
   effort: 0.8              # a walking pace, short of the body's top speed
   flee_flux_w_m2: 2500.0   # 2 kW/m^2 is painful within 45 s (fire_model.md §5, NOAA ALOHA)
   flee_exit_flux_w_m2: 1000.0  # it stops fleeing under about full sunlight's 1 kW/m^2, bearable indefinitely
-  danger_m: 1.0            # its route keeps this far off a burning fire when there is a way round
+  danger_m: 1.0            # its route keeps this far off a burning fire when there is a way round,
+  danger_steps: 6          # paying up to six straight steps (1.2 m) of detour a square to do it
   douse_range_m: 3.0       # a fire this close to the stall is its business
   douse_reach_m: 1.2       # an extinguisher's useful throw
   small_fire_w: 100000.0   # "small": under 100 kW, about 50 s into a fast t-squared fire

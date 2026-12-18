@@ -20,7 +20,9 @@ of a threshold flips state every tick, or flees to safety, sees the flux drop, w
 it against the dumpster for over 100 s while the fire burned.
 
 It senses by oracle, on purpose (plan §3.5): it reads the fires, the flux and the player's core temperature
-straight from the simulation, which lesson 24 rules out for real NPCs. ``decide`` returns a command for the vendor's
+straight from the simulation, which lesson 24 rules out for real NPCs. Its movement knows more still, by the same
+oracle: the whole floor's map (``nav``), every burning fire's footprint, and which refuge is farther from them, none
+of which it perceives (fix pass review, BF4). ``decide`` returns a command for the vendor's
 body and, when dousing, the fire to put out; the simulation applies both, the fire through the applier.
 """
 
@@ -28,11 +30,11 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from slice2_server.body import Body, Command
 from slice2_server.fire import Bounds, Point
-from slice2_server.nav import Goal, Nav, Rect
+from slice2_server.nav import Danger, Goal, Nav, Rect
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,7 @@ class NpcParams:
     flee_flux_w_m2: float
     flee_exit_flux_w_m2: float
     danger_m: float
+    danger_steps: float  # a whole number: a square near a fire costs this many straight steps more (``nav``)
     douse_range_m: float
     douse_reach_m: float
     small_fire_w: float
@@ -74,7 +77,7 @@ class Perception:
     player_core_c: float
     player_warn_c: float
     charges: int
-    state: str  # its own state last tick: each state's exit threshold applies only once it is in it
+    state: str  # its own state last tick, the tree's memory and not a sense: each exit threshold needs it
 
 
 @dataclass(frozen=True)
@@ -100,7 +103,7 @@ def _go(me: Body, goal: Goal, way: Way, effort: float, arrive_m: float = 0.15) -
     """A step toward ``goal`` along the flow field, keeping off the burning fires; still once at its point."""
     if goal.point is not None and math.dist((me.x, me.y), goal.point) <= arrive_m:
         return Command()
-    x, y = way.nav.waypoint(me.x, me.y, goal, way.fires, way.danger_m)
+    x, y = way.nav.waypoint(me.x, me.y, goal, way.danger)
     return _toward(me, x, y, effort, arrive_m=0.0)
 
 
@@ -109,8 +112,7 @@ class Way:
     """What a move needs besides its goal: the floor's field, and the fires to keep off."""
 
     nav: Nav
-    fires: tuple[Rect, ...]
-    danger_m: float
+    danger: Danger
 
 
 def _near(me: Body, bounds: Bounds) -> float:
@@ -129,7 +131,7 @@ def _gap(at: tuple[float, float], bounds: Bounds) -> float:
 
 
 def decide(me: Body, seen: Perception, p: NpcParams, nav: Nav) -> NpcDecision:
-    way = Way(nav, tuple(_rect(f.bounds) for f in seen.fires), p.danger_m)
+    way = Way(nav, Danger(tuple(_rect(f.bounds) for f in seen.fires), p.danger_m, int(p.danger_steps)))
     exit_flux = p.flee_exit_flux_w_m2 if seen.state == "flee" else p.flee_flux_w_m2
     if seen.flux_w_m2 > exit_flux:
         return NpcDecision("flee", _go(me, Goal(point=_refuge(seen.fires, p)), way, 1.0))
@@ -163,7 +165,7 @@ def _douse(me: Body, seen: Perception, p: NpcParams, way: Way) -> NpcDecision | 
     if _near(me, fire.bounds) <= p.douse_reach_m:
         return NpcDecision("douse", Command(), douse=fire.region, target=fire.region)
     # The fire it walks to is no danger to it: it is small, and it is going to put it out.
-    toward = Way(way.nav, tuple(r for r in way.fires if r != _rect(fire.bounds)), way.danger_m)
+    toward = Way(way.nav, replace(way.danger, fires=tuple(r for r in way.danger.fires if r != _rect(fire.bounds))))
     goal = Goal(rect=_rect(fire.bounds), within_m=p.douse_reach_m)
     return NpcDecision("douse", _go(me, goal, toward, p.effort, arrive_m=0.0), target=fire.region)
 

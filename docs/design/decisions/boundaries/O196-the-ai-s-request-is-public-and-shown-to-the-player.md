@@ -17,7 +17,7 @@ exposure from 3 to 2. A blanked request would break O139's "verdict rerunnable b
 the player asked the AI for something. The owner chose from four options: keep the request public; keep it and show the
 player what the AI heard; blank it and amend O139; or take requests from a menu instead of words. The owner chose the
 second. So redaction keeps an `ask`'s `act` and `answered` and blanks only the words and the lines (`redact.py`). The
-client shows "AI heard: <request>" (or "no request") under the player's line when the server's `ai_heard` event
-arrives (`spikes/slice2/godot/scripts/main.gd::_show_heard`, `HEARD_AS`). A misreading of the words is then visible
+client shows "AI heard: <request>" (or "no request") under the player's line when the server's `heard` message
+arrives (O199 moved it there from the `ai_heard` event; `spikes/slice2/godot/scripts/main.gd::_show_heard`, `HEARD_AS`). A misreading of the words is then visible
 the moment it happens, and the player knows what was logged. Lesson 76 holds what this teaches about speech that NPCs
 act on.

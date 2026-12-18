@@ -25,7 +25,7 @@ from pathlib import Path
 from simcore.core.checks import shown
 from slice2_server import LOG_VERSION, SPACINGS_M, config
 from slice2_server.config import LINE_STATES
-from slice2_server.intents import parse
+from slice2_server.intents import Intent, check_order, parse
 from slice2_server.sim import ENGINE as CADENCE
 from slice2_server.sim import Sim
 from slice2_server.wire import WireRefused
@@ -89,12 +89,17 @@ def _require(ok: bool, what: str, where: str) -> None:
 
 def _check_intents(intents: object, where: str) -> None:
     _require(isinstance(intents, list), "intents that aren't a list", where)
+    parsed: list[Intent] = []
     for intent in intents:  # type: ignore[union-attr]
         _require(isinstance(intent, dict), "an intent", where)
         try:
-            parse(intent)
+            parsed.append(parse(intent))
         except WireRefused as exc:
             raise LogRefused(f"{where}: an intent the server doesn't log ({exc.code})") from exc
+    try:
+        check_order(parsed)
+    except WireRefused as exc:
+        raise LogRefused(f"{where}: {exc.detail}, which the server doesn't log") from exc
 
 
 def _check_line(line: object, where: str) -> None:

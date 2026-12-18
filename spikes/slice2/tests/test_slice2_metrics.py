@@ -18,6 +18,7 @@ from slice2_server.metrics import (
     log_meta,
     observe,
     report,
+    said_to,
     session_metrics,
     stat_numbers,
 )
@@ -294,6 +295,20 @@ def test_a_replay_runs_on_the_data_the_session_was_played_on(tmp_path: Path, mon
         (lambda text: text.replace('"tick_s": 0.1', '"tick_s": 0.1, "x": ' + "9" * 5000), "can't be read"),
         (lambda text: text.replace('"mass_kg": 80.0', '"mass_kg": -1.0'), "data this slice can't run on"),
         (lambda text: text.replace('"type": "kindle"', '"type": "fly"'), "an intent the server doesn't log"),
+        # Fix pass review TB1: a say and its ask that disagree replayed to a match, and counted wrong.
+        (
+            lambda text: text.replace(
+                '"heard": true, "text": "spray the stall!", "to": "ai"',
+                '"heard": false, "text": "spray the stall!", "to": "ai"',
+            ),
+            "don't pair",
+        ),
+        (lambda text: text.replace('"to": "ai", "type": "say"}', '"to": "vendor", "type": "say"}'), "don't pair"),
+        (lambda text: text.replace(', {"act": "spray_stall", "answered": true, "type": "ask"}', ""), "don't pair"),
+        (
+            lambda text: text.replace('{"heard": true, "text": "spray the stall!", "to": "ai", "type": "say"}, ', ""),
+            "don't pair",
+        ),
         # Delta 2 (trust SF3): replay's reader was looser than the redactor's; it is the same one now (logbook.read).
         (lambda text: text.replace('"tick": 92}', '"tick": 1e400}'), "a tick the server doesn't log"),
         (lambda text: text.replace('"tick": 92}', '"tick": -1}'), "a tick the server doesn't log"),
@@ -399,6 +414,12 @@ def test_a_cut_off_log_says_it_was_cut_off_before_naming_its_rules(tmp_path: Pat
     text = report(session_metrics(log))
     assert "the session was cut off, with no end record" in text
     assert "recorded under" not in text
+
+
+def test_words_out_of_earshot_are_counted_said_and_not_heard() -> None:
+    # Fix pass review, WI1: every log the tests read had heard on every say, so counting every say as heard passed.
+    says = [Say("a", "vendor", heard=True), Say("b", "vendor", heard=False), Say("c", "ai", heard=False), Kindle()]
+    assert said_to(says) == {"vendor": {"said": 2, "heard": 1}, "ai": {"said": 1, "heard": 0}}
 
 
 def test_the_report_counts_the_words_said_to_each_listener_and_how_many_it_heard() -> None:

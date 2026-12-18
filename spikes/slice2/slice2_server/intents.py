@@ -11,7 +11,7 @@ intents go through ``parse_client``, which refuses an ``ask``; the log reader's 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from simcore.core.checks import shown
@@ -113,7 +113,8 @@ def _say(raw: Mapping[str, object], *, logged: bool) -> Say:
 
 
 def parse_client(raw: Mapping[str, object]) -> Intent:
-    """A client's intent: any the log holds but ``ask``, which only the server makes (``hearing.hear``)."""
+    """A client's intent: any the log holds but ``ask``, which only the server makes (``hearing.hear``), and a say
+    without ``heard``, which only the server decides."""
     if raw.get("type") == "ask":
         raise WireRefused("bad_intent", "ask is the server's, never a client's")
     if raw.get("type") == "say":
@@ -143,3 +144,14 @@ def parse(raw: Mapping[str, object]) -> Intent:
             raise WireRefused("bad_intent", "answered must be true or false")
         return Ask(act, answered)  # type: ignore[arg-type]  # checked just above: None or one of REQUESTS
     raise WireRefused("unknown_type", f"no intent called {str(kind)[:40]!r}")
+
+
+def check_order(parsed: Sequence[Intent]) -> None:
+    """One tick's logged intents in the order the server writes them: an ask right after the say it answers, a heard
+    one to the AI, and every such say followed by its ask (``hearing.record``). Nothing replays ``heard`` and the end
+    digest doesn't hold it, so a log saying the AI didn't hear what it acted on would replay to a match and count
+    wrong (fix pass review, TB1). The ask's act isn't checked against the words: a redacted log blanks them."""
+    for before, after in zip([None, *parsed], [*parsed, None], strict=True):
+        heard_by_ai = isinstance(before, Say) and before.to == "ai" and bool(before.heard)
+        if heard_by_ai != isinstance(after, Ask):
+            raise WireRefused("bad_intent", "a say and an ask that don't pair")

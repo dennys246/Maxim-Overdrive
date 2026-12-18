@@ -9,8 +9,9 @@ This is the usual next step in games, a *flow field*. The floor is a grid, one s
 would stop it. Dijkstra's algorithm then spreads outward from the goal's squares over the standable ones, writing
 each square's cost to reach the goal; moving to the cheapest neighbour from anywhere walks a shortest route, around
 any obstacle, without a path per walker. Steps cost 10 straight and 14 diagonal (whole numbers, so the field is the
-same bit for bit on every run), and a diagonal step never cuts a corner. Squares within ``danger_m`` of a burning fire
-cost ``DANGER_COST`` more to enter, so the route goes around a fire when there is a way.
+same bit for bit on every run), and a diagonal step never cuts a corner. Squares within ``Danger.within_m`` of a
+burning fire cost ``Danger.steps`` straight steps more to enter, so the route goes around a fire when there is a way.
+Both are the vendor's tunables (``npc.yaml``), so a session's log carries them and replays on them.
 
 The steering aims as far down the field as the body can walk in a straight line, checked with collision's own test,
 so it walks lines instead of a staircase and never aims across a corner it would catch on.
@@ -23,7 +24,7 @@ from __future__ import annotations
 
 import heapq
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
@@ -33,7 +34,6 @@ from slice2_server.body import BodyParams, Cells, Mask, blocked
 Square = tuple[int, int]
 Rect = tuple[float, float, float, float]  # x0, y0, x1, y1 in metres: a fire's footprint
 STEPS = ((1, 0, 10), (-1, 0, 10), (0, 1, 10), (0, -1, 10), (1, 1, 14), (1, -1, 14), (-1, 1, 14), (-1, -1, 14))
-DANGER_COST = 60  # per square entered near a fire: six straight steps, so a detour of up to 1.2 m a square is taken
 LOOKAHEAD = 6  # squares down the field the steering tries to aim straight at, to walk lines instead of a staircase
 UNREACHED = -1
 
@@ -62,9 +62,22 @@ def _diagonal_ok(free: list[list[bool]], i: int, j: int, di: int, dj: int) -> bo
     return di == 0 or dj == 0 or (free[i + di][j] and free[i][j + dj])
 
 
-def distances(free: Mask, goals: Iterable[Square], hot: list[list[bool]]) -> list[list[int]]:
+STRAIGHT = 10  # a straight step's cost; a diagonal's is 14, about its length, both in STEPS
+
+
+@dataclass(frozen=True)
+class Danger:
+    """The burning fires a route keeps off: their footprints, how far off, and what entering a square that near costs,
+    in straight steps."""
+
+    fires: tuple[Rect, ...]
+    within_m: float
+    steps: int
+
+
+def distances(free: Mask, goals: Iterable[Square], hot: list[list[bool]], extra: int) -> list[list[int]]:
     """Each square's cost to reach the nearest goal square, or ``UNREACHED``: Dijkstra from the goals outward,
-    each step into a ``hot`` square dearer by ``DANGER_COST``."""
+    each step into a ``hot`` square dearer by ``extra``."""
     nx, ny = free.shape
     ok = free.tolist()
     cost = [[UNREACHED] * ny for _ in range(nx)]
@@ -78,7 +91,7 @@ def distances(free: Mask, goals: Iterable[Square], hot: list[list[bool]]) -> lis
         for di, dj, step in STEPS:
             ni, nj = i + di, j + dj
             if 0 <= ni < nx and 0 <= nj < ny and ok[ni][nj] and _diagonal_ok(ok, i, j, di, dj):
-                nd = d + step + (DANGER_COST if hot[ni][nj] else 0)
+                nd = d + step + (extra if hot[ni][nj] else 0)
                 if cost[ni][nj] == UNREACHED or nd < cost[ni][nj]:
                     cost[ni][nj] = nd
                     heapq.heappush(heap, (nd, ni, nj))
@@ -108,7 +121,7 @@ class Nav:
         self._columns = _columns(cells, feet_z, p)
         self.free = standable(cells, feet_z, p)
         self._ok: list[list[bool]] = self.free.tolist()
-        self._fields: dict[tuple[Goal, tuple[Rect, ...], float], list[list[int]]] = {}
+        self._fields: dict[tuple[Goal, Danger], list[list[int]]] = {}
         self._hot: dict[tuple[tuple[Rect, ...], float], list[list[bool]]] = {}
 
     def update(self, cells: Cells) -> None:
@@ -120,11 +133,11 @@ class Nav:
             self._columns, self.free = columns, standable(cells, self._feet_z, self._p)
             self._ok, self._fields, self._hot = self.free.tolist(), {}, {}
 
-    def waypoint(self, x: float, y: float, goal: Goal, fires: Sequence[Rect], danger_m: float) -> tuple[float, float]:
+    def waypoint(self, x: float, y: float, goal: Goal, danger: Danger) -> tuple[float, float]:
         """Where to steer from (x, y): down the field, as far ahead as a straight line stays on standable squares,
         and at the goal's own point once a straight line reaches it. From a goal square, or with no route at all (no
         standable square near the body reaches the goal), straight at the goal: the old steering, which slides."""
-        cost = self.field_for(goal, fires, danger_m)
+        cost = self.field_for(goal, danger)
         path = self._downhill(self._square(x, y), cost)
         if len(path) <= 1:
             return self._straight(x, y, goal)
@@ -132,15 +145,22 @@ class Nav:
         if cost[path[-1][0]][path[-1][1]] == 0 and goal.point is not None:
             targets.append(goal.point)
         # A shortcut may not cross the fires' band the route went round, unless the body is already in it.
-        hot = self._danger(tuple(fires), danger_m)
+        hot = self._danger(danger.fires, danger.within_m)
         i, j = self._square(x, y)
         avoid = None if hot[i][j] else hot
         return next((t for t in reversed(targets) if self._clear((x, y), t, avoid)), targets[0])
 
-    def field_for(self, goal: Goal, fires: Sequence[Rect], danger_m: float) -> list[list[int]]:
-        key = (goal, tuple(fires), danger_m)
+    def reaches(self, start: tuple[float, float], goal: Goal) -> bool:
+        """Whether a route with no fire leads from ``start``'s square to ``goal``: false when the goal's square, or
+        start's, isn't standable even though the point itself is free, since the field is spread over squares."""
+        i, j = self._square(*start)
+        return self.field_for(goal, Danger((), 0.0, 0))[i][j] != UNREACHED
+
+    def field_for(self, goal: Goal, danger: Danger) -> list[list[int]]:
+        key = (goal, danger)
         if key not in self._fields:
-            self._fields[key] = distances(self.free, self._goal_squares(goal), self._danger(key[1], danger_m))
+            hot = self._danger(danger.fires, danger.within_m)
+            self._fields[key] = distances(self.free, self._goal_squares(goal), hot, danger.steps * STRAIGHT)
         return self._fields[key]
 
     def _square(self, x: float, y: float) -> Square:

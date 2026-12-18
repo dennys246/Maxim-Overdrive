@@ -128,7 +128,7 @@ BOUNDS: dict[str, tuple[float, float]] = {
     # the vendor
     "stall_x": _ALLEY_M, "stall_y": _ALLEY_M, "safe_x": _ALLEY_M, "safe_y": _ALLEY_M, "effort": _FRACTION,
     "safe_end_x": _ALLEY_M, "safe_end_y": _ALLEY_M, "flee_exit_flux_w_m2": (1.0, 1e6), "danger_m": (1e-3, 5.0),
-    "warn_hold_range_m": (1e-3, 50.0),
+    "warn_hold_range_m": (1e-3, 50.0), "danger_steps": (1.0, 1000.0),
     "flee_flux_w_m2": (1.0, 1e6), "douse_range_m": _ALLEY_M, "douse_reach_m": _ALLEY_M, "small_fire_w": (1.0, 1e7),
     "charges": (1.0, 100.0), "warn_range_m": (1e-3, 50.0), "comment_range_m": (1e-3, 50.0),
     "timeout_s": (0.1, 60.0), "max_words": (1.0, 500.0),
@@ -236,6 +236,8 @@ def parse_npc(raw: object) -> NpcConfig:
     if not vendor["charges"].is_integer():
         raise ValueError(f"vendor.charges: must be a whole number, got {vendor['charges']!r}")
     charges = int(vendor.pop("charges"))
+    if not vendor["danger_steps"].is_integer():
+        raise ValueError(f"vendor.danger_steps: must be a whole number, got {vendor['danger_steps']!r}")
     _check_hysteresis(vendor)
     voice = _mapping(top["voice"], "voice")
     if set(voice) != set(_fields(VoiceParams)):
@@ -255,8 +257,8 @@ def _check_hysteresis(vendor: Mapping[str, float]) -> None:
     """Each state's way out is looser than its way in, or the vendor would flip between states every tick."""
     if not vendor["flee_exit_flux_w_m2"] < vendor["flee_flux_w_m2"]:
         raise ValueError("vendor: flee_exit_flux_w_m2 must be under flee_flux_w_m2")
-    if not vendor["warn_hold_range_m"] >= vendor["warn_range_m"]:
-        raise ValueError("vendor: warn_hold_range_m must be at least warn_range_m")
+    if not vendor["warn_hold_range_m"] > vendor["warn_range_m"]:
+        raise ValueError("vendor: warn_hold_range_m must be over warn_range_m")
 
 
 def parse_room(raw: object, *, outdoor_c: float) -> RoomConfig:

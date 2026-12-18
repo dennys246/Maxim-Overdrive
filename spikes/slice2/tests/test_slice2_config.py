@@ -103,6 +103,9 @@ def test_a_bad_fuel_file_is_refused_by_name(change, message: str) -> None:
         # O199's hysteresis: each state's way out looser than its way in, or the vendor flips every tick.
         (lambda r: r["vendor"].update(flee_exit_flux_w_m2=r["vendor"]["flee_flux_w_m2"]), "flee_exit_flux_w_m2 must"),
         (lambda r: r["vendor"].update(warn_hold_range_m=r["vendor"]["warn_range_m"] - 0.1), "warn_hold_range_m must"),
+        # Fix pass review EX3: an equal hold is no hysteresis at all, and was accepted.
+        (lambda r: r["vendor"].update(warn_hold_range_m=r["vendor"]["warn_range_m"]), "warn_hold_range_m must"),
+        (lambda r: r["vendor"].update(danger_steps=6.5), "whole number"),
     ],
 )
 def test_a_bad_npc_file_is_refused_by_name(change, message: str) -> None:
