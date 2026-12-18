@@ -22,7 +22,8 @@ SPIKES = Path(__file__).resolve().parents[2]
 # The test's record for every process it starts, the shipped scorer's `-m` entry and the children its --check starts:
 # Python imports a sitecustomize from PYTHONPATH at start-up, before the scorer, so each reads the test's record and
 # never the tree's, which closes steps as the owner labels them. The shipped code names no other record (review 5p,
-# deltas 3 S-2 and 4 SF-1).
+# deltas 3 S-2 and 4 SF-1). It replaces any sitecustomize the interpreter has (Homebrew's only sets paths). Python
+# turns an error in it into a warning, so every output is checked to name the test's record (delta 5 SF-A).
 _SITECUSTOMIZE = """import os
 from pathlib import Path
 
@@ -41,7 +42,9 @@ def test_a_run_set_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) -
     boot.mkdir()
     (boot / "sitecustomize.py").write_text(_SITECUSTOMIZE, encoding="utf-8")
     record = tmp_path / "closed.yaml"
-    record.write_text(closed.text(closed.Closed({})), encoding="utf-8")
+    record.write_text(
+        "# the test's record: its bytes are not the tree's\n" + closed.text(closed.Closed({})), encoding="utf-8"
+    )
     env = {
         "PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path), "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONPATH": os.pathsep.join(map(str, (boot, SPIKES, SPIKES.parent / "src"))),
@@ -52,7 +55,10 @@ def test_a_run_set_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) -
     for seed in ("1", "2"):
         set_dir = tmp_path / f"set{seed}"
         cmd = [*scored, "--out", str(tmp_path / f"d{seed}.json"), "--draw", str(set_dir)]
-        subprocess.run(cmd, cwd=SPIKES, env={**env, "PYTHONHASHSEED": seed}, check=True, capture_output=True)
+        done = subprocess.run(
+            cmd, cwd=SPIKES, env={**env, "PYTHONHASHSEED": seed}, capture_output=True, text=True, check=False
+        )
+        assert done.returncode == 0, done.stderr  # delta 5 N-B: a refusal shows its text
         drawn.append([(set_dir / f).read_bytes() for f in ("sheet.jsonl", "items.jsonl", "key/key.jsonl")])
     assert drawn[0] == drawn[1]
     key = labels.read_key(tmp_path / "set1" / "key" / "key.jsonl")
@@ -70,3 +76,5 @@ def test_a_run_set_scores_and_draws_alike_under_two_hash_seeds(tmp_path: Path) -
     assert checked.returncode == 0, checked.stdout + checked.stderr
     assert "scorer --check: PASS" in checked.stdout
     assert json.loads((tmp_path / "r.json").read_text())["label_sets"] == ["P-b01"]  # the checked result, written
+    for out in ("d1.json", "d2.json", "r.json"):  # every process read the test's record, --check's children too
+        assert json.loads((tmp_path / out).read_text())["closed_record"] == closed.labels_digest(record)

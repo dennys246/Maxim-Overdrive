@@ -11,7 +11,7 @@ same defect found by more than one lens. The fold is the commit after 2b8df1a.
 - 2b8df1a placed the record where the spike tree's digest reads it. The commit message didn't see that cost: every
   close would drift every run (Wire SF-1).
 
-Each status below is the delta reviewer's, read from the tree (`step5p_delta1.md` to `step5p_delta4.md` for folds 1 to 4).
+Each status below is the delta reviewer's, read from the tree (`step5p_delta1.md` to `step5p_delta5.md` for folds 1 to 5).
 
 | Finding (lenses) | What the fold does | Status |
 |---|---|---|
@@ -96,6 +96,17 @@ Delta 4 set all of delta 3's findings fixed and confirmed fold 4's correction.
 
 | Finding | What fold 5 does | Status |
 |---|---|---|
-| SF-1 SHOULD-FIX: the exit test no longer ran the shipped `-m` entry or a real `--check` | The test runs the shipped scorer again, `--draw` and `--check`, as at ef378c5. Each process, `--check`'s children included, reads the test's record through a test-only `sitecustomize` on its PYTHONPATH; the shipped code names no other record. Proved: red with `sys.exit(main())` emptied; with P closed in the tree, 806 of 806 pass, and red with the bootstrap's record line removed | open, for delta 5 |
-| N-1 NIT: panel scoring met a missing record as a traceback | `closed.record_digest` reads the record first, so it refuses. `test_a_score_refuses_a_missing_record_rather_than_crash` on panel runs; red with the read removed (on batch runs it couldn't fail, since `load` reads the record first) | open, for delta 5 |
-| N-2 NIT: a close's output names the record before the close, unsaid | A comment says so | open, for delta 5 |
+| SF-1 SHOULD-FIX: the exit test no longer ran the shipped `-m` entry or a real `--check` | The test runs the shipped scorer again, `--draw` and `--check`, as at ef378c5. Each process, `--check`'s children included, reads the test's record through a test-only `sitecustomize` on its PYTHONPATH; the shipped code names no other record. Proved: red with `sys.exit(main())` emptied; with P closed in the tree, every spike test passes (807 with N-1's; delta 5 corrected the author's 806), and red with the bootstrap's record line removed | fixed in part (delta 5; the rest is its SF-A) |
+| N-1 NIT: panel scoring met a missing record as a traceback | `closed.record_digest` reads the record first, so it refuses. `test_a_score_refuses_a_missing_record_rather_than_crash` on panel runs; red with the read removed (on batch runs it couldn't fail, since `load` reads the record first) | fixed (delta 5) |
+| N-2 NIT: a close's output names the record before the close, unsaid | A comment says so | fixed (delta 5) |
+
+## Fold 6, for delta 5 (`step5p_delta5.md`)
+
+| Finding | What fold 6 does | Status |
+|---|---|---|
+| SF-A SHOULD-FIX: the test's record was the tree's byte for byte, and Python turns a sitecustomize error into a warning, so a broken bootstrap stayed green while P is open | The test's record carries a comment line, so its bytes differ, and every output (`d1.json`, `d2.json`, `r.json`) must name it by digest. With the tree's record open, the test goes red when `check()` doesn't hand its children the test's record (the reviewer's verified fix) | open (author: fixed) |
+| N-A NIT: the test's sitecustomize replaces the interpreter's | Its comment says so | open (author: fixed) |
+| N-B NIT: a failed draw hid the scorer's refusal | The draw asserts its return code with its stderr | open (author: fixed) |
+
+**Rounds stop here** (author's proposal, the owner may overrule): fold 6 changes one test file and no shipped code;
+the gate on its commit is its check.
