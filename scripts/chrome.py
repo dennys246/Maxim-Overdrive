@@ -300,7 +300,14 @@ class Browser:
         return chunk
 
     def _exit_code(self) -> int | None:
-        return None if self._proc is None else self._proc.poll()
+        """Chrome's exit code once its pipe has ended: its process may end a moment later (delta 4, P0), so this
+        waits for it, as long as any other wait; ``None`` if it outlives that."""
+        if self._proc is None:
+            return None
+        try:
+            return self._proc.wait(timeout=TIMEOUT_S)
+        except subprocess.TimeoutExpired:
+            return None
 
     def _said(self) -> str:
         """The end of Chrome's stderr, which says why it stopped."""

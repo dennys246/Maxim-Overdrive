@@ -83,6 +83,16 @@ a moved clock could read for ever. Red in every run of the author's was luck, no
 
 | Finding | What the fold does | Status |
 |---|---|---|
-| A broken deadline hangs the keeps-sending test and grows its memory (F1, SHOULD-FIX) | The test's size cap is 1 MiB, and its chunk wrapper fails once the wait has read 1000 chunks past the deadline. Correct code green 5 runs in 5. Planted: the check deleted, both cases red 8 runs in 8; the per-message shape, the trickle red 8 in 8 and the stream green; no hang, no fake left running | open |
-| A first arm the platform parse can't read is skipped (F2) | Nothing may stand between `case "$platform" in` and the first arm the parse reads. Planted: a quoted `"macos-x86_64")` first arm (valid shell), red | open |
-| O198 extends a ruling about the mini's build to the Linux pin (F3) | O198 records the acceptance for the macOS build only and says no ruling covers the Linux pin, which only CI installs | open |
+| A broken deadline hangs the keeps-sending test and grows its memory (F1, SHOULD-FIX) | The test's size cap is 1 MiB, and its chunk wrapper fails once the wait has read 1000 chunks past the deadline. Correct code green 5 runs in 5. Planted: the check deleted, both cases red 8 runs in 8; the per-message shape, the trickle red 8 in 8 and the stream green; no hang, no fake left running | fixed (delta 4) |
+| A first arm the platform parse can't read is skipped (F2) | Nothing may stand between `case "$platform" in` and the first arm the parse reads. Planted: a quoted `"macos-x86_64")` first arm (valid shell), red | fixed (delta 4) |
+| O198 extends a ruling about the mini's build to the Linux pin (F3) | O198 records the acceptance for the macOS build only and says no ruling covers the Linux pin, which only CI installs | fixed (delta 4) |
+
+## Fold 5 (after delta 4, `nodegate_delta4.md`)
+
+Delta 4 read 3db3f1b: 0 BLOCKER, 0 SHOULD-FIX, 2 NIT new in the fold, and a SHOULD-FIX that predates it (P0).
+
+| Finding | What the fold does | Status |
+|---|---|---|
+| The exit code is read before the process has ended, so a refusal says "exit None" and its test fails about 1 run in 18 (P0) | `_exit_code` waits for the process, as long as any other wait, and says `None` only if it outlives that. Red first: a fake whose pipe ends a second before it exits failed three runs in three. Tests: that fake, and one that never exits. Planted: `poll()` back, red; no timeout handler, red. 21 of 22 whole-file runs under `-n 6` green at load 88 to 174; the other had 3 failures at load 125, not captured | open |
+| Arms after a stray `*)` are skipped (N1) | The block is cut at a line-anchored fallback arm. Planted: a `macos-*)` glob arm, red; a comment holding `*)` before a third arm, red | open |
+| The Linux pin has no ruling and nothing tracks it (N2) | Asked the owner before the push | open |

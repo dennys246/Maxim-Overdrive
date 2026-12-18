@@ -37,8 +37,11 @@ if MODE in ("deaf", "mute") and ("--version" in sys.argv) == (MODE == "mute"):
 if "--version" in sys.argv:
     print({said!r})
     sys.exit({code})
-if MODE == "exit":
+if MODE in ("exit", "lingers", "outlives"):
     sys.stderr.write("the fake's last words\\n")
+    if MODE in ("lingers", "outlives"):  # as a dying Chrome may: its pipe ends before its process does
+        os.close(4)
+        select.select([], [], [], 1.0 if MODE == "lingers" else None)
     sys.exit(3)
 ENABLED = set()  # as Chrome: a domain's events come only once the page has enabled it
 def send(m):
@@ -226,12 +229,25 @@ def test_a_browser_that_never_answers_misses_its_deadline_and_is_killed(
     assert b._proc.stdin.closed
 
 
-def test_a_browser_that_exits_is_refused_by_its_exit_code(tmp_path: Path) -> None:
+@pytest.mark.parametrize("mode", ["exit", "lingers"])
+def test_a_browser_that_exits_is_refused_by_its_exit_code(tmp_path: Path, mode: str) -> None:
+    # Delta 4, P0: the code was read the moment the pipe ended, before the process had, so it was "exit None".
     with (
-        chrome.Browser(_fake(tmp_path, "exit"), tmp_path / "work") as b,
+        chrome.Browser(_fake(tmp_path, mode), tmp_path / "work") as b,
         pytest.raises(chrome.ChromeError, match=r"Chrome closed its DevTools pipe \(exit 3\): the fake's last words"),
     ):
         b.open(tmp_path / "page.html")
+
+
+def test_a_browser_whose_process_outlives_its_pipe_is_refused_without_a_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(chrome, "TIMEOUT_S", 0.5)  # the wait for its exit, and the exit's kill
+    with (
+        chrome.Browser(_fake(tmp_path, "outlives"), tmp_path / "work") as b,
+        pytest.raises(chrome.ChromeError, match=r"closed its DevTools pipe \(exit None\): the fake's last words"),
+    ):
+        b.call("Browser.getVersion", {}, timeout_s=60)  # the pipe's end, not this wait, ends it however slow the start
 
 
 @pytest.mark.parametrize("mode", ["stream", "trickle"])
@@ -368,8 +384,9 @@ def test_the_installer_and_the_driver_know_the_same_platform_builds() -> None:
     block = installer[
         installer.index('case "$platform" in') : installer.index("esac", installer.index('case "$platform"'))
     ]
-    head, *arms = re.split(r"^\s*[a-z0-9_-]+\)", block.split("*)")[0], flags=re.MULTILINE)
-    assert head.strip() == 'case "$platform" in'  # delta 3, F2: an arm the parse can't read is never skipped
+    named = re.split(r"^\s*\*\)", block, flags=re.MULTILINE)[0]  # up to the fallback arm (delta 4, N1)
+    head, *arms = re.split(r"^\s*[a-z0-9_-]+\)", named, flags=re.MULTILINE)
+    assert head.strip() == 'case "$platform" in'  # delta 3, F2: an arm the parse can't read joins no arm unseen
     bins = [re.findall(r"\$(CHROME_\w+_BIN)", arm) for arm in arms]
     assert sorted(b for found in bins for b in found) == sorted(chrome.PLATFORM_BIN.values())
     assert all(len(found) == 1 for found in bins)
