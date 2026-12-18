@@ -209,11 +209,9 @@ grid-free unit tests (Executor S11).
 
 - **One rate law,** FDS's n-step Arrhenius, r = A·(ρ_s/ρ_s0)^n·ρ_s0·e^(−E/RT). The threshold law (a) is dropped:
   published kinetics (§4.5) give it no source for T_p and L_g.
-- **The cutoff** (O179): below T_cut the rate is exactly zero (`np.where`, never a gather). Cooling only approaches
-  T∞, so T_cut ≥ T∞,max + δ, the chemistry file's cited ambient cap and margin; 6.0b refuses a warmer scene. Over t =
-  1,500 s `FuelCatalogue` holds each recipe to Σw^min(n,1)·k(T_cut)·t ≤ 2.87×10⁻⁵ of its mass (w each reactant's largest
-  share), and that mass's Σ|ΔH|/c̄ ≤ 0.05 K (c̄ its least c at T∞,max + δ): half the last digit of §4.6's
-  spreads (O190 R2, R5). The game's t is 6.2's sleep cap.
+- **The cutoff** (O179): T_cut ≥ T∞,max + δ, the chemistry file's cited ambient cap and margin (cooling only
+  approaches T∞; 6.0b refuses a warmer scene). Below it a reaction's progress is deferred, never dropped, and a cold
+  object sleeps: `deferred_extent.md` owns both (O194).
 - **The frozen-T update is exact for any n:** ρ_new = max(0, ρ^(1−n) − (1−n)kΔt)^(1/(1−n)), exactly 0 past the
   depletion time ρ^(1−n)/((1−n)k). The naive form gave 155 kg/m³ from 10⁻³, or NaN (D, DP FS-S1). The heat sink
   comes from the mass consumed.
@@ -351,7 +349,7 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
   `duplicate_id`; `variant_bounds` (min > max, default outside, two variants on one loading, a written loading off its
   default; recipe-level); `range_exceeds_limits` (each kind's largest object, slabs ≤ 2 mm); `joint_loading` at every
   corner (loadings past the void, bulk density within a derived tolerance); retention caps (a skeleton that can
-  become liquid; loadings as their least dense liquid); `node_count` (§1.2); §4.2's bounds.
+  become liquid; loadings as their least dense liquid); `node_count` (§1.2).
 - **Recipes load in sorted file name order,** ids from the files. Game recipes arrive with step 8's `content/`; engine
   tests use synthetic fixtures under `tests/fixtures/fire/`.
 - **The shipped-data test** keys readers by file; an unowned file stays an error.
@@ -382,12 +380,12 @@ In `generated/refusals.md`'s enum, each tested at its gate:
 
 ### 5.4 Digest and ledger
 
-- **Digested:** every `FuelStore` table but `contact` (derived), with `pending` and the counter. Empty tables add no
-  bytes.
+- **Digested:** every `FuelStore` table but `contact` (derived), with `pending`, the counter and deferred extent's
+  state (`deferred_extent.md` §6). Empty tables add no bytes.
 - **Reductions** over objects or nodes are `bincount` or fixed-order sums over the full table in key order, never
   `np.sum` over a gathered subset (DP-S2: 56 of 200 mismatches).
 - **Ledger,** in tile §5.4's equation:
-  - storage: Δ(nodes) sensible, Δ(inventory) at reference enthalpies, Δ(skins);
+  - storage: Δ(nodes) sensible, Δ(inventory) at reference enthalpies, Δ(skins), Δ(deferred heat);
   - input: `incident_absorbed`, supplied by the cone harness and the torch, its test ledger naming the heater and
     the prescribed flame;
   - output: `open_air_loss`, `contact_to_cells`, `pyrolysate_out` (gas products at their temperature),
@@ -399,7 +397,7 @@ In `generated/refusals.md`'s enum, each tested at its gate:
 
 6.0–6.1 builds no save. Step 9 takes:
 - a version, a loader (decoding in loaders, construction in the core), a gate row, a round trip and a golden;
-- every `FuelStore` table but `contact`, plus `pending`, the counter and pilots (`torch_pilot.md` §2); `contact` rebuilt on load, never read;
+- every `FuelStore` table but `contact`, plus `pending`, the counter, pilots (`torch_pilot.md` §2) and deferred extent's state; `contact` rebuilt on load, never read;
 - name maps for `recipe_id` and `region_id`, remapped by name;
 - offsets monotone, in bounds and matching the segments' parts; per-part node counts equal to the recipe's node rule
   for the saved geometry; thicknesses positive and summing; part areas summing; the counter above the largest id;
