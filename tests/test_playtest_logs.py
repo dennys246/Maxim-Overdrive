@@ -42,7 +42,7 @@ WORDS = {
         "spray_room",
         "spray_dumpster",
         "spray_stall",
-    },  # fmt: skip
+    },
     ("line", "speaker"): {"vendor", "ai"},  # slice 2: who spoke a line
     ("line", "source"): {"llm", "canned"},
     ("client",): {"joined", "left"},
