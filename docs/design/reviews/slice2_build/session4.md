@@ -11,7 +11,8 @@ heard you: <act>" when the words named one, and "AI heard you (no action asked)"
 the wire, the log and replay are unchanged.
 
 Checked before play: `main.gd` parses and type-checks in Godot 4.7.2 with warnings as errors (a scratch copy of the
-client, imported fresh; two planted type errors were caught, and the copy was restored), and the label's source tests
+client, imported fresh; two planted type errors were caught: `NO_ACT_ASKED` typed `int` with a String value, and
+the local `shown` left untyped; the copy was restored), and the label's source tests
 (`test_slice2_room_readers.py`) go red with the old label put back. The label was not seen in a running client before
 play: `godot_check` doesn't cover the spike (B62).
 
