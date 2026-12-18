@@ -104,7 +104,7 @@ def test_the_client_reads_exactly_the_welcome_keys_the_server_sends() -> None:
 
 
 def test_the_client_names_every_request_the_ai_can_hear() -> None:
-    # O196: the player sees what the AI heard. A request the client can't name would show as "no request", a lie.
+    # O196: the player sees what the AI heard. A request the client can't name would show as "no action asked", a lie.
     from slice2_server import ai  # noqa: PLC0415
 
     source = MAIN_GD.read_text()
@@ -112,4 +112,11 @@ def test_the_client_names_every_request_the_ai_can_hear() -> None:
     assert set(re.findall(r'^\t"(\w+)":', table, flags=re.MULTILINE)) == set(ai.REQUESTS)
     # The server's heard message carries the act (Server._tell_heard), and the client shows it from there.
     assert '"heard":\n\t\t\t_show_heard(message)' in source
-    assert 'HEARD_AS.get(act, "no request")' in source
+    assert 'shown = "AI heard you: " + HEARD_AS[act] if act is String and HEARD_AS.has(act) else NO_ACT_ASKED' in source
+
+
+def test_words_that_ask_no_act_are_shown_as_heard_not_as_unanswered() -> None:
+    # Session 3: "AI heard: no request" read as "no reply", though the AI's voice answers every line it hears.
+    source = MAIN_GD.read_text()
+    assert 'const NO_ACT_ASKED: String = "AI heard you (no action asked)"' in source
+    assert '"no request"' not in source, "the old label, read as no reply"

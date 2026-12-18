@@ -27,6 +27,7 @@ const HEARD_AS: Dictionary = {
 	"spray_stall": "spray the stall",
 	"spray_dumpster": "spray the dumpster",
 }
+const NO_ACT_ASKED: String = "AI heard you (no action asked)"  # its voice still answers: the label says only that
 const RESEND_S: float = 0.25
 const RATE_SMOOTHING: float = 0.3  # weight of the newest core-temperature rate: a time constant of about 0.3 s at 10 Hz
 const STEADY_C_S: float = 0.1  # below this the core reads "steady"
@@ -248,7 +249,8 @@ func _on_message(message: Dictionary) -> void:
 
 
 ## The server's heard message: the player's line gains who heard it, or that no one did, and for the AI what it
-## took the words to ask; it stays up as long again.
+## took the words to ask; it stays up as long again. Words that ask for no act still reach the AI, and its voice still
+## answers them, so the label says it heard and that no action was asked: session 3 read the old label as no reply.
 func _show_heard(message: Dictionary) -> void:
 	var to: String = message.get("to", "")
 	var act: Variant = message.get("act")
@@ -257,7 +259,7 @@ func _show_heard(message: Dictionary) -> void:
 	if not message.get("heard", false):
 		shown = "no one heard: the %s is out of earshot" % ("vendor" if to == "vendor" else "AI's camera")
 	elif to == "ai":
-		shown = "AI heard: " + (HEARD_AS.get(act, "no request") if act is String else "no request")
+		shown = "AI heard you: " + HEARD_AS[act] if act is String and HEARD_AS.has(act) else NO_ACT_ASKED
 	else:
 		shown = "the vendor heard"
 	_player_label.text = said + "\n" + shown
