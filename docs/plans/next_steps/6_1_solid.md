@@ -27,11 +27,12 @@ grading is reported honestly, held out.
 6. **Validation and the fit** (§4.5): the pre-registered fitter (objective, bounds, seeds) committed before it runs;
    held-out grading for R0 and R1; a miss ships as a Known gap with its numbers (CLAUDE.md's three kinds of bar), and
    nothing is tuned to pass.
-7. **§6's tests that belong to 6.1** (the closed forms, equilibrium, the floor and positivity, dt halving, nodes
-   halved, flash at two steps, the non-uniform heater, the coupling frequency, the work counters, offset and subset at
-   1 and N threads), each with the failure §6 names. §6's bars that predate the 2026-11-21 rule (within 1 K, > 10%,
-   max(0.5 s, 3%), max(1 s, 5%)) are derived before measurement from the scheme's error at the spacing, never wider
-   than today's number without the owner's ruling; one left underived goes on B30 in your commit.
+7. **§6's tests that belong to 6.1** (the closed forms, equilibrium, the floor and positivity with a zero-rate node
+   keeping its densities bit for bit for n = 0.5 and 1.5 (`validity_floor.md` §1, §5), dt halving, nodes halved,
+   flash at two steps, the non-uniform heater, the coupling frequency, the work counters, offset and subset at 1 and
+   N threads), each with the failure §6 names. §6's bars that predate the 2026-11-21 rule (within 1 K, > 10%, max(0.5
+   s, 3%), max(1 s, 5%)) are derived before measurement from the scheme's error at the spacing, never wider than
+   today's number without the owner's ruling; one left underived goes on B30 in your commit.
 8. **The convergence study** (CLAUDE.md's verification rule; `tests/test_heat.py`'s pattern), only against references
    exact in the continuum limit of the discretised equations: the thick-slab t_ig and §6's erfc profile at 60 s, with
    the slab deep enough that its back face stays at T₀ within the window, and for a finite slab the constant-flux
@@ -72,8 +73,7 @@ runs, as a design review.
 
 ## Ids
 
-For each id you need, ask the owner for it, as `rules.md` ("Records") says, until planning_3 question 9 is ruled; if it
-is ruled as recommended, take the next free id at writing time, checked against `main` and every open branch.
+For each id you need, mint it as `records_layout.md` §5 says (O200).
 
 ## Exit test
 

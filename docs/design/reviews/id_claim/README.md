@@ -26,6 +26,7 @@ which must stay theirs. Each reads independently; the reports are kept here verb
 - **The race it can't close.** Two sessions running `next-id` at once both get the same answer. The command narrows
   the window from "until someone looks at every branch" to "between the run and the commit", and the generated index
   conflict (records_layout §5) still detects what slips through.
-- **Remote branches are as last fetched.** `--fetch` refreshes them; the command never fetches unasked.
+- **Remote branches are as last fetched.** `--fetch` refreshes them; the command never fetches unasked. (Superseded
+  by O200: it fetches by default, and `--no-fetch` reads them as last fetched.)
 - **It reports `.worktrees/rulings-draft`**, a detached worktree whose uncommitted drafts reuse ids main holds under
   other slugs. That's someone's work in progress; this branch doesn't touch it.

@@ -13,10 +13,11 @@ This module reads what such a check needs, from this repository's git and each w
 - each worktree's staged and uncommitted records: the names in its index or on its disk that its ``HEAD`` lacks, and
   the roadmap items its index or disk holds that its ``HEAD`` doesn't.
 
-What it can't do: it doesn't make anyone run it (that is the owner's ruling on O177), and it closes no race. Two
-sessions that run it before either writes its record get the same id; an id shows to sessions on this machine once
-its file is on disk, so write the record right after. Branches another machine pushed show only after a fetch. The
-generated index's conflict and ``renumber`` (records_layout §5) still settle what slips through.
+What it can't do: it doesn't make anyone run it (O200 makes that the rule, records_layout §5), and it closes no race.
+Two sessions that run it before either writes its record get the same id; an id shows to sessions on this machine once
+its file is on disk, so write the record right after. Branches another machine pushed show only once fetched, which
+the command does first unless told ``--no-fetch``. The generated index's conflict and ``renumber`` (records_layout §5)
+still settle what slips through.
 
 Ids come from record file names (``records.id_of_file``), which ``records.read_record`` holds equal to each record's id,
 and from roadmap rows (``lint_ids.roadmap_items``). A **counter** is what one series of ids counts in: ``lesson``,
@@ -29,8 +30,9 @@ roadmap item is held by its id alone: its row's text is edited in place, so no n
 one edited, and no ``OD-`` id is reported as a collision. ``next_id`` is still past every one, and two branches adding a
 row of one id meet in one file at the merge, where ``lint_ids.check_roadmap_ids`` refuses the second.
 
-It only reads. Git runs with ``GIT_OPTIONAL_LOCKS=0``, so no command refreshes another worktree's index, and without
-the variables that point git at a repository (``GIT_DIR`` and the like), so each worktree's git is its own.
+It only reads (the command's fetch, in ``records_cli.claimed``, is the one write). Git runs with
+``GIT_OPTIONAL_LOCKS=0``, so no command refreshes another worktree's index, and without the variables that point git at
+a repository (``GIT_DIR`` and the like), so each worktree's git is its own.
 """
 
 from __future__ import annotations
