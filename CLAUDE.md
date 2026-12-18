@@ -99,7 +99,8 @@ the measured checks, advisory.
 - `src/simcore/host/`: the process that owns the world and talks to clients: `tokens.py` (per-launch tokens),
   `sessions.py` (sessions, `TimeAuthority`, `HostOnly`), `server.py` (the WebSocket handshake, boundaries §5.3),
   `intent_log.py` (the intent log's format and its reader; sim_core §14), `intent_log_v0.py` (v0's frozen forms and
-  its migration), `lane_chains.py` (the log's lane chains), `recorder.py` (`Recorder`, its writer),
+  its migration), `lane_chains.py` (the log's lane chains), `log_step.py` (a logged tick, stepped, and how it
+  ended), `recorder.py` (`Recorder`, its writer),
   `replay.py` (tier-1 replay: a log against the world its documents build) and `environment.py` (the recording
   environment a header reports)
 - `src/simcore/verify/`: the verification harness (`docs/design/verify_harness.md`): convergence studies, agreement

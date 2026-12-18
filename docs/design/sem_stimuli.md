@@ -271,18 +271,19 @@ Frames are recomputed, not logged (`boundaries.md` §6.2).
 - **Lanes, never dense ids.** A **row lane** exists per row the world is built with, over its sites: the NPCs' site sets
   (`phase1/agents`), or a test-only row's probe points in metres (O191). It is keyed by `(name, derivation_version,
   producers)`, `producers` being the sorted `(law, version)` closure upstream of its `reads` over the laws' declared
-  reads and writes. Each tick, step 4 digests each lane's `(site key, site index, value)` rows in site-key order,
-  encoded as `sim_core.md` §9's members with values as int64 quanta of the row's quantum; the `TickReport` carries them,
-  and the log chains them (§14 there). An **events lane** per NPC covers `BodyFrame.events`, as coalesced. Each NPC's
-  **bound lane** chains, independent of delivery, the reduced values in binding order plus the receipts produced that
-  tick, keyed by `(npc_key, BoundFrame version, receipt-vocabulary version, bindings_digest, reduce version, bound row
-  keys)`; T9 holds delivery to it. Per-NPC lanes, keyed on `join` and logged from then, need a format bump (v1 lists
-  lanes in its header).
+  reads, writes and Topology requests (O195). Each tick, step 4 digests each lane's `(site key, site index, value)` rows
+  in site-key order, encoded as `sim_core.md` §9's members with values as int64 counts of the row's quantum, ties to
+  even; the `TickReport` carries them, and the log chains them (§14 there). An **events lane** per NPC covers
+  `BodyFrame.events`, as coalesced. Each NPC's **bound lane** chains, independent of delivery, the reduced values in
+  binding order plus the receipts produced that tick, keyed by `(npc_key, BoundFrame version, receipt-vocabulary
+  version, bindings_digest, reduce version, bound row keys)`; T9 holds delivery to it. Per-NPC lanes, keyed on `join`
+  and logged from then, need a format bump.
 - **Replay compares lanes by name.** A lane in one header only or with a changed key is reported; differing chains under
   an equal key make the replay inexact; either is refused if an NPC in the log bound the lane (from `phase1/agents`).
-  Replay names the first tick the combined chain differs (when both list the same lanes) and the lane whose
-  `lane_chains` first differ, and goes on; a difference it names no lane for counts as bound when any lane in the log is
-  (O191). A law change is refused by the world part first; `producers` say which lanes it reaches (D13).
+  Replay chains the log's lanes with unchanged keys, naming the first tick their combined chain differs when they are
+  all the log's, else the first `lane_chains` line showing it, and ticks after the last are unchecked, so inexact
+  (O195). It names every lane whose `lane_chains` differ; an unnamed difference counts as bound when any lane in the log
+  is (O191).
 - **The header's stimulus slots** are `boundaries.md` §6.3's.
 - **The save** holds all carried `core/body` and `core/stimuli` state as the registry and §7.1 declare it, contact
   sub-meshes and pending events included; a save anywhere reloads bit-identical.

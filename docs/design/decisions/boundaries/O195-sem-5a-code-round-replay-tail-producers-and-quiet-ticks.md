@@ -12,10 +12,10 @@ owner_section:
 amends:
 - O191
 ---
-**The SEM 5a code round: an uncheckable lane tail makes a replay inexact; producers follow the Topology requests
-laws declare; a tick opens the cell window only for a law that writes cells (owner, 2026-12-17).** Source: the owner's
-answers to the SEM 5a session on the code round's findings (`docs/design/reviews/sem_5a/code_*.md`), each the recommended option.
-Stated in `sem_stimuli.md` §5, `sim_core.md` §6 and §14.
+**The SEM 5a code round: an uncheckable lane tail makes a replay inexact; producers follow the Topology requests laws
+declare; a tick opens the cell window only for a law that writes cells (owner, 2026-12-17).** Source: the owner's
+answers to the SEM 5a session on the code round's findings (`docs/design/reviews/sem_5a/code_*.md`), each the
+recommended option. Stated in `sem_stimuli.md` §5, `boundaries.md` §6.3 and the field registry (`sim_core.md` §6).
 
 - **1. The lane tail (Executor E2, Architecture A1, Wire W1, Determinism D1, Bio-faithful BF-1, Trust TB1).** Replay
   chains over the log's lanes, so the combined hash is compared on every published tick whenever the replaying world

@@ -451,8 +451,8 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   refused on mismatch.
 - **The log's root id and the segment number** (each restore opens a segment), recorded so replay reproduces
   `session_id` (O43, O45; `npcs_and_sem.md` §6.6).
-- **The SEM stimulus slots:** `lanes`, each row lane's key by name, from the world's rows (null without), judged by
-  `sem_stimuli.md` §5. Null until `phase1/agents`, then judged through the lane keys holding them, else reported:
+- **The SEM stimulus slots:** `lanes`, each row lane's key once, in name order, from the rows (null without), judged
+  by `sem_stimuli.md` §5. Null until `phase1/agents`, then judged through the lane keys holding them, else reported:
   `stimulus_schema_version`, `rows` (by sorted name, with unit, site set and version), `binding_vocabulary`, `id_maps`,
   the `BoundFrame` version and `receipt_version` (§6.2 there). `constants` (K tolerance and its Ω error, the event byte
   budget, the largest cognition divisor, the maximum emitter count, refresh and clustering parameters, cutoff floors),

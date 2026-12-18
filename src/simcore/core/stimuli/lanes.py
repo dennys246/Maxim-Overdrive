@@ -2,8 +2,9 @@
 ``(name, derivation_version, producers)``, and digested at the tick's step 4 (§4.1).
 
 ``producers`` is the sorted ``(law, version)`` set of every law upstream of the row's ``reads``: the closure over the
-laws' declared reads and writes, at any cadence. A law bumped anywhere upstream changes the key, so a replay can say
-which lanes a law change reaches (D13), while the world part refuses the change first.
+laws' declared reads and writes, at any cadence, a law that may request world edits writing what Topology writes
+(O195). A law bumped anywhere upstream changes the key, so a replay can say which lanes a law change reaches (D13),
+while the world part refuses the change first.
 
 A lane's digest is SHA-256 over its rows in site-key order, each row its site key (a u64 length and its UTF-8 bytes),
 its site index (a u64) and its value as an int64 count of the row's quantum (little-endian; `sim_core.md` §9's
@@ -39,7 +40,11 @@ class Site:
 
 
 class Row(Protocol):
-    """A row the world is built with: what it reads, at which sites, and its value at each, rounded to its quantum."""
+    """A row the world is built with: what it reads, at which sites, and its value at each, rounded to its quantum.
+
+    Provisional until the agent line builds the first row a sense reads: 5a's only row is a test's probe, which reads
+    the cell under each point, a lab instrument (ANALOG), not a sense. A sense's row reads a reduction over a volume in
+    metres, never "a cell" (CLAUDE.md; `sem_stimuli.md` §3)."""
 
     @property
     def name(self) -> str: ...
@@ -71,6 +76,15 @@ class LaneKey:
         return {"name": self.name, "derivation_version": self.derivation_version, "producers": producers}
 
 
+_TOPOLOGY_FIELDS = frozenset(f.name for f in registry.FIELDS if registry.TOPOLOGY in f.writers)
+
+
+def _writes(law: Law) -> set[str]:
+    """What ``law`` writes, itself or through Topology: a law that may request world edits is upstream of every field
+    Topology writes on its behalf (`fields.REQUESTS`, O195)."""
+    return set(law.writes) | (set(_TOPOLOGY_FIELDS) if registry.requests_of(law.name) else set())
+
+
 def lane_key(row: Row, laws: Sequence[Law]) -> LaneKey:
     """``row``'s key under ``laws``: every law that writes what the row reads, or what such a law reads, and so on."""
     wanted, found = set(row.reads), dict[str, int]()
@@ -78,7 +92,7 @@ def lane_key(row: Row, laws: Sequence[Law]) -> LaneKey:
     while grew:
         grew = False
         for law in laws:
-            if law.name not in found and wanted & set(law.writes):
+            if law.name not in found and wanted & _writes(law):
                 found[law.name] = law.version
                 wanted |= set(law.reads or ())
                 grew = True
@@ -106,7 +120,10 @@ def check_rows(rows: Sequence[Row]) -> None:
 def _quanta(value: float, quantum: float, where: str) -> int:
     if not math.isfinite(value):
         raise ValueError(f"{where} is {value}: a lane digests finite values only")
-    return round(value / quantum)  # ties to even; struct refuses a count past int64
+    count = value / quantum
+    if not math.isfinite(count) or not -(2**63) <= round(count) < 2**63:
+        raise ValueError(f"{where} is {value}: past an int64 count of its quantum {quantum}")
+    return round(count)  # ties to even
 
 
 def lane_digest(row: Row, values: Sequence[float]) -> bytes:

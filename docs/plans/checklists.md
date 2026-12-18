@@ -317,6 +317,10 @@ fails.
   and a fixed point source (DPH-S4).
 - From the SEM 5a half (O177): the `body_points` container (A3-S4) and the `agent_ready` and `agent_failed` record
   kinds (`sem_stimuli.md` §4.5, `boundaries.md` §6.1), keyed on `body_key`, a vocabulary bump.
+- The first per-tick law (from the SEM 5a code round, Executor E4, Bio-faithful BF-5, O195): its input contract
+  (`Physics.run_tick` passes empty inputs and calls no `prepare`), a stability check at `tick_seconds`, and a test
+  that §4.1's order (contact, tissue, needs, couplings) is the law tuple's; one that writes no cell field leaves a
+  quiet tick's cell window unopened.
 - Intent log v2 (O191): a v1 log migrates (`sim_core.md` §14); a test reads `tests/fixtures/replay/v1/` whole and
   refuses it on replay by its vocabulary (`bodies.md` §6.1).
 - `join` and `leave` (`bodies.md` §6.2, `boundaries.md` §6.2; from the SEM 5a half, O177): a golden per line kind; two

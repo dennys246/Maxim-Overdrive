@@ -48,6 +48,13 @@ class NameRegion:
 Request = Destroy | Paint | NameRegion
 
 
+def kind_of(request: Request) -> str:
+    """``request``'s kind, as the field registry names the kinds a law may request (`fields.REQUEST_KINDS`)."""
+    if isinstance(request, Destroy):
+        return "destroy"
+    return "paint" if isinstance(request, Paint) else "name_region"
+
+
 def apply(grid: MaterialGrid, requests: Iterable[Request]) -> int:
     """Carry out one batch of world-edit requests, in the order they come, inside the open window. Returns the cells
     destroyed. The batch is one block of Topology's, so the grid bumps ``topology_version`` once if it changed

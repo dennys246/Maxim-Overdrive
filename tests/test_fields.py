@@ -72,10 +72,21 @@ def test_the_fuel_tables_are_reserved_owned_here_and_read_by_nothing_yet():
 
 def test_the_sem_seams_are_reserved_and_every_reserved_field_is_named_here():
     # sem_stimuli.md §7.1 (the SEM 5a half, DP-F-N1): contact's exchange and the radiant emitters, reserved with no
-    # writer, rebuilt each tick, so neither saved nor digested; and no field is reserved that this test doesn't name.
+    # writer; the exchange is carried from contact's tick to the solid's physics step, so saved and digested (sim_core
+    # §5.1; code round BF-3), the emitters rebuilt each tick; and no field is reserved that this test doesn't name.
     seams = {s.name: s for s in fields.FIELDS if s.name in ("contact_exchange", "radiant_emitters")}
-    assert all(s.reserved and s.writers == () and not s.saved and not s.digested for s in seams.values())
+    assert all(s.reserved and s.writers == () for s in seams.values())
+    exchange, emitters = seams["contact_exchange"], seams["radiant_emitters"]
+    assert (exchange.saved, exchange.digested, emitters.saved, emitters.digested) == (True, True, False, False)
     assert (seams["contact_exchange"].units, seams["radiant_emitters"].units) == ("J", "W")
     assert not set(fields.cell_fields()) & set(seams.values())
     fuel = {"fuel_objects", "fuel_segments", "fuel_nodes", "fuel_contact", "fuel_pending"}
     assert {s.name for s in fields.FIELDS if s.reserved} == fuel | set(seams)
+
+
+def test_only_the_laws_the_registry_lists_may_request_world_edits_and_only_of_known_kinds():
+    """O195: Topology writes on a law's behalf only for the kinds `REQUESTS` lists; every kind is one Topology has."""
+    assert set(fields.REQUESTS) <= set(fields.LAW_NAMES)
+    assert all(set(kinds) <= set(fields.REQUEST_KINDS) for kinds in fields.REQUESTS.values())
+    assert fields.requests_of("damage.thermal") == ("destroy",)
+    assert fields.requests_of("heat") == ()

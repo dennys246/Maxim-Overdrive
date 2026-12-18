@@ -2,7 +2,7 @@
 its header's migration to v1.
 
 A v0 log is read, never written. Each of its lines is checked in its own version's one form: its header line is the line
-the migrated header writes, migrated back (`header_line`), and its tick lines are read by v0's tick schema and gain null
+the migrated header writes, migrated back (`to_v0`), and its tick lines are read by v0's tick schema and gain null
 lanes. A v0 header's SEM slots were reserved and always null (O123): v1 renames ``vocabulary`` to
 ``binding_vocabulary`` (`boundaries.md` §6.3) and refuses a v0 header that fills any slot (``bad_shape``), since no v0
 writer could.

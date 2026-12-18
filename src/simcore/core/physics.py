@@ -18,12 +18,12 @@ from collections.abc import Iterable, Iterator, Sequence
 
 from simcore.core import damage, heat, topology
 from simcore.core.exposure import Exposure, Source
-from simcore.core.fields import FIELDS, LAW_NAMES
+from simcore.core.fields import FIELDS, LAW_NAMES, requests_of
 from simcore.core.grid import MaterialGrid, Point
 from simcore.core.law import STATELESS, Cadence, Changes, Law, LawInputs, LawState, Load, LoadEffect
 from simcore.core.stepping import substep_loop
 from simcore.core.work import Work
-from simcore.core.writers import WriterToken, claim
+from simcore.core.writers import UndeclaredWriter, WriterToken, claim
 
 DEFAULT_LAWS: tuple[Law, ...] = (damage.LOADS, heat.HEAT, damage.THERMAL)
 
@@ -85,7 +85,15 @@ def _step_with(
     if law.reads is None:  # only Topology reads anything; a law declares what it reads (PR 2 delta, D1)
         raise ValueError(f"{law.name} declares no reads; a law names the fields it reads")
     with grid.as_writer(token, reads=law.reads):
-        return law.step(grid, dt_s, inputs, state)
+        return _declared(law, law.step(grid, dt_s, inputs, state))
+
+
+def _declared(law: Law, changes: Changes) -> Changes:
+    """``changes``, refused unless each request is of a kind the registry lets ``law`` hand Topology (O195)."""
+    undeclared = sorted({topology.kind_of(r) for r in changes.requests} - set(requests_of(law.name)))
+    if undeclared:
+        raise UndeclaredWriter(f"{law.name} requests {undeclared} of Topology, which the field registry doesn't list")
+    return changes
 
 
 def _one_batch(requests: Iterable[topology.Request], changes: Sequence[Changes]) -> Iterator[topology.Request]:
@@ -142,12 +150,21 @@ class Physics:
             raise RuntimeError(f"the loads reported {predicted} destroyed cells, but Topology destroyed {destroyed}")
         return effects
 
-    def run_tick(self, seconds: float) -> None:
+    def run_tick(self, seconds: float, *, cells: bool) -> None:
         """Step each per-tick law once over the tick, in tuple order, inside the window (``sem_stimuli.md`` §4.1's
-        step 3: after the records apply, before physics). Each counts one substep. It moves no clock."""
+        step 3: after the records apply, before physics). Each counts one substep. It moves no clock. Without
+        ``cells`` (no cell window this tick), each steps reading its declared fields at rest.
+
+        A per-tick law gets no prepared inputs and no stability bound: ``prepare`` and its exposure, and the bound the
+        substep loop refines to, are a per-substep law's (sim_core.md §5). The step that builds the first per-tick law
+        (5b) gives it an input contract and holds it stable at ``tick_seconds`` (checklist "Step 5b")."""
         group = self.group(Cadence.PER_TICK)
         for law in group:
-            run_law(self._grid, law, seconds, LawInputs(), state=self._states[law.name])
+            if cells:
+                run_law(self._grid, law, seconds, LawInputs(), state=self._states[law.name])
+            else:  # no cell window this tick: the law writes no cell field and requests nothing (O195)
+                with self._grid.reading(reads=law.reads):
+                    _declared(law, law.step(self._grid, seconds, LawInputs(), self._states[law.name]))
         for law in group:
             self.work.substeps[law.name] += 1
             self.work.cell_substeps[law.name] += math.prod(self._grid.shape)

@@ -255,8 +255,9 @@ id = "host-reaches-no-maxim"
 name = "the intent log, its writer and replay reach no Maxim and no SEM membrane (boundaries §6.2)"
 type = "forbidden"
 source_modules = [
-    "simcore.host.intent_log", "simcore.host.recorder", "simcore.host.replay", "simcore.host.environment",
-    "simcore.adapters.loaders", "simcore.core.inputs",
+    "simcore.host.intent_log", "simcore.host.intent_log_v0", "simcore.host.lane_chains", "simcore.host.log_step",
+    "simcore.host.recorder", "simcore.host.replay", "simcore.host.environment", "simcore.adapters.loaders",
+    "simcore.core.inputs",
 ]  # fmt: skip
 forbidden_modules = ["maxim", "simcore.adapters.sem"]
 

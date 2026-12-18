@@ -341,7 +341,7 @@ GATES: dict[str, Gate] = {
     "src/simcore/host/recorder.py::Recorder": Gate(_V, _LOG, "meets"),
     "src/simcore/host/recorder.py::Recorder.step": Gate(_V, _LOG, "meets"),
     "src/simcore/host/recorder.py::Recorder.header": Gate(_V, _LOG, "no input"),
-    "src/simcore/host/recorder.py::header_of": Gate(_V, _LOG, "no input"),
+    "src/simcore/host/recorder.py::header_of": Gate(_V, _LOG, "meets"),
     "src/simcore/host/recorder.py::tick_line_bytes": Gate(_V, _LANES, "no input"),
     # a world's documents (6c review BLOCKER): each read by its format, the fuel tables judged, before a world is built
     "src/simcore/core/inputs.py::build": Gate(_V, _INPUTS, "meets"),
@@ -370,10 +370,10 @@ GATES: dict[str, Gate] = {
             "world_of",
             "sem_of",
             "Header.lanes",
-            "raised_name",
-            "Ending",
-            "step_tick",
         )
+    },
+    **{
+        f"src/simcore/host/log_step.py::{n}": Gate(_V, _LOG, "no input") for n in ("raised_name", "Ending", "step_tick")
     },
     # stage 2: the world checks, which the host's step will call directly from phase1/agents
     "src/simcore/core/applier.py::Applier.apply": Gate("authorization", _CON, "meets"),

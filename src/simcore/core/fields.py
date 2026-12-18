@@ -15,6 +15,7 @@ save's column (step 9) join as their steps land.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from types import MappingProxyType
 
 # Writers that are not laws: Topology applies world-edit requests (§5.1), and construction sets the authored state.
 TOPOLOGY = "topology"
@@ -31,6 +32,11 @@ WRITERS = (*LAW_NAMES, TOPOLOGY, CONSTRUCTION, LOADER)
 APPLIER = "applier"
 SIMULATION = "simulation"
 APPENDERS = (APPLIER, SIMULATION)
+# The world-edit requests each law may hand Topology (§5.1), by kind. Topology writes its fields on these laws' behalf,
+# so a lane's producers count a requesting law upstream of every field Topology writes (O195), and the orchestrator
+# refuses a law's request of a kind not listed here (`simcore.core.physics`).
+REQUEST_KINDS = ("destroy", "paint", "name_region")
+REQUESTS = MappingProxyType({"damage.loads": ("destroy",), "damage.thermal": ("destroy",)})
 
 
 @dataclass(frozen=True)
@@ -89,15 +95,16 @@ FIELDS = (
             ("fuel_pending", "object_id u32", True),
         )
     ),
-    # sem_stimuli.md §7.1's seams, reserved by the SEM 5a half (O177): rebuilt each tick from carried state, so
-    # neither saved nor digested. The exchange is contact's two-rate flux, booked antisymmetrically (world_model §4).
+    # sem_stimuli.md §7.1's seams, reserved by the SEM 5a half (O177). The exchange is contact's two-rate flux, booked
+    # antisymmetrically (world_model §4): written by contact each tick it runs and read by the solid law at its physics
+    # step, so it is carried state, saved and digested (sim_core §5.1). The emitters are rebuilt each tick: neither.
     FieldSpec(
         "contact_exchange",
         "table keyed by (contact component, object_id)",
         "J",
         "exchange",
-        False,
-        False,
+        True,
+        True,
         (),
         reserved=True,
     ),
@@ -134,6 +141,11 @@ def writers_of(field: str) -> tuple[str, ...]:
     return _WRITERS_OF[field]
 
 
+def requests_of(law: str) -> tuple[str, ...]:
+    """The request kinds ``law`` may hand Topology: none for a law the registry lists none for."""
+    return REQUESTS.get(law, ())
+
+
 def render() -> str:
     """The registry as the committed artifact `docs/generated/fields.md`."""
     lines = [
@@ -153,4 +165,6 @@ def render() -> str:
         )
     lines += ["", "| Input | appended by | resolved by |", "|---|---|---|"]
     lines += [f"| `{i.name}` | {i.appender} | {i.resolver} |" for i in INPUTS]
+    lines += ["", "| Law | may request of Topology |", "|---|---|"]
+    lines += [f"| {law} | {', '.join(kinds)} |" for law, kinds in REQUESTS.items()]
     return "\n".join(lines) + "\n"

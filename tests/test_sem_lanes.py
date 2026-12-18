@@ -67,9 +67,19 @@ def test_a_lanes_producers_are_every_law_upstream_of_its_reads():
     assert lane_key(row, (laws[0], laws[1], replace(laws[2], version=9))) == key  # type: ignore[arg-type]
 
 
+def test_a_law_that_may_request_world_edits_is_upstream_of_every_field_topology_writes():
+    """O195 (code round D2, E3): damage changes `material` only through Topology's requests, declared in the registry
+    (`fields.REQUESTS`). Plant: follow only the laws' own writes, and the damage law drops out of the key (red)."""
+    row = ProbeRow(reads=("material",))
+    requester = _Law("damage.thermal", 1, (), ())  # the registry lets it request destroy
+    bystander = _Law("test.bystander", 1, (), ())  # no requests listed: not upstream
+    assert lane_key(row, (requester, bystander)).producers == (("damage.thermal", 1),)  # type: ignore[arg-type]
+
+
 def test_the_shipped_world_builds_no_lane_and_a_probe_row_is_keyed_on_the_laws_upstream():
     assert start().lanes == ()
-    assert start(rows=(ProbeRow(),)).lanes == (LaneKey("probe", 0, (("heat", 1),)),)
+    upstream = (("damage.loads", 1), ("damage.thermal", 1), ("heat", 1))  # damage through Topology's material (O195)
+    assert start(rows=(ProbeRow(),)).lanes == (LaneKey("probe", 0, upstream),)
 
 
 @pytest.mark.parametrize(
@@ -105,7 +115,15 @@ def test_a_lane_digests_its_sites_in_key_order_as_quanta_ties_to_even():
     assert lane_digest(row, (1.25, -1.0)) != lane_digest(row, (1.26, -1.0))  # past the tie: 3
 
 
-@pytest.mark.parametrize(("values", "match"), [((1.0,), "gave 1 values for 2 sites"), ((1.0, math.nan), "finite")])
+@pytest.mark.parametrize(
+    ("values", "match"),
+    [
+        ((1.0,), "gave 1 values for 2 sites"),
+        ((1.0, math.nan), "finite"),
+        ((1e300, 1.0), "past an int64"),  # 1e303 quanta: no int64 holds it (code round N2, TB4)
+        ((9.3e15, 1.0), "past an int64"),  # 9.3e18 quanta, just past 2**63
+    ],
+)
 def test_a_lane_refuses_values_it_cant_digest(values, match):
     with pytest.raises(ValueError, match=match):
         lane_digest(ProbeRow(), values)
@@ -140,9 +158,8 @@ def test_the_format_fixture_pins_two_lanes_over_three_ticks():
 
 def test_a_log_lists_its_lanes_and_carries_chains_where_the_rule_puts_them():
     lines = _lines(_recorded((ProbeRow(),)))
-    assert lines[0]["sem"]["lanes"] == [
-        {"name": "probe", "derivation_version": 0, "producers": [{"law": "heat", "version": 1}]}
-    ]
+    producers = [{"law": law, "version": 1} for law in ("damage.loads", "damage.thermal", "heat")]
+    assert lines[0]["sem"]["lanes"] == [{"name": "probe", "derivation_version": 0, "producers": producers}]
     ticks = [line for line in lines if line.get("kind") == "tick_digest"]
     assert all(t["lanes"] for t in ticks)
     assert [t["tick"] for t in ticks if t["lane_chains"]] == [1, 1 + INTERVAL]
@@ -249,3 +266,65 @@ def test_an_added_row_is_reported_and_stays_green():
 def test_a_row_dropped_from_the_replay_is_reported():
     result = _replayed(_recorded((ProbeRow(),), ticks=3), ())
     assert (result.sem, result.exact) == (("lanes.probe",), True)
+
+
+def test_an_added_row_keeps_the_combined_chain_compared_on_every_tick():
+    """O195 item 1 (code round E2, A1, W1, D1, BF-1): the replay chains over the log's lanes, so a row it adds leaves
+    the combined hash comparable, and a move after the last lane_chains line is still found at its tick. Plant: compare
+    the combined hash only when both headers list the same lanes, and this replay is exact (red)."""
+    result = _replayed(_recorded((ProbeRow(),)), (ProbeRow(nudge_from=103), ProbeRow(name="extra")))
+    assert (result.exact, result.lane_difference, result.sem) == (False, 103, ("lanes.extra",))
+
+
+def _two_lanes(ticks: int = TICKS) -> str:
+    return _recorded((ProbeRow(name="a"), ProbeRow(name="b")), ticks=ticks)
+
+
+def test_a_changed_key_leaves_the_kept_lanes_unchecked_after_the_last_lane_chains_line():
+    """O195 item 1: lane b's key changed, so the log's combined hash can't be reproduced; lane a is checked at ticks 1
+    and 101 only, and ticks 102 to 105 are unchecked, which makes the replay inexact. Plant: leave the tail unmarked,
+    and an unmoved replay is exact (red)."""
+    result = _replayed(_two_lanes(), (ProbeRow(name="a"), ProbeRow(name="b", derivation_version=1)))
+    assert (result.exact, result.lane_difference, result.lanes_unchecked_from) == (False, None, 102)
+    assert result.sem == ("lanes.b",)
+
+
+def test_a_kept_lane_that_moved_is_found_by_the_next_lane_chains_line():
+    """O195 item 1: moved from tick 50, found by tick 101's lane_chains, the first line that can show it."""
+    rows = (ProbeRow(name="a", nudge_from=50), ProbeRow(name="b", derivation_version=1))
+    result = _replayed(_two_lanes(), rows)
+    assert (result.lane_difference, result.lanes, result.lanes_unchecked_from) == (101, ("a",), 102)
+
+
+def test_a_short_log_with_a_changed_key_is_unchecked_from_its_second_tick():
+    """Code round W1's case: a 50-tick log carries lane_chains on tick 1 only, so a's move at tick 5 isn't seen."""
+    rows = (ProbeRow(name="a", nudge_from=5), ProbeRow(name="b", derivation_version=1))
+    result = _replayed(_two_lanes(50), rows)
+    assert (result.exact, result.lane_difference, result.lanes_unchecked_from) == (False, None, 2)
+
+
+def test_every_lane_that_differs_is_named_not_only_the_first():
+    """Code round BF-2, W3: a moves from tick 50, b from tick 150; both are named, at ticks 101 and 201. Plant: keep
+    the first set named, and b is lost (red)."""
+    rows = (ProbeRow(name="a", nudge_from=50), ProbeRow(name="b", nudge_from=150))
+    result = _replayed(_two_lanes(2 * INTERVAL + 5), rows)
+    assert (result.lane_difference, result.lanes) == (50, ("a", "b"))
+
+
+def _header_lanes(text: str, change) -> str:
+    lines = _lines(text)
+    lines[0]["sem"]["lanes"] = change(lines[0]["sem"]["lanes"])
+    return "".join(encode_line(line) for line in lines)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [lambda lanes: lanes[::-1], lambda lanes: [lanes[0], lanes[0]], lambda lanes: []],
+    ids=["reordered", "repeated", "empty"],
+)
+def test_the_reader_refuses_header_lanes_in_any_form_but_the_writers(change):
+    """Code round TB1, W2, D5, TB2: replay pairs lanes by name, so a reordered or repeated name would hide a lane from
+    it, and an empty list is a second spelling of null. Plant: drop the check, and each reads (red)."""
+    with pytest.raises(Refused, match="name order") as caught:
+        read_log(_header_lanes(_two_lanes(2), change))
+    assert (caught.value.code, caught.value.field) == (RefusalCode.BAD_SHAPE, "sem.lanes")

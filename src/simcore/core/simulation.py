@@ -140,7 +140,10 @@ class Simulation:
         self._world, self._config, self._exposure = world, config, exposure
         self._physics = physics = Physics(world.grid, laws)
         self._laws = tuple(laws)  # checked by Physics; the identity names them in order
-        self._ticking = any(law.cadence is Cadence.PER_TICK for law in self._laws)  # every tick then opens a window
+        ticking = [law for law in self._laws if law.cadence is Cadence.PER_TICK]
+        self._ticking = bool(ticking)  # every tick then runs: its per-tick laws step in its window
+        cells = {f.name for f in fields.cell_fields()}  # and copies the cells only for one that edits them (O195)
+        self._ticking_cells = any(cells & set(law.writes) or fields.requests_of(law.name) for law in ticking)
         check_rows(rows)
         self._rows = tuple(sorted(rows, key=lambda row: row.name))  # a lane's place is its name's (§5)
         self._named = named  # its inputs' identity, when built from its documents
@@ -293,7 +296,7 @@ class Simulation:
         work.rebuilds.update({name: n - before.get(name, 0) for name, n in after.items()})
         self._clock.advance()
         digest = self._tick_digest(tick, outcomes, work)
-        if runs:  # a quiet tick: no window, no frame (tile_and_client.md §4)
+        if runs:  # a tick that ran publishes; a quiet one has no window and no frame (tile_and_client.md §4)
             self._publish(tick, work)
         else:
             lanes = self._lane_digests()  # at rest: the state the last tick left
@@ -310,10 +313,11 @@ class Simulation:
     def _run(
         self, tick: int, batch: tuple[LogRecord, ...], *, physics: bool, work: Work
     ) -> tuple[tuple[Outcome, ...], int, tuple[tuple[str, bytes], ...]]:
-        """The tick's window: the apply phase, the tick's exposure, then the physics step on a physics tick. A strike
-        or physics needs the cells; a tick of fires and douses alone holds the window without copying a cell."""
+        """The tick's window: the apply phase, the tick's exposure, then the physics step on a physics tick. A strike,
+        physics or a per-tick law that writes a cell field needs the cells; a tick of fires and douses, or of per-tick
+        laws that write none, holds the window without copying a cell (O195)."""
         exposure, substeps, copied = self._exposure.copy(), 0, self._world.grid.cells_copied
-        cells = physics or self._ticking or any(r.params.edits_cells for r in batch)
+        cells = physics or self._ticking_cells or any(r.params.edits_cells for r in batch)
         with self._world.writing(cells=cells) as sources:
             work.windows_opened += cells
             resolve = self._physics.resolve_loads
@@ -322,7 +326,7 @@ class Simulation:
                 for r in batch
             )  # each outcome carries its receipt's id, its record's (actor_id, seq) (boundaries.md §6.1)
             exposure.end_tick(tick, sources)
-            self._physics.run_tick(self._config.tick_seconds)  # §4.1's step 3: after the records, before physics
+            self._physics.run_tick(self._config.tick_seconds, cells=cells)  # §4.1's step 3: before physics
             lanes = self._lane_digests()  # §4.1's step 4: what the tick's stimuli read, before physics
             if physics:
                 substeps = self._physics.run(

@@ -853,6 +853,7 @@ class _DestroyOnce:
 
 def _cached_or_not(monkeypatch: pytest.MonkeyPatch, *, cached: bool) -> bytes:
     """Heat on a wood-and-steel grid under a fire, a block of steel destroyed after the first of eight substeps."""
+    monkeypatch.setattr(fields, "REQUESTS", {**fields.REQUESTS, "test.destroy_once": ("destroy",)})  # declared (O195)
     if not cached:  # the uncached module functions: conductances and the bound recomputed on every call
         monkeypatch.setattr(heat.HeatState, "faces", lambda self, grid: heat.face_conductances(grid))
         monkeypatch.setattr(
@@ -871,6 +872,18 @@ def _cached_or_not(monkeypatch: pytest.MonkeyPatch, *, cached: bool) -> bytes:
     assert taken == 8  # wood's and steel's bounds are past 2 s at 0.2 m: refine alone sets the count
     assert not g.solid[steel].any()  # the destruction landed, so the cached conductances had to rebuild
     return g.temperature.tobytes()
+
+
+def test_a_law_requesting_a_world_edit_the_registry_doesnt_list_is_refused():
+    """O195: Topology writes on a law's behalf only for the kinds `fields.REQUESTS` lists. Plant: drop the check in
+    `physics._declared`, and the destroy lands (red)."""
+    g = MaterialGrid.empty((1.0, 1.0, 1.0), MATERIALS, dx_m=0.2)
+    with constructing(g):
+        paint(g, np.ones(g.shape, dtype=bool), "steel")
+    law = _DestroyOnce(np.ones(g.shape, dtype=bool))
+    with g.writing(writer=None), pytest.raises(UndeclaredWriter, match="doesn't list"):
+        physics.run_law(g, law, 0.1, LawInputs(), state=STATELESS)
+    assert g.solid.all()  # refused before Topology applied anything
 
 
 def test_heats_cached_conductances_and_bound_give_the_uncached_bits(monkeypatch):

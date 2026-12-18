@@ -28,15 +28,16 @@ from functools import partial
 from types import MappingProxyType
 
 from simcore.core.config import SimConfig
-from simcore.core.converters import Digest, Flag, Opaque, WireName
+from simcore.core.converters import Choice, Digest, Flag, Opaque, WireName
 from simcore.core.digest import canonical
 from simcore.core.intents import LogRecord, read_record, record_document
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, ListOf, Nested, Real, Schema, Whole
-from simcore.core.simulation import Simulation, TickReport
+from simcore.core.simulation import Simulation
 from simcore.core.tick_digest import SCHEME as TICK_SCHEME
 from simcore.host.intent_log_v0 import TICK_V0, from_v0, to_v0
 from simcore.host.lane_chains import NO_LANES, Chains, LaneLine
+from simcore.host.log_step import Ending
 from simcore.protocol.messages import PROTOCOL
 from simcore.protocol.strict_json import decode
 
@@ -44,16 +45,12 @@ __all__ = [
     "INTENT_LOG",
     "STATUSES",
     "TICK_MAX",
-    "Ending",
     "Header",
     "Log",
     "TickBatch",
-    "TickRaised",
     "TickRule",
     "encode_line",
-    "raised_name",
     "read_log",
-    "step_tick",
     "world_of",
 ]
 
@@ -110,7 +107,7 @@ _SEM_CONSTANTS = Schema(
         Field("cutoff_floors", Digest()),
     )
 )
-MAX_LANES = 1024  # a header's lane entries: each well under 1 KiB, so the header stays within a line's budget
+MAX_LANES = 1024  # a header's lane entries; the writer refuses a header line past MAX_LINE_BYTES (`recorder.header_of`)
 _PRODUCER = Schema((Field("law", WireName()), Field("version", Whole(0, _INT))))
 LANE = Schema(
     (
@@ -164,6 +161,17 @@ HEADER = Schema(
 INTENT_LOG = Format("intent log", 1, HEADER, held_by_others=True, content=False, migrations={0: from_v0})
 
 
+def _check_lanes(entries: Sequence[Mapping[str, object]] | None, what: str) -> None:
+    """Refuse (``bad_shape``) a header's lanes in any form but the writer's: null without a lane, else every lane once,
+    in name order. Replay pairs lanes by these names, so a repeated or reordered name would hide a lane from it."""
+    if entries is None:
+        return
+    names = [str(e["name"]) for e in entries]
+    if not names or names != sorted(set(names)):
+        message = f"{what}: lanes are null or listed once each, in name order"
+        raise Refused(message, code=RefusalCode.BAD_SHAPE, field="sem.lanes")
+
+
 @dataclass(frozen=True)
 class Header:
     """A log's header, as ``INTENT_LOG`` reads it: build one with `Header.read` from a document."""
@@ -179,6 +187,8 @@ class Header:
             if doc[name] != known:
                 message = f"{what}: {name} {doc[name]}; this reader knows {known}"
                 raise Refused(message, code=RefusalCode.BAD_VERSION, field=name)
+        sem: Mapping[str, Sequence[Mapping[str, object]] | None] = doc["sem"]  # type: ignore[assignment]  # a Nested
+        _check_lanes(sem["lanes"], what)
         return cls(doc)
 
     def document(self) -> dict[str, object]:
@@ -251,9 +261,13 @@ def tick_line(
 
 
 _CHAIN = Schema((Field("name", WireName()), Field("chain", WireName())))
-_TICK = Schema(
+_TICK = Schema(  # v1's own: v0's (`intent_log_v0.TICK_V0`) stays frozen as v0 wrote it
     (
-        *TICK_V0.fields,
+        Field("kind", Choice(("tick_digest",))),
+        Field("tick", Whole(1, TICK_MAX)),
+        Field("status", Choice(STATUSES)),
+        Field("digest", WireName(), nullable=True),
+        Field("raised", WireName(), nullable=True),
         Field("lanes", WireName(), nullable=True),  # the combined hash, in hex
         Field("lane_chains", ListOf(Nested(_CHAIN), MAX_LANES), nullable=True),
     )
@@ -402,6 +416,17 @@ def _record(doc: object, line: str, here: str) -> LogRecord:
     return record
 
 
+def _as_written(doc: dict[str, object]) -> dict[str, object]:
+    return doc
+
+
+# Each version INTENT_LOG reads, with how its header line is written and its tick lines' schema (sim_core §14): an
+# older log's lines are held to their own version's one form. A new version adds its row (a test holds the keys).
+FORMS: Mapping[int, tuple[Callable[[dict[str, object]], dict[str, object]], Schema]] = MappingProxyType(
+    {0: (to_v0, TICK_V0), INTENT_LOG.version: (_as_written, _TICK)}
+)
+
+
 def read_log(text: str, what: str = "intent log") -> Log:
     """A log's text as its header and tick batches, or a Refused naming the first line at fault. Every line is
     decoded strictly, must be in c14n-1 form and be the one line its value writes, and is held to its kind's reader
@@ -413,11 +438,10 @@ def read_log(text: str, what: str = "intent log") -> Log:
     first = next(lines)
     raw = _at(f"{what} line 1", partial(_decoded, first))
     header = _at(f"{what} line 1", lambda: Header.read(raw, "the header"))
-    v0 = isinstance(raw, dict) and raw.get("version") == 0  # each line in its own version's one form
-    if encode_line(to_v0(header.document()) if v0 else header.document()) != first + "\n":
+    written, tick_schema = FORMS[raw["version"]]  # type: ignore[index]  # a header INTENT_LOG read is a mapping
+    if encode_line(written(header.document())) != first + "\n":  # each line in its own version's one form
         raise Refused(f"{what} line 1: not the line its header writes", code=RefusalCode.BAD_SHAPE)
     ticks, records, where = TickRule(header), list[LogRecord](), list[str]()
-    tick_schema = TICK_V0 if v0 else _TICK
     for n, line in enumerate(lines, start=2):
         here = f"{what} line {n}"
         doc = _at(here, partial(_decoded, line))
@@ -446,43 +470,3 @@ def _close(ticks: TickRule, schema: Schema, doc: object, records: list[LogRecord
 
 
 # -- stepping a logged tick -------------------------------------------------------------------------------------------
-
-
-def raised_name(exc: BaseException) -> str:
-    """An exception's class as a tick line names it: its ``__name__``, as a wire name (printable ASCII, no ``:``, at
-    most 64 characters) with no character c14n escapes (``"``, ``\\``), so the log a crash leaves is one its own reader
-    takes, within the writer's bound on a tick line (step 6c review, Wire S2; delta round, Wire D1)."""
-    name = "".join(c if 0x21 <= ord(c) <= 0x7E and c not in ':"\\' else "_" for c in type(exc).__name__)
-    return name[:64] or "_"
-
-
-@dataclass(frozen=True)
-class Ending:
-    """How a tick ended, as its tick line says: its status, its digest when it published, and the class of what it
-    raised when it didn't."""
-
-    status: str
-    digest: bytes | None
-    raised: str | None = None
-
-
-class TickRaised(Exception):
-    """A logged tick's step raised: ``ending`` says how the tick ended, and ``error`` is what it raised, which the
-    recorder logs and raises again and replay compares with the log."""
-
-    def __init__(self, ending: Ending, error: Exception) -> None:
-        super().__init__(f"tick ended {ending.status}: {ending.raised}")
-        self.ending, self.error = ending, error
-
-
-def step_tick(simulation: Simulation, records: tuple[LogRecord, ...]) -> tuple[Ending, TickReport]:
-    """Step one logged tick: ``published`` with its report, or `TickRaised` saying how it ended if the step raised,
-    ``unpublished`` when the clock had moved (the tick committed and its publication raised) or ``rolled_back`` when
-    it hadn't (the window rolled back). An interrupt isn't an Exception: it leaves the tick unended."""
-    tick = simulation.tick
-    try:
-        report = simulation.step(records)
-    except Exception as exc:
-        status = "unpublished" if simulation.tick != tick else "rolled_back"
-        raise TickRaised(Ending(status, None, raised_name(exc)), exc) from exc
-    return Ending("published", report.digest), report

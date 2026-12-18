@@ -32,29 +32,28 @@ from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Cylinder
 from simcore.host import recorder as recorder_module
 from simcore.host.intent_log import (
+    FORMS,
     INTENT_LOG,
     MAX_LINE_BYTES,
     SEM_SLOTS,
     WORLD_KEYS,
-    Ending,
     Header,
     Log,
     TickBatch,
-    TickRaised,
     TickRule,
     encode_line,
-    raised_name,
     read_log,
     sem_of,
-    step_tick,
     tick_line,
     world_of,
 )
 from simcore.host.intent_log_v0 import from_v0, to_v0
 from simcore.host.lane_chains import NO_LANES, Chains
-from simcore.host.recorder import Recorder, header_of
+from simcore.host.log_step import Ending, TickRaised, raised_name, step_tick
+from simcore.host.recorder import Recorder, header_of, tick_line_bytes
 from simcore.protocol.strict_json import decode
 from tests._log import ENVIRONMENT, ROOT_ID, SHED, Tape, record, recorded, recorder, run, session, start, unnamed
+from tests._rows import ProbeRow
 
 FORMATS = Path(__file__).resolve().parent / "fixtures" / "formats" / "v1"
 FORMATS_V0 = FORMATS.parent / "v0"  # v0's lines, kept as the reader's migration fixtures (sim_core.md §14)
@@ -500,6 +499,33 @@ def test_a_tick_that_could_take_the_log_past_its_budget_is_refused_before_anythi
     monkeypatch.undo()
     rec.step([])  # refused before the log closed: the log goes on once the tick fits
     assert sim.tick == 2
+
+
+def test_the_recorder_reserves_a_tick_line_with_every_lanes_chain(monkeypatch):
+    """DE N5, DW D5 on the shipped path (code round E1): the budget a tick is checked against reserves the tick line a
+    log with lanes writes, not a lane-free one. Plant: reserve ``tick_line_bytes(())``, and this tick fits (red)."""
+    sim = start(rows=(ProbeRow(), ProbeRow(name="probe_" + "x" * 40)))
+    tape = Tape()
+    rec = recorder(sim, tape)
+    monkeypatch.setattr(recorder_module, "MAX_LOG_BYTES", len(tape.text.encode()) + tick_line_bytes(()) + 1)
+    with pytest.raises(Refused, match="next segment") as caught:
+        rec.step([])
+    assert caught.value.code is RefusalCode.OVER_BUDGET
+
+
+def test_a_header_line_past_its_budget_is_refused_before_it_is_written(monkeypatch):
+    """Code round W5, N1, TB3, A5: the writer never writes a header its reader would refuse."""
+    monkeypatch.setattr(recorder_module, "MAX_LINE_BYTES", 1024)
+    tape = Tape()
+    with pytest.raises(Refused, match="header passes") as caught:
+        recorder(start(), tape)
+    assert (caught.value.code, tape.lines) == (RefusalCode.OVER_BUDGET, [])
+
+
+def test_every_version_the_log_reads_has_its_line_forms():
+    """Code round A3: one table says how each version's lines are written and read, so a new version can't be read
+    in another's form. Plant: drop v0's row, and a v0 log can't be read (red, in the v0 tests)."""
+    assert set(FORMS) == {INTENT_LOG.version, *INTENT_LOG.migrations}
 
 
 class Planted(RuntimeError):

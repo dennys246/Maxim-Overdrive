@@ -18,7 +18,7 @@ from typing import cast
 import numpy as np
 import pytest
 
-from simcore.core import damage, heat, physics
+from simcore.core import damage, fields, heat, physics
 from simcore.core.exposure import Exposure
 from simcore.core.grid import MaterialGrid
 from simcore.core.intents import KIND_RANK, Extinguish, Ignite, LogRecord, Strike
@@ -548,6 +548,18 @@ def test_a_per_tick_law_runs_once_each_tick_quiet_ones_included_and_each_publish
     assert [entry[:2] for entry in log] == [("per_tick", 0.1)] * 4
     assert [r.work.frames_published for r in reports] == [1, 1, 1, 1]
     assert [dict(r.work.substeps)["test.tick"] for r in reports] == [1, 1, 1, 1]
+
+
+def test_a_per_tick_law_that_edits_no_cell_leaves_a_quiet_tick_s_cells_uncopied(monkeypatch):
+    """O195 item 3 (code round A2): a per-tick law that writes no cell field and requests no world edit steps reading
+    its fields at rest, so a tick with no record and no physics opens no cell window; one the registry lets request
+    edits opens it. Plant: open the cell window for any per-tick law, and the first case copies cells (red)."""
+    sim, _ = _logged_sim()
+    quiet = ticks(sim, 4)  # physics_every is 5: ticks 1 to 4 have neither physics nor a record
+    assert [(r.work.windows_opened, r.work.cells_copied) for r in quiet] == [(0, 0)] * 4
+    monkeypatch.setattr(fields, "REQUESTS", {**fields.REQUESTS, "test.tick": ("destroy",)})
+    sim, _ = _logged_sim()
+    assert [r.work.windows_opened for r in ticks(sim, 4)] == [1] * 4
 
 
 def test_a_per_tick_law_runs_after_the_records_and_before_physics():

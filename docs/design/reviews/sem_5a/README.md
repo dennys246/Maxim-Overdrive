@@ -105,3 +105,37 @@ independently; their reports are kept here verbatim, one file per lens and round
   reserved fields moved the registry digest "in d879992" and calls them per_tick; they were added in ae196b2 and are
   §7.1 seams (Wire W6). ae196b2 also lists "a fixed tick-line reserve" among plants that went red; reverting the
   recorder to the fixed reserve keeps every test green (Executor E1), so that guard was never proven.
+
+## The code round's fold (author's notes; statuses are the delta round's to set)
+
+- **Owner's rulings** (O195, each the recommended option): a tail replay can't check makes it inexact; producers
+  follow Topology requests, declared per law in the registry (first put as "Topology reads `integrity`", which the
+  author corrected before building: Topology reads nothing, it applies the damage laws' requests); a tick opens the
+  cell window only for a law that edits cells.
+- **Folded:**
+  - E2, A1, W1, D1, BF-1, TB1 (one root): `replay._Lanes` chains over the log's lanes with unchanged keys; the combined
+    hash is compared every tick when those are all the log's, else kept lanes at `lane_chains` lines, and
+    `Replay.lanes_unchecked_from` marks the tail, which `exact` holds. BF-2, W3: every differing lane is named.
+  - TB1, W2, D5, TB2: `Header.read` refuses header lanes not listed once each in name order, or an empty list.
+  - D2, E3: `fields.REQUESTS`, `physics._declared` and `lanes._writes`.
+  - A2: `Simulation._ticking_cells`; a per-tick law without cell edits steps reading at rest (`Physics.run_tick`).
+  - BF-3: `contact_exchange` saved and digested, as `sim_core.md` §5.1 says. It moves the registry digest.
+  - E1: a recorder test at the budget. A3: `intent_log.FORMS`, and v1's tick schema is its own (`STATUSES` used).
+  - W5, N1, TB3, A5: `header_of` refuses a header line past its budget. N2, TB4: `_quanta` refuses past int64 with
+    `ValueError`. W7, N3: the two host modules join `host-reaches-no-maxim`. A4, A7, BF-4: docstrings and a comment.
+  - Lesson 74 and `sem_stimuli.md` §5 corrected (D3's arithmetic: counts of the quantum, ties to even);
+    `boundaries.md` §6.3 states the header lanes' one form.
+  - The folds took `intent_log.py` past 500 lines: how a logged tick is stepped and ended (`step_tick`, `Ending`,
+    `TickRaised`, `raised_name`) moved whole to `host/log_step.py`, with its gate rows and import contract.
+- **Answered in writing:** E4: `prepare` and its exposure are a per-substep law's (sim_core §5); `Exposure.step`
+  clears its segments, so a second call per tick isn't possible. The first per-tick law's input contract and its
+  stability at `tick_seconds` (BF-5) go to checklist "Step 5b" as one line. E5: the known gap is re-measured on the
+  re-recorded `v1/` golden in this fold's golden commit.
+- **Left as NITs, with triggers:** W4 (`schemas.txt` lists refused versions only: the renderer's, at the next format
+  bump); W8 and D6 (rows aren't in a checkpoint, and no test restores a world with rows: the agent line, the first
+  host that restores rows); D4 (a row that raises rolls back its tick: the first real row); A6 (lane plumbing in
+  `Simulation`: when a second stimulus concern joins it).
+- **Plants, each red, then restored:** the combined hash only for equal lane sets; no unchecked tail; the first named
+  set kept; no header-lanes check; the closure without requests; no request check; any per-tick law opening the cell
+  window; a lane-free reserve; no header size check; no v0 row in `FORMS`; no int64 check. One plant first stayed
+  green because it was wrong (`writes or …` adds Topology's fields when a law writes none); the right one went red.

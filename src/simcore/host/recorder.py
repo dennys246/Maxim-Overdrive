@@ -20,17 +20,15 @@ from simcore.host.intent_log import (
     INTENT_LOG,
     MAX_LINE_BYTES,
     TICK_MAX,
-    Ending,
     Header,
-    TickRaised,
     TickRule,
     encode_line,
     sem_of,
-    step_tick,
     tick_line,
     world_of,
 )
 from simcore.host.lane_chains import NO_LANES, Chains, LaneLine
+from simcore.host.log_step import Ending, TickRaised, step_tick
 from simcore.protocol.strict_json import decode
 
 __all__ = ["Recorder", "header_of"]
@@ -50,10 +48,14 @@ def header_of(
     simulation: Simulation, *, root_id: str, segment: int, environment: Mapping[str, object]
 ) -> Header:  # fmt: skip
     """The header of a log of ``simulation`` from its next tick: its world part (`intent_log.world_of`), the SEM slots
-    (`intent_log.sem_of`), the session and the environment, read back through ``INTENT_LOG``."""
+    (`intent_log.sem_of`), the session and the environment, read back through ``INTENT_LOG``, and refused
+    (``over_budget``) past a line's budget."""
     session = {"root_id": root_id, "segment": segment, "first_tick": simulation.tick}
     doc = {**world_of(simulation), "sem": sem_of(simulation), **session, "environment": dict(environment)}
-    return Header.read({**doc, "version": INTENT_LOG.version}, "a new log's header")
+    header = Header.read({**doc, "version": INTENT_LOG.version}, "a new log's header")
+    if len(encode_line(header.document()).encode()) > MAX_LINE_BYTES:  # its reader would refuse the line
+        raise Refused(f"a new log's header passes {MAX_LINE_BYTES} bytes", code=RefusalCode.OVER_BUDGET)
+    return header
 
 
 def _line(record: LogRecord, where: str) -> str:
