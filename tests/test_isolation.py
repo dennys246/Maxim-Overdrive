@@ -17,11 +17,11 @@ from pathlib import Path
 
 import pytest
 
-from tests._testroots import gate_testpaths, spike_roots
+from tests._testroots import gate_testpaths, root_test_files, spike_roots
 
 ROOT = Path(__file__).resolve().parents[1]
 SCANNED = ("src", "scripts", "tests", *spike_roots())  # a spike the gate runs is scanned with its tests
-TEST_ROOTS = tuple(f"{p}/" for p in gate_testpaths())  # where the tests-only rules apply (ports, git)
+TEST_ROOTS = (*(f"{p}/" for p in gate_testpaths()), *root_test_files())  # where the tests-only rules apply (ports, git)
 SPAWN_ROOTS = ("scripts/", *TEST_ROOTS, *(f"{p}/" for p in spike_roots()))  # where a process needs ALLOWED_SPAWNS
 SELF = Path(__file__).resolve()
 GIT_HELPER = "tests/_gitutil.py"
@@ -283,7 +283,8 @@ def findings(rel: str, source: str) -> list[str]:
 
 
 def scanned() -> list[Path]:
-    return sorted(p for d in SCANNED for p in (ROOT / d).rglob("*.py") if p.resolve() != SELF)
+    found = [p for d in SCANNED for p in (ROOT / d).rglob("*.py")] + [ROOT / f for f in root_test_files()]
+    return sorted(p for p in found if p.resolve() != SELF)
 
 
 def test_nothing_writes_outside_its_worktree_or_binds_a_fixed_port() -> None:
