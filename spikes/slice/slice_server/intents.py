@@ -99,5 +99,5 @@ def parse(raw: Mapping[str, object]) -> Intent:
 
 def check_order(parsed: Sequence[Intent]) -> None:
     """One tick's logged intents in an order the server writes: slice 1 logs none that depends on another, so any
-    order is. Slice 2's pairs a say with its ask; both slices' log readers call this (B68)."""
+    order is. It exists because the log reader, one for both slices, calls each slice's own (B68)."""
     del parsed

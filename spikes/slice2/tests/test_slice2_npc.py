@@ -1,3 +1,4 @@
+import dataclasses
 import math
 
 from slice2_server import config, nav
@@ -103,3 +104,12 @@ def test_idle_walks_back_to_the_stall_and_stops_there() -> None:
     assert away.command.dir_x < 0
     assert away.command.effort == P.effort
     assert decide(_stall(), _seen(), P, NAV).command.effort == 0.0
+
+
+def test_the_danger_bands_cost_is_read_from_the_npc_file() -> None:
+    # Fix pass delta (Executor): the pins hold the shipped danger_steps, not where it comes from; a hard-coded 6 stayed
+    # green, so a session 2 tuning of it would be logged and do nothing. Fleeing the dumpster from (1.9, 1.9), the
+    # band's cost decides the first step.
+    me, seen = Body(1.9, 1.9, 0.4), _seen(flux_w_m2=P.flee_flux_w_m2 + 1, fires=(DUMPSTER,))
+    cheap, dear = (dataclasses.replace(P, danger_steps=s) for s in (1.0, 40.0))
+    assert decide(me, seen, cheap, NAV).command != decide(me, seen, dear, NAV).command

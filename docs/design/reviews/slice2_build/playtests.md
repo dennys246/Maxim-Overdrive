@@ -88,7 +88,9 @@ fired). 4 and 5 went untested, because the AI never heard the player. The owner 
 - **Cost, the prediction session 2 is read against** (the review's CPU times, `fixpass_round1_client_performance.md`):
   the vendor's share of a tick 0.12 to 0.20 ms on average, 4.45 ms at most; the floor's rebuild 14.4 ms and a new
   field 2.1 to 7.1 ms, both cached; the worst tick built adds about 23 ms to the 100 ms tick.
-- **Who decides who is addressed** is still open, and not only in the slice: lesson 79.
+- **Who decides who is addressed** is still open, and not only in the slice (lesson 79). It has two halves, and the
+  verdict carries both: the game's contract for who decides "addressed to me", a change to `npcs_and_sem.md` §5.2,
+  its owner; and the listener's half in Maxim, a Phase 3 question.
 
 **A finding the fix pass exposed, not fixed:** radiation reaches a target along one ray, from a point at the fuel's
 centroid. The vendor fleeing a grown dumpster fire (428 kW) stops 1.4 m from it, at (4.82, 2.83), because the stall's

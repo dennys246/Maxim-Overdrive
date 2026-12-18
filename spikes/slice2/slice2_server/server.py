@@ -203,7 +203,7 @@ class Server:
         busy = self._ai_voice is None or self._ai_voice.busy()
         heard = hearing.hear(self.sim, said, voice_busy=busy, last_answer_tick=self._last_ai_answer)
         self._tell_heard(said.to, heard)
-        if heard.heard and heard.ask is None:
+        if heard.heard and said.to == "vendor":
             seen = {**self._last_npc_event, "player_core_c": self.sim.heat.core_c}
             self._say(self._voice, "vendor", lambda v: v.answer(self.sim.vendor_state, facts(seen), said.text))
         elif heard.ask is not None and heard.ask.answered:

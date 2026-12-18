@@ -9,7 +9,8 @@ WIRE_VERSION = "slice2-3"  # the wire and every data file: 1 adds the state's ro
 # 2 adds the welcome's see_through (the materials the client draws transparent) and room_box (where it draws the room
 # behind the window), and the AI: its ai_camera in the welcome, its lines' speaker and the state's tank_full, ai_state
 # and exposure, so a client without them is refused; 3 is O199's: a say names its listener (to), the server answers
-# each with a heard message, and npc.yaml gains the vendor's hearing range, far safe spot and hysteresis
+# each with a heard message, and npc.yaml gains the vendor's hearing range, far safe spot, hysteresis and danger band
+# (danger_m; danger_steps, the band's cost, moved in from code by the fix pass's review after 302b0c1, never published)
 # The session log's layout (metrics.py reads and writes its header). 1 was the first on step 5a's Simulation; 2 adds
 # the data files the session was played on. Older logs are refused by name. Slice 2's 1 copied slice 1's 2; its 2
 # adds room.yaml to the logged data files; 3 gives room.yaml's rack its node's constants; 4 drops the room's envelope
@@ -19,7 +20,8 @@ WIRE_VERSION = "slice2-3"  # the wire and every data file: 1 adds the state's ro
 # reply_gap_s): no log was kept at those commits, so 5 still names one published layout. The header also
 # names the engine's tick and physics cadence, refused when they differ; a change to the engine's arithmetic shows as
 # a replay that doesn't match, which the committed log in tests/fixtures/ turns red in the gate. 6 is O199's: a say
-# names its listener and whether it heard (to, heard), with npc.yaml's new keys; session 1's log is a 5.
+# names its listener and whether it heard (to, heard), with npc.yaml's new keys; session 1's log is a 5. The fix
+# pass's review added danger_steps to the logged npc.yaml after 302b0c1; no log was kept there.
 LOG_VERSION = "slice2-log-6"
 # The slice's rules, bumped when a change to the simulation's rules makes an old log replay differently. The log's
 # header records them (from 2026-12-03; older logs don't), so a replay that doesn't match can say the rules changed

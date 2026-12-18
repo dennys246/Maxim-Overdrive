@@ -88,7 +88,8 @@ Slice 1's body, Overdrive and actions (`move`, `kindle`, `strike`, `say`). Above
 pain, shown and logged; what pain costs beyond that is the planning session's, in its one owner (R4). `use` is cut
 with the door (K1) and the dumpster's pull (K2, `kinematics.md` §7.2) until something within reach is left to use.
 Talking: `say` names its listener, the vendor or the AI, chosen by the player; it reaches that listener within its own
-range only, a slice simplification of speech heard by all in earshot. The server decides it when the words arrive, logs it and tells the player who heard (O199, `hearing.py`).
+range only, a slice simplification of speech heard by all in earshot (`npcs_and_sem.md` §5.2, `boundaries.md` §4.4
+B-13). The server decides it when the words arrive, logs it and tells the player who heard (O199, `hearing.py`).
 
 ### 3.5 The AI: scripted, with a voice
 

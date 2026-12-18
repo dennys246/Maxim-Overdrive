@@ -73,6 +73,9 @@ var _ai_speaker: Node3D = Node3D.new()  # a bare transform at the camera: the la
 var _player_label: Label3D = Label3D.new()  # what the player last said, over the body, as the vendor's line is
 var _said_left_s: float = 0.0
 var _say_box: LineEdit = LineEdit.new()
+## Who the words go to, above the box: a LineEdit's placeholder shows only while it is empty, so a Tab mid-sentence
+## would change nothing the player sees (fix pass delta, CL3). Engine choice: a plain Label, drawn with the box.
+var _say_to: Label = Label.new()
 var _talk_to: String = "vendor"  # who the player's words are for (O199): Tab switches; the server checks its range
 var _typing: bool = false
 var _speed: float = 0.0
@@ -170,6 +173,10 @@ func _build_scene() -> void:
 	_say_box.visible = false
 	var _connected: int = _say_box.text_submitted.connect(_on_say)
 	layer.add_child(_say_box)
+	_say_to.position = Vector2(12, 494)
+	_say_to.text = _say_heading()
+	_say_to.visible = false
+	layer.add_child(_say_to)
 	add_child(layer)
 
 
@@ -525,6 +532,7 @@ func _on_say(text: String) -> void:
 		_log_event("you -> %s: %s" % [_listener_name(_talk_to), said])
 	_say_box.clear()
 	_say_box.visible = false
+	_say_to.visible = false
 	_say_box.release_focus()
 	_typing = false
 
@@ -542,6 +550,7 @@ func _read_input(delta: float) -> void:
 	if _pressed_once(KEY_ENTER):
 		_typing = true
 		_say_box.visible = true
+		_say_to.visible = true
 		_say_box.grab_focus()
 		return
 	if _pressed_once(KEY_SPACE) and _net.is_connected_to_server():
@@ -593,6 +602,7 @@ func _input(event: InputEvent) -> void:
 	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_TAB:
 		_talk_to = "ai" if _talk_to == "vendor" else "vendor"
 		_say_box.placeholder_text = _say_prompt()  # the box says who, where the player is looking while typing
+		_say_to.text = _say_heading()  # and so does the label above it, once words are in the box
 		get_viewport().set_input_as_handled()
 
 
@@ -600,6 +610,11 @@ func _input(event: InputEvent) -> void:
 func _say_prompt() -> String:
 	return "say something to the %s, Enter to send (Tab: talk to the %s)" % [_listener_name(_talk_to),
 		_listener_name("ai" if _talk_to == "vendor" else "vendor")]
+
+
+## The label above the say box: who the words go to, whatever is typed.
+func _say_heading() -> String:
+	return "to the %s (Tab switches)" % _listener_name(_talk_to)
 
 
 func _listener_name(to: String) -> String:

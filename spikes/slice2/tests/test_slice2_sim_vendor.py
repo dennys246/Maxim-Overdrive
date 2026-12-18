@@ -264,12 +264,16 @@ def test_each_walk_of_the_vendor_is_pinned(walk: str) -> None:
     "where that is built is the slice 2 verdict's call",
 )
 def test_a_flame_over_the_stall_still_reaches_the_vendor() -> None:
+    # The preconditions raise RuntimeError, not the gate's AssertionError, so only the flux bar can hold it red
+    # (fix pass delta, D1): a tuning that shrank the fire would otherwise keep the gate green unreached.
     sim = Sim(quiet(C))
-    assert sim.fire.kindle("dumpster") is None
+    if sim.fire.kindle("dumpster") is not None:
+        raise RuntimeError("a precondition: the dumpster lights")
     sim.step([])
     sim.fire.fuels["dumpster"].burning_s = 1e6
     sim.step([])
-    assert sim.fire.fuels["dumpster"].power_w() > 400e3, "a precondition: a grown fire"
+    if not sim.fire.fuels["dumpster"].power_w() > 400e3:
+        raise RuntimeError("a precondition: a grown fire, over 400 kW")
     behind_the_stall = (4.82, 2.83, alley.FLOOR_TOP_M + CHEST_M)  # where the fleeing vendor stops
     assert sim.fire.flux_at(behind_the_stall) > C.npc.vendor.flee_exit_flux_w_m2
 

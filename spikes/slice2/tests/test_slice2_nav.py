@@ -160,3 +160,15 @@ def test_the_field_and_the_steering_are_pinned() -> None:
             for x, y in _centres()[::7]:
                 h.update(repr(field.waypoint(x + 0.03, y - 0.02, goal, danger)).encode())
     assert h.hexdigest() == FIELDS_AND_WAYS, f"the vendor's field or steering changed: repin to {h.hexdigest()!r}"
+
+
+def test_a_place_walled_off_from_the_start_is_not_reached_though_it_is_reached_from_inside() -> None:
+    # Fix pass delta (Executor): the shipped alley has no walled-off pocket, so nothing showed `reaches` reads its
+    # start. A wall across the alley at x 9.0 m to 9.2 m, floor to ceiling, cuts the far end off from the stall.
+    solid = SIM.frame.solid.copy()
+    solid[45, :, :] = True
+    walled = nav.Nav(Cells(solid, CELLS.dx), FEET, C.body)
+    far_end = nav.Goal(point=(P.safe_end_x, P.safe_end_y))
+    assert not walled.reaches((P.stall_x, P.stall_y), far_end)
+    assert walled.reaches((10.0, 2.0), far_end)
+    assert nav.Nav(CELLS, FEET, C.body).reaches((P.stall_x, P.stall_y), far_end), "and without the wall it is"
