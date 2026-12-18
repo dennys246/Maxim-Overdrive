@@ -26,6 +26,7 @@ import simcore
 from simcore.core import schema as schema_module
 from simcore.core.chemistry import CHEMISTRY, Chemistry
 from simcore.core.fuel_catalogue import RECIPE, Recipe
+from simcore.core.items import ITEM_TYPE, ITEM_TYPE_INDEX, ItemType, type_numbers
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
@@ -97,6 +98,14 @@ def _log_header_sample() -> dict[str, Any]:
     return doc
 
 
+def _item_type_sample() -> dict[str, Any]:
+    """The torch offering `douse` too, with the extinguisher's consumable, so the walk reaches both acts' fields."""
+    doc = _yaml("content/items/torch.yaml")
+    doc["acts"].append({"kind": "douse"})
+    doc["consumable"] = _yaml("content/items/extinguisher.yaml")["consumable"]
+    return doc
+
+
 # Every format, a valid document of it, and what builds the format's type from a read document.
 SAMPLES: dict[str, tuple[Format, dict[str, Any], Callable[[Any], object]]] = {
     "material table": (MATERIAL_TABLE, _yaml("data/materials/core.yaml"), MaterialTable.from_document),
@@ -109,6 +118,9 @@ SAMPLES: dict[str, tuple[Format, dict[str, Any], Callable[[Any], object]]] = {
     "world limits": (WORLD_LIMITS, _yaml("data/world/limits.yaml"), WorldLimits.from_document),
     # the log's header (6c, O123): its first line, the one document of the log a schema reads whole
     "intent log": (INTENT_LOG, _log_header_sample(), Header),
+    # 5b's data (bodies.md §5.1, O176): item types and their numbers
+    "item type": (ITEM_TYPE, _item_type_sample(), lambda doc: ItemType.from_document(doc, name="sample", number=1)),
+    "item type index": (ITEM_TYPE_INDEX, _yaml("content/items/type_index.yaml"), type_numbers),
 }
 
 

@@ -33,6 +33,7 @@ _LOG = "tests/test_intent_log.py"
 _INPUTS = "tests/test_inputs.py"
 _REPLAY = "tests/test_replay.py"
 _LANES = "tests/test_sem_lanes.py"
+_ITEMS = "tests/test_items.py"
 # §5.4 asks anything agent-facing (errors, receipts) to answer in a closed code vocabulary. Since step 3b part (b) every
 # refusal these gates give carries a code (simcore.core.refusals, WT-S1), and the membrane answers an agent with the
 # code alone (step 3b review, Trust S3).
@@ -67,6 +68,7 @@ GATE_MODULES = (
     "src/simcore/host/lane_chains.py",
     "src/simcore/host/recorder.py",
     "src/simcore/core/inputs.py",
+    "src/simcore/core/items.py",
 )
 
 _SCHEMA_READERS = (
@@ -105,6 +107,13 @@ GATES: dict[str, Gate] = {
     # the documents a world is built from and its log's header digests, and a log's text (6c, boundaries §6.3)
     "src/simcore/adapters/loaders.py::read_recipe_documents": Gate(_V, _INPUTS, "meets"),
     "src/simcore/adapters/loaders.py::read_log_text": Gate(_V, _LOG, "meets"),
+    # 5b (bodies.md §5.1, O176): item types and the append-only index that numbers them
+    "src/simcore/adapters/loaders.py::load_item_types": Gate(_V, _ITEMS, "meets"),
+    **{
+        f"src/simcore/core/items.py::{n}": Gate(_V, _ITEMS, "meets")
+        for n in ("ItemType", "ItemType.from_document", "ItemTypes", "ItemTypes.build", "type_numbers")
+    },
+    "src/simcore/core/items.py::Consumable": Gate(_V, _ITEMS, "no input"),
     "src/simcore/protocol/tiers.py::RigProfile": Gate(_V, _VAL, "meets"),
     "src/simcore/protocol/tiers.py::RigProfile.load": Gate(_V, _VAL, "meets"),
     # builders from a document their Format has already read: the Format is the gate (step 3b(b) review, A1)

@@ -1,0 +1,7 @@
+# Item numbers (docs/design/bodies.md §5.1, O176): a type's number is its 1-based place in this list. Append only:
+# a retired type keeps its line, so no number is ever reused. tests/test_items.py holds the list to a golden that only
+# grows at its end.
+version: 1
+types:
+  - {name: torch}
+  - {name: extinguisher}

@@ -21,6 +21,7 @@ import yaml
 from simcore.core.checks import shown
 from simcore.core.chemistry import CHEMISTRY, Chemistry
 from simcore.core.fuel_catalogue import RECIPE, Recipe
+from simcore.core.items import ITEM_TYPE, ITEM_TYPE_INDEX, ItemTypes, type_numbers
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
@@ -37,6 +38,7 @@ __all__ = [
     "existing_directory",
     "load_action_limits",
     "load_chemistry",
+    "load_item_types",
     "load_materials",
     "load_recipes",
     "load_world_limits",
@@ -231,7 +233,7 @@ def load_world_limits(path: FilePath) -> WorldLimits:
 
 
 MAX_RECIPES = 2**16  # one per u16 id, counted while the directory is listed (boundaries §5.4)
-_RECIPE_FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.yaml")  # a bare name with a stem; never ".yaml" alone
+_DATA_FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\.yaml")  # a bare name with a stem, never ".yaml"
 
 
 def load_recipes(directory: FilePath) -> tuple[Recipe, ...]:
@@ -239,7 +241,7 @@ def load_recipes(directory: FilePath) -> tuple[Recipe, ...]:
     from the files, never from the order a directory lists them), or a ValueError saying why not. Anything else in the
     directory (a subdirectory, a dotfile, another suffix, a broken link) is refused, so no file is silently skipped, and
     the whole set is held to one data file's budget, ``MAX_FILE_BYTES``, before any of it is read."""
-    entries = _recipe_files(_path(directory))
+    entries = _yaml_files(_path(directory), "recipe")
     return tuple(Recipe.from_document(RECIPE.read(read_yaml(p), f"recipe {p}")) for p in entries)
 
 
@@ -247,7 +249,7 @@ def read_recipe_documents(directory: FilePath) -> tuple[object, ...]:
     """Every recipe file in ``directory`` as parsed (``read_yaml``), in sorted file name order, under
     ``load_recipes``' directory rules: a world's recipe set (``WorldDocuments.recipes``), which the core reads by
     ``RECIPE`` when it builds the world (``simcore.core.inputs.build``), so the set is read once, in one place."""
-    return tuple(read_yaml(p) for p in _recipe_files(_path(directory)))
+    return tuple(read_yaml(p) for p in _yaml_files(_path(directory), "recipe"))
 
 
 MAX_LOG_BYTES = 64 * 2**20  # an intent log's budget in v0 (sim_core §14), checked before it is read
@@ -259,15 +261,32 @@ def read_log_text(path: FilePath) -> str:
     return _text_of(path, MAX_LOG_BYTES)
 
 
-def _recipe_files(directory: Path) -> list[Path]:
+ITEM_TYPE_INDEX_FILE = "type_index.yaml"  # bodies.md §5.1: the item numbers, beside the types they number
+
+
+def load_item_types(directory: FilePath) -> ItemTypes:
+    """Every item type in ``directory`` (``content/items/``, bodies.md §5.1), numbered by its ``type_index.yaml``, or
+    a ValueError saying why not. Each other ``.yaml`` file is one type, named by its file's stem; a type the index
+    lacks is refused, and the directory is held to ``load_recipes``' rules: anything but a ``.yaml`` file is refused,
+    and the whole set to one data file's budget."""
+    root = _path(directory)
+    index = root / ITEM_TYPE_INDEX_FILE
+    numbers = type_numbers(ITEM_TYPE_INDEX.read(read_yaml(index), f"item type index {index}"))
+    files = [p for p in _yaml_files(root, "item type") if p.name != ITEM_TYPE_INDEX_FILE]
+    return ItemTypes.build(numbers, {p.stem: ITEM_TYPE.read(read_yaml(p), f"item type {p}") for p in files})
+
+
+def _yaml_files(directory: Path, what: str) -> list[Path]:
+    """The ``.yaml`` files of a directory whose every entry is one ``what`` file, in code-point order, held together
+    to one data file's budget before any is read."""
     names = _listed(directory)
     for name in names:
-        if not _RECIPE_FILE.fullmatch(name):
-            raise Refused(f"{directory}: {shown(name)} is not a recipe file", code=RefusalCode.BAD_NAME)
+        if not _DATA_FILE.fullmatch(name):
+            raise Refused(f"{directory}: {shown(name)} is not a {what} file", code=RefusalCode.BAD_NAME)
     total = sum(_size(directory / name) for name in names)
     if total > MAX_FILE_BYTES:
         raise Refused(
-            f"{directory}: its recipes hold {total} bytes, past {MAX_FILE_BYTES}", code=RefusalCode.OVER_BUDGET
+            f"{directory}: its {what}s hold {total} bytes, past {MAX_FILE_BYTES}", code=RefusalCode.OVER_BUDGET
         )
     return [directory / name for name in names]
 

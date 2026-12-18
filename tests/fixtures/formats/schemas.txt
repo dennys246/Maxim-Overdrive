@@ -199,6 +199,22 @@ intent log v1 held_by_others=True content=False old={}
   intent log.environment.hash_seed: WireName WireName() (required, nullable)
   intent log.environment.engine_sha: WireName WireName() (required, nullable)
   intent log.environment.dirty: Flag Flag() (required, nullable)
+item type v1 held_by_others=False content=True old={}
+  item type.radius_m: Real Real(lo=0.0, hi=1.0, lo_open=True) (required, units m)
+  item type.mass_kg: Real Real(lo=0.0, hi=100.0, lo_open=True) (required, units kg)
+  item type.acts: ListOf max 3 (required)
+  item type.acts[kind=kindle].power_w: Real Real(lo=0.0, hi=1000000000.0, lo_open=True) (required, units W)
+  item type.acts[kind=kindle].radius_m: Real Real(lo=0.2, hi=3.0, lo_open=False) (required, units m)
+  item type.acts[kind=kindle].max_duration_s: Real Real(lo=0.0, hi=3600.0, lo_open=True) (required, units s)
+  item type.acts[kind=kindle].restrike_s: Real Real(lo=0.0, hi=3600.0, lo_open=False) (required, units s)
+  item type.consumable: Nested  (optional, default None, nullable)
+  item type.consumable.name: Identity Identity(max_chars=64) (required)
+  item type.consumable.unit: Choice Choice(words=('-', '1', 'material id', 'region id', 'index', 'flag', 'degC', 'K', 'J', 'J/K', 'J/(kg K)', 'J/(m3 K)', 'W', 'W/K', 'W/(m2 K)', 'W/K per L/min', 'm', 'm2', 'mm', 'um', 'mrad', 'cielab_hundredths', 's', 'kg', 'g', 'L', 'L/min', 'g/min', 'K/s', 'g/s')) (required)
+  item type.consumable.capacity: Whole Whole(lo=1, hi=2147483647) (required)
+  item type.consumable.per_act: Whole Whole(lo=1, hi=2147483647) (required)
+item type index v1 held_by_others=False content=True old={}
+  item type index.types: ListOf max 65535 (required)
+  item type index.types.name: Identity Identity(max_chars=64) (required)
 material table v0 held_by_others=False content=True old={}
   material table.materials: MapOf max 256 (required)
   material table.materials.id: Whole Whole(lo=0, hi=255) (required)
