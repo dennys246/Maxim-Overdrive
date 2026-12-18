@@ -160,8 +160,8 @@ def test_an_imagined_object_with_any_numbers_is_placed_or_refused(reach):
     # Measured reach, in examples (step 6b). Until 6b the counts were constructor and mask calls, which one example
     # makes several of, so they overstated reach: main at 2109aa1 passed the 40% floor at 189 constructor calls in 400
     # examples, while 97 examples (24%) built a primitive, 74 (18.5%) a valid one and 14 (3.5%) a mask. Here, on this
-    # test's own examples (derandomize seeds from the test's source, so the two drew different ones): 122 (30.5%), 94
-    # (23.5%) and 10 (2.5%). The floors sit under both, so the fuzzer can't drift back to junk.
+    # test's own examples (derandomize seeds from the test's source, so the two drew different ones), under the fixed
+    # profile (O193): 128 (32%), 103 (25.75%) and 20 (5%). The floors sit under both, so the fuzzer can't drift back.
     assert reach["examples constructed"] >= 0.2 * reach["examples"], reach
     assert reach["examples valid"] >= 0.15 * reach["examples"], reach
     assert reach["examples masked"] >= 0.02 * reach["examples"], reach
@@ -180,8 +180,8 @@ def test_a_scene_with_any_numbers_is_built_or_refused(reach):
         reach["on"] = 0
 
     run()
-    # Past the reader's field rules, as above: 107 of 300 (36%, was 100%); valid and masked kept their floors (22%,
-    # 21%).
+    # Past the reader's field rules, as above, under the fixed profile (O193): 104 of 300 (35%, was 100%); valid 85
+    # (28%) and masked 84 (28%).
     assert reach["constructed"] >= 0.3 * reach["examples"], reach
     assert reach["valid"] >= 0.2 * reach["examples"], reach
     assert reach["masked"] >= 0.1 * reach["examples"], reach
