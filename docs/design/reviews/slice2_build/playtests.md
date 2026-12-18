@@ -157,9 +157,11 @@ Predictions:
 
 ### The change for session 3, measured before it is played
 
-The owner chose understanding (over the puddle, and over range hearing). `ai.request_from` now takes the fire the
-server decided "the fire" means (`hearing.fire_meant`: of the stall and the dumpster, the burning one nearest the AI's
-camera), and a fire word alone asks for a spray. Replayed through session 2's 11 lines to the AI, each with the world
-as it stood: the fire word as a target alone understands 1, and with fire words alone 2. 7 lines came while only the
-crate burned, which the AI cannot spray (the carried crate-act finding), and 2 fit neither rule. A request still only
-adds `heed` to an act the AI already has reason for (S2-3), so a wider reading can't make it act unbidden.
+The owner chose understanding (over the puddle, and over range hearing). Counted over both sessions' lines without
+reading the words: of the 5 lines with a spray word (3 in session 1, 2 in session 2), 3 named the fire and none a fuel
+the map knows; 4 of session 2's lines named the fire with no spray word. `ai.request_from` now takes the fire the server
+decided "the fire" means (`hearing.fire_meant`: of the stall and the dumpster, the burning one nearest the AI's camera),
+and a fire word alone asks for a spray. Replayed through session 2's 11 lines to the AI, each with the world as it
+stood: the fire word as a target alone understands 1, and with fire words alone 2. 7 lines came while only the crate
+burned, which the AI cannot spray (the carried crate-act finding), and 2 fit neither rule. A request still only adds
+`heed` to an act the AI already has reason for (S2-3), so a wider reading can't make it act unbidden.

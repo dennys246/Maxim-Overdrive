@@ -34,7 +34,8 @@ inputs:
   burning: oracle, as the alley camera would see them (every fire, whatever stands between)
   stall_threat: oracle, the radiant flux on the stall over its critical flux (lit when the ratio reaches 1, held there
     for the ignition time); 0 once the stall burns or is burnt out
-  request: the camera's microphone, the player's words mapped to its closed set of acts
+  request: the camera's microphone, the player's words mapped to its closed set of acts; "the fire" is the burning
+    fuel it can spray nearest its lens, an oracle like burning (hearing.fire_meant)
   request_age_s: its own clock
 voice:
   persona: You are the machine that runs the data center behind the alley's wooden wall. You speak through a camera's
