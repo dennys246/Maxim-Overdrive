@@ -230,8 +230,6 @@ def _with_out(argv: Sequence[str], out: Path) -> list[str]:
     rest = ["--runs", *(str(Path(p).resolve()) for p in args.runs), "--out", str(out)]
     if args.labels:
         rest += ["--labels", *(str(Path(d).resolve()) for d in args.labels)]
-    if closed.CLOSED.resolve() != closed.TREE.resolve():  # the children read the record the parent reads
-        rest += ["--closed-record", str(closed.CLOSED.resolve())]
     return rest + (["--rescore-on-this-tree"] if args.rescore_on_this_tree else [])
 
 
@@ -269,11 +267,6 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--draw", help="write one batch's blind label set into this directory")
     ap.add_argument("--rescore-on-this-tree", action="store_true", help="score runs made on another tree")
     ap.add_argument("--check", action="store_true")
-    ap.add_argument(
-        "--closed-record",
-        metavar="PATH",
-        help="the closed record to read (O189), closing at least what the tree's state/closed.yaml does",
-    )
     ap.add_argument("--close", metavar="STEP", help="close this R&D step's labels (O189), on its runs and label sets")
     args = ap.parse_args(argv)
     if args.check and (args.draw or args.close):
@@ -290,15 +283,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"scorer: refused: --out {args.out}'s directory doesn't exist", file=sys.stderr)
         return 2
     try:
-        if args.closed_record:
-            closed.check_no_weaker(Path(args.closed_record))
-            closed.CLOSED = Path(args.closed_record)  # this process's record: --check hands its children the parent's
         if args.check:
             return check(raw)
         rs = load(args)
         result = score(rs, args)
-        if args.closed_record:
-            result["closed_record"] = args.closed_record  # named as given, so the choice is never unseen
+        result["closed_record"] = closed.record_digest()  # what it read, by digest (review 5p, delta 3 N-a)
         if args.draw:
             draw(Path(args.draw), rs, runsets.dev_meta())
         if args.close:

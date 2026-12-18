@@ -566,42 +566,17 @@ def test_a_step_closes_on_its_labelled_batches_once_and_only_then(
     assert "set P-b01: not the draw and labels step P closed on" in capsys.readouterr().err
 
 
-def test_check_hands_its_children_the_record_it_reads_and_a_chosen_record_is_named(
-    tmp_path: Path, step_p: list[Path], monkeypatch: pytest.MonkeyPatch
+def test_no_flag_names_another_record_and_a_score_names_the_one_it_read(
+    tmp_path: Path, step_p: list[Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # Review 5p, delta: --check's two processes compare one world, the parent's record, not the tree's.
+    # Review 5p, deltas 2 and 3: a --closed-record flag could name a record that closed less (S1) or a forged seal
+    # (S-1); it had no caller on the shipped path, so it is gone. A score names the record it read by digest (N-a).
     argv = ["--runs", *map(str, step_p), "--out", str(tmp_path / "o.json")]
-    child = scorer._with_out(argv, tmp_path / "c.json")  # noqa: SLF001 - the argv --check hands its children
-    assert child[child.index("--closed-record") + 1] == str(closed.CLOSED.resolve())
-    monkeypatch.setattr(closed, "TREE", closed.CLOSED)  # delta 2 N1: reading the tree's, the children name none
-    assert "--closed-record" not in scorer._with_out(argv, tmp_path / "c.json")  # noqa: SLF001 - as above
-    mine = tmp_path / "mine.yaml"
-    mine.write_text(closed.text(closed.Closed({})), encoding="utf-8")
-    assert scorer.main([*argv, "--closed-record", str(mine)]) == 0
-    assert json.loads((tmp_path / "o.json").read_text())["closed_record"] == str(mine)
-
-
-def test_a_named_record_may_close_more_than_the_trees_never_less(
-    tmp_path: Path,
-    step_p: list[Path],
-    drawn: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    # Review 5p, delta 2 S1: --closed-record naming an empty record switched every scorer guard off after a close.
-    set_dir = _copy_set(drawn, tmp_path / "set")
-    _label(set_dir, {i: ("yes", None) for i in labels.read_key(set_dir / "key" / "key.jsonl").samples})
-    out = tmp_path / "o.json"
-    score = ["--runs", *map(str, step_p), "--out", str(out)]
-    assert scorer.main([*score, "--labels", str(set_dir), "--close", "P"]) == 0
-    monkeypatch.setattr(closed, "TREE", closed.CLOSED)  # the tree's record now closes P
-    empty = tmp_path / "empty.yaml"
-    empty.write_text(closed.text(closed.Closed({})), encoding="utf-8")
-    _label(set_dir, {i: ("not_yes", "placement") for i in labels.read_key(set_dir / "key" / "key.jsonl").samples})
-    assert scorer.main([*score, "--labels", str(set_dir), "--closed-record", str(empty)]) == 2
-    assert "the tree's record closed step P and this one doesn't" in capsys.readouterr().err
-    assert scorer.main([*score, "--draw", str(tmp_path / "x"), "--closed-record", str(empty)]) == 2
-    assert scorer.main([*score, "--closed-record", str(closed.CLOSED)]) == 0  # the same closes: read
+    with pytest.raises(SystemExit):
+        scorer.main([*argv, "--closed-record", str(tmp_path / "any.yaml")])
+    assert "unrecognized arguments: --closed-record" in capsys.readouterr().err
+    assert scorer.main(argv) == 0
+    assert json.loads((tmp_path / "o.json").read_text())["closed_record"] == closed.labels_digest(closed.CLOSED)
 
 
 def test_a_step_closes_on_one_directory_per_set(
