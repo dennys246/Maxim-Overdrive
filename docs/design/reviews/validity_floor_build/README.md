@@ -41,10 +41,26 @@ still describes the truncation bounds, and the brief's file list leaves it out.
   the next code edit there, or 6.1's second reader); A6 (`producer` as one `str`; the next change of a code's class);
   A7 (the probes run by hand; B5's load-work budget); T3 (`rate_per_s(nan)` is nan; 6.1, its first caller).
 
+## Delta round (fold `fd17532..7e96e90`)
+
+| Lens | BLOCKER | SHOULD-FIX | NIT | Report |
+|---|---|---|---|---|
+| Executor | 0 | 1 | 0 | `delta_executor.md` |
+| Architecture | 0 | 0 | 0 | `delta_architecture.md` |
+| Wire integrity | 0 | 0 | 1 | `delta_wire_integrity.md` |
+| Trust boundary | 0 | 0 | 1 | `delta_trust_boundary.md` |
+| Determinism and replay | 0 | 0 | 0 | `delta_determinism.md` |
+
+The reviewers' statuses of round 1: every SHOULD-FIX fixed (A1, E1, T1) but A2/W1, open for the owner; the NITs fixed
+or deferred with their triggers as the fold proposed (E5 and W4 at the PR's opening). Folded from the delta, with no
+round after it (the stop rule): Executor's D1, a test that a loading reaching two liquids is sized as the least dense
+(it fails with `min` changed to `max`; the gap predates this branch); Trust's TD1, the gap's worst shape named as the
+most loadings at the most corners; Wire's DW1, the probe's unused private imports dropped. The rounds stop here.
+
 ## The load probe
 
 The known gap `fuel-catalogue-load-time-inside-the-file-budgets` cites two probes: the dense graph below, and the
-retention cap's worst shape after it (Trust T1's `melts.py`, run as `PYTHONPATH=src:.:<probe dir> .venv/bin/python
+retention cap's worst shape after it (Trust T1's `melts.py`, its unused imports dropped (Wire DW1), run as `PYTHONPATH=src:.:<probe dir> .venv/bin/python
 <probe dir>/melts.py 96`). It runs from the repository root as
 `PYTHONPATH=src:.:<probe dir> .venv/bin/python -c 'import probe; probe.marginal(3)'`, and against `main` the same way
 from a `git archive` of `src`, `tests` and `data`.
@@ -145,7 +161,7 @@ The retention cap's worst shape (Trust T1):
 """Remaining per-corner work's worst shape: every loading reaches many liquids (retention cap's _liquid_density)."""
 import copy, sys, time
 from tests import test_fuel_catalogue as t
-from simcore.core.fuel_catalogue import FuelCatalogue, _melts_retained, _loadings_fit
+from simcore.core.fuel_catalogue import FuelCatalogue
 from maxim_overdrive import data
 CITE = {"tag": "engineering", "source": "probe"}
 NL, NM, NS = 32, int(sys.argv[1]) if len(sys.argv) > 1 else 96, 3
@@ -193,7 +209,6 @@ def best(n, runs=3):
     return min(out)
 one, nine = best(1), best(9)
 print(f"1 recipe {one:.4f} s, 9 recipes {nine:.4f} s, marginal {(nine-one)/8:.4f} s per recipe")
-c9 = FuelCatalogue.__new__(FuelCatalogue)
 import yaml
 b = len(yaml.safe_dump(recipe_doc(0), default_flow_style=True, width=10**6).encode())
 print(f"recipe bytes (flow style) {b}; recipes in 16 MiB {16*2**20//b}; directory {16*2**20//b*(nine-one)/8/60:.1f} min")

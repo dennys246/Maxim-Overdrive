@@ -656,6 +656,30 @@ def test_a_liquid_two_reactions_away_is_reached():
     assert feeds.liquids_reached("cellulose_like") == ("wax_liquid_like",)
 
 
+def test_a_loading_reaching_two_liquids_is_sized_as_the_least_dense():
+    # Executor's delta D1 (the floor's build): resin can become the wax's liquid (780 kg/m3) or a tar liquid (2000).
+    # Beside the wax's 200, 250 of resin sized as the least dense fills (200 + 250) / 780 = 0.58 of the 0.5 void and is
+    # refused; sized as the densest it would be 200 / 780 + 250 / 2000 = 0.38 and admitted
+    def two(doc: dict[str, Any]) -> None:
+        doc["components"]["tar_like"] = {**copy.deepcopy(doc["components"]["wax_like"]), "id": 9}
+        doc["components"]["tar_liquid_like"] = {**copy.deepcopy(doc["components"]["wax_liquid_like"]), "id": 10}
+        doc["components"]["tar_liquid_like"]["density_kg_m3"] = 2000.0
+        melt = copy.deepcopy(doc["transitions"]["wax_melt_like"])
+        melt.update(reactant="tar_like", product="tar_liquid_like")
+        doc["transitions"]["tar_melt_like"] = melt
+        doc["components"]["resin_like"] = {**copy.deepcopy(doc["components"]["wax_like"]), "id": 11}
+        doc["components"]["resin_like"]["density_kg_m3"] = 1500.0
+        _smoke(doc, "resin_melt_like", "resin_like", {"wax_liquid_like": 0.5, "tar_liquid_like": 0.5})
+
+    def loaded(docs: list[dict[str, Any]]) -> None:
+        docs[1]["loadings"]["resin_like"] = 250.0
+
+    chemistry = _chemistry(two)
+    assert Feeds.of(chemistry).liquids_reached("resin_like") == ("tar_liquid_like", "wax_liquid_like")
+    build = partial(_catalogue, loaded, chemistry=chemistry)
+    assert _refused(RefusalCode.RETENTION_CAP, build, "melted loadings").field == "loadings"
+
+
 @pytest.mark.parametrize("product", ["wax_like", "wax_liquid_like"])
 def test_a_skeleton_that_can_become_a_liquid_through_a_reaction_is_refused(product):
     # Executor E3, Physics P5: pyrolysis making wax that melts, or the liquid itself, drips out of the skeleton
