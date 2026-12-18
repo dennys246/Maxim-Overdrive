@@ -7,8 +7,9 @@ from (`simcore.core.writers`). What a batch is, and the order its requests apply
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 
 from simcore.core.fields import TOPOLOGY
 from simcore.core.geometry import Mask
@@ -46,6 +47,19 @@ class NameRegion:
 
 
 Request = Destroy | Paint | NameRegion
+
+
+# Each request type's kind, as the field registry names the kinds a law may request (`fields.REQUEST_KINDS`): one
+# entry per member of `Request`, so a new request type is refused until it is given a kind (delta round X3).
+KINDS: Mapping[type, str] = MappingProxyType({Destroy: "destroy", Paint: "paint", NameRegion: "name_region"})
+
+
+def kind_of(request: Request) -> str:
+    """``request``'s kind (`KINDS`). Refuses a type with none, rather than counting it as another kind."""
+    kind = KINDS.get(type(request))
+    if kind is None:
+        raise TypeError(f"{type(request).__name__} is no request type `KINDS` names")
+    return kind
 
 
 def apply(grid: MaterialGrid, requests: Iterable[Request]) -> int:

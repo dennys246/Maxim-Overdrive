@@ -1,6 +1,8 @@
 """Tier-1 replay (boundaries.md §6.2, §6.3) and bar 4 (sim_core.md §11): replay with ``maxim`` blocked gives an equal
-digest on every tick, from construction and from a checkpoint; and the first replay golden (§12), committed at
-`tests/fixtures/replay/v0/alley.log`.
+digest on every tick, from construction and from a checkpoint; and the replay golden (§12), committed under
+`tests/fixtures/replay/` in the directory of the log version that wrote it: `v0/` (6c) is kept as the reader's
+migration fixture, its world refused since the SEM 5a half moved the registry (O191), and the current version's is
+the live golden.
 
 The golden is recorded in CI's pinned Linux image (O152, O153): across machines only the outcome class is promised
 (CLAUDE.md, "Determinism"), so its digests are asserted where every entry that changes a run's bits matches the
@@ -32,7 +34,7 @@ from simcore.core.physics import DEFAULT_LAWS
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation
 from simcore.host.environment import capture
-from simcore.host.intent_log import BIT_ENTRIES, encode_line, read_log
+from simcore.host.intent_log import BIT_ENTRIES, INTENT_LOG, encode_line, read_log
 from simcore.host.recorder import Recorder, header_of
 from simcore.host.replay import replay
 from tests._log import (
@@ -51,7 +53,8 @@ from tests._log import (
 )  # fmt: skip
 
 GOLDEN_IMAGE = ("ubuntu-26.04", "Linux-glibc-2.43")  # the runner test.yml pins, and its C library
-GOLDEN = Path(__file__).resolve().parent / "fixtures" / "replay" / "v0" / "alley.log"
+REPLAY = Path(__file__).resolve().parent / "fixtures" / "replay"
+GOLDEN = REPLAY / f"v{INTENT_LOG.version}" / "alley.log"  # the newest: its regeneration writes this directory
 
 
 @pytest.fixture
@@ -375,9 +378,9 @@ def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
     replay is refused: a content change regenerates it in a commit that says so. Where every bit entry matches the
     recording's, every tick's digest is equal; elsewhere the test compares no digest and passes, which is the gap
     `replay-across-environments-checks-no-outcome-class` records. It was recorded in ubuntu:26.04 (linux/amd64) on the
-    locked stack, under emulation dispatching numpy at X86_V3; whether a real runner's CPU features equal those is
-    unmeasured, and on one whose don't (an AVX-512 host, say) no digest is compared. X86_V2 and X86_V3 gave equal
-    digests on every tick, measured with ``NPY_DISABLE_CPU_FEATURES``; X86_V4 is unmeasured."""
+    locked stack, under emulation; whether a real runner's CPU features equal the emulation's is unmeasured, and on
+    one whose don't (an AVX-512 host, say) no digest is compared. On ``v0/``, X86_V2 and X86_V3 gave equal digests on
+    every tick (``NPY_DISABLE_CPU_FEATURES``); on ``v1/`` that is unmeasured, as X86_V4 is (the known gap)."""
     log = read_log(read_log_text(GOLDEN))
     result = replay(log, start(config=log.header.config), environment=capture())
     bits = [k for k in result.environment if k in BIT_ENTRIES]
@@ -387,6 +390,17 @@ def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
     if not bits:
         assert result.exact, result
         assert result.ticks == 14
+
+
+def test_the_v0_golden_reads_and_migrates_but_its_world_is_refused():
+    """sim_core.md §14 (O191): 6c's golden, kept byte for byte, is read whole at v0 and migrated; its world predates
+    the SEM 5a half's registry reservations, so a replay refuses it before any tick (``content_mismatch``)."""
+    log = read_log(read_log_text(REPLAY / "v0" / "alley.log"))
+    assert (len(log.batches), log.header.lanes, log.header.document()["version"]) == (14, (), 1)
+    assert all(batch.lanes.lanes is None for batch in log.batches)
+    with pytest.raises(Refused, match="registry") as caught:
+        replay(log, start(config=log.header.config), environment=capture())
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 
 def test_the_golden_is_the_scripted_session_recorded_on_linux():
