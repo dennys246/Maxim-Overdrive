@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pytest
 
-from simcore.core import heat, physics, topology
+from simcore.core import fields, heat, physics, topology
 from simcore.core.exposure import Exposure
 from simcore.core.grid import MaterialGrid
 from simcore.core.law import STATELESS, Cadence, Changes, LawInputs, LawState
@@ -190,11 +190,17 @@ class _EditOnce:
         return Changes((self.edit(grid),)) if len(self.dts) == 1 else Changes()
 
 
+@pytest.fixture
+def edit_once_declared(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Declares `_EditOnce`'s request kinds, as a law that edits the world declares them (O195, `fields.REQUESTS`)."""
+    monkeypatch.setattr(fields, "REQUESTS", {**fields.REQUESTS, _EditOnce.name: ("destroy", "paint")})
+
+
 def _to_steel(grid: MaterialGrid) -> topology.Request:
     return topology.Paint(np.ones(grid.shape, dtype=bool), "steel")
 
 
-def test_a_step_replans_at_the_shorter_step_when_a_change_tightens_stability(materials):
+def test_a_step_replans_at_the_shorter_step_when_a_change_tightens_stability(materials, edit_once_declared):
     """When a law's world edit makes stability need a shorter step (wood becoming steel, about 100x more
     diffusive), the rest of the call is replanned at the new bound instead of overrunning it."""
     g = MaterialGrid.empty((0.6, 0.6, 0.6), materials, dx_m=0.2)
@@ -215,7 +221,7 @@ def test_a_step_replans_at_the_shorter_step_when_a_change_tightens_stability(mat
 
 
 @pytest.mark.parametrize("k", [27, 43, 54, 86])
-def test_a_replan_splits_the_rest_evenly_and_never_takes_a_zero_length_substep(materials, k):
+def test_a_replan_splits_the_rest_evenly_and_never_takes_a_zero_length_substep(materials, k, edit_once_declared):
     """Red first: replanning at dt = bound with ceil(remaining / bound) steps took a 0.0 s substep whenever the
     remainder was a whole number of bounds up to rounding. These k did on this machine (2026-11-21, Physics S1)."""
     g = MaterialGrid.empty((0.6, 0.6, 0.6), materials, dx_m=0.2)
@@ -257,7 +263,7 @@ def test_step_never_exceeds_the_stability_bound(materials):
     assert np.max(g.temperature) <= 1000.0 + 1e-6
 
 
-def test_a_cell_destroyed_mid_turn_gets_no_more_source_power(dx_m, materials, monkeypatch):
+def test_a_cell_destroyed_mid_turn_gets_no_more_source_power(dx_m, materials, monkeypatch, edit_once_declared):
     """Closed form: one wood cell, constant power on solids, destroyed after the first substep.
 
     It gains exactly one substep's energy at wood's heat capacity. Depositing the turn's power into it after it has

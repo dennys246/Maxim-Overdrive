@@ -32,6 +32,7 @@ _CHEM = "tests/test_chemistry.py"
 _LOG = "tests/test_intent_log.py"
 _INPUTS = "tests/test_inputs.py"
 _REPLAY = "tests/test_replay.py"
+_LANES = "tests/test_sem_lanes.py"
 # §5.4 asks anything agent-facing (errors, receipts) to answer in a closed code vocabulary. Since step 3b part (b) every
 # refusal these gates give carries a code (simcore.core.refusals, WT-S1), and the membrane answers an agent with the
 # code alone (step 3b review, Trust S3).
@@ -61,6 +62,9 @@ GATE_MODULES = (
     "src/simcore/host/tokens.py",
     "src/simcore/host/sessions.py",
     "src/simcore/host/intent_log.py",
+    "src/simcore/host/log_step.py",
+    "src/simcore/host/intent_log_v0.py",
+    "src/simcore/host/lane_chains.py",
     "src/simcore/host/recorder.py",
     "src/simcore/core/inputs.py",
 )
@@ -325,11 +329,21 @@ GATES: dict[str, Gate] = {
     "src/simcore/host/intent_log.py::Header.read": Gate(_V, _LOG, "meets"),
     "src/simcore/host/intent_log.py::TickRule": Gate(_V, _LOG, "no input"),
     "src/simcore/host/intent_log.py::TickRule.check": Gate(_V, _LOG, "meets"),  # the reader's and the writer's one rule
+    # v1 (the SEM 5a half, O191): a v0 header migrates, refused if it fills a SEM slot; lane members where the rule
+    # puts them, in their one form
+    "src/simcore/host/intent_log_v0.py::from_v0": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/intent_log_v0.py::to_v0": Gate(_V, _LOG, "no input"),
+    "src/simcore/host/lane_chains.py::Chains.placed": Gate(_V, _LANES, "meets"),
+    **{
+        f"src/simcore/host/lane_chains.py::{n}": Gate(_V, _LANES, "no input")
+        for n in ("Chains", "Chains.advance", "LaneLine")
+    },
     # the writer: a batch its reader would refuse, a line past its budget or a tick past the log's, refused unlogged
     "src/simcore/host/recorder.py::Recorder": Gate(_V, _LOG, "meets"),
     "src/simcore/host/recorder.py::Recorder.step": Gate(_V, _LOG, "meets"),
     "src/simcore/host/recorder.py::Recorder.header": Gate(_V, _LOG, "no input"),
-    "src/simcore/host/recorder.py::header_of": Gate(_V, _LOG, "no input"),
+    "src/simcore/host/recorder.py::header_of": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/recorder.py::tick_line_bytes": Gate(_V, _LANES, "no input"),
     # a world's documents (6c review BLOCKER): each read by its format, the fuel tables judged, before a world is built
     "src/simcore/core/inputs.py::build": Gate(_V, _INPUTS, "meets"),
     "src/simcore/core/inputs.py::WorldDocuments": Gate(_V, _INPUTS, "no input"),
@@ -355,10 +369,12 @@ GATES: dict[str, Gate] = {
             "TickRule.close",
             "TickRule.tick",
             "world_of",
-            "raised_name",
-            "Ending",
-            "step_tick",
+            "sem_of",
+            "Header.lanes",
         )
+    },
+    **{
+        f"src/simcore/host/log_step.py::{n}": Gate(_V, _LOG, "no input") for n in ("raised_name", "Ending", "step_tick")
     },
     # stage 2: the world checks, which the host's step will call directly from phase1/agents
     "src/simcore/core/applier.py::Applier.apply": Gate("authorization", _CON, "meets"),
