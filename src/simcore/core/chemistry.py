@@ -269,7 +269,8 @@ class Cutoff:
 
     @property
     def lowest_floor_k(self) -> float:
-        """T∞,max + δ in kelvin: no validity floor may sit below it, and the Hess solve's sensible heats start there."""
+        """T∞,max + δ in kelvin: no validity floor may sit below it; the Hess solve's sensible heats start there, and
+        ``fuel_catalogue.first_node_m`` sizes a recipe's first node there."""
         return self.ambient_cap_c + ZERO_C_K + self.margin_k
 
 

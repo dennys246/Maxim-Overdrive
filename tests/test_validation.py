@@ -966,7 +966,7 @@ def _atoms(**atoms: float) -> dict[str, Any]:
 _SOLVED = {"kind": "solved"}
 
 
-def _fire_v1_component(name: str, id_: int, density: float, *thermal: Any, composition: Any) -> Component:
+def _fire_v2_component(name: str, id_: int, density: float, *thermal: Any, composition: Any) -> Component:
     k, c, emissivity, kappa = thermal
     cited = {"density_kg_m3": _CITED if name == "wax_liquid_like" else _FIXTURE}
     cited |= dict.fromkeys(("emissivity", "absorption_coefficient_per_m"), _CITED)
@@ -975,20 +975,20 @@ def _fire_v1_component(name: str, id_: int, density: float, *thermal: Any, compo
 
 
 def _fire_v2_chemistry() -> Chemistry:
-    """Every value of the v1 chemistry golden, written out: a reader that drops or moves any of them is caught."""
+    """Every value of the v2 chemistry golden, written out: a reader that drops or moves any of them is caught."""
     latent = dict.fromkeys(("t_k", "latent_heat_j_kg"), _CITED)
     return Chemistry(
         cutoff=Cutoff(20.0, 5.0, dict.fromkeys(("ambient_cap_c", "margin_k"), _CITED)),
         components={
-            "cellulose_like": _fire_v1_component("cellulose_like", 1, 1500.0, _constant(0.2), _ramp("cellulose_like_c"),
+            "cellulose_like": _fire_v2_component("cellulose_like", 1, 1500.0, _constant(0.2), _ramp("cellulose_like_c"),
                                                  0.9, 5e4, composition=_atoms(C=6, H=10, O=5)),
-            "char_like": _fire_v1_component("char_like", 2, 1800.0, _constant(0.1), _constant(1000.0), 0.95, 5e4,
+            "char_like": _fire_v2_component("char_like", 2, 1800.0, _constant(0.1), _constant(1000.0), 0.95, 5e4,
                                             composition={"kind": "mass_fractions",
                                                          "fractions": {"C": 0.9, "H": 0.02, "O": 0.08},
                                                          "provenance": {"fractions": _CITED}}),
-            "wax_like": _fire_v1_component("wax_like", 3, 900.0, _constant(0.25), _constant(2100.0), 0.9, 1e3,
+            "wax_like": _fire_v2_component("wax_like", 3, 900.0, _constant(0.25), _constant(2100.0), 0.9, 1e3,
                                            composition=_atoms(C=25, H=52)),
-            "wax_liquid_like": _fire_v1_component("wax_liquid_like", 4, 780.0, _ramp("wax_liquid_like_k"),
+            "wax_liquid_like": _fire_v2_component("wax_liquid_like", 4, 780.0, _ramp("wax_liquid_like_k"),
                                                   _constant(2300.0), 0.9, 1e3, composition=_SOLVED),
         },
         species={

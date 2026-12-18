@@ -400,13 +400,15 @@ def _melts_retained(cat: FuelCatalogue) -> None:
     density, joint across all loadings)."""
     density = {n: c.density_kg_m3 for n, c in cat.chemistry.components.items()}
     feeds = cat.feeds
+    # what no corner changes, found once: each component's density as the least dense liquid it can become
+    held = {n: _liquid_density(n, feeds, density) for n in sorted(density)}
     for recipe in cat.recipes:
         for name in sorted(recipe.components):
             if liquids := feeds.liquids_reached(name):
                 message = f"recipe {recipe.name}: its skeleton's {name} can become {liquids[0]}, and nothing holds it"
                 raise Refused(message, code=RefusalCode.RETENTION_CAP, field="components")
         for corner in _corners(recipe):
-            volume = math.fsum(kg / _liquid_density(n, feeds, density) for n, kg in sorted(corner.items()))
+            volume = math.fsum(kg / held[n] for n, kg in sorted(corner.items()))
             if volume > recipe.void_fraction:
                 message = (
                     f"recipe {recipe.name}: its melted loadings fill {volume:g} of a {recipe.void_fraction:g} void"

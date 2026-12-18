@@ -1,10 +1,10 @@
-"""Where each fuel component's mass can come from and go (fire_solid §4.2, fire_model §2.3): the feed graph of the
-chemistry's reactions and melts, built once per catalogue.
+"""Where each fuel component's mass can go (fire_model §2.3): the feed graph of the chemistry's reactions and melts,
+built once per catalogue, read for the liquids each component can become.
 
 A melt's solid and its liquid are one **pool**: a melt runs back when the liquid cools (``chemistry.TRANSITION``), so
-either can become the other, and all of the pool's mass can sit in either. A reaction feeds each pool its yields land
-in from its reactant's pool, by yield. ``simcore.core.fuel_catalogue``'s retention cap reads it, to size what can become
-a liquid as that liquid (``Feeds.liquids_reached``).
+either can become the other, and all of the pool's mass can sit in either. A reaction feeds each pool a yield of it
+lands in, from its reactant's pool (a species leaves the object). ``simcore.core.fuel_catalogue``'s retention cap reads
+it, to size what can become a liquid as that liquid (``Feeds.liquids_reached``).
 """
 
 from __future__ import annotations
@@ -20,32 +20,22 @@ Pools = Mapping[str, str]
 
 @dataclass(frozen=True)
 class Feeds:
-    """The feed graph: ``pool`` names each component's pool (its first member in name order), ``sources`` each pool's
-    feeders as (pool, yield), and ``reach`` the liquids each component can become, all found once, when the graph is
-    built."""
+    """The liquids each component can become (``reach``), found once, when the graph is built."""
 
-    pool: Pools
-    sources: Mapping[str, tuple[tuple[str, float], ...]]
     reach: Mapping[str, tuple[str, ...]]
 
     @classmethod
     def of(cls, chemistry: Chemistry) -> Feeds:
-        """The graph of ``chemistry``'s reactions and melts."""
+        """The reach of ``chemistry``'s reactions and melts: a liquid in a component's own pool or in a pool its
+        reactions feed, at any depth."""
         pool = _pools(chemistry)
-        sources: dict[str, list[tuple[str, float]]] = {p: [] for p in sorted(set(pool.values()))}
+        feeds_into: dict[str, set[str]] = {p: set() for p in sorted(set(pool.values()))}
         for _, reaction in sorted(chemistry.reactions.items()):
-            src = pool[reaction.reactant]
-            into: dict[str, float] = {}
-            for product, y in sorted(reaction.yields.items()):
-                if product in pool and pool[product] != src:  # a species leaves; a pool-mate keeps the pool's mass
-                    into[pool[product]] = into.get(pool[product], 0.0) + y
-            for target, y in sorted(into.items()):
-                sources[target].append((src, y))
-        frozen = MappingProxyType({p: tuple(s) for p, s in sources.items()})
+            feeds_into[pool[reaction.reactant]] |= {pool[product] for product in reaction.yields if product in pool}
         liquids = sorted(t.product for t in chemistry.transitions.values() if t.kind == "melt")
-        downstream = _downstream(frozen)
+        downstream = _downstream(feeds_into)
         reach = {n: tuple(x for x in liquids if pool[x] in downstream[pool[n]]) for n in sorted(pool)}
-        return cls(MappingProxyType(dict(pool)), frozen, MappingProxyType(reach))
+        return cls(MappingProxyType(reach))
 
     def liquids_reached(self, name: str) -> tuple[str, ...]:
         """Every liquid ``name``'s mass can become: one in its own pool or in a pool its reactions feed, at any
@@ -70,14 +60,10 @@ def _pools(chemistry: Chemistry) -> Pools:
     return {n: root(n) for n in sorted(pool)}
 
 
-def _downstream(sources: Mapping[str, tuple[tuple[str, float], ...]]) -> Mapping[str, frozenset[str]]:
+def _downstream(feeds_into: Mapping[str, set[str]]) -> Mapping[str, frozenset[str]]:
     """Each pool and every pool its mass can reach through the reactions, at any depth (a walk from each pool)."""
-    feeds_into: dict[str, set[str]] = {p: set() for p in sources}
-    for target, srcs in sources.items():
-        for src, _ in srcs:
-            feeds_into[src].add(target)
     out: dict[str, frozenset[str]] = {}
-    for start in sorted(sources):
+    for start in sorted(feeds_into):
         seen, todo = {start}, [start]
         while todo:
             for target in sorted(feeds_into[todo.pop()] - seen):

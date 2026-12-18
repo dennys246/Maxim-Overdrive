@@ -645,6 +645,17 @@ def test_a_melts_solid_can_hold_what_its_liquid_is_fed():
     ]
 
 
+def test_a_liquid_two_reactions_away_is_reached():
+    # Executor E1 (round 1 of the floor's build): cellulose becomes char (pyrolysis_like), and char the wax's liquid,
+    # so cellulose can become that liquid at depth two; a walk cut at one hop misses it, and the retention cap with it
+    def char_to_liquid(doc: dict[str, Any]) -> None:
+        _smoke(doc, "char_wax_like", "char_like", {"wax_liquid_like": 0.1})
+
+    feeds = Feeds.of(_chemistry(char_to_liquid))
+    assert feeds.liquids_reached("char_like") == ("wax_liquid_like",)
+    assert feeds.liquids_reached("cellulose_like") == ("wax_liquid_like",)
+
+
 @pytest.mark.parametrize("product", ["wax_like", "wax_liquid_like"])
 def test_a_skeleton_that_can_become_a_liquid_through_a_reaction_is_refused(product):
     # Executor E3, Physics P5: pyrolysis making wax that melts, or the liquid itself, drips out of the skeleton

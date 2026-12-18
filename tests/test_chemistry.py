@@ -1,5 +1,5 @@
 """Chemistry v1's physics content (fire_solid §4.1, §4.2, §5.1; fire_model §2.3): what the solid reads of each
-component, RAMPs, melt and evaporation transitions, the retention cap and the truncation bound in temperature.
+component, RAMPs, melt and evaporation transitions, and the retention cap (the truncation bounds retired, O197).
 
 The format's field-by-field refusals are walked by ``tests/test_formats.py``; this module holds the rules that judge
 entries together, and the closed forms the solid will read."""
@@ -586,7 +586,7 @@ _RECIPE_NUMBERS = [
 # the field checks, so these keep the recipes well formed and reach the catalogue's checks behind them
 _SCALE = _NEAR_ONE | st.floats(0.3, 3.0)
 _RECIPE_EDIT = st.tuples(st.sampled_from(_RECIPE_NUMBERS), st.just("round"), st.none(), _SCALE)
-# The chemistry beneath, edited as its kinetics, heats and thermal values scaled: the cutoff bounds and node sizes
+# The chemistry beneath, edited as its kinetics, heats and thermal values scaled: the floors' rule and node sizes
 _CHEM_NUMBERS = [p for p in _PATHS if p[0] != "version" and "provenance" not in p and type(_at(CHEM_DOC, p)) is float]
 _CHEM_NEAR = st.tuples(st.sampled_from(_CHEM_NUMBERS), st.just("scale"), st.none(), _SCALE | st.floats(10.0, 1e3))
 
@@ -594,7 +594,7 @@ _CHEM_NEAR = st.tuples(st.sampled_from(_CHEM_NUMBERS), st.just("scale"), st.none
 @settings(max_examples=300, deadline=None)
 @given(recipe_edits=st.lists(_RECIPE_EDIT, min_size=1, max_size=3), chem_edits=st.lists(_CHEM_NEAR, max_size=1))
 def test_the_catalogue_builds_or_refuses_any_edit_of_good_recipes_never_crashes(recipe_edits, chem_edits):
-    # Trust T6: the catalogue's own checks (limits, loadings, retention, nodes, cutoffs) under edits of its recipes and,
+    # Trust T6: the catalogue's own checks (limits, loadings, retention, nodes, floors) under edits of its recipes and,
     # at times, of the chemistry beneath them; every refusal is coded
     docs, chem_doc = [copy.deepcopy(STICK), copy.deepcopy(BOARD)], copy.deepcopy(CHEM_DOC)
     for (i, path), how, junk, factor in recipe_edits:

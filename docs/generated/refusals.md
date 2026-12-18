@@ -2,7 +2,8 @@
 
 Generated from `src/simcore/core/refusals.py` by `simcore.core.refusals.render()`; `tests/test_refusals.py`
 compares it byte for byte. Edit the code, never this file. Codes are append-only; a stage fixes the reply
-and whether the refused input is logged.
+and whether the refused input is logged. A producer is `built` (code in `src/` produces it), `retired` (its
+check is gone and nothing produces it; the code stays reserved) or the step that brings its producer.
 
 ## 1. The codes
 
