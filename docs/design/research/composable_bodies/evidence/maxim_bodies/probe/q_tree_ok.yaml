@@ -1,0 +1,59 @@
+# Probe 1: a quadruped as a TREE of child entities (four legs + tail), each leg its own entity
+body:
+  name: hound
+  entity_type: creature
+  health: derived
+  sensors:
+    stamina: {unit: ratio, range: [0, 1], initial: 1.0}
+  children:
+    - name: torso
+      entity_type: torso
+      modulators:
+        core:
+          sensors:
+            core_integrity: {unit: ratio, range: [0, 1], initial: 1.0}
+          affordances:
+            rest: {params: {}, description: "rest"}
+      children:
+        - name: leg_fl
+          entity_type: leg
+          modulators:
+            limb:
+              sensors:
+                leg_mobility: {unit: ratio, range: [0, 1], initial: 1.0}
+              affordances:
+                walk_to: {params: {target: str}, requires: {integrity: 0.3}, description: "walk"}
+        - name: leg_fr
+          entity_type: leg
+          modulators:
+            limb:
+              sensors:
+                leg_mobility: {unit: ratio, range: [0, 1], initial: 1.0}
+              affordances:
+                walk_to: {params: {target: str}, requires: {integrity: 0.3}, description: "walk"}
+        - name: leg_hl
+          entity_type: leg
+          modulators:
+            limb:
+              sensors:
+                leg_mobility: {unit: ratio, range: [0, 1], initial: 1.0}
+              affordances:
+                walk_to: {params: {target: str}, requires: {integrity: 0.3}, description: "walk"}
+        - name: leg_hr
+          entity_type: leg
+          modulators:
+            limb:
+              sensors:
+                leg_mobility: {unit: ratio, range: [0, 1], initial: 1.0}
+              affordances:
+                walk_to: {params: {target: str}, requires: {integrity: 0.3}, description: "walk"}
+        - name: tail
+          entity_type: tail_segment
+          sensors:
+            tail_angle: {unit: degrees, range: [-90, 90], initial: 0}
+          modulators:
+            wag:
+              sensors:
+                tail_strength: {unit: ratio, range: [0, 1], initial: 1.0}
+              affordances:
+                tail_sweep: {params: {}, requires: {integrity: 0.5}, description: "sweep"}

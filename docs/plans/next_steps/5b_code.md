@@ -70,9 +70,9 @@ owns the bars. Points the checklist doesn't carry:
 - **The held-thing rows** are world-side state only (O175 R4): their stimulus model lands with the self-state
   receipts in `phase1/agents`, so no receipt ships before its sense (O174).
 - **What K1 reads** (`bodies.md` §9) is a contract K1 builds on; don't build K1's moving regions.
-- **Replay:** the live replay golden becomes the format-refusal fixture when 5b moves the log's version (a step
-  merging after 5b re-records the new live directory, not the old one). The old golden stays committed; the new one is recorded on CI's Linux
-  image, never on a Mac (O152, O153; `bodies.md` §12).
+- **Replay:** 5a's `v1/` golden (O191) migrates to v2 and is refused by its vocabulary (`bodies.md` §6.1), so it
+  stays committed as that refusal fixture beside `v0/`; 5b records `v2/` on CI's Linux image, never on a Mac (O152,
+  O153; `bodies.md` §12), and a step merging after 5b re-records the newest directory, never an older one.
 
 **Not yours:** everything `bodies.md` §1 lists under "Doesn't build"; the receipts and their layer-6 mapping
 (`phase1/agents`, checklist); the bound lane's key and its refusal (`phase1/agents`); filling the SEM header's

@@ -18,18 +18,18 @@ from collections.abc import Iterable, Iterator, Sequence
 
 from simcore.core import damage, heat, topology
 from simcore.core.exposure import Exposure, Source
-from simcore.core.fields import FIELDS, LAW_NAMES
+from simcore.core.fields import FIELDS, LAW_NAMES, cell_fields, requests_of
 from simcore.core.grid import MaterialGrid, Point
 from simcore.core.law import STATELESS, Cadence, Changes, Law, LawInputs, LawState, Load, LoadEffect
 from simcore.core.stepping import substep_loop
 from simcore.core.work import Work
-from simcore.core.writers import WriterToken, claim
+from simcore.core.writers import UndeclaredWriter, WriterToken, claim
 
 DEFAULT_LAWS: tuple[Law, ...] = (damage.LOADS, heat.HEAT, damage.THERMAL)
 
-# The cadences the orchestrator runs today. per_tick and per_physics_step laws join with 5b's body laws and 6.1's
-# solid; a tuple holding one is refused rather than silently never run.
-_RUN = (Cadence.PER_RECORD, Cadence.PER_SUBSTEP)
+# The cadences the orchestrator runs today. per_tick runs at sem_stimuli.md §4.1's step 3, the slot 5b's body laws fill
+# (5a's SEM half); per_physics_step joins with 6.1's solid, and a tuple holding one is refused rather than never run.
+_RUN = (Cadence.PER_RECORD, Cadence.PER_TICK, Cadence.PER_SUBSTEP)
 
 _TOKENS = {name: claim(name) for name in LAW_NAMES}
 # A token goes to the registered law object itself, never to whatever carries its name (PR 2 delta, SF-1 and D1): an
@@ -38,13 +38,20 @@ _REGISTERED: dict[str, Law] = {law.name: law for law in DEFAULT_LAWS}
 
 
 def check_laws(laws: Sequence[Law]) -> None:
-    """Refuse a law tuple the registry doesn't agree with: a repeated name, a law whose ``writes`` aren't exactly
-    the fields the registry declares it a writer of, a bound that reads beyond ``reads``, or a cadence nothing runs
-    yet. A programming error, never untrusted input."""
+    """Refuse a law tuple the registry doesn't agree with: a repeated name, a law that declares no reads, a per-tick
+    law that writes a field outside the cells, a law whose ``writes`` aren't exactly the fields the registry declares
+    it a writer of, a bound that reads beyond ``reads``, or a cadence nothing runs yet. A programming error, never
+    untrusted input. Refused here, once, so a law is refused alike on every tick, whatever else the tick carries."""
     names = [law.name for law in laws]
     if len(set(names)) != len(names):
         raise ValueError(f"a law tuple names each law once, got {names}")
+    cells = {f.name for f in cell_fields()}
     for law in laws:
+        if law.reads is None:  # only Topology reads anything; a law declares what it reads (PR 2 delta, D1)
+            raise ValueError(f"{law.name} declares no reads; a law names the fields it reads")
+        stores = sorted(set(law.writes) - cells)
+        if law.cadence is Cadence.PER_TICK and stores:  # O195: no store token yet; 5b gives one (checklist "Step 5b")
+            raise ValueError(f"{law.name} is a per-tick law writing {stores}, outside the cells: refused until Step 5b")
         declared = {f.name for f in FIELDS if law.name in f.writers}
         if set(law.writes) != declared:
             message = f"{law.name} writes {sorted(law.writes)}, but the field registry declares {sorted(declared)}"
@@ -85,7 +92,15 @@ def _step_with(
     if law.reads is None:  # only Topology reads anything; a law declares what it reads (PR 2 delta, D1)
         raise ValueError(f"{law.name} declares no reads; a law names the fields it reads")
     with grid.as_writer(token, reads=law.reads):
-        return law.step(grid, dt_s, inputs, state)
+        return _declared(law, law.step(grid, dt_s, inputs, state))
+
+
+def _declared(law: Law, changes: Changes) -> Changes:
+    """``changes``, refused unless each request is of a kind the registry lets ``law`` hand Topology (O195)."""
+    undeclared = sorted({topology.kind_of(r) for r in changes.requests} - set(requests_of(law.name)))
+    if undeclared:
+        raise UndeclaredWriter(f"{law.name} requests {undeclared} of Topology, which the field registry doesn't list")
+    return changes
 
 
 def _one_batch(requests: Iterable[topology.Request], changes: Sequence[Changes]) -> Iterator[topology.Request]:
@@ -141,6 +156,25 @@ class Physics:
         if destroyed != predicted:  # the effects report what Topology did, so the two counts are one fact
             raise RuntimeError(f"the loads reported {predicted} destroyed cells, but Topology destroyed {destroyed}")
         return effects
+
+    def run_tick(self, seconds: float, *, cells: bool) -> None:
+        """Step each per-tick law once over the tick, in tuple order, inside the window (``sem_stimuli.md`` §4.1's
+        step 3: after the records apply, before physics). Each counts one substep. It moves no clock. Without
+        ``cells`` (no cell window this tick), each steps reading its declared fields at rest.
+
+        A per-tick law gets no prepared inputs and no stability bound: ``prepare`` and its exposure, and the bound the
+        substep loop refines to, are a per-substep law's (sim_core.md §5). The step that builds the first per-tick law
+        (5b) gives it an input contract and holds it stable at ``tick_seconds`` (checklist "Step 5b")."""
+        group = self.group(Cadence.PER_TICK)
+        for law in group:
+            if cells:
+                run_law(self._grid, law, seconds, LawInputs(), state=self._states[law.name])
+            else:  # no cell window this tick, so the law writes nothing at all: no cell, no request, no store (O195)
+                with self._grid.reading(reads=law.reads):
+                    _declared(law, law.step(self._grid, seconds, LawInputs(), self._states[law.name]))
+        for law in group:
+            self.work.substeps[law.name] += 1
+            self.work.cell_substeps[law.name] += math.prod(self._grid.shape)
 
     def bound(self, group: Sequence[Law]) -> float:
         """The tightest stable step of ``group`` now, each law's bound cached on its ``bound_reads``' versions."""
