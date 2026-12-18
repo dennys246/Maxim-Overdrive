@@ -22,6 +22,7 @@ from specgen1b.pack import Pack, read_pack
 from specgen1b.strict import FileRefused, exact_keys, read_yaml_mapping, version
 
 from specgen1c import STAGE1B, alone, host, records, request, t2
+from specgen1c.draws import R_AND_D
 from specgen1c.engine import engine
 from specgen1c.parts import PACK_5
 from specgen1c.texts import TEXTS_5, read_texts
@@ -29,10 +30,10 @@ from specgen1c.view import VERSIONS as VIEWS
 
 HERE = Path(__file__).resolve().parent
 PIPELINES = HERE / "pipelines.yaml"
-FORMAT, VERSION = "specgen1c-pipelines", 1
+FORMAT, VERSION = "specgen1c-pipelines", 2  # v2: each entry names its step (O189 (3))
 PACKS = {4: STAGE1B / "packs" / "pack_04.yaml", 5: PACK_5}
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
-ENTRY_KEYS = {"what", "pack", "arm", "model", "engine", "thinking", "t2", "t3", "view"}
+ENTRY_KEYS = {"what", "step", "pack", "arm", "model", "engine", "thinking", "t2", "t3", "view"}
 
 Setting = alone.Setting | t2.Setting
 
@@ -41,6 +42,7 @@ Setting = alone.Setting | t2.Setting
 class Entry:
     name: str
     what: str
+    step: str  # the R&D step it enters at: its panel run shows there, its batches run from there (O189 (3))
     pack: int
     arm: str
     model: str
@@ -54,6 +56,8 @@ class Entry:
 def _check_values(raw: Mapping[str, Any], what: str, models: Mapping[str, Any]) -> None:
     if not (isinstance(raw["what"], str) and raw["what"].strip()):
         raise FileRefused(f"{what}: what is text")
+    if raw["step"] not in R_AND_D:
+        raise FileRefused(f"{what}: step is the R&D step it enters at, one of {list(R_AND_D)}")
     if type(raw["pack"]) is not int or raw["pack"] not in PACKS:
         raise FileRefused(f"{what}: pack is one of {sorted(PACKS)}")
     known = isinstance(raw["arm"], str) and isinstance(raw["model"], str)  # typed first (review TD-2)
@@ -149,7 +153,7 @@ def block(e: Entry, s: Setting) -> dict[str, Any]:
     """The run header's pipeline block for samples ``s`` makes (``records.pipeline``)."""
     return records.pipeline(
         pack=s.pack.sha256, texts=records.text_hashes(), model=e.model, arm=e.arm, decoding=s.decoding,
-        engine=s.engine.digest(), mechanisms=mechanisms(s),
+        engine=s.engine.digest(), mechanisms=mechanisms(s), step=e.step,
     )  # fmt: skip
 
 

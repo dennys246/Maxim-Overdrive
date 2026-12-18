@@ -31,7 +31,7 @@ from typing import Any
 from specgen1b import labelpage as page_1b
 from specgen1b.strict import FileRefused, exact_keys
 
-from specgen1c import labels
+from specgen1c import closed, labels
 
 REASON_TEXT = {  # what each reason means on the page; the keys are labels.REASONS, checked at build
     "missing_part": "a named part missing",
@@ -206,6 +206,7 @@ def build(items_path: Path) -> str:
     if set(REASON_TEXT) != set(labels.REASONS):
         raise FileRefused("the page's reason texts must be the labels' reasons, exactly")
     label_set, draw, items = read_items(items_path)
+    closed.check_unlabelled(label_set)  # O189: a closed step's labels are done
     page = page_1b._stage1_page()  # noqa: SLF001 - stage 1's template, read as data
     for old, new in substitutions(label_set, draw):
         if page.count(old) != 1:
