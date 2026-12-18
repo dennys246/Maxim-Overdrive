@@ -25,7 +25,8 @@ WebGL in software (SwiftShader), so the gate needs no GPU. Every session's gate 
 coordinator is told before it merges. As built, the driver speaks DevTools over Chrome's pipe
 (`--remote-debugging-pipe`), not a WebSocket: no port opens, and `websockets` isn't used. The owner ruled that the
 mini keeps the pinned build at its default install, under `~/.cache` ("yes, keep it on the mini", 2026-12-18 UTC).
-The owner accepted the pin as trust on first use ("yes, accept the mini's Chrome as pinned", relayed, 2026-12-18
-UTC): each SHA-256 in `ci/chrome.env` is the author's own measurement of the first download; Google publishes no
-checksums for Chrome for Testing, so no independent checksum was compared, and the macOS binary carries only an ad
-hoc signature. The pin proves every later install matches that download, not that the download was genuine.
+The owner accepted the macOS build the mini runs as trust on first use ("yes, accept the mini's Chrome as pinned",
+relayed, 2026-12-18 UTC): its SHA-256 in `ci/chrome.env` is the author's own measurement of the first download;
+Google publishes no checksums for Chrome for Testing, so none was compared, and the binary carries only an ad hoc
+signature. The pin proves later installs match that download, not that it was genuine. The Linux pin, which only CI
+installs, was measured the same way; no ruling covers it yet.

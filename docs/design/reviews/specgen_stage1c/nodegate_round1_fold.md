@@ -68,7 +68,21 @@ Delta 2 read 03523f3: 0 BLOCKER, 0 SHOULD-FIX, 4 NIT new; every earlier finding 
 
 | Finding | What the fold does | Status |
 |---|---|---|
-| The keeps-sending test can fail on correct code if the fake pauses as the deadline passes (N1) | The deadline passes on a clock the test moves, the moment the wait has read a chunk, so which check fires no longer depends on the fake's timing; no wall clock. Ten parallel runs green. Planted: the check deleted, both red three runs in three; fold 1's per-message shape, the trickle red | open |
-| The platform tie sees only one-line arms and lists the platforms a third time (N2) | Each arm of the platform case, however laid out, must name exactly one driver build, and together they are `PLATFORM_BIN`'s; no literal. Planted: a third arm on two lines, red; an arm naming two builds, red; a two-line arm alone, green | open |
-| O198's dates are mixed (N3) | Every date in O198 says UTC | open |
-| D5's row says every deadline is proved red (N4) | The row says the write deadline goes red only as a hang | open |
+| The keeps-sending test can fail on correct code if the fake pauses as the deadline passes (N1) | The deadline passes on a clock the test moves, the moment the wait has read a chunk, so which check fires no longer depends on the fake's timing; no wall clock. Ten parallel runs green. Planted: the check deleted, both red three runs in three (delta 3 could not reproduce that: the trickle hung 2 runs in 6; see F1) | fixed (delta 3) |
+| The platform tie sees only one-line arms and lists the platforms a third time (N2) | Each arm of the platform case, however laid out, must name exactly one driver build, and together they are `PLATFORM_BIN`'s; no literal. Planted: a third arm on two lines, red; an arm naming two builds, red; a two-line arm alone, green | fixed (delta 3) |
+| O198's dates are mixed (N3) | Every date in O198 says UTC | fixed (delta 3) |
+| D5's row says every deadline is proved red (N4) | The row says the write deadline goes red only as a hang | fixed (delta 3) |
+
+## Fold 4 (after delta 3, `nodegate_delta3.md`)
+
+Delta 3 read fdc25e6: 0 BLOCKER, 1 SHOULD-FIX, 2 NIT new; fold 3's four rows fixed.
+
+**Correction of the author's own claim, first.** Fold 3's row said the deleted-check plant went red three runs in
+three. Delta 3 saw the trickle case hang 2 runs in 6, its memory past 5 GB in 33 s: with the check gone, a wait past
+a moved clock could read for ever. Red in every run of the author's was luck, not a property of the test.
+
+| Finding | What the fold does | Status |
+|---|---|---|
+| A broken deadline hangs the keeps-sending test and grows its memory (F1, SHOULD-FIX) | The test's size cap is 1 MiB, and its chunk wrapper fails once the wait has read 1000 chunks past the deadline. Correct code green 5 runs in 5. Planted: the check deleted, both cases red 8 runs in 8; the per-message shape, the trickle red 8 in 8 and the stream green; no hang, no fake left running | open |
+| A first arm the platform parse can't read is skipped (F2) | Nothing may stand between `case "$platform" in` and the first arm the parse reads. Planted: a quoted `"macos-x86_64")` first arm (valid shell), red | open |
+| O198 extends a ruling about the mini's build to the Linux pin (F3) | O198 records the acceptance for the macOS build only and says no ruling covers the Linux pin, which only CI installs | open |

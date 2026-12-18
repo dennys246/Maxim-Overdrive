@@ -249,15 +249,19 @@ def test_a_browser_that_keeps_sending_cannot_hold_a_wait_past_its_deadline(
     chunk = chrome.Browser._chunk
 
     def chunk_then_pass_the_deadline(self: Any, deadline: float) -> bytes:
+        # Delta 3, F1: with the check gone the wait would read for ever, so a bound turns that into a clean red.
+        if passed[0]:
+            assert next(read_past) < 1000, "the wait read 1000 chunks past its deadline"
         data: bytes = chunk(self, deadline)
         passed[0] = armed[0]
         return data
 
     armed = [False]
+    read_past = itertools.count()
     monkeypatch.setattr(chrome, "time", clock)
     monkeypatch.setattr(chrome.Browser, "_chunk", chunk_then_pass_the_deadline)
     monkeypatch.setattr(chrome, "TIMEOUT_S", 0.5)  # the exit's wait: a sending fake never reads its close
-    monkeypatch.setattr(chrome, "MAX_MESSAGE", 1 << 40)  # so only the deadline can end a trickle
+    monkeypatch.setattr(chrome, "MAX_MESSAGE", 1 << 20)  # past the first chunk, so the deadline ends a trickle
     with chrome.Browser(_fake(tmp_path, mode), tmp_path / "work") as b:
         # answered before the clock moves: the sending has begun, so the pipe is never idle
         assert b.call("Browser.getVersion", {}, timeout_s=60) == {}
@@ -364,7 +368,8 @@ def test_the_installer_and_the_driver_know_the_same_platform_builds() -> None:
     block = installer[
         installer.index('case "$platform" in') : installer.index("esac", installer.index('case "$platform"'))
     ]
-    arms = re.split(r"^\s*[a-z0-9_-]+\)", block.split("*)")[0], flags=re.MULTILINE)[1:]
+    head, *arms = re.split(r"^\s*[a-z0-9_-]+\)", block.split("*)")[0], flags=re.MULTILINE)
+    assert head.strip() == 'case "$platform" in'  # delta 3, F2: an arm the parse can't read is never skipped
     bins = [re.findall(r"\$(CHROME_\w+_BIN)", arm) for arm in arms]
     assert sorted(b for found in bins for b in found) == sorted(chrome.PLATFORM_BIN.values())
     assert all(len(found) == 1 for found in bins)
