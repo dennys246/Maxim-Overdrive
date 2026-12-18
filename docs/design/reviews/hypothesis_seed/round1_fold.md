@@ -50,3 +50,9 @@ rewrites its reach comment with counts measured under the profile.
   those 317, two of which every random seed reached (`checks.py` 137→138, `fuel_catalogue.py` 420→421), and it
   reaches 2 that no seed did. The whole default suite reaches all 14 through other tests (its `src` coverage stays at
   100%). So no branch goes untested, but these fuzzes search less than a random run would, which is B72's lost search.
+- **The intent-log fuzz on 458d0f8's version** (merged from `main` at a961fda, #160), the recount the brief asked
+  for. Both `@given` tests in `tests/test_intent_log.py` pass under five random seeds as well as the fixed draw, so
+  the fixed seed isn't what makes them pass; 458d0f8 is. Run alone, the fixed draw reaches 469 branches; the seeds
+  reach 468 to 474 each and 481 together. The fixed draw misses 12 of those, two of which every seed reached
+  (`checks.py` 156→157 and `intent_log.py` 347→348, a line that isn't the one its record writes). The whole default
+  suite reaches all 12 through other tests.
