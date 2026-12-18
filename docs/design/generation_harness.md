@@ -40,10 +40,10 @@ Each needs:
 
 ## 2. Rules
 
-- **Only `place` writes the world.** Specs enter only through `simcore.core.imagination.place` (until step 5a makes it
-  the `imagine` intent's stage 2). The harness never writes cells or builds a region.
-- **A shipped prop enters through `place`** when its scene is built, and never as a hand-authored scene primitive. So
-  `place`'s budget, name rule and ownership hold for it.
+- **Specs enter the world only as `imagine` records,** judged by `simcore.core.imagination.judge`. The harness judges
+  specs through `imagination.validate`, which writes nothing, and never writes cells or builds a region.
+- **A shipped prop enters through `judge`** when its scene is built (no scene build calls `judge` yet), and never as a
+  hand-authored scene primitive. So `judge`'s budget, name rule and ownership hold for it.
 - **Batch jobs never use a hosted model.** This is hard-coded: a job's placement must have egress `loopback` or
   `owner_lan` (IP §2.2), there is no consent path, and a reported proxy refuses the run. `owner_lan` admits a
   Tailscale-joined machine the owner doesn't physically hold (IG §7, IP §6.3). That is a declaration this code can't
@@ -154,7 +154,7 @@ A job file, `schema.py`'s `Format`, versioned, replaces `arms.yaml`'s hard-coded
 - the prompt files;
 - the battery version it requires.
 
-**What is fed back is code, not configuration:** only `place`'s `agent_text` for refusals classed `spec_fault`
+**What is fed back is code, not configuration:** only `SpecRejected`'s `agent_text` for refusals classed `spec_fault`
 (§6). A world outcome and a battery verdict are never fed back, so the generator can't learn the grid. A job file that
 names anything else to feed back is refused.
 
@@ -170,7 +170,7 @@ Each key is classified per reader, because each reader depends on different inpu
 
 | Reader | Keys it requires to match |
 |---|---|
-| **A resume** (the generation inputs) | format version; job digest; harness version; frozen-input hashes; engine build, launch flags, context and slots; the weights digest (declared for `owner_lan`, measured for loopback); `cache_prompt`; `reproducible` (one slot and pinned seeds); machine label, when `reproducible`; simcore commit, data digests and lockfile hash, because `place`'s `agent_text` is fed back; spec format version |
+| **A resume** (the generation inputs) | format version; job digest; harness version; frozen-input hashes; engine build, launch flags, context and slots; the weights digest (declared for `owner_lan`, measured for loopback); `cache_prompt`; `reproducible` (one slot and pinned seeds); machine label, when `reproducible`; simcore commit, data digests and lockfile hash, because `SpecRejected`'s `agent_text` is fed back; spec format version |
 | **A rescore** | format version; job digest; frozen-input hashes; spec format version. The scorer binds to its own `scorer_version`, simcore commit, data digests and lockfile, recorded in its output |
 | **The battery and its verdicts** | none of the run's engine keys. The battery binds to its own battery version, simcore commit, data digests, lockfile and pymaxim version, so a law change reruns only the battery over the committed records (§9) |
 | `informational` (recorded; a difference is allowed, with the reason) | start time, because a resume restarts it; window schedule, because windows don't change outputs; the operator's free-text label |
@@ -184,13 +184,13 @@ One JSON line per sample or attempt. Fields:
 - the attempt and its derived seed;
 - the raw reply;
 - the record class;
-- `place`'s code, field and `agent_text`;
+- `SpecRejected`'s code, field and `agent_text`;
 - tokens and `wall_s`;
 - the IG outcome or the client's transport outcome;
 - IP §4.1's provenance value, by reference, once the gateway path exists.
 
-**Identity fields** are the prompt id, seed, attempt, derived seed, raw reply, record class, `place`'s code, field and
-`agent_text`, and tokens. **Informational fields** are `wall_s` and transport detail.
+**Identity fields** are the prompt id, seed, attempt, derived seed, raw reply, record class, `SpecRejected`'s code,
+field and `agent_text`, and tokens. **Informational fields** are `wall_s` and transport detail.
 
 **The record classes:** `accepted`, `place_refused`, `outside_world`, `length_stop`, `overflowed` and
 `parse_failure`, plus `timed_out` and `transport_error`. The last two are excluded from generation identity. This
@@ -236,8 +236,8 @@ is never committed, and IG §8 gains a note that a batch tool keeps its own file
 ## 6. Verdict classes, and the engine-property suite
 
 A check judges the spec, not the engine. There are three outcomes and one suite:
-- **`spec_fault`:** the spec's own error. Only `place`'s refusals classed spec faults (a class `refusals.py` will carry,
-  `subcell_solids.md` §11.3, §12), plus a name failing §7's text checks.
+- **`spec_fault`:** the spec's own error. Only `validate`'s refusals classed spec faults (a class `refusals.py` will
+  carry, `subcell_solids.md` §11.3, §12), plus a name failing §7's text checks.
 - **`world_outcome`:** the spec meeting the world as it is, such as not igniting, failing statics, or a `too_small`
   refusal under D34 today. Recorded, never a fault.
 - **`engine_gap`:** a failure a Known gap explains (`docs/known_gaps.md`), carrying that gap's strict red gate id. It
@@ -265,9 +265,9 @@ an outcome margin from `simcore.verify`'s `band_gate`. Inside the band, the verd
 
 | Check | What it judges | Path | Bar | A failure is | Until |
 |---|---|---|---|---|---|
-| U1 placement | `place` accepts, at the truth grid, inside the world | `place` (later the `imagine` intent) | process: `place`'s own rules | `spec_fault` for codes `refusals.py` classes spec faults; `world_outcome` for the rest | U1 through `imagine` at step 5a |
-| U1c placement in context | the spec in a fixture scene with spawns and neighbours, under the world's budget | `place` in the fixture | process | `world_outcome` (`space_taken` on a neighbour's reach, a name colliding with a spawn) | — |
-| U2 representation fidelity | per part, cell volume over authored volume at each grid, and whether any part has no cells at the truth grid | `place`, then a frame read | **recorded, never judged** before S1; a part with no cells is `engine_gap` (D34) | never `spec_fault` | from `subcell_solids.md` S1, judged in µm by its §2 rule, where an object part has no cells by design |
+| U1 placement | `validate` accepts, at the truth grid, inside the world | `validate` (stage 1, then `judge`) | process: `judge`'s own rules | `spec_fault` for codes `refusals.py` classes spec faults; `world_outcome` for the rest | — |
+| U1c placement in context | the spec in a fixture scene with spawns and neighbours, under the world's budget | `validate` in the fixture | process | `world_outcome` (`space_taken` on a neighbour's reach, a name colliding with a spawn) | — |
+| U2 representation fidelity | per part, cell volume over authored volume at each grid, and whether any part has no cells at the truth grid | an `imagine` record, then a frame read | **recorded, never judged** before S1; a part with no cells is `engine_gap` (D34) | never `spec_fault` | from `subcell_solids.md` S1, judged in µm by its §2 rule, where an object part has no cells by design |
 | U3 heat | a fixed source (power, radius and position in the battery file) for a named number of turns, at 0.1 m against 0.05 m: the object's reduction in metres and the onset tick | `Simulation`, published frames | verification: cross-grid agreement, its bar derived from the scheme's error before the first battery run | an engine defect (§6) | before S1, cell-centre cases are `engine_gap` (D34) |
 | U3s strike | a fixed strike (energy from the spec's own material and mass): `region_breached` and integrity at 0.1 m against 0.05 m | the applier | verification, band-gated over strike energy | an engine defect (§6); `within_margin` inside the band; no flip at both grids is `world_outcome` | `not_run: waits_on=S3` on object-only regions |
 | U4 fire | `kindle` on the object ignites if and only if it is fuel | `kindle` (`torch_pilot.md` §3) | process | an engine defect (§6) | `not_run` until 6.1b; fire-on-air stays a diagnostic (`engine_gap`) |
@@ -293,9 +293,8 @@ tool bridge, a path NPCs never take here, so it isn't adopted.
 ## 8. SpecId
 
 One implementation, owned by `simcore.core.imagination` (proposed under `subcell_solids.md` §12's `SPEC_KEYS` row).
-It is `ip_and_licensing.md` §6.1's digest of the migrated v1 form, with `version` and `role` in it, and the harness,
-the scorer and the IP gate all call it. The spike's v0 function stays frozen for stage 1 only, and stage 1's ids are
-never compared with v1 ids.
+Its form is `ip_and_licensing.md` §6 item 1's. The harness, the scorer and the IP gate all call it. The spike's v0
+function stays frozen for stage 1 only, and stage 1's ids are never compared with v1 ids.
 
 ## 9. The scoring kit
 
