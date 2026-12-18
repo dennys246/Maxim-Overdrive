@@ -392,7 +392,7 @@ The files, their versions, loaders and split are `fire_solid.md` §5.1's, and th
 - **The imagined-object spec is versioned (v1).** It names a recipe, a geometry kind the recipe admits, metric
   geometry within the recipe's ranges, and closed variant keys. Out of range is refused, never clamped.
   - **Budgets before allocation:** objects, segments, nodes and surface area per spec.
-  - `imagination.place` creates fuel objects for sub-cell geometry, instead of refusing objects "smaller than one
+  - `imagination.judge` creates fuel objects for sub-cell geometry, instead of refusing objects "smaller than one
     cell".
 - **Ledger lines:** Δ(segment profiles);
   Δ(object inventories) as chemical energy at reference enthalpies (no separate "combustion" input); fusion and
@@ -418,7 +418,7 @@ The files, their versions, loaders and split are `fire_solid.md` §5.1's, and th
 | T18 (labels), lesson 22, `states_of_matter/sem.md` N3's verb list | §5.3, §5.4, lesson 24 |
 | world_v2 §7 (burn pain and Wire-4 review deferred to Phase 4's body design) | MP-2a and MP-1(i) are asked earlier (§11) |
 | the bridge's NPC surface (`ignite`, `extinguish`, `strike`, region instruments) | §5.4 |
-| `imagination.place`, scene v1, the spec, snapshot channels, the protocol grammar, the material table format | §7, §9 |
+| `imagination.judge`, scene v1, the spec, snapshot channels, the protocol grammar, the material table format | §7, §9 |
 | O34's field registry (plan step 5a) | the object, segment and coupling tables join it: one registry, not a second one |
 
 ### 10.2 The build plan

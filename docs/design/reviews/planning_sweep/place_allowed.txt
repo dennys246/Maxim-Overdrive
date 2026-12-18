@@ -1,0 +1,2 @@
+  `apply` and `place` come with item entities and NPC bodies (Phase 4), as `kindle` from a body, sharing its
+| Sweep | `phase1/planning-sweep`: stale `place` names, `SpecId` restatements, the outlived checklist sections; after the third planning PR, beside anything | `docs/plans/next_steps/planning_sweep.md` |

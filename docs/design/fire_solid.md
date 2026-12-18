@@ -86,7 +86,7 @@ fire law; a burning wall is out of Phase 1, a Known gap (D-S4).
   extends today's imagined rule (`imagination._within_world_rules` refuses overlap with a solid footprint). Containers
   (cardboard in the crate) come with 6.2's bed.
 - Overlap with any part is `space_taken`.
-- An object partly outside the world is refused. Today's `place` catches only one entirely outside.
+- An object partly outside the world is refused. Today's `judge` catches only one entirely outside.
 
 **Contact** between a segment face and a solid region's present face (`subcell_solids.md` §4.1; before S1, its authored
 primitives) needs a separation ≤ 1 mm and an overlap over 1 mm along each face axis, in integer micrometres (F13). Float
@@ -97,7 +97,7 @@ metric threshold. It has no 6.0–6.1 consumer, so it is built with its first (6
 `name`, as today). Mixed regions come with `subcell_solids.md` S1 (its §4.3).
 
 **World limits** (`data/world/limits.yaml`; structure's in `subcell_solids.md` §3.1) are checked before allocation by
-scene build and `place`:
+scene build and `judge`:
 
 | Limit | Value | Basis |
 |---|---|---|
@@ -363,7 +363,7 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 - **Scene:** `SCENE` is v1 since step 3b part (b), without `bed:`, which tile §1.3 dropped with the acceptance.
 - **`fuel:` entries** enter the scene version after the one on `main` when 6.0b lands: a recipe by name, an admitted
   `kind` (`rod` with a finite non-zero axis, or `slab`), metric geometry, a new region. Scenes are repo-only, so the
-  older version gets a bump and a refusal test, not a migration (`checklists.md` 3b).
+  older version gets a bump and a refusal test, not a migration (`schema.py`).
 - **Spec v1:** `name`, recipe, admitted kind, geometry in range and closed variant keys; out of range is refused,
   never clamped; checked against `Budget` and the remaining limits with `pending` counted. One tagged format with
   structural parts; today's unversioned form is v0, migrated (`subcell_solids.md` §11.2).

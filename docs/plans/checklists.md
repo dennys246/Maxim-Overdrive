@@ -5,31 +5,6 @@ For whoever runs the step. Each item names the review finding it comes from (`re
 word budget. An item is done when its test exists and passes, or its text has landed. This file is exempt from
 O22's budget (O42), and each step's section is deleted when that step's PR merges.
 
-## Step 1, the merge: this line's items
-
-- Map act-validation's Phase 3 items 10 (malformed arguments booked as tool failures, against TF2) and 11 (affordance
-  direction, against `scene_actor_affordances.md`) onto OD ids, or add new ids. Never resolve them mechanically
-  (SEQ-S11).
-- Keep design-v2's newer versions of the three documents it shares with PR #3 (SEQ-S11).
-- Drop the marker-lint exemption for `docs/plans/reviews/` together with the rest of `MARKER_EXEMPT_DIRS`, once the
-  Markdown-aware lint from PR #3 lands. Its seven hits are backticked, so that lint passes them (fidelity pass,
-  2026-11-17).
-- O32 and O33 on `phase1/standards`: a constraints lockfile per Python version for the gate and CI, pymaxim
-  included; a scheduled unpinned CI job running the gate against the newest releases; `requires-python >= 3.12`
-  and CI on 3.12 and 3.14; CLAUDE.md's pymaxim rule reworded to O32.
-- Merge the four specifications of the intent-log header (realtime §7, boundaries §6.3, world_model §8, tile §3.5)
-  into boundaries §6.3, before step 5a writes the first log fixture (`reviews/flexibility/contracts.md`).
-- Write the lessons design-v2 owes to `docs/lessons_maxim_in_games.md`: a duplicate ask to Maxim (OD-A19); `-I`
-  ignores `PYTHONHASHSEED`; Python falls back to the real home when `HOME` is unset; a pipe that unpickles; O15a
-  (ST-S11).
-- Flip the design documents' status lines from DRAFT to accepted, citing the owner's merge (CS-S6).
-- Amend `realtime_lanes_coop.md` §7's v0 client-message table to `tile_and_client.md` §3.3: `act` and `act_result`
-  retired, one message per kind, no client-sent region (DC-B2). Amend boundaries §4.2's `observed_tick` wording for
-  the Frame split (DC-S1). Correct `architecture.md:20` (turn-based; real time with pause).
-- The merge commit's `prepush: PASS` comes from CI's `prepush` workflow on `main` (it runs on every push and says
-  that its isolation check is skipped). Locally: `git worktree add --detach .worktrees/merge-check <sha>` and run
-  the gate there; a detached HEAD is neither `main` nor the main checkout (SEQ-S9).
-
 ## Terms the plan uses (CS-S4)
 
 - **Tier A / B / C:** Maxim-side work in Phase 3, by what it enables: A, an agent a host can drive (Phase 4 waits on
@@ -48,237 +23,37 @@ Python 3.10 or later; GPG signing configured, with someone present to answer its
 authenticated for the private repository; Godot 4.7.2 at `/Applications/Godot.app` from step 2; a per-worktree
 `.venv` (step 0a).
 
-## Step 3b, gates
-
-- From boundaries §10 and §11.1's "lands: boundaries" rows that step 3a (structure only, O23) did not build. All
-  done in 3b part (a), with §11.1's 2c items (the window, frames, validating constructors, the registry, budgets and
-  bounded echo):
-  - done: the StructureModulator split: its gate half stays in `simcore.adapters.sem`, its write half (`apply`,
-    `_strike`, `_ignite`, douse) moves into the core as the applier, with the reach and centroid checks as stage-2
-    checks; `parse_action`, the typed actions and the refusal type move below the membrane (§2.2 `intents`)
-    (`simcore/core/applier.py`, `simcore/core/intents.py`);
-  - done: then the skip-layer forbidden contract (adapters, protocol ↛ grid, laws, geometry, scene build)
-    (`pyproject.toml` `skip-layer`, proven by a planted import in `tests/test_tooling_config.py`);
-  - done: §3's writer non-vacuity test: every function assigning into a cell array, `regions` or `sources` is in the
-    core (`tests/test_ownership.py`);
-  - done: B-4's input-primitive allowlist and banned unsafe calls (`tests/test_input_allowlist.py`,
-    `scripts/lint_inputs.py`); B-10's `Observation` protocol and frame tests (`simcore/core/frames.py`,
-    `tests/test_frames.py`); B-13's import half (`membrane-reads-frames`; the field registry joins its allowed list in
-    step 5a).
-- Part (b), on `phase1/formats`:
-  - done, no shipped caller until step 5b (spawns) and step 8 (the shipped scene, with a scene file loader in
-    `loaders.py`): scene v1, v0's refusal, the extent rule (world_model WT-5, WT-11) and the spawn-name rule, as
-    `tile_and_client.md` §1.3 states them; golden v0 and v1 fixtures (WT-S8) (`simcore/core/scene.py`, `grid.py`;
-    `tests/fixtures/formats/v0/scene.yaml`, `v1/scene.yaml`, `tests/fixtures/scenes/alley_box.yaml`;
-    `tests/test_scene_v1.py`).
-  - done: one schema and one reader per data format; `MaterialTable`'s lookup arrays and every rejection test
-    generated from it (`simcore/core/schema.py`; `tests/test_formats.py` finds every `Format`, fail closed, walks
-    every tagged kind, and pins each schema in `tests/fixtures/formats/schemas.txt`). Units and provenance on `Field`
-    (flexibility review row 7): done in 6.0a, with no material table v1; tile §5.1's rows go in `chemistry.yaml` once
-    cited, and `core.yaml` stays v0 without them (owner, 2026-12-07);
-    stage-1 intent parsing (`intents.py`) stays its own idiom until step 7 moves the wire format onto the schema.
-  - done: one small migration mechanism (`read_version` plus `Format.migrations`, keyed by format and version),
-    refused for a repo-only format at declaration; no shipped format is held by others yet, so none migrates.
-  - done, no shipped caller until step 5a's log header: digests stored versioned, in `boundaries.md` §6.3's form
-    (`simcore/core/digest.py`).
-  - done: content stores time in world units, never ticks: a schema field named for ticks is refused where it is
-    declared. When ticks are derived is `npcs_and_sem.md` §9's.
-  - done: the refusal-code enum (WT-S1, `simcore/core/refusals.py`), append-only and pinned; every gate's refusal
-    carries a code, and the SEM membrane answers an agent with the code alone.
-  - done: identity keys contain no `:` (`npcs_and_sem.md` §3.4), refused as `bad_identity_key`
-    (`checks.identity_key`). Today's one loader of them, the scene's spawns (name, archetype, held item), has a
-    rejection test per key; NPC keys and stream names get theirs with their loaders (`phase1/agents`), save v0's
-    `body_key` at step 9 (`npcs_and_sem.md` §3.4).
-  - done: B29 (`loaders.DataPath`; `scripts/lint_inputs.py`'s routes through a value; the four corpus rows).
-  - not built: loader types for body archetypes (the body contract is being redesigned, `sem_stimuli.md` v4 on
-    `phase1/sem-stimulus`; owner, 2026-11-21) and for items, which travel with them (owner, 2026-11-21: skipped for
-    now).
-  - superseded: fuel-bed fields (φ, σ) on primitives. `fire_solid.md` (accepted 2026-11-20) makes a fuel an object,
-    never a cell field, and dropped `bed:` from tile §1.3.
-
-## Step 4, verify
-
-- The harness drives laws on a state with explicit `dx`, `dt` and a step count, never `World`; it ships
-  `converges(...)` and `band_gate(...)`, and `tests/test_cross_tier.py` is ported onto them.
-
 ## Step 5a, the simulation core (O34)
 
 The contract is `docs/design/sim_core.md`; its reviews and fold tables are in `docs/design/reviews/sim_core/`. The
-owner stopped the paper rounds (2026-11-21), so the delta round's mechanism findings are tests here, each with its
-finding id, and 5a's code reviewers set their statuses. Each item cites the section it serves, and says how its test
-fails.
-
-- Done (6b): `boundaries.md` §6.1's separate `imagine` record kind is folded into `intent` (docs-contracts round 1
-  ruling 5).
+items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/reviews/planning_sweep/checklist_sweep.md`
+(O178 Q12); what is still open stays here.
 
 - **The SEM fold rows 5a settles** (owner, 2026-11-21: each build step names them; 5a's reviewers set each status):
   round 1 Executor S2 and A-S3; delta 1 X2, A-S10 and A2-S4; delta 2 A-S10 (the composition note cites §11.1), Y5, Y7,
   A3-S4, A3-S5, A3-N3, DP3-N2, DP3-N3 and W11; final S-F3, S-F4, N-F5, N-S2, N-S3, A3-S5 (final), DP-F-S3 and DP-F-N1.
-- **Step 4's three items** (`verify_harness.md` §7): the scenario studies move to `Simulation` (§11 bars 2, 2b); the
-  reversed-order test (§11 bar 3); the work counters (§10).
-- **§2:** `World` keeps cell state only; `from_scene`, publication and source power leave it, and `World.advance`,
-  `World.turn`, `turn_seconds` and `grid.time_s` go. Done (6a, `test_checkpoint.py`): the caches are built eagerly,
-  and a replay from a loaded state gives the same `WorkCounters` as the live run from its first tick. Done (6c): the
-  log writer and replay reader live in `simcore.host`.
-- **§3:**
-  - a closed form: a source on for k ticks delivers `k · tick_us · power` in its physics step, for k = 1 to 5 (fails
-    under today's whole-interval rule, where an ignite at tick 66 and one at 69 give identical bits);
-  - the same closed form for a source doused inside an interval, and for one re-ignited under its key at a new power
-    (each tick at its own value), with a save and restore mid-interval matching the live run (X-B2, D-N-S1; the
-    restore done in 6a, `test_checkpoint.py`);
-  - `from_scene` publishes frame 0, the first `step` runs tick 1, and tick T's physics covers `(T − 5, T]` (BF-5a-S4);
-  - frames carry `tick: int`, and seconds are derived (no float time stored).
-- **§4:** `step` validates the whole batch first: a batch with one bad record changes nothing (plant a valid record
-  before the bad one); publication follows `tile_and_client.md` §4's cases: a refusal-only tick publishes, and a tick
-  with no record and no physics publishes nothing (counted, §10; X-S4, N-S3, DA-S8).
-- **§5:**
-  - laws receive views of their reads and handles for their writes only: a planted law touching an undeclared field
-    raises;
-  - `prepare` reruns after a topology change: `test_a_cell_destroyed_mid_turn_gets_no_more_source_power` runs with
-    `substep_refine` > 1, and fails with the rerun deleted;
-  - done (6c, `test_replay.py`): the header records the law tuple in order; the reversed tuple's log is refused;
-  - cadence groups run in §5's order: two strikes on one region in one tick, the first destroying it and the second
-    applying and destroying nothing, and
-    `topology_version` rises once per strike record that changes the world, and not for one that breaks nothing
-    (X-B1, N-B2, DA-S1, X-S2; sim_core.md §7);
-  - `stable_dt` reads only its `bound_reads`: a planted law whose bound reads `temperature` misses the cache after
-    heating (Perf S3, DA-S9).
+  #165 built most of their work, but `reviews/sem_stimuli/fold.md` still reads `open` for them: a reviewer sets each
+  status from the tree (O25).
 - **§5.1, the flow (B43):**
-  - an import contract that no law module imports another, proven by a planted import;
-  - the write window refuses an undeclared writer, tested with one;
-  - the applier writes no outcome field (the ownership scan);
-  - `Topology` is the only path to `material`, `original_material` and `region_id` (done for `region_id` in 6a,
-    `test_ownership.py`); `imagine` and `set_material` produce requests;
-  - a strike resolves as a `Load` in the apply phase, on its own tick: its crater is in that tick's frame, its effect
-    in that tick's `TickReport`, and a second strike on the destroyed region applies and destroys nothing, at every
-    grid (owner, 2026-11-22: `REGION_GONE` is authored geometry only);
-  - `radiant_emitters` rows are keyed `(writer, …)` and summed in sorted key order;
-  - every declared input kind names exactly one resolving law, held by a test over the registry (DA-B1);
-  - `integrity`'s writers are `damage.loads`, `damage.thermal` and `Topology`, and a planted law outside damage is
-    refused (DA-S4, X-N1);
-  - `contact_exchange` is reset by the solid law at its physics step and saved; contact and tissue share their
-    operator through a module that is not a law, and `sem_stimuli.md` §7.1's module table is edited by name (DA-S6,
-    DA-S7);
+  - `set_material`, when the host's admin edit is built, produces `Topology` requests as `imagine` does (the rest of
+    the item holds: `test_ownership.py::test_only_topology_edits_the_world`); no step names the edit yet;
+  - `contact_exchange` (reserved and saved by #165): a test that the solid law resets it at its physics step; contact
+    and tissue share their operator through a module that is not a law, and `sem_stimuli.md` §7.1's module table is
+    edited by name (DA-S6, DA-S7);
   - keyed-table rows (`fire_solid.md` §1.4's `pending`, the id counter) go through `Topology` (DA-S3);
   - then cite these checks in CLAUDE.md's rule in place of B43.
-- **§6:** `simcore/core/fields.py` holds the registry; `docs/generated/fields.md` matches it byte for byte (name the
-  regeneration command, LF endings; W-N6, deferred to this test); done (6a, `test_tick_digest.py`): a planted field
-  appears in storage, the snapshot and the digest, and construction and the save's loader are declared writers, so
-  `from_scene`'s `temperature` write passes without a carve-out (DA-S2).
-- **§7:**
-  - a re-ignite with a new radius under the same id gives the uncached result (fails with today's
-    `(source id, topology_version)` key);
-  - the bounding-box overlap, padded one cell, equals the whole-grid one bit for bit over random sources (it rests
-    on `sphere_overlap`'s 1/64 values);
-  - three overlapping sources inserted out of key order accumulate in sorted order, with a planted insertion-order
-    loop that turns it red (two sources can't fail: IEEE addition commutes);
-  - each cache equals its uncached path;
-  - a region reduction reads the current temperature after a physics step with no topology change (X-S1 delta);
-  - done (6a, `test_checkpoint.py`): caches hold only the current sources' entries: re-ignite at 0.3 m, then 0.5 m,
-    checkpoint, then 0.3 m, and the replay's `rebuilds` equal the live run's (Perf S4);
-  - a quiet tick opens no cell window (`windows opened == 0`; Perf S4, P6);
-  - the bounding box builds its coordinates with `sphere_overlap`'s expression, `np.arange(i0, i1) * dx + off`
-    (D-N-N2).
-- **§8:** a constructed material table that tightens the bound mid-step replans from counts; the floor,
-  `FLOOR_AREA_M2` and `TURN_SUBSTEPS` are gone, and `test_heat.py`'s floor callers are reworked; bar 1 measured, and
-  an accuracy floor added only if it fails.
-- **§9, done (6a, `test_tick_digest.py`, `test_checkpoint.py`):** the two-level digest and its byte form, with golden
-  bytes for one tick; a run that differs only in a zero-power source, only in a refusal, or only in a source's key has
-  a different digest on that tick; an unchanged member reuses its digest, and a replay from a loaded state hashes the
-  same bytes as the live run (D-N-B1, Perf S1).
-- **§10:** counters hold exact expected values (for example `physics_steps == N // physics_every` after N steps
-  from construction; D-N-S4).
-- **§11:** bars 1 to 7 as stated; bar 3 reverses within each cadence group and its planted order-sensitive pair turns
-  it red (DA-S5, X-N2); bar 5's reference path is today's `heat.step` and damage callback, frozen as test fixtures
-  (X-N5); bar 7 records 0.2 m and 0.1 m and gates 0.1 m (Perf S2).
-- **§12:** each break named in the commit; done (6c): the first replay golden (`tests/fixtures/replay/v0/`).
-- **§13:**
-  - the SEM bridge keeps its `TEMPORARY(phase1/agents)` synchronous path through a submit-and-step port its test or
-    host owns, one tick per `execute`; the marker's reason is rewritten to the interim rules (`sim_core.md` §13); its
-    `ModulatorResult` stops carrying the destroyed volume and absorbed energy (X-S3, DA-S10, D-N-N3);
-  - the `Applier(`/`region_parts` call sites (61 in `src/` and `tests/` at review) move to `Simulation`;
-  - `tests/test_ownership.py`'s writer scan names the new owners; the two `TEMPORARY(phase1/sim-clock)` window
-    markers and `heat.py`'s floor marker go, and the roadmap's Phase 1 list with them;
-  - CLAUDE.md's "only `World.advance` moves time", the membrane's "handed an applier and a frame view", the
-    verification rule's "until step 5a's fixed physics step" and the determinism rule's "Time comes from
-    `World.advance`" change in the same PR (X-S3);
-  - `boundaries.md` §6.4's rows follow §6's writer roles: "the laws in `advance`" goes, construction writes through
-    `Topology`, and a `Topology` row joins (X-N4).
-- **§14, done (6c, `test_intent_log.py`, `test_refusals.py`):** the intent log's `Format` (version 0, held by others), its reader, gate-registry row and golden fixtures,
-  including a `tick_digest` line (D-N-S5); `kind_rank` from `boundaries.md` §6.2, now ranking `ignite` and host
-  commands (D-N-S2); vocabulary v0 in 5a's logs (tile §3.2 amended; W-S2); the refusal codes produced today get their
-  stage, reply and logging class in `refusals.py` (O118; from step 3b part (b)'s review, Wire N6).
-- **6.0a rides this line** (`fire_solid.md` §0, §5): the split material data, its loaders and versions, and the fuel
-  tables' registry entries, before the first golden is recorded.
-- **The SEM stimulus contract's 5a half** (`sem_stimuli.md` v5 §5, §7.1, §11.1; cut by O177, ruled by O191; brief
-  `next_steps/sem_5a_half.md`):
-  - row lanes keyed `(name, derivation_version, producers)`, producers the closure over the laws' declared reads and
-    writes at any cadence; each lane's per-tick digest computed in the core and carried by `TickReport`; the log's
-    per-segment chains, `lanes` on every published line and `lane_chains` as `sim_core.md` §14 places them, null on
-    an unpublished or rolled-back line (A3-S5, W11, DP3-N2, S-F3, A3-N3, O191); a committed format fixture of two toy
-    lanes over three ticks, one value on a rounding tie, pinning each lane digest, chain, `lanes` and `lane_chains`
-    in hex (DR N-new-1); the reader refuses a `lane_chains` that names other lanes than the header's; the writer's
-    per-line reserve grows by the header's `lane_chains` size, tested at the 64 MiB bound with the toy rows (DE N5,
-    DW D5);
-  - intent log v1 (O191; 6c's delta, Bio-faithful D2, D3): the header's `lanes` as per-lane entries, filled, the
-    other slots null with their filling steps and `vocabulary` renamed `binding_vocabulary` (`boundaries.md` §6.3;
-    DP3-N3, DP-F-S3); `Recorder` writes and `Replay.sem` compares the world's slots, not `EMPTY_SEM`; §5's policy,
-    its reported side, and a differing chain under an equal key making the replay inexact, with the lane and tick
-    named; the reader refuses a lane chain the header doesn't list;
-  - the v0 migration (`sim_core.md` §14): `read_log` reads `replay/v0/alley.log` whole, its `vocabulary` slot read
-    as `binding_vocabulary`, and a v0 header with any non-null SEM slot is refused `bad_shape` with a gate row (DW
-    D6); 5a's registry reservations move the `registry`
-    digest, so `v0/` stays byte-identical as the reading fixture, refused `content_mismatch: registry` on replay, and
-    `v1/` is recorded on CI's ubuntu-26.04 image (O152 (4), O153 (2)); the golden's regeneration writes the newest
-    directory, and the cross-environment known gap's arm64 measurement is rerun on `v1/` (DE N6, at 078f79a); its x86
-    dispatch measurements are not (trigger: the next regeneration on CI's image, delta E5);
-  - §7.1's seams: the `per_tick` law slot, and `contact_exchange` and `radiant_emitters` reserved in the registry
-    (DP-F-N1);
-  - every `forbidden` list from a recursive `_core_modules()` with `as_packages = false`, held by its equality test
-    (N-S3);
-  - `receipt_version` named at `sem_stimuli.md` §6.2 (BF4), and content identity's BD3 at `boundaries.md` §4.4;
-  - not this step's: `join`, `leave`, `body_points` and the lifecycle records (Step 5b, O177); per-NPC lanes, the bound
-    lane's key and its refusal (the agent line's PR); BF3 (step 7 on the host recorder's paths, the agent line on its
-    port).
-- **Digest plants 5a can build, on a toy row** (§9; Y7, S-F4; O191): a test-only row over fixed probe points, passed
-  at construction to both the recording and the replaying world. Its reduction moved by one rounding quantum from a
-  tick between `lane_chains` lines, with its `derivation_version` unchanged, leaves every world digest equal and makes
-  the replay inexact, naming that exact tick from `lanes` and the lane from the next `lane_chains` (N-F5, DR
-  SF-new-3; plants, each turning the test red: compare no lanes; compare `lane_chains` only); its
-  `derivation_version` bumped is reported by lane name in `Replay.sem`, and an unchanged row reports nothing (DE N4;
-  plant: restore `EMPTY_SEM` in `replay.py`); a toy producer two hops upstream bumped alone changes the row's key
-  (A3-S5, a key test: the world part refuses a law change in replay); an unbound row added stays green.
-- **Deferred** (owner, 2026-11-21, `reviews/sim_core/fold.md`): preallocated temporaries and the memory budget
-  (`world_v2.md` row 3), to B5's memory item, before step 9 (Perf P7).
-
-- **Deferred from PR 1's review (`reviews/sim_shell/fold.md`), each to the PR that owns it:**
-  - PR 2: rewrite CLAUDE.md's "only `World.advance` moves time" and "Time comes from `World.advance`" for `Simulation`.
-  - PR 4a: a tick an exception interrupts leaves no half-applied state, once the write window moves into the step
-    (`docs/roadmap.md`, Phase 1, names the PR).
-  - PR 4b, done (6c, `test_intent_log.py`): `(actor_id, seq)` unique across ticks, a receipt id on each outcome, and a
-    validated `TickBatch` built by the log reader.
-- **Deferred from PR 2's review (`reviews/sim_laws/fold.md`, Exec NIT 5 and Wire N6):**
-  - Done (6b, `physics.Physics.resolve_loads`): the per-record batch boundary (`sim_core.md` §5.1). A record's stage
-    2 requests and its per-record laws' edits are applied by Topology as one batch, the laws judging the state the
-    record found; `test_imagination.py::test_one_records_stage_2_and_its_loads_are_one_topology_batch` holds it. Open: whether a
-    second per-record law sees the first's edits, and whether a load's mask sees a same-record paint, are not stated
-    in §5.1 (step 6b's review, A3): the next per-record law's step settles them with the owner.
-- **Deferred from PR 3's review (`reviews/sim_step/fold.md`), each to the PR that owns it:**
-  - Done (6a): `source_exposure` as digest member 3 (§9) and in the checkpoint, with a restore mid-interval (X-B2).
-    Step 9's save serializes the checkpoint.
-  - PR 4a: a physics step that raises loses its exposure (`Simulation.step` clears it before `advance`); with the
-    window in the step it rolls back with the cells, tested beside the interrupted tick above.
-  - PR 4a: the scenario tests move from `World`'s 6 s turn to `Simulation`'s 0.5 s step, and bar 2b reruns there.
-    The strict red gates it can't hold, and `test_act_validation.py`'s fiercest allowed fire, join bar 2b when their
-    gates flip.
-  - PR 4a: frames carry their tick (§3); bars 5–7 (bar 4, replay, is PR 4b's); `World.advance`'s float interval and its
-    exposure's `of_ticks`, which nothing ties together, go with `advance`.
-  - PR 4a: heat's `prepare` and `bound_reads`, which take the sources from `World._power_field` (its
-    `TEMPORARY(phase1/sim-clock)` marker); bar 5 with them. This is the one statement of where they are deferred.
-  - PR 4a, before the per-tick digest (owner, 2026-11-22): the face-conductance and `stable_dt` caches, keyed on
-    `field_version`s that count rollbacks and rebuilt at each windowed tick's end (`reviews/sim_tick/fold.md`).
-    Measured at PR 3, without them bar 7 held at 0.1 m only by 0.88–0.96×; with them, 0.32–0.35×.
-- **Deferred from PR 4a's review (`reviews/sim_tick/fold.md`), each to the PR or trigger that owns it:**
+- **§7:** a region reduction reads the current temperature after a physics step with no topology change (X-S1 delta):
+  moot until `sim_core.md` §7's reduction cache exists, and that cache's test.
+- **§11, bar 7** records 0.2 m and 0.1 m and gates 0.1 m (Perf S2): measured in #49's review, gated by nothing yet,
+  since B5's regression gate names no bar 7 baseline.
+- **The v0 migration's x86 rerun:** the cross-environment known gap's x86 dispatch measurements, rerun on `v1/`
+  (trigger: the next regeneration on CI's image, delta E5).
+- **From step 6b's review (A3):** whether a second per-record law sees the first's edits, and whether a load's mask
+  sees a same-record paint, are not stated in `sim_core.md` §5.1: the next per-record law's step settles them with
+  the owner.
+- **Bar 2b's tail:** the strict red gates it can't hold, and `test_act_validation.py`'s fiercest allowed fire, join bar
+  2b when their gates flip.
+- **Deferred from PR 4a's review (`reviews/sim_tick/fold.md`), each to the trigger that owns it:**
   - Incremental cache rebuilds, triggered by B5's turn-time budget (owner, 2026-11-22, `reviews/sim_tick/fold.md`
     D-S2): every tick that changes `material` rebuilds heat's face conductances and bound over the whole grid, 2× on
     a strike every tick at 0.1 m (363 against 183 ms per 20 ticks on the T3 tile; delta 2 measured 2.0–2.5×, about
@@ -289,16 +64,7 @@ fails.
     edits, bit for bit the full rebuild, with a test holding the two equal.
   - `rho_cp` is recomputed every substep (round 1 Exec N2): a cache beside the face conductances, triggered by B5's
     profile pass (`reviews/sim_tick/fold.md`).
-  - Done (6b): a `place` refused inside its own window changed the next physics tick's work counters (PR 4a delta,
-    measured). `imagine` is a record now, and stage 2 refuses before any request, so a refused record leaves nothing
-    to rebuild; `test_imagination.py::test_a_refused_imagine_leaves_the_next_physics_ticks_work_as_if_it_never_came`.
-  - PR 4b: a publication that raises leaves its tick committed, with the clock moved and no frame or `TickReport`
-    (`Simulation.step`, PR 4a delta 2). A host that logs from the report would drop that tick and its replay would
-    diverge; the log's design covers it, with a test that plants the raise.
-  - Done (6a, `Simulation.restore`, `test_checkpoint.py`): `Simulation(world)` took any built grid at tick 0, so a
-    grid rebuilt from a stepped state's arrays was published as frame 0, against §3's "publishes the authored world"
-    (round 1 Arch S5, delta 4 D4-N2, measured: a lit crate's grid from tick 20, 28.6 °C, published at tick 0). A
-    loaded state now publishes the run's last frame at its own tick (sim_core.md §2), and tests hold it there.
+
 ## Step 5b, bodies and movement (`tile_and_client.md` §2, §3, §4.1; `../design/bodies.md`)
 
 - From step 3b part (b)'s review (Determinism N7): a spawn maps to a cell in integers (`at_mm * 1000 // dx_um`), with
@@ -542,8 +308,8 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
   - what a session does at the log's budget until step 9 opens segments, stated and tested (Wire D2);
   - a torn last line, from the first file sink and the first crashed live session (Wire N1), and `-0.0` once client
     positions reach a record (Wire N2);
-  - live intents pass both `observed_tick` and `issued_tick`, never the defaults (BF3; or the SEM 5a half's port,
-    whichever records live intents first);
+  - live intents pass both `observed_tick` and `issued_tick`, never the defaults (BF3; the SEM 5a half's port, #165,
+    records none);
   - identity as a typed value, not a dict, and `_laws` taken from `Physics` (A9); `observed_tick`, `issued_tick` and
     `Header(doc)` typed to admit only what happens (A13); `environment._blas` held to the 64-character wire-name bound
     so a long BLAS string can't make `header_of` refuse (Wire, N3's remainder).
@@ -682,7 +448,8 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 
 Content identity's save half is this step's; its tests are in "Content identity", below.
 
-- The actor and pilots tables and `body_key` (BF-N3).
+- The actor and pilots tables and `body_key` (BF-N3); a `body_key` holding a `:` refused as `bad_identity_key`, with
+  its rejection test (`npcs_and_sem.md` §3.4, from step 3b).
 - The pilot records (`torch_pilot.md` §2): load refusals, a round trip at a mid-pilot tick, at a cut, and between a
   record's end tick and its removal, and a golden (D-N2, D2-N2).
 - **Names, not positions:** every index column (`archetype`, the item table's `item`, `material`) carries a name list in the
@@ -735,6 +502,8 @@ Each item is a test to write in the step named.
 
 ## The agent line's PR (after steps 5 and 7)
 
+- From step 3b (`npcs_and_sem.md` §3.4): NPC keys and stream names refused as `bad_identity_key` when they hold a
+  `:`, a rejection test per key in their loaders, as the scene's spawns have.
 - From the SEM 5a half (O191): the bound lane's key, logged with the bindings; replay refusing a bound lane whose key
   changed, that is missing on one side, or whose chains differ under an equal key (`sem_stimuli.md` §5; BIO-1), each
   with its plant; a difference no `lane_chains` names, refused when any lane in the log is bound (O191; plant: a
@@ -1101,7 +870,7 @@ Tests to write first, by step. Each cites the design section it serves and the r
   with the band written first (Determinism D2);
 - each statistic's interval is unchanged when other statistics are scored (Executor N1);
 - a regression comparison refuses headers that differ in more than the declared variable (Determinism D8);
-- contact metrics call the engine's rule, so a planted edge-only contact and a 0.5 mm gap agree with `place`
+- contact metrics call the engine's rule, so a planted edge-only contact and a 0.5 mm gap agree with `judge`
   (Coverage S5);
 - records are shuffled and the output is unchanged.
 
@@ -1282,7 +1051,7 @@ closed under the stop rule (owner, 2026-11-29).
   (`evidence/probe_grammar_S.json`; build delta 1, WD6). Rerun if a pack's schemas change before the freeze.
 - done: step 5's module: exact box-cylinder and cylinder-cylinder overlap per `subcell_solids.md` §4.2 (D6 recounted,
   `spikes/specgen1b/recount_d6.py`), each code's test proven by deleting its check. Open: a cross-check against
-  `src/`'s `place` when the S steps land (delta 1, Architecture D4; O104's readings).
+  `src/`'s `judge` when the S steps land (delta 1, Architecture D4; O104's readings).
 - done: the feedback sentences: one per code, tested for the indices they name and for carrying no model text (round
   1, E14, W15; `spikes/specgen1b/feedback.yaml`).
 - done: O100: stage 1b's labelling sets write no SVG renders; the 3D page is the only instrument. A test that the sets'

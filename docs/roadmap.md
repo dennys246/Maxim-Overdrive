@@ -76,7 +76,7 @@ the steps after 6c. Their order and triggers are the next-steps table's (below);
 |---|---|---|
 | 0a–0c | done: a venv per worktree (each brief makes one); the open questions answered 2026-11-17 apart from copyright (Open questions, below); `erratum_1.md` sent 2026-11-18 | — |
 | 0d | done: the tile spec and the client spec, frozen at v3 (#5, `52cfeb4`) | — |
-| 1 | done: #1 `5a03d7b`, #2 `e70ffa3`, #3 `52557b9`, #4 `8c36da5`. `checklists.md`'s "Step 1", "Step 3b" and "Step 4" sections outlived their merges with undone items (`boundaries.md`'s status line reads "DRAFT v3") | the planning sweep (`docs/plans/next_steps/planning_sweep.md`): close or re-home each item, then delete the sections |
+| 1 | done: #1 `5a03d7b`, #2 `e70ffa3`, #3 `52557b9`, #4 `8c36da5`. The planning sweep retired `checklists.md`'s "Step 1", "Step 3b" and "Step 4", each item closed or re-homed (`docs/design/reviews/planning_sweep/checklist_sweep.md`). Two stay open: no decision accepts the designs whose status lines say DRAFT (CS-S6), and four lessons design v2 owed are unwritten (ST-S11) | the owner, for both (the sweep's PR asks) |
 | 2 | done: the Godot skeleton, its gate and the Linux golden job (#9, `c212370`) | — |
 | 3a | done: `simcore` in layers, import contracts (#15, `fa27d5f`) | — |
 | 3b | done: the membrane (#18, `67e96ad`); one schema per format, scene v1, refusal codes (#32, `5c054f6`); units and provenance on `Field` (6.0a, #114, `27a36da`). Not built: loaders for body archetypes and items | 5b (archetypes and items) |
@@ -485,7 +485,7 @@ and cancelling a model call is a `cancelled(prefix)` reply under OD-A14.
   O57 defers.
 - Content standards (O158): a gate on the spec beside the IP gate, with rules per region where the game is played,
   designed before any hosted caller ships; a lawyer reviews the rules before release.
-- An IP gate in front of `simcore.core.imagination.place`, shipped with the LLM caller that feeds it, never after it
+- An IP gate in front of `simcore.core.imagination.judge`, shipped with the LLM caller that feeds it, never after it
   (design: `docs/design/ip_and_licensing.md` §3, once reviewed).
 - Assets are derived deterministically from specs: meshes from cells, procedural impact and burn sounds from
   material properties. Image-model art is cached decoration only and never decides physics.
