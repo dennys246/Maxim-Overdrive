@@ -47,12 +47,21 @@ The statuses here were set by the delta 2 reviewer (O25), reading 6848f7b; its r
 
 ## Delta 2 (on 6848f7b's fold), folded
 
-The statuses here are the author's claims; the next delta round's reviewer sets them (O25).
+The statuses here were set by the delta 3 reviewer (O25), reading 695795b; its report is `delta3.md`.
 
 | Finding | Fold | Status |
 |---|---|---|
-| S1: `boundaries.md`'s status line omits the no-open-BLOCKER condition | "O202 accepts the world half if a reviewer's status pass leaves no BLOCKER unruled", at main's word count | open |
-| N5: the checklist's O205 row lacks the no-open-BLOCKER clause | added | open |
-| N6: "the owner hasn't ruled on" reads as met by any ruling | not changed (reviewer: no change needed) | open |
-| N7: `fold.md` ends with a blank line | trimmed | open |
-| The owner's split for the unruled sections ("yes, accept that split for the unruled sections", relayed) | O202 and O204 record it; the checklist's placeholder row now lists what moves with Phase 3 and §12; §10 joins O202's pass row; §8.3 joins the agent half row | open |
+| S1: `boundaries.md`'s status line omits the no-open-BLOCKER condition | "O202 accepts the world half if a reviewer's status pass leaves no BLOCKER unruled", at main's word count | fixed |
+| N5: the checklist's O205 row lacks the no-open-BLOCKER clause | added | fixed |
+| N6: "the owner hasn't ruled on" reads as met by any ruling | not changed (reviewer: no change needed) | rejected (reviewer agrees: no change needed) |
+| N7: `fold.md` ends with a blank line | trimmed | fixed |
+| The owner's split for the unruled sections ("yes, accept that split for the unruled sections", relayed) | O202 and O204 record it; the checklist's placeholder row now lists what moves with Phase 3 and §12; §10 joins O202's pass row; §8.3 joins the agent half row | fixed |
+
+## Delta 3 (on 695795b's fold)
+
+Delta 3 found no BLOCKER and no SHOULD-FIX, so the rounds stop (`docs/code_review.md`). Its one NIT is deferred by
+the reviewer's verdict ("optional and only the owner can settle it"), with the owner's question as its trigger.
+
+| Finding | Fold | Status |
+|---|---|---|
+| N8: O202 takes §10 into the world-half pass but its accepted list is still §2–§6 and §9, so whether a clean pass accepts §10 is unsaid; O202's §8.4 clause omits "(the upstream lane's trigger)" | none: the record copies the owner's wording; the question is put to the owner | deferred (trigger: the owner's answer) |
