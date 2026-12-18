@@ -4,9 +4,9 @@ Step 7's first half merged before 5a's clock (#57; guest text's rulings #65, #66
 7", "Remaining", plus the items carried into it since: 6c's (the read budget, torn lines, `-0.0`, live tick fields,
 typed identity, the `_blas` bound), content identity's wire half, 6a's W4, and O155's host as its own process. **Start
 when step 5b's code, 6.0b, the content store, the imagination budget step and the reviewer status pass on
-`boundaries.md`'s world half (O202; "boundaries before step 7", owner) have merged** (6c has; item 5's fuel tables
-need 6.0b's `FuelStore`, `fire_solid.md` §5.6); if any hasn't, stop and tell the owner. 6.1 and 6.1b may run beside you.
-Step 8 follows you and 6.1b. Follow [`rules.md`](rules.md).
+`boundaries.md`'s world half (O202; "boundaries before step 7", owner) have merged, that pass leaving no BLOCKER the
+owner hasn't ruled on** (6c has; item 5's fuel tables need 6.0b's `FuelStore`, `fire_solid.md` §5.6); if any hasn't,
+stop and tell the owner. 6.1 and 6.1b may run beside you. Step 8 follows you and 6.1b. Follow [`rules.md`](rules.md).
 
 **Your one job:** the game launches the host as its own process; the host builds its world from its documents,
 steps it only through the `Recorder`, answers every intent with an `intent_result`, and streams `tick`, `regions`

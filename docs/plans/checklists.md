@@ -28,9 +28,10 @@ authenticated for the private repository; Godot 4.7.2 at `/Applications/Godot.ap
 Each design the owner hasn't accepted yet, what moves it and when. Each record names its own items and their
 triggers; a row here only schedules the work that moves the design, and the roadmap's "CS-S6" row points here.
 - [ ] **`fire_solid.md`'s fold (O208):** a reviewer status pass on its 98 rows. Before step 6.0b, whose brief won't
-      start without it.
-- [ ] **`boundaries.md`'s world half (O202):** a reviewer sets the statuses O202 names. Before step 7, whose brief won't
-  start without it (owner).
+  start without it.
+- [ ] **`boundaries.md`'s world half (O202):** a reviewer sets the statuses O202 names, and checks §2.2's
+  `World.advance` text against the tree. Before step 7, whose brief won't start without it (owner); a BLOCKER the pass
+  leaves open goes to the owner.
 - [ ] **`world_model.md` beyond what O203 accepts:** each round-1 BLOCKER prepared as overtaken (naming the design) or
   open, for the owner's ruling. Before step 6.1, whose brief won't start without it (owner).
 - [ ] **`inference_placement.md` and `inference_gateway.md` (O205, O206):** a reviewer sets `fold_check.md`'s statuses.
@@ -42,6 +43,8 @@ triggers; a row here only schedules the work that moves the design, and the road
   row schedules it.
 - [ ] **`world_v2.md` and `realtime_lanes_coop.md` (O212, O213):** each clause live text cites moves to a live owner, at
   the next edit of each citing section.
+- [ ] **Sections no record rules** (`npcs_and_sem.md` §8, §10–§12; `boundaries.md` §8.3, §8.4, §10): the owner's
+  ruling on what moves them.
 
 ## Step 5a, the simulation core (O34)
 
@@ -739,6 +742,7 @@ the same locus carries none, and an in-flight thought stays fresh across the fir
 
 **Superseded in part by O204:** the gate below, as specified, can't go red (`reviews/agent_draft_v3/fold.md`); it is
 redesigned before it is written.
+
 **OD-A20's divergence: two strict red gates (`npcs_and_sem.md` §12.2).** Neither exists yet: this PR lands them,
 and until it does the divergences are recorded from Maxim's code and our arithmetic, not from a run, and every
 document says the gates *will* carry the evidence (Maxim's review of v5, NIT). Each drives a real `NucleusAccumbens` in a

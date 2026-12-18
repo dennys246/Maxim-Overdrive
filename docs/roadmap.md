@@ -135,12 +135,12 @@ the owner.
 | 6.1 | `phase1/solid`: the 1D solid, verified against FDS and graded, after 6.0b, chemistry v1, the Floor's build and the owner's world_model ruling (O203), beside S1 and 7 | `docs/plans/next_steps/6_1_solid.md` |
 | S1 | sub-cell solids S1, beside 6.1 after 6.0b (O156 (6)); brief per planning_3 question 7 | — |
 | 6.1b | `phase1/torch-pilot`: the torch's pilot, after 6.1 | `docs/plans/next_steps/6_1b_torch_pilot.md` |
-| 7 | `phase1/protocol-2`: the host loop and protocol, after 5b's code, 6.0b, the store, the budget and the boundaries status pass (O202) | `docs/plans/next_steps/7_protocol.md` |
+| 7 | `phase1/protocol-2`: the host loop and protocol, after 5b's code, 6.0b, the store, the budget and the boundaries status pass (O202), leaving no BLOCKER unruled | `docs/plans/next_steps/7_protocol.md` |
 | 8 | `phase1/tile`: the tile, the exit script and the playtest, after 6.1b and 7 | `docs/plans/next_steps/8_tile.md` |
 | 9 | `phase1/save-v0`: save v0, after 8 | `docs/plans/next_steps/9_save_v0.md` |
 | K2 | `phase1/kinematics-k2`: K2's design, then its code, after S1 | `docs/plans/next_steps/k2_poses.md` |
 | CS-S6 | the design acceptance passes and rulings (O202–O208) and the inspector's overdue §9 promises (O82), each before the step its row names; the coordinator schedules them | `docs/plans/checklists.md`, "Design acceptance" |
-| Agents | `phase1/agents-audit`: the agent line measured and cut, after 7 and the SEM 5a half; its code parts after O205's status pass | `docs/plans/next_steps/agent_line.md` |
+| Agents | `phase1/agents-audit`: the agent line measured and cut, after 7 and the SEM 5a half; its code parts after O205's status pass, leaving no BLOCKER unruled | `docs/plans/next_steps/agent_line.md` |
 
 ## Phase 2: Physics breadth (later; in parallel with Phase 3)
 
