@@ -24,9 +24,26 @@ LOGS = sorted(p for folder in FOLDERS for p in folder.glob("*.jsonl"))
 # The only strings a redacted log may hold outside its meta record (the data files it ran on, authored text) that
 # aren't the placeholder: a few closed words and the end's digest (slice 2's build review, delta DA2, trust SF2).
 WORDS = {
-    ("intents", "type"): {"move", "kindle", "strike", "say"},
+    ("intents", "type"): {"move", "kindle", "strike", "say", "ask"},
+    # slice 2's ask: the request the server mapped from words the AI heard, public by O196 (ai.REQUESTS)
+    ("intents", "act"): {"fan_on", "fan_off", "spray_room", "spray_dumpster", "spray_stall"},
     ("line", "type"): {"npc_line"},
-    ("line", "state"): {"flee", "douse", "doused", "warn", "comment", "idle"},
+    # the vendor's states, and slice 2's AI's (both slices' config.LINE_STATES)
+    ("line", "state"): {
+        "flee",
+        "douse",
+        "doused",
+        "warn",
+        "comment",
+        "idle",
+        "down",
+        "fan_on",
+        "fan_off",
+        "spray_room",
+        "spray_dumpster",
+        "spray_stall",
+    },  # fmt: skip
+    ("line", "speaker"): {"vendor", "ai"},  # slice 2: who spoke a line
     ("line", "source"): {"llm", "canned"},
     ("client",): {"joined", "left"},
 }
@@ -39,8 +56,8 @@ KEYS = {
     (): {"meta", "tick", "intents", "line", "stats", "work_j", "end", "crashed", "client", "why"},
     ("meta",): {"log", "rules", "dx_m", "tick_s", "engine", "data"},
     ("meta", "engine"): {"tick_us", "physics_every"},
-    ("intents",): {"type", "dir", "effort", "overdrive", "text"},
-    ("line",): {"type", "text", "state", "source", "latency_s", "queued_s", "why_canned", "reply"},
+    ("intents",): {"type", "dir", "effort", "overdrive", "text", "act", "answered"},
+    ("line",): {"type", "text", "state", "source", "latency_s", "queued_s", "why_canned", "reply", "speaker"},
     ("stats",): STATS,
     ("end",): {"tick", "digest"},
     ("crashed",): {"tick"},

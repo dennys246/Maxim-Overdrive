@@ -14,7 +14,8 @@ week 2's close, as slice 1's was.
 
 | Session | Player | Change | From → to | Why | Log |
 |---|---|---|---|---|---|
-| 1 | owner | none (baseline) | | | |
+| 1 | owner | none (baseline) | | | `20261217T222148.jsonl` |
+| 2 | | none: the new baseline after O199's fix pass | | session 1 found bugs, not tuning (O199) | |
 
 ## Predictions for session 1, written before it is played
 
@@ -41,3 +42,31 @@ So the predictions are:
    "AI heard: ..." (O196).
 
 A prediction that misses is a finding about the AI or about this table, and is written up with the session.
+
+## Session 1 (owner, 2026-12-17, on `994de1d`)
+
+`metrics` on `20261217T222148.jsonl`: `replay MATCHES the recorded end`. 4.7 min played (the player's ticks 0 to
+2821; the server ran on to 7139 before it was stopped). Overdrive 0.2 s per minute, no trips; puddle 41 s, entered 7
+times. Fires: 4 lit with F (the report counts 6, including 2 kindles on a dumpster already burning), 2 spread, 1
+doused by the vendor. The AI acted once, `fan_off` at 156.7 s, and its tank stayed full. Vendor: 18 model lines, none
+canned. Budget: no overruns, tick CPU max 8.4 ms, state 2.0 KB.
+
+The owner said: the vendor asked for the spray and the fire went out, but when they asked the AI afterwards nothing
+happened, "maybe only one use?". The log shows otherwise. The fire that went out was the vendor's single extinguisher
+charge (the crate, at 94 s), and the vendor's next line, which called on the AI, was the model's invention. The AI
+never heard the player. Three parallel reviews (session forensics, the talk pipeline's code, and Maxim at fb34a4b0d)
+found three causes, each enough alone, and more besides:
+- **The AI was unreachable.** All 8 of the player's lines went to the vendor, 7 of them from 1.3 to 2.0 m from the
+  camera. The say intent names no listener, the server guesses by distance, and the vendor's stall is under the
+  camera, so the AI hears at 0 of 221 floor points in front of its window. Nothing showed the player who heard.
+- **None of the 8 lines mapped to a request**, and the AI has no act for the crate, the fire the player asked about.
+- **Unasked, the AI cannot spray:** the stall scores 0.1 against the 0.2 threshold, and so does the dumpster once the
+  fan is off.
+- **The vendor fled into the fire.** It steered straight at its safe spot, past the burning dumpster, and stayed pinned
+  at (3.55, 2.86) under 3 to 10 kW/m² for at least 105 s. It flickered between flee and warn 6 times in 3 s.
+- **The vendor's lines contradicted events,** a known limit of a small model's voice.
+
+Predictions: 1 to 3 held (the fan went off once the intake ran hot; nothing was sprayed unasked; the room head never
+fired). 4 and 5 went untested, because the AI never heard the player. The owner ruled a fix pass before session 2
+(O199); the tuning log restarts from session 2. Lesson 78 records why week 2's tests missed the first finding.
+
