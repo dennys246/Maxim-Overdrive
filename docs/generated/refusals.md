@@ -60,7 +60,7 @@ and whether the refused input is logged.
 | `joint_loading` | load | built |
 | `not_a_pid` | stage 1, shape, load | built |
 | `content_mismatch` | load | built |
-| `cutoff_truncates` | load | built |
+| `cutoff_truncates` | load | retired |
 | `retention_cap` | load | built |
 | `atom_balance` | load | built |
 | `heat_balance` | load | built |

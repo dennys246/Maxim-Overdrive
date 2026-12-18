@@ -394,11 +394,12 @@ def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
 
 def test_the_v0_golden_reads_and_migrates_but_its_world_is_refused():
     """sim_core.md §14 (O191): 6c's golden, kept byte for byte, is read whole at v0 and migrated; its world predates
-    the SEM 5a half's registry reservations, so a replay refuses it before any tick (``content_mismatch``)."""
+    the SEM 5a half's registry reservations, so a replay refuses it before any tick (``content_mismatch``). Since
+    chemistry v2 (O197) its header's chemistry v1 differs too: both reasons are named, each on its own."""
     log = read_log(read_log_text(REPLAY / "v0" / "alley.log"))
     assert (len(log.batches), log.header.lanes, log.header.document()["version"]) == (14, (), 1)
     assert all(batch.lanes.lanes is None for batch in log.batches)
-    with pytest.raises(Refused, match="registry") as caught:
+    with pytest.raises(Refused, match=r"not the log's: content, registry$") as caught:
         replay(log, start(config=log.header.config), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 

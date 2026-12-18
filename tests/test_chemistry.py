@@ -21,16 +21,9 @@ from hypothesis import strategies as st
 
 from maxim_overdrive import data
 from simcore.core.chemistry import CHEMISTRY, Chemistry, Transition
-from simcore.core.fuel_catalogue import (
-    MAX_TRUNCATED_TEMPERATURE_K,
-    RECIPE,
-    TRUNCATION_WINDOW_S,
-    FuelCatalogue,
-    Recipe,
-)
+from simcore.core.fuel_catalogue import RECIPE, FuelCatalogue, Recipe
 from simcore.core.fuel_closure import Move, atoms_close, heats_close
 from simcore.core.fuel_composition import ATOMIC_WEIGHTS, elemental, fractions_sum
-from simcore.core.fuel_feeds import Feeds
 from simcore.core.fuel_fields import PROVENANCE
 from simcore.core.fuel_thermal import Ramp, RampPoints, thermal_property
 from simcore.core.refusals import RefusalCode, Refused
@@ -187,13 +180,6 @@ def test_a_reaction_and_a_transition_are_never_one_name():
     _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _chemistry(edit), "are one name")
 
 
-def test_a_melts_liquid_can_hold_all_its_solids_share():
-    # the board's wax loading (50 of 775.86 + 50 kg/m3 of bulk) reaches its liquid whole, through the melt
-    board = _recipe(BOARD)
-    largest = Feeds.of(_chemistry()).largest(board.components, board.bulk_density_kg_m3, board.loadings)
-    assert largest["wax_liquid_like"] == largest["wax_like"] == pytest.approx(50.0 / (775.8620689655172 + 50.0))
-
-
 # -- the retention cap (fire_model §2.3) -------------------------------------------------------------------------------
 
 
@@ -219,29 +205,6 @@ def test_a_skeleton_that_melts_drips_so_it_is_refused():
     chemistry = _chemistry(edit)
     error = _refused(RefusalCode.RETENTION_CAP, lambda: _catalogue(chemistry=chemistry), "skeleton's cellulose_like")
     assert error.field == "components"
-
-
-# -- the truncation bound in temperature (fire_solid §4.2, O179 R2) ----------------------------------------------------
-
-
-@pytest.mark.parametrize(("heat", "ok"), [(1.2e8, True), (-1.2e8, True), (1.5e8, False), (-1.5e8, False)])
-def test_no_recipes_cutoffs_leave_more_than_the_temperature_bound(heat, ok):
-    # Per kilogram of the object (O190 R5): the stick is all cellulose_like (w = 1), which yields char_like (w = 0.25),
-    # so the least specific heat it can hold at T∞,max + δ = 298.15 K is char's 1000 J/(kg K) (cellulose's RAMP is 1300
-    # there), and the bound falls at |ΔH| = 0.05 K x 1000 / (k(400 K) x 1500 s); either sign of ΔH counts.
-    chem = _chemistry()
-    k = chem.reactions["pyrolysis_like"].rate_per_s(400.0)
-    threshold = MAX_TRUNCATED_TEMPERATURE_K * 1000.0 / (k * TRUNCATION_WINDOW_S)
-    assert 1.2e8 < threshold < 1.5e8  # 1.28e8: each case is on its side, and with c = 1300 1.5e8 would pass
-
-    def edit(doc: dict[str, Any]) -> None:
-        doc["reactions"]["pyrolysis_like"]["heat_of_reaction_j_kg"] = heat
-
-    if ok:
-        _catalogue(chemistry=_chemistry(edit))
-    else:
-        error = _refused(RefusalCode.CUTOFF_TRUNCATES, lambda: _catalogue(chemistry=_chemistry(edit)), "K of heat")
-        assert error.field == "t_cut_k"
 
 
 # -- fire_model §9.1's per-entry refusals: bad kinetics and densities -------------------------------------------------
@@ -452,13 +415,13 @@ def test_a_hess_solve_that_fails_is_refused_with_the_gates_one_type(monkeypatch)
 
 def test_every_temperature_the_chemistry_file_holds_carries_its_closed_provenance():
     kelvin = [f.name for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "C")]
-    assert sorted(kelvin) == ["ambient_cap_c", "heat_reference_k", "margin_k", "t_cut_k", "t_k"]
+    assert sorted(kelvin) == ["ambient_cap_c", "heat_reference_k", "margin_k", "t_k", "t_valid_k"]
     assert all(
         f.provenance is PROVENANCE for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "C")
     )
     sites = [
         ("cutoff", None, "ambient_cap_c"),
-        ("reactions", "pyrolysis_like", "t_cut_k"),
+        ("reactions", "pyrolysis_like", "t_valid_k"),
         ("reactions", "pyrolysis_like", "heat_reference_k"),
         ("transitions", "wax_melt_like", "t_k"),
     ]

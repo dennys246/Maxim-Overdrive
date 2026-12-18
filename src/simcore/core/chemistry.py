@@ -4,11 +4,11 @@
 A chemistry document is read by ``CHEMISTRY`` and built by ``Chemistry.from_document``, which holds the file's own
 rules: ids and names once each (under Maxim's name rule) and never a retired one, every reaction's and transition's
 reactant a component, every yield a component or a species, a melt's product a component and an evaporation's a
-species, yields summing to 1, each thermal property a constant or a RAMP of its own quantity, each cutoff at least the
-declared ambient cap plus its margin (fire_solid §4.2, O179), and fire_model §9.1's atom and heat closure over every
-reaction and transition (``simcore.core.fuel_closure``, which also reads each composition).
-The truncation bounds weigh a cut reaction by its component's mass fraction, a recipe's, so ``FuelCatalogue`` holds
-them, as it holds the retention caps. The field vocabulary both fuel files share is ``simcore.core.fuel_fields``'s.
+species, yields summing to 1, each thermal property a constant or a RAMP of its own quantity, each reaction's validity
+floor at least the declared ambient cap plus its margin (``docs/design/validity_floor.md``, O197), and fire_model
+§9.1's atom and heat closure over every reaction and transition (``simcore.core.fuel_closure``, which also reads each
+composition). The retention caps weigh a component by a recipe's mass fractions, so ``FuelCatalogue`` holds them. The
+field vocabulary both fuel files share is ``simcore.core.fuel_fields``'s.
 The core reads no files; ``simcore.adapters.loaders`` does.
 """
 
@@ -72,14 +72,15 @@ REACTION = Schema(
         Field("a_per_s", Real(lo=0.0, lo_open=True, hi=1e40), units="1/s", provenance=PROVENANCE),
         Field("e_j_mol", Real(lo=0.0, hi=1e7), units="J/mol", provenance=PROVENANCE),
         Field("n", Real(lo=0.0, hi=10.0), units="1", provenance=PROVENANCE),
-        Field("t_cut_k", Real(lo=0.0, lo_open=True, hi=1e4), units="K", provenance=PROVENANCE),
+        # its validity floor: the rate is exactly 0 below it (validity_floor.md §1, O197)
+        Field("t_valid_k", Real(lo=0.0, lo_open=True, hi=1e4), units="K", provenance=PROVENANCE),
         Field("heat_of_reaction_j_kg", Real(lo=-1e9, hi=1e9), units="J/kg reactant", provenance=PROVENANCE),
         # the temperature its heat is given at (FDS's reference temperature; owner, 2026-12-17, O190)
         Field("heat_reference_k", KELVIN, units="K", provenance=PROVENANCE),
         Field("yields", Amounts(NAME, _FRACTION), units="kg/kg reactant", provenance=PROVENANCE),
     )
 )
-# fire_solid §4.2 (O179): a cooling surface only approaches the ambient, so a cutoff fires only above the warmest
+# fire_solid §4.2 (O179): a cooling surface only approaches the ambient, so a floor holds only above the warmest
 # ambient a scene may have, T∞,max, by a margin δ that cooling crosses. Both are declared here, with provenance.
 CUTOFF = Schema(
     (
@@ -112,11 +113,16 @@ _NONE_RETIRED: Mapping[str, Mapping[str, int]] = MappingProxyType(
 )
 _V0_REFUSED = (
     "v0 bounded each cutoff by a 1e-9 /s rate, which put T_cut below room temperature for real kinetics; v1 declares "
-    "cutoff: {ambient_cap_c, margin_k} and holds each t_cut_k at or above their sum (fire_solid §4.2, O179)"
+    "cutoff: {ambient_cap_c, margin_k} and holds each reaction's floor, now t_valid_k, at or above their sum "
+    "(fire_solid §4.2, O179)"
+)
+_V1_REFUSED = (
+    "v1 cut each reaction at a temperature whose truncation the catalogue bounded at load; v2 cites each reaction's "
+    "validity floor, t_valid_k, below which its rate is exactly 0, and bounds nothing (validity_floor.md, O197)"
 )
 CHEMISTRY = Format(
     "chemistry",
-    1,
+    2,
     Schema(
         (
             Field("cutoff", Nested(CUTOFF)),
@@ -130,7 +136,7 @@ CHEMISTRY = Format(
             Field("retired", Nested(RETIRED), required=False, default=_NONE_RETIRED),
         ),
     ),
-    refused={0: _V0_REFUSED},
+    refused={0: _V0_REFUSED, 1: _V1_REFUSED},
 )
 
 
@@ -192,14 +198,15 @@ class Species:
 
 @dataclass(frozen=True)
 class Reaction:
-    """One Arrhenius step on one component (fire_solid §4.2), with its cutoff and what a kilogram of it yields."""
+    """One Arrhenius step on one component (fire_solid §4.2), with its validity floor and what a kilogram of it
+    yields."""
 
     name: str
     reactant: str
     a_per_s: float
     e_j_mol: float
     n: float
-    t_cut_k: float
+    t_valid_k: float
     heat_of_reaction_j_kg: float
     yields: Mapping[str, float]
     provenance: Provenance
@@ -208,7 +215,7 @@ class Reaction:
     def __post_init__(self) -> None:
         what = f"reaction {NAME.convert(self.name, 'a reaction name')}"
         fields: dict[str, object] = {"reactant": self.reactant, "a_per_s": self.a_per_s, "e_j_mol": self.e_j_mol}
-        fields |= {"n": self.n, "t_cut_k": self.t_cut_k, "heat_of_reaction_j_kg": self.heat_of_reaction_j_kg}
+        fields |= {"n": self.n, "t_valid_k": self.t_valid_k, "heat_of_reaction_j_kg": self.heat_of_reaction_j_kg}
         fields |= {"heat_reference_k": self.heat_reference_k}
         checked(self, REACTION, what, fields | {"yields": self.yields, "provenance": self.provenance})
         sums_to_one(self.yields, what, "yields")
@@ -217,9 +224,9 @@ class Reaction:
             raise Refused(message, code=RefusalCode.BAD_SHAPE, field="yields")
 
     def rate_per_s(self, t_k: float) -> float:
-        """k(T) = A e^(-E/(R T)) at ``t_k`` kelvin, and exactly 0 below the cutoff (fire_solid §4.2). At T_cut it is
-        k(T_cut), the largest rate the cutoff ever zeroes, which the truncation bound reads."""
-        if t_k < self.t_cut_k:
+        """k(T) = A e^(-E/(R T)) at ``t_k`` kelvin at or above the validity floor, and exactly 0 below it
+        (validity_floor.md §1): the fitted law is not claimed below the temperature its source supports."""
+        if t_k < self.t_valid_k:
             return 0.0
         return self.a_per_s * math.exp(-self.e_j_mol / (GAS_CONSTANT_J_MOLK * t_k))
 
@@ -250,7 +257,7 @@ class Transition:
 
 @dataclass(frozen=True)
 class Cutoff:
-    """The declared ambient cap T∞,max (°C) and the margin δ (K) every cutoff clears (fire_solid §4.2, O179)."""
+    """The declared ambient cap T∞,max (°C) and the margin δ (K) every validity floor clears (fire_solid §4.2, O179)."""
 
     ambient_cap_c: float
     margin_k: float
@@ -261,8 +268,8 @@ class Cutoff:
         checked(self, CUTOFF, "chemistry cutoff", fields)
 
     @property
-    def lowest_cut_k(self) -> float:
-        """T∞,max + δ in kelvin: no cutoff may sit below it, and a cut reaction's rate is read there."""
+    def lowest_floor_k(self) -> float:
+        """T∞,max + δ in kelvin: no validity floor may sit below it, and the Hess solve's sensible heats start there."""
         return self.ambient_cap_c + ZERO_C_K + self.margin_k
 
 
@@ -271,7 +278,7 @@ class Chemistry:
     """The chemistry file's tables, judged together: each entry keyed by its own name, names once across components and
     species under Maxim's name rule, ids once per table and never a retired one, each reaction's reactant a component
     and each yield a component or a species, each transition's reactant a component and its product of its kind, each
-    thermal property a constant or a RAMP of its quantity, each cutoff above the ambient cap plus its margin, and atoms
+    thermal property a constant or a RAMP of its quantity, each floor above the ambient cap plus its margin, and atoms
     and heats closing over every move (fire_model §9.1's per-file refusals that need no recipe)."""
 
     components: Mapping[str, Component]
@@ -295,7 +302,7 @@ class Chemistry:
             raise Refused(message, code=RefusalCode.BAD_SHAPE, field="cutoff")
         for check in (self._keys_are_names, self._names_once, self._ids_once, self._references_resolve):
             check()
-        for rule in (_transitions_resolve, _properties_resolve, _cuts_clear, _balances_close):
+        for rule in (_transitions_resolve, _properties_resolve, _floors_clear, _balances_close):
             rule(self)
 
     @classmethod
@@ -394,14 +401,14 @@ def _properties_resolve(chem: Chemistry) -> None:
                     raise dangling(what, quantity, prop["ramp"], f"{quantity} ramp")
 
 
-def _cuts_clear(chem: Chemistry) -> None:
-    """Each cutoff at or above T∞,max + δ (O179 R1): one at or below the ambient never fires, since a cooling surface
-    only approaches it, so the reaction it cuts would run forever at its ambient rate."""
-    lowest = chem.cutoff.lowest_cut_k
+def _floors_clear(chem: Chemistry) -> None:
+    """Each validity floor at or above T∞,max + δ (O179 R1, O197): one at or below the ambient is never crossed, since a
+    cooling surface only approaches it, so the reaction would run forever at its ambient rate."""
+    lowest = chem.cutoff.lowest_floor_k
     for name, reaction in sorted(chem.reactions.items()):
-        if reaction.t_cut_k < lowest:
-            message = f"reaction {name}: t_cut_k {reaction.t_cut_k!r} is below cap plus margin, {lowest!r}"
-            raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="t_cut_k")
+        if reaction.t_valid_k < lowest:
+            message = f"reaction {name}: t_valid_k {reaction.t_valid_k!r} is below cap plus margin, {lowest!r}"
+            raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="t_valid_k")
 
 
 def _balances_close(chem: Chemistry) -> None:
@@ -418,6 +425,6 @@ def _balances_close(chem: Chemistry) -> None:
     tables: tuple[Mapping[str, Component | Species], ...] = (chem.components, chem.species)
     atoms_close({n: elemental(e.composition) for table in tables for n, e in table.items()}, moves)
     if chem.components:
-        low = chem.cutoff.lowest_cut_k
+        low = chem.cutoff.lowest_floor_k
         c_min = min(chem.property_at(n, "specific_heat", low) for n in sorted(chem.components))
         heats_close(moves, SURFACE_T_HALF_DIGIT_K * c_min, lambda n, t_k: chem.sensible_j_kg(n, low, t_k))

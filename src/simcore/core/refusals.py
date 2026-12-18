@@ -9,6 +9,8 @@ The enum is append-only: a code's value is its wire spelling and part of the int
 renamed, reused or removed (``tests/test_refusals.py`` pins every value in order). Codes are listed before they have
 a producer, so bodies (5) and fire (6) add producers, not codes; each such code's class names the step that brings
 its producer, and a test holds the class to the tree: a built code has a producer in ``src/``, a planned one none.
+A code whose check is gone is ``RETIRED``, not removed: its value stays reserved, and nothing in ``src/`` produces it
+(``cutoff_truncates``, whose truncation bounds the validity floor replaced, O197 R6).
 """
 
 from __future__ import annotations
@@ -150,11 +152,13 @@ STAGES: Mapping[Stage, StageClass] = MappingProxyType(
 )
 
 BUILT = "built"  # a code some code in src/ produces today
+RETIRED = "retired"  # a code whose check is gone: kept, since codes are append-only, and produced by nothing
 
 
 @dataclass(frozen=True)
 class RefusalClass:
-    """A code's stages, in check order, and the step whose code first produces it (``BUILT`` once one does)."""
+    """A code's stages, in check order, and the step whose code first produces it (``BUILT`` once one does, ``RETIRED``
+    once its check is gone)."""
 
     stages: tuple[Stage, ...]
     producer: str = BUILT
@@ -219,7 +223,7 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.JOINT_LOADING: _c(_L),
         RefusalCode.NOT_A_PID: _c(_S, _L),  # a record built at the door, or read from a log
         RefusalCode.CONTENT_MISMATCH: _c(_L),
-        RefusalCode.CUTOFF_TRUNCATES: _c(_L),
+        RefusalCode.CUTOFF_TRUNCATES: _c(_L, producer=RETIRED),  # O197 R6: the validity floor replaced its bounds
         RefusalCode.RETENTION_CAP: _c(_L),
         RefusalCode.ATOM_BALANCE: _c(_L),
         RefusalCode.HEAT_BALANCE: _c(_L),

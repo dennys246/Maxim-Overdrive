@@ -1,10 +1,10 @@
 # Fire's chemistry (fire_solid §5.1): components (with what the solid reads of them) and species by name with declared
-# ids, Arrhenius reactions with their cutoffs above a declared ambient cap, melt and evaporation transitions, and RAMPs.
+# ids, Arrhenius reactions with validity floors above a declared ambient cap, melt and evaporation transitions, RAMPs.
 # Empty on purpose (owner, 2026-12-07): every candidate value is still tagged "from memory" (tile_and_client §5.1), and
 # a value enters data/ only with a primary source read. The validation sets (PMMA, pine) are test fixtures under
 # tests/fixtures/fire/. Ids, once used, are never reused: a retired one is listed under retired, by the name it had.
-version: 1  # the chemistry format (simcore.core.chemistry.CHEMISTRY)
-cutoff:  # fire_solid §4.2 (O179): every reaction's t_cut_k is at least ambient_cap_c + 273.15 + margin_k
+version: 2  # the chemistry format (simcore.core.chemistry.CHEMISTRY)
+cutoff:  # O179, O197: every reaction's validity floor, t_valid_k, is at least ambient_cap_c + 273.15 + margin_k
   ambient_cap_c: 20.0
   margin_k: 5.0
   provenance:

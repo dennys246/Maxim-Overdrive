@@ -974,7 +974,7 @@ def _fire_v1_component(name: str, id_: int, density: float, *thermal: Any, compo
                      emissivity=emissivity, absorption_coefficient_per_m=kappa)  # fmt: skip
 
 
-def _fire_v1_chemistry() -> Chemistry:
+def _fire_v2_chemistry() -> Chemistry:
     """Every value of the v1 chemistry golden, written out: a reader that drops or moves any of them is caught."""
     latent = dict.fromkeys(("t_k", "latent_heat_j_kg"), _CITED)
     return Chemistry(
@@ -1001,7 +1001,7 @@ def _fire_v1_chemistry() -> Chemistry:
             "pyrolysis_like": Reaction(
                 "pyrolysis_like", "cellulose_like", 1.0e10, 1.5e5, 1.0, 400.0, 4.0e5,
                 {"char_like": 0.25, "volatiles_like": 0.65, "water_like": 0.1},
-                dict.fromkeys(("a_per_s", "e_j_mol", "n", "t_cut_k", "heat_of_reaction_j_kg", "heat_reference_k",
+                dict.fromkeys(("a_per_s", "e_j_mol", "n", "t_valid_k", "heat_of_reaction_j_kg", "heat_reference_k",
                                "yields"), _CITED),
                 heat_reference_k=600.0,
             )
@@ -1079,13 +1079,22 @@ def test_the_committed_v0_chemistry_is_refused_by_version_not_migrated():
     # Chemistry is repo-only (schema.Format): v1 bumped it and refuses v0, whose cutoff rule was false for real data
     # (O179). The golden stays committed and unedited; its header still names
     # test_the_committed_fire_v0_files_still_load, and this test is its holder now.
-    with pytest.raises(ValueError, match=r"chemistry .* version must be 1, got 0: v0 bounded each cutoff by a 1e-9"):
+    with pytest.raises(ValueError, match=r"chemistry .* version must be 2, got 0: v0 bounded each cutoff by a 1e-9"):
         load_chemistry(Path(__file__).parent / "fixtures" / "formats" / "v0" / "chemistry.yaml")
 
 
-def test_the_committed_v1_chemistry_still_loads():
-    golden = Path(__file__).parent / "fixtures" / "formats" / "v1" / "chemistry.yaml"
-    assert load_chemistry(golden) == _fire_v1_chemistry()
+def test_the_committed_v1_chemistry_is_refused_by_version_not_migrated():
+    # Chemistry v2 renamed each reaction's t_cut_k to its validity floor, t_valid_k, and dropped the truncation bounds
+    # (O197). tests/fixtures/formats/v1/chemistry.yaml stays committed and unedited; its header still names
+    # test_the_committed_v1_chemistry_still_loads, and this test is its holder now.
+    golden = Path(__file__).parent / "fixtures/formats/v1/chemistry.yaml"
+    with pytest.raises(ValueError, match=r"chemistry .* version must be 2, got 1: v1 cut each reaction at a"):
+        load_chemistry(golden)
+
+
+def test_the_committed_v2_chemistry_still_loads():
+    golden = Path(__file__).parent / "fixtures/formats/v2/chemistry.yaml"
+    assert load_chemistry(golden) == _fire_v2_chemistry()
 
 
 def test_the_committed_v0_rig_file_is_refused_by_version_not_migrated():
@@ -1119,7 +1128,7 @@ def test_the_committed_v1_rig_file_still_loads():
 
 def _newer(text: str) -> str:
     """A file from a future version: its version bumped, and a field that version added."""
-    for now in (1, 0):  # the rig, action limits and chemistry formats are at 1, the others at 0
+    for now in (2, 1, 0):  # chemistry is at 2, the rig and action limits at 1, the others at 0
         if f"version: {now}" in text:
             return text.replace(f"version: {now}", f"version: {now + 1}", 1) + "added_in_next: true\n"
     raise AssertionError("no version line")
@@ -1131,7 +1140,7 @@ def _newer(text: str) -> str:
         (RigProfile.load, DATA / "rigs" / "rig.yaml", "rig profile .* version must be 1, got 2"),
         (load_materials, DATA / "materials" / "core.yaml", "material table .* version must be 0, got 1"),
         (load_action_limits, DATA / "world" / "actions.yaml", "action limits .* version must be 1, got 2"),
-        (load_chemistry, DATA / "materials" / "chemistry.yaml", "chemistry .* version must be 1, got 2"),
+        (load_chemistry, DATA / "materials" / "chemistry.yaml", "chemistry .* version must be 2, got 3"),
         (load_world_limits, DATA / "world" / "limits.yaml", "world limits .* version must be 0, got 1"),
     ],
 )
