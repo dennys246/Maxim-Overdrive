@@ -109,14 +109,17 @@ step "standards lint (TEMPORARY markers, pragmas, guard citations, home paths, s
 step "Godot client: pinned version, fresh import, every script loads, client tests (B6, CR-B1)"
 "$PY" scripts/godot_check.py
 
-step "tests, every tier and the Godot fixtures, on every core; branch coverage $COVERAGE (floor in pyproject.toml)"
+step "Chrome: the pinned headless shell stage 1c's page tests run in (O198)"
+"$PY" scripts/chrome.py
+
+step "tests, every tier, the Godot fixtures and Chrome's pages, on every core; branch coverage $COVERAGE (floor in pyproject.toml)"
 rm -f .coverage .coverage.* coverage.xml
 # One worker per core (PYTEST_XDIST_AUTO_NUM_WORKERS sets fewer); loadgroup keeps each xdist_group on one worker: each
 # Godot module has its own, so its fixture imports the client once. pytest-cov combines the workers' data before the
 # report, so the floor and diff coverage read the whole suite. --durations names the slowest tests, so the next cut
 # comes from a profile (dev velocity V1).
 if [ "$COVERAGE" = on ]; then set -- --cov --cov-report=term --cov-report=xml:coverage.xml; else set --; fi
-MAXIM_OVERDRIVE_GODOT=1 MAXIM_OVERDRIVE_ALL_TIERS=1 "$PY" -m pytest -q -p no:cacheprovider \
+MAXIM_OVERDRIVE_CHROME=1 MAXIM_OVERDRIVE_GODOT=1 MAXIM_OVERDRIVE_ALL_TIERS=1 "$PY" -m pytest -q -p no:cacheprovider \
   -n auto --dist loadgroup --durations=30 "$@"
 
 if [ "$COVERAGE" = on ]; then

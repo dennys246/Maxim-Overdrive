@@ -39,6 +39,9 @@ jobs:
       # The gate's Godot step (scripts/godot_check.py) needs the pinned Godot, which the runners don't have.
       - name: Install Godot
         run: godot="$(ci/install_godot.sh "$RUNNER_TEMP/godot")" && echo "GODOT=$godot" >> "$GITHUB_ENV"
+      # The gate's page tests (O198) run stage 1c's pages in the pinned Chrome headless shell, which the runners lack.
+      - name: Install Chrome
+        run: chrome="$(ci/install_chrome.sh "$RUNNER_TEMP/chrome")" && echo "CHROME=$chrome" >> "$GITHUB_ENV"
       # Coverage is measured on 3.14 and skipped on 3.12 (O188).
       - name: Gate
         env:

@@ -32,6 +32,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -c constraints/py3.12.txt -e '
 .venv/bin/pytest                            # 0.2 m and 0.1 m grids, several minutes; run the module you touched first
 MAXIM_OVERDRIVE_ALL_TIERS=1 .venv/bin/pytest  # adds the 0.05 m verification grid (about ten minutes)
 MAXIM_OVERDRIVE_GODOT=1 .venv/bin/pytest    # adds the Godot gate fixtures (about a minute; needs Godot)
+MAXIM_OVERDRIVE_CHROME=1 .venv/bin/pytest   # adds stage 1c's page tests in the pinned headless Chrome (O198)
 scripts/prepush.sh                          # the full gate: lint, types, standards, Godot, every tier, coverage, diff coverage
 .venv/bin/python scripts/godot_check.py     # the gate's Godot step alone: pinned version, import, every script loads, client tests
 OVERDRIVE_REMOTE=<ssh-alias> .venv/bin/python scripts/remote_gate.py --clone <session>-repo --python <abs python3.14> <branch>  # gate on the mini
@@ -55,6 +56,10 @@ gate sets both switches. The golden job runs in Docker: `docker build --platform
 ci/godot-golden/Dockerfile -t overdrive-golden .`, then `ci/godot-golden/run.sh` in it (its header has the command); its
 result counts only on CI (T12). `scripts/golden_run.py --out <dir> --no-xvfb` draws the same frames on a Mac and runs
 the measured checks, advisory.
+
+The gate also needs the pinned Chrome headless shell (`ci/chrome.env`, O198): `scripts/chrome.py` checks it and drives
+it over its DevTools pipe. Install it once per machine with `ci/install_chrome.sh
+"$HOME/.cache/maxim-overdrive/chrome/<CHROME_VERSION>"`, where the script looks by default, or set `CHROME`.
 
 ## Layout
 
@@ -109,10 +114,11 @@ the measured checks, advisory.
   game: tiers, palette, cut-away walls), `tests/` (`run.gd` the runner, `unit/`, `load_all.gd`, `support/`, the snapshot `fixtures/`, the golden and
   cut-away scenes and `goldens/`);
   `tools/godot_probes/`: the §9 probes, a separate Godot project rerun on an upgrade (B26); `ci/`: the Godot pin
-  (`godot.env`), `install_godot.sh` and the golden image (`godot-golden/`)
+  (`godot.env`), `install_godot.sh`, the Chrome pin (`chrome.env`), `install_chrome.sh` and the golden image
+  (`godot-golden/`)
 - `scripts/`: `prepush.sh` (the gate), `lint_standards.py` (with one `lint_*.py` module per check, the input sources
   in `lint_inputs.py` and the gate registry's check in `lint_gates.py`, over its rows in `gate_rows.py`, among them),
-  `check_lock.py`, `godot_check.py` (the gate's Godot step), `golden_run.py` (the golden job), `golden_compare.py` (the golden
+  `check_lock.py`, `godot_check.py` (the gate's Godot step), `chrome.py` (the gate's pinned headless Chrome), `golden_run.py` (the golden job), `golden_compare.py` (the golden
   tolerance), `golden_measures.py` (the cut-away, never-colour-alone and tier checks) and `client_fixtures.py` (the
   snapshot fixtures); `constraints/`: the lockfiles
 - `docs/code_review.md`: the pre-push review charter. `docs/standards_backlog.md`: rules waiting for a check

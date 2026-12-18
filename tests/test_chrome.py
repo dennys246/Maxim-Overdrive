@@ -1,0 +1,237 @@
+"""``scripts/chrome.py`` (O198) against a fake Chrome: the pins, where the binary is looked for, the version check, and
+each way the DevTools pipe can fail. The real browser runs in stage 1c's page tests, under ``MAXIM_OVERDRIVE_CHROME``.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location("chrome", ROOT / "scripts" / "chrome.py")
+assert _spec is not None
+assert _spec.loader is not None
+chrome = sys.modules["chrome"] = importlib.util.module_from_spec(_spec)  # its dataclass reads its module
+_spec.loader.exec_module(chrome)
+PINNED = chrome.pins()
+WANT = f"Google Chrome for Testing {PINNED['CHROME_VERSION']}"
+INSTALLER = ROOT / "ci" / "install_chrome.sh"
+
+_FAKE = """#!{python}
+import json, os, sys
+MODE = {mode!r}
+if "--version" in sys.argv:
+    print({said!r})
+    sys.exit({code})
+if MODE == "exit":
+    sys.exit(3)
+def send(m):
+    os.write(4, json.dumps(m).encode() + b"\\0")
+def answer(m):
+    i, method, params = m["id"], m["method"], m["params"]
+    if MODE == "error":
+        return send({{"id": i, "error": {{"message": "nope"}}}})
+    if method == "Target.createTarget":
+        return send({{"id": i, "result": {{"targetId": "t"}}}})
+    if method == "Target.attachToTarget":
+        return send({{"id": i, "result": {{"sessionId": "s"}}}})
+    if method == "Page.navigate":
+        send({{"method": "Page.loadEventFired", "sessionId": "another", "params": {{}}}})
+        thrown = {{"exceptionDetails": {{"text": "boom"}}}}
+        send({{"method": "Runtime.exceptionThrown", "sessionId": "s", "params": thrown}})
+        send({{"id": i, "result": {{}}}})
+        return send({{"method": "Page.loadEventFired", "sessionId": "s", "params": {{}}}})
+    if method == "Runtime.evaluate" and params["expression"] == "throw":
+        return send({{"id": i, "result": {{"exceptionDetails": {{"exception": {{"description": "Error: x"}}}}}}}})
+    if method == "Runtime.evaluate":
+        return send({{"id": i, "result": {{"result": {{"value": params["expression"]}}}}}})
+    return send({{"id": i, "result": {{}}}})
+buffer = b""
+while True:
+    chunk = os.read(3, 65536)
+    if not chunk:
+        sys.exit(0)
+    buffer += chunk
+    while b"\\0" in buffer:
+        raw, buffer = buffer.split(b"\\0", 1)
+        m = json.loads(raw)
+        if MODE == "silent":
+            continue
+        if m["method"] == "Browser.close":
+            sys.exit(0)
+        answer(m)
+"""
+
+
+def _fake(tmp_path: Path, mode: str = "ok", said: str = WANT, code: int = 0) -> Path:
+    path = tmp_path / "fake-chrome"
+    path.write_text(_FAKE.format(python=sys.executable, mode=mode, said=said, code=code), encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+ENV = {"PATH": "/usr/bin:/bin"}
+
+
+# --- the pins and the binary -----------------------------------------------------------------------------------------
+
+
+def test_the_pins_name_a_version_and_a_build_for_each_platform() -> None:
+    assert PINNED["CHROME_VERSION"].count(".") == 3
+    for key in chrome.PLATFORM_BIN.values():
+        assert PINNED[key].endswith("/chrome-headless-shell")
+        assert len(PINNED[key.removesuffix("_BIN") + "_SHA256"]) == 64
+    assert chrome.pins("A=1\n# B=2\nC=x y\n") == {"A": "1"}
+
+
+def test_the_default_install_is_under_the_homes_cache_at_the_pinned_version(tmp_path: Path) -> None:
+    got = chrome.default_binary(PINNED, "linux", tmp_path)
+    assert (
+        got == tmp_path / ".cache/maxim-overdrive/chrome" / PINNED["CHROME_VERSION"] / PINNED["CHROME_LINUX_X86_64_BIN"]
+    )
+    with pytest.raises(chrome.ChromeError, match="no pinned Chrome build for win32"):
+        chrome.default_binary(PINNED, "win32", tmp_path)
+
+
+def test_chrome_is_the_env_s_else_the_default_and_never_a_missing_file(tmp_path: Path) -> None:
+    fake = _fake(tmp_path)
+    assert chrome.find({"CHROME": str(fake)}, PINNED) == fake
+    with pytest.raises(chrome.ChromeError, match=r"install the pinned build with ci/install_chrome\.sh"):
+        chrome.find({"CHROME": str(tmp_path / "nowhere")}, PINNED)
+    installed = chrome.default_binary(PINNED, "linux", tmp_path / "home")
+    with pytest.raises(chrome.ChromeError, match=f"no Chrome at {re.escape(str(installed))}:"):
+        chrome.find({"HOME": str(tmp_path / "home")}, PINNED, "linux")
+    installed.parent.mkdir(parents=True)
+    installed.write_bytes(b"")
+    assert chrome.find({"HOME": str(tmp_path / "home")}, PINNED, "linux") == installed
+    with pytest.raises(chrome.ChromeError, match="neither CHROME nor HOME is set"):
+        chrome.find({}, PINNED)
+
+
+@pytest.mark.parametrize(("said", "code"), [("Google Chrome for Testing 1.2.3.4", 0), ("Chromium 1.0", 0), (WANT, 1)])
+def test_any_build_but_the_pinned_one_is_refused(tmp_path: Path, said: str, code: int) -> None:
+    with pytest.raises(chrome.ChromeError, match=r"not 'Google Chrome for Testing .*' \(ci/chrome.env\)"):
+        chrome.check_version(_fake(tmp_path, said=said, code=code), PINNED, ENV)
+    assert chrome.check_version(_fake(tmp_path), PINNED, ENV) == WANT
+
+
+def test_the_check_says_what_it_found_or_why_it_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CHROME", str(_fake(tmp_path)))
+    assert chrome.main([]) == 0
+    assert capsys.readouterr().out == f"chrome: {WANT} at {tmp_path / 'fake-chrome'}\n"
+    monkeypatch.setenv("CHROME", str(tmp_path / "nowhere"))
+    assert chrome.main([]) == 1
+    assert capsys.readouterr().err.startswith("chrome: refused: no Chrome at ")
+
+
+# --- the pipe --------------------------------------------------------------------------------------------------------
+
+
+def test_a_tab_evaluates_reports_a_throw_and_keeps_what_the_page_threw(tmp_path: Path) -> None:
+    with chrome.Browser(_fake(tmp_path), tmp_path / "work") as b:
+        tab = b.open(tmp_path / "page.html")
+        assert tab.evaluate("1 + 1") == "1 + 1"  # the fake echoes
+        tab.until("true")
+        with pytest.raises(chrome.ChromeError, match="the page threw evaluating 'throw': Error: x"):
+            tab.evaluate("throw")
+        assert tab.errors == ["boom"]  # thrown on load, by this tab; another session's load event was passed over
+    assert {p.name for p in (tmp_path / "work").iterdir()} == {"home", "tmp"}  # Chrome's files in the workdir
+
+
+def test_an_error_reply_is_refused(tmp_path: Path) -> None:
+    with (
+        chrome.Browser(_fake(tmp_path, "error"), tmp_path / "work") as b,
+        pytest.raises(chrome.ChromeError, match="nope"),
+    ):
+        b.open(tmp_path / "page.html")
+
+
+def test_a_browser_that_never_answers_misses_its_deadline_and_is_killed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(chrome, "TIMEOUT_S", 0.2)
+    b: Any = chrome.Browser(_fake(tmp_path, "silent"), tmp_path / "work")
+    with b, pytest.raises(chrome.ChromeError, match="Chrome sent no reply before the deadline"):
+        b.call("Browser.getVersion", {}, timeout_s=0.2)
+    assert b._proc.returncode is not None  # the exit waited, then killed it
+    assert b._proc.stdout.closed  # and closed its pipes
+    assert b._proc.stdin.closed
+
+
+def test_a_browser_that_exits_is_refused_by_its_exit_code(tmp_path: Path) -> None:
+    with (
+        chrome.Browser(_fake(tmp_path, "exit"), tmp_path / "work") as b,
+        pytest.raises(chrome.ChromeError, match=r"Chrome closed its DevTools pipe \(exit 3\)"),
+    ):
+        b.open(tmp_path / "page.html")
+
+
+def test_a_browser_used_outside_its_with_is_refused(tmp_path: Path) -> None:
+    b = chrome.Browser(tmp_path / "unused", tmp_path / "work")
+    with pytest.raises(chrome.ChromeError, match="use it as a context manager"):
+        b.call("Browser.getVersion", {})
+    b.__exit__(None, None, None)  # nothing started, nothing to stop
+
+
+# --- the installer ---------------------------------------------------------------------------------------------------
+
+
+def _detected(tmp_path: Path, system: str, machine: str) -> subprocess.CompletedProcess[str]:
+    """What ci/install_chrome.sh picks on a machine whose uname says ``system``/``machine`` (a stand-in uname)."""
+    fake = tmp_path / "bin"
+    fake.mkdir(exist_ok=True)
+    uname = fake / "uname"
+    uname.write_text(f'#!/bin/sh\ncase "$1" in -s) echo {system} ;; -m) echo {machine} ;; esac\n')
+    uname.chmod(0o755)
+    env = {"PATH": f"{fake}{os.pathsep}/usr/bin{os.pathsep}/bin"}
+    return subprocess.run(["bash", str(INSTALLER), "--platform"], env=env, capture_output=True, text=True, check=False)
+
+
+@pytest.mark.parametrize(
+    ("system", "machine", "platform"), [("Linux", "x86_64", "linux-x86_64"), ("Darwin", "arm64", "macos-arm64")]
+)
+def test_the_chrome_installer_picks_the_build_for_this_machine(
+    tmp_path: Path, system: str, machine: str, platform: str
+) -> None:
+    done = _detected(tmp_path, system, machine)
+    assert (done.returncode, done.stdout) == (0, f"{platform}\n")
+
+
+@pytest.mark.parametrize(("system", "machine"), [("Darwin", "x86_64"), ("Linux", "aarch64"), ("MINGW64_NT", "x86_64")])
+def test_the_chrome_installer_refuses_a_machine_with_no_pinned_build(tmp_path: Path, system: str, machine: str) -> None:
+    done = _detected(tmp_path, system, machine)
+    assert done.returncode != 0
+    assert f"no pinned Chrome build for {system}/{machine}" in done.stderr
+
+
+# --- where the gate runs it ------------------------------------------------------------------------------------------
+
+
+def test_the_gate_checks_chrome_before_the_tests_and_switches_its_page_tests_on() -> None:
+    gate = (ROOT / "scripts" / "prepush.sh").read_text(encoding="utf-8")
+    assert gate.index('"$PY" scripts/chrome.py') < gate.index('step "tests, every tier')
+    assert "MAXIM_OVERDRIVE_CHROME=1 MAXIM_OVERDRIVE_GODOT=1 MAXIM_OVERDRIVE_ALL_TIERS=1" in gate
+    pages = ROOT / "spikes" / "specgen1c" / "tests" / "test_specgen1c_pages_chrome.py"
+    assert 'os.environ.get("MAXIM_OVERDRIVE_CHROME")' in pages.read_text(encoding="utf-8")
+
+
+def test_every_job_that_runs_the_gate_installs_the_pinned_chrome_first() -> None:
+    for workflow, job in (("test.yml", "prepush"), ("drift.yml", "drift"), ("nightly.yml", "nightly")):
+        steps = yaml.safe_load((ROOT / ".github" / "workflows" / workflow).read_text())["jobs"][job]["steps"]
+        names = [s.get("name") for s in steps]
+        assert names.index("Install Chrome") < names.index("Gate"), workflow
+        install = steps[names.index("Install Chrome")]["run"]
+        assert (
+            install
+            == 'chrome="$(ci/install_chrome.sh "$RUNNER_TEMP/chrome")" && echo "CHROME=$chrome" >> "$GITHUB_ENV"'
+        )
