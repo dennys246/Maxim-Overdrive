@@ -65,9 +65,8 @@ truncation: nothing is truncated. Two questions stay open, as known gaps:
 
 ## 5. Tests the build owes
 
-- The rate is exactly zero below T_valid (at `nextafter(T_valid, 0)`) and the fitted law at T_valid, proved by moving
-  the comparison.
+- The rate is exactly zero below T_valid (at `nextafter(T_valid, 0)`) and the fitted law at T_valid.
 - A floor below T∞,max + δ is refused; a chemistry v1 file is refused by version; the v2 golden holds every value.
 - `cutoff_truncates` is listed `retired` and produced nowhere.
-- 6.1, the solid: a node with every rate zero keeps its densities bit for bit for n = 0.5 and 1.5, proved by deleting
+- 6.1: a node with every rate zero keeps its densities bit for bit for n = 0.5 and 1.5, proved by deleting
   its guard; §4.6's cases with each set's cited floor, at the graded tolerances.

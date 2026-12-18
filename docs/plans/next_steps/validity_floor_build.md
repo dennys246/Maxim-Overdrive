@@ -17,8 +17,10 @@ the catalogue still bounds what the floor leaves out, so 6.1 meets the floor exa
    `Cutoff.lowest_cut_k` becomes `lowest_floor_k`, its gate row in `scripts/gate_rows.py` with it. Every refusal
    whose `field` named `t_cut_k` names `t_valid_k`, and so do `_V0_REFUSED`'s historical reason (its test matches
    only its first words), the comment in `data/materials/chemistry.yaml` and the fire fixture's `cutoff:` comment. v1
-   is refused by version with a stated reason, as v1 refused v0 (`schema.py`'s repo-only rule), and
-   `tests/fixtures/formats/v1/chemistry.yaml` stays committed, unedited, with a test that it is refused; a v2 golden
+   is refused by version with a stated reason that names the floor, not the old key (the exit test's grep would find
+   it), as v1 refused v0 (`schema.py`'s repo-only rule), and `tests/fixtures/formats/v1/chemistry.yaml` stays
+   committed, unedited, with a test that it is refused (the frozen file's comment names its old holder test; leave
+   the file as it is and name the refusal test after the fixture, so a search for its path finds it); a v2 golden
    joins it under `tests/fixtures/formats/v2/`, held to every value it holds. The shipped
    `data/materials/chemistry.yaml` and `tests/fixtures/fire/chemistry.yaml` move to v2 (the fixtures' floors stay
    `engineering`, cited as synthetic). `tests/fixtures/formats/schemas.txt` is regenerated. The bump forces edits in
@@ -37,11 +39,12 @@ the catalogue still bounds what the floor leaves out, so 6.1 meets the floor exa
    keeps its `liquids_reached` assertions. `fuel_fields.SURFACE_T_HALF_DIGIT_K` stays (the Hess tolerance reads it);
    its comment stops naming §4.2's truncation bound, and the module docstring stops listing it among tolerances more
    than one fuel module reads.
-4. **`cutoff_truncates` retires, not deleted** (`simcore/core/refusals.py`, append-only): a `RETIRED` producer value
-   beside "built" and "planned", stated in the module docstring, with a non-empty stage list. `tests/test_refusals.py`
-   holds it: the retired codes are exactly `{cutoff_truncates}`, and a retired code has no producer in `src/` (the
-   existing no-producer test alone cannot tell retired from planned). `docs/generated/refusals.md` is regenerated; the
-   `refusal.codes` contract (`docs/design/contracts.md`) is unchanged, since no code is added or removed.
+4. **`cutoff_truncates` retires, not deleted** (`simcore/core/refusals.py`, append-only): a module-level `RETIRED`
+   constant beside `BUILT` (a planned code's producer is free text naming its step), stated in the module docstring,
+   with a non-empty stage list. `tests/test_refusals.py` holds it: the retired codes are exactly
+   `{cutoff_truncates}`, and a retired code has no producer in `src/` (the existing no-producer test alone cannot
+   tell retired from planned). `docs/generated/refusals.md` is regenerated; the `refusal.codes` contract
+   (`docs/design/contracts.md`) is unchanged, since no code is added or removed.
 5. **The header goldens.** Chemistry is a header document, so its v2 changes the chemistry entry every log header
    pins. The live goldens are the current intent-log version's: at #164's merge, `tests/fixtures/replay/v1/alley.log`
    and `tests/fixtures/formats/v1/intent_log_header.json`. If a branch that bumps the intent log (6.0b, say) merges
@@ -75,8 +78,9 @@ ambient above the cap (6.0b, O179 R1).
 catalogue, feeds, refusal, validation, formats, replay and intent-log tests), `tests/fixtures/fire/chemistry.yaml`,
 `tests/fixtures/formats/v2/`, `tests/fixtures/formats/schemas.txt`, the live intent-log version's header golden and
 replay golden (§5), the two known gaps named in §6 and `docs/known_gaps.md`, `docs/plans/checklists.md` ("Step 6"),
-`docs/roadmap.md` (the Floor row) and `docs/design/reviews/validity_floor_build/`. Never a frozen golden directory
-(`tests/fixtures/replay/v0/`, `tests/fixtures/formats/v0/`, and any older version's once the live one moves) or
+`docs/roadmap.md` (the Floor row, and the Load row if §6's re-measurement moves it) and
+`docs/design/reviews/validity_floor_build/`. Never a frozen golden directory (`tests/fixtures/replay/v0/`,
+`tests/fixtures/formats/v0/`, and any older version's once the live one moves) or
 `tests/fixtures/formats/v1/chemistry.yaml`. A design change found along the way goes to the owner, not into
 `validity_floor.md` silently.
 
@@ -98,7 +102,9 @@ grep -qE '^version: 2' data/materials/chemistry.yaml
 PYTHONPATH=src .venv/bin/python -c 'from simcore.core.chemistry import CHEMISTRY as C; assert C.version == 2'
 ! grep -rnE "t_cut_k|lowest_cut_k|TRUNCATION_WINDOW_S|MAX_TRUNCATED|MASS_LOST_AT_300_S|_cuts_negligible|_truncated|_Cut\b|def largest\(|_fed_first" src scripts || exit 1
 test -f tests/fixtures/formats/v2/chemistry.yaml
-git diff --quiet origin/main -- tests/fixtures/formats/v1/chemistry.yaml tests/fixtures/replay/v0 tests/fixtures/formats/v0
+L=$(PYTHONPATH=src .venv/bin/python -c 'from simcore.host.intent_log import INTENT_LOG as I; print(I.version)')
+for d in tests/fixtures/replay/v* tests/fixtures/formats/v*; do [ "${d##*/v}" -lt "$L" ] || continue; git diff --quiet origin/main -- "$d" || exit 1; done
+git diff --quiet origin/main -- tests/fixtures/formats/v1/chemistry.yaml
 PYTHONPATH=src .venv/bin/python -c 'from simcore.core.refusals import CLASSES, RETIRED, RefusalCode as R; assert {c for c, k in CLASSES.items() if k.producer == RETIRED} == {R.CUTOFF_TRUNCATES}'
 .venv/bin/pytest -q tests/test_chemistry.py tests/test_fuel_catalogue.py tests/test_refusals.py tests/test_validation.py tests/test_formats.py tests/test_replay.py tests/test_intent_log.py
 .venv/bin/python scripts/lint_standards.py --base origin/main >/dev/null
