@@ -345,8 +345,8 @@ _VALUE = st.one_of(
     st.integers(-(2**53) + 1, 2**53 - 1),
     st.floats(allow_nan=False, allow_infinity=False, width=64),
     st.sampled_from(["", "crate", "wall_end", "a:b", "ignite", "douse", "strike", "imagine", "published", "x" * 70]),
-    st.just([]),
-    st.just({}),
+    st.builds(list),  # a fresh container each draw: `st.just` shares one between examples
+    st.builds(dict),
 )
 _SEQS = [(i, path) for i, path in _PATHS if path == ("seq",)]
 _EDIT = st.one_of(
@@ -387,8 +387,22 @@ def _put(parent: object, key: object, value: object) -> None:
         if isinstance(key, int) and key < len(parent):
             parent[key] = value
         return
-    if isinstance(parent, dict):
+    if isinstance(parent, dict) and isinstance(key, str):  # an int key named a list an earlier edit replaced
         parent[key] = value
+
+
+def test_the_fuzzs_edits_always_write_a_log_and_never_share_a_value_between_examples() -> None:
+    """The gate on afdaaa2 failed here, in the fuzz's own writer, not the reader: `st.just({})` handed every example
+    one dict, and an edit that set a list's index inside a `{}` an earlier edit had put there wrote an int key c14n-1
+    can't encode. The int key also stayed in that shared dict for later examples."""
+    i, path = next((i, p) for i, p in _PATHS if isinstance(p[-1], int))
+    _edited([("set", (i, path[:-1]), {}), ("set", (i, path), 5)])  # writes: the index of a gone list isn't set
+
+
+@given(st.lists(_VALUE, min_size=20, max_size=40))
+def test_the_fuzz_draws_a_fresh_container_each_time(values: list[object]) -> None:
+    mutable = [v for v in values if isinstance(v, (dict, list))]
+    assert len({id(v) for v in mutable}) == len(mutable)
 
 
 @settings(max_examples=300, deadline=None)
@@ -397,8 +411,9 @@ def test_the_log_reader_reads_or_refuses_any_edit_of_a_real_log_and_never_crashe
     """A log is held by strangers (Trust NIT 4): any log gets a Log or a coded refusal, nothing else. Edits change,
     drop or swap decoded values past the header of a recorded session and write each line again in c14n-1, so they
     reach the typed readers and the tick rule (delta round, Trust B: a text-level fuzz died in the parser). Reach,
-    counted once, unseeded, over 300 examples: none refused as bad JSON; bad_shape 95, missing_field 89,
-    duplicate_key 32, not_int 17, unknown_field 10, bad_identity_key 9, out_of_range 7, and 31 read whole. A KeyError
+    recounted over 300 examples after fresh containers (the afdaaa2 gate): none refused as bad JSON; duplicate_key
+    71, bad_shape 71, missing_field 66, not_int 15, unknown_kind 14, bad_identity_key 9, unknown_field 8, not_finite
+    6, bad_version 2, out_of_range 2, not_a_pid 1, and 35 read whole. A KeyError
     planted in place of the range, duplicate-intent, due-tick or one-form refusal turned it red."""
     with contextlib.suppress(Refused):  # a refusal is an answer; any other exception fails the test
         read_log(_edited(edits))
