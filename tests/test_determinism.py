@@ -22,7 +22,7 @@ from simcore.core.intents import Ignite, Strike
 from simcore.core.scene import Box, Cylinder, Scene
 from simcore.core.simulation import SimConfig, Simulation
 from tests._sim import SteppingPort, make, physics_steps, record, world_of
-from tests._testroots import spike_roots
+from tests._testroots import root_test_files, spike_roots
 from tests.conftest import FAST_SPACINGS
 
 LIMITS = data.action_limits()
@@ -413,7 +413,8 @@ def scanned_files() -> list[Path]:
         for p in (ROOT / root).rglob("*.py")
         if p.relative_to(ROOT).as_posix() not in SPIKE_HOST
     ]
-    return sorted(files) + sorted((ROOT / "tests").rglob("*.py")) + sorted(spikes)
+    tests = sorted((ROOT / "tests").rglob("*.py")) + [ROOT / f for f in root_test_files()]
+    return sorted(files) + tests + sorted(spikes)
 
 
 def _core_imports(node: ast.AST) -> list[str]:

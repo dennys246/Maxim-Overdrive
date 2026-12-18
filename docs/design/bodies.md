@@ -64,8 +64,9 @@ by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation st
   cylinder's height (the radius is the archetype's), its walking step in mm per tick, strictly less than the radius
   (the loader refuses any other, so sliding can't tunnel, tile §2.3), and every site set's positions and normals. **Every
   posture has the same site sets with the same points** (ids, count, depths, areas), so tissue's columns carry across
-  a change; the loader refuses otherwise. Reach is measured from the posture's axis segment, so a body reaches the
-  floor as easily as its chest: ANALOG, a Known gap entered with 5b's code.
+  a change; the loader refuses otherwise. **Reach** is within the posture's `reach_m` of either shoulder site
+  (`joints`), from a cited anthropometric source (O194); a fixed envelope, not a moving arm: ANALOG, a Known gap
+  entered with 5b's code.
 - **v1's postures** for `human` are `stand` (tile §2.1's cylinder, 140 mm per tick) and `crouch` (height and step
   `[engineering]`, in data) (O173 R2). Walking is motion, not a posture, and reaching is an act's moment;
   `fallen` joins with the first law that fells a body, since a posture with no producer has no caller.
@@ -350,11 +351,10 @@ and replay, bit-identical, runs past its store's depletion, and planting its nam
 ## 9. What K1 reads from 5b (input 4)
 
 K1 (`kinematics.md` §7.1) reads: the actor table's `pos_mm` and `posture`; each posture's cylinder in micrometres
-(§3.2), for "a body inside the swept box or standing on the region's top face" (`kinematics.md` §3.3); reach from
-the posture's axis segment (`kinematics.md` §3.2); `no_body` for a bodiless actor; vocabulary v1 as v2's base and
-its ranks (§6.1); and the item table, outside `body-protected` (§2). Resting items are not cells (§5.1), so a slid
-door passes through one, and the motion step re-rests them when K1 changes topology (§5.2); K1 states anything
-further it does with items in its swept box.
+(§3.2), for "a body inside the swept box or standing on the region's top face" (`kinematics.md` §3.3); reach (§3.2);
+`no_body` for a bodiless actor; vocabulary v1 as v2's base and its ranks (§6.1); and the item table, outside
+`body-protected` (§2). Resting items are not cells (§5.1), so a slid door passes through one, and the motion step
+re-rests them when K1 changes topology (§5.2); K1 states anything further it does with items in its swept box.
 
 ## 10. Slice 1's four findings (input 3)
 

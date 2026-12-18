@@ -163,8 +163,8 @@ roadmap (RL3). `B` numbers are a family too, but their duplicate check stays `li
 **Id order**, used by every index: by prefix, then number, then letter suffix (`O7`, `O7a`, `O8`); slug ids follow
 their log's numbered ids, by slug.
 
-**Allocation.** A step takes the ids its brief reserves (O79, O81). Otherwise it takes the next free number in its
-own tree.
+**Allocation** is O177's, which replaced brief reservations: `scripts/records.py next-id <counter>` names the next
+free id.
 
 **Detection, before the second merge** (RL9, RL8). Each id-bearing family has one generated, committed index in id
 order, one line per record: id, slug, title (§6). Two branches adding to one family both insert lines after the same

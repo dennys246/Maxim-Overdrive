@@ -1,0 +1,25 @@
+# Probe 2: the shipped idiom: one root entity, parts as flat modulators, size/mass fields tried
+body:
+  name: hound_flat
+  entity_type: creature
+  mass_kg: 30
+  size: {length_m: 1.1, height_m: 0.6}
+  sensors:
+    stamina: {unit: ratio, range: [0, 1], initial: 1.0}
+  modulators:
+    front_legs:
+      mass_kg: 4
+      sensors:
+        mobility: {unit: ratio, range: [0, 1], initial: 1.0}
+      affordances:
+        walk_to: {params: {target: str}, requires: {integrity: 0.3}, description: "walk"}
+        lunge: {params: {}, requires: {stamina: 0.5, tail.integrity: 0.2}, description: "cross-part requires"}
+    tail:
+      sensors:
+        tail_strength: {unit: ratio, range: [0, 1], initial: 1.0}
+      affordances:
+        tail_sweep: {params: {}, requires: {integrity: 0.5}, description: "sweep"}
+    nerve:
+      abstract: true
+      affordances:
+        twitch: {params: {}, description: "no sensors, no abstract flag"}

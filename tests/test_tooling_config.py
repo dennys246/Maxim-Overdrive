@@ -85,7 +85,7 @@ def test_the_gate_runs_every_tests_directory_in_the_tree():
 def test_mypy_is_strict():
     mypy = _config()["mypy"]
     assert mypy["strict"] is True
-    assert set(mypy["files"]) == {"src", "tests", "scripts"}
+    assert set(mypy["files"]) == {"conftest.py", "src", "tests", "scripts"}  # conftest.py: the root one (O193)
     relaxed = [o for o in mypy.get("overrides", []) if "disallow_untyped_defs" in o]
     assert all(o["module"] == ["tests.*"] for o in relaxed)  # only test signatures may go unannotated
 
@@ -139,7 +139,7 @@ def test_tests_waive_only_the_statement_count():
 
 
 # What the gate lints and formats: the engine, the tooling and every spike whose tests the gate runs.
-RUFF_PATHS = ("src", "tests", "scripts", *spike_roots())
+RUFF_PATHS = ("conftest.py", "src", "tests", "scripts", *spike_roots())  # conftest.py: the root one (O193)
 
 
 def test_the_gate_lints_and_formats_every_path_it_tests():
