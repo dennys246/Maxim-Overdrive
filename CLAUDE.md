@@ -59,7 +59,8 @@ the measured checks, advisory.
 
 The gate also needs the pinned Chrome headless shell (`ci/chrome.env`, O198): `scripts/chrome.py` checks it and drives
 it over its DevTools pipe. Install it once per machine with `ci/install_chrome.sh
-"$HOME/.cache/maxim-overdrive/chrome/<CHROME_VERSION>"`, where the script looks by default, or set `CHROME`.
+"$HOME/.cache/maxim-overdrive/chrome/<CHROME_VERSION>"`, where the script looks by default, or set `CHROME`; the
+remote gate keeps only `HOME`, so the mini's gate uses its default install.
 
 ## Layout
 

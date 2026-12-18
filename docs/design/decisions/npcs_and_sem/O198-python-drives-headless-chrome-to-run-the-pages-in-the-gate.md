@@ -23,4 +23,5 @@ build named in one pin file, installed by a script CI runs, and refused by the g
 is a script under `scripts/`, held to the same lint, types and coverage as the rest. The pages run headless with
 WebGL in software (SwiftShader), so the gate needs no GPU. It is built on its own branch with its own review, and the
 coordinator is told before it merges, because every session's gate (this Mac, the mini, CI) will need the pinned
-Chrome.
+Chrome. As built, the driver speaks DevTools over Chrome's pipe (`--remote-debugging-pipe`), not a WebSocket: no port
+opens, and `websockets` isn't used.

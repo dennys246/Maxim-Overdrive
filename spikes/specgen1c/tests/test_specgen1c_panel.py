@@ -272,13 +272,7 @@ def test_the_page_holds_the_rows_and_no_labelling(rs: runsets.RunSet) -> None:
     assert '"specgen1c-panel"' in script
     assert "__ITEMS__" not in page
     assert "__ROWS__" not in page  # __THREE__ is three.js's own global, so not checked
-    # The strip's promises, pinned as text: the page's script runs in no gate (S6; review 5p, Exec SF4, Client S1, S3).
-    strip = script[script.index("function primR") : script.index("function drawStrip")]
-    assert "b.getBoundingSphere(s); return Math.max(s.radius, 0.02)" in strip  # loadItem's radius, from the parts
-    draw = script[script.index("function drawStrip") :]
-    assert "radius = rowR; helpers.visible = false;" in draw  # one scale per row, no rulers
-    assert "xray = false;" in draw  # always the caster
-    assert "xray = xr; loadItem(back);" in draw  # the viewer as it was
+    # The strip's promises (its scale, its caster, the viewer as it was) run in Chrome: test_specgen1c_pages_chrome.py
 
 
 @pytest.mark.slow

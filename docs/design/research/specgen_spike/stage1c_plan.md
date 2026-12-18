@@ -99,8 +99,8 @@ folded as O165 rules and O165a records.
 - **T1's first batch (O165c), before T1 is judged:** at `engine-2`, calibration only. Every thinking-on attempt has
   `reasoning_chars` > 0 and a reply that parses, or T1 stops and reports; the cap (the 99th percentile rounded up to 1,024)
   makes `engine-3`, where both T1 arms run.
-- **Deferred here:** T3 without T2's caller, built only if T2 is dropped (O182); a gated run of the label page's script
-  (5b's S6: no node in the gate; a static test pins its guards), then or on the owner's node ruling. 5a closed W-4, F1,
+- **Deferred here:** T3 without T2's caller, built only if T2 is dropped (O182); the gated page run (5b's S6) is O198's: both
+  pages run in a pinned headless Chrome in the gate. 5a closed W-4, F1,
   O164 per run and O181's derivation; 5b closed S-3 N4 (a golden pins view-1's legend), N-5, S-1 (for every call), T3's
   missing round, N4 (O187), O164's per-step count and S5 (a set's draw). Step P notes pack 5's weight remedy favours
   thin sheets, which world loses at 0.1 m (D12); it counts, per arm, samples whose retries repeat a cylinder's

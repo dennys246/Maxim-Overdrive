@@ -60,7 +60,9 @@ chrome = _chrome()
 @pytest.fixture(scope="module")
 def binary() -> Path:
     try:
-        found: Path = chrome.find(os.environ, chrome.pins())
+        pinned = chrome.pins()
+        found: Path = chrome.find(os.environ, pinned)
+        chrome.check_version(found, pinned, {"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
     except chrome.ChromeError as exc:
         pytest.fail(f"{exc} (the gate needs it, O198)")
     return found
@@ -100,11 +102,11 @@ _LABEL_TWO = """(() => {
   return ITEMS.slice(0, 2).map(it => it.id);
 })()"""
 _SAVE = """(async () => {
-  let saved = null;
+  let saved = null, name = null;
   URL.createObjectURL = blob => { saved = blob; return "blob:held"; };
-  HTMLAnchorElement.prototype.click = () => {};  // no download: the blob is read here
+  HTMLAnchorElement.prototype.click = function () { name = this.download; };  // no download: the blob is read here
   document.getElementById("save").click();
-  return [await saved.text(), document.getElementById("status").textContent];
+  return [await saved.text(), document.getElementById("status").textContent, name];
 })()"""
 
 
@@ -123,9 +125,10 @@ def _load(tab: Any, parts: str) -> str:
 def _saved(browser: Any, label_page: Path) -> tuple[list[str], str]:
     tab = browser.open(label_page)
     ids = tab.evaluate(_LABEL_TWO)
-    text, status = tab.evaluate(_SAVE)
+    text, status, name = tab.evaluate(_SAVE)
     assert status.startswith("Saved 2;"), status
-    assert tab.errors == []
+    assert name == "labels.jsonl"  # the name the scorer reads beside the set's key
+    assert tab.settled_errors() == []
     return ids, text
 
 
@@ -161,7 +164,7 @@ def test_the_label_page_resumes_from_storage_and_from_its_saved_file(
         assert tab.evaluate("Object.keys(labels).length") == 0
         assert _load(tab, json.dumps([text])) == "Loaded 2 label(s)."
         assert tab.evaluate("labels") == {ids[0]: "yes", ids[1]: "missing_part"}
-        assert tab.errors == []
+        assert tab.settled_errors() == []
 
 
 def _reorder(lines: list[str]) -> None:
@@ -189,6 +192,16 @@ def test_the_label_page_refuses_a_file_that_isnt_its_own_whole(
     assert tab.evaluate("labels") == {}  # nothing of a refused file is taken
 
 
+def test_a_page_s_late_throw_and_console_error_reach_its_errors(browser: Any, label_page: Path) -> None:
+    # Review round 1, Exec 2: with Runtime.enable gone every settled_errors() == [] here held vacuously; not now.
+    tab = browser.open(label_page)
+    tab.evaluate("setTimeout(() => { throw new Error('planted throw'); }); console.error('planted', 'console')")
+    planted = [e for e in tab.settled_errors() if "planted" in e]
+    assert planted[0] == "console.error: planted console"
+    assert "Error: planted throw" in planted[1]
+    assert len(planted) == 2
+
+
 def test_the_label_page_refuses_a_file_that_isnt_utf8(browser: Any, label_page: Path) -> None:
     tab = browser.open(label_page)
     assert _load(tab, "[new Uint8Array([0xff, 0x0a])]") == "Refused: that file isn't UTF-8."
@@ -213,13 +226,40 @@ def test_the_panel_strip_draws_each_column_at_the_viewers_own_radius(
     assert tab.evaluate(mismatched + ".map(it => it.id)") == []
     blank = tab.evaluate(
         """[...document.querySelectorAll('#strip .col')].filter(b => b.dataset.item >= 0).filter(b => {
-          const d = b.querySelector('canvas').getContext('2d').getImageData(0, 0, 160, 160).data;
+          const cv = b.querySelector('canvas'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
           for (let k = 0; k < d.length; k += 4)
             if (d[k] !== (BG >> 16) || d[k + 1] !== ((BG >> 8) & 255) || d[k + 2] !== (BG & 255)) return false;
           return true; }).length"""
     )
     assert blank == 0
-    assert tab.errors == []
+    assert tab.settled_errors() == []
+
+
+_ONE_SCALE = """(() => {
+  const cols = ROWS[stripRow].cols.filter(c => c.item >= 0), big = ITEMS[cols[0].item];
+  const x3 = v => v * 3;
+  big.prims = big.prims.map(p => p.t === "box" ? { ...p, min: p.min.map(x3), max: p.max.map(x3) }
+    : { ...p, c: p.c.map(x3), r: p.r * 3, z: p.z.map(x3) });  // one column three times the others' size
+  const want = Math.max(...cols.map(c => primR(ITEMS[c.item]))), seen = [], render = stripR.render.bind(stripR);
+  stripR.render = (s, c) => { seen.push([radius, xray]); render(s, c); };
+  xray = true; applyXray();  // the viewer's x-ray on: the strip still draws through the caster
+  drawStrip(stripRow);
+  const off = seen.filter(([r, x]) => r !== want || x).length;
+  return [cols.length, want > primR(ITEMS[cols[1].item]), seen.length, off];
+})()"""
+
+
+def test_the_panel_strip_draws_a_row_at_one_scale_through_the_caster(
+    browser: Any, rs: runsets.RunSet, tmp_path: Path
+) -> None:
+    # Review round 1, Exec 1: each column's own radius passed both strip tests above; sizes compare only at one.
+    tab = browser.open(_page(tmp_path, panelpage.build(rs, BOTH), "panel.html"))
+    _strip_ready(tab)
+    columns, differ, drawn, off_scale = tab.evaluate(_ONE_SCALE)
+    assert columns >= 2
+    assert differ  # the row's sizes really differ, so one scale is tested, not assumed
+    assert (drawn, off_scale) == (columns, 0)  # every column at the row's scale, none in x-ray
+    assert tab.settled_errors() == []
 
 
 def test_the_panel_strip_leaves_the_viewer_as_it_found_it(browser: Any, rs: runsets.RunSet, tmp_path: Path) -> None:
@@ -230,7 +270,7 @@ def test_the_panel_strip_leaves_the_viewer_as_it_found_it(browser: Any, rs: runs
         " return [xray, current === back, helpers.visible, radius === primR(current)]; })()"
     )
     assert after == [True, True, True, True]
-    assert tab.errors == []
+    assert tab.settled_errors() == []
 
 
 def test_the_panel_names_a_row_with_no_object(browser: Any, rs: runsets.RunSet, tmp_path: Path) -> None:
@@ -241,4 +281,4 @@ def test_the_panel_names_a_row_with_no_object(browser: Any, rs: runsets.RunSet, 
     tab.until("document.getElementById('empty').textContent.length > 0")
     said = tab.evaluate("document.getElementById('empty').textContent")
     assert said.startswith("No pipeline made an object for f16 at seed 0, f16 at seed 1, f16 at seed 2")
-    assert tab.errors == []
+    assert tab.settled_errors() == []

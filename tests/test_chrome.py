@@ -4,11 +4,13 @@ each way the DevTools pipe can fail. The real browser runs in stage 1c's page te
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import os
 import re
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -26,28 +28,46 @@ WANT = f"Google Chrome for Testing {PINNED['CHROME_VERSION']}"
 INSTALLER = ROOT / "ci" / "install_chrome.sh"
 
 _FAKE = """#!{python}
-import json, os, sys
+import json, os, select, sys
 MODE = {mode!r}
+if MODE in ("deaf", "mute") and ("--version" in sys.argv) == (MODE == "mute"):
+    select.select([], [], [])  # blocks for ever: reads nothing, says nothing
 if "--version" in sys.argv:
     print({said!r})
     sys.exit({code})
 if MODE == "exit":
+    sys.stderr.write("the fake's last words\\n")
     sys.exit(3)
+ENABLED = set()  # as Chrome: a domain's events come only once the page has enabled it
 def send(m):
+    if "method" in m and m["method"].split(".")[0] not in ENABLED and MODE != "stream":
+        return
     os.write(4, json.dumps(m).encode() + b"\\0")
 def answer(m):
     i, method, params = m["id"], m["method"], m["params"]
+    if method.endswith(".enable"):
+        ENABLED.add(method.split(".")[0])
     if MODE == "error":
         return send({{"id": i, "error": {{"message": "nope"}}}})
     if method == "Target.createTarget":
         return send({{"id": i, "result": {{"targetId": "t"}}}})
     if method == "Target.attachToTarget":
         return send({{"id": i, "result": {{"sessionId": "s"}}}})
-    if method == "Page.navigate":
-        send({{"method": "Page.loadEventFired", "sessionId": "another", "params": {{}}}})
-        thrown = {{"exceptionDetails": {{"text": "boom"}}}}
-        send({{"method": "Runtime.exceptionThrown", "sessionId": "s", "params": thrown}})
+    if method == "Page.navigate":  # the reply, another session's load, this page's events, then its load
         send({{"id": i, "result": {{}}}})
+        send({{"method": "Page.loadEventFired", "sessionId": "another", "params": {{}}}})
+        said = lambda kind, text: {{"type": kind, "args": [{{"type": "string", "value": text}}]}}
+        logged = lambda level, text: {{"entry": {{"level": level, "text": text}}}}
+        for session, method, params in [
+            ("s", "Runtime.exceptionThrown", {{"exceptionDetails": {{"text": "boom"}}}}),
+            ("s", "Runtime.consoleAPICalled", said("log", "fine")),
+            ("s", "Runtime.consoleAPICalled", said("error", "shader")),
+            ("s", "Runtime.consoleAPICalled", said("assert", "held")),
+            ("another", "Runtime.consoleAPICalled", said("error", "theirs")),
+            ("s", "Log.entryAdded", logged("warning", "w")),
+            ("s", "Log.entryAdded", logged("error", "WebGL")),
+        ]:
+            send({{"method": method, "sessionId": session, "params": params}})
         return send({{"method": "Page.loadEventFired", "sessionId": "s", "params": {{}}}})
     if method == "Runtime.evaluate" and params["expression"] == "throw":
         return send({{"id": i, "result": {{"exceptionDetails": {{"exception": {{"description": "Error: x"}}}}}}}})
@@ -67,6 +87,12 @@ while True:
             continue
         if m["method"] == "Browser.close":
             sys.exit(0)
+        if MODE == "stream":  # events without end, never the reply
+            while True:
+                send({{"method": "Runtime.consoleAPICalled", "params": {{"type": "log", "args": []}}}})
+        if MODE in ("garbage", "array", "huge"):
+            os.write(4, {{"garbage": b"not json\\0", "array": b"[1]\\0", "huge": b"x" * 5000}}[MODE])
+            continue
         answer(m)
 """
 
@@ -89,7 +115,21 @@ def test_the_pins_name_a_version_and_a_build_for_each_platform() -> None:
     for key in chrome.PLATFORM_BIN.values():
         assert PINNED[key].endswith("/chrome-headless-shell")
         assert len(PINNED[key.removesuffix("_BIN") + "_SHA256"]) == 64
-    assert chrome.pins("A=1\n# B=2\nC=x y\n") == {"A": "1"}
+    needed = "".join(f"{k}=v\n" for k in (*chrome.PINNED_KEYS, *chrome.PLATFORM_BIN.values()))
+    assert chrome.pins("# a comment\n\n" + needed)["CHROME_VERSION"] == "v"
+
+
+@pytest.mark.parametrize(
+    ("text", "match"),
+    [
+        ("CHROME_VERSION=1 # a comment\n", "line 1 isn't KEY=value"),
+        ("chrome_version=1\n", "line 1 isn't KEY=value"),
+        ("CHROME_VERSION=1\n", "lacks CHROME_RELEASE_URL"),
+    ],
+)
+def test_a_pin_file_outside_its_form_is_refused(text: str, match: str) -> None:
+    with pytest.raises(chrome.ChromeError, match=match):
+        chrome.pins(text)
 
 
 def test_the_default_install_is_under_the_homes_cache_at_the_pinned_version(tmp_path: Path) -> None:
@@ -132,6 +172,11 @@ def test_the_check_says_what_it_found_or_why_it_refused(
     monkeypatch.setenv("CHROME", str(tmp_path / "nowhere"))
     assert chrome.main([]) == 1
     assert capsys.readouterr().err.startswith("chrome: refused: no Chrome at ")
+    broken = tmp_path / "chrome.env"
+    broken.write_text("CHROME_VERSION=1 # a comment\n", encoding="utf-8")
+    monkeypatch.setattr(chrome, "PINS", broken)
+    assert chrome.main([]) == 1
+    assert capsys.readouterr().err.startswith("chrome: refused: ci/chrome.env line 1 isn't KEY=value")
 
 
 # --- the pipe --------------------------------------------------------------------------------------------------------
@@ -140,12 +185,16 @@ def test_the_check_says_what_it_found_or_why_it_refused(
 def test_a_tab_evaluates_reports_a_throw_and_keeps_what_the_page_threw(tmp_path: Path) -> None:
     with chrome.Browser(_fake(tmp_path), tmp_path / "work") as b:
         tab = b.open(tmp_path / "page.html")
+        # Read by open itself, which waits for this tab's own load event, not the other session's that came first:
+        # thrown, logged to the console as an error or a failed assert, and logged by Chrome as an error, all by
+        # this tab; not its console.log or warning, and not another session's error.
+        assert tab.errors == ["boom", "console.error: shader", "console.assert: held", "log: WebGL"]
         assert tab.evaluate("1 + 1") == "1 + 1"  # the fake echoes
         tab.until("true")
         with pytest.raises(chrome.ChromeError, match="the page threw evaluating 'throw': Error: x"):
             tab.evaluate("throw")
-        assert tab.errors == ["boom"]  # thrown on load, by this tab; another session's load event was passed over
-    assert {p.name for p in (tmp_path / "work").iterdir()} == {"home", "tmp"}  # Chrome's files in the workdir
+        assert tab.settled_errors() == tab.errors
+    assert {p.name for p in (tmp_path / "work").iterdir()} == {"home", "tmp", "chrome.stderr"}  # all in the workdir
 
 
 def test_an_error_reply_is_refused(tmp_path: Path) -> None:
@@ -171,9 +220,61 @@ def test_a_browser_that_never_answers_misses_its_deadline_and_is_killed(
 def test_a_browser_that_exits_is_refused_by_its_exit_code(tmp_path: Path) -> None:
     with (
         chrome.Browser(_fake(tmp_path, "exit"), tmp_path / "work") as b,
-        pytest.raises(chrome.ChromeError, match=r"Chrome closed its DevTools pipe \(exit 3\)"),
+        pytest.raises(chrome.ChromeError, match=r"Chrome closed its DevTools pipe \(exit 3\): the fake's last words"),
     ):
         b.open(tmp_path / "page.html")
+
+
+def test_a_stream_of_events_cannot_hold_a_wait_past_its_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Review round 1, lanes S2: the deadline was checked only while the pipe was idle, so this hung for ever.
+    monkeypatch.setattr(chrome, "TIMEOUT_S", 0.5)  # the exit's wait: a streaming fake never reads its close
+    with (
+        chrome.Browser(_fake(tmp_path, "stream"), tmp_path / "work") as b,
+        pytest.raises(chrome.ChromeError, match="Chrome sent no reply before the deadline"),
+    ):
+        b.call("Browser.getVersion", {}, timeout_s=0.5)
+
+
+@pytest.mark.parametrize(
+    ("mode", "match"),
+    [
+        ("garbage", "a message that isn't JSON: b'not json'"),
+        ("array", "a message that isn't an object: b'\\[1\\]'"),
+        ("huge", "Chrome sent over 1000 bytes with no message end"),
+    ],
+)
+def test_output_outside_the_protocol_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str, match: str
+) -> None:
+    monkeypatch.setattr(chrome, "MAX_MESSAGE", 1000)
+    with chrome.Browser(_fake(tmp_path, mode), tmp_path / "work") as b, pytest.raises(chrome.ChromeError, match=match):
+        b.call("Browser.getVersion", {}, timeout_s=5)
+
+
+def test_chrome_runs_sandboxed_on_its_pipe_with_no_port_and_no_cross_file_access() -> None:
+    # Review round 1, trust S1 and S2: a flag that widens what a page may reach needs a decision, not a quick fix.
+    assert "--remote-debugging-pipe" in chrome.FLAGS
+    widening = ("--no-sandbox", "--remote-debugging-port", "--allow-file-access-from-files", "--disable-web-security")
+    assert [f for f in chrome.FLAGS for w in widening if f.startswith(w)] == []
+
+
+def test_a_version_check_that_never_ends_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(chrome, "TIMEOUT_S", 0.5)
+    with pytest.raises(chrome.ChromeError, match=r"--version didn't finish in 0\.5 s"):
+        chrome.check_version(_fake(tmp_path, "mute"), PINNED, ENV)
+
+
+def test_a_browser_that_takes_no_input_misses_the_write_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(chrome, "TIMEOUT_S", 0.5)
+    with (
+        chrome.Browser(_fake(tmp_path, "deaf"), tmp_path / "work") as b,
+        pytest.raises(chrome.ChromeError, match="Chrome took no input before the deadline"),
+    ):
+        b.call("Browser.getVersion", {"padding": "x" * (1 << 20)})  # more than a pipe holds
 
 
 def test_a_browser_used_outside_its_with_is_refused(tmp_path: Path) -> None:
@@ -235,3 +336,55 @@ def test_every_job_that_runs_the_gate_installs_the_pinned_chrome_first() -> None
             install
             == 'chrome="$(ci/install_chrome.sh "$RUNNER_TEMP/chrome")" && echo "CHROME=$chrome" >> "$GITHUB_ENV"'
         )
+
+
+def _install(tmp_path: Path, *, digest_ok: bool = True, said: str = WANT, fetched: bool = True) -> tuple[Any, Path]:
+    """ci/install_chrome.sh, copied beside a pin file for a zip built here, run with a stand-in curl that copies that
+    zip (or fails): the installer's own refusals, with no download."""
+    ci, zipped, dest = tmp_path / "ci", tmp_path / "chrome.zip", tmp_path / "dest"
+    ci.mkdir()
+    with zipfile.ZipFile(zipped, "w") as z:
+        info = zipfile.ZipInfo("chrome-headless-shell-mac-arm64/chrome-headless-shell")
+        info.external_attr = 0o755 << 16  # executable, as Google's zip holds it
+        z.writestr(info, f"#!/bin/sh\necho '{said}'\n")
+    digest = hashlib.sha256(zipped.read_bytes()).hexdigest() if digest_ok else "0" * 64
+    pins = (INSTALLER.parent / "chrome.env").read_text(encoding="utf-8")
+    (ci / "chrome.env").write_text(
+        re.sub(r"CHROME_MACOS_ARM64_SHA256=\S+", f"CHROME_MACOS_ARM64_SHA256={digest}", pins)
+    )
+    (ci / "install_chrome.sh").write_text(INSTALLER.read_text(encoding="utf-8"), encoding="utf-8")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    curl = bin_dir / "curl"  # takes "-o <file>" and copies the zip there, or fails as a refused download does
+    body = (
+        f'while [ "$1" != -o ]; do shift; done; cp "{zipped}" "$2"' if fetched else "echo 'curl: (22) 404' >&2; exit 22"
+    )
+    curl.write_text(f"#!/bin/sh\n{body}\n")
+    curl.chmod(0o755)
+    env = {"PATH": f"{bin_dir}{os.pathsep}/usr/bin{os.pathsep}/bin"}
+    argv = ["bash", str(ci / "install_chrome.sh"), str(dest), "macos-arm64"]
+    return subprocess.run(argv, env=env, capture_output=True, text=True, check=False), dest
+
+
+def test_the_chrome_installer_installs_the_pinned_zip_and_prints_its_binary(tmp_path: Path) -> None:
+    done, dest = _install(tmp_path)
+    assert (done.returncode, done.stdout) == (0, f"{dest}/{PINNED['CHROME_MACOS_ARM64_BIN']}\n")
+    assert not (dest / "chrome-headless-shell-mac-arm64.zip").exists()  # the zip is removed once unpacked
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"digest_ok": False}, "the download's SHA-256 is not the pinned 0000"),
+        ({"said": "Google Chrome for Testing 1.2.3.4"}, "installed Chrome reports 'Google Chrome for Testing 1.2.3.4'"),
+        ({"fetched": False}, "curl: (22) 404"),
+    ],
+)
+def test_the_chrome_installer_refuses_a_download_that_isnt_the_pin(
+    tmp_path: Path, kwargs: dict[str, Any], match: str
+) -> None:
+    done, dest = _install(tmp_path, **kwargs)
+    assert done.returncode != 0
+    assert match in done.stderr
+    assert done.stdout == ""  # no binary path for a caller to take
+    assert not (dest / "chrome-headless-shell-mac-arm64.zip").exists()  # a refused zip is never left to unpack

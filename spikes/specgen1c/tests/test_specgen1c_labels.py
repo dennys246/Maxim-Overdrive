@@ -250,19 +250,6 @@ def test_a_crafted_draw_never_reaches_the_pages_script(drawn: Path) -> None:
         labelpage.build(drawn / "items.jsonl")
 
 
-def test_the_pages_resume_keeps_its_guards(drawn: Path) -> None:
-    # Review 5b, S6 (its static half; running the script needs node, which the gate lacks): each guard the resume and
-    # the save rely on is in the built page.
-    html = labelpage.build(drawn / "items.jsonl")
-    assert labelpage.LINE in html  # the line writer, and in it the save's escapes (S1)
-    assert r'.replace(/[\u0085\u2028\u2029]/g, c => "\\u" + c.charCodeAt(0)' in html
-    assert 'new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })' in html  # strict decoding (D1-N1)
-    assert "if (lines[0] !== line(HEADER))" in html  # the header exactly (S2, S3)
-    assert "if (line(own) !== lines[n])" in html  # each row the save's line (S2)
-    assert "const lines = [line(HEADER)" in html  # the save writes its header through line
-    assert "return line(row);" in html  # and each row
-
-
 @pytest.mark.parametrize(
     "edit",
     [
