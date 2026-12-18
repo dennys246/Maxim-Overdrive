@@ -16,7 +16,7 @@ from pathlib import Path
 
 from lint_records import HAND_EDIT
 from records import load_records
-from records_claims import MAIN, all_claims, holdings, render
+from records_claims import MAIN, all_claims, holdings, reading, render, render_dates
 from records_git import Git
 from records_index import edit_found, generate, generation, headers_of
 from records_renumber import RenumberError, merged_commit, merged_own, parse_mapping, plan
@@ -91,25 +91,26 @@ def renumber(root: Path, git: Git, pairs: list[str], merged: str | None) -> int:
 def claimed(git: Git, counters: list[str], *, fetch: bool, bare_id: bool) -> int:
     """Report each counter (every one when none is named): its next free id, who holds each id beyond main, and each
     id two lanes hold; exit 1 when one is. With ``bare_id`` (``next-id``) the report goes to stderr and the id alone to
-    stdout, so ``id=$(records.py next-id O)`` works. A counter no record holds is refused, so a misspelt one never
-    starts a new count at 1."""
+    stdout, so ``id=$(records.py next-id O)`` works, and it exits 1 too when its counter has a collision. A counter no
+    record holds is refused, so a misspelt one never starts a new count at 1. Every git call, the fetch and the header
+    included, reads the repository the scan reads (``reading``)."""
+    git = reading(git)
     if fetch:
         git.run("fetch", "-q", "origin")
-    claims, notes = all_claims(git)
-    known = sorted({c.counter for c in claims})
+    survey = all_claims(git)
+    known = sorted({c.counter for c in survey.claims})
     if unknown := [c for c in counters if c not in known]:
         known_list = ", ".join(known)
         print(f"records: no record holds counter {', '.join(unknown)}; the counters are {known_list}", file=sys.stderr)
         return 1
     report = sys.stderr if bare_id else sys.stdout
-    for line in [*_claim_header(git, fetched=fetch), *(f"records: {n}" for n in notes)]:
+    for line in [*_claim_header(git, fetched=fetch), *(f"records: {n}" for n in survey.notes)]:
         print(line, file=report)
-    held = [holdings(claims, c) for c in counters or known]
-    for h in held:
-        print("\n".join(render(h)), file=report)
+    held = [holdings(survey.claims, c) for c in counters or known]
+    for line in [*(line for h in held for line in render(h)), *render_dates(held, survey.dates)]:
+        print(line, file=report)
     if bare_id:
         print(held[0].next_id())
-        return 0
     return 1 if any(h.collisions() for h in held) else 0
 
 

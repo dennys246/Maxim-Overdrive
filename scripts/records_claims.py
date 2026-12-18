@@ -5,7 +5,8 @@ O177 mints an id "after ``git fetch origin`` and a check of every open branch", 
 and the three collisions of 2026-12-17 each involved an id committed on a local, unpushed branch in another worktree.
 This module reads what such a check needs, from this repository's git and each worktree's directory:
 
-- ``origin/main``: every id at its tip and every id it ever added, so an id main deleted is not handed out again;
+- ``origin/main``: every id at its tip and every id it ever added or removed a roadmap row of, so an id main deleted
+  is not handed out again;
 - each branch, local or remote-tracking, and each detached worktree's ``HEAD``, that main doesn't contain: every
   record and roadmap item it holds (any name main ever gave an id is main's record, so one main renamed since, or a
   branch carrying main's records, is not a second record);
@@ -20,8 +21,10 @@ generated index's conflict and ``renumber`` (records_layout §5) still settle wh
 Ids come from record file names (``records.id_of_file``), which ``records.read_record`` holds equal to each record's
 id, and from roadmap rows (``lint_ids.roadmap_items``). A **counter** is what one series of ids counts in:
 ``lesson``, ``B``, a decision prefix (``O``, ``PH2-S``) or a roadmap prefix (``OD-C``). A **lane** is one line of
-work: main; a branch with its remote-tracking copy and its worktree; or a detached worktree. Two lanes holding one id
-is a collision; one lane holding it under two names is a rename.
+work: ``origin/main``; a branch with its remote-tracking copy and its worktree (a local ``main`` and the main checkout
+are a branch's lane like any other); or a detached worktree. Two lanes holding one id is a collision; one lane holding
+it under two names is a rename. Each holder but ``origin/main`` is dated: a commit by its committer date, uncommitted
+work by its newest file's time (UTC), so a stale holder shows as one; nothing is dropped for its age.
 
 It only reads. Git runs with ``GIT_OPTIONAL_LOCKS=0``, so no command refreshes another worktree's index, and without
 the variables that point git at a repository (``GIT_DIR`` and the like), so each worktree's git is its own.
@@ -32,6 +35,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from lint_ids import ROADMAP, roadmap_items
@@ -70,6 +74,15 @@ class Holder:
     commit: str | None = None
 
 
+@dataclass(frozen=True)
+class Survey:
+    """Every claim, a note for each worktree that couldn't be read, and each holder's date but ``origin/main``'s."""
+
+    claims: list[Claim]
+    notes: list[str]
+    dates: dict[str, str]
+
+
 def reading(git: Git, root: Path | None = None) -> Git:
     """``git``, or a worktree's own at ``root``, made to read only (see the module's docstring)."""
     env = {k: v for k, v in git.env.items() if k not in _REPOSITORY_ENV} | {"GIT_OPTIONAL_LOCKS": "0"}
@@ -97,11 +110,19 @@ def _row_claims(idents: Iterable[str], rows: Mapping[str, tuple[str, int]], hold
 
 def main_claims(git: Git) -> list[Claim]:
     """What ``origin/main`` holds: every record at its tip and every one it ever added, and its roadmap's items."""
-    holder = Holder(MAIN, "main", MAIN)
+    holder = Holder(MAIN, MAIN, MAIN)
     ever = git.run("log", "--format=", "--name-only", "--no-renames", "--diff-filter=A", MAIN, "--", *ROOTS)
     names = set(git.names_at(MAIN, ROOTS)) | set(filter(None, ever.splitlines()))
-    rows = row_ids(git.texts_at([f"{MAIN}:{ROADMAP}"])[0])
+    rows = row_ids(git.texts_at([f"{MAIN}:{ROADMAP}"])[0]) | _removed_rows(git)
     return record_claims(sorted(names), holder) + _row_claims(rows, rows, holder)
+
+
+def _removed_rows(git: Git) -> dict[str, tuple[str, int]]:
+    """Each roadmap item a commit in main's history removed a row of (a reworded row too), so an item main deleted
+    is not handed out again. One diff of the history, not every version: a row a merge's resolution alone removed is
+    not seen."""
+    diff = git.run("log", "-p", "-U0", "--no-color", "--no-ext-diff", "--format=", MAIN, "--", ROADMAP)
+    return row_ids("\n".join(ln[1:] for ln in diff.splitlines() if ln.startswith("-") and not ln.startswith("---")))
 
 
 def commit_claims(git: Git, holder: Holder) -> list[Claim]:
@@ -111,9 +132,9 @@ def commit_claims(git: Git, holder: Holder) -> list[Claim]:
     return record_claims(git.names_at(holder.commit, ROOTS), holder) + _row_claims(rows, rows, holder)
 
 
-def uncommitted_claims(git: Git, holder: Holder, head: str) -> list[Claim]:
+def uncommitted_claims(git: Git, holder: Holder, head: str) -> tuple[list[Claim], str]:
     """What a worktree (``git`` is its own) holds that its ``head`` doesn't: staged or uncommitted records, and
-    roadmap items its index or disk has."""
+    roadmap items its index or disk has; and the date its newest such file changed on disk."""
     root = git.root
     committed = set(git.names_at(head, ROOTS)) if head != _UNBORN else set()
     staged = set(filter(None, git.run("ls-files", "-z", "--", *ROOTS).split("\0")))
@@ -122,20 +143,33 @@ def uncommitted_claims(git: Git, holder: Holder, head: str) -> list[Claim]:
     disk = root / ROADMAP
     rows = row_ids(index_text) | row_ids(disk.read_text(encoding="utf-8") if disk.is_file() else None)
     new_rows = set(rows) - set(row_ids(head_text))
-    return record_claims(sorted((staged | on_disk) - committed), holder) + _row_claims(new_rows, rows, holder)
+    new = sorted((staged | on_disk) - committed)
+    changed = [root / rel for rel in new] + ([disk] if new_rows else [])
+    return record_claims(new, holder) + _row_claims(new_rows, rows, holder), _newest(changed)
 
 
-def all_claims(git: Git) -> tuple[list[Claim], list[str]]:
-    """Every claim, and a note for each worktree that couldn't be read (gone from disk, or bare)."""
+def _newest(paths: Iterable[Path]) -> str:
+    """The UTC date the newest of ``paths`` on disk changed, or ``date unknown`` (a record staged and deleted)."""
+    times = [p.stat().st_mtime for p in paths if p.is_file()]
+    return datetime.fromtimestamp(max(times), UTC).date().isoformat() if times else "date unknown"
+
+
+def all_claims(git: Git) -> Survey:
+    """Every claim, a note for each worktree that couldn't be read (gone from disk, or bare), and each holder's
+    date."""
     git = reading(git)
     has_main = git.ok("rev-parse", "-q", "--verify", f"refs/remotes/{MAIN}")
     claims = main_claims(git) if has_main else []
-    for name, sha in git.refs(not_merged_into=MAIN if has_main else None):
+    dates = {}
+    for name, sha, date in git.refs(not_merged_into=MAIN if has_main else None):
         claims += commit_claims(git, Holder(name, name.removeprefix("origin/"), sha))
+        dates[name] = date
     worktrees, notes = _worktrees(git)
     for wt, label in worktrees:
-        claims += _worktree_claims(git, wt, label, has_main)
-    return sorted(set(claims)), notes
+        found, wt_dates = _worktree_claims(git, wt, label, has_main)
+        claims += found
+        dates |= wt_dates
+    return Survey(sorted(set(claims)), notes, dates)
 
 
 def _worktrees(git: Git) -> tuple[list[tuple[dict[str, str], str]], list[str]]:
@@ -154,16 +188,19 @@ def _worktrees(git: Git) -> tuple[list[tuple[dict[str, str], str]], list[str]]:
     return out, notes
 
 
-def _worktree_claims(git: Git, wt: Mapping[str, str], label: str, has_main: bool) -> list[Claim]:
+def _worktree_claims(git: Git, wt: Mapping[str, str], label: str, has_main: bool) -> tuple[list[Claim], dict[str, str]]:
     """A worktree's uncommitted work, and, on a detached ``HEAD`` main doesn't contain, what that ``HEAD`` added
-    (no branch holds it)."""
+    (no branch holds it); with each holder's date."""
     branch = wt.get("branch", "").removeprefix("refs/heads/")
     lane, head = branch or f"worktree {label}", wt.get("HEAD", _UNBORN)
-    out = []
+    out, dates = [], {}
     if not branch and head != _UNBORN and not (has_main and git.ok("merge-base", "--is-ancestor", head, MAIN)):
-        out += commit_claims(git, Holder(f"worktree {label} (detached HEAD)", lane, head))
+        detached = Holder(f"worktree {label} (detached HEAD)", lane, head)
+        out += commit_claims(git, detached)
+        dates[detached.name] = git.run("log", "-1", "--format=%cs", head).strip()
     holder = Holder(f"worktree {label} ({branch or 'detached'}, uncommitted)", lane)
-    return out + uncommitted_claims(reading(git, Path(wt["worktree"])), holder, head)
+    found, dates[holder.name] = uncommitted_claims(reading(git, Path(wt["worktree"])), holder, head)
+    return out + found, dates
 
 
 @dataclass(frozen=True)
@@ -174,7 +211,7 @@ class Holdings:
     claims: tuple[Claim, ...]
 
     def beyond_main(self) -> dict[str, list[Claim]]:
-        on_main = {c.ident for c in self.claims if c.lane == "main"}
+        on_main = {c.ident for c in self.claims if c.lane == MAIN}
         return self._by_id(c for c in self.claims if c.ident not in on_main)
 
     def collisions(self) -> dict[str, list[Claim]]:
@@ -198,8 +235,8 @@ def _colliding(claims: list[Claim]) -> list[Claim]:
     """The claims of one id that collide, or none: a lane holding it as a record main never held while main holds
     it, or two lanes besides main holding it as different records. Any name main ever gave the id is main's record, so
     a branch carrying one is main's copy and drops out."""
-    mains = [c for c in claims if c.lane == "main"]
-    others = [c for c in claims if c.lane != "main" and c.record not in {m.record for m in mains}]
+    mains = [c for c in claims if c.lane == MAIN]
+    others = [c for c in claims if c.lane != MAIN and c.record not in {m.record for m in mains}]
     if mains and others:
         return mains + others
     if any(a.lane != b.lane and a.record != b.record for a in others for b in others):
@@ -234,3 +271,9 @@ def render(held: Holdings) -> list[str]:
         lines.append(f"  COLLISION {ident}: held as {records} records in {lanes} lanes:")
         lines += [f"    {h}" for h in _holders(claims)]
     return lines
+
+
+def render_dates(held: Iterable[Holdings], dates: Mapping[str, str]) -> list[str]:
+    """When each holder the reports name beyond ``origin/main`` last changed, so a stale one shows as stale."""
+    named = {c.holder for h in held for cs in (*h.beyond_main().values(), *h.collisions().values()) for c in cs}
+    return [f"records: {name} last changed {dates[name]}" for name in sorted(named - {MAIN})]

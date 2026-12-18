@@ -113,14 +113,14 @@ class Git:
         """Every file's repository path at ``rev`` under ``prefixes``: names only, no object read."""
         return list(filter(None, self.run("ls-tree", "-r", "-z", "--name-only", rev, "--", *prefixes).split("\0")))
 
-    def refs(self, *, not_merged_into: str | None = None) -> list[tuple[str, str]]:
-        """(short name, commit) of every local and remote-tracking branch, as last fetched, or of those whose tip
-        ``not_merged_into`` doesn't contain; a symbolic ref (``origin/HEAD``) is left out, since the branch it
-        points to is listed itself."""
-        fmt = "%(refname:short)%00%(objectname)%00%(symref)"
+    def refs(self, *, not_merged_into: str | None = None) -> list[tuple[str, str, str]]:
+        """(short name, commit, committer date) of every local and remote-tracking branch, as last fetched, or of
+        those whose tip ``not_merged_into`` doesn't contain; a symbolic ref (``origin/HEAD``) is left out, since the
+        branch it points to is listed itself."""
+        fmt = "%(refname:short)%00%(objectname)%00%(committerdate:short)%00%(symref)"
         merged = [f"--no-merged={not_merged_into}"] if not_merged_into else []
         lines = self.run("for-each-ref", f"--format={fmt}", *merged, "refs/heads", "refs/remotes").splitlines()
-        return [(name, sha) for name, sha, symref in (line.split("\0") for line in lines) if not symref]
+        return [(name, sha, day) for name, sha, day, symref in (line.split("\0") for line in lines) if not symref]
 
     def worktrees(self) -> list[dict[str, str]]:
         """Each worktree of this repository, as ``git worktree list --porcelain`` gives it: ``worktree``, ``HEAD``,

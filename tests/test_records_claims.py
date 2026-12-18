@@ -98,7 +98,7 @@ def _report(root: Path, *argv: str) -> str:
 
 
 def _held(root: Path, counter: str) -> Any:  # records_claims.Holdings, from a module loaded by file
-    every, _ = claims.all_claims(rgit.Git(root, isolated_env()))
+    every = claims.all_claims(rgit.Git(root, isolated_env())).claims
     return claims.holdings(every, counter)
 
 
@@ -290,7 +290,7 @@ def test_reading_drops_a_git_dir_that_points_elsewhere(repo: Path, tmp_path: Pat
     dirty = repo / ".worktrees" / "dirty"
     (dirty / "docs/lessons/2-staged.md").unlink()  # held by the index alone: only dirty's own git can see it
     own = claims.reading(rgit.Git(repo, env), dirty)
-    found = claims.uncommitted_claims(own, claims.Holder("dirty", "dirty"), "0" * 40)
+    found, _ = claims.uncommitted_claims(own, claims.Holder("dirty", "dirty"), "0" * 40)
     assert {c.ident for c in found} >= {"2", "B2", "OD-C3"}
 
 
@@ -333,3 +333,68 @@ def test_texts_at_reads_files_and_refuses_a_spec_with_a_newline(repo: Path) -> N
     assert git_.texts_at([]) == []
     with pytest.raises(ValueError, match="holds a newline"):
         git_.texts_at(["HEAD:a\nHEAD:b"])
+
+
+# -- delta round 1: main's lane, removed roadmap rows, exit codes, one repository, dates ----------------------------
+
+
+def test_the_main_checkout_and_a_local_main_ahead_are_held_beyond_origin_main(repo: Path) -> None:
+    _commit(repo, dict([decision("O7", "unpushed")]), "local main, not pushed")
+    _write(repo, dict([decision("O8", "draft")]))
+    out = _report(repo, "O")
+    assert "held beyond origin/main: O7: O7-unpushed (main)" in out, out
+    assert "held beyond origin/main: O8: O8-draft (worktree . (main, uncommitted))" in out, out
+    assert _held(repo, "O").next_id() == "O9"
+
+
+def test_the_main_checkout_reusing_an_id_of_origin_main_is_a_collision(repo: Path) -> None:
+    _write(repo, dict([decision("O1", "again")]))
+    code, out, _ = _run(repo, "claimed", "O")
+    assert code == 1
+    assert "COLLISION O1: held as 2 records in 2 lanes:" in out, out
+
+
+def test_a_roadmap_item_main_deleted_is_not_handed_out_again(repo: Path) -> None:
+    _push_main(repo, {ROADMAP: _roadmap(FIRST, ("OD-C9", "Added, then dropped"))}, "add OD-C9")
+    _push_main(repo, {ROADMAP: _roadmap(FIRST)}, "drop OD-C9")
+    assert _held(repo, "OD-C").next_id() == "OD-C10"
+
+
+def test_next_id_prints_the_id_and_exits_1_when_its_counter_has_a_collision(repo: Path) -> None:
+    _write(repo / ".worktrees" / "local", dict([decision("O2", "clash")]))
+    code, out, err = _run(repo, "next-id", "O")
+    assert (code, out) == (1, "O5\n")
+    assert "COLLISION O2" in err
+
+
+def test_the_header_reads_the_repository_the_scan_reads(repo: Path, tmp_path: Path) -> None:
+    stray = tmp_path / "stray"
+    git(tmp_path, "init", "-q", str(stray))
+    tip = git(repo, "log", "-1", "--format=%h of %cs", "origin/main").stdout.strip()
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        cli.main(["claimed", "O"], cwd=repo, env=isolated_env(GIT_DIR=str(stray / ".git")))
+    assert f"records: origin/main ({tip}, as last fetched" in out.getvalue(), out.getvalue() + err.getvalue()
+
+
+def test_each_holder_beyond_main_is_dated_and_none_is_dropped_for_its_age(repo: Path) -> None:
+    dirty = repo / ".worktrees" / "dirty"
+    for rel in ("docs/lessons/2-staged.md", "docs/standards_backlog/B2-untracked.md", ROADMAP):
+        os.utime(dirty / rel, (978307200, 978307200))  # 2001-01-01, UTC
+    local = git(repo, "log", "-1", "--format=%cs", "local").stdout.strip()
+    out = _report(repo)
+    assert f"records: local last changed {local}" in out, out
+    assert "records: worktree .worktrees/dirty (dirty, uncommitted) last changed 2001-01-01" in out, out
+    assert "held beyond origin/main: B2: B2-untracked (worktree .worktrees/dirty (dirty, uncommitted))" in out
+    assert "origin/main last changed" not in out
+
+
+def test_a_record_staged_then_deleted_from_disk_has_no_date(repo: Path) -> None:
+    dirty = repo / ".worktrees" / "dirty"
+    git(dirty, "checkout", "-q", "--", ROADMAP)
+    (dirty / "docs/standards_backlog/B2-untracked.md").unlink()
+    (dirty / "docs/lessons/2-staged.md").unlink()
+    own = claims.reading(rgit.Git(repo, isolated_env()), dirty)
+    head = git(dirty, "rev-parse", "HEAD").stdout.strip()
+    found, when = claims.uncommitted_claims(own, claims.Holder("dirty", "dirty"), head)
+    assert ([c.ident for c in found], when) == (["2"], "date unknown")
