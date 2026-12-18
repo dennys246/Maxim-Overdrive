@@ -59,6 +59,7 @@ class RunSet:
     digests: Mapping[str, str]  # each pipeline name's digest
     incomplete: Mapping[str, int]  # file: prompt-seed pairs of its draw it lacks
     moved: Mapping[str, tuple[str, ...]]  # file: what moved, when rescoring on a moved tree
+    shows: Mapping[str, str]  # a panel run's pipeline name: the step it shows (O187)
 
 
 def _at(prov: Mapping[str, Any], key: str, kind: type, name: str) -> Any:
@@ -104,6 +105,15 @@ def _check_draw(head: Mapping[str, Any], samples: Sequence[Mapping[str, Any]], n
     return d, len(rows) - len(samples)
 
 
+def _check_step(head: Mapping[str, Any], d: runset.Draw, name: str) -> None:
+    """A panel run shows at its pipeline's step and a batch is of that step or a later one (O189 (3))."""
+    enters, order = head["pipeline"]["step"], runset.R_AND_D
+    if d.step == PANEL and d.record["for_step"] != enters:
+        raise FileRefused(f"{name}: its pipeline enters at step {enters}, so its panel run shows there (O189 (3))")
+    if d.step != PANEL and order.index(d.step) < order.index(enters):
+        raise FileRefused(f"{name}: its pipeline enters at step {enters}, after this batch's step {d.step} (O189 (3))")
+
+
 def _kind(heads: Sequence[tuple[Path, Mapping[str, Any]]]) -> str:
     steps: list[str] = sorted({h["step"] for _, h in heads})
     if len(steps) != 1:
@@ -137,6 +147,7 @@ def load(
     out: dict[SampleKey, tuple[str, Outcome]] = {}
     incomplete: dict[str, int] = {}
     moved: dict[str, tuple[str, ...]] = {}
+    shows: dict[str, str] = {}
     for path, head, samples in read:
         prov = head["provenance"]
         if _at(prov, "instrument_sha256", str, path.name) != inst_sha and kind != PANEL:
@@ -151,6 +162,9 @@ def load(
         if found:
             moved[path.name] = tuple(found)
         batch = None if kind == PANEL else d.record["batch"]
+        _check_step(head, d, path.name)
+        if kind == PANEL:
+            shows[prov["pipeline_name"]] = d.record["for_step"]
         for n, rec in enumerate(samples, start=2):
             key = SampleKey(**rec["key"])
             if key in out:
@@ -161,7 +175,8 @@ def load(
                 name=prov["pipeline_name"], batch=batch,
             )  # fmt: skip
             out[key] = (path.name, o)
-    return RunSet(kind, tuple(out[k][1] for k in sorted(out)), digests, dict(sorted(incomplete.items())), moved)
+    outs = tuple(out[k][1] for k in sorted(out))
+    return RunSet(kind, outs, digests, dict(sorted(incomplete.items())), moved, dict(sorted(shows.items())))
 
 
 def dev_meta() -> dict[str, dict[str, Any]]:
