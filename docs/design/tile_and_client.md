@@ -197,10 +197,10 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
   (owner, 2026-11-21; DC-S5). Until 6.1b, step 5's `kindle` deposits by sphere volume overlap at the point with the
   item's radius, a marked, scheduled band-aid that 6.1b removes. `test_a_fire_that_has_burned_its_fuel_stops_heating`
   and the other `ignite` gates follow `torch_pilot.md` §9.4.
-- **`data/world/actions.yaml` v1** carries the sphere-era `kindle` ceiling (`max_power_w`, `max_duration_s`,
-  `min_radius_m` = 0.2) and the gaze ceiling (`bodies.md` §3.3), and drops `ignite`; 6.1b's version carries
-  `torch_pilot.md` §6's. It is repo-only, so v0 is refused by version with a test, never migrated (step 3b). Limits are
-  the ceiling intersected with the item's capability (boundaries §6.1 rule 3).
+- **`data/world/actions.yaml` v2** (v1 is the imagination budget's, O178 Q5) carries the sphere-era `kindle` ceiling
+  (`max_power_w`, `max_duration_s`, `min_radius_m` = 0.2) and the gaze ceiling (`bodies.md` §3.3), and drops `ignite`;
+  6.1b's version carries `torch_pilot.md` §6's. It is repo-only, so an older version is refused by version with a test,
+  never migrated (step 3b).
 - **The torch's physics belongs to the item,** `content/items/torch.yaml`, in world seconds: at 5b the sphere's
   `power_w` and `radius_m` (≥ 0.2 m), `max_duration_s` and `restrike_s`; from 6.1b, `torch_pilot.md` §6's.
 - **Checks:** stage 1 checks types and the ceiling; the item's maximum is a logged stage-2 code, `over_item_max`
@@ -434,7 +434,7 @@ The layer order is `boundaries.md` §2.2's; this table places this design's modu
 | What | Layer |
 |---|---|
 | Actor and pilots tables, body archetype type, motion, blocked predicate, walk grid, A\*, path walking, body heat (convection and radiation), the bed and laws 6a–6d, intents, the refusal-code enum, receipts, `Frame` | core (motion and navigation as two modules, AR-N3) |
-| File gates (archetypes, items, scene v1, `actions.yaml` v1), the SEM membrane and agent adapter (the `hold` conversion) | adapters |
+| File gates (archetypes, items, scene v2, `actions.yaml`), the SEM membrane and agent adapter (the `hold` conversion) | adapters |
 | The alley, `human`, `torch`, the bed's φ and σ, fuel calibrations | game (`content/`, rights reserved, step 8) |
 | Wire encoding, latest-wins slots, rate limits | client protocol |
 | Sessions, `TimeAuthority`, the network lane | host (`boundaries.md` §2.2) |

@@ -86,8 +86,7 @@ measured 2,000 to 2,500 and was cut in three, O113), propose a cut to the owner.
 
 ## Ids
 
-For each id you need, ask the owner for it, as `rules.md` ("Records") says, until planning_3 question 9 is ruled; if it
-is ruled as recommended, take the next free id at writing time, checked against `main` and every open branch.
+For each id you need, mint it as `records_layout.md` §5 says (O200).
 
 ## Exit test
 

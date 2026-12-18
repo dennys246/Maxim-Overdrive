@@ -41,8 +41,9 @@ estimate, decides.
 
 Below the floor the model claims no reaction, so a stored object, or a world of any size and age, loses nothing to
 truncation: nothing is truncated. Two questions stay open, as known gaps:
-- **Validation:** is each material stable below its cited floor? (`fire-s-cutoff-rests-on-unvalidated-room-temperature-kinetics`,
-  closed by a `primary` or `secondhand` floor per shipped reaction.)
+- **Validation:** is each material stable below its cited floor?
+  (`fire-s-cutoff-rests-on-unvalidated-room-temperature-kinetics`, closed by a `primary` or `secondhand` floor per
+  shipped reaction.)
 - **Verification:** does a burnt-out node, where FDS keeps reacting below the floor, move a graded feature? 6.1's runs
   measure it (`cutoff-heat-bound-is-per-kilogram-of-the-object`, closed when they pass).
 
@@ -64,8 +65,8 @@ truncation: nothing is truncated. Two questions stay open, as known gaps:
 
 ## 5. Tests the build owes
 
-- The rate is exactly zero below T_valid (at `nextafter(T_valid, 0)`) and the fitted law at T_valid; a node with every
-  rate zero keeps its densities bit for bit for n = 0.5 and 1.5, each proved by deleting its guard.
+- The rate is exactly zero below T_valid (at `nextafter(T_valid, 0)`) and the fitted law at T_valid.
 - A floor below T∞,max + δ is refused; a chemistry v1 file is refused by version; the v2 golden holds every value.
 - `cutoff_truncates` is listed `retired` and produced nowhere.
-- 6.1: §4.6's cases with each set's cited floor, at the graded tolerances.
+- 6.1: a node with every rate zero keeps its densities bit for bit for n = 0.5 and 1.5, proved by deleting
+  its guard; §4.6's cases with each set's cited floor, at the graded tolerances.

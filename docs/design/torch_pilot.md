@@ -319,9 +319,9 @@ Documents marked † were edited on this branch; the rest are 6.1b's, with its c
 | † `fire_solid.md` §1.3, §2, §4.4, §5.1, §5.4, §5.5, §7 | 6.1b uses no `holds_fuel`; `kindle` is excepted from the object-only refusal (TP1); q''_fl moves into the solid law (TP2) and its row says 6.1b; on the shipped path the pilot is §5's; the catalogue refuses slabs ≤ 2 mm; `incident_absorbed` gains the torch; the record joins the save list; the D-S2 row links §9 |
 | † `client_objects.md` §5.4, §7.3 | the torch flame's divergence; the beats link §9, and step 8 maps G1–G5 onto them |
 | † `sim_core.md` §6, §9 | the pilot input and its resolver; its digest member |
-| `sim_core.md` §1, §3, §6, §9; `boundaries.md` §5's writer table | at 6.1b, `sources` and `source_exposure` retire (digest members 2 and 3) with `ignite`'s and `douse`'s writer rows; 6.1b's commit records the one break (§12's rule) |
+| `sim_core.md` §1, §3, §6, §9; `boundaries.md` §6.4's writer table | at 6.1b, `sources` and `source_exposure` retire (digest members 2 and 3), and `kindle`'s row keeps only pilots; 6.1b's commit records the one break (§12's rule) |
 | `sem_stimuli.md` §6.2's T11 sweep | 6.1b's tests include the off-face and cell-target `applied`-with-no-deposit cases (§4.1) |
-| `data/world/actions.yaml` | `kindle`'s `max_flux_w_m2`, `max_duration_s`, `min_radius_m`; a version bump over 5b's v1, with a refusal test |
+| `data/world/actions.yaml` | `kindle`'s `max_flux_w_m2`, `max_duration_s`, `min_radius_m`; a version bump over 5b's, with a refusal test |
 | `content/items/torch.yaml` | the version after 5b's sphere-era file: `flux_w_m2`, `radius_m`, `max_duration_s`, `restrike_s`; its loader checks them against the ceiling at load, with a gate-registry row |
 | `tests/test_act_validation.py` | `test_every_verification_grid_is_at_least_as_fine_as_the_smallest_action`'s 0.2 m floor gives way to §6's two-strip floor |
 | `tests/test_cross_tier.py`, `test_determinism.py`, `test_exposure.py`, `test_deposit.py` | the heat-source tests that drive `ignite` or `sources` are deleted with them or rehomed on the pilot, each named in 6.1b's commit |
