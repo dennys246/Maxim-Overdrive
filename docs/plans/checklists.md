@@ -29,22 +29,23 @@ Each design the owner hasn't accepted yet, what moves it and when. Each record n
 triggers; a row here only schedules the work that moves the design, and the roadmap's "CS-S6" row points here.
 - [ ] **`fire_solid.md`'s fold (O208):** a reviewer status pass on its 98 rows. Before step 6.0b, whose brief won't
   start without it.
-- [ ] **`boundaries.md`'s world half (O202):** a reviewer sets the statuses O202 names, and checks §2.2's
-  `World.advance` text against the tree. Before step 7, whose brief won't start without it (owner); a BLOCKER the pass
-  leaves open goes to the owner.
+- [ ] **`boundaries.md`'s world half (O202):** a reviewer sets the statuses O202 names, checks §2.2's
+  `World.advance` text against the tree and takes §10 into the pass. Before step 7, whose brief won't start without it
+  (owner); a BLOCKER the pass leaves open goes to the owner.
 - [ ] **`world_model.md` beyond what O203 accepts:** each round-1 BLOCKER prepared as overtaken (naming the design) or
   open, for the owner's ruling. Before step 6.1, whose brief won't start without it (owner).
 - [ ] **`inference_placement.md` and `inference_gateway.md` (O205, O206):** a reviewer sets `fold_check.md`'s statuses.
-  Before `phase1/agents`' code; the agent line's audit carries it into its part briefs.
-- [ ] **`npcs_and_sem.md` §2–§7 and `boundaries.md`'s agent half (O204, O202):** built by `phase1/agents`.
+  Before `phase1/agents`' code; the agent line's audit carries it into its part briefs; a BLOCKER the pass leaves
+  open goes to the owner.
+- [ ] **`npcs_and_sem.md` §2–§7 and `boundaries.md`'s agent half and §8.3 (O204, O202):** built by `phase1/agents`.
 - [ ] **`generation_harness.md` (O207):** the owner's ruling on local-only batch jobs, once stage 1c's results are in.
 - [ ] **`npc_inspector.md` §9's promises (O82), overdue since step 4 merged (2026-11-28):** the §6 question's draft in
   `docs/maxim_upstream/`, the two pushbacks' drafts, an `OD-` id and Phase 3 row, and the lesson. The roadmap's "CS-S6"
   row schedules it.
 - [ ] **`world_v2.md` and `realtime_lanes_coop.md` (O212, O213):** each clause live text cites moves to a live owner, at
   the next edit of each citing section.
-- [ ] **Sections no record rules** (`npcs_and_sem.md` §8, §10–§12; `boundaries.md` §8.3, §8.4, §10): the owner's
-  ruling on what moves them.
+- [ ] **Sections not for acceptance (O202, O204):** `npcs_and_sem.md` §8 and §10 and `boundaries.md` §8.4 move with
+  the roadmap's Phase 3 rows (the upstream lane's trigger); `npcs_and_sem.md` §12's items stay tracked where they are.
 
 ## Step 5a, the simulation core (O34)
 

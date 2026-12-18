@@ -33,15 +33,26 @@ its report is `delta1.md`.
 
 ## Delta 1 (on 31adb42's fold), folded
 
-The statuses here are the author's claims until the next delta round's reviewer sets them (O25).
+The statuses here were set by the delta 2 reviewer (O25), reading 6848f7b; its report is `delta2.md`.
 
 | Finding | Fold | Status |
 |---|---|---|
-| NB1: the step 7, roadmap and agent line gates open when the pass merges, even with a BLOCKER left open | each gate now reads "leaving no BLOCKER the owner hasn't ruled on" (or "unruled"), and the checklist's boundaries row says an open one goes to the owner | open |
-| A-S5 (reopened): nothing a pass reads names §2.2 | the checklist's boundaries row has the pass check §2.2's `World.advance` text against the tree | open |
-| E-N (reopened): sections no record rules | a checklist row names them for the owner's ruling, and they are put to the owner | open |
-| N1: fire_solid row misindented | reindented | open |
-| N2: the OD-A20 note runs into the next paragraph | a blank line separates them | open |
-| N3: the inspector row names no step | not changed (author's view): no step depends on it; the roadmap's CS-S6 row has the coordinator schedule it, and a date would be invented | open |
-| N4: world_model's status line hides X1 and Physics B1 | "§1.1 as amended (O203; X1 and Physics B1 open)", same word count | open |
+| NB1: the step 7, roadmap and agent line gates open when the pass merges, even with a BLOCKER left open | each gate now reads "leaving no BLOCKER the owner hasn't ruled on" (or "unruled"), and the checklist's boundaries row says an open one goes to the owner | fixed |
+| A-S5 (reopened): nothing a pass reads names §2.2 | the checklist's boundaries row has the pass check §2.2's `World.advance` text against the tree | fixed |
+| E-N (reopened): sections no record rules | a checklist row names them for the owner's ruling, and they are put to the owner | fixed (the owner's split, folded in delta 2) |
+| N1: fire_solid row misindented | reindented | fixed |
+| N2: the OD-A20 note runs into the next paragraph | a blank line separates them | fixed |
+| N3: the inspector row names no step | not changed (author's view): no step depends on it; the roadmap's CS-S6 row has the coordinator schedule it, and a date would be invented | rejected (reviewer accepts, NIT) |
+| N4: world_model's status line hides X1 and Physics B1 | "§1.1 as amended (O203; X1 and Physics B1 open)", same word count | fixed |
 
+## Delta 2 (on 6848f7b's fold), folded
+
+The statuses here are the author's claims; the next delta round's reviewer sets them (O25).
+
+| Finding | Fold | Status |
+|---|---|---|
+| S1: `boundaries.md`'s status line omits the no-open-BLOCKER condition | "O202 accepts the world half if a reviewer's status pass leaves no BLOCKER unruled", at main's word count | open |
+| N5: the checklist's O205 row lacks the no-open-BLOCKER clause | added | open |
+| N6: "the owner hasn't ruled on" reads as met by any ruling | not changed (reviewer: no change needed) | open |
+| N7: `fold.md` ends with a blank line | trimmed | open |
+| The owner's split for the unruled sections ("yes, accept that split for the unruled sections", relayed) | O202 and O204 record it; the checklist's placeholder row now lists what moves with Phase 3 and §12; §10 joins O202's pass row; §8.3 joins the agent half row | open |
