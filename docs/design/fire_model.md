@@ -1,7 +1,7 @@
 # Fire model: design v2 for review (2026-11-20)
 
-**Status: the direction, not the build spec** (owner, 2026-11-20, "B plus C", `reviews/fire_model/fold.md`). Delta
-round 1 left 12 new blockers; sub-steps 6.0–6.1 get their own design, and flames are designed after R0–R1 run.
+**Status: the direction, not the build spec** (owner, 2026-11-20, "B plus C"; kept by O208). Delta
+round 1 left 12 new blockers, assigned by `fire_solid.md` §7; flames are designed after R0–R1 run.
 
 **Sources:** `docs/design/research/fire_ladder/` (L1–L6b; V7 wins over them). Tags: **V** primary,
 **S** secondhand, **M** memory, **D** derived.

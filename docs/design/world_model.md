@@ -1,8 +1,8 @@
 # The world model (design v3, part 1 of 3, 2026-11-16)
 
-**Status:** DRAFT, for a design review before any code. It is the first of three documents that replace
-`world_v2.md`. The owner decided on the split after v2's review (`reviews/world_v2/`: 19 BLOCKER, 73 SHOULD-FIX, 35
-NIT), which found that v2 overreached. This part covers:
+**Status:** §1.1 as amended (O203; X1 and Physics B1 open), and §3's principle are accepted; the rest awaits round 1's
+BLOCKER rulings (`reviews/world_model/`). It is the first of three documents that replace `world_v2.md`, whose review
+(`reviews/world_v2/`) found that v2 overreached. This part covers:
 - how matter, energy and time are represented and stepped;
 - the laws that change them;
 - the formats that carry them.
