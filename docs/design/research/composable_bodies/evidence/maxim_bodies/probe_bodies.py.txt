@@ -1,0 +1,76 @@
+"""Probe Maxim's body spec loader at 109f07901 (read-only)."""
+import logging, sys, traceback
+from pathlib import Path
+logging.basicConfig(level=logging.WARNING, format="LOG %(levelname)s %(name)s: %(message)s")
+from maxim.embodiment.spec import load_spec, _parse_entity, resolve_entity_spec
+from maxim.embodiment.component_registry import ComponentRegistry
+from maxim.embodiment.body import Embodiment
+from maxim.embodiment.archetype import validate_component_archetype, load_archetypes
+from maxim.embodiment.tool_bridge import generate_tools_for_entity
+from maxim.tools.registry import ToolRegistry
+
+P = Path(sys.argv[1])
+
+def tree(e, d=0):
+    mods = {m: (sorted(getattr(mod, "vital_metrics", {}) or {}), sorted(mod.affordances)) for m, mod in e.modulators.items()}
+    print("  " * d + f"- {e.name} [{e.entity_type}] sensors={sorted(e.sensors)} mods={mods} meta_keys={sorted(e.metadata)}")
+    for c in e.children:
+        tree(c, d + 1)
+
+def tools(root):
+    reg = ToolRegistry()
+    ts = generate_tools_for_entity(root, reg, embodiment=Embodiment(root))
+    print("  tools:", sorted(t.name for t in ts))
+
+print("=== (a) base_humanoid via ComponentRegistry + resolve_entity_spec")
+reg = ComponentRegistry()
+spec = resolve_entity_spec("bodies/base_humanoid", reg)
+root = _parse_entity(spec)
+tree(root)
+print("  children:", [c.name for c in root.children])
+info = reg._index["bodies/base_humanoid"]
+print("  archetypes known:", sorted(load_archetypes()))
+for ref in ["creatures/dragon", "creatures/giant_spider", "bodies/cybernetic_arm", "bodies/reachy_mini"]:
+    full = reg.get(ref)
+    print(f"  archetype check {ref}:", validate_component_archetype(full.get("component", {}), full.get("entity", {})))
+print("  infant_humanoid extends:", reg._index["bodies/infant_humanoid"].extends)
+
+for name in ["quadruped_tree.yaml", "quadruped_flat.yaml", "q_tree_ok.yaml", "q_flat_ok.yaml", "worm.yaml"]:
+    print(f"=== (b) {name}")
+    try:
+        s = load_spec(P / name)
+        tree(s.root_entity)
+        tools(s.root_entity)
+        emb = Embodiment(s.root_entity)
+        print("  component_integrities(root):", s.root_entity.component_integrities())
+        print("  disabled before damage:", sorted(emb.get_disabled_affordances()))
+    except Exception as ex:
+        print("  REFUSED:", type(ex).__name__, ex)
+
+print("=== (c) damage a leg / the tail and check gating")
+s = load_spec(P / "q_tree_ok.yaml")
+root = s.root_entity
+emb = Embodiment(root)
+ents = {e.name: e for e in root.walk()}
+leg = ents["leg_fl"].modulators["limb"]
+print("  leg_fl integrity before:", leg.compute_integrity(), leg.check_affordance_requires("walk_to"))
+print("  apply_damage(0.9):", leg.apply_damage(0.9))
+print("  leg_fl check_affordance_requires(walk_to):", leg.check_affordance_requires("walk_to"))
+print("  leg_fr check_affordance_requires(walk_to):", ents["leg_fr"].modulators["limb"].check_affordance_requires("walk_to"))
+print("  disabled after:", sorted(emb.get_disabled_affordances()))
+print("  degraded after:", emb.get_degraded_affordances())
+
+s2 = load_spec(P / "q_flat_ok.yaml")
+r2 = s2.root_entity
+fl = r2.modulators["front_legs"]
+print("  flat lunge requires (stamina 1.0):", fl.check_affordance_requires("lunge"))
+r2.modulators["tail"].apply_damage(1.0)
+print("  tail integrity:", r2.modulators["tail"].compute_integrity())
+print("  flat lunge after tail destroyed (cross-part 'tail.integrity' key):", fl.check_affordance_requires("lunge"))
+r2.vital_metrics["stamina"] = 0.1
+print("  flat lunge after stamina 0.1:", fl.check_affordance_requires("lunge"))
+print("  metadata mass/size kept:", {k: r2.metadata.get(k) for k in ("mass_kg", "size")})
+try:
+    r2.modulators["nerve"].apply_damage(0.5)
+except Exception as ex:
+    print("  damage to sensorless part:", type(ex).__name__, ex)

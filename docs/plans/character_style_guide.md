@@ -20,8 +20,9 @@ the laptop tier. It is not chosen for frame cost: bodies are a small share of it
 
 One body spec with many views (O91). Step 8's client draws each body as about 11 capsules in one batched draw
 (`body_standard_note.md` R6): head, torso, pelvis, two upper arms, two forearms, two thighs and two shins, with the
-capsule ends standing for hands and feet. No hand-modelled mesh ships in v1. Hand-made models and sketches are
-reference, until a later view of the same spec calls for one.
+capsule ends standing for hands and feet. The figure is generated from the archetype's part tree, never hard-coded as
+a human, so a body with other parts draws without new client code. No hand-modelled mesh ships in v1. Hand-made models
+and sketches are reference, until a later view of the same spec calls for one.
 
 ## 3. Proportions come from data
 
