@@ -20,8 +20,8 @@ and the band-aids that held fires to measured powers are gone.
    commit (CLAUDE.md, three kinds of bar).
 3. **The heat-source path retired** (§9.4, TP6; §10's rows not marked †, all of them yours): 5b's sphere `kindle`,
    its last producer, goes, and with it `HeatSource`, `sources`, `source_exposure` and `Deposit`, as one recorded
-   digest break with the pilots member (`sim_core.md` §12's rule); `ignite`'s and `douse`'s writer rows leave
-   `boundaries.md` §5; `content/items/torch.yaml` takes the version after 5b's sphere-era file, checked against the
+   digest break with the pilots member (`sim_core.md` §12's rule); `sources` leaves the writer
+   row `boundaries.md` §6.4 owns; `content/items/torch.yaml` takes the version after 5b's sphere-era file, checked against the
    ceiling at load with a gate row; the heat-source tests in `tests/test_cross_tier.py`, `test_determinism.py`,
    `test_exposure.py` and `test_deposit.py` are deleted or rehomed on the pilot, each named in the commit. The header's
    document digests move, so the replay golden (`tests/fixtures/replay/`'s live golden: its newest directory, `v1/` once 5a merges (O191), never an older one) is re-recorded on CI's Linux image (O152
