@@ -39,6 +39,45 @@ REQUEST_KINDS = ("destroy", "paint", "name_region")
 REQUESTS = MappingProxyType({"damage.loads": ("destroy",), "damage.thermal": ("destroy",)})
 
 
+# The one closed unit vocabulary (sim_core.md §6, O176): every unit any module carries, physical or delivered, by
+# name, with what it means. A field, an item type's consumable, a need file's store, effector or parameter and a
+# stimulus row take units only from here; each conversion between two of them is stated once, at its seam.
+UNITS = MappingProxyType(
+    {
+        "-": "no unit: a keyed table, whose rows carry their own",
+        "1": "dimensionless",
+        "material id": "an index into the material table",
+        "region id": "an index into the region table",
+        "index": "a 1-based index into a list a document or welcome declares, 0 for none",
+        "flag": "0 or 1",
+        "degC": "degrees Celsius",
+        "K": "kelvin",
+        "J": "joules",
+        "J/K": "joules per kelvin: a heat capacity",
+        "J/(kg K)": "joules per kilogram per kelvin: a specific heat",
+        "J/(m3 K)": "joules per cubic metre per kelvin: a volumetric heat capacity",
+        "W": "watts",
+        "W/K": "watts per kelvin: a conductance",
+        "W/(m2 K)": "watts per square metre per kelvin: a heat transfer coefficient",
+        "W/K per L/min": "watts per kelvin per litre a minute: a conductance carried by a flow",
+        "m": "metres",
+        "m2": "square metres",
+        "mm": "millimetres",
+        "um": "micrometres",
+        "mrad": "milliradians",
+        "cielab_hundredths": "a CIELAB (D65) coordinate in hundredths",
+        "s": "seconds",
+        "kg": "kilograms",
+        "g": "grams",
+        "L": "litres",
+        "L/min": "litres a minute",
+        "g/min": "grams a minute",
+        "K/s": "kelvin a second",
+        "g/s": "grams a second",
+    }
+)
+
+
 @dataclass(frozen=True)
 class FieldSpec:
     """One field: its storage, what it means, and who writes it, in order (laws, then Topology, construction and the
@@ -163,6 +202,8 @@ def render() -> str:
             f"| `{f.name}` | {f.dtype} | {f.units} | {f.container} | {'yes' if f.saved else 'no'} | "
             f"{'yes' if f.digested else 'no'} | {default} | {', '.join(f.writers) or 'reserved'} |"
         )
+    lines += ["", "| Unit | meaning |", "|---|---|"]
+    lines += [f"| `{name}` | {meaning} |" for name, meaning in UNITS.items()]
     lines += ["", "| Input | appended by | resolved by |", "|---|---|---|"]
     lines += [f"| `{i.name}` | {i.appender} | {i.resolver} |" for i in INPUTS]
     lines += ["", "| Law | may request of Topology |", "|---|---|"]

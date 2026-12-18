@@ -16,6 +16,12 @@ def test_the_committed_artifact_is_the_registry_byte_for_byte():
     assert ARTIFACT.read_bytes() == fields.render().encode()
 
 
+def test_every_field_takes_its_units_from_the_one_vocabulary():
+    # sim_core.md §6, O176: one closed unit vocabulary. Proven by planting a field in "kelvin": this went red.
+    assert {spec.units for spec in fields.FIELDS} <= set(fields.UNITS)
+    assert all(name == name.strip() and meaning for name, meaning in fields.UNITS.items())
+
+
 def test_the_law_names_are_the_law_tuple_in_order():
     assert tuple(law.name for law in physics.DEFAULT_LAWS) == fields.LAW_NAMES
 
