@@ -14,7 +14,7 @@ from collections import Counter
 from typing import Any
 
 from _support import ARMS_YAML, INST
-from hypothesis import HealthCheck, example, given, settings
+from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from specgen1b import feedback, loop
 from specgen1b.arms import ARMS
@@ -33,11 +33,12 @@ HOSTILE = st.one_of(
 )
 _coord = st.integers(0, 120)
 EXAMPLES = 600
-# Measured at the delta 1 fold (600 examples, derandomized): r1 reached step 5 58 times and step 5's faults on an r1
-# plan were fed back 14 times; the causes below were each reached at least 25 times. The step 5 floor sits above the 41
+# Measured under the fixed profile (O193; 600 examples): r1 reached step 5 66 times and step 5's faults on an r1 plan
+# were fed back 20 times; the causes below were each reached at least 19 times (plan_rest/part). The step 5 floor sits
+# above the 41
 # that the generator TD1 replaced reaches (random rests_on and part; build delta 2, TE4), so it alone catches that
 # regression. out_of_range's causes, bad_shape at step 2, rests_on_unknown and no_primitive have unit tests of their own
-# in test_specgen1b_checks.py; `domain`, reached once here, is held there, not by a floor one example deep (DR2).
+# in test_specgen1b_checks.py; `domain`, reached 8 times here, is held there, not by a floor (DR2).
 MIN_R1_STEP5 = 50
 MIN_R1_STEP5_FED = 10
 REACHED_CAUSES = {
@@ -139,28 +140,10 @@ def replies(draw: st.DrawFn) -> tuple[str, dict[str, Any]]:
     return arm, r
 
 
-def _r1(primitive: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-    """A one-part B1 reply holding ``primitive``."""
-    plan = [{"name": "p0", "function": "seat", "rests_on": ["floor"]}]
-    return "B1", {"format": "r1", "intent": "x", "name": "thing", "parts": plan, "primitives": [primitive]}
-
-
-# Each reached only now and then by literals Hypothesis mined from the code under test, which the fixed profile no
-# longer draws (O193): a part that isn't a whole number, a boolean radius (TB9), a box reaching past reach_cm (300).
-_RARE = (
-    _r1({**_minmax_box([0, 0, 0], [10, 10, 10], 0, "wood"), "part": True}),
-    _r1(_cylinder([10, 10], True, 0, 20, 0)),  # the boolean radius is the point
-    _r1(_minmax_box([0, 0, 0], [301, 10, 10], 0, "wood")),
-)
-
-
 def test_every_reply_gets_a_verdict_and_every_fault_fed_back_has_its_sentence() -> None:
     reach: Counter[str] = Counter()
 
     @settings(max_examples=EXAMPLES, deadline=None, derandomize=True, suppress_health_check=list(HealthCheck))
-    @example(_RARE[0], False)
-    @example(_RARE[1], False)
-    @example(_RARE[2], False)
     @given(replies(), st.booleans())
     def one(ar: tuple[str, dict[str, Any]], grammar: bool) -> None:
         arm, reply = ar

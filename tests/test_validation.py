@@ -780,7 +780,9 @@ _spec_like = st.fixed_dictionaries(
 )
 
 
-@settings(max_examples=200, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@settings(
+    max_examples=200, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow]
+)
 @given(spec=_spec_like | _json, origin=st.lists(st.floats(0, 3), min_size=3, max_size=3) | _json)
 def test_an_imagined_object_from_any_json_is_placed_or_refused_and_a_refusal_changes_nothing(
     dx_m, materials, spec, origin

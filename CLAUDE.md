@@ -115,6 +115,8 @@ the measured checks, advisory.
   `check_lock.py`, `godot_check.py` (the gate's Godot step), `golden_run.py` (the golden job), `golden_compare.py` (the golden
   tolerance), `golden_measures.py` (the cut-away, never-colour-alone and tier checks) and `client_fixtures.py` (the
   snapshot fixtures); `constraints/`: the lockfiles
+- `conftest.py` (the root one) loads `tests/_hypothesis_profile.py`, the one Hypothesis profile every test runs
+  under, and refuses a test that leaves it (O193)
 - `docs/code_review.md`: the pre-push review charter. `docs/standards_backlog.md`: rules waiting for a check
 - `docs/maxim_upstream/`: drafts that belong in the Maxim repo (the Exp 64 pre-registration)
 - `docs/lessons_maxim_in_games.md`: what building this game teaches about applying Maxim to games, kept current
