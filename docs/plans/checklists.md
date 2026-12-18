@@ -365,9 +365,15 @@ fails.
   (motion state is saved); a body field changed through the window changes the digest (no stale rehash key).
 - §3.2: grid-dependent posture outcomes agree at 0.2 / 0.1 / 0.05 m: `space_taken` for a change under a ceiling,
   per-point flux on a crouched body behind cover, each scenario placed more than one coarse cell (0.2 m, the surface
-  quantisation) from its threshold, the band inside gated with an outcome margin; reach and the predicate use the
-  posture's height (plant: standing's height while crouched); the loader refuses a step not below the radius and a
-  posture whose site points differ; a posture change replans a live path on its grid.
+  quantisation) from its threshold, the band inside gated with an outcome margin; the predicate uses the posture's
+  height and reach its shoulder sites and `reach_m` (plants: standing's height while crouched; reach measured from the
+  axis segment, which a point above the head, beyond `reach_m` of both shoulders, turns red); the loader refuses a step
+  not below the radius, a posture whose site points differ, and one without both shoulder sites or with a `reach_m` not
+  above zero; a posture change replans a live path on its grid.
+- §3.2 and O194: `reach_m` and the shoulder sites' heights come from a cited anthropometric source, its percentile and
+  population named beside each number; a standing body's `reach_m` is below its shoulders' height (the loader refuses
+  otherwise), so a floor point beside its feet is `out_of_reach` standing and in reach crouched (R4); a held item
+  leaves reach unchanged (R5).
 - §3.3: a gaze past the archetype's range is `out_of_range`, never clamped; (0, 0) looks along `facing`; walking turns
   the gaze with `facing`.
 - §4: an authored scar is refused as reserved; appearance fields are registered not perceivable (plant: a stimulus
