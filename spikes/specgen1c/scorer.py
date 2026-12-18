@@ -287,7 +287,7 @@ def main(argv: list[str] | None = None) -> int:
             return check(raw)
         rs = load(args)
         result = score(rs, args)
-        result["closed_record"] = closed.record_digest()  # what it read, by digest (review 5p, delta 3 N-a)
+        result["closed_record"] = closed.record_digest()  # what it read, by digest; a close's is from before it closed
         if args.draw:
             draw(Path(args.draw), rs, runsets.dev_meta())
         if args.close:

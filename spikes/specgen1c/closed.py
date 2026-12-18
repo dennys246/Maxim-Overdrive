@@ -54,7 +54,9 @@ class Closed:
 
 
 def record_digest() -> str:
-    """The digest of the record this process reads, as a score names it: the same in every mode, and no path."""
+    """The digest of the record this process reads, as a score names it: the same in every mode, and no path. Read
+    first, so a missing or malformed record is a refusal here too (review 5p, delta 4 N-1)."""
+    read_closed()
     return "sha256:" + hashlib.sha256(CLOSED.read_bytes()).hexdigest()
 
 

@@ -579,6 +579,16 @@ def test_no_flag_names_another_record_and_a_score_names_the_one_it_read(
     assert json.loads((tmp_path / "o.json").read_text())["closed_record"] == closed.labels_digest(closed.CLOSED)
 
 
+def test_a_score_refuses_a_missing_record_rather_than_crash(
+    tmp_path: Path, panel: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Review 5p, delta 4 N-1: naming the record by digest read it raw, so scoring panel runs, which reads no other
+    # part of the record, met a missing record as a traceback.
+    monkeypatch.setattr(closed, "CLOSED", tmp_path / "gone.yaml")
+    assert scorer.main(["--runs", str(panel), "--out", str(tmp_path / "o.json")]) == 2
+    assert "gone.yaml is missing" in capsys.readouterr().err
+
+
 def test_a_step_closes_on_one_directory_per_set(
     tmp_path: Path, step_p: list[Path], drawn: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

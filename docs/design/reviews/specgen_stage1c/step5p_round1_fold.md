@@ -11,7 +11,7 @@ same defect found by more than one lens. The fold is the commit after 2b8df1a.
 - 2b8df1a placed the record where the spike tree's digest reads it. The commit message didn't see that cost: every
   close would drift every run (Wire SF-1).
 
-Each status below is the delta reviewer's, read from the tree (`step5p_delta1.md`, `step5p_delta2.md`, `step5p_delta3.md` for folds 1 to 3).
+Each status below is the delta reviewer's, read from the tree (`step5p_delta1.md` to `step5p_delta4.md` for folds 1 to 4).
 
 | Finding (lenses) | What the fold does | Status |
 |---|---|---|
@@ -84,8 +84,18 @@ that needed it (S-2).
 
 | Finding | What fold 4 does | Status |
 |---|---|---|
-| S-1 SHOULD-FIX: no test holds "as it closed" in `check_no_weaker` | The flag and `check_no_weaker` are gone: every tool reads the tree's record, and no flag names another. `test_no_flag_names_another_record_and_a_score_names_the_one_it_read` | open, for delta 4 |
-| S-2 SHOULD-FIX: the two-hash-seed test's processes read the tree's record, so closing P turns every gate red | Its children set the test's record in-process, as `conftest.py` does (`_CHILD`), and the test compares the two seeds' scores itself. A copy of the spike can't stand in: run provenance names files relative to the repository. With P closed in the tree's record, 806 pass; with the child's record line removed, the test goes red | open, for delta 4 |
-| N-a NIT: a named record's path in outputs; modes disagree | A score names the record it read by digest (`closed_record`, `closed.record_digest`), in every mode, no path | open, for delta 4 |
-| N-b NIT: `--close` into a named record | Moot: no flag | open, for delta 4 |
-| N-c NIT: "named as given" held by no test | Moot: no flag | open, for delta 4 |
+| S-1 SHOULD-FIX: no test holds "as it closed" in `check_no_weaker` | The flag and `check_no_weaker` are gone: every tool reads the tree's record, and no flag names another. `test_no_flag_names_another_record_and_a_score_names_the_one_it_read` | fixed, removed (delta 4) |
+| S-2 SHOULD-FIX: the two-hash-seed test's processes read the tree's record, so closing P turns every gate red | Its children set the test's record in-process, as `conftest.py` does (`_CHILD`), and the test compares the two seeds' scores itself. A copy of the spike can't stand in: run provenance names files relative to the repository. With P closed in the tree's record, 806 pass; with the child's record line removed, the test goes red | fixed (delta 4; it cost the end-to-end `--check`, its SF-1) |
+| N-a NIT: a named record's path in outputs; modes disagree | A score names the record it read by digest (`closed_record`, `closed.record_digest`), in every mode, no path | fixed (delta 4; its N-1) |
+| N-b NIT: `--close` into a named record | Moot: no flag | fixed, moot (delta 4) |
+| N-c NIT: "named as given" held by no test | Moot: no flag | fixed, moot (delta 4) |
+
+## Fold 5, for delta 4 (`step5p_delta4.md`)
+
+Delta 4 set all of delta 3's findings fixed and confirmed fold 4's correction.
+
+| Finding | What fold 5 does | Status |
+|---|---|---|
+| SF-1 SHOULD-FIX: the exit test no longer ran the shipped `-m` entry or a real `--check` | The test runs the shipped scorer again, `--draw` and `--check`, as at ef378c5. Each process, `--check`'s children included, reads the test's record through a test-only `sitecustomize` on its PYTHONPATH; the shipped code names no other record. Proved: red with `sys.exit(main())` emptied; with P closed in the tree, 806 of 806 pass, and red with the bootstrap's record line removed | open, for delta 5 |
+| N-1 NIT: panel scoring met a missing record as a traceback | `closed.record_digest` reads the record first, so it refuses. `test_a_score_refuses_a_missing_record_rather_than_crash` on panel runs; red with the read removed (on batch runs it couldn't fail, since `load` reads the record first) | open, for delta 5 |
+| N-2 NIT: a close's output names the record before the close, unsaid | A comment says so | open, for delta 5 |
