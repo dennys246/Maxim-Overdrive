@@ -41,7 +41,7 @@ The references that set the counts above three (2026-11-21):
   rule or a message carries; `checklists.md` step 5's body motion; `vertical_slice.md` §3's throwaway messages.
 - `refusal.codes` (7, 6c): `fire_solid.md` §5.1, §5.3 name gate codes; tile §6.3 asserts five
   stage-2 refusals; tile §3.2's `kindle` names its codes.
-- `record.kinds` (4): `checklists.md` step 5a's SEM-contract item names the lifecycle records it reserves;
+- `record.kinds` (4): `checklists.md` step 5b names the lifecycle records 5a's half handed it;
   `sem_stimuli.md` §4.5's lifecycle table; `boundaries.md` §5.3's gate table and §6.2's log-record
   bullets name the kinds they gate or log.
 - `intent_record.fields` (4): `boundaries.md` §5.3's client-frames row and §7.3's cognition rule name the timing fields
