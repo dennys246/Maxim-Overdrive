@@ -39,6 +39,7 @@ from specgen1b.strict import FileRefused, exact_keys, read_jsonl
 
 from simcore.core.digest import check_digest, digest
 from simcore.core.refusals import Refused
+from specgen1c.draws import R_AND_D
 from specgen1c.feedback import FEEDBACK, SENTENCES_1B
 from specgen1c.request import DECODING_KEYS
 from specgen1c.request import check_decoding as check_decoding_request
@@ -46,11 +47,11 @@ from specgen1c.seeds import BASE_SEEDS, GEOMETRY, LIST, ROLES, ROUND, SCHEDULE, 
 from specgen1c.texts import TEXTS_5
 from specgen1c.view import VERSIONS as VIEWS
 
-FORMAT, VERSION = "specgen1c-run", 1
+FORMAT, VERSION = "specgen1c-run", 2  # v2: the pipeline names the step it enters at (O189 (3))
 SHA256_HEX = re.compile(r"[0-9a-f]{64}")  # a file's SHA-256, as stage 1b's freeze manifest and Pack.sha256 write it
 STEPS = ("P", "T1", "T2", "T3", "T4", "final", "panel")  # P: the pack step (O165); panel: the evolution panel's runs
 HEADER_KEYS = {"kind", "format", "version", "step", "pipeline", "prompt_set", "provenance"}
-PIPELINE_KEYS = {"digest", "pack", "texts", "model", "arm", "decoding", "engine", "mechanisms"}
+PIPELINE_KEYS = {"digest", "step", "pack", "texts", "model", "arm", "decoding", "engine", "mechanisms"}
 MECHANISM_KEYS = {"t2", "t3", "view"}  # O181
 SAMPLE_KEYS = {"kind", "version", "key", "prompt", "calls", "scored"}
 KEY_KEYS = {"step", "pipeline", "prompt_set", "prompt_id", "seed"}
@@ -91,15 +92,18 @@ def pipeline(
     decoding: Mapping[str, Any],
     engine: str,
     mechanisms: Mapping[str, Any],
+    step: str,
 ) -> dict[str, Any]:
     """The header's pipeline block: its parts and their digest, the key's ``pipeline``. ``texts`` maps each of stage
     1c's text files (``TEXT_FILES``) to its SHA-256, read by the arm's calls or not, so an edit to any of them is
     another pipeline (brief §9; delta 1, N5): one fixed set no runner can trim, at the cost of splitting a pipeline
     on an edit to a file it never read (delta 3, F2). ``mechanisms`` is the sample setting's own
-    (``t2.mechanisms``), so it names what the calls ran (O181)."""
+    (``t2.mechanisms``), so it names what the calls ran (O181). ``step`` is the R&D step the pipeline enters at, inside
+    the digest, so a panel run shows at its pipeline's step only (O189 (3))."""
     copied = dict(decoding) if isinstance(decoding, Mapping) else decoding
     check_decoding(copied, "pipeline()")  # a writer refuses the block the reader would (review T-SF)
-    parts = {"pack": pack, "texts": dict(texts), "model": model, "arm": arm, "decoding": copied}
+    _check_step(step, "pipeline()")
+    parts = {"step": step, "pack": pack, "texts": dict(texts), "model": model, "arm": arm, "decoding": copied}
     check_mechanisms(dict(mechanisms), "pipeline()")
     parts["engine"], parts["mechanisms"] = engine, dict(mechanisms)
     return {"digest": digest(parts), **parts}
@@ -172,9 +176,15 @@ def check_mechanisms(m: object, name: str) -> None:
         raise FileRefused(f"{name}: the view is one of {list(VIEWS)} under T3, and null without it")
 
 
+def _check_step(step: object, name: str) -> None:
+    if step not in R_AND_D:
+        raise FileRefused(f"{name}: the pipeline's step is the R&D step it enters at, one of {list(R_AND_D)}")
+
+
 def _check_pipeline(pipe: Mapping[str, Any], name: str) -> None:
     exact_keys(pipe, PIPELINE_KEYS, f"{name}: pipeline")
     parts = {k: pipe[k] for k in sorted(PIPELINE_KEYS - {"digest"})}
+    _check_step(parts["step"], name)
     if not all(isinstance(parts[k], str) for k in ("model", "arm")):
         raise FileRefused(f"{name}: the pipeline's model and arm are text")
     check_decoding(parts["decoding"], name)

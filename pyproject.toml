@@ -91,7 +91,7 @@ ignore = [
 "spikes/slice/tests/**" = ["PLR0915", "SLF001"]  # the slice's tests, held to the tests' rules since the gate runs them
 "spikes/slice2/tests/**" = ["PLR0915", "SLF001"]  # slice 2's, the same
 "spikes/specgen1b/tests/**" = ["PLR0915", "SLF001"]  # stage 1b's tests, likewise
-"spikes/specgen1c/tests/**" = ["PLR0915"]  # stage 1c's tests, likewise; they reach no private name, so SLF001 holds
+"spikes/specgen1c/tests/**" = ["PLR0915"]  # stage 1c's, likewise; SLF001 holds: a private name only under a noqa
 
 # Separation of concerns (CLAUDE.md, "Code"). Ruff's PL rules already cap returns, branches and statements per function;
 # mccabe caps the paths through it. scripts/lint_sizes.py::check_sizes holds the limits ruff has no rule for, and

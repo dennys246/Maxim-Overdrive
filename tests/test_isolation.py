@@ -168,7 +168,7 @@ ALLOWED_SPAWNS = {
         "spikes/specgen1c/scorer.py",
         "check",
     ): "given",  # stage 1c's scorer twice, under PYTHONHASHSEED 1 and 2 (brief §9)
-    (  # stage 1c's scorer, drawing and checking, from spikes/ with PATH, HOME (tmp_path) and PYTHONPATH only
+    (  # stage 1c's scorer, drawing and checking, from spikes/: PATH, HOME (tmp_path), PYTHONPATH, the test's record
         "spikes/specgen1c/tests/test_specgen1c_scorer_check.py",
         "test_a_run_set_scores_and_draws_alike_under_two_hash_seeds",
     ): "given",
