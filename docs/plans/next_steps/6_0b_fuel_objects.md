@@ -2,11 +2,12 @@
 
 `fire_solid.md`'s second piece (its scope list and §0's order): fuel objects in their own store, contact coupling,
 insertion and the refusals, with spec v1 and the scene's `fuel:` entries (§5.2). **Start when step 5b's code, the
-imagination budget step and the reviewer status pass on `fire_solid.md`'s fold (O208) have merged, that pass leaving no
-BLOCKER the owner hasn't ruled on or the fire_solid amendment (O215–O220) hasn't folded** (§0: "6.0b lands after step
-5b"; item 3 judges against the budget step's budget; O208); if any
-hasn't, stop and tell the owner. The content store and K1 may run beside you (planning_3 question 6): whichever merges
-second merges `main` and adapts, and names its digest break. 6.1 follows you. Follow [`rules.md`](rules.md).
+imagination budget step, the reviewer status pass on `fire_solid.md`'s fold (O208) and the fire_solid amendment
+(O215–O220) have merged, every BLOCKER of that pass and of the amendment's delta rounds set `fixed` or `deferred` by a
+reviewer, or overruled by the owner in a record (O25; `reviews/fire_solid/fold.md`, `amendment.md`)** (§0: "6.0b lands
+after step 5b"; item 3 judges against the budget step's budget); if any hasn't, stop and tell the owner. The content
+store and K1 may run beside you (planning_3 question 6): whichever merges second merges `main` and adapts, and names its
+digest break. 6.1 follows you. Follow [`rules.md`](rules.md).
 
 **Your one job:** a fuel object is a store row with geometry in metres, coupled to the cells by overlap, entering the
 world through the scene or a logged `imagine` record, and judged all or nothing against the world's limits.
@@ -24,16 +25,34 @@ You start after 5b's code, so the answers will be in the tree; read them there, 
 1. **The fuel store** (`fire_solid.md` §1.1–§1.4): `FuelStore`, its tables, segments and nodes padded to the largest
    node count (§1.2), representation, overlap and regions (§1.3), insertion at the end of its batch (§1.4, O216); the
    world limits of `data/world/limits.yaml` judged before allocation. Topology is the one writer of its keyed rows
-   (checklist "Step 5a", §5.1's keyed-table item).
-2. **Occupancy and contact coupling** (§2, §3.1–§3.2): the object-only refusals (O215: `object_only_region` at
-   `applier._check_region` and `Frame.reading`, nothing from `region_parts`, a test per act and per reading); the
-   ambient rule (no law heats air cells) and its Known gap (§3.1); contact rows and skins on contact faces only, the
-   skin sized as §3.2 says (O217) and coupled in one implicit solve per contact cluster (O218); the straddle and contact
-   closed forms of §6's table. The contact convergence study (through `simcore.verify`: the skin's node spacing and the
-   time step, the 0.5 s step against 0.05 s substeps, refined apart, each observed order gated) runs against the
-   semi-infinite k·ΔT/√(παt) at 600 and 1,500 s, which O217's depth holds within 0.02% at every dx (D). The contact bar
-   and §6's round straddle bar ("within 5%") are derived before measurement from the scheme's error, never wider than
-   today's without the owner's ruling, or go on B30 in your commit; the contact bar you commit is 6.1b's s_floor input.
+   (checklist "Step 5a", §5.1's keyed-table item). Retire the reserved `fuel_pending` (`fields.py`, its two pins in
+   `tests/test_fields.py`, `generated/fields.md`): O216 holds nothing between batches.
+2. **Occupancy and contact coupling** (§2, §3.1–§3.2):
+   - **The object-only refusals** (O215): `object_only_region` at `applier._check_region` and `Frame.reading`, nothing
+     from `region_parts`, learned from `Frame.object_only`; a test per act and per reading, a burnt-out object's region
+     and a gone region among them, and one that `region_parts` gives an object-only region nothing.
+   - **The ambient rule** (no law heats air cells) and its Known gap (§3.1).
+   - **Contact:** rows and skins on contact faces only, each skin sized and counted in the cells it overlaps as §3.2
+     says (O217), coupled in one implicit solve per contact cluster (O218); the straddle and contact closed forms of
+     §6's table. The contact convergence study (through `simcore.verify`: the skin's node spacing and the time step, the
+     0.5 s step against 0.05 s substeps, refined apart, each observed order gated) runs against the semi-infinite
+     k·ΔT/√(παt) at 600 and 1,500 s, which O217's depth holds within 0.02% at every dx (D). The contact bar and §6's
+     round straddle bar ("within 5%") are derived before measurement from the scheme's error, never wider than today's
+     without the owner's ruling, or go on B30 in your commit; the contact bar you commit is 6.1b's s_floor input.
+   - **The skin counted in its cells, measured** (O217): the cells' means under a contact against the erfc profile's
+     cell averages (§6's contact row; `_durable/fire_solid_amend/nfd1/options.py` gave 0.180, 0.358 and 0.601 against
+     0.180, 0.356 and 0.598 at 1,500 s and 0.2, 0.1 and 0.05 m); a test per other writer of those cells' energy (heat's
+     lateral conduction, deposits, damage) that the cell's field stays the profile's integral and energy is conserved;
+     a bit-identical rerun with the writers' rows in another key order; and the rule's `process_time` at the limits,
+     lateral conduction included, against a bar you derive before measuring. If the cost or determinism bar misses,
+     stop and take it to the owner with its numbers: the alternative is the skin on top of the cell with a Known gap and
+     a strict red gate (O217). Never silently.
+   - **The joint solve's cost, measured** (deferred here from delta 1, Determinism NF-D3 and NF-D2): name the solver (a
+     cluster isn't tridiagonal, so §4.1's Thomas solve doesn't serve it, and say whether BLAS threads enter); assemble
+     each cluster in key order, with a test that the scene's `fuel:` entries in another order give the same bits; count
+     skin nodes and cluster sizes (§6's counters); measure `process_time` per step at the limits' worst tile against the
+     solid's 25 ms. A generic sparse solve measured 84, 214 and 555 ms at 1, 5 and 20 skin nodes per face (200 m² of
+     strips at 0.05 m, D). A miss is a Known gap with its numbers and goes to the owner before you merge.
 3. **Spec v1** (§5.2; `subcell_solids.md` §11.2; fire_model §9.2): a tagged format with structural parts, the current
    unversioned form as v0 migrated; out of range refused, never clamped; checked against the world's imagination budget
    (the budget step's) and the remaining limits with the batch's earlier requests counted. **The bounds refusal** the
@@ -57,8 +76,9 @@ You start after 5b's code, so the answers will be in the tree; read them there, 
 7. **The digest and ledger** (§5.4), and §6's tests that belong to 6.0b: a fuel-free run's pre-6.0b members' digests
    unchanged, and the `FuelStore` members' tick-digest break named (O219; the replay golden's header changes with items
    4 and 5 too: re-record it on CI's Linux image, O152 (4)); the rebuild digest equals the running digest; Hypothesis
-   mass conservation and incremental `contact` equal to a full rebuild; two same-tick `imagine`s; every §5.3 code;
-   `QUANTITIES` and affordances exactly today's; the work counters at the world limits.
+   mass conservation and incremental `contact` equal to a full rebuild; the skins' nodes in the digest and the rebuild;
+   two same-tick `imagine`s; every §5.3 code; `QUANTITIES` and affordances exactly today's; the work counters at the
+   world limits.
 8. **6.0a's deferrals marked 6.0b:** Architecture D-N4 (a variant on an unwritten loading is the catalogue's), Physics
    N3 and N4 if chemistry v1 didn't take them.
 
@@ -72,7 +92,8 @@ the fuel view on the wire (step 7, §5.6); sub-cell structural parts (S1).
 `limits.py`, `physics.py`, `frames.py` (O215's refusal)), `src/simcore/adapters/loaders.py` and `sem/bridge.py` (O215's
 refusal only), `src/simcore/host/intent_log.py` and `replay.py`, `scripts/lint_gates.py`, `scripts/gate_rows.py`,
 `pyproject.toml` (layer contracts for the new modules), `tests/`, `tests/fixtures/`, `docs/generated/` (`fields.md`,
-`refusals.md`), the known gap named in item 3 and §3.1's ambient gap (A-S1), the content store's `SpecId` module (W2,
+`refusals.md`), the known gap named in item 3, §3.1's ambient gap (A-S1), any gap item 2's cost names, and
+`docs/known_gaps.md` (generated), the content store's `SpecId` module (W2,
 T9, if the store merged first), `docs/design/fire_solid.md` §1–§3, §5.2–§5.4, `sim_core.md` §9 and §14, `boundaries.md`
 §6.3 and `ip_and_licensing.md` §6 (in place), `docs/standards_backlog/` (B30's row), `docs/plans/checklists.md` ("Step
 6", "Content identity", as state), `docs/roadmap.md` (the step 6 row and this step's), and

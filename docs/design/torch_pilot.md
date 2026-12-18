@@ -95,8 +95,8 @@ Tags as in `fire_solid.md` (V, S, M, D); D numbers are `reviews/torch_pilot/numb
 1 mm farther than the nearest makes it `ambiguous_point`. With no candidate within 50 mm (a point deep inside a
 solid, or far from everything), the act is `not_on_surface`.
 - **Candidates:**
-  - every row of the object table, live or burnt out, as of the start of stage 2 (`pending` is excluded,
-    `fire_solid.md` §1.4);
+  - every row of the object table, live or burnt out, as of the start of stage 2 (`fire_solid.md` §1.4,
+    O216);
   - every solid cell region, by its authored solid primitives, minus carved air once world_model §5's CSG lands. It
     is never measured by its cells, whose faces move with dx, nor by `scene.py::footprint_of`'s bounding box.
   - A cell region is a candidate until authored geometry (a later paint) has taken every cell, as the applier's

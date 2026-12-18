@@ -65,7 +65,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   - `contact_exchange` (reserved and saved by #165): a test that the solid law resets it at its physics step; contact
     and tissue share their operator through a module that is not a law, and `sem_stimuli.md` §7.1's module table is
     edited by name (DA-S6, DA-S7);
-  - keyed-table rows (`fire_solid.md` §1.4's `pending`, the id counter) go through `Topology` (DA-S3);
+  - keyed-table rows and the id counter (`fire_solid.md` §1.4, O216) go through `Topology` (DA-S3);
   - then cite these checks in CLAUDE.md's rule in place of B43.
 - **§7:** a region reduction reads the current temperature after a physics step with no topology change (X-S1 delta):
   moot until `sim_core.md` §7's reduction cache exists, and that cache's test.
@@ -274,8 +274,8 @@ takes it from `WorldInputs` rather than judging it again (Architecture A2's resi
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before
 step 8's exit script. Its tests to write (mechanisms deferred here by the review, `reviews/torch_pilot/`):
-- the target: ties, beyond 50 mm, edge and corner faces, a burnt-out row, `pending` excluded, the slab-on-floor
-  contact line, one call site (§3); the catalogue's refusal of slab recipes ≤ 2 mm;
+- the target: ties, beyond 50 mm, edge and corner faces, a burnt-out row, an object `imagine`d earlier in the tick
+  included (O216), the slab-on-floor contact line, one call site (§3); the catalogue's refusal of slab recipes ≤ 2 mm;
 - the overlap: its closed form against fine quadrature at asymmetric offsets, and its conservation (§4.3); its cache
   keyed with the object's geometry, or geometry held immutable while referenced (D2-S4);
 - the lifecycle: `end_tick` on and off a physics tick, a `leave` at L ≡ 1 (mod `physics_every`) and one after the
@@ -1018,7 +1018,7 @@ with its step as the trigger.
 - **red first:** the footstool, aquarium and locker specs at N sub-cell offsets and N origins × 0.2, 0.1 and 0.05 m: the
   same representation, codes and mass everywhere.
 - Hypothesis: representation is a function of primitives and data, with parts exactly at each threshold and at half-µm
-  origins; any spec and origin places or raises `SpecRejected` with an enum code, leaving the tables, `pending` and
+  origins; any spec and origin places or raises `SpecRejected` with an enum code, leaving the tables, the counter and
   cells unchanged; a coordinate beyond the limit is `out_of_range`.
 - The codes S1 produces, each at its gate; the loader's cross-checks; the alley's walls stay cells.
 - **The module plan:** which layer each new module lives in, with one shared home for §2.1's rule (Architecture A-S7).
@@ -1041,6 +1041,9 @@ with its step as the trigger.
   order, and an island solved alone bit-identical (S-g)
 
 **S3. Acts, laws, readings** (lands §7):
+- **before S3 starts** (and before any MP-* draft enters `docs/maxim_upstream/`): the NPC fire note ruled
+  (`fire_solid.md` §7; BF-S3); S3's never-perceivable check covers `object_only_region` as agent text, which tells fuel
+  from non-fuel (Bio D5);
 - strike's sphere share against cells' at the threshold; the strike target by footprint plus σ; breach by ligament;
   glass cracking's band gate on the in-plane closed form; the `QUANTITIES` pin (the object-only refusals land in 6.0b,
   O215); the never-perceivable list; a crater under a bearing removing the contact.
