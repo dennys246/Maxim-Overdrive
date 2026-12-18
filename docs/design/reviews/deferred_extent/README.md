@@ -27,3 +27,24 @@ overlaps the stepped one, and as an unbounded truncation it can drop pyrolysis �
 others: sleep moved into 6.1 without a ruling (A1), fire_solid §6 still states the retired law (W1), the digest of a
 sleeping object differs from stepping (D1), and the heat test's `math.fsum` costs 181–626 ms a step (F1). Taken to the
 owner before any fold, because the shared BLOCKER questions the design itself.
+
+**Ids:** the reports cite the owner's rulings as O194, their id while the rounds ran. It collided with
+`phase1/reach-ruling`'s O194, minted first, so this branch's record is O197 (`scripts/records.py renumber`); the
+reports are kept verbatim.
+
+## Delta round (fold `af7c00a..51f0861`: the validity floor)
+
+| Lens | BLOCKER | SHOULD-FIX | NIT |
+|---|---|---|---|
+| Executor | 1 | 1 | 3 |
+| Architecture | 1 | 3 | 2 |
+| Wire integrity | 1 | 4 | 2 |
+| Physics and resolution | 1 | 1 | 2 |
+| Determinism and replay | 0 | 1 | 1 |
+| Performance | 1 | 0 | 0 |
+| Bio-faithful integration | 1 | 1 | 0 |
+
+Six BLOCKERs, one finding (DE1, DA1, DW1, DP1, DF1, DB1): a floor cited where real kinetics' data begin is refused by
+§2's load-time bound against FDS, which admits `PMMA1` floors only up to 309.7 K. FDS 6.11.1 has no pyrolysis threshold
+(its User's Guide, read), so it cannot take the floor itself. The owner ruled (O197 R6): the floor's distance from
+FDS is measured in 6.1's §4.6 verification runs, not bounded at load.

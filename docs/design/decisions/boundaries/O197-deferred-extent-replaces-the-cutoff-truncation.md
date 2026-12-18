@@ -1,8 +1,8 @@
 ---
 version: 1
-id: O194
+id: O197
 slug: deferred-extent-replaces-the-cutoff-truncation
-title: 'The cutoff becomes a cited validity floor; deferred extent, first ruled, is superseded after its review; 6.1''s code waits on it (owner, 2026-12-17).'
+title: The cutoff becomes a cited validity floor; deferred extent, first ruled, is superseded after its review; 6.1's code waits on it (owner, 2026-12-17).
 date: '2026-12-17'
 who: owner
 owner_section: []
@@ -27,3 +27,7 @@ the coordinating session ("yes to all three of -f0's recommendations"). This rec
   needed a bound against §4.6's FDS runs. The owner chose the validity floor alone: below its cited T_valid a reaction
   does not proceed, above it it steps exactly, and the catalogue holds what the floor leaves out to §4.6's tolerance.
   `docs/design/validity_floor.md` holds the contract. R3 stands: 6.1's code waits until it is built.
+- **R6 (after the floor's delta round).** The floor's distance from FDS is measured, not bounded at load: 6.1's §4.6
+  verification runs use each set's cited floor and must pass §4.6's graded tolerances, red if a floor moves a graded
+  feature past them. The load-time bound of R5 is dropped, since it admitted `PMMA1` floors only up to 309.7 K and so
+  forbade any floor cited where the data begin; FDS 6.11.1 has no pyrolysis threshold to take the floor itself.

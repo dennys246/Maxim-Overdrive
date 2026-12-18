@@ -209,7 +209,7 @@ grid-free unit tests (Executor S11).
 
 - **One rate law,** FDS's n-step Arrhenius, r = A·(ρ_s/ρ_s0)^n·ρ_s0·e^(−E/RT). The threshold law (a) is dropped:
   published kinetics (§4.5) give it no source for T_p and L_g.
-- **The validity floor** (O194): below each reaction's cited T_valid the rate is exactly zero (`np.where`, never a
+- **The validity floor** (O197): below each reaction's cited T_valid the rate is exactly zero (`np.where`, never a
   gather); T_valid ≥ T∞,max + δ, the chemistry file's cited ambient cap and margin (O179 R1; 6.0b refuses a warmer
   scene). `FuelCatalogue` holds what the floor leaves out against FDS over 1,500 s to Σw^min(n,1)·k(T_valid)·t ≤
   2.87×10⁻⁵ of the object and that mass's Σ|ΔH|/c̄ ≤ 0.05 K, half the last digit of §4.6's spreads (O190 R2);

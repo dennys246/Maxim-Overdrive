@@ -1,10 +1,10 @@
 # The validity floor: where a reaction's kinetics stop
 
 **Owner of:** the temperature below which a fuel reaction does not proceed, what that floor may leave out, and why
-(O194 R4, R5). `fire_solid.md` §4.2 keeps the rate law and the frozen-T update and links here; O179 R1's ambient cap
+(O197 R4, R5). `fire_solid.md` §4.2 keeps the rate law and the frozen-T update and links here; O179 R1's ambient cap
 and margin stay where §4.2 states them. This replaces the cutoff's meaning: O179 made T_cut an approximation whose
 error O190 bounded; here the same temperature is a cited fact about the material. Deferred extent, first proposed in
-its place (`docs/plans/deferred_extent_note.md`), was reviewed and superseded (O194 R5;
+its place (`docs/plans/deferred_extent_note.md`), was reviewed and superseded (O197 R5;
 `docs/design/reviews/deferred_extent/`).
 
 ## 1. The floor
@@ -52,7 +52,7 @@ the fitted law continuing below the floor, which the model no longer claims.
   entry the intent-log header and the replay golden pin, so the build re-records them in CI's Linux image (O152, O153).
 - **Code:** `Reaction.rate_per_s` reads T_valid; the catalogue's bounds and constants are renamed to the floor; no new
   state, digest member, save field or world limit.
-- **Before 6.1's code** (O194 R3), as a build step of its own: 6.1 builds §4.2's rate law, and the floor is what it
+- **Before 6.1's code** (O197 R3), as a build step of its own: 6.1 builds §4.2's rate law, and the floor is what it
   reads. 6.1 still runs awake (D1-S2); sleep stays 6.2's.
 
 ## 5. Tests the build owes

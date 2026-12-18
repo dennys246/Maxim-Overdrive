@@ -1,8 +1,8 @@
 # Deferred extent: replacing the cutoff's truncation (a note, on paper)
 
-**Status:** superseded. The owner first ruled this proposal (O194 R1–R4); its design review
+**Status:** superseded. The owner first ruled this proposal (O197 R1–R4); its design review
 (`docs/design/reviews/deferred_extent/`) found the cited floor of R4 does the work, and the owner chose the floor
-alone (O194 R5), whose contract is `docs/design/validity_floor.md`. Kept as the record of the alternative weighed.
+alone (O197 R5), whose contract is `docs/design/validity_floor.md`. Kept as the record of the alternative weighed.
 
 ## 1. The problem
 
