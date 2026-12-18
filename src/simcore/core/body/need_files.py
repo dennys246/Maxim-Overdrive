@@ -1,5 +1,6 @@
-"""A need's and a coupling's parameters, read by their formats (`bodies.md` §6.4, §8.2): the file gates reach them
-through ``body.spec``.
+"""A need's and a coupling's parameters, read by their formats (`bodies.md` §6.4, §8.2): with ``body.spec``, one of
+the two modules of ``core/body`` the file gates may import (``CORE_PUBLIC_SURFACE``, ``sem_stimuli.md`` §7.3, O214
+R6).
 
 **A need file** (``data/needs/<name>.yaml``) and **a coupling file** (``data/needs/couplings/<name>.yaml``) hold a
 registered module's parameters: its law's name, version and cadence in seconds, its stores (each with its own
@@ -14,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from simcore.core.body.archetype import MAX_ENTRIES, PARAM, PARAMS, SITE_SETS
+from simcore.core.body.spec import MAX_ENTRIES, PARAM, PARAMS, SITE_SETS
 from simcore.core.converters import Choice, Unit
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, Identity, ListOf, MapOf, Nested, Real, Schema, Vector, Whole
@@ -138,6 +139,9 @@ class NeedFile:
         plant = tuple(str(p["name"]) for p in doc["plant_inputs"])  # type: ignore[attr-defined]
         if len(set(plant)) != len(plant):
             raise Refused(f"{what}: a plant input is named twice", code=RefusalCode.DUPLICATE_KEY, field="plant_inputs")
+        if set(doc["params"]) & set(doc["stand_in"]):  # type: ignore[call-overload]  # the format read two mappings
+            message = f"{what}: a parameter is named in both params and stand_in, the plant's and the controller's"
+            raise Refused(message, code=RefusalCode.DUPLICATE_KEY, field="stand_in")  # Bio-faithful delta NIT-2
         return cls(
             name=name,
             law=doc["law"],  # type: ignore[arg-type]
@@ -165,7 +169,10 @@ def _range(pair: object, what: str, field: str) -> Range:
 
 
 def _initial(listed: object, within: Range, what: str) -> Mapping[str, float]:
-    """Each archetype's initial value, given once and within ``within``."""
+    """Each archetype's initial value, given once and within ``within``; at least one, since a body joins with its
+    archetype's (O214 R2; which archetypes a need must cover is checked where bodies join, checklist "Step 5b")."""
+    if not listed:
+        raise Refused(f"{what}: gives no archetype an initial value", code=RefusalCode.MISSING_FIELD, field="initial")
     initial: dict[str, float] = {}
     for entry in listed:  # type: ignore[attr-defined]
         archetype, value = str(entry["archetype"]), float(entry["value"])

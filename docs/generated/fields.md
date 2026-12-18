@@ -8,7 +8,7 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `material` | uint8 | material id | cells | yes | yes | 0 | topology, construction, loader |
 | `original_material` | uint8 | material id | cells | yes | yes | 0 | topology, construction, loader |
 | `integrity` | float32 | 1 | cells | yes | yes | 0 | damage.loads, damage.thermal, topology, construction, loader |
-| `temperature` | float64 | celsius | cells | yes | yes | 20 | heat, construction, loader |
+| `temperature` | float64 | degC | cells | yes | yes | 20 | heat, construction, loader |
 | `region_id` | uint16 | region id | cells | yes | yes | 0 | topology, construction, loader |
 | `regions` | region table | - | table | yes | yes | - | topology, construction, loader |
 | `fuel_objects` | table keyed by object_id u32 | - | fuel table | yes | yes | - | reserved |
@@ -24,12 +24,13 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `-` | no unit: a keyed table, whose rows carry their own |
 | `1` | dimensionless |
 | `ratio` | a fraction from 0 to 1 |
-| `bool` | 0 or 1: false or true |
+| `flag` | 0 or 1: false or true |
 | `id` | an identifier into a table the document or the catalogue names |
 | `material id` | an index into the material table |
 | `region id` | an index into the region table |
 | `index` | a 1-based index into a list a document or welcome declares, 0 for none |
 | `celsius` | degrees Celsius |
+| `degC` | degrees Celsius, the temperature field's spelling until 5b PR (2) |
 | `K` | kelvin |
 | `K, quantity` | a ramp's points: kelvin, then the quantity's own unit |
 | `J` | joules |

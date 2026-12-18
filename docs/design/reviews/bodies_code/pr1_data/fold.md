@@ -66,3 +66,33 @@ is **the author's proposal**: the delta round's reviewers set each one from the 
 | Bio N-1 | the effector schema says whole-body is ANALOG | fixed |
 | Bio N-2 | PR 3 (checklist) | deferred |
 | Bio N-3 | the reserved reason text says what regulation waits on | fixed |
+
+## The delta round, and its fold
+
+The delta round read `aa3f405` (the fold merged with `main`): `delta_<lens>.md`, verbatim. It set round 1's statuses
+from the tree. Every round-1 row above is **fixed** or **deferred** as proposed except these, which the delta set
+**open**: Exec N2 (half: `BodyInstance.read`'s sort), Arch N2 and N5 (no tracked trigger), Physics SF3 (five bare
+literals), Wire N1 (`load_item_types` in no fuzz), Bio N-1 (whole-body effectors unlabelled at the contract) and Bio
+N-3 (a), the fixed-envelope gap. Arch N1's facade was a defect (below). The owner ruled five delta findings (O214
+R5–R9). The fold is the commit after `aa3f405`; no round follows it (O201 R4), so each status below is **the author's**.
+
+| Finding | Change | Author's status |
+|---|---|---|
+| Arch D1: the registry digest moved | O214 R5: `degC` stays until PR (2), under a `TEMPORARY(phase1/bodies)` marker the roadmap's 5b row lists | fixed |
+| the ownership scan: `body.spec` a facade | O214 R6: `body/spec.py` holds the archetype and the instance, `body/need_files.py` the need files; both on the surface; §7.1, §7.3 name both, `need_files` above `spec` in `body-layers` (Arch S1) | fixed |
+| Wire W1: chemistry test red | selects `celsius` | fixed |
+| Wire W2: `flag` dropped unruled | O214 R7: `flag` kept; the frames' `breached` is `flag` | fixed |
+| lint_gates: uncoded `ValueError` | a bad tick is a `TypeError`, a caller's error | fixed |
+| Physics S1: one sphere overhead | O214 R8: the Known gap gives the numbers (2.527 m against about 2.14 m; behind the shoulder); PR 2 rules the shape | deferred |
+| Physics S2: arm inside the trunk, gap 10× low | O214 R9: each segment's outer face on the cylinder; overlap 8 and 11 mm, in the gap | fixed |
+| Physics SF3 (the rest), N1, N2, N3 | five constants named; the thigh's girth named `[engineering]`; the lean a mean from another population; N7, N8 on the checklist | fixed |
+| Bio SF-A | `bodies.md` §8.2 lists the effector's initial; O214's owner section adds it; D-BF4 cites R2 and keeps the residual | fixed |
+| Bio SF-B, Exec X2 | `initial: []` refused; every joining archetype covered: checklist, PR 3's registry | fixed (empty); deferred (coverage) |
+| Bio N-1, NIT-1, NIT-2, NIT-3 | §3.1 says per body is ANALOG; the gap names the fixed envelope; a name in both maps refused; the reserved reason names M20 | fixed |
+| Exec X1, X3, X4, X6 | 255 types load; the instance sort, 64-character names and two exact ties tested; each plant red | fixed |
+| Exec X5, Arch N-d | `test_item_types.py` and `item_types.py` named; the UNITS comment names `test_formats.py` | fixed |
+| Wire N1 (round 1) | the item directory joins both fuzzes, through a type file and its index | fixed |
+| Wire N2 | the snapshot comment: annotations need no bump, and `UNITS` only grows | fixed |
+| Trust nits 1, 2 | the docstring says what holds; the message uses `what` | fixed |
+| Arch N2, N5, N-b; Trust N3 | checklist rows with triggers (PR 2, PR 3) | deferred |
+| Arch N-a, N-c | §7.3's cell says PR (1); §8.2 says "in seconds, a whole number of ticks" | fixed |

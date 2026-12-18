@@ -74,7 +74,11 @@ class Unit:
 
     @property
     def bad(self) -> Bad:
-        return (("kelvin", RefusalCode.UNKNOWN_KIND), (7, RefusalCode.UNKNOWN_KIND), ("degC", RefusalCode.UNKNOWN_KIND))
+        return (
+            ("kelvin", RefusalCode.UNKNOWN_KIND),
+            (7, RefusalCode.UNKNOWN_KIND),
+            ("grams", RefusalCode.UNKNOWN_KIND),
+        )
 
 
 @dataclass(frozen=True)

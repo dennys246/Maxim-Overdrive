@@ -18,7 +18,8 @@ from typing import Any
 
 import yaml
 
-from simcore.core.body.spec import ARCHETYPE, COUPLING_FILE, NEED_FILE, Archetype, CouplingFile, NeedFile
+from simcore.core.body.need_files import COUPLING_FILE, NEED_FILE, CouplingFile, NeedFile
+from simcore.core.body.spec import ARCHETYPE, Archetype
 from simcore.core.checks import identity_key, shown
 from simcore.core.chemistry import CHEMISTRY, Chemistry
 from simcore.core.fuel_catalogue import RECIPE, Recipe

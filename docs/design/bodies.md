@@ -279,12 +279,12 @@ saturates, and viability (hypothermia, death) is a later law's outcome, never a 
 
 A shipped need is a registered code module in `core/body/needs/` (D2 stands, O172 R2): it declares its fields (stores,
 effectors, plant inputs) and its law, and its data file, `data/needs/<name>.yaml`, with its own format version, holds
-their parameters. Together they give:
+their parameters:
 - **stores**, one or more: a name, a unit from the closed unit vocabulary (`sim_core.md` §6), a site set (`body` for a whole-body store,
   or a declared one), physical bounds, an initial value per archetype that a body instance may override (its
   cradle's past), and a wire scale as an integer rational, or none (never sent). A law owns what happens at a bound
   (a sink stops at an empty store); a value outside the bounds after a law step is an engine error and fails loudly;
-- **a law**, by registered name and version: a module in `core/body/needs/` with a cadence in whole ticks' seconds. **Reads**, each
+- **a law**, by registered name and version: a module in `core/body/needs/` with a cadence in seconds, a whole number of ticks. **Reads**, each
   declared: its own stores; registered fields of body laws (tissue's skin temperatures) and of other needs (held at
   the tick's start, §2); cell fields at its sites as reductions over a declared volume in metres through the
   `FieldReader`, never a cell; effector fields. A law at cadence N reads a per-tick input as its integral over the N
@@ -294,7 +294,7 @@ their parameters. Together they give:
   deposited over a declared volume in metres by overlap, summed over bodies in `(actor_id, point)` order
   (`boundaries.md` §6.2). The `linear` law (a constant rate per store, from data) needs no module. Each law ships a
   closed-form test, and a cross-grid test when it reads or writes cells;
-- **effectors**: the commands an agent sets (a name, unit, range and wire scale), carried by `regulate` keyed by
+- **effectors**: the commands an agent sets (a name, unit, range, wire scale and per-archetype initial), carried by `regulate` keyed by
   registered need and effector names (§6.1), their ranges the ceiling (§6.4). Until an agent drives them, the need's
   ANALOG stand-in controller sets them (`sem_stimuli.md` §3.1). Adding an effector edits no vocabulary;
 - **plant inputs**: named per-body fields its law reads, default 1, written only by couplings;
@@ -309,8 +309,8 @@ parameters in `data/needs/couplings/<name>.yaml` (the author's reading of D2): i
 metabolic draw are the controller's `metabolic_rate` (`sem_stimuli.md` §3.1), and the energy a body burns follows
 from that effector, which the energy law reads, so cold raises hunger through the controller's output with no
 coupling. A coupling is plant physics, such as dehydration capping the sweat the plant can deliver below what
-`sweat_rate` commands. Adding a need, or a coupling into an existing plant input, edits no other need. **Said
-plainly:** a coupling into a plant input a law doesn't yet read is an edit to that law, versioned, which moves its
+`sweat_rate` commands. Adding a need, or a coupling into an existing plant input, edits no other need. A
+coupling into a plant input a law doesn't yet read is an edit to that law, versioned, which moves its
 lanes (`sem_stimuli.md` §5).
 
 **Warmth through the interface:** one store, the core; effectors `skin_blood_flow`, `sweat_rate` and

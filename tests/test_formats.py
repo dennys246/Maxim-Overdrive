@@ -25,16 +25,8 @@ import maxim_overdrive
 import simcore
 from simcore.core import frames
 from simcore.core import schema as schema_module
-from simcore.core.body.spec import (
-    ARCHETYPE,
-    BODY_INSTANCE,
-    COUPLING_FILE,
-    NEED_FILE,
-    Archetype,
-    BodyInstance,
-    CouplingFile,
-    NeedFile,
-)
+from simcore.core.body.need_files import COUPLING_FILE, NEED_FILE, CouplingFile, NeedFile
+from simcore.core.body.spec import ARCHETYPE, BODY_INSTANCE, Archetype, BodyInstance
 from simcore.core.chemistry import CHEMISTRY, Chemistry
 from simcore.core.config import T3
 from simcore.core.fields import UNITS
@@ -531,7 +523,9 @@ def test_the_material_tables_lookup_arrays_are_generated_from_the_schema():
 # The walk derives its cases from the schema, so it proves the reader keeps the schema, never that the schema is right:
 # a field made optional loses its "missing" case and the walk stays green (step 3b(b) review, Executor S1, measured).
 # Every format's fields, with their rules, are therefore pinned in a committed file; a change to one is a reviewed diff
-# of tests/fixtures/formats/schemas.txt, made with the version bump and the refusal test it needs.
+# of tests/fixtures/formats/schemas.txt. A change to which documents read needs a version bump and its refusal test;
+# a change to an annotation alone (a unit's spelling) doesn't. `Unit()` prints no words, so fields.UNITS may only
+# grow: removing a word narrows every Unit() format with no line here moving, a format change of each (Wire delta N2).
 
 SNAPSHOT = ROOT / "tests" / "fixtures" / "formats" / "schemas.txt"
 

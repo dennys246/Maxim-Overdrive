@@ -251,7 +251,7 @@ def test_every_sensor_reports_its_schema_and_unit(dx_m, materials):
         "integrity": "ratio",
         "temperature_max": "celsius",
         "temperature_mean": "celsius",
-        "breached": "bool",
+        "breached": "flag",
     }
     assert sensors["temperature_mean"].value() == pytest.approx(20.0)
 
@@ -833,6 +833,14 @@ def _recipes_beside(path: Path) -> object:
     return load_recipes(path.parent)  # the recipe loader reads a directory: the file's own
 
 
+def _item_types_beside(path: Path) -> object:
+    """The item loader reads a directory and its index: the file's own, given the shipped index if it has none."""
+    index = path.parent / "type_index.yaml"
+    if not index.exists():
+        index.write_text((ROOT_DIR / "content" / "items" / "type_index.yaml").read_text())
+    return load_item_types(path.parent)
+
+
 def _archetype(path: Path) -> object:
     return load_archetype(path, tick_us=T3.tick_us)
 
@@ -849,6 +857,9 @@ _DATA_FILES: list[tuple[Callable[[Path], object], Path]] = [
     (_archetype, ROOT_DIR / "content" / "bodies" / "human.yaml"),
     (load_need_file, ROOT_DIR / "tests" / "fixtures" / "needs" / "probe.yaml"),
     (load_coupling_file, ROOT_DIR / "tests" / "fixtures" / "needs" / "couplings" / "probe_coupling.yaml"),
+    # the item directory, through a type file and through its index (Wire delta N1)
+    (_item_types_beside, ROOT_DIR / "content" / "items" / "extinguisher.yaml"),
+    (_item_types_beside, ROOT_DIR / "content" / "items" / "type_index.yaml"),
 ]
 
 
@@ -891,9 +902,16 @@ def test_every_section_of_a_data_file_replaced_by_a_non_mapping_is_refused(tmp_p
     doc = yaml.safe_load(source.read_text())
     doc[key] = value
     (file := tmp_path / source.name).write_text(yaml.safe_dump(doc))
+    if value is None and (source.name, key) in _NULLABLE:
+        assert load(file)  # null is the format's "none"
+        return
     with pytest.raises(Refused) as caught:
         load(file)
     assert caught.value.code is RefusalCode.BAD_SHAPE
+
+
+# Sections whose format declares them nullable: an item type's consumable, null for none (ITEM_TYPE)
+_NULLABLE = {("extinguisher.yaml", "consumable")}
 
 
 @settings(max_examples=150, deadline=None)

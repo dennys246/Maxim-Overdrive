@@ -46,6 +46,9 @@ CROUCH_DROP = 0.6  # m: the trunk's fall into the crouch [engineering], no cited
 NECK_BELOW, TRUNK_BELOW_SHOULDER, TRUNK_ABOVE_CROTCH, TRUNK_Y = 0.06, 0.15, 0.2, 0.08
 SEAT_ABOVE_CROTCH, BODY_ABOVE_CROTCH, HAND_HALF = 0.05, 0.15, 0.015
 EYE_ABOVE_TRAGION, NOSTRILS_BELOW_EYES, MOUTH_BELOW_EYES, MOUTH_BEHIND_FACE = 0.01, 0.05, 0.075, 0.005
+LEG_Y_OF_HIP, FOOT_X_OF_FOOT = 0.25, 0.25  # each leg's axis, and the foot's points, as shares of the breadth or length
+CHIN = (0.7071, 0.0, -0.7071)  # head_5's direction on the ellipsoid: under the jaw, forward and down
+INSTEP, NOSTRILS_FACING = (0.6, 0.0, 0.8), (0.5, 0.0, -0.87)  # normals: the instep's, and the nostrils' (forward, down)
 
 # (region, Lund and Browder adult share in %, points): sem_stimuli.md §3.1's 17 regions, 58 points. "buttocks" is
 # Lund and Browder's two buttocks (2.5 each) with the genitalia (1) folded in, as the research table does
@@ -95,7 +98,7 @@ def _head() -> list[Point]:
     """An ellipsoid centred at the tragion's height: its semi-axes are half the head's length and breadth, and the
     tragion-to-top height, so its top is the stature."""
     cz, rx, ry, rz = _m(STATURE - TRAGION_TOP), _m(HEAD_LENGTH) / 2, _m(HEAD_BREADTH) / 2, _m(TRAGION_TOP)
-    dirs = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0.7071, 0, -0.7071))
+    dirs = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), CHIN)
     return [Point(f"head_{i}", (rx * d[0], ry * d[1], cz + rz * d[2]), _unit(*d), "head") for i, d in enumerate(dirs)]
 
 
@@ -111,13 +114,13 @@ def _trunk() -> list[Point]:
 
 
 def _limbs(side: str) -> list[Point]:
-    """A hanging arm's outer face is at the acromion's breadth, so each arm segment's axis sits its radius inside it
-    ([engineering]): every point stays in the 0.25 m cylinder, though ANSUR's bideltoid breadth (509 mm) is wider
-    than it (the Known gap)."""
+    """Each arm segment's outer face is on the 0.25 m cylinder ([engineering], O214 R9): ANSUR's chest or waist
+    half-breadth plus the segment's diameter is wider than the cylinder, so the inner points overlap the trunk by
+    8 mm (upper arm) and 11 mm (forearm), which the Known gap records."""
     s = 1.0 if side == "left" else -1.0
-    shoulder_y, hip_y, elbow_z = s * _m(BIACROMIAL) / 2, s * _m(HIP_BREADTH) / 4, _m(ACROMIAL - SHOULDER_ELBOW)
-    arm_y = shoulder_y - s * _m(ARM_FLEXED_C) / (2 * math.pi)
-    forearm_y = shoulder_y - s * _m(FOREARM_FLEXED_C) / (2 * math.pi)
+    hip_y, elbow_z = s * _m(HIP_BREADTH) * LEG_Y_OF_HIP, _m(ACROMIAL - SHOULDER_ELBOW)
+    arm_y = s * (RADIUS_M - _m(ARM_FLEXED_C) / (2 * math.pi))
+    forearm_y = s * (RADIUS_M - _m(FOREARM_FLEXED_C) / (2 * math.pi))
     out = _ring(f"upper_arm_{side}", (0.0, arm_y, (elbow_z + _m(ACROMIAL)) / 2), ARM_FLEXED_C)
     out += _ring(f"forearm_{side}", (0.0, forearm_y, (elbow_z + _m(WRIST)) / 2), FOREARM_FLEXED_C)
     hand_z = _m(WRIST - HAND / 2)
@@ -125,11 +128,13 @@ def _limbs(side: str) -> list[Point]:
         Point(f"hand_{side}_{i}", (0.0, forearm_y + d * HAND_HALF, hand_z), (0.0, d, 0.0), f"hand_{side}")
         for i, d in enumerate((s, -s))
     ]
-    # mid-thigh: the lower thigh's girth, not the gluteal furrow's, so the two thighs' rings don't cross (Physics N5)
+    # at mid-thigh, the lower thigh's girth (measured above the knee), [engineering]: it keeps the two rings apart
+    # (Physics N5) but understates mid-thigh's radius, by about 17 mm against the furrow's and its mean (INFERRED)
     out += _ring(f"thigh_{side}", (0.0, hip_y, _m(CROTCH + KNEE) / 2), LOWER_THIGH_C)
     out += _ring(f"lower_leg_{side}", (0.0, hip_y, _m(KNEE + MALLEOLUS) / 2), CALF_C)
-    foot = ((_m(FOOT) / 4, hip_y, _m(MALLEOLUS) / 2), (_m(FOOT) / 4, hip_y, 0.0))
-    normals = (_unit(0.6, 0.0, 0.8), (0.0, 0.0, -1.0))
+    foot_x = _m(FOOT) * FOOT_X_OF_FOOT
+    foot = ((foot_x, hip_y, _m(MALLEOLUS) / 2), (foot_x, hip_y, 0.0))
+    normals = (_unit(*INSTEP), (0.0, 0.0, -1.0))
     return out + [
         Point(f"foot_{side}_{i}", at, n, f"foot_{side}") for i, (at, n) in enumerate(zip(foot, normals, strict=True))
     ]
@@ -157,7 +162,7 @@ def other_sets() -> dict[str, list[Point]]:
             Point(f"ear_{s}", (0.0, y, tragion_z), (0.0, n, 0.0))
             for s, y, n in (("left", _m(HEAD_BREADTH) / 2, 1.0), ("right", -_m(HEAD_BREADTH) / 2, -1.0))
         ],
-        "nostrils": [Point("nostrils", (face_x, 0.0, eye_z - NOSTRILS_BELOW_EYES), _unit(0.5, 0.0, -0.87))],
+        "nostrils": [Point("nostrils", (face_x, 0.0, eye_z - NOSTRILS_BELOW_EYES), _unit(*NOSTRILS_FACING))],
         "mouth": [Point("mouth", (face_x - MOUTH_BEHIND_FACE, 0.0, eye_z - MOUTH_BELOW_EYES), (1.0, 0.0, 0.0))],
         "head": [Point("head", (0.0, 0.0, tragion_z), (0.0, 0.0, 1.0))],
         "joints": [

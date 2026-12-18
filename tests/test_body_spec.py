@@ -15,12 +15,12 @@ import pytest
 import yaml
 
 from simcore.adapters.loaders import load_archetype
-from simcore.core.body.archetype import UM_PER_M
 from simcore.core.body.spec import (
     ARCHETYPE,
     BODY_INSTANCE,
     SHOULDERS,
     SITE_SETS,
+    UM_PER_M,
     Archetype,
     BodyInstance,
     Pose,
@@ -134,17 +134,20 @@ def test_a_step_of_exactly_the_radius_is_refused_and_one_millimetre_less_is_kept
     assert _build(doc).postures["stand"].step_mm == 249
 
 
-def test_a_step_rounds_half_to_even_and_never_truncates():
-    # Executor N3: 1.4995 m/s is 149.95 mm a tick, which rounds up to 150; truncation would give 149.
+@pytest.mark.parametrize(("speed", "step"), [(1.4995, 150), (1.485, 148), (1.495, 150)])
+def test_a_step_rounds_half_to_even_and_never_truncates(speed, step):
+    # Executor N3: 149.95 mm rounds up to 150, where truncation gives 149. Executor delta X6: 148.5 and 149.5 mm are
+    # exact ties in floating point, so half to even gives 148 and 150, where half up gives 149 and truncation 149.
     doc = _probe()
-    _posture(doc, "stand")["speed_m_s"] = 1.4995
-    assert _build(doc).postures["stand"].step_mm == 150
+    _posture(doc, "stand")["speed_m_s"] = speed
+    assert _build(doc).postures["stand"].step_mm == step
 
 
 @pytest.mark.parametrize("tick_us", [0, -1, True, 2.5])
 def test_a_tick_that_is_not_a_positive_whole_number_is_a_caller_s_error(tick_us):
-    # Trust N6: the tick comes from the caller, not the file, so it is a ValueError, never a refusal blaming the file.
-    with pytest.raises(ValueError, match="positive whole number"):
+    # Trust N6: the tick comes from the caller, not the file, so it is a programming error (a TypeError, as the gate
+    # lint asks of a gate's own errors), never a refusal blaming the file.
+    with pytest.raises(TypeError, match="positive whole number"):
         _build(_probe(), tick_us=tick_us)
 
 
@@ -257,6 +260,16 @@ def test_an_archetype_file_is_named_by_the_rule_a_directory_s_files_are(tmp_path
     _refused(RefusalCode.BAD_NAME, lambda: load_archetype(path, tick_us=T3.tick_us))
 
 
+def test_an_archetype_s_name_is_an_identity_key_of_at_most_64_characters(tmp_path):
+    # Executor delta X4: past the file rule, the stem is held to identity_key's length. Proven by dropping the
+    # identity_key call from loaders._stem: this went red.
+    (tmp_path / ("x" * 64 + ".yaml")).write_text(PROBE.read_text())
+    assert load_archetype(tmp_path / ("x" * 64 + ".yaml"), tick_us=T3.tick_us)
+    path = tmp_path / ("x" * 65 + ".yaml")
+    path.write_text(PROBE.read_text())
+    _refused(RefusalCode.BAD_IDENTITY_KEY, lambda: load_archetype(path, tick_us=T3.tick_us))
+
+
 def test_positions_become_whole_micrometres():
     doc = _probe()
     _posture(doc, "stand")["poses"]["body"]["body"]["at_m"] = [0.0000004, 0.0, 1.0000006]
@@ -298,6 +311,18 @@ def test_a_body_instance_is_only_ever_built_from_a_document_its_format_read(bad)
     # there is no builder to hand an unread one. Its values above were accepted by the old builder (measured).
     with pytest.raises(Refused):
         BodyInstance.read({**_instance(), **bad})
+
+
+def test_initial_stores_are_held_in_need_and_store_order_whatever_the_document_s_order():
+    # Executor delta X3: sorted, so a reordered join builds the same body. Proven by dropping the sort: this went red.
+    doc = copy.deepcopy(_instance())
+    doc["initial_stores"] = [
+        {"need": "probe", "store": "level", "value": 5.0},
+        {"need": "probe", "store": "aux", "value": 1.0},
+        {"need": "air", "store": "level", "value": 2.0},
+    ]
+    keys = [("air", "level"), ("probe", "aux"), ("probe", "level")]
+    assert list(BodyInstance.read(doc).initial_stores) == keys
 
 
 def test_an_initial_store_given_twice_is_refused():

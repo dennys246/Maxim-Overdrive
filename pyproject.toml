@@ -164,7 +164,7 @@ source_modules = [
     "simcore.host", "simcore.host.**",
 ]  # fmt: skip
 forbidden_modules = [
-    "simcore.core.body", "simcore.core.body.archetype", "simcore.core.body.need_files",
+    "simcore.core.body",
     "simcore.core.damage", "simcore.core.damage.loads", "simcore.core.damage.strike", "simcore.core.damage.thermal",
     "simcore.core.deposit", "simcore.core.exposure", "simcore.core.fuel_closure", "simcore.core.fuel_composition",
     "simcore.core.fuel_feeds", "simcore.core.fuel_fields", "simcore.core.fuel_thermal", "simcore.core.geometry",
@@ -187,7 +187,7 @@ name = "the SEM membrane reads frames and writes through its port only (boundari
 type = "forbidden"
 source_modules = ["simcore.adapters.sem", "simcore.adapters.sem.**"]
 forbidden_modules = [
-    "simcore.core.body", "simcore.core.body.archetype", "simcore.core.body.need_files", "simcore.core.body.spec",
+    "simcore.core.body", "simcore.core.body.need_files", "simcore.core.body.spec",
     "simcore.core.item_types",
     "simcore.core.checkpoint", "simcore.core.chemistry", "simcore.core.config", "simcore.core.converters",
     "simcore.core.damage", "simcore.core.damage.loads", "simcore.core.damage.strike", "simcore.core.damage.thermal",
@@ -265,7 +265,7 @@ source_modules = [
 forbidden_modules = ["maxim", "simcore.adapters.sem"]
 
 # The body is reached only from above it (sem_stimuli.md §7.3, 5b): layer 6's modules (the simulation, the applier and
-# the frame publisher), the stimuli and the adapters, whose file gates read `body.spec`'s formats. Protected is direct
+# the frame publisher), the stimuli and the adapters, whose file gates read `body.spec`'s and `body.need_files`' formats. Protected is direct
 # imports only; tests/test_tooling_config.py asserts every allowed importer exists, since a missing one matches nothing.
 [[tool.importlinter.contracts]]
 id = "body-protected"

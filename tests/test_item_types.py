@@ -93,6 +93,16 @@ def test_an_item_directory_is_counted_before_its_index_is_read(tmp_path):
     _refused(RefusalCode.OVER_BUDGET, lambda: load_item_types(tmp_path))
 
 
+def test_a_full_item_directory_of_255_types_and_its_index_loads(tmp_path):
+    # Executor delta X1: the count's bound is the types plus the index; without the index's one it refused a full world
+    names = [f"t{i}" for i in range(MAX_ITEM_TYPES)]
+    (tmp_path / "type_index.yaml").write_text(yaml.safe_dump({"version": 1, "types": [{"name": n} for n in names]}))
+    for name in names:
+        (tmp_path / f"{name}.yaml").write_text((ITEMS / "torch.yaml").read_text())
+    types = load_item_types(tmp_path)
+    assert (len(types.types), types.numbers["t254"]) == (MAX_ITEM_TYPES, 255)
+
+
 def test_a_type_the_index_lacks_is_refused_and_a_retired_type_keeps_its_number(tmp_path):
     (tmp_path / "type_index.yaml").write_text("version: 1\ntypes: [{name: old}, {name: torch}]\n")
     (tmp_path / "torch.yaml").write_text((ITEMS / "torch.yaml").read_text())

@@ -11,7 +11,16 @@ import pytest
 import yaml
 
 from simcore.adapters.loaders import load_coupling_file, load_need_file
-from simcore.core.body.spec import COUPLING_FILE, NEED_FILE, Band, CouplingFile, Effector, NeedFile, Range, Store
+from simcore.core.body.need_files import (
+    COUPLING_FILE,
+    NEED_FILE,
+    Band,
+    CouplingFile,
+    Effector,
+    NeedFile,
+    Range,
+    Store,
+)
 from simcore.core.refusals import RefusalCode, Refused
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,6 +120,15 @@ def test_an_effector_needs_an_initial_value_list():
     _refused(RefusalCode.MISSING_FIELD, lambda: _build(doc))
 
 
+@pytest.mark.parametrize(("kind", "name"), [("stores", "level"), ("effectors", "draw")])
+def test_an_initial_value_list_naming_no_archetype_is_refused(kind, name):
+    # Executor delta X2: `initial: []` would let a body join holding nothing. Proven by dropping the check: this went
+    # red. Which archetypes a need must cover is the join's check (checklist "Step 5b", Bio-faithful SF-B).
+    doc = _probe()
+    doc[kind][name]["initial"] = []
+    assert _refused(RefusalCode.MISSING_FIELD, lambda: _build(doc)).field == "initial"
+
+
 @pytest.mark.parametrize(
     ("kind", "name", "span"),
     [("stores", "level", "bounds"), ("effectors", "draw", "range")],
@@ -119,7 +137,7 @@ def test_a_wire_scale_that_takes_a_value_past_the_wire_s_i32_is_refused(kind, na
     # Trust S3: a needs row's value is an i32 at its scale (bodies.md §7.1). 2**31 - 1 fits; 2**31 doesn't.
     doc = _probe()
     doc[kind][name][span] = [0.0, 2.0**31 - 1]
-    doc[kind][name]["initial"] = []
+    doc[kind][name]["initial"] = [{"archetype": "human", "value": 0.0}]  # inside both spans below
     doc[kind][name]["wire_scale"] = {"num": 1, "den": 1}
     assert _build(doc)
     doc[kind][name]["wire_scale"] = {"num": 2, "den": 1}
@@ -179,5 +197,8 @@ def test_need_and_coupling_files_are_named_by_the_rule_a_directory_s_files_are(t
 def test_the_stand_in_s_and_the_plant_s_parameters_are_kept_apart():
     # Bio-faithful SF-2: the stand-in's set points (ANALOG, moving into Maxim at M20) never share the plant's map.
     need = _build(_probe())
-    assert set(need.stand_in).isdisjoint(need.params)
-    assert "set_point" in need.stand_in
+    assert ("set_point" in need.stand_in, "set_point" in need.params) == (True, False)
+    # Bio-faithful delta NIT-2: one name in both maps is refused. Proven by dropping the check: this went red.
+    doc = _probe()
+    doc["stand_in"]["ambient_draw"] = doc["params"]["ambient_draw"]
+    assert _refused(RefusalCode.DUPLICATE_KEY, lambda: _build(doc)).field == "stand_in"

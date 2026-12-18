@@ -42,18 +42,23 @@ REQUESTS = MappingProxyType({"damage.loads": ("destroy",), "damage.thermal": ("d
 # The one closed unit vocabulary (sim_core.md §6, O176 R1): every unit any module carries, physical or delivered, by
 # name, with what it means. A field, every format's field annotation, an item type's consumable, a need file's store,
 # effector or parameter, a frame's quantity, the wire catalogue and a stimulus row take units only from here
-# (`tests/test_fields.py` holds each to it); each conversion between two of them is stated once, at its seam.
+# (`tests/test_fields.py` holds the fields, `tests/test_formats.py` the rest); each conversion between two of them is
+# stated once, at its seam.
 UNITS = MappingProxyType(
     {
         "-": "no unit: a keyed table, whose rows carry their own",
         "1": "dimensionless",
         "ratio": "a fraction from 0 to 1",
-        "bool": "0 or 1: false or true",
+        "flag": "0 or 1: false or true",
         "id": "an identifier into a table the document or the catalogue names",
         "material id": "an index into the material table",
         "region id": "an index into the region table",
         "index": "a 1-based index into a list a document or welcome declares, 0 for none",
         "celsius": "degrees Celsius",
+        # TEMPORARY(phase1/bodies): the temperature field's unit, until 5b PR (2) moves the log header's registry
+        # digest (O201 R4); renaming it here would refuse every recorded log a PR early (O214 R5). PR (2) renames
+        # it celsius and removes this word.
+        "degC": "degrees Celsius, the temperature field's spelling until 5b PR (2)",
         "K": "kelvin",
         "K, quantity": "a ramp's points: kelvin, then the quantity's own unit",
         "J": "joules",
@@ -140,7 +145,7 @@ FIELDS = (
         True,
         ("damage.loads", "damage.thermal", TOPOLOGY, *_BUILT),
     ),
-    FieldSpec("temperature", "float64", "celsius", "cells", True, True, ("heat", *_BUILT), 20.0),
+    FieldSpec("temperature", "float64", "degC", "cells", True, True, ("heat", *_BUILT), 20.0),
     # sim_core.md §7: each cell's one owner, 0 for none. Topology paints and names, so it is its only runtime writer.
     FieldSpec("region_id", "uint16", "region id", "cells", True, True, (TOPOLOGY, *_BUILT)),
     FieldSpec("regions", "region table", "-", "table", True, True, (TOPOLOGY, *_BUILT)),
