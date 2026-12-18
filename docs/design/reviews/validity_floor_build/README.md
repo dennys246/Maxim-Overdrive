@@ -57,6 +57,10 @@ round after it (the stop rule): Executor's D1, a test that a loading reaching tw
 (it fails with `min` changed to `max`; the gap predates this branch); Trust's TD1, the gap's worst shape named as the
 most loadings at the most corners; Wire's DW1, the probe's unused private imports dropped. The rounds stop here.
 
+A2/W1, after the rounds (the author's status, on the owner's ruling, verbatim: "yes, rewrite the hess gap in this
+branch"): `hess-admission-near-its-bounds-depends-on-the-machine` is rewritten to the Hess solve alone; the truncation
+bounds' margins are gone with them, and the floor's load rule is IEEE arithmetic on the file's own numbers. Fixed.
+
 ## The load probe
 
 The known gap `fuel-catalogue-load-time-inside-the-file-budgets` cites two probes: the dense graph below, and the
