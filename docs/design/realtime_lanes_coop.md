@@ -1,15 +1,15 @@
 # Real time, lanes and co-op (design v1, 2026-11-15)
 
-> **Superseded 2026-11-16 by `world_v2.md`,** which folds this design, its delta review (`reviews/realtime_lanes_coop/delta1_*.md`)
-> and the states-of-matter deep dive. Kept as the record of how the decisions were reached.
+> **Superseded 2026-11-16 by `world_v2.md`,** which folds this design and its delta review. Kept as the record of how the decisions were reached.
 
-**Status:** DRAFT v1, the design-review fold. v0 (52e64f0) was reviewed by seven lenses: Executor, Architecture,
+**Status:** superseded, not accepted (O213); §2.2, §4.1, §4.3, §5 and §7 stand where live text cites them, until
+moved. v0 (52e64f0) was reviewed by seven lenses: Executor, Architecture,
 Wire integrity, Bio-faithful integration, Determinism and replay, Concurrency and performance, and Trust boundary.
 Their findings, 22 BLOCKER, 61 SHOULD-FIX and 24 NIT, are kept verbatim in `docs/design/reviews/realtime_lanes_coop/`,
 and `README.md` there records how each was folded. Finding ids below (A3, TB-1, X1 …) point into those files.
 
 This design replaces Phase 1 step 2 as first briefed (a client that sends `advance` and `act` to a turn-based
-server) with four PRs (§8). Nothing here is built until the owner accepts it.
+server) with four PRs (§8).
 
 ## Decisions
 

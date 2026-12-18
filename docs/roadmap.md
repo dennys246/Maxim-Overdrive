@@ -76,7 +76,7 @@ the steps after 6c. Their order and triggers are the next-steps table's (below);
 |---|---|---|
 | 0a–0c | done: a venv per worktree (each brief makes one); the open questions answered 2026-11-17 apart from copyright (Open questions, below); `erratum_1.md` sent 2026-11-18 | — |
 | 0d | done: the tile spec and the client spec, frozen at v3 (#5, `52cfeb4`) | — |
-| 1 | done: #1 `5a03d7b`, #2 `e70ffa3`, #3 `52557b9`, #4 `8c36da5`. The planning sweep retired `checklists.md`'s "Step 1", "Step 3b" and "Step 4", each item closed or re-homed (`docs/design/reviews/planning_sweep/checklist_sweep.md`). Two stay open: no decision accepts the designs whose status lines say DRAFT (CS-S6), and four lessons design v2 owed are unwritten (ST-S11) | the owner, for both (the sweep's PR asks) |
+| 1 | done: #1 `5a03d7b`, #2 `e70ffa3`, #3 `52557b9`, #4 `8c36da5`. The planning sweep retired `checklists.md`'s "Step 1", "Step 3b" and "Step 4", each item closed or re-homed (`docs/design/reviews/planning_sweep/checklist_sweep.md`). CS-S6 is ruled: O202–O213 accept, accept with named items or name what moves each design (`checklists.md`, "Design acceptance"). One stays open: four lessons design v2 owed are unwritten (ST-S11) | the owner (the sweep's PR asks) |
 | 2 | done: the Godot skeleton, its gate and the Linux golden job (#9, `c212370`) | — |
 | 3a | done: `simcore` in layers, import contracts (#15, `fa27d5f`) | — |
 | 3b | done: the membrane (#18, `67e96ad`); one schema per format, scene v1, refusal codes (#32, `5c054f6`); units and provenance on `Field` (6.0a, #114, `27a36da`). Not built: loaders for body archetypes and items | 5b (archetypes and items) |

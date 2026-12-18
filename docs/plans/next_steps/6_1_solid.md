@@ -1,9 +1,10 @@
 # Step 6.1: the 1D solid, verified and graded (`phase1/solid`)
 
 `fire_solid.md`'s third piece: the 1D solid per part, verified against FDS and graded against cone data (R0 PMMA, R1
-pine), §4 and §6. **Start when 6.0b, chemistry v1 and the validity floor's build have merged** (§0: "6.1 follows
-6.0b"; chemistry v1, O125, holds the transitions, RAMPs and thermal properties the solid reads; the floor,
-`validity_floor.md`, O197, is §4.2's lower limit). If any hasn't, stop and tell the owner. S1 runs beside you (O156
+pine), §4 and §6. **Start when 6.0b, chemistry v1 and the validity floor's build have merged, and the owner's ruling on
+`world_model.md`'s round-1 BLOCKERs is recorded (O203; "world_model before 6.1", owner)** (§0: "6.1 follows 6.0b";
+chemistry v1, O125, holds the transitions, RAMPs and thermal properties the solid reads; the floor, `validity_floor.md`,
+O197, is §4.2's lower limit). If any hasn't, stop and tell the owner. S1 runs beside you (O156
 (6)); step 7 may too. 6.1b follows you. Follow [`rules.md`](rules.md).
 
 **Your one job:** each fuel part's solid conducts, absorbs, reacts, regresses, flashes and goes out as §4 writes it,

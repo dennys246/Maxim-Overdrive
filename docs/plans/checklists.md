@@ -23,6 +23,25 @@ Python 3.10 or later; GPG signing configured, with someone present to answer its
 authenticated for the private repository; Godot 4.7.2 at `/Applications/Godot.app` from step 2; a per-worktree
 `.venv` (step 0a).
 
+## Design acceptance (CS-S6, O202–O213)
+
+Each design the owner hasn't accepted yet, and what moves it. The records name the items; this list only tracks them.
+- [ ] **`fire_solid.md`'s fold status pass (O208).** A fresh session's reviewers set each of
+  `reviews/fire_solid/fold.md`'s 98 rows (O25). Trigger: before step 6.0b, which its brief won't start without it.
+- [ ] **`boundaries.md`'s world half (O202).** A reviewer sets the statuses O202 names. Trigger: before step 7
+  (owner).
+- [ ] **`world_model.md` beyond §1.1 and §3 (O203).** A reviewer drafts each round-1 BLOCKER as overtaken (naming the
+  design) or open, for the owner's ruling. Trigger: before step 6.1 (owner),
+  whose brief won't start without it.
+- [ ] **`inference_placement.md` and `inference_gateway.md` (O205, O206).** A reviewer sets `fold_check.md`'s statuses.
+  Trigger: before `phase1/agents`' code.
+- [ ] **`npcs_and_sem.md` §2–§7 and `boundaries.md`'s agent half (O204, O202).** Trigger: `phase1/agents`.
+- [ ] **`generation_harness.md` (O207).** The owner's ruling on local-only batch jobs. Trigger: stage 1c's results.
+- [ ] **`npc_inspector.md` §9's promises (O82), overdue since step 4 merged (2026-11-28):** the §6 question's draft in
+  `docs/maxim_upstream/`, its `OD-` id and Phase 3 row, and the lesson. Trigger: now; it is overdue.
+- [ ] **`world_v2.md` and `realtime_lanes_coop.md` (O212, O213).** Each clause live text cites moves to a live owner.
+  Trigger: the next edit of each citing section.
+
 ## Step 5a, the simulation core (O34)
 
 The contract is `docs/design/sim_core.md`; its reviews and fold tables are in `docs/design/reviews/sim_core/`. The

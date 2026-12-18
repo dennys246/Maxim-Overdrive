@@ -1,11 +1,11 @@
 # A creator marketplace for licensed IP
 
-Status: **note, not a reviewed design.** Written 2026-11-21 from the owner's stated goal: if the game gains traction,
-artists and game developers sell or license their own IP (characters, worlds, stories, objects) to be embodied in
-Maxim Overdrive. It extends `docs/design/ip_and_licensing.md`, whose §5 (the cost of running a marketplace) moved
-here word for word as §3. Nothing in it is built before the marketplace decision (roadmap Phase 8). Before code it
-gets a design review with Bio-faithful integration, Trust boundary, Wire integrity and Determinism and replay as
-lenses, and the contract terms in §7 go to a lawyer. The legal points are a research pass, not advice.
+Status: **note, not a reviewed design** (O210). Written 2026-11-21 from the owner's stated goal: if the game gains
+traction, artists and game developers sell or license their own IP (characters, worlds, stories, objects) to be embodied
+in Maxim Overdrive. It extends `docs/design/ip_and_licensing.md`, whose §5 (the cost of running a marketplace) moved
+here word for word as §3. Nothing in it is built before the marketplace decision (roadmap Phase 8). Before code it gets
+a design review with Bio-faithful integration, Trust boundary, Wire integrity and Determinism and replay as lenses, and
+the contract terms in §7 go to a lawyer. Its legal points are research, not advice.
 
 ## 1. Two marketplaces, not one
 

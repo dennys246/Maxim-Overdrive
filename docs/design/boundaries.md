@@ -1,11 +1,11 @@
 # Boundaries between engine, game, Maxim and the outside world (design v3, 2026-11-16)
 
-**Status:** v3, merged (#4, 8c36da5), partly built; its acceptance awaits a decision. v1 (47add00) went to a six-lens
+**Status:** v3, merged (#4, 8c36da5), partly built. O202 accepts the world half once a reviewer sets the statuses it
+names; the agent half is not yet. v1 (47add00) went to a six-lens
 review (`docs/design/reviews/boundaries/`: 18 BLOCKER, 52 SHOULD-FIX, 29 NIT), folded in v2. v2 (4f7a754) went to the
 seven-lens foundations review with part 2 and the Maxim drafts (`docs/design/reviews/foundations_v1/`). This version
 folds every foundations BLOCKER and SHOULD-FIX that touches it, and the owner's decision O6 (§0). Its agent sections
-(§7.1, §7.4, §8.1, §9.3) were revised on 2026-11-17 to match `npcs_and_sem.md` v3 (O6a, O7a, O13). Two fold tables
-(Review records, at the end) map each finding to where it landed.
+(§7.1, §7.4, §8.1, §9.3) were revised on 2026-11-17 to match `npcs_and_sem.md` v3 (O6a, O7a, O13).
 
 **What changed from v1 and v2** is history, kept in their reviews and folds (`docs/design/reviews/boundaries/`,
 `reviews/foundations_v1/`); the contract is the sections below.
