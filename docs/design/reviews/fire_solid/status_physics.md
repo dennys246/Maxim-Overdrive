@@ -2,8 +2,8 @@
 
 I read the round-1 report (`physics.md`) in full, then `fire_solid.md` §1.2, §3–§4.6 and §6, `world_model.md` §1.1, §3
 and §8, the plans `6_0b_fuel_objects.md` and `6_1_solid.md`, `torch_pilot.md` (TP2, §9), the known gaps, B30,
-`data/materials/chemistry.yaml` on main and on draft PR #175 (`origin/phase1/validity-floor`, 291f337), and O208 (CS-S6
-draft, uncommitted; its text may still change). I checked the fold's FDS features in
+`data/materials/chemistry.yaml` on main and on draft PR #175 (`origin/phase1/validity-floor`, 291f337), and O208 (CS-S6,
+a660b28; the text read as a draft, unchanged). I checked the fold's FDS features in
 `_durable/fire_solid_review/scratch/fold/features.txt` against §4.6's spread table (they agree). I ran one script (method under "P-S9's model" below): a 1D
 implicit model of §3.2's 25 mm contact skin over a column of concrete cells (k 1.4 W/m·K, α 6.8×10⁻⁷ m²/s, the values
 that give the design's 39·ΔT at 600 s), under two readings of the skin's unspecified far-node coupling, at 0.2, 0.1 and

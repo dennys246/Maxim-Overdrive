@@ -5,7 +5,7 @@ Read: the round-1 report (`bio_faithful.md`) and the BF rows of `fold.md`; `fire
 `sem_stimuli.md` §6.1 (D10); the plans `6_0b_fuel_objects.md`, `6_1b_torch_pilot.md`, `5b_code.md`, `sem_5a_half.md`,
 `checklists.md` ("Sub-cell solids" S3) and `roadmap.md`; the code `core/frames.py` (`QUANTITIES`, `Frame.reading`),
 `core/reductions.py`, `core/applier.py::_check_region`, `core/imagination.py`, `adapters/sem/bridge.py`
-(`region_parts`, `StructureModulator.affordances`, `to_maxim_entity`); O125, O179, and O208 (CS-S6 draft, uncommitted:
+(`region_parts`, `StructureModulator.affordances`, `to_maxim_entity`); O125, O179, and O208 (CS-S6, a660b28; the text read as a draft, unchanged:
 its text may still change). Draft PR #175 (`origin/phase1/validity-floor`, 291f337) changes none of `frames.py`,
 `reductions.py`, `adapters/`, `fire_solid.md`, `subcell_solids.md` or the 6.0b plan (`git diff --stat` empty), so every
 status below holds on both a1b591d and 291f337; none depends on chemistry code. Ran, in the worktree's `.venv`:

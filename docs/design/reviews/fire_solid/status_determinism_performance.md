@@ -6,7 +6,7 @@ Read: the verbatim round-1 report (`determinism_performance.md`), `fire_solid.md
 and the code: `simulation.py::_run`, `grid.py` (region ids, `topology_version`), `geometry.py::whole_micrometres`,
 `fields.py` (the reserved fuel tables), `chemistry.py` (the reaction schema), `data/world/limits.yaml`, and the CI
 workflows. Chemistry was read on main (a1b591d) and on draft PR #175 (`origin/phase1/validity-floor`, 291f337, via
-`git show`); the reaction order `n` is admitted on [0, 10] on both. O208 is cited as the CS-S6 draft, uncommitted.
+`git show`); the reaction order `n` is admitted on [0, 10] on both. O208 is cited as CS-S6, a660b28 (the text read as a draft, unchanged).
 Ran two probes, both in a scratch Python session, not committed: (1) §4.2's exact update for n = 0.5, 1.5, 0 and 1;
 (2) two lumped nodes coupled by h = 1,000 W/m²K at Δt = 0.5 s under both readings of §3.2's contact scheme (numbers in
 FS-S12 below). No `FuelStore` exists yet, so every status is about the design's contract and the plans that build

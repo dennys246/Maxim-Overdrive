@@ -8,7 +8,7 @@ stands at a1b591d (revised since the fold by chemistry v1, the validity floor an
 `roadmap.md` (Phase 1 step rows, Phase 2), `known_gaps/`, and the code: `core/applier.py`, `core/damage/strike.py`,
 `core/grid.py`, `core/imagination.py`, `core/intents.py`, `core/fields.py`, `core/schema.py`, `core/chemistry.py`,
 `host/intent_log.py`. For chemistry I also read draft PR #175 (`origin/phase1/validity-floor`, 291f337) with
-`git show`. O208 is cited as the CS-S6 draft, uncommitted. I ran `scripts/lint_contracts.py` (exit 0), a delta-1 id
+`git show`. O208 is cited as CS-S6, a660b28 (the text read as a draft, unchanged). I ran `scripts/lint_contracts.py` (exit 0), a delta-1 id
 sweep of `fire_solid.md` §7 against every id in `reviews/fire_model/delta1_*.md` (every id present, ranges included),
 and an AST count of `grid.CellStore`'s public methods (12). The fold's "Where answered" column was used only as a
 pointer; one of its claims (A-B1's) is false of the tree.

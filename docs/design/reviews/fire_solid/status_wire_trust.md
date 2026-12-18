@@ -3,7 +3,7 @@
 I read the round-1 report (`wire_trust.md`) in full and checked each WT row against the tree at a1b591d: the revised
 `fire_solid.md` (§0–§7), `subcell_solids.md` §2.3, §4.3, §7, §11, `sim_core.md` §5.1 and §9, `tile_and_client.md` §1.1
 and §1.3, `client_objects.md` §3, the plans for 6.0b, 6.1, 7 and 9 and `checklists.md` ("Step 6", "Step 9", "Content
-identity"), decisions O125 and O179, and O208 (CS-S6 draft, uncommitted). Code read: `core/refusals.py`, `grid.py`
+identity"), decisions O125 and O179, and O208 (CS-S6, a660b28; the text read as a draft, unchanged). Code read: `core/refusals.py`, `grid.py`
 (`_new_region`, `MAX_REGION_ID`), `applier.py` (`_check_region`, `_on_region`, `_ignite`), `imagination.py`
 (`_within_world_rules`, the region-count refusal), `scene.py` (`SCENE`), `inputs.py` (the header's entries),
 `tick_digest.py`, `frames.py`, `adapters/sem/bridge.py` (`region_parts`), `adapters/loaders.py`, `fuel_catalogue.py`,

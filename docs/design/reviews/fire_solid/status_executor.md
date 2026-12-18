@@ -7,7 +7,7 @@ as it stands, and the original text at `cf75791` for what each finding named. Be
 with `checklists.md` (Step 9, S3) and `foundations_plan.md` row 6. In the code I read `applier.py` (`_check_region`,
 `_strike`, `_ignite`), `deposit.py`, `frames.py`, `reductions.py`, `damage/`, `grid.py`, `imagination.py`
 (`requests`), `scene.py` (`SCENE`), `schema.py`, `chemistry.py`, `bridge.py` and `docs/generated/fields.md`. I checked
-`O208` (CS-S6 draft, uncommitted) read-only. I recomputed §4.6's spread table from
+`O208` (CS-S6, a660b28; the text read as a draft, unchanged) read-only. I recomputed §4.6's spread table from
 `_durable/fire_solid_review/scratch/fold/features.txt`, and I ran §4.2's exact frozen-T update in plain Python
 (scratch only) near and at n = 1. No row depends on chemistry code: the solid's rate law isn't built on main or on
 #175. `origin/phase1/validity-floor` was at 295ae7a when I read it (291f337 is its parent merge), and it carries

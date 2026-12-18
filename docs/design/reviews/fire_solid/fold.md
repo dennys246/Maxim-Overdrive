@@ -1,6 +1,6 @@
 # Fold: `fire_solid.md` design review, round 1 (2026-11-20)
 
-**Status pass, 2026-12-18 (O25; CS-S6 item 7, O208, a CS-S6 draft when this pass ran).** Six independent readers,
+**Status pass, 2026-12-18 (O25; CS-S6 item 7, O208, committed in CS-S6 as a660b28 with the text the readers read as a draft).** Six independent readers,
 one per lens (Executor, Architecture, Wire and trust, Physics, Determinism and performance, Bio-faithful), set every
 status below from the tree at a1b591d, with #175 (`phase1/validity-floor`, unmerged) read where chemistry mattered.
 None of them is `fire_solid.md`'s author or 6.0b's builder. Each status's evidence is in `status_<lens>.md` beside
