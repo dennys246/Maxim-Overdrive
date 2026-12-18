@@ -10,6 +10,7 @@ mini, at the commit named below: both gave the same output, and every log's repl
 | `20261217T222148.jsonl` | session 1, the owner's untuned baseline (checked 2026-12-17) | `994de1d` |
 | `20261218T124656.jsonl` | session 2, the owner's re-baseline after O199's fix pass (checked 2026-12-18) | `800555b` |
 | `20261218T132617.jsonl` | session 3, the owner's, with the fire-word change (checked 2026-12-18) | `6856621` |
+| `20261218T150330.jsonl` | session 4, the owner's, with the heard label (checked 2026-12-18) | `e876583` |
 
 To check one: `git worktree add <dir> <commit>`, then from `<dir>/spikes/slice2`, with a venv whose `simcore` is that
 commit's (`PYTHONPATH=<dir>/src`), run `python -m slice2_server replay <log>` and `metrics <log>`.

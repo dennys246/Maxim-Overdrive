@@ -17,7 +17,7 @@ week 2's close, as slice 1's was.
 | 1 | owner | none (baseline) | | | `20261217T222148.jsonl` |
 | 2 | owner | none: the new baseline after O199's fix pass | | session 1 found bugs, not tuning (O199) | `20261218T124656.jsonl` |
 | 3 | owner | "the fire" is a target, and a fire word alone asks for a spray (owner's choice) | the burning fuel the AI can spray nearest its camera; before, none | session 2: 0 of 11 lines to the AI understood; this rule, replayed on them, understands 2 | `20261218T132617.jsonl` |
-| 4 | | the AI's heard label: "AI heard you: <act>", or "AI heard you (no action asked)" (owner's choice) | "AI heard: <act>" or "AI heard: no request" | session 3: the owner read "no request" as no reply, though the AI answers every line it hears | |
+| 4 | owner | the AI's heard label: "AI heard you: <act>", or "AI heard you (no action asked)" (owner's choice) | "AI heard: <act>" or "AI heard: no request" | session 3: the owner read "no request" as no reply, though the AI answers every line it hears | `20261218T150330.jsonl` |
 
 ## Sessions
 
