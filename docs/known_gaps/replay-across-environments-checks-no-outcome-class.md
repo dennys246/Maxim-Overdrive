@@ -16,6 +16,8 @@ newest directory under `tests/fixtures/replay/`, recorded in ubuntu:26.04 on lin
 only where every bit entry matches: on CI's pinned Linux runners whose CPU features equal the recording's. On every
 macOS job, every developer's Mac, and a Linux runner with other CPU features, the golden checks only that its world part
 matches and that replay doesn't raise (step 6c delta round, Determinism NS2). A law change that moves outcomes on arm64
-alone would pass every such run. Measured so far, on `v0/alley.log`: the golden's 14 digests are equal under numpy's
-X86_V2 and X86_V3 dispatch, and on ubuntu 24.04 and 26.04; an arm64 recording (macOS) differs from it in tick 3's digest
-alone, of 14.
+alone would pass every such run. Measured on `v0/alley.log`: the golden's 14 digests are equal under numpy's X86_V2 and
+X86_V3 dispatch, and on ubuntu 24.04 and 26.04; an arm64 recording (macOS) differs from it in tick 3's digest alone, of
+14. On `v1/alley.log` (step 5a, re-recorded after the code round's fold), an arm64 recording (macOS, numpy 2.5.5)
+again differs in tick 3's digest alone, of 14, and in nothing else but the header's environment; the x86 dispatch and
+ubuntu-version comparisons are unmeasured on `v1/`.
