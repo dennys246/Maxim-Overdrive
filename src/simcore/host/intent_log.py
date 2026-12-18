@@ -33,8 +33,11 @@ from simcore.core.digest import canonical
 from simcore.core.intents import LogRecord, read_record, record_document
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, ListOf, Nested, Real, Schema, Whole
-from simcore.core.simulation import Simulation, TickReport
+from simcore.core.simulation import Simulation
 from simcore.core.tick_digest import SCHEME as TICK_SCHEME
+from simcore.host.intent_log_v0 import TICK_V0, from_v0, to_v0
+from simcore.host.lane_chains import NO_LANES, Chains, LaneLine
+from simcore.host.log_step import Ending
 from simcore.protocol.messages import PROTOCOL
 from simcore.protocol.strict_json import decode
 
@@ -42,20 +45,16 @@ __all__ = [
     "INTENT_LOG",
     "STATUSES",
     "TICK_MAX",
-    "Ending",
     "Header",
     "Log",
     "TickBatch",
-    "TickRaised",
     "TickRule",
     "encode_line",
-    "raised_name",
     "read_log",
-    "step_tick",
     "world_of",
 ]
 
-VOCABULARY = 0  # the record kinds log v0 carries: action vocabulary v0 (ignite, strike, douse) and imagine
+VOCABULARY = 0  # the record kinds v0 and v1 logs carry: action vocabulary v0 (ignite, strike, douse) and imagine
 MAX_LINE_BYTES = 2**20  # one line's budget: an imagined object's spec is its largest record
 _INT = 2**31 - 1
 TICK_MAX = 2**53 - 1
@@ -94,9 +93,9 @@ ENVIRONMENT = Schema(
         Field("dirty", Flag(), nullable=True),
     )
 )
-# sem_stimuli.md §5's slots, reserved: typed now, null until the SEM half (step 5a) fills them (O123). They are their
-# own part, carried and reported, never in the world part: §5 compares them lane by lane, so adding a row isn't a
-# mismatch (step 6c review BF1; owner, 2026-12-07).
+# boundaries.md §6.3's SEM stimulus slots. They are their own part, carried and reported, never in the world part:
+# sem_stimuli.md §5 compares them lane by lane, so adding a row isn't a mismatch (step 6c review BF1; owner,
+# 2026-12-07). v1 fills `lanes` from the world's rows, null without any (O191); the rest stay null until the agent line.
 _SEM_CONSTANTS = Schema(
     (
         Field("k_tolerance", Real(lo=0.0)),
@@ -108,14 +107,23 @@ _SEM_CONSTANTS = Schema(
         Field("cutoff_floors", Digest()),
     )
 )
+MAX_LANES = 1024  # a header's lane entries; the writer refuses a header line past MAX_LINE_BYTES (`recorder.header_of`)
+_PRODUCER = Schema((Field("law", WireName()), Field("version", Whole(0, _INT))))
+LANE = Schema(
+    (
+        Field("name", WireName()),
+        Field("derivation_version", Whole(0, _INT)),
+        Field("producers", ListOf(Nested(_PRODUCER), 64)),  # sorted (law, version) pairs: the closure upstream
+    )
+)
 SEM_SLOTS = Schema(
     (
         Field("stimulus_schema_version", Whole(0, _INT), nullable=True),
         Field("bound_frame_version", Whole(0, _INT), nullable=True),
         Field("receipt_version", Whole(0, _INT), nullable=True),
-        Field("vocabulary", Digest(), nullable=True),
+        Field("binding_vocabulary", Digest(), nullable=True),
         Field("rows", Digest(), nullable=True),  # rows by sorted name, with unit, site set and version
-        Field("lanes", Digest(), nullable=True),
+        Field("lanes", ListOf(Nested(LANE), MAX_LANES), nullable=True),  # each row lane's key, in name order
         Field("id_maps", Digest(), nullable=True),
         Field("constants", Nested(_SEM_CONSTANTS), nullable=True),
     )
@@ -150,7 +158,24 @@ HEADER = Schema(
     )
 )
 # Held by others (a bug report carries a log); it records the simulation's ticks, so it isn't content (O123).
-INTENT_LOG = Format("intent log", 0, HEADER, held_by_others=True, content=False)
+INTENT_LOG = Format("intent log", 1, HEADER, held_by_others=True, content=False, migrations={0: from_v0})
+
+
+def _check_lanes(entries: Sequence[Mapping[str, object]] | None, what: str) -> None:
+    """Refuse (``bad_shape``) a header's lanes in any form but the writer's: null without a lane, else every lane once,
+    in name order, each lane's producers once each, in (law, version) order. Replay pairs lanes by name and compares
+    their keys as listed, so a second spelling of either would hide a lane from it or change a key no writer changed."""
+    if entries is None:
+        return
+    names = [str(e["name"]) for e in entries]
+    if not names or names != sorted(set(names)):
+        message = f"{what}: lanes are null or listed once each, in name order"
+        raise Refused(message, code=RefusalCode.BAD_SHAPE, field="sem.lanes")
+    for entry in entries:
+        pairs = [(str(p["law"]), int(p["version"])) for p in entry["producers"]]  # type: ignore[attr-defined]
+        if pairs != sorted(set(pairs)):
+            message = f"{what}: lane {entry['name']}'s producers are listed once each, in (law, version) order"
+            raise Refused(message, code=RefusalCode.BAD_SHAPE, field="sem.lanes")
 
 
 @dataclass(frozen=True)
@@ -168,6 +193,8 @@ class Header:
             if doc[name] != known:
                 message = f"{what}: {name} {doc[name]}; this reader knows {known}"
                 raise Refused(message, code=RefusalCode.BAD_VERSION, field=name)
+        sem: Mapping[str, Sequence[Mapping[str, object]] | None] = doc["sem"]  # type: ignore[assignment]  # a Nested
+        _check_lanes(sem["lanes"], what)
         return cls(doc)
 
     def document(self) -> dict[str, object]:
@@ -188,6 +215,12 @@ class Header:
         return self.doc["sem"]  # type: ignore[return-value]  # the schema's Nested
 
     @property
+    def lanes(self) -> tuple[str, ...]:
+        """The names of the row lanes the header lists, in its order: none when its ``lanes`` slot is null."""
+        entries: tuple[Mapping[str, object], ...] = self.sem["lanes"] or ()  # type: ignore[assignment]  # a ListOf
+        return tuple(str(e["name"]) for e in entries)
+
+    @property
     def first_tick(self) -> int:
         return self.doc["first_tick"]  # type: ignore[return-value]  # a Whole
 
@@ -195,6 +228,12 @@ class Header:
     def config(self) -> SimConfig:
         values: Mapping[str, int] = self.doc["config"]  # type: ignore[assignment]  # the schema's Nested of Wholes
         return SimConfig(**values)
+
+
+def sem_of(simulation: Simulation) -> dict[str, object]:
+    """The SEM slots of a log of ``simulation``: its row lanes' keys, null without any; the rest null (O191)."""
+    lanes = [key.document() for key in simulation.lanes]
+    return {**EMPTY_SEM, "lanes": lanes or None}
 
 
 def world_of(simulation: Simulation) -> dict[str, object]:
@@ -211,18 +250,32 @@ def encode_line(doc: Mapping[str, object]) -> str:
     return canonical(doc) + "\n"
 
 
-def tick_line(tick: int, status: str, digest: bytes | None, raised: str | None = None) -> dict[str, object]:
-    hexed = None if digest is None else digest.hex()
-    return {"kind": "tick_digest", "tick": tick, "status": status, "digest": hexed, "raised": raised}
+def tick_line(
+    tick: int, status: str, digest: bytes | None, raised: str | None = None, lanes: LaneLine = NO_LANES
+) -> dict[str, object]:
+    """A tick line's document (§14): hashes in lowercase hex, ``lane_chains`` as ``{name, chain}`` in header order."""
+    chains = None if lanes.lane_chains is None else [{"name": n, "chain": c.hex()} for n, c in lanes.lane_chains]
+    return {
+        "kind": "tick_digest",
+        "tick": tick,
+        "status": status,
+        "digest": None if digest is None else digest.hex(),
+        "raised": raised,
+        "lanes": None if lanes.lanes is None else lanes.lanes.hex(),
+        "lane_chains": chains,
+    }
 
 
-_TICK = Schema(
+_CHAIN = Schema((Field("name", WireName()), Field("chain", WireName())))
+_TICK = Schema(  # v1's own: v0's (`intent_log_v0.TICK_V0`) stays frozen as v0 wrote it
     (
         Field("kind", Choice(("tick_digest",))),
         Field("tick", Whole(1, TICK_MAX)),
         Field("status", Choice(STATUSES)),
         Field("digest", WireName(), nullable=True),
-        Field("raised", WireName(), nullable=True),  # the exception's class, when the tick raised
+        Field("raised", WireName(), nullable=True),
+        Field("lanes", WireName(), nullable=True),  # the combined hash, in hex
+        Field("lane_chains", ListOf(Nested(_CHAIN), MAX_LANES), nullable=True),
     )
 )
 
@@ -236,6 +289,23 @@ def _decoded(line: str) -> object:
     return doc
 
 
+def _hex32(raw: object, what: str) -> bytes:
+    text = raw if isinstance(raw, str) else ""
+    if len(text) != 64 or text.strip("0123456789abcdef"):
+        raise Refused(f"{what} is 64 lowercase hex characters", code=RefusalCode.BAD_SHAPE)
+    return bytes.fromhex(text)
+
+
+def _lane_line(tick: Mapping[str, object]) -> LaneLine:
+    """A tick line's lane members as bytes, each hash 64 lowercase hex characters; where they may be is `Chains`'."""
+    lanes = None if tick["lanes"] is None else _hex32(tick["lanes"], "a tick line's lanes")
+    raw: tuple[Mapping[str, object], ...] | None = tick["lane_chains"]  # type: ignore[assignment]  # a ListOf
+    if raw is None:
+        return LaneLine(lanes)
+    chains = tuple((str(c["name"]), _hex32(c["chain"], f"lane {c['name']}'s chain")) for c in raw)
+    return LaneLine(lanes, chains)
+
+
 def _digest(raw: object, status: str, raised: object) -> bytes | None:
     """A tick line's digest: 64 hex characters exactly when the tick published, and null otherwise; and the class of
     what it raised, exactly when it didn't publish."""
@@ -245,10 +315,7 @@ def _digest(raw: object, status: str, raised: object) -> bytes | None:
         if raw is not None:
             raise Refused(f"a {status} tick has no digest", code=RefusalCode.BAD_SHAPE, field="digest")
         return None
-    text = raw if isinstance(raw, str) else ""
-    if len(text) != 64 or text.strip("0123456789abcdef"):
-        raise Refused("a published tick's digest is 64 hex characters", code=RefusalCode.BAD_SHAPE)
-    return bytes.fromhex(text)
+    return _hex32(raw, "a published tick's digest")
 
 
 # -- tick batches -----------------------------------------------------------------------------------------------------
@@ -264,6 +331,7 @@ class TickBatch:
     status: str
     digest: bytes | None
     raised: str | None = None
+    lanes: LaneLine = NO_LANES
 
 
 @dataclass(frozen=True)
@@ -284,6 +352,7 @@ class TickRule:
         self.header = header
         self._tick, self._tick_us = header.first_tick, header.config.tick_us
         self._intents: set[tuple[int, int]] = set()
+        self._chains = Chains(header.lanes)
         self.batches: list[TickBatch] = []
 
     def check(self, records: Sequence[LogRecord], where: Sequence[str]) -> None:
@@ -304,11 +373,15 @@ class TickRule:
                 raise Refused(f"{where[i]}: intent {record.intent} logged twice", code=RefusalCode.DUPLICATE_KEY)
             intents.add(record.intent)
 
-    def close(self, records: Sequence[LogRecord], status: str, digest: bytes | None, raised: str | None) -> int:
-        """End the next tick with ``records`` (already checked) and return the tick it was."""
+    def close(
+        self, records: Sequence[LogRecord], ending: Ending, lanes: LaneLine = NO_LANES
+    ) -> int:  # fmt: skip
+        """End the next tick with ``records`` (already checked), as ``ending`` and with ``lanes`` where the chain rule
+        puts them (`Chains.placed`), and return the tick it was."""
         tick = self._tick
+        self._chains.placed(tick, ending.status, lanes)
         self._intents.update(r.intent for r in records)
-        self.batches.append(TickBatch(tick, tuple(records), status, digest, raised))
+        self.batches.append(TickBatch(tick, tuple(records), ending.status, ending.digest, ending.raised, lanes))
         self._tick += 1
         return tick
 
@@ -349,6 +422,17 @@ def _record(doc: object, line: str, here: str) -> LogRecord:
     return record
 
 
+def _as_written(doc: dict[str, object]) -> dict[str, object]:
+    return doc
+
+
+# Each version INTENT_LOG reads, with how its header line is written and its tick lines' schema (sim_core §14): an
+# older log's lines are held to their own version's one form. A new version adds its row (a test holds the keys).
+FORMS: Mapping[int, tuple[Callable[[dict[str, object]], dict[str, object]], Schema]] = MappingProxyType(
+    {0: (to_v0, TICK_V0), INTENT_LOG.version: (_as_written, _TICK)}
+)
+
+
 def read_log(text: str, what: str = "intent log") -> Log:
     """A log's text as its header and tick batches, or a Refused naming the first line at fault. Every line is
     decoded strictly, must be in c14n-1 form and be the one line its value writes, and is held to its kind's reader
@@ -358,8 +442,10 @@ def read_log(text: str, what: str = "intent log") -> Log:
         raise Refused(f"{last}: every line ends in a newline, the last one too", code=RefusalCode.BAD_SHAPE)
     lines = _lines(text)
     first = next(lines)
-    header = _at(f"{what} line 1", lambda: Header.read(_decoded(first), "the header"))
-    if encode_line(header.document()) != first + "\n":
+    raw = _at(f"{what} line 1", partial(_decoded, first))
+    header = _at(f"{what} line 1", lambda: Header.read(raw, "the header"))
+    written, tick_schema = FORMS[raw["version"]]  # type: ignore[index]  # a header INTENT_LOG read is a mapping
+    if encode_line(written(header.document())) != first + "\n":  # each line in its own version's one form
         raise Refused(f"{what} line 1: not the line its header writes", code=RefusalCode.BAD_SHAPE)
     ticks, records, where = TickRule(header), list[LogRecord](), list[str]()
     for n, line in enumerate(lines, start=2):
@@ -369,62 +455,21 @@ def read_log(text: str, what: str = "intent log") -> Log:
             records.append(_at(here, partial(_record, doc, line, here)))
             where.append(here)
             continue
-        _at(here, partial(_close, ticks, doc, records, [*where, here]))
+        _at(here, partial(_close, ticks, tick_schema, doc, records, [*where, here]))
         records, where = [], []
     if records:  # a tail is still held to the tick rule
         ticks.check(records, where)
     return Log(header, tuple(ticks.batches), tuple(records))
 
 
-def _close(ticks: TickRule, doc: object, records: list[LogRecord], where: list[str]) -> None:
-    """End the due tick with ``records`` from its tick line ``doc``."""
-    tick = _TICK.read(doc, "its tick line")
+def _close(ticks: TickRule, schema: Schema, doc: object, records: list[LogRecord], where: list[str]) -> None:
+    """End the due tick with ``records`` from its tick line ``doc``, read by its log version's ``schema``: a v0 line
+    has no lane members, and gains null ones."""
+    tick = {"lanes": None, "lane_chains": None, **schema.read(doc, "its tick line")}
     if tick["tick"] != ticks.tick:
         raise Refused(f"tick {tick['tick']} where tick {ticks.tick} was due", code=_ORDER)
     ticks.check(records, where)
     status: str = tick["status"]  # type: ignore[assignment]  # a Choice
     raised: str | None = tick["raised"]  # type: ignore[assignment]  # a nullable WireName
-    ticks.close(records, status, _digest(tick["digest"], status, raised), raised)
-
-
-# -- stepping a logged tick -------------------------------------------------------------------------------------------
-
-
-def raised_name(exc: BaseException) -> str:
-    """An exception's class as a tick line names it: its ``__name__``, as a wire name (printable ASCII, no ``:``, at
-    most 64 characters) with no character c14n escapes (``"``, ``\\``), so the log a crash leaves is one its own reader
-    takes, within the writer's bound on a tick line (step 6c review, Wire S2; delta round, Wire D1)."""
-    name = "".join(c if 0x21 <= ord(c) <= 0x7E and c not in ':"\\' else "_" for c in type(exc).__name__)
-    return name[:64] or "_"
-
-
-@dataclass(frozen=True)
-class Ending:
-    """How a tick ended, as its tick line says: its status, its digest when it published, and the class of what it
-    raised when it didn't."""
-
-    status: str
-    digest: bytes | None
-    raised: str | None = None
-
-
-class TickRaised(Exception):
-    """A logged tick's step raised: ``ending`` says how the tick ended, and ``error`` is what it raised, which the
-    recorder logs and raises again and replay compares with the log."""
-
-    def __init__(self, ending: Ending, error: Exception) -> None:
-        super().__init__(f"tick ended {ending.status}: {ending.raised}")
-        self.ending, self.error = ending, error
-
-
-def step_tick(simulation: Simulation, records: tuple[LogRecord, ...]) -> tuple[Ending, TickReport]:
-    """Step one logged tick: ``published`` with its report, or `TickRaised` saying how it ended if the step raised,
-    ``unpublished`` when the clock had moved (the tick committed and its publication raised) or ``rolled_back`` when
-    it hadn't (the window rolled back). An interrupt isn't an Exception: it leaves the tick unended."""
-    tick = simulation.tick
-    try:
-        report = simulation.step(records)
-    except Exception as exc:
-        status = "unpublished" if simulation.tick != tick else "rolled_back"
-        raise TickRaised(Ending(status, None, raised_name(exc)), exc) from exc
-    return Ending("published", report.digest), report
+    ending = Ending(status, _digest(tick["digest"], status, raised), raised)
+    ticks.close(records, ending, _lane_line(tick))

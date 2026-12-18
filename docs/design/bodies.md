@@ -64,8 +64,9 @@ by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation st
   cylinder's height (the radius is the archetype's), its walking step in mm per tick, strictly less than the radius
   (the loader refuses any other, so sliding can't tunnel, tile §2.3), and every site set's positions and normals. **Every
   posture has the same site sets with the same points** (ids, count, depths, areas), so tissue's columns carry across
-  a change; the loader refuses otherwise. Reach is measured from the posture's axis segment, so a body reaches the
-  floor as easily as its chest: ANALOG, a Known gap entered with 5b's code.
+  a change; the loader refuses otherwise. **Reach** is within the posture's `reach_m` of either shoulder site
+  (`joints`), from a cited anthropometric source (O194); a fixed envelope, not a moving arm: ANALOG, a Known gap
+  entered with 5b's code.
 - **v1's postures** for `human` are `stand` (tile §2.1's cylinder, 140 mm per tick) and `crouch` (height and step
   `[engineering]`, in data) (O173 R2). Walking is motion, not a posture, and reaching is an act's moment;
   `fallen` joins with the first law that fells a body, since a posture with no producer has no caller.
@@ -192,10 +193,10 @@ The moves and the kindle keep tile §3.3's; the strike and imagine records keep 
   warmth's stand-in controller sets the effectors. An NPC's receipt for it is `accepted`, for `sem_stimuli.md` §6.2's reason.
 - **The bridge:** 5b removes the shipped bridge's `ignite` and `extinguish` affordances (`fire_model.md` §5.4: both
   leave), with their tests; NPCs reach v1's kinds through `phase1/agents`.
-- **A v0 log is refused by its vocabulary**, never migrated (DC-S5). The test reads a fixture at `intent log` v1
-  whose only difference from a valid header is `vocabulary: 0`, and asserts the refusal names `vocabulary` (plant:
-  delete the check, and it goes red); `Header.read` checks the format version first, so the v0 golden stays as the
-  format-version refusal fixture. K1's `shift` is v2 (`kinematics.md` §3.4).
+- **A vocabulary-v0 log is refused by its vocabulary**, never migrated (DC-S5). The test reads a fixture at `intent log`
+  v2 whose only difference from a valid header is `vocabulary: 0`, and asserts the refusal names `vocabulary` (plant:
+  delete the check, and it goes red); an older format migrates first (`sim_core.md` §14). K1's `shift` is v2
+  (`kinematics.md` §3.4).
 - **Ranks** are `boundaries.md` §6.2's. So a crouch and a step in one tick step crouched, and an actor's own act in
   its `leave` tick is `no_body`.
 - **Stage 1** checks types, canonical forms and the ceiling; every new kind gets a gate-registry row, every rejection
@@ -350,11 +351,10 @@ and replay, bit-identical, runs past its store's depletion, and planting its nam
 ## 9. What K1 reads from 5b (input 4)
 
 K1 (`kinematics.md` §7.1) reads: the actor table's `pos_mm` and `posture`; each posture's cylinder in micrometres
-(§3.2), for "a body inside the swept box or standing on the region's top face" (`kinematics.md` §3.3); reach from
-the posture's axis segment (`kinematics.md` §3.2); `no_body` for a bodiless actor; vocabulary v1 as v2's base and
-its ranks (§6.1); and the item table, outside `body-protected` (§2). Resting items are not cells (§5.1), so a slid
-door passes through one, and the motion step re-rests them when K1 changes topology (§5.2); K1 states anything
-further it does with items in its swept box.
+(§3.2), for "a body inside the swept box or standing on the region's top face" (`kinematics.md` §3.3); reach (§3.2);
+`no_body` for a bodiless actor; vocabulary v1 as v2's base and its ranks (§6.1); and the item table, outside
+`body-protected` (§2). Resting items are not cells (§5.1), so a slid door passes through one, and the motion step
+re-rests them when K1 changes topology (§5.2); K1 states anything further it does with items in its swept box.
 
 ## 10. Slice 1's four findings (input 3)
 
@@ -403,9 +403,9 @@ further it does with items in its swept box.
 
 ## 12. What 5b breaks in the replay golden
 
-- **The vocabulary:** 6c's golden (`tests/fixtures/replay/v0/`) is in v0 and stays committed as the format-version
-  refusal fixture (§6.1); 5b records `v1/` on CI's Linux image (O152, O153).
-- **The record, the log format and the tick digest:** record v1 (`boundaries.md` §6.2), `intent log` v1
+- **The vocabulary:** 6c's and 5a's goldens (`tests/fixtures/replay/v0/`, `v1/`) are in vocabulary v0 and stay
+  committed as its refusal fixtures (§6.1); 5b records `v2/` on CI's Linux image (O152, O153).
+- **The record, the log format and the tick digest:** record v1 (`boundaries.md` §6.2), `intent log` v2
   (`sim_core.md` §14) and scheme `sha256/raw-2` with its new members (`sim_core.md` §9).
 - **The header's world part** (`boundaries.md` §6.3): scene v2 (tile §1.3), `actions.yaml` v1, protocol 1, the
   `registry` digest (new `body_points` fields), the new content and the body and need laws.
