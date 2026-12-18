@@ -5,8 +5,8 @@ slug: cutoff-heat-bound-is-per-kilogram-of-the-object
 title: The cutoffs' heat bound is per kilogram of the object, not of what a burnt-out node holds
 date: '2026-12-17'
 kind: physics
-gate: 'none: `FuelCatalogue` bounds the unreleased heat per kilogram of the object, each reactant at its largest share (fire_solid §4.2, O190 R5)'
-closes_at: 'when a source or a run grades a burnt-out node cooled below its cutoffs; §4.6''s cone runs, graded at 300 s, never reach one'
+gate: 'until the floor''s build, FuelCatalogue''s per-object bound (O190 R5); after it, 6.1''s §4.6 runs with each set''s cited floor (validity_floor.md §2)'
+closes_at: 'when 6.1''s §4.6 runs, with each set''s cited floor, keep every graded feature within tolerance: a burnt-out node, where FDS keeps reacting below the floor, is a verification distance they measure (validity_floor.md §3)'
 ---
 fire_solid §4.2 holds the heat the cutoffs leave unreleased over 1,500 s to 0.05 K per kilogram of the object (its
 bound, each reactant at its largest share, is stated there). In a node that has burnt out and cooled below its
