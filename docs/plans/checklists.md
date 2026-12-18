@@ -339,7 +339,7 @@ fails.
 - Done (6c, `test_intent_log.py`): `invocation` stays null until Maxim's G17 stage (`boundaries.md` §6.2); a uuid,
   an executor-style `invocation_id` and any other non-null value are refused (`not_a_pid`). When the type exists, the
   refusal narrows, with its own test.
-- Action vocabulary v1 with `actions.yaml` v1, refused at v0 by version, not migrated (DC-S5), and an interim sphere-overlap
+- Action vocabulary v1 with `actions.yaml` v2, an older one refused by version, not migrated (DC-S5), and an interim sphere-overlap
   `kindle` deposit: a marked band-aid, its file listed under Phase 1 in the roadmap, removed by 6.1b. The four
   `ignite` red gates' precondition moves to it here (`torch_pilot.md` §9.4).
 
@@ -977,7 +977,8 @@ measured in the research (L3) or the reviews, **M** are from memory and must be 
   partial contact and clothing as sub-columns and layers. Closed form: the steady profile. The join and restart
   solve it directly (started uniform at the core it needs 1,060 s to settle within 0.1 K, **D**), with a test that a
   joined NPC's tissue doesn't move in its first second at ambient (PH2-N3).
-- **The core and thermoregulation** (PH2-S2 re-ruled (c), owner, 2026-11-21; Physics S1, B-F-S3): a free core node,
+- **The core and thermoregulation** (PH2-S2 re-ruled (c), owner, 2026-11-21; Physics S1, B-F-S3; the core node, a skin
+  node per point and the stand-in are Step 5b's, O201): a free core node,
   every watt booked signed in `bodies`. The plant (**M**, cite before `data/`): basal metabolism about 80 W (about
   45 W/m² over 1.8 m²); skin blood flow from strong vasoconstriction (tens of mL/min) to full vasodilation (about
   6–8 L/min, Rowell); sweat up to about 1–2 L/h, 1 L/h evaporated being about 675 W at 2.43 MJ/kg; shivering up to

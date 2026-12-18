@@ -321,7 +321,7 @@ Documents marked † were edited on this branch; the rest are 6.1b's, with its c
 | † `sim_core.md` §6, §9 | the pilot input and its resolver; its digest member |
 | `sim_core.md` §1, §3, §6, §9; `boundaries.md` §5's writer table | at 6.1b, `sources` and `source_exposure` retire (digest members 2 and 3) with `ignite`'s and `douse`'s writer rows; 6.1b's commit records the one break (§12's rule) |
 | `sem_stimuli.md` §6.2's T11 sweep | 6.1b's tests include the off-face and cell-target `applied`-with-no-deposit cases (§4.1) |
-| `data/world/actions.yaml` | `kindle`'s `max_flux_w_m2`, `max_duration_s`, `min_radius_m`; a version bump over 5b's v1, with a refusal test |
+| `data/world/actions.yaml` | `kindle`'s `max_flux_w_m2`, `max_duration_s`, `min_radius_m`; a version bump over 5b's v2, with a refusal test |
 | `content/items/torch.yaml` | the version after 5b's sphere-era file: `flux_w_m2`, `radius_m`, `max_duration_s`, `restrike_s`; its loader checks them against the ceiling at load, with a gate-registry row |
 | `tests/test_act_validation.py` | `test_every_verification_grid_is_at_least_as_fine_as_the_smallest_action`'s 0.2 m floor gives way to §6's two-strip floor |
 | `tests/test_cross_tier.py`, `test_determinism.py`, `test_exposure.py`, `test_deposit.py` | the heat-source tests that drive `ignite` or `sources` are deleted with them or rehomed on the pilot, each named in 6.1b's commit |

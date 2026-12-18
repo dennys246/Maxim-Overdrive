@@ -401,7 +401,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
     exists any non-null value that isn't a pid.
 - **The record's `seq`** is the client message's (`tile_and_client.md` §3.3).
 - **`join` and `leave` lines** are network-lane records: no `seq` or `apply_us`, keyed `(apply_tick, kind_rank, 0,
-  actor_id, 0)`, so a `join` and a `leave` in one tick, one actor's included, never tie. The host stamps `actor_id`
+  actor_id, 0)`, so a `join` and a `leave` in one tick, one actor's included, never tie; lifecycle lines alike, carrying `body_key`. The host stamps `actor_id`
   at the door, before logging, from its own counter, which advances on every stamp and never reads the world; it
   stamps a join's id and apply tick together, so ids rise with `apply_tick`. A refused join consumes its id. Ids
   start at 1 and are never reused in a log's lineage (a rejoin is a new id). The counter is seeded from the world's
@@ -424,10 +424,10 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 <!-- contract: ordering.key: (apply_tick, kind_rank, apply_us, actor_id, seq) -->
 - **One ordering key, stated here and nowhere else (foundations DR-S3, Wire S4; supersedes `realtime_lanes_coop.md`
   §4.2's arrival-order `host_seq`):** `(apply_tick, kind_rank, apply_us, actor_id, seq)`. Controls and joins rank
-  before intents: `kind_rank` `[engineering]` is `join` 0, `leave` 1 (so a tick applies its joins, then its leaves, each in `actor_id` order), `time` 10, moves, posture and gaze 20,
+  before intents: `kind_rank` `[engineering]` is `join` 0, `leave` 1, `agent_ready` 2, `agent_failed` 3 (O201), `time` 10, moves, posture and gaze 20,
   `kindle`, `strike`, `douse`, `imagine`, grab, drop and regulate 30, and `ignite` (vocabulary v0 only) 30, host
   commands (§6.1's: advance, rig selection, save, load, admin `set_material`) 40, so a tick's world actions apply before the host's own operations (owner, 2026-11-21, via
-  phase1/sim-clock), leaving room. The log is written in that order, so a replay never sorts. Float accumulations over
+  phase1/sim-clock). The log is written in that order, so a replay never sorts. Float accumulations over
   named collections (today the deposit over `sources`) iterate in sorted-key order. Ordering keys are
   integers (D-N2).
 - **Replay calls nothing live:** no model, no Maxim, no clock, and **never the response cache**
@@ -491,7 +491,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 |---|---|---|
 | `Simulation.from_scene`, the save's construction half | cells, regions, through `Topology`; the scene's items; at load, body and item state | construction (opens the window before the clock starts) |
 | the applier: strike | a damage `Load` (`sim_core.md` §5.1) | intent application |
-| the applier: ignite, douse | `sources` | intent application |
+| the applier: kindle, douse | `sources`, pilots | intent application |
 | the applier: `imagine` (stage 2, `imagination.judge`) | topology requests, in its record's batch | intent application |
 | the applier: join, leave, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors | intent application |
 | the motion step | motion state, pose, resting items' points | motion |

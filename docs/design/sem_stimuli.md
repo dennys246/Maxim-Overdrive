@@ -495,9 +495,9 @@ This document's decisions (20 rulings) are kept as records, with their dates, ow
 | Step | Work |
 |---|---|
 | 5a (O177) | §5's lanes and header slots, §7.1's seams, the `forbidden` lists by module |
-| 5b (bodies) | `join`, `leave`, lifecycle records, `body_points` (O177); `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node with its metabolic source and closed-form steady state; the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and `regulate` intents with their gates |
+| 5b (bodies) | `join`, `leave`, lifecycle records, `body_points` (O177); `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node, its metabolic source; a skin node per point, its convection and radiation, warmth's stand-in (O201); the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and `regulate` with their gates |
 | `phase1/agents` | `stimuli/wire.py`, `schema.py`'s rows, site sets and binding validation, the `BoundFrame` codec, receipts and goldens, each versioned with a gate row; `adapters/agents`, its contract and closure test, value and thread checks; the overlap gate; the environment entity; D10; D14's Known gap |
-| with `tissue_temperature`, before Phase 4 | the `StimulusModel` protocol, `frame.py`, `reduce.py`, `events.py`, the stimuli contracts, §7.4's checks; the laws, in the checklist's order (B28 first), the thermoregulatory plant and stand-in among them; the save's body state; §6.3's gates; the first body, its YAML digest, worker check and `lint_body_rest.py`; T16a–c, T17 |
+| with `tissue_temperature`, before Phase 4 | the `StimulusModel` protocol, `frame.py`, `reduce.py`, `events.py`, the stimuli contracts, §7.4's checks; the three-layer column, contact, occlusion and refresh (B28 first); the save's body state; §6.3's gates; the first body, its YAML digest, worker check and `lint_body_rest.py`; T16a–c, T17 |
 
 `foundations_plan.md` owns order; the checklist owns the items.
 

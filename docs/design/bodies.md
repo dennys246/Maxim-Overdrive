@@ -15,7 +15,7 @@ held-thing stimulus).
 **Builds:** the actor table, body motion, the walk grids and A\* (tile §2.3); body archetypes and items as data
 with their loaders (roadmap row 3b); postures with their own sites (§3); gaze (§3.3); appearance as server state
 (§4); one held thing per body, grabbed and dropped, and the acts a held thing offers (§5, O171 R1); action
-vocabulary v1 with `actions.yaml` v1 and the `join` and `leave` records (§6); the `Frame`'s bodies part (§7); the
+vocabulary v1 with `actions.yaml` v2 and the `join` and `leave` records (§6); the `Frame`'s bodies part (§7); the
 need registry, with warmth (the core node) as its first need and a test-only need (§8); the SEM contract's 5b half
 (`sem_stimuli.md` §3.1, §4.5, §7.1, §7.3) and the held-thing rows (§2.2 there, O174); the efference-copy fields (tile §3.1); the `bodies` message at
 protocol 1, with its Godot decoder and wire goldens (§7.1, O172 R4).
@@ -223,7 +223,7 @@ The moves and the kindle keep tile §3.3's; the strike and imagine records keep 
 reserved code tile §3.4 gives the moves, `kindle`, `grab` and `drop`, whose class strings move from step 6 to 5b where
 they name step 6. The generated table (`generated/refusals.md`) is the vocabulary's owner.
 
-### 6.4 `data/world/actions.yaml` v1
+### 6.4 `data/world/actions.yaml` v2
 
 Tile §3.2 owns its keys. `regulate`'s ceilings are its effectors' ranges, declared in each need file (§8.2) and read
 into `ActionLimits` at construction, so a new effector edits no `actions.yaml`; each is intersected at stage 2 with
@@ -407,7 +407,7 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
   committed as its refusal fixtures (§6.1); 5b records `v2/` on CI's Linux image (O152, O153).
 - **The record, the log format and the tick digest:** record v1 (`boundaries.md` §6.2), `intent log` v2
   (`sim_core.md` §14) and scheme `sha256/raw-2` with its new members (`sim_core.md` §9).
-- **The header's world part** (`boundaries.md` §6.3): scene v2 (tile §1.3), `actions.yaml` v1, protocol 1, the
+- **The header's world part** (`boundaries.md` §6.3): scene v2 (tile §1.3), `actions.yaml` v2, protocol 1, the
   `registry` digest (new `body_points` fields), the new content and the body and need laws.
 - More ticks publish a `Frame` (tile §4), which breaks no digest: the digest is taken every tick.
 5b's commit names each break, as `sim_core.md` §12 asks; goldens change only on a recorded change.
