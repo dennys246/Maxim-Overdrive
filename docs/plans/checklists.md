@@ -325,6 +325,10 @@ fails.
   3; delta D2-BF-2), with a test that its write lands under that token on a tick with no cell window.
 - Intent log v2 (O191): a v1 log migrates (`sim_core.md` §14); a test reads `tests/fixtures/replay/v1/` whole and
   refuses it on replay by its vocabulary (`bodies.md` §6.1); the first golden with non-null `lanes` (Determinism D6).
+- A lane difference confined to a tick whose publication raised (from the SEM 5a code round, Determinism N1; owner,
+  2026-12-18): that tick is never chained, so the difference is lost, not carried forward. `sim_core.md` §14 states
+  the loss, or the chain carries it, and a test plants a lane difference on a raising tick and shows which. Trigger:
+  the first golden with non-null `lanes`, above.
 - `join` and `leave` (`bodies.md` §6.2, `boundaries.md` §6.2; from the SEM 5a half, O177): a golden per line kind; two
   joins stamped before their tick applies get distinct ids from the host's counter and apply in `actor_id` order (plant:
   stamp from the world's `last_actor_id`, and the recorder refuses the tick); a join and a leave of one actor in one
