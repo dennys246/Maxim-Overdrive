@@ -1,0 +1,19 @@
+# Probe 3: a worm, a chain of segments nested 5 deep, same names repeated
+body:
+  name: worm
+  entity_type: creature
+  children:
+    - name: seg1
+      entity_type: segment
+      modulators: {muscle: {sensors: {tone: {unit: ratio, range: [0,1], initial: 1.0}}, affordances: {crawl: {params: {}, requires: {integrity: 0.2}}}}}
+      children:
+        - name: seg2
+          entity_type: segment
+          modulators: {muscle: {sensors: {tone: {unit: ratio, range: [0,1], initial: 1.0}}, affordances: {crawl: {params: {}, requires: {integrity: 0.2}}}}}
+          children:
+            - name: seg3
+              entity_type: segment
+              modulators: {muscle: {sensors: {tone: {unit: ratio, range: [0,1], initial: 1.0}}, affordances: {crawl: {params: {}, requires: {integrity: 0.2}}}}}
+            - name: seg3
+              entity_type: segment
+              modulators: {muscle: {sensors: {tone: {unit: ratio, range: [0,1], initial: 1.0}}}}

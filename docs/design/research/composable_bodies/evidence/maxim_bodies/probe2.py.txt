@@ -1,0 +1,36 @@
+import logging, sys
+logging.basicConfig(level=logging.WARNING, format="LOG %(levelname)s %(name)s: %(message)s")
+from pathlib import Path
+from maxim.embodiment.spec import load_spec
+from maxim.embodiment.body import Embodiment
+from maxim.embodiment.tool_bridge import generate_tools_for_entity
+from maxim.tools.registry import ToolRegistry
+P = Path(sys.argv[1])
+(P / "dup.yaml").write_text("""
+body:
+  name: worm
+  entity_type: creature
+  children:
+    - {name: seg, entity_type: segment, modulators: {muscle: {sensors: {tone: {unit: ratio, range: [0,1], initial: 1.0}}, affordances: {crawl: {params: {}}}}}}
+    - {name: seg, entity_type: segment, modulators: {muscle: {sensors: {tone: {unit: ratio, range: [0,1], initial: 1.0}}, affordances: {crawl: {params: {}}}}}}
+""")
+s = load_spec(P / "dup.yaml")
+print("dup children:", [c.name for c in s.root_entity.children])
+try:
+    ts = generate_tools_for_entity(s.root_entity, ToolRegistry())
+    print("dup tools:", sorted(t.name for t in ts))
+except Exception as ex:
+    print("dup tools REFUSED:", type(ex).__name__, ex)
+s = load_spec(P / "q_tree_ok.yaml")
+emb = Embodiment(s.root_entity)
+ents = {e.name: e for e in s.root_entity.walk()}
+for n in ("leg_fl", "leg_fr", "torso"):
+    m = next(iter(ents[n].modulators.values()))
+    m.apply_damage(0.95)
+try:
+    ev = emb.evaluate_failures()
+    print("evaluate_failures:", ev)
+except Exception as ex:
+    print("evaluate_failures raised:", type(ex).__name__, ex)
+print("root vital_metrics:", dict(s.root_entity.vital_metrics))
+print("disabled:", sorted(emb.get_disabled_affordances()))

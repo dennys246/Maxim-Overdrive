@@ -109,6 +109,20 @@ Each entry says which half each piece of work is.
 | **Status** | stage 1 pre-registered 2026-11-22 (`spikes/specgen/freeze.sha256`); S and R measured on the mini; not run |
 | **Next** | write the generator and the scorer under `spikes/specgen/`; run S, then R in windows the owner sets (about 9 h and 62 h on the mini) |
 
+## Composable bodies: creatures and sizes from verified parts
+
+| | |
+|---|---|
+| **Goal** | Bodies composed from verified part kinds (torso, limb segment, head, tail segment, wing) joined at sockets from a root, so creators build animals, worms and large bosses, with the human as the standard; capabilities follow from the parts present (owner's direction, 2026-12-17, not yet a ruling) |
+| **Documents** | research in `../design/research/composable_bodies/` (Maxim's body grammar and substrate-primary runtime, read and run at Maxim `109f07901`; collision shapes from parts); `body_standard_note.md` R1–R3; `creator_content_note.md` CC5, CC6; `character_style_guide.md` §2 |
+| **Contract** | to design: part kinds as engine components, each verified over a size range the loader holds; sockets and the part tree in the archetype format (`../design/bodies.md` §3); each posture's part poses; a collision proxy and mass, heat store and skin area derived from the parts, never authored; walk grids keyed on radius and height, or size classes; capabilities derived from parts; what an NPC senses of another's body |
+| **Laws** | derived mass properties (parallel axis theorem); per-part heat, already local per skin point; gait speed scaled by size (Froude number). Collision first as the smallest upright cylinder holding the posed parts, which keeps movement kinematic; a capsule chain for long bodies only when one is authored; Newtonian dynamics is D32's, not this entry's |
+| **Decided** | the base is the part-level spec and every drawing is a view (O91); creators compose verified engine mechanisms (CC6); step 8's figure is generated from the part tree (style guide §2) |
+| **Status** | not started. The research found: collision shape is geometry, not Newton; Maxim's loader accepts any part tree but nothing it ships uses one, and `requires`, derived health, `world_set_axis` and sensor names assume one flat root (lesson 77); substrate-primary runs with no LLM but chooses actions without arguments and runs on the wall clock |
+| **Prerequisites** | step 5b's code and step 8's figure; CC6's mechanism-catalogue design; the Maxim gaps in `research/composable_bodies/maxim_bodies.md`, raised through Maxim's process with OD-C10 |
+| **Open** | the step-per-tick rule (`tile_and_client.md` §2.3) checks translation only, so a long turning body can tunnel, and a small radius caps speed; parts thinner than 0.4 m need band-gated outcomes; size classes or continuous sizes; fingers as a part kind, when a close camera arrives |
+| **Next** | at the trigger (5b's code and step 8 merged): re-read Maxim at its `origin/main`, then a design note with a Bio-faithful lens; nothing before |
+
 ## How this file is kept
 
 - **An entry changes in the same commit** as the work or ruling that changes it.
