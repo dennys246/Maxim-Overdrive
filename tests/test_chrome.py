@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import itertools
 import os
 import re
 import subprocess
 import sys
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -238,14 +240,30 @@ def test_a_browser_that_keeps_sending_cannot_hold_a_wait_past_its_deadline(
 ) -> None:
     # Review round 1, lanes S2, and delta 1, D1 and D6: the deadline was checked only while the pipe was idle, so
     # events without end held a wait for ever, and bytes with no message end were bounded only by the size cap. The
-    # refusal names the check under test: the idle path's says only "no reply before the deadline".
+    # refusal names the check under test: the idle path's says only "no reply before the deadline". Delta 2, N1: the
+    # deadline passes on a clock the test moves, the moment the wait has read a chunk, so a pause in the fake's
+    # sending can never decide which check fires.
+    passed = [False]
+    ticks = itertools.count()  # past the deadline, each reading is a second later, so the exit's close ends too
+    clock = SimpleNamespace(monotonic=lambda: 3600.0 + next(ticks) if passed[0] else 0.0)
+    chunk = chrome.Browser._chunk
+
+    def chunk_then_pass_the_deadline(self: Any, deadline: float) -> bytes:
+        data: bytes = chunk(self, deadline)
+        passed[0] = armed[0]
+        return data
+
+    armed = [False]
+    monkeypatch.setattr(chrome, "time", clock)
+    monkeypatch.setattr(chrome.Browser, "_chunk", chunk_then_pass_the_deadline)
     monkeypatch.setattr(chrome, "TIMEOUT_S", 0.5)  # the exit's wait: a sending fake never reads its close
     monkeypatch.setattr(chrome, "MAX_MESSAGE", 1 << 40)  # so only the deadline can end a trickle
     with chrome.Browser(_fake(tmp_path, mode), tmp_path / "work") as b:
-        # answered (a start-up's deadline, not the shortened one): the sending has begun, so the pipe is never idle
+        # answered before the clock moves: the sending has begun, so the pipe is never idle
         assert b.call("Browser.getVersion", {}, timeout_s=60) == {}
+        armed[0] = True
         with pytest.raises(chrome.ChromeError, match="no reply before the deadline, though it kept sending"):
-            b.call("Browser.getVersion", {}, timeout_s=0.5)
+            b.call("Browser.getVersion", {}, timeout_s=60)
 
 
 def test_a_browser_that_dies_between_commands_is_refused_with_its_last_words(tmp_path: Path) -> None:
@@ -342,7 +360,14 @@ def test_the_installer_and_the_driver_know_the_same_platform_builds() -> None:
     # Delta 1, A5: two lists, one in shell and one in Python; a third platform in one alone is a gate that can't run.
     installer = INSTALLER.read_text(encoding="utf-8")
     assert set(re.findall(r"\$(CHROME_\w+_BIN)", installer)) == set(chrome.PLATFORM_BIN.values())
-    assert set(re.findall(r"^  ([a-z0-9_-]+)\) zip=", installer, re.MULTILINE)) == {"linux-x86_64", "macos-arm64"}
+    # Delta 2, N2: each arm of the platform case, however it is laid out, names exactly one driver build.
+    block = installer[
+        installer.index('case "$platform" in') : installer.index("esac", installer.index('case "$platform"'))
+    ]
+    arms = re.split(r"^\s*[a-z0-9_-]+\)", block.split("*)")[0], flags=re.MULTILINE)[1:]
+    bins = [re.findall(r"\$(CHROME_\w+_BIN)", arm) for arm in arms]
+    assert sorted(b for found in bins for b in found) == sorted(chrome.PLATFORM_BIN.values())
+    assert all(len(found) == 1 for found in bins)
 
 
 def test_the_gate_checks_chrome_before_the_tests_and_switches_its_page_tests_on() -> None:
