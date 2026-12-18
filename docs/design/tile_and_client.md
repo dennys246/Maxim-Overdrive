@@ -101,7 +101,7 @@ measurement. `stable_dt` is 46.9 s at 0.1 m: one substep per 0.5 s physics step.
 |---|---|---|
 | collision cylinder | radius 0.25 m, height 1.8 m | `[engineering]`; shoulder width *from memory* |
 | walk speed | 140 mm per tick (1.4 m/s) | *from memory, to verify* |
-| reach | 1.5 m, 3-D, from the body's axis segment (feet to head) (DC-N9) | `[engineering]` |
+| reach | per posture, from its shoulder sites (`bodies.md` §3.2; O194) | cited source |
 | heat store | 70 kg × 3,500 J/kg·K = 245 kJ/K | *from memory, to verify* |
 | convection | h = 10 W/m²·K over 1.9 m² | *from memory, to verify* |
 | radiation | ε = 0.95; projected area 0.5 m² toward a source | *from memory, to verify* |
