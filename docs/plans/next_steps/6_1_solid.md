@@ -1,10 +1,10 @@
 # Step 6.1: the 1D solid, verified and graded (`phase1/solid`)
 
-`fire_solid.md`'s third piece: the 1D solid per part, verified against FDS and graded against cone data (R0 PMMA,
-R1 pine), §4 and §6. **Start when 6.0b and chemistry v1 have both merged** (§0: "6.1 follows 6.0b"; chemistry v1,
-O125, holds the transitions, RAMPs and thermal properties the solid reads, and the owner's D2 ruling on §4.2's
-cutoff). If either hasn't, stop and tell the owner. S1 runs beside you (O156 (6)); step 7 may too. 6.1b follows you.
-Follow [`rules.md`](rules.md).
+`fire_solid.md`'s third piece: the 1D solid per part, verified against FDS and graded against cone data (R0 PMMA, R1
+pine), §4 and §6. **Start when 6.0b, chemistry v1 and the validity floor's build have merged** (§0: "6.1 follows
+6.0b"; chemistry v1, O125, holds the transitions, RAMPs and thermal properties the solid reads; the floor,
+`validity_floor.md`, O197, is §4.2's lower limit). If any hasn't, stop and tell the owner. S1 runs beside you (O156
+(6)); step 7 may too. 6.1b follows you. Follow [`rules.md`](rules.md).
 
 **Your one job:** each fuel part's solid conducts, absorbs, reacts, regresses, flashes and goes out as §4 writes it,
 our numerics agree with FDS within a tolerance set from FDS's own spread before our solver runs, and the cone
@@ -14,18 +14,20 @@ grading is reported honestly, held out.
 
 1. **Conduction and absorption** (§4.1): backward Euler in delta form, a hand-written Thomas solve, in-depth
    absorption as FDS's Technical Reference Guide defines it, back faces per dataset.
-2. **Kinetics** (§4.2) as the owner's D2 ruling left it, with the frozen-T update exact for any n.
+2. **Kinetics** (§4.2) below and above each reaction's cited floor (`validity_floor.md` §1), with the frozen-T update
+   exact for any n.
 3. **Regression and the step** (§4.3): once per 0.5 s physics step, independent of dx.
 4. **Ignition, flame flux and extinction in a cone** (§4.4), with the loader refusing m''_ext ≥ m''_flash and the
    exposing test proven by setting m''_ext above m''_flash.
 5. **Verification** (§4.6): FDS 6.11.1 on MaCFP's gasification inputs, in the configuration we implement; the
    tolerance written before our solver's first run, from FDS's spread. FDS's outputs committed as fixtures are listed
-   with source and licence first (B8). Ask the owner where the reference install is; never write inside
+   with source and licence first (B8). Each set runs with its cited floor, and every graded feature stays within
+   tolerance (`validity_floor.md` §2, O197 R6). Ask the owner where the reference install is; never write inside
    `.worktrees/_tools` (`rules.md`).
 6. **Validation and the fit** (§4.5): the pre-registered fitter (objective, bounds, seeds) committed before it runs;
    held-out grading for R0 and R1; a miss ships as a Known gap with its numbers (CLAUDE.md's three kinds of bar), and
    nothing is tuned to pass.
-7. **§6's tests that belong to 6.1** (the closed forms, equilibrium, the cutoff and positivity, dt halving, nodes
+7. **§6's tests that belong to 6.1** (the closed forms, equilibrium, the floor and positivity, dt halving, nodes
    halved, flash at two steps, the non-uniform heater, the coupling frequency, the work counters, offset and subset at
    1 and N threads), each with the failure §6 names. §6's bars that predate the 2026-11-21 rule (within 1 K, > 10%,
    max(0.5 s, 3%), max(1 s, 5%)) are derived before measurement from the scheme's error at the spacing, never wider
