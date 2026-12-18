@@ -29,4 +29,5 @@ The owner accepted the macOS build the mini runs as trust on first use ("yes, ac
 relayed, 2026-12-18 UTC): its SHA-256 in `ci/chrome.env` is the author's own measurement of the first download;
 Google publishes no checksums for Chrome for Testing, so none was compared, and the binary carries only an ad hoc
 signature. The pin proves later installs match that download, not that it was genuine. The Linux pin, which only CI
-installs, was measured the same way; no ruling covers it yet.
+installs, was measured the same way, and the owner accepted it on the same terms ("yes, accept the Linux pin too",
+2026-12-18 UTC).

@@ -95,7 +95,7 @@ Delta 4 read 3db3f1b: 0 BLOCKER, 0 SHOULD-FIX, 2 NIT new in the fold, and a SHOU
 |---|---|---|
 | The exit code is read before the process has ended, so a refusal says "exit None" and its test fails about 1 run in 18 (P0) | `_exit_code` waits for the process, as long as any other wait, and says `None` only if it outlives that. Red first: a fake whose pipe ends a second before it exits failed three runs in three. Tests: that fake, and one that never exits. Planted: `poll()` back, red; no timeout handler, red. 21 of 22 whole-file runs under `-n 6` green at load 88 to 174; the other had 3 failures at load 125, not captured (delta 5: O1) | fixed (delta 5) |
 | Arms after a stray `*)` are skipped (N1) | The block is cut at a line-anchored fallback arm. Planted: a `macos-*)` glob arm, red; a comment holding `*)` before a third arm, red | fixed (delta 5) |
-| The Linux pin has no ruling and nothing tracks it (N2) | Asked the owner before the push | open (delta 5: no ruling recorded yet) |
+| The Linux pin has no ruling and nothing tracks it (N2) | Asked the owner before the push; O198 records the ruling ("yes, accept the Linux pin too") | open (delta 5: no ruling recorded yet; author's: ruled since) |
 
 Fold 5's gate failed on coverage only (99.98%): `_exit_code` kept a guard no caller can reach. 407d183 makes
 `_started()` hand over the process with its pipes, so the guard is gone; no test was added to reach a dead line.
