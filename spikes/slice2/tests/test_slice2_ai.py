@@ -126,8 +126,29 @@ def test_a_tie_goes_to_the_earlier_act() -> None:
     ],
 )
 def test_words_become_a_request_from_the_closed_set_or_none(words: str, asked: str | None) -> None:
-    assert request_from(words) == asked
+    assert request_from(words, fire=None) == asked
     assert asked is None or asked in ai.REQUESTS
+
+
+@pytest.mark.parametrize(
+    ("words", "fire", "asked"),
+    [
+        ("put out the fire", "spray_stall", "spray_stall"),  # session 2: the player names the fire, not the fuel
+        ("spray the flames!", "spray_dumpster", "spray_dumpster"),
+        ("water on that blaze", "spray_stall", "spray_stall"),
+        ("put out the fire", None, None),  # no fire the AI can spray burns: the word names nothing
+        ("spray the fire on the stall", None, "spray_stall"),  # and a fuel named after it still counts
+        ("spray the dumpster fire", "spray_stall", "spray_dumpster"),  # the first target named is the one meant
+        ("spray the fire, not the dumpster", "spray_dumpster", "spray_dumpster"),
+        ("fire!", "spray_stall", "spray_stall"),  # a fire word alone is a plea to spray it
+        ("is there a fire?", None, None),  # but names nothing while no fire the AI can spray burns
+        ("hello", "spray_stall", None),  # and words with no fire word or spray word still ask nothing
+        ("spray the firewall", "spray_stall", None),  # whole words: no "fire" in "firewall"
+        ("turn the fan off, there's a fire", "spray_stall", "fan_off"),  # the fan's words come first, as before
+    ],
+)
+def test_a_fire_word_names_the_fire_the_server_decided(words: str, fire: str | None, asked: str | None) -> None:
+    assert request_from(words, fire=fire) == asked
 
 
 # --- DataCenter: what acting and talking cost ------------------------------------------------------------------------

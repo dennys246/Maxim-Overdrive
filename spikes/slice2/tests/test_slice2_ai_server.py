@@ -394,3 +394,39 @@ def test_each_speakers_voice_numbers_are_its_own(tmp_path: Path) -> None:
     m = session_metrics(path)
     assert (m["voice"]["lines"], m["voice"]["latency_p95_s"]) == (1, 1.0)  # type: ignore[index]
     assert (m["ai_voice"]["lines"], m["ai_voice"]["latency_p95_s"]) == (1, 3.0)  # type: ignore[index]
+
+
+# --- "the fire": the burning fuel the AI can spray nearest its camera (session 2) -------------------------------------
+
+
+def _burning(sim: Sim, *names: str) -> Sim:
+    for name in names:
+        assert sim.fire.kindle(name) is None
+    sim.step([])
+    if [n for n, f in sim.fire.fuels.items() if f.burning] != [n for n in sim.fire.fuels if n in names]:
+        raise RuntimeError(f"a precondition: only {names} burn")
+    return sim
+
+
+@pytest.mark.parametrize(
+    ("burning", "meant"),
+    [((), None), (("crate",), None), (("stall",), "spray_stall"), (("dumpster",), "spray_dumpster"),
+     (("stall", "dumpster"), "spray_stall")],  # the stall's centroid is 2.63 m from the lens, the dumpster's 3.44 m
+    ids=["nothing", "only-the-crate", "stall", "dumpster", "both"],
+)  # fmt: skip
+def test_the_fire_is_the_burning_fuel_it_can_spray_nearest_its_camera(burning: tuple, meant: str | None) -> None:
+    assert hearing.fire_meant(_burning(Sim(CFG), *burning)) == meant
+
+
+def test_the_fire_is_the_nearest_not_the_first_named() -> None:
+    # With the lens moved over the dumpster, both burning means the dumpster, though ai.FUELS names the stall first.
+    mind = dataclasses.replace(CFG.ai.mind, camera_x=2.0)
+    sim = Sim(dataclasses.replace(CFG, ai=dataclasses.replace(CFG.ai, mind=mind)))
+    assert hearing.fire_meant(_burning(sim, "stall", "dumpster")) == "spray_dumpster"
+
+
+def test_words_for_the_fire_reach_the_ai_as_a_request_for_the_burning_stall() -> None:
+    sim = _burning(Sim(CFG), "stall")
+    _place(sim, UNDER_THE_CAMERA)
+    heard = hearing.hear(sim, Say("put out the fire!", "ai"), voice_busy=False, last_answer_tick=None)
+    assert heard == hearing.Heard(True, Ask("spray_stall", answered=True))

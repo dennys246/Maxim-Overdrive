@@ -139,13 +139,23 @@ SPRAY_TARGETS = {
 }  # fmt: skip
 
 
-def request_from(words: str) -> str | None:
+FIRE_WORDS = frozenset({"fire", "fires", "flame", "flames", "blaze"})  # what players call it: the fire, not the fuel
+
+
+def request_from(words: str, *, fire: str | None) -> str | None:
     """The player's words as a request from the closed set, or None: a fixed map over whole words, so the same words
     always make the same request ("fantastic" holds no fan), and "put out" is a word pair. For a spray, the first
     target named is the one meant ("the dumpster, not the stall"). That rule is a game's, not language's: it misreads
     "the dumpster is fine, water the stall" and "no water on the stall, spray the dumpster" (review D4), and the
     request is logged, so a misreading shows in replay. The server logs the request as data beside the words, and
-    replay reads the request, so a redacted log replays the same (the words are blanked, the request is not)."""
+    replay reads the request, so a redacted log replays the same (the words are blanked, the request is not).
+
+    A fire word (``FIRE_WORDS``) names the target ``fire``: the spray the server decided "the fire" means, from the
+    world (``hearing.fire_meant``), or None when no fire the AI can spray burns, and then the word names nothing. A
+    fire word alone asks for a spray too ("fire!"). Of the 5 lines in sessions 1 and 2 that asked for a spray, 3 named
+    the fire and none a fuel the map knows, so all 5 asked for nothing (``playtests.md``, session 2). Safe to read
+    widely: a request only adds ``heed`` to an act the AI already has reason for (S2-3). ``fire`` is a required
+    keyword, so no caller forgets the world."""
     said = re.findall(r"[a-z]+", words.lower())
     if "fan" in said:
         if {"off", "stop", "kill", "cut"} & set(said):
@@ -153,6 +163,8 @@ def request_from(words: str) -> str | None:
         if {"on", "start", "run"} & set(said):
             return "fan_on"
     put_out = ("put", "out") in itertools.pairwise(said)  # a word pair: "input outside" is no "put out"
-    if {"spray", "sprinkler", "water", "douse", "hose", "extinguish"} & set(said) or put_out:
-        return next((SPRAY_TARGETS[w] for w in said if w in SPRAY_TARGETS), None)
+    pleaded = bool(FIRE_WORDS & set(said))  # "fire!" near a sprinkler is a plea to use it (owner, session 3)
+    if {"spray", "sprinkler", "water", "douse", "hose", "extinguish"} & set(said) or put_out or pleaded:
+        named = (fire if w in FIRE_WORDS else SPRAY_TARGETS.get(w) for w in said)
+        return next((target for target in named if target is not None), None)
     return None

@@ -16,6 +16,7 @@ week 2's close, as slice 1's was.
 |---|---|---|---|---|---|
 | 1 | owner | none (baseline) | | | `20261217T222148.jsonl` |
 | 2 | owner | none: the new baseline after O199's fix pass | | session 1 found bugs, not tuning (O199) | `20261218T124656.jsonl` |
+| 3 | | "the fire" is a target, and a fire word alone asks for a spray (owner's choice) | the burning fuel the AI can spray nearest its camera; before, none | session 2: 0 of 11 lines to the AI understood; this rule, replayed on them, understands 2 | |
 
 ## Predictions for session 1, written before it is played
 
@@ -153,3 +154,12 @@ Predictions:
 4. Held: the vendor spent 0.3 s over 2.5 kW/m² all session, at worst 2.5 kW/m²; each flee ended within 1.3 s.
 5. Not checked.
 6. Held.
+
+### The change for session 3, measured before it is played
+
+The owner chose understanding (over the puddle, and over range hearing). `ai.request_from` now takes the fire the
+server decided "the fire" means (`hearing.fire_meant`: of the stall and the dumpster, the burning one nearest the AI's
+camera), and a fire word alone asks for a spray. Replayed through session 2's 11 lines to the AI, each with the world
+as it stood: the fire word as a target alone understands 1, and with fire words alone 2. 7 lines came while only the
+crate burned, which the AI cannot spray (the carried crate-act finding), and 2 fit neither rule. A request still only
+adds `heed` to an act the AI already has reason for (S2-3), so a wider reading can't make it act unbidden.

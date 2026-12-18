@@ -10,7 +10,8 @@ Maxim decides yet (fix pass review, BF1; ``playtests.md``). Session 1 showed why
 to whichever listener was nearer, and under the camera the vendor at its stall was nearer, so eight lines meant for the
 AI reached the vendor (``playtests.md``, session 1; lesson 78).
 
-The AI hears words as a request from its closed set (``ai.request_from``), and whether it answers: not while its rack
+The AI hears words as a request from its closed set (``ai.request_from``), "the fire" as the burning fuel it can spray
+nearest its camera (``fire_meant``, after session 2), and whether it answers: not while its rack
 is down, not while its voice is still generating an answer, and not within ``reply_gap_s`` of its last answer, so a
 burst of words, or a held Enter with canned lines, is heard and costs one talk (the week 2 delta round's D3). Both go
 into the logged ``ask``; ``DataCenter.hear`` charges only an answered one.
@@ -21,7 +22,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from slice2_server.ai import request_from
+from slice2_server import ai
 from slice2_server.intents import Ask, Say
 from slice2_server.sim import CHEST_M, Sim
 
@@ -56,7 +57,20 @@ def hear(sim: Sim, said: Say, *, voice_busy: bool, last_answer_tick: int | None)
         return Heard(True)
     gap = round(sim.config.ai.mind.reply_gap_s / sim.tick_s)
     rested = last_answer_tick is None or sim.tick - last_answer_tick >= gap
-    return Heard(True, Ask(request_from(said.text), answered=rested and not voice_busy and not sim.dc.rack.tripped))
+    act = ai.request_from(said.text, fire=fire_meant(sim))
+    return Heard(True, Ask(act, answered=rested and not voice_busy and not sim.dc.rack.tripped))
+
+
+def fire_meant(sim: Sim) -> str | None:
+    """The spray "the fire" means to the AI: of the fuels it can spray (``ai.FUELS``), the burning one nearest its
+    camera, centroid to lens, or None when neither burns. Ties go to ``ai.FUELS``'s order. The server decides it with
+    the request, and the log keeps the request, so replay never asks the world again."""
+    m = sim.config.ai.mind
+    lens = (m.camera_x, m.camera_y, m.camera_z)
+    burning = [name for name in ai.FUELS if sim.fire.fuels[name].burning]
+    if not burning:
+        return None
+    return ai.SPRAY_TARGETS[min(burning, key=lambda name: math.dist(lens, sim.fire.fuels[name].centroid))]
 
 
 def record(said: dict[str, object], heard: Heard) -> list[dict[str, object]]:
