@@ -32,8 +32,8 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
 - **The SEM fold rows 5a settles** (owner, 2026-11-21: each build step names them; 5a's reviewers set each status):
   round 1 Executor S2 and A-S3; delta 1 X2, A-S10 and A2-S4; delta 2 A-S10 (the composition note cites §11.1), Y5, Y7,
   A3-S4, A3-S5, A3-N3, DP3-N2, DP3-N3 and W11; final S-F3, S-F4, N-F5, N-S2, N-S3, A3-S5 (final), DP-F-S3 and DP-F-N1.
-  #165 built most of their work, but the fold tables in `../design/reviews/sem_stimuli/` still read `open` for them: a reviewer sets each
-  status from the tree (O25).
+  #165 built most of their work, but the fold tables in `../design/reviews/sem_stimuli/` still read `open` for them: a
+  reviewer sets each status from the tree (O25).
 - **§5.1, the flow (B43):**
   - `set_material`, when the host's admin edit is built, produces `Topology` requests as `imagine` does (the rest of
     the item holds: `test_ownership.py::test_only_topology_edits_the_world`); no step names the edit yet;

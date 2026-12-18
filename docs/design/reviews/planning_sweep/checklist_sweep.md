@@ -3,8 +3,8 @@
 Scope item 5 of `docs/plans/next_steps/planning_sweep.md`, and O178 Q12 for "Step 5a". Each item of
 `docs/plans/checklists.md`'s "Step 1, the merge", "Step 3b, gates", "Step 4, verify" and "Step 5a" is done (its PR, the
 merge on `main` and a test or file that holds it today), re-homed (the section that owns it now), or dropped (with the
-reason). Every test named here was checked to exist at 9815992, and again by round 1's reviewers at 041cdce. Items 1.x, 3b.x and 4.x are numbered in section order;
-Step 5a's are numbered by their line in `checklists.md` at 9815992.
+reason). Every test named here was checked to exist at 9815992, and again by round 1's reviewers at 041cdce. Items 1.x,
+3b.x and 4.x are numbered in section order; Step 5a's are numbered by their line in `checklists.md` at 9815992.
 
 "Step 1", "Step 3b" and "Step 4" are deleted. "Step 5a" keeps only what is still open, rewritten to say what is left;
 each such row reads "kept in Step 5a".

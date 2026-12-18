@@ -10,7 +10,7 @@ Round 1 read 041cdce: `round1_architecture.md` (1 BLOCKER, 7 SHOULD-FIX, 5 NIT),
 | A-S1, E-S2 | BF3's agent-line half (the port) lost | "The agent line's PR" gains it; step 7's line names the host recorder's half only; row 240 names both homes | fixed |
 | A-S2 | 3b.b2's remainder (stage-1 parsing onto the schema at step 7) dropped | step 7 gains it; row 3b.b2 says so | fixed |
 | A-S3, W-S2, E-N1 | the gap's bounds refusal cites `fire_solid.md` §5.2 (recipe ranges) | `closes_at` and body cite §1.3, as `outside_extent` (§5.3) | fixed |
-| A-S4, E-N5 | `generation_harness.md` §2: "only an `imagine` record writes the world" is too broad and drops "specs"; no scene build calls `judge` | first rule reads "Specs enter the world only as `imagine` records"; the second says no scene build calls `judge` yet; README open item | fixed |
+| A-S4, E-N5 | `generation_harness.md` §2: "only an `imagine` record writes the world" is too broad and drops "specs"; no scene build calls `judge` | first rule reads "Specs enter the world only as `imagine` records"; the second says no scene build calls `judge` yet; README open item | fixed in part (delta 1): the shipped-prop half is a README row |
 | A-S5 | `boundaries.md`'s status line says "built" | "partly built"; README row follows | fixed |
 | A-S6, W-S3 | five code files cite the deleted "checklist step 3b" | README open item (code is outside a documents-only step) | deferred: each file's next edit |
 | A-S7, W-N3 | `chemistry.yaml`'s engine/Apache row has no ruling | row kept; README puts the classification to the owner | deferred: the owner's ruling on the PR |
@@ -25,4 +25,18 @@ Round 1 read 041cdce: `round1_architecture.md` (1 BLOCKER, 7 SHOULD-FIX, 5 NIT),
 | E-N3 | row 162 says "already listed" | "kept in Step 5a" | fixed |
 | E-N6 | a double blank line before "## Step 5b" | none found at 041cdce (no three newlines in a row) | rejected: not in the tree |
 | W-N1 | Step 5a's `reviews/sem_stimuli/fold.md` doesn't resolve from `docs/plans/`, and the statuses span four tables | "the fold tables in `../design/reviews/sem_stimuli/`" | fixed |
+| W-N2 | `generation_harness.md` says `validate`'s `agent_text`, but `validate` returns a float; the text is `SpecRejected`'s | `SpecRejected`'s `agent_text`, code and field, four places | fixed |
 | W-N4 | the records say they were checked at 9815992; HEAD merges b9028a9 | `checklist_sweep.md` says round 1 rechecked at 041cdce | fixed |
+
+## Delta 1
+
+`delta1.md` read `041cdce..50b7d4c` and set the statuses above from the tree: 15 fixed, A-S4 fixed in part (its
+deferred half is a README row), 6 deferred and E-N6 rejected. It found 0 BLOCKER, 1 SHOULD-FIX and 3 NIT. By the stop
+rule no round follows; their folds are the author's:
+
+| Finding | Fold | Status (author's) |
+|---|---|---|
+| N-1, W-N2 has no row here | row added | fixed |
+| N-2, the README's shipped-prop row cites `ip_and_licensing.md` §6, an odd owner, and omits the design choice | owner is the generation harness's, with `sim_core.md`'s; the choice between construction calling `judge` and `imagine` records at tick 0 is named | fixed |
+| N-3, the exit test reads "grew: records_layout.md" against `origin/main` b113e46 | `main` merged before hand-off | fixed by the merge |
+| N-4, three lines past 120 characters | rewrapped | fixed |
