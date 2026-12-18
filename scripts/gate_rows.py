@@ -316,7 +316,7 @@ GATES: dict[str, Gate] = {
         f"src/simcore/core/chemistry.py::{n}": Gate(_V, _FUEL, "no input")
         for n in (
             "Reaction.rate_per_s",
-            "Cutoff.lowest_cut_k",
+            "Cutoff.lowest_floor_k",
             "Chemistry.from_document",
         )
     },
@@ -327,7 +327,7 @@ GATES: dict[str, Gate] = {
     "src/simcore/core/fuel_composition.py::elemental": Gate(_V, _CHEM, "no input"),
     **{
         f"src/simcore/core/fuel_feeds.py::{n}": Gate(_V, _FUEL, "no input")
-        for n in ("Feeds", "Feeds.of", "Feeds.largest", "Feeds.liquids_reached")
+        for n in ("Feeds", "Feeds.of", "Feeds.liquids_reached")
     },
     **{
         f"src/simcore/core/fuel_catalogue.py::{n}": Gate(_V, _FUEL, "meets")

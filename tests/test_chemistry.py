@@ -1,5 +1,5 @@
 """Chemistry v1's physics content (fire_solid §4.1, §4.2, §5.1; fire_model §2.3): what the solid reads of each
-component, RAMPs, melt and evaporation transitions, the retention cap and the truncation bound in temperature.
+component, RAMPs, melt and evaporation transitions, and the retention cap (the truncation bounds retired, O197).
 
 The format's field-by-field refusals are walked by ``tests/test_formats.py``; this module holds the rules that judge
 entries together, and the closed forms the solid will read."""
@@ -21,16 +21,9 @@ from hypothesis import strategies as st
 
 from maxim_overdrive import data
 from simcore.core.chemistry import CHEMISTRY, Chemistry, Transition
-from simcore.core.fuel_catalogue import (
-    MAX_TRUNCATED_TEMPERATURE_K,
-    RECIPE,
-    TRUNCATION_WINDOW_S,
-    FuelCatalogue,
-    Recipe,
-)
+from simcore.core.fuel_catalogue import RECIPE, FuelCatalogue, Recipe
 from simcore.core.fuel_closure import Move, atoms_close, heats_close
 from simcore.core.fuel_composition import ATOMIC_WEIGHTS, elemental, fractions_sum
-from simcore.core.fuel_feeds import Feeds
 from simcore.core.fuel_fields import PROVENANCE
 from simcore.core.fuel_thermal import Ramp, RampPoints, thermal_property
 from simcore.core.refusals import RefusalCode, Refused
@@ -187,13 +180,6 @@ def test_a_reaction_and_a_transition_are_never_one_name():
     _refused(RefusalCode.NAME_IN_TWO_NAMESPACES, lambda: _chemistry(edit), "are one name")
 
 
-def test_a_melts_liquid_can_hold_all_its_solids_share():
-    # the board's wax loading (50 of 775.86 + 50 kg/m3 of bulk) reaches its liquid whole, through the melt
-    board = _recipe(BOARD)
-    largest = Feeds.of(_chemistry()).largest(board.components, board.bulk_density_kg_m3, board.loadings)
-    assert largest["wax_liquid_like"] == largest["wax_like"] == pytest.approx(50.0 / (775.8620689655172 + 50.0))
-
-
 # -- the retention cap (fire_model §2.3) -------------------------------------------------------------------------------
 
 
@@ -219,29 +205,6 @@ def test_a_skeleton_that_melts_drips_so_it_is_refused():
     chemistry = _chemistry(edit)
     error = _refused(RefusalCode.RETENTION_CAP, lambda: _catalogue(chemistry=chemistry), "skeleton's cellulose_like")
     assert error.field == "components"
-
-
-# -- the truncation bound in temperature (fire_solid §4.2, O179 R2) ----------------------------------------------------
-
-
-@pytest.mark.parametrize(("heat", "ok"), [(1.2e8, True), (-1.2e8, True), (1.5e8, False), (-1.5e8, False)])
-def test_no_recipes_cutoffs_leave_more_than_the_temperature_bound(heat, ok):
-    # Per kilogram of the object (O190 R5): the stick is all cellulose_like (w = 1), which yields char_like (w = 0.25),
-    # so the least specific heat it can hold at T∞,max + δ = 298.15 K is char's 1000 J/(kg K) (cellulose's RAMP is 1300
-    # there), and the bound falls at |ΔH| = 0.05 K x 1000 / (k(400 K) x 1500 s); either sign of ΔH counts.
-    chem = _chemistry()
-    k = chem.reactions["pyrolysis_like"].rate_per_s(400.0)
-    threshold = MAX_TRUNCATED_TEMPERATURE_K * 1000.0 / (k * TRUNCATION_WINDOW_S)
-    assert 1.2e8 < threshold < 1.5e8  # 1.28e8: each case is on its side, and with c = 1300 1.5e8 would pass
-
-    def edit(doc: dict[str, Any]) -> None:
-        doc["reactions"]["pyrolysis_like"]["heat_of_reaction_j_kg"] = heat
-
-    if ok:
-        _catalogue(chemistry=_chemistry(edit))
-    else:
-        error = _refused(RefusalCode.CUTOFF_TRUNCATES, lambda: _catalogue(chemistry=_chemistry(edit)), "K of heat")
-        assert error.field == "t_cut_k"
 
 
 # -- fire_model §9.1's per-entry refusals: bad kinetics and densities -------------------------------------------------
@@ -452,12 +415,12 @@ def test_a_hess_solve_that_fails_is_refused_with_the_gates_one_type(monkeypatch)
 
 def test_every_temperature_the_chemistry_file_holds_carries_its_closed_provenance():
     kelvin = [f.name for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "celsius")]
-    assert sorted(kelvin) == ["ambient_cap_c", "heat_reference_k", "margin_k", "t_cut_k", "t_k"]
+    assert sorted(kelvin) == ["ambient_cap_c", "heat_reference_k", "margin_k", "t_k", "t_valid_k"]
     temperatures = [f for s in schemas_within(CHEMISTRY.schema) for f in s.fields if f.units in ("K", "celsius")]
     assert all(f.provenance is PROVENANCE for f in temperatures)
     sites = [
         ("cutoff", None, "ambient_cap_c"),
-        ("reactions", "pyrolysis_like", "t_cut_k"),
+        ("reactions", "pyrolysis_like", "t_valid_k"),
         ("reactions", "pyrolysis_like", "heat_reference_k"),
         ("transitions", "wax_melt_like", "t_k"),
     ]
@@ -622,7 +585,7 @@ _RECIPE_NUMBERS = [
 # the field checks, so these keep the recipes well formed and reach the catalogue's checks behind them
 _SCALE = _NEAR_ONE | st.floats(0.3, 3.0)
 _RECIPE_EDIT = st.tuples(st.sampled_from(_RECIPE_NUMBERS), st.just("round"), st.none(), _SCALE)
-# The chemistry beneath, edited as its kinetics, heats and thermal values scaled: the cutoff bounds and node sizes
+# The chemistry beneath, edited as its kinetics, heats and thermal values scaled: the floors' rule and node sizes
 _CHEM_NUMBERS = [p for p in _PATHS if p[0] != "version" and "provenance" not in p and type(_at(CHEM_DOC, p)) is float]
 _CHEM_NEAR = st.tuples(st.sampled_from(_CHEM_NUMBERS), st.just("scale"), st.none(), _SCALE | st.floats(10.0, 1e3))
 
@@ -630,7 +593,7 @@ _CHEM_NEAR = st.tuples(st.sampled_from(_CHEM_NUMBERS), st.just("scale"), st.none
 @settings(max_examples=300, deadline=None)
 @given(recipe_edits=st.lists(_RECIPE_EDIT, min_size=1, max_size=3), chem_edits=st.lists(_CHEM_NEAR, max_size=1))
 def test_the_catalogue_builds_or_refuses_any_edit_of_good_recipes_never_crashes(recipe_edits, chem_edits):
-    # Trust T6: the catalogue's own checks (limits, loadings, retention, nodes, cutoffs) under edits of its recipes and,
+    # Trust T6: the catalogue's own checks (limits, loadings, retention, nodes, floors) under edits of its recipes and,
     # at times, of the chemistry beneath them; every refusal is coded
     docs, chem_doc = [copy.deepcopy(STICK), copy.deepcopy(BOARD)], copy.deepcopy(CHEM_DOC)
     for (i, path), how, junk, factor in recipe_edits:
