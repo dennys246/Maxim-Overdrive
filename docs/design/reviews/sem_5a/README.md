@@ -86,7 +86,8 @@ independently; their reports are kept here verbatim, one file per lens and round
   - Architecture D7: the two citations the budget cut dropped.
   - Determinism N1 (round 1, `open` in its delta report): a lane difference confined to a tick whose publication
     raised is never chained, so it is lost rather than carried forward. §14 now says the chain advances on
-    published ticks only; it doesn't say the loss. Missing from this list until the author's recheck.
+    published ticks only; it doesn't say the loss. Missing from this list until the author's recheck. Deferred to
+    checklist "Step 5b", trigger the first golden with non-null `lanes` (author's status, owner 2026-12-18).
   - Determinism N2: why non-law writers are outside the closure.
   - Wire D1's scheme name for the lane digest: a digest change moves `derivation_version`, which is reported.
   - Executor N12: both pieces of evidence are still in the checklist, lines 169/177 and 973.
