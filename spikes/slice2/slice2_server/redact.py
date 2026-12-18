@@ -16,8 +16,8 @@ be checked; delta 4, wire WZ2). The meta record's ``data`` is the data files the
 authored text and not a player's, and is copied as it is. Server-made reasons that are free text (a line's
 ``why_canned``, a client's ``why``) are blanked too. Records with no text are copied byte for byte: the meta line is
 written with JSON's default separators and the rest compactly, and a copy keeps whichever each had. A value the
-server chose from a closed set after hearing the words (slice 2's ``ask``, its ``act``) is kept: whether such a value
-is private waits on the owner's ruling (slice 2's week 2 review, Wire SF2).
+server chose from a closed set after hearing the words (slice 2's ``ask``, its ``act``) is kept: replay reads it, and
+the owner ruled it public, shown to the player as it is heard (O196).
 """
 
 from __future__ import annotations

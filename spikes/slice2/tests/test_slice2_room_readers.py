@@ -9,6 +9,7 @@ from pathlib import Path
 
 from slice2_quiet import quiet
 from slice2_server import config
+from slice2_server.intents import Ask
 from slice2_server.metrics import Observer
 from slice2_server.sim import Sim
 from slice2_server.view import client_state
@@ -101,3 +102,16 @@ def test_the_client_reads_exactly_the_welcome_keys_the_server_sends() -> None:
         server.close()
     assert read, "a precondition: the client reads the welcome"
     assert read == sent - {"type", "version"}, "type routes the message and version is the hello's (net.gd)"
+
+
+def test_the_client_names_every_request_the_ai_can_hear() -> None:
+    # O196: the player sees what the AI heard. A request the client can't name would show as "no request", a lie.
+    from slice2_server import ai  # noqa: PLC0415
+
+    source = MAIN_GD.read_text()
+    table = source[source.index("const HEARD_AS: Dictionary = {") : source.index("}", source.index("const HEARD_AS"))]
+    assert set(re.findall(r'^\t"(\w+)":', table, flags=re.MULTILINE)) == set(ai.REQUESTS)
+    sim = Sim(quiet(config.load()))
+    heard = sim.step([Ask("spray_stall", answered=False)])
+    assert {"type": "event", "what": "ai_heard", "act": "spray_stall"} in heard
+    assert 'message.get("what", "") == "ai_heard"' in source

@@ -18,6 +18,15 @@ const ORBIT_DEG_S: float = 90.0
 const DRAG_DEG_PER_PX: float = 0.3  # mouse drag: degrees of orbit or tilt per pixel moved
 const CUT_HEIGHT_M: float = 1.2  # the cut-away's height over the body's feet: walls stop at the waist
 const LINE_S: float = 6.0  # how long a spoken line stays over its speaker
+# What the AI took the player's words to ask for, in plain words (O196): shown under the player's line, so a misreading
+# shows at once and the player knows the request it logged. The keys are the server's ai.REQUESTS; a test holds them.
+const HEARD_AS: Dictionary = {
+	"fan_on": "turn the fan on",
+	"fan_off": "turn the fan off",
+	"spray_room": "spray the room",
+	"spray_stall": "spray the stall",
+	"spray_dumpster": "spray the dumpster",
+}
 const RESEND_S: float = 0.25
 const RATE_SMOOTHING: float = 0.3  # weight of the newest core-temperature rate: a time constant of about 0.3 s at 10 Hz
 const STEADY_C_S: float = 0.1  # below this the core reads "steady"
@@ -221,8 +230,19 @@ func _on_message(message: Dictionary) -> void:
 				_vendor_label.text = text
 				_line_left_s = LINE_S
 			_log_event("%s (%s): %s" % [speaker + " -> you" if reply else speaker, source, text])  # an answer, or a reaction
-		"event", "error":
+		"event":
+			if message.get("what", "") == "ai_heard":
+				_show_heard(message.get("act"))
 			_log_event(JSON.stringify(message))
+		"error":
+			_log_event(JSON.stringify(message))
+
+
+## The server's ai_heard event: the player's line gains what the AI heard, and stays up as long again.
+func _show_heard(act: Variant) -> void:
+	var heard: String = HEARD_AS.get(act, "no request") if act is String else "no request"
+	_player_label.text = _player_label.text.get_slice("\n", 0) + "\nAI heard: " + heard
+	_said_left_s = LINE_S
 
 
 func _log_event(text: String) -> void:
