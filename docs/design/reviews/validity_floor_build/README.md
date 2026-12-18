@@ -12,6 +12,19 @@ replay (the goldens). Reports are kept verbatim.
 - A NIT is the author's call: fixed in a fold or left, recorded here with its reviewer's trigger either way.
 - Reviewers, not the author, set each finding's status (O25).
 
+## Round 1 (on `4b4880b`)
+
+| Lens | BLOCKER | SHOULD-FIX | NIT | Report |
+|---|---|---|---|---|
+| Executor | 0 | 1 | 4 | `round1_executor.md` |
+| Architecture | 0 | 2 | 5 | `round1_architecture.md` |
+| Wire integrity | 0 | 1 | 3 | `round1_wire_integrity.md` |
+| Trust boundary | 0 | 1 | 2 | `round1_trust_boundary.md` |
+| Determinism and replay | 0 | 0 | 2 | `round1_determinism.md` |
+
+Architecture A2 and Wire W1 are one finding: a third known gap, `hess-admission-near-its-bounds-depends-on-the-machine`,
+still describes the truncation bounds, and the brief's file list leaves it out.
+
 ## The load probe
 
 The known gap `fuel-catalogue-load-time-inside-the-file-budgets` cites this probe. It runs from the repository root as
