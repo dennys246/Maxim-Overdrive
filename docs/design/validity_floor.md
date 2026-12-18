@@ -1,64 +1,71 @@
 # The validity floor: where a reaction's kinetics stop
 
-**Owner of:** the temperature below which a fuel reaction does not proceed, what that floor may leave out, and why
-(O197 R4, R5). `fire_solid.md` §4.2 keeps the rate law and the frozen-T update and links here; O179 R1's ambient cap
-and margin stay where §4.2 states them. This replaces the cutoff's meaning: O179 made T_cut an approximation whose
-error O190 bounded; here the same temperature is a cited fact about the material. Deferred extent, first proposed in
-its place (`docs/plans/deferred_extent_note.md`), was reviewed and superseded (O197 R5;
+**Owner of:** the temperature below which a fuel reaction does not proceed, what may cite it, and how its distance from
+FDS is held (O197). `fire_solid.md` §4.2 keeps the rate law and the frozen-T update and links here; the ambient cap
+and margin are O179 R1's, stated in §4.2. This replaces the cutoff's meaning: O179 made T_cut an approximation whose
+error O190 bounded at load; here it is a cited fact about the material, and its effect on verification is measured.
+Deferred extent, first proposed in its place, was reviewed and superseded (O197 R5;
 `docs/design/reviews/deferred_extent/`).
 
 ## 1. The floor
 
-- **Each reaction cites T_valid** (`t_valid_k`, K), the lowest temperature its kinetics are claimed for, with a closed
-  provenance record (`primary`, `secondhand`, `derived`, `engineering`; `fire_solid.md` §5.1). Below T_valid the
-  reaction does not proceed: its rate is exactly zero. At or above it, the reaction steps by §4.2's frozen-T update.
-  There is one temperature per reaction, not two, so no band is both.
-- **T_valid ≥ T∞,max + δ,** O179 R1's declared ambient cap plus margin, refused otherwise. A cooling surface crosses
-  it, so a cooled object reaches the bitwise equilibrium `fire_model.md` §8.2 asks of sleep, unchanged: below every
-  floor and with no forcing, it sleeps.
-- **What it claims:** that the material is stable below T_valid, as stored PMMA keeps for years. The fitted law says
-  otherwise: `PMMA1`'s fit, from data hundreds of kelvin hotter, gives 1.15×10⁻⁷ s⁻¹ at 20 °C, 97% of the component
-  a year. The floor is where the authors' data stop being evidence, so it is cited, not chosen.
+- **Each reaction cites T_valid** (`t_valid_k`, K): the lowest temperature its kinetics are claimed for, with a closed
+  provenance record (`fire_solid.md` §5.1). Below T_valid the rate is exactly zero and the reaction changes nothing: a
+  node whose every rate is zero keeps its densities bit for bit and consumes no mass and no heat (the frozen-T update
+  is not applied, since raising to 1 − n and back moves a value by an ulp for n ≠ 1). At or above T_valid it steps by
+  §4.2's frozen-T update. One temperature per reaction, so no band is under two rules.
+- **T_valid ≥ T∞,max + δ,** refused otherwise, so a cooling surface crosses it in finite time, reaches zero rates and
+  holds still, the bitwise equilibrium `fire_model.md` §8.2 asks of sleep, which is 6.2's and unchanged.
+- **Any closed provenance tag loads,** including `engineering`, so fixtures and drafts can. A floor is evidence of
+  stability below it only when it is `primary` or `secondhand`; until every shipped reaction's floor is, the known gap
+  `fire-s-cutoff-rests-on-unvalidated-room-temperature-kinetics` stays open.
+- **What it claims:** that the material is stable below T_valid. The fitted law says otherwise: `PMMA1`'s fit, from data
+  hundreds of kelvin hotter, gives 1.15×10⁻⁷ s⁻¹ at 20 °C, 97% of the component a year, where stored PMMA keeps for
+  years.
 
-## 2. What the floor may leave out: verification against FDS
+## 2. The floor against FDS: measured in 6.1
 
-`fire_solid.md` §4.6 verifies the solid against FDS, which runs the fitted law at every temperature. Below T_valid
-our model and FDS's differ. Over §4.6's longest graded window, t = 1,500 s, a reaction can drop at most k(T_valid)·t
-of its component (k only grows with T, and no node spends longer than t below its floor in a graded run).
-`FuelCatalogue` holds every recipe, at every corner of its variant box, to:
-- **mass:** Σ w^min(n,1)·k(T_valid)·t ≤ 2.87×10⁻⁵ of the object, w each reactant's largest share (Physics P2 of
-  chemistry v1);
-- **heat:** that mass's Σ|ΔH| over c̄ ≤ 0.05 K, c̄ the least specific heat the object can hold at T∞,max + δ;
+`fire_solid.md` §4.6 verifies the solid against FDS, which runs the fitted law at every temperature; FDS 6.11.1 has
+no pyrolysis threshold, so it cannot share the floor. Our model and FDS's therefore differ below T_valid. That
+difference is **measured, not bounded at load** (O197 R6): 6.1's §4.6 runs use each set's cited floor, and every
+graded feature (mass lost, surface temperature, peak mass-loss rate and its timing, time to half the peak) must stay
+within §4.6's tolerances, set before the run. A floor that moves one past its tolerance makes that run red, as any
+verification miss does (CLAUDE.md, "Every outcome bar"); the floor is then wrong for verification, and the owner rules.
 
-both half the last digit of §4.6's spreads (O190 R2), per object, because §4.6 grades mass lost and surface
-temperature per sample. A recipe past either is refused `cutoff_truncates` (the code keeps its name). These are the
-bounds chemistry v1 built on T_cut, now read on T_valid and justified as the distance between two models over a graded
-run, not as an error the world accumulates.
+No load-time check stands in for the run: a bound evaluated at the floor for the whole window admitted `PMMA1` floors
+only up to 309.7 K (O197 R6), refusing any floor cited where data begin, while the physics reviewer's estimate of what
+a 400 K floor moves in a cone run is 4.6×10⁻⁵ of the mass and about 0.03 s of timing, inside tolerance. The run, not an
+estimate, decides.
 
-## 3. Why nothing accumulates
+## 3. What accumulates, and what is left open
 
-Below the floor the model says nothing happens, so a burnt-out node, a stored object or a world of any size and age
-loses nothing it should have kept: there is no truncation error to grow with t, with the world's size or with a sleep
-cap. Whether the material really is stable below its cited floor is validation, not verification: the known gap
-`fire-s-cutoff-rests-on-unvalidated-room-temperature-kinetics` asks each shipped reaction for its floor's citation.
-The known gap `cutoff-heat-bound-is-per-kilogram-of-the-object` closes when this is built: its burnt-out case measured
-the fitted law continuing below the floor, which the model no longer claims.
+Below the floor the model claims no reaction, so a stored object, or a world of any size and age, loses nothing to
+truncation: nothing is truncated. Two questions stay open, as known gaps:
+- **Validation:** is each material stable below its cited floor? (`fire-s-cutoff-rests-on-unvalidated-room-temperature-kinetics`,
+  closed by a `primary` or `secondhand` floor per shipped reaction.)
+- **Verification:** does a burnt-out node, where FDS keeps reacting below the floor, move a graded feature? 6.1's runs
+  measure it (`cutoff-heat-bound-is-per-kilogram-of-the-object`, closed when they pass).
 
 ## 4. Format and build
 
-- **Chemistry v2:** each reaction's `t_cut_k` becomes `t_valid_k`, same bounds and the same refusal at
-  T∞,max + δ, its provenance now a citation of the kinetics' range. v1 is refused by version, as v1 refused v0
-  (chemistry is repo-only; the v1 golden stays committed). The shipped file moves to v2, which changes the chemistry
-  entry the intent-log header and the replay golden pin, so the build re-records them in CI's Linux image (O152, O153).
-- **Code:** `Reaction.rate_per_s` reads T_valid; the catalogue's bounds and constants are renamed to the floor; no new
-  state, digest member, save field or world limit.
-- **Before 6.1's code** (O197 R3), as a build step of its own: 6.1 builds §4.2's rate law, and the floor is what it
-  reads. 6.1 still runs awake (D1-S2); sleep stays 6.2's.
+- **Chemistry v2:** each reaction's `t_cut_k` becomes `t_valid_k` (same bounds, same refusal below T∞,max + δ, its
+  provenance now naming the kinetics' range). The `cutoff:` block keeps its name and fields (`ambient_cap_c`,
+  `margin_k`); `Cutoff.lowest_cut_k` becomes `lowest_floor_k`, and refusals that named `t_cut_k` name `t_valid_k`. v1
+  is refused by version, as v1 refused v0 (chemistry is repo-only; its v1 golden stays committed). The shipped file
+  moves to v2, which changes the chemistry entry the intent-log header and the replay golden pin, so the build
+  re-records them in CI's Linux image (O152, O153).
+- **Retires:** the catalogue's truncation bounds (`_cuts_negligible`, `_truncated`, `_Cut`, `TRUNCATION_WINDOW_S`,
+  `MASS_LOST_AT_300_S`, `MAX_TRUNCATED_MASS`, `MAX_TRUNCATED_TEMPERATURE_K`) and `Feeds.largest`, whose only caller
+  they were; `cutoff_truncates` stays in the append-only enum under a new `retired` class (a code nothing produces,
+  `docs/generated/refusals.md`).
+- **Old words:** fire_model §3.1's "written cutoff" means the floor; the chemistry_v1 brief and its review keep the
+  word as history.
+- **Its own build step, before 6.1's code** (O197 R3); 6.1 still runs awake (D1-S2) and adds the §2 runs.
 
 ## 5. Tests the build owes
 
-- The rate is exactly zero below T_valid and equals the fitted law at and above it.
-- A recipe whose floor leaves out more than either bound is refused, at the bound and one quantum past it, at every
-  corner.
-- A chemistry v1 file is refused by version; the v2 golden is held to every value it holds.
-- `fire_solid.md` §6's equilibrium and positivity rows run at T∞ below every floor.
+- The rate is exactly zero below T_valid (at `nextafter(T_valid, 0)`) and the fitted law at T_valid; a node with every
+  rate zero keeps its densities bit for bit for n = 0.5 and 1.5, each proved by deleting its guard.
+- A floor below T∞,max + δ is refused; a chemistry v1 file is refused by version; the v2 golden holds every value.
+- `cutoff_truncates` is listed `retired` and produced nowhere.
+- 6.1: §4.6's cases with each set's cited floor, at the graded tolerances.

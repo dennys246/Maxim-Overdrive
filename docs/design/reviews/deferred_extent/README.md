@@ -48,3 +48,24 @@ Six BLOCKERs, one finding (DE1, DA1, DW1, DP1, DF1, DB1): a floor cited where re
 §2's load-time bound against FDS, which admits `PMMA1` floors only up to 309.7 K. FDS 6.11.1 has no pyrolysis threshold
 (its User's Guide, read), so it cannot take the floor itself. The owner ruled (O197 R6): the floor's distance from
 FDS is measured in 6.1's §4.6 verification runs, not bounded at load.
+
+## The fold of the delta round (the author's account)
+
+- **The shared BLOCKER (R6):** `validity_floor.md` §2 drops the load-time bound; 6.1's §4.6 runs use each cited floor at
+  the graded tolerances. P2, DP3 and DP4 (the bound's |ΔH| and c̄) fall with it.
+- **DF1 (Determinism):** §1 now says a node with every rate zero keeps its densities bit for bit, and §5 owes the test.
+- **DW5, DP2:** any closed tag loads; only a `primary` or `secondhand` floor counts toward closing the stability gap.
+- **DE2, DW6:** the burnt-out-node gap closes when 6.1's runs pass, as a measured verification distance.
+- **DA2, DW3:** fire_solid §4.2 states only the floor's rule and links; the bounds' numbers are gone with the bound.
+- **DA3:** O197 carries `amends: [O179, O190]`, a lead matching its title, R4's deferred clause marked fallen.
+- **DA4, DW2:** 6.1's brief starts after the floor's build, runs §4.6 with cited floors, and names the floor's tests.
+- **DW4, DE4:** §4 names v2's key set, the `lowest_floor_k` rename and the refusal field; DW7's file list waits for the
+  build's own brief.
+- **A8, DA5, DA6, DW8, DE3, DE5, DB2:** the gaps' bodies, the window's definition, the old vocabulary, the test wording;
+  DE5's `np.where` note left §4.2 with the bound.
+- **Left, the author's call:** E7 and P8 (§4.2's update written in ρ; trigger: 6.1's closed-form test), F4 (no cap on
+  reactions per recipe; trigger: 6.1's measured node limit), DF2 (machine-dependent admission at a bound, now moot with
+  the bound gone).
+
+The rounds stop here (CLAUDE.md, "Review finds; it doesn't design"): two rounds have run, and the owner ruled the delta
+round's BLOCKER.

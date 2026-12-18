@@ -209,11 +209,9 @@ grid-free unit tests (Executor S11).
 
 - **One rate law,** FDS's n-step Arrhenius, r = A·(ρ_s/ρ_s0)^n·ρ_s0·e^(−E/RT). The threshold law (a) is dropped:
   published kinetics (§4.5) give it no source for T_p and L_g.
-- **The validity floor** (O197): below each reaction's cited T_valid the rate is exactly zero (`np.where`, never a
-  gather); T_valid ≥ T∞,max + δ, the chemistry file's cited ambient cap and margin (O179 R1; 6.0b refuses a warmer
-  scene). `FuelCatalogue` holds what the floor leaves out against FDS over 1,500 s to Σw^min(n,1)·k(T_valid)·t ≤
-  2.87×10⁻⁵ of the object and that mass's Σ|ΔH|/c̄ ≤ 0.05 K, half the last digit of §4.6's spreads (O190 R2);
-  `validity_floor.md` owns both.
+- **The validity floor** (O197): T_valid ≥ T∞,max + δ, the chemistry file's cited ambient cap and margin (O179 R1;
+  6.0b refuses a warmer scene); below it a reaction does not proceed, and §4.6's runs measure its distance from FDS.
+  `validity_floor.md` owns the floor.
 - **The frozen-T update is exact for any n:** ρ_new = max(0, ρ^(1−n) − (1−n)kΔt)^(1/(1−n)), exactly 0 past the
   depletion time ρ^(1−n)/((1−n)k). The naive form gave 155 kg/m³ from 10⁻³, or NaN (D, DP FS-S1). The heat sink
   comes from the mass consumed.
@@ -351,7 +349,7 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
   `duplicate_id`; `variant_bounds` (min > max, default outside, two variants on one loading, a written loading off its
   default; recipe-level); `range_exceeds_limits` (each kind's largest object, slabs ≤ 2 mm); `joint_loading` at every
   corner (loadings past the void, bulk density within a derived tolerance); retention caps (a skeleton that can
-  become liquid; loadings as their least dense liquid); `node_count` (§1.2); §4.2's bounds.
+  become liquid; loadings as their least dense liquid); `node_count` (§1.2).
 - **Recipes load in sorted file name order,** ids from the files. Game recipes arrive with step 8's `content/`; engine
   tests use synthetic fixtures under `tests/fixtures/fire/`.
 - **The shipped-data test** keys readers by file; an unowned file stays an error.
