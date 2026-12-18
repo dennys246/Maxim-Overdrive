@@ -83,16 +83,57 @@ class Git:
     def _blobs(self, shas: list[str]) -> list[str]:
         """Each blob's text, read in one ``cat-file --batch`` (delta D5: one ``git show`` per file took 3.8 s for 326
         records)."""
-        if not shas:
+        # a blob ls-tree listed is always there; were one missing, files_at's strict zip would refuse the count
+        return [t for t in self.texts_at(shas) if t is not None]
+
+    def texts_at(self, specs: list[str]) -> list[str | None]:
+        """Each object's text, ``None`` where git has none (``<rev>:<path>`` naming no file, say), in one
+        ``cat-file --batch``."""
+        if not specs:
             return []
-        out = _git(self.root, self.env, ["cat-file", "--batch"], stdin="".join(f"{s}\n" for s in shas).encode()).stdout
-        texts, at = [], 0
-        for _ in shas:
+        stdin = "".join(f"{s}\n" for s in specs).encode()
+        out = _git(self.root, self.env, ["cat-file", "--batch"], stdin=stdin).stdout
+        texts: list[str | None] = []
+        at = 0
+        for _ in specs:
             header_end = out.index(b"\n", at)
-            size = int(out[at:header_end].split()[2])
+            header = out[at:header_end]
+            if header.endswith((b" missing", b" ambiguous")):
+                texts.append(None)
+                at = header_end + 1
+                continue
+            size = int(header.split()[2])
             texts.append(out[header_end + 1 : header_end + 1 + size].decode("utf-8"))
             at = header_end + 1 + size + 1  # the newline cat-file writes after each object
         return texts
+
+    def names_at(self, rev: str, prefixes: tuple[str, ...]) -> list[str]:
+        """Every file's repository path at ``rev`` under ``prefixes``: names only, no object read."""
+        return list(filter(None, self.run("ls-tree", "-r", "-z", "--name-only", rev, "--", *prefixes).split("\0")))
+
+    def refs(self, *, not_merged_into: str | None = None) -> list[tuple[str, str]]:
+        """(short name, commit) of every local and remote-tracking branch, as last fetched, or of those whose tip
+        ``not_merged_into`` doesn't contain; a symbolic ref (``origin/HEAD``) is left out, since the branch it
+        points to is listed itself."""
+        fmt = "%(refname:short)%00%(objectname)%00%(symref)"
+        merged = [f"--no-merged={not_merged_into}"] if not_merged_into else []
+        lines = self.run("for-each-ref", f"--format={fmt}", *merged, "refs/heads", "refs/remotes").splitlines()
+        return [(name, sha) for name, sha, symref in (line.split("\0") for line in lines) if not symref]
+
+    def worktrees(self) -> list[dict[str, str]]:
+        """Each worktree of this repository, as ``git worktree list --porcelain`` gives it: ``worktree``, ``HEAD``,
+        and ``branch``, ``detached``, ``bare``, ``locked`` or ``prunable`` when set."""
+        out: list[dict[str, str]] = []
+        current: dict[str, str] = {}
+        for entry in self.run("worktree", "list", "--porcelain", "-z").split("\0"):
+            if not entry:
+                if current:
+                    out.append(current)
+                current = {}
+                continue
+            key, _, value = entry.partition(" ")
+            current[key] = value
+        return out
 
     def hunks(self, base: str, head: str | None = None) -> dict[str, list[Hunk]]:
         """Each changed file's hunks against ``base``: of the working tree (untracked files included, every line

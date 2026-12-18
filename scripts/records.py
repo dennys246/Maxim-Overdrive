@@ -15,7 +15,8 @@ Four families (§2, RL3), each in its own directory (§3):
 
 Each directory also holds ``_header.md``, the hand-written head of its generated file (§6), which is not a record.
 
-Run: ``python scripts/records.py index`` (regenerate every generated file) and ``renumber <old>=<new> ...`` (§5).
+Run: ``python scripts/records.py index`` (regenerate every generated file), ``renumber <old>=<new> ...`` (§5), and
+``claimed [<series> ...]`` or ``next-id <series>`` (who holds each id, and the next free one, before minting).
 """
 
 from __future__ import annotations

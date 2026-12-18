@@ -1,6 +1,8 @@
-"""The ``records.py`` commands: ``index`` and ``renumber`` (records_layout §5, §6).
+"""The ``records.py`` commands: ``index`` and ``renumber`` (records_layout §5, §6), and ``claimed`` and ``next-id``.
 
-Each reads the working tree and writes into it; neither commits. The base is the merge base with a freshly fetched
+``index`` and ``renumber`` read the working tree and write into it; neither commits. ``claimed`` and ``next-id``
+only read: who holds each id on main, on every branch main doesn't contain and in every worktree
+(``records_claims``). The base is the merge base with a freshly fetched
 ``origin/main`` (RL12), and ``renumber`` refuses to run during an uncommitted merge.
 """
 
@@ -14,6 +16,7 @@ from pathlib import Path
 
 from lint_records import HAND_EDIT
 from records import load_records
+from records_claims import all_claims, holdings, render
 from records_git import Git
 from records_index import edit_found, generate, generation, headers_of
 from records_renumber import RenumberError, merged_commit, merged_own, parse_mapping, plan
@@ -85,6 +88,26 @@ def renumber(root: Path, git: Git, pairs: list[str], merged: str | None) -> int:
     return index(root, git)
 
 
+def claimed(git: Git, series: list[str], *, fetch: bool) -> int:
+    """Report each series (every one when none is named): its next free id, who holds each id beyond main, and each
+    id two records hold. A series no record holds is refused, so a misspelt one never starts a new count at 1."""
+    if fetch:
+        git.run("fetch", "-q", "origin")
+    claims, notes = all_claims(git)
+    known = sorted({c.series for c in claims})
+    if unknown := [s for s in series if s not in known]:
+        known_list = ", ".join(known)
+        print(f"records: no record holds series {', '.join(unknown)}; the series are {known_list}", file=sys.stderr)
+        return 1
+    origin = "fetched now" if fetch else "as last fetched; --fetch fetches origin first"
+    print(f"records: origin/main, the branches it doesn't contain ({origin}) and every worktree's uncommitted records")
+    for note in notes:
+        print(f"records: {note}")
+    for name in series or known:
+        print("\n".join(render(holdings(claims, name))))
+    return 0
+
+
 def git_tracked(git: Git) -> dict[str, str]:
     """Every tracked or untracked (not ignored) text file in the working tree, as the citations' rewrite reads
     them: an uncommitted file's citations are the branch's own lines too."""
@@ -123,9 +146,16 @@ def _dispatch(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
     p = sub.add_parser("renumber", help="move this branch's records off colliding ids")
     p.add_argument("pairs", nargs="+", metavar="OLD=NEW")
     p.add_argument("--merged", metavar="PR", help="rename the record PR's merge added (a duplicate on main)")
+    commands = (("claimed", "*", "who holds each id"), ("next-id", None, "the next free id, and who holds"))
+    for name, many, text in commands:
+        p = sub.add_parser(name, help=f"{text}: main, every branch main doesn't contain, every worktree (reads only)")
+        p.add_argument("series", nargs=many, help="lesson, B, a decision prefix (O) or a roadmap prefix (OD-C)")
+        p.add_argument("--fetch", action="store_true", help="fetch origin first (otherwise as last fetched)")
     args = parser.parse_args(argv)
     root = Path(Git(cwd, env).run("rev-parse", "--show-toplevel").strip())
     git = Git(root, env)
     if args.command == "index":
         return index(root, git)
+    if args.command in ("claimed", "next-id"):
+        return claimed(git, [args.series] if isinstance(args.series, str) else args.series, fetch=args.fetch)
     return renumber(root, git, args.pairs, args.merged)
