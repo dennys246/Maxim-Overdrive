@@ -27,8 +27,9 @@ authenticated for the private repository; Godot 4.7.2 at `/Applications/Godot.ap
 
 Each design the owner hasn't accepted yet, what moves it and when. Each record names its own items and their
 triggers; a row here only schedules the work that moves the design, and the roadmap's "CS-S6" row points here.
-- [ ] **`fire_solid.md`'s fold (O208):** a reviewer status pass on its 98 rows. Before step 6.0b, whose brief won't
-  start without it.
+- [ ] **`fire_solid.md`'s fold (O208):** the status pass merged (#176) with 8 BLOCKERs open; the fire_solid amendment
+  (O215–O220) folds them, and its delta round sets their statuses. Before step 6.0b, whose brief won't start without
+  it.
 - [ ] **`boundaries.md`'s world half (O202):** a reviewer sets the statuses O202 names, checks §2.2's
   `World.advance` text against the tree and takes §10 into the pass. Before step 7, whose brief won't start without it
   (owner); a BLOCKER the pass leaves open goes to the owner.
@@ -509,6 +510,8 @@ Content identity's save half is this step's; its tests are in "Content identity"
   record's end tick and its removal, and a golden (D-N2, D2-N2).
 - **Names, not positions:** every index column (`archetype`, the item table's `item`, `material`) carries a name list in the
   header, and loading remaps by name.
+- **The fuel store's save** is `fire_solid.md` §5.5's: name maps for `recipe_id` and `region_id`, the offset and
+  node-rule checks, conservation (WT-B2, FS-S8, FS-N1).
 - **The load rule** is world_model §8's (F5, F14); loading never replays the log; every grid carries its cell size.
 - A "heavy mode" test saves, loads and continues, and must match an uninterrupted run bit for bit (`world_v2.md` §8).
 - No zero-valued `energy` or `dose` columns: they arrive in Phase 4 with defaults.
@@ -1039,8 +1042,8 @@ with its step as the trigger.
 
 **S3. Acts, laws, readings** (lands §7):
 - strike's sphere share against cells' at the threshold; the strike target by footprint plus σ; breach by ligament;
-  glass cracking's band gate on the in-plane closed form; the `QUANTITIES` pin; object-only refusals in `Frame.reading`
-  and `region_parts`; the never-perceivable list; a crater under a bearing removing the contact.
+  glass cracking's band gate on the in-plane closed form; the `QUANTITIES` pin (the object-only refusals land in 6.0b,
+  O215); the never-perceivable list; a crater under a bearing removing the contact.
 - **(delta 1)** the glass edge band as a ring of tiles exactly `edge_band_um` wide, its frame-covered faces shaded from
   flame and gas, against the in-plane closed form, so a pane can crack (S-c, Physics B4); a region that becomes
   object-only mid-life: its reading reports unavailable and never raises, and `_check_region` follows §4.3 (Wire NS5);

@@ -16,10 +16,12 @@ grading is reported honestly, held out.
 1. **Conduction and absorption** (§4.1): backward Euler in delta form, a hand-written Thomas solve, in-depth
    absorption as FDS's Technical Reference Guide defines it, back faces per dataset.
 2. **Kinetics** (§4.2) below and above each reaction's cited floor (`validity_floor.md` §1), with the frozen-T update
-   exact for any n.
+   in §4.2's log1p form, exact for any n and tested at n = 1 and 1 ± 10⁻¹² (the power form divides by zero at n = 1).
 3. **Regression and the step** (§4.3): once per 0.5 s physics step, independent of dx.
 4. **Ignition, flame flux and extinction in a cone** (§4.4), with the loader refusing m''_ext ≥ m''_flash and the
-   exposing test proven by setting m''_ext above m''_flash.
+   exposing test proven by setting m''_ext above m''_flash. q''_fl is absorbed in depth with the heater's κ (O220).
+   **A gate:** §6's flame-path row, the flux stepped by q''_fl at a prescribed t_flash against the heater solution
+   superposed and shifted, red with convection left on while flaming or with the flux put at the surface (P-B3).
 5. **Verification** (§4.6): FDS 6.11.1 on MaCFP's gasification inputs, in the configuration we implement; the
    tolerance written before our solver's first run, from FDS's spread. FDS's outputs committed as fixtures are listed
    with source and licence first (B8). Each set runs with its cited floor, and every graded feature stays within
@@ -29,11 +31,15 @@ grading is reported honestly, held out.
    held-out grading for R0 and R1; a miss ships as a Known gap with its numbers (CLAUDE.md's three kinds of bar), and
    nothing is tuned to pass.
 7. **§6's tests that belong to 6.1** (the closed forms, equilibrium, the floor and positivity with a zero-rate node
-   keeping its densities bit for bit for n = 0.5 and 1.5 (`validity_floor.md` §1, §5), dt halving, nodes halved,
-   flash at two steps, the non-uniform heater, the coupling frequency, the work counters, offset and subset at 1 and
-   N threads), each with the failure §6 names. §6's bars that predate the 2026-11-21 rule (within 1 K, > 10%, max(0.5
-   s, 3%), max(1 s, 5%)) are derived before measurement from the scheme's error at the spacing, never wider than
-   today's number without the owner's ruling; one left underived goes on B30 in your commit.
+   keeping its densities bit for bit for n = 0.5 and 1.5 (`validity_floor.md` §1, §5), dt halving, nodes halved, flash
+   at two steps, the non-uniform heater (its gradient along the strips' length and quadratic, so indexing, area transfer
+   and centre sampling each turn it red: EX-B4, P-B2, a gate), the coupling frequency, the rebuild digest equal to the
+   running digest through a mid-run `imagine` and a burnout, and the mass property under mass loss (FS-S10; 6.0b's
+   versions ran with no solid), the work counters, offset and subset at 1 and N threads), each with the failure §6
+   names. §6's bars that predate the 2026-11-21 rule (within 1 K, > 10%, max(0.5 s, 3%), max(1 s, 5%), and §4.5's
+   1.1·m''_ext margin), and the nodes-halved bar §6 leaves unset, are derived before measurement from the scheme's error
+   at the spacing, never wider than today's number without the owner's ruling; one left underived goes on B30 in your
+   commit.
 8. **The convergence study** (CLAUDE.md's verification rule; `tests/test_heat.py`'s pattern), only against references
    exact in the continuum limit of the discretised equations: the thick-slab t_ig and §6's erfc profile at 60 s, with
    the slab deep enough that its back face stays at T₀ within the window, and for a finite slab the constant-flux
@@ -78,14 +84,11 @@ For each id you need, mint it as `records_layout.md` §5 says (O200).
 
 ## Exit test
 
-```bash
-set -e
-test -f src/simcore/core/solid.py
-grep -rqn 'solid' pyproject.toml                                   # the law is in the laws-independent contract
-.venv/bin/pytest -q tests/test_laws.py tests/test_cross_tier.py tests/test_replay.py
-test -f tests/test_solid.py; git cat-file -e origin/main:tests/test_solid.py 2>/dev/null && exit 1   # new with this step
-MAXIM_OVERDRIVE_ALL_TIERS=1 .venv/bin/pytest -q tests/test_solid.py tests/fire/   # items 7 to 9 among them, by name in the PR
-.venv/bin/python scripts/lint_standards.py --base origin/main >/dev/null
+```bash set -e test -f src/simcore/core/solid.py grep -rqn 'solid' pyproject.toml                                   #
+the law is in the laws-independent contract .venv/bin/pytest -q tests/test_laws.py tests/test_cross_tier.py
+tests/test_replay.py test -f tests/test_solid.py; git cat-file -e origin/main:tests/test_solid.py 2>/dev/null && exit 1
+# new with this step MAXIM_OVERDRIVE_ALL_TIERS=1 .venv/bin/pytest -q tests/test_solid.py tests/fire/   # items 7 to 9
+among them, by name in the PR .venv/bin/python scripts/lint_standards.py --base origin/main >/dev/null
 ```
 
 The FDS tolerance's commit precedes the first solver result's commit (show both shas in the PR). Then

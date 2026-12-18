@@ -482,7 +482,7 @@ S0's rows are applied on this branch (D37 (2)); the rest are proposed for their 
 | Document | Edit |
 |---|---|
 | **S0, applied:** `fire_solid.md` §1.3 | representation is §2.2's rule; contact and overlap against present geometry in µm (§4.1); regions may mix; per-role limits |
-| **S0, applied:** `fire_solid.md` §2 and §7 | acts reach a region's cell parts only until S3 (§2.3), so `fuel_only_region` never ships; readings and `region_parts` keep refusing object-only regions |
+| **S0, applied:** `fire_solid.md` §2 and §7 | acts and readings on an object-only region are refused, `object_only_region`, from 6.0b (O215) until S3 (§2.3); `region_parts` gives it nothing |
 | **S0, applied:** `fire_solid.md` §5.2, §5.3 | one tagged spec v1 (§11.2); `overlaps_fuel` becomes `space_taken`; `geometry_out_of_range` becomes `out_of_range`; `fuel_only_region` is dropped |
 | `fire_solid.md` §1.1, §1.2, §3.1, §4, §5.1, §5.4–§5.6 | `ObjectStore` and §3.1's tables; §3.1's "until zones land" (§5.2); the solid law over every role and object islands (§5.1); `mechanics.yaml`, `MaterialCatalogue`, the digest and save lists, `ObjectFrame` |
 | `world_model.md` §1.1, and CLAUDE.md's thin-features line | thin parts are objects (§2); ruling 72 is superseded |

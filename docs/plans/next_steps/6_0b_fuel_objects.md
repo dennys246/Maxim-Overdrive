@@ -2,11 +2,11 @@
 
 `fire_solid.md`'s second piece (its scope list and §0's order): fuel objects in their own store, contact coupling,
 insertion and the refusals, with spec v1 and the scene's `fuel:` entries (§5.2). **Start when step 5b's code, the
-imagination budget step and the reviewer status pass on `fire_solid.md`'s fold (O208) have merged** (§0: "6.0b
-lands after step 5b"; item 3 judges against the budget step's budget; O208: no reviewer has set a status on that
-fold's 98 rows); if any hasn't, stop and tell the owner. The content store and K1 may run
-beside you (planning_3 question 6): whichever merges second merges `main` and adapts, and names its digest break.
-6.1 follows you. Follow [`rules.md`](rules.md).
+imagination budget step and the reviewer status pass on `fire_solid.md`'s fold (O208) have merged, that pass leaving no
+BLOCKER the owner hasn't ruled on or the fire_solid amendment (O215–O220) hasn't folded** (§0: "6.0b lands after step
+5b"; item 3 judges against the budget step's budget; O208); if any
+hasn't, stop and tell the owner. The content store and K1 may run beside you (planning_3 question 6): whichever merges
+second merges `main` and adapts, and names its digest break. 6.1 follows you. Follow [`rules.md`](rules.md).
 
 **Your one job:** a fuel object is a store row with geometry in metres, coupled to the cells by overlap, entering the
 world through the scene or a logged `imagine` record, and judged all or nothing against the world's limits.
@@ -21,25 +21,24 @@ You start after 5b's code, so the answers will be in the tree; read them there, 
 
 ## Scope
 
-1. **The fuel store** (`fire_solid.md` §1.1–§1.4): `FuelStore`, its tables, `pending`, segments and nodes padded to
-   the largest node count (§1.2), representation, overlap and regions (§1.3), insertion and `imagine` between steps
-   (§1.4); the world limits of `data/world/limits.yaml` judged before allocation. Topology is the one writer of its
-   keyed rows (checklist "Step 5a", §5.1's keyed-table item).
-2. **Occupancy and contact coupling** (§2, §3.1–§3.2): the ambient rule (no law heats air cells), contact rows and skins
-   on contact faces only, through a skin sized in metres; the straddle and contact closed forms of §6's table. The
-   contact convergence study (through `simcore.verify`: the skin's node spacing and the time step, the 0.5 s step
-   against 0.05 s substeps, refined apart, each observed order gated) runs against a reference with the skin's own 25 mm
-   far-boundary condition (the finite-skin series, or a Richardson-extrapolated skin run), not the semi-infinite 39·ΔT:
-   at 600 s the semi-infinite profile at 25 mm is still 22–50% of ΔT for concrete k 1.0–1.8 W/m·K, so the study would
-   plateau there. The 39·ΔT closed form is a model check per dx, with a bar derived from that far-boundary error. §6's
-   round bars here (contact "within 3%", straddle "within 5%") are derived before measurement from the scheme's error,
-   never wider than today's without the owner's ruling, or go on B30 in your commit; the contact bar you commit is
-   6.1b's s_floor input.
+1. **The fuel store** (`fire_solid.md` §1.1–§1.4): `FuelStore`, its tables, segments and nodes padded to the largest
+   node count (§1.2), representation, overlap and regions (§1.3), insertion at the end of its batch (§1.4, O216); the
+   world limits of `data/world/limits.yaml` judged before allocation. Topology is the one writer of its keyed rows
+   (checklist "Step 5a", §5.1's keyed-table item).
+2. **Occupancy and contact coupling** (§2, §3.1–§3.2): the object-only refusals (O215: `object_only_region` at
+   `applier._check_region` and `Frame.reading`, nothing from `region_parts`, a test per act and per reading); the
+   ambient rule (no law heats air cells) and its Known gap (§3.1); contact rows and skins on contact faces only, the
+   skin sized as §3.2 says (O217) and coupled in one implicit solve per contact cluster (O218); the straddle and contact
+   closed forms of §6's table. The contact convergence study (through `simcore.verify`: the skin's node spacing and the
+   time step, the 0.5 s step against 0.05 s substeps, refined apart, each observed order gated) runs against the
+   semi-infinite k·ΔT/√(παt) at 600 and 1,500 s, which O217's depth holds within 0.02% at every dx (D). The contact bar
+   and §6's round straddle bar ("within 5%") are derived before measurement from the scheme's error, never wider than
+   today's without the owner's ruling, or go on B30 in your commit; the contact bar you commit is 6.1b's s_floor input.
 3. **Spec v1** (§5.2; `subcell_solids.md` §11.2; fire_model §9.2): a tagged format with structural parts, the current
-   unversioned form as v0 migrated; out of range refused, never clamped; checked against the world's imagination
-   budget (the budget step's) and the remaining limits with `pending` counted. **The bounds refusal** the known gap
-   `place-accepts-an-object-that-loses-most-of-its-geometry-or` waits on lands here: a part outside the world is
-   refused, the gap's red gate flips, and you update the gap (its lost-geometry half stays with S1).
+   unversioned form as v0 migrated; out of range refused, never clamped; checked against the world's imagination budget
+   (the budget step's) and the remaining limits with the batch's earlier requests counted. **The bounds refusal** the
+   known gap `place-accepts-an-object-that-loses-most-of-its-geometry-or` waits on lands here: a part outside the world
+   is refused, the gap's red gate flips, and you update the gap (its lost-geometry half stays with S1).
 4. **The `intent_log` bump** (O137 (2); `checklists.md` "Content identity", the spec v1 item): the header names the spec
    format's version, and the reader reads an absent value as v0; a v0 log's `imagine` records are migrated or refused,
    as you state in `sim_core.md` §14. The `SpecId` items (content identity's W2, T9: the rod's axis under the quantum, a
@@ -55,11 +54,11 @@ You start after 5b's code, so the answers will be in the tree; read them there, 
 6. **The refusal codes** (§5.3), each at its gate with a test and a gate-registry row: the spec and scene codes, the
    limits codes, `object_ids_exhausted`, and `region_ids_exhausted`, which `grid._new_region` refuses with
    (6a's open item).
-7. **The digest and ledger** (§5.4), and §6's tests that belong to 6.0b: a fuel-free run's per-tick digests are
-   unchanged (the replay golden's header changes with items 4 and 5: re-record it on CI's Linux image, O152 (4), and
-   name the break); the rebuild digest equals the running digest; Hypothesis mass conservation and incremental `contact`
-   equal to a full rebuild; two same-step `imagine`s; every §5.3 code; `QUANTITIES` and affordances exactly today's;
-   the work counters at the world limits.
+7. **The digest and ledger** (§5.4), and §6's tests that belong to 6.0b: a fuel-free run's pre-6.0b members' digests
+   unchanged, and the `FuelStore` members' tick-digest break named (O219; the replay golden's header changes with items
+   4 and 5 too: re-record it on CI's Linux image, O152 (4)); the rebuild digest equals the running digest; Hypothesis
+   mass conservation and incremental `contact` equal to a full rebuild; two same-tick `imagine`s; every §5.3 code;
+   `QUANTITIES` and affordances exactly today's; the work counters at the world limits.
 8. **6.0a's deferrals marked 6.0b:** Architecture D-N4 (a variant on an unwritten loading is the catalogue's), Physics
    N3 and N4 if chemistry v1 didn't take them.
 
@@ -70,13 +69,14 @@ the fuel view on the wire (step 7, §5.6); sub-cell structural parts (S1).
 
 `src/simcore/core/` (a new `fuel.py`, `fuel_geometry.py`, `coupling.py`, and `fields.py`, `topology.py`, `scene.py`,
 `imagination.py`, `applier.py`, `world.py`, `simulation.py`, `checkpoint.py`, `tick_digest.py`, `refusals.py`,
-`limits.py`, `physics.py`), `src/simcore/adapters/loaders.py`, `src/simcore/host/intent_log.py` and `replay.py`,
-`scripts/lint_gates.py`, `scripts/gate_rows.py`, `pyproject.toml` (layer contracts for the new modules), `tests/`,
-`tests/fixtures/`, `docs/generated/` (`fields.md`, `refusals.md`), the known gap named in item 3, the content store's
-`SpecId` module (W2, T9, if the store merged first), `docs/design/fire_solid.md` §1–§3, §5.2–§5.4, `sim_core.md` §9 and
-§14, `boundaries.md` §6.3 and `ip_and_licensing.md` §6 (in place), `docs/standards_backlog/` (B30's row),
-`docs/plans/checklists.md` ("Step 6", "Content identity", as state), `docs/roadmap.md` (the step 6 row and this step's),
-and `docs/design/reviews/fuel_objects/`.
+`limits.py`, `physics.py`, `frames.py` (O215's refusal)), `src/simcore/adapters/loaders.py` and `sem/bridge.py` (O215's
+refusal only), `src/simcore/host/intent_log.py` and `replay.py`, `scripts/lint_gates.py`, `scripts/gate_rows.py`,
+`pyproject.toml` (layer contracts for the new modules), `tests/`, `tests/fixtures/`, `docs/generated/` (`fields.md`,
+`refusals.md`), the known gap named in item 3 and §3.1's ambient gap (A-S1), the content store's `SpecId` module (W2,
+T9, if the store merged first), `docs/design/fire_solid.md` §1–§3, §5.2–§5.4, `sim_core.md` §9 and §14, `boundaries.md`
+§6.3 and `ip_and_licensing.md` §6 (in place), `docs/standards_backlog/` (B30's row), `docs/plans/checklists.md` ("Step
+6", "Content identity", as state), `docs/roadmap.md` (the step 6 row and this step's), and
+`docs/design/reviews/fuel_objects/`.
 
 ## Review
 
@@ -94,7 +94,7 @@ For each id you need, mint it as `records_layout.md` §5 says (O200).
 ```bash
 set -e
 test -f src/simcore/core/fuel.py
-PYTHONPATH=src .venv/bin/python -c 'from simcore.core.refusals import RefusalCode as R; [getattr(R, n.upper()) for n in ("unknown_recipe","kind_not_admitted","bad_axis","object_ids_exhausted","region_ids_exhausted","world_limit_objects")]'
+PYTHONPATH=src .venv/bin/python -c 'from simcore.core.refusals import RefusalCode as R; [getattr(R, n.upper()) for n in ("unknown_recipe","kind_not_admitted","bad_axis","object_ids_exhausted","region_ids_exhausted","world_limit_objects","object_only_region")]'
 grep -q 'def test_an_object_partly_outside_the_world_is_refused' tests/test_imagination.py
 ! grep -B12 'def test_an_object_partly_outside_the_world_is_refused' tests/test_imagination.py | grep -q xfail || exit 1  # the bounds gate flipped
 .venv/bin/pytest -q tests/test_imagination.py tests/test_intent_log.py tests/test_replay.py tests/test_formats.py tests/test_cross_tier.py
