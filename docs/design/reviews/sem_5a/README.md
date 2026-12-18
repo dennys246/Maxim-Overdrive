@@ -92,3 +92,16 @@ independently; their reports are kept here verbatim, one file per lens and round
   - Executor N12: both pieces of evidence are still in the checklist, lines 169/177 and 973.
 - **Not reviewed again:** this fold had no further paper round, per the stop rule. The code's pre-push round reads
   the whole diff, these clauses included.
+
+## The code round (pre-push, on `origin/main...f3c0090`)
+
+- **Lenses:** Executor, Architecture, Wire integrity, Determinism and replay, Bio-faithful integration and Trust
+  boundary (the intent log reader parses a file a user hands over). Gate `prepush: PASS f3c0090` before the round.
+- **Reports:** `code_<lens>.md`, verbatim. Counts: Executor 0/5/3, Architecture 0/3/4, Wire integrity 0/3/5,
+  Determinism 0/2/4, Bio-faithful 0/3/2, Trust boundary 0/1/3 (BLOCKER/SHOULD-FIX/NIT).
+- **Evidence:** the probes the reports cite under `<scratchpad>` were copied, unchanged, to
+  `.worktrees/_durable/sem_5a_code_review/<lens>/` (outside the tree, so no gate reads them).
+- **Author's corrections to two commit messages** (they can't be amended without a force-push): ae196b2 says the
+  reserved fields moved the registry digest "in d879992" and calls them per_tick; they were added in ae196b2 and are
+  §7.1 seams (Wire W6). ae196b2 also lists "a fixed tick-line reserve" among plants that went red; reverting the
+  recorder to the fixed reserve keeps every test green (Executor E1), so that guard was never proven.
