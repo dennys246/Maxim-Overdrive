@@ -1,9 +1,17 @@
-# Fire's chemistry (fire_solid §5.1): components and species by name with declared ids, and Arrhenius reactions with
-# their cutoffs. Empty on purpose (owner, 2026-12-07): every candidate value is still tagged "from memory"
-# (tile_and_client §5.1), and a value enters data/ only with a primary source read. The validation sets (PMMA, pine)
-# are test fixtures under tests/fixtures/fire/. Ids, once used, are never reused: a retired one is listed under
-# retired, by the name it had.
-version: 0  # the chemistry format (simcore.core.chemistry.CHEMISTRY)
+# Fire's chemistry (fire_solid §5.1): components (with what the solid reads of them) and species by name with declared
+# ids, Arrhenius reactions with their cutoffs above a declared ambient cap, melt and evaporation transitions, and RAMPs.
+# Empty on purpose (owner, 2026-12-07): every candidate value is still tagged "from memory" (tile_and_client §5.1), and
+# a value enters data/ only with a primary source read. The validation sets (PMMA, pine) are test fixtures under
+# tests/fixtures/fire/. Ids, once used, are never reused: a retired one is listed under retired, by the name it had.
+version: 1  # the chemistry format (simcore.core.chemistry.CHEMISTRY)
+cutoff:  # fire_solid §4.2 (O179): every reaction's t_cut_k is at least ambient_cap_c + 273.15 + margin_k
+  ambient_cap_c: 20.0
+  margin_k: 5.0
+  provenance:
+    ambient_cap_c: {tag: engineering, source: "O179 R1: the scene's default ambient_c, the warmest a scene may have"}
+    margin_k: {tag: engineering, source: "O179 R1, planning_3 question 1: a margin a cooling surface crosses"}
 components: {}
 species: {}
 reactions: {}
+transitions: {}
+ramps: {}
