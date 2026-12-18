@@ -152,7 +152,7 @@ def request_from(words: str, *, fire: str | None) -> str | None:
 
     A fire word (``FIRE_WORDS``) names the target ``fire``: the spray the server decided "the fire" means, from the
     world (``hearing.fire_meant``), or None when no fire the AI can spray burns, and then the word names nothing. A
-    fire word alone asks for a spray too ("fire!"). Why, with the counts: ``playtests.md``, the change for session 3.
+    fire word alone asks for a spray too ("fire!"). Why, with the counts: ``session3.md``, the change.
     Safe to read widely: a request only adds ``heed`` to an act the AI already has reason for (S2-3). ``fire`` is a
     required keyword, so no caller forgets the world."""
     said = re.findall(r"[a-z]+", words.lower())

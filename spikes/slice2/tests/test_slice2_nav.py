@@ -1,6 +1,6 @@
 """The vendor's way around the alley (O199): the flow field's floor is collision's, every square of it reaches each
 place the vendor goes, and a body walking the field from anywhere on the floor gets there. Session 1's vendor, steering
-straight, stood pinned against the dumpster for over 100 s while it fled (``playtests.md``)."""
+straight, stood pinned against the dumpster for over 100 s while it fled (``session1.md``)."""
 
 import hashlib
 import math

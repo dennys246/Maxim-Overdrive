@@ -235,7 +235,7 @@ def test_from_a_grown_fire_the_vendor_flees_unpinned_until_the_flux_falls_then_w
     assert stalled <= 1, "only its first tick, from a standstill"
     v = sim.vendor
     # From the dumpster this holds for the wrong reason: the stall's counter cuts radiation's one ray to the vendor's
-    # chest 1.4 m from a 0.4 MW fire, so the flux it reads falls to 0 (playtests.md, the fix pass's finding;
+    # chest 1.4 m from a 0.4 MW fire, so the flux it reads falls to 0 (session2.md, the fix pass's finding;
     # test_a_flame_over_the_stall_still_reaches_the_vendor below is its red gate).
     assert sim.fire.flux_at((v.x, v.y, v.feet_z + CHEST_M)) < C.npc.vendor.flee_exit_flux_w_m2
     assert sim.fire.fuels[fuel].burning, "a precondition: the fire still burns"
@@ -260,7 +260,7 @@ def test_each_walk_of_the_vendor_is_pinned(walk: str) -> None:
     strict=True,
     raises=AssertionError,
     reason="radiation reaches a target along one ray from the fuel's centroid, which the stall's counter cuts; the "
-    "flame stands over it (playtests.md, O199's fix pass finding). Flips when radiation sees the flame's height; "
+    "flame stands over it (session2.md, O199's fix pass finding). Flips when radiation sees the flame's height; "
     "where that is built is the slice 2 verdict's call",
 )
 def test_a_flame_over_the_stall_still_reaches_the_vendor() -> None:

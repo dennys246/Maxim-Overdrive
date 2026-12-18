@@ -6,9 +6,9 @@ within its own range of the player's chest: the vendor's chest within the vendor
 camera within the AI's (``ai.yaml``). No one else hears them, and no rule picks a listener for the player. That is a
 slice simplification, not Overdrive's design: there, speech reaches every listener in earshot as sound, and each decides
 whether it was addressed (``npcs_and_sem.md`` §5.2, ``boundaries.md`` §4.4 B-13), which nothing in the design or in
-Maxim decides yet (fix pass review, BF1; ``playtests.md``). Session 1 showed why: the rule this replaces gave the words
+Maxim decides yet (fix pass review, BF1; ``session2.md``). Session 1 showed why: the rule this replaces gave the words
 to whichever listener was nearer, and under the camera the vendor at its stall was nearer, so eight lines meant for the
-AI reached the vendor (``playtests.md``, session 1; lesson 78).
+AI reached the vendor (``session1.md``; lesson 78).
 
 The AI hears words as a request from its closed set (``ai.request_from``), "the fire" as the burning fuel it can spray
 nearest its camera (``fire_meant``, after session 2), and whether it answers: not while its rack

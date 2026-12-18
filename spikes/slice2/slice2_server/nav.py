@@ -1,7 +1,7 @@
 """How the vendor gets somewhere: a distance field over the alley's floor, followed downhill (O199).
 
 Session 1's vendor steered in a straight line at its goal and stood pinned against the dumpster for over 100 s while
-the fire burned (``playtests.md``). Steering straight is the simplest thing that moves; it has no idea of obstacles.
+the fire burned (``session1.md``). Steering straight is the simplest thing that moves; it has no idea of obstacles.
 
 This is the usual next step in games, a *flow field*. The floor is a grid, one square per cell of the world
 (0.2 m). A square is *standable* when the body's upright cylinder, stood at its centre, touches nothing solid:

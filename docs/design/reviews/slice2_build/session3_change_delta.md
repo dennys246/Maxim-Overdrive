@@ -21,7 +21,7 @@ What the reviewer ran:
 
 | # | Finding | Status |
 |---|---|---|
-| 1 | `ai.py::request_from`'s docstring counts (5 lines, 3 naming the fire) can't be traced to `playtests.md` | fixed (author's status): the counts are in the record's "change for session 3", which the docstring cites |
+| 1 | `ai.py::request_from`'s docstring counts (5 lines, 3 naming the fire) can't be traced to `playtests.md` (now `session3.md`) | fixed (author's status): the counts are in the record's "change for session 3", which the docstring cites |
 | 2 | `data/ai.yaml` `inputs.request` doesn't say the request now carries a world reading | fixed (author's status): it names the oracle; the fixture rebuilt, its header alone changed, and it replays to a match |
 | 3 | `hearing.py::fire_meant`'s tie rule is untested | left (author's status): it needs an exact distance tie; the reviewer rated it low value |
 | 4 | the end-to-end test stops at `hearing.hear` | no change: the reviewer called it a scope note; the log and replay path is unchanged and covered |
