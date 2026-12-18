@@ -145,20 +145,21 @@ ALLOWED: dict[str, dict[str, str]] = {
 # contextlib.os, dataclasses.sys, numpy.lib.npyio), so the import list alone can't say what a layer reaches; this can.
 # Counted from `from x import y` and from pure attribute chains, through aliases. A method on a value (an array, a
 # path) is a stated blind spot. Anything not named here is refused; a test holds each set to exactly today's use.
-# the core's types, scalar maths and arrays, and two scipy laws
+# the core's types, scalar maths and arrays, two scipy laws, and the Hess solve's SVD (fuel_closure)
 _NAMES_CORE = frozenset({
     "__future__.annotations", "collections.Counter", "collections.abc.Callable", "collections.abc.Collection",
     "collections.abc.Iterable",
     "collections.abc.Iterator", "collections.abc.Mapping", "collections.abc.Sequence", "contextlib.contextmanager",
     "dataclasses.asdict", "dataclasses.dataclass", "dataclasses.field", "dataclasses.replace",
     "enum.StrEnum", "functools.cached_property",
-    "functools.partial", "hashlib.sha256", "math.ceil", "math.fsum", "math.nextafter",
+    "functools.partial", "hashlib.sha256", "math.ceil", "math.exp", "math.fsum", "math.nextafter",
     "math.inf", "math.isfinite", "math.log", "math.nan", "math.pi", "math.prod", "math.sqrt", "numbers.Integral",
     "numbers.Real", "numpy.arange", "numpy.argmin", "numpy.argwhere", "numpy.asarray",
     "numpy.ascontiguousarray", "struct.pack",
     "numpy.bool_", "numpy.diff", "numpy.errstate", "numpy.float32", "numpy.float64",
     "numpy.floating", "numpy.floor", "numpy.frombuffer", "numpy.full", "numpy.generic", "numpy.inf", "numpy.integer",
     "numpy.intersect1d", "numpy.max", "numpy.mean", "numpy.take", "numpy.typing.NDArray",
+    "numpy.abs", "numpy.array", "numpy.linalg.LinAlgError", "numpy.linalg.norm", "numpy.linalg.svd", "numpy.sum",
     "numpy.uint8", "numpy.where", "numpy.zeros", "re.compile", "reprlib.Repr", "scipy.ndimage", "scipy.ndimage.label",
     "scipy.special.ndtr", "types.MappingProxyType", "typing.Any", "typing.ClassVar", "typing.Literal",
     "typing.NoReturn", "typing.Protocol", "idna.IDNAError", "idna.check_label",

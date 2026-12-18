@@ -27,11 +27,12 @@ from simcore.core.schema import Field, Format, MapOf, Nested, Real, Rgb, Schema,
 # infinite and the first step NaN (step 3b(b) review, T1-S7), and 1e-3 times 1e-3 with k = 1e4 made the stable step
 # 6e-13 s, 10^13 substeps a turn (delta review, D1). The diffusivity bound is the one the substep count reads.
 # ``lookup`` is the value an unused id gets in its array.
+SPECIFIC_HEAT_J_KGK = Real(lo=100.0, hi=1e5)  # also fire's chemistry's (fuel_thermal), so the two floors are one
 MATERIAL = Schema(
     (
         Field("id", Whole(0, 255)),  # uint8 cells; a negative id would index the property arrays from the end
         Field("density_kg_m3", Real(lo=0.05, hi=1e5)),
-        Field("specific_heat_j_kgk", Real(lo=100.0, hi=1e5)),
+        Field("specific_heat_j_kgk", SPECIFIC_HEAT_J_KGK),
         Field("conductivity_w_mk", Real(lo=0.0, hi=1e4), lookup=0.0),
         Field("fracture_energy_j_m3", Real(lo=0.0, hi=1e12), lookup=0.0),
         Field("degrade_above_c", Real(lo=-273.15, hi=1e4), required=False, nullable=True, lookup=np.inf),

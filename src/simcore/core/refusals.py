@@ -82,6 +82,17 @@ class RefusalCode(StrEnum):
     NOT_A_PID = "not_a_pid"
     # step 6c: a replay given other inputs than its log was recorded with (boundaries §6.3: refused, loudly)
     CONTENT_MISMATCH = "content_mismatch"
+    # chemistry v1: a recipe whose cutoffs drop more than fire_solid §4.2's bound (O179)
+    CUTOFF_TRUNCATES = "cutoff_truncates"
+    # chemistry v1: a recipe whose melt the object can't hold, a skeleton that melts or loadings past the void once
+    # melted (fire_model §2.3: dripping is deferred)
+    RETENTION_CAP = "retention_cap"
+    # chemistry v1 (fire_model §9.1): a move whose elements don't close, or a composition no move can solve
+    ATOM_BALANCE = "atom_balance"
+    # chemistry v1 (fire_model §9.1): a cycle of moves with net heat, or a Hess solve too ill-conditioned to tell
+    HEAT_BALANCE = "heat_balance"
+    # chemistry v1 (fire_solid §1.2): a recipe whose node rule can't reach through its thickest admitted part
+    NODE_COUNT = "node_count"
 
 
 class Refused(ValueError):
@@ -208,6 +219,11 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.JOINT_LOADING: _c(_L),
         RefusalCode.NOT_A_PID: _c(_S, _L),  # a record built at the door, or read from a log
         RefusalCode.CONTENT_MISMATCH: _c(_L),
+        RefusalCode.CUTOFF_TRUNCATES: _c(_L),
+        RefusalCode.RETENTION_CAP: _c(_L),
+        RefusalCode.ATOM_BALANCE: _c(_L),
+        RefusalCode.HEAT_BALANCE: _c(_L),
+        RefusalCode.NODE_COUNT: _c(_L),
     }
 )
 
