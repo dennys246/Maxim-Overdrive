@@ -91,8 +91,8 @@ goldens). One round, one delta, then stop ([`rules.md`](rules.md)).
 
 ## Ids
 
-None expected. If a ruling is needed, mint at writing time after a fetch and a check of every branch (O177), and tell
-the coordinating session.
+None expected. If a ruling is needed, mint it as `records_layout.md` §5 says (O200), and tell the coordinating
+session.
 
 ## Exit test
 
