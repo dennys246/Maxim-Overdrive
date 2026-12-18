@@ -100,6 +100,9 @@ def test_a_bad_fuel_file_is_refused_by_name(change, message: str) -> None:
         (lambda r: r["canned"].pop("flee"), "exactly"),
         (lambda r: r["canned"].update(flee=[]), "non-empty list"),
         (lambda r: r["canned"].update(flee=[3]), "non-empty text"),
+        # O199's hysteresis: each state's way out looser than its way in, or the vendor flips every tick.
+        (lambda r: r["vendor"].update(flee_exit_flux_w_m2=r["vendor"]["flee_flux_w_m2"]), "flee_exit_flux_w_m2 must"),
+        (lambda r: r["vendor"].update(warn_hold_range_m=r["vendor"]["warn_range_m"] - 0.1), "warn_hold_range_m must"),
     ],
 )
 def test_a_bad_npc_file_is_refused_by_name(change, message: str) -> None:

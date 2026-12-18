@@ -18,7 +18,7 @@ import socket
 import threading
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import IO
 
@@ -193,22 +193,31 @@ class Server:
                 if event["state"] != "idle":
                     self._say(self._ai_voice, "ai", lambda v, e=event: v.request(str(e["state"]), ai_facts(e)))
 
-    def _hear(self, said: str) -> list[tuple[Intent, dict[str, object]]]:
-        """Words reach the AI or the vendor (``hearing``). The AI's are logged beside them as an ``ask``, which replay
-        reads, never the words. The one who hears may answer; the answer is a line and nothing else."""
+    def _hear(self, said: Say, message: dict[str, object]) -> list[tuple[Intent, dict[str, object]]]:
+        """Words reach the listener the player named, if it is in range (``hearing``). The say is logged with whether
+        it was heard, and the AI's ask beside it, which replay reads, never the words. The client is told at once who
+        heard (O199). The one who hears may answer; the answer is a line and nothing else."""
         busy = self._ai_voice is None or self._ai_voice.busy()
-        ask = hearing.hear(self.sim, said, voice_busy=busy, last_answer_tick=self._last_ai_answer)
-        if ask is None:
+        heard = hearing.hear(self.sim, said, voice_busy=busy, last_answer_tick=self._last_ai_answer)
+        self._tell_heard(said.to, heard)
+        if heard.heard and heard.ask is None:
             seen = {**self._last_npc_event, "player_core_c": self.sim.heat.core_c}
-            self._say(self._voice, "vendor", lambda v: v.answer(self.sim.vendor_state, facts(seen), said))
-            return []
-        if ask.answered:
+            self._say(self._voice, "vendor", lambda v: v.answer(self.sim.vendor_state, facts(seen), said.text))
+        elif heard.ask is not None and heard.ask.answered:
             self._last_ai_answer = self.sim.tick
-            heard = {**self._last_ai_event, "exposure": self.sim.dc.exposure}
-            self._say(self._ai_voice, "ai", lambda v: v.answer(self.sim.dc.ai_state, ai_facts(heard), said))
-        elif self._ai_voice is not None:
-            self._ai_voice.heard(said)  # unanswered, but its next prompt still hears them
-        return [(ask, hearing.record(ask))]
+            seen = {**self._last_ai_event, "exposure": self.sim.dc.exposure}
+            self._say(self._ai_voice, "ai", lambda v: v.answer(self.sim.dc.ai_state, ai_facts(seen), said.text))
+        elif heard.ask is not None and self._ai_voice is not None:
+            self._ai_voice.heard(said.text)  # unanswered, but its next prompt still hears them
+        records = hearing.record(message, heard)
+        logged = [replace(said, heard=heard.heard)] + ([heard.ask] if heard.ask is not None else [])
+        return list(zip(logged, records, strict=True))
+
+    def _tell_heard(self, to: str, heard: hearing.Heard) -> None:
+        """The player sees whether their words reached the listener they chose, and what the AI took them to ask."""
+        if self._client is not None and self._client.authed:
+            act = heard.ask.act if heard.ask is not None else None
+            self._send(encode({"type": "heard", "to": to, "heard": heard.heard, "act": act}))
 
     def _say(self, voice: Voice | None, speaker: str, ask: Callable[[Voice], Line | None]) -> None:
         if voice is not None:
@@ -283,9 +292,10 @@ class Server:
         except WireRefused as exc:  # a malformed intent gets an error reply and changes nothing
             self._send(encode({"type": "error", "code": exc.code, "detail": exc.detail}))
             return
-        self._pending.append((intent, message))
         if isinstance(intent, Say):  # words reach a voice, and the AI as a logged request; never an act
-            self._pending += self._hear(intent.text)
+            self._pending += self._hear(intent, message)
+            return
+        self._pending.append((intent, message))
 
     def _hello(self, message: dict[str, object]) -> None:
         token = message.get("token")

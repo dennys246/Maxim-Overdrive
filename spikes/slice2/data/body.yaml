@@ -1,5 +1,5 @@
 # The slice's body tunables (docs/plans/vertical_slice.md §3.4). Throwaway lane: gamey values, tuned by playing.
-version: slice2-2
+version: slice2-3
 body:
   mass_kg: 80.0
   radius_m: 0.3

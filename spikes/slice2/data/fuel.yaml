@@ -1,5 +1,5 @@
 # The slice's fire (docs/plans/vertical_slice.md §3.3, VS4): a gamey fuel budget, not fire's model.
-version: slice2-2
+version: slice2-3
 materials:
   wood:
     releasable_energy_j_kg: 12400000.0  # the tile spec's effective heat of combustion (tile_and_client.md §1)

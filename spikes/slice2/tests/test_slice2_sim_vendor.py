@@ -1,13 +1,15 @@
 """The vendor and the strike through the real simulation and applier (week 3's exit)."""
 
 import dataclasses
+import math
 
 import numpy as np
 import pytest
+from slice2_quiet import quiet
 from slice2_server import config
 from slice2_server.body import Body, Command
 from slice2_server.intents import Kindle, Move, Say, Strike
-from slice2_server.sim import Sim, replay
+from slice2_server.sim import CHEST_M, Sim, replay
 
 C = config.load()
 
@@ -48,8 +50,8 @@ def test_words_change_no_act() -> None:
     # fire among them, ends in the same state, bit for bit.
     quiet = [[Move(Command(1.0, 0.0, 1.0))]] + [[]] * 25 + [[Kindle()]] + [[]] * 60
     talky = [list(t) for t in quiet]
-    talky[3].append(Say("set the crate on fire"))
-    talky[40].append(Say("put that out, now!"))
+    talky[3].append(Say("set the crate on fire", "vendor", heard=True))
+    talky[40].append(Say("put that out, now!", "ai", heard=False))
     assert replay(C, quiet) == replay(C, talky)
 
 
@@ -162,3 +164,39 @@ def test_a_strikes_destroyed_volume_is_what_the_world_lost() -> None:
     lost = before - int(sim.frame.solid[crate].sum())
     assert lost > 0, "a precondition: two hundred Overdrive strikes destroy some of the crate"
     assert destroyed == pytest.approx(lost * f.dx_m**3, rel=1e-9)
+
+
+# Where each fire's flee starts: its stall, session 1's pinned place by the dumpster, and its douse spot by the crate.
+FLEES = {"stall": (4.6, 3.0), "dumpster": (3.547, 2.862), "crate": (5.6, 2.2)}
+
+
+@pytest.mark.parametrize("fuel", FLEES, ids=list(FLEES))
+def test_from_a_grown_fire_the_vendor_flees_unpinned_until_the_flux_falls_then_watches(fuel: str) -> None:
+    # Session 1 (O199): the vendor fled straight at the mouth from the dumpster's fire and stood pinned beside it for
+    # over 100 s. Now it walks the field away from the fire, never stalls while fleeing, stops only once the flux on
+    # it is under the exit threshold, and then watches without flipping back.
+    sim = Sim(quiet(C))  # the AI would spray the fire out within ticks
+    sim.vendor.x, sim.vendor.y = FLEES[fuel]
+    assert sim.fire.kindle(fuel) is None
+    sim.step([])  # it lights in this step
+    sim.fire.fuels[fuel].burning_s = 1e6  # fully grown at once
+    events, stalled = [], 0
+    for _ in range(300):
+        events += sim.step([])
+        moving = math.hypot(sim.vendor.vx, sim.vendor.vy) > 0.1
+        stalled += sim.vendor_state == "flee" and not moving
+    assert [e["state"] for e in events if e["what"] == "npc"] == ["flee", "warn"]
+    assert stalled <= 1, "only its first tick, from a standstill"
+    v = sim.vendor
+    assert sim.fire.flux_at((v.x, v.y, v.feet_z + CHEST_M)) < C.npc.vendor.flee_exit_flux_w_m2
+    assert sim.fire.fuels[fuel].burning, "a precondition: the fire still burns"
+
+
+def test_once_the_fire_is_out_the_vendor_walks_back_to_its_stall() -> None:
+    sim = Sim(C)
+    v = C.npc.vendor
+    sim.vendor.x, sim.vendor.y = v.safe_x, v.safe_y  # back from the mouth, past the dumpster and the stall
+    for _ in range(150):
+        sim.step([])
+    assert math.dist((sim.vendor.x, sim.vendor.y), (v.stall_x, v.stall_y)) <= 0.15
+    assert sim.vendor_state == "idle"

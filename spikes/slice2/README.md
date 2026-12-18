@@ -11,7 +11,7 @@ says why). Measured on `bfb12f8` and on the port with one script: a crate lit, t
 trips the body and burns the crate out on the same ticks; a 12-tick run with an Overdrive strike gives bit-identical
 integrity and temperatures within 6e-12 relative. A strike still lands where the body reads it next tick, as before.
 Main's gate runs the slice's tests and replays a committed session log (`tests/fixtures/`), so an engine change that
-moves the slice shows there. Session logs carry `slice2-log-5`, the engine's cadence and the data played on; older
+moves the slice shows there. Session logs carry `slice2-log-6`, the engine's cadence and the data played on; older
 logs are refused by name.
 
 ## Run it
@@ -25,11 +25,12 @@ From the worktree root, with the worktree's own `.venv` (`CLAUDE.md`, Commands):
    Without it, or with `--no-llm`, both speak canned lines.
 3. **The server:** `cd spikes/slice2 && ../../.venv/bin/python -m slice2_server serve`. It writes this launch's port and
    token to `run/session.json` and its session log to `sessions/`. Ctrl-C stops it between ticks.
-4. **The client:** `Godot --path spikes/slice2/godot`. WASD to move (relative to the camera), Shift for Overdrive,
-   F to kindle, Space to strike, Enter to talk (to the vendor, or to the AI under its camera on the data center's wall; the line over you then shows what the AI heard, O196), Q/E to orbit, H for the heat view, C for the cut-away
-   (walls between the camera and you stop at the waist). The data center shows through the glass window as a panel
-   drawn from the room's state: the rack's lights blink faster as it heats and go dark when it trips, the fan turns or
-   stands still, and the room glows brighter as its air heats.
+4. **The client:** `Godot --path spikes/slice2/godot`. WASD to move (relative to the camera), Shift for Overdrive, F to
+   kindle, Space to strike, Enter to talk, Tab to choose who to (the vendor, or the AI through its camera on the data
+   center's wall); the line over you then shows who heard, and what the AI took you to ask (O196, O199), Q/E to orbit, H
+   for the heat view, C for the cut-away (walls between the camera and you stop at the waist). The data center shows
+   through the glass window as a panel drawn from the room's state: the rack's lights blink faster as it heats and go
+   dark when it trips, the fan turns or stands still, and the room glows brighter as its air heats.
 
 `-- --demo` walks to the crate and kindles it (counted in server ticks); `-- --capture=<png> --frames=<n>` saves a
 frame and quits; `--orbit=<deg>` and `--look=<x,y,z>` aim the camera for a capture.

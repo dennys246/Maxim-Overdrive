@@ -1,17 +1,19 @@
-"""The AI at the server (plan §3.4, §3.5): words near its camera reach it as a logged request; a client can't send one;
-its lines are spoken, logged with their speaker, and never become an act."""
+"""The AI at the server (plan §3.4, §3.5): words to it, within its camera's range, reach it as a logged request; a
+client can't send one; its lines are spoken, logged with their speaker, and never become an act. Who hears is the
+player's choice, checked against each listener's own range (O199)."""
 
 import dataclasses
 import io
 import itertools
 import json
+import math
 import socket
 from pathlib import Path
 
 import pytest
 from slice2_pacing import FAST_S
 from slice2_server import config, hearing, logbook
-from slice2_server.intents import Ask
+from slice2_server.intents import Ask, Say
 from slice2_server.server import Server
 from slice2_server.sim import Sim
 from slice2_server.voice import Voice
@@ -19,8 +21,9 @@ from slice2_server.wire import encode
 from test_slice2_server import META, TOKEN, _hello, _read_to_close
 
 CFG = config.load()
-UNDER_THE_CAMERA = (7.0, 2.2)  # in the alley, nearer the camera on the room's wall than the vendor
-BESIDE_THE_VENDOR = (4.6, 2.4)  # in front of the stall: within the camera's range, but nearer the vendor (A1)
+UNDER_THE_CAMERA = (7.0, 2.2)  # in the alley, within the camera's range and beyond the vendor's
+BESIDE_THE_VENDOR = (4.6, 2.4)  # in front of the stall: within both ranges, nearer the vendor (session 1's place)
+AT_THE_FAR_END = (11.0, 1.0)  # out of both ranges
 
 
 def _place(sim: Sim, at: tuple[float, float]) -> None:
@@ -77,37 +80,113 @@ def _who_answered(records: list[dict]) -> list[tuple[str, bool]]:
     return [(line["speaker"], line["reply"]) for line in _lines(records)]
 
 
-SAY = {"type": "say", "text": "Spray the stall!"}
+SAY = {"type": "say", "text": "Spray the stall!", "to": "ai"}
+SAY_VENDOR = {"type": "say", "text": "Spray the stall!", "to": "vendor"}
 
 
-def test_where_the_ai_hears_and_where_the_vendor_does() -> None:
+def _heard(message: dict[str, object], heard: bool) -> dict[str, object]:
+    return {**message, "heard": heard}
+
+
+def _heard_messages(got: list[dict]) -> list[dict]:
+    return [m for m in got if m["type"] == "heard"]
+
+
+def test_each_listener_hears_within_its_own_range() -> None:
     sim = Sim(CFG)
-    for at, ai in ((UNDER_THE_CAMERA, True), (BESIDE_THE_VENDOR, False), ((0.6, 2.0), False)):
-        _place(sim, at)
-        assert hearing.ai_hears(sim) is ai, at
     _place(sim, (7.0, 1.2))  # 2.95 m from the camera to the chest
-    assert hearing.ai_hears(sim), "within its range"
+    assert hearing.in_range(sim, "ai"), "within its range"
     _place(sim, (7.0, 1.0))  # 3.10 m
-    assert not hearing.ai_hears(sim), "beyond its 3.0 m range"
+    assert not hearing.in_range(sim, "ai"), "beyond its 3.0 m range"
+    reach = CFG.npc.vendor.hear_range_m
+    _place(sim, (sim.vendor.x + reach - 0.01, sim.vendor.y))
+    assert hearing.in_range(sim, "vendor")
+    _place(sim, (sim.vendor.x + reach + 0.01, sim.vendor.y))
+    assert not hearing.in_range(sim, "vendor")
+    with pytest.raises(ValueError, match="no listener"):
+        hearing.in_range(sim, "crowd")
 
 
 def test_words_under_the_camera_reach_the_ai_as_a_logged_request_and_it_answers() -> None:
     got, records, sim, _ = _session([SAY], at=UNDER_THE_CAMERA)
-    assert _intents(records) == [SAY, {"type": "ask", "act": "spray_stall", "answered": True}]
+    assert _intents(records) == [_heard(SAY, True), {"type": "ask", "act": "spray_stall", "answered": True}]
     assert (sim.dc.request, sim.dc.exposure) == ("spray_stall", 1)
     assert _who_answered(records) == [("ai", True)]
     assert any(m["type"] == "event" and m["what"] == "ai_heard" for m in got)
+    assert _heard_messages(got) == [{"type": "heard", "to": "ai", "heard": True, "act": "spray_stall"}]
 
 
-def test_words_beside_the_vendor_reach_the_vendor_though_the_camera_is_in_range() -> None:
+def test_words_to_the_ai_beside_the_vendor_reach_the_ai_though_the_vendor_is_nearer() -> None:
+    # Session 1: eight lines meant for the AI, said here, all reached the vendor under the nearer-listener rule.
     _, records, sim, _ = _session([SAY], at=BESIDE_THE_VENDOR)
-    assert _intents(records) == [SAY]
+    assert _intents(records) == [_heard(SAY, True), {"type": "ask", "act": "spray_stall", "answered": True}]
+    assert sim.dc.request == "spray_stall"
+    assert _who_answered(records) == [("ai", True)]
+
+
+def test_words_to_the_vendor_reach_the_vendor_though_the_camera_is_in_range() -> None:
+    got, records, sim, _ = _session([SAY_VENDOR], at=BESIDE_THE_VENDOR)
+    assert _intents(records) == [_heard(SAY_VENDOR, True)]
     assert (sim.dc.request, sim.dc.exposure) == (None, 0)
     assert _who_answered(records) == [("vendor", True)]
+    assert _heard_messages(got) == [{"type": "heard", "to": "vendor", "heard": True, "act": None}]
+
+
+@pytest.mark.parametrize("message", [SAY, SAY_VENDOR], ids=["ai", "vendor"])
+def test_words_out_of_earshot_reach_no_one_and_the_player_is_told(message: dict[str, object]) -> None:
+    got, records, sim, _ = _session([message], at=AT_THE_FAR_END)
+    assert _intents(records) == [_heard(message, False)]
+    assert (sim.dc.request, sim.dc.exposure) == (None, 0)
+    assert _who_answered(records) == []
+    assert _heard_messages(got) == [{"type": "heard", "to": message["to"], "heard": False, "act": None}]
+
+
+# Where the vendor stands while the player talks: at its stall, where session 1 pinned it while fleeing, at the
+# refuges it flees to, and where it douses the crate from (lesson 78: a point test proves the code, not that play
+# reaches it, so the sweep covers the places play put it).
+VENDOR_AT = {
+    "stall": (CFG.npc.vendor.stall_x, CFG.npc.vendor.stall_y),
+    "pinned fleeing": (3.547, 2.862),
+    "mouth": (CFG.npc.vendor.safe_x, CFG.npc.vendor.safe_y),
+    "far end": (CFG.npc.vendor.safe_end_x, CFG.npc.vendor.safe_end_y),
+    "dousing the crate": (5.6, 2.2),
+}
+
+
+def _floor(sim: Sim) -> list[tuple[float, float]]:
+    """The centre of every floor square the player's body can stand on, at the world's 0.2 m."""
+    from slice2_server import nav  # noqa: PLC0415
+    from slice2_server.body import Cells  # noqa: PLC0415
+
+    free = nav.standable(Cells(sim.frame.solid, sim.frame.dx_m), sim.body.feet_z, CFG.body)
+    dx = sim.frame.dx_m
+    return [((i + 0.5) * dx, (j + 0.5) * dx) for i, j in zip(*free.nonzero(), strict=True)]
+
+
+@pytest.mark.parametrize("vendor_at", VENDOR_AT, ids=list(VENDOR_AT))
+def test_over_the_whole_floor_each_listener_hears_by_its_own_range_alone(vendor_at: str) -> None:
+    # O199: wherever the vendor stands, words to the AI reach it exactly where the camera's range covers the player,
+    # and words to the vendor exactly where the vendor's covers them; neither listener ever takes the other's words.
+    sim = Sim(CFG)
+    sim.vendor.x, sim.vendor.y = VENDOR_AT[vendor_at]
+    m, z = CFG.ai.mind, sim.body.feet_z + 1.0
+    floor = _floor(sim)
+    assert len(floor) > 500, "the sweep covers the alley's floor"
+    ai_heard = 0
+    for at in floor:
+        _place(sim, at)
+        to_camera = math.dist((*at, z), (m.camera_x, m.camera_y, m.camera_z))
+        to_vendor = math.dist(at, (sim.vendor.x, sim.vendor.y))
+        for to, near in (("ai", to_camera <= m.hear_range_m), ("vendor", to_vendor <= CFG.npc.vendor.hear_range_m)):
+            heard = hearing.hear(sim, Say("spray the stall", to), voice_busy=False, last_answer_tick=None)
+            assert heard.heard is near, (vendor_at, at, to)
+            assert (heard.ask is not None) is (near and to == "ai"), (vendor_at, at, to)
+        ai_heard += to_camera <= m.hear_range_m
+    assert ai_heard > 50, "the camera's range covers a stretch of floor"
 
 
 def test_words_that_ask_nothing_reach_it_and_leave_a_fresh_request_standing() -> None:
-    _, records, sim, _ = _session([SAY, {"type": "say", "text": "hurry!"}], at=UNDER_THE_CAMERA)
+    _, records, sim, _ = _session([SAY, {"type": "say", "text": "hurry!", "to": "ai"}], at=UNDER_THE_CAMERA)
     assert [a["act"] for a in _asks(records)] == ["spray_stall", None]
     assert sim.dc.request == "spray_stall", "'hurry!' doesn't cancel the stall (Executor EX7)"
 
@@ -142,7 +221,7 @@ def test_a_client_cannot_send_the_servers_ask() -> None:
 
 def test_the_ais_line_never_becomes_an_act(tmp_path: Path) -> None:
     # Its model says it will spray and switch the fan; the player's words asked nothing. Nothing in the world moves.
-    said = {"type": "say", "text": "nice evening"}
+    said = {"type": "say", "text": "nice evening", "to": "ai"}
     _, records, sim, _ = _session([said], at=UNDER_THE_CAMERA, ai_says="Spraying the stall, fan off!")
     assert [line["text"] for line in _lines(records)] == ["Spraying the stall, fan off!"]
     assert _asks(records) == [{"type": "ask", "act": None, "answered": True}]
@@ -265,10 +344,15 @@ def test_answers_keep_their_gap_and_words_in_it_are_heard_unanswered() -> None:
     _place(sim, UNDER_THE_CAMERA)
     gap = round(CFG.ai.mind.reply_gap_s / sim.tick_s)
     sim.tick = 100
-    early = hearing.hear(sim, "hi", voice_busy=False, last_answer_tick=100 - gap + 1)
-    rested = hearing.hear(sim, "hi", voice_busy=False, last_answer_tick=100 - gap)
-    busy = hearing.hear(sim, "hi", voice_busy=True, last_answer_tick=None)
+    hi = Say("hi", "ai")
+    early = hearing.hear(sim, hi, voice_busy=False, last_answer_tick=100 - gap + 1).ask
+    rested = hearing.hear(sim, hi, voice_busy=False, last_answer_tick=100 - gap).ask
+    busy = hearing.hear(sim, hi, voice_busy=True, last_answer_tick=None).ask
     assert (early, rested, busy) == (Ask(None, answered=False), Ask(None, answered=True), Ask(None, answered=False))
+
+
+def _say_to_ai(server: Server, text: str) -> None:
+    server._hear(Say(text, "ai"), {"type": "say", "text": text, "to": "ai"})
 
 
 def test_words_the_ai_heard_and_did_not_answer_reach_its_next_prompt() -> None:
@@ -278,12 +362,12 @@ def test_words_the_ai_heard_and_did_not_answer_reach_its_next_prompt() -> None:
     sim = Sim(CFG)
     _place(sim, UNDER_THE_CAMERA)
     server = Server(sim, token=TOKEN, log=io.StringIO(), ai_voice=ai_voice, wall_tick_s=FAST_S)
-    server._hear("first words")
-    server._hear("second words, in the gap")
+    _say_to_ai(server, "first words")
+    _say_to_ai(server, "second words, in the gap")
     for pending in ai_voice._pending:
         pending.result(timeout=10)
     sim.tick += round(CFG.ai.mind.reply_gap_s / sim.tick_s)
-    server._hear("third words")
+    _say_to_ai(server, "third words")
     for pending in ai_voice._pending:
         pending.result(timeout=10)
     server.close()

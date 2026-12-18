@@ -1,4 +1,4 @@
-"""The slice's wire, ``slice2-2``: length-prefixed JSON frames over TCP on 127.0.0.1 (plan §3.2).
+"""The slice's wire, ``slice2-3``: length-prefixed JSON frames over TCP on 127.0.0.1 (plan §3.2).
 
 A frame is a 4-byte big-endian length, then that many bytes of UTF-8 JSON holding one object. The reader refuses,
 and the server then closes the connection:

@@ -87,8 +87,8 @@ verdict finding.
 Slice 1's body, Overdrive and actions (`move`, `kindle`, `strike`, `say`). Above the pain point the player feels
 pain, shown and logged; what pain costs beyond that is the planning session's, in its one owner (R4). `use` is cut
 with the door (K1) and the dumpster's pull (K2, `kinematics.md` §7.2) until something within reach is left to use.
-Talking to the AI: `say` near its camera reaches it, as near the vendor reaches the vendor; where both are in reach,
-the nearer hears. The server decides it when the words arrive and logs it (`hearing.py`).
+Talking: `say` names its listener, the vendor or the AI, chosen by the player; it reaches that listener within its own
+range only. The server decides it when the words arrive, logs it and tells the player who heard (O199, `hearing.py`).
 
 ### 3.5 The AI: scripted, with a voice
 
@@ -104,8 +104,8 @@ its lines, never its acts. A line can't become an act; that held for the vendor 
 
 ### 3.6 The vendor
 
-Slice 1's vendor, with its stall as a thing it values: it douses a fire near the stall, flees the radiant heat, and
-answers what it is told. No homeostasis in slice 2 (§9.3 says where it goes).
+Slice 1's vendor, with its stall as a thing it values: it douses a fire near the stall, flees the radiant heat around
+obstacles to the refuge farther from it (O199), and answers what it is told. No homeostasis in slice 2 (§9.3 says where it goes).
 
 ### 3.7 Telemetry
 

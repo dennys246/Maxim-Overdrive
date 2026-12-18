@@ -1,6 +1,6 @@
 # The data center's AI (docs/plans/slice2.md §3.5, S2-3; slice2_server/ai.py): scripted, not Maxim. Gamey tunables,
 # tuned by playing. The persona and lines are placeholder text for the slice, not the game's characters or lore.
-version: slice2-2
+version: slice2-3
 # What it was told to care about, so a playtest can read it. Scores are in units of its rack's worth.
 values:
   rack: 1.0        # itself: a rack that runs is an AI that can act

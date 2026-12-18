@@ -10,7 +10,7 @@ from slice2_pacing import FAST_S
 from slice2_server import RULES_VERSION, config, hearing
 from slice2_server.__main__ import main, serve
 from slice2_server.body import Command
-from slice2_server.intents import Kindle, Move
+from slice2_server.intents import Kindle, Move, Say, parse_client
 from slice2_server.logbook import LogRefused
 from slice2_server.metrics import (
     Observer,
@@ -151,18 +151,19 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
 # meant, rebuild the log with _build_fixture (from spikes/slice2: ../../.venv/bin/python -c "import sys;
 # sys.path[:0] = ['.', 'tests']; import test_slice2_metrics as t; t._build_fixture(t.FIXTURE)") and say so in the
 # commit; a new log layout bumps LOG_VERSION and keeps the old file.
-FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-5.jsonl"
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-6.jsonl"
 FIXTURE_TICKS = 4300  # the stall lights at tick 1283; the player asks the AI to spray it at 1300; the run ends
 # with the rack untripped
 # Older layouts, kept: slice 1's last, copied with the spike, slice 2's first (before room.yaml), second (before the
-# rack's node), third (before the build review's fold) and fourth (before the stall burned). The server refuses each
-# by its version.
+# rack's node), third (before the build review's fold), fourth (before the stall burned) and fifth (before a say named
+# its listener, O199). The server refuses each by its version.
 OLD_FIXTURES = {
     "slice-log-2": Path(__file__).parent / "fixtures" / "session_slice-log-2.jsonl",
     "slice2-log-1": Path(__file__).parent / "fixtures" / "session_slice2-log-1.jsonl",
     "slice2-log-2": Path(__file__).parent / "fixtures" / "session_slice2-log-2.jsonl",
     "slice2-log-3": Path(__file__).parent / "fixtures" / "session_slice2-log-3.jsonl",
     "slice2-log-4": Path(__file__).parent / "fixtures" / "session_slice2-log-4.jsonl",
+    "slice2-log-5": Path(__file__).parent / "fixtures" / "session_slice2-log-5.jsonl",
 }
 
 
@@ -192,7 +193,7 @@ def _script() -> dict[int, list[dict[str, object]]]:
         1250: [move(1.0, 0.0, 1.0)],
         1278: [move(0.0, 1.0, 1.0)],
         1283: [move(0.0, 0.0, 0.0)],
-        1300: [{"type": "say", "text": "spray the stall!"}],
+        1300: [{"type": "say", "text": "spray the stall!", "to": "ai"}],
     }
 
 
@@ -204,19 +205,19 @@ def _heard(
     answer at once, so they are never busy."""
     intents, lines = [], []
     for r in raw:
-        intents.append(r)
         if r["type"] != "say":
+            intents.append(r)
             continue
-        said = str(r["text"])
-        ask = hearing.hear(sim, said, voice_busy=False, last_answer_tick=last[0] if last else None)
-        if ask is not None:
-            intents.append(hearing.record(ask))
-        if ask is not None and not ask.answered:
-            continue  # heard, and not answered: no line
-        if ask is not None:
+        said = parse_client(r)
+        assert isinstance(said, Say)
+        heard = hearing.hear(sim, said, voice_busy=False, last_answer_tick=last[0] if last else None)
+        intents += hearing.record(r, heard)
+        if not heard.heard or (heard.ask is not None and not heard.ask.answered):
+            continue  # out of earshot, or heard and not answered: no line
+        if heard.ask is not None:
             last[:] = [sim.tick]
-        speaker, state = ("vendor", sim.vendor_state) if ask is None else ("ai", sim.dc.ai_state)
-        line = voices[speaker].answer(state, "", said)
+        speaker, state = ("vendor", sim.vendor_state) if heard.ask is None else ("ai", sim.dc.ai_state)
+        line = voices[speaker].answer(state, "", said.text)
         assert line is not None, "a canned voice answers at once"
         lines.append({"line": line_record(line, speaker), "tick": sim.tick})
     return intents, lines
@@ -400,9 +401,10 @@ def test_a_cut_off_log_says_it_was_cut_off_before_naming_its_rules(tmp_path: Pat
     assert "recorded under" not in text
 
 
-def test_the_vendors_report_counts_only_the_words_said_to_the_vendor() -> None:
-    # Delta D7: words the AI heard are the AI's to answer, so the vendor's "of N said" leaves them out.
+def test_the_report_counts_the_words_said_to_each_listener_and_how_many_it_heard() -> None:
+    # Delta D7, then O199: each listener's words are its own, and the report says how many reached it.
     m = session_metrics(FIXTURE)
-    heard = m["replayed"]["ai_heard"]  # type: ignore[index]
-    assert heard >= 1, "the fixture's player speaks to the AI"
-    assert f"(of {m['said'] - heard} said to it)" in report(m)  # type: ignore[operator]
+    assert m["said"] == {"vendor": {"said": 0, "heard": 0}, "ai": {"said": 1, "heard": 1}}
+    assert m["replayed"]["ai_heard"] == 1  # type: ignore[index]
+    assert "said: to the vendor 0 (0 heard), to the ai 1 (1 heard)" in report(m)
+    assert "said: not counted" in report({**m, "said": None})

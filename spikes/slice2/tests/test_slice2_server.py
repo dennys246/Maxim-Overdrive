@@ -14,6 +14,7 @@ import pytest
 from slice2_pacing import FAST_S
 from slice2_server import WIRE_VERSION, config
 from slice2_server.__main__ import check_replay, main, serve, ticks_of
+from slice2_server.intents import Say
 from slice2_server.intents import parse as parse_intent
 from slice2_server.metrics import log_meta, report, session_metrics
 from slice2_server.server import Client, Server
@@ -156,7 +157,7 @@ def test_a_change_of_the_vendors_state_sends_a_line_and_logs_it(tmp_path: Path) 
     sim.vendor_state = "warn"  # staged: the vendor's first tick, back to idle, is a change of state
     server = Server(sim, token=TOKEN, log=log, voice=Voice(cfg.npc.voice, cfg.npc.canned, None), wall_tick_s=FAST_S)
     with socket.create_connection(("127.0.0.1", server.port)) as sock:
-        sock.sendall(_hello() + encode({"type": "say", "text": "two bowls, please"}))
+        sock.sendall(_hello() + encode({"type": "say", "text": "two bowls, please", "to": "vendor"}))
         server.run(30, start_after_auth=True)  # the first tick waits for the hello, so the line reaches this client
         server.close()
         got = _read_to_close(sock)
@@ -304,7 +305,7 @@ def test_the_vendor_answers_what_the_player_says_without_a_change_of_state(tmp_p
     sim = Sim(cfg)
     server = Server(sim, token=TOKEN, log=log, voice=Voice(cfg.npc.voice, cfg.npc.canned, None), wall_tick_s=FAST_S)
     with socket.create_connection(("127.0.0.1", server.port)) as sock:
-        sock.sendall(_hello() + encode({"type": "say", "text": "what's going on in this alley?"}))
+        sock.sendall(_hello() + encode({"type": "say", "text": "what's going on in this alley?", "to": "vendor"}))
         server.run(30, start_after_auth=True)
         server.close()
         got = _read_to_close(sock)
@@ -394,7 +395,7 @@ def test_an_answer_is_made_in_the_vendors_current_state_and_told_what_it_last_sa
     server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
     sim.vendor_state = "warn"
     server._ask_for_lines([{"what": "npc", "state": "warn", "target": "crate"}])  # the vendor saw the crate burn
-    server._hear("what do I do?")
+    server._hear(Say("what do I do?", "vendor"), {"type": "say", "text": "what do I do?", "to": "vendor"})
     lines = []
     while len(lines) < 2:  # the bark, then the answer, in the order they were asked
         voice._pending[0].result(timeout=10)
@@ -415,7 +416,7 @@ def test_an_answer_in_comment_is_told_the_core_temperature_now() -> None:
     sim.vendor_state = "comment"
     server._last_npc_event = {"what": "npc", "state": "comment", "player_core_c": 82.0}
     sim.heat.core_c = 110.0
-    server._hear("how bad is it?")
+    server._hear(Say("how bad is it?", "vendor"), {"type": "say", "text": "how bad is it?", "to": "vendor"})
     voice._pending[0].result(timeout=10)
     server.close()
     assert "overheating, at 110 C" in prompts[0]
@@ -430,7 +431,7 @@ def test_an_answer_is_logged_as_a_reply(tmp_path: Path) -> None:
         Sim(cfg), token=TOKEN, log=log, voice=Voice(cfg.npc.voice, cfg.npc.canned, None), wall_tick_s=FAST_S
     )
     with socket.create_connection(("127.0.0.1", server.port)) as sock:
-        sock.sendall(_hello() + encode({"type": "say", "text": "hi"}))
+        sock.sendall(_hello() + encode({"type": "say", "text": "hi", "to": "vendor"}))
         server.run(3, start_after_auth=True)
         server.close()
     lines = [json.loads(x)["line"] for x in log.getvalue().splitlines() if '"line"' in x]
@@ -438,8 +439,9 @@ def test_an_answer_is_logged_as_a_reply(tmp_path: Path) -> None:
     path = tmp_path / "said.jsonl"
     path.write_text(log.getvalue())
     m = session_metrics(path)
-    assert (m["said"], m["voice"]["replies"]) == (1, 1)
-    assert "1 answering the player (of 1 said to it)" in report(m)
+    assert (m["said"]["vendor"], m["voice"]["replies"]) == ({"said": 1, "heard": 1}, 1)  # type: ignore[index]
+    assert "1 answering the player;" in report(m)
+    assert "said: to the vendor 1 (1 heard), to the ai 0 (0 heard)" in report(m)
 
 
 # --- delta round (2026-12-03), Executor-Wire S2: a cut-off log with a "left" record crashed metrics --------------

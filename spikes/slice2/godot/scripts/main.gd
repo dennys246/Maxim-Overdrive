@@ -73,6 +73,7 @@ var _ai_speaker: Node3D = Node3D.new()  # a bare transform at the camera: the la
 var _player_label: Label3D = Label3D.new()  # what the player last said, over the body, as the vendor's line is
 var _said_left_s: float = 0.0
 var _say_box: LineEdit = LineEdit.new()
+var _talk_to: String = "vendor"  # who the player's words are for (O199): Tab switches; the server checks its range
 var _typing: bool = false
 var _speed: float = 0.0
 var _events: PackedStringArray = PackedStringArray()
@@ -165,7 +166,7 @@ func _build_scene() -> void:
 	layer.add_child(_vitals)
 	_say_box.position = Vector2(12, 520)
 	_say_box.size = Vector2(520, 32)
-	_say_box.placeholder_text = "say something (to the vendor, or to the AI near its camera), Enter to send"
+	_say_box.placeholder_text = "say something, Enter to send (Tab: talk to the vendor or the AI)"
 	_say_box.visible = false
 	var _connected: int = _say_box.text_submitted.connect(_on_say)
 	layer.add_child(_say_box)
@@ -230,19 +231,30 @@ func _on_message(message: Dictionary) -> void:
 				_vendor_label.text = text
 				_line_left_s = LINE_S
 			_log_event("%s (%s): %s" % [speaker + " -> you" if reply else speaker, source, text])  # an answer, or a reaction
+		"heard":
+			_show_heard(message)
 		"event":
-			if message.get("what", "") == "ai_heard":
-				_show_heard(message.get("act"))
 			_log_event(JSON.stringify(message))
 		"error":
 			_log_event(JSON.stringify(message))
 
 
-## The server's ai_heard event: the player's line gains what the AI heard, and stays up as long again.
-func _show_heard(act: Variant) -> void:
-	var heard: String = HEARD_AS.get(act, "no request") if act is String else "no request"
-	_player_label.text = _player_label.text.get_slice("\n", 0) + "\nAI heard: " + heard
+## The server's heard message: the player's line gains who heard it, or that no one did, and for the AI what it
+## took the words to ask; it stays up as long again.
+func _show_heard(message: Dictionary) -> void:
+	var to: String = message.get("to", "")
+	var act: Variant = message.get("act")
+	var said: String = _player_label.text.get_slice("\n", 0)
+	var shown: String
+	if not message.get("heard", false):
+		shown = "no one heard: the %s is out of earshot" % ("vendor" if to == "vendor" else "AI's camera")
+	elif to == "ai":
+		shown = "AI heard: " + (HEARD_AS.get(act, "no request") if act is String else "no request")
+	else:
+		shown = "the vendor heard"
+	_player_label.text = said + "\n" + shown
 	_said_left_s = LINE_S
+	_log_event(shown)
 
 
 func _log_event(text: String) -> void:
@@ -506,10 +518,10 @@ func _pressed_once(key: Key) -> bool:
 func _on_say(text: String) -> void:
 	var said: String = text.strip_edges().left(200)  # the server's MAX_SAY
 	if not said.is_empty() and _net.is_connected_to_server():
-		_net.send({"type": "say", "text": said})
-		_player_label.text = "you: " + said  # an echo of what was sent, drawn only: the server never sees it
+		_net.send({"type": "say", "text": said, "to": _talk_to})
+		_player_label.text = "you, to the %s: %s" % [_talk_to, said]  # an echo, drawn only: the server never sees it
 		_said_left_s = LINE_S
-		_log_event("you: " + said)
+		_log_event("you -> %s: %s" % [_talk_to, said])
 	_say_box.clear()
 	_say_box.visible = false
 	_say_box.release_focus()
@@ -576,6 +588,15 @@ func _demo_input(_delta: float) -> Array:
 ## A held mouse drag orbits and tilts the camera. Engine choice: _unhandled_input, not polling, so a click the chat
 ## box takes never reaches the camera (Godot offers each event to the UI first). The tilt is drawn only; the orbit,
 ## like Q/E's, also sets which way WASD walks (camera-relative input), and reaches the server only as a move's dir.
+## Tab switches who the player talks to, typing or not. _input runs before the GUI, so the say box never takes Tab
+## for its own focus change.
+func _input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_TAB:
+		_talk_to = "ai" if _talk_to == "vendor" else "vendor"
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion == null or motion.button_mask == 0:
@@ -632,6 +653,7 @@ func _hud_text() -> String:
 			"on" if _heat_view else "off", "on" if _cut_away else "off"],
 		_room_line,
 		"WASD move   Shift Overdrive   F kindle   Space strike   Enter talk   Q/E or drag orbit   vendor: %s" % _vendor_state,
+		"talk to (Tab): %s" % ("vendor" if _talk_to == "vendor" else "AI"),
 	])
 	lines.append_array(_fire_lines)
 	lines.append_array(_events)

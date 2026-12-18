@@ -70,3 +70,25 @@ Predictions: 1 to 3 held (the fan went off once the intake ran hot; nothing was 
 fired). 4 and 5 went untested, because the AI never heard the player. The owner ruled a fix pass before session 2
 (O199); the tuning log restarts from session 2. Lesson 78 records why week 2's tests missed the first finding.
 
+
+## O199's fix pass, before session 2
+
+- **Hearing.** A `say` names its listener (`to`), which the player picks with Tab and the HUD shows. The server checks
+  that listener's own range only (the AI's camera 3.0 m, the vendor's chest 5.0 m, `npc.yaml`), logs `heard` on the
+  say, and sends the client a `heard` message. The line over the player then reads "the vendor heard", "AI heard:
+  ...", or "no one heard". A sweep over every standable floor square, with the vendor at its stall, at session 1's
+  pinned spot, at both refuges and at its douse spot, holds each listener to its own range; planting the
+  nearer-listener rule back turns it red.
+- **The vendor's movement.** Every move follows a flow field (`nav.py`): Dijkstra over the squares where collision
+  lets its body stand, dearer within 1.0 m of a burning fire, steered straight as far ahead as collision allows. It
+  flees to whichever refuge, the mouth or the far end, is farther from the fires. Flee ends under 1 kW/m² (it starts
+  over 2.5), and a watch, once begun, holds while a fire burns anywhere in the alley. From a sweep of the floor it
+  reaches the stall and both refuges, and from each grown fire it flees and then watches, never stalled while fleeing.
+- **Versions:** wire `slice2-3`, log `slice2-log-6`, rules `slice2-rules-6`. Session 1's log replays on `994de1d`.
+
+**A finding the fix pass exposed, not fixed:** radiation reaches a target along one ray, from a point at the fuel's
+centroid. The vendor fleeing a grown dumpster fire (428 kW) stops 1.4 m from it, at (4.82, 2.83), because the stall's
+counter (its top at 1.2 m) cuts that single ray to its chest at 1.4 m: the flux it reads drops to 0. A flame of
+that power stands about 2 m tall, over the counter; unshielded, the same point-source law gives 2.5 kW/m² there,
+the flee threshold itself. A change to the fire's radiation is physics, with its own tests, so this goes to the
+verdict note.

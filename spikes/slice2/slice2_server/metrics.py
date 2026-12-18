@@ -21,7 +21,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from slice2_server import LOG_VERSION, RULES_VERSION, alley, config, logbook
-from slice2_server.intents import Intent, Say, parse
+from slice2_server.intents import LISTENERS, Intent, Say, parse
 from slice2_server.sim import ENGINE, Sim
 
 TICK_S = 0.1
@@ -257,9 +257,18 @@ def session_metrics(path: Path) -> dict[str, object]:
         # Each speaker's own numbers (week 2's review, Wire SF3): the vendor's are what slice 1's voice bar reads.
         "voice": line_numbers([x for x in parts.lines if x.get("speaker", "vendor") == "vendor"]),
         "ai_voice": line_numbers([x for x in parts.lines if x.get("speaker") == "ai"]),
-        "said": sum(isinstance(i, Say) for t in counted for i in parts.ticks[t]),  # player lines, answered or not
+        "said": said_to([i for t in counted for i in parts.ticks[t]]),  # player lines by listener, and heard
         "ai_exposure": sim.dc.exposure,  # at the log's end: every act and reply
         "budget": stat_numbers(parts.stats),
+    }
+
+
+def said_to(intents: Sequence[Intent]) -> dict[str, dict[str, int]]:
+    """The player's lines to each listener, and how many reached it (O199): heard or out of its range."""
+    says = [i for i in intents if isinstance(i, Say)]
+    return {
+        to: {"said": sum(s.to == to for s in says), "heard": sum(s.to == to and bool(s.heard) for s in says)}
+        for to in LISTENERS
     }
 
 
@@ -288,6 +297,12 @@ def _c(value: object) -> str:
     return "not watched" if value is None else f"{value:.1f} C"
 
 
+def _said(said: object) -> str:
+    if not isinstance(said, dict):
+        return "not counted"
+    return ", ".join(f"to the {to} {n['said']} ({n['heard']} heard)" for to, n in said.items())
+
+
 def report(m: dict[str, object]) -> str:
     """The numbers as a short text block for the verdict note's working."""
     r = m["replayed"]
@@ -311,8 +326,9 @@ def report(m: dict[str, object]) -> str:
         f"fan on {r['fan_ticks'] * TICK_S:.0f} s; rack hottest {_c(r['rack_max_c'])}, tripped {r['rack_trips']} times",
         f"AI: acts {r['ai_acts'] or 'none'}, {r['ai_doused']} of the douses, heard the player {r['ai_heard']} times, "
         f"exposure {m.get('ai_exposure', 0)}",
+        f"said: {_said(m.get('said'))}",
         f"vendor's voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}, "
-        f"{v['replies']} answering the player (of {m.get('said', 0) - r['ai_heard']} said to it); "
+        f"{v['replies']} answering the player; "
         f"latency p95 {v['latency_p95_s']} s, queue p95 {v['queued_p95_s']} s",
         f"AI's voice: {a['from_model']} model, {a['canned']} canned {a['canned_reasons'] or ''}, "
         f"{a['replies']} answering the player; latency p95 {a['latency_p95_s']} s, queue p95 {a['queued_p95_s']} s",

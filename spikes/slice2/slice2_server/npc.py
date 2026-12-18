@@ -4,13 +4,20 @@ A behaviour tree is a fixed priority list of branches, each a condition and an a
 first branch whose condition holds runs. It is the usual way games give an NPC readable, debuggable behaviour that
 always does something sensible. This one, in priority order:
 
-1. **flee** while the radiant flux on the vendor is over ``flee_flux_w_m2`` (2 kW/m^2 is painful within 45 s,
-   ``fire_model.md`` §5): run to the safe spot by the alley's mouth;
+1. **flee** once the radiant flux on the vendor is over ``flee_flux_w_m2`` (2 kW/m^2 is painful within 45 s,
+   ``fire_model.md`` §5), and keep fleeing until it falls under ``flee_exit_flux_w_m2``: run to whichever safe spot,
+   the alley's mouth or its far end, is farther from the burning fires, by a route around obstacles and fires;
 2. **douse** a small fire (still growing, under ``small_fire_w``) within ``douse_range_m`` of the stall, while the
    extinguisher has a charge: walk to it and put it out from ``douse_reach_m``;
-3. **warn** while any fire burns within ``warn_range_m``: stay put, facing it;
+3. **warn** while any fire burns within ``warn_range_m``, or, once fleeing or warning, within ``warn_hold_range_m``:
+   stay put, facing it;
 4. **comment** while the player is overheating within ``comment_range_m``: face them;
 5. **idle**: go back to the stall and face the player.
+
+Two thresholds per state, one to enter and a looser one to leave, are *hysteresis*: without it a vendor at the edge
+of a threshold flips state every tick, or flees to safety, sees the flux drop, walks back into it and flees again
+(O199). Every move goes through ``nav``'s flow field, so no obstacle pins it: session 1's straight-line steering held
+it against the dumpster for over 100 s while the fire burned.
 
 It senses by oracle, on purpose (plan §3.5): it reads the fires, the flux and the player's core temperature
 straight from the simulation, which lesson 24 rules out for real NPCs. ``decide`` returns a command for the vendor's
@@ -25,6 +32,7 @@ from dataclasses import dataclass
 
 from slice2_server.body import Body, Command
 from slice2_server.fire import Bounds, Point
+from slice2_server.nav import Goal, Nav, Rect
 
 
 @dataclass(frozen=True)
@@ -33,14 +41,20 @@ class NpcParams:
     stall_y: float
     safe_x: float
     safe_y: float
+    safe_end_x: float
+    safe_end_y: float
     effort: float
     flee_flux_w_m2: float
+    flee_exit_flux_w_m2: float
+    danger_m: float
     douse_range_m: float
     douse_reach_m: float
     small_fire_w: float
     charges: int
     warn_range_m: float
+    warn_hold_range_m: float
     comment_range_m: float
+    hear_range_m: float  # how near its chest the player's words reach it (``hearing``)
 
 
 @dataclass(frozen=True)
@@ -60,6 +74,7 @@ class Perception:
     player_core_c: float
     player_warn_c: float
     charges: int
+    state: str  # its own state last tick: each state's exit threshold applies only once it is in it
 
 
 @dataclass(frozen=True)
@@ -76,18 +91,53 @@ def _toward(me: Body, x: float, y: float, effort: float, arrive_m: float = 0.15)
     return Command() if dist <= arrive_m else Command(dx / dist, dy / dist, effort)
 
 
-def _near(me: Body, bounds: Bounds) -> float:
+def _rect(bounds: Bounds) -> Rect:
     (x0, y0, _), (x1, y1, _) = bounds
-    return math.hypot(min(max(me.x, x0), x1) - me.x, min(max(me.y, y0), y1) - me.y)
+    return x0, y0, x1, y1
 
 
-def decide(me: Body, seen: Perception, p: NpcParams) -> NpcDecision:
-    if seen.flux_w_m2 > p.flee_flux_w_m2:
-        return NpcDecision("flee", _toward(me, p.safe_x, p.safe_y, 1.0))
-    douse = _douse(me, seen, p)
+def _go(me: Body, goal: Goal, way: Way, effort: float, arrive_m: float = 0.15) -> Command:
+    """A step toward ``goal`` along the flow field, keeping off the burning fires; still once at its point."""
+    if goal.point is not None and math.dist((me.x, me.y), goal.point) <= arrive_m:
+        return Command()
+    x, y = way.nav.waypoint(me.x, me.y, goal, way.fires, way.danger_m)
+    return _toward(me, x, y, effort, arrive_m=0.0)
+
+
+@dataclass(frozen=True)
+class Way:
+    """What a move needs besides its goal: the floor's field, and the fires to keep off."""
+
+    nav: Nav
+    fires: tuple[Rect, ...]
+    danger_m: float
+
+
+def _near(me: Body, bounds: Bounds) -> float:
+    return _gap((me.x, me.y), bounds)
+
+
+def _refuge(fires: Sequence[SeenFire], p: NpcParams) -> tuple[float, float]:
+    """The safe spot farther from the nearest burning fire; the alley's mouth on a tie."""
+    spots = ((p.safe_x, p.safe_y), (p.safe_end_x, p.safe_end_y))
+    return max(spots, key=lambda s: min((_gap(s, f.bounds) for f in fires), default=0.0))
+
+
+def _gap(at: tuple[float, float], bounds: Bounds) -> float:
+    (x0, y0, _), (x1, y1, _) = bounds
+    return math.hypot(min(max(at[0], x0), x1) - at[0], min(max(at[1], y0), y1) - at[1])
+
+
+def decide(me: Body, seen: Perception, p: NpcParams, nav: Nav) -> NpcDecision:
+    way = Way(nav, tuple(_rect(f.bounds) for f in seen.fires), p.danger_m)
+    exit_flux = p.flee_exit_flux_w_m2 if seen.state == "flee" else p.flee_flux_w_m2
+    if seen.flux_w_m2 > exit_flux:
+        return NpcDecision("flee", _go(me, Goal(point=_refuge(seen.fires, p)), way, 1.0))
+    douse = _douse(me, seen, p, way)
     if douse is not None:
         return douse
-    near = [f for f in seen.fires if math.dist((me.x, me.y), f.centroid[:2]) <= p.warn_range_m]
+    watch = p.warn_hold_range_m if seen.state in ("flee", "warn") else p.warn_range_m
+    near = [f for f in seen.fires if math.dist((me.x, me.y), f.centroid[:2]) <= watch]
     if near:
         return NpcDecision(
             "warn", Command(), target=min(near, key=lambda f: math.dist((me.x, me.y), f.centroid[:2])).region
@@ -97,10 +147,10 @@ def decide(me: Body, seen: Perception, p: NpcParams) -> NpcDecision:
         and math.hypot(seen.player_x - me.x, seen.player_y - me.y) <= p.comment_range_m
     ):
         return NpcDecision("comment", Command())
-    return NpcDecision("idle", _toward(me, p.stall_x, p.stall_y, p.effort))
+    return NpcDecision("idle", _go(me, Goal(point=(p.stall_x, p.stall_y)), way, p.effort))
 
 
-def _douse(me: Body, seen: Perception, p: NpcParams) -> NpcDecision | None:
+def _douse(me: Body, seen: Perception, p: NpcParams, way: Way) -> NpcDecision | None:
     if seen.charges <= 0:
         return None
     small = [
@@ -112,9 +162,10 @@ def _douse(me: Body, seen: Perception, p: NpcParams) -> NpcDecision | None:
     fire = min(small, key=lambda f: (_near(me, f.bounds), f.region))
     if _near(me, fire.bounds) <= p.douse_reach_m:
         return NpcDecision("douse", Command(), douse=fire.region, target=fire.region)
-    (x0, y0, _), (x1, y1, _) = fire.bounds
-    nx, ny = min(max(me.x, x0), x1), min(max(me.y, y0), y1)
-    return NpcDecision("douse", _toward(me, nx, ny, p.effort, arrive_m=0.0), target=fire.region)
+    # The fire it walks to is no danger to it: it is small, and it is going to put it out.
+    toward = Way(way.nav, tuple(r for r in way.fires if r != _rect(fire.bounds)), way.danger_m)
+    goal = Goal(rect=_rect(fire.bounds), within_m=p.douse_reach_m)
+    return NpcDecision("douse", _go(me, goal, toward, p.effort, arrive_m=0.0), target=fire.region)
 
 
 def _near_stall(fire: SeenFire, p: NpcParams) -> float:

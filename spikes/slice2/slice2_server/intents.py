@@ -37,9 +37,14 @@ class Strike:
 
 @dataclass(frozen=True)
 class Say:
-    """Words to the vendor. They reach its voice as words and never its behaviour: the simulation ignores them."""
+    """Words to one listener the player chose, ``to`` (O199): the vendor, or the AI through its camera's microphone.
+    They reach that listener's voice as words and never its behaviour; the simulation ignores them. ``heard`` is
+    whether they reached it, decided by the server (``hearing.hear``) and logged beside them: None in a client's
+    intent, which may not claim it, and a bool in the log's."""
 
     text: str
+    to: str
+    heard: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -53,6 +58,7 @@ class Ask:
 
 
 MAX_SAY = 200  # characters
+LISTENERS = ("vendor", "ai")  # who a say can be to
 Intent = Move | Kindle | Strike | Say | Ask
 
 
@@ -92,10 +98,26 @@ def _move(raw: Mapping[str, object]) -> Move:
     return Move(Command(x / length, y / length, effort, overdrive))
 
 
+def _say(raw: Mapping[str, object], *, logged: bool) -> Say:
+    """A say: a client's names its listener, and the log's adds whether it heard (only the server decides that)."""
+    _keys(raw, {"type", "text", "to", "heard"} if logged else {"type", "text", "to"})
+    text, to = raw["text"], raw["to"]
+    if not isinstance(text, str) or not text.strip() or len(text) > MAX_SAY:
+        raise WireRefused("bad_intent", f"text must be 1 to {MAX_SAY} characters")
+    if to not in LISTENERS:
+        raise WireRefused("bad_intent", f"to must be one of {list(LISTENERS)}, got {shown(to)}")
+    heard = raw.get("heard")
+    if logged and not isinstance(heard, bool):
+        raise WireRefused("bad_intent", "heard must be true or false")
+    return Say(text.strip(), str(to), heard if isinstance(heard, bool) else None)
+
+
 def parse_client(raw: Mapping[str, object]) -> Intent:
     """A client's intent: any the log holds but ``ask``, which only the server makes (``hearing.hear``)."""
     if raw.get("type") == "ask":
         raise WireRefused("bad_intent", "ask is the server's, never a client's")
+    if raw.get("type") == "say":
+        return _say(raw, logged=False)
     return parse(raw)
 
 
@@ -111,11 +133,7 @@ def parse(raw: Mapping[str, object]) -> Intent:
         _keys(raw, {"type"})
         return Strike()
     if kind == "say":
-        _keys(raw, {"type", "text"})
-        text = raw["text"]
-        if not isinstance(text, str) or not text.strip() or len(text) > MAX_SAY:
-            raise WireRefused("bad_intent", f"text must be 1 to {MAX_SAY} characters")
-        return Say(text.strip())
+        return _say(raw, logged=True)
     if kind == "ask":
         _keys(raw, {"type", "act", "answered"})
         act, answered = raw["act"], raw["answered"]

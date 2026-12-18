@@ -43,7 +43,7 @@ def _materials(**extra: object) -> dict[str, object]:
     return {**data, "fuel": {**fuel, "materials": {**fuel["materials"], **extra}}}  # type: ignore[dict-item]
 
 
-FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-5.jsonl"
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-6.jsonl"
 SAID = "the box behind you is on fire, Ama"
 LINE = {
     "type": "npc_line",
@@ -72,7 +72,7 @@ def _spoken_log(tmp_path: Path) -> Path:
     """A session with a player's `say` and a vendor's line in it, as a played session would hold them."""
     records = _short_session(tmp_path)
     first = json.loads(records[1])
-    first["intents"].append({"type": "say", "text": SAID})
+    first["intents"].append({"type": "say", "text": SAID, "to": "vendor", "heard": True})
     records[1] = json.dumps(first, separators=(",", ":"))
     records.insert(2, json.dumps({"line": LINE, "tick": first["tick"]}, separators=(",", ":")))
     log = tmp_path / "spoken.jsonl"
@@ -366,7 +366,7 @@ def test_a_log_whose_player_asked_the_ai_redacts_and_replays_as_its_original(tmp
     def move(x: float, y: float) -> dict[str, object]:
         return {"type": "move", "dir": [x, y], "effort": 1.0 if (x, y) != (0.0, 0.0) else 0.0, "overdrive": False}
 
-    said = {"type": "say", "text": "Switch the fan off, please"}
+    said = {"type": "say", "text": "Switch the fan off, please", "to": "ai"}
     script = {0: [move(0.0, -1.0)], 4: [move(1.0, 0.0)], 47: [move(0.0, 0.0)], 55: [said]}  # south of the dumpster
     source, out = tmp_path / "asked.jsonl", tmp_path / "redacted.jsonl"
     _build_fixture(source, ticks=65, script=script)

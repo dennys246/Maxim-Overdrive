@@ -25,7 +25,7 @@ from simcore.core.intents import Strike as StrikeAction
 from simcore.core.scene import Box
 from simcore.core.simulation import SimConfig, Simulation
 from simcore.core.world import HeatSource, World
-from slice2_server import ai, alley, heat_debt, los, npc, room
+from slice2_server import ai, alley, heat_debt, los, nav, npc, room
 from slice2_server.body import Body, Cells, Command, blocked, check_no_tunnelling, impulse, step
 from slice2_server.config import NPC_STATES, SliceConfig
 from slice2_server.data_center import DataCenter
@@ -66,10 +66,13 @@ class Sim:
         self.vendor_state, self.charges = "idle", v.charges
         self.dc = DataCenter(config)  # the room's air, the fan, the rack, the tank and the AI behind the wall
         self._douse_by: dict[str, str] = {}  # who asked for each douse the fire hasn't committed yet: vendor or ai
-        if blocked(
-            Cells(self.frame.solid, self.frame.dx_m), self.vendor.x, self.vendor.y, self.vendor.feet_z, config.body
-        ):
-            raise ValueError(f"the vendor's stall ({v.stall_x}, {v.stall_y}) is inside a solid")
+        cells = Cells(self.frame.solid, self.frame.dx_m)
+        # The field the vendor walks by (``nav``); a cache of what the cells decide, so never in the digest.
+        self._nav = nav.Nav(cells, self.vendor.feet_z, config.body)
+        for spot, (x, y) in (("stall", (v.stall_x, v.stall_y)), ("safe spot", (v.safe_x, v.safe_y)),
+                             ("far safe spot", (v.safe_end_x, v.safe_end_y))):  # fmt: skip
+            if blocked(cells, x, y, self.vendor.feet_z, config.body):
+                raise ValueError(f"the vendor's {spot} ({x}, {y}) is inside a solid")
 
     def _check_fits_the_limits(self) -> None:
         limits, radius = self._engine.limits, self.config.fuel.fire.source_radius_m
@@ -233,9 +236,10 @@ class Sim:
         ]
         seen = npc.Perception(
             self.fire.flux_at((v.x, v.y, v.feet_z + CHEST_M)), burning, b.x, b.y, self.heat.core_c,
-            self.config.heat.warn_c, self.charges,
+            self.config.heat.warn_c, self.charges, self.vendor_state,
         )  # fmt: skip
-        decision = npc.decide(v, seen, self.config.npc.vendor)
+        self._nav.update(cells)
+        decision = npc.decide(v, seen, self.config.npc.vendor, self._nav)
         step(v, decision.command, cells, self.config.body, self.tick_s)
         if decision.command.effort == 0.0:
             npc.face(v, *self._facing_point(decision, b))
