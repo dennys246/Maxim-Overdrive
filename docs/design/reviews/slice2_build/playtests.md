@@ -98,3 +98,20 @@ counter (its top at 1.2 m) cuts that single ray to its chest at 1.4 m: the flux 
 that power stands about 2 m tall, over the counter; unshielded, the same point-source law gives 2.5 kW/m² there,
 the flee threshold itself. A change to the fire's radiation is physics, with its own tests, so this goes to the
 verdict note.
+
+## Predictions for session 2, written before it is played
+
+Session 2 is played untuned on `800555b`, in its own clone (O199). The AI's values are as at session 1, so session 1's
+score table above still holds; what changed is who hears, and how the vendor moves. The predictions:
+1. **The AI hears only when addressed and near:** a say to the AI (Tab) reaches it within 3.0 m of its camera, and
+   shows "AI heard: ..." or "no one heard" over the player. A say to the vendor never reaches the AI.
+2. **A heard request for the stall, while the stall burns, gets a spray** within 20 s (`request_s`), if 5 s have passed
+   since the AI's last act. Unasked, it still never sprays, and the room head never fires, asked or not.
+3. **A request for the crate maps to nothing,** and the AI has no act for it (carried to the verdict).
+4. **The vendor never stands pinned in a fire:** it flees to the farther refuge, goes round a burning fire, and doesn't
+   flicker between flee and warn.
+5. **The vendor's lines may still contradict events** (carried to the verdict).
+6. **Cost:** the tick stays inside its budget, with the vendor's share as predicted under O199's fix pass.
+
+As at session 1, a prediction that misses is a finding about the build or about this list, and is written up with the
+session.
