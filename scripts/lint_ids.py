@@ -80,14 +80,23 @@ def check_decisions(files: dict[str, str]) -> list[str]:
     return duplicate_records(family_records(files, "decisions"), "decisions")
 
 
-def check_roadmap_ids(files: dict[str, str]) -> list[str]:
-    """Phase 3 items (``OD-I13``) are numbered in parallel by branches too: each is one row of the roadmap."""
-    seen: dict[str, list[int]] = defaultdict(list)
-    for number, line in enumerate(files.get(ROADMAP, "").splitlines(), start=1):
+def roadmap_items(text: str) -> list[tuple[str, int, str]]:
+    """(id, line number, row) of each Phase 3 item in the roadmap's text: a table row whose first cell is an
+    ``OD-<letters><n>`` id."""
+    out = []
+    for number, line in enumerate(text.splitlines(), start=1):
         m = _ROW.match(line)
         cell = _ROADMAP_ID.match(_DECORATION.sub("", m.group(1)).strip()) if m else None
         if cell is not None:
-            seen[cell.group(1)].append(number)
+            out.append((cell.group(1), number, line))
+    return out
+
+
+def check_roadmap_ids(files: dict[str, str]) -> list[str]:
+    """Phase 3 items (``OD-I13``) are numbered in parallel by branches too: each is one row of the roadmap."""
+    seen: dict[str, list[int]] = defaultdict(list)
+    for ident, number, _ in roadmap_items(files.get(ROADMAP, "")):
+        seen[ident].append(number)
     return [
         f"{ROADMAP}: item {ident} is defined {len(lines)} times (lines {', '.join(map(str, lines))}): two branches "
         "took the same id; the one merged second renumbers its own item and its own citations"
