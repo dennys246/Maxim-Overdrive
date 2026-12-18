@@ -23,21 +23,28 @@ from maxim_overdrive import data
 from simcore.adapters.loaders import (
     DataPath,
     load_action_limits,
+    load_archetype,
     load_chemistry,
+    load_coupling_file,
+    load_item_types,
     load_materials,
+    load_need_file,
     load_recipes,
     load_world_limits,
     read_yaml,
 )
 from simcore.adapters.sem import bridge
 from simcore.core import damage, physics, reductions
+from simcore.core.body.spec import ARCHETYPE
 from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Cutoff, Reaction, Species, Transition
+from simcore.core.config import T3
 from simcore.core.deposit import Deposit
 from simcore.core.exposure import standing
 from simcore.core.fuel_catalogue import RECIPE, Recipe
 from simcore.core.fuel_thermal import Ramp
 from simcore.core.grid import Footprint, MaterialGrid
 from simcore.core.imagination import Budget, Imagine, SpecRejected, parse, validate
+from simcore.core.item_types import ITEM_TYPE, ITEM_TYPE_INDEX
 from simcore.core.law import STATELESS, LawInputs
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
@@ -52,7 +59,8 @@ from tests._sim import SteppingPort, act, imagine, make, physics_steps, world_of
 LIMITS = data.action_limits()
 BUDGET = LIMITS.imagine  # the game data's imagination budget, a shipped world's
 MATERIAL_REQUIRED = frozenset(f.name for f in MATERIAL.fields if f.required)
-DATA = Path(__file__).resolve().parents[1] / "data"
+ROOT_DIR = Path(__file__).resolve().parents[1]
+DATA = ROOT_DIR / "data"
 SCENE_RAW = {"version": 1, "extent_m": [1, 1, 1], "spawns": []}
 MATERIAL_OPTIONAL = frozenset(f.name for f in MATERIAL.fields if not f.required)
 
@@ -825,6 +833,10 @@ def _recipes_beside(path: Path) -> object:
     return load_recipes(path.parent)  # the recipe loader reads a directory: the file's own
 
 
+def _archetype(path: Path) -> object:
+    return load_archetype(path, tick_us=T3.tick_us)
+
+
 _FIRE = Path(__file__).parent / "fixtures" / "fire"
 # The fuel files start from the fixtures, since the shipped chemistry is empty and no recipe ships (Trust T6)
 _DATA_FILES: list[tuple[Callable[[Path], object], Path]] = [
@@ -833,6 +845,10 @@ _DATA_FILES: list[tuple[Callable[[Path], object], Path]] = [
     (load_action_limits, DATA / "world" / "actions.yaml"),
     (load_chemistry, _FIRE / "chemistry.yaml"),
     (_recipes_beside, _FIRE / "recipes" / "b_board.yaml"),
+    # 5b's: the shipped archetype, and the test-only need's files (no need ships until PR 3); Wire N1
+    (_archetype, ROOT_DIR / "content" / "bodies" / "human.yaml"),
+    (load_need_file, ROOT_DIR / "tests" / "fixtures" / "needs" / "probe.yaml"),
+    (load_coupling_file, ROOT_DIR / "tests" / "fixtures" / "needs" / "couplings" / "probe_coupling.yaml"),
 ]
 
 
@@ -885,7 +901,7 @@ def test_every_section_of_a_data_file_replaced_by_a_non_mapping_is_refused(tmp_p
 def test_every_data_loader_loads_or_refuses_any_file(tmp_path_factory, raw, as_yaml, text):
     path = tmp_path_factory.mktemp("fuzz") / "f.yaml"
     path.write_text(yaml.safe_dump(raw) if as_yaml else text)
-    for load in (RigProfile.load, load_materials, load_action_limits, load_chemistry, _recipes_beside):
+    for load in (*(load for load, _ in _DATA_FILES), load_world_limits):
         with contextlib.suppress(Refused):  # coded, or the test fails
             load(path)
 
@@ -911,6 +927,24 @@ def _reader_of(rel: str) -> tuple[Callable[[Path], object], int] | None:
     if rel.startswith("rigs/") and rel.count("/") == 1:
         return RigProfile.load, RIG_PROFILE.version
     return None
+
+
+def test_every_shipped_body_and_item_file_loads_at_its_formats_current_version():
+    # Wire S6: content/bodies and content/items are data too, and a new file there must load in a test. The files git
+    # tracks; each archetype is read by its loader, and the item directory as a whole, its index included.
+    listed = git(ROOT, "ls-files", "content/bodies", "content/items").stdout.splitlines()
+    bodies = [ROOT / rel for rel in listed if rel.startswith("content/bodies/")]
+    items = [ROOT / rel for rel in listed if rel.startswith("content/items/")]
+    assert bodies
+    assert items
+    versions = {**dict.fromkeys(bodies, ARCHETYPE.version), **dict.fromkeys(items, ITEM_TYPE.version)}
+    versions[ROOT / "content" / "items" / "type_index.yaml"] = ITEM_TYPE_INDEX.version
+    for path, version in versions.items():
+        assert path.suffix == ".yaml", path
+        assert yaml.safe_load(path.read_text())["version"] == version, path
+    for path in bodies:
+        _archetype(path)
+    assert len(load_item_types(ROOT / "content" / "items").types) == len(items) - 1  # every file but the index
 
 
 def test_every_shipped_data_file_is_at_its_formats_current_version():

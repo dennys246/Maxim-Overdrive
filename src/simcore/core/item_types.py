@@ -5,8 +5,10 @@ acts it offers (``bodies.md`` §6.1), each with the item's maximum for that act,
 is its 1-based line in the append-only ``content/items/type_index.yaml``: a retired type keeps its line, so no number
 is reused, and a type the list lacks is refused. ``held_type`` and the items table's ``item`` column carry it.
 
-Items sit outside ``core/body`` and ``body-protected`` (``bodies.md`` §2), so K1's and fire's laws may read resting
-items. The item table itself (its instances, their holders and charges) joins this module with the world's state.
+This module holds the types' formats and nothing of the world's state, so the file gates may import it
+(``CORE_PUBLIC_SURFACE``, ``sem_stimuli.md`` §7.3). The item table itself (its instances, their holders and charges)
+is world state, in a module of its own that the gates may not import (5b PR 2). Items sit outside ``core/body`` and
+``body-protected`` (``bodies.md`` §2), so K1's and fire's laws may read resting items.
 """
 
 from __future__ import annotations
@@ -16,13 +18,12 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from simcore.core.checks import shown
-from simcore.core.converters import Choice
-from simcore.core.fields import UNITS
+from simcore.core.converters import Unit
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, Identity, ListOf, Nested, Real, Schema, Tagged, Whole
 
 MAX_ACTS = 3  # bodies.md §5.1: one to three held acts (M1, M2 and shift+M1 in the author's reading of O171 R3)
-MAX_ITEM_TYPES = 2**16 - 1  # a type number is a u16 on the wire (bodies.md §7.1); 0 means none
+MAX_ITEM_TYPES = 2**8 - 1  # a type number is the items table's u8 `item` (bodies.md §7.1); 0 means none
 MAX_CHARGE = 2**31 - 1  # a charge is an i32 on the wire, -2**31 reserved for "not yours" (bodies.md §7.2)
 
 # The held acts' item maxima (tile §3.2). `kindle` at 5b is the sphere deposit's: its power and radius, how long one
@@ -42,7 +43,7 @@ HELD_ACTS = MappingProxyType({"kindle": KINDLE, "douse": DOUSE})  # bodies.md §
 CONSUMABLE = Schema(
     (
         Field("name", Identity()),
-        Field("unit", Choice(tuple(UNITS))),
+        Field("unit", Unit()),
         # the charge is an integer in the unit (bodies.md §5.1), so the capacity and each act's cost are too
         Field("capacity", Whole(1, MAX_CHARGE)),
         Field("per_act", Whole(1, MAX_CHARGE)),
@@ -97,7 +98,7 @@ class ItemType:
         acts = _acts(doc["acts"], name)  # type: ignore[arg-type]  # ITEM_TYPE read it as a list of mappings
         radius_mm = round(float(doc["radius_m"]) * 1000)  # type: ignore[arg-type]  # the format read a float
         if radius_mm < 1:
-            message = f"item type {name}: radius_m {shown(doc['radius_m'])} is under half a millimetre"
+            message = f"item type {name}: radius_m {shown(doc['radius_m'])} rounds to under 1 mm"
             raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="radius_m")
         consumable = doc["consumable"]
         return cls(
@@ -113,10 +114,12 @@ class ItemType:
 def _acts(listed: Sequence[Mapping[str, object]], name: str) -> Mapping[str, Mapping[str, object]]:
     """The acts by kind, in authored order: at least one, each kind once."""
     if not listed:
-        raise Refused(f"item type {name}: offers no act (one to {MAX_ACTS})", code=RefusalCode.OUT_OF_RANGE)
+        message = f"item type {name}: offers no act (one to {MAX_ACTS})"
+        raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="acts")
     kinds = [str(a["kind"]) for a in listed]
     if len(set(kinds)) != len(kinds):
-        raise Refused(f"item type {name}: an act is offered twice: {kinds}", code=RefusalCode.DUPLICATE_KEY)
+        message = f"item type {name}: an act is offered twice: {kinds}"
+        raise Refused(message, code=RefusalCode.DUPLICATE_KEY, field="acts")
     return MappingProxyType(
         {k: MappingProxyType({f: v for f, v in a.items() if f != "kind"}) for k, a in zip(kinds, listed, strict=True)}
     )
@@ -137,7 +140,7 @@ def type_numbers(doc: Mapping[str, object]) -> Mapping[str, int]:
     seen: set[str] = set()
     for n in names:
         if n in seen:
-            raise Refused(f"item type index: {shown(n)} is listed twice", code=RefusalCode.DUPLICATE_KEY, field=n)
+            raise Refused(f"item type index: {shown(n)} is listed twice", code=RefusalCode.DUPLICATE_KEY, field="types")
         seen.add(n)
     return MappingProxyType({n: i for i, n in enumerate(names, start=1)})
 
@@ -157,6 +160,6 @@ class ItemTypes:
         for name in sorted(documents):  # code-point order: the same on every machine
             if name not in numbers:
                 message = f"item type {shown(name)} is not in the type index (content/items/type_index.yaml)"
-                raise Refused(message, code=RefusalCode.UNKNOWN_KIND, field=name)
+                raise Refused(message, code=RefusalCode.UNKNOWN_KIND)  # the name is input: it stays in the message
             types[numbers[name]] = ItemType.from_document(documents[name], name=name, number=numbers[name])
         return cls(numbers=MappingProxyType(dict(numbers)), types=MappingProxyType(dict(sorted(types.items()))))

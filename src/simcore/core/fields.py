@@ -39,42 +39,62 @@ REQUEST_KINDS = ("destroy", "paint", "name_region")
 REQUESTS = MappingProxyType({"damage.loads": ("destroy",), "damage.thermal": ("destroy",)})
 
 
-# The one closed unit vocabulary (sim_core.md §6, O176): every unit any module carries, physical or delivered, by
-# name, with what it means. A field, an item type's consumable, a need file's store, effector or parameter and a
-# stimulus row take units only from here; each conversion between two of them is stated once, at its seam.
+# The one closed unit vocabulary (sim_core.md §6, O176 R1): every unit any module carries, physical or delivered, by
+# name, with what it means. A field, every format's field annotation, an item type's consumable, a need file's store,
+# effector or parameter, a frame's quantity, the wire catalogue and a stimulus row take units only from here
+# (`tests/test_fields.py` holds each to it); each conversion between two of them is stated once, at its seam.
 UNITS = MappingProxyType(
     {
         "-": "no unit: a keyed table, whose rows carry their own",
         "1": "dimensionless",
+        "ratio": "a fraction from 0 to 1",
+        "bool": "0 or 1: false or true",
+        "id": "an identifier into a table the document or the catalogue names",
         "material id": "an index into the material table",
         "region id": "an index into the region table",
         "index": "a 1-based index into a list a document or welcome declares, 0 for none",
-        "flag": "0 or 1",
-        "degC": "degrees Celsius",
+        "celsius": "degrees Celsius",
         "K": "kelvin",
+        "K, quantity": "a ramp's points: kelvin, then the quantity's own unit",
         "J": "joules",
         "J/K": "joules per kelvin: a heat capacity",
+        "J/kg": "joules per kilogram",
+        "J/kg reactant": "joules per kilogram of a reaction's reactant",
+        "J/mol": "joules per mole",
         "J/(kg K)": "joules per kilogram per kelvin: a specific heat",
         "J/(m3 K)": "joules per cubic metre per kelvin: a volumetric heat capacity",
         "W": "watts",
         "W/K": "watts per kelvin: a conductance",
+        "W/(m K)": "watts per metre per kelvin: a thermal conductivity",
         "W/(m2 K)": "watts per square metre per kelvin: a heat transfer coefficient",
         "W/K per L/min": "watts per kelvin per litre a minute: a conductance carried by a flow",
         "m": "metres",
         "m2": "square metres",
         "m/s": "metres a second",
+        "1/m": "per metre",
         "mm": "millimetres",
         "um": "micrometres",
         "mrad": "milliradians",
         "cielab_hundredths": "a CIELAB (D65) coordinate in hundredths",
         "s": "seconds",
+        "1/s": "per second",
         "kg": "kilograms",
+        "kg/kg": "kilograms per kilogram: a mass fraction",
+        "kg/kg reactant": "kilograms per kilogram of a reaction's reactant",
+        "kg/m3": "kilograms per cubic metre",
+        "kg/m3 of bulk": "kilograms per cubic metre of a fuel's bulk volume",
         "g": "grams",
         "L": "litres",
         "L/min": "litres a minute",
         "g/min": "grams a minute",
-        "K/s": "kelvin a second",
         "g/s": "grams a second",
+        "K/s": "kelvin a second",
+        "atoms": "a count of atoms",
+        "characters": "a count of characters",
+        "nodes": "a count of nodes",
+        "objects": "a count of objects",
+        "primitives": "a count of primitives",
+        "segments": "a count of segments",
     }
 )
 
@@ -120,7 +140,7 @@ FIELDS = (
         True,
         ("damage.loads", "damage.thermal", TOPOLOGY, *_BUILT),
     ),
-    FieldSpec("temperature", "float64", "degC", "cells", True, True, ("heat", *_BUILT), 20.0),
+    FieldSpec("temperature", "float64", "celsius", "cells", True, True, ("heat", *_BUILT), 20.0),
     # sim_core.md §7: each cell's one owner, 0 for none. Topology paints and names, so it is its only runtime writer.
     FieldSpec("region_id", "uint16", "region id", "cells", True, True, (TOPOLOGY, *_BUILT)),
     FieldSpec("regions", "region table", "-", "table", True, True, (TOPOLOGY, *_BUILT)),

@@ -377,7 +377,7 @@ CORE_PUBLIC_SURFACE = {
     "simcore.core.work",  # the work counters every TickReport carries (sim_core.md §10)
     "simcore.core.inputs",  # step 6c: a world's documents, which the host's file gates read and the simulation builds
     "simcore.core.body.spec",  # 5b: the body's formats, which the file gates read (sem_stimuli.md §7.3)
-    "simcore.core.items",  # 5b: item types and their numbers, which the file gates build (bodies.md §5.1)
+    "simcore.core.item_types",  # 5b: item types and their numbers, which the file gates build (bodies.md §5.1)
 }
 # What the membrane may import from the core (B-13): frames to read, the intents to parse, and the applier's Outcome its
 # port returns. Not the world or the simulation: it is handed a port and a frame view instead (sim_core.md §13).
@@ -397,7 +397,7 @@ MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
     "simcore.core.tick_digest",
     "simcore.core.inputs",  # a world is built from its documents by the host, never by an NPC
     "simcore.core.body.spec",  # a body reaches an NPC as stimuli, never as its data (sem_stimuli.md §7.3)
-    "simcore.core.items",  # an item reaches an NPC through the held-thing rows, never its type file (O174)
+    "simcore.core.item_types",  # an item reaches an NPC through the held-thing rows, never its type file (O174)
 }
 
 

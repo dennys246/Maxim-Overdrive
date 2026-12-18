@@ -14,7 +14,15 @@ import pytest
 import yaml
 
 from simcore.adapters.loaders import load_item_types
-from simcore.core.items import ITEM_TYPE, ITEM_TYPE_INDEX, Consumable, ItemType, ItemTypes, type_numbers
+from simcore.core.item_types import (
+    ITEM_TYPE,
+    ITEM_TYPE_INDEX,
+    MAX_ITEM_TYPES,
+    Consumable,
+    ItemType,
+    ItemTypes,
+    type_numbers,
+)
 from simcore.core.refusals import RefusalCode, Refused
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,7 +73,24 @@ def _index() -> dict[str, Any]:
 def test_a_name_listed_twice_in_the_index_is_refused():
     doc = _index()
     doc["types"].append({"name": "torch"})
-    _refused(RefusalCode.DUPLICATE_KEY, lambda: type_numbers(ITEM_TYPE_INDEX.read(doc, "index")))
+    error = _refused(RefusalCode.DUPLICATE_KEY, lambda: type_numbers(ITEM_TYPE_INDEX.read(doc, "index")))
+    assert error.field == "types"  # a name we wrote, never the listed one (Trust S4)
+
+
+def test_the_index_holds_at_most_one_type_per_u8_number():
+    # Architecture A5, Trust S2: `item` is the items table's u8 (bodies.md §7.1), 0 for none, so 255 types at most.
+    doc: dict[str, Any] = {"version": 1, "types": [{"name": f"t{i}"} for i in range(MAX_ITEM_TYPES)]}
+    assert max(type_numbers(ITEM_TYPE_INDEX.read(doc, "index")).values()) == 255
+    doc["types"].append({"name": "t255"})
+    _refused(RefusalCode.OVER_BUDGET, lambda: ITEM_TYPE_INDEX.read(doc, "index"))
+
+
+def test_an_item_directory_is_counted_before_its_index_is_read(tmp_path):
+    # Executor N4, Wire N3: listed and held to one entry per type number and the index before any file is read.
+    (tmp_path / "type_index.yaml").write_text("not: [valid")  # never read: the count refuses first
+    for i in range(MAX_ITEM_TYPES + 1):
+        (tmp_path / f"t{i}.yaml").write_text("")
+    _refused(RefusalCode.OVER_BUDGET, lambda: load_item_types(tmp_path))
 
 
 def test_a_type_the_index_lacks_is_refused_and_a_retired_type_keeps_its_number(tmp_path):
@@ -75,13 +100,13 @@ def test_a_type_the_index_lacks_is_refused_and_a_retired_type_keeps_its_number(t
     assert (types.numbers["torch"], types.types[2].name, 1 in types.types) == (2, "torch", False)
     (tmp_path / "lamp.yaml").write_text((ITEMS / "torch.yaml").read_text())
     error = _refused(RefusalCode.UNKNOWN_KIND, lambda: load_item_types(tmp_path))
-    assert error.field == "lamp"
+    assert (error.field, "'lamp'" in str(error)) == (None, True)  # the name is input: in the message (Trust S4)
 
 
 def test_an_item_directory_refuses_anything_but_yaml_files_and_needs_its_index(tmp_path):
     (tmp_path / "type_index.yaml").write_text("version: 1\ntypes: []\n")
     (tmp_path / "notes.txt").write_text("x")
-    _refused(RefusalCode.BAD_NAME, lambda: load_item_types(tmp_path))
+    assert "is not an item type file" in str(_refused(RefusalCode.BAD_NAME, lambda: load_item_types(tmp_path)))
     (tmp_path / "notes.txt").unlink()
     assert dict(load_item_types(tmp_path).types) == {}
     (tmp_path / "type_index.yaml").unlink()
@@ -105,9 +130,9 @@ def test_an_act_that_is_not_held_is_refused(kind):
 def test_an_item_offering_no_act_or_one_act_twice_is_refused():
     doc = _doc("extinguisher")
     doc["acts"] = []
-    _refused(RefusalCode.OUT_OF_RANGE, lambda: _type(doc))
+    assert _refused(RefusalCode.OUT_OF_RANGE, lambda: _type(doc)).field == "acts"
     doc["acts"] = [{"kind": "douse"}, {"kind": "douse"}]
-    _refused(RefusalCode.DUPLICATE_KEY, lambda: _type(doc))
+    assert _refused(RefusalCode.DUPLICATE_KEY, lambda: _type(doc)).field == "acts"
 
 
 def test_more_than_one_consumable_is_refused():
@@ -127,14 +152,20 @@ def test_an_act_costing_more_than_the_capacity_is_refused():
     doc = copy.deepcopy(_doc("extinguisher"))
     doc["consumable"]["per_act"] = doc["consumable"]["capacity"] + 1
     assert _refused(RefusalCode.OUT_OF_RANGE, lambda: _type(doc)).field == "per_act"
+    doc["consumable"]["per_act"] = doc["consumable"]["capacity"]  # Executor N1: one act may spend it all
+    consumable = _type(doc).consumable
+    assert consumable is not None
+    assert consumable.per_act == consumable.capacity
 
 
-def test_a_radius_rounds_half_to_even_once_and_under_half_a_millimetre_is_refused():
+def test_a_radius_rounds_half_to_even_once_and_one_rounding_to_under_1_mm_is_refused():
     doc = _doc("torch")
     doc["radius_m"] = 0.0025  # 2.5 mm: the even millimetre
     assert _type(doc).radius_mm == 2
-    doc["radius_m"] = 0.0004
-    assert _refused(RefusalCode.OUT_OF_RANGE, lambda: _type(doc)).field == "radius_m"
+    for radius in (0.0004, 0.0005):  # 0.5 mm rounds half to even, to 0 (Trust N3)
+        doc["radius_m"] = radius
+        error = _refused(RefusalCode.OUT_OF_RANGE, lambda: _type(doc))
+        assert (error.field, "rounds to under 1 mm" in str(error)) == ("radius_m", True)
 
 
 def test_types_build_in_number_order_whatever_order_their_documents_arrive_in():

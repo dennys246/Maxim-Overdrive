@@ -33,7 +33,7 @@ _LOG = "tests/test_intent_log.py"
 _INPUTS = "tests/test_inputs.py"
 _REPLAY = "tests/test_replay.py"
 _LANES = "tests/test_sem_lanes.py"
-_ITEMS = "tests/test_items.py"
+_ITEMS = "tests/test_item_types.py"
 _BODY = "tests/test_body_spec.py"
 _NEEDS = "tests/test_needs.py"
 # §5.4 asks anything agent-facing (errors, receipts) to answer in a closed code vocabulary. Since step 3b part (b) every
@@ -70,8 +70,9 @@ GATE_MODULES = (
     "src/simcore/host/lane_chains.py",
     "src/simcore/host/recorder.py",
     "src/simcore/core/inputs.py",
-    "src/simcore/core/items.py",
-    "src/simcore/core/body/spec.py",
+    "src/simcore/core/item_types.py",
+    "src/simcore/core/body/archetype.py",
+    "src/simcore/core/body/need_files.py",
 )
 
 _SCHEMA_READERS = (
@@ -112,25 +113,38 @@ GATES: dict[str, Gate] = {
     "src/simcore/adapters/loaders.py::read_log_text": Gate(_V, _LOG, "meets"),
     # 5b (bodies.md §5.1, O176): item types and the append-only index that numbers them
     "src/simcore/adapters/loaders.py::load_item_types": Gate(_V, _ITEMS, "meets"),
+    # the cross-field rules a format can't state, over a document ITEM_TYPE or ITEM_TYPE_INDEX read
+    **{f"src/simcore/core/item_types.py::{n}": Gate(_V, _ITEMS, "meets") for n in ("ItemTypes.build", "type_numbers")},
+    # builders from a document their Format has already read: the Format is the gate (Trust S1, as RigProfile's)
     **{
-        f"src/simcore/core/items.py::{n}": Gate(_V, _ITEMS, "meets")
-        for n in ("ItemType", "ItemType.from_document", "ItemTypes", "ItemTypes.build", "type_numbers")
+        f"src/simcore/core/item_types.py::{n}": Gate(_V, _ITEMS, "no input")
+        for n in ("ItemType", "ItemType.from_document", "ItemTypes", "Consumable")
     },
-    "src/simcore/core/items.py::Consumable": Gate(_V, _ITEMS, "no input"),
     # 5b (bodies.md §3, §4, §8.2): the archetype, the body instance, and need and coupling files
     "src/simcore/adapters/loaders.py::load_archetype": Gate(_V, _BODY, "meets"),
     "src/simcore/adapters/loaders.py::load_need_file": Gate(_V, _NEEDS, "meets"),
     "src/simcore/adapters/loaders.py::load_coupling_file": Gate(_V, _NEEDS, "meets"),
+    # a join carries the instance inline from a log others hold: it reads its own document (Trust S1)
+    "src/simcore/core/body/archetype.py::BodyInstance.read": Gate(_V, _BODY, "meets"),
+    # builders from a document their Format has already read: the Format is the gate, and the cross-field rules a
+    # format can't state are each tested by its refusal (Trust S1)
     **{
-        f"src/simcore/core/body/spec.py::{n}": Gate(_V, _BODY, "meets")
-        for n in ("Archetype", "Archetype.from_document", "BodyInstance", "BodyInstance.from_document")
+        f"src/simcore/core/body/archetype.py::{n}": Gate(_V, _BODY, "no input")
+        for n in ("Archetype", "Archetype.from_document", "BodyInstance", "Pose", "Posture", "SkinPoint")
     },
     **{
-        f"src/simcore/core/body/spec.py::{n}": Gate(_V, _NEEDS, "meets")
-        for n in ("NeedFile", "NeedFile.from_document", "CouplingFile", "CouplingFile.from_document")
+        f"src/simcore/core/body/need_files.py::{n}": Gate(_V, _NEEDS, "no input")
+        for n in (
+            "NeedFile",
+            "NeedFile.from_document",
+            "CouplingFile",
+            "CouplingFile.from_document",
+            "Range",
+            "Store",
+            "Effector",
+            "Band",
+        )
     },
-    **{f"src/simcore/core/body/spec.py::{n}": Gate(_V, _BODY, "no input") for n in ("Pose", "Posture", "SkinPoint")},
-    **{f"src/simcore/core/body/spec.py::{n}": Gate(_V, _NEEDS, "no input") for n in ("Range", "Store")},
     "src/simcore/protocol/tiers.py::RigProfile": Gate(_V, _VAL, "meets"),
     "src/simcore/protocol/tiers.py::RigProfile.load": Gate(_V, _VAL, "meets"),
     # builders from a document their Format has already read: the Format is the gate (step 3b(b) review, A1)
@@ -154,6 +168,8 @@ GATES: dict[str, Gate] = {
             "Opaque.convert",
             "WireName",
             "WireName.convert",
+            "Unit",
+            "Unit.convert",
         )
     },
     **{
@@ -165,6 +181,7 @@ GATES: dict[str, Gate] = {
             "Digest",
             "Opaque",
             "WireName",
+            "Unit",
         )
     },
     **{

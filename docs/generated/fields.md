@@ -8,7 +8,7 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `material` | uint8 | material id | cells | yes | yes | 0 | topology, construction, loader |
 | `original_material` | uint8 | material id | cells | yes | yes | 0 | topology, construction, loader |
 | `integrity` | float32 | 1 | cells | yes | yes | 0 | damage.loads, damage.thermal, topology, construction, loader |
-| `temperature` | float64 | degC | cells | yes | yes | 20 | heat, construction, loader |
+| `temperature` | float64 | celsius | cells | yes | yes | 20 | heat, construction, loader |
 | `region_id` | uint16 | region id | cells | yes | yes | 0 | topology, construction, loader |
 | `regions` | region table | - | table | yes | yes | - | topology, construction, loader |
 | `fuel_objects` | table keyed by object_id u32 | - | fuel table | yes | yes | - | reserved |
@@ -23,34 +23,54 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 |---|---|
 | `-` | no unit: a keyed table, whose rows carry their own |
 | `1` | dimensionless |
+| `ratio` | a fraction from 0 to 1 |
+| `bool` | 0 or 1: false or true |
+| `id` | an identifier into a table the document or the catalogue names |
 | `material id` | an index into the material table |
 | `region id` | an index into the region table |
 | `index` | a 1-based index into a list a document or welcome declares, 0 for none |
-| `flag` | 0 or 1 |
-| `degC` | degrees Celsius |
+| `celsius` | degrees Celsius |
 | `K` | kelvin |
+| `K, quantity` | a ramp's points: kelvin, then the quantity's own unit |
 | `J` | joules |
 | `J/K` | joules per kelvin: a heat capacity |
+| `J/kg` | joules per kilogram |
+| `J/kg reactant` | joules per kilogram of a reaction's reactant |
+| `J/mol` | joules per mole |
 | `J/(kg K)` | joules per kilogram per kelvin: a specific heat |
 | `J/(m3 K)` | joules per cubic metre per kelvin: a volumetric heat capacity |
 | `W` | watts |
 | `W/K` | watts per kelvin: a conductance |
+| `W/(m K)` | watts per metre per kelvin: a thermal conductivity |
 | `W/(m2 K)` | watts per square metre per kelvin: a heat transfer coefficient |
 | `W/K per L/min` | watts per kelvin per litre a minute: a conductance carried by a flow |
 | `m` | metres |
 | `m2` | square metres |
+| `m/s` | metres a second |
+| `1/m` | per metre |
 | `mm` | millimetres |
 | `um` | micrometres |
 | `mrad` | milliradians |
 | `cielab_hundredths` | a CIELAB (D65) coordinate in hundredths |
 | `s` | seconds |
+| `1/s` | per second |
 | `kg` | kilograms |
+| `kg/kg` | kilograms per kilogram: a mass fraction |
+| `kg/kg reactant` | kilograms per kilogram of a reaction's reactant |
+| `kg/m3` | kilograms per cubic metre |
+| `kg/m3 of bulk` | kilograms per cubic metre of a fuel's bulk volume |
 | `g` | grams |
 | `L` | litres |
 | `L/min` | litres a minute |
 | `g/min` | grams a minute |
-| `K/s` | kelvin a second |
 | `g/s` | grams a second |
+| `K/s` | kelvin a second |
+| `atoms` | a count of atoms |
+| `characters` | a count of characters |
+| `nodes` | a count of nodes |
+| `objects` | a count of objects |
+| `primitives` | a count of primitives |
+| `segments` | a count of segments |
 
 | Input | appended by | resolved by |
 |---|---|---|

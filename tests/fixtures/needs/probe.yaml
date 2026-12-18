@@ -1,5 +1,5 @@
-# The test-only need's parameters (bodies.md §8.4): a `linear` law draining one store, with an effector, a plant input
-# and a band so the format walk reaches every field. Its module lives in its test (5b PR 3), never in shipped code.
+# The test-only need's parameters (bodies.md §8.4): a `linear` law draining one store at its own rate, with an
+# effector, a plant input, a band and a stand-in so the format walk reaches every field. Its module lives in its test (5b PR 3), never in shipped code.
 version: 1
 law: {name: linear, version: 1, cadence_s: 1.0}
 stores:
@@ -9,10 +9,18 @@ stores:
     bounds: [0.0, 100.0]
     initial: [{archetype: human, value: 10.0}, {archetype: probe, value: 10.0}]
     wire_scale: {num: 1, den: 1}
+    params:
+      rate: {value: 0.1, unit: g/s}
 effectors:
-  draw: {unit: g/min, range: [0.0, 6.0], wire_scale: {num: 100, den: 1}}
+  draw:
+    unit: g/min
+    range: [0.0, 6.0]
+    initial: [{archetype: human, value: 1.0}, {archetype: probe, value: 0.0}]
+    wire_scale: {num: 100, den: 1}
 plant_inputs: [{name: capacity}]
 bands:
   low: {store: level, range: [0.0, 2.0], margin: 0.5}
 params:
-  rate: {value: 0.1, unit: g/s}
+  ambient_draw: {value: 0.0, unit: g/s}
+stand_in:
+  set_point: {value: 50.0, unit: g}

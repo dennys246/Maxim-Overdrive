@@ -61,13 +61,12 @@ by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation st
 
 ### 3.2 Postures
 
-- **A posture is world state, chosen from a closed per-archetype vocabulary.** Each posture declares its collision
-  cylinder's height (the radius is the archetype's), its walking step in mm per tick, strictly less than the radius
-  (the loader refuses any other, so sliding can't tunnel, tile §2.3), and every site set's positions and normals. **Every
+- **A posture is world state, from a closed, ordered per-archetype list; a body joins in the first.** Each declares
+  its cylinder's height (radius: the archetype's), a walking speed, loaded as a step in whole mm per tick under
+  the radius (tile §2.3: no tunnelling), and each site set's positions and normals, inside the cylinder. **Every
   posture has the same site sets with the same points** (ids, count, depths, areas), so tissue's columns carry across
   a change; the loader refuses otherwise. **Reach** is within the posture's `reach_m` of either shoulder site
-  (`joints`), from a cited anthropometric source (O194); a fixed envelope, not a moving arm: ANALOG, a Known gap
-  entered with 5b's code.
+  (`joints`), from a cited anthropometric source (O194); a fixed envelope, not a moving arm: ANALOG, a Known gap.
 - **v1's postures** for `human` are `stand` (tile §2.1's cylinder, 140 mm per tick) and `crouch` (height and step
   `[engineering]`, in data) (O173 R2). Walking is motion, not a posture, and reaching is an act's moment;
   `fallen` joins with the first law that fells a body, since a posture with no producer has no caller.
@@ -285,7 +284,7 @@ their parameters. Together they give:
   or a declared one), physical bounds, an initial value per archetype that a body instance may override (its
   cradle's past), and a wire scale as an integer rational, or none (never sent). A law owns what happens at a bound
   (a sink stops at an empty store); a value outside the bounds after a law step is an engine error and fails loudly;
-- **a law**, by registered name and version: a module in `core/body/needs/` with a cadence in ticks. **Reads**, each
+- **a law**, by registered name and version: a module in `core/body/needs/` with a cadence in whole ticks' seconds. **Reads**, each
   declared: its own stores; registered fields of body laws (tissue's skin temperatures) and of other needs (held at
   the tick's start, §2); cell fields at its sites as reductions over a declared volume in metres through the
   `FieldReader`, never a cell; effector fields. A law at cadence N reads a per-tick input as its integral over the N

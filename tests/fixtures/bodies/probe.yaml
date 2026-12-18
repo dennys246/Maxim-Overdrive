@@ -13,7 +13,7 @@ sites:
   joints: [{id: shoulder_left}, {id: shoulder_right}]
   body: [{id: body}]
 postures:
-  stand:
+  - name: stand
     height_m: 1.8
     speed_m_s: 1.4
     reach_m: 0.9
@@ -28,7 +28,7 @@ postures:
         shoulder_left: {at_m: [0.0, 0.2, 1.44], normal: [0.0, 1.0, 0.0]}
         shoulder_right: {at_m: [0.0, -0.2, 1.44], normal: [0.0, -1.0, 0.0]}
       body: {body: {at_m: [0.0, 0.0, 1.0], normal: [0.0, 0.0, 1.0]}}
-  crouch:
+  - name: crouch
     height_m: 1.2
     speed_m_s: 0.7
     reach_m: 1.0
