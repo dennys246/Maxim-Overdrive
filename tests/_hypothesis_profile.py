@@ -9,19 +9,20 @@ its collection hook.
 - ``derandomize``: each test's examples are seeded from its own source, not from a random seed. This implies no example
   database, so no test replays a failure one machine saved and another never saw.
 - ``deadline=None`` and ``too_slow`` suppressed: both read the wall clock, so they could fail a run for the machine's
-  load. Hypothesis's own ``ci`` profile set both on CI (it also printed a reproduction blob, which fixed examples don't
-  need). The hook refuses a test that turns either back on, as a test's own ``suppress_health_check`` replaces the
-  profile's list rather than adding to it.
+  load. Hypothesis's own ``ci`` profile set both on CI (it also printed a reproduction blob, which fixed examples rerun
+  on the same Python minor version don't need). The hook refuses a test that turns either back on, as a test's own
+  ``suppress_health_check`` replaces the profile's list rather than adding to it.
 - No local constants: Hypothesis also draws, on about one choice in twenty, literals it mines from every imported
   non-test module of this tree. That pool depends on what is imported, so a derandomized test drew different examples
   run from its own file than in the whole suite (4 of 5 fuzz tests measured, O193). ``load`` empties the pool.
 
-What "fixed" doesn't promise: the same examples on another Python version. Between 3.12 and 3.14, 7 of the 30
-property tests drew different examples; all seven draw text, and each version ships its own Unicode tables, the likely
-cause. So a failure the gate finds reproduces on the gate's Python (3.14, O188). A test's examples also move when its
-body or signature changes (for a ``@given`` nested in a test, its decorators too, since Hypothesis can't strip them
-from indented source), or when a data file its strategy reads changes. On a failing run, how long Hypothesis shrinks
-reads the wall clock, so the minimal example it reports can vary; the failure itself reproduces.
+What "fixed" doesn't promise: the same examples on another Python version. Between 3.12 and 3.14, 7 of the 32 property
+tests drew different examples; all seven draw text, and each version ships its own Unicode tables, the likely cause. So
+a failure reproduces on the Python minor version of the run that found it: the mini's gate runs 3.14, CI's
+merge-blocking jobs run 3.12 and 3.14 (O188). A test's examples also move when its body or signature changes (for a
+``@given`` nested in a test, its decorators too, since Hypothesis can't strip them from indented source), or when a data
+file its strategy reads changes. On a failing run, how long Hypothesis shrinks reads the wall clock, so the minimal
+example it reports can vary; the failure itself reproduces.
 
 Private Hypothesis names this module relies on (6.170.15; a release that moves one makes ``load`` raise or the guard
 tests in ``tests/test_hypothesis_profile.py`` fail, and the weekly drift job, O32, shows it):

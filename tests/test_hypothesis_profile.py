@@ -113,7 +113,7 @@ def test_the_collection_hook_refuses_a_test_that_draws_unfixed_examples():
 
 # -- the scan: what the hook can't see --------------------------------------------------------------------------------
 
-_PROFILE_CALLS = {"load_profile", "register_profile"}
+_PROFILE_CALLS = {"get_profile", "load_profile", "register_profile"}
 
 
 def _is(value: ast.expr, constant: object) -> bool:
@@ -132,7 +132,7 @@ def _keyword_findings(node: ast.Call, name: str) -> list[str]:
     for kw in node.keywords:
         bad = (
             (kw.arg == "derandomize" and not _is(kw.value, True))
-            or (name == "settings" and kw.arg is None)  # settings(**values): the scan can't see what they hold
+            or (name == "settings" and kw.arg in (None, "parent"))  # **values or a parent: the scan can't see them
             or (name == "settings" and kw.arg == "deadline" and not _is(kw.value, None))
             or (name == "settings" and kw.arg == "suppress_health_check" and not _holds_too_slow(kw.value))
             or (name == "randoms" and kw.arg == "use_true_random" and not _is(kw.value, False))
@@ -184,6 +184,8 @@ def test_no_test_file_seeds_derandomizes_off_or_loads_another_profile():
         "hypothesis.settings.register_profile('mine', derandomize=True)",
         "@settings(**{'derandomize': False})\ndef t(): ...",
         "@settings(loose_parent, max_examples=5)\ndef t(): ...",
+        "@settings(parent=loose_parent)\ndef t(): ...",
+        "@settings(settings.get_profile('ci'))\ndef t(): ...",
         "@settings(deadline=200)\ndef t(): ...",
         "@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])\ndef t(): ...",
         "@settings(suppress_health_check=checks)\ndef t(): ...",

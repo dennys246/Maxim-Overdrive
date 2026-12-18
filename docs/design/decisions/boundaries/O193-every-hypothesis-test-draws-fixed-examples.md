@@ -11,17 +11,17 @@ owner_section: []
 2026-12-17).** Source: the owner's answer to the hypothesis-seed session, which measured the pool on Hypothesis
 6.170.15. `tests/_hypothesis_profile.py` holds the profile and its reasons, and the root `conftest.py` loads it.
 
-- **Why.** Property tests drew random examples everywhere but GitHub Actions, where Hypothesis loads its `ci`
-  profile. A failure the gate finds must reproduce when the test runs alone, on the gate's Python: between 3.12 and
-  3.14, 7 of 30 tests that draw text drew different examples. A fixed seed doesn't fix a defect like the flaky
-  intent-log fuzz's; 458d0f8 does.
+- **Why.** Property tests drew random examples everywhere but GitHub Actions, where Hypothesis loads its `ci` profile. A
+  failure must reproduce when the test runs alone, on the Python minor version that found it: between 3.12 and 3.14, 7
+  of 32 property tests drew different examples, and CI's gate runs both (O188). A fixed seed doesn't fix a defect
+  like the flaky intent-log fuzz's; 458d0f8 does.
 - **1. The profile.**
   - `derandomize=True`, so no example database; `deadline=None`; `too_slow` suppressed. CI already ran with these
-    (and printed a reproduction blob, which fixed examples don't need).
+    (and printed a reproduction blob, which a rerun on the same minor version doesn't need).
   - The root `conftest.py` loads it, because the test paths include `spikes/*/tests`.
 - **2. No local constants.**
-  - Hypothesis mixes into about one choice in twenty literals it mines from every imported module of the tree that
-    isn't a test file.
+  - Hypothesis mixes into about one choice in twenty literals it mines from every imported non-test module of the
+    tree.
   - With derandomize alone, 4 of 5 fuzz tests drew different examples run from their own files than with the whole
     suite collected. With the pool empty, all 5 drew identical examples in both runs, and again with every `simcore`
     module imported first.
@@ -34,8 +34,8 @@ owner_section: []
     or uses `@seed`.
   - A scan of every test path refuses those, and any other profile, inside test bodies, where collection can't see.
 - **4. The reach the pool gave.**
-  - Measured over the 15 `@given` files against five random seeds, the profile missed four branches every seed
-    reached: three in `spikes/specgen1b/reply.py`, which its unit tests reach, and a non-mapping material table, which
-    an enumerated section test now reaches.
+  - Over the 15 `@given` files against five random seeds, the profile missed four branches every seed reached: three in
+    `spikes/specgen1b/reply.py`, reached by its unit tests, and a non-mapping material table, now reached by an
+    enumerated test.
 - **5. Not done.** B72 holds both, with triggers: a scheduled run with random examples (the owner's call), and the
   upstream ask for a public setting, drafted in `docs/design/reviews/hypothesis_seed/`, not posted.
