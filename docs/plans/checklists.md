@@ -317,7 +317,9 @@ fails.
 - Body radiation (skin view factors, the flame as a point source) with its closed forms: a clamped two-capacity box
   and a fixed point source (DPH-S4).
 - From the SEM 5a half (O177): the `body_points` container (A3-S4) and the `agent_ready` and `agent_failed` record
-  kinds (`sem_stimuli.md` §4.5, `boundaries.md` §6.1), keyed on `body_key`, a vocabulary bump.
+  kinds (`sem_stimuli.md` §4.5, `boundaries.md` §6.1), keyed as `join` is with the joined `actor_id` at ranks 1 and 2,
+  carrying `body_key` (O201), a vocabulary bump. At most one of each per actor per tick; they are in digest member 5
+  (plant: drop one from a replayed log, and its tick's digest goes red).
 - The first per-tick law (from the SEM 5a code round, Executor E4, Bio-faithful BF-5, O195): its input contract
   (`Physics.run_tick` passes empty inputs and calls no `prepare`), a stability check at `tick_seconds`, and a test
   that §4.1's order (contact, tissue, needs, couplings) is the law tuple's. A per-tick law writing outside the cells
@@ -325,6 +327,8 @@ fails.
   3; delta D2-BF-2), with a test that its write lands under that token on a tick with no cell window.
 - Intent log v2 (O191): a v1 log migrates (`sim_core.md` §14); a test reads `tests/fixtures/replay/v1/` whole and
   refuses it on replay by its vocabulary (`bodies.md` §6.1); the first golden with non-null `lanes` (Determinism D6).
+  The reader admits a kind only in a vocabulary that has it, apart from the core's rank table (owner sections D1;
+  plant: a `join` line in a vocabulary-0 log is refused by name, never a `KeyError`).
 - `join` and `leave` (`bodies.md` §6.2, `boundaries.md` §6.2; from the SEM 5a half, O177): a golden per line kind; two
   joins stamped before their tick applies get distinct ids from the host's counter and apply in `actor_id` order (plant:
   stamp from the world's `last_actor_id`, and the recorder refuses the tick); a join and a leave of one actor in one
@@ -339,7 +343,7 @@ fails.
 - Done (6c, `test_intent_log.py`): `invocation` stays null until Maxim's G17 stage (`boundaries.md` §6.2); a uuid,
   an executor-style `invocation_id` and any other non-null value are refused (`not_a_pid`). When the type exists, the
   refusal narrows, with its own test.
-- Action vocabulary v1 with `actions.yaml` v2, an older one refused by version, not migrated (DC-S5), and an interim sphere-overlap
+- Action vocabulary v1 with `actions.yaml`'s next version (tile §3.2), an older one refused by version, not migrated (DC-S5), and an interim sphere-overlap
   `kindle` deposit: a marked band-aid, its file listed under Phase 1 in the roadmap, removed by 6.1b. The four
   `ignite` red gates' precondition moves to it here (`torch_pilot.md` §9.4).
 
@@ -351,6 +355,15 @@ fails.
   `body.spec` with `MEMBRANE_SURFACE` subtracting it (A3-S2, A3-S6, A3-N1); the store's writer allowlist and its
   ownership scan (A3-S6); `store.py` implementing `body_points` with no copy, and a save–load plant of a carried field
   marked `derived` (A3-S4).
+- **Warmth's plant, its stand-in and the skin sinks** (moved from "The SEM stimulus laws" by O201): one skin node per
+  point over the column's declared depths, its capacity the points' area × deepest depth × ρc and the core 245 kJ/K
+  less it, so the three-layer column later keeps the core's capacity; that surface's slowness a Known gap with its
+  number. The stand-in on: the idle steady state, the `bodies` ledger closing to its tolerance over one world hour,
+  dropping the metabolic source turns both red, a cross-tier test of the plant at three grids, validation against
+  published two-node data a Known gap if it misses. Sinks: convection to a fixed reservoir, radiation to the fixed
+  ambient with the exact secant coefficient (plant: one fixed at rest), evaporation booking `sweat_rate`'s loss. A
+  joined body's skin at its steady profile doesn't move in its first second at ambient (PH2-N3). The stand-in reads
+  what rows will carry (`core_temperature`, the area-mean skin node), so it moves into Maxim unchanged (M20).
 - **The core node** (§3.1; N-F2; `bodies.md` §11): its transient against the two-node closed form, the law's step
   refined apart from the tick through `simcore.verify`, the bar (Δt/2)·∫|T″| dt for a first-order step, order 1
   observed; plants: a 10× capacity, and a cadence-N law stepping one tick, each go red (the steady state catches
@@ -977,8 +990,8 @@ measured in the research (L3) or the reviews, **M** are from memory and must be 
   partial contact and clothing as sub-columns and layers. Closed form: the steady profile. The join and restart
   solve it directly (started uniform at the core it needs 1,060 s to settle within 0.1 K, **D**), with a test that a
   joined NPC's tissue doesn't move in its first second at ambient (PH2-N3).
-- **The core and thermoregulation** (PH2-S2 re-ruled (c), owner, 2026-11-21; Physics S1, B-F-S3; the core node, a skin
-  node per point and the stand-in are Step 5b's, O201): a free core node,
+- **The core and thermoregulation** (PH2-S2 re-ruled (c), owner, 2026-11-21; Physics S1, B-F-S3; its tests are Step 5b's
+  "Warmth's plant", O201; the ranges below stay its source): a free core node,
   every watt booked signed in `bodies`. The plant (**M**, cite before `data/`): basal metabolism about 80 W (about
   45 W/m² over 1.8 m²); skin blood flow from strong vasoconstriction (tens of mL/min) to full vasodilation (about
   6–8 L/min, Rowell); sweat up to about 1–2 L/h, 1 L/h evaporated being about 675 W at 2.43 MJ/kg; shivering up to
@@ -989,7 +1002,8 @@ measured in the research (L3) or the reviews, **M** are from memory and must be 
   over one world hour; plant: drop the metabolic source and both go red. A cross-tier test of the plant at three
   grids. Validation against published two-node data is a Known gap if it misses. The unregulated drift was
   3.5–4.7 K/h (**D**, delta 2).
-- **Sinks** (PH2-S1; tile §2.1's exchange-volume convection superseded by `sem_stimuli.md` §3.1): each point's
+- **Sinks** (PH2-S1; tile §2.1's exchange-volume convection superseded by `sem_stimuli.md` §3.1; the fixed reservoir and
+  the secant test are Step 5b's, O201): each point's
   convective sink read through `gas.at`/`gas.over` over a volume in metres (a fixed reservoir in Phase 1's still air,
   booked in `bodies`; rest 32.4 °C; with the tile's exchange volume as sink it rests at 34.7, **D**, reviewers'
   figures); the radiative sink named (v1: the fixed ambient) with the exact secant coefficient (a coefficient fixed at

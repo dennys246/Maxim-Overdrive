@@ -17,8 +17,6 @@ gate states `raises=`; every gate's plant is in the checklist.
   transduces it: thresholds, gain, adaptation, latency, pooling.
 - **Replaceable, the laws:** every model, versioned, in `core/body/` and `core/stimuli/`; a swap touches only agents
   binding a row it produces, and only that row's lanes (§5).
-- **Limits:** Phase 4's first body has no felt heat the substrate acts on, and the LLM sees each sensor's name, unit
-  and value, so no learning claim rests on an LLM-primary NPC (§6.4).
 
 ## 1. The split, and the leak tests
 
@@ -82,7 +80,7 @@ holds them to five rules:
 
 **This extends `tile_and_client.md` §2.1's body, superseding by name its exchange-volume convection, "no metabolism" and
 closed forms (2026-11-21); it adds no second body.** The tile's 245 kJ/K store, less its skin columns', is the **core
-node**, sole producer of `core_temperature`; skin columns are its surface layer. One ledger line, `bodies`, books every
+node**, sole producer of `core_temperature`; skin columns are its surface layer, in 5b one node over the column's depths (O201), so the core's capacity holds. One ledger line, `bodies`, books every
 watt, signed: radiant flux (debited from the flame's unreceived share), contact heat (against the object), convection
 and radiation at each skin point against the ambient (in Phase 1 a fixed reservoir, PH2-S1), perfusion (skin–core),
 evaporation and metabolic heat. Absorption overdrawing a flame's share is a ledger residual, never a prorated flux,
@@ -495,9 +493,9 @@ This document's decisions (20 rulings) are kept as records, with their dates, ow
 | Step | Work |
 |---|---|
 | 5a (O177) | §5's lanes and header slots, §7.1's seams, the `forbidden` lists by module |
-| 5b (bodies) | `join`, `leave`, lifecycle records, `body_points` (O177); `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node, its metabolic source; a skin node per point, its convection and radiation, warmth's stand-in (O201); the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and `regulate` with their gates |
+| 5b (bodies) | `join`, `leave`, lifecycle records, `body_points` (O177); `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node, its metabolic source; one skin node per point over its depths (`tissue.py`), its convection, evaporation and radiation from a point source (`irradiance.py`); warmth's plant and stand-in (O201); the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and `regulate` with their gates |
 | `phase1/agents` | `stimuli/wire.py`, `schema.py`'s rows, site sets and binding validation, the `BoundFrame` codec, receipts and goldens, each versioned with a gate row; `adapters/agents`, its contract and closure test, value and thread checks; the overlap gate; the environment entity; D10; D14's Known gap |
-| with `tissue_temperature`, before Phase 4 | the `StimulusModel` protocol, `frame.py`, `reduce.py`, `events.py`, the stimuli contracts, §7.4's checks; the three-layer column, contact, occlusion and refresh (B28 first); the save's body state; §6.3's gates; the first body, its YAML digest, worker check and `lint_body_rest.py`; T16a–c, T17 |
+| with `tissue_temperature`, before Phase 4 | the `StimulusModel` protocol, `frame.py`, `reduce.py`, `events.py`, the stimuli contracts, §7.4's checks; the other laws in the checklist's order (B28 first), the three-layer column a recorded break (`sim_core.md` §12); §6.3's gates; the first body, its YAML digest, worker check and `lint_body_rest.py`; T16a–c, T17 |
 
 `foundations_plan.md` owns order; the checklist owns the items.
 

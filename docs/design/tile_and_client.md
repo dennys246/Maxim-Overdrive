@@ -434,7 +434,7 @@ The layer order is `boundaries.md` §2.2's; this table places this design's modu
 | What | Layer |
 |---|---|
 | Actor and pilots tables, body archetype type, motion, blocked predicate, walk grid, A\*, path walking, body heat (convection and radiation), the bed and laws 6a–6d, intents, the refusal-code enum, receipts, `Frame` | core (motion and navigation as two modules, AR-N3) |
-| File gates (archetypes, items, scene v2, `actions.yaml` v2), the SEM membrane and agent adapter (the `hold` conversion) | adapters |
+| File gates (archetypes, items, scene v2, `actions.yaml`), the SEM membrane and agent adapter (the `hold` conversion) | adapters |
 | The alley, `human`, `torch`, the bed's φ and σ, fuel calibrations | game (`content/`, rights reserved, step 8) |
 | Wire encoding, latest-wins slots, rate limits | client protocol |
 | Sessions, `TimeAuthority`, the network lane | host (`boundaries.md` §2.2) |
