@@ -151,9 +151,9 @@ renders the field, and `check_records` refuses backlog prose that states a statu
 **Every existing id is kept,** and new records continue each family's numbering (RL1), so every citation, a frozen
 file's included, keeps resolving.
 
-**A family** is what CLAUDE.md's "A record id names one record" and `lint_ids` define: for decisions, an id prefix
-across every log (`D` is one family over `sem_stimuli` and `world_model`); lesson numbers; `OD-` ids, which stay in the
-roadmap (RL3). `B` numbers are a family too, but their duplicate check stays `lint_guards`' (§7). So:
+**A family** is what `lint_ids` checks: for decisions, an id prefix across every log (`D` is one family over
+`sem_stimuli` and `world_model`); lesson numbers; `OD-` ids, which stay in the roadmap (RL3). `B` numbers are a
+family too, but their duplicate check stays `lint_guards`' (§7). So:
 - a cross-listed decision is one record, with `also_in`;
 - a restating row (a range or list of ids) is a record whose id is a slug, unique in its log's directory (`d26-to-d28`
   in `docs/design/decisions/tile_and_client/`), and which carries `restates`;
@@ -183,9 +183,10 @@ run during an uncommitted merge, whose tree holds `main`'s lines as the branch's
 
 **Resolution.** The branch merged second renumbers its own records and citations. It runs
 `scripts/records.py renumber <old>=<new> …`, which applies one mapping at once, so shifting a range can't collide
-with itself. It renames the branch's record files and rewrites their front matter. It rewrites citations **only in
+with itself. It renames its record files and rewrites their front matter. It rewrites citations **only in
 lines the branch added or changed against the base**, and lists, without rewriting, every citation of an old id in
-lines that came from `main`, because those name the other branch's record. A decision or `B` id is rewritten only as
+lines that came from `main`, which name the other branch's record; a green check doesn't prove a listed citation
+moved. A decision or `B` id is rewritten only as
 a whole token, and never in `docs/design/reviews/`, whose finding ids share the shapes (`S1`, `T1-S1`). It never
 rewrites:
 - a file listed in any `freeze.sha256`;
@@ -193,8 +194,8 @@ rewrites:
   names `main`'s record, never the one being renumbered. `check_records` refuses a citation added under
   `docs/maxim_upstream/` of a lesson that isn't on the base.
 
-A citation the branch made in a line it didn't edit still resolves silently to the other record: RL1's accepted
-risk, which the listing narrows.
+A citation the branch made in a line it didn't edit (a stacked branch, say) still resolves silently to the other
+record: RL1's accepted risk, which the listing narrows.
 
 **A duplicate on `main`** (both merged anyway). `lint_ids` fails on `main` naming both records and the PR whose merge
 brought the second. The owner starts a session to fix it on a fresh branch. It runs `renumber --merged <PR>`, which

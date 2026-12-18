@@ -50,8 +50,8 @@ only its own done: its scope, the files it may touch, its exit test and its revi
 ## Records
 
 Lessons, decisions, Known gaps and backlog rows are one file per record (`docs/design/records_layout.md`). Write
-them last. Ids are minted, regenerated and renumbered as `records_layout.md` §5 and §6 say (O200). A brief written
-before O177 that reserves ids keeps its block until its step merges.
+them last, each id minted as its record is written. Ids are minted, regenerated and renumbered as `records_layout.md`
+§5 and §6 say (O200). A brief written before O177 that reserves ids keeps its block until its step merges.
 
 ## Gate, push, CI, clean-up
 

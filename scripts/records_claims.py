@@ -30,8 +30,9 @@ roadmap item is held by its id alone: its row's text is edited in place, so no n
 one edited, and no ``OD-`` id is reported as a collision. ``next_id`` is still past every one, and two branches adding a
 row of one id meet in one file at the merge, where ``lint_ids.check_roadmap_ids`` refuses the second.
 
-It only reads. Git runs with ``GIT_OPTIONAL_LOCKS=0``, so no command refreshes another worktree's index, and without
-the variables that point git at a repository (``GIT_DIR`` and the like), so each worktree's git is its own.
+It only reads (the command's fetch, in ``records_cli.claimed``, is the one write). Git runs with
+``GIT_OPTIONAL_LOCKS=0``, so no command refreshes another worktree's index, and without the variables that point git at
+a repository (``GIT_DIR`` and the like), so each worktree's git is its own.
 """
 
 from __future__ import annotations

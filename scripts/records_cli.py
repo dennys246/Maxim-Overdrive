@@ -100,7 +100,11 @@ def claimed(git: Git, counters: list[str], *, fetch: bool, bare_id: bool) -> int
         try:
             git.run("fetch", "-q", "origin")
         except subprocess.CalledProcessError as exc:  # no network, say: refused, never a stale answer passed as fresh
-            print(f"records: {git_failure(exc)}; --no-fetch reads origin as last fetched", file=sys.stderr)
+            print(
+                f"records: {git_failure(exc)}; rerun once the fetch can succeed"
+                " (--no-fetch reads origin as last fetched, blind to what was pushed since)",
+                file=sys.stderr,
+            )
             return 1
     survey = all_claims(git)
     known = sorted({c.counter for c in survey.claims})

@@ -431,9 +431,9 @@ prints how many rules a check enforces and how many only review holds.
   Maxim. Guard: `scripts/lint_ids.py::check_lessons` (lesson
   numbers and citations), B18
 - **A record id names one record** (owner, 2026-11-23, O200): ids are minted, their collisions detected and
-  renumbered as `docs/design/records_layout.md` §5, its one owner, says; follow it there. Guard:
-  `scripts/lint_ids.py::check_decisions`, `scripts/lint_ids.py::check_lessons`, `scripts/lint_ids.py::check_roadmap_ids`,
-  `scripts/lint_guards.py::check_guards`, `scripts/lint_records.py::generated`
+  renumbered as `docs/design/records_layout.md` §5, its one owner, says, and indexes regenerated as its §6 says;
+  follow them there. Guard: `scripts/lint_ids.py::check_decisions`, `scripts/lint_ids.py::check_lessons`,
+  `scripts/lint_ids.py::check_roadmap_ids`, `scripts/lint_guards.py::check_guards`, `scripts/lint_records.py::generated`
 - **No personal details in the tree.** The repository is public, and so are CI's logs. No file holds a path under a
   home directory (`/Users/<name>`, `/home/<name>`, a session scratchpad's dash-encoded `-Users-<name>-`), a local
   account name, a hostname or a private address; the public GitHub account and the authorship name are not private.

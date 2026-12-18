@@ -211,7 +211,7 @@ def test_a_fetch_that_fails_refuses_rather_than_answer_from_stale_refs(repo: Pat
     git(repo, "remote", "set-url", "origin", str(tmp_path / "unreachable.git"))
     code, out, err = _run(repo, "next-id", "O")
     assert (code, out) == (1, ""), err
-    assert "--no-fetch reads origin as last fetched" in err
+    assert "rerun once the fetch can succeed (--no-fetch reads origin as last fetched" in err
     code, out, err = _run(repo, "next-id", "O", "--no-fetch")
     assert (code, out) == (0, "O5\n"), err
     assert "as last fetched: --no-fetch" in err
@@ -274,7 +274,7 @@ def test_a_worktree_holding_mains_id_as_another_record_is_a_collision(repo: Path
     assert "O1-draft (worktree .worktrees/dirty (dirty, uncommitted))\n    O1-first (origin/main)\n" in out
 
 
-# -- it only reads -------------------------------------------------------------------------------------------------
+# -- the scan only reads; the fetch writes only origin's refs ----------------------------------------------------------
 
 
 def _snapshot(*roots: Path) -> dict[str, tuple[int, int]]:
