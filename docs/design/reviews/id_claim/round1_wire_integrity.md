@@ -46,7 +46,7 @@ Verified in a scratch repo (`<scratchpad>/idc-wire-git`) against the commit's co
 no `9`.
 
 Failure scenario: a session works detached, as `.worktrees/rulings-draft` is today (its HEAD 825e75c is on main, so
-nothing is lost yet), commits lesson 77, and another session runs `next-id lesson`. The answer is 77: the collision
+nothing is lost yet), commits lesson number 77, and another session runs `next-id lesson`. The answer is 77: the collision
 the tool exists to prevent. The commit message's scope ("every worktree's staged and uncommitted records") is
 literally accurate, but O177's "every open branch" intent and the tool's promise ("who holds each id") are not met
 for this case.
@@ -87,7 +87,7 @@ for a later caller. Fix (unverified): refuse a spec containing `\n`, and say "bl
 - **"only reads" / "--fetch only".** Held. Every git call goes through `records_git._git`, and `test_isolation`
   passes. Without `--fetch` no network command runs; only `fetch` is gated. GIT_DIR, GIT_WORK_TREE and
   GIT_INDEX_FILE are dropped and `GIT_OPTIONAL_LOCKS=0` is set.
-- **Output figures in the commit message.** Held: next O199, lesson 77, B73; O198 is held only by
+- **Output figures in the commit message.** Held: next O199, lesson number 77, B73; O198 is held only by
   `phase6/specgen1c-node-gate`; rulings-draft holds D1–D15, O91, S4, PH2-S2 and lesson 49. But see SHOULD-FIX 1:
   O91 and 49 are renames, not distinct records.
 - **"1.3 s".** Measured 1.41 s wall time. Close enough.

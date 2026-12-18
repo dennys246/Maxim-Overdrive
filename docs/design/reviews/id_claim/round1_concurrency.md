@@ -72,7 +72,7 @@ These cause a crash, not a misreport, and a rerun fixes it. Unverified; inferred
 - **Tests, in my export:** `pytest tests/test_records_claims.py tests/test_isolation.py`: 100 passed in 14.5 s.
   - The new tests use `tmp_path` only, run git through `tests/_gitutil.py` or `records_git._git` (already in `ALLOWED_SPAWNS`) with `isolated_env()`, and use no fixed paths or ports.
   - The out-of-tree worktree is in `tmp_path/outer`.
-- **Real repository, read-only, from the id-claim worktree:** `records.py claimed O lesson B`, rc 0, 1.8 s, output O199 / lesson 77 / B73.
+- **Real repository, read-only, from the id-claim worktree:** `records.py claimed O lesson B`, rc 0, 1.8 s, output O199 / lesson number 77 / B73.
   - I recorded size and mtime of the main `.git/index`, all 39 `.git/worktrees/*/index` and `FETCH_HEAD` files, and `packed-refs`, before and after. They were identical.
 - **Test repository** (`<scratchpad>/idc-conc-exp`, global config off):
   - **Detached HEAD:** a detached worktree committed O9 and then O2; `next-id O` printed `next free O2`. This reproduces SHOULD-FIX 1. A patched copy (`<scratchpad>/idc-conc-patch`) printed O10 and named both.

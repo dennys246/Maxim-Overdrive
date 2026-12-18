@@ -57,12 +57,12 @@ that held it.
 - **The command on the real repository** (read-only, from the worktree, no `--fetch`, `PYTHONDONTWRITEBYTECODE=1`):
   - `records.py claimed` took 1.55 s and returned rc 0.
   - Next free ids: B73, D39, O199, OA6, OD-A26, OD-B18, OD-C21, OD-H7, OD-I15, PH2-S3, RL22, S5, T19, TP12, UP9,
-    lesson 77.
+    lesson number 77.
   - O198 is held only by the local `phase6/specgen1c-node-gate`.
   - O136 is held beyond main by `phase1/slice2`. Checked: main has O135 and O137 but no O136, so that is correct.
 - **Independent cross-check:** my own script ran `ls-tree` and the roadmap row regex over all 68 local and remote
   refs, merged ones included. Every series' maximum matches the tool's, including the holders: O198 on
-  specgen1c-node-gate, B72 on hypothesis-seed, lesson 76 on slice2, OD-C20 on exact-catchup, OD-I14 on bodies-design.
+  specgen1c-node-gate, B72 on hypothesis-seed, lesson number 76 on slice2, OD-C20 on exact-catchup, OD-I14 on bodies-design.
 - **Worktree check:** `GIT_OPTIONAL_LOCKS=0 git -C <wt> status --porcelain -uall` over the record dirs and the roadmap
   in all 20 worktrees. Only `rulings-draft` has uncommitted records, and the tool reports it. Local `main` is an
   ancestor of `origin/main`, so it is rightly left out.

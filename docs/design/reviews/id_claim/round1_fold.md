@@ -50,3 +50,9 @@ history (2 red), no detached `HEAD` read (1), main's names not accepted (12), re
 (1), no worktree scan (9), no index read (2), no disk read (5), `HEAD` not subtracted (4), `GIT_DIR` kept (1), a git
 write in a worktree (1), no local branches (4), `next-id` printing the report on stdout (2), a collision exiting 0 (2),
 a newline spec accepted (1).
+
+## Edits to the filed reports
+
+The reports are verbatim but for one change: five mentions of a next-free lesson number (77 and 76, each written as the
+word lesson followed by the number) now carry the word "number" between them, because `lint_ids` reads "lesson N" as a
+citation of a lesson that must exist.
