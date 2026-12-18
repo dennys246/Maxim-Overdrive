@@ -139,6 +139,7 @@ BOUNDS: dict[str, tuple[float, float]] = {
     "water": (1e-6, 10.0),
     "act_threshold": (1e-6, 10.0), "cooldown_s": (0.1, 600.0), "act_heat_j": (1e-3, 1e7), "talk_heat_j": (1e-3, 1e7),
     "fan_band_k": (0.1, 500.0), "safe_c": (1e-3, 1000.0), "wet_cost": _FRACTION, "request_s": (0.1, 600.0),
+    "reply_gap_s": (0.1, 600.0),
     "hear_range_m": _ALLEY_M, "camera_x": _ALLEY_M, "camera_y": _ALLEY_M, "camera_z": _ALLEY_M,
 }  # fmt: skip
 
@@ -307,6 +308,8 @@ def parse(files: object, *, ambient_c: float = 20.0) -> SliceConfig:
     fuel = parse_fuel(files["fuel"], ambient_c=ambient_c)
     room = parse_room(files["room"], outdoor_c=ambient_c)
     npc = parse_npc(files["npc"])
+    if missing := [name for name in ai.FUELS if name not in fuel.objects]:
+        raise ValueError(f"fuel: objects {missing} are named by the AI (ai.FUELS) but not in fuel.yaml")
     return SliceConfig(body, kindle, heat, strike, fuel, npc, room, parse_ai(files["ai"], voice=npc.voice))
 
 

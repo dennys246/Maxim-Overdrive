@@ -312,7 +312,7 @@ def report(m: dict[str, object]) -> str:
         f"AI: acts {r['ai_acts'] or 'none'}, {r['ai_doused']} of the douses, heard the player {r['ai_heard']} times, "
         f"exposure {m.get('ai_exposure', 0)}",
         f"vendor's voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}, "
-        f"{v['replies']} answering the player (of {m.get('said', 0)} said); "
+        f"{v['replies']} answering the player (of {m.get('said', 0) - r['ai_heard']} said to it); "
         f"latency p95 {v['latency_p95_s']} s, queue p95 {v['queued_p95_s']} s",
         f"AI's voice: {a['from_model']} model, {a['canned']} canned {a['canned_reasons'] or ''}, "
         f"{a['replies']} answering the player; latency p95 {a['latency_p95_s']} s, queue p95 {a['queued_p95_s']} s",

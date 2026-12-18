@@ -5,8 +5,9 @@ The words reach the vendor, or the AI through its camera's microphone: the AI wh
 covers the vendor's stall, so "in range" alone gave the vendor's talk to the AI (week 2's review, round 1, A1).
 
 The AI hears words as a request from its closed set (``ai.request_from``), and whether it answers: not while its rack
-is down, and at most one answer at a time (the server knows when its voice is still busy), so a burst of words is
-heard and costs nothing. Both go into the logged ``ask``; ``DataCenter.hear`` charges only an answered one.
+is down, not while its voice is still generating an answer, and not within ``reply_gap_s`` of its last answer, so a
+burst of words, or a held Enter with canned lines, is heard and costs one talk (the week 2 delta round's D3). Both go
+into the logged ``ask``; ``DataCenter.hear`` charges only an answered one.
 """
 
 from __future__ import annotations
@@ -26,11 +27,14 @@ def ai_hears(sim: Sim) -> bool:
     return to_camera <= m.hear_range_m and to_camera < to_vendor
 
 
-def hear(sim: Sim, said: str, *, voice_free: bool) -> Ask | None:
-    """The AI's ``ask`` for words just said, or None when they are the vendor's to hear."""
+def hear(sim: Sim, said: str, *, voice_busy: bool, last_answer_tick: int | None) -> Ask | None:
+    """The AI's ``ask`` for words just said, or None when they are the vendor's to hear. ``last_answer_tick`` is the
+    tick of its last answered ask, which the caller keeps (the server, or the fixture builder, alike)."""
     if not ai_hears(sim):
         return None
-    return Ask(request_from(said), answered=voice_free and not sim.dc.rack.tripped)
+    gap = round(sim.config.ai.mind.reply_gap_s / sim.tick_s)
+    rested = last_answer_tick is None or sim.tick - last_answer_tick >= gap
+    return Ask(request_from(said), answered=rested and not voice_busy and not sim.dc.rack.tripped)
 
 
 def record(ask: Ask) -> dict[str, object]:

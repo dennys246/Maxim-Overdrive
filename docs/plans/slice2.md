@@ -126,7 +126,7 @@ if its replay MATCHES.
 Slice 1's (`vertical_slice.md` §5), plus: the room's node against its closed form (an exponential approach with
 ṁc_p, piece by piece across the fan's switches); the plume against Heskestad's correlations as CFAST's technical
 reference states them (validation, cited); a target behind the wall or the glass gets no radiation, and open-air values are unchanged; the stall
-lights within its distance band at a margin; the sprinkler's state changes; the AI's acts change the world only
+lights within its distance band at a margin; the sprinkler's state changes; the AI's acts change cells only
 through the applier; a line never becomes an act; a session log replays bit-identically.
 
 ## 6. Reuse

@@ -157,3 +157,19 @@ def test_a_number_outside_its_bounds_is_refused(path: tuple[str, ...]) -> None:
         held[path[-1]] = wrong  # type: ignore[index]
         with pytest.raises(ValueError, match=f"{path[-1]}: must be (between|a whole number)"):
             config.parse(data)
+
+
+def test_a_fuel_file_without_the_ais_fuels_is_refused() -> None:
+    # Arch N4: the AI's tree names the stall and the dumpster; a fuel.yaml without one is refused at load, by name.
+    files = config.raw()
+    fuel = copy.deepcopy(files["fuel"])
+    del fuel["objects"]["stall"]  # type: ignore[index]
+    with pytest.raises(ValueError, match=r"objects \['stall'\] are named by the AI"):
+        config.parse({**files, "fuel": fuel})
+
+
+def test_the_ais_fuels_are_every_alley_spray_target() -> None:
+    from slice2_server import ai  # noqa: PLC0415
+
+    alley = {a.removeprefix("spray_") for a in ai.ACTS if a.startswith("spray_") and a != "spray_room"}
+    assert set(ai.FUELS) == alley

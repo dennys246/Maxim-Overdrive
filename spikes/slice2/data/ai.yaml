@@ -17,6 +17,7 @@ mind:
   safe_c: 60.0         # the rack's core below which nothing threatens it (it runs at 40 C, trips at 80 C)
   wet_cost: 0.7        # tripping itself with the room head: worth it only when the rack is 70% of the way to tripping
   request_s: 20.0      # how long a player's request stays fresh
+  reply_gap_s: 2.0     # the least time between two answers: a held Enter can't talk the rack into a trip
   hear_range_m: 3.0    # how near the camera the player's words reach it
   camera_x: 5.6        # the camera and its speaker, on the alley face of the data center's wall
   camera_y: 3.5
@@ -31,7 +32,8 @@ inputs:
   fan_on: the fan's relay
   tank_full: the tank's gauge
   burning: oracle, as the alley camera would see them (every fire, whatever stands between)
-  stall_threat: oracle, the radiant flux on the stall over the flux that lights it
+  stall_threat: oracle, the radiant flux on the stall over its critical flux (lit when the ratio reaches 1, held there
+    for the ignition time); 0 once the stall burns or is burnt out
   request: the camera's microphone, the player's words mapped to its closed set of acts
   request_age_s: its own clock
 voice:

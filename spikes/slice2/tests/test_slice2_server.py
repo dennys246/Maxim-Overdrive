@@ -439,7 +439,7 @@ def test_an_answer_is_logged_as_a_reply(tmp_path: Path) -> None:
     path.write_text(log.getvalue())
     m = session_metrics(path)
     assert (m["said"], m["voice"]["replies"]) == (1, 1)
-    assert "1 answering the player (of 1 said)" in report(m)
+    assert "1 answering the player (of 1 said to it)" in report(m)
 
 
 # --- delta round (2026-12-03), Executor-Wire S2: a cut-off log with a "left" record crashed metrics --------------

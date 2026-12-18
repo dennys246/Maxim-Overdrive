@@ -72,11 +72,25 @@ def test_it_acts_only_over_the_threshold_and_after_the_cooldown() -> None:
 
 
 def test_a_score_that_sums_to_the_threshold_reaches_it() -> None:
-    # Executor EX9: 0.3 - 0.1 was 0.19999999999999998, under a 0.2 threshold by one rounding.
-    bare = AiValues(rack=0.0, stall=0.0, exposure=0.1, water=0.0, heed=0.3)
+    # Executor EX9: 0.1 + 0.3 - 0.1 - 0.1 was 0.19999999999999998, under a 0.2 threshold by one rounding.
+    small = AiValues(rack=0.0, stall=0.1, exposure=0.1, water=0.1, heed=0.3)
     seen = _seen(burning=("stall",), request="spray_stall")
-    assert scores(seen, bare, P)["spray_stall"] == 0.2
-    assert decide(seen, bare, dataclasses.replace(P, act_threshold=0.2), since_act_s=1e9).act == "spray_stall"
+    assert scores(seen, small, P)["spray_stall"] == 0.2
+    assert decide(seen, small, dataclasses.replace(P, act_threshold=0.2), since_act_s=1e9).act == "spray_stall"
+
+
+@pytest.mark.parametrize("asked", ai.REQUESTS)
+def test_words_alone_never_make_an_act_with_the_shipped_values(asked: str) -> None:
+    # The delta round's D1: in a calm room nothing an act would save, so no request makes the AI act (S2-3).
+    seen = _seen(request=asked, fan_on=True)
+    assert decide(seen, V, P, since_act_s=1e9).state == "idle"
+    assert decide(dataclasses.replace(seen, fan_on=False), V, P, since_act_s=1e9).state == "idle"
+
+
+def test_a_request_tips_an_act_that_saves_something() -> None:
+    seen = _seen(burning=("stall",))
+    assert decide(seen, V, P, since_act_s=1e9).state == "idle", "unasked, keeping the tank wins"
+    assert decide(dataclasses.replace(seen, request="spray_stall"), V, P, since_act_s=1e9).act == "spray_stall"
 
 
 def test_a_fan_switch_is_always_on_offer() -> None:
@@ -108,6 +122,7 @@ def test_a_tie_goes_to_the_earlier_act() -> None:
         ("spray the dumpster, not the stall", "spray_dumpster"),  # Executor EX10: the first target named
         ("fantastic, turn it on", None),  # whole words: no "fan" in "fantastic"
         ("put out the stall", "spray_stall"),
+        ("input outside the stall", None),  # review D4: a word pair, not a substring of the joined words
     ],
 )
 def test_words_become_a_request_from_the_closed_set_or_none(words: str, asked: str | None) -> None:
@@ -175,9 +190,10 @@ def test_the_room_head_cools_the_room_and_wets_the_rack() -> None:
     assert dc.rack.tripped_s == CFG.room.tank.wet_trip_s
 
 
-def test_the_ai_and_its_room_cannot_reach_the_world_but_through_sim() -> None:
-    # Plan §5: the AI's acts change the world only through the applier. Its modules import no engine and no Sim; the
-    # one act that touches cells, the alley head, goes back to Sim as a target (test_slice2_ai_server.py holds it).
+def test_the_ai_and_its_room_reach_cells_only_through_sim() -> None:
+    # Plan §5: the AI's acts change cells only through the applier. Its fan and room head change the data center's own
+    # state, which holds no cell; its modules import no engine and no Sim, and the one act that touches cells, the
+    # alley head, goes back to Sim as a target (test_slice2_ai_server.py holds it).
     import ast  # noqa: PLC0415 - this test alone reads source
     from pathlib import Path  # noqa: PLC0415
 
@@ -237,3 +253,15 @@ def test_every_number_of_the_rack_and_the_tank_is_in_the_digest(part: str, name:
         assert sim.digest() != Sim(CFG).digest()
         return
     assert _digest_moves(sim, owner, name), f"{part}.{name} changes and Sim.digest doesn't"
+
+
+def test_after_an_act_it_acts_again_exactly_cooldown_s_later() -> None:
+    # D8 (M8): counted in whole ticks, an act at tick k may be followed at k + cooldown_s / dt, not a tick later.
+    dc, dt = DataCenter(CFG), 0.1
+    dc.air_c, dc.intake_c = 25.0, 25.0 + 2 * P.fan_band_k  # the fan off is worth doing
+    assert dc.think([], 0.0, dt).decision.act == "fan_off"
+    dc.intake_c = 25.0 - 2 * P.fan_band_k  # now the fan on is
+    wait = round(P.cooldown_s / dt)
+    acts = [dc.think([], 0.0, dt).decision.act for _ in range(wait)]
+    assert acts[:-1] == [None] * (wait - 1)
+    assert acts[-1] == "fan_on"

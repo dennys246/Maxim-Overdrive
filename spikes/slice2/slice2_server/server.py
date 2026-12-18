@@ -24,7 +24,7 @@ from typing import IO
 
 from maxim_overdrive import data
 from slice2_server import WIRE_VERSION, alley, hearing
-from slice2_server.intents import Ask, Intent, Say, parse_client
+from slice2_server.intents import Intent, Say, parse_client
 from slice2_server.logbook import MAX_TICK
 from slice2_server.sim import Sim
 from slice2_server.view import SEE_THROUGH, client_state
@@ -109,6 +109,7 @@ class Server:
         self._stop = threading.Event()
         self._last_npc_event: Mapping[str, object] = {"state": "idle"}  # what the vendor last saw, for its answers
         self._last_ai_event: Mapping[str, object] = {"state": "idle"}  # the AI's last change of state, for its answers
+        self._last_ai_answer: int | None = None  # the tick of its last answer: answers keep a gap (hearing.hear)
 
     # The loop ---------------------------------------------------------------------------------------------------
 
@@ -195,14 +196,14 @@ class Server:
     def _hear(self, said: str) -> list[tuple[Intent, dict[str, object]]]:
         """Words reach the AI or the vendor (``hearing``). The AI's are logged beside them as an ``ask``, which replay
         reads, never the words. The one who hears may answer; the answer is a line and nothing else."""
-        answering = any(isinstance(i, Ask) and i.answered for i, _ in self._pending)  # one a tick, at most
-        voice_free = self._ai_voice is not None and not self._ai_voice.busy() and not answering
-        ask = hearing.hear(self.sim, said, voice_free=voice_free)
+        busy = self._ai_voice is None or self._ai_voice.busy()
+        ask = hearing.hear(self.sim, said, voice_busy=busy, last_answer_tick=self._last_ai_answer)
         if ask is None:
             seen = {**self._last_npc_event, "player_core_c": self.sim.heat.core_c}
             self._say(self._voice, "vendor", lambda v: v.answer(self.sim.vendor_state, facts(seen), said))
             return []
         if ask.answered:
+            self._last_ai_answer = self.sim.tick
             heard = {**self._last_ai_event, "exposure": self.sim.dc.exposure}
             self._say(self._ai_voice, "ai", lambda v: v.answer(self.sim.dc.ai_state, ai_facts(heard), said))
         elif self._ai_voice is not None:

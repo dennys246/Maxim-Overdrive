@@ -2,7 +2,8 @@
 
 The owner chose redacted copies in the repository and the originals off it (O139, O140;
 ``docs/plans/playtest_data_note.md`` §3, §5). Two texts can hold a person's words: a ``say`` intent's text, and a
-vendor line's text (``{"line": {"text": ...}}``), since the vendor's prompts carry what the player said. Each becomes
+spoken line's text (``{"line": {"text": ...}}``, whoever speaks it), since a speaker's prompts carry what the player
+said. Each becomes
 the placeholder repeated to the same length, so the intent parser still reads a ``say`` (1 to 200 characters) and a
 line keeps its length. Neither text reaches the simulation's digest or the playtest numbers (the note's §3), so a
 redacted log replays and measures as its original does; the tests check that on a log, and the step checks it on
@@ -14,7 +15,9 @@ nothing; a target that exists is refused too, and so is a log at another version
 be checked; delta 4, wire WZ2). The meta record's ``data`` is the data files the session ran on,
 authored text and not a player's, and is copied as it is. Server-made reasons that are free text (a line's
 ``why_canned``, a client's ``why``) are blanked too. Records with no text are copied byte for byte: the meta line is
-written with JSON's default separators and the rest compactly, and a copy keeps whichever each had.
+written with JSON's default separators and the rest compactly, and a copy keeps whichever each had. A value the
+server chose from a closed set after hearing the words (slice 2's ``ask``, its ``act``) is kept: whether such a value
+is private waits on the owner's ruling (slice 2's week 2 review, Wire SF2).
 """
 
 from __future__ import annotations

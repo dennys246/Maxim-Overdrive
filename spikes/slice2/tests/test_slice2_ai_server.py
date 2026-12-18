@@ -1,7 +1,9 @@
 """The AI at the server (plan §3.4, §3.5): words near its camera reach it as a logged request; a client can't send one;
 its lines are spoken, logged with their speaker, and never become an act."""
 
+import dataclasses
 import io
+import itertools
 import json
 import socket
 from pathlib import Path
@@ -215,3 +217,96 @@ def test_the_ais_spray_goes_to_the_fire_and_spends_its_tank_not_the_vendors_char
     doused = [e for e in events if e["what"] == "doused"]
     assert [(e["region"], e["by"]) for e in doused] == [("stall", "ai")]
     assert (stall.burning, sim.dc.tank.spent_on, sim.charges) == (False, "stall", 0), "the AI's douse isn't charged"
+
+
+# --- the delta round's untested mechanisms (EX4, EX5, A4, D3, D8) ----------------------------------------------------
+
+
+def test_the_stall_threat_the_ai_is_handed_is_the_fires() -> None:
+    # EX4: the threat _ai_step reads, the dumpster's flux on the stall over its critical flux, reaches the AI's mind.
+    vendor = dataclasses.replace(CFG.npc.vendor, charges=0)
+    sim = Sim(dataclasses.replace(CFG, npc=dataclasses.replace(CFG.npc, vendor=vendor)))
+    seen: list[tuple[float, float]] = []
+    think = sim.dc.think
+
+    def watched(burning: list[str], threat: float, dt: float) -> object:
+        seen.append((threat, sim.fire.flux_on("stall") / sim.fire.critical_flux_w_m2("stall")))
+        return think(burning, threat, dt)
+
+    sim.dc.think = watched  # type: ignore[method-assign,assignment]
+    assert sim.fire.kindle("dumpster") is None
+    for _ in range(600):
+        sim.step([])
+    assert all(handed == pytest.approx(fire, rel=1e-12) for handed, fire in seen)
+    assert max(handed for handed, _ in seen) > 0.5, "a minute in, the dumpster threatens the stall"
+
+
+def test_the_ai_reports_a_change_of_state_and_nothing_else() -> None:
+    # EX5: an "ai" event only when its state changes, so its voice is asked once per change.
+    sim = Sim(CFG)
+    states = [e["state"] for _ in range(200) for e in sim.step([]) if e["what"] == "ai"]
+    assert all(a != b for a, b in itertools.pairwise(states)), states
+    assert len(states) <= 2, "a calm alley: at most the fan's one switch and back to idle"
+
+
+def test_the_ai_never_sprays_a_fire_the_vendor_is_dousing_that_tick() -> None:
+    # A4: one douse, one douser. The vendor douses its own stall's small fire; the AI, asked, keeps its tank.
+    sim = Sim(CFG)
+    assert sim.fire.kindle("stall") is None
+    sim.step([])
+    events = sim.step([Ask("spray_stall", answered=True)])
+    assert [(e["region"], e["by"]) for e in events if e["what"] == "doused"] == [("stall", "vendor")]
+    assert sim.dc.tank.full, "the AI left the stall to the vendor"
+
+
+def test_answers_keep_their_gap_and_words_in_it_are_heard_unanswered() -> None:
+    # D3: a held Enter with canned lines once answered every tick and tripped the rack at tick 421.
+    sim = Sim(CFG)
+    _place(sim, UNDER_THE_CAMERA)
+    gap = round(CFG.ai.mind.reply_gap_s / sim.tick_s)
+    sim.tick = 100
+    early = hearing.hear(sim, "hi", voice_busy=False, last_answer_tick=100 - gap + 1)
+    rested = hearing.hear(sim, "hi", voice_busy=False, last_answer_tick=100 - gap)
+    busy = hearing.hear(sim, "hi", voice_busy=True, last_answer_tick=None)
+    assert (early, rested, busy) == (Ask(None, answered=False), Ask(None, answered=True), Ask(None, answered=False))
+
+
+def test_words_the_ai_heard_and_did_not_answer_reach_its_next_prompt() -> None:
+    # D8 (M13): words in a reply's gap go into the voice's memory for its next line.
+    prompts: list[str] = []
+    ai_voice = Voice(CFG.ai.voice, CFG.ai.canned, lambda prompt, timeout: (prompts.append(prompt), "Noted.")[1])
+    sim = Sim(CFG)
+    _place(sim, UNDER_THE_CAMERA)
+    server = Server(sim, token=TOKEN, log=io.StringIO(), ai_voice=ai_voice, wall_tick_s=FAST_S)
+    server._hear("first words")
+    server._hear("second words, in the gap")
+    for pending in ai_voice._pending:
+        pending.result(timeout=10)
+    sim.tick += round(CFG.ai.mind.reply_gap_s / sim.tick_s)
+    server._hear("third words")
+    for pending in ai_voice._pending:
+        pending.result(timeout=10)
+    server.close()
+    assert "second words, in the gap" in prompts[-1]
+
+
+def test_each_speakers_voice_numbers_are_its_own(tmp_path: Path) -> None:
+    # D8 (M7): one vendor line and one AI line, counted apart.
+    from slice2_server.metrics import session_metrics  # noqa: PLC0415
+
+    def line(speaker: str, latency: float) -> str:
+        said = {"type": "npc_line", "speaker": speaker, "text": "hi", "state": "idle", "source": "llm",
+                "latency_s": latency, "queued_s": 0.0, "why_canned": None, "reply": True}  # fmt: skip
+        return json.dumps({"line": said, "tick": 0}) + "\n"
+
+    path = tmp_path / "two.jsonl"
+    path.write_text(
+        META
+        + line("vendor", 1.0)
+        + line("ai", 3.0)
+        + json.dumps({"end": {"tick": 0, "digest": Sim(CFG).digest()}})
+        + "\n"
+    )
+    m = session_metrics(path)
+    assert (m["voice"]["lines"], m["voice"]["latency_p95_s"]) == (1, 1.0)  # type: ignore[index]
+    assert (m["ai_voice"]["lines"], m["ai_voice"]["latency_p95_s"]) == (1, 3.0)  # type: ignore[index]

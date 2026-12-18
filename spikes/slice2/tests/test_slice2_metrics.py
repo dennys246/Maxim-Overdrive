@@ -143,7 +143,8 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
 
 # The committed session log (CLAUDE.md: "Old fixtures stay committed"): a short scripted session that walks south of
 # the dumpster to the crate, lights it, strikes it in Overdrive and watches the vendor douse it, then walks back and
-# lights the dumpster, whose plume heats the fan's intake and the room until the rack trips (week 1's exit, plan §4).
+# lights the dumpster, whose plume heats the fan's intake (week 1's exit, plan §4). The AI turns the fan off once,
+# sprays the stall when the player, under its camera, asks, and the rack never trips.
 # A change to the engine, the plume, the fan's draw or the rack that moves the slice's replay turns this red in the
 # gate. Line of sight is not reached: no solid stands between a fire and a target in this alley, so every ray is
 # clear (the build review's delta DL1); test_slice2_los.py and test_slice2_fire.py hold it instead. If the change is
@@ -151,7 +152,8 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
 # sys.path[:0] = ['.', 'tests']; import test_slice2_metrics as t; t._build_fixture(t.FIXTURE)") and say so in the
 # commit; a new log layout bumps LOG_VERSION and keeps the old file.
 FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-5.jsonl"
-FIXTURE_TICKS = 4300  # the stall lights at tick 1283; the player asks the AI to spray it at 1300; the plume peaks
+FIXTURE_TICKS = 4300  # the stall lights at tick 1283; the player asks the AI to spray it at 1300; the run ends
+# with the rack untripped
 # Older layouts, kept: slice 1's last, copied with the spike, slice 2's first (before room.yaml), second (before the
 # rack's node), third (before the build review's fold) and fourth (before the stall burned). The server refuses each
 # by its version.
@@ -194,21 +196,29 @@ def _script() -> dict[int, list[dict[str, object]]]:
     }
 
 
-def _heard(sim: Sim, raw: list[dict[str, object]], voices: dict[str, Voice]) -> tuple[list[dict], list[dict]]:
-    """The tick's intents with each say routed as the server routes it, and the answers' line records."""
+def _heard(
+    sim: Sim, raw: list[dict[str, object]], voices: dict[str, Voice], last: list[int]
+) -> tuple[list[dict], list[dict]]:
+    """The tick's intents with each say routed as the server routes it (``Server._hear``), and the answers' line
+    records. ``last`` holds the tick of the AI's last answer, kept across ticks as the server keeps it. Canned voices
+    answer at once, so they are never busy."""
     intents, lines = [], []
     for r in raw:
         intents.append(r)
         if r["type"] != "say":
             continue
-        ask = hearing.hear(sim, str(r["text"]), voice_free=True)  # canned voices answer at once: never busy
-        speaker = "vendor" if ask is None else "ai"
-        state = sim.vendor_state if ask is None else sim.dc.ai_state
-        line = voices[speaker].answer(state, "", str(r["text"]))
-        assert line is not None, "a canned voice answers at once"
-        lines.append({"line": line_record(line, speaker), "tick": sim.tick})
+        said = str(r["text"])
+        ask = hearing.hear(sim, said, voice_busy=False, last_answer_tick=last[0] if last else None)
         if ask is not None:
             intents.append(hearing.record(ask))
+        if ask is not None and not ask.answered:
+            continue  # heard, and not answered: no line
+        if ask is not None:
+            last[:] = [sim.tick]
+        speaker, state = ("vendor", sim.vendor_state) if ask is None else ("ai", sim.dc.ai_state)
+        line = voices[speaker].answer(state, "", said)
+        assert line is not None, "a canned voice answers at once"
+        lines.append({"line": line_record(line, speaker), "tick": sim.tick})
     return intents, lines
 
 
@@ -220,10 +230,10 @@ def _build_fixture(
     cfg = config.load()
     sim, script = Sim(cfg, dx_m=0.2), _script() if script is None else script
     voices = {"vendor": Voice(cfg.npc.voice, cfg.npc.canned, None), "ai": Voice(cfg.ai.voice, cfg.ai.canned, None)}
-    rows = [log_meta(0.2, data=config.raw())]
+    rows, last = [log_meta(0.2, data=config.raw())], []
     for tick in range(ticks):
-        raw, lines = _heard(sim, script.get(tick, []), voices)
-        rows += ([{"tick": tick, "intents": raw}] if raw else []) + lines
+        raw, lines = _heard(sim, script.get(tick, []), voices, last)
+        rows += lines + ([{"tick": tick, "intents": raw}] if raw else [])  # the server logs a line as it is said
         sim.step([parse(r) for r in raw])
     rows.append({"end": {"tick": ticks, "digest": sim.digest()}})
     path.parent.mkdir(exist_ok=True)
@@ -388,3 +398,11 @@ def test_a_cut_off_log_says_it_was_cut_off_before_naming_its_rules(tmp_path: Pat
     text = report(session_metrics(log))
     assert "the session was cut off, with no end record" in text
     assert "recorded under" not in text
+
+
+def test_the_vendors_report_counts_only_the_words_said_to_the_vendor() -> None:
+    # Delta D7: words the AI heard are the AI's to answer, so the vendor's "of N said" leaves them out.
+    m = session_metrics(FIXTURE)
+    heard = m["replayed"]["ai_heard"]  # type: ignore[index]
+    assert heard >= 1, "the fixture's player speaks to the AI"
+    assert f"(of {m['said'] - heard} said to it)" in report(m)  # type: ignore[operator]

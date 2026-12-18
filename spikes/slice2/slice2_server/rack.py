@@ -46,6 +46,16 @@ def start(p: RackParams) -> Rack:
     return Rack(p.start_c)
 
 
+def charge(r: Rack, p: RackParams, heat_j: float) -> None:
+    """Add heat the rack's own work made (the AI's thinking and acting); its trip is judged at the next ``step``."""
+    r.core_c += heat_j / p.capacity_j_k
+
+
+def wet(r: Rack, seconds: float) -> None:
+    """Water on the rack: it stays tripped at least ``seconds`` from now (a trip already longer stands)."""
+    r.tripped_s = max(r.tripped_s, seconds)
+
+
 def step(r: Rack, p: RackParams, *, air_c: float, dt: float) -> float:
     """Advance the rack one tick with the room's air held at ``air_c``; return the mean power it shed to the air."""
     power = 0.0 if r.tripped else p.heat_w

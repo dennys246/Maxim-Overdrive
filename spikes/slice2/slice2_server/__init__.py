@@ -13,7 +13,9 @@ WIRE_VERSION = "slice2-2"  # the wire and every data file: 1 adds the state's ro
 # the data files the session was played on. Older logs are refused by name. Slice 2's 1 copied slice 1's 2; its 2
 # adds room.yaml to the logged data files; 3 gives room.yaml's rack its node's constants; 4 drops the room's envelope
 # and the intake's cap from it; 5 is rules 5 and the AI: its data file (ai.yaml), room.yaml's tank, the server's ask
-# intent and a line's speaker, so a log-4 log is refused by name. The header also
+# intent and a line's speaker, so a log-4 log is refused by name. Week 2's review folds changed its layout twice more
+# before it left the branch (an ask's required answered; room.yaml's tank without evaporated_fraction; ai.yaml's
+# reply_gap_s): no log was kept at those commits, so 5 still names one published layout. The header also
 # names the engine's tick and physics cadence, refused when they differ; a change to the engine's arithmetic shows as
 # a replay that doesn't match, which the committed log in tests/fixtures/ turns red in the gate.
 LOG_VERSION = "slice2-log-5"

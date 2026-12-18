@@ -25,7 +25,7 @@ from simcore.core.intents import Strike as StrikeAction
 from simcore.core.scene import Box
 from simcore.core.simulation import SimConfig, Simulation
 from simcore.core.world import HeatSource, World
-from slice2_server import alley, heat_debt, los, npc, room
+from slice2_server import ai, alley, heat_debt, los, npc, room
 from slice2_server.body import Body, Cells, Command, blocked, check_no_tunnelling, impulse, step
 from slice2_server.config import NPC_STATES, SliceConfig
 from slice2_server.data_center import DataCenter
@@ -255,10 +255,11 @@ class Sim:
         """The AI perceives (by its listed inputs), decides and acts; its alley head's douse goes to the fire."""
         # A fire the vendor is putting out this tick isn't the AI's to spray: one douse, one douser (review A4).
         burning = [name for name, f in self.fire.fuels.items() if f.burning and name not in self._douse_by]
-        stall = self.fire.fuels.get("stall")
+        name = ai.FUELS[0]  # the stall, the fuel its threat is read on (config.parse holds fuel.yaml to it)
+        stall = self.fire.fuels.get(name)
         threat = 0.0
         if stall is not None and not stall.burning and not stall.burnt_out:
-            threat = self.fire.flux_on("stall") / self.fire.critical_flux_w_m2("stall")
+            threat = self.fire.flux_on(name) / self.fire.critical_flux_w_m2(name)
         before = self.dc.ai_state
         acted = self.dc.think(burning, threat, self.tick_s)
         if acted.douse is not None:

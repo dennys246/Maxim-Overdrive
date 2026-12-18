@@ -9,10 +9,10 @@ A behaviour tree with a utility pick at its one choice point. In priority order:
 
 An act's score is what it saves, weighted by the value table in ``data/ai.yaml``, less ``exposure`` (every act is
 seen) and, for a spray, less ``water`` (the tank is spent once, so spending it loses the option), plus ``heed`` when the
-player asked for it. Without ``water`` it sprayed the dumpster 9 s after it lit, every time (measured 2026-12-17): the
-one douse that saves everything, over before the player could act. The table is written down so a playtest can read
-what the AI was told to care about, and the inputs it reads are listed beside it, each with what carries it (S2-3); a
-test holds the list to ``Perception``'s fields. What each act saves, in 0..1:
+player asked for an act that saves something. Without ``water`` it sprayed the dumpster 9 s after it lit, every time
+(measured 2026-12-17): the one douse that saves everything, over before the player could act. The table is written
+down so a playtest can read what the AI was told to care about, and the inputs it reads are listed beside it, each
+with what carries it (S2-3); a test holds the list to ``Perception``'s fields. What each act saves, in 0..1:
 
 - **fan_on / fan_off**: the fan moves the room's air towards the intake's, so switching it is worth ``rack`` times how
   much cooler (or hotter) the intake is than the room, over ``fan_band_k``.
@@ -29,12 +29,14 @@ as data, and a request only adds ``heed`` to an act's score: the AI weighs it, i
 
 from __future__ import annotations
 
+import itertools
 import re
 from dataclasses import dataclass
 
 REQUESTS = ("fan_on", "fan_off", "spray_room", "spray_dumpster", "spray_stall")
 ACTS = REQUESTS  # every act is also a request the player can make; ``talk`` is charged apart (``DataCenter.hear``)
 STATES = ("idle", "down", *ACTS)
+FUELS = ("stall", "dumpster")  # the fuel objects the tree names; config.parse refuses a fuel.yaml without them
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,7 @@ class AiParams:
     safe_c: float  # the rack's core below which nothing threatens it
     wet_cost: float  # what tripping itself with the room head costs, in the rack's threat
     request_s: float  # how long a player's request stays fresh
+    reply_gap_s: float  # the least time between two of its answers to the player
     hear_range_m: float  # how near the camera the player's words reach it
     camera_x: float
     camera_y: float
@@ -104,16 +107,20 @@ def scores(seen: Perception, v: AiValues, p: AiParams) -> dict[str, float]:
     if seen.tank_full:
         threat = _clamp((seen.rack_c - p.safe_c) / (seen.rack_trip_c - p.safe_c))
         out["spray_room"] = v.rack * (threat - p.wet_cost)
-        if "stall" in seen.burning:
+        stall, dumpster = FUELS
+        if stall in seen.burning:
             out["spray_stall"] = v.stall
-        if "dumpster" in seen.burning:
+        if dumpster in seen.burning:
             hot_intake = _clamp(-cooler) if seen.fan_on else 0.0
             out["spray_dumpster"] = v.stall * _clamp(seen.stall_threat) + v.rack * hot_intake
     fresh = seen.request if seen.request_age_s <= p.request_s else None
     costs = {act: v.exposure + (v.water if act.startswith("spray_") else 0.0) for act in out}
-    # Rounded to 1e-9, so a sum of table values that equals the threshold in decimal compares as equal (0.3 - 0.1
-    # was 0.19999999999999998); far below any value the table can tell apart.
-    return {act: round(s - costs[act] + (v.heed if act == fresh else 0.0), 9) for act, s in out.items()}
+    # A request adds heed only to an act that saves something itself: words tip a choice the AI already has reason
+    # for, and never make one (S2-3: "influences the AI, never drives it"). Without the rule, "turn the fan off" in
+    # a calm room scored exactly the threshold and was obeyed (the week 2 delta round's D1). Rounded to 1e-9, so a sum
+    # of table values that equals the threshold in decimal compares as equal (0.3 - 0.1 was 0.19999999999999998).
+    heed = {act: v.heed if act == fresh and s > 0.0 else 0.0 for act, s in out.items()}
+    return {act: round(s - costs[act] + heed[act], 9) for act, s in out.items()}
 
 
 def decide(seen: Perception, v: AiValues, p: AiParams, *, since_act_s: float) -> AiDecision:
@@ -134,15 +141,18 @@ SPRAY_TARGETS = {
 
 def request_from(words: str) -> str | None:
     """The player's words as a request from the closed set, or None: a fixed map over whole words, so the same words
-    always make the same request ("fantastic" holds no fan). For a spray, the first target named is the one meant
-    ("the dumpster, not the stall"). The server logs the request as data beside the words, and replay reads the
-    request, so a redacted log replays the same (the words are blanked, the request is not)."""
+    always make the same request ("fantastic" holds no fan), and "put out" is a word pair. For a spray, the first
+    target named is the one meant ("the dumpster, not the stall"). That rule is a game's, not language's: it misreads
+    "the dumpster is fine, water the stall" and "no water on the stall, spray the dumpster" (review D4), and the
+    request is logged, so a misreading shows in replay. The server logs the request as data beside the words, and
+    replay reads the request, so a redacted log replays the same (the words are blanked, the request is not)."""
     said = re.findall(r"[a-z]+", words.lower())
     if "fan" in said:
         if {"off", "stop", "kill", "cut"} & set(said):
             return "fan_off"
         if {"on", "start", "run"} & set(said):
             return "fan_on"
-    if {"spray", "sprinkler", "water", "douse", "hose", "extinguish"} & set(said) or "put out" in " ".join(said):
+    put_out = ("put", "out") in itertools.pairwise(said)  # a word pair: "input outside" is no "put out"
+    if {"spray", "sprinkler", "water", "douse", "hose", "extinguish"} & set(said) or put_out:
         return next((SPRAY_TARGETS[w] for w in said if w in SPRAY_TARGETS), None)
     return None

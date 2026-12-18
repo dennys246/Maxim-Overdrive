@@ -97,7 +97,7 @@ class DataCenter:
             assert spent, "the room head is offered only while the tank is full (ai.scores)"
             r = self._config.room
             self.air_c = tank.sprayed_room_c(self.air_c, r.room.capacity_j_k, r.tank)
-            self.rack.tripped_s = max(self.rack.tripped_s, r.tank.wet_trip_s)  # the water wets the rack
+            rack.wet(self.rack, r.tank.wet_trip_s)
             return None
         target = act.removeprefix("spray_")  # the alley head: the stall or the dumpster
         spent = tank.spend(self.tank, target)
@@ -105,7 +105,7 @@ class DataCenter:
         return target
 
     def _cost(self, heat_j: float) -> None:
-        self.rack.core_c += heat_j / self._config.room.rack.capacity_j_k
+        rack.charge(self.rack, self._config.room.rack, heat_j)
         self.exposure += 1
 
     # Replay ---------------------------------------------------------------------------------------------------------
