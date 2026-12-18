@@ -97,7 +97,7 @@ def label_page(drawn: Path, tmp_path: Path) -> Path:
 
 _LABEL_TWO = """(() => {
   setLabel("yes");
-  noteBox.value = "a note \\u2028 across a separator"; noteBox.dispatchEvent(new Event("input"));
+  noteBox.value = "a note \\u2028 across \\u2029 three \\u0085 separators"; noteBox.dispatchEvent(new Event("input"));
   setLabel(REASONS[0]);
   return ITEMS.slice(0, 2).map(it => it.id);
 })()"""
@@ -149,8 +149,10 @@ def test_the_label_page_saves_lines_the_labels_reader_takes(browser: Any, label_
         ids[0]: ("yes", None),
         ids[1]: ("not_yes", "missing_part"),
     }
-    assert "\\u2028" in text  # the separator escaped, so Python's line reader keeps the line
-    assert "\u2028" not in text
+    # Each separator escaped (Python's splitlines splits on all three; JSON leaves them bare), so the reader above
+    # took the note's line whole. Delta 1, D2: narrowing the page's escape to U+2028 stayed green before this.
+    assert [c for c in "\u2028\u2029\u0085" if c in text] == []
+    assert [e for e in ("\\u2028", "\\u2029", "\\u0085") if e not in text] == []
 
 
 def test_the_label_page_resumes_from_storage_and_from_its_saved_file(
@@ -176,6 +178,7 @@ def _reorder(lines: list[str]) -> None:
     ("edit", "refusal"),
     [
         (lambda lines: lines.__setitem__(0, lines[0].replace('"owner"', '"other"')), "Refused: that file isn't this"),
+        (lambda lines: lines.__setitem__(0, "\ufeff" + lines[0]), "Refused: that file isn't this"),  # a BOM kept
         (_reorder, "Refused the whole file: line 2 isn't the line this page writes"),
         (lambda lines: lines.append(lines[1]), "Refused the whole file: a line isn't a label of this set"),
         (lambda lines: lines.__setitem__(1, lines[1][:-1]), "Refused: that file isn't JSON lines."),

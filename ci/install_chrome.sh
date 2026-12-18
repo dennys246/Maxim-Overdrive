@@ -34,7 +34,11 @@ esac
 mkdir -p "$dest"
 local_zip="$dest/$(basename "$zip")"
 # --proto =https: a redirect may never downgrade to plain http (the digest check below is the integrity guard).
-curl -sSfL --proto '=https' --retry 3 -o "$local_zip" "$CHROME_RELEASE_URL/$zip"
+if ! curl -sSfL --proto '=https' --retry 3 -o "$local_zip" "$CHROME_RELEASE_URL/$zip"; then
+  rm -f "$local_zip"  # a partial download is never left where a later run might take it
+  echo "the download of $CHROME_RELEASE_URL/$zip failed" >&2
+  exit 1
+fi
 if command -v sha256sum >/dev/null 2>&1; then check=(sha256sum -c -); else check=(shasum -a 256 -c -); fi
 if ! echo "$sha  $local_zip" | "${check[@]}" >&2; then
   rm -f "$local_zip"

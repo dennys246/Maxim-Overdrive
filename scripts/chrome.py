@@ -40,7 +40,8 @@ from typing import IO, Any, cast
 ROOT = Path(__file__).resolve().parents[1]
 PINS = ROOT / "ci" / "chrome.env"
 # A hang detector, not a speed bar: five times the slowest page load measured, 60 s (the panel page, with this Mac at
-# load 65 to 164 on 8 cores; review round 1, lanes S1). Looked up when called, so a test may shorten it.
+# load 65 to 164 on 8 cores; review round 1, lanes S1). Looked up when called, so a test may shorten it. Its cost:
+# a hung Chrome holds a test up to twice this (the call, then the exit's wait) before the kill.
 TIMEOUT_S = 300.0
 MAX_MESSAGE = 64 << 20  # bytes: the largest message the driver takes; a reply is kilobytes
 PINNED_KEYS = ("CHROME_VERSION", "CHROME_RELEASE_URL")
@@ -249,7 +250,12 @@ class Browser:
             while left:  # unbuffered (bufsize=0), so a write may take part of the message
                 if not sel.select(max(0.0, deadline - time.monotonic())):
                     raise ChromeError("Chrome took no input before the deadline")
-                left = left[to_chrome.write(left) or 0 :]  # None: the pipe filled since select
+                try:
+                    left = left[to_chrome.write(left) or 0 :]  # None: the pipe filled since select
+                except BrokenPipeError as exc:
+                    raise ChromeError(
+                        f"Chrome closed its DevTools pipe (exit {self._exit_code()}): {self._said()}"
+                    ) from exc
         return self._next
 
     def _await(self, wanted: Callable[[dict[str, Any]], bool], timeout_s: float | None) -> dict[str, Any]:
@@ -264,13 +270,15 @@ class Browser:
                 return message
 
     def _read(self, deadline: float) -> dict[str, Any]:
-        """The next message, refused past the deadline even while messages keep coming."""
-        while b"\0" not in self._buffer:
+        """The next message, refused past the deadline even while Chrome keeps sending: events, or a trickle."""
+        while True:
+            if time.monotonic() > deadline:
+                raise ChromeError("Chrome sent no reply before the deadline, though it kept sending")
+            if b"\0" in self._buffer:
+                break
             if len(self._buffer) > MAX_MESSAGE:
                 raise ChromeError(f"Chrome sent over {MAX_MESSAGE} bytes with no message end")
             self._buffer += self._chunk(deadline)
-        if time.monotonic() > deadline:
-            raise ChromeError("Chrome sent no reply before the deadline")
         raw, self._buffer = self._buffer.split(b"\0", 1)
         try:
             message = json.loads(raw)

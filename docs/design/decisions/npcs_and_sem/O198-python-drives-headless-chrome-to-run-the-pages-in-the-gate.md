@@ -24,4 +24,5 @@ is a script under `scripts/`, held to the same lint, types and coverage as the r
 WebGL in software (SwiftShader), so the gate needs no GPU. It is built on its own branch with its own review, and the
 coordinator is told before it merges, because every session's gate (this Mac, the mini, CI) will need the pinned
 Chrome. As built, the driver speaks DevTools over Chrome's pipe (`--remote-debugging-pipe`), not a WebSocket: no port
-opens, and `websockets` isn't used.
+opens, and `websockets` isn't used. The owner ruled that the mini keeps the pinned build at its default install, under
+the gate user's `~/.cache` ("yes, keep it on the mini", 2026-12-18 UTC).

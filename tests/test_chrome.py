@@ -87,9 +87,16 @@ while True:
             continue
         if m["method"] == "Browser.close":
             sys.exit(0)
-        if MODE == "stream":  # events without end, never the reply
-            while True:
-                send({{"method": "Runtime.consoleAPICalled", "params": {{"type": "log", "args": []}}}})
+        if MODE in ("stream", "trickle", "once"):  # the first command's reply, then
+            os.write(4, json.dumps({{"id": m["id"], "result": {{}}}}).encode() + b"\\0")
+            if MODE == "once":  # ... gone
+                sys.stderr.write("the fake's last words\\n")
+                sys.exit(3)
+            while True:  # ... events without end, or bytes with no message end; no other reply
+                if MODE == "stream":
+                    send({{"method": "Runtime.consoleAPICalled", "params": {{"type": "log", "args": []}}}})
+                else:
+                    os.write(4, b"x" * 4096)
         if MODE in ("garbage", "array", "huge"):
             os.write(4, {{"garbage": b"not json\\0", "array": b"[1]\\0", "huge": b"x" * 5000}}[MODE])
             continue
@@ -225,16 +232,29 @@ def test_a_browser_that_exits_is_refused_by_its_exit_code(tmp_path: Path) -> Non
         b.open(tmp_path / "page.html")
 
 
-def test_a_stream_of_events_cannot_hold_a_wait_past_its_deadline(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("mode", ["stream", "trickle"])
+def test_a_browser_that_keeps_sending_cannot_hold_a_wait_past_its_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
 ) -> None:
-    # Review round 1, lanes S2: the deadline was checked only while the pipe was idle, so this hung for ever.
-    monkeypatch.setattr(chrome, "TIMEOUT_S", 0.5)  # the exit's wait: a streaming fake never reads its close
-    with (
-        chrome.Browser(_fake(tmp_path, "stream"), tmp_path / "work") as b,
-        pytest.raises(chrome.ChromeError, match="Chrome sent no reply before the deadline"),
-    ):
-        b.call("Browser.getVersion", {}, timeout_s=0.5)
+    # Review round 1, lanes S2, and delta 1, D1 and D6: the deadline was checked only while the pipe was idle, so
+    # events without end held a wait for ever, and bytes with no message end were bounded only by the size cap. The
+    # refusal names the check under test: the idle path's says only "no reply before the deadline".
+    monkeypatch.setattr(chrome, "TIMEOUT_S", 0.5)  # the exit's wait: a sending fake never reads its close
+    monkeypatch.setattr(chrome, "MAX_MESSAGE", 1 << 40)  # so only the deadline can end a trickle
+    with chrome.Browser(_fake(tmp_path, mode), tmp_path / "work") as b:
+        # answered (a start-up's deadline, not the shortened one): the sending has begun, so the pipe is never idle
+        assert b.call("Browser.getVersion", {}, timeout_s=60) == {}
+        with pytest.raises(chrome.ChromeError, match="no reply before the deadline, though it kept sending"):
+            b.call("Browser.getVersion", {}, timeout_s=0.5)
+
+
+def test_a_browser_that_dies_between_commands_is_refused_with_its_last_words(tmp_path: Path) -> None:
+    # Delta 1, D3: the next write was a bare BrokenPipeError, without Chrome's stderr.
+    with chrome.Browser(_fake(tmp_path, "once"), tmp_path / "work") as b:
+        assert b.call("Browser.getVersion", {}) == {}
+        b._proc.wait()  # gone before the next command is written
+        with pytest.raises(chrome.ChromeError, match=r"closed its DevTools pipe \(exit 3\): the fake's last words"):
+            b.call("Browser.getVersion", {})
 
 
 @pytest.mark.parametrize(
@@ -318,6 +338,13 @@ def test_the_chrome_installer_refuses_a_machine_with_no_pinned_build(tmp_path: P
 # --- where the gate runs it ------------------------------------------------------------------------------------------
 
 
+def test_the_installer_and_the_driver_know_the_same_platform_builds() -> None:
+    # Delta 1, A5: two lists, one in shell and one in Python; a third platform in one alone is a gate that can't run.
+    installer = INSTALLER.read_text(encoding="utf-8")
+    assert set(re.findall(r"\$(CHROME_\w+_BIN)", installer)) == set(chrome.PLATFORM_BIN.values())
+    assert set(re.findall(r"^  ([a-z0-9_-]+)\) zip=", installer, re.MULTILINE)) == {"linux-x86_64", "macos-arm64"}
+
+
 def test_the_gate_checks_chrome_before_the_tests_and_switches_its_page_tests_on() -> None:
     gate = (ROOT / "scripts" / "prepush.sh").read_text(encoding="utf-8")
     assert gate.index('"$PY" scripts/chrome.py') < gate.index('step "tests, every tier')
@@ -356,9 +383,8 @@ def _install(tmp_path: Path, *, digest_ok: bool = True, said: str = WANT, fetche
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     curl = bin_dir / "curl"  # takes "-o <file>" and copies the zip there, or fails as a refused download does
-    body = (
-        f'while [ "$1" != -o ]; do shift; done; cp "{zipped}" "$2"' if fetched else "echo 'curl: (22) 404' >&2; exit 22"
-    )
+    copy = f'cp "{zipped}" "$2"' if fetched else "echo partial > \"$2\"; echo 'curl: (22) 404' >&2; exit 22"
+    body = f'while [ "$1" != -o ]; do shift; done; {copy}'  # a failed fetch leaves a partial file, as curl's can
     curl.write_text(f"#!/bin/sh\n{body}\n")
     curl.chmod(0o755)
     env = {"PATH": f"{bin_dir}{os.pathsep}/usr/bin{os.pathsep}/bin"}
