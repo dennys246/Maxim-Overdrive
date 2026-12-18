@@ -24,7 +24,7 @@ DECODING = {"temperature": 0.7, "top_k": 0, "top_p": 1.0, "min_p": 0.0, "repeat_
 def _pipe(mechanisms: dict[str, Any]) -> dict[str, Any]:
     return pipeline(
         pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding=DECODING, engine=ENGINE,
-        mechanisms=mechanisms,
+        mechanisms=mechanisms, step="P",
     )  # fmt: skip
 
 
@@ -69,7 +69,7 @@ def test_a_run_file_round_trips_and_its_key_is_the_briefs(tmp_path: Path) -> Non
     no_list = _sample([_call("list", 10007), _call("list", 10107, attempt=1)], None, other)  # the list never passed
     head, samples = read_run(_write(tmp_path, _head(), [_sample(), no_list]))
     assert head["pipeline"]["digest"] == digest(
-        {k: PIPE[k] for k in ("pack", "texts", "model", "arm", "decoding", "engine", "mechanisms")}
+        {k: PIPE[k] for k in ("step", "pack", "texts", "model", "arm", "decoding", "engine", "mechanisms")}
     )
     assert [s["key"] for s in samples] == [KEY.record(), other.record()]
     assert list(KEY.record()) == ["step", "pipeline", "prompt_set", "prompt_id", "seed"]
@@ -123,8 +123,8 @@ def _calls(*calls: dict[str, Any], scored: int | None = 1) -> Any:
 @pytest.mark.parametrize(
     ("edit", "match"),
     [
-        (_edit_head(["version"], 2), "version 2 is not 1"),
-        (_edit_head(["version"], True), "version True is not 1"),
+        (_edit_head(["version"], 1), "version 1 is not 2"),
+        (_edit_head(["version"], True), "version True is not 2"),
         (_edit_head(["kind"], "sample"), "not a specgen1c-run header"),
         (_edit_head(["format"], "specgen1b-run"), "isn't a specgen1c-run header"),
         (_edit_head(["extra"], 1), "unknown keys"),
@@ -159,7 +159,7 @@ def _calls(*calls: dict[str, Any], scored: int | None = 1) -> Any:
         (_edit_head(["pipeline", "mechanisms", "t3"], False), "the view is one of"),
         (_edit_head(["pipeline", "mechanisms"], {"t2": True, "t3": False, "view": ""}), "the view is one of"),
         (_edit_head(["pipeline", "mechanisms"], {"t2": True, "t3": False, "view": False}), "the view is one of"),
-        (_edit_sample(["version"], 2), "version 2 is not 1"),
+        (_edit_sample(["version"], 1), "version 1 is not 2"),
         (_edit_sample(["kind"], "header"), "not a specgen1c-run sample"),
         (_edit_sample(["extra"], 1), "unknown keys"),
         (_edit_sample(["key", "extra"], 1), "key: missing keys"),
@@ -235,6 +235,7 @@ def test_a_digest_of_another_scheme_is_refused(tmp_path: Path) -> None:
         decoding=DECODING,
         engine="sha512/c14n-1:" + "0" * 64,
         mechanisms=MECH,
+        step="P",
     )
     with pytest.raises(FileRefused, match="engine is a sha512/c14n-1 digest"):
         read_run(_write(tmp_path, head, []))
@@ -338,7 +339,9 @@ def test_a_decoding_that_doesnt_name_thinking_as_a_flag_is_refused_by_writer_and
 ) -> None:
     """Review W-4: thinking on and off are two pipelines, and a decoding without it is never read as off."""
     with pytest.raises(FileRefused, match="decoding holds"):
-        pipeline(pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding=decoding, engine=ENGINE, mechanisms=MECH)
+        pipeline(
+            pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding=decoding, engine=ENGINE, mechanisms=MECH, step="P"
+        )
     head = _head()
     parts = {k: head["pipeline"][k] for k in sorted(records.PIPELINE_KEYS - {"digest"})}
     parts["decoding"] = decoding
@@ -350,6 +353,6 @@ def test_a_decoding_that_doesnt_name_thinking_as_a_flag_is_refused_by_writer_and
 def test_thinking_on_and_off_are_two_pipeline_digests() -> None:
     on = pipeline(
         pack="a" * 64, texts=TEXTS, model="R", arm="B3", decoding={**DECODING, "thinking": True}, engine=ENGINE,
-        mechanisms=MECH,
+        mechanisms=MECH, step="P",
     )  # fmt: skip
     assert on["digest"] != PIPE["digest"]
