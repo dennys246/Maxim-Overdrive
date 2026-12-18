@@ -32,7 +32,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
 - **The SEM fold rows 5a settles** (owner, 2026-11-21: each build step names them; 5a's reviewers set each status):
   round 1 Executor S2 and A-S3; delta 1 X2, A-S10 and A2-S4; delta 2 A-S10 (the composition note cites §11.1), Y5, Y7,
   A3-S4, A3-S5, A3-N3, DP3-N2, DP3-N3 and W11; final S-F3, S-F4, N-F5, N-S2, N-S3, A3-S5 (final), DP-F-S3 and DP-F-N1.
-  #165 built most of their work, but `reviews/sem_stimuli/fold.md` still reads `open` for them: a reviewer sets each
+  #165 built most of their work, but the fold tables in `../design/reviews/sem_stimuli/` still read `open` for them: a reviewer sets each
   status from the tree (O25).
 - **§5.1, the flow (B43):**
   - `set_material`, when the host's admin edit is built, produces `Topology` requests as `imagine` does (the rest of
@@ -308,8 +308,10 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
   - what a session does at the log's budget until step 9 opens segments, stated and tested (Wire D2);
   - a torn last line, from the first file sink and the first crashed live session (Wire N1), and `-0.0` once client
     positions reach a record (Wire N2);
-  - live intents pass both `observed_tick` and `issued_tick`, never the defaults (BF3; the SEM 5a half's port, #165,
-    records none);
+  - live intents pass both `observed_tick` and `issued_tick`, never the defaults, on the host recorder's paths (BF3;
+    the agent line's port is that PR's);
+  - stage-1 intent parsing (`intents.py`) moves onto the schema with the wire format: until then it stays its own idiom
+    (from step 3b);
   - identity as a typed value, not a dict, and `_laws` taken from `Physics` (A9); `observed_tick`, `issued_tick` and
     `Header(doc)` typed to admit only what happens (A13); `environment._blas` held to the 64-character wire-name bound
     so a long BLAS string can't make `header_of` refuse (Wire, N3's remainder).
@@ -506,6 +508,8 @@ Each item is a test to write in the step named.
 
 - From step 3b (`npcs_and_sem.md` §3.4): NPC keys and stream names refused as `bad_identity_key` when they hold a
   `:`, a rejection test per key in their loaders, as the scene's spawns have.
+- From step 5a (BF3): the agent line's port passes both `observed_tick` and `issued_tick` on live intents, never the
+  defaults (the SEM 5a half's port, #165, records none; step 7 holds the host recorder's paths).
 - From the SEM 5a half (O191): the bound lane's key, logged with the bindings; replay refusing a bound lane whose key
   changed, that is missing on one side, or whose chains differ under an equal key (`sem_stimuli.md` §5; BIO-1), each
   with its plant; a difference no `lane_chains` names, refused when any lane in the log is bound (O191; plant: a
@@ -730,6 +734,9 @@ workaround. Control: with the stamps unshifted both keep it.
 
 Moved out of the design by the owner's split (2026-11-21). Each item is a test to write; numbers marked **D** were
 measured in the research (L3) or the reviews, **M** are from memory and must be cited before `data/`.
+- **`radiant_emitters`** (`sem_stimuli.md` §7.1; from step 5a, whose keying #165 reserved): the first emitter's rows,
+  keyed `(writer, …)`, are summed in sorted key order, with a test that appending them in another order gives the same
+  bits.
 - **The header's `constants` slot** (`boundaries.md` §6.3; from the SEM 5a half, DP3-N3) stays null as a whole until
   every member has a derived source: `k_tolerance` and `k_omega_error` from the tissue law (§2),
   `refresh_and_clustering`, `cutoff_floors` and `max_emitters` from the irradiance law (D12's re-ruling),

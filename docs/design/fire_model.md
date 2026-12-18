@@ -392,8 +392,7 @@ The files, their versions, loaders and split are `fire_solid.md` §5.1's, and th
 - **The imagined-object spec is versioned (v1).** It names a recipe, a geometry kind the recipe admits, metric
   geometry within the recipe's ranges, and closed variant keys. Out of range is refused, never clamped.
   - **Budgets before allocation:** objects, segments, nodes and surface area per spec.
-  - `imagination.judge` creates fuel objects for sub-cell geometry, instead of refusing objects "smaller than one
-    cell".
+  - `imagine` creates fuel objects for sub-cell geometry; `judge` stops refusing objects "smaller than one cell".
 - **Ledger lines:** Δ(segment profiles);
   Δ(object inventories) as chemical energy at reference enthalpies (no separate "combustion" input); fusion and
   evaporation; the flame partition (§4.2), each term on both sides; the coupling exchange; open-air loss (6a); the

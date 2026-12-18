@@ -40,10 +40,10 @@ Each needs:
 
 ## 2. Rules
 
-- **Only an `imagine` record writes the world,** judged by `simcore.core.imagination.judge`. The harness judges specs
-  through `imagination.validate`, which writes nothing, and never writes cells or builds a region.
-- **A shipped prop enters through `judge`** when its scene is built, and never as a hand-authored scene primitive. So
-  `judge`'s budget, name rule and ownership hold for it.
+- **Specs enter the world only as `imagine` records,** judged by `simcore.core.imagination.judge`. The harness judges
+  specs through `imagination.validate`, which writes nothing, and never writes cells or builds a region.
+- **A shipped prop enters through `judge`** when its scene is built (no scene build calls `judge` yet), and never as a
+  hand-authored scene primitive. So `judge`'s budget, name rule and ownership hold for it.
 - **Batch jobs never use a hosted model.** This is hard-coded: a job's placement must have egress `loopback` or
   `owner_lan` (IP §2.2), there is no consent path, and a reported proxy refuses the run. `owner_lan` admits a
   Tailscale-joined machine the owner doesn't physically hold (IG §7, IP §6.3). That is a declaration this code can't
@@ -154,7 +154,7 @@ A job file, `schema.py`'s `Format`, versioned, replaces `arms.yaml`'s hard-coded
 - the prompt files;
 - the battery version it requires.
 
-**What is fed back is code, not configuration:** only `validate`'s `agent_text` for refusals classed `spec_fault`
+**What is fed back is code, not configuration:** only `SpecRejected`'s `agent_text` for refusals classed `spec_fault`
 (§6). A world outcome and a battery verdict are never fed back, so the generator can't learn the grid. A job file that
 names anything else to feed back is refused.
 
@@ -170,7 +170,7 @@ Each key is classified per reader, because each reader depends on different inpu
 
 | Reader | Keys it requires to match |
 |---|---|
-| **A resume** (the generation inputs) | format version; job digest; harness version; frozen-input hashes; engine build, launch flags, context and slots; the weights digest (declared for `owner_lan`, measured for loopback); `cache_prompt`; `reproducible` (one slot and pinned seeds); machine label, when `reproducible`; simcore commit, data digests and lockfile hash, because `validate`'s `agent_text` is fed back; spec format version |
+| **A resume** (the generation inputs) | format version; job digest; harness version; frozen-input hashes; engine build, launch flags, context and slots; the weights digest (declared for `owner_lan`, measured for loopback); `cache_prompt`; `reproducible` (one slot and pinned seeds); machine label, when `reproducible`; simcore commit, data digests and lockfile hash, because `SpecRejected`'s `agent_text` is fed back; spec format version |
 | **A rescore** | format version; job digest; frozen-input hashes; spec format version. The scorer binds to its own `scorer_version`, simcore commit, data digests and lockfile, recorded in its output |
 | **The battery and its verdicts** | none of the run's engine keys. The battery binds to its own battery version, simcore commit, data digests, lockfile and pymaxim version, so a law change reruns only the battery over the committed records (§9) |
 | `informational` (recorded; a difference is allowed, with the reason) | start time, because a resume restarts it; window schedule, because windows don't change outputs; the operator's free-text label |
@@ -184,13 +184,13 @@ One JSON line per sample or attempt. Fields:
 - the attempt and its derived seed;
 - the raw reply;
 - the record class;
-- `validate`'s code, field and `agent_text`;
+- `SpecRejected`'s code, field and `agent_text`;
 - tokens and `wall_s`;
 - the IG outcome or the client's transport outcome;
 - IP §4.1's provenance value, by reference, once the gateway path exists.
 
-**Identity fields** are the prompt id, seed, attempt, derived seed, raw reply, record class, `validate`'s code, field
-and `agent_text`, and tokens. **Informational fields** are `wall_s` and transport detail.
+**Identity fields** are the prompt id, seed, attempt, derived seed, raw reply, record class, `SpecRejected`'s code,
+field and `agent_text`, and tokens. **Informational fields** are `wall_s` and transport detail.
 
 **The record classes:** `accepted`, `place_refused`, `outside_world`, `length_stop`, `overflowed` and
 `parse_failure`, plus `timed_out` and `transport_error`. The last two are excluded from generation identity. This
