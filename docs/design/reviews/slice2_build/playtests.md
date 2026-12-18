@@ -15,7 +15,7 @@ week 2's close, as slice 1's was.
 | Session | Player | Change | From → to | Why | Log |
 |---|---|---|---|---|---|
 | 1 | owner | none (baseline) | | | `20261217T222148.jsonl` |
-| 2 | | none: the new baseline after O199's fix pass | | session 1 found bugs, not tuning (O199) | |
+| 2 | owner | none: the new baseline after O199's fix pass | | session 1 found bugs, not tuning (O199) | `20261218T124656.jsonl` |
 
 ## Predictions for session 1, written before it is played
 
@@ -115,3 +115,41 @@ score table above still holds; what changed is who hears, and how the vendor mov
 
 As at session 1, a prediction that misses is a finding about the build or about this list, and is written up with the
 session.
+
+## Session 2 (owner, 2026-12-18, on `800555b`)
+
+`metrics` on `20261218T124656.jsonl`: `replay MATCHES the recorded end`. 5.0 min played. The owner played it again
+(their choice), so it is a second owner baseline, and no fresh player (R7) has played slice 2 yet. No Overdrive used,
+but one trip, 36 s tripped, from the burning stall's radiation alone. Fires: 5 lit by F (4 refused), 1 spread, 1
+doused by the vendor (the crate, at 74 s). The AI acted once, `fan_off` at 231 s. Budget: no overruns, tick CPU mean
+1.2 ms, max 4.9 ms, state 2.1 KB.
+
+The owner said the talk now works, but asked for sound that anyone in range hears, travelling as far as the
+surroundings let it. They also found that the puddle didn't cool them, and that cooling started once they left it.
+
+What the replay shows:
+- **Hearing worked; understanding didn't.** 13 lines, all heard by the listener chosen: 11 to the AI, 2 to the vendor.
+  All 11 of the AI's lines mapped to no request (`ask` with no act), 4 of them while the stall burned. Counted
+  without reading the words: 2 lines held a spray word but no target the map knows, 5 named "fire", and none named
+  the stall, the dumpster or the fan. The vocabulary expects the player to name a fuel object; the player names the
+  fire. That was carried to the verdict, and it is now the blocker.
+- **The puddle sits in the fire's radiation; its water works as written.** The puddle refills coolant only; the core
+  cools by boiling coolant (at most 1,356 W, `evap_max_kg_s` × `latent_j_kg`) and by convection. At 247 s the
+  player entered at 82.8 °C with 3% coolant, boiling only 226 W; within 4 s the tank was full and boiling at the
+  cap, so the puddle did its part. But the puddle (`alley.PUDDLE_XY`) is 0.4 m from the burning stall and dumpster.
+  Its flux was 5.6 to 7.3 kW/m², about 1.7 to 2.2 kW into the cyberware's 0.3 m², more than boiling and
+  convection take out, so the core rose to 87.2 °C and tripped. Leaving to x ≈ 5.5 m dropped the flux to about
+  4.1 kW/m², and the core began to fall at once, on the coolant the puddle had filled. The model did what it says.
+  The cue doesn't: water that refills a tank but doesn't cool, placed next to the fuels.
+- **The air beside the fires read 20.0 °C throughout** (`sim.air_mean_c` at the player's chest), even 1 m from a
+  burning stall. Not yet checked whether the alley's air is meant to stay at ambient; it goes to the verdict's
+  questions either way.
+
+Predictions:
+1. Held: each line reached only the listener chosen.
+2. Untested: no line mapped to a spray of the stall. Its other half held: nothing was sprayed unasked, and the room
+   head never fired.
+3. Untested as written (no line named the crate), and overtaken by the finding above.
+4. Held: the vendor spent 0.3 s over 2.5 kW/m² all session, at worst 2.5 kW/m²; each flee ended within 1.3 s.
+5. Not checked.
+6. Held.
