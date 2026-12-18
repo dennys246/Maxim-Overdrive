@@ -1,0 +1,47 @@
+"""Substrate-primary micro-benchmark: N agents, each tick propose_via_substrate -> executor.execute -> record_outcome.
+No LLM objects are constructed. Mirrors tests/integration/test_substrate_primary_aut.py::_build_cradle_aut."""
+import collections, resource, statistics, sys, time, tracemalloc
+sys.path.insert(0, ".")  # the Maxim clone root, for tests.policy_helpers
+from maxim.decisions.nac import NAc, NACConfig
+from maxim.embodiment.component_registry import ComponentRegistry
+from maxim.proprioception.pain_bus import PainBus
+from maxim.runtime.substrate_proposal import NO_SITUATION_CUE, propose_via_substrate
+from maxim.runtime.bootstrap import build_executor
+from maxim.runtime.tool_dispatch import record_outcome
+from maxim.tools.registry import ToolRegistry
+from tests.policy_helpers import TEST_POLICY
+
+class _Pool:
+    def add_outcome(self, **kw): pass
+
+def build(entity_ref):
+    pain_bus = PainBus(_allow_raw=True); nac = NAc(NACConfig(temporal_window_seconds=60.0)); reg = ToolRegistry()
+    ex = build_executor(reg, pain_bus=pain_bus, policy=TEST_POLICY, nac=nac, entity_ref=entity_ref, component_registry=ComponentRegistry())
+    return dict(nac=nac, ex=ex, reg=reg, recent=[])
+
+def main(n_agents=int(sys.argv[1]), steps=int(sys.argv[2]), entity_ref=sys.argv[3]):
+    rss0 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    t0 = time.perf_counter(); agents = [build(entity_ref) for _ in range(n_agents)]; tb = time.perf_counter() - t0
+    rss1 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    print(f"built {n_agents} x {entity_ref} in {tb:.2f}s; tools/agent={len(agents[0]['reg'].list())}; maxrss {rss0/1e6:.0f}->{rss1/1e6:.0f} MB")
+    for a in agents: a["ex"].embodiment.root.vital_metrics["hunger"] = 0.8
+    prop_t, exec_t, idle = [], [], 0; tools = collections.Counter(); succ = collections.Counter()
+    for step in range(steps):
+        for i, a in enumerate(agents):
+            t = time.perf_counter()
+            p = propose_via_substrate(nac=a["nac"], agent_id=f"a{i}", executor=a["ex"], situation_cue=NO_SITUATION_CUE)
+            prop_t.append(time.perf_counter() - t)
+            if p is None: idle += 1; continue
+            t = time.perf_counter(); r = a["ex"].execute(p.action); ok = bool(getattr(r, "success", False))
+            record_outcome(bridge_booked=None, untrusted_output=False, refused=None, agent_id=f"a{i}", tool_name=p.action["tool_name"],
+                           success=ok, result_summary="", error=None if ok else "fail", reasoning="", recent_outcomes=a["recent"],
+                           max_recent=10, llm_worker=None, context_pool=_Pool(), nac=a["nac"], elapsed_s=0.01,
+                           cluster_id=getattr(p, "cluster_id", None), tool_params=None)
+            exec_t.append(time.perf_counter() - t); tools[p.action["tool_name"]] += 1; succ[ok] += 1
+    rss2 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    q = lambda xs, f: sorted(xs)[int(f * (len(xs) - 1))] * 1e3 if xs else float("nan")
+    print(f"agent-steps {steps*n_agents}: proposals {len(exec_t)}, idle {idle}, success {dict(succ)}")
+    print(f"propose ms: median {q(prop_t,.5):.2f} p95 {q(prop_t,.95):.2f} max {max(prop_t)*1e3:.1f}")
+    print(f"execute+record ms: median {q(exec_t,.5):.2f} p95 {q(exec_t,.95):.2f}")
+    print(f"maxrss after run {rss2/1e6:.0f} MB; top tools {tools.most_common(5)}")
+main()

@@ -90,9 +90,9 @@ step "dependencies match the lockfile (O32)"
 "$PY" scripts/check_lock.py
 if [ "${MAXIM_OVERDRIVE_UNLOCKED:-}" = "1" ]; then SKIPPED="$SKIPPED (lock check skipped: the drift job)"; fi
 step "ruff lint"
-"$PY" -m ruff check src tests scripts spikes/slice spikes/slice2 spikes/specgen1b spikes/specgen1c
+"$PY" -m ruff check conftest.py src tests scripts spikes/slice spikes/slice2 spikes/specgen1b spikes/specgen1c
 step "ruff format"
-"$PY" -m ruff format --check src tests scripts spikes/slice spikes/slice2 spikes/specgen1b spikes/specgen1c
+"$PY" -m ruff format --check conftest.py src tests scripts spikes/slice spikes/slice2 spikes/specgen1b spikes/specgen1c
 step "mypy (strict on src and scripts; test bodies checked)"
 "$PY" -m mypy
 step "import contracts: game > host | verify > protocol > adapters > core, the sealed core, maxim only in the membrane (boundaries O24)"

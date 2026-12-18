@@ -384,6 +384,8 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
   bands' wire column with its first consumer, never a column with no reader.
 - Bodies told apart by more than colour (`bodies.md` §4; review C-N4): the figure step gives each body a shape or
   marking cue, held by the never-colour-alone measure.
+- The drawn figure follows `character_style_guide.md`, an input that rules nothing; the owner rules its §8 open points
+  (the clothing palette, the second cue) before the figure step uses them.
 - Direct control (O171 R3), in the client step that first sends a held thing's act, here unless an earlier step
   does: `client_rendering.md` §3 is edited in place, its left-click row (`move_to` leaves M1) and its F row
   (`kindle` is a held thing's act, T4) among them, and the exit script and its playtest use the new bindings.

@@ -1,0 +1,54 @@
+LOG WARNING maxim.embodiment.spec: affordance front_legs.lunge declares requires ['tail.integrity'] that will NEVER gate: check_affordance_requires resolves 'integrity', this modulator's own sub-sensors ['mobility'], and the owning entity's sensors ['stamina'] — these names match none of them, so the precondition is a silent no-op.
+LOG WARNING maxim.embodiment.spec: affordance front_legs.lunge declares requires ['tail.integrity'] that will NEVER gate: check_affordance_requires resolves 'integrity', this modulator's own sub-sensors ['mobility'], and the owning entity's sensors ['stamina'] — these names match none of them, so the precondition is a silent no-op.
+LOG WARNING maxim.embodiment.spec: affordance front_legs.lunge declares requires ['tail.integrity'] that will NEVER gate: check_affordance_requires resolves 'integrity', this modulator's own sub-sensors ['mobility'], and the owning entity's sensors ['stamina'] — these names match none of them, so the precondition is a silent no-op.
+=== (a) base_humanoid via ComponentRegistry + resolve_entity_spec
+- base_humanoid [body] sensors=['azimuth', 'carrying_weight', 'hunger', 'stamina', 'visibility'] mods={'head': (['awareness', 'skull_integrity'], ['listen', 'look']), 'orient': ([], ['turn_left', 'turn_right']), 'torso': (['core_integrity'], ['rest']), 'arms': (['arm_mobility', 'grip_strength'], ['drop', 'pick_up', 'use']), 'legs': (['leg_mobility'], ['move']), 'communication': ([], ['speak'])} meta_keys=['health', 'health_weights']
+  children: []
+  archetypes known: ['avian', 'environmental', 'humanoid', 'machine', 'quadruped', 'serpentine', 'vehicle']
+  archetype check creatures/dragon: ["Modulator 'wing' not in archetype 'quadruped' vocabulary (valid: ['breath_weapon', 'front_legs', 'head', 'hind_legs', 'stinger', 'tail', 'torso', 'wings'])", "Modulator 'combat' not in archetype 'quadruped' vocabulary (valid: ['breath_weapon', 'front_legs', 'head', 'hind_legs', 'stinger', 'tail', 'torso', 'wings'])"]
+  archetype check creatures/giant_spider: ["Modulator 'combat' not in archetype 'quadruped' vocabulary (valid: ['breath_weapon', 'front_legs', 'head', 'hind_legs', 'stinger', 'tail', 'torso', 'wings'])", "Modulator 'movement' not in archetype 'quadruped' vocabulary (valid: ['breath_weapon', 'front_legs', 'head', 'hind_legs', 'stinger', 'tail', 'torso', 'wings'])"]
+  archetype check bodies/cybernetic_arm: ["Modulator 'physical' not in archetype 'machine' vocabulary (valid: ['chassis', 'communication', 'locomotion', 'manipulator', 'processor', 'sensors_array', 'weapons_system'])", "Modulator 'maintenance' not in archetype 'machine' vocabulary (valid: ['chassis', 'communication', 'locomotion', 'manipulator', 'processor', 'sensors_array', 'weapons_system'])"]
+  archetype check bodies/reachy_mini: ["Modulator 'orient' not in archetype 'humanoid' vocabulary (valid: ['arms', 'communication', 'head', 'legs', 'tail', 'torso', 'wings'])", "Modulator 'motion' not in archetype 'humanoid' vocabulary (valid: ['arms', 'communication', 'head', 'legs', 'tail', 'torso', 'wings'])", "Modulator 'expression' not in archetype 'humanoid' vocabulary (valid: ['arms', 'communication', 'head', 'legs', 'tail', 'torso', 'wings'])", "Modulator 'capture' not in archetype 'humanoid' vocabulary (valid: ['arms', 'communication', 'head', 'legs', 'tail', 'torso', 'wings'])", "Modulator 'lifecycle' not in archetype 'humanoid' vocabulary (valid: ['arms', 'communication', 'head', 'legs', 'tail', 'torso', 'wings'])"]
+  infant_humanoid extends: bodies/base_humanoid
+=== (b) quadruped_tree.yaml
+  REFUSED: ValueError unknown sensor modality 'proprioception'; declarable tags: ['audio', 'world'] (a typo here would otherwise be a sensor silently belonging to no channel)
+=== (b) quadruped_flat.yaml
+  REFUSED: ConfigurationError Modulator 'hound_flat'.'nerve' declares no sensors. Capability-only modulators must declare `abstract: true` in their YAML to opt out; otherwise declare at least one sensor. See docs/plans/archive/v1_refinement.md §C4. (C4)
+=== (b) q_tree_ok.yaml
+- hound [creature] sensors=['stamina'] mods={} meta_keys=['health']
+  - torso [torso] sensors=[] mods={'core': (['core_integrity'], ['rest'])} meta_keys=[]
+    - leg_fl [leg] sensors=[] mods={'limb': (['leg_mobility'], ['walk_to'])} meta_keys=[]
+    - leg_fr [leg] sensors=[] mods={'limb': (['leg_mobility'], ['walk_to'])} meta_keys=[]
+    - leg_hl [leg] sensors=[] mods={'limb': (['leg_mobility'], ['walk_to'])} meta_keys=[]
+    - leg_hr [leg] sensors=[] mods={'limb': (['leg_mobility'], ['walk_to'])} meta_keys=[]
+    - tail [tail_segment] sensors=['tail_angle'] mods={'wag': (['tail_strength'], ['tail_sweep'])} meta_keys=[]
+  tools: ['leg_fl_walk_to', 'leg_fr_walk_to', 'leg_hl_walk_to', 'leg_hr_walk_to', 'read_hound_stamina', 'read_tail_tail_angle', 'sense_hound', 'sense_tail', 'tail_tail_sweep', 'torso_rest']
+  component_integrities(root): {}
+  disabled before damage: []
+=== (b) q_flat_ok.yaml
+- hound_flat [creature] sensors=['stamina'] mods={'front_legs': (['mobility'], ['lunge', 'walk_to']), 'tail': (['tail_strength'], ['tail_sweep']), 'nerve': ([], ['twitch'])} meta_keys=['mass_kg', 'size']
+  tools: ['hound_flat_lunge', 'hound_flat_tail_sweep', 'hound_flat_twitch', 'hound_flat_walk_to', 'read_hound_flat_stamina', 'sense_hound_flat']
+  component_integrities(root): {'front_legs': 1.0, 'tail': 1.0}
+  disabled before damage: []
+=== (b) worm.yaml
+- worm [creature] sensors=[] mods={} meta_keys=[]
+  - seg1 [segment] sensors=[] mods={'muscle': (['tone'], ['crawl'])} meta_keys=[]
+    - seg2 [segment] sensors=[] mods={'muscle': (['tone'], ['crawl'])} meta_keys=[]
+      - seg3 [segment] sensors=[] mods={'muscle': (['tone'], ['crawl'])} meta_keys=[]
+      - seg3 [segment] sensors=[] mods={'muscle': (['tone'], [])} meta_keys=[]
+  tools: ['seg1_crawl', 'seg2_crawl', 'seg3_crawl']
+  component_integrities(root): {}
+  disabled before damage: []
+=== (c) damage a leg / the tail and check gating
+  leg_fl integrity before: 1.0 (True, '')
+  apply_damage(0.9): 0.09999999999999998
+  leg_fl check_affordance_requires(walk_to): (False, 'Limb too damaged for walk to (integrity: 0.10, requires: 0.30)')
+  leg_fr check_affordance_requires(walk_to): (True, '')
+  disabled after: ['leg_fl_walk_to']
+  degraded after: {}
+  flat lunge requires (stamina 1.0): (True, '')
+  tail integrity: 0.0
+  flat lunge after tail destroyed (cross-part 'tail.integrity' key): (True, '')
+  flat lunge after stamina 0.1: (False, 'Front Legs stamina too low for lunge (0.10, requires: 0.50)')
+  metadata mass/size kept: {'mass_kg': 30, 'size': {'length_m': 1.1, 'height_m': 0.6}}
+  damage to sensorless part: DamageRefused 'nerve' has no sub-sensors, so it cannot take damage (amount=0.5, damage_type=None). Give the part sub-sensors, or aim the damage at a part that has them.

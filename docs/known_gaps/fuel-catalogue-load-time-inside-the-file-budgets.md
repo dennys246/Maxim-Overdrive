@@ -6,7 +6,7 @@ title: A full fuel catalogue inside today's file budgets can take most of an hou
 date: '2026-12-17'
 kind: performance
 gate: 'none: no load-work budget; the files are bounded by size and entry counts only (fire_solid §5.1)'
-closes_at: 'step 8, when the content store sets recipe counts and a load-work budget (O190 R6)'
+closes_at: 'the roadmap''s Load row: a verdict cache with the Store step (phase1/content-store), a world''s declared recipe set with 6.0b, and a load-work budget (O190 R6)'
 ---
 `FuelCatalogue` judges every recipe at every corner of its variant box (up to 2⁸ = 256), and the truncation bound
 and retention cap read the chemistry's feed graph at each (Review round 1, Trust T2). The graph and everything no
