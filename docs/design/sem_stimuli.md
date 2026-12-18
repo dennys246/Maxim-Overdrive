@@ -80,11 +80,12 @@ holds them to five rules:
 
 **This extends `tile_and_client.md` §2.1's body, superseding by name its exchange-volume convection, "no metabolism" and
 closed forms (2026-11-21); it adds no second body.** The tile's 245 kJ/K store, less its skin columns', is the **core
-node**, sole producer of `core_temperature`; skin columns are its surface layer, in 5b one node over the column's depths (O201), so the core's capacity holds. One ledger line, `bodies`, books every
-watt, signed: radiant flux (debited from the flame's unreceived share), contact heat (against the object), convection
-and radiation at each skin point against the ambient (in Phase 1 a fixed reservoir, PH2-S1), perfusion (skin–core),
-evaporation and metabolic heat. Absorption overdrawing a flame's share is a ledger residual, never a prorated flux,
-which would make A's flux depend on B. Bodies don't shade in v1 (ANALOG, Q4). **`npc_key` is `body_key`.**
+node**, sole producer of `core_temperature`; skin columns, area × [0, deepest declared depth], are its surface layer:
+one node in 5b, which the column splits exactly (O201). One ledger line, `bodies`, books every watt, signed: radiant
+flux (debited from the flame's unreceived share), contact heat (against the object), convection and radiation at each
+skin point against the ambient (in Phase 1 a fixed reservoir, PH2-S1), perfusion (skin–core), evaporation and metabolic
+heat. Absorption overdrawing a flame's share is a ledger residual, never a prorated flux, which would make A's flux
+depend on B. Bodies don't shade in v1 (ANALOG, Q4). **`npc_key` is `body_key`.**
 
 **Thermoregulation: the world is the plant, the NPC the controller** (PH2-S2 (c), owner, 2026-11-21). The core is
 free. The plant is a metabolic source (about 80 W basal, **M**), skin blood flow as the skin–core conductance, sweat
@@ -290,7 +291,7 @@ Frames are recomputed, not logged (`boundaries.md` §6.2).
 **Version rules:** F1 and F15 are `world_model.md` §8's; adding a row is non-breaking; removing or renaming one bumps
 `STIMULUS_SCHEMA_VERSION`; an agent home records its bound lane keys, refused on a change the load doesn't name (D13).
 **Each format has a version and a gate row:** body instance (5b); binding table, `BoundFrame` (a receipt's format
-rides its version), `welcome`, `step_output` (`phase1/agents`); the save's body state (the first law).
+rides its version), `welcome`, `step_output` (`phase1/agents`); the save's body state (5b's, O201).
 
 ## 6. Trust
 
@@ -493,7 +494,7 @@ This document's decisions (20 rulings) are kept as records, with their dates, ow
 | Step | Work |
 |---|---|
 | 5a (O177) | §5's lanes and header slots, §7.1's seams, the `forbidden` lists by module |
-| 5b (bodies) | `join`, `leave`, lifecycle records, `body_points` (O177); `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node, its metabolic source; one skin node per point over its depths (`tissue.py`), its convection, evaporation and radiation from a point source (`irradiance.py`); warmth's plant and stand-in (O201); the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and `regulate` with their gates |
+| 5b (bodies) | `join`, `leave`, lifecycle records, `body_points` (O177); `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node, its metabolic source; one skin node per point over its depths (`tissue.py`), its convection, evaporation and radiation to ambient, from a point source (`irradiance.py`); warmth's plant and stand-in (O201); the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and `regulate` with their gates |
 | `phase1/agents` | `stimuli/wire.py`, `schema.py`'s rows, site sets and binding validation, the `BoundFrame` codec, receipts and goldens, each versioned with a gate row; `adapters/agents`, its contract and closure test, value and thread checks; the overlap gate; the environment entity; D10; D14's Known gap |
 | with `tissue_temperature`, before Phase 4 | the `StimulusModel` protocol, `frame.py`, `reduce.py`, `events.py`, the stimuli contracts, §7.4's checks; the other laws in the checklist's order (B28 first), the three-layer column a recorded break (`sim_core.md` §12); §6.3's gates; the first body, its YAML digest, worker check and `lint_body_rest.py`; T16a–c, T17 |
 

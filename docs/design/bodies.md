@@ -12,13 +12,14 @@ held-thing stimulus).
 
 ## 1. What 5b builds, and what it doesn't
 
-**Builds:** the actor table, body motion, the walk grids and A\* (tile §2.3); body archetypes and items as data
-with their loaders (roadmap row 3b); postures with their own sites (§3); gaze (§3.3); appearance as server state
-(§4); one held thing per body, grabbed and dropped, and the acts a held thing offers (§5, O171 R1); action
-vocabulary v1 with `actions.yaml` (tile §3.2) and the `join` and `leave` records (§6); the `Frame`'s bodies part (§7); the
-need registry, with warmth (the core node and a skin node per point, O201) as its first need and a test-only need (§8); the SEM contract's 5b half
-(`sem_stimuli.md` §3.1, §4.5, §7.1, §7.3) and the held-thing rows (§2.2 there, O174); the efference-copy fields (tile §3.1); the `bodies` message at
-protocol 1, with its Godot decoder and wire goldens (§7.1, O172 R4).
+**Builds:** the actor table, body motion, the walk grids and A\* (tile §2.3); body archetypes and items as data with
+their loaders (roadmap row 3b); postures with their own sites (§3); gaze (§3.3); appearance as server state (§4); one
+held thing per body, grabbed and dropped, and the acts a held thing offers (§5, O171 R1); action vocabulary v1 with
+`actions.yaml` (tile §3.2) and the `join` and `leave` records (§6); the `Frame`'s bodies part (§7); the need registry,
+with warmth (the core node and a skin node per point, O201) as its first need and a test-only need (§8); the SEM
+contract's 5b half (`sem_stimuli.md` §3.1, §4.5, §7.1, §7.3) and the held-thing rows (§2.2 there, O174); the
+efference-copy fields (tile §3.1); the `bodies` message at protocol 1, with its Godot decoder and wire goldens (§7.1,
+O172 R4).
 
 **Doesn't build:** the client's figure, its gait and the key bindings (step 8, O92, O171 R3); NPCs and their
 agents (`phase1/agents`); the inventory, the 1–0 bar and the sense key (declined, O171 R1); any non-thermal need

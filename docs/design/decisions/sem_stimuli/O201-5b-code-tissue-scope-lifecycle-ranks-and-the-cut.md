@@ -19,9 +19,9 @@ also_in:
 step cut into four PRs (owner, 2026-12-17).** Source: the owner, on the author's recommendations, twice: "no one else
 is on it, go with your recommendations", then, after the owner-section review (`reviews/bodies_code/owner_sections/`),
 "yes, go with your recommendations", which replaced the first's ranks and cut. This record states the result.
-- **R1, tissue scope.** 5b builds one skin node per point (`tissue.py`), its convection, evaporation and radiation
-  from a point source (`irradiance.py`, no occlusion), the core node and warmth's plant and stand-in. The other laws
-  stay with `tissue_temperature`, in the checklist's order.
+- **R1, tissue scope.** 5b builds one skin node per point (`tissue.py`), its convection, evaporation and radiation to
+  the ambient and from a point source (`irradiance.py`, no occlusion), the core node and warmth's plant and stand-in.
+  The other laws stay with `tissue_temperature`, in the checklist's order.
 - **R2, depth** (BF-1). Each 5b node spans its column's declared depths, so the core keeps its capacity when the
   three-layer column splits that volume, a recorded break (`sim_core.md` §12). The slower surface until then is a
   Known gap with its number.

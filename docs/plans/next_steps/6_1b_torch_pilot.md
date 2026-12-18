@@ -54,7 +54,7 @@ Every file and section in `torch_pilot.md` §10's rows not marked †, and its p
 `content/items/torch.yaml`, `scripts/lint_gates.py`, `scripts/gate_rows.py`, `tests/`, `tests/fixtures/` (with
 `tests/fixtures/replay/`), `CLAUDE.md`'s Layout lines for `exposure.py`, `deposit.py` and `world.py`, `docs/generated/`,
 `docs/known_gaps/`, `docs/standards_backlog/` (B30's row), `docs/design/torch_pilot.md` (measured values where it says
-"values at 6.1b", and §10's marker spelling), `sim_core.md` §1, §3, §6, §9 and `boundaries.md` §5's writer table (in
+"values at 6.1b", and §10's marker spelling), `sim_core.md` §1, §3, §6, §9 and `boundaries.md` §6.4's writer table (in
 place), `docs/plans/checklists.md` ("Step 6", as state), `docs/roadmap.md` (the Phase 1 bullets, Phase 2's list, the
 step 6 row, OD-A16's row, this step's row), and `docs/design/reviews/torch_pilot_build/`.
 
