@@ -202,6 +202,14 @@ def test_a_built_code_has_a_producer_in_src_and_a_planned_one_has_none():
             assert code.name not in produced, f"{code.value} has a producer now: class it as built"
 
 
+def test_the_retired_codes_are_exactly_cutoff_truncates_and_nothing_in_src_produces_one():
+    # The no-producer test above can't tell retired from planned: both have none. A retired code is named here, so
+    # retiring another, or building a producer for this one, fails until this set says so (O197 R6).
+    retired = {code for code, cls in refusals.CLASSES.items() if cls.producer == refusals.RETIRED}
+    assert retired == {RefusalCode.CUTOFF_TRUNCATES}
+    assert not {code.name for code in retired} & _produced_in_src()
+
+
 def test_only_a_stage_that_judges_the_world_or_time_logs_its_input():
     """A stage-2 refusal depends on world state, so its record is logged and the refusal derived on replay
     (boundaries §6.2); a time refusal is a control record. Nothing refused before a record exists is logged."""

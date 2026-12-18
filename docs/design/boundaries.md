@@ -1,7 +1,7 @@
 # Boundaries between engine, game, Maxim and the outside world (design v3, 2026-11-16)
 
-**Status:** DRAFT v3, for a delta design review before any code. v1 (47add00) went to a six-lens review
-(`docs/design/reviews/boundaries/`: 18 BLOCKER, 52 SHOULD-FIX, 29 NIT), folded in v2. v2 (4f7a754) went to the
+**Status:** v3, merged (#4, 8c36da5), partly built; its acceptance awaits a decision. v1 (47add00) went to a six-lens
+review (`docs/design/reviews/boundaries/`: 18 BLOCKER, 52 SHOULD-FIX, 29 NIT), folded in v2. v2 (4f7a754) went to the
 seven-lens foundations review with part 2 and the Maxim drafts (`docs/design/reviews/foundations_v1/`). This version
 folds every foundations BLOCKER and SHOULD-FIX that touches it, and the owner's decision O6 (§0). Its agent sections
 (§7.1, §7.4, §8.1, §9.3) were revised on 2026-11-17 to match `npcs_and_sem.md` v3 (O6a, O7a, O13). Two fold tables
@@ -120,7 +120,7 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
   matching today's scan: every engine module except an explicit non-simulation list (`engine.loaders`,
   `engine.encoding`, `engine.protocol`, `engine.adapters`, `engine.tiers`, `engine.host`, `engine.verify`) (S4, D-B1).
 - **The writers are inside it.** The bridge's write half (`apply`, `_strike`, `_ignite`, douse) moves into
-  `engine.sim` as the intent applier. `place` becomes the stage-2 apply of an `imagine` intent (§5.3). A non-vacuity
+  `engine.sim` as the intent applier. An `imagine` intent's stage 2 is `imagination.judge` (§5.3). A non-vacuity
   test asserts that every function assigning into a cell array, `regions` or `sources` is defined in a core module
   (D-B1).
 - **Agents are not in the core** (O3, O6, BF-2). The core defines `AgentPort` (§7.1) and never imports `maxim`.
@@ -192,10 +192,9 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
 - **Proof tests:** for every outward surface, each of direct write, `flags.writeable = True` then write, write
   through `.base`, ufunc `out=`, and attribute assignment must raise; and **a view unlocked inside a window, written
   after the window closes,** must not change the world (DR-B4).
-- **As built since step 5a's PR 4a.** The window's owners are `Simulation.step` (one window per tick: its records,
-  then physics), scene construction (`Scene.build`) and `imagination.place`, marked for PR 4b because `imagine` has no
-  intent kind yet. The applier runs inside the step's window; a frame is published once per tick (`sim_core.md`
-  §4).
+- **As built since step 5a's PR 4a.** The window's owners are `Simulation.step` (one window per tick: its records, then
+  physics) and scene construction (`Scene.build`); an `imagine` record is judged and applied inside the step's window; a
+  frame is published once per tick (`sim_core.md` §4).
 
 ### 4.2 Observation reads published frames (B-10, rewritten)
 
@@ -287,7 +286,7 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
 | **The NPC tool roster** (foundations TB2-B1) | Maxim's tool registry | — | **a closed allowlist**: the membrane's affordances plus reviewed cognition tools; nothing that reaches the host's files, processes, network or Maxim's operational mode | the agent adapter refuses to step an agent whose registry holds any other tool, or an `operational_mode` with filesystem reach; proven by a planted `BashTool` | `phase1/agents` (red gate against real Maxim until tier A) |
 | **Agent homes** (foundations TB2-B2) | Maxim's `data_home()`; saves | — | one home per agent, under the save; never `~/.maxim` | until `AgentHome` routes every store, each real agent runs in its own worker process, its working directory and environment as `npcs_and_sem.md` §6.6 sets them; a test asserts two NPCs resolve different homes. Agent homes from outside this machine are a **gate-to-be**: a foreign save loads the world only and re-seeds agents from the roster; a home loads only from a save this machine wrote, checked by a per-install HMAC, until Maxim's persistence is pickle-free | `phase1/agents`; save v1 |
 | `target=<Entity>` and other Maxim objects | Maxim's actor tool | — | — | resolved to a stable id at `execute`, namesake and identity checks before the intent is frozen (TB-S5) | `phase1/boundaries` |
-| Imagined objects | world-side generator (O57) | the bound actor | the actor's budget | `imagine` intent: spec constructors at stage 1, `place` as stage 2 (TB-S6) | `phase1/boundaries` (kind), sim-clock (log) |
+| Imagined objects | world-side generator (O57) | the bound actor | the actor's budget | `imagine` intent: `imagination.parse` at stage 1, `judge` at stage 2 (TB-S6) | `phase1/boundaries` (kind), sim-clock (log) |
 | **The worker channel** (`npcs_and_sem.md` §6.6; Exec B1, TB3-B1) | a real agent's worker process | one actor per channel, bound at spawn | — | the strictest contract: `npcs_and_sem.md` §6.6's codec, its tests and its `agent_failed` rule | `phase1/agents` (with the test double behind it) |
 | Thought results: intents, speech and **memory writes** | the agent's `StepOutput` and `ThoughtOutput`, decoded from the worker channel | the bound actor | an NPC's own memory only, with provenance by source actor (§6.6) | everything re-validated **in the host**: intents and speech through stage 1, memory writes through the host's gate before the host passes them to `settle` (canonical order; O39); a **gate-to-be** until generate vs apply (OD-A18) gives the game a value to check, an OPEN divergence with a strict red gate (foundations TB2-S3) | `phase1/agents` (types); OD-A18 (memory) |
 | **Thought budgets** (foundations TB2-B3) | the host's thinking lane | — | — | `npcs_and_sem.md` §4.7's caps, from `data/agents/thought_budget.yaml` | `phase1/agents` |
@@ -337,8 +336,8 @@ Every registered gate meets all of these, with a rejection test each:
 - bounded echo through `engine.checks.shown`; anything agent-facing (errors, receipts) uses a **closed code
   vocabulary**, never exception text or paths, since `shown` bounds length and doesn't scrub (foundations TB2-S9);
 - budgets checked **before allocation**: counts (primitives per spec), string lengths (names), nesting depth, total
-  allocation (cells × primitives). `place` today stacks one mask per primitive before refusing anything: 1,000
-  one-centimetre primitives cost about 5 GB at the max profile.
+  allocation (cells × primitives). `judge` counts before any mask, then holds one
+  primitive's mask and the union at a time.
 
 **Across the worker channel** (`npcs_and_sem.md` §6.6), stage 1 runs in the host on decoded values: an `Entity` target
 arrives as a stable id and is re-checked, so nothing produced in a worker is trusted for having been a Maxim object.
@@ -401,14 +400,15 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
     exists any non-null value that isn't a pid.
 - **The record's `seq`** is the client message's (`tile_and_client.md` §3.3).
 - **`join` and `leave` lines** are network-lane records: no `seq` or `apply_us`, keyed `(apply_tick, kind_rank, 0,
-  actor_id, 0)`, so a `join` and a `leave` in one tick, one actor's included, never tie. The host stamps `actor_id`
-  at the door, before logging, from its own counter, which advances on every stamp and never reads the world; it
-  stamps a join's id and apply tick together, so ids rise with `apply_tick`. A refused join consumes its id. Ids
-  start at 1 and are never reused in a log's lineage (a rejoin is a new id). The counter is seeded from the world's
-  `last_actor_id` (`sim_core.md` §9 member 7, checkpointed) at construction and at each restore; a join stamped for a
-  tick past the checkpoint isn't in the resumed lineage. Replay reads stamped ids and runs no counter. A `join`
-  carries the tick, id, `body_key`, archetype, spawn, the body instance inline (read through its `Format`, at the
-  header's version, §6.3) and the binding table or null; a `leave`, the tick and id. Stage 2: `bodies.md` §6.2.
+  actor_id, 0)`, so they never tie. Lifecycle lines are keyed alike with the joined `actor_id`, unstamped, one per
+  kind, actor and tick at most (O201). The host stamps `actor_id` at the door, before logging, from
+  its own counter, which advances on every stamp and never reads the world; it stamps a join's id and apply tick
+  together, so ids rise with `apply_tick`. A refused join consumes its id. Ids start at 1 and are never reused in a
+  log's lineage (a rejoin is a new id). The counter is seeded from the world's `last_actor_id` (`sim_core.md` §9 member
+  7, checkpointed) at construction and at each restore; a join stamped for a tick past the checkpoint isn't in the
+  resumed lineage. Replay reads stamped ids and runs no counter. A `join` carries the tick, id, `body_key`, archetype,
+  spawn, the body instance inline (read through its `Format`, at the header's version, §6.3) and the binding table or
+  null; a `leave`, the tick and id. Stage 2: `bodies.md` §6.2.
 - **Derived, never input:** receipts, refusal reasons, destroyed volume, `ModulatorResult`s, spec ids, provenance
   (within a segment, `ip_and_licensing.md` §6). Replay recomputes and digest-checks them.
 - **What is logged, kind by kind (foundations TB2-S2, DR-S8):**
@@ -423,13 +423,13 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   - memory writes are not world-log records (§6.1).
 <!-- contract: ordering.key: (apply_tick, kind_rank, apply_us, actor_id, seq) -->
 - **One ordering key, stated here and nowhere else (foundations DR-S3, Wire S4; supersedes `realtime_lanes_coop.md`
-  §4.2's arrival-order `host_seq`):** `(apply_tick, kind_rank, apply_us, actor_id, seq)`. Controls and joins rank
-  before intents: `kind_rank` `[engineering]` is `join` 0, `leave` 1 (so a tick applies its joins, then its leaves, each in `actor_id` order), `time` 10, moves, posture and gaze 20,
-  `kindle`, `strike`, `douse`, `imagine`, grab, drop and regulate 30, and `ignite` (vocabulary v0 only) 30, host
-  commands (§6.1's: advance, rig selection, save, load, admin `set_material`) 40, so a tick's world actions apply before the host's own operations (owner, 2026-11-21, via
-  phase1/sim-clock), leaving room. The log is written in that order, so a replay never sorts. Float accumulations over
-  named collections (today the deposit over `sources`) iterate in sorted-key order. Ordering keys are
-  integers (D-N2).
+  §4.2's arrival-order `host_seq`):** `(apply_tick, kind_rank, apply_us, actor_id, seq)`. Controls and joins rank before
+  intents: `kind_rank` `[engineering]` is `join` 0, `agent_ready` 1, `agent_failed` 2, `leave` 3 (O201), `time` 10,
+  moves, posture and gaze 20, `kindle`, `strike`, `douse`, `imagine`, grab, drop and regulate 30, and `ignite`
+  (vocabulary v0 only) 30, host commands (§6.1's: advance, rig selection, save, load, admin `set_material`) 40, so a
+  tick's world actions apply before the host's own operations (owner, 2026-11-21, via phase1/sim-clock). The log is
+  written in that order, so a replay never sorts. Float accumulations over named collections (today the deposit over
+  `sources`) iterate in sorted-key order. Ordering keys are integers (D-N2).
 - **Replay calls nothing live:** no model, no Maxim, no clock, and **never the response cache**
   (`inference_placement.md` §4.2). Tested by replaying with `maxim` blocked from import (foundations TB2-S4).
 - **Replay reproduces the world, never the agents (foundations DR-S7).** Under O3 and O6 replay never runs Maxim, so
@@ -491,7 +491,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 |---|---|---|
 | `Simulation.from_scene`, the save's construction half | cells, regions, through `Topology`; the scene's items; at load, body and item state | construction (opens the window before the clock starts) |
 | the applier: strike | a damage `Load` (`sim_core.md` §5.1) | intent application |
-| the applier: ignite, douse | `sources` | intent application |
+| the applier: kindle, douse | `sources`, pilots | intent application |
 | the applier: `imagine` (stage 2, `imagination.judge`) | topology requests, in its record's batch | intent application |
 | the applier: join, leave, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors | intent application |
 | the motion step | motion state, pose, resting items' points | motion |
@@ -656,6 +656,8 @@ except `content/poc/` (CC BY 4.0; O151).
 | material calibrations (`fracture_energy_*`, `degrade_*`, combustion tuning) | game, under `content/` | rights reserved |
 | `color_rgb` | presentation (`engine.tiers`/`encoding`) | Apache-2.0 |
 | `world/actions.yaml` (physics-safety ceilings) | engine | Apache-2.0 |
+| `world/limits.yaml` | engine | Apache-2.0 |
+| `materials/chemistry.yaml` | engine | Apache-2.0 |
 | the SEM vocabulary and default affordance descriptions | engine | Apache-2.0 |
 
 - **No default path into data from the core** (§3). Engine tests use Apache fixture tables under `tests/fixtures/`.
