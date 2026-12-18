@@ -9,6 +9,8 @@ The enum is append-only: a code's value is its wire spelling and part of the int
 renamed, reused or removed (``tests/test_refusals.py`` pins every value in order). Codes are listed before they have
 a producer, so bodies (5) and fire (6) add producers, not codes; each such code's class names the step that brings
 its producer, and a test holds the class to the tree: a built code has a producer in ``src/``, a planned one none.
+A code whose check is gone is ``RETIRED``, not removed: its value stays reserved, and nothing in ``src/`` produces it
+(``cutoff_truncates``, whose truncation bounds the validity floor replaced, O197 R6).
 """
 
 from __future__ import annotations
@@ -82,7 +84,7 @@ class RefusalCode(StrEnum):
     NOT_A_PID = "not_a_pid"
     # step 6c: a replay given other inputs than its log was recorded with (boundaries §6.3: refused, loudly)
     CONTENT_MISMATCH = "content_mismatch"
-    # chemistry v1: a recipe whose cutoffs drop more than fire_solid §4.2's bound (O179)
+    # chemistry v1's truncation bounds (O179); retired with them by the validity floor (O197 R6), produced by nothing
     CUTOFF_TRUNCATES = "cutoff_truncates"
     # chemistry v1: a recipe whose melt the object can't hold, a skeleton that melts or loadings past the void once
     # melted (fire_model §2.3: dripping is deferred)
@@ -150,11 +152,13 @@ STAGES: Mapping[Stage, StageClass] = MappingProxyType(
 )
 
 BUILT = "built"  # a code some code in src/ produces today
+RETIRED = "retired"  # a code whose check is gone: kept, since codes are append-only, and produced by nothing
 
 
 @dataclass(frozen=True)
 class RefusalClass:
-    """A code's stages, in check order, and the step whose code first produces it (``BUILT`` once one does)."""
+    """A code's stages, in check order, and the step whose code first produces it (``BUILT`` once one does, ``RETIRED``
+    once its check is gone)."""
 
     stages: tuple[Stage, ...]
     producer: str = BUILT
@@ -219,7 +223,7 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.JOINT_LOADING: _c(_L),
         RefusalCode.NOT_A_PID: _c(_S, _L),  # a record built at the door, or read from a log
         RefusalCode.CONTENT_MISMATCH: _c(_L),
-        RefusalCode.CUTOFF_TRUNCATES: _c(_L),
+        RefusalCode.CUTOFF_TRUNCATES: _c(_L, producer=RETIRED),  # O197 R6: the validity floor replaced its bounds
         RefusalCode.RETENTION_CAP: _c(_L),
         RefusalCode.ATOM_BALANCE: _c(_L),
         RefusalCode.HEAT_BALANCE: _c(_L),
@@ -242,7 +246,8 @@ def render() -> str:
         "",
         "Generated from `src/simcore/core/refusals.py` by `simcore.core.refusals.render()`; `tests/test_refusals.py`",
         "compares it byte for byte. Edit the code, never this file. Codes are append-only; a stage fixes the reply",
-        "and whether the refused input is logged.",
+        "and whether the refused input is logged. A producer is `built` (code in `src/` produces it), `retired` (its",
+        "check is gone and nothing produces it; the code stays reserved) or the step that brings its producer.",
         "",
         "## 1. The codes",
         "",
