@@ -1,9 +1,10 @@
 # Step 6.0b: fuel objects, contact coupling and spec v1 (`phase1/fuel-objects`)
 
 `fire_solid.md`'s second piece (its scope list and §0's order): fuel objects in their own store, contact coupling,
-insertion and the refusals, with spec v1 and the scene's `fuel:` entries (§5.2). **Start when step 5b's code and the
-imagination budget step have merged** (§0: "6.0b lands after step 5b"; item 3 judges against the budget step's
-budget); if either hasn't, stop and tell the owner. The content store and K1 may run
+insertion and the refusals, with spec v1 and the scene's `fuel:` entries (§5.2). **Start when step 5b's code, the
+imagination budget step and the reviewer status pass on `fire_solid.md`'s fold (O208) have merged** (§0: "6.0b
+lands after step 5b"; item 3 judges against the budget step's budget; O208: no reviewer has set a status on that
+fold's 98 rows); if any hasn't, stop and tell the owner. The content store and K1 may run
 beside you (planning_3 question 6): whichever merges second merges `main` and adapts, and names its digest break.
 6.1 follows you. Follow [`rules.md`](rules.md).
 

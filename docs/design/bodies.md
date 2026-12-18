@@ -1,12 +1,12 @@
 # Bodies, held things and needs (step 5b): the composition and its contract
 
-**Status:** step 5b's composition note, on paper (O115), 2026-12-12, round 1 of its review folded
-(`reviews/bodies/fold.md`), its delta round in fold 3 (`reviews/bodies/fold3.md`). It holds only what other modules and tests depend on; mechanisms that only running can check
-are tests in `docs/plans/checklists.md` ("Step 5b"), each citing its section here. It adds no second body:
-`tile_and_client.md` §2–§4 and `sem_stimuli.md` §3.1, §4.5, §7.1 and §7.3 stay the owners of what they state, edited in
-place where this step changes them, and linked, never restated. Rulings it rests on: O91–O96 (the body standard), O137
-(the creator is a `body_key`), O143–O146 (needs), O152–O153 (the log and its golden), O171 (held things; #133 merged), O172 (the review's four questions), O173 (its §14 questions) and O174 (the
-held-thing stimulus).
+**Status:** step 5b's composition note (O115), accepted with named open items (O209); rounds stopped after fold 3
+(O175), fold 4 is unchecked (`reviews/bodies/`). It holds only what other modules and tests depend on; mechanisms that
+only running can check are tests in `docs/plans/checklists.md` ("Step 5b"), each citing its section here. It adds no
+second body: `tile_and_client.md` §2–§4 and `sem_stimuli.md` §3.1, §4.5, §7.1 and §7.3 stay the owners of what they
+state, edited in place where this step changes them, and linked, never restated. Rulings it rests on: O91–O96 (the body
+standard), O137 (the creator is a `body_key`), O143–O146 (needs), O152–O153 (the log and its golden), O171 (held things;
+#133 merged), O172 (the review's four questions), O173 (its §14 questions) and O174 (the held-thing stimulus).
 
 **Numbers** are *measured*, *derived*, *from memory, to verify*, or `[engineering]`, as in `tile_and_client.md`.
 

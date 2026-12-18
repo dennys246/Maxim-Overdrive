@@ -1,11 +1,10 @@
 # NPC inspector: the mind record and the views over it (design, v3 draft, 2026-11-27)
 
-**Status:** DRAFT v3. It folds round 1's six lenses and their delta round (`reviews/npc_inspector/`): Executor,
-Architecture, Wire integrity, Bio-faithful, Trust boundary, and Determinism and replay. The owner ended the paper
-rounds here under the charter's stop rule (NI1), and the mechanism findings are deferred to the build steps §9 names.
-The owner asked on 2026-11-27 for a way for players, and us, to explore what an NPC is internally experiencing. This
-note holds the contract on Overdrive's side and one question for Maxim. The owner's rulings on its questions are
-O82 to O90 (§10).
+**Status:** v3; its paper rounds ended (O82), and its fold statuses wait for `phase1/agents`. It folds round
+1's six lenses and their delta round (`reviews/npc_inspector/`): Executor, Architecture, Wire integrity, Bio-faithful,
+Trust boundary, and Determinism and replay. Mechanism findings are deferred to the build steps §9 names. The owner asked
+on 2026-11-27 for a way for players, and us, to explore what an NPC is internally experiencing. This note holds the
+contract on Overdrive's side and one question for Maxim. The owner's rulings on its questions are O82 to O90 (§10).
 
 **What it owns** (one owner per contract, B36):
 - the mind record: its kinds, its gap reasons, its stamps, its format, its lane, who writes it and who may read it
@@ -20,7 +19,7 @@ Every other contract it touches is linked to its owner, and §8 lists each chang
 - Overdrive `origin/main` `e6d6a7f`.
 - Maxim `main` `b90800e`.
 - Maxim-pulse `main` `a1ba1d4`.
-- Text on `phase3/joint-plan` (PR #81) is unmerged and is marked so.
+- Text on `phase3/joint-plan` (PR #81, since merged as ecca3a4).
 
 **Tags:**
 - **[agents]:** buildable in `phase1/agents` against the scripted test double, which it enters (NI3).
@@ -391,7 +390,7 @@ made here.
   - `Observer`'s "no mutations" docstring, which its code contradicts.
 
   The wall-time facts in §6 are evidence for Maxim's world-clock plan, not a new pushback. A lesson records that in
-  Maxim, observation is coupled to cognition. The joint plan (PR #81, unmerged) gets the question as a link both ways.
+  Maxim, observation is coupled to cognition. The joint plan (PR #81) gets the question as a link both ways.
 
 ## 10. Rulings
 
