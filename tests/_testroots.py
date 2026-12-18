@@ -20,3 +20,9 @@ def gate_testpaths() -> tuple[str, ...]:
 def spike_roots() -> tuple[str, ...]:
     """The spikes whose tests the gate runs: each extra testpath's parent (``spikes/slice``)."""
     return tuple(Path(p).parent.as_posix() for p in gate_testpaths() if p != "tests")
+
+
+def root_test_files() -> tuple[str, ...]:
+    """Test code at the tree's root that pytest loads before every test path: the root ``conftest.py`` (O193). Each
+    scan of tests reads these as well as the test paths, so a rule can't be broken there unseen."""
+    return tuple(name for name in ("conftest.py",) if (ROOT / name).is_file())

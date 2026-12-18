@@ -85,7 +85,7 @@ def test_the_gate_runs_every_tests_directory_in_the_tree():
 def test_mypy_is_strict():
     mypy = _config()["mypy"]
     assert mypy["strict"] is True
-    assert set(mypy["files"]) == {"src", "tests", "scripts"}
+    assert set(mypy["files"]) == {"conftest.py", "src", "tests", "scripts"}  # conftest.py: the root one (O193)
     relaxed = [o for o in mypy.get("overrides", []) if "disallow_untyped_defs" in o]
     assert all(o["module"] == ["tests.*"] for o in relaxed)  # only test signatures may go unannotated
 
@@ -139,7 +139,7 @@ def test_tests_waive_only_the_statement_count():
 
 
 # What the gate lints and formats: the engine, the tooling and every spike whose tests the gate runs.
-RUFF_PATHS = ("src", "tests", "scripts", *spike_roots())
+RUFF_PATHS = ("conftest.py", "src", "tests", "scripts", *spike_roots())  # conftest.py: the root one (O193)
 
 
 def test_the_gate_lints_and_formats_every_path_it_tests():
@@ -316,10 +316,25 @@ def test_a_planted_violation_fails_the_gates_import_command(tmp_path, module, li
 
 
 def _core_modules() -> set[str]:
-    """The core's modules and packages (a package, such as damage, is classified whole)."""
+    """Every core module, each subpackage by its ``__init__`` and each of its modules apart (N-S3).
+
+    The import contracts treat modules as modules (``as_packages = false``), so listing a package forbids only its
+    ``__init__``: each module inside it is classified on its own. The core's own ``__init__`` is the layer.
+    """
     core = ROOT / "src" / "simcore" / "core"
-    modules = {f"simcore.core.{p.stem}" for p in core.glob("*.py") if p.stem != "__init__"}
-    return modules | {f"simcore.core.{p.parent.name}" for p in core.glob("*/__init__.py")}
+    found = set()
+    for path in core.rglob("*.py"):
+        parts = path.relative_to(core).with_suffix("").parts
+        if parts[-1] == "__init__":
+            parts = parts[:-1]
+        if parts:
+            found.add(".".join(("simcore", "core", *parts)))
+    return found
+
+
+def _as_modules(packages: list[str]) -> list[str]:
+    """A forbidden contract's sources under ``as_packages = false``: each package and every module below it."""
+    return [name for package in packages for name in (package, f"{package}.**")]
 
 
 # The core's public surface to the adapters and the protocol (boundaries §2.2, the skip-layer rule): the simulation
@@ -370,8 +385,8 @@ MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
 
 def test_the_skip_layer_contract_forbids_every_core_module_outside_the_public_surface():
     contract = _contracts()["skip-layer"]
-    sources = ["simcore.adapters", "simcore.protocol", "simcore.host"]
-    assert (contract["type"], contract["source_modules"]) == ("forbidden", sources)
+    sources = _as_modules(["simcore.adapters", "simcore.protocol", "simcore.host"])
+    assert (contract["type"], contract["source_modules"], contract["as_packages"]) == ("forbidden", sources, False)
     assert _core_modules() >= CORE_PUBLIC_SURFACE
     assert set(contract["forbidden_modules"]) == _core_modules() - CORE_PUBLIC_SURFACE
     assert contract["allow_indirect_imports"] is True  # the public surface reaches the cells; a direct import may not
@@ -379,7 +394,8 @@ def test_the_skip_layer_contract_forbids_every_core_module_outside_the_public_su
 
 def test_the_membrane_contract_leaves_it_frames_the_applier_and_the_intents_only():
     contract = _contracts()["membrane-reads-frames"]
-    assert (contract["type"], contract["source_modules"]) == ("forbidden", ["simcore.adapters.sem"])
+    sources = _as_modules(["simcore.adapters.sem"])
+    assert (contract["type"], contract["source_modules"], contract["as_packages"]) == ("forbidden", sources, False)
     expected = (_core_modules() - MEMBRANE_SURFACE) | {"simcore.adapters.loaders"}
     assert set(contract["forbidden_modules"]) == expected
     assert contract["allow_indirect_imports"] is True
@@ -472,8 +488,9 @@ def test_replay_and_its_log_reach_no_agent_indirectly_included():
     # messages).
     contract = _contracts()["host-reaches-no-maxim"]
     sources = [
-        "simcore.host.intent_log", "simcore.host.recorder", "simcore.host.replay", "simcore.host.environment",
-        "simcore.adapters.loaders", "simcore.core.inputs",
+        "simcore.host.intent_log", "simcore.host.intent_log_v0", "simcore.host.lane_chains", "simcore.host.log_step",
+        "simcore.host.recorder", "simcore.host.replay", "simcore.host.environment", "simcore.adapters.loaders",
+        "simcore.core.inputs",
     ]  # fmt: skip
     assert (contract["type"], contract["source_modules"]) == ("forbidden", sources)
     assert set(contract["forbidden_modules"]) == {"maxim", "simcore.adapters.sem"}

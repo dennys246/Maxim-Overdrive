@@ -136,7 +136,7 @@ A `to` naming the pose the region is already at is applied as no motion: no batc
 
 Stage 2 reads the world as it stands and refuses, in this order:
 1. the actor has no body (`no_body`); its body is farther than reach from the target region's present footprint, or
-   the target is no region (`out_of_reach`; reach is `tile_and_client.md` §2.1's). Reach comes first, so an actor
+   the target is no region (`out_of_reach`; reach is `bodies.md` §3.2's). Reach comes first, so an actor
    out of reach learns nothing about the region, not even whether its name exists;
 2. the target isn't movable (`not_movable`); `to` names no pose of it (`unknown_pose`);
 3. the region has already moved this tick (`moved_this_tick`): at most one shift per region per tick;

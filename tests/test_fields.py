@@ -2,10 +2,11 @@
 
 import importlib.util
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
-from simcore.core import fields, physics
+from simcore.core import fields, physics, topology
 
 ARTIFACT = Path(__file__).resolve().parents[1] / "docs" / "generated" / "fields.md"
 
@@ -60,11 +61,42 @@ def test_an_unknown_field_has_no_writers():
 def test_the_fuel_tables_are_reserved_owned_here_and_read_by_nothing_yet():
     # fire_solid §1.1 (6.0a): named and typed before FuelStore exists. No reader allocates, publishes or digests a
     # reserved table, because every reader takes cell_fields(); its writers arrive with 6.0b.
-    reserved = [spec for spec in fields.FIELDS if spec.reserved]
+    reserved = [spec for spec in fields.FIELDS if spec.reserved and spec.container == "fuel table"]
     assert [s.name for s in reserved] == ["fuel_objects", "fuel_segments", "fuel_nodes", "fuel_contact", "fuel_pending"]
-    assert all(s.writers == () and s.container == "fuel table" for s in reserved)
+    assert all(s.writers == () for s in reserved)
     assert not set(fields.cell_fields()) & set(reserved)
     assert all(spec.writers for spec in fields.FIELDS if not spec.reserved)
     contact = next(s for s in reserved if s.name == "fuel_contact")
     assert not contact.saved  # derived (F15)
     assert not contact.digested
+
+
+def test_the_sem_seams_are_reserved_and_every_reserved_field_is_named_here():
+    # sem_stimuli.md §7.1 (the SEM 5a half, DP-F-N1): contact's exchange and the radiant emitters, reserved with no
+    # writer; the exchange is carried from contact's tick to the solid's physics step, so saved and digested (sim_core
+    # §5.1; code round BF-3), the emitters rebuilt each tick; and no field is reserved that this test doesn't name.
+    seams = {s.name: s for s in fields.FIELDS if s.name in ("contact_exchange", "radiant_emitters")}
+    assert all(s.reserved and s.writers == () for s in seams.values())
+    exchange, emitters = seams["contact_exchange"], seams["radiant_emitters"]
+    assert (exchange.saved, exchange.digested, emitters.saved, emitters.digested) == (True, True, False, False)
+    assert (seams["contact_exchange"].units, seams["radiant_emitters"].units) == ("J", "W")
+    assert not set(fields.cell_fields()) & set(seams.values())
+    fuel = {"fuel_objects", "fuel_segments", "fuel_nodes", "fuel_contact", "fuel_pending"}
+    assert {s.name for s in fields.FIELDS if s.reserved} == fuel | set(seams)
+
+
+def test_only_the_laws_the_registry_lists_may_request_world_edits_and_only_of_known_kinds():
+    """O195: Topology writes on a law's behalf only for the kinds `REQUESTS` lists; every kind is one Topology has."""
+    assert set(fields.REQUESTS) <= set(fields.LAW_NAMES)
+    assert all(set(kinds) <= set(fields.REQUEST_KINDS) for kinds in fields.REQUESTS.values())
+    assert fields.requests_of("damage.thermal") == ("destroy",)
+    assert fields.requests_of("heat") == ()
+
+
+def test_each_request_type_has_one_kind_the_registry_names_and_an_unknown_type_is_refused():
+    """Delta round X3 (A N2, W N-4): `topology.KINDS` maps the `Request` union onto `REQUEST_KINDS`, one to one, and
+    `kind_of` refuses a type with no kind. Plants: misspell a kind, or count any other type as `name_region` (red)."""
+    assert set(topology.KINDS) == set(get_args(topology.Request))
+    assert sorted(topology.KINDS.values()) == sorted(fields.REQUEST_KINDS)
+    with pytest.raises(TypeError, match="no request type"):
+        topology.kind_of(object())  # type: ignore[arg-type]

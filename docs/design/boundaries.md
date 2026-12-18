@@ -234,8 +234,11 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
 - **Today's region sensors are test and lab instruments,** relabelled as such (an ANALOG divergence), never an NPC's
   input. **An instrument an NPC uses is an in-world device** with a position, its own physical reduction (a probe, a
   lag) and a display perceived like any other percept (foundations BF2-6; `npcs_and_sem.md` §7.1).
-- **The membrane drops `cell_size_m`** from readings and entity metadata (an instrument may carry it), which put the
-  rendering tier in front of cognition (foundations Wire S6).
+- **The membrane drops `cell_size_m`** from readings and entity metadata (an instrument may carry it; foundations
+  Wire S6).
+- **A name reaches a bound agent unconditionally** (content identity BD3): a mark its creator chose, accepted as text,
+  not provenance; **an entity name known without being perceived** is ANALOG until it reaches an agent only while
+  legible (checklist "The SEM stimulus laws").
 - **Lands:** the import half in `phase1/boundaries`; the perceiver half with the first NPC body (Phase 4).
 
 ## 5. Untrusted input (B-4, rewritten)
@@ -356,26 +359,25 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 | `intent` (the kinds of `tile_and_client.md` §3.2, and since step 6b the imagine intent, whose payload is a typed spec) | any actor; an imagined object within the actor's budget |
 | `speak` | any actor: an NPC only through a thought, a player only through a protocol message (foundations TB2-S1) |
 | `control` (dial, pause, presets, `latency_policy`, the thought-pace table) | host sessions only, through `TimeAuthority`. **NPCs can never emit it, and dilation is never a lever a guest can request** (foundations TB2-S7, DR-S11) |
-| `thought_cancelled` | the host, from world events in `cancel_on` only, rate-limited per source; a guest can't cancel thoughts by talking repeatedly (foundations TB2-S7) |
+| `thought_cancelled` | the host, from world events in `cancel_on` only, rate-limited per source |
 | `thought_failed` (reasons: `inference_placement.md` §2.6) | the host's thought gate (foundations TB2-B3, Wire S4) |
 | `join` / `leave` | the network lane |
 | host commands: advance (in ticks), rig selection, save, load, admin `set_material` | the host |
-| host records: `agent_ready`, `agent_failed` (`npcs_and_sem.md` §6.6), `floor_event`, `reply_landed` (`npcs_and_sem.md` §6.6), redaction records (below) | the host |
+| host records: `agent_ready`, `agent_failed`, `floor_event`, `reply_landed` (`npcs_and_sem.md` §6.6), redaction records (below) | the host |
 
 - **Redaction records** (`npcs_and_sem.md` O26). Each purged span becomes a record (actor, tick, length) in the
   log. A reply that quoted the purged words is redacted too. A rerun reads recorded replies, never a model on purged
   text, and matches only up to the first redacted reply, which the log marks as a replay boundary.
 - **Thought requests** come from an agent's `StepOutput` only; percepts may trigger them, rate-limited per speaker.
-- **`memory_write` is not a world-log kind** (foundations Arch S6, Wire S4). Agent state lives outside `Simulation`,
-  the core can't apply it, and replay never runs Maxim. Memory writes are agent-side values in `StepOutput`, recorded
-  in an agent-side audit record after OD-A15, and saved with the agent home.
+- **`memory_write` is not a world-log kind** (foundations Arch S6, Wire S4). Memory writes are agent-side values in
+  `StepOutput`, recorded in an agent-side audit record after OD-A15, and saved with the agent home.
 
 3. **Limits are the shared physics-safety ceiling intersected with the actor's capability.** `ActionLimits` stays
-   the ceiling (and a refusal, never a clamp); capability comes from the body and, later, energy (Phase 5).
+   the ceiling (and a refusal, never a clamp); capability comes from the body and, later, energy.
 
 - **Identity is stamped from the channel, never read from the payload:** a client's session token maps to its actor
   id; an NPC's intents carry the actor the host is stepping (§7.1), and a thought request id is `(tick, actor, n)`
-  from the host's thought gate. A guest sending `"actor": 0` changes nothing.
+  from the host's thought gate.
 - **The intent id receipts carry is `(actor_id, seq)`** (foundations Wire S4); the thought request id is a separate
   id space for thoughts.
 
@@ -436,32 +438,32 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 
 ### 6.3 The log header (D-B2, D-S4)
 
-- Content digests of the scene, the registry (from `world_v2.md` §8), the truth constants (including `tick_us`), both material files after the split (the
-  engine's and the content's), the action limits (with the imagination budget, §12 item 4) and the SEM vocabulary, and of the body
-  archetypes, item types, need and coupling files, spawns and the navigation
-  constants (tile WT-S3); the run seed; the host's initial
-  `latency_policy` and thought-pace table (later changes are control records, §6.2). Rate limits are pre-log and
-  stay out.
+- Content digests of the scene, the registry, the truth constants (including `tick_us`), the material files (next
+  bullet), the action limits (with the imagination budget, §12 item 4), and of the body archetypes, item types, need
+  and coupling files, spawns and the navigation constants (tile WT-S3); the run seed; the host's initial
+  `latency_policy` and thought-pace table (later changes are control records, §6.2). Rate limits are pre-log and stay
+  out.
 - **Each material data file** (`fire_solid.md` §5.1) by logical name (no path), its version and its digest, plus
   one digest over the sorted recipe set (Wire S7).
 - **Every version:** vocabulary, scene format, action limits (`actions.yaml`), protocol, registry, materials
-  (world_model F16), the body instance; and each body, need and coupling law's name, version and cadence in tick
-  order (`sem_stimuli.md` §4.1), in the world part, refused on mismatch.
+  (world_model F16), the body instance; and each law's name, version and cadence in tuple order (body, need and coupling
+  laws in `sem_stimuli.md` §4.1's), and derived fields' F15 `derivation_version`s as they land, in the world part,
+  refused on mismatch.
 - **The log's root id and the segment number** (each restore opens a segment), recorded so replay reproduces
   `session_id` (O43, O45; `npcs_and_sem.md` §6.6).
-- **The SEM stimulus slots** (`sem_stimuli.md` §5): `STIMULUS_SCHEMA_VERSION`, the `BoundFrame` and receipt
-  versions, rows by sorted name with unit, site set and version, each law's version, the lanes, id maps, truth
-  constants (K tolerance and its Ω error, the event byte budget, the largest cognition divisor, the maximum emitter
-  count, refresh and clustering parameters, cutoff floors). Body instances and bindings ride `join` lines (§6.2).
-- **Header v0 (O123):** `simcore/host/intent_log.py`'s `HEADER`; its world part, grid spacing included, is refused
-  on mismatch, and the SEM slots are reported; the rig is dropped, the engine SHA is environment, `derivation_version`
-  waits for F15.
+- **The SEM stimulus slots:** `lanes`, each row lane's key once, in name order, from the rows (null without), judged
+  by `sem_stimuli.md` §5. Null until `phase1/agents`, then judged through the lane keys holding them, else reported:
+  `stimulus_schema_version`, `rows` (by sorted name, with unit, site set and version), `binding_vocabulary`, `id_maps`,
+  the `BoundFrame` version and `receipt_version` (§6.2 there). `constants` (K tolerance and its Ω error, the event byte
+  budget, the largest cognition divisor, the maximum emitter count, refresh and clustering parameters, cutoff floors),
+  null until every member has a source (checklist "The SEM stimulus laws"); a member that shapes world state then joins
+  the world part.
+- **Header v1 (O191):** `intent_log.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
+  environment. Older headers migrate (`sim_core.md` §14).
 - **One digest form:** SHA-256 over a canonical serialisation of the loaded, typed value (sorted keys, fixed number
-  format), so a YAML comment change doesn't refuse a replay. It is stored versioned, as `sha256/c14n-1:<hex>`, so a
-  change of hash or serialisation is a new prefix a reader refuses by name. One canonicalizer, in
-  `simcore/core/digest.py` (as built).
-- **Dilation by cause** is log metadata the `Simulation` never reads (foundations Wire S7); it reaches the client
-  through a host status message (`npcs_and_sem.md` §5.4).
+  format). It is stored versioned, as `sha256/c14n-1:<hex>`, so a change of hash or serialisation is a new prefix a
+  reader refuses by name. One canonicalizer, in `simcore/core/digest.py`.
+- **Dilation by cause** is log metadata the `Simulation` never reads (foundations Wire S7; `npcs_and_sem.md` §5.4).
 - The environment: Python, numpy, scipy and BLAS versions, `platform.machine()`, the OS with its libc or macOS
   release, numpy's CPU dispatch features, the BLAS thread count, the worker's `PYTHONHASHSEED` (pinned per run,
   `npcs_and_sem.md` §6.6), and a dirty flag (world_model F16, DLP S-7).
@@ -469,13 +471,11 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   and says so.
 - **Goldens are regenerated only** on a recorded content or environment change, in a commit that says which; never to
   make a red test green.
-- **A rerun manifest beside the header (foundations DR-S7, Wire S8),** with the same refuse-on-mismatch rule
-  (except the items `inference_placement.md` §4.3 records, reports and never refuses), for
+- **A rerun manifest beside the header (foundations DR-S7, Wire S8),** with the same refuse-on-mismatch rule, for
   tier-2 reruns that re-run agents: the digests of `data/agents/` (timing, speech, fatigue, thought budget), the
-  roster and each agent home's initial state; the pymaxim version and config digest; the inference items
-  of `inference_placement.md` §4.3;
-  the agent seed namespace; the syllabifier version. A run with any machine-decided thought failure, or under
-  `abandon`, is flagged tier 3 in it.
+  roster and each agent home's initial state; the pymaxim version and config digest; the inference items of
+  `inference_placement.md` §4.3, which it reports and never refuses; the agent seed namespace; the syllabifier
+  version. A run with any machine-decided thought failure, or under `abandon`, is flagged tier 3 in it.
 
 **The three tiers, by what each reproduces:**
 

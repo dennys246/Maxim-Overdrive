@@ -93,6 +93,7 @@ ALLOWED: dict[str, dict[str, str]] = {
         "collections": "Callable, Iterable, Iterator, Mapping and Sequence, types only",
         "dataclasses": "the session's and the log's frozen types",
         "functools": "partial, a log line's reader bound to its line",
+        "hashlib": "sha256 for the log's lane chains (sim_core §14, the log's own section); not hash()",
         "types": "MappingProxyType, the log header's empty SEM slots, read-only",
         "typing": "TimeAuthority, a Protocol",
     },
@@ -207,7 +208,7 @@ _NAMES_VERIFY = frozenset({
 _NAMES_HOST = frozenset({
     "__future__.annotations", "collections.abc.Callable", "collections.abc.Iterable", "collections.abc.Iterator",
     "collections.abc.Mapping", "collections.abc.Sequence", "dataclasses.dataclass", "functools.partial",
-    "types.MappingProxyType", "typing.Protocol",
+    "hashlib.sha256", "types.MappingProxyType", "typing.Protocol",
 })  # fmt: skip
 
 # the recording environment: versions, the machine, the BLAS build and the CPU dispatch, and the hash seed
