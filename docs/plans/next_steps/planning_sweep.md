@@ -57,9 +57,7 @@ Executor, Architecture and Wire integrity. One round, one delta, then stop ([`ru
 
 ## Ids
 
-None expected. If a record needs an id, ask the owner for it, as `rules.md` ("Records") says, until planning_3 question
-9 is ruled; if it is ruled as recommended, take the next free id at writing time, checked against `main` and every open
-branch.
+None expected. If a record needs an id, mint it as `records_layout.md` §5 says (O200).
 
 ## Exit test
 
