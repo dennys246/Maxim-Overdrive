@@ -195,14 +195,26 @@ def test_a_worktree_gone_from_disk_is_reported(repo: Path) -> None:
     assert "records: skipped worktree .worktrees/gone: not on disk" in _report(repo, "lesson")
 
 
-def test_fetch_reads_what_another_clone_pushed(repo: Path, tmp_path: Path) -> None:
+def test_it_fetches_by_default_and_no_fetch_reads_what_was_last_fetched(repo: Path, tmp_path: Path) -> None:
     other = tmp_path / "other"
     git(tmp_path, "clone", "-q", str(tmp_path / "origin.git"), str(other))
     git(other, "checkout", "-q", "-b", "theirs")
     _commit(other, dict([decision("O7", "theirs")]), "theirs")
     git(other, "push", "-q", "origin", "theirs")
-    assert _run(repo, "next-id", "O")[1] == "O5\n"
-    assert _run(repo, "next-id", "O", "--fetch")[1] == "O8\n"
+    assert _run(repo, "next-id", "O", "--no-fetch")[1] == "O5\n"
+    code, out, err = _run(repo, "next-id", "O")
+    assert (code, out) == (0, "O8\n"), err
+    assert "fetched now" in err
+
+
+def test_a_fetch_that_fails_refuses_rather_than_answer_from_stale_refs(repo: Path, tmp_path: Path) -> None:
+    git(repo, "remote", "set-url", "origin", str(tmp_path / "unreachable.git"))
+    code, out, err = _run(repo, "next-id", "O")
+    assert (code, out) == (1, ""), err
+    assert "--no-fetch reads origin as last fetched" in err
+    code, out, err = _run(repo, "next-id", "O", "--no-fetch")
+    assert (code, out) == (0, "O5\n"), err
+    assert "as last fetched: --no-fetch" in err
 
 
 def test_a_counter_no_record_holds_is_refused(repo: Path) -> None:
@@ -279,8 +291,29 @@ def _snapshot(*roots: Path) -> dict[str, tuple[int, int]]:
 def test_reading_writes_nothing_in_any_worktree_or_the_repository(repo: Path) -> None:
     roots = (repo, repo.parent / "origin.git")  # the worktrees are under repo/.worktrees, their git in repo/.git
     before = _snapshot(*roots)
-    _report(repo)
+    _report(repo, "--no-fetch")
     assert _snapshot(*roots) == before
+
+
+def test_the_default_fetch_writes_only_origins_refs_and_objects(repo: Path, tmp_path: Path) -> None:
+    other = tmp_path / "other"
+    git(tmp_path, "clone", "-q", str(tmp_path / "origin.git"), str(other))
+    _commit(other, dict([decision("O7", "theirs")]), "theirs")
+    git(other, "push", "-q", "origin", "HEAD:theirs")
+    roots = (repo, repo.parent / "origin.git")
+    before = _snapshot(*roots)
+    _report(repo)
+    after = _snapshot(*roots)
+    changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
+    gitdir = repo / ".git"
+    allowed = (
+        gitdir / "FETCH_HEAD",
+        gitdir / "refs" / "remotes",
+        gitdir / "objects",
+        gitdir / "logs" / "refs" / "remotes",
+    )
+    assert changed, "the fetch brought nothing: the test reaches no write"
+    assert all(any(Path(p) == a or Path(p).is_relative_to(a) for a in allowed) for p in changed), sorted(changed)
 
 
 def test_reading_drops_a_git_dir_that_points_elsewhere(repo: Path, tmp_path: Path) -> None:
@@ -374,7 +407,7 @@ def test_the_header_reads_the_repository_the_scan_reads(repo: Path, tmp_path: Pa
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         cli.main(["claimed", "O"], cwd=repo, env=isolated_env(GIT_DIR=str(stray / ".git")))
-    assert f"records: origin/main ({tip}, as last fetched" in out.getvalue(), out.getvalue() + err.getvalue()
+    assert f"records: origin/main ({tip}, fetched now)" in out.getvalue(), out.getvalue() + err.getvalue()
 
 
 def test_each_holder_beyond_main_is_dated_and_none_is_dropped_for_its_age(repo: Path) -> None:

@@ -430,17 +430,10 @@ prints how many rules a check enforces and how many only review holds.
   conversation is lost. This file is the seed of an engine's documentation and the evidence base for pushbacks to
   Maxim. Guard: `scripts/lint_ids.py::check_lessons` (lesson
   numbers and citations), B18
-- **A record id names one record** (owner, 2026-11-23; one file per record, `docs/design/records_layout.md`).
-  Sessions number decisions, lessons, backlog rows and roadmap items on their own branches, so two can take the
-  same next id. Each decision id is defined once across `docs/design/decisions/` (a decision in two logs is one
-  record with `also_in`), each lesson number and each `B` row once, and each `OD-` item once in
-  `docs/roadmap.md`. Two branches adding to one family conflict in its generated index on purpose: that conflict
-  is the detector, and `scripts/records.py index` resolves it, never a hand edit. When ids collide, the branch
-  merged second renumbers its own record and its citations with `scripts/records.py renumber`, which rewrites
-  only the lines the branch added or changed and lists the rest; a green check doesn't prove a listed citation
-  moved. Guard: `scripts/lint_ids.py::check_decisions`, `scripts/lint_ids.py::check_lessons`,
-  `scripts/lint_ids.py::check_roadmap_ids`, `scripts/lint_guards.py::check_guards`,
-  `scripts/lint_records.py::generated`
+- **A record id names one record** (owner, 2026-11-23, O200): ids are minted, their collisions detected and
+  renumbered as `docs/design/records_layout.md` §5, its one owner, says; follow it there. Guard:
+  `scripts/lint_ids.py::check_decisions`, `scripts/lint_ids.py::check_lessons`, `scripts/lint_ids.py::check_roadmap_ids`,
+  `scripts/lint_guards.py::check_guards`, `scripts/lint_records.py::generated`
 - **No personal details in the tree.** The repository is public, and so are CI's logs. No file holds a path under a
   home directory (`/Users/<name>`, `/home/<name>`, a session scratchpad's dash-encoded `-Users-<name>-`), a local
   account name, a hostname or a private address; the public GitHub account and the authorship name are not private.

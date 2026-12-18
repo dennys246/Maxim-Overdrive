@@ -13,10 +13,11 @@ This module reads what such a check needs, from this repository's git and each w
 - each worktree's staged and uncommitted records: the names in its index or on its disk that its ``HEAD`` lacks, and
   the roadmap items its index or disk holds that its ``HEAD`` doesn't.
 
-What it can't do: it doesn't make anyone run it (that is the owner's ruling on O177), and it closes no race. Two
-sessions that run it before either writes its record get the same id; an id shows to sessions on this machine once
-its file is on disk, so write the record right after. Branches another machine pushed show only after a fetch. The
-generated index's conflict and ``renumber`` (records_layout §5) still settle what slips through.
+What it can't do: it doesn't make anyone run it (O200 makes that the rule, records_layout §5), and it closes no race.
+Two sessions that run it before either writes its record get the same id; an id shows to sessions on this machine once
+its file is on disk, so write the record right after. Branches another machine pushed show only once fetched, which
+the command does first unless told ``--no-fetch``. The generated index's conflict and ``renumber`` (records_layout §5)
+still settle what slips through.
 
 Ids come from record file names (``records.id_of_file``), which ``records.read_record`` holds equal to each record's id,
 and from roadmap rows (``lint_ids.roadmap_items``). A **counter** is what one series of ids counts in: ``lesson``,

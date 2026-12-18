@@ -1,9 +1,9 @@
 """The ``records.py`` commands: ``index`` and ``renumber`` (records_layout §5, §6), and ``claimed`` and ``next-id``.
 
 ``index`` and ``renumber`` read the working tree and write into it; neither commits. ``claimed`` and ``next-id``
-only read: who holds each id on main, on every branch main doesn't contain and in every worktree
-(``records_claims``). The base is the merge base with a freshly fetched
-``origin/main`` (RL12), and ``renumber`` refuses to run during an uncommitted merge.
+write only what fetching ``origin`` writes (nothing under ``--no-fetch``), and read who holds each id on main, on every
+branch main doesn't contain and in every worktree (``records_claims``). The base is the merge base with a freshly
+fetched ``origin/main`` (RL12), and ``renumber`` refuses to run during an uncommitted merge.
 """
 
 from __future__ import annotations
@@ -91,12 +91,17 @@ def renumber(root: Path, git: Git, pairs: list[str], merged: str | None) -> int:
 def claimed(git: Git, counters: list[str], *, fetch: bool, bare_id: bool) -> int:
     """Report each counter (every one when none is named): its next free id, who holds each id beyond main, and each
     id two lanes hold; exit 1 when one is. With ``bare_id`` (``next-id``) the report goes to stderr and the id alone to
-    stdout, so ``id=$(records.py next-id O)`` works, and it exits 1 too when its counter has a collision. A counter no
-    record holds is refused, so a misspelt one never starts a new count at 1. Every git call, the fetch and the header
-    included, reads the repository the scan reads (``reading``)."""
+    stdout, so ``id=$(records.py next-id O)`` works, and it exits 1 too when its counter has a collision. It fetches
+    ``origin`` first unless ``fetch`` is off (``--no-fetch``, O200), and a failed fetch exits 1 rather than answer from
+    stale refs. A counter no record holds is refused, so a misspelt one never starts a new count at 1. Every git call,
+    the fetch and the header included, reads the repository the scan reads (``reading``)."""
     git = reading(git)
     if fetch:
-        git.run("fetch", "-q", "origin")
+        try:
+            git.run("fetch", "-q", "origin")
+        except subprocess.CalledProcessError as exc:  # no network, say: refused, never a stale answer passed as fresh
+            print(f"records: {git_failure(exc)}; --no-fetch reads origin as last fetched", file=sys.stderr)
+            return 1
     survey = all_claims(git)
     known = sorted({c.counter for c in survey.claims})
     if unknown := [c for c in counters if c not in known]:
@@ -116,7 +121,7 @@ def claimed(git: Git, counters: list[str], *, fetch: bool, bare_id: bool) -> int
 
 def _claim_header(git: Git, *, fetched: bool) -> list[str]:
     tip = git.run("log", "-1", "--no-show-signature", "--format=%h of %cs", MAIN, check=False).strip() or "absent"
-    when = "fetched now" if fetched else "as last fetched; --fetch fetches origin first"
+    when = "fetched now" if fetched else "as last fetched: --no-fetch"
     return [
         f"records: {MAIN} ({tip}, {when}); its branches and every local branch and worktree on this machine; another"
         " machine's branches only once pushed and fetched",
@@ -167,9 +172,13 @@ def _dispatch(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
         ("next-id", None, "the next free id alone on stdout; who holds each on stderr"),
     )
     for name, many, text in commands:
-        p = sub.add_parser(name, help=f"{text}: main, every branch main doesn't contain, every worktree (reads only)")
+        p = sub.add_parser(
+            name, help=f"{text}: main, every branch main doesn't contain, every worktree (fetches, then reads)"
+        )
         p.add_argument("counter", nargs=many, help="lesson, B, a decision prefix (O) or a roadmap prefix (OD-C)")
-        p.add_argument("--fetch", action="store_true", help="fetch origin first (otherwise as last fetched)")
+        p.add_argument(
+            "--no-fetch", action="store_true", help="read origin as last fetched (by default it is fetched first)"
+        )
     args = parser.parse_args(argv)
     # the claims read the repository cwd is in, whatever GIT_DIR says: under GIT_DIR, git calls cwd the top level
     finder = reading(Git(cwd, env)) if args.command in ("claimed", "next-id") else Git(cwd, env)
@@ -179,5 +188,5 @@ def _dispatch(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
         return index(root, git)
     if args.command in ("claimed", "next-id"):
         bare_id = args.command == "next-id"
-        return claimed(git, [args.counter] if bare_id else args.counter, fetch=args.fetch, bare_id=bare_id)
+        return claimed(git, [args.counter] if bare_id else args.counter, fetch=not args.no_fetch, bare_id=bare_id)
     return renumber(root, git, args.pairs, args.merged)

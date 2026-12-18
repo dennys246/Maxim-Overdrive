@@ -148,8 +148,8 @@ renders the field, and `check_records` refuses backlog prose that states a statu
 
 ## 5. Ids: kept short, collisions detected and fixed
 
-**Every existing id is kept,** and new records continue each family's numbering (RL1). "lesson 36", "D34", "O57" and
-"TP1" keep resolving, and so do frozen files that cite ids.
+**Every existing id is kept,** and new records continue each family's numbering (RL1), so every citation, a frozen
+file's included, keeps resolving.
 
 **A family** is what CLAUDE.md's "A record id names one record" and `lint_ids` define: for decisions, an id prefix
 across every log (`D` is one family over `sem_stimuli` and `world_model`); lesson numbers; `OD-` ids, which stay in the
@@ -163,8 +163,9 @@ roadmap (RL3). `B` numbers are a family too, but their duplicate check stays `li
 **Id order**, used by every index: by prefix, then number, then letter suffix (`O7`, `O7a`, `O8`); slug ids follow
 their log's numbered ids, by slug.
 
-**Allocation** is O177's, which replaced brief reservations: `scripts/records.py next-id <counter>` names the next
-free id.
+**Allocation** (O200, amending O177). Mint an id with `scripts/records.py next-id <counter>` right before writing its
+record: it fetches `origin` first (`--no-fetch` skips that) and reads `main`, every branch and every worktree. Write
+the file at once, a stub if need be. An id held only by a message isn't held.
 
 **Detection, before the second merge** (RL9, RL8). Each id-bearing family has one generated, committed index in id
 order, one line per record: id, slug, title (§6). Two branches adding to one family both insert lines after the same
@@ -173,14 +174,14 @@ runs `scripts/records.py index`, and the duplicate check fails if the ids collid
 slug would write the same file name, an add/add conflict. The seal (RL19) also makes any two branches that change
 one family conflict on its marker line, which `index` resolves. GitHub's "require up to date" rule stays off (RL8).
 
-**The duplicate check** is `lint_ids`, retargeted at the record files: two records with one id in a family fail,
+**The duplicate check** is `lint_ids`: two records with one id in a family fail,
 naming both. It runs in the gate and in CI.
 
 **The base** of every comparison in this design (`renumber`'s lines, §4's changes) is the merge base with a freshly
-fetched `origin/main`, never local `main`, which may be days behind (RL12). `renumber` and the change check refuse to
-run during an uncommitted merge, when the working tree holds `main`'s incoming lines as if they were the branch's.
+fetched `origin/main`, never local `main`, often days behind (RL12). `renumber` and the change check refuse to
+run during an uncommitted merge, whose tree holds `main`'s lines as the branch's.
 
-**Resolution.** CLAUDE.md names who renumbers: the branch merged second, its own records and citations. It runs
+**Resolution.** The branch merged second renumbers its own records and citations. It runs
 `scripts/records.py renumber <old>=<new> …`, which applies one mapping at once, so shifting a range can't collide
 with itself. It renames the branch's record files and rewrites their front matter. It rewrites citations **only in
 lines the branch added or changed against the base**, and lists, without rewriting, every citation of an old id in
@@ -192,8 +193,8 @@ rewrites:
   names `main`'s record, never the one being renumbered. `check_records` refuses a citation added under
   `docs/maxim_upstream/` of a lesson that isn't on the base.
 
-A citation the branch made somewhere it didn't edit (a stacked branch, say) still resolves silently to the other
-record. Short citations accept that residual risk (RL1), and the listing above narrows it.
+A citation the branch made in a line it didn't edit still resolves silently to the other record: RL1's accepted
+risk, which the listing narrows.
 
 **A duplicate on `main`** (both merged anyway). `lint_ids` fails on `main` naming both records and the PR whose merge
 brought the second. The owner starts a session to fix it on a fresh branch. It runs `renumber --merged <PR>`, which
