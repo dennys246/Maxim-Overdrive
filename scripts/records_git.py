@@ -87,8 +87,10 @@ class Git:
         return [t for t in self.texts_at(shas) if t is not None]
 
     def texts_at(self, specs: list[str]) -> list[str | None]:
-        """Each object's text, ``None`` where git has none (``<rev>:<path>`` naming no file, say), in one
-        ``cat-file --batch``."""
+        """Each file's text, by ``<rev>:<path>`` (or ``:<path>``, the index's), in one ``cat-file --batch``: ``None``
+        where git has none. A spec holding a newline would split into two requests, so it is refused."""
+        if any("\n" in spec for spec in specs):
+            raise ValueError(f"a cat-file spec holds a newline: {[s for s in specs if chr(10) in s]!r}")
         if not specs:
             return []
         stdin = "".join(f"{s}\n" for s in specs).encode()

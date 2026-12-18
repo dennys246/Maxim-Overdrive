@@ -16,7 +16,7 @@ from pathlib import Path
 
 from lint_records import HAND_EDIT
 from records import load_records
-from records_claims import all_claims, holdings, render
+from records_claims import MAIN, all_claims, holdings, render
 from records_git import Git
 from records_index import edit_found, generate, generation, headers_of
 from records_renumber import RenumberError, merged_commit, merged_own, parse_mapping, plan
@@ -88,24 +88,39 @@ def renumber(root: Path, git: Git, pairs: list[str], merged: str | None) -> int:
     return index(root, git)
 
 
-def claimed(git: Git, series: list[str], *, fetch: bool) -> int:
-    """Report each series (every one when none is named): its next free id, who holds each id beyond main, and each
-    id two records hold. A series no record holds is refused, so a misspelt one never starts a new count at 1."""
+def claimed(git: Git, counters: list[str], *, fetch: bool, bare_id: bool) -> int:
+    """Report each counter (every one when none is named): its next free id, who holds each id beyond main, and each
+    id two lanes hold; exit 1 when one is. With ``bare_id`` (``next-id``) the report goes to stderr and the id alone to
+    stdout, so ``id=$(records.py next-id O)`` works. A counter no record holds is refused, so a misspelt one never
+    starts a new count at 1."""
     if fetch:
         git.run("fetch", "-q", "origin")
     claims, notes = all_claims(git)
-    known = sorted({c.series for c in claims})
-    if unknown := [s for s in series if s not in known]:
+    known = sorted({c.counter for c in claims})
+    if unknown := [c for c in counters if c not in known]:
         known_list = ", ".join(known)
-        print(f"records: no record holds series {', '.join(unknown)}; the series are {known_list}", file=sys.stderr)
+        print(f"records: no record holds counter {', '.join(unknown)}; the counters are {known_list}", file=sys.stderr)
         return 1
-    origin = "fetched now" if fetch else "as last fetched; --fetch fetches origin first"
-    print(f"records: origin/main, the branches it doesn't contain ({origin}) and every worktree's uncommitted records")
-    for note in notes:
-        print(f"records: {note}")
-    for name in series or known:
-        print("\n".join(render(holdings(claims, name))))
-    return 0
+    report = sys.stderr if bare_id else sys.stdout
+    for line in [*_claim_header(git, fetched=fetch), *(f"records: {n}" for n in notes)]:
+        print(line, file=report)
+    held = [holdings(claims, c) for c in counters or known]
+    for h in held:
+        print("\n".join(render(h)), file=report)
+    if bare_id:
+        print(held[0].next_id())
+        return 0
+    return 1 if any(h.collisions() for h in held) else 0
+
+
+def _claim_header(git: Git, *, fetched: bool) -> list[str]:
+    tip = git.run("log", "-1", "--format=%h of %cs", MAIN, check=False).strip() or "absent"
+    when = "fetched now" if fetched else "as last fetched; --fetch fetches origin first"
+    return [
+        f"records: {MAIN} ({tip}, {when}); its branches and every local branch and worktree on this machine; another"
+        " machine's branches only once pushed and fetched",
+        "records: nothing reserves an id: write the record right after, and renumber what still collides (§5)",
+    ]
 
 
 def git_tracked(git: Git) -> dict[str, str]:
@@ -146,10 +161,13 @@ def _dispatch(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
     p = sub.add_parser("renumber", help="move this branch's records off colliding ids")
     p.add_argument("pairs", nargs="+", metavar="OLD=NEW")
     p.add_argument("--merged", metavar="PR", help="rename the record PR's merge added (a duplicate on main)")
-    commands = (("claimed", "*", "who holds each id"), ("next-id", None, "the next free id, and who holds"))
+    commands = (
+        ("claimed", "*", "who holds each id"),
+        ("next-id", None, "the next free id alone on stdout; who holds each on stderr"),
+    )
     for name, many, text in commands:
         p = sub.add_parser(name, help=f"{text}: main, every branch main doesn't contain, every worktree (reads only)")
-        p.add_argument("series", nargs=many, help="lesson, B, a decision prefix (O) or a roadmap prefix (OD-C)")
+        p.add_argument("counter", nargs=many, help="lesson, B, a decision prefix (O) or a roadmap prefix (OD-C)")
         p.add_argument("--fetch", action="store_true", help="fetch origin first (otherwise as last fetched)")
     args = parser.parse_args(argv)
     root = Path(Git(cwd, env).run("rev-parse", "--show-toplevel").strip())
@@ -157,5 +175,6 @@ def _dispatch(argv: list[str], *, cwd: Path, env: Mapping[str, str]) -> int:
     if args.command == "index":
         return index(root, git)
     if args.command in ("claimed", "next-id"):
-        return claimed(git, [args.series] if isinstance(args.series, str) else args.series, fetch=args.fetch)
+        bare_id = args.command == "next-id"
+        return claimed(git, [args.counter] if bare_id else args.counter, fetch=args.fetch, bare_id=bare_id)
     return renumber(root, git, args.pairs, args.merged)

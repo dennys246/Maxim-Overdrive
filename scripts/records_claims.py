@@ -1,180 +1,221 @@
-"""Who holds each record id now: ``origin/main``, every branch, and every worktree's uncommitted records.
+"""Who holds each record id now: ``origin/main``, every branch and detached worktree, and every worktree's
+uncommitted records.
 
 O177 mints an id "after ``git fetch origin`` and a check of every open branch", but sessions checked ``origin`` alone,
-and three collisions on one day were ids committed on local, unpushed branches in other worktrees. This module does
-the whole check. It reads, from this repository's git and each worktree's directory:
+and the three collisions of 2026-12-17 each involved an id committed on a local, unpushed branch in another worktree.
+This module reads what such a check needs, from this repository's git and each worktree's directory:
 
-- ``origin/main`` and every local and remote-tracking branch it doesn't contain, as last fetched;
-- every worktree's staged and uncommitted records: the names in its index or on its disk that its ``HEAD`` lacks, and
-  the roadmap rows its index or disk holds that its ``HEAD`` doesn't.
+- ``origin/main``: every id at its tip and every id it ever added, so an id main deleted is not handed out again;
+- each branch, local or remote-tracking, and each detached worktree's ``HEAD``, that main doesn't contain: every
+  record and roadmap item it holds (any name main ever gave an id is main's record, so one main renamed since, or a
+  branch carrying main's records, is not a second record);
+- each worktree's staged and uncommitted records: the names in its index or on its disk that its ``HEAD`` lacks, and
+  the roadmap items its index or disk holds that its ``HEAD`` doesn't.
 
-Ids come from record file names, which ``records.read_record`` holds equal to the record's id, so no record is
-parsed; Phase 3 items come from roadmap rows (``lint_ids.roadmap_items``). A **series** is what one counter numbers:
-``lesson``, ``B``, a decision prefix (``O``, ``D``, ``PH2-S``) or a roadmap prefix (``OD-C``).
+What it can't do: it doesn't make anyone run it (that is the owner's ruling on O177), and it closes no race. Two
+sessions that run it before either writes its record get the same id; an id shows to sessions on this machine once
+its file is on disk, so write the record right after. Branches another machine pushed show only after a fetch. The
+generated index's conflict and ``renumber`` (records_layout §5) still settle what slips through.
 
-It only reads. Git runs with ``GIT_OPTIONAL_LOCKS=0``, so no status refresh writes another worktree's index, and
-without ``GIT_DIR``, ``GIT_WORK_TREE`` or ``GIT_INDEX_FILE``, so each worktree's git is its own.
+Ids come from record file names (``records.id_of_file``), which ``records.read_record`` holds equal to each record's
+id, and from roadmap rows (``lint_ids.roadmap_items``). A **counter** is what one series of ids counts in:
+``lesson``, ``B``, a decision prefix (``O``, ``PH2-S``) or a roadmap prefix (``OD-C``). A **lane** is one line of
+work: main; a branch with its remote-tracking copy and its worktree; or a detached worktree. Two lanes holding one id
+is a collision; one lane holding it under two names is a rename.
+
+It only reads. Git runs with ``GIT_OPTIONAL_LOCKS=0``, so no command refreshes another worktree's index, and without
+the variables that point git at a repository (``GIT_DIR`` and the like), so each worktree's git is its own.
 """
 
 from __future__ import annotations
 
 import re
-from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from lint_ids import ROADMAP, roadmap_items
-from records import family_of
-from records_fields import NUMBERED_ID
+from records import id_of_file
 from records_git import Git
 from records_tree import ROOTS
 
 MAIN = "origin/main"
 _UNBORN = "0" * 40
-_LESSON = re.compile(r"(\d+)-")
-_ROADMAP_SERIES = re.compile(r"(OD-[A-Z]+)(\d+)([a-z]?)")
-_WORKTREE_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+_ROADMAP_ID = re.compile(r"(OD-[A-Z]+)(\d+)[a-z]?")
+_REPOSITORY_ENV = frozenset(
+    {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+     "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE"}
+)  # fmt: skip
 
 
 @dataclass(frozen=True, order=True)
 class Claim:
-    """One holder's hold on an id: the series and number it counts in, the id, what holds it (a record's file name
-    or a roadmap row) and who (a branch, or a worktree's uncommitted work)."""
+    """One holder's hold on an id: its counter and number, the id, what holds it (a record's file name, or
+    ``roadmap``), who (``origin/main``, a branch, or a worktree's work) and the lane that holder works in."""
 
-    series: str
+    counter: str
     number: int
     ident: str
     record: str
     holder: str
+    lane: str
+
+
+@dataclass(frozen=True)
+class Holder:
+    """A source of claims: its name, its lane, and the commit it holds (None for a worktree's uncommitted work)."""
+
+    name: str
+    lane: str
+    commit: str | None = None
 
 
 def reading(git: Git, root: Path | None = None) -> Git:
     """``git``, or a worktree's own at ``root``, made to read only (see the module's docstring)."""
-    env = {k: v for k, v in git.env.items() if k not in _WORKTREE_ENV} | {"GIT_OPTIONAL_LOCKS": "0"}
+    env = {k: v for k, v in git.env.items() if k not in _REPOSITORY_ENV} | {"GIT_OPTIONAL_LOCKS": "0"}
     return Git(root or git.root, env)
 
 
-def record_claim(rel: str, holder: str) -> Claim | None:
-    """The claim a record file at repository path ``rel`` makes, or None: not a record, a Known gap (its id is its
-    slug), or a decision whose id is a slug."""
-    family = family_of(rel)
-    if family is None or family.name == "gaps":
-        return None
-    stem = PurePosixPath(rel).name.removesuffix(".md")
-    if family.name == "lessons":
-        m = _LESSON.match(stem)
-        return Claim("lesson", int(m.group(1)), m.group(1), stem, holder) if m else None
-    heads = [stem[:i] for i, c in enumerate(stem) if c == "-" and NUMBERED_ID.fullmatch(stem[:i])]
-    if not heads:
-        return None
-    m = NUMBERED_ID.fullmatch(heads[-1])  # the longest: ``PH2-S2-a-slug`` is PH2-S2, not PH2
-    assert m is not None
-    return Claim(m.group(1), int(m.group(2)), heads[-1], stem, holder)
+def record_claims(names: Iterable[str], holder: Holder) -> list[Claim]:
+    found = ((id_of_file(rel), rel) for rel in names)
+    return [Claim(*i, Path(rel).stem, holder.name, holder.lane) for i, rel in found if i is not None]
 
 
-def row_claims(text: str, holder: str) -> list[Claim]:
-    """The claims a roadmap's rows make. A row is held by its id and its title cell, so a row whose status is edited
-    later still reads as the same item."""
-    out = []
-    for ident, _, row in roadmap_items(text):
-        m = _ROADMAP_SERIES.fullmatch(ident)
-        assert m is not None
-        title = row.split("|")[2].strip() if row.count("|") > 2 else ""
-        out.append(Claim(m.group(1), int(m.group(2)), ident, " ".join(title.split()[:8]), holder))
+def row_ids(text: str | None) -> dict[str, tuple[str, int]]:
+    """Each roadmap item's id in ``text``, with its counter and number."""
+    out = {}
+    for ident, _, _ in roadmap_items(text or ""):
+        m = _ROADMAP_ID.fullmatch(ident)
+        assert m is not None  # roadmap_items yields only ids of this shape
+        out[ident] = (m.group(1), int(m.group(2)))
     return out
 
 
-def ref_claims(git: Git) -> list[Claim]:
-    """What ``origin/main`` and every branch it doesn't contain hold, as last fetched. A branch main contains can
-    claim nothing new: its records are main's, or were renamed on main since."""
-    has_main = git.ok("rev-parse", "-q", "--verify", f"refs/remotes/{MAIN}")
-    refs = git.refs(not_merged_into=MAIN if has_main else None)
-    refs += [(MAIN, git.run("rev-parse", f"refs/remotes/{MAIN}").strip())] if has_main else []
-    roadmaps = git.texts_at([f"{sha}:{ROADMAP}" for _, sha in refs])
-    out: list[Claim] = []
-    for (name, sha), roadmap in zip(refs, roadmaps, strict=True):
-        out += [c for rel in git.names_at(sha, ROOTS) if (c := record_claim(rel, name)) is not None]
-        out += row_claims(roadmap or "", name)
-    return out
+def _row_claims(idents: Iterable[str], rows: Mapping[str, tuple[str, int]], holder: Holder) -> list[Claim]:
+    return [Claim(*rows[i], i, "roadmap", holder.name, holder.lane) for i in sorted(idents)]
 
 
-def worktree_claims(git: Git, worktree: Mapping[str, str], label: str) -> list[Claim]:
-    """What a worktree holds that its ``HEAD`` doesn't: staged or uncommitted records and roadmap rows."""
-    root = Path(worktree["worktree"])
-    own = reading(git, root)
-    head = worktree.get("HEAD", _UNBORN)
-    holder = f"worktree {label} ({worktree.get('branch', 'detached').removeprefix('refs/heads/')}, uncommitted)"
-    committed = set(own.names_at(head, ROOTS)) if head != _UNBORN else set()
-    staged = set(filter(None, own.run("ls-files", "-z", "--", *ROOTS).split("\0")))
-    names = sorted((staged | _on_disk(root)) - committed)
-    out = [c for rel in names if (c := record_claim(rel, holder)) is not None]
-    head_text, index_text = own.texts_at([f"{head}:{ROADMAP}", f":{ROADMAP}"])
+def main_claims(git: Git) -> list[Claim]:
+    """What ``origin/main`` holds: every record at its tip and every one it ever added, and its roadmap's items."""
+    holder = Holder(MAIN, "main", MAIN)
+    ever = git.run("log", "--format=", "--name-only", "--no-renames", "--diff-filter=A", MAIN, "--", *ROOTS)
+    names = set(git.names_at(MAIN, ROOTS)) | set(filter(None, ever.splitlines()))
+    rows = row_ids(git.texts_at([f"{MAIN}:{ROADMAP}"])[0])
+    return record_claims(sorted(names), holder) + _row_claims(rows, rows, holder)
+
+
+def commit_claims(git: Git, holder: Holder) -> list[Claim]:
+    """What ``holder``'s commit holds: its records and its roadmap's items."""
+    assert holder.commit is not None
+    rows = row_ids(git.texts_at([f"{holder.commit}:{ROADMAP}"])[0])
+    return record_claims(git.names_at(holder.commit, ROOTS), holder) + _row_claims(rows, rows, holder)
+
+
+def uncommitted_claims(git: Git, holder: Holder, head: str) -> list[Claim]:
+    """What a worktree (``git`` is its own) holds that its ``head`` doesn't: staged or uncommitted records, and
+    roadmap items its index or disk has."""
+    root = git.root
+    committed = set(git.names_at(head, ROOTS)) if head != _UNBORN else set()
+    staged = set(filter(None, git.run("ls-files", "-z", "--", *ROOTS).split("\0")))
+    on_disk = {p.relative_to(root).as_posix() for prefix in ROOTS for p in (root / prefix).rglob("*.md")}
+    head_text, index_text = git.texts_at([f"{head}:{ROADMAP}", f":{ROADMAP}"])
     disk = root / ROADMAP
-    before = {(c.ident, c.record) for c in row_claims(head_text or "", holder)}
-    for text in (index_text or "", disk.read_text(encoding="utf-8") if disk.is_file() else ""):
-        out += [c for c in row_claims(text, holder) if (c.ident, c.record) not in before]
-    return sorted(set(out))
-
-
-def _on_disk(root: Path) -> set[str]:
-    return {p.relative_to(root).as_posix() for prefix in ROOTS for p in (root / prefix).rglob("*.md")}
+    rows = row_ids(index_text) | row_ids(disk.read_text(encoding="utf-8") if disk.is_file() else None)
+    new_rows = set(rows) - set(row_ids(head_text))
+    return record_claims(sorted((staged | on_disk) - committed), holder) + _row_claims(new_rows, rows, holder)
 
 
 def all_claims(git: Git) -> tuple[list[Claim], list[str]]:
     """Every claim, and a note for each worktree that couldn't be read (gone from disk, or bare)."""
     git = reading(git)
-    claims = ref_claims(git)
-    notes = []
-    worktrees = git.worktrees()
-    main_root = Path(worktrees[0]["worktree"]) if worktrees else git.root
-    for wt in worktrees:
+    has_main = git.ok("rev-parse", "-q", "--verify", f"refs/remotes/{MAIN}")
+    claims = main_claims(git) if has_main else []
+    for name, sha in git.refs(not_merged_into=MAIN if has_main else None):
+        claims += commit_claims(git, Holder(name, name.removeprefix("origin/"), sha))
+    worktrees, notes = _worktrees(git)
+    for wt, label in worktrees:
+        claims += _worktree_claims(git, wt, label, has_main)
+    return sorted(set(claims)), notes
+
+
+def _worktrees(git: Git) -> tuple[list[tuple[dict[str, str], str]], list[str]]:
+    """Each readable worktree with its label (its path from the main checkout's, when inside it), and a note for
+    each one that isn't readable."""
+    found = git.worktrees()
+    main_root = Path(found[0]["worktree"]) if found else git.root
+    out, notes = [], []
+    for wt in found:
         path = Path(wt["worktree"])
-        label = path.relative_to(main_root).as_posix() if path.is_relative_to(main_root) else str(path)
+        label = (path.relative_to(main_root).as_posix() or ".") if path.is_relative_to(main_root) else str(path)
         if "bare" in wt or "prunable" in wt or not path.is_dir():
             notes.append(f"skipped worktree {label}: {'bare' if 'bare' in wt else 'not on disk'}")
-            continue
-        claims += worktree_claims(git, wt, label or ".")
-    return sorted(set(claims)), notes
+        else:
+            out.append((wt, label))
+    return out, notes
+
+
+def _worktree_claims(git: Git, wt: Mapping[str, str], label: str, has_main: bool) -> list[Claim]:
+    """A worktree's uncommitted work, and, on a detached ``HEAD`` main doesn't contain, what that ``HEAD`` added
+    (no branch holds it)."""
+    branch = wt.get("branch", "").removeprefix("refs/heads/")
+    lane, head = branch or f"worktree {label}", wt.get("HEAD", _UNBORN)
+    out = []
+    if not branch and head != _UNBORN and not (has_main and git.ok("merge-base", "--is-ancestor", head, MAIN)):
+        out += commit_claims(git, Holder(f"worktree {label} (detached HEAD)", lane, head))
+    holder = Holder(f"worktree {label} ({branch or 'detached'}, uncommitted)", lane)
+    return out + uncommitted_claims(reading(git, Path(wt["worktree"])), holder, head)
 
 
 @dataclass(frozen=True)
 class Holdings:
-    """The claims of one series, read: who holds each id beyond main, which ids two records hold, and the next."""
+    """The claims of one counter, read: who holds each id beyond main, which ids two lanes hold, and the next."""
 
-    series: str
+    counter: str
     claims: tuple[Claim, ...]
 
     def beyond_main(self) -> dict[str, list[Claim]]:
-        on_main = {c.ident for c in self.claims if c.holder == MAIN}
-        out: dict[str, list[Claim]] = defaultdict(list)
-        for c in self.claims:
-            if c.ident not in on_main:
-                out[c.ident].append(c)
-        return dict(out)
+        on_main = {c.ident for c in self.claims if c.lane == "main"}
+        return self._by_id(c for c in self.claims if c.ident not in on_main)
 
     def collisions(self) -> dict[str, list[Claim]]:
-        """Ids two different records hold (two file names, or two roadmap titles), anywhere."""
-        by_id: dict[str, list[Claim]] = defaultdict(list)
-        for c in self.claims:
-            by_id[c.ident].append(c)
-        return {i: cs for i, cs in by_id.items() if len({c.record for c in cs}) > 1}
+        """Ids two lanes hold as different records. One lane holding an id under two names (a record renamed), or a
+        branch carrying a name main gave the id (main's record, renamed since or not), is not a collision."""
+        return {i: found for i, cs in self._by_id(self.claims).items() if (found := _colliding(cs))}
 
     def next_id(self) -> str:
         n = max((c.number for c in self.claims), default=0) + 1
-        return str(n) if self.series == "lesson" else f"{self.series}{n}"
+        return str(n) if self.counter == "lesson" else f"{self.counter}{n}"
+
+    @staticmethod
+    def _by_id(claims: Iterable[Claim]) -> dict[str, list[Claim]]:
+        out: dict[str, list[Claim]] = {}
+        for c in claims:
+            out.setdefault(c.ident, []).append(c)
+        return out
 
 
-def holdings(claims: Iterable[Claim], series: str) -> Holdings:
-    return Holdings(series, tuple(sorted(c for c in claims if c.series == series)))
+def _colliding(claims: list[Claim]) -> list[Claim]:
+    """The claims of one id that collide, or none: a lane holding it as a record main never held while main holds
+    it, or two lanes besides main holding it as different records. Any name main ever gave the id is main's record, so
+    a branch carrying one is main's copy and drops out."""
+    mains = [c for c in claims if c.lane == "main"]
+    others = [c for c in claims if c.lane != "main" and c.record not in {m.record for m in mains}]
+    if mains and others:
+        return mains + others
+    if any(a.lane != b.lane and a.record != b.record for a in others for b in others):
+        return others
+    return []
+
+
+def holdings(claims: Iterable[Claim], counter: str) -> Holdings:
+    return Holdings(counter, tuple(sorted(c for c in claims if c.counter == counter)))
 
 
 def _holders(claims: list[Claim]) -> list[str]:
-    """Each record an id's claims hold, with who holds it: ``origin/main`` alone where main holds it, since every
-    branch carrying that record carries main's."""
-    by_record: dict[str, list[str]] = defaultdict(list)
+    """Each record an id's claims hold, with who holds it: ``origin/main`` alone where main holds it."""
+    by_record: dict[str, list[str]] = {}
     for c in claims:
-        by_record[c.record].append(c.holder)
+        by_record.setdefault(c.record, []).append(c.holder)
     return [
         f"{record} ({MAIN if MAIN in holders else ', '.join(sorted(set(holders)))})"
         for record, holders in sorted(by_record.items())
@@ -182,13 +223,14 @@ def _holders(claims: list[Claim]) -> list[str]:
 
 
 def render(held: Holdings) -> list[str]:
-    """The lines that report one series: its next free id first, then who holds each id beyond main, then each id
-    two records hold."""
-    lines = [f"{held.series}: next free {held.next_id()}"]
+    """The lines that report one counter: its next free id first, then who holds each id beyond main, then each id
+    two lanes hold."""
+    lines = [f"{held.counter}: next free {held.next_id()}"]
     beyond = held.beyond_main()
     for ident in sorted(beyond, key=lambda i: (beyond[i][0].number, i)):
         lines += [f"  held beyond {MAIN}: {ident}: {h}" for h in _holders(beyond[ident])]
     for ident, claims in sorted(held.collisions().items(), key=lambda kv: (kv[1][0].number, kv[0])):
-        lines.append(f"  COLLISION {ident}: held by {len({c.record for c in claims})} records:")
+        records, lanes = len({c.record for c in claims}), len({c.lane for c in claims})
+        lines.append(f"  COLLISION {ident}: held as {records} records in {lanes} lanes:")
         lines += [f"    {h}" for h in _holders(claims)]
     return lines

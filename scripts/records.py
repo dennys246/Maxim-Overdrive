@@ -218,6 +218,23 @@ def file_name(family: str, ident: object, slug: str) -> str:
     return f"{slug}.md" if str(ident) == slug else f"{ident}-{slug}.md"
 
 
+def id_of_file(rel: str) -> tuple[str, int, str] | None:
+    """The numbered id a record file's name gives, as (counter, number, id), the inverse of ``file_name``: a lesson's
+    counter is ``lesson``, a backlog row's ``B``, a decision's its prefix (``O``, ``PH2-S``). None for a Known gap
+    (its id is its slug), a decision whose id is a slug, or a path that isn't a record. A slug is lowercase, so the
+    longest head that is a numbered id is the id: ``PH2-S2-a-slug`` is PH2-S2, not PH2."""
+    family = family_of(rel)
+    if family is None or family.name == "gaps":
+        return None
+    stem = Path(rel).name.removesuffix(".md")
+    if family.name == "lessons":
+        number = stem.split("-", 1)[0]
+        return ("lesson", int(number), number) if number.isdigit() and "-" in stem else None
+    heads = [stem[:i] for i, c in enumerate(stem) if c == "-" and NUMBERED_ID.fullmatch(stem[:i])]
+    m = NUMBERED_ID.fullmatch(heads[-1]) if heads else None
+    return (m.group(1), int(m.group(2)), heads[-1]) if m else None
+
+
 def split_record(rel: str, text: str) -> tuple[str, str]:
     """(front matter, body): the front matter is between the first line, exactly ``---``, and the next such line."""
     lines = text.split("\n")
