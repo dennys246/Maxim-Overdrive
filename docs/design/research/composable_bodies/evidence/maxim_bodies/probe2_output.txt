@@ -1,0 +1,5 @@
+dup children: ['seg', 'seg']
+dup tools: ['seg_crawl', 'worm_seg_crawl']
+evaluate_failures: []
+root vital_metrics: {'stamina': 1.0}
+disabled: ['leg_fl_walk_to', 'leg_fr_walk_to', 'torso_rest']

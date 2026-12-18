@@ -33,6 +33,11 @@ class SimConfig:
         object.__setattr__(self, "substep_refine", _positive(self.substep_refine, "substep_refine"))
 
     @property
+    def tick_seconds(self) -> float:
+        """One tick's length, derived for the per-tick laws' float arithmetic, never stored."""
+        return self.tick_us / 1_000_000
+
+    @property
     def physics_seconds(self) -> float:
         """One physics step's length, derived for the laws' float arithmetic where it is needed, never stored."""
         return self.physics_every * self.tick_us / 1_000_000

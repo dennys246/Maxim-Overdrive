@@ -19,6 +19,7 @@ from simcore.core.law import Law
 from simcore.core.physics import DEFAULT_LAWS
 from simcore.core.scene import Box
 from simcore.core.simulation import Simulation, TickReport
+from simcore.core.stimuli.lanes import Row
 from simcore.host.recorder import Recorder
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,10 +67,15 @@ def session() -> dict[int, list[LogRecord]]:
 
 
 def start(
-    docs: WorldDocuments | None = None, *, config: SimConfig = T3, laws: Sequence[Law] = DEFAULT_LAWS
+    docs: WorldDocuments | None = None,
+    *,
+    config: SimConfig = T3,
+    laws: Sequence[Law] = DEFAULT_LAWS,
+    rows: Sequence[Row] = (),
 ) -> Simulation:
-    """``docs``' world at construction, under ``laws`` (the splitting bar's reversed tuple, say)."""
-    return Simulation.from_documents(documents() if docs is None else docs, dx_m=DX_M, config=config, laws=laws)
+    """``docs``' world at construction, under ``laws`` (the splitting bar's reversed tuple, say), with ``rows``."""
+    docs = documents() if docs is None else docs
+    return Simulation.from_documents(docs, dx_m=DX_M, config=config, laws=laws, rows=rows)
 
 
 def unnamed() -> Simulation:

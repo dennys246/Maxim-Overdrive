@@ -90,7 +90,8 @@ remote gate passes `PATH`, `HOME`, `LANG` and `GODOT` but not `CHROME`, so the m
   `checkpoint.py` (a loaded state, which `Simulation.restore` adopts at its own tick), `inputs.py` (a world's
   documents read by their formats, and their `Identity`; not `fields.INPUTS`), `applier.py` (stage 2: the
   only code that applies an action, inside the step's window), `imagination.py` (imagined objects as validated specs
-  that become cells)
+  that become cells), `stimuli/` (the SEM stimulus contract's core half: `lanes.py`, row lanes' keys and per-tick
+  digests, `sem_stimuli.md` §5)
 - `src/simcore/adapters/`: `loaders.py` (the file gates: material table, action limits, strict YAML, and `DataPath`,
   the only kind of path the game's data locator hands out) and
   `sem/bridge.py` (the membrane's gate half: environment regions as Maxim SEM Entities, reading frames and writing
@@ -103,7 +104,9 @@ remote gate passes `PATH`, `HOME`, `LANG` and `GODOT` but not `CHROME`, so the m
   the Godot decoders read too, are `client/tests/fixtures/wire/`, made by `scripts/wire_fixtures.py`
 - `src/simcore/host/`: the process that owns the world and talks to clients: `tokens.py` (per-launch tokens),
   `sessions.py` (sessions, `TimeAuthority`, `HostOnly`), `server.py` (the WebSocket handshake, boundaries §5.3),
-  `intent_log.py` (the intent log's format and its reader; sim_core §14), `recorder.py` (`Recorder`, its writer),
+  `intent_log.py` (the intent log's format and its reader; sim_core §14), `intent_log_v0.py` (v0's frozen forms and
+  its migration), `lane_chains.py` (the log's lane chains), `log_step.py` (a logged tick, stepped, and how it
+  ended), `recorder.py` (`Recorder`, its writer),
   `replay.py` (tier-1 replay: a log against the world its documents build) and `environment.py` (the recording
   environment a header reports)
 - `src/simcore/verify/`: the verification harness (`docs/design/verify_harness.md`): convergence studies, agreement
@@ -122,6 +125,8 @@ remote gate passes `PATH`, `HOME`, `LANG` and `GODOT` but not `CHROME`, so the m
   `check_lock.py`, `godot_check.py` (the gate's Godot step), `chrome.py` (the gate's pinned headless Chrome), `golden_run.py` (the golden job), `golden_compare.py` (the golden
   tolerance), `golden_measures.py` (the cut-away, never-colour-alone and tier checks) and `client_fixtures.py` (the
   snapshot fixtures); `constraints/`: the lockfiles
+- `conftest.py` (the root one) loads `tests/_hypothesis_profile.py`, the one Hypothesis profile every test runs
+  under, and refuses a test that leaves it (O193)
 - `docs/code_review.md`: the pre-push review charter. `docs/standards_backlog.md`: rules waiting for a check
 - `docs/maxim_upstream/`: drafts that belong in the Maxim repo (the Exp 64 pre-registration)
 - `docs/lessons_maxim_in_games.md`: what building this game teaches about applying Maxim to games, kept current
@@ -234,9 +239,12 @@ prints how many rules a check enforces and how many only review holds.
 - **Property tests for invariants over input spaces** (Hypothesis): physics conservation, protocol round trips,
   validators that never crash on any input. Guard: B9
 - **Tests are deterministic and fast.** No sleeps, wall clock, real network beyond localhost, or LLM calls in tests.
-  Mark anything over a few seconds `slow` and gate it behind a tier variable. Guard:
+  Every Hypothesis test draws fixed examples, under the one profile the root `conftest.py` loads (O193). Mark anything
+  over a few seconds `slow` and gate it behind a tier variable. Guard:
   `tests/test_determinism.py::test_the_simulation_and_tests_have_no_hidden_sources_of_nondeterminism` (RNG, clock,
-  sleep), B1 (network and LLM calls), B47 (slice tests that wait on server code the scan exempts)
+  sleep), `tests/test_hypothesis_profile.py::test_every_test_runs_under_the_profile_with_fixed_examples_and_no_local_constants`,
+  `tests/test_hypothesis_profile.py::test_no_test_file_seeds_derandomizes_off_or_loads_another_profile`, B1 (network
+  and LLM calls), B47 (slice tests that wait on server code the scan exempts)
 
 ### Review before push
 

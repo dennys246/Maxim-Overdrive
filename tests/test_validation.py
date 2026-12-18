@@ -782,7 +782,9 @@ _spec_like = st.fixed_dictionaries(
 )
 
 
-@settings(max_examples=200, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@settings(
+    max_examples=200, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow]
+)
 @given(spec=_spec_like | _json, origin=st.lists(st.floats(0, 3), min_size=3, max_size=3) | _json)
 def test_an_imagined_object_from_any_json_is_placed_or_refused_and_a_refusal_changes_nothing(
     dx_m, materials, spec, origin
@@ -855,6 +857,27 @@ def test_every_data_loader_loads_or_refuses_one_change_to_its_real_file(tmp_path
         file.write_text(yaml.safe_dump(doc))
         with contextlib.suppress(Refused):  # coded, or the test fails
             load(file)
+
+
+_SECTIONS = [
+    (load, source, key)
+    for load, source in _DATA_FILES
+    for key, value in yaml.safe_load(source.read_text()).items()
+    if isinstance(value, dict)
+]
+
+
+@pytest.mark.parametrize(("load", "source", "key"), _SECTIONS, ids=[f"{s.name}:{k}" for _, s, k in _SECTIONS])
+@pytest.mark.parametrize("value", [None, 7, 2.5, "x", [1], True])
+def test_every_section_of_a_data_file_replaced_by_a_non_mapping_is_refused(tmp_path, load, source, key, value):
+    """The one-change fuzz above reaches a whole section only now and then: one path among a hundred, so a fixed draw
+    (O193) may miss it. Every section, every kind of non-mapping, here."""
+    doc = yaml.safe_load(source.read_text())
+    doc[key] = value
+    (file := tmp_path / source.name).write_text(yaml.safe_dump(doc))
+    with pytest.raises(Refused) as caught:
+        load(file)
+    assert caught.value.code is RefusalCode.BAD_SHAPE
 
 
 @settings(max_examples=150, deadline=None)
