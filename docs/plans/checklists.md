@@ -240,7 +240,9 @@ answered, replaced or carried by those documents (their §10 and §7 tables).
 refusals, the reserved fuel tables, units and provenance on `Field`. Chemistry v1 built (`phase1/chemistry-v1`,
 O179, O190): the chemistry at v1 (transitions, RAMPs, thermal properties, cited compositions, species' c), the
 closure checks with Kirchhoff, retention caps, the cutoff bounds and `node_count`; its review is
-`docs/design/reviews/chemistry_v1/`.
+`docs/design/reviews/chemistry_v1/`. The validity floor built (`phase1/validity-floor`, O197): chemistry v2, each
+reaction's `t_valid_k` with its rate exactly 0 below it, the truncation bounds and `Feeds.largest` retired,
+`cutoff_truncates` classed `retired`; its review is `docs/design/reviews/validity_floor_build/`.
 From step 6c's review: `inputs.build` judges `FuelCatalogue` and then drops it; 6.1, the catalogue's first reader,
 takes it from `WorldInputs` rather than judging it again (Architecture A2's residual).
 

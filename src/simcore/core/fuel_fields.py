@@ -2,11 +2,12 @@
 entries, number them with u16 ids, cite where a value came from, and write amounts that sum to 1.
 
 Here are the converters for those fields (``Element``, ``Amounts``, ``Citation``), the provenance record, and the rules
-both files' constructors apply (``checked``, ``sums_to_one``, ``names_once``, ``duplicate_ids``, ``dangling``), and the
-tolerances more than one fuel module reads (``SUM_TOLERANCE``, ``SURFACE_T_HALF_DIGIT_K``, ``AUTHORED_RELATIVE_ERROR``,
-``KELVIN``), so none imports another's checks for a constant. ``Element`` is here because ``Amounts`` keys by it; only
-compositions (``simcore.core.fuel_composition``) use it. It sits below ``simcore.core.chemistry`` and
-``simcore.core.fuel_catalogue``, which judge their own files' tables; it holds no table of its own.
+both files' constructors apply (``checked``, ``sums_to_one``, ``names_once``, ``duplicate_ids``, ``dangling``), the
+tolerances more than one fuel module reads (``SUM_TOLERANCE``, ``AUTHORED_RELATIVE_ERROR``, ``KELVIN``), so none imports
+another's checks for a constant, and the Hess tolerance (``SURFACE_T_HALF_DIGIT_K``). ``Element`` is here because
+``Amounts`` keys by it; only compositions (``simcore.core.fuel_composition``) use it. It sits below
+``simcore.core.chemistry`` and ``simcore.core.fuel_catalogue``, which judge their own files' tables; it holds no table
+of its own.
 """
 
 from __future__ import annotations
@@ -31,8 +32,8 @@ NAME = Text()
 MAX_ENTRIES = 256
 MAX_PARTS = 32
 # fire_solid §4.6 quotes FDS's surface-T spread to 0.1 K (348.0 to 351.1 °C at 25 kW/m², 300 s); half that digit is
-# the smallest temperature the verification ladder resolves, 1/240 of its 12 K tolerance. §4.2's truncation bound and
-# the Hess tolerance are both this, as heat over a least specific heat.
+# the smallest temperature the verification ladder resolves, 1/240 of its 12 K tolerance. The Hess tolerance is this,
+# as heat over a least specific heat.
 SURFACE_T_HALF_DIGIT_K = 0.05
 # An authored value carries six significant figures: at worst a leading 1, so each is within this, relative, of what
 # its author meant (half a unit in the sixth figure of 1.00000; fire data delta, Physics D1).

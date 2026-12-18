@@ -4,9 +4,9 @@ A recipe file is read by ``RECIPE`` and built by ``Recipe``, which holds that fi
 the one validating constructor over all the loaded tables (the material table, the chemistry, the recipes and the world
 limits), all or nothing: every name a recipe uses resolves, no name is in two namespaces, no id is taken twice or
 reused once retired, every variant's bounds hold, no recipe's largest object exceeds the world's limits alone, the
-loadings fit the void at every corner of the variant box, before and after they melt (the retention cap), each node
-rule reaches through its recipe's thickest part, and no cutoff drops more than fire_solid §4.2's bounds, in mass or
-in temperature.
+loadings fit the void at every corner of the variant box, before and after they melt (the retention cap), and each
+node rule reaches through its recipe's thickest part. What a reaction's validity floor leaves out is not bounded here:
+6.1's runs measure it against FDS (``docs/design/validity_floor.md``, O197 R6).
 Chemistry's own file is ``simcore.core.chemistry``'s; this module is separate because the two files change for
 different reasons (a reaction, a recipe) and together pass the module size limit.
 """
@@ -28,7 +28,6 @@ from simcore.core.fuel_fields import (
     ID,
     NAME,
     PROVENANCE,
-    SURFACE_T_HALF_DIGIT_K,
     Amounts,
     checked,
     dangling,
@@ -44,15 +43,6 @@ from simcore.core.schema import Bad, Field, Format, MapOf, Nested, Real, Schema,
 
 MAX_VARIANTS = 8  # the joint check visits every corner of the variant box: 2**8 = 256 corners at most
 MAX_LENGTH_M = 1000.0  # a scene's extent bound (scene v1), so no recipe admits an object no world could hold
-# fire_solid §4.2 (O179 R2): what the cutoffs may drop, as a fraction of an object's mass, over §4.6's longest graded
-# window. §4.6 grades mass lost at 300 s relatively (tolerance 2.5%) and quotes FDS's own spread to 0.1% of it; half
-# that digit, 0.05%, is 1/50 of the tolerance. At 25 kW/m² FDS's 25R1 run has lost 5.74% of the sample by 300 s
-# (surface density 7.32099 to 6.90074 kg/m²), the smaller of the two cases, so as a fraction of the object it is:
-TRUNCATION_WINDOW_S = 1500.0
-MASS_LOST_AT_300_S = 0.0574  # of the sample, FDS 6.11.1, MaCFP NIST-StMU-FSRI 25R1, as shipped
-MAX_TRUNCATED_MASS = 5e-4 * MASS_LOST_AT_300_S  # 2.87e-5
-# ... and the heat they leave unabsorbed or unreleased, as a temperature: half the last digit of §4.6's surface-T spread
-MAX_TRUNCATED_TEMPERATURE_K = SURFACE_T_HALF_DIGIT_K
 
 
 @dataclass(frozen=True)
@@ -265,7 +255,7 @@ class FuelCatalogue:
     def __post_init__(self) -> None:
         object.__setattr__(self, "recipes", tuple(self.recipes))
         checks = (_names_once, _ids_once, _references_resolve, _within_limits, _loadings_fit, _melts_retained)
-        for check in (*checks, _nodes_reach, _cuts_negligible):
+        for check in (*checks, _nodes_reach):
             check(self)
 
     @property
@@ -274,8 +264,8 @@ class FuelCatalogue:
 
     @cached_property
     def feeds(self) -> Feeds:
-        """The chemistry's feed graph, built once: the retention cap and the truncation bounds read it at every
-        corner of every recipe's variant box (Trust T2)."""
+        """The chemistry's feed graph, built once: the retention cap reads it at every corner of every recipe's
+        variant box (Trust T2)."""
         return Feeds.of(self.chemistry)
 
 
@@ -334,7 +324,7 @@ def first_node_m(recipe: Recipe, chemistry: Chemistry) -> float:
     """fire_solid §1.2: a recipe's first node, sqrt(alpha x ``FIRST_NODE_TIME_S``), with alpha the least k / (rho c) of
     its components and loadings at T∞,max + δ, where nodes are allocated at insertion. The solid sizes its nodes from
     this, and the catalogue judges their reach from it, so the two can't disagree."""
-    t_k = chemistry.cutoff.lowest_cut_k
+    t_k = chemistry.cutoff.lowest_floor_k
     held = sorted({*recipe.components, *recipe.loadings})
     alpha = min(
         chemistry.property_at(n, "conductivity", t_k)
@@ -410,13 +400,15 @@ def _melts_retained(cat: FuelCatalogue) -> None:
     density, joint across all loadings)."""
     density = {n: c.density_kg_m3 for n, c in cat.chemistry.components.items()}
     feeds = cat.feeds
+    # what no corner changes, found once: each component's density as the least dense liquid it can become
+    held = {n: _liquid_density(n, feeds, density) for n in sorted(density)}
     for recipe in cat.recipes:
         for name in sorted(recipe.components):
             if liquids := feeds.liquids_reached(name):
                 message = f"recipe {recipe.name}: its skeleton's {name} can become {liquids[0]}, and nothing holds it"
                 raise Refused(message, code=RefusalCode.RETENTION_CAP, field="components")
         for corner in _corners(recipe):
-            volume = math.fsum(kg / _liquid_density(n, feeds, density) for n, kg in sorted(corner.items()))
+            volume = math.fsum(kg / held[n] for n, kg in sorted(corner.items()))
             if volume > recipe.void_fraction:
                 message = (
                     f"recipe {recipe.name}: its melted loadings fill {volume:g} of a {recipe.void_fraction:g} void"
@@ -428,52 +420,3 @@ def _liquid_density(name: str, feeds: Feeds, density: Mapping[str, float]) -> fl
     """The density ``name`` is held at in the void once melted: the least of the liquids it can become, else its own."""
     liquids = feeds.liquids_reached(name)
     return min(density[n] for n in liquids) if liquids else density[name]
-
-
-def _cuts_negligible(cat: FuelCatalogue) -> None:
-    """At every corner of the variant box, what the cutoffs may leave undone over ``TRUNCATION_WINDOW_S`` is within
-    fire_solid §4.2's bounds, in mass and in heat (``_truncated``), each reactant weighed by its largest share. What
-    no corner changes (each cut reaction's k(T_cut)·t, each component's c at T∞,max + δ) is found once."""
-    chem = cat.chemistry
-    cuts = [
-        _Cut(r.reactant, min(r.n, 1.0), r.rate_per_s(r.t_cut_k) * TRUNCATION_WINDOW_S, abs(r.heat_of_reaction_j_kg))
-        for _, r in sorted(chem.reactions.items())
-    ]
-    low = chem.cutoff.lowest_cut_k
-    c = {n: chem.property_at(n, "specific_heat", low) for n in sorted(chem.components)}
-    for recipe in cat.recipes:
-        for corner in _corners(recipe):
-            _truncated(cuts, c, cat.feeds.largest(recipe.components, recipe.bulk_density_kg_m3, corner), recipe.name)
-
-
-@dataclass(frozen=True)
-class _Cut:
-    """A cut reaction as the bounds read it: its reactant, min(n, 1), k(T_cut)·t and |ΔH|."""
-
-    reactant: str
-    order: float
-    kt: float
-    heat_j_kg: float
-
-
-def _truncated(cuts: Sequence[_Cut], c: Mapping[str, float], largest: Mapping[str, float], recipe: str) -> None:
-    """Σ w^min(n,1)·k(T_cut)·t of the object's mass within ``MAX_TRUNCATED_MASS``, and that mass's Σ|ΔH| over c̄, the
-    least specific heat ``c`` at T∞,max + δ of any component the object can hold, within
-    ``MAX_TRUNCATED_TEMPERATURE_K``; w is each reactant's largest share (``Feeds.largest``). A layer's rate is
-    k·rho0·(rho/rho0)^n, so a component at share w loses at most k·w^n·t of the object for n < 1, and k·w·t for n ≥ 1
-    (Physics P2). The heat is per kilogram of the object (O190 R5): in a burnt-out node it lands on less mass (known
-    gap ``cutoff-heat-bound-is-per-kilogram-of-the-object``)."""
-    dropped, heat = [], []
-    for cut in cuts:  # in reaction name order
-        w = largest[cut.reactant]
-        kg = w**cut.order * cut.kt if w > 0.0 else 0.0
-        dropped.append(kg)
-        heat.append(kg * cut.heat_j_kg)
-    if (mass := math.fsum(dropped)) > MAX_TRUNCATED_MASS:
-        message = f"recipe {recipe}: its cutoffs drop {mass:g} of its mass, over {MAX_TRUNCATED_MASS:g}"
-        raise Refused(message, code=RefusalCode.CUTOFF_TRUNCATES, field="t_cut_k")
-    c_bar = min(c[n] for n, w in sorted(largest.items()) if w > 0.0)
-    if (rise := math.fsum(heat) / c_bar) > MAX_TRUNCATED_TEMPERATURE_K:
-        limit = MAX_TRUNCATED_TEMPERATURE_K
-        message = f"recipe {recipe}: its cutoffs leave {rise:g} K of heat, over {limit:g} K"
-        raise Refused(message, code=RefusalCode.CUTOFF_TRUNCATES, field="t_cut_k")

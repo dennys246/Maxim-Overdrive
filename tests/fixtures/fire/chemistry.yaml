@@ -1,6 +1,6 @@
 # Synthetic chemistry for the 6.0a tests (README.md): not a real material's data.
-version: 1
-cutoff:  # fire_solid §4.2 (O179): every reaction's t_cut_k is at least ambient_cap_c + 273.15 + margin_k
+version: 2
+cutoff:  # O179, O197: every reaction's validity floor, t_valid_k, is at least ambient_cap_c + 273.15 + margin_k
   ambient_cap_c: 20.0
   margin_k: 5.0
   provenance:
@@ -83,7 +83,7 @@ reactions:
     a_per_s: 1.0e+10
     e_j_mol: 1.5e+5
     n: 1.0
-    t_cut_k: 400.0
+    t_valid_k: 400.0
     heat_of_reaction_j_kg: 4.0e+5
     heat_reference_k: 600.0
     yields: {char_like: 0.25, volatiles_like: 0.65, water_like: 0.1}
@@ -91,7 +91,7 @@ reactions:
       a_per_s: {tag: engineering, source: "synthetic test fixture"}
       e_j_mol: {tag: engineering, source: "synthetic test fixture"}
       n: {tag: engineering, source: "synthetic test fixture"}
-      t_cut_k: {tag: engineering, source: "synthetic test fixture"}
+      t_valid_k: {tag: engineering, source: "synthetic test fixture"}
       heat_of_reaction_j_kg: {tag: engineering, source: "synthetic test fixture"}
       heat_reference_k: {tag: engineering, source: "synthetic test fixture"}
       yields: {tag: engineering, source: "synthetic test fixture"}
