@@ -87,12 +87,13 @@ class Scripted:
         return answer(content)
 
 
-def entry(name: str, *, t2: bool = False, t3: bool = False, pack: int = 5) -> pipelines.Entry:
+def entry(name: str, *, t2: bool = False, t3: bool = False, pack: int = 5, step: str = "P") -> pipelines.Entry:
     """A pipeline entry: one of ``pipelines.yaml``'s by name, or a T2 or T3 one built here (the file has none yet)."""
     if not t2:
         return pipelines.pipeline(name)
     raw = {
-        "what": "a test pipeline", "pack": pack, "arm": "B3", "model": "R", "engine": "engine-1", "thinking": False,
+        "what": "a test pipeline", "step": step, "pack": pack, "arm": "B3", "model": "R", "engine": "engine-1",
+        "thinking": False,
         "t2": True, "t3": t3, "view": "view-1" if t3 else None,
     }  # fmt: skip
     return pipelines.entry(name, raw)

@@ -252,12 +252,20 @@ def test_the_shipped_pipelines_are_step_ps_two_arms_on_stage_1bs_loop_alone() ->
 
 
 def _entry(**over: Any) -> dict[str, Any]:
-    base = {"what": "a test", "pack": 5, "arm": "B3", "model": "R", "engine": "engine-1", "thinking": False}
+    base = {
+        "what": "a test",
+        "step": "P",
+        "pack": 5,
+        "arm": "B3",
+        "model": "R",
+        "engine": "engine-1",
+        "thinking": False,
+    }
     return {**base, "t2": False, "t3": False, "view": None, **over}
 
 
 def _pipelines(tmp_path: Path, entries: Any, **top: Any) -> Path:
-    raw = {"format": "specgen1c-pipelines", "version": 1, "pipelines": entries, **top}
+    raw = {"format": "specgen1c-pipelines", "version": 2, "pipelines": entries, **top}
     return _yaml(tmp_path, "pipelines.yaml", raw)
 
 
@@ -310,7 +318,7 @@ def test_the_pipelines_reader_refuses_what_isnt_its_format(tmp_path: Path, case:
 
 @pytest.mark.parametrize(
     ("top", "match"),
-    [({"format": "specgen1c-engine"}, "isn't 'specgen1c-pipelines'"), ({"version": 2}, "version")],
+    [({"format": "specgen1c-engine"}, "isn't 'specgen1c-pipelines'"), ({"version": 1}, "version")],
 )
 def test_the_pipelines_file_is_held_to_its_format_and_version(tmp_path: Path, top: Any, match: str) -> None:
     with pytest.raises(FileRefused, match=match):
