@@ -214,34 +214,35 @@ Simulation.frames -> FrameView                                   # the latest pu
 
 ## 9. The per-tick digest
 
-- **Scheme `sha256/raw-2` (5b), two-level,** versioned in the header. Each member has its own SHA-256 over its bytes. The
-  tick digest is a SHA-256 over: the scheme tag; the tick and `topology_version`; then, per member in order, its name,
-  its numpy `dtype.str`, its ndim, its shape and its 32-byte member digest. Integers are u64 little-endian; a string
-  is its u64 length and its UTF-8 bytes.
+- **Scheme `sha256/raw-2` (5b), two-level,** versioned in the header. Each member has its own SHA-256 over its bytes.
+  The tick digest is a SHA-256 over: the scheme tag; the tick and `topology_version`; then, per member in order, its
+  name, its numpy `dtype.str`, its ndim, its shape and its 32-byte member digest. Integers are signed 64-bit
+  little-endian; a string is its u64 length and its UTF-8 bytes.
 - **A member's bytes:** an array's C-order little-endian bytes. A record member (`dtype.str` `"rec"`, shape its row
-  count) writes each row in order, each row's columns in its table's declared order (a vector column component by
-  component), strings and integers as above, reals as f64 little-endian, a list as its u64 length then its items;
-  a trailing counter follows the last row as a u64.
+  count) writes each row, its columns in declared order (a vector component by component), strings and integers as
+  above, reals as f64 little-endian, a list as its u64 length then its items; a trailing counter follows the last row as
+  a u64.
 - **Members, in order:**
   1. each digested cell field, named for it, in registry order;
   2. `sources`, by key: key, point, radius, power and the tick it took effect;
   3. `source_exposure`, closed segments by key, then tick: key, point, radius, power and ticks stood;
   4. `regions`, by name: name, id, solid (0 or 1) and the c14n-1 digest text of
      `{"bounds_m": [min, max], "centroid_m": c}` in metres;
-  5. `records`, the tick's in key order, `join`, `leave` and lifecycle lines included: index, refusal number
+  5. `records`, the tick's in key order, lines included: index, refusal number
      (`refusals.py`'s enum order from 1; 0 none), effect count, each effect's destroyed cells, volume and absorbed
      energy, then a lifecycle line's `actor_id` and reason number (O221);
-  6. `pilots` (`torch_pilot.md` §2), live from 5b's `kindle`;
-  7. the actor table (`tile_and_client.md` §2.2's columns) then its motion state (waypoints a list), by `actor_id`, then `last_actor_id`;
-  8. each digested `body_points` field, in registry order, points in site-set order;
-  9. the item table by `item_id`, then `next_item_id`.
-- **Not members:** `WorkCounters` (bar 6 checks them apart), loads (they never outlive their record) and
-  `sem_stimuli.md` §5's per-lane digests, which are their own.
+  6. `pilots` (`torch_pilot.md` §2): live rows, each actor's ready tick, the live count;
+  7. the actor table (`tile_and_client.md` §2.2's columns, `body_key`, appearance) then its motion state (waypoints a
+     list), by `actor_id`, then `last_actor_id`;
+  8. each digested `body_points` field, in registry order, points in site-set order (from 5b PR 3);
+  9. the item table by `item_id`, then `next_item_id` and `rested_version`.
+- **Not members:** `WorkCounters` (bar 6 checks them), loads (they never outlive their record) and
+  `sem_stimuli.md` §5's per-lane digests.
 - **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest.
   A member is rehashed only when its key moves (a field's `field_version`, the regions' included; a source member's
-  rows; records every tick; 7–9 a version their window bumps on close), so a replay hashes the live run's bytes.
-- **A checkpoint** holds members 1–4's and 6–9's state and digests, the tick and the last published frame, in memory, taken
-  only where the live digest reflects it; step 9's save serializes it (O113).
+  rows; records every tick; 6–9 a version their window bumps on close), so a replay hashes the live run's bytes.
+- **A checkpoint** holds members 1–4's and 6–9's state and digests, the tick and the last published frame, in memory,
+  taken only where the live digest reflects it; step 9's save serializes it (O113).
 - **Cost on the T3 tile** (step 6a, `reviews/sim_digest/delta_performance.md`): 30–40% more per physics or strike
   tick.
 

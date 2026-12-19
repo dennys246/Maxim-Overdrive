@@ -105,13 +105,21 @@ _good_cylinder = {"kind": "cylinder", "center_xy_m": [1.5, 1.5], "radius_m": 0.3
 _good_box = {"min_m": [1.2, 1.2, 0.0], "max_m": [1.6, 1.6, 0.4], "material": "steel"}
 
 
+# How many times more often a primitive keeps every number valid than it has any one choice of numbers replaced. A
+# scene is refused whole if any primitive in it is, so with 1 the scene test's reach sat under its own floors: over
+# 12 seeds (5b PR 2), constructed 26.8% mean, 18.3% min, against a 30% floor. With 4, its minimums are 50.0%
+# constructed, 40.0% valid and 37.3% masked (means 57.3%, 48.7%, 46.4%), and 43% of boxes and 44% of cylinders still
+# carry a number from the whole line (owner's ruling: improve the generator, keep the bars).
+_KEEP_VALID = 4
+
+
 @st.composite
 def _primitive(draw: st.DrawFn) -> dict[str, Any]:
     """A valid primitive with none, one or every number replaced by one from the whole number line, so examples
     reach both the constructor's refusals and, when they pass, the voxelizer."""
     raw: dict[str, Any] = dict(draw(st.sampled_from([_good_cylinder, _good_box])))
     numeric = [k for k in raw if k not in ("kind", "material")]
-    for key in draw(st.sampled_from([[], *[[k] for k in numeric], numeric])):
+    for key in draw(st.sampled_from([*([[]] * _KEEP_VALID), *[[k] for k in numeric], numeric])):
         if isinstance(raw[key], list):
             raw[key] = [draw(_any_number) for _ in raw[key]]
         else:
@@ -167,7 +175,8 @@ def test_an_imagined_object_with_any_numbers_is_placed_or_refused(reach):
     # makes several of, so they overstated reach: main at 2109aa1 passed the 40% floor at 189 constructor calls in 400
     # examples, while 97 examples (24%) built a primitive, 74 (18.5%) a valid one and 14 (3.5%) a mask. Here, on this
     # test's own examples (derandomize seeds from the test's source, so the two drew different ones), under the fixed
-    # profile (O193): 128 (32%), 103 (25.75%) and 20 (5%). The floors sit under both, so the fuzzer can't drift back.
+    # profile (O193): 128 (32%), 103 (25.75%) and 20 (5%); since 5b PR 2's `_KEEP_VALID`, 177, 164 and 22. The floors
+    # sit under every count, so the fuzzer can't drift back.
     assert reach["examples constructed"] >= 0.2 * reach["examples"], reach
     assert reach["examples valid"] >= 0.15 * reach["examples"], reach
     assert reach["examples masked"] >= 0.02 * reach["examples"], reach
@@ -186,8 +195,8 @@ def test_a_scene_with_any_numbers_is_built_or_refused(reach):
         reach["on"] = 0
 
     run()
-    # Past the reader's field rules, as above, under the fixed profile (O193): 104 of 300 (35%, was 100%); valid 85
-    # (28%) and masked 84 (28%).
+    # Past the reader's field rules, as above, under the fixed profile (O193): 194 of 300 (65%), valid 162 (54%) and
+    # masked 152 (51%) since 5b PR 2's `_KEEP_VALID` (before it, 104 (35%), 85 and 84, at the top of its seeds' spread).
     assert reach["constructed"] >= 0.3 * reach["examples"], reach
     assert reach["valid"] >= 0.2 * reach["examples"], reach
     assert reach["masked"] >= 0.1 * reach["examples"], reach

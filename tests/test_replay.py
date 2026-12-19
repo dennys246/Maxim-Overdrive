@@ -29,7 +29,7 @@ from simcore.adapters.loaders import read_log_text, read_yaml
 from simcore.core import heat
 from simcore.core.config import T3
 from simcore.core.inputs import WorldDocuments
-from simcore.core.intents import Strike
+from simcore.core.intents import LogRecord, Strike
 from simcore.core.physics import DEFAULT_LAWS
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation
@@ -111,7 +111,9 @@ def test_a_restored_state_that_differs_fails_the_segments_first_tick_digest():
     its first tick digest at the latest, so the log needs no slot for the state it starts from."""
     _, text = _segment_from_checkpoint(at=4, ticks=6)
     other = session()
-    struck = dataclasses.replace(other[3][0], params=Strike(5.0e5, 0.2, None), target="crate_far")  # on its region
+    strike = other[3][0]
+    assert isinstance(strike, LogRecord)
+    struck = dataclasses.replace(strike, params=Strike(5.0e5, 0.2, None), target="crate_far")  # on its region
     other[2] = [*other[2], dataclasses.replace(struck, apply_tick=2, issued_tick=2, observed_tick=1, seq=99)]
     sim = start()
     run(recorder(sim, Tape()), 3, other)

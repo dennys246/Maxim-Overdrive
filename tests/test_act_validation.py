@@ -14,6 +14,7 @@ from collections.abc import Callable
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -551,36 +552,41 @@ def test_no_input_crashes_the_modulator_or_leaves_a_bad_cell(dx_m, affordance, p
 _BIG = 2**31  # one past the wire's i32
 
 
+def _bad(value: object) -> Any:
+    """A value of the wrong type, passed where a typed act's constructor expects another, as a payload would."""
+    return value
+
+
 @pytest.mark.parametrize(
     ("build", "code", "field"),
     [
         (lambda: Move((0, 0)), RefusalCode.OUT_OF_RANGE, "dir"),
-        (lambda: Move((1, 2, 3)), RefusalCode.BAD_SHAPE, "dir"),
-        (lambda: Move("ab"), RefusalCode.BAD_SHAPE, "dir"),
-        (lambda: Move((1.0, 0)), RefusalCode.NOT_INT, "dir"),
-        (lambda: Move((True, 0)), RefusalCode.NOT_INT, "dir"),
+        (lambda: Move(_bad((1, 2, 3))), RefusalCode.BAD_SHAPE, "dir"),
+        (lambda: Move(_bad("ab")), RefusalCode.BAD_SHAPE, "dir"),
+        (lambda: Move(_bad((1.0, 0))), RefusalCode.NOT_INT, "dir"),
+        (lambda: Move(_bad((True, 0))), RefusalCode.NOT_INT, "dir"),
         (lambda: Move((_BIG, 0)), RefusalCode.OUT_OF_RANGE, "dir"),
-        (lambda: MoveTo((1, 2, 3)), RefusalCode.BAD_SHAPE, "target_mm"),
-        (lambda: MoveTo(None), RefusalCode.BAD_SHAPE, "target_mm"),
-        (lambda: MoveTo((1, math.nan)), RefusalCode.NOT_INT, "target_mm"),
-        (lambda: Kindle((0, 0), 10), RefusalCode.BAD_SHAPE, "point_mm"),
+        (lambda: MoveTo(_bad((1, 2, 3))), RefusalCode.BAD_SHAPE, "target_mm"),
+        (lambda: MoveTo(_bad(None)), RefusalCode.BAD_SHAPE, "target_mm"),
+        (lambda: MoveTo(_bad((1, math.nan))), RefusalCode.NOT_INT, "target_mm"),
+        (lambda: Kindle(_bad((0, 0)), 10), RefusalCode.BAD_SHAPE, "point_mm"),
         (lambda: Kindle((0, 0, 0), 0), RefusalCode.OUT_OF_RANGE, "duration_ticks"),
         (lambda: Kindle((0, 0, 0), _BIG), RefusalCode.OUT_OF_RANGE, "duration_ticks"),
-        (lambda: Kindle((0, 0, 0), 1e3), RefusalCode.NOT_INT, "duration_ticks"),
-        (lambda: Douse({"x": 1}), RefusalCode.BAD_SHAPE, "point_mm"),
+        (lambda: Kindle((0, 0, 0), _bad(1e3)), RefusalCode.NOT_INT, "duration_ticks"),
+        (lambda: Douse(_bad({"x": 1})), RefusalCode.BAD_SHAPE, "point_mm"),
         (lambda: Douse((0, 0, -_BIG - 1)), RefusalCode.OUT_OF_RANGE, "point_mm"),
-        (lambda: Grab(b"abc"), RefusalCode.BAD_SHAPE, "point_mm"),
-        (lambda: Grab((0, 0, "1")), RefusalCode.NOT_INT, "point_mm"),
-        (lambda: Drop(np.array([0, 0, 0])), RefusalCode.BAD_SHAPE, "point_mm"),
-        (lambda: Drop((0, 0, Decimal(1))), RefusalCode.NOT_INT, "point_mm"),
+        (lambda: Grab(_bad(b"abc")), RefusalCode.BAD_SHAPE, "point_mm"),
+        (lambda: Grab(_bad((0, 0, "1"))), RefusalCode.NOT_INT, "point_mm"),
+        (lambda: Drop(_bad(np.array([0, 0, 0]))), RefusalCode.BAD_SHAPE, "point_mm"),
+        (lambda: Drop(_bad((0, 0, Decimal(1)))), RefusalCode.NOT_INT, "point_mm"),
         (lambda: Posture(""), RefusalCode.BAD_IDENTITY_KEY, "name"),
         (lambda: Posture("a:b"), RefusalCode.BAD_IDENTITY_KEY, "name"),
-        (lambda: Posture(3), RefusalCode.BAD_IDENTITY_KEY, "name"),
+        (lambda: Posture(_bad(3)), RefusalCode.BAD_IDENTITY_KEY, "name"),
         (lambda: Gaze(_BIG, 0), RefusalCode.OUT_OF_RANGE, "yaw_mrad"),
-        (lambda: Gaze(0, 0.5), RefusalCode.NOT_INT, "pitch_mrad"),
+        (lambda: Gaze(0, _bad(0.5)), RefusalCode.NOT_INT, "pitch_mrad"),
         (lambda: Regulate("warmth:x", "shiver", 1), RefusalCode.BAD_IDENTITY_KEY, "need"),
-        (lambda: Regulate("warmth", None, 1), RefusalCode.BAD_IDENTITY_KEY, "effector"),
-        (lambda: Regulate("warmth", "shiver", Fraction(1, 2)), RefusalCode.NOT_INT, "value"),
+        (lambda: Regulate("warmth", _bad(None), 1), RefusalCode.BAD_IDENTITY_KEY, "effector"),
+        (lambda: Regulate("warmth", "shiver", _bad(Fraction(1, 2))), RefusalCode.NOT_INT, "value"),
     ],
 )
 def test_every_v1_act_refuses_a_malformed_parameter_by_code_and_field(build, code, field):
