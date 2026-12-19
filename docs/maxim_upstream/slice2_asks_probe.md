@@ -41,6 +41,9 @@ for k in ("proposal_without_action", "proposal_completed_without_action"):
     print(f"C23 correction[{k}]:", PLANNING_CORRECTIONS[k])
 ```
 
+The two corrections it prints are sent only under planning liveness, which is opt-in (D13) and off by default for
+the AUT and the CLI.
+
 Output:
 
 ```text

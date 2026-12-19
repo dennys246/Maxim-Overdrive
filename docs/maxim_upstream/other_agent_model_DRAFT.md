@@ -79,10 +79,10 @@ scan of `src/maxim` finds no module naming `PerceivedAuthority*` besides `agents
 2. **What should the agent hold about another agent?** The game needs, at the least, the other's state as perceived (in
    danger, hurt), what they can do and what they will likely do next. Biology separates these: tracking another's body
    and actions is perception, and inferring goals and beliefs from action is its own competence (Premack and Woodruff
-   1978; Frith and Frith 2006; as inverse planning, Baker, Saxe and Tenenbaum 2009). Does Maxim want one mechanism or
-   two, and does either belong in `autonomic_layer.md` §3.4's cause-keyed rows, the fabric's §B identity, or a plan of
-   its own? Is perceiving a conspecific's distress the input Exp 61's line lacks, so an observer can learn from what it
-   sees rather than from a transferred bundle?
+   1978; Frith and Frith 2006; as inverse planning, Baker, Saxe and Tenenbaum 2009; Overdrive's reading, unreviewed).
+   Does Maxim want one mechanism or two, and does either belong in `autonomic_layer.md` §3.4's cause-keyed rows, the
+   fabric's §B identity, or a plan of its own? Is perceiving a conspecific's distress the input Exp 61's line lacks, so
+   an observer can learn from what it sees rather than from a transferred bundle?
 3. **`PerceivedAuthorityTracker`'s deferral.** `cleanup_wave.md` deferred its three consumers to "B1" and "the next
    memory-consolidation pass". Have those triggers come and gone, and is the tracker the intended seed of a per-agent
    belief? Either way `docs/user/dm-campaigns.md` states as fact what isn't wired (#1686's class).

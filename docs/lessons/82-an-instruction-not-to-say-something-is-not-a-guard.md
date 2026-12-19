@@ -1,7 +1,7 @@
 ---
 version: 1
 id: 82
-slug: an-instruction-not-to-say-something-guarded-nothing-twice
+slug: an-instruction-not-to-say-something-is-not-a-guard
 title: "An instruction not to say something is not a guard: Maxim measured one failing, and our levers were the inputs"
 date: '2026-12-19'
 section: Acting, refusals and learning

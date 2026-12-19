@@ -34,3 +34,26 @@ delta round.
 | A10 | Each draft says what slice 2 is; S2-3, R7, H2, O199 and JP1 are glossed or dropped. |
 
 Also: the four new drafts and lesson 82 were rewrapped at 120 columns.
+
+## Fold of delta round 1 (`delta1.md`, on `b16f35a1`)
+
+Folded by the author on top of `b16f35a1`. Statuses: none set here; delta round 2 sets them.
+
+| Finding | What was done |
+|---|---|
+| D1 | `legible_refusal_DRAFT.md` §1: #1743's decision applies under opt-in planning liveness (D13; off by default in `agent_loop.py` and `bootstrap.py`, off for the AUT and the CLI); with it off, both paths drop a no-action answer and record the marker an error or a stale drop records, so a decline can't be told from a failure. Q1 asks for a decline distinct from an error or a stale drop, and asks §2 only "under planning liveness". Row OD-C23 reworded. The probe appendix says its two corrections are liveness-on only. |
+| D2 | O227 quotes the relay's words naming (b) ("Deadlock: (b). …") beside the owner's, and says the owner's own words don't name (b). |
+| D3 | The acceptance note cites HANDLE (`reachy_app_maxim_seams.md`, `maxim_ui.md`), says v7 puts A4's constructor "beside `MaximHandle`" for an agent the host steps, and asks the plan to name HANDLE as its sibling seam. |
+| D4 | The tier A paragraph adds the trigger: the upstream lane's next run (O77) checks the plan is in Maxim's `docs/plans/` and item 3 says so, or tells the owner the wait is back. |
+| N-a | Lesson 82's slug and file renamed to `an-instruction-not-to-say-something-is-not-a-guard`. |
+| N-b | OD-C23's §4 and row point to OD-C24. |
+| N-c | The README's appendix row says to paste the probe and use links to the public repository at a commit when posting. |
+| N-d | "A mutual wait" says "ruled below, not posted"; the note says the owner chose (b). |
+| N-e | The README row says OD-C24 rests on reading a two-line function, with no probe. |
+| N3 | C21 Q2's citations labelled "Overdrive's reading, unreviewed". |
+| N5 | Carried to the hand-off: `slice2_verdict.md:38` still carries the reading OD-C23 corrects; the owner amends it or not. |
+
+**Gate on `b16f35a1`** (mini, 3.14): 1 failed, 9,966 passed, 10 xfailed. The failure was
+`tests/test_check_plan.py::test_the_real_plan_passes`: `docs/plans/foundations_plan.md` must list every Phase 3 id,
+and OD-C21 to OD-C24 were missing. They are added to its "Not in it yet" list. `scripts/lint_standards.py` doesn't run
+that check, so the local lint missed it.

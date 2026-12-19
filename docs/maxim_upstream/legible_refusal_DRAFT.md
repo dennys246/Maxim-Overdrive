@@ -18,16 +18,19 @@ prompts and components for refuse/refusal of a request, decline, declined, won't
 acknowledg(e/ment), backchannel, account, comply/compliance, obey/disobey, explain its choice, why it chose; Maxim's
 issues (with `gh`) for refuse, refusal and decline. Found:
 
-- **Declining is already decided, for one path.** #1743's owner decision (2026-11-24,
-  `runtime/loop_intake.py::accept_llm_proposal`, `declined_is_failure`): on the deliberation path, an answer with no
-  action is "a turn deliberately declined, dropped with no retry"; on §2's path it is a planning failure, retried with
-  a correction ("Your last answer called no tool. Every answer must call exactly one of your tools",
-  `agents/prompt_builder.py::PLANNING_CORRECTIONS`). The docstring adds that "no shipped loop runs planning liveness
-  with a deliberation today", so the declined branch guards a future loop. A decline records the `_deliberation_noop`
-  marker (`_record_declined_turn`), with a reason string for the sim bridge. It has no type of its own, no reason
-  drawn from the decision, and no addressee, and nothing voices it to the one who asked. #1796 shows the narrator
-  reading the marker as `{"success": true}`; how it should render ("(declined to act)" is one option) is an open owner
-  decision.
+- **Declining is already decided, and on the default loops it can't be told from a failure.** #1743's owner decision
+  (2026-11-24, `runtime/loop_intake.py::accept_llm_proposal`, `declined_is_failure`) applies under planning liveness,
+  which is opt-in (bugs ledger D13; `planning_liveness=False` by default in `runtime/agent_loop.py` and
+  `runtime/bootstrap.py`, and off for the AUT and the CLI): with it on, an answer with no action is "a turn deliberately
+  declined, dropped with no retry" on the deliberation path, and on §2's path a planning failure retried with a
+  correction ("Your last answer called no tool. Every answer must call exactly one of your tools",
+  `agents/prompt_builder.py::PLANNING_CORRECTIONS`). With it off, the default, "both callers drop the answer alike": a
+  turn with no action is dropped with no retry and, on a fresh input's turn, records the `_deliberation_noop` marker
+  (`_record_declined_turn`), the same marker an error or a stale drop records, with a reason string for the sim bridge.
+  So today a decline exists, but it has no type of its own, no reason drawn from the decision and no addressee; it can't
+  be told from a failure, and nothing voices it to the one who asked.
+#1796 shows the narrator reading the marker as `{"success": true}`; how it should render ("(declined to act)" is one
+option) is an open owner decision.
 - **The why exists, as telemetry.** `deferred/decision_provenance.md` (stages 1 and 2 shipped) puts
   `score_components`, `runner_up_score` and `learned_margin` on every `sim_recommend_action`. It never reaches the
   agent's voice. Its revive trigger: "a 1.4 rung names the gap it fills".
@@ -65,7 +68,8 @@ voice is told why it acted, which stays a carried finding.
 
 1. **To #1743's decision.** Should a deliberately declined turn become a typed outcome that carries its reason and
    the request it answers, so the agent can voice it to the one who asked, distinct from a turn that produced no
-   answer? And should §2's path, where a no-action answer is corrected, allow it too?
+   answer, an error or a stale drop, which share one marker today? Under planning liveness, should §2's path,
+   where a no-action answer is corrected, allow it too?
 2. **Where does the reason come from?** `decision_provenance.md`'s `score_components` already say why the substrate
    ranked one act over another. Should a stage of that plan carry the reason to the agent's own voice? Overdrive's
    owner ruled on 2026-11-26 that game evidence may earn rungs through Maxim's process, but that ruling is not in
@@ -79,7 +83,7 @@ voice is told why it acted, which stays a carried finding.
 
 ## 4. What Overdrive does meanwhile
 
-The world delivers speech to every listener in earshot and shows the player who heard. Whether a listener judges
-itself addressed is a separate open question (Overdrive's lesson 79), not this ask. Until question 1 has an answer, a
-Maxim NPC's silence after a request stays ambiguous, and a slice that needs a legible refusal scripts it and records
-that it did.
+The world delivers speech to every listener in earshot and shows the player who heard. Whether a listener judges itself
+addressed is a separate ask (Overdrive's OD-C24, [addressee_DRAFT.md](addressee_DRAFT.md)). Until question 1 has an
+answer, a Maxim NPC's silence after a request stays ambiguous, and a slice that needs a legible refusal scripts it and
+records that it did.

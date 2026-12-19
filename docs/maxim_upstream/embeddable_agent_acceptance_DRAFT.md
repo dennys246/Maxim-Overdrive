@@ -18,11 +18,15 @@ Overdrive's embeddable-agent plan and Maxim's candidates list each wait on the o
   once Overdrive's embeddable-agent plan passes review." That line was written on 2026-11-19 (`33c95e91`), the day
   of the v6 verdict, and is unchanged since.
 - No embeddable-agent plan is in Maxim's `docs/plans/`. Searched `docs/plans/`, `DECISIONS.md` and the issues for
-  embeddable, embedded entry point and host-driven: no plan file and no issue. So nothing schedules the embedded
-  entry point (A4, Overdrive's OD-A10), the closed roster (OD-A11) or `AgentHome` and the host-driven
-  ConceptExtractor thread (OD-A12).
+  embeddable, embedded entry point, host-driven and `AgentHome`. Found: HANDLE, "embeddable persistent-agent handle
+  (runtime + the campaign injection + clean stop)", in `deferred/reachy_app_maxim_seams.md` (revived 2026-10-18) and
+  `maxim_ui.md`'s HANDLE row: the robot app's and Console's `MaximHandle`, a runtime the handle runs. v7 puts A4's
+  constructor on `AgentFactory` "beside `MaximHandle`" (its §1), for an agent the host steps, never one that runs
+  itself; the plan should name HANDLE as its sibling seam, so the two don't fork the stop and save contract. No issue
+  was found. So nothing schedules the embedded entry point (A4, Overdrive's OD-A10), the closed roster (OD-A11) or
+  `AgentHome` and the host-driven ConceptExtractor thread (OD-A12).
 
-Please rule one of:
+Two rulings were proposed; the owner chose (b) (O227):
 
 - **(a)** v6's SOUND, folded as v7 with the answer to its Q1, is the review item 3 waits for. Item 3 is updated to
   say so, and A4 is scheduled against your cadence (1.3.7 mid-January to 1.4.0 April, `release_1_3_7.md`), under the
@@ -30,5 +34,5 @@ Please rule one of:
 - **(b)** The plan must enter `docs/plans/` as a sub-plan with the three-lens review `CONTRIBUTING.md` requires before
   its PR. Then name who moves it: Overdrive can supply v7 as the text, and the review is yours.
 
-Either answer ends the wait. Overdrive changes nothing in the meantime: Phase 4's first real NPC waits on A4 and B1
+Either would have ended the wait. Overdrive changes nothing in the meantime: Phase 4's first real NPC waits on A4 and B1
 as before.
