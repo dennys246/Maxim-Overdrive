@@ -106,10 +106,12 @@ def test_in_the_puddle_boiling_outruns_every_fire_at_once() -> None:
     mean 7.5 kW/m^2 from five fires. The puddle's promise is that it cools you once you stop running Overdrive. Its
     coolant never runs out there, so boiling takes out its full ``evap_max_kg_s * latent_j_kg``; the bar is that this
     alone outruns the radiation the cyberware absorbs anywhere in the puddle, with every fuel at its peak at once (an
-    envelope: no two fires need peak together). Derived from the heat node, not a round number."""
+    envelope: no two fires need peak together), and with every line of sight open, since a strike can break the fuels
+    that shade it (the delta review's physics SF2). Derived from the heat node, not a round number."""
     sim = Sim(C)
     for fuel in sim.fire.fuels.values():
         fuel.burning, fuel.burning_s = True, 1e6  # past the growth clock, with all its fuel: its peak power
+    sim.fire.sight = lambda *_: True  # nothing shades the puddle: an upper bound on any geometry strikes can make
     h = C.heat
     bar_w_m2 = h.evap_max_kg_s * h.latent_j_kg / h.radiant_area_m2
     x0, y0, x1, y1 = alley.PUDDLE_XY

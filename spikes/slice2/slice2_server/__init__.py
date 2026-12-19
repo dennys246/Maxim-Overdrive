@@ -21,8 +21,9 @@ WIRE_VERSION = "slice2-3"  # the wire and every data file: 1 adds the state's ro
 # names the engine's tick and physics cadence, refused when they differ; a change to the engine's arithmetic shows as
 # a replay that doesn't match, which the committed log in tests/fixtures/ turns red in the gate. 6 is O199's: a say
 # names its listener and whether it heard (to, heard), with npc.yaml's new keys; session 1's log is a 5. The fix
-# pass's review added danger_steps to the logged npc.yaml after 302b0c1; no log was kept there.
-LOG_VERSION = "slice2-log-6"
+# pass's review added danger_steps to the logged npc.yaml after 302b0c1; no log was kept there. 7 is rules 7 (session
+# 5's puddle) in log 6's layout: session 4's log is a 6.
+LOG_VERSION = "slice2-log-7"
 # The slice's rules, bumped when a change to the simulation's rules makes an old log replay differently. The log's
 # header records them (from 2026-12-03; older logs don't), so a replay that doesn't match can say the rules changed
 # instead of looking like nondeterminism. 1: Overdrive on only while held and moving (to a147467). 2: on while held,
@@ -34,7 +35,8 @@ LOG_VERSION = "slice2-log-6"
 # with its tank (none published between them); 6, O199's vendor: it walks by a flow field around obstacles and fires,
 # flees to the farther safe spot, and leaves flee and warn by looser thresholds than it enters them. Each of slice
 # 2's rule changes bumps LOG_VERSION too, so an old log is refused by name rather than replaying to a different end.
-RULES_VERSION = "slice2-rules-6"
+# 7, session 5's change: the puddle at the alley's end, where coolant refills (alley.PUDDLE_XY).
+RULES_VERSION = "slice2-rules-7"
 # The grids a session runs on: 0.2 m only. The shipped bodies move up to 0.075 m a substep, over half a 0.1 m cell, so a
 # 0.1 m world is refused when it is built (body.check_no_tunnelling); slice 2's build review (delta 4) found fold 2 had
 # offered it as a choice anyway.

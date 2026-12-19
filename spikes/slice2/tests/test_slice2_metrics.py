@@ -55,7 +55,7 @@ def test_overdrive_seconds_count_while_it_is_held_moving_or_not() -> None:
 
 def test_walking_into_the_puddle_counts_an_entry_with_the_coolant_left() -> None:
     # From the spawn (0.6, 2.0): south-east to (2.0, 1.0), east along y = 1.0 under the dumpster and the stall to
-    # (7.0, 1.0), then north-east over the far crate to the puddle at the alley's end, about (10.9, 2.9).
+    # (7.0, 1.0), then north-east over the far crate to the puddle at the alley's end, about (10.8, 2.95).
     legs = [(Command(0.814, -0.581, 1.0), 11), (Command(1.0, 0.0, 1.0), 33), (Command(0.899, 0.438, 1.0), 29)]
     ticks: list[list[Move]] = []
     for command, n in legs:
@@ -157,12 +157,12 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
 # meant, rebuild the log with _build_fixture (from spikes/slice2: ../../.venv/bin/python -c "import sys;
 # sys.path[:0] = ['.', 'tests']; import test_slice2_metrics as t; t._build_fixture(t.FIXTURE)") and say so in the
 # commit; a new log layout bumps LOG_VERSION and keeps the old file.
-FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-6.jsonl"
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-7.jsonl"
 FIXTURE_TICKS = 4300  # the stall lights at tick 1283; the player asks the AI to spray it at 1300; the run ends
 # with the rack untripped
 # Older layouts, kept: slice 1's last, copied with the spike, slice 2's first (before room.yaml), second (before the
-# rack's node), third (before the build review's fold), fourth (before the stall burned) and fifth (before a say named
-# its listener, O199). The server refuses each by its version.
+# rack's node), third (before the build review's fold), fourth (before the stall burned), fifth (before a say named
+# its listener, O199) and sixth (before session 5's puddle moved). The server refuses each by its version.
 OLD_FIXTURES = {
     "slice-log-2": Path(__file__).parent / "fixtures" / "session_slice-log-2.jsonl",
     "slice2-log-1": Path(__file__).parent / "fixtures" / "session_slice2-log-1.jsonl",
@@ -170,6 +170,7 @@ OLD_FIXTURES = {
     "slice2-log-3": Path(__file__).parent / "fixtures" / "session_slice2-log-3.jsonl",
     "slice2-log-4": Path(__file__).parent / "fixtures" / "session_slice2-log-4.jsonl",
     "slice2-log-5": Path(__file__).parent / "fixtures" / "session_slice2-log-5.jsonl",
+    "slice2-log-6": Path(__file__).parent / "fixtures" / "session_slice2-log-6.jsonl",
 }
 
 

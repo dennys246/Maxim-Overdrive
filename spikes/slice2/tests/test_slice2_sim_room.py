@@ -23,7 +23,7 @@ NO_DOUSE = dataclasses.replace(
 TICKS = 1200  # two minutes: past the fire's 90 s growth
 
 
-SOUTH_OF_IT = Body(2.8, 1.5, alley.FLOOR_TOP_M, yaw=math.pi / 2)  # south of the dumpster, facing it, off the puddle
+SOUTH_OF_IT = Body(2.8, 1.5, alley.FLOOR_TOP_M, yaw=math.pi / 2)  # south of the dumpster, facing it
 
 
 def _run(*, kindle: bool, fan_on: bool = True, ticks: int = TICKS) -> Sim:

@@ -43,7 +43,7 @@ def _materials(**extra: object) -> dict[str, object]:
     return {**data, "fuel": {**fuel, "materials": {**fuel["materials"], **extra}}}  # type: ignore[dict-item]
 
 
-FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-6.jsonl"
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-7.jsonl"
 SAID = "the box behind you is on fire, Ama"
 LINE = {
     "type": "npc_line",

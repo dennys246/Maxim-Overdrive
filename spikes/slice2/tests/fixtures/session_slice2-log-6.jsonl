@@ -20,4 +20,4 @@
 {"intents": [{"dir": [0.0, 0.0], "effort": 0.0, "overdrive": false, "type": "move"}], "tick": 1283}
 {"line": {"latency_s": 0.0, "queued_s": 0.0, "reply": true, "source": "canned", "speaker": "ai", "state": "idle", "text": "Monitoring.", "type": "npc_line", "why_canned": "no model configured"}, "tick": 1300}
 {"intents": [{"heard": true, "text": "spray the stall!", "to": "ai", "type": "say"}, {"act": "spray_stall", "answered": true, "type": "ask"}], "tick": 1300}
-{"end": {"digest": "c5ce3d0961618b2a65dc952b77e74bc8ff230fe49eec6887c9c8fe309d3f4c8f", "tick": 4300}}
+{"end": {"digest": "bc81a740cc3c3596397a11590067f6921e5f512f83eeb1b5f740a20bf6e82d22", "tick": 4300}}

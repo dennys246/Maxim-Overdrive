@@ -27,9 +27,8 @@ SPAWN_M = (0.6, 2.0)  # on the pavement at the alley's mouth (x 0-1.2 m)
 PALLET_MIN_M, PALLET_MAX_M = (7.0, 2.6, FLOOR_TOP_M), (7.6, 3.2, 1.0)
 # The puddle, (x0, y0, x1, y1) in metres: in the corner of the north wall and the end wall, away from every fuel.
 # Session 4 (``session4.md``) found it 0.4 m from the stall and the dumpster, where five fires made a player hotter in
-# it than out of it. Here, with every fuel at its peak at once, the worst flux in it is about 3.6 kW/m^2, under the
-# 4.5 kW/m^2 that its boiling alone outruns (``tests/test_slice2_sim_fire.py`` holds it). No floor inside the walls is
-# cool enough to run Overdrive in it with every fire at peak; it cools you once you stop.
+# it than out of it. Here its boiling alone outruns every fire at its peak at once, with every line of sight open
+# (``tests/test_slice2_sim_fire.py`` holds the bar): it cools you once you stop running Overdrive.
 PUDDLE_XY = (10.4, 2.4, 11.6, 3.6)
 # The data center's wall: the north wall's span in front of the room, which runs 4 m along it and 3 m deep behind it.
 DATA_CENTER_X = (2.0, 6.0)

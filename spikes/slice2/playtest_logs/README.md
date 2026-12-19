@@ -12,5 +12,8 @@ mini, at the commit named below: both gave the same output, and every log's repl
 | `20261218T132617.jsonl` | session 3, the owner's, with the fire-word change (checked 2026-12-18) | `6856621` |
 | `20261218T150330.jsonl` | session 4, the owner's, with the heard label (checked 2026-12-18) | `e876583` |
 
+Sessions 2 to 4 are `slice2-log-6` logs on `slice2-rules-6`; from session 5 (the puddle moved) logs are
+`slice2-log-7` on `slice2-rules-7`, so today's server refuses the older ones by name: replay them on their commit.
+
 To check one: `git worktree add <dir> <commit>`, then from `<dir>/spikes/slice2`, with a venv whose `simcore` is that
 commit's (`PYTHONPATH=<dir>/src`), run `python -m slice2_server replay <log>` and `metrics <log>`.
