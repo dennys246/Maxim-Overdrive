@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from slice2_pacing import FAST_S
-from slice2_server import WIRE_VERSION, config
+from slice2_server import WIRE_VERSION, config, npc
 from slice2_server.__main__ import check_replay, main, serve, ticks_of
 from slice2_server.intents import Say
 from slice2_server.intents import parse as parse_intent
@@ -154,7 +154,7 @@ def test_a_change_of_the_vendors_state_sends_a_line_and_logs_it(tmp_path: Path) 
     log = io.StringIO()
     log.write(META)
     sim = Sim(cfg)
-    sim.vendor_state = "warn"  # staged: the vendor's first tick, back to idle, is a change of state
+    sim.vendor_doing = npc.Doing("warn", "crate")  # staged: the vendor's first tick, back to idle, is a change of state
     server = Server(sim, token=TOKEN, log=log, voice=Voice(cfg.npc.voice, cfg.npc.canned, None), wall_tick_s=FAST_S)
     with socket.create_connection(("127.0.0.1", server.port)) as sock:
         sock.sendall(_hello() + encode({"type": "say", "text": "two bowls, please", "to": "vendor"}))
@@ -254,7 +254,7 @@ def test_lines_reach_only_an_authenticated_client() -> None:
     cfg = config.load()
     voice = Voice(cfg.npc.voice, cfg.npc.canned, None)
     sim = Sim(cfg)
-    sim.vendor_state = "warn"  # a change of state on the first tick, so a line is produced
+    sim.vendor_doing = npc.Doing("warn", "crate")  # a change of state on the first tick, so a line is produced
     server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
     with socket.create_connection(("127.0.0.1", server.port)) as sock:
         server.run(6)  # the client is in from the first tick (it connected before the loop) and never says hello
@@ -393,7 +393,7 @@ def test_an_answer_is_made_in_the_vendors_current_state_and_told_what_it_is_abou
     voice = Voice(cfg.npc.voice, cfg.npc.canned, lambda prompt, timeout: (prompts.append(prompt), "Busy!")[1])
     sim = Sim(cfg)
     server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
-    sim.vendor_state, sim.vendor_target = "warn", "crate"
+    sim.vendor_doing = npc.Doing("warn", "crate")
     server._ask_for_lines([{"what": "npc", "state": "warn", "target": "crate"}])  # the vendor sees the crate burn
     server._hear(Say("what do I do?", "vendor"), {"type": "say", "text": "what do I do?", "to": "vendor"})
     lines = []
@@ -413,7 +413,7 @@ def test_an_answer_in_comment_is_told_the_core_temperature_now() -> None:
     voice = Voice(cfg.npc.voice, cfg.npc.canned, lambda prompt, timeout: (prompts.append(prompt), "Hot!")[1])
     sim = Sim(cfg)
     server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
-    sim.vendor_state = "comment"
+    sim.vendor_doing = npc.Doing("comment")
     sim.heat.core_c = 110.0
     server._hear(Say("how bad is it?", "vendor"), {"type": "say", "text": "how bad is it?", "to": "vendor"})
     voice._pending[0].result(timeout=10)

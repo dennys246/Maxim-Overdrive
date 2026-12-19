@@ -31,3 +31,4 @@ One file per session, each with what was predicted or measured before it was pla
 - `session4.md`: the heard label's wording, then session 4.
 - `session5.md`: the puddle moved away from the fuels, measured before play, then session 5 and session 6, the same rules played again.
 - `session7.md`: the voices grounded in a typed snapshot, measured before play.
+- `session7_review.md`: session 7's change, its pre-push review and folds.

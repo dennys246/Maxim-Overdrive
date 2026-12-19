@@ -14,16 +14,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from slice2_server import npc
 from slice2_server.sim import Sim
 
 
 @dataclass(frozen=True)
 class VendorNow:
-    """The vendor as its rules hold it: its state and what the state is about, its water, the fires, the player."""
+    """The vendor as its rules hold it: what it is doing and what about, its water, the fires, the player's heat."""
 
-    state: str
-    target: str | None  # the fire it douses or warns about
-    refuge: str | None  # while fleeing: "mouth" or "end" (``npc.REFUGES``)
+    doing: npc.Doing
     charges: int  # small fires it can still put out
     burning: tuple[str, ...]
     player_core_c: float
@@ -32,7 +31,9 @@ class VendorNow:
 
 @dataclass(frozen=True)
 class AiNow:
-    """The AI as its rules hold it: its state, its fan, its tank, the fires, and how often it has been seen to act."""
+    """The AI as its rules hold it: its state and its inputs (``ai.INPUTS``: the fan, the tank, the fires), and one
+    count its data center keeps that its choice doesn't read: how often it has acted where it could be seen
+    (``DataCenter.exposure``, plan §3.5), told because it is true of the AI and the persona is about being seen."""
 
     state: str
     fan_on: bool
@@ -43,14 +44,16 @@ class AiNow:
 
 def vendor_now(sim: Sim) -> VendorNow:
     return VendorNow(
-        sim.vendor_state, sim.vendor_target, sim.vendor_refuge, sim.charges, _burning(sim), sim.heat.core_c,
-        sim.config.heat.warn_c,
+        doing=sim.vendor_doing, charges=sim.charges, burning=_burning(sim), player_core_c=sim.heat.core_c,
+        player_warn_c=sim.config.heat.warn_c,
     )  # fmt: skip
 
 
 def ai_now(sim: Sim) -> AiNow:
     dc = sim.dc
-    return AiNow(dc.ai_state, dc.fan_on, dc.tank.full, _burning(sim), dc.exposure)
+    return AiNow(
+        state=dc.ai_state, fan_on=dc.fan_on, tank_full=dc.tank.full, burning=_burning(sim), exposure=dc.exposure
+    )
 
 
 def _burning(sim: Sim) -> tuple[str, ...]:
@@ -61,28 +64,38 @@ def _fires(burning: tuple[str, ...]) -> str:
     return "burning now: " + ", ".join(f"the {name}" for name in burning) if burning else "nothing is burning"
 
 
-_REFUGE_WORDS = {"mouth": "the alley's mouth", "end": "the far end of the alley"}
+REFUGE_WORDS = {"mouth": "the alley's mouth", "end": "the far end of the alley"}  # one per ``npc.REFUGES``
 
 
 def facts(now: VendorNow) -> str:
     """What the vendor's voice is told, in plain words, from ``now`` alone."""
-    doing = {
-        "flee": f"the fire's heat is on you and you are running for {_REFUGE_WORDS.get(now.refuge or '', 'safety')}",
-        "douse": f"a fire has started on the {now.target} near your stall and you go to put it out",
-        "doused": f"you just put out the fire on the {now.target}",
-        "warn": f"the {now.target} is burning and you can't put it out",
-        "comment": "you are watching the customer",
-        "idle": "you are at your stall",
-    }[now.state]
     water = (
-        "you have water for one small fire"
-        if now.charges == 1
-        else (f"you have water for {now.charges} small fires" if now.charges > 1 else "you have no water left")
-    )
-    parts = [doing, _fires(now.burning), water]
+        "you have no water left" if now.charges < 1
+        else "you have water for one small fire" if now.charges == 1
+        else f"you have water for {now.charges} small fires"
+    )  # fmt: skip
+    parts = [_doing(now.doing), _fires(now.burning), water]
     if now.player_core_c >= now.player_warn_c:
         parts.append(f"the customer's cyberware is overheating, at {now.player_core_c:.0f} C")
     return "; ".join(parts)
+
+
+def _doing(doing: npc.Doing) -> str:
+    """The vendor's state in words; ``npc.Doing`` guarantees each state's target or refuge is there."""
+    match doing.state:
+        case "flee":
+            return f"the fire's heat is on you and you are running for {REFUGE_WORDS[str(doing.refuge)]}"
+        case "douse":
+            return f"a fire has started on the {doing.target} near your stall and you go to put it out"
+        case "doused":
+            return f"you just put out the fire on the {doing.target}"
+        case "warn":
+            return f"the {doing.target} is burning and you can't put it out"
+        case "comment":
+            return "you are watching the customer"
+        case "idle":
+            return "you are at your stall"
+    raise ValueError(f"no words for the vendor's state {doing.state!r}")  # a state config.NPC_STATES lacks
 
 
 def ai_facts(now: AiNow) -> str:

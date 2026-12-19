@@ -14,26 +14,49 @@ three untrue things (`session5.md`), each a breach of lesson 46, which held only
 The change: each prompt's facts come from a typed snapshot of its speaker read from the simulation when the line is
 asked for (`grounding.VendorNow`, `grounding.AiNow`), holding only what the speaker's rules hold, and the prompt says
 that is all it knows. The vendor is also told its fires and whether it has water left (session 1: "maybe only one
-use?"); the AI, its fan, its tank and the fires. The decision carries the refuge by name (`npc.refuge`), kept on the
-simulation as derived state, never in its digest. Two changes of a speaker's state in one tick (a douse begun and
-done) make one line, about the state that stands. The persona drops "tired". Server only: the rules, the logs and
-their replay are unchanged (the committed fixture still MATCHES), and the client is untouched.
+use?"); the AI, its fan, its tank and the fires. The decision carries the refuge by name (`npc.refuge`), and the
+simulation keeps what the vendor is doing as one checked value, `npc.Doing` (its state, the fire it is about, the refuge
+it runs for), the fire and the refuge derived each tick and outside the digest. Two changes of a speaker's state in one
+tick (a douse begun and done) make one line, about the state that stands. The persona drops "tired". No client change,
+and none to what the simulation does: the rules, the logs and their replay are unchanged (the committed fixture still
+MATCHES), and the client is untouched.
 
-Each fact has a test in `tests/test_slice2_grounding.py`; each test went red with its fact removed (the refuge always
-the mouth, the answer from a snapshot taken at the last change, a line per event, the water and the tank facts
-dropped, "tired" back in the persona).
+Each fact has a test in `tests/test_slice2_grounding.py`, and each test went red with its mechanism removed: the refuge
+always the mouth, the answer from a snapshot taken at the last change, a line per event, the water, tank and fires facts
+dropped or fixed, "tired" back in the persona, a state with no words, the doused fire lost, the vendor's aim kept only
+on a change of state, and its target and refuge fed back into its walk (the first version's tests missed five of these;
+the review found them, `session7_review.md`).
 
-Measured before play, on the mini's `qwen2.5:3b`, the old prompts against the new for the same situations (the vendor
-idle, warning, fleeing to the far end, just doused, and answering "how are you doing?" idle and "where are you
-going?" fleeing), 20 lines each, counted and never read (a word list: tired, energy, exhausted, hungry, sleepy, weary, beat, drained,
-rest; "rest" and "beat" can match other senses, the same way in both columns):
+Measured before play, on the mini's `qwen2.5:3b`, each prompt built by the code itself (fe500f2's `voice.py` for the
+old, this change's for the new), for the vendor idle, warning, fleeing to the far end, just doused, and answering
+"how are you doing?" idle and "where are you going?" fleeing; 20 lines each, counted and never read. Body-state words
+are a list (tired, energy, exhausted, hungry, sleepy, weary, beat, drained, rest; "rest" and "beat" can match other
+senses, the same way in every column). The second run changes one lever at a time (the delta review's S3: the first
+run changed three at once). Scripts, prompts and outputs: `.worktrees/_durable/slice2_session7/`.
 
-| | Lines naming a body state (tired, energy, rest...) | "mouth" while fleeing to the far end |
+| Vendor prompts | Lines naming a body state | "mouth" while fleeing to the far end |
 |---|---|---|
-| Old prompts | 7 of 120 | 10 of 40 |
-| New prompts | 0 of 120 | 0 of 40 |
+| First run: old | 7 of 120 | 10 of 40 |
+| First run: new | 0 of 120 | 0 of 40 |
+| Second run: old (A) | 6 of 120 | 8 of 40 |
+| Old facts, persona without "tired" (B) | 0 of 120 | 6 of 40 |
+| Snapshot facts and the instruction, "tired" kept (C) | 7 of 120 | 0 of 40 |
+| New (D) | 0 of 120 | 0 of 40 |
 
-The trades: the AI is now told its tank is full, so it may say so, which makes its choice not to spray easier to read
-than in sessions 1 to 6 (the next slice's question; this slice can't separate the two). The prompt's "say nothing
-about yourself that this doesn't tell you" is an instruction a small model may still break; the counts above are what
-it does today. Neither voice is told why it acts (the AI's scores), which stays a carried finding.
+So the persona's "tired" is what made the vendor invent a body state, and the instruction not to say more did
+nothing against it (C); the snapshot is what put the vendor's flight in the right place. The AI's prompts, old against
+new, in its three situations (asked for help with two fires burning and its tank full; asked what it is doing; its
+fan-off bark), 20 lines each: neither claimed a spray it never made (spray words 0 of 60 both ways), and the new ones
+named its tank in 15 of 60 lines (0 of 60 before).
+
+The trades: the AI is told its tank is full, and says so in a quarter of its lines, which makes its choice not to
+spray easier to read than in sessions 1 to 6 (the next slice's question; this slice can't separate the two). One
+line per speaker per tick, not per event, so line counts from session 7 on aren't one-for-one with sessions 1 to 6;
+two vendor changes in one tick happen only when it is within reach of a fire the moment it first sees it (none in
+sessions 5 and 6 or the fixture). The instruction "say nothing about yourself that this doesn't tell you" stays,
+measured as no help here. Neither voice is told why it acts (the AI's scores), which stays a carried finding.
+
+## Review
+
+Pre-push round on `1ced340b` (Executor, Architecture, Wire integrity, Determinism and replay), its folds and the
+reviewers' statuses: `session7_review.md`.

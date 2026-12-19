@@ -191,7 +191,7 @@ class Server:
         whats = {str(event["what"]) for event in events}
         if "npc" in whats:
             now = vendor_now(self.sim)
-            self._say(self._voice, "vendor", lambda v: v.request(now.state, facts(now)))
+            self._say(self._voice, "vendor", lambda v: v.request(now.doing.state, facts(now)))
         if "ai" in whats and self.sim.dc.ai_state != "idle":
             seen = ai_now(self.sim)
             self._say(self._ai_voice, "ai", lambda v: v.request(seen.state, ai_facts(seen)))
@@ -205,7 +205,7 @@ class Server:
         self._tell_heard(said.to, heard)
         if heard.heard and said.to == "vendor":
             now = vendor_now(self.sim)
-            self._say(self._voice, "vendor", lambda v: v.answer(now.state, facts(now), said.text))
+            self._say(self._voice, "vendor", lambda v: v.answer(now.doing.state, facts(now), said.text))
         elif heard.ask is not None and heard.ask.answered:
             self._last_ai_answer = self.sim.tick
             seen = ai_now(self.sim)

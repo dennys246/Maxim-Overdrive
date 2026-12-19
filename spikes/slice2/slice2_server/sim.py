@@ -63,11 +63,9 @@ class Sim:
         self._check_fits_the_limits()
         v = config.npc.vendor
         self.vendor = Body(v.stall_x, v.stall_y, feet_z=alley.FLOOR_TOP_M, yaw=math.pi)
-        self.vendor_state, self.charges = "idle", v.charges
-        # What the vendor's state is about, for its voice (``grounding``): the fire it douses or warns about, and the
-        # refuge it flees to. Set from each tick's decision, so derived, never state of their own: not in ``numbers``.
-        self.vendor_target: str | None = None
-        self.vendor_refuge: str | None = None
+        # What the vendor is doing and what about (``npc.Doing``). Its state is the simulation's (in ``numbers``); the
+        # target and the refuge come from each tick's decision, derived, so they never enter the digest.
+        self.vendor_doing, self.charges = npc.Doing("idle"), v.charges
         self.dc = DataCenter(config)  # the room's air, the fan, the rack, the tank and the AI behind the wall
         self._douse_by: dict[str, str] = {}  # who asked for each douse the fire hasn't committed yet: vendor or ai
         cells = Cells(self.frame.solid, self.frame.dx_m)
@@ -254,17 +252,21 @@ class Sim:
         if decision.douse is not None:
             self.fire.douse(decision.douse)  # an ask: the fire commits it in its step, beside the world's change
             self._douse_by[decision.douse] = "vendor"
-        return self._vendor_becomes(decision.state, decision.target, decision.refuge)
+        return self._vendor_becomes(npc.Doing(decision.state, decision.target, decision.refuge))
 
-    def _vendor_becomes(self, state: str, target: str | None, refuge: str | None = None) -> list[dict[str, object]]:
+    @property
+    def vendor_state(self) -> str:
+        return self.vendor_doing.state
+
+    def _vendor_becomes(self, doing: npc.Doing) -> list[dict[str, object]]:
         """A change of the vendor's state, as a structured event: the server's voice turns it into words. What the
         state is about is kept every tick, changed or not: a warning moves to a nearer fire, a flight to the other
         refuge."""
-        self.vendor_target, self.vendor_refuge = target, refuge
-        if state == self.vendor_state:
+        changed, self.vendor_doing = doing.state != self.vendor_state, doing
+        if not changed:
             return []
-        self.vendor_state = state
-        return [{"type": "event", "what": "npc", "state": state, "target": target, "player_core_c": self.heat.core_c}]
+        return [{"type": "event", "what": "npc", "state": doing.state, "target": doing.target,
+                 "player_core_c": self.heat.core_c}]  # fmt: skip
 
     def _ai_step(self) -> list[dict[str, object]]:
         """The AI perceives (by its listed inputs), decides and acts; its alley head's douse goes to the fire."""
@@ -296,7 +298,7 @@ class Sim:
                 event["by"] = by
                 if by == "vendor":
                     self.charges -= 1
-                    events += self._vendor_becomes("doused", str(event["region"]))
+                    events += self._vendor_becomes(npc.Doing("doused", str(event["region"])))
         return events
 
     def _facing_point(self, decision: npc.NpcDecision, player: Body) -> tuple[float, float]:

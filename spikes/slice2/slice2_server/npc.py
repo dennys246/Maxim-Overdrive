@@ -81,6 +81,22 @@ class Perception:
 
 
 @dataclass(frozen=True)
+class Doing:
+    """What the vendor is doing and what about, as one value, so they can't disagree: the fire it douses, has doused
+    or warns about, and the refuge it flees to. Its voice is told this (``grounding``)."""
+
+    state: str
+    target: str | None = None  # the fire, for "douse", "doused" and "warn", and only for them
+    refuge: str | None = None  # the safe spot in ``REFUGES``, for "flee", and only for it
+
+    def __post_init__(self) -> None:
+        if (self.target is not None) != (self.state in ("douse", "doused", "warn")):
+            raise ValueError(f"{self.state!r} with target {self.target!r}: a fire for douse, doused and warn only")
+        if (self.refuge is not None) != (self.state == "flee") or self.refuge not in (None, *REFUGES):
+            raise ValueError(f"{self.state!r} with refuge {self.refuge!r}: one of {REFUGES} for flee only")
+
+
+@dataclass(frozen=True)
 class NpcDecision:
     state: str
     command: Command
@@ -147,8 +163,8 @@ def decide(me: Body, seen: Perception, p: NpcParams, nav: Nav) -> NpcDecision:
     way = Way(nav, Danger(tuple(_rect(f.bounds) for f in seen.fires), p.danger_m, int(p.danger_steps)))
     exit_flux = p.flee_exit_flux_w_m2 if seen.state == "flee" else p.flee_flux_w_m2
     if seen.flux_w_m2 > exit_flux:
-        goal = Goal(point=_refuge(seen.fires, p))
-        return NpcDecision("flee", _go(me, goal, way, 1.0), refuge=refuge(seen.fires, p))
+        to = refuge(seen.fires, p)
+        return NpcDecision("flee", _go(me, Goal(point=_spots(p)[to]), way, 1.0), refuge=to)
     douse = _douse(me, seen, p, way)
     if douse is not None:
         return douse
