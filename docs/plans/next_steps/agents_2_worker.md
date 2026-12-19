@@ -1,11 +1,11 @@
 # Agent line, part 2: the worker process (`phase1/agents-worker`)
 
-Part 2 of the agent line's cut (O228; the cut's one owner is `docs/design/reviews/agents_audit/audit.md` §3). It
-builds the worker as a process the test suite spawns, sealed and measured, before any codec. Its only callers are
-tests until part 8 (O19). **Start when** O205's status pass has merged with no BLOCKER the owner hasn't ruled on, and
-part 0 has merged; if either hasn't, stop and tell the owner. 5b PR (2) may still be open: it edits `CLAUDE.md`,
-`pyproject.toml`, `gate_rows.py` and `tests/test_determinism.py` too, so merge `main` before your gate as `rules.md`
-says. Follow [`rules.md`](rules.md).
+Part 2 of the agent line's cut (O228; the cut's one owner is `docs/design/reviews/agents_audit/audit.md` §3). It builds
+the worker as a process the test suite spawns, sealed and measured, before any codec. Its only callers are tests until
+part 8 (O19). **Start when** O205's status pass and its fold session (NW1, NF-2, TB-1) have merged with no BLOCKER the
+owner hasn't ruled on, and part 0 has merged; if either hasn't, stop and tell the owner. 5b PR (2) may still be open: it
+edits `CLAUDE.md`, `pyproject.toml`, `gate_rows.py` and `tests/test_determinism.py` too, so merge `main` before your
+gate as `rules.md` says. Follow [`rules.md`](rules.md).
 
 **Your one job:** an agent worker process starts sealed (its environment, its stdio, its limits) on
 POSIX and refuses elsewhere, with the tests that prove each seal.

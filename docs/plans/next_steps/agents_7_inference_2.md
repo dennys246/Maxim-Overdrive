@@ -2,8 +2,9 @@
 
 Part 7 of the agent line's cut (O228; the cut's one owner is `docs/design/reviews/agents_audit/audit.md` §3). It
 completes the lane's model on part 6's gateway: what may be cached and replayed, what a guest's text taints, what a
-reply's provenance records, and the invariant that placement never changes what an NPC can do. **Start when** part 6
-has merged; if it hasn't, stop and tell the owner. Follow [`rules.md`](rules.md).
+reply's provenance records, and the invariant that placement never changes what an NPC can do. **Start when** part 6 has
+merged (and with it O205's fold and the `openai` lock step); if it hasn't, stop and tell the owner. Follow
+[`rules.md`](rules.md).
 
 **Your one job:** a reply is used live, cached, tainted and recorded exactly as the two designs say, and no dial of
 placement is visible to an NPC.

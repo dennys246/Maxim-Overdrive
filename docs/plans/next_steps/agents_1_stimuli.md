@@ -1,10 +1,10 @@
 # Agent line, part 1: the stimulus contract in the core (`phase1/agents-stimuli`)
 
-Part 1 of the agent line's cut (O228; the cut's one owner is `docs/design/reviews/agents_audit/audit.md` §3). It
-builds the stimulus contract's core half, to the field sets part 0 settled, and freezes `wire.py`, the rows, `Receipt`
-and `BoundFrame`. Its only callers are tests until part 8 (O19, "the agent line, as tests"). **Start when** O205's
-status pass has merged with no BLOCKER the owner hasn't ruled on, and part 0, 5b PR (2) and 5b PR (3) have merged;
-if any hasn't, stop and tell the owner. Follow [`rules.md`](rules.md).
+Part 1 of the agent line's cut (O228; the cut's one owner is `docs/design/reviews/agents_audit/audit.md` §3). It builds
+the stimulus contract's core half, to the field sets part 0 settled, and freezes `wire.py`, the rows, `Receipt` and
+`BoundFrame`. Its only callers are tests until part 8 (O19, "the agent line, as tests"). **Start when** O205's status
+pass and its fold session (NW1, NF-2, TB-1) have merged with no BLOCKER the owner hasn't ruled on, and part 0, 5b PR (2)
+and 5b PR (3) have merged; if any hasn't, stop and tell the owner. Follow [`rules.md`](rules.md).
 
 **Your one job:** the core's stimulus wire, rows and receipts exist as versioned, closed, tested formats, with the
 import surface that keeps agents to them.

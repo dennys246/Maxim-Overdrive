@@ -29,8 +29,9 @@ goldens and YAML are outside them. No Overdrive test was run; this step writes n
    part held that move; part 0 does now. O204 names two items for this audit: O36's reopen of §6 is **closed on the
    record** (v7 folds Maxim's v6 review, verdict SOUND, under O45: `embeddable_agent_DRAFT.md:3–5`); the Maxim
    citations re-read at the locked pymaxim 1.3.5 are in `citations_135.md` beside this file.
-4. **Every code part waits on O205.** Its status pass is launched (the coordinator, 2026-12-19, on the owner's
-   ruling); `reviews/inference_placement/fold_check.md:4` still asks for statuses.
+4. **Every code part waits on O205.** Its status pass ran (2026-12-19), and the owner ruled that a fold session on NW1,
+   NF-2 and TB-1 (NF-2 and TB-1 BLOCKER-class) merges before `inference_placement.md` is accepted, so the gate is the
+   pass plus that fold. Parts 6 and 7 also wait on a lock step that brings `openai` into `constraints/`.
 5. **Missing from the section, added as state:** the inspector's tests (O84: `npc_inspector.md` §1–§4 and §9; D2-S6,
    D2-N1, D2-N2, each deferred to this line by its reviewer); and items elsewhere whose trigger is this line
    (`checklists.md:198`, `:211–213`, `:252–253`, `:257`, `:436–438`, `:826`; O82's statuses of
@@ -103,19 +104,19 @@ that is O19's "the agent line, as tests". Where one checklist range is split, ea
 | 3 | `agents-codec` | the channel codec, every kind, its version and gate rows (`welcome`, `step_output`: 632's half; 735), goldens and property; red-first 1, with its hash exemption, and 3 (615, 617); codec-level bounds: byte-at-a-time, half frame, NaN, ±Inf, `1e400`, `bool` (663–666's half); ATR-S3, S9, N1, N2 (672–681, kinds); the scripted double and its pid mint (751–753); the worker's checks (654–662 but 659) | `adapters/agents/` | 1,800–2,200 | 1, 2 |
 | 4 | `agents-log` | the bound lane's key, the refuse-on-bound branches and plants, per-NPC lanes, the header slots, tick-line bytes (591–598); replay naming an unknown version (633); O184 W1's refusal (599–601) | `core/stimuli/lanes.py`, `core/lines.py`, `host/log_header.py`, `host/replay.py`; takes its log version from `main` at merge, as step 7 does | 1,200–1,500 | 1, 5b PR (2) |
 | 5 | `agents-gates` | red-first 4–6 (618–620); OD-EA7's step-and-park (659); OD-A20's gates, redesigned (775–798); wall-clock forgetting (800–807); `_offline` (692); `raises=` on every gate (669–670) | tests | 700–800 | 3 |
-| 6 | `agents-inference-1` | the gateway on a scripted transport: the three files and their rejections, queues, policies, cooldown, probes, ceilings, the classification and outcome rows (698–707) | the inference adapter, `data/`, `loaders.py`, `lint_inputs.py` | 1,800–2,500 | O205, 0 |
+| 6 | `agents-inference-1` | the gateway on a scripted transport: the three files and their rejections, queues, policies, cooldown, probes, ceilings, the classification and outcome rows (698–707) | the inference adapter, `data/`, `loaders.py`, `lint_inputs.py` | 1,800–2,500 | O205 and its fold, 0, the `openai` lock |
 | 7 | `agents-inference-2` | caches, taint from guest strings, `NO_PROXY`, provenance bounds, the import set, the dial test (707–712 but save, rerun and purge); the deferrals, each at its test (713–722) | the inference adapter | 1,000–1,600 | 6 |
 | 8 | `agents-host` | `AgentPort` (removing `bridge.py:192`'s marker); the barrier, pump, outbox, ceiling and `hung`, D10's merge; host-level bounds (663–666's half); the overlap gate (650–653); BF3 (589–590); `max_cognition_divisor` (826) | `adapters/sem/bridge.py`, `host/`, `simulation.py` | 2,000–2,500 | step 7, 3, 4, 6 |
 | 9 | `agents-delivery` | receipt delivery (640–641), gates T4, T5, T11 with held acts and the object-only target (643–644, 213), T12, coalescing and `offset_us` (645–648); frames never logged (634–635); stale credit (636–637); the efference copy's behaviour and settle invariant (747–750, 754–759); speech through `player_text` (612, 436–438); O184 W7 (601–602); D14 (667–668); O215 (603–604); the ink measure | `host/`, `adapters/agents/` | 2,000–2,500 | 8, 6.0b, 5b PR (4) |
 | 10 | `agents-inspector` | `npc_inspector.md` §1–§4 and §9's tests; D2-S6, D2-N1, D2-N2 | `host/` | 1,200–1,600 | 8 |
 | 11 | `agents-restore` | crash recovery (760–765); replay ids with restores and the seq high-water (766–770); replies and reloads (743–745); ATR-S6's purge and ATR-S8's behaviour; W8/D6 (`reviews/sem_5a/README.md:136`); part 7's save, rerun and purge items; BF4 (607–610) | `host/`, `core/checkpoint.py` | 1,200–1,800 | save v1 (Phase 4, O43), the content store, part 9 |
 
-**Before step 7:** part 0 now; parts 1 to 7, about 10,000 to 12,900 lines, once O205's pass has merged with no
-BLOCKER unruled, and parts 1 and 4 after 5b PR (2) and (3). **After step 7:** parts 8 to 10. **Phase 4:** part 11,
-unless the owner rules otherwise. Order: 0; then 2 and 6; 1 when 5b PR (3) merges; then 3, 4 and 7; then 5; step 7;
-then 8, 9 and 10. Parts beside each other share `pyproject.toml`, `CLAUDE.md`, `gate_rows.py`, `loaders.py` and
-`test_determinism.py` with 5b PR (2): each part merges `main` before its gate, and the first to touch `gate_rows.py`
-(461 lines) or `loaders.py` (363) splits it, so no module crosses 500.
+**Before step 7:** part 0 now; parts 1 to 7, about 10,000 to 12,900 lines, once O205's pass and its fold have merged
+with no BLOCKER unruled, parts 6 and 7 after the `openai` lock step, and parts 1 and 4 after 5b PR (2) and (3). **After
+step 7:** parts 8 to 10. **Phase 4:** part 11, unless the owner rules otherwise. Order: 0; then 2 and 6; 1 when 5b PR
+(3) merges; then 3, 4 and 7; then 5; step 7; then 8, 9 and 10. Parts beside each other share `pyproject.toml`,
+`CLAUDE.md`, `gate_rows.py`, `loaders.py` and `test_determinism.py` with 5b PR (2): each part merges `main` before its
+gate, and the first to touch `gate_rows.py` (461 lines) or `loaders.py` (363) splits it, so no module crosses 500.
 
 **Why this cut.** It follows the contracts: part 0 settles every field once; one part freezes each format; the host
 side comes when the host loop exists, so no part builds a second one. Its cost: twelve reviews, and parts 1 to 7

@@ -1,12 +1,13 @@
 # Agent line, part 6: the inference gateway, placement and lifecycle (`phase1/agents-inference-1`)
 
-Part 6 of the agent line's cut (O228; the cut's one owner is `docs/design/reviews/agents_audit/audit.md` §3). It
-builds the lane's model (MS-S8, O18; O46–O54) on a scripted transport: the placement files, one gateway per
-placement, its channel, lifecycle and classification. Maxim's router is never built on this path. Its only callers
-are tests until part 8 (O19). **Start when** O205's status pass (`inference_placement.md`, `inference_gateway.md`) has
-merged with no BLOCKER the owner hasn't ruled on, and part 0 has merged; if either hasn't, stop and tell the owner.
-Parts 1 to 3 may run beside you: you share `pyproject.toml`, `loaders.py` and `gate_rows.py` with them, so merge
-`main` before your gate. Follow [`rules.md`](rules.md).
+Part 6 of the agent line's cut (O228; the cut's one owner is `docs/design/reviews/agents_audit/audit.md` §3). It builds
+the lane's model (MS-S8, O18; O46–O54) on a scripted transport: the placement files, one gateway per placement, its
+channel, lifecycle and classification. Maxim's router is never built on this path. Its only callers are tests until part
+8 (O19). **Start when** O205's status pass (`inference_placement.md`, `inference_gateway.md`) and its fold session (NW1,
+NF-2, TB-1) have merged with no BLOCKER the owner hasn't ruled on, part 0 has merged, and the lock step that brings
+`openai` into `constraints/` has merged (without it `openai_compatible` raises `OptionalDependencyError`); if any
+hasn't, stop and tell the owner. Parts 1 to 3 may run beside you: you share `pyproject.toml`, `loaders.py` and
+`gate_rows.py` with them, so merge `main` before your gate. Follow [`rules.md`](rules.md).
 
 **Your one job:** an NPC's model request reaches exactly one placement through its gateway, or comes back as a typed
 outcome, and every rule of the two designs that decides which has its test.
@@ -23,10 +24,10 @@ The designs own the contract; the tests are `checklists.md`'s "The lane's model"
    part 8's, after step 7), never falling through to a remote placement.
 3. **Eligibility, queues and selection** (IP §2.3–§2.4): per-placement and per-group queues; `single`, `pinned` and
    `spill`; a load delay never moving a pinned function.
-4. **Slots, bounds and cancel** (IP §2.5), **re-derived first:** since pymaxim 1.3.5 (#1902), a bound cancel event
-   ends an abandoned read and closes its connection (`utils/http.py:688–750`), so "no transport frees the slot
-   early" and F5 no longer hold as written (`reviews/agents_audit/citations_135.md`). Fold the corrected rule into
-   §2.5 in place before writing its tests.
+4. **Slots, bounds and cancel** (IP §2.5), **re-derived first:** since pymaxim 1.3.5 (#1902), a bound cancel event ends
+   an abandoned read and closes its connection (`utils/http.py:688–750`), so "no transport frees the slot early" and F5
+   no longer hold as written (`reviews/agents_audit/citations_135.md`; O205's pass measured a cancel at 1.0 s ending as
+   `BackendTimeout` at 1.07 s). Fold the corrected rule into §2.5 in place before writing its tests.
 5. **The gateway** (IG §2–§4): one per placement, the channel, the lifecycle; cooldown, probe re-issue and
    down-for-session on failed starts only; the ceiling kill's trigger and collateral; one `reply` per attempt, late
    replies after a cancel.
