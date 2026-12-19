@@ -26,12 +26,12 @@ row 8b, which D26 retired. The heat half has an owner but no builder (`tile_and_
 
 The loss only accumulates: nothing books it back.
 
-**A second finding, owned elsewhere:** the fire's two numbers disagree 2.4× at 180 s (1.6× at 150 s; nothing is lost
-by 120 s), so thermal burn-through itself breaks the verification rule. That is
+**A second finding, owned elsewhere:** the fire's two numbers disagree 2.4× at 180 s (1.6× at 150 s; the first
+loss is at about 121 s), so thermal burn-through itself breaks the verification rule. That is
 `fires-diverge-across-rigs-mid-burn-so-fire-outcomes-don-t`'s, gated strictly until 6.1b, its cause measured there
 (`damage/thermal.py` thresholds cell-mean temperatures, against world_model §3).
 
-**The fix** (O226): the mass ledger step books destroyed mass on a world-level total, through a declared writer inside
-the step's window (`sim_core.md` §5.1), digested and checkpointed. `_booked_kg` in the gate then adds it, and every
-case flips. The step adds the Hypothesis property over strikes, and its brief settles what the total is made of (gas
-fines or an inert debris pool: world_model Physics B4, open under O203).
+**The fix** (O226): the mass ledger step books destroyed mass on a world-level total; what it amends is O226's author's
+reading, not ruled. `_booked_kg` in the gate then adds it, and every case flips. The step adds the Hypothesis property
+over strikes; its brief takes what the total is made of (gas fines or an inert debris pool: world_model Physics B4,
+open under O203) to the owner first.

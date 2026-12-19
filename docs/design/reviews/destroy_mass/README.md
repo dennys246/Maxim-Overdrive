@@ -22,4 +22,6 @@ the fold. Reviewers, not the author, set each finding's status (O25).
 
 - **Round 1** on 510c65b9: 2 BLOCKER (one defect, found by Executor and Wire integrity), 10 SHOULD-FIX, 13 NIT. The
   remote gate on the same commit failed on that defect (1 failed, 9,966 passed). The fold: `round1_fold.md`.
-- **Delta 1:** on the fold's diff; `delta1_review.md`.
+- **Delta 1** on 778fa66a, the fold's diff only: every round-1 finding fixed except the heat half of Physics P2
+  (strikes only), no BLOCKER, 4 SHOULD-FIX, 8 NIT; reports `delta1_<lens>.md`. The gate passed on 778fa66a. Its fold,
+  `delta1_fold.md`, is not reviewed again (the stop rule), so its statuses are the author's.

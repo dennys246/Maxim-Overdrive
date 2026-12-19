@@ -29,8 +29,10 @@ PARTIAL = Strike(energy_j=1.0e6, sigma_m=0.2, point_m=None)
 STRIKES = pytest.mark.parametrize("strike", [WHOLE, PARTIAL], ids=["whole", "partial"])
 SPACINGS = pytest.mark.parametrize("dx_m", [0.2, 0.1])
 
-# The bar is world_model §4's: a ledger's changes close to 1e-12 of the total, relative. A correct per-cell booking
-# closes these books to 1.6e-16 (measured at 0.2, 0.1 and 0.05 m), and one cell's share is 4.8 kg of 8,770 kg (5e-4).
+# The bar is world_model §4's for energy: a ledger's changes close to 1e-12 of the total, relative, per substep. The
+# mass gate holds mass to it too, once at the end of its run (the mass ledger step's brief may set a bar of its own).
+# A correct per-cell booking closes these books to 1.6e-16 (measured at 0.2, 0.1 and 0.05 m); one cell's share is
+# 4.8 kg of 8,770 kg (5e-4).
 REL = 1e-12
 
 
@@ -71,6 +73,16 @@ def _require_destroyed(solid_before: float, sim: Simulation) -> float:
     return destroyed_kg
 
 
+def _require_rim(sim: Simulation) -> None:
+    """Refuses a cause that took none of the crate or all of it: the partial cases exist to leave a rim standing, and
+    a later damage law that turned one into a whole would let a ledger booking whole regions pass unseen."""
+    grid = world_of(sim).grid
+    crate = grid.regions["crate"].cells
+    gone = int((crate & (grid.material == AIR_ID)).sum())
+    if not 0 < gone < int(crate.sum()):
+        raise RuntimeError(f"{gone} of the crate's {int(crate.sum())} cells were destroyed: no rim stands")
+
+
 def _destroy(sim: Simulation, cause: str) -> None:
     """Destroy part of the crate by ``cause``: a strike that takes it whole, one that leaves a rim, or a 500 kW fire
     for 180 s, whose thermal destruction `damage.thermal` asks Topology for."""
@@ -96,6 +108,8 @@ def test_destroying_keeps_the_mass_on_the_books(dx_m, cause):
     solid_before, booked_before = _solid_kg(sim), _booked_kg(sim)
     _destroy(sim, cause)
     destroyed_kg = _require_destroyed(solid_before, sim)
+    if cause != "whole":
+        _require_rim(sim)
     assert _booked_kg(sim) == pytest.approx(booked_before, rel=REL), f"{destroyed_kg:.3f} kg left the books"
 
 
@@ -106,6 +120,7 @@ def test_destroying_keeps_the_mass_on_the_books(dx_m, cause):
     "its temperature and air's heat capacity, so the heat its solid held leaves the books: after a 500 kW fire for "
     "60 s, a strike at the energy limit loses 34.36 MJ above 0 C at 0.2 and 0.1 m: 29.96 of the 30.00 MJ the fire "
     "added, and 4.40 MJ the crate held at its 20 C start; a 1 MJ strike loses 15.86 MJ at 0.2 m, 16.04 MJ at 0.1 m. "
+    "It gates strikes only: heat lost to destruction by fire is the mass ledger step's case to add. "
     "Fixed in the mass ledger step (phase1/mass-ledger, O226).",
 )
 @SPACINGS
@@ -120,5 +135,7 @@ def test_a_strike_keeps_the_heat_it_destroys_on_the_books(dx_m, strike):
     if not np.array_equal(world_of(sim).grid.temperature, temperature):  # a precondition: only the strike acts
         raise RuntimeError("a temperature changed on the strike's tick: the test can't isolate the strike")
     _require_destroyed(solid_before, sim)
+    if strike is PARTIAL:
+        _require_rim(sim)
     lost = booked_before - _booked_j(sim)
     assert _booked_j(sim) == pytest.approx(booked_before, rel=REL), f"{lost / 1e6:.2f} MJ left the books"

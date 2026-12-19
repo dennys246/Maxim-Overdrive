@@ -22,8 +22,10 @@ before 6.0b (whose plan changes `grid.py`, `topology.py` and `damage/`). - **Its
 known gaps name this step and flip in it. - *(author's reading, not ruled:)* the heat half already has an owner:
 `tile_and_client.md` §5.4's `removed_with_mass` "books a burned-away or destroyed cell's sensible heat", so the step
 builds that line for cells rather than a second heat contract. A world-level total is new state, so the step must also
-amend `sim_core.md` §9 (a digest member and the checkpoint, handed to save v0; the scheme version, beside `raw-2`) and
-migrate or re-record the `raw-1` replay fixtures. What the total is made of is open: Physics B4 of
-`reviews/world_model/physics.md` (open, O203) refuses fines in the gas and proposes an inert debris pool with mass,
-enthalpy and a fragment size in metres. The step's brief settles it and edits every copy of the destination:
-`world_model.md` §2, §7 and §10's row 8b, `subcell_solids.md` §7.2 and `tile_and_client.md` §5.4.
+amend `sim_core.md` §9 (a digest member and the checkpoint, handed to save v0; the scheme version after whatever merged
+last, `raw-2` if 5b's code did) and re-record the newest replay golden (§12). The ruled words say "fines", and they
+predate Physics B4 of `reviews/world_model/physics.md` (open, O203), which refuses fines in the gas and proposes an inert
+debris pool with mass, enthalpy and a fragment size in metres; whether "fines" stands against B4 goes back to the owner
+in the step's brief, before building. It then edits every copy of the destination: `world_model.md` §2, §7
+and §10's row 8b, `subcell_solids.md` §7.2 and `tile_and_client.md` §5.4; and the copies that make 6.0b the builder of
+`removed_with_mass`, `fire_solid.md` §5.4 and the 6.0b brief's item 7.
