@@ -22,6 +22,9 @@ its budget opens its next segment from a save; the save's reader is the strictes
    table's `holder` (`bodies.md` §5.2), never as the actor table's derived `held`.
 4. **The actor and pilots tables and `body_key`** (BF-N3); **the pilot records** (`torch_pilot.md` §2) with load
    refusals, a round trip at a mid-pilot tick, at a cut, and between a record's end tick and its removal, and a golden.
+   **The fuel store** as `fire_solid.md` §5.5 says: its tables and counter, `contact` rebuilt and never read, name maps
+   for `recipe_id` and `region_id`, the offset, node-count and node-rule checks, and conservation (never "sums to the
+   recipe's mass"), each refusal tested (WT-B2, FS-S8, FS-N1).
 5. **Content identity's save half:** rows, references and records, never a `SpecId`; the reader checks row, part and
    parent counts before allocating, every reference names an existing row and region, no row is orphaned, each row
    is read through the spec reader, an unknown origin or licence and `licensed` are refused, and a record's

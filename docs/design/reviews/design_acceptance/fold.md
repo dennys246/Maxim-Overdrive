@@ -64,4 +64,4 @@ the reviewer's verdict ("optional and only the owner can settle it"), with the o
 
 | Finding | Fold | Status |
 |---|---|---|
-| N8: O202 takes §10 into the world-half pass but its accepted list is still §2–§6 and §9, so whether a clean pass accepts §10 is unsaid; O202's §8.4 clause omits "(the upstream lane's trigger)" | none: the record copies the owner's wording; the question is put to the owner | deferred (trigger: the owner's answer) |
+| N8: O202 takes §10 into the world-half pass but its accepted list is still §2–§6 and §9, so whether a clean pass accepts §10 is unsaid; O202's §8.4 clause omits "(the upstream lane's trigger)" | O222 (the owner: "yes to N8", 2026-12-18): a clean world-half pass also accepts §10; the §8.4 wording gap stays as O204 carries it | ruled (author's status, after the owner's ruling) |

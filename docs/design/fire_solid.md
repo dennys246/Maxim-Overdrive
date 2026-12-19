@@ -1,5 +1,7 @@
 # Fire sub-steps 6.0–6.1: fuel objects, the solid and the cone tests (design, 2026-11-20, revised after review)
 
+**Status:** O215–O220 amend it; reviewers set the statuses in `reviews/fire_solid/fold.md` (O208) and `amendment.md`.
+
 **Scope** (owner, "B plus C", `reviews/fire_model/fold.md`). The build spec for three pieces:
 - **6.0a:** the data formats, their loaders and versions, and the field-registry entries;
 - **6.0b:** fuel objects in their own store, contact coupling, insertion and the refusals;
@@ -23,18 +25,13 @@ scripts or FDS runs, under `_durable/fire_solid_review/scratch/`).
    tables reserved in the registry (§5.1).
 2. **6.0b lands after step 5b.** **6.1 follows 6.0b.**
 
-**What the early landing buys:** the header's list of digested files is fixed before the first log, so no header
-migration is needed. It doesn't prevent re-recording: any content change (6.1's fit) refuses older logs
-(boundaries §6.3), by design.
-
 ## 1. Fuel objects (6.0b)
 
 ### 1.1 The store and its tables
 
-The tables live in a new **`FuelStore`**, not `CellStore`, whose body already has 10 of its 12 allowed public
-members. A world-level window composes both stores: one owner, and a rollback across both. Each table is copied on its
-**first write** in a window, not on entry, so a `strike` copies no node table. Copy plus freeze is about 1.2 ms for a
-19 MB node table and 28 ms for 480 MB (D, DP FS-S5).
+The tables live in a new **`FuelStore`**, not `CellStore` (its member limit). A world-level window composes both stores:
+one owner, and a rollback across both. Each table is copied on its **first write** in a window, not on entry, so a
+`strike` copies no node table (DP FS-S5).
 
 The tables are column-major numpy arrays, registered and sorted by integer key:
 
@@ -44,7 +41,6 @@ The tables are column-major numpy arrays, registered and sorted by integer key:
 | `segments` | (`object_id`, `seg`) | centre, normal, area; per part (unignited, ignited): area, `ignited`, node offset |
 | `nodes` | (`object_id`, `seg`, part, node) | T f64 (K); per-component density f64 (kg/m³); thickness f64 (m) |
 | `contact` | (cell, `object_id`, `seg`) | contact area f64 (m²); sorted COO, looked up by `searchsorted` |
-| `pending` | `object_id` | accepted objects not yet inserted (§1.4) |
 
 - **The object-id counter** is persisted. At 2³² − 1 the next insertion is refused (`object_ids_exhausted`), never
   wrapped.
@@ -58,13 +54,11 @@ The tables are column-major numpy arrays, registered and sorted by integer key:
 - **Burnt-out rows stay,** counted against the limits; removal is 6.2's.
 - **`contact` is derived** (`derivation_version`, F15). It is rebuilt on an insertion and on a `topology_version`
   change (a destroyed floor cell drops its rows).
-- **No per-cell CSR:** a row pointer costs 15.4 MB at the 1.92×10⁶-cell tile and 40 MB at 5×10⁶ (D, DP FS-S4).
 
 ### 1.2 Segments and nodes
 
-- **A segment is a strip,** 0.02 m along a rod, or 0.02 m along a slab's length spanning its width, fixed in metres
-  per recipe class, from the origin, the last the remainder: ⌈L/ℓ⌉ in whole micrometres (F13), as integers. 200 m² of 0.5 m-wide slab is 4.8×10⁵ nodes as strips and 1.2×10⁷ as tiles: 14–25 against
-  350–620 ms per step (D, DP FS-S6).
+- **A segment is a strip,** 0.02 m along a rod, or 0.02 m along a slab's length spanning its width, fixed in metres per
+  recipe class, from the origin, the last the remainder: ⌈L/ℓ⌉ in whole micrometres (F13), as integers.
 - **In 6.1 a segment flips whole at flash.** Its area and node profile move to the ignited part as a copy, so the
   front moves segment by segment. Partial transfer, with an enthalpy merge, is 6.2's (DP FS-S9). A zero-area part
   keeps its profile and is skipped; no flux is ever a mass rate over a vanishing area.
@@ -82,19 +76,20 @@ parts are objects or cells by their thinnest dimension in µm. Wood cells keep t
 fire law; a burning wall is out of Phase 1, a Known gap (D-S4).
 
 **Overlap and contact are judged on present geometry in µm** (`subcell_solids.md` §4), never on cells:
-- A fuel object may not overlap another fuel object, or any solid region's present geometry, by more than 1 mm. That
-  extends today's imagined rule (`imagination._within_world_rules` refuses overlap with a solid footprint). Containers
-  (cardboard in the crate) come with 6.2's bed.
+- A fuel object may not overlap another fuel object, or any solid region's present geometry, by more than 1 mm,
+  judged on its geometry, never its box: today's box footprint refusal (`imagination._within_world_rules`) judges cell
+  regions only. Containers come with 6.2's bed.
 - Overlap with any part is `space_taken`.
-- An object partly outside the world is refused. Today's `judge` catches only one entirely outside.
+- An object partly outside the world is refused.
 
 **Contact** between a segment face and a solid region's present face (`subcell_solids.md` §4.1; before S1, its authored
-primitives) needs a separation ≤ 1 mm and an overlap over 1 mm along each face axis, in integer micrometres (F13). Float
-edges once left a 5.55×10⁻¹⁷ m sliver at 0.1 and 0.05 m and none at 0.2 m (D, DP FS-S2). `holds_fuel` uses the same
-metric threshold. It has no 6.0–6.1 consumer, so it is built with its first (6.2); 6.1b's `kindle` uses geometry.
+primitives) needs a separation ≤ 1 mm and an overlap over 1 mm along each face axis, in integer micrometres (F13; D,
+DP FS-S2). `holds_fuel` uses the same metric threshold. It has no 6.0–6.1 consumer, so it is built with its first (6.2);
+6.1b's `kindle` uses geometry.
 
-**Regions.** In 6.0–6.1 each fuel object names a new region (a scene's `region:` must not exist yet; a spec's
-`name`, as today). Mixed regions come with `subcell_solids.md` S1 (its §4.3).
+**Regions.** In 6.0–6.1 each fuel object names a new region (a scene's `region:` must not exist yet; a spec's `name`, as
+today), its row `solid` on both routes, its footprint the object's box in µm. Mixed regions come with
+`subcell_solids.md` S1 (its §4.3).
 
 **World limits** (`data/world/limits.yaml`; structure's in `subcell_solids.md` §3.1) are checked before allocation by
 scene build and `judge`:
@@ -111,42 +106,43 @@ scene build and `judge`:
   (Wire S10).
 - **The values are provisional** until 6.1 measures the solid under B5. `imagination.Budget` keeps per-spec limits.
 
-### 1.4 Insertion and `imagine` between steps
+### 1.4 Insertion and `imagine` within the tick
 
-An `imagine` is applied in its own window, between physics steps:
-- **An accepted object goes into `pending`.** Every check (overlap, limits, contact bound, region id) runs against
-  the tables *plus* `pending`, in log order. Of two same-step `imagine`s that overlap or jointly pass a limit, one is
-  refused.
+**An accepted object lands at the end of its batch** (O216), as an imagined object's cells do: a Topology request
+(`sim_core.md` §5.1: one record's apply, or construction), inside the tick's one window.
+- **Every check** (overlap, limits, contact bound, region id) runs against the tables plus the batch's earlier
+  accepted requests. A second same-tick `imagine` is its own batch, judged against the first's rows.
 - **The id is minted at acceptance** from the counter, which is in the window's rollback. A refusal consumes no id.
-- **The batch drains `pending` in id order.** Ids only grow, so rows append and stay sorted.
-- **`pending` is state:** digested, and a save requirement.
+- **Rows append in id order.** Ids only grow, so the tables stay sorted. Nothing is held between batches.
 - **Scene build** inserts inside its construction window: a refusal on the third `fuel:` entry leaves the tables
   unchanged.
 
 ## 2. Occupancy, regions and the consumers
 
-**Acts and readings stay on cells until `subcell_solids.md` S3** (its §2.3). An act but `kindle` from 6.1b
-(`torch_pilot.md` §3) reaches only a region's cell parts, with no new code; readings and `region_parts` refuse an
-object-only region. `temperature_*` and the rest of `frames.QUANTITIES` keep their cell-only meaning, pinned by a test.
-An object quantity, when needed, gets a new name (F1) as a lab instrument under `tests/`, never in `QUANTITIES` or on
-an NPC builder (`boundaries.md` §4.4).
+**Acts and readings stay on cells until `subcell_solids.md` S3** (its §2.3). An act (but 6.1b's `kindle`,
+`torch_pilot.md` §3) or a reading on an **object-only region**, one with no cells and an object row in any state, is
+refused, `object_only_region` (O215): an act at stage 2, a reading as `Frame`'s one exception type. `region_parts` gives
+it nothing; 6.0b builds all three. `Frame.object_only` (on `Observation`) names them, derived from `objects.region_id`
+at publication, undigested, not a perceivable; a gone region has no rows and stays `region_gone`. `temperature_*` and
+the rest of `frames.QUANTITIES` keep their cell-only meaning, pinned by a test. An object quantity, when needed, gets a
+new name (F1) as a lab instrument under `tests/`, never in `QUANTITIES` or on an NPC builder (`boundaries.md` §4.4).
 
 Each consumer that asks "is something here", read at 396ae10:
 
 | Consumer | Today | 6.0–6.1 |
 |---|---|---|
 | `grid.Region.solid` | set once: at `paint` (`solid=mid != AIR_ID`), or `True` when imagined | unchanged |
-| `applier._check_region` | refuses unknown, `not solid` ("is air"), `not cells.any()` ("is gone") | a region with a live object isn't gone (`subcell_solids.md` §4.3) |
-| `applier._on_region` | strike-point ownership from footprints and others' `solid`; refuses nothing | unchanged; no fuel sits in a solid footprint |
+| `applier._check_region` | refuses unknown, `not solid` ("is air"), `not cells.any()` ("is gone") | an object-only region: `object_only_region` (O215); S3 widens it (`subcell_solids.md` §4.3) |
+| `applier._on_region` | strike-point ownership from footprints and others' `solid`; refuses nothing | 6.0b states how a fuel box takes part (W2-1) |
 | `Deposit` | `frac * grid.solid`, falling back to air (Known gap) | unchanged; guarded (§3.1) |
-| `bridge.region_parts`, `StructureModulator` | `frame.is_solid`; an instrument per `QUANTITIES` entry; `strike`, `ignite`, `extinguish` | `region_parts` refuses an object-only region; affordances pinned |
-| `frames.Frame.reading` | cell reductions; `region_integrity` is 0.0 with no solid cells | refuses an object-only region, never 0.0 |
+| `bridge.region_parts`, `StructureModulator` | `frame.is_solid`; an instrument per `QUANTITIES` entry; `strike`, `ignite`, `extinguish` | no instruments or modulators for an object-only region; affordances pinned |
+| `frames.Frame.reading` | cell reductions; `region_integrity` is 0.0 with no solid cells | refuses an object-only region (`object_only_region`), never 0.0 |
 | `Frame.is_solid`, `Observation.is_solid`, `CellFrame.solid` | cells | unchanged |
 | `damage.strike.loss`, `reductions.region_integrity`, `reductions.region_breached`, `damage.thermal` | `grid.solid` | unchanged; objects take no damage (6.2) |
 | `topology.Destroy` | solid cells become air | its batch bumps `topology_version`, rebuilding `contact` |
 | `scene._check_no_solid_overlaps`, `imagination._within_world_rules`, `_voxelize` | boxes, footprints, cells | plus §1.3's metric rules |
 | `encoding.snapshot` | `* frame.solid` masks | unchanged; no objects on the wire (§5.6) |
-| The digest (today's helper hashes `region.solid`) | cells, regions, sources, clock | plus `FuelStore`; empty tables add no bytes |
+| The digest (today's helper hashes `region.solid`) | cells, regions, sources, clock | plus `FuelStore`, a named break (O219) |
 | `kindle`'s target | none | 6.1b, `torch_pilot.md` §3 |
 
 ## 3. Coupling between objects and the grid
@@ -155,16 +151,14 @@ Each consumer that asks "is something here", read at 396ae10:
 
 **Every exposed object surface loses h_c(T_s − T∞) + εσ(T_s⁴ − T∞⁴) to the ambient reservoir:** tile 6a (§1.2,
 §5.2) on object surfaces, booked as tile §5.4's `open_air_loss`. Nothing an object loses enters an air cell.
-- **Why:** Phase 1 air has no advection, so heat put into it pools by an amount set by dx. `Deposit`
-  refuses air for the same reason. For a cone sample the rule is literally true.
-- **It is permanent for Phase 1,** a Known gap rather than a `TEMPORARY` marker, recorded in `docs/known_gaps.md`
+- **Why:** Phase 1 air has no advection, so heat put into it pools by an amount set by dx (as `Deposit`'s refusal).
+  For a cone sample the rule is literally true.
+- **It is permanent for Phase 1,** a Known gap rather than a `TEMPORARY` marker, recorded in `docs/known_gaps/`
   in 6.0b's commit with its costs:
-  - hot gas never preheats fuel: an object at 200 °C inside 200 °C cells still loses about 4.5 kW/m² (2.3 convective,
-    2.2 radiative; D, Physics §4);
+  - hot gas never preheats fuel: an object at 200 °C inside 200 °C cells still loses about 4.5 kW/m² (Physics §4);
   - a fire-heated wall radiates nothing to an object;
   - an object boxed in by solid cells still loses to the outside.
-- **The plume** leaves the open-topped alley (tile §1.2). Preheating from hot gas would be a new law 6.2 may design,
-  not a stub it owes.
+- **The plume** leaves the open-topped alley (tile §1.2); preheating by hot gas would be 6.2's law.
 - **The guard:** a test sums each law's power into `material == AIR_ID` cells and requires zero, except
   `Deposit`'s fallback, whose Known gap has its strict red gate
   (`tests/test_cross_tier.py::test_a_fire_that_has_burned_its_fuel_stops_heating`). Sending an object's loss to its
@@ -173,16 +167,19 @@ Each consumer that asks "is something here", read at 396ae10:
 ### 3.2 Contact conduction through a skin sized in metres
 
 A segment touching a solid cell (a slab on the floor) exchanges heat with that face's **skin**, not the cell mean.
-- **Why:** the cell mean gives a resistance of about (dx/2)/k: about 14·ΔT W/m² at 0.2 m and 56·ΔT at 0.05 m,
-  against a closed form of 39·ΔT at 600 s (D, Physics S9).
-- **The skin** is world_model §3's: a 1D profile into the face, 25 mm deep (half the finest cell, so it fits in
-  every cell), held in world_model §8's face table. Its far node couples to the cell mean, and its energy above the
-  mean is Δ(skins) (tile §5.4). 6.0b builds skins on contact faces only. Skins and 6a on every structural face stay
-  with step 6 under the 6.2 design (A-S2, D-S3).
-- **The scheme:** contact is a Robin condition inside both implicit solves (object and skin), with the other side's
-  temperature frozen at the step's start; the cell side gets exactly the node's negated gain, as the same f64
-  expression. Explicit exchange would sit at h_c·Δt/C_node ≈ 0.9 for PMMA's first node at 1,000 W/m²K (D, DP
-  FS-S12).
+- **Why:** the cell mean's resistance (dx/2)/k gives 17·ΔT W/m² at 0.2 m and 68·ΔT at 0.05 m against the
+  closed form's 44·ΔT at 600 s, for `core.yaml`'s concrete (Physics S9).
+- **The skin** is world_model §3's: a 1D profile into the face, held in world_model §8's face table, at least 3√(α·t_h)
+  deep, α the face's diffusivity and t_h = 1,500 s (§4.6's longest run): 104 mm for that concrete (O217). It is
+  the overlapped cells' sub-cell profile: each cell's field is the volume integral of the skin and its part below, and
+  every other writer of those cells' energy (heat's lateral conduction, deposits, damage) updates the profile, not the
+  mean alone. 6.0b builds skins on contact faces only. Skins and 6a on every structural face are the 6.2 rung's, in
+  Phase 2 (A-S2, D-S3).
+- **The scheme:** one implicit solve per **contact cluster**, the connected set of objects and skins joined by `contact`
+  rows, assembled in key order, so each side gains exactly what the other loses (O218). Frozen-side Robin solves don't
+  conserve, and a handed flux overshoots a thin first node (D, DP FS-S12). Fuel contact writes no exchange field (§5.4's
+  `contact_to_cells` books it). A cluster isn't tridiagonal; its solver and cost at the limits are measured at 6.0b
+  (§6's counters).
 - **Frequency:** the solid and contact run once per 0.5 s physics step, as a law in 5a's list before heat. §6 checks
   it on the floor scene, where something couples.
 
@@ -194,12 +191,12 @@ grid-free unit tests (Executor S11).
 ### 4.1 Conduction and absorption
 
 - **Conduction:** 1D in depth per part, backward Euler in delta form, one linearisation of εσT⁴ at the front, and a
-  hand-written Thomas solve with no BLAS. The matrix is strictly diagonally dominant for positive k and c, so no
-  conditioning bound is needed (Wire N-N1). k(T) and c(T) are RAMPs where a set has them; the PMMA sets here have
+  hand-written Thomas solve with no BLAS. It is strictly diagonally dominant, so needs no conditioning bound
+  (Wire N-N1). k(T) and c(T) are RAMPs where a set has them; the PMMA sets here have
   constant k and c, and only their Kaowool backing has RAMPs (V).
 - **In-depth absorption is implemented.** MaCFP's black PMMA sets absorb in depth (`ABSORPTION_COEFFICIENT` 2,620
-  m⁻¹ NIST-StMU-FSRI, 3,421 Aalto; V). Surface absorption moves FDS's peak by −6.2% and +42 s at 50 kW/m² (D,
-  Executor B2), an error that would land in q''_fl. We implement FDS's in-depth model as its Technical Reference
+  m⁻¹ NIST-StMU-FSRI, 3,421 Aalto; V). Surface absorption would put FDS's peak error (−6.2%, +42 s;
+  Executor B2) into q''_fl. We implement FDS's in-depth model as its Technical Reference
   Guide defines it (two-flux, M; read V before coding). It adds one source term per node, and κ → ∞ recovers surface
   absorption, which pine's opaque sets use.
 - **Back face:** per dataset. The gasification inputs' Kaowool and aluminium are that apparatus's backing. Cone
@@ -212,41 +209,38 @@ grid-free unit tests (Executor S11).
 - **The validity floor** (O197): T_valid ≥ T∞,max + δ, the chemistry file's cited ambient cap and margin (O179 R1;
   6.0b refuses a warmer scene); below it a reaction does not proceed, and §4.6's runs measure its distance from FDS.
   `validity_floor.md` owns the floor.
-- **The frozen-T update is exact for any n:** ρ_new = max(0, ρ^(1−n) − (1−n)kΔt)^(1/(1−n)), exactly 0 past the
-  depletion time ρ^(1−n)/((1−n)k). The naive form gave 155 kg/m³ from 10⁻³, or NaN (D, DP FS-S1). The heat sink
-  comes from the mass consumed.
+- **The frozen-T update is exact for any n:** ρ_new = ρ·exp(log1p(x)/(1−n)), x = −(1−n)kΔt·ρ^(n−1), ρ·e^(−kΔt) at n = 1;
+  exactly 0 at ρ = 0 or x ≤ −1, past the depletion time ρ^(1−n)/((1−n)k). The heat sink comes from the mass consumed.
 - **Residue:** char at yield χ, or the set's inert fraction (NIST-StMU-FSRI's `PMMA3`, 0.01; V). Char oxidation is
   off, so windows end before it matters.
 
 ### 4.3 Regression and the time step
 
-- **Regression:** a non-charring node's thickness scales with Σ(ρ_i/ρ_i,virgin). Below 1% of its initial thickness,
-  the surface node's mass and enthalpy move, as exact sums, into the next node, which becomes the surface. FDS
-  remeshes instead (M). Without a rule a fixed mesh pulses, about 40 s per 0.33 mm PMMA node at 10 g/m²s (D,
-  Physics S8). The FDS runs go to burnout, so they exercise it.
-- **The step:** once per 0.5 s physics step (T3), independent of dx and heat's substeps. FDS's peak moves 4.4%
-  between DT 0.01 and 0.5 s (D, Physics §0) and our scheme is first order, so §6 runs dt, dt/2 and dt/4. If 0.5 s
-  misses, the pre-registered fallback is a fixed substep count in seconds, reported to the owner; the tolerance is
-  never widened.
+- **Regression:** a non-charring node's thickness scales with Σ(ρ_i/ρ_i,virgin). Below 1% of its initial thickness, the
+  surface node's mass and enthalpy move, as exact sums, into the next node, which becomes the surface. Without it a
+  fixed mesh pulses (Physics S8); the FDS runs go to burnout, so they exercise it.
+- **The step:** once per 0.5 s physics step (T3), independent of dx and heat's substeps. Our scheme is first order (D,
+  Physics §0), so §6 runs dt, dt/2 and dt/4. If 0.5 s misses, the pre-registered fallback is a fixed substep count in
+  seconds, reported to the owner; the tolerance is never widened.
 
 ### 4.4 Ignition, the flame's flux and extinction, in a cone
 
 - **Pilot:** the cone's spark, present by definition (shipped: `torch_pilot.md` §5). It adds no
   energy, so it has no ledger line (Physics N3).
 - **Flash:** a segment's unignited part attaches a flame when its per-m² mass flux reaches m''_flash.
-- **While flaming,** the part gets a prescribed flame flux q''_fl from the solid law (TP2), as a
-  gauge would read it, and its convective loss
-  is off: the flame sits on that surface (Physics S4). Re-radiation stays.
+- **While flaming,** the part gets a prescribed flame flux q''_fl from the solid law (TP2), as a gauge would read it,
+  absorbed in depth with the heater's κ (O220), and its convective loss is off: the flame sits on that surface (Physics
+  S4). Re-radiation stays.
 - **Extinction:** when the flaming part's mass flux falls below m''_ext.
-- **Hysteresis:** the loader refuses m''_ext ≥ m''_flash. That is a pre-registered model choice (a flame, once
-  attached, holds below the flux that lit it; M). The data agree for pine: first-crossing t_ig puts flash at ≥ 24
-  kW/m² ÷ ΔH_c,eff ≈ 1.5–1.8 g/m²s (D, ΔH_c,eff 13.2–16.4 kJ/g), and heater-on flame-out at 0.8–1.3 (below).
+- **Hysteresis:** the loader refuses m''_ext ≥ m''_flash. That is a pre-registered model choice (a flame, once attached,
+  holds below the flux that lit it; M). Pine's data agree: flash ≥ 1.5–1.8 g/m²s (24 kW/m² ÷ ΔH_c,eff), flame-out
+  0.8–1.3 (below).
 - **No toggling.** After flash, q''_fl raises m'', so a new flame starts above m''_ext, and a reflash must climb the
   whole band. R0 and R1 count flashes per part and require at most one.
 - **The exposing test** (§6): class and t_ig agree at dt and dt/2; it is proven by setting m''_ext above m''_flash.
 
 **m''_ext comes from pine's own data,** not V7 1's 2.7–8.3 g/m²s CLT step-down band. At 25 kW/m², MaCFP-4's flames
-persist to about 1 g/m²s (D, Executor S1, ±30 s mass differences over 0.01 m²):
+persist to about 1 g/m²s (D, Executor S1):
 
 | 25 kW/m², parallel | FSRI R1 | FSRI R2 | FSRI R3 | IMT R1 | IMT R2 |
 |---|---|---|---|---|---|
@@ -282,8 +276,7 @@ persist to about 1 g/m²s (D, Executor S1, ±30 s mass differences over 0.01 m²
   doesn't run.
 - **t_ig is MaCFP's: the first time Q'' reaches 24 kW/m²** (V: `Scripts/MaCFP-4/Cone_analysis.py`,
   `df[df['HRR (kW/m2)'] >= 24].index[0]`). The model's Q'' is m''·ΔH_c,eff over the flaming area per sample area,
-  with ΔH_c,eff from the fit fluxes only. The time to sustained flaming is a second, ungraded number: FSRI pine R3 at
-  25 kW/m² crosses 24 at 27 s and sustains from about 57 s (D).
+  with ΔH_c,eff from the fit fluxes only. The time to sustained flaming is a second, ungraded number.
 - **Windows:** pine from 0 until the data's MLR first falls below 2.7 g/m²s (1,727–2,050 s at 25; D), after which
   char oxidation carries the HRR; pine is graded on MLR. PMMA from 0 to the data's peak time.
 - **Sustain is gated with a margin:** min m'' over the window ≥ 1.1·m''_ext.
@@ -302,12 +295,11 @@ persist to about 1 g/m²s (D, Executor S1, ±30 s mass differences over 0.01 m²
 
 - **The cases:** MaCFP's NIST-StMU-FSRI inputs are anaerobic gasification (`SOLID_PHASE_ONLY=T`, h = 13 W/m²K,
   constant flux) at 25 and 50 kW/m²; no input has a flame, and none is at 65 (V, Executor B1). We run them as
-  shipped, with in-depth absorption on both sides. 65 kW/m² isn't verified, and neither is the flame path.
-- **Same layout:** the inputs set `STRETCH_FACTOR=1`, and so does our solver here. FDS's default stretch 2 moves the
-  50 kW/m² peak −2.8% and −11 s (D, Executor S9).
+  shipped, with in-depth absorption on both sides. 65 kW/m² isn't verified; the flame path is §6's superposition row.
+- **Same layout:** the inputs set `STRETCH_FACTOR=1`, and so does our solver here (D, Executor S9).
 - **At 25 kW/m², `T_END` = 1,500 s:** the shipped 800 s ends before the peak, at about 890 s (D).
 - **Tolerance from FDS's own spread,** about twice it, set before our solver runs. Each pair is the inputs' cells
-  against `CELL_SIZE_FACTOR=0.5` (D; the 25 kW/m² pair is in `scratch/fold/`, the 50 pair is Executor's):
+  against `CELL_SIZE_FACTOR=0.5` (D, `scratch/fold/`):
 
 | Feature | Spread at 25 | Spread at 50 | Tolerance |
 |---|---|---|---|
@@ -354,7 +346,6 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
   tests use synthetic fixtures under `tests/fixtures/fire/`.
 - **The shipped-data test** keys readers by file; an unowned file stays an error.
 - **The log header** records these files as boundaries §6.3 says (Wire S7).
-- **The FDS outputs and MaCFP data** committed as fixtures are listed with source and licence first (A-N6).
 
 ### 5.2 Scene and spec (6.0b)
 
@@ -362,9 +353,9 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 - **`fuel:` entries** enter the scene version after the one on `main` when 6.0b lands: a recipe by name, an admitted
   `kind` (`rod` with a finite non-zero axis, or `slab`), metric geometry, a new region. Scenes are repo-only, so the
   older version gets a bump and a refusal test, not a migration (`schema.py`).
-- **Spec v1:** `name`, recipe, admitted kind, geometry in range and closed variant keys; out of range is refused,
-  never clamped; checked against `Budget` and the remaining limits with `pending` counted. One tagged format with
-  structural parts; today's unversioned form is v0, migrated (`subcell_solids.md` §11.2).
+- **Spec v1:** `name`, recipe, admitted kind, geometry in range and closed variant keys; out of range is refused, never
+  clamped; checked against `Budget` and the remaining limits with the batch's earlier requests counted. One tagged
+  format with structural parts; today's unversioned form is v0, migrated (`subcell_solids.md` §11.2).
 - **The caller** is step 5's `imagine` intent, reached in Phase 1 only through logged intents and tests (T16): a thin
   caller (A-S6, D-S11).
 
@@ -377,15 +368,16 @@ In `generated/refusals.md`'s enum, each tested at its gate:
 - **Limits:** `world_limit_objects`, `_segments`, `_nodes`, `_area`, `_contact`; `object_ids_exhausted`,
   `region_ids_exhausted`.
 - **Loaders:** 3b's `bad_version` per file, and §5.1's catalogue codes.
+- **Acts and readings:** `object_only_region` (§2, O215).
 
 ### 5.4 Digest and ledger
 
-- **Digested:** every `FuelStore` table but `contact` (derived), with `pending` and the counter. Empty tables add no
-  bytes.
+- **Digested:** every `FuelStore` table but `contact` (derived), with the counter and the skins' nodes (§3.2). The
+  members change every tick's digest, empty or not: a break 6.0b names (O219).
 - **Reductions** over objects or nodes are `bincount` or fixed-order sums over the full table in key order, never
   `np.sum` over a gathered subset (DP-S2: 56 of 200 mismatches).
 - **Ledger,** in tile §5.4's equation:
-  - storage: Δ(nodes) sensible, Δ(inventory) at reference enthalpies, Δ(skins);
+  - storage: Δ(nodes) sensible, Δ(inventory) at reference enthalpies; contact skins are in Δ(cells) (O217);
   - input: `incident_absorbed`, supplied by the cone harness and the torch, its test ledger naming the heater and
     the prescribed flame;
   - output: `open_air_loss`, `contact_to_cells`, `pyrolysate_out` (gas products at their temperature),
@@ -397,7 +389,8 @@ In `generated/refusals.md`'s enum, each tested at its gate:
 
 6.0–6.1 builds no save. Step 9 takes:
 - a version, a loader (decoding in loaders, construction in the core), a gate row, a round trip and a golden;
-- every `FuelStore` table but `contact`, plus `pending`, the counter and pilots (`torch_pilot.md` §2); `contact` rebuilt on load, never read;
+- every `FuelStore` table but `contact`, plus the counter, the skins' nodes (§3.2) and pilots (`torch_pilot.md` §2);
+  `contact` rebuilt on load, never read;
 - name maps for `recipe_id` and `region_id`, remapped by name;
 - offsets monotone, in bounds and matching the segments' parts; per-part node counts equal to the recipe's node rule
   for the saved geometry; thicknesses positive and summing; part areas summing; the counter above the largest id;
@@ -426,25 +419,26 @@ Step 7, after 6.0b, builds it with the encoder.
 | Thick and thin t_ig closed forms (losses off); the erfc profile at 60 s | conduction, node sizing | a wrong ρc or node rule |
 | Inert slab, κ finite, then κ → ∞ against surface absorption | in-depth absorption | a misplaced source |
 | Delta-form equilibrium, 200 steps at T∞ below every T_valid | no drift | the full form drifted 200 of 200 (DP-S1) |
-| Rates exactly zero below T_valid; an n = 0.5 node depletes to exactly 0 | floor, positivity | the naive form's 155 kg/m³ or NaN |
+| Rates exactly zero below T_valid; n = 0 and 0.5 nodes deplete to exactly 0 and stay there two steps on; n = 1 and 1 ± 10⁻¹² | floor, positivity, order 1 | the naive form's 155 kg/m³ or NaN; a division by zero |
 | dt, dt/2, dt/4 on t_ig and peak m'' | the shipped step | error past §4.6's tolerance |
-| Nodes halved, on R0's and R1's classes and times | node independence, regression | a node-scale threshold, pulsing |
+| Nodes halved, on R0's and R1's classes and times, within a bar derived before the run | node independence, regression | a node-scale threshold, pulsing |
 | FDS verification (§4.6) | numerics against a reference | outside tolerance |
 | NIST gasification validation | the solid without q''_fl | yes |
 | **Flash at 0.5 s and 0.25 s steps:** same class, t_ig within max(0.5 s, 3%), ≤ 1 flash per part | no step-period toggling | proven with m''_ext > m''_flash |
 | R0 and R1 held-out grading | physics against data | yes |
-| **Non-uniform heater:** a 0.3 m slab under a linear 25 → 50 kW/m² heater, averaged exactly per segment; segments halved; times to 25, 50, 75% ignited area within max(1 s, 5%) | segment independence with a moving front | centre sampling, indexing, area transfer |
+| **Non-uniform heater:** a 0.3 m slab under a 25 → 50 kW/m² heater along the strips' length, averaged exactly per segment; segments halved; times to 25, 50, 75% ignited area within a bar from segment quantisation | segment independence with a moving front | indexing, area transfer; centre sampling only on the profile 6.1 picks for it |
+| **Flame path:** inert, losses off, constant k and c, the flux stepped by q''_fl at t_flash, against the Beer–Lambert closed form superposed and shifted | q''_fl's site | a surface deposit (convection: 6.1's energy check) |
 | Straddle: a slab across a cell boundary at dx/3 and 2dx/3, at 0.2, 0.1, 0.05 m, on concrete | contact area equal to 10⁻¹² relative; floor heat at 600 s within 5% of 0.05 m | cell-centred rows, slivers, a cell-mean law |
-| Contact closed form, slab at fixed T on a concrete block, each dx | within 3% of 39·ΔT W/m² at 600 s | the cell-mean law, up to 4× off |
+| Contact closed form, slab at fixed T on a concrete block, each dx | k·ΔT/√(παt) at 600 and 1,500 s, and the cells' means under it against the erfc profile's cell averages, within bars from the scheme's error | a cell-mean law, a short skin, a skin outside its cells (NF-D1) |
 | **Coupling frequency:** a slab on the floor heated through contact, per 0.5 s step against fixed 0.05 s substeps | slab and floor-face T at 600 s within 1 K; floor gain = slab loss and > 10% of the slab's heat | deleting coupling fails the second clause |
 | No law heats air cells | the ambient rule | an object's loss sent to cells |
-| No fuel → 5a's replay goldens unchanged | identity | an empty table adding bytes |
-| **Rebuild digest = running digest,** every step of a 0.1 m floor scene with a mid-run `imagine` and a burnout | the tables are the whole state | a missing column, `pending` or counter |
+| No fuel → every pre-6.0b member's digest unchanged | identity; O219's break is the new members' alone | a fuel-free run moved |
+| **Rebuild digest = running digest,** every step of a 0.1 m floor scene with a mid-run `imagine` and a burnout | the tables are the whole state | a missing column or counter |
 | Hypothesis: Σ node mass + `removed_kg` = initial; incremental `contact` = full rebuild | one mass truth; derived rows | yes |
-| Two same-step `imagine`s, overlapping or jointly over a limit; a scene failing at its third entry | `pending`; all or nothing | yes |
+| Two same-tick `imagine`s, overlapping or jointly over a limit; a scene failing at its third entry | batch checks; all or nothing | yes |
 | Every §5.3 code at its gate | the trust boundary | yes |
-| `QUANTITIES` and affordances exactly today's; object-only regions refused | the instrument pin | proven by adding a quantity |
-| Work counters at the world limits: node-steps (real, padded), `exp` calls, contact rows, topology events, bytes copied per window; B5 `process_time` second | cost | any increase |
+| `QUANTITIES` and affordances exactly today's; each act and reading on an object-only region refused | the instrument pin; O215 | proven by adding a quantity |
+| Work counters at the world limits: node-steps (real, padded), `exp` calls, contact rows, skin nodes, cluster sizes, topology events, bytes copied per window; B5 `process_time` second | cost | any increase |
 | Offset and subset (D1-S9), CI matrix, 1 and N threads | position independence | `exp` tails on x86-64 |
 
 ## 7. Owners
@@ -460,10 +454,10 @@ This review's findings are in `reviews/fire_solid/fold.md`. Every delta-round-1 
 | The client design pass, before step 8 (`client_objects.md`) | D-B2 |
 | A note to the step 5 plan, before vocabulary v1 | D-S7, WT-S5 |
 
-**The NPC fire note** owns Bio delta-1 S2, S7, N3, NB1, NB2, NS1–NS5 and NN1–NN4. **Trigger:** ruled before step 5
-ships vocabulary v1 and before any MP-* draft enters `docs/maxim_upstream/`. 6.0–6.1 doesn't block on it because the
-bridge, `QUANTITIES` and the affordances stay untouched (§2), so NS3 isn't widened. The note decides the SEM read path
-for segment temperature; fire_model §2.2's "SEM … read" is corrected in fire_model's next revision.
+**The NPC fire note** owns Bio delta-1 S2, S7, N3, NB1, NB2, NS1–NS5 and NN1–NN4. **Trigger:** ruled before S3
+(`subcell_solids.md` §9) and before any MP-* draft enters `docs/maxim_upstream/`. None of its items shapes an act in
+vocabulary v1 (checked item by item, on the owner's "check the fire note first", 2026-12-18). The note decides the SEM
+read path for segment temperature; fire_model §2.2's "SEM … read" is corrected in fire_model's next revision.
 
 **Placement** (boundaries §2.2's layers; today's modules):
 
@@ -471,7 +465,7 @@ for segment temperature; fire_model §2.2's "SEM … read" is corrected in fire_
 |---|---|---|
 | Recipe, component, reaction and limit types; `FuelCatalogue` | 1 | `core/chemistry.py`, recipes and `FuelCatalogue` in `core/fuel_catalogue.py`; `WorldLimits` in `core/limits.py` |
 | Rod and slab geometry; metric overlap and contact tests | 2 | `core/fuel_geometry.py` |
-| `FuelStore`, tables, `pending`, window | 3 | `core/fuel.py` |
+| `FuelStore`, tables, window | 3 | `core/fuel.py` |
 | The solid: conduction, absorption, kinetics, regression, flash, q''_fl, extinction | 4 | `core/solid.py` |
 | Contact rows, skins, exchange | 4 | `core/coupling.py` |
 | Scene `fuel:`; spec v1 | 5a | `core/scene.py`, `core/imagination.py` |
