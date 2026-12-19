@@ -1,0 +1,5 @@
+# A coupling's parameters (bodies.md §8.2): its law and a named parameter; its module lives in its test (5b PR 3).
+version: 1
+law: {name: probe_cap, version: 1, cadence_s: 1.0}
+params:
+  gain: {value: 0.5, unit: "1"}

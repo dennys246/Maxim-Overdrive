@@ -172,6 +172,11 @@ ALLOWED_SPAWNS = {
         "spikes/specgen1c/tests/test_specgen1c_scorer_check.py",
         "test_a_run_set_scores_and_draws_alike_under_two_hash_seeds",
     ): "given",
+    ("scripts/chrome.py", "check_version"): "given",  # the pinned Chrome's --version, with its caller's env (O198)
+    ("scripts/chrome.py", "__enter__"): "given",  # the pinned Chrome, its HOME and TMPDIR in the caller's workdir
+    ("tests/test_chrome.py", "_detected"): "given",  # ci/install_chrome.sh --platform, PATH only
+    ("tests/test_chrome.py", "_install"): "given",  # a copy of ci/install_chrome.sh, a stand-in curl, PATH only
+    ("tests/test_chrome.py", "_apparmor"): "given",  # ci/chrome_apparmor.sh, stand-in sudo and parser, PATH only
 }
 SPAWN_MODULES = {
     "subprocess": {"run", "call", "check_call", "check_output", "Popen", "getoutput", "getstatusoutput"},

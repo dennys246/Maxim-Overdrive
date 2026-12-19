@@ -1,0 +1,6 @@
+# A body instance as a join carries it inline (boundaries.md §6.2): appearance and an initial store override.
+version: 1
+skin_lab: {l: 6500, a: 1200, b: 1800}
+clothing_lab: {l: 3000, a: -500, b: -2000}
+initial_stores:
+  - {need: probe, store: level, value: 5.0}

@@ -83,9 +83,10 @@ and per-actor budget values (`phase1/agents`, O184).
 
 ## Files you may touch
 
-- `src/simcore/core/`: `body/` (bodies, needs and their store, placed by the `body-layers` contract) and `items.py`,
-  outside `core/body` and `body-protected` so K1's and fire's laws may read resting items (`bodies.md` §2), each a
-  separate module; and `fields.py`, `refusals.py`, `intents.py`, `applier.py`, `physics.py`, `law.py`,
+- `src/simcore/core/`: `body/` (bodies, needs and their store, placed by the `body-layers` contract),
+  `item_types.py` and `items.py`, outside `core/body` and `body-protected` so K1's and fire's laws may read resting
+  items (`bodies.md` §2), each a separate module; and `fields.py`, `refusals.py`, `intents.py`, `applier.py`,
+  `physics.py`, `law.py`,
   `stepping.py`, `writers.py` (the store's writer and its token), `simulation.py`, `frames.py`, `tick_digest.py`,
   `scene.py`, `inputs.py` (the header's world part names the new documents), `checkpoint.py`, `schema.py`,
   `limits.py`, `world.py`, `deposit.py`, `exposure.py` and `kindle.py` (`kindle`'s interim deposit, `ignite` retired),
@@ -138,11 +139,11 @@ for d in $(git ls-tree -d --name-only origin/main tests/fixtures/replay/); do te
 test "$(ls -d tests/fixtures/replay/*/ | wc -l)" -gt "$(git ls-tree -d --name-only origin/main tests/fixtures/replay/ | wc -l)"  # one new
 grep -rqwE 'agent_ready|agent_failed' src/simcore                # the lifecycle record kinds
 grep -rqE '"(join|leave)"' src/simcore                           # join and leave
-for t in tests/test_bodies.py tests/test_items.py tests/test_needs.py tests/test_core_node.py \
+for t in tests/test_bodies.py tests/test_item_types.py tests/test_needs.py tests/test_core_node.py \
          client/tests/unit/net/test_bodies_decoder.gd; do
   test -f "$t"; git cat-file -e "origin/main:$t" 2>/dev/null && exit 1   # each new in this step
 done
-MAXIM_OVERDRIVE_ALL_TIERS=1 .venv/bin/pytest -q tests/test_bodies.py tests/test_items.py tests/test_needs.py tests/test_core_node.py \
+MAXIM_OVERDRIVE_ALL_TIERS=1 .venv/bin/pytest -q tests/test_bodies.py tests/test_item_types.py tests/test_needs.py tests/test_core_node.py \
   tests/test_replay.py tests/test_intent_log.py tests/test_wire.py tests/test_fields.py tests/test_cross_tier.py
 .venv/bin/python scripts/godot_check.py >/dev/null                 # the decoder's tests run here
 .venv/bin/python scripts/lint_standards.py --base origin/main >/dev/null

@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from simcore.core.converters import OPAQUE_ALPHABET, Choice, Digest, Flag, Opaque, Wholes, WireName
+from simcore.core.converters import OPAQUE_ALPHABET, Choice, Digest, Flag, Opaque, Unit, Wholes, WireName
 from simcore.core.digest import digest
+from simcore.core.fields import UNITS
 from simcore.core.refusals import Refused
 from simcore.core.schema import Converter, Real, Whole, item_count
 
@@ -18,6 +19,7 @@ CONVERTERS: list[Converter] = [
     Flag(),
     Digest(),
     Opaque(8),
+    Unit(),
 ]
 
 
@@ -39,6 +41,14 @@ def test_choice_takes_only_its_words_and_only_exact_strings():
     assert Choice(("pause",)).convert("pause", "op") == "pause"
     with pytest.raises(Refused):
         Choice(("pause",)).convert(type("_Word", (str,), {})("pause"), "op")
+
+
+@pytest.mark.parametrize("unit", list(UNITS))
+def test_unit_takes_every_unit_of_the_one_vocabulary_and_only_exact_strings(unit):
+    # O214 R3: the vocabulary is fields.UNITS, read where the converter runs, so a unit added there is taken here.
+    assert Unit().convert(unit, "unit") == unit
+    with pytest.raises(Refused):
+        Unit().convert(type("_Word", (str,), {})(unit), "unit")
 
 
 @pytest.mark.parametrize("value", [True, False])
