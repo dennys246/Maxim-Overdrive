@@ -140,7 +140,7 @@ the owner.
 | 9 | `phase1/save-v0`: save v0, after 8 | `docs/plans/next_steps/9_save_v0.md` |
 | K2 | `phase1/kinematics-k2`: K2's design, then its code, after S1 | `docs/plans/next_steps/k2_poses.md` |
 | CS-S6 | the design acceptance passes and rulings (O202–O208) and the inspector's overdue §9 promises (O82), each before the step its row names; the coordinator schedules them | `docs/plans/checklists.md`, "Design acceptance" |
-| Agents | `phase1/agents-audit`: the agent line measured and cut, after 7 and the SEM 5a half; its code parts after O205's status pass, leaving no BLOCKER unruled | `docs/plans/next_steps/agent_line.md` |
+| Agents | `phase1/agents-audit`: the agent line measured and cut, after the SEM 5a half and before 7 (O223); its code parts after O205's status pass, leaving no BLOCKER unruled | `docs/plans/next_steps/agent_line.md` |
 
 ## Phase 2: Physics breadth (later; in parallel with Phase 3)
 
