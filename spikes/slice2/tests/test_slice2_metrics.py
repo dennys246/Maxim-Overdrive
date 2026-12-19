@@ -54,8 +54,13 @@ def test_overdrive_seconds_count_while_it_is_held_moving_or_not() -> None:
 
 
 def test_walking_into_the_puddle_counts_an_entry_with_the_coolant_left() -> None:
-    to_puddle = Move(Command(0.95, -0.31, 1.0))  # from the spawn toward (3.7, 1.0)
-    seen, sim = observe([[to_puddle]] + [[] for _ in range(24)] + [[STOP]] + [[] for _ in range(20)])
+    # From the spawn (0.6, 2.0): south-east to (2.0, 1.0), east along y = 1.0 under the dumpster and the stall to
+    # (7.0, 1.0), then north-east over the far crate to the puddle at the alley's end, about (10.9, 2.9).
+    legs = [(Command(0.814, -0.581, 1.0), 11), (Command(1.0, 0.0, 1.0), 33), (Command(0.899, 0.438, 1.0), 29)]
+    ticks: list[list[Move]] = []
+    for command, n in legs:
+        ticks += [[Move(command)]] + [[] for _ in range(n - 1)]
+    seen, sim = observe([*ticks, [STOP]] + [[] for _ in range(20)])
     assert seen.puddle_ticks > 0, f"ended at ({sim.body.x:.2f}, {sim.body.y:.2f})"
     assert seen.puddle_entries == [pytest.approx(1.0)]
 

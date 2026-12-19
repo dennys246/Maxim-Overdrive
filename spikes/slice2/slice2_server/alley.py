@@ -2,8 +2,8 @@
 
 The crate is plain wood here, not the tile spec's porous bed: the bed is step 6's, and the slice's fire is its own
 fuel budget (plan §3.3). Week 2 adds the pallet stack beside the crate, close enough for the crate's fire to light
-it by radiation, and the puddle: a patch of floor under a gap in the awning where rain keeps it wet. Week 3 adds the
-glass and drywall.
+it by radiation, and the puddle: a patch of floor under a gap in the awning where rain keeps it wet (moved to the
+alley's end in slice 2's week 3). Week 3 adds the glass and drywall.
 
 Slice 2 (plan §3.1) puts the data center behind the north wall, not the south one the plan first named: the north
 side is where the stall and the crate already stand, so the dumpster, the stall and the vendor can share it without
@@ -25,8 +25,12 @@ SPAWN_M = (0.6, 2.0)  # on the pavement at the alley's mouth (x 0-1.2 m)
 # so the crate's fire at full burn puts about 17 kW/m^2 on it (the point-source law), above wood's critical flux for
 # ignition of about 12 kW/m^2.
 PALLET_MIN_M, PALLET_MAX_M = (7.0, 2.6, FLOOR_TOP_M), (7.6, 3.2, 1.0)
-# The puddle, (x0, y0, x1, y1) in metres: by the south wall, between the mouth and the crate.
-PUDDLE_XY = (3.0, 0.4, 4.4, 1.6)
+# The puddle, (x0, y0, x1, y1) in metres: in the corner of the north wall and the end wall, away from every fuel.
+# Session 4 (``session4.md``) found it 0.4 m from the stall and the dumpster, where five fires made a player hotter in
+# it than out of it. Here, with every fuel at its peak at once, the worst flux in it is about 3.6 kW/m^2, under the
+# 4.5 kW/m^2 that its boiling alone outruns (``tests/test_slice2_sim_fire.py`` holds it). No floor inside the walls is
+# cool enough to run Overdrive in it with every fire at peak; it cools you once you stop.
+PUDDLE_XY = (10.4, 2.4, 11.6, 3.6)
 # The data center's wall: the north wall's span in front of the room, which runs 4 m along it and 3 m deep behind it.
 DATA_CENTER_X = (2.0, 6.0)
 # The room behind the wall, from its back face to 3 m deep: outside the grid, since the room is one air node. Only the
