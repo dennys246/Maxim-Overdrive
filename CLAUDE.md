@@ -390,6 +390,14 @@ prints how many rules a check enforces and how many only review holds.
   another window. Don't retry beyond that, and don't change the GPG cache settings. Keep working on anything that
   doesn't need a commit, and say what's waiting.
   Guard: B1
+- **Stack dependent branches with GitHub alone** (owner, 2026-12-19, O238). A branch built on another unmerged
+  branch is created from it, and its PR's base is that parent branch, so the PR shows only its own diff. No stacking
+  tool (Graphite, git-town, `gh stack`): they restack by rebase and force-push. A child takes a moved parent by
+  merging it in, never by rebase. When the parent merges, the child retargets its PR to `main`
+  (`gh pr edit <n> --base main`), merges `origin/main` and regenerates any conflicting index with
+  `scripts/records.py index`. A stacked parent merges with a merge commit, never squash or rebase, or its child's
+  history no longer matches. Stack only real dependencies; independent work branches from `main`.
+  Guard: `.github` ruleset "session-branches: no force-push", B74
 - **Assume other agents are working in this repository right now.** Several sessions run at once, so each one works
   only in its own worktree, on its own branch: `git worktree add .worktrees/<name> -b phaseN/<step>`. The main
   checkout is the owner's and stays on `main`; no session edits, commits or runs the gate there, and none touches
