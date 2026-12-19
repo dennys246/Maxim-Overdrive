@@ -266,24 +266,47 @@ class Spawn:
         return cls(doc["name"], doc["archetype"], (to_mm(x), to_mm(y), to_mm(z)), doc["holding"])
 
 
+# An item the scene places (scene v2, tile §1.3; bodies.md §5.1): its type's name and its point, which rests on the
+# first solid cell below it on the first tick. The type is checked against the world's item types when it is built.
+ITEM = Schema((Field("type", Identity()), Field("at_m", _COORD3)))
+
+
+@dataclass(frozen=True)
+class SceneItem:
+    """A placed item in whole millimetres, inside the extent (checked by the scene)."""
+
+    type: str
+    at_mm: tuple[int, int, int]
+
+    @classmethod
+    def from_document(cls, doc: Mapping[str, Any]) -> SceneItem:
+        x, y, z = doc["at_m"]
+        return cls(doc["type"], (to_mm(x), to_mm(y), to_mm(z)))
+
+
 _V0_REFUSED = (
-    "scene files are repo-only, so an old version is refused, never migrated (step 3b): add its spawns and set "
-    "version 1"
+    "scene files are repo-only, so an old version is refused, never migrated (step 3b): add its spawns and items and "
+    "set version 2"
+)
+_V1_REFUSED = (
+    "scene files are repo-only, so an old version is refused, never migrated (step 3b): add its items (none is an "
+    "empty list) and set version 2"
 )
 _LATER = "zones, vents and gaps arrive with a later scene version in Phase 2 (world_model F13)"
 SCENE = Format(
     "scene",
-    1,
+    2,
     Schema(
         (
             Field("extent_m", Vector(3, MAX_EXTENT_M, positive=True)),
             Field("ambient_c", Real(lo=-273.15, lo_open=True, hi=MAX_AMBIENT_C), required=False, default=20.0),
             Field("primitives", PRIMITIVES, required=False, default=()),
             Field("spawns", ListOf(Nested(SPAWN), MAX_SPAWNS)),
+            Field("items", ListOf(Nested(ITEM), MAX_SPAWNS)),
         ),
         reserved={"zones": _LATER, "vents": _LATER, "gaps": _LATER},
     ),
-    refused={0: _V0_REFUSED},
+    refused={0: _V0_REFUSED, 1: _V1_REFUSED},
 )
 
 
@@ -293,6 +316,7 @@ class Scene:
     primitives: tuple[Primitive, ...] = field(default_factory=tuple)
     ambient_c: float = 20.0
     spawns: tuple[Spawn, ...] = field(default_factory=tuple)
+    items: tuple[SceneItem, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         own = SCENE.schema.by_name
@@ -300,8 +324,10 @@ class Scene:
         object.__setattr__(self, "ambient_c", own["ambient_c"].read(self.ambient_c, "scene"))
         object.__setattr__(self, "primitives", tuple(self.primitives))
         object.__setattr__(self, "spawns", tuple(self.spawns))
+        object.__setattr__(self, "items", tuple(self.items))
         self._check_alignment()
         self._check_spawns()
+        self._check_items()
 
     def _check_alignment(self) -> None:
         """Every extent is a whole number of ``ALIGNMENT_M`` cells, so a scene that builds at one verification grid
@@ -340,6 +366,20 @@ class Scene:
                     code=RefusalCode.OUTSIDE_EXTENT,
                 )
 
+    def _check_items(self) -> None:
+        """Each item is a ``SceneItem`` inside the extent, in whole millimetres (F13)."""
+        if len(self.items) > MAX_SPAWNS:
+            raise Refused(f"a scene holds at most {MAX_SPAWNS} items", code=RefusalCode.OVER_BUDGET)
+        extent_mm = [to_mm(e) for e in self.extent_m]
+        for item in self.items:
+            if not isinstance(item, SceneItem):
+                raise Refused(f"a scene's items must be SceneItems, got {shown(item)}", code=RefusalCode.BAD_SHAPE)
+            if not all(0 <= c <= e for c, e in zip(item.at_mm, extent_mm, strict=True)):
+                raise Refused(
+                    f"item {item.type} at {item.at_mm} mm lies outside the scene's {extent_mm} mm",
+                    code=RefusalCode.OUTSIDE_EXTENT,
+                )
+
     def build(self, materials: MaterialTable, *, dx_m: float) -> MaterialGrid:
         for p in self.primitives:
             if p.material not in materials:
@@ -364,4 +404,5 @@ class Scene:
         doc: Mapping[str, Any] = SCENE.read(raw, "scene")
         prims = tuple(_primitive(p) for p in doc["primitives"])
         spawns = tuple(Spawn.from_document(s) for s in doc["spawns"])
-        return cls(doc["extent_m"], prims, doc["ambient_c"], spawns)
+        items = tuple(SceneItem.from_document(i) for i in doc["items"])
+        return cls(doc["extent_m"], prims, doc["ambient_c"], spawns, items)

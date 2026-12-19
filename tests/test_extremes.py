@@ -80,7 +80,13 @@ def test_the_primitive_constructors_refuse_a_number_that_is_no_shape(value):
 
 
 def test_an_extreme_authored_cylinder_is_refused_when_the_scene_is_read():
-    raw = {"version": 1, "extent_m": [3.0, 3.0, 2.0], "primitives": [_cylinder(radius_m=1e200)], "spawns": []}
+    raw = {
+        "version": 2,
+        "extent_m": [3.0, 3.0, 2.0],
+        "primitives": [_cylinder(radius_m=1e200)],
+        "spawns": [],
+        "items": [],
+    }
     with pytest.raises(ValueError, match="radius_m"):
         Scene.from_dict(raw)
 
@@ -174,9 +180,9 @@ def test_a_scene_with_any_numbers_is_built_or_refused(reach):
         reach["examples"] += 1
         reach["on"] = 1
         with contextlib.suppress(Refused):  # every refusal on the way is coded (WT-S1)
-            Scene.from_dict({"version": 1, "extent_m": [3.0, 3.0, 2.0], "primitives": prims, "spawns": []}).build(
-                MATERIALS, dx_m=0.2
-            )
+            Scene.from_dict(
+                {"version": 2, "extent_m": [3.0, 3.0, 2.0], "primitives": prims, "spawns": [], "items": []}
+            ).build(MATERIALS, dx_m=0.2)
         reach["on"] = 0
 
     run()

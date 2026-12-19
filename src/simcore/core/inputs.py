@@ -12,13 +12,20 @@ Architecture's BLOCKER).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from types import MappingProxyType
 
+from simcore.core.body.spec import ARCHETYPE, Archetype
+from simcore.core.body.world import BodyContent
+from simcore.core.checks import shown
 from simcore.core.chemistry import CHEMISTRY, Chemistry
 from simcore.core.digest import digest
 from simcore.core.fuel_catalogue import RECIPE, FuelCatalogue, Recipe
+from simcore.core.item_types import ITEM_TYPE, ITEM_TYPE_INDEX, ItemTypes, type_numbers
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
+from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import SCENE, Scene
 from simcore.core.schema import Format
 
@@ -28,7 +35,9 @@ __all__ = ["Entry", "Identity", "WorldDocuments", "WorldInputs", "build"]
 @dataclass(frozen=True)
 class WorldDocuments:
     """What a world is built from, each document as parsed, before its reader: the scene and every data file. The
-    recipes are a set; their order doesn't name them (they are digested sorted by name)."""
+    recipes are a set; their order doesn't name them (they are digested sorted by name). The body archetypes and the
+    item types are each a set keyed by name (their file's stem, bodies.md §3.1, §5.1), with the item type index that
+    numbers the types; a world with none has no body and no item."""
 
     scene: object
     materials: object
@@ -36,6 +45,9 @@ class WorldDocuments:
     recipes: tuple[object, ...]
     world_limits: object
     actions: object
+    archetypes: Mapping[str, object] = field(default_factory=lambda: MappingProxyType({}))
+    item_types: Mapping[str, object] = field(default_factory=lambda: MappingProxyType({}))
+    type_index: object = field(default_factory=lambda: MappingProxyType({"version": 1, "types": ()}))
 
 
 @dataclass(frozen=True)
@@ -79,16 +91,51 @@ class WorldInputs:
     materials: MaterialTable
     limits: ActionLimits
     identity: Identity
+    body: BodyContent
 
 
 def _entry(fmt: Format, read: object) -> Entry:
     return Entry(fmt.name, fmt.version, digest(read))
 
 
-def build(documents: WorldDocuments) -> WorldInputs:
+def _no_case_twins(names: list[str], what: str) -> None:
+    """Refuse two names that differ only in case (O214's checklist item): a file system that folds case would load
+    one of them for both, so a world would differ by machine."""
+    folded: dict[str, str] = {}
+    for name in names:
+        twin = folded.setdefault(name.casefold(), name)
+        if twin != name:
+            message = f"{what} {shown(name)} and {shown(twin)} differ only in case"
+            raise Refused(message, code=RefusalCode.NAME_TAKEN, field="name")
+
+
+def _body(documents: WorldDocuments, scene: Scene, *, tick_us: int) -> tuple[BodyContent, tuple[Entry, ...]]:
+    """The body archetypes, item types and type index read and built, and their entries: one digest per set, over
+    its documents by name."""
+    archetypes = {n: ARCHETYPE.read(d, f"body archetype {n}") for n, d in sorted(documents.archetypes.items())}
+    kinds = {n: ITEM_TYPE.read(d, f"item type {n}") for n, d in sorted(documents.item_types.items())}
+    index = ITEM_TYPE_INDEX.read(documents.type_index, ITEM_TYPE_INDEX.name)
+    numbers = type_numbers(index)
+    _no_case_twins(list(archetypes), "body archetype")
+    _no_case_twins(list(numbers), "item type")
+    built: dict[str, Archetype] = {
+        n: Archetype.from_document(d, name=n, tick_us=tick_us) for n, d in archetypes.items()
+    }
+    content = BodyContent(
+        archetypes=built,
+        item_types=ItemTypes.build(numbers, kinds),
+        spawns={spawn.name: spawn for spawn in scene.spawns},
+        items=scene.items,
+    )
+    entries = (_entry(ARCHETYPE, archetypes), _entry(ITEM_TYPE, kinds), _entry(ITEM_TYPE_INDEX, index))
+    return content, entries
+
+
+def build(documents: WorldDocuments, *, tick_us: int) -> WorldInputs:
     """Each document read by its format and built into its type, the fuel tables judged together, and each named by
     logical name (its format's, no path), version and digest, the recipe set by one digest over its documents sorted
-    by name. Refused, with its reader's code, at the first document that fails."""
+    by name, the archetypes and item types likewise. ``tick_us`` is the world's tick, which a posture's step per tick
+    is loaded at (bodies.md §3.2). Refused, with its reader's code, at the first document that fails."""
     scene = SCENE.read(documents.scene, "scene")
     materials = MATERIAL_TABLE.read(documents.materials, MATERIAL_TABLE.name)
     chemistry = CHEMISTRY.read(documents.chemistry, CHEMISTRY.name)
@@ -102,16 +149,20 @@ def build(documents: WorldDocuments) -> WorldInputs:
         tuple(Recipe.from_document(r) for r in recipes),
         WorldLimits.from_document(world_limits),
     )  # judged, all or nothing, so the header never names fuel tables their own types refuse
+    built = Scene.from_dict(documents.scene)
+    body, bodies = _body(documents, built, tick_us=tick_us)
     content = (
         _entry(MATERIAL_TABLE, materials),
         _entry(CHEMISTRY, chemistry),
         _entry(WORLD_LIMITS, world_limits),
         _entry(ACTION_LIMITS, actions),
         _entry(RECIPE, recipes),
+        *bodies,
     )
     return WorldInputs(
-        scene=Scene.from_dict(documents.scene),
+        scene=built,
         materials=table,
         limits=ActionLimits.from_document(actions),
         identity=Identity(_entry(SCENE, scene), content),
+        body=body,
     )

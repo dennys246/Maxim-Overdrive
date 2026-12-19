@@ -1,8 +1,7 @@
 """Tier-1 replay (boundaries.md §6.2, §6.3) and bar 4 (sim_core.md §11): replay with ``maxim`` blocked gives an equal
 digest on every tick, from construction and from a checkpoint; and the replay golden (§12), committed under
-`tests/fixtures/replay/` in the directory of the log version that wrote it: `v0/` (6c) is kept as the reader's
-migration fixture, its world refused since the SEM 5a half moved the registry (O191), and the current version's is
-the live golden.
+`tests/fixtures/replay/` in the directory of the log version that wrote it: `v0/` (6c) and `v1/` (5a) are kept as the
+reader's migration fixtures, their worlds refused since bodies (5b), and the current version's is the live golden.
 
 The golden is recorded in CI's pinned Linux image (O152, O153): across machines only the outcome class is promised
 (CLAUDE.md, "Determinism"), so its digests are asserted where every entry that changes a run's bits matches the
@@ -30,11 +29,13 @@ from simcore.adapters.loaders import read_log_text, read_yaml
 from simcore.core import heat
 from simcore.core.config import T3
 from simcore.core.inputs import WorldDocuments
+from simcore.core.intents import Strike
 from simcore.core.physics import DEFAULT_LAWS
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation
 from simcore.host.environment import capture
-from simcore.host.intent_log import BIT_ENTRIES, INTENT_LOG, encode_line, read_log
+from simcore.host.intent_log import encode_line, read_log
+from simcore.host.log_header import BIT_ENTRIES, INTENT_LOG
 from simcore.host.recorder import Recorder, header_of
 from simcore.host.replay import replay
 from tests._log import (
@@ -42,6 +43,7 @@ from tests._log import (
     ENVIRONMENT,
     ROOT,
     ROOT_ID,
+    TICKS,
     Tape,
     documents,
     recorded,
@@ -80,7 +82,7 @@ def test_bar_4_replay_from_construction_equals_every_tick():
     text, reports = recorded()
     result = _replayed(text)
     assert result.exact, result
-    assert result.ticks == len(reports) == 14
+    assert result.ticks == len(reports) == TICKS
 
 
 def _segment_from_checkpoint(at: int, ticks: int, schedule=None):
@@ -109,7 +111,8 @@ def test_a_restored_state_that_differs_fails_the_segments_first_tick_digest():
     its first tick digest at the latest, so the log needs no slot for the state it starts from."""
     _, text = _segment_from_checkpoint(at=4, ticks=6)
     other = session()
-    other[2] = [dataclasses.replace(other[1][0], apply_tick=2, seq=99, target="crate_far")]  # another state at 4
+    struck = dataclasses.replace(other[3][0], params=Strike(5.0e5, 0.2, None), target="crate_far")  # on its region
+    other[2] = [*other[2], dataclasses.replace(struck, apply_tick=2, issued_tick=2, observed_tick=1, seq=99)]
     sim = start()
     run(recorder(sim, Tape()), 3, other)
     restored = Simulation.restore(sim.checkpoint(), documents=documents())
@@ -138,8 +141,8 @@ def _other_fuel_cap(doc: Any) -> None:
     doc["fuel"]["max_objects"] -= 1
 
 
-def _other_ignite_cap(doc: Any) -> None:
-    doc["ignite"]["max_power_w"] /= 2
+def _other_kindle_cap(doc: Any) -> None:
+    doc["kindle"]["max_power_w"] /= 2
 
 
 OTHER_DOCUMENTS = {
@@ -149,7 +152,7 @@ OTHER_DOCUMENTS = {
     ),
     "scene": lambda: _edited("scene", _other_ambient),
     "world limits": lambda: _edited("world_limits", _other_fuel_cap),
-    "action limits": lambda: _edited("actions", _other_ignite_cap),
+    "action limits": lambda: _edited("actions", _other_kindle_cap),
 }
 
 
@@ -352,9 +355,9 @@ def test_a_replay_that_raises_where_the_recording_published_is_a_difference(monk
 
 
 def test_a_log_ending_mid_tick_replays_its_whole_ticks_and_reports_the_tail():
-    text = recorded(ticks=8)[0]
+    text = recorded(ticks=13)[0]  # tick 13 holds two records: a move_to and a refused regulate
     result = _replayed("".join(text.splitlines(keepends=True)[:-1]))
-    assert (result.ticks, result.tail, result.first_difference) == (7, 2, None)
+    assert (result.ticks, result.tail, result.first_difference) == (12, 2, None)
 
 
 # -- the first replay golden (§12) ------------------------------------------------------------------------------------
@@ -364,7 +367,7 @@ def record_golden() -> str:
     """The scripted session, recorded with this machine's environment: the golden's text."""
     tape = Tape()
     rec = Recorder(start(config=T3), root_id=ROOT_ID, segment=0, environment=capture(), sink=tape)
-    run(rec, 14, session())
+    run(rec, TICKS, session())
     return tape.text
 
 
@@ -389,17 +392,24 @@ def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
         assert not image, f"CI's Linux image or lock no longer matches the golden's recording: {image}"
     if not bits:
         assert result.exact, result
-        assert result.ticks == 14
+        assert result.ticks == TICKS
 
 
-def test_the_v0_golden_reads_and_migrates_but_its_world_is_refused():
-    """sim_core.md §14 (O191): 6c's golden, kept byte for byte, is read whole at v0 and migrated; its world predates
-    the SEM 5a half's registry reservations, so a replay refuses it before any tick (``content_mismatch``). Since
-    chemistry v2 (O197) its header's chemistry v1 differs too, so the match is exact: it fails if either reason goes."""
-    log = read_log(read_log_text(REPLAY / "v0" / "alley.log"))
-    assert (len(log.batches), log.header.lanes, log.header.document()["version"]) == (14, (), 1)
+# Each older golden's refusal, exact: it fails if any reason goes. Both predate bodies (no body-instance version, no
+# navigation digest, vocabulary 0, 5b), sha256/raw-2 (5b), the celsius unit (O214 R5) and scene v2; v0 also
+# predates the SEM 5a half's registry reservations (O191) and chemistry v2 (O197), which v1 already carries.
+_OLD_GOLDEN_REFUSALS = "body_instance, content, navigation, registry, scene, tick_digest, vocabulary"
+
+
+@pytest.mark.parametrize("version", ["v0", "v1"])
+def test_an_older_golden_reads_and_migrates_but_its_world_is_refused(version):
+    """sim_core.md §14 (O191): each older golden, kept byte for byte, is read whole at its version and migrated to the
+    current one; its world is refused before any tick (``content_mismatch``), naming every difference."""
+    log = read_log(read_log_text(REPLAY / version / "alley.log"))
+    assert (len(log.batches), log.header.lanes, log.header.document()["version"]) == (14, (), INTENT_LOG.version)
+    assert (log.header.vocabulary, log.header.body_instance) == (0, None)
     assert all(batch.lanes.lanes is None for batch in log.batches)
-    with pytest.raises(Refused, match=r"not the log's: content, registry$") as caught:
+    with pytest.raises(Refused, match=rf"not the log's: {_OLD_GOLDEN_REFUSALS}$") as caught:
         replay(log, start(config=log.header.config), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
@@ -410,7 +420,7 @@ def test_the_golden_is_the_scripted_session_recorded_on_linux():
     (the unpinned drift job goes red on such a release until then). Python is not a bit entry: 3.14 replayed the
     earlier 24.04 recording digest for digest (step 6c's delta round); on this recording CI's 3.14 job measures it."""
     log = read_log(read_log_text(GOLDEN))
-    assert [b.records for b in log.batches] == [tuple(session().get(t, [])) for t in range(1, 15)]
+    assert [b.records for b in log.batches] == [tuple(session().get(t, [])) for t in range(1, TICKS + 1)]
     assert log.header.environment["machine"] == "x86_64"  # recorded in CI's Linux image
     pinned = yaml.safe_load((ROOT / ".github" / "workflows" / "test.yml").read_text())["jobs"]["prepush"]
     assert GOLDEN_IMAGE[0] in pinned["strategy"]["matrix"]["os"]  # re-record when the pin moves (O153)

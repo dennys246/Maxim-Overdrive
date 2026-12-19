@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 import yaml
 
-from simcore.host.intent_log import BIT_ENTRIES
+from simcore.host.log_header import BIT_ENTRIES
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("check_lock", ROOT / "scripts" / "check_lock.py")

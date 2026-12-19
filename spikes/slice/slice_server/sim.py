@@ -69,7 +69,7 @@ class Sim:
 
     def _check_fits_the_limits(self) -> None:
         limits, radius = self._engine.limits, self.config.fuel.fire.source_radius_m
-        if not limits.min_radius_m <= radius <= limits.max_radius_m:
+        if radius < limits.min_radius_m:  # actions.yaml v2 keeps the sphere floor and drops the maximum
             raise ValueError(f"fire.source_radius_m {radius} is outside the action limits")
         for fuel in self.fire.fuels.values():
             if fuel.peak_power_w() > limits.max_power_w:

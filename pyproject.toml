@@ -165,6 +165,9 @@ source_modules = [
 ]  # fmt: skip
 forbidden_modules = [
     "simcore.core.body",
+    "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.motion", "simcore.core.body.part",
+    "simcore.core.body.paths", "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.world",
+    "simcore.core.items", "simcore.core.kindle", "simcore.core.walk",
     "simcore.core.damage", "simcore.core.damage.loads", "simcore.core.damage.strike", "simcore.core.damage.thermal",
     "simcore.core.deposit", "simcore.core.exposure", "simcore.core.fuel_closure", "simcore.core.fuel_composition",
     "simcore.core.fuel_feeds", "simcore.core.fuel_fields", "simcore.core.fuel_thermal", "simcore.core.geometry",
@@ -188,7 +191,10 @@ type = "forbidden"
 source_modules = ["simcore.adapters.sem", "simcore.adapters.sem.**"]
 forbidden_modules = [
     "simcore.core.body", "simcore.core.body.need_files", "simcore.core.body.spec",
-    "simcore.core.item_types",
+    "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.motion", "simcore.core.body.part",
+    "simcore.core.body.paths", "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.world",
+    "simcore.core.items", "simcore.core.kindle", "simcore.core.walk",
+    "simcore.core.item_types", "simcore.core.lines",
     "simcore.core.checkpoint", "simcore.core.chemistry", "simcore.core.config", "simcore.core.converters",
     "simcore.core.damage", "simcore.core.damage.loads", "simcore.core.damage.strike", "simcore.core.damage.thermal",
     "simcore.core.fuel_catalogue", "simcore.core.fuel_closure", "simcore.core.fuel_composition",
@@ -265,15 +271,18 @@ source_modules = [
 forbidden_modules = ["maxim", "simcore.adapters.sem"]
 
 # The body is reached only from above it (sem_stimuli.md §7.3, 5b): layer 6's modules (the simulation, the applier and
-# the frame publisher), the stimuli and the adapters, whose file gates read `body.spec`'s and `body.need_files`' formats. Protected is direct
-# imports only; tests/test_tooling_config.py asserts every allowed importer exists, since a missing one matches nothing.
+# the frame publisher), the stimuli and the adapters, whose file gates read `body.spec`'s and `body.need_files`'
+# formats, and the readers of a world's documents and of a join's inline instance, `inputs` and `lines` (O221 R2).
+# Protected is direct imports only; tests/test_tooling_config.py asserts every allowed importer exists, since a
+# missing one matches nothing.
 [[tool.importlinter.contracts]]
 id = "body-protected"
-name = "only layer 6, the stimuli and the adapters import the body (sem_stimuli.md §7.3)"
+name = "only layer 6, the stimuli, the adapters and the body's two readers import the body (sem_stimuli.md §7.3)"
 type = "protected"
 protected_modules = ["simcore.core.body"]
 allowed_importers = [
     "simcore.core.simulation", "simcore.core.applier", "simcore.core.frames", "simcore.core.stimuli", "simcore.adapters",
+    "simcore.core.inputs", "simcore.core.lines",
 ]  # fmt: skip
 
 [[tool.importlinter.contracts]]

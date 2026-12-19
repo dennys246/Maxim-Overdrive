@@ -38,6 +38,7 @@ SHIPPED = (
     "cutoff_truncates",
     "retention_cap",
     "atom_balance", "heat_balance", "node_count",
+    "hands_full", "no_item", "empty_handed", "act_not_offered", "item_spent", "no_regulation", "no_spawn",
 )  # fmt: skip
 
 

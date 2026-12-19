@@ -415,11 +415,11 @@ STIMULI: tuple[StimulusModel, ...] = (tissue_temperature.MODEL,)
 
 ### 7.3 Import contracts, fail-closed
 
-In import-linter 2.6, `protected` sees direct imports only, and a nonexistent allowed importer resolves to nothing.
+In import-linter 2.6, `protected` sees direct imports only; a nonexistent allowed importer resolves to nothing.
 
 | Contract | Rule | Lands |
 |---|---|---|
-| `body-protected` | `protected` on `simcore.core.body`; allowed: layer 6's modules (`Simulation`, applier, frame publisher), `simcore.core.inputs` (O221), `simcore.core.stimuli`, `simcore.adapters` | 5b PR (1) |
+| `body-protected` | `protected` on `simcore.core.body`; allowed: layer 6's modules (`Simulation`, applier, frame publisher), `simcore.core.inputs`, `simcore.core.lines` (O221), `simcore.core.stimuli`, `simcore.adapters` | 5b PR (1) |
 | `body-layers`, `stimuli-layers` | `layers` with `containers`: body `contact`, `tissue \| irradiance \| needs`, `store`, `need_files`, `spec \| sites`, `geometry`; stimuli `run`, `registry \| reduce \| events`, `models`, `frame \| schema`, `wire` (top to bottom) | 5b; the tissue row's PR |
 | `stimuli-protected` | `protected` on `simcore.core.stimuli`; allowed: layer 6's modules, `simcore.adapters` | the tissue row's PR |
 | adapters' reach | skip-layer holds adapters to `CORE_PUBLIC_SURFACE`, gaining only `body.spec`, `body.need_files`, `item_types` (O214), `stimuli.wire`, `stimuli.schema` (`phase1/agents`); `MEMBRANE_SURFACE` subtracts each on landing | each module's step |

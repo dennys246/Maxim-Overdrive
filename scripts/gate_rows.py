@@ -5,15 +5,8 @@ this module is only the table, so a new gate adds a row here and the check doesn
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True)
-class Gate:
-    kind: str
-    tests: str  # the module that holds its rejection paths
-    status: str  # "meets", "no input", "partial: <what is missing>", or "to-be: <the step that hardens it>"
-
+from gate_row import Gate
+from gate_rows_bodies import BODY_GATE_MODULES, BODY_GATES
 
 _V = "validation"
 _ACT = "tests/test_act_validation.py"
@@ -33,9 +26,6 @@ _LOG = "tests/test_intent_log.py"
 _INPUTS = "tests/test_inputs.py"
 _REPLAY = "tests/test_replay.py"
 _LANES = "tests/test_sem_lanes.py"
-_ITEMS = "tests/test_item_types.py"
-_BODY = "tests/test_body_spec.py"
-_NEEDS = "tests/test_needs.py"
 # §5.4 asks anything agent-facing (errors, receipts) to answer in a closed code vocabulary. Since step 3b part (b) every
 # refusal these gates give carries a code (simcore.core.refusals, WT-S1), and the membrane answers an agent with the
 # code alone (step 3b review, Trust S3).
@@ -65,14 +55,13 @@ GATE_MODULES = (
     "src/simcore/host/tokens.py",
     "src/simcore/host/sessions.py",
     "src/simcore/host/intent_log.py",
+    "src/simcore/host/log_header.py",
     "src/simcore/host/log_step.py",
     "src/simcore/host/intent_log_v0.py",
     "src/simcore/host/lane_chains.py",
     "src/simcore/host/recorder.py",
     "src/simcore/core/inputs.py",
-    "src/simcore/core/item_types.py",
-    "src/simcore/core/body/spec.py",
-    "src/simcore/core/body/need_files.py",
+    *BODY_GATE_MODULES,
 )
 
 _SCHEMA_READERS = (
@@ -111,40 +100,6 @@ GATES: dict[str, Gate] = {
     # the documents a world is built from and its log's header digests, and a log's text (6c, boundaries §6.3)
     "src/simcore/adapters/loaders.py::read_recipe_documents": Gate(_V, _INPUTS, "meets"),
     "src/simcore/adapters/loaders.py::read_log_text": Gate(_V, _LOG, "meets"),
-    # 5b (bodies.md §5.1, O176): item types and the append-only index that numbers them
-    "src/simcore/adapters/loaders.py::load_item_types": Gate(_V, _ITEMS, "meets"),
-    # the cross-field rules a format can't state, over a document ITEM_TYPE or ITEM_TYPE_INDEX read
-    **{f"src/simcore/core/item_types.py::{n}": Gate(_V, _ITEMS, "meets") for n in ("ItemTypes.build", "type_numbers")},
-    # builders from a document their Format has already read: the Format is the gate (Trust S1, as RigProfile's)
-    **{
-        f"src/simcore/core/item_types.py::{n}": Gate(_V, _ITEMS, "no input")
-        for n in ("ItemType", "ItemType.from_document", "ItemTypes", "Consumable")
-    },
-    # 5b (bodies.md §3, §4, §8.2): the archetype, the body instance, and need and coupling files
-    "src/simcore/adapters/loaders.py::load_archetype": Gate(_V, _BODY, "meets"),
-    "src/simcore/adapters/loaders.py::load_need_file": Gate(_V, _NEEDS, "meets"),
-    "src/simcore/adapters/loaders.py::load_coupling_file": Gate(_V, _NEEDS, "meets"),
-    # a join carries the instance inline from a log others hold: it reads its own document (Trust S1)
-    "src/simcore/core/body/spec.py::BodyInstance.read": Gate(_V, _BODY, "meets"),
-    # builders from a document their Format has already read: the Format is the gate, and the cross-field rules a
-    # format can't state are each tested by its refusal (Trust S1)
-    **{
-        f"src/simcore/core/body/spec.py::{n}": Gate(_V, _BODY, "no input")
-        for n in ("Archetype", "Archetype.from_document", "BodyInstance", "Pose", "Posture", "SkinPoint")
-    },
-    **{
-        f"src/simcore/core/body/need_files.py::{n}": Gate(_V, _NEEDS, "no input")
-        for n in (
-            "NeedFile",
-            "NeedFile.from_document",
-            "CouplingFile",
-            "CouplingFile.from_document",
-            "Range",
-            "Store",
-            "Effector",
-            "Band",
-        )
-    },
     "src/simcore/protocol/tiers.py::RigProfile": Gate(_V, _VAL, "meets"),
     "src/simcore/protocol/tiers.py::RigProfile.load": Gate(_V, _VAL, "meets"),
     # builders from a document their Format has already read: the Format is the gate (step 3b(b) review, A1)
@@ -368,8 +323,8 @@ GATES: dict[str, Gate] = {
     "src/simcore/core/intents.py::record_document": Gate(_V, _LOG, "no input"),
     # the intent log (6c, sim_core §14): a format other people hold (bug reports), read whole, line by line
     "src/simcore/host/intent_log.py::read_log": Gate(_V, _LOG, "meets"),
-    "src/simcore/host/intent_log.py::Header": Gate(_V, _LOG, "meets"),
-    "src/simcore/host/intent_log.py::Header.read": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/log_header.py::Header": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/log_header.py::Header.read": Gate(_V, _LOG, "meets"),
     "src/simcore/host/intent_log.py::TickRule": Gate(_V, _LOG, "no input"),
     "src/simcore/host/intent_log.py::TickRule.check": Gate(_V, _LOG, "meets"),  # the reader's and the writer's one rule
     # v1 (the SEM 5a half, O191): a v0 header migrates, refused if it fills a SEM slot; lane members where the rule
@@ -397,7 +352,7 @@ GATES: dict[str, Gate] = {
         for n in ("Entry", "Entry.document", "Identity", "Identity.differences", "Identity.document")
     },
     **{
-        f"src/simcore/host/intent_log.py::{n}": Gate(_V, _LOG, "no input")
+        f"src/simcore/host/log_header.py::{n}": Gate(_V, _LOG, "no input")
         for n in (
             "Header.document",
             "Header.world",
@@ -405,16 +360,16 @@ GATES: dict[str, Gate] = {
             "Header.sem",
             "Header.first_tick",
             "Header.config",
-            "encode_line",
-            "tick_line",
-            "TickBatch",
-            "Log",
-            "TickRule.close",
-            "TickRule.tick",
             "world_of",
             "sem_of",
             "Header.lanes",
+            "Header.vocabulary",
+            "Header.body_instance",
         )
+    },
+    **{
+        f"src/simcore/host/intent_log.py::{n}": Gate(_V, _LOG, "no input")
+        for n in ("encode_line", "tick_line", "TickBatch", "Log", "TickRule.close", "TickRule.tick")
     },
     **{
         f"src/simcore/host/log_step.py::{n}": Gate(_V, _LOG, "no input") for n in ("raised_name", "Ending", "step_tick")
@@ -455,7 +410,9 @@ GATES: dict[str, Gate] = {
     # stage 1 already parsed, and Simulation.step's batch check and the applier judge it
     "src/simcore/adapters/sem/bridge.py::Port": Gate(_V, _SEM, "no input"),
     "src/simcore/adapters/sem/bridge.py::Port.limits": Gate(_V, _SEM, "no input"),
+    "src/simcore/adapters/sem/bridge.py::Port.tick_us": Gate(_V, _SEM, "no input"),
     "src/simcore/adapters/sem/bridge.py::Port.submit": Gate(_V, _SEM, "no input"),
     "src/simcore/adapters/sem/bridge.py::region_parts": Gate(_V, _ACT, "meets"),
     "src/simcore/adapters/sem/bridge.py::to_maxim_entity": Gate(_V, _ACT, "meets"),
+    **BODY_GATES,
 }

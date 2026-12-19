@@ -18,13 +18,14 @@ from typing import Any
 
 import pytest
 
+from simcore.core.intents import Ignite
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.stimuli.lanes import LaneKey, Site, check_rows, lane_digest, lane_key
 from simcore.host.intent_log import encode_line, read_log
 from simcore.host.lane_chains import INTERVAL, NO_LANES, Chains, LaneLine
 from simcore.host.recorder import tick_line_bytes
 from simcore.host.replay import replay
-from tests._log import ENVIRONMENT, Tape, recorder, run, session, start
+from tests._log import ENVIRONMENT, Tape, record, recorder, run, session, start
 from tests._rows import ProbeRow
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "formats" / "v1" / "lane_chains.json"
@@ -131,9 +132,12 @@ def test_a_lane_refuses_values_it_cant_digest(values, match):
 
 
 def test_a_lane_is_digested_every_tick_before_physics_quiet_ticks_included():
-    """§4.1's step 4 comes before step 6: a physics tick's lane is the tick before's, and the next tick's moves."""
+    """§4.1's step 4 comes before step 6: a physics tick's lane is the tick before's, and the next tick's moves. A fire
+    lit at tick 1 (vocabulary v0's ``ignite``, kept for unlogged hosts, O221 R4) gives the first physics step heat to
+    move."""
     sim = start(rows=(ProbeRow(),))
-    reports = [sim.step(session().get(t, [])) for t in range(1, 7)]
+    lit = {1: [record(Ignite(2.0e4, 0.3), "crate", tick=1, seq=1)]}
+    reports = [sim.step(lit.get(t, [])) for t in range(1, 7)]
     assert all([name for name, _ in r.lanes] == ["probe"] for r in reports)
     digests = [r.lanes[0][1] for r in reports]
     assert digests[4] == digests[3] != digests[5]  # tick 5 runs the first physics step; tick 6 sees it
@@ -217,7 +221,8 @@ def test_the_writers_reserve_covers_a_tick_line_with_every_lanes_chain():
     """DE N5, DW D5: the per-line reserve grows with the header's lanes, so a log near its budget can't end past it."""
     names = tuple(f"lane_{i:03}" + "x" * 55 for i in range(40))
     line = LaneLine(bytes(32), tuple((n, bytes(32)) for n in names))
-    from simcore.host.intent_log import TICK_MAX, tick_line  # noqa: PLC0415 - the writer's own line
+    from simcore.host.intent_log import tick_line  # noqa: PLC0415 - the writer's own line
+    from simcore.host.log_header import TICK_MAX  # noqa: PLC0415 - the header's bound
 
     written = len(encode_line(tick_line(TICK_MAX, "published", bytes(32), lanes=line)).encode())
     assert tick_line_bytes(names) == written > tick_line_bytes(())

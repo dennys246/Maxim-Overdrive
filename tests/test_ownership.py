@@ -20,7 +20,6 @@ import numpy as np
 import pytest
 
 from maxim_overdrive import data
-from simcore.adapters.sem.bridge import region_parts
 from simcore.core import fields, topology
 from simcore.core import grid as grid_module
 from simcore.core.grid import MaterialGrid, Region
@@ -30,7 +29,7 @@ from simcore.core.scene import Box, Scene, constructing
 from simcore.core.world import HeatSource, World
 from simcore.core.writers import WindowClosed
 from tests._cells import as_law, name_region, paint
-from tests._sim import SteppingPort, make, record, ticks, world_of
+from tests._sim import act, make, record, ticks, world_of
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -245,9 +244,9 @@ def test_a_window_that_changes_only_the_sources_copies_no_cells_but_still_publis
     w = world_of(sim)
     owners = w.grid.temperature
     first = sim.frames.latest
-    _, crate = region_parts(SteppingPort(sim), sim.frames, "crate")
-    assert crate["structure"].execute("ignite", {"power_w": 1000.0}).success  # ticks 1 and 2: neither is physics
-    assert crate["structure"].execute("extinguish", {}).success
+    # ticks 1 and 2, neither physics; vocabulary v0's ignite and extinguish, an unlogged host's (O221 R4)
+    assert act(sim, "crate", Ignite(1000.0, 0.3)).success
+    assert act(sim, "crate", Extinguish()).success
     assert w.grid.temperature is owners
     assert sim.frames.latest.sequence == first.sequence + 2
     assert sim.frames.latest.cells.temperature is first.cells.temperature

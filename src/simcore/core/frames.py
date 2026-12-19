@@ -15,7 +15,7 @@ spacing; nothing here reports a cell size.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Protocol
 
@@ -24,6 +24,7 @@ import numpy.typing as npt
 
 from simcore.core import fields as registry
 from simcore.core import reductions
+from simcore.core.body.part import BodiesPart
 from simcore.core.checks import shown
 from simcore.core.geometry import Field, Mask
 from simcore.core.grid import MaterialGrid, Region
@@ -128,9 +129,11 @@ class FrameSource(Protocol):
 
 @dataclass(frozen=True)
 class Frame:
-    """One published frame: region readings computed from its cells on demand (an ``Observation``)."""
+    """One published frame (tile §4): its cells, with region readings computed from them on demand (an
+    ``Observation``), and its bodies part, one tick stamp for both."""
 
     cells: CellFrame
+    bodies: BodiesPart = field(default_factory=BodiesPart)
 
     @property
     def sequence(self) -> int:

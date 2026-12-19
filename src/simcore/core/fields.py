@@ -55,10 +55,6 @@ UNITS = MappingProxyType(
         "region id": "an index into the region table",
         "index": "a 1-based index into a list a document or welcome declares, 0 for none",
         "celsius": "degrees Celsius",
-        # TEMPORARY(phase1/bodies): the temperature field's unit, until 5b PR (2) moves the log header's registry
-        # digest (O201 R4); renaming it here would refuse every recorded log a PR early (O214 R5). PR (2) renames
-        # it celsius and removes this word.
-        "degC": "degrees Celsius, the temperature field's spelling until 5b PR (2)",
         "K": "kelvin",
         "K, quantity": "a ramp's points: kelvin, then the quantity's own unit",
         "J": "joules",
@@ -145,7 +141,7 @@ FIELDS = (
         True,
         ("damage.loads", "damage.thermal", TOPOLOGY, *_BUILT),
     ),
-    FieldSpec("temperature", "float64", "degC", "cells", True, True, ("heat", *_BUILT), 20.0),
+    FieldSpec("temperature", "float64", "celsius", "cells", True, True, ("heat", *_BUILT), 20.0),
     # sim_core.md §7: each cell's one owner, 0 for none. Topology paints and names, so it is its only runtime writer.
     FieldSpec("region_id", "uint16", "region id", "cells", True, True, (TOPOLOGY, *_BUILT)),
     FieldSpec("regions", "region table", "-", "table", True, True, (TOPOLOGY, *_BUILT)),

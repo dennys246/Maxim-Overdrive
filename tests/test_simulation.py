@@ -216,7 +216,7 @@ def test_a_refused_action_is_an_outcome_not_an_error():
         ([_record(IGNITE, seq=1), _record(STRIKE, target="wall", seq=0)], "increasing key order"),
         ([_record(IGNITE, us=0), _record(STRIKE, target="wall", us=1)], r"repeats an \(actor_id, seq\)"),
         ([_record(IGNITE, us=T3.tick_us)], "not within a 100000 us tick"),
-        ([_record(IGNITE), object()], "LogRecords"),  # a valid record before the bad one changes nothing either
+        ([_record(IGNITE), object()], "records and lines"),  # a valid record before the bad one changes nothing either
     ],
 )
 def test_a_bad_batch_is_refused_whole_and_changes_nothing(records, match):

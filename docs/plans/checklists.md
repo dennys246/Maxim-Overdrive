@@ -186,8 +186,8 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
 - §3.2 and O194: `reach_m` and the shoulder sites' heights come from a cited anthropometric source, its percentile and
   population named beside each number; a standing body's `reach_m` is below its shoulders' height (the loader refuses
   otherwise; the loader done, PR 1; the lean and crouch open, O214 R1 and its Known gap), so a floor point beside its
-  feet is `out_of_reach` standing and in reach crouched (R4); a held item leaves reach unchanged (R5).
-- §3.3: a gaze past the archetype's range is `out_of_range`, never clamped; (0, 0) looks along `facing`; walking turns
+  feet is out of reach standing and in reach crouched (R4); a held item leaves reach unchanged (R5).
+- §3.3: a gaze past the archetype's range is refused, never clamped; (0, 0) looks along `facing`; walking turns
   the gaze with `facing`.
 - §4: an authored scar is refused as reserved (done, PR 1); appearance fields are registered not perceivable (plant: a
   stimulus model reading one fails the leak scan); a session that connects after a join gets every appearance row.
@@ -203,12 +203,12 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   mid-list) (done, PR 1, `test_item_types.py`); `held_type` and the items table's `item` column carry the same number.
 - §5.2: every `grab` and `drop` refusal in check order, each changing nothing; two `grab`s on one item in one tick
   (the second `no_item`), and a `grab` then a `drop` in one tick (applied); a point on a cell face takes the positive
-  side; a dropped item rests within one cell (dx) of its authored support at each grid, and re-rests when `imagine`
-  removes that support; no SEM entity the bridge builds is `acquirable`, and no bridge affordance named `pick_up` or
+  side; a dropped item rests within one cell (dx) of its authored support at each grid, and re-rests when an imagined
+  object removes that support; no SEM entity the bridge builds is `acquirable`, and no bridge affordance named `pick_up` or
   `drop`, nor `use`, carries a `target` or `object` parameter (scans over built entities and affordances).
-- §5.3: `empty_handed`, `act_not_offered` and `item_spent` in order (`kindle`'s `no_igniter`); an extinguisher's
+- §5.3: `empty_handed`, `act_not_offered` and `item_spent` in order (a kindle's first is its igniter's); an extinguisher's
   charge falls by its per-act amount on each applied `douse {point_mm}`. At `phase1/agents`, which builds receipts: layer 6's
-  mapping of `no_igniter`, `over_item_max` and `no_regulation` (`sem_stimuli.md` §6.2), each case tested; T11
+  mapping of the held acts' and `regulate`'s refusals (`sem_stimuli.md` §6.2), each case tested; T11
   sweeps a grab at each target variant, then each held act.
 - §6.1: the vocabulary refusal reads a log v2 fixture with `vocabulary: 0` and names `vocabulary` (plant: delete the
   check); the bridge's `ignite` and `extinguish` are gone; a crouch and a step in one tick step crouched; an act in its

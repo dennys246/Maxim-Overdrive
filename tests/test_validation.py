@@ -49,7 +49,7 @@ from simcore.core.law import STATELESS, LawInputs
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.scene import Box, Cylinder, Scene, Spawn, constructing
+from simcore.core.scene import Box, Cylinder, Scene, SceneItem, Spawn, constructing
 from simcore.core.world import HeatSource
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile
 from tests._cells import heat_alone, name_region, paint
@@ -61,7 +61,7 @@ BUDGET = LIMITS.imagine  # the game data's imagination budget, a shipped world's
 MATERIAL_REQUIRED = frozenset(f.name for f in MATERIAL.fields if f.required)
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DATA = ROOT_DIR / "data"
-SCENE_RAW = {"version": 1, "extent_m": [1, 1, 1], "spawns": []}
+SCENE_RAW = {"version": 2, "extent_m": [1, 1, 1], "spawns": [], "items": []}
 MATERIAL_OPTIONAL = frozenset(f.name for f in MATERIAL.fields if not f.required)
 
 # -- config ---------------------------------------------------------------------------------------------------------
@@ -256,17 +256,17 @@ def test_every_sensor_reports_its_schema_and_unit(dx_m, materials):
     assert sensors["temperature_mean"].value() == pytest.approx(20.0)
 
 
-def test_a_region_that_lost_all_its_cells_reads_nan_and_cannot_burn(dx_m, materials):
+def test_a_region_that_lost_all_its_cells_reads_nan_and_cannot_be_struck(dx_m, materials):
+    """The bridge's `ignite` left with action vocabulary v1 (bodies.md §6.1), so its one act, `strike`, is refused."""
     w = _world(dx_m, materials)
     sensors, mods = bridge.region_parts(SteppingPort(w), w.frames, "wall")
     grid = world_of(w).grid
     with constructing(grid):  # a later paint takes every cell
         paint(grid, grid.regions["wall"].cells, "air")
-    res = mods["structure"].execute("ignite", {"power_w": 1000.0})  # its tick publishes the painted cells
+    res = mods["structure"].execute("strike", {"energy_j": 1000.0})  # its tick publishes the painted cells
     assert not res.success
     assert res.error == "region_gone"  # the closed vocabulary; the words stay in the applier's Outcome
     assert math.isnan(sensors["temperature_max"].value())
-    assert "fire:wall" not in world_of(w).sources
 
 
 def test_an_imagined_object_over_its_mass_budget_is_refused(dx_m, materials):
@@ -333,7 +333,7 @@ def test_a_rig_name_with_a_separator_dots_or_an_absolute_path_is_refused(name):
     ("ambient", "message"), [("nan", "finite number"), (".nan", "finite number"), (-300, "above -273.15")]
 )
 def test_a_scene_refuses_an_impossible_ambient_temperature(ambient, message):
-    raw = yaml.safe_load(f"version: 1\nextent_m: [1, 1, 1]\nspawns: []\nambient_c: {ambient}\n")
+    raw = yaml.safe_load(f"version: 2\nextent_m: [1, 1, 1]\nspawns: []\nitems: []\nambient_c: {ambient}\n")
     with pytest.raises(ValueError, match=message):
         Scene.from_dict(raw)
 
@@ -622,10 +622,13 @@ CYLINDER_RAW = {"kind": "cylinder", "center_xy_m": [0.5, 0.5], "radius_m": 0.2, 
 
 def test_a_scene_accepts_every_key_it_knows():
     spawn = {"name": "runner", "archetype": "human", "holding": "torch", "at_m": [0.5, 0.5, 0.0]}
-    scene = Scene.from_dict({**SCENE_RAW, "primitives": [BOX_RAW, CYLINDER_RAW], "ambient_c": 25.0, "spawns": [spawn]})
+    item = {"type": "extinguisher", "at_m": [0.2, 0.2, 0.0]}
+    raw = {**SCENE_RAW, "primitives": [BOX_RAW, CYLINDER_RAW], "ambient_c": 25.0, "spawns": [spawn], "items": [item]}
+    scene = Scene.from_dict(raw)
     assert [p.kind for p in scene.primitives] == ["box", "cylinder"]
     assert scene.ambient_c == 25.0
     assert scene.spawns == (Spawn("runner", "human", (500, 500, 0), "torch"),)
+    assert scene.items == (SceneItem("extinguisher", (200, 200, 0)),)
 
 
 @pytest.mark.parametrize(
@@ -1161,15 +1164,24 @@ def test_the_committed_v0_action_limits_are_refused_by_version_not_migrated():
     # Action limits v0 had no imagine: section (O178 Q5). A repo-only format, so v0 is refused loudly for its version,
     # never migrated. Its golden stays committed, and its header still names test_the_committed_v0_files_still_load:
     # goldens are never edited, so this test is its holder now.
-    with pytest.raises(ValueError, match=r"action limits .* version must be 1, got 0: .*imagine: section"):
+    with pytest.raises(ValueError, match=r"action limits .* version must be 2, got 0: .*imagine: section"):
         load_action_limits(Path(__file__).parent / "fixtures" / "formats" / "v0" / "actions.yaml")
 
 
-def test_the_committed_v1_action_limits_still_load():
-    # Every value of the v1 golden, written out, so a reader that drops or moves one is caught however data/ is tuned.
-    golden = load_action_limits(Path(__file__).parent / "fixtures" / "formats" / "v1" / "actions.yaml")
+def test_the_committed_v1_action_limits_are_refused_by_version_not_migrated():
+    # Action limits v1 had `ignite`'s ceiling; v2 has `kindle`'s and the gaze ceiling (tile §3.2). Repo-only, so v1 is
+    # refused for its version, never migrated. Its golden stays committed, and its header still names
+    # test_the_committed_v1_action_limits_still_load: goldens are never edited, so this test is its holder now.
+    with pytest.raises(ValueError, match=r"action limits .* version must be 2, got 1") as caught:
+        load_action_limits(Path(__file__).parent / "fixtures" / "formats" / "v1" / "actions.yaml")
+    assert caught.value.code is RefusalCode.BAD_VERSION  # type: ignore[attr-defined]
+
+
+def test_the_committed_v2_action_limits_still_load():
+    # Every value of the v2 golden, written out, so a reader that drops or moves one is caught however data/ is tuned.
+    golden = load_action_limits(Path(__file__).parent / "fixtures" / "formats" / "v2" / "actions.yaml")
     assert golden == ActionLimits(
-        500000.0, 0.3, 3.0, 0.3, 1e9, 0.2, 2.0, 0.2, imagine=Budget(500.0, 3.0, 32, 64)
+        500000.0, 600.0, 0.2, 1e9, 0.2, 2.0, 0.2, 3142, 1571, imagine=Budget(500.0, 3.0, 32, 64)
     )  # fmt: skip
 
 
@@ -1180,7 +1192,7 @@ def test_the_committed_v1_rig_file_still_loads():
 
 def _newer(text: str) -> str:
     """A file from a future version: its version bumped, and a field that version added."""
-    for now in (2, 1, 0):  # chemistry is at 2, the rig and action limits at 1, the others at 0
+    for now in (2, 1, 0):  # chemistry and action limits are at 2, the rig at 1, the others at 0
         if f"version: {now}" in text:
             return text.replace(f"version: {now}", f"version: {now + 1}", 1) + "added_in_next: true\n"
     raise AssertionError("no version line")
@@ -1191,7 +1203,7 @@ def _newer(text: str) -> str:
     [
         (RigProfile.load, DATA / "rigs" / "rig.yaml", "rig profile .* version must be 1, got 2"),
         (load_materials, DATA / "materials" / "core.yaml", "material table .* version must be 0, got 1"),
-        (load_action_limits, DATA / "world" / "actions.yaml", "action limits .* version must be 1, got 2"),
+        (load_action_limits, DATA / "world" / "actions.yaml", "action limits .* version must be 2, got 3"),
         (load_chemistry, DATA / "materials" / "chemistry.yaml", "chemistry .* version must be 2, got 3"),
         (load_world_limits, DATA / "world" / "limits.yaml", "world limits .* version must be 0, got 1"),
     ],
@@ -1211,8 +1223,8 @@ def test_a_recipe_from_a_newer_format_is_refused_for_its_version_not_its_new_fie
 
 
 def test_a_scene_from_a_newer_format_is_refused_for_its_version_not_its_new_fields():
-    with pytest.raises(ValueError, match="scene version must be 1, got 2"):
-        Scene.from_dict({**SCENE_RAW, "version": 2, "added_in_v2": True})
+    with pytest.raises(ValueError, match="scene version must be 2, got 3"):
+        Scene.from_dict({**SCENE_RAW, "version": 3, "added_in_v3": True})
 
 
 @pytest.mark.parametrize(

@@ -17,7 +17,8 @@ owner_section:
   the fixed envelope. A clip would move the archetype format twice in the step.
 - **R2, `inputs`** (PR 1's delta, Architecture N-b). `simcore.core.inputs` joins `body-protected`'s allowed
   importers: construction, reading each world document through its `Format`, so a header names the body
-  files by digest.
+  files by digest. So does `simcore.core.lines`, whose `join` reads its inline body instance at stage 1 and in the
+  log's reader (Trust S1), asked later the same day.
 - **R3, member 5** (owner-sections delta D6, N1). A lifecycle line's row (`agent_ready`, `agent_failed`) carries its
   `actor_id` and its reason's number after the fields every row carries, so a swapped actor or reason changes the
   tick's digest. Plant: swap the reason in a replayed log, and that tick goes red.
