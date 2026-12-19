@@ -61,3 +61,22 @@ measured as no help here. Neither voice is told why it acts (the AI's scores), w
 
 Pre-push round on `1ced340b` (Executor, Architecture, Wire integrity, Determinism and replay), its folds and the
 reviewers' statuses: `session7_review.md`.
+
+## Session 7 (owner, 2026-12-18, on `bda2450`)
+
+`metrics` on `20261218T223655.jsonl`: `replay MATCHES the recorded end`. 1.9 min played, by the owner. No Overdrive,
+no trips, core at most 37.0 °C, never in the puddle. Fires: 2 lit by F (1 refused), both the crate, 1 doused by the
+vendor. The vendor heard all 5 lines said to it and answered with 9 model lines; nothing was said to the AI, and it
+never acted. Voice latency p95 1.85 s, which is the session's first line alone (the model loading); the other 8 took
+0.25 to 0.35 s. Budget: no overruns, tick CPU mean 1.1 ms, max 4.6 ms, state 1.8 KB.
+
+What the replay shows, counted and never read:
+- **No line named a body state** (0 of 9, the measurement's word list), against 4 of session 5's 16 lines saying
+  "energy". One short session; the measurement before play is the stronger evidence.
+- **The water fact was exercised.** The vendor doused the crate with its one charge 0.5 s after it lit; when the crate
+  was lit again it warned, and its warning line named water with a negative (no, none, out, empty), as the snapshot
+  told it ("you have no water left"). Its doused line did too.
+- **Not exercised:** no fire grew enough to make the vendor flee, so the refuge fact went untested in play; and nothing
+  was said to the AI, so its fan and tank facts were never spoken.
+- **Three barks in 0.6 s.** The vendor went douse, doused and idle on three different ticks (55.6 s, 55.9 s, 56.1 s),
+  so one line per tick still gave three lines; the change merges only changes within one tick.
