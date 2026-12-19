@@ -27,11 +27,12 @@ authenticated for the private repository; Godot 4.7.2 at `/Applications/Godot.ap
 
 Each design the owner hasn't accepted yet, what moves it and when. Each record names its own items and their
 triggers; a row here only schedules the work that moves the design, and the roadmap's "CS-S6" row points here.
-- [ ] **`fire_solid.md`'s fold (O208):** a reviewer status pass on its 98 rows. Before step 6.0b, whose brief won't
-  start without it.
-- [ ] **`boundaries.md`'s world half (O202):** a reviewer sets the statuses O202 names, checks §2.2's
-  `World.advance` text against the tree and takes §10 into the pass. Before step 7, whose brief won't start without it
-  (owner); a BLOCKER the pass leaves open goes to the owner.
+- [ ] **`fire_solid.md`'s fold (O208):** the status pass merged (#176) with 8 BLOCKERs open; the fire_solid amendment
+  (O215–O220) folds them, and its delta round sets their statuses. Before step 6.0b, whose brief won't start without
+  it.
+- [ ] **`boundaries.md`'s world half (O202):** a reviewer sets the statuses O202 names, checks §2.2's `World.advance`
+  text against the tree and takes §10 into the pass; a clean pass accepts §10 too (O222). Before step 7, whose brief
+  won't start without it (owner); a BLOCKER the pass leaves open goes to the owner.
 - [ ] **`world_model.md` beyond what O203 accepts:** each round-1 BLOCKER prepared as overtaken (naming the design) or
   open, for the owner's ruling. Before step 6.1, whose brief won't start without it (owner).
 - [ ] **`inference_placement.md` and `inference_gateway.md` (O205, O206):** a reviewer sets `fold_check.md`'s statuses.
@@ -64,7 +65,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   - `contact_exchange` (reserved and saved by #165): a test that the solid law resets it at its physics step; contact
     and tissue share their operator through a module that is not a law, and `sem_stimuli.md` §7.1's module table is
     edited by name (DA-S6, DA-S7);
-  - keyed-table rows (`fire_solid.md` §1.4's `pending`, the id counter) go through `Topology` (DA-S3);
+  - keyed-table rows and the id counter (`fire_solid.md` §1.4, O216) go through `Topology` (DA-S3);
   - then cite these checks in CLAUDE.md's rule in place of B43.
 - **§7:** a region reduction reads the current temperature after a physics step with no topology change (X-S1 delta):
   moot until `sim_core.md` §7's reduction cache exists, and that cache's test.
@@ -295,8 +296,8 @@ takes it from `WorldInputs` rather than judging it again (Architecture A2's resi
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before
 step 8's exit script. Its tests to write (mechanisms deferred here by the review, `reviews/torch_pilot/`):
-- the target: ties, beyond 50 mm, edge and corner faces, a burnt-out row, `pending` excluded, the slab-on-floor
-  contact line, one call site (§3); the catalogue's refusal of slab recipes ≤ 2 mm;
+- the target: ties, beyond 50 mm, edge and corner faces, a burnt-out row, an object `imagine`d earlier in the tick
+  included (O216), the slab-on-floor contact line, one call site (§3); the catalogue's refusal of slab recipes ≤ 2 mm;
 - the overlap: its closed form against fine quadrature at asymmetric offsets, and its conservation (§4.3); its cache
   keyed with the object's geometry, or geometry held immutable while referenced (D2-S4);
 - the lifecycle: `end_tick` on and off a physics tick, a `leave` at L ≡ 1 (mod `physics_every`) and one after the
@@ -531,6 +532,9 @@ Content identity's save half is this step's; its tests are in "Content identity"
   record's end tick and its removal, and a golden (D-N2, D2-N2).
 - **Names, not positions:** every index column (`archetype`, the item table's `item`, `material`) carries a name list in the
   header, and loading remaps by name.
+- **The fuel store's save** is `fire_solid.md` §5.5's: name maps for `recipe_id` and `region_id`, the offset and
+  node-rule checks, conservation (WT-B2, FS-S8, FS-N1); each skin through 6.0b's skin check, with a corrupt-save test
+  (Wire W2-3).
 - **The load rule** is world_model §8's (F5, F14); loading never replays the log; every grid carries its cell size.
 - A "heavy mode" test saves, loads and continues, and must match an uninterrupted run bit for bit (`world_v2.md` §8).
 - No zero-valued `energy` or `dose` columns: they arrive in Phase 4 with defaults.
@@ -596,6 +600,8 @@ Each item is a test to write in the step named.
   `actor_id` (`sem_stimuli.md` §3.2), every rejection path tested; 5b's joins carry a null table. Per-actor imagination
   budgets (O23, `boundaries.md` §12 item 4): each archetype's values as game data through the budget step's gate,
   passed by this host; until then every actor is judged against the single entry.
+- From fire_solid's amendment (O215; Bio fire_solid D4): the entity rule for an object-only region, so no empty
+  `structure` entity tells fuel from non-fuel.
 - Decide frame retention per agent before agents land: a frame pins a full grid (~100 MB at 5e6 cells); owner,
   2026-11-20.
 - Before an NPC imagines (content-identity review BF5): Maxim's session teardown tags causal links whose name contains
@@ -1037,7 +1043,7 @@ with its step as the trigger.
 - **red first:** the footstool, aquarium and locker specs at N sub-cell offsets and N origins × 0.2, 0.1 and 0.05 m: the
   same representation, codes and mass everywhere.
 - Hypothesis: representation is a function of primitives and data, with parts exactly at each threshold and at half-µm
-  origins; any spec and origin places or raises `SpecRejected` with an enum code, leaving the tables, `pending` and
+  origins; any spec and origin places or raises `SpecRejected` with an enum code, leaving the tables, the counter and
   cells unchanged; a coordinate beyond the limit is `out_of_range`.
 - The codes S1 produces, each at its gate; the loader's cross-checks; the alley's walls stay cells.
 - **The module plan:** which layer each new module lives in, with one shared home for §2.1's rule (Architecture A-S7).
@@ -1045,6 +1051,10 @@ with its step as the trigger.
 - **(delta 1)** §2.4's tie between two primitives each covering ½, by primitive order (N-b); the double-counted volume
   bound at a touching face (N-c); `recipe_id`'s sentinel for structure and inert rows (Wire N7); the digest's member
   order is the registry's (Wire N6).
+- **(fire_solid delta 2)** islands against contact clusters (Determinism ND2-2): one connected set through `contact`
+  and `object_contact` rows, solved once in key order; a test that a crate on a plank on the floor gives the joint
+  solve's bits whichever law runs first (`_durable/fire_solid_delta2/delta2_determinism/split.py`: 436.76 K joint
+  against 470.76 and 433.32 K split).
 - **(delta 1)** structure's wire tables land with S1, or structure stays out of shipped scenes and the shipped `imagine`
   path until S6, as a Known gap (Wire NS4)
 
@@ -1060,9 +1070,12 @@ with its step as the trigger.
   order, and an island solved alone bit-identical (S-g)
 
 **S3. Acts, laws, readings** (lands §7):
+- **before S3 starts** (and before any MP-* draft enters `docs/maxim_upstream/`): the NPC fire note ruled
+  (`fire_solid.md` §7; BF-S3); S3's never-perceivable check covers `object_only_region` as agent text, which tells fuel
+  from non-fuel (Bio D5);
 - strike's sphere share against cells' at the threshold; the strike target by footprint plus σ; breach by ligament;
-  glass cracking's band gate on the in-plane closed form; the `QUANTITIES` pin; object-only refusals in `Frame.reading`
-  and `region_parts`; the never-perceivable list; a crater under a bearing removing the contact.
+  glass cracking's band gate on the in-plane closed form; the `QUANTITIES` pin (the object-only refusals land in 6.0b,
+  O215); the never-perceivable list; a crater under a bearing removing the contact.
 - **(delta 1)** the glass edge band as a ring of tiles exactly `edge_band_um` wide, its frame-covered faces shaded from
   flame and gas, against the in-plane closed form, so a pane can crack (S-c, Physics B4); a region that becomes
   object-only mid-life: its reading reports unavailable and never raises, and `_check_region` follows §4.3 (Wire NS5);
