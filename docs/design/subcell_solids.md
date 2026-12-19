@@ -251,8 +251,8 @@ interim row applies.
   `crack_delta_t_k`. This is an in-plane ΔT, the criterion of Pagni and Joshi and of Keski-Rahkonen. The binary
   outcome is band-gated with a margin in input flux (ruling 60), and its validation scatter is a Known gap. Any
   material with `crack_delta_t_k` cracks; no code keys on a material's name.
-- **Destruction:** at `integrity` 0 a `structure` or `inert` object becomes `removed`. Its remaining mass goes to its
-  zone's fines species, or in Phase 1 to `removed_with_mass`. Fracture into new objects is out of scope (D35 (2)'s
+- **Destruction:** at `integrity` 0 a `structure` or `inert` object becomes `removed`. Its remaining mass goes to the
+  debris pool (`world_model.md` §2), its heat to `removed_with_mass`. Fracture into new objects is out of scope (D35 (2)'s
   later kind).
 
 ### 7.3 Readings

@@ -72,8 +72,9 @@ Solids live in cells; gas, and later liquid, in zones; no gas in cells; no per-c
   behind the interface, not a refactor of every consumer.
 - **Liquids have a level but no position yet** (A-SF). A per-zone pool is a film across the zone's floor. Puddles
   with a position are Phase 2, behind the same kind of interface (`liquid.at`, `liquid.over`).
-- **Mass is never silently deleted** (D22's foundation). A strike that destroys solid mass moves it to the zone's
-  fines species, so the ledger is exact from day one and Phase 2's rubble only changes where that mass goes.
+- **Mass is never silently deleted** (D22's foundation; O249, O251). Destroyed solid mass goes to an inert debris pool in
+  no gas, world-level until zones, holding kg and J (ρc·T·V above 0 °C) per material; the air filling the cell is
+  booked apart, as `air_fill` (J, kg).
 - **Zones are authored in metres** in the scene format (`tile_and_client.md` §1.3). Their volumes and gap areas are
   computed from **integer cell counts** at the truth resolution, never from running float sums (DLP-B1, §6).
 
@@ -157,14 +158,14 @@ with a ramp from 15% to 10% (*from memory*; the sources conflict, so both are ci
 Laid now, so that Phase 2 adds behaviour without changing a format or a saved field's meaning:
 - **Reserved channels:** `loose` (u8) and `packing_fraction` (f32) are declared in the field registry and the frame
   grammar, absent until Phase 2.
-- **Mass conservation** (§2): destroyed solid mass goes to fines, so rubble later redistributes it.
+- **Mass conservation** (§2): rubble re-materialises the debris pool.
 - **Topology has one choke point.** Every material change goes through `set_material`, which bumps a
   `topology_version` (from `world_v2.md` §2.2), with the batched relabel (§6).
 - **Persisted cluster ids and a metric ordering key** (§6), defined now, used by rubble later.
 - **Fragment size is a length in metres from the start,** never "a cell".
 - **Strike and breach semantics are written for loose matter now** (A-B3): a hole filled with rubble doesn't count
   as breached unless its open area, in metres, exceeds the breach threshold. The crater test measures destroyed
-  solid volume, which stays well defined when mass becomes fines or rubble.
+  solid volume, which stays well defined when mass becomes debris or rubble.
 
 ## 8. Formats and trust
 
@@ -237,7 +238,7 @@ On the 16×10×4 m synthetic tile (DLP, measured):
 | 6 | `phase1/protocol` | Frames with the generic grammar from the first fixture. Versioned, extensible messages (`client_rendering.md` §4.1, `tile_and_client.md` §3.3; A-SF-11). The lane skeleton. A minimal Godot fixture reader, so the grammar has a second reader before it freezes. |
 | 7 | `phase1/zones` | Zones, gaps and vents in the scene (`tile_and_client.md` §1.3). The gas interface. Surface skins for heat exchange on exposed faces. |
 | 8a | `phase1/fuel-surface` | Fuel by volume overlap; area-overlap deposit and ignited fractions; sub-box recession; reconstructed pyrolysis. |
-| 8b | `phase1/fuel-combustion` | Combustion per zone, products, extinction, flame feedback debited. Fines from destroyed mass. The CSG footprints (§5). |
+| 8b | `phase1/fuel-combustion` | Combustion per zone, products, extinction, flame feedback debited. The CSG footprints (§5). |
 | 9 | | Phase-change progress, with bound water as the first transition. |
 | 9b | `phase1/agents` | The agent foundations: one host-called `AgentPort` (`step`, resumable `think`, `settle`; O39), `StepOutput`, `Pending`, `Reply` and `ThoughtOutput`, the continuation's host-owned header, receipts and settle, `data/agents/`, per-NPC streams, the tool-roster and home checks, the worker channel and its codec (a registered gate), the scripted test double in a spawned worker behind that channel; real Maxim a strict red gate until its tier A (`boundaries.md` §11.1, `npcs_and_sem.md` §6.2, §6.6). |
 | 10 | `phase1/lanes` | The agent barrier over worker channels, `agent_failed` on a hung or dead worker, meters (the channel round trip per park), crash injection (`npcs_and_sem.md` §4.4, §6.3, §6.6). Thinking lane and gateways: `phase1/agents` (`inference_placement.md`). |
