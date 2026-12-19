@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 from slice2_pacing import FAST_S
-from slice2_server import RULES_VERSION, config
+from slice2_server import RULES_VERSION, config, hearing
 from slice2_server.__main__ import main, serve
 from slice2_server.body import Command
-from slice2_server.intents import Kindle, Move
+from slice2_server.intents import Kindle, Move, Say, parse_client
 from slice2_server.logbook import LogRefused
 from slice2_server.metrics import (
     Observer,
@@ -18,10 +18,13 @@ from slice2_server.metrics import (
     log_meta,
     observe,
     report,
+    said_to,
     session_metrics,
     stat_numbers,
 )
+from slice2_server.server import line_record
 from slice2_server.sim import Sim
+from slice2_server.voice import Voice
 
 EAST = Move(Command(1.0, 0.0, 1.0))
 STOP = Move(Command())
@@ -51,8 +54,13 @@ def test_overdrive_seconds_count_while_it_is_held_moving_or_not() -> None:
 
 
 def test_walking_into_the_puddle_counts_an_entry_with_the_coolant_left() -> None:
-    to_puddle = Move(Command(0.95, -0.31, 1.0))  # from the spawn toward (3.7, 1.0)
-    seen, sim = observe([[to_puddle]] + [[] for _ in range(24)] + [[STOP]] + [[] for _ in range(20)])
+    # From the spawn (0.6, 2.0): south-east to (2.0, 1.0), east along y = 1.0 under the dumpster and the stall to
+    # (7.0, 1.0), then north-east over the far crate to the puddle at the alley's end, about (10.8, 2.95).
+    legs = [(Command(0.814, -0.581, 1.0), 11), (Command(1.0, 0.0, 1.0), 33), (Command(0.899, 0.438, 1.0), 29)]
+    ticks: list[list[Move]] = []
+    for command, n in legs:
+        ticks += [[Move(command)]] + [[] for _ in range(n - 1)]
+    seen, sim = observe([*ticks, [STOP]] + [[] for _ in range(20)])
     assert seen.puddle_ticks > 0, f"ended at ({sim.body.x:.2f}, {sim.body.y:.2f})"
     assert seen.puddle_entries == [pytest.approx(1.0)]
 
@@ -141,22 +149,28 @@ def test_a_real_session_log_replays_and_a_tampered_one_is_flagged(tmp_path: Path
 
 # The committed session log (CLAUDE.md: "Old fixtures stay committed"): a short scripted session that walks south of
 # the dumpster to the crate, lights it, strikes it in Overdrive and watches the vendor douse it, then walks back and
-# lights the dumpster, whose plume heats the fan's intake and the room until the rack trips (week 1's exit, plan §4).
+# lights the dumpster, whose plume heats the fan's intake (week 1's exit, plan §4). The AI turns the fan off once,
+# sprays the stall when the player, under its camera, asks, and the rack never trips.
 # A change to the engine, the plume, the fan's draw or the rack that moves the slice's replay turns this red in the
 # gate. Line of sight is not reached: no solid stands between a fire and a target in this alley, so every ray is
 # clear (the build review's delta DL1); test_slice2_los.py and test_slice2_fire.py hold it instead. If the change is
 # meant, rebuild the log with _build_fixture (from spikes/slice2: ../../.venv/bin/python -c "import sys;
 # sys.path[:0] = ['.', 'tests']; import test_slice2_metrics as t; t._build_fixture(t.FIXTURE)") and say so in the
 # commit; a new log layout bumps LOG_VERSION and keeps the old file.
-FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-4.jsonl"
-FIXTURE_TICKS = 4300  # the rack trips at tick 4223, 413 s after the dumpster is lit
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-7.jsonl"
+FIXTURE_TICKS = 4300  # the stall lights at tick 1283; the player asks the AI to spray it at 1300; the run ends
+# with the rack untripped
 # Older layouts, kept: slice 1's last, copied with the spike, slice 2's first (before room.yaml), second (before the
-# rack's node) and third (before the build review's fold). The server refuses each by its version.
+# rack's node), third (before the build review's fold), fourth (before the stall burned), fifth (before a say named
+# its listener, O199) and sixth (before session 5's puddle moved). The server refuses each by its version.
 OLD_FIXTURES = {
     "slice-log-2": Path(__file__).parent / "fixtures" / "session_slice-log-2.jsonl",
     "slice2-log-1": Path(__file__).parent / "fixtures" / "session_slice2-log-1.jsonl",
     "slice2-log-2": Path(__file__).parent / "fixtures" / "session_slice2-log-2.jsonl",
     "slice2-log-3": Path(__file__).parent / "fixtures" / "session_slice2-log-3.jsonl",
+    "slice2-log-4": Path(__file__).parent / "fixtures" / "session_slice2-log-4.jsonl",
+    "slice2-log-5": Path(__file__).parent / "fixtures" / "session_slice2-log-5.jsonl",
+    "slice2-log-6": Path(__file__).parent / "fixtures" / "session_slice2-log-6.jsonl",
 }
 
 
@@ -181,17 +195,53 @@ def _script() -> dict[int, list[dict[str, object]]]:
         86: [move(0.0, 1.0, 0.3)],
         91: [move(0.0, 0.0, 0.0)],
         92: [move(0.0, 0.0, 0.0), {"type": "kindle"}],
+        # The player walks east past the stall and up under the AI's camera, and asks it to spray the lit stall; the
+        # builder makes the AI's ask as the server does (hearing.hear); the replay test's ai_heard says it heard.
+        1250: [move(1.0, 0.0, 1.0)],
+        1278: [move(0.0, 1.0, 1.0)],
+        1283: [move(0.0, 0.0, 0.0)],
+        1300: [{"type": "say", "text": "spray the stall!", "to": "ai"}],
     }
 
 
-def _build_fixture(path: Path, ticks: int = FIXTURE_TICKS) -> None:
+def _heard(
+    sim: Sim, raw: list[dict[str, object]], voices: dict[str, Voice], last: list[int]
+) -> tuple[list[dict], list[dict]]:
+    """The tick's intents with each say routed as the server routes it (``Server._hear``), and the answers' line
+    records. ``last`` holds the tick of the AI's last answer, kept across ticks as the server keeps it. Canned voices
+    answer at once, so they are never busy."""
+    intents, lines = [], []
+    for r in raw:
+        if r["type"] != "say":
+            intents.append(r)
+            continue
+        said = parse_client(r)
+        assert isinstance(said, Say)
+        heard = hearing.hear(sim, said, voice_busy=False, last_answer_tick=last[0] if last else None)
+        intents += hearing.record(r, heard)
+        if not heard.heard or (heard.ask is not None and not heard.ask.answered):
+            continue  # out of earshot, or heard and not answered: no line
+        if heard.ask is not None:
+            last[:] = [sim.tick]
+        speaker, state = ("vendor", sim.vendor_state) if heard.ask is None else ("ai", sim.dc.ai_state)
+        line = voices[speaker].answer(state, "", said.text)
+        assert line is not None, "a canned voice answers at once"
+        lines.append({"line": line_record(line, speaker), "tick": sim.tick})
+    return intents, lines
+
+
+def _build_fixture(
+    path: Path, ticks: int = FIXTURE_TICKS, script: dict[int, list[dict[str, object]]] | None = None
+) -> None:
     from slice2_server.intents import parse  # noqa: PLC0415 - only the rebuild needs it
 
-    sim, script = Sim(config.load(), dx_m=0.2), _script()
-    rows = [log_meta(0.2, data=config.raw())]
+    cfg = config.load()
+    sim, script = Sim(cfg, dx_m=0.2), _script() if script is None else script
+    voices = {"vendor": Voice(cfg.npc.voice, cfg.npc.canned, None), "ai": Voice(cfg.ai.voice, cfg.ai.canned, None)}
+    rows, last = [log_meta(0.2, data=config.raw())], []
     for tick in range(ticks):
-        raw = script.get(tick, [])
-        rows += [{"tick": tick, "intents": raw}] if raw else []
+        raw, lines = _heard(sim, script.get(tick, []), voices, last)
+        rows += lines + ([{"tick": tick, "intents": raw}] if raw else [])  # the server logs a line as it is said
         sim.step([parse(r) for r in raw])
     rows.append({"end": {"tick": ticks, "digest": sim.digest()}})
     path.parent.mkdir(exist_ok=True)
@@ -216,8 +266,10 @@ def test_the_committed_session_log_still_replays() -> None:
     assert m["replay_matches"] is True, "the engine moved the slice's replay; see FIXTURE's comment"
     r = m["replayed"]
     assert isinstance(r, dict)
-    assert (r["kindles_ok"], r["strikes"], r["overdrive_strikes"], r["douses"]) == (2, 1, 1, 1)  # it reaches them
-    assert r["rack_trips"] == 1, "it reaches the rack's trip"
+    assert (r["kindles_ok"], r["strikes"], r["overdrive_strikes"], r["douses"]) == (2, 1, 1, 2)  # it reaches them
+    assert r["ai_acts"] == {"fan_off": 1, "spray_stall": 1}, "the AI shuts the fan, and sprays the stall when asked"
+    assert (r["ai_heard"], r["ai_doused"]) == (1, 1)
+    assert r["rack_trips"] == 0, "with the fan off, the plume never reaches the rack"
     assert isinstance(r["intake_max_c"], float)
     assert r["intake_max_c"] > 150.0, "the dumpster's plume reaches the fan's air (207 C at its peak)"
 
@@ -249,6 +301,20 @@ def test_a_replay_runs_on_the_data_the_session_was_played_on(tmp_path: Path, mon
         (lambda text: text.replace('"tick_s": 0.1', '"tick_s": 0.1, "x": ' + "9" * 5000), "can't be read"),
         (lambda text: text.replace('"mass_kg": 80.0', '"mass_kg": -1.0'), "data this slice can't run on"),
         (lambda text: text.replace('"type": "kindle"', '"type": "fly"'), "an intent the server doesn't log"),
+        # Fix pass review TB1: a say and its ask that disagree replayed to a match, and counted wrong.
+        (
+            lambda text: text.replace(
+                '"heard": true, "text": "spray the stall!", "to": "ai"',
+                '"heard": false, "text": "spray the stall!", "to": "ai"',
+            ),
+            "don't pair",
+        ),
+        (lambda text: text.replace('"to": "ai", "type": "say"}', '"to": "vendor", "type": "say"}'), "don't pair"),
+        (lambda text: text.replace(', {"act": "spray_stall", "answered": true, "type": "ask"}', ""), "don't pair"),
+        (
+            lambda text: text.replace('{"heard": true, "text": "spray the stall!", "to": "ai", "type": "say"}, ', ""),
+            "don't pair",
+        ),
         # Delta 2 (trust SF3): replay's reader was looser than the redactor's; it is the same one now (logbook.read).
         (lambda text: text.replace('"tick": 92}', '"tick": 1e400}'), "a tick the server doesn't log"),
         (lambda text: text.replace('"tick": 92}', '"tick": -1}'), "a tick the server doesn't log"),
@@ -354,3 +420,18 @@ def test_a_cut_off_log_says_it_was_cut_off_before_naming_its_rules(tmp_path: Pat
     text = report(session_metrics(log))
     assert "the session was cut off, with no end record" in text
     assert "recorded under" not in text
+
+
+def test_words_out_of_earshot_are_counted_said_and_not_heard() -> None:
+    # Fix pass review, WI1: every log the tests read had heard on every say, so counting every say as heard passed.
+    says = [Say("a", "vendor", heard=True), Say("b", "vendor", heard=False), Say("c", "ai", heard=False), Kindle()]
+    assert said_to(says) == {"vendor": {"said": 2, "heard": 1}, "ai": {"said": 1, "heard": 0}}
+
+
+def test_the_report_counts_the_words_said_to_each_listener_and_how_many_it_heard() -> None:
+    # Delta D7, then O199: each listener's words are its own, and the report says how many reached it.
+    m = session_metrics(FIXTURE)
+    assert m["said"] == {"vendor": {"said": 0, "heard": 0}, "ai": {"said": 1, "heard": 1}}
+    assert m["replayed"]["ai_heard"] == 1  # type: ignore[index]
+    assert "said: to the vendor 0 (0 heard), to the ai 1 (1 heard)" in report(m)
+    assert "said: not counted" in report({**m, "said": None})

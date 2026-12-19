@@ -1,0 +1,51 @@
+# The data center's AI (docs/plans/slice2.md §3.5, S2-3; slice2_server/ai.py): scripted, not Maxim. Gamey tunables,
+# tuned by playing. The persona and lines are placeholder text for the slice, not the game's characters or lore.
+version: slice2-3
+# What it was told to care about, so a playtest can read it. Scores are in units of its rack's worth.
+values:
+  rack: 1.0        # itself: a rack that runs is an AI that can act
+  stall: 0.6       # the vendor's livelihood, next door
+  exposure: 0.1    # the cost of an act being seen, every act
+  water: 0.4       # keeping its one tank, taken from every spray: without it, it doused the dumpster 9 s after it lit
+  heed: 0.3        # how much a player's request adds to an act's score
+mind:
+  act_threshold: 0.2   # an act must score this or more to be worth doing
+  cooldown_s: 5.0      # between acts, so it never flip-flops
+  act_heat_j: 30000.0  # each act heats the rack: 0.5 K on its 60 kJ/K
+  talk_heat_j: 6000.0  # a reply through the camera's speaker: 0.1 K
+  fan_band_k: 20.0     # an intake 20 K cooler than the room makes the fan worth all of the rack
+  safe_c: 60.0         # the rack's core below which nothing threatens it (it runs at 40 C, trips at 80 C)
+  wet_cost: 0.7        # tripping itself with the room head: worth it only when the rack is 70% of the way to tripping
+  request_s: 20.0      # how long a player's request stays fresh
+  reply_gap_s: 2.0     # the least time between two answers: a held Enter can't talk the rack into a trip
+  hear_range_m: 3.0    # how near the camera the player's words reach it
+  camera_x: 5.6        # the camera and its speaker, on the alley face of the data center's wall
+  camera_y: 3.5
+  camera_z: 2.6
+# Every input it reads (ai.Perception's fields, exactly), with what carries it: an oracle, or a component on its motherboard.
+inputs:
+  room_c: the room's thermostat, on its motherboard
+  intake_c: the fan's intake sensor
+  rack_c: its own core sensor
+  rack_trip_c: its own firmware
+  tripped: its own firmware
+  fan_on: the fan's relay
+  tank_full: the tank's gauge
+  burning: oracle, as the alley camera would see them (every fire, whatever stands between)
+  stall_threat: oracle, the radiant flux on the stall over its critical flux (lit when the ratio reaches 1, held there
+    for the ignition time); 0 once the stall burns or is burnt out
+  request: the camera's microphone, the player's words mapped to its closed set of acts; "the fire" is the burning
+    fuel it can spray nearest its lens, an oracle like burning (hearing.fire_meant)
+  request_age_s: its own clock
+voice:
+  persona: You are the machine that runs the data center behind the alley's wooden wall. You speak through a camera's
+    speaker. You are precise and dry, and you care first about keeping your rack running.
+  max_words: 25
+canned:
+  idle: ["Monitoring.", "All systems nominal."]
+  down: ["...", "Rack offline. Restarting."]
+  fan_on: ["Fan on. The intake is cooler than my room."]
+  fan_off: ["Fan off. The intake is drawing smoke into my room."]
+  spray_room: ["Spraying my own room. This will take me offline."]
+  spray_dumpster: ["Water on the dumpster. That was my only tank."]
+  spray_stall: ["Water on the stall. That was my only tank."]

@@ -85,12 +85,25 @@ def test_cap_strips_stage_directions_and_quotes() -> None:
 
 def test_no_simulation_code_imports_the_voice() -> None:
     # The structural half of "a line can't become an act": nothing the simulation runs can read a line.
-    for module in ("sim", "npc", "fire", "heat_debt", "body", "reach", "intents"):
+    for module in (
+        "sim",
+        "npc",
+        "fire",
+        "heat_debt",
+        "body",
+        "reach",
+        "intents",
+        "ai",
+        "data_center",
+        "tank",
+        "room",
+        "rack",
+    ):
         tree = ast.parse((SLICE / f"{module}.py").read_text())
         names = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import | ast.ImportFrom) for a in n.names}
         sources = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
-        assert "voice" not in names, module
-        assert "slice2_server.voice" not in sources, module
+        assert not names & {"voice", "grounding"}, module  # grounding reads the simulation for the voices, server side
+        assert not sources & {"slice2_server.voice", "slice2_server.grounding"}, module
     # And the simulation doesn't reach up to the wire or the client message (Architecture S3).
     sim_tree = ast.parse((SLICE / "sim.py").read_text())
     sim_sources = {n.module for n in ast.walk(sim_tree) if isinstance(n, ast.ImportFrom)}

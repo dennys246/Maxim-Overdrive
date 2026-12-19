@@ -183,6 +183,9 @@ def parse_fuel(raw: object, *, ambient_c: float) -> FuelConfig:
 
 
 NPC_STATES = ("flee", "douse", "doused", "warn", "comment", "idle")
+# The states each speaker's lines carry, for the log reader; a line names no speaker in slice 1, so it is the
+# vendor's. Slice 2 adds the AI.
+LINE_STATES: dict[str, tuple[str, ...]] = {"vendor": NPC_STATES}
 
 
 def _text(value: object, where: str) -> str:

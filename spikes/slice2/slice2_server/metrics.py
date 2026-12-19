@@ -21,7 +21,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from slice2_server import LOG_VERSION, RULES_VERSION, alley, config, logbook
-from slice2_server.intents import Intent, Say, parse
+from slice2_server.intents import LISTENERS, Intent, Say, parse
 from slice2_server.sim import ENGINE, Sim
 
 TICK_S = 0.1
@@ -50,6 +50,9 @@ class Observer:
     fan_ticks: int = 0  # ticks the fan ran (switched on: a trip leaves it as it was)
     rack_max_c: float | None = None
     rack_trips: int = 0
+    ai_acts: dict[str, int] = field(default_factory=dict)  # act -> times the AI did it
+    ai_heard: int = 0  # the player's words that reached the AI's camera
+    ai_doused: int = 0  # douses by the AI's alley head (of ``douses``)
     _rack_was_tripped: bool = False
     _was_tripped: bool = False
     _was_in_puddle: bool = False
@@ -69,13 +72,13 @@ class Observer:
             self.trips += 1
         self._was_tripped = sim.heat.tripped
         self.puddle_ticks += alley.in_puddle(sim.body.x, sim.body.y)
-        self.room_max_c = max(sim.room_c, self.room_max_c if self.room_max_c is not None else sim.room_c)
-        intake = sim.intake_c()
-        self.intake_max_c = max(intake, self.intake_max_c if self.intake_max_c is not None else intake)
-        self.fan_ticks += sim.fan_on
-        self.rack_max_c = max(sim.rack.core_c, self.rack_max_c if self.rack_max_c is not None else sim.rack.core_c)
-        self.rack_trips += sim.rack.tripped and not self._rack_was_tripped
-        self._rack_was_tripped = sim.rack.tripped
+        dc = sim.dc
+        self.room_max_c = max(dc.air_c, self.room_max_c if self.room_max_c is not None else dc.air_c)
+        self.intake_max_c = max(dc.intake_c, self.intake_max_c if self.intake_max_c is not None else dc.intake_c)
+        self.fan_ticks += dc.fan_on
+        self.rack_max_c = max(dc.rack.core_c, self.rack_max_c if self.rack_max_c is not None else dc.rack.core_c)
+        self.rack_trips += dc.rack.tripped and not self._rack_was_tripped
+        self._rack_was_tripped = dc.rack.tripped
         for event in events:
             self._count(event)
 
@@ -92,6 +95,12 @@ class Observer:
             self.burnouts += 1
         elif what == "doused":
             self.douses += 1
+            self.ai_doused += event.get("by") == "ai"
+        elif what == "ai" and event["act"] is not None:
+            act = str(event["act"])
+            self.ai_acts[act] = self.ai_acts.get(act, 0) + 1
+        elif what == "ai_heard":
+            self.ai_heard += 1
         elif what == "npc":
             state = str(event["state"])
             self.vendor_states[state] = self.vendor_states.get(state, 0) + 1
@@ -245,9 +254,21 @@ def session_metrics(path: Path) -> dict[str, object]:
         "tripped_s": seen.tripped_ticks * TICK_S,
         "puddle_s": seen.puddle_ticks * TICK_S,
         "replayed": counts,
-        "voice": line_numbers(parts.lines),
-        "said": sum(isinstance(i, Say) for t in counted for i in parts.ticks[t]),  # player lines, answered or not
+        # Each speaker's own numbers (week 2's review, Wire SF3): the vendor's are what slice 1's voice bar reads.
+        "voice": line_numbers([x for x in parts.lines if x.get("speaker", "vendor") == "vendor"]),
+        "ai_voice": line_numbers([x for x in parts.lines if x.get("speaker") == "ai"]),
+        "said": said_to([i for t in counted for i in parts.ticks[t]]),  # player lines by listener, and heard
+        "ai_exposure": sim.dc.exposure,  # at the log's end: every act and reply
         "budget": stat_numbers(parts.stats),
+    }
+
+
+def said_to(intents: Sequence[Intent]) -> dict[str, dict[str, int]]:
+    """The player's lines to each listener, and how many reached it (O199): heard or out of its range."""
+    says = [i for i in intents if isinstance(i, Say)]
+    return {
+        to: {"said": sum(s.to == to for s in says), "heard": sum(s.to == to and bool(s.heard) for s in says)}
+        for to in LISTENERS
     }
 
 
@@ -276,11 +297,17 @@ def _c(value: object) -> str:
     return "not watched" if value is None else f"{value:.1f} C"
 
 
+def _said(said: object) -> str:
+    if not isinstance(said, dict):
+        return "not counted"
+    return ", ".join(f"to the {to} {n['said']} ({n['heard']} heard)" for to, n in said.items())
+
+
 def report(m: dict[str, object]) -> str:
     """The numbers as a short text block for the verdict note's working."""
     r = m["replayed"]
-    v, b = m["voice"], m["budget"]
-    if not (isinstance(r, dict) and isinstance(v, dict) and isinstance(b, dict)):
+    v, a, b = m["voice"], m["ai_voice"], m["budget"]
+    if not (isinstance(r, dict) and isinstance(v, dict) and isinstance(a, dict) and isinstance(b, dict)):
         raise TypeError("report() takes what session_metrics() returns")
     trust = "replay MATCHES the recorded end" if m["replay_matches"] else (
         f"WARNING: replay does NOT match ({_why_not(m)}); the replayed numbers describe some other run"
@@ -297,9 +324,14 @@ def report(m: dict[str, object]) -> str:
         f"strikes: {r['strikes']} ({r['overdrive_strikes']} in Overdrive)",
         f"room: hottest {_c(r['room_max_c'])}, intake hottest {_c(r['intake_max_c'])}, "
         f"fan on {r['fan_ticks'] * TICK_S:.0f} s; rack hottest {_c(r['rack_max_c'])}, tripped {r['rack_trips']} times",
-        f"voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}, "
-        f"{v['replies']} answering the player (of {m.get('said', 0)} said); "
+        f"AI: acts {r['ai_acts'] or 'none'}, {r['ai_doused']} of the douses, heard the player {r['ai_heard']} times, "
+        f"exposure {m.get('ai_exposure', 0)}",
+        f"said: {_said(m.get('said'))}",
+        f"vendor's voice: {v['from_model']} model, {v['canned']} canned {v['canned_reasons'] or ''}, "
+        f"{v['replies']} answering the player; "
         f"latency p95 {v['latency_p95_s']} s, queue p95 {v['queued_p95_s']} s",
+        f"AI's voice: {a['from_model']} model, {a['canned']} canned {a['canned_reasons'] or ''}, "
+        f"{a['replies']} answering the player; latency p95 {a['latency_p95_s']} s, queue p95 {a['queued_p95_s']} s",
         f"budget: {b}",
     ]
     return "\n".join(out)

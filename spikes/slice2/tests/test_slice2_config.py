@@ -15,7 +15,7 @@ def test_the_shipped_files_load() -> None:
     assert c.body.substeps == 8
     assert c.kindle.reach_m > 0
     assert c.heat.warn_c < c.heat.trip_c
-    assert set(c.fuel.objects) == {"crate", "crate_far", "pallet", "dumpster"}
+    assert set(c.fuel.objects) == {"crate", "crate_far", "pallet", "dumpster", "stall"}
     assert c.fuel.fire.ambient_c == 20.0
     assert c.room.outdoor_c == c.fuel.fire.ambient_c, "the plume and the skins read one outdoor air"
     assert c.room.room.fan_flow_kg_s > 0
@@ -100,6 +100,12 @@ def test_a_bad_fuel_file_is_refused_by_name(change, message: str) -> None:
         (lambda r: r["canned"].pop("flee"), "exactly"),
         (lambda r: r["canned"].update(flee=[]), "non-empty list"),
         (lambda r: r["canned"].update(flee=[3]), "non-empty text"),
+        # O199's hysteresis: each state's way out looser than its way in, or the vendor flips every tick.
+        (lambda r: r["vendor"].update(flee_exit_flux_w_m2=r["vendor"]["flee_flux_w_m2"]), "flee_exit_flux_w_m2 must"),
+        (lambda r: r["vendor"].update(warn_hold_range_m=r["vendor"]["warn_range_m"] - 0.1), "warn_hold_range_m must"),
+        # Fix pass review EX3: an equal hold is no hysteresis at all, and was accepted.
+        (lambda r: r["vendor"].update(warn_hold_range_m=r["vendor"]["warn_range_m"]), "warn_hold_range_m must"),
+        (lambda r: r["vendor"].update(danger_steps=6.5), "whole number"),
     ],
 )
 def test_a_bad_npc_file_is_refused_by_name(change, message: str) -> None:
@@ -157,3 +163,19 @@ def test_a_number_outside_its_bounds_is_refused(path: tuple[str, ...]) -> None:
         held[path[-1]] = wrong  # type: ignore[index]
         with pytest.raises(ValueError, match=f"{path[-1]}: must be (between|a whole number)"):
             config.parse(data)
+
+
+def test_a_fuel_file_without_the_ais_fuels_is_refused() -> None:
+    # Arch N4: the AI's tree names the stall and the dumpster; a fuel.yaml without one is refused at load, by name.
+    files = config.raw()
+    fuel = copy.deepcopy(files["fuel"])
+    del fuel["objects"]["stall"]  # type: ignore[index]
+    with pytest.raises(ValueError, match=r"objects \['stall'\] are named by the AI"):
+        config.parse({**files, "fuel": fuel})
+
+
+def test_the_ais_fuels_are_every_alley_spray_target() -> None:
+    from slice2_server import ai  # noqa: PLC0415
+
+    alley = {a.removeprefix("spray_") for a in ai.ACTS if a.startswith("spray_") and a != "spray_room"}
+    assert set(ai.FUELS) == alley

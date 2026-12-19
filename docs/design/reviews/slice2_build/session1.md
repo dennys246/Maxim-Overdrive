@@ -1,0 +1,56 @@
+# Slice 2, session 1
+
+Part of slice 2's playtest record; the rules and the tuning log are in `playtests.md`.
+
+## Predictions for session 1, written before it is played
+
+Computed from `spikes/slice2/slice2_server/ai.py::scores` with `spikes/slice2/data/ai.yaml` as shipped. A score is
+what an act saves, less `exposure` (0.1) and, for a spray, `water` (0.4), plus `heed` (0.3) when the player's fresh
+request names an act that already saves something; an act needs 0.2 or more, and 5 s since the last act.
+
+| Act | Best score unasked | Best score asked | Expected in play |
+|---|---|---|---|
+| fan off | (intake − room) / 20 K − 0.1 | + 0.3 | once the intake runs 6 K or more above the room |
+| fan on | (room − intake) / 20 K − 0.1 | + 0.3 | once the intake runs 6 K or more below the room |
+| spray room | 1 × (1 − 0.7) − 0.5 = −0.2 | 0.1 | never, asked or not |
+| spray stall | 0.6 − 0.5 = 0.1 | 0.4 | only within 20 s of a request heard while the stall burns |
+| spray dumpster | 0.6 × stall threat + hot intake − 0.5 | + 0.3 | unasked only while the fan is still on and the stall's threat is above 0.67 (with a hot intake); once the fan is off, at most 0.1 unasked |
+
+So the predictions are:
+1. The AI switches the fan off within a few seconds of the dumpster's plume reaching the intake, as in the committed
+   session log.
+2. It never sprays unasked, unless the stall is close to lighting before the intake heats.
+3. The room head never fires.
+4. Week 2's exit ("the AI fans, sprinkles and talks unscripted by the player") fails on "sprinkles": the AI sprays
+   only when it is asked.
+5. Answers to the player are at most one every 2 s (`reply_gap_s`), and each heard request shows over the player as
+   "AI heard: ..." (O196).
+
+A prediction that misses is a finding about the AI or about this table, and is written up with the session.
+
+## Session 1 (owner, 2026-12-17, on `994de1d`)
+
+`metrics` on `20261217T222148.jsonl`: `replay MATCHES the recorded end`. 4.7 min played (the player's ticks 0 to
+2821; the server ran on to 7139 before it was stopped). Overdrive 0.2 s per minute, no trips; puddle 41 s, entered 7
+times. Fires: 4 lit with F (the report counts 6, including 2 kindles on a dumpster already burning), 2 spread, 1
+doused by the vendor. The AI acted once, `fan_off` at 156.7 s, and its tank stayed full. Vendor: 18 model lines, none
+canned. Budget: no overruns, tick CPU max 8.4 ms, state 2.0 KB.
+
+The owner said: the vendor asked for the spray and the fire went out, but when they asked the AI afterwards nothing
+happened, "maybe only one use?". The log shows otherwise. The fire that went out was the vendor's single extinguisher
+charge (the crate, at 94 s), and the vendor's next line, which called on the AI, was the model's invention. The AI
+never heard the player. Three parallel reviews (session forensics, the talk pipeline's code, and Maxim at fb34a4b0d)
+found three causes, each enough alone, and more besides:
+- **The AI was unreachable.** All 8 of the player's lines went to the vendor, 7 of them from 1.3 to 2.0 m from the
+  camera. The say intent names no listener, the server guesses by distance, and the vendor's stall is under the
+  camera, so the AI hears at 0 of 221 floor points in front of its window. Nothing showed the player who heard.
+- **None of the 8 lines mapped to a request**, and the AI has no act for the crate, the fire the player asked about.
+- **Unasked, the AI cannot spray:** the stall scores 0.1 against the 0.2 threshold, and so does the dumpster once the
+  fan is off.
+- **The vendor fled into the fire.** It steered straight at its safe spot, past the burning dumpster, and stayed pinned
+  at (3.55, 2.86) under 3 to 10 kW/m² for at least 105 s. It flickered between flee and warn 6 times in 3 s.
+- **The vendor's lines contradicted events,** a known limit of a small model's voice.
+
+Predictions: 1 to 3 held (the fan went off once the intake ran hot; nothing was sprayed unasked; the room head never
+fired). 4 and 5 went untested, because the AI never heard the player. The owner ruled a fix pass before session 2
+(O199); the tuning log restarts from session 2. Lesson 78 records why week 2's tests missed the first finding.

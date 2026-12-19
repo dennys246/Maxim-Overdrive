@@ -11,7 +11,7 @@ says why). Measured on `bfb12f8` and on the port with one script: a crate lit, t
 trips the body and burns the crate out on the same ticks; a 12-tick run with an Overdrive strike gives bit-identical
 integrity and temperatures within 6e-12 relative. A strike still lands where the body reads it next tick, as before.
 Main's gate runs the slice's tests and replays a committed session log (`tests/fixtures/`), so an engine change that
-moves the slice shows there. Session logs carry `slice2-log-4`, the engine's cadence and the data played on; older
+moves the slice shows there. Session logs carry `slice2-log-7`, the engine's cadence and the data played on; older
 logs are refused by name.
 
 ## Run it
@@ -21,15 +21,19 @@ From the worktree root, with the worktree's own `.venv` (`CLAUDE.md`, Commands):
 1. **Once per checkout, import the Godot project.** Godot keeps its import cache (`godot/.godot/`) out of git, and
    without it the scripts' class names (`SliceNet`, `SliceVoxels`) don't resolve and the client won't load:
    `Godot --headless --path spikes/slice2/godot --import`
-2. **The model, for the vendor's voice:** Ollama serving `qwen2.5:3b` on 127.0.0.1:11434 (`ollama pull qwen2.5:3b`).
-   Without it, or with `--no-llm`, the vendor speaks canned lines.
+2. **The model, for the vendor's and the AI's voices:** Ollama serving `qwen2.5:3b` on 127.0.0.1:11434 (`ollama pull qwen2.5:3b`).
+   Without it, or with `--no-llm`, both speak canned lines.
 3. **The server:** `cd spikes/slice2 && ../../.venv/bin/python -m slice2_server serve`. It writes this launch's port and
    token to `run/session.json` and its session log to `sessions/`. Ctrl-C stops it between ticks.
-4. **The client:** `Godot --path spikes/slice2/godot`. WASD to move (relative to the camera), Shift for Overdrive,
-   F to kindle, Space to strike, Enter to talk to the vendor, Q/E to orbit, H for the heat view.
+4. **The client:** `Godot --path spikes/slice2/godot`. WASD to move (relative to the camera), Shift for Overdrive, F to
+   kindle, Space to strike, Enter to talk, Tab to choose who to (the vendor, or the AI through its camera on the data
+   center's wall); the line over you then shows who heard, and what the AI took you to ask (O196, O199), Q/E to orbit, H
+   for the heat view, C for the cut-away (walls between the camera and you stop at the waist). The data center shows
+   through the glass window as a panel drawn from the room's state: the rack's lights blink faster as it heats and go
+   dark when it trips, the fan turns or stands still, and the room glows brighter as its air heats.
 
 `-- --demo` walks to the crate and kindles it (counted in server ticks); `-- --capture=<png> --frames=<n>` saves a
-frame and quits.
+frame and quits; `--orbit=<deg>` and `--look=<x,y,z>` aim the camera for a capture.
 
 ## Check a session
 
@@ -49,4 +53,4 @@ session, restart the server so the world starts fresh, and keep the session log 
 §5): the original to the owner's external drive, and to the mini's playtest-log folder outside any clone, with its
 SHA-256 added to that folder's `SHA256SUMS`; and its redacted copy (`slice2_server redact <log> <out>`) into
 `playtest_logs/`, with its hash and the commit it replays on, once `replay` and `metrics` give the same output on
-both. Never commit an original: its `say` and vendor-line texts hold the player's words.
+both. Never commit an original: its `say` and line texts hold the player's words.

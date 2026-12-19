@@ -4,9 +4,11 @@ extends Node3D
 ## last two states, so it moves smoothly at the screen's frame rate (the usual "interpolation delay").
 ##
 ## Controls: WASD move (relative to the camera), Shift Overdrive, F kindle, Q/E or a held mouse drag orbit the
-## camera (the drag tilts it too), H heat view.
+## camera (the drag tilts it too), H heat view, C cut-away (on the camera's side of the body,
+## walls stop at the waist; the window's glass and the room panel's walls go whole).
 ## Optional user arguments after "--": --demo walks east and kindles the crate; --capture=<png> --frames=<n> saves
-## the frame n frames after the first state and quits (a visual check, not a golden).
+## the frame n frames after the first state and quits (a visual check, not a golden); --orbit=<deg> sets the
+## camera's starting orbit (0 looks north, -90 east); --look=<x,y,z> aims the camera at a point in server metres.
 
 const CAMERA_DISTANCE_M: float = 5.5
 const CAMERA_PITCH_DEG: float = 35.0  # where the tilt starts
@@ -14,7 +16,18 @@ const PITCH_MIN_DEG: float = 10.0  # short of level, so the camera never looks a
 const PITCH_MAX_DEG: float = 80.0  # short of straight down, where yaw stops meaning a direction
 const ORBIT_DEG_S: float = 90.0
 const DRAG_DEG_PER_PX: float = 0.3  # mouse drag: degrees of orbit or tilt per pixel moved
+const CUT_HEIGHT_M: float = 1.2  # the cut-away's height over the body's feet: walls stop at the waist
 const LINE_S: float = 6.0  # how long a spoken line stays over its speaker
+# What the AI took the player's words to ask for, in plain words (O196): shown under the player's line, so a misreading
+# shows at once and the player knows the request it logged. The keys are the server's ai.REQUESTS; a test holds them.
+const HEARD_AS: Dictionary = {
+	"fan_on": "turn the fan on",
+	"fan_off": "turn the fan off",
+	"spray_room": "spray the room",
+	"spray_stall": "spray the stall",
+	"spray_dumpster": "spray the dumpster",
+}
+const NO_ACT_ASKED: String = "AI heard you (no action asked)"  # its voice still answers: the label says only that
 const RESEND_S: float = 0.25
 const RATE_SMOOTHING: float = 0.3  # weight of the newest core-temperature rate: a time constant of about 0.3 s at 10 Hz
 const STEADY_C_S: float = 0.1  # below this the core reads "steady"
@@ -50,11 +63,21 @@ var _tick_s: float = 0.1  # the server's tick, from its welcome; this default on
 var _vendor: MeshInstance3D = MeshInstance3D.new()
 var _vendor_label: Label3D = Label3D.new()  # a billboard label: always faces the camera, drawn in the 3-D scene
 var _vendor_state: String = ""
-var _room_line: String = ""  # the data center's air, behind the north wall: text until the window shows the room
+var _room_line: String = ""  # the data center's air, behind the north wall, in words beside the window's panel
+var _room_panel: SliceRoomPanel = SliceRoomPanel.new()
+var _cut_away: bool = true  # C toggles it: walls between the camera and the body stop at waist height
 var _line_left_s: float = 0.0
+var _ai_label: Label3D = Label3D.new()  # the AI's lines, from its camera's speaker on the alley face
+var _ai_line_left_s: float = 0.0
+var _ai_camera: MeshInstance3D = MeshInstance3D.new()  # the AI's camera on the data center's wall
+var _ai_speaker: Node3D = Node3D.new()  # a bare transform at the camera: the label rides it, as the vendor's rides the vendor
 var _player_label: Label3D = Label3D.new()  # what the player last said, over the body, as the vendor's line is
 var _said_left_s: float = 0.0
 var _say_box: LineEdit = LineEdit.new()
+## Who the words go to, above the box: a LineEdit's placeholder shows only while it is empty, so a Tab mid-sentence
+## would change nothing the player sees (fix pass delta, CL3). Engine choice: a plain Label, drawn with the box.
+var _say_to: Label = Label.new()
+var _talk_to: String = "vendor"  # who the player's words are for (O199): Tab switches; the server checks its range
 var _typing: bool = false
 var _speed: float = 0.0
 var _events: PackedStringArray = PackedStringArray()
@@ -67,6 +90,9 @@ var _demo_kindled: bool = false
 
 func _ready() -> void:
 	_args = _user_args()
+	if _args.has("orbit"):
+		var orbit: String = _args["orbit"]
+		_orbit_deg = orbit.to_float()  # a capture's view: 0 looks north, -90 east
 	_build_scene()
 	var run_file: String = ProjectSettings.globalize_path("res://").path_join("../run/session.json")
 	var text: String = FileAccess.get_file_as_string(run_file)
@@ -107,6 +133,7 @@ func _build_scene() -> void:
 	sun.light_energy = 0.8
 	add_child(sun)
 	add_child(_voxels)
+	add_child(_room_panel)
 	var capsule: CapsuleMesh = CapsuleMesh.new()
 	capsule.radius = 0.3
 	capsule.height = 1.8
@@ -126,6 +153,11 @@ func _build_scene() -> void:
 	_vendor.add_child(_vendor_label)
 	_style_line_label(_player_label)
 	_body.add_child(_player_label)
+	_style_line_label(_ai_label)
+	_ai_speaker.add_child(_ai_label)
+	add_child(_ai_speaker)  # moved to the camera when the welcome says where it is
+	_ai_camera.mesh = _camera_mesh()
+	add_child(_ai_camera)
 	add_child(_vendor)
 	_camera.fov = 60.0
 	add_child(_camera)
@@ -138,11 +170,28 @@ func _build_scene() -> void:
 	layer.add_child(_vitals)
 	_say_box.position = Vector2(12, 520)
 	_say_box.size = Vector2(520, 32)
-	_say_box.placeholder_text = "say something to the vendor, Enter to send"
+	_say_box.placeholder_text = _say_prompt()
 	_say_box.visible = false
 	var _connected: int = _say_box.text_submitted.connect(_on_say)
 	layer.add_child(_say_box)
+	_say_to.position = Vector2(12, 494)
+	_say_to.text = _say_heading()
+	_say_to.visible = false
+	layer.add_child(_say_to)
 	add_child(layer)
+
+
+## The AI's camera: a dark box with a lit lens, a thing on the wall the player can see and walk up to.
+static func _camera_mesh() -> BoxMesh:
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(0.3, 0.2, 0.25)
+	var body: StandardMaterial3D = StandardMaterial3D.new()
+	body.albedo_color = Color(0.1, 0.1, 0.12)
+	body.emission_enabled = true
+	body.emission = Color(0.9, 0.15, 0.1)  # a recording light; the box's shape says "camera" without the colour
+	body.emission_energy_multiplier = 0.4
+	box.material = body
+	return box
 
 
 ## A spoken line over its speaker: a billboard label, so it always faces the camera from inside the 3-D scene.
@@ -182,11 +231,40 @@ func _on_message(message: Dictionary) -> void:
 			var text: String = message["text"]
 			var source: String = message["source"]
 			var reply: bool = message.get("reply", false)
-			_vendor_label.text = text
-			_line_left_s = LINE_S
-			_log_event("%s (%s): %s" % ["vendor -> you" if reply else "vendor", source, text])  # an answer, or a reaction
-		"event", "error":
+			var speaker: String = message.get("speaker", "vendor")
+			if speaker == "ai":
+				_ai_label.text = "AI: " + text  # named, since its speaker is a camera, not a body
+				_ai_line_left_s = LINE_S
+			else:
+				_vendor_label.text = text
+				_line_left_s = LINE_S
+			_log_event("%s (%s): %s" % [speaker + " -> you" if reply else speaker, source, text])  # an answer, or a reaction
+		"heard":
+			_show_heard(message)
+		"event":
+			if message.get("what", "") != "ai_heard":  # the heard message has shown it already, in words
+				_log_event(JSON.stringify(message))
+		"error":
 			_log_event(JSON.stringify(message))
+
+
+## The server's heard message: the player's line gains who heard it, or that no one did, and for the AI what it
+## took the words to ask; it stays up as long again. Words that ask for no act still reach the AI, and its voice still
+## answers them, so the label says it heard and that no action was asked: session 3 read the old label as no reply.
+func _show_heard(message: Dictionary) -> void:
+	var to: String = message.get("to", "")
+	var act: Variant = message.get("act")
+	var said: String = _player_label.text.get_slice("\n", 0)
+	var shown: String
+	if not message.get("heard", false):
+		shown = "no one heard: the %s is out of earshot" % ("vendor" if to == "vendor" else "AI's camera")
+	elif to == "ai":
+		shown = "AI heard you: " + HEARD_AS[act] if act is String and HEARD_AS.has(act) else NO_ACT_ASKED
+	else:
+		shown = "the vendor heard"
+	_player_label.text = said + "\n" + shown
+	_said_left_s = LINE_S
+	_log_event(shown)
 
 
 func _log_event(text: String) -> void:
@@ -203,7 +281,17 @@ func _on_welcome(message: Dictionary) -> void:
 		var rgb: Array = raw_palette[key]
 		palette[key.to_int()] = Color8(SliceNet.num_int(rgb[0]), SliceNet.num_int(rgb[1]), SliceNet.num_int(rgb[2]))
 	var size: Vector3i = Vector3i(SliceNet.num_int(shape[0]), SliceNet.num_int(shape[1]), SliceNet.num_int(shape[2]))
-	_voxels.configure(size, SliceNet.num(message["dx_m"]), palette)
+	var see_through: Array = message["see_through"]
+	_voxels.configure(size, SliceNet.num(message["dx_m"]), palette, see_through)
+	var room_box: Array = message["room_box"]
+	var lo: Array = room_box[0]
+	var hi: Array = room_box[1]
+	_room_panel.build(Vector3(SliceNet.num(lo[0]), SliceNet.num(lo[1]), SliceNet.num(lo[2])),
+		Vector3(SliceNet.num(hi[0]), SliceNet.num(hi[1]), SliceNet.num(hi[2])))  # server metres, as build() takes
+	# Its line hangs just above the camera and 0.4 m out from the wall into the alley (server -y is Godot +z), clear of
+	# the wall's depth (Client N6); the camera itself is drawn there, so the player has something to walk up to (N3).
+	_ai_speaker.position = SliceNet.vec3(message["ai_camera"]) + Vector3(0.0, -1.0, 0.4)
+	_ai_camera.position = SliceNet.vec3(message["ai_camera"]) + Vector3(0.0, 0.0, 0.15)
 	_tick_s = SliceNet.num(message["tick_s"])
 	_status = "connected"
 
@@ -237,9 +325,16 @@ func _on_state(message: Dictionary) -> void:
 	_vendor_state = vendor["state"]
 	var room: Dictionary = message["room"]
 	var fan: String = "on" if room["fan_on"] else "off"
-	_room_line = "room air %.1f C   fan intake %.1f C   fan %s   rack %.1f / %.0f C%s" % [
+	var fan_on: bool = room["fan_on"]
+	var tripped: bool = room["rack_tripped"]
+	_room_panel.show_room(SliceNet.num(room["air_c"]), fan_on, SliceNet.num(room["rack_c"]),
+		SliceNet.num(room["rack_trip_c"]), tripped)
+	var tank: String = "full" if room["tank_full"] else "spent"
+	var ai_state: String = room["ai_state"]
+	_room_line = "room air %.1f C   fan intake %.1f C   fan %s   rack %.1f / %.0f C%s\nAI %s   tank %s   exposure %d" % [
 		SliceNet.num(room["air_c"]), SliceNet.num(room["intake_c"]), fan,
 		SliceNet.num(room["rack_c"]), SliceNet.num(room["rack_trip_c"]), "  TRIPPED" if room["rack_tripped"] else "",
+		ai_state, tank, SliceNet.num_int(room["exposure"]),
 	]
 	if _puddle == null:
 		_puddle = _make_puddle(message["puddle"], now.y)
@@ -433,12 +528,13 @@ func _pressed_once(key: Key) -> bool:
 func _on_say(text: String) -> void:
 	var said: String = text.strip_edges().left(200)  # the server's MAX_SAY
 	if not said.is_empty() and _net.is_connected_to_server():
-		_net.send({"type": "say", "text": said})
-		_player_label.text = "you: " + said  # an echo of what was sent, drawn only: the server never sees it
+		_net.send({"type": "say", "text": said, "to": _talk_to})
+		_player_label.text = "you, to the %s: %s" % [_listener_name(_talk_to), said]  # an echo, drawn only
 		_said_left_s = LINE_S
-		_log_event("you: " + said)
+		_log_event("you -> %s: %s" % [_listener_name(_talk_to), said])
 	_say_box.clear()
 	_say_box.visible = false
+	_say_to.visible = false
 	_say_box.release_focus()
 	_typing = false
 
@@ -446,6 +542,8 @@ func _on_say(text: String) -> void:
 func _read_input(delta: float) -> void:
 	_line_left_s = maxf(0.0, _line_left_s - delta)
 	_vendor_label.visible = _line_left_s > 0.0
+	_ai_line_left_s = maxf(0.0, _ai_line_left_s - delta)
+	_ai_label.visible = _ai_line_left_s > 0.0
 	_said_left_s = maxf(0.0, _said_left_s - delta)
 	_player_label.visible = _said_left_s > 0.0
 	if _typing:
@@ -454,6 +552,7 @@ func _read_input(delta: float) -> void:
 	if _pressed_once(KEY_ENTER):
 		_typing = true
 		_say_box.visible = true
+		_say_to.visible = true
 		_say_box.grab_focus()
 		return
 	if _pressed_once(KEY_SPACE) and _net.is_connected_to_server():
@@ -465,6 +564,8 @@ func _read_input(delta: float) -> void:
 	if _pressed_once(KEY_H):
 		_heat_view = not _heat_view
 		_voxels.set_show_heat(_heat_view)
+	if _pressed_once(KEY_C):
+		_cut_away = not _cut_away
 	var wish: Vector2 = Vector2(_axis(KEY_D, KEY_A), _axis(KEY_W, KEY_S))
 	var kindle: bool = _pressed_once(KEY_F)
 	if _args.has("demo"):
@@ -494,6 +595,32 @@ func _demo_input(_delta: float) -> Array:
 	if kindle_now:
 		_demo_kindled = true
 	return [Vector2(0.0, 1.0) if walked < 38 else Vector2.ZERO, kindle_now]  # forward: east at the starting orbit
+
+
+## Tab switches who the player talks to, typing or not. Engine choice: _input runs before the GUI, so the say box
+## never takes Tab for its own focus change.
+func _input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_TAB:
+		_talk_to = "ai" if _talk_to == "vendor" else "vendor"
+		_say_box.placeholder_text = _say_prompt()  # the box says who, where the player is looking while typing
+		_say_to.text = _say_heading()  # and so does the label above it, once words are in the box
+		get_viewport().set_input_as_handled()
+
+
+## Who the player's words go to, as the say box shows it.
+func _say_prompt() -> String:
+	return "say something to the %s, Enter to send (Tab: talk to the %s)" % [_listener_name(_talk_to),
+		_listener_name("ai" if _talk_to == "vendor" else "vendor")]
+
+
+## The label above the say box: who the words go to, whatever is typed.
+func _say_heading() -> String:
+	return "to the %s (Tab switches)" % _listener_name(_talk_to)
+
+
+func _listener_name(to: String) -> String:
+	return "AI" if to == "ai" else "vendor"
 
 
 ## A held mouse drag orbits and tilts the camera. Engine choice: _unhandled_input, not polling, so a click the chat
@@ -528,21 +655,34 @@ func _send_move(wish: Vector2, overdrive: bool, delta: float) -> void:
 
 func _place_camera() -> void:
 	var target: Vector3 = _body.position + Vector3(0.0, 0.6, 0.0)
+	if _args.has("look"):  # a capture aid: aim at a point in server metres, x,y,z (display only)
+		var look: String = _args["look"]
+		var p: PackedFloat64Array = look.split_floats(",")
+		if p.size() == 3:
+			target = SliceVoxels.to_godot(p[0], p[1], p[2])
+		else:
+			push_error("--look needs x,y,z in server metres, got %s" % look)  # once, then the body is the target
+			var _dropped: bool = _args.erase("look")
 	var yaw: float = deg_to_rad(_orbit_deg)
 	var pitch: float = deg_to_rad(_pitch_deg)
 	# Behind the body: server -forward is (sin, -cos) in x, y, which is Godot (sin, _, cos).
 	var back: Vector3 = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	_camera.position = target + back * CAMERA_DISTANCE_M
 	_camera.look_at(target)
+	var feet: Vector3 = _body.position - Vector3(0.0, 0.9, 0.0)
+	_voxels.set_cut(_cut_away, feet, Vector2(back.x, back.z), feet.y + CUT_HEIGHT_M)
+	_room_panel.set_cut(_cut_away, feet, Vector2(back.x, back.z))
 
 
 func _hud_text() -> String:
 	var lines: PackedStringArray = PackedStringArray([
-		"slice2-1  %s  %d fps" % [_status, Engine.get_frames_per_second()],
+		"%s  %s  %d fps" % [SliceNet.VERSION, _status, Engine.get_frames_per_second()],
 		"state %.1f KB/tick   speed %.2f m/s   drive work %.0f J" % [_state_kb, _speed, _work_j],
-		"burning: %s   heat view (H): %s" % [", ".join(PackedStringArray(_flames.keys())), "on" if _heat_view else "off"],
+		"burning: %s   heat view (H): %s   cut-away (C): %s" % [", ".join(PackedStringArray(_flames.keys())),
+			"on" if _heat_view else "off", "on" if _cut_away else "off"],
 		_room_line,
 		"WASD move   Shift Overdrive   F kindle   Space strike   Enter talk   Q/E or drag orbit   vendor: %s" % _vendor_state,
+		"talk to (Tab): %s" % _listener_name(_talk_to),
 	])
 	lines.append_array(_fire_lines)
 	lines.append_array(_events)
