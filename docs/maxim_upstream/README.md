@@ -42,6 +42,12 @@ as a hint (Maxim's rule: line numbers drift, symbols hold). Re-check against a f
 | [decisions_entry_game_evidence_DRAFT.md](decisions_entry_game_evidence_DRAFT.md) | a `DECISIONS.md` entry for Maxim's owner, and Overdrive's matching records | JP1 | not filed; the ruling is the owner's (2026-11-26) |
 | [affordance_lifecycle_DRAFT.md](affordance_lifecycle_DRAFT.md) | an issue of questions to the plans owning each part, and a bug issue naming Maxim's D86 | OD-C19, OD-I14 | filed: Maxim #1970 and #1969 (2026-12-12) |
 | [vital_drift_world_owned_DRAFT.md](vital_drift_world_owned_DRAFT.md) | one issue: the body tick skips world-owned sensors, and two questions to `autonomic_layer.md` §3.3 | OD-C20 | filed 2026-12-14: a comment on #1361, and #1977 |
+| [other_agent_model_DRAFT.md](other_agent_model_DRAFT.md) | one issue for Maxim's owner: the archived "no user-model subsystem" stance and its unfireable trigger, and what an agent holds about another | OD-C21 | not filed |
+| [speech_from_state_DRAFT.md](speech_from_state_DRAFT.md) | one issue for Maxim's owner: which plan owns the voice's body facts, and the input-side contract | OD-C22 | not filed |
+| [legible_refusal_DRAFT.md](legible_refusal_DRAFT.md) | one issue: declining as a typed outcome with its reason; a scope question to C5 and #1796 | OD-C23 | not filed |
+| [addressee_DRAFT.md](addressee_DRAFT.md) | one issue: a question to D5's addressed-by-source and #1928's `addressed=`, and a scope question to C5 | OD-C24 | not filed |
+| [slice2_asks_probe.md](slice2_asks_probe.md) | an appendix to OD-C21 to OD-C23: the probe and its output, pasted into each issue when posted (relative links and Overdrive paths don't resolve in a Maxim issue: use links to the public repository at a commit). OD-C24 rests on reading a two-line function and has no probe | OD-C21 to OD-C23 | not filed |
+| [embeddable_agent_acceptance_DRAFT.md](embeddable_agent_acceptance_DRAFT.md) | a ruling for Maxim's owner: v7's SOUND as the passed review, or the plan into `docs/plans/` | tier A's embeddable rows | ruled (b), O227: a Maxim session carries the plan; not posted |
 
 `sem_breaking_change_plan_DRAFT.md` keeps its file name because other Overdrive documents link to it. Its content is
 now an additive SEM refinement plan: under Maxim's own CC3 text, only one change needs a breaking path, and that one
