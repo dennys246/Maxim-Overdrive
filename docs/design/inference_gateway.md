@@ -1,8 +1,8 @@
 # Inference gateways: the processes that make NPC model calls (design, v1, 2026-11-21)
 
 **Status:** split out of `inference_placement.md` v2 when folding its delta round (`reviews/inference_placement/`).
-Not yet accepted (O206, O229): it waits on the status pass's fold. Mechanism findings are in `phase1/agents`'
-checklist. Decisions: `decisions/inference_gateway.md` from 2026-12-19, IP's log before.
+Accepted (O229, O240). Mechanism findings are in `phase1/agents`' checklist. Decisions: `decisions/inference_gateway.md`
+from 2026-12-19, IP's log before.
 
 **What it owns** (one owner per contract, B36):
 - the gateway's package and layer;
@@ -99,7 +99,7 @@ write, and writes through a bounded outbox. A full outbox counts as a hung peer 
   the liveness ceiling (IP §2.5), doesn't finish its attempt: the host sends `cancel` in both cases, and the later
   `reply` is expected. It frees the slot, and IP §4.2 says what happens to its text.
 - **`cancel` sets the attempt's bound cancel event** (`set_cancel_event`, per call), so its `reply` comes
-  sooner (IP F5). `cancel` of an attempt that is already finished is a no-op.
+  sooner where IP F5's cut applies. `cancel` of an attempt that is already finished is a no-op.
 - **Protocol errors** kill that gateway (§4). They are:
   - a `reply` or `chunk` for an attempt this generation never accepted;
   - a second `reply` for one attempt;

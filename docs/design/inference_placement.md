@@ -1,8 +1,8 @@
 # Inference placement: where an NPC's model calls run (design, v3, 2026-11-21)
 
-**Status:** v3, not yet accepted (O229): acceptance waits on the status pass's fold (`reviews/inference_placement/`,
-`status_pass.md`, `fold_status.md`). The paper rounds stopped at v3 (owner, 2026-11-21); mechanism findings are
-deferred, each with its trigger, to `phase1/agents`' checklist.
+**Status:** v3, accepted (O240) after the status pass and its fold (`reviews/inference_placement/`, `status_pass.md`,
+`fold_status.md`), with the named open items O240 lists. The paper rounds stopped at v3 (owner, 2026-11-21); mechanism
+findings are deferred, each with its trigger, to `phase1/agents`' checklist.
 
 **What it owns** (one owner per contract, B36):
 - functions and their envelopes;

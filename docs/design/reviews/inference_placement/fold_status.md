@@ -91,7 +91,8 @@ on one region; unreachable today), TF-3 (the `NO_PROXY` claim names httpx 0.28.1
 
 The readers' delta (no BLOCKER; the rounds stop; O229's condition met) is kept verbatim in `fold2_check/`. The owner:
 "ready to sign and accep those two items" (relayed by the coordinating session). Fold 3 also merges `origin/main`
-b8091651 (#180). Statuses are the readers' status-only check's to set.
+b8091651 (#180). Statuses set by the readers' check of 88b8f778 (determinism, bio-faithful, wire integrity, architecture), kept
+verbatim in `fold3_check/`: nothing open above NIT, and O229's condition is met.
 
 **Correction, the author's own (ND-1).** Fold 2's F5 said no `https://` `owner_lan` read is cut. That generalized the
 `openai_compatible` SDK client's 5.03 s to every client; Maxim's own endpoint clients are cut over `https://` too
@@ -99,12 +100,30 @@ b8091651 (#180). Statuses are the readers' status-only check's to set.
 
 | Finding | Ruling | Where | What changed | Status |
 |---|---|---|---|---|
-| DD-1 | fold | IP §4.2; `npcs_and_sem.md` §6.6 | Each live thought's header records its unlanded request's `(hash, index)` and its canonical request, so the child re-dispatches the saved bytes at the saved index. npcs §6.6's header list says "the in-flight requests" (was "the cache keys"). NF-3 is now closed whole. | open |
-| ND-1 | fold | IP F5, §9 OD-A23; roadmap OD-A23 | F5 per client: Maxim's own endpoint clients cut, either scheme (0.04–0.07 s); `openai_compatible`'s SDK client cut only when address-checked, uncut over `https://` `owner_lan` (5.03 s), then empty content; `anthropic` never cut, by the code (`anthropic_backend.py:240`, `router.py:1087`). OD-A23 asks about the two uncut transports. | open |
-| N2-W1 (NIT) | fold | IG §5, §3 | "Rows are read in order; the first match wins." **The author reordered the rows** so first-match keeps their meaning: `cancelled`, `failed(oversized)` (IG §3 already says so), `truncated(length)`, `failed(refused)`, then the `ok` rows, `failed(empty)` and the exceptions. In the old order a reply with content and a refusal stop, or with over-budget text, matched an `ok` row first. **A choice to check:** empty content with a length stop is now `truncated(length)`, not `ok`, since the stop says the model was cut, not silent. Equal cut: IG §3's restatement of the worker codec's rules, which `npcs_and_sem.md` §6.6 owns. | open |
-| Start check → part 6 | owner | O239 (IG §4, trigger: part 6 starts) | The deferral is a decision record, not only this table's row. | open |
-| OD-A23 roadmap NIT | — | roadmap | Folded with ND-1. | open |
+| DD-1 | fold | IP §4.2; `npcs_and_sem.md` §6.6 | Each live thought's header records its unlanded request's `(hash, index)` and its canonical request, so the child re-dispatches the saved bytes at the saved index. npcs §6.6's header list says "the in-flight requests" (was "the cache keys"). NF-3 is now closed whole. | **fixed** (determinism) |
+| ND-1 | fold | IP F5, §9 OD-A23; roadmap OD-A23 | F5 per client: Maxim's own endpoint clients cut, either scheme (0.04–0.07 s); `openai_compatible`'s SDK client cut only when address-checked, uncut over `https://` `owner_lan` (5.03 s), then empty content; `anthropic` never cut, by the code (`anthropic_backend.py:240`, `router.py:1087`). OD-A23 asks about the two uncut transports. | **fixed** (bio-faithful, wire integrity); `anthropic`'s citation NIT fixed |
+| N2-W1 (NIT) | fold | IG §5, §3 | "Rows are read in order; the first match wins." **The author reordered the rows** so first-match keeps their meaning: `cancelled`, `failed(oversized)` (IG §3 already says so), `truncated(length)`, `failed(refused)`, then the `ok` rows, `failed(empty)` and the exceptions. In the old order a reply with content and a refusal stop, or with over-budget text, matched an `ok` row first. **A choice to check:** empty content with a length stop is now `truncated(length)`, not `ok`, since the stop says the model was cut, not silent. Equal cut: IG §3's restatement of the worker codec's rules, which `npcs_and_sem.md` §6.6 owns. | **fixed** (wire integrity); the length-stop choice agrees with IP and needs no ruling, but it changes what reaches an NPC (`truncated("", reason=length)` for `complete("")`) and was made unasked. **Ruled by the owner, 2026-12-19** (O240): an empty reply with a length stop reaches the NPC as `truncated`, not `complete` |
+| Start check → part 6 | owner | O239 (IG §4, trigger: part 6 starts) | The deferral is a decision record, not only this table's row. | **deferred** with reason and trigger (architecture, wire integrity); NIT: owner section §4 against "§3–§4" |
+| OD-A23 roadmap NIT | — | roadmap | Folded with ND-1. | **fixed** (bio-faithful) |
 
 Word budgets after fold 3 (against `origin/main` b8091651): IP 4,615 → 4,610; IG 2,486 → 2,486; `npcs_and_sem.md`
 15,804 → 15,803; `npc_inspector.md` unchanged from base. Routed by the coordinator, not folded here:
 `checklists.md:700` and part 6's brief (the start check), save v1's host header (part 11).
+
+Readers' new NITs on fold 3, waiting on the owner: D3-1 (O230's body still describes the narrower rule; an author's
+note pointing to IP §4.2 closes it), W3-1 (IG §3's "sooner" needs "where F5's cut applies"). Still open, NIT or
+carried: `checklists.md:700` (routed), D2-2, TF-2, TF-3, and C-2 (carried under O229, not yet a registered Known
+gap).
+
+## 7. Fold 4: acceptance (O240) and the last NITs (2026-12-19)
+
+The owner: "accepted your recommendations" (relayed by the coordinating session), on accepting
+`inference_placement.md` with D3-1, W3-1 and the O239 note folded first, and on the length-stop row. O240 records it;
+`inference_gateway.md` is accepted with it by O229 (1). Both designs' status lines now say so.
+
+| Item | Where | What changed | Status |
+|---|---|---|---|
+| D3-1 (NIT) | O230 | An author's note: IP §4.2 owns the wider DD-1 rule and wins where O230 is narrower. | open |
+| W3-1 (NIT) | IG §3 | "sooner where IP F5's cut applies". | open |
+| O239's NIT | O239 | Its trigger names IG §3 for the `error` code and §4 for the start check; owner section §4. | open |
+| Acceptance | O240; IP and IG status lines | As above. | open |

@@ -22,4 +22,6 @@ depends on the saved header alone, and no ordering of the cache write and the ho
 the header shows landed", which the header has no field for, and rebuilt an entry without its canonical request, so it
 could not pass the hash check. The saved in-flight keys also answer NF-3. Not chosen: (B) one atomic arrival event on
 the lane that takes the snapshot, a concurrency rule every lane would have to keep; (C) snapshotting the cache file
-under the header's lock.
+under the header's lock. **Author's note (2026-12-19, D3-1):** a later fold (DD-1) widened the rule, and
+`inference_placement.md` §4.2 owns it: the header saves each unlanded request's canonical request too, and an in-flight
+one is re-dispatched with those saved bytes. Where this record's text is narrower, §4.2 wins.

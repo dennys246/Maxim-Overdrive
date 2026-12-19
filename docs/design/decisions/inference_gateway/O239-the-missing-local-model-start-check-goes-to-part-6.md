@@ -17,4 +17,5 @@ refuses the session at start", but IG has no hook for it: a gateway's `ready` sa
 holds the declared model, and no `error` code names a missing model. Writing the rule needs a start step and a code, a
 design change the fold did not make. The owner: "ready to sign, and let it go to part 6" (2026-12-19, relayed by the
 coordinating session). This record is the ruling. **Trigger:** part 6 starts. Its first commit states the start check
-and its `error` code in `inference_gateway.md` §3–§4, for review, before code that relies on them.
+and its `error` code in `inference_gateway.md` §3 (the `error` code, a closed vocabulary it extends) and §4 (the start
+check), for review, before code that relies on them.
