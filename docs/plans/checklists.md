@@ -584,6 +584,14 @@ Each item is a test to write in the step named.
 
 ## The agent line's PR (after steps 5 and 7)
 
+**State (agents audit, `e48e5176`, 2026-12-19):** no item below is in the tree. The line is measured and cut into
+parts, with what each waits on, in `docs/design/reviews/agents_audit/audit.md` §3, its one owner; each approved part
+has a brief (`agents_*.md` in `docs/plans/next_steps/`). BF5's mechanism was probed: OD-I15.
+- From the inspector (O84): `npc_inspector.md` §1–§4 and §9's tests, with D2-S6 (a reproducibility test under the
+  overlap gate's two release orders, planted with an arrival stamp), D2-N1 (the stalled writer as a structural test,
+  not a wall-time one) and D2-N2 (an echo plant that injects a differing value; gated writes folded into the echo
+  home) (`reviews/npc_inspector/delta_determinism.md`, each deferred by its reviewer to this line).
+
 - From step 3b (`npcs_and_sem.md` §3.4): NPC keys and stream names refused as `bad_identity_key` when they hold a
   `:`, a rejection test per key in their loaders, as the scene's spawns have.
 - From step 5a (BF3): the agent line's port passes both `observed_tick` and `issued_tick` on live intents, never the
@@ -609,7 +617,8 @@ Each item is a test to write in the step named.
   search Maxim's plans and `DECISIONS.md`, and only then file a Phase 3 item; and memory purge (O14 gate 5) gets from
   a provenance record's `body_key` to the session that named the object (BF4).
 
-It needs step 7: the host's stage 1 for worker speech calls `engine.text.player_text` (TB-S9).
+It needs step 7: the host's stage 1 for worker speech calls `simcore.core.text.player_text` (TB-S9; the checklist
+named it `engine.text`).
 
 **Red-first tests** (moved from `foundations_plan.md`'s agent line, word budget):
 1. a hash probe in the worker's first frame (`-I` ignores `PYTHONHASHSEED`);
@@ -617,7 +626,8 @@ It needs step 7: the host's stage 1 for worker speech calls `engine.text.player_
 3. the codec refuses a pickle;
 4. resume at the modelled landing tick, with a state digest that can go red;
 5. credit shares at two step rates, a strict red gate against pymaxim;
-6. a tool's duration comes from the host in world time, never `tool_dispatch.py:1419`'s wall clock.
+6. a tool's duration comes from the host in world time, never `tool_dispatch.py:1419`'s wall clock
+   (`_observe_energy_cost`, `tool_dispatch.py:729` at Maxim `2f6aeb16d`).
 
 **The SEM stimulus contract's agent half** (`sem_stimuli.md` v5 §3.2, §4, §6.2, §7.3):
 - The held-thing rows' delivery (`sem_stimuli.md` §2.2; O174, O175 R4): the stimulus model and `held_type` and
