@@ -63,3 +63,34 @@ What the replay shows:
 - **A second grounding defect, in the code:** `voice.py::facts` tells the vendor's voice it is "running for the
   alley's mouth" whenever it flees, but since O199 `npc._refuge` sends it to the mouth or the far end, whichever is
   farther from the fires (found by the direction review's design reader, 2026-12-18; checked against the code).
+
+## Session 6 (owner, 2026-12-18, on `27a19b5`): session 5's rules, played again
+
+No change: session 5 never reached the puddle, so the owner played its rules again. `metrics` on
+`20261218T202709.jsonl`: `replay MATCHES the recorded end`. 7.3 min played, by the owner. Overdrive 3.6 s per minute;
+1 trip, 72 s tripped. Fires: 6 lit by F (16 refused, nothing within reach), 2 spread (the pallet and the stall caught
+from the others' radiation), 2 burnt out, 1 doused by the vendor. The AI heard all 8 lines said to it and acted once,
+on its own; the vendor heard all 6 and answered with 14 model lines. Voice latency p95: vendor 0.41 s, AI 0.45 s.
+Budget: no overruns, tick CPU mean 1.3 ms, max 7.7 ms, state 2.4 KB.
+
+What the replay shows:
+- **The puddle was exercised, at the session's worst moment.** From 190 s to 285 s the player stood 1.4 m from the AI's
+  camera, which put them 0.6 m from the burning crate's centre and 1.1 m from the pallet's, in 7.3–9.1 kW/m², while
+  talking to the AI: no spot within the camera's 3 m hearing range is more than 2.2 m from a fuel's centre (measured on
+  a 0.1 m grid). The core rose from 45 °C, tripped at 253 s (85 °C) with the coolant gone, and peaked at 114.5 °C; 97 s
+  at or over the warning. Tripped, the player walked to the puddle: 18 s there took the core 114.3 → 96.0 °C, and a
+  second visit of 76 s took it 93.9 → 44.8 °C; the trip cleared at 325 s. The flux in the puddle stayed at or under 1.41
+  kW/m² (the bar is 4.52). Session 5's change does what it was measured to do.
+- **The AI's one act was its own, and it was right.** At 45 s, with the dumpster's heat reaching the intake, it turned
+  the fan off. The intake later reached 207 °C, while the room peaked at 26.0 °C and the rack at 43.1 °C, never tripped.
+- **The AI did nothing the player asked because nothing was asked in its words.** Counted, never read: none of the 8
+  lines held a fire word, a spray word, "put out" or a target; 5 were questions; one named the fan, after the AI had
+  already turned it off. From 143 s the stall burned, and spraying it scored 0.1 against a threshold of 0.2. A request
+  adds 0.3 (`ai.yaml`), so any line naming the fire would have tipped it. The decision was available and invisible: the
+  carried finding that a refusal can't be told from a misunderstanding.
+- **The vendor stuck in flee again.** It doused the pallet with its one charge at 12 s, fled at 86 s and again at 126 s,
+  and stood at the alley's mouth in flee for about 210 s until two fires burnt out. This is session 4's carried finding
+  again.
+- **The vendor never said "energy" this time** (the word appears 0 times in its 14 lines; "water" and "fire" 5 times
+  each; counted, never read). That doesn't clear the grounding defect: session 5's lines are its evidence, and the cause
+  is in the prompt.
