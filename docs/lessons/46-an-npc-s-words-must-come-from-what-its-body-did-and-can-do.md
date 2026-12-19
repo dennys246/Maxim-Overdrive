@@ -8,6 +8,8 @@ section: Acting, refusals and learning
 amended:
 - date: '2026-12-18'
   why: slice 2's session 5 shows a persona's trait and a stale state invent too; facts now come from a typed snapshot
+- date: '2026-12-19'
+  why: its Phase 3 question is replaced by OD-C22's input-side ask (lesson 82)
 ---
 **A voice told that its body can't do something, but not why or what the body did, narrates attempts the body never
 made; tell it what the body did, and why it can't.** *Evidence:* the vertical slice's scripted vendor, session 4 (2026-12-03,
@@ -25,8 +27,7 @@ fix it by feeding each function's result into the next prompt and offering only 
 tool, `src/maxim/runtime/executor.py:47-52`). *Consequence:* for the world, a Maxim NPC's voice is told each action's outcome on the clock it acts on and the
 cause of any inability (an empty extinguisher, not just "can't"), and past-tense narration is built only from
 executed events. For Maxim, a
-Phase 3 question: whether speech should be checked against the body's action record, and whether the deferred
-plan's "grayscale visibility in `tools_block`" (`docs/plans/deferred/sense_tool_registry.md:142`) is the place for it. Research:
+Phase 3 question, since replaced (2026-12-19) by OD-C22's input-side ask, not a speech checker (lesson 82). Research:
 `docs/design/reviews/slice_week4/action_bar_dive.md`.
 
 *Amended 2026-12-18 (slice 2, `docs/design/reviews/slice2_build/session7.md`):* held only by attention, the rule broke
