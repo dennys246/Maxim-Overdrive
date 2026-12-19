@@ -141,19 +141,26 @@ below is the author's claim (`open`); delta 2's readers set them, statuses only.
 
 | Row | Where | Status |
 |---|---|---|
-| FS-S12, Wire N5, Architecture N1 (`contact_exchange` for the ledger alone) | `sim_core.md` §5.1 reverted to main's; §3.2: fuel contact writes no exchange field, `contact_to_cells` books it; 6.0b item 2 names the cluster solve's law and the depth nodes | open (author) |
-| Architecture N2, Determinism ND2-1, Wire W2-2 (6.0b's files) | 6.0b's files add `heat.py`, `deposit.py`, `damage/`, `grid.py`; the skin's registry entry in item 2 | open (author) |
-| Determinism ND2-3 (§11.4 restates §5.4) | `subcell_solids.md` §11.4 cites §5.4's list, skins included | open (author) |
-| Executor 3 (the energy check's conditions) | 6.1 item 4: inert, ε = 0, back insulated | open (author) |
-| Physics ND2-1 (the skin's update) | 6.0b item 2: the law that conducts in depth, the spread, a maximum-principle test and a 2D patch edge | open (author) |
-| Physics ND2-2 (skin deeper than its solid) | 6.0b item 2: the rule and a test | open (author) |
-| Wire W2-1 (strikes beside a fuel box) | §2's row points to 6.0b; item 2 states the rule and tests it | open (author) |
-| Wire W2-3, Determinism ND2-4 (skins at load) | 6.0b item 2's skin check; checklist "Step 9" runs it at load | open (author) |
-| Determinism ND2-2 (islands against clusters) | checklist "S1", with `split.py`'s order test | open (author) |
-| Physics NF-D4 (past t_h) | 6.0b item 2: the study reports the drift at 3,600 s | open (author) |
-| Physics NF-D5, ND2-3 (k 1.4 numbers; O217's 50 mm citation) | §3.2's "Why" at `core.yaml`'s concrete (17, 68, 44·ΔT); 6.0b's options numbers; O217's 50 mm and exact range | open (author) |
-| Bio D4 (empty entity) | checklist "The agent line's PR" carries the entity rule | open (author) |
-| Architecture N3 (O218's rule) | O218 amended in place (not on main): one solve per contact cluster | open (author) |
-| Executor NIT 1, Determinism ND2-5 (the clamp) | 6.1 item 2: masked as §4.2 states | open (author) |
+| FS-S12, Wire N5, Architecture N1 (`contact_exchange` for the ledger alone) | `sim_core.md` §5.1 reverted to main's; §3.2: fuel contact writes no exchange field, `contact_to_cells` books it; 6.0b item 2 names the cluster solve's law and the depth nodes | fixed: `sim_core.md` §5.1's sentence is main's again (`git diff 55123ef f2b523a8` touches only O216's line there); §3.2 says fuel contact writes no exchange field and §5.4's ledger books `contact_to_cells`, so `contact_exchange` has its one writer back; naming the cluster law is 6.0b item 2's |
+| Architecture N2, Determinism ND2-1, Wire W2-2 (6.0b's files) | 6.0b's files add `heat.py`, `deposit.py`, `damage/`, `grid.py`; the skin's registry entry in item 2 | fixed: 6.0b's files list `heat.py`, `deposit.py`, `damage/` and `grid.py` |
+| Determinism ND2-3 (§11.4 restates §5.4) | `subcell_solids.md` §11.4 cites §5.4's list, skins included | fixed: §11.4 cites §5.4's list, skins included |
+| Executor 3 (the energy check's conditions) | 6.1 item 4: inert, ε = 0, back insulated | fixed: 6.1 item 4 states inert, ε = 0, back insulated |
+| Physics ND2-1 (the skin's update) | 6.0b item 2: the law that conducts in depth, the spread, a maximum-principle test and a 2D patch edge | deferred: 6.0b item 2 names the maximum-principle test and the 2D patch edge; trigger: 6.0b's code. Numbers reproduced (`probe_out.txt`: 1.0664, 1.2473; −0.0037 at 0.1 m, 600 s) |
+| Physics ND2-2 (skin deeper than its solid) | 6.0b item 2: the rule and a test | deferred: 6.0b item 2 names the rule to state and a test that no skin node counts in air or another material; trigger: 6.0b's code |
+| Wire W2-1 (strikes beside a fuel box) | §2's row points to 6.0b; item 2 states the rule and tests it | deferred: §2's row points to 6.0b; item 2 names the strike test beside a rod's box; trigger: 6.0b's code |
+| Wire W2-3, Determinism ND2-4 (skins at load) | 6.0b item 2's skin check; checklist "Step 9" runs it at load | deferred: 6.0b item 2 names the check, run in item 7's rebuild test; checklist "Step 9" (l. 536) runs it at load with a corrupt-save test; triggers: 6.0b's code, step 9's code |
+| Determinism ND2-2 (islands against clusters) | checklist "S1", with `split.py`'s order test | deferred: checklist "S1" (l. 1054, under S1's heading) names the order test; numbers reproduced (`split.out`: 436.759 joint, 470.755 and 433.318 split); trigger: S1's code |
+| Physics NF-D4 (past t_h) | 6.0b item 2: the study reports the drift at 3,600 s | open (NIT): 6.0b item 2 now reports the 3,600 s drift, but with no bar and no Known gap; Physics asked for one of the two, and a report can't fail |
+| Physics NF-D5, ND2-3 (k 1.4 numbers; O217's 50 mm citation) | §3.2's "Why" at `core.yaml`'s concrete (17, 68, 44·ΔT); 6.0b's options numbers; O217's 50 mm and exact range | fixed: 17, 68 and 44·ΔT recomputed from `core.yaml` (k 1.7: 17.0, 68.0, 43.6); 6.0b's 0.196, 0.387, 0.627 and O217's 0.86, 0.95, 0.95 and 0.12–0.63 match `options_out.txt` and `probe_out.txt` |
+| Bio D4 (empty entity) | checklist "The agent line's PR" carries the entity rule | deferred: checklist "The agent line's PR" (l. 603) names the entity rule, the condition Bio set; trigger: that PR |
+| Architecture N3 (O218's rule) | O218 amended in place (not on main): one solve per contact cluster | fixed: O218's title and text say one solve per contact cluster |
+| Executor NIT 1, Determinism ND2-5 (the clamp) | 6.1 item 2: masked as §4.2 states | fixed: 6.1 item 2 masks before log1p and says a clamp at −1 raises, as §4.2's "0 where x ≤ −1" requires |
 
 Not folded (NITs, left for their steps): Executor NIT 2 and 4, Determinism ND2-6, Wire W2-4 and W2-5, Bio N1 and N2.
+
+**Status check on f2b523a8 (2026-12-18, O25),** statuses only, no new findings: of the 14 rows, 7 `fixed`, 6
+`deferred` (each to a plan row that names its test; the trigger is that step's code), 1 `open` (NF-D4, a NIT). The
+seven NITs not folded are `open`: no plan or checklist carries any of them (grep of `docs/plans` and `docs/design` for
+their ids and subjects), so "left for their steps" names no step and no trigger. The merge with main kept both sides'
+`docs/roadmap.md` rows: each side changed one row, the 5b code row on main and the 6.0b row here, and the merge holds
+each changed version; no other line differs from both parents. No BLOCKER is open.
