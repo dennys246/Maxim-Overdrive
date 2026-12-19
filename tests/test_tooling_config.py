@@ -513,10 +513,9 @@ def test_replay_and_its_log_reach_no_agent_indirectly_included():
     # messages).
     contract = _contracts()["host-reaches-no-maxim"]
     sources = [
-        "simcore.host.intent_log", "simcore.host.intent_log_v0", "simcore.host.intent_log_v1", "simcore.host.log_header",
-        "simcore.host.lane_chains", "simcore.host.log_step",
-        "simcore.host.recorder", "simcore.host.replay", "simcore.host.environment", "simcore.adapters.loaders",
-        "simcore.core.inputs",
+        "simcore.host.intent_log", "simcore.host.intent_log_v0", "simcore.host.intent_log_v1",
+        "simcore.host.log_header", "simcore.host.lane_chains", "simcore.host.log_step", "simcore.host.recorder",
+        "simcore.host.replay", "simcore.host.environment", "simcore.adapters.loaders", "simcore.core.inputs",
     ]  # fmt: skip
     assert (contract["type"], contract["source_modules"]) == ("forbidden", sources)
     assert set(contract["forbidden_modules"]) == {"maxim", "simcore.adapters.sem"}
