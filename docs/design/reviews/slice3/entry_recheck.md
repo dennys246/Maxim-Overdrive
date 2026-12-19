@@ -2,7 +2,7 @@
 
 `docs/plans/slice3.md` §10, run on 2026-12-19 at `e48e5176` (slice 2 merged, #161). No code. Maxim was read and run
 at `origin/main` `2f6aeb16d` (pymaxim 1.3.6). Step 5b's PR (2) was read on `phase1/bodies-state` (`f55bfbbc`,
-unpushed). The upstream lane's findings (OD-C21 to OD-C23) are provisional; the agent line's cut (O223) had not landed.
+unpushed). The upstream lane's findings (`phase3/upstream-slice2`) are provisional; the agent line's cut (O223) had not landed.
 Resolutions are the author's proposals; the plan changes only after the owner rules.
 
 ## 0. The result
@@ -146,11 +146,11 @@ Replay recomputes collapse causes (DD4, DW7). The copy's files are named (DW9). 
 1. **Who is addressed.** Maxim reads "addressed" from the source channel and has no addressee model. The
    listener's half is Maxim's (lesson 79: #1928, C5); our design only delivers speech (§5.2).
 2. **Speech held to the body's state.** Maxim's body-state prompt section is off by default, and no live plan owns
-   turning it on (OD-C22, a "which plan owns this?" question). Its auto-sense reads the body when a new percept
+   turning it on (upstream lane: "which plan owns this?"). Its auto-sense reads the body when a new percept
    arrives, which is close to session 7's snapshot fix.
-3. **A model of the player.** None exists; the nearest class is called only by its own test (OD-C21).
+3. **A model of the player.** None exists; the nearest class is called only by its own test (upstream lane).
 4. **A legible refusal.** #1743 rules a declined turn is dropped with no retry, but no shipped loop runs it and a
-   decline has no type, reason or addressee (OD-C23).
+   decline has no type, reason or addressee (upstream lane).
 
 Over the script, Maxim adds drive-to-tool selection by keyword (run: hunger 0.9 picks `eat_food`, 0.63), memory
 and affect, and its drive layer has the heat inversion. **On today's evidence, real Maxim brings a lived mind and

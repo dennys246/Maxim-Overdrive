@@ -19,6 +19,6 @@ hand, what the vendor would pick at its decision ticks. It is **within O6**, bec
 Its results are **indicative, not verified**, because nothing replays them (Hippocampus' memory ids are uuid4, and NAc
 matches across processes only with the clock frozen; the agent-line audit's run at Maxim `2f6aeb16d`, O223). It
 takes no part of the agent line's cut;
-(3) unblocking the Maxim path (the mutual wait over the embeddable-agent plan, 1.4.0's dates, OD-C21 to OD-C23)
+(3) unblocking the Maxim path (the mutual wait over the embeddable-agent plan, 1.4.0's dates, its three asks from slice 2)
 stays the upstream lane's. The report's questions 2 to 6 are not ruled by this; they are asked again at the needs
 slice's next entry re-check, or when the shadow's brief needs them.
