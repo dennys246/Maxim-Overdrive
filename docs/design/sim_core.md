@@ -305,9 +305,14 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
   ticks after the last that did, naming exactly the header's lanes; both are null otherwise. A log may end mid-tick;
   replay doesn't step that tail. Its reader refuses unknown versions and digest schemes. Record, header and key:
   `boundaries.md` §6.2, §6.3.
-- **Versions:** a v0 log migrates to v1: each line's one form is checked at its own version, tick lines gain null lanes,
-  `sem.vocabulary` becomes `binding_vocabulary`, and a non-null v0 SEM slot is refused (`bad_shape`). v2 (5b's `join`
-  and `leave`) migrates v1 alike and carries vocabulary v1 (`tile_and_client.md` §3.2) and record v1 (`boundaries.md`
-  §6.2).
+- **Versions:** v0 migrates to v1 (each line checked at its own version, tick lines gain null lanes,
+  `sem.vocabulary` becomes `binding_vocabulary`, a non-null v0 SEM slot refused `bad_shape`); v2 (5b's `join` and
+  `leave`, vocabulary v1, record v1) migrates v1 alike; v3 (the agent fields) migrates v2, which has no per-NPC lanes.
+- **The agent fields** (O43, O45; the agent line's part 4 builds them; other documents link here): the header's
+  `root_id`, shared by a lineage's segments, and `segment`, 0 from construction and one more per restore. An NPC's
+  `session_id` is the first 32 hex digits of `sha256/c14n-1` over `{root_id, segment, npc_key}`: fixed length, no `:`,
+  so a pid's join form stays unambiguous. Per-NPC lanes (`sem_stimuli.md` §5: each NPC's events and bound lanes) are
+  named by `npc_key`; a `join` line carries their `lanes`, each `{name, key}`, and tick lines' `lanes` and
+  `lane_chains` cover them from the join's tick.
 - **6.0a's tables** declare their `Format`s beside their types, per #32's pattern, and join the registry (§6).
 

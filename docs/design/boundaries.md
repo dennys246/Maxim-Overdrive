@@ -282,10 +282,10 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
 
 | Input | Source | Authentication | Authorization | Validation (gate) | Lands |
 |---|---|---|---|---|---|
-| NPC tool calls | Maxim (`ModulatorAffordanceTool`) | the stepping agent's bound actor; a call whose modulator is bound to another actor is refused (foundations TB2-S8) | per-kind authority (§6.1) | `engine.adapters.sem.StructureModulator.execute` (X-2), with `engine.intents.parse_action` as stage 1 | today; moves in `phase1/boundaries` |
+| NPC tool calls | a worker's `step_output` and `thought_output` | the channel's bound actor (foundations TB2-S8) | per-kind authority (§6.1) | the host's channel decoder, then stage 1 in `simcore.core.intents`; `execute` in the worker is defence in depth (ATR-S7) | the agent line |
 | **The NPC tool roster** (foundations TB2-B1) | Maxim's tool registry | — | **a closed allowlist**: the membrane's affordances plus reviewed cognition tools; nothing that reaches the host's files, processes, network or Maxim's operational mode | the agent adapter refuses to step an agent whose registry holds any other tool, or an `operational_mode` with filesystem reach; proven by a planted `BashTool` | `phase1/agents` (red gate against real Maxim until tier A) |
 | **Agent homes** (foundations TB2-B2) | Maxim's `data_home()`; saves | — | one home per agent, under the save; never `~/.maxim` | until `AgentHome` routes every store, each real agent runs in its own worker process, its working directory and environment as `npcs_and_sem.md` §6.6 sets them; a test asserts two NPCs resolve different homes. Agent homes from outside this machine are a **gate-to-be**: a foreign save loads the world only and re-seeds agents from the roster; a home loads only from a save this machine wrote, checked by a per-install HMAC, until Maxim's persistence is pickle-free | `phase1/agents`; save v1 |
-| `target=<Entity>` and other Maxim objects | Maxim's actor tool | — | — | resolved to a stable id at `execute`, namesake and identity checks before the intent is frozen (TB-S5) | `phase1/boundaries` |
+| `target=<Entity>` and other Maxim objects | the worker | — | — | a stable id on the wire, re-checked in the host (namesake, identity) before the intent is frozen (TB-S5) | the agent line |
 | Imagined objects | world-side generator (O57) | the bound actor | the actor's budget | `imagine` intent: `imagination.parse` at stage 1, `judge` at stage 2 (TB-S6) | `phase1/boundaries` (kind), sim-clock (log) |
 | **The worker channel** (`npcs_and_sem.md` §6.6; Exec B1, TB3-B1) | a real agent's worker process | one actor per channel, bound at spawn | — | the strictest contract: `npcs_and_sem.md` §6.6's codec, its tests and its `agent_failed` rule | `phase1/agents` (with the test double behind it) |
 | Thought results: intents, speech and **memory writes** | the agent's `StepOutput` and `ThoughtOutput`, decoded from the worker channel | the bound actor | an NPC's own memory only, with provenance by source actor (§6.6) | everything re-validated **in the host**: intents and speech through stage 1, memory writes through the host's gate before the host passes them to `settle` (canonical order; O39); a **gate-to-be** until generate vs apply (OD-A18) gives the game a value to check, an OPEN divergence with a strict red gate (foundations TB2-S3) | `phase1/agents` (types); OD-A18 (memory) |
@@ -369,7 +369,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   text, and matches only up to the first redacted reply, which the log marks as a replay boundary.
 - **Thought requests** come from an agent's `StepOutput` only; percepts may trigger them, rate-limited per speaker.
 - **`memory_write` is not a world-log kind** (foundations Arch S6, Wire S4). Memory writes are agent-side values in
-  `StepOutput`, recorded in an agent-side audit record after OD-A15, and saved with the agent home.
+  `StepOutput`, recorded in an agent-side audit record after OD-A18, and saved with the agent home.
 
 3. **Limits are the shared physics-safety ceiling intersected with the actor's capability.** `ActionLimits` stays
    the ceiling (and a refusal, never a clamp); capability comes from the body and, later, energy.
@@ -377,15 +377,15 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 - **Identity is stamped from the channel, never read from the payload:** a client's session token maps to its actor
   id; an NPC's intents carry the actor the host is stepping (§7.1), and a thought request id is `(tick, actor, n)`
   from the host's thought gate.
-- **The intent id receipts carry is `(actor_id, seq)`** (foundations Wire S4); the thought request id is a separate
-  id space for thoughts.
+- **A receipt names its intent by `(actor_id, seq)`** (foundations Wire S4; `sem_stimuli.md` §6.2 owns the receipt);
+  the thought request id is a separate id space.
 
 ### 6.2 The log record (D-B3, D-S7, D-S8, D-S9)
 
 - **The log holds every input** to the `Simulation`: every kind in §6.1, including refused
   intents (a refusal at apply depends on world state), controls (a `latency_policy` change included) and host
   commands. `advance` takes ticks, never wall-derived seconds.
-<!-- contract: intent_record.fields: schema_version kind actor_id seq observed_tick issued_tick apply_tick apply_us params target invocation | not: invocation_id PhysicalEventId not_a_pid tick_us -->
+<!-- contract: intent_record.fields: schema_version kind actor_id seq observed_tick issued_tick apply_tick apply_us params target invocation | not: invocation_id not_a_pid tick_us npcs_and_sem.md -->
 - **An intent record** is frozen and versioned, with golden fixtures for its format:
   - `schema_version`, `kind`, `actor_id`, `seq` (per actor);
   - `observed_tick`, `issued_tick`, `apply_tick`, and **`apply_us`** (the integer world-microsecond offset within
@@ -394,10 +394,9 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
     raw-payload audit field is optional, and absent from v0;
   - `target`: a **stable id** (a region name or persisted entity id), resolved at the door; null for a kind aimed
     at a point (record v1). Nothing identity-based crosses into the log;
-  - `invocation`: optional and opaque, an agent's Maxim invocation pid (null for players). The host copies it and
-    never mints or computes one. It is null, never a stand-in (no uuid, no executor `invocation_id`), until Maxim's
-    G17 stage builds `PhysicalEventId`; until then any non-null value is refused (`not_a_pid`), and once the type
-    exists any non-null value that isn't a pid.
+  - `invocation`: optional, an agent's Maxim invocation pid (null for players and for real Maxim until G17). The
+    host copies it and never mints one, nor a stand-in (no uuid, no executor `invocation_id`); a non-null value that
+    fails `npcs_and_sem.md` §6.6's pid check is refused (`not_a_pid`).
 - **The record's `seq`** is the client message's (`tile_and_client.md` §3.3).
 - **`join` and `leave` lines** are network-lane records: no `seq` or `apply_us`, keyed `(apply_tick, kind_rank, 0,
   actor_id, 0)`, so they never tie. Lifecycle lines are keyed alike with the joined `actor_id`, unstamped, one per
@@ -449,8 +448,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   (world_model F16), the body instance; and each law's name, version and cadence in tuple order (body, need and coupling
   laws in `sem_stimuli.md` §4.1's), and derived fields' F15 `derivation_version`s as they land, in the world part,
   refused on mismatch.
-- **The log's root id and the segment number** (each restore opens a segment), recorded so replay reproduces
-  `session_id` (O43, O45; `npcs_and_sem.md` §6.6).
+- **The log's root id and segment** are `sim_core.md` §14's, the agent fields' owner (O43, O45).
 - **The SEM stimulus slots:** `lanes`, each row lane's key once, in name order, from the rows (null without), judged
   by `sem_stimuli.md` §5. Null until `phase1/agents`, then judged through the lane keys holding them, else reported:
   `stimulus_schema_version`, `rows` (by sorted name, with unit, site set and version), `binding_vocabulary`, `id_maps`,
@@ -465,8 +463,8 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   reader refuses by name. One canonicalizer, in `simcore/core/digest.py`.
 - **Dilation by cause** is log metadata the `Simulation` never reads (foundations Wire S7; `npcs_and_sem.md` §5.4).
 - The environment: Python, numpy, scipy and BLAS versions, `platform.machine()`, the OS with its libc or macOS
-  release, numpy's CPU dispatch features, the BLAS thread count, the worker's `PYTHONHASHSEED` (pinned per run,
-  `npcs_and_sem.md` §6.6), and a dirty flag (world_model F16, DLP S-7).
+  release, numpy's CPU dispatch features, the BLAS thread count, the worker's `PYTHONHASHSEED` (pinned per log lineage,
+  `npcs_and_sem.md` §6.6), `unicodedata.unidata_version`, and a dirty flag (world_model F16, DLP S-7).
 - **A content mismatch is refused, loudly.** An environment mismatch downgrades the replay to an outcome-class check,
   and says so.
 - **Goldens are regenerated only** on a recorded content or environment change, in a commit that says which; never to
@@ -475,7 +473,8 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   tier-2 reruns that re-run agents: the digests of `data/agents/` (timing, speech, fatigue, thought budget), the
   roster and each agent home's initial state; the pymaxim version and config digest; the inference items of
   `inference_placement.md` §4.3, which it reports and never refuses; the agent seed namespace; the syllabifier
-  version. A run with any machine-decided thought failure, or under `abandon`, is flagged tier 3 in it.
+  version. A run with any machine-decided thought failure or `agent_failed`, or under `abandon`, is flagged tier 3
+  in it; a rerun feeds `floor_event` and `reply_landed`, so floor-holding alone keeps tier 2.
 
 **The three tiers, by what each reproduces:**
 
@@ -527,8 +526,8 @@ contract Maxim must offer is in `npcs_and_sem.md` §6.1.
   (`npcs_and_sem.md` §6.6).
 - **Requests are values, so nothing calls upward.** The host service protocol of boundaries v2 and npcs v2 (`request_thought`, a gateway handle
   and an intent sink handed to the adapter) is deleted: with `think` returning `Pending(request)`, the adapter (layer
-  7c) never calls the host (layer 8). Maxim has no inner tool loop (`runtime/agent_loop.py:2172`, `:2264` on
-  7084f561); a tool call is an intent, and its result comes back as the next tick's follow-up.
+  7c) never calls the host (layer 8). Maxim has no inner tool loop (`runtime/loop_execute.py:272-281` at 1.3.5); a
+  tool call is an intent, and its result comes back as the next tick's follow-up.
 - **The membrane factory** takes a frame source and returns intents in `StepOutput`, never `World` (foundations Arch
   S3, Wire B2).
 - **The host's thinking lane** in `engine.host` executes request values, by deadline, writing the response cache, with
@@ -673,9 +672,8 @@ except `content/poc/` (CC BY 4.0; O151).
 
 ### 8.3 Presentation (B-6)
 
-Display quantization (`client_rendering.md` §4.2, `client_objects.md` §3) moves to `engine.encoding` in the
-protocol PR.
-The core is forbidden from importing it; `engine.adapters.sem` is too (§2.2).
+Display quantization (`client_rendering.md` §4.2, `client_objects.md` §3) is `simcore.protocol.encoding`, as built;
+the core and `simcore.adapters.sem` never import it (§2.2).
 
 ### 8.4 Experiments (B-7; S10, BF-9)
 

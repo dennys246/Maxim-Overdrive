@@ -142,7 +142,7 @@ the owner.
 | K2 | `phase1/kinematics-k2`: K2's design, then its code, after S1 | `docs/plans/next_steps/k2_poses.md` |
 | CS-S6 | the design acceptance passes and rulings (O202–O208) and the inspector's overdue §9 promises (O82), each before the step its row names; the coordinator schedules them | `docs/plans/checklists.md`, "Design acceptance" |
 | Lock | `phase1/openai-lock`: `openai` into `constraints/`, so `openai_compatible` builds (O229; known gap `the-locked-stack-cannot-build-the-local-model-transport`); before agent parts 6–7 | — |
-| Agents | `phase1/agents-audit`: the agent line measured and cut, after the SEM 5a half and before 7 (O223); cut into twelve parts (O228, `docs/design/reviews/agents_audit/audit.md` §3): part 0 (the agent half's design) now; parts 1–7 after O205's status pass (merged, #181) and its fold (`phase1/inference-fold`; O229), parts 6–7 after the openai lock below, parts 1 and 4 after 5b PR (2), part 1 after 5b PR (3); parts 8–10 after 7, briefed when 7 merges; part 11 (restore) in Phase 4 | `docs/plans/next_steps/agent_line.md`; parts 0–7: `docs/plans/next_steps/agents_*.md` |
+| Agents | `phase1/agents-audit`: the agent line measured and cut, after the SEM 5a half and before 7 (O223); cut into twelve parts (O228, `docs/design/reviews/agents_audit/audit.md` §3): part 0 (the agent half's design) on `phase1/agents-design`, folded and in review (`docs/design/reviews/agents_design/`); parts 1–7 after O205's status pass (merged, #181) and its fold (`phase1/inference-fold`; O229), parts 6–7 after the openai lock below, parts 1 and 4 after 5b PR (2), part 1 after 5b PR (3); parts 8–10 after 7, briefed when 7 merges; part 11 (restore) in Phase 4 | `docs/plans/next_steps/agent_line.md`; parts 0–7: `docs/plans/next_steps/agents_*.md` |
 
 ## Phase 2: Physics breadth (later; in parallel with Phase 3)
 
@@ -458,6 +458,10 @@ and cancelling a model call is a `cancelled(prefix)` reply under OD-A14.
   before its body has a pain path (`docs/design/sem_stimuli.md` §4.6's test).
 - Save format v1: the world plus each NPC's agent home, including the agent's `EventSequencer` high-water seq, so a
   loaded save continues the sequence; `session_id` is `npcs_and_sem.md` §6.6's (O43, O45).
+- **Slice 2's four gaps are Phase 4 bars** (`docs/plans/slice2_verdict.md`; recorded by the agent line's part 0), each
+  a perception and learning bar on the first NPC, its trigger, with its Phase 3 item: knowing who it was spoken to
+  (the listener's half is Maxim's, lesson 79; OD-C24); saying only what its body holds (lesson 46; OD-C22); a model of
+  another agent (OD-C21); a legible refusal (OD-C23).
 - **Exit:** Exp 64a runs and its verdict is published, pass or an honest null. If it passes, 64b (the gradient) and
   64c (ordering) follow.
 

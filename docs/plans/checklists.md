@@ -38,7 +38,8 @@ triggers; a row here only schedules the work that moves the design, and the road
 - [ ] **`inference_placement.md` and `inference_gateway.md` (O205, O206):** a reviewer sets `fold_check.md`'s statuses.
   Before `phase1/agents`' code; the agent line's audit carries it into its part briefs; a BLOCKER the pass leaves
   open goes to the owner.
-- [ ] **`npcs_and_sem.md` §2–§7 and `boundaries.md`'s agent half and §8.3 (O204, O202):** built by `phase1/agents`.
+- [ ] **`npcs_and_sem.md` §2–§7 and `boundaries.md`'s agent half and §8.3 (O204, O202):** folded by the agent line's
+  part 0 (`reviews/agents_design/`); accepted when the owner rules on its review round.
 - [ ] **`generation_harness.md` (O207):** the owner's ruling on local-only batch jobs, once stage 1c's results are in.
 - [ ] **`npc_inspector.md` §9's promises (O82), overdue since step 4 merged (2026-11-28):** the §6 question's draft in
   `docs/maxim_upstream/`, the two pushbacks' drafts, an `OD-` id and Phase 3 row, and the lesson. The roadmap's "CS-S6"
@@ -587,6 +588,14 @@ Each item is a test to write in the step named.
 **State (agents audit, `e48e5176`, 2026-12-19):** no item below is in the tree. The line is measured and cut into
 parts, with what each waits on, in `docs/design/reviews/agents_audit/audit.md` §3, its one owner; each approved part
 has a brief (`agents_*.md` in `docs/plans/next_steps/`). BF5's mechanism was probed: OD-I15.
+
+**State (part 0, `phase1/agents-design`, 2026-12-19):** the agent half is folded against `reviews/npcs_v3_1/` and
+every format's fields settled, each at its one owner (`reviews/agents_design/README.md` lists them). Its rulings close
+items other sections track: guest text's Unicode pin (step 7: the log keeps the text, no reader re-checks it, the
+header records `unicodedata.unidata_version`; `npcs_and_sem.md` §6.6); a refused agent build's line form (5b: the
+`join` line, refused at stage 2, then `agent_failed(build)`; `sem_stimuli.md` §3.2); D-BF5 (5b: the douse Known gap
+names NPCs); lock-135 A3 (`sem_stimuli.md` §7.3 at import-linter 2.17). The agent briefs' `welcome` is the codec's
+`load`. Mechanism findings from the npcs_v3_1 reviews it leaves to the parts are tests below (Precedence).
 - From the inspector (O84): `npc_inspector.md` §1–§4 and §9's tests, with D2-S6 (a reproducibility test under the
   overlap gate's two release orders, planted with an arrival stamp), D2-N1 (the stalled writer as a structural test,
   not a wall-time one) and D2-N2 (an echo plant that injects a differing value; gated writes folded into the echo
@@ -610,8 +619,7 @@ has a brief (`agents_*.md` in `docs/plans/next_steps/`). BF5's mechanism was pro
   passed by this host; until then every actor is judged against the single entry.
 - From fire_solid's amendment (O215; Bio fire_solid D4): the entity rule for an object-only region, so no empty
   `structure` entity tells fuel from non-fuel.
-- Decide frame retention per agent before agents land: a frame pins a full grid (~100 MB at 5e6 cells); owner,
-  2026-11-20.
+- Frame retention per agent: decided by part 0, no agent pins a published `Frame` (`sem_stimuli.md` §4.2).
 - Before an NPC imagines (content-identity review BF5): Maxim's session teardown tags causal links whose name contains
   an imagined entity's name as a substring and halves them (read at Maxim origin/main 2fa8a2f61, not run). Run it,
   search Maxim's plans and `DECISIONS.md`, and only then file a Phase 3 item; and memory purge (O14 gate 5) gets from
@@ -639,7 +647,8 @@ named it `engine.text`).
   `AGENTS_SURFACE` (`stimuli.wire`, `checks`, `readonly`) and each member's parent packages, planted with a surface
   module importing `body.spec` and with a re-export in `core/stimuli/__init__.py` (W9, Y4, A3-S1, N-N2, W-N5). The
   worker sends intents as wire data; stage 1 parses them host-side (N-S2).
-- Versions and gate rows: binding table, `BoundFrame` (a receipt's format rides it), `welcome`, `step_output` (W13);
+- Versions and gate rows: binding table, `BoundFrame` (a receipt's format rides it), the channel codec (W13; its kinds
+  are `npcs_and_sem.md` §6.6's, `welcome` there being the codec's `load`);
   replay refuses an unknown format version by name, planted by bumping the `BoundFrame` version (W11, D-BIO-4).
 - A `BoundFrame` push is never logged (`sem_stimuli.md` §4.2): a rerun that re-derives every frame from the world and
   the `join` bindings reproduces each per-tick digest, and a frame built from one perturbed input turns a digest red.
@@ -702,8 +711,8 @@ contradicts (TB-S5). Before the codec's fixtures freeze, each of these is a test
 - Tests that need `maxim._offline` are a strict red gate naming the pymaxim release that ships it. Raise
   `pymaxim>=` when it ships. A pymaxim release that turns `tests/test_sem_compat.py` red gets its own mirror-update
   PR from this line, never a fix inside a feature branch.
-- Windows NPCs before Phase 8 need a Phase 3 item; the owner decides whether they are wanted. Until then, a Known
-  gap: real NPCs on macOS and Linux only.
+- Windows NPCs: a Known gap, `real-npcs-run-on-macos-and-linux-only`; a Phase 3 item only if the owner wants them
+  before Phase 8.
 
 **The lane's model (MS-S8, O18; `docs/design/inference_placement.md` and `inference_gateway.md`, O46–O54).**
 - The lane dispatches through one inference gateway per placement on a scripted transport; Maxim's router is never built
@@ -762,7 +771,7 @@ Test with the double: an NPC's own `kindle` gives a frame event carrying its pid
 the same locus carries none, and an in-flight thought stays fresh across the first and goes stale on the second.
 - **The pid's owners (Maxim's Q1 answer).** The double mints its pid inside the worker, at dispatch, from its own
   sequencer, standing in for B2 and Maxim's `EventSequencer`; the host copies it. A test plants a host-side mint
-  (the host fills a missing pid) and goes red. Until G17 the real-Maxim path sends null (step 5b's refusal holds).
+  (the host fills a missing pid) and goes red. Until G17 the real-Maxim path sends null; a non-null pid is held to `npcs_and_sem.md` §6.6's check.
 - **The settle invariant (OD-EA16, Maxim's SHOULD-FIX 2).** A test that every minted pid resolves exactly once: the
   double mints pids for intents the host then applies, refuses at stage 1 or 2, defers past the budget and drops
   (a superseded move, `coalesced`); each pid comes back in exactly one terminal receipt, the last three as a
@@ -781,33 +790,22 @@ the same locus carries none, and an in-flight thought stays fresh across the fir
   continues. Maxim's determinism claim covers single-threaded loop paths only, so a worker
   steps one agent on one thread, never a pool: a test that a worker refuses to build a second agent.
 
-**Superseded in part by O204:** the gate below, as specified, can't go red (`reviews/agent_draft_v3/fold.md`); it is
-redesigned before it is written.
-
-**OD-A20's divergence: two strict red gates (`npcs_and_sem.md` §12.2).** Neither exists yet: this PR lands them,
-and until it does the divergences are recorded from Maxim's code and our arithmetic, not from a run, and every
-document says the gates *will* carry the evidence (Maxim's review of v5, NIT). Each drives a real `NucleusAccumbens` in a
-spawned worker: `update_eligibility` with an explicit anchor `TemporalSignature.from_timestamp(time.time() − Δ)`
-(an argument, not a faked clock), `decay_eligibility` until that trace is gone (12 passes at activation 0.0336, 44
-at 1), any live-trace node set after, then `distribute_reward(1.0)`. Each reason names OD-A20 (declined 2026-11-19).
-- **Gate 1, timezone (c).** One anchor-only node, activation 0.0336, Δ = 20 s, run in two workers whose `TZ` (a test
-  input in the allowlist) are fixed offsets the host computes from its current instant: one puts a local midnight
-  5 s before it (inside the worker's 20 s window for any spawn delay under 15 s), the other puts local noon there.
-  Expect equal credit. It cannot pass today: without a date step similarity is about 0.9999 and 0.3 × 0.9999 × 0.0336 = 0.01008 > 0.01, so the node takes the full reward; with one (monthly 1/31,
-  annual 1/365.25) it is about 0.982 and 0.3 × 0.982 × 0.0336 = 0.00990 < 0.01, so it books nothing. A DST change is
-  the same mechanism (a 1 h circadian step) and needs no separate gate. `TZ` here is a test input; production code
-  must never pin `TZ` to hide this.
-- **Gate 2, host pacing (a) and (b), `TZ` fixed with local noon at the instant, so no date step.** Δ = 1 s against
-  Δ = 290 s (inside the 300 s wall prune, `nac.py:3715`), standing for a live run and a differently paced replay
-  (similarity about 0.999994 and 0.998082). Two assertions: a lone anchor-only node at activation 0.03336 gets equal
-  credit (today 0.01001 against 0.00999: credited at 1 s, dropped at 290 s); and with a live-trace node beside it (activation 1
-  each), the shares are equal (today 0.23077 against 0.23043). The shares assertion stays red if Maxim drops the
-  0.01 threshold, which would turn the lone-node one green; and a UTC fix for (c) alone flips gate 1 and leaves
-  gate 2 red, so each gate flips for one fix.
-- v3.2's "anchor survives a 12 h pause" assertion is dropped from these gates: it tests #1361 S3b's experience-clock
-  ageing, a decided fix with its own gates, and would make an OD-A20 gate flip on the wrong fix.
-- Each gate is proven to measure the leak, not its setup: a control run with the similarity planted at 1.0 in the
-  worker passes every assertion, so the red comes from the calendar alone.
+**OD-A20's divergence: two strict red gates (`npcs_and_sem.md` §12.2), redesigned by part 0 (O204).** The earlier
+spec read the wall clock in the test and raced the worker's spawn delay inside a 20 s window, so whether it went red
+depended on machine load. Each gate now drives a real `maxim.decisions.nac.NAc` in a spawned worker with Maxim's clock
+frozen at a chosen instant (`time.time` replaced before `maxim` is imported, `TZ=UTC0` from the allowlist), so no wall
+read and no spawn delay decides it; anchors are `TemporalSignature.from_timestamp(T0 − Δ)`, traces decayed to expiry
+with `decay_eligibility(0.9)`, then `distribute_reward(1.0)`. Run at 1.3.5, red on the real code and green with the
+similarity planted at 1.0 (`reviews/agents_design/od_a20_probe.md`); each reason names OD-A20 (declined 2026-11-19),
+`raises=AssertionError`.
+- **Gate 1, the calendar (c):** one anchor-only node at activation 0.0336, Δ = 20 s, T0 at local 00:00:05 against
+  12:00:05: equal credit expected (1.3.5: nothing at midnight against 1.0 at noon). A DST change is the same mechanism.
+- **Gate 2, host pacing (a) and (b),** T0 at local noon: (2a) a lone anchor-only node at 0.03336, Δ = 1 s against 290 s
+  (inside the 300 s prune), equal credit expected (1.3.5: 1.0 against nothing); (2b) an anchor-only node beside a
+  live-trace node, activation 1 each, equal shares expected (1.3.5: 0.2307681 against 0.2304286). 2b stays red if
+  Maxim drops the 0.01 floor, which would flip 2a; a UTC fix for (c) flips gate 1 alone.
+- No "anchor survives a 12 h pause" assertion: that is #1361 S3b's, with its own gates.
+- Each gate's control plants the similarity at 1.0 in the worker and passes every assertion.
 
 **Wall-clock forgetting, a strict red gate (`npcs_and_sem.md` §12.2; stays with Maxim's #1361 Q5).** Not yet
 written, like the two above. Two identical

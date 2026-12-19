@@ -1,10 +1,9 @@
 # NPCs and SEM: time, thought, action and perception (design part 2, v3.4, 2026-11-19)
 
-**Status:** v3.4: §1 and §9 accepted (O204); §2–§7, frozen (O19), not yet. §6 was reopened under O36 (its closure is
-O204's item) for Maxim's plan review of the agent draft (`reviews/agent_draft_v3/maxim_review.md`: O38–O40,
-OD-A20 declined, OD-EA14 and OD-EA15), its delta review (`maxim_delta_review.md`: the embedded efference copy, OD-A20
-widened, wall-clock forgetting, `:` barred from keys) and its review of v5 (`maxim_review_v5.md`: the pid's owners and
-its unbuilt stage, the settle invariant, O43) and its review of v6 (O45).
+**Status:** v3.5: §1 and §9 accepted (O204); §2–§7 folded by the agent line's part 0 (`reviews/agents_design/`), which
+reads `reviews/npcs_v3_1/` against them (TB-S5) and settles every agent format's fields, for the owner's acceptance.
+O36's reopen of §6 is closed: v7 of the contract folds Maxim's review of v6 (O45). Maxim citations re-read at pymaxim
+1.3.5 (`reviews/agents_audit/citations_135.md`).
 
 **History.** v1 (4f7a754) went to the seven-lens foundations review (`reviews/foundations_v1/`); v2 folded it with
 O6 (mode (a) dropped for a host-driven contract; the cognitive reserve replaced by a mental-fatigue drive) and the
@@ -115,8 +114,8 @@ Maxim has the split in `embodiment/sem.py`:
 | `EntropicDriveSpec` | drifts away at `drift_rate`; only an action resets it | hunger, thirst, stamina | eating, drinking, resting |
 
 - **`drift_rate` means per world second.** Today it reads host elapsed time with no reset across a pause and no cap
-  (`body.py:293-298`), so a paused NPC gets hungry. The additive path is OD-C1 (#1361 S4 already routes drift
-  through `Embodiment.advance(dt)`), plus a docstring and test stating the unit. A rename to carry the unit follows
+  (`body.py:293-298`), so a paused NPC gets hungry. The additive path is OD-C1 (#1361 S4 plans `Embodiment.advance(dt)`,
+  absent at 1.3.5), plus a docstring and test stating the unit. A rename to carry the unit follows
   Maxim's alias-plus-`DeprecationWarning` precedent (MP-B3), not a breaking batch. **[after A]**
 - **Overdrive never models a drive twice.** A drive the world simulates (skin temperature from part 1's heat field)
   is world-owned and pushed through `world_set_axis` (§7.2). A Maxim `self_effect` applies only to drives the world
@@ -129,8 +128,8 @@ Maxim has the split in `embodiment/sem.py`:
   *verified*: about 40 people, 6.25 h of work, lateral-PFC glutamate up; opportunity-cost accounts, Kurzban et al.
   2013, *to verify*), not a measured biological variable.
 - **Per-kind load weights** live in `data/agents/fatigue.yaml`, tagged `[engineering]`: effortful control (planning,
-  holding back, careful recall) weighs more than a familiar reply. Load is world time spent in P1 and Pn (§4.2) ×
-  the kind's weight.
+  holding back, careful recall) weighs more than a familiar reply. Load is modelled world time in P1, P1c and Pn
+  (§4.2) × the kind's weight, never late or real time.
 - **There is no reserve that drains.** That is the strength (resource) model of self-control, which failed
   replication (Hagger et al. 2016, *verified*: 23 labs, N = 2,141, d = 0.04 [−0.07, 0.15]; Vohs et al. 2021, *to
   verify*). The name "cognitive reserve" is also taken (Stern 2002: a long-term trait), so it is dropped.
@@ -140,7 +139,7 @@ Maxim has the split in `embodiment/sem.py`:
 - **Sleep pressure** follows Process S: it rises with time awake (τ ≈ 18.2 h) and clears in sleep (τ ≈ 4.2 h) (Daan,
   Beersma & Borbély 1984, *verified* by the reviewer). Mental fatigue **feeds it through a small, marked
   `[engineering]` load term** (OA5, O4), on use-dependent sleep evidence (Huber et al. 2004; Porkka-Heiskanen et al.
-  1997; both *to verify*). This resolves v1's mismatch between O4 and its mechanism (BF2-9).
+  1997; both *to verify*).
 - **What fatigue does** (both candidates for OD-X2, §10): the NPC **deliberates less often** and picks cheaper,
   more immediate options, handing more to the substrate (the Wiehler effect); and its onsets get **slower and more
   variable** with time on task (vigilance decrement; Boksem et al. 2005, *to verify*).
@@ -180,9 +179,10 @@ id, and a delay is felt only by when the receipt arrives.
   - **Prompt test:** render the same prompt in two processes with `TZ` set 13 h apart (`time.tzset()`), and assert
     byte-identical output; and no host path, file name, user or host name appears (TB2-B1). Regex for clock strings
     misses `%I:%M %p` and `[HH:MM:SS]`.
-  - **Dial-invisibility test:** the test double driven through the host's thinking lane (§6.1) with a seeded **wall-delay
-    schedule** that makes some segments early and some late at each dial, a threaded host as shipped, and an
-    injected fake wall clock (no sleeps). Percepts, receipts and kinds must be bit-identical at 1× and 20×.
+  - **Dial-invisibility test:** the test double, in its spawned worker behind the channel (§6.6), driven through the
+    host's thinking lane with a seeded **wall-delay schedule** (some segments early, some late at each dial) and an
+    injected fake wall clock (no sleeps). Percepts, receipts, kinds and the worker's agent-state digest must be
+    bit-identical at 1× and 20×. The double's `think` folds its step count and staleness verdict into its output.
     - **Negative control:** the same run under `latency_policy: abandon` must differ between dials.
     - **Plant:** `if dial > 10: skip hold` must go red.
   - **Against real Maxim:** the prompt and dial-invisibility tests run as `xfail(strict=True)` red gates until tier A
@@ -227,7 +227,8 @@ roster), not through the SCN work (BF2-7, X-9).
 
 - **Today:** a calendar index. Its phase comes from host local time via `datetime.fromtimestamp`, with 86,400 s
   hard-coded (`temporal_signature.py:62`); `zeitgeber_strength` is declared and never set; the oscillator advances
-  one hour per observed event (`oscillator.py:193-194`). Maxim records this as "host calendar by design" (#1361 §(g)).
+  one hour per observed event (`oscillator.py:193-194`). Maxim records this as "host calendar by design" (#1361 §(g)),
+  amended 2026-11-24 (D-WC2): calendar text asks the perceived-time port first, and under no-calendar mode emits none.
 - **Target:** a free-running period a little over 24 h, held in `data/`; entrained by a world light percept
   (half-maximum ~100 lux for a ~6.5 h exposure, Zeitzer 2000; individual sensitivity varies by an order of magnitude,
   Phillips et al. 2019, *to verify*); phase exposed only as an estimate.
@@ -262,7 +263,7 @@ roster), not through the SCN work (BF2-7, X-9).
   keyed by `(npc, stream, tick, sensor)`, never by a running counter, so it can't depend on how often Maxim pulls a
   sensor.
 - **Who owns the seed path:** the host derives the agent namespace from the log header's run seed and hands each
-  stream to `engine.adapters.agents`; the game's NPC-authoring code never touches it. Stream state that must persist
+  stream to `simcore.adapters.agents`; the game's NPC-authoring code never touches it. Stream state that must persist
   is saved with the agent home (save v1).
 - **Two kinds of stream, and one accepted cost (DET-S8, BD-13).** Overdrive's own streams (percept noise, the speed
   trait) stay keyed Philox counters as above. Maxim's internal streams are a `random.Random`
@@ -310,14 +311,13 @@ applied at tick boundaries in canonical order (§9).
 | **P0 reaction** | the substrate, no LLM | a reaction latency from `data/`: ~150–250 ms simple, ~300–600 ms choice | reaction-time norms (neuroscience.md §3.1); backchannels, gaze and fillers live here (§5) |
 | **P1 gap / onset** | the LLM, modelled | **in conversation:** `D_gap(turn_type)` from the end of the other speaker's turn, mode ~200 ms with a right-skewed tail; **otherwise:** `D_onset(kind)` for a choice or plan, ~0.6–2 s (*to verify*) | Stivers et al. 2009 (*verified*: mode 0–200 ms; language means ~7–470 ms; polar answers); Kendrick & Torreira 2015 (*verified*: gaps ≥ ~700 ms mark dispreferred replies); Torreira, Bögels & Levinson 2015 (*verified*: in-breath answers ~576 ms modal) |
 | **P2 speech** | the LLM's stream, timed by the body | each syllable stamped at speech rate (§5.3) | conversational English ~150–190 wpm, ~4–6 syllables/s (*to verify*) |
-| **P1c deliberation cycle** | the LLM, when the first proposal isn't ready to act (PFC) | a modelled cycle cost per cycle, no speech; at most `max_cycles` (Maxim: 2, or 3 with a percept source) and capped in `thought_budget.yaml` | `agent_loop.py:521`, `:3086-3125` on Maxim `origin/main` 7084f561; `[engineering]` cost |
+| **P1c deliberation cycle** | the LLM, when the first proposal isn't ready to act (PFC) | a modelled cycle cost per cycle, no speech; at most `max_cycles` (Maxim: 2, or 3 with a percept source) and capped in `thought_budget.yaml` | `runtime/loop_request.py:738` at 1.3.5; `[engineering]` cost |
 | **P3 act** | an action the thought chose | the action's own world time, through the pipeline | — |
 | **Pn next thought** | the LLM, after a receipt (the follow-up) or a percept | another modelled onset | think → act → perceive; each step sees the world's actual response |
 
 - **Production latency is hidden, not added (BF2-2).** Levinson & Torreira 2015 (*verified*): gaps are ~200 ms while
   producing even one word takes over 600 ms, so responders plan **during** the incoming turn and launch on turn-final
-  cues. The LLM's real latency is absorbed by dilation, and by starting the thought early (§4.5). v1 counted 0.6–1.5 s
-  from the end of the turn, which would make every NPC sound reluctant.
+  cues. The LLM's real latency is absorbed by dilation, and by starting the thought early (§4.5).
 - **Landing may depend on content, deterministically (BF2-2).** Under the dilate policy the host holds the world at
   the segment's earliest landing (`T + D_min`) until the result exists, reads its content class (a refusal, a hard
   answer), then sets the landing from it (later, with an "um" or an in-breath in the gap). That is still a pure
@@ -329,7 +329,7 @@ applied at tick boundaries in canonical order (§9).
   a control record (§4.7), and pinned to the defaults in experiments.
 - **Deliberation cycles are content-dependent delay (O9).** Whether the model asks for another cycle depends on its
   output, so each cycle may only make speech land later, is capped, and counts against the session's dilation budget.
-- **`next_actions` chains** (one reply committing later actions with no further model call, `llm_worker.py:1355`)
+- **`next_actions` chains** (one reply committing later actions with no further model call, `llm_worker.py:1366-1369` at 1.3.5)
   are validated step by step, each when it dispatches, never once at proposal time.
 - **Speech length is not part of a deadline.** Speaking is an action that takes world time in proportion to its
   length, like walking.
@@ -345,9 +345,10 @@ applied at tick boundaries in canonical order (§9).
 - **Speech is interruptible mid-stream.**
   - The stop is a P0 reaction (overlaps resolve within a syllable or two; Schegloff 2000, *to verify*), not an
     instant drop (BF2-11).
-  - **Memory records what was actually said**, the spoken prefix, which the speech receipt carries.
-  - **The unsaid remainder is kept as an interrupted intention** in the next thought's context ("as I was saying…"),
-    never as speech (BF2-11).
+  - **Memory records what was actually said**, the delivered prefix the `cancelled` reply carries (§6.6); the
+    receipt is `sem_stimuli.md` §6.2's and carries no text.
+  - **The unsaid remainder is dropped** (TB3-S5: unvalidated model text never reaches cognition), so BF2-11's "as I
+    was saying…" is lost: a §12.2 divergence (DB-S7) until OD-A25's streaming validates the remainder.
 - **A cancelled thought's late result** is dropped and logged as cancelled.
 - **Maxim's side** builds on its own plans instead of duplicating them: `sem_interruptibility.md` (HA-O12, which says
   nothing can cancel a running action today), and Maxim's own plans for cancellable deliberation; roadmap Phase 3
@@ -390,8 +391,8 @@ without their fixes. It is built with them (Arch B2):
   substrate exists (world_v2 BF-5.2).
 - **Floor-holding in live play (O11a) [after OD-H5]:** a content-free filler, then an account ("let me think") whose
   onset is a parameter in 600–1000 ms (`[engineering]`: our 600–700 ms, Maxim's ~1 s), then a yield after about 1 s of
-  silence following the last filler or account, not 1 s from the turn's end, each threshold a per-world parameter in
-  world time. The **first** filler is chosen from the modelled predicted delay (Clark & Fox Tree 2002, *verified*: *uh*
+  silence following the last filler or account (`[engineering]` after an account), each threshold a per-world
+  parameter in world time, with §4.7's cap on floor-holding acts per turn and its total hold ceiling. The **first** filler is chosen from the modelled predicted delay (Clark & Fox Tree 2002, *verified*: *uh*
   announces a minor delay, *um* a major one), ideally from a metacognitive feeling-of-knowing signal (Smith & Clark
   1993, *verified* in BD-3), never from hardware. What follows may track real lateness: logged, tier 3, and counted
   by a **lateness meter** (gaps caused by lateness, per machine), because listeners hear long gaps as reluctance (BD-4; Roberts et al. 2006). A
@@ -399,7 +400,7 @@ without their fixes. It is built with them (Arch B2):
 
 ### 4.5 Latency and throughput, honestly (DR-B5)
 
-v1 used `dial ≤ W / (N·m)`, a throughput bound. Under dilate, **latency binds first:** while a thought is pending,
+Under dilate, **latency binds first:** while a thought is pending,
 the world can't pass `T + D` until the result arrives, so with wall latency L above `D / dial` it runs at most `D / L`,
 however many workers exist. Over a world interval:
 
@@ -411,13 +412,13 @@ act on a partial stream, so it pays the full latency.
 
 Recomputed with the documents' own numbers (D = 1 s, L = 3 s, dial_max = 20):
 
-| Scene | v1 said | Latency bound |
-|---|---|---|
-| One NPC talking to the player | — | **about 0.33×, below real time,** while it deliberates |
-| The same, through 3 PFC cycles before speaking (the default maximum; the ratio leaves out P1c's modelled cycle cost, which §4.2 adds to D, so it is a lower bound on the wait) | — | **about 0.11× under dilate;** under floor-holding a ~9 s wall wait, past any yield ceiling, so the NPC yields and answers as a new turn |
-| Ten idle NPCs, 2 thoughts per world minute each | ~10× | about 6.7× |
-| Hosted, 16 parallel, 2 s, 20 NPCs, 2 per world minute | 12× | about 1× |
-| Everyone asleep | ~20× | physics-bound, ~20× |
+| Scene | Latency bound |
+|---|---|
+| One NPC talking to the player | **about 0.33×, below real time,** while it deliberates |
+| The same, through 3 PFC cycles before speaking (the default maximum; the ratio leaves out P1c's modelled cycle cost, which §4.2 adds to D, so it is a lower bound on the wait) | **about 0.11× under dilate;** under floor-holding a ~9 s wall wait, past any yield ceiling, so the NPC yields and answers as a new turn |
+| Ten idle NPCs, 2 thoughts per world minute each | about 6.7× |
+| Hosted, 16 parallel, 2 s, 20 NPCs, 2 per world minute | about 1× |
+| Everyone asleep | physics-bound, ~20× |
 
 **What this means for players:** any deliberation slower than its modelled onset puts the world below 1×, including
 for other players in co-op. The levers, in order of size:
@@ -451,7 +452,9 @@ thought; follow-ups per triggering input; effective dial by cause; under floor-h
   makes every reply request one more action can't monopolise an NPC tick after tick, **and** per NPC per world
   minute, so thoughts without a speech trigger (percepts, idle) are budgeted too, and a new message doesn't reset the
   window; tokens per model call (passed as the generation limit and enforced again as a stream cut-off **before**
-  buffering); held-buffer bytes; memory writes and their bytes; `cancel_on` length; a ceiling on `D` per kind; the
+  buffering); held-buffer bytes; memory writes and their bytes; continuation-body and agent-home bytes, checked
+  before the host stores them and at save (ATR-S10); floor-holding acts per turn and the total hold in world time
+  (DB-S6); `cancel_on` length; a ceiling on `D` per kind; the
   liveness ceiling per kind (`inference_placement.md` §2.5); and the host's per-park wall ceiling (this document's §6.6). Under
   floor-holding, holds are rate-limited per triggering speaker, so one guest can't keep an NPC permanently mid-hold.
 - **Exceeding any cap ends the thought** as `thought_failed(reason=budget)`, logged, keeping the spoken prefix as an
@@ -499,7 +502,7 @@ rerun manifest's inference items are owned by `inference_placement.md` §4.2–�
   long time.
 - **No claims, structurally (BD-6).** Fillers and accounts come from a closed vocabulary with an empty proposition
   field; the speaker never stores them as utterances and never credits them. A listener stores the hesitation as a
-  feature of the speech percept (a duration, a filler-present flag), not as words.
+  feature of the speech percept (§6.6's coarse category and a filler-present flag), not as words.
 - **The speed trait (O12) scales the modelled onset, never the yield threshold** (BD-5). A filler-propensity trait is
   a candidate (Bortfeld et al. 2001, *to verify*).
 - **A late answer after a yield returns to the earlier sequence** ("about what you asked…"), a new turn, not a
@@ -517,19 +520,30 @@ rerun manifest's inference items are owned by `inference_placement.md` §4.2–�
 ### 5.2 Speech as a world input (TB2-S1, TB2-S2, DR-S8, Wire S5)
 
 - **A `speak` kind** (`boundaries.md` §6.1): any actor; an NPC only through a thought, a player only through a
-  protocol message. It carries the text.
-- **Stage-1 validator:** the guest-text gate (§6.6) and a per-session rate limit; golden rejection frames.
-- **NPC speech is validated per chunk** (over the held reply until OD-A25), before it reaches any player, independent of the rest of the reply
-  (Arch 2.6).
-- **Memory provenance (TBR-8; O14):** every memory an NPC forms from speech records the speaker, so a prompt-injected
-  memory can be traced to a guest and purged without touching what other players said.
-- **It is logged,** as a world input other actors perceive: replay must reproduce who heard what and which thoughts
-  it cancelled. That is the one exception to "LLM text stays out of the log", and it carries a privacy cost: a shared
-  bug report includes dialogue. Bug reports therefore redact `speak` text by default, keeping lengths and syllable
-  stamps (`boundaries.md` §6.2).
-- **Its receipt** carries the spoken prefix; another NPC hears it through a B-13 sound channel (Phase 4, with sound).
-- **The client renders speech as plain text, BBCode off.** Godot's `RichTextLabel` interprets `[img]` (which loads
-  `res://` and `user://` paths) and `[url]`, so an LLM line must never be markup.
+  protocol message. It carries the text, through §6.6's guest-text gate and a per-session rate limit at stage 1,
+  validated per chunk (over the held reply until OD-A25) before it reaches any player (Arch 2.6).
+- **Memory provenance (TBR-8; O14):** every memory formed from speech records the speaker (§6.6), so a prompt-injected
+  memory can be traced to a guest and purged.
+- **It is logged:** replay must reproduce who heard what and which thoughts it cancelled. That is the one exception to
+  "LLM text stays out of the log", and its privacy cost is `boundaries.md` §6.2's (bug reports redact `speak` text).
+- **Its receipt** is `sem_stimuli.md` §6.2's, carrying no text; what was said is the delivered prefix (§6.6).
+- **What another NPC hears is an arrival** (Phase 4, with sound): its worker hands the agent Maxim's
+  `publish_arrival(state, text, *, source=, origin=, addressed=)` (`agents/base.py:40`; #1729, #1928; in pymaxim 1.3.6,
+  so the lock moves before Phase 4; at 1.3.5 it takes `source` only). The worker builds nothing Maxim's own loop
+  wouldn't: `text` the gated words; `source` the channel, `"speech"` or `"narration"`; `addressed` from the world's
+  named listener (O199), never inferred (the listener's half is Maxim's, lesson 79). `origin` is a closed
+  `InputSource` (`utils/input_source.py`), mapped by speaker:
+
+  | Speaker | `origin` | Trust it grants |
+  |---|---|---|
+  | a player, the host's included | `UNKNOWN` | voice-gated, as Maxim binds game chat: satisfies no approval |
+  | another NPC | `UNKNOWN` | the same, as Maxim binds another agent (`npc_turn`, `voice_turn_gate_1519_approach.md:219`) |
+  | world narration from authored content | `SIM` | a human approver (`HUMAN_APPROVERS`); never on text that renders a guest string, which is `UNKNOWN` |
+
+  No player is the NPC's operator, so none is `OPERATOR`. Searched Maxim (`origin/main` `c4d5e637f`) for an origin
+  naming another agent: its own `UNKNOWN` binding is the answer, so no Phase 3 question is needed.
+- **The client renders speech as plain text, BBCode off:** Godot's `RichTextLabel` interprets `[img]` (loading `res://`
+  and `user://` paths) and `[url]`.
 - **Speech timing is stamped by the server only;** client-supplied speech timing is a refused field (TB2-S6).
 
 ### 5.3 Syllable stamps (OA4; DR-S8)
@@ -571,35 +585,32 @@ What Maxim must offer for Overdrive to run real NPCs, all **[after A]** and draf
 
 | Piece | What it is | Why |
 |---|---|---|
-| **Host-called `step`, `think` and `settle`** (O39) | Overdrive's port and Maxim's function, in §6.6's one signature; `settle` the only writer, applying the host-gated writes (Maxim's cand. A6) and the credit through the agent bus; the continuation split into a host-owned header and an opaque agent-owned body (§6.6); nothing runs on its own thread | the host owns time and order; generate vs apply (OD-A15, OD-A18). Maxim has no inner tool loop (`agent_loop.py:2172`, `:2264`), so the only thing `think` waits on is a model call, but PFC deliberation makes up to 3 by default (`:3110-3111` on f0b1cea4; `llm.deliberation_max_cycles` overrides it, so the host's cap governs) |
-| **The request/reply cut** (replaces v2's "host-supplied gateway") | the request is a value (`inference_placement.md` §2.1, §4.2); produced at the `LLMRouter._complete_text` cut (`router.py:958`), the function's envelope (`inference_placement.md` §2.1) feeding the `PromptBudgeter` (Maxim's `docs/lessons/sim-n-ctx-config-drift.md`); the reply is `complete(text)`, with reserved `cancelled(prefix)` and `truncated(prefix, reason)` variants that bypass the parse-failure template; speech is a top-level field emitted first | the lane sits above the backends, and no router is built (`inference_placement.md`), and the host holds, stamps, cancels and caches (Maxim's answer; Arch 2.1, 2.5, 2.6) |
-| **The deliberation continuation** | a frozen, versioned, pickle-free value, not the whole agent, split by owner (§6.6) | `step` keeps running while a thought is out, so resume must decide staleness against the current agent (Arch 2.2, 2.3) |
-| **World tools vs cognition tools** *(proposed; not adopted)* | resolving cognition tools inside `think` would be an inner tool loop, Maxim's C10 question; until an experiment decides it, cognition tools go through follow-ups like world tools (§6.6) | a recall through a follow-up costs a full L (Arch 1.2, Arch S3) |
-| **A closed tool roster** | the membrane's affordances plus reviewed cognition tools, sealed with the advisor's patterns (`ToolPolicy`, the `Effect` ceiling); engineering, on its own clock | the default registry holds file tools (`runtime/bootstrap.py:132-135`) and `BashTool` (`:27`), and the CLI and embodied runtime add internet tools (`:255-276`); player speech is in the prompt |
-| **`AgentHome`** | one per-agent object routing every store, over `AgentFactory`'s existing `persistence_dir` | the core stores are already per agent (`agents/agent_factory.py:1168-1172`); ten families are still global (embeddings, fear and escalation bridges, DN thresholds, focus and bounds learners, energy, cost, provenance, lane decisions), and the ConceptExtractor thread starts at construction (`runtime/bio_stack.py:654`) |
-| **No pickle on the load path** (issue OD-I3) | Maxim's persistence loads without executing code | `MemoryHub._restore_on_open` → `EmbeddingStore.load` → `np.load(allow_pickle=True)` (`integration/memory_hub.py:719-727`, `similarity/semantic.py:662`): dormant unless `enable_semantic`, on a global file; must land before `AgentHome` makes it reachable from saves (TBR-10) |
-| **The clock seam, split in two** | OD-A2 and OD-A3; the **perceived-time port**, which the host supplies; the tests are §6.6's (Maxim's answer: a no-`__str__` type can't be the guard) | the prompt renders the time (OD-A3); swapping in the host clock alone would hand cognition exact world time (BD-12) |
-| **Keyed substreams** (O40) | OD-A7 (§3.4) | `seed_all` reseeds the process (BD-13); a host-side derivation beside Maxim's would be a second one (Maxim's plan review) |
-| **The leak closure** (OD-A17) | OD-A17; side doors folded into dispatch (OD-A18) | prefetch reads files under the working directory on every input (`agent_loop.py:1571`), past every tool rule (Executor N2; TBR-3, TBR-7) |
-| **World-time staleness** | every staleness and deadline on the machinery clock | the wall thresholds of §1 drop thoughts whatever the world says |
-| **Credit at settle** | OD-A18; robots settle right after dispatch | the cerebellum trains on the sensors read during the call (`agents/tool_bridge.py:864-892`); dopamine's window after an action is 0.3–2 s (Yagishita et al. 2014, *verified* in BD-19); NAc's traces decay ×0.9 **per loop tick** (`decisions/nac.py:3707`), so this depends on step-size-invariant decay (OD-A19, §6.6), not on the clock seam alone |
-| **Valence per D53** | the adapter always self-reports: `neutral` when the measured effect is nil or unverifiable, drive deltas through `measured_drive_transitions` | absent a report, mechanical success books POSITIVE (`runtime/tool_dispatch.py`, D53 block); a strike that changed nothing would teach "striking steel doors works" (BF2-3) |
-| **The robot path drives the same `think`** | a thin driver over the same function; the robot keeps `_complete_text_abandonable` | one deliberation path (Arch 2.4), gated by the robot-parity exit tests OD-EA14 and OD-EA15 (roadmap Phase 3) |
-| **Consolidation, its own bounded host call** (Maxim's owner, 2026-11-19) | world time decides when (the NPC's sleep, §2.4); deterministic units (steps, item counts) bound the compute; the wall clock only as a logged, typed abort; an entry point that doesn't end the session; `save()` stays separate | today consolidation runs only at session end (`integration/session_end.py::end_session`; `_consolidate`'s stages are skipped by `_fits` on a wall allowance) and `MaximHandle.stop` blocks on it (`console/handle.py:741`) |
+| **Host-called `step`, `think` and `settle`** (O39) | Overdrive's port and Maxim's function, in §6.6's one signature; `settle` the only writer, applying the host-gated writes (Maxim's cand. A6) and the credit through the agent bus; the continuation split into a host-owned header and an opaque agent-owned body (§6.6); nothing runs on its own thread | the host owns time and order; generate vs apply (OD-A15, OD-A18). Maxim has no inner tool loop (a tool result waits for the next model call, `runtime/loop_execute.py:272-281` at 1.3.5), so `think` waits only on model calls, up to 3 PFC cycles by default (`runtime/loop_request.py:738`; `llm.deliberation_max_cycles` overrides it, so the host's cap governs) |
+| **The request/reply cut** | the request is a value (`inference_placement.md` §2.1, §4.2), cut at `LLMRouter._complete_text` (`router.py:1067` at 1.3.5), the function's envelope feeding the `PromptBudgeter`; the reply is `complete(text)`, with reserved `cancelled(prefix)` and `truncated(prefix, reason)` variants that bypass the parse-failure template; speech is a top-level field emitted first | the lane sits above the backends and no router is built; the host holds, stamps, cancels and caches (Arch 2.1, 2.5, 2.6) |
+| **The deliberation continuation** | a frozen, versioned, pickle-free value, split by owner (§6.6) | `step` runs while a thought is out, so resume decides staleness against the current agent (Arch 2.2, 2.3) |
+| **World tools vs cognition tools** *(proposed; not adopted)* | cognition tools go through follow-ups like world tools until Maxim's C1 experiment decides an inner loop (§6.6) | a recall through a follow-up costs a full L (Arch 1.2, Arch S3) |
+| **A closed tool roster** | the membrane's affordances plus reviewed cognition tools, sealed with the advisor's patterns (`ToolPolicy`, the `Effect` ceiling) | the default registry holds file tools and `BashTool` (`runtime/bootstrap.py:133-138` at 1.3.5); internet tools join only under the launch cap (`:256-277`); player speech is in the prompt |
+| **`AgentHome`** | one per-agent object routing every store, over `AgentFactory`'s `persistence_dir` | the core stores are per agent (`runtime/agent_factory.py:1083-1090`); ten families are still global, and the ConceptExtractor thread starts at construction (`runtime/bio_stack.py:656-660`) |
+| **No pickle on the load path** (OD-I3) | fixed in 1.3.5 (#1685: `np.load(allow_pickle=False)`, `similarity/semantic.py:682`) | the embedding store is still one global file (`memory_hub.py:246`), an `AgentHome` family |
+| **The clock seam, split in two** | OD-A2 and OD-A3: the machinery clock, and the **perceived-time port** the host supplies; the tests are §6.6's | 1.3.5 ships the types (`time/agent_time.py`: `MachineryClock`, `PerceivedTime`, `NoCalendar`) with no production caller; host-clock swapping alone would hand cognition exact world time (BD-12) |
+| **Keyed substreams** (O40) | OD-A7 (§3.4) | `seed_all` reseeds the process (BD-13) |
+| **The leak closure** (OD-A17) | side doors folded into dispatch (OD-A18) | prefetch reads files under the working directory on every input (`loop_controller.py:1101-1104` at 1.3.5), past every tool rule (TBR-3, TBR-7) |
+| **World-time staleness** | every staleness and deadline on the machinery clock | §1's wall thresholds drop thoughts whatever the world says |
+| **Credit at settle** | OD-A18; robots settle right after dispatch | the cerebellum trains on sensors read during the call (`embodiment/tool_bridge.py:864-891`); dopamine's window is 0.3–2 s (Yagishita et al. 2014, *verified* in BD-19); NAc's traces decay ×0.9 **per loop tick** (`decisions/nac.py:3707`), so this depends on #1361 S3a and S3b (OD-A1, §6.6) |
+| **Valence per D53** | the adapter always self-reports: `neutral` when the measured effect is nil or unverifiable, drive deltas through `measured_drive_transitions` | absent a report, mechanical success books POSITIVE (`runtime/tool_dispatch.py:332-366`); a strike that changed nothing would teach "striking steel doors works" (BF2-3) |
+| **The robot path drives the same `think`** | a thin driver; the robot keeps `_complete_text_abandonable` | one deliberation path (Arch 2.4), gated by OD-EA14 and OD-EA15 |
+| **Consolidation, its own bounded host call** (Maxim's owner, 2026-11-19) | world time decides when (the NPC's sleep, §2.4); deterministic units bound the compute; the wall clock only as a logged, typed abort; `save()` separate | 1.3.5's `MaximHandle.rest()` (`console/handle.py:743`) consolidates without ending the session but isn't bounded by deterministic units; `stop` (`:790`) takes a `Deadline` |
 
 **Front gate: what Maxim already has, which tier A must build on, not beside (MP-B1):** `AgentFactory` and its
 `persistence_dir`; the advisor's patterns, not the advisor itself (it is a quarantine with one hard-coded tool, no
 injected backend and a process-wide offline latch); `ExperienceClockDriver` and
 its stepped-world declaration (#1361 S2, Q8; #1361 "adds no clock"); `seeding.py::make_agent_rng`; `_StepClock` and
 `LockstepTime`, which already patch `time` for lockstep runs; `tool_failure_credit.md` (#1200, TF1–TF3) and the D53
-NEUTRAL tier, which propose and settle amend; `ENTITY_FORMAT_VERSION`; `sem_interruptibility.md`. The upstream drafts
-own that survey; this part only depends on its outcome.
+NEUTRAL tier, which propose and settle amend; `ENTITY_FORMAT_VERSION`; `sem_interruptibility.md`.
 
-### 6.2 What Overdrive builds now **[now: the `phase1/agents` PR]**
+### 6.2 What Overdrive builds now **[now: the agent line, cut in parts by `reviews/agents_audit/audit.md` §3, O228]**
 
-- **`AgentPort`: `step`, `think` and `settle`, all called by the host (O39)** (v2's host service protocol and
-  `request_thought` are deleted: a callback from the adapter to the host ran the wrong way, and with requests as
-  values nothing needs it).
+- **`AgentPort`: `step`, `think` and `settle`, all called by the host (O39), in §6.6's signature and codec.**
 - **`StepOutput`, `Pending`, `Reply` (with `cancelled(prefix)` and `truncated`), `ThoughtOutput`, receipts and thought
   requests** as frozen, versioned types with golden fixtures; the continuation as an opaque, versioned blob in the
   agent home, with a save/load round trip.
@@ -612,28 +623,20 @@ own that survey; this part only depends on its outcome.
   deliberation, follow-ups after receipts, `next_actions` chains, partial and cancelled replies, and stale thoughts.
   It may script fillers as fixed outputs for interface tests only, and the tests say so (OA3). Every [now] test in this part runs
   against it. It is a test double, never shipped as an NPC, and the tests say so.
-- **Real Maxim** behind `engine.adapters.agents` is a **strict red gate** (`xfail(strict=True)`) until tier A ships,
+- **Real Maxim** behind `simcore.adapters.agents` is a **strict red gate** (`xfail(strict=True)`) until tier A ships,
   with the reason naming the missing piece. The lane never uses Maxim's router; its backends are the transports (O46, `inference_placement.md`).
 - **The membrane's synchronous path.** Today `StructureModulator.execute` applies the act within the call. After the
   boundaries split it calls the applier synchronously with no log, under a TEMPORARY marker scheduled for
-  `phase1/agents` (not
-  `phase1/sim-clock`, which can't remove it; Arch S5). `phase1/agents` replaces it: `execute` only parses, checks the
+  `phase1/agents` (Arch S5), whose part 8 replaces it: `execute` only parses, checks the
   bound actor and appends the intent to the stepping agent's outbox, returning a pending, `neutral` result.
-- **The PR's place:** after `phase1/sim-clock` (it needs the intent record and the tick) and before `phase1/lanes`
-  (which brings the threads, the barrier's concurrency and the meters) (`world_model.md` §10).
 
 ### 6.3 The agent lane and the barrier (Arch B1, DR-B1)
 
-This replaces `realtime_lanes_coop.md` §4.1's "the simulation lane owns `Simulation` (and through it World and
-agents)" and "agents step inside the simulation lane's tick" (§11).
-
-- **One worker process per real agent (O13).** Each real Maxim agent runs in its own process, started with
-  `spawn` (the offline latch refuses `fork` and `forkserver`), its environment, working directory and home as §6.6
-  sets them, prefetch off, and the latch engaged after the host pipe is open. Model calls stay host-side, in inference
+- **One worker process per real agent (O13).** Each real Maxim agent runs in its own fresh interpreter, never forked
+  (§6.6's `Popen`; the offline latch refuses `fork` and `forkserver`), with prefetch off. Model calls stay host-side, in inference
   gateways (O47; `inference_gateway.md` §2). The process boundary contains the leak paths Maxim hasn't closed yet:
-  they reach an empty directory and a refused socket, not the host (TBR-5). **The channel, the environment
-  allowlist, the codec, failure handling and the test double's place behind the channel are §6.6;** v3's "test double
-  in-process" and "scrubbed environment" are superseded there.
+  they reach an empty directory and a refused socket, not the host (TBR-5). The channel, the environment, the codec
+  and failure handling are §6.6's.
 - **One owner per agent.** Its `step`, `think`, `settle`, `consolidate` and any push into its body run serialised in its worker.
   With generate vs apply nothing writes agent state from anywhere else.
 - **The barrier.** The host steps tick T+1 only when every agent is **parked**: returned from `step`, `think` or
@@ -642,7 +645,7 @@ agents)" and "agents step inside the simulation lane's tick" (§11).
 - **Agent isolation.** The worker process gives it by construction for real agents. Tier A still proves it inside
   one process (OD-EA6: one agent's digest is the same alone, alongside another, reversed and concurrent; DR-S5),
   because Maxim's own simulation hosts several agents in one process.
-- **Meters (B5):** park and release per NPC per tick, now a channel round trip (§6.6 gives its cost, budget and levers), **pipe round trip per park** and **memory per worker** (both measured before Phase 4 commits to O13), adapter
+- **Meters (B5):** park and release per NPC per tick, a channel round trip (§6.6 gives its cost, budget and levers), and **memory per worker** (both measured before Phase 4 commits to O13), adapter
   push and strip, thinking-lane overhead.
 
 ### 6.4 Propose, receipt, settle (Wire S12, Arch S13, X-6)
@@ -651,13 +654,14 @@ agents)" and "agents step inside the simulation lane's tick" (§11).
   `tile_and_client.md` §3.3's `intent_result` on the wire.
 - **Each receipt is credited exactly once,** through `settle` (stale: `sem_stimuli.md` §6.2). A test asserts it. Under
   O6 there is no second path (`execute`'s return) to double-book, once Maxim folds its parallel and agent-fallback
-  dispatch into the same split (`tool_dispatch.py:1290-1291`; TBR-6).
+  dispatch into the same split (tracked exceptions at 1.3.5: `execute_parallel_actions`, `tool_dispatch.py:784`;
+  `book_agent_fallback_failure`, `:1419`; TBR-6).
 - **Every minted pid settles exactly once (Maxim's review of v5; OD-EA16).** Each invocation pid an agent mints
   comes back in exactly one terminal receipt, executed or a typed refusal; no receipt arrives without a minted pid;
   a refusal receipt is the pid's outcome, not a physical event, and a refusal's pid never appears in a GL3.B2 row
   (Maxim's review of v6). The host's refusals, deferrals past a budget and
   drops all end in a typed refusal receipt carrying the pid, so none is orphaned; a dead worker's in-flight pids get
-  `agent_failed` refusals (O44).
+  `agent_down` receipts (O44; `sem_stimuli.md` §6.2).
 - **Settle feeds NAc's existing eligibility traces,** not a second credit path. Dispatch/settle is an engineering
   refactor behind a bit-identical state-digest parity guard, with robots settling right after dispatch; delayed settle
   happens only when a host chooses it (O15a). A delay sweep that measures credit accuracy must include intervening
@@ -669,9 +673,10 @@ agents)" and "agents step inside the simulation lane's tick" (§11).
   world's drift (BF2-3).
 - **The credit path never reads instruments.** Per-actor binding gives each NPC perceiver-relative sensors, so B-13
   and credit agree (Arch S13).
-- **Stale is context, never credit** (lesson 9). Maxim books every `success=False` as NEGATIVE. The refusal-kind key
-  (OD-A16) must be **promoted** through the bridge, because `agents/tool_bridge.py:580-582` drops `result.metadata` on
-  failure and `runtime/tool_dispatch.py:370` books NEGATIVE before any valence is read; the same holds for any settle key
+- **Stale is context, never credit** (lesson 9). At 1.3.5 Maxim books a modulator's `success=False` as NEGATIVE, while
+  its gate refusals book nothing (`_learning_nac`, `tool_dispatch.py:629-636`, #1315). The refusal-kind key (OD-A16)
+  must be **promoted** through the bridge, because `embodiment/tool_bridge.py:580-582` drops `result.metadata` on
+  failure and `tool_dispatch.py:622-623` books NEGATIVE before any valence is read; the same holds for any settle key
   (X-6). v1 sends no stale refusal and withholds its credit (`sem_stimuli.md` §6.2), so stale's divergence is closed
   for v1; the promotion is still needed for `call_error`, `wrong_target`, and a later `stale` kind.
 - **A malformed call is a cognitive error, not a tool failure** (lesson 7).
@@ -682,204 +687,208 @@ agents)" and "agents step inside the simulation lane's tick" (§11).
   since the cerebellum and NAc key on them (lesson 10).
 - **The adapter refuses a call whose modulator's bound actor isn't the agent it is stepping.** Test: two NPCs and a
   deliberately shared entity go red without the check.
-- **The membrane factory takes a frame source and returns intents in `StepOutput`, never `World`** (`boundaries.md`
-  §7.1; the v2 intent sink is deleted, O6a).
+- **The NPC builder's capabilities** are `sem_stimuli.md` §6.1's: its `BoundFrame` source and outbox, never `World`.
 - **Maxim-side:** an acting-entity context reaches `execute` only **opt-in**, declared by the modulator (for example a
   class attribute `accepts_actor = False` that the bridge checks). Injecting a new key into every modulator's
   `params` would make strict modulators, Overdrive's included, refuse every call after an upgrade (MP-S12).
 
-### 6.6 The contract's edges (v3.1; the npcs_v3 review)
+### 6.6 The contract's edges (v3.1, folded at v3.5 with `reviews/npcs_v3_1/`)
 
-v3 named the mechanisms; the five-lens review of it (`reviews/npcs_v3/`) found where their edges weren't pinned. This
-section pins them. Where it and an earlier section differ, this section wins, and the earlier text points here.
+v3 named the mechanisms; the npcs_v3 review found where their edges weren't pinned, and the v3.1 delta
+(`reviews/npcs_v3_1/`) where the pins failed. This section pins them; where it and an earlier section differ, it wins.
 
 **The worker channel is a registered gate (Exec B1, TB3-B1, Arch S4, S7; `boundaries.md` §5.3, §5.4)** **[now]**
-- **The process:** `subprocess.Popen([sys.executable, "-I", "-m", <worker entry>], env=<allowlist>,
-  cwd=<agent home>, close_fds=True, pass_fds=(<child end>,))` over a `socket.socketpair()`. Never `multiprocessing`:
-  its `Connection.recv()` unpickles, so a compromised worker could run code in the world server. The determinism and
-  isolation scans ban `multiprocessing`, `pickle`, `marshal` and `shelve` in `engine.host` and `engine.adapters`.
-- **The environment is an allowlist, not a scrub:** nothing from the host's environment passes except the variables
-  the worker needs, each named: `PYTHONHASHSEED` (pinned per run and recorded in the log header), `OMP_NUM_THREADS`,
-  `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` = 1 (recorded), and a minimal `PATH`. `HOME`, `XDG_*`, `TMPDIR` and
-  `HF_HOME` are set under the agent home. No keys, no `MAXIM_*`, and the host's `HOME` never passes through: v3.1's
-  interim `MAXIM_DATA_HOME` is dropped, since Maxim's A4 waits for A1 (`AgentHome`) (Maxim's plan review), so
-  OD-A17's env-read test allows no read. The offline latch engages after the channel opens.
-<!-- contract: codec.kinds: step resume settle consolidate save load shutdown step_output pending thought_output ack error(code) | not: boundaries.md PhysicalEventId caused_by -->
-- **The codec:** length-prefixed frames, each a versioned, closed-schema JSON object through the strict decoder
-  (`boundaries.md` §9.1), with size budgets checked before allocation. Message kinds are closed per direction: host to
-  worker `step`, `resume`, `settle`, `consolidate`, `save`, `load` (every spawn begins with it, carrying the function envelopes), `shutdown`; worker to host `step_output`, `pending`,
-  `thought_output`, `ack`, `error(code)`. Each intent in `step_output` carries its invocation pid (opaque to the host; null until Maxim's
-  G17 stage builds `PhysicalEventId`, then any non-null value that isn't a pid is refused);
-  each receipt in `settle` and each event in `step`'s frame that an intent caused carries it as `caused_by`. An unknown kind, field or version ends the agent (below).
-- **One actor per channel,** bound at spawn: every frame's actor id must equal it.
-- **Everything from the worker is untrusted input.** Stage 1 (`engine.intents.parse_action`, the guest-text gate, the
-  memory-write gate) runs **in the host** on decoded values. `boundaries.md` §5.4's assumption that Maxim objects need
-  no input primitive no longer holds across the process: an `Entity` target arrives as a stable id and is re-checked
-  in the host. The agent-owned continuation body (below) is bytes the host stores and returns, never decodes.
-- **Tests [now]:** golden rejection frames for every refusal; a planted pickle frame refused without being
-  unpickled; a frame from the wrong actor refused. **The test double runs behind this channel in a spawned worker,**
-  so every [now] determinism test exercises the shipped path: spawned workers, the codec and the barrier's merge
-  (DET-S3).
-<!-- contract: agent_failed.reasons: hung crashed protocol build | not: agent_failed `agent_failed(npc, reason)` agent_ready data/agents/thought_budget.yaml sem_stimuli.md -->
-- **A hung or dead worker never freezes the world (Arch S6, TB3-S10, DET-S4).** A worker that doesn't park within the
-  host's per-park wall ceiling (`data/agents/thought_budget.yaml`), exits, or sends a refused frame is killed. The
-  host logs `agent_failed(npc, reason)` as a record, treats the NPC as parked and inert
-  (its body processes go on; it takes no actions), and flags the run tier 3. Restarting it from its last saved home is
-  an explicit host control record that opens a new log segment (O45; its in-flight pids: §6.4, O44). **The lifecycle
-  records** are `agent_ready`, logged when the worker is ready and at each restart, and `agent_failed`, whose closed
-  reasons are `hung`, `crashed`, `protocol` and `build`, for a refused worker build or binding table (`sem_stimuli.md` §3.2, §4.5).
-- **The worker is a container, not a sandbox (TB3-S6).** It runs as the user and can read what the user can. It
-  contains the paths Maxim's code takes by default (working directory, home, environment, keys, outbound network); a
-  hostile process needs an OS sandbox (macOS `sandbox-exec`, Linux seccomp and namespaces, Windows AppContainer).
-  Deferred by name (O30; roadmap Phase 4): with guests present, real NPCs need the OS sandbox too, and on a platform
-  without one (Windows today) guest sessions with real NPCs are refused.
-- **The host never latches itself (TBR-4, TB3-S7).** The host refuses to start with `MAXIM_OFFLINE` set in its own
-  environment (a start-up check, **[now]**), since `import maxim` would latch the world server. Who
-  imports `maxim`, before and after the adapter is split, is `boundaries.md` §8.1's.
-- **Its cost (Exec S4):** every park is a round trip. 20 NPCs × 200 ticks per wall second × 50–200 µs per round trip
-  is 0.2–0.8 wall seconds per second spent on the barrier alone, enough to make 20× unreachable. B5 gets a budget for
-  it, and the levers are: only agents due this tick (by rate divisor, §2.1) get a round trip; frames go as deltas;
-  idle agents step at a coarser divisor. Inlining agents back into the host would undo O13, so it is a design decision
-  against O13, not a measurement (Arch N1).
+- **The process:** `subprocess.Popen([sys.executable, "-s", "-P", "-m", <worker entry>], env=<allowlist>,
+  cwd=<agent home>, stdin=DEVNULL, stdout=DEVNULL, stderr=<a bounded file in the agent home>, close_fds=True,
+  pass_fds=(<child end>,))` over a `socket.socketpair()`; the host closes its copy of the child end at once and reaps
+  with `wait()` (ATR-N1). Never `-I`: it implies `-E`, which ignores `PYTHONHASHSEED` (ATR-B1); `-s -P` keeps the
+  agent home, which the model can write, off `sys.path`. Never `multiprocessing`: its `Connection.recv()` unpickles.
+  The scans ban `multiprocessing`, `pickle`, `marshal` and `shelve` in `simcore.host` and `simcore.adapters`.
+- **The environment is an allowlist, not a scrub:** only named variables pass: `PYTHONHASHSEED` (pinned per log
+  lineage and recorded in the header, so a restore keeps it; DB-S4), `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and
+  `MKL_NUM_THREADS` = 1, a minimal `PATH`, and `HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME`, `TMPDIR`
+  and `HF_HOME`, each set under the agent home, since an unset `HOME` falls back to the real one (ATR-B2). No keys, no
+  `MAXIM_*`. The worker sets its own `RLIMIT_AS`, `RLIMIT_NOFILE` and `RLIMIT_FSIZE` before importing Maxim (ATR-S10),
+  and engages the offline latch after the channel opens.
+- **The codec:** length-prefixed frames, each one closed-schema JSON object through the strict decoder
+  (`boundaries.md` §9.1), sized before allocation, carrying `codec_version` (1), `kind` and `actor_id`. The kinds and
+  their whole field sets (no later part adds a field; each kind bumps `codec_version` to change):
+
+<!-- contract: codec.kinds: load hello step step_output resume pending thought_output settle consolidate save purge shutdown ack error | not: -->
+| Kind | Direction | Fields |
+|---|---|---|
+| `load` | to worker, first on every spawn | `npc_key`, `session_id` (sim_core §14), the function envelopes, `registry_digest`, `bindings_digest`, `snapshot` (the agent-home snapshot's digest, or null for a fresh agent) |
+| `hello` | to host, the reply to `load` (ATR-N2) | `pymaxim`, the roster seal's digest, `hash_flag` and `hash_probe` (`sys.flags.hash_randomization` and the hash of a fixed string, refused unless they match a reference child's), `threads` (the baseline name multiset, `sem_stimuli.md` §4.4) |
+| `step` | to worker | `now_tick`, `dt_ticks`, `frame`: the actor's own `BoundFrame` (`sem_stimuli.md` §4.2), never the published world (ATR-S9) |
+| `step_output` | to host | `intents` (each `boundaries.md` §6.2's record less the ticks the host stamps, with its `pid`), `speak`, `requests` (thought requests), `writes`, `checks` (below) |
+| `resume` | to worker | `thought_id`, `reply`: null to start a thought, else `complete(text)`, `cancelled(prefix)` or `truncated(prefix, reason)` (ATR-N2, Exec N4) |
+| `pending` | to host | `thought_id`, `request` (`inference_placement.md` §2.1's canonical request), `checks` |
+| `thought_output` | to host | `thought_id`, `outcome` (`done` or `abandoned`), `speech`, `intents`, `writes`, `retrievals`, `checks` |
+| `settle` | to worker | `receipts` (`sem_stimuli.md` §6.2), `writes` (gated, in canonical order) |
+| `consolidate` | to worker | `units` (its deterministic bound, §6.1) |
+| `save` | to worker | none: the worker snapshots its home atomically (write, then rename) |
+| `purge` | to worker | `source_actor`, `source_session` (ATR-S6) |
+| `shutdown` | to worker | none |
+| `ack` | to host | `of` (the kind acknowledged); for `save`, `snapshot` and `body` (the continuation bodies' bytes, within their budget); for `purge`, `purged` (the record ids removed); `checks` |
+| `error` | to host | `code`, from the codec's closed vocabulary |
+
+- **The pid** is Maxim's frozen `PhysicalEventId` (`agent_id`, `session_id`, `seq`; join form
+  `"{agent_id}:{session_id}:{seq}"`, `docs/plans/autonomic_layer.md:325-335` at Maxim `c4d5e637f`), sent in join form or
+  null. No Maxim release mints one yet (`EventSequencer` is G17's), so real Maxim sends null; the double mints one
+  (§6.4). A non-null pid whose `agent_id` isn't the channel's `npc_key`, whose `session_id` isn't the host's, or whose
+  `seq` doesn't rise is refused; the host copies it, never mints it. Each receipt and frame event an intent causes
+  carries it as `caused_by` (`sem_stimuli.md` §4.2, §6.2).
+- **`checks`** carries what the host can't see inside the worker: the thread names at the park (ATR-S5), a count of
+  calls per model door (ATR-S4, below), and the value-check bites (`sem_stimuli.md` §4.4).
+- **One actor per channel,** bound at spawn: every frame's `actor_id` must equal it.
+- **Everything from the worker is untrusted input.** Stage 1 (`simcore.core.intents`, the guest-text gate, the
+  memory-write gate) runs **in the host** on decoded values; an `Entity` target arrives as a stable id and is
+  re-checked there (`boundaries.md` §5.4). The continuation body is bytes the host stores and returns, never decodes.
+- **A protocol violation ends the agent; a refused value doesn't (ATR-S3).** Framing, an unknown kind, field or
+  version, the wrong actor, an oversize frame, a pid that fails the check above or a reply contradicting the host
+  header end it (`agent_failed(protocol)`). A value a well-formed frame carries and stage 1 refuses (an intent, a
+  line the guest-text gate refuses, a write over budget or for another NPC) gets its refusal receipt or
+  `thought_failed(reason=validation)`, and the agent lives, so no guest can switch an NPC off by talking to it.
+- **Tests [now]:** golden rejection frames for every refusal; a planted pickle frame refused unread; a frame from the
+  wrong actor refused; the double runs behind this channel in a spawned worker, so every [now] determinism test
+  exercises the shipped path (DET-S3).
+<!-- contract: agent_failed.reasons: hung crashed protocol build | not: `agent_failed(npc, reason)` agent_ready data/agents/thought_budget.yaml sem_stimuli.md agent_down save load -->
+- **A hung or dead worker never freezes the world (Arch S6, TB3-S10, DET-S4).** A worker that doesn't park within
+  its ceiling (per message kind, so a large `save` or `load` isn't `hung`; `data/agents/thought_budget.yaml`), exits,
+  or commits a protocol violation is killed. The host logs `agent_failed(npc, reason)`, treats the NPC as parked and
+  inert (its body halts, `sem_stimuli.md` §4.5; tissue goes on), cancels its intents not yet applied and its
+  thinking-lane requests, each pid settling as `agent_down`, and flags the run tier 3. The closed reasons are `hung`,
+  `crashed`, `protocol` (a byte budget breached included) and `build` (a refused worker build or binding table,
+  `sem_stimuli.md` §3.2, §4.5). Restarting from the last snapshot (never the live, possibly torn home; ATR-S8) is a
+  host control record that opens a new log segment (O45); `agent_ready` is logged when the worker is ready and at
+  each restart.
+- **The worker is a container, not a sandbox (TB3-S6).** It runs as the user and can read what the user can, the
+  per-install HMAC key that guards agent homes included, so it could forge a home a later load trusts (ATR-N7). It
+  contains Maxim's default paths (working directory, home, environment, keys, outbound network); a hostile process
+  needs an OS sandbox (O30; roadmap Phase 4): with guests present, real NPCs need one, and on a platform without one
+  guest sessions with real NPCs are refused.
+- **The host never latches itself (TBR-4, TB3-S7):** it refuses to start with `MAXIM_OFFLINE` set. Who imports
+  `maxim` is `boundaries.md` §8.1's; after the split, a test asserts `maxim` is absent from the host's `sys.modules`.
+- **Its cost (Exec S4):** a round trip per park, 0.2–0.8 wall seconds per second at 20 NPCs × 200 ticks × 50–200 µs,
+  budgeted in B5; only agents due this tick (§2.1) get one. Inlining agents would undo O13 (Arch N1).
 
 **Who writes, and who owns the continuation (Arch B1, B2, S1)**
-- **The port, in one signature (Exec N7, Arch N3, DET-N1).** Overdrive's `AgentPort`, in integer ticks:
-  `step(now_tick, dt_ticks, frame) -> StepOutput`; `think(handle, reply | None) -> Pending(request) | ThoughtOutput`;
-  `settle(receipts, writes) -> ack` (O39). Maxim's embedded function is `step(agent, world_dt_us, frame)`;
-  the adapter converts ticks to microseconds through the fixed schedule (§9).
-- **`settle` is the only writer, host-called (O39).** Memory writes, retrieval strengthening (below) and any other
-  store change leave `step` and `think` as values. The host gates them (own memory only, provenance stamped, budget),
-  orders them canonically (§9), and passes them to `settle` with the receipts; `settle` applies writes and credit by
-  publishing through Maxim's agent bus, never into the stores directly (Maxim's cand. A6, under B2's digest).
-- **The continuation is split by owner.** The **host-owned header** is a frozen value the host keeps and never sends
-  out to be returned: thought id and kind, the triggering input id, the budget counters, the PFC cycle index and
-  `max_cycles`, `basis_seq` (O38), each segment's modelled landing tick, cancel status, the
-  delivered prefix, the in-flight requests and any `held_reply` (`inference_placement.md` §4.2). The **agent-owned body** (the partial proposal, the transcript, enrichment results, the loop
-  locals that aren't values yet) stays in the worker, saved in the agent home, and reaches the host only as opaque
-  bytes for saving. The host enforces budgets from its header, so a guest-injected follow-up chain can't reset them;
-  a worker reply that contradicts the header is a protocol error.
-- **The lifecycle, end to end:** a thought request (from `StepOutput` or a follow-up) is stamped by the host with its
-  kind's deadline and landing ticks (outside the cache key, `inference_placement.md` §2.1; DET-N2, Arch S5) → the
-  model call runs in the host's thinking lane → the host holds the reply → at the segment's landing tick the host resumes `think` → either
-  another `Pending` (the next PFC cycle, counted) or a `ThoughtOutput` → its intents, speech and writes pass their
-  gates → intents apply in the world → receipts → `settle` with receipts and gated writes → any follow-up is a new request
-  under the same triggering input's budget.
-- **Staleness is Maxim's hybrid §A.1b.5 (O38).** A reply is stale only when a non-self-caused event on a tracked
-  right arrives after `basis_seq`, the agent's afferent-scheduler high-water seq (Maxim `thalamic_relay.md` §5.5,
-  `preempted_since`): the header holds a copy, never computes it, and LLM-proposal staleness waits on GL3.B7.
-  Tracked rights are declared preemption rights (TR6; today only `nociceptive_fast`'s); a non-danger track counts
-  only when a plan rung names it (Maxim's owner). **The embedded efference copy:** attribution (GL3.B2's pid join,
-  `thalamic_relay.md` §5.2) works only if every receipt and frame event an intent causes carries its pid (the codec
-  above; `tile_and_client.md` §3.1). B2's dispatch, the `_run_started` equivalent, draws it from the agent's own
-  `EventSequencer` inside the worker: the sequencer owns the mint, GL3.B2 the contract, and the host only copies it.
-  The executor's `invocation_id` (`uuid4`, `executor.py:512`) is never the pid or a join key. On a stale reply the agent returns a re-plan `Pending` (counted) or `ThoughtOutput(abandoned)`. Tracked-right
-  events reach the agent through `step`'s frame; Maxim keeps this out of B2.
+- **The port, in one signature (Exec N7, Arch N3, DET-N1).** `step(now_tick, dt_ticks, frame) -> StepOutput`;
+  `think(thought_id, reply | None) -> Pending(request) | ThoughtOutput`; `settle(receipts, writes) -> ack` (O39), in
+  integer ticks. Maxim's embedded function is `step(agent, world_dt_us, frame)`; the adapter converts through §9.
+- **`settle` is the only writer, host-called (O39).** Memory writes, retrieval strengthening and any other store change
+  leave `step` and `think` as values; the host gates them (own memory only, provenance, budget), orders them (§9) and
+  passes them to `settle`, which publishes through Maxim's agent bus (cand. A6). A write inside the worker that isn't a
+  value (a background thread, a strengthening on a model door) is shown by `checks` and an agent-home digest across
+  `step` and `resume` in tests (ATR-S5); OD-A12's thread and OD-A18's census gate removing the real-Maxim red gate.
+- **The continuation is split by owner.** The **host-owned header** never leaves the host: thought id and kind, the
+  triggering input id, the budget counters, the PFC cycle index and `max_cycles`, `basis_seq` (O38), each segment's
+  landing tick, cancel status, the delivered prefix, the requests not yet landed and any `held_reply`, saved in the
+  save's host header (`inference_placement.md` §4.2; O230). The **agent-owned body** (partial proposal, transcript,
+  enrichment, loop locals) stays in the worker and reaches the host only as `ack.body` for saving. The host enforces
+  budgets from its header; a reply that contradicts it, or a `ThoughtOutput.speech` that isn't the delivered speech
+  (host-delivered speech is authoritative; ATR-S2), is a protocol violation.
+- **The lifecycle:** a request (from `StepOutput` or a follow-up) is stamped by the host with its kind's deadline and
+  landing ticks (outside the cache key; DET-N2) → the call runs in the thinking lane → the host holds the reply → at
+  the landing tick the host sends `resume` → another `Pending` (counted) or a `ThoughtOutput` → its intents, speech
+  and writes pass their gates → intents apply → receipts → `settle` → any follow-up is a new request under the same
+  triggering input's budget.
+- **Staleness is Maxim's hybrid §A.1b.5 (O38).** A reply is stale only when a non-self-caused event on a tracked right
+  arrives after `basis_seq`, the agent's afferent high-water seq (`thalamic_relay.md` §5.5, `preempted_since`): the
+  header holds a copy, never computes it; LLM-proposal staleness waits on GL3.B7. Tracked rights are declared
+  preemption rights (TR6; today only `nociceptive_fast`'s). **The embedded efference copy:** attribution (GL3.B2's pid
+  join, §5.2) needs every receipt and frame event an intent causes to carry its pid (above). B2's dispatch draws it
+  from the agent's `EventSequencer` inside the worker; the executor's `invocation_id` (`uuid4`) is never the pid. On a
+  stale reply the agent returns a re-plan `Pending` (counted) or `ThoughtOutput(abandoned)`.
 
 **Determinism at the edges (DET-B1 to B3, S1, S2, S5 to S7)**
-- **`think` resumes only at the segment's modelled landing tick,** never when the reply arrives. A reply that arrives
-  early is held by the host. One that arrives late, under dilate, lands at the tick the world waited at; under
-  floor-holding, the tick it lands at is logged as `reply_landed(thought, tick)`, a host record a rerun consumes.
-  Test: a plant that resumes on arrival makes a rerun with instant cached replies diverge, and goes red.
-- **`cancelled(prefix)` and `truncated(prefix)` carry the delivered speech** (reasons: `inference_placement.md` §2.6)**:** the host-validated syllables already
-  emitted to the world by the cancel tick (§5.3), in world time. Tokens streamed beyond them are discarded and never
-  reach cognition (TB3-S5). A chunk the guest-text gate refuses mid-stream ends the reply as
+- **`resume` comes only at the segment's landing tick,** never on arrival; replies are held whole until OD-A25
+  streams them, so the landing tick is the resume tick (DB-S1). Late under dilate, it lands where the world waited;
+  under floor-holding, at the tick logged as `reply_landed(thought, tick)`. Test: with the double folding its step
+  count into `think` (§3.1), a plant that resumes on arrival goes red at 1× against 20× (Exec B2, DB-B3).
+- **`cancelled(prefix)` and `truncated(prefix)` carry the delivered speech** (reasons: `inference_placement.md`
+  §2.6): the validated syllables stamped before the cancel tick plus the P0 stop latency (§4.3; DB-N3). Tokens beyond
+  them never reach cognition (TB3-S5). A chunk the guest-text gate refuses ends the reply as
   `truncated(prefix, reason=validation)` (Arch N6).
-- **The planted-render guard plants in the machinery clock** (an instant with unusual seconds, TZ pinned, checked in
-  raw, clock, date and duration forms), and adds an **offset test end to end, offset and scale only at render level on a frozen store**
-  (erratum 2026-11-19: a scaled machinery clock legitimately changes decay end to end): runs whose machinery clocks
-  differ, with identical perceived-time bins, must render byte-identical prompts. That catches a
-  rendered duration (`f"{now - t:.0f}s ago"`) and a rendered order, which a sentinel instant can't (BF3-7).
+- **The planted-render guard plants in the machinery clock** (an unusual instant, TZ pinned, in raw, clock and date
+  forms). End to end, an **offset-only** test: runs whose machinery clocks differ by an offset render byte-identical
+  prompts; offset and scale only at render level, on a frozen store with the perceived-time port stubbed (DB-S3). A
+  planted pair 5 ms apart must render unordered.
 - **Floor-holding events are host records:** `floor_event(npc, filler | account | yield, tick, cause = modelled |
-  lateness)`. A run with any lateness-caused event is tier 3 for reruns; tier-1 replay reads the records (DET-S1).
+  lateness)`. A rerun feeds `floor_event` and `reply_landed` instead of re-deciding them, so a floor-holding session
+  reruns at tier 2 (DB-S2, DET-S1; `boundaries.md` §6.3).
 - **Cache repeats are numbered** by `inference_placement.md` §4.2's occurrence rule (DET-S2).
 - **Resume equivalence:** saving and loading an agent mid-thought, then continuing, gives the same digest as a
-  continuous run; tested with the double [now] (DET-S5).
-- **No lateness reaches cognition as time.** A listener's percept carries hesitation as a coarse perceived category
-  from the perceived-time port, and only for the **modelled** part of a gap; lateness-caused extension is never
-  written into another NPC's memory (DET-S6, BF3-4). Fatigue load counts modelled phase durations, never real or late
-  time (DET-S7).
-- **One derivation for Maxim's agent randomness (Exec S3, DET-N4; O40)** is §3.4's, beside Overdrive's own tree.
-- **Replay ids and the step thread (O43, O45).** `session_id` comes from the log header (root id, NPC key and
-  segment number; each restore opens a segment), never the wall clock or a uuid, so ids from different segments
-  can't collide whatever the seq; O44's floor stays only as a host-side test that no new pid equals a logged one. The
-  sequencer's high-water seq is saved in the agent home (save v1, Phase 4), so a loaded save continues the sequence.
-  Maxim scopes determinism to single-threaded loop paths (`thalamic_relay.md` §5.5): one worker per agent, stepped by one
-  thread, is inside it, so never a pool of agents per worker thread.
-- **The machinery clock's zero (DET-N5):** world µs map onto Maxim's seconds with a fixed nonzero offset until
-  OD-I1 lands, since 0.0 makes five `x or time.time()` sites swap in the wall clock.
+  continuous run; tested with the double [now] and a strict red gate against real Maxim (DET-S5, DB-S4).
+- **Lateness reaches listeners as what they hear (DB-S5, option (a)).** A listener perceives the speech that happened,
+  accounts and late turns included; the gap itself reaches it only as a coarse category from the perceived-time port.
+  So lateness enters other NPCs' memories through words: a Known gap, metered by the lateness meter (§4.4), cured only
+  by latency. Fatigue load counts modelled durations only (DET-S7).
+- **One derivation for Maxim's agent randomness (Exec S3, DET-N4; O40)** is §3.4's.
+- **Replay ids and the step thread (O43, O45):** `session_id` and the segment are the log's (`sim_core.md` §14); O44's
+  floor stays only as a host test that no new pid equals a logged one; the sequencer's high-water seq is saved in the
+  agent home (save v1). Maxim scopes determinism to single-threaded loop paths (`thalamic_relay.md` §5.5), so one
+  worker steps one agent on one thread.
+- **The machinery clock's zero (DET-N5):** OD-I1 shipped in 1.3.5 (#1684), leaving one residual, `memory/base.py:31`'s
+  `timestamp or datetime.utcnow()`, so world µs still map onto Maxim's seconds with a fixed nonzero offset until it goes.
 
-**The model has more doors than `think` (Arch S2)**
-- `AdaptivePlanner(llm=...)` (`runtime/bootstrap.py:623`, calling `adaptive_planner.py:487`), the `ToolPainBridge`
-  reflection on the settle path (`tool_pain_bridge.py:806`, its error swallowed) and `FearAgent(fear_llm)` (`_analyze_with_llm`,
-  `fear_agent.py:317`) call a model outside `think`. **The worker holds no model backend at all,** so each such call fails closed, and a test asserts the
-  refusal; each becomes a request through the cut, or is off on the embedded path. OD-A17 names them.
-- **Cognition tools inside `think` would be an inner tool loop** (Maxim's cand. C1 question; Arch S3; erratum 2026-11-19: was "C10"). Until Maxim decides
-  it by experiment, cognition tools go through follow-ups like world tools. If adopted, each resolution is a counted
-  cycle with a modelled cost.
+**The model has more doors than `think` (Arch S2, ATR-S4)**
+- `AdaptivePlanner(llm=...)` (`runtime/bootstrap.py:624`), the `ToolPainBridge` reflection (`bridges/tool_pain_bridge.py:814`,
+  its error swallowed) and `FearAgent(fear_llm)` (`agents/fear_agent.py:311`) call a model outside `think`. **The worker
+  holds no backend:** each model slot holds a refusing sentinel that counts its calls by door, reported in `checks`
+  and logged as `model_door_refused(npc, door)`, since a swallowed refusal or a `None` slot shows nothing from outside;
+  at each park no backend module is in `sys.modules`. Each door becomes a request through the cut or is off; the
+  silently different planning until then is a §12.2 divergence. OD-A17 names them.
+- **Cognition tools inside `think` would be an inner tool loop** (Maxim's cand. C1). Until an experiment decides it,
+  they go through follow-ups; if adopted, each resolution is a counted cycle with a modelled cost.
 
 **Parse failures and guest text (TB3-S1, S3, S4, N4)**
-- **Any parse failure ends the thought as `thought_failed(reason=parse)`.** The parse-failure template does echo the
-  guest's words (`'{question}'` from `triggering_input`, `agents/llm_fallback.py::generate_llm_fallback`, `:267`, templates
-  `:296-304` on f0b1cea4; after #1691 a fallback books no NAc credit, but still echoes), so the embedded path never reaches it, for any reply, not only cancelled ones. OD-A17 says so.
-- **One gate for guest text, `engine.text.player_text`,** used by `speak` and by every guest-supplied string that can
-  reach a prompt (display names, imagined-object labels, written text in the world). It applies a length cap and
-  Unicode NFC, then checks the **decoded** text (after JSON unescaping, so an escaped U+2028 is caught), per chunk and whole, and
-  refuses controls, bidi overrides, every line separator `str.splitlines` splits on (U+2028, U+2029, U+0085, `\v`,
-  `\f`, U+001C–U+001E), since a guest line could otherwise forge a section header in Maxim's prompt (TBR-11; O14),
-  and every format (Cf) character, including zero-width characters and the tag characters U+E0000–U+E007F.
+- **Any parse failure ends the thought as `thought_failed(reason=parse)`.** The parse-failure template echoes the
+  guest's words (`agents/llm_fallback.py::generate_llm_fallback`, `:265`, templates `:294-303` at 1.3.5; after #1691 a
+  fallback books no credit, but still echoes), so the embedded path never reaches it. OD-A17 says so.
+- **One gate for guest text, `simcore.core.text.player_text`** (`boundaries.md` §5.3's row: decode, then NFC, then the
+  cap, ATR-N3), for `speak` and every guest string that can reach a prompt. The log keeps the text it returned, and no
+  reader re-checks it: replay reads stage 1's canonical params, so the interpreter's Unicode tables judge only live
+  input, and the header's environment records `unicodedata.unidata_version`.
 
-**Memory provenance (O14 gate 5; TB3-S2)**
+**Memory provenance (O14 gate 5; TB3-S2, ATR-S6)**
 - Every memory write carries the set of actors whose words it derives from, each with its session id and the host's
-  index (TBR-8), so a purge can target one guest in one session. A derived write (concept extraction, a
-  summary, another NPC repeating it) carries the union of its sources' sets. Purging an actor removes every record
-  whose set contains it. Exit test: a guest's line, relayed by a second NPC and extracted into a concept, leaves no
-  trace after a purge. OD-A18's generate vs apply carries the field; the purge is an Overdrive gate, its types in
-  `phase1/agents` and its behaviour in Phase 4.
+  index (TBR-8); a derived write carries the union of its sources'. The worker reports the set, so the host computes a
+  **lower bound** per thought (the triggering input, the percepts sent for it, the traces it reports reactivating, from
+  a host-side provenance index), and a claimed set below it is a protocol violation. `purge(source_actor,
+  source_session)` removes every record whose set holds it from the agent's stores and continuation bodies; the
+  response cache, saves and the log are purged by the host (redaction records, `boundaries.md` §6.1). Exit test: a
+  guest's line, relayed by a second NPC and extracted into a concept, leaves no trace. Types in `phase1/agents`,
+  behaviour in Phase 4.
 
-**Receipts have two projections (Arch N4).** `settle` gets the full receipt (`apply_tick`, the before and after
-frame ids, the measured effect) for credit and traces. The follow-up prompt gets a projection the host builds with
-every time field stripped (§3.1): outcome kind and measured effect only.
-
-**Budgets (TB3-S9)**
-- Every thought budget, the chain budget per NPC per world minute included, is §4.7's.
+**Receipts** are `sem_stimuli.md` §6.2's, which supersedes v3.1's full and projected receipts; every thought budget
+is §4.7's (TB3-S9).
 
 **Biology at the edges (BF3-1 to BF3-6, BF3-8)**
 - **Credit's real dependency (BF3-1).** NAc's eligibility traces decay by ×0.9 **per loop tick**
-  (`decisions/nac.py:3707` `decay_eligibility`, run from `_loop_bio_tick_maintenance`, `runtime/agent_loop.py:800-840`,
-  with five sibling decays), not on the wall clock; `nac.py:1162` is the 300 s causal-link buffer. So credit depends
-  on how often an agent ticks. NAc normalises credit, so a lone trace is credited fully at any step rate (the "13×"
-  figure an earlier draft gave was wrong); the real step-rate effects are how credit is shared among traces and when a
-  trace expires into the temporal-anchor fallback, which reads the host clock (`nac.py:3625-3640`, `:3715`).
-  Dispatch/settle (OD-A18) depends on Maxim's own experience-time decay (#1361 S3a and S3b, our OD-A1), with the
-  anchor similarity's calendar read as OD-A20, declined (§12.2); OD-A19 was a duplicate. Its exit test credits several
-  traces at two divisors and checks their shares match. Our earlier claim to Maxim was corrected in
-  `reviews/maxim_response_1/correction_1.md`.
-- **The settle horizon (BF3-2):** dopamine's 0.3–2 s window (Yagishita et al. 2014, *verified* in BD-19) supports
-  immediate credit only. A horizon of seconds to minutes for slow effects (OD-A16) is `[engineering]`; its route is
-  NAc's 300 s causal-link buffer, named, not the traces.
-- **Yield timing (BF3-3):** Jefferson's ~1 s (1989, *to verify*) is about **unfilled** silence; the yield's and the
-  account's thresholds are §4.4's.
-- **At the design's own latency, live replies yield (BF3-4).** With L = 3 s every live reply passes the yield, so
-  O11a's yield is the common path, not the exception. **Known gap:** players hear lateness as reluctance (Roberts et
-  al. 2006, *verified* in BD-4) and no NPC-side rule can hide it; the fix is latency (the first-token and overlap
-  levers of §4.5). The listener-side rule above keeps it out of other NPCs' memories.
-- **P1c counts (BF3-5):** a deliberation cycle's modelled duration × its kind's weight enters mental-fatigue load
-  (§2.3, §4.6), and the speed trait (O12) scales P1c's modelled cost as it scales onsets.
-- **Retrieval strengthening survives a host-called `think` (BF3-6):** a recall inside `think` returns a `retrieval`
-  write (the trace ids reactivated) stamped at the cycle's modelled time, applied at `settle`, so the testing effect
-  holds without `think` writing.
-- **Planning during the other's turn (BF3-8):** Bögels et al. 2015 and Castellucci et al. 2022 (*verified* in BD-9)
-  support starting to plan in overlap (OD-H4, folded into OD-H5), not the filler repertoire itself; §5.1 is read so.
+  (`decisions/nac.py:3707`, from `_NAC_PER_TICK_DECAYS`, `runtime/agent_loop.py:730-762` at 1.3.5), and NAc normalises
+  credit, so a lone trace is credited fully at any step rate. The step-rate effects are how credit is shared among
+  traces and when a trace expires into the temporal-anchor fallback, which reads the host clock (`nac.py:3625-3640`,
+  `:3715`). Dispatch/settle (OD-A18) depends on #1361 S3a and S3b (OD-A1); the anchor's calendar read is OD-A20,
+  declined (§12.2). Its exit test credits several traces at two divisors and checks their shares match.
+- **The settle horizon (BF3-2):** dopamine's 0.3–2 s window supports immediate credit only; a horizon for slow effects
+  (OD-A16) is `[engineering]`, through NAc's 300 s causal-link buffer, not the traces.
+- **At the design's own latency, live replies yield (BF3-4).** With L = 3 s every live reply passes the yield, so O11a's
+  yield is the common path. **Known gap:** players hear lateness as reluctance (Roberts et al. 2006, listeners rating
+  recordings, *verified* in BD-4; players are an extrapolation); the fix is latency (§4.5).
+- **P1c counts (BF3-5):** a deliberation cycle's modelled duration × its kind's weight enters mental-fatigue load,
+  and the speed trait (O12) scales P1c's modelled cost as it scales decision onsets.
+- **Retrieval strengthening survives a host-called `think` (BF3-6):** a recall returns a `retrieval` write (the trace
+  ids reactivated) stamped at the cycle's modelled time and applied at `settle`, which drops and counts one whose
+  trace was pruned meanwhile; the agent, not the host, checks the ids (DB-N4).
 
 **Fairness and naming (BF3-9 to BF3-13)**
-- Clark & Fox Tree 2002's *uh*/*um* signalling is contested on acoustics (O'Connell & Kowal 2005), and it is what
-  picks the first filler, so the choice is a parameter with that caveat. Kendrick & Torreira 2015 is a production
-  statistic; the perception claim is Roberts et al. 2006. Bortfeld et al. 2001 is *verified* (abstract, BD-5); a
-  per-NPC filler-propensity trait joins §12.1 item 5. "PFC deliberation" is Maxim's ANALOG label, not a prefrontal
-  claim of ours.
-- Tests written now with the double: a filler-only turn adds zero utterance records and zero credit events while the
-  listener's percept carries the hesitation category (BD-6); the settle path stamps the chooser and excludes yields
-  (BD-19).
+- Clark & Fox Tree 2002's *uh*/*um* signalling is contested on acoustics (O'Connell & Kowal 2005, *to verify*), and it
+  picks the first filler, so the choice is a parameter. Kendrick & Torreira 2015 is a production statistic; the
+  perception claim is Roberts et al. 2006. A per-NPC filler-propensity trait joins §12.1 item 5. "PFC deliberation" is
+  Maxim's ANALOG label, not a prefrontal claim of ours.
+- Tests with the double: a filler-only turn adds no utterance record and no credit event while the listener's percept
+  carries the hesitation category (BD-6); the settle path stamps the chooser and excludes yields (BD-19).
 
 ## 7. Perception
 
@@ -902,8 +911,8 @@ every time field stripped (§3.1): outcome kind and measured effect only.
 
 ### 7.3 Which frame a pull reads (Wire S6)
 
-- **A frame is pinned per agent** by the adapter: the frame observed at the agent's last `step`. Maxim's pulls during
-  a step read that frame, never "the latest published", so what a sensor returns can't depend on the dial.
+- **An agent reads only its own `BoundFrame`,** the one its last `step` carried (`sem_stimuli.md` §4.2, which owns
+  its lifetime and supersedes v3's per-agent pinned world frame); an intent's `observed_tick` is that frame's tick.
 - **Leaks removed:** `extra={"cell_size_m": dx}` on every reading and `metadata["cell_size_m"]` on the entity are
   dropped (`boundaries.md` §4.4).
 
@@ -1104,6 +1113,9 @@ its cancellable backend with the request/reply cut (§6.1), tool-call caps with 
 ### 12.2 Known OPEN divergences (each with a red gate when there is code)
 
 - **Inference placement's divergences** are owned by `inference_placement.md` §6.2.
+- **An interrupted NPC drops what it hadn't said** (§4.3; DB-S7), until OD-A25 validates the remainder.
+- **Model doors outside `think` are refused in the worker** (§6.6; ATR-S4), so an embedded NPC plans unlike a robot
+  until each door is a request through the cut (OD-A17).
 - **Co-op lateness is heard (O27):** until OD-H5 and latency close it, a co-op listener hears a late NPC's whole
   silence, modelled part and host lateness together, so the host's speed reaches other NPCs' memories. Accepted as
   a known gap; the alternative was an oracle.
@@ -1139,9 +1151,9 @@ its cancellable backend with the request/reply cut (§6.1), tool-call caps with 
   local time (`time/temporal_signature.py:60`), so a local midnight (similarity about 0.018 lower) or a DST change
   moves credit, and **a replay in another timezone differs** (OD-WC1). The 300 s window is wall time today
   (`nac.py:3715`), so a pause past it prunes the anchor until #1361 S3b. Anchors are session-scoped (`nac.py:875`).
-  No workaround (no faked time or pinned `TZ` in production). Recorded from Maxim's code and our arithmetic, not a
-  run: two strict red gates will carry the evidence to re-raise OD-A20 once the agent PR lands them
-  (`checklists.md`). Phase 4's replay exit carries this divergence.
+  No workaround (no faked time or pinned `TZ` in production). Run at 1.3.5 with Maxim's clock frozen
+  (`reviews/agents_design/od_a20_probe.md`): (a) and (c) are red; the agent line's part 5 lands the two gates
+  (`checklists.md`) to re-raise OD-A20. Phase 4's replay exit carries this divergence.
 - **What an NPC forgets follows the wall clock** (Maxim's delta review; stays with #1361 Q5, which keeps it as a
   stated inconsistency). `Hippocampus.sleep` scores retention on `time.time()` against `accessed_at`
   (`memory/hippocampus_consolidation.py:117`). On the default access-based strategy (score `0.5 × (1 − age/7 d) +

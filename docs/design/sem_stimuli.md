@@ -112,10 +112,10 @@ beside a 33 °C palm reads 46 °C); it belongs in Maxim's receptor registry, **E
 
 **A binding table is plain data in `core/stimuli/wire.py`; its validation against the body is in `schema.py`, run
 when `join` is applied:** the row exists; sites lie in its site set and the body; `single` has one site; no mean spans
-depths; pooling is the class's. An invalid table refuses the join as a logged `agent_failed(build)`; replay reads
-`join` through the same gate. **The worker checks only what it alone sees:** Maxim sensor names, equal unit strings
+depths; pooling is the class's. An invalid table: the `join` line is logged, stage 2 refuses it (its id consumed), and an
+`agent_failed(build)` line follows; replay reads `join` through the same gate. **The worker checks only what it alone sees:** Maxim sensor names, equal unit strings
 (`celsius` can't bind `celsius_norm`), ranges, no mean on a pain path. A **`bindings_digest`** goes in `welcome`
-(`client_rendering.md` §4.1) and every `BoundFrame`; the worker refuses a mismatch with its own table.
+(`client_rendering.md` §4.1), `load` and every `BoundFrame`; the worker refuses a mismatch with its own table.
 
 ### 3.3 Phase 4's first body
 
@@ -168,7 +168,7 @@ class BodyFrame:
 @dataclass(frozen=True)                # simcore/core/stimuli/wire.py; what crosses the channel
 class BoundFrame:
     schema_version: int
-    registry_digest: bytes             # of the bound rows; checked against `welcome`
+    registry_digest: bytes             # of the bound rows; checked against `load`
     bindings_digest: bytes             # of the binding table (§3.2)
     npc_key: str
     tick: int
@@ -177,7 +177,8 @@ class BoundFrame:
     receipts: tuple[Receipt, ...]      # every receipt since the last delivery, never coalesced
 ```
 
-- **Beside `Frame`, never inside it:** a `BodyFrameFeed` keyed by `npc_key`; `FrameView` never reaches it.
+- **Beside `Frame`, never inside it:** a `BodyFrameFeed` keyed by `npc_key`; `FrameView` never reaches it. **No agent
+  pins a published `Frame`** (about 100 MB at 5×10⁶ cells); it holds only its last `BoundFrame`.
 - **Deep frozen:** `__post_init__` refuses writable arrays and arrays not based on immutable `bytes` (`readonly`); a
   constructor-site scan holds "only `core.stimuli` builds one".
 - **Ids** come from sorted names, in the header. The worker checks `npc_key` against its channel's actor and that
@@ -275,8 +276,8 @@ Frames are recomputed, not logged (`boundaries.md` §6.2).
   even; the `TickReport` carries them, and the log chains them (§14 there). An **events lane** per NPC covers
   `BodyFrame.events`, as coalesced. Each NPC's **bound lane** chains, independent of delivery, the reduced values in
   binding order plus the receipts produced that tick, keyed by `(npc_key, BoundFrame version, receipt-vocabulary
-  version, bindings_digest, reduce version, bound row keys)`; T9 holds delivery to it. Per-NPC lanes, keyed on `join`
-  and logged from then, need a format bump.
+  version, bindings_digest, reduce version, bound row keys)`; T9 holds delivery to it. Per-NPC lanes' log form is
+  `sim_core.md` §14's.
 - **Replay compares lanes by name.** A lane in one header only or with a changed key is reported; differing chains under
   an equal key make the replay inexact; either is refused if a logged NPC bound the lane (from `phase1/agents`).
   Replay chains the log's unchanged-key lanes, naming the first tick their combined chain differs when they are
@@ -291,33 +292,35 @@ Frames are recomputed, not logged (`boundaries.md` §6.2).
 **Version rules:** F1 and F15 are `world_model.md` §8's; adding a row is non-breaking; removing or renaming one bumps
 `STIMULUS_SCHEMA_VERSION`; an agent home records its bound lane keys, refused on a change the load doesn't name (D13).
 **Each format has a version and a gate row:** body instance (5b); binding table, `BoundFrame` (a receipt's format
-rides its version), `welcome`, `step_output` (`phase1/agents`); the save's body state (5b's, O201).
+rides its version), the channel codec (`npcs_and_sem.md` §6.6); the save's body state (5b's, O201).
 
 ## 6. Trust
 
 ### 6.1 Capabilities, and what this supersedes
 
 The NPC builder gets only `(npc_key, its BoundFrame source, its actor-bound outbox)`. Superseded by name: the
-membrane factory's frame source (`boundaries.md` §7.1, `npcs_and_sem.md` §6.5); the per-agent pinned frame
-(`boundaries.md` §4.2–§4.3, `npcs_and_sem.md` §7.2–§7.3); the pinned actor table (`tile_and_client.md` §4);
-`npcs_and_sem.md` §6.6's barrier levers.
+membrane factory's frame source (`boundaries.md` §7.1); the per-agent pinned frame (`boundaries.md` §4.2–§4.3); the
+pinned actor table (`tile_and_client.md` §4).
 
 **D10 splits `region_parts`:** modulators stay in the membrane; the instrument builder becomes a lab builder
 (`boundaries.md` §4.4). The
-environment entity is `phase1/agents`' design (T8, T13), which maps `StructureModulator.execute`'s refusals to §6.2.
+environment entity is the agent line's (T8, T13).
 
 ### 6.2 Receipts
 
 **The receipt path is a stimulus path:** today it carries `absorbed_j`, fire text, existence by name and footprint
-bounds by bisection. Superseding `npcs_and_sem.md` §6.6's "measured effect":
-- **`execute` returns `pending`;** the **receipt is `(pid, kind)`**, in the first delivery after the merge that
-  refused or applied its intent (`L_us ≥ 1`, §4.1).
+bounds by bisection. Instead:
+- **`execute` returns `pending`;** a **receipt is `(seq, caused_by, kind)`**, keyed by its intent's `(actor_id, seq)`
+  (`boundaries.md` §6.1), never the pid (null until G17; `caused_by`, `npcs_and_sem.md` §6.6), in the first delivery
+  after the merge that refused or applied its intent (`L_us ≥ 1`, §4.1).
 - **One home:** `stimuli.wire`. `intents` keeps its refusal codes and layer 6 maps them to kinds; this supersedes by
   name `boundaries.md` §2.2's "receipts" in 5b and `settle`'s receipt type. The header's `receipt_version` is the
   receipt-vocabulary version.
-<!-- contract: receipt.kinds: malformed limit accepted hands_full empty_handed act_not_offered item_spent | not: applied unavailable bodies.md grab no_igniter over_item_max no_regulation regulate -->
+<!-- contract: receipt.kinds: malformed limit accepted hands_full empty_handed act_not_offered item_spent superseded agent_down | not: applied unavailable bodies.md grab no_igniter over_item_max no_regulation regulate coalesced -->
 - **v1 kinds are target-independent (D15):** `malformed`, `limit` (stage 1, or `over_item_max`); the actor's own state, checked before
-  any target (O172 R3; `bodies.md` §5), `hands_full`, `empty_handed`, `act_not_offered`, `item_spent`; else `accepted`. Whether the target existed, was in reach
+  any target (O172 R3; `bodies.md` §5), `hands_full`, `empty_handed`, `act_not_offered`, `item_spent`; `superseded`
+  (`coalesced` by a later move); `agent_down` (sent while its agent was failed, or in flight at its death;
+  undelivered); else `accepted`. Whether the target existed, was in reach
   or was hit is logged host-side only; the effect arrives as stimuli. Self-state kinds, what a body feels of its hand and
   what it holds, only confirm the held-thing rows (§2.2, O174), even after a `grab`. Layer 6 maps `no_igniter` to
   `empty_handed` (empty hand) or `act_not_offered`. `no_regulation` stays
@@ -415,7 +418,9 @@ STIMULI: tuple[StimulusModel, ...] = (tissue_temperature.MODEL,)
 
 ### 7.3 Import contracts, fail-closed
 
-In import-linter 2.6, `protected` sees direct imports only, and a nonexistent allowed importer resolves to nothing.
+In import-linter 2.17, `protected` sees direct imports only and a nonexistent allowed importer resolves to
+nothing; it skips a module in both of a `forbidden` contract's lists and refuses nested modules in one layer, which
+no contract below has (a test asserts it).
 
 | Contract | Rule | Lands |
 |---|---|---|
@@ -429,9 +434,8 @@ In import-linter 2.6, `protected` sees direct imports only, and a nonexistent al
 | `maxim-through-adapters` | the worker module joins `allowed_importers`, its test with it (`boundaries.md` §8.1) | `phase1/agents` |
 
 Every `forbidden` list derived from `_core_modules()` sets `as_packages = false`, and its equality test asserts it; a
-test asserts every allowed importer exists. On toy packages (**D**, rerun for v5, before `needs`): v5's orders keep
-every import §7.2 needs and break on `spec → store` and `models → run`; a package in a forbidden list blocks
-`stimuli.wire` unless `as_packages = false`.
+test asserts every allowed importer exists. On toy packages at 2.6 (**D**), the orders keep every import §7.2 needs
+and break on `spec → store` and `models → run`; part 1 reruns the toy at 2.17.
 
 ### 7.4 Checks that fail the gate on drift
 
@@ -493,9 +497,8 @@ This document's decisions (20 rulings) are kept as records, with their dates, ow
 
 | Step | Work |
 |---|---|
-| 5a (O177) | §5's lanes and header slots, §7.1's seams, the `forbidden` lists by module |
 | 5b (bodies) | `join`, `leave`, lifecycle records, `body_points` (O177); `body/spec.py`, `geometry.py`, `store.py`, `sites.py`; the core node, its metabolic source; one skin node per point over its depths (`tissue.py`), its convection, evaporation and radiation to ambient, from a point source (`irradiance.py`); warmth's plant and stand-in (O201); the body-instance format; `body-protected`, `body-layers`, the store's writer scan; posture, gaze and `regulate` with their gates |
-| `phase1/agents` | `stimuli/wire.py`, `schema.py`'s rows, site sets and binding validation, the `BoundFrame` codec, receipts and goldens, each versioned with a gate row; `adapters/agents`, its contract and closure test, value and thread checks; the overlap gate; the environment entity; D10; D14's Known gap |
+| the agent line | its parts, `reviews/agents_audit/audit.md` §3 (O228) |
 | with `tissue_temperature`, before Phase 4 | the `StimulusModel` protocol, `frame.py`, `reduce.py`, `events.py`, the stimuli contracts, §7.4's checks; the other laws in the checklist's order (B28 first), the three-layer column a recorded break (`sim_core.md` §12); §6.3's gates; the first body, its YAML digest, worker check and `lint_body_rest.py`; T16a–c, T17 |
 
 `foundations_plan.md` owns order; the checklist owns the items.
@@ -503,8 +506,7 @@ This document's decisions (20 rulings) are kept as records, with their dates, ow
 ### 11.2 Open questions
 
 - **Q1.** The `skin` point count. **Q3.** Face skins (S4). **Q4.** Bodies shading each other: a Known gap when
-  irradiance lands. **Q5.** Ventilation's owner. **Q6.** Skin feedforward (L1 §9.1). **Q7.** Whether the embedded
-  build opens the Maxim session in build or at first step (§4.4 assumes it opens before `agent_ready`).
+  irradiance lands. **Q5.** Ventilation's owner. **Q6.** Skin feedforward (L1 §9.1).
 
 ### 11.3 Risks, said plainly
 
