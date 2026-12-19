@@ -6,8 +6,8 @@ player does for the mission, and does the player learn to read the world to meet
 place. Slice 3 is slice 2's scene and fire drill (`docs/plans/slice2.md`) plus a body, its sources and rests.
 Budget: plan ≤ 2,500 words, verdict ≤ 1,000. Reviews and fold: `docs/design/reviews/slice3/`.
 
-**Parked.** The design review stopped after its delta round (owner, 2026-12-07). Findings still open are recorded in
-`docs/design/reviews/slice3/fold.md`, each deferred to the entry re-check (§10). No code starts before that re-check.
+**Re-parked (O225).** The entry re-check failed (`docs/design/reviews/slice3/entry_recheck.md`). It reruns once 5b's
+PR (3) and the crewmate records have merged, folding `fold.md`'s open findings. No code before then.
 
 Citations: "ruling R*n*" is the owner's (`reviews/slice2/rulings.md`, O117); "physics R*n*" is
 `reviews/slice2/physics.md`'s.
