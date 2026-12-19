@@ -6,7 +6,7 @@ import select
 import socket
 import stat
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -61,11 +61,13 @@ def _read_to_close(sock: socket.socket) -> list[dict]:
     return got
 
 
-def _messages(sock: socket.socket, until: int) -> list[dict]:
-    """Read frames until ``until`` have arrived or the server closes."""
+def _read_until(sock: socket.socket, done: Callable[[list[dict]], bool]) -> list[dict]:
+    """Read frames until ``done`` holds of what has arrived, or the server closes. A test waits on what it needs to
+    see, never on a count of frames: a count let a free-running server fit five states before the reply a test was
+    waiting for (2026-12-19)."""
     reader, got = FrameReader(), []
-    sock.settimeout(10)
-    while len(got) < until:
+    sock.settimeout(10)  # a hang guard only
+    while not done(got):
         data = sock.recv(65536)
         if not data:
             break
@@ -73,20 +75,55 @@ def _messages(sock: socket.socket, until: int) -> list[dict]:
     return got
 
 
+def _buffered_at_the_server(server: Server, sent: bytes) -> None:
+    """Accept the waiting connection, then wait until every byte the client ``sent`` is in the server's socket,
+    unread: the loop's first select then reads them all before its first tick. Loopback delivery is asynchronous
+    (on macOS a review probe, 2026-12-19, found the bytes not yet readable just after ``sendall`` in about one
+    connection in a hundred), so the test waits on the bytes themselves, never on a tick or a sleep. The accepted
+    socket is non-blocking, so each peek follows a select; each select's 10 s is a hang guard only."""
+    assert select.select([server._listener], [], [], 10)[0], "hang guard: the connection never reached the server"
+    server._accept()
+    assert server._client is not None
+    conn = server._client.sock
+    while True:
+        assert select.select([conn], [], [], 10)[0], "hang guard: the frames never reached the server"
+        buffered = conn.recv(len(sent), socket.MSG_PEEK)
+        assert buffered, "the client closed before all its frames arrived"
+        if len(buffered) == len(sent):
+            return
+
+
 def _hello(token: str = TOKEN) -> bytes:
     return encode({"type": "hello", "version": WIRE_VERSION, "token": token})
 
 
 def test_a_session_handshakes_receives_states_and_replays(tmp_path: Path) -> None:
-    with serving() as (server, log), socket.create_connection(("127.0.0.1", server.port)) as sock:
-        sock.sendall(_hello())
-        sock.sendall(encode({"type": "move", "dir": [1, 0], "effort": 1, "overdrive": False}))
-        sock.sendall(encode({"type": "move", "dir": "east"}))
-        got = _messages(sock, until=6)
+    # The server runs on this thread, and every frame the client sent is in its socket before the loop starts, so the
+    # loop reads them all before its first tick: nothing but the server decides what happens between ticks. Once the
+    # server ran free on its own thread and the frames went one by one; a loaded machine ran five ticks between them,
+    # and the reply came after the test stopped reading (a mini gate run, 2026-12-19). The run is bounded and starts
+    # without waiting for a hello, so a server that drops the client or never answers fails this test, never hangs it.
+    log = io.StringIO()
+    log.write(META)
+    server = Server(Sim(config.load()), token=TOKEN, log=log, wall_tick_s=FAST_S)
+    good = {"type": "move", "dir": [1, 0], "effort": 1, "overdrive": False}
+    sent = _hello() + encode(good) + encode({"type": "move", "dir": "east"})
+    with socket.create_connection(("127.0.0.1", server.port)) as sock:
+        try:
+            sock.sendall(sent)
+            _buffered_at_the_server(server, sent)
+            server.run(3)
+        finally:
+            server.close()  # once, whatever happened: it ends the log and closes the client's socket
+        got = _read_to_close(sock)
     assert got[0]["type"] == "welcome"
     assert got[0]["shape"] == [60, 20, 24]
-    assert any(m["type"] == "error" and m["code"] == "bad_intent" for m in got), "a bad intent gets a reply"
-    assert any(m["type"] == "state" for m in got), "and the connection stays up"
+    kinds = [(m["type"], m.get("code")) for m in got]
+    assert ("error", "bad_intent") in kinds, "a bad intent gets a reply"
+    assert [m["tick"] for m in got if m["type"] == "state"] == [1, 2, 3], "and the connection stays up"
+    assert kinds.index(("error", "bad_intent")) < kinds.index(("state", None)), "at once, not after a tick"
+    logged = [json.loads(line) for line in log.getvalue().splitlines()]
+    assert [r["intents"] for r in logged if "intents" in r] == [[good]], "the good move reaches the world, alone"
     path = tmp_path / "session.jsonl"
     path.write_text(log.getvalue())
     assert check_replay(path)
@@ -103,7 +140,7 @@ def test_a_session_handshakes_receives_states_and_replays(tmp_path: Path) -> Non
 def test_a_bad_first_frame_is_refused_and_closed(first: bytes, code: str) -> None:
     with serving() as (server, _), socket.create_connection(("127.0.0.1", server.port)) as sock:
         sock.sendall(first)
-        got = _messages(sock, until=99)  # reads to the close
+        got = _read_to_close(sock)
     assert [m["code"] for m in got] == [code]
 
 
@@ -134,9 +171,10 @@ def test_stop_ends_the_loop_between_ticks_so_the_last_digest_replays(tmp_path: P
     # missing stop fails the test instead of hanging pytest
     thread.start()
     with socket.create_connection(("127.0.0.1", server.port)) as sock:
-        sock.sendall(_hello())
-        sock.sendall(encode({"type": "move", "dir": [1, 0], "effort": 1, "overdrive": False}))
-        _messages(sock, until=4)
+        sock.sendall(_hello() + encode({"type": "move", "dir": [1, 0], "effort": 1, "overdrive": False}))
+        # the world has ticked; the move went with the hello, so it rides their read (expected, not asserted: this
+        # test is about the final digest)
+        _read_until(sock, lambda got: any(m["type"] == "state" for m in got))
         server.stop()
         thread.join(timeout=30)
     assert not thread.is_alive()
