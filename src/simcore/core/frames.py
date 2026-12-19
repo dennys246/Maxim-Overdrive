@@ -32,7 +32,7 @@ from simcore.core.writers import WindowClosed
 
 # Each quantity a region reading may report, with its unit.
 QUANTITIES: Mapping[str, str] = MappingProxyType(
-    {"integrity": "ratio", "temperature_max": "celsius", "temperature_mean": "celsius", "breached": "bool"}
+    {"integrity": "ratio", "temperature_max": "celsius", "temperature_mean": "celsius", "breached": "flag"}
 )
 
 

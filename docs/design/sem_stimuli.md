@@ -87,13 +87,13 @@ skin point against the ambient (in Phase 1 a fixed reservoir, PH2-S1), perfusion
 heat. Absorption overdrawing a flame's share is a ledger residual, never a prorated flux, which would make A's flux
 depend on B. Bodies don't shade in v1 (ANALOG, Q4). **`npc_key` is `body_key`.**
 
-**Thermoregulation: the world is the plant, the NPC the controller** (PH2-S2 (c), owner, 2026-11-21). The core is
-free. The plant is a metabolic source (about 80 W basal, **M**), skin blood flow as the skin–core conductance, sweat
-as evaporative loss and shivering as raised metabolism, each within a cited range (checklist). **The effector
-commands are contract:** `skin_blood_flow` (L/min), `sweat_rate` (g/min) and `metabolic_rate` (W), per body, an
-intent kind (§4.5). Until Maxim drives them (M20), a marked ANALOG stand-in controller in the body law sets them,
-labelled to move into Maxim; an NPC's command is refused `no_regulation` until its body declares agent regulation, a
-body-instance field reserved now.
+**Thermoregulation: the world is the plant, the NPC the controller** (PH2-S2 (c), owner, 2026-11-21). The core is free.
+The plant is a metabolic source (about 80 W basal, **M**), skin blood flow as skin–core conductance, sweat as
+evaporative loss and shivering as raised metabolism, each within a cited range. **The effector commands are contract:**
+`skin_blood_flow` (L/min), `sweat_rate` (g/min) and `metabolic_rate` (W), per body (ANALOG; real control is regional),
+an intent kind (§4.5). Until Maxim drives them (M20), an ANALOG stand-in controller in the body law sets them, to move
+into Maxim; an NPC's command is refused `no_regulation` until its body declares agent regulation, a reserved
+body-instance field.
 
 **Tissue has one home:** `body/store.py` implements the field registry's `body_points` container kind, registering
 its arrays as fields (`boundaries.md` §9.1). The `FieldReader` opens read-only views of them, with no copy; save
@@ -368,7 +368,7 @@ takes the prediction error (blocking, Kamin, **S**), so the physical cue is neve
 
 | Module | Owns | Layer |
 |---|---|---|
-| `core/body/spec.py`, `geometry.py`, `sites.py` | body instance and saved-state data; site sets in body metres; sites in world metres | body: spec |
+| `core/body/spec.py`, `need_files.py`, `geometry.py`, `sites.py` | archetypes, body instances, need files, saved state; body-metre site sets; sites in world metres | body: spec |
 | `core/body/store.py` (5b) | pose, need stores, tissue, visibility and contact state as `body_points` fields; its own write window | body: store |
 | `core/body/needs/` (5b) | need laws (`bodies.md` §8) | body: laws |
 | `core/body/tissue.py` | the column operator and per-point error estimate; steps untouched sub-columns | body: laws |
@@ -419,10 +419,10 @@ In import-linter 2.6, `protected` sees direct imports only, and a nonexistent al
 
 | Contract | Rule | Lands |
 |---|---|---|
-| `body-protected` | `protected` on `simcore.core.body`; allowed: layer 6's modules (`Simulation`, the applier, the frame publisher), `simcore.core.stimuli`, `simcore.adapters` | 5b, with `store.py` |
-| `body-layers`, `stimuli-layers` | `layers` with `containers`: body `contact`, `tissue \| irradiance \| needs`, `store`, `spec \| sites`, `geometry`; stimuli `run`, `registry \| reduce \| events`, `models`, `frame \| schema`, `wire` (top to bottom) | 5b; the tissue row's PR |
+| `body-protected` | `protected` on `simcore.core.body`; allowed: layer 6's modules (`Simulation`, the applier, the frame publisher), `simcore.core.stimuli`, `simcore.adapters` | 5b PR (1) |
+| `body-layers`, `stimuli-layers` | `layers` with `containers`: body `contact`, `tissue \| irradiance \| needs`, `store`, `need_files`, `spec \| sites`, `geometry`; stimuli `run`, `registry \| reduce \| events`, `models`, `frame \| schema`, `wire` (top to bottom) | 5b; the tissue row's PR |
 | `stimuli-protected` | `protected` on `simcore.core.stimuli`; allowed: layer 6's modules, `simcore.adapters` | the tissue row's PR |
-| adapters' reach | skip-layer's recursive classification holds adapters to `CORE_PUBLIC_SURFACE`, which gains only `body.spec` (5b), `stimuli.wire` and `stimuli.schema` (`phase1/agents`); `MEMBRANE_SURFACE` subtracts each as it lands | each module's step |
+| adapters' reach | skip-layer holds adapters to `CORE_PUBLIC_SURFACE`, gaining only `body.spec`, `body.need_files`, `item_types` (O214), `stimuli.wire`, `stimuli.schema` (`phase1/agents`); `MEMBRANE_SURFACE` subtracts each on landing | each module's step |
 | models allowlist | a grimp test: models import only `stimuli.schema`, the field-reader type, `body.geometry`, `body.sites`, `checks` | the tissue row's PR |
 | `stimuli-independent` | `independence` over `simcore.core.stimuli.models.*` | the tissue row's PR |
 | `agents-reads-body-frames` | `forbidden`, `allow_indirect_imports = false`; its list equals `_core_modules() − AGENTS_SURFACE` plus `adapters.sem.bridge`; `AGENTS_SURFACE` = `stimuli.wire`, `checks`, `readonly`; a grimp test requires the surface, with each member's parent packages, closed under imports | `phase1/agents` |

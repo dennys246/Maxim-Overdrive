@@ -1,0 +1,13 @@
+# A small CO2 extinguisher (bodies.md §5.3): it offers `douse`, its consumable the agent's mass. Every number is
+# [engineering], sized from memory on a common 2 kg CO2 unit, about 6 kg full, emptied in about ten one-second
+# bursts. No water or agent sink exists until fire's 6.2 (bodies.md §1), so a douse spends charge and moves no heat.
+version: 1
+radius_m: 0.07
+mass_kg: 6.0
+acts:
+  - kind: douse
+consumable:
+  name: co2
+  unit: g
+  capacity: 2000
+  per_act: 200

@@ -12,10 +12,11 @@ from dataclasses import dataclass
 
 from simcore.core.checks import identity_key, shown
 from simcore.core.digest import check_digest
+from simcore.core.fields import UNITS
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Bad, Whole, item_count
 
-__all__ = ["OPAQUE_ALPHABET", "Choice", "Digest", "Flag", "Opaque", "Wholes", "WireName"]
+__all__ = ["OPAQUE_ALPHABET", "Choice", "Digest", "Flag", "Opaque", "Unit", "Wholes", "WireName"]
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,25 @@ class Choice:
     @property
     def bad(self) -> Bad:
         return ((7, RefusalCode.UNKNOWN_KIND), ("nothing", RefusalCode.UNKNOWN_KIND), ([], RefusalCode.UNKNOWN_KIND))
+
+
+@dataclass(frozen=True)
+class Unit:
+    """A unit of ``fields.UNITS``, the one closed vocabulary (O176 R1). A converter of its own, not a ``Choice`` over
+    the words, so a unit added to the vocabulary changes no format's schema (Wire S1)."""
+
+    def convert(self, value: object, what: str) -> str:
+        if type(value) is not str or value not in UNITS:
+            raise Refused(f"{what} must be a unit of fields.UNITS, got {shown(value)}", code=RefusalCode.UNKNOWN_KIND)
+        return value
+
+    @property
+    def bad(self) -> Bad:
+        return (
+            ("kelvin", RefusalCode.UNKNOWN_KIND),
+            (7, RefusalCode.UNKNOWN_KIND),
+            ("grams", RefusalCode.UNKNOWN_KIND),
+        )
 
 
 @dataclass(frozen=True)
