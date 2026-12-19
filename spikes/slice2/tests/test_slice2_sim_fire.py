@@ -5,10 +5,10 @@ import dataclasses
 
 import numpy as np
 import pytest
-from slice2_server import config
+from slice2_server import alley, config
 from slice2_server.body import Body, Command
 from slice2_server.intents import Kindle, Move
-from slice2_server.sim import Sim
+from slice2_server.sim import CHEST_M, Sim
 from slice2_server.view import client_state
 
 from maxim_overdrive import data
@@ -99,3 +99,26 @@ def test_the_state_carries_heat_fires_and_the_puddle() -> None:
     assert fires["crate"]["burning"]
     assert not fires["pallet"]["burning"]
     assert len(state["puddle"]) == 4
+
+
+def test_in_the_puddle_boiling_outruns_every_fire_at_once() -> None:
+    """Session 4 (``session4.md``): a player walked into the puddle at 89 C to cool down and rose to 103 C, under a
+    mean 7.5 kW/m^2 from five fires. The puddle's promise is that it cools you once you stop running Overdrive. Its
+    coolant never runs out there, so boiling takes out its full ``evap_max_kg_s * latent_j_kg``; the bar is that this
+    alone outruns the radiation the cyberware absorbs anywhere in the puddle, with every fuel at its peak at once (an
+    envelope: no two fires need peak together), and with every line of sight open, since a strike can break the fuels
+    that shade it (the delta review's physics SF2). Derived from the heat node, not a round number."""
+    sim = Sim(C)
+    for fuel in sim.fire.fuels.values():
+        fuel.burning, fuel.burning_s = True, 1e6  # past the growth clock, with all its fuel: its peak power
+    sim.fire.sight = lambda *_: True  # nothing shades the puddle: an upper bound on any geometry strikes can make
+    h = C.heat
+    bar_w_m2 = h.evap_max_kg_s * h.latent_j_kg / h.radiant_area_m2
+    x0, y0, x1, y1 = alley.PUDDLE_XY
+    n = 12
+    worst = max(
+        sim.fire.flux_at((x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * j / n, alley.FLOOR_TOP_M + CHEST_M))
+        for i in range(n + 1)
+        for j in range(n + 1)
+    )
+    assert worst < bar_w_m2, f"{worst:.0f} W/m^2 in the puddle against boiling's {bar_w_m2:.0f}"

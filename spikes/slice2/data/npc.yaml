@@ -1,25 +1,32 @@
 # The slice's vendor (docs/plans/vertical_slice.md §3.5): gamey tunables, tuned by playing. The persona and lines are
 # placeholder text for the slice, not the game's characters or lore.
-version: slice2-1
+version: slice2-3
 vendor:
   stall_x: 4.6             # the stall: mid-alley on the north side, 1.4 m west of the crate
   stall_y: 3.0
-  safe_x: 0.8              # where it runs: the pavement at the alley's mouth
+  safe_x: 0.8              # where it runs: the pavement at the alley's mouth,
   safe_y: 2.0
+  safe_end_x: 11.0         # or the alley's dead end, whichever is farther from the fires (O199)
+  safe_end_y: 2.0
   effort: 0.8              # a walking pace, short of the body's top speed
   flee_flux_w_m2: 2500.0   # 2 kW/m^2 is painful within 45 s (fire_model.md §5, NOAA ALOHA)
+  flee_exit_flux_w_m2: 1000.0  # it stops fleeing under about full sunlight's 1 kW/m^2, bearable indefinitely
+  danger_m: 1.0            # its route keeps this far off a burning fire when there is a way round,
+  danger_steps: 6          # paying up to six straight steps (1.2 m) of detour a square to do it
   douse_range_m: 3.0       # a fire this close to the stall is its business
   douse_reach_m: 1.2       # an extinguisher's useful throw
   small_fire_w: 100000.0   # "small": under 100 kW, about 50 s into a fast t-squared fire
   charges: 1
   warn_range_m: 8.0
+  warn_hold_range_m: 12.0  # once fleeing or warning, it keeps watch while a fire burns anywhere in the 12 m alley
   comment_range_m: 3.0
+  hear_range_m: 5.0        # how near its chest the player's words reach it: a raised voice across a noisy alley
 voice:
   model: qwen2.5:3b        # measured by the LLM spike: ~0.3 s to the first token, 1-2 s a short reply
   host: http://127.0.0.1:11434
   timeout_s: 2.5
   max_words: 25
-  persona: You run a noodle stall in a rainy neon alley. You are tired, blunt and quick. You speak in short sentences.
+  persona: You run a noodle stall in a rainy neon alley. You are blunt and quick. You speak in short sentences.
 canned:
   flee: ["Out! Get out, it's coming this way!", "Too hot, I'm gone!"]
   douse: ["Not on my watch.", "Hold on, I've got this."]

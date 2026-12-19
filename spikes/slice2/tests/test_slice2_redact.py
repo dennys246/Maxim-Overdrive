@@ -43,7 +43,7 @@ def _materials(**extra: object) -> dict[str, object]:
     return {**data, "fuel": {**fuel, "materials": {**fuel["materials"], **extra}}}  # type: ignore[dict-item]
 
 
-FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-4.jsonl"
+FIXTURE = Path(__file__).parent / "fixtures" / "session_slice2-log-7.jsonl"
 SAID = "the box behind you is on fire, Ama"
 LINE = {
     "type": "npc_line",
@@ -72,7 +72,7 @@ def _spoken_log(tmp_path: Path) -> Path:
     """A session with a player's `say` and a vendor's line in it, as a played session would hold them."""
     records = _short_session(tmp_path)
     first = json.loads(records[1])
-    first["intents"].append({"type": "say", "text": SAID})
+    first["intents"].append({"type": "say", "text": SAID, "to": "vendor", "heard": True})
     records[1] = json.dumps(first, separators=(",", ":"))
     records.insert(2, json.dumps({"line": LINE, "tick": first["tick"]}, separators=(",", ":")))
     log = tmp_path / "spoken.jsonl"
@@ -120,14 +120,20 @@ def test_a_redacted_log_replays_and_measures_as_its_original(tmp_path: Path) -> 
     [
         ("not json", "isn't a whole record"),
         ("[1, 2]", "isn't a record"),
-        ('{"tick": 0, "intents": [{"type": "say", "text": 3}]}', "an intent the server doesn't log"),
+        (
+            '{"tick": 0, "intents": [{"type": "say", "text": 3, "to": "ai", "heard": true}]}',
+            "an intent the server doesn't log",
+        ),
         ('{"tick": 0, "line": {"type": "npc_line"}}', "a line the server doesn't log"),
         # The build review's hostile shapes (round 1, trust SHOULD-FIX 1): each was copied with its text before.
         ('{"line": {"type": "npc_line", "text": "SECRET1"}, "line": 5, "tick": 3}', "repeats a key"),
         ('{"tick": 0, "intents": [{"type": "say", "text": "SECRET2"}], "intents": null}', "repeats a key"),
         ('{"tick": 0, "line": "SECRET4"}', "a line the server doesn't log"),
         ('{"tick": 0, "intents": {"type": "say", "text": "SECRET5"}}', "intents that aren't a list"),
-        ('{"tick": 0, "intents": [{"type": "say", "text": "hi", "note": "SECRET6"}]}', "an intent the server"),
+        (
+            '{"tick": 0, "intents": [{"type": "say", "text": "hi", "to": "ai", "heard": true, "note": "SECRET6"}]}',
+            "an intent the server",
+        ),
         ('{"tick": 0, "intents": [{"type": "shout", "text": "SECRET6"}]}', "an intent the server"),
         ('{"tick": 0, "intents": ["SECRET6"]}', "an intent the server"),
         (
@@ -356,3 +362,32 @@ def test_a_fire_at_the_top_of_its_burnout_bound_runs_through_its_kindle() -> Non
     for tick in range(100):
         sim.step([parse(r) for r in next((r["intents"] for r in script if r["tick"] == tick), [])])
     assert sim.tick == 100
+
+
+def test_a_log_whose_player_asked_the_ai_redacts_and_replays_as_its_original(tmp_path: Path) -> None:
+    # Determinism WD4, Wire SF2: the ask keeps the request mapped from the words, so the redacted log replays the AI's
+    # choice; take the ask out and it doesn't. The player walks past the dumpster and under the camera, and speaks.
+    from test_slice2_metrics import _build_fixture  # noqa: PLC0415 - the builder routes words as the server does
+
+    def move(x: float, y: float) -> dict[str, object]:
+        return {"type": "move", "dir": [x, y], "effort": 1.0 if (x, y) != (0.0, 0.0) else 0.0, "overdrive": False}
+
+    said = {"type": "say", "text": "Switch the fan off, please", "to": "ai"}
+    script = {0: [move(0.0, -1.0)], 4: [move(1.0, 0.0)], 47: [move(0.0, 0.0)], 55: [said]}  # south of the dumpster
+    source, out = tmp_path / "asked.jsonl", tmp_path / "redacted.jsonl"
+    _build_fixture(source, ticks=65, script=script)
+    asks = [i for _, r in logbook.read(source) if "intents" in r for i in r["intents"] if i["type"] == "ask"]
+    assert asks == [{"type": "ask", "act": "fan_off", "answered": True}], "a precondition: the AI heard it"
+    redact_log(source, out)
+    original, redacted = session_metrics(source), session_metrics(out)
+    assert original["replay_matches"] is True
+    for numbers in (original, redacted):  # the canned lines' reasons are blanked (test_server_made_reasons_...)
+        del numbers["ai_voice"]["canned_reasons"]  # type: ignore[attr-defined]
+    assert original["ai_voice"]["replies"] == 1, "the AI's answer counts as the AI's"  # type: ignore[index]
+    assert original["voice"]["lines"] == 0, "and not the vendor's"  # type: ignore[index]
+    assert redacted == {**original, "log": str(out)}
+    assert "Switch the fan" not in out.read_text()
+    stripped = tmp_path / "stripped.jsonl"
+    stripped.write_text(source.read_text().replace(', {"act": "fan_off", "answered": true, "type": "ask"}', ""))
+    with pytest.raises(LogRefused, match="don't pair"):  # the ask must be logged; since TB1 the reader says so
+        session_metrics(stripped)

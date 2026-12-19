@@ -8,7 +8,7 @@ the plan's ``look`` never earned its place (the client turns the camera itself) 
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from simcore.core.checks import shown
@@ -95,3 +95,9 @@ def parse(raw: Mapping[str, object]) -> Intent:
             raise WireRefused("bad_intent", f"text must be 1 to {MAX_SAY} characters")
         return Say(text.strip())
     raise WireRefused("unknown_type", f"no intent called {str(kind)[:40]!r}")
+
+
+def check_order(parsed: Sequence[Intent]) -> None:
+    """One tick's logged intents in an order the server writes: slice 1 logs none that depends on another, so any
+    order is. It exists because the log reader, one for both slices, calls each slice's own (B68)."""
+    del parsed

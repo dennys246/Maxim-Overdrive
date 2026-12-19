@@ -177,6 +177,18 @@ class Fire:
             decisions.append(Decision(name, power))
         return decisions, events
 
+    def flux_on(self, name: str) -> float:
+        """The radiant flux (W/m^2) on the named fuel's face nearest each burning source that sees it."""
+        return self._flux_on(self.fuels[name])
+
+    def critical_flux_w_m2(self, name: str) -> float:
+        """The steady flux at which the named fuel's skin settles at its ignition temperature: absorbed radiation
+        equal to its convective and re-radiated losses there. Less never lights it, however long it lasts."""
+        p, fuel = self.params, self.fuels[name]
+        ti, ta = fuel.material.ignition_c + KELVIN, p.ambient_c + KELVIN
+        losses = p.skin_h_w_m2k * (ti - ta) + p.emissivity * STEFAN_BOLTZMANN * (ti**4 - ta**4)
+        return losses / p.emissivity
+
     def _flux_on(self, fuel: Fuel) -> float:
         """The flux on a target's face nearest each source that sees it, summed."""
         total = 0.0

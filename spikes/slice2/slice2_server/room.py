@@ -20,8 +20,9 @@ hotter at the intake.
 
 **The room's air.** One lumped node of heat capacity ``C``: the rack heats it at ``P``, and the fan, when it runs,
 swaps the room's air for intake air at ``ṁ c_p (T_in - T)``. Nothing else cools it (plan §3.3: the fan alone; owner,
-2026-12-14): with the fan off it only warms. Conduction through the 0.4 m wooden wall is left out: the heat field ends
-at the wall's back face. With the inputs held over a tick the node is a linear first-order system, stepped exactly:
+2026-12-14): with the fan off it only warms. Conduction through the 0.4 m wooden wall and its 1.92 m^2 of glass is
+left out: the heat field ends at the wall's back face (known gap: slice 2's window passes no heat). With the inputs
+held over a tick the node is a linear first-order system, stepped exactly:
 
     T_eq = T_in + P / (ṁ c_p),  τ = C / (ṁ c_p),  T(t + dt) = T_eq + (T(t) - T_eq) · exp(-dt / τ)
 

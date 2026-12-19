@@ -24,9 +24,27 @@ LOGS = sorted(p for folder in FOLDERS for p in folder.glob("*.jsonl"))
 # The only strings a redacted log may hold outside its meta record (the data files it ran on, authored text) that
 # aren't the placeholder: a few closed words and the end's digest (slice 2's build review, delta DA2, trust SF2).
 WORDS = {
-    ("intents", "type"): {"move", "kindle", "strike", "say"},
+    ("intents", "type"): {"move", "kindle", "strike", "say", "ask"},
+    # slice 2's ask: the request the server mapped from words the AI heard, public by O196 (ai.REQUESTS)
+    ("intents", "act"): {"fan_on", "fan_off", "spray_room", "spray_dumpster", "spray_stall"},
+    ("intents", "to"): {"vendor", "ai"},  # slice 2, O199: who the player's words were for (intents.LISTENERS)
     ("line", "type"): {"npc_line"},
-    ("line", "state"): {"flee", "douse", "doused", "warn", "comment", "idle"},
+    # the vendor's states, and slice 2's AI's (both slices' config.LINE_STATES)
+    ("line", "state"): {
+        "flee",
+        "douse",
+        "doused",
+        "warn",
+        "comment",
+        "idle",
+        "down",
+        "fan_on",
+        "fan_off",
+        "spray_room",
+        "spray_dumpster",
+        "spray_stall",
+    },
+    ("line", "speaker"): {"vendor", "ai"},  # slice 2: who spoke a line
     ("line", "source"): {"llm", "canned"},
     ("client",): {"joined", "left"},
 }
@@ -39,8 +57,8 @@ KEYS = {
     (): {"meta", "tick", "intents", "line", "stats", "work_j", "end", "crashed", "client", "why"},
     ("meta",): {"log", "rules", "dx_m", "tick_s", "engine", "data"},
     ("meta", "engine"): {"tick_us", "physics_every"},
-    ("intents",): {"type", "dir", "effort", "overdrive", "text"},
-    ("line",): {"type", "text", "state", "source", "latency_s", "queued_s", "why_canned", "reply"},
+    ("intents",): {"type", "dir", "effort", "overdrive", "text", "act", "answered", "to", "heard"},
+    ("line",): {"type", "text", "state", "source", "latency_s", "queued_s", "why_canned", "reply", "speaker"},
     ("stats",): STATS,
     ("end",): {"tick", "digest"},
     ("crashed",): {"tick"},
@@ -123,6 +141,7 @@ def test_every_committed_log_has_its_hash_and_matches_it(folder: Path) -> None:
         '{"tick": 3, "intents": [{"type": "move", "hello": 1}]}',
         '{"stats": {"digest": 1}, "tick": 1, "work_j": 0}',  # a key the server writes, at another place
         '{"tick": 3, "intents": [{"type": "move", "state": 1}]}',
+        '{"tick": 3, "intents": [{"type": "say", "text": "xx", "to": "hello", "heard": true}]}',  # O199's listener
     ],
 )
 def test_the_scan_finds_any_text_outside_the_meta(raw: str) -> None:
@@ -150,5 +169,7 @@ def test_the_scan_refuses_a_repeated_key_and_passes_a_redacted_line() -> None:
         _unredacted('{"line": {"type": "npc_line", "text": "xx", "state": "warn", "source": "llm"}, "tick": 3}') == []
     )
     assert _unredacted('{"meta": {"log": "slice-log-2", "data": {"npc": {"persona": "authored"}}}}', first=True) == []
+    said = '{"tick": 3, "intents": [{"type": "say", "text": "xx", "to": "ai", "heard": false}]}'  # O199's say
+    assert _unredacted(said) == []
     assert _unredacted('{"meta": {"log": "slice-log-2"}}') == ["meta"], "a meta record off the first line"
     assert _unredacted('{"tick": 3, "intents": []}', first=True) == ["meta"], "a first line that isn't a meta record"

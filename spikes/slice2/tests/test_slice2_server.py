@@ -12,8 +12,9 @@ from pathlib import Path
 
 import pytest
 from slice2_pacing import FAST_S
-from slice2_server import WIRE_VERSION, config
+from slice2_server import WIRE_VERSION, config, npc
 from slice2_server.__main__ import check_replay, main, serve, ticks_of
+from slice2_server.intents import Say
 from slice2_server.intents import parse as parse_intent
 from slice2_server.metrics import log_meta, report, session_metrics
 from slice2_server.server import Client, Server
@@ -85,6 +86,8 @@ def test_a_session_handshakes_receives_states_and_replays(tmp_path: Path) -> Non
         got = _messages(sock, until=6)
     assert got[0]["type"] == "welcome"
     assert got[0]["shape"] == [60, 20, 24]
+    assert got[0]["see_through"] == [3], "glass, which the client draws transparent (S2-8)"
+    assert got[0]["room_box"] == [[2.0, 4.0, 0.4], [6.0, 7.0, 4.4]], "where the client draws the room behind the window"
     assert any(m["type"] == "error" and m["code"] == "bad_intent" for m in got), "a bad intent gets a reply"
     assert any(m["type"] == "state" for m in got), "and the connection stays up"
     path = tmp_path / "session.jsonl"
@@ -151,10 +154,10 @@ def test_a_change_of_the_vendors_state_sends_a_line_and_logs_it(tmp_path: Path) 
     log = io.StringIO()
     log.write(META)
     sim = Sim(cfg)
-    sim.vendor_state = "warn"  # staged: the vendor's first tick, back to idle, is a change of state
+    sim.vendor_doing = npc.Doing("warn", "crate")  # staged: the vendor's first tick, back to idle, is a change of state
     server = Server(sim, token=TOKEN, log=log, voice=Voice(cfg.npc.voice, cfg.npc.canned, None), wall_tick_s=FAST_S)
     with socket.create_connection(("127.0.0.1", server.port)) as sock:
-        sock.sendall(_hello() + encode({"type": "say", "text": "two bowls, please"}))
+        sock.sendall(_hello() + encode({"type": "say", "text": "two bowls, please", "to": "vendor"}))
         server.run(30, start_after_auth=True)  # the first tick waits for the hello, so the line reaches this client
         server.close()
         got = _read_to_close(sock)
@@ -251,7 +254,7 @@ def test_lines_reach_only_an_authenticated_client() -> None:
     cfg = config.load()
     voice = Voice(cfg.npc.voice, cfg.npc.canned, None)
     sim = Sim(cfg)
-    sim.vendor_state = "warn"  # a change of state on the first tick, so a line is produced
+    sim.vendor_doing = npc.Doing("warn", "crate")  # a change of state on the first tick, so a line is produced
     server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
     with socket.create_connection(("127.0.0.1", server.port)) as sock:
         server.run(6)  # the client is in from the first tick (it connected before the loop) and never says hello
@@ -302,7 +305,7 @@ def test_the_vendor_answers_what_the_player_says_without_a_change_of_state(tmp_p
     sim = Sim(cfg)
     server = Server(sim, token=TOKEN, log=log, voice=Voice(cfg.npc.voice, cfg.npc.canned, None), wall_tick_s=FAST_S)
     with socket.create_connection(("127.0.0.1", server.port)) as sock:
-        sock.sendall(_hello() + encode({"type": "say", "text": "what's going on in this alley?"}))
+        sock.sendall(_hello() + encode({"type": "say", "text": "what's going on in this alley?", "to": "vendor"}))
         server.run(30, start_after_auth=True)
         server.close()
         got = _read_to_close(sock)
@@ -384,15 +387,15 @@ def test_play_time_counts_only_the_ticks_the_player_was_in(tmp_path: Path) -> No
 # --- review round 1 (2026-12-03), Executor S1: what an answer is told ----------------------------------------------
 
 
-def test_an_answer_is_made_in_the_vendors_current_state_and_told_what_it_last_saw() -> None:
+def test_an_answer_is_made_in_the_vendors_current_state_and_told_what_it_is_about() -> None:
     cfg = config.load()
     prompts: list[str] = []
     voice = Voice(cfg.npc.voice, cfg.npc.canned, lambda prompt, timeout: (prompts.append(prompt), "Busy!")[1])
     sim = Sim(cfg)
     server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
-    sim.vendor_state = "warn"
-    server._ask_for_lines([{"what": "npc", "state": "warn", "target": "crate"}])  # the vendor saw the crate burn
-    server._answer("what do I do?")
+    sim.vendor_doing = npc.Doing("warn", "crate")
+    server._ask_for_lines([{"what": "npc", "state": "warn", "target": "crate"}])  # the vendor sees the crate burn
+    server._hear(Say("what do I do?", "vendor"), {"type": "say", "text": "what do I do?", "to": "vendor"})
     lines = []
     while len(lines) < 2:  # the bark, then the answer, in the order they were asked
         voice._pending[0].result(timeout=10)
@@ -410,10 +413,9 @@ def test_an_answer_in_comment_is_told_the_core_temperature_now() -> None:
     voice = Voice(cfg.npc.voice, cfg.npc.canned, lambda prompt, timeout: (prompts.append(prompt), "Hot!")[1])
     sim = Sim(cfg)
     server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
-    sim.vendor_state = "comment"
-    server._last_npc_event = {"what": "npc", "state": "comment", "player_core_c": 82.0}
+    sim.vendor_doing = npc.Doing("comment")
     sim.heat.core_c = 110.0
-    server._answer("how bad is it?")
+    server._hear(Say("how bad is it?", "vendor"), {"type": "say", "text": "how bad is it?", "to": "vendor"})
     voice._pending[0].result(timeout=10)
     server.close()
     assert "overheating, at 110 C" in prompts[0]
@@ -428,7 +430,7 @@ def test_an_answer_is_logged_as_a_reply(tmp_path: Path) -> None:
         Sim(cfg), token=TOKEN, log=log, voice=Voice(cfg.npc.voice, cfg.npc.canned, None), wall_tick_s=FAST_S
     )
     with socket.create_connection(("127.0.0.1", server.port)) as sock:
-        sock.sendall(_hello() + encode({"type": "say", "text": "hi"}))
+        sock.sendall(_hello() + encode({"type": "say", "text": "hi", "to": "vendor"}))
         server.run(3, start_after_auth=True)
         server.close()
     lines = [json.loads(x)["line"] for x in log.getvalue().splitlines() if '"line"' in x]
@@ -436,8 +438,9 @@ def test_an_answer_is_logged_as_a_reply(tmp_path: Path) -> None:
     path = tmp_path / "said.jsonl"
     path.write_text(log.getvalue())
     m = session_metrics(path)
-    assert (m["said"], m["voice"]["replies"]) == (1, 1)
-    assert "1 answering the player (of 1 said)" in report(m)
+    assert (m["said"]["vendor"], m["voice"]["replies"]) == ({"said": 1, "heard": 1}, 1)  # type: ignore[index]
+    assert "1 answering the player;" in report(m)
+    assert "said: to the vendor 1 (1 heard), to the ai 0 (0 heard)" in report(m)
 
 
 # --- delta round (2026-12-03), Executor-Wire S2: a cut-off log with a "left" record crashed metrics --------------

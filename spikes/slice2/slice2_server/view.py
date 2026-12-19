@@ -17,6 +17,9 @@ from slice2_server.wire import pack_cells
 # fire goes into the bulk (there is no surface skin in the world until fire's rung 6b), so this channel is what
 # shows a fire warming its fuel before anything glows.
 HEAT_LOW_C, HEAT_HIGH_C = 20.0, 500.0
+# The materials the client draws see-through (S2-8, display only). Radiation's ray reads its own property,
+# ``los.PASSING``, which glass is not in: the window is transparent to the eye and opaque to the ray, for now (R5).
+SEE_THROUGH = ("glass",)
 
 
 def client_state(sim: Sim) -> dict[str, object]:
@@ -56,12 +59,15 @@ def client_state(sim: Sim) -> dict[str, object]:
         ],
         "puddle": list(alley.PUDDLE_XY),
         "room": {
-            "air_c": sim.room_c,
-            "intake_c": sim.intake_c(),
-            "fan_on": sim.fan_on,
-            "rack_c": sim.rack.core_c,
+            "air_c": sim.dc.air_c,
+            "intake_c": sim.dc.intake_c,
+            "fan_on": sim.dc.fan_on,
+            "rack_c": sim.dc.rack.core_c,
             "rack_trip_c": sim.config.room.rack.trip_c,
-            "rack_tripped": sim.rack.tripped,
+            "rack_tripped": sim.dc.rack.tripped,
+            "tank_full": sim.dc.tank.full,
+            "ai_state": sim.dc.ai_state,
+            "exposure": sim.dc.exposure,
         },
         "vendor": {"pos": [v.x, v.y, v.feet_z], "yaw": v.yaw, "state": sim.vendor_state, "charges": sim.charges},
         "cells": {name: pack_cells(snap[name]) for name in ("material", "crack", "glow", "heat")},
