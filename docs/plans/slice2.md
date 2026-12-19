@@ -55,7 +55,8 @@ Slice 1's alley, 0.2 m grid, with:
 - **A dumpster** a metre off the wall, under the intake, so its fire rises as a free plume (O134): the fire's fuel,
   sized within the 500 kW cap (`actions.yaml`; the review's C3 gives at most 2.52 m² of exposed area).
 - **The vendor's stall** as a fuel object, placed so a full dumpster fire reaches it with a stated margin (C5's
-  critical distance, about 1.16 m at 500 kW). The puddle stays where it is (session 5 moved it, `playtests.md`).
+  critical distance, about 1.16 m at 500 kW). The puddle stayed where it was until session 5 moved it
+  (`docs/design/reviews/slice2_build/playtests.md`).
 
 ### 3.2 Fire
 

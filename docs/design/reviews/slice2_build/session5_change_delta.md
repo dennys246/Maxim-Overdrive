@@ -33,4 +33,18 @@ What the reviewers ran:
 | — | a stray fragment in session5.md | rejected (author's status): the line is the wrapped end of the bullet above |
 | — | the client's "standing water" hint may be off-screen from the fires (not run) | noted in session5.md's trade |
 
-The fixes were not read by a reviewer; delta 2 reads them.
+## Delta 2
+
+One reviewer (Executor, Wire integrity, Physics) read the fold `5f8ac92..a1e078a` on an export of `a1e078a` without
+the sealed set: the slice suite at every tier, 658 passed, 1 xfailed. Statuses set by that reviewer, from the tree:
+B1, S1, S2 and N1 to N6 fixed; N7 deferred, its trigger the verdict; the stray fragment rejected (agreed). Evidence:
+the log-6 fixture is byte-identical to `1ff5eae`'s and `replay` refuses session 4's log by name; a puddle planted
+at (10.4, 2.0, 11.6, 3.2) is red with the open-sight line and green without it.
+
+| # | Finding | Status |
+|---|---|---|
+| D1 | session5.md's "coolest floor" dropped "inside the walls": the mouth's pavement reads 1.09 kW/m² | fixed (author's status) |
+| D2 | session5.md quotes the shaded 19.2 kW/m²; the committed test fails the old spot at 19.8 | fixed (author's status) |
+| D3 | the plan's sentence contradicts itself and names an ambiguous `playtests.md` | fixed (author's status) |
+
+The D fixes are wording only, not read by a reviewer.
