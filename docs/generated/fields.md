@@ -74,10 +74,10 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 
 | Input | appended by | resolved by | ended by |
 |---|---|---|---|
-| `sources` | applier, body.held | heat | applier, body.held, kindle |
+| `sources` | applier, body.held | heat | applier, body.held, body.stage2, body.motion |
 | `source_exposure` | simulation | heat | - |
 | `loads` | applier | damage.loads | - |
-| `pilots` | body.held | heat | kindle |
+| `pilots` | body.held | heat | body.held, body.stage2, body.motion |
 
 | Law | may request of Topology |
 |---|---|

@@ -94,6 +94,10 @@ class Box:
         (x0, y0, z0), (x1, y1, z1) = self.min_m, self.max_m
         return (x >= x0) & (x < x1) & (y >= y0) & (y < y1) & (z >= z0) & (z < z1)
 
+    def holds(self, at_um: tuple[int, int, int]) -> bool:
+        """Whether the authored box holds the point, in whole micrometres, half-open as its mask (O237 R2)."""
+        return all(_um(a) <= c < _um(b) for a, b, c in zip(self.min_m, self.max_m, at_um, strict=True))
+
     @property
     def volume_m3(self) -> float:
         return math.prod(b - a for a, b in zip(self.min_m, self.max_m, strict=True))  # floats: inf, not a warning
@@ -139,6 +143,13 @@ class Cylinder:
         # grid this macOS pow gives 20 cells and r*r 24 (the 1 km bound already rules out the overflow). The real fix
         # is voxelizing by volume overlap, with no knife edge (docs/standards_backlog.md, B28).
         return (r2 < self.radius_m**2) & (z >= self.z_m[0]) & (z < self.z_m[1])
+
+    def holds(self, at_um: tuple[int, int, int]) -> bool:
+        """Whether the authored cylinder holds the point, in whole micrometres: strictly inside its radius, half-open
+        in z, as its mask (O237 R2)."""
+        (x, y, z), (cx, cy), r = at_um, self.center_xy_m, _um(self.radius_m)
+        dx, dy = x - _um(cx), y - _um(cy)
+        return dx * dx + dy * dy < r * r and _um(self.z_m[0]) <= z < _um(self.z_m[1])
 
     @property
     def volume_m3(self) -> float:
@@ -212,6 +223,11 @@ def primitives_from_data(listed: object) -> tuple[Primitive, ...]:
 
 MM_PER_M = 1000
 MAX_EXTENT_MM = round(MAX_EXTENT_M * MM_PER_M)
+
+
+def _um(value_m: float) -> int:
+    """A length in metres as whole micrometres, rounded to the nearest (the containment test's unit, O237 R2)."""
+    return round(value_m * 1_000_000)
 
 
 def to_mm(value_m: float) -> int:
@@ -380,6 +396,19 @@ class Scene:
                     code=RefusalCode.OUTSIDE_EXTENT,
                 )
 
+    def _check_items_in_open_space(self) -> None:
+        """No item is placed inside an authored solid (O237 R2; Trust S2): the last primitive that holds its point, as
+        the paint order decides, is air or there is none. Judged on the authored shapes, so every grid agrees."""
+        for item in self.items:
+            at_um = (item.at_mm[0] * 1000, item.at_mm[1] * 1000, item.at_mm[2] * 1000)
+            holder = next((p for p in reversed(self.primitives) if p.holds(at_um)), None)
+            if holder is not None and holder.material != "air":
+                raise Refused(
+                    f"a {item.type} at {item.at_mm} mm is placed inside {holder.name or holder.kind}",
+                    code=RefusalCode.SPACE_TAKEN,
+                    field="items",
+                )
+
     def build(self, materials: MaterialTable, *, dx_m: float) -> MaterialGrid:
         for p in self.primitives:
             if p.material not in materials:
@@ -388,6 +417,7 @@ class Scene:
                     code=RefusalCode.UNKNOWN_MATERIAL,
                 )
         _check_no_solid_overlaps(self.primitives)
+        self._check_items_in_open_space()
         grid = MaterialGrid.empty(self.extent_m, materials, dx_m=dx_m, ambient_c=self.ambient_c)
         requests = (  # a generator: each primitive's mask is made as Topology paints it, never all at once
             topology.Paint(p.mask(grid), p.material, region=p.name, footprint=footprint_of([p]) if p.name else None)

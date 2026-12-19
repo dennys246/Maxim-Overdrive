@@ -12,7 +12,7 @@ from simcore.core.body.spec import SHOULDERS, Archetype, Posture
 from simcore.core.body.store import FACING_SCALE, Body
 from simcore.core.body.world import MM, BodyContent, BodyTick
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.walk import Cylinder, Solids, blocked, centre, open_point, pruned
+from simcore.core.walk import Cylinder, Solids, blocked, centre, pruned
 
 Point2 = tuple[int, int]
 
@@ -43,16 +43,19 @@ def cylinder(archetype: Archetype, posture: Posture) -> Cylinder:
 
 
 def check_placements(content: BodyContent, solids: Solids) -> None:
-    """Construction's check of the scene's placements (tile §1.3; Trust S1, S2): every spawn has room for its
-    archetype's first posture, and every scene item is in open space, so a placement inside a solid fails at load,
-    not at every join, and no item rests at a height that depends on the grid. Both are ``space_taken``."""
+    """Construction's check of the scene's spawns (tile §1.3; Trust S1): every spawn has room for its archetype's
+    first posture, so a spawn inside a solid fails at load (``space_taken``), not at every join. Scene items are
+    judged on the authored shapes, by `Scene.build` (O237 R2)."""
     for spawn in content.spawns.values():
         archetype = content.archetypes.get(spawn.archetype)
+        if archetype is None and content.archetypes:  # a world with no body documents has no archetypes at all
+            raise Refused(
+                f"spawn {spawn.name} names no archetype the world has: {spawn.archetype}",
+                code=RefusalCode.DANGLING_REFERENCE,
+                field="spawns",
+            )
         if archetype is not None and blocked(solids, spawn.at_mm, cylinder(archetype, _first(archetype))):
             raise Refused(f"spawn {spawn.name} has no room for a body", code=RefusalCode.SPACE_TAKEN, field="spawns")
-    for item in content.items:
-        if not open_point(solids, item.at_mm):
-            raise Refused(f"a {item.type} is placed inside a solid", code=RefusalCode.SPACE_TAKEN, field="items")
 
 
 def _first(archetype: Archetype) -> Posture:

@@ -28,15 +28,17 @@ LOADER = "loader"
 LAW_NAMES = ("damage.loads", "heat", "damage.thermal")
 WRITERS = (*LAW_NAMES, TOPOLOGY, CONSTRUCTION, LOADER)
 # Who appends an input's rows (§5.1), and who ends them: the applier, from a v0 record's stage 2; `body.held`, a held
-# act's stage 2 (kindle, douse); `kindle`, which ends a pilot and its source (on expiry in step 2, a douse or a leave);
-# and Simulation, which records which source value stood at the end of each tick (§3). Each names the `simcore.core`
-# module whose code writes the rows; tests hold them to that, and an ownership scan holds every write to them.
+# act's stage 2 (kindle, douse); `body.stage2`, a leave's, and `body.motion`, step 2's expiry, which end a pilot and its
+# source through the pilots table; and Simulation, which records which source value stood at the end of each tick
+# (§3). Each names the `simcore.core` module whose code asks for the write; the table's own methods are its mechanism,
+# not a writer. An ownership scan holds every write and every table call to them (tests/test_ownership.py).
 APPLIER = "applier"
 HELD = "body.held"
-KINDLE = "kindle"
+STAGE2 = "body.stage2"
+MOTION = "body.motion"
 SIMULATION = "simulation"
 APPENDERS = (APPLIER, HELD, SIMULATION)
-ENDERS = (APPLIER, HELD, KINDLE)
+ENDERS = (APPLIER, HELD, STAGE2, MOTION)
 # The world-edit requests each law may hand Topology (§5.1), by kind. Topology writes its fields on these laws' behalf,
 # so a lane's producers count a requesting law upstream of every field Topology writes (O195), and the orchestrator
 # refuses a law's request of a kind not listed here (`simcore.core.physics`).
@@ -196,10 +198,10 @@ def cell_fields() -> tuple[FieldSpec, ...]:
 
 
 INPUTS = (
-    InputSpec("sources", (APPLIER, HELD), "heat", (APPLIER, HELD, KINDLE)),
+    InputSpec("sources", (APPLIER, HELD), "heat", (APPLIER, HELD, STAGE2, MOTION)),
     InputSpec("source_exposure", (SIMULATION,), "heat"),
     InputSpec("loads", (APPLIER,), "damage.loads"),
-    InputSpec("pilots", (HELD,), "heat", (KINDLE,)),  # a pilot's power reaches heat through its source
+    InputSpec("pilots", (HELD,), "heat", (HELD, STAGE2, MOTION)),  # a pilot's power reaches heat through its source
 )
 
 _WRITERS_OF = {f.name: f.writers for f in FIELDS}

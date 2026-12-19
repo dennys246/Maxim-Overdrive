@@ -927,32 +927,54 @@ def test_frames_share_their_regions_masks_while_region_id_stands():
     assert next(iter(g.regions.values())).cells is next(iter(first.values())).cells
 
 
-def _input_writes(tree: ast.AST) -> Iterator[tuple[str, str]]:
-    """Each row write to an input in ``tree``: ``(input, "append" | "end")``. A row is written by assigning, deleting
-    or popping an item of a container named ``sources`` or ``live`` (a pilot table's live rows; ``ready`` is the same
-    table's restrike ticks, written only as a pilot ends)."""
-    names = {"sources": "sources", "live": "pilots", "ready": "pilots"}
+_CONTAINERS = {"sources": "sources", "live": "pilots", "ready": "pilots"}  # ready: restrike ticks, set as a pilot ends
+_ENDING = {"pop", "popitem", "clear"}
+_APPENDING = {"update", "setdefault"}
+_TABLE_ENDS = {"end", "expired"}  # the pilots table's calls that end a pilot and its source
+_TABLE = ("kindle", {"Pilots", "PilotsDraft"})  # the table's own methods: its mechanism, not a writer
 
-    def named(node: ast.AST) -> str | None:
-        name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None
-        return names.get(name) if name is not None else None
 
+def _container(node: ast.AST) -> tuple[str, str] | None:
+    """``(input, name)`` for a container named ``sources``, ``live`` or ``ready``, else None."""
+    name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None
+    return (_CONTAINERS[name], name) if name in _CONTAINERS else None
+
+
+def _assigned(node: ast.Assign | ast.AugAssign | ast.Delete) -> Iterator[tuple[str, str]]:
+    targets = node.targets if isinstance(node, ast.Assign | ast.Delete) else [node.target]
+    for t in targets:
+        if isinstance(t, ast.Subscript) and (found := _container(t.value)):
+            kind, name = found
+            yield kind, "end" if isinstance(node, ast.Delete) or name == "ready" else "append"
+
+
+def _called(node: ast.Call) -> Iterator[tuple[str, str]]:
+    if not isinstance(node.func, ast.Attribute):
+        return
+    method, owner = node.func.attr, node.func.value
+    if method in _ENDING | _APPENDING and (found := _container(owner)):
+        yield found[0], "end" if method in _ENDING else "append"
+    elif method in _TABLE_ENDS and isinstance(owner, ast.Attribute) and owner.attr == "pilots":
+        yield from (("pilots", "end"), ("sources", "end"))
+
+
+def _input_writes(module: str, tree: ast.AST) -> Iterator[tuple[str, str]]:
+    """Each write to an input's rows in ``tree``: ``(input, "append" | "end")``. A write is a subscript assignment or
+    deletion of a container named ``sources``, ``live`` or ``ready``, a mutating method called on one, or a call of
+    the pilots table's ``end`` or ``expired``, which ends pilots and their sources for the module that calls it.
+    Writes inside the table's own classes are skipped. An alias (``x = t.pilots.live; x.clear()``) is out of reach of
+    a syntactic scan; review holds it (Executor delta S-C)."""
+    skip: set[int] = set()
+    if module == _TABLE[0]:
+        for cls in (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name in _TABLE[1]):
+            skip |= {id(n) for n in ast.walk(cls)}
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign | ast.Delete):
-            targets = node.targets
-            for t in targets:
-                if isinstance(t, ast.Subscript) and (kind := named(t.value)):
-                    deleted = isinstance(node, ast.Delete) or (
-                        isinstance(t.value, ast.Attribute) and t.value.attr == "ready"
-                    )
-                    yield kind, "end" if deleted else "append"
-        elif (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "pop"
-            and (kind := named(node.func.value))
-        ):
-            yield kind, "end"
+        if id(node) in skip:
+            continue
+        if isinstance(node, ast.Assign | ast.AugAssign | ast.Delete):
+            yield from _assigned(node)
+        elif isinstance(node, ast.Call):
+            yield from _called(node)
 
 
 def test_every_row_write_to_an_input_is_in_a_module_the_registry_declares():
@@ -962,7 +984,7 @@ def test_every_row_write_to_an_input_is_in_a_module_the_registry_declares():
     found: set[tuple[str, str, str]] = set()
     for path in sorted(core.rglob("*.py")):
         module = ".".join(path.relative_to(core).with_suffix("").parts)
-        for kind, how in _input_writes(ast.parse(path.read_text())):
+        for kind, how in _input_writes(module, ast.parse(path.read_text())):
             found.add((module, kind, how))
             spec = declared[kind]
             allowed = spec.appenders if how == "append" else spec.enders

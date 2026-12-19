@@ -22,8 +22,9 @@ from simcore.core import acts
 from simcore.core.acts import ActionRefused
 from simcore.core.applier import Outcome
 from simcore.core.body import held, motion
-from simcore.core.body.store import HELD
+from simcore.core.body.store import HELD, NO_PATH
 from simcore.core.body.world import Event
+from simcore.core.config import T3
 from simcore.core.imagination import Imagine
 from simcore.core.intents import Ignite, Record, Strike
 from simcore.core.kindle import target
@@ -31,6 +32,7 @@ from simcore.core.lines import AgentFailed, AgentReady, Join, Leave
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box
 from simcore.core.simulation import Simulation, TickReport
+from simcore.core.world import HeatSource
 from tests._log import INSTANCE, WALL_POINT, act, documents, join, record, start
 from tests._sim import world_of
 
@@ -162,6 +164,7 @@ def test_a_leave_ends_its_pilot_with_an_event_naming_the_kindle():
     _step(sim, Leave(apply_tick=sim.tick, actor_id=1))
     assert Event("pilot_ended", 1, (1, 2)) in _events(sim)
     assert len(sim.frames.latest.bodies.pilots["actor_id"]) == 0
+    assert dict(world_of(sim).sources) == {}  # Executor delta S4: its 500 kW sphere goes with it
 
 
 # -- reach from the shoulders (O194 R4, R5; bodies.md §3.2) ------------------------------------------------------------
@@ -315,6 +318,22 @@ def test_a_held_act_needs_an_item_offering_it_and_douse_spends_the_charge_until_
     torch = _world()
     _joined(torch)
     assert _one(torch, acts.Douse(point), seq=1).code is RefusalCode.ACT_NOT_OFFERED
+
+
+def test_a_douse_takes_a_source_out_to_its_radius_plus_50_mm_and_needs_reach():
+    # Executor delta N-A: the margin and the reach check were unguarded.
+    sim = _world(holding="extinguisher")
+    _joined(sim)
+    x, y, z = SPAWN[0] + 300, SPAWN[1], 1000
+    t = sim._body.start(sim.tick, tick_us=sim.config.tick_us, grid=world_of(sim).grid)
+    edge = HeatSource(((x + 150) / 1000, y / 1000, z / 1000), 0.1, 1.0)  # exactly radius + 50 mm away
+    past = HeatSource(((x - 151) / 1000, y / 1000, z / 1000), 0.1, 1.0)
+    sources = {"edge": edge, "past": past}
+    held.douse(t, (1, 9), acts.Douse((x, y, z)), sources=sources)
+    assert sources == {"past": past}
+    with pytest.raises(ActionRefused) as caught:
+        held.douse(t, (1, 10), acts.Douse((x + 3000, y, z)), sources={})
+    assert caught.value.code is RefusalCode.OUT_OF_REACH
 
 
 # -- motion (tile §2.3) ------------------------------------------------------------------------------------------------
@@ -638,6 +657,47 @@ def test_a_failed_agent_s_body_halts_and_its_acts_are_refused_until_it_readies()
     assert _one(sim, acts.Gaze(0, 0), seq=3).success
 
 
+def test_a_failed_agent_s_strike_and_imagine_are_refused_too_and_a_host_s_are_not():
+    # Bio delta SF-A: R2 refused only body acts; a logged strike from the failed actor applied.
+    sim = _world()
+    _joined(sim)
+    _step(sim, AgentFailed(apply_tick=sim.tick, actor_id=1, npc="runner_a", reason="crashed"))
+    strike = record(Strike(5.0e5, 0.2, None), "crate", tick=sim.tick, seq=1, actor=1)
+    shed = record(Imagine("shed", (4.0, 1.0, 0.4), (Box((0, 0, 0), (0.4, 0.4, 0.4), "wood"),)), "shed", tick=sim.tick,
+                  seq=2, actor=1)  # fmt: skip
+    host = record(Strike(5.0e5, 0.2, None), "crate", tick=sim.tick, seq=1, actor=9)
+    report = _step(sim, strike, shed, host)
+    assert [(o.intent, o.code, o.field) for o in report.outcomes] == [
+        ((1, 1), RefusalCode.AGENT_DOWN, None),
+        ((1, 2), RefusalCode.AGENT_DOWN, None),
+        ((9, 1), None, None),
+    ]
+
+
+def test_an_agent_that_fails_mid_path_stops_where_it_is_with_no_path():
+    # Executor delta S-A: only a held direction was shown to halt; a path's waypoints were unguarded.
+    sim = _world()
+    _joined(sim)
+    assert _one(sim, acts.MoveTo((3000, 2000)), seq=1).success
+    _quiet(sim, 2)
+    _step(sim, AgentFailed(apply_tick=sim.tick, actor_id=1, npc="runner_a", reason="crashed"))
+    stopped = _actor(sim, 1)
+    _quiet(sim, 5)
+    assert (_actor(sim, 1)["pos_mm"], stopped["motion"], stopped["path_state"]) == (stopped["pos_mm"], 0, NO_PATH)
+    assert sim._body.bodies.rows[1].waypoints == ()  # the store's own row, read directly
+    assert sim._body.bodies.rows[1].cause is None  # no intent drives a halted body (Bio-faithful delta NIT A)
+
+
+def test_a_lifecycle_line_naming_another_body_is_refused_and_changes_nothing():
+    # Trust delta N4(b): after R2 an agent_ready whose npc was another body's key cleared the failure.
+    sim = _world()
+    _joined(sim)
+    _step(sim, AgentFailed(apply_tick=sim.tick, actor_id=1, npc="runner_a", reason="crashed"))
+    report = _step(sim, AgentReady(apply_tick=sim.tick, actor_id=1, npc="runner_b"))
+    assert [(o.code, o.field) for o in report.outcomes] == [(RefusalCode.WRONG_TARGET, "npc")]
+    assert _one(sim, acts.Gaze(0, 0), seq=1).code is RefusalCode.AGENT_DOWN
+
+
 def test_a_lifecycle_line_for_an_actor_with_no_body_changes_nothing():
     sim = _world()
     before = sim.frames.latest.bodies
@@ -666,6 +726,24 @@ def test_a_douse_that_puts_out_a_pilot_ends_it_with_the_douse_as_its_cause():
     assert dict(world_of(sim).sources) == {}
 
 
+def test_another_actor_s_douse_ends_a_pilot_with_its_own_intent_as_the_cause():
+    # Bio delta SF-B: with one actor, a cause naming the pilot's owner and the douse's seq passed for the douser's.
+    sim = _world()
+    _joined(sim)
+    _walked(sim, (1500, 900), seq=1)
+    assert _one(sim, acts.Kindle(WALL_POINT, 300), seq=2).success
+    _joined(sim, 2, key="runner_b")
+    _walked(sim, (2600, 1300), seq=1, actor=2)
+    _one(sim, acts.Posture("crouch"), seq=2, actor=2)
+    assert _one(sim, acts.Drop((2700, 1500, 600)), seq=3, actor=2).success
+    assert _one(sim, acts.Grab((3000, 1200, 470)), seq=4, actor=2).success
+    _one(sim, acts.Posture("stand"), seq=5, actor=2)
+    _walked(sim, (1500, 1000), seq=6, actor=2)
+    assert _one(sim, acts.Douse(WALL_POINT), seq=7, actor=2).success
+    assert [e for e in _events(sim) if e.kind == "pilot_ended"] == [Event("pilot_ended", 1, (2, 7))]
+    assert dict(world_of(sim).sources) == {}
+
+
 def test_a_second_actor_cannot_kindle_a_region_another_pilot_burns():
     # O224 R6 (Physics F3): two pilots on one point put 1 MW there, twice the 500 kW ceiling.
     sim = _world()
@@ -679,28 +757,42 @@ def test_a_second_actor_cannot_kindle_a_region_another_pilot_burns():
     assert list(world_of(sim).sources) == ["pilot:1"]
 
 
-def _padded() -> Simulation:
-    """The alley with a 0.4 m wooden strip in the floor across the spawn, so a strike can open a crater under it."""
+def _padded(pad_m: tuple[float, float] = (0.4, 0.8)) -> Simulation:
+    """The alley with a wooden strip in the floor across the spawn, ``pad_m`` in x, so a strike can open a crater, and
+    no resting item: only the bodies wake the motion step when the world moves (Executor delta S-B)."""
     docs = documents()
     scene: Any = copy.deepcopy(docs.scene)
-    scene["primitives"][0]["min_m"] = [0.8, 0.0, 0.0]
-    scene["primitives"][1:1] = [
-        {"kind": "box", "name": "floor_w", "material": "concrete", "min_m": [0.0, 0.0, 0.0], "max_m": [0.4, 4.0, 0.4]},
-        {"kind": "box", "name": "pad", "material": "wood", "min_m": [0.4, 0.0, 0.0], "max_m": [0.8, 4.0, 0.4]},
+    scene["items"] = []
+    low, high = pad_m
+    scene["primitives"][0]["min_m"] = [high, 0.0, 0.0]
+    pad = {"kind": "box", "name": "pad", "material": "wood", "min_m": [low, 0.0, 0.0], "max_m": [high, 4.0, 0.4]}
+    under = [
+        {"kind": "box", "name": "floor_w", "material": "concrete", "min_m": [0.0, 0.0, 0.0], "max_m": [low, 4.0, 0.4]}
     ]
+    scene["primitives"][1:1] = [*(under if low > 0 else []), pad]
     return start(dataclasses.replace(docs, scene=scene))
 
 
-def test_a_body_over_a_crater_rests_on_what_is_left_below_it():
-    # O224 R10 (Physics F5): its foot height never changed, so it walked on air over a crater.
+def test_a_crater_narrower_than_the_body_leaves_it_standing_on_the_rim_and_free_to_walk():
+    # O237 R1 (Physics delta N1): resting at its centre sank it into the pit, where every later act was refused.
     sim = _padded()
     _joined(sim)
-    assert _actor(sim, 1)["pos_mm"][2] == FLOOR_Z
     _step(sim, record(Strike(2.0e6, 0.2, None), "pad", tick=sim.tick, seq=1, actor=9))
     sim.step([])  # the crater opened in the strike's tick; the next motion step rests the body
+    assert _actor(sim, 1)["pos_mm"] == list(SPAWN)
+    assert _one(sim, acts.Posture("crouch"), seq=2).success
+    assert _one(sim, acts.MoveTo((3000, 2000)), seq=3).success
+
+
+def test_a_crater_wider_than_the_body_drops_it_unharmed_into_open_space():
+    # O224 R10, O237 R1 (Physics F5): its foot height never changed, so it stood on air over a crater.
+    sim = _padded((0.0, 1.2))
+    _joined(sim)
+    _step(sim, record(Strike(1.0e7, 0.2, None), "pad", tick=sim.tick, seq=1, actor=9))
+    sim.step([])
     x, y, z = _actor(sim, 1)["pos_mm"]
-    assert (x, y) == SPAWN[:2]
-    assert z < FLOOR_Z
+    assert ((x, y), z < FLOOR_Z) == (SPAWN[:2], True)
+    assert _one(sim, acts.Posture("crouch"), seq=2).success  # not inside a solid: the posture's predicate passes
 
 
 def test_a_body_alone_makes_a_tick_run_when_the_world_moved_since_it_last_rested():
@@ -718,7 +810,8 @@ def test_a_body_alone_makes_a_tick_run_when_the_world_moved_since_it_last_rested
     ("edit", "what"),
     [
         (lambda scene: scene["spawns"][0].update(at_m=[5.0, 0.2, 0.4]), "spawn runner has no room"),  # in wall_south
-        (lambda scene: scene["items"].append(_at(600, z_mm=300)), "placed inside a solid"),  # in the floor
+        (lambda scene: scene["items"].append(_at(600, z_mm=300)), "placed inside floor"),
+        (lambda scene: scene["spawns"][0].update(archetype="humna", at_m=[5.0, 0.2, 0.4]), "names no archetype"),
     ],
 )
 def test_a_spawn_or_scene_item_inside_a_solid_is_refused_when_the_world_is_built(edit, what):
@@ -728,7 +821,45 @@ def test_a_spawn_or_scene_item_inside_a_solid_is_refused_when_the_world_is_built
     edit(scene)
     with pytest.raises(Refused, match=what) as refused:
         start(dataclasses.replace(docs, scene=scene))
-    assert refused.value.code is RefusalCode.SPACE_TAKEN
+    assert refused.value.code is (RefusalCode.DANGLING_REFERENCE if "archetype" in what else RefusalCode.SPACE_TAKEN)
+
+
+_SCENE_BLOCK = {
+    "kind": "box",
+    "name": "block",
+    "material": "concrete",
+    "min_m": [4.0, 1.0, 0.4],
+    "max_m": [4.9, 2.0, 0.9],
+}
+_SCENE_POST = {"kind": "cylinder", "name": "post", "material": "wood", "center_xy_m": [8.0, 2.0], "radius_m": 0.3,
+         "z_m": [0.4, 1.4]}  # fmt: skip
+_SCENE_DOOR = {"kind": "box", "material": "air", "min_m": [4.2, 1.2, 0.4], "max_m": [4.6, 1.8, 0.9]}
+
+
+@pytest.mark.parametrize(
+    ("at_mm", "extra", "inside"),
+    [
+        ((4500, 1500, 850), [], True),  # Trust delta S2: accepted at 0.2 m, resting 800 mm inside the block
+        ((4850, 1500, 600), [], True),  # Trust delta S2: accepted at 0.2 m, falling through the block to the floor
+        ((4500, 1500, 900), [], False),  # on the block's top face: open space, as the mask's half-open bound says
+        ((4500, 1500, 600), [_SCENE_DOOR], False),  # in a doorway air carves into the block
+        ((8100, 2100, 1000), [_SCENE_POST], True),  # inside an authored cylinder
+        ((8250, 2250, 1000), [_SCENE_POST], False),  # in its bounding box, outside its radius
+    ],
+)
+def test_a_scene_item_is_judged_on_the_authored_shapes_so_every_grid_agrees(dx_m, at_mm, extra, inside):
+    # O237 R2: the cell check refused these at 0.1 and 0.05 m and accepted them at 0.2 m.
+    docs = documents()
+    scene: Any = copy.deepcopy(docs.scene)
+    scene["primitives"] += [_SCENE_BLOCK, *extra]
+    scene["items"].append(_at(at_mm[0], at_mm[1], at_mm[2]))
+    built = dataclasses.replace(docs, scene=scene)
+    if not inside:
+        Simulation.from_documents(built, dx_m=dx_m, config=T3)
+        return
+    with pytest.raises(Refused, match=r"placed inside (block|post)") as refused:
+        Simulation.from_documents(built, dx_m=dx_m, config=T3)
+    assert (refused.value.code, refused.value.field) == (RefusalCode.SPACE_TAKEN, "items")
 
 
 @pytest.mark.xfail(
@@ -750,3 +881,22 @@ def test_no_wall_holds_fires_past_the_measured_500_kw():
     if not (lit.success and kindled.success):
         raise RuntimeError(f"the scenario's acts didn't apply: {lit}, {kindled}")
     assert sum(s.power_w for s in world_of(sim).sources.values()) <= 500_000.0
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Known gap `a-body-reaches-through-a-wall` (docs/known_gaps.md): reach is a distance from a shoulder with "
+    "no test of what lies between (bodies.md §3.2), so a body kindles a wall's far face through 0.4 m of concrete "
+    "(Physics F4, Bio-faithful SF-3). Step 8 (phase1/tile) adds a line-of-reach check before its exit script (O237 "
+    "R3); this gate then flips.",
+)
+def test_a_body_cannot_kindle_a_wall_s_far_face_through_the_wall():
+    sim = _world()
+    _joined(sim)
+    try:
+        _walked(sim, (1500, 700), seq=1)
+    except AssertionError as e:  # a precondition, so it can't pass for the gap
+        raise RuntimeError("the body never reached the wall") from e
+    far_face = (1500, 0, 1000)  # wall_south's outer face, 0.4 m of concrete from the body's side
+    assert _one(sim, acts.Kindle(far_face, 30), seq=2).code is RefusalCode.OUT_OF_REACH

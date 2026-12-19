@@ -146,8 +146,7 @@ A player's gaze is sent on change and coalesced (tile §3.4), never at frame rat
 - **`drop {point_mm}`.** Stage 2: a body; something held (`empty_handed`); the point within reach; the point not in
   a solid truth cell (`space_taken`). The applier records the drop point. The motion step (step 2) rests the item on
   the top face of the first solid truth cell below it, in integer mm rounded half to even, and re-rests every resting
-  item when `topology_version` moves, so the applier writes no outcome (`sim_core.md` §5.1). A point on a cell face
-  belongs to the cell on its positive side (half-open cells).
+  item when `topology_version` moves, so the applier writes no outcome (`sim_core.md` §5.1). Cells are half-open.
 - **`leave`** drops the held item at the body's feet, to rest in step 2.
 - **Neither act has a wire message yet:** each joins as a versioned addition with its first client caller (tile
   §3.3).
@@ -205,8 +204,8 @@ The moves and the kindle keep tile §3.3's; the strike and imagine records keep 
 ### 6.2 `join` and `leave`
 
 - **The lines** (keys, `actor_id` stamping, content) are `boundaries.md` §6.2's; the held item comes from the
-  spawn's `holding` in the digested scene. A rejoin keeps its `body_key` under a new `actor_id`. Stage 2 refuses an
-  id not above the world's `last_actor_id` (`duplicate_id`), which a join, applied or refused, raises to its id.
+  spawn's `holding` in the digested scene. A rejoin keeps its `body_key` under a new `actor_id`; a live one is `duplicate_id` (O224 R9).
+  Stage 2 refuses an id not above the world's `last_actor_id` (`duplicate_id`), which a join, applied or refused, raises to its id.
 - **A refused join** (no spawn for its archetype, its spawn's clearance fails, tile §1.3; binding tables wait for
   `phase1/agents`, O184) is logged, its code derived; it consumes its `actor_id`
   and creates no body and no item.

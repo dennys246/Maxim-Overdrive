@@ -41,6 +41,8 @@ def test_a_steady_walk_builds_no_grid_and_a_topology_change_builds_one():
     quiet = [sim.step([]) for _ in range(5)]
     assert tally.grid_builds == builds
     assert all(r.work.planning == () for r in quiet)  # walking plans nothing
+    sim.step([act(acts.MoveTo((6000, 1500)), tick=sim.tick, seq=2)])  # a second plan on the same topology
+    assert tally.grid_builds == builds  # Performance delta SF-1: the cache serves it, so a lost cache goes red
     box = Imagine("box", (8.0, 3.0, 0.4), (Box((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), "wood"),))
     sim.step([record(box, "box", tick=sim.tick, seq=2, actor=9)])
     sim.step([act(acts.MoveTo((9000, 1000)), tick=sim.tick, seq=3)])

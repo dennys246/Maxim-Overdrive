@@ -27,14 +27,15 @@ OFFSETS_M = (0.0, 0.07, 0.15)  # where the gap's edges fall within a coarse cell
 
 
 def _walks_through(dx_m: float, width_m: float, offset_m: float) -> bool:
-    """Whether a body at the spawn can plan past a wall across the alley at x = 2.4 m, open in a gap of ``width_m``."""
+    """Whether a body at the spawn can plan past a 0.4 m wall (two coarse cells) across the alley at x = 2.4 m,
+    open in a gap of ``width_m``."""
     sim = Simulation.from_documents(documents(), dx_m=dx_m, config=T3)
     sim.step([join(1, tick=sim.tick, key="runner_a")])
     low = round(2.0 + offset_m - width_m / 2, 4)
     high = round(low + width_m, 4)
     walls = (
-        Imagine("wall_a", (2.4, 0.4, 0.4), (Box((0.0, 0.0, 0.0), (0.2, low - 0.4, 0.4), "wood"),)),
-        Imagine("wall_b", (2.4, high, 0.4), (Box((0.0, 0.0, 0.0), (0.2, 3.6 - high, 0.4), "wood"),)),
+        Imagine("wall_a", (2.4, 0.4, 0.4), (Box((0.0, 0.0, 0.0), (0.4, low - 0.4, 0.4), "wood"),)),
+        Imagine("wall_b", (2.4, high, 0.4), (Box((0.0, 0.0, 0.0), (0.4, 3.6 - high, 0.4), "wood"),)),
     )
     built = sim.step([record(w, w.name, tick=sim.tick, seq=n + 1, actor=9) for n, w in enumerate(walls)])
     if not all(o.success for o in built.outcomes):

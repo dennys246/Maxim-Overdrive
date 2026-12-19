@@ -30,6 +30,7 @@ from simcore.core.refusals import RefusalCode
 from simcore.core.scene import Box
 from simcore.core.simulation import Simulation
 from tests._log import WALL_POINT, act, documents, join, record, start
+from tests._sim import world_of
 from tests.test_bodies import (
     _POST,
     FLOOR_Z,
@@ -149,8 +150,10 @@ def test_a_pilot_covers_exactly_its_duration_and_ends_in_the_tick_after_its_last
     while sim.tick < applied + 30:
         sim.step([])
         assert len(sim._body.pilots.live) == 1, sim.tick - 1
+    assert list(world_of(sim).sources) == ["pilot:1"]
     sim.step([])  # the end tick: it ends here, in the motion step
     assert sim._body.pilots.live == {}
+    assert dict(world_of(sim).sources) == {}  # Executor delta S4: its 500 kW sphere goes with it
     assert any(e.kind == "pilot_ended" for e in _events(sim))
 
 

@@ -168,12 +168,12 @@ Simulation.frames -> FrameView                                   # the latest pu
   - its writers, ordered: laws in cadence and tuple order, `Topology`, construction (and the save's loader), or an
     input appender (§5.1). This column is the writers' one owner.
 - **Inputs are declared beside fields:** `sources`, `source_exposure` (§3), the tick's `loads` and pilots,
-  each with its appender (the applier; `Simulation` for `source_exposure`) and one resolver (heat, damage, solid).
+  each with its appenders, its enders and one resolver (heat, damage, solid); a table's callers are its writers
+  (O237).
 - **Every reader takes the assembled tuple:** storage, the snapshot, the per-tick digest (§9 member 8), the header's
-  `registry` digest, the save and sem_stimuli §5's producer closure, over every law whatever its cadence. So a test
-  need changes both digests.
-- **A generated artifact,** `docs/generated/fields.md`, from the tuple assembled with the shipped needs, is committed
-  and compared byte for byte by a test.
+  `registry` digest, the save and sem_stimuli §5's producer closure, over every law whatever its cadence.
+- **A generated artifact,** `docs/generated/fields.md`, from the tuple with the shipped needs, is committed and
+  compared byte for byte.
 
 ## 7. Region ids, topology and caches
 
@@ -254,10 +254,10 @@ Simulation.frames -> FrameView                                   # the latest pu
 - `stable_dt_evaluations`;
 - cell windows opened, and cells they copied;
 - frames published, and digest bytes hashed;
-- power-field builds;
-- rebuilds, per cache.
+- power-field builds, and rebuilds per cache;
+- `planning`: plans, A\* nodes, walk-grid builds and clear calls.
 
-Tests hold them to exact expected values, identical on any replay (§2). B5's
+Tests hold them to exact values, identical on any replay (§2). B5's
 budgets and step 4's deferred counters (`verify_harness.md` §7) read them.
 
 ## 11. Bars

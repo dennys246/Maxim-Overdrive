@@ -67,6 +67,11 @@ class Outcome:
         return None if self.code is None else agent_text(self.code, self.field)
 
 
+def _params(action: object) -> Mapping[str, object]:
+    """An action's parameters as its outcome carries them: a tuple as a list."""
+    return MappingProxyType({k: list(v) if isinstance(v, tuple) else v for k, v in asdict(action).items()})  # type: ignore[call-overload]
+
+
 def _refused(affordance: str, params: Mapping[str, object], exc: Refused) -> Outcome:
     return Outcome(affordance, params, False, str(exc), code=exc.code, field=exc.field)
 
@@ -103,6 +108,8 @@ class Applier:
             return self._line(record, t, sources)
         if isinstance(record.params, acts.V1_ACTS):
             outcome = self._body_act(record, t, sources)
+        elif (refused := stage2.down(t, record.actor_id)) is not None:  # O224 R2: a failed agent's every act
+            outcome = _refused(_NAME_OF[type(record.params)], _params(record.params), refused)
         else:
             outcome = self._region_act(record.target, record.params, sources=sources, resolve=resolve)  # type: ignore[arg-type]
         return replace(outcome, intent=(record.actor_id, record.seq))

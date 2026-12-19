@@ -180,6 +180,21 @@ def rest_z(s: Solids, x: int, y: int, z: int) -> int:
     return 0
 
 
+def support_z(s: Solids, x: int, y: int, z: int, radius: int) -> int:
+    """Where a body standing at (x, y, z) rests (O237 R1): on the highest support under its disc, each square the
+    disc touches (`blocked`'s disc against square) resting a point by `rest_z`'s rule. It only ever drops, and a pit
+    narrower than the disc leaves it standing on the pit's rim."""
+    d = s.dx_mm
+    best = 0
+    for i in range((x - radius) // d, (x + radius) // d + 1):
+        cx = min(max(x, i * d), (i + 1) * d)
+        for j in range((y - radius) // d, (y + radius) // d + 1):
+            cy = min(max(y, j * d), (j + 1) * d)
+            if (cx - x) ** 2 + (cy - y) ** 2 < radius * radius:
+                best = max(best, rest_z(s, i * d, j * d, z))
+    return best
+
+
 # -- the walk grid and A* ---------------------------------------------------------------------------------------------
 
 

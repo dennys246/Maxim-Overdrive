@@ -493,7 +493,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 | the applier: strike | a damage `Load` (`sim_core.md` §5.1) | intent application |
 | the applier: kindle, douse | `sources`, pilots | intent application |
 | the applier: `imagine` (stage 2, `imagination.judge`) | topology requests, in its record's batch | intent application |
-| the applier: join, leave, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors | intent application |
+| the applier: join, leave, lifecycle, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors, `failed`, motion state; a leaver's pilots, sources | intent application |
 | the motion step | motion state, pose, resting items' points; expired pilots, their sources | motion |
 | `Topology` | cells, regions: every world edit, per batch | world edit (`sim_core.md` §5.1) |
 | the laws in `Simulation.step`; the body laws (`contact.py`, `tissue.py`, `irradiance.py`), need laws and couplings | their declared fields | physics |
@@ -701,7 +701,7 @@ The core is forbidden from importing it; `engine.adapters.sem` is too (§2.2).
 ### 9.2 Tests out of the shipped path (B-12)
 
 The external half only: the engine is forbidden from importing `pytest` and `hypothesis`. `tests` and `scripts`
-aren't packages in the import graph, so that half couldn't fail (Arch N5) and is dropped.
+aren't packages in the import graph, so that half couldn't fail (Arch N5): dropped.
 
 ### 9.3 SEM refinement items (O5; foundations Arch S8, Wire S10, Wire S11, X-5, X-13, MP-B3)
 
@@ -746,8 +746,8 @@ OD-I1–OD-I5; each row's content and path are the roadmap's.
   membrane gets an applier and a frame view, never the world: that is the guard; the peek and re-export scans are
   tripwires. Skip-layer covers `encoding`. The registry adds
   `no input` and `partial`.
-- A tooling test asserts grimp resolves each root package under this repo's `src/`.
-- `.import_linter_cache/` goes in `.gitignore` (or `--no-cache`), so the gate doesn't dirty the tree.
+- A tooling test asserts grimp resolves each root package under `src/`.
+- `.import_linter_cache/` goes in `.gitignore` (or `--no-cache`): the gate keeps the tree clean.
 - `importlinter` joins the preflight import line in `prepush.sh`.
 - Each contract entry is proven by a planted import, including stdlib targets (`include_external_packages`) and
   modules that don't exist yet, whose entry is proven when the module is born.

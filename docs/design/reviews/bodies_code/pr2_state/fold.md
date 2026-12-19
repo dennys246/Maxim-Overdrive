@@ -67,6 +67,49 @@ Deferred, each with its trigger:
 
 - Refusal code `agent_down` appended (append-only list).
 - Digest member 7 gains `failed` (sim_core §9 now also names member 9's `rested_version`, already hashed); NAVIGATION gains `prune_ahead`, so the header's
-  navigation, registry and refusals digests move: `tests/fixtures/formats/v2/intent_log_header.json` and
+  navigation and registry digests move (the fold first said "refusals digest": the header has none, delta Wire D-N3): `tests/fixtures/formats/v2/intent_log_header.json` and
   `tests/fixtures/replay/v2/alley.log` re-recorded, the replay golden in ubuntu:26.04 (linux/amd64) on the locked
   stack, twice, byte-identical.
+
+## Fold 2: the delta round on f4cb1514
+
+Eight delta reports (`delta_*.md`): 1 BLOCKER, 17 SHOULD-FIX, about 25 NIT. The owner ruled four questions as O237
+(R1–R4). **Every status below is the author's**; R4's narrow delta round (Physics, Executor, Architecture) sets them.
+
+| Finding | Author's status | What the tree holds |
+|---|---|---|
+| Physics N1 / Exec S-D: a body re-rested at its centre sinks into a narrow pit, stuck | fixed (O237 R1) | `walk.support_z`: a body stands on the highest support under its disc, at rest and while walking. `tests/test_rest_cross_grid.py`: holes of 0.26 and 0.3 m never drop a walker, 0.84 and 0.94 m always do, three offsets, three grids; planting the centre rest or removing the walking settle turned 6 red each. Two crater tests replace the one that asserted the stuck state. Measured: grids disagree only for holes of 0.44–0.58 m, in the walking Known gap. |
+| Physics N2 / Trust S2: scene items judged on cells | fixed (O237 R2) | `Scene._check_items_in_open_space` judges each item against the authored primitives in micrometres (`Box.holds`, `Cylinder.holds`; a later air primitive carves); six cases at every grid; the check planted out turned 7 red. `paths.check_placements` keeps spawns. An item at an authored point outside every solid can still rest inside a coarse cell's rounding; resting stays on cells (R2). |
+| Bio SF-C: reach-through-walls gap names the wrong trigger | fixed (O237 R3) | strict red gate `test_a_body_cannot_kindle_a_wall_s_far_face_through_the_wall`; the gap closes at step 8 before its exit script; checklists step 8 carries "Line of reach". |
+| Arch D1 / Exec S-C / Arch D6: the input-writer scan can't fail | fixed | `test_ownership.py::_input_writes` reads assignments, `pop`/`popitem`/`clear`, `update`/`setdefault` and the pilots table's `end`/`expired`, per module; `fields.ENDERS` names `body.stage2` and `body.motion`, and `kindle` is no writer. Four plants red (a `clear` and an `end` in `paths`, an `update` in `motion`, `motion` dropped from the enders). Aliases are not followed (stated in the scan). |
+| Arch D2: two owners for pilot ending | fixed | `torch_pilot.md` §2 owns it (leave or douse, O224 R3); tile §3.2 links there. |
+| Arch D3 / Wire D-S1: §6.4 and sim_core §6 stale | fixed | boundaries §6.4's applier row names lifecycle (`failed`, motion state) and a leaver's pilots and sources; sim_core §6 states appenders, enders and one resolver. |
+| Exec S4 (rest): a pilot's end left its source | fixed | the duration and leave tests assert `sources` empties; planting out `Pilots.end`'s `sources.pop` turned both red. |
+| Exec S-A: failing mid-path | fixed | `test_an_agent_that_fails_mid_path_stops_where_it_is_with_no_path`; plant red. |
+| Exec S-B: the bodies half of the rest gate | fixed | the wide-crater test; dropping `or t.bodies.rows` turned it red. |
+| Bio SF-A: a failed agent's strike and imagine apply | fixed | `applier.apply_record` asks `stage2.down` for every record; host acts unaffected; plant red. |
+| Bio SF-B: douse-cause test with one actor | fixed | two actors; the owner-as-cause plant red. |
+| Trust N4(b): `agent_ready` naming another body | fixed | refused `wrong_target` on `npc`; plant red. |
+| Perf SF-1: the cache test can't fail | fixed | a second `move_to` asserts no grid build; a cache-miss plant red. |
+| Perf SF-2 / Wire D-N2: sim_core §10 lacks `planning` | fixed | §10 lists the planning counters. |
+| Det S-1: the hash-seed docstring's plant | fixed | it records a plant verified red (`hash(body_key)` as facing in `stage2.join`) and says event order isn't covered. |
+| Wire D-N1 / Trust NIT 1: "a stop is never refused" | fixed | tile §3.4: refused only `no_body` or `agent_down`. |
+| Trust NIT 2: R9 not in bodies §6.2 | fixed | stated there. |
+| Trust NIT 3: a misspelled archetype skips the spawn check | fixed | `dangling_reference` on `spawns`; tested. |
+| Trust NIT 4: the item refusal names no item | fixed | the message names the item, its point and the primitive. |
+| Physics N3: band ignores node spacing | fixed as a gap | the walking Known gap: derived for the human's radius, re-derived per archetype. |
+| Physics N4: 0.2 m walls in the cross-grid test | fixed | 0.4 m; 12 pass at every grid. |
+| Exec N-A: douse margin and reach unguarded | fixed | `test_a_douse_takes_a_source_out_to_its_radius_plus_50_mm_and_needs_reach`; a zero margin and a dropped reach check each turned it red. |
+| Exec N-B: `blocked_at`'s window untested | fixed | an explicit case; the `+ 1` window turned it red. |
+| Exec N-C: R4's numbers unpinned | fixed | `test_act_validation.py` pins `(0.3, 3.0)`. |
+| Perf N-1: pruning's 16 vs 17 | fixed | tile §2.3: "the farthest of the 16 waypoints after the next". |
+| Perf N-2, N-3; Det N-1; Arch D4, D5 | deferred | checklists.md step 5b ("Deferred from PR (2)'s review rounds") and step 9 name each with its PR. |
+| Bio NIT A: a halted body keeps its dead cause | fixed | `agent_failed` clears `cause`; asserted; plant red. |
+| Bio NIT B: tile §3.1's cause sentence | fixed | rewritten: a pilot row, an actor row's path, an event. |
+| Bio NIT C: no lesson for the cause reversal | fixed | lesson 84. |
+
+Goldens: `fields.ENDERS` moves the header's registry digest, so `tests/fixtures/formats/v2/intent_log_header.json` and
+`tests/fixtures/replay/v2/alley.log` are re-recorded again, the replay golden on the same Docker recipe (ubuntu:26.04,
+linux/amd64, Python 3.14.4, numpy 2.5.5, scipy 1.18.1, glibc 2.43), twice, byte-identical. Only the header's
+`registry` digest moved: every tick digest is unchanged, so footprint support changes nothing in the golden session.
+

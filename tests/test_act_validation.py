@@ -63,6 +63,7 @@ MATERIALS = data.materials()
 SCENE = Scene((3.0, 3.0, 2.0), (Box((1.2, 1.2, 0), (1.8, 1.8, 0.6), "wood", "crate"),))
 
 V0_LOW, V0_HIGH = V0_IGNITE_RADIUS_M
+assert V0_IGNITE_RADIUS_M == (0.3, 3.0)  # O224 R4's bounds, pinned (delta Executor N-C)
 
 
 # The membrane's tests judge what a call is refused or accepted as; time passing is not theirs. Each bridge call is one

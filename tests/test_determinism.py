@@ -114,8 +114,10 @@ def seeded(scenario: str, dx_m: float) -> str:
 
 @pytest.mark.parametrize(("scenario", "dx_m"), [*(("cells", dx) for dx in FAST_SPACINGS), ("bodies", DX_M)], ids=str)
 def test_runs_in_processes_with_different_hash_seeds_agree(scenario, dx_m):
-    """Catches order that depends on PYTHONHASHSEED (iterating a set of names), which one process cannot see. Plant
-    (bodies): iterate the live bodies through a set of their keys in `motion.step`, and a seed disagrees (red)."""
+    """Catches state that depends on PYTHONHASHSEED (iterating a set of names, a builtin ``hash``), which one process
+    cannot see. Plant (bodies): a joined body's facing from ``hash(body_key)`` in `stage2.join`, and a seed disagrees
+    (red). It compares digests only, so the order of a tick's events, which no digest member holds, is not covered:
+    iterating the bodies through a set of their keys in `motion.step` stays green (Determinism delta S-1)."""
     here = seeded(scenario, dx_m)
     code = f"from tests.test_determinism import seeded; print(seeded({scenario!r}, {dx_m!r}))"
     for seed in ("0", "3", "4"):

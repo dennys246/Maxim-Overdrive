@@ -80,9 +80,9 @@ Tags as in `fire_solid.md` (V, S, M, D); D numbers are `reviews/torch_pilot/numb
   - **Appended** by the applier at stage 2, in step 1. It is the record's one appender.
   - **Live** at tick τ when apply tick ≤ τ < end tick. Tile §3.2's `pilot_live` reads that interval, never the
     record's presence, so a `kindle` at the end tick applies.
-  - **Cut short** only on `leave`: the applier sets the end tick to the `leave`'s tick, in that tick's step 1. Nothing
+  - **Cut short** on `leave` or a `douse` of its region (O224 R3): its end tick becomes that tick, in step 1. Nothing
     else ends a pilot early. A burnt-out object's row stays (`fire_solid.md` §1.1), and a cell target takes no deposit,
-    so a pilot whose target burns out or is destroyed runs to its end tick, fruitless. Tile §3.2's "when its region is
+    so a pilot whose target burns out or is destroyed runs on, fruitless. Tile §3.2's "when its region is
     gone" is dropped (§10).
   - **Removed** by `Simulation` at the end of the first physics step at a tick ≥ the end tick − 1, or at the cut itself
     when every covered tick has already been integrated. No law deletes its own input.

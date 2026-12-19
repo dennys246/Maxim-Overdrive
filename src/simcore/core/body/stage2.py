@@ -73,23 +73,36 @@ def join(t: BodyTick, line: Join) -> None:
 
 
 def lifecycle(t: BodyTick, line: Lifecycle) -> None:
-    """O224 R2: ``agent_failed`` halts its actor's body (no path, no held direction) and marks it failed, so its acts
-    are refused ``agent_down``; ``agent_ready`` clears the mark. An actor with no body changes nothing."""
+    """O224 R2: ``agent_failed`` halts its actor's body (no path, no held direction, and no ``cause``, since no intent
+    drives it, delta Bio-faithful NIT A) and marks it failed, so its acts are refused ``agent_down``; ``agent_ready``
+    clears the mark. An actor with no body changes nothing; a line whose
+    ``npc`` isn't its body's ``body_key`` is refused ``wrong_target`` (Trust N4(b))."""
     body = t.body(line.actor_id)
     if body is None:
         return
+    if line.npc != body.body_key:
+        raise _refuse(RefusalCode.WRONG_TARGET, f"actor {line.actor_id}'s body is {body.body_key}", "npc")
     if isinstance(line, AgentFailed):
-        t.bodies.set(body, motion=IDLE, held_dir=None, waypoints=(), path_state=NO_PATH, failed=True)
+        t.bodies.set(body, motion=IDLE, held_dir=None, waypoints=(), path_state=NO_PATH, cause=None, failed=True)
     else:
         t.bodies.set(body, failed=False)
 
 
 def acting(t: BodyTick, actor_id: int) -> Body:
-    """The actor's body, for an act: ``no_body``, then ``agent_down`` while its agent is failed (O224 R2)."""
+    """The actor's body, for a body or held act: ``no_body``, then ``agent_down`` while its agent is failed."""
     body = body_of(t, actor_id)
-    if body.failed:
-        raise _refuse(RefusalCode.AGENT_DOWN, f"actor {actor_id}'s agent failed and hasn't readied since")
+    if (refused := down(t, actor_id)) is not None:
+        raise refused
     return body
+
+
+def down(t: BodyTick, actor_id: int) -> ActionRefused | None:
+    """``agent_down`` for any act of an actor whose body's agent failed and hasn't readied since (O224 R2): a body
+    act, a held act, a strike or an imagine alike. An actor with no body (a host's) is never down."""
+    body = t.bodies.rows.get(actor_id)
+    if body is None or not body.failed:
+        return None
+    return _refuse(RefusalCode.AGENT_DOWN, f"actor {actor_id}'s agent failed and hasn't readied since")
 
 
 def leave(t: BodyTick, line: Leave, sources: dict[str, HeatSource]) -> None:

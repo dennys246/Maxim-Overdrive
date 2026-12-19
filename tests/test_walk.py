@@ -169,6 +169,17 @@ def test_blocked_at_many_points_is_blocked_at_each(
     assert blocked_at(s, xs, ys, z, c).tolist() == want
 
 
+def test_blocked_at_s_window_holds_the_last_square_the_disc_can_touch():
+    """The window's `+ 2` (delta Executor N-B): at 0.2 m and a 0.25 m radius, the point (590, 1000) touches the column
+    at i = 4, its fourth square from `(x - r) // d`; a window one square short misses it."""
+    solid = np.zeros((10, 10, 10), dtype=np.bool_)
+    solid[4] = True
+    s = Solids.of(solid, 200_000)
+    c = Cylinder(250, 900)
+    assert blocked(s, (590, 1000, 0), c)
+    assert blocked_at(s, np.array([590], dtype=np.int64), np.array([1000], dtype=np.int64), 0, c).tolist() == [True]
+
+
 # -- pruning looks ahead at most 16 waypoints (O224 R7) ---------------------------------------------------------------
 
 

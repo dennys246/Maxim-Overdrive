@@ -53,13 +53,13 @@ This document's decisions (18 rulings) are kept as records, with their dates, ow
 ### 1.3 Scene format and files
 
 - **Scene v1 = a strict loader (F13) plus a required `spawns` list** (WT-S8), in step 3b: zones, vents and gaps
-  refused by path; grid alignment checked in integers (0.6 / 0.2 is 2.9999999999999996 in floats), every extent a
+  refused by path; grid alignment checked in integers, every extent a
   whole number of 0.2 m cells, judged in whole micrometres, so a scene builds at every verification grid or none.
-  Zones join later, in Phase 2. v0 is refused by version, never migrated, since scenes are repo-only (step 3b); `join`
-  with no spawn for its archetype is refused.
+  v0 is refused by version, never migrated, since scenes are repo-only (step 3b).
 - **Scene v2 (5b) adds an optional `items` list,** each `{type, at_m}`, converted by F13's rule; `item_id`s follow
   list order (`bodies.md` §5.1). v1 is refused by version.
-- **The format checks syntax and extent only;** clearance is checked at construction and `join` (AR-S9); spawns
+- **The format checks syntax and extent only;** clearance is checked at construction and `join` (AR-S9), items'
+  against the authored shapes (O237 R2); spawns
   convert to integer mm by F13's rule. Spawn names are unique under Maxim's name rule, never a region's name nor one
   of Maxim's target aliases (`self`, `aut`, `player`).
 - **Files:** `content/scenes/alley.yaml` (rights reserved, step 8); engine tests and step 5 use an Apache fixture
@@ -163,14 +163,15 @@ rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bu
 - **Walk grid:** 2-D, 0.1 m, one per posture height, a node free iff the blocked predicate is false at its centre.
   **A\*:** 8-connected, octile 10/14, no corner cutting, ties (f, h, j, i), cap = the grid's nodes.
 - **Path walking** (EX-S6): first leg from the exact position; last waypoint the exact target if free, else the
-  nearest free node within 0.3 m (ties (distance², j, i)), else `unreachable`; pruning keeps the farthest of the next 16
-  waypoints (O224 R7) whose segment passes the predicate sampled every ≤ 50 mm; each tick steps by the normalisation, landing exactly when
+  nearest free node within 0.3 m (ties (distance², j, i)), else `unreachable`; pruning keeps the farthest of the 16
+  waypoints after the next (O224 R7) whose segment passes the predicate sampled every ≤ 50 mm; each tick steps by the normalisation, landing exactly when
   the remainder ≤ 140 mm. Property test: every per-tick step passes the predicate.
 - **Precedence:** a non-null `move` cancels a path; `move {dir: null}` clears a held direction; `move_to` replaces
   a path.
 - **Replanning:** only `imagine` and admin `set_material` can block a path in Phase 1; a change replans once
-  (bumping `path_version`), else `path_state` = blocked. Bodies and resting items re-rest on topology changes (O224
-  R10). Bit-identical on one machine; outcome class across machines (PH-S6) and grids, outside a 0.2 m band (O224 R1).
+  (bumping `path_version`), else `path_state` = blocked. A body stands on the highest support under its disc (O237
+  R1); bodies and resting items re-rest on topology changes (O224 R10). Bit-identical on one machine; outcome class
+  across machines (PH-S6) and grids, outside a 0.2 m band (O224 R1).
 
 ## 3. Intents: one door
 
@@ -178,8 +179,9 @@ rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bu
 
 Decode → stage 1 (`simcore` core intents) → log → stage 2 against the world at apply → one receipt. The record, its
 fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` comes from the session token.
-- **Cause (the efference copy, npcs §6.6).** Receipts carry the intent's id, `(actor_id, seq)`; each bodies-part
-  pilots row carries it as `cause`; an event, the intent whose stage 2 produced it, else its owner's (O224 R5). An agent's intent logs its invocation pid as `invocation`
+- **Cause (the efference copy, npcs §6.6).** Receipts carry the intent's id, `(actor_id, seq)`. The bodies part
+  carries it as `cause`: a pilot row, its intent's; an actor row, its path's; an event, the intent whose stage 2 made
+  it, else its owner's (O224 R5). An agent's intent logs its invocation pid as `invocation`
   (boundaries §6.2), which its adapter maps `cause` to. Step 5b owns both; step 7 freezes `cause`.
 - **`observed_tick`** is the tick of the last cell frame sent to that session (DC-S1, boundaries §4.2), not the last
   `tick` message. Phase 1 has no stale rule, so it has no caller; it is logged for Phase 4 (DC-N8).
@@ -214,7 +216,7 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
   ticks from the item's data, so no tick count reaches an agent (npcs §3).
 - **Deposit:** the sphere at 5b, `torch_pilot.md` §4–§5's from 6.1b. The pilot covers ticks [apply_tick,
   apply_tick + D); a physics step at tick t covers (t − 5, t] (DC-N6).
-- **Lifecycle:** one live pilot per actor and per region (`pilot_live`); it ends on expiry, leave or douse (O224).
+- **Lifecycle:** one live pilot per actor and per region (`pilot_live`); its ending is `torch_pilot.md` §2's.
 - **Receipt meaning:** `applied` means placed, not ignited. Credit for a pilot that never lit is the **OPEN divergence
   OD-A16 / OD-C5**; the tile's numbers go to the OD-A16 draft as evidence.
 
@@ -249,7 +251,8 @@ input is logged: [`generated/refusals.md`](../generated/refusals.md) §1 and §2
 
 - **The code enum lives in the core;** the client protocol layer produces `rate_limited` (wall flood guards: `kindle`
   ≤ 5/s, `move_to` ≤ 10/s) and `coalesced` (DC-N7).
-- **A stop is never refused** (WT-S5): `move` and `move_to` are latest-wins per session per tick; the superseded
+- **A stop is refused only `no_body` or `agent_down`** (WT-S5): `move` and `move_to` are latest-wins per session per
+  tick; the superseded
   one gets `coalesced`.
 - **Planning:** at most one plan per actor per tick, a B5 meter (WT-S4).
 
@@ -458,7 +461,6 @@ None: T14, T15, T16 and T18 decided them.
 - **Step 6's measurements:** constants, torch values, band widths, the three times, ember temperature.
 - **Phase 2:** flame radiation to surfaces, convection, zones, solid sub-cell recession, non-box fuel (CSG), ash.
 - **Phase 4/5:** receptors, damage and pain, metabolism, line of sight, `turn`, egocentric locomotion (OD-C11).
-- **The boundaries PR:** `cell_size_m` leaves the bridge (`boundaries.md` §4.4; BF-N4).
 
 ## 11. Requirements by plan step
 

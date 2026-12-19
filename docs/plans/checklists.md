@@ -290,6 +290,17 @@ protocol bump (PR 4); the content store's case-folding check; the four `ignite` 
 actor per tick" as a check (Performance S3); the host's actor-id counter, whose module had no caller and went
 (Executor N6), until step 7's host joins bodies.
 
+Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodies_code/pr2_state/fold.md`):
+- **PR (3):** the four `ignite` red gates' precondition (Physics F6); `Applier.apply` made private and `_body_act`'s two
+  dispatches made one (Architecture N2, N3); the `v2/` golden's re-record reaches a replan, a slide, an expiry and a
+  re-rest (Determinism N1); the body layers' `sem_stimuli.md` §7.3 seal; the third kindle-limit check (Executor N3).
+- **PR (4):** the header's version and vocabulary paired (Trust N3); `TickRule` admits by kind, not by word (Wire N1);
+  the `bodies` members of `checkpoint.py` and `frames.py` typed, removing their `TEMPORARY(phase1/bodies)` markers
+  (Architecture S4, D5); the store writer scan (A3-S6) holds every writer of the body store (Architecture D4).
+- **The B5 budget pass:** the walk-grid cache rebuilt on a rollback, `Solids` built for a world with nothing to place,
+  no A\* expansion cap below the grid's nodes, the predicate's cost per body, and `clear_calls` counting segments, not
+  samples (Performance N1–N4, delta N2, N3).
+
 ## Step 6, fire (D30, T13; `tile_and_client.md` §5)
 
 **Superseded (owner, 2026-11-20).** Step 6 is the ladder of `fire_model.md` v2, built from `fire_solid.md` (6.0b,
@@ -474,6 +485,9 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 
 ## Step 8, the tile (`tile_and_client.md` §6; `client_rendering.md` §4–§6)
 
+- Line of reach (O237 R3), before the exit script: a held or body act's point needs a clear segment from the shoulder
+  through non-solid cells, the target's own surface excepted. Flip
+  `test_a_body_cannot_kindle_a_wall_s_far_face_through_the_wall` and close Known gap `a-body-reaches-through-a-wall`.
 - The player's cues (`bodies.md` §1, §8.2; review C-S4): the display or slice 3, whichever is first, brings the
   bands' wire column with its first consumer, never a column with no reader.
 - Bodies told apart by more than colour (`bodies.md` §4; review C-N4): the figure step gives each body a shape or
@@ -546,6 +560,7 @@ Content identity's save half is this step's; its tests are in "Content identity"
 
 - The actor and pilots tables and `body_key` (BF-N3); a `body_key` holding a `:` refused as `bad_identity_key`, with
   its rejection test (`npcs_and_sem.md` §3.4, from step 3b).
+- `Simulation.restore` checks a loaded state's body content, not only its shape (5b PR (2), Determinism N3).
 - The pilot records (`torch_pilot.md` §2): load refusals, a round trip at a mid-pilot tick, at a cut, and between a
   record's end tick and its removal, and a golden (D-N2, D2-N2).
 - **Names, not positions:** every index column (`archetype`, the item table's `item`, `material`) carries a name list in the
