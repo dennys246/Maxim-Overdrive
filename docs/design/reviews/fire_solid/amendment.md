@@ -132,3 +132,28 @@ vocabulary v1?):
 | S2, NB1, NB2, NS1, NS4, NN1, NN3 | Maxim asks (MP-1, MP-2, MP-5): scope, config, fear set, per-part damage, the learner, timing, band edges | no: upstream drafts |
 | S7, N3, NS2, NS5, NN2, NN4 | ids, attribution, divergence tags, lesson 24's wording, referents, the tissue row | no: wording |
 | NS3 | which builder `to_maxim_entity` becomes; its act half (no `ignite`/`extinguish` on the bridge) | no: 5b's own work (`5b_code.md`) |
+
+## Fold of delta round 2
+
+The owner ruled the split ("yes, accept the split and push fire-solid-amend as a draft", 2026-12-18, relayed): wording
+folded here, mechanism moved to 6.0b's plan (S1's checklist for the island order) with a test each. **Every status
+below is the author's claim (`open`); delta 2's readers set them, statuses only.**
+
+| Row | Where | Status |
+|---|---|---|
+| FS-S12, Wire N5, Architecture N1 (`contact_exchange` for the ledger alone) | `sim_core.md` §5.1 reverted to main's; §3.2: fuel contact writes no exchange field, `contact_to_cells` books it; 6.0b item 2 names the cluster solve's law and the depth nodes | open (author) |
+| Architecture N2, Determinism ND2-1, Wire W2-2 (6.0b's files) | 6.0b's files add `heat.py`, `deposit.py`, `damage/`, `grid.py`; the skin's registry entry in item 2 | open (author) |
+| Determinism ND2-3 (§11.4 restates §5.4) | `subcell_solids.md` §11.4 cites §5.4's list, skins included | open (author) |
+| Executor 3 (the energy check's conditions) | 6.1 item 4: inert, ε = 0, back insulated | open (author) |
+| Physics ND2-1 (the skin's update) | 6.0b item 2: the law that conducts in depth, the spread, a maximum-principle test and a 2D patch edge | open (author) |
+| Physics ND2-2 (skin deeper than its solid) | 6.0b item 2: the rule and a test | open (author) |
+| Wire W2-1 (strikes beside a fuel box) | §2's row points to 6.0b; item 2 states the rule and tests it | open (author) |
+| Wire W2-3, Determinism ND2-4 (skins at load) | 6.0b item 2's skin check; checklist "Step 9" runs it at load | open (author) |
+| Determinism ND2-2 (islands against clusters) | checklist "S1", with `split.py`'s order test | open (author) |
+| Physics NF-D4 (past t_h) | 6.0b item 2: the study reports the drift at 3,600 s | open (author) |
+| Physics NF-D5, ND2-3 (k 1.4 numbers; O217's 50 mm citation) | §3.2's "Why" at `core.yaml`'s concrete (17, 68, 44·ΔT); 6.0b's options numbers; O217's 50 mm and exact range | open (author) |
+| Bio D4 (empty entity) | checklist "The agent line's PR" carries the entity rule | open (author) |
+| Architecture N3 (O218's rule) | O218 amended in place (not on main): one solve per contact cluster | open (author) |
+| Executor NIT 1, Determinism ND2-5 (the clamp) | 6.1 item 2: masked as §4.2 states | open (author) |
+
+Not folded (NITs, left for their steps): Executor NIT 2 and 4, Determinism ND2-6, Wire W2-4 and W2-5, Bio N1 and N2.

@@ -133,7 +133,7 @@ Each consumer that asks "is something here", read at 396ae10:
 |---|---|---|
 | `grid.Region.solid` | set once: at `paint` (`solid=mid != AIR_ID`), or `True` when imagined | unchanged |
 | `applier._check_region` | refuses unknown, `not solid` ("is air"), `not cells.any()` ("is gone") | an object-only region: `object_only_region` (O215); S3 widens it (`subcell_solids.md` §4.3) |
-| `applier._on_region` | strike-point ownership from footprints and others' `solid`; refuses nothing | unchanged; no fuel sits in a solid footprint |
+| `applier._on_region` | strike-point ownership from footprints and others' `solid`; refuses nothing | 6.0b states how a fuel box takes part (W2-1) |
 | `Deposit` | `frac * grid.solid`, falling back to air (Known gap) | unchanged; guarded (§3.1) |
 | `bridge.region_parts`, `StructureModulator` | `frame.is_solid`; an instrument per `QUANTITIES` entry; `strike`, `ignite`, `extinguish` | no instruments or modulators for an object-only region; affordances pinned |
 | `frames.Frame.reading` | cell reductions; `region_integrity` is 0.0 with no solid cells | refuses an object-only region (`object_only_region`), never 0.0 |
@@ -167,18 +167,19 @@ Each consumer that asks "is something here", read at 396ae10:
 ### 3.2 Contact conduction through a skin sized in metres
 
 A segment touching a solid cell (a slab on the floor) exchanges heat with that face's **skin**, not the cell mean.
-- **Why:** the cell mean's resistance (dx/2)/k gives 14·ΔT W/m² at 0.2 m and 56·ΔT at 0.05 m against the
-  closed form's 39·ΔT at 600 s (Physics S9).
+- **Why:** the cell mean's resistance (dx/2)/k gives 17·ΔT W/m² at 0.2 m and 68·ΔT at 0.05 m against the
+  closed form's 44·ΔT at 600 s, for `core.yaml`'s concrete (Physics S9).
 - **The skin** is world_model §3's: a 1D profile into the face, held in world_model §8's face table, at least 3√(α·t_h)
-  deep, α the face's diffusivity and t_h = 1,500 s (§4.6's longest run): 104 mm for `core.yaml`'s concrete (O217). It is
+  deep, α the face's diffusivity and t_h = 1,500 s (§4.6's longest run): 104 mm for that concrete (O217). It is
   the overlapped cells' sub-cell profile: each cell's field is the volume integral of the skin and its part below, and
   every other writer of those cells' energy (heat's lateral conduction, deposits, damage) updates the profile, not the
   mean alone. 6.0b builds skins on contact faces only. Skins and 6a on every structural face are the 6.2 rung's, in
   Phase 2 (A-S2, D-S3).
-- **The scheme:** one implicit solve per **contact cluster**, the connected set of objects and skins joined by
-  `contact` rows, assembled in key order, so each side gains exactly what the other loses (O218). Frozen-side Robin
-  solves don't conserve, and a handed flux overshoots a thin first node (D, DP FS-S12). A cluster isn't tridiagonal;
-  its solver and cost at the limits are measured at 6.0b (§6's counters).
+- **The scheme:** one implicit solve per **contact cluster**, the connected set of objects and skins joined by `contact`
+  rows, assembled in key order, so each side gains exactly what the other loses (O218). Frozen-side Robin solves don't
+  conserve, and a handed flux overshoots a thin first node (D, DP FS-S12). Fuel contact writes no exchange field (§5.4's
+  `contact_to_cells` books it). A cluster isn't tridiagonal; its solver and cost at the limits are measured at 6.0b
+  (§6's counters).
 - **Frequency:** the solid and contact run once per 0.5 s physics step, as a law in 5a's list before heat. §6 checks
   it on the floor scene, where something couples.
 

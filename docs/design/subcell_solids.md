@@ -459,9 +459,9 @@ One set of codes serves fuel and structure (D36 (4)):
 
 ### 11.4 Digest, save and header
 
-- **Digested:** every `ObjectStore` table but `contact` and `object_contact` (derived), with `region_geometry`,
-  `craters` and `region_support`, plus the counter. The new members change every tick's digest even
-  when they are empty, because the digest hashes each member's name and shape (`sim_core.md` §9). That is a break,
+- **Digested:** `fire_solid.md` §5.4's list, skins included, and every other `ObjectStore` table but `contact` and
+  `object_contact` (derived), with `region_geometry`, `craters` and `region_support`. The new members change every
+  tick's digest even empty, because the digest hashes each member's name and shape (`sim_core.md` §9). That is a break,
   recorded at S1, with the new tables placed after fuel's in the registry's order.
 - **Save, handed to step 9,** is `fire_solid.md` §5.5's list plus:
   - the new columns, `tiles`, `region_geometry`, `craters` and `region_support`;

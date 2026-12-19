@@ -140,9 +140,9 @@ Simulation.frames -> FrameView                                   # the latest pu
   emission index: where paints overlap, the later wins) and bumps `topology_version` once per
   batch that changed a cell's value or the region table (owner, 2026-11-22, `reviews/sim_laws/fold.md`). It is `world_v2.md` §2.2's choke point.
 - **Laws couple only through fields.** No law imports or calls another, held by an import contract; an operator two
-  laws share lives in a module that is not a law. A handed exchange is a declared field per coupling row
-  (`contact_exchange`), written by one law, read and reset by another, saved, booked by the ledger when it lands; fuel
-  contact solves both sides together, writing it for the ledger alone (O218).
+  laws share lives in a module that is not a law. Contact's exchange with the solid is the declared field
+  `contact_exchange`: per coupling row, written by contact each tick it runs, read and reset by the solid law at its
+  physics step, saved, and booked by the ledger when it lands.
 - **Strikes resolve on their own tick.** `damage.loads` runs per record: each `Load` resolves right after its
   record's stage 2, so the next record's stage 2 sees the crater; "gone" is authored geometry only, so a strike on
   a destroyed region destroys nothing (owner, 2026-11-22, `reviews/sim_tick/fold.md`). The crater is in that tick's

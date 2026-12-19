@@ -15,19 +15,21 @@ grading is reported honestly, held out.
 
 1. **Conduction and absorption** (§4.1): backward Euler in delta form, a hand-written Thomas solve, in-depth
    absorption as FDS's Technical Reference Guide defines it, back faces per dataset.
-2. **Kinetics** (§4.2) below and above each reaction's cited floor (`validity_floor.md` §1), with the frozen-T update
-   in §4.2's log1p form, exact for any n and tested at n = 1 and 1 ± 10⁻¹² (the power form divides by zero at n = 1),
-   its argument clamped at −1 and ρ = 0 returning 0, tested two steps past depletion at n = 0 and 0.5. **Two reactions
-   on one reactant** (deferred here, Determinism NF-3): state the composition rule (independent of reaction order, never
-   removing more than ρ) and test it, or have the loader refuse such a set until it's stated.
+2. **Kinetics** (§4.2) below and above each reaction's cited floor (`validity_floor.md` §1), with the frozen-T update in
+   §4.2's log1p form, exact for any n and tested at n = 1 and 1 ± 10⁻¹² (the power form divides by zero at n = 1), 0
+   where ρ = 0 or x ≤ −1, masked before log1p as §4.2 states (a clamp at −1 raises), tested two steps past depletion at
+   n = 0 and 0.5. **Two reactions on one reactant** (deferred here, Determinism NF-3): state the composition rule
+   (independent of reaction order, never removing more than ρ) and test it, or have the loader refuse such a set until
+   it's stated.
 3. **Regression and the step** (§4.3): once per 0.5 s physics step, independent of dx.
 4. **Ignition, flame flux and extinction in a cone** (§4.4), with the loader refusing m''_ext ≥ m''_flash and the
    exposing test proven by setting m''_ext above m''_flash. q''_fl is absorbed in depth with the heater's κ (O220).
    **Two gates** (P-B3, deferred here from delta 1): §6's flame-path row, inert, against the Beer–Lambert closed form
-   superposed and shifted, red with the flux put at the surface; and the **energy check**, a constant h before the
-   flash, after which the stored-energy gain equals the absorbed input, red with convection left on while flaming
-   (Physics measured 1.000000 against 0.880 with that defect planted; the flame-path row alone can't see it, since
-   losses off make h zero). Both bars derived before measurement (item 7).
+   superposed and shifted, red with the flux put at the surface; and the **energy check**, inert, re-radiation off (ε =
+   0) and the back face insulated (Executor 3: else re-radiation and the reaction's sink hide the defect), a constant h
+   before the flash, after which the stored-energy gain equals the absorbed input, red with convection left on while
+   flaming (Physics measured 1.000000 against 0.880 with that defect planted; the flame-path row alone can't see it,
+   since losses off make h zero). Both bars derived before measurement (item 7).
 5. **Verification** (§4.6): FDS 6.11.1 on MaCFP's gasification inputs, in the configuration we implement; the
    tolerance written before our solver's first run, from FDS's spread. FDS's outputs committed as fixtures are listed
    with source and licence first (B8). Each set runs with its cited floor, and every graded feature stays within

@@ -511,7 +511,8 @@ Content identity's save half is this step's; its tests are in "Content identity"
 - **Names, not positions:** every index column (`archetype`, the item table's `item`, `material`) carries a name list in the
   header, and loading remaps by name.
 - **The fuel store's save** is `fire_solid.md` §5.5's: name maps for `recipe_id` and `region_id`, the offset and
-  node-rule checks, conservation (WT-B2, FS-S8, FS-N1).
+  node-rule checks, conservation (WT-B2, FS-S8, FS-N1); each skin through 6.0b's skin check, with a corrupt-save test
+  (Wire W2-3).
 - **The load rule** is world_model §8's (F5, F14); loading never replays the log; every grid carries its cell size.
 - A "heavy mode" test saves, loads and continues, and must match an uninterrupted run bit for bit (`world_v2.md` §8).
 - No zero-valued `energy` or `dose` columns: they arrive in Phase 4 with defaults.
@@ -577,6 +578,8 @@ Each item is a test to write in the step named.
   `actor_id` (`sem_stimuli.md` §3.2), every rejection path tested; 5b's joins carry a null table. Per-actor imagination
   budgets (O23, `boundaries.md` §12 item 4): each archetype's values as game data through the budget step's gate,
   passed by this host; until then every actor is judged against the single entry.
+- From fire_solid's amendment (O215; Bio fire_solid D4): the entity rule for an object-only region, so no empty
+  `structure` entity tells fuel from non-fuel.
 - Decide frame retention per agent before agents land: a frame pins a full grid (~100 MB at 5e6 cells); owner,
   2026-11-20.
 - Before an NPC imagines (content-identity review BF5): Maxim's session teardown tags causal links whose name contains
@@ -1026,6 +1029,10 @@ with its step as the trigger.
 - **(delta 1)** §2.4's tie between two primitives each covering ½, by primitive order (N-b); the double-counted volume
   bound at a touching face (N-c); `recipe_id`'s sentinel for structure and inert rows (Wire N7); the digest's member
   order is the registry's (Wire N6).
+- **(fire_solid delta 2)** islands against contact clusters (Determinism ND2-2): one connected set through `contact`
+  and `object_contact` rows, solved once in key order; a test that a crate on a plank on the floor gives the joint
+  solve's bits whichever law runs first (`_durable/fire_solid_delta2/delta2_determinism/split.py`: 436.76 K joint
+  against 470.76 and 433.32 K split).
 - **(delta 1)** structure's wire tables land with S1, or structure stays out of shipped scenes and the shipped `imagine`
   path until S6, as a Known gap (Wire NS4)
 
