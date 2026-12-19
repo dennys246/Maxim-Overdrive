@@ -153,7 +153,10 @@ class Voice:
 
     def _prompt_head(self, facts: str) -> str:
         heard = " ".join(f'The player said: "{t}".' for t in self._heard)
-        return f"{self._params.persona}\nWhat is happening: {facts}. {heard}"
+        return (
+            f"{self._params.persona}\nWhat is true now, and all you know: {facts}. Say nothing about yourself "
+            f"that this doesn't tell you. {heard}"
+        )
 
     def _prompt(self, state: str, facts: str) -> str:
         return (
@@ -176,33 +179,3 @@ class Voice:
         text = lines[self._turn[state] % len(lines)]
         self._turn[state] += 1
         return Line(text, state, "canned", latency_s, why, queued_s, reply)
-
-
-def facts(event: Mapping[str, object]) -> str:
-    """What the voice is told about a change of the vendor's state: plain words built from the event's fields."""
-    target, core = event.get("target"), event.get("player_core_c")
-    words = {
-        "flee": "the fire's heat is on you and you are running for the alley's mouth",
-        "douse": f"a fire has started on the {target} near your stall and you go to put it out",
-        "doused": f"you just put out the fire on the {target}",
-        "warn": f"the {target} is burning and you can't put it out",
-        "comment": f"the customer's cyberware is overheating, at {core:.0f} C" if isinstance(core, float) else "",
-        "idle": "it is quiet and you are back at your stall",
-    }
-    return words[str(event["state"])]
-
-
-def ai_facts(event: Mapping[str, object]) -> str:
-    """What the AI's voice is told: its state in plain words, and how often it has acted where it can be seen."""
-    words = {
-        "idle": "the room is quiet and you are watching the alley through your camera",
-        "down": "your rack has tripped from the heat; you can't act until it cools",
-        "fan_on": "you just switched on the fan that pulls the alley's air into your room",
-        "fan_off": "you just switched off the fan, so the alley's hot air stays out of your room",
-        "spray_room": "you just emptied your one water tank onto your own room, to save your rack",
-        "spray_dumpster": "you just emptied your one water tank onto the burning dumpster in the alley",
-        "spray_stall": "you just emptied your one water tank onto the vendor's burning stall",
-    }
-    exposure = event.get("exposure")
-    seen = f"; you have acted {exposure} times where people could notice" if isinstance(exposure, int) else ""
-    return words[str(event["state"])] + seen

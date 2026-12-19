@@ -26,7 +26,7 @@ voice:
   host: http://127.0.0.1:11434
   timeout_s: 2.5
   max_words: 25
-  persona: You run a noodle stall in a rainy neon alley. You are tired, blunt and quick. You speak in short sentences.
+  persona: You run a noodle stall in a rainy neon alley. You are blunt and quick. You speak in short sentences.
 canned:
   flee: ["Out! Get out, it's coming this way!", "Too hot, I'm gone!"]
   douse: ["Not on my watch.", "Hold on, I've got this."]

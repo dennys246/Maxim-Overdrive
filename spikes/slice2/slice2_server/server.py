@@ -17,18 +17,19 @@ import selectors
 import socket
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import IO
 
 from maxim_overdrive import data
 from slice2_server import WIRE_VERSION, alley, hearing
+from slice2_server.grounding import ai_facts, ai_now, facts, vendor_now
 from slice2_server.intents import Intent, Say, parse_client
 from slice2_server.logbook import MAX_TICK
 from slice2_server.sim import Sim
 from slice2_server.view import SEE_THROUGH, client_state
-from slice2_server.voice import Line, Voice, ai_facts, facts
+from slice2_server.voice import Line, Voice
 from slice2_server.wire import FrameReader, WireRefused, encode
 
 MAX_OUTBOX = 8 << 20  # a client this far behind isn't reading; drop it rather than buffer without bound
@@ -107,8 +108,6 @@ class Server:
         self._voice = voice  # the vendor's lines: server side, never read by the simulation
         self._ai_voice = ai_voice  # the AI's, through its camera's speaker: the same, never read by the simulation
         self._stop = threading.Event()
-        self._last_npc_event: Mapping[str, object] = {"state": "idle"}  # what the vendor last saw, for its answers
-        self._last_ai_event: Mapping[str, object] = {"state": "idle"}  # the AI's last change of state, for its answers
         self._last_ai_answer: int | None = None  # the tick of its last answer: answers keep a gap (hearing.hear)
 
     # The loop ---------------------------------------------------------------------------------------------------
@@ -185,16 +184,17 @@ class Server:
             self._report()
 
     def _ask_for_lines(self, events: list[dict[str, object]]) -> None:
-        """A change of the vendor's state, or of the AI's to anything but idle, asks that speaker's voice for a line;
-        a canned line (no model) comes back at once."""
-        for event in events:
-            if event["what"] == "npc":
-                self._last_npc_event = event
-                self._say(self._voice, "vendor", lambda v, e=event: v.request(str(e["state"]), facts(e)))
-            elif event["what"] == "ai":
-                self._last_ai_event = event
-                if event["state"] != "idle":
-                    self._say(self._ai_voice, "ai", lambda v, e=event: v.request(str(e["state"]), ai_facts(e)))
+        """A change of the vendor's state, or of the AI's to anything but idle, asks that speaker's voice for one line
+        about the state that stands after the tick (``grounding``): two changes in one tick (a douse begun and done)
+        make one line, about the second, since the first is already untrue. A canned line (no model) comes back at
+        once."""
+        whats = {str(event["what"]) for event in events}
+        if "npc" in whats:
+            now = vendor_now(self.sim)
+            self._say(self._voice, "vendor", lambda v: v.request(now.state, facts(now)))
+        if "ai" in whats and self.sim.dc.ai_state != "idle":
+            seen = ai_now(self.sim)
+            self._say(self._ai_voice, "ai", lambda v: v.request(seen.state, ai_facts(seen)))
 
     def _hear(self, said: Say, message: dict[str, object]) -> list[tuple[Intent, dict[str, object]]]:
         """Words reach the listener the player named, if it is in range (``hearing``). The say is logged with whether
@@ -204,12 +204,12 @@ class Server:
         heard = hearing.hear(self.sim, said, voice_busy=busy, last_answer_tick=self._last_ai_answer)
         self._tell_heard(said.to, heard)
         if heard.heard and said.to == "vendor":
-            seen = {**self._last_npc_event, "player_core_c": self.sim.heat.core_c}
-            self._say(self._voice, "vendor", lambda v: v.answer(self.sim.vendor_state, facts(seen), said.text))
+            now = vendor_now(self.sim)
+            self._say(self._voice, "vendor", lambda v: v.answer(now.state, facts(now), said.text))
         elif heard.ask is not None and heard.ask.answered:
             self._last_ai_answer = self.sim.tick
-            seen = {**self._last_ai_event, "exposure": self.sim.dc.exposure}
-            self._say(self._ai_voice, "ai", lambda v: v.answer(self.sim.dc.ai_state, ai_facts(seen), said.text))
+            seen = ai_now(self.sim)
+            self._say(self._ai_voice, "ai", lambda v: v.answer(seen.state, ai_facts(seen), said.text))
         elif heard.ask is not None and self._ai_voice is not None:
             self._ai_voice.heard(said.text)  # unanswered, but its next prompt still hears them
         records = hearing.record(message, heard)

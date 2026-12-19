@@ -387,14 +387,14 @@ def test_play_time_counts_only_the_ticks_the_player_was_in(tmp_path: Path) -> No
 # --- review round 1 (2026-12-03), Executor S1: what an answer is told ----------------------------------------------
 
 
-def test_an_answer_is_made_in_the_vendors_current_state_and_told_what_it_last_saw() -> None:
+def test_an_answer_is_made_in_the_vendors_current_state_and_told_what_it_is_about() -> None:
     cfg = config.load()
     prompts: list[str] = []
     voice = Voice(cfg.npc.voice, cfg.npc.canned, lambda prompt, timeout: (prompts.append(prompt), "Busy!")[1])
     sim = Sim(cfg)
     server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
-    sim.vendor_state = "warn"
-    server._ask_for_lines([{"what": "npc", "state": "warn", "target": "crate"}])  # the vendor saw the crate burn
+    sim.vendor_state, sim.vendor_target = "warn", "crate"
+    server._ask_for_lines([{"what": "npc", "state": "warn", "target": "crate"}])  # the vendor sees the crate burn
     server._hear(Say("what do I do?", "vendor"), {"type": "say", "text": "what do I do?", "to": "vendor"})
     lines = []
     while len(lines) < 2:  # the bark, then the answer, in the order they were asked
@@ -414,7 +414,6 @@ def test_an_answer_in_comment_is_told_the_core_temperature_now() -> None:
     sim = Sim(cfg)
     server = Server(sim, token=TOKEN, log=io.StringIO(), voice=voice, wall_tick_s=FAST_S)
     sim.vendor_state = "comment"
-    server._last_npc_event = {"what": "npc", "state": "comment", "player_core_c": 82.0}
     sim.heat.core_c = 110.0
     server._hear(Say("how bad is it?", "vendor"), {"type": "say", "text": "how bad is it?", "to": "vendor"})
     voice._pending[0].result(timeout=10)

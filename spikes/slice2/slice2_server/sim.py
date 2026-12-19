@@ -64,6 +64,10 @@ class Sim:
         v = config.npc.vendor
         self.vendor = Body(v.stall_x, v.stall_y, feet_z=alley.FLOOR_TOP_M, yaw=math.pi)
         self.vendor_state, self.charges = "idle", v.charges
+        # What the vendor's state is about, for its voice (``grounding``): the fire it douses or warns about, and the
+        # refuge it flees to. Set from each tick's decision, so derived, never state of their own: not in ``numbers``.
+        self.vendor_target: str | None = None
+        self.vendor_refuge: str | None = None
         self.dc = DataCenter(config)  # the room's air, the fan, the rack, the tank and the AI behind the wall
         self._douse_by: dict[str, str] = {}  # who asked for each douse the fire hasn't committed yet: vendor or ai
         cells = Cells(self.frame.solid, self.frame.dx_m)
@@ -250,10 +254,13 @@ class Sim:
         if decision.douse is not None:
             self.fire.douse(decision.douse)  # an ask: the fire commits it in its step, beside the world's change
             self._douse_by[decision.douse] = "vendor"
-        return self._vendor_becomes(decision.state, decision.target)
+        return self._vendor_becomes(decision.state, decision.target, decision.refuge)
 
-    def _vendor_becomes(self, state: str, target: str | None) -> list[dict[str, object]]:
-        """A change of the vendor's state, as a structured event: the server's voice turns it into words."""
+    def _vendor_becomes(self, state: str, target: str | None, refuge: str | None = None) -> list[dict[str, object]]:
+        """A change of the vendor's state, as a structured event: the server's voice turns it into words. What the
+        state is about is kept every tick, changed or not: a warning moves to a nearer fire, a flight to the other
+        refuge."""
+        self.vendor_target, self.vendor_refuge = target, refuge
         if state == self.vendor_state:
             return []
         self.vendor_state = state

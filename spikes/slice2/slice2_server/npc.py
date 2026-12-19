@@ -86,6 +86,7 @@ class NpcDecision:
     command: Command
     douse: str | None = None
     target: str | None = None  # the fire it is dousing or warning about, for its lines
+    refuge: str | None = None  # while fleeing, the safe spot it runs for, "mouth" or "end" (``REFUGES``)
 
 
 def _toward(me: Body, x: float, y: float, effort: float, arrive_m: float = 0.15) -> Command:
@@ -119,10 +120,22 @@ def _near(me: Body, bounds: Bounds) -> float:
     return _gap((me.x, me.y), bounds)
 
 
+REFUGES = ("mouth", "end")  # the two safe spots by name: the alley's mouth (``safe_x``), its far end (``safe_end_x``)
+
+
 def _refuge(fires: Sequence[SeenFire], p: NpcParams) -> tuple[float, float]:
     """The safe spot farther from the nearest burning fire; the alley's mouth on a tie."""
-    spots = ((p.safe_x, p.safe_y), (p.safe_end_x, p.safe_end_y))
-    return max(spots, key=lambda s: min((_gap(s, f.bounds) for f in fires), default=0.0))
+    return _spots(p)[refuge(fires, p)]
+
+
+def refuge(fires: Sequence[SeenFire], p: NpcParams) -> str:
+    """Which safe spot ``_refuge`` picks, by its name in ``REFUGES``: the one the vendor runs for, and is told."""
+    spots = _spots(p)
+    return max(REFUGES, key=lambda name: min((_gap(spots[name], f.bounds) for f in fires), default=0.0))
+
+
+def _spots(p: NpcParams) -> dict[str, tuple[float, float]]:
+    return {"mouth": (p.safe_x, p.safe_y), "end": (p.safe_end_x, p.safe_end_y)}
 
 
 def _gap(at: tuple[float, float], bounds: Bounds) -> float:
@@ -134,7 +147,8 @@ def decide(me: Body, seen: Perception, p: NpcParams, nav: Nav) -> NpcDecision:
     way = Way(nav, Danger(tuple(_rect(f.bounds) for f in seen.fires), p.danger_m, int(p.danger_steps)))
     exit_flux = p.flee_exit_flux_w_m2 if seen.state == "flee" else p.flee_flux_w_m2
     if seen.flux_w_m2 > exit_flux:
-        return NpcDecision("flee", _go(me, Goal(point=_refuge(seen.fires, p)), way, 1.0))
+        goal = Goal(point=_refuge(seen.fires, p))
+        return NpcDecision("flee", _go(me, goal, way, 1.0), refuge=refuge(seen.fires, p))
     douse = _douse(me, seen, p, way)
     if douse is not None:
         return douse

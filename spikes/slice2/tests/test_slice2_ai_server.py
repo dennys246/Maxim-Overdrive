@@ -239,6 +239,7 @@ def test_a_change_of_the_ais_state_asks_its_voice_for_a_line_and_idle_asks_none(
     log = io.StringIO()
     server = Server(Sim(CFG), token=TOKEN, log=log, ai_voice=ai_voice, wall_tick_s=FAST_S)
     server._ask_for_lines([{"what": "ai", "state": "idle", "exposure": 0}])
+    server.sim.dc.ai_state, server.sim.dc.exposure = "fan_off", 3  # the line is about the AI as it stands (grounding)
     server._ask_for_lines([{"what": "ai", "state": "fan_off", "act": "fan_off", "exposure": 3}])
     for pending in ai_voice._pending:
         pending.result(timeout=10)

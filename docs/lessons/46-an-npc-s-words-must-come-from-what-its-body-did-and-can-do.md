@@ -5,7 +5,9 @@ slug: an-npc-s-words-must-come-from-what-its-body-did-and-can-do
 title: "An NPC's words must come from what its body did and why it can't, or the voice invents the effort"
 date: '2026-12-03'
 section: Acting, refusals and learning
-amended: []
+amended:
+- date: '2026-12-18'
+  why: slice 2's session 5 shows a persona's trait and a stale state invent too; facts now come from a typed snapshot
 ---
 **A voice told that its body can't do something, but not why or what the body did, narrates attempts the body never
 made; tell it what the body did, and why it can't.** *Evidence:* the vertical slice's scripted vendor, session 4 (2026-12-03,
@@ -26,3 +28,12 @@ executed events. For Maxim, a
 Phase 3 question: whether speech should be checked against the body's action record, and whether the deferred
 plan's "grayscale visibility in `tools_block`" (`docs/plans/deferred/sense_tool_registry.md:142`) is the place for it. Research:
 `docs/design/reviews/slice_week4/action_bar_dive.md`.
+
+*Amended 2026-12-18 (slice 2, `docs/design/reviews/slice2_build/session7.md`):* the rule held only by attention, and
+slice 2's vendor broke it three ways 15 days later: its persona's "tired" became an "energy" the vendor doesn't have
+(4 of session 5's 16 lines), its flight was always "for the alley's mouth" though `npc.refuge` may pick the far end,
+and answers were told its last change of state, which can be minutes old. The fix builds each prompt from a typed
+snapshot of the speaker read when the line is asked for (`spikes/slice2/slice2_server/grounding.py`), with a test per
+fact. On the same model, 20 lines per prompt, lines naming a body state fell from 7 of 120 to 0 of 120, and "mouth"
+while fleeing to the far end from 10 of 40 to 0 of 40. *Consequence:* a voice's facts are a typed record of what the
+speaker's rules hold, built when the line is asked for, and a persona names manner, never a bodily state.
