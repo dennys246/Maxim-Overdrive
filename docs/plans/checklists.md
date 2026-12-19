@@ -277,6 +277,19 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
 - §12: the v0 and v1 goldens migrate, are refused by vocabulary and stay committed (O191); the `v2/` golden is
   recorded on CI's Linux image; each break is named in the commit.
 
+Landed in PR (2), `phase1/bodies-state` (O201 R4; its review and O224 in `docs/design/reviews/bodies_code/pr2_state/`):
+the actor table, body motion, the walk grid and A\* and the "move bodies" stage, with walking held across the three
+grids outside O224 R1's band; `move` and `move_to` as intents; the per-tick body table and the publication rule; the
+pilots table, `path_version` and the refusal of a tick past 2³² − 1; the lifecycle kinds, keyed and digested (O221 R3),
+and what `agent_failed` does to a body (O224 R2); intent log v2, its v0 and v1 migrations and goldens, and the `v2/`
+golden; held acts, kindle's interim deposit and pilots, `regulate` refused; the planning meters (`WorkCounters`). Still
+open in step 5b: body heat exchange and radiation, `body_points` and the first per-tick law (PR 3); the dial-invariance
+test; the first golden with non-null `lanes` and the lane difference on a raising tick; the pilots' wire `i32` and the
+protocol bump (PR 4); the content store's case-folding check; the four `ignite` red gates still use `ignite`, not
+`kindle` (Physics F6); the motion property test (every per-tick step passes the predicate) and "at most one plan per
+actor per tick" as a check (Performance S3); the host's actor-id counter, whose module had no caller and went
+(Executor N6), until step 7's host joins bodies.
+
 ## Step 6, fire (D30, T13; `tile_and_client.md` §5)
 
 **Superseded (owner, 2026-11-20).** Step 6 is the ladder of `fire_model.md` v2, built from `fire_solid.md` (6.0b,
@@ -315,6 +328,8 @@ step 8's exit script. Its tests to write (mechanisms deferred here by the review
   interpolated beat times (§5); then D and the cap, committed before the graded run;
 - the unpiloted-crossing count over holds, measured first. If it is zero for every hold, the pilot condition has no
   shipped-path deletion proof, and the design says so (E2-S3);
+- flip `test_no_wall_holds_fires_past_the_measured_500_kw` (Known gap `fires-can-stand-past-the-measured-500-kw`),
+  and rule whether a `douse` still ends a pilot, which O224 R3 made it do at 5b and §2 doesn't list;
 - §9.4's controls, each proved by deletion: beat 8's by a flame flux on a part that isn't flaming (E2-S2); the face
   control's by projecting the disc, from a side point more than 1 mm below the top edge (E2-N5, D2-S3); the
   strip-halving times interpolated; and §7's strict red gate;
@@ -357,6 +372,9 @@ grids, and its refusal held by a cross-grid test.
   required parameter): plant, the push loop encodes one view for every session, and a two-session test sees the
   other actor's needs and `charge`. A session that connects after a join gets every appearance row (`bodies.md` §4;
   plant: send only rows that changed since the last tick, and a late session's test sees no figure).
+- A stop is never refused (`tile_and_client.md` §3.4): fill the queue while paused, release, resume; the body is still.
+- Perceivers read the `Frame` (tile §4): an adapter's pinned actor table at tick T is identical at 1×, at 20× and
+  under a wire stall.
 - Wire units (`sim_core.md` §6, O176): the registry's columns and `client_objects.md`'s take units only from
   `fields.UNITS` (plant: a column with a unit outside it fails the registry test).
 

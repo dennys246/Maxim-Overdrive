@@ -104,6 +104,8 @@ class RefusalCode(StrEnum):
     NO_REGULATION = "no_regulation"
     # step 5b PR (2) (O221 R5): a join naming a spawn the scene lacks, or one for another archetype
     NO_SPAWN = "no_spawn"
+    # O224 R2: an act from an actor whose agent failed and hasn't readied since
+    AGENT_DOWN = "agent_down"
 
 
 class Refused(ValueError):
@@ -244,6 +246,7 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.ITEM_SPENT: _c(_2),
         RefusalCode.NO_REGULATION: _c(_2),
         RefusalCode.NO_SPAWN: _c(_2),
+        RefusalCode.AGENT_DOWN: _c(_2),
     }
 )
 

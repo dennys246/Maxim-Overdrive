@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import dataclasses
 import functools
 import json
 import tracemalloc
@@ -819,6 +820,26 @@ def test_a_record_its_reader_reads_as_another_is_refused(monkeypatch):
     with pytest.raises(Refused) as caught:
         rec.step([_douse(tick=1, seq=1)])
     assert caught.value.code is RefusalCode.BAD_SHAPE
+
+
+@pytest.mark.parametrize(
+    "stores",
+    [{("warmth", "core"): 1.5, ("energy", "glycogen"): 2.5}, {("warmth", "core"): 37}],
+    ids=["unsorted", "an int value"],
+)
+def test_a_join_whose_line_its_reader_would_not_write_again_is_refused_before_anything_is_logged(stores):
+    """Determinism S1 (PR 2 review): equal records, but not one line. `BodyInstance`'s constructor normalises nothing,
+    so its stores' order and an int value survive into the line, which the reader refuses ("not the line its record
+    writes"); the recorder refuses it first. Plant: drop the re-encoding check in `recorder._line`, and the tick is
+    logged and stepped (red)."""
+    sim = start()
+    tape = Tape()
+    rec = recorder(sim, tape)
+    raw = dataclasses.replace(INSTANCE, initial_stores=stores)
+    line = dataclasses.replace(join(1, tick=1, key="runner_a"), instance=raw)
+    with pytest.raises(Refused, match="another record") as caught:
+        rec.step([line])
+    assert (caught.value.code, len(tape.lines), sim.tick) == (RefusalCode.BAD_SHAPE, 1, 1)
 
 
 def test_a_tick_that_could_take_the_log_past_its_budget_is_refused_before_anything_happens(monkeypatch):

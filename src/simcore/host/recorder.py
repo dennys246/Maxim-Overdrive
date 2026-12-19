@@ -51,12 +51,14 @@ def header_of(
 
 def _line(record: Record, where: str, header: Header) -> str:
     """``record``'s line, refused unless its reader reads it back as ``record``, in ``header``'s vocabulary, within a
-    line's budget."""
+    line's budget, and the record it reads writes this line again: the reader's own rule (one line per record), which
+    equality alone misses, since a mapping's order and ``37 == 37.0`` don't change it."""
     line = encode_line(record_document(record))
     if len(line.encode()) > MAX_LINE_BYTES:
         raise Refused(f"{where}: its line passes {MAX_LINE_BYTES} bytes", code=RefusalCode.OVER_BUDGET)
     doc = decode(line[:-1], max_bytes=MAX_LINE_BYTES)
-    if read_record(doc, where, vocabulary=header.vocabulary, body_instance_version=header.body_instance) != record:
+    back = read_record(doc, where, vocabulary=header.vocabulary, body_instance_version=header.body_instance)
+    if back != record or encode_line(record_document(back)) != line:
         raise Refused(f"{where}: its reader reads it as another record", code=RefusalCode.BAD_SHAPE)
     return line
 

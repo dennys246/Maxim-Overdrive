@@ -47,7 +47,9 @@ class WorldDocuments:
     actions: object
     archetypes: Mapping[str, object] = field(default_factory=lambda: MappingProxyType({}))
     item_types: Mapping[str, object] = field(default_factory=lambda: MappingProxyType({}))
-    type_index: object = field(default_factory=lambda: MappingProxyType({"version": 1, "types": ()}))
+    type_index: object = field(
+        default_factory=lambda: MappingProxyType({"version": ITEM_TYPE_INDEX.version, "types": ()})
+    )
 
 
 @dataclass(frozen=True)

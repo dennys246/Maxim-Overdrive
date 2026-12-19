@@ -7,8 +7,8 @@ An item is not a cell: it occupies none, blocks no body and burns nothing (§5.1
 The table changes only inside the tick's window, through a draft (`Items.draft`) that becomes the table once the
 window has committed, as the world's sources do: its writers are construction, the applier (a join's held item, grab,
 drop and an act's charge) and the motion step (where an item rests) (`boundaries.md` §6.4). Rows run in ascending
-``item_id``. ``rested_version`` is the topology version the resting items were last rested at: the motion step
-re-rests every resting item when the world's moves past it (§5.2), and it is digested with the table (sim_core §9).
+``item_id``. ``rested_version`` is the topology version the resting items and the bodies were last rested at: the
+motion step re-rests them when the world's moves past it (§5.2; O224 R10), and it is digested with the table.
 """
 
 from __future__ import annotations

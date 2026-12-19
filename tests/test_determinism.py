@@ -21,6 +21,7 @@ from simcore.adapters.sem.bridge import region_parts
 from simcore.core.intents import Ignite, Strike
 from simcore.core.scene import Box, Cylinder, Scene
 from simcore.core.simulation import SimConfig, Simulation
+from tests._log import DX_M, recorded
 from tests._sim import SteppingPort, make, physics_steps, record, world_of
 from tests._testroots import root_test_files, spike_roots
 from tests.conftest import FAST_SPACINGS
@@ -101,13 +102,22 @@ def test_two_runs_are_bit_identical(dx_m):
     assert digest(run(dx_m)) == digest(run(dx_m))
 
 
-@fast_spacings
-def test_runs_in_processes_with_different_hash_seeds_agree(dx_m):
-    """Catches order that depends on PYTHONHASHSEED (iterating a set of names), which one process cannot see."""
-    here = digest(run(dx_m))
-    code = f"from tests.test_determinism import digest, run; print(digest(run({dx_m!r})))"
-    # Seeds 0, 3 and 4 iterate a small set of strings in three different orders (1 and 2 happen to agree, so a test
-    # on those two passed with a seed-dependent defect injected). The in-process run adds a fourth, random seed.
+def seeded(scenario: str, dx_m: float) -> str:
+    """What the hash-seed test compares: the cell scenario's `digest`, or the scripted bodies session's per-tick
+    `TickReport.digest`s (`tests/_log.py`, the v2 golden's records), which reach what `digest` doesn't, the bodies,
+    items, pilots and lifecycle lines (PR 2 review, S2), on the session's own 0.2 m grid."""
+    if scenario == "cells":
+        return digest(run(dx_m))
+    _, reports = recorded()
+    return " ".join(r.digest.hex() for r in reports)
+
+
+@pytest.mark.parametrize(("scenario", "dx_m"), [*(("cells", dx) for dx in FAST_SPACINGS), ("bodies", DX_M)], ids=str)
+def test_runs_in_processes_with_different_hash_seeds_agree(scenario, dx_m):
+    """Catches order that depends on PYTHONHASHSEED (iterating a set of names), which one process cannot see. Plant
+    (bodies): iterate the live bodies through a set of their keys in `motion.step`, and a seed disagrees (red)."""
+    here = seeded(scenario, dx_m)
+    code = f"from tests.test_determinism import seeded; print(seeded({scenario!r}, {dx_m!r}))"
     for seed in ("0", "3", "4"):
         env = {**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": f"{ROOT / 'src'}{os.pathsep}{ROOT}"}
         out = subprocess.run(

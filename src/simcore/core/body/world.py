@@ -26,7 +26,7 @@ from simcore.core.items import Item, Items, ItemsDraft
 from simcore.core.kindle import Pilot, Pilots, PilotsDraft
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import SceneItem, Spawn
-from simcore.core.walk import Cylinder, Solids, WalkGrid
+from simcore.core.walk import Cylinder, Solids, WalkGrid, WalkTally
 
 MM = 1000  # micrometres per millimetre
 
@@ -85,6 +85,7 @@ class Navigation:
         self._key: object = None
         self._solids: Solids | None = None
         self._grids: dict[tuple[int, Cylinder], WalkGrid] = {}
+        self.tally = WalkTally()  # planning's work, a meter (walk.WalkTally), never state
 
     def solids(self, grid: MaterialGrid) -> Solids:
         key = (grid.field_version("material"), grid.topology_version)
@@ -96,7 +97,7 @@ class Navigation:
         solids = self.solids(grid)
         found = self._grids.get((z, cylinder))
         if found is None:
-            found = self._grids[(z, cylinder)] = WalkGrid.build(solids, z, cylinder)
+            found = self._grids[(z, cylinder)] = WalkGrid.build(solids, z, cylinder, tally=self.tally)
         return found
 
 
@@ -178,10 +179,10 @@ class BodyState:
         self.pilots.commit(t.pilots)
 
     def busy(self, tick: int, topology_version: int) -> bool:
-        """Whether ``tick`` must run for the bodies even with no record: a body moves, a pilot ends, or an item must
-        rest (bodies.md §5.2; tile §4's publication rule)."""
+        """Whether ``tick`` must run for the bodies even with no record: a body moves, a pilot ends, or an item or a
+        body must rest (bodies.md §5.2; O224 R10; tile §4's publication rule)."""
         moving = any(b.motion for b in self.bodies.rows.values())
-        resting = any(i.holder == 0 for i in self.items.rows.values())
+        resting = bool(self.bodies.rows) or any(i.holder == 0 for i in self.items.rows.values())
         return moving or self.pilots.due(tick) or (resting and self.items.rested_version != topology_version)
 
     def snapshot(self) -> BodySnapshot:

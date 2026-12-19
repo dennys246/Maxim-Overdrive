@@ -161,15 +161,16 @@ rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bu
   cell counts as solid while its remaining fuel fraction is above zero. **Sliding:** full step, else x part, else y
   part, else stay; every posture's step (140 mm standing) < the radius.
 - **Walk grid:** 2-D, 0.1 m, one per posture height, a node free iff the blocked predicate is false at its centre.
-  **A\*:** 8-connected, octile 10/14, no corner cutting, ties (f, h, j, i), cap = the grid's 4,800 nodes.
+  **A\*:** 8-connected, octile 10/14, no corner cutting, ties (f, h, j, i), cap = the grid's nodes.
 - **Path walking** (EX-S6): first leg from the exact position; last waypoint the exact target if free, else the
-  nearest free node within 0.3 m (ties (distance², j, i)), else `unreachable`; pruning keeps the farthest waypoint
-  whose segment passes the predicate sampled every ≤ 50 mm; each tick steps by the normalisation, landing exactly when
+  nearest free node within 0.3 m (ties (distance², j, i)), else `unreachable`; pruning keeps the farthest of the next 16
+  waypoints (O224 R7) whose segment passes the predicate sampled every ≤ 50 mm; each tick steps by the normalisation, landing exactly when
   the remainder ≤ 140 mm. Property test: every per-tick step passes the predicate.
 - **Precedence:** a non-null `move` cancels a path; `move {dir: null}` clears a held direction; `move_to` replaces
   a path.
 - **Replanning:** only `imagine` and admin `set_material` can block a path in Phase 1; a change replans once
-  (bumping `path_version`), else `path_state` = blocked. Bit-identical on one machine; outcome class across (PH-S6).
+  (bumping `path_version`), else `path_state` = blocked. Bodies and resting items re-rest on topology changes (O224
+  R10). Bit-identical on one machine; outcome class across machines (PH-S6) and grids, outside a 0.2 m band (O224 R1).
 
 ## 3. Intents: one door
 
@@ -178,7 +179,7 @@ rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bu
 Decode → stage 1 (`simcore` core intents) → log → stage 2 against the world at apply → one receipt. The record, its
 fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` comes from the session token.
 - **Cause (the efference copy, npcs §6.6).** Receipts carry the intent's id, `(actor_id, seq)`; each bodies-part
-  event and pilots row also carries it as `cause`. An agent's intent logs its invocation pid as `invocation`
+  pilots row carries it as `cause`; an event, the intent whose stage 2 produced it, else its owner's (O224 R5). An agent's intent logs its invocation pid as `invocation`
   (boundaries §6.2), which its adapter maps `cause` to. Step 5b owns both; step 7 freezes `cause`.
 - **`observed_tick`** is the tick of the last cell frame sent to that session (DC-S1, boundaries §4.2), not the last
   `tick` message. Phase 1 has no stale rule, so it has no caller; it is logged for Phase 4 (DC-N8).
@@ -213,7 +214,7 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
   ticks from the item's data, so no tick count reaches an agent (npcs §3).
 - **Deposit:** the sphere at 5b, `torch_pilot.md` §4–§5's from 6.1b. The pilot covers ticks [apply_tick,
   apply_tick + D); a physics step at tick t covers (t − 5, t] (DC-N6).
-- **Lifecycle:** one live pilot per actor (`pilot_live`); it ends on expiry or on leave (`torch_pilot.md` §2).
+- **Lifecycle:** one live pilot per actor and per region (`pilot_live`); it ends on expiry, leave or douse (O224).
 - **Receipt meaning:** `applied` means placed, not ignited. Credit for a pilot that never lit is the **OPEN divergence
   OD-A16 / OD-C5**; the tile's numbers go to the OD-A16 draft as evidence.
 
@@ -237,8 +238,7 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
   `cancelled`; the last two have no Phase 1 producer), refusal code, measured effect, before and after frame ids,
   and the wire-only `apply_tick` and `path_mm`. The agent-facing receipt is `sem_stimuli.md` §6.2's and carries no
   tick.
-- **Every client message's `seq`** is an integer in `[0, 2^31)` and must increase within a session (W-F5; copied from
-  `realtime_lanes_coop.md` §7).
+- **Every client message's `seq`** is an integer in `[0, 2^31)` and must increase within a session (W-F5).
 - **Server → client** messages are `client_rendering.md` §4.1's.
 
 ### 3.4 Refusals (WT-S1, EX-S8), in check order
@@ -250,7 +250,7 @@ input is logged: [`generated/refusals.md`](../generated/refusals.md) §1 and §2
 - **The code enum lives in the core;** the client protocol layer produces `rate_limited` (wall flood guards: `kindle`
   ≤ 5/s, `move_to` ≤ 10/s) and `coalesced` (DC-N7).
 - **A stop is never refused** (WT-S5): `move` and `move_to` are latest-wins per session per tick; the superseded
-  one gets `coalesced`. Test: fill the queue while paused, release, resume; the body is still.
+  one gets `coalesced`.
 - **Planning:** at most one plan per actor per tick, a B5 meter (WT-S4).
 
 ### 3.5 The log header
@@ -266,8 +266,7 @@ Its fields are boundaries §6.3's (WT-S3).
 - **A `Frame` is published every tick on which any intent was applied or refused, or any actor, item or pilot changed**
   (DC-S2; O23), usually the bodies part plus a reference to the unchanged cells. So a receipt's after-frame
   always exists.
-- **Perceivers read the `Frame`, never the wire.** Test: an adapter's pinned actor table at tick T is identical at
-  1×, at 20× and under a wire stall.
+- **Perceivers read the `Frame`, never the wire.**
 - **State carries what events announce,** so nothing is lost at speed (a pilot row, `path_version`, `path_state`). The client's events and their bounds are `client_rendering.md` §4.
 
 ## 5. What step 6 must deliver (D29, D30)
@@ -452,7 +451,7 @@ The layer order is `boundaries.md` §2.2's; this table places this design's modu
 
 ## 9. Open questions for the owner
 
-None: T14, T15, T16 and T18 decided the four (`decisions/tile_and_client.md`).
+None: T14, T15, T16 and T18 decided them.
 
 ## 10. What this does not settle
 

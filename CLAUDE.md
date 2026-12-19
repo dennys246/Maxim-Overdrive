@@ -127,7 +127,8 @@ On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Ch
   (`godot.env`), `install_godot.sh`, the Chrome pin (`chrome.env`), `install_chrome.sh`, `chrome_apparmor.sh` and the
   golden image (`godot-golden/`)
 - `scripts/`: `prepush.sh` (the gate), `lint_standards.py` (with one `lint_*.py` module per check, the input sources
-  in `lint_inputs.py` and the gate registry's check in `lint_gates.py`, over its rows in `gate_rows.py`, among them),
+  in `lint_inputs.py` and the gate registry's check in `lint_gates.py`, over its rows in `gate_rows.py` and
+  `gate_rows_bodies.py`, among them),
   `check_lock.py`, `godot_check.py` (the gate's Godot step), `chrome.py` (the gate's pinned headless Chrome), `golden_run.py` (the golden job), `golden_compare.py` (the golden
   tolerance), `golden_measures.py` (the cut-away, never-colour-alone and tier checks) and `client_fixtures.py` (the
   snapshot fixtures); `constraints/`: the lockfiles

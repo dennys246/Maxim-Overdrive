@@ -68,6 +68,10 @@ class Strike:
 # TEMPORARY(phase1/torch-pilot): vocabulary v0's region-aimed `ignite` and `douse` stay for in-process submit-and-step
 # hosts only (the spikes; O221 R4): the simulation applies them, but the log's reader and recorder admit them only at
 # vocabulary 0, so no v1 log carries one. 6.1b removes sphere sources, and these two with them.
+# v0 `ignite`'s radius bounds, frozen with the vocabulary (O224 R4): actions.yaml v1's, before v2 kept only kindle's.
+V0_IGNITE_RADIUS_M = (0.3, 3.0)
+
+
 @dataclass(frozen=True)
 class Ignite:
     edits_cells: ClassVar[bool] = False  # a fire changes no cell until the next physics step
@@ -79,7 +83,7 @@ class Ignite:
 
     def check(self, limits: ActionLimits, *, tick_us: int) -> None:
         _within("power_w", self.power_w, 0.0, limits.max_power_w)
-        _within("radius_m", self.radius_m, limits.min_radius_m, float("inf"))
+        _within("radius_m", self.radius_m, *V0_IGNITE_RADIUS_M)
 
 
 @dataclass(frozen=True)

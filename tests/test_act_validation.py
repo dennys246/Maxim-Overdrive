@@ -45,7 +45,7 @@ from simcore.core.acts import (
 from simcore.core.applier import Applier
 from simcore.core.deposit import sphere_overlap
 from simcore.core.imagination import Budget
-from simcore.core.intents import CALL_KEYS, Extinguish, Ignite, Strike, parse_action
+from simcore.core.intents import CALL_KEYS, V0_IGNITE_RADIUS_M, Extinguish, Ignite, Strike, parse_action
 from simcore.core.limits import ActionLimits
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box, Scene, constructing
@@ -61,6 +61,8 @@ LIMITS = data.action_limits()
 TICK_US = T3.tick_us
 MATERIALS = data.materials()
 SCENE = Scene((3.0, 3.0, 2.0), (Box((1.2, 1.2, 0), (1.8, 1.8, 0.6), "wood", "crate"),))
+
+V0_LOW, V0_HIGH = V0_IGNITE_RADIUS_M
 
 
 # The membrane's tests judge what a call is refused or accepted as; time passing is not theirs. Each bridge call is one
@@ -241,8 +243,8 @@ def test_both_ends_of_every_limit_are_allowed_and_one_step_past_them_is_not():
     # (O221 R4), the kindle's longest burn in ticks of this world, and the gaze's angles (tile §3.2; bodies.md §3.3).
     longest = round(lim.max_duration_s * 1_000_000) // TICK_US
     allowed_acts: tuple[Ignite | Kindle | Gaze, ...] = (
-        Ignite(lim.max_power_w, lim.min_radius_m),
-        Ignite(0.0, 1e6),  # a fire's radius has a floor (the coarsest cell) and no ceiling
+        Ignite(lim.max_power_w, V0_LOW),
+        Ignite(0.0, V0_HIGH),  # v0's bounds, frozen with its vocabulary (O224 R4)
         Kindle((0, 0, 0), longest),
         Gaze(lim.max_yaw_mrad, -lim.max_pitch_mrad),
         Gaze(-lim.max_yaw_mrad, lim.max_pitch_mrad),
@@ -250,8 +252,9 @@ def test_both_ends_of_every_limit_are_allowed_and_one_step_past_them_is_not():
     for allowed in allowed_acts:
         allowed.check(lim, tick_us=TICK_US)
     pasts: list[tuple[Ignite | Kindle | Gaze, str]] = [
-        (Ignite(math.nextafter(lim.max_power_w, math.inf), lim.min_radius_m), "power_w"),
-        (Ignite(1.0, math.nextafter(lim.min_radius_m, 0)), "radius_m"),
+        (Ignite(math.nextafter(lim.max_power_w, math.inf), V0_LOW), "power_w"),
+        (Ignite(1.0, math.nextafter(V0_LOW, 0)), "radius_m"),
+        (Ignite(1.0, math.nextafter(V0_HIGH, math.inf)), "radius_m"),
         (Kindle((0, 0, 0), longest + 1), "duration_ticks"),
         (Gaze(lim.max_yaw_mrad + 1, 0), "yaw_mrad"),
         (Gaze(0, -lim.max_pitch_mrad - 1), "pitch_mrad"),
@@ -327,7 +330,7 @@ def _burn_every_turn(dx_m, turns):
     """The fiercest allowed fire on the crate, lit at tick 1 by a record; integrity and the hottest cell sampled
     every TURN_S of world time on the fixed 0.5 s physics step."""
     sim = _world(dx_m, config=T3)
-    fire = Ignite(LIMITS.max_power_w, LIMITS.min_radius_m)
+    fire = Ignite(LIMITS.max_power_w, V0_LOW)
     # Preconditions raise RuntimeError, not the red gates' raises= type, so a refused action can't count as the miss.
     if not sim.step([record(fire, "crate", tick=1)]).outcomes[0].success:
         raise RuntimeError("ignite refused: the gate can't reach its bar")
@@ -1012,7 +1015,7 @@ def test_a_fire_lands_on_the_authored_centroid_at_every_rig(spacings):
     scene = Scene((3.0, 3.0, 2.0), (Box((1.25, 1.25, 0.25), (1.75, 1.75, 0.85), "wood", "crate"),))
     for dx_m in spacings:
         w = _world(dx_m, scene=scene)
-        assert _apply(w, Ignite(1.0, LIMITS.min_radius_m)).success  # an unlogged host's region fire (O221 R4)
+        assert _apply(w, Ignite(1.0, V0_LOW)).success  # an unlogged host's region fire (O221 R4)
         assert _sources(w)["fire:crate"].point_m == (1.5, 1.5, 0.55), dx_m
 
 

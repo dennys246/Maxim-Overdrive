@@ -106,11 +106,14 @@ _good_box = {"min_m": [1.2, 1.2, 0.0], "max_m": [1.6, 1.6, 0.4], "material": "st
 
 
 # How many times more often a primitive keeps every number valid than it has any one choice of numbers replaced. A
-# scene is refused whole if any primitive in it is, so with 1 the scene test's reach sat under its own floors: over
-# 12 seeds (5b PR 2), constructed 26.8% mean, 18.3% min, against a 30% floor. With 4, its minimums are 50.0%
-# constructed, 40.0% valid and 37.3% masked (means 57.3%, 48.7%, 46.4%), and 43% of boxes and 44% of cylinders still
-# carry a number from the whole line (owner's ruling: improve the generator, keep the bars).
-_KEEP_VALID = 4
+# scene is refused whole if any primitive in it is, so with 1 the scene test's reach sat under its own floors. Its
+# floors count examples, as the imagine test's do (owner, 2026-12-19: 5b PR 2's first figures here counted
+# constructor calls, up to two per example, and overstated it). Per example, scene test, `seed(0..11)`, 300 each:
+# with 4, constructed min 30.7% (the review's 8 source-varied seeds: 26.3%); with 6, min 33.0%, valid 30.7%, masked
+# 29.7%; with 8, constructed min 42.3% mean 50.5%, valid min 39.7% mean 45.8%, masked min 39.3% mean 44.1%, and over
+# `seed(0..35)` minimums 39.0%, 34.7% and 33.7%. At 8, 27% of boxes and 33% of cylinders still carry a number from
+# the whole line (owner's ruling R8: improve the generator until every seed clears its floor, keep the bars).
+_KEEP_VALID = 8
 
 
 @st.composite
@@ -175,8 +178,8 @@ def test_an_imagined_object_with_any_numbers_is_placed_or_refused(reach):
     # makes several of, so they overstated reach: main at 2109aa1 passed the 40% floor at 189 constructor calls in 400
     # examples, while 97 examples (24%) built a primitive, 74 (18.5%) a valid one and 14 (3.5%) a mask. Here, on this
     # test's own examples (derandomize seeds from the test's source, so the two drew different ones), under the fixed
-    # profile (O193): 128 (32%), 103 (25.75%) and 20 (5%); since 5b PR 2's `_KEEP_VALID`, 177, 164 and 22. The floors
-    # sit under every count, so the fuzzer can't drift back.
+    # profile (O193): 128 (32%), 103 (25.75%) and 20 (5%); at `_KEEP_VALID` 4, 177, 164 and 22; at 8 (R8), 272 (68%),
+    # 267 (66.75%) and 47 (11.75%). The floors sit under every count, so the fuzzer can't drift back.
     assert reach["examples constructed"] >= 0.2 * reach["examples"], reach
     assert reach["examples valid"] >= 0.15 * reach["examples"], reach
     assert reach["examples masked"] >= 0.02 * reach["examples"], reach
@@ -187,19 +190,22 @@ def test_a_scene_with_any_numbers_is_built_or_refused(reach):
     @given(prims=st.lists(_primitive(), min_size=1, max_size=2))
     def run(prims):
         reach["examples"] += 1
+        calls = dict(reach)
         reach["on"] = 1
         with contextlib.suppress(Refused):  # every refusal on the way is coded (WT-S1)
             Scene.from_dict(
                 {"version": 2, "extent_m": [3.0, 3.0, 2.0], "primitives": prims, "spawns": [], "items": []}
             ).build(MATERIALS, dx_m=0.2)
         reach["on"] = 0
+        for stage in ("constructed", "valid", "masked"):  # each example counted once, however many calls it made
+            reach[f"examples {stage}"] += reach[stage] > calls.get(stage, 0)
 
     run()
-    # Past the reader's field rules, as above, under the fixed profile (O193): 194 of 300 (65%), valid 162 (54%) and
-    # masked 152 (51%) since 5b PR 2's `_KEEP_VALID` (before it, 104 (35%), 85 and 84, at the top of its seeds' spread).
-    assert reach["constructed"] >= 0.3 * reach["examples"], reach
-    assert reach["valid"] >= 0.2 * reach["examples"], reach
-    assert reach["masked"] >= 0.1 * reach["examples"], reach
+    # Past the reader's field rules, in examples, under the fixed profile (O193) at `_KEEP_VALID` 8: constructed 135
+    # of 300 (45%), valid 119 (39.7%) and masked 117 (39%); `_KEEP_VALID`'s comment has the spread over seeds.
+    assert reach["examples constructed"] >= 0.3 * reach["examples"], reach
+    assert reach["examples valid"] >= 0.2 * reach["examples"], reach
+    assert reach["examples masked"] >= 0.1 * reach["examples"], reach
 
 
 def test_reach_is_reported(reach, capsys):

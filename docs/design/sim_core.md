@@ -220,8 +220,8 @@ Simulation.frames -> FrameView                                   # the latest pu
   little-endian; a string is its u64 length and its UTF-8 bytes.
 - **A member's bytes:** an array's C-order little-endian bytes. A record member (`dtype.str` `"rec"`, shape its row
   count) writes each row, its columns in declared order (a vector component by component), strings and integers as
-  above, reals as f64 little-endian, a list as its u64 length then its items; a trailing counter follows the last row as
-  a u64.
+  above, reals as f64 little-endian, a list as its u64 length then its items; trailing counters follow as a
+  last row.
 - **Members, in order:**
   1. each digested cell field, named for it, in registry order;
   2. `sources`, by key: key, point, radius, power and the tick it took effect;
@@ -231,11 +231,11 @@ Simulation.frames -> FrameView                                   # the latest pu
   5. `records`, the tick's in key order, lines included: index, refusal number
      (`refusals.py`'s enum order from 1; 0 none), effect count, each effect's destroyed cells, volume and absorbed
      energy, then a lifecycle line's `actor_id` and reason number (O221);
-  6. `pilots` (`torch_pilot.md` §2): live rows, each actor's ready tick, the live count;
-  7. the actor table (`tile_and_client.md` §2.2's columns, `body_key`, appearance) then its motion state (waypoints a
-     list), by `actor_id`, then `last_actor_id`;
+  6. `pilots` (`torch_pilot.md` §2): live rows, then `(actor_id, ready tick)` rows, then the live count;
+  7. `actors` (`tile_and_client.md` §2.2's columns, `body_key`, appearance), its motion state
+     (waypoints a list) and `failed`, by `actor_id`, then `last_actor_id`;
   8. each digested `body_points` field, in registry order, points in site-set order (from 5b PR 3);
-  9. the item table by `item_id`, then `next_item_id` and `rested_version`.
+  9. `items`, the item table by `item_id`, then `next_item_id` and `rested_version`.
 - **Not members:** `WorkCounters` (bar 6 checks them), loads (they never outlive their record) and
   `sem_stimuli.md` §5's per-lane digests.
 - **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest.
@@ -295,7 +295,7 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 
 ## 14. Formats on this line
 
-- **The intent log** is a declared `Format` (v1, O191; held by others, not content, O123): UTF-8, one c14n-1 document
+- **The intent log** is a declared `Format` (v2, O201; held by others, not content, O123): UTF-8, one c14n-1 document
   per newline-ended line of at most 1 MiB, the log at most 64 MiB, both also enforced by the writer; the header, then
   per tick its records in key order and one line `{kind: tick_digest, tick, status, digest, raised, lanes,
   lane_chains}`: `published` with §9's digest (64 lowercase hex), `unpublished` when publication raised after the

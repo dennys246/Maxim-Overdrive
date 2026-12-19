@@ -46,6 +46,7 @@ class Body:
     waypoints: tuple[Point2, ...] = ()  # a path's remaining waypoints, the last its target or the node nearest it
     cause: tuple[int, int] | None = None  # the (actor_id, seq) of the intent driving the motion (tile §3.1)
     replanned: bool = False  # the motion step replanned this path once; a second block leaves it blocked (tile §2.3)
+    failed: bool = False  # its agent failed and hasn't readied since: halted, its acts refused (O224 R2)
 
 
 class BodiesDraft:

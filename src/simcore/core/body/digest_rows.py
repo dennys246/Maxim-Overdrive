@@ -10,14 +10,13 @@ Member 8 (each digested ``body_points`` field) has no field until the need regis
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 
 from simcore.core.body.store import Body
 from simcore.core.body.world import BodyState
+from simcore.core.tick_digest import BodyMember, Row
 
-Row = tuple[object, ...]
 Rows = tuple[Sequence[Row], Row]  # the rows, then the trailing counters
-BodyMember = tuple[str, object, Callable[[], Rows]]
 
 
 def members(state: BodyState) -> tuple[BodyMember, ...]:
@@ -43,7 +42,7 @@ def _actor(b: Body) -> Row:
     return (
         b.actor_id, b.archetype, b.body_key, *b.pos_mm, *b.facing, *b.gaze, b.posture, b.motion, b.path_state,
         b.path_version, b.appearance_version, *b.skin_lab, *b.clothing_lab, *(b.held_dir or (0, 0)),
-        list(b.waypoints), *(b.cause or (0, 0)), int(b.replanned),
+        list(b.waypoints), *(b.cause or (0, 0)), int(b.replanned), int(b.failed),
     )  # fmt: skip
 
 

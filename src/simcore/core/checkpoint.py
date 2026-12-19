@@ -54,6 +54,9 @@ class Checkpoint:
     named: Identity | None = None
     # The bodies, items and pilots at rest (§9 members 6, 7 and 9's state), a `body.world.BodySnapshot`: carried, never
     # read here, since only layer 6 imports the body (sem_stimuli.md §7.3); `Simulation.restore` checks its type.
+    # TEMPORARY(phase1/bodies): typed `object` because the body's types are protected. Step 5b's wire PR (4) places
+    # them for readers outside the core (the save at step 9, the encoder in `simcore.protocol`), and this field with
+    # them (PR (2) review, Architecture S4).
     bodies: object = None
 
     def check(self) -> None:

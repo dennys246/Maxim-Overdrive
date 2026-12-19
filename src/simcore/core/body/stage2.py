@@ -14,8 +14,9 @@ from simcore.core.body.paths import in_reach, plan, stands
 from simcore.core.body.store import BLOCKED, HELD, IDLE, NO_PATH, PATH, U16, WALKING, Body
 from simcore.core.body.world import BodyTick, Event
 from simcore.core.items import UNRESTED
-from simcore.core.lines import Join, Leave
+from simcore.core.lines import AgentFailed, Join, Leave, Lifecycle
 from simcore.core.refusals import RefusalCode
+from simcore.core.walk import open_point
 from simcore.core.world import HeatSource
 
 GRAB_MARGIN_MM = 50  # an item's centre within its radius plus 50 mm of the point (bodies.md §5.2)
@@ -35,11 +36,14 @@ def body_of(t: BodyTick, actor_id: int) -> Body:
 
 
 def join(t: BodyTick, line: Join) -> None:
-    """bodies.md §6.2: ``duplicate_id``, then ``no_spawn``, then ``space_taken``. Applied or refused, the join raises
-    ``last_actor_id`` to its id, so a refused join consumes it."""
+    """bodies.md §6.2: ``duplicate_id`` (an id, or a ``body_key`` a live body holds: O224 R9), then ``no_spawn``,
+    then ``space_taken``. Past the id's check, applied or refused, the join raises ``last_actor_id`` to its id, so a
+    refused join consumes it."""
     if line.actor_id <= t.bodies.last_actor_id:
         raise _refuse(RefusalCode.DUPLICATE_ID, f"actor {line.actor_id} is not above {t.bodies.last_actor_id}")
     t.bodies.last_actor_id = line.actor_id
+    if any(b.body_key == line.body_key for b in t.bodies.rows.values()):
+        raise _refuse(RefusalCode.DUPLICATE_ID, f"a live body holds {line.body_key}", "body_key")
     spawn = t.content.spawns.get(line.spawn)
     number = t.content.number_of(line.archetype)
     if spawn is None or number is None or spawn.archetype != line.archetype:
@@ -66,6 +70,26 @@ def join(t: BodyTick, line: Join) -> None:
         kind = t.content.item_type(spawn.holding, "a spawn's holding")
         charge = kind.consumable.capacity if kind.consumable is not None else 0
         t.items.add(kind.number, holder=body.actor_id, pos_mm=spawn.at_mm, charge=charge)
+
+
+def lifecycle(t: BodyTick, line: Lifecycle) -> None:
+    """O224 R2: ``agent_failed`` halts its actor's body (no path, no held direction) and marks it failed, so its acts
+    are refused ``agent_down``; ``agent_ready`` clears the mark. An actor with no body changes nothing."""
+    body = t.body(line.actor_id)
+    if body is None:
+        return
+    if isinstance(line, AgentFailed):
+        t.bodies.set(body, motion=IDLE, held_dir=None, waypoints=(), path_state=NO_PATH, failed=True)
+    else:
+        t.bodies.set(body, failed=False)
+
+
+def acting(t: BodyTick, actor_id: int) -> Body:
+    """The actor's body, for an act: ``no_body``, then ``agent_down`` while its agent is failed (O224 R2)."""
+    body = body_of(t, actor_id)
+    if body.failed:
+        raise _refuse(RefusalCode.AGENT_DOWN, f"actor {actor_id}'s agent failed and hasn't readied since")
+    return body
 
 
 def leave(t: BodyTick, line: Leave, sources: dict[str, HeatSource]) -> None:
@@ -199,12 +223,9 @@ def drop(t: BodyTick, actor_id: int, act: Drop) -> None:
     if held is None:
         raise _refuse(RefusalCode.EMPTY_HANDED, "the body holds nothing")
     check_reach(t, body, act.point_mm)
-    s = t.solids()
-    x, y, z = act.point_mm
-    inside = all(0 <= c < e for c, e in zip(act.point_mm, s.extent_mm, strict=True))
-    if not inside or s.solid[x // s.dx_mm, y // s.dx_mm, z // s.dx_mm]:
+    if not open_point(t.solids(), act.point_mm):
         raise _refuse(RefusalCode.SPACE_TAKEN, "the point is not open space", "point_mm")
-    t.items.set(held, holder=0, pos_mm=(x, y, z))
+    t.items.set(held, holder=0, pos_mm=act.point_mm)
     t.items.rested_version = UNRESTED
 
 

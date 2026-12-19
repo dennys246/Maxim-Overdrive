@@ -72,11 +72,12 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `primitives` | a count of primitives |
 | `segments` | a count of segments |
 
-| Input | appended by | resolved by |
-|---|---|---|
-| `sources` | applier | heat |
-| `source_exposure` | simulation | heat |
-| `loads` | applier | damage.loads |
+| Input | appended by | resolved by | ended by |
+|---|---|---|---|
+| `sources` | applier, body.held | heat | applier, body.held, kindle |
+| `source_exposure` | simulation | heat | - |
+| `loads` | applier | damage.loads | - |
+| `pilots` | body.held | heat | kindle |
 
 | Law | may request of Topology |
 |---|---|

@@ -1,6 +1,7 @@
 """The gate registry's rows (boundaries §5.2, §5.4; B-4): every entry point untrusted input can reach, its kind, the
 test module holding its rejection paths and its status. ``lint_gates.py`` is the check that holds the tree to them;
-this module is only the table, so a new gate adds a row here and the check doesn't change.
+this module is only the table, so a new gate adds a row here and the check doesn't change. Step 5b's rows are
+``gate_rows_bodies.py``'s, merged here; the ``Gate`` row type is ``gate_row.py``'s.
 """
 
 from __future__ import annotations
@@ -395,6 +396,8 @@ GATES: dict[str, Gate] = {
     "src/simcore/core/scene.py::Scene": Gate(_V, _VAL, "meets"),
     "src/simcore/core/scene.py::Spawn": Gate(_V, "tests/test_scene_v1.py", "meets"),
     "src/simcore/core/scene.py::Spawn.from_document": Gate(_V, "tests/test_scene_v1.py", "no input"),
+    "src/simcore/core/scene.py::SceneItem": Gate(_V, "tests/test_scene_v1.py", "meets"),
+    "src/simcore/core/scene.py::SceneItem.from_document": Gate(_V, "tests/test_scene_v1.py", "no input"),
     "src/simcore/core/checks.py::identity_key": Gate(_V, "tests/test_scene_v1.py", "meets"),
     # the SEM membrane: Maxim's calls arrive through these methods
     "src/simcore/adapters/sem/bridge.py::StructureModulator": Gate(_V, _VAL, "meets"),

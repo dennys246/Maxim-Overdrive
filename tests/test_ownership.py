@@ -925,3 +925,50 @@ def test_frames_share_their_regions_masks_while_region_id_stands():
     first = g.regions
     assert g.regions is first
     assert next(iter(g.regions.values())).cells is next(iter(first.values())).cells
+
+
+def _input_writes(tree: ast.AST) -> Iterator[tuple[str, str]]:
+    """Each row write to an input in ``tree``: ``(input, "append" | "end")``. A row is written by assigning, deleting
+    or popping an item of a container named ``sources`` or ``live`` (a pilot table's live rows; ``ready`` is the same
+    table's restrike ticks, written only as a pilot ends)."""
+    names = {"sources": "sources", "live": "pilots", "ready": "pilots"}
+
+    def named(node: ast.AST) -> str | None:
+        name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None
+        return names.get(name) if name is not None else None
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign | ast.Delete):
+            targets = node.targets
+            for t in targets:
+                if isinstance(t, ast.Subscript) and (kind := named(t.value)):
+                    deleted = isinstance(node, ast.Delete) or (
+                        isinstance(t.value, ast.Attribute) and t.value.attr == "ready"
+                    )
+                    yield kind, "end" if deleted else "append"
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "pop"
+            and (kind := named(node.func.value))
+        ):
+            yield kind, "end"
+
+
+def test_every_row_write_to_an_input_is_in_a_module_the_registry_declares():
+    # Architecture B1 (5b PR 2 review): step 2 ended pilots and their sources through `kindle`, and nothing declared it.
+    declared = {i.name: i for i in fields.INPUTS}
+    core = SRC / "simcore" / "core"
+    found: set[tuple[str, str, str]] = set()
+    for path in sorted(core.rglob("*.py")):
+        module = ".".join(path.relative_to(core).with_suffix("").parts)
+        for kind, how in _input_writes(ast.parse(path.read_text())):
+            found.add((module, kind, how))
+            spec = declared[kind]
+            allowed = spec.appenders if how == "append" else spec.enders
+            assert module in allowed, f"{module} {how}s {kind} rows, and the registry doesn't declare it"
+    # The scan sees every declared writer, so a rename can't leave the declaration pointing at nothing.
+    assert {(m, k) for m, k, _ in found} >= {(m, i.name) for i in fields.INPUTS for m in (*i.appenders, *i.enders)} - {
+        ("simulation", "source_exposure"),
+        ("applier", "loads"),
+    }

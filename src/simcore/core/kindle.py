@@ -2,16 +2,18 @@
 
 TEMPORARY(phase1/torch-pilot): until 6.1b, a kindle deposits by sphere volume overlap: a heat source at its point with
 the held torch's radius and power, standing over the pilot's ticks [apply, end). The real deposit is torch_pilot.md
-§4 to §5's flux onto the target's face, which 6.1b builds; it removes this module and the sphere sources with it.
+§4 to §5's flux onto the target's face, which 6.1b builds. It removes the sphere sources (`source_key`, a pilot's
+source) and replaces the box target rule below with torch_pilot §3's; the pilots table stays (torch_pilot §2).
 
 The target is derived at stage 2 (tile §3.2): the named solid region whose authored box surface lies within 50 mm of
 the point, with the point no deeper than 50 mm inside it; two such regions are ``ambiguous_point``, none is
 ``not_on_surface``. Judged from authored footprints in whole micrometres, never cells, so it doesn't move with the grid.
 
-A pilot is live while its apply tick ≤ τ < its end tick; one per actor (``pilot_live``). It ends at its end tick, or
-when a ``leave`` cuts it (torch_pilot §2), or when a ``douse`` takes its source (O221 R6); its source goes with it, and
-its actor may kindle again from its ``ready`` tick (the torch's ``restrike_s``). The pilots and the ready ticks are
-state that decides later ticks, so both are digested and checkpointed (sim_core §9 member 6).
+A pilot is live while its apply tick ≤ τ < its end tick; one per actor and one per region (``pilot_live``; O224
+R6). It ends at its end tick, or when a ``leave`` cuts it (torch_pilot §2), or when a ``douse`` takes its source
+(O221 R6, O224 R3); its source goes with it, and its actor may kindle again from its ``ready`` tick (the torch's
+``restrike_s``). The pilots and the ready ticks are state that decides later ticks, so both are digested and
+checkpointed (sim_core §9 member 6).
 """
 
 from __future__ import annotations

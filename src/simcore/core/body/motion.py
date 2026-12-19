@@ -1,5 +1,6 @@
 """The motion step, `sem_stimuli.md` §4.1's step 2 (`tile_and_client.md` §2.3; `bodies.md` §5.2): every body moves,
-in ``actor_id`` order, then every resting item rests, then the pilots whose covered ticks are over end.
+in ``actor_id`` order, then every resting item and every body rests, then the pilots whose covered ticks are over
+end.
 
 A held direction steps every tick, sliding along what blocks it; a path steps toward its next waypoint, landing on it
 exactly when the remainder is at most one step, and replans once when its step is blocked. ``facing`` follows the
@@ -19,7 +20,7 @@ from simcore.core.world import HeatSource
 
 
 def step(t: BodyTick, sources: dict[str, HeatSource]) -> None:
-    """Step 2 of the tick, after its records applied: the bodies move, the items rest, expired pilots end."""
+    """Step 2 of the tick, after its records applied: the bodies move, items and bodies rest, expired pilots end."""
     for actor_id in sorted(t.bodies.rows):
         body = t.bodies.rows[actor_id]
         if body.motion == HELD:
@@ -73,10 +74,11 @@ def _follow(t: BodyTick, body: Body) -> None:
 
 
 def _rest(t: BodyTick) -> None:
-    """Rest every resting item when the world's topology moved since they last rested, or one was let go (§5.2)."""
+    """Rest every resting item and every body when the world's topology moved since they last rested, or an item was
+    let go (§5.2). A body rests by the items' rule, at its centre (O224 R10): over a crater it drops, unharmed."""
     version = t.grid.topology_version
     resting = [item for item in t.items.rows.values() if item.holder == 0]
-    if not resting or t.items.rested_version == version:
+    if not (resting or t.bodies.rows) or t.items.rested_version == version:
         return  # BodyState.busy's condition, so a tick that runs and a quiet one leave the same state
     s = t.solids()
     for item in resting:
@@ -84,4 +86,10 @@ def _rest(t: BodyTick) -> None:
         settled = rest_z(s, x, y, z)
         if settled != z:
             t.items.set(item, pos_mm=(x, y, settled))
+    for actor_id in sorted(t.bodies.rows):
+        body = t.bodies.rows[actor_id]
+        x, y, z = body.pos_mm
+        settled = rest_z(s, x, y, z)
+        if settled != z:
+            t.bodies.set(body, pos_mm=(x, y, settled))
     t.items.rested_version = version

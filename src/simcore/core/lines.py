@@ -26,6 +26,7 @@ U32 = 2**32
 TICKS = 2**53
 
 # npcs_and_sem.md §6.6's closed reasons, in its order: a reason's number in the digest is its place from 1 (O221 R3)
+# Append-only: a reason's place from 1 is digest member 5's number for it (O221 R3), so a reorder moves digests.
 FAILURE_REASONS = ("hung", "crashed", "protocol", "build")
 
 
@@ -77,7 +78,11 @@ class Join(_Line):
         if type(self.instance) is not BodyInstance:
             raise TypeError(f"a join's instance is a BodyInstance, got {type(self.instance).__name__}")
         if self.bindings is not None:
-            raise Refused("a join's binding table is null until phase1/agents (O184)", code=RefusalCode.BAD_SHAPE)
+            raise Refused(
+                "a join's binding table is null until phase1/agents (O184)",
+                code=RefusalCode.BAD_SHAPE,
+                field="bindings",
+            )
 
     def document(self) -> dict[str, object]:
         instance = {

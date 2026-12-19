@@ -23,14 +23,32 @@ FOOT_CLEARANCE_MM = 50  # the predicate's band starts 50 mm above the feet, so a
 WALK_MM = 100  # the walk grid's node spacing: 0.1 m at every truth grid (tile §2.3)
 NEAREST_MM = 300  # a blocked target's stand-in: the nearest free node within 0.3 m (EX-S6)
 SAMPLE_MM = 50  # pruning samples a segment at most this far apart (EX-S6)
+PRUNE_AHEAD = 16  # pruning tries at most this many later waypoints from each kept point (O224 R7: linear cost)
 STRAIGHT, DIAGONAL = 10, 14  # octile costs (tile §2.3)
 # The navigation constants a log's header digests (boundaries.md §6.3's "navigation constants", tile WT-S3).
 NAVIGATION = {
     "foot_clearance_mm": FOOT_CLEARANCE_MM, "walk_mm": WALK_MM, "nearest_mm": NEAREST_MM, "sample_mm": SAMPLE_MM,
-    "straight": STRAIGHT, "diagonal": DIAGONAL, "dir_scale": 1000,
+    "prune_ahead": PRUNE_AHEAD, "straight": STRAIGHT, "diagonal": DIAGONAL, "dir_scale": 1000,
 }  # fmt: skip
 
 Point2 = tuple[int, int]
+Ints = npt.NDArray[np.int64]
+
+
+@dataclass
+class WalkTally:
+    """Planning's work, counted (sim_core.md §10, B5): cumulative over a run; the simulation reads it before and after
+    a tick. ``planning()`` is what a tick's `WorkCounters` carry: it depends on the state alone, so a replay or a
+    restored run counts the same. ``grid_builds`` depends on what the caches held, so it stays out of them (a restored
+    run starts with none) and is read here: a steady walk builds no grid, a topology change one per posture height."""
+
+    grid_builds: int = 0
+    plans: int = 0
+    astar_nodes: int = 0  # nodes A\* expanded
+    clear_calls: int = 0  # segments pruning tested
+
+    def planning(self) -> dict[str, int]:
+        return {"astar_nodes": self.astar_nodes, "clear_calls": self.clear_calls, "plans": self.plans}
 
 
 @dataclass(frozen=True)
@@ -63,9 +81,20 @@ class Solids:
 
     def band_solid(self, i: int, j: int, z_lo: int, z_hi: int) -> bool:
         """Whether column (i, j) has a solid cell overlapping the open band (z_lo, z_hi) in mm."""
-        k_lo = max(z_lo // self.dx_mm, 0)
-        k_hi = min(-(-z_hi // self.dx_mm), self.solid.shape[2])  # the cells with k·dx < z_hi
+        k_lo, k_hi = self._band(z_lo, z_hi)
         return bool(k_hi > k_lo and self.below[i, j, k_hi] - self.below[i, j, k_lo] > 0)
+
+    def band_columns(self, z_lo: int, z_hi: int) -> npt.NDArray[np.bool_]:
+        """`band_solid` for every column at once: ``[i, j]`` is whether column (i, j) has a solid cell in the band."""
+        k_lo, k_hi = self._band(z_lo, z_hi)
+        if k_hi <= k_lo:
+            return np.zeros(self.solid.shape[:2], dtype=np.bool_)
+        found: npt.NDArray[np.bool_] = self.below[:, :, k_hi] - self.below[:, :, k_lo] > 0
+        return found
+
+    def _band(self, z_lo: int, z_hi: int) -> tuple[int, int]:
+        """The cells a band (z_lo, z_hi) overlaps, [k_lo, k_hi): those with k·dx < z_hi and (k + 1)·dx > z_lo."""
+        return max(z_lo // self.dx_mm, 0), min(-(-z_hi // self.dx_mm), self.solid.shape[2])
 
 
 def blocked(s: Solids, at: tuple[int, int, int], c: Cylinder) -> bool:
@@ -86,6 +115,31 @@ def blocked(s: Solids, at: tuple[int, int, int], c: Cylinder) -> bool:
     return False
 
 
+def blocked_at(s: Solids, xs: Ints, ys: Ints, z: int, c: Cylinder) -> npt.NDArray[np.bool_]:
+    """`blocked` at many points of one height at once, the same integer decision: the extent test, then each square
+    the disc can touch (a fixed window of them about every point), its nearest point against the radius, and the
+    band's column mask."""
+    r, d = c.radius, s.dx_mm
+    ex, ey, _ = s.extent_mm
+    columns = s.band_columns(z + FOOT_CLEARANCE_MM, z + c.height)
+    nx, ny = columns.shape
+    out: npt.NDArray[np.bool_] = (xs < r) | (ys < r) | (xs > ex - r) | (ys > ey - r)
+    i0, j0 = (xs - r) // d, (ys - r) // d
+    # (x + r)//d - (x - r)//d <= 2r//d + 1, so this window holds every square the disc touches; a square past
+    # (x + r)//d starts more than r away, and the disc test below leaves it out.
+    window = 2 * r // d + 2
+    for a in range(window):
+        i = i0 + a
+        cx = np.minimum(np.maximum(xs, i * d), (i + 1) * d)
+        for b in range(window):
+            j = j0 + b
+            cy = np.minimum(np.maximum(ys, j * d), (j + 1) * d)
+            inside = (i >= 0) & (i < nx) & (j >= 0) & (j < ny)
+            near = inside & ((cx - xs) ** 2 + (cy - ys) ** 2 < r * r)
+            out |= near & columns[np.clip(i, 0, nx - 1), np.clip(j, 0, ny - 1)]
+    return out
+
+
 def step_of(dx: int, dy: int, step: int) -> Point2:
     """The step of length ``step`` along (dx, dy), not both zero, by tile §2.3's normalisation: canonicalise to the
     larger component 1000 (rounded half up), n = isqrt((dx'² + dy'²)·10⁶), step_i = sign·(step·|d'_i|·1000 // n)."""
@@ -103,6 +157,15 @@ def slide(s: Solids, pos: tuple[int, int, int], move: Point2, c: Cylinder) -> tu
         if (mx, my) != (0, 0) and not blocked(s, (x + mx, y + my, z), c):
             return x + mx, y + my, z
     return pos
+
+
+def open_point(s: Solids, at: tuple[int, int, int]) -> bool:
+    """Whether ``at`` is open space an item may occupy: inside the extent and not in a solid truth cell (a point on a
+    cell face belongs to the cell above it, as in `rest_z`)."""
+    if not all(0 <= c < e for c, e in zip(at, s.extent_mm, strict=True)):
+        return False
+    x, y, z = at
+    return not s.solid[x // s.dx_mm, y // s.dx_mm, z // s.dx_mm]
 
 
 def rest_z(s: Solids, x: int, y: int, z: int) -> int:
@@ -128,14 +191,12 @@ class WalkGrid:
     free: npt.NDArray[np.bool_]
 
     @classmethod
-    def build(cls, s: Solids, z: int, c: Cylinder) -> WalkGrid:
+    def build(cls, s: Solids, z: int, c: Cylinder, *, tally: WalkTally) -> WalkGrid:
+        """Every node's centre through `blocked_at`, vectorised: the grid `blocked` gives node by node."""
         ex, ey, _ = s.extent_mm
-        nx, ny = ex // WALK_MM, ey // WALK_MM
-        free = np.zeros((nx, ny), dtype=np.bool_)
-        for i in range(nx):
-            for j in range(ny):
-                free[i, j] = not blocked(s, (*centre((i, j)), z), c)
-        return cls(free)
+        ii, jj = np.meshgrid(np.arange(ex // WALK_MM), np.arange(ey // WALK_MM), indexing="ij")
+        tally.grid_builds += 1
+        return cls(~blocked_at(s, ii * WALK_MM + WALK_MM // 2, jj * WALK_MM + WALK_MM // 2, z, c))
 
     def node_of(self, x: int, y: int) -> Point2:
         nx, ny = self.free.shape
@@ -155,10 +216,11 @@ class WalkGrid:
                         found.append((d2, j, i))
         return None if not found else (min(found)[2], min(found)[1])
 
-    def astar(self, start: Point2, goal: Point2) -> list[Point2] | None:
+    def astar(self, start: Point2, goal: Point2, *, tally: WalkTally) -> list[Point2] | None:
         """The shortest 8-connected path from ``start`` to ``goal`` (octile 10/14, no corner cutting), ties by
         (f, h, j, i), expanding at most every node once; None if there is none. ``start`` may be a blocked node: a
-        body stands where its exact point is free, which its node's centre need not be."""
+        body stands where its exact point is free, which its node's centre need not be. Each node is expanded at most
+        once, so a search costs at most the grid's nodes (tile §2.3's cap: 4,800 on the alley's grid)."""
         nx, ny = self.free.shape
         best = {start: 0}
         came: dict[Point2, Point2] = {}
@@ -172,6 +234,7 @@ class WalkGrid:
             if node in done:
                 continue
             done.add(node)
+            tally.astar_nodes += 1
             for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
                 n = (i + di, j + dj)
                 if not (0 <= n[0] < nx and 0 <= n[1] < ny and self.free[n]) or n in done:
@@ -203,8 +266,9 @@ def _walk_back(came: dict[Point2, Point2], node: Point2) -> list[Point2]:
     return path[::-1]
 
 
-def clear(s: Solids, a: Point2, b: Point2, z: int, c: Cylinder) -> bool:
+def clear(s: Solids, a: Point2, b: Point2, z: int, c: Cylinder, *, tally: WalkTally) -> bool:
     """Whether the segment from ``a`` to ``b`` passes the predicate, sampled at most 50 mm apart, ends included."""
+    tally.clear_calls += 1
     length = math.isqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2)
     n = max(1, -(-length // SAMPLE_MM))
     return all(
@@ -212,12 +276,16 @@ def clear(s: Solids, a: Point2, b: Point2, z: int, c: Cylinder) -> bool:
     )
 
 
-def pruned(s: Solids, start: Point2, waypoints: list[Point2], z: int, c: Cylinder) -> tuple[Point2, ...]:
-    """The waypoints after pruning (EX-S6): from each kept point, the farthest later waypoint whose segment is clear.
-    The next waypoint is always kept, so a path never skips a step that isn't clear."""
+def pruned(
+    s: Solids, start: Point2, waypoints: list[Point2], z: int, c: Cylinder, *, tally: WalkTally
+) -> tuple[Point2, ...]:
+    """The waypoints after pruning (EX-S6, bounded by O224 R7): from each kept point, the farthest of the next
+    `PRUNE_AHEAD` waypoints whose segment is clear, so a plan tests at most 16 segments per waypoint. The next
+    waypoint is always kept, so a path never skips a step that isn't clear."""
     kept, here, rest = [], start, list(waypoints)
     while rest:
-        far = next((n for n in range(len(rest) - 1, 0, -1) if clear(s, here, rest[n], z, c)), 0)
+        ahead = min(len(rest) - 1, PRUNE_AHEAD)
+        far = next((n for n in range(ahead, 0, -1) if clear(s, here, rest[n], z, c, tally=tally)), 0)
         here = rest[far]
         kept.append(here)
         rest = rest[far + 1 :]

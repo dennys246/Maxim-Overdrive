@@ -114,9 +114,11 @@ class Applier:
                 stage2.join(t, line)
             elif isinstance(line, Leave):
                 stage2.leave(t, line, sources)
+            else:
+                stage2.lifecycle(t, line)
         except ActionRefused as exc:
             return _refused(line.kind, params, exc)
-        return Outcome(line.kind, params, True)  # an agent's lifecycle line changes no world state
+        return Outcome(line.kind, params, True)
 
     def _body_act(self, record: LogRecord, t: BodyTick, sources: dict[str, HeatSource]) -> Outcome:
         act, actor = record.params, record.actor_id
@@ -124,11 +126,12 @@ class Applier:
         region = None
         try:
             act.check(self._world.limits, tick_us=self._tick_us)
+            stage2.acting(t, actor)
             match act:
                 case acts.Kindle():
                     region = held.kindle(t, (actor, record.seq), act, limits=self._world.limits, sources=sources)
                 case acts.Douse():
-                    held.douse(t, actor, act, sources=sources)
+                    held.douse(t, (actor, record.seq), act, sources=sources)
                 case acts.Move():
                     stage2.move(t, actor, act, (actor, record.seq))
                 case acts.MoveTo():
@@ -220,6 +223,8 @@ class Applier:
         effects = resolve((Load("strike", point, action.energy_j, action.sigma_m),))
         return Outcome("strike", params, True, effects=effects)
 
+    # TEMPORARY(phase1/torch-pilot): vocabulary v0's region-aimed `ignite` and `douse`, applied for unlogged hosts
+    # (O221 R4; intents.py's marker); 6.1b removes sphere sources, and these two paths with them.
     def _ignite(
         self, region: str, action: Ignite, params: Mapping[str, object], sources: dict[str, HeatSource]
     ) -> Outcome:

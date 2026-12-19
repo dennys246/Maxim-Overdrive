@@ -458,7 +458,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   budget, the largest cognition divisor, the maximum emitter count, refresh and clustering parameters, cutoff floors),
   null until every member has a source (checklist "The SEM stimulus laws"); a member that shapes world state then joins
   the world part.
-- **Header v1 (O191):** `intent_log.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
+- **Header v2 (O201):** `log_header.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
   environment. Older headers migrate (`sim_core.md` §14).
 - **One digest form:** SHA-256 over a canonical serialisation of the loaded, typed value (sorted keys, fixed number
   format). It is stored versioned, as `sha256/c14n-1:<hex>`, so a change of hash or serialisation is a new prefix a
@@ -494,16 +494,15 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 | the applier: kindle, douse | `sources`, pilots | intent application |
 | the applier: `imagine` (stage 2, `imagination.judge`) | topology requests, in its record's batch | intent application |
 | the applier: join, leave, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors | intent application |
-| the motion step | motion state, pose, resting items' points | motion |
+| the motion step | motion state, pose, resting items' points; expired pilots, their sources | motion |
 | `Topology` | cells, regions: every world edit, per batch | world edit (`sim_core.md` §5.1) |
 | the laws in `Simulation.step`; the body laws (`contact.py`, `tissue.py`, `irradiance.py`), need laws and couplings | their declared fields | physics |
 
-- **The body store's writers** are exactly the rows above that write it, held by an ownership scan; this table is
-  their one owner.
+- **The body store's writers** are exactly the rows above that write it; this table is their one owner.
 - `StructureModulator.apply` stops being public. Its world-writing half becomes the applier; its gate half stays in
   the adapter.
 - **A scheduled band-aid, marked.** After `phase1/boundaries`, `execute` calls the applier synchronously with no log.
-  It gets a `TEMPORARY(phase1/agents): …` marker in the adapter, listed under Phase 1 in `docs/roadmap.md` (S11). It
+  It gets a `TEMPORARY(phase1/agents): …` marker, listed under Phase 1 in `docs/roadmap.md` (S11). It
   ends when `execute` stops applying, in the agent foundations PR (foundations Arch S5). There, `execute` only
   parses, checks the bound actor and appends the intent to the stepping agent's outbox, returning a pending, `neutral` result
   (`npcs_and_sem.md` §6.2).

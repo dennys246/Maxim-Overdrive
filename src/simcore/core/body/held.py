@@ -55,7 +55,8 @@ def kindle(
     sources: dict[str, HeatSource],
 ) -> str:
     """tile §3.2: the igniter, its charge, the item's maximum and the ceiling, one live pilot, the restrike wait, reach,
-    then the target. Returns the target region's name; the pilot's source stands from this tick."""
+    the target, then one live pilot on its region (O224 R6). Returns the target region's name; the pilot's source
+    stands from this tick."""
     actor_id, seq = intent
     body = body_of(t, actor_id)
     held = _offered(t, body, "kindle", nothing=RefusalCode.NO_IGNITER, not_offered=RefusalCode.NO_IGNITER)
@@ -67,12 +68,16 @@ def kindle(
         raise ActionRefused("the igniter is not ready to strike again", code=RefusalCode.RESTRIKE_WAIT)
     check_reach(t, body, act.point_mm)
     region = _target(t, act.point_mm)
+    region_id = t.grid.regions[region].id
+    if any(p.region_id == region_id for p in t.pilots.live.values()):
+        raise ActionRefused(f"a pilot is lit on {region}", code=RefusalCode.PILOT_LIVE, field="point_mm")
     _spend(t, held)
+    # TEMPORARY(phase1/torch-pilot): the sphere deposit, a heat source at the point with the torch's radius and power
+    # (kindle.py's marker); 6.1b replaces it with torch_pilot.md §4 to §5's flux onto the target's face.
     x, y, z = (c / M_PER_MM for c in act.point_mm)
     point_m = (x, y, z)
     sources[source_key(actor_id)] = HeatSource(point_m, params["radius_m"], params["power_w"])
     restrike = -(-round(params["restrike_s"] * 1_000_000) // t.tick_us)
-    region_id = t.grid.regions[region].id
     pilot = Pilot(actor_id, seq, region_id, act.point_mm, t.tick, t.tick + act.duration_ticks, restrike)
     t.pilots.live[actor_id] = pilot
     return region
@@ -100,10 +105,11 @@ def _target(t: BodyTick, point_mm: tuple[int, int, int]) -> str:
     return found[0]
 
 
-def douse(t: BodyTick, actor_id: int, act: Douse, *, sources: dict[str, HeatSource]) -> None:
+def douse(t: BodyTick, cause: tuple[int, int], act: Douse, *, sources: dict[str, HeatSource]) -> None:
     """bodies.md §5.3, O221 R6: the extinguisher and its charge, then reach; applied, it spends one act and takes every
-    source whose centre is within its radius plus 50 mm of the point, ending a pilot whose source it took."""
-    body = body_of(t, actor_id)
+    source whose centre is within its radius plus 50 mm of the point, ending a pilot whose source it took (O224 R3).
+    Each ``pilot_ended`` names the douse, ``cause`` (its actor and seq), as the intent that ended it (O224 R5)."""
+    body = body_of(t, cause[0])
     held = _offered(t, body, "douse", nothing=RefusalCode.EMPTY_HANDED, not_offered=RefusalCode.ACT_NOT_OFFERED)
     check_reach(t, body, act.point_mm)
     _spend(t, held)
@@ -113,7 +119,7 @@ def douse(t: BodyTick, actor_id: int, act: Douse, *, sources: dict[str, HeatSour
         reach = round(s.radius_m * 1_000_000) + DOUSE_MARGIN_UM
         if sum((round(v * 1_000_000) - c) ** 2 for v, c in zip(s.point_m, p, strict=True)) <= reach * reach:
             del sources[key]
-    for owner, pilot in sorted(t.pilots.live.items()):
+    for owner in sorted(t.pilots.live):
         if source_key(owner) not in sources:
             t.pilots.end(owner, t.tick, sources)
-            t.events.append(Event("pilot_ended", owner, (pilot.actor_id, pilot.seq)))
+            t.events.append(Event("pilot_ended", owner, cause))

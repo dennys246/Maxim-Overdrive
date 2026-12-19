@@ -27,11 +27,16 @@ LOADER = "loader"
 # because the registry sits below the laws (tests hold the two to each other).
 LAW_NAMES = ("damage.loads", "heat", "damage.thermal")
 WRITERS = (*LAW_NAMES, TOPOLOGY, CONSTRUCTION, LOADER)
-# Who appends an input (§5.1): the applier, from a record's stage 2, and Simulation, which records which source value
-# stood at the end of each tick (§3). Each names the `simcore.core` module that appends; tests hold them to that.
+# Who appends an input's rows (§5.1), and who ends them: the applier, from a v0 record's stage 2; `body.held`, a held
+# act's stage 2 (kindle, douse); `kindle`, which ends a pilot and its source (on expiry in step 2, a douse or a leave);
+# and Simulation, which records which source value stood at the end of each tick (§3). Each names the `simcore.core`
+# module whose code writes the rows; tests hold them to that, and an ownership scan holds every write to them.
 APPLIER = "applier"
+HELD = "body.held"
+KINDLE = "kindle"
 SIMULATION = "simulation"
-APPENDERS = (APPLIER, SIMULATION)
+APPENDERS = (APPLIER, HELD, SIMULATION)
+ENDERS = (APPLIER, HELD, KINDLE)
 # The world-edit requests each law may hand Topology (§5.1), by kind. Topology writes its fields on these laws' behalf,
 # so a lane's producers count a requesting law upstream of every field Topology writes (O195), and the orchestrator
 # refuses a law's request of a kind not listed here (`simcore.core.physics`).
@@ -120,11 +125,13 @@ class FieldSpec:
 
 @dataclass(frozen=True)
 class InputSpec:
-    """One input kind: who appends it, and the one law that resolves it (§5.1: one resolver per input kind)."""
+    """One input kind: the modules that append its rows, the one law that resolves it (§5.1: one resolver per input
+    kind), and the modules that end its rows before their resolver is done with them."""
 
     name: str
-    appender: str
+    appenders: tuple[str, ...]
     resolver: str
+    enders: tuple[str, ...] = ()
 
 
 _BUILT = (CONSTRUCTION, LOADER)
@@ -189,9 +196,10 @@ def cell_fields() -> tuple[FieldSpec, ...]:
 
 
 INPUTS = (
-    InputSpec("sources", APPLIER, "heat"),
-    InputSpec("source_exposure", SIMULATION, "heat"),
-    InputSpec("loads", APPLIER, "damage.loads"),
+    InputSpec("sources", (APPLIER, HELD), "heat", (APPLIER, HELD, KINDLE)),
+    InputSpec("source_exposure", (SIMULATION,), "heat"),
+    InputSpec("loads", (APPLIER,), "damage.loads"),
+    InputSpec("pilots", (HELD,), "heat", (KINDLE,)),  # a pilot's power reaches heat through its source
 )
 
 _WRITERS_OF = {f.name: f.writers for f in FIELDS}
@@ -226,8 +234,10 @@ def render() -> str:
         )
     lines += ["", "| Unit | meaning |", "|---|---|"]
     lines += [f"| `{name}` | {meaning} |" for name, meaning in UNITS.items()]
-    lines += ["", "| Input | appended by | resolved by |", "|---|---|---|"]
-    lines += [f"| `{i.name}` | {i.appender} | {i.resolver} |" for i in INPUTS]
+    lines += ["", "| Input | appended by | resolved by | ended by |", "|---|---|---|---|"]
+    lines += [
+        f"| `{i.name}` | {', '.join(i.appenders)} | {i.resolver} | {', '.join(i.enders) or '-'} |" for i in INPUTS
+    ]
     lines += ["", "| Law | may request of Topology |", "|---|---|"]
     lines += [f"| {law} | {', '.join(kinds)} |" for law, kinds in REQUESTS.items()]
     return "\n".join(lines) + "\n"

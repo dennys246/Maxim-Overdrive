@@ -133,6 +133,8 @@ class Frame:
     ``Observation``), and its bodies part, one tick stamp for both."""
 
     cells: CellFrame
+    # TEMPORARY(phase1/bodies): a protected type on the core's surface; step 5b's wire PR (4) places it for
+    # `simcore.protocol`'s encoder (PR (2) review, Architecture S4).
     bodies: BodiesPart = field(default_factory=BodiesPart)
 
     @property

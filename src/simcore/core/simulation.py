@@ -21,6 +21,7 @@ from simcore.core.applier import Applier, Outcome
 from simcore.core.body import motion
 from simcore.core.body.digest_rows import members as body_members
 from simcore.core.body.part import BodiesPart
+from simcore.core.body.paths import check_placements
 from simcore.core.body.spec import BODY_INSTANCE
 from simcore.core.body.world import BodyContent, BodySnapshot, BodyState, Event
 from simcore.core.checkpoint import Checkpoint, take
@@ -51,7 +52,7 @@ __all__ = ["T3", "Clock", "SimConfig", "Simulation", "TickReport"]
 @dataclass(frozen=True)
 class TickReport:
     """What one tick did (sim_core.md §4): its records' outcomes in key order (each with its loads' effects), whether
-    physics ran, its substeps, the work counters (§10) and the tick's digest (§9, ``sha256/raw-1``, 32 bytes).
+    physics ran, its substeps, the work counters (§10) and the tick's digest (§9, ``sha256/raw-2``, 32 bytes).
     Host-side: never a stimulus."""
 
     tick: int
@@ -96,6 +97,7 @@ class Simulation:
             raise ValueError("these cells are not a new world's: a state from later in a run enters through restore")
         exposure = SourceExposure(world.sources, tick=1)  # construction's sources stand from tick 1
         state = BodyState(body if body is not None else BodyContent())  # the scene's items, no body yet
+        check_placements(state.content, state.navigation.solids(world.grid))
         frame0 = Frame(CellFrame.of(world.grid, 0, tick=0, time_us=0), _part(state, ()))
         self._adopt(world, config, laws, rows, tick=1, exposure=exposure, first=frame0, body=state)
 
@@ -311,6 +313,7 @@ class Simulation:
         runs = bool(batch) or physics or self._ticking or busy
         work = self._physics.start_tick()
         before = self._physics.builds()
+        planned = self._body.navigation.tally.planning()
         outcomes: tuple[Outcome, ...] = ()
         substeps = 0
         if runs:
@@ -325,6 +328,7 @@ class Simulation:
                 raise
         after = self._physics.builds()
         work.rebuilds.update({name: n - before.get(name, 0) for name, n in after.items()})
+        work.planning.update({name: n - planned[name] for name, n in self._body.navigation.tally.planning().items()})
         self._clock.advance()
         digest = self._tick_digest(tick, batch, outcomes, work)
         if runs:  # a tick that ran publishes; a quiet one has no window and no frame (tile_and_client.md §4)
