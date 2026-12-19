@@ -134,8 +134,8 @@ Simulation.frames -> FrameView                                   # the latest pu
   `(writer, …)`, each written by its one writer; readers sum them in sorted key order.
 - **World edits are requests, applied per batch.** `imagine`, the admin material edit (`boundaries.md` §6.1's host
   command), construction and destruction produce topology requests: `material`, `original_material`, `region_id`, a
-  new cell's `integrity`, and keyed-table rows (`fire_solid.md` §1.4's `pending` and id counter, whose timing §1.4
-  owns). A batch is one requester's one invocation: one record's apply (its stage 2 and its loads), one law's one
+  new cell's `integrity`, and keyed-table rows and the id counter (`fire_solid.md` §1.4 owns their timing). A batch is
+  one requester's one invocation: one record's apply (its stage 2 and its loads), one law's one
   substep, or construction. `Topology` applies a batch's requests in key order (an unkeyed request's key is its
   emission index: where paints overlap, the later wins) and bumps `topology_version` once per
   batch that changed a cell's value or the region table (owner, 2026-11-22, `reviews/sim_laws/fold.md`). It is `world_v2.md` §2.2's choke point.

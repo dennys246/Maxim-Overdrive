@@ -15,11 +15,21 @@ grading is reported honestly, held out.
 
 1. **Conduction and absorption** (§4.1): backward Euler in delta form, a hand-written Thomas solve, in-depth
    absorption as FDS's Technical Reference Guide defines it, back faces per dataset.
-2. **Kinetics** (§4.2) below and above each reaction's cited floor (`validity_floor.md` §1), with the frozen-T update
-   exact for any n.
+2. **Kinetics** (§4.2) below and above each reaction's cited floor (`validity_floor.md` §1), with the frozen-T update in
+   §4.2's log1p form, exact for any n and tested at n = 1 and 1 ± 10⁻¹² (the power form divides by zero at n = 1), 0
+   where ρ = 0 or x ≤ −1, masked before log1p as §4.2 states (a clamp at −1 raises), tested two steps past depletion at
+   n = 0 and 0.5. **Two reactions on one reactant** (deferred here, Determinism NF-3): state the composition rule
+   (independent of reaction order, never removing more than ρ) and test it, or have the loader refuse such a set until
+   it's stated.
 3. **Regression and the step** (§4.3): once per 0.5 s physics step, independent of dx.
 4. **Ignition, flame flux and extinction in a cone** (§4.4), with the loader refusing m''_ext ≥ m''_flash and the
-   exposing test proven by setting m''_ext above m''_flash.
+   exposing test proven by setting m''_ext above m''_flash. q''_fl is absorbed in depth with the heater's κ (O220).
+   **Two gates** (P-B3, deferred here from delta 1): §6's flame-path row, inert, against the Beer–Lambert closed form
+   superposed and shifted, red with the flux put at the surface; and the **energy check**, inert, re-radiation off (ε =
+   0) and the back face insulated (Executor 3: else re-radiation and the reaction's sink hide the defect), a constant h
+   before the flash, after which the stored-energy gain equals the absorbed input, red with convection left on while
+   flaming (Physics measured 1.000000 against 0.880 with that defect planted; the flame-path row alone can't see it,
+   since losses off make h zero). Both bars derived before measurement (item 7).
 5. **Verification** (§4.6): FDS 6.11.1 on MaCFP's gasification inputs, in the configuration we implement; the
    tolerance written before our solver's first run, from FDS's spread. FDS's outputs committed as fixtures are listed
    with source and licence first (B8). Each set runs with its cited floor, and every graded feature stays within
@@ -29,11 +39,19 @@ grading is reported honestly, held out.
    held-out grading for R0 and R1; a miss ships as a Known gap with its numbers (CLAUDE.md's three kinds of bar), and
    nothing is tuned to pass.
 7. **§6's tests that belong to 6.1** (the closed forms, equilibrium, the floor and positivity with a zero-rate node
-   keeping its densities bit for bit for n = 0.5 and 1.5 (`validity_floor.md` §1, §5), dt halving, nodes halved,
-   flash at two steps, the non-uniform heater, the coupling frequency, the work counters, offset and subset at 1 and
-   N threads), each with the failure §6 names. §6's bars that predate the 2026-11-21 rule (within 1 K, > 10%, max(0.5
-   s, 3%), max(1 s, 5%)) are derived before measurement from the scheme's error at the spacing, never wider than
-   today's number without the owner's ruling; one left underived goes on B30 in your commit.
+   keeping its densities bit for bit for n = 0.5 and 1.5 (`validity_floor.md` §1, §5), dt halving, nodes halved, flash
+   at two steps, the non-uniform heater (EX-B4, P-B2, deferred here from delta 1: a gate. Its gradient along the strips'
+   length makes indexing and area transfer turn it red. Centre sampling differs from the exact average by the profile's
+   curvature times ℓ²/12, 0.04% for a 0.3 m quadratic, so choose a profile with structure at the segment's scale whose
+   centre error, computed before the run, exceeds the bar, or drop centre sampling from the row and test each segment's
+   average against ∫q over it directly. Include a remainder segment and an index permutation. The bar comes from segment
+   quantisation, about ℓ·|dt_ig/dx| at each quantile, NF-D3), the coupling frequency, the rebuild digest equal to the
+   running digest through a mid-run `imagine` and a burnout, and the mass property under mass loss (FS-S10; 6.0b's
+   versions ran with no solid), the work counters, offset and subset at 1 and N threads), each with the failure §6
+   names. §6's bars that predate the 2026-11-21 rule (within 1 K, > 10%, max(0.5 s, 3%), max(1 s, 5%), and §4.5's
+   1.1·m''_ext margin), and the nodes-halved, heater, flame-path and energy-check bars §6 leaves unset, are derived
+   before measurement from the scheme's error at the spacing, never wider than today's number without the owner's
+   ruling; one left underived goes on B30 in your commit.
 8. **The convergence study** (CLAUDE.md's verification rule; `tests/test_heat.py`'s pattern), only against references
    exact in the continuum limit of the discretised equations: the thick-slab t_ig and §6's erfc profile at 60 s, with
    the slab deep enough that its back face stays at T₀ within the window, and for a finite slab the constant-flux

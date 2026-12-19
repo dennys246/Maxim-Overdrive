@@ -3,8 +3,7 @@
 **Scope.** The contract for solid parts thinner than cells can hold: a steel sheet, a pane, a 4 cm
 leg. Mechanisms nothing else depends on go to §13's build steps as tests to write.
 
-**It depends on PR #42** (D31–D35 and `research/subcell_solids/survey.md`). D36 and D37 record the owner's rulings
-on the review (`reviews/subcell_solids/`).
+**It depends on** D31–D35 and `research/subcell_solids/survey.md`; D36 and D37 rule on its review.
 
 **Owners it leans on, never restates:** `fire_solid.md` §1–§5 (fuel objects); `sim_core.md` §4–§7 (flow, laws,
 Topology, registry); `world_model.md` §2–§6; `client_objects.md` §3 (wire); `sem_stimuli.md`; `generated/refusals.md`
@@ -12,8 +11,8 @@ Topology, registry); `world_model.md` §2–§6; `client_objects.md` §3 (wire);
 
 ## 1. Landing order
 
-- **S0 lands before `fire_solid.md` 6.0a:** a text revision of its §1.3, §2, §5.2, §5.3 and §7 (§12), so no code
-  ships that would need withdrawing from the append-only enum (D36 (4), D37 (2)). This branch carries it.
+- **S0 landed before `fire_solid.md` 6.0a** (§12), so no code ships that the append-only enum must withdraw (D36 (4),
+  D37 (2)).
 - **S1–S6 follow 6.0b** (§13) on the Phase 2 line, each its own branch and review.
 
 ## 2. The representation rule
@@ -69,11 +68,11 @@ difference is a Known gap with its numbers and a strict red gate, closed in a na
 | Body contact | `sem_stimuli.md` §7.1 (§5.1) | cell faces exchange nothing in v1 | `sem_stimuli.md` §2.3's face row |
 | Gap blocking, intact | projection (§6) | face count | same class |
 | Readings | lab names only (§7.3) | `QUANTITIES` | the NPC fire note's ruling on objects |
-| Acts, S1 to S3 | an act but `kindle` (`torch_pilot.md` §3, TP1) reaches a region's cell parts only; a strike meeting none destroys nothing, accepted | as today | S3 |
+| Acts, S1 to S3 | an act but `kindle` (`torch_pilot.md` §3, TP1) on an object-only region is refused, `object_only_region` (O215); on another, it reaches the cell parts only | as today | S3 |
 
 S1–S4 each owe the cross-threshold test for their rows: parts of 0.38, 0.40 and 0.42 m, at three grids and several
 offsets (§13). A same-class row is a passing test, and every other row is a red gate whose reason names its "Until".
-No row ever changes a refusal code.
+No row changes a refusal code but O215's, until S3.
 
 ### 2.4 Cells from authored primitives
 
@@ -88,8 +87,8 @@ No row ever changes a refusal code.
 
 ### 3.1 `ObjectStore`
 
-`fire_solid.md` §1.1's `FuelStore` is renamed `ObjectStore`. The window, copy-on-first-write, key order, `pending` and
-the counter are unchanged. Only the changes are listed here:
+`fire_solid.md` §1.1's `FuelStore` is renamed `ObjectStore`. The window, copy-on-first-write, key order, batch insertion
+(O216) and the counter are unchanged. Only the changes are listed here:
 
 | Table | Change |
 |---|---|
@@ -111,8 +110,8 @@ the counter are unchanged. Only the changes are listed here:
   touching face, at most tolerance × patch area per contact.
 - **Ids are minted** in part order within a spec, and in entry order at scene build.
 - **Limits are per role:** fuel's are `fire_solid.md` §1.3's; structure and inert get their own object, tile and node
-  limits; a global `object_contact` limit is added. All are counted with `pending` before acceptance and refused with
-  `world_limit_objects`, `world_limit_nodes`, `world_limit_contact`, and the new `world_limit_tiles` and
+  limits; a global `object_contact` limit is added. All are counted with the batch's requests before acceptance, refused
+  with `world_limit_objects`, `world_limit_nodes`, `world_limit_contact`, and the new `world_limit_tiles` and
   `world_limit_object_contact` (§11.3).
 
 ### 3.2 Role
@@ -169,11 +168,11 @@ the counter are unchanged. Only the changes are listed here:
 
 - **A region may own cells and objects.** A spec's or scene entry's parts are one region, with the union of its parts
   as its footprint.
-- **The whole region enters at the drain** (`fire_solid.md` §1.4). Its cell parts' paint requests, its
+- **The whole region enters in its batch** (`fire_solid.md` §1.4). Its cell parts' paint requests, its
   `region_geometry` and its objects are applied in one Topology batch, so no step sees half an object. Cell parts'
   occupancy is judged in µm on present geometry, never on `mask & grid.solid`.
 - **A region is gone** when it has no live cell and no object in state `live` or `failed`. `applier._check_region`
-  follows this rule (§12).
+  follows it (§12), after O215's refusal.
 
 ## 5. Coupling
 
@@ -347,7 +346,7 @@ after insertion.
 - **A spec's own parts must connect.** In the spec's own frame, the base is every part whose lowest point lies within
   `contact_tolerance_um` of the spec's lowest point. A part with no contact path to the base is `parts_disconnected`,
   a spec fault.
-- **The placement must attach.** In the world, with `pending` counted, a part with no contact path to an anchor is
+- **The placement must attach.** In the world, with its batch counted, a part with no contact path to an anchor is
   `unsupported`, a world outcome. There is no snapping: a base placed 3 mm above anything doesn't touch.
 - Stability is judged after acceptance (§8.3).
 
@@ -445,13 +444,14 @@ One set of codes serves fuel and structure (D36 (4)):
 | `outside_extent` | no | world outcome | a part outside the world, from `judge` and the scorer |
 | `not_on_region` | no | world outcome | a strike point off the region's footprint plus σ |
 | `world_limit_tiles`, `world_limit_object_contact` | yes | world outcome | §3.1's new limits |
+| `object_only_region` | 6.0b's | world outcome | an act but `kindle`, or a reading, on an object-only region (O215, `fire_solid.md` §2) |
 | `missing_mechanics` | yes | loader | a solid material without a `mechanics.yaml` row |
 | `bad_key` | yes | loader | an `h_contact` pair not in sorted order |
 
 - **The classes are what a generator may be fed:** spec faults, with the part's index (a number the world writes);
   never world outcomes (D36 (3)). The class column belongs with `refusals.py`'s class table (§12).
-- **A code is a function of authored geometry, the spec and the world in metres,** never of representation: it reads
-  the same for a 0.39 m part and a 0.41 m part.
+- **A code is a function of authored geometry, the spec and the world in metres,** never of representation (O215's
+  aside): it reads the same for a 0.39 m part and a 0.41 m part.
 - **`too_small` is produced by nothing.** Its producers are recoded: the cell-centre test disappears with §2.4,
   `scene._check_volume`'s zero volume becomes `out_of_range`, and `_voxelize`'s outside-the-world branch becomes
   `outside_extent`. An `imagine` refused as `too_small` before S1 and accepted after it is a replay break, recorded at
@@ -459,9 +459,9 @@ One set of codes serves fuel and structure (D36 (4)):
 
 ### 11.4 Digest, save and header
 
-- **Digested:** every `ObjectStore` table but `contact` and `object_contact` (derived), with `region_geometry`,
-  `craters` and `region_support`, plus `pending` and the counter. The new members change every tick's digest even
-  when they are empty, because the digest hashes each member's name and shape (`sim_core.md` §9). That is a break,
+- **Digested:** `fire_solid.md` §5.4's list, skins included, and every other `ObjectStore` table but `contact` and
+  `object_contact` (derived), with `region_geometry`, `craters` and `region_support`. The new members change every
+  tick's digest even empty, because the digest hashes each member's name and shape (`sim_core.md` §9). That is a break,
   recorded at S1, with the new tables placed after fuel's in the registry's order.
 - **Save, handed to step 9,** is `fire_solid.md` §5.5's list plus:
   - the new columns, `tiles`, `region_geometry`, `craters` and `region_support`;
@@ -482,7 +482,7 @@ S0's rows are applied on this branch (D37 (2)); the rest are proposed for their 
 | Document | Edit |
 |---|---|
 | **S0, applied:** `fire_solid.md` §1.3 | representation is §2.2's rule; contact and overlap against present geometry in µm (§4.1); regions may mix; per-role limits |
-| **S0, applied:** `fire_solid.md` §2 and §7 | acts reach a region's cell parts only until S3 (§2.3), so `fuel_only_region` never ships; readings and `region_parts` keep refusing object-only regions |
+| **S0, applied:** `fire_solid.md` §2 and §7 | the object-only refusal, 6.0b to S3 (O215, §11.3) |
 | **S0, applied:** `fire_solid.md` §5.2, §5.3 | one tagged spec v1 (§11.2); `overlaps_fuel` becomes `space_taken`; `geometry_out_of_range` becomes `out_of_range`; `fuel_only_region` is dropped |
 | `fire_solid.md` §1.1, §1.2, §3.1, §4, §5.1, §5.4–§5.6 | `ObjectStore` and §3.1's tables; §3.1's "until zones land" (§5.2); the solid law over every role and object islands (§5.1); `mechanics.yaml`, `MaterialCatalogue`, the digest and save lists, `ObjectFrame` |
 | `world_model.md` §1.1, and CLAUDE.md's thin-features line | thin parts are objects (§2); ruling 72 is superseded |
