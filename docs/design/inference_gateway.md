@@ -70,9 +70,8 @@ text. No other log, meter, manifest, cache entry or save may hold either.
 
 ## 3. The channel **[now]**
 
-The worker codec's rules apply (`npcs_and_sem.md` §6.6): length-prefixed, versioned, closed-schema JSON, budgets
-before allocation, nothing pickled. Each side reads on its own thread, which never blocks on a write, and writes
-through a bounded outbox. A full outbox counts as a hung peer (§4).
+The worker codec's rules apply (`npcs_and_sem.md` §6.6). Each side reads on its own thread, which never blocks on a
+write, and writes through a bounded outbox. A full outbox counts as a hung peer (§4).
 
 **Host to gateway:**
 
@@ -146,20 +145,22 @@ the backoff cap below the liveness ceiling, and (1 + the retries the transport c
 The gateway classifies; the lane decides (IP §2.6). The gateway normalises the stop reason first:
 - `None`, `"None"` and `""` all become `absent`: the transports turn a missing reason into different strings.
 
+Rows are read in order; the first match wins.
+
 | Result | Classification |
 |---|---|
 | anything after our `cancel`, by the gateway's own cancel state, as Maxim's router judges (`router.py:780-799`), not the transport's result (IP F5) | `cancelled`; any text still goes to the cache (IP §4.2) |
+| reply text over the frame budget | `failed(oversized)` |
+| length stop: `max_tokens` (anthropic), `length` (openai_compatible, maxim_peer) | `truncated(length)` |
+| refusal stop: `refusal` (anthropic), `content_filter` (openai_compatible) | `failed(refused)`. The values are *to verify* at Phase 4 against each transport. |
 | content, with stop reason `absent` or `end_turn` / `stop` | `ok` |
 | empty content with a non-`absent` stop reason that is not a refusal | `ok` (the model chose silence) |
-| length stop: `max_tokens` (anthropic), `length` (openai_compatible, maxim_peer) | `truncated(length)` |
 | content with any other stop reason (`stop_sequence`, `tool_use`, `pause_turn`, `tool_calls`, …) | `ok` |
-| refusal stop: `refusal` (anthropic), `content_filter` (openai_compatible) | `failed(refused)`. The values are *to verify* at Phase 4 against each transport. |
 | empty content and an `absent` stop reason | `failed(empty)`, **a stand-in until OD-I9**, marked in code with `TEMPORARY(phase3)` and listed under Phase 3 |
 | `BackendDown` | `failed(unreachable)` |
 | `BackendAuthFailed` / `BackendModelMissing` / `BackendInferenceBroken` | `failed(auth)` / `failed(model_missing)` / `failed(inference_broken)` |
 | `BackendContextOverflow` | `failed(context_overflow)` |
 | `BackendOverloaded` / `BackendTimeout` | `failed(overloaded)` / `failed(call_timeout)` |
-| reply text over the frame budget | `failed(oversized)` |
 | any other exception at the call boundary | `failed(unclassified)`; its text is logged in the gateway log, never relayed |
 
 `LocalModelUnavailable` and `AutRouterUnavailable` have no row (O231): Maxim raises them only when it builds a router,

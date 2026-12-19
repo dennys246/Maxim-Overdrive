@@ -72,7 +72,7 @@ decision.
 | F2 | The cloud backends return `LLMResponse(content="")` on a missing key or client, on shutdown and after exhausted retries (`anthropic_backend.py:377`, `:384-409`; `openai_backend.py:358-360`, `:505`). A missing SDK package raises instead (`:230`). Maxim's own lesson says backends should raise typed errors (`llm_path_fast_failover.md:771`). | IG §5, OD-I9 |
 | F3 | A broken OpenAI stream now raises into the retry loop (`openai_backend.py:547-627`, `:442`). `llm_routing.md:686`'s "partial text" is stale. This is moot under O50. | — |
 | F4 | Timeouts bound each socket read, not a whole call (`utils/http.py::TimeoutPolicy`). The backends retry inside a call, `_OpenAIBackend` has 4 hard-coded gateway retries (`:391`), and the SDK clients retry by default, which Maxim's own comment at `openai_backend.py:450` confirms. | §2.5, OD-I9 |
-| F5 | At 1.3.5 (#1902), a bound cancel event (`utils/cancellation.py`) cuts a read only on a checked client, `http://` private or public (`utils/http.py:688-750`, `:1075-1130`). Measured: `maxim_peer` raised `BackendTimeout` 0.07 s after a cancel; an `https://` `owner_lan` read ignored it (5.03 s, against 1.02 s cut). Read, not run: `openai_compatible` stops its retry loop and returns empty content (`openai_backend.py:456-559`), with the SDK's backoff unmeasured; `anthropic`, unverified. | §2.5, IG §3, §5 |
+| F5 | At 1.3.5 (#1902), a bound cancel event (`utils/cancellation.py`) cuts a read only through `utils/http` (`:540-556`, `:688-750`). Measured: Maxim's own endpoint clients (`maxim_peer`, `http://` or `https://`) are cut, raising `BackendTimeout` 0.04–0.07 s after the cancel; `openai_compatible`'s SDK client is cut only when address-checked (`http://` private or public), and an `https://` `owner_lan` read ignored a cancel (5.03 s). Read, not run: `openai_compatible` then returns empty content (`openai_backend.py:456-559`), its SDK backoff unmeasured; `anthropic` builds its own client, so is never cut (`anthropic_backend.py:240`, `router.py:1087`). | §2.5, IG §3, §5 |
 | F6 | No backend takes a seed, top-p, top-k or per-call deadline (`backend_protocol.py:72-84`). | §4 |
 | F7 | At 1.3.5 `BackendError` has nine direct subclasses (`types.py:156-303`), and none of them is a refusal. | IG §5 |
 | F8 | The Anthropic backend logs the tokens it writes to the prompt cache but leaves them out of `LLMResponse` (`anthropic_backend.py:416-422`, `:546-571`). | IG §8, OD-I9 |
@@ -305,11 +305,11 @@ ends at its first miss, and a paired analysis estimates d_z, with the seed as th
   field (`npcs_and_sem.md` §6.6), and is saved with it. A load resumes from it and never dispatches it again. The
   bug-report exporter strips held texts, as it excludes the cache.
 - A load opens a child segment, keyed to the saved header, never to when an entry was written (O230). Each live
-  thought's header records its request not yet landed (in flight or held) with its `(hash, index)`, and a
-  `held_reply` also carries its canonical request. The child's copy holds the parent's entries below each hash's
-  saved counter, less exactly those keys; a held one is rebuilt from its `held_reply`, and an in-flight one is
-  re-dispatched at its saved index. So no key holds two texts. The per-hash occurrence counters are saved with the
-  header, so the child continues the parent's count as of the save.
+  thought's header records its request not yet landed (in flight or held) with its `(hash, index)` and its canonical
+  request. The child's copy holds the parent's entries below each hash's saved counter, less exactly those keys; a held
+  one is rebuilt from its `held_reply`, and an in-flight one is re-dispatched with its saved bytes at its saved index.
+  So no key holds two texts. The per-hash occurrence counters are saved with the header, so the child continues the
+  parent's count as of the save.
 
 ### 4.3 The rerun manifest's inference items **[with the cache]**
 
@@ -421,7 +421,7 @@ and `http_deadline_1715.md`.
 | OD-I9 | pushback against `llm_path_fast_failover.md:43` and `:769` and the empty-content legacy path, which breaks Maxim's own `:771` | Typed `BackendError`s, configurable retry budgets including the SDK clients' and gateway retries (defaults unchanged), and complete usage counts (F8). It removes `failed(empty)` and lets the lane tell load from failure. |
 | OD-A25 | question to cand. B1's planned token iterator (F1) | When does it come, and at which layer? A chunk sink on `complete_with_usage` lifts O50. |
 | OD-I10 | question to the 2026-09-28 proxy decision | Answered at 1.3.5 (D16, #1782, #1822; F9), except `anthropic`'s strict flag; what remains is to confirm and pin it (IG §2). |
-| OD-A23 | question to cand. B1's cancel clause | Does the abandonable path free the transport? At 1.3.5 only through a checked client, never an `https://` `owner_lan` one (F5). |
+| OD-A23 | question to cand. B1's cancel clause | Does the abandonable path free the transport? At 1.3.5 on Maxim's own clients, not on `openai_compatible` over `https://` nor `anthropic` (F5). |
 | OD-A14 | amended | The request value carries a declared function name (a new field: no call site declares one today) and the envelope. B1 tags each call site it lists. The request is cut without building an `LLMRouter`, and hardware tier detection stays out of the embedded worker. |
 
 Overdrive needs neither Maxim's async router nor multi-peer dispatch.

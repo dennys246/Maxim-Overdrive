@@ -86,3 +86,25 @@ readers' delta's to set.
 
 Not folded, the author's call on NITs: D2-2 (order within a tick of a landing and a terminal record), TF-2 (two authors
 on one region; unreachable today), TF-3 (the `NO_PROXY` claim names httpx 0.28.1; the probe holds), D-8.
+
+## 6. Fold 3: the readers' delta on e5273e32 and the owner's rulings (2026-12-19)
+
+The readers' delta (no BLOCKER; the rounds stop; O229's condition met) is kept verbatim in `fold2_check/`. The owner:
+"ready to sign and accep those two items" (relayed by the coordinating session). Fold 3 also merges `origin/main`
+b8091651 (#180). Statuses are the readers' status-only check's to set.
+
+**Correction, the author's own (ND-1).** Fold 2's F5 said no `https://` `owner_lan` read is cut. That generalized the
+`openai_compatible` SDK client's 5.03 s to every client; Maxim's own endpoint clients are cut over `https://` too
+(`utils/http.py:549-555`; the readers' TLS probe: 1.04 s).
+
+| Finding | Ruling | Where | What changed | Status |
+|---|---|---|---|---|
+| DD-1 | fold | IP §4.2; `npcs_and_sem.md` §6.6 | Each live thought's header records its unlanded request's `(hash, index)` and its canonical request, so the child re-dispatches the saved bytes at the saved index. npcs §6.6's header list says "the in-flight requests" (was "the cache keys"). NF-3 is now closed whole. | open |
+| ND-1 | fold | IP F5, §9 OD-A23; roadmap OD-A23 | F5 per client: Maxim's own endpoint clients cut, either scheme (0.04–0.07 s); `openai_compatible`'s SDK client cut only when address-checked, uncut over `https://` `owner_lan` (5.03 s), then empty content; `anthropic` never cut, by the code (`anthropic_backend.py:240`, `router.py:1087`). OD-A23 asks about the two uncut transports. | open |
+| N2-W1 (NIT) | fold | IG §5, §3 | "Rows are read in order; the first match wins." **The author reordered the rows** so first-match keeps their meaning: `cancelled`, `failed(oversized)` (IG §3 already says so), `truncated(length)`, `failed(refused)`, then the `ok` rows, `failed(empty)` and the exceptions. In the old order a reply with content and a refusal stop, or with over-budget text, matched an `ok` row first. **A choice to check:** empty content with a length stop is now `truncated(length)`, not `ok`, since the stop says the model was cut, not silent. Equal cut: IG §3's restatement of the worker codec's rules, which `npcs_and_sem.md` §6.6 owns. | open |
+| Start check → part 6 | owner | O239 (IG §4, trigger: part 6 starts) | The deferral is a decision record, not only this table's row. | open |
+| OD-A23 roadmap NIT | — | roadmap | Folded with ND-1. | open |
+
+Word budgets after fold 3 (against `origin/main` b8091651): IP 4,615 → 4,610; IG 2,486 → 2,486; `npcs_and_sem.md`
+15,804 → 15,803; `npc_inspector.md` unchanged from base. Routed by the coordinator, not folded here:
+`checklists.md:700` and part 6's brief (the start check), save v1's host header (part 11).
