@@ -57,3 +57,9 @@ Folded by the author on top of `b16f35a1`. Statuses: none set here; delta round 
 `tests/test_check_plan.py::test_the_real_plan_passes`: `docs/plans/foundations_plan.md` must list every Phase 3 id,
 and OD-C21 to OD-C24 were missing. They are added to its "Not in it yet" list. `scripts/lint_standards.py` doesn't run
 that check, so the local lint missed it.
+
+## A9, on its trigger
+
+Lesson 81 (the slice 3 re-check's) landed on main with #180, which fires A9's trigger. OD-C12's thermal addition now
+cites lesson 81 for the evidence, probes and control, and keeps the ask, the issue search and why Overdrive's drive is
+unaffected. Folded by the author; no reviewer has set its status.
