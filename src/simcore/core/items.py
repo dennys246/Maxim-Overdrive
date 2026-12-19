@@ -85,9 +85,6 @@ class Items:
     def version(self) -> int:
         return self._version
 
-    def held_by(self, actor_id: int) -> Item | None:
-        return next((i for i in self._rows.values() if i.holder == actor_id), None)
-
     def draft(self) -> ItemsDraft:
         """A draft of the table for the open window's writers. It becomes the table only through `commit`, which
         `Simulation` calls after the world's window has committed, so a tick that raises anywhere changes nothing here

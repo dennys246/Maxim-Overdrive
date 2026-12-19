@@ -111,9 +111,8 @@ On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Ch
 - `src/simcore/host/`: the process that owns the world and talks to clients: `tokens.py` (per-launch tokens),
   `sessions.py` (sessions, `TimeAuthority`, `HostOnly`), `server.py` (the WebSocket handshake, boundaries §5.3),
   `intent_log.py` (the intent log's format and its reader; sim_core §14), `log_header.py` (its header),
-  `intent_log_v0.py` and `intent_log_v1.py` (older versions' frozen forms and migrations), `actor_ids.py` (the
-  host's actor-id counter), `lane_chains.py` (the log's lane chains), `log_step.py` (a logged tick, stepped, and
-  how it ended), `recorder.py` (`Recorder`, its writer),
+  `intent_log_v0.py` and `intent_log_v1.py` (older versions' frozen forms and migrations), `lane_chains.py` (the
+  log's lane chains), `log_step.py` (a logged tick, stepped, and how it ended), `recorder.py` (`Recorder`, its writer),
   `replay.py` (tier-1 replay: a log against the world its documents build) and `environment.py` (the recording
   environment a header reports)
 - `src/simcore/verify/`: the verification harness (`docs/design/verify_harness.md`): convergence studies, agreement

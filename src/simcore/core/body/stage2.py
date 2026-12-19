@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from simcore.core.acts import ActionRefused, Drop, Gaze, Grab, Move, MoveTo, Posture, Regulate
 from simcore.core.body.paths import in_reach, plan, stands
-from simcore.core.body.store import ARRIVED, BLOCKED, HELD, IDLE, NO_PATH, PATH, U16, WALKING, Body
+from simcore.core.body.store import BLOCKED, HELD, IDLE, NO_PATH, PATH, U16, WALKING, Body
 from simcore.core.body.world import BodyTick, Event
 from simcore.core.items import UNRESTED
 from simcore.core.lines import Join, Leave
@@ -111,10 +111,6 @@ def _walk(
     replanned: bool = False,
 ) -> None:
     version = (body.path_version + 1) % U16
-    if not waypoints:  # already there
-        t.bodies.set(body, motion=IDLE, held_dir=None, waypoints=(), path_state=ARRIVED, path_version=version)
-        t.events.append(Event("arrived", body.actor_id, cause))
-        return
     t.bodies.set(
         body,
         motion=PATH,

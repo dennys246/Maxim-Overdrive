@@ -113,8 +113,7 @@ def douse(t: BodyTick, actor_id: int, act: Douse, *, sources: dict[str, HeatSour
         reach = round(s.radius_m * 1_000_000) + DOUSE_MARGIN_UM
         if sum((round(v * 1_000_000) - c) ** 2 for v, c in zip(s.point_m, p, strict=True)) <= reach * reach:
             del sources[key]
-    for owner in sorted(t.pilots.live):
+    for owner, pilot in sorted(t.pilots.live.items()):
         if source_key(owner) not in sources:
-            ended = t.pilots.end(owner, t.tick, sources)
-            if ended is not None:
-                t.events.append(Event("pilot_ended", owner, (ended.actor_id, ended.seq)))
+            t.pilots.end(owner, t.tick, sources)
+            t.events.append(Event("pilot_ended", owner, (pilot.actor_id, pilot.seq)))
