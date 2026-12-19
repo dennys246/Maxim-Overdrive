@@ -30,9 +30,9 @@ triggers; a row here only schedules the work that moves the design, and the road
 - [ ] **`fire_solid.md`'s fold (O208):** the status pass merged (#176) with 8 BLOCKERs open; the fire_solid amendment
   (O215–O220) folds them, and its delta round sets their statuses. Before step 6.0b, whose brief won't start without
   it.
-- [ ] **`boundaries.md`'s world half (O202):** a reviewer sets the statuses O202 names, checks §2.2's
-  `World.advance` text against the tree and takes §10 into the pass. Before step 7, whose brief won't start without it
-  (owner); a BLOCKER the pass leaves open goes to the owner.
+- [ ] **`boundaries.md`'s world half (O202):** a reviewer sets the statuses O202 names, checks §2.2's `World.advance`
+  text against the tree and takes §10 into the pass; a clean pass accepts §10 too (O222). Before step 7, whose brief
+  won't start without it (owner); a BLOCKER the pass leaves open goes to the owner.
 - [ ] **`world_model.md` beyond what O203 accepts:** each round-1 BLOCKER prepared as overtaken (naming the design) or
   open, for the owner's ruling. Before step 6.1, whose brief won't start without it (owner).
 - [ ] **`inference_placement.md` and `inference_gateway.md` (O205, O206):** a reviewer sets `fold_check.md`'s statuses.
