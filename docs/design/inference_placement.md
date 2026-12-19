@@ -1,8 +1,8 @@
 # Inference placement: where an NPC's model calls run (design, v3, 2026-11-21)
 
-**Status:** v3, not yet accepted (O205): a reviewer first sets `reviews/inference_placement/fold_check.md`'s statuses.
-It folds the delta round (eight lenses on v2; fold table `fold_delta.md`). The paper rounds stopped here (owner,
-2026-11-21); mechanism findings are deferred, each with its trigger, to `phase1/agents`' checklist.
+**Status:** v3, accepted (O240) after the status pass and its fold (`reviews/inference_placement/`, `status_pass.md`,
+`fold_status.md`), with the named open items O240 lists. The paper rounds stopped at v3 (owner, 2026-11-21); mechanism
+findings are deferred, each with its trigger, to `phase1/agents`' checklist.
 
 **What it owns** (one owner per contract, B36):
 - functions and their envelopes;
@@ -17,7 +17,8 @@ It folds the delta round (eight lenses on v2; fold table `fold_delta.md`). The p
 The gateway processes, their channel, per-transport classification, consent and egress are owned by
 `inference_gateway.md` (IG below).
 
-**Sources:** Maxim `origin/main` at **043eab8f**, read with `git show`, with line numbers at that revision. *Verified*
+**Sources:** Maxim `origin/main` at **043eab8f**, read with `git show`; a line number is at that revision unless its row
+says 1.3.5. *Verified*
 means a round's reader or the author read the line there. pymaxim 1.3.3 was locked then.
 
 **Tags:**
@@ -27,7 +28,7 @@ means a round's reader or the author read the line there. pymaxim 1.3.3 was lock
 
 ## 0. Decisions (owner, 2026-11-21)
 
-This document's decisions (11 rulings) are kept as records, with their dates, owner sections and status, in `decisions/inference_placement.md`.
+This document's decisions are kept as records, with their dates, owner sections and status, in `decisions/inference_placement.md`.
 
 ## 1. What Maxim offers, and what this pushes against
 
@@ -71,11 +72,11 @@ decision.
 | F2 | The cloud backends return `LLMResponse(content="")` on a missing key or client, on shutdown and after exhausted retries (`anthropic_backend.py:377`, `:384-409`; `openai_backend.py:358-360`, `:505`). A missing SDK package raises instead (`:230`). Maxim's own lesson says backends should raise typed errors (`llm_path_fast_failover.md:771`). | IG §5, OD-I9 |
 | F3 | A broken OpenAI stream now raises into the retry loop (`openai_backend.py:547-627`, `:442`). `llm_routing.md:686`'s "partial text" is stale. This is moot under O50. | — |
 | F4 | Timeouts bound each socket read, not a whole call (`utils/http.py::TimeoutPolicy`). The backends retry inside a call, `_OpenAIBackend` has 4 hard-coded gateway retries (`:391`), and the SDK clients retry by default, which Maxim's own comment at `openai_backend.py:450` confirms. | §2.5, OD-I9 |
-| F5 | Under `stream=False`, the peer backend checks cancellation only before the call and after it returns (`:566`, `:937`). So no transport frees a slot early on cancel. | §2.5 |
+| F5 | At 1.3.5 (#1902), a bound cancel event (`utils/cancellation.py`) cuts a read only through `utils/http` (`:540-556`, `:688-750`). Measured: Maxim's own endpoint clients (`maxim_peer`, `http://` or `https://`) are cut, raising `BackendTimeout` 0.04–0.07 s after the cancel; `openai_compatible`'s SDK client is cut only when address-checked (`http://` private or public), and an `https://` `owner_lan` read ignored a cancel (5.03 s). Read, not run: `openai_compatible` then returns empty content (`openai_backend.py:456-559`), its SDK backoff unmeasured; `anthropic` builds its own client, so is never cut (`anthropic_backend.py:240`, `router.py:1087`). | §2.5, IG §3, §5 |
 | F6 | No backend takes a seed, top-p, top-k or per-call deadline (`backend_protocol.py:72-84`). | §4 |
-| F7 | `BackendError` has seven subclasses (`types.py:146-270`), and none of them is a refusal. | IG §5 |
+| F7 | At 1.3.5 `BackendError` has nine direct subclasses (`types.py:156-303`), and none of them is a refusal. | IG §5 |
 | F8 | The Anthropic backend logs the tokens it writes to the prompt cache but leaves them out of `LLMResponse` (`anthropic_backend.py:416-422`, `:546-571`). | IG §8, OD-I9 |
-| F9 | Proxies are mounted from httpx's environment lookup (`utils/http.py:839-843`; "the proxy wins for operator paths", 2026-09-28). `NO_PROXY=*` turns this off (IG §2), and Maxim also has `HTTPEndpoint.strict_address_check` (`:228`, `:875-881`). | IG §2, OD-I10 |
+| F9 | Proxies are mounted from httpx's environment lookup (`utils/http.py:839-843`; "the proxy wins for operator paths", 2026-09-28). `NO_PROXY=*` turns this off (IG §2). At 1.3.5, `strict_address_check` means no environment proxy (#1782, #1822), set per provider on `openai_compatible` and `maxim_peer`, not `anthropic`. | IG §2, OD-I10 |
 
 ## 2. The contract
 
@@ -180,8 +181,8 @@ A placement under a **load delay** (§2.7) stays eligible. Fit, tiers and ranges
   - The other attempts on that gateway end as `failed(unreachable)`: host-attributed collateral, retried, with no
     cooldown.
   - The gateway sets every retry count it can to zero.
-- **Cancel** stops the lane waiting at once. Under O50 no transport frees the slot early (F5), so the slot is held
-  until the `reply` or a kill. Abandoned output tokens are metered.
+- **Cancel** stops the lane waiting at once. The slot is still held until the `reply` or a kill; a bound cancel only
+  makes that `reply` come sooner, where F5's cut applies (IG §3). Abandoned output tokens are metered.
 - **The no-deadlock invariant is unchanged:** a slot is held only by a call in flight, never by an agent.
 
 ### 2.6 Outcomes, and where each goes **[now]**
@@ -192,7 +193,7 @@ The gateway classifies each backend result (IG §5), and the lane decides what i
 |---|---|---|---|---|---|
 | `ok` | — | no | `complete(text)` | none | text |
 | `truncated(length)` | request | no | `truncated(prefix, reason=length)` | none | text and reason |
-| `cancelled` | — | no | `cancelled(prefix)` | `thought_cancelled` (already logged) | §4.2 |
+| `cancelled` | — | no | `cancelled(prefix)` | the one logged when `cancel` was sent | §4.2 |
 | `failed(context_overflow)` | request | no | `cancelled(prefix)` | `thought_failed(context_overflow)` | failure |
 | `failed(refused)` | request | no | same | `thought_failed(refused)` | failure |
 | `failed(overloaded)`, `failed(call_timeout)` | placement: **load** | yes, same placement under `pinned` (§2.7) | after the ceiling: same | `thought_failed(timeout)` | failure |
@@ -291,9 +292,9 @@ because without it the next request depends on thread timing.
 - **Live play writes and never reads.** An entry is written when its reply arrives, including a late reply for a
   request already cancelled. Test: a poisoned entry for the first request is ignored live.
 - **A rerun reads and never dispatches.** It reads an occurrence at its landing tick, where live play would resume
-  `think`. A request whose thought ended (a logged cancel or `thought_failed`) before its landing tick is never
-  looked up. The rule is keyed to the log: a request whose thought has a terminal record (`thought_cancelled`
-  or `thought_failed`) is never looked up, whatever the ticks. Any other miss is a loud error.
+  `think`. Keyed to the log, not the ticks: only the request a thought had not landed (in flight or held) when its
+  terminal record (`thought_cancelled` or `thought_failed`) was logged is never looked up. Its earlier requests landed
+  and are read. Any other miss is a loud error.
 - **Replay never opens the cache.** Tested with the cache deleted, or poisoned.
 
 **Pairing.** Two runs that differ in one variable stay paired through the cache only over their shared prefix. An arm
@@ -303,10 +304,12 @@ ends at its first miss, and a paired analysis estimates d_z, with the seed as th
 - A reply that has arrived but not landed is held, with its text and provenance, in the host header's `held_reply`
   field (`npcs_and_sem.md` §6.6), and is saved with it. A load resumes from it and never dispatches it again. The
   bug-report exporter strips held texts, as it excludes the cache.
-- A load opens a child segment. Its cache is the parent's cache **as it stood at the save's header snapshot**: an entry
-  written after the snapshot is excluded, even if its request was created before. So a reply in flight at the
-  save is re-dispatched by the child and never collides. The per-hash occurrence counters are saved with the save,
-  so the child continues the parent's count as of the snapshot.
+- A load opens a child segment, keyed to the saved header, never to when an entry was written (O230). Each live
+  thought's header records its request not yet landed (in flight or held) with its `(hash, index)` and its canonical
+  request. The child's copy holds the parent's entries below each hash's saved counter, less exactly those keys; a held
+  one is rebuilt from its `held_reply`, and an in-flight one is re-dispatched with its saved bytes at its saved index.
+  So no key holds two texts. The per-hash occurrence counters are saved with the header, so the child continues the
+  parent's count as of the save.
 
 ### 4.3 The rerun manifest's inference items **[with the cache]**
 
@@ -417,30 +420,8 @@ and `http_deadline_1715.md`.
 | OD-A24 | pushback against `llm-routing.md:73` (O52) | Let an embedder that owns scheduling resolve placement outside `LLMRouter`, with one backend call per dispatch kept. Evidence: §1.2 and §2.5. |
 | OD-I9 | pushback against `llm_path_fast_failover.md:43` and `:769` and the empty-content legacy path, which breaks Maxim's own `:771` | Typed `BackendError`s, configurable retry budgets including the SDK clients' and gateway retries (defaults unchanged), and complete usage counts (F8). It removes `failed(empty)` and lets the lane tell load from failure. |
 | OD-A25 | question to cand. B1's planned token iterator (F1) | When does it come, and at which layer? A chunk sink on `complete_with_usage` lifts O50. |
-| OD-I10 | question to the 2026-09-28 proxy decision | Confirm that `NO_PROXY` stays honoured on the backends' path, because it relies on httpx's private `get_environment_proxies` (`DECISIONS.md:1188`). Expose `strict_address_check` to backend callers. |
-| OD-A23 | question to cand. B1's cancel clause | Does the abandonable path free the transport? Under `stream=False` none does (F5). |
+| OD-I10 | question to the 2026-09-28 proxy decision | Answered at 1.3.5 (D16, #1782, #1822; F9), except `anthropic`'s strict flag; what remains is to confirm and pin it (IG §2). |
+| OD-A23 | question to cand. B1's cancel clause | Does the abandonable path free the transport? At 1.3.5 on Maxim's own clients, not on `openai_compatible` over `https://` nor `anthropic` (F5). |
 | OD-A14 | amended | The request value carries a declared function name (a new field: no call site declares one today) and the envelope. B1 tags each call site it lists. The request is cut without building an `LLMRouter`, and hardware tier detection stays out of the embedded worker. |
 
 Overdrive needs neither Maxim's async router nor multi-peer dispatch.
-
-## 10. What this changes elsewhere (in this branch)
-
-- `inference_gateway.md` is new.
-- `npcs_and_sem.md`:
-  - §4.8 now points here;
-  - §1 and §4.4: retries, the liveness ceiling, final outcomes;
-  - §4.5: lever 3 and the meters;
-  - §6.1 and §6.2: no streaming yet;
-  - §6.6: `held_reply`, `load` at spawn, the reason lists;
-  - §12.2: a pointer to §6.2 here.
-- `boundaries.md`:
-  - §2.2: the two modules;
-  - §5.3: the cache row, the gates and the thought-budget row;
-  - §6.3: the manifest;
-  - §7.1: the lane.
-- `known_gaps.md`.
-- `embeddable_agent_DRAFT.md` and the Exp 64 prereg draft.
-- `research/llm_spike.md`.
-- `checklists.md`, B5, `roadmap.md`, `foundations_plan.md`, lessons 29.
-- **Later:** the import contracts land with the packages (`phase1/agents`), and `client_rendering.md` §4 gains
-  `inference_status` (`phase1/protocol`).
