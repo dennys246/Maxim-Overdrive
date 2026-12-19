@@ -1,57 +1,88 @@
 # The status pass's fold (O229), 2026-12-19
 
-**Author's claims only.** The status column is the readers' to set (O25): a status-only check by the status pass's
-readers, on this branch's diff. Ids O230–O235 from the coordinator. Base: `phase1/inference-status` 9736d741, branched before it merged (owner,
-2026-12-19). Scope: O229 (1) and (4), plus three contract edits pymaxim 1.3.5 forces (from the agent line's audit,
-`reviews/agents_audit/citations_135.md` on `phase1/agents-audit`), taken here so the code parts never rewrite accepted
-contract unreviewed. Maxim was read at v1.3.5 (36b4fd95) with `git show` and `git grep`; nothing was run.
+**Fold 1 (78200112) and fold 2 (the owner's rulings on the readers' check).** The author's claims are in "What
+changed". The statuses of §1–§4 were set by the status pass's eight readers on 78200112 (O25); their table and
+reports are kept verbatim in `fold1_check/`. §5's rows are fold 2's, and they stay open for the readers' delta. Ids
+O230–O235 from the coordinator. Base: `phase1/inference-status` 9736d741, branched before it merged (owner,
+2026-12-19), then merged with `origin/main` 0f50f29c. Scope: O229 (1) and (4), plus three contract edits pymaxim 1.3.5
+forces (`reviews/agents_audit/citations_135.md` on `phase1/agents-audit`), taken here so the code parts never rewrite
+accepted contract unreviewed. Maxim was read at v1.3.5 (36b4fd95) with `git show` and `git grep`; the author ran
+nothing.
 
-Word budgets (`wc -w` against `origin/main` e48e5176): IP 4,615 → 4,521, IG 2,486 → 2,485.
-Cut to make room: IP §10 (v2's list of edits elsewhere: history, not contract; git holds it); IG §5's "what the
-classification can tell apart" (a restatement of IP §2.7 and F2, now a pointer); IG §7's and §8's Known-gap
-restatements (pointers to IP §6.3); two evidence parentheticals and the stale line citations in IG §5's stop-reason
-note.
+**Corrections, the author's own.** Fold 1's F5 said "verified on `maxim_peer` and `openai_compatible`". Only
+`maxim_peer` was measured, and on `openai_compatible` a cancel returns empty content (`openai_backend.py:456-559`).
+O231's stated consequence ("ends `unavailable`, never degrading into timeouts") was false under IP §2.4. Fold 1 also
+said IG §7's Known-gap line became a pointer; it was deleted, and IP §6.3 keeps the link to IG §7.
+
+Word budgets (`wc -w` against `origin/main`): IP 4,615 → 4,521 (fold 1) → 4,592 (fold 2); IG 2,486 → 2,485 → 2,486;
+`npc_inspector.md` 4,326 → 4,326. Cut: IP §10 (v2's list of edits elsewhere: history); IG §5's restatement of IP
+§2.7 and F2; IG §8's Known-gap restatement (a pointer now); evidence parentheticals; stale line citations; fold 2
+cut IG §6's "So the owner can unlock a cloud model only by erasing what S said", which TF-1 made an overclaim.
 
 ## 1. The three findings O229 holds acceptance on
 
-| Id | Where | What changed | Status |
+| Id | Where | What changed (fold 1) | Status (readers, 78200112) |
 |---|---|---|---|
-| NW1 = NF-1 | IP §4.2, "A rerun reads and never dispatches" | The two disagreeing sentences are one rule, keyed to the log: only the request a thought had in flight when its terminal record (`thought_cancelled` or `thought_failed`) was logged is never looked up; the thought's earlier requests landed and are read. Re-run of NW1's scenario: cycle 1 lands at tick 100 and is read; cycle 2 is in flight when the cancel is logged at tick 130 and is skipped. The checklist's test line (it names cancels only, "before landing") is the audit session's file: the coordinator relays the per-request wording and `thought_failed` to it. | open |
-| NF-2 | IP §4.2, "Saves and branches" | The owner chose (A), O230: the child's cache is keyed to the saved header, never to when an entry was written. It holds the parent's entries for the requests the header shows landed and an entry rebuilt from each `held_reply`; every other request is re-dispatched. Re-run of NF-2's race: the entry `(h, 4)` = "stairs" is written, the header is snapshotted before the hold, so the header shows request 41 neither landed nor held; the child's copy leaves `(h, 4)` out, re-dispatches 41 and writes "lift" into its own cache. The reverse order (held, entry not yet written) rebuilds the entry from `held_reply`. Counters are saved with the header. | open |
-| TB-1 | IG §6, "Where taint lives"; IG §9 | Taint is saved in two parts: each NPC's set, and each world string's carried set (its guest author, or its NPC author's taint, stamped when the intent applies), keyed by its region and removed with it. IG §9's gate covers both parts. Re-run: Monday A's label on region r carries {G}; the save holds `r → {G}`; Tuesday B perceives r after the load, its taint gains G, and `third_party` is ineligible. The save-and-load test leg is a test line for part 11's brief (the audit's file, relayed). | open |
+| NW1 = NF-1 | IP §4.2, rerun mode | One rule, keyed to the log: only the request in flight when the thought's terminal record (`thought_cancelled` or `thought_failed`) was logged is never looked up; earlier requests landed and are read. | **fixed** (wire integrity, determinism); NIT on "in flight", folded in §5 |
+| NF-2 | IP §4.2, saves and branches | O230 (A): the child's cache is keyed to the saved header. | **fixed on its scenario** (determinism); D2-1 on its text, folded in §5 |
+| TB-1 | IG §6 "Where taint lives"; IG §9 | Taint saved in two parts: each NPC's set and each world string's carried set, keyed by its region; the gate covers both. | **fixed** (trust boundary); TF-1 on "removed with it", folded in §5 |
 
 ## 2. The 1.3.5 contract edits
 
-| Item | Where | What changed | Status |
+| Item | Where | What changed (fold 1) | Status (readers, 78200112) |
 |---|---|---|---|
-| F5 stale (#1902) | IP F5, §2.5 "Cancel", §9 OD-A23; IG §1 imports, §2, §3 `cancel` | F5 now states 1.3.5's bound cancel: a non-streamed read ends within about 0.25 s, closing its connection, as `BackendTimeout` (`utils/http.py:688-750`; the pass measured 1.0 s → 1.07 s), verified on `maxim_peer` and `openai_compatible`, not on `anthropic` (the audit's "not checked" list names the Anthropic SDK client's wrapping). §2.5's slot rule is unchanged in substance: the slot is held until the `reply` or a kill, and a bound cancel makes the `reply` come sooner. IG §3: `cancel` sets the attempt's cancel event, bound per call with `maxim.utils.cancellation.set_cancel_event` (`cancellation.py:118` at 1.3.5). That needs the import, so IG §1's import cell names `maxim.utils.cancellation`, and IG §2's "sets no context variable" now reads "no request context variable" (it contradicted the binding). OD-A23's row reads as answered at 1.3.5, except `anthropic`. | open |
-| BF-c | IG §5 | Follows from F5: `BackendDown` **or `BackendTimeout`** after our `cancel` is `cancelled`; the `BackendOverloaded` / `BackendTimeout` row now reads "otherwise" and sits after it. So a cancelled thought no longer starts a load delay on a healthy placement. | open |
-| F7 (nine subclasses) | IP F7; IG §5 | F7 now counts nine at 1.3.5 (`types.py:156-303`). The owner chose (A), O231: no row; IG §5 says they are raised only where Maxim builds a router, which the gateway never does, so one that reaches the call boundary is `failed(unclassified)`. Evidence: both are build-time classes; their only raise sites at 1.3.5 are `cli.py:244`, `runtime/lane_backends.py:1981` and `:2617` (the router builders) and `simulation/orchestrator.py:690`, `:693`; the gateway builds no router (IG §2). | open |
-| OD-I10 met | IP F9, §9 OD-I10; IG §2 | At 1.3.5, `strict_address_check` means "never route through an env proxy" (#1782, fixed by #1822; `utils/http.py:226-231`), set per provider on `openai_compatible` and `maxim_peer`; the Anthropic backend doesn't take it. IG §2: every provider entry that takes it sets it, and `anthropic` relies on `NO_PROXY=*` alone. The flag adds no connect-time check for `https://` (`utils/net.py`, `base_url_address_policy` gives `"any"`), so IG §7's first-hop limit stands. `docs/roadmap.md`'s OD-I10 row ("in no release") is part 7's to update by its brief; not edited here. | open |
+| F5 (#1902) | IP F5, §2.5, §9 OD-A23; IG §1, §2, §3 | F5 restated for 1.3.5's bound cancel; §2.5's slot rule kept; IG §3 binds the cancel event per call, so IG §1 imports `maxim.utils.cancellation` and IG §2 sets no *request* context variable. | **open** (bio-faithful, executor, performance; concurrency: slot rule and liveness fixed). Folded in §5 (N1) |
+| BF-c | IG §5 | `BackendDown` or `BackendTimeout` after our `cancel` is `cancelled`. | **open** (bio-faithful, executor, performance, concurrency): `openai_compatible` returns empty content. Folded in §5 (N1) |
+| F7 / O231 | IP F7; IG §5 | Nine subclasses; O231 (A): no row for the two build-time classes. | **fixed**, the count and the raise sites (wire integrity, bio-faithful, executor); NWF-1 on O231's consequence, folded in §5 |
+| OD-I10 | IP F9, §9; IG §2 | Answered at 1.3.5 except `anthropic`; IG §2 sets `strict_address_check` where taken. | **fixed** in IP and IG (trust boundary, executor, bio-faithful); the roadmap rows OD-I10 and OD-A23 **open** (records, bio-faithful), folded in §5 |
 
 ## 3. Records hygiene (O229 (4))
 
-| Item | What changed | Status |
+| Item | What changed (fold 1) | Status (readers, 78200112) |
 |---|---|---|
-| IG has no log | `docs/design/decisions/inference_gateway/` with its `_header.md`, starting 2026-12-19. Its earlier IG-owned rulings stay in IP's log, because a decision file never moves (`records_layout.md` §4); the header names them. IG's status line points to both. | open |
-| The record with no id | O232 (IG §7), O233 (IP §2.7), O234 (IP §4.2), each `corrects` the record with no id, `who: author` on O229 (4), as O73 corrected O71. The old record stays (never edited or deleted). | open |
-| O50 cites IG §6.3 | O235 `corrects` O50: its owner sections are IG §3 and IP §6.3. | open |
-| IP §0's "11 rulings" | The count is gone: the log is the count. | open |
+| IG's own log | `decisions/inference_gateway/` and its `_header.md`, from 2026-12-19; earlier IG-owned rulings stay in IP's log. | **fixed** (architecture) |
+| The record with no id | O232–O234 each `corrects` it, `who: author` on O229 (4), as O73 corrected O71. | **fixed** (architecture); two NITs, folded in §5 |
+| O50's citation | O235 corrects it to IG §3, IP §6.3. | **fixed** (architecture) |
+| IP §0's count | Dropped. | **fixed** (architecture) |
+| Word budgets | As above. | **fixed** (architecture); a NIT on the IG §7 claim, corrected above |
+| IG §9 "each of these is a row" | Unchanged in fold 1. | **open** (NIT, architecture), folded in §5 |
 
-## 4. The pass's other §3 findings: carried under O229 (1)
+## 4. Carried under O229 (1)
 
-Answered, not folded (O229 (1); the coordinator confirmed this scope on 2026-12-19). Each folds before the agent-line
-part that builds its contract (`reviews/agents_audit/audit.md` §3, O228).
+Each folds before the agent-line part that builds its contract. The readers found that `reviews/agents_audit/audit.md`
+names none of them in its part rows, and that the part numbers below are the author's. The coordinator relays this to
+the audit session, which has since dropped NF-3 and BF-c from its routing because this fold closes them.
 
-| Id | Severity | Carried to | Status |
+| Id | Severity | Carried to | Status (readers, 78200112) |
 |---|---|---|---|
-| NF-3 (what a save holds for a request in flight) | NIT | part 11 (restore), with the save format | open |
-| TB-2 (the imagine generator's call and the author's taint) | SHOULD-FIX | part 7 (taint) | open |
-| NW2 (no named source for the model the gateway calls) | SHOULD-FIX | part 6 (the channel) | open |
-| C-1 (host-collateral kills retry a wedged placement forever) | SHOULD-FIX | part 6 (lifecycle) | open |
-| C-2 (a gateway that never reaches `ready`, not for load; no Known gap) | SHOULD-FIX | part 6 (lifecycle) | open |
-| N-P1 (the tunables rule omits the SDK's backoff and retry count) | SHOULD-FIX | part 6 (tunables) | open |
-| Concurrency N2 (chunks after a cancel, once streaming lands) | NIT | OD-A25's trigger | open |
+| NF-3 | NIT | — | deferred (determinism); fold 2 closes it with D2-1 (§5) |
+| TB-2 | SHOULD-FIX | part 7 | deferred (trust boundary) |
+| NW2 | SHOULD-FIX | part 6 | **open** (wire integrity): part 6's brief builds to this text, which names no source for the model |
+| C-1 | SHOULD-FIX | part 6 | deferred (concurrency) |
+| C-2 | SHOULD-FIX | part 6 | deferred (concurrency); not yet a registered Known gap |
+| N-P1 | SHOULD-FIX | part 6 | deferred (performance, concurrency) |
+| Concurrency N2 | NIT | OD-A25 | **open** (concurrency), folded in §5 |
+| D-8, reply-length half | NIT | — | **open** (performance, executor): unchanged |
+| Bare line numbers (F2 `:377`, F4, pool `:67`) | NIT | — | **open** (executor), folded in §5 |
 
-The pass's leftovers that are not findings (§3's list) are not touched, except one: IG §9 still says "each of these
-is a row", which the Architecture reader named; unchanged here, since `boundaries.md` §5.3's pointer row is its owner.
+## 5. Fold 2: the owner's rulings on the readers' check (2026-12-19)
+
+The owner: "agreed with your recommendations on the folds" (relayed by the coordinating session). Statuses are the
+readers' delta's to set.
+
+| Finding | Ruling | Where | What changed | Status |
+|---|---|---|---|---|
+| D2-1 (with NF-3) | (b) | IP §4.2; O230 in place; `npcs_and_sem.md` §6.6's header list now names the cache keys | Each live thought's header records its request not yet landed (in flight or held) with its `(hash, index)`, and a `held_reply` carries its canonical request. The child's copy is the parent's entries below each hash's saved counter, less exactly those keys; a held one is rebuilt from its `held_reply`, an in-flight one re-dispatched at its saved index. **The author added "below each hash's saved counter":** without it, entries the parent wrote for requests created after the save would sit in the child's copy under keys the child will reuse. O230's body carries a note that it was made buildable before merge. | open |
+| NWF-1 | (a) | O231 in place | (A) kept on its real ground. The consequence now reads: a fault, a cooldown, and with no other eligible placement the request waits and ends `thought_failed(timeout)`; it doesn't refuse. A note says it was misstated when the owner chose. **Not written:** part 6's brief says "a missing local model with guests present refuses the session at start", but the contract has no start-time check for a model's presence (a gateway's `ready` says nothing about the model), so writing that rule needs a new start step and a new `error` code. That is a design change. **Owner, 2026-12-19:** carried to part 6 (trigger), whose first commit adds the start check and its `error` code to IG. | open |
+| N1 = NB-1 = P2-1 = NC-1 | (a) | IG §5; IP F5, §2.5, §9 OD-A23 | IG §5's first row: anything after our `cancel` is `cancelled`, by the gateway's own cancel state, as Maxim's router judges (`router.py:780-799`, `_is_cancelled`), not by the transport's result; any text still goes to the cache. F5, per transport: a cut only on a checked client; measured `maxim_peer` (0.07 s, `BackendTimeout`) and an `https://` `owner_lan` read that ignored it (5.03 s against 1.02 s); read, not run, `openai_compatible` (empty content, SDK backoff unmeasured, which also answers P2-2); `anthropic` unverified. | open |
+| TF-1 | (a) | IG §6; Known gap | "Removed with it" now reads "which nothing removes today"; IG §6's OPEN divergence says the carried taint is permanent; Known gap `world-text-taint-is-permanent` gives its counts. | open |
+| NWF-2 (NIT) | — | IP §2.6 | The `cancelled` row's log record is "the one logged when `cancel` was sent", so a ceiling cancel keeps `thought_failed(timeout)` as its one terminal record. | open |
+| NW1's NIT | — | IP §4.2 | "In flight" now reads "not landed (in flight or held)", the same set D2-1's save records. | open |
+| Roadmap OD-I10, OD-A23 | — | `docs/roadmap.md` | OD-I10 answered in 1.3.5, confirm-and-pin left to part 7; OD-A23 partly answered (F5). | open |
+| Concurrency N2 | — | `docs/roadmap.md` OD-A25 | The row names the rule chunks after a cancel will need. | open |
+| O232–O234 NITs | — | the records | Titles read "ruled by the owner 2026-11-21; id given by the author"; O232 quotes O229 (4) instead of paraphrasing it. | open |
+| IG §9 NIT | — | IG §9 | "Each of these is a registered gate …; `boundaries.md` §5.3 points here". | open |
+| Bare line numbers | — | IP sources line | A line number is at 043eab8f unless its row says 1.3.5. | open |
+
+Not folded, the author's call on NITs: D2-2 (order within a tick of a landing and a terminal record), TF-2 (two authors
+on one region; unreachable today), TF-3 (the `NO_PROXY` claim names httpx 0.28.1; the probe holds), D-8.

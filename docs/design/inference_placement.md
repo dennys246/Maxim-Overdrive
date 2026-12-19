@@ -17,7 +17,8 @@ deferred, each with its trigger, to `phase1/agents`' checklist.
 The gateway processes, their channel, per-transport classification, consent and egress are owned by
 `inference_gateway.md` (IG below).
 
-**Sources:** Maxim `origin/main` at **043eab8f**, read with `git show`, with line numbers at that revision. *Verified*
+**Sources:** Maxim `origin/main` at **043eab8f**, read with `git show`; a line number is at that revision unless its row
+says 1.3.5. *Verified*
 means a round's reader or the author read the line there. pymaxim 1.3.3 was locked then.
 
 **Tags:**
@@ -71,7 +72,7 @@ decision.
 | F2 | The cloud backends return `LLMResponse(content="")` on a missing key or client, on shutdown and after exhausted retries (`anthropic_backend.py:377`, `:384-409`; `openai_backend.py:358-360`, `:505`). A missing SDK package raises instead (`:230`). Maxim's own lesson says backends should raise typed errors (`llm_path_fast_failover.md:771`). | IG §5, OD-I9 |
 | F3 | A broken OpenAI stream now raises into the retry loop (`openai_backend.py:547-627`, `:442`). `llm_routing.md:686`'s "partial text" is stale. This is moot under O50. | — |
 | F4 | Timeouts bound each socket read, not a whole call (`utils/http.py::TimeoutPolicy`). The backends retry inside a call, `_OpenAIBackend` has 4 hard-coded gateway retries (`:391`), and the SDK clients retry by default, which Maxim's own comment at `openai_backend.py:450` confirms. | §2.5, OD-I9 |
-| F5 | At 1.3.5 (#1902), a bound cancel event (`utils/cancellation.py`) ends a non-streamed read within about 0.25 s and closes its connection, as `BackendTimeout` (`utils/http.py:688-750`; measured: a cancel at 1.0 s raised at 1.07 s); verified on `maxim_peer` and `openai_compatible`, not on `anthropic`. | §2.5, IG §3, §5 |
+| F5 | At 1.3.5 (#1902), a bound cancel event (`utils/cancellation.py`) cuts a read only on a checked client, `http://` private or public (`utils/http.py:688-750`, `:1075-1130`). Measured: `maxim_peer` raised `BackendTimeout` 0.07 s after a cancel; an `https://` `owner_lan` read ignored it (5.03 s, against 1.02 s cut). Read, not run: `openai_compatible` stops its retry loop and returns empty content (`openai_backend.py:456-559`), with the SDK's backoff unmeasured; `anthropic`, unverified. | §2.5, IG §3, §5 |
 | F6 | No backend takes a seed, top-p, top-k or per-call deadline (`backend_protocol.py:72-84`). | §4 |
 | F7 | At 1.3.5 `BackendError` has nine direct subclasses (`types.py:156-303`), and none of them is a refusal. | IG §5 |
 | F8 | The Anthropic backend logs the tokens it writes to the prompt cache but leaves them out of `LLMResponse` (`anthropic_backend.py:416-422`, `:546-571`). | IG §8, OD-I9 |
@@ -181,7 +182,7 @@ A placement under a **load delay** (§2.7) stays eligible. Fit, tiers and ranges
     cooldown.
   - The gateway sets every retry count it can to zero.
 - **Cancel** stops the lane waiting at once. The slot is still held until the `reply` or a kill; a bound cancel only
-  makes that `reply` come sooner (F5, IG §3). Abandoned output tokens are metered.
+  makes that `reply` come sooner, where F5's cut applies (IG §3). Abandoned output tokens are metered.
 - **The no-deadlock invariant is unchanged:** a slot is held only by a call in flight, never by an agent.
 
 ### 2.6 Outcomes, and where each goes **[now]**
@@ -192,7 +193,7 @@ The gateway classifies each backend result (IG §5), and the lane decides what i
 |---|---|---|---|---|---|
 | `ok` | — | no | `complete(text)` | none | text |
 | `truncated(length)` | request | no | `truncated(prefix, reason=length)` | none | text and reason |
-| `cancelled` | — | no | `cancelled(prefix)` | `thought_cancelled` (already logged) | §4.2 |
+| `cancelled` | — | no | `cancelled(prefix)` | the one logged when `cancel` was sent | §4.2 |
 | `failed(context_overflow)` | request | no | `cancelled(prefix)` | `thought_failed(context_overflow)` | failure |
 | `failed(refused)` | request | no | same | `thought_failed(refused)` | failure |
 | `failed(overloaded)`, `failed(call_timeout)` | placement: **load** | yes, same placement under `pinned` (§2.7) | after the ceiling: same | `thought_failed(timeout)` | failure |
@@ -291,9 +292,9 @@ because without it the next request depends on thread timing.
 - **Live play writes and never reads.** An entry is written when its reply arrives, including a late reply for a
   request already cancelled. Test: a poisoned entry for the first request is ignored live.
 - **A rerun reads and never dispatches.** It reads an occurrence at its landing tick, where live play would resume
-  `think`. Keyed to the log, not the ticks: only the request a thought had in flight when its terminal record
-  (`thought_cancelled` or `thought_failed`) was logged is never looked up. Its earlier requests landed and are read.
-  Any other miss is a loud error.
+  `think`. Keyed to the log, not the ticks: only the request a thought had not landed (in flight or held) when its
+  terminal record (`thought_cancelled` or `thought_failed`) was logged is never looked up. Its earlier requests landed
+  and are read. Any other miss is a loud error.
 - **Replay never opens the cache.** Tested with the cache deleted, or poisoned.
 
 **Pairing.** Two runs that differ in one variable stay paired through the cache only over their shared prefix. An arm
@@ -303,10 +304,12 @@ ends at its first miss, and a paired analysis estimates d_z, with the seed as th
 - A reply that has arrived but not landed is held, with its text and provenance, in the host header's `held_reply`
   field (`npcs_and_sem.md` §6.6), and is saved with it. A load resumes from it and never dispatches it again. The
   bug-report exporter strips held texts, as it excludes the cache.
-- A load opens a child segment. Its cache is keyed to the saved header, never to when an entry was written (O230): it
-  holds the parent's entries for the requests the header shows landed, and an entry rebuilt from each `held_reply`.
-  Every other request is re-dispatched by the child, so no key holds two texts. The per-hash occurrence counters are
-  saved with the header, so the child continues the parent's count as of the save.
+- A load opens a child segment, keyed to the saved header, never to when an entry was written (O230). Each live
+  thought's header records its request not yet landed (in flight or held) with its `(hash, index)`, and a
+  `held_reply` also carries its canonical request. The child's copy holds the parent's entries below each hash's
+  saved counter, less exactly those keys; a held one is rebuilt from its `held_reply`, and an in-flight one is
+  re-dispatched at its saved index. So no key holds two texts. The per-hash occurrence counters are saved with the
+  header, so the child continues the parent's count as of the save.
 
 ### 4.3 The rerun manifest's inference items **[with the cache]**
 
@@ -418,7 +421,7 @@ and `http_deadline_1715.md`.
 | OD-I9 | pushback against `llm_path_fast_failover.md:43` and `:769` and the empty-content legacy path, which breaks Maxim's own `:771` | Typed `BackendError`s, configurable retry budgets including the SDK clients' and gateway retries (defaults unchanged), and complete usage counts (F8). It removes `failed(empty)` and lets the lane tell load from failure. |
 | OD-A25 | question to cand. B1's planned token iterator (F1) | When does it come, and at which layer? A chunk sink on `complete_with_usage` lifts O50. |
 | OD-I10 | question to the 2026-09-28 proxy decision | Answered at 1.3.5 (D16, #1782, #1822; F9), except `anthropic`'s strict flag; what remains is to confirm and pin it (IG §2). |
-| OD-A23 | question to cand. B1's cancel clause | Does the abandonable path free the transport? At 1.3.5 a bound cancel does, except on `anthropic`, unverified (F5). |
+| OD-A23 | question to cand. B1's cancel clause | Does the abandonable path free the transport? At 1.3.5 only through a checked client, never an `https://` `owner_lan` one (F5). |
 | OD-A14 | amended | The request value carries a declared function name (a new field: no call site declares one today) and the envelope. B1 tags each call site it lists. The request is cut without building an `LLMRouter`, and hardware tier detection stays out of the embedded worker. |
 
 Overdrive needs neither Maxim's async router nor multi-peer dispatch.

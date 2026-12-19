@@ -44,8 +44,7 @@ home under the session directory, and an allowlisted environment. It is not latc
 
 **Its environment holds:**
 - `HOME` and `XDG_*` set to the gateway's home. An unset `HOME` falls back to the real one.
-- `NO_PROXY=*` and `no_proxy=*`, so neither httpx nor urllib mounts a proxy or reads macOS System Settings
-  (*verified* with `env -i`).
+- `NO_PROXY=*` and `no_proxy=*`, so neither httpx nor urllib mounts a proxy or reads macOS System Settings.
 - No `MAXIM_*`, `*_API_KEY`, `*_BASE_URL` or proxy URL variable.
 - Every provider entry that takes `strict_address_check` sets it (IP F9); `anthropic` relies on `NO_PROXY=*`
   alone.
@@ -149,17 +148,17 @@ The gateway classifies; the lane decides (IP §2.6). The gateway normalises the 
 
 | Result | Classification |
 |---|---|
+| anything after our `cancel`, by the gateway's own cancel state, as Maxim's router judges (`router.py:780-799`), not the transport's result (IP F5) | `cancelled`; any text still goes to the cache (IP §4.2) |
 | content, with stop reason `absent` or `end_turn` / `stop` | `ok` |
 | empty content with a non-`absent` stop reason that is not a refusal | `ok` (the model chose silence) |
 | length stop: `max_tokens` (anthropic), `length` (openai_compatible, maxim_peer) | `truncated(length)` |
 | content with any other stop reason (`stop_sequence`, `tool_use`, `pause_turn`, `tool_calls`, …) | `ok` |
 | refusal stop: `refusal` (anthropic), `content_filter` (openai_compatible) | `failed(refused)`. The values are *to verify* at Phase 4 against each transport. |
 | empty content and an `absent` stop reason | `failed(empty)`, **a stand-in until OD-I9**, marked in code with `TEMPORARY(phase3)` and listed under Phase 3 |
-| `BackendDown` or `BackendTimeout` after our `cancel` (IP F5) | `cancelled` |
-| `BackendDown` otherwise | `failed(unreachable)` |
+| `BackendDown` | `failed(unreachable)` |
 | `BackendAuthFailed` / `BackendModelMissing` / `BackendInferenceBroken` | `failed(auth)` / `failed(model_missing)` / `failed(inference_broken)` |
 | `BackendContextOverflow` | `failed(context_overflow)` |
-| `BackendOverloaded` / `BackendTimeout` otherwise | `failed(overloaded)` / `failed(call_timeout)` |
+| `BackendOverloaded` / `BackendTimeout` | `failed(overloaded)` / `failed(call_timeout)` |
 | reply text over the frame budget | `failed(oversized)` |
 | any other exception at the call boundary | `failed(unclassified)`; its text is logged in the gateway log, never relayed |
 
@@ -191,13 +190,11 @@ lower bound (O26) over:
 **Clearing taint.** Taint for speaker S on an NPC clears only when `purge(S)` completes on that NPC.
 
 **Who may purge (O54).** Either person may delete: S whenever S is connected and proven (O17, O55), or the save's
-owner. Only S may release
-S's words to a remote class, by accepting its disclosure. So the owner can unlock a cloud model only by erasing what S
-said, and the NPCs then lose those memories.
+owner. Only S may release S's words to a remote class, by accepting its disclosure.
 
 **Where taint lives.** Taint is saved with the save as versioned state, in two parts: each NPC's set, and each world
 string's carried set (its guest author, or its NPC author's taint, stamped when the intent applies), keyed by its
-region and removed with it. Consent and purges are logged.
+region, which nothing removes today. Consent and purges are logged.
 
 **Single-player, with no foreign words held:**
 - `owner_lan` is eligible once configured;
@@ -208,7 +205,8 @@ region and removed with it. Consent and purges are logged.
   city local-only.
 - Clearing rests on the agent's purge reach, a lower bound (O26), so a paraphrase or summary that escaped the
   provenance sets survives a purge.
-- A guest's world text keeps re-tainting NPCs until the object is removed, which O26's purge doesn't reach.
+- A world string's carried taint is permanent: no region can be removed today, and O26's purge doesn't reach it
+  (Known gap `world-text-taint-is-permanent`).
 
 ## 7. What each class can promise **[now: the checks and the disclosure text]**
 
@@ -261,7 +259,7 @@ Each class promises only its **first hop**, and each disclosure says so.
 
 ## 9. Gates **[now]**
 
-Each of these is a row in `boundaries.md` §5.3's registry, with golden rejection files:
+Each of these is a registered gate with golden rejection files; `boundaries.md` §5.3 points here:
 - the gateway channel, in both directions;
 - `functions.yaml`;
 - both `placements.yaml` files;

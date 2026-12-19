@@ -16,8 +16,11 @@ owner_section:
 relayed by the coordinating session), choosing (A). This record is the ruling. At v1.3.5 (36b4fd95) both are
 build-time classes whose only raise sites are `cli.py:244`, `runtime/lane_backends.py:1981` and `:2617` (the router
 builders) and `simulation/orchestrator.py:690` and `:693`; the gateway builds no router (IG §2). One that reaches the
-call boundary falls to `failed(unclassified)`, a fault, so with guests and no other eligible loopback placement the
-request ends `unavailable`: the session refuses, never degrading into timeouts. Part 6 pins it with a test, and the
-drift job shows a Maxim that moves a raise into a backend. Not chosen: (B) rows mapping both to
-`failed(model_missing)`, the same lane behaviour for code that can't run; (C) a load outcome, under which a missing
-model would hold every pinned thought to the liveness ceiling.
+call boundary falls to `failed(unclassified)`, a fault: a cooldown, then a probe, and failover under `spill`. With no
+other eligible placement the request waits for the cooling one (IP §2.4) and ends `thought_failed(timeout)` at the
+liveness ceiling; it doesn't refuse. Part 6 pins it with a test, and the drift job shows a Maxim that moves a raise
+into a backend. Not chosen: (B) rows mapping both to `failed(model_missing)`, the same lane behaviour for code that
+can't run; (C) a load outcome, under which the placement stays eligible with no cooldown. **Corrected in place
+before merge (owner, 2026-12-19, NWF-1):** the question put to the owner said (A) ends `unavailable` and refuses,
+"never degrading into timeouts", against (C). That was false: under IP §2.4 both end in a timeout. The owner kept (A)
+on its real ground, that neither class is raised on the gateway's path.
