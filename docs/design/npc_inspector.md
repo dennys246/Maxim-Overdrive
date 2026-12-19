@@ -146,7 +146,7 @@ re-derives it.
   - the registry and bindings digests;
   - the version.
 
-  A load opens a child record at the save's header snapshot, the response cache's rule (`inference_placement.md`
+  A load opens a child record keyed to the saved header, like the response cache (`inference_placement.md`
   §4.2). A worker restart opens a segment too (`npcs_and_sem.md` §6.6).
 - **The lane.** Each tick, the simulation lane builds one frozen batch per agent and puts it on a bounded queue, so a
   tick is queued or dropped whole. The batch holds that tick's entries in order: kind in the table's order, `tick_end`
