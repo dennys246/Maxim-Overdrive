@@ -5,8 +5,9 @@ and 7)"; `foundations_plan.md`'s "the agent line, as tests", O19): the agent fou
 behind the real worker channel, with real Maxim a strict red gate until it ships the embeddable agent contract. Its
 checklist section is about 200 lines (red-first tests, the SEM contract's agent half from `sem_stimuli.md` §11.1, the
 worker's checks, receipts, the overlap gate, guest text's agent-side triggers, content identity's BF4 and BF5), larger
-than step 5a's PR 4b, which measured 2,000 to 2,500 lines and was cut in three (O113). **Start when step 7 and the SEM
-5a half have merged;** if either hasn't, stop and tell the owner. Follow [`rules.md`](rules.md).
+than step 5a's PR 4b, which measured 2,000 to 2,500 lines and was cut in three (O113). **Start when the SEM 5a half has
+merged** (O223: this audit runs before step 7; each code part keeps its triggers, and the audit marks what waits on
+step 7 or 5b's code); if it hasn't, stop and tell the owner. Follow [`rules.md`](rules.md).
 
 **Your one job:** measure the agent line and cut it into steps a session each can finish, so the owner can approve the
 cut and each part gets a brief. This step writes no code.

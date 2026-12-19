@@ -12,6 +12,8 @@ O238 lets a branch stack on an unmerged parent. Only part of the rule is checked
 
 - **Checked.** The ruleset "session-branches: no force-push" refuses a rebased restack.
 - **Not checked.** That a child PR's base is its parent, that it retargets to `main` when the parent merges, and that a
-  stacked parent merges with a merge commit. The repository has `delete_branch_on_merge` off, so GitHub does not
-  retarget a child by itself; a child left on a merged parent's base shows a stale diff and its CI runs against the
-  wrong base.
+  stacked parent merges with a merge commit (since 2026-12-19 the ruleset allows only merge commits into `main`).
+  The repository has `delete_branch_on_merge` off, but on 2026-12-19 every merged branch was deleted 2–4 s after its
+  merge under the owner's account (the merge tool's own option, not the setting), and GitHub retargets a child when its
+  base branch is deleted. Until that is a setting, a child whose parent's branch survives the merge shows a stale diff
+  and its CI runs against the wrong base.

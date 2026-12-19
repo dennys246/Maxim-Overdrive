@@ -35,9 +35,15 @@ not repeats of one game. Every log replays on the commit `spikes/slice2/playtest
 None: the owner explored the minds rather than choosing a stake (H2). What the log shows: the vendor put out a small
 fire with its one charge in every session; the AI saved its own room every time (the fan off when the intake ran hot,
 the room at most 26 °C under a 207 °C intake in session 6) and sprayed the alley once in seven sessions. Across sessions
-2 to 6 the AI answered 46 lines (11, 12, 6, 9, 8); the owner read its keeping its water as a bug ("maybe only one
-use?"). A refusal the player can't see reads as broken: the AI's choice was real and invisible (session 6: one line
-naming the fire would have tipped it).
+2 to 6 the AI answered 46 lines (11, 12, 6, 9, 8). In session 1 the AI never heard the player: all 8 of the player's
+lines went to the vendor, and "maybe only one use?" was the vendor's one extinguisher charge, not the AI keeping its
+water. Where the AI did hear, its choice was real and invisible (session 6: one line naming the fire would have
+tipped it), and a refusal the player can't see reads as broken.
+
+*Amended 2026-12-19:* this paragraph read "maybe only one use?" as the owner taking the AI's keeping its water for a
+bug; session 1's forensics (`docs/design/reviews/slice2_build/session1_forensics.md`, routing and the correction at its
+top) show the AI never heard the player and the one use was the vendor's. Corrected on the owner's ruling; OD-C23
+rests on the corrected reading.
 
 ## What the scripted AI could not do that a Maxim AI would have to
 
