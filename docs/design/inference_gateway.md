@@ -1,8 +1,8 @@
 # Inference gateways: the processes that make NPC model calls (design, v1, 2026-11-21)
 
-**Status:** split out of `inference_placement.md` v2 (§3 and §5 there) when folding its delta round
-(`reviews/inference_placement/`). Not yet accepted (O206): it waits on O205's status pass. Mechanism findings are in
-`phase1/agents`' checklist.
+**Status:** split out of `inference_placement.md` v2 when folding its delta round (`reviews/inference_placement/`).
+Not yet accepted (O206, O229): it waits on the status pass's fold. Mechanism findings are in `phase1/agents`'
+checklist. Decisions: `decisions/inference_gateway.md` from 2026-12-19, IP's log before.
 
 **What it owns** (one owner per contract, B36):
 - the gateway's package and layer;
@@ -12,22 +12,21 @@
 - `endpoints.yaml` and the credential store;
 - per-transport classification of a backend result into an outcome;
 - consent by egress class, and per-speaker taint;
-- what each egress class can promise;
-- proxies, credentials and endpoints;
+- what each egress class can promise, and proxies;
 - spend.
 
 The lane, the outcome vocabulary and where each outcome goes, the cache and the manifest are
 `inference_placement.md`'s (IP below).
 
-**Sources:** Maxim `origin/main` 043eab8f, read with `git show`. *Verified* means the author or a round's reader read
-the cited line there, or ran the stated command.
+**Sources:** Maxim 043eab8f, and pymaxim 1.3.5 (36b4fd95) where a line says so. *Verified* means a reader read the
+line there or ran the command.
 
 ## 1. Where the code lives **[now]**
 
 | Module | Layer (`boundaries.md` §2.2) | Imports | Imported by |
 |---|---|---|---|
 | `engine.inference_wire` | beside `engine.loaders` | `engine.checks` only | the host lane and the gateway |
-| `engine.adapters.inference` | beside `engine.adapters.sem` | `engine.inference_wire`, `maxim.models.language` (backends and types, never `LLMRouter`'s methods) | nobody: it is spawned, never imported |
+| `engine.adapters.inference` | beside `engine.adapters.sem` | `engine.inference_wire`, `maxim.models.language` (backends and types, never `LLMRouter`'s methods), `maxim.utils.cancellation` (§3) | nobody: it is spawned, never imported |
 
 - **What `engine.inference_wire` holds:** the channel's frame types and codec, the outcome and classification
   values, and the provenance type. It holds no `maxim` import.
@@ -36,7 +35,7 @@ the cited line there, or ran the stated command.
   - a new forbidden contract, `engine.host` ↛ `engine.adapters.inference`;
   - the layers contract.
 - **The per-user directory** that holds the player's files is resolved by `maxim_overdrive.data` and injected.
-  The engine has no default path, and tests pass `tmp_path`.
+  The engine has no default path.
 
 ## 2. One gateway per placement (O47, O53) **[now]**
 
@@ -44,16 +43,17 @@ the cited line there, or ran the stated command.
 home under the session directory, and an allowlisted environment. It is not latched, because it needs the network.
 
 **Its environment holds:**
-- `HOME` and `XDG_*` set to the gateway's home. An unset `HOME` falls back to the real one (*verified*, round 1).
-- `NO_PROXY=*` and `no_proxy=*`. With these set and nothing else, `urllib.request.getproxies()` returns
-  `{'no': '*'}`, so it skips macOS System Settings, and httpx 0.28.1's `get_environment_proxies()` returns `{}`, so it
-  mounts no proxy. *Verified* by running both with `env -i`.
+- `HOME` and `XDG_*` set to the gateway's home. An unset `HOME` falls back to the real one.
+- `NO_PROXY=*` and `no_proxy=*`, so neither httpx nor urllib mounts a proxy or reads macOS System Settings
+  (*verified* with `env -i`).
 - No `MAXIM_*`, `*_API_KEY`, `*_BASE_URL` or proxy URL variable.
+- Every provider entry that takes `strict_address_check` sets it (IP F9); `anthropic` relies on `NO_PROXY=*`
+  alone.
 
 **What it builds and reads:**
 - `LLMConfig` is built directly from the gateway's own files, never through `load_llm_config` or profiles.
-- It passes `request_context=None` and sets no context variable, so it sends no agent, session, lane or parent id. A
-  request id and the protocol version may still go out (`utils/http.py:1029-1031`).
+- It passes `request_context=None` and sets no request context variable, so it sends no agent, session, lane or parent
+  id. A request id and the protocol version may still go out (`utils/http.py:1029-1031`).
 - Its import allowlist is the **transitive** module set, recorded at the build step against the locked pymaxim,
   including call-time imports such as the peer backend's `llm_worker`.
 
@@ -100,7 +100,8 @@ through a bounded outbox. A full outbox counts as a hung peer (§4).
 - **An attempt is finished only by its one `reply`, or by its gateway's death.** A request ending first, by cancel or
   the liveness ceiling (IP §2.5), doesn't finish its attempt: the host sends `cancel` in both cases, and the later
   `reply` is expected. It frees the slot, and IP §4.2 says what happens to its text.
-- **`cancel` of an attempt that is already finished is a no-op.**
+- **`cancel` sets the attempt's bound cancel event** (`set_cancel_event`, per call), so its `reply` comes
+  sooner (IP F5). `cancel` of an attempt that is already finished is a no-op.
 - **Protocol errors** kill that gateway (§4). They are:
   - a `reply` or `chunk` for an attempt this generation never accepted;
   - a second `reply` for one attempt;
@@ -144,9 +145,7 @@ the backoff cap below the liveness ceiling, and (1 + the retries the transport c
 ## 5. Classifying a backend result **[now: the table; Phase 4: each transport's fake-server tests]**
 
 The gateway classifies; the lane decides (IP §2.6). The gateway normalises the stop reason first:
-- `None`, `"None"` and `""` all become `absent`.
-- The transports differ here: `openai_backend.py:542` and `anthropic_backend.py:467` turn `None` into `"None"`, while
-  `maxim_peer_backend.py:958` turns it into `""`. *Verified*, delta round.
+- `None`, `"None"` and `""` all become `absent`: the transports turn a missing reason into different strings.
 
 | Result | Classification |
 |---|---|
@@ -156,24 +155,23 @@ The gateway classifies; the lane decides (IP §2.6). The gateway normalises the 
 | content with any other stop reason (`stop_sequence`, `tool_use`, `pause_turn`, `tool_calls`, …) | `ok` |
 | refusal stop: `refusal` (anthropic), `content_filter` (openai_compatible) | `failed(refused)`. The values are *to verify* at Phase 4 against each transport. |
 | empty content and an `absent` stop reason | `failed(empty)`, **a stand-in until OD-I9**, marked in code with `TEMPORARY(phase3)` and listed under Phase 3 |
-| `BackendOverloaded` / `BackendTimeout` | `failed(overloaded)` / `failed(call_timeout)` |
-| `BackendDown` after our `cancel` | `cancelled` |
+| `BackendDown` or `BackendTimeout` after our `cancel` (IP F5) | `cancelled` |
 | `BackendDown` otherwise | `failed(unreachable)` |
 | `BackendAuthFailed` / `BackendModelMissing` / `BackendInferenceBroken` | `failed(auth)` / `failed(model_missing)` / `failed(inference_broken)` |
 | `BackendContextOverflow` | `failed(context_overflow)` |
+| `BackendOverloaded` / `BackendTimeout` otherwise | `failed(overloaded)` / `failed(call_timeout)` |
 | reply text over the frame budget | `failed(oversized)` |
 | any other exception at the call boundary | `failed(unclassified)`; its text is logged in the gateway log, never relayed |
 
-**What the classification can tell apart.** On `openai_compatible` and `anthropic`, a read timeout or a 503 arrives as
-empty content (F2 in IP §1.3), so until OD-I9 those transports can't tell load from failure. IP §2.7 says what the
-lane does with that.
+`LocalModelUnavailable` and `AutRouterUnavailable` have no row (O231): Maxim raises them only when it builds a router,
+which the gateway never does (§2), so one that reaches the call boundary is `failed(unclassified)`.
 
 ## 6. Consent and taint (O18, O49, O51, O54) **[now: the rule; Phase 4: the disclosure UI]**
 
 **Recording consent.** Consent is recorded per speaker and per class, saved with the save, and versioned. A speaker
 is the guest's persistent identity (O55): a keypair the guest's client generates on its first join and keeps, whose
-public half the host records and which the guest proves at the handshake (`tile_and_client.md`'s `hello`, built at
-`phase1/protocol`; co-op is Phase 5, O28). Consent, purge and release follow the person across sessions.
+public half the host records and which the guest proves at the handshake (`tile_and_client.md`'s `hello`; co-op is
+Phase 5, O28). Consent, purge and release follow the person across sessions.
 
 **With guests present:**
 - only `loopback` is eligible unless every present guest has accepted the class (and, for `third_party`, the named
@@ -197,7 +195,9 @@ owner. Only S may release
 S's words to a remote class, by accepting its disclosure. So the owner can unlock a cloud model only by erasing what S
 said, and the NPCs then lose those memories.
 
-**Where taint lives.** Taint is saved with the save as versioned state, and consent and purges are logged.
+**Where taint lives.** Taint is saved with the save as versioned state, in two parts: each NPC's set, and each world
+string's carried set (its guest author, or its NPC author's taint, stamped when the intent applies), keyed by its
+region and removed with it. Consent and purges are logged.
 
 **Single-player, with no foreign words held:**
 - `owner_lan` is eligible once configured;
@@ -224,12 +224,11 @@ Each class promises only its **first hop**, and each disclosure says so.
   - `http://` needs `cleartext: true`, and the disclosure then says the traffic and the cluster key are readable on
     the network.
 - **`third_party`.** The provider is the one named in the file. Provenance can't attest it: both cloud backends echo
-  the configured model and the provider key (`anthropic_backend.py:464`, `openai_backend.py` `_parse_response`).
+  the configured model and the provider key.
 - **A detected proxy.** The gateway reports the proxy state in `ready` and the lane re-reads it at each client build
   (`phase1/agents`' checklist). A gateway that reports a proxy despite `NO_PROXY=*` is treated as `third_party`.
   - With guests, it is refused.
   - Single-player, it needs a `third_party` opt-in with a price.
-- **The Known gaps** recorded for these first-hop limits are listed in IP §6.3.
 - **No redaction is applied; consent is the control.** Guest text still passes `engine.text.player_text`, which
   refuses controls and format characters but removes no names.
 
@@ -249,8 +248,7 @@ Each class promises only its **first hop**, and each disclosure says so.
 - When a reported count is null or zero, spend uses the host's own count: the envelope's counter over the request,
   plus `response_reserve` for the output.
 - Abandoned and killed calls count at dispatched input plus `response_reserve`.
-- Until OD-I9, Anthropic cache writes are missing from `LLMResponse` (F8), so the host's floor is the bound. That is
-  a Known gap, listed in IP §6.3.
+- Until OD-I9, Anthropic cache writes are missing (IP F8, §6.3), so the host's floor is the bound.
 - The cap is soft by at most `max_in_flight` calls per placement. Reaching it makes `third_party` ineligible.
 - Spend never reaches cognition.
 
@@ -269,6 +267,6 @@ Each of these is a row in `boundaries.md` §5.3's registry, with golden rejectio
 - both `placements.yaml` files;
 - both `endpoints.yaml` files (read in the gateway);
 - the credential store (read in the gateway; Phase 4 picks the OS keychain or a file);
-- the saved consent and taint state.
+- the saved consent and taint state, both parts (§6).
 
 Every refusal that names a placement carries its id, never an endpoint.
