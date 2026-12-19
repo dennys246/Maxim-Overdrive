@@ -11,8 +11,14 @@ alone, with a passing control.
 ## Scope
 
 The items are `checklists.md`'s "The agent line's PR", unless named. Each gate builds its agent only inside a spawned
-worker, with the allowlist and `MAXIM_OFFLINE` (TB-S4), against the locked pymaxim, and states the narrowest
-`raises=` (S-F5). Each names its Phase 3 item; CLAUDE.md's "A future bar is tracked, never dropped" applies.
+worker, with the allowlist and `MAXIM_OFFLINE` (TB-S4), against the locked pymaxim, and states the narrowest `raises=`
+(S-F5). Each gate is first classed as CLAUDE.md's three kinds say: verification and determinism (red-first 4's state
+digest) are never future bars. A future bar is tracked, never dropped: each gets its Phase 3 row with the trigger that
+flips it, a passing test that the membrane carries the stimulus, and a note citing the Maxim plan. The rows: red-first
+4, OD-A15; red-first 6, OD-A18; OD-A20, a known divergence Maxim declined (no flipping trigger: say so); OD-EA7 and the
+null-pid gate from part 3 (OD-EA16) are `embeddable_agent_DRAFT.md` items the Tier A paragraph carries, so cite that;
+red-first 5 (credit at two step rates) and wall-clock forgetting (#1361 Q5) have no row yet, so add them (ask the
+coordinator for ids).
 1. **Red-first tests 4 to 6:** resume at the modelled landing tick with a state digest that can go red (the stepped
    `think`, OD-A15, is Maxim's: a strict red gate until it ships); credit shares at two step rates against pymaxim;
    a tool's duration from the host in world time, never `_observe_energy_cost`'s wall clock (`tool_dispatch.py:729`
@@ -24,16 +30,14 @@ worker, with the allowlist and `MAXIM_OFFLINE` (TB-S4), against the locked pymax
    similarity at 1.0 and passes.
 4. **Wall-clock forgetting** (`npcs_and_sem.md` §12.2; #1361 Q5), with its unshifted control.
 5. **`maxim._offline`:** tests that need it name the release that ships it (POSIX only at 1.3.5).
-6. **`raises=` on every gate** this line adds, and a standards-backlog proposal for a tooling test that fails on an
-   `xfail` without one.
+6. **`raises=` on every gate** this line adds; a tooling test that fails on an `xfail` without one is B34's, so cite it.
 
 **Not yours:** fixing any divergence (Maxim's, through its process); the four slice 2 gaps (Phase 4 bars, part 0).
 
 ## Files you may touch
 
-`tests/` (the gate modules), `docs/roadmap.md` (each gate's Phase 3 row's status, and the Agents row),
-`docs/standards_backlog/` (item 6's proposal), `docs/plans/checklists.md` (as state) and
-`docs/design/reviews/agents_gates/`.
+`tests/` (the gate modules), `docs/roadmap.md` (the Phase 3 rows above, new or existing, and the Agents row),
+`docs/plans/checklists.md` (as state) and `docs/design/reviews/agents_gates/`.
 
 ## Review
 

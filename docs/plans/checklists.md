@@ -709,17 +709,18 @@ contradicts (TB-S5). Before the codec's fixtures freeze, each of these is a test
 - The lane dispatches through one inference gateway per placement on a scripted transport; Maxim's router is never
   built on this path. A missing local model with guests present refuses the session at start (typed, shown in the
   client); it never falls through to a remote placement.
-- Tests (IP §2–§6, IG §1–§9): every rejection of the three files (an uncovered function, an unfitting envelope, a
-  tier a no-degrade function forbids, an uncovered tokenizer family, `call_ceiling_s` not below the liveness ceiling,
-  a `server` member declaring `max_in_flight`, mismatched endpoint ids); per-placement and per-group queues; `single`,
+- Tests (IP §2–§6, IG §1–§9): every rejection of the three files (an uncovered function, an unfitting envelope, a tier a
+  no-degrade function forbids, an uncovered tokenizer family, `call_ceiling_s` not below the liveness ceiling, a
+  `server` member declaring `max_in_flight`, mismatched endpoint ids); per-placement and per-group queues; `single`,
   `pinned` and `spill`; a load delay never moving a pinned function; cooldown, probe re-issue and down-for-session on
-  failed starts only; the ceiling kill's trigger and collateral; each classification row (IG §5) and each outcome
-  row (IP §2.6), with no reason or outcome crossing `AgentPort`; one `reply` per attempt and late replies after a
-  cancel; one cache entry per occurrence; a poisoned entry ignored live; a rerun that never looks up a request
-  cancelled before landing; a branch cache cut at the save point; a held reply across save and load; taint from
-  every guest-string channel and its clearing by `purge`; `NO_PROXY=*` in the gateway's environment; provenance
-  bounds; the transitive import set and the no-effect allowed set; the gateway log as the only place an endpoint may
-  appear, and no credential anywhere; the dial-invisibility test of IP §6.4.
+  failed starts only; the ceiling kill's trigger and collateral; each classification row (IG §5) and each outcome row
+  (IP §2.6), with no reason or outcome crossing `AgentPort`; one `reply` per attempt and late replies after a cancel;
+  one cache entry per occurrence; a poisoned entry ignored live; a rerun that, per request, skips only the request in
+  flight when the terminal record is logged and reads the requests live play landed, cancels and `thought_failed` both
+  (NW1, O229); a branch cache cut at the save point; a held reply across save and load; taint from every guest-string
+  channel and its clearing by `purge`; `NO_PROXY=*` in the gateway's environment; provenance bounds; the transitive
+  import set and the no-effect allowed set; the gateway log as the only place an endpoint may appear, and no credential
+  anywhere; the dial-invisibility test of IP §6.4.
 - **Deferred from the delta round (mechanism; trigger: writing that test in this step, unless Phase 4 is named):**
   probe outcomes that are neither success nor fault (delta concurrency D8); a start ceiling (D9); outbox overflow per
   kind (D11); the gateway's own sleeps on the injected clock (D12, Phase 4); disconnect behaviour of a non-streamed

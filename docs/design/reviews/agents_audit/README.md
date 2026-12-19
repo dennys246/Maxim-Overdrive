@@ -25,3 +25,12 @@ delta round reads the folds and the briefs together, as one diff.
 - Round 1's reviewers read two things outside their briefs: the Bio-faithful reader read the upstream drafts session's
   uncommitted files in its worktree, and the author then ran `git status` there. Nothing was changed, nothing here
   rests on what was read, and the session was told through the coordinator (2026-12-19).
+
+## The delta round (2026-12-19)
+
+Four readers (`delta_<lens>.md`) read the folds and the eight briefs as one diff. They set round 1's statuses and found
+no BLOCKER: 16 new SHOULD-FIX and 15 NITs across the lenses. The author folded each one or recorded why not, in
+`fold.md`. Under the stop rule no round follows, so those folds are unreviewed. Two needed files outside this branch's
+list (`7_protocol.md`'s log rule and `5b_code.md:12`). No branch in flight changes either file (the coordinator
+checked), so both are folded here, one paragraph each. The inference fold session takes the three contract changes that
+pymaxim 1.3.5 forces on the inference designs (coordinator, 2026-12-19).

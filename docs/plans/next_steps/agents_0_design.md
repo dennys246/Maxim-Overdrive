@@ -19,16 +19,23 @@ the code parts wait on, reviewed before any code exists.
 2. **Every format's whole field set**, stated at its one owner (CLAUDE.md, "One owner per contract"):
    - the channel codec's kinds (`npcs_and_sem.md` §6.6 `codec.kinds`): `load`, `hello` (ATR-N2), `step_output` with
      its invocation pid, `purge(actor, session)` (ATR-S6), snapshot save and cancel pending (ATR-S8), and the frame
-     per perceiver (ATR-S9), each with its version;
+     per perceiver (ATR-S9), each with its version. The pid's shape is Maxim's frozen `PhysicalEventId`
+     (`agent_id`, `session_id`, `seq`, join form `"{agent_id}:{session_id}:{seq}"`; `autonomic_layer.md:325–335` at
+     Maxim's fetched `origin/main`), and null stays legal: no Maxim release mints one yet (`EventSequencer` is G17's);
    - `Receipt` (`sem_stimuli.md` §6.2): its kinds, D15's vocabulary with a kind for 5b PR (2)'s `AGENT_DOWN`
      refusal (read `phase1/bodies-state` at its head, or `main` if it merged), `caused_by`, and the key, ruled
      between `(pid, kind)` (§6.2) and `(actor_id, seq)` (`boundaries.md` §6.1) (O204);
    - `BoundFrame` and its lifetime: frame retention per agent (a frame pins about 100 MB at 5×10⁶ cells; owner,
      2026-11-20);
-   - the arrival record a worker hands its agent, built on Maxim's `publish_arrival(..., origin=, addressed=)`
-     (#1729, #1928; read at Maxim's fetched `origin/main`), so the double emits no shape Maxim never will;
+   - the arrival record a worker hands its agent, built on Maxim's `publish_arrival(state, text, *, source=,
+     origin=, addressed=)` (`agents/base.py:40`; #1729, #1928; read at Maxim's fetched `origin/main`), so the double
+     emits no shape Maxim never will. `origin` is Maxim's closed `InputSource` on its approver axis: `SIM` is in
+     `HUMAN_APPROVERS`, and `VOICE` and `UNKNOWN` are voice-gated (`utils/input_source.py`). Map each game speaker
+     (the player, another NPC, world narration) to a member and state the trust each mapping grants; if no member
+     fits another agent, that is a Phase 3 question to #1729's plan (search Maxim first);
    - the intent log's agent fields: per-NPC lanes, the segment number and `session_id` (O43–O45), named now even
-     where part 11 builds their behaviour.
+     where part 11 builds their behaviour, stated once at the log format's owner, `sim_core.md` §14; the copies at
+     `boundaries.md` §6 and `npcs_and_sem.md` §7 become links to it.
 3. **The rulings the code parts wait on:**
    - OD-A20's two red gates redesigned so each can go red (O204; `checklists.md` "Superseded in part by O204");
    - lock-135 A3: §7.3's five import contracts against import-linter 2.17's overlap rule
@@ -37,8 +44,11 @@ the code parts wait on, reviewed before any code exists.
    - whether a refused agent build is a `join` line plus `agent_failed(build)` or its own stamped line
      (`checklists.md`, 5b's tracked items; `boundaries.md` §6.2);
    - D-BF5, the douse Known gap's NPC clause (O209; its trigger is this design);
-   - the one owner of the injected clock seam that the worker's ceiling and the gateway's ceilings share;
+   
    - Windows NPCs: a Known gap, or a Phase 3 item if the owner wants them before Phase 8.
+
+   Step 7 also edits `boundaries.md` §5.3 in place (`7_protocol.md`): whichever of this part and step 7 merges second
+   merges `main` first and re-reads §5.3 against its own edits.
 4. **Slice 2's four gaps as Phase 4 bars** (`docs/plans/slice2_verdict.md`, "What the scripted AI could not do"):
    knowing who is addressed (lesson 79: the listener's half is Maxim's), saying only what the body holds (lesson 46),
    a model of another agent, a legible refusal. Phase 1 has no NPCs, so each is recorded by name with Phase 4's
@@ -56,11 +66,11 @@ Maxim (route (b), a Maxim session, in progress); parts 8–11's briefs.
 
 ## Files you may touch
 
-`docs/design/npcs_and_sem.md`, `docs/design/boundaries.md`, `docs/design/sem_stimuli.md`,
-`docs/design/contracts.md` (in place, each section its own owner), `docs/known_gaps/` (D-BF5, Windows NPCs),
-`docs/plans/checklists.md` ("The agent line's PR" and "Design acceptance", as state), `docs/roadmap.md` (the Agents
-row), `docs/design/reviews/npc_inspector/fold_delta.md` (reviewer statuses only) and
-`docs/design/reviews/agents_design/`.
+`docs/design/npcs_and_sem.md`, `docs/design/boundaries.md`, `docs/design/sem_stimuli.md`, `docs/design/sim_core.md` §14
+(the log's agent fields), `docs/design/contracts.md` (in place, each section its own owner), `docs/known_gaps/` (D-BF5,
+Windows NPCs), `docs/plans/checklists.md` ("The agent line's PR" and "Design acceptance", as state), `docs/roadmap.md`
+(the Agents row, and Phase 3 and Phase 4 rows for items 3 and 4), `docs/design/reviews/npc_inspector/fold_delta.md`
+(reviewer statuses only) and `docs/design/reviews/agents_design/`.
 
 ## Review
 
@@ -82,7 +92,10 @@ test -f docs/design/reviews/agents_design/README.md
 for d in npcs_and_sem boundaries sem_stimuli; do   # an existing design doesn't grow (O22)
   [ "$(wc -w < docs/design/$d.md)" -le "$(git show origin/main:docs/design/$d.md | wc -w)" ]
 done
-grep -q 'purge' docs/design/npcs_and_sem.md && grep -q 'agent_down' docs/design/sem_stimuli.md
+kinds=$(grep '^<!-- contract: codec.kinds:' docs/design/npcs_and_sem.md)   # the registered vocabulary
+case "$kinds" in *purge*) ;; *) exit 1 ;; esac
+case "$kinds" in *hello*) ;; *) exit 1 ;; esac
+grep -q 'agent_down' docs/design/sem_stimuli.md
 .venv/bin/python scripts/lint_standards.py --base origin/main >/dev/null
 ```
 

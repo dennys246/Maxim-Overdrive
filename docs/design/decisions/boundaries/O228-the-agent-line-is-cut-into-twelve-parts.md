@@ -11,8 +11,9 @@ owner_section: []
 Source: the agents audit's cut (`docs/design/reviews/agents_audit/audit.md` §3, after round 1's folds). The owner,
 asked "Should the cut be approved, with briefs now only for parts 0–7, and agent restore kept in Phase 4?":
 "approved" (2026-12-19, relayed by the coordinating session). This record is the ruling.
-- **The cut:** parts 0 to 11 as `audit.md` §3 lists them, its one owner, with their order and triggers. Every code
-  part starts after O205's status pass merges with no BLOCKER unruled (`agent_line.md`).
+- **The cut:** parts 0 to 11 as `audit.md` §3 lists them, its one owner, with their order and triggers, which it states
+  and this record doesn't restate (O229, on `phase1/inference-status`, adds O205's fold session to the code parts'
+  gate).
 - **Briefs:** parts 0 to 7 get briefs now (`docs/plans/next_steps/agents_*.md`); parts 8 to 11 get theirs when step 7
   merges, since step 7 may move the hooks they name.
 - **Part 11 (restore)** stays in Phase 4, with save v1 (O43): save v0 holds no agent state.
