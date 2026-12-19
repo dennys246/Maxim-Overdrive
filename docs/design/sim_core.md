@@ -229,8 +229,8 @@ Simulation.frames -> FrameView                                   # the latest pu
   4. `regions`, by name: name, id, solid (0 or 1) and the c14n-1 digest text of
      `{"bounds_m": [min, max], "centroid_m": c}` in metres;
   5. `records`, the tick's in key order, `join`, `leave` and lifecycle lines included: index, refusal number
-     (`refusals.py`'s enum order from 1; 0 none), effect count, and each effect's destroyed cells, volume and absorbed
-     energy;
+     (`refusals.py`'s enum order from 1; 0 none), effect count, each effect's destroyed cells, volume and absorbed
+     energy, then a lifecycle line's `actor_id` and reason number (O221);
   6. `pilots` (`torch_pilot.md` §2), live from 5b's `kindle`;
   7. the actor table (`tile_and_client.md` §2.2's columns) then its motion state (waypoints a list), by `actor_id`, then `last_actor_id`;
   8. each digested `body_points` field, in registry order, points in site-set order;
@@ -242,8 +242,8 @@ Simulation.frames -> FrameView                                   # the latest pu
   rows; records every tick; 7–9 a version their window bumps on close), so a replay hashes the live run's bytes.
 - **A checkpoint** holds members 1–4's and 6–9's state and digests, the tick and the last published frame, in memory, taken
   only where the live digest reflects it; step 9's save serializes it (O113).
-- **Cost on the T3 tile** (step 6a, `reviews/sim_digest/delta_performance.md`): a tick rehashes only what it wrote,
-  adding 30–40% to a physics or strike tick.
+- **Cost on the T3 tile** (step 6a, `reviews/sim_digest/delta_performance.md`): 30–40% more per physics or strike
+  tick.
 
 ## 10. The work counters
 

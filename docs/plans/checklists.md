@@ -268,11 +268,11 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   need's law version cross-checked against its registered module, beside the unknown-name refusal (Architecture N2;
   PR 3); which units a store, effector, parameter or consumable may take, so a count (`characters`), `-`, `id` or
   `K, quantity` can't be a charge (Architecture N5, Trust N3; PR 3's registry, and item types with it); `inputs` as a
-  `body-protected` importer is a §7.3 ruling to ask for, not an edit (Architecture N-b; PR 2); two archetype or item
+  `body-protected` importer (Architecture N-b; ruled by O221 R2, landing in PR 2); two archetype or item
   files whose names differ only in case on a case-folding disk (Trust; PR 2's content store); the epidermis's 0.1 mm
   against Torvi's 80 µm and the 1.4 m/s walk read at their sources (Physics N7, N8; PR 3's validation); PR 2's grab
   tests put an item at the crouched floor band's far edge, about 0.42 m from the feet's centre, as well as at 0.3 m
-  (Physics delta note); the reach envelope's shape (O214 R8; PR 2).
+  (Physics delta note); the reach envelope's shape (O214 R8; ruled by O221 R1: two spheres, the Known gap stays).
 - §12: the v0 and v1 goldens migrate, are refused by vocabulary and stay committed (O191); the `v2/` golden is
   recorded on CI's Linux image; each break is named in the commit.
 
