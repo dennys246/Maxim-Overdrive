@@ -2,7 +2,7 @@
 
 Part 2 of the agent line's cut (O228; the cut's one owner is `docs/design/reviews/agents_audit/audit.md` §3). It builds
 the worker as a process the test suite spawns, sealed and measured, before any codec. Its only callers are tests until
-part 8 (O19). **Start when** O205's status pass (`phase1/inference-status`) and its fold session
+part 8 (O19). **Start when** O205's status pass (merged, #181) and its fold session
 (`phase1/inference-fold`; O229 holds acceptance for it) have merged with no BLOCKER the owner hasn't ruled on, and part
 0 has merged; if either hasn't, stop and tell the owner. 5b PR (2) may still be open: it edits `CLAUDE.md`,
 `pyproject.toml`, `gate_rows.py` and `tests/test_determinism.py` too, so merge `main` before your gate as `rules.md`

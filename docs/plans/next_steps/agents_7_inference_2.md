@@ -18,7 +18,9 @@ those that need a save, a rerun or `purge` (item 5):
 3. **Consent and taint** (`inference_gateway.md` §6): taint from every guest-string channel; what each class can promise
    (§7); `NO_PROXY=*` in the gateway's environment. Pymaxim 1.3.5 exposes `strict_address_check` per provider (#1782,
    #1822), so OD-I10's ask is met; build and test the confirm-and-pin half to §6 as the fold (`phase1/inference-fold`)
-   left it.
+   left it. 3b. **O229's carried TB-2, first:** the imagine generator's own model call (O57) is tied to the authoring
+   NPC's taint (`docs/design/reviews/inference_placement/status_pass.md` §3); fold it into IG §6 in place before the
+   taint tests, with Bio-faithful integration added to this part's lenses for that commit.
 4. **Credentials and the import set** (IG §8): the gateway log as the only place an endpoint may appear, no credential
    anywhere; the transitive import set and the no-effect allowed set; the dial-invisibility test of IP §6.4.
 5. **Moved to part 11 (restore, Phase 4):** a branch cache cut at the save point; a held reply across save and load; a
@@ -36,7 +38,7 @@ transports (Phase 4).
 ## Files you may touch
 
 The gateway adapter and `inference_wire` (`inference_gateway.md` §1), `tests/`, `tests/fixtures/`,
-`docs/design/inference_placement.md` and `docs/design/inference_gateway.md` (errata only, in place),
+`docs/design/inference_placement.md` and `docs/design/inference_gateway.md` (errata, and TB-2, in place),
 `docs/plans/checklists.md` (as state), `docs/roadmap.md` (the Agents row, OD-I10's status) and
 `docs/design/reviews/agents_inference_2/`.
 
