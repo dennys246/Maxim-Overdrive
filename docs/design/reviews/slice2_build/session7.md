@@ -43,16 +43,17 @@ run changed three at once). Scripts, prompts and outputs: `.worktrees/_durable/s
 | Snapshot facts and the instruction, "tired" kept (C) | 7 of 120 | 0 of 40 |
 | New (D) | 0 of 120 | 0 of 40 |
 
-So the persona's "tired" is what made the vendor invent a body state, and the instruction not to say more did
-nothing against it (C); the snapshot is what put the vendor's flight in the right place. The AI's prompts, old against
-new, in its three situations (asked for help with two fires burning and its tank full; asked what it is doing; its
-fan-off bark), 20 lines each: neither claimed a spray it never made (spray words 0 of 60 both ways), and the new ones
-named its tank in 15 of 60 lines (0 of 60 before).
+So the persona's "tired" is what made the vendor invent a body state, and the instruction not to say more had no
+measurable effect on it (C, 7 against A's 6 of 120, one sample per cell); the snapshot facts, with the instruction (C),
+are what put the vendor's flight in the right place. The AI's prompts, old against new, in its three situations (asked
+for help with two fires burning and its tank full; asked what it is doing; its fan-off bark), 20 lines each: neither
+claimed a spray it never made (spray words 0 of 60 both ways), and the new ones named its tank in 15 of 60 lines (0 of
+60 before): 13 of 20 when asked what it is doing, 2 of 20 when asked for help, none in the bark.
 
-The trades: the AI is told its tank is full, and says so in a quarter of its lines, which makes its choice not to
-spray easier to read than in sessions 1 to 6 (the next slice's question; this slice can't separate the two). One
-line per speaker per tick, not per event, so line counts from session 7 on aren't one-for-one with sessions 1 to 6;
-two vendor changes in one tick happen only when it is within reach of a fire the moment it first sees it (none in
+The trades: the AI is told its tank is full, and says so when asked what it is doing (13 of 20 lines), which makes its
+choice not to spray easier to read than in sessions 1 to 6 (the next slice's question; this slice can't separate the
+two). One line per speaker per tick, not per event, so line counts from session 7 on aren't one-for-one with sessions 1
+to 6; two vendor changes in one tick happen only when it is within reach of a fire the moment it first sees it (none in
 sessions 5 and 6 or the fixture). The instruction "say nothing about yourself that this doesn't tell you" stays,
 measured as no help here. Neither voice is told why it acts (the AI's scores), which stays a carried finding.
 

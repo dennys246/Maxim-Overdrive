@@ -34,7 +34,7 @@ three ways in slice 2: the persona's "tired" became an "energy" the vendor lacks
 was always "for the alley's mouth" whatever `npc.refuge` chose, and answers were told a change of state minutes old.
 Each prompt is now built from a typed snapshot read when the line is asked for
 (`spikes/slice2/slice2_server/grounding.py`), a test per fact, and "tired" is gone. Measured one lever at a time, 20
-lines per prompt: the persona alone took body-state lines from 6 of 120 to 0 (snapshot facts with "tired" kept: 7, so an
-instruction not to say more did nothing); the snapshot alone took "mouth" when fleeing to the far end from 8 of 40 to 0.
-*Consequence:* a persona names manner, never a bodily state; a voice's facts are a typed record of what its speaker's
-rules hold, built when the line is asked for.
+lines per prompt: the persona alone took body-state lines from 6 of 120 to 0 (snapshot facts with "tired" kept: 7, an
+instruction not to say more had no measurable effect); snapshot facts with that instruction took "mouth" when fleeing to
+the far end from 8 of 40 to 0. *Consequence:* a persona names manner, never a bodily state; a voice's facts are a typed
+record of what its speaker's rules hold, built when the line is asked for.

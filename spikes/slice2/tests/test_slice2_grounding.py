@@ -61,6 +61,7 @@ def test_a_fleeing_vendor_is_told_the_refuge_it_runs_for() -> None:
     for prompt in prompts:
         assert "far end" in prompt
         assert "mouth" not in prompt
+        assert "burning now: the dumpster" in prompt  # the fires, read from the simulation (delta round D1)
 
 
 def test_an_answer_is_told_the_vendors_state_now_not_its_last_change() -> None:
