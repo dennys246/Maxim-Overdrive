@@ -41,3 +41,25 @@ warning). The client's "standing water" hint hangs over the puddle, so a hot pla
 
 Expected: a player who walks into the puddle hot comes out cooler. What it can't change: the vendor stuck fleeing at
 the mouth (session 4), and the air reading 20 °C beside fires, which this bar assumes.
+
+## Session 5 (owner, 2026-12-18, on `27a19b5`)
+
+`metrics` on `20261218T200035.jsonl`: `replay MATCHES the recorded end`. 8.7 min played, by the owner, so no fresh
+player (R7) has yet played slice 2. Overdrive 0.1 s per minute, no trips. Fires: 2 lit by F (6 refused), none spread,
+1 burnt out, 1 doused by the vendor. The AI acted on nothing; it heard all 9 lines said to it. The vendor heard all 11
+lines said to it and answered with 16 model lines. Voice latency p95: vendor 0.54 s, AI 0.38 s. Budget: no overruns,
+tick CPU mean 1.0 ms, max 2.2 ms, state 1.9 KB.
+
+The owner said things look much better: the perception between the NPC and the AI is clearer, though the NPC is
+"still a little hamstrung with bugs on energy levels".
+
+What the replay shows:
+- **The change was not exercised.** The player never entered the puddle (0 s), came within 1.6 m of it, and never ran
+  hot: the core peaked at 43.1 °C, under the boiling point (45 °C) and the warning (70 °C); the flux peaked at
+  7.0 kW/m². Session 5 tested conversation, not the heat loop; the puddle's move stays measured, not played.
+- **The vendor's voice invents a state it doesn't have.** Its 16 lines used "energy" 4 times (counted, never read);
+  the vendor has no energy in its rules (`npc.py`, `npc.yaml`), only a persona that says it is tired. This is the
+  carried finding that the vendor's lines aren't grounded in its state, seen by the owner as a bug.
+- **A second grounding defect, in the code:** `voice.py::facts` tells the vendor's voice it is "running for the
+  alley's mouth" whenever it flees, but since O199 `npc._refuge` sends it to the mouth or the far end, whichever is
+  farther from the fires (found by the direction review's design reader, 2026-12-18; checked against the code).

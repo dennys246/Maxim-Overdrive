@@ -18,7 +18,7 @@ week 2's close, as slice 1's was.
 | 2 | owner | none: the new baseline after O199's fix pass | | session 1 found bugs, not tuning (O199) | `20261218T124656.jsonl` |
 | 3 | owner | "the fire" is a target, and a fire word alone asks for a spray (owner's choice) | the burning fuel the AI can spray nearest its camera; before, none | session 2: 0 of 11 lines to the AI understood; this rule, replayed on them, understands 2 | `20261218T132617.jsonl` |
 | 4 | owner | the AI's heard label: "AI heard you: <act>", or "AI heard you (no action asked)" (owner's choice) | "AI heard: <act>" or "AI heard: no request" | session 3: the owner read "no request" as no reply, though the AI answers every line it hears | `20261218T150330.jsonl` |
-| 5 | owner | the puddle moves to the alley's end corner (owner's choice) | (3.0, 0.4, 4.4, 1.6) → (10.4, 2.4, 11.6, 3.6) | session 4: in the puddle the core rose 89.0 → 103.2 °C under five fires; at the new spot boiling outruns them all at peak | not yet played |
+| 5 | owner | the puddle moves to the alley's end corner (owner's choice) | (3.0, 0.4, 4.4, 1.6) → (10.4, 2.4, 11.6, 3.6) | session 4: in the puddle the core rose 89.0 → 103.2 °C under five fires; at the new spot boiling outruns them all at peak | `20261218T200035.jsonl` |
 
 ## Sessions
 
@@ -27,4 +27,4 @@ One file per session, each with what was predicted or measured before it was pla
 - `session2.md`: O199's fix pass, then session 2, the re-baseline.
 - `session3.md`: the fire-word change, measured before play, then session 3.
 - `session4.md`: the heard label's wording, then session 4.
-- `session5.md`: the puddle moved away from the fuels, measured before play.
+- `session5.md`: the puddle moved away from the fuels, measured before play, then session 5.
