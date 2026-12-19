@@ -42,12 +42,12 @@ option) is an open owner decision.
 
 ## 2. Evidence
 
-**A correction first.** Slice 2's verdict reads session 1's "maybe only one use?" as the designer taking the AI's
-keeping its water for a bug. Session 1's forensics show otherwise: all 8 of the player's lines went to the stall's
-vendor (another scripted character), the AI never heard the player, and the "one use" was the vendor's single
-extinguisher charge (Overdrive `docs/design/reviews/slice2_build/session1.md`, `session1_forensics.md`). Session 1 is
-evidence of the first case: **not heard looked the same as declined**, and the player guessed a rule that wasn't
-there. The world then showed the player who heard each line.
+**A correction first.** Slice 2's verdict first read session 1's "maybe only one use?" as the designer taking the
+AI's keeping its water for a bug (amended 2026-12-19). Session 1's forensics show otherwise: all 8 of the player's
+lines went to the stall's vendor (another scripted character), the AI never heard the player, and the "one use" was
+the vendor's single extinguisher charge (Overdrive `docs/design/reviews/slice2_build/session1.md`,
+`session1_forensics.md`). Session 1 is evidence of the first case: **not heard looked the same as declined**, and the
+player guessed a rule that wasn't there. The world then showed the player who heard each line.
 
 **Session 6** (`session5.md`, its session 6). The AI heard all 8 lines said to it and acted once, on its own. None held
 a fire word, a spray word or a target. Spraying the burning stall scored 0.1 against the 0.2 threshold, and a request
