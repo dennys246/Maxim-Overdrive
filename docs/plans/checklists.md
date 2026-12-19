@@ -706,9 +706,10 @@ contradicts (TB-S5). Before the codec's fixtures freeze, each of these is a test
   gap: real NPCs on macOS and Linux only.
 
 **The lane's model (MS-S8, O18; `docs/design/inference_placement.md` and `inference_gateway.md`, O46–O54).**
-- The lane dispatches through one inference gateway per placement on a scripted transport; Maxim's router is never
-  built on this path. A missing local model with guests present refuses the session at start (typed, shown in the
-  client); it never falls through to a remote placement.
+- The lane dispatches through one inference gateway per placement on a scripted transport; Maxim's router is never built
+  on this path. A missing local model with guests present refuses the session at start (typed, shown in the client); it
+  never falls through to a remote placement. IG doesn't define that start check yet: the agent line's part 6 adds the
+  check and its error code to IG as its first commit (O239).
 - Tests (IP §2–§6, IG §1–§9): every rejection of the three files (an uncovered function, an unfitting envelope, a tier a
   no-degrade function forbids, an uncovered tokenizer family, `call_ceiling_s` not below the liveness ceiling, a
   `server` member declaring `max_in_flight`, mismatched endpoint ids); per-placement and per-group queues; `single`,

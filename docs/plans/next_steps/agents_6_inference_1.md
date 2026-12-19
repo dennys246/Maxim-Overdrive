@@ -22,8 +22,9 @@ The designs own the contract; the tests are `checklists.md`'s "The lane's model"
 2. **The three files** (`inference_placement.md` §2.1–§2.2): formats, loaders and gate rows, and every rejection (an
    uncovered function, an unfitting envelope, a tier a no-degrade function forbids, an uncovered tokenizer family,
    `call_ceiling_s` not below the liveness ceiling, a `server` member declaring `max_in_flight`, mismatched endpoint
-   ids); a missing local model with guests present refuses the session at start, typed (its showing in the client is
-   part 8's, after step 7), never falling through to a remote placement.
+   ids); a missing local model with guests present refuses the session at start, typed, through the start check and
+   error code item 9 adds to IG first (its showing in the client is part 8's, after step 7), never falling through to a
+   remote placement.
 3. **Eligibility, queues and selection** (IP §2.3–§2.4): per-placement and per-group queues; `single`, `pinned` and
    `spill`; a load delay never moving a pinned function.
 4. **Slots, bounds and cancel**, built and tested to the fold's text (IP §2.5 and F5: since pymaxim 1.3.5 (#1902) a
@@ -41,9 +42,11 @@ The designs own the contract; the tests are `checklists.md`'s "The lane's model"
 9. **O229's carried items, first:** O229 carries named items (`docs/design/reviews/inference_placement/status_pass.md`
    §3 and §5 (1)) to fold before the part that builds their contract; this part's are NW2 (no field names the model the
    gateway calls), C-1 (host-collateral kills retry one placement forever), C-2 (a gateway that never reaches `ready`
-   never goes down; register its Known gap), and N-P1 (IG §4's retry bound omits the SDK's backoff). Fold each into the
-   design in place as this part's first commit, before its tests, with Bio-faithful integration added to this part's
-   lenses for that commit.
+   never goes down; register its Known gap), and N-P1 (IG §4's retry bound omits the SDK's backoff); and, by O239, the
+   start check behind item 2's missing local model with guests present: how the gateway finds the model missing at open
+   (probing the server's model list, say) and the typed error it refuses with, added to IG. Fold each into the design in
+   place as this part's first commit, before its tests, with Bio-faithful integration added to this part's lenses for
+   that commit.
 10. **The delta round's deferrals** whose tests are this part's (`checklists.md`, "Deferred from the delta round"):
     probe outcomes that are neither success nor fault (D8) with the probe tests, a start ceiling (D9) with the ceiling
     tests, collateral cost per kill and a ceiling rule from the reply tail (D-5) with the kill tests, and slot
