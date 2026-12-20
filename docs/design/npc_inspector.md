@@ -66,11 +66,11 @@ The record holds no free text. It holds only what neither the world log nor the 
 except for one check copy, `stimulus`, which replay compares against and never trusts.
 - **From the log:** a view reads everything the world log carries (intents, speech, thought cancels and failures,
   `reply_landed`, worker lifecycle) from the log itself.
-- **From the audit record:** memory writes are recorded agent-side after OD-A15 (`boundaries.md` §6.1), and the
+- **From the audit record:** memory writes are recorded agent-side after OD-A18 (`boundaries.md` §6.1), and the
   record only points at them.
 - **Where guest words live:** only in places O26's list already names ("agent stores, continuation bodies, the
   response cache's requests, saves and the intent log"). Whether the live audit record counts as an agent store is
-  OD-A15's owner's to say (§8).
+  OD-A18's owner's to say (§8).
 
 <!-- contract: mind_record.kinds: stimulus refusal thought_state write_ref gap tick_end readout -->
 | Kind | Holds | Stamp | Channel | On replay |
@@ -78,7 +78,7 @@ except for one check copy, `stimulus`, which replay compares against and never t
 | `stimulus` **[agents]** | one delivered BoundFrame, whole (`sem_stimuli.md` §4.2), receipts in §6.2's form; the reader resolves receptor and site from the bindings digest | the delivery's tick | values: input; receipts: host verdict | per tick, values compared with replay's bound lane |
 | `refusal` **[agents]** | an intent refused at stage 1: its kind if it parsed, its sequence number, the refusal code, its byte length; never its parameters | the barrier's tick | host verdict | recorded only (the log holds stage-1-accepted intents) |
 | `thought_state` **[agents]** | the host-owned continuation header after one change (a request, a resume, a cancel): thought id and kind, triggering input id, cycle index and cap, each thought segment's modelled landing tick, cancel status | the tick of the change | host bookkeeping | recorded only |
-| `write_ref` **[after OD-A15]** | a pointer to one audit-record entry, keyed by (log segment, settle tick, index in the host's canonical write order), and the write's kind | the settle tick | recording | recorded only |
+| `write_ref` **[after OD-A18]** | a pointer to one audit-record entry, keyed by (log segment, settle tick, index in the host's canonical write order), and the write's kind | the settle tick | recording | recorded only |
 | `gap` **[agents]** | a span the record doesn't cover, its first and last tick as fields, and a closed reason (below) | the tick it is written in | — | recorded only |
 | `tick_end` **[agents]** | the end of one tick's entries; always last in its tick | its tick | — | recorded only |
 | `readout` **[later]** | Maxim's per-agent state projection (§6); reserved and refused until then | the step's tick | recording | recorded only |
@@ -147,7 +147,7 @@ re-derives it.
   - the version.
 
   A load opens a child record keyed to the saved header, like the response cache (`inference_placement.md`
-  §4.2). A worker restart opens a segment too (`npcs_and_sem.md` §6.6).
+  §4.2). A worker restart opens none: it is a new life (`boundaries.md` §6.3).
 - **The lane.** Each tick, the simulation lane builds one frozen batch per agent and puts it on a bounded queue, so a
   tick is queued or dropped whole. The batch holds that tick's entries in order: kind in the table's order, `tick_end`
   last, and within a kind §9 of `npcs_and_sem.md`'s canonical order. A refusal's sequence is the intent's own. The

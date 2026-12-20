@@ -615,7 +615,8 @@ names NPCs); lock-135 A3 (`sem_stimuli.md` §7.3 at import-linter 2.17). The age
   meaning tested until then; and the tick line's bytes with per-NPC lanes, measured against the writer's reserve
   before the budget is set.
 - From 5b (O184): a `join` with an invalid binding table is refused as a logged `agent_failed(build)`, consuming its
-  `actor_id` (`sem_stimuli.md` §3.2), every rejection path tested; 5b's joins carry a null table. Per-actor imagination
+  `actor_id` (`sem_stimuli.md` §3.2), every rejection path tested; 5b's joins carry a null table. Its stage-2 code
+  `bindings_invalid` joins `refusals.py` in agents part 4, not `bodies.md` (routed by part 0, 2026-12-20). Per-actor imagination
   budgets (O23, `boundaries.md` §12 item 4): each archetype's values as game data through the budget step's gate,
   passed by this host; until then every actor is judged against the single entry.
 - From fire_solid's amendment (O215; Bio fire_solid D4): the entity rule for an object-only region, so no empty
