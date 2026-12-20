@@ -1,7 +1,7 @@
 # The simulation core (step 5a): the composition and its contract
 
 **Status:** step 5a's composition note (`foundations_plan.md` row 5a, O34), 2026-11-21, folded from its round-1
-review and its delta round (`reviews/sim_core/`). The note holds only what other modules and tests depend on.
+review and its delta round (`reviews/sim_core/`).
 Mechanisms that only running can check are tests in `docs/plans/checklists.md` ("Step 5a"), each citing its section here.
 
 ## 1. What 5a builds, and what it doesn't
@@ -14,7 +14,7 @@ writer and replay; the work counters; the move of every writer under `Simulation
 §7.1, §11.1), whose seams §5 and §6 define.
 
 **Doesn't build:** bodies and movement (5b); the protocol (step 7); agents and lanes (`phase1/agents`,
-`phase1/lanes`); the save (step 9); randomness (its seed slot is reserved, §14); new physics.
+`phase1/lanes`); the save (step 9); randomness (seeded from the run seed, `boundaries.md` §6.3); new physics.
 
 ## 2. Composition: no god object
 
@@ -295,24 +295,19 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 ## 14. Formats on this line
 
 - **The intent log** is a declared `Format` (v1, O191; held by others, not content, O123): UTF-8, one c14n-1 document
-  per newline-ended line of at most 1 MiB, the log at most 64 MiB, both also enforced by the writer; the header, then
+  per newline-ended line of at most 1 MiB, the log at most 64 MiB; the header, then
   per tick its records in key order and one line `{kind: tick_digest, tick, status, digest, raised, lanes,
   lane_chains}`: `published` with §9's digest (64 lowercase hex), `unpublished` when publication raised after the
   commit, or `rolled_back` when the tick raised before it (the last line), naming the exception's class as a wire name.
-  A lane's chain is SHA-256(last chain ‖ its `TickReport` digest), raw bytes, from 32 zero bytes per segment, advanced
-  on published ticks only. A published line's `lanes` is SHA-256 over every chain in header order (by name), in hex;
-  `lane_chains` lists each lane's `{name, chain}` in hex on a segment's first published line and the first 100 or more
-  ticks after the last that did, naming exactly the header's lanes; both are null otherwise. A log may end mid-tick;
-  replay doesn't step that tail. Its reader refuses unknown versions and digest schemes. Record, header and key:
+  Standing lanes: the header's, plus each per-NPC lane from its applied `join` to its `leave`. A lane's chain is
+  SHA-256(last chain ‖ its `TickReport` digest), raw bytes, from 32 zero bytes at the segment's start or the lane's
+  entry, advanced on published ticks only. A published line's `lanes` is SHA-256 over the standing chains in name
+  order, in hex; `lane_chains` lists each standing lane's `{name, chain}` in hex on a segment's first published line,
+  the first after the standing set changes, and the first 100 or more ticks after the last that did; else both null.
+  A log may end mid-tick; replay doesn't step that tail. Its reader refuses unknown versions and digest schemes. Record, header and key:
   `boundaries.md` §6.2, §6.3.
 - **Versions:** v0 migrates to v1 (each line checked at its own version, tick lines gain null lanes,
   `sem.vocabulary` becomes `binding_vocabulary`, a non-null v0 SEM slot refused `bad_shape`); v2 (5b's `join` and
-  `leave`, vocabulary v1, record v1) migrates v1 alike; v3 (the agent fields) migrates v2, which has no per-NPC lanes.
-- **The agent fields** (O43, O45; the agent line's part 4 builds them; other documents link here): the header's
-  `root_id`, shared by a lineage's segments, and `segment`, 0 from construction and one more per restore. An NPC's
-  `session_id` is the first 32 hex digits of `sha256/c14n-1` over `{root_id, segment, npc_key}`: fixed length, no `:`,
-  so a pid's join form stays unambiguous. Per-NPC lanes (`sem_stimuli.md` §5: each NPC's events and bound lanes) are
-  named by `npc_key`; a `join` line carries their `lanes`, each `{name, key}`, and tick lines' `lanes` and
-  `lane_chains` cover them from the join's tick.
-- **6.0a's tables** declare their `Format`s beside their types, per #32's pattern, and join the registry (§6).
+  `leave`, vocabulary v1, record v1) migrates v1 alike; the agent fields' version migrates its predecessor (`join`s get `lanes` `[]`).
+- **6.0a's tables** declare their `Format`s beside their types and join the registry (§6).
 

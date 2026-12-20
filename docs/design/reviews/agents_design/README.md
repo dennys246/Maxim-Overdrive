@@ -106,18 +106,32 @@ Determinism and bio (`determinism_bio.md`):
 
 The round's Executor reader sets the reviewer statuses of `reviews/npc_inspector/fold_delta.md`.
 
+## Round 1 (2026-12-19)
+
+Seven readers (`round1_<lens>.md`) read commit `463191d0`: 23 BLOCKERs, 48 SHOULD-FIXes, 38 NITs, sharing six root
+causes. Their statuses for the ledger above are in their reports; where they differ from the ledger, theirs stand.
+The author's fold is `fold.md`. Under the stop rule one delta round reads the fold's diff, and no round follows it.
+
 ## Open owner questions
 
-1. `boundaries.md` §6.2 (accepted world half) now refuses a non-null `invocation` that fails the pid check, where
-   it refused every non-null. Recommendation: accept, because the double mints pids.
-2. `sim_core.md` §14 grows by 93 words (O22). Recommendation: accept; the agent fields had no owner.
-3. The speaker to InputSource mapping in §5.2. Recommendation: accept; it follows Maxim's own `UNKNOWN` binding.
-4. DB-S5 option (a). Recommendation: accept.
-5. Windows NPCs as a Known gap. Recommendation: accept.
-6. The acceptance itself, as its own decision record.
+1. `boundaries.md` §6.2 (accepted world half) now admits a non-null `invocation` that passes the pid check, where it
+   refused every non-null (record v2). Recommendation: accept, because the double mints pids.
+2. ~~`sim_core.md` +93 words~~: withdrawn; cut to its budget (A-S7).
+3. ~~Speaker trust~~: ruled (O241, 2026-12-19): `UNKNOWN` for all; the Phase 3 item is OD-C25, a question to #1729's
+   plan, unfiled until the owner's go.
+4. DB-S5 option (a), lateness heard as words, now a Known gap file. Recommendation: accept.
+5. Windows NPCs as a Known gap, corrected for macOS's missing memory cap (TR-S1). Recommendation: accept.
+6. ~~Where the channel contract lives~~: ruled (O241): `agent_channel.md`, reviewed whole in the delta round. Its
+   `codec.kinds` marker satisfies the brief's exit test there (coordinator, 2026-12-19).
+7. The acceptance itself, as its own decision record, after the delta round.
+8. `npc_inspector.md` §3 says a worker restart opens a segment, now false (O243); the ruling covered §7 and §8 only.
+   Asked through the coordinator to extend it to that sentence. Recommendation: fix it.
 
 ## Open items, not this part's
 
 - The agents_1 and agents_3 briefs name `welcome` where the codec has `load`.
+- `inference_gateway.md` §2 spawns a gateway "like a worker … `spawn`, `-I`"; the worker is now `Popen` with `-s -P`
+  (`agent_channel.md` §2). Left to that design's owner; the coordinator queues it for the owner.
+- Decisions taken: O241 (owner's rulings), O242 (corrects O13), O243 (amends O43, O44, O45); roadmap OD-C25.
 - Exec S5's channel module name goes to part 2.
 - `publish_arrival` with `origin` and `addressed` needs pymaxim ≥ 1.3.6.

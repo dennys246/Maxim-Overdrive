@@ -112,7 +112,7 @@ decision.
 - **Fit.** Each placement's `context_per_slot` must be at least `total_budget`, so a prompt rendered once fits every
   placement in its function.
 - **Envelopes reach the worker in its `load` frame.** Every spawn begins with `load`; a fresh NPC's carries an empty
-  home (`npcs_and_sem.md` §6.6).
+  home (`agent_channel.md` §6).
 - **[later]** The table's key may widen to function plus NPC tier. That tier comes from the roster, never from load.
 
 ### 2.2 Files **[now: formats and loaders; Phase 4: real transports]**

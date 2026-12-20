@@ -423,8 +423,7 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
   - `time.scale` travels as an integer rational, since O62 keeps floats off the server's JSON and `tick` echoes it
     (A6); trigger: this step's `time_decision`.
   - Guest text is judged by the interpreter's Unicode tables for unassigned code points: 5,812 pass on Python 3.14
-    (16.0) that 3.12 (15.0) refuses (Determinism delta N3). The log keeps the text `player_text` returned and no
-    reader re-checks it, or the engine pins one Unicode version; trigger: the first logged speech (`phase1/agents`).
+    (16.0) that 3.12 (15.0) refuses (Determinism delta N3). Decided by agent line part 0 (`npcs_and_sem.md` §6.6).
   - Guest text's residual: a character that draws nothing yet no Unicode property marks passes until it is found and
     listed in `text_tables.NO_INK` (O70, O71, O72; found so far by names and review, never by rendering); trigger: the
     first guest text an NPC reads (`phase1/agents`), when a rendering test can measure ink over every code point.
@@ -539,7 +538,9 @@ Content identity's save half is this step's; its tests are in "Content identity"
 - **The load rule** is world_model §8's (F5, F14); loading never replays the log; every grid carries its cell size.
 - A "heavy mode" test saves, loads and continues, and must match an uninterrupted run bit for bit (`world_v2.md` §8).
 - No zero-valued `energy` or `dose` columns: they arrive in Phase 4 with defaults.
-- No agent state: the `EventSequencer`'s high-water seq in each agent home is save v1, Phase 4 (O43).
+- No agent state. Save v1's agent items (Phase 4, part 11): the host header (O230), each NPC's next intent seq
+  (`boundaries.md` §6.2), the machinery clock's value with decay-on-load forced off, and each agent home's
+  `EventSequencer` high-water seq (O43).
 - From step 6c's review (`../design/reviews/intent_log/`), the first consumer of each being a checkpoint taken from a
   replay: a raise matched by more than its class name (Determinism N1); a raise between the window's commit and the
   clock's advance logged by what happened, not `rolled_back` (N4); frames after an unpublished tick (N5).
@@ -591,8 +592,7 @@ has a brief (`agents_*.md` in `docs/plans/next_steps/`). BF5's mechanism was pro
 
 **State (part 0, `phase1/agents-design`, 2026-12-19):** the agent half is folded against `reviews/npcs_v3_1/` and
 every format's fields settled, each at its one owner (`reviews/agents_design/README.md` lists them). Its rulings close
-items other sections track: guest text's Unicode pin (step 7: the log keeps the text, no reader re-checks it, the
-header records `unicodedata.unidata_version`; `npcs_and_sem.md` §6.6); a refused agent build's line form (5b: the
+items other sections track: guest text's Unicode pin (step 7; `npcs_and_sem.md` §6.6); a refused agent build's line form (5b: the
 `join` line, refused at stage 2, then `agent_failed(build)`; `sem_stimuli.md` §3.2); D-BF5 (5b: the douse Known gap
 names NPCs); lock-135 A3 (`sem_stimuli.md` §7.3 at import-linter 2.17). The agent briefs' `welcome` is the codec's
 `load`. Mechanism findings from the npcs_v3_1 reviews it leaves to the parts are tests below (Precedence).
@@ -620,6 +620,11 @@ names NPCs); lock-135 A3 (`sem_stimuli.md` §7.3 at import-linter 2.17). The age
 - From fire_solid's amendment (O215; Bio fire_solid D4): the entity rule for an object-only region, so no empty
   `structure` entity tells fuel from non-fuel.
 - Frame retention per agent: decided by part 0, no agent pins a published `Frame` (`sem_stimuli.md` §4.2).
+- Two workers of one lineage under two `PYTHONHASHSEED`s diverge on a set-ordered path and agree under one; a restore
+  and a rerun spawn under the lineage's seed (`boundaries.md` §6.3; DB-S4, DR-B2).
+- The overlap gate's legs (`sem_stimuli.md` §4.1): stub replies, a cell-writing intent among them, released at host
+  hooks in two fixed orders, overlap on and off, then a replay with `maxim` blocked; every leg's lanes and record
+  stream equal, and the replay leg red on a planted early merge (toy, **D**).
 - Before an NPC imagines (content-identity review BF5): Maxim's session teardown tags causal links whose name contains
   an imagined entity's name as a substring and halves them (read at Maxim origin/main 2fa8a2f61, not run). Run it,
   search Maxim's plans and `DECISIONS.md`, and only then file a Phase 3 item; and memory purge (O14 gate 5) gets from
@@ -630,7 +635,7 @@ named it `engine.text`).
 
 **Red-first tests** (moved from `foundations_plan.md`'s agent line, word budget):
 1. a hash probe in the worker's first frame (`-I` ignores `PYTHONHASHSEED`);
-2. the worker's environment (`npcs_and_sem.md` §6.6), probed, with a planted real-home read;
+2. the worker's environment (`agent_channel.md` §3), probed, with a planted real-home read;
 3. the codec refuses a pickle;
 4. resume at the modelled landing tick, with a state digest that can go red;
 5. credit shares at two step rates, a strict red gate against pymaxim;
@@ -648,7 +653,7 @@ named it `engine.text`).
   module importing `body.spec` and with a re-export in `core/stimuli/__init__.py` (W9, Y4, A3-S1, N-N2, W-N5). The
   worker sends intents as wire data; stage 1 parses them host-side (N-S2).
 - Versions and gate rows: binding table, `BoundFrame` (a receipt's format rides it), the channel codec (W13; its kinds
-  are `npcs_and_sem.md` §6.6's, `welcome` there being the codec's `load`);
+  are `agent_channel.md` §6's, `welcome` there being the codec's `load`);
   replay refuses an unknown format version by name, planted by bumping the `BoundFrame` version (W11, D-BIO-4).
 - A `BoundFrame` push is never logged (`sem_stimuli.md` §4.2): a rerun that re-derives every frame from the world and
   the `join` bindings reproduces each per-tick digest, and a frame built from one perturbed input turns a digest red.
@@ -765,13 +770,13 @@ is out of the plan (S-S8), so this test is the whole mechanism.
 (Maxim's B1 shape isn't settled; O26 makes replies part of the log). A save whose in-flight thought has an
 unknown continuation version loads it as a logged `thought_failed(reloaded)`, not a refusal.
 
-**The embedded efference copy (`npcs_and_sem.md` §6.6; Maxim `thalamic_relay.md` §5.2, GL3.B2).** The codec
+**The embedded efference copy (`agent_channel.md` §9; Maxim `thalamic_relay.md` §5.2, GL3.B2).** The codec
 carries each intent's invocation pid in `step_output`, and `caused_by` on every receipt and frame event it caused.
 Test with the double: an NPC's own `kindle` gives a frame event carrying its pid, a planted second actor's event at
 the same locus carries none, and an in-flight thought stays fresh across the first and goes stale on the second.
 - **The pid's owners (Maxim's Q1 answer).** The double mints its pid inside the worker, at dispatch, from its own
   sequencer, standing in for B2 and Maxim's `EventSequencer`; the host copies it. A test plants a host-side mint
-  (the host fills a missing pid) and goes red. Until G17 the real-Maxim path sends null; a non-null pid is held to `npcs_and_sem.md` §6.6's check.
+  (the host fills a missing pid) and goes red. Until G17 the real-Maxim path sends null; a non-null pid is held to `agent_channel.md` §9's check.
 - **The settle invariant (OD-EA16, Maxim's SHOULD-FIX 2).** A test that every minted pid resolves exactly once: the
   double mints pids for intents the host then applies, refuses at stage 1 or 2, defers past the budget and drops
   (a superseded move, `coalesced`); each pid comes back in exactly one terminal receipt, the last three as a
@@ -790,20 +795,24 @@ the same locus carries none, and an in-flight thought stays fresh across the fir
   continues. Maxim's determinism claim covers single-threaded loop paths only, so a worker
   steps one agent on one thread, never a pool: a test that a worker refuses to build a second agent.
 
-**OD-A20's divergence: two strict red gates (`npcs_and_sem.md` §12.2), redesigned by part 0 (O204).** The earlier
+**OD-A20's divergence: three strict red gates (`npcs_and_sem.md` §12.2), redesigned by part 0 (O204).** The earlier
 spec read the wall clock in the test and raced the worker's spawn delay inside a 20 s window, so whether it went red
 depended on machine load. Each gate now drives a real `maxim.decisions.nac.NAc` in a spawned worker with Maxim's clock
-frozen at a chosen instant (`time.time` replaced before `maxim` is imported, `TZ=UTC0` from the allowlist), so no wall
+frozen at a chosen instant (`time.time` replaced before `maxim` is imported, by a test-only entry under `tests/`,
+never `simcore.host.agent_worker`), so no wall
 read and no spawn delay decides it; anchors are `TemporalSignature.from_timestamp(T0 − Δ)`, traces decayed to expiry
 with `decay_eligibility(0.9)`, then `distribute_reward(1.0)`. Run at 1.3.5, red on the real code and green with the
 similarity planted at 1.0 (`reviews/agents_design/od_a20_probe.md`); each reason names OD-A20 (declined 2026-11-19),
 `raises=AssertionError`.
-- **Gate 1, the calendar (c):** one anchor-only node at activation 0.0336, Δ = 20 s, T0 at local 00:00:05 against
-  12:00:05: equal credit expected (1.3.5: nothing at midnight against 1.0 at noon). A DST change is the same mechanism.
+- **Gate 1, the timezone (c):** one anchor-only node at activation 0.0336, Δ = 20 s, one frozen instant (2027-01-15
+  12:00:05 UTC) under `TZ=UTC0` against `TZ=XXX+12`: equal credit expected (1.3.5: 1.0 against nothing; the plant and
+  a simulated UTC fix: equal, run by round 1's Executor). A DST change is the same mechanism. **Gate 1b, the date step
+  (b):** `TZ=UTC0`, T0 at 00:00:05 against 12:00:05 (1.3.5: nothing against 1.0); a UTC fix leaves it red.
 - **Gate 2, host pacing (a) and (b),** T0 at local noon: (2a) a lone anchor-only node at 0.03336, Δ = 1 s against 290 s
   (inside the 300 s prune), equal credit expected (1.3.5: 1.0 against nothing); (2b) an anchor-only node beside a
   live-trace node, activation 1 each, equal shares expected (1.3.5: 0.2307681 against 0.2304286). 2b stays red if
-  Maxim drops the 0.01 floor, which would flip 2a; a UTC fix for (c) flips gate 1 alone.
+  Maxim drops the 0.01 floor, which would flip 2a. Gate 2 builds Δ in the test, so a machinery-clock fix in Maxim
+  wouldn't flip it: the part that writes the gates drives Δ through Maxim's own stamps (BIO-S3; trigger: that part).
 - No "anchor survives a 12 h pause" assertion: that is #1361 S3b's, with its own gates.
 - Each gate's control plants the similarity at 1.0 in the worker and passes every assertion.
 

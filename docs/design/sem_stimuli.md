@@ -112,10 +112,10 @@ beside a 33 °C palm reads 46 °C); it belongs in Maxim's receptor registry, **E
 
 **A binding table is plain data in `core/stimuli/wire.py`; its validation against the body is in `schema.py`, run
 when `join` is applied:** the row exists; sites lie in its site set and the body; `single` has one site; no mean spans
-depths; pooling is the class's. An invalid table: the `join` line is logged, stage 2 refuses it (its id consumed), and an
+depths; pooling is the class's. An invalid table: the `join` line is logged, stage 2 refuses it `bindings_invalid` (its id consumed), and an
 `agent_failed(build)` line follows; replay reads `join` through the same gate. **The worker checks only what it alone sees:** Maxim sensor names, equal unit strings
-(`celsius` can't bind `celsius_norm`), ranges, no mean on a pain path. A **`bindings_digest`** goes in `welcome`
-(`client_rendering.md` §4.1), `load` and every `BoundFrame`; the worker refuses a mismatch with its own table.
+(`celsius` can't bind `celsius_norm`), ranges, no mean on a pain path. A **`bindings_digest`** goes in `load` and every
+`BoundFrame`; the worker refuses a mismatch with its own table.
 
 ### 3.3 Phase 4's first body
 
@@ -141,12 +141,13 @@ fields and its plant inputs as held at the tick's start, so the order changes no
 reduce and digest every body's frames**; 5. agents step on tick T's `BoundFrame`; 6. physics, on physics ticks;
 **7. merge** step outputs; 8. outputs.
 
+**Step 5's messages** go in `agent_channel.md` §6's order per agent; frames received whole before a death is found
+merge.
+
 **The overlap:** step 6 may run beside step 5, joining before step 7, because agent intents apply at `apply_tick >
 observed_tick` and step 5 writes nothing step 6 reads. `npcs_and_sem.md` §9 states no minimum, so this contract does:
 **every agent intent has `L_us ≥ 1`**, refused otherwise. **Its gate runs live** (replay runs no agents), with no
-wall timing: stub replies, including a cell-writing intent, released at host hooks in two fixed orders, overlap on
-and off, then a replay with `maxim` blocked. Every leg's lanes and record stream must be equal; on the planted early
-merge the replay leg goes red (toy, **D**).
+wall timing; its legs are the checklist's.
 
 **Threads:** step 4 runs in the simulation lane. A host pump thread encodes, sends, receives and stamps arrivals,
 handing off only through a queue step 7 drains, so it touches no world state.
@@ -174,7 +175,7 @@ class BoundFrame:
     tick: int
     value: NDArray[float64]            # one per binding, in binding order, this tick
     events: tuple[StimulusEvent, ...]  # the undelivered ticks' BodyFrame events, as coalesced
-    receipts: tuple[Receipt, ...]      # every receipt since the last delivery, never coalesced
+    receipts: tuple[Receipt, ...]      # since the last delivery, never coalesced; a percept, never credit
 ```
 
 - **Beside `Frame`, never inside it:** a `BodyFrameFeed` keyed by `npc_key`; `FrameView` never reaches it. **No agent
@@ -188,8 +189,8 @@ class BoundFrame:
   concatenates the undelivered ticks' events and receipts and adds no loss, so its content is the same at every
   divisor (toy, **D**); the only loss is §4.3's per-tick coalescing, which the events lane digests.
 - **`StimulusEvent`** is `(tick, offset_us, kind, site_id, local_id, value, caused_by)`, sorted by `(tick, offset_us,
-  kind rank, local_id)`; `local_id` is assigned per NPC after sorting by (source id, site); `caused_by` is the NPC's
-  own pid or null; pids are per NPC. v1 has no producer; a gate holds `events` empty until sound lands.
+  kind rank, local_id)`; `local_id` is assigned per NPC after sorting by (source id, site); `caused_by` is the causing
+  intent's `(actor_id, seq)` or null, as a receipt joins. v1 has no producer; a gate holds `events` empty until sound lands.
 
 ### 4.3 Bounds and failure
 
@@ -201,9 +202,6 @@ class BoundFrame:
   `1e400`; the worker refuses `bool`.
 - **`False` from `world_set_axis` is an error;** values are validated before any write; the host ends the agent as
   `agent_failed(protocol)` in tick T's merge.
-- **A partial send is normal** (**D**): the remainder waits in a per-channel outbox. Only ceiling expiry is `hung`;
-  only `BrokenPipeError`, `ConnectionResetError` or EOF is `crashed`. A `step_output` merges only when whole; a
-  partial one at expiry is discarded with the `hung` record.
 
 ### 4.4 The worker
 
@@ -236,7 +234,7 @@ wire data and stage 1 parses them host-side, so the worker imports nothing from 
 | join | bindings validated (§3.2); tissue at its steady profile; frames built and digested | `join` (`bodies.md` §6.2), or `agent_failed(build)` |
 | not ready, worker build refused | inert; built and digested, not sent | `agent_ready`; `agent_failed(build)` |
 | `agent_failed` | tissue goes on; built and digested, not sent | `agent_failed(reason)` |
-| restart | checks rerun; first delivery carries no events or receipts of the previous life, the dropped counts logged | `agent_ready` |
+| restart | inert, never holding the barrier, until `hello` passes at a later tick; first delivery carries nothing of the previous life, the dropped counts logged | `agent_ready` |
 | leave | tissue, events, visibility freed | `leave` |
 
 Membership comes from logged records, never delivery. The `agent_ready` and `agent_failed` records are
@@ -247,7 +245,7 @@ Membership comes from logged records, never delivery. The `agent_ready` and `age
 **A pain path** is a PainBus publish, seen by a subscriber, driven by a bound skin sensor, whose onset leads Ω = 1
 at the same point by at least a cited withdrawal latency plus one cognition interval. It is shown on real pymaxim
 with fingertip contact on 70 °C steel, under D5 (c), at the dial's maximum divisor over every cognition phase, the
-lead recorded in ticks. Pain from damage-driven failure modes doesn't count. Roadmap Phase 4's gate points at it.
+lead recorded in ticks. Pain from damage-driven failure modes doesn't count.
 
 **Until a pain path exists, push and body step run at the cognition rate;** tissue and frames still run every tick.
 **Known gap,** entered with `phase1/agents`' code: values inside a contact window, and their timing, are lost (a
@@ -292,7 +290,7 @@ Frames are recomputed, not logged (`boundaries.md` §6.2).
 **Version rules:** F1 and F15 are `world_model.md` §8's; adding a row is non-breaking; removing or renaming one bumps
 `STIMULUS_SCHEMA_VERSION`; an agent home records its bound lane keys, refused on a change the load doesn't name (D13).
 **Each format has a version and a gate row:** body instance (5b); binding table, `BoundFrame` (a receipt's format
-rides its version), the channel codec (`npcs_and_sem.md` §6.6); the save's body state (5b's, O201).
+rides its version), the channel codec (`agent_channel.md`); the save's body state (5b's, O201).
 
 ## 6. Trust
 
@@ -319,19 +317,20 @@ bounds by bisection. Instead:
 <!-- contract: receipt.kinds: malformed limit accepted hands_full empty_handed act_not_offered item_spent superseded agent_down | not: applied unavailable bodies.md grab no_igniter over_item_max no_regulation regulate coalesced -->
 - **v1 kinds are target-independent (D15):** `malformed`, `limit` (stage 1, or `over_item_max`); the actor's own state, checked before
   any target (O172 R3; `bodies.md` §5), `hands_full`, `empty_handed`, `act_not_offered`, `item_spent`; `superseded`
-  (`coalesced` by a later move); `agent_down` (sent while its agent was failed, or in flight at its death;
-  undelivered); else `accepted`. Whether the target existed, was in reach
+  (`coalesced` by a later move); `agent_down` (never logged, its agent failed or dead before the merge; or
+  logged, its actor failed at stage 2; undelivered); else `accepted`. Whether the target existed, was in reach
   or was hit is logged host-side only; the effect arrives as stimuli. Self-state kinds, what a body feels of its hand and
   what it holds, only confirm the held-thing rows (§2.2, O174), even after a `grab`. Layer 6 maps `no_igniter` to
   `empty_handed` (empty hand) or `act_not_offered`. `no_regulation` stays
   `accepted`, and the NPC builder offers no `regulate` without agent regulation. With no vision or touch row,
   `applied` against `unavailable` would be an existence and footprint oracle.
-  Target-dependent kinds return, as a receipt-vocabulary bump, when a row defines "perceived". A stale intent gets
-  no credit, withheld host-side.
+  Target-dependent kinds return, as a receipt-vocabulary bump, when a row defines "perceived".
+- **Credit** comes from `settle`'s copy alone, once per receipt. `superseded` and `agent_down` are host-caused and book
+  none, as a stale intent books none (withheld host-side); the rest book their outcome (`npcs_and_sem.md` §6.4).
 
 ### 6.3 The gates
 
-Each is first shown red on its plant (checklist); T2 merged into T1 in v2.
+Each is first shown red on its plant (checklist).
 
 | # | Gate |
 |---|---|
@@ -362,8 +361,7 @@ the `sense` tool, which auto-sense runs on every percept with a transcript (`loo
 `body_state` section behind `MAXIM_ENABLE_BODY_STATE_PROMPT` (`memory_hub.py:58-77`). So the LLM reads
 "skin_hand_left_temp … celsius … 47.3", and 47 °C means "burning" to it; the worker refuses that flag. No learning
 claim from an LLM-primary NPC alone (L6 R15): a claim needs a substrate-side measure, a physical counter-prior or
-between-NPC dose–response, pre-registered in a Maxim harness; M19 asks to withhold all three. A privileged predictor
-takes the prediction error (blocking, Kamin, **S**), so the physical cue is never learned.
+between-NPC dose–response, pre-registered in a Maxim harness; M19 asks to withhold all three.
 
 ## 7. Placement and modularity
 
@@ -419,7 +417,7 @@ STIMULI: tuple[StimulusModel, ...] = (tissue_temperature.MODEL,)
 ### 7.3 Import contracts, fail-closed
 
 In import-linter 2.17, `protected` sees direct imports only and a nonexistent allowed importer resolves to
-nothing; it skips a module in both of a `forbidden` contract's lists and refuses nested modules in one layer, which
+nothing; with `as_packages = false` it skips only a module in both of a `forbidden` contract's lists and refuses nested modules in one layer, which
 no contract below has (a test asserts it).
 
 | Contract | Rule | Lands |
@@ -506,7 +504,7 @@ This document's decisions (20 rulings) are kept as records, with their dates, ow
 ### 11.2 Open questions
 
 - **Q1.** The `skin` point count. **Q3.** Face skins (S4). **Q4.** Bodies shading each other: a Known gap when
-  irradiance lands. **Q5.** Ventilation's owner. **Q6.** Skin feedforward (L1 §9.1).
+  irradiance lands. **Q5.** Ventilation's owner. **Q6.** Skin feedforward (L1 §9.1). Q7 is answered: the session opens in build, before `hello`.
 
 ### 11.3 Risks, said plainly
 

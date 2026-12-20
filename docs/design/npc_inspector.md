@@ -99,7 +99,7 @@ The record is on or off for a whole segment, which the log header says (§8); th
 - the gateway's outcome detail;
 - paths, exception text, process ids, the host environment.
 
-Failures are shown only by their closed reasons (`inference_placement.md` §2.6; `npcs_and_sem.md` §6.6). Every string
+Failures are shown only by their closed reasons (`inference_placement.md` §2.6; `agent_channel.md` §11). Every string
 field in the schema is a registered closed vocabulary, an authored id, or a digest (§9 tests it).
 
 **A stimulus is not a percept.** The worker clamps a delivered value, adds its noise, and Maxim transduces it
@@ -164,7 +164,7 @@ re-derives it.
   a saved record only up to that tick, and up to the last tick complete in both the record and the world log. The
   reader trims a torn final tick as a torn gap and refuses any other corruption.
 - **Size.** The rate is set by deliveries and refusals. The meter is bytes per agent per world minute, at the 20-NPC
-  load `npcs_and_sem.md` §6.6's cost estimate uses. The reader's budgets are bytes per line and values per delivery,
+  load `agent_channel.md` §13's cost estimate uses. The reader's budgets are bytes per line and values per delivery,
   derived from the codec's size budgets, plus bytes per segment. All three are contract and measured at the build
   step.
 
@@ -290,10 +290,8 @@ its own line on §6.6's barrier budget.
   - a timeline scrubber on the world tick;
   - a cause behind every line.
 
-  A receipt joins its intent by pid once Maxim's G17 gives one. Until then the join is by delivery tick and kind, and
-  the view says so. The two owners of the receipt key disagree (`sem_stimuli.md` §6.2's pid; `boundaries.md` §6.1's
-  `(actor_id, seq)`), which §8 lists for them to settle. A `write_ref` resolves to "not readable" until OD-A15 lands
-  with a gated reader for the audit record (§8).
+  A receipt joins its intent by `(actor_id, seq)` (`sem_stimuli.md` §6.2), and by pid too once Maxim's G17 gives
+  one. A `write_ref` resolves to "not readable" until OD-A18 lands with a gated reader for the audit record (§8).
 - **Which UI.** Under this contract a view runs the Python gate in a child process and reads its output, with no
   network listener. That fits Overdrive's own viewer in Godot.
   - **The gate's output** is a declared `Format` owned here. Its fields are stated at the build step that builds the
@@ -341,12 +339,11 @@ made here.
   field [later].
 - `npcs_and_sem.md` §6.6's continuation header: a field naming the cognition tools that ran in a cycle, if follow-ups
   are adopted.
-- **`boundaries.md` §6.1, the audit record (OD-A15):**
+- **`boundaries.md` §6.1, the audit record (OD-A18):**
   - entries keyed by (log segment, settle tick, index in the host's canonical write order), with a join test after a
     save and a load;
   - a gated reader for strangers' saves;
   - a ruling on whether the live audit record is one of O26's agent stores.
-- **The receipt key:** `sem_stimuli.md` §6.2 (pid, kind) and `boundaries.md` §6.1 (`(actor_id, seq)`) disagree.
 - `npcs_and_sem.md` §5.2: its "receipt carries the spoken prefix" sentences predate `sem_stimuli.md` §6.2.
 - **`sem_stimuli.md` §5's bound lane:** it digests a tick's receipts, but stage-1 receipts aren't derivable from the
   log. The same hole §2's replay column avoids.

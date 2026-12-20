@@ -39,6 +39,9 @@ print(json.dumps(sorted(nac.distribute_reward("npc", 1.0))))
 | Gate 2b, anchor node beside a live trace (1.0 each), Δ 1 s | `a` 0.2307681, `b` 0.7692319 | `a` 0.2307692, `b` 0.7692308 |
 | Gate 2b, the same, Δ 290 s | `a` 0.2304286, `b` 0.7695714 | `a` 0.2307692, `b` 0.7692308 |
 
-Each gate's assertion (equal credit across its two legs) fails on the real code and passes under the plant, so each
-can go red and its red comes from the calendar or the pacing alone. The class is `maxim.decisions.nac.NAc` at 1.3.5
+Each gate's assertion (equal credit across its two legs) fails on the real code and passes under the plant. Round 1
+showed the attribution wrong: the midnight-against-noon legs measure the date step (b), not the timezone (c), and stay
+red under a simulated UTC fix. The Executor and Bio readers ran the timezone leg, one frozen instant under two `TZ`
+values: real 1.3.5 `a` 1.0 against `[]`, the plant and the simulated UTC fix equal (`round1_executor.md` B5,
+`round1_bio.md` S3). The checklist's gate 1 is that leg; midnight against noon is gate 1b. The class is `maxim.decisions.nac.NAc` at 1.3.5
 (the checklist called it `NucleusAccumbens`).
