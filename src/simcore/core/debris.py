@@ -7,10 +7,9 @@ heat in Phase 1 (the Known gap `the-debris-pool-never-cools`). It is world-level
 
 The cell a solid leaves becomes air at the solid's temperature, and the grid's air conducts heat it got from no
 source. That air is booked apart, as `AirFill` (the Known gap `a-destroyed-cell-fills-with-air-at-the-solid-s-
-temperature`), so the pool keeps each material's own heat and destruction moves the books, never empties them:
-the cells' heat + the pool's - the air fill's, before and after, differ only by what the inputs added. The world books
-no input itself (a source's power, an imagined object's mass and heat): the Known gap
-`an-imagined-object-enters-the-books-on-no-input-line`; `tile_and_client.md` §5.4 holds the ledger's lines.
+temperature`), so the pool keeps each material's own heat and destruction moves the books, never empties them; the
+ledger's lines are `tile_and_client.md` §5.4's. The world books no input itself (a source's power, an imagined
+object's mass and heat): the Known gap `an-imagined-object-enters-the-books-on-no-input-line`.
 
 Both are frozen values: a destruction makes new ones, so a rolled-back window restores them by reference.
 """
@@ -28,15 +27,15 @@ from simcore.core.materials import AIR_ID, MaterialTable
 
 @dataclass(frozen=True)
 class DebrisPool:
-    """Each material's destroyed mass in kg and sensible heat in J above 0 °C, indexed by material id; air's row is
-    always zero, since only solid cells are destroyed."""
+    """Each material's destroyed mass in kg and sensible heat in J relative to 0 °C (negative below it), indexed by
+    material id; air's row is always zero, since only solid cells are destroyed."""
 
     kg: tuple[float, ...]
     j: tuple[float, ...]
 
     def __post_init__(self) -> None:
-        if len(self.kg) != len(self.j) or not all(_amount(v) for v in (*self.kg, *self.j)):
-            raise ValueError("a debris pool is one finite, non-negative float of kg and of J per material id")
+        if len(self.kg) != len(self.j) or not (all(map(_mass, self.kg)) and all(map(_heat, self.j))):
+            raise ValueError("a debris pool is one finite float of kg (never negative) and of J per material id")
 
     @classmethod
     def empty(cls, materials: MaterialTable) -> DebrisPool:
@@ -55,22 +54,27 @@ class DebrisPool:
 @dataclass(frozen=True)
 class AirFill:
     """The air that has filled destroyed cells: its mass in kg (on no other book: the grid's air is not gas) and the
-    heat it appeared with, in J above 0 °C."""
+    heat it appeared with, in J relative to 0 °C."""
 
     kg: float = 0.0
     j: float = 0.0
 
     def __post_init__(self) -> None:
-        # Floats exactly, as the digest writes them (an int would hash as u64); never negative, as nothing is drawn out.
-        if not (_amount(self.kg) and _amount(self.j)):
-            raise ValueError("an air fill is a finite, non-negative float of kg and of J")
+        # Floats exactly, as the digest writes them (an int would hash as u64). Mass is never negative, as nothing is
+        # drawn out; heat is relative to 0 °C, so a cell destroyed below it books negative J.
+        if not (_mass(self.kg) and _heat(self.j)):
+            raise ValueError("an air fill is a finite float of kg (never negative) and of J")
 
 
 # The debris pool and its air fill, as the grid holds them.
 Debris = tuple[DebrisPool, AirFill]
 
 
-def _amount(v: object) -> bool:
+def _heat(v: object) -> bool:
+    return type(v) is float and math.isfinite(v)
+
+
+def _mass(v: object) -> bool:
     return type(v) is float and math.isfinite(v) and v >= 0.0
 
 

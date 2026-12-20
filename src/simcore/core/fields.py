@@ -46,7 +46,7 @@ REQUESTS = MappingProxyType({"damage.loads": ("destroy",), "damage.thermal": ("d
 # stated once, at its seam.
 UNITS = MappingProxyType(
     {
-        "-": "no unit: a keyed table, whose rows carry their own",
+        "-": "no unit: a table or record whose rows or members carry their own",
         "1": "dimensionless",
         "ratio": "a fraction from 0 to 1",
         "flag": "0 or 1: false or true",

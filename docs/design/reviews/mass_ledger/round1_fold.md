@@ -4,7 +4,7 @@ Round 1 read `origin/main...dfc76eea` (2026-12-19) through five lenses: Executor
 Physics and resolution, Determinism and replay. Their reports are this directory's `round1_*.md`. Counts: 4 BLOCKER
 (three of them one finding, the scheme tag), 9 SHOULD-FIX, 21 NIT.
 
-Every status below is the author's claim until the delta round's readers set it (O25).
+Every status below is the author's claim; the delta round's readers set them in `delta1_fold.md` (O25).
 
 | Finding | Severity | What was done | Status |
 |---|---|---|---|

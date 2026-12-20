@@ -94,20 +94,25 @@ def test_a_checkpoint_carries_the_pool_and_one_that_lost_it_is_refused():
     ):
         with pytest.raises(ValueError, match="does not match its digests"):  # the members hold the pool and the fill
             Simulation.restore(lost)
+    short = DebrisPool(pool.kg[:-1], pool.j[:-1])  # delta 1, Executor NIT 1: the grid refuses another table's pool
+    with pytest.raises(ValueError, match="rows, got"):
+        Simulation.restore(dataclasses.replace(good, debris=(short, fill)))
 
 
 @pytest.mark.parametrize(
     ("make", "match"),
     [
-        (lambda: DebrisPool((0.0,), (0.0, 0.0)), "one finite, non-negative float"),  # rows of kg and J differ
-        (lambda: DebrisPool((1,), (0.0,)), "one finite, non-negative float"),  # an int would hash as u64, not f64
-        (lambda: DebrisPool((-1.0,), (0.0,)), "one finite, non-negative float"),
-        (lambda: DebrisPool((float("nan"),), (0.0,)), "one finite, non-negative float"),
+        (lambda: DebrisPool((0.0,), (0.0, 0.0)), "one finite float of kg"),  # rows of kg and J differ
+        (lambda: DebrisPool((1,), (0.0,)), "one finite float of kg"),  # an int would hash as u64, not f64
+        (lambda: DebrisPool((-1.0,), (0.0,)), "one finite float of kg"),
+        (lambda: DebrisPool((float("nan"),), (0.0,)), "one finite float of kg"),
+        (lambda: DebrisPool((0.0,), (float("inf"),)), "one finite float of kg"),  # J of either sign, never inf
         (lambda: AirFill(1, 0.0), "an air fill is"),
         (lambda: AirFill(0.0, float("inf")), "an air fill is"),
+        (lambda: AirFill(-1.0, 0.0), "an air fill is"),
         (lambda: checked((DebrisPool((0.0,), (0.0,)), AirFill()), MATERIALS), "rows, got 1"),  # not this table's
     ],
-    ids=["ragged", "int", "negative", "nan", "fill-int", "fill-inf", "wrong-table"],
+    ids=["ragged", "int", "negative", "nan", "inf", "fill-int", "fill-inf", "fill-negative", "wrong-table"],
 )
 def test_a_pool_that_cant_be_one_is_refused(make, match):
     # Round 1, Wire W7: a grid holds, digests and checkpoints only a pool of this table's rows, in floats.

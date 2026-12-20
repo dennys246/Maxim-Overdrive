@@ -23,7 +23,7 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 
 | Unit | meaning |
 |---|---|
-| `-` | no unit: a keyed table, whose rows carry their own |
+| `-` | no unit: a table or record whose rows or members carry their own |
 | `1` | dimensionless |
 | `ratio` | a fraction from 0 to 1 |
 | `flag` | 0 or 1: false or true |

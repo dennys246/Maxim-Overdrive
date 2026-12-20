@@ -1,5 +1,5 @@
 """Destroyed solid mass, and the heat it held, stay on the books (`docs/design/world_model.md` §2, "Mass is never
-silently deleted"; `tile_and_client.md` §5.4's `removed_with_mass`; O226, O249, O250).
+silently deleted"; `tile_and_client.md` §5.4's Δ(debris pool); O226, O249, O250).
 
 When a strike or a fire destroys solid cells, `MaterialGrid.destroy` books their mass and heat to the debris pool, and
 the air that fills them to its air fill (`simcore.core.debris`), so the world's booked totals before and after agree:
@@ -9,6 +9,8 @@ strict red gates until the mass ledger step (the known gaps `destroyed-solid-mas
 """
 
 from __future__ import annotations
+
+import dataclasses
 
 import numpy as np
 import pytest
@@ -35,7 +37,7 @@ SPACINGS = pytest.mark.parametrize("dx_m", [0.2, 0.1])
 # The bar is world_model §4's for energy: a ledger's changes close to 1e-12 of the total, relative, per substep. The
 # mass gates hold mass to it too, and every gate holds it once at the end of its run: a round number, not derived from
 # the books' summation error, so it is listed in B30 to derive. The ledger closes these books to 4.8e-16 at most
-# (measured at 0.2, 0.1 and 0.05 m, round 1 Physics P2); one cold 0.05 m cell's air fill dropped is 1.9e-11.
+# (measured at 0.2, 0.1 and 0.05 m, round 1 Physics P2); one cold 0.05 m cell's air fill dropped is 1.9e-8.
 REL = 1e-12
 
 
@@ -127,6 +129,21 @@ def test_a_strike_keeps_the_heat_it_destroys_on_the_books(dx_m, strike):
         _require_rim(sim)
     lost = booked_before - _booked_j(sim)
     assert _booked_j(sim) == pytest.approx(booked_before, rel=REL), f"{lost / 1e6:.2f} MJ left the books"
+
+
+@SPACINGS
+def test_a_strike_below_0_c_books_its_negative_heat(dx_m):
+    # Delta 1, Determinism X0: heat is booked relative to 0 °C, so a solid destroyed below it adds negative J to the
+    # pool. A pool that refused negative J stopped every tick that destroyed a cell in a world below 0 °C.
+    sim = make(dataclasses.replace(SCENE, ambient_c=-10.0), MATERIALS, dx_m=dx_m, limits=LIMITS)
+    solid_before, kg_before, j_before = _solid_kg(sim), _booked_kg(sim), _booked_j(sim)
+    _act(sim, WHOLE)
+    _require_destroyed(solid_before, sim)
+    pool, fill = world_of(sim).grid.debris
+    assert pool.total_j < 0.0
+    assert fill.j < 0.0
+    assert _booked_kg(sim) == pytest.approx(kg_before, rel=REL)
+    assert _booked_j(sim) == pytest.approx(j_before, rel=REL)
 
 
 @SPACINGS

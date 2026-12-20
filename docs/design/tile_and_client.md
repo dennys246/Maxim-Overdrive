@@ -344,7 +344,7 @@ doesn't reach 625 °C, the exit fails, and the measured balance goes to the owne
   about 390 s, 91 MJ (derived). On `wall_north`, 0.4 m away, the point-source estimate is 20–40 kW/m², which would
   raise the concrete face 235–470 K in 390 s (semi-infinite, derived). That passes concrete's 300 °C degrade
   threshold, but the model's wall stays cold. Phase 2 radiation returns it.
-- **`removed_with_mass`** books a burned-away cell's heat; a destroyed solid's is Δ(debris pool) (world_model §2).
+- **`removed_with_mass`**: heat leaving as gas (`fire_solid.md` §1.1); a destroyed cell's is Δ(debris pool).
 
 ### 5.5 Fuel, char and crack (DPH-S5, PH-S7)
 

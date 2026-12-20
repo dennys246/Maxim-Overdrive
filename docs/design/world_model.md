@@ -73,8 +73,8 @@ Solids live in cells; gas, and later liquid, in zones; no gas in cells; no per-c
 - **Liquids have a level but no position yet** (A-SF). A per-zone pool is a film across the zone's floor. Puddles
   with a position are Phase 2, behind the same kind of interface (`liquid.at`, `liquid.over`).
 - **Mass is never silently deleted** (D22; O249, O251). Destroyed solid mass goes to an inert debris pool in
-  no gas, world-level until zones, holding kg and J (ρc·T·V above 0 °C) per material, its fragment size and aerosol
-  fraction reserved; the air filling the cell is booked apart, as `air_fill` (kg, J).
+  no gas, world-level until zones, holding kg and J (ρc·T·V above 0 °C) per material, its aerosol fraction reserved
+  (fragment size: §7); the air filling the cell is booked apart, as `air_fill` (kg, J).
 - **Zones are authored in metres** in the scene format (`tile_and_client.md` §1.3). Their volumes and gap areas are
   computed from **integer cell counts** at the truth resolution, never from running float sums (DLP-B1, §6).
 
