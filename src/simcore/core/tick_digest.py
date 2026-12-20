@@ -198,13 +198,13 @@ def _cell_member(grid: MaterialGrid, name: str) -> Hashed:
 
 
 def _debris_pool(grid: MaterialGrid) -> Hashed:
-    """§9 member 4b: each material id's destroyed kg and J, in id order (air's row included, always zero)."""
+    """§9 member 4's `debris_pool`: each material id's destroyed kg and J, in id order (air's row, always zero, too)."""
     pool, _ = grid.debris
     return record_member("debris_pool", [(i, kg, j) for i, (kg, j) in enumerate(zip(pool.kg, pool.j, strict=True))])
 
 
 def _air_fill(grid: MaterialGrid) -> Hashed:
-    """§9 member 4c: the air that filled destroyed cells, its kg then its J."""
+    """§9 member 4's `air_fill`: the air that filled destroyed cells, its kg then its J."""
     _, fill = grid.debris
     return record_member("air_fill", [(fill.kg, fill.j)])
 

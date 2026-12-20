@@ -11,7 +11,8 @@ import numpy as np
 import pytest
 
 from simcore.core import physics
-from simcore.core.debris import AirFill, DebrisPool, booked
+from simcore.core.debris import AirFill, DebrisPool, booked, checked
+from simcore.core.grid import MaterialGrid
 from simcore.core.materials import AIR_ID
 from simcore.core.simulation import Simulation
 from tests._sim import ticks, world_of
@@ -56,15 +57,25 @@ def test_an_air_cell_never_reaches_the_debris_pool():
         booked(_empty(), (ids, temps), materials=MATERIALS, cell_volume_m3=V)
 
 
-def test_a_rolled_back_tick_books_nothing():
+def test_a_rolled_back_tick_books_nothing(monkeypatch):
     # The strike on the wall destroys concrete in damage.loads, then the next law raises: the window rolls back, and
     # the pool and its air fill with it (they are restored with the cells, grid._Saved).
     laws = (physics.DEFAULT_LAWS[0], _Raises(), physics.DEFAULT_LAWS[2])
     sim = _sim(laws=laws)
     ticks(sim, 4)
     before = world_of(sim).grid.debris
+    struck: list[int] = []
+    real = MaterialGrid.destroy
+
+    def watched(grid: MaterialGrid, mask: np.ndarray) -> int:
+        struck.append(real(grid, mask))
+        return struck[-1]
+
+    monkeypatch.setattr(MaterialGrid, "destroy", watched)
     with pytest.raises(RuntimeError, match="planted"):
         sim.step([_record(STRIKE, tick=5, target="wall")])
+    if not any(struck):  # a precondition: the rolled-back tick destroyed something (round 1, Executor N1)
+        raise RuntimeError("the strike destroyed nothing: the test can't reach its bar")
     assert world_of(sim).grid.debris == before == _empty()
 
 
@@ -83,3 +94,22 @@ def test_a_checkpoint_carries_the_pool_and_one_that_lost_it_is_refused():
     ):
         with pytest.raises(ValueError, match="does not match its digests"):  # the members hold the pool and the fill
             Simulation.restore(lost)
+
+
+@pytest.mark.parametrize(
+    ("make", "match"),
+    [
+        (lambda: DebrisPool((0.0,), (0.0, 0.0)), "one finite, non-negative float"),  # rows of kg and J differ
+        (lambda: DebrisPool((1,), (0.0,)), "one finite, non-negative float"),  # an int would hash as u64, not f64
+        (lambda: DebrisPool((-1.0,), (0.0,)), "one finite, non-negative float"),
+        (lambda: DebrisPool((float("nan"),), (0.0,)), "one finite, non-negative float"),
+        (lambda: AirFill(1, 0.0), "an air fill is"),
+        (lambda: AirFill(0.0, float("inf")), "an air fill is"),
+        (lambda: checked((DebrisPool((0.0,), (0.0,)), AirFill()), MATERIALS), "rows, got 1"),  # not this table's
+    ],
+    ids=["ragged", "int", "negative", "nan", "fill-int", "fill-inf", "wrong-table"],
+)
+def test_a_pool_that_cant_be_one_is_refused(make, match):
+    # Round 1, Wire W7: a grid holds, digests and checkpoints only a pool of this table's rows, in floats.
+    with pytest.raises(ValueError, match=match):
+        make()

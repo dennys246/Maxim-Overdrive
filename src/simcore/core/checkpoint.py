@@ -1,11 +1,11 @@
 """A loaded state (`docs/design/sim_core.md` §2): an in-memory checkpoint, and the parts a simulation is rebuilt from.
 
 A `Checkpoint` is a frozen value holding everything the per-tick digest (§9) and the caches (§7) read at rest between
-ticks: the cells, the region table and topology version, the sources, `source_exposure`, the tick and the state
-members' digests, and the frame the run last published. It has no file format; step 9's save serializes it (O113).
-`Simulation.checkpoint` takes one and `Simulation.restore` adopts one at its own tick. The cells' arrays are read-only,
-so a checkpoint shares them with the world it was taken from rather than copying them; the next window copies them, as
-it copies any owner.
+ticks: the cells, the region table and topology version, the debris pool and its air fill, the sources,
+`source_exposure`, the tick and the state members' digests, and the frame the run last published. It has no file
+format; step 9's save serializes it (O113). `Simulation.checkpoint` takes one and `Simulation.restore` adopts one at
+its own tick. The cells' arrays are read-only, so a checkpoint shares them with the world it was taken from rather than
+copying them; the next window copies them, as it copies any owner.
 """
 
 from __future__ import annotations

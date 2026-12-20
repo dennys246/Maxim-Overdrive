@@ -23,7 +23,7 @@ import numpy.typing as npt
 
 from simcore.core import fields as registry
 from simcore.core.checks import MAXIM_TARGET_ALIASES, entity_key, finite_real, shown
-from simcore.core.debris import AirFill, Debris, DebrisPool, booked
+from simcore.core.debris import Debris, booked, checked, nothing_destroyed
 from simcore.core.geometry import Field, GridGeometry, Mask, whole_micrometres
 from simcore.core.materials import AIR_ID, MaterialTable
 from simcore.core.readonly import frozen
@@ -339,13 +339,13 @@ class MaterialGrid(GridGeometry, CellStore):
         channels: Mapping[str, npt.NDArray[np.generic]],
         regions: Mapping[str, RegionEntry] | None = None,
         topology_version: int = 0,
-        debris: Debris | None = None,
+        debris: Debris,
         authored: bool = False,
     ) -> None:
         """Cells over ``shape``. ``authored`` says they are a new world's, built by `empty` for construction to paint:
         only such cells may start a simulation at tick 0; a state from later in a run is restored (sim_core.md §2)."""
         GridGeometry.__init__(self, dx, shape)
-        debris = (DebrisPool.empty(materials), AirFill()) if debris is None else debris
+        debris = checked(debris, materials)  # required, so a restore can't forget it and start an empty pool
         CellStore.__init__(self, channels, regions=regions, topology_version=topology_version, debris=debris)
         if any(arr.shape != self.shape for arr in channels.values()):
             raise ValueError(f"the cells' arrays must be {self.shape}")
@@ -365,6 +365,7 @@ class MaterialGrid(GridGeometry, CellStore):
         """The debris pool and its air fill (world_model §2, O249): frozen values, read like the region table."""
         if self._open or self._gate.narrowed:
             self._gate.require_read("debris_pool")
+            self._gate.require_read("air_fill")
         return self._debris
 
     @classmethod
@@ -399,7 +400,7 @@ class MaterialGrid(GridGeometry, CellStore):
         # Each field at its registry default, but temperature at the ambient the scene asks for (construction's).
         values = {f.name: ambient_c if f.name == "temperature" else f.default for f in specs}
         channels = {f.name: np.full(shape, values[f.name], dtype=f.dtype) for f in specs}
-        return cls(dx, shape, materials, channels=channels, authored=True)
+        return cls(dx, shape, materials, channels=channels, debris=nothing_destroyed(materials), authored=True)
 
     # -- writing (inside the window) ----------------------------------------
 

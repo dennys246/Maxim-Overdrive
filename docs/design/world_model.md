@@ -72,9 +72,9 @@ Solids live in cells; gas, and later liquid, in zones; no gas in cells; no per-c
   behind the interface, not a refactor of every consumer.
 - **Liquids have a level but no position yet** (A-SF). A per-zone pool is a film across the zone's floor. Puddles
   with a position are Phase 2, behind the same kind of interface (`liquid.at`, `liquid.over`).
-- **Mass is never silently deleted** (D22's foundation; O249, O251). Destroyed solid mass goes to an inert debris pool in
-  no gas, world-level until zones, holding kg and J (ρc·T·V above 0 °C) per material; the air filling the cell is
-  booked apart, as `air_fill` (J, kg).
+- **Mass is never silently deleted** (D22; O249, O251). Destroyed solid mass goes to an inert debris pool in
+  no gas, world-level until zones, holding kg and J (ρc·T·V above 0 °C) per material, its fragment size and aerosol
+  fraction reserved; the air filling the cell is booked apart, as `air_fill` (kg, J).
 - **Zones are authored in metres** in the scene format (`tile_and_client.md` §1.3). Their volumes and gap areas are
   computed from **integer cell counts** at the truth resolution, never from running float sums (DLP-B1, §6).
 
@@ -228,7 +228,7 @@ On the 16×10×4 m synthetic tile (DLP, measured):
 
 | # | PR | What |
 |---|---|---|
-| 1 | `phase1/act-validation` | **Done** (review complete, awaiting the owner). |
+| 1 | `phase1/act-validation` | **Done**. |
 | 2 | | Parts 1, 2 and 3 of this design accepted. |
 | 2b | `phase1/boundaries` | Structure: the engine package re-homed by layer, the config split, the intents layer, the bridge split, the import contracts (`boundaries.md` §11.1). |
 | 2c | `phase1/gates` | Behaviour, limited to what has a caller then: the ownership write window, frames published as copies, validating constructors, the gate contract and registry (`boundaries.md` §11.1). |

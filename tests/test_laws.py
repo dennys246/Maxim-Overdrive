@@ -289,6 +289,7 @@ def _set(arr: np.ndarray, value: float) -> None:
     [
         (lambda g: _set(g.integrity, 0.5), UndeclaredRead, "'heat' doesn't declare 'integrity'"),
         (lambda g: g.regions, UndeclaredRead, "'regions'"),
+        (lambda g: g.debris, UndeclaredRead, "'debris_pool'"),  # the pool and its air fill (world_model §2)
         (lambda g: _set(g.material, 0), ValueError, "read-only"),  # Topology's field: never writable by subscript
         (lambda g: g.destroy(np.ones(g.shape, dtype=bool)), UndeclaredWriter, "only Topology applies it"),
         (lambda g: g.paint(np.ones(g.shape, dtype=bool), "wood"), UndeclaredWriter, "only Topology applies it"),
@@ -297,7 +298,7 @@ def _set(arr: np.ndarray, value: float) -> None:
         (lambda g: topology.apply(g, [topology.Destroy(np.ones(g.shape, dtype=bool))]), UndeclaredWriter, "nests"),
         (lambda g: g.as_writer(physics._TOKENS["damage.thermal"]).__enter__(), UndeclaredWriter, "nests"),
     ],
-    ids=["read", "regions", "material", "destroy", "paint", "unlock", "g3-topology", "g4-other-law"],
+    ids=["read", "regions", "debris", "material", "destroy", "paint", "unlock", "g3-topology", "g4-other-law"],
 )
 def test_a_law_reads_and_writes_only_what_it_declares(body, raises, match):
     """Heat writes temperature; anything else it reaches for raises, and changes nothing. Proven by deleting each
@@ -310,6 +311,15 @@ def test_a_law_reads_and_writes_only_what_it_declares(body, raises, match):
     assert np.array_equal(g.integrity, before[0])
     assert np.array_equal(g.material, before[1])
     assert g.topology_version == before[2]
+
+
+def test_reading_the_debris_takes_both_its_fields():
+    # `MaterialGrid.debris` hands out the pool and its air fill together, so a reader declares both: one that declares
+    # the pool alone is refused the air fill (round 1, Executor SF, Wire W6).
+    g = _grid()
+    with pytest.raises(UndeclaredRead, match="'air_fill'"):
+        _run(g, lambda grid: grid.debris, reads=("material", "temperature", "debris_pool"))
+    _run(g, lambda grid: grid.debris, reads=("material", "temperature", "debris_pool", "air_fill"))
 
 
 def test_a_law_writes_its_own_field_and_a_read_only_one_raises():

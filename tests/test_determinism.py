@@ -56,7 +56,8 @@ def run(dx_m: float) -> Simulation:
 
 
 def digest(sim: Simulation) -> str:
-    """Everything the next tick depends on: cells, regions (in insertion order), sources, the clock and the frame."""
+    """Everything the next tick depends on: cells, regions (in insertion order), the debris, sources, the clock and the
+    frame."""
     h = hashlib.sha256()
     w = world_of(sim)
     g = w.grid
@@ -67,6 +68,7 @@ def digest(sim: Simulation) -> str:
         h.update(name.encode())
         h.update(mask.tobytes())
         h.update(f"{region.footprint}{region.solid}".encode())  # where fires land and what a strike reaches
+    h.update(repr(g.debris).encode())  # the debris pool and its air fill: the books destruction keeps (round 1, D3)
     for name, src in w.sources.items():
         h.update(f"{name}{src.point_m}{src.radius_m}{src.power_w}".encode())
     h.update(f"{sim.tick} {sim.frames.latest.tick} {sim.frames.latest.time_s!r}".encode())

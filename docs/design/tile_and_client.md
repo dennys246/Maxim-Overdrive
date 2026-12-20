@@ -334,8 +334,8 @@ doesn't reach 625 °C, the exit fails, and the measured balance goes to the owne
 
 ### 5.4 The ledger (DPH-S1, DPH-S2; AR-B3)
 
-**Inputs** `sources` (the pilot's P·D·0.1 s) + `combustion` (volatiles and char) = **storage** Δ(cells) + Δ(skins) +
-Δ(bodies) + **outputs** `open_air_loss` + `plume_convective` + `flame_radiative` (received by bodies, and
+**Inputs** `sources` (the pilot's P·D·0.1 s) + `combustion` (volatiles and char) + `air_fill` = **storage** Δ(cells) +
+Δ(skins) + Δ(bodies) + Δ(debris pool) + **outputs** `open_air_loss` + `plume_convective` + `flame_radiative` (received by bodies, and
 `unreceived`) + `removed_with_mass`. Tolerance: world_model §4, also cumulatively.
 `unreceived` is decided by the flames design (after R0–R1).
 - **The deposit test is not an identity:** Σ deposited = q''_f × A_burning × dt, with A_burning taken independently
@@ -344,8 +344,7 @@ doesn't reach 625 °C, the exit fails, and the measured balance goes to the owne
   about 390 s, 91 MJ (derived). On `wall_north`, 0.4 m away, the point-source estimate is 20–40 kW/m², which would
   raise the concrete face 235–470 K in 390 s (semi-infinite, derived). That passes concrete's 300 °C degrade
   threshold, but the model's wall stays cold. Phase 2 radiation returns it.
-- **`removed_with_mass`** books a burned-away or destroyed cell's sensible heat; a destroyed solid's goes
-  to the debris pool (world_model §2).
+- **`removed_with_mass`** books a burned-away cell's heat; a destroyed solid's is Δ(debris pool) (world_model §2).
 
 ### 5.5 Fuel, char and crack (DPH-S5, PH-S7)
 

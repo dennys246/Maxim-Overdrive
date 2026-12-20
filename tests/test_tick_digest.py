@@ -233,7 +233,7 @@ def test_a_regions_solidity_is_in_its_member():
     flipped = {n: RegionEntry(r.id, r.footprint, not r.solid) for n, r in grid.regions.items()}
     twin = MaterialGrid(
         grid.dx, grid.shape, grid.materials, channels={f.name: grid.field(f.name) for f in fields.cell_fields()},
-        regions=flipped,
+        regions=flipped, debris=grid.debris,
     )  # fmt: skip
     assert _regions_member(twin) != _regions_member(grid)
 
@@ -242,3 +242,18 @@ def _regions_member(grid: MaterialGrid) -> Member:
     held = StateDigest()
     held.rest(grid, SourceExposure({}, tick=1))
     return {m.name: m for m in held.members()}["regions"]
+
+
+def test_every_digested_registry_field_is_a_member_and_every_saved_one_a_checkpoints():
+    # Round 1 of the mass ledger (Determinism N2, Wire's deletion probe): a field the registry marks digested is a
+    # state member, and one it marks saved is carried by a checkpoint, so a new field (the debris pool, its air fill)
+    # can't be added to one and left out of the other. Cell fields ride in the checkpoint's `fields`; the region
+    # table and the debris in their own slots; the sources are §9's own rows, not registry fields.
+    sim = _sim()
+    members = {m.name for m in sim.checkpoint().members}
+    live = [f for f in fields.FIELDS if not f.reserved]
+    assert {f.name for f in live if f.digested} <= members
+    slot = {"regions": "regions", "debris_pool": "debris", "air_fill": "debris"}  # each non-cell field's slot
+    slots = {f.name for f in dataclasses.fields(sim.checkpoint())}
+    cells = {f.name for f in fields.cell_fields()}
+    assert all(f.name in cells or slot.get(f.name) in slots for f in live if f.saved)

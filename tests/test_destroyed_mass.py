@@ -33,9 +33,9 @@ STRIKES = pytest.mark.parametrize("strike", [WHOLE, PARTIAL], ids=["whole", "par
 SPACINGS = pytest.mark.parametrize("dx_m", [0.2, 0.1])
 
 # The bar is world_model §4's for energy: a ledger's changes close to 1e-12 of the total, relative, per substep. The
-# mass gate holds mass to it too, once at the end of its run (the mass ledger step's brief may set a bar of its own).
-# A correct per-cell booking closes these books to 1.6e-16 (measured at 0.2, 0.1 and 0.05 m); one cell's share is
-# 4.8 kg of 8,770 kg (5e-4).
+# mass gates hold mass to it too, and every gate holds it once at the end of its run: a round number, not derived from
+# the books' summation error, so it is listed in B30 to derive. The ledger closes these books to 4.8e-16 at most
+# (measured at 0.2, 0.1 and 0.05 m, round 1 Physics P2); one cold 0.05 m cell's air fill dropped is 1.9e-11.
 REL = 1e-12
 
 
@@ -133,7 +133,7 @@ def test_a_strike_keeps_the_heat_it_destroys_on_the_books(dx_m, strike):
 def test_destruction_by_fire_keeps_its_heat_on_the_books(dx_m):
     # O250: the fire alone, 500 kW for 180 s, destroys crate cells thermally (`damage.thermal` asks Topology). Before
     # the ledger 30.94 MJ left the books at 0.2 m (7 cells) and 81.84 MJ at 0.1 m (136), of the fire's 90.0 MJ. The
-    # two spacings destroy different cells (2.6x): that is the known gap
+    # two spacings destroy different amounts (19x the cells, 2.43x the mass, 2.65x the heat lost): that is the known gap
     # `fires-diverge-across-rigs-mid-burn-so-fire-outcomes-don-t`'s, not this gate's, which holds each spacing's books.
     sim = make(SCENE, MATERIALS, dx_m=dx_m, limits=LIMITS)
     solid_before, booked_before = _solid_kg(sim), _booked_j(sim)
