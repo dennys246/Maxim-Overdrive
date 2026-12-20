@@ -149,6 +149,10 @@ FIELDS = (
     # sim_core.md §7: each cell's one owner, 0 for none. Topology paints and names, so it is its only runtime writer.
     FieldSpec("region_id", "uint16", "region id", "cells", True, True, (TOPOLOGY, *_BUILT)),
     FieldSpec("regions", "region table", "-", "table", True, True, (TOPOLOGY, *_BUILT)),
+    # world_model.md §2 (O249): destroyed solid mass and heat per material, and the air that filled the cells. Topology
+    # books them as it destroys; a checkpoint's loader restores them; construction destroys nothing.
+    FieldSpec("debris_pool", "table keyed by material id", "-", "pool", True, True, (TOPOLOGY, LOADER)),
+    FieldSpec("air_fill", "kg and J", "-", "pool", True, True, (TOPOLOGY, LOADER)),
     # fire_solid §1.1's keyed tables, reserved (6.0a): `contact` is derived (F15), so neither saved nor digested
     *(
         FieldSpec(name, f"table keyed by {key}", "-", "fuel table", saved, saved, (), reserved=True)

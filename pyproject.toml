@@ -166,6 +166,7 @@ source_modules = [
 forbidden_modules = [
     "simcore.core.body",
     "simcore.core.damage", "simcore.core.damage.loads", "simcore.core.damage.strike", "simcore.core.damage.thermal",
+    "simcore.core.debris",
     "simcore.core.deposit", "simcore.core.exposure", "simcore.core.fuel_closure", "simcore.core.fuel_composition",
     "simcore.core.fuel_feeds", "simcore.core.fuel_fields", "simcore.core.fuel_thermal", "simcore.core.geometry",
     "simcore.core.grid", "simcore.core.heat",
@@ -191,6 +192,7 @@ forbidden_modules = [
     "simcore.core.item_types",
     "simcore.core.checkpoint", "simcore.core.chemistry", "simcore.core.config", "simcore.core.converters",
     "simcore.core.damage", "simcore.core.damage.loads", "simcore.core.damage.strike", "simcore.core.damage.thermal",
+    "simcore.core.debris",
     "simcore.core.fuel_catalogue", "simcore.core.fuel_closure", "simcore.core.fuel_composition",
     "simcore.core.fuel_feeds", "simcore.core.fuel_fields", "simcore.core.fuel_thermal",
     "simcore.core.deposit",

@@ -11,6 +11,8 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `temperature` | float64 | degC | cells | yes | yes | 20 | heat, construction, loader |
 | `region_id` | uint16 | region id | cells | yes | yes | 0 | topology, construction, loader |
 | `regions` | region table | - | table | yes | yes | - | topology, construction, loader |
+| `debris_pool` | table keyed by material id | - | pool | yes | yes | - | topology, loader |
+| `air_fill` | kg and J | - | pool | yes | yes | - | topology, loader |
 | `fuel_objects` | table keyed by object_id u32 | - | fuel table | yes | yes | - | reserved |
 | `fuel_segments` | table keyed by (object_id, seg) | - | fuel table | yes | yes | - | reserved |
 | `fuel_nodes` | table keyed by (object_id, seg, part, node) | - | fuel table | yes | yes | - | reserved |

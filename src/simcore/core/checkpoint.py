@@ -19,6 +19,7 @@ import numpy.typing as npt
 
 from simcore.core import fields as registry
 from simcore.core.config import SimConfig
+from simcore.core.debris import Debris
 from simcore.core.exposure import Share, Source, SourceExposure
 from simcore.core.frames import Frame
 from simcore.core.grid import MaterialGrid, RegionEntry
@@ -43,6 +44,7 @@ class Checkpoint:
     fields: Mapping[str, npt.NDArray[np.generic]]  # every registry cell field, read-only
     regions: tuple[tuple[str, RegionEntry], ...]  # in naming order
     topology_version: int
+    debris: Debris  # the debris pool and its air fill (world_model §2, O249)
     sources: Mapping[str, HeatSource]
     exposure_start: int  # the current physics step's first tick
     live: tuple[tuple[str, Source, int], ...]  # each live source value and the tick it took effect
@@ -80,6 +82,7 @@ class Checkpoint:
             channels=self.fields,
             regions=dict(self.regions),
             topology_version=self.topology_version,
+            debris=self.debris,
         )
         return World(grid, limits=self.limits, sources=self.sources)
 
@@ -113,6 +116,7 @@ def take(
         fields=MappingProxyType({f.name: grid.field(f.name) for f in registry.cell_fields()}),
         regions=regions,
         topology_version=grid.topology_version,
+        debris=grid.debris,
         sources=world.sources,
         exposure_start=exposure.start,
         live=exposure.live(),

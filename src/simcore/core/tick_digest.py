@@ -182,7 +182,9 @@ class StateDigest:
             source_row(s.key, s.source.point_m, s.source.radius_m, s.source.power_w, s.ticks) for s in exposure.closed
         )
         n += held.refresh("source_exposure", closed, lambda: record_member("source_exposure", closed))
-        return n + held.refresh("regions", grid.field_version("regions"), partial(_regions, grid))
+        n += held.refresh("regions", grid.field_version("regions"), partial(_regions, grid))
+        n += held.refresh("debris_pool", grid.field_version("debris_pool"), partial(_debris_pool, grid))
+        return n + held.refresh("air_fill", grid.field_version("air_fill"), partial(_air_fill, grid))
 
     def members(self) -> tuple[Member, ...]:
         return self._held.members()
@@ -193,6 +195,18 @@ class StateDigest:
 
 def _cell_member(grid: MaterialGrid, name: str) -> Hashed:
     return array_member(name, grid.field(name))
+
+
+def _debris_pool(grid: MaterialGrid) -> Hashed:
+    """§9 member 4b: each material id's destroyed kg and J, in id order (air's row included, always zero)."""
+    pool, _ = grid.debris
+    return record_member("debris_pool", [(i, kg, j) for i, (kg, j) in enumerate(zip(pool.kg, pool.j, strict=True))])
+
+
+def _air_fill(grid: MaterialGrid) -> Hashed:
+    """§9 member 4c: the air that filled destroyed cells, its kg then its J."""
+    _, fill = grid.debris
+    return record_member("air_fill", [(fill.kg, fill.j)])
 
 
 def _regions(grid: MaterialGrid) -> Hashed:

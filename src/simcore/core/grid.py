@@ -23,6 +23,7 @@ import numpy.typing as npt
 
 from simcore.core import fields as registry
 from simcore.core.checks import MAXIM_TARGET_ALIASES, entity_key, finite_real, shown
+from simcore.core.debris import AirFill, Debris, DebrisPool, booked
 from simcore.core.geometry import Field, GridGeometry, Mask, whole_micrometres
 from simcore.core.materials import AIR_ID, MaterialTable
 from simcore.core.readonly import frozen
@@ -37,6 +38,7 @@ REGION_NAME = Text(reserved=tuple(MAXIM_TARGET_ALIASES))
 
 # Topology's fields: never handed out writable, so they change only through its edits, which count its batches.
 _EDITED_ONLY = frozenset({"material", "original_material", "region_id"})
+_TABLES = frozenset({"regions", "debris_pool", "air_fill"})  # Topology's non-cell fields
 MAX_REGION_ID = 2**16 - 1  # region_id is u16 (sim_core.md §7); id 0 is unowned. judge refuses before Topology would
 
 
@@ -101,8 +103,9 @@ class CellState(Protocol):
     def regions(self) -> Mapping[str, Region]: ...
 
 
-# What a cell window's rollback restores: the channels, the region table, the versions and the topology version.
-_Saved = tuple[dict[str, npt.NDArray[np.generic]], dict[str, RegionEntry], dict[str, int], int]
+# What a cell window's rollback restores: the channels, the region table, the versions, the topology version and the
+# debris pool with its air fill (frozen values, restored by reference).
+_Saved = tuple[dict[str, npt.NDArray[np.generic]], dict[str, RegionEntry], dict[str, int], int, Debris]
 
 
 def _checked_channels(channels: Mapping[str, npt.NDArray[np.generic]]) -> dict[str, npt.NDArray[np.generic]]:
@@ -141,12 +144,13 @@ class CellStore(WindowOwner[_Saved]):
         *,
         regions: Mapping[str, RegionEntry] | None = None,
         topology_version: int = 0,
+        debris: Debris,
     ) -> None:
         """Cells holding ``channels``, one array per registry cell field (a new grid's, or a checkpoint's), with the
-        region table ``regions`` and the topology version they were left at."""
+        region table ``regions``, the topology version they were left at and the debris pool with its air fill."""
         WindowOwner.__init__(self)
         self._gate = Gate()
-        self._topology_version = topology_version
+        self._topology_version, self._debris = topology_version, debris
         self._edited = False  # Topology's open block has painted, named or destroyed something
         self._handed: set[str] = set()  # fields handed out writable in the open narrowed block
         self._views: dict[str, npt.NDArray[np.generic]] = {}  # in the window: each field's frozen read-only copy
@@ -222,7 +226,7 @@ class CellStore(WindowOwner[_Saved]):
         """A key that moves whenever ``name``'s values may have changed (it may move when they didn't): the grid's
         rollbacks, which never go back, and a count a rollback restores. So no key a rolled-back window reached is
         ever reached again, and a cache keyed on these, whoever owns it, can't serve a state it wasn't built from."""
-        if name == "regions":  # the table moves only in Topology's batches, which bump the topology version
+        if name in _TABLES:  # they move only in Topology's batches, which bump the topology version
             return self._rollbacks, self._topology_version
         return self._rollbacks, self._versions[name]
 
@@ -297,7 +301,7 @@ class CellStore(WindowOwner[_Saved]):
 
     def _open_window(self, writer: WriterToken | None) -> _Saved:
         self._gate.open(writer)
-        saved = (self._channels, self._regions, dict(self._versions), self._topology_version)
+        saved = (self._channels, self._regions, dict(self._versions), self._topology_version, self._debris)
         self._channels = {name: self._counted(arr.copy()) for name, arr in self._channels.items()}
         self._regions = dict(self._regions)
         self._views.clear()
@@ -315,7 +319,7 @@ class CellStore(WindowOwner[_Saved]):
         return install
 
     def _roll_back(self, saved: _Saved) -> None:
-        self._channels, self._regions, self._versions, self._topology_version = saved
+        self._channels, self._regions, self._versions, self._topology_version, self._debris = saved
         self._rollbacks += 1
 
     def _close_window(self) -> None:
@@ -335,12 +339,14 @@ class MaterialGrid(GridGeometry, CellStore):
         channels: Mapping[str, npt.NDArray[np.generic]],
         regions: Mapping[str, RegionEntry] | None = None,
         topology_version: int = 0,
+        debris: Debris | None = None,
         authored: bool = False,
     ) -> None:
         """Cells over ``shape``. ``authored`` says they are a new world's, built by `empty` for construction to paint:
         only such cells may start a simulation at tick 0; a state from later in a run is restored (sim_core.md §2)."""
         GridGeometry.__init__(self, dx, shape)
-        CellStore.__init__(self, channels, regions=regions, topology_version=topology_version)
+        debris = (DebrisPool.empty(materials), AirFill()) if debris is None else debris
+        CellStore.__init__(self, channels, regions=regions, topology_version=topology_version, debris=debris)
         if any(arr.shape != self.shape for arr in channels.values()):
             raise ValueError(f"the cells' arrays must be {self.shape}")
         self._materials, self._authored = materials, authored
@@ -353,6 +359,13 @@ class MaterialGrid(GridGeometry, CellStore):
     @property
     def materials(self) -> MaterialTable:
         return self._materials
+
+    @property
+    def debris(self) -> Debris:
+        """The debris pool and its air fill (world_model §2, O249): frozen values, read like the region table."""
+        if self._open or self._gate.narrowed:
+            self._gate.require_read("debris_pool")
+        return self._debris
 
     @classmethod
     def empty(
@@ -442,11 +455,15 @@ class MaterialGrid(GridGeometry, CellStore):
         return rid
 
     def destroy(self, mask: Mask) -> int:
-        """Turn solid cells in ``mask`` to air. Returns how many cells were destroyed. Topology's (sim_core.md §5.1)."""
-        self._require_edit("a destruction", "material", "integrity")
-        hit = mask & (self._channels["material"] != AIR_ID)
+        """Turn solid cells in ``mask`` to air, booking their mass and heat to the debris pool and the air that fills
+        them to its air fill (world_model §2, O249). Returns how many cells were destroyed. Topology's (§5.1)."""
+        self._require_edit("a destruction", "material", "integrity", "debris_pool", "air_fill")
+        material = self._channels["material"]
+        hit = mask & (material != AIR_ID)
         n = int(hit.sum())
         if n:
+            cells = (material[hit], self._channels["temperature"][hit])  # read before the cells become air
+            self._debris = booked(self._debris, cells, materials=self._materials, cell_volume_m3=self.cell_volume_m3)
             self._set_cells(hit, (("material", AIR_ID), ("integrity", 0.0)))
             self._edited = True
         return n
