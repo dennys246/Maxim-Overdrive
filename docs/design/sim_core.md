@@ -14,7 +14,7 @@ writer and replay; the work counters; the move of every writer under `Simulation
 §7.1, §11.1), whose seams §5 and §6 define.
 
 **Doesn't build:** bodies and movement (5b); the protocol (step 7); agents and lanes (`phase1/agents`,
-`phase1/lanes`); the save (step 9); randomness (seeded from the run seed, `boundaries.md` §6.3); new physics.
+`phase1/lanes`); the save (step 9); randomness (seeded, `boundaries.md` §6.3); new physics.
 
 ## 2. Composition: no god object
 
@@ -299,7 +299,7 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
   per tick its records in key order and one line `{kind: tick_digest, tick, status, digest, raised, lanes,
   lane_chains}`: `published` with §9's digest (64 lowercase hex), `unpublished` when publication raised after the
   commit, or `rolled_back` when the tick raised before it (the last line), naming the exception's class as a wire name.
-  Standing lanes: the header's, plus each per-NPC lane from its applied `join` to its `leave`. A lane's chain is
+  Standing lanes: the header's, plus each per-NPC lane from its `join`'s tick through its `leave`'s. A lane's chain is
   SHA-256(last chain ‖ its `TickReport` digest), raw bytes, from 32 zero bytes at the segment's start or the lane's
   entry, advanced on published ticks only. A published line's `lanes` is SHA-256 over the standing chains in name
   order, in hex; `lane_chains` lists each standing lane's `{name, chain}` in hex on a segment's first published line,
@@ -308,6 +308,6 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
   `boundaries.md` §6.2, §6.3.
 - **Versions:** v0 migrates to v1 (each line checked at its own version, tick lines gain null lanes,
   `sem.vocabulary` becomes `binding_vocabulary`, a non-null v0 SEM slot refused `bad_shape`); v2 (5b's `join` and
-  `leave`, vocabulary v1, record v1) migrates v1 alike; the agent fields' version migrates its predecessor (`join`s get `lanes` `[]`).
+  `leave`, vocabulary v1, record v1) migrates v1 alike; v3 (the agent fields, record v2, `unidata_version`) migrates v2 alike (`join`s get `lanes` `[]`).
 - **6.0a's tables** declare their `Format`s beside their types and join the registry (§6).
 

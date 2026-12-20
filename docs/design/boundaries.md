@@ -130,8 +130,8 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
   on the agent lane's thread. It owns the strip, the push, per-NPC noise and step scheduling, which decide dial
   invisibility and tier-2 reruns, so a `time.monotonic()` there must go red. Each entry is proven by a planted call.
   The worker channel's two modules sit outside it, in layer 8: `simcore.host.agent_channel` (spawn, framing, the
-  codec's decoder: a gate module, §5.3) and `simcore.host.agent_worker` (the worker's entry, run as a module and never
-  imported by the host process: rlimits, the socket, the atomic save).
+  codec's decoder: a gate module, §5.3) and `simcore.host.agent_worker` (the worker's entry, never imported by the host
+  process).
 - **No file IO in the core (D-B2, S-8, S9).** Loaders are gates in layer 7. The core receives frozen, loaded tables
   as required keyword-only parameters (`materials=`, `limits=`, no defaults). `MaterialTable.load()` with no path
   disappears.
@@ -287,7 +287,7 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
 |---|---|---|---|---|---|
 | NPC tool calls | a worker's `step_output` and `thought_output` | the channel's bound actor (foundations TB2-S8) | per-kind authority (§6.1) | `simcore.host.agent_channel`'s decoder, then stage 1 in `simcore.core.intents`; `execute` in the worker is defence in depth (ATR-S7) | the agent line |
 | **The NPC tool roster** (foundations TB2-B1) | Maxim's tool registry | — | **a closed allowlist**: the membrane's affordances plus reviewed cognition tools; nothing that reaches the host's files, processes, network or Maxim's operational mode | the agent adapter refuses to step an agent whose registry holds any other tool, or an `operational_mode` with filesystem reach; proven by a planted `BashTool` | `phase1/agents` (red gate against real Maxim until tier A) |
-| **Agent homes** (foundations TB2-B2) | Maxim's `data_home()`; saves | — | one home per agent, under the save; never `~/.maxim` | until `AgentHome` routes every store, each real agent runs in its own worker process, its working directory and environment as `npcs_and_sem.md` §6.6 sets them; a test asserts two NPCs resolve different homes. Agent homes from outside this machine are a **gate-to-be**: a foreign save loads the world only and re-seeds agents from the roster; a home loads only from a save this machine wrote, checked by a per-install HMAC, until Maxim's persistence is pickle-free | `phase1/agents`; save v1 |
+| **Agent homes** (foundations TB2-B2) | Maxim's `data_home()`; saves | — | one home per agent, under the save; never `~/.maxim` | until `AgentHome` routes every store, each real agent runs in its own worker process, its working directory and environment as `agent_channel.md` §2–§3 sets them; a test asserts two NPCs resolve different homes. Agent homes from outside this machine are a **gate-to-be**: a foreign save loads the world only and re-seeds agents from the roster; a home loads only from a save this machine wrote, checked by a per-install HMAC, until Maxim's persistence is pickle-free | `phase1/agents`; save v1 |
 | `target=<Entity>` and other Maxim objects | the worker | — | — | a stable id on the wire, re-checked in the host (namesake, identity) before the intent is frozen (TB-S5) | the agent line |
 | Imagined objects | world-side generator (O57) | the bound actor | the actor's budget | `imagine` intent: `imagination.parse` at stage 1, `judge` at stage 2 (TB-S6) | `phase1/boundaries` (kind), sim-clock (log) |
 | **The worker channel** (`agent_channel.md`; Exec B1, TB3-B1) | a real agent's worker process | one actor per channel, bound at spawn | — | the strictest contract: `agent_channel.md` §6's codec in `simcore.host.agent_channel`, every kind both ways (what a worker attests of itself detects drift, not compromise) | `phase1/agents` (with the test double behind it) |
@@ -355,7 +355,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
    against the world at apply. NPC and player intents share the validators and the log.
 2. **Authority per record kind,** from an actor role the host stamps:
 
-<!-- contract: record.kinds: intent speak control thought_cancelled thought_failed join leave agent_ready agent_failed floor_event reply_landed | not: tile_and_client.md latency_policy inference_placement.md set_material npcs_and_sem.md -->
+<!-- contract: record.kinds: intent speak control thought_cancelled thought_failed join leave agent_ready agent_failed floor_event reply_landed | not: tile_and_client.md latency_policy inference_placement.md set_material agent_channel.md -->
 | Kind | Who may emit it |
 |---|---|
 | `intent` (the kinds of `tile_and_client.md` §3.2, and since step 6b the imagine intent, whose payload is a typed spec) | any actor; an imagined object within the actor's budget |
@@ -365,7 +365,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 | `thought_failed` (reasons: `inference_placement.md` §2.6) | the host's thought gate (foundations TB2-B3, Wire S4) |
 | `join` / `leave` | the network lane |
 | host commands: advance (in ticks), rig selection, save, load, admin `set_material` | the host |
-| host records: `agent_ready`, `agent_failed`, `floor_event`, `reply_landed` (`npcs_and_sem.md` §6.6), redaction records (below) | the host |
+| host records: `agent_ready`, `agent_failed`, `floor_event`, `reply_landed` (`agent_channel.md` §11), redaction records (below) | the host |
 
 - **Redaction records** (`npcs_and_sem.md` O26). Each purged span becomes a record (actor, tick, length) in the
   log. A reply that quoted the purged words is redacted too. A rerun reads recorded replies, never a model on purged
@@ -400,10 +400,10 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   - `invocation`: optional, an agent's Maxim invocation pid (null for players and for real Maxim until G17). The
     host copies it and never mints one, nor a stand-in (no uuid, no executor `invocation_id`). The channel holds a
     non-null value to `agent_channel.md` §9's pid check before logging; a log line failing its grammar is refused
-    (`not_a_pid`; record v2, as a checked pid was refused in v1).
+    (`not_a_pid`, record v2).
 - **The record's `seq`** is the client message's (`tile_and_client.md` §3.3); an NPC's is the host's, from a
   per-actor counter that rises and is never reused in the lineage (saved with the host header), so `(actor_id, seq)`
-  names one record.
+  names one record in a lineage. An NPC's `speak` takes the next value; its receipt stays host-side.
 - **`join` and `leave` lines** are network-lane records: no `seq` or `apply_us`, keyed `(apply_tick, kind_rank, 0,
   actor_id, 0)`, so they never tie. Lifecycle lines are keyed alike with the joined `actor_id`, unstamped, one per
   kind, actor and tick at most (O201); an `agent_ready` comes at a tick after its actor's last `agent_failed`. The host stamps `actor_id` at the door, before logging, from
@@ -432,7 +432,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   §4.2's arrival-order `host_seq`):** `(apply_tick, kind_rank, apply_us, actor_id, seq)`. Controls and joins rank before
   intents: `kind_rank` `[engineering]` is `join` 0, `agent_ready` 1, `agent_failed` 2, `leave` 3 (O201), `time` 10,
   moves, posture and gaze 20, `kindle`, `strike`, `douse`, `imagine`, grab, drop and regulate 30, and `ignite`
-  (vocabulary v0 only) 30, speech 30, the host's thought, floor and landing records 35, host commands (§6.1's: advance, rig selection, save, load, admin `set_material`) 40, so a
+  (vocabulary v0 only) 30, speech 30, the host's thought, floor and landing records 35 (ties break by thought id), host commands (§6.1's: advance, rig selection, save, load, admin `set_material`) 40, so a
   tick's world actions apply before the host's own operations (owner, 2026-11-21, via phase1/sim-clock). The log is
   written in that order, so a replay never sorts. Float accumulations over named collections (today the deposit over
   `sources`) iterate in sorted-key order. Ordering keys are integers (D-N2).
@@ -455,14 +455,15 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   (world_model F16), the body instance; and each law's name, version and cadence in tuple order (body, need and coupling
   laws in `sem_stimuli.md` §4.1's), and derived fields' F15 `derivation_version`s as they land, in the world part,
   refused on mismatch.
-- **The agent fields** (O43, O45; other documents link here). `root_id` is minted from the OS's random source at
-  construction, never the world's generator, and logged, so a lineage shares it and tests pin it. `segment` is 0
-  from construction and one more per restore. An NPC's `life` counts earlier `agent_ready` lines for its actor in the
-  segment, so a restart renames that NPC alone. Its `session_id` is the first 32 hex digits after the prefix of
-  `sha256/c14n-1` over `{root_id, segment, npc_key, life}`, no `:`; a player's, as a memory source, the same over
-  `{root_id, segment, actor_id}`. The run seed is the integer of the first 32 over `{root_id}` (`npcs_and_sem.md` §3.4
-  keys every agent stream from it); the workers' `PYTHONHASHSEED` is 1 plus the first 8's integer modulo 4294967295.
-  Seeds are inputs, never environment entries.
+- **The agent fields** (O43, O45, O243; other documents link here). The host mints `root_id`, 32 lowercase hex, from
+  the OS's random source when a lineage is constructed, and hands it to `Simulation` as a required keyword; it is
+  logged, so a lineage shares it and tests pin it. `segment` is 0 from construction and one more per restore. Every
+  spawn whose `hello` passes logs `agent_ready` (`agent_channel.md` §11); an NPC's `life` counts earlier ones for its
+  actor in the segment. Its `session_id` is the first 32 hex digits after the prefix of `sha256/c14n-1` over
+  `{root_id, segment, npc_key, life}` (strings, then integers), no `:`; a player's, the same over `{root_id, segment,
+  actor_id}`. The run seed is its own input, a whole number below 2⁵³ that a caller chooses (paired arms share it)
+  or the host draws like `root_id` (`npcs_and_sem.md` §3.4); the workers'
+  `PYTHONHASHSEED` is `(run_seed mod 4294967295) + 1`, the one seed in an environment.
 - **The SEM stimulus slots:** `lanes`, each row lane's key once, in name order, from the rows (null without), and in a
   restored segment each standing per-NPC lane's `{name, key}`, judged
   by `sem_stimuli.md` §5. Null until `phase1/agents`, then judged through the lane keys holding them, else reported:
@@ -534,7 +535,7 @@ contract Maxim must offer is in `npcs_and_sem.md` §6.1.
 |---|---|---|---|
 | `AgentPort` | `engine.sim` | the host | `npcs_and_sem.md` §6.6's one signature (O39) |
 
-- **`StepOutput`** is a frozen value: intents (with `apply_us`), `speak` acts, thought requests, and memory writes.
+- **`StepOutput`** is a frozen value: intents (with `apply_us`), thought requests, and memory writes.
   The agent never applies anything and never runs on its own thread (O6): `settle` is the only writer, host-called,
   and the continuation's host-owned header (budgets, `basis_seq`, landing ticks) stays in the host
   (`npcs_and_sem.md` §6.6).
@@ -640,7 +641,7 @@ Fields and tests laid now (detail and test designs in `npcs_and_sem.md` §2–§
   pymaxim installed; the gate pins 2.17, `constraints/py3.12.txt`), plus a lint comparing each adapter's imported
   symbols against its declared list.
 - **As built,** `maxim-through-adapters` allows `simcore.adapters.sem` alone. Each adapter joins `allowed_importers`
-  by name, with its test, when it is built: the worker module (`sem_stimuli.md` §7.3) and `engine.adapters.inference`
+  by name, with its test, when it is built: `simcore.host.agent_worker` (`agent_channel.md` §1) and `engine.adapters.inference`
   (`inference_gateway.md` §1). Once the adapter is split, the host imports Maxim's types only through
   `simcore/adapters/sem/_compat.py`, and `maxim` itself only in workers and inference gateways (`npcs_and_sem.md`
   §6.6).

@@ -198,8 +198,7 @@ class BoundFrame:
   events by `(kind, site)` into count and peak. A delivery's bound, the budget times the largest cognition divisor
   (a header constant), is refused at start unless below the measured socket buffer. Receipts are never coalesced;
   `ActionLimits`' per-step intent cap bounds them. Inert and failed NPCs accumulate nothing.
-- **A non-finite value in the core is a world bug:** the server stops loudly. The decoder refuses NaN, ±Infinity and
-  `1e400`; the worker refuses `bool`.
+- **A non-finite value in the core is a world bug:** the server stops loudly. The decoder refuses a float whose 16 hex bits encode NaN or ±Infinity; the worker refuses `bool`.
 - **`False` from `world_set_axis` is an error;** values are validated before any write; the host ends the agent as
   `agent_failed(protocol)` in tick T's merge.
 
@@ -231,14 +230,13 @@ wire data and stage 1 parses them host-side, so the worker imports nothing from 
 
 | Event | World side | Log record |
 |---|---|---|
-| join | bindings validated (§3.2); tissue at its steady profile; frames built and digested | `join` (`bodies.md` §6.2), or `agent_failed(build)` |
+| join | bindings validated (§3.2); tissue at its steady profile; frames built and digested | `join` (`bodies.md` §6.2), then `agent_ready` once `hello` passes, or `agent_failed(build)` |
 | not ready, worker build refused | inert; built and digested, not sent | `agent_ready`; `agent_failed(build)` |
 | `agent_failed` | tissue goes on; built and digested, not sent | `agent_failed(reason)` |
 | restart | inert, never holding the barrier, until `hello` passes at a later tick; first delivery carries nothing of the previous life, the dropped counts logged | `agent_ready` |
 | leave | tissue, events, visibility freed | `leave` |
 
-Membership comes from logged records, never delivery. The `agent_ready` and `agent_failed` records are
-`npcs_and_sem.md` §6.6's.
+Membership comes from logged records, never delivery. The `agent_ready` and `agent_failed` records are `agent_channel.md` §11's.
 
 ### 4.6 Until a body can feel (D14)
 
@@ -308,8 +306,8 @@ environment entity is the agent line's (T8, T13).
 
 **The receipt path is a stimulus path:** today it carries `absorbed_j`, fire text, existence by name and footprint
 bounds by bisection. Instead:
-- **`execute` returns `pending`;** a **receipt is `(seq, caused_by, kind)`**, keyed by its intent's `(actor_id, seq)`
-  (`boundaries.md` §6.1), never the pid (null until G17; `caused_by`, `npcs_and_sem.md` §6.6), in the first delivery
+- **`execute` returns `pending`;** a **receipt is `(seq, pid, kind)`**, keyed by its intent's `(actor_id, seq)`
+  (`boundaries.md` §6.1), never the pid, which it only copies (null until G17), in the first delivery
   after the merge that refused or applied its intent (`L_us ≥ 1`, §4.1).
 - **One home:** `stimuli.wire`. `intents` keeps its refusal codes and layer 6 maps them to kinds; this supersedes by
   name `boundaries.md` §2.2's "receipts" in 5b and `settle`'s receipt type. The header's `receipt_version` is the
@@ -326,7 +324,7 @@ bounds by bisection. Instead:
   `applied` against `unavailable` would be an existence and footprint oracle.
   Target-dependent kinds return, as a receipt-vocabulary bump, when a row defines "perceived".
 - **Credit** comes from `settle`'s copy alone, once per receipt. `superseded` and `agent_down` are host-caused and book
-  none, as a stale intent books none (withheld host-side); the rest book their outcome (`npcs_and_sem.md` §6.4).
+  none, as a stale intent books none (withheld host-side); `limit`, a host gate, books none (Maxim #1315); the rest, `malformed` included (an agent's own error, lesson 7), book their outcome (`npcs_and_sem.md` §6.4).
 
 ### 6.3 The gates
 

@@ -2,7 +2,7 @@
 
 **Status:** split out of `npcs_and_sem.md` §6.6 by agent line part 0 (O241), whose review is
 `reviews/agents_design/`; that round's finding ids (Exec, Arch, Wire, TB3, ATR, DET) are cited where they bound a
-rule. Under review in the part 0 delta round. The `codec.kinds` marker that part 0's brief (its exit test) looks
+rule. Reviewed whole in part 0's delta round (`delta1_*.md` there) and folded. The `codec.kinds` marker that part 0's brief (its exit test) looks
 for in `npcs_and_sem.md` moved here with the channel (§6).
 
 **What it owns** (one owner per contract, B36): the channel's modules, the worker process and its environment,
@@ -15,8 +15,10 @@ are `boundaries.md` §6.3's; what a worker may import is `boundaries.md` §8.1's
 ## 1. Modules
 
 `simcore.host.agent_channel` is the host side and the gate: nothing from Maxim reaches the host in process
-(`boundaries.md` §5.2). `simcore.host.agent_worker` is the worker's entry. Both sit in the host layer, outside the
-sealed set (`boundaries.md` §3).
+(`boundaries.md` §5.2). `simcore.host.agent_worker` is the worker's entry, a gate too: its rows are its `--fd` argument
+and every frame it receives, decoded through `agent_channel`'s codec. It is the module that joins
+`maxim-through-adapters`' `allowed_importers` (`boundaries.md` §8.1). Both sit in the host layer, outside the sealed set
+(`boundaries.md` §3).
 
 ## 2. The process (Exec B1, TB3-B1)
 
@@ -33,9 +35,10 @@ drains stderr into a 64 KiB ring per agent, oldest bytes dropped, never written 
 ## 3. The environment is an allowlist, not a scrub
 
 `PYTHONHASHSEED` (`boundaries.md` §6.3's agent fields); `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and
-`MKL_NUM_THREADS` = 1; `TZ=UTC0`; `LANG=C.UTF-8`; a minimal `PATH`; and `HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`,
+`MKL_NUM_THREADS` = 1; `LANG=C.UTF-8`; a minimal `PATH`; and `HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`,
 `XDG_DATA_HOME`, `TMPDIR` and `HF_HOME`, each under the agent home, since an unset `HOME` falls back to the real one
-(ATR-B2). No keys, no `MAXIM_*`.
+(ATR-B2). No keys, no `MAXIM_*`, and no `TZ`: the worker keeps the machine's zone, so OD-A20's divergence shows in
+shipped play (`npcs_and_sem.md` §12.2).
 
 Before importing Maxim the worker sets **hard** limits (soft equal to hard, so it can't raise them): `RLIMIT_NOFILE`,
 `RLIMIT_FSIZE` above the home budget, and `RLIMIT_AS` where the OS allows it (macOS refuses it:
@@ -45,10 +48,11 @@ first frame.
 ## 4. Framing and encodings
 
 A 4-byte big-endian length, then that many bytes of one strict-JSON object (`boundaries.md` §9.1: integers only, no
-repeated keys), its length checked against its kind's ceiling before allocation.
+repeated keys), its length checked against the largest kind's ceiling before allocation and against its own kind's once
+decoded.
 
 - A float64 crosses as its IEEE-754 bits in 16 lowercase hex; bytes as padded base64 (RFC 4648 §4); a digest as its
-  `sha256/…:<hex>` string.
+  `sha256/…:<hex>` string, a `BoundFrame`'s digests included; a dataclass as an object keyed by its field names.
 - A thought id is `[tick, actor_id, n]`, `n` its request's index in `requests`; a request id is `[thought_id,
   cycle]`, ordering the cache's occurrences (`inference_placement.md` §4.2).
 - Every frame carries `codec_version` (1), `kind` and `actor_id`.
@@ -56,49 +60,58 @@ repeated keys), its length checked against its kind's ceiling before allocation.
 ## 5. Pairing and order
 
 **One message outstanding per worker,** each answered by its reply kind in §6 or by `error`. A frame answering
-nothing, a kind sent the wrong way, or EOF before shutdown is acknowledged is a protocol violation (`crashed` for
-EOF). Within tick T's step 5 (`sem_stimuli.md` §4.1), each agent's messages go in §6's order column, agents in actor
-order.
+nothing or a kind sent the wrong way is a protocol violation. EOF, a broken pipe or a reset connection before
+shutdown is acknowledged ends the agent as `crashed`, found after every whole frame already received is read. Within
+tick T's step 5 (`sem_stimuli.md` §4.1), each agent's messages go in §6's order column; workers run concurrently and
+only their replies merge in actor order.
 
 ## 6. The kinds
 
 <!-- contract: codec.kinds: load hello step step_output resume pending thought_output settle consolidate save purge shutdown ack error | not: -->
 | Kind | Direction, reply | Fields (each closed; a change bumps `codec_version`) |
 |---|---|---|
-| `load` | to worker, first on every spawn; `hello` | `npc_key`; `session_id`; `run_seed` (`boundaries.md` §6.3); `next_seq`; `envelopes` (`inference_placement.md` §2.1's, by function); `registry_digest`, `bindings_digest`; `snapshot` (the home snapshot's digest, or null fresh); `bodies` (`[{thought_id, body}]` from the last save); `purges` (`[{source_actor, source_session}]` logged after the snapshot, applied before `hello`) |
+| `load` | to worker, first on every spawn; `hello` | `npc_key`; `session_id`; `run_seed` (`boundaries.md` §6.3, below 2⁵³); `next_seq`; `envelopes` (`inference_placement.md` §2.1's, by function); `registry_digest`, `bindings_digest`; `snapshot` (the home snapshot's digest, or null fresh); `bodies` (`[{thought_id, body}]` from the `ack` that took `snapshot`); `purges` (`[{source_actor, source_session}]` logged after the snapshot, applied before `hello`) |
 | `hello` | to host | `pymaxim`; `seal` (the roster's digest); `hash_probe` (the hash of a fixed string, equal to a reference child's spawned once per lineage under its seed); `threads` (`[[name, count]]`, the baseline) |
 | `step` | to worker, 4th at T; `step_output` | `now_tick` (equal to `frame.tick`), `dt_ticks`, `next_seq`, `frame` (the actor's own `BoundFrame`, never the world; ATR-S9), `heard` (arrivals, `npcs_and_sem.md` §5.2) |
-| `step_output` | to host | `intents`, `requests` (`[{kind, trigger}]`: the thought kind and the input it answers), `writes`, `checks` |
-| `resume` | to worker, 3rd, per reply landing at T, by thought id; `pending` or `thought_output` | `thought_id`, `next_seq`, `reply`: null to start, `{complete: text}`, `{cancelled: {prefix, unsaid}}` or `{truncated: {prefix, reason}}` (`inference_placement.md` §2.6's reasons) |
+| `step_output` | to host | `intents`, `requests` (`[{kind, trigger}]`: the thought kind and the input it answers, §7), `writes`, `checks` |
+| `resume` | to worker, 3rd, per reply landing at T, by thought id; `pending` or `thought_output` | `thought_id`, `next_seq`, `reply`: null to start, `{complete: text}`, `{cancelled: {prefix}}` or `{truncated: {prefix, reason}}` (`inference_placement.md` §2.6's reasons) |
 | `pending` | to host | `thought_id`, `cycle`, `request` (`inference_placement.md` §2.1's canonical request), `checks` |
 | `thought_output` | to host | `thought_id`, `outcome` (`done` or `abandoned`), `intents`, `writes`, `checks` |
-| `settle` | to worker, 2nd, the receipts merged since its last; `ack` | `receipts` (`[[seq, caused_by, kind]]`, `sem_stimuli.md` §6.2), `writes` (gated, canonical order) |
+| `settle` | to worker, 2nd, the receipts merged since its last; `ack` | `receipts` (`[[seq, pid, kind]]`, `sem_stimuli.md` §6.2), `writes` (gated, canonical order) |
 | `consolidate` | to worker, 4th, asleep, in place of `step`; `ack` | `units` (this tick's, `npcs_and_sem.md` §6.1) |
 | `save` | to worker, 5th, if commanded at T (a save any worker fails is refused whole); `ack` | none: the home is snapshotted atomically (write, then rename) |
 | `purge` | to worker, 1st, if commanded at T; `ack` | `source_actor`, `source_session` |
 | `shutdown` | to worker; `ack`, then EOF | none |
-| `ack` | to host | `of`; for `save` and `purge`, `snapshot` and `bodies`; for `purge`, `purged` (`{store: count}`); `checks` |
+| `ack` | to host | `of`; for `save` and `purge`, `snapshot` and `bodies` (each within its cap: an over-cap body ends its thought `abandoned`, counted, and is left out, so a guest never blocks a save); for `purge`, `purged` (`{store: count}`); `checks` |
 | `error` | to host, in place of a reply | `code` |
 
 ## 7. Nested values
 
 - **An intent** is `{kind, params, target, apply_us, pid}`, the fields of `boundaries.md` §6.2's record a worker may
   set: its params raw, as a client's (`tile_and_client.md` §3.2), made canonical at stage 1, and its pid (§9). The
-  host stamps the rest, its seq being `next_seq` plus the intent's index across the reply.
-- **A write** is `{store, payload, provenance}`: `store` a Maxim store's name, `payload` base64 within the write
-  budget (its schema is OD-A18's; the host never decodes it), `provenance` `[[actor_id, source_session, index]]`. A
+  host stamps the rest, its seq being `next_seq` plus the intent's index across the reply, so a reply of n intents
+  advances the counter by n.
+- **A write** is `{store, payload, provenance}`: `store` a Maxim store's name, `payload` base64 within the write budget
+  (its schema is OD-A18's; the host never decodes it), `provenance` a list of the `speaker`s (below) it draws on. A
   recall is a write to its store.
-- **An arrival** is `{tick, offset_us, speaker_class, speaker, text, addressed}`, the class `player`, `npc` or
-  `narration` and `addressed` stamped by the host.
-- **`checks`** is `{threads, doors: {door: count}, bites}`. `hello` and `checks` are self-attested: they detect drift,
+- **A request's `trigger`** is `{tick, source, index}`: the delivery tick, `heard`, `receipts` or `frame`, and the
+  item's index there (0 for `frame`). One naming nothing the host delivered is a protocol violation, so the per-input budget (`npcs_and_sem.md` §4.7) counts real inputs.
+- **An arrival** is `{tick, offset_us, speaker, text, addressed}`, stamped by the host: `speaker` is the speech
+  record's `[actor_id, session_id, seq]` (`boundaries.md` §6.2, §6.3), provenance only, never rendered into a prompt
+  or memory text; `addressed` is a boolean, false until a speech record names a listener (OD-C24). The speaker's
+  class stays in the host (`npcs_and_sem.md` §5.2).
+- **A purge** also drops every held write whose provenance names its source before the next `settle`, and O26's
+  reach includes every stored save, so neither an older save nor a restart brings the words back.
+- **`checks`** is `{threads: [[name, count]], doors: {door: count}, bites: count}`, names ASCII of at most 64 bytes, as
+  are a write's and `purged`'s store names. `hello` and `checks` are self-attested: they detect drift,
   not compromise.
 
 ## 8. Error codes
 
-<!-- contract: codec.errors: bad_frame wrong_kind version frame_order bindings_mismatch registry_mismatch snapshot_unreadable body_unknown | not: BoundFrame npc_key protocol build -->
+<!-- contract: codec.errors: bad_frame wrong_kind version frame_order bindings_mismatch registry_mismatch snapshot_unreadable body_unknown | not: BoundFrame npc_key protocol build hello pymaxim seal hash_probe -->
 `bad_frame`, `wrong_kind`, `version`, `frame_order` (a `BoundFrame` whose tick doesn't rise or whose `npc_key` isn't
 the channel's) end the agent as `protocol`; `bindings_mismatch`, `registry_mismatch`, `snapshot_unreadable`,
-`body_unknown` as `build`.
+`body_unknown` as `build`, as does a `hello` whose `pymaxim`, `seal` or `hash_probe` differs from the host's.
 
 ## 9. The pid
 
@@ -122,24 +135,29 @@ refusal and the agent lives:
 - an intent stage 1 refuses gets its receipt;
 - a refused speech chunk ends the reply as `truncated`;
 - a write over its budget, or past the home's cap until consolidation frees room, is refused and counted;
-- a model door returns its refusal value, never raising into Maxim.
+- a model door returns its refusal value, never raising into Maxim;
+- a `pending` past its kind's cycle cap, or whose request names a function its thought kind may not call or exceeds
+  its envelope (`inference_placement.md` §2.1), ends its thought `abandoned`, counted;
+- a frame's ceiling is at least the sum of its fields' value budgets, so in-budget values never meet it.
 
 Speech is the host-delivered text alone, so no worker reply can contradict it.
 
 **Protocol violations** are what only a broken or hostile worker sends: framing, an unknown kind, field or version, a
-frame answering nothing, the wrong actor, a frame over its kind's ceiling (each above every value budget), a pid
+frame answering nothing, the wrong actor, a frame over its kind's ceiling, a pid
 failing §9's check, a reply contradicting the host header, or a thread or bite mismatch (`sem_stimuli.md` §4.4). They
 end the agent as `agent_failed(protocol)`.
 
 ## 11. A hung or dead worker never freezes the world (Arch S6, TB3-S10, DET-S4)
 
-<!-- contract: agent_failed.reasons: hung crashed protocol build | not: `agent_failed(npc, reason)` agent_ready data/agents/thought_budget.yaml sem_stimuli.md agent_down boundaries.md hello -->
-A worker that doesn't answer within its kind's ceiling (`data/agents/thought_budget.yaml`), exits, or commits a
-protocol violation is killed. The host logs `agent_failed(npc, reason)` (`hung`, `crashed`, `protocol`, or `build`
-for a refused build or binding table, `sem_stimuli.md` §3.2), treats the NPC as parked and inert (its body halts;
-tissue goes on), cancels its thinking-lane requests, settles its unlogged intents as `agent_down`, and flags the run
-tier 3. A restart spawns a fresh worker on the last snapshot (never the live, possibly torn home; ATR-S8), as a new
-life (`boundaries.md` §6.3), logged `agent_ready` once `hello` passes (`sem_stimuli.md` §4.5).
+<!-- contract: agent_failed.reasons: hung crashed protocol build | not: `agent_failed(npc, reason)` agent_ready data/agents/thought_budget.yaml sem_stimuli.md agent_down boundaries.md hello thought_cancelled npcs_and_sem.md -->
+A worker that doesn't answer within its kind's ceiling (`data/agents/thought_budget.yaml`), exits, or commits a protocol
+violation is killed. The host logs `agent_failed(npc, reason)` (`hung`, `crashed`, `protocol`, or `build` for a refused
+build or binding table, `sem_stimuli.md` §3.2), treats the NPC as parked and inert (its body halts; tissue goes on),
+cancels its thinking-lane requests, logs each open thought `thought_cancelled`, so a restart resumes none, settles its
+unlogged intents as `agent_down`, and flags the run tier 3. A restart spawns a fresh worker on the last snapshot (never
+the live, possibly torn home; ATR-S8), as a new life (`boundaries.md` §6.3). Every spawn, a join's, a restore's or a
+restart's, is logged `agent_ready` once `hello` passes (`sem_stimuli.md` §4.5). A restart loses what the NPC lived since
+that snapshot (`npcs_and_sem.md` §12.2).
 
 ## 12. A container, not a sandbox (TB3-S6, TB3-S7)
 

@@ -347,9 +347,8 @@ applied at tick boundaries in canonical order (§9).
     instant drop (BF2-11).
   - **Memory records what was actually said**, the delivered prefix the `cancelled` reply carries (§6.6); the
     receipt is `sem_stimuli.md` §6.2's and carries no text.
-  - **The unsaid remainder** returns as the `cancelled` reply's `unsaid`, so BF2-11's "as I was saying…" can resume
-    it: v1 holds replies whole, so it passed the gate (BIO-S4). Once OD-A25 streams, it is unvalidated and dropped
-    (TB3-S5; §12.2).
+  - **The unsaid remainder** never reaches cognition (`inference_placement.md` §2.6, TB3-S5), so BF2-11's "as I was
+    saying…" is lost in v1 (§12.2).
 - **A cancelled thought's late result** is dropped; its record is the one logged at the cancel (`inference_placement.md` §2.6).
 - **Maxim's side** builds on its own plans instead of duplicating them: `sem_interruptibility.md` (HA-O12, which says
   nothing can cancel a running action today), and Maxim's own plans for cancellable deliberation; roadmap Phase 3
@@ -459,7 +458,7 @@ thought; follow-ups per triggering input; effective dial by cause; under floor-h
   liveness ceiling per kind (`inference_placement.md` §2.5); and the host's per-park wall ceiling (`agent_channel.md` §11). Under
   floor-holding, holds are rate-limited per triggering speaker, so one guest can't keep an NPC permanently mid-hold.
 - **Exceeding a thought's cap ends it** as `thought_failed(reason=budget)`, logged, keeping the spoken prefix as an
-  interruption does; a write over its budget, or past the home's, is refused and counted, and the thought goes on.
+  interruption does; a write's refusal is `agent_channel.md` §10's.
 - **Authority:**
   - only the host changes the dial, `latency_policy` and the pace table; dilation is never a lever a guest can
     request;
@@ -528,11 +527,12 @@ rerun manifest's inference items are owned by `inference_placement.md` §4.2–�
 - **It is logged:** replay must reproduce who heard what and which thoughts it cancelled. That is the one exception to
   "LLM text stays out of the log", and its privacy cost is `boundaries.md` §6.2's (bug reports redact `speak` text).
 - **Its receipt** is `sem_stimuli.md` §6.2's, carrying no text; what was said is the delivered prefix (§6.6).
-- **What an NPC hears is an arrival** (Phase 4, with sound), sent in `step.heard` (§6.6): the gated words, the
-  speaker's class and `addressed` (the world's named listener, O199), stamped by the host, never inferred by the worker
-  (lesson 79). Every class enters as `InputSource.UNKNOWN` (`utils/input_source.py`): a player (the host's included);
+- **What an NPC hears is an arrival** (Phase 4, with sound), sent in `step.heard` (§6.6): the gated words, the speaker and `addressed` (`agent_channel.md` §7), stamped by the host, never inferred by the
+  worker (lesson 79); the speaker's class stays host-side. Every class enters as `InputSource.UNKNOWN` (`utils/input_source.py`), bound where the worker passes
+  `origin=InputSource.UNKNOWN` to `publish_arrival`, never through `bind_observation_input`, which binds `OPERATOR`
+  outside a sim (`loop_perception.py:334-361` at 1.3.6); a test plants that call and goes red: a player (the host's included);
   another NPC, as Maxim binds `npc_turn` (`voice_turn_gate_1519_approach.md:219`); and narration, since `SIM` is a
-  human approver (`HUMAN_APPROVERS`, `:33`, satisfying tool confirmations, `agents/autonomy.py:394-425`) and narration
+  human approver (`HUMAN_APPROVERS`, `:36`, satisfying tool confirmations, `agents/autonomy.py:431-462`) and narration
   can render a guest's names, another NPC's words or a mod's text (TR-B2). No speaker is `OPERATOR`. **At 1.3.6 this
   refuses action** (BIO-B1): `UNKNOWN` is voice-gated (`input_source.py:47`), every membrane affordance declares
   `Effect.ALL` (`embodiment/tool_bridge.py:402`), above the voice ceiling (`runtime/tool_policy.py:236`), and a worker
@@ -693,7 +693,7 @@ NEUTRAL tier, which propose and settle amend; `ENTITY_FORMAT_VERSION`; `sem_inte
 ### 6.6 The contract's edges (v3.1, folded at v3.5 with `reviews/npcs_v3_1/`)
 
 v3 named the mechanisms; the npcs_v3 review found where their edges weren't pinned, and the v3.1 delta
-(`reviews/npcs_v3_1/`) where the pins failed. This section pins them; where it and an earlier section differ, it wins.
+(`reviews/npcs_v3_1/`) where the pins failed. This section pins them.
 
 **The worker channel** **[now]** is `agent_channel.md`'s (O241): the worker process and its environment, framing,
 the codec's kinds and errors, the pid check, what is fatal, and how a hung or dead worker ends. What this part owns
@@ -749,10 +749,10 @@ is what the agent does with what crosses it: the barrier (§6.3), propose, recei
   reruns at tier 2 (DB-S2, DET-S1; `boundaries.md` §6.3).
 - **Cache repeats are numbered** by `inference_placement.md` §4.2's occurrence rule (DET-S2).
 - **Resume equivalence:** saving and loading an agent mid-thought, then continuing, gives the same digest as a
-  continuous run once each `session_id` is renamed by the load's segment, the one difference a load makes (DR-B3);
+  continuous run once each `session_id` is renamed by the load's segment (DR-B3);
   tested with the double [now] and a strict red gate against real Maxim (DET-S5, DB-S4), whose control, two continuous
   real runs, must agree first: at 1.3.5 `uuid4` ids keep them apart (`memory/hippocampus.py:917`, `memory/base.py:28`,
-  `runtime/agent_loop.py:473`), so the gate names OD-A2's `IdSource` (DR-S5).
+  `runtime/agent_loop.py:473`), so the gate names OD-A2's `IdSource` and §12.2's NAc save drop (DR-S5).
 - **Lateness reaches listeners as what they hear (DB-S5, option (a)).** A listener perceives the speech that happened,
   accounts and late turns included; the gap itself reaches it only as a coarse category from the perceived-time port.
   So lateness enters other NPCs' memories through words (`known_gaps/an-npcs-lateness-reaches-other-npcs-as-words.md`). Fatigue load counts modelled durations only (DET-S7).
@@ -1051,13 +1051,17 @@ its cancellable backend with the request/reply cut (§6.1), tool-call caps with 
 ### 12.2 Known OPEN divergences (each with a red gate when there is code)
 
 - **Inference placement's divergences** are owned by `inference_placement.md` §6.2.
-- **Streamed replies will drop what an interrupted NPC hadn't said** (§4.3; DB-S7): from OD-A25 it is unvalidated.
+- **An interrupted NPC never resumes what it hadn't said** (§4.3; DB-S7, BIO-D2): text past the delivered speech
+  never reaches cognition. Restoring BF2-11 needs `inference_placement.md` §2.6 to own a validated remainder, empty
+  for a cancel before landing and for every failure.
 - **A save drops NAc's eligibility traces and temporal anchors** (`decisions/nac.py:4209`, `:3913` at 1.3.5; BIO-S5),
   so a load inside a delayed-credit window credits nothing.
 - **Maxim's voice rate cap counts wall seconds** (`agents/autonomy.py:935-951` at 1.3.6; BIO-S2): six voice-gated
   acts per 60 s of `time.monotonic()`, so pacing changes which acts are refused (OD-A2).
-- **Model doors outside `think` are refused in the worker** (§6.6; ATR-S4), so an embedded NPC plans unlike a robot
-  until each door is a request through the cut (OD-A17).
+- **Model doors outside `think` are refused in the worker** (`agent_channel.md` §10; ATR-S4), so an embedded NPC
+  plans unlike a robot until each door is a request through the cut (OD-A17).
+- **A restarted NPC forgets what it lived since its last snapshot** (`agent_channel.md` §11; BIO-D4), for as long
+  as the save cadence leaves; the restart is logged.
 - **Co-op lateness is heard (O27):** until OD-H5 and latency close it, a co-op listener hears a late NPC's whole
   silence, modelled part and host lateness together, so the host's speed reaches other NPCs' memories. Accepted as
   a known gap; the alternative was an oracle.

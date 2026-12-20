@@ -261,9 +261,9 @@ Which values it holds, and how they map to Maxim's objects, is Maxim's design.
 **It is an instrument, not a percept.** The agent never receives the projection, never reads it, and never learns it
 is observed. So it can't be built by reusing `Observer`, `ProvenanceCollector` or the sim-logging switch.
 
-**On Overdrive's side** it is a field of the codec's step output (`npcs_and_sem.md` §6.6; `sem_stimuli.md` §5; the
+**On Overdrive's side** it is a field of the codec's step output (`agent_channel.md` §6; `sem_stimuli.md` §5; the
 contents list in `boundaries.md` §7.1). It needs a version bump, a gate row and golden rejection frames, and it gets
-its own line on §6.6's barrier budget.
+its own line in `agent_channel.md` §13's cost budget.
 
 **Also searched** (B22), with nothing found that plans a per-agent, clock-free projection:
 - `maxim_ui.md` Phase 5;
@@ -335,7 +335,7 @@ made here.
 - **Save v1** (`roadmap.md` Phase 4; `boundaries.md` §7.1): a save carries the records, with each one's
   complete-to tick in its header.
 - `simcore.core.schema` and `tile_and_client.md` §3.2: the tick-field rule, shared with the intent log.
-- `npcs_and_sem.md` §6.6, `sem_stimuli.md` §5 and `boundaries.md` §7.1's contents list: the step output's `readout`
+- `agent_channel.md` §6, `sem_stimuli.md` §5 and `boundaries.md` §7.1's contents list: the step output's `readout`
   field [later].
 - `npcs_and_sem.md` §6.6's continuation header: a field naming the cognition tools that ran in a cycle, if follow-ups
   are adopted.

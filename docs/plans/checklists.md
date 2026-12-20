@@ -255,7 +255,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   agent is inert or failed (delta1_bio_faithful D-BF4): O214 R2 sets their value (the archetype's initials); open is the
   residual, a failed worker's body back on fixed initials, not regulation, under heat or cold stress, and per-body
   against per-need regulation (trigger: the first body that declares agent regulation, M20, OD-C12); the douse Known gap
-  names NPCs too and runs in its window seed no lived memory (D-BF5; trigger: `phase1/agents`' design).
+  names NPCs too and runs in its window seed no lived memory (D-BF5; trigger: the first seeding of NPC memory, Phase 4).
 - From PR 1's review (`reviews/bodies_code/pr1_data/`), each with its trigger: a join's body instance at the
   header's version, not an inline one, settled before join lines are golden-fixtured (Wire S4; PR 2); a join's
   initial stores held to the registered needs' stores and bounds, refused at stage 2 (Trust S6; PR 3's registry);
@@ -539,8 +539,9 @@ Content identity's save half is this step's; its tests are in "Content identity"
 - A "heavy mode" test saves, loads and continues, and must match an uninterrupted run bit for bit (`world_v2.md` §8).
 - No zero-valued `energy` or `dose` columns: they arrive in Phase 4 with defaults.
 - No agent state. Save v1's agent items (Phase 4, part 11): the host header (O230), each NPC's next intent seq
-  (`boundaries.md` §6.2), the machinery clock's value with decay-on-load forced off, and each agent home's
-  `EventSequencer` high-water seq (O43).
+  (`boundaries.md` §6.2), the machinery clock's value with decay-on-load forced off (O243 keeps no seq in a home); and, deferred here by
+  the part 0 review, what a load does with the abandoned timeline's in-flight attempts (C-N2) and sibling restores
+  (DR-N2).
 - From step 6c's review (`../design/reviews/intent_log/`), the first consumer of each being a checkpoint taken from a
   replay: a raise matched by more than its class name (Determinism N1); a raise between the window's commit and the
   clock's advance logged by what happened, not `rolled_back` (N4); frames after an unpublished tick (N5).
@@ -771,7 +772,7 @@ is out of the plan (S-S8), so this test is the whole mechanism.
 unknown continuation version loads it as a logged `thought_failed(reloaded)`, not a refusal.
 
 **The embedded efference copy (`agent_channel.md` §9; Maxim `thalamic_relay.md` §5.2, GL3.B2).** The codec
-carries each intent's invocation pid in `step_output`, and `caused_by` on every receipt and frame event it caused.
+carries each intent's invocation pid in `step_output`, its pid on every receipt and `caused_by` on every frame event it caused.
 Test with the double: an NPC's own `kindle` gives a frame event carrying its pid, a planted second actor's event at
 the same locus carries none, and an in-flight thought stays fresh across the first and goes stale on the second.
 - **The pid's owners (Maxim's Q1 answer).** The double mints its pid inside the worker, at dispatch, from its own
@@ -783,16 +784,13 @@ the same locus carries none, and an in-flight thought stays fresh across the fir
   typed refusal receipt carrying it; no receipt names an unminted pid; refusal receipts book no physical event, and
   no refusal's pid appears in a GL3.B2 row (Maxim's review of v6).
   Proven by deletion: a planted drop path that sends no receipt turns it red.
-- **Crash recovery (O44, O45).** Each restore opens a new log segment, and its number is part of `session_id`; a
-  dead worker's in-flight pids each get a typed `agent_failed` refusal receipt. A test: save, let the double mint
+- **Crash recovery (O44, O45).** Each restore opens a new log segment, and its number is part of `session_id`; a dead worker's in-flight pids each get a typed `agent_down` refusal receipt. A test: save, let the double mint
   several pids past the save (some settled, some in flight), kill the worker, restore from the older save (opening
   segment k+1), keep stepping; assert no new pid equals any logged pid (O44's floor, now this collision check) and
-  every pid settles exactly once, the in-flight ones as `agent_failed`. Proven by deletion: keep the old segment
+  every pid settles exactly once, the in-flight ones as `agent_down`; and a restart leg (kill the worker mid-segment,
+  restart, the new life's pids differ from the old life's). Proven by deletion: keep the old segment
   number on restore and a duplicate pid turns it red; drop the receipts and an unsettled pid does.
-- **Replay ids (O43, O45).** `session_id` is derived from the log header (the root id, the NPC key and the segment
-  number): a test that two runs of one log, restores included, give equal ids, and that no wall-clock or uuid source feeds it (the determinism scan). The
-  sequencer's high-water seq round-trips through the agent home: save mid-run, load, and the next pid's seq
-  continues. Maxim's determinism claim covers single-threaded loop paths only, so a worker
+- **Replay ids (O43, O45).** `session_id` is derived from the log header (`boundaries.md` §6.3: the root id, the segment, the NPC key and its life): a test that two runs of one log, restores included, give equal ids, and that no wall-clock or uuid source feeds it (the determinism scan). The host's per-actor seq counter round-trips through the host header: save mid-run, load, and the next seq continues. Maxim's determinism claim covers single-threaded loop paths only, so a worker
   steps one agent on one thread, never a pool: a test that a worker refuses to build a second agent.
 
 **OD-A20's divergence: three strict red gates (`npcs_and_sem.md` §12.2), redesigned by part 0 (O204).** The earlier

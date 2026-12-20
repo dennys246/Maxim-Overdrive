@@ -70,7 +70,7 @@ text. No other log, meter, manifest, cache entry or save may hold either.
 
 ## 3. The channel **[now]**
 
-The worker codec's rules apply (`agent_channel.md` §4–§5). Each side reads on its own thread, which never blocks on a
+The worker codec's rules apply (`agent_channel.md` §4). Each side reads on its own thread, which never blocks on a
 write, and writes through a bounded outbox. A full outbox counts as a hung peer (§4).
 
 **Host to gateway:**

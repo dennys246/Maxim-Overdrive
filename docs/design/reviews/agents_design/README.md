@@ -56,8 +56,8 @@ Architecture and trust (`architecture_trust.md`):
 |---|---|
 | ATR-B1 `-I` drops the hash seed | §6.6 "The process": `-s -P`, seed per log lineage |
 | ATR-B2 no HOME → real home | §6.6 environment: HOME, XDG, TMPDIR, HF_HOME under the agent home |
-| ATR-S1 inherited stdio | §6.6: stdin and stdout DEVNULL, stderr to a bounded file |
-| ATR-S2 model gateway replies ungated | §6.6: model doors are refusing sentinels that count calls; part 3's gate row |
+| ATR-S1 inherited stdio | `agent_channel.md` §2: stdin and stdout DEVNULL, stderr to a 64 KiB host ring |
+| ATR-S2 model gateway replies ungated | `agent_channel.md` §10: a model door returns its refusal value, counted in `checks`; part 3's gate row |
 | ATR-S3 guest-triggerable death | §6.6: protocol refusals vs value refusals |
 | ATR-S4 second doors unassertable | §6.6 `checks`: model-door counts |
 | ATR-S5 writer promise unenforceable | §6.6 `checks` and the host's value bites; mechanism deferred to part 2 as a test |
@@ -65,7 +65,7 @@ Architecture and trust (`architecture_trust.md`):
 | ATR-S7 tool gate in the worker | `boundaries.md` §5.3 rows: the host's channel decoder; `execute` is defence in depth |
 | ATR-S8 dead-worker semantics | §6.6 hung or dead: pending cancelled as `agent_down`, restart from the snapshot |
 | ATR-S9 step frame unspecified | codec `step` carries the agent's own `BoundFrame` |
-| ATR-S10 worker-held budgets | §4.7 caps (body and home bytes); rlimits in §6.6; breach is `protocol` |
+| ATR-S10 worker-held budgets | §4.7 caps (body and home bytes); rlimits in `agent_channel.md` §3; a breach is a value refusal (§10) |
 | ATR-N1 to N7 | N1, N2 (`hello`), N3 (decode, NFC, cap), N6 (ceiling per kind), N7 (HMAC key) folded in §6.6; N4 and N5 left to part 3's validator tests |
 
 Executor and Wire (`executor_wire.md`):
@@ -97,7 +97,7 @@ Determinism and bio (`determinism_bio.md`):
 | DB-S5 modelled part of a gap | §6.6 option (a): lateness heard as words (owner question) |
 | DB-S6 no ceiling | §4.7 caps on floor-holding acts and total hold |
 | DB-S7 unsaid remainder lost | §4.3: dropped on purpose, delivered prefix in `cancelled`; §12.2 entry |
-| DB-S8 §12.1 item 6 | outside part 0's sections; left |
+| DB-S8 §12.1 item 6 | §12.1 item 6 now only points at O16 and §4.5, claiming no cure (author's claim, after delta 1) |
 | DB-S9 Yagishita pushback | exists as OD-A21 |
 | DB-S10 earlier sections contradict §6.6 | §2.2, §2.3, §3.x, §4.x re-pointed |
 | DB-N1 to N7 | N3 (P0 stop latency in the prefix) and N7 folded; the rest left with the part that tests them |
@@ -112,6 +112,13 @@ Seven readers (`round1_<lens>.md`) read commit `463191d0`: 23 BLOCKERs, 48 SHOUL
 causes. Their statuses for the ledger above are in their reports; where they differ from the ledger, theirs stand.
 The author's fold is `fold.md`. Under the stop rule one delta round reads the fold's diff, and no round follows it.
 
+## Delta 1 (2026-12-19)
+
+Seven readers (`delta1_<lens>.md`) read `463191d0..c727f2c1` and `agent_channel.md` whole. Every round-1 BLOCKER is
+fixed; 6 new BLOCKERs, 31 SHOULD-FIXes and 35 NITs, all six BLOCKERs in text round 1's fold added. The author's fold of
+the contract findings is `delta1_fold.md` (unchecked by any reader); mechanism findings went to the parts their readers
+named. The rounds stop here.
+
 ## Open owner questions
 
 1. `boundaries.md` §6.2 (accepted world half) now admits a non-null `invocation` that passes the pid check, where it
@@ -123,7 +130,9 @@ The author's fold is `fold.md`. Under the stop rule one delta round reads the fo
 5. Windows NPCs as a Known gap, corrected for macOS's missing memory cap (TR-S1). Recommendation: accept.
 6. ~~Where the channel contract lives~~: ruled (O241): `agent_channel.md`, reviewed whole in the delta round. Its
    `codec.kinds` marker satisfies the brief's exit test there (coordinator, 2026-12-19).
-7. The acceptance itself, as its own decision record, after the delta round.
+7. The acceptance itself, as its own decision record: the delta's contract fold is the author's, unread by a
+   reviewer, and its mechanism deferrals need the owner's acceptance (the stop rule). Recommendation: accept, with
+   the items under "Open items" left to their owners.
 8. `npc_inspector.md` §3 says a worker restart opens a segment, now false (O243); the ruling covered §7 and §8 only.
    Asked through the coordinator to extend it to that sentence. Recommendation: fix it.
 
