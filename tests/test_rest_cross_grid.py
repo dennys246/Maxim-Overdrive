@@ -108,26 +108,57 @@ def test_a_body_and_an_item_on_a_floor_top_off_a_cell_face_stand_free_at_every_g
         assert planned.success, (dx, planned.error)
 
 
+@dataclasses.dataclass(frozen=True)
+class _CraterWalk:
+    planned: Any  # the plan's outcome
+    lowest: int  # the lowest the feet went, mm
+    arrived: bool
+    back: Any  # the walk back's outcome
+
+
+def _walk_past_crater(dx: float) -> _CraterWalk:
+    """A 200 MJ strike opens a crater in the floor at x = 1.6 m; the body plans past it to (2600, 2000), walks 60
+    ticks, then plans back."""
+    sim = Simulation.from_documents(documents(), dx_m=dx, config=T3)
+    sim.step([join(1, tick=sim.tick, key="runner_a")])
+    sim.step([record(Strike(2.0e8, 0.3, (1.6, 2.0, 0.3)), "floor", tick=sim.tick, seq=1, actor=9)])
+    for _ in range(3):
+        sim.step([])
+    (planned,) = sim.step([act(acts.MoveTo((2600, 2000)), tick=sim.tick, seq=1)]).outcomes
+    lowest = FLOOR_TOP_MM
+    for _ in range(60):
+        sim.step([])
+        lowest = min(lowest, int(sim.frames.latest.bodies.actors["pos_mm"][0][2]))
+    arrived = sim._body.bodies.rows[1].path_state == ARRIVED
+    (back,) = sim.step([act(acts.MoveTo((400, 2000)), tick=sim.tick, seq=2)]).outcomes
+    return _CraterWalk(planned, lowest, arrived, back)
+
+
 def test_a_planned_walk_past_a_crater_never_strands_the_body_in_it():
     """Delta 2 Physics S2 (owner, 2026-12-19, "plan over floor"): a plan crossed a crater, the walking settle dropped
     the body in, and it couldn't step out. A plan, and each step along it, keeps to where the body has support within
-    the foot clearance, so the body never drops and can always walk back. Whether it arrives is the crater's shape,
-    which the grids don't share."""
+    the foot clearance, so the body never drops and can always walk back, at every grid. The plan routes round the
+    crater and arrives at 0.2 and 0.1 m; arrival at 0.05 m is the strict red gate below."""
     for dx in ALL_SPACINGS:
-        sim = Simulation.from_documents(documents(), dx_m=dx, config=T3)
-        sim.step([join(1, tick=sim.tick, key="runner_a")])
-        sim.step([record(Strike(2.0e8, 0.3, (1.6, 2.0, 0.3)), "floor", tick=sim.tick, seq=1, actor=9)])
-        for _ in range(3):
-            sim.step([])
-        (planned,) = sim.step([act(acts.MoveTo((2600, 2000)), tick=sim.tick, seq=1)]).outcomes
-        lowest = FLOOR_TOP_MM
-        for _ in range(60):
-            sim.step([])
-            lowest = min(lowest, int(sim.frames.latest.bodies.actors["pos_mm"][0][2]))
-        arrived = sim._body.bodies.rows[1].path_state == ARRIVED
-        (back,) = sim.step([act(acts.MoveTo((400, 2000)), tick=sim.tick, seq=2)]).outcomes
-        assert (planned.success, lowest, back.success) == (True, FLOOR_TOP_MM, True), (dx, lowest, back.error)
-        # The plan routes round the crater, so it arrives, at 0.2 and 0.1 m. At 0.05 m the crater's rim has slivers the
-        # plan's 50 mm samples miss, and the step check stops the body on the rim instead (Known gap
-        # `a-step-down-or-a-spawn-near-a-cell-face-depends-on-the-grid`).
-        assert arrived or dx not in FAST_SPACINGS, dx
+        w = _walk_past_crater(dx)
+        assert (w.planned.success, w.lowest, w.back.success) == (True, FLOOR_TOP_MM, True), (dx, w.lowest, w.back.error)
+        if dx in FAST_SPACINGS:
+            assert w.arrived, dx
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not ALL_TIERS, reason="the 0.05 m grid; set MAXIM_OVERDRIVE_ALL_TIERS=1")
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Known gap `a-step-down-or-a-spawn-near-a-cell-face-depends-on-the-grid` (docs/known_gaps.md): at 0.05 m "
+    "the crater's rim has slivers the plan's 50 mm samples miss, so the step check stops the body on the rim at "
+    "(1678, 2495, 400) where 0.2 and 0.1 m arrive at (2600, 2000, 400). Fixed in 5b PR (3) (owner, 2026-12-21).",
+)
+def test_a_planned_walk_past_a_crater_arrives_at_0_05_m_as_at_the_coarser_grids():
+    """The cross-grid rule (world_model §1.1): the outcome, arrival, is the same at every grid. A strict red gate
+    until 5b PR (3) fixes it; its precondition raises `RuntimeError`, so only the arrival itself counts as the red."""
+    w = _walk_past_crater(0.05)
+    if not (w.planned.success and w.lowest == FLOOR_TOP_MM and w.back.success):
+        raise RuntimeError(f"precondition: the plan applies and the body never drops ({w.lowest}, {w.planned.error})")
+    assert w.arrived

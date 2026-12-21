@@ -141,3 +141,15 @@ here; **every status below is the author's**, unread by a reviewer.
 New Known gap `a-step-down-or-a-spawn-near-a-cell-face-depends-on-the-grid`: planning down a step disagrees across grids for steps of 0.06–0.10 m; a body
 following a plan past a crater stops on its rim at 0.05 m where coarser grids arrive.
 
+## Status check on fold 3 (owner, 2026-12-21)
+
+The owner ordered one fresh Physics reader to set fold 3's statuses from the tree at 29d28b28
+(`delta3_physics_status.md`): B1, S1, S2 and N-1 fixed, N-2 deferred by O252 R2; nothing open. It raised two points.
+The owner ruled on both, relayed by the coordinator ("agreed with your recommendations, fix in PR 3") and in the
+author's session ("yes to both, correct the band and add the red gate"). **The statuses are the reader's**, from its
+confirmation (`delta3_physics_status.md`, "Confirmation (delta 3b)"):
+
+| Point | Reader's status | What the tree holds |
+|---|---|---|
+| The spawn band, stated as 0.11–0.14 m above a 0.2 m face, is narrow: by the predicate it runs from just over 0.10 to just under 0.15 m | fixed | the gap `a-step-down-or-a-spawn-near-a-cell-face-depends-on-the-grid` states the measured band; the reader's NIT (its parenthesis listed 0.53 m, not 0.549 m, as the last refused top) folded |
+| A plan past the 200 MJ crater arrives at 0.2 and 0.1 m and stops on the rim at (1678, 2495, 400) at 0.05 m, with no gate | deferred to 5b PR (3) (owner's ruling, real trigger), with a strict red gate | `test_a_planned_walk_past_a_crater_arrives_at_0_05_m_as_at_the_coarser_grids` (`raises=AssertionError`; its precondition raises `RuntimeError`); forcing arrival turns it XPASS(strict), and a failed precondition fails it outright. The gap carries the numbers and the trigger, and checklists step 5b lists the gate under PR (3) |
