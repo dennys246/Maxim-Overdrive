@@ -140,7 +140,8 @@ named. The rounds stop here.
 
 - The agents_1 and agents_3 briefs name `welcome` where the codec has `load`.
 - `inference_gateway.md` §2 spawns a gateway "like a worker … `spawn`, `-I`"; the worker is now `Popen` with `-s -P`
-  (`agent_channel.md` §2). Left to that design's owner; the coordinator queues it for the owner.
+  (`agent_channel.md` §2); its §3 must also carry `actor_id` (§4). Carried by `phase1/ig-worker-errata`, after part 0
+  merges (Exec S1, AD-S7).
 - Decisions taken: O241 (owner's rulings), O242 (corrects O13), O243 (amends O43, O44, O45); roadmap OD-C25.
 - Exec S5's channel module name goes to part 2.
 - `publish_arrival` with `origin` and `addressed` needs pymaxim ≥ 1.3.6.

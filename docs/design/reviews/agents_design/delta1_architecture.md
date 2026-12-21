@@ -177,3 +177,31 @@ the log, although "ordering keys … never tie" is the stated design for every o
 
 Layering otherwise holds. Both channel modules sit in the host layer, and nothing folded makes a lower layer call a
 higher one. Moving the channel to `agent_channel.md` gave it one clean owner, with its three vocabularies registered.
+
+## Status check (2026-12-20)
+
+HEAD `0b78789c` (fold `c727f2c1..0b78789c`), read from the tree; statuses only.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| AD-B1 | fixed | `agent_channel.md` §7: `speaker` is `[actor_id, session_id, seq]`; provenance lists speakers |
+| AD-S1 | fixed | `agent_channel.md` §1 makes `agent_worker` a gate decoding through the codec; `boundaries.md` §8.1 names it |
+| AD-S2 | fixed | `boundaries.md` §6.3: the host mints `root_id`, a required keyword to `Simulation`; the run seed is its own input |
+| AD-S3 | fixed | `agent_channel.md` §7 "A purge": held writes naming the source drop before the next `settle` |
+| AD-S4 | open | `agent_channel.md` §6 `ack`, §10: the fold ends an over-cap body's thought `abandoned`, counted, but `npcs_and_sem.md` §4.7 ends a continuation-body breach as a logged `thought_failed(budget)`; two outcomes |
+| AD-S5 | fixed | `agent_channel.md` §5: EOF, broken pipe or reset is `crashed`; §10 no longer lists EOF |
+| AD-S6 | fixed | `boundaries.md` §7.1 drops `speak`; it agrees with §6's `step_output` (still a restatement) |
+| AD-S7 | open | `inference_gateway.md` §3 cites `agent_channel.md` §4, which requires `actor_id` on every frame; §2's `-I` stands (README "Open items", queued for the owner) |
+| AD-S8 | open | re-pointed except `boundaries.md` §8.1 (lines 645–647): "`maxim` itself only in workers and inference gateways" still cites `npcs_and_sem.md` §6.6, which no longer states it |
+| AD-S9 | open | `boundaries.md` §6.2: "ties break by thought id" sits outside the integer key it says is stated nowhere else, and `floor_event` carries no thought id (`npcs_and_sem.md` §6.6) |
+| AD-N1 | fixed | `sem_stimuli.md` §6.2: a receipt is `(seq, pid, kind)`; `caused_by` is the event's alone (§4.2) |
+| AD-N2 | fixed | `boundaries.md` §6.3: the run seed is an input, not derived; "the one seed in an environment" |
+| AD-N3 | fixed | O243's cell is §6.2, §6.3; README names O242 and O243 under "Open items" |
+| AD-N4 | fixed | O244 records §11.3's cut against O21 |
+| AD-N5 | fixed | no precedence sentence in `npcs_and_sem.md` §6.6; §4.7 links `agent_channel.md` §10 |
+| AD-N6 | open | `boundaries.md` §3 still exempts the "host-only module (wall timeouts)"; the save half resolved (§3 no longer gives `agent_worker` the save) |
+| A-N1 | open | `engine.*` names in `boundaries.md` §3, §7.1, §8.1 unchanged; the author leaves it to a rename pass with no named step |
+| A-N6 | fixed | `checklists.md:258`: D-BF5's trigger is the first seeding of NPC memory, Phase 4 |
+
+**Counts:** delta 1's 16: 11 fixed, 5 open (AD-S4, AD-S7, AD-S8, AD-S9, AD-N6). Round-1 leftovers: A-N6 fixed, A-N1
+open. AD-S4 and AD-S9 are open because the fold's own text carries the defect.

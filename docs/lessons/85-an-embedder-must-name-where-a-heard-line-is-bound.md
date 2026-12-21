@@ -10,7 +10,7 @@ amended: []
 **Whoever embeds Maxim must name the one place each heard line gets its `InputSource`, because the obvious path,
 Maxim's own `bind_observation_input`, binds a line as `OPERATOR` outside a sim, and an `OPERATOR` line confirms any
 act.** *Evidence:* agent line part 0's delta review (BIO-D1, `docs/design/reviews/agents_design/delta1_bio.md`), read
-at Maxim `v1.3.6` (`git show`, not run): `runtime/loop_perception.py:334-361` returns `OPERATOR` outside a sim, `SIM`
+at Maxim `v1.3.6` (`git show`, not run): `runtime/loop_perception.py:340-366` returns `OPERATOR` outside a sim, `SIM`
 in a clean sim and `UNKNOWN` otherwise, and `HUMAN_APPROVERS` is `{OPERATOR, SIM}` (`utils/input_source.py:36`),
 which confirms tools (`agents/autonomy.py:431-462`). The design said "every speaker enters as `UNKNOWN`" and named no
 site; a worker built the obvious way would have let a player's chat approve acts, the escalation round 1 had just

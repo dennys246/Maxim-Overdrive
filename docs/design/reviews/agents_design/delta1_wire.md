@@ -159,3 +159,32 @@ as two reasons for one event; say EOF is logged `crashed`.
 
 Round 1: none open. New: **N-B1** (run seed above 2⁵³ in `load`) and **N-B2** (`agent_ready` at first and restored
 spawns, on which `life` rests); both are contract, each a one-sentence fold.
+
+## Status check (2026-12-20)
+
+HEAD `0b78789c`, read from the tree (`git diff c727f2c1 0b78789c -- docs/`); statuses only.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| N-B1 | fixed | `boundaries.md` §6.3: run seed its own input below 2⁵³; `agent_channel.md` §6 `load.run_seed` "below 2⁵³" |
+| N-B2 | fixed | §6.3 and `agent_channel.md` §11: every spawn whose `hello` passes logs `agent_ready`; `sem_stimuli.md` §4.5 join row. (the "not ready" row's `agent_ready` only overcounts `life`) |
+| N-S1 | fixed | `sem_stimuli.md` §6.2 receipt `(seq, pid, kind)`; `agent_channel.md` §6 `settle.receipts` `[[seq, pid, kind]]` |
+| N-S2 | open | `agent_channel.md` §11 now logs a failed agent's open thoughts `thought_cancelled`, but `boundaries.md` §6.1's authority row allows `thought_cancelled` only "from world events in `cancel_on`" (`npcs_and_sem.md` §4.3's list has no agent failure): the fold's text contradicts the emitter rule |
+| N-S3 | open | `boundaries.md` §6.2: rank 35 "ties break by thought id", but `floor_event(npc, kind, tick, cause)` (`npcs_and_sem.md` §6.6) carries no thought id, so two floor events, or a floor event and a `reply_landed`, of one actor in one tick still tie |
+| N-S4 | fixed | `boundaries.md` §6.2: an NPC's `speak` takes the next seq; its receipt stays host-side |
+| N-S5 | fixed | `agent_channel.md` §4: digests as strings, `BoundFrame`'s included; dataclasses keyed by field name; §7 types `trigger`, `checks`, `speaker`, `addressed` |
+| N-S6 | open (NIT) | `boundaries.md` §7.1 drops `speak`, but still restates the field list rather than linking `agent_channel.md` §6, and omits `checks` |
+| N-N1 | open | Fixed: §5.3 row, `sem_stimuli.md` §4.5, `npc_inspector.md`. The fold re-points `boundaries.md` §6.1's host-records row (`floor_event`, `reply_landed`) to `agent_channel.md` §11, which defines neither (`npcs_and_sem.md` §6.6 does); `inference_placement.md` §2.6 still cites `npcs_and_sem.md` §6.6 for `Reply` variants |
+| N-N2 | fixed | `sem_stimuli.md` §4.3: the decoder refuses 16-hex bits encoding NaN or ±Infinity |
+| N-N3 | open | `boundaries.md` §6.1 still says "thought request id" and "a separate id space" (author: left, DD-N6) |
+| N-N4 | open | no change; two counters still both `seq` |
+| N-N5 | fixed | `agent_channel.md` §5: EOF, broken pipe or reset before shutdown ends the agent `crashed` |
+| W-S1 | fixed | `agent_channel.md` §8: a `hello` whose `pymaxim`, `seal` or `hash_probe` differs ends the agent as `build` |
+| W-S5 | fixed | `sim_core.md` §14: v3 names the agent fields, record v2 and `unidata_version`, migrating v2 |
+| W-S7 | fixed | `agent_channel.md` §7: `addressed` a boolean, false until a speech record names a listener (OD-C24) |
+| W-N1 | fixed | `boundaries.md` §6.3: "(strings, then integers)"; `root_id` 32 lowercase hex |
+| W-N5 | open | `sem_stimuli.md` §6.2 unchanged since delta 1; where an undelivered `agent_down` is recorded is still unstated (author: left) |
+
+Counts: delta 1's 13 findings, 7 fixed, 6 open (N-S2, N-S3, N-S6, N-N1, N-N3, N-N4), none deferred or rejected; no
+BLOCKER open. Round 1's five open rows: 4 fixed, 1 open (W-N5). N-S2 and N-N1 are open on defects the fold's own text
+introduced.

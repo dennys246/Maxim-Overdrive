@@ -141,3 +141,25 @@ refuses, or the test passes on restores and never covers a restart. *Fix (unveri
 
 B1 is a contract BLOCKER and has to fold or be overruled by the owner. S1–S3 are contract SHOULD-FIXes, each a few
 lines. N3, N5 and N6 are mechanism NITs; I defer them to part 3, part 2 and part 11 respectively, each as its trigger.
+
+## Status check (2026-12-20)
+
+Read at HEAD `0b78789c` (`git diff c727f2c1 0b78789c -- docs/`, the sections each finding names); statuses only, no
+new findings.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| B1 `TZ` pin | fixed | `agent_channel.md` §3: "no `TZ`: the worker keeps the machine's zone", citing `npcs_and_sem.md` §12.2, whose "no … pinned `TZ` in production" (line 1100) now agrees |
+| S1 gateway `-I`, §5 pairing | open | `inference_gateway.md` §3 now cites `agent_channel.md` §4 alone (pairing half fixed), but §2 line 42 still says "spawned like a worker (`agent_channel.md` §2): `spawn`, `-I`" against §2's "Never `-I`". Queued to the owner via the coordinator (README "Open items"); no part or build step is named as its trigger |
+| S2 unshaped values | fixed | `agent_channel.md` §7: `trigger` is `{tick, source, index}`, one naming nothing delivered a protocol violation; `checks` is `{threads: [[name, count]], doors, bites: count}`; `purged`'s store names typed as a write's; `speaker` is `[actor_id, session_id, seq]` |
+| S3 stale id copies | fixed | `checklists.md:788-794`: `agent_down`, a restart leg, `session_id` over root id, segment, NPC key and life (`boundaries.md` §6.3); `roadmap.md:417` reads `agent_down` |
+| N1 "in a lineage" | fixed | `boundaries.md` §6.2 (lines 405-406): "`(actor_id, seq)` names one record in a lineage", at the join key's owner |
+| N2 `frame_order` as `protocol` | open | `agent_channel.md` §8 still ends `frame_order` as `protocol`, §10 still defines that as what only a broken or hostile worker sends; `delta1_fold.md` "Left, the author's call" gives no reason, so it can't be `rejected` |
+| N3 ceiling before allocation | fixed | `agent_channel.md` §4: "checked against the largest kind's ceiling before allocation and against its own kind's once decoded" |
+| N4 EOF reason, seed formula | fixed | `agent_channel.md` §5: EOF, broken pipe or reset before shutdown is `crashed` alone; `boundaries.md` §6.3: `(run_seed mod 4294967295) + 1`, never 0 |
+| N5 save module, importer | deferred (part 2) | `agent_channel.md` §1 names `agent_worker` as the importer, but `boundaries.md` §8.1's table (line 635) still gives `engine.adapters.agents` "agent-state save"; mechanism, trigger part 2 |
+| N6 save with a parked NPC | deferred (part 11) | `agent_channel.md` §6 `save` still silent on an NPC with no live worker (the `ack` clause covers over-cap bodies only); mechanism, trigger part 11 (save v1) |
+| Round-1 S4 (left open in part) | fixed | `0b78789c`, on the owner's relayed go: `npc_inspector.md` §2 cites OD-A18 (lines 69, 73, 81); §3 line 150: "A worker restart opens none: it is a new life" |
+
+Counts: delta-1 new findings (1 BLOCKER, 3 SHOULD-FIX, 6 NIT): 6 fixed, 2 deferred (N5 part 2, N6 part 11), 2 open
+(S1, N2). Round-1 S4: fixed. No fold introduced a defect into the text it fixed.

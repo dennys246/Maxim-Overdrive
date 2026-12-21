@@ -20,5 +20,5 @@ had no id of its own but a new segment, renaming every NPC (Determinism, Concurr
 is now a digest over `{root_id, segment, npc_key, life}`, where `life` counts the NPC's earlier `agent_ready` lines in
 the segment: a restart is a new life for that NPC alone and opens no segment; a restore still opens one (O45). The
 host, not the agent's home, keeps each NPC's seq: a per-actor counter never reused in the lineage, saved with the
-host header and handed to the worker as `next_seq`, so O44's high-water floor holds by construction. `root_id` comes from the OS's random source and is logged; the run seed is an input of its own, never derived
-from it (delta 1, DD-S1, N-B1). The fields' owner is `boundaries.md` §6.3; the seq's, §6.2.
+host header and handed to the worker as `next_seq`, so O44's high-water floor holds by construction for the record seq (the pid's own `seq` is Maxim's `EventSequencer`, unique by `life`). `root_id` comes from the OS's random source and is logged; the run seed is an input of its own, never derived
+from it (delta 1, DD-S1, N-B1). The fields' owner is `boundaries.md` §6.3; the record seq's, §6.2.

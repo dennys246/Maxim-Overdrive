@@ -530,7 +530,7 @@ rerun manifest's inference items are owned by `inference_placement.md` §4.2–�
 - **What an NPC hears is an arrival** (Phase 4, with sound), sent in `step.heard` (§6.6): the gated words, the speaker and `addressed` (`agent_channel.md` §7), stamped by the host, never inferred by the
   worker (lesson 79); the speaker's class stays host-side. Every class enters as `InputSource.UNKNOWN` (`utils/input_source.py`), bound where the worker passes
   `origin=InputSource.UNKNOWN` to `publish_arrival`, never through `bind_observation_input`, which binds `OPERATOR`
-  outside a sim (`loop_perception.py:334-361` at 1.3.6); a test plants that call and goes red: a player (the host's included);
+  outside a sim (`loop_perception.py:340-366` at 1.3.6); a test plants that call and goes red: a player (the host's included);
   another NPC, as Maxim binds `npc_turn` (`voice_turn_gate_1519_approach.md:219`); and narration, since `SIM` is a
   human approver (`HUMAN_APPROVERS`, `:36`, satisfying tool confirmations, `agents/autonomy.py:431-462`) and narration
   can render a guest's names, another NPC's words or a mod's text (TR-B2). No speaker is `OPERATOR`. **At 1.3.6 this
@@ -714,7 +714,8 @@ is what the agent does with what crosses it: the barrier (§6.3), propose, recei
   landing tick, cancel status, the delivered prefix, the requests not yet landed and any `held_reply`, saved in the
   save's host header (`inference_placement.md` §4.2; O230). The **agent-owned body** (partial proposal, transcript,
   enrichment, loop locals) stays in the worker, reaching the host as `ack.bodies` at a save and returning in `load.bodies`. The host enforces
-  budgets from its header; a reply that contradicts it is a protocol violation. What an agent said is the
+  budgets from its header; a reply that contradicts it is a protocol violation, beyond the caps
+  `agent_channel.md` §10 refuses. What an agent said is the
   host-delivered speech alone (ATR-S2).
 - **The lifecycle:** a request (from `StepOutput` or a follow-up) is stamped by the host with its kind's deadline and
   landing ticks (outside the cache key; DET-N2) → the call runs in the thinking lane → the host holds the reply → at
@@ -793,8 +794,8 @@ is what the agent does with what crosses it: the barrier (§6.3), propose, recei
   **lower bound** per thought (the triggering input, every source heard since its last consolidation, the traces it reports
   reactivating, from a host-side provenance index), and a claimed set below it is a protocol violation. `purge`
   removes every record whose set holds the source from the agent's stores and bodies, and the worker snapshots at once;
-  a load replays the logged purges later than its snapshot (`load.purges`), so a restart or an old save can't restore
-  them; a thought whose provenance holds the source is cancelled. The host purges the response cache and the log
+  a load replays the logged purges later than its snapshot (`load.purges`), and O26 reaches every stored save, so
+  neither a restart nor an old save restores them; a thought whose provenance holds the source is cancelled. The host purges the response cache and the log
   (redaction records, `boundaries.md` §6.1). `ack.purged` is self-reported, so the exit test proves the double only. Exit test: a
   guest's line, relayed by a second NPC and extracted into a concept, leaves no trace. Types in `phase1/agents`,
   behaviour in Phase 4.
@@ -1060,8 +1061,12 @@ its cancellable backend with the request/reply cut (§6.1), tool-call caps with 
   acts per 60 s of `time.monotonic()`, so pacing changes which acts are refused (OD-A2).
 - **Model doors outside `think` are refused in the worker** (`agent_channel.md` §10; ATR-S4), so an embedded NPC
   plans unlike a robot until each door is a request through the cut (OD-A17).
-- **A restarted NPC forgets what it lived since its last snapshot** (`agent_channel.md` §11; BIO-D4), for as long
-  as the save cadence leaves; the restart is logged.
+- **A restarted NPC forgets what it lived since its last snapshot** (`agent_channel.md` §11; BIO-D4), unbounded until
+  part 11 sets a save cadence and its exit test asserts the bound; the restart is logged.
+- **A malformed call books NEGATIVE on the tool** (`tool_dispatch.py:620-626` at 1.3.5; BIO-S6): lesson 7 calls it a
+  cognitive error, but v1 has no `call_error` kind to book it as one (OD-A16).
+- **A late reply makes the speaker's own cognition hardware-dependent** (DB-S8): what it hears and does while its
+  reply is late depends on the host's speed, so such a run is tier 3 (§4.5).
 - **Co-op lateness is heard (O27):** until OD-H5 and latency close it, a co-op listener hears a late NPC's whole
   silence, modelled part and host lateness together, so the host's speed reaches other NPCs' memories. Accepted as
   a known gap; the alternative was an oracle.

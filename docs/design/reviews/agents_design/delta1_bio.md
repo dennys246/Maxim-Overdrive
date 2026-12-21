@@ -139,3 +139,22 @@ it in §12.2 with the bound. Either way, the restart's exit test asserts the bou
 BIO-D1 and BIO-D2 are contract findings and should fold. Each fix is a few sentences plus a test. BIO-D3 and BIO-D4
 are contract too (a leak rule and restart semantics), so they fold or the owner rules. No new finding here is a
 mechanism that a build step could take instead.
+
+## Status check (2026-12-20)
+
+Read at HEAD `0b78789c` (`git diff c727f2c1 0b78789c -- docs/`, the sections each finding names); Maxim with `git show` at `v1.3.6` and `origin/main`.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| BIO-D1 | **open** | `npcs_and_sem.md` §5.2 now names the site (`publish_arrival(origin=InputSource.UNKNOWN)`, never `bind_observation_input`; 1.3.6 `perception_agent.py:285` takes a required `origin`) and a planted-call test: the substance is fixed. Open because the fold's new citation is wrong: "`loop_perception.py:334-361` at 1.3.6" is `origin/main`'s range; at `v1.3.6` the function is `:340-366`, and the cited range ends before `if not sim_mode: return OPERATOR` (`:364-365`), the line the claim rests on. A one-citation fix. |
+| BIO-D2 | fixed | `agent_channel.md` §6 `resume.reply` is `{cancelled: {prefix}}`, matching `inference_placement.md` §2.6 (`:196-197`, `:216`, unchanged); `npcs_and_sem.md` §4.3 and §12.2 say the remainder never reaches cognition; no `unsaid` left outside `reviews/` (grep). |
+| BIO-D3 | fixed | `agent_channel.md` §7: the arrival drops `speaker_class`; `speaker` is the speech record's `[actor_id, session_id, seq]`, "provenance only, never rendered into a prompt or memory text"; the class stays host-side (`npcs_and_sem.md` §5.2). |
+| BIO-D4 | **open** | `npcs_and_sem.md` §12.2 now names the loss ("forgets what it lived since its last snapshot … for as long as the save cadence leaves"), but no cadence or bound exists: snapshots come only at a commanded `save` or `purge` (`agent_channel.md` §6), and no design or plan states a save cadence (grep "autosave", "save cadence"). The finding asked for the bound and an exit test asserting it; the loss is named but still unbounded. |
+| BIO-D5 | fixed | §5.2 cites `HUMAN_APPROVERS` `:36` and `agents/autonomy.py:431-462`, both right at `v1.3.6` (read); the revision is implied by the paragraph's "At 1.3.6", not stated at the citation. |
+| BIO-D6 | fixed | `agent_channel.md` §3 no longer pins `TZ` (Exec B1), so the worker keeps the machine's zone and gate 1's timezone leg is on the shipped path; the premise is gone. |
+| BIO-S1 | fixed | §5.2 states where the worker binds (BIO-D1's site); "Maxim binds an origin only in `bind_observation_input`" stays true, since `publish_arrival` passes the caller's origin through (1.3.6 docstring). |
+| BIO-S2 | fixed | `roadmap.md` OD-A2 now names the voice rate cap's wall-second window (`autonomy.py:935-951` at 1.3.6) and moves it to the machinery clock; the pushback no longer depends on reading §12.2. |
+| BIO-S6 | **open** | `sem_stimuli.md` §6.2: `limit` now books none (#1315), which closes my scenario. But `malformed` "books its outcome (an agent's own error, lesson 7)" cites lesson 7 for the reverse of what it says: lesson 7 and `npcs_and_sem.md` §6.4 hold a malformed call is a cognitive error, not a tool failure, and in v1 nothing promotes `call_error` (§6.4: OD-A16's kinds "still need the promotion"), so its outcome is 1.3.5's `success=False`, booked NEGATIVE on the tool (`tool_dispatch.py:620-626`). The fold text contradicts its own citation; no §12.2 entry or gap records it. |
+| DB-S8 | **open** | `npcs_and_sem.md` §12.1 item 6 is unchanged since `c727f2c1` ("decided (O16); its numbers are §4.5's"). It no longer implies a cure, but DB-S8's (a), the speaker's own cognition going tier 3 under late landing, is in neither item 6 nor §4.5 (grep), and the README's row gives no deferral trigger. |
+
+**Counts:** 10 rows: 6 fixed, 4 open (BIO-D1, BIO-D4, BIO-S6, DB-S8), 0 deferred, 0 rejected. BIO-S3's gate 2 stays deferred as set at delta 1.

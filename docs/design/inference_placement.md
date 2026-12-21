@@ -201,7 +201,7 @@ The gateway classifies each backend result (IG §5), and the lane decides what i
 | `failed(unreachable)` | placement: fault, including a gateway crash during the attempt; host only when collateral of a kill | yes | same | `thought_failed(model_error)` | failure |
 | `failed(auth)`, `failed(model_missing)`, `failed(inference_broken)`, `failed(oversized)`, `failed(unclassified)` | placement: fault | yes | same | `thought_failed(model_error)` | failure |
 
-- **What the agent sees.** It sees only the `Reply` variants, as `npcs_and_sem.md` §6.6 defines them:
+- **What the agent sees.** It sees only the `Reply` variants, as `agent_channel.md` §6 carries them:
   - `prefix` is the speech already delivered to the world;
   - a failed thought resumes the agent as `cancelled(prefix)`, as an interruption does (`npcs_and_sem.md` §4.7);
   - no `thought_failed` reason, outcome, attribution or placement ever crosses `AgentPort` (§6.4's schema test).

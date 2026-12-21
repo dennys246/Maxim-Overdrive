@@ -125,8 +125,8 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
   (D-B1).
 - **Agents are not in the core** (O3, O6, BF-2). The core defines `AgentPort` (§7.1) and never imports `maxim`.
   Agents run on the agent lane (§7.1) through `engine.adapters.agents`.
-- **A second sealed set: the agent step path (foundations DR-S10).** `engine.adapters.agents` minus one named
-  host-only module (wall timeouts) is under the same banned list and AST scan as the core, and the tripwire also runs
+- **A second sealed set: the agent step path (foundations DR-S10).** `engine.adapters.agents` is under the same banned list and AST scan as the core (wall ceilings are
+  `agent_channel.md` §11's, in the host), and the tripwire also runs
   on the agent lane's thread. It owns the strip, the push, per-NPC noise and step scheduling, which decide dial
   invisibility and tier-2 reruns, so a `time.monotonic()` there must go red. Each entry is proven by a planted call.
   The worker channel's two modules sit outside it, in layer 8: `simcore.host.agent_channel` (spawn, framing, the
@@ -355,17 +355,17 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
    against the world at apply. NPC and player intents share the validators and the log.
 2. **Authority per record kind,** from an actor role the host stamps:
 
-<!-- contract: record.kinds: intent speak control thought_cancelled thought_failed join leave agent_ready agent_failed floor_event reply_landed | not: tile_and_client.md latency_policy inference_placement.md set_material agent_channel.md -->
+<!-- contract: record.kinds: intent speak control thought_cancelled thought_failed join leave agent_ready agent_failed floor_event reply_landed | not: tile_and_client.md latency_policy inference_placement.md set_material agent_channel.md npcs_and_sem.md -->
 | Kind | Who may emit it |
 |---|---|
 | `intent` (the kinds of `tile_and_client.md` §3.2, and since step 6b the imagine intent, whose payload is a typed spec) | any actor; an imagined object within the actor's budget |
 | `speak` | any actor: an NPC only through a thought, a player only through a protocol message (foundations TB2-S1) |
 | `control` (dial, pause, presets, `latency_policy`, the thought-pace table) | host sessions only, through `TimeAuthority`. **NPCs can never emit it, and dilation is never a lever a guest can request** (foundations TB2-S7, DR-S11) |
-| `thought_cancelled` | the host, from world events in `cancel_on` only, rate-limited per source |
+| `thought_cancelled` | the host, from world events in `cancel_on`, rate-limited per source, or its agent's failure (`agent_channel.md` §11) |
 | `thought_failed` (reasons: `inference_placement.md` §2.6) | the host's thought gate (foundations TB2-B3, Wire S4) |
 | `join` / `leave` | the network lane |
 | host commands: advance (in ticks), rig selection, save, load, admin `set_material` | the host |
-| host records: `agent_ready`, `agent_failed`, `floor_event`, `reply_landed` (`agent_channel.md` §11), redaction records (below) | the host |
+| host records: `agent_ready`, `agent_failed` (`agent_channel.md` §11), `floor_event`, `reply_landed` (`npcs_and_sem.md` §6.6), redaction records (below) | the host |
 
 - **Redaction records** (`npcs_and_sem.md` O26). Each purged span becomes a record (actor, tick, length) in the
   log. A reply that quoted the purged words is redacted too. A rerun reads recorded replies, never a model on purged
@@ -378,10 +378,9 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
    the ceiling (and a refusal, never a clamp); capability comes from the body and, later, energy.
 
 - **Identity is stamped from the channel, never read from the payload:** a client's session token maps to its actor
-  id; an NPC's intents carry the actor the host is stepping (§7.1), and a thought request id is `(tick, actor, n)`
-  from the host's thought gate.
+  id; an NPC's intents carry the actor the host is stepping (§7.1), and a thought id is `(tick, actor, n)` (`agent_channel.md` §4).
 - **A receipt names its intent by `(actor_id, seq)`** (foundations Wire S4; `sem_stimuli.md` §6.2 owns the receipt);
-  the thought request id is a separate id space.
+  the thought id is a separate id space.
 
 ### 6.2 The log record (D-B3, D-S7, D-S8, D-S9)
 
@@ -432,7 +431,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   §4.2's arrival-order `host_seq`):** `(apply_tick, kind_rank, apply_us, actor_id, seq)`. Controls and joins rank before
   intents: `kind_rank` `[engineering]` is `join` 0, `agent_ready` 1, `agent_failed` 2, `leave` 3 (O201), `time` 10,
   moves, posture and gaze 20, `kindle`, `strike`, `douse`, `imagine`, grab, drop and regulate 30, and `ignite`
-  (vocabulary v0 only) 30, speech 30, the host's thought, floor and landing records 35 (ties break by thought id), host commands (§6.1's: advance, rig selection, save, load, admin `set_material`) 40, so a
+  (vocabulary v0 only) 30, speech 30, the host's thought, floor and landing records 35 (each with `apply_us` 0 and its actor's next seq), host commands (§6.1's: advance, rig selection, save, load, admin `set_material`) 40, so a
   tick's world actions apply before the host's own operations (owner, 2026-11-21, via phase1/sim-clock). The log is
   written in that order, so a replay never sorts. Float accumulations over named collections (today the deposit over
   `sources`) iterate in sorted-key order. Ordering keys are integers (D-N2).
@@ -535,7 +534,7 @@ contract Maxim must offer is in `npcs_and_sem.md` §6.1.
 |---|---|---|---|
 | `AgentPort` | `engine.sim` | the host | `npcs_and_sem.md` §6.6's one signature (O39) |
 
-- **`StepOutput`** is a frozen value: intents (with `apply_us`), thought requests, and memory writes.
+- **`StepOutput`** is a frozen value, `agent_channel.md` §6's `step_output`.
   The agent never applies anything and never runs on its own thread (O6): `settle` is the only writer, host-called,
   and the continuation's host-owned header (budgets, `basis_seq`, landing ticks) stays in the host
   (`npcs_and_sem.md` §6.6).
@@ -643,8 +642,7 @@ Fields and tests laid now (detail and test designs in `npcs_and_sem.md` §2–§
 - **As built,** `maxim-through-adapters` allows `simcore.adapters.sem` alone. Each adapter joins `allowed_importers`
   by name, with its test, when it is built: `simcore.host.agent_worker` (`agent_channel.md` §1) and `engine.adapters.inference`
   (`inference_gateway.md` §1). Once the adapter is split, the host imports Maxim's types only through
-  `simcore/adapters/sem/_compat.py`, and `maxim` itself only in workers and inference gateways (`npcs_and_sem.md`
-  §6.6).
+  `simcore/adapters/sem/_compat.py`, and `maxim` itself only in workers and inference gateways (`agent_channel.md` §1).
 - **New root packages are not covered automatically** (foundations X-12, verified): grimp builds no graph for a root
   not listed in `root_packages`, so an unlisted `game` importing `maxim` passed. A test asserts `root_packages` equals
   the set of top-level packages under `src/`.
@@ -732,7 +730,7 @@ OD-I1–OD-I5; each row's content and path are the roadmap's.
 | B-1 engine/game/experiments | import-linter forbidden contracts | `phase1/boundaries` |
 | B-2 Maxim adapters | `protected` contract on `maxim`; a test that `root_packages` equals the packages under `src/`; declared-surface lint; behavioural contract test | boundaries; the behavioural test (a strict red gate against real Maxim) with `phase1/agents` |
 | B-3 sealed core | forbidden contract (one shared banned list); extended AST scan; writer non-vacuity test; profile-hook tripwire over the corpus | boundaries; tripwire with sim-clock |
-| B-3 agent step path | the same banned list and scan over `engine.adapters.agents` minus its host-only module; tripwire on the agent lane | `phase1/agents` |
+| B-3 agent step path | the same banned list and scan over `engine.adapters.agents`; tripwire on the agent lane | `phase1/agents` |
 | NPC tool roster and homes | roster allowlist check with a planted `BashTool`; per-NPC home test; one real agent per process | `phase1/agents` |
 | Agent barrier | a test where a slow agent at 20× must not see a later frame than at 1×; park and release meters | `phase1/lanes` |
 | Rendering never reaches truth | forbidden contract: core ↛ `engine.tiers` | boundaries |

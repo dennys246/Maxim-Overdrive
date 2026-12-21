@@ -70,3 +70,54 @@ parts 2, 3, 4 and 11 as named in their reports. Left, the author's call: A-N1 (`
 unbounded); W-N5; DD-N5 (the events lane's key); DD-N6 (the thought id's two names); the Wire NIT on two counters named
 `seq`. AD-N4 (O21's `owner_section` cites `boundaries.md` §11.3, which round 1 deleted) is a merged record: sent to the
 coordinator.
+
+## Status-check fold (2026-12-21)
+
+The seven readers' status check on 0b78789c (each report's "Status check (2026-12-20)") left 24 rows open plus two
+from round 1. The owner's instruction, relayed by the coordinator, was to fold the one-line contract fixes in one
+commit. Every claim below is the author's; the readers set the statuses in their next status check, on this commit
+alone.
+
+**Folded (author's claim):**
+- AD-S4, D-S2: an over-cap `ack` body or a `pending` past its kind's cycle cap or its function's envelope ends its
+  thought as `npcs_and_sem.md` §4.7's budget failure (`agent_channel.md` §6, §10), no longer `abandoned`, which stays
+  the agent's own outcome.
+- TR-S3: §10's function-per-kind clause is cut; the envelope is the function's (`inference_placement.md` §2.1).
+- D-S1: §10's protocol list reads "a reply contradicting the host header (beyond the caps above, which are refusals)",
+  and `npcs_and_sem.md` §6.6 says the same.
+- Exec N2, D-N5: `frame_order` names the host's own defect and stops the host loudly, never blaming the agent; a code
+  is the worker's word alone (`agent_channel.md` §8); restarts per NPC are capped by `data/agents/thought_budget.yaml`,
+  past which the NPC stays inert (§11).
+- AD-S8: `boundaries.md` §8.1 points at `agent_channel.md` §1. AD-N6: §3 and the B-3 row no longer exempt a
+  host-only module; the wall ceilings are §11's, in the host.
+- AD-S9, N-S3: host records at rank 35 carry `apply_us` 0 and their actor's next seq, so the integer key orders them;
+  "ties break by thought id" is gone. DD-N6, N-N3: one name, the thought id `(tick, actor, n)`, owned by
+  `agent_channel.md` §4; `boundaries.md` §6.1 links it.
+- N-S2: `thought_cancelled`'s authority row adds its agent's failure (`agent_channel.md` §11).
+- N-S6: `boundaries.md` §7.1's `StepOutput` is `agent_channel.md` §6's `step_output`, linked, not restated.
+- N-N1: the host-records row cites `agent_channel.md` §11 for `agent_ready` and `agent_failed`, and
+  `npcs_and_sem.md` §6.6 for `floor_event` and `reply_landed`.
+- DD-S2: `sim_core.md` §14's standing lanes include a per-NPC lane a restored header names, until its `leave`.
+- BIO-D1: the 1.3.6 citation is `runtime/loop_perception.py:340-366`, in `npcs_and_sem.md` §5.2 and lesson 85
+  (`:334-361` was main's range).
+- BIO-D4: `load.purges` credits O26 as well. BIO-S6: §12.2 records that a malformed call books NEGATIVE on the tool
+  until OD-A16, and `sem_stimuli.md` §6.2 says so. DB-S8: §12.2 records the hardware-dependent cognition of a late
+  reply, tier 3. The restart-loss entry is unbounded until part 11 sets a save cadence and asserts the bound.
+- N-N4: O243 says the high-water floor holds for the record seq, and names the pid's own `seq` as Maxim's
+  `EventSequencer`, unique by `life`.
+- Mechanism deferrals the readers set (Exec N5, N6; TR D-N2 to D-N4; DD-N3, DD-N4) are now lines in `checklists.md`
+  ("Deferred to the parts by part 0's status check").
+
+**Left, with a reason and a trigger (author's claim; the readers set the status):**
+- A-N1 (`engine.*` names in `boundaries.md` §3, §7.1, §8.1): the names are the boundaries design's layer names, used
+  across accepted sections; renaming them to `simcore.*` is a pass over the whole document, not an agent contract.
+  Trigger: agents part 2, which creates the first of these modules and must name its package.
+- W-N5 (where an undelivered `agent_down` receipt is recorded): it depends on `settle`'s record and the save's
+  shape, which neither exists yet; `sem_stimuli.md` §6.2 already says it is never logged. Trigger: the part that
+  builds `settle` (part 9), before its code.
+- DD-N5 (the events lane's key tuple, and what `join.lanes`' digest covers): the events lane's rows are first written
+  by the log part; a key fixed now would be fixed without its rows. Trigger: agents part 4, in its design pass.
+
+- Exec S1, AD-S7 (`inference_gateway.md` §2's `-I`, §3's `actor_id`): carried by the inference gateway errata step
+  (`phase1/ig-worker-errata`, its kickoff written); this part leaves `inference_gateway.md` untouched. Trigger:
+  `phase1/ig-worker-errata`, after part 0 merges.

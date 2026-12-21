@@ -135,3 +135,22 @@ that crashes Maxim on load restarts every tick. The log stays bounded at one `ag
 None new. TR-B1 and TR-B2 are fixed in the tree. The three SHOULD-FIXes are contract and, under the stop rule, must
 fold or be overruled by the owner. D-S1 and D-S2 are the residue of TR-B1's invariant, in clauses the fold added or
 left beside the new rule.
+
+## Status check (2026-12-20)
+
+Read from the tree at HEAD `0b78789c` (`git diff c727f2c1 0b78789c -- docs/`), statuses only (owner, 2026-12-20).
+
+| Finding | Status | Evidence |
+|---|---|---|
+| TR-S3 | open | `agent_channel.md` §10 now refuses a `pending` off its kind's functions or over its envelope, but no section owns which functions a thought kind may call (`inference_placement.md` §2.1 keys envelopes by function only; "thought kind" appears nowhere else), so the check has no table; and the fold ends it `abandoned`, where `npcs_and_sem.md` §4.7 ends a cap breach as logged `thought_failed(reason=budget)`. Both introduced in the text that fixed it. |
+| TR-N6 | fixed | `README.md:60`: ATR-S2 now maps to `agent_channel.md` §10's refusal value. |
+| D-S1 | open | Part 2 fixed (§10: a ceiling is at least the sum of its fields' budgets; §4 checks the largest ceiling before allocation). Part 1 not: §10's protocol list still has "a reply contradicting the host header" and `npcs_and_sem.md` §6.6 (line 717) still makes a header contradiction protocol, the header holding `max_cycles`, beside §10's new cycle-cap value refusal, with no precedence (§6.6's "it wins" line was cut). The new clause also says `abandoned`, against §4.7's `thought_failed(reason=budget)`. |
+| D-S2 | open | `agent_channel.md` §6 `ack`: an over-cap body is left out and a guest never blocks a save, which closes the scenario; but it ends the thought `abandoned`, while §4.7 lists continuation-body bytes as a cap whose breach is logged `thought_failed(reason=budget)`. Two outcomes for one event, in the fold's text; a one-word fix. |
+| D-S3 | fixed | `agent_channel.md` §7: O26's reach (its record lists saves) includes every stored save, so an older save outside the lineage is purged. `npcs_and_sem.md` §6.6 (line 796) still credits `load.purges` alone for old saves: now redundant, not contradictory. |
+| D-N1 | fixed | `README.md:60` and `:68` (ATR-S10 breach is now a value refusal, §10). |
+| D-N2 | deferred | Mechanism; trigger part 2's worker tests (planted oversized write, `SIGXFSZ` ignored). Not yet carried in `checklists.md`; the trigger lives in this report. |
+| D-N3 | deferred | Mechanism; trigger part 2 (concurrent stderr drain, 1 MiB test). Not in `checklists.md` yet. |
+| D-N4 | deferred | Mechanism; trigger parts 2 and 3 checklists (§14 still lists only fatal cases). Not in `checklists.md` yet. |
+| D-N5 | open | Author left it with no reason (`delta1_fold.md` NITs); §8 unchanged on `error.code` being worker-attested and on `frame_order` naming a host fault as `protocol`; §11 states no restart bound. |
+
+Counts: 10 rows; 3 fixed, 3 deferred, 0 rejected, 4 open (TR-S3, D-S1, D-S2 contract SHOULD-FIX; D-N5 NIT).

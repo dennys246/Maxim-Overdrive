@@ -295,19 +295,19 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 ## 14. Formats on this line
 
 - **The intent log** is a declared `Format` (v1, O191; held by others, not content, O123): UTF-8, one c14n-1 document
-  per newline-ended line of at most 1 MiB, the log at most 64 MiB; the header, then
-  per tick its records in key order and one line `{kind: tick_digest, tick, status, digest, raised, lanes,
-  lane_chains}`: `published` with §9's digest (64 lowercase hex), `unpublished` when publication raised after the
-  commit, or `rolled_back` when the tick raised before it (the last line), naming the exception's class as a wire name.
-  Standing lanes: the header's, plus each per-NPC lane from its `join`'s tick through its `leave`'s. A lane's chain is
-  SHA-256(last chain ‖ its `TickReport` digest), raw bytes, from 32 zero bytes at the segment's start or the lane's
-  entry, advanced on published ticks only. A published line's `lanes` is SHA-256 over the standing chains in name
-  order, in hex; `lane_chains` lists each standing lane's `{name, chain}` in hex on a segment's first published line,
-  the first after the standing set changes, and the first 100 or more ticks after the last that did; else both null.
-  A log may end mid-tick; replay doesn't step that tail. Its reader refuses unknown versions and digest schemes. Record, header and key:
-  `boundaries.md` §6.2, §6.3.
-- **Versions:** v0 migrates to v1 (each line checked at its own version, tick lines gain null lanes,
-  `sem.vocabulary` becomes `binding_vocabulary`, a non-null v0 SEM slot refused `bad_shape`); v2 (5b's `join` and
-  `leave`, vocabulary v1, record v1) migrates v1 alike; v3 (the agent fields, record v2, `unidata_version`) migrates v2 alike (`join`s get `lanes` `[]`).
+  per newline-ended line of at most 1 MiB, the log at most 64 MiB; the header, then per tick its records in key order
+  and one line `{kind: tick_digest, tick, status, digest, raised, lanes, lane_chains}`: `published` with §9's digest (64
+  lowercase hex), `unpublished` when publication raised after the commit, or `rolled_back` when the tick raised before
+  it (the last line), naming the exception's class as a wire name. Standing lanes: the header's (a per-NPC one until its
+  `leave`) and each per-NPC lane from its `join`'s tick through its `leave`'s. A lane's chain is SHA-256(last chain ‖
+  its `TickReport` digest), raw bytes, from 32 zero bytes at the segment's start or the lane's entry, advanced on
+  published ticks only. A published line's `lanes` is SHA-256 over the standing chains by name, in hex; `lane_chains`
+  lists each lane's `{name, chain}` in hex on a segment's first published line, the first after the standing set
+  changes, and the first 100 or more ticks after the last that did; else both null. A log may end mid-tick; replay
+  doesn't step that tail. Its reader refuses unknown versions and digest schemes. Records: `boundaries.md` §6.2, §6.3.
+- **Versions:** v0 migrates to v1 (each line checked at its own version, tick lines gain null lanes, `sem.vocabulary`
+  becomes `binding_vocabulary`, a non-null v0 SEM slot refused `bad_shape`); v2 (5b's `join` and `leave`, vocabulary v1,
+  record v1) migrates v1 alike; v3 (the agent fields, record v2, `unidata_version`) migrates v2 alike (`join`s get
+  `lanes` `[]`).
 - **6.0a's tables** declare their `Format`s beside their types and join the registry (§6).
 

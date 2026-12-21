@@ -154,3 +154,23 @@ items (`checklists.md`, "No agent state … Save v1's agent items"), beside the 
 - Host-minted seq across a restart and a restore: the host's counter doesn't roll back with a home; a restore seeds it
   from the header, as `actor_id`'s counter is seeded.
 - One message outstanding per worker bounds the pump and makes every reply's pairing unambiguous.
+
+## Status check (2026-12-20)
+
+Read at HEAD `0b78789c` (`git diff c727f2c1 0b78789c -- docs/`), not from `delta1_fold.md`. Statuses only.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| C-S1 | fixed | Interleaving 2 closed by D-S3's fold: `agent_channel.md` §6 `load.bodies` come "from the `ack` that took `snapshot`", so a restart after a purge gets the purge's bodies. |
+| C-N2 | deferred | Reason: the save's behaviour. Trigger: part 11 (save v1). Now carried where the build reads it: `checklists.md` save v1 item ("deferred here by the part 0 review … (C-N2)"). |
+| D-S1 | fixed | `boundaries.md` §6.3 "The agent fields": "Every spawn whose `hello` passes logs `agent_ready`"; `agent_channel.md` §11: "Every spawn, a join's, a restore's or a restart's"; `sem_stimuli.md` §4.5 join row. `life` counts them, so a restore then a restart gets life 1. |
+| D-S2 | fixed | `agent_channel.md` §7 "A purge also drops every held write whose provenance names its source before the next `settle`"; with `purge` 1st and `settle` 2nd (§6), T's settle no longer re-adds the source. Provenance lists speakers `[actor_id, session_id, seq]`, matching `purge`'s `source_actor`, `source_session`. |
+| D-S3 | fixed | `agent_channel.md` §6 `load` row: `bodies` "from the `ack` that took `snapshot`"; `ack` returns both for `save` and `purge`. |
+| D-S4 | fixed | `agent_channel.md` §5: "workers run concurrently and only their replies merge in actor order". |
+| D-S5 | fixed | `agent_channel.md` §7: "O26's reach includes every stored save, so neither an older save nor a restart brings the words back" (O26 lists saves in the reach). Residue, not reopened: `npcs_and_sem.md` §6.6 still credits "an old save can't restore them" to `load.purges` alone; the promise now holds through O26. |
+| D-N1 | fixed | `agent_channel.md` §7: seq is `next_seq` plus the index across the reply, "a reply of n intents advances the counter by n" (refusals included, being indexed); `boundaries.md` §6.2: speak takes the next value, never reused. |
+| D-N2 | fixed | `agent_channel.md` §5: EOF "found after every whole frame already received is read". |
+| D-N3 | fixed | `agent_channel.md` §5: EOF, a broken pipe or a reset "ends the agent as `crashed`"; no "protocol violation" wording. |
+| D-N4 | fixed | `checklists.md` "No agent state. Save v1's agent items" now carries C-N2 and DR-N2 with part 11. |
+
+Counts: round 1, 13 fixed, 1 deferred, 0 open; delta 1, 9 fixed (5 SHOULD-FIX, 4 NIT), 0 deferred, 0 rejected, 0 open.

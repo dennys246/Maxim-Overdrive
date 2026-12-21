@@ -231,7 +231,7 @@ wire data and stage 1 parses them host-side, so the worker imports nothing from 
 | Event | World side | Log record |
 |---|---|---|
 | join | bindings validated (§3.2); tissue at its steady profile; frames built and digested | `join` (`bodies.md` §6.2), then `agent_ready` once `hello` passes, or `agent_failed(build)` |
-| not ready, worker build refused | inert; built and digested, not sent | `agent_ready`; `agent_failed(build)` |
+| not ready, worker build refused | inert; built and digested, not sent | `agent_failed(build)` |
 | `agent_failed` | tissue goes on; built and digested, not sent | `agent_failed(reason)` |
 | restart | inert, never holding the barrier, until `hello` passes at a later tick; first delivery carries nothing of the previous life, the dropped counts logged | `agent_ready` |
 | leave | tissue, events, visibility freed | `leave` |
@@ -324,7 +324,7 @@ bounds by bisection. Instead:
   `applied` against `unavailable` would be an existence and footprint oracle.
   Target-dependent kinds return, as a receipt-vocabulary bump, when a row defines "perceived".
 - **Credit** comes from `settle`'s copy alone, once per receipt. `superseded` and `agent_down` are host-caused and book
-  none, as a stale intent books none (withheld host-side); `limit`, a host gate, books none (Maxim #1315); the rest, `malformed` included (an agent's own error, lesson 7), book their outcome (`npcs_and_sem.md` §6.4).
+  none, as a stale intent books none (withheld host-side); `limit`, a host gate, books none (Maxim #1315); the rest book their outcome, `malformed` as a tool failure until OD-A16 (`npcs_and_sem.md` §12.2, §6.4).
 
 ### 6.3 The gates
 

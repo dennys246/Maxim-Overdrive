@@ -824,6 +824,18 @@ accessed_at`). One `Hippocampus.sleep` each; expect identical retention. It cann
 (1 − 4/7) + 0.04 = 0.254 < 0.3, so the second removes the memory, against 0.54 kept. Its reason names #1361 Q5. No
 workaround. Control: with the stamps unshifted both keep it.
 
+**Deferred to the parts by part 0's status check (`reviews/agents_design/delta1_*.md`, 2026-12-20).** Mechanisms,
+each a test its part writes:
+- Part 2: a planted oversized write from the worker stops at its file-size limit with `SIGXFSZ` ignored (Trust D-N2);
+  stderr is drained concurrently, a 1 MiB burst never stalls the channel (D-N3); `hello.hash_probe`'s reference child
+  runs in the worker's own scope (Determinism DD-N4); `boundaries.md` §8.1's agent-state save row names the importer
+  `agent_channel.md` §1 names (Executor N5).
+- Parts 2 and 3: each of `agent_channel.md` §10's value refusals (a write over budget, a full home, a model door's
+  refusal value, a refused speech chunk ending `truncated`) leaves the agent alive, red on a planted reclassification
+  as a protocol violation (D-N4).
+- Part 4: whether `intent_log.py::ENVIRONMENT` keeps or drops `hash_seed`, with a test either way (DD-N3).
+- Part 11: `save` with a parked NPC (no live worker): what it writes, decided and tested (Executor N6).
+
 **Reopening the frozen agent half (S-S2).** Edits are errata only until one of these fires:
 - Maxim's stepped-`think` API lands (cand. B1);
 - the LLM spike measures latency;

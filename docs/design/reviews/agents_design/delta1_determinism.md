@@ -149,3 +149,22 @@ All four of my round-1 BLOCKERs are fixed in the tree. None is open. No new find
 SHOULD-FIXes are DD-S1 (the run seed has two sources and is fused with `root_id`) and DD-S2 (the chain at a lane's
 entry and leave ticks); DD-S3 is the real gate's wording. Under the stop rule, DD-N3 and DD-N4 are mechanisms and move
 to parts 4 and 2. The rest are contract text for the author to fold or the owner to overrule.
+
+## Status check (2026-12-20)
+
+Read at HEAD `0b78789c` (`git diff c727f2c1 0b78789c -- docs/`), against `delta1_fold.md`'s claims. Statuses only.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| DD-S1 | fixed | `boundaries.md` §6.3, agent fields: the run seed is "its own input", below 2⁵³, chosen by a caller ("paired arms share it") or drawn by the host, and logged in the header; `root_id` is a required keyword of `Simulation`; `PYTHONHASHSEED` derives from the run seed. All three defects are gone. |
+| DD-S2 | open | `sim_core.md` §14 now stands a per-NPC lane "from its `join`'s tick through its `leave`'s", which settles the entry and leave ticks. The third defect is unfolded: a per-NPC lane named in a restored segment's header is still "the header's" and has no stated leave. |
+| DD-S3 | fixed | `npcs_and_sem.md` §6.6, "Resume equivalence": the "one difference a load makes" claim is cut, and the gate names OD-A2's `IdSource` and §12.2's NAc save drop. |
+| DD-N1 | fixed | `boundaries.md` §6.2 ordering key: rank 35 "(ties break by thought id)". The kinds are named by class, not listed; `record.kinds` lists them. |
+| DD-N2 | fixed | `boundaries.md` §6.3: `(run_seed mod 4294967295) + 1`, parenthesised and taken from the run seed, so it can't be 0. |
+| DD-N3 | deferred | Mechanism; trigger: part 4 (whether `intent_log.py::ENVIRONMENT` keeps or drops `hash_seed`). Unchanged at HEAD. |
+| DD-N4 | deferred | Mechanism; trigger: part 2 (the reference child's scope for `hello.hash_probe`). |
+| DD-N5 | open | Not folded (`delta1_fold.md`: "Left, the author's call", no reason). `sem_stimuli.md` §5 still gives no key tuple for the events lane, nor the object `join.lanes`' digest covers. |
+| DD-N6 | open | Not folded. `boundaries.md` §6.1 still owns "a thought request id is `(tick, actor, n)`"; `agent_channel.md` §4 calls the same triple the thought id and uses request id for `[thought_id, cycle]`. |
+| DD-N7 | fixed | `roadmap.md` OD-A18 now points to `boundaries.md` §6.2–§6.3 and `agent_channel.md` §9, and the "no receipt without a minted pid" line is gone; `boundaries.md` §6.3 and `sem_stimuli.md` §4.5's join row log `agent_ready` on every spawn whose `hello` passes. |
+
+**Counts:** 10 findings: 5 fixed, 2 deferred (DD-N3 part 4, DD-N4 part 2), 3 open (DD-S2, DD-N5, DD-N6), 0 rejected.

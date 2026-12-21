@@ -82,7 +82,7 @@ only their replies merge in actor order.
 | `save` | to worker, 5th, if commanded at T (a save any worker fails is refused whole); `ack` | none: the home is snapshotted atomically (write, then rename) |
 | `purge` | to worker, 1st, if commanded at T; `ack` | `source_actor`, `source_session` |
 | `shutdown` | to worker; `ack`, then EOF | none |
-| `ack` | to host | `of`; for `save` and `purge`, `snapshot` and `bodies` (each within its cap: an over-cap body ends its thought `abandoned`, counted, and is left out, so a guest never blocks a save); for `purge`, `purged` (`{store: count}`); `checks` |
+| `ack` | to host | `of`; for `save` and `purge`, `snapshot` and `bodies` (each within its cap: an over-cap body ends its thought as `npcs_and_sem.md` §4.7's budget failure and is left out, so a guest never blocks a save); for `purge`, `purged` (`{store: count}`); `checks` |
 | `error` | to host, in place of a reply | `code` |
 
 ## 7. Nested values
@@ -108,10 +108,11 @@ only their replies merge in actor order.
 
 ## 8. Error codes
 
-<!-- contract: codec.errors: bad_frame wrong_kind version frame_order bindings_mismatch registry_mismatch snapshot_unreadable body_unknown | not: BoundFrame npc_key protocol build hello pymaxim seal hash_probe -->
-`bad_frame`, `wrong_kind`, `version`, `frame_order` (a `BoundFrame` whose tick doesn't rise or whose `npc_key` isn't
-the channel's) end the agent as `protocol`; `bindings_mismatch`, `registry_mismatch`, `snapshot_unreadable`,
-`body_unknown` as `build`, as does a `hello` whose `pymaxim`, `seal` or `hash_probe` differs from the host's.
+<!-- contract: codec.errors: bad_frame wrong_kind version frame_order bindings_mismatch registry_mismatch snapshot_unreadable body_unknown | not: BoundFrame npc_key protocol build hello pymaxim seal hash_probe sem_stimuli.md -->
+`bad_frame`, `wrong_kind` and `version` end the agent as `protocol`; `frame_order` (a `BoundFrame` whose tick doesn't
+rise or whose `npc_key` isn't the channel's) names the host's own defect, so the host stops loudly, as a non-finite
+core value does (`sem_stimuli.md` §4.3), never blaming the agent; `bindings_mismatch`, `registry_mismatch`, `snapshot_unreadable`,
+`body_unknown` as `build`, as does a `hello` whose `pymaxim`, `seal` or `hash_probe` differs from the host's. A code is the worker's word alone.
 
 ## 9. The pid
 
@@ -136,15 +137,15 @@ refusal and the agent lives:
 - a refused speech chunk ends the reply as `truncated`;
 - a write over its budget, or past the home's cap until consolidation frees room, is refused and counted;
 - a model door returns its refusal value, never raising into Maxim;
-- a `pending` past its kind's cycle cap, or whose request names a function its thought kind may not call or exceeds
-  its envelope (`inference_placement.md` §2.1), ends its thought `abandoned`, counted;
+- a `pending` past its kind's cycle cap, or whose request exceeds its function's envelope (`inference_placement.md`
+  §2.1), ends its thought as §4.7's budget failure (`npcs_and_sem.md`);
 - a frame's ceiling is at least the sum of its fields' value budgets, so in-budget values never meet it.
 
 Speech is the host-delivered text alone, so no worker reply can contradict it.
 
 **Protocol violations** are what only a broken or hostile worker sends: framing, an unknown kind, field or version, a
 frame answering nothing, the wrong actor, a frame over its kind's ceiling, a pid
-failing §9's check, a reply contradicting the host header, or a thread or bite mismatch (`sem_stimuli.md` §4.4). They
+failing §9's check, a reply contradicting the host header (beyond the caps above, which are refusals), or a thread or bite mismatch (`sem_stimuli.md` §4.4). They
 end the agent as `agent_failed(protocol)`.
 
 ## 11. A hung or dead worker never freezes the world (Arch S6, TB3-S10, DET-S4)
@@ -154,7 +155,8 @@ A worker that doesn't answer within its kind's ceiling (`data/agents/thought_bud
 violation is killed. The host logs `agent_failed(npc, reason)` (`hung`, `crashed`, `protocol`, or `build` for a refused
 build or binding table, `sem_stimuli.md` §3.2), treats the NPC as parked and inert (its body halts; tissue goes on),
 cancels its thinking-lane requests, logs each open thought `thought_cancelled`, so a restart resumes none, settles its
-unlogged intents as `agent_down`, and flags the run tier 3. A restart spawns a fresh worker on the last snapshot (never
+unlogged intents as `agent_down`, and flags the run tier 3. Restarts per NPC are capped by `data/agents/thought_budget.yaml`; past the cap the NPC stays inert. A restart spawns a
+fresh worker on the last snapshot (never
 the live, possibly torn home; ATR-S8), as a new life (`boundaries.md` §6.3). Every spawn, a join's, a restore's or a
 restart's, is logged `agent_ready` once `hello` passes (`sem_stimuli.md` §4.5). A restart loses what the NPC lived since
 that snapshot (`npcs_and_sem.md` §12.2).
