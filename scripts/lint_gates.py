@@ -23,7 +23,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 
-from gate_rows import GATE_MODULES, GATES, Gate
+from gate_row import Gate
+from gate_rows import GATE_MODULES, GATES
 from lint_inputs import INPUT_GATES
 
 KINDS = {"authentication", "authorization", "validation"}

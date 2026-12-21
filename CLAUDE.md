@@ -88,12 +88,16 @@ On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Ch
   (typed actions, stage-1 parsing and the log record), `frames.py` (published frames and the `Observation` protocol
   observers read), `world.py` (the cell state: the grid, heat sources and the world's window), `simulation.py`
   (`Simulation`, the integer clock, `step` and its one window per tick, frame publication), `config.py` (`SimConfig`,
-  the truth constants), `tick_digest.py` (the per-tick `sha256/raw-1` digest every `TickReport` carries),
+  the truth constants), `tick_digest.py` (the per-tick `sha256/raw-2` digest every `TickReport` carries),
   `checkpoint.py` (a loaded state, which `Simulation.restore` adopts at its own tick), `inputs.py` (a world's
   documents read by their formats, and their `Identity`; not `fields.INPUTS`), `applier.py` (stage 2: the
   only code that applies an action, inside the step's window), `imagination.py` (imagined objects as validated specs
   that become cells), `stimuli/` (the SEM stimulus contract's core half: `lanes.py`, row lanes' keys and per-tick
-  digests, `sem_stimuli.md` §5)
+  digests, `sem_stimuli.md` §5), `acts.py` (action vocabulary v1's body and held acts, stage 1), `lines.py` (`join`,
+  `leave` and the agent lifecycle lines), `items.py` and `kindle.py` (items and pilots as tables a window commits),
+  `walk.py` (the blocked predicate, sliding, the walk grid and A\*), and `body/` (5b: the body's formats, its store,
+  `world.py` the body state a tick drafts, `stage2.py` and `held.py` its acts' stage 2, `motion.py` step 2,
+  `paths.py` reach and planning, `part.py` the frame's bodies part, `digest_rows.py` digest members 6, 7 and 9)
 - `src/simcore/adapters/`: `loaders.py` (the file gates: material table, action limits, strict YAML, and `DataPath`,
   the only kind of path the game's data locator hands out) and
   `sem/bridge.py` (the membrane's gate half: environment regions as Maxim SEM Entities, reading frames and writing
@@ -106,9 +110,9 @@ On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Ch
   the Godot decoders read too, are `client/tests/fixtures/wire/`, made by `scripts/wire_fixtures.py`
 - `src/simcore/host/`: the process that owns the world and talks to clients: `tokens.py` (per-launch tokens),
   `sessions.py` (sessions, `TimeAuthority`, `HostOnly`), `server.py` (the WebSocket handshake, boundaries §5.3),
-  `intent_log.py` (the intent log's format and its reader; sim_core §14), `intent_log_v0.py` (v0's frozen forms and
-  its migration), `lane_chains.py` (the log's lane chains), `log_step.py` (a logged tick, stepped, and how it
-  ended), `recorder.py` (`Recorder`, its writer),
+  `intent_log.py` (the intent log's format and its reader; sim_core §14), `log_header.py` (its header),
+  `intent_log_v0.py` and `intent_log_v1.py` (older versions' frozen forms and migrations), `lane_chains.py` (the
+  log's lane chains), `log_step.py` (a logged tick, stepped, and how it ended), `recorder.py` (`Recorder`, its writer),
   `replay.py` (tier-1 replay: a log against the world its documents build) and `environment.py` (the recording
   environment a header reports)
 - `src/simcore/verify/`: the verification harness (`docs/design/verify_harness.md`): convergence studies, agreement
@@ -123,7 +127,8 @@ On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Ch
   (`godot.env`), `install_godot.sh`, the Chrome pin (`chrome.env`), `install_chrome.sh`, `chrome_apparmor.sh` and the
   golden image (`godot-golden/`)
 - `scripts/`: `prepush.sh` (the gate), `lint_standards.py` (with one `lint_*.py` module per check, the input sources
-  in `lint_inputs.py` and the gate registry's check in `lint_gates.py`, over its rows in `gate_rows.py`, among them),
+  in `lint_inputs.py` and the gate registry's check in `lint_gates.py`, over its rows in `gate_rows.py` and
+  `gate_rows_bodies.py`, among them),
   `check_lock.py`, `godot_check.py` (the gate's Godot step), `chrome.py` (the gate's pinned headless Chrome), `golden_run.py` (the golden job), `golden_compare.py` (the golden
   tolerance), `golden_measures.py` (the cut-away, never-colour-alone and tier checks) and `client_fixtures.py` (the
   snapshot fixtures); `constraints/`: the lockfiles
@@ -390,6 +395,14 @@ prints how many rules a check enforces and how many only review holds.
   another window. Don't retry beyond that, and don't change the GPG cache settings. Keep working on anything that
   doesn't need a commit, and say what's waiting.
   Guard: B1
+- **Stack dependent branches with GitHub alone** (owner, 2026-12-19, O238). A branch built on another unmerged
+  branch is created from it, and its PR's base is that parent branch, so the PR shows only its own diff. No stacking
+  tool (Graphite, git-town, `gh stack`): they restack by rebase and force-push. A child takes a moved parent by
+  merging it in, never by rebase. When the parent merges, the child retargets its PR to `main`
+  (`gh pr edit <n> --base main`), merges `origin/main` and regenerates any conflicting index with
+  `scripts/records.py index`. A stacked parent merges with a merge commit, never squash or rebase, or its child's
+  history no longer matches. Stack only real dependencies; independent work branches from `main`.
+  Guard: `.github` ruleset "session-branches: no force-push", B74
 - **Assume other agents are working in this repository right now.** Several sessions run at once, so each one works
   only in its own worktree, on its own branch: `git worktree add .worktrees/<name> -b phaseN/<step>`. The main
   checkout is the owner's and stays on `main`; no session edits, commits or runs the gate there, and none touches

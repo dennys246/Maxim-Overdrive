@@ -96,8 +96,9 @@ def test_refusal_numbers_follow_the_append_only_enum_from_one():
 
 # The determinism scene at 0.2 m, its crate lit at tick 1 (not a physics tick, so every value is construction's or the
 # record's: no float the laws compute). Recorded at step 6a (re-recorded in its round-1 fold, when member 4 gained each
-# region's solid flag); a change is a digest break (sim_core.md §12).
-GOLDEN_TICK_1 = "cf7de9ef5f95b01592c7ea552e110dad51864841eeef58ec958f934c9cb89702"
+# region's solid flag, and at 5b PR 2 for `sha256/raw-2`: a record row's actor and reason, and members 6, 7 and 9); a
+# change is a digest break (sim_core.md §12).
+GOLDEN_TICK_1 = "bfa0bd7070f22d066048b0fdbcadd3dab655f080faaff29eb73d7e44794794fa"
 
 
 def test_the_digest_of_one_tick_is_its_golden_bytes():
@@ -240,7 +241,7 @@ def test_a_regions_solidity_is_in_its_member():
 
 def _regions_member(grid: MaterialGrid) -> Member:
     held = StateDigest()
-    held.rest(grid, SourceExposure({}, tick=1))
+    held.rest(grid, SourceExposure({}, tick=1), ())
     return {m.name: m for m in held.members()}["regions"]
 
 

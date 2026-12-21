@@ -1,5 +1,6 @@
 """A world's inputs (`simcore.core.inputs`; boundaries.md §6.3): each document read by its format inside the core, the
-fuel tables judged together, and the identity a log's header records of them. A gate: every rejection path."""
+fuel tables judged together, the bodies' content built and checked against the scene, and the identity a log's header
+records of them. A gate: every rejection path."""
 
 from __future__ import annotations
 
@@ -10,7 +11,9 @@ from typing import Any
 import pytest
 
 from simcore.adapters.loaders import read_recipe_documents, read_yaml
-from simcore.core.inputs import Entry, Identity, WorldDocuments, WorldInputs, build
+from simcore.core.config import T3
+from simcore.core.inputs import Entry, Identity, WorldDocuments, WorldInputs
+from simcore.core.inputs import build as build_at
 from simcore.core.refusals import RefusalCode, Refused
 from tests._log import ROOT, documents, start
 
@@ -22,6 +25,10 @@ def _with(**changes: object) -> WorldDocuments:
     """The alley's documents with the synthetic fire fixture's chemistry, which its recipes name (the shipped
     chemistry is empty until content arrives)."""
     return replace(documents(), chemistry=read_yaml(FIRE / "chemistry.yaml"), **changes)  # type: ignore[arg-type]
+
+
+def build(docs: WorldDocuments) -> WorldInputs:
+    return build_at(docs, tick_us=T3.tick_us)
 
 
 def _versioned(doc: object, version: object) -> dict[str, Any]:
@@ -41,7 +48,8 @@ def test_a_worlds_identity_names_its_scene_and_each_data_file_by_logical_name():
     identity = built.identity
     assert identity.scene.name == "scene"
     assert [entry.name for entry in identity.content] == [
-        "material table", "chemistry", "world limits", "action limits", "recipe",
+        "material table", "chemistry", "world limits", "action limits", "recipe", "body archetype", "item type",
+        "item type index",
     ]  # fmt: skip
 
 
@@ -78,12 +86,100 @@ def test_an_identity_names_the_scene_first_and_an_entry_only_the_other_has_as_co
     assert ours.document() == {"scene": scene.document(), "content": [table.document()]}
 
 
-@pytest.mark.parametrize("field", ["scene", "materials", "chemistry", "world_limits", "actions"])
+@pytest.mark.parametrize("field", ["scene", "materials", "chemistry", "world_limits", "actions", "type_index"])
 def test_each_document_is_refused_at_a_version_its_format_does_not_know(field):
     docs = documents()
     changed: dict[str, Any] = {field: _versioned(getattr(docs, field), 99)}
     refused = _refused(replace(docs, **changed))
     assert refused.code is RefusalCode.BAD_VERSION
+
+
+@pytest.mark.parametrize(("field", "name"), [("archetypes", "human"), ("item_types", "torch")])
+def test_each_body_document_is_refused_at_a_version_its_format_does_not_know(field, name):
+    docs = documents()
+    listed = dict(getattr(docs, field))
+    listed[name] = _versioned(listed[name], 99)
+    changed: dict[str, Any] = {field: listed}
+    assert _refused(replace(docs, **changed)).code is RefusalCode.BAD_VERSION
+
+
+def test_the_bodies_content_is_built_from_the_documents_and_the_scene():
+    body = build(documents()).body
+    assert list(body.archetypes) == ["human"]
+    assert dict(body.item_types.numbers) == {"torch": 1, "extinguisher": 2}
+    assert list(body.spawns) == ["runner"]
+    assert [(i.type, i.at_mm) for i in body.items] == [("extinguisher", (3000, 1200, 400))]
+
+
+def test_a_world_with_no_body_documents_has_no_archetype_and_no_item_type():
+    docs = replace(documents(), archetypes={}, item_types={}, type_index={"version": 1, "types": []})
+    scene: Any = copy.deepcopy(docs.scene)
+    scene["spawns"], scene["items"] = [{**scene["spawns"][0], "holding": None}], []
+    body = build(replace(docs, scene=scene)).body
+    assert (dict(body.archetypes), dict(body.item_types.types)) == ({}, {})
+
+
+@pytest.mark.parametrize(
+    ("field", "twin"),
+    [("archetypes", "Human"), ("item_types", "Torch")],
+)
+def test_two_names_that_differ_only_in_case_are_refused(field, twin):
+    """A file system that folds case would load one file for both names, so the world would differ by machine."""
+    docs = documents()
+    listed = dict(getattr(docs, field))
+    original = "human" if field == "archetypes" else "torch"
+    listed[twin] = listed[original]
+    changed: dict[str, Any] = {field: listed}
+    if field == "item_types":
+        index: Any = copy.deepcopy(docs.type_index)
+        index["types"] = [*index["types"], {"name": twin}]
+        changed["type_index"] = index
+    refused = _refused(replace(docs, **changed))
+    assert (refused.code, refused.field) == (RefusalCode.NAME_TAKEN, "name")
+    assert twin in str(refused)
+
+
+def test_an_item_type_the_index_lacks_refuses_the_world():
+    docs = documents()
+    assert _refused(replace(docs, item_types={**docs.item_types, "lamp": docs.item_types["torch"]})).code is (
+        RefusalCode.UNKNOWN_KIND
+    )
+
+
+@pytest.mark.parametrize("where", ["holding", "item"])
+def test_a_spawns_holding_or_a_scene_items_type_must_be_an_item_type_of_the_world(where):
+    docs = documents()
+    scene: Any = copy.deepcopy(docs.scene)
+    if where == "holding":
+        scene["spawns"][0]["holding"] = "lamp"
+    else:
+        scene["items"][0]["type"] = "lamp"
+    refused = _refused(replace(docs, scene=scene))
+    assert refused.code is RefusalCode.UNKNOWN_KIND
+    assert "lamp" in str(refused)
+
+
+def test_a_type_listed_in_the_index_without_a_file_is_not_an_item_type_of_the_world():
+    """A retired type keeps its line in the index (bodies.md §5.1) but has no file, so nothing may hold or place it."""
+    docs = documents()
+    index: Any = copy.deepcopy(docs.type_index)
+    index["types"] = [*index["types"], {"name": "lamp"}]
+    scene: Any = copy.deepcopy(docs.scene)
+    scene["items"][0]["type"] = "lamp"
+    assert build(replace(docs, type_index=index)).body.item_types.numbers["lamp"] == 3
+    assert _refused(replace(docs, type_index=index, scene=scene)).code is RefusalCode.UNKNOWN_KIND
+
+
+def test_the_body_sets_are_named_by_their_content_not_their_order():
+    docs = documents()
+    forward = build(docs).identity
+    reversed_types = dict(reversed(list(docs.item_types.items())))
+    assert build(replace(docs, item_types=reversed_types)).identity == forward
+    other: Any = copy.deepcopy(docs.item_types["torch"])
+    other["mass_kg"] = 0.6
+    assert build(replace(docs, item_types={**docs.item_types, "torch": other})).identity.differences(forward) == [
+        "item type"
+    ]
 
 
 def test_a_recipe_is_read_by_its_format_and_a_bad_one_refuses_the_world():

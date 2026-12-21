@@ -95,6 +95,17 @@ class RefusalCode(StrEnum):
     HEAT_BALANCE = "heat_balance"
     # chemistry v1 (fire_solid §1.2): a recipe whose node rule can't reach through its thickest admitted part
     NODE_COUNT = "node_count"
+    # step 5b (bodies.md §6.3): a held thing's capability and the body's own checks, each a stage-2 refusal
+    HANDS_FULL = "hands_full"
+    NO_ITEM = "no_item"
+    EMPTY_HANDED = "empty_handed"
+    ACT_NOT_OFFERED = "act_not_offered"
+    ITEM_SPENT = "item_spent"
+    NO_REGULATION = "no_regulation"
+    # step 5b PR (2) (O221 R5): a join naming a spawn the scene lacks, or one for another archetype
+    NO_SPAWN = "no_spawn"
+    # O224 R2: an act from an actor whose agent failed and hasn't readied since
+    AGENT_DOWN = "agent_down"
 
 
 class Refused(ValueError):
@@ -182,17 +193,17 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.OUTSIDE_EXTENT: _c(_V, _L),
         RefusalCode.RATE_LIMITED: _c(_V, producer="the client protocol layer's flood guards (tile §3.4)"),
         RefusalCode.COALESCED: _c(_V, producer="step 5b (`move`, `move_to`)"),
-        RefusalCode.OUT_OF_REACH: _c(_2, producer="step 6 (fire)"),
-        RefusalCode.NOT_ON_SURFACE: _c(_2, producer="step 6 (fire)"),
-        RefusalCode.AMBIGUOUS_POINT: _c(_2, producer="step 6 (fire)"),
+        RefusalCode.OUT_OF_REACH: _c(_2),
+        RefusalCode.NOT_ON_SURFACE: _c(_2),
+        RefusalCode.AMBIGUOUS_POINT: _c(_2),
         RefusalCode.REGION_GONE: _c(_2),
-        RefusalCode.NO_IGNITER: _c(_2, producer="step 6 (fire)"),
-        RefusalCode.OVER_ITEM_MAX: _c(_2, producer="step 6 (fire)"),
-        RefusalCode.PILOT_LIVE: _c(_2, producer="step 6 (fire)"),
-        RefusalCode.RESTRIKE_WAIT: _c(_2, producer="step 6 (fire)"),
-        RefusalCode.NO_BODY: _c(_2, producer="step 5b (bodies)"),
-        RefusalCode.NO_PATH: _c(_2, producer="step 5b (bodies)"),
-        RefusalCode.UNREACHABLE: _c(_2, producer="step 5b (bodies)"),
+        RefusalCode.NO_IGNITER: _c(_2),
+        RefusalCode.OVER_ITEM_MAX: _c(_2),
+        RefusalCode.PILOT_LIVE: _c(_2),
+        RefusalCode.RESTRIKE_WAIT: _c(_2),
+        RefusalCode.NO_BODY: _c(_2),
+        RefusalCode.NO_PATH: _c(_2),
+        RefusalCode.UNREACHABLE: _c(_2),
         RefusalCode.MISSING_FIELD: _c(_S, _L),
         RefusalCode.NOT_FINITE: _c(_S, _L),
         RefusalCode.BAD_VERSION: _c(_D, _L),
@@ -217,7 +228,7 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.HELLO_FIRST: _c(_H),
         RefusalCode.DANGLING_REFERENCE: _c(_L),
         RefusalCode.NAME_IN_TWO_NAMESPACES: _c(_L),
-        RefusalCode.DUPLICATE_ID: _c(_L),
+        RefusalCode.DUPLICATE_ID: _c(_2, _L),  # a join's id not above the world's last_actor_id (bodies.md §6.2)
         RefusalCode.VARIANT_BOUNDS: _c(_L),
         RefusalCode.RANGE_EXCEEDS_LIMITS: _c(_L),
         RefusalCode.JOINT_LOADING: _c(_L),
@@ -228,6 +239,14 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.ATOM_BALANCE: _c(_L),
         RefusalCode.HEAT_BALANCE: _c(_L),
         RefusalCode.NODE_COUNT: _c(_L),
+        RefusalCode.HANDS_FULL: _c(_2),
+        RefusalCode.NO_ITEM: _c(_2),
+        RefusalCode.EMPTY_HANDED: _c(_2),
+        RefusalCode.ACT_NOT_OFFERED: _c(_2),
+        RefusalCode.ITEM_SPENT: _c(_2),
+        RefusalCode.NO_REGULATION: _c(_2),
+        RefusalCode.NO_SPAWN: _c(_2),
+        RefusalCode.AGENT_DOWN: _c(_2),
     }
 )
 

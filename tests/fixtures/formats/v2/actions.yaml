@@ -1,0 +1,21 @@
+# Golden file at action limits format version 2, copied from data/world/actions.yaml with its comments removed. Never
+# edit it to match a newer format: tests/test_validation.py::test_the_committed_v2_action_limits_still_load holds the
+# reader to it.
+version: 2
+kindle:
+  max_power_w: 500000.0
+  max_duration_s: 600.0
+  min_radius_m: 0.2
+strike:
+  max_energy_j: 1000000000.0
+  min_sigma_m: 0.2
+  max_sigma_m: 2.0
+  default_sigma_m: 0.2
+gaze:
+  max_yaw_mrad: 3142
+  max_pitch_mrad: 1571
+imagine:
+  max_mass_kg: 500.0
+  max_extent_m: 3.0
+  max_primitives: 32
+  max_name_chars: 64

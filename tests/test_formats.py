@@ -53,7 +53,7 @@ from simcore.core.schema import (
     read_version,
     schemas_within,
 )
-from simcore.host.intent_log import INTENT_LOG, Header
+from simcore.host.log_header import INTENT_LOG, Header
 from simcore.protocol import catalogue
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile
 
@@ -87,9 +87,12 @@ def _recipe_sample() -> dict[str, Any]:
 
 
 def _log_header_sample() -> dict[str, Any]:
-    """The golden header with every SEM slot filled, so the walk reaches their typed fields (null but lanes in v1)."""
+    """The v1 golden header at the current version, with the members v2 adds (5b: the body instance's version and
+    the navigation constants' digest) and every SEM slot filled, so the walk reaches their typed fields (null but
+    lanes in v1)."""
     doc: dict[str, Any] = json.loads((FORMATS / "v1" / "intent_log_header.json").read_text())
     digest = "sha256/c14n-1:" + "0" * 64
+    doc |= {"version": INTENT_LOG.version, "body_instance": BODY_INSTANCE.version, "navigation": digest}
     constants: dict[str, object] = {
         "k_tolerance": 1.0,
         "k_omega_error": 1.0,
@@ -290,8 +293,8 @@ def test_the_walk_reaches_every_level_of_every_format():
     """A walk that stopped at the top would pass the test above; this counts what it reached (measure fuzz reach)."""
     reached = {(c[0], c[1].split(":")[0]) for c in CASES}
     assert ("material table", "materials/air") in reached
-    assert {("action limits", "ignite"), ("action limits", "strike")} <= reached
-    assert {("scene", "spawns/0"), ("scene", "primitives/0")} <= reached
+    assert {("action limits", "kindle"), ("action limits", "strike"), ("action limits", "gaze")} <= reached
+    assert {("scene", "spawns/0"), ("scene", "items/0"), ("scene", "primitives/0")} <= reached
     assert len(CASES) > 250
     tagged = {id(c): c for fmt, _, _ in SAMPLES.values() for f in _walk_fields(fmt.schema) for c in _tagged(f.convert)}
     missing = {(t.tag, k) for i, t in tagged.items() for k in t.schemas if (i, k) not in VISITED}
@@ -471,16 +474,17 @@ def test_a_migration_or_refusal_must_name_an_older_version(version):
 
 def test_only_the_intent_log_and_what_it_carries_are_held_by_others_and_only_the_log_migrates():
     """The intent log (6c) is the first format other people hold; v1 (the SEM 5a half, O191) migrates v0, the first
-    migration; saves (step 9) and bug reports come next. The body instance (5b) rides inside a join line, so it is held
-    by others too, with no older version to migrate yet; that it is read at the header's version, not its own inline
-    one (boundaries.md §6.2), is PR 2's (Wire S4, checklist "Step 5b"). Each
-    repo-only format refuses an old version instead (scene v0, rig v0), with a test."""
+    migration, and v2 (5b) migrates v1; saves (step 9) and bug reports come next. The body instance (5b) rides inside a
+    join line, so it is held by others too, with no older version to migrate yet; it is read at the header's version,
+    not its own inline one (boundaries.md §6.2; Wire S4). Each repo-only format refuses an old version instead (scene
+    v0 and v1, action limits v0 and v1, rig v0), with a test."""
     held = [f.name for f, _, _ in SAMPLES.values() if f.held_by_others]
     assert held == ["intent log", "body instance"]
-    assert (INTENT_LOG.version, set(INTENT_LOG.migrations)) == (1, {0})
+    assert (INTENT_LOG.version, set(INTENT_LOG.migrations)) == (2, {0, 1})
     for fmt, _, _ in SAMPLES.values():
         assert fmt is INTENT_LOG or not fmt.migrations, fmt.name
-    assert set(SCENE.refused) == {0}
+    assert set(SCENE.refused) == {0, 1}
+    assert set(ACTION_LIMITS.refused) == {0, 1}
     assert set(RIG_PROFILE.refused) == {0}
 
 

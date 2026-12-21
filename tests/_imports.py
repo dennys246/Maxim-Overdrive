@@ -41,6 +41,7 @@ _NUMERIC = {
     "struct": "u64 and f64 little-endian bytes, the per-tick digest's byte form (simcore.core.tick_digest, §9)",
     "functools": "cached_property, a region's cells found once from region_id; partial, a member's deferred hash",
     "re": "the shape of a stored digest",
+    "heapq": "A*'s open set, a binary heap over whole-number keys (simcore.core.walk); pure, no IO",
     "math": "scalar maths",
     "numbers": "Real and Integral, to refuse bools and strings posing as numbers",
     "reprlib": "the bounded echo",
@@ -165,6 +166,8 @@ _NAMES_CORE = frozenset({
     "scipy.special.ndtr", "types.MappingProxyType", "typing.Any", "typing.ClassVar", "typing.Literal",
     "typing.NoReturn", "typing.Protocol", "idna.IDNAError", "idna.check_label",
     "unicodedata.category", "unicodedata.digit", "unicodedata.normalize",
+    "heapq.heappop", "heapq.heappush", "math.isqrt", "numpy.cumsum", "numpy.dtype", "numpy.int32",  # 5b: walking
+    "numpy.clip", "numpy.int64", "numpy.maximum", "numpy.meshgrid", "numpy.minimum",  # 5b: the vectorised walk grid
 })  # fmt: skip
 
 # the file gate: paths, and strict YAML through a SafeLoader subclass

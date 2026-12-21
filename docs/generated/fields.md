@@ -8,7 +8,7 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `material` | uint8 | material id | cells | yes | yes | 0 | topology, construction, loader |
 | `original_material` | uint8 | material id | cells | yes | yes | 0 | topology, construction, loader |
 | `integrity` | float32 | 1 | cells | yes | yes | 0 | damage.loads, damage.thermal, topology, construction, loader |
-| `temperature` | float64 | degC | cells | yes | yes | 20 | heat, construction, loader |
+| `temperature` | float64 | celsius | cells | yes | yes | 20 | heat, construction, loader |
 | `region_id` | uint16 | region id | cells | yes | yes | 0 | topology, construction, loader |
 | `regions` | region table | - | table | yes | yes | - | topology, construction, loader |
 | `debris_pool` | table keyed by material id | - | pool | yes | yes | - | topology, loader |
@@ -32,7 +32,6 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `region id` | an index into the region table |
 | `index` | a 1-based index into a list a document or welcome declares, 0 for none |
 | `celsius` | degrees Celsius |
-| `degC` | degrees Celsius, the temperature field's spelling until 5b PR (2) |
 | `K` | kelvin |
 | `K, quantity` | a ramp's points: kelvin, then the quantity's own unit |
 | `J` | joules |
@@ -75,11 +74,12 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `primitives` | a count of primitives |
 | `segments` | a count of segments |
 
-| Input | appended by | resolved by |
-|---|---|---|
-| `sources` | applier | heat |
-| `source_exposure` | simulation | heat |
-| `loads` | applier | damage.loads |
+| Input | appended by | resolved by | ended by |
+|---|---|---|---|
+| `sources` | applier, body.held | heat | applier, body.held, body.stage2, body.motion |
+| `source_exposure` | simulation | heat | - |
+| `loads` | applier | damage.loads | - |
+| `pilots` | body.held | heat | body.held, body.stage2, body.motion |
 
 | Law | may request of Topology |
 |---|---|

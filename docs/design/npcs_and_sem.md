@@ -726,8 +726,9 @@ section pins them. Where it and an earlier section differ, this section wins, an
   host logs `agent_failed(npc, reason)` as a record, treats the NPC as parked and inert
   (its body processes go on; it takes no actions), and flags the run tier 3. Restarting it from its last saved home is
   an explicit host control record that opens a new log segment (O45; its in-flight pids: §6.4, O44). **The lifecycle
-  records** are `agent_ready`, logged when the worker is ready and at each restart, and `agent_failed`, whose closed
-  reasons are `hung`, `crashed`, `protocol` and `build`, for a refused worker build or binding table (`sem_stimuli.md` §3.2, §4.5).
+  records** are `agent_ready`, logged at readiness and each restart, and `agent_failed`, whose closed,
+  append-only reasons are `hung`, `crashed`, `protocol` and `build` (a refused worker build or binding table;
+  `sem_stimuli.md` §3.2, §4.5).
 - **The worker is a container, not a sandbox (TB3-S6).** It runs as the user and can read what the user can. It
   contains the paths Maxim's code takes by default (working directory, home, environment, keys, outbound network); a
   hostile process needs an OS sandbox (macOS `sandbox-exec`, Linux seccomp and namespaces, Windows AppContainer).

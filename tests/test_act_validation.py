@@ -14,6 +14,7 @@ from collections.abc import Callable
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -24,11 +25,27 @@ from hypothesis import strategies as st
 from maxim_overdrive import data
 from simcore.adapters.loaders import load_action_limits, read_yaml
 from simcore.adapters.sem.bridge import region_parts
-from simcore.core import damage, physics
+from simcore.core import acts, damage, physics
+from simcore.core.acts import (
+    ActionRefused,
+    Douse,
+    Drop,
+    Gaze,
+    Grab,
+    Kindle,
+    Move,
+    MoveTo,
+    Posture,
+    Regulate,
+    canonical_dir,
+    point3,
+    whole,
+    whole_vector,
+)
 from simcore.core.applier import Applier
 from simcore.core.deposit import sphere_overlap
 from simcore.core.imagination import Budget
-from simcore.core.intents import CALL_KEYS, ActionRefused, Extinguish, Ignite, Strike, parse_action
+from simcore.core.intents import CALL_KEYS, V0_IGNITE_RADIUS_M, Extinguish, Ignite, Strike, parse_action
 from simcore.core.limits import ActionLimits
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box, Scene, constructing
@@ -41,8 +58,12 @@ from tests.conftest import COARSEST_M, TIERED_FAST_SPACINGS
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMITS = data.action_limits()
+TICK_US = T3.tick_us
 MATERIALS = data.materials()
 SCENE = Scene((3.0, 3.0, 2.0), (Box((1.2, 1.2, 0), (1.8, 1.8, 0.6), "wood", "crate"),))
+
+V0_LOW, V0_HIGH = V0_IGNITE_RADIUS_M
+assert V0_IGNITE_RADIUS_M == (0.3, 3.0)  # O224 R4's bounds, pinned (delta Executor N-C)
 
 
 # The membrane's tests judge what a call is refused or accepted as; time passing is not theirs. Each bridge call is one
@@ -86,37 +107,23 @@ def _unchanged(before, world):
 
 
 BAD = [
-    # ignite: power
-    ("ignite", {"power_w": math.nan}, "power_w"),
-    ("ignite", {"power_w": math.inf}, "power_w"),
-    ("ignite", {"power_w": -1e9}, "power_w"),
-    ("ignite", {"power_w": 1e300}, "power_w"),
-    ("ignite", {"power_w": "inf"}, "power_w"),
-    ("ignite", {"power_w": "500000"}, "power_w"),  # numeric strings are refused, never guessed
-    ("ignite", {"power_w": True}, "power_w"),
-    ("ignite", {"power_w": 10**400}, "power_w"),
-    ("ignite", {"power_w": 10**5000}, "power_w"),  # too long for int-to-str: the message must not crash
-    ("ignite", {"power_w": Decimal("1000")}, "power_w"),
-    ("ignite", {"power_w": 1000 + 0j}, "power_w"),
-    ("ignite", {"power_w": np.array([1000.0])}, "power_w"),
-    ("ignite", {}, "power_w"),
-    # ignite: radius
-    ("ignite", {"power_w": 1000.0, "radius_m": -0.3}, "radius_m"),
-    ("ignite", {"power_w": 1000.0, "radius_m": -0.0}, "radius_m"),
-    ("ignite", {"power_w": 1000.0, "radius_m": 0.0}, "radius_m"),
-    ("ignite", {"power_w": 1000.0, "radius_m": 0.1}, "radius_m"),  # below the minimum: a sub-cell fire
-    ("ignite", {"power_w": 1000.0, "radius_m": math.nan}, "radius_m"),
-    ("ignite", {"power_w": 1000.0, "radius_m": 50.0}, "radius_m"),
-    ("ignite", {"power_w": 1000.0, "colour": "red"}, "colour"),
-    ("ignite", {"power_w": 1000.0, 7: 1}, "7"),
-    ("ignite", {"power_w": 1000.0, 10**5000: 1}, "digits"),
-    # strike: energy
+    # strike: energy (every hostile number the parser meets, once on the one parameter every strike carries)
     ("strike", {"energy_j": math.nan}, "energy_j"),
     ("strike", {"energy_j": math.inf}, "energy_j"),
     ("strike", {"energy_j": "inf"}, "energy_j"),
     ("strike", {"energy_j": -5.0}, "energy_j"),
     ("strike", {"energy_j": 1e300}, "energy_j"),
+    ("strike", {"energy_j": "500000"}, "energy_j"),  # numeric strings are refused, never guessed
+    ("strike", {"energy_j": True}, "energy_j"),
+    ("strike", {"energy_j": 10**400}, "energy_j"),
+    ("strike", {"energy_j": 10**5000}, "energy_j"),  # too long for int-to-str: the message must not crash
+    ("strike", {"energy_j": Decimal("1000")}, "energy_j"),
+    ("strike", {"energy_j": 1000 + 0j}, "energy_j"),
+    ("strike", {"energy_j": np.array([1000.0])}, "energy_j"),
     ("strike", {}, "energy_j"),
+    ("strike", {"energy_j": 1e5, "colour": "red"}, "colour"),
+    ("strike", {"energy_j": 1e5, 7: 1}, "7"),
+    ("strike", {"energy_j": 1e5, 10**5000: 1}, "digits"),
     # strike: width
     ("strike", {"energy_j": 1e5, "sigma_m": math.nan}, "sigma_m"),
     ("strike", {"energy_j": 1e5, "sigma_m": 0.0}, "sigma_m"),
@@ -135,8 +142,12 @@ BAD = [
     ("strike", {"energy_j": 1e5, "point_m": [0.0, 0.0, 8.98846567431158e307]}, "point_m"),  # overflowed before
     ("strike", {"energy_j": 1e5, "point_m": [0.2, 0.2, 0.2]}, "point_m"),  # in the world, but not on the crate
     ("strike", {"energy_j": 1e5, "force": 3}, "force"),
-    # extinguish takes nothing; the affordance must exist
-    ("extinguish", {"all": True}, "all"),
+    # the affordance must be the structure's: vocabulary v1 retired its fire (bodies.md §6.1), and a body's act,
+    # which stage 1 knows, is not a structure's
+    ("ignite", {"power_w": 1000.0}, "ignite"),
+    ("extinguish", {"all": True}, "extinguish"),
+    ("kindle", {"point_mm": [1500, 1500, 600], "duration_ticks": 10}, "kindle"),
+    ("move", {"dir": [1, 0]}, "move"),
     ("teleport", {}, "teleport"),
 ]
 
@@ -146,7 +157,7 @@ BAD = [
 )
 def test_bad_parameters_are_refused_by_name_and_leave_the_world_unchanged(affordance, params, field):
     w = _world()
-    assert _structure(w).execute("ignite", {"power_w": 1000.0, "radius_m": 0.3}).success  # so extinguish has a fire
+    assert _apply(w, Ignite(1000.0, 0.3)).success  # a fire the refusal must leave burning (an unlogged host's, O221 R4)
     before = _state(w)
     res = _structure(w).execute(affordance, params)
     assert not res.success
@@ -161,11 +172,11 @@ def test_bad_parameters_are_refused_by_name_and_leave_the_world_unchanged(afford
     assert _unchanged(before, w)
 
 
-@pytest.mark.parametrize("params", [None, "power_w=1000", [("power_w", 1000.0)], 7])
+@pytest.mark.parametrize("params", [None, "energy_j=1000", [("energy_j", 1000.0)], 7])
 def test_params_must_be_a_mapping(params):
     w = _world()
     before = _state(w)
-    res = _structure(w).execute("ignite", params)
+    res = _structure(w).execute("strike", params)
     assert not res.success
     assert res.error == "bad_shape"
     assert _unchanged(before, w)
@@ -174,9 +185,9 @@ def test_params_must_be_a_mapping(params):
 @pytest.mark.parametrize(
     ("affordance", "params"),
     [
-        ("ignite", {"power_w": 500_000}),  # an int, as an LLM's JSON gives it
-        ("ignite", {"power_w": np.float32(60_000.0), "radius_m": np.float64(0.4)}),
-        ("ignite", {"power_w": Fraction(1000, 3), "radius_m": None}),  # None means "use the default"
+        ("strike", {"energy_j": 500_000}),  # an int, as an LLM's JSON gives it
+        ("strike", {"energy_j": np.float32(60_000.0), "sigma_m": np.float64(0.4)}),
+        ("strike", {"energy_j": Fraction(1000, 3), "sigma_m": None}),  # None means "use the default"
         ("strike", {"energy_j": 200_000, "sigma_m": 0.2, "point_m": (1.5, 1.5, 0.3)}),
         ("strike", {"energy_j": np.int64(1000), "point_m": [1.5, 1.5, 0.3]}),
         ("strike", {"energy_j": 0.0}),  # a tap does nothing, and that's fine
@@ -200,7 +211,7 @@ def test_a_target_is_accepted_only_when_it_is_this_region():
     crate, wall = to_maxim_entity(port, w.frames, "crate"), to_maxim_entity(port, w.frames, "wall")
     s = crate.modulators["structure"]
     for target in [None, crate, "crate", "Crate"]:  # case-insensitive, as Maxim's EntityMap resolves names
-        assert s.execute("ignite", {"power_w": 1000.0, "target": target}).success, target
+        assert s.execute("strike", {"energy_j": 1e3, "target": target}).success, target
     before = _state(w)
     others: list[tuple[object, str]] = [(wall, "'wall'"), ("player", "'player'"), (object(), "<a object>")]
     for other, shown in others:
@@ -216,17 +227,12 @@ def test_both_ends_of_every_limit_are_allowed_and_one_step_past_them_is_not():
     # Each end on a world of its own: the largest strike destroys the whole crate, after which any strike on it is
     # refused region_gone (sim_core.md §5.1), which would say nothing about the limits.
     for affordance, params in [
-        ("ignite", {"power_w": lim.max_power_w, "radius_m": lim.max_radius_m}),
-        ("ignite", {"power_w": 0.0, "radius_m": lim.min_radius_m}),
         ("strike", {"energy_j": lim.max_energy_j, "sigma_m": lim.max_sigma_m}),
         ("strike", {"energy_j": 0.0, "sigma_m": lim.min_sigma_m}),
     ]:
         assert _structure(_world()).execute(affordance, params).success, (affordance, params)
     s = _structure(_world())
     for affordance, params, name in [
-        ("ignite", {"power_w": math.nextafter(lim.max_power_w, math.inf)}, "power_w"),
-        ("ignite", {"power_w": 1.0, "radius_m": math.nextafter(lim.min_radius_m, 0)}, "radius_m"),
-        ("ignite", {"power_w": 1.0, "radius_m": math.nextafter(lim.max_radius_m, math.inf)}, "radius_m"),
         ("strike", {"energy_j": math.nextafter(lim.max_energy_j, math.inf)}, "energy_j"),
         ("strike", {"energy_j": 1.0, "sigma_m": math.nextafter(lim.min_sigma_m, 0)}, "sigma_m"),
         ("strike", {"energy_j": 1.0, "sigma_m": math.nextafter(lim.max_sigma_m, math.inf)}, "sigma_m"),
@@ -234,18 +240,41 @@ def test_both_ends_of_every_limit_are_allowed_and_one_step_past_them_is_not():
         res = s.execute(affordance, params)
         assert not res.success
         assert res.error == f"out_of_range ({name})"
+    # The ceilings no structure offers, each judged at stage 1 by its action's own check: an unlogged host's fire
+    # (O221 R4), the kindle's longest burn in ticks of this world, and the gaze's angles (tile §3.2; bodies.md §3.3).
+    longest = round(lim.max_duration_s * 1_000_000) // TICK_US
+    allowed_acts: tuple[Ignite | Kindle | Gaze, ...] = (
+        Ignite(lim.max_power_w, V0_LOW),
+        Ignite(0.0, V0_HIGH),  # v0's bounds, frozen with its vocabulary (O224 R4)
+        Kindle((0, 0, 0), longest),
+        Gaze(lim.max_yaw_mrad, -lim.max_pitch_mrad),
+        Gaze(-lim.max_yaw_mrad, lim.max_pitch_mrad),
+    )
+    for allowed in allowed_acts:
+        allowed.check(lim, tick_us=TICK_US)
+    pasts: list[tuple[Ignite | Kindle | Gaze, str]] = [
+        (Ignite(math.nextafter(lim.max_power_w, math.inf), V0_LOW), "power_w"),
+        (Ignite(1.0, math.nextafter(V0_LOW, 0)), "radius_m"),
+        (Ignite(1.0, math.nextafter(V0_HIGH, math.inf)), "radius_m"),
+        (Kindle((0, 0, 0), longest + 1), "duration_ticks"),
+        (Gaze(lim.max_yaw_mrad + 1, 0), "yaw_mrad"),
+        (Gaze(0, -lim.max_pitch_mrad - 1), "pitch_mrad"),
+    ]
+    for past, name in pasts:
+        with pytest.raises(ActionRefused) as caught:
+            past.check(lim, tick_us=TICK_US)
+        assert caught.value.agent_text == f"out_of_range ({name})"
 
 
 def test_omitted_parameters_take_their_defaults_from_the_limits():
-    w = _world()
-    s = _structure(w)
-    assert s.execute("ignite", {"power_w": 10.0}).success
-    assert _sources(w)["fire:crate"].radius_m == LIMITS.default_radius_m
-    assert parse_action("strike", {"energy_j": 1.0}, LIMITS) == Strike(1.0, LIMITS.default_sigma_m, None)
+    s = _structure(_world())
+    assert s.execute("strike", {"energy_j": 10.0}).success
+    assert parse_action("strike", {"energy_j": 1.0}, LIMITS, tick_us=TICK_US) == Strike(
+        1.0, LIMITS.default_sigma_m, None
+    )
     schema = s.affordances
-    assert schema["ignite"].params["radius_m"] == (float, LIMITS.default_radius_m)
     assert schema["strike"].params["sigma_m"] == (float, LIMITS.default_sigma_m)
-    assert f"{LIMITS.max_power_w:g} W" in schema["ignite"].description  # the agent can read the bounds
+    assert f"{LIMITS.max_energy_j:g} J" in schema["strike"].description  # the agent can read the bounds
 
 
 def test_apply_rechecks_an_action_built_without_parsing():
@@ -261,7 +290,7 @@ def test_apply_rechecks_an_action_built_without_parsing():
 
 def test_apply_names_the_affordance_from_the_action_and_reports_the_parsed_values():
     w = _world()
-    res = _apply(w, parse_action("strike", {"energy_j": 1e3, "point_m": [1.5, 1.5, 0.3]}, LIMITS))
+    res = _apply(w, parse_action("strike", {"energy_j": 1e3, "point_m": [1.5, 1.5, 0.3]}, LIMITS, tick_us=TICK_US))
     assert res.success
     assert res.affordance == "strike"
     assert res.params == {"energy_j": 1e3, "sigma_m": LIMITS.default_sigma_m, "point_m": [1.5, 1.5, 0.3]}
@@ -273,18 +302,16 @@ def test_a_region_that_is_gone_refuses_with_a_code_the_agent_can_use():
     grid = world_of(w).grid
     with constructing(grid):  # a later paint takes every cell, before the first tick
         paint(grid, grid.regions["crate"].cells, "air")
-    for affordance, params in [("ignite", {"power_w": 1.0}), ("strike", {"energy_j": 1.0}), ("extinguish", {})]:
-        res = s.execute(affordance, params)
-        assert not res.success
-        assert res.error == "region_gone"
-    out = _apply(w, Strike(1.0, LIMITS.default_sigma_m, None))  # a record's outcome carries the words and the code
-    assert (out.success, out.error, out.code) == (False, "the crate is gone", RefusalCode.REGION_GONE)
+    res = s.execute("strike", {"energy_j": 1.0})
+    assert (res.success, res.error) == (False, "region_gone")
+    for action in (Strike(1.0, LIMITS.default_sigma_m, None), Ignite(1.0, 0.3), Extinguish()):
+        out = _apply(w, action)  # a record's outcome carries the words and the code
+        assert (out.success, out.error, out.code) == (False, "the crate is gone", RefusalCode.REGION_GONE)
 
 
 def test_extinguishing_nothing_is_refused_with_a_code():
-    res = _structure(_world()).execute("extinguish", {})
-    assert not res.success
-    assert res.error == "not_burning"
+    res = _apply(_world(), Extinguish())  # an unlogged host's region douse (O221 R4); no structure offers it now
+    assert (res.success, res.code, res.agent_text) == (False, RefusalCode.NOT_BURNING, "not_burning")
 
 
 def test_every_verification_grid_is_at_least_as_fine_as_the_smallest_action():
@@ -304,7 +331,7 @@ def _burn_every_turn(dx_m, turns):
     """The fiercest allowed fire on the crate, lit at tick 1 by a record; integrity and the hottest cell sampled
     every TURN_S of world time on the fixed 0.5 s physics step."""
     sim = _world(dx_m, config=T3)
-    fire = Ignite(LIMITS.max_power_w, LIMITS.min_radius_m)
+    fire = Ignite(LIMITS.max_power_w, V0_LOW)
     # Preconditions raise RuntimeError, not the red gates' raises= type, so a refused action can't count as the miss.
     if not sim.step([record(fire, "crate", tick=1)]).outcomes[0].success:
         raise RuntimeError("ignite refused: the gate can't reach its bar")
@@ -465,13 +492,15 @@ def test_an_npc_tool_call_through_maxim_is_refused_or_applied_the_same_way():
 
     w = _world()
     tools = generate_tools_for_entity(to_maxim_entity(SteppingPort(w), w.frames, "crate"), ToolRegistry())
-    ignite = next(t for t in tools if t.name == "crate_ignite")
-    refused = ignite.execute(power_w=math.nan)
+    assert not {"crate_ignite", "crate_extinguish"} & {t.name for t in tools}  # vocabulary v1 (bodies.md §6.1)
+    strike = next(t for t in tools if t.name == "crate_strike")
+    before = _state(w)
+    refused = strike.execute(energy_j=math.nan)
     assert not refused.success
-    assert refused.error == "not_finite (power_w)"
-    assert _sources(w) == {}
-    assert ignite.execute(power_w=1000).success
-    assert _sources(w)["fire:crate"].power_w == 1000.0
+    assert refused.error == "not_finite (energy_j)"
+    assert (w.tick, _unchanged(before, w)) == (1, True)  # refused at stage 1: no record, no tick
+    assert strike.execute(energy_j=1000).success
+    assert w.tick == 2  # applied: one record, one tick
 
 
 # -- no input crashes the modulator or poisons the grid ---------------------------------------------------------------
@@ -513,9 +542,7 @@ def test_no_input_crashes_the_modulator_or_leaves_a_bad_cell(dx_m, affordance, p
     res = _structure(w).execute(affordance, params)  # must not raise; tick 1 runs no physics
     if not res.success:
         assert _unchanged(before, w)
-    for source in _sources(w).values():  # whatever was accepted is inside the limits
-        assert 0 <= source.power_w <= LIMITS.max_power_w
-        assert LIMITS.min_radius_m <= source.radius_m <= LIMITS.max_radius_m
+    assert _sources(w) == {}  # a structure lights nothing: its fire left with vocabulary v1 (bodies.md §6.1)
     seconds(w, 18.0)  # the three 6 s turns this ran before PR 4a, now 36 physics steps
     g = world_of(w).grid
     assert np.isfinite(g.temperature).all()
@@ -524,20 +551,140 @@ def test_no_input_crashes_the_modulator_or_leaves_a_bad_cell(dx_m, affordance, p
     assert (g.temperature > -273.15).all()
 
 
+# -- vocabulary v1's acts: each constructor is stage 1's shape check (bodies.md §6.1; tile §2.3) ----------------------
+
+_BIG = 2**31  # one past the wire's i32
+
+
+def _bad(value: object) -> Any:
+    """A value of the wrong type, passed where a typed act's constructor expects another, as a payload would."""
+    return value
+
+
+@pytest.mark.parametrize(
+    ("build", "code", "field"),
+    [
+        (lambda: Move((0, 0)), RefusalCode.OUT_OF_RANGE, "dir"),
+        (lambda: Move(_bad((1, 2, 3))), RefusalCode.BAD_SHAPE, "dir"),
+        (lambda: Move(_bad("ab")), RefusalCode.BAD_SHAPE, "dir"),
+        (lambda: Move(_bad((1.0, 0))), RefusalCode.NOT_INT, "dir"),
+        (lambda: Move(_bad((True, 0))), RefusalCode.NOT_INT, "dir"),
+        (lambda: Move((_BIG, 0)), RefusalCode.OUT_OF_RANGE, "dir"),
+        (lambda: MoveTo(_bad((1, 2, 3))), RefusalCode.BAD_SHAPE, "target_mm"),
+        (lambda: MoveTo(_bad(None)), RefusalCode.BAD_SHAPE, "target_mm"),
+        (lambda: MoveTo(_bad((1, math.nan))), RefusalCode.NOT_INT, "target_mm"),
+        (lambda: Kindle(_bad((0, 0)), 10), RefusalCode.BAD_SHAPE, "point_mm"),
+        (lambda: Kindle((0, 0, 0), 0), RefusalCode.OUT_OF_RANGE, "duration_ticks"),
+        (lambda: Kindle((0, 0, 0), _BIG), RefusalCode.OUT_OF_RANGE, "duration_ticks"),
+        (lambda: Kindle((0, 0, 0), _bad(1e3)), RefusalCode.NOT_INT, "duration_ticks"),
+        (lambda: Douse(_bad({"x": 1})), RefusalCode.BAD_SHAPE, "point_mm"),
+        (lambda: Douse((0, 0, -_BIG - 1)), RefusalCode.OUT_OF_RANGE, "point_mm"),
+        (lambda: Grab(_bad(b"abc")), RefusalCode.BAD_SHAPE, "point_mm"),
+        (lambda: Grab(_bad((0, 0, "1"))), RefusalCode.NOT_INT, "point_mm"),
+        (lambda: Drop(_bad(np.array([0, 0, 0]))), RefusalCode.BAD_SHAPE, "point_mm"),
+        (lambda: Drop(_bad((0, 0, Decimal(1)))), RefusalCode.NOT_INT, "point_mm"),
+        (lambda: Posture(""), RefusalCode.BAD_IDENTITY_KEY, "name"),
+        (lambda: Posture("a:b"), RefusalCode.BAD_IDENTITY_KEY, "name"),
+        (lambda: Posture(_bad(3)), RefusalCode.BAD_IDENTITY_KEY, "name"),
+        (lambda: Gaze(_BIG, 0), RefusalCode.OUT_OF_RANGE, "yaw_mrad"),
+        (lambda: Gaze(0, _bad(0.5)), RefusalCode.NOT_INT, "pitch_mrad"),
+        (lambda: Regulate("warmth:x", "shiver", 1), RefusalCode.BAD_IDENTITY_KEY, "need"),
+        (lambda: Regulate("warmth", _bad(None), 1), RefusalCode.BAD_IDENTITY_KEY, "effector"),
+        (lambda: Regulate("warmth", "shiver", _bad(Fraction(1, 2))), RefusalCode.NOT_INT, "value"),
+    ],
+)
+def test_every_v1_act_refuses_a_malformed_parameter_by_code_and_field(build, code, field):
+    with pytest.raises(ActionRefused) as caught:
+        build()
+    assert (caught.value.code, caught.value.field) == (code, field)
+
+
+def test_the_number_readers_hold_their_bounds_at_both_ends():
+    assert whole(-3, "n", -3, 3) == -3
+    assert whole(3, "n", -3, 3) == 3
+    for bad in (-4, 4):
+        with pytest.raises(ActionRefused, match="from -3 to 3"):
+            whole(bad, "n", -3, 3)
+    assert whole_vector([-(2**31), 2**31 - 1], 2, "v") == (-(2**31), 2**31 - 1)
+    assert whole_vector((1, 2), 2, "v") == (1, 2)
+    assert point3([1, 2, 3]) == (1, 2, 3)
+    with pytest.raises(ActionRefused) as caught:
+        point3([1, 2], "at")
+    assert (caught.value.code, caught.value.field) == (RefusalCode.BAD_SHAPE, "at")
+
+
+@pytest.mark.parametrize(
+    ("raw", "canonical"),
+    [
+        ((1, 0), (1000, 0)),
+        ((1, 1), (1000, 1000)),
+        ((1000, 1000), (1000, 1000)),
+        ((-3, 1), (-1000, 333)),
+        ((3, -2), (1000, -667)),  # 666.67 rounds half up in magnitude, and the sign is put back after
+        ((2, 1), (1000, 500)),
+        ((0, -7), (0, -1000)),
+        ((2**31 - 1, 1), (1000, 0)),
+    ],
+)
+def test_a_direction_is_canonicalised_in_integers_so_one_heading_is_one_record(raw, canonical):
+    assert canonical_dir(*raw) == canonical
+    assert Move(raw).dir == canonical
+
+
+_act_values = st.one_of(
+    _reals,
+    st.booleans(),
+    st.none(),
+    st.text(max_size=6),
+    st.lists(st.one_of(st.integers(min_value=-(2**32), max_value=2**32), _reals), max_size=4),
+    st.dictionaries(st.text(max_size=3), _reals, max_size=2),
+)
+
+
+@settings(derandomize=True, max_examples=400, deadline=None)
+@given(kind=st.sampled_from(sorted(kind for kind, _ in acts.PARAMS.values())), values=st.lists(_act_values, max_size=3))
+def test_no_input_crashes_a_v1_act_s_stage_one(kind, values):
+    """Any JSON-shaped parameters for any v1 kind are a typed act inside the ceilings or an ActionRefused, never
+    another exception (bodies.md §6.1)."""
+    names = next(params for k, params in acts.PARAMS.values() if k == kind)
+    params = dict(zip(names, values, strict=False))
+    try:
+        action = parse_action(kind, params, LIMITS, tick_us=TICK_US)
+    except ActionRefused:
+        return  # a refusal always carries its code: ActionRefused's constructor requires one
+    assert type(action) in acts.V1_ACTS
+
+
 # -- the limits file is a loader, so every rejection path is tested -------------------------------------------------
 
 GOOD_LIMITS = (
-    "version: 1\n"
-    "ignite: {max_power_w: 500000.0, min_radius_m: 0.3, max_radius_m: 3.0, default_radius_m: 0.3}\n"
+    "version: 2\n"
+    "kindle: {max_power_w: 500000.0, max_duration_s: 600.0, min_radius_m: 0.2}\n"
     "strike: {max_energy_j: 1.0e+9, min_sigma_m: 0.2, max_sigma_m: 2.0, default_sigma_m: 0.2}\n"
+    "gaze: {max_yaw_mrad: 3142, max_pitch_mrad: 1571}\n"
     "imagine: {max_mass_kg: 500.0, max_extent_m: 3.0, max_primitives: 32, max_name_chars: 64}\n"
 )
-_, _IGNITE, _STRIKE, _IMAGINE, _ = GOOD_LIMITS.split("\n")
+_, _KINDLE, _STRIKE, _GAZE, _IMAGINE, _ = GOOD_LIMITS.split("\n")
+_V1_IGNITE = "ignite: {max_power_w: 500000.0, min_radius_m: 0.3, max_radius_m: 3.0, default_radius_m: 0.3}"
+
+
+def test_the_good_limits_file_loads(tmp_path):
+    path = tmp_path / "actions.yaml"
+    path.write_text(GOOD_LIMITS)
+    limits = load_action_limits(path)
+    assert (limits.max_duration_s, limits.min_radius_m, limits.max_yaw_mrad, limits.max_pitch_mrad) == (
+        600.0,
+        0.2,
+        3142,
+        1571,
+    )
 
 
 def test_the_shipped_limits_load_as_floats():
     assert load_action_limits(data.data_dir() / "world" / "actions.yaml") == LIMITS  # a DataPath, opened by the gate
-    assert all(isinstance(v, float) for k, v in vars(LIMITS).items() if k != "imagine")
+    gaze = ("max_yaw_mrad", "max_pitch_mrad")  # whole milliradians (bodies.md §3.3), every other ceiling a float
+    assert all(isinstance(v, float) for k, v in vars(LIMITS).items() if k not in ("imagine", *gaze))
+    assert all(type(getattr(LIMITS, k)) is int for k in gaze)
     assert isinstance(LIMITS.imagine, Budget)
     assert isinstance(ActionLimits(**{**vars(LIMITS), "max_power_w": 7}).max_power_w, float)
 
@@ -547,20 +694,35 @@ def test_the_shipped_limits_load_as_floats():
     [
         ("[1, 2]\n", "action limits .* must be a mapping, got list"),
         ("", "action limits .* must be a mapping, got NoneType"),
-        (GOOD_LIMITS.replace("version: 1", "version: 2"), "version must be 1, got 2"),
-        (GOOD_LIMITS.replace("version: 1", "version: 0"), "version must be 1, got 0: .*no imagine: section"),
-        (GOOD_LIMITS.replace("version: 1", "version: false"), "needs a version \\(a whole number\\), got False"),
-        (GOOD_LIMITS.replace("version: 1", "version: 1.0"), "needs a version \\(a whole number\\), got 1.0"),
+        (GOOD_LIMITS.replace("version: 2", "version: 3"), "version must be 2, got 3"),
+        # repo-only, so an older version is refused by its version, never migrated (tile §3.2; DC-S5)
+        (GOOD_LIMITS.replace("version: 2", "version: 1"), "version must be 2, got 1: .*retires"),
+        (
+            "version: 1\n" + _V1_IGNITE + "\n" + _STRIKE + "\n" + _IMAGINE + "\n",
+            "version must be 2, got 1: .*retires",
+        ),
+        (GOOD_LIMITS.replace("version: 2", "version: 0"), "version must be 2, got 0: .*no imagine: section"),
+        (GOOD_LIMITS.replace("version: 2", "version: false"), "needs a version \\(a whole number\\), got False"),
+        (GOOD_LIMITS.replace("version: 2", "version: 2.0"), "needs a version \\(a whole number\\), got 2.0"),
         (GOOD_LIMITS + "teleport: {}\n", r"unknown key\(s\) \['teleport'\]"),
-        ("version: 1\n" + _IGNITE + "\n" + _IMAGINE + "\n", r"missing key\(s\) \['strike'\]"),
-        ("version: 1\n" + _IGNITE + "\n" + _STRIKE + "\n", r"missing key\(s\) \['imagine'\]"),
-        (GOOD_LIMITS.replace("ignite: {", "ignite: {extra: 1, "), r"ignite: unknown key\(s\) \['extra'\]"),
+        (GOOD_LIMITS + _V1_IGNITE + "\n", r"unknown key\(s\) \['ignite'\]"),  # v1's section, retired by v2
+        ("version: 2\n" + _KINDLE + "\n" + _GAZE + "\n" + _IMAGINE + "\n", r"missing key\(s\) \['strike'\]"),
+        ("version: 2\n" + _KINDLE + "\n" + _STRIKE + "\n" + _GAZE + "\n", r"missing key\(s\) \['imagine'\]"),
+        ("version: 2\n" + _KINDLE + "\n" + _STRIKE + "\n" + _IMAGINE + "\n", r"missing key\(s\) \['gaze'\]"),
+        ("version: 2\n" + _STRIKE + "\n" + _GAZE + "\n" + _IMAGINE + "\n", r"missing key\(s\) \['kindle'\]"),
+        (GOOD_LIMITS.replace("kindle: {", "kindle: {extra: 1, "), r"kindle: unknown key\(s\) \['extra'\]"),
+        (GOOD_LIMITS.replace("gaze: {", "gaze: {extra: 1, "), r"gaze: unknown key\(s\) \['extra'\]"),
+        (
+            GOOD_LIMITS.replace("max_duration_s: 600.0, ", ""),
+            r"kindle: missing key\(s\) \['max_duration_s'\]",
+        ),
         (
             GOOD_LIMITS.replace("strike: {max_energy_j: 1.0e+9, ", "strike: {"),
             r"strike: missing key\(s\) \['max_energy_j'\]",
         ),
-        ("version: 1\nignite: [1, 2]\n" + _STRIKE + "\n" + _IMAGINE + "\n", "ignite must be a mapping"),
-        ("version: 1\nignite: {max_power_w: [1\n", "not valid YAML"),
+        (GOOD_LIMITS.replace(_KINDLE, "kindle: [1, 2]"), "kindle must be a mapping"),
+        (GOOD_LIMITS.replace(_GAZE, "gaze: [1, 2]"), "gaze must be a mapping"),
+        ("version: 2\nkindle: {max_power_w: [1\n", "not valid YAML"),
         (GOOD_LIMITS.replace("500000.0", ".nan"), "max_power_w must be a finite number"),
         (GOOD_LIMITS.replace("500000.0", "-1"), "max_power_w must be above 0"),
         (GOOD_LIMITS.replace("500000.0", "true"), "max_power_w must be a finite number"),
@@ -568,8 +730,14 @@ def test_the_shipped_limits_load_as_floats():
         (GOOD_LIMITS.replace("500000.0", "1" + "0" * 400), "max_power_w must be a finite number"),
         # YAML 1.1 reads 5.0e5 (no exponent sign) as a string; the loader refuses it rather than guessing.
         (GOOD_LIMITS.replace("500000.0", "5.0e5"), "max_power_w must be a finite number, got '5.0e5'"),
-        (GOOD_LIMITS.replace("max_radius_m: 3.0", "max_radius_m: 0.25"), "default_radius_m must lie between"),
-        (GOOD_LIMITS.replace("default_radius_m: 0.3", "default_radius_m: 9.0"), "default_radius_m must lie between"),
+        (GOOD_LIMITS.replace("max_duration_s: 600.0", "max_duration_s: 0.0"), "max_duration_s must be above 0"),
+        (GOOD_LIMITS.replace("max_duration_s: 600.0", "max_duration_s: .inf"), "max_duration_s must be a finite"),
+        (GOOD_LIMITS.replace("min_radius_m: 0.2", "min_radius_m: -0.2"), "min_radius_m must be above 0"),
+        (GOOD_LIMITS.replace("max_yaw_mrad: 3142", "max_yaw_mrad: 0"), "max_yaw_mrad"),
+        (GOOD_LIMITS.replace("max_yaw_mrad: 3142", "max_yaw_mrad: 4001"), "max_yaw_mrad"),
+        (GOOD_LIMITS.replace("max_yaw_mrad: 3142", "max_yaw_mrad: 3.5"), "max_yaw_mrad"),
+        (GOOD_LIMITS.replace("max_pitch_mrad: 1571", "max_pitch_mrad: 1571.0"), "max_pitch_mrad"),
+        (GOOD_LIMITS.replace("max_pitch_mrad: 1571", "max_pitch_mrad: true"), "max_pitch_mrad"),
         (GOOD_LIMITS.replace("default_sigma_m: 0.2", "default_sigma_m: 0.1"), "default_sigma_m must lie between"),
         (GOOD_LIMITS.replace("max_power_w: 500000.0", "max_power_w: 1.0, max_power_w: 2.0"), "repeated key"),
     ],
@@ -628,13 +796,16 @@ def test_a_bad_imagination_budget_is_refused_with_its_code(tmp_path, text, messa
 
 def test_parsing_reads_nothing_from_the_world():
     # parse_action takes no world: the protocol layer can run it before the action reaches the simulation.
-    assert parse_action("ignite", {"power_w": 5}, LIMITS) == Ignite(5.0, LIMITS.default_radius_m)
-    assert parse_action("strike", {"energy_j": 1, "point_m": [1, 2, 3]}, LIMITS) == Strike(
+    assert parse_action("strike", {"energy_j": 1, "point_m": [1, 2, 3]}, LIMITS, tick_us=TICK_US) == Strike(
         1.0, LIMITS.default_sigma_m, (1.0, 2.0, 3.0)
     )
-    assert parse_action("extinguish", {}, LIMITS) == Extinguish()
-    with pytest.raises(ActionRefused, match="unknown affordance 7"):
-        parse_action(7, {}, LIMITS)
+    kindle = {"point_mm": [1, 2, 3], "duration_ticks": 5}
+    assert parse_action("kindle", kindle, LIMITS, tick_us=TICK_US) == Kindle((1, 2, 3), 5)
+    assert parse_action("move", {"dir": [1, 1]}, LIMITS, tick_us=TICK_US) == Move((1000, 1000))
+    for retired in ("ignite", "extinguish", 7):  # vocabulary v1 retires both (bodies.md §6.1)
+        with pytest.raises(ActionRefused, match=f"unknown affordance {retired!r}" if retired != 7 else "7") as caught:
+            parse_action(retired, {}, LIMITS, tick_us=TICK_US)
+        assert caught.value.code is RefusalCode.UNKNOWN_KIND
 
 
 def test_no_data_file_writes_a_number_as_a_string():
@@ -713,7 +884,7 @@ def test_a_hand_built_action_with_bad_numbers_cannot_be_made(build, name):
 def test_apply_refuses_what_is_not_an_action_loudly():
     # No record can carry one (a record's params must be its typed action), so the applier's own check is called
     # directly: it raises before it reads the window's sources or resolves anything.
-    applier = Applier(world_of(_world()))
+    applier = Applier(world_of(_world()), tick_us=TICK_US)
     with pytest.raises(TypeError, match="not an action: object"):
         applier.apply("crate", object(), sources={}, resolve=lambda loads: ())  # type: ignore[arg-type]
 
@@ -734,7 +905,7 @@ def test_a_zero_limit_is_refused():
 @pytest.mark.parametrize(
     ("text", "message"),
     [
-        (GOOD_LIMITS.replace("version: 1", "version: 1\n? [1, 2]\n: 3"), "a mapping key must be a plain value"),
+        (GOOD_LIMITS.replace("version: 2", "version: 2\n? [1, 2]\n: 3"), "a mapping key must be a plain value"),
     ],
 )
 def test_more_bad_limits_files_are_refused(tmp_path, text, message):
@@ -746,9 +917,9 @@ def test_more_bad_limits_files_are_refused(tmp_path, text, message):
 
 def test_yaml_merge_keys_still_work_in_the_limits_file(tmp_path):
     text = (
-        "version: 1\n"
-        "base: &base {max_power_w: 500000.0, min_radius_m: 0.3, max_radius_m: 3.0, default_radius_m: 0.3}\n"
-        "ignite: {<<: *base}\n" + _STRIKE + "\n" + _IMAGINE + "\n"
+        "version: 2\n"
+        "base: &base {max_power_w: 500000.0, max_duration_s: 600.0, min_radius_m: 0.2}\n"
+        "kindle: {<<: *base}\n" + _STRIKE + "\n" + _GAZE + "\n" + _IMAGINE + "\n"
     )
     path = tmp_path / "actions.yaml"
     path.write_text(text)
@@ -776,16 +947,17 @@ def test_maxims_actor_tool_must_name_the_region_as_its_own_target():
     entities.register_scene(to_maxim_entity(port, w.frames, "crate"))
     entities.register_scene(to_maxim_entity(port, w.frames, "wall"))
     actor = OrchestratorActorTool(embodiment=Embodiment(npc), entity_map=entities)
-    ignite = {"entity": "crate", "affordance": "ignite", "params": {"power_w": 1000.0}}
-    default = actor.run(**ignite)
+    strike = {"entity": "crate", "affordance": "strike", "params": {"energy_j": 1e3}}
+    default = actor.run(**strike)
     assert not default.success
     assert default.error == "wrong_target (target)"  # the schema's key names the fix the description states
-    described = to_maxim_entity(port, w.frames, "crate").modulators["structure"].affordances["ignite"]
+    described = to_maxim_entity(port, w.frames, "crate").modulators["structure"].affordances["strike"]
     assert "The target, if given, is this structure itself" in described.description
-    assert _sources(w) == {}
-    assert actor.run(**ignite, target="crate").success
-    assert _sources(w)["fire:crate"].power_w == 1000.0
+    assert w.tick == 1  # refused before stage 2: no record, no tick
+    assert actor.run(**strike, target="crate").success
+    assert w.tick == 2
     assert not actor.run(entity="crate", affordance="strike", target="wall", params={"energy_j": 1e3}).success
+    assert w.tick == 2
 
 
 @pytest.mark.parametrize(("target", "ok"), [(None, True), ("crate", True), ("wall", False), ("self", False)])
@@ -801,13 +973,13 @@ def test_maxims_affordance_tool_accepts_only_the_region_itself_as_a_target(targe
     tool = ModulatorAffordanceTool(
         entity=crate,
         modulator=structure,
-        affordance_name="ignite",
-        schema=structure.affordances["ignite"],
-        tool_name="crate_ignite",
+        affordance_name="strike",
+        schema=structure.affordances["strike"],
+        tool_name="crate_strike",
     )
-    out = tool.run(power_w=1000.0, **({} if target is None else {"target": target}))
+    out = tool.run(energy_j=1e3, **({} if target is None else {"target": target}))
     assert out.success is ok, out.error
-    assert ("fire:crate" in _sources(w)) is ok
+    assert (w.tick == 2) is ok  # applied: one record and one tick; refused for its target: none
 
 
 @pytest.mark.parametrize(
@@ -820,21 +992,21 @@ def test_maxims_affordance_tool_accepts_only_the_region_itself_as_a_target(targe
     ids=["str-subclass", "megabyte-name", "huge-int"],
 )
 def test_a_hostile_target_is_refused_with_a_short_message(target):
-    res = _structure(_world()).execute("ignite", {"power_w": 1.0, "target": target})
+    res = _structure(_world()).execute("strike", {"energy_j": 1.0, "target": target})
     assert not res.success
     assert res.error is not None
     assert len(res.error) < 300
 
 
 def test_a_yaml_merge_key_can_be_overridden_but_a_written_key_cannot_repeat(tmp_path):
-    base = "base: &b {max_power_w: 1.0, min_radius_m: 0.3, max_radius_m: 3.0, default_radius_m: 0.3}\n"
-    strike = _STRIKE + "\n" + _IMAGINE + "\n"
+    base = "base: &b {max_power_w: 1.0, max_duration_s: 600.0, min_radius_m: 0.2}\n"
+    rest = _STRIKE + "\n" + _GAZE + "\n" + _IMAGINE + "\n"
     path = tmp_path / "actions.yaml"
-    path.write_text("version: 1\n" + base + "ignite: {<<: *b, max_power_w: 500000.0}\n" + strike)
+    path.write_text("version: 2\n" + base + "kindle: {<<: *b, max_power_w: 500000.0}\n" + rest)
     # Merged and overridden fine; "base" is unknown.
     with pytest.raises(ValueError, match=r"unknown key\(s\) \['base'\]"):
         load_action_limits(path)
-    path.write_text("version: 1\nignite: {<<: *b, max_power_w: 1.0, max_power_w: 2.0}\n".replace("*b", "{}"))
+    path.write_text("version: 2\nkindle: {<<: *b, max_power_w: 1.0, max_power_w: 2.0}\n".replace("*b", "{}"))
     with pytest.raises(ValueError, match="repeated key"):
         load_action_limits(path)
 
@@ -844,7 +1016,7 @@ def test_a_fire_lands_on_the_authored_centroid_at_every_rig(spacings):
     scene = Scene((3.0, 3.0, 2.0), (Box((1.25, 1.25, 0.25), (1.75, 1.75, 0.85), "wood", "crate"),))
     for dx_m in spacings:
         w = _world(dx_m, scene=scene)
-        assert _structure(w).execute("ignite", {"power_w": 1.0}).success
+        assert _apply(w, Ignite(1.0, V0_LOW)).success  # an unlogged host's region fire (O221 R4)
         assert _sources(w)["fire:crate"].point_m == (1.5, 1.5, 0.55), dx_m
 
 
@@ -855,14 +1027,14 @@ def test_an_entity_whose_name_is_not_a_plain_string_is_refused():
     object.__setattr__(
         sneaky, "name", type("Sneaky", (str,), {"__eq__": lambda s, o: True, "__hash__": str.__hash__})("crate")
     )
-    res = _structure(_world()).execute("ignite", {"power_w": 1.0, "target": sneaky})
+    res = _structure(_world()).execute("strike", {"energy_j": 1.0, "target": sneaky})
     assert not res.success
 
 
 def test_a_merged_key_is_overridden_by_the_one_written_after_it(tmp_path):
     path = tmp_path / "actions.yaml"
-    merged = "{max_power_w: 1.0, min_radius_m: 0.3, max_radius_m: 3.0, default_radius_m: 0.3}"
-    path.write_text(f"version: 1\nignite: &i {merged}\n" + _STRIKE + "\n" + _IMAGINE + "\n")
+    merged = "{max_power_w: 1.0, max_duration_s: 600.0, min_radius_m: 0.2}"
+    path.write_text(f"version: 2\nkindle: &i {merged}\n" + _STRIKE + "\n" + _GAZE + "\n" + _IMAGINE + "\n")
     assert load_action_limits(path).max_power_w == 1.0
     path.write_text(f"a: &a {merged}\nb: {{<<: *a, max_power_w: 500000.0}}\n")
     raw = read_yaml(path)  # the file gate every loader reads through
@@ -888,9 +1060,9 @@ def test_targets_resolve_by_maxims_own_name_rule():
     w = _world(scene=scene)
     crate, door = (_structure(w, r) for r in ("crate", "fire door"))
     for target in ["crate", " Crate ", "CRATE"]:
-        assert crate.execute("ignite", {"power_w": 1.0, "target": target}).success, target
-    assert door.execute("ignite", {"power_w": 1.0, "target": "fire_door"}).success  # Maxim's spaces-as-underscores
-    assert not crate.execute("ignite", {"power_w": 1.0, "target": "fire door"}).success
+        assert crate.execute("strike", {"energy_j": 1.0, "target": target}).success, target
+    assert door.execute("strike", {"energy_j": 1.0, "target": "fire_door"}).success  # Maxim's spaces-as-underscores
+    assert not crate.execute("strike", {"energy_j": 1.0, "target": "fire door"}).success
 
 
 @pytest.mark.parametrize(("first", "second"), [("crate", "Crate"), ("fire door", "fire_door"), ("crate", "CRATE")])
@@ -914,7 +1086,7 @@ def test_a_fire_on_a_region_carved_hollow_heats_the_region_not_air(spacings):
     doorway = Box((1.0, 1.0, 0.0), (1.6, 2.0, 2.0), "air", "doorway")
     for dx_m in spacings:
         w = _world(dx_m, scene=Scene((3.0, 3.0, 2.0), (wall, doorway)))
-        res = act(w, "wall", Ignite(1000.0, LIMITS.default_radius_m))  # an outcome bar: a record (§13)
+        res = act(w, "wall", Ignite(1000.0, 0.3))  # an outcome bar: a record (§13); actions.yaml v1's default radius
         if res.success:  # a fix may refuse the fire, or place it on the wall; either way it must not heat only air
             g = world_of(w).grid
             source = _sources(w)["fire:wall"]
@@ -926,7 +1098,7 @@ def test_an_entity_that_only_shares_the_regions_name_is_not_the_region():
     from maxim.embodiment.sem import Entity  # noqa: PLC0415 - the gate installs pymaxim
 
     impostor = Entity("crate", "item")  # an item or an NPC elsewhere called "crate"
-    res = _structure(_world()).execute("ignite", {"power_w": 1.0, "target": impostor})
+    res = _structure(_world()).execute("strike", {"energy_j": 1.0, "target": impostor})
     assert not res.success
     assert res.error == "namesake"  # not "wrong_target", whose "name the crate" would loop
 
@@ -934,8 +1106,8 @@ def test_an_entity_that_only_shares_the_regions_name_is_not_the_region():
 def test_target_names_follow_maxims_lower_not_casefold():
     scene = Scene(SCENE.extent_m, (Box((0.2, 0.2, 0), (0.8, 0.8, 0.6), "wood", "straße"),))
     s = _structure(_world(scene=scene), "straße")
-    assert s.execute("ignite", {"power_w": 1.0, "target": "STRASSE"}).success is False  # casefold would match
-    assert s.execute("ignite", {"power_w": 1.0, "target": "Straße"}).success
+    assert s.execute("strike", {"energy_j": 1.0, "target": "STRASSE"}).success is False  # casefold would match
+    assert s.execute("strike", {"energy_j": 1.0, "target": "Straße"}).success
 
 
 @pytest.mark.parametrize("name", [" crate", "crate ", "  ", "\tcrate"])
@@ -947,10 +1119,15 @@ def test_a_name_with_outer_spaces_is_refused(name):
 def test_each_actions_own_check_refuses_past_its_limits():
     # The stage-1 limit check, called directly as the applier calls it (step 3b review: the registry's rows name it).
     with pytest.raises(ActionRefused, match="energy_j must be between"):
-        Strike(LIMITS.max_energy_j * 2, LIMITS.default_sigma_m, None).check(LIMITS)
+        Strike(LIMITS.max_energy_j * 2, LIMITS.default_sigma_m, None).check(LIMITS, tick_us=TICK_US)
     with pytest.raises(ActionRefused, match="radius_m must be between"):
-        Ignite(1.0, LIMITS.max_radius_m * 2).check(LIMITS)
-    Extinguish().check(LIMITS)  # takes nothing, so refuses nothing
+        Ignite(1.0, LIMITS.min_radius_m / 2).check(LIMITS, tick_us=TICK_US)
+    with pytest.raises(ActionRefused, match=r"duration_ticks .* past the ceiling"):
+        Kindle((0, 0, 0), 10**9).check(LIMITS, tick_us=TICK_US)
+    with pytest.raises(ActionRefused, match=r"yaw_mrad .* past the ceiling"):
+        Gaze(LIMITS.max_yaw_mrad * 2, 0).check(LIMITS, tick_us=TICK_US)
+    Extinguish().check(LIMITS, tick_us=TICK_US)  # takes nothing, so refuses nothing
+    Move(None).check(LIMITS, tick_us=TICK_US)  # a move has no ceiling: its step is the body's
 
 
 def test_a_made_up_affordance_is_never_echoed_back():
@@ -963,10 +1140,10 @@ def test_a_made_up_affordance_is_never_echoed_back():
 def test_a_point_that_is_not_finite_is_not_finite_as_in_every_reader():
     """Executor N2: point_m's own code passes through, as the schema's Vector gives it."""
     with pytest.raises(ActionRefused) as caught:
-        parse_action("strike", {"energy_j": 1.0, "point_m": [math.nan, 0.0, 0.0]}, LIMITS)
+        parse_action("strike", {"energy_j": 1.0, "point_m": [math.nan, 0.0, 0.0]}, LIMITS, tick_us=TICK_US)
     assert caught.value.agent_text == "not_finite (point_m)"
     with pytest.raises(ActionRefused) as caught:
-        parse_action("strike", {"energy_j": 1.0, "point_m": [0.0, 0.0]}, LIMITS)
+        parse_action("strike", {"energy_j": 1.0, "point_m": [0.0, 0.0]}, LIMITS, tick_us=TICK_US)
     assert caught.value.agent_text == "bad_shape (point_m)"
 
 

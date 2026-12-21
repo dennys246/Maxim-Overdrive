@@ -7,7 +7,7 @@ compares: a log whose world part isn't the simulation's is refused before any ti
 the entries that differ. Each tick is stepped as the recorder stepped it (`log_step.step_tick`) and its ending
 compared with its tick line: the status, the class of what it raised, and the digest when it published. The
 environment and the SEM slots are compared and reported: equal digests are promised only where every entry that
-changes a run's bits matches (``intent_log.BIT_ENTRIES``; CLAUDE.md, "Determinism").
+changes a run's bits matches (``log_header.BIT_ENTRIES``; CLAUDE.md, "Determinism").
 
 Row lanes are compared by name (`sem_stimuli.md` §5): a lane in one header only, or with another key, is reported in
 ``sem`` as ``lanes.<name>``. The replaying world's chains (`lane_chains.Chains`) over the log's lanes that kept their
@@ -28,15 +28,9 @@ from dataclasses import dataclass
 
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation
-from simcore.host.intent_log import (
-    BIT_ENTRIES,
-    Header,
-    Log,
-    TickBatch,
-    sem_of,
-    world_of,
-)
+from simcore.host.intent_log import Log, TickBatch
 from simcore.host.lane_chains import Chains
+from simcore.host.log_header import BIT_ENTRIES, Header, sem_of, world_of
 from simcore.host.log_step import Ending, TickRaised, step_tick
 
 __all__ = ["Replay", "replay"]
