@@ -92,6 +92,15 @@ class Solids:
         found: npt.NDArray[np.bool_] = self.below[:, :, k_hi] - self.below[:, :, k_lo] > 0
         return found
 
+    def floor_columns(self, z: int) -> npt.NDArray[np.int64]:
+        """`rest_z` for every column at once: ``[i, j]`` is the top of the highest solid cell at or below the cell
+        holding height ``z`` in column (i, j), or 0."""
+        k = min(z // self.dx_mm, self.solid.shape[2] - 1)
+        under = self.solid[:, :, k::-1]
+        found = under.any(axis=2)
+        tops: npt.NDArray[np.int64] = np.where(found, (k + 1 - under.argmax(axis=2)) * self.dx_mm, 0)
+        return tops
+
     def _band(self, z_lo: int, z_hi: int) -> tuple[int, int]:
         """The cells a band (z_lo, z_hi) overlaps, [k_lo, k_hi): those with k·dx < z_hi and (k + 1)·dx > z_lo."""
         return max(z_lo // self.dx_mm, 0), min(-(-z_hi // self.dx_mm), self.solid.shape[2])
@@ -169,12 +178,13 @@ def open_point(s: Solids, at: tuple[int, int, int]) -> bool:
 
 
 def rest_z(s: Solids, x: int, y: int, z: int) -> int:
-    """Where an item at (x, y, z) rests (bodies.md §5.2): on the top face of the first solid truth cell below it in
-    its column, or on the extent's floor. A point on a cell face belongs to the cell above it, so an item resting on a
-    face rests there again (re-resting is idempotent)."""
+    """Where an item at (x, y, z) rests (bodies.md §5.2): on the top face of the first solid truth cell at or below it
+    in its column, starting with the cell that holds the point (delta 2 Physics B1: skipping it sank a point inside a
+    solid cell to that cell's bottom), or on the extent's floor. A point on a cell face belongs to the cell above it,
+    so an item resting on a face rests there again (re-resting is idempotent)."""
     d, (nx, ny, nz) = s.dx_mm, s.solid.shape
     i, j = min(max(x // d, 0), nx - 1), min(max(y // d, 0), ny - 1)
-    for k in range(min(z // d, nz) - 1, -1, -1):
+    for k in range(min(z // d, nz - 1), -1, -1):
         if s.solid[i, j, k]:
             return (k + 1) * d
     return 0
@@ -182,8 +192,9 @@ def rest_z(s: Solids, x: int, y: int, z: int) -> int:
 
 def support_z(s: Solids, x: int, y: int, z: int, radius: int) -> int:
     """Where a body standing at (x, y, z) rests (O237 R1): on the highest support under its disc, each square the
-    disc touches (`blocked`'s disc against square) resting a point by `rest_z`'s rule. It only ever drops, and a pit
-    narrower than the disc leaves it standing on the pit's rim."""
+    disc touches (`blocked`'s disc against square) resting a point by `rest_z`'s rule. A pit narrower than the disc
+    leaves it standing on the pit's rim; feet inside a solid cell rise to its top, at most the 50 mm foot clearance
+    for a body the predicate lets stand there."""
     d = s.dx_mm
     best = 0
     for i in range((x - radius) // d, (x + radius) // d + 1):
@@ -195,23 +206,53 @@ def support_z(s: Solids, x: int, y: int, z: int, radius: int) -> int:
     return best
 
 
+def walkable(s: Solids, at: tuple[int, int, int], c: Cylinder) -> bool:
+    """Where a plan may take a body at height z (delta 2 Physics S2, owner 2026-12-19): the predicate is false there
+    and its disc has support no more than the 50 mm foot clearance below z, a drop it could step back up from. A plan
+    never walks a body into a hole it can't leave."""
+    x, y, z = at
+    return not blocked(s, at, c) and support_z(s, x, y, z, c.radius) >= z - FOOT_CLEARANCE_MM
+
+
+def supported_at(s: Solids, xs: Ints, ys: Ints, z: int, radius: int) -> npt.NDArray[np.bool_]:
+    """`walkable`'s support half at many points at once: the highest `floor_columns` top among the squares each disc
+    touches (`blocked_at`'s window and disc test) is no more than the foot clearance below z."""
+    d = s.dx_mm
+    tops = s.floor_columns(z)
+    nx, ny = tops.shape
+    best: npt.NDArray[np.int64] = np.zeros(np.shape(xs), dtype=np.int64)
+    i0, j0, window = (xs - radius) // d, (ys - radius) // d, 2 * radius // d + 2
+    for a in range(window):
+        i = i0 + a
+        cx = np.minimum(np.maximum(xs, i * d), (i + 1) * d)
+        for b in range(window):
+            j = j0 + b
+            cy = np.minimum(np.maximum(ys, j * d), (j + 1) * d)
+            near = (i >= 0) & (i < nx) & (j >= 0) & (j < ny) & ((cx - xs) ** 2 + (cy - ys) ** 2 < radius * radius)
+            best = np.where(near, np.maximum(best, tops[np.clip(i, 0, nx - 1), np.clip(j, 0, ny - 1)]), best)
+    supported: npt.NDArray[np.bool_] = best >= z - FOOT_CLEARANCE_MM
+    return supported
+
+
 # -- the walk grid and A* ---------------------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class WalkGrid:
     """A posture's 2-D walk grid at one floor height (tile §2.3): node (i, j) at ((i + ½)·100, (j + ½)·100) mm is free
-    iff the blocked predicate is false there."""
+    iff it is `walkable` there: the blocked predicate is false and the disc has support within the foot clearance."""
 
     free: npt.NDArray[np.bool_]
 
     @classmethod
     def build(cls, s: Solids, z: int, c: Cylinder, *, tally: WalkTally) -> WalkGrid:
-        """Every node's centre through `blocked_at`, vectorised: the grid `blocked` gives node by node."""
+        """Every node's centre through `blocked_at` and `supported_at`, vectorised: the grid `walkable` gives node by
+        node."""
         ex, ey, _ = s.extent_mm
         ii, jj = np.meshgrid(np.arange(ex // WALK_MM), np.arange(ey // WALK_MM), indexing="ij")
+        xs, ys = ii * WALK_MM + WALK_MM // 2, jj * WALK_MM + WALK_MM // 2
         tally.grid_builds += 1
-        return cls(~blocked_at(s, ii * WALK_MM + WALK_MM // 2, jj * WALK_MM + WALK_MM // 2, z, c))
+        return cls(~blocked_at(s, xs, ys, z, c) & supported_at(s, xs, ys, z, c.radius))
 
     def node_of(self, x: int, y: int) -> Point2:
         nx, ny = self.free.shape
@@ -282,13 +323,11 @@ def _walk_back(came: dict[Point2, Point2], node: Point2) -> list[Point2]:
 
 
 def clear(s: Solids, a: Point2, b: Point2, z: int, c: Cylinder, *, tally: WalkTally) -> bool:
-    """Whether the segment from ``a`` to ``b`` passes the predicate, sampled at most 50 mm apart, ends included."""
+    """Whether the segment from ``a`` to ``b`` is `walkable`, sampled at most 50 mm apart, ends included."""
     tally.clear_calls += 1
     length = math.isqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2)
     n = max(1, -(-length // SAMPLE_MM))
-    return all(
-        not blocked(s, (a[0] + (b[0] - a[0]) * k // n, a[1] + (b[1] - a[1]) * k // n, z), c) for k in range(n + 1)
-    )
+    return all(walkable(s, (a[0] + (b[0] - a[0]) * k // n, a[1] + (b[1] - a[1]) * k // n, z), c) for k in range(n + 1))
 
 
 def pruned(

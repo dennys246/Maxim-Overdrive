@@ -155,20 +155,21 @@ rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bu
   = 1000: d'_i = sign(d_i)·((2000·|d_i| + m) // (2m)). Only the canonical form is logged, so (1, 1) and (1000, 1000)
   are one record. The core's step: n = isqrt((dx'² + dy'²)·10⁶), step_i = sign·(140·|d'_i|·1000 // n); axis steps
   140 mm, (1000, 1000) gives (98, 98), 1.0% slow (derived). The vector is allocentric on the wire; Phase 4's adapter
-  reduces an egocentric body command to it (OD-C11).
+  reduces egocentric commands to it (OD-C11).
 - **One blocked predicate** (AR-S4): the cylinder overlaps a solid truth cell in [feet + 0.05 m, feet + the
   posture's height (`bodies.md` §3.2)], or leaves the extent less the radius; disc–square in integer mm. A fuel-bed
   cell counts as solid while its remaining fuel fraction is above zero. **Sliding:** full step, else x part, else y
   part, else stay; every posture's step (140 mm standing) < the radius.
-- **Walk grid:** 2-D, 0.1 m, one per posture height, a node free iff the blocked predicate is false at its centre.
+- **Walk grid:** 2-D, 0.1 m, one per posture height, a node free iff the blocked predicate is false at its centre
+  and the disc has support within 50 mm below (O252 R1).
   **A\*:** 8-connected, octile 10/14, no corner cutting, ties (f, h, j, i), cap = the grid's nodes.
 - **Path walking** (EX-S6): first leg from the exact position; last waypoint the exact target if free, else the
   nearest free node within 0.3 m (ties (distance², j, i)), else `unreachable`; pruning keeps the farthest of the 16
-  waypoints after the next (O224 R7) whose segment passes the predicate sampled every ≤ 50 mm; each tick steps by the normalisation, landing exactly when
-  the remainder ≤ 140 mm. Property test: every per-tick step passes the predicate.
+  waypoints after the next (O224 R7) whose segment passes the node test sampled every ≤ 50 mm; each tick steps by the
+  normalisation, landing exactly when the remainder ≤ 140 mm, and a step failing the node test replans.
 - **Precedence:** a non-null `move` cancels a path; `move {dir: null}` clears a held direction; `move_to` replaces
   a path.
-- **Replanning:** only `imagine` and admin `set_material` can block a path in Phase 1; a change replans once
+- **Replanning:** a world edit (`imagine`, a strike's destruction) can block a path; it replans once
   (bumping `path_version`), else `path_state` = blocked. A body stands on the highest support under its disc (O237
   R1); bodies and resting items re-rest on topology changes (O224 R10). Bit-identical on one machine; outcome class
   across machines (PH-S6) and grids, outside a 0.2 m band (O224 R1).
@@ -188,7 +189,7 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
 - **Authority** (boundaries §6.1): every v1 kind is "any actor"; a body or a held item is capability, checked at
   stage 2 (DC-N1; classes: `bodies.md` §6.1).
 - **A held direction applies every tick until replaced.**
-- **Walking is a body affordance NPCs will share** (T6; OD-C11 holds the evidence from Maxim's bodies). Proposed:
+- **Walking is a body affordance NPCs will share** (T6, OD-C11). Proposed:
   egocentric `move {forward, turn}` and target-by-percept-id.
 
 ### 3.2 `kindle` (T4; WT-B2, BF-S4, BF-S5, PH-S4, DC-S5–S7)
@@ -198,12 +199,12 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
   `gaze`, `regulate`. It adds `kindle` (a bounded pilot) and `bodies.md` §6.1's kinds, and retires `ignite`, as F7
   retired `extinguish` for `douse`. It ships with 5b; 5a's logs carry v0, so the v0-log refusal test returns with 5b
   (owner, 2026-11-21; DC-S5). Until 6.1b, step 5's `kindle` deposits by sphere volume overlap at the point with the
-  item's radius, a marked, scheduled band-aid that 6.1b removes. `test_a_fire_that_has_burned_its_fuel_stops_heating`
+  item's radius, a marked band-aid 6.1b removes. `test_a_fire_that_has_burned_its_fuel_stops_heating`
   and the other `ignite` gates follow `torch_pilot.md` §9.4.
 - **`data/world/actions.yaml` v2** (v1 is the imagination budget's, O178 Q5) carries the sphere-era `kindle` ceiling
   (`max_power_w`, `max_duration_s`, `min_radius_m` = 0.2) and the gaze ceiling (`bodies.md` §3.3), and drops `ignite`;
-  6.1b's version carries `torch_pilot.md` §6's. It is repo-only, so an older version is refused by version with a test,
-  never migrated (step 3b).
+  6.1b's version carries `torch_pilot.md` §6's. Repo-only: an older version is refused by version, never migrated
+  (step 3b).
 - **The torch's physics belongs to the item,** `content/items/torch.yaml`, in world seconds: at 5b the sphere's
   `power_w` and `radius_m` (≥ 0.2 m), `max_duration_s` and `restrike_s`; from 6.1b, `torch_pilot.md` §6's.
 - **Checks:** stage 1 checks types and the ceiling; the item's maximum is a logged stage-2 code, `over_item_max`
@@ -211,14 +212,15 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
   50 mm of `point_mm`, the point no deeper than 50 mm inside, two candidates `ambiguous_point`; from 6.1b,
   `torch_pilot.md` §3's rule.
 - **A body affordance, not a region one** (DC-S7): an NPC's `kindle` comes through its per-actor body modulator
-  (boundaries §7.2), never `crate.kindle`. The log carries `target: null`; the derived region is in the receipt,
+  (boundaries §7.2), never `crate.kindle`. The log carries `target: null`; the receipt's derived region is
   recomputed on replay. The agent-facing parameter is `hold: brief | steady | long`, which the adapter converts to
   ticks from the item's data, so no tick count reaches an agent (npcs §3).
 - **Deposit:** the sphere at 5b, `torch_pilot.md` §4–§5's from 6.1b. The pilot covers ticks [apply_tick,
   apply_tick + D); a physics step at tick t covers (t − 5, t] (DC-N6).
-- **Lifecycle:** one live pilot per actor and per region (`pilot_live`); its ending is `torch_pilot.md` §2's.
+- **Lifecycle:** one live pilot per actor and per region (`pilot_live`). At 5b expiry, `leave` or `douse` (O224 R3)
+  removes it and its source at once; from 6.1b, `torch_pilot.md` §2's.
 - **Receipt meaning:** `applied` means placed, not ignited. Credit for a pilot that never lit is the **OPEN divergence
-  OD-A16 / OD-C5**; the tile's numbers go to the OD-A16 draft as evidence.
+  OD-A16 / OD-C5**; its evidence is the tile's numbers.
 
 ### 3.3 Client messages (DC-B2)
 

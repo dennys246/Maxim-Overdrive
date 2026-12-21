@@ -129,7 +129,7 @@ class Applier:
 
     def _body_act(self, record: LogRecord, t: BodyTick, sources: dict[str, HeatSource]) -> Outcome:
         act, actor = record.params, record.actor_id
-        params = MappingProxyType({k: list(v) if isinstance(v, tuple) else v for k, v in asdict(act).items()})
+        params = _params(act)
         region = None
         try:
             act.check(self._world.limits, tick_us=self._tick_us)
@@ -160,7 +160,7 @@ class Applier:
         if type(action) not in _NAME_OF:
             raise TypeError(f"not an action: {type(action).__name__}")  # a programming error, not untrusted input
         affordance = _NAME_OF[type(action)]
-        params = MappingProxyType({k: list(v) if isinstance(v, tuple) else v for k, v in asdict(action).items()})
+        params = _params(action)
         if isinstance(action, Imagine):  # its region doesn't exist yet: the target is the name it would take
             return self._imagine(action, params, resolve)
         try:

@@ -26,6 +26,8 @@ from simcore.core.walk import (
     pruned,
     rest_z,
     slide,
+    support_z,
+    walkable,
 )
 
 
@@ -127,17 +129,18 @@ def test_a_star_counts_each_node_it_expands_once():
 
 
 def reference(s: Solids, z: int, c: Cylinder) -> np.ndarray:
-    """The walk grid `blocked` gives node by node: what `WalkGrid.build` computes at once."""
+    """The walk grid `walkable` gives node by node: what `WalkGrid.build` computes at once."""
     nx, ny = s.extent_mm[0] // 100, s.extent_mm[1] // 100
-    return np.array([[not blocked(s, (*centre((i, j)), z), c) for j in range(ny)] for i in range(nx)])
+    return np.array([[walkable(s, (*centre((i, j)), z), c) for j in range(ny)] for i in range(nx)])
 
 
 @pytest.mark.parametrize("dx_mm", [200, 100, 50])
-def test_the_walk_grid_is_the_blocked_predicate_at_every_node(dx_mm: int):
+def test_the_walk_grid_is_walkable_at_every_node(dx_mm: int):
     rng = np.random.default_rng(dx_mm)
     nx, ny, nz = 3000 // dx_mm, 2000 // dx_mm, 2400 // dx_mm
     solid = rng.random((nx, ny, nz)) < 0.01
-    solid[:, :, : 400 // dx_mm] = True  # a floor
+    solid[:, :, : 400 // dx_mm] = (rng.random((nx, ny)) < 0.9)[:, :, None]  # a floor with holes (delta 2 Physics S2)
+    solid[:, :, 400 // dx_mm - 1] &= rng.random((nx, ny)) < 0.9  # and a step one cell down (at 50 mm: the clearance)
     s = Solids.of(solid, dx_mm * 1000)
     for c, z in ((Cylinder(250, 1800), 400), (Cylinder(250, 1000), 400), (Cylinder(300, 1800), 300)):
         tally = WalkTally()
@@ -178,6 +181,17 @@ def test_blocked_at_s_window_holds_the_last_square_the_disc_can_touch():
     c = Cylinder(250, 900)
     assert blocked(s, (590, 1000, 0), c)
     assert blocked_at(s, np.array([590], dtype=np.int64), np.array([1000], dtype=np.int64), 0, c).tolist() == [True]
+
+
+def test_support_under_a_disc_leaves_out_a_square_exactly_a_radius_away():
+    """Executor delta 2 N-2: the disc test is strict, as `blocked`'s is. At 0.2 m a body on a node centre (x = 550)
+    is exactly 250 mm from the square that starts at x = 800, so a taller column there doesn't hold it up."""
+    solid = np.zeros((10, 10, 10), dtype=np.bool_)
+    solid[:, :, :2] = True  # a floor to 0.4 m
+    solid[4, :, 2] = True  # a column to 0.6 m in the square [800, 1000) mm
+    s = Solids.of(solid, 200_000)
+    assert support_z(s, 550, 1000, 400, 250) == 400
+    assert support_z(s, 551, 1000, 400, 250) == 600
 
 
 # -- pruning looks ahead at most 16 waypoints (O224 R7) ---------------------------------------------------------------

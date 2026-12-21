@@ -16,13 +16,18 @@ import copy
 import dataclasses
 from typing import Any
 
+import numpy as np
 import pytest
 
 from simcore.core import acts
+from simcore.core.body.store import ARRIVED
 from simcore.core.config import T3
+from simcore.core.intents import Strike
 from simcore.core.simulation import Simulation
-from tests._log import act, documents, join
-from tests.conftest import ALL_SPACINGS, ALL_TIERS
+from simcore.core.walk import Cylinder, Solids, blocked, open_point
+from tests._log import act, documents, join, record
+from tests._sim import world_of
+from tests.conftest import ALL_SPACINGS, ALL_TIERS, FAST_SPACINGS
 
 BODY_M = 0.5  # the human's disc, 0.25 m radius (content/bodies/human.yaml)
 BAND_M = 0.2  # one coarse cell
@@ -43,9 +48,9 @@ _CASES = [
 ]
 
 
-def _lowest(dx_m: float, width_m: float, offset_m: float) -> int:
+def _walked(dx_m: float, width_m: float, offset_m: float) -> tuple[int, int]:
     """The lowest foot height a body reaches walking +x from the spawn (0.6 m) across a hole in the floor that spans
-    the alley from x = 1.6 m + ``offset_m``, ``width_m`` wide."""
+    the alley from x = 1.6 m + ``offset_m``, ``width_m`` wide, and where its feet end, in x."""
     docs = documents()
     scene: Any = copy.deepcopy(docs.scene)
     start_m = round(1.6 + offset_m, 4)
@@ -63,10 +68,66 @@ def _lowest(dx_m: float, width_m: float, offset_m: float) -> int:
     for _ in range(25):  # past the widest hole's far edge at a stride a tick
         sim.step([])
         lowest = min(lowest, int(sim.frames.latest.bodies.actors["pos_mm"][0][2]))
-    return lowest
+    return lowest, int(sim.frames.latest.bodies.actors["pos_mm"][0][0])
 
 
 @pytest.mark.parametrize(("width_m", "drops", "offset_m"), _CASES)
 def test_a_hole_outside_the_band_drops_a_walking_body_or_not_at_every_grid(width_m, drops, offset_m):
-    lowest = [_lowest(dx, width_m, offset_m) for dx in ALL_SPACINGS]
-    assert [z < FLOOR_TOP_MM for z in lowest] == [drops] * len(ALL_SPACINGS), lowest
+    walked = [_walked(dx, width_m, offset_m) for dx in ALL_SPACINGS]
+    assert [z < FLOOR_TOP_MM for z, _ in walked] == [drops] * len(ALL_SPACINGS), walked
+    if not drops:  # it crossed, rather than stalling short of the hole (delta 2 Physics N-1)
+        far_mm = round((1.6 + offset_m + width_m) * 1000)
+        assert all(x > far_mm for _, x in walked), walked
+
+
+@pytest.mark.parametrize("top_m", [0.43, 0.47])
+def test_a_body_and_an_item_on_a_floor_top_off_a_cell_face_stand_free_at_every_grid(top_m):
+    """Delta 2 Physics B1 and S1: resting skipped the cell holding the point, so a spawn on a 0.47 m floor top sank
+    into the solid cell [0.4, 0.5) m at 0.1 m and was stuck, and an item on a 0.43 m top rested inside [0.4, 0.45) m at
+    0.05 m. Resting starts at the point's own cell, so every grid leaves both in open space and the body walks."""
+    docs = documents()
+    scene: Any = copy.deepcopy(docs.scene)
+    slab = {"kind": "box", "name": "slab", "material": "concrete", "min_m": [0.0, 0.4, 0.4], "max_m": [1.2, 3.6, top_m]}
+    scene["primitives"].append(slab)
+    scene["spawns"][0]["at_m"][2] = top_m
+    scene["spawns"][0].pop("holding", None)
+    scene["items"] = [{"type": "torch", "at_m": [1.0, 2.0, top_m]}]
+    for dx in ALL_SPACINGS:
+        sim = Simulation.from_documents(dataclasses.replace(docs, scene=scene), dx_m=dx, config=T3)
+        sim.step([join(1, tick=sim.tick, key="runner_a")])
+        sim.step([])
+        grid = world_of(sim).grid
+        with grid.reading(reads=("material",)):
+            solids = Solids.of(np.array(grid.solid), round(dx * 1_000_000))
+        x, y, z = (int(v) for v in sim.frames.latest.bodies.actors["pos_mm"][0])
+        body = (x, y, z)
+        (item,) = [i.pos_mm for i in sim._body.items.rows.values() if i.holder == 0]
+        assert not blocked(solids, body, Cylinder(250, 1800)), (dx, body)
+        assert open_point(solids, item), (dx, item)
+        (planned,) = sim.step([act(acts.MoveTo((900, 2600)), tick=sim.tick, seq=1)]).outcomes  # along the slab
+        assert planned.success, (dx, planned.error)
+
+
+def test_a_planned_walk_past_a_crater_never_strands_the_body_in_it():
+    """Delta 2 Physics S2 (owner, 2026-12-19, "plan over floor"): a plan crossed a crater, the walking settle dropped
+    the body in, and it couldn't step out. A plan, and each step along it, keeps to where the body has support within
+    the foot clearance, so the body never drops and can always walk back. Whether it arrives is the crater's shape,
+    which the grids don't share."""
+    for dx in ALL_SPACINGS:
+        sim = Simulation.from_documents(documents(), dx_m=dx, config=T3)
+        sim.step([join(1, tick=sim.tick, key="runner_a")])
+        sim.step([record(Strike(2.0e8, 0.3, (1.6, 2.0, 0.3)), "floor", tick=sim.tick, seq=1, actor=9)])
+        for _ in range(3):
+            sim.step([])
+        (planned,) = sim.step([act(acts.MoveTo((2600, 2000)), tick=sim.tick, seq=1)]).outcomes
+        lowest = FLOOR_TOP_MM
+        for _ in range(60):
+            sim.step([])
+            lowest = min(lowest, int(sim.frames.latest.bodies.actors["pos_mm"][0][2]))
+        arrived = sim._body.bodies.rows[1].path_state == ARRIVED
+        (back,) = sim.step([act(acts.MoveTo((400, 2000)), tick=sim.tick, seq=2)]).outcomes
+        assert (planned.success, lowest, back.success) == (True, FLOOR_TOP_MM, True), (dx, lowest, back.error)
+        # The plan routes round the crater, so it arrives, at 0.2 and 0.1 m. At 0.05 m the crater's rim has slivers the
+        # plan's 50 mm samples miss, and the step check stops the body on the rim instead (Known gap
+        # `a-step-down-or-a-spawn-near-a-cell-face-depends-on-the-grid`).
+        assert arrived or dx not in FAST_SPACINGS, dx

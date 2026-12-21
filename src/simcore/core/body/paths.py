@@ -12,7 +12,7 @@ from simcore.core.body.spec import SHOULDERS, Archetype, Posture
 from simcore.core.body.store import FACING_SCALE, Body
 from simcore.core.body.world import MM, BodyContent, BodyTick
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.walk import Cylinder, Solids, blocked, centre, pruned
+from simcore.core.walk import Cylinder, Solids, blocked, centre, pruned, walkable
 
 Point2 = tuple[int, int]
 
@@ -76,7 +76,7 @@ def plan(t: BodyTick, body: Body, posture: Posture, target: Point2) -> tuple[Poi
     c = cylinder(t.content.archetype(body.archetype), posture)
     grid = t.navigation.walk_grid(t.grid, z=z, cylinder=c)
     solids = t.solids()
-    if not blocked(solids, (*target, z), c):
+    if walkable(solids, (*target, z), c):
         goal_node, last = grid.node_of(*target), target
     else:
         near = grid.nearest_free(*target)

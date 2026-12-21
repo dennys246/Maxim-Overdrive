@@ -113,3 +113,31 @@ Goldens: `fields.ENDERS` moves the header's registry digest, so `tests/fixtures/
 linux/amd64, Python 3.14.4, numpy 2.5.5, scipy 1.18.1, glibc 2.43), twice, byte-identical. Only the header's
 `registry` digest moved: every tick digest is unchanged, so footprint support changes nothing in the golden session.
 
+## Fold 3: the last round (O237 R4) on 5939c8da
+
+Three readers (`delta2_*.md`): 1 BLOCKER, 5 SHOULD-FIX, 9 NIT. The owner ruled two as O252 R1 and R2. The rounds stop
+here; **every status below is the author's**, unread by a reviewer.
+
+| Finding | Author's status | What the tree holds |
+|---|---|---|
+| Physics B1: `rest_z` skipped the cell holding the feet, sinking a body into it, stuck at 0.1 m only | fixed | `rest_z` starts at the point's own cell; a body rises at most to that cell's top. `test_a_body_and_an_item_on_a_floor_top_off_a_cell_face_stand_free_at_every_grid` (0.43, 0.47 m); the old start turned it red. |
+| Physics S1: an item rested inside a solid cell | fixed | the same fix and test. |
+| Physics S2: a plan crossed a hole and stranded the body | fixed (O252 R1) | `walk.walkable`: the walk grid (`supported_at`), pruning's samples and each path step need support within 50 mm; `test_a_planned_walk_past_a_crater_never_strands_the_body_in_it`. Planting out the planning half turns its fast grids red (no arrival); the step half, its 0.05 m case; the segment half, red too. The walk-grid test now has holes and 50 mm steps; dropping the support half or making it strict turns it red. Replay golden unchanged. |
+| Physics N-1: no-drop cases didn't show a crossing | fixed | they assert the feet end past the hole. |
+| Physics N-2: spawns on cells | deferred to a Known gap (O252 R2) | measured: refused at 0.2 m only, 0.11–0.14 m above a face. |
+| Physics N2, N1 | as above | items fixed by R2; spawns by R6. |
+| Arch A1 / Exec N-1: the scan missed table methods, a `pilots` parameter, `\|=` | fixed | any call on the pilots table but `due`, `draft`, `commit` ends; `\|=` appends; four plants red. |
+| Arch D6: bare names, unstated skips | fixed | `live`/`ready` count only on the pilots table; the two unscanned inputs and why are stated. |
+| Arch A2: pilot ending's owner was 6.1b's design | fixed | `torch_pilot.md` §2 restored; tile §3.2 states 5b's rule and defers to §2 from 6.1b; the 6.1b checklist question stands. |
+| Arch A3: §10 listed walk-grid builds | fixed | removed. |
+| Arch A4: O237 cited for a rule it lacks | fixed | citation removed. |
+| Arch A5: two copies of `_params` | fixed | both call it. |
+| Arch A6: two documents grew | rejected | the budget is against main, where none grew. |
+| Arch A7, N6 | fixed | the checklist line is true again; `agent_failed`'s reasons are append-only in npcs §6.6. |
+| Exec N-2: `support_z`'s strict disc unpinned | fixed | `test_support_under_a_disc_leaves_out_a_square_exactly_a_radius_away`; `<=` red. |
+| Exec N-3: the no-archetype exemption untested | fixed | `test_a_world_with_no_body_documents_builds_its_spawns_and_refuses_every_join`; removing it red. |
+| `fields.py` "every write" overclaim | fixed | narrowed to what the scan can read. |
+
+New Known gap `a-step-down-or-a-spawn-near-a-cell-face-depends-on-the-grid`: planning down a step disagrees across grids for steps of 0.06–0.10 m; a body
+following a plan past a crater stops on its rim at 0.05 m where coarser grids arrive.
+

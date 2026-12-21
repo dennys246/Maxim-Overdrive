@@ -31,7 +31,8 @@ WRITERS = (*LAW_NAMES, TOPOLOGY, CONSTRUCTION, LOADER)
 # act's stage 2 (kindle, douse); `body.stage2`, a leave's, and `body.motion`, step 2's expiry, which end a pilot and its
 # source through the pilots table; and Simulation, which records which source value stood at the end of each tick
 # (§3). Each names the `simcore.core` module whose code asks for the write; the table's own methods are its mechanism,
-# not a writer. An ownership scan holds every write and every table call to them (tests/test_ownership.py).
+# not a writer. An ownership scan holds each write it can read in the source (not through an alias or a dunder call)
+# and every table call to them (tests/test_ownership.py).
 APPLIER = "applier"
 HELD = "body.held"
 STAGE2 = "body.stage2"

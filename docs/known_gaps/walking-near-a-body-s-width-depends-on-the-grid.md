@@ -23,5 +23,6 @@ keeps the cell test, where destruction lives, and bounds the disagreement instea
   0.26, 0.3, 0.84 and 0.94 m. Measured (2026-12-19, holes 0.26 to 0.84 m, five offsets each, three grids): they
   disagreed only from 0.44 to 0.58 m.
 - **Derived for the human's radius only** (delta Physics N3): the derivation leaves out the walk grid's 0.1 m node
-  spacing, and a probe found a 0.75 m gap grid-dependent for a 275 mm radius. Each new archetype's band is re-derived
-  and measured at its radius before it ships.
+  spacing, and a probe found a 0.75 m gap grid-dependent for a 275 mm radius. Each archetype's band is re-derived and
+  measured at its radius.
+- **Steps and spawns:** `a-step-down-or-a-spawn-near-a-cell-face-depends-on-the-grid`.

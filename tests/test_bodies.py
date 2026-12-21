@@ -836,6 +836,19 @@ _SCENE_POST = {"kind": "cylinder", "name": "post", "material": "wood", "center_x
 _SCENE_DOOR = {"kind": "box", "material": "air", "min_m": [4.2, 1.2, 0.4], "max_m": [4.6, 1.8, 0.9]}
 
 
+def test_a_world_with_no_body_documents_builds_its_spawns_and_refuses_every_join():
+    # Executor delta 2 N-3: the exemption had no test. With no archetypes nothing can resolve a spawn's archetype, so
+    # construction doesn't refuse it; a join finds no spawn for any archetype.
+    docs = documents()
+    scene: Any = copy.deepcopy(docs.scene)
+    scene["items"] = []
+    for spawn in scene["spawns"]:
+        spawn.pop("holding", None)
+    sim = Simulation.from_documents(dataclasses.replace(docs, scene=scene, archetypes={}), dx_m=0.2, config=T3)
+    (joined,) = _step(sim, join(1, tick=sim.tick, key="runner_a")).outcomes
+    assert joined.code is RefusalCode.NO_SPAWN
+
+
 @pytest.mark.parametrize(
     ("at_mm", "extra", "inside"),
     [

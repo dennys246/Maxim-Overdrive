@@ -3,9 +3,10 @@ in ``actor_id`` order, then every resting item and every body rests, then the pi
 end.
 
 A held direction steps every tick, sliding along what blocks it; a path steps toward its next waypoint, landing on it
-exactly when the remainder is at most one step, and replans once when its step is blocked. ``facing`` follows the
-step actually taken and is kept when the body doesn't move; gaze, held relative to it, turns with it (§3.3). A body
-stands on the highest support under its disc after every step and when the world moves (O237 R1): it only drops.
+exactly when the remainder is at most one step, and replans once when its step is blocked or off a ledge.
+``facing`` follows the step actually taken and is kept when the body doesn't move; gaze, held relative to it, turns
+with it (§3.3). A body stands on the highest support under its disc after every step and when the world moves (O237
+R1).
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from simcore.core.body.paths import cylinder
 from simcore.core.body.stage2 import replan
 from simcore.core.body.store import ARRIVED, FACING_SCALE, HELD, IDLE, PATH, Body
 from simcore.core.body.world import BodyTick, Event
-from simcore.core.walk import Cylinder, blocked, rest_z, slide, step_of, support_z
+from simcore.core.walk import Cylinder, rest_z, slide, step_of, support_z, walkable
 from simcore.core.world import HeatSource
 
 
@@ -63,7 +64,7 @@ def _follow(t: BodyTick, body: Body) -> None:
     else:
         sx, sy = step_of(dx, dy, stride)
         to = (x + sx, y + sy, z)
-    if to != body.pos_mm and blocked(t.solids(), to, c):
+    if to != body.pos_mm and not walkable(t.solids(), to, c):  # a path never steps off a ledge (delta 2 Physics S2)
         replan(t, body, blocked=True)
         return
     rest = body.waypoints[1:] if lands else body.waypoints

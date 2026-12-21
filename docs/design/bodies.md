@@ -145,7 +145,7 @@ A player's gaze is sent on change and coalesced (tile §3.4), never at frame rat
   the point, in integer mm (`no_item`; two are `ambiguous_point`).
 - **`drop {point_mm}`.** Stage 2: a body; something held (`empty_handed`); the point within reach; the point not in
   a solid truth cell (`space_taken`). The applier records the drop point. The motion step (step 2) rests the item on
-  the top face of the first solid truth cell below it, in integer mm rounded half to even, and re-rests every resting
+  the top face of the first solid truth cell at or below it, in integer mm rounded half to even, and re-rests every resting
   item when `topology_version` moves, so the applier writes no outcome (`sim_core.md` §5.1). Cells are half-open.
 - **`leave`** drops the held item at the body's feet, to rest in step 2.
 - **Neither act has a wire message yet:** each joins as a versioned addition with its first client caller (tile

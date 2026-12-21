@@ -930,20 +930,34 @@ def test_frames_share_their_regions_masks_while_region_id_stands():
 _CONTAINERS = {"sources": "sources", "live": "pilots", "ready": "pilots"}  # ready: restrike ticks, set as a pilot ends
 _ENDING = {"pop", "popitem", "clear"}
 _APPENDING = {"update", "setdefault"}
-_TABLE_ENDS = {"end", "expired"}  # the pilots table's calls that end a pilot and its source
+_TABLE_READS = {"due", "draft", "commit"}  # the pilots table's calls that write no row; any other call ends pilots
 _TABLE = ("kindle", {"Pilots", "PilotsDraft"})  # the table's own methods: its mechanism, not a writer
 
 
+def _is_pilots(node: ast.AST) -> bool:
+    """The pilots table, reached as an attribute (``t.pilots``) or a name (a parameter ``pilots``)."""
+    return (isinstance(node, ast.Attribute) and node.attr == "pilots") or (
+        isinstance(node, ast.Name) and node.id == "pilots"
+    )
+
+
 def _container(node: ast.AST) -> tuple[str, str] | None:
-    """``(input, name)`` for a container named ``sources``, ``live`` or ``ready``, else None."""
+    """``(input, name)`` for a container named ``sources``, or the pilots table's ``live`` or ``ready``, else None
+    (Architecture delta D6: a bare ``live`` elsewhere is not the table's)."""
     name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None
-    return (_CONTAINERS[name], name) if name in _CONTAINERS else None
+    if name not in _CONTAINERS:
+        return None
+    if name != "sources" and not (isinstance(node, ast.Attribute) and _is_pilots(node.value)):
+        return None
+    return _CONTAINERS[name], name
 
 
 def _assigned(node: ast.Assign | ast.AugAssign | ast.Delete) -> Iterator[tuple[str, str]]:
     targets = node.targets if isinstance(node, ast.Assign | ast.Delete) else [node.target]
     for t in targets:
-        if isinstance(t, ast.Subscript) and (found := _container(t.value)):
+        if isinstance(node, ast.AugAssign) and (found := _container(t)):  # sources |= {...}
+            yield found[0], "append"
+        elif isinstance(t, ast.Subscript) and (found := _container(t.value)):
             kind, name = found
             yield kind, "end" if isinstance(node, ast.Delete) or name == "ready" else "append"
 
@@ -954,16 +968,17 @@ def _called(node: ast.Call) -> Iterator[tuple[str, str]]:
     method, owner = node.func.attr, node.func.value
     if method in _ENDING | _APPENDING and (found := _container(owner)):
         yield found[0], "end" if method in _ENDING else "append"
-    elif method in _TABLE_ENDS and isinstance(owner, ast.Attribute) and owner.attr == "pilots":
+    elif _is_pilots(owner) and method not in _TABLE_READS:  # end, expired, or any method added later
         yield from (("pilots", "end"), ("sources", "end"))
 
 
 def _input_writes(module: str, tree: ast.AST) -> Iterator[tuple[str, str]]:
     """Each write to an input's rows in ``tree``: ``(input, "append" | "end")``. A write is a subscript assignment or
     deletion of a container named ``sources``, ``live`` or ``ready``, a mutating method called on one, or a call of
-    the pilots table's ``end`` or ``expired``, which ends pilots and their sources for the module that calls it.
-    Writes inside the table's own classes are skipped. An alias (``x = t.pilots.live; x.clear()``) is out of reach of
-    a syntactic scan; review holds it (Executor delta S-C)."""
+    any call on the pilots table but its reads (``end``, ``expired`` or a method added later), which ends pilots and
+    their sources for the module that calls it (Architecture delta 2 A1). Writes inside the table's own classes are
+    skipped. An alias (``x = t.pilots.live; x.clear()``) is out of reach of a syntactic scan; review holds it
+    (Executor delta S-C)."""
     skip: set[int] = set()
     if module == _TABLE[0]:
         for cls in (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name in _TABLE[1]):
@@ -989,7 +1004,9 @@ def test_every_row_write_to_an_input_is_in_a_module_the_registry_declares():
             spec = declared[kind]
             allowed = spec.appenders if how == "append" else spec.enders
             assert module in allowed, f"{module} {how}s {kind} rows, and the registry doesn't declare it"
-    # The scan sees every declared writer, so a rename can't leave the declaration pointing at nothing.
+    # The scan sees every declared writer, so a rename can't leave the declaration pointing at nothing. Two inputs are
+    # written in forms it doesn't model, so review holds them (Architecture delta D6): `source_exposure`, a record
+    # `Simulation` replaces whole each tick, and `loads`, a list the applier builds and the damage law resolves.
     assert {(m, k) for m, k, _ in found} >= {(m, i.name) for i in fields.INPUTS for m in (*i.appenders, *i.enders)} - {
         ("simulation", "source_exposure"),
         ("applier", "loads"),
