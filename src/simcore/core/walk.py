@@ -220,7 +220,7 @@ def supported_at(s: Solids, xs: Ints, ys: Ints, z: int, radius: int) -> npt.NDAr
     d = s.dx_mm
     tops = s.floor_columns(z)
     nx, ny = tops.shape
-    best: npt.NDArray[np.int64] = np.zeros(np.shape(xs), dtype=np.int64)
+    best: npt.NDArray[np.int64] = np.zeros(xs.shape, dtype=np.int64)
     i0, j0, window = (xs - radius) // d, (ys - radius) // d, 2 * radius // d + 2
     for a in range(window):
         i = i0 + a
