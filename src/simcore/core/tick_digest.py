@@ -1,4 +1,4 @@
-"""The per-tick digest (`docs/design/sim_core.md` §9, its one owner): scheme ``sha256/raw-2``, two-level.
+"""The per-tick digest (`docs/design/sim_core.md` §9, its one owner): scheme ``sha256/raw-3``, two-level.
 
 Each member has its own SHA-256 over its bytes; the tick digest is a SHA-256 over the scheme tag, the tick, the topology
 version and, per member in order, its name, dtype string, ndim, shape and 32-byte digest. Integers are 64-bit
@@ -30,7 +30,7 @@ from simcore.core.exposure import SourceExposure
 from simcore.core.grid import Footprint, MaterialGrid
 from simcore.core.refusals import RefusalCode
 
-SCHEME = "sha256/raw-2"
+SCHEME = "sha256/raw-3"
 RECORD = "rec"  # a record member's dtype string
 
 Row = tuple[object, ...]

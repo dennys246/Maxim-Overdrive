@@ -53,6 +53,7 @@ from tests._log import (
     start,
     unnamed,
 )  # fmt: skip
+from tests._sim import world_of
 
 GOLDEN_IMAGE = ("ubuntu-26.04", "Linux-glibc-2.43")  # the runner test.yml pins, and its C library
 REPLAY = Path(__file__).resolve().parent / "fixtures" / "replay"
@@ -414,6 +415,28 @@ def test_an_older_golden_reads_and_migrates_but_its_world_is_refused(version):
     with pytest.raises(Refused, match=rf"not the log's: {_OLD_GOLDEN_REFUSALS}$") as caught:
         replay(log, start(config=log.header.config), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_a_log_under_the_previous_scheme_reads_but_its_world_is_refused():
+    # sha256/raw-2 (5b) predates the debris members (O251): its logs read, and replay refuses them before any tick.
+    text, _ = recorded()
+    old = text.replace('"tick_digest":"sha256/raw-3"', '"tick_digest":"sha256/raw-2"', 1)
+    if old == text:
+        raise RuntimeError("the header names no raw-3 scheme: the test can't reach its bar")
+    log = read_log(old)
+    with pytest.raises(Refused, match=r"not the log's: tick_digest$") as caught:
+        replay(log, start(config=log.header.config), environment=capture())
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_the_session_destroys_solid_mass_so_the_golden_digests_the_debris():
+    # Mass ledger, round 1 Determinism D4: the golden's digests carry the debris pool and air fill only if its session
+    # destroys a cell; tick 5's strike on wall_end does.
+    sim = start()
+    run(recorder(sim, Tape()), TICKS, session())
+    pool, fill = world_of(sim).grid.debris
+    assert pool.total_kg > 0.0
+    assert fill.kg > 0.0
 
 
 def test_the_golden_is_the_scripted_session_recorded_on_linux():
