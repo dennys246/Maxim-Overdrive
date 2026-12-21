@@ -109,10 +109,11 @@ only their replies merge in actor order.
 ## 8. Error codes
 
 <!-- contract: codec.errors: bad_frame wrong_kind version frame_order bindings_mismatch registry_mismatch snapshot_unreadable body_unknown | not: BoundFrame npc_key protocol build hello pymaxim seal hash_probe sem_stimuli.md -->
-`bad_frame`, `wrong_kind` and `version` end the agent as `protocol`; `frame_order` (a `BoundFrame` whose tick doesn't
-rise or whose `npc_key` isn't the channel's) names the host's own defect, so the host stops loudly, as a non-finite
-core value does (`sem_stimuli.md` §4.3), never blaming the agent; `bindings_mismatch`, `registry_mismatch`, `snapshot_unreadable`,
-`body_unknown` as `build`, as does a `hello` whose `pymaxim`, `seal` or `hash_probe` differs from the host's. A code is the worker's word alone.
+The host checks every `BoundFrame` before sending it (its tick rises, its `npc_key` is the channel's) and stops loudly
+if its own frame fails, as on a non-finite core value (`sem_stimuli.md` §4.3); so it never sends one a worker may call
+out of order. `bad_frame`, `wrong_kind`, `version` and `frame_order` end the agent as `protocol`; `bindings_mismatch`,
+`registry_mismatch`, `snapshot_unreadable`, `body_unknown` as `build`, as does a `hello` whose `pymaxim`, `seal` or `hash_probe` differs from the host's. A code is
+the worker's word alone.
 
 ## 9. The pid
 
@@ -121,9 +122,9 @@ The pid is Maxim's frozen `PhysicalEventId` (`agent_id`, `session_id`, `seq`; jo
 mints one (`EventSequencer` is G17's), so real Maxim sends null; the double mints one (`npcs_and_sem.md` §6.4).
 
 A non-null pid must be at most 128 bytes, its `agent_id` the channel's `npc_key`, its `session_id` the host's for this
-life, and its `seq` ASCII digits with no sign or leading zero, below 2⁵³, rising within the life; else it is a protocol
+life, and its `seq` ASCII digits with no sign or leading zero, below 2⁵³, rising within the life (the pid's seq, not the record seq of §6); else it is a protocol
 violation. Until OD-A7 makes Maxim's agent id the `npc_key` (`npcs_and_sem.md` §3.4), a real pid fails, so G17's pids
-wait on OD-A7. The host copies a pid, never mints one. Receipts and events join their intent by `(actor_id, seq)`.
+wait on OD-A7. The host copies a pid, never mints one. Receipts and events join their intent by `(actor_id, record seq)`.
 
 ## 10. Untrusted input, and what is fatal
 

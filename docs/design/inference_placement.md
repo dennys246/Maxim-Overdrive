@@ -282,7 +282,7 @@ because without it the next request depends on thread timing.
   - the prompt-template and pymaxim versions;
   - an assertion that `tools is None`.
 - **Occurrences** are keyed `(content hash, occurrence index)`. The index is assigned when the request is created, in
-  canonical order by thought request id (`boundaries.md` §6.1), not execution order, whether or not an entry is ever
+  canonical order by request id (`agent_channel.md` §4), not execution order, whether or not an entry is ever
   written, so two NPCs with byte-identical requests can't swap answers on a rerun (DET-S2).
 - **An entry** holds the raw output (the `reply` text), the canonical request and the provenance, for the final
   outcome only. On read, the gate recomputes the hash and refuses a mismatch. Actor, kind, timing and targets are

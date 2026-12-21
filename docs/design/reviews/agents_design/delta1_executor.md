@@ -163,3 +163,18 @@ new findings.
 
 Counts: delta-1 new findings (1 BLOCKER, 3 SHOULD-FIX, 6 NIT): 6 fixed, 2 deferred (N5 part 2, N6 part 11), 2 open
 (S1, N2). Round-1 S4: fixed. No fold introduced a defect into the text it fixed.
+
+## Status check 2 (2026-12-21)
+
+Read at HEAD `b36db7c4` (`git diff 0b78789c b36db7c4 -- docs/`, the sections each finding names); statuses only, no
+new findings.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| S1 gateway `-I`, §5 pairing | deferred (`phase1/ig-worker-errata`) | `inference_gateway.md` untouched by this commit: §3 (line 73) cites `agent_channel.md` §4 alone; §2 line 42 still says `-I`. `delta1_fold.md` "Status-check fold" and README line 143 carry it to `phase1/ig-worker-errata`, after part 0 merges. Trigger: that branch |
+| N2 `frame_order` as `protocol` | fixed | `agent_channel.md` §8: `frame_order` "names the host's own defect, so the host stops loudly", as `sem_stimuli.md` §4.3's non-finite rule, "never blaming the agent"; only `bad_frame`, `wrong_kind`, `version` end it as `protocol`; no other design maps `frame_order` |
+| N5 save module, importer | deferred (part 2) | `boundaries.md` §8.1 table (line 634) still gives `engine.adapters.agents` "agent-state save"; `checklists.md` "Deferred to the parts by part 0's status check", part 2, now carries it |
+| N6 save with a parked NPC | deferred (part 11) | `agent_channel.md` §6 `save` unchanged on a worker-less NPC; `checklists.md` same list, part 11, carries it |
+
+Counts: delta-1 new findings (1 BLOCKER, 3 SHOULD-FIX, 6 NIT): 7 fixed, 3 deferred (S1 `phase1/ig-worker-errata`, N5
+part 2, N6 part 11), 0 open. Round 1: no row open. This commit introduced no defect into the text it fixed.

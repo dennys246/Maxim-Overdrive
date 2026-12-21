@@ -168,3 +168,19 @@ Read at HEAD `0b78789c` (`git diff c727f2c1 0b78789c -- docs/`), against `delta1
 | DD-N7 | fixed | `roadmap.md` OD-A18 now points to `boundaries.md` §6.2–§6.3 and `agent_channel.md` §9, and the "no receipt without a minted pid" line is gone; `boundaries.md` §6.3 and `sem_stimuli.md` §4.5's join row log `agent_ready` on every spawn whose `hello` passes. |
 
 **Counts:** 10 findings: 5 fixed, 2 deferred (DD-N3 part 4, DD-N4 part 2), 3 open (DD-S2, DD-N5, DD-N6), 0 rejected.
+
+## Status check 2 (2026-12-21)
+
+Read at HEAD `b36db7c4` (`git diff 0b78789c b36db7c4 -- docs/`). Statuses only.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| DD-S2 | fixed | `sim_core.md` §14: standing lanes are "the header's (a per-NPC one until its `leave`)", so a header-named lane leaves. |
+| DD-N1 | fixed | Not broken: `boundaries.md` §6.2 gives rank-35 records `apply_us` 0 and the actor's next seq, from the never-reused per-actor counter, so the key can't tie. |
+| DD-N3 | deferred | Mechanism; trigger: part 4. `checklists.md`, "Deferred to the parts". |
+| DD-N4 | deferred | Mechanism; trigger: part 2. Same list. |
+| DD-N5 | deferred | Accepted: the events lane's rows are first written by the log part (`delta1_fold.md`); trigger: part 4's design pass, before its code. |
+| DD-N6 | open | Half folded: `boundaries.md` §6.1 now links `agent_channel.md` §4, one owner. But `inference_placement.md` §4.2 still orders occurrences "by thought request id (`boundaries.md` §6.1)", while `agent_channel.md` §4 says the request id `[thought_id, cycle]` orders them. |
+| DR-N2 | deferred | Unchanged; trigger: part 11. |
+
+**Counts:** 7 rows: 2 fixed, 4 deferred (DD-N3 part 4, DD-N4 part 2, DD-N5 part 4, DR-N2 part 11), 1 open (DD-N6), 0 rejected.

@@ -19,22 +19,22 @@ SHOULD-FIX is about a **contract**. The NITs are contract hygiene. None is a mec
 
 | Id | Status | Evidence |
 |---|---|---|
-| A-B1 | fixed | `join`'s `lanes` is now in `boundaries.md` §6.2's `join` bullet. The agent fields and the restored segment's standing per-NPC lanes are in §6.3, the header's owner. `sim_core.md` §14 defines "standing lanes", a chain that starts at the segment's start or the lane's entry, and name order, and its `lane_chains` trigger includes a change to the standing set |
-| A-B2 | fixed | (1) `step.heard` with the arrival value (`agent_channel.md` §6, §7); (2) `load.bodies`, `ack.bodies`; (3) `codec.errors`, registered in `contracts.md` and mapped to reasons (§8). The arrival's own field set has a new gap: AD-B1 |
-| A-B3 | fixed | `boundaries.md` §3 names `simcore.host.agent_channel` (a gate) and `simcore.host.agent_worker`, both in layer 8 and outside the second sealed set. The §5.3 row and the §5.2 registry bullet name the decoder. The worker entry's own input primitives aren't covered: AD-S1 |
-| A-S1 | fixed | `npcs_and_sem.md` §4.7 and `agent_channel.md` §10 agree that a write over budget is refused and counted. Residues: the continuation body's breach has no outcome (AD-S4); §6.6's precedence sentence stays (AD-N6) |
+| A-B1 | fixed | `join.lanes` in `boundaries.md` §6.2; standing lanes in §6.3 and `sim_core.md` §14 |
+| A-B2 | fixed | `step.heard`, `load.bodies`, `ack.bodies`, `codec.errors` (`agent_channel.md` §6–§8). New gap: AD-B1 |
+| A-B3 | fixed | `boundaries.md` §3 names both host modules, layer 8; §5.2, §5.3 name the decoder. Residue: AD-S1 |
+| A-S1 | fixed | `npcs_and_sem.md` §4.7 and `agent_channel.md` §10 agree. Residues: AD-S4, AD-N5 |
 | A-S2 | fixed | No `model_door_refused` in any design. Sentinels count by door in `checks` (`npcs_and_sem.md` §6.6, `agent_channel.md` §7) |
-| A-S3 | fixed | An intent is `{kind, params, target, apply_us, pid}` (`agent_channel.md` §7). An NPC's `seq` comes from the host's per-actor counter (`boundaries.md` §6.2) and is handed to the worker as `next_seq` |
+| A-S3 | fixed | `agent_channel.md` §7's intent; `seq` from the host's counter (`boundaries.md` §6.2) |
 | A-S4 | fixed | `sem_stimuli.md` §4.2: the frame's receipts are "a percept, never credit". §6.2: credit comes "from `settle`'s copy alone" |
 | A-S5 | fixed | `npcs_and_sem.md` §6.4 is scoped ("a receipt of an intent sent with a pid carries it"). The roadmap's restatement still carries the old clause: AD-S8 |
-| A-S6 | fixed | `roadmap.md:461` now points at `boundaries.md` §6.3. O43's and O45's `owner_section` still read §6.6, but the index marks them "amended by O243", whose cell is `boundaries.md` §6.3, so a reader reaches the owner |
+| A-S6 | fixed | `roadmap.md:461` points at `boundaries.md` §6.3; O43, O45 reach it through O243 |
 | A-S7 | fixed | `sim_core.md` is 3,755 words, equal to `main` |
-| A-N1 | open | The folded rows use `simcore.*`, but `boundaries.md` §3's second-sealed-set bullet mixes `engine.adapters.agents` with `simcore.host.agent_channel` in one bullet. §8.1's table and §7.1's `AgentPort` row (`engine.sim`) are unchanged. `generation_harness.md:276` keeps `engine.text.player_text` (outside) |
+| A-N1 | open | `boundaries.md` §3 mixes `engine.*` and `simcore.*` names; §7.1, §8.1 unchanged |
 | A-N2 | fixed | `boundaries.md` §8.1 says "the gate pins 2.17" |
 | A-N3 | fixed | `sem_stimuli.md` §11.2: "Q7 is answered: the session opens in build, before `hello`" |
 | A-N4 | fixed | `sim_core.md` §14 says "the agent fields' version", with no number |
 | A-N5 | deferred (reviewer) | Line citations in `audit.md` §3. The fragility predates this branch, and the file is outside the brief. Trigger: the parts 8–11 briefs, which edit `audit.md` |
-| A-N6 | open, in part | The title (v3.5) and the checklist link are fixed. D-BF5 still lives only in the Known gap: `checklists.md:258` still names "`phase1/agents`' design", this part, as its trigger, and no row records the Phase 4 trigger the author gives in `fold.md` |
+| A-N6 | open, in part | Title and link fixed; `checklists.md:258`'s D-BF5 trigger still names this part |
 | ATR-S7 | fixed | `boundaries.md` §5.2: "Nothing from Maxim reaches the host in process", plus the decoder's row per kind |
 | ATR-S10 | fixed | The contradiction is gone (A-S1). Residue: AD-S4 |
 
@@ -205,3 +205,19 @@ HEAD `0b78789c` (fold `c727f2c1..0b78789c`), read from the tree; statuses only.
 
 **Counts:** delta 1's 16: 11 fixed, 5 open (AD-S4, AD-S7, AD-S8, AD-S9, AD-N6). Round-1 leftovers: A-N6 fixed, A-N1
 open. AD-S4 and AD-S9 are open because the fold's own text carries the defect.
+
+## Status check 2 (2026-12-21)
+
+HEAD `b36db7c4` (fold `0b78789c..b36db7c4`), read from the tree; statuses only.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| AD-S4 | fixed | `agent_channel.md` §6 `ack`: an over-cap body ends its thought as `npcs_and_sem.md` §4.7's `thought_failed(budget)` and is left out of the save; one outcome |
+| AD-S6 | fixed | still fixed: `boundaries.md` §7.1 now links `agent_channel.md` §6's `step_output` instead of listing fields |
+| AD-S7 | deferred | `inference_gateway.md` §2, §3 untouched. Reason: a separate design's errata. Trigger: `phase1/ig-worker-errata`, after part 0 merges (README "Open items", `delta1_fold.md`) |
+| AD-S8 | fixed | `boundaries.md` §8.1 now cites `agent_channel.md` §1, which names `agent_worker` as the importer |
+| AD-S9 | fixed | `boundaries.md` §6.2: rank-35 records take `apply_us` 0 and their actor's next seq from the never-reused counter; "ties break by thought id" is gone |
+| AD-N6 | fixed | `boundaries.md` §3 and the B-3 row drop the host-only exemption; wall ceilings are `agent_channel.md` §11's |
+| A-N1 | deferred | `engine.*` names unchanged in §3, §7.1, §8.1. Reason: a whole-document rename, not an agent contract. Trigger: agents part 2, which names the first such package |
+
+**Counts:** delta 1's 16: 15 fixed, 1 deferred (AD-S7), 0 open. Round 1: A-N1 and A-N5 deferred, the rest fixed.

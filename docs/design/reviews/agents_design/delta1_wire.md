@@ -15,23 +15,23 @@ Counts, new findings: **2 BLOCKER, 6 SHOULD-FIX, 5 NIT**, all **contract** (none
 
 | Id | Status | Evidence |
 |---|---|---|
-| W-B1 | fixed | `agent_channel.md` §4: floats as 16-hex IEEE-754 bits, bytes as base64, digests as strings, strict JSON integers only. Two residues are new findings N-B1 (an integer above 2⁵³) and N-S5 (a `bytes`-typed digest) |
-| W-B2 | fixed | §6 `load.bodies` `[{thought_id, body}]`; `ack.bodies` for `save` and `purge`; `npcs_and_sem.md` §6.6 continuation bullet agrees |
-| W-B3 | fixed | `boundaries.md` §6.3: a restart opens no segment; `life` in the `session_id` derivation; `root_id` from the OS's random source, logged; O243. The fix rests on when `agent_ready` is logged, which is unstated for a first spawn and a restored one: N-B1's sibling, N-B2 |
-| W-B4 | fixed | §7 "An intent" `{kind, params, target, apply_us, pid}`, params raw, host stamps the rest; `boundaries.md` §6.2 NPC seq from a host counter; §6 `next_seq` on `load`, `step`, `resume`; frame `actor_id` checked, not trusted (§4, §10) |
-| W-B5 | fixed | §6 and §7 shape every top-level value: framing, `requests`, writes and provenance, arrivals, `checks`, `resume.reply` tags, thought and request ids, `ack.purged`, `hello.threads`. Three leaf types are still unstated (`requests[].trigger`, `checks.bites`, `arrival.speaker`/`addressed`); folded into N-S5 rather than kept open as a BLOCKER, since the containers are closed and a leaf type is a golden-fixture decision part 2 makes once |
+| W-B1 | fixed | `agent_channel.md` §4: floats as 16-hex bits, bytes base64, digests strings; residues N-B1, N-S5 |
+| W-B2 | fixed | §6 `load.bodies`; `ack.bodies` for `save` and `purge` |
+| W-B3 | fixed | `boundaries.md` §6.3: a restart opens no segment; `life` in `session_id`; O243. Rests on N-B2 |
+| W-B4 | fixed | §7 "An intent", host stamps the rest; `boundaries.md` §6.2 host seq counter; §6 `next_seq` |
+| W-B5 | fixed | §6 and §7 shape every top-level value; leaf types folded into N-S5 |
 | W-S1 | open | §8 lists the codes and maps each to `protocol` or `build`. A refused `hello` value (a `hash_probe`, `pymaxim` or `seal` mismatch) still maps to no `agent_failed` reason anywhere (`agent_channel.md` §6, §10, §11; grep for `hash_probe` finds only §6) |
-| W-S2 | fixed | §5 one message outstanding, reply kind per row in §6, `n` the request's index (§4) |
-| W-S3 | fixed | `sem_stimuli.md` §4.2 (`receipts`: "a percept, never credit") and §6.2 ("Credit comes from `settle`'s copy alone") |
-| W-S4 | fixed | §6 `step_output` has no `speak`; §7 "A recall is a write"; `npcs_and_sem.md` §6.6 BF3-6 bullet. `boundaries.md` §7.1 still lists `speak` acts: N-S6 |
+| W-S2 | fixed | §5 one message outstanding; §6 reply kinds |
+| W-S3 | fixed | `sem_stimuli.md` §4.2, §6.2: credit from `settle` alone |
+| W-S4 | fixed | §6 `step_output` has no `speak`; residue N-S6 |
 | W-S5 | open | (1) fixed: `root_id`/`segment` now owned by `boundaries.md` §6.3 and noted as header v1's. (2) fixed: `sim_core.md` §14 "`join`s get `lanes` `[]`". (4) fixed in `boundaries.md` §6.2 (record v2). (5) fixed: the log reader checks grammar only. **(3) open:** `boundaries.md` §6.3 adds `unicodedata.unidata_version` to the environment and `sim_core.md` §14's version list names no change for it; the author's claim says it "rides the agent fields' version, not stated", and that version itself has no number (§14: "the agent fields' version migrates its predecessor"). Record v2 is also absent from §14's list. Severity now NIT |
-| W-S6 | fixed | `sim_core.md` §14 "Standing lanes: the header's, plus each per-NPC lane from its applied `join` to its `leave`", chains in name order, a lane's chain from zero at entry; `boundaries.md` §6.2 lane names `npc_key:events`, `npc_key:bound` |
+| W-S6 | fixed | `sim_core.md` §14 standing lanes; `boundaries.md` §6.2 lane names |
 | W-S7 | open | `agent_channel.md` §7 and `npcs_and_sem.md` §5.2 now say the host stamps `addressed`, so the worker no longer infers it. Still no format carries a listener for the host to stamp it from (no `speak` record field, no request field; O199 is slice 2's spike, not a field), and its type (bool or a name) is unstated |
-| W-S8 | fixed | `sem_stimuli.md` §4.2 `caused_by` is `(actor_id, seq)` or null; `agent_channel.md` §9 last sentence. The receipt's own `caused_by` lost its meaning in the same edit: N-S1 |
-| W-S9 | fixed | no new record kind (`model_door_refused` is a `checks` count, `npcs_and_sem.md` §6.6; a restart logs only `agent_ready`); `boundaries.md` §6.2 ranks speech 30 and the thought, floor and landing records 35. The key's remaining fields for rank 35 are unstated: N-S3 |
+| W-S8 | fixed | `sem_stimuli.md` §4.2 `caused_by`; residue N-S1 |
+| W-S9 | fixed | no new record kind; `boundaries.md` §6.2 ranks; residue N-S3 |
 | W-N1 | open | `boundaries.md` §6.3 now says "first 32 hex digits after the prefix"; the mapping's key types (`segment`, `life` integers, `root_id` a string) are still unstated (author: left) |
-| W-N2 | fixed | `agent_channel.md` §5 "a kind sent the wrong way" |
-| W-N3 | fixed | `boundaries.md` §6.3 defines a player's session id as a memory source |
+| W-N2 | fixed | `agent_channel.md` §5 |
+| W-N3 | fixed | `boundaries.md` §6.3 |
 | W-N4 | fixed | §6 `step`: "`now_tick` (equal to `frame.tick`)" |
 | W-N5 | open | author: cut for budget, no trigger given; `sem_stimuli.md` §6.2 still doesn't say the two kinds are v1's |
 
@@ -171,20 +171,38 @@ HEAD `0b78789c`, read from the tree (`git diff c727f2c1 0b78789c -- docs/`); sta
 | N-S1 | fixed | `sem_stimuli.md` §6.2 receipt `(seq, pid, kind)`; `agent_channel.md` §6 `settle.receipts` `[[seq, pid, kind]]` |
 | N-S2 | open | `agent_channel.md` §11 now logs a failed agent's open thoughts `thought_cancelled`, but `boundaries.md` §6.1's authority row allows `thought_cancelled` only "from world events in `cancel_on`" (`npcs_and_sem.md` §4.3's list has no agent failure): the fold's text contradicts the emitter rule |
 | N-S3 | open | `boundaries.md` §6.2: rank 35 "ties break by thought id", but `floor_event(npc, kind, tick, cause)` (`npcs_and_sem.md` §6.6) carries no thought id, so two floor events, or a floor event and a `reply_landed`, of one actor in one tick still tie |
-| N-S4 | fixed | `boundaries.md` §6.2: an NPC's `speak` takes the next seq; its receipt stays host-side |
-| N-S5 | fixed | `agent_channel.md` §4: digests as strings, `BoundFrame`'s included; dataclasses keyed by field name; §7 types `trigger`, `checks`, `speaker`, `addressed` |
+| N-S4 | fixed | `boundaries.md` §6.2: `speak` takes the next seq |
+| N-S5 | fixed | `agent_channel.md` §4 digests, dataclasses; §7 leaf types |
 | N-S6 | open (NIT) | `boundaries.md` §7.1 drops `speak`, but still restates the field list rather than linking `agent_channel.md` §6, and omits `checks` |
 | N-N1 | open | Fixed: §5.3 row, `sem_stimuli.md` §4.5, `npc_inspector.md`. The fold re-points `boundaries.md` §6.1's host-records row (`floor_event`, `reply_landed`) to `agent_channel.md` §11, which defines neither (`npcs_and_sem.md` §6.6 does); `inference_placement.md` §2.6 still cites `npcs_and_sem.md` §6.6 for `Reply` variants |
-| N-N2 | fixed | `sem_stimuli.md` §4.3: the decoder refuses 16-hex bits encoding NaN or ±Infinity |
+| N-N2 | fixed | `sem_stimuli.md` §4.3 |
 | N-N3 | open | `boundaries.md` §6.1 still says "thought request id" and "a separate id space" (author: left, DD-N6) |
 | N-N4 | open | no change; two counters still both `seq` |
-| N-N5 | fixed | `agent_channel.md` §5: EOF, broken pipe or reset before shutdown ends the agent `crashed` |
+| N-N5 | fixed | `agent_channel.md` §5 |
 | W-S1 | fixed | `agent_channel.md` §8: a `hello` whose `pymaxim`, `seal` or `hash_probe` differs ends the agent as `build` |
-| W-S5 | fixed | `sim_core.md` §14: v3 names the agent fields, record v2 and `unidata_version`, migrating v2 |
+| W-S5 | fixed | `sim_core.md` §14 v3 |
 | W-S7 | fixed | `agent_channel.md` §7: `addressed` a boolean, false until a speech record names a listener (OD-C24) |
-| W-N1 | fixed | `boundaries.md` §6.3: "(strings, then integers)"; `root_id` 32 lowercase hex |
+| W-N1 | fixed | `boundaries.md` §6.3 key types |
 | W-N5 | open | `sem_stimuli.md` §6.2 unchanged since delta 1; where an undelivered `agent_down` is recorded is still unstated (author: left) |
 
 Counts: delta 1's 13 findings, 7 fixed, 6 open (N-S2, N-S3, N-S6, N-N1, N-N3, N-N4), none deferred or rejected; no
 BLOCKER open. Round 1's five open rows: 4 fixed, 1 open (W-N5). N-S2 and N-N1 are open on defects the fold's own text
 introduced.
+
+## Status check 2 (2026-12-21)
+
+HEAD `b36db7c4`, read from the tree (`git diff 0b78789c b36db7c4 -- docs/`); statuses only.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| N-S2 | open | `boundaries.md` §6.1's authority row now allows `thought_cancelled` on its agent's failure, but `npcs_and_sem.md` §4.3 still says "Cancellation sources are world events only": the two texts still disagree |
+| N-S3 | fixed | `boundaries.md` §6.2: rank-35 host records carry `apply_us` 0 and their actor's next seq, so the key never ties |
+| N-S6 | fixed | `boundaries.md` §7.1: `StepOutput` is `agent_channel.md` §6's `step_output`, linked |
+| N-N1 | fixed | `boundaries.md` §6.1 host-records row cites `agent_channel.md` §11 and `npcs_and_sem.md` §6.6 per record; `inference_placement.md` §2.6 cites `agent_channel.md` §6 |
+| N-N3 | open | `boundaries.md` §6.1 now says "thought id", linking `agent_channel.md` §4; `inference_placement.md`'s occurrences bullet still orders "by thought request id (`boundaries.md` §6.1)" |
+| N-N4 | open | O243 now names the record seq and the pid's `EventSequencer` seq apart; `agent_channel.md` §9 still calls both bare `seq` in one paragraph (the pid's, "rising within the life", then "join their intent by `(actor_id, seq)`") |
+| W-N5 | deferred | `sem_stimuli.md` §6.2: `agent_down` is never logged; where the undelivered receipt is kept depends on `settle`'s record and the save's shape, neither built. Trigger: the part that builds `settle` (part 9), before its code (`delta1_fold.md`) |
+
+Counts: of the 7 rows open after the first check, 3 fixed (N-S3, N-S6, N-N1), 1 deferred (W-N5), 3 open (N-S2, N-N3,
+N-N4), none rejected; no BLOCKER open. This commit broke no earlier `fixed` row (N-B2's "not ready" row now logs no
+`agent_ready`). N-S2 stays open on the contradiction the first fold introduced, narrowed, not closed.

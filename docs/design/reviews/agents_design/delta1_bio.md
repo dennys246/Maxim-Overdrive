@@ -158,3 +158,16 @@ Read at HEAD `0b78789c` (`git diff c727f2c1 0b78789c -- docs/`, the sections eac
 | DB-S8 | **open** | `npcs_and_sem.md` §12.1 item 6 is unchanged since `c727f2c1` ("decided (O16); its numbers are §4.5's"). It no longer implies a cure, but DB-S8's (a), the speaker's own cognition going tier 3 under late landing, is in neither item 6 nor §4.5 (grep), and the README's row gives no deferral trigger. |
 
 **Counts:** 10 rows: 6 fixed, 4 open (BIO-D1, BIO-D4, BIO-S6, DB-S8), 0 deferred, 0 rejected. BIO-S3's gate 2 stays deferred as set at delta 1.
+
+## Status check 2 (2026-12-21)
+
+Read at HEAD `b36db7c4` (`git show b36db7c4 -- docs/`, the sections each finding names); Maxim with `git show` at `v1.3.6`.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| BIO-D1 | fixed | `npcs_and_sem.md` §5.2 and lesson 85 now cite `loop_perception.py:340-366` at 1.3.6; read at `v1.3.6`, that range is `bind_observation_input` whole, including `if not sim_mode: return InputSource.OPERATOR`. |
+| BIO-D4 | deferred | `npcs_and_sem.md` §12.2 names the loss as unbounded "until part 11 sets a save cadence and its exit test asserts the bound". Reason: no save cadence exists before save v1. Trigger: part 11. `checklists.md`'s part 11 lines don't list the cadence yet (grep "cadence"), so the trigger lives only in §12.2. |
+| BIO-S6 | fixed | `sem_stimuli.md` §6.2: `malformed` books "as a tool failure until OD-A16", which no longer contradicts lesson 7; `npcs_and_sem.md` §12.2 records the NEGATIVE booking (`tool_dispatch.py:620-626` at 1.3.5); OD-A16 (`roadmap.md:325`) names `call_error`. |
+| DB-S8 | **open** | `npcs_and_sem.md` §12.2 now records point (a), the speaker's own cognition going tier 3 under a late reply, which is the substance. But this commit's new entry cites "tier 3 (§4.5)", and §4.5 says nothing about tiers (grep). The late-landing tier-3 rule is in §4.4 ("Late replies there land as a new turn, logged and tier 3"). A one-reference fix. |
+
+**Counts:** 4 rows: 2 fixed, 1 deferred (BIO-D4), 1 open (DB-S8), 0 rejected. BIO-D2, BIO-D3, BIO-D5, BIO-D6, BIO-S1, BIO-S2 stay fixed; BIO-S3's gate 2 stays deferred.

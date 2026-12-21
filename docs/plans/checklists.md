@@ -833,6 +833,12 @@ each a test its part writes:
 - Parts 2 and 3: each of `agent_channel.md` §10's value refusals (a write over budget, a full home, a model door's
   refusal value, a refused speech chunk ending `truncated`) leaves the agent alive, red on a planted reclassification
   as a protocol violation (D-N4).
+- Part 3: `agent_channel.md` §8's frame check, both legs: a planted host frame whose tick doesn't rise stops the host
+  before any send; a worker sending `frame_order` for a good frame ends that agent as `protocol` and the world steps on
+  (Trust D-N5).
+- Part 4: the ordering key (`boundaries.md` §6.2): no two lines of a log share it, with a planted rank-35 record at an
+  intent's seq for the same actor and tick, red if any intent kind is given rank 35; and receipts and `caused_by` never
+  resolve to a host record at an intent's `(actor_id, seq)` (fold 2's seq rule).
 - Part 4: whether `intent_log.py::ENVIRONMENT` keeps or drops `hash_seed`, with a test either way (DD-N3).
 - Part 11: `save` with a parked NPC (no live worker): what it writes, decided and tested (Executor N6).
 

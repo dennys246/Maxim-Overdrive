@@ -154,3 +154,19 @@ Read from the tree at HEAD `0b78789c` (`git diff c727f2c1 0b78789c -- docs/`), s
 | D-N5 | open | Author left it with no reason (`delta1_fold.md` NITs); §8 unchanged on `error.code` being worker-attested and on `frame_order` naming a host fault as `protocol`; §11 states no restart bound. |
 
 Counts: 10 rows; 3 fixed, 3 deferred, 0 rejected, 4 open (TR-S3, D-S1, D-S2 contract SHOULD-FIX; D-N5 NIT).
+
+## Status check 2 (2026-12-21)
+
+Read from the tree at HEAD `b36db7c4` (`git show b36db7c4 -- docs/`), statuses only (owner, 2026-12-20).
+
+| Finding | Status | Evidence |
+|---|---|---|
+| TR-S3 | fixed | `agent_channel.md` §10: a `pending` over its function's envelope (`inference_placement.md` §2.1, which owns envelopes per function) ends as `npcs_and_sem.md` §4.7's budget failure, matching §4.7; the ownerless kind-to-function clause is cut. Request text stays unchecked, but §12 declares the worker reads what the user can and refuses guest sessions with real NPCs until a sandbox. |
+| D-S1 | fixed | `agent_channel.md` §10: the header-contradiction clause now excepts "the caps above, which are refusals", and `npcs_and_sem.md` §6.6 says the same; a cycle past the cap is §4.7's budget failure. |
+| D-S2 | fixed | `agent_channel.md` §6 `ack`: an over-cap body ends its thought as §4.7's budget failure and is left out; one outcome, and no guest blocks a save. |
+| D-N2 | deferred | Mechanism; trigger part 2. Now carried in `docs/plans/checklists.md` ("Deferred to the parts by part 0's status check"). |
+| D-N3 | deferred | Mechanism; trigger part 2. Carried in `checklists.md`, same list. |
+| D-N4 | deferred | Mechanism; trigger parts 2 and 3. Carried in `checklists.md`, same list. |
+| D-N5 | open | `agent_channel.md` §8: `frame_order` now "names the host's own defect, so the host stops loudly", and the same paragraph says "a code is the worker's word alone". Read together, a worker that sends `error(frame_order)` stops the whole host, a larger harm than the misattribution the NIT named; introduced in the text that fixed it. The host can check its own frame's tick and `npc_key` instead of trusting the code. The restart cap (§11) and the worker-attested code are fixed. |
+
+Counts: 7 rows; 3 fixed, 3 deferred, 0 rejected, 1 open (D-N5, NIT, with a defect the fold introduced).

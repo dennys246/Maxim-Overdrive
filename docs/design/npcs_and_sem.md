@@ -340,8 +340,8 @@ applied at tick boundaries in canonical order (§9).
 
 - **`cancel_on`** lists the world events that end a thought in flight: pain above a threshold, a salient percept,
   being spoken to, being addressed by name. Cancellation is decided at a tick and logged (kind `thought_cancelled`,
-  `boundaries.md` §6.1). Cancellation sources are world events only, rate-limited per source, so a guest can't cancel
-  every NPC's thought by talking repeatedly (TB2-S7).
+  `boundaries.md` §6.1). Cancellation sources are world events, rate-limited per source, so a guest can't cancel every NPC's
+  thought by talking repeatedly (TB2-S7), and its agent's failure (`agent_channel.md` §11).
 - **Speech is interruptible mid-stream.**
   - The stop is a P0 reaction (overlaps resolve within a syllable or two; Schegloff 2000, *to verify*), not an
     instant drop (BF2-11).
@@ -1066,7 +1066,7 @@ its cancellable backend with the request/reply cut (§6.1), tool-call caps with 
 - **A malformed call books NEGATIVE on the tool** (`tool_dispatch.py:620-626` at 1.3.5; BIO-S6): lesson 7 calls it a
   cognitive error, but v1 has no `call_error` kind to book it as one (OD-A16).
 - **A late reply makes the speaker's own cognition hardware-dependent** (DB-S8): what it hears and does while its
-  reply is late depends on the host's speed, so such a run is tier 3 (§4.5).
+  reply is late depends on the host's speed, so such a run is tier 3 (§4.4).
 - **Co-op lateness is heard (O27):** until OD-H5 and latency close it, a co-op listener hears a late NPC's whole
   silence, modelled part and host lateness together, so the host's speed reaches other NPCs' memories. Accepted as
   a known gap; the alternative was an oracle.

@@ -121,3 +121,28 @@ alone.
 - Exec S1, AD-S7 (`inference_gateway.md` §2's `-I`, §3's `actor_id`): carried by the inference gateway errata step
   (`phase1/ig-worker-errata`, its kickoff written); this part leaves `inference_gateway.md` untouched. Trigger:
   `phase1/ig-worker-errata`, after part 0 merges.
+
+## Fold 2 (2026-12-21)
+
+Status check 2 on b36db7c4 left six rows open; Architecture none. All are the author's; the readers set statuses on
+the fold-2 commit alone (Trust and Concurrency on §8). Author's claims:
+- D-N5: `agent_channel.md` §8 no longer lets a worker's code stop the host. The host checks every `BoundFrame` before
+  sending and stops only on its own frame; it never sends one out of order, so a worker's `frame_order` ends that agent
+  as `protocol`. The test is in `checklists.md` (part 3).
+- DD-N6, N-N3: `inference_placement.md` §4.2 orders occurrences by request id (`agent_channel.md` §4). My status-check
+  claim of "one name" was false until this line.
+- DB-S8: `npcs_and_sem.md` §12.2 cites §4.4, where late replies are tier 3; §4.5 was wrong.
+- N-S2: `npcs_and_sem.md` §4.3 adds its agent's failure (`agent_channel.md` §11) to the cancellation sources.
+- N-N4: `agent_channel.md` §9 names the pid's seq apart from the record seq, and joins by `(actor_id, record seq)`.
+
+- The rank-35 seq (Architecture reported it, unfiled, during status check 2; folded on the coordinator's ruling, which the owner
+  agreed to, relayed: "agreed on the seq fix"; every host record logged at its event's tick, the key unique): a
+  host record minted for an actor while a message to it was outstanding took the same seq as that reply's intents.
+  `boundaries.md` §6.2 now gives a rank-35 record `seq` as its index among its actor's rank-35 records that tick, as
+  logged, not from the intent counter; no intent ranks 35, so the key stays unique, and every record is logged at its
+  event's tick whatever is outstanding. This replaces the status-check fold's "their actor's next seq" (AD-S9).
+  `(actor_id, seq)` is a join id scoped to intent and `speak` records; the ordering key is §6.2's five-tuple, unique
+  because rank 35 is host-only, now stated in the rank list ("host-only, no intent kind"; coordinator's condition).
+  Determinism, Concurrency and Architecture check it; Determinism tests both: no two lines share the five-tuple, red if
+  an intent kind takes rank 35, and receipts and `caused_by` never resolve to a host record at an intent's
+  `(actor_id, seq)`.

@@ -174,3 +174,17 @@ Read at HEAD `0b78789c` (`git diff c727f2c1 0b78789c -- docs/`), not from `delta
 | D-N4 | fixed | `checklists.md` "No agent state. Save v1's agent items" now carries C-N2 and DR-N2 with part 11. |
 
 Counts: round 1, 13 fixed, 1 deferred, 0 open; delta 1, 9 fixed (5 SHOULD-FIX, 4 NIT), 0 deferred, 0 rejected, 0 open.
+
+## Status check 2 (2026-12-21)
+
+Read at HEAD `b36db7c4` (`git show b36db7c4 -- docs/`), not from `delta1_fold.md`. Statuses only. No row of mine was
+open; the commit's edits to the sections my fixed rows cite (`agent_channel.md` §6, §8, §10, §11; `boundaries.md`
+§6.1–§6.3; `sim_core.md` §14; `sem_stimuli.md` §4.5) break none of them.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| C-N2 | deferred | Reason: the save's behaviour. Trigger: part 11 (save v1). `checklists.md` save v1 item still carries it ("… in-flight attempts (C-N2)"), unchanged by this commit. |
+| D-S1 | fixed | Not broken: `sem_stimuli.md` §4.5's "not ready, worker build refused" row now logs `agent_failed(build)` alone, so no `agent_ready` without a passed `hello`, matching `agent_channel.md` §11's "every spawn … once `hello` passes". |
+| C-B2, D-N1 | fixed | Not broken: `boundaries.md` §6.2's rank-35 host records take "their actor's next seq" from the same per-actor counter that "is never reused", so no seq repeats. |
+
+Counts: round 1, 13 fixed, 1 deferred, 0 open; delta 1, 9 fixed, 0 deferred, 0 rejected, 0 open.

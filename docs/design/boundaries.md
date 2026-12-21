@@ -380,7 +380,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 - **Identity is stamped from the channel, never read from the payload:** a client's session token maps to its actor
   id; an NPC's intents carry the actor the host is stepping (§7.1), and a thought id is `(tick, actor, n)` (`agent_channel.md` §4).
 - **A receipt names its intent by `(actor_id, seq)`** (foundations Wire S4; `sem_stimuli.md` §6.2 owns the receipt);
-  the thought id is a separate id space.
+  thought ids are a separate space.
 
 ### 6.2 The log record (D-B3, D-S7, D-S8, D-S9)
 
@@ -402,7 +402,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
     (`not_a_pid`, record v2).
 - **The record's `seq`** is the client message's (`tile_and_client.md` §3.3); an NPC's is the host's, from a
   per-actor counter that rises and is never reused in the lineage (saved with the host header), so `(actor_id, seq)`
-  names one record in a lineage. An NPC's `speak` takes the next value; its receipt stays host-side.
+  names one intent or `speak` in a lineage. An NPC's `speak` takes the next value; its receipt stays host-side.
 - **`join` and `leave` lines** are network-lane records: no `seq` or `apply_us`, keyed `(apply_tick, kind_rank, 0,
   actor_id, 0)`, so they never tie. Lifecycle lines are keyed alike with the joined `actor_id`, unstamped, one per
   kind, actor and tick at most (O201); an `agent_ready` comes at a tick after its actor's last `agent_failed`. The host stamps `actor_id` at the door, before logging, from
@@ -431,7 +431,8 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   §4.2's arrival-order `host_seq`):** `(apply_tick, kind_rank, apply_us, actor_id, seq)`. Controls and joins rank before
   intents: `kind_rank` `[engineering]` is `join` 0, `agent_ready` 1, `agent_failed` 2, `leave` 3 (O201), `time` 10,
   moves, posture and gaze 20, `kindle`, `strike`, `douse`, `imagine`, grab, drop and regulate 30, and `ignite`
-  (vocabulary v0 only) 30, speech 30, the host's thought, floor and landing records 35 (each with `apply_us` 0 and its actor's next seq), host commands (§6.1's: advance, rig selection, save, load, admin `set_material`) 40, so a
+  (vocabulary v0 only) 30, speech 30, host thought, floor and landing records 35 (host-only, no intent kind; `apply_us` 0; `seq` its index among its actor's rank-35 records
+  that tick, as logged), host commands (§6.1's: advance, rig selection, save, load, admin `set_material`) 40, so a
   tick's world actions apply before the host's own operations (owner, 2026-11-21, via phase1/sim-clock). The log is
   written in that order, so a replay never sorts. Float accumulations over named collections (today the deposit over
   `sources`) iterate in sorted-key order. Ordering keys are integers (D-N2).
