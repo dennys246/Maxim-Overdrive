@@ -1,18 +1,10 @@
 # Agent line part 0, delta 1: Determinism and replay lens (2026-12-19)
 
-**Read:** `docs/code_review.md` (the lens, "Design reviews"), my `round1_determinism.md`, `fold.md`, the README's
-"Round 1" and "Open owner questions", `git diff 463191d0 c727f2c1 -- docs/` (stat, then `boundaries.md`, `sim_core.md`,
-`npcs_and_sem.md`, `sem_stimuli.md`, `inference_placement.md`, `npc_inspector.md`, `known_gaps/`, `checklists.md`,
-`roadmap.md`, `decisions/`), `agent_channel.md` whole, O241–O243, the unchanged text around each changed contract
-(`boundaries.md` §6.1, §6.2's ordering key and `record.kinds`, §6.3 whole; `npcs_and_sem.md` §3.4, §6.6, §10, §12.2;
-`sem_stimuli.md` §4.5, §5; `inference_placement.md` §4.2), `src/simcore/host/intent_log.py::ENVIRONMENT`, and Maxim
-`origin/main:src/maxim/utils/seeding.py::make_agent_rng` (read with `git show`).
+**Read:** the lens, my round 1, `fold.md`, `git diff 463191d0 c727f2c1 -- docs/`, `agent_channel.md` whole, O241–O243,
+the unchanged text around each changed contract, `intent_log.py::ENVIRONMENT`, and Maxim `seeding.py::make_agent_rng`.
 
-**Ran:** `.venv/bin/python scripts/lint_standards.py --base origin/main`: PASS, 0 findings. `wc -w agent_channel.md`:
-1,823 (budget 6,000). Accelerate probe for the environment allowlist (§3 sets OMP, OpenBLAS and MKL thread counts but
-not `VECLIB_MAXIMUM_THREADS`, and this venv's numpy links Accelerate): a 1500² `@` and a 1500-vector product, 5 repeats,
-under `env -i` with and without `VECLIB_MAXIMUM_THREADS=1`, in two processes on an 8-core machine. One digest every
-time, so I raise no finding there.
+**Ran:** `lint_standards.py --base origin/main`: PASS. An Accelerate probe (§3 doesn't set `VECLIB_MAXIMUM_THREADS`):
+1500² products under `env -i`, with and without it, two processes: one digest every time, so no finding.
 
 **Counts.** Round 1: 4 BLOCKERs, 8 SHOULD-FIXes and 5 NITs. Statuses: 16 fixed, 1 deferred (DR-N2), 0 open; DR-S5's
 save-contents ask is deferred within a fixed row. New: **0 BLOCKER, 3 SHOULD-FIX, 7 NIT**. Two of the SHOULD-FIXes are
@@ -22,15 +14,15 @@ about a contract (DD-S1, DD-S2), and one is about a test bar's contract text (DD
 
 | Id | Status | Evidence |
 |---|---|---|
-| DR-B1 | fixed | `boundaries.md` §6.3, "The agent fields": `life` enters `session_id`, so a restart renames that NPC alone and opens no segment. §6.2: an NPC's `seq` comes from a host per-actor counter that is never reused in the lineage and is saved with the host header. `agent_channel.md` §6 (`load.next_seq`, `step.next_seq`, `resume.next_seq`), §9 (seq "rising within the life"), §11 (a restart is "a new life"). `sem_stimuli.md` §4.5's restart row has no segment. O243 records it. No pid can repeat even if two lives shared a `session_id`, because the seq counter alone is unique. `npc_inspector.md` §3 still says a restart opens a segment. That is owner question 8; it is a stale copy and doesn't affect determinism. |
+| DR-B1 | fixed | `boundaries.md` §6.3: `life` enters `session_id`, so a restart renames that NPC alone and opens no segment; §6.2's per-actor seq counter is never reused. `agent_channel.md` §6, §9, §11; O243. (`npc_inspector.md` §3's stale segment is owner question 8.) |
 | DR-B2 | fixed | §6.3: the run seed and `PYTHONHASHSEED` are derived from the logged `root_id`, and "Seeds are inputs, never environment entries". The worker's hash seed is gone from the environment list. `agent_channel.md` §6 adds `load.run_seed`. A restore keeps `root_id`, so it keeps both seeds. See DD-S1 for what fusing the seed with `root_id` costs. |
 | DR-B3 | fixed (for the double) | `npcs_and_sem.md` §6.6, "Resume equivalence": the comparison is made after each `session_id` is renamed by the load's segment. `next_seq`, thought ids and request ids don't depend on the segment, so the rename is enough for the double. The real-Maxim leg's wording is DD-S3. |
 | DR-B4 | fixed | §6.3, "The SEM stimulus slots": a restored segment's header names each standing per-NPC lane's `{name, key}`. `sim_core.md` §14 counts the header's lanes as standing. |
-| DR-S1 | fixed | `sim_core.md` §14: the standing set (header lanes, plus each per-NPC lane from its applied `join` to its `leave`), a chain from 32 zero bytes at the lane's entry, `lane_chains` due on the first line after the standing set changes, and the combined hash in name order. `boundaries.md` §6.2: the lanes are named `npc_key:events` and `npc_key:bound`, and §3.4 refuses a `:` in an `npc_key`. Two residuals are in folded text: the entry and leave tick (DD-S2) and the events lane's key (DD-N5). |
+| DR-S1 | fixed | `sim_core.md` §14: the standing set, chains from 32 zero bytes, `lane_chains` on change, combined hash in name order; `boundaries.md` §6.2 names the lanes. Residuals: DD-S2, DD-N5. |
 | DR-S2 | fixed | `agent_channel.md` §9: "rising within the life". |
 | DR-S3 | fixed | §6.6, "Wall reads left on the step path": the "one residual" sentence and the offset rationale are cut, and the prompt builder's `datetime.now()` calls are named and filed as §12.2's host-clock divergences (§12.2 carries the counts). |
 | DR-S4 | fixed | `boundaries.md` §6.2's `kind_rank` now gives speech 30 and the thought, floor and landing records 35. `model_door_refused` is a `checks` count, not a record (§6.6). No restart record exists. §6.3 feeds `agent_ready` on a rerun. One residual tie: DD-N1. |
-| DR-S5 | fixed; save contents deferred | §6.6 adds the control (two continuous real runs must agree first) and names the `uuid4` sites and OD-A2's `IdSource`. `checklists.md` adds the two-seed worker test. §12.2 adds NAc's dropped traces and anchors. The save-contents list is in `checklists.md` (save v1's agent items), deferred to part 11 with Exec S1 (trigger: part 11). DD-S3 covers the claim that is still wrong. |
+| DR-S5 | fixed; save contents deferred | §6.6 adds the control and names the `uuid4` sites and `IdSource`; `checklists.md` the two-seed test; §12.2 NAc's drop. Save contents: trigger part 11. |
 | DR-S6 | fixed | `agent_channel.md` §4: thought id `[tick, actor_id, n]`, request id `[thought_id, cycle]`, ordering the cache's occurrences. A thought has one request outstanding, so ids don't tie within a tick. DD-N6 covers the naming. |
 | DR-S7 | fixed | §6.3: the rerun manifest (refuse on mismatch) now holds `unicodedata.unidata_version`. `npcs_and_sem.md` §6.6 re-checks the table-free subset on read. |
 | DR-S8 | fixed | §6.3: a player's source session is the same digest over `{root_id, segment, actor_id}`, derived from the log. |
@@ -184,3 +176,16 @@ Read at HEAD `b36db7c4` (`git diff 0b78789c b36db7c4 -- docs/`). Statuses only.
 | DR-N2 | deferred | Unchanged; trigger: part 11. |
 
 **Counts:** 7 rows: 2 fixed, 4 deferred (DD-N3 part 4, DD-N4 part 2, DD-N5 part 4, DR-N2 part 11), 1 open (DD-N6), 0 rejected.
+
+## Status check 3 (2026-12-21)
+
+Read at HEAD `71f1aede` (`git show 71f1aede -- docs/`), against `delta1_fold.md`'s "Fold 2". Statuses only.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| DD-N6 | fixed | `inference_placement.md` §4.2 orders occurrences "by request id (`agent_channel.md` §4)"; `boundaries.md` §6.1 links §4 for the thought id. One owner, one meaning per name. `npcs_and_sem.md` §11.1's supersession row still reads "thought request ids: `boundaries.md` §6.1", a pointer that resolves to the thought id. |
+| DD-N1 | fixed | Not broken: `boundaries.md` §6.2 gives a rank-35 record's `seq` as its index among its actor's rank-35 records that tick, so no two rank-35 lines tie. |
+| DR-B1 | fixed | Not broken, but my check-1 backup argument is withdrawn: `agent_channel.md` §9 now separates the pid's seq from the record seq, so pid uniqueness rests on `life` in `session_id` alone, which §6.3 still holds. |
+| DD-seq | fixed | (1) `boundaries.md` §6.2: rank 35 is "host-only, no intent kind", its seq a per-actor, per-tick index; a rank-35 line at an intent's seq differs in `kind_rank`, intents are unique by the per-actor counter, joins and lifecycle lines by kind, actor and tick. (2) §6.1, §6.2: `(actor_id, seq)` "names one intent or `speak`"; `sem_stimuli.md` §4.2's `caused_by` and `agent_channel.md` §9 join by the intent's record seq. `checklists.md`, "The agent line's PR", part 4 carries both tests: the planted rank-35 collision, red on any intent kind at rank 35, and no receipt or `caused_by` resolving to a host record. |
+
+**Counts:** 4 rows: 4 fixed, 0 deferred, 0 open, 0 rejected. Still deferred from earlier checks: DD-N3 (part 4), DD-N4 (part 2), DD-N5 (part 4), DR-N2 (part 11).

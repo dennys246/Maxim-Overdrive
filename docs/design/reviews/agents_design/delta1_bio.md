@@ -171,3 +171,13 @@ Read at HEAD `b36db7c4` (`git show b36db7c4 -- docs/`, the sections each finding
 | DB-S8 | **open** | `npcs_and_sem.md` §12.2 now records point (a), the speaker's own cognition going tier 3 under a late reply, which is the substance. But this commit's new entry cites "tier 3 (§4.5)", and §4.5 says nothing about tiers (grep). The late-landing tier-3 rule is in §4.4 ("Late replies there land as a new turn, logged and tier 3"). A one-reference fix. |
 
 **Counts:** 4 rows: 2 fixed, 1 deferred (BIO-D4), 1 open (DB-S8), 0 rejected. BIO-D2, BIO-D3, BIO-D5, BIO-D6, BIO-S1, BIO-S2 stay fixed; BIO-S3's gate 2 stays deferred.
+
+## Status check 3 (2026-12-21)
+
+Read at HEAD `71f1aede` (`git show 71f1aede -- docs/`, the sections each finding names).
+
+| Finding | Status | Evidence |
+|---|---|---|
+| DB-S8 | fixed | `npcs_and_sem.md` §12.2 now cites "tier 3 (§4.4)", and §4.4 says "Late replies there land as a new turn, logged and tier 3". This commit's §4.3 edit (cancellation sources) leaves BIO-D2's remainder text alone. |
+
+**Counts:** 1 row: 1 fixed, 0 open, 0 deferred, 0 rejected. Earlier fixed rows stay fixed; BIO-D4 and BIO-S3's gate 2 stay deferred.

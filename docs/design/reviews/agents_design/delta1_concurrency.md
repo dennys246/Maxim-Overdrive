@@ -15,19 +15,19 @@ fix is **unverified** (paper only).
 
 | Id | Status | Evidence |
 |---|---|---|
-| C-B1 | fixed | `boundaries.md` §6.3 "The agent fields": `session_id` over `{root_id, segment, npc_key, life}`, a restart opens no segment and renames that NPC alone (O243); `agent_channel.md` §11 "as a new life". One crash no longer renames the cast. An edge of `life`'s definition is new finding D-S1. |
-| C-B2 | fixed | `boundaries.md` §6.2 "The record's `seq`": an NPC's is the host's per-actor counter, never reused in the lineage, saved with the host header; `agent_channel.md` §7 (intent: seq = `next_seq` + index), `load`/`step`/`resume` carry `next_seq`; checklist save v1 lists "each NPC's next intent seq". A worker can no longer choose or rewind it. D-N1 is a wording edge. |
-| C-B3 | fixed | `agent_channel.md` §5 and §6's order column (purge 1st, settle 2nd, resume 3rd, step or consolidate 4th, save 5th), linked from `sem_stimuli.md` §4.1 "Step 5's messages"; the frame's receipts a percept only (`sem_stimuli.md` §4.2 `receipts` comment, §6.2 "Credit comes from `settle`'s copy alone"). The column introduces D-S2; its "agents in actor order" is D-S4. |
+| C-B1 | fixed | `boundaries.md` §6.3 "The agent fields": `session_id` over `{root_id, segment, npc_key, life}`, a restart opens no segment and renames that NPC alone (O243); `agent_channel.md` §11 "as a new life". Edge: D-S1. |
+| C-B2 | fixed | `boundaries.md` §6.2 "The record's `seq`": an NPC's is the host's per-actor counter, never reused in the lineage, saved with the host header; `agent_channel.md` §7 (intent: seq = `next_seq` + index), `load`/`step`/`resume` carry `next_seq`; checklist save v1 lists "each NPC's next intent seq". Edge: D-N1. |
+| C-B3 | fixed | `agent_channel.md` §5 and §6's order column (purge 1st, settle 2nd, resume 3rd, step or consolidate 4th, save 5th), linked from `sem_stimuli.md` §4.1 "Step 5's messages"; the frame's receipts a percept only (`sem_stimuli.md` §4.2 `receipts` comment, §6.2 "Credit comes from `settle`'s copy alone"). Edges: D-S2, D-S4. |
 | C-S1 | open | Interleavings 1 and 3 are closed for the agent's stores: `npcs_and_sem.md` §6.6 "Memory provenance" (purge snapshots at once; `load.purges` replays later purges; a thought holding the source is cancelled). Interleaving 2 (continuation bodies) is not: `agent_channel.md` §6 `load.bodies` come "from the last save", not from the snapshot the load names, so a restart after a purge returns pre-purge bodies (D-S3). |
-| C-S2 | fixed | `agent_channel.md` §6 `save` row: 5th, after `step`; "a save any worker fails is refused whole". What the successful workers' already-renamed snapshots become after a refused save is mechanism for part 11 (trigger: part 11's save build), not reopened here. |
-| C-S3 | fixed | `sem_stimuli.md` §4.1 "frames received whole before a death is found merge"; §6.2 `agent_down`: never logged (before the merge), or logged and its actor failed at stage 2, as its one receipt. One terminal receipt per pid holds. D-N2 is a wording edge. |
+| C-S2 | fixed | `agent_channel.md` §6 `save` row: 5th, after `step`; "a save any worker fails is refused whole". |
+| C-S3 | fixed | `sem_stimuli.md` §4.1 "frames received whole before a death is found merge"; §6.2 `agent_down`: never logged (before the merge), or logged and its actor failed at stage 2, as its one receipt. Edge: D-N2. |
 | C-S4 | fixed | `agent_channel.md` §5: one message outstanding per worker; a frame answering nothing is a protocol violation; §2 stderr to a 64 KiB ring. The pump's queue is bounded at one frame per worker. |
 | C-S5 | fixed | `boundaries.md` §6.2: "an `agent_ready` comes at a tick after its actor's last `agent_failed`"; `sem_stimuli.md` §4.5 restart row: inert, never holding the barrier, until `hello` passes at a later tick. |
 | C-S6 | fixed | `npcs_and_sem.md` §6.6: "`resume` comes at the tick the prefix's last syllable lands". |
-| C-S7 | fixed | `sim_core.md` §14 "Standing lanes": header lanes plus each per-NPC lane from its applied `join` to its `leave`; chains from zero at the lane's entry; `lane_chains` on the first line after the standing set changes. Per-NPC lanes are world-side, so a worker restart doesn't touch them. |
-| C-S8 | fixed | `agent_channel.md` §6 `consolidate`: 4th, in place of `step`, carrying only this tick's `units` (`npcs_and_sem.md` §6.1), so the barrier waits one tick's bounded work. |
+| C-S7 | fixed | `sim_core.md` §14 "Standing lanes": header lanes plus each per-NPC lane from its applied `join` to its `leave`; chains from zero at the lane's entry; `lane_chains` on the first line after the standing set changes. |
+| C-S8 | fixed | `agent_channel.md` §6 `consolidate`: 4th, in place of `step`, carrying only this tick's `units` (`npcs_and_sem.md` §6.1). |
 | C-N1 | fixed | `npcs_and_sem.md` §4.3: "its record is the one logged at the cancel (`inference_placement.md` §2.6)". |
-| C-N2 | deferred | Reason: what a save load does with the abandoned timeline's in-flight attempts is the save's behaviour. Trigger: part 11 (the save). The deferral is recorded only in `fold.md`'s NIT paragraph; the checklist's save v1 items (`checklists.md`, "No agent state") don't carry it (D-N4). |
+| C-N2 | deferred | Reason: what a save load does with the abandoned timeline's in-flight attempts is the save's behaviour. Trigger: part 11 (the save). Recorded only in `fold.md` (D-N4). |
 | C-N3 | fixed | `agent_channel.md` §9: "rising within the life". |
 
 Ledger (this lens): ATR-S8 (dead-worker semantics) is fixed but for D-S3's bodies path; DB-S1 fixed for the
@@ -167,7 +167,7 @@ Read at HEAD `0b78789c` (`git diff c727f2c1 0b78789c -- docs/`), not from `delta
 | D-S2 | fixed | `agent_channel.md` §7 "A purge also drops every held write whose provenance names its source before the next `settle`"; with `purge` 1st and `settle` 2nd (§6), T's settle no longer re-adds the source. Provenance lists speakers `[actor_id, session_id, seq]`, matching `purge`'s `source_actor`, `source_session`. |
 | D-S3 | fixed | `agent_channel.md` §6 `load` row: `bodies` "from the `ack` that took `snapshot`"; `ack` returns both for `save` and `purge`. |
 | D-S4 | fixed | `agent_channel.md` §5: "workers run concurrently and only their replies merge in actor order". |
-| D-S5 | fixed | `agent_channel.md` §7: "O26's reach includes every stored save, so neither an older save nor a restart brings the words back" (O26 lists saves in the reach). Residue, not reopened: `npcs_and_sem.md` §6.6 still credits "an old save can't restore them" to `load.purges` alone; the promise now holds through O26. |
+| D-S5 | fixed | `agent_channel.md` §7: "O26's reach includes every stored save, so neither an older save nor a restart brings the words back" (O26 lists saves in the reach). |
 | D-N1 | fixed | `agent_channel.md` §7: seq is `next_seq` plus the index across the reply, "a reply of n intents advances the counter by n" (refusals included, being indexed); `boundaries.md` §6.2: speak takes the next value, never reused. |
 | D-N2 | fixed | `agent_channel.md` §5: EOF "found after every whole frame already received is read". |
 | D-N3 | fixed | `agent_channel.md` §5: EOF, a broken pipe or a reset "ends the agent as `crashed`"; no "protocol violation" wording. |
@@ -186,5 +186,19 @@ open; the commit's edits to the sections my fixed rows cite (`agent_channel.md` 
 | C-N2 | deferred | Reason: the save's behaviour. Trigger: part 11 (save v1). `checklists.md` save v1 item still carries it ("… in-flight attempts (C-N2)"), unchanged by this commit. |
 | D-S1 | fixed | Not broken: `sem_stimuli.md` §4.5's "not ready, worker build refused" row now logs `agent_failed(build)` alone, so no `agent_ready` without a passed `hello`, matching `agent_channel.md` §11's "every spawn … once `hello` passes". |
 | C-B2, D-N1 | fixed | Not broken: `boundaries.md` §6.2's rank-35 host records take "their actor's next seq" from the same per-actor counter that "is never reused", so no seq repeats. |
+
+Counts: round 1, 13 fixed, 1 deferred, 0 open; delta 1, 9 fixed, 0 deferred, 0 rejected, 0 open.
+
+## Status check 3 (2026-12-21)
+
+Read at HEAD `71f1aede` (`git show 71f1aede -- docs/`), not from `delta1_fold.md`. Statuses only. No row of mine was
+open; item 4 checked, and the rows whose cited text this commit changed.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| C-B2, D-N1 | fixed | Not broken: `boundaries.md` §6.2 rank 35 is "host-only, no intent kind", its `seq` "its index among its actor's rank-35 records that tick, as logged", no longer from the intent counter; intents and `speak` still take the counter, never reused; `(actor_id, seq)` names "one intent or `speak`", and `agent_channel.md` §9 joins by `(actor_id, record seq)`. The five-tuple stays unique (rank separates host records from intents). |
+| Item 4: frame rule | sound | `agent_channel.md` §8: the host checks its own `BoundFrame` before sending and stops only on that; a worker's `frame_order` ends that agent as `protocol`, so no host record or tick waits on a worker's verdict. |
+| Item 4: rank-35 seq | sound | `boundaries.md` §6.2: a rank-35 seq is minted from that tick's host records alone, so no host record waits on an outstanding worker message, and no seq is shared on the ordering key; `checklists.md` part 4 tests both. |
+| C-N2 | deferred | Unchanged: part 11 (save v1), `checklists.md` save v1 item. |
 
 Counts: round 1, 13 fixed, 1 deferred, 0 open; delta 1, 9 fixed, 0 deferred, 0 rejected, 0 open.

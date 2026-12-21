@@ -144,7 +144,7 @@ Read from the tree at HEAD `0b78789c` (`git diff c727f2c1 0b78789c -- docs/`), s
 |---|---|---|
 | TR-S3 | open | `agent_channel.md` §10 now refuses a `pending` off its kind's functions or over its envelope, but no section owns which functions a thought kind may call (`inference_placement.md` §2.1 keys envelopes by function only; "thought kind" appears nowhere else), so the check has no table; and the fold ends it `abandoned`, where `npcs_and_sem.md` §4.7 ends a cap breach as logged `thought_failed(reason=budget)`. Both introduced in the text that fixed it. |
 | TR-N6 | fixed | `README.md:60`: ATR-S2 now maps to `agent_channel.md` §10's refusal value. |
-| D-S1 | open | Part 2 fixed (§10: a ceiling is at least the sum of its fields' budgets; §4 checks the largest ceiling before allocation). Part 1 not: §10's protocol list still has "a reply contradicting the host header" and `npcs_and_sem.md` §6.6 (line 717) still makes a header contradiction protocol, the header holding `max_cycles`, beside §10's new cycle-cap value refusal, with no precedence (§6.6's "it wins" line was cut). The new clause also says `abandoned`, against §4.7's `thought_failed(reason=budget)`. |
+| D-S1 | open | Part 2 fixed (§10: a ceiling is at least the sum of its fields' budgets). Part 1 not: §10 and `npcs_and_sem.md` §6.6 still make a header contradiction (`max_cycles`) protocol, beside §10's new cycle-cap value refusal, with no precedence; the new clause says `abandoned`, against §4.7. |
 | D-S2 | open | `agent_channel.md` §6 `ack`: an over-cap body is left out and a guest never blocks a save, which closes the scenario; but it ends the thought `abandoned`, while §4.7 lists continuation-body bytes as a cap whose breach is logged `thought_failed(reason=budget)`. Two outcomes for one event, in the fold's text; a one-word fix. |
 | D-S3 | fixed | `agent_channel.md` §7: O26's reach (its record lists saves) includes every stored save, so an older save outside the lineage is purged. `npcs_and_sem.md` §6.6 (line 796) still credits `load.purges` alone for old saves: now redundant, not contradictory. |
 | D-N1 | fixed | `README.md:60` and `:68` (ATR-S10 breach is now a value refusal, §10). |
@@ -170,3 +170,13 @@ Read from the tree at HEAD `b36db7c4` (`git show b36db7c4 -- docs/`), statuses o
 | D-N5 | open | `agent_channel.md` §8: `frame_order` now "names the host's own defect, so the host stops loudly", and the same paragraph says "a code is the worker's word alone". Read together, a worker that sends `error(frame_order)` stops the whole host, a larger harm than the misattribution the NIT named; introduced in the text that fixed it. The host can check its own frame's tick and `npc_key` instead of trusting the code. The restart cap (§11) and the worker-attested code are fixed. |
 
 Counts: 7 rows; 3 fixed, 3 deferred, 0 rejected, 1 open (D-N5, NIT, with a defect the fold introduced).
+
+## Status check 3 (2026-12-21)
+
+Read on HEAD `71f1aede` alone (`git show 71f1aede -- docs/`), statuses only (owner, 2026-12-20).
+
+| Finding | Status | Evidence |
+|---|---|---|
+| D-N5 | fixed | `agent_channel.md` §8: the host checks its own `BoundFrame` (rising tick, the channel's `npc_key`) before sending and stops only on that check; a worker's `frame_order` ends that agent as `protocol`. No worker message stops the host; `checklists.md` (part 3) carries the test. |
+
+Counts: 1 row; 1 fixed, 0 deferred, 0 rejected, 0 open.

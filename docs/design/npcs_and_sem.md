@@ -993,7 +993,7 @@ floor thresholds, *h* and filler timing are per-world parameters on the listener
 |---|---|
 | §4.1 "the simulation lane owns Simulation (and through it World and agents)"; "agents step inside the simulation lane's tick" | agents are outside `Simulation`, one owner thread each, stepped by the host behind a barrier (§6.3) |
 | §4.2 `(tick, host_seq)` assigned on arrival | one canonical key in `boundaries.md` §6.2; arrival never orders (§9) |
-| §4.2 request ids "assigned by the simulation lane" | thought request ids: `boundaries.md` §6.1 |
+| §4.2 request ids "assigned by the simulation lane" | thought ids and request ids: `agent_channel.md` §4 |
 | §4.3 "applies on the first tick after it arrives" | each segment lands at its modelled time; early results are held (§4.2) |
 | §4.3 thinking speed "depends on the dial … measured rather than hidden" | modelled and dial-independent; late thoughts dilate (§4.1, §4.4) |
 | §4.3 abandonment by `max_age_ticks` as the default | the policy by context is §4.4's; abandon is a logged host control |

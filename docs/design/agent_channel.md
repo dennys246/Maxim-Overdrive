@@ -122,7 +122,7 @@ The pid is Maxim's frozen `PhysicalEventId` (`agent_id`, `session_id`, `seq`; jo
 mints one (`EventSequencer` is G17's), so real Maxim sends null; the double mints one (`npcs_and_sem.md` §6.4).
 
 A non-null pid must be at most 128 bytes, its `agent_id` the channel's `npc_key`, its `session_id` the host's for this
-life, and its `seq` ASCII digits with no sign or leading zero, below 2⁵³, rising within the life (the pid's seq, not the record seq of §6); else it is a protocol
+life, and its `seq` ASCII digits with no sign or leading zero, below 2⁵³, rising within the life (the pid's seq, not `boundaries.md` §6.2's record seq); else it is a protocol
 violation. Until OD-A7 makes Maxim's agent id the `npc_key` (`npcs_and_sem.md` §3.4), a real pid fails, so G17's pids
 wait on OD-A7. The host copies a pid, never mints one. Receipts and events join their intent by `(actor_id, record seq)`.
 

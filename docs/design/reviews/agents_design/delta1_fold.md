@@ -146,3 +146,8 @@ the fold-2 commit alone (Trust and Concurrency on §8). Author's claims:
   Determinism, Concurrency and Architecture check it; Determinism tests both: no two lines share the five-tuple, red if
   an intent kind takes rank 35, and receipts and `caused_by` never resolve to a host record at an intent's
   `(actor_id, seq)`.
+- N-N3 (status check 3, Wire): `npcs_and_sem.md` §11.1's supersession row now points thought ids and request ids at
+  `agent_channel.md` §4; I had seen the line during fold 2 and wrongly took it for a historical row. `agent_channel.md`
+  §9 names `boundaries.md` §6.2's record seq (it said "§6"). Folded in the report commit on the coordinator's ruling;
+  Wire checks those two lines alone.
+
