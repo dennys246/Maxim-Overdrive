@@ -12,14 +12,17 @@ owner_section:
 ---
 **The lock pins `openai` 3.74.1 for the `openai_compatible` transport, named in the `maxim` extra (author,
 2026-12-21).** The step O229 (3) made, in `phase1/openai-lock`. pymaxim 1.3.5 declares `openai>=1.0.0` (with
-`tiktoken>=0.7.0`) in its `llm-openai` extra (`pyproject.toml` at Maxim's `v1.3.5` tag); its CI installs `openai`
-unpinned (`.github/constraints/` pins neither). `pyproject.toml`'s `maxim` extra gains `openai>=1.0.0`, Maxim's
-floor, and both lockfiles were compiled into the existing files (`uv pip compile … -o constraints/py<v>.txt`, uv
+`tiktoken>=0.7.0`) in its `llm-openai` extra (`pyproject.toml` at Maxim's `v1.3.5` tag). No workflow or constraints
+file under Maxim's `.github` at that tag installs `openai` (searched `openai`, `llm-openai`, `pip install`; its extras
+matrix is `console` and `tts`), so as far as its CI shows, Maxim never builds this client against the real SDK.
+`pyproject.toml`'s `maxim` extra gains `openai>=1.0.0`, and both lockfiles were compiled into the existing files (uv
 0.9.18). The only pin added is `openai==3.74.1`, in both; no pin moved, so numpy 2.5.5 and scipy 1.18.1, the replay
-golden's numerical stack, are unchanged, and `openai` needs no new transitive package (anyio, httpx2, jiter,
-pydantic, sniffio and typing-extensions were already locked). **Why not `pymaxim[llm-openai]`:** it also pulls
-`tiktoken`, which no module of pymaxim 1.3.5 imports (`git grep tiktoken v1.3.5 -- src` finds only the extras map in
-`utils/optional_deps.py`). The cost: Overdrive's floor no longer follows Maxim's if Maxim raises it; the drift job
-shows that as a failed build of the transport. The known gap `the-locked-stack-cannot-build-the-local-model-transport`
-closes: `tests/test_inference_transport.py` builds the client, and fails with `OptionalDependencyError` once `openai`
-is uninstalled.
+golden's numerical stack, are unchanged, and `openai` brings no new transitive package. **Why not
+`pymaxim[llm-openai]`:** it also pulls `tiktoken`, which no pymaxim 1.3.5 module imports. **The cost:** a floor
+Maxim raises reaches no resolver here, and the drift job, which installs the newest `openai`, can't see it;
+`tests/test_inference_transport.py` holds each locked SDK to pymaxim's own declared floor, so the first lock move onto
+such a pymaxim goes red. Adding the SDK opens no cloud fallback: at 1.3.5 `_ensure_client` refuses a blocked
+configured `base_url` before the SDK's default (`openai_backend.py:307-315`). Moving the lockfile makes the spec
+generator's provenance refuse runs recorded on the old lock (`spikes/specgen1b/provenance.py`, stage 1c's
+`runsets.py`, stage 1's `generate.py`) until they are rescored. The known gap
+`the-locked-stack-cannot-build-the-local-model-transport` closes.

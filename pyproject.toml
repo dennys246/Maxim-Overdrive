@@ -27,7 +27,9 @@ dependencies = [
 # openai: pymaxim's own floor for its `openai_compatible` transport (its `llm-openai` extra, at v1.3.5), the one every
 # local model goes through (inference_placement.md §2.2); Apache-2.0. Named here rather than as `pymaxim[llm-openai]`,
 # which also pulls tiktoken, which no pymaxim 1.3.5 module imports (O256).
-maxim = ["pymaxim>=1.3", "openai>=1.0.0"]
+# anthropic: the SDK of pymaxim's `anthropic` transport, a hosted model's (inference_placement.md §2.2; O257), and of
+# stage 1b's C2 (spikes/specgen1b/serve.py; O109); MIT. Its floor is the one C2 was built on, above pymaxim's own.
+maxim = ["pymaxim>=1.3", "openai>=1.0.0", "anthropic>=2.16"]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=6.0",
@@ -43,15 +45,13 @@ dev = [
     # 4.3.0. No cap: a release that changes token maps turns them red with no local change, which is drift caught.
     "markdown-it-py>=3.0",
     "pillow>=11.0",  # reads and writes PNG goldens for scripts/golden_compare.py
+    "packaging>=24.0",  # reads pymaxim's declared SDK floors (tests/test_inference_transport.py; O256); Apache-2.0/BSD
     # The layer contracts (boundaries §10, [tool.importlinter] below); BSD-2-Clause. Pinned, since a release can change
     # how a contract is read. 2.17 (raised from 2.6 when pymaxim 1.3.5 lifted its rich cap, OD-I6; phase1/lock-135)
     # skips a forbidden contract's pair when one module contains the other, and refuses nested modules in one layer;
     # no contract here has either, and all eleven read as on 2.6 (host-reaches-no-maxim, the twelfth, came after). Check both when adding a contract.
     "import-linter==2.17",
     "grimp==3.20",
-    # Stage 1b's C2 (spikes/specgen1b/serve.py; O109) calls Anthropic's API through its official SDK, for its schema
-    # handling, typed errors and retries; MIT. Only that hand-run spike imports it, and no test calls the API.
-    "anthropic>=2.16",
     # C2's replies are held to the arm's full schema (r1), which the API can't enforce (O110); the reference
     # validator, MIT, rather than a hand-written subset. Only that spike imports it.
     "jsonschema>=4.23",

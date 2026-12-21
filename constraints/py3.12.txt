@@ -102,7 +102,9 @@ openai==3.74.1
 opentelemetry-api==1.45.3
     # via anthropic
 packaging==26.3
-    # via pytest
+    # via
+    #   maxim-overdrive (pyproject.toml)
+    #   pytest
 pathspec==1.1.1
     # via mypy
 pillow==13.0.0

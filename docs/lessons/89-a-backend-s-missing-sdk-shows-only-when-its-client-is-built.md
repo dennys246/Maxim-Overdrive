@@ -13,5 +13,6 @@ pymaxim 1.3.5 with `openai` uninstalled, `maxim.models.language.openai_backend` 
 constructs; the first `_ensure_client()` raises `OptionalDependencyError` (`utils/optional_deps.py:180`, "required
 dependency 'openai' is not installed"). Overdrive's lock had held no `openai` since the inference designs chose
 `openai_compatible` for every local model, and no gate noticed: O205's status pass found it by running the backend
-(O229 (3)). *Consequence:* `tests/test_inference_transport.py` builds the client against a closed loopback port, and
-an embedder's lock carries each transport's SDK itself (O256), since pymaxim's base install carries none.
+(O229 (3)). *Consequence:* `tests/test_inference_transport.py` builds the client through the router against a closed loopback
+port, and the lock carries each transport's SDK itself (O256, O257). Maxim's own CI installs no `openai` at v1.3.5
+(O256), so this test may be the only place its `openai_compatible` client is built against the real SDK.
