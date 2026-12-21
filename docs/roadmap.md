@@ -141,7 +141,7 @@ the owner.
 | 9 | `phase1/save-v0`: save v0, after 8 | `docs/plans/next_steps/9_save_v0.md` |
 | K2 | `phase1/kinematics-k2`: K2's design, then its code, after S1 | `docs/plans/next_steps/k2_poses.md` |
 | CS-S6 | the design acceptance passes and rulings (O202–O208) and the inspector's overdue §9 promises (O82), each before the step its row names; the coordinator schedules them | `docs/plans/checklists.md`, "Design acceptance" |
-| Lock | `phase1/openai-lock`: `openai` into `constraints/`, so `openai_compatible` builds (O229; known gap `the-locked-stack-cannot-build-the-local-model-transport`); before agent parts 6–7 | — |
+| Lock | `phase1/openai-lock`: `openai` into `constraints/`, so `openai_compatible` builds (O229); before agent parts 6–7. Done in this branch: `openai==3.74.1` in both lockfiles, no other pin moved (O256); the known gap `the-locked-stack-cannot-build-the-local-model-transport` closed, its guard `tests/test_inference_transport.py` | — |
 | Agents | `phase1/agents-audit`: the agent line measured and cut, after the SEM 5a half and before 7 (O223); cut into twelve parts (O228, `docs/design/reviews/agents_audit/audit.md` §3): part 0 (the agent half's design) now; parts 1–7 after O205's status pass (merged, #181) and its fold (`phase1/inference-fold`; O229), parts 6–7 after the openai lock below, parts 1 and 4 after 5b PR (2), part 1 after 5b PR (3); parts 8–10 after 7, briefed when 7 merges; part 11 (restore) in Phase 4 | `docs/plans/next_steps/agent_line.md`; parts 0–7: `docs/plans/next_steps/agents_*.md` |
 
 ## Phase 2: Physics breadth (later; in parallel with Phase 3)
