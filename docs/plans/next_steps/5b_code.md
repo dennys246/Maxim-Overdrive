@@ -9,7 +9,9 @@ after every ruling the design needed. Follow [`rules.md`](rules.md).
 and the agent lifecycle records into checklist "Step 5b", which are yours. Before planning, re-read what it merged:
 the intent log's header version and its lane keys are inputs to every format this step moves, and checklist "Step 5b"
 is longer by its moved items. Check with `git fetch origin && git log origin/main --oneline | grep -i 'sem-5a'`; if it hasn't merged, stop and tell
-the owner. Finish before 6.0b, the content store, K1, step 7 and `phase1/agents`, which all wait on you.
+the owner. Finish before 6.0b, the content store, K1 and step 7, which wait on you. The agent line no longer waits
+on all of you (O228): its parts 0, 2 and 6 start earlier, in the order `docs/design/reviews/agents_audit/audit.md` §3
+gives, and parts 1 and 4 wait on your PR (2), part 1 on PR (3) too.
 
 **Your one job:** a body joins the world, walks, crouches and looks; it holds one thing and uses the acts that thing
 offers; it keeps warm through the need registry's first need; the client can decode it. Every part is replayable bit

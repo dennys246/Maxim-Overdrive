@@ -38,7 +38,10 @@ Read the answer in the tree; you start after 5b's code.
    committed probe), the session's behaviour at the log's budget until step 9 opens segments, a torn last line, `-0.0`
    once client positions reach a record, live `observed_tick` and `issued_tick` on the host recorder's paths (6c's BF3,
    the player's half; the agent port's half is the agent line's), identity as a typed value and `_laws` from `Physics`
-   (A9), typed tick fields and `Header(doc)` (A13), and `environment._blas` held to the 64-character bound.
+   (A9), typed tick fields and `Header(doc)` (A13), and `environment._blas` held to the 64-character bound. A13 and the
+   agent line's part 4 (`agents_4_log.md`, items 3 to 5: per-NPC lanes, the header's SEM slots, the tick line's bytes)
+   reshape the same header and tick lines: whichever of you merges second takes the log version from `main`, rebuilds
+   its header and tick-line items on the other's types, and re-records the replay golden.
 2. **The host as its own process** (O155): tokens, the 0600 token file `NetClient.token_from_environment` reads,
    `start`, the hello deadline, session and guest caps read from `data/server/` through a file gate in
    `adapters/loaders.py`: a versioned `Format`, a gate row, a refusal test and golden fixtures under

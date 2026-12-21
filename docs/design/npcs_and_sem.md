@@ -754,8 +754,8 @@ section pins them. Where it and an earlier section differ, this section wins, an
   publishing through Maxim's agent bus, never into the stores directly (Maxim's cand. A6, under B2's digest).
 - **The continuation is split by owner.** The **host-owned header** is a frozen value the host keeps and never sends
   out to be returned: thought id and kind, the triggering input id, the budget counters, the PFC cycle index and
-  `max_cycles`, `basis_seq` (O38), each segment's modelled landing tick, cancel status and the
-  delivered prefix, and any `held_reply` (text and provenance, `inference_placement.md` §4.2). The **agent-owned body** (the partial proposal, the transcript, enrichment results, the loop
+  `max_cycles`, `basis_seq` (O38), each segment's modelled landing tick, cancel status, the
+  delivered prefix, the in-flight requests and any `held_reply` (`inference_placement.md` §4.2). The **agent-owned body** (the partial proposal, the transcript, enrichment results, the loop
   locals that aren't values yet) stays in the worker, saved in the agent home, and reaches the host only as opaque
   bytes for saving. The host enforces budgets from its header, so a guest-injected follow-up chain can't reset them;
   a worker reply that contradicts the header is a protocol error.

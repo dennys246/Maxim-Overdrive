@@ -617,6 +617,14 @@ Each item is a test to write in the step named.
 
 ## The agent line's PR (after steps 5 and 7)
 
+**State (agents audit, `e48e5176`, 2026-12-19):** no item below is in the tree. The line is measured and cut into
+parts, with what each waits on, in `docs/design/reviews/agents_audit/audit.md` §3, its one owner; each approved part
+has a brief (`agents_*.md` in `docs/plans/next_steps/`). BF5's mechanism was probed: OD-I15.
+- From the inspector (O84): `npc_inspector.md` §1–§4 and §9's tests, with D2-S6 (a reproducibility test under the
+  overlap gate's two release orders, planted with an arrival stamp), D2-N1 (the stalled writer as a structural test,
+  not a wall-time one) and D2-N2 (an echo plant that injects a differing value; gated writes folded into the echo
+  home) (`reviews/npc_inspector/delta_determinism.md`, each deferred by its reviewer to this line).
+
 - From step 3b (`npcs_and_sem.md` §3.4): NPC keys and stream names refused as `bad_identity_key` when they hold a
   `:`, a rejection test per key in their loaders, as the scene's spawns have.
 - From step 5a (BF3): the agent line's port passes both `observed_tick` and `issued_tick` on live intents, never the
@@ -642,7 +650,8 @@ Each item is a test to write in the step named.
   search Maxim's plans and `DECISIONS.md`, and only then file a Phase 3 item; and memory purge (O14 gate 5) gets from
   a provenance record's `body_key` to the session that named the object (BF4).
 
-It needs step 7: the host's stage 1 for worker speech calls `engine.text.player_text` (TB-S9).
+It needs step 7: the host's stage 1 for worker speech calls `simcore.core.text.player_text` (TB-S9; the checklist
+named it `engine.text`).
 
 **Red-first tests** (moved from `foundations_plan.md`'s agent line, word budget):
 1. a hash probe in the worker's first frame (`-I` ignores `PYTHONHASHSEED`);
@@ -650,7 +659,8 @@ It needs step 7: the host's stage 1 for worker speech calls `engine.text.player_
 3. the codec refuses a pickle;
 4. resume at the modelled landing tick, with a state digest that can go red;
 5. credit shares at two step rates, a strict red gate against pymaxim;
-6. a tool's duration comes from the host in world time, never `tool_dispatch.py:1419`'s wall clock.
+6. a tool's duration comes from the host in world time, never `tool_dispatch.py:1419`'s wall clock
+   (`_observe_energy_cost`, `tool_dispatch.py:729` at Maxim `2f6aeb16d`).
 
 **The SEM stimulus contract's agent half** (`sem_stimuli.md` v5 §3.2, §4, §6.2, §7.3):
 - The held-thing rows' delivery (`sem_stimuli.md` §2.2; O174, O175 R4): the stimulus model and `held_type` and
@@ -729,20 +739,22 @@ contradicts (TB-S5). Before the codec's fixtures freeze, each of these is a test
   gap: real NPCs on macOS and Linux only.
 
 **The lane's model (MS-S8, O18; `docs/design/inference_placement.md` and `inference_gateway.md`, O46–O54).**
-- The lane dispatches through one inference gateway per placement on a scripted transport; Maxim's router is never
-  built on this path. A missing local model with guests present refuses the session at start (typed, shown in the
-  client); it never falls through to a remote placement.
-- Tests (IP §2–§6, IG §1–§9): every rejection of the three files (an uncovered function, an unfitting envelope, a
-  tier a no-degrade function forbids, an uncovered tokenizer family, `call_ceiling_s` not below the liveness ceiling,
-  a `server` member declaring `max_in_flight`, mismatched endpoint ids); per-placement and per-group queues; `single`,
+- The lane dispatches through one inference gateway per placement on a scripted transport; Maxim's router is never built
+  on this path. A missing local model with guests present refuses the session at start (typed, shown in the client); it
+  never falls through to a remote placement. IG doesn't define that start check yet: the agent line's part 6 adds the
+  check and its error code to IG as its first commit (O239).
+- Tests (IP §2–§6, IG §1–§9): every rejection of the three files (an uncovered function, an unfitting envelope, a tier a
+  no-degrade function forbids, an uncovered tokenizer family, `call_ceiling_s` not below the liveness ceiling, a
+  `server` member declaring `max_in_flight`, mismatched endpoint ids); per-placement and per-group queues; `single`,
   `pinned` and `spill`; a load delay never moving a pinned function; cooldown, probe re-issue and down-for-session on
-  failed starts only; the ceiling kill's trigger and collateral; each classification row (IG §5) and each outcome
-  row (IP §2.6), with no reason or outcome crossing `AgentPort`; one `reply` per attempt and late replies after a
-  cancel; one cache entry per occurrence; a poisoned entry ignored live; a rerun that never looks up a request
-  cancelled before landing; a branch cache cut at the save point; a held reply across save and load; taint from
-  every guest-string channel and its clearing by `purge`; `NO_PROXY=*` in the gateway's environment; provenance
-  bounds; the transitive import set and the no-effect allowed set; the gateway log as the only place an endpoint may
-  appear, and no credential anywhere; the dial-invisibility test of IP §6.4.
+  failed starts only; the ceiling kill's trigger and collateral; each classification row (IG §5) and each outcome row
+  (IP §2.6), with no reason or outcome crossing `AgentPort`; one `reply` per attempt and late replies after a cancel;
+  one cache entry per occurrence; a poisoned entry ignored live; a rerun that, per request, skips only the request in
+  flight when the terminal record is logged and reads the requests live play landed, cancels and `thought_failed` both
+  (NW1, O229); a branch cache cut at the save point; a held reply across save and load; taint from every guest-string
+  channel and its clearing by `purge`; `NO_PROXY=*` in the gateway's environment; provenance bounds; the transitive
+  import set and the no-effect allowed set; the gateway log as the only place an endpoint may appear, and no credential
+  anywhere; the dial-invisibility test of IP §6.4.
 - **Deferred from the delta round (mechanism; trigger: writing that test in this step, unless Phase 4 is named):**
   probe outcomes that are neither success nor fault (delta concurrency D8); a start ceiling (D9); outbox overflow per
   kind (D11); the gateway's own sleeps on the injected clock (D12, Phase 4); disconnect behaviour of a non-streamed
