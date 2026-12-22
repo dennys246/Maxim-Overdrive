@@ -1,45 +1,16 @@
 # Round 1: Wire integrity
 
-**Scope read.** The export of 25101021b332; `round1.diff`; `inference_gateway.md` (IG) §1–§8 in full;
-`agent_channel.md` (AC) §1–§11; `boundaries.md` §6.3 and §9.1; O232, O259 and the un-numbered record O232 corrects;
-AD-S7 and its status rows in `reviews/agents_design/delta1_architecture.md`; IP's references to IG §3 and §4; the part 6
-and part 7 briefs; `contracts.md`. No git, no Maxim run, no network.
+**Scope read.** 25101021b332: the diff, IG, AC, `boundaries.md` §6.3 and §9.1, O232, O259, AD-S7, `contracts.md`.
 
-**Bottom line.** The diff fixes the defect AD-S7 named: a codec built from IG §3 will no longer demand `actor_id` or kill
-the gateway on concurrent dispatches or a `cancel`. But IG §3 now takes AC §4 "only" and says its binding rules
-"replace" AC §5. Those binding rules cover the attempt lifecycle (`reply`, `cancel`, `chunk` for an unknown attempt) and
-nothing else. AC §5 and §10 also gave the worker's channel its rules for a kind sent the wrong way, a frame answering
-nothing, an unknown kind, field or version, and EOF. The gateway channel now has no rule for any of these. The new
-`codec_version` has no value and no reader rule. The new `error(endpoint_refused)` case uses the existing vocabulary and
-§4's lifecycle consistently on paper. But it puts a check that depends on DNS behind a code that marks the placement down
-for the session, and the wider wording ("its class's rules in §7") also takes in §7's proxy rule, which must not refuse at
-`open`. I find no BLOCKER: no shipped code exists yet, and every gap below has a narrower trigger than "wrong on the
-shipped path". Six SHOULD-FIX, two NIT.
-
-## Contracts the diff touches
-
-| Contract | Producers (before → after) | Consumers (before → after) | What each consumer gets, before → after |
-|---|---|---|---|
-| Gateway launch | host: "like a worker", `spawn`, `-I` (self-contradictory against AC §2) → `Popen` over `socketpair`, `-I` | the gateway entry (`engine.adapters.inference`); the part 6 brief (IG §2–§4) | a coherent process rule now; still no argv or fd handoff (W-7) |
-| Channel framing | `inference_wire` both sides: "the worker codec's rules (AC §4)" → AC §4's framing and encodings, own `codec_version`, no `actor_id` | host lane reader, gateway reader | correct framing; version value and unknown-version handling lost (W-1) |
-| Sequencing and pairing | AC §5 (by link, arguably) → IG §3's binding rules | host lane reader, IP §2.4–§2.7 slot accounting (IP line 174 cites IG §3) | concurrency now right; per-kind validity and EOF handling gone (W-2, W-3) |
-| `error(endpoint_refused)` | gateway at `open`: loopback literal + `owner_lan` cleartext → every "class rule in §7" | IG §4 (down for the session), IP §2.4 eligibility ("not down", IP line 151), `inference_status` (§8) | private-address refusal now ends the placement for the session; scope ambiguous (W-4, W-5) |
+**Bottom line.** The diff fixes AD-S7, but the binding rules that "replace" AC §5 lose AC §5's and §10's per-kind,
+version and EOF rules, and `endpoint_refused` gains a DNS-dependent case worded widely enough to take in the proxy
+rule. Contracts touched: the launch, the framing, the sequencing and `endpoint_refused` (IG §4, IP §2.3 consume it).
 
 ## Checked and holding
 
-- `endpoint_refused` was already in §3's closed `error` list, and §4 already marks it down for the session. The new case
-  adds no code and contradicts neither section's text.
-- The loopback rule: the cut drops old §3's "must *resolve to* a literal 127.0.0.1 or ::1", leaving §7's "a literal
-  127.0.0.1 or ::1". The review history (`reviews/inference_placement/executor.md` E-N6: "§5.1's literal-IP rule refuses
-  `localhost`") says the literal reading was always the rule. The cut removes a loose phrasing; no rule is lost.
-- `cleartext`: §7's `owner_lan` bullet still states it, matching O232.
-- Strict JSON: AC §4 cites `boundaries.md` §9.1 (integers below 2⁵³, no repeated keys, no NaN). The float
-  `transport_timeout_s` in `open` crosses as 16-hex IEEE bits under AC §4. Holds.
-- `cancel` of a finished attempt is a no-op. A late `reply` after a cancel or the liveness ceiling is expected, and a
-  second `reply` is a protocol error. Together these replace "one outstanding" correctly for the attempt lifecycle.
-- The §1 cut ("It holds no `maxim` import"): the table's import column still says `engine.checks` only, and the import
-  contracts enforce it. The §4, §5 and §6 cuts remove reasons, not rules. The §7 cut points at a rule `npcs_and_sem.md`
-  §6.6 states (its "One gate for guest text" bullet).
+`endpoint_refused` was already in §3's list, and §4 marks it session-down. The loopback cut keeps §7's literal-IP rule
+(E-N6). `cleartext` stands in §7. Strict JSON holds (AC §4, `boundaries.md` §9.1). The `cancel` rules replace "one
+outstanding" correctly. The other cuts remove reasons, not rules.
 
 ## Findings
 
@@ -211,19 +182,62 @@ where AC §8 makes a worker's mismatch a `build` failure. *Failure:* the host se
 gateway as an array; a fixture catches it, so NIT. *Fix (unverified):* add contract markers for `gateway.kinds` and
 `gateway.errors`, and "`attempt_id` is `[generation, seq]`, integers below 2⁵³".
 
+## Status pass (c8d6b0eb0d81)
+
+From the tree (IG §2–§4, §7; O259; `plans/checklists.md` "Gaps in accepted IG"), not `fold.md`.
+
+- **W-1 fixed in part, open in part.** §3 now gives "`codec_version`, 1" and lists "an unknown … `codec_version`" as a
+  protocol error. Open then: when the version bumps.
+- **W-2 fixed.** §3's list now names a repeated `ready`/`error`, an unechoed `pong`, any `chunk`, a
+  wrong-way, unknown kind or field. A bad host frame is implicit in "kill that gateway"; acceptable.
+- **W-3 fixed (drain), deferred (exit after `ready`, `shutdown`).** §3: "On EOF the host reads every whole frame
+  already received before declaring the gateway dead." The rest, on main before, is in the checklist; accepted. Trigger: part 6's first commit states it in IG §3/§4 (O239's precedent).
+- **W-4 fixed.** §3: "Any resolved address failing them is `error(endpoint_refused)`; a failed lookup is
+  `error(transport_unavailable)`." "Any" makes it every address. Session-down for a public answer is the owner's ruling.
+- **W-5 fixed.** §3: "§7's address checks for its class, not its proxy rule, which `ready` reports". But see W-9.
+- **W-6 deferred.** On main before; in the checklist; accepted. Trigger: part 6's first commit.
+- **W-7 fixed.** §2 takes AC §2's handling of the pair's ends; no O254 or `--limits` left (grep).
+- **W-8 deferred.** As W-6. Trigger: part 6's first commit.
+
+### W-9. SHOULD-FIX: the fold drops `cleartext` from the gateway's `open` check (introduced by the fold)
+
+*Location:* `inference_gateway.md::§3` (last binding rule) against `::§7` (`owner_lan`).
+
+Main's §3 had the gateway refuse "`http://` on `owner_lan`" without `cleartext: true`. "§7's address checks" covers
+the range, not this scheme-and-flag rule, and §7 doesn't say who checks it. Only the gateway can: the host has
+`cleartext` (IP §2.2) but not the URL, which only the gateway reads (`endpoints.yaml`).
+*Failure:* the builder implements exactly "the address checks". An `owner_lan` entry with an `http://` URL and
+`cleartext: false` passes `open` and sends `ready`. NPC prompts and the cluster key then cross the LAN unencrypted,
+without the disclosure O232 requires. *Fix (unverified):* "§7's address and `cleartext` checks for its class".
+
+**Status pass 2 (W-9 fold).** W-9 fixed: §3 reads "§7's address and `cleartext` checks for its class". W-1's bump
+rule deferred: in "Gaps in accepted IG"; no bump can precede part 6's codec. Trigger: part 6's first commit. A-9 and
+C-9 agree with §3, except for W-10.
+
+### W-10. NIT: an `error` and the exit after it can count as two failed starts (introduced by A-9)
+
+*Location:* `inference_gateway.md::§4` ("Starting"). Nothing says whether the gateway exits after `error`, or whether
+the host kills it ("kills never count"). *Failure:* `error(transport_unavailable)`, then the gateway exits. A host
+counts the `error` and the "exit before `ready`" separately, which halves `max_failed_starts`. *Fix (unverified):* "an
+`error` and its process's exit are one failed start".
+
+**Status pass 3 (A-9 reverted).** §4's "Starting" matches main's text word for word, and the diff has no §4 hunk.
+W-10 is in "Gaps in accepted IG" under start counting; deferred.
+
 ## Counts
 
-BLOCKER 0, SHOULD-FIX 6 (W-1 to W-6), NIT 2 (W-7, W-8). By origin: W-1, W-4, W-5 and W-7 were introduced by the diff;
-W-2 and W-3 are partly introduced (the explicit narrowing removes AC §5's and §10's rules) and partly pre-existing; W-6
-and W-8 are pre-existing.
+Round 1: 0 BLOCKER, 6 SHOULD-FIX, 2 NIT. Status: fixed 4 (W-2, W-4, W-5, W-7); W-1 and W-3 fixed/deferred;
+deferred 2 (W-6, W-8); W-9 fixed; W-10 deferred.
 
 | Id | Severity | Location | Status |
 |---|---|---|---|
-| W-1 | SHOULD-FIX | `inference_gateway.md::§3` (codec_version) | open |
-| W-2 | SHOULD-FIX | `inference_gateway.md::§3` (binding rules, protocol errors) | open |
-| W-3 | SHOULD-FIX | `inference_gateway.md::§3`, `::§4` (EOF, crash after `ready`, `shutdown`) | open |
-| W-4 | SHOULD-FIX | `inference_gateway.md::§3`, `::§4`, `::§7` (`endpoint_refused` and DNS) | open |
-| W-5 | SHOULD-FIX | `inference_gateway.md::§3` vs `::§7` (proxy rule scope) | open |
-| W-6 | SHOULD-FIX | `inference_gateway.md::§3`, `::§5` (frame ceilings, reply budget) | open |
-| W-7 | NIT | `inference_gateway.md::§2`; O259 (argv, fd, O254) | open |
-| W-8 | NIT | `inference_gateway.md::§3`; `contracts.md` (vocabularies, `attempt_id` form) | open |
+| W-1 | SHOULD-FIX | `inference_gateway.md::§3` (codec_version) | fixed (value, refusal); deferred (bump rule; trigger part 6's first commit) |
+| W-2 | SHOULD-FIX | `inference_gateway.md::§3` (binding rules, protocol errors) | fixed |
+| W-3 | SHOULD-FIX | `inference_gateway.md::§3`, `::§4` (EOF, crash after `ready`, `shutdown`) | fixed (drain); deferred (exit after `ready`, `shutdown`: on main; trigger part 6's first commit) |
+| W-4 | SHOULD-FIX | `inference_gateway.md::§3`, `::§4`, `::§7` (`endpoint_refused` and DNS) | fixed |
+| W-5 | SHOULD-FIX | `inference_gateway.md::§3` vs `::§7` (proxy rule scope) | fixed |
+| W-6 | SHOULD-FIX | `inference_gateway.md::§3`, `::§5` (frame ceilings, reply budget) | deferred (on main; trigger part 6's first commit) |
+| W-7 | NIT | `inference_gateway.md::§2`; O259 (argv, fd, O254) | fixed |
+| W-8 | NIT | `inference_gateway.md::§3`; `contracts.md` (vocabularies, `attempt_id` form) | deferred (on main; trigger part 6's first commit) |
+| W-9 | SHOULD-FIX | `inference_gateway.md::§3` vs `::§7` (`cleartext` dropped from the `open` check) | fixed |
+| W-10 | NIT | `inference_gateway.md::§4` (an `error` and its exit counted twice) | deferred (owner reverted A-9; start counting in part 6's checklist; trigger part 6's first commit) |

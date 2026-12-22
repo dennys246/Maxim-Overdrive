@@ -27,9 +27,13 @@ contradict the gateway (`reviews/ig_worker_errata/`):
   `actor_id` and its own `codec_version`, 1, and states its own order rules: a frame answering nothing, a kind sent
   the wrong way, any `chunk`, and an unknown kind, field or version are protocol errors, and on EOF the host reads
   every whole frame received before declaring the gateway dead.
-- **The `open` check** cites §7's address checks for the class, not its proxy rule. §7's private-address refusal
-  (O232) had no code: any resolved address failing it is `error(endpoint_refused)`, down for the session (§4), and a
-  failed lookup is `error(transport_unavailable)`, a failed start.
+- **The `open` check** cites §7's address and `cleartext` checks for the class, not its proxy rule. §7's
+  private-address refusal (O232) had no code: a failure at any resolved address is `error(endpoint_refused)`, down
+  for the session (§4), and a failed lookup is `error(transport_unavailable)`. Whether that error, or any but the two
+  session-down codes, counts toward `max_failed_starts` stays unsaid, as on main: the owner sent start counting to
+  part 6 (2026-12-22).
+- **§2 states the environment is an allowlist** and a `pong` must echo a `ping` sent and not yet answered (§3).
 
-Cuts hold IG at its budget (O22): reasons whose rule stands without them, the Status line's history, §9's back-pointer,
-and restatements of O231's reasoning and of what `player_text` refuses (`npcs_and_sem.md` §6.6's).
+Cuts hold IG at its budget (O22): reasons whose rule stands without them (among them the unset-`HOME` fallback,
+`agent_channel.md` §3's), the Status line's history and Phase 5 note (O28), §9's back-pointer, an example, and
+restatements of O231's reasoning and of what `player_text` refuses (`npcs_and_sem.md` §6.6's).

@@ -769,9 +769,13 @@ contradicts (TB-S5). Before the codec's fixtures freeze, each of these is a test
     `call_timeout` kills, and a `cancel` read before its call starts is a no-op, so the call runs whole and ends `ok`.
     W-6: each kind's ceiling and the frame budget defined, the reply's other fields within it; else a guest who
     steers a reply's length makes it over budget, a protocol error that kills a placement every NPC on it shares.
-    W-3: whether a gateway exiting after `ready` counts toward `max_failed_starts`, and what `shutdown` waits for;
-    C-8: `shutdown` with attempts in flight, and a `dispatch` after it. W-8: the kinds and codes registered as
-    vocabularies, `attempt_id`'s JSON form, and a pymaxim version in `ready` that differs from the host's.
+    Start counting (owner, 2026-12-22): which failed starts count toward `max_failed_starts`, namely an `error` other
+    than the two session-down codes (A-9); a failed lookup's `error(transport_unavailable)`, which a short network
+    drop can repeat until a cloud placement is down for the session while a slow start never counts (C-10); an
+    `error` and its process's exit as one start or two (W-10); a gateway exiting after `ready` (W-3). W-3: what
+    `shutdown` waits for; C-8: `shutdown` with attempts in flight, and a `dispatch` after it. W-8: the kinds and codes registered as
+    vocabularies, `attempt_id`'s JSON form, and a pymaxim version in `ready` that differs from the host's. W-1:
+    when the gateway codec's `codec_version` bumps, and its committed golden frames.
   - *Tests.* C-4: an attempt finishes once when a decoded `reply` races its gateway's kill (else its slot frees twice
     and the host dispatches past `max_in_flight`). C-2: the log pipe drained without blocking the child, under a
     burst. C-6: the outbox sized for 2 × `max_in_flight` frames plus pings.

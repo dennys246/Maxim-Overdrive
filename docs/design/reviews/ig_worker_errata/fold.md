@@ -30,3 +30,22 @@ this folder.
 | W-6 | Not folded: on main. Proposed deferral to part 6 (each kind's ceiling, the frame budget defined, reply fields within it). Trigger: part 6 starts. |
 | W-8 | Not folded (NIT, on main). Proposed deferral to part 6 (registering the kinds and codes, `attempt_id`'s JSON form, a pymaxim version mismatch in `ready`). |
 | A-7 | No change: O231 is a ruling record and is never edited; the rule it cites stands in IG §1 and `boundaries.md`. |
+
+## The status pass's findings (fold of c8d6b0eb's text)
+
+The status pass read c8d6b0eb (gate: `prepush: PASS c8d6b0eb0d81`) and found four defects in the fold's own text. Two
+drop rules main had, so they fold although the rounds have stopped (CLAUDE.md, "Review finds; it doesn't design":
+contract defects still fold or the owner overrules them); the other two are one clause each, and one of those (A-9)
+was then reverted. IG is at 2473 words.
+
+| Finding | Author's action |
+|---|---|
+| A-8 | §2 again says the environment is an allowlist: "Its environment is an allowlist. It holds:". |
+| W-9 | §3's `open` check cites §7's "address and `cleartext` checks", so `http://` on `owner_lan` without `cleartext: true` is refused again. |
+| A-9 | Folded as §4's "Any other `error`, or a process that exits before `ready`, is a failed start", which drew C-10 and W-10. Reverted on the owner's ruling (2026-12-22, in the author's session: "Revert the A-9 clause and defer start counting to part 6"): §4's bullet is main's word for word, and start counting (A-9, W-10, C-10, W-3's exit after `ready`) is one contract item in part 6's checklist. |
+| C-10, W-10 | Not folded: they concern the reverted clause. Proposed deferral to part 6 with the start-counting item. Trigger: part 6's first commit. |
+| C-9 | §3: a `pong` "echoing no `ping` sent and not yet answered", whatever is in flight. |
+| W-1 (open part) | When the gateway codec's version bumps is written into part 6's checklist as a contract item. Proposed: deferred, trigger part 6's first commit. |
+
+Paid for by cutting the unset-`HOME` reason (`agent_channel.md` §3 gives it), the `llm_worker` example and §6's
+"co-op is Phase 5" (O28 holds it).

@@ -128,16 +128,83 @@ citation now points at an IG section that does not hold its premise. Not this di
 cut removed the last IG text near it. *Fix (unverified):* none in IG; a future correction to O231 may cite `boundaries.md`
 §7.1 and IG §1.
 
+## Status pass (c8d6b0eb0d81)
+
+Read from the export of the fold commit: `fold.diff`, IG (2479 words by `wc -w`, so within budget), O259 and its index rows,
+and `plans/checklists.md`. Statuses below are set from the tree, not from `fold.md`.
+
+- **A-1 fixed.** IG §3 now reads "against §7's address checks for its class, not its proxy rule, which `ready`
+  reports", so a proxy can no longer be read as an `open` refusal. The timing and the down-for-session consequence
+  are recorded in O259's third bullet ("any resolved address failing it is `error(endpoint_refused)`, down for the
+  session (§4)").
+- **A-2 fixed.** IG §2: the host "passes, closes and reaps the pair's ends as `agent_channel.md` §2 does a worker's".
+  This names one owner for the rules (agent_channel §2) and imports only the descriptor handling, not the flags.
+- **A-3 fixed.** grep finds neither `O254` nor `--limits` in O259, the log index or the decisions index.
+- **A-4 fixed.** O259 now says main's link cited §4, and that "the worker codec's rules" reads as taking §5 too.
+- **A-5 fixed.** IG §3: "their own `codec_version`, 1, and no frame-level `actor_id`". An unknown `codec_version` is
+  now a protocol error.
+- **A-6 fixed.** IG §3's protocol errors now include a frame answering nothing (with its three cases), a kind sent
+  the wrong way, any `chunk`, and an unknown kind, field or version. A new bullet adds the EOF drain. This agrees
+  with §4's "After a kill", which covers kills, while the EOF rule covers death.
+- **A-7 rejected** (I accept the author's reason). O231 is a ruling record and is not edited. The rule it relies on
+  stands in IG §1 and `boundaries.md` §7.1. The stale "(IG §2)" citation stays in O231 until some later record
+  corrects that ruling. Nothing in IG is wrong.
+
+### New findings in the fold's text
+
+**A-8 (SHOULD-FIX) `inference_gateway.md::§2` (Launch, and "Its environment holds")**. To pay for its new words, the
+fold dropped "with the allowlisted environment below". The word "allowlist" no longer appears anywhere in IG for
+the environment (grep finds it only in "import allowlist"). On main it was "an allowlisted environment". The list
+that remains is partly phrased as a scrub ("No `MAXIM_*`, `*_API_KEY`, `*_BASE_URL` or proxy URL variable"). This cut
+drops a rule, not a reason. *Failure scenario:* the part 6 builder copies `os.environ`, removes the named variables
+and sets `HOME`, `XDG_*` and `NO_PROXY`. The gateway is unlatched and holds keys, and it then inherits every other
+variable the player's shell has: `AWS_*` or `GOOGLE_APPLICATION_CREDENTIALS`, `SSL_CERT_FILE` (which can redirect
+trust), `OPENAI_ORG_ID`, `ANTHROPIC_*` names that don't match `*_API_KEY`, and `REQUESTS_CA_BUNDLE`. Each one
+changes what the gateway sends or trusts. *Fix (unverified wording):* restore one word: "**Its environment is an
+allowlist; it holds:**". Two words can come from §5's or §8's prose.
+
+**A-9 (NIT) `inference_gateway.md::§3` (the `open` check) and `::§4` (Starting)**. The fold adds "a failed lookup is
+`error(transport_unavailable)`". O259 calls that "a failed start", and `fold.md` says it "retries with backoff and
+counts". §4 does not say so. It counts only "a process that exits before `ready`" toward `max_failed_starts` and is
+silent on an `error` other than the two that mark the placement down. *Failure scenario:* in a long DNS outage, one
+builder counts each `transport_unavailable` and marks the placement down after `max_failed_starts`; another treats
+it like a timeout that "never counts" and retries for the whole session. The lane's eligibility differs between
+the two, and IG doesn't say which is right. This gap was on main for `transport_unavailable` and `bad_settings`
+generally, but the fold's new code path makes it reachable by an ordinary network fault. *Fix (unverified):* one
+§4 clause, "any other `error` is a failed start and counts", if that is what `fold.md` means.
+
+### Status of A-8 and A-9 (the author's second fold, uncommitted, read from `status_fold.diff`)
+
+- **A-8 fixed.** IG §2 now reads "**Its environment is an allowlist. It holds:**".
+- **A-9 deferred** (owner, 2026-12-22: "revert the A-9 clause and defer start counting to part 6"). I checked
+  three things in the tree. IG §4's "Starting" bullets are main's again: "A process that exits before `ready` is a
+  failed start …", with no "Any other `error`". Part 6's checklist ("Gaps in accepted IG", whose trigger is "part 6's
+  first commit states each contract item in IG §3 or §4, for review, before code relies on it") holds start counting
+  as one contract item covering A-9, C-10, W-10 and W-3's exit after `ready`, with C-10's failure scenario. O259's
+  third bullet, and its row in the log index, no longer claim the clause: they say counting "stays unsaid, as on main:
+  the owner sent start counting to part 6". I accept the deferral, because the gap predates this branch and the owner
+  ruled on it.
+- **The three cuts that pay for these drop no rule.**
+  - The unset-`HOME` sentence is the reason behind "`HOME` and `XDG_*` set to the gateway's home", which stands.
+    `agent_channel.md` §3 states that reason ("since an unset `HOME` falls back to the real one").
+  - The `llm_worker` example leaves the rule "the **transitive** module set … call-time imports included" whole.
+  - "co-op is Phase 5" is O28's ruling (`decisions/npcs_and_sem.md`: "Co-op is Phase 5 or later"), still cited
+    there. The bare "O28" now reads less clearly as the phasing note, but no contract changes.
+- After the revert, IG is 2473 words by `wc -w` (main 2480). I found no new defect.
+
 ## Counts
 
-BLOCKER: none found. SHOULD-FIX: 3. NIT: 4.
+Round 1: BLOCKER: none found. SHOULD-FIX: 3. NIT: 4. Status pass: 6 fixed, 1 rejected, 0 deferred, 0 open of A-1–A-7.
+New: A-8 SHOULD-FIX, fixed by the author's second fold; A-9 NIT, deferred to part 6 on the owner's ruling. Final: 7 fixed, 1 rejected, 1 deferred, 0 open.
 
 | id | severity | location | status |
 |---|---|---|---|
-| A-1 | SHOULD-FIX | `inference_gateway.md::§3` (`open` check against all of §7) | open |
-| A-2 | SHOULD-FIX | `inference_gateway.md::§2` (Launch: descriptor and reaping rules dropped with "like a worker") | open |
-| A-3 | SHOULD-FIX | `decisions/inference_gateway/O259-…::body` (cites undefined O254 and an absent `--limits`) | open |
-| A-4 | NIT | `decisions/inference_gateway/O259-…::body` (overstates main's §3 link) | open |
-| A-5 | NIT | `inference_gateway.md::§3` (`actor_id` scope, `codec_version` value) | open |
-| A-6 | NIT | `inference_gateway.md::§3` (§5 excluded wholesale) | open |
-| A-7 | NIT | `inference_gateway.md::§5`, `O231-…` (router premise cited to IG §2) | open |
+| A-1 | SHOULD-FIX | `inference_gateway.md::§3` (`open` check against all of §7) | fixed |
+| A-2 | SHOULD-FIX | `inference_gateway.md::§2` (Launch: descriptor and reaping rules dropped with "like a worker") | fixed |
+| A-3 | SHOULD-FIX | `decisions/inference_gateway/O259-…::body` (cites undefined O254 and an absent `--limits`) | fixed |
+| A-4 | NIT | `decisions/inference_gateway/O259-…::body` (overstates main's §3 link) | fixed |
+| A-5 | NIT | `inference_gateway.md::§3` (`actor_id` scope, `codec_version` value) | fixed |
+| A-6 | NIT | `inference_gateway.md::§3` (§5 excluded wholesale) | fixed |
+| A-7 | NIT | `inference_gateway.md::§5`, `O231-…` (router premise cited to IG §2) | rejected (a ruling record is not edited; the rule stands in IG §1 and `boundaries.md` §7.1) |
+| A-8 | SHOULD-FIX | `inference_gateway.md::§2` (fold cut "allowlisted" from the environment) | fixed |
+| A-9 | NIT | `inference_gateway.md::§3`, `::§4` (whether `error(transport_unavailable)` counts as a failed start) | deferred (owner, 2026-12-22; trigger: part 6's first commit states start counting in IG §4, `plans/checklists.md` "Gaps in accepted IG") |

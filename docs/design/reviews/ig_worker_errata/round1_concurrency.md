@@ -1,54 +1,22 @@
 # Round 1: Concurrency and lanes
 
-**Reviewed:** `round1.diff` (`origin/main...25101021b332`), read in the export. I read `CLAUDE.md`, `docs/code_review.md`
-(the lens row), the scope note, IG §1 to §5 in full, IP §2.4, §2.5, §2.6, §2.7 and §8, `agent_channel.md` §2, §4, §5,
-§6, §10 and §11, O259, AD-S7 (`agents_design/delta1_architecture.md`) and its status checks, ATR-N1
-(`agents_design/round1_architecture.md`), the earlier IP concurrency reviews (`concurrency.md` C5,
-`delta_concurrency.md` D11, `status_concurrency.md` C-1 and C-2) and the `phase1/agents` checklist's gateway rows
-(`docs/plans/checklists.md`). I didn't run git, Maxim or any code. Every claim below cites text I read.
+**Reviewed:** `round1.diff` (`origin/main...25101021b332`). I read IG §1 to §5, IP §2.4 to §2.7 and §8,
+`agent_channel.md` §2, §4 to §6, §10 and §11, O259, AD-S7, ATR-N1, the earlier IP concurrency reviews and the
+checklist's gateway rows. No code was run.
 
-**Verdict.** O259's main point holds. Taking IG off `agent_channel.md` §5's one-message pairing is correct: under that
-rule a gateway carrying `max_in_flight` attempts plus a `cancel` would break on its second frame (AD-S7's scenario,
-confirmed against §5's text). None of the budget cuts removes a concurrency rule. But the diff makes two claims that
-the text doesn't fully support:
+**Verdict.** Taking IG off §5's one-message pairing is correct (AD-S7's scenario, confirmed). But two claims fall
+short:
 - The launch paragraph replaces a link that, for all its faults, carried the worker's descriptor and reaping rules
   (ATR-N1), and the new text doesn't keep them.
 - "The binding rules below replace" §5. §5 held more than pairing: the drain-before-declare rule for EOF and the
   wrong-direction rule. The binding rules also never say how the gateway runs concurrent attempts.
 
-**Counts:** 0 BLOCKER, 5 SHOULD-FIX, 3 NIT. One SHOULD-FIX (C-1) was introduced by the diff. C-3 was made explicit by
-it: the diff names §5 as excluded, though main never imported it either. The others were already there, and the
-diff's "replace" claim exposes them.
+**Counts (round 1):** 0 BLOCKER, 5 SHOULD-FIX, 3 NIT. C-1 was introduced by the diff and C-3 made explicit by it;
+the rest predate it.
 
 ## What I checked and found sound
 
-- **Who bounds in-flight attempts.** The host does. IP §2.5 says "The host owns the slot count", IP §2.2 caps
-  `max_in_flight` at 1 to 16 (10 on `maxim_peer`), and `server` groups share one count (IP §2.4). A slot is held "from
-  dispatch until its attempt finishes" (IP §2.5, IG §3). That bound is enough, since the host is the trusted side.
-- **Retries.** A retry is a new attempt with a new `attempt_id` (IP §2.6, "as new attempts"), and the generation-scoped
-  id keeps an old generation's reply from matching a new attempt (IG §3; `delta_concurrency.md` C5).
-- **The `cancel` and `reply` race, in the common order.** The host sends `cancel` (IP §2.5, IG §3), and the gateway's
-  `reply` is already on the wire. The host takes that reply as the attempt's one finish, since "the later `reply` is
-  expected", and IP §4.2 places its text. The gateway reads the `cancel` after it has replied, and "`cancel` of an
-  attempt that is already finished is a no-op" applies. The classification uses the gateway's own cancel state (IG
-  §5, row 1). Defined.
-- **The liveness ping.** Pings run only while an attempt is in flight (IG §4). The reader "never blocks on a write"
-  and queues `pong` behind replies. Inbound frames on the host are bounded by its slots (at most `max_in_flight`
-  replies, the pongs and one `ready`), so the host's handoff from reader to lane can't grow without bound. A wedged call
-  thread doesn't stop pongs; `call_ceiling_s` catches it instead (IP §2.5). The GIL case is `status_concurrency.md`
-  C-1's, not this diff's.
-- **Orphans when the host dies.** The gateway exits with `os._exit` on EOF (IG §4). That holds only if no other
-  process holds the host's end of the pair. See C-1.
-- **The cuts** (O259's list, checked one by one):
-  - §1, "It holds no `maxim` import": the module table's Imports column still says "`engine.checks` only". A
-    restatement.
-  - §4, "because a loaded machine starts slowly": a reason; the rule stays.
-  - §5, O231's reasoning: in O231.
-  - §6, "which nothing removes today": not about concurrency.
-  - §7, what `player_text` refuses: owned elsewhere.
-  - §3's old "(§4)", now "(§4 here)": a clarification; it was ambiguous next to the `agent_channel.md` §4 link.
-
-  No concurrency rule was cut.
+Slot bounds (IP §2.5), generation-scoped retries, the `cancel`/`reply` crossing (IG §3, §5) and the budget cuts.
 
 ## Findings
 
@@ -219,17 +187,73 @@ withdrawn), an attempt's end depends on the gateway's choice.
 **Fix (unverified).** State that the host sends `shutdown` only with no dispatch after it, that the gateway stops
 accepting on reading it, and that attempts open at exit or kill are declared like a kill's collateral.
 
+## Status pass (c8d6b0eb0d81)
+
+Read from the tree: IG §2 to §4, O259 and the checklist's "Gaps in accepted IG".
+
+- **C-1 fixed.** IG §2 Launch now says the host "passes, closes and reaps the pair's ends as `agent_channel.md` §2 does
+  a worker's".
+- **C-2 deferred.** The checklist's Tests row has "the log pipe drained without blocking the child, under a burst". I
+  accept it as a mechanism (predates the branch; trigger: part 6's first commit).
+- **C-3 fixed.** IG §3: "On EOF the host reads every whole frame already received before declaring the gateway dead".
+  With C-1 fixed, a crash gives EOF.
+- **C-4 deferred.** The checklist's Tests row has "an attempt finishes once when a decoded `reply` races its gateway's
+  kill (else its slot frees twice …)". A test is enough; §3 carries the rule. Accepted
+  (predates the branch; trigger: part 6).
+- **C-5 deferred.** The checklist row's *Contract* part states it with its failure scenario. Trigger: part 6's first
+  commit states it in IG §3 or §4 before code relies on it (O239's precedent). I accept it (predates the branch).
+- **C-6 deferred.** The checklist has "the outbox sized for 2 × `max_in_flight` frames plus pings". I accept it, with
+  part 6 as the trigger.
+- **C-7 fixed.** IG §3's protocol errors now list the missing cases. See C-9.
+- **C-8 deferred.** The checklist's *Contract* part has "`shutdown` with attempts in flight, and a `dispatch` after
+  it", next to W-3's "what `shutdown` waits for". I accept it, with part 6's first commit as the trigger.
+
+### C-9. NIT (contract; new in the fold): `inference_gateway.md::§3 Protocol errors`, "a `pong` echoing no outstanding `ping`"
+
+"Outstanding" is undefined, and IG §4 judges pongs only "while an attempt is in flight".
+
+**Failure scenario.** The host sends `ping(41)`. The last attempt's `reply` then arrives, nothing is in flight, and an
+implementation that reads §4 that way stops the liveness clock and clears its outstanding pings. A new `dispatch`
+goes out, and then the gateway's `pong(41)` arrives. It now "echoes no outstanding `ping`", which is a protocol error.
+A healthy gateway is killed, and the new attempt becomes paid collateral.
+
+**Fix (unverified).** A `ping` stays outstanding until its `pong` arrives or the gateway dies, whatever is in flight.
+Only the ceiling's judgement depends on attempts in flight. Fixed in the status fold (below).
+
+**Status fold (C-9, A-9).** I read `status_fold.diff`. IG §3 now reads "a `pong` echoing no `ping` sent and not yet
+answered", which doesn't depend on attempts in flight, so C-9 is fixed. A-9's §4 clause raises C-10.
+
+### C-10. SHOULD-FIX (contract; new in the status fold): `inference_gateway.md::§4 Starting`, "Any other `error` … is a failed start"
+
+A failed lookup, `error(transport_unavailable)`, now counts toward `max_failed_starts`, while a start that times out
+never counts (O48). The same resolver fault counts or not depending on whether it fails before `start_ceiling_s` or
+after it. No tunable rule ties `max_failed_starts`, its window and the backoff together.
+
+**Failure scenario.** The host's network drops for 30 s (a laptop changing Wi-Fi). A cloud placement's gateway is
+restarted after a crash, and each restart's lookup fails fast with `transport_unavailable`. Backoff restarts
+`max_failed_starts` times inside the window, and the placement is down for the session. Under `pinned`, every NPC on it
+ends `unavailable` at once (IP §2.4) until the session ends. With a slow resolver instead, the same outage would time
+out and never count.
+
+**Fix (unverified).** Count `transport_unavailable` like a start timeout (never counted), or require the window to
+span more than `max_failed_starts` backoff steps at the cap. This is a ruling for the owner.
+
+**Owner ruling (2026-12-22): deferred.** I read `status_fold_reverted.diff`. §4's bullet is main's word for word again,
+and the checklist's "Start counting" item carries C-10's scenario. Trigger: part 6's first commit.
+
 ## Findings table
 
 | Id | Severity | Location | Introduced by the diff? | Status |
 |---|---|---|---|---|
-| C-1 | SHOULD-FIX | `inference_gateway.md::§2 Launch` | yes (the link that carried ATR-N1's rules was replaced) | open |
-| C-2 | SHOULD-FIX | `inference_gateway.md::§2 Its log` | no (pre-existing; the rewritten launch is where it lands) | open |
-| C-3 | SHOULD-FIX | `inference_gateway.md::§3` / `§4 After a kill` | made explicit (§5 now excluded by name) | open |
-| C-4 | SHOULD-FIX | `inference_gateway.md::§4 After a kill` | no | open |
-| C-5 | SHOULD-FIX | `inference_gateway.md::§3 Binding rules` | no (exposed by "replace it") | open |
-| C-6 | NIT | `inference_gateway.md::§3` (bounded outbox) | no | open |
-| C-7 | NIT | `inference_gateway.md::§3 Protocol errors` | made explicit | open |
-| C-8 | NIT | `inference_gateway.md::§4 Stopping` | no | open |
+| C-1 | SHOULD-FIX | `inference_gateway.md::§2 Launch` | yes (the link that carried ATR-N1's rules was replaced) | fixed |
+| C-2 | SHOULD-FIX | `inference_gateway.md::§2 Its log` | no (pre-existing; the rewritten launch is where it lands) | deferred |
+| C-3 | SHOULD-FIX | `inference_gateway.md::§3` / `§4 After a kill` | made explicit (§5 now excluded by name) | fixed |
+| C-4 | SHOULD-FIX | `inference_gateway.md::§4 After a kill` | no | deferred |
+| C-5 | SHOULD-FIX | `inference_gateway.md::§3 Binding rules` | no (exposed by "replace it") | deferred |
+| C-6 | NIT | `inference_gateway.md::§3` (bounded outbox) | no | deferred |
+| C-7 | NIT | `inference_gateway.md::§3 Protocol errors` | made explicit | fixed |
+| C-8 | NIT | `inference_gateway.md::§4 Stopping` | no | deferred |
+| C-9 | NIT | `inference_gateway.md::§3 Protocol errors` (a `pong` echoing no outstanding `ping`) | new in the fold (c8d6b0eb0d81) | fixed |
+| C-10 | SHOULD-FIX | `inference_gateway.md::§4 Starting` (any other `error` counts) | new in the status fold | deferred |
 
 BLOCKER: none found.

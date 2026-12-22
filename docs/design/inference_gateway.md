@@ -43,8 +43,8 @@ line there or ran the command.
 worker it runs with `-I` (only workers take a `PYTHONHASHSEED`, `boundaries.md` §6.3) and is not latched: it needs the
 network. It works in its home under the session directory.
 
-**Its environment holds:**
-- `HOME` and `XDG_*` set to the gateway's home. An unset `HOME` falls back to the real one.
+**Its environment is an allowlist. It holds:**
+- `HOME` and `XDG_*` set to the gateway's home.
 - `NO_PROXY=*` and `no_proxy=*`, so no proxy is mounted, even from macOS System Settings.
 - No `MAXIM_*`, `*_API_KEY`, `*_BASE_URL` or proxy URL variable.
 - Every provider entry that takes `strict_address_check` sets it (IP F9); `anthropic` relies on `NO_PROXY=*`
@@ -55,7 +55,7 @@ network. It works in its home under the session directory.
 - It passes `request_context=None` and sets no request context variable, so it sends no agent, session, lane or parent
   id. A request id and the protocol version may still go out (`utils/http.py:1029-1031`).
 - Its import allowlist is the **transitive** module set, recorded at the build step against the locked pymaxim,
-  call-time imports (the peer backend's `llm_worker`) included.
+  call-time imports included.
 
 **The no-effect test allows only:**
 - **reads** of its home, its two `endpoints.yaml` files, the credential store, the standard library and
@@ -105,7 +105,7 @@ outbox counts as a hung peer (§4 here).
   of a finished attempt is a no-op.
 - **Protocol errors** kill that gateway (§4). They are:
   - a frame answering nothing: a `reply` for an attempt this generation never accepted, a `ready` or `error` after
-    the first of either, or a `pong` echoing no outstanding `ping`;
+    the first of either, or a `pong` echoing no `ping` sent and not yet answered;
   - a second `reply` for one attempt;
   - any `chunk`, a kind sent the wrong way, or an unknown kind, field or `codec_version`;
   - a frame over budget;
@@ -115,8 +115,8 @@ outbox counts as a hung peer (§4 here).
   classified `failed(oversized)` (§5). That is a placement fault, not a protocol error.
 - **The host stamps provenance's host-known fields** (IP §4.1) and bounds the reported ones. A reported value out of
   bounds becomes null and is metered; it is not a protocol error.
-- **The gateway checks `open` against §7's address checks for its class**, not its proxy rule, which `ready`
-  reports. Any resolved address failing them is `error(endpoint_refused)`; a failed lookup is
+- **The gateway checks `open` against §7's address and `cleartext` checks for its class**, not its proxy rule,
+  which `ready` reports. A failure, at any resolved address, is `error(endpoint_refused)`; a failed lookup is
   `error(transport_unavailable)`.
 
 ## 4. Lifecycle **[now]**
@@ -173,8 +173,8 @@ Rows are read in order; the first match wins.
 
 **Recording consent.** Consent is recorded per speaker and per class, saved with the save, and versioned. A speaker
 is the guest's persistent identity (O55): a keypair the guest's client generates on its first join and keeps, whose
-public half the host records and which the guest proves at the handshake (`tile_and_client.md`'s `hello`; co-op is
-Phase 5, O28). Consent, purge and release follow the person across sessions.
+public half the host records and which the guest proves at the handshake (`tile_and_client.md`'s `hello`,
+O28). Consent, purge and release follow the person across sessions.
 
 **With guests present:**
 - only `loopback` is eligible unless every present guest has accepted the class (and, for `third_party`, the named
