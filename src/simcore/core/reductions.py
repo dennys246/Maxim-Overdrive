@@ -3,11 +3,31 @@ it is breached, over a grid at rest or a published frame. Not a law, so no law m
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Protocol
+
 import numpy as np
+import numpy.typing as npt
 from scipy import ndimage
 
-from simcore.core.grid import CellState
 from simcore.core.materials import AIR_ID
+from simcore.core.regions import Region
+
+
+class CellState(Protocol):
+    """What a reduction over a region reads: a grid at rest, or a published frame (``simcore.core.frames``)."""
+
+    @property
+    def material(self) -> npt.NDArray[np.uint8]: ...
+
+    @property
+    def original_material(self) -> npt.NDArray[np.uint8]: ...
+
+    @property
+    def integrity(self) -> npt.NDArray[np.float32]: ...
+
+    @property
+    def regions(self) -> Mapping[str, Region]: ...
 
 
 def region_integrity(grid: CellState, region: str) -> float:

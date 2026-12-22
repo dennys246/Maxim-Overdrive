@@ -131,7 +131,7 @@ Each consumer that asks "is something here", read at 396ae10:
 
 | Consumer | Today | 6.0–6.1 |
 |---|---|---|
-| `grid.Region.solid` | set once: at `paint` (`solid=mid != AIR_ID`), or `True` when imagined | unchanged |
+| `regions.Region.solid` | set once: at `paint` (`solid=mid != AIR_ID`), or `True` when imagined | unchanged |
 | `applier._check_region` | refuses unknown, `not solid` ("is air"), `not cells.any()` ("is gone") | an object-only region: `object_only_region` (O215); S3 widens it (`subcell_solids.md` §4.3) |
 | `applier._on_region` | strike-point ownership from footprints and others' `solid`; refuses nothing | 6.0b states how a fuel box takes part (W2-1) |
 | `Deposit` | `frac * grid.solid`, falling back to air (Known gap) | unchanged; guarded (§3.1) |

@@ -19,11 +19,11 @@ from typing import ClassVar
 
 import numpy as np
 
-from simcore.core import grid as cells
-from simcore.core import topology
+from simcore.core import regions, topology
 from simcore.core.checks import IDENTITY_KEY_CHARS, entity_key, finite_vector, identity_key, known_keys, shown
-from simcore.core.grid import REGION_NAME, Footprint, MaterialGrid
+from simcore.core.grid import MaterialGrid
 from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.regions import REGION_NAME, Footprint
 from simcore.core.scene import Box, Cylinder, Primitive, boxes_overlap, footprint_of, primitives_from_data
 from simcore.core.schema import Field, Real, Schema, Whole
 
@@ -100,7 +100,7 @@ def _within_budget(spec: Mapping[object, object], budget: Budget) -> None:
 
 
 def _named(name: object) -> str:
-    """A region's one name rule (grid.REGION_NAME), and an identity key's, since the name is its imagine record's
+    """A region's one name rule (regions.REGION_NAME), and an identity key's, since the name is its imagine record's
     target (delta DW1: the region rule lets a zero-width joiner through, the key's refuses it). An LLM's name is the
     most hostile one there is."""
     try:
@@ -253,8 +253,8 @@ def judge(grid: MaterialGrid, action: Imagine, budget: Budget) -> Judged:
     clash = next((r for r in grid.regions if entity_key(r) == entity_key(action.name)), None)
     if clash is not None:  # by Maxim's name rule, checked before anything is painted
         raise SpecRejected(f"something called {shown(clash)} already exists", code=RefusalCode.NAME_TAKEN)
-    if len(grid.regions) >= cells.MAX_REGION_ID:  # Topology would refuse its name inside the window (round 1 E2, T1)
-        message = f"this world holds as many regions as it can ({cells.MAX_REGION_ID})"
+    if len(grid.regions) >= regions.MAX_REGION_ID:  # Topology would refuse its name inside the window (round 1 E2, T1)
+        message = f"this world holds as many regions as it can ({regions.MAX_REGION_ID})"
         raise SpecRejected(message, code=RefusalCode.OUT_OF_RANGE)
     placed = action.placed
     _materials(grid, placed)

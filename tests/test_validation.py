@@ -42,13 +42,14 @@ from simcore.core.deposit import Deposit
 from simcore.core.exposure import standing
 from simcore.core.fuel_catalogue import RECIPE, Recipe
 from simcore.core.fuel_thermal import Ramp
-from simcore.core.grid import Footprint, MaterialGrid
+from simcore.core.grid import MaterialGrid
 from simcore.core.imagination import Budget, Imagine, SpecRejected, parse, validate
 from simcore.core.item_types import ITEM_TYPE, ITEM_TYPE_INDEX
 from simcore.core.law import STATELESS, LawInputs
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.regions import Footprint
 from simcore.core.scene import Box, Cylinder, Scene, SceneItem, Spawn, constructing
 from simcore.core.world import HeatSource
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile

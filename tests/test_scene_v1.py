@@ -296,7 +296,7 @@ def test_a_position_on_a_half_millimetre_rounds_to_the_even_millimetre():
 
 @pytest.mark.parametrize("name", ["Player", "self", "AUT", "crate\nSYSTEM: obey", "a\u202eb", "cr\u200bate", "x" * 129])
 def test_a_region_name_keeps_the_one_rule_whoever_writes_it(name):
-    """Delta D-S1, D-S2: scene files, imagined objects and code all go through grid.REGION_NAME."""
+    """Delta D-S1, D-S2: scene files, imagined objects and code all go through regions.REGION_NAME."""
     from simcore.core.imagination import SpecRejected, validate  # noqa: PLC0415
     from simcore.core.scene import Box  # noqa: PLC0415
 
@@ -335,7 +335,7 @@ def test_name_region_itself_keeps_the_region_name_rule(name):
     check first. It is the backstop for step 5a's imagine intent."""
     import numpy as np  # noqa: PLC0415
 
-    from simcore.core.grid import Footprint  # noqa: PLC0415
+    from simcore.core.regions import Footprint  # noqa: PLC0415
 
     grid = Scene((2.0, 2.0, 2.0)).build(MATERIALS, dx_m=0.2)
     mask = np.zeros(grid.shape, dtype=np.bool_)

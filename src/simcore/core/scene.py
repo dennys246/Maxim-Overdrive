@@ -21,10 +21,11 @@ from typing import Any, Literal
 from simcore.core import topology
 from simcore.core.checks import MAXIM_TARGET_ALIASES, entity_key, shown
 from simcore.core.fields import CONSTRUCTION
-from simcore.core.geometry import MAX_LENGTH_M, Mask, whole_micrometres
-from simcore.core.grid import REGION_NAME, Bounds, Footprint, MaterialGrid, Point
+from simcore.core.geometry import MAX_LENGTH_M, Mask, Point, whole_micrometres
+from simcore.core.grid import MaterialGrid
 from simcore.core.materials import MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.regions import REGION_NAME, Bounds, Footprint
 from simcore.core.schema import Field, Format, Identity, ListOf, Nested, Real, Schema, Tagged, Text, Vector, Whole
 from simcore.core.writers import claim
 

@@ -13,95 +13,26 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass, field
-from functools import cached_property
 from types import MappingProxyType
-from typing import NoReturn, Protocol
+from typing import NoReturn
 
 import numpy as np
 import numpy.typing as npt
 
 from simcore.core import fields as registry
-from simcore.core.checks import MAXIM_TARGET_ALIASES, entity_key, finite_real, shown
+from simcore.core.checks import entity_key, finite_real, shown
 from simcore.core.debris import Debris, booked, checked, nothing_destroyed
 from simcore.core.geometry import Field, GridGeometry, Mask, whole_micrometres
 from simcore.core.materials import AIR_ID, MaterialTable
 from simcore.core.readonly import frozen
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.schema import Text
+from simcore.core.regions import Footprint, Region, RegionEntry, new_row
 from simcore.core.window import WindowOwner
 from simcore.core.writers import Gate, WindowClosed, WriterToken
-
-# The one rule for a region's name, whoever names it (a scene file, an imagined object, code): printable, bounded,
-# and never a name Maxim resolves to the agent itself (step 3b(b) delta review, D-S1, D-S2).
-REGION_NAME = Text(reserved=tuple(MAXIM_TARGET_ALIASES))
 
 # Topology's fields: never handed out writable, so they change only through its edits, which count its batches.
 _EDITED_ONLY = frozenset({"material", "original_material", "region_id"})
 _TABLES = frozenset({"regions", "debris_pool", "air_fill"})  # Topology's non-cell fields
-MAX_REGION_ID = 2**16 - 1  # region_id is u16 (sim_core.md §7); id 0 is unowned. judge refuses before Topology would
-
-
-# A region's authored extent in metres, (min corner, max corner). It is kept beside the region's cells because the
-# cells depend on the grid spacing and the authored bounds don't, so anything that asks "is this point on the region?"
-# gets the same answer at every spacing.
-Bounds = tuple[tuple[float, float, float], tuple[float, float, float]]
-Point = tuple[float, float, float]
-
-
-@dataclass(frozen=True)
-class Footprint:
-    """A region's authored shape in metres: its bounding box and its volume-weighted centroid."""
-
-    bounds_m: Bounds
-    centroid_m: Point
-
-
-@dataclass(frozen=True)
-class RegionEntry:
-    """A row of the region table (sim_core.md §7): the region's id in ``region_id``, its authored footprint, and
-    whether it was solid when named. Ids are given in naming order from 1 and never reused (no region is removed)."""
-
-    id: int
-    footprint: Footprint
-    solid: bool  # made of a solid material when named; air regions (rooms, doorways) never own a strike point
-
-
-@dataclass(frozen=True)
-class Region(RegionEntry):
-    """A named part of the world. ``cells`` move with the grid spacing (and lose cells to later paints);
-    ``footprint``, the authored shape, doesn't, so "where is it" and "is this point on it" get the same answer at
-    every spacing. The cells are the region's ``region_id`` cells (world_v2.md §2.4's one accessor), found once, when
-    first read, from ``ids``: a read-only array (the store's owner at rest, its frozen view in a window), so a region
-    is a snapshot of the moment it was taken and no holder can write the ids through it."""
-
-    ids: npt.NDArray[np.generic] = field(compare=False, repr=False)
-
-    def __post_init__(self) -> None:
-        if self.ids.flags.writeable:
-            raise ValueError("a region reads a read-only region_id (boundaries §5.1)")
-
-    @cached_property
-    def cells(self) -> Mask:
-        # Frozen means deep (boundaries §5.1): a read-only mask, so no holder can repaint the region through it.
-        return frozen(self.ids == self.id)
-
-
-class CellState(Protocol):
-    """What a reduction over a region reads: a grid at rest, or a published frame (``simcore.core.frames``)."""
-
-    @property
-    def material(self) -> npt.NDArray[np.uint8]: ...
-
-    @property
-    def original_material(self) -> npt.NDArray[np.uint8]: ...
-
-    @property
-    def integrity(self) -> npt.NDArray[np.float32]: ...
-
-    @property
-    def regions(self) -> Mapping[str, Region]: ...
-
 
 # What a cell window's rollback restores: the channels, the region table, the versions, the topology version and the
 # debris pool with its air fill (frozen values, restored by reference).
@@ -442,18 +373,10 @@ class MaterialGrid(GridGeometry, CellStore):
         self._edited = True  # a new name changes the table even when it takes no cell
 
     def _new_region(self, region: str, footprint: Footprint, *, solid: bool) -> int:
-        """A new row of the region table for ``region``, or a Refused: its name broken or taken under Maxim's name
-        normalisation, or no id left. Ids are given in naming order from 1 (sim_core.md §7)."""
-        REGION_NAME.convert(region, "a region's name")
-        clash = next((r for r in self._regions if entity_key(r) == entity_key(region)), None)
-        if clash is not None:
-            message = f"region {shown(region)} already exists" + ("" if clash == region else f" (as {shown(clash)})")
-            raise Refused(message, code=RefusalCode.NAME_TAKEN)
-        rid = len(self._regions) + 1  # no region is ever removed, so the count is the highest id
-        if rid > MAX_REGION_ID:
-            raise Refused(f"a world holds at most {MAX_REGION_ID} regions", code=RefusalCode.OUT_OF_RANGE)
-        self._regions[region] = RegionEntry(rid, footprint, solid)
-        return rid
+        """Adds ``region``'s row to the table and returns its id, or a Refused (``regions.new_row``'s rules)."""
+        row = new_row(self._regions, region, footprint, solid=solid)
+        self._regions[region] = row
+        return row.id
 
     def destroy(self, mask: Mask) -> int:
         """Turn solid cells in ``mask`` to air, booking their mass and heat to the debris pool and the air that fills

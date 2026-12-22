@@ -20,11 +20,11 @@ import numpy as np
 import pytest
 
 from maxim_overdrive import data
-from simcore.core import fields, topology
-from simcore.core import grid as grid_module
-from simcore.core.grid import MaterialGrid, Region
+from simcore.core import fields, regions, topology
+from simcore.core.grid import MaterialGrid
 from simcore.core.intents import Extinguish, Ignite, Strike
 from simcore.core.readonly import frozen
+from simcore.core.regions import Region
 from simcore.core.scene import Box, Scene, constructing
 from simcore.core.world import HeatSource, World
 from simcore.core.writers import WindowClosed
@@ -882,7 +882,7 @@ def test_cells_of_another_shape_than_the_grids_are_refused():
 def test_a_world_out_of_region_ids_refuses_another_region(monkeypatch):
     # region_id is u16 (sim_core.md §7): the 65,536th region has no id. Lowered here to the regions the scene names.
     g = _world().grid
-    monkeypatch.setattr(grid_module, "MAX_REGION_ID", len(g.regions))
+    monkeypatch.setattr(regions, "MAX_REGION_ID", len(g.regions))
     corner = np.zeros(g.shape, dtype=np.bool_)
     corner[0, 0, 0] = True
     footprint = next(iter(g.regions.values())).footprint

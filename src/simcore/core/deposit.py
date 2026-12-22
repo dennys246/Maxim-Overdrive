@@ -19,8 +19,8 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from simcore.core.exposure import Point, Share, Source
-from simcore.core.geometry import Field
+from simcore.core.exposure import Share, Source
+from simcore.core.geometry import Field, Point
 from simcore.core.grid import MaterialGrid
 from simcore.core.readonly import frozen
 

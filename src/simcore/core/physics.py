@@ -19,7 +19,8 @@ from collections.abc import Iterable, Iterator, Sequence
 from simcore.core import damage, heat, topology
 from simcore.core.exposure import Exposure, Source
 from simcore.core.fields import FIELDS, LAW_NAMES, cell_fields, requests_of
-from simcore.core.grid import MaterialGrid, Point
+from simcore.core.geometry import Point
+from simcore.core.grid import MaterialGrid
 from simcore.core.law import STATELESS, Cadence, Changes, Law, LawInputs, LawState, Load, LoadEffect
 from simcore.core.stepping import substep_loop
 from simcore.core.work import Work

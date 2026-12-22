@@ -78,7 +78,8 @@ On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Ch
   can make writable), `limits.py` (`ActionLimits`), `writers.py` (writers as tokens their owners claim, and the gate:
   who may read and write inside the window), `window.py` (the window's lifecycle: one owner, commit or roll back),
   `grid.py` (cells: one array per registry cell field, `region_id` each cell's one owner, read-only at rest, written
-  only inside `writing()`), `topology.py` (the one owner of world edits:
+  only inside `writing()`), `regions.py` (the region table's rows, the one rule for a region's name, and the next
+  row's id), `topology.py` (the one owner of world edits:
   paint, name and destroy requests, applied per batch), `scene.py` (authoring in metres; `constructing`, construction's
   window), `law.py` (what a law is: cadence, reads, writes, `step`), `stepping.py` (the substep loop), `heat.py` and
   `damage/` (the laws, one module each, and damage's load resolvers; no law imports another), `exposure.py`

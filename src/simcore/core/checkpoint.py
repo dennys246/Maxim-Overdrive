@@ -22,10 +22,11 @@ from simcore.core.config import SimConfig
 from simcore.core.debris import Debris
 from simcore.core.exposure import Share, Source, SourceExposure
 from simcore.core.frames import Frame
-from simcore.core.grid import MaterialGrid, RegionEntry
+from simcore.core.grid import MaterialGrid
 from simcore.core.inputs import Identity
 from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
+from simcore.core.regions import RegionEntry
 from simcore.core.tick_digest import Member
 from simcore.core.world import HeatSource, World
 
