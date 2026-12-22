@@ -392,23 +392,6 @@ def test_a_named_region_needs_its_authored_bounds(dx_m, materials):
     assert Cylinder((0.5, 0.5), 0.2, (0.0, 1.0), "wood").bounds_m == ((0.3, 0.3, 0.0), (0.7, 0.7, 1.0))
 
 
-def test_a_paint_naming_a_taken_region_is_refused_before_anything_changes(materials):
-    """The split's review, A2: `paint` keeps no copy of the name rule; `regions.new_row` refuses for it, and the
-    refusal still comes before any cell or row is written."""
-    g = MaterialGrid.empty((1.0, 1.0, 1.0), materials, dx_m=0.2)
-    x, _, _ = g.mesh()
-    footprint = Footprint(((0, 0, 0), (0.5, 1, 1)), (0.25, 0.5, 0.5))
-    with constructing(g):
-        paint(g, np.broadcast_to(x < 0.5, g.shape), "wood", region="crate", footprint=footprint)
-    material, owners = g.material.copy(), g.field("region_id").copy()
-    with pytest.raises(Refused, match=r"region 'Crate' already exists \(as 'crate'\)") as refused, constructing(g):
-        paint(g, np.broadcast_to(x >= 0.5, g.shape), "steel", region="Crate", footprint=footprint)
-    assert refused.value.code is RefusalCode.NAME_TAKEN
-    assert list(g.regions) == ["crate"]
-    assert (g.material == material).all()
-    assert (g.field("region_id") == owners).all()
-
-
 def test_new_row_writes_nothing_and_gives_the_next_id():
     """The split's review, Executor N2: `regions.new_row` is pure. It reads a table it can't write (a read-only
     mapping here) and returns the row the next name would take; `taken` and `full` answer by the same rules."""
@@ -460,10 +443,12 @@ def test_a_later_paint_takes_cells_from_earlier_regions_and_a_refused_paint_chan
         paint(g, left, "wood", region="left", footprint=Footprint(((0, 0, 0), (0.6, 1, 1)), (0.3, 0.5, 0.5)))
         paint(g, np.broadcast_to(x >= 0.4, g.shape), "concrete")  # unnamed, and it overlaps "left"
     assert not (g.regions["left"].cells & np.broadcast_to(x >= 0.4, g.shape)).any()
-    before = g.material.copy()
-    with pytest.raises(ValueError, match="already exists"), constructing(g):
-        paint(g, np.ones(g.shape, dtype=bool), "steel", region="left", footprint=g.regions["left"].footprint)
-    assert np.array_equal(g.material, before)  # refused before anything was painted
+    material, owners = g.material.copy(), g.field("region_id").copy()
+    with constructing(g):  # caught inside the window, so a rollback can't hide a write made before the refusal
+        with pytest.raises(ValueError, match="already exists"):
+            paint(g, np.ones(g.shape, dtype=bool), "steel", region="left", footprint=g.regions["left"].footprint)
+        assert np.array_equal(g.material, material)  # refused before anything was painted
+        assert np.array_equal(g.field("region_id"), owners)
 
 
 @pytest.mark.parametrize(
@@ -604,10 +589,15 @@ def test_paint_refuses_a_confusable_name_before_painting(dx_m, materials):
     footprint = Footprint(((0, 0, 0), (0.5, 1, 1)), (0.25, 0.5, 0.5))
     with constructing(g):
         paint(g, np.broadcast_to(x < 0.5, g.shape), "wood", region="crate", footprint=footprint)
-    before = g.material.copy()
-    with pytest.raises(ValueError, match="already exists"), constructing(g):
-        paint(g, np.ones(g.shape, dtype=bool), "steel", region="Crate", footprint=footprint)
-    assert np.array_equal(g.material, before)
+    material, owners = g.material.copy(), g.field("region_id").copy()
+    # Caught inside the window: a rollback on the way out would hide a write made before the refusal.
+    with constructing(g):
+        with pytest.raises(Refused, match=r"region 'Crate' already exists \(as 'crate'\)") as refused:
+            paint(g, np.ones(g.shape, dtype=bool), "steel", region="Crate", footprint=footprint)
+        assert refused.value.code is RefusalCode.NAME_TAKEN
+        assert np.array_equal(g.material, material)
+        assert np.array_equal(g.field("region_id"), owners)
+    assert list(g.regions) == ["crate"]
 
 
 # -- closed schemas: every loader refuses a key it doesn't know, at every level (B12) ----------------------------------

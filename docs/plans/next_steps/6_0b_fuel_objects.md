@@ -5,7 +5,7 @@ insertion and the refusals, with spec v1 and the scene's `fuel:` entries (§5.2)
 imagination budget step, the mass ledger step (O226), the reviewer status pass on `fire_solid.md`'s fold (O208) and the
 fire_solid amendment (O215–O220) have merged, every BLOCKER of that pass and of the amendment's delta rounds set `fixed`
 or `deferred` by a reviewer, or overruled by the owner in a record (O25; `reviews/fire_solid/fold.md`, `amendment.md`)**
-(§0: "6.0b lands after step 5b"; item 3 judges against the budget step's budget); if any hasn't, stop and tell the
+(§0's order before O264; item 3 judges against the budget step's budget); if any hasn't, stop and tell the
 owner. The content store and K1 may run beside you (planning_3 question 6): whichever merges second merges `main` and
 adapts, and names its digest break. 6.1 follows you. O264 overrules this gate for 5b's PRs (3) and (4), and O265 cuts
 the step into six stacked PRs. Follow [`rules.md`](rules.md).
@@ -94,8 +94,8 @@ there then, never here, and edit no section they move before they have.
    `ambient_c` is above chemistry v1's declared T∞,max, with a test; you never declare the cap yourself. If you merge
    first, chemistry v1 lands the refusal with the scene's next version: the second of you to merge owns it.
 6. **The refusal codes** (§5.3), each at its gate with a test and a gate-registry row: the spec and scene codes, the
-   limits codes, `object_ids_exhausted`, and `region_ids_exhausted`, which `regions.new_row` (called by
-   `grid._new_region`) refuses with (6a's open item).
+   limits codes, `object_ids_exhausted`, and `region_ids_exhausted` (6a's open item). Its cap refuses at two sites,
+   `imagination.judge` first (an imagine's reply) and then `regions.new_row` (the scene's paints): change both.
 7. **The digest and ledger** (§5.4), and §6's tests that belong to 6.0b: a fuel-free run's pre-6.0b members' digests
    unchanged, and the `FuelStore` members' tick-digest break named (O219; the replay golden's header changes with items
    4 and 5 too: re-record it on CI's Linux image, O152 (4)); the rebuild digest equals the running digest; Hypothesis

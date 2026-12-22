@@ -360,9 +360,7 @@ class MaterialGrid(GridGeometry, CellStore):
     def name_region(self, region: str, mask: Mask, footprint: Footprint, *, solid: bool) -> None:
         """Name the cells in ``mask`` as a region with its footprint, without changing what they are made of.
 
-        Names must differ under Maxim's name normalisation (``entity_key``), because Maxim resolves an NPC's
-        "crate" to whichever entity normalises to it: two regions "Crate" and "crate" would let a call aimed at one
-        burn the other.
+        The name is held to ``regions.new_row``'s rules, which refuse before any cell is written.
         """
         self._require_edit("a region", "region_id", "regions")
         self._set_cells(

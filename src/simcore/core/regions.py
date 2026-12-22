@@ -78,7 +78,8 @@ def taken(table: Mapping[str, RegionEntry], region: str) -> str | None:
 
 
 def full(table: Mapping[str, RegionEntry]) -> bool:
-    """Whether ``table`` has no id left for another row: ids are given from 1 and never reused (sim_core.md §7)."""
+    """Whether ``table`` has no id left for another row: ids are given from 1 (sim_core.md §7) and never reused
+    (world_model.md §5, F10)."""
     return len(table) >= MAX_REGION_ID
 
 
