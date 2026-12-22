@@ -168,8 +168,11 @@ source_modules = [
 ]  # fmt: skip
 forbidden_modules = [
     "simcore.core.body",
-    "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.motion", "simcore.core.body.part",
+    "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.held_rows",
+    "simcore.core.body.motion", "simcore.core.body.part",
     "simcore.core.body.paths", "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.world",
+    "simcore.core.body.needs", "simcore.core.body.needs.initial", "simcore.core.body.needs.registry",
+    "simcore.core.body.needs.run",
     "simcore.core.items", "simcore.core.kindle", "simcore.core.walk",
     "simcore.core.damage", "simcore.core.damage.loads", "simcore.core.damage.strike", "simcore.core.damage.thermal",
     "simcore.core.debris",
@@ -195,8 +198,11 @@ type = "forbidden"
 source_modules = ["simcore.adapters.sem", "simcore.adapters.sem.**"]
 forbidden_modules = [
     "simcore.core.body", "simcore.core.body.need_files", "simcore.core.body.spec",
-    "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.motion", "simcore.core.body.part",
+    "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.held_rows",
+    "simcore.core.body.motion", "simcore.core.body.part",
     "simcore.core.body.paths", "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.world",
+    "simcore.core.body.needs", "simcore.core.body.needs.initial", "simcore.core.body.needs.registry",
+    "simcore.core.body.needs.run",
     "simcore.core.items", "simcore.core.kindle", "simcore.core.walk",
     "simcore.core.item_types", "simcore.core.lines",
     "simcore.core.checkpoint", "simcore.core.chemistry", "simcore.core.config", "simcore.core.converters",
@@ -279,6 +285,16 @@ forbidden_modules = ["maxim", "simcore.adapters.sem"]
 # The body is reached only from above it (sem_stimuli.md §7.3, 5b): layer 6's modules (the simulation, the applier and
 # the frame publisher), the stimuli and the adapters, whose file gates read `body.spec`'s and `body.need_files`'
 # formats, and the readers of a world's documents and of a join's inline instance, `inputs` and `lines` (O221 R2).
+# The body's own layers (sem_stimuli.md §7.3), top to bottom: a law over the store, the store, the files, the formats.
+# Each lower layer is what a higher one reads, never the reverse (the toy run's `spec -> store` break). contact, tissue,
+# irradiance, sites and geometry join their rows with the modules that bring them (5b PR (3b) and the tissue row).
+[[tool.importlinter.contracts]]
+id = "body-layers"
+name = "the body's modules import only downward: needs, store, need files, spec (sem_stimuli.md §7.3)"
+type = "layers"
+containers = ["simcore.core.body"]
+layers = ["needs", "store", "need_files", "spec"]
+
 # Protected is direct imports only; tests/test_tooling_config.py asserts every allowed importer exists, since a
 # missing one matches nothing.
 [[tool.importlinter.contracts]]

@@ -11,3 +11,8 @@ closes_at: 6.1b, the torch pilot (TP6), deletes its gate, and the 6.2 design res
 Late in a burn the coarsest rig lags (crate integrity 0.550 at 0.2 m vs 0.370 at 0.1 m after 900 s): a coarse cell
 degrades as one block. Onset agrees to within 5%. It falls below 0.7 at 830 s at 0.2 m against 629.5 s at 0.1 m
 (31.9%, the bar 15%; 2026-11-22).
+- **On `kindle`** (5b PR (3a), O260 R1, 2026-12-22): the gate's fires are 60 kW pilots kindled on the crate's top face
+  and the wall's face (`tests/_kindled.py`), since no v1 log carries `ignite`. The crate falls below 0.7 at 559.5 s at
+  0.2 m against 483.5 s at 0.1 m (15.7%, red by 3.5 s of the bar's 72.5 s), and below 0.5 at 762.5 s against
+  1676.5 s, the coarse grid first. The margin is thin: a fire-physics change that flips this gate may have moved the
+  times by seconds without closing the lag, so a flip is a prompt to re-measure both levels, not a fix.

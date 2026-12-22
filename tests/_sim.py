@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable, Sequence
 
 from simcore.core import imagination
 from simcore.core.applier import Outcome
+from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.intents import RECORD_KIND_OF, Action, LogRecord
 from simcore.core.law import Law
 from simcore.core.limits import ActionLimits
@@ -30,7 +31,13 @@ def make(
     config: SimConfig = T3,
     laws: Sequence[Law] = DEFAULT_LAWS,
 ) -> Simulation:
-    return Simulation.from_scene(scene, materials, dx_m=dx_m, config=config, limits=limits, laws=laws)
+    needs = no_needs(config)
+    return Simulation.from_scene(scene, materials, dx_m=dx_m, config=config, limits=limits, needs=needs, laws=laws)
+
+
+def no_needs(config: SimConfig = T3) -> NeedRegistry:
+    """The empty need registry, at ``config``'s tick: shipped play's until 5b PR (3b) registers warmth."""
+    return NeedRegistry(tick_us=config.tick_us)
 
 
 def record(action: Action, target: str, *, tick: int, seq: int = 0, actor: int = 1, us: int = 0) -> LogRecord:

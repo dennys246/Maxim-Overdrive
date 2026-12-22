@@ -20,6 +20,8 @@ from simcore.core import fields
 from simcore.core.applier import Applier, Outcome
 from simcore.core.body import motion
 from simcore.core.body.digest_rows import members as body_members
+from simcore.core.body.needs.registry import NeedRegistry
+from simcore.core.body.needs.run import laws as need_laws
 from simcore.core.body.part import BodiesPart
 from simcore.core.body.paths import check_placements
 from simcore.core.body.spec import BODY_INSTANCE
@@ -86,20 +88,22 @@ class Simulation:
         world: World,
         *,
         config: SimConfig,
+        needs: NeedRegistry,
         laws: Sequence[Law] = DEFAULT_LAWS,
         rows: Sequence[Row] = (),
         body: BodyContent | None = None,
     ) -> None:
         """A simulation of the authored ``world`` at tick 0, published as frame 0, as `from_scene` builds it. A state
         from later in a run enters only through `restore`, at its own tick (sim_core.md §2), so cells that are not a new
-        world's (`MaterialGrid.authored`) are refused here."""
+        world's (`MaterialGrid.authored`) are refused here. ``needs`` is the need registry (bodies.md §8.2): the
+        shipped needs, or a test's; its laws step after ``laws`` and its fields join the registry."""
         if not world.grid.authored:
             raise ValueError("these cells are not a new world's: a state from later in a run enters through restore")
         exposure = SourceExposure(world.sources, tick=1)  # construction's sources stand from tick 1
-        state = BodyState(body if body is not None else BodyContent())  # the scene's items, no body yet
+        state = BodyState(body if body is not None else BodyContent(), needs=needs)  # the scene's items, no body yet
         check_placements(state.content, state.navigation.solids(world.grid))
         frame0 = Frame(CellFrame.of(world.grid, 0, tick=0, time_us=0), _part(state, ()))
-        self._adopt(world, config, laws, rows, tick=1, exposure=exposure, first=frame0, body=state)
+        self._adopt(world, config, laws, rows, tick=1, exposure=exposure, first=frame0, body=state, needs=needs)
 
     @classmethod
     def restore(
@@ -135,6 +139,7 @@ class Simulation:
             members=checkpoint.members,
             named=checkpoint.named,
             body=BodyState.restored(checkpoint.bodies),
+            needs=checkpoint.bodies.needs,  # the run's: the checkpoint carries them
         )
         return sim
 
@@ -149,6 +154,7 @@ class Simulation:
         exposure: SourceExposure,
         first: Frame,
         body: BodyState,
+        needs: NeedRegistry,
         members: tuple[Member, ...] | None = None,
         named: Identity | None = None,
     ) -> None:
@@ -159,8 +165,11 @@ class Simulation:
         and no other simulation can own them."""
         self._world, self._config, self._exposure, self._body = world, config, exposure, body
         self._events: tuple[Event, ...] = ()  # the last tick's bodies-part events, published with its frame
-        self._physics = physics = Physics(world.grid, laws)
-        self._laws = tuple(laws)  # checked by Physics; the identity names them in order
+        if needs.tick_us != config.tick_us:
+            raise ValueError(f"the need registry is at {needs.tick_us} us a tick, this world at {config.tick_us}")
+        self._needs, self._fields = needs, (*fields.FIELDS, *needs.fields)
+        self._laws = (*laws, *need_laws(needs))  # §4.1: need laws in need order, then couplings
+        self._physics = physics = Physics(world.grid, self._laws, fields=self._fields)  # checks them
         ticking = [law for law in self._laws if law.cadence is Cadence.PER_TICK]
         self._ticking = bool(ticking)  # every tick then runs: its per-tick laws step in its window
         cells = {f.name for f in fields.cell_fields()}  # and copies the cells only for one that edits them (O195)
@@ -188,6 +197,7 @@ class Simulation:
         dx_m: float,
         config: SimConfig,
         limits: ActionLimits,
+        needs: NeedRegistry,
         laws: Sequence[Law] = DEFAULT_LAWS,
         rows: Sequence[Row] = (),
         body: BodyContent | None = None,
@@ -197,7 +207,7 @@ class Simulation:
         ``body`` is what bodies and items are made from (none: no body can join, and the scene places no item).
         Every law's caches are built here, eagerly, at rest (§2)."""
         world = World(scene.build(materials, dx_m=dx_m), limits=limits)
-        return cls(world, config=config, laws=laws, rows=rows, body=body)
+        return cls(world, config=config, needs=needs, laws=laws, rows=rows, body=body)
 
     @classmethod
     def from_documents(
@@ -206,6 +216,7 @@ class Simulation:
         *,
         dx_m: float,
         config: SimConfig,
+        needs: NeedRegistry,
         laws: Sequence[Law] = DEFAULT_LAWS,
         rows: Sequence[Row] = (),
     ) -> Simulation:
@@ -214,7 +225,7 @@ class Simulation:
         (boundaries.md §2.2), makes a world an intent log can name."""
         inputs = build(documents, tick_us=config.tick_us)
         world = World(inputs.scene.build(inputs.materials, dx_m=dx_m), limits=inputs.limits)
-        sim = cls(world, config=config, laws=laws, rows=rows, body=inputs.body)
+        sim = cls(world, config=config, needs=needs, laws=laws, rows=rows, body=inputs.body)
         cls._name(sim, inputs.identity)  # the class naming its own new instance
         return sim
 
@@ -229,7 +240,11 @@ class Simulation:
         simulation built without its documents (`from_scene`, or `restore` without them) has none."""
         if self._named is None:
             raise ValueError("a simulation built without its documents has no identity a log can name")
-        registry = {"fields": [asdict(f) for f in fields.FIELDS], "inputs": [asdict(i) for i in fields.INPUTS]}
+        registry = {
+            "fields": [asdict(f) for f in self._fields],
+            "inputs": [asdict(i) for i in fields.INPUTS],
+            **self._needs.document(),  # the need and coupling files (§6.3): the registry they join (bodies.md §8.2)
+        }
         return {
             **self._named.document(),
             "dx_um": whole_micrometres(self._world.grid.dx, "dx_m"),
@@ -366,7 +381,8 @@ class Simulation:
             outcomes = tuple(self._applier.apply_record(r, t, sources=sources, resolve=resolve) for r in batch)
             motion.step(t, sources)  # step 2: bodies move, items rest, expired pilots end
             exposure.end_tick(tick, sources)
-            self._physics.run_tick(self._config.tick_seconds, cells=cells)  # §4.1's step 3: before physics
+            held = self._body.points  # other needs' fields and plant inputs as the tick found them (bodies.md §8.2)
+            self._physics.run_tick(self._config.tick_seconds, cells=cells, tick=tick, store=t.points, held=held)
             lanes = self._lane_digests()  # §4.1's step 4: what the tick's stimuli read, before physics
             if physics:
                 substeps = self._physics.run(
@@ -435,4 +451,4 @@ def _lifecycle(record: Record) -> tuple[int, int] | None:
 
 
 def _part(body: BodyState, events: Sequence[Event]) -> BodiesPart:
-    return BodiesPart.of(body.bodies, body.items, body.pilots, events)
+    return BodiesPart.of(body, events)

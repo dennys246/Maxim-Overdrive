@@ -13,6 +13,7 @@ import yaml
 
 from simcore.adapters.loaders import read_yaml
 from simcore.core import acts
+from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.body.spec import BodyInstance
 from simcore.core.config import T3, SimConfig
 from simcore.core.imagination import Imagine
@@ -25,6 +26,7 @@ from simcore.core.scene import Box
 from simcore.core.simulation import Simulation, TickReport
 from simcore.core.stimuli.lanes import Row
 from simcore.host.recorder import Recorder
+from tests._sim import no_needs
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -74,19 +76,24 @@ def join(actor: int, *, tick: int, key: str) -> Join:
     return Join(apply_tick=tick, actor_id=actor, body_key=key, archetype="human", spawn="runner", instance=INSTANCE)
 
 
-TICKS = 40  # the session's length: its last record applies at tick 38
+TICKS = 74  # the session's length: its last record applies at tick 72
 
 SHED = Imagine("shed", (3.0, 2.0, 0.4), (Box((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), "wood"),))
 WALL_POINT = (1500, 400, 1200)  # on wall_south's north face, in reach of a body standing at (1500, 900)
+UNDER_TORCH = Strike(5.0e6, 0.2, (2.7, 1.5, 0.3))  # opens the floor under the torch dropped at tick 20: it re-rests
+POST = Imagine("post", (2.6, 0.6, 0.4), (Box((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), "wood"),))  # across a walk under way
 
 
 def session() -> dict[int, list[Record]]:
-    """Forty ticks in vocabulary v1: a body joins with its torch and its agent reports ready, walks to the south wall
-    and kindles it, a wall is struck, a shed imagined and the wall struck again, destroying cells, a second body joins
-    and its agent fails, the first walks to the extinguisher, crouches, drops its torch and grabs the extinguisher,
-    looks, stands, walks back and douses its own pilot, holds a direction and stops, and leaves. Refused at stage 2
-    (kept in the log, recomputed on replay): a douse with a torch (``act_not_offered``), a ``regulate``
-    (``no_regulation``) and an act in its actor's ``leave`` tick."""
+    """Seventy-four ticks in vocabulary v1: a body joins with its torch and its agent reports ready, walks to the south
+    wall and kindles it, a wall is struck, a shed imagined and the wall struck again, destroying cells, a second body
+    joins and its agent fails, the first walks to the extinguisher, crouches, drops its torch and grabs the
+    extinguisher, looks, stands, walks back and douses its own pilot, holds a direction and stops, and leaves; then the
+    second body's agent readies, a strike opens the floor under the dropped torch, which re-rests, and that body walks,
+    kindles a pilot that expires, walks on round a post imagined across its path (a replan) and holds a direction that
+    slides along wall_south (5b PR (2)'s Determinism N1). Refused at stage 2 (kept in the log, recomputed on replay): a
+    douse with a torch (``act_not_offered``), a ``regulate`` (``no_regulation``) and an act in its actor's ``leave``
+    tick."""
     return {
         1: [join(1, tick=1, key="runner_a"), AgentReady(apply_tick=1, actor_id=1, npc="runner_a")],
         2: [act(acts.MoveTo((1500, 900)), tick=2, seq=1)],
@@ -107,6 +114,16 @@ def session() -> dict[int, list[Record]]:
         34: [act(acts.Move((1, 0)), tick=34, seq=12)],
         36: [act(acts.Move(None), tick=36, seq=13)],
         38: [Leave(apply_tick=38, actor_id=1), act(acts.Gaze(0, 0), tick=38, seq=14)],
+        39: [AgentReady(apply_tick=39, actor_id=2, npc="runner_b")],
+        40: [
+            act(acts.MoveTo((1500, 900)), tick=40, seq=2, actor=2),
+            record(UNDER_TORCH, "floor", tick=40, seq=4, actor=9),
+        ],
+        52: [act(acts.Kindle(WALL_POINT, 5), tick=52, seq=3, actor=2)],  # expires at tick 57
+        53: [act(acts.MoveTo((4500, 900)), tick=53, seq=4, actor=2)],
+        54: [record(POST, "post", tick=54, seq=5, actor=9)],  # blocks the walk, replanned at tick 59
+        62: [act(acts.Move((-1000, -1000)), tick=62, seq=5, actor=2)],  # slides west along wall_south from tick 67
+        72: [act(acts.Move(None), tick=72, seq=6, actor=2)],
     }
 
 
@@ -116,17 +133,20 @@ def start(
     config: SimConfig = T3,
     laws: Sequence[Law] = DEFAULT_LAWS,
     rows: Sequence[Row] = (),
+    needs: NeedRegistry | None = None,
 ) -> Simulation:
-    """``docs``' world at construction, under ``laws`` (the splitting bar's reversed tuple, say), with ``rows``."""
+    """``docs``' world at construction, under ``laws`` (the splitting bar's reversed tuple, say), with ``rows`` and
+    ``needs`` (none: no need, as shipped play until 5b PR (3b))."""
     docs = documents() if docs is None else docs
-    return Simulation.from_documents(docs, dx_m=DX_M, config=config, laws=laws, rows=rows)
+    needs = no_needs(config) if needs is None else needs
+    return Simulation.from_documents(docs, dx_m=DX_M, config=config, needs=needs, laws=laws, rows=rows)
 
 
 def unnamed() -> Simulation:
     """The alley's world built without its documents (`from_scene`): a simulation with no identity to log."""
     inputs = build(documents(), tick_us=T3.tick_us)
     return Simulation.from_scene(
-        inputs.scene, inputs.materials, dx_m=DX_M, config=T3, limits=inputs.limits, body=inputs.body
+        inputs.scene, inputs.materials, dx_m=DX_M, config=T3, needs=no_needs(T3), limits=inputs.limits, body=inputs.body
     )
 
 

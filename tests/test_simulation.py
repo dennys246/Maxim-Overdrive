@@ -27,7 +27,7 @@ from simcore.core.materials import AIR_ID
 from simcore.core.scene import Box, Scene
 from simcore.core.simulation import T3, SimConfig, Simulation
 from simcore.core.world import HeatSource, World
-from tests._sim import physics_steps, ticks, world_of
+from tests._sim import no_needs, physics_steps, ticks, world_of
 from tests.conftest import FAST_SPACINGS
 from tests.test_determinism import FIRE_W, LIMITS, MATERIALS, SCENE, digest
 
@@ -44,7 +44,9 @@ def _record(params, *, tick=1, target="crate", us=0, actor=1, seq=0, kind=None):
 
 
 def _sim(dx_m=0.2, config=T3, **kwargs):
-    return Simulation.from_scene(SCENE, MATERIALS, dx_m=dx_m, config=config, limits=LIMITS, **kwargs)
+    return Simulation.from_scene(
+        SCENE, MATERIALS, dx_m=dx_m, config=config, needs=no_needs(config), limits=LIMITS, **kwargs
+    )
 
 
 # --- SimConfig ---
@@ -152,7 +154,7 @@ def test_cells_another_simulation_owns_are_refused_in_any_world_so_time_has_one_
     world = world_of(first)
     for again in (world, World(world.grid, limits=world.limits, sources=world.sources)):
         with pytest.raises(ValueError, match="already have their simulation"):
-            Simulation(again, config=T3)
+            Simulation(again, config=T3, needs=no_needs(T3))
     ticks(first, 2)  # the world's own simulation still owns it: its tick 5 runs physics and publishes
     assert (first.tick, first.frames.latest.tick) == (6, 5)
 
@@ -169,8 +171,8 @@ def test_a_construction_that_raised_leaves_the_cells_free_for_a_retry(laws, sour
     # Delta 3 D3-N1 and delta 4 D4-N1: adopting before every refusal had run left the cells owned by no simulation.
     grid = SCENE.build(MATERIALS, dx_m=0.2)
     with pytest.raises(ValueError, match=match):
-        Simulation(World(grid, limits=LIMITS, sources=sources), config=T3, laws=laws)
-    assert Simulation(World(grid, limits=LIMITS), config=T3).tick == 1
+        Simulation(World(grid, limits=LIMITS, sources=sources), config=T3, needs=no_needs(T3), laws=laws)
+    assert Simulation(World(grid, limits=LIMITS), config=T3, needs=no_needs(T3)).tick == 1
 
 
 def test_cells_are_never_copied_so_no_two_simulations_share_their_versions():
@@ -347,7 +349,7 @@ def test_a_strike_on_a_region_destroyed_earlier_in_the_tick_applies_and_destroys
     # only, never destruction, whose survivors depend on the grid spacing (PR 4a review, Exec S2: a cell rule flipped
     # between strike 29 at 0.2 m and 30 at 0.1 m). So the second strike is accepted at every spacing, with nothing
     # left to hit.
-    sim = Simulation.from_scene(BLOCK, MATERIALS, dx_m=dx_m, config=T3, limits=LIMITS)
+    sim = Simulation.from_scene(BLOCK, MATERIALS, dx_m=dx_m, config=T3, needs=no_needs(T3), limits=LIMITS)
     first, second = sim.step([_record(BIG, target="block", seq=0), _record(BIG, target="block", seq=1)]).outcomes
     if not first.effects[0].destroyed_cells or sim.frames.latest.cells.solid.any():  # a precondition
         raise RuntimeError("the first strike left the block standing: the test can't reach its bar")

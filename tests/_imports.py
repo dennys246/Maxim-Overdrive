@@ -168,6 +168,7 @@ _NAMES_CORE = frozenset({
     "unicodedata.category", "unicodedata.digit", "unicodedata.normalize",
     "heapq.heappop", "heapq.heappush", "math.isqrt", "numpy.cumsum", "numpy.dtype", "numpy.int32",  # 5b: walking
     "numpy.clip", "numpy.int64", "numpy.maximum", "numpy.meshgrid", "numpy.minimum",  # 5b: the vectorised walk grid
+    "numpy.ones", "numpy.all", "numpy.rint", "contextlib.AbstractContextManager",  # 5b: legs, needs, wire rows
 })  # fmt: skip
 
 # the file gate: paths, and strict YAML through a SafeLoader subclass

@@ -147,9 +147,8 @@ A player's gaze is sent on change and coalesced (tile §3.4), never at frame rat
   a solid truth cell (`space_taken`). The applier records the drop point. The motion step (step 2) rests the item on
   the top face of the first solid truth cell at or below it, in integer mm rounded half to even, and re-rests every resting
   item when `topology_version` moves, so the applier writes no outcome (`sim_core.md` §5.1). Cells are half-open.
+  An `imagine` that would bury a resting item's point or block a standing body is refused `space_taken` (O262).
 - **`leave`** drops the held item at the body's feet, to rest in step 2.
-- **Neither act has a wire message yet:** each joins as a versioned addition with its first client caller (tile
-  §3.3).
 
 ### 5.3 A held thing's acts
 

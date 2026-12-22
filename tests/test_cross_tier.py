@@ -26,6 +26,7 @@ from simcore.core.law import STATELESS, Cadence, Changes, LawInputs
 from simcore.core.scene import Box, Scene
 from simcore.core.simulation import SimConfig
 from simcore.verify import Run, agrees, same_class_under_refinement
+from tests._kindled import CRATE, WALL, Kindled
 from tests._sim import SteppingPort, make, physics_steps, record, world_of
 from tests.conftest import FAST_SPACINGS, TIERED_FAST_SPACINGS, TIERED_SPACINGS
 
@@ -95,8 +96,16 @@ BADLY_BURNED = 0.7  # the level test_fire_outcomes_agree_across_rigs asserts eve
 TIME_TOL = 0.15  # tile_and_client.md §6.3 item 8: a crack-like time converges within 15% of the finer grid's
 
 
-def _time_below(dx_m, materials, level, *, refine=1):
-    return _burn(dx_m, materials, refine=refine, levels=(level,))[3][level]
+def _kindled_time_below(dx_m, level, *, power_w=60_000.0, limit_s=1800.0):
+    """When the crate first reads under ``level``, with fires kindled on the crate and the wall as shipped play lights
+    them (`tests/_kindled.py`, O260 R1): world seconds from the kindle at the physics step's end. A refused kindle,
+    or a crate that never falls that far, raises RuntimeError, not a gate's raises= type."""
+    fire = Kindled((CRATE, WALL), power_w=power_w, radius_m=0.3, dx_m=dx_m, config=SimConfig())
+    for k in range(1, round(limit_s / STEP_S) + 1):
+        fire.physics_steps(1)
+        if _integrity(fire.sim, "crate") < level:
+            return k * STEP_S
+    raise RuntimeError(f"the crate never fell below {level} in {limit_s} s at {dx_m} m")
 
 
 @pytest.mark.xfail(
@@ -104,15 +113,15 @@ def _time_below(dx_m, materials, level, *, refine=1):
     raises=AssertionError,
     reason=(
         "Known gap `late-in-a-burn-the-coarsest-rig-lags` (docs/known_gaps.md): "
-        "the coarsest rig lags in the burn, because a coarse cell degrades as one "
-        "block. Measured 2026-11-22 through Simulation.step at the 0.5 s step: the crate falls below 0.7 at 830 s at "
-        "0.2 m against 629.5 s at 0.1 m (31.9%, against tile §6.3's 15%); below 0.5 the lag is 916.5 s against 811 s "
-        "(13.0%). In 6 s turns it was turn 137 against 104. The fix is the reconstructed burn rate (roadmap Phase 2, "
-        "'Close the known gap'); this gate then flips and must be removed."
+        "the coarsest rig lags in the burn, because a coarse cell degrades as one block. Measured 2026-12-22 with "
+        "60 kW fires kindled on the crate's top face and the wall's face: the crate falls below 0.7 at 559.5 s at "
+        "0.2 m against 483.5 s at 0.1 m (15.7%, against tile §6.3's 15%); below 0.5 at 762.5 s against 1676.5 s, the "
+        "coarse grid first. With v0's ignite at the centroids it was 830 s against 629.5 s (31.9%). The fix is the "
+        "reconstructed burn rate (roadmap Phase 2, 'Close the known gap'); this gate then flips and must be removed."
     ),
 )
-def test_the_crate_is_badly_burned_at_the_same_time_at_every_rig(materials):
-    when = agrees(lambda dx_m: _time_below(dx_m, materials, BADLY_BURNED), sorted(FAST_SPACINGS, reverse=True))
+def test_the_crate_is_badly_burned_at_the_same_time_at_every_rig():
+    when = agrees(lambda dx_m: _kindled_time_below(dx_m, BADLY_BURNED), sorted(FAST_SPACINGS, reverse=True))
     assert when.errors[0] <= TIME_TOL * when.values[-1], when
 
 
@@ -157,16 +166,20 @@ def test_a_fierce_fire_never_heats_any_cell_past_the_flame_temperature(spacings,
     raises=AssertionError,
     reason=(
         "Known gap `fires-don-t-consume-fuel-once-nothing-solid-is-left-under-a` (docs/known_gaps.md): "
-        "fires don't consume fuel. Once no solid is left under a fire, the deposit "
-        "puts its power into air. Measured 2026-11-22 through Simulation.step: a cell passes 2000 C at 243 s at 0.2 m "
-        "and 201.5 s at 0.1 m, and peaks at 423,810 C and 578,046 C by 360 s (in 6 s turns: 207,350 C at 0.2 m by "
-        "turn 50). Fix before the Phase 1 crate scenario is gated; this gate then flips and must be removed."
+        "fires don't consume fuel. Once no solid is left under a fire, the deposit puts its power into air. Measured "
+        "2026-12-22 with a 500 kW fire kindled on the crate's top face: a cell passes 2000 C at 207.5 s at 0.2 m and "
+        "126 s at 0.1 m, and peaks at 530,973 C and 836,639 C by 360 s (with v0's ignite at the centroid: 243 s, "
+        "201.5 s, 423,810 C and 578,046 C). Fix before the Phase 1 crate scenario is gated; this gate then flips and "
+        "must be removed."
     ),
 )
-def test_a_fire_that_has_burned_its_fuel_stops_heating(materials):
-    for dx_m in FAST_SPACINGS:
-        sim = _lit(dx_m, materials, ("crate",), 500_000.0)  # a refused ignite raises RuntimeError, not the gate's type
-        peak = _peak(sim, 360.0)  # 60 turns
+def test_a_fire_that_has_burned_its_fuel_stops_heating():
+    for dx_m in FAST_SPACINGS:  # a refused kindle raises RuntimeError, not the gate's type
+        fire = Kindled((CRATE,), power_w=500_000.0, radius_m=0.3, dx_m=dx_m, config=SimConfig())
+        peak = 0.0
+        for _ in range(round(360.0 / STEP_S)):  # 60 turns
+            fire.physics_steps(1)
+            peak = max(peak, float(np.max(fire.sim.frames.latest.cells.temperature)))
         assert peak < WOOD_FLAME_C, (dx_m, peak)
 
 

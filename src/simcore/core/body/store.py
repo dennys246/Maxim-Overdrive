@@ -5,15 +5,24 @@ A row holds the actor table's columns but ``held``, which the item table decides
 that decides a later tick: a held direction, a path's waypoints and target, and the ``cause`` of the intent driving it
 (the efference copy, tile §3.1). Rows run in ascending ``actor_id``. The table changes only through a draft that
 `Simulation` commits after the tick's window has, as `simcore.core.items` does; its writers are the applier's join,
-leave and body acts and the motion step (`boundaries.md` §6.4). ``body_points`` fields join with the need registry
-(5b PR 3), so this PR's rows have none.
+leave and body acts and the motion step (`boundaries.md` §6.4).
+
+`Points` holds the ``body_points`` fields (`sem_stimuli.md` §3.1): each registered need's stores, effectors and plant
+inputs, one array per actor over its site set's points, behind the store's own window (`PointsDraft`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from types import MappingProxyType
+
+import numpy as np
+import numpy.typing as npt
+
+from simcore.core.fields import STORE
+from simcore.core.writers import UndeclaredWriter, holds
 
 IDLE, HELD, PATH = 0, 1, 2  # `motion` (tile §2.2)
 NO_PATH, WALKING, ARRIVED, BLOCKED = 0, 1, 2, 3  # `path_state`
@@ -91,3 +100,122 @@ class Bodies:
         if (rows, draft.last_actor_id) != (dict(self._rows), self._last):
             self._rows, self._last = MappingProxyType(rows), draft.last_actor_id
             self._version += 1
+
+
+# -- the body_points fields (sem_stimuli.md §3.1; sim_core.md §2, §6) -------------------------------------------------
+
+
+def _frozen(values: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    out = np.array(values, dtype=np.float64)
+    out.flags.writeable = False
+    return out
+
+
+class Points:
+    """The ``body_points`` fields at rest: per field, per ``actor_id``, a read-only float64 array over its site set's
+    points (one for a whole-body store), in registry order and ascending ``actor_id``. ``versions`` counts, per
+    field, the windows that changed it: the key digest member 8 is rehashed on (sim_core.md §9). Readers get these
+    arrays themselves, never a copy (A3-S4)."""
+
+    def __init__(self, values: Mapping[str, Mapping[int, npt.NDArray[np.float64]]] | None = None) -> None:
+        given = values or {}
+        self._values: Mapping[str, Mapping[int, npt.NDArray[np.float64]]] = MappingProxyType(
+            {f: MappingProxyType({a: _frozen(v) for a, v in sorted(rows.items())}) for f, rows in given.items()}
+        )
+        self._versions: dict[str, int] = dict.fromkeys(self._values, 0)
+
+    @property
+    def values(self) -> Mapping[str, Mapping[int, npt.NDArray[np.float64]]]:
+        return self._values
+
+    def version(self, field: str) -> int:
+        return self._versions[field]
+
+    def actors(self) -> tuple[int, ...]:
+        return tuple(sorted({a for rows in self._values.values() for a in rows}))
+
+    def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
+        return self._values[field][actor_id]
+
+    def draft(self, writers: Mapping[str, tuple[str, ...]]) -> PointsDraft:
+        """A draft the window's writers change. ``writers`` is each field's declared writers in the assembled
+        registry (sim_core.md §6), the only registry the draft's gate consults."""
+        return PointsDraft(self._values, writers)
+
+    def commit(self, draft: PointsDraft) -> None:
+        """Make the draft the state, bumping the version of each field it changed."""
+        changed = {f for f, rows in draft.rows.items() if not _same(rows, self._values.get(f, {}))}
+        if not changed:
+            return
+        self._values = MappingProxyType(
+            {f: MappingProxyType({a: _frozen(v) for a, v in sorted(rows.items())}) for f, rows in draft.rows.items()}
+        )
+        for f in changed:
+            self._versions[f] = self._versions.get(f, 0) + 1
+
+
+def _same(a: Mapping[int, npt.NDArray[np.float64]], b: Mapping[int, npt.NDArray[np.float64]]) -> bool:
+    """Equal bytes, as the digest reads them: ``-0.0`` is not ``0.0`` there, nor one NaN another."""
+    return a.keys() == b.keys() and all(a[k].shape == b[k].shape and a[k].tobytes() == b[k].tobytes() for k in a)
+
+
+class PointsDraft:
+    """The ``body_points`` fields as one tick's window changes them (the store's own window, sem_stimuli.md §7.1). A
+    join adds an actor's rows and a leave removes them (the applier's stage 2, boundaries.md §6.4); a law writes only
+    inside `narrow`, which the holder of the store token opens for one law at a time, and only the fields the
+    registry declares that law a writer of. Every other array it hands out is read-only."""
+
+    def __init__(
+        self, values: Mapping[str, Mapping[int, npt.NDArray[np.float64]]], writers: Mapping[str, tuple[str, ...]]
+    ) -> None:
+        self.rows: dict[str, dict[int, npt.NDArray[np.float64]]] = {f: dict(r) for f, r in values.items()}
+        for f in writers:
+            self.rows.setdefault(f, {})
+        self._writers = MappingProxyType(dict(writers))
+        self._narrowed: str | None = None
+        self._handed: dict[tuple[str, int], npt.NDArray[np.float64]] = {}
+
+    def add(self, actor_id: int, values: Mapping[str, npt.NDArray[np.float64]]) -> None:
+        """A joined actor's rows, one per registered field: a join's stage 2 (boundaries.md §6.4)."""
+        if set(values) != set(self.rows):
+            missing, extra = sorted(set(self.rows) - set(values)), sorted(set(values) - set(self.rows))
+            raise ValueError(f"a join sets every body_points field once: missing {missing}, unknown {extra}")
+        for f, v in values.items():
+            self.rows[f][actor_id] = _frozen(v)
+
+    def remove(self, actor_id: int) -> None:
+        """A leaver's rows go with its body (boundaries.md §6.4)."""
+        for rows in self.rows.values():
+            rows.pop(actor_id, None)
+
+    def actors(self) -> tuple[int, ...]:
+        return tuple(sorted({a for rows in self.rows.values() for a in rows}))
+
+    def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
+        return self.rows[field][actor_id]
+
+    @contextmanager
+    def narrow(self, token: object, writer: str) -> Iterator[None]:
+        """Narrow the store to ``writer`` for the block: only the store token's holder may (O195)."""
+        if not holds(token, STORE):
+            raise UndeclaredWriter("the body store is narrowed by the store token's holder only (O195)")
+        if self._narrowed is not None:
+            raise UndeclaredWriter("the store is narrowed already: one writer at a time")
+        self._narrowed = writer
+        try:
+            yield
+        finally:
+            self._narrowed = None
+            for array in self._handed.values():  # a law keeps no writable array past its step (sim_core.md §5)
+                array.flags.writeable = False
+            self._handed.clear()
+
+    def writable(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
+        """``field``'s row for ``actor_id``, writable, for the narrowed writer if the registry declares it one: one
+        array per row and narrowing, so a second ask is handed the first array and no write is lost."""
+        if self._narrowed is None or self._narrowed not in self._writers.get(field, ()):
+            raise UndeclaredWriter(f"{self._narrowed!r} is not a declared writer of {field!r} (sim_core.md §6)")
+        if (field, actor_id) not in self._handed:
+            array = np.array(self.rows[field][actor_id], dtype=np.float64)
+            self.rows[field][actor_id] = self._handed[field, actor_id] = array
+        return self._handed[field, actor_id]

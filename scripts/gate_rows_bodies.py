@@ -55,6 +55,8 @@ BODY_GATES: dict[str, Gate] = {
             "Store",
             "Effector",
             "Band",
+            "need_document",  # a read file as plain data for the header's digest: it reads nothing new (5b PR 3)
+            "coupling_document",
         )
     },
     # vocabulary v1 (5b, O221): the lifecycle lines and the body acts, each refused at its own constructor

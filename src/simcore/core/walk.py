@@ -22,12 +22,13 @@ import numpy.typing as npt
 FOOT_CLEARANCE_MM = 50  # the predicate's band starts 50 mm above the feet, so a body stands on a floor (tile §2.3)
 WALK_MM = 100  # the walk grid's node spacing: 0.1 m at every truth grid (tile §2.3)
 NEAREST_MM = 300  # a blocked target's stand-in: the nearest free node within 0.3 m (EX-S6)
-SAMPLE_MM = 50  # pruning samples a segment at most this far apart (EX-S6)
 PRUNE_AHEAD = 16  # pruning tries at most this many later waypoints from each kept point (O224 R7: linear cost)
 STRAIGHT, DIAGONAL = 10, 14  # octile costs (tile §2.3)
+# The walk grid's eight legs, in A*'s expansion order: a leg's index is its row in `WalkGrid.legs`.
+LEGS = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
 # The navigation constants a log's header digests (boundaries.md §6.3's "navigation constants", tile WT-S3).
 NAVIGATION = {
-    "foot_clearance_mm": FOOT_CLEARANCE_MM, "walk_mm": WALK_MM, "nearest_mm": NEAREST_MM, "sample_mm": SAMPLE_MM,
+    "foot_clearance_mm": FOOT_CLEARANCE_MM, "walk_mm": WALK_MM, "nearest_mm": NEAREST_MM,
     "prune_ahead": PRUNE_AHEAD, "straight": STRAIGHT, "diagonal": DIAGONAL, "dir_scale": 1000,
 }  # fmt: skip
 
@@ -158,6 +159,28 @@ def step_of(dx: int, dy: int, step: int) -> Point2:
     return tuple(step * abs(c) * 1000 // n * (1 if c >= 0 else -1) for c in (cx, cy))  # type: ignore[return-value]
 
 
+def footfall(at: Point2, to: Point2, stride: int) -> Point2:
+    """Where a body walking from ``at`` toward ``to`` puts its next foot (tile §2.3): on ``to`` when it is within one
+    stride, else one stride along, re-aimed from ``at`` (`step_of`). The motion step walks by it and the planner checks
+    by it, so a plan clears exactly the positions its walk stands on: 50 mm samples along a segment straddled a 32 mm
+    unsupported stretch of a crater's rim at 0.05 m that a footfall then landed on (5b PR 3, owner 2026-12-21)."""
+    dx, dy = to[0] - at[0], to[1] - at[1]
+    if math.isqrt(dx * dx + dy * dy) <= stride:
+        return to
+    sx, sy = step_of(dx, dy, stride)
+    return at[0] + sx, at[1] + sy
+
+
+def footfalls(a: Point2, b: Point2, stride: int) -> list[Point2]:
+    """Every footfall walking from ``a`` to ``b``, ``b`` last; none when they are one point. Each is at least
+    ``stride`` - 1 mm nearer ``b`` than the last (`step_of` floors), so the walk ends."""
+    steps, here = [], a
+    while here != b:
+        here = footfall(here, b, stride)
+        steps.append(here)
+    return steps
+
+
 def slide(s: Solids, pos: tuple[int, int, int], move: Point2, c: Cylinder) -> tuple[int, int, int]:
     """Sliding (tile §2.3): the full step, else its x part, else its y part, else stay; each candidate passes the
     predicate. Every posture's step is below the radius, so no step tunnels through a cell."""
@@ -239,20 +262,33 @@ def supported_at(s: Solids, xs: Ints, ys: Ints, z: int, radius: int) -> npt.NDAr
 
 @dataclass(frozen=True)
 class WalkGrid:
-    """A posture's 2-D walk grid at one floor height (tile §2.3): node (i, j) at ((i + ½)·100, (j + ½)·100) mm is free
-    iff it is `walkable` there: the blocked predicate is false and the disc has support within the foot clearance."""
+    """A posture's 2-D walk grid at one floor height and stride (tile §2.3): node (i, j) at ((i + ½)·100,
+    (j + ½)·100) mm is free iff it is `walkable` there: the blocked predicate is false and the disc has support within
+    the foot clearance. ``legs[k, i, j]`` is whether every footfall short of the neighbour along `LEGS`' k-th leg is
+    walkable: a leg longer than the stride (a diagonal at any posture, every leg crouched) stands between nodes."""
 
     free: npt.NDArray[np.bool_]
+    legs: npt.NDArray[np.bool_]
 
     @classmethod
-    def build(cls, s: Solids, z: int, c: Cylinder, *, tally: WalkTally) -> WalkGrid:
-        """Every node's centre through `blocked_at` and `supported_at`, vectorised: the grid `walkable` gives node by
-        node."""
+    def build(cls, s: Solids, z: int, c: Cylinder, *, stride: int, tally: WalkTally) -> WalkGrid:
+        """Every node's centre, and every leg's footfalls between nodes, through `blocked_at` and `supported_at`,
+        vectorised: the grid `walkable` gives node by node and footfall by footfall. A leg's footfalls are the same
+        offsets from every node (`footfall` depends on the difference alone)."""
         ex, ey, _ = s.extent_mm
         ii, jj = np.meshgrid(np.arange(ex // WALK_MM), np.arange(ey // WALK_MM), indexing="ij")
         xs, ys = ii * WALK_MM + WALK_MM // 2, jj * WALK_MM + WALK_MM // 2
         tally.grid_builds += 1
-        return cls(~blocked_at(s, xs, ys, z, c) & supported_at(s, xs, ys, z, c.radius))
+
+        def walkable_at(ox: int, oy: int) -> npt.NDArray[np.bool_]:
+            x, y = xs + ox, ys + oy
+            return ~blocked_at(s, x, y, z, c) & supported_at(s, x, y, z, c.radius)
+
+        legs = np.ones((len(LEGS), *xs.shape), dtype=np.bool_)
+        for k, (di, dj) in enumerate(LEGS):
+            for ox, oy in footfalls((0, 0), (di * WALK_MM, dj * WALK_MM), stride)[:-1]:
+                legs[k] &= walkable_at(ox, oy)
+        return cls(walkable_at(0, 0), legs)
 
     def node_of(self, x: int, y: int) -> Point2:
         nx, ny = self.free.shape
@@ -291,9 +327,9 @@ class WalkGrid:
                 continue
             done.add(node)
             tally.astar_nodes += 1
-            for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            for k, (di, dj) in enumerate(LEGS):
                 n = (i + di, j + dj)
-                if not (0 <= n[0] < nx and 0 <= n[1] < ny and self.free[n]) or n in done:
+                if not (0 <= n[0] < nx and 0 <= n[1] < ny and self.free[n] and self.legs[k, i, j]) or n in done:
                     continue
                 if di and dj and not (self.free[i + di, j] and self.free[i, j + dj]):  # no corner cutting
                     continue
@@ -322,16 +358,15 @@ def _walk_back(came: dict[Point2, Point2], node: Point2) -> list[Point2]:
     return path[::-1]
 
 
-def clear(s: Solids, a: Point2, b: Point2, z: int, c: Cylinder, *, tally: WalkTally) -> bool:
-    """Whether the segment from ``a`` to ``b`` is `walkable`, sampled at most 50 mm apart, ends included."""
+def clear(s: Solids, a: Point2, b: Point2, z: int, c: Cylinder, *, stride: int, tally: WalkTally) -> bool:
+    """Whether a body walking from ``a`` to ``b`` at ``stride`` stands only where it is `walkable`: each `footfall`,
+    ``b`` included, the very positions the motion step will check."""
     tally.clear_calls += 1
-    length = math.isqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2)
-    n = max(1, -(-length // SAMPLE_MM))
-    return all(walkable(s, (a[0] + (b[0] - a[0]) * k // n, a[1] + (b[1] - a[1]) * k // n, z), c) for k in range(n + 1))
+    return all(walkable(s, (x, y, z), c) for x, y in footfalls(a, b, stride))
 
 
 def pruned(
-    s: Solids, start: Point2, waypoints: list[Point2], z: int, c: Cylinder, *, tally: WalkTally
+    s: Solids, start: Point2, waypoints: list[Point2], z: int, c: Cylinder, *, stride: int, tally: WalkTally
 ) -> tuple[Point2, ...]:
     """The waypoints after pruning (EX-S6, bounded by O224 R7): from each kept point, the farthest of the next
     `PRUNE_AHEAD` waypoints whose segment is clear, so a plan tests at most 16 segments per waypoint. The next
@@ -339,7 +374,7 @@ def pruned(
     kept, here, rest = [], start, list(waypoints)
     while rest:
         ahead = min(len(rest) - 1, PRUNE_AHEAD)
-        far = next((n for n in range(ahead, 0, -1) if clear(s, here, rest[n], z, c, tally=tally)), 0)
+        far = next((n for n in range(ahead, 0, -1) if clear(s, here, rest[n], z, c, stride=stride, tally=tally)), 0)
         here = rest[far]
         kept.append(here)
         rest = rest[far + 1 :]

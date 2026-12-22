@@ -145,7 +145,9 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   refusal narrows, with its own test.
 - Action vocabulary v1 with `actions.yaml`'s next version (tile §3.2), an older one refused by version, not migrated
   (DC-S5), and an interim sphere-overlap `kindle` deposit: a marked band-aid, its file listed under Phase 1 in the
-  roadmap, removed by 6.1b. The four `ignite` red gates' precondition moves to it here (`torch_pilot.md` §9.4).
+  roadmap, removed by 6.1b. The `ignite` red gates' precondition moves to it here (`torch_pilot.md` §9.4): three
+  moved in PR (3a) (`tests/_kindled.py`); the hollow-centroid gate stays on `ignite` until 6.1b, since a `kindle`
+  can't land in a doorway (owner, 2026-12-22), and the aimless strike's half is its own gap and gate.
 
 - **The SEM stimulus contract's 5b half** (`sem_stimuli.md` v5 §3.1, §4.5, §7.1, §7.3): `body-protected` with layer 6's
   modules (`Simulation`, the applier, the frame publisher) as allowed importers, `body-layers` in the order `contact`,

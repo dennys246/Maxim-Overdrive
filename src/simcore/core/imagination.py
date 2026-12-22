@@ -22,6 +22,7 @@ import numpy as np
 from simcore.core import grid as cells
 from simcore.core import topology
 from simcore.core.checks import IDENTITY_KEY_CHARS, entity_key, finite_vector, identity_key, known_keys, shown
+from simcore.core.geometry import Mask
 from simcore.core.grid import REGION_NAME, Footprint, MaterialGrid
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box, Cylinder, Primitive, boxes_overlap, footprint_of, primitives_from_data
@@ -274,6 +275,14 @@ def requests(grid: MaterialGrid, judged: Judged) -> Iterator[topology.Request]:
         union |= mask
         yield topology.Paint(mask, p.material)
     yield topology.NameRegion(judged.name, union, judged.footprint, solid=True)
+
+
+def solid_cells(grid: MaterialGrid, judged: Judged) -> Mask:
+    """The cells a judged object would make solid: its primitives' masks, unioned, as `requests` names them."""
+    union = np.zeros(grid.shape, dtype=np.bool_)
+    for p in judged.placed:
+        union |= p.mask(grid)
+    return union
 
 
 def validate(grid: MaterialGrid, spec: object, origin_m: object, budget: Budget) -> float:

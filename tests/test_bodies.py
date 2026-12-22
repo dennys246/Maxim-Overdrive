@@ -21,7 +21,7 @@ import pytest
 from simcore.core import acts
 from simcore.core.acts import ActionRefused
 from simcore.core.applier import Outcome
-from simcore.core.body import held, motion
+from simcore.core.body import held, motion, stage2
 from simcore.core.body.store import HELD, NO_PATH
 from simcore.core.body.world import Event
 from simcore.core.config import T3
@@ -34,7 +34,7 @@ from simcore.core.scene import Box
 from simcore.core.simulation import Simulation, TickReport
 from simcore.core.world import HeatSource
 from tests._log import INSTANCE, WALL_POINT, act, documents, join, record, start
-from tests._sim import world_of
+from tests._sim import no_needs, world_of
 
 SPAWN = (600, 2000, 400)
 FLOOR_Z = 400
@@ -127,7 +127,7 @@ def test_a_join_for_an_archetype_the_world_lacks_has_no_spawn():
 
 
 def test_a_join_is_refused_by_id_then_spawn_then_space_and_changes_nothing():
-    sim = _world()
+    sim = _world(holding=None)  # no torch left at the spawn when its bodies leave, for the block to bury (O262)
     _joined(sim)
     before = sim.frames.latest.bodies
     elsewhere = dataclasses.replace(join(1, tick=sim.tick, key="again"), spawn="nowhere")
@@ -138,9 +138,14 @@ def test_a_join_is_refused_by_id_then_spawn_then_space_and_changes_nothing():
     assert all(np.array_equal(after.actors[c], before.actors[c]) for c in before.actors)
     assert sim.last_actor_id == 2  # a refused join still spends its id: the host stamped it
     # Bodies don't block each other (tile §2.3's one blocked predicate reads solid cells): a second body may join at
-    # an occupied spawn, and a solid there refuses it.
+    # an occupied spawn, and a solid there refuses it. The solid goes in once both have left (O262: an imagine that
+    # would block a standing body is refused).
     assert _codes(_step(sim, join(3, tick=sim.tick, key="c"))) == [None]
-    _step(sim, record(_BLOCK, "block", tick=sim.tick, seq=1, actor=9))
+    assert _codes(_step(sim, Leave(apply_tick=sim.tick, actor_id=1), Leave(apply_tick=sim.tick, actor_id=3))) == [
+        None,
+        None,
+    ]
+    assert _codes(_step(sim, record(_BLOCK, "block", tick=sim.tick, seq=1, actor=9))) == [None]
     assert _codes(_step(sim, join(4, tick=sim.tick, key="d"))) == [RefusalCode.SPACE_TAKEN]
 
 
@@ -844,7 +849,9 @@ def test_a_world_with_no_body_documents_builds_its_spawns_and_refuses_every_join
     scene["items"] = []
     for spawn in scene["spawns"]:
         spawn.pop("holding", None)
-    sim = Simulation.from_documents(dataclasses.replace(docs, scene=scene, archetypes={}), dx_m=0.2, config=T3)
+    sim = Simulation.from_documents(
+        dataclasses.replace(docs, scene=scene, archetypes={}), dx_m=0.2, config=T3, needs=no_needs(T3)
+    )
     (joined,) = _step(sim, join(1, tick=sim.tick, key="runner_a")).outcomes
     assert joined.code is RefusalCode.NO_SPAWN
 
@@ -868,10 +875,10 @@ def test_a_scene_item_is_judged_on_the_authored_shapes_so_every_grid_agrees(dx_m
     scene["items"].append(_at(at_mm[0], at_mm[1], at_mm[2]))
     built = dataclasses.replace(docs, scene=scene)
     if not inside:
-        Simulation.from_documents(built, dx_m=dx_m, config=T3)
+        Simulation.from_documents(built, dx_m=dx_m, config=T3, needs=no_needs(T3))
         return
     with pytest.raises(Refused, match=r"placed inside (block|post)") as refused:
-        Simulation.from_documents(built, dx_m=dx_m, config=T3)
+        Simulation.from_documents(built, dx_m=dx_m, config=T3, needs=no_needs(T3))
     assert (refused.value.code, refused.value.field) == (RefusalCode.SPACE_TAKEN, "items")
 
 
@@ -913,3 +920,35 @@ def test_a_body_cannot_kindle_a_wall_s_far_face_through_the_wall():
         raise RuntimeError("the body never reached the wall") from e
     far_face = (1500, 0, 1000)  # wall_south's outer face, 0.4 m of concrete from the body's side
     assert _one(sim, acts.Kindle(far_face, 30), seq=2).code is RefusalCode.OUT_OF_REACH
+
+
+def test_a_solid_may_be_imagined_where_a_held_item_was_last_let_go():
+    # O262: a held item goes with its body, so only a resting item refuses the cells under its point. The spawn's
+    # torch keeps (600, 2000, 400) mm as its point while held; once its body has walked off, a box there is accepted.
+    sim = _world()
+    _joined(sim)
+    _walked(sim, (1500, 900), seq=1)
+    (torch,) = [i for i in sim._body.items.rows.values() if i.holder == 1]
+    assert torch.pos_mm == (600, 2000, 400)
+    box = Imagine("box", (0.4, 1.8, 0.4), (Box((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), "concrete"),))
+    assert _step(sim, record(box, "box", tick=sim.tick, seq=1, actor=9)).outcomes[0].success
+
+
+@pytest.mark.parametrize(
+    ("cell", "message"),
+    [((15, 6, 2), "item 1 rests there"), ((3, 10, 3), "actor 1's body stands there"), ((3, 10, 12), None)],
+)
+def test_room_for_refuses_cells_that_bury_a_resting_item_or_block_a_body(cell, message):
+    # O262: the extinguisher rests at (3000, 1200, 400) mm, in cell (15, 6, 2) at 0.2 m; the body stands at
+    # (600, 2000, 400), and cell (3, 10, 3) is inside its cylinder; (3, 10, 12), at 2.4 m, is above its 1.8 m height.
+    sim = _world()
+    _joined(sim)
+    t = sim._body.start(sim.tick, tick_us=sim.config.tick_us, grid=world_of(sim).grid)
+    solid = np.zeros(world_of(sim).grid.shape, dtype=np.bool_)
+    solid[cell] = True
+    if message is None:
+        stage2.room_for(t, solid)
+        return
+    with pytest.raises(ActionRefused, match=message) as refused:
+        stage2.room_for(t, solid)
+    assert (refused.value.code, refused.value.field) == (RefusalCode.SPACE_TAKEN, "primitives")

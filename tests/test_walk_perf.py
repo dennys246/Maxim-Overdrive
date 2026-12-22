@@ -16,18 +16,19 @@ from simcore.core.scene import Box
 from simcore.core.simulation import Simulation
 from simcore.core.walk import PRUNE_AHEAD, Cylinder, WalkGrid, WalkTally
 from tests._log import act, documents, join, record
+from tests._sim import no_needs
 from tests.test_walk import reference
 
 
 @pytest.mark.parametrize("dx_m", [0.2, 0.1])
 def test_the_alley_s_walk_grids_are_the_blocked_predicate_at_every_node(dx_m: float):
-    s = solids_of(Simulation.from_documents(documents(), dx_m=dx_m, config=T3)._world.grid)
-    for c in (Cylinder(250, 1800), Cylinder(250, 1100)):  # standing, crouched
-        assert np.array_equal(WalkGrid.build(s, 400, c, tally=WalkTally()).free, reference(s, 400, c))
+    s = solids_of(Simulation.from_documents(documents(), dx_m=dx_m, config=T3, needs=no_needs(T3))._world.grid)
+    for c, stride in ((Cylinder(250, 1800), 140), (Cylinder(250, 1100), 70)):  # standing, crouched
+        assert np.array_equal(WalkGrid.build(s, 400, c, stride=stride, tally=WalkTally()).free, reference(s, 400, c))
 
 
 def _walking() -> Simulation:
-    sim = Simulation.from_documents(documents(), dx_m=0.2, config=T3)
+    sim = Simulation.from_documents(documents(), dx_m=0.2, config=T3, needs=no_needs(T3))
     assert [o.code for o in sim.step([join(1, tick=sim.tick, key="runner_a")]).outcomes] == [None]
     return sim
 
