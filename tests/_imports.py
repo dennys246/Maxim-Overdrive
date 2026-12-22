@@ -41,6 +41,7 @@ _NUMERIC = {
     "struct": "u64 and f64 little-endian bytes, the per-tick digest's byte form (simcore.core.tick_digest, §9)",
     "functools": "cached_property, a region's cells found once from region_id; partial, a member's deferred hash",
     "re": "the shape of a stored digest",
+    "heapq": "A*'s open set, a binary heap over whole-number keys (simcore.core.walk); pure, no IO",
     "math": "scalar maths",
     "numbers": "Real and Integral, to refuse bools and strings posing as numbers",
     "reprlib": "the bounded echo",
@@ -157,7 +158,7 @@ _NAMES_CORE = frozenset({
     "math.inf", "math.isfinite", "math.log", "math.nan", "math.pi", "math.prod", "math.sqrt", "numbers.Integral",
     "numbers.Real", "numpy.arange", "numpy.argmin", "numpy.argwhere", "numpy.asarray",
     "numpy.ascontiguousarray", "struct.pack",
-    "numpy.bool_", "numpy.diff", "numpy.errstate", "numpy.float32", "numpy.float64",
+    "numpy.bincount", "numpy.bool_", "numpy.diff", "numpy.errstate", "numpy.float32", "numpy.float64",
     "numpy.floating", "numpy.floor", "numpy.frombuffer", "numpy.full", "numpy.generic", "numpy.inf", "numpy.integer",
     "numpy.intersect1d", "numpy.max", "numpy.mean", "numpy.take", "numpy.typing.NDArray",
     "numpy.abs", "numpy.array", "numpy.linalg.LinAlgError", "numpy.linalg.norm", "numpy.linalg.svd", "numpy.sum",
@@ -165,6 +166,8 @@ _NAMES_CORE = frozenset({
     "scipy.special.ndtr", "types.MappingProxyType", "typing.Any", "typing.ClassVar", "typing.Literal",
     "typing.NoReturn", "typing.Protocol", "idna.IDNAError", "idna.check_label",
     "unicodedata.category", "unicodedata.digit", "unicodedata.normalize",
+    "heapq.heappop", "heapq.heappush", "math.isqrt", "numpy.cumsum", "numpy.dtype", "numpy.int32",  # 5b: walking
+    "numpy.clip", "numpy.int64", "numpy.maximum", "numpy.meshgrid", "numpy.minimum",  # 5b: the vectorised walk grid
 })  # fmt: skip
 
 # the file gate: paths, and strict YAML through a SafeLoader subclass

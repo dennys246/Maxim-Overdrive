@@ -458,7 +458,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   budget, the largest cognition divisor, the maximum emitter count, refresh and clustering parameters, cutoff floors),
   null until every member has a source (checklist "The SEM stimulus laws"); a member that shapes world state then joins
   the world part.
-- **Header v1 (O191):** `intent_log.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
+- **Header v2 (O201):** `log_header.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
   environment. Older headers migrate (`sim_core.md` §14).
 - **One digest form:** SHA-256 over a canonical serialisation of the loaded, typed value (sorted keys, fixed number
   format). It is stored versioned, as `sha256/c14n-1:<hex>`, so a change of hash or serialisation is a new prefix a
@@ -493,17 +493,16 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 | the applier: strike | a damage `Load` (`sim_core.md` §5.1) | intent application |
 | the applier: kindle, douse | `sources`, pilots | intent application |
 | the applier: `imagine` (stage 2, `imagination.judge`) | topology requests, in its record's batch | intent application |
-| the applier: join, leave, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors | intent application |
-| the motion step | motion state, pose, resting items' points | motion |
+| the applier: join, leave, lifecycle, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors, `failed`, motion state; a leaver's pilots, sources | intent application |
+| the motion step | motion state, pose, resting items' points; expired pilots, their sources | motion |
 | `Topology` | cells, regions: every world edit, per batch | world edit (`sim_core.md` §5.1) |
 | the laws in `Simulation.step`; the body laws (`contact.py`, `tissue.py`, `irradiance.py`), need laws and couplings | their declared fields | physics |
 
-- **The body store's writers** are exactly the rows above that write it, held by an ownership scan; this table is
-  their one owner.
+- **The body store's writers** are exactly the rows above that write it; this table is their one owner.
 - `StructureModulator.apply` stops being public. Its world-writing half becomes the applier; its gate half stays in
   the adapter.
 - **A scheduled band-aid, marked.** After `phase1/boundaries`, `execute` calls the applier synchronously with no log.
-  It gets a `TEMPORARY(phase1/agents): …` marker in the adapter, listed under Phase 1 in `docs/roadmap.md` (S11). It
+  It gets a `TEMPORARY(phase1/agents): …` marker, listed under Phase 1 in `docs/roadmap.md` (S11). It
   ends when `execute` stops applying, in the agent foundations PR (foundations Arch S5). There, `execute` only
   parses, checks the bound actor and appends the intent to the stepping agent's outbox, returning a pending, `neutral` result
   (`npcs_and_sem.md` §6.2).
@@ -702,7 +701,7 @@ The core is forbidden from importing it; `engine.adapters.sem` is too (§2.2).
 ### 9.2 Tests out of the shipped path (B-12)
 
 The external half only: the engine is forbidden from importing `pytest` and `hypothesis`. `tests` and `scripts`
-aren't packages in the import graph, so that half couldn't fail (Arch N5) and is dropped.
+aren't packages in the import graph, so that half couldn't fail (Arch N5): dropped.
 
 ### 9.3 SEM refinement items (O5; foundations Arch S8, Wire S10, Wire S11, X-5, X-13, MP-B3)
 
@@ -747,8 +746,8 @@ OD-I1–OD-I5; each row's content and path are the roadmap's.
   membrane gets an applier and a frame view, never the world: that is the guard; the peek and re-export scans are
   tripwires. Skip-layer covers `encoding`. The registry adds
   `no input` and `partial`.
-- A tooling test asserts grimp resolves each root package under this repo's `src/`.
-- `.import_linter_cache/` goes in `.gitignore` (or `--no-cache`), so the gate doesn't dirty the tree.
+- A tooling test asserts grimp resolves each root package under `src/`.
+- `.import_linter_cache/` goes in `.gitignore` (or `--no-cache`): the gate keeps the tree clean.
 - `importlinter` joins the preflight import line in `prepush.sh`.
 - Each contract entry is proven by a planted import, including stdlib targets (`include_external_packages`) and
   modules that don't exist yet, whose entry is proven when the module is born.

@@ -14,5 +14,5 @@ below is therefore **the author's**, not a reviewer's (O25), and says so.
 | Determinism N2 | NIT | O226: re-record the newest replay golden (`sim_core.md` §12), at the scheme after whatever merged last (`raw-2` if 5b's code did) | fixed |
 | Physics D2 | NIT | `REL`'s comment says §4's bar is for energy per substep, and that the mass gate holds mass to it once, at the end of its run | fixed |
 | Physics D3 | NIT | "first loss is at about 121 s" | fixed |
-| Wire D1 | NIT | Not folded: the mass ledger step's order against 5b's code (both change the digest scheme) is a planning choice. Put to the owner in the hand-off; O226's "scheme after whatever merged last" holds either order | to the owner |
+| Wire D1 | NIT | Not folded: the mass ledger step's order against 5b's code (both change the digest scheme) is a planning choice. Put to the owner in the hand-off; O226's "scheme after whatever merged last" holds either order. Owner ruled "let's run alongside" (O236): beside 5b's code; status set by the author after the owner's ruling | fixed (author's, after the owner's ruling, O236) |
 | Wire D2 | NIT | The delta reports are committed here, and round 1's fold table carries each reviewer's status, citing its report | fixed |

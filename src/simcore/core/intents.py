@@ -1,4 +1,4 @@
-"""The action vocabulary: typed actions and stage-1 parsing (boundaries §2.2 ``intents``, §5.3).
+"""The action vocabulary: typed actions, stage-1 parsing and the log record (boundaries §2.2 ``intents``, §5.3, §6.2).
 
 Stage 1 is typed parsing with no world: shape, finiteness and ceilings, so it can run wherever input arrives (an NPC's
 tool call through the SEM membrane today, a client's intent at the protocol layer later). Stage 2, the world check at
@@ -12,17 +12,14 @@ from dataclasses import asdict, dataclass
 from types import MappingProxyType
 from typing import Any, ClassVar
 
+from simcore.core import acts
+from simcore.core.acts import ActionRefused
 from simcore.core.checks import finite_real, finite_vector, identity_key, known_keys, shown, whole_number
 from simcore.core.imagination import Imagine
 from simcore.core.limits import ActionLimits
+from simcore.core.lines import LINES, Line, read_line
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import primitives_from_data
-
-
-class ActionRefused(Refused):
-    """An action broke a rule. Its code (and the schema field, when one is at fault) is what an agent is told; the
-    message, in words, is for logs and tests. The world is unchanged."""
-
 
 # Keys a caller adds to a call itself, which parsing passes over: Maxim's orchestrator-actor tool passes
 # target=<Entity> (what the actor acts ON). The membrane judges it (simcore.adapters.sem.bridge); parsing only lets it
@@ -63,9 +60,16 @@ class Strike:
                 raise ActionRefused(message, code=exc.code, field="point_m") from None
             object.__setattr__(self, "point_m", (x, y, z))
 
-    def check(self, limits: ActionLimits) -> None:
+    def check(self, limits: ActionLimits, *, tick_us: int) -> None:
         _within("energy_j", self.energy_j, 0.0, limits.max_energy_j)
         _within("sigma_m", self.sigma_m, limits.min_sigma_m, limits.max_sigma_m)
+
+
+# TEMPORARY(phase1/torch-pilot): vocabulary v0's region-aimed `ignite` and `douse` stay for in-process submit-and-step
+# hosts only (the spikes; O221 R4): the simulation applies them, but the log's reader and recorder admit them only at
+# vocabulary 0, so no v1 log carries one. 6.1b removes sphere sources, and these two with them.
+# v0 `ignite`'s radius bounds, frozen with the vocabulary (O224 R4): actions.yaml v1's, before v2 kept only kindle's.
+V0_IGNITE_RADIUS_M = (0.3, 3.0)
 
 
 @dataclass(frozen=True)
@@ -77,34 +81,35 @@ class Ignite:
     def __post_init__(self) -> None:
         _typed(self, {"power_w": self.power_w, "radius_m": self.radius_m})
 
-    def check(self, limits: ActionLimits) -> None:
+    def check(self, limits: ActionLimits, *, tick_us: int) -> None:
         _within("power_w", self.power_w, 0.0, limits.max_power_w)
-        _within("radius_m", self.radius_m, limits.min_radius_m, limits.max_radius_m)
+        _within("radius_m", self.radius_m, *V0_IGNITE_RADIUS_M)
 
 
 @dataclass(frozen=True)
 class Extinguish:
+    """Vocabulary v0's region-aimed `douse` (O221 R4's marker above)."""
+
     edits_cells: ClassVar[bool] = False
 
-    def check(self, limits: ActionLimits) -> None:
+    def check(self, limits: ActionLimits, *, tick_us: int) -> None:
         pass
 
 
 # `Imagine` is stage 1's typed spec (``simcore.core.imagination.parse``): imagined geometry has its own gate, budget
-# and refusal type, so it lives beside the validator it shares with stage 2.
-Action = Strike | Ignite | Extinguish | Imagine
+# and refusal type, so it lives beside the validator it shares with stage 2. v1's body and held acts are `acts`'.
+V1Act = acts.BodyAct | acts.HeldAct
+Action = Strike | Imagine | Ignite | Extinguish | V1Act
 
-# Each action's affordance name, as Maxim's tool and a client's intent name it. `imagine` has no tool or wire message
-# yet (protocol v0, T16): it reaches the world only as a record a host builds.
-AFFORDANCE_OF: Mapping[type, str] = MappingProxyType({Strike: "strike", Ignite: "ignite", Extinguish: "extinguish"})
+# The affordances an NPC's tool can call through the SEM membrane today: v1's other kinds reach NPCs through
+# `phase1/agents`, and `ignite` and `extinguish` left the bridge with vocabulary v1 (bodies.md §6.1).
+AFFORDANCE_OF: Mapping[type, str] = MappingProxyType({Strike: "strike"})
 
 _ALLOWED_PARAMS: Mapping[str, frozenset[str]] = MappingProxyType(
-    {
-        "strike": frozenset({"energy_j", "sigma_m", "point_m"}),
-        "ignite": frozenset({"power_w", "radius_m"}),
-        "extinguish": frozenset(),
-    }
+    {"strike": frozenset({"energy_j", "sigma_m", "point_m"})}
+    | {kind: frozenset(params) for kind, params in acts.PARAMS.values()}
 )
+_ACT_OF: Mapping[str, type[V1Act]] = MappingProxyType({kind: t for t, (kind, _) in acts.PARAMS.items()})
 
 
 def _real(params: Mapping[str, Any], name: str, default: float | None = None) -> float:
@@ -119,13 +124,23 @@ def _real(params: Mapping[str, Any], name: str, default: float | None = None) ->
         raise ActionRefused(message, code=RefusalCode.NOT_FINITE, field=name) from None
 
 
-def parse_action(affordance: object, params: object, limits: ActionLimits) -> Action:
+def _v1_act(kind: str, params: Mapping[str, Any]) -> V1Act:
+    """A v1 act built by its own typed constructor from ``params``, which must name every parameter its kind takes."""
+    names = acts.PARAMS[_ACT_OF[kind]][1]
+    missing = [n for n in names if n not in params]
+    if missing:
+        raise ActionRefused(f"{missing[0]} is required", code=RefusalCode.MISSING_FIELD, field=missing[0])
+    return _ACT_OF[kind](**{n: params[n] for n in names})
+
+
+def parse_action(affordance: object, params: object, limits: ActionLimits, *, tick_us: int) -> Action:
     """Untrusted (affordance, params) as a typed action inside ``limits``, or ActionRefused saying why.
 
     ``params`` is JSON-shaped: a mapping of names to numbers, lists or None, as an LLM's tool call or a client's
     intent gives it. Numbers must be real numbers; numeric strings such as "1000" are refused, deliberately, so a
     value is never guessed. It reads nothing from the world, so it can run wherever input arrives, before the
-    world-dependent checks in ``simcore.core.applier``.
+    world-dependent checks in ``simcore.core.applier``. ``tick_us`` is the world's tick, which a ceiling in seconds
+    is judged against for an act that counts ticks (`kindle`).
     """
     if not isinstance(params, Mapping):
         raise ActionRefused("params must be a mapping of names to values", code=RefusalCode.BAD_SHAPE)
@@ -141,30 +156,44 @@ def parse_action(affordance: object, params: object, limits: ActionLimits) -> Ac
         action = Strike(
             _real(params, "energy_j"), _real(params, "sigma_m", limits.default_sigma_m), params.get("point_m")
         )
-    elif affordance == "ignite":
-        action = Ignite(_real(params, "power_w"), _real(params, "radius_m", limits.default_radius_m))
     else:
-        action = Extinguish()
-    action.check(limits)
+        action = _v1_act(str(affordance), params)
+    action.check(limits, tick_us=tick_us)
     return action
 
 
 # -- the log record (boundaries.md §6.2, the record's and the ordering key's owner) ------------------------------------
 
-# A record's kind for each typed action, in the log's v0 vocabulary (sim_core.md's 5a ruling: 5a's logs carry v0).
-# `Extinguish` is the action the affordance calls "extinguish"; the log's word is "douse".
+# A record's kind for each typed action. v0's region-aimed `douse` and v1's held `douse` share the word; which one a
+# log line holds is its vocabulary's (`VOCABULARIES`).
 RECORD_KIND_OF: Mapping[type, str] = MappingProxyType(
     {Ignite: "ignite", Strike: "strike", Extinguish: "douse", Imagine: "imagine"}
+    | {t: kind for t, (kind, _) in acts.PARAMS.items()}
 )
 
-# kind_rank, closed: boundaries.md §6.2 owns the values. Only the kinds a record can carry today are listed; a kind
-# joins with its payload type (moves at 20 with 5b, controls with the time and join records), so a new kind can never
-# take a rank nobody wrote. Host commands rank after every world action (§6.2, 40); none has a record kind in log v0
-# (O123): `advance` is the log's tick lines, and save, load and the admin edit have no payload type yet.
-KIND_RANK: Mapping[str, int] = MappingProxyType({"ignite": 30, "strike": 30, "douse": 30, "imagine": 30})
+# kind_rank, closed: boundaries.md §6.2 owns the values. Lines rank before intents (`lines`), moves, posture and gaze
+# at 20, every other act at 30, and `ignite` (vocabulary v0 only) at 30. Host commands rank after every world action
+# (§6.2, 40); none has a record kind yet (O123): `advance` is the log's tick lines, and save, load and the admin edit
+# have no payload type.
+KIND_RANK: Mapping[str, int] = MappingProxyType(
+    {line.kind: line.rank for line in LINES.values()}
+    | {"move": 20, "move_to": 20, "posture": 20, "gaze": 20}
+    | dict.fromkeys(("kindle", "strike", "douse", "imagine", "grab", "drop", "regulate", "ignite"), 30)
+)
 HOST_COMMAND_RANK = 40
 
-RECORD_VERSION = 0  # a record's schema_version (boundaries.md §6.2)
+# The record kinds each action vocabulary has (tile_and_client.md §3.2; bodies.md §6.1). A log reader admits a kind
+# only in a vocabulary that has it (owner sections D1), apart from the rank table above.
+VOCABULARIES: Mapping[int, frozenset[str]] = MappingProxyType(
+    {
+        0: frozenset({"ignite", "strike", "douse", "imagine"}),
+        1: frozenset({*LINES, *(kind for kind, _ in acts.PARAMS.values()), "strike", "imagine"}),
+    }
+)
+VOCABULARY = 1  # the vocabulary this engine writes
+
+RECORD_VERSION = 1  # a record's schema_version (boundaries.md §6.2): v1 lets a point-aimed kind's target be null
+_RECORD_VERSIONS = (0, 1)  # what a log may hold: v0's lines are read as written, at their own version
 _U32 = 2**32
 _TICKS = 2**53  # ticks and microseconds stay below 2**53, the wire and the log's integer limit (strict_json)
 
@@ -178,11 +207,12 @@ def _bounded(value: object, what: str, below: int, *, minimum: int = 0) -> int:
 
 @dataclass(frozen=True)
 class LogRecord:
-    """One input record, with boundaries.md §6.2's fields and its ordering key: ``params`` is the typed action and
-    ``target`` the region it acts on (an imagined object's name, for ``imagine``).
+    """One intent record, with boundaries.md §6.2's fields and its ordering key: ``params`` is the typed action and
+    ``target`` the region it acts on (an imagined object's name, for ``imagine``), or None for a kind aimed at a
+    point (record v1).
 
     The last four fields have defaults so that a submit-and-step host (the SEM port, the slice) builds a record as it
-    always did: version 0, no ``invocation`` (a player's, and every agent's until Maxim's G17 builds
+    always did: the current version, no ``invocation`` (a player's, and every agent's until Maxim's G17 builds
     ``PhysicalEventId``; any other value is refused, ``not_a_pid``), issued in the tick it applies at, having observed
     the frame the tick before it was issued published. A host that tracks observation (5b's lanes) passes both ticks."""
 
@@ -191,7 +221,7 @@ class LogRecord:
     actor_id: int
     seq: int
     kind: str
-    target: str
+    target: str | None
     params: Action
     schema_version: int = RECORD_VERSION
     observed_tick: int | None = None  # None: the tick before issued_tick
@@ -215,11 +245,23 @@ class LogRecord:
             raise Refused(
                 "invocation is a Maxim invocation pid, which no agent has yet (Maxim G17)", code=RefusalCode.NOT_A_PID
             )
-        identity_key(self.target, "target")
-        if not isinstance(self.kind, str) or self.kind not in KIND_RANK:
+        if not isinstance(self.kind, str) or self.kind not in KIND_RANK or self.kind in LINES:
             raise Refused(f"unknown record kind {shown(self.kind)}", code=RefusalCode.UNKNOWN_KIND)
         if RECORD_KIND_OF.get(type(self.params)) != self.kind:
             raise Refused(f"a {self.kind} record's params must be its typed action", code=RefusalCode.BAD_SHAPE)
+        self._check_target()
+
+    def _check_target(self) -> None:
+        """A kind aimed at a point has a null target, which only record v1 allows; every other kind names its region."""
+        if type(self.params) in acts.PARAMS:
+            if self.schema_version < 1:
+                message = f"a {self.kind} record is record v1's: version {self.schema_version} has no such kind"
+                raise Refused(message, code=RefusalCode.BAD_SHAPE)
+            if self.target is not None:
+                message = f"a {self.kind} record is aimed at a point: its target is null"
+                raise Refused(message, code=RefusalCode.BAD_SHAPE)
+            return
+        identity_key(self.target, "target")
         if isinstance(self.params, Imagine) and self.target != self.params.name:  # the region it would create
             raise Refused(
                 "an imagine record's target is the name of the object it imagines", code=RefusalCode.BAD_SHAPE
@@ -240,9 +282,12 @@ class LogRecord:
         return (self.actor_id, self.seq)
 
 
+Record = LogRecord | Line  # what a tick's batch holds: intents, and the network lane's and the host's lines
+
+
 def _check_version(version: object, what: str) -> None:
-    if type(version) is not int or version != RECORD_VERSION:
-        message = f"{what} must be {RECORD_VERSION}, got {shown(version)}"
+    if type(version) is not int or version not in _RECORD_VERSIONS:
+        message = f"{what} must be one of {list(_RECORD_VERSIONS)}, got {shown(version)}"
         raise Refused(message, code=RefusalCode.BAD_VERSION, field="schema_version")
 
 
@@ -252,41 +297,51 @@ _FIELDS = (
     "schema_version", "kind", "actor_id", "seq", "observed_tick", "issued_tick", "apply_tick", "apply_us", "target",
     "params", "invocation",
 )  # fmt: skip
-_PARAMS: Mapping[str, tuple[str, ...]] = MappingProxyType(
-    {
-        "strike": ("energy_j", "sigma_m", "point_m"),
-        "ignite": ("power_w", "radius_m"),
-        "douse": (),
-        "imagine": ("name", "origin_m", "primitives"),
-    }
+_V0_PARAMS: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {"strike": ("energy_j", "sigma_m", "point_m"), "ignite": ("power_w", "radius_m"), "douse": ()}
 )
 
 
-def record_document(record: LogRecord) -> dict[str, object]:
-    """``record`` as its log line's document: every field, and ``params`` as the typed action's canonical values."""
-    return asdict(record)  # params, a dataclass, becomes its fields' document too
+def record_document(record: Record) -> dict[str, object]:
+    """``record`` as its log line's document: an intent's every field, with ``params`` as the typed action's canonical
+    values, or a line's own document (`lines`)."""
+    if isinstance(record, LogRecord):
+        return asdict(record)  # params, a dataclass, becomes its fields' document too
+    return record.document()
 
 
-def _action(kind: str, raw: object, what: str) -> Action:
+def _action(kind: str, raw: object, what: str, vocabulary: int) -> Action:
     """A logged action rebuilt by its own typed constructor, the one stage 1 builds it with, so the reader accepts
-    exactly what a writer could log; stage 2 re-checks it against the world when the record applies."""
-    p = known_keys(raw, what, required=_PARAMS[kind])
-    if kind == "strike":
-        return Strike(p["energy_j"], p["sigma_m"], p["point_m"])  # type: ignore[arg-type]  # each checked as built
-    if kind == "ignite":
-        return Ignite(p["power_w"], p["radius_m"])  # type: ignore[arg-type]
-    if kind == "douse":
+    exactly what a writer could log; stage 2 re-checks it against the world when the record applies. Which typed
+    form a kind has is its vocabulary's: v0's `douse` names a region, v1's a point."""
+    if kind == "imagine":
+        p = known_keys(raw, what, required=("name", "origin_m", "primitives"))
+        return Imagine(p["name"], p["origin_m"], primitives_from_data(p["primitives"]))  # type: ignore[arg-type]
+    if vocabulary == 0 or kind == "strike":
+        p = known_keys(raw, what, required=_V0_PARAMS[kind])
+        if kind == "strike":
+            return Strike(p["energy_j"], p["sigma_m"], p["point_m"])  # type: ignore[arg-type]  # each checked as built
+        if kind == "ignite":
+            return Ignite(p["power_w"], p["radius_m"])  # type: ignore[arg-type]
         return Extinguish()
-    return Imagine(p["name"], p["origin_m"], primitives_from_data(p["primitives"]))  # type: ignore[arg-type]
+    names = acts.PARAMS[_ACT_OF[kind]][1]
+    return _v1_act(kind, known_keys(raw, what, required=names))
 
 
-def read_record(raw: object, what: str) -> LogRecord:
-    """A log line's document as a typed record, or a Refused naming what is wrong: the version first, then the kind,
-    then the action and the record's own rules (``LogRecord``)."""
+def read_record(raw: object, what: str, *, vocabulary: int, body_instance_version: int | None) -> Record:
+    """A log line's document as a typed record, or a Refused naming what is wrong: the kind first, which must be in
+    the log's ``vocabulary`` (a `join` in a vocabulary-0 log is refused by name, never a KeyError), then a line's
+    fields or an intent's version, action and rules (``LogRecord``). A join's instance is read at the header's
+    ``body_instance_version``."""
+    if not isinstance(raw, Mapping):
+        raise Refused(f"{what} must be a mapping, got {shown(raw)}", code=RefusalCode.BAD_SHAPE)
+    kind = raw.get("kind")
+    if not isinstance(kind, str) or kind not in VOCABULARIES.get(vocabulary, frozenset()):
+        message = f"{what}: record kind {shown(kind)} is not in vocabulary {shown(vocabulary)}"
+        raise Refused(message, code=RefusalCode.UNKNOWN_KIND, field="kind")
+    if kind in LINES:
+        return read_line(raw, what, body_instance_version=body_instance_version)
     doc = known_keys(raw, what, required=_FIELDS)
     _check_version(doc["schema_version"], f"{what}.schema_version")
-    kind = doc["kind"]
-    if not isinstance(kind, str) or kind not in KIND_RANK:
-        raise Refused(f"{what}: unknown record kind {shown(kind)}", code=RefusalCode.UNKNOWN_KIND, field="kind")
     fields = {name: doc[name] for name in _FIELDS if name != "params"}
-    return LogRecord(params=_action(kind, doc["params"], f"{what}.params"), **fields)  # type: ignore[arg-type]
+    return LogRecord(params=_action(kind, doc["params"], f"{what}.params", vocabulary), **fields)  # type: ignore[arg-type]

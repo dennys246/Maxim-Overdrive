@@ -32,6 +32,7 @@ class WorkCounters:
     power_field_builds: int = 0
     rebuilds: Counts = ()  # per cache
     digest_bytes_hashed: int = 0  # the per-tick digest's members rehashed and its combination (§9)
+    planning: Counts = ()  # plans, A* nodes expanded and segments pruning tested (`walk.WalkTally.planning`, B5)
 
 
 class Work:
@@ -48,6 +49,7 @@ class Work:
         self.power_field_builds = 0
         self.rebuilds: Counter[str] = Counter()
         self.digest_bytes_hashed = 0
+        self.planning: Counter[str] = Counter()
 
     def reading(self) -> WorkCounters:
         return WorkCounters(
@@ -61,4 +63,5 @@ class Work:
             self.power_field_builds,
             _sorted(self.rebuilds),
             self.digest_bytes_hashed,
+            _sorted(self.planning),
         )

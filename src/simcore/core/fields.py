@@ -27,11 +27,19 @@ LOADER = "loader"
 # because the registry sits below the laws (tests hold the two to each other).
 LAW_NAMES = ("damage.loads", "heat", "damage.thermal")
 WRITERS = (*LAW_NAMES, TOPOLOGY, CONSTRUCTION, LOADER)
-# Who appends an input (§5.1): the applier, from a record's stage 2, and Simulation, which records which source value
-# stood at the end of each tick (§3). Each names the `simcore.core` module that appends; tests hold them to that.
+# Who appends an input's rows (§5.1), and who ends them: the applier, from a v0 record's stage 2; `body.held`, a held
+# act's stage 2 (kindle, douse); `body.stage2`, a leave's, and `body.motion`, step 2's expiry, which end a pilot and its
+# source through the pilots table; and Simulation, which records which source value stood at the end of each tick
+# (§3). Each names the `simcore.core` module whose code asks for the write; the table's own methods are its mechanism,
+# not a writer. An ownership scan holds each write it can read in the source (not through an alias or a dunder call)
+# and every table call to them (tests/test_ownership.py).
 APPLIER = "applier"
+HELD = "body.held"
+STAGE2 = "body.stage2"
+MOTION = "body.motion"
 SIMULATION = "simulation"
-APPENDERS = (APPLIER, SIMULATION)
+APPENDERS = (APPLIER, HELD, SIMULATION)
+ENDERS = (APPLIER, HELD, STAGE2, MOTION)
 # The world-edit requests each law may hand Topology (§5.1), by kind. Topology writes its fields on these laws' behalf,
 # so a lane's producers count a requesting law upstream of every field Topology writes (O195), and the orchestrator
 # refuses a law's request of a kind not listed here (`simcore.core.physics`).
@@ -46,7 +54,7 @@ REQUESTS = MappingProxyType({"damage.loads": ("destroy",), "damage.thermal": ("d
 # stated once, at its seam.
 UNITS = MappingProxyType(
     {
-        "-": "no unit: a keyed table, whose rows carry their own",
+        "-": "no unit: a table or record whose rows or members carry their own",
         "1": "dimensionless",
         "ratio": "a fraction from 0 to 1",
         "flag": "0 or 1: false or true",
@@ -55,10 +63,6 @@ UNITS = MappingProxyType(
         "region id": "an index into the region table",
         "index": "a 1-based index into a list a document or welcome declares, 0 for none",
         "celsius": "degrees Celsius",
-        # TEMPORARY(phase1/bodies): the temperature field's unit, until 5b PR (2) moves the log header's registry
-        # digest (O201 R4); renaming it here would refuse every recorded log a PR early (O214 R5). PR (2) renames
-        # it celsius and removes this word.
-        "degC": "degrees Celsius, the temperature field's spelling until 5b PR (2)",
         "K": "kelvin",
         "K, quantity": "a ramp's points: kelvin, then the quantity's own unit",
         "J": "joules",
@@ -124,11 +128,13 @@ class FieldSpec:
 
 @dataclass(frozen=True)
 class InputSpec:
-    """One input kind: who appends it, and the one law that resolves it (§5.1: one resolver per input kind)."""
+    """One input kind: the modules that append its rows, the one law that resolves it (§5.1: one resolver per input
+    kind), and the modules that end its rows before their resolver is done with them."""
 
     name: str
-    appender: str
+    appenders: tuple[str, ...]
     resolver: str
+    enders: tuple[str, ...] = ()
 
 
 _BUILT = (CONSTRUCTION, LOADER)
@@ -145,10 +151,14 @@ FIELDS = (
         True,
         ("damage.loads", "damage.thermal", TOPOLOGY, *_BUILT),
     ),
-    FieldSpec("temperature", "float64", "degC", "cells", True, True, ("heat", *_BUILT), 20.0),
+    FieldSpec("temperature", "float64", "celsius", "cells", True, True, ("heat", *_BUILT), 20.0),
     # sim_core.md §7: each cell's one owner, 0 for none. Topology paints and names, so it is its only runtime writer.
     FieldSpec("region_id", "uint16", "region id", "cells", True, True, (TOPOLOGY, *_BUILT)),
     FieldSpec("regions", "region table", "-", "table", True, True, (TOPOLOGY, *_BUILT)),
+    # world_model.md §2 (O249): destroyed solid mass and heat per material, and the air that filled the cells. Topology
+    # books them as it destroys; a checkpoint's loader restores them; construction destroys nothing.
+    FieldSpec("debris_pool", "table keyed by material id", "-", "pool", True, True, (TOPOLOGY, LOADER)),
+    FieldSpec("air_fill", "kg and J", "-", "pool", True, True, (TOPOLOGY, LOADER)),
     # fire_solid §1.1's keyed tables, reserved (6.0a): `contact` is derived (F15), so neither saved nor digested
     *(
         FieldSpec(name, f"table keyed by {key}", "-", "fuel table", saved, saved, (), reserved=True)
@@ -193,9 +203,10 @@ def cell_fields() -> tuple[FieldSpec, ...]:
 
 
 INPUTS = (
-    InputSpec("sources", APPLIER, "heat"),
-    InputSpec("source_exposure", SIMULATION, "heat"),
-    InputSpec("loads", APPLIER, "damage.loads"),
+    InputSpec("sources", (APPLIER, HELD), "heat", (APPLIER, HELD, STAGE2, MOTION)),
+    InputSpec("source_exposure", (SIMULATION,), "heat"),
+    InputSpec("loads", (APPLIER,), "damage.loads"),
+    InputSpec("pilots", (HELD,), "heat", (HELD, STAGE2, MOTION)),  # a pilot's power reaches heat through its source
 )
 
 _WRITERS_OF = {f.name: f.writers for f in FIELDS}
@@ -230,8 +241,10 @@ def render() -> str:
         )
     lines += ["", "| Unit | meaning |", "|---|---|"]
     lines += [f"| `{name}` | {meaning} |" for name, meaning in UNITS.items()]
-    lines += ["", "| Input | appended by | resolved by |", "|---|---|---|"]
-    lines += [f"| `{i.name}` | {i.appender} | {i.resolver} |" for i in INPUTS]
+    lines += ["", "| Input | appended by | resolved by | ended by |", "|---|---|---|---|"]
+    lines += [
+        f"| `{i.name}` | {', '.join(i.appenders)} | {i.resolver} | {', '.join(i.enders) or '-'} |" for i in INPUTS
+    ]
     lines += ["", "| Law | may request of Topology |", "|---|---|"]
     lines += [f"| {law} | {', '.join(kinds)} |" for law, kinds in REQUESTS.items()]
     return "\n".join(lines) + "\n"

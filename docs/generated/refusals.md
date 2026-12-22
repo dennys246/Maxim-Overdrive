@@ -7,7 +7,7 @@ check is gone and nothing produces it; the code stays reserved) or the step that
 
 ## 1. The codes
 
-<!-- contract: refusal.codes: bad_json unknown_kind unknown_field busy not_int bad_shape out_of_range outside_extent rate_limited coalesced out_of_reach not_on_surface ambiguous_point region_gone no_igniter over_item_max pilot_live restrike_wait no_body no_path unreachable missing_field not_finite bad_version bad_identity_key bad_name no_region not_solid not_on_region not_burning wrong_target namesake name_taken unknown_material over_budget space_taken too_small duplicate_key bad_text bad_token token_in_use host_only hello_first dangling_reference name_in_two_namespaces duplicate_id variant_bounds range_exceeds_limits joint_loading not_a_pid content_mismatch cutoff_truncates retention_cap atom_balance heat_balance node_count -->
+<!-- contract: refusal.codes: bad_json unknown_kind unknown_field busy not_int bad_shape out_of_range outside_extent rate_limited coalesced out_of_reach not_on_surface ambiguous_point region_gone no_igniter over_item_max pilot_live restrike_wait no_body no_path unreachable missing_field not_finite bad_version bad_identity_key bad_name no_region not_solid not_on_region not_burning wrong_target namesake name_taken unknown_material over_budget space_taken too_small duplicate_key bad_text bad_token token_in_use host_only hello_first dangling_reference name_in_two_namespaces duplicate_id variant_bounds range_exceeds_limits joint_loading not_a_pid content_mismatch cutoff_truncates retention_cap atom_balance heat_balance node_count hands_full no_item empty_handed act_not_offered item_spent no_regulation no_spawn agent_down -->
 | Code | Stages, in check order | Producer |
 |---|---|---|
 | `bad_json` | decode | built |
@@ -20,17 +20,17 @@ check is gone and nothing produces it; the code stays reserved) or the step that
 | `outside_extent` | stage 1, value, load | built |
 | `rate_limited` | stage 1, value | the client protocol layer's flood guards (tile §3.4) |
 | `coalesced` | stage 1, value | step 5b (`move`, `move_to`) |
-| `out_of_reach` | stage 2 | step 6 (fire) |
-| `not_on_surface` | stage 2 | step 6 (fire) |
-| `ambiguous_point` | stage 2 | step 6 (fire) |
+| `out_of_reach` | stage 2 | built |
+| `not_on_surface` | stage 2 | built |
+| `ambiguous_point` | stage 2 | built |
 | `region_gone` | stage 2 | built |
-| `no_igniter` | stage 2 | step 6 (fire) |
-| `over_item_max` | stage 2 | step 6 (fire) |
-| `pilot_live` | stage 2 | step 6 (fire) |
-| `restrike_wait` | stage 2 | step 6 (fire) |
-| `no_body` | stage 2 | step 5b (bodies) |
-| `no_path` | stage 2 | step 5b (bodies) |
-| `unreachable` | stage 2 | step 5b (bodies) |
+| `no_igniter` | stage 2 | built |
+| `over_item_max` | stage 2 | built |
+| `pilot_live` | stage 2 | built |
+| `restrike_wait` | stage 2 | built |
+| `no_body` | stage 2 | built |
+| `no_path` | stage 2 | built |
+| `unreachable` | stage 2 | built |
 | `missing_field` | stage 1, shape, load | built |
 | `not_finite` | stage 1, shape, load | built |
 | `bad_version` | decode, load | built |
@@ -55,7 +55,7 @@ check is gone and nothing produces it; the code stays reserved) or the step that
 | `hello_first` | handshake | built |
 | `dangling_reference` | load | built |
 | `name_in_two_namespaces` | load | built |
-| `duplicate_id` | load | built |
+| `duplicate_id` | stage 2, load | built |
 | `variant_bounds` | load | built |
 | `range_exceeds_limits` | load | built |
 | `joint_loading` | load | built |
@@ -66,6 +66,14 @@ check is gone and nothing produces it; the code stays reserved) or the step that
 | `atom_balance` | load | built |
 | `heat_balance` | load | built |
 | `node_count` | load | built |
+| `hands_full` | stage 2 | built |
+| `no_item` | stage 2 | built |
+| `empty_handed` | stage 2 | built |
+| `act_not_offered` | stage 2 | built |
+| `item_spent` | stage 2 | built |
+| `no_regulation` | stage 2 | built |
+| `no_spawn` | stage 2 | built |
+| `agent_down` | stage 2 | built |
 
 ## 2. The stages
 

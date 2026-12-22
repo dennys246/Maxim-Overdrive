@@ -1,23 +1,26 @@
 # What one SEM action may ask of the world: an NPC's tool call, an LLM's output or a client's intent. These are
-# physics-safety ceilings, checked by simcore.adapters.sem.bridge before an action applies; they are not what a body can do,
+# physics-safety ceilings, checked at stage 1 before an action is logged; they are not what a body can do,
 # which will come from its body and energy (Phase 4 and 5). Physical validity (finite, non-negative) is checked again
 # where each source or strike is made. Write numbers as plain decimals: YAML 1.1 reads 1.0e7 as a string.
-version: 1
-ignite:
+version: 2
+kindle:
   # TEMPORARY(phase1): these ceilings keep fires at the powers and sizes the current physics has been measured at
-  # (at most 500 kW, a radius of at least 0.3 m). They don't make fires agree across rigs: fires diverge mid-burn,
-  # and past about 30 turns the fuel gap heats air (docs/architecture.md, Known gaps; a strict red gate). The real
-  # fix is the Phase 1 fuel model: burning as a rate driven by heat content, drawing on fuel and oxygen, so a fire
-  # goes out when either is gone. The ceilings are then set from that model.
+  # (at most 500 kW, a radius of at least 0.2 m, the coarsest cell). They don't make fires agree across rigs: fires
+  # diverge mid-burn, and past about 30 turns the fuel gap heats air (docs/architecture.md, Known gaps; a strict red
+  # gate). The real fix is the Phase 1 fuel model: burning as a rate driven by heat content, drawing on fuel and
+  # oxygen, so a fire goes out when either is gone. The ceilings are then set from that model (6.1b: torch_pilot §6).
   max_power_w: 500000.0
-  min_radius_m: 0.3
-  max_radius_m: 3.0
-  default_radius_m: 0.3
+  max_duration_s: 600.0       # one pilot's longest burn; each torch's own maximum is intersected with it (tile §3.2)
+  min_radius_m: 0.2
 strike:
   max_energy_j: 1000000000.0  # 1 GJ: a large explosion
   min_sigma_m: 0.2            # at least the coarsest rig's cell; near-threshold craters still differ (Known gaps)
   max_sigma_m: 2.0
   default_sigma_m: 0.2
+gaze:
+  # an angle from facing, either way; each archetype's own range is intersected with it at stage 2 (bodies.md §3.3)
+  max_yaw_mrad: 3142
+  max_pitch_mrad: 1571
 imagine:
   # What one imagined object may cost, for every actor until a host passes an actor's own (boundaries.md §12 item 4).
   # Every limit is checked before a cell is allocated (§5.4); stage 1 holds the counts, stage 2 the rest.

@@ -16,6 +16,8 @@ from tests.test_lint_standards import _load
 
 ROOT = Path(__file__).resolve().parents[1]
 inputs = _load("lint_inputs")
+_load("gate_row")
+_load("gate_rows_bodies")
 _load("gate_rows")
 gates = _load("lint_gates")  # after lint_inputs and gate_rows, which it imports by name
 
@@ -165,8 +167,9 @@ def test_an_agent_facing_gate_claims_the_closed_code_vocabulary_only_because_it_
     each is called with a bad input here to show its refusal is a code, never words (WT-S1)."""
     from maxim_overdrive import data  # noqa: PLC0415
     from simcore.adapters.sem.bridge import region_parts  # noqa: PLC0415
+    from simcore.core.acts import ActionRefused  # noqa: PLC0415
     from simcore.core.imagination import Imagine  # noqa: PLC0415
-    from simcore.core.intents import ActionRefused, Ignite, parse_action  # noqa: PLC0415
+    from simcore.core.intents import Ignite, parse_action  # noqa: PLC0415
     from simcore.core.refusals import RefusalCode  # noqa: PLC0415
     from simcore.core.scene import Box, Scene  # noqa: PLC0415
     from tests._sim import SteppingPort, act, make, world_of  # noqa: PLC0415
@@ -183,12 +186,12 @@ def test_an_agent_facing_gate_claims_the_closed_code_vocabulary_only_because_it_
     sim = make(scene, data.materials(), dx_m=0.2, limits=data.action_limits())
     world = world_of(sim)
     _, modulators = region_parts(SteppingPort(sim), sim.frames, "crate")
-    error = modulators["structure"].execute("ignite", {"power_w": "hot"}).error
+    error = modulators["structure"].execute("strike", {"energy_j": "hot"}).error
     assert error is not None
     assert RefusalCode(error.split(" ")[0]) is RefusalCode.NOT_FINITE
     with pytest.raises(ActionRefused) as refused:
-        parse_action("ignite", {"power_w": 1e30}, world.limits)
-    assert refused.value.agent_text == "out_of_range (power_w)"
+        parse_action("strike", {"energy_j": 1e30}, world.limits, tick_us=sim.config.tick_us)
+    assert refused.value.agent_text == "out_of_range (energy_j)"
     assert act(sim, "nowhere", Ignite(1.0, 0.3)).agent_text == "no_region"  # the applier's refusal, through a record
     crate = Imagine("crate", (0.0, 0.0, 0.0), (Box((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), "wood"),))
     assert act(sim, "crate", crate).agent_text == "name_taken"  # imagine's stage 2, through a record

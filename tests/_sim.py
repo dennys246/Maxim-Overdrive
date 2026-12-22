@@ -109,6 +109,10 @@ class SteppingPort:
     def limits(self) -> ActionLimits:
         return self._sim.limits
 
+    @property
+    def tick_us(self) -> int:
+        return self._sim.config.tick_us
+
     def submit(self, region: str, action: Action) -> Outcome:
         self._seq += 1
         rec = record(action, region, tick=self._sim.tick, seq=self._seq, actor=self._actor)

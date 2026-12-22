@@ -27,220 +27,23 @@ from dataclasses import dataclass
 from functools import partial
 from types import MappingProxyType
 
-from simcore.core.config import SimConfig
-from simcore.core.converters import Choice, Digest, Flag, Opaque, WireName
+from simcore.core.converters import Choice, WireName
 from simcore.core.digest import canonical
-from simcore.core.intents import LogRecord, read_record, record_document
+from simcore.core.intents import RECORD_VERSION, VOCABULARIES, LogRecord, Record, read_record, record_document
+from simcore.core.lines import LINES
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.schema import Field, Format, ListOf, Nested, Real, Schema, Whole
-from simcore.core.simulation import Simulation
-from simcore.core.tick_digest import SCHEME as TICK_SCHEME
-from simcore.host.intent_log_v0 import TICK_V0, from_v0, to_v0
+from simcore.core.schema import Field, ListOf, Nested, Schema, Whole
+from simcore.host.intent_log_v0 import TICK_V0, to_v0
+from simcore.host.intent_log_v1 import to_v1
 from simcore.host.lane_chains import NO_LANES, Chains, LaneLine
+from simcore.host.log_header import INTENT_LOG, MAX_LANES, TICK_MAX, Header
 from simcore.host.log_step import Ending
-from simcore.protocol.messages import PROTOCOL
 from simcore.protocol.strict_json import decode
 
-__all__ = [
-    "INTENT_LOG",
-    "STATUSES",
-    "TICK_MAX",
-    "Header",
-    "Log",
-    "TickBatch",
-    "TickRule",
-    "encode_line",
-    "read_log",
-    "world_of",
-]
+__all__ = ["STATUSES", "Log", "TickBatch", "TickRule", "encode_line", "read_log"]
 
-VOCABULARY = 0  # the record kinds v0 and v1 logs carry: action vocabulary v0 (ignite, strike, douse) and imagine
 MAX_LINE_BYTES = 2**20  # one line's budget: an imagined object's spec is its largest record
-_INT = 2**31 - 1
-TICK_MAX = 2**53 - 1
 STATUSES = ("published", "unpublished", "rolled_back")
-
-# -- the header (boundaries.md §6.3, as O123 rules it for v0) ------------------------------------------------------
-
-ENTRY = Schema((Field("name", WireName()), Field("version", Whole(0, _INT)), Field("digest", Digest())))
-_CONFIG = Schema(
-    (
-        Field("tick_us", Whole(1, TICK_MAX)),
-        Field("physics_every", Whole(1, _INT)),
-        Field("substep_refine", Whole(1, _INT)),
-    )
-)
-_LAW = Schema(
-    (
-        Field("name", WireName()),
-        Field("version", Whole(0, _INT)),
-        Field("cadence", WireName()),  # compared with the simulation's identity, which names only real cadences
-    )
-)
-# What the replay's machine is: a mismatch downgrades the replay and says so, never refuses (§6.3). None is unknown.
-ENVIRONMENT = Schema(
-    (
-        Field("python", WireName()),
-        Field("numpy", WireName()),
-        Field("scipy", WireName()),
-        Field("machine", WireName()),
-        Field("os", WireName()),  # the OS and its maths libraries' release: Accelerate's on macOS, glibc's on Linux
-        Field("cpu_features", Digest()),  # the sorted CPU features numpy dispatches on, as one digest
-        Field("blas", WireName()),
-        Field("blas_threads", Whole(1, 4096), nullable=True),
-        Field("hash_seed", WireName(), nullable=True),
-        Field("engine_sha", WireName(), nullable=True),
-        Field("dirty", Flag(), nullable=True),
-    )
-)
-# boundaries.md §6.3's SEM stimulus slots. They are their own part, carried and reported, never in the world part:
-# sem_stimuli.md §5 compares them lane by lane, so adding a row isn't a mismatch (step 6c review BF1; owner,
-# 2026-12-07). v1 fills `lanes` from the world's rows, null without any (O191); the rest stay null until the agent line.
-_SEM_CONSTANTS = Schema(
-    (
-        Field("k_tolerance", Real(lo=0.0)),
-        Field("k_omega_error", Real(lo=0.0)),
-        Field("event_byte_budget", Whole(1, _INT)),
-        Field("max_cognition_divisor", Whole(1, _INT)),
-        Field("max_emitters", Whole(1, _INT)),
-        Field("refresh_and_clustering", Digest()),
-        Field("cutoff_floors", Digest()),
-    )
-)
-MAX_LANES = 1024  # a header's lane entries; the writer refuses a header line past MAX_LINE_BYTES (`recorder.header_of`)
-_PRODUCER = Schema((Field("law", WireName()), Field("version", Whole(0, _INT))))
-LANE = Schema(
-    (
-        Field("name", WireName()),
-        Field("derivation_version", Whole(0, _INT)),
-        Field("producers", ListOf(Nested(_PRODUCER), 64)),  # sorted (law, version) pairs: the closure upstream
-    )
-)
-SEM_SLOTS = Schema(
-    (
-        Field("stimulus_schema_version", Whole(0, _INT), nullable=True),
-        Field("bound_frame_version", Whole(0, _INT), nullable=True),
-        Field("receipt_version", Whole(0, _INT), nullable=True),
-        Field("binding_vocabulary", Digest(), nullable=True),
-        Field("rows", Digest(), nullable=True),  # rows by sorted name, with unit, site set and version
-        Field("lanes", ListOf(Nested(LANE), MAX_LANES), nullable=True),  # each row lane's key, in name order
-        Field("id_maps", Digest(), nullable=True),
-        Field("constants", Nested(_SEM_CONSTANTS), nullable=True),
-    )
-)
-EMPTY_SEM: Mapping[str, None] = MappingProxyType({f.name: None for f in SEM_SLOTS.fields})
-
-# The header's world part: what a replay must be given exactly, or it is refused (a content mismatch). The rest,
-# the SEM slots, the session part and the environment, a replay reports. The engine's build is the environment's
-# engine_sha, not a world entry (step 6c review A4; owner, 2026-12-07).
-WORLD_KEYS = (
-    "scene", "dx_um", "config", "laws", "tick_digest", "registry", "content", "budget", "vocabulary", "protocol",
-)  # fmt: skip
-# The environment entries that change a run's bits: a replay promises equal digests only where all of them match.
-BIT_ENTRIES = ("machine", "os", "numpy", "scipy", "blas", "cpu_features")
-HEADER = Schema(
-    (
-        Field("scene", Nested(ENTRY)),
-        Field("dx_um", Whole(1, _INT)),  # the grid spacing in whole micrometres
-        Field("config", Nested(_CONFIG)),
-        Field("laws", ListOf(Nested(_LAW), 64)),  # the law tuple, in order
-        Field("tick_digest", WireName()),  # the per-tick digest's scheme
-        Field("registry", Digest()),  # the field registry
-        Field("content", ListOf(Nested(ENTRY), 64)),  # each data file by logical name, and the recipe set as one
-        Field("budget", Digest()),  # the imagination budget
-        Field("vocabulary", Whole(0, _INT)),
-        Field("protocol", Whole(0, _INT)),
-        Field("sem", Nested(SEM_SLOTS)),
-        Field("root_id", Opaque(64)),  # the log's root id: every segment of one session shares it
-        Field("segment", Whole(0, _INT)),  # 0 from construction; each restore opens the next
-        Field("first_tick", Whole(1, TICK_MAX)),
-        Field("environment", Nested(ENVIRONMENT)),
-    )
-)
-# Held by others (a bug report carries a log); it records the simulation's ticks, so it isn't content (O123).
-INTENT_LOG = Format("intent log", 1, HEADER, held_by_others=True, content=False, migrations={0: from_v0})
-
-
-def _check_lanes(entries: Sequence[Mapping[str, object]] | None, what: str) -> None:
-    """Refuse (``bad_shape``) a header's lanes in any form but the writer's: null without a lane, else every lane once,
-    in name order, each lane's producers once each, in (law, version) order. Replay pairs lanes by name and compares
-    their keys as listed, so a second spelling of either would hide a lane from it or change a key no writer changed."""
-    if entries is None:
-        return
-    names = [str(e["name"]) for e in entries]
-    if not names or names != sorted(set(names)):
-        message = f"{what}: lanes are null or listed once each, in name order"
-        raise Refused(message, code=RefusalCode.BAD_SHAPE, field="sem.lanes")
-    for entry in entries:
-        pairs = [(str(p["law"]), int(p["version"])) for p in entry["producers"]]  # type: ignore[attr-defined]
-        if pairs != sorted(set(pairs)):
-            message = f"{what}: lane {entry['name']}'s producers are listed once each, in (law, version) order"
-            raise Refused(message, code=RefusalCode.BAD_SHAPE, field="sem.lanes")
-
-
-@dataclass(frozen=True)
-class Header:
-    """A log's header, as ``INTENT_LOG`` reads it: build one with `Header.read` from a document."""
-
-    doc: Mapping[str, object]
-
-    @classmethod
-    def read(cls, raw: object, what: str = "the intent log's header") -> Header:
-        """``raw`` held to ``INTENT_LOG``, with the versions this reader knows checked by name: an unknown digest
-        scheme, record vocabulary or protocol is ``bad_version``, as an unknown format version is."""
-        doc = INTENT_LOG.read(raw, what)
-        for name, known in (("tick_digest", TICK_SCHEME), ("vocabulary", VOCABULARY), ("protocol", PROTOCOL)):
-            if doc[name] != known:
-                message = f"{what}: {name} {doc[name]}; this reader knows {known}"
-                raise Refused(message, code=RefusalCode.BAD_VERSION, field=name)
-        sem: Mapping[str, Sequence[Mapping[str, object]] | None] = doc["sem"]  # type: ignore[assignment]  # a Nested
-        _check_lanes(sem["lanes"], what)
-        return cls(doc)
-
-    def document(self) -> dict[str, object]:
-        """The header line's document, its version included."""
-        return {**self.doc, "version": INTENT_LOG.version}
-
-    @property
-    def world(self) -> Mapping[str, object]:
-        """The part a replay's inputs must match exactly (``WORLD_KEYS``)."""
-        return MappingProxyType({k: self.doc[k] for k in WORLD_KEYS})
-
-    @property
-    def environment(self) -> Mapping[str, object]:
-        return self.doc["environment"]  # type: ignore[return-value]  # the schema's Nested
-
-    @property
-    def sem(self) -> Mapping[str, object]:
-        return self.doc["sem"]  # type: ignore[return-value]  # the schema's Nested
-
-    @property
-    def lanes(self) -> tuple[str, ...]:
-        """The names of the row lanes the header lists, in its order: none when its ``lanes`` slot is null."""
-        entries: tuple[Mapping[str, object], ...] = self.sem["lanes"] or ()  # type: ignore[assignment]  # a ListOf
-        return tuple(str(e["name"]) for e in entries)
-
-    @property
-    def first_tick(self) -> int:
-        return self.doc["first_tick"]  # type: ignore[return-value]  # a Whole
-
-    @property
-    def config(self) -> SimConfig:
-        values: Mapping[str, int] = self.doc["config"]  # type: ignore[assignment]  # the schema's Nested of Wholes
-        return SimConfig(**values)
-
-
-def sem_of(simulation: Simulation) -> dict[str, object]:
-    """The SEM slots of a log of ``simulation``: its row lanes' keys, null without any; the rest null (O191)."""
-    lanes = [key.document() for key in simulation.lanes]
-    return {**EMPTY_SEM, "lanes": lanes or None}
-
-
-def world_of(simulation: Simulation) -> dict[str, object]:
-    """The world part (``WORLD_KEYS``) of a log of ``simulation``: its identity (`Simulation.identity`, which only a
-    simulation built from its documents has) and the vocabulary and protocol this log is written in."""
-    return {**simulation.identity, "vocabulary": VOCABULARY, "protocol": PROTOCOL}
-
 
 # -- lines ------------------------------------------------------------------------------------------------------------
 
@@ -327,7 +130,7 @@ class TickBatch:
     log reader, which holds each batch to the rules `Simulation.step` checks and to one (actor_id, seq) per log."""
 
     tick: int
-    records: tuple[LogRecord, ...]
+    records: tuple[Record, ...]
     status: str
     digest: bytes | None
     raised: str | None = None
@@ -340,47 +143,66 @@ class Log:
 
     header: Header
     batches: tuple[TickBatch, ...]
-    tail: tuple[LogRecord, ...] = ()
+    tail: tuple[Record, ...] = ()
 
 
 class TickRule:
     """The one rule for a log's ticks, which the reader and the writer share, so a writer can't log a batch its
-    reader refuses: consecutive ticks from the header's first, each batch in key order within its tick, one
-    (actor_id, seq) per log, and nothing after a rolled-back tick."""
+    reader refuses: consecutive ticks from the header's first, each batch in key order within its tick, every kind in
+    the header's vocabulary and every intent at its record version, one (actor_id, seq) per log, and nothing after a
+    rolled-back tick. A line (`join`, `leave`, a lifecycle record) is no intent: it is outside the (actor_id, seq) set
+    (delta1_determinism DD-S1), and its key, with no ``apply_us`` or ``seq``, makes a second line of one kind for one
+    actor in one tick out of order."""
 
     def __init__(self, header: Header) -> None:
         self.header = header
         self._tick, self._tick_us = header.first_tick, header.config.tick_us
         self._intents: set[tuple[int, int]] = set()
         self._chains = Chains(header.lanes)
+        self._kinds = VOCABULARIES[header.vocabulary]
+        self._version = RECORD_VERSION if header.vocabulary else 0  # vocabulary 0's logs were written at record v0
         self.batches: list[TickBatch] = []
 
-    def check(self, records: Sequence[LogRecord], where: Sequence[str]) -> None:
+    def check(self, records: Sequence[Record], where: Sequence[str]) -> None:
         """Refuse ``records`` as the next tick's batch, naming ``where[i]`` for record i, or change nothing."""
         if self.batches and self.batches[-1].status == "rolled_back":
             raise Refused(f"{where[0]}: the log ended with a rolled-back tick", code=_ORDER)
         intents: set[tuple[int, int]] = set()
         for i, record in enumerate(records):
-            if not isinstance(record, LogRecord):
-                raise TypeError(f"{where[i]}: a batch holds LogRecords, got {type(record).__name__}")
-            if record.apply_tick != self._tick:
-                raise Refused(f"{where[i]}: a record for tick {record.apply_tick} in tick {self._tick}", code=_ORDER)
-            if record.apply_us >= self._tick_us:
-                raise Refused(f"{where[i]}: apply_us {record.apply_us} is past its tick", code=RefusalCode.OUT_OF_RANGE)
+            self._check_one(record, where[i])
             if i and record.key <= records[i - 1].key:
                 raise Refused(f"{where[i]}: records out of key order (boundaries.md §6.2)", code=_ORDER)
-            if record.intent in self._intents or record.intent in intents:
-                raise Refused(f"{where[i]}: intent {record.intent} logged twice", code=RefusalCode.DUPLICATE_KEY)
-            intents.add(record.intent)
+            if isinstance(record, LogRecord):
+                if record.intent in self._intents or record.intent in intents:
+                    raise Refused(f"{where[i]}: intent {record.intent} logged twice", code=RefusalCode.DUPLICATE_KEY)
+                intents.add(record.intent)
+
+    def _check_one(self, record: Record, where: str) -> None:
+        """One record's own rules in this log: its type, its tick, its kind in the header's vocabulary, and an intent's
+        record version and ``apply_us``."""
+        if not isinstance(record, (LogRecord, *LINES.values())):
+            raise TypeError(f"{where}: a batch holds records, got {type(record).__name__}")
+        if record.apply_tick != self._tick:
+            raise Refused(f"{where}: a record for tick {record.apply_tick} in tick {self._tick}", code=_ORDER)
+        if record.kind not in self._kinds:
+            message = f"{where}: kind {record.kind} is not in the log's vocabulary {self.header.vocabulary}"
+            raise Refused(message, code=RefusalCode.UNKNOWN_KIND, field="kind")
+        if not isinstance(record, LogRecord):
+            return
+        if record.schema_version != self._version:
+            message = f"{where}: a vocabulary-{self.header.vocabulary} log's records are at version {self._version}"
+            raise Refused(message, code=RefusalCode.BAD_VERSION, field="schema_version")
+        if record.apply_us >= self._tick_us:
+            raise Refused(f"{where}: apply_us {record.apply_us} is past its tick", code=RefusalCode.OUT_OF_RANGE)
 
     def close(
-        self, records: Sequence[LogRecord], ending: Ending, lanes: LaneLine = NO_LANES
+        self, records: Sequence[Record], ending: Ending, lanes: LaneLine = NO_LANES
     ) -> int:  # fmt: skip
         """End the next tick with ``records`` (already checked), as ``ending`` and with ``lanes`` where the chain rule
         puts them (`Chains.placed`), and return the tick it was."""
         tick = self._tick
         self._chains.placed(tick, ending.status, lanes)
-        self._intents.update(r.intent for r in records)
+        self._intents.update(r.intent for r in records if isinstance(r, LogRecord))
         self.batches.append(TickBatch(tick, tuple(records), ending.status, ending.digest, ending.raised, lanes))
         self._tick += 1
         return tick
@@ -413,10 +235,11 @@ def _at[T](here: str, read: Callable[[], T]) -> T:
         raise Refused(f"{here}: {refused}", code=refused.code, field=refused.field) from None
 
 
-def _record(doc: object, line: str, here: str) -> LogRecord:
-    """A record line read, refused unless it is the one line its record writes: a value of another type that its
-    reader converts (``20000`` for ``20000.0``) is a second form of one record (step 6c review, Trust N1)."""
-    record = read_record(doc, here)
+def _record(doc: object, line: str, here: str, header: Header) -> Record:
+    """A record line read in ``header``'s vocabulary, refused unless it is the one line its record writes: a value of
+    another type that its reader converts (``20000`` for ``20000.0``) is a second form of one record (step 6c review,
+    Trust N1)."""
+    record = read_record(doc, here, vocabulary=header.vocabulary, body_instance_version=header.body_instance)
     if encode_line(record_document(record)) != line + "\n":
         raise Refused(f"{here}: not the line its record writes", code=RefusalCode.BAD_SHAPE)
     return record
@@ -426,10 +249,14 @@ def _as_written(doc: dict[str, object]) -> dict[str, object]:
     return doc
 
 
+def _to_v0(doc: dict[str, object]) -> dict[str, object]:
+    return to_v0(to_v1(doc))  # each version's migration undone in turn
+
+
 # Each version INTENT_LOG reads, with how its header line is written and its tick lines' schema (sim_core §14): an
 # older log's lines are held to their own version's one form. A new version adds its row (a test holds the keys).
 FORMS: Mapping[int, tuple[Callable[[dict[str, object]], dict[str, object]], Schema]] = MappingProxyType(
-    {0: (to_v0, TICK_V0), INTENT_LOG.version: (_as_written, _TICK)}
+    {0: (_to_v0, TICK_V0), 1: (to_v1, _TICK), INTENT_LOG.version: (_as_written, _TICK)}
 )
 
 
@@ -447,12 +274,12 @@ def read_log(text: str, what: str = "intent log") -> Log:
     written, tick_schema = FORMS[raw["version"]]  # type: ignore[index]  # a header INTENT_LOG read is a mapping
     if encode_line(written(header.document())) != first + "\n":  # each line in its own version's one form
         raise Refused(f"{what} line 1: not the line its header writes", code=RefusalCode.BAD_SHAPE)
-    ticks, records, where = TickRule(header), list[LogRecord](), list[str]()
+    ticks, records, where = TickRule(header), list[Record](), list[str]()
     for n, line in enumerate(lines, start=2):
         here = f"{what} line {n}"
         doc = _at(here, partial(_decoded, line))
         if not (isinstance(doc, dict) and doc.get("kind") == "tick_digest"):
-            records.append(_at(here, partial(_record, doc, line, here)))
+            records.append(_at(here, partial(_record, doc, line, here, header)))
             where.append(here)
             continue
         _at(here, partial(_close, ticks, tick_schema, doc, records, [*where, here]))
@@ -462,7 +289,7 @@ def read_log(text: str, what: str = "intent log") -> Log:
     return Log(header, tuple(ticks.batches), tuple(records))
 
 
-def _close(ticks: TickRule, schema: Schema, doc: object, records: list[LogRecord], where: list[str]) -> None:
+def _close(ticks: TickRule, schema: Schema, doc: object, records: list[Record], where: list[str]) -> None:
     """End the due tick with ``records`` from its tick line ``doc``, read by its log version's ``schema``: a v0 line
     has no lane members, and gains null ones."""
     tick = {"lanes": None, "lane_chains": None, **schema.read(doc, "its tick line")}

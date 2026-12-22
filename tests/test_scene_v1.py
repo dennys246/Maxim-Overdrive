@@ -1,8 +1,10 @@
-"""Scene format v1 (tile §1.3, WT-S8): world_model F13's strict reader plus a required ``spawns`` list.
+"""The scene format (tile §1.3, WT-S8): world_model F13's strict reader plus a required ``spawns`` list (v1) and a
+required ``items`` list (v2, bodies.md §5.1). The module keeps the name it took at v1.
 
 The generated tests (``tests/test_formats.py``) feed every field its bad values; these hold what a schema can't say:
-the golden files, v0 refused by version rather than migrated, spawns in whole millimetres inside the extent, unique
-spawn names, identity keys without ``:``, the Phase 2 keys refused by path, and grid alignment in integers.
+the golden files, v0 and v1 refused by version rather than migrated, spawns and items in whole millimetres inside the
+extent, unique spawn names, identity keys without ``:``, the Phase 2 keys refused by path, and grid alignment in
+integers.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from maxim_overdrive import data
 from simcore.core.checks import IDENTITY_KEY_CHARS, identity_key
 from simcore.core.grid import MaterialGrid
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.scene import MAX_SPAWNS, SCENE, Scene, Spawn, constructing, to_mm
+from simcore.core.scene import MAX_SPAWNS, SCENE, Scene, SceneItem, Spawn, constructing, to_mm
 from tests._cells import name_region
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +28,7 @@ BUDGET = data.action_limits().imagine  # the game data's imagination budget
 
 
 def _raw(**changes: object) -> dict[str, object]:
-    raw: dict[str, object] = yaml.safe_load((FORMATS / "v1" / "scene.yaml").read_text())
+    raw: dict[str, object] = yaml.safe_load((FORMATS / "v2" / "scene.yaml").read_text())
     return {**raw, **changes}
 
 
@@ -39,20 +41,23 @@ def _code(call, *args) -> RefusalCode:
 # -- the golden files ---------------------------------------------------------------------------------------------
 
 
-def test_the_committed_v1_scene_still_loads_and_builds():
+def test_the_committed_v2_scene_loads_and_builds():
     scene = Scene.from_dict(_raw())
     assert scene.spawns == (
         Spawn("runner", "human", (600, 1000, 400), "torch"),
         Spawn("guard", "human", (2400, 1000, 400), None),
     )
+    assert scene.items == (SceneItem("extinguisher", (1000, 500, 400)),)
     assert [p.name for p in scene.primitives] == ["floor", "post"]
     assert sorted(scene.build(MATERIALS, dx_m=0.2).regions) == ["floor", "post"]
 
 
-def test_the_committed_v0_scene_is_refused_by_version_not_migrated():
-    """A v0 scene has no spawns; migrated by ``spawns: []`` it would be a scene ``join`` refuses (checklist 3b)."""
-    raw = yaml.safe_load((FORMATS / "v0" / "scene.yaml").read_text())
-    with pytest.raises(Refused, match="version must be 1, got 0: scene files are repo-only") as caught:
+@pytest.mark.parametrize("version", [0, 1])
+def test_the_committed_older_scenes_are_refused_by_version_not_migrated(version):
+    """A v0 scene has no spawns and a v1 scene no items; scene files are repo-only, so neither is migrated (checklist
+    3b): a v1 scene migrated by ``items: []`` would silently drop the items its author meant to place."""
+    raw = yaml.safe_load((FORMATS / f"v{version}" / "scene.yaml").read_text())
+    with pytest.raises(Refused, match=f"version must be 2, got {version}: scene files are repo-only") as caught:
         Scene.from_dict(raw)
     assert caught.value.code is RefusalCode.BAD_VERSION
     assert not SCENE.migrations
@@ -64,6 +69,7 @@ def test_the_apache_alley_fixture_builds_the_tiles_regions(dx_m):
     grid = scene.build(MATERIALS, dx_m=dx_m)
     assert sorted(grid.regions) == ["crate", "crate_far", "floor", "wall_end", "wall_north", "wall_south"]
     assert scene.spawns == (Spawn("runner", "human", (600, 2000, 400), "torch"),)
+    assert scene.items == (SceneItem("extinguisher", (3000, 1200, 400)),)
     assert grid.shape == tuple(round(e / dx_m) for e in (12.0, 4.0, 4.8))
 
 
@@ -111,6 +117,48 @@ def test_a_scene_built_in_code_holds_its_spawns_to_the_same_rules():
 )
 def test_a_spawn_built_in_code_refuses_a_position_that_is_not_whole_millimetres(at_mm, code):
     assert _code(Spawn, "p", "human", at_mm) is code
+
+
+# -- items (scene v2) ---------------------------------------------------------------------------------------------
+
+
+def test_an_item_is_stored_in_whole_millimetres_rounded_to_the_nearest():
+    item = {"type": "torch", "at_m": [0.1 + 0.2, 0.0005, 0.0015]}
+    assert Scene.from_dict(_raw(items=[item])).items == (SceneItem("torch", (300, 0, 2)),)
+
+
+@pytest.mark.parametrize(("at_m", "inside"), [([0.0, 0.0, 0.0], True), ([3.0, 2.0, 2.0], True), ([1, 2.001, 1], False)])
+def test_an_item_must_lie_inside_the_extent_judged_in_millimetres(at_m, inside):
+    raw = _raw(items=[{"type": "torch", "at_m": at_m}])
+    if inside:
+        Scene.from_dict(raw)
+    else:
+        assert _code(Scene.from_dict, raw) is RefusalCode.OUTSIDE_EXTENT
+
+
+def test_a_scene_must_list_its_items_even_when_it_has_none():
+    raw = _raw()
+    del raw["items"]
+    assert _code(Scene.from_dict, raw) is RefusalCode.MISSING_FIELD
+    assert Scene.from_dict(_raw(items=[])).items == ()
+
+
+@pytest.mark.parametrize("key", ["torch:1", ":", "a:b:c"])
+def test_an_items_type_is_an_identity_key(key):
+    with pytest.raises(Refused) as caught:
+        Scene.from_dict(_raw(items=[{"type": key, "at_m": [1, 1, 1]}]))
+    assert caught.value.code is RefusalCode.BAD_IDENTITY_KEY
+    assert "items[0].type" in str(caught.value)
+
+
+def test_a_scene_built_in_code_holds_its_items_to_the_same_rules():
+    def scene(*items: object) -> Scene:
+        return Scene((1.0, 1.0, 1.0), (), 20.0, (), items)  # type: ignore[arg-type]
+
+    assert scene(SceneItem("torch", (1000, 1000, 1000))).items == (SceneItem("torch", (1000, 1000, 1000)),)
+    assert _code(scene, "torch") is RefusalCode.BAD_SHAPE
+    assert _code(scene, SceneItem("torch", (1001, 0, 0))) is RefusalCode.OUTSIDE_EXTENT
+    assert _code(scene, *(SceneItem("torch", (0, 0, 0)),) * (MAX_SPAWNS + 1)) is RefusalCode.OVER_BUDGET
 
 
 def test_the_phase_2_keys_are_refused_by_path_with_the_reason():

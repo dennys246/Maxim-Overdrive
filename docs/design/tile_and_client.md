@@ -53,13 +53,13 @@ This document's decisions (18 rulings) are kept as records, with their dates, ow
 ### 1.3 Scene format and files
 
 - **Scene v1 = a strict loader (F13) plus a required `spawns` list** (WT-S8), in step 3b: zones, vents and gaps
-  refused by path; grid alignment checked in integers (0.6 / 0.2 is 2.9999999999999996 in floats), every extent a
+  refused by path; grid alignment checked in integers, every extent a
   whole number of 0.2 m cells, judged in whole micrometres, so a scene builds at every verification grid or none.
-  Zones join later, in Phase 2. v0 is refused by version, never migrated, since scenes are repo-only (step 3b); `join`
-  with no spawn for its archetype is refused.
+  v0 is refused by version, never migrated, since scenes are repo-only (step 3b).
 - **Scene v2 (5b) adds an optional `items` list,** each `{type, at_m}`, converted by F13's rule; `item_id`s follow
   list order (`bodies.md` §5.1). v1 is refused by version.
-- **The format checks syntax and extent only;** clearance is checked at construction and `join` (AR-S9); spawns
+- **The format checks syntax and extent only;** clearance is checked at construction and `join` (AR-S9), items'
+  against the authored shapes (O237 R2); spawns
   convert to integer mm by F13's rule. Spawn names are unique under Maxim's name rule, never a region's name nor one
   of Maxim's target aliases (`self`, `aut`, `player`).
 - **Files:** `content/scenes/alley.yaml` (rights reserved, step 8); engine tests and step 5 use an Apache fixture
@@ -155,21 +155,24 @@ rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bu
   = 1000: d'_i = sign(d_i)·((2000·|d_i| + m) // (2m)). Only the canonical form is logged, so (1, 1) and (1000, 1000)
   are one record. The core's step: n = isqrt((dx'² + dy'²)·10⁶), step_i = sign·(140·|d'_i|·1000 // n); axis steps
   140 mm, (1000, 1000) gives (98, 98), 1.0% slow (derived). The vector is allocentric on the wire; Phase 4's adapter
-  reduces an egocentric body command to it (OD-C11).
+  reduces egocentric commands to it (OD-C11).
 - **One blocked predicate** (AR-S4): the cylinder overlaps a solid truth cell in [feet + 0.05 m, feet + the
   posture's height (`bodies.md` §3.2)], or leaves the extent less the radius; disc–square in integer mm. A fuel-bed
   cell counts as solid while its remaining fuel fraction is above zero. **Sliding:** full step, else x part, else y
   part, else stay; every posture's step (140 mm standing) < the radius.
-- **Walk grid:** 2-D, 0.1 m, one per posture height, a node free iff the blocked predicate is false at its centre.
-  **A\*:** 8-connected, octile 10/14, no corner cutting, ties (f, h, j, i), cap = the grid's 4,800 nodes.
+- **Walk grid:** 2-D, 0.1 m, one per posture height, a node free iff the blocked predicate is false at its centre
+  and the disc has support within 50 mm below (O252 R1).
+  **A\*:** 8-connected, octile 10/14, no corner cutting, ties (f, h, j, i), cap = the grid's nodes.
 - **Path walking** (EX-S6): first leg from the exact position; last waypoint the exact target if free, else the
-  nearest free node within 0.3 m (ties (distance², j, i)), else `unreachable`; pruning keeps the farthest waypoint
-  whose segment passes the predicate sampled every ≤ 50 mm; each tick steps by the normalisation, landing exactly when
-  the remainder ≤ 140 mm. Property test: every per-tick step passes the predicate.
+  nearest free node within 0.3 m (ties (distance², j, i)), else `unreachable`; pruning keeps the farthest of the 16
+  waypoints after the next (O224 R7) whose segment passes the node test sampled every ≤ 50 mm; each tick steps by the
+  normalisation, landing exactly when the remainder ≤ 140 mm, and a step failing the node test replans.
 - **Precedence:** a non-null `move` cancels a path; `move {dir: null}` clears a held direction; `move_to` replaces
   a path.
-- **Replanning:** only `imagine` and admin `set_material` can block a path in Phase 1; a change replans once
-  (bumping `path_version`), else `path_state` = blocked. Bit-identical on one machine; outcome class across (PH-S6).
+- **Replanning:** a world edit (`imagine`, a strike's destruction) can block a path; it replans once
+  (bumping `path_version`), else `path_state` = blocked. A body stands on the highest support under its disc (O237
+  R1); bodies and resting items re-rest on topology changes (O224 R10). Bit-identical on one machine; outcome class
+  across machines (PH-S6) and grids, outside a 0.2 m band (O224 R1).
 
 ## 3. Intents: one door
 
@@ -177,15 +180,16 @@ rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bu
 
 Decode → stage 1 (`simcore` core intents) → log → stage 2 against the world at apply → one receipt. The record, its
 fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` comes from the session token.
-- **Cause (the efference copy, npcs §6.6).** Receipts carry the intent's id, `(actor_id, seq)`; each bodies-part
-  event and pilots row also carries it as `cause`. An agent's intent logs its invocation pid as `invocation`
+- **Cause (the efference copy, npcs §6.6).** Receipts carry the intent's id, `(actor_id, seq)`. The bodies part
+  carries it as `cause`: a pilot row, its intent's; an actor row, its path's; an event, the intent whose stage 2 made
+  it, else its owner's (O224 R5). An agent's intent logs its invocation pid as `invocation`
   (boundaries §6.2), which its adapter maps `cause` to. Step 5b owns both; step 7 freezes `cause`.
 - **`observed_tick`** is the tick of the last cell frame sent to that session (DC-S1, boundaries §4.2), not the last
   `tick` message. Phase 1 has no stale rule, so it has no caller; it is logged for Phase 4 (DC-N8).
 - **Authority** (boundaries §6.1): every v1 kind is "any actor"; a body or a held item is capability, checked at
   stage 2 (DC-N1; classes: `bodies.md` §6.1).
 - **A held direction applies every tick until replaced.**
-- **Walking is a body affordance NPCs will share** (T6; OD-C11 holds the evidence from Maxim's bodies). Proposed:
+- **Walking is a body affordance NPCs will share** (T6, OD-C11). Proposed:
   egocentric `move {forward, turn}` and target-by-percept-id.
 
 ### 3.2 `kindle` (T4; WT-B2, BF-S4, BF-S5, PH-S4, DC-S5–S7)
@@ -195,12 +199,12 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
   `gaze`, `regulate`. It adds `kindle` (a bounded pilot) and `bodies.md` §6.1's kinds, and retires `ignite`, as F7
   retired `extinguish` for `douse`. It ships with 5b; 5a's logs carry v0, so the v0-log refusal test returns with 5b
   (owner, 2026-11-21; DC-S5). Until 6.1b, step 5's `kindle` deposits by sphere volume overlap at the point with the
-  item's radius, a marked, scheduled band-aid that 6.1b removes. `test_a_fire_that_has_burned_its_fuel_stops_heating`
+  item's radius, a marked band-aid 6.1b removes. `test_a_fire_that_has_burned_its_fuel_stops_heating`
   and the other `ignite` gates follow `torch_pilot.md` §9.4.
 - **`data/world/actions.yaml` v2** (v1 is the imagination budget's, O178 Q5) carries the sphere-era `kindle` ceiling
   (`max_power_w`, `max_duration_s`, `min_radius_m` = 0.2) and the gaze ceiling (`bodies.md` §3.3), and drops `ignite`;
-  6.1b's version carries `torch_pilot.md` §6's. It is repo-only, so an older version is refused by version with a test,
-  never migrated (step 3b).
+  6.1b's version carries `torch_pilot.md` §6's. Repo-only: an older version is refused by version, never migrated
+  (step 3b).
 - **The torch's physics belongs to the item,** `content/items/torch.yaml`, in world seconds: at 5b the sphere's
   `power_w` and `radius_m` (≥ 0.2 m), `max_duration_s` and `restrike_s`; from 6.1b, `torch_pilot.md` §6's.
 - **Checks:** stage 1 checks types and the ceiling; the item's maximum is a logged stage-2 code, `over_item_max`
@@ -208,14 +212,15 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
   50 mm of `point_mm`, the point no deeper than 50 mm inside, two candidates `ambiguous_point`; from 6.1b,
   `torch_pilot.md` §3's rule.
 - **A body affordance, not a region one** (DC-S7): an NPC's `kindle` comes through its per-actor body modulator
-  (boundaries §7.2), never `crate.kindle`. The log carries `target: null`; the derived region is in the receipt,
+  (boundaries §7.2), never `crate.kindle`. The log carries `target: null`; the receipt's derived region is
   recomputed on replay. The agent-facing parameter is `hold: brief | steady | long`, which the adapter converts to
   ticks from the item's data, so no tick count reaches an agent (npcs §3).
 - **Deposit:** the sphere at 5b, `torch_pilot.md` §4–§5's from 6.1b. The pilot covers ticks [apply_tick,
   apply_tick + D); a physics step at tick t covers (t − 5, t] (DC-N6).
-- **Lifecycle:** one live pilot per actor (`pilot_live`); it ends on expiry or on leave (`torch_pilot.md` §2).
+- **Lifecycle:** one live pilot per actor and per region (`pilot_live`). At 5b expiry, `leave` or `douse` (O224 R3)
+  removes it and its source at once; from 6.1b, `torch_pilot.md` §2's.
 - **Receipt meaning:** `applied` means placed, not ignited. Credit for a pilot that never lit is the **OPEN divergence
-  OD-A16 / OD-C5**; the tile's numbers go to the OD-A16 draft as evidence.
+  OD-A16 / OD-C5**; its evidence is the tile's numbers.
 
 ### 3.3 Client messages (DC-B2)
 
@@ -237,8 +242,7 @@ fields, the ordering key and `kind_rank` are boundaries §6.2's; `actor_id` come
   `cancelled`; the last two have no Phase 1 producer), refusal code, measured effect, before and after frame ids,
   and the wire-only `apply_tick` and `path_mm`. The agent-facing receipt is `sem_stimuli.md` §6.2's and carries no
   tick.
-- **Every client message's `seq`** is an integer in `[0, 2^31)` and must increase within a session (W-F5; copied from
-  `realtime_lanes_coop.md` §7).
+- **Every client message's `seq`** is an integer in `[0, 2^31)` and must increase within a session (W-F5).
 - **Server → client** messages are `client_rendering.md` §4.1's.
 
 ### 3.4 Refusals (WT-S1, EX-S8), in check order
@@ -249,8 +253,9 @@ input is logged: [`generated/refusals.md`](../generated/refusals.md) §1 and §2
 
 - **The code enum lives in the core;** the client protocol layer produces `rate_limited` (wall flood guards: `kindle`
   ≤ 5/s, `move_to` ≤ 10/s) and `coalesced` (DC-N7).
-- **A stop is never refused** (WT-S5): `move` and `move_to` are latest-wins per session per tick; the superseded
-  one gets `coalesced`. Test: fill the queue while paused, release, resume; the body is still.
+- **A stop is refused only `no_body` or `agent_down`** (WT-S5): `move` and `move_to` are latest-wins per session per
+  tick; the superseded
+  one gets `coalesced`.
 - **Planning:** at most one plan per actor per tick, a B5 meter (WT-S4).
 
 ### 3.5 The log header
@@ -266,8 +271,7 @@ Its fields are boundaries §6.3's (WT-S3).
 - **A `Frame` is published every tick on which any intent was applied or refused, or any actor, item or pilot changed**
   (DC-S2; O23), usually the bodies part plus a reference to the unchanged cells. So a receipt's after-frame
   always exists.
-- **Perceivers read the `Frame`, never the wire.** Test: an adapter's pinned actor table at tick T is identical at
-  1×, at 20× and under a wire stall.
+- **Perceivers read the `Frame`, never the wire.**
 - **State carries what events announce,** so nothing is lost at speed (a pilot row, `path_version`, `path_state`). The client's events and their bounds are `client_rendering.md` §4.
 
 ## 5. What step 6 must deliver (D29, D30)
@@ -325,7 +329,7 @@ exit pass:** one changes only with a new citation, and the exit's outcome follow
   layer is above the 625 °C glow criterion, with margin from constants that are *from memory*.
 - **Ember phase:** 8.1 kg of char at 0.86 g/m²s over 5.4 m², 4.6 g/s: **about 1,750 s** at about 150 kW (derived).
 - **Burn-out:** about 60 s to ignite (the thermally thick closed form at 15.9 kW/m², derived), then flaming, then embers: **t_gone ≈ 2,200 s (37 min)** at q''_f = 25 and 2,560 s at
-  15. Minutes, not hours.
+  15.
 - **Energy:** 24.3 kg × 12.4 + 8.1 kg × 32.8 = **567 MJ** (derived).
 
 **Pre-registered failure path (DPH-B1, DPH-B2):** if, with cited constants, the bed doesn't sustain or the envelope
@@ -334,9 +338,9 @@ doesn't reach 625 °C, the exit fails, and the measured balance goes to the owne
 
 ### 5.4 The ledger (DPH-S1, DPH-S2; AR-B3)
 
-**Inputs** `sources` (the pilot's P·D·0.1 s) + `combustion` (volatiles and char) = **storage** Δ(cells) + Δ(skins) +
-Δ(bodies) + **outputs** `open_air_loss` + `plume_convective` + `flame_radiative` (received by bodies, and
-`unreceived`) + `removed_with_mass`. Relative tolerance per substep and cumulatively (world_model §4).
+**Inputs** `sources` (the pilot's P·D·0.1 s) + `combustion` (volatiles and char) + `air_fill` = **storage** Δ(cells) +
+Δ(skins) + Δ(bodies) + Δ(debris pool) + **outputs** `open_air_loss` + `plume_convective` + `flame_radiative` (received by bodies, and
+`unreceived`) + `removed_with_mass`. Tolerance: world_model §4, also cumulatively.
 `unreceived` is decided by the flames design (after R0–R1).
 - **The deposit test is not an identity:** Σ deposited = q''_f × A_burning × dt, with A_burning taken independently
   from the bed state.
@@ -344,7 +348,7 @@ doesn't reach 625 °C, the exit fails, and the measured balance goes to the owne
   about 390 s, 91 MJ (derived). On `wall_north`, 0.4 m away, the point-source estimate is 20–40 kW/m², which would
   raise the concrete face 235–470 K in 390 s (semi-infinite, derived). That passes concrete's 300 °C degrade
   threshold, but the model's wall stays cold. Phase 2 radiation returns it.
-- **`removed_with_mass`** books a burned-away or destroyed cell's sensible heat, never deleting it silently.
+- **`removed_with_mass`**: heat leaving as gas (`fire_solid.md` §1.1); a destroyed cell's is Δ(debris pool).
 
 ### 5.5 Fuel, char and crack (DPH-S5, PH-S7)
 
@@ -452,14 +456,13 @@ The layer order is `boundaries.md` §2.2's; this table places this design's modu
 
 ## 9. Open questions for the owner
 
-None: T14, T15, T16 and T18 decided the four (`decisions/tile_and_client.md`).
+None: T14, T15, T16 and T18 decided them.
 
 ## 10. What this does not settle
 
 - **Step 6's measurements:** constants, torch values, band widths, the three times, ember temperature.
 - **Phase 2:** flame radiation to surfaces, convection, zones, solid sub-cell recession, non-box fuel (CSG), ash.
 - **Phase 4/5:** receptors, damage and pain, metabolism, line of sight, `turn`, egocentric locomotion (OD-C11).
-- **The boundaries PR:** `cell_size_m` leaves the bridge (`boundaries.md` §4.4; BF-N4).
 
 ## 11. Requirements by plan step
 

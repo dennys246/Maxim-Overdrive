@@ -276,7 +276,9 @@ def test_only_layer_6_the_stimuli_and_the_adapters_may_import_the_body():
     assert (protected["type"], protected["protected_modules"]) == ("protected", ["simcore.core.body"])
     allowed = protected["allowed_importers"]
     layer_6 = ["simcore.core.simulation", "simcore.core.applier", "simcore.core.frames"]
-    assert allowed == [*layer_6, "simcore.core.stimuli", "simcore.adapters"]
+    # O221 R5: the world's inputs build a body's content from its formats, and a join line reads its instance's
+    with_readers = [*layer_6, "simcore.core.stimuli", "simcore.adapters", "simcore.core.inputs", "simcore.core.lines"]
+    assert allowed == with_readers
     for name in allowed:
         assert importlib.util.find_spec(name) is not None, name
 
@@ -379,6 +381,8 @@ CORE_PUBLIC_SURFACE = {
     "simcore.core.body.spec",  # 5b: the body's formats, which the file gates read (sem_stimuli.md §7.3)
     "simcore.core.body.need_files",  # 5b: need and coupling files' formats, which the file gates read (O214 R6)
     "simcore.core.item_types",  # 5b: item types and their numbers, which the file gates build (bodies.md §5.1)
+    "simcore.core.acts",  # 5b: vocabulary v1's acts, which the membrane and the log parse (bodies.md §6.1)
+    "simcore.core.lines",  # 5b: the lifecycle lines the host stamps and its log reads (boundaries.md §6.2)
 }
 # What the membrane may import from the core (B-13): frames to read, the intents to parse, and the applier's Outcome its
 # port returns. Not the world or the simulation: it is handed a port and a frame view instead (sim_core.md §13).
@@ -400,6 +404,7 @@ MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
     "simcore.core.body.spec",  # a body reaches an NPC as stimuli, never as its data (sem_stimuli.md §7.3)
     "simcore.core.body.need_files",  # a need reaches an NPC as its stores' stimuli, never as its file (O214 R6)
     "simcore.core.item_types",  # an item reaches an NPC through the held-thing rows, never its type file (O174)
+    "simcore.core.lines",  # join, leave and the agent lifecycle are the host's records, never an NPC's (§6.2)
 }
 
 
@@ -508,9 +513,9 @@ def test_replay_and_its_log_reach_no_agent_indirectly_included():
     # messages).
     contract = _contracts()["host-reaches-no-maxim"]
     sources = [
-        "simcore.host.intent_log", "simcore.host.intent_log_v0", "simcore.host.lane_chains", "simcore.host.log_step",
-        "simcore.host.recorder", "simcore.host.replay", "simcore.host.environment", "simcore.adapters.loaders",
-        "simcore.core.inputs",
+        "simcore.host.intent_log", "simcore.host.intent_log_v0", "simcore.host.intent_log_v1",
+        "simcore.host.log_header", "simcore.host.lane_chains", "simcore.host.log_step", "simcore.host.recorder",
+        "simcore.host.replay", "simcore.host.environment", "simcore.adapters.loaders", "simcore.core.inputs",
     ]  # fmt: skip
     assert (contract["type"], contract["source_modules"]) == ("forbidden", sources)
     assert set(contract["forbidden_modules"]) == {"maxim", "simcore.adapters.sem"}

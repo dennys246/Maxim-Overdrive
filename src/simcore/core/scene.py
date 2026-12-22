@@ -94,6 +94,10 @@ class Box:
         (x0, y0, z0), (x1, y1, z1) = self.min_m, self.max_m
         return (x >= x0) & (x < x1) & (y >= y0) & (y < y1) & (z >= z0) & (z < z1)
 
+    def holds(self, at_um: tuple[int, int, int]) -> bool:
+        """Whether the authored box holds the point, in whole micrometres, half-open as its mask (O237 R2)."""
+        return all(_um(a) <= c < _um(b) for a, b, c in zip(self.min_m, self.max_m, at_um, strict=True))
+
     @property
     def volume_m3(self) -> float:
         return math.prod(b - a for a, b in zip(self.min_m, self.max_m, strict=True))  # floats: inf, not a warning
@@ -139,6 +143,13 @@ class Cylinder:
         # grid this macOS pow gives 20 cells and r*r 24 (the 1 km bound already rules out the overflow). The real fix
         # is voxelizing by volume overlap, with no knife edge (docs/standards_backlog.md, B28).
         return (r2 < self.radius_m**2) & (z >= self.z_m[0]) & (z < self.z_m[1])
+
+    def holds(self, at_um: tuple[int, int, int]) -> bool:
+        """Whether the authored cylinder holds the point, in whole micrometres: strictly inside its radius, half-open
+        in z, as its mask (O237 R2)."""
+        (x, y, z), (cx, cy), r = at_um, self.center_xy_m, _um(self.radius_m)
+        dx, dy = x - _um(cx), y - _um(cy)
+        return dx * dx + dy * dy < r * r and _um(self.z_m[0]) <= z < _um(self.z_m[1])
 
     @property
     def volume_m3(self) -> float:
@@ -214,6 +225,11 @@ MM_PER_M = 1000
 MAX_EXTENT_MM = round(MAX_EXTENT_M * MM_PER_M)
 
 
+def _um(value_m: float) -> int:
+    """A length in metres as whole micrometres, rounded to the nearest (the containment test's unit, O237 R2)."""
+    return round(value_m * 1_000_000)
+
+
 def to_mm(value_m: float) -> int:
     """A length in metres as whole millimetres, so positions are compared in integers (F13). Rounded to the nearest,
     and an exact tie to the even millimetre: Python's ``round`` on the float product (0.0025 m is 2 mm, 0.0035 m is
@@ -266,24 +282,47 @@ class Spawn:
         return cls(doc["name"], doc["archetype"], (to_mm(x), to_mm(y), to_mm(z)), doc["holding"])
 
 
+# An item the scene places (scene v2, tile §1.3; bodies.md §5.1): its type's name and its point, which rests on the
+# first solid cell below it on the first tick. The type is checked against the world's item types when it is built.
+ITEM = Schema((Field("type", Identity()), Field("at_m", _COORD3)))
+
+
+@dataclass(frozen=True)
+class SceneItem:
+    """A placed item in whole millimetres, inside the extent (checked by the scene)."""
+
+    type: str
+    at_mm: tuple[int, int, int]
+
+    @classmethod
+    def from_document(cls, doc: Mapping[str, Any]) -> SceneItem:
+        x, y, z = doc["at_m"]
+        return cls(doc["type"], (to_mm(x), to_mm(y), to_mm(z)))
+
+
 _V0_REFUSED = (
-    "scene files are repo-only, so an old version is refused, never migrated (step 3b): add its spawns and set "
-    "version 1"
+    "scene files are repo-only, so an old version is refused, never migrated (step 3b): add its spawns and items and "
+    "set version 2"
+)
+_V1_REFUSED = (
+    "scene files are repo-only, so an old version is refused, never migrated (step 3b): add its items (none is an "
+    "empty list) and set version 2"
 )
 _LATER = "zones, vents and gaps arrive with a later scene version in Phase 2 (world_model F13)"
 SCENE = Format(
     "scene",
-    1,
+    2,
     Schema(
         (
             Field("extent_m", Vector(3, MAX_EXTENT_M, positive=True)),
             Field("ambient_c", Real(lo=-273.15, lo_open=True, hi=MAX_AMBIENT_C), required=False, default=20.0),
             Field("primitives", PRIMITIVES, required=False, default=()),
             Field("spawns", ListOf(Nested(SPAWN), MAX_SPAWNS)),
+            Field("items", ListOf(Nested(ITEM), MAX_SPAWNS)),
         ),
         reserved={"zones": _LATER, "vents": _LATER, "gaps": _LATER},
     ),
-    refused={0: _V0_REFUSED},
+    refused={0: _V0_REFUSED, 1: _V1_REFUSED},
 )
 
 
@@ -293,6 +332,7 @@ class Scene:
     primitives: tuple[Primitive, ...] = field(default_factory=tuple)
     ambient_c: float = 20.0
     spawns: tuple[Spawn, ...] = field(default_factory=tuple)
+    items: tuple[SceneItem, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         own = SCENE.schema.by_name
@@ -300,8 +340,10 @@ class Scene:
         object.__setattr__(self, "ambient_c", own["ambient_c"].read(self.ambient_c, "scene"))
         object.__setattr__(self, "primitives", tuple(self.primitives))
         object.__setattr__(self, "spawns", tuple(self.spawns))
+        object.__setattr__(self, "items", tuple(self.items))
         self._check_alignment()
         self._check_spawns()
+        self._check_items()
 
     def _check_alignment(self) -> None:
         """Every extent is a whole number of ``ALIGNMENT_M`` cells, so a scene that builds at one verification grid
@@ -340,6 +382,33 @@ class Scene:
                     code=RefusalCode.OUTSIDE_EXTENT,
                 )
 
+    def _check_items(self) -> None:
+        """Each item is a ``SceneItem`` inside the extent, in whole millimetres (F13)."""
+        if len(self.items) > MAX_SPAWNS:
+            raise Refused(f"a scene holds at most {MAX_SPAWNS} items", code=RefusalCode.OVER_BUDGET)
+        extent_mm = [to_mm(e) for e in self.extent_m]
+        for item in self.items:
+            if not isinstance(item, SceneItem):
+                raise Refused(f"a scene's items must be SceneItems, got {shown(item)}", code=RefusalCode.BAD_SHAPE)
+            if not all(0 <= c <= e for c, e in zip(item.at_mm, extent_mm, strict=True)):
+                raise Refused(
+                    f"item {item.type} at {item.at_mm} mm lies outside the scene's {extent_mm} mm",
+                    code=RefusalCode.OUTSIDE_EXTENT,
+                )
+
+    def _check_items_in_open_space(self) -> None:
+        """No item is placed inside an authored solid (O237 R2; Trust S2): the last primitive that holds its point, as
+        the paint order decides, is air or there is none. Judged on the authored shapes, so every grid agrees."""
+        for item in self.items:
+            at_um = (item.at_mm[0] * 1000, item.at_mm[1] * 1000, item.at_mm[2] * 1000)
+            holder = next((p for p in reversed(self.primitives) if p.holds(at_um)), None)
+            if holder is not None and holder.material != "air":
+                raise Refused(
+                    f"a {item.type} at {item.at_mm} mm is placed inside {holder.name or holder.kind}",
+                    code=RefusalCode.SPACE_TAKEN,
+                    field="items",
+                )
+
     def build(self, materials: MaterialTable, *, dx_m: float) -> MaterialGrid:
         for p in self.primitives:
             if p.material not in materials:
@@ -348,6 +417,7 @@ class Scene:
                     code=RefusalCode.UNKNOWN_MATERIAL,
                 )
         _check_no_solid_overlaps(self.primitives)
+        self._check_items_in_open_space()
         grid = MaterialGrid.empty(self.extent_m, materials, dx_m=dx_m, ambient_c=self.ambient_c)
         requests = (  # a generator: each primitive's mask is made as Topology paints it, never all at once
             topology.Paint(p.mask(grid), p.material, region=p.name, footprint=footprint_of([p]) if p.name else None)
@@ -364,4 +434,5 @@ class Scene:
         doc: Mapping[str, Any] = SCENE.read(raw, "scene")
         prims = tuple(_primitive(p) for p in doc["primitives"])
         spawns = tuple(Spawn.from_document(s) for s in doc["spawns"])
-        return cls(doc["extent_m"], prims, doc["ambient_c"], spawns)
+        items = tuple(SceneItem.from_document(i) for i in doc["items"])
+        return cls(doc["extent_m"], prims, doc["ambient_c"], spawns, items)

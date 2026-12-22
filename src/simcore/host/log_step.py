@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from simcore.core.intents import LogRecord
+from simcore.core.intents import Record
 from simcore.core.simulation import Simulation, TickReport
 
 __all__ = ["Ending", "TickRaised", "raised_name", "step_tick"]
@@ -40,7 +40,7 @@ class TickRaised(Exception):
         self.ending, self.error = ending, error
 
 
-def step_tick(simulation: Simulation, records: tuple[LogRecord, ...]) -> tuple[Ending, TickReport]:
+def step_tick(simulation: Simulation, records: tuple[Record, ...]) -> tuple[Ending, TickReport]:
     """Step one logged tick: ``published`` with its report, or `TickRaised` saying how it ended if the step raised,
     ``unpublished`` when the clock had moved (the tick committed and its publication raised) or ``rolled_back`` when
     it hadn't (the window rolled back). An interrupt isn't an Exception: it leaves the tick unended."""
