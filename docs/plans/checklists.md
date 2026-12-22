@@ -638,7 +638,12 @@ A-N1 for §3, §7.1 and §8.1. DD-N4 (the reference child of `hello.hash_probe`)
 "once per host process" being what can be built. D-N4's value refusals all need the codec, and move to part 3, except
 the OS-level one: a write past the file-size limit fails and the worker lives. The `socketpair` residual goes to the
 upstream lane (lesson 87). ATR-S10's home and body budgets ship as values only; their check is deferred, with its two
-triggers, under Precedence below (owner, 2026-12-22).
+triggers, under Precedence below (owner, 2026-12-22). Left by its review for later triggers
+(`reviews/agents_worker/`): the first import of the clock by `agent_channel` must stop any other host module reading
+it through the channel (AR-D1, DR-D1); `npc_stream`'s first caller keys percept noise by tick and sensor and pins the
+draws of the distribution it uses (DR-S5, DR-D5); part 8, the production caller, ends every worker's group at host
+shutdown, since a worker in its own session misses the terminal's Ctrl-C (CL-D3), and handles
+`WorkerOutlivedItsKill` (WI-D2).
 
 **State (part 0, `phase1/agents-design`, 2026-12-19):** the agent half is folded against `reviews/npcs_v3_1/` and
 every format's fields settled, each at its one owner (`reviews/agents_design/README.md` lists them). Its rulings close

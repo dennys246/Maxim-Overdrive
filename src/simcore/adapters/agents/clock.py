@@ -4,7 +4,7 @@ the gateway's ceilings, delays and cooldowns read the clock they are handed, nev
 hands them a scripted one and waits for each reply before advancing it.
 
 Nothing it reads reaches the world or an agent: ``tests/test_determinism.py::NOT_SIMULATION`` exempts this module
-alone, and no other module of this package may import it (pyproject.toml, ``agents-step-path-has-no-clock``).
+alone, and only the host's agent channel may import it (pyproject.toml, ``agents-clock-is-the-hosts``).
 """
 
 from __future__ import annotations

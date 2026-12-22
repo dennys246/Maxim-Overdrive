@@ -255,39 +255,64 @@ def test_a_drain_that_cannot_start_ends_the_worker_and_closes_its_end(monkeypatc
             agent_channel.spawn_worker(home=tmp_path, run_seed=1, limits=WorkerLimits(256, 2**30, 2**33), inherited={})
     assert started[0].returncode == -signal.SIGKILL
     assert started[0].stderr is not None
-    started[0].stderr.close()
+    assert started[0].stderr.closed  # closed by spawn_worker, not left to the test (delta 1 CL-D4)
 
 
 class _Ring:
-    """A stderr ring whose drain ends only once its group is killed, or never."""
+    """A stderr ring whose drain ends only once its group is killed, or never; it logs each call in ``events``."""
 
-    def __init__(self, *, ends_after_kill: bool) -> None:
-        self.ends_after_kill, self.killed = ends_after_kill, False
+    def __init__(self, events: list[str], *, ends_after_kill: bool) -> None:
+        self.events, self.ends_after_kill, self.killed = events, ends_after_kill, False
 
     def join(self, *, timeout_s: float) -> bool:
+        self.events.append("join")
         return self.killed and self.ends_after_kill
 
 
-def _worker(monkeypatch, ring: _Ring, wait) -> agent_channel.Worker:
+def _worker(monkeypatch, ring: _Ring, waits: list[int | None]) -> agent_channel.Worker:
+    """A worker over a fake process whose ``wait`` gives ``waits`` in turn, ``None`` a timeout."""
     host_end, worker_end = socket.socketpair()
     worker_end.close()
-    monkeypatch.setattr(agent_channel.Worker, "_kill_group", lambda self: setattr(ring, "killed", True))
+
+    def kill(self) -> None:
+        ring.events.append("kill")
+        ring.killed = True
+
+    def wait(timeout: float) -> int:
+        ring.events.append("wait")
+        if (status := waits.pop(0)) is None:
+            raise subprocess.TimeoutExpired("worker", timeout)
+        return status
+
+    monkeypatch.setattr(agent_channel.Worker, "_kill_group", kill)
     return agent_channel.Worker(SimpleNamespace(wait=wait, pid=-1), host_end, ring)  # type: ignore[arg-type]
 
 
-def test_close_kills_the_group_when_stderr_outlives_the_worker_and_raises_if_that_fails(monkeypatch):
-    # round 1 CL-S1: a bounded wait each time, then the group, then a typed error, never a hang
-    ending = _Ring(ends_after_kill=True)
-    assert _worker(monkeypatch, ending, lambda timeout: 0).close(timeout_s=0.01) == 0
-    assert ending.killed
-    escaped = _Ring(ends_after_kill=False)
+def test_close_kills_the_group_before_it_reaps_and_raises_if_stderr_outlives_the_kill(monkeypatch):
+    # round 1 CL-S1, delta 1 EX-D1/CL-D2: bounded waits, the group killed only before the worker is reaped (an
+    # unreaped worker keeps its pid, so the group's id can't be another's), then a typed error, never a hang
+    events: list[str] = []
+    assert _worker(monkeypatch, _Ring(events, ends_after_kill=True), [0]).close(timeout_s=0.01) == 0
+    assert events == ["join", "kill", "join", "wait"]
+    events = []
     with pytest.raises(agent_channel.WorkerOutlivedItsKill, match="stderr is still open"):
-        _worker(monkeypatch, escaped, lambda timeout: 0).close(timeout_s=0.01)
+        _worker(monkeypatch, _Ring(events, ends_after_kill=False), [0]).close(timeout_s=0.01)
+    assert events == ["join", "kill", "join", "wait"]
 
 
-def test_a_group_already_gone_is_no_failure(monkeypatch):
+def test_a_worker_that_closed_its_stderr_but_runs_on_is_killed_then_reaped(monkeypatch):
+    events: list[str] = []
+    ring = _Ring(events, ends_after_kill=True)
+    ring.killed = True  # its stderr drains at once
+    assert _worker(monkeypatch, ring, [None, -9]).close(timeout_s=0.01) == -9
+    assert events == ["join", "wait", "kill", "wait"]
+
+
+@pytest.mark.parametrize("error", [ProcessLookupError(), PermissionError()])
+def test_a_group_with_no_live_member_is_no_failure(monkeypatch, error):
+    # delta 1 CL-D1: macOS answers EPERM for a group whose one member is the exited, unreaped worker
     with monkeypatch.context() as m:
-        m.setattr("simcore.host.agent_channel.os.killpg", _raise(ProcessLookupError()))
+        m.setattr("simcore.host.agent_channel.os.killpg", _raise(error))
         agent_channel.Worker(SimpleNamespace(pid=-1), None, None)._kill_group()  # type: ignore[arg-type]
 
 

@@ -107,14 +107,16 @@ def check_environment(environ: Mapping[str, str], flags: object, *, platform: st
 
 def check_home(environ: Mapping[str, str], cwd: Path, expanded: str) -> None:
     """The agent home is the worker's cwd, every home variable is the absolute path §3 gives it under that home
-    (``HOME`` the home itself), and ``~`` (``expanded``) resolves inside it, so no default path of Maxim's or a
-    library's reaches the account's real home (ATR-B2). An empty or relative value is refused: it would follow the
-    cwd, which a later ``chdir`` moves."""
+    (``HOME`` the home itself) and resolves inside it, never through a link out of it, and ``~`` (``expanded``)
+    resolves inside it, so no default path of Maxim's or a library's reaches the account's real home (ATR-B2). An
+    empty or relative value is refused: it would follow the cwd, which a later ``chdir`` moves."""
     home = cwd.resolve()
     for name, rel in HOME_VARIABLES.items():
         value = Path(environ[name])
         if not value.is_absolute() or value.resolve() != (home / rel).resolve():
             raise Refusal(WorkerRefusal.REAL_HOME, f"{name} is not its place in the agent home")
+        if not value.resolve().is_relative_to(home):  # its place is a link out of the home (delta 1 TB-D1)
+            raise Refusal(WorkerRefusal.REAL_HOME, f"{name} leads out of the agent home")
     if not Path(expanded).resolve().is_relative_to(home):
         raise Refusal(WorkerRefusal.REAL_HOME, "the user's home directory is outside the agent home")
 

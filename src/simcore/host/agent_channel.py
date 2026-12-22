@@ -60,8 +60,8 @@ class WorkerRefusal(IntEnum):
     append-only; the host reads anything else as a crash."""
 
     ARGV = 64  # its argv isn't ``--fd <n> --limits <nofile>,<fsize>,<as>``
-    ENVIRONMENT = 65  # a variable outside the allowlist, one missing, or a flag other than -s -P
-    REAL_HOME = 66  # a home variable, or ``~``, outside the agent home: the real home could be read
+    ENVIRONMENT = 65  # a variable outside the allowlist, one missing, one not at its fixed value, or a flag not -s -P
+    REAL_HOME = 66  # a home variable not its place, or leading out, or ``~`` outside: the real home could be read
     STDIO = 67  # stdin or stdout isn't /dev/null, or a descriptor beyond stdio and the channel is open
     LIMITS = 68  # a hard limit couldn't be set where the OS allows it
     LATCH = 69  # Maxim's offline latch didn't engage
@@ -72,7 +72,7 @@ class WorkerPlatformRefused(RuntimeError):
     """The host refused to spawn a worker on a platform Maxim's offline latch doesn't hold on (not POSIX)."""
 
 
-class WorkerOutlivedItsKill(RuntimeError):
+class WorkerOutlivedItsKill(RuntimeError):  # who handles it: part 8, which maps exits to agent_failed (WI-N3)
     """A worker's stderr was still held open after its process group was killed: something it started escaped the
     group (a new session). The worker itself is reaped; the host was not frozen waiting for the rest (§11)."""
 
@@ -149,30 +149,35 @@ class Worker:
     stderr: StderrRing
 
     def close(self, *, timeout_s: float) -> int:
-        """Close the host's end (the worker reads EOF and exits), reap the worker and drain its stderr; its exit
-        status. Every wait is bounded (§11: it never freezes the host): a worker still running after ``timeout_s``
-        is killed with its process group, and so is the group when its stderr is still held open after the worker
-        exited (something it forked, round 1 CL-S1); a stderr open after that is a ``WorkerOutlivedItsKill``. The
-        group is killed only while it has a member, so its id can't yet name another process's group (POSIX
-        reserves it while one lives)."""
+        """Close the host's end (the worker reads EOF and exits), drain its stderr and reap it; its exit status.
+        Every wait is bounded (§11: it never freezes the host). A stderr still open after ``timeout_s`` (the worker
+        hung, or something it forked holds it, round 1 CL-S1) gets the worker's process group killed, and a worker
+        still running after its drain gets the same; a stderr open even then is a ``WorkerOutlivedItsKill``, raised
+        once the worker is reaped. The group is killed only before the worker is reaped: an unreaped worker, even
+        exited, keeps its pid, so the group's id can't name another process's group (delta 1 EX-D1, WI-D3, CL-D2).
+        A drain slower than ``timeout_s`` reads as a hung worker, as §11 says, and its status is the kill's. A
+        worker the kernel can't end even then raises ``subprocess.TimeoutExpired`` (CL-D6)."""
         self.channel.close()
+        drained = self.stderr.join(timeout_s=timeout_s)
+        if not drained:
+            self._kill_group()
+            drained = self.stderr.join(timeout_s=timeout_s)
         try:
             status = self.process.wait(timeout=timeout_s)
         except subprocess.TimeoutExpired:
             self._kill_group()
             status = self.process.wait(timeout=timeout_s)
-        if not self.stderr.join(timeout_s=timeout_s):
-            self._kill_group()
-            if not self.stderr.join(timeout_s=timeout_s):
-                raise WorkerOutlivedItsKill(f"worker {self.process.pid} exited {status}; its stderr is still open")
+        if not drained:
+            raise WorkerOutlivedItsKill(f"worker {self.process.pid} exited {status}; its stderr is still open")
         return status
 
     def _kill_group(self) -> None:
-        """SIGKILL to the worker's process group (its own session, ``spawn_worker``); a group whose last member
-        exited in the meantime is no failure."""
+        """SIGKILL to the worker's process group (its own session, ``spawn_worker``); a group with no live member
+        left is no failure. Linux answers that ``ESRCH``; macOS answers ``EPERM`` when the group's one member is the
+        exited, unreaped worker (delta 1 CL-D1, 4 of 180 probe runs)."""
         try:
             os.killpg(self.process.pid, signal.SIGKILL)
-        except ProcessLookupError:  # every member exited between the decision and the kill: nothing to kill
+        except (ProcessLookupError, PermissionError):  # no live member: nothing to kill
             return
 
 
@@ -210,6 +215,8 @@ def spawn_worker(
         host_end.close()
         process.kill()
         process.wait()
+        if process.stderr is not None:  # the pipe no drain will close (delta 1 CL-D4)
+            process.stderr.close()
         raise
     return Worker(process, host_end, ring)
 

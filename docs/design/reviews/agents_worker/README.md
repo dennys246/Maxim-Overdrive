@@ -100,3 +100,35 @@ the gate's shell starts pytest at a soft open-files limit of 256 (hard unlimited
 test on the same pytest worker then failed on their `ResourceWarning`. The test now raises its own soft limit within
 the hard one, and restores it after; `_spawn` opens the extra descriptor before the pair. Under `ulimit -Sn 256`, the
 fold's version fails and the fix passes.
+
+## Delta 1 (on e5ebdce1)
+
+Six readers, one per lens, read round 1's fold and set each round 1 finding's status from the tree; their reports are
+`delta1_<lens>.md`. Every round 1 SHOULD-FIX was set `fixed` by its reader. The NITs not folded were set `deferred` with
+a trigger by their readers, as each report's status table records.
+
+The delta found 8 SHOULD-FIX and 16 NIT, no BLOCKER. The middle column is the author's claim, not a status: a
+status-only pass, in which the six delta readers each read the fold commit's diff and set statuses without a new review
+(O25), sets them in its own section below.
+
+| Finding | Author's claim | Fold or trigger |
+|---|---|---|
+| TB-D1 SF | fixed | `check_home` again refuses a home variable whose directory resolves out of the home (round 1's equality check had let a symlinked directory seal); test parametrized over `tmp` and `.config` |
+| WI-D1 SF | fixed | `agent_channel.md` §2 states `start_new_session=True`, `--limits` and the bounded reap |
+| EX-D1, CL-D2 SF; WI-D3 | fixed | `Worker.close` kills the group only before the reap, while the pid is reserved; a unit test pins the order of join, kill, join, wait |
+| CL-D1 SF | fixed | `_kill_group` tolerates `PermissionError` (macOS's answer for a group with only a zombie) |
+| CL-D3 SF | deferred | part 8 ends worker groups at the host's shutdown (`checklists.md`) |
+| DR-D1 SF, AR-D1 | deferred | the clock reached through the channel; trigger: the channel's first clock import (`checklists.md`) |
+| DR-D2 SF | fixed | the shipped stream keys are pinned, so renumbering one turns the test red |
+| DR-D3 | fixed | `test_one_npcs_first_draws_are_pinned` is named in CLAUDE.md's guard list |
+| DR-D4, TB-D2 | partly fixed | `RUN_SEED_LIMIT` moved; the out-of-range `TypeError` is kept (one rule, two exception types) |
+| DR-D5 | deferred | `npc_stream`'s first caller pins the distribution it draws (`checklists.md`) |
+| WI-D2 | deferred | part 8 handles `WorkerOutlivedItsKill` (`checklists.md`) |
+| WI-D4, WI-D5, AR-D3, AR-D4, CL-D4, CL-D5, CL-D6, EX-D2 | fixed | the clock docstring cites the live contract; the overstated texts point at the checklist item; the drain failure closes stderr; `_closed_within` reports the failure it caught; `TimeoutExpired` documented |
+| AR-D2 | not folded | the worker imports `agent_data` (and numpy) before its seals; the seals check the process, not what it loaded |
+
+### Proof by deletion of the delta folds
+
+Each was red with its fold removed and green with it back: a home directory linking out admitted (2 failed), the group
+killed after the reap (1 failed), `EPERM` treated as a failure (1 failed), a drain failure leaving stderr open (1
+failed), a shipped stream key renumbered. No worker process outlived the runs.

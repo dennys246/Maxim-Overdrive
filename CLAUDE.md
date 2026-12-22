@@ -306,7 +306,8 @@ prints how many rules a check enforces and how many only review holds.
   comes from `Simulation.step`'s integer tick, never the wall clock. No builtin `hash()` in the simulation. Guard:
   `tests/test_determinism.py::test_runs_in_processes_with_different_hash_seeds_agree`,
   `tests/test_determinism.py::test_the_simulation_and_tests_have_no_hidden_sources_of_nondeterminism`,
-  `tests/test_agents_worker_streams.py::test_adding_an_npc_or_a_stream_leaves_every_other_npcs_draws_bit_identical`
+  `tests/test_agents_worker_streams.py::test_adding_an_npc_or_a_stream_leaves_every_other_npcs_draws_bit_identical`,
+  `tests/test_agents_worker_streams.py::test_one_npcs_first_draws_are_pinned`
 - **Replays are first-class.** The intent log plus the scene, the data files and the grid spacing reproduce any
   session's world, bit for bit on the recording environment; the agents need a tier-2 rerun
   (`docs/design/boundaries.md` §6.2, §6.3). It is the bug report, the regression test and the save format's backbone. Guard:

@@ -36,6 +36,7 @@ from simcore.host.agent_channel import (
     WORKER_MODULE,
     StderrRing,
     Worker,
+    WorkerOutlivedItsKill,
     WorkerPlatformRefused,
     WorkerRefusal,
     exit_refusal,
@@ -76,7 +77,12 @@ def _spawn(
     if edit is not None:
         edit(env)
     extra = _descriptor_at_least(extra_fd) if extra_fd is not None else None  # before the pair: a failure leaks none
-    host_end, worker_end = socket.socketpair()
+    try:
+        host_end, worker_end = socket.socketpair()
+    except OSError:
+        if extra is not None:
+            os.close(extra)
+        raise
     fd = worker_end.fileno()
     args = argv if argv is not None else worker_argv(fd, LIMITS)[5:]
     if caps is not None:
@@ -421,13 +427,23 @@ def test_an_agent_home_is_absolute():
 def _closed_within(worker: Worker, *, timeout_s: float) -> int:
     """``worker.close(timeout_s=...)``'s status, run on a thread the test bounds: a close that hangs is a failure
     within TIMEOUT_S, never a hung run (round 1 CL-S2; CI has no per-test timeout)."""
-    result: list[int] = []
-    closer = threading.Thread(target=lambda: result.append(worker.close(timeout_s=timeout_s)), daemon=True)
+    result: list[int | Exception] = []
+
+    def run() -> None:
+        try:
+            result.append(worker.close(timeout_s=timeout_s))
+        except (WorkerOutlivedItsKill, subprocess.TimeoutExpired, OSError) as e:  # named below (delta 1 EX-D2)
+            result.append(e)
+
+    closer = threading.Thread(target=run, daemon=True)
     closer.start()
     closer.join(TIMEOUT_S)
-    if not result:  # close failed or hung: end its group here, so a failing run leaves no process (round 1 CL-N4)
-        os.killpg(worker.process.pid, signal.SIGKILL)
-    assert result, "close did not return a status: it raised, or it would freeze the host"
+    if not result or isinstance(result[0], Exception):  # end and reap what's left, so a failing run leaves no
+        with contextlib.suppress(ProcessLookupError, PermissionError):  # process (round 1 CL-N4; delta 1 CL-D5)
+            os.killpg(worker.process.pid, signal.SIGKILL)
+        worker.process.wait(timeout=TIMEOUT_S)
+    assert result, "close did not return: it would freeze the host"
+    assert isinstance(result[0], int), f"close raised {result[0]!r}"
     return result[0]
 
 
@@ -474,6 +490,18 @@ def test_a_home_variable_that_is_empty_relative_or_elsewhere_is_refused(tmp_path
         env["TMPDIR"] = str(Path(env["HOME"]).parent / "tmp") if value == "<outside>" else value
 
     assert _refused(tmp_path, edit=plant) is WorkerRefusal.REAL_HOME
+
+
+@pytest.mark.parametrize("rel", ["tmp", ".config"])
+def test_a_home_directory_that_is_a_symlink_out_of_the_home_is_refused(tmp_path, rel):
+    # delta 1 TB-D1: the host's value is right, but the directory it names leads outside; a home kept from an earlier
+    # run, or restored, could link .config to the account's real one
+    home = _new_home(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (home / rel).rmdir()
+    (home / rel).symlink_to(outside, target_is_directory=True)
+    assert _refused(tmp_path) is WorkerRefusal.REAL_HOME
 
 
 def test_a_worker_runs_the_code_under_test(tmp_path):

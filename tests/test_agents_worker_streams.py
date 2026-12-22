@@ -87,3 +87,11 @@ def test_one_npcs_first_draws_are_pinned():
     again = npc_stream(run_seed=7, npc_key="vera", stream="percept_noise", keys=KEYS).random(2)
     assert again.tolist() == [0.5944696636712002, 0.1983297042704003]
     assert npc_word("vera") == 14408936203957067558
+
+
+def test_the_shipped_stream_keys_are_pinned():
+    # delta 1 DR-D2: a renumbered key moves every NPC's draws of that stream in every recorded run, so a change here is
+    # a decision (a new key for a new stream), never an edit; the golden above pins the derivation, this the file
+    from maxim_overdrive.data import agents  # noqa: PLC0415
+
+    assert dict(agents().streams.keys) == {"percept_noise": 1, "speed_trait": 2}
