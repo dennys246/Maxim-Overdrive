@@ -2,16 +2,16 @@
 version: 1
 id: O259
 slug: the-gateway-launches-and-pairs-by-its-own-rules
-title: "The gateway's launch and channel rules are its own, not the worker's: `Popen` with `-I`, the worker codec's framing without `actor_id` or its pairing, and the gateway's own order rules (author, 2026-12-22)."
+title: "The gateway's launch and channel rules are its own, not the worker's: `Popen` with `-I`, the worker codec's framing without `actor_id` or its pairing, and the gateway's own order rules (owner, 2026-12-22)."
 date: '2026-12-22'
-who: author
+who: owner
 owner_section:
 - log: inference_gateway
   path: docs/design/inference_gateway.md
   cell: §2, §3
 ---
 **The gateway's launch and channel rules are its own, not the worker's: `Popen` with `-I`, the worker codec's framing
-without `actor_id` or its pairing, and the gateway's own order rules (author, 2026-12-22).** Errata to the text O240
+without `actor_id` or its pairing, and the gateway's own order rules (owner, 2026-12-22).** Errata to the text O240
 accepted, carrying part 0's AD-S7 and Exec S1 (`reviews/agents_design/`), deferred to this step. Part 0 moved the
 worker's process and codec into `agent_channel.md` (O242), and IG's two links to it then pointed at rules that
 contradict the gateway (`reviews/ig_worker_errata/`):
