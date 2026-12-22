@@ -762,6 +762,19 @@ contradicts (TB-S5). Before the codec's fixtures freeze, each of these is a test
   on this path. A missing local model with guests present refuses the session at start (typed, shown in the client); it
   never falls through to a remote placement. IG doesn't define that start check yet: the agent line's part 6 adds the
   check and its error code to IG as its first commit (O239).
+- **Gaps in accepted IG, from the IG errata review (O259, `../design/reviews/ig_worker_errata/fold.md`; trigger:
+  part 6's first commit states each contract item in IG §3 or §4, for review, before code relies on it):**
+  - *Contract.* C-5: how the gateway runs concurrent attempts (whether `open` carries `max_in_flight`, no queue inside
+    the gateway, when an attempt's cancel state exists); else a gateway-side queue turns its own wait into
+    `call_timeout` kills, and a `cancel` read before its call starts is a no-op, so the call runs whole and ends `ok`.
+    W-6: each kind's ceiling and the frame budget defined, the reply's other fields within it; else a guest who
+    steers a reply's length makes it over budget, a protocol error that kills a placement every NPC on it shares.
+    W-3: whether a gateway exiting after `ready` counts toward `max_failed_starts`, and what `shutdown` waits for;
+    C-8: `shutdown` with attempts in flight, and a `dispatch` after it. W-8: the kinds and codes registered as
+    vocabularies, `attempt_id`'s JSON form, and a pymaxim version in `ready` that differs from the host's.
+  - *Tests.* C-4: an attempt finishes once when a decoded `reply` races its gateway's kill (else its slot frees twice
+    and the host dispatches past `max_in_flight`). C-2: the log pipe drained without blocking the child, under a
+    burst. C-6: the outbox sized for 2 × `max_in_flight` frames plus pings.
 - Tests (IP §2–§6, IG §1–§9): every rejection of the three files (an uncovered function, an unfitting envelope, a tier a
   no-degrade function forbids, an uncovered tokenizer family, `call_ceiling_s` not below the liveness ceiling, a
   `server` member declaring `max_in_flight`, mismatched endpoint ids); per-placement and per-group queues; `single`,

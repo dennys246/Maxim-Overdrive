@@ -1,8 +1,7 @@
 # Inference gateways: the processes that make NPC model calls (design, v1, 2026-11-21)
 
-**Status:** split out of `inference_placement.md` v2 when folding its delta round (`reviews/inference_placement/`).
-Accepted (O229, O240). Mechanism findings are in `phase1/agents`' checklist. Decisions: `decisions/inference_gateway.md`
-from 2026-12-19, IP's log before.
+**Status:** split out of `inference_placement.md` v2. Accepted (O229, O240). Mechanism findings are in
+`phase1/agents`' checklist. Decisions: `decisions/inference_gateway.md` from 2026-12-19, IP's log before.
 
 **What it owns** (one owner per contract, B36):
 - the gateway's package and layer;
@@ -40,13 +39,13 @@ line there or ran the command.
 ## 2. One gateway per placement (O47, O53) **[now]**
 
 **Launch (O259).** The host starts a gateway with `subprocess.Popen` over a `socket.socketpair()`, never
-`multiprocessing` (`agent_channel.md` §2 bans it). Unlike a worker it runs with `-I`, since only workers take a
-`PYTHONHASHSEED` (`boundaries.md` §6.3), in its home under the session directory, with the allowlisted environment
-below. It is not latched: it needs the network.
+`multiprocessing`, and passes, closes and reaps the pair's ends as `agent_channel.md` §2 does a worker's. Unlike a
+worker it runs with `-I` (only workers take a `PYTHONHASHSEED`, `boundaries.md` §6.3) and is not latched: it needs the
+network. It works in its home under the session directory.
 
 **Its environment holds:**
 - `HOME` and `XDG_*` set to the gateway's home. An unset `HOME` falls back to the real one.
-- `NO_PROXY=*` and `no_proxy=*`, so neither httpx nor urllib mounts a proxy or reads macOS System Settings.
+- `NO_PROXY=*` and `no_proxy=*`, so no proxy is mounted, even from macOS System Settings.
 - No `MAXIM_*`, `*_API_KEY`, `*_BASE_URL` or proxy URL variable.
 - Every provider entry that takes `strict_address_check` sets it (IP F9); `anthropic` relies on `NO_PROXY=*`
   alone.
@@ -56,7 +55,7 @@ below. It is not latched: it needs the network.
 - It passes `request_context=None` and sets no request context variable, so it sends no agent, session, lane or parent
   id. A request id and the protocol version may still go out (`utils/http.py:1029-1031`).
 - Its import allowlist is the **transitive** module set, recorded at the build step against the locked pymaxim,
-  including call-time imports such as the peer backend's `llm_worker`.
+  call-time imports (the peer backend's `llm_worker`) included.
 
 **The no-effect test allows only:**
 - **reads** of its home, its two `endpoints.yaml` files, the credential store, the standard library and
@@ -72,11 +71,10 @@ text. No other log, meter, manifest, cache entry or save may hold either.
 
 ## 3. The channel **[now]**
 
-Frames take the worker codec's framing and encodings (`agent_channel.md` §4), with the gateway codec's own
-`codec_version` and no `actor_id`. The worker's pairing (§5 there) doesn't apply: many attempts are in flight, and a
-`cancel` goes while its `dispatch` is out; the binding rules below replace it (O259). Each side reads on its own
-thread, which never blocks on a write, and writes through a bounded outbox. A full outbox counts as a hung peer (§4
-here).
+Frames take the worker codec's framing and encodings (`agent_channel.md` §4), with their own `codec_version`, 1, and
+no frame-level `actor_id`. The worker's pairing and order (§5 there) don't apply; the binding rules below govern
+(O259). Each side reads on its own thread, which never blocks on a write, and writes through a bounded outbox. A full
+outbox counts as a hung peer (§4 here).
 
 **Host to gateway:**
 
@@ -103,18 +101,23 @@ here).
 - **An attempt is finished only by its one `reply`, or by its gateway's death.** A request ending first, by cancel or
   the liveness ceiling (IP §2.5), doesn't finish its attempt: the host sends `cancel` in both cases, and the later
   `reply` is expected. It frees the slot, and IP §4.2 says what happens to its text.
-- **`cancel` sets the attempt's bound cancel event** (`set_cancel_event`, per call), so its `reply` comes
-  sooner where IP F5's cut applies. `cancel` of an attempt that is already finished is a no-op.
+- **`cancel` sets the attempt's bound cancel event** (`set_cancel_event`, per call; IP F5). `cancel`
+  of a finished attempt is a no-op.
 - **Protocol errors** kill that gateway (§4). They are:
-  - a `reply` or `chunk` for an attempt this generation never accepted;
+  - a frame answering nothing: a `reply` for an attempt this generation never accepted, a `ready` or `error` after
+    the first of either, or a `pong` echoing no outstanding `ping`;
   - a second `reply` for one attempt;
+  - any `chunk`, a kind sent the wrong way, or an unknown kind, field or `codec_version`;
   - a frame over budget;
   - a malformed frame.
+- **On EOF** the host reads every whole frame already received before declaring the gateway dead (§4).
 - **The gateway enforces the frame budget on the reply it builds.** Text over budget is cut, and the reply is
   classified `failed(oversized)` (§5). That is a placement fault, not a protocol error.
 - **The host stamps provenance's host-known fields** (IP §4.1) and bounds the reported ones. A reported value out of
   bounds becomes null and is metered; it is not a protocol error.
-- **The gateway checks `open` against its class's rules in §7.** A mismatch is `error(endpoint_refused)`.
+- **The gateway checks `open` against §7's address checks for its class**, not its proxy rule, which `ready`
+  reports. Any resolved address failing them is `error(endpoint_refused)`; a failed lookup is
+  `error(transport_unavailable)`.
 
 ## 4. Lifecycle **[now]**
 
@@ -124,19 +127,17 @@ here).
 - a protocol error;
 - a full outbox.
 
-**After a kill.** The old channel is closed before its attempts are declared, so no late frame can be read.
+**After a kill.** The old channel is closed before its attempts are declared.
 
 **Starting.** A start fails if neither `ready` nor `error` arrives within `start_ceiling_s`, or if `error` arrives.
-- `error(credential_unresolved)` or `error(endpoint_refused)` marks the placement **down for the session** at once,
-  because retrying can't fix either.
+- `error(credential_unresolved)` or `error(endpoint_refused)` marks the placement **down for the session** at once.
 - A process that exits before `ready` is a failed start, and `max_failed_starts` within the window marks the
   placement down for the session.
-- A start that times out restarts with backoff but never counts: load must never move a pinned function (O48).
+- A start that times out restarts with backoff but never counts (O48).
 - **Kills never count.**
 - The client is told through `inference_status` (§8).
 
-**Stopping.** `shutdown` is a bounded wait, then a kill. A gateway exits with `os._exit` on EOF from the host, so an
-orphan never keeps spending.
+**Stopping.** `shutdown` is a bounded wait, then a kill. A gateway exits with `os._exit` on EOF from the host.
 
 **Tunables.** Every value in this section lives in `placements.yaml`'s `health` block (IP §2.2), with its range
 checked at load. The rules: `ping_ceiling_s` above the ping interval, `start_ceiling_s` below the liveness ceiling,
@@ -146,7 +147,7 @@ the backoff cap below the liveness ceiling, and (1 + the retries the transport c
 ## 5. Classifying a backend result **[now: the table; Phase 4: each transport's fake-server tests]**
 
 The gateway classifies; the lane decides (IP §2.6). The gateway normalises the stop reason first:
-- `None`, `"None"` and `""` all become `absent`: the transports turn a missing reason into different strings.
+- `None`, `"None"` and `""` all become `absent`.
 
 Rows are read in order; the first match wins.
 
@@ -262,7 +263,7 @@ Each class promises only its **first hop**, and each disclosure says so.
 
 ## 9. Gates **[now]**
 
-Each of these is a registered gate with golden rejection files; `boundaries.md` §5.3 points here:
+Each of these is a registered gate with golden rejection files:
 - the gateway channel, in both directions;
 - `functions.yaml`;
 - both `placements.yaml` files;
