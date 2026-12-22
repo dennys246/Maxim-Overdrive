@@ -293,7 +293,10 @@ actor per tick" as a check (Performance S3); the host's actor-id counter, whose 
 Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodies_code/pr2_state/fold.md`):
 - **PR (3):** the four `ignite` red gates' precondition (Physics F6); `Applier.apply` made private and `_body_act`'s two
   dispatches made one (Architecture N2, N3); the `v2/` golden's re-record reaches a replan, a slide, an expiry and a
-  re-rest (Determinism N1); the body layers' `sem_stimuli.md` §7.3 seal; the third kindle-limit check (Executor N3).
+  re-rest (Determinism N1); the body layers' `sem_stimuli.md` §7.3 seal; the third kindle-limit check (Executor N3);
+  a plan past a crater arrives at 0.05 m as at 0.2 and 0.1 m, flipping the strict red gate
+  `test_rest_cross_grid.py::test_a_planned_walk_past_a_crater_arrives_at_0_05_m_as_at_the_coarser_grids` (delta 3
+  Physics; owner, 2026-12-21).
 - **PR (4):** the header's version and vocabulary paired (Trust N3); `TickRule` admits by kind, not by word (Wire N1);
   the `bodies` members of `checkpoint.py` and `frames.py` typed, removing their `TEMPORARY(phase1/bodies)` markers
   (Architecture S4, D5); the store writer scan (A3-S6) holds every writer of the body store (Architecture D4).
