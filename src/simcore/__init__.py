@@ -5,7 +5,7 @@ Layers, lowest first; each imports only those below it (``pyproject.toml``, ``[t
 - ``simcore.core``: the sealed core. Cells, scenes, laws, the turn loop, imagined objects, action limits. No IO, no
   clock, no Maxim.
 - ``simcore.adapters``: the engine's edges to the outside: file gates (``loaders``) and the Maxim SEM membrane
-  (``sem``), the only engine code that imports ``maxim``.
+  (``sem``), which with the NPC worker's entry (``host.agent_worker``) is the only engine code that imports ``maxim``.
 - ``simcore.protocol``: what the client receives: rendering tiers and display encoding today, the wire protocol
   later.
 

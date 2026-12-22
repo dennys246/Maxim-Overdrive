@@ -168,14 +168,14 @@ NUMPY_RANDOM_ALLOWED = {"default_rng", "Generator", "SeedSequence", "PCG64", "Ph
 # Philox is Overdrive's per-NPC streams' bit generator alone (npcs_and_sem.md §3.4; checklists "Determinism" ST-S3):
 # named anywhere else, the scan refuses it, so the World's generator stays PCG64.
 PHILOX_SITES = {"src/simcore/adapters/agents/streams.py", "tests/test_agents_worker_streams.py"}
-SEEDED_CONSTRUCTORS = {"default_rng", "PCG64", "SeedSequence"}
+SEEDED_CONSTRUCTORS = {"default_rng", "PCG64", "Philox", "SeedSequence"}
 # Package-qualified directories or files under src/ that may read the clock or OS entropy because nothing they read
 # reaches the world (docs/standards_backlog.md B14). The per-launch tokens draw from secrets and only admit sessions;
 # the rest of the host stays scanned, since its pacing loop will feed the world.
 NOT_SIMULATION: set[str] = {
     "simcore/host/tokens.py",
     # the agent line's one injected host wall clock (npcs_and_sem.md §1; inference_placement.md §6.4): the worker's
-    # and the gateway's ceilings read it; no step-path module may import it (pyproject.toml's agent contracts)
+    # and the gateway's ceilings read it; only the host's channel imports it (contract agents-clock-is-the-hosts)
     "simcore/adapters/agents/clock.py",
 }
 # Non-vacuity: the scan must reach the turn loop and the laws, wherever a move puts them (boundaries §11.2, W14).
@@ -522,6 +522,11 @@ def test_a_planted_clock_or_os_call_in_the_step_path_is_refused(source):
 def test_philox_named_outside_the_per_npc_streams_is_refused(source):
     assert findings(Path("src/simcore/core/world.py"), source)
     assert not _philox_findings(Path("src/simcore/adapters/agents/streams.py"), ast.parse(source))
+
+
+def test_an_unseeded_philox_in_the_per_npc_streams_is_refused():
+    # round 1 DR-S1: an unseeded Philox draws OS entropy, so a rerun's NPC draws would differ
+    assert findings(Path("src/simcore/adapters/agents/streams.py"), "g = np.random.Philox()")
 
 
 def test_the_simulation_and_tests_have_no_hidden_sources_of_nondeterminism():

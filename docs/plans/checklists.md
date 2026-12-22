@@ -637,7 +637,8 @@ Coverage follows the child. Of the items deferred to part 2 below, D-N2, D-N3 an
 A-N1 for §3, §7.1 and §8.1. DD-N4 (the reference child of `hello.hash_probe`) needs `hello` and moves to part 3,
 "once per host process" being what can be built. D-N4's value refusals all need the codec, and move to part 3, except
 the OS-level one: a write past the file-size limit fails and the worker lives. The `socketpair` residual goes to the
-upstream lane (lesson 87).
+upstream lane (lesson 87). ATR-S10's home and body budgets ship as values only; their check is deferred, with its two
+triggers, under Precedence below (owner, 2026-12-22).
 
 **State (part 0, `phase1/agents-design`, 2026-12-19):** the agent half is folded against `reviews/npcs_v3_1/` and
 every format's fields settled, each at its one owner (`reviews/agents_design/README.md` lists them). Its rulings close
@@ -750,12 +751,17 @@ contradicts (TB-S5). Before the codec's fixtures freeze, each of these is a test
 - ATR-S6 (the `purge(actor, session)` kind, and a host-computed lower bound on provenance; TB-B3);
 - ATR-S8 (snapshot save; cancel pending intents);
 - ATR-S9 (a frame per perceiver, not the whole world);
-- ATR-S10 (budgets for body, home and rlimits);
+- ATR-S10 (budgets for body, home and rlimits): part 2 ships the rlimits and the budgets' values
+  (`data/agents/thought_budget.yaml`), not their check (owner, 2026-12-22). Deferred with two triggers: the store-side
+  check (a continuation body's and the home's bytes, refused before the host stores them) lands with the first code
+  that stores either; the save-side check lands with the save step (part 11, step 9). `npcs_and_sem.md` §4.7 owns the
+  rule;
 - ATR-N1;
 - ATR-N2 (a `hello` kind).
 
 **Real Maxim stays off the test process (TB-S4).**
-- Every real-Maxim red gate builds its agent only inside a spawned worker, with the allowlist and `MAXIM_OFFLINE`.
+- Every real-Maxim red gate builds its agent only inside a spawned worker, with the allowlist and Maxim's offline latch
+  (`MAXIM_OFFLINE` is outside the allowlist, `agent_channel.md` §3).
 - Tests 1–3 are green before the first such gate is written.
 - A test asserts that `maxim.runtime` and `maxim.agents` are absent from pytest's `sys.modules` after the agent
   suite.

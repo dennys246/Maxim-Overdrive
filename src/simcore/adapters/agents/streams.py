@@ -14,13 +14,12 @@ import hashlib
 
 import numpy as np
 
-from simcore.core.agent_data import StreamKeys
+from simcore.core.agent_data import RUN_SEED_LIMIT, StreamKeys
 from simcore.core.checks import identity_key, whole_number
 from simcore.core.refusals import RefusalCode, Refused
 
 WORLD_NAMESPACE = 0  # reserved for the World's generator (npcs_and_sem.md §3.4)
 AGENT_NAMESPACE = 1
-RUN_SEED_LIMIT = 2**53  # boundaries.md §6.3: a whole number below 2**53
 
 
 def npc_word(npc_key: str) -> int:

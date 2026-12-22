@@ -46,5 +46,48 @@ sealed set, which can hold neither. The owner ruled for the tree (O253). So:
   their tests red. Deleting the worker's `SIGXFSZ` ignore turned nothing red: CPython ignores it at start. Planting the
   default action did (status −25, killed).
 - **Coverage follows the child**: with coverage's `patch = ["subprocess"]`, `agent_worker.py` is measured in the
-  spawned workers. A worker whose file-size limit is 64 KiB cuts its own coverage file, which comes out malformed, so
-  that one test runs unmeasured.
+  spawned workers. A worker whose file-size limit is 1 MiB (the format's least) cuts its own coverage file, which
+  comes out malformed, so that one test runs unmeasured.
+
+## Round 1 (on a970b28e): 0 BLOCKER, 22 SHOULD-FIX, 28 NIT
+
+Six readers; their reports are `round1_<lens>.md`, verbatim. Round 1 ran on a tree green on the fast suite but not
+gated, on the coordinator's instruction (gate once, on the head handed over), which `docs/code_review.md` step 1
+contradicts; the coordinator corrected it, so the fold commit is gated before the delta round. Two notes on how the
+readers ran. Their export left out all of `spikes/`, so the determinism and isolation tests that require `spikes/`
+failed there, and only there. A spawned worker imports `simcore` from the venv's install, not from an export (`-s -P`,
+no `PYTHONPATH`), so a mutation to `agent_worker.py` reached a worker only in readers who built a venv of their own
+(Executor, Trust). That fact is WI-S2's finding and is folded as a test.
+
+### What the author folded (claims; the delta round sets each status)
+
+| Finding | Fold |
+|---|---|
+| TB-S1, CL-S3, EX-S1 | `check_stdio` lists `/dev/fd` (`open_descriptors`), so a descriptor at any number is refused; test at fd 400 |
+| TB-S2 | each home variable must be absolute and equal to its place under the home; empty, relative and `/tmp` tested |
+| TB-S3 | the fixed variables' values and the hash seed's range are checked; `PATH`, seed 0, threads and `LANG` tested |
+| TB-S4 | `parse_args` builds `WorkerLimits`, so limits outside `worker.yaml`'s format are `ARGV`; three plants tested |
+| EX-S2 | a worker with a stdin pipe is refused `STDIO`; the host's `Popen` arguments are read by a spy test |
+| CL-S1 | workers run in their own session; `close` kills the group when the worker hangs, or when its stderr outlives it, and every wait is bounded, ending in `WorkerOutlivedItsKill`; a `libc.fork` grandchild is tested. The group is killed only while it has a member, so its id can't name another group |
+| CL-S2, EX-S3 | the hung-worker test runs `close` on a bounded thread, asserts `-SIGKILL`, and kills the group if it fails |
+| WI-S1, AR-N6 | `maxim_overdrive.data.agents()` loads `data/agents/`; every spawn test uses its limits |
+| WI-S2 | `test_a_worker_runs_the_code_under_test`: a venv installed from another checkout now fails loudly |
+| WI-S3 | the texts that called the home budget enforced now say it ships as values; its check is a checklist item with two triggers (owner, 2026-12-22) |
+| DR-S1 | `Philox` joins `SEEDED_CONSTRUCTORS`; an unseeded one in the streams is refused (tested) |
+| DR-S2, AR-S2, AR-S3 | contract `agents-clock-is-the-hosts` (protected, the channel alone may import the clock) replaces the step path's no-clock contract; plants in a subpackage, the host's server and the protocol each break it |
+| DR-S3 | the first draws of one stream, raw and as doubles, and one NPC word are pinned |
+| DR-S4 | CLAUDE.md's rule links §3.4 instead of restating it, and names the streams test as a guard |
+| DR-S5 | `streams.yaml` no longer claims tick and sensor keying; the API change waits on `npc_stream`'s first caller |
+| AR-S1 | the merge is `lint_gates.merged`, tested with a duplicate row |
+| AR-S4 | contract `agent-worker-is-run-not-imported` (protected, no importer); a planted import in the server breaks it |
+| CL-N1, CL-N3, CL-N4, DR-N3, EX-N2, AR-N2, AR-N3, WI-N1, TB-N2 | folded: the drain's failure ends the worker; the burst read loops; the close test cleans up; `hash_seed` refuses a bad run seed (one `RUN_SEED_LIMIT`, in `agent_data`); `--fd 2` tested; the two stale importer texts; §8.1's row; §1's argv; stderr's message |
+
+Every other NIT is left for its reviewer to defer with a trigger. WI-N2's §3 sentence and TB-N1 (coverage's values)
+belong to part 3, which edits `agent_channel.md`, and part 8's production caller.
+
+### Proof by deletion of the folds
+
+Each fold, broken, turned its test red, and each break was restored: stdio scanned as a range, stdin unchecked,
+relative homes admitted, fixed values unchecked, the hash seed unchecked, limits outside the format, the group never
+killed, no session of its own, a hung worker not killed, and a drain that can't start leaving its worker. A changed
+agent namespace turns the pinned draws red, and dropping `Philox` from the seeded set turns its test red.

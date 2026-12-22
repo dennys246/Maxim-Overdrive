@@ -16,6 +16,7 @@ POSIX only: Maxim's offline latch ships for POSIX alone, so off it the host refu
 from __future__ import annotations
 
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -25,7 +26,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
 
-from simcore.core.agent_data import WorkerLimits
+from simcore.core.agent_data import RUN_SEED_LIMIT, WorkerLimits
 
 WORKER_MODULE = "simcore.host.agent_worker"
 STDERR_RING_BYTES = 64 * 2**10  # per agent, oldest bytes dropped (§2)
@@ -71,8 +72,16 @@ class WorkerPlatformRefused(RuntimeError):
     """The host refused to spawn a worker on a platform Maxim's offline latch doesn't hold on (not POSIX)."""
 
 
+class WorkerOutlivedItsKill(RuntimeError):
+    """A worker's stderr was still held open after its process group was killed: something it started escaped the
+    group (a new session). The worker itself is reaped; the host was not frozen waiting for the rest (§11)."""
+
+
 def hash_seed(run_seed: int) -> str:
-    """The workers' ``PYTHONHASHSEED`` for ``run_seed`` (boundaries.md §6.3), never 0."""
+    """The workers' ``PYTHONHASHSEED`` for ``run_seed`` (boundaries.md §6.3), never 0. The run seed is the host's own
+    value, so one that isn't a whole number below 2**53 is a programming error (round 1 DR-N3)."""
+    if isinstance(run_seed, bool) or not isinstance(run_seed, int) or not 0 <= run_seed < RUN_SEED_LIMIT:
+        raise TypeError(f"a run seed is a whole number below 2**53, got {run_seed!r}")
     return str(run_seed % HASH_SEED_MODULUS + 1)
 
 
@@ -125,8 +134,10 @@ class StderrRing:
         with self._lock:
             self._buffer.clear()
 
-    def join(self) -> None:
-        self._thread.join()
+    def join(self, *, timeout_s: float) -> bool:
+        """Wait at most ``timeout_s`` for the drain to reach the worker's EOF; whether it did."""
+        self._thread.join(timeout_s)
+        return not self._thread.is_alive()
 
 
 @dataclass(frozen=True)
@@ -139,15 +150,30 @@ class Worker:
 
     def close(self, *, timeout_s: float) -> int:
         """Close the host's end (the worker reads EOF and exits), reap the worker and drain its stderr; its exit
-        status. A worker still running after ``timeout_s`` is killed and reaped (§11: it never freezes the host)."""
+        status. Every wait is bounded (§11: it never freezes the host): a worker still running after ``timeout_s``
+        is killed with its process group, and so is the group when its stderr is still held open after the worker
+        exited (something it forked, round 1 CL-S1); a stderr open after that is a ``WorkerOutlivedItsKill``. The
+        group is killed only while it has a member, so its id can't yet name another process's group (POSIX
+        reserves it while one lives)."""
         self.channel.close()
         try:
             status = self.process.wait(timeout=timeout_s)
         except subprocess.TimeoutExpired:
-            self.process.kill()
-            status = self.process.wait()
-        self.stderr.join()
+            self._kill_group()
+            status = self.process.wait(timeout=timeout_s)
+        if not self.stderr.join(timeout_s=timeout_s):
+            self._kill_group()
+            if not self.stderr.join(timeout_s=timeout_s):
+                raise WorkerOutlivedItsKill(f"worker {self.process.pid} exited {status}; its stderr is still open")
         return status
+
+    def _kill_group(self) -> None:
+        """SIGKILL to the worker's process group (its own session, ``spawn_worker``); a group whose last member
+        exited in the meantime is no failure."""
+        try:
+            os.killpg(self.process.pid, signal.SIGKILL)
+        except ProcessLookupError:  # every member exited between the decision and the kill: nothing to kill
+            return
 
 
 def spawn_worker(
@@ -171,13 +197,21 @@ def spawn_worker(
             stderr=subprocess.PIPE,
             close_fds=True,
             pass_fds=(worker_end.fileno(),),
+            start_new_session=True,  # its own process group, so close can kill whatever it forks (round 1 CL-S1)
         )
     except BaseException:
         host_end.close()
         raise
     finally:
         worker_end.close()  # the host's copy of the child's end, at once (§2)
-    return Worker(process, host_end, StderrRing(process.stderr))
+    try:
+        ring = StderrRing(process.stderr)
+    except BaseException:  # the drain couldn't start: end the worker rather than leak it (round 1 CL-N1)
+        host_end.close()
+        process.kill()
+        process.wait()
+        raise
+    return Worker(process, host_end, ring)
 
 
 def exit_refusal(status: int) -> WorkerRefusal | None:

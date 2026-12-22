@@ -324,7 +324,19 @@ PLANTED = [
     ("simcore/adapters/agents/streams.py", "import time", "the agent step path imports no clock"),
     ("simcore/adapters/agents/streams.py", "import socket", "the agent step path imports no clock"),
     ("simcore/adapters/agents/_plant.py", "import os", "the agent step path imports no clock"),
-    ("simcore/adapters/agents/streams.py", "from simcore.adapters.agents import clock", "no agent step-path module"),
+    (
+        "simcore/adapters/agents/streams.py",
+        "from simcore.adapters.agents import clock",
+        "only the host's agent channel",
+    ),
+    (
+        "simcore/adapters/agents/sched/step.py",
+        "from simcore.adapters.agents import clock",
+        "only the host's agent channel",
+    ),
+    ("simcore/host/server.py", "from simcore.adapters.agents.clock import HOST_CLOCK", "only the host's agent channel"),
+    ("simcore/protocol/encoding.py", "from simcore.adapters.agents import clock", "only the host's agent channel"),
+    ("simcore/host/server.py", "from simcore.host import agent_worker", "no engine module imports the NPC worker"),
     ("simcore/host/agent_channel.py", "import maxim", "only the SEM membrane and the NPC worker's entry import maxim"),
 ]
 
@@ -335,6 +347,9 @@ def test_a_planted_violation_fails_the_gates_import_command(tmp_path, module, li
     shutil.copy(ROOT / "pyproject.toml", tmp_path)
     assert _lint_imports(tmp_path).returncode == 0
     target = tmp_path / "src" / module
+    for package in target.relative_to(tmp_path / "src").parents[:-1]:  # a planted subpackage is a package
+        (tmp_path / "src" / package).mkdir(exist_ok=True)
+        (tmp_path / "src" / package / "__init__.py").touch()
     target.write_text((target.read_text() if target.exists() else "") + line + "\n")
     broken = _lint_imports(tmp_path)
     assert broken.returncode == 1, broken.stdout
@@ -348,13 +363,17 @@ def test_the_agent_step_paths_banned_list_is_the_cores():
     assert contracts["agents-step-path-sealed"]["ignore_imports"] == ["simcore.adapters.agents.clock -> time"]
 
 
-def test_every_agent_step_path_module_but_the_clock_is_held_off_the_clock():
-    package = ROOT / "src" / "simcore" / "adapters" / "agents"
-    modules = {"simcore.adapters.agents" + ("" if p.stem == "__init__" else f".{p.stem}") for p in package.glob("*.py")}
-    contract = _contracts()["agents-step-path-has-no-clock"]
-    assert set(contract["source_modules"]) == modules - {"simcore.adapters.agents.clock"}
-    assert contract["forbidden_modules"] == ["simcore.adapters.agents.clock"]
-    assert contract["as_packages"] is False
+def test_only_the_hosts_channel_may_import_the_agents_clock_and_nothing_imports_the_workers_entry():
+    # npcs_and_sem.md §1, agent_channel.md §2/§12 (round 1 DR-S2, AR-S2, AR-S3, AR-S4): an allowed importer that
+    # doesn't exist matches nothing, so it must exist. Proven by the planted imports in PLANTED.
+    contracts = _contracts()
+    clock = contracts["agents-clock-is-the-hosts"]
+    assert (clock["type"], clock["protected_modules"]) == ("protected", ["simcore.adapters.agents.clock"])
+    assert clock["allowed_importers"] == ["simcore.host.agent_channel"]
+    assert importlib.util.find_spec("simcore.host.agent_channel") is not None
+    worker = contracts["agent-worker-is-run-not-imported"]
+    assert (worker["type"], worker["protected_modules"]) == ("protected", ["simcore.host.agent_worker"])
+    assert worker["allowed_importers"] == []
 
 
 def _core_modules() -> set[str]:

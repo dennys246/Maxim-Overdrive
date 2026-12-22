@@ -1,8 +1,9 @@
-# The byte budgets an NPC's home and a continuation body are held to (npcs_and_sem.md §4.7; ATR-S10). The rest of
-# §4.7's caps arrive with the agent-line parts that read them, each a version bump.
+# The byte budgets an NPC's home and a continuation body are held to (npcs_and_sem.md §4.7; ATR-S10): values only in
+# part 2, since nothing stores a body or saves a home yet; the check is the host's, before it stores and at save. The
+# rest of §4.7's caps arrive with the agent-line parts that read them, each a version bump.
 version: 1  # the agent thought budget format (simcore.core.agent_data.THOUGHT_BUDGET)
 agent_home_bytes: 1073741824     # 1 GiB
 continuation_body_bytes: 4194304  # 4 MiB
 provenance:
-  agent_home_bytes: {tag: engineering, source: "agents part 2: room for Maxim's stores of one NPC, checked at save"}
+  agent_home_bytes: {tag: engineering, source: "agents part 2: room for Maxim's stores of one NPC"}
   continuation_body_bytes: {tag: engineering, source: "agents part 2: a parked thought's state, never a model's"}

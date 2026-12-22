@@ -46,7 +46,16 @@ AGENT_GATES: dict[str, Gate] = {
     # its typed exit status before anything of Maxim's runs
     **{
         f"src/simcore/host/agent_worker.py::{n}": Gate(_V, _UNITS, "meets")
-        for n in ("parse_args", "adopt_channel", "check_environment", "check_home", "check_stdio", "seal", "main")
+        for n in (
+            "parse_args",
+            "adopt_channel",
+            "check_environment",
+            "check_home",
+            "check_stdio",
+            "open_descriptors",
+            "seal",
+            "main",
+        )
     },
     "src/simcore/host/agent_worker.py::serve": Gate(_V, _UNITS, "to-be: agents part 3, whose codec reads each frame"),
     **{

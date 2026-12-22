@@ -4,7 +4,7 @@ version: 1  # the agent streams format (simcore.core.agent_data.AGENT_STREAMS)
 streams:
   percept_noise:
     key: 1
-    provenance: {key: {tag: engineering, source: "npcs_and_sem.md §3.4: percept noise, keyed (npc, stream, tick, sensor)"}}
+    provenance: {key: {tag: engineering, source: "npcs_and_sem.md §3.4: percept noise, whose first caller keys each draw by tick and sensor too"}}
   speed_trait:
     key: 2
     provenance: {key: {tag: engineering, source: "npcs_and_sem.md §3.4: the speed trait"}}

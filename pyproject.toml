@@ -319,15 +319,24 @@ forbidden_modules = [
 ]
 ignore_imports = ["simcore.adapters.agents.clock -> time"]
 
-# ...and no step-path module reaches that clock: it is handed one (npcs_and_sem.md §1). Modules, not packages:
-# tests/test_tooling_config.py holds the sources to every module of the package but the clock.
+# ...and only the host's channel reaches that clock: no step-path module, nor any other host or protocol module, at
+# any depth (npcs_and_sem.md §1; round 1 DR-S2, AR-S2, AR-S3). The step path is handed a clock, never imports one.
+# Protected is direct imports only, and the sealed set above bans `time` itself.
 [[tool.importlinter.contracts]]
-id = "agents-step-path-has-no-clock"
-name = "no agent step-path module imports the host's wall clock (npcs_and_sem.md §1)"
-type = "forbidden"
-source_modules = ["simcore.adapters.agents", "simcore.adapters.agents.streams"]
-forbidden_modules = ["simcore.adapters.agents.clock"]
-as_packages = false
+id = "agents-clock-is-the-hosts"
+name = "only the host's agent channel imports the agents' wall clock (npcs_and_sem.md §1)"
+type = "protected"
+protected_modules = ["simcore.adapters.agents.clock"]
+allowed_importers = ["simcore.host.agent_channel"]
+
+# The worker's entry is run, never imported (`-m`, agent_channel.md §2): no engine module reaches `maxim` through it,
+# nor latches its own process (agent_channel.md §12; round 1 AR-S4).
+[[tool.importlinter.contracts]]
+id = "agent-worker-is-run-not-imported"
+name = "no engine module imports the NPC worker's entry (agent_channel.md §2, §12)"
+type = "protected"
+protected_modules = ["simcore.host.agent_worker"]
+allowed_importers = []
 
 [[tool.importlinter.contracts]]
 id = "tests-out"

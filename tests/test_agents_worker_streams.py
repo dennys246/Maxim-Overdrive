@@ -76,3 +76,14 @@ def test_a_run_seed_outside_0_to_2_to_the_53_is_refused(seed, code):
     with pytest.raises(Refused) as e:
         npc_stream(run_seed=seed, npc_key="vera", stream="percept_noise", keys=KEYS)
     assert e.value.code is code
+
+
+def test_one_npcs_first_draws_are_pinned():
+    # round 1 DR-S3: a golden, so a changed namespace, key word or numpy's Philox or SeedSequence turns this red
+    # instead of moving every NPC's draws in silence (the drift job then reads it). Raw words, then doubles.
+    generator = npc_stream(run_seed=7, npc_key="vera", stream="percept_noise", keys=KEYS)
+    raw = [10966029745326824635, 3658537296890576798, 2941548093778919649, 3259896281637788246]
+    assert generator.bit_generator.random_raw(4).tolist() == raw
+    again = npc_stream(run_seed=7, npc_key="vera", stream="percept_noise", keys=KEYS).random(2)
+    assert again.tolist() == [0.5944696636712002, 0.1983297042704003]
+    assert npc_word("vera") == 14408936203957067558

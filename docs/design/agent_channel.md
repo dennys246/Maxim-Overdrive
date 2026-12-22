@@ -15,7 +15,7 @@ are `boundaries.md` §6.3's; what a worker may import is `boundaries.md` §8.1's
 ## 1. Modules
 
 `simcore.host.agent_channel` is the host side and the gate: nothing from Maxim reaches the host in process
-(`boundaries.md` §5.2). `simcore.host.agent_worker` is the worker's entry, a gate too: its rows are its `--fd` argument
+(`boundaries.md` §5.2). `simcore.host.agent_worker` is the worker's entry, a gate too: its rows are its argv (`--fd`, `--limits`)
 and every frame it receives, decoded through `agent_channel`'s codec. It is the module that joins
 `maxim-through-adapters`' `allowed_importers` (`boundaries.md` §8.1). Both sit in the host layer, outside the sealed set
 (`boundaries.md` §3).

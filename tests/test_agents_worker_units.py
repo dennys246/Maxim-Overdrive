@@ -5,14 +5,17 @@ is never engaged here: ``engage_latch`` is replaced wherever ``seal`` would reac
 from __future__ import annotations
 
 import os
+import signal
 import socket
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from simcore.host import agent_worker
+from simcore.core.agent_data import WorkerLimits
+from simcore.host import agent_channel, agent_worker
 from simcore.host.agent_channel import WorkerRefusal, exit_refusal, worker_environment
 from simcore.host.agent_worker import (
     Args,
@@ -29,7 +32,7 @@ from simcore.host.agent_worker import (
 from tests._maxim_off import leaked
 
 FLAGS = SimpleNamespace(no_user_site=1, safe_path=True, ignore_environment=0, isolated=0)
-ARGS = Args(fd=3, open_files=256, file_size_bytes=2**30, address_space_bytes=2**33)
+ARGS = Args(fd=3, limits=WorkerLimits(256, 2**30, 2**33))
 
 
 def _code(fn, *args, **kwargs) -> WorkerRefusal:
@@ -48,6 +51,8 @@ def _code(fn, *args, **kwargs) -> WorkerRefusal:
         ["--fd", "3", "--limits", "1,2," + "9" * 19],
         ["--limits", "1,2,3", "--fd", "3"],
         ["--fd", "3", "--limits", "1,2,3", "x"],
+        ["--fd", "3", "--limits", "63,1048576,268435456"],  # one below the format's least (round 1 TB-S4)
+        ["--fd", "2", "--limits", "64,1048576,268435456"],  # stderr's descriptor, never the channel (round 1 EX-N2)
     ],
 )
 def test_a_bad_argv_is_refused(argv):
@@ -55,7 +60,7 @@ def test_a_bad_argv_is_refused(argv):
 
 
 def test_a_good_argv_reads_its_numbers():
-    assert parse_args(["--fd", "5", "--limits", "64,1048576,268435456"]) == Args(5, 64, 2**20, 2**28)
+    assert parse_args(["--fd", "5", "--limits", "64,1048576,268435456"]) == Args(5, WorkerLimits(64, 2**20, 2**28))
 
 
 def test_a_descriptor_that_is_not_a_stream_socketpair_end_is_refused(tmp_path):
@@ -128,7 +133,7 @@ def _sealing(monkeypatch, tmp_path, *, limits=None, latch=None) -> tuple[socket.
     home = tmp_path / "home"
     home.mkdir()
     env = worker_environment(home=home.resolve(), run_seed=1, inherited={})
-    monkeypatch.setattr(agent_worker, "check_stdio", lambda fd, n: None)  # pytest's own stdio is the host's
+    monkeypatch.setattr(agent_worker, "check_stdio", lambda fd: None)  # pytest's own stdio is the host's
     monkeypatch.setattr(agent_worker, "set_limits", limits or (lambda args, resource: None))
     monkeypatch.setattr(agent_worker, "engage_latch", latch or (lambda: None))  # pytest stays online
     around = Surroundings(env, FLAGS, home, env["HOME"], sys.platform)
@@ -234,13 +239,79 @@ def test_a_spawn_that_fails_closes_both_ends_and_raises(monkeypatch, tmp_path):
             agent_channel.spawn_worker(home=tmp_path, run_seed=1, limits=WorkerLimits(256, 2**30, 2**33), inherited={})
 
 
+def test_a_drain_that_cannot_start_ends_the_worker_and_closes_its_end(monkeypatch, tmp_path):
+    # round 1 CL-N1: the worker is killed and reaped, never left running with no one draining it
+    started: list[subprocess.Popen[bytes]] = []
+    popen = subprocess.Popen
+
+    def recording(*args, **kwargs):
+        started.append(popen(*args, **kwargs))
+        return started[-1]
+
+    with monkeypatch.context() as m:
+        m.setattr("simcore.host.agent_channel.subprocess.Popen", recording)
+        m.setattr(agent_channel, "StderrRing", _raise(RuntimeError("can't start new thread")))
+        with pytest.raises(RuntimeError, match="new thread"):
+            agent_channel.spawn_worker(home=tmp_path, run_seed=1, limits=WorkerLimits(256, 2**30, 2**33), inherited={})
+    assert started[0].returncode == -signal.SIGKILL
+    assert started[0].stderr is not None
+    started[0].stderr.close()
+
+
+class _Ring:
+    """A stderr ring whose drain ends only once its group is killed, or never."""
+
+    def __init__(self, *, ends_after_kill: bool) -> None:
+        self.ends_after_kill, self.killed = ends_after_kill, False
+
+    def join(self, *, timeout_s: float) -> bool:
+        return self.killed and self.ends_after_kill
+
+
+def _worker(monkeypatch, ring: _Ring, wait) -> agent_channel.Worker:
+    host_end, worker_end = socket.socketpair()
+    worker_end.close()
+    monkeypatch.setattr(agent_channel.Worker, "_kill_group", lambda self: setattr(ring, "killed", True))
+    return agent_channel.Worker(SimpleNamespace(wait=wait, pid=-1), host_end, ring)  # type: ignore[arg-type]
+
+
+def test_close_kills_the_group_when_stderr_outlives_the_worker_and_raises_if_that_fails(monkeypatch):
+    # round 1 CL-S1: a bounded wait each time, then the group, then a typed error, never a hang
+    ending = _Ring(ends_after_kill=True)
+    assert _worker(monkeypatch, ending, lambda timeout: 0).close(timeout_s=0.01) == 0
+    assert ending.killed
+    escaped = _Ring(ends_after_kill=False)
+    with pytest.raises(agent_channel.WorkerOutlivedItsKill, match="stderr is still open"):
+        _worker(monkeypatch, escaped, lambda timeout: 0).close(timeout_s=0.01)
+
+
+def test_a_group_already_gone_is_no_failure(monkeypatch):
+    with monkeypatch.context() as m:
+        m.setattr("simcore.host.agent_channel.os.killpg", _raise(ProcessLookupError()))
+        agent_channel.Worker(SimpleNamespace(pid=-1), None, None)._kill_group()  # type: ignore[arg-type]
+
+
+def test_a_hash_seed_past_the_modulus_or_zero_is_refused(tmp_path):
+    # round 1 TB-S3; the interpreter itself refuses one past 2**32 - 1 before a spawned worker could
+    env = worker_environment(home=tmp_path, run_seed=1, inherited={})
+    for seed in ("0", "4294967296", "-1", "x"):
+        assert _code(check_environment, {**env, "PYTHONHASHSEED": seed}, FLAGS, platform="linux") is (
+            WorkerRefusal.ENVIRONMENT
+        )
+
+
+def test_descriptors_that_cannot_be_listed_are_a_refusal(tmp_path):
+    assert _code(agent_worker.open_descriptors, str(tmp_path / "none")) is WorkerRefusal.STDIO
+    assert 0 in agent_worker.open_descriptors()
+
+
 def test_a_purge_clears_the_stderr_ring():
     import io  # noqa: PLC0415
 
     from simcore.host.agent_channel import StderrRing  # noqa: PLC0415
 
     ring = StderrRing(io.BufferedReader(io.BytesIO(b"a guest's words")))
-    ring.join()
+    assert ring.join(timeout_s=60.0)
     assert ring.tail() == b"a guest's words"
     ring.purge()
     assert ring.tail() == b""
@@ -248,7 +319,7 @@ def test_a_purge_clears_the_stderr_ring():
 
 def test_a_process_whose_stdout_is_not_dev_null_fails_the_stdio_seal():
     # pytest's own stdout is its capture file or a terminal, never /dev/null: the host's stdio, as ATR-S1 refuses
-    assert _code(agent_worker.check_stdio, 1000, 64) is WorkerRefusal.STDIO
+    assert _code(agent_worker.check_stdio, 1000) is WorkerRefusal.STDIO
 
 
 def test_serve_waits_for_the_hosts_close_and_refuses_a_byte_first(capsys):

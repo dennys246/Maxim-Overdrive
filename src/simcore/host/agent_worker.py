@@ -25,7 +25,16 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from simcore.host.agent_channel import ALLOWED_VARIABLES, HOME_VARIABLES, REQUIRED_VARIABLES, WorkerRefusal
+from simcore.core.agent_data import WorkerLimits
+from simcore.core.refusals import Refused
+from simcore.host.agent_channel import (
+    ALLOWED_VARIABLES,
+    FIXED_VARIABLES,
+    HASH_SEED_MODULUS,
+    HOME_VARIABLES,
+    REQUIRED_VARIABLES,
+    WorkerRefusal,
+)
 
 _FLAGS_REQUIRED = ("no_user_site", "safe_path")  # -s -P
 # Names the OS itself adds to a process's environment, never the host's: macOS's CoreFoundation sets this one (its
@@ -45,22 +54,25 @@ class Refusal(Exception):
 @dataclass(frozen=True)
 class Args:
     fd: int
-    open_files: int
-    file_size_bytes: int
-    address_space_bytes: int
+    limits: WorkerLimits
 
 
 def parse_args(argv: Sequence[str]) -> Args:
-    """``--fd <n> --limits <nofile>,<fsize>,<as>``, each a whole number written in ASCII digits, or ARGV."""
+    """``--fd <n> --limits <nofile>,<fsize>,<as>``, each a whole number written in ASCII digits, the limits within
+    ``data/agents/worker.yaml``'s format (O254), or ARGV."""
     if len(argv) != 4 or argv[0] != "--fd" or argv[2] != "--limits":
         raise Refusal(WorkerRefusal.ARGV, f"expected --fd <n> --limits <a>,<b>,<c>, got {len(argv)} arguments")
     words = [argv[1], *argv[3].split(",")]
     if len(words) != 4 or not all(w.isascii() and w.isdigit() and len(w) <= 18 for w in words):
         raise Refusal(WorkerRefusal.ARGV, "the descriptor and the three limits are whole numbers")
     fd, nofile, fsize, address = (int(w) for w in words)
-    if fd < 3 or min(nofile, fsize, address) < 1:
-        raise Refusal(WorkerRefusal.ARGV, "the channel's descriptor follows stdio, and every limit is positive")
-    return Args(fd, nofile, fsize, address)
+    if fd < 3:
+        raise Refusal(WorkerRefusal.ARGV, "the channel's descriptor follows stdio")
+    try:
+        limits = WorkerLimits(nofile, fsize, address)
+    except Refused as e:  # a limit outside the format's range: the host's data didn't make this argv
+        raise Refusal(WorkerRefusal.ARGV, str(e)) from e
+    return Args(fd, limits)
 
 
 def adopt_channel(fd: int) -> socket.socket:
@@ -84,35 +96,53 @@ def check_environment(environ: Mapping[str, str], flags: object, *, platform: st
         raise Refusal(WorkerRefusal.ENVIRONMENT, f"variables outside the allowlist: {extra}")
     if missing := sorted(REQUIRED_VARIABLES - names):
         raise Refusal(WorkerRefusal.ENVIRONMENT, f"variables missing: {missing}")
+    if wrong := sorted(name for name, value in FIXED_VARIABLES.items() if environ[name] != value):
+        raise Refusal(WorkerRefusal.ENVIRONMENT, f"variables not at their fixed values: {wrong}")
+    seed = environ["PYTHONHASHSEED"]
+    if not (seed.isascii() and seed.isdigit() and 1 <= int(seed) <= HASH_SEED_MODULUS):
+        raise Refusal(WorkerRefusal.ENVIRONMENT, "PYTHONHASHSEED is not a run's hash seed (never 0, which disables it)")
     if not all(getattr(flags, f) for f in _FLAGS_REQUIRED) or any(getattr(flags, f) for f in _FLAGS_REFUSED):
         raise Refusal(WorkerRefusal.ENVIRONMENT, "the worker runs -s -P, never -E or -I")
 
 
 def check_home(environ: Mapping[str, str], cwd: Path, expanded: str) -> None:
-    """The agent home is the worker's cwd and ``HOME``, and every home variable and ``~`` (``expanded``) resolve
-    inside it, so no default path of Maxim's or a library's reaches the account's real home (ATR-B2)."""
+    """The agent home is the worker's cwd, every home variable is the absolute path §3 gives it under that home
+    (``HOME`` the home itself), and ``~`` (``expanded``) resolves inside it, so no default path of Maxim's or a
+    library's reaches the account's real home (ATR-B2). An empty or relative value is refused: it would follow the
+    cwd, which a later ``chdir`` moves."""
     home = cwd.resolve()
-    if Path(environ["HOME"]).resolve() != home:
-        raise Refusal(WorkerRefusal.REAL_HOME, "HOME is not the agent home the worker runs in")
-    for name in HOME_VARIABLES:
-        if not Path(environ[name]).resolve().is_relative_to(home):
-            raise Refusal(WorkerRefusal.REAL_HOME, f"{name} is outside the agent home")
+    for name, rel in HOME_VARIABLES.items():
+        value = Path(environ[name])
+        if not value.is_absolute() or value.resolve() != (home / rel).resolve():
+            raise Refusal(WorkerRefusal.REAL_HOME, f"{name} is not its place in the agent home")
     if not Path(expanded).resolve().is_relative_to(home):
         raise Refusal(WorkerRefusal.REAL_HOME, "the user's home directory is outside the agent home")
 
 
-def check_stdio(channel_fd: int, open_files: int) -> None:
-    """stdin and stdout are ``/dev/null`` and no descriptor but stdio and the channel is open (ATR-S1): nothing of
-    the host's reaches the worker. Checked over every descriptor the hard limit allows."""
+def check_stdio(channel_fd: int) -> None:
+    """stdin and stdout are ``/dev/null``, stderr is a pipe (the host's ring; a pipe is all the worker can see), and
+    no descriptor but stdio and the channel is open, whatever its number (ATR-S1): nothing of the host's reaches the
+    worker."""
     null = os.stat(os.devnull)
     for fd in (0, 1):
         st = os.fstat(fd)
         if not stat.S_ISCHR(st.st_mode) or st.st_rdev != null.st_rdev:
             raise Refusal(WorkerRefusal.STDIO, f"descriptor {fd} is not {os.devnull}")
     if not stat.S_ISFIFO(os.fstat(2).st_mode):
-        raise Refusal(WorkerRefusal.STDIO, "stderr is not the host's pipe")
-    if extra := [fd for fd in range(3, open_files) if fd != channel_fd and _is_open(fd)]:
+        raise Refusal(WorkerRefusal.STDIO, "stderr is not a pipe")
+    if extra := [fd for fd in open_descriptors() if fd > 2 and fd != channel_fd]:  # past stdio
         raise Refusal(WorkerRefusal.STDIO, f"descriptors beyond stdio and the channel are open: {extra}")
+
+
+def open_descriptors(listing: str = "/dev/fd") -> list[int]:
+    """Every descriptor this process holds open, at any number: ``listing`` (``/dev/fd``, on Linux a link to
+    ``/proc/self/fd``) names them, and the one its own listing opened is closed again by the time each is checked.
+    A listing that can't be read is a refusal, never an empty answer."""
+    try:
+        names = os.listdir(listing)
+    except OSError as e:
+        raise Refusal(WorkerRefusal.STDIO, f"the open descriptors can't be listed: {e}") from e
+    return [fd for fd in sorted(int(n) for n in names if n.isdigit()) if _is_open(fd)]
 
 
 def _is_open(fd: int) -> bool:
@@ -131,11 +161,11 @@ def set_limits(args: Args, *, resource: object) -> None:
     limit fails with ``EFBIG`` rather than killing the worker: ``SIGXFSZ`` is ignored (Trust D-N2). CPython ignores it
     at start already; the seal says so again, so nothing imported before it can have restored the default."""
     signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
-    caps = {"RLIMIT_NOFILE": args.open_files, "RLIMIT_FSIZE": args.file_size_bytes}
+    caps = {"RLIMIT_NOFILE": args.limits.open_files, "RLIMIT_FSIZE": args.limits.file_size_bytes}
     for name, cap in caps.items():
         _set(resource, name, cap)
     try:
-        _set(resource, "RLIMIT_AS", args.address_space_bytes)
+        _set(resource, "RLIMIT_AS", args.limits.address_space_bytes)
     except ValueError:  # macOS refuses RLIMIT_AS: a known gap, so the worker runs on with no memory cap
         if sys.platform != "darwin":
             raise
@@ -185,7 +215,7 @@ def seal(argv: Sequence[str], *, around: Surroundings) -> socket.socket:
 def _seal_process(args: Args, around: Surroundings) -> None:
     check_environment(around.environ, around.flags, platform=around.platform)
     check_home(around.environ, around.cwd, around.tilde)
-    check_stdio(args.fd, args.open_files)
+    check_stdio(args.fd)
     import resource  # noqa: PLC0415  # POSIX's; the host never spawns a worker elsewhere
 
     try:

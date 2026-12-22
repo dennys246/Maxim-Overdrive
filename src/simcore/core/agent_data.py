@@ -27,6 +27,7 @@ PROVENANCE = Schema((Field("tag", Choice(TAGS)), Field("source", Citation())))
 _GIB = 2**30
 # A worker's hard limits (agent_channel.md §3): soft equal to hard, set before Maxim is imported. The bounds are
 # the formats' sanity range, not the values: those are the files'.
+RUN_SEED_LIMIT = 2**53  # boundaries.md §6.3: a run seed is a whole number below 2**53 (the streams' and workers')
 WORKER_LIMITS = Format(
     "agent worker limits",
     1,
@@ -143,7 +144,8 @@ class StreamKeys:
 @dataclass(frozen=True)
 class AgentData:
     """``data/agents/`` as one value, with the rules across its files: a worker's file-size limit stands above its
-    home budget (agent_channel.md §3), so the home cap, not the limit, refuses an over-budget write."""
+    home budget (agent_channel.md §3), so the budget, once enforced (ATR-S10; part 2 ships its values only), refuses an
+    over-budget write before the limit does."""
 
     limits: WorkerLimits
     budget: ThoughtBudget

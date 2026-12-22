@@ -14,16 +14,20 @@ worker exactly as the shipped one would.
 from __future__ import annotations
 
 import errno
+import fcntl
 import os
+import signal
 import socket
 import subprocess
 import sys
+import threading
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import pytest
 
-from simcore.core.agent_data import WorkerLimits
+import simcore
+from maxim_overdrive.data import agents
 from simcore.host.agent_channel import (
     COVERAGE_VARIABLES,
     STDERR_RING_BYTES,
@@ -40,7 +44,7 @@ from simcore.host.agent_channel import (
     worker_environment,
 )
 
-LIMITS = WorkerLimits(open_files=256, file_size_bytes=2**30 + 2**27, address_space_bytes=8 * 2**30)
+LIMITS = agents().limits  # the shipped data/agents/worker.yaml, as a host passes it (O254; round 1 WI-S1)
 TIMEOUT_S = 60.0  # a worker that hasn't finished by then is a failure, not a wait
 Edit = Callable[[dict[str, str]], None]
 
@@ -56,21 +60,22 @@ def _spawn(
     edit: Edit | None = None,
     argv: list[str] | None = None,
     driver: str | None = None,
+    stdin: int = subprocess.DEVNULL,
     stdout: int | None = subprocess.DEVNULL,
     flags: tuple[str, ...] = ("-s", "-P"),
-    extra_fd: bool = False,
+    extra_fd: int | None = None,
     caps: str | None = None,
 ) -> tuple[subprocess.Popen[bytes], socket.socket, StderrRing]:
     """A worker as ``spawn_worker`` starts one, with one thing planted: an environment edit, an argv, a driver that
-    runs ``seal`` then a planted act, inherited stdout, other interpreter flags, an extra descriptor or other limits
-    (``caps``, as ``--limits`` takes them)."""
+    runs ``seal`` then a planted act, inherited stdout, other interpreter flags, an extra descriptor numbered at least
+    ``extra_fd``, or other limits (``caps``, as ``--limits`` takes them)."""
     home = prepare_home(tmp_path / "home") if (tmp_path / "home").exists() else _new_home(tmp_path)
     host_end, worker_end = socket.socketpair()
     env = worker_environment(home=home, run_seed=7, inherited=_inherited())
     if edit is not None:
         edit(env)
     fd = worker_end.fileno()
-    extra = os.open(os.devnull, os.O_RDONLY) if extra_fd else None
+    extra = _descriptor_at_least(extra_fd) if extra_fd is not None else None
     args = argv if argv is not None else worker_argv(fd, LIMITS)[5:]
     if caps is not None:
         args[3] = caps
@@ -81,17 +86,27 @@ def _spawn(
             [sys.executable, *flags, *entry, *args],
             env=env,
             cwd=home,
-            stdin=subprocess.DEVNULL,
+            stdin=stdin,
             stdout=stdout,
             stderr=subprocess.PIPE,
             close_fds=True,
             pass_fds=keep,
+            start_new_session=True,  # as spawn_worker does: close kills the worker's group
         )
     finally:
         worker_end.close()
         if extra is not None:
             os.close(extra)
     return process, host_end, StderrRing(process.stderr)
+
+
+def _descriptor_at_least(lowest: int) -> int:
+    """``/dev/null`` open at the lowest free descriptor numbered ``lowest`` or more."""
+    first = os.open(os.devnull, os.O_RDONLY)
+    try:
+        return fcntl.fcntl(first, fcntl.F_DUPFD, lowest)
+    finally:
+        os.close(first)
 
 
 def _new_home(tmp_path: Path) -> Path:
@@ -101,8 +116,10 @@ def _new_home(tmp_path: Path) -> Path:
 
 def _ended(process: subprocess.Popen[bytes], channel: socket.socket, ring: StderrRing) -> tuple[int, bytes]:
     channel.close()
+    if process.stdin is not None:  # a planted stdin pipe
+        process.stdin.close()
     status = process.wait(timeout=TIMEOUT_S)
-    ring.join()
+    assert ring.join(timeout_s=TIMEOUT_S)
     return status, ring.tail()
 
 
@@ -191,6 +208,28 @@ def test_a_worker_given_the_hosts_stdout_refuses_to_start(tmp_path):
     assert _refused(tmp_path, stdout=None) is WorkerRefusal.STDIO
 
 
+def test_a_worker_whose_stdin_is_a_pipe_refuses_to_start(tmp_path):
+    # round 1 EX-S2: pytest's capture puts /dev/null on its own fd 0, so an inherited stdin proved nothing
+    assert _refused(tmp_path, stdin=subprocess.PIPE) is WorkerRefusal.STDIO
+
+
+def test_the_host_gives_a_worker_dev_null_for_stdin_and_stdout(monkeypatch, tmp_path):
+    # round 1 EX-S2, the host's half: what spawn_worker asks Popen for, read where it asks
+    asked: dict[str, object] = {}
+    popen = subprocess.Popen
+
+    def spy(*args, **kwargs):
+        asked.update(kwargs)
+        return popen(*args, **kwargs)
+
+    monkeypatch.setattr("simcore.host.agent_channel.subprocess.Popen", spy)
+    (tmp_path / "home").mkdir()
+    worker = spawn_worker(home=tmp_path / "home", run_seed=7, limits=LIMITS, inherited=_inherited())
+    assert worker.close(timeout_s=TIMEOUT_S) == 0
+    assert (asked["stdin"], asked["stdout"], asked["close_fds"]) == (subprocess.DEVNULL, subprocess.DEVNULL, True)
+    assert asked["start_new_session"] is True  # its own group, which close kills (round 1 CL-S1)
+
+
 def test_a_worker_whose_stderr_is_not_the_hosts_pipe_refuses_to_start(tmp_path):
     home = _new_home(tmp_path)
     host_end, worker_end = socket.socketpair()
@@ -211,16 +250,25 @@ def test_a_worker_whose_stderr_is_not_the_hosts_pipe_refuses_to_start(tmp_path):
     assert exit_refusal(process.wait(timeout=TIMEOUT_S)) is WorkerRefusal.STDIO
 
 
-def test_a_worker_holding_a_descriptor_beyond_stdio_and_its_channel_refuses_to_start(tmp_path):
-    assert _refused(tmp_path, extra_fd=True) is WorkerRefusal.STDIO
+@pytest.mark.parametrize("lowest", [3, 400])  # 400: above the worker's open-files limit (round 1 TB-S1, CL-S3)
+def test_a_worker_holding_a_descriptor_beyond_stdio_and_its_channel_refuses_to_start(tmp_path, lowest):
+    assert _refused(tmp_path, extra_fd=lowest) is WorkerRefusal.STDIO
 
 
 @pytest.mark.parametrize(
     "argv",
-    [[], ["--fd", "x", "--limits", "1,2,3"], ["--fd", "0", "--limits", "1,2,3"], ["--fd", "99", "--limits", "1,1,1"]],
+    [[], ["--fd", "x", "--limits", "1,2,3"], ["--fd", "0", "--limits", "1,2,3"], ["--fd", "99", "--limits", "-"]],
 )
 def test_a_worker_with_a_bad_argv_or_no_channel_refuses_to_start(tmp_path, argv):
+    if argv[-1:] == ["-"]:  # a descriptor that isn't open, under limits that are good: the channel is what's missing
+        argv = [*argv[:-1], worker_argv(3, LIMITS)[-1]]
     assert _refused(tmp_path, argv=argv) is WorkerRefusal.ARGV
+
+
+@pytest.mark.parametrize("caps", ["3,1,1", "4,4096,1", "64,1048576,1"])
+def test_limits_outside_the_worker_files_format_are_refused_before_any_seal(tmp_path, caps):
+    # round 1 TB-S4: "3,1,1" crashed inside import maxim (EMFILE) and "4,4096,1" sealed; the format's ranges hold now
+    assert _refused(tmp_path, caps=caps) is WorkerRefusal.ARGV
 
 
 def test_a_byte_before_the_codec_is_refused_not_answered(tmp_path):
@@ -276,7 +324,7 @@ def test_the_limits_are_hard_soft_equal_to_hard(tmp_path):
 _OVERSIZED = f"""
 try:
     with open("big", "wb") as f:
-        f.write(b"x" * {2**16 + 1})
+        f.write(b"x" * {2**20 + 1})
         f.flush()
 except OSError as e:
     channel.sendall(str(e.errno).encode())
@@ -286,8 +334,8 @@ channel.close()
 
 def test_a_write_past_the_file_size_limit_fails_and_the_worker_lives(tmp_path):
     # Trust D-N2: with SIGXFSZ ignored the write fails with EFBIG; without, the kernel would kill the worker.
-    # Unmeasured: coverage's own data file would meet the 64 KiB limit too, and be left torn.
-    caps = f"{LIMITS.open_files},{2**16},{LIMITS.address_space_bytes}"
+    # Unmeasured: coverage's own data file would meet the 1 MiB limit (the format's least) too, and be left torn.
+    caps = f"{LIMITS.open_files},{2**20},{LIMITS.address_space_bytes}"
     assert _report(tmp_path, _OVERSIZED, caps=caps, edit=_unmeasured) == str(errno.EFBIG).encode()
 
 
@@ -309,7 +357,10 @@ def test_a_stderr_burst_never_stalls_the_channel_and_the_ring_keeps_the_last_64_
     # and never sends; the ring keeps the newest bytes and drops the rest.
     process, channel, ring = _spawn(tmp_path, driver=_driver(_BURST))
     channel.settimeout(TIMEOUT_S)
-    assert channel.recv(64) == b"after-burst"
+    got = b""
+    while len(got) < len(b"after-burst") and (chunk := channel.recv(64)):  # a stream may split it (round 1 CL-N3)
+        got += chunk
+    assert got == b"after-burst"
     status, tail = _ended(process, channel, ring)
     assert status == 0
     assert len(tail) == STDERR_RING_BYTES
@@ -340,11 +391,77 @@ def test_the_hash_seed_is_the_run_seed_mod_2_to_the_32_minus_1_plus_1_never_0(ru
     assert hash_seed(run_seed) == seed
 
 
+@pytest.mark.parametrize("run_seed", [True, -1, 2**53, 1.0])
+def test_a_run_seed_that_is_not_a_whole_number_below_2_to_the_53_is_refused(run_seed):
+    with pytest.raises(TypeError, match="run seed"):
+        hash_seed(run_seed)
+
+
 def test_an_agent_home_is_absolute():
     with pytest.raises(TypeError, match="absolute"):
         worker_environment(home=Path("home"), run_seed=1, inherited={})
 
 
+def _closed_within(worker: Worker, *, timeout_s: float) -> int:
+    """``worker.close(timeout_s=...)``'s status, run on a thread the test bounds: a close that hangs is a failure
+    within TIMEOUT_S, never a hung run (round 1 CL-S2; CI has no per-test timeout)."""
+    result: list[int] = []
+    closer = threading.Thread(target=lambda: result.append(worker.close(timeout_s=timeout_s)), daemon=True)
+    closer.start()
+    closer.join(TIMEOUT_S)
+    if not result:  # close failed or hung: end its group here, so a failing run leaves no process (round 1 CL-N4)
+        os.killpg(worker.process.pid, signal.SIGKILL)
+    assert result, "close did not return a status: it raised, or it would freeze the host"
+    return result[0]
+
+
 def test_a_worker_that_outlives_its_close_is_killed_and_reaped(tmp_path):
     process, channel, ring = _spawn(tmp_path, driver=_driver("import signal\nsignal.pause()"))
-    assert Worker(process, channel, ring).close(timeout_s=0.5) < 0  # killed by a signal
+    assert _closed_within(Worker(process, channel, ring), timeout_s=0.5) == -signal.SIGKILL
+
+
+_FORKS = """
+import ctypes
+if ctypes.CDLL(None).fork() == 0:  # past the latch's os.fork: a child that holds the worker's stderr
+    ctypes.CDLL(None).pause()
+channel.sendall(b"forked")
+channel.recv(1)
+"""
+
+
+def test_a_child_the_worker_forked_never_holds_its_close_open(tmp_path):
+    # round 1 CL-S1: the worker exits at EOF, but a child it forked keeps its stderr open; close kills the group
+    process, channel, ring = _spawn(tmp_path, driver=_driver(_FORKS), edit=_unmeasured)
+    channel.settimeout(TIMEOUT_S)
+    assert channel.recv(6) == b"forked"
+    assert _closed_within(Worker(process, channel, ring), timeout_s=0.5) == 0
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        lambda env: env.update(PATH=f"{env['HOME']}:/usr/bin"),  # a PATH the model's home could shadow
+        lambda env: env.update(PYTHONHASHSEED="0"),  # hash randomisation off
+        lambda env: env.update(OMP_NUM_THREADS="64"),
+        lambda env: env.update(LANG="C"),
+    ],
+)
+def test_a_fixed_variable_at_another_value_is_refused(tmp_path, plant):
+    # round 1 TB-S3: names alone sealed with any of these
+    assert _refused(tmp_path, edit=plant) is WorkerRefusal.ENVIRONMENT
+
+
+@pytest.mark.parametrize("value", ["", "tmp", "./tmp", "<outside>"])
+def test_a_home_variable_that_is_empty_relative_or_elsewhere_is_refused(tmp_path, value):
+    # round 1 TB-S2: "" and "tmp" resolved against the cwd and sealed, and tempfile then chose the system's
+    def plant(env: dict[str, str]) -> None:
+        env["TMPDIR"] = str(Path(env["HOME"]).parent / "tmp") if value == "<outside>" else value
+
+    assert _refused(tmp_path, edit=plant) is WorkerRefusal.REAL_HOME
+
+
+def test_a_worker_runs_the_code_under_test(tmp_path):
+    # round 1 WI-S2: -s -P and no PYTHONPATH, so a worker imports simcore from the venv's install. A venv installed
+    # from another checkout would run that checkout's worker and test nothing here: give this worktree its own venv.
+    seen = _report(tmp_path, "import simcore\nchannel.sendall(simcore.__file__.encode())")
+    assert Path(seen.decode()) == Path(simcore.__file__), "this venv's simcore is another checkout's"

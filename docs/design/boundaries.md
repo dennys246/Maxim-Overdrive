@@ -632,7 +632,7 @@ Fields and tests laid now (detail and test designs in `npcs_and_sem.md` §2–§
 | Adapter | Package | Surface |
 |---|---|---|
 | SEM membrane | `simcore.adapters.sem` | bodies, percepts, acts (`Entity`, `Modulator`, `SensorReading`, `ModulatorResult`, `AffordanceSchema`) |
-| Agent stepping | `simcore.adapters.agents` | host-called `step`, `think` and `settle`, the request/reply values (model calls run by the host, never injected into Maxim), the worker's step path (§3), the tool-roster check, the per-agent home, clock and RNG injection, the experience driver, agent-state save; `maxim` is imported by `simcore.host.agent_worker` alone (`agent_channel.md` §1; Arch B3, DR-B2) |
+| Agent stepping | `simcore.adapters.agents` | host-called `step`, `think` and `settle`, the request/reply values (model calls run by the host, never injected into Maxim), the worker's step path (§3), the tool-roster check, clock and RNG injection, the experience driver, agent-state save; `maxim` is imported by `simcore.host.agent_worker` alone (`agent_channel.md` §1; Arch B3, DR-B2) |
 | Inference gateways | `simcore.adapters.inference` | backends and types of `maxim.models.language`, never calling `LLMRouter` (`inference_gateway.md` §1) |
 | NPC authoring | game, when it exists | `AgentFactory`, seed memory, the arc loader |
 | Experiment harness | Maxim-owned (`npcs_and_sem.md` §10) | the experiment and ledger tooling |
