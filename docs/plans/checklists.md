@@ -39,7 +39,7 @@ triggers; a row here only schedules the work that moves the design, and the road
   Before `phase1/agents`' code; the agent line's audit carries it into its part briefs; a BLOCKER the pass leaves
   open goes to the owner.
 - [ ] **`npcs_and_sem.md` §2–§7 and `boundaries.md`'s agent half and §8.3 (O204, O202):** folded by the agent line's
-  part 0 (`reviews/agents_design/`); accepted when the owner rules on its review round.
+  part 0 (`reviews/agents_design/`); accepted at 22c11507 (O245).
 - [ ] **`generation_harness.md` (O207):** the owner's ruling on local-only batch jobs, once stage 1c's results are in.
 - [ ] **`npc_inspector.md` §9's promises (O82), overdue since step 4 merged (2026-11-28):** the §6 question's draft in
   `docs/maxim_upstream/`, the two pushbacks' drafts, an `OD-` id and Phase 3 row, and the lesson. The roadmap's "CS-S6"
@@ -841,6 +841,10 @@ each a test its part writes:
   resolve to a host record at an intent's `(actor_id, seq)` (fold 2's seq rule).
 - Part 4: whether `intent_log.py::ENVIRONMENT` keeps or drops `hash_seed`, with a test either way (DD-N3).
 - Part 11: `save` with a parked NPC (no live worker): what it writes, decided and tested (Executor N6).
+- Part 11: a save cadence bounds what a worker restart loses, and its exit test asserts the bound (`npcs_and_sem.md`
+  §12.2; Bio BIO-D4; O245).
+- Part 4: the order in which the host produces one actor's rank-35 records within a tick, which their `seq` index
+  follows (`boundaries.md` §6.2; deferred by O245).
 
 **Reopening the frozen agent half (S-S2).** Edits are errata only until one of these fires:
 - Maxim's stepped-`think` API lands (cand. B1);
