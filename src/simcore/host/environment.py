@@ -4,7 +4,7 @@ reporting: nothing the simulation computes reads it.
 
 Python, numpy and scipy versions, the machine, the OS and its maths libraries' release (macOS's, which ships
 Accelerate and libm; glibc's on Linux), the SIMD target each numpy loop runs on, the BLAS numpy was built against,
-and the worker's ``PYTHONHASHSEED``. Which of these change a run's bits is ``intent_log.BIT_ENTRIES``. The BLAS
+and the worker's ``PYTHONHASHSEED``. Which of these change a run's bits is ``log_header.BIT_ENTRIES``. The BLAS
 thread count needs ``threadpoolctl``, which the engine doesn't depend on, so it is recorded unknown (None); the
 engine's commit and dirty flag are the caller's to give (a host built from a checkout knows them, an installed wheel
 doesn't), and unknown otherwise.

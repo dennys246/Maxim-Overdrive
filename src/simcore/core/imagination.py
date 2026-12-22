@@ -160,7 +160,7 @@ class Imagine:
         """The primitives where they land in the world."""
         return _placed(self.origin_m, self.primitives)[1]
 
-    def check(self, limits: object) -> None:
+    def check(self, limits: object, *, tick_us: int) -> None:
         """Every action has one, for the `Action` union; the applier sends an imagined object to `judge` before any
         action's `check` would run, and `judge` holds it to the world's `ActionLimits.imagine`, its `Budget`."""
 

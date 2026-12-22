@@ -1,24 +1,29 @@
 """Destroyed solid mass, and the heat it held, stay on the books (`docs/design/world_model.md` §2, "Mass is never
-silently deleted"; `tile_and_client.md` §5.4's `removed_with_mass`; O226).
+silently deleted"; `tile_and_client.md` §5.4's Δ(debris pool); O226, O249, O250).
 
-When a strike or a fire destroys solid cells, their mass and their heat must move somewhere a ledger counts, so the
-world's booked totals before and after agree. Today `MaterialGrid.destroy` turns the cells to air and both leave the
-books: the red gates below hold that, and the known gaps `destroyed-solid-mass-leaves-the-books` and
-`destroying-a-cell-removes-its-heat` carry the numbers. They flip in the mass ledger step (O226), which adds its
-totals to `_booked_kg` and `_booked_j`.
+When a strike or a fire destroys solid cells, `MaterialGrid.destroy` books their mass and heat to the debris pool, and
+the air that fills them to its air fill (`simcore.core.debris`), so the world's booked totals before and after agree:
+solid mass + the pool's, and the cells' heat + the pool's - the air fill's (+ the fire's input, P times t). These were
+strict red gates until the mass ledger step (the known gaps `destroyed-solid-mass-leaves-the-books` and
+`destroying-a-cell-removes-its-heat`, closed by it).
 """
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from simcore.core import heat
-from simcore.core.intents import Action, Strike
+from simcore.core.intents import Action, Ignite, Strike
 from simcore.core.materials import AIR_ID
 from simcore.core.simulation import Simulation, TickReport
 from tests._sim import make, physics_steps, record, world_of
-from tests.test_determinism import IGNITE, LIMITS, MATERIALS, SCENE
+from tests.conftest import TIERED_SPACINGS
+from tests.test_determinism import FIRE_W, IGNITE, LIMITS, MATERIALS, SCENE
 
 DENSITY = {i: m.density_kg_m3 for i, m in MATERIALS.by_id.items()}
 
@@ -30,9 +35,9 @@ STRIKES = pytest.mark.parametrize("strike", [WHOLE, PARTIAL], ids=["whole", "par
 SPACINGS = pytest.mark.parametrize("dx_m", [0.2, 0.1])
 
 # The bar is world_model §4's for energy: a ledger's changes close to 1e-12 of the total, relative, per substep. The
-# mass gate holds mass to it too, once at the end of its run (the mass ledger step's brief may set a bar of its own).
-# A correct per-cell booking closes these books to 1.6e-16 (measured at 0.2, 0.1 and 0.05 m); one cell's share is
-# 4.8 kg of 8,770 kg (5e-4).
+# mass gates hold mass to it too, and every gate holds it once at the end of its run: a round number, not derived from
+# the books' summation error, so it is listed in B30 to derive. The ledger closes these books to 4.8e-16 at most
+# (measured at 0.2, 0.1 and 0.05 m, round 1 Physics P2); one cold 0.05 m cell's air fill dropped is 1.9e-8.
 REL = 1e-12
 
 
@@ -45,15 +50,18 @@ def _solid_kg(sim: Simulation) -> float:
 
 
 def _booked_kg(sim: Simulation) -> float:
-    """Every kilogram the world accounts for. Today that is the solid cells alone: no destroyed-mass ledger exists
-    yet. The mass ledger step adds its total here, and the mass gates flip."""
-    return _solid_kg(sim)
+    """Every kilogram of solid the world accounts for: the solid cells' and the debris pool's. The air that fills a
+    destroyed cell is on no mass book (world_model §2: no gas in cells); the air fill counts it apart."""
+    pool, _ = world_of(sim).grid.debris
+    return _solid_kg(sim) + pool.total_kg
 
 
 def _booked_j(sim: Simulation) -> float:
-    """Every joule of heat the world accounts for, above 0 °C (`heat.heat_energy_j`'s reference). Today that is the
-    cells alone. The mass ledger step adds what `removed_with_mass` books here, and the heat gate flips."""
-    return heat.heat_energy_j(world_of(sim).grid)
+    """Every joule of heat the world accounts for, above 0 °C (`heat.heat_energy_j`'s reference): the cells', plus
+    the debris pool's, less the heat the air fill appeared with, which came from no source."""
+    grid = world_of(sim).grid
+    pool, fill = grid.debris
+    return heat.heat_energy_j(grid) + pool.total_j - fill.j
 
 
 def _act(sim: Simulation, action: Action, target: str = "crate") -> TickReport:
@@ -93,14 +101,6 @@ def _destroy(sim: Simulation, cause: str) -> None:
         _act(sim, WHOLE if cause == "whole" else PARTIAL)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known gap `destroyed-solid-mass-leaves-the-books` (docs/known_gaps.md): MaterialGrid.destroy turns solid "
-    "cells to air and books their mass nowhere, against world_model.md section 2 (D22): a strike at the energy limit "
-    "loses the whole 129.6 kg crate at 0.2 and 0.1 m, a 1 MJ strike 33.6 kg of it, and a 500 kW fire alone 33.6 kg "
-    "in 180 s at 0.2 m and 81.6 kg at 0.1 m. Fixed in the mass ledger step (phase1/mass-ledger, O226).",
-)
 @SPACINGS
 @pytest.mark.parametrize("cause", ["whole", "partial", "fire"])
 def test_destroying_keeps_the_mass_on_the_books(dx_m, cause):
@@ -113,16 +113,6 @@ def test_destroying_keeps_the_mass_on_the_books(dx_m, cause):
     assert _booked_kg(sim) == pytest.approx(booked_before, rel=REL), f"{destroyed_kg:.3f} kg left the books"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known gap `destroying-a-cell-removes-its-heat` (docs/known_gaps.md): a destroyed cell becomes air at "
-    "its temperature and air's heat capacity, so the heat its solid held leaves the books: after a 500 kW fire for "
-    "60 s, a strike at the energy limit loses 34.36 MJ above 0 C at 0.2 and 0.1 m: 29.96 of the 30.00 MJ the fire "
-    "added, and 4.40 MJ the crate held at its 20 C start; a 1 MJ strike loses 15.86 MJ at 0.2 m, 16.04 MJ at 0.1 m. "
-    "It gates strikes only: heat lost to destruction by fire is the mass ledger step's case to add. "
-    "Fixed in the mass ledger step (phase1/mass-ledger, O226).",
-)
 @SPACINGS
 @STRIKES
 def test_a_strike_keeps_the_heat_it_destroys_on_the_books(dx_m, strike):
@@ -139,3 +129,67 @@ def test_a_strike_keeps_the_heat_it_destroys_on_the_books(dx_m, strike):
         _require_rim(sim)
     lost = booked_before - _booked_j(sim)
     assert _booked_j(sim) == pytest.approx(booked_before, rel=REL), f"{lost / 1e6:.2f} MJ left the books"
+
+
+@SPACINGS
+def test_a_strike_below_0_c_books_its_negative_heat(dx_m):
+    # Delta 1, Determinism X0: heat is booked relative to 0 °C, so a solid destroyed below it adds negative J to the
+    # pool. A pool that refused negative J stopped every tick that destroyed a cell in a world below 0 °C.
+    sim = make(dataclasses.replace(SCENE, ambient_c=-10.0), MATERIALS, dx_m=dx_m, limits=LIMITS)
+    solid_before, kg_before, j_before = _solid_kg(sim), _booked_kg(sim), _booked_j(sim)
+    _act(sim, WHOLE)
+    _require_destroyed(solid_before, sim)
+    pool, fill = world_of(sim).grid.debris
+    assert pool.total_j < 0.0
+    assert fill.j < 0.0
+    assert _booked_kg(sim) == pytest.approx(kg_before, rel=REL)
+    assert _booked_j(sim) == pytest.approx(j_before, rel=REL)
+
+
+@SPACINGS
+def test_destruction_by_fire_keeps_its_heat_on_the_books(dx_m):
+    # O250: the fire alone, 500 kW for 180 s, destroys crate cells thermally (`damage.thermal` asks Topology). Before
+    # the ledger 30.94 MJ left the books at 0.2 m (7 cells) and 81.84 MJ at 0.1 m (136), of the fire's 90.0 MJ. The
+    # two spacings destroy different amounts (19x the cells, 2.43x the mass, 2.65x the heat lost): that is the known gap
+    # `fires-diverge-across-rigs-mid-burn-so-fire-outcomes-don-t`'s, not this gate's, which holds each spacing's books.
+    sim = make(SCENE, MATERIALS, dx_m=dx_m, limits=LIMITS)
+    solid_before, booked_before = _solid_kg(sim), _booked_j(sim)
+    _act(sim, IGNITE)
+    steps = round(180.0 / sim.config.physics_seconds)
+    physics_steps(sim, steps)
+    _require_destroyed(solid_before, sim)
+    _require_rim(sim)
+    supplied = IGNITE.power_w * steps * sim.config.physics_seconds  # the source's whole power, every physics step
+    lost = booked_before + supplied - _booked_j(sim)
+    assert _booked_j(sim) == pytest.approx(booked_before + supplied, rel=REL), f"{lost / 1e6:.2f} MJ left the books"
+
+
+_ENERGY = st.floats(0.0, LIMITS.max_energy_j, allow_nan=False)
+_SIGMA = st.floats(LIMITS.min_sigma_m, LIMITS.max_sigma_m, allow_nan=False)
+_STRIKE = st.tuples(st.sampled_from(["crate", "wall"]), _ENERGY, _SIGMA)
+# A fire, as (power, seconds): none, or one long enough for `damage.thermal` to destroy cells (the first loss is at
+# about 121 s at 500 kW), or one that stops short of it.
+_FIRE = st.sampled_from([(0.0, 0.0), (FIRE_W, 60.0), (FIRE_W, 150.0), (FIRE_W, 180.0)])
+
+
+@pytest.mark.parametrize("dx_m", TIERED_SPACINGS)  # 0.1 and 0.05 m under the tier variable
+@settings(max_examples=12)
+@given(fire=_FIRE, strikes=st.lists(_STRIKE, max_size=3))
+def test_every_destruction_keeps_mass_and_heat_on_the_books(dx_m, fire, strikes):
+    # O226, O249, O250: over fires that destroy cells thermally and strikes on wood and concrete, whole or partial,
+    # one after another, the solid mass and the heat on the books equal what the world started with plus the fire's
+    # input, to world_model §4's bar, at every spacing.
+    sim = make(SCENE, MATERIALS, dx_m=dx_m, limits=LIMITS)
+    kg_before, j_before = _booked_kg(sim), _booked_j(sim)
+    power_w, seconds = fire
+    steps = 0
+    if power_w:
+        _act(sim, Ignite(power_w=power_w, radius_m=0.3))
+        steps = round(seconds / sim.config.physics_seconds)
+        physics_steps(sim, steps)
+    for target, energy_j, sigma_m in strikes:  # a refused strike destroys nothing; the books must hold either way
+        report = sim.step([record(Strike(energy_j=energy_j, sigma_m=sigma_m, point_m=None), target, tick=sim.tick)])
+        steps += int(report.physics)  # a strike's tick may also run a physics step, with the fire still burning
+    supplied = power_w * steps * sim.config.physics_seconds
+    assert _booked_kg(sim) == pytest.approx(kg_before, rel=REL)
+    assert _booked_j(sim) == pytest.approx(j_before + supplied, rel=REL)

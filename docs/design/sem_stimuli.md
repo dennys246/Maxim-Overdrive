@@ -225,14 +225,14 @@ class BoundFrame:
 ### 4.5 Agent outputs and the lifecycle
 
 **Posture, gaze and the thermoregulatory effectors are intent kinds**, applied next tick, parsed
-at stage 1 like `Strike`, with ceilings per `bodies.md` §6.4 and a gate-registry row each. The worker sends intents as
-wire data and stage 1 parses them host-side, so the worker imports nothing from `intents`.
+at stage 1, with ceilings per `bodies.md` §6.4 and a gate-registry row each. The worker sends intents as
+wire data, parsed host-side, so it imports nothing from `intents`.
 
 | Event | World side | Log record |
 |---|---|---|
 | join | bindings validated (§3.2); tissue at its steady profile; frames built and digested | `join` (`bodies.md` §6.2), then `agent_ready` once `hello` passes, or `agent_failed(build)` |
 | not ready, worker build refused | inert; built and digested, not sent | `agent_failed(build)` |
-| `agent_failed` | tissue goes on; built and digested, not sent | `agent_failed(reason)` |
+| `agent_failed` | body halts, acts `agent_down` until `agent_ready` (O224 R2); tissue goes on; built and digested, not sent | `agent_failed(reason)` |
 | restart | inert, never holding the barrier, until `hello` passes at a later tick; first delivery carries nothing of the previous life, the dropped counts logged | `agent_ready` |
 | leave | tissue, events, visibility freed | `leave` |
 
@@ -312,15 +312,15 @@ bounds by bisection. Instead:
 - **One home:** `stimuli.wire`. `intents` keeps its refusal codes and layer 6 maps them to kinds; this supersedes by
   name `boundaries.md` §2.2's "receipts" in 5b and `settle`'s receipt type. The header's `receipt_version` is the
   receipt-vocabulary version.
-<!-- contract: receipt.kinds: malformed limit accepted hands_full empty_handed act_not_offered item_spent superseded agent_down | not: applied unavailable bodies.md grab no_igniter over_item_max no_regulation regulate coalesced -->
+<!-- contract: receipt.kinds: malformed limit accepted hands_full empty_handed act_not_offered item_spent superseded agent_down | not: applied unavailable bodies.md grab no_igniter over_item_max regulate -->
 - **v1 kinds are target-independent (D15):** `malformed`, `limit` (stage 1, or `over_item_max`); the actor's own state, checked before
   any target (O172 R3; `bodies.md` §5), `hands_full`, `empty_handed`, `act_not_offered`, `item_spent`; `superseded`
-  (`coalesced` by a later move); `agent_down` (never logged, its agent failed or dead before the merge; or
+  (a later move coalesced it); `agent_down` (never logged, its agent failed or dead before the merge; or
   logged, its actor failed at stage 2; undelivered); else `accepted`. Whether the target existed, was in reach
   or was hit is logged host-side only; the effect arrives as stimuli. Self-state kinds, what a body feels of its hand and
   what it holds, only confirm the held-thing rows (§2.2, O174), even after a `grab`. Layer 6 maps `no_igniter` to
-  `empty_handed` (empty hand) or `act_not_offered`. `no_regulation` stays
-  `accepted`, and the NPC builder offers no `regulate` without agent regulation. With no vision or touch row,
+  `empty_handed` (empty hand) or `act_not_offered`. A `regulate` refused for want of agent
+  regulation stays `accepted`, and the NPC builder offers no `regulate` without agent regulation. With no vision or touch row,
   `applied` against `unavailable` would be an existence and footprint oracle.
   Target-dependent kinds return, as a receipt-vocabulary bump, when a row defines "perceived".
 - **Credit** comes from `settle`'s copy alone, once per receipt. `superseded` and `agent_down` are host-caused and book
@@ -420,7 +420,7 @@ no contract below has (a test asserts it).
 
 | Contract | Rule | Lands |
 |---|---|---|
-| `body-protected` | `protected` on `simcore.core.body`; allowed: layer 6's modules (`Simulation`, the applier, the frame publisher), `simcore.core.stimuli`, `simcore.adapters` | 5b PR (1) |
+| `body-protected` | `protected` on `simcore.core.body`; allowed: layer 6's modules (`Simulation`, applier, frame publisher), `simcore.core.inputs`, `simcore.core.lines` (O221), `simcore.core.stimuli`, `simcore.adapters` | 5b PR (1) |
 | `body-layers`, `stimuli-layers` | `layers` with `containers`: body `contact`, `tissue \| irradiance \| needs`, `store`, `need_files`, `spec \| sites`, `geometry`; stimuli `run`, `registry \| reduce \| events`, `models`, `frame \| schema`, `wire` (top to bottom) | 5b; the tissue row's PR |
 | `stimuli-protected` | `protected` on `simcore.core.stimuli`; allowed: layer 6's modules, `simcore.adapters` | the tissue row's PR |
 | adapters' reach | skip-layer holds adapters to `CORE_PUBLIC_SURFACE`, gaining only `body.spec`, `body.need_files`, `item_types` (O214), `stimuli.wire`, `stimuli.schema` (`phase1/agents`); `MEMBRANE_SURFACE` subtracts each on landing | each module's step |

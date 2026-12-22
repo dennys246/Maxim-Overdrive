@@ -1,11 +1,11 @@
 """A loaded state (`docs/design/sim_core.md` §2): an in-memory checkpoint, and the parts a simulation is rebuilt from.
 
 A `Checkpoint` is a frozen value holding everything the per-tick digest (§9) and the caches (§7) read at rest between
-ticks: the cells, the region table and topology version, the sources, `source_exposure`, the tick and the state
-members' digests, and the frame the run last published. It has no file format; step 9's save serializes it (O113).
-`Simulation.checkpoint` takes one and `Simulation.restore` adopts one at its own tick. The cells' arrays are read-only,
-so a checkpoint shares them with the world it was taken from rather than copying them; the next window copies them, as
-it copies any owner.
+ticks: the cells, the region table and topology version, the debris pool and its air fill, the sources,
+`source_exposure`, the tick and the state members' digests, and the frame the run last published. It has no file
+format; step 9's save serializes it (O113). `Simulation.checkpoint` takes one and `Simulation.restore` adopts one at
+its own tick. The cells' arrays are read-only, so a checkpoint shares them with the world it was taken from rather than
+copying them; the next window copies them, as it copies any owner.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import numpy.typing as npt
 
 from simcore.core import fields as registry
 from simcore.core.config import SimConfig
+from simcore.core.debris import Debris
 from simcore.core.exposure import Share, Source, SourceExposure
 from simcore.core.frames import Frame
 from simcore.core.grid import MaterialGrid, RegionEntry
@@ -43,6 +44,7 @@ class Checkpoint:
     fields: Mapping[str, npt.NDArray[np.generic]]  # every registry cell field, read-only
     regions: tuple[tuple[str, RegionEntry], ...]  # in naming order
     topology_version: int
+    debris: Debris  # the debris pool and its air fill (world_model §2, O249)
     sources: Mapping[str, HeatSource]
     exposure_start: int  # the current physics step's first tick
     live: tuple[tuple[str, Source, int], ...]  # each live source value and the tick it took effect
@@ -52,6 +54,12 @@ class Checkpoint:
     # What the run's world was built from (`inputs.Identity`), or None for a world built without its documents: a
     # restored world inherits it, so a later segment's header names its run's documents (O152; step 6c delta, D1).
     named: Identity | None = None
+    # The bodies, items and pilots at rest (§9 members 6, 7 and 9's state), a `body.world.BodySnapshot`: carried, never
+    # read here, since only layer 6 imports the body (sem_stimuli.md §7.3); `Simulation.restore` checks its type.
+    # TEMPORARY(phase1/bodies): typed `object` because the body's types are protected. Step 5b's wire PR (4) places
+    # them for readers outside the core (the save at step 9, the encoder in `simcore.protocol`), and this field with
+    # them (PR (2) review, Architecture S4).
+    bodies: object = None
 
     def check(self) -> None:
         """Refuse a checkpoint whose parts disagree with each other where the member digests can't see it (the
@@ -80,6 +88,7 @@ class Checkpoint:
             channels=self.fields,
             regions=dict(self.regions),
             topology_version=self.topology_version,
+            debris=self.debris,
         )
         return World(grid, limits=self.limits, sources=self.sources)
 
@@ -96,6 +105,7 @@ def take(
     frame: Frame,
     members: tuple[Member, ...],
     named: Identity | None,
+    bodies: object,
 ) -> Checkpoint:
     """The checkpoint of ``world`` and ``exposure`` at rest before ``tick``, with ``frame``, the last one published,
     ``members``, the state members' digests of exactly this state (§9), and ``named``, what its run was built from."""
@@ -113,6 +123,7 @@ def take(
         fields=MappingProxyType({f.name: grid.field(f.name) for f in registry.cell_fields()}),
         regions=regions,
         topology_version=grid.topology_version,
+        debris=grid.debris,
         sources=world.sources,
         exposure_start=exposure.start,
         live=exposure.live(),
@@ -120,4 +131,5 @@ def take(
         frame=frame,
         members=members,
         named=named,
+        bodies=bodies,
     )

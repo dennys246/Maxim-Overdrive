@@ -1,14 +1,16 @@
-action limits v1 held_by_others=False content=True old={0: 'refused'}
-  action limits.ignite: Nested  (required)
-  action limits.ignite.max_power_w: Real Real(lo=0.0, hi=None, lo_open=True) (required, units W)
-  action limits.ignite.min_radius_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
-  action limits.ignite.max_radius_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
-  action limits.ignite.default_radius_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
+action limits v2 held_by_others=False content=True old={0: 'refused', 1: 'refused'}
+  action limits.kindle: Nested  (required)
+  action limits.kindle.max_power_w: Real Real(lo=0.0, hi=None, lo_open=True) (required, units W)
+  action limits.kindle.max_duration_s: Real Real(lo=0.0, hi=None, lo_open=True) (required, units s)
+  action limits.kindle.min_radius_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
   action limits.strike: Nested  (required)
   action limits.strike.max_energy_j: Real Real(lo=0.0, hi=None, lo_open=True) (required, units J)
   action limits.strike.min_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
   action limits.strike.max_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
   action limits.strike.default_sigma_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
+  action limits.gaze: Nested  (required)
+  action limits.gaze.max_yaw_mrad: Whole Whole(lo=1, hi=4000) (required, units mrad)
+  action limits.gaze.max_pitch_mrad: Whole Whole(lo=1, hi=4000) (required, units mrad)
   action limits.imagine: Nested  (required)
   action limits.imagine.max_mass_kg: Real Real(lo=0.0, hi=None, lo_open=True) (required, units kg)
   action limits.imagine.max_extent_m: Real Real(lo=0.0, hi=None, lo_open=True) (required, units m)
@@ -220,7 +222,7 @@ coupling file v1 held_by_others=False content=True old={}
   coupling file.params: MapOf max 64 (optional, default mappingproxy({}))
   coupling file.params.value: Real Real(lo=-1000000000000.0, hi=1000000000000.0, lo_open=False) (required)
   coupling file.params.unit: Unit Unit() (required)
-intent log v1 held_by_others=True content=False old={}
+intent log v2 held_by_others=True content=False old={}
   intent log.scene: Nested  (required)
   intent log.scene.name: WireName WireName() (required)
   intent log.scene.version: Whole Whole(lo=0, hi=2147483647) (required)
@@ -243,6 +245,8 @@ intent log v1 held_by_others=True content=False old={}
   intent log.budget: Digest Digest() (required)
   intent log.vocabulary: Whole Whole(lo=0, hi=2147483647) (required)
   intent log.protocol: Whole Whole(lo=0, hi=2147483647) (required)
+  intent log.body_instance: Whole Whole(lo=0, hi=2147483647) (required, nullable)
+  intent log.navigation: Digest Digest() (required, nullable)
   intent log.sem: Nested  (required)
   intent log.sem.stimulus_schema_version: Whole Whole(lo=0, hi=2147483647) (required, nullable)
   intent log.sem.bound_frame_version: Whole Whole(lo=0, hi=2147483647) (required, nullable)
@@ -379,7 +383,7 @@ recipe v0 held_by_others=False content=True old={}
   recipe.provenance.bulk_density_kg_m3.source: Citation Citation(max_chars=512) (required)
 rig profile v1 held_by_others=False content=True old={0: 'refused'}
   rig profile.name: Text Text(max_chars=128, reserved=()) (required)
-scene v1 held_by_others=False content=True old={0: 'refused'}
+scene v2 held_by_others=False content=True old={0: 'refused', 1: 'refused'}
   scene reserved ['gaps', 'vents', 'zones']
   scene.extent_m: Vector Vector(n=3, bound=1000.0, positive=True) (required)
   scene.ambient_c: Real Real(lo=-273.15, hi=3000.0, lo_open=True) (optional, default 20.0)
@@ -398,6 +402,9 @@ scene v1 held_by_others=False content=True old={0: 'refused'}
   scene.spawns.archetype: Identity Identity(max_chars=64) (required)
   scene.spawns.at_m: Vector Vector(n=3, bound=1000.0, positive=False) (required)
   scene.spawns.holding: Identity Identity(max_chars=64) (optional, default None, nullable)
+  scene.items: ListOf max 64 (required)
+  scene.items.type: Identity Identity(max_chars=64) (required)
+  scene.items.at_m: Vector Vector(n=3, bound=1000.0, positive=False) (required)
 world limits v0 held_by_others=False content=True old={}
   world limits reserved ['structure']
   world limits.fuel: Nested  (required)

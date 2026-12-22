@@ -20,6 +20,7 @@ import pytest
 from maxim_overdrive import data
 from simcore.core.applier import Applier, Outcome
 from simcore.core.checks import finite_real, finite_vector, known_keys, shown, whole_number
+from simcore.core.config import T3
 from simcore.core.imagination import Budget, SpecRejected, validate
 from simcore.core.intents import Action, Extinguish, Ignite, Strike
 from simcore.core.law import LoadEffect
@@ -169,7 +170,7 @@ def _apply(w: World, region: object, action: Action) -> Outcome:
     not a name never reaches it through a record (`LogRecord` refuses it), so these tests call it directly."""
     resolve = Physics(w.grid).resolve_loads
     with w.writing(cells=isinstance(action, Strike)) as sources:
-        return Applier(w).apply(region, action, sources=sources, resolve=resolve)  # type: ignore[arg-type]
+        return Applier(w, tick_us=T3.tick_us).apply(region, action, sources=sources, resolve=resolve)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -235,7 +236,7 @@ def test_an_object_echoes_as_its_type_never_its_address():
     from simcore.core.intents import parse_action  # noqa: PLC0415
 
     with pytest.raises(ValueError, match=r"got <a _Thing>$"):
-        parse_action("strike", {"energy_j": _Thing()}, LIMITS)
+        parse_action("strike", {"energy_j": _Thing()}, LIMITS, tick_us=T3.tick_us)
 
 
 SEEDED_ECHO = (
@@ -294,7 +295,7 @@ def test_the_applier_echoes_a_hostile_region_bounded():
 
 
 def test_a_point_too_long_to_count_is_refused_as_an_action():
-    from simcore.core.intents import ActionRefused  # noqa: PLC0415
+    from simcore.core.acts import ActionRefused  # noqa: PLC0415
 
     with pytest.raises(ActionRefused, match="point_m"):
         Strike(1.0, 0.2, range(10**20))  # type: ignore[arg-type]

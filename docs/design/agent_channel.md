@@ -153,7 +153,7 @@ end the agent as `agent_failed(protocol)`.
 
 <!-- contract: agent_failed.reasons: hung crashed protocol build | not: `agent_failed(npc, reason)` agent_ready data/agents/thought_budget.yaml sem_stimuli.md agent_down boundaries.md hello thought_cancelled npcs_and_sem.md -->
 A worker that doesn't answer within its kind's ceiling (`data/agents/thought_budget.yaml`), exits, or commits a protocol
-violation is killed. The host logs `agent_failed(npc, reason)` (`hung`, `crashed`, `protocol`, or `build` for a refused
+violation is killed. The host logs `agent_failed(npc, reason)` (closed and append-only: `hung`, `crashed`, `protocol`, or `build` for a refused
 build or binding table, `sem_stimuli.md` §3.2), treats the NPC as parked and inert (its body halts; tissue goes on),
 cancels its thinking-lane requests, logs each open thought `thought_cancelled`, so a restart resumes none, settles its
 unlogged intents as `agent_down`, and flags the run tier 3. Restarts per NPC are capped by `data/agents/thought_budget.yaml`; past the cap the NPC stays inert. A restart spawns a
