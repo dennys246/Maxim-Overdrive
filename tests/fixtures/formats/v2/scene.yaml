@@ -1,0 +1,14 @@
+# Golden scene at format version 2 (simcore.core.scene.SCENE): v1's, plus the items the scene places (tile §1.3;
+# bodies.md §5.1). Never edit it to match a newer format: tests/test_scene_v1.py holds the reader to it; a change that
+# breaks it needs a version bump and a refusal test.
+version: 2
+extent_m: [3.0, 2.0, 2.0]
+ambient_c: 20.0
+spawns:
+  - {name: runner, archetype: human, holding: torch, at_m: [0.6, 1.0, 0.4]}
+  - {name: guard, archetype: human, at_m: [2.4, 1.0, 0.4]}
+items:
+  - {type: extinguisher, at_m: [1.0, 0.5, 0.4]}
+primitives:
+  - {kind: box, name: floor, material: concrete, min_m: [0.0, 0.0, 0.0], max_m: [3.0, 2.0, 0.4]}
+  - {kind: cylinder, name: post, material: wood, center_xy_m: [1.5, 1.0], radius_m: 0.2, z_m: [0.4, 1.6]}

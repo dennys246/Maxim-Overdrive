@@ -187,8 +187,8 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
 - §3.2 and O194: `reach_m` and the shoulder sites' heights come from a cited anthropometric source, its percentile and
   population named beside each number; a standing body's `reach_m` is below its shoulders' height (the loader refuses
   otherwise; the loader done, PR 1; the lean and crouch open, O214 R1 and its Known gap), so a floor point beside its
-  feet is `out_of_reach` standing and in reach crouched (R4); a held item leaves reach unchanged (R5).
-- §3.3: a gaze past the archetype's range is `out_of_range`, never clamped; (0, 0) looks along `facing`; walking turns
+  feet is out of reach standing and in reach crouched (R4); a held item leaves reach unchanged (R5).
+- §3.3: a gaze past the archetype's range is refused, never clamped; (0, 0) looks along `facing`; walking turns
   the gaze with `facing`.
 - §4: an authored scar is refused as reserved (done, PR 1); appearance fields are registered not perceivable (plant: a
   stimulus model reading one fails the leak scan); a session that connects after a join gets every appearance row.
@@ -204,12 +204,12 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   mid-list) (done, PR 1, `test_item_types.py`); `held_type` and the items table's `item` column carry the same number.
 - §5.2: every `grab` and `drop` refusal in check order, each changing nothing; two `grab`s on one item in one tick
   (the second `no_item`), and a `grab` then a `drop` in one tick (applied); a point on a cell face takes the positive
-  side; a dropped item rests within one cell (dx) of its authored support at each grid, and re-rests when `imagine`
-  removes that support; no SEM entity the bridge builds is `acquirable`, and no bridge affordance named `pick_up` or
+  side; a dropped item rests within one cell (dx) of its authored support at each grid, and re-rests when an imagined
+  object removes that support; no SEM entity the bridge builds is `acquirable`, and no bridge affordance named `pick_up` or
   `drop`, nor `use`, carries a `target` or `object` parameter (scans over built entities and affordances).
-- §5.3: `empty_handed`, `act_not_offered` and `item_spent` in order (`kindle`'s `no_igniter`); an extinguisher's
+- §5.3: `empty_handed`, `act_not_offered` and `item_spent` in order (a kindle's first is its igniter's); an extinguisher's
   charge falls by its per-act amount on each applied `douse {point_mm}`. At `phase1/agents`, which builds receipts: layer 6's
-  mapping of `no_igniter`, `over_item_max` and `no_regulation` (`sem_stimuli.md` §6.2), each case tested; T11
+  mapping of the held acts' and `regulate`'s refusals (`sem_stimuli.md` §6.2), each case tested; T11
   sweeps a grab at each target variant, then each held act.
 - §6.1: the vocabulary refusal reads a log v2 fixture with `vocabulary: 0` and names `vocabulary` (plant: delete the
   check); the bridge's `ignite` and `extinguish` are gone; a crouch and a step in one tick step crouched; an act in its
@@ -269,13 +269,40 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   need's law version cross-checked against its registered module, beside the unknown-name refusal (Architecture N2;
   PR 3); which units a store, effector, parameter or consumable may take, so a count (`characters`), `-`, `id` or
   `K, quantity` can't be a charge (Architecture N5, Trust N3; PR 3's registry, and item types with it); `inputs` as a
-  `body-protected` importer is a §7.3 ruling to ask for, not an edit (Architecture N-b; PR 2); two archetype or item
+  `body-protected` importer (Architecture N-b; ruled by O221 R2, landing in PR 2); two archetype or item
   files whose names differ only in case on a case-folding disk (Trust; PR 2's content store); the epidermis's 0.1 mm
   against Torvi's 80 µm and the 1.4 m/s walk read at their sources (Physics N7, N8; PR 3's validation); PR 2's grab
   tests put an item at the crouched floor band's far edge, about 0.42 m from the feet's centre, as well as at 0.3 m
-  (Physics delta note); the reach envelope's shape (O214 R8; PR 2).
+  (Physics delta note); the reach envelope's shape (O214 R8; ruled by O221 R1: two spheres, the Known gap stays).
 - §12: the v0 and v1 goldens migrate, are refused by vocabulary and stay committed (O191); the `v2/` golden is
   recorded on CI's Linux image; each break is named in the commit.
+
+Landed in PR (2), `phase1/bodies-state` (O201 R4; its review and O224 in `docs/design/reviews/bodies_code/pr2_state/`):
+the actor table, body motion, the walk grid and A\* and the "move bodies" stage, with walking held across the three
+grids outside O224 R1's band; `move` and `move_to` as intents; the per-tick body table and the publication rule; the
+pilots table, `path_version` and the refusal of a tick past 2³² − 1; the lifecycle kinds, keyed and digested (O221 R3),
+and what `agent_failed` does to a body (O224 R2); intent log v2, its v0 and v1 migrations and goldens, and the `v2/`
+golden; held acts, kindle's interim deposit and pilots, `regulate` refused; the planning meters (`WorkCounters`). Still
+open in step 5b: body heat exchange and radiation, `body_points` and the first per-tick law (PR 3); the dial-invariance
+test; the first golden with non-null `lanes` and the lane difference on a raising tick; the pilots' wire `i32` and the
+protocol bump (PR 4); the content store's case-folding check; the four `ignite` red gates still use `ignite`, not
+`kindle` (Physics F6); the motion property test (every per-tick step passes the predicate) and "at most one plan per
+actor per tick" as a check (Performance S3); the host's actor-id counter, whose module had no caller and went
+(Executor N6), until step 7's host joins bodies.
+
+Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodies_code/pr2_state/fold.md`):
+- **PR (3):** the four `ignite` red gates' precondition (Physics F6); `Applier.apply` made private and `_body_act`'s two
+  dispatches made one (Architecture N2, N3); the `v2/` golden's re-record reaches a replan, a slide, an expiry and a
+  re-rest (Determinism N1); the body layers' `sem_stimuli.md` §7.3 seal; the third kindle-limit check (Executor N3);
+  a plan past a crater arrives at 0.05 m as at 0.2 and 0.1 m, flipping the strict red gate
+  `test_rest_cross_grid.py::test_a_planned_walk_past_a_crater_arrives_at_0_05_m_as_at_the_coarser_grids` (delta 3
+  Physics; owner, 2026-12-21).
+- **PR (4):** the header's version and vocabulary paired (Trust N3); `TickRule` admits by kind, not by word (Wire N1);
+  the `bodies` members of `checkpoint.py` and `frames.py` typed, removing their `TEMPORARY(phase1/bodies)` markers
+  (Architecture S4, D5); the store writer scan (A3-S6) holds every writer of the body store (Architecture D4).
+- **The B5 budget pass:** the walk-grid cache rebuilt on a rollback, `Solids` built for a world with nothing to place,
+  no A\* expansion cap below the grid's nodes, the predicate's cost per body, and `clear_calls` counting segments, not
+  samples (Performance N1–N4, delta N2, N3).
 
 ## Step 6, fire (D30, T13; `tile_and_client.md` §5)
 
@@ -315,6 +342,8 @@ step 8's exit script. Its tests to write (mechanisms deferred here by the review
   interpolated beat times (§5); then D and the cap, committed before the graded run;
 - the unpiloted-crossing count over holds, measured first. If it is zero for every hold, the pilot condition has no
   shipped-path deletion proof, and the design says so (E2-S3);
+- flip `test_no_wall_holds_fires_past_the_measured_500_kw` (Known gap `fires-can-stand-past-the-measured-500-kw`),
+  and rule whether a `douse` still ends a pilot, which O224 R3 made it do at 5b and §2 doesn't list;
 - §9.4's controls, each proved by deletion: beat 8's by a flame flux on a part that isn't flaming (E2-S2); the face
   control's by projecting the disc, from a side point more than 1 mm below the top edge (E2-N5, D2-S3); the
   strip-halving times interpolated; and §7's strict red gate;
@@ -357,6 +386,9 @@ grids, and its refusal held by a cross-grid test.
   required parameter): plant, the push loop encodes one view for every session, and a two-session test sees the
   other actor's needs and `charge`. A session that connects after a join gets every appearance row (`bodies.md` §4;
   plant: send only rows that changed since the last tick, and a late session's test sees no figure).
+- A stop is never refused (`tile_and_client.md` §3.4): fill the queue while paused, release, resume; the body is still.
+- Perceivers read the `Frame` (tile §4): an adapter's pinned actor table at tick T is identical at 1×, at 20× and
+  under a wire stall.
 - Wire units (`sim_core.md` §6, O176): the registry's columns and `client_objects.md`'s take units only from
   `fields.UNITS` (plant: a column with a unit outside it fails the registry test).
 
@@ -456,6 +488,9 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
 
 ## Step 8, the tile (`tile_and_client.md` §6; `client_rendering.md` §4–§6)
 
+- Line of reach (O237 R3), before the exit script: a held or body act's point needs a clear segment from the shoulder
+  through non-solid cells, the target's own surface excepted. Flip
+  `test_a_body_cannot_kindle_a_wall_s_far_face_through_the_wall` and close Known gap `a-body-reaches-through-a-wall`.
 - The player's cues (`bodies.md` §1, §8.2; review C-S4): the display or slice 3, whichever is first, brings the
   bands' wire column with its first consumer, never a column with no reader.
 - Bodies told apart by more than colour (`bodies.md` §4; review C-N4): the figure step gives each body a shape or
@@ -528,6 +563,7 @@ Content identity's save half is this step's; its tests are in "Content identity"
 
 - The actor and pilots tables and `body_key` (BF-N3); a `body_key` holding a `:` refused as `bad_identity_key`, with
   its rejection test (`npcs_and_sem.md` §3.4, from step 3b).
+- `Simulation.restore` checks a loaded state's body content, not only its shape (5b PR (2), Determinism N3).
 - The pilot records (`torch_pilot.md` §2): load refusals, a round trip at a mid-pilot tick, at a cut, and between a
   record's end tick and its removal, and a golden (D-N2, D2-N2).
 - **Names, not positions:** every index column (`archetype`, the item table's `item`, `material`) carries a name list in the

@@ -48,9 +48,10 @@ def test_every_input_kind_has_one_resolver_and_it_is_a_law():
 
 def test_every_input_names_a_known_appender_and_it_is_a_core_module():
     """PR 3 review S2 (Architecture): the appender was a bare string, so a typo passed every test."""
-    assert all(i.appender in fields.APPENDERS for i in fields.INPUTS)
-    for appender in fields.APPENDERS:
-        assert importlib.util.find_spec(f"simcore.core.{appender}") is not None, appender
+    assert all(i.appenders and set(i.appenders) <= set(fields.APPENDERS) for i in fields.INPUTS)
+    assert all(set(i.enders) <= set(fields.ENDERS) for i in fields.INPUTS)
+    for module in {*fields.APPENDERS, *fields.ENDERS}:
+        assert importlib.util.find_spec(f"simcore.core.{module}") is not None, module
 
 
 def test_every_law_writes_only_fields_that_declare_it():

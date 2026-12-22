@@ -20,7 +20,7 @@ from maxim_overdrive import data
 from simcore.core.applier import Outcome
 from simcore.core.checks import shown
 from simcore.core.frames import CellFrame
-from simcore.core.intents import RECORD_KIND_OF, Action, Extinguish, Ignite, LogRecord
+from simcore.core.intents import RECORD_KIND_OF, V0_IGNITE_RADIUS_M, Action, Extinguish, Ignite, LogRecord
 from simcore.core.intents import Strike as StrikeAction
 from simcore.core.scene import Box
 from simcore.core.simulation import SimConfig, Simulation
@@ -82,7 +82,8 @@ class Sim:
 
     def _check_fits_the_limits(self) -> None:
         limits, radius = self._engine.limits, self.config.fuel.fire.source_radius_m
-        if not limits.min_radius_m <= radius <= limits.max_radius_m:
+        lowest, highest = V0_IGNITE_RADIUS_M  # v0 `ignite`'s bounds, frozen with its vocabulary (O224 R4)
+        if not lowest <= radius <= highest:
             raise ValueError(f"fire.source_radius_m {radius} is outside the action limits")
         for fuel in self.fire.fuels.values():
             if fuel.peak_power_w() > limits.max_power_w:

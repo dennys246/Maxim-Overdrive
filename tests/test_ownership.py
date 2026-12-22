@@ -20,7 +20,6 @@ import numpy as np
 import pytest
 
 from maxim_overdrive import data
-from simcore.adapters.sem.bridge import region_parts
 from simcore.core import fields, topology
 from simcore.core import grid as grid_module
 from simcore.core.grid import MaterialGrid, Region
@@ -30,7 +29,7 @@ from simcore.core.scene import Box, Scene, constructing
 from simcore.core.world import HeatSource, World
 from simcore.core.writers import WindowClosed
 from tests._cells import as_law, name_region, paint
-from tests._sim import SteppingPort, make, record, ticks, world_of
+from tests._sim import act, make, record, ticks, world_of
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -245,9 +244,9 @@ def test_a_window_that_changes_only_the_sources_copies_no_cells_but_still_publis
     w = world_of(sim)
     owners = w.grid.temperature
     first = sim.frames.latest
-    _, crate = region_parts(SteppingPort(sim), sim.frames, "crate")
-    assert crate["structure"].execute("ignite", {"power_w": 1000.0}).success  # ticks 1 and 2: neither is physics
-    assert crate["structure"].execute("extinguish", {}).success
+    # ticks 1 and 2, neither physics; vocabulary v0's ignite and extinguish, an unlogged host's (O221 R4)
+    assert act(sim, "crate", Ignite(1000.0, 0.3)).success
+    assert act(sim, "crate", Extinguish()).success
     assert w.grid.temperature is owners
     assert sim.frames.latest.sequence == first.sequence + 2
     assert sim.frames.latest.cells.temperature is first.cells.temperature
@@ -926,3 +925,89 @@ def test_frames_share_their_regions_masks_while_region_id_stands():
     first = g.regions
     assert g.regions is first
     assert next(iter(g.regions.values())).cells is next(iter(first.values())).cells
+
+
+_CONTAINERS = {"sources": "sources", "live": "pilots", "ready": "pilots"}  # ready: restrike ticks, set as a pilot ends
+_ENDING = {"pop", "popitem", "clear"}
+_APPENDING = {"update", "setdefault"}
+_TABLE_READS = {"due", "draft", "commit"}  # the pilots table's calls that write no row; any other call ends pilots
+_TABLE = ("kindle", {"Pilots", "PilotsDraft"})  # the table's own methods: its mechanism, not a writer
+
+
+def _is_pilots(node: ast.AST) -> bool:
+    """The pilots table, reached as an attribute (``t.pilots``) or a name (a parameter ``pilots``)."""
+    return (isinstance(node, ast.Attribute) and node.attr == "pilots") or (
+        isinstance(node, ast.Name) and node.id == "pilots"
+    )
+
+
+def _container(node: ast.AST) -> tuple[str, str] | None:
+    """``(input, name)`` for a container named ``sources``, or the pilots table's ``live`` or ``ready``, else None
+    (Architecture delta D6: a bare ``live`` elsewhere is not the table's)."""
+    name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None
+    if name not in _CONTAINERS:
+        return None
+    if name != "sources" and not (isinstance(node, ast.Attribute) and _is_pilots(node.value)):
+        return None
+    return _CONTAINERS[name], name
+
+
+def _assigned(node: ast.Assign | ast.AugAssign | ast.Delete) -> Iterator[tuple[str, str]]:
+    targets = node.targets if isinstance(node, ast.Assign | ast.Delete) else [node.target]
+    for t in targets:
+        if isinstance(node, ast.AugAssign) and (found := _container(t)):  # sources |= {...}
+            yield found[0], "append"
+        elif isinstance(t, ast.Subscript) and (found := _container(t.value)):
+            kind, name = found
+            yield kind, "end" if isinstance(node, ast.Delete) or name == "ready" else "append"
+
+
+def _called(node: ast.Call) -> Iterator[tuple[str, str]]:
+    if not isinstance(node.func, ast.Attribute):
+        return
+    method, owner = node.func.attr, node.func.value
+    if method in _ENDING | _APPENDING and (found := _container(owner)):
+        yield found[0], "end" if method in _ENDING else "append"
+    elif _is_pilots(owner) and method not in _TABLE_READS:  # end, expired, or any method added later
+        yield from (("pilots", "end"), ("sources", "end"))
+
+
+def _input_writes(module: str, tree: ast.AST) -> Iterator[tuple[str, str]]:
+    """Each write to an input's rows in ``tree``: ``(input, "append" | "end")``. A write is a subscript assignment or
+    deletion of a container named ``sources``, ``live`` or ``ready``, a mutating method called on one, or a call of
+    any call on the pilots table but its reads (``end``, ``expired`` or a method added later), which ends pilots and
+    their sources for the module that calls it (Architecture delta 2 A1). Writes inside the table's own classes are
+    skipped. An alias (``x = t.pilots.live; x.clear()``) is out of reach of a syntactic scan; review holds it
+    (Executor delta S-C)."""
+    skip: set[int] = set()
+    if module == _TABLE[0]:
+        for cls in (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name in _TABLE[1]):
+            skip |= {id(n) for n in ast.walk(cls)}
+    for node in ast.walk(tree):
+        if id(node) in skip:
+            continue
+        if isinstance(node, ast.Assign | ast.AugAssign | ast.Delete):
+            yield from _assigned(node)
+        elif isinstance(node, ast.Call):
+            yield from _called(node)
+
+
+def test_every_row_write_to_an_input_is_in_a_module_the_registry_declares():
+    # Architecture B1 (5b PR 2 review): step 2 ended pilots and their sources through `kindle`, and nothing declared it.
+    declared = {i.name: i for i in fields.INPUTS}
+    core = SRC / "simcore" / "core"
+    found: set[tuple[str, str, str]] = set()
+    for path in sorted(core.rglob("*.py")):
+        module = ".".join(path.relative_to(core).with_suffix("").parts)
+        for kind, how in _input_writes(module, ast.parse(path.read_text())):
+            found.add((module, kind, how))
+            spec = declared[kind]
+            allowed = spec.appenders if how == "append" else spec.enders
+            assert module in allowed, f"{module} {how}s {kind} rows, and the registry doesn't declare it"
+    # The scan sees every declared writer, so a rename can't leave the declaration pointing at nothing. Two inputs are
+    # written in forms it doesn't model, so review holds them (Architecture delta D6): `source_exposure`, a record
+    # `Simulation` replaces whole each tick, and `loads`, a list the applier builds and the damage law resolves.
+    assert {(m, k) for m, k, _ in found} >= {(m, i.name) for i in fields.INPUTS for m in (*i.appenders, *i.enders)} - {
+        ("simulation", "source_exposure"),
+        ("applier", "loads"),
+    }

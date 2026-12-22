@@ -13,22 +13,29 @@ with the grid spacing, so a reach built from them would accept a strike at one s
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass, replace
 from types import MappingProxyType
 from typing import Protocol
 
-from simcore.core import imagination
+from simcore.core import acts, imagination
+from simcore.core.acts import ActionRefused
+from simcore.core.body import held, stage2
+from simcore.core.body.world import BodyTick
 from simcore.core.checks import shown
 from simcore.core.grid import Point
 from simcore.core.imagination import Imagine, Requests
-from simcore.core.intents import AFFORDANCE_OF, Action, ActionRefused, Ignite, Strike
+from simcore.core.intents import AFFORDANCE_OF, Action, Extinguish, Ignite, LogRecord, Record, Strike
 from simcore.core.law import Load, LoadEffect
+from simcore.core.lines import Join, Leave, Line
 from simcore.core.refusals import RefusalCode, Refused, agent_text
 from simcore.core.world import HeatSource, World
 
-# Each action's name in its outcome: the affordances, and `imagine`, which has no tool yet (`intents.AFFORDANCE_OF`).
-_NAME_OF: Mapping[type, str] = MappingProxyType({**AFFORDANCE_OF, Imagine: "imagine"})
+# Each region-aimed action's name in its outcome: the affordances, `imagine`, which has no tool yet
+# (`intents.AFFORDANCE_OF`), and v0's region fire and douse, which only unlogged hosts submit (O221 R4).
+_NAME_OF: Mapping[type, str] = MappingProxyType(
+    {**AFFORDANCE_OF, Imagine: "imagine", Ignite: "ignite", Extinguish: "extinguish"}
+)
 
 
 @dataclass(frozen=True)
@@ -48,6 +55,7 @@ class Outcome:
     code: RefusalCode | None = None
     field: str | None = None
     intent: tuple[int, int] | None = None
+    region: str | None = None  # the target stage 2 derived from a point (a kindle's, tile §3.2): recomputed on replay
 
     def __post_init__(self) -> None:
         if (self.code is None) != self.success:  # a refusal the agent can't be told is a programming error
@@ -59,8 +67,25 @@ class Outcome:
         return None if self.code is None else agent_text(self.code, self.field)
 
 
+def _params(action: object) -> Mapping[str, object]:
+    """An action's parameters as its outcome carries them: a tuple as a list."""
+    return MappingProxyType({k: list(v) if isinstance(v, tuple) else v for k, v in asdict(action).items()})  # type: ignore[call-overload]
+
+
 def _refused(affordance: str, params: Mapping[str, object], exc: Refused) -> Outcome:
     return Outcome(affordance, params, False, str(exc), code=exc.code, field=exc.field)
+
+
+# The body acts that read and write only the tick's body drafts (bodies.md §3, §5.2, §6.1).
+_BODY: Mapping[type, Callable[..., None]] = MappingProxyType(
+    {
+        acts.Posture: stage2.posture,
+        acts.Gaze: stage2.gaze,
+        acts.Regulate: stage2.regulate,
+        acts.Grab: stage2.grab,
+        acts.Drop: stage2.drop,
+    }
+)
 
 
 class Resolve(Protocol):
@@ -73,20 +98,73 @@ class Resolve(Protocol):
 class Applier:
     """Applies typed actions to one world's regions, inside the tick's window (`Simulation.step`'s)."""
 
-    def __init__(self, world: World) -> None:
-        self._world = world
+    def __init__(self, world: World, *, tick_us: int) -> None:
+        self._world, self._tick_us = world, tick_us
+
+    def apply_record(self, record: Record, t: BodyTick, *, sources: dict[str, HeatSource], resolve: Resolve) -> Outcome:
+        """Stage 2 of one record of a tick's batch: a line or a v1 act against the tick's body drafts ``t``, any other
+        action against its target region (`apply`). Each intent's outcome carries its id (boundaries.md §6.1)."""
+        if isinstance(record, Join | Leave) or not isinstance(record, LogRecord):
+            return self._line(record, t, sources)
+        if isinstance(record.params, acts.V1_ACTS):
+            outcome = self._body_act(record, t, sources)
+        elif (refused := stage2.down(t, record.actor_id)) is not None:  # O224 R2: a failed agent's every act
+            outcome = _refused(_NAME_OF[type(record.params)], _params(record.params), refused)
+        else:
+            outcome = self._region_act(record.target, record.params, sources=sources, resolve=resolve)  # type: ignore[arg-type]
+        return replace(outcome, intent=(record.actor_id, record.seq))
+
+    def _line(self, line: Line, t: BodyTick, sources: dict[str, HeatSource]) -> Outcome:
+        params = MappingProxyType({k: v for k, v in line.document().items() if k not in ("kind", "apply_tick")})
+        try:
+            if isinstance(line, Join):
+                stage2.join(t, line)
+            elif isinstance(line, Leave):
+                stage2.leave(t, line, sources)
+            else:
+                stage2.lifecycle(t, line)
+        except ActionRefused as exc:
+            return _refused(line.kind, params, exc)
+        return Outcome(line.kind, params, True)
+
+    def _body_act(self, record: LogRecord, t: BodyTick, sources: dict[str, HeatSource]) -> Outcome:
+        act, actor = record.params, record.actor_id
+        params = _params(act)
+        region = None
+        try:
+            act.check(self._world.limits, tick_us=self._tick_us)
+            stage2.acting(t, actor)
+            match act:
+                case acts.Kindle():
+                    region = held.kindle(t, (actor, record.seq), act, limits=self._world.limits, sources=sources)
+                case acts.Douse():
+                    held.douse(t, (actor, record.seq), act, sources=sources)
+                case acts.Move():
+                    stage2.move(t, actor, act, (actor, record.seq))
+                case acts.MoveTo():
+                    stage2.move_to(t, actor, act, (actor, record.seq))
+                case _:
+                    _BODY[type(act)](t, actor, act)
+        except ActionRefused as exc:
+            return _refused(record.kind, params, exc)
+        return Outcome(record.kind, params, True, region=region)
 
     def apply(self, region: str, action: Action, *, sources: dict[str, HeatSource], resolve: Resolve) -> Outcome:
         """Apply a typed action to ``region``: re-checked against this world's limits, then against the world now.
         ``sources`` is the open window's sources table, and ``resolve`` the per-record laws (sim_core.md §5.1)."""
+        return self._region_act(region, action, sources=sources, resolve=resolve)
+
+    def _region_act(self, region: str, action: Action, *, sources: dict[str, HeatSource], resolve: Resolve) -> Outcome:
+        """``apply``'s body, by a name of its own: ``apply`` is topology's word for a world edit, which the ownership
+        scan holds this module to never calling (tests/test_ownership.py)."""
         if type(action) not in _NAME_OF:
             raise TypeError(f"not an action: {type(action).__name__}")  # a programming error, not untrusted input
         affordance = _NAME_OF[type(action)]
-        params = MappingProxyType({k: list(v) if isinstance(v, tuple) else v for k, v in asdict(action).items()})
+        params = _params(action)
         if isinstance(action, Imagine):  # its region doesn't exist yet: the target is the name it would take
             return self._imagine(action, params, resolve)
         try:
-            action.check(self._world.limits)
+            action.check(self._world.limits, tick_us=self._tick_us)
             self._check_region(region)
         except ActionRefused as exc:
             return _refused(affordance, params, exc)
@@ -152,6 +230,8 @@ class Applier:
         effects = resolve((Load("strike", point, action.energy_j, action.sigma_m),))
         return Outcome("strike", params, True, effects=effects)
 
+    # TEMPORARY(phase1/torch-pilot): vocabulary v0's region-aimed `ignite` and `douse`, applied for unlogged hosts
+    # (O221 R4; intents.py's marker); 6.1b removes sphere sources, and these two paths with them.
     def _ignite(
         self, region: str, action: Ignite, params: Mapping[str, object], sources: dict[str, HeatSource]
     ) -> Outcome:

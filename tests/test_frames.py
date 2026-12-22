@@ -18,11 +18,12 @@ from maxim_overdrive import data
 from simcore.adapters.sem import bridge
 from simcore.core import frames
 from simcore.core.grid import MaterialGrid
+from simcore.core.intents import Ignite
 from simcore.core.scene import Box, Scene, constructing
 from simcore.core.simulation import Simulation
 from simcore.core.world import World
 from tests._cells import paint
-from tests._sim import SteppingPort, make, physics_steps, world_of
+from tests._sim import SteppingPort, act, make, physics_steps, world_of
 
 LIMITS = data.action_limits()
 MATERIALS = data.materials()
@@ -43,7 +44,7 @@ def _readings(frame: frames.Observation) -> dict[tuple[str, str], float]:
 def test_a_reading_taken_at_one_frame_is_unchanged_after_the_world_moves_on():
     sim = _sim()
     _, crate = bridge.region_parts(SteppingPort(sim), sim.frames, "crate")
-    assert crate["structure"].execute("ignite", {"power_w": 500_000.0, "radius_m": 0.3}).success
+    assert act(sim, "crate", Ignite(500_000.0, 0.3)).success  # vocabulary v0's ignite, an unlogged host's (O221 R4)
     frame = sim.frames.latest
     before = _readings(frame)
     stamp = (frame.sequence, frame.tick, frame.time_s)

@@ -4,8 +4,11 @@ The environment is not embodied (it has no drives, pain or learning), but it spe
 vocabulary as a body, so a Maxim agent perceives and acts on a wall exactly as it does on its own arm:
 
     instruments integrity (mean over the region's cells), temperature_max, temperature_mean, breached
-    modulators  structure.strike(energy_j, sigma_m, point_m), structure.ignite(power_w, radius_m),
-                structure.extinguish()
+    modulators  structure.strike(energy_j, sigma_m, point_m)
+
+A fire is a held act now, `kindle` with a held torch, and so is a `douse` (bodies.md §6.1): the structure's `ignite`
+and `extinguish` left with action vocabulary v1 (fire_model.md §5.4), and NPCs reach the held acts through
+`phase1/agents`.
 
 This module is the membrane's gate half (boundaries §2.2, §6.4). It reads the world only through published frames
 (``simcore.core.frames``, B-13) and changes it only through a ``Port``, which submits a record and steps
@@ -20,10 +23,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Protocol
 
+from simcore.core.acts import ActionRefused
 from simcore.core.applier import Outcome
 from simcore.core.checks import entity_key, shown
 from simcore.core.frames import QUANTITIES, FrameSource
-from simcore.core.intents import AFFORDANCE_OF, Action, ActionRefused, parse_action
+from simcore.core.intents import AFFORDANCE_OF, Action, parse_action
 from simcore.core.limits import ActionLimits
 from simcore.core.refusals import RefusalCode, Refused, agent_text
 
@@ -49,12 +53,15 @@ ENTITY_SOURCE = "overdrive_world"
 
 
 class Port(Protocol):
-    """The membrane's write half (sim_core.md §13): the limits stage 1 parses against, and ``submit``, which turns a
-    typed action on a region into a record and runs one tick for it, returning its outcome. Its test or host owns
-    it; the membrane never holds the simulation."""
+    """The membrane's write half (sim_core.md §13): the limits and the tick stage 1 parses against, and ``submit``,
+    which turns a typed action on a region into a record and runs one tick for it, returning its outcome. Its test or
+    host owns it; the membrane never holds the simulation."""
 
     @property
     def limits(self) -> ActionLimits: ...
+
+    @property
+    def tick_us(self) -> int: ...
 
     def submit(self, region: str, action: Action) -> Outcome: ...
 
@@ -145,15 +152,6 @@ class StructureModulator:
                     f"at point_m on the structure (its middle if omitted). {_TARGET_RULE}"
                 ),
             ),
-            "ignite": AffordanceSchema(
-                params={"power_w": float, "radius_m": (float, lim.default_radius_m)},
-                description=(
-                    "Start a fire at this structure's surface; it burns until extinguished. power_w up to "
-                    f"{lim.max_power_w:g} W, radius_m from {lim.min_radius_m:g} to {lim.max_radius_m:g} m. "
-                    f"{_TARGET_RULE}"
-                ),
-            ),
-            "extinguish": AffordanceSchema(description=f"Put out a fire started on this structure. {_TARGET_RULE}"),
         }
 
     def _result(
@@ -174,8 +172,10 @@ class StructureModulator:
         value back."""
         # The affordance is echoed only when it is one of ours: a made-up one is "unknown", never its own text.
         label = affordance if isinstance(affordance, str) and affordance in AFFORDANCE_OF.values() else "unknown"
+        if label == "unknown":  # stage 1 knows the body's acts too, which a structure doesn't offer
+            return self._result(label, {}, False, agent_text(RefusalCode.UNKNOWN_KIND))
         try:
-            action = parse_action(affordance, params, self._port.limits)
+            action = parse_action(affordance, params, self._port.limits, tick_us=self._port.tick_us)
         except ActionRefused as exc:  # the agent is told the code, never the words (boundaries §5.4)
             return self._result(label, {}, False, exc.agent_text)
         target = params.get("target") if isinstance(params, Mapping) else None

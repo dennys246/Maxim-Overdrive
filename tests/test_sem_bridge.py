@@ -55,19 +55,26 @@ def test_the_membrane_steps_only_through_its_port_one_tick_per_call_that_reaches
     sim = _sim(0.2, materials)
     port: bridge.Port = SteppingPort(sim)
     _, mods = bridge.region_parts(port, sim.frames, "wall")
-    assert mods["structure"].execute("ignite", {"power_w": 1000.0}).success
+    assert mods["structure"].execute("strike", {"energy_j": 1000.0}).success
     assert (sim.tick, sim.frames.latest.tick) == (2, 1)
-    assert not mods["structure"].execute("ignite", {"power_w": -1.0}).success  # stage 1 refuses: no record, no tick
+    assert not mods["structure"].execute("strike", {"energy_j": -1.0}).success  # stage 1 refuses: no record, no tick
     assert sim.tick == 2
     assert port.limits is sim.limits
+    assert port.tick_us == sim.config.tick_us
 
 
 def test_bad_actions_fail_cleanly(dx_m, materials):
     sim = _sim(dx_m, materials)
     _, mods = bridge.region_parts(SteppingPort(sim), sim.frames, "wall")
-    assert not mods["structure"].execute("extinguish", {}).success  # nothing burning
     assert not mods["structure"].execute("strike", {}).success  # missing energy
     assert not mods["structure"].execute("teleport", {}).success
+    # vocabulary v1 retires the structure's fire (bodies.md §6.1): ignite and extinguish are unknown here now, and so
+    # is a body act, which stage 1 knows but a structure doesn't offer (no record, no tick)
+    for retired in ("ignite", "extinguish", "kindle", "move"):
+        result = mods["structure"].execute(retired, {})
+        assert (result.success, result.affordance, result.error) == (False, "unknown", "unknown_kind")
+    assert set(mods["structure"].affordances) == {"strike"}
+    assert sim.tick == 1
 
 
 def test_regions_are_real_maxim_entities(dx_m, materials):

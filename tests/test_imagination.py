@@ -14,6 +14,7 @@ import pytest
 
 from maxim_overdrive import data
 from simcore.core import imagination, intents, physics, reductions
+from simcore.core.config import T3
 from simcore.core.digest import digest
 from simcore.core.imagination import Imagine, Judged, SpecRejected, parse, validate
 from simcore.core.inputs import WorldDocuments
@@ -301,7 +302,7 @@ def test_a_hand_built_imagine_is_held_to_stage_1s_rules(build, reason):
 
 def test_stage_1_reads_no_world_and_stage_2_judges_against_the_world_now(materials, limits):
     action = parse({**CRATE, "name": "wall"}, (1.2, 1.2, 0.0), BUDGET)  # no world: the clash is stage 2's
-    action.check(limits)  # an imagined object has no ActionLimits ceiling: its budget is stage 2's
+    action.check(limits, tick_us=T3.tick_us)  # no ActionLimits ceiling for an imagined object: its budget is stage 2's
     assert (action.name, action.origin_m) == ("wall", (1.2, 1.2, 0.0))
     (placed,) = action.placed
     assert isinstance(placed, Box)

@@ -227,19 +227,18 @@ class BoundFrame:
 ### 4.5 Agent outputs and the lifecycle
 
 **Posture, gaze and the thermoregulatory effectors are intent kinds**, applied next tick, parsed
-at stage 1 like `Strike`, with ceilings per `bodies.md` §6.4 and a gate-registry row each. The worker sends intents as
-wire data and stage 1 parses them host-side, so the worker imports nothing from `intents`.
+at stage 1, with ceilings per `bodies.md` §6.4 and a gate-registry row each. The worker sends intents as
+wire data, parsed host-side, so it imports nothing from `intents`.
 
 | Event | World side | Log record |
 |---|---|---|
 | join | bindings validated (§3.2); tissue at its steady profile; frames built and digested | `join` (`bodies.md` §6.2), or `agent_failed(build)` |
 | not ready, worker build refused | inert; built and digested, not sent | `agent_ready`; `agent_failed(build)` |
-| `agent_failed` | tissue goes on; built and digested, not sent | `agent_failed(reason)` |
+| `agent_failed` | body halts, acts `agent_down` until `agent_ready` (O224 R2); tissue goes on; built and digested, not sent | `agent_failed(reason)` |
 | restart | checks rerun; first delivery carries no events or receipts of the previous life, the dropped counts logged | `agent_ready` |
 | leave | tissue, events, visibility freed | `leave` |
 
-Membership comes from logged records, never delivery. The `agent_ready` and `agent_failed` records are
-`npcs_and_sem.md` §6.6's.
+Membership comes from logged records, never delivery; the lifecycle records are `npcs_and_sem.md` §6.6's.
 
 ### 4.6 Until a body can feel (D14)
 
@@ -415,11 +414,11 @@ STIMULI: tuple[StimulusModel, ...] = (tissue_temperature.MODEL,)
 
 ### 7.3 Import contracts, fail-closed
 
-In import-linter 2.6, `protected` sees direct imports only, and a nonexistent allowed importer resolves to nothing.
+In import-linter 2.6, `protected` sees direct imports only; a nonexistent allowed importer resolves to nothing.
 
 | Contract | Rule | Lands |
 |---|---|---|
-| `body-protected` | `protected` on `simcore.core.body`; allowed: layer 6's modules (`Simulation`, the applier, the frame publisher), `simcore.core.stimuli`, `simcore.adapters` | 5b PR (1) |
+| `body-protected` | `protected` on `simcore.core.body`; allowed: layer 6's modules (`Simulation`, applier, frame publisher), `simcore.core.inputs`, `simcore.core.lines` (O221), `simcore.core.stimuli`, `simcore.adapters` | 5b PR (1) |
 | `body-layers`, `stimuli-layers` | `layers` with `containers`: body `contact`, `tissue \| irradiance \| needs`, `store`, `need_files`, `spec \| sites`, `geometry`; stimuli `run`, `registry \| reduce \| events`, `models`, `frame \| schema`, `wire` (top to bottom) | 5b; the tissue row's PR |
 | `stimuli-protected` | `protected` on `simcore.core.stimuli`; allowed: layer 6's modules, `simcore.adapters` | the tissue row's PR |
 | adapters' reach | skip-layer holds adapters to `CORE_PUBLIC_SURFACE`, gaining only `body.spec`, `body.need_files`, `item_types` (O214), `stimuli.wire`, `stimuli.schema` (`phase1/agents`); `MEMBRANE_SURFACE` subtracts each on landing | each module's step |

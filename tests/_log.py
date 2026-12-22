@@ -1,6 +1,7 @@
 """Recording and replaying a scripted session for the intent log's tests (`tests/test_intent_log.py`,
-`tests/test_replay.py`): the alley fixture's world documents, a session that uses every record kind (one refused at
-stage 2), and a recorder whose sink keeps the log's text in memory.
+`tests/test_replay.py`): the alley fixture's world documents with the body content, a session in action vocabulary v1
+that uses every record kind and line kind (some refused at stage 2), and a recorder whose sink keeps the log's text in
+memory.
 """
 
 from __future__ import annotations
@@ -11,11 +12,14 @@ from pathlib import Path
 import yaml
 
 from simcore.adapters.loaders import read_yaml
+from simcore.core import acts
+from simcore.core.body.spec import BodyInstance
 from simcore.core.config import T3, SimConfig
 from simcore.core.imagination import Imagine
 from simcore.core.inputs import WorldDocuments, build
-from simcore.core.intents import RECORD_KIND_OF, Action, Extinguish, Ignite, LogRecord, Strike
+from simcore.core.intents import RECORD_KIND_OF, Action, LogRecord, Record, Strike
 from simcore.core.law import Law
+from simcore.core.lines import AgentFailed, AgentReady, Join, Leave
 from simcore.core.physics import DEFAULT_LAWS
 from simcore.core.scene import Box
 from simcore.core.simulation import Simulation, TickReport
@@ -24,6 +28,7 @@ from simcore.host.recorder import Recorder
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
+CONTENT = ROOT / "content"
 DX_M = 0.2
 ROOT_ID = "test-root-0001"
 # A recorded environment pinned for tests that build a header but don't compare machines.
@@ -43,26 +48,64 @@ def documents() -> WorldDocuments:
         recipes=(),  # the game ships no recipes until step 8's content/
         world_limits=read_yaml(DATA / "world" / "limits.yaml"),
         actions=read_yaml(DATA / "world" / "actions.yaml"),
+        archetypes={"human": read_yaml(CONTENT / "bodies" / "human.yaml")},
+        item_types={name: read_yaml(CONTENT / "items" / f"{name}.yaml") for name in ("torch", "extinguisher")},
+        type_index=read_yaml(CONTENT / "items" / "type_index.yaml"),
     )
 
 
-def record(action: Action, target: str, *, tick: int, seq: int, actor: int = 1, us: int = 0) -> LogRecord:
+def record(action: Action, target: str | None, *, tick: int, seq: int, actor: int = 1, us: int = 0) -> LogRecord:
     kind = RECORD_KIND_OF[type(action)]
     return LogRecord(apply_tick=tick, apply_us=us, actor_id=actor, seq=seq, kind=kind, target=target, params=action)
 
 
+def act(action: Action, *, tick: int, seq: int, actor: int = 1, us: int = 0) -> LogRecord:
+    """A v1 act, aimed at a point or at the actor's own body: its target is null (record v1)."""
+    return record(action, None, tick=tick, seq=seq, actor=actor, us=us)
+
+
+INSTANCE = BodyInstance.read(
+    {"version": 1, "skin_lab": {"l": 6500, "a": 1200, "b": 1800}, "clothing_lab": {"l": 3000, "a": -500, "b": 900},
+     "initial_stores": []}
+)  # fmt: skip
+
+
+def join(actor: int, *, tick: int, key: str) -> Join:
+    return Join(apply_tick=tick, actor_id=actor, body_key=key, archetype="human", spawn="runner", instance=INSTANCE)
+
+
+TICKS = 40  # the session's length: its last record applies at tick 38
+
 SHED = Imagine("shed", (3.0, 2.0, 0.4), (Box((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), "wood"),))
+WALL_POINT = (1500, 400, 1200)  # on wall_south's north face, in reach of a body standing at (1500, 900)
 
 
-def session() -> dict[int, list[LogRecord]]:
-    """Fourteen ticks: a fire lit, a wall struck, an object imagined, a fire doused, a douse refused (nothing burns
-    there: a stage-2 refusal, which the log keeps and replay recomputes), two actors in one tick."""
+def session() -> dict[int, list[Record]]:
+    """Forty ticks in vocabulary v1: a body joins with its torch and its agent reports ready, walks to the south wall
+    and kindles it, a wall is struck and a shed imagined, a second body joins and its agent fails, the first walks to
+    the extinguisher, crouches, drops its torch and grabs the extinguisher, looks, stands, walks back and douses its own
+    pilot,
+    holds a direction and stops, and leaves. Refused at stage 2 (kept in the log, recomputed on replay): a douse with
+    a torch (``act_not_offered``), a ``regulate`` (``no_regulation``) and an act in its actor's ``leave`` tick."""
     return {
-        1: [record(Ignite(2.0e4, 0.3), "crate", tick=1, seq=1)],
-        3: [record(Strike(5.0e5, 0.2, (11.6, 2.0, 1.5)), "wall_end", tick=3, seq=2)],
-        4: [record(SHED, "shed", tick=4, seq=3)],
-        8: [record(Extinguish(), "crate", tick=8, seq=4), record(Ignite(1.0e4, 0.3), "shed", tick=8, seq=1, actor=2)],
-        9: [record(Extinguish(), "crate_far", tick=9, seq=5)],
+        1: [join(1, tick=1, key="runner_a"), AgentReady(apply_tick=1, actor_id=1, npc="runner_a")],
+        2: [act(acts.MoveTo((1500, 900)), tick=2, seq=1)],
+        3: [record(Strike(5.0e5, 0.2, (11.6, 2.0, 1.5)), "wall_end", tick=3, seq=1, actor=9)],
+        4: [record(SHED, "shed", tick=4, seq=2, actor=9)],
+        11: [act(acts.Kindle(WALL_POINT, 30), tick=11, seq=2), act(acts.Douse(WALL_POINT), tick=11, seq=3)],
+        12: [join(2, tick=12, key="runner_b"), AgentFailed(apply_tick=12, actor_id=2, npc="runner_b", reason="hung")],
+        13: [
+            act(acts.MoveTo((2600, 1300)), tick=13, seq=4),
+            act(acts.Regulate("warmth", "shiver", 1), tick=13, seq=1, actor=2),
+        ],
+        20: [act(acts.Posture("crouch"), tick=20, seq=5), act(acts.Drop((2700, 1500, 600)), tick=20, seq=6)],
+        21: [act(acts.Grab((3000, 1200, 470)), tick=21, seq=7)],
+        22: [act(acts.Gaze(200, -100), tick=22, seq=8), act(acts.Posture("stand"), tick=22, seq=9)],
+        23: [act(acts.MoveTo((1500, 900)), tick=23, seq=10)],
+        33: [act(acts.Douse(WALL_POINT), tick=33, seq=11)],
+        34: [act(acts.Move((1, 0)), tick=34, seq=12)],
+        36: [act(acts.Move(None), tick=36, seq=13)],
+        38: [Leave(apply_tick=38, actor_id=1), act(acts.Gaze(0, 0), tick=38, seq=14)],
     }
 
 
@@ -80,8 +123,10 @@ def start(
 
 def unnamed() -> Simulation:
     """The alley's world built without its documents (`from_scene`): a simulation with no identity to log."""
-    inputs = build(documents())
-    return Simulation.from_scene(inputs.scene, inputs.materials, dx_m=DX_M, config=T3, limits=inputs.limits)
+    inputs = build(documents(), tick_us=T3.tick_us)
+    return Simulation.from_scene(
+        inputs.scene, inputs.materials, dx_m=DX_M, config=T3, limits=inputs.limits, body=inputs.body
+    )
 
 
 def recorder(simulation: Simulation, sink: Callable[[str], None], *, segment: int = 0) -> Recorder:
@@ -102,11 +147,11 @@ class Tape:
         return "".join(self.lines)
 
 
-def run(recorder: Recorder, ticks: int, schedule: Mapping[int, list[LogRecord]], *, first: int = 1) -> list[TickReport]:
+def run(recorder: Recorder, ticks: int, schedule: Mapping[int, list[Record]], *, first: int = 1) -> list[TickReport]:
     return [recorder.step(schedule.get(t, [])) for t in range(first, first + ticks)]
 
 
-def recorded(ticks: int = 14, schedule: Mapping[int, list[LogRecord]] | None = None) -> tuple[str, list[TickReport]]:
+def recorded(ticks: int = TICKS, schedule: Mapping[int, list[Record]] | None = None) -> tuple[str, list[TickReport]]:
     """The scripted session recorded from construction: the log's text and each tick's report."""
     tape = Tape()
     reports = run(recorder(start(), tape), ticks, session() if schedule is None else schedule)

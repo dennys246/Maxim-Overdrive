@@ -80,7 +80,7 @@ def test_the_bridge_runs_on_the_stand_ins_without_pymaxim(bridge_without_maxim: 
     reading = sensors["integrity"].read()
     assert type(reading) is _compat.SensorReading
     assert reading.value == pytest.approx(1.0)
-    result = mods["structure"].execute("ignite", {"power_w": 1000.0})
+    result = mods["structure"].execute("strike", {"energy_j": 1000.0})
     assert type(result) is _compat.ModulatorResult
     assert result.success
     assert all(type(a) is _compat.AffordanceSchema for a in mods["structure"].affordances.values())
