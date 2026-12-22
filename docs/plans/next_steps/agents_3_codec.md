@@ -11,7 +11,7 @@ and the double behind it behaves as the contract says a Maxim agent will, no mor
 ## Scope
 
 The items are `checklists.md`'s "The agent line's PR", unless named:
-1. **The codec** (`npcs_and_sem.md` §6.6 `codec.kinds`, as part 0 left it): every kind, including those whose
+1. **The codec** (`agent_channel.md` §6 `codec.kinds`, as part 0 left it): every kind, including those whose
    behaviour lands later (`purge`, snapshot save and cancel pending: part 11's; the frame per perceiver), the
    invocation pid in `step_output` and `caused_by`; its version, refused when unknown; the gate rows for `welcome`
    and `step_output` (W13's half); a round trip, committed golden fixtures and a Hypothesis round-trip property

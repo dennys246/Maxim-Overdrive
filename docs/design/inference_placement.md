@@ -112,7 +112,7 @@ decision.
 - **Fit.** Each placement's `context_per_slot` must be at least `total_budget`, so a prompt rendered once fits every
   placement in its function.
 - **Envelopes reach the worker in its `load` frame.** Every spawn begins with `load`; a fresh NPC's carries an empty
-  home (`npcs_and_sem.md` §6.6).
+  home (`agent_channel.md` §6).
 - **[later]** The table's key may widen to function plus NPC tier. That tier comes from the roster, never from load.
 
 ### 2.2 Files **[now: formats and loaders; Phase 4: real transports]**
@@ -201,7 +201,7 @@ The gateway classifies each backend result (IG §5), and the lane decides what i
 | `failed(unreachable)` | placement: fault, including a gateway crash during the attempt; host only when collateral of a kill | yes | same | `thought_failed(model_error)` | failure |
 | `failed(auth)`, `failed(model_missing)`, `failed(inference_broken)`, `failed(oversized)`, `failed(unclassified)` | placement: fault | yes | same | `thought_failed(model_error)` | failure |
 
-- **What the agent sees.** It sees only the `Reply` variants, as `npcs_and_sem.md` §6.6 defines them:
+- **What the agent sees.** It sees only the `Reply` variants, as `agent_channel.md` §6 carries them:
   - `prefix` is the speech already delivered to the world;
   - a failed thought resumes the agent as `cancelled(prefix)`, as an interruption does (`npcs_and_sem.md` §4.7);
   - no `thought_failed` reason, outcome, attribution or placement ever crosses `AgentPort` (§6.4's schema test).
@@ -282,7 +282,7 @@ because without it the next request depends on thread timing.
   - the prompt-template and pymaxim versions;
   - an assertion that `tools is None`.
 - **Occurrences** are keyed `(content hash, occurrence index)`. The index is assigned when the request is created, in
-  canonical order by thought request id (`boundaries.md` §6.1), not execution order, whether or not an entry is ever
+  canonical order by request id (`agent_channel.md` §4), not execution order, whether or not an entry is ever
   written, so two NPCs with byte-identical requests can't swap answers on a rerun (DET-S2).
 - **An entry** holds the raw output (the `reply` text), the canonical request and the provenance, for the final
   outcome only. On read, the gate recomputes the hash and refuses a mismatch. Actor, kind, timing and targets are

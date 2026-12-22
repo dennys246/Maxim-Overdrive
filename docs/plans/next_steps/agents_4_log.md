@@ -29,7 +29,8 @@ The items are `checklists.md`'s "The agent line's PR", "From the SEM 5a half (O1
 5. **The tick line's bytes** with per-NPC lanes, measured against the writer's reserve before the budget is set.
 6. **Replay refuses an unknown format version by name,** planted by bumping `BoundFrame`'s version (W11, D-BIO-4).
 7. **O184 W1:** a `join` with an invalid binding table is refused as a logged `agent_failed(build)`, consuming its
-   `actor_id` (`sem_stimuli.md` §3.2), in the line form part 0 ruled, every rejection path tested.
+   `actor_id` (`sem_stimuli.md` §3.2), in the line form part 0 ruled, its stage-2 code `bindings_invalid` registered in `refusals.py`, every rejection
+   path tested.
 
 **Not yours:** segments and `session_id` across restores (part 11); W8/D6, rows across a restore (part 11); the host
 loop that writes these lines live (step 7, part 8).

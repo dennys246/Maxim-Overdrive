@@ -21,10 +21,11 @@ contract not listed, passes unseen and stays with review (B36). Marker lines don
 | `record.kinds` | `design/boundaries.md` §6.1 | vocabulary | 5 |
 | `intent_record.fields` | `design/boundaries.md` §6.2 | vocabulary | 5 |
 | `ordering.key` | `design/boundaries.md` §6.2 | signature | 1 |
-| `codec.kinds` | `design/npcs_and_sem.md` §6.6 | vocabulary | 4 |
+| `codec.kinds` | `design/agent_channel.md` §6 | vocabulary | 4 |
 | `server.messages` | `design/client_rendering.md` §4.1 | vocabulary | 5 |
 | `client.messages` | `design/tile_and_client.md` §3.3 | vocabulary | 4 |
-| `agent_failed.reasons` | `design/npcs_and_sem.md` §6.6 | vocabulary | 3 |
+| `agent_failed.reasons` | `design/agent_channel.md` §11 | vocabulary | 3 |
+| `codec.errors` | `design/agent_channel.md` §8 | vocabulary | 3 |
 | `snapshot.channels` | `design/client_rendering.md` §4.2 | vocabulary | 3 |
 | `fuel.objects.columns` | `design/client_objects.md` §3.2 | vocabulary | 6 |
 | `fuel.segments.columns` | `design/client_objects.md` §3.3 | vocabulary | 4 |

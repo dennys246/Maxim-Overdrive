@@ -66,11 +66,11 @@ The record holds no free text. It holds only what neither the world log nor the 
 except for one check copy, `stimulus`, which replay compares against and never trusts.
 - **From the log:** a view reads everything the world log carries (intents, speech, thought cancels and failures,
   `reply_landed`, worker lifecycle) from the log itself.
-- **From the audit record:** memory writes are recorded agent-side after OD-A15 (`boundaries.md` §6.1), and the
+- **From the audit record:** memory writes are recorded agent-side after OD-A18 (`boundaries.md` §6.1), and the
   record only points at them.
 - **Where guest words live:** only in places O26's list already names ("agent stores, continuation bodies, the
   response cache's requests, saves and the intent log"). Whether the live audit record counts as an agent store is
-  OD-A15's owner's to say (§8).
+  OD-A18's owner's to say (§8).
 
 <!-- contract: mind_record.kinds: stimulus refusal thought_state write_ref gap tick_end readout -->
 | Kind | Holds | Stamp | Channel | On replay |
@@ -78,7 +78,7 @@ except for one check copy, `stimulus`, which replay compares against and never t
 | `stimulus` **[agents]** | one delivered BoundFrame, whole (`sem_stimuli.md` §4.2), receipts in §6.2's form; the reader resolves receptor and site from the bindings digest | the delivery's tick | values: input; receipts: host verdict | per tick, values compared with replay's bound lane |
 | `refusal` **[agents]** | an intent refused at stage 1: its kind if it parsed, its sequence number, the refusal code, its byte length; never its parameters | the barrier's tick | host verdict | recorded only (the log holds stage-1-accepted intents) |
 | `thought_state` **[agents]** | the host-owned continuation header after one change (a request, a resume, a cancel): thought id and kind, triggering input id, cycle index and cap, each thought segment's modelled landing tick, cancel status | the tick of the change | host bookkeeping | recorded only |
-| `write_ref` **[after OD-A15]** | a pointer to one audit-record entry, keyed by (log segment, settle tick, index in the host's canonical write order), and the write's kind | the settle tick | recording | recorded only |
+| `write_ref` **[after OD-A18]** | a pointer to one audit-record entry, keyed by (log segment, settle tick, index in the host's canonical write order), and the write's kind | the settle tick | recording | recorded only |
 | `gap` **[agents]** | a span the record doesn't cover, its first and last tick as fields, and a closed reason (below) | the tick it is written in | — | recorded only |
 | `tick_end` **[agents]** | the end of one tick's entries; always last in its tick | its tick | — | recorded only |
 | `readout` **[later]** | Maxim's per-agent state projection (§6); reserved and refused until then | the step's tick | recording | recorded only |
@@ -99,7 +99,7 @@ The record is on or off for a whole segment, which the log header says (§8); th
 - the gateway's outcome detail;
 - paths, exception text, process ids, the host environment.
 
-Failures are shown only by their closed reasons (`inference_placement.md` §2.6; `npcs_and_sem.md` §6.6). Every string
+Failures are shown only by their closed reasons (`inference_placement.md` §2.6; `agent_channel.md` §11). Every string
 field in the schema is a registered closed vocabulary, an authored id, or a digest (§9 tests it).
 
 **A stimulus is not a percept.** The worker clamps a delivered value, adds its noise, and Maxim transduces it
@@ -147,7 +147,7 @@ re-derives it.
   - the version.
 
   A load opens a child record keyed to the saved header, like the response cache (`inference_placement.md`
-  §4.2). A worker restart opens a segment too (`npcs_and_sem.md` §6.6).
+  §4.2). A worker restart opens none: it is a new life (`boundaries.md` §6.3).
 - **The lane.** Each tick, the simulation lane builds one frozen batch per agent and puts it on a bounded queue, so a
   tick is queued or dropped whole. The batch holds that tick's entries in order: kind in the table's order, `tick_end`
   last, and within a kind §9 of `npcs_and_sem.md`'s canonical order. A refusal's sequence is the intent's own. The
@@ -164,7 +164,7 @@ re-derives it.
   a saved record only up to that tick, and up to the last tick complete in both the record and the world log. The
   reader trims a torn final tick as a torn gap and refuses any other corruption.
 - **Size.** The rate is set by deliveries and refusals. The meter is bytes per agent per world minute, at the 20-NPC
-  load `npcs_and_sem.md` §6.6's cost estimate uses. The reader's budgets are bytes per line and values per delivery,
+  load `agent_channel.md` §13's cost estimate uses. The reader's budgets are bytes per line and values per delivery,
   derived from the codec's size budgets, plus bytes per segment. All three are contract and measured at the build
   step.
 
@@ -261,9 +261,9 @@ Which values it holds, and how they map to Maxim's objects, is Maxim's design.
 **It is an instrument, not a percept.** The agent never receives the projection, never reads it, and never learns it
 is observed. So it can't be built by reusing `Observer`, `ProvenanceCollector` or the sim-logging switch.
 
-**On Overdrive's side** it is a field of the codec's step output (`npcs_and_sem.md` §6.6; `sem_stimuli.md` §5; the
+**On Overdrive's side** it is a field of the codec's step output (`agent_channel.md` §6; `sem_stimuli.md` §5; the
 contents list in `boundaries.md` §7.1). It needs a version bump, a gate row and golden rejection frames, and it gets
-its own line on §6.6's barrier budget.
+its own line in `agent_channel.md` §13's cost budget.
 
 **Also searched** (B22), with nothing found that plans a per-agent, clock-free projection:
 - `maxim_ui.md` Phase 5;
@@ -290,10 +290,8 @@ its own line on §6.6's barrier budget.
   - a timeline scrubber on the world tick;
   - a cause behind every line.
 
-  A receipt joins its intent by pid once Maxim's G17 gives one. Until then the join is by delivery tick and kind, and
-  the view says so. The two owners of the receipt key disagree (`sem_stimuli.md` §6.2's pid; `boundaries.md` §6.1's
-  `(actor_id, seq)`), which §8 lists for them to settle. A `write_ref` resolves to "not readable" until OD-A15 lands
-  with a gated reader for the audit record (§8).
+  A receipt joins its intent by `(actor_id, seq)` (`sem_stimuli.md` §6.2), and by pid too once Maxim's G17 gives
+  one. A `write_ref` resolves to "not readable" until OD-A18 lands with a gated reader for the audit record (§8).
 - **Which UI.** Under this contract a view runs the Python gate in a child process and reads its output, with no
   network listener. That fits Overdrive's own viewer in Godot.
   - **The gate's output** is a declared `Format` owned here. Its fields are stated at the build step that builds the
@@ -337,16 +335,15 @@ made here.
 - **Save v1** (`roadmap.md` Phase 4; `boundaries.md` §7.1): a save carries the records, with each one's
   complete-to tick in its header.
 - `simcore.core.schema` and `tile_and_client.md` §3.2: the tick-field rule, shared with the intent log.
-- `npcs_and_sem.md` §6.6, `sem_stimuli.md` §5 and `boundaries.md` §7.1's contents list: the step output's `readout`
+- `agent_channel.md` §6, `sem_stimuli.md` §5 and `boundaries.md` §7.1's contents list: the step output's `readout`
   field [later].
 - `npcs_and_sem.md` §6.6's continuation header: a field naming the cognition tools that ran in a cycle, if follow-ups
   are adopted.
-- **`boundaries.md` §6.1, the audit record (OD-A15):**
+- **`boundaries.md` §6.1, the audit record (OD-A18):**
   - entries keyed by (log segment, settle tick, index in the host's canonical write order), with a join test after a
     save and a load;
   - a gated reader for strangers' saves;
   - a ruling on whether the live audit record is one of O26's agent stores.
-- **The receipt key:** `sem_stimuli.md` §6.2 (pid, kind) and `boundaries.md` §6.1 (`(actor_id, seq)`) disagree.
 - `npcs_and_sem.md` §5.2: its "receipt carries the spoken prefix" sentences predate `sem_stimuli.md` §6.2.
 - **`sem_stimuli.md` §5's bound lane:** it digests a tick's receipts, but stage-1 receipts aren't derivable from the
   log. The same hole §2's replay column avoids.

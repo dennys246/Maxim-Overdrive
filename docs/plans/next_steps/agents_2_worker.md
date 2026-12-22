@@ -14,7 +14,7 @@ POSIX and refuses elsewhere, with the tests that prove each seal.
 ## Scope
 
 The items are `checklists.md`'s "The agent line's PR", unless named:
-1. **Red-first test 2:** the worker's environment (`npcs_and_sem.md` §6.6), probed, with a planted real-home read; with
+1. **Red-first test 2:** the worker's environment (`agent_channel.md` §3), probed, with a planted real-home read; with
    no channel yet, the worker's seal is observed as its typed refusal to start (its exit status), never a test-only
    hook. The exit status carries refusals only: part 3 moves the success report to `hello` and re-points this part's
    seal tests onto it. Red-first test 1, the hash probe in the worker's first frame, needs a frame: part 3's.

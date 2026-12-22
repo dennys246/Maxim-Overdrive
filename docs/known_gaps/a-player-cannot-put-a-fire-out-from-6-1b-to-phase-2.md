@@ -10,4 +10,5 @@ closes_at: 'fire step 6.2''s water sink; pulled forward, as a fire step''s decis
 ---
 `douse` removes a heat source. At 6.1b the sources go, and until 6.2's water sink a `douse` is applied and fruitless
 (`torch_pilot.md` §9.4), so a player can put out a 5b-era sphere fire and, from 6.1b to 6.2, nothing (`bodies.md`
-§10). Accepted by the owner (O173 R4). Trigger to revisit: slice 2's or step 8's exit script needs a working `douse`.
+§10). NPCs are affected alike: their `douse` gets `accepted` and changes nothing, so no run inside the window may
+seed lived NPC memory (D-BF5). Accepted by the owner (O173 R4). Trigger to revisit: slice 2's or step 8's exit script needs a working `douse`.
