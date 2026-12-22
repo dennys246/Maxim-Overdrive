@@ -417,14 +417,12 @@ def test_an_older_golden_reads_and_migrates_but_its_world_is_refused(version):
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 
-def test_a_log_under_the_previous_scheme_reads_but_its_world_is_refused():
-    # sha256/raw-2 (5b) predates the debris members (O251): its logs read, and replay refuses them before any tick.
-    text, _ = recorded()
-    old = text.replace('"tick_digest":"sha256/raw-3"', '"tick_digest":"sha256/raw-2"', 1)
-    if old == text:
-        raise RuntimeError("the header names no raw-3 scheme: the test can't reach its bar")
-    log = read_log(old)
-    with pytest.raises(Refused, match=r"not the log's: tick_digest$") as caught:
+def test_5bs_raw_2_golden_reads_but_its_world_is_refused():
+    """sha256/raw-2 (5b) predates the debris members (O251): 5b's golden, kept byte for byte as v0's and v1's are,
+    reads whole, and replay refuses it before any tick, naming the registry (the debris fields) and the scheme."""
+    log = read_log(read_log_text(REPLAY / "v2" / "alley-raw2.log"))
+    assert (len(log.batches), log.header.doc["tick_digest"]) == (40, "sha256/raw-2")
+    with pytest.raises(Refused, match=r"not the log's: registry, tick_digest$") as caught:
         replay(log, start(config=log.header.config), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 

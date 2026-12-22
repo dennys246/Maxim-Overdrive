@@ -9,12 +9,12 @@ and one delta); the readers' check of this fold was on its diff alone.
 
 | Finding | Status (reader) |
 |---|---|
-| A-B2, D1, W1: the scheme tag | deferred (Architecture, Determinism, Wire): O251; trigger: 5b's code merged in. No prepush PASS until it folds |
+| A-B2, D1, W1: the scheme tag | deferred (Architecture, Determinism, Wire): O251; then fixed in `489daea0` (Determinism, Wire, `raw3_*.md`) |
 | A-B1, W3: three answers for a destroyed solid's heat | open, narrowed to `removed_with_mass`'s wording (Architecture AD-S1, Wire F2); folded below |
 | A-S1, D2, W2: §9's members under `raw-2` | fixed (Architecture, Determinism, Wire) |
 | A-S2: the aerosol fraction | fixed (Architecture); its placement is AD-N2, below |
 | D3: the determinism digest | fixed (Determinism, Executor: a hash-seed plant in `booked` goes red) |
-| D4: the replay session destroys nothing | deferred (Determinism): trigger D1's re-record |
+| D4: the replay session destroys nothing | deferred (Determinism): trigger D1's re-record; then fixed in `489daea0` (Determinism, `raw3_determinism.md`) |
 | Executor SF, A-N1, W6: the read gate | fixed (Executor, Architecture, Wire: dropping either `require_read` goes red) |
 | Physics P1: the books claim | fixed (Physics: the scope is right for shipped code) |
 | Executor N1: the rollback test's precondition | fixed (Executor) |
