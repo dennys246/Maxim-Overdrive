@@ -158,7 +158,7 @@ _NAMES_CORE = frozenset({
     "math.inf", "math.isfinite", "math.log", "math.nan", "math.pi", "math.prod", "math.sqrt", "numbers.Integral",
     "numbers.Real", "numpy.arange", "numpy.argmin", "numpy.argwhere", "numpy.asarray",
     "numpy.ascontiguousarray", "struct.pack",
-    "numpy.bool_", "numpy.diff", "numpy.errstate", "numpy.float32", "numpy.float64",
+    "numpy.bincount", "numpy.bool_", "numpy.diff", "numpy.errstate", "numpy.float32", "numpy.float64",
     "numpy.floating", "numpy.floor", "numpy.frombuffer", "numpy.full", "numpy.generic", "numpy.inf", "numpy.integer",
     "numpy.intersect1d", "numpy.max", "numpy.mean", "numpy.take", "numpy.typing.NDArray",
     "numpy.abs", "numpy.array", "numpy.linalg.LinAlgError", "numpy.linalg.norm", "numpy.linalg.svd", "numpy.sum",

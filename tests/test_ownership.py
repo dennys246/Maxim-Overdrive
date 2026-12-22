@@ -869,14 +869,14 @@ def test_cells_take_exactly_the_registrys_cell_fields(change, match):
     channels = {f.name: np.array(g.field(f.name)) for f in fields.cell_fields()}
     change(channels)
     with pytest.raises(ValueError, match=match):
-        MaterialGrid(g.dx, g.shape, g.materials, channels=channels)
+        MaterialGrid(g.dx, g.shape, g.materials, channels=channels, debris=g.debris)
 
 
 def test_cells_of_another_shape_than_the_grids_are_refused():
     g = _world().grid
     channels = {f.name: np.zeros((1, 1, 1), f.dtype) for f in fields.cell_fields()}
     with pytest.raises(ValueError, match="must be"):
-        MaterialGrid(g.dx, g.shape, g.materials, channels=channels)
+        MaterialGrid(g.dx, g.shape, g.materials, channels=channels, debris=g.debris)
 
 
 def test_a_world_out_of_region_ids_refuses_another_region(monkeypatch):

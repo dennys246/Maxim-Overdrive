@@ -96,9 +96,9 @@ def test_refusal_numbers_follow_the_append_only_enum_from_one():
 
 # The determinism scene at 0.2 m, its crate lit at tick 1 (not a physics tick, so every value is construction's or the
 # record's: no float the laws compute). Recorded at step 6a (re-recorded in its round-1 fold, when member 4 gained each
-# region's solid flag, and at 5b PR 2 for `sha256/raw-2`: a record row's actor and reason, and members 6, 7 and 9); a
-# change is a digest break (sim_core.md §12).
-GOLDEN_TICK_1 = "bfa0bd7070f22d066048b0fdbcadd3dab655f080faaff29eb73d7e44794794fa"
+# region's solid flag; at 5b PR 2 for `sha256/raw-2`: a record row's actor and reason, and members 6, 7 and 9; and for
+# `sha256/raw-3`, member 4's debris pool and air fill, O251); a change is a digest break (sim_core.md §12).
+GOLDEN_TICK_1 = "f398e04b4969f80d36d11d0071d10eaa86175bc743a70dcf2b92f58029bb48f2"
 
 
 def test_the_digest_of_one_tick_is_its_golden_bytes():
@@ -234,7 +234,7 @@ def test_a_regions_solidity_is_in_its_member():
     flipped = {n: RegionEntry(r.id, r.footprint, not r.solid) for n, r in grid.regions.items()}
     twin = MaterialGrid(
         grid.dx, grid.shape, grid.materials, channels={f.name: grid.field(f.name) for f in fields.cell_fields()},
-        regions=flipped,
+        regions=flipped, debris=grid.debris,
     )  # fmt: skip
     assert _regions_member(twin) != _regions_member(grid)
 
@@ -243,3 +243,23 @@ def _regions_member(grid: MaterialGrid) -> Member:
     held = StateDigest()
     held.rest(grid, SourceExposure({}, tick=1), ())
     return {m.name: m for m in held.members()}["regions"]
+
+
+def test_every_digested_registry_field_is_a_member_and_every_saved_one_a_checkpoints():
+    # Round 1 of the mass ledger (Determinism N2, Wire's deletion probe): a field the registry marks digested is a
+    # state member, and one it marks saved is carried by a checkpoint, so a new field (the debris pool, its air fill)
+    # can't be added to one and left out of the other. Cell fields ride in the checkpoint's `fields`; the region
+    # table and the debris in their own slots; the sources are §9's own rows, not registry fields.
+    # Both ways (delta 1, Determinism X1): a member named for a registry field is one it marks digested, and a saved
+    # cell field is one the checkpoint's `fields` holds.
+    sim = _sim()
+    checkpoint = sim.checkpoint()
+    members = {m.name for m in checkpoint.members}
+    live = [f for f in fields.FIELDS if not f.reserved]
+    digested = {f.name for f in live if f.digested}
+    assert digested <= members
+    assert members & {f.name for f in fields.FIELDS} <= digested
+    slot = {"regions": "regions", "debris_pool": "debris", "air_fill": "debris"}  # each non-cell field's slot
+    slots = {f.name for f in dataclasses.fields(checkpoint)}
+    cells = {f.name for f in fields.cell_fields()}
+    assert all(f.name in checkpoint.fields if f.name in cells else slot.get(f.name) in slots for f in live if f.saved)

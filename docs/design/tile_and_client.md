@@ -329,7 +329,7 @@ exit pass:** one changes only with a new citation, and the exit's outcome follow
   layer is above the 625 °C glow criterion, with margin from constants that are *from memory*.
 - **Ember phase:** 8.1 kg of char at 0.86 g/m²s over 5.4 m², 4.6 g/s: **about 1,750 s** at about 150 kW (derived).
 - **Burn-out:** about 60 s to ignite (the thermally thick closed form at 15.9 kW/m², derived), then flaming, then embers: **t_gone ≈ 2,200 s (37 min)** at q''_f = 25 and 2,560 s at
-  15. Minutes, not hours.
+  15.
 - **Energy:** 24.3 kg × 12.4 + 8.1 kg × 32.8 = **567 MJ** (derived).
 
 **Pre-registered failure path (DPH-B1, DPH-B2):** if, with cited constants, the bed doesn't sustain or the envelope
@@ -338,9 +338,9 @@ doesn't reach 625 °C, the exit fails, and the measured balance goes to the owne
 
 ### 5.4 The ledger (DPH-S1, DPH-S2; AR-B3)
 
-**Inputs** `sources` (the pilot's P·D·0.1 s) + `combustion` (volatiles and char) = **storage** Δ(cells) + Δ(skins) +
-Δ(bodies) + **outputs** `open_air_loss` + `plume_convective` + `flame_radiative` (received by bodies, and
-`unreceived`) + `removed_with_mass`. Relative tolerance per substep and cumulatively (world_model §4).
+**Inputs** `sources` (the pilot's P·D·0.1 s) + `combustion` (volatiles and char) + `air_fill` = **storage** Δ(cells) +
+Δ(skins) + Δ(bodies) + Δ(debris pool) + **outputs** `open_air_loss` + `plume_convective` + `flame_radiative` (received by bodies, and
+`unreceived`) + `removed_with_mass`. Tolerance: world_model §4, also cumulatively.
 `unreceived` is decided by the flames design (after R0–R1).
 - **The deposit test is not an identity:** Σ deposited = q''_f × A_burning × dt, with A_burning taken independently
   from the bed state.
@@ -348,7 +348,7 @@ doesn't reach 625 °C, the exit fails, and the measured balance goes to the owne
   about 390 s, 91 MJ (derived). On `wall_north`, 0.4 m away, the point-source estimate is 20–40 kW/m², which would
   raise the concrete face 235–470 K in 390 s (semi-infinite, derived). That passes concrete's 300 °C degrade
   threshold, but the model's wall stays cold. Phase 2 radiation returns it.
-- **`removed_with_mass`** books a burned-away or destroyed cell's sensible heat, never deleting it silently.
+- **`removed_with_mass`**: heat leaving as gas (`fire_solid.md` §1.1); a destroyed cell's is Δ(debris pool).
 
 ### 5.5 Fuel, char and crack (DPH-S5, PH-S7)
 

@@ -360,7 +360,7 @@ def test_each_outcome_carries_its_records_id_as_its_receipt_id():
     _, reports = recorded()
     ids = [o.intent for r in reports for o in r.outcomes]
     assert ids == [
-        None, None, (1, 1), (9, 1), (9, 2), (1, 2), (1, 3), None, None, (1, 4), (2, 1), (1, 5), (1, 6), (1, 7),
+        None, None, (1, 1), (9, 1), (9, 2), (9, 3), (1, 2), (1, 3), None, None, (1, 4), (2, 1), (1, 5), (1, 6), (1, 7),
         (1, 8), (1, 9), (1, 10), (1, 11), (1, 12), (1, 13), None, (1, 14),
     ]  # fmt: skip
 
@@ -435,7 +435,7 @@ def test_the_header_carries_the_law_tuple_in_order_and_each_data_file_by_logical
         "material table", "chemistry", "world limits", "action limits", "recipe", "body archetype", "item type",
         "item type index",
     ]  # fmt: skip
-    assert (doc["vocabulary"], doc["tick_digest"], doc["body_instance"]) == (1, "sha256/raw-2", 1)
+    assert (doc["vocabulary"], doc["tick_digest"], doc["body_instance"]) == (1, "sha256/raw-3", 1)
     assert str(doc["navigation"]).startswith("sha256/c14n-1:")
     assert doc["sem"] == dict.fromkeys(doc["sem"])  # no rows, so no lane: every slot null (O191)
     assert doc["dx_um"] == 200_000
@@ -445,7 +445,7 @@ def test_the_header_carries_the_law_tuple_in_order_and_each_data_file_by_logical
     ("edit", "code"),
     [
         (lambda d: {**d, "version": 3}, RefusalCode.BAD_VERSION),
-        (lambda d: {**d, "tick_digest": "sha256/raw-3"}, RefusalCode.BAD_VERSION),
+        (lambda d: {**d, "tick_digest": "sha256/raw-4"}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "vocabulary": 2}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "body_instance": 1.0}, RefusalCode.NOT_INT),
         (lambda d: {**d, "navigation": "sha1/c14n-1:" + "0" * 64}, RefusalCode.BAD_VERSION),

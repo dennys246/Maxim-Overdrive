@@ -1,4 +1,4 @@
-"""The per-tick digest (`docs/design/sim_core.md` §9, its one owner): scheme ``sha256/raw-2``, two-level.
+"""The per-tick digest (`docs/design/sim_core.md` §9, its one owner): scheme ``sha256/raw-3``, two-level.
 
 Each member has its own SHA-256 over its bytes; the tick digest is a SHA-256 over the scheme tag, the tick, the topology
 version and, per member in order, its name, dtype string, ndim, shape and 32-byte digest. Integers are 64-bit
@@ -30,7 +30,7 @@ from simcore.core.exposure import SourceExposure
 from simcore.core.grid import Footprint, MaterialGrid
 from simcore.core.refusals import RefusalCode
 
-SCHEME = "sha256/raw-2"
+SCHEME = "sha256/raw-3"
 RECORD = "rec"  # a record member's dtype string
 
 Row = tuple[object, ...]
@@ -208,7 +208,9 @@ class StateDigest:
             source_row(s.key, s.source.point_m, s.source.radius_m, s.source.power_w, s.ticks) for s in exposure.closed
         )
         n += held.refresh("source_exposure", closed, lambda: record_member("source_exposure", closed))
-        return n + held.refresh("regions", grid.field_version("regions"), partial(_regions, grid))
+        n += held.refresh("regions", grid.field_version("regions"), partial(_regions, grid))
+        n += held.refresh("debris_pool", grid.field_version("debris_pool"), partial(_debris_pool, grid))
+        return n + held.refresh("air_fill", grid.field_version("air_fill"), partial(_air_fill, grid))
 
     def _bodies(self, body: Sequence[BodyMember]) -> int:
         """Members 6, 7 and 9, each rehashed when its table's version moves; 8 has no field yet (5b PR 3)."""
@@ -228,6 +230,18 @@ def _body_member(name: str, rows: Callable[[], tuple[Sequence[Row], Row]]) -> Ha
 
 def _cell_member(grid: MaterialGrid, name: str) -> Hashed:
     return array_member(name, grid.field(name))
+
+
+def _debris_pool(grid: MaterialGrid) -> Hashed:
+    """§9 member 4's `debris_pool`: each material id's destroyed kg and J, in id order (air's row, always zero, too)."""
+    pool, _ = grid.debris
+    return record_member("debris_pool", [(i, kg, j) for i, (kg, j) in enumerate(zip(pool.kg, pool.j, strict=True))])
+
+
+def _air_fill(grid: MaterialGrid) -> Hashed:
+    """§9 member 4's `air_fill`: the air that filled destroyed cells, its kg then its J."""
+    _, fill = grid.debris
+    return record_member("air_fill", [(fill.kg, fill.j)])
 
 
 def _regions(grid: MaterialGrid) -> Hashed:

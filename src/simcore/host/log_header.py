@@ -22,7 +22,7 @@ from simcore.protocol.messages import PROTOCOL
 
 _INT = 2**31 - 1
 TICK_MAX = 2**53 - 1
-SCHEMES = ("sha256/raw-1", TICK_SCHEME)  # the tick digest schemes a header may name: raw-1's logs predate bodies
+SCHEMES = ("sha256/raw-1", "sha256/raw-2", TICK_SCHEME)  # a header may name: raw-1 predates bodies, raw-2 debris
 
 # -- the header (boundaries.md §6.3, as O123 rules it for v0) ------------------------------------------------------
 

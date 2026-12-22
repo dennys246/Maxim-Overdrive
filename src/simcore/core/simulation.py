@@ -52,7 +52,7 @@ __all__ = ["T3", "Clock", "SimConfig", "Simulation", "TickReport"]
 @dataclass(frozen=True)
 class TickReport:
     """What one tick did (sim_core.md §4): its records' outcomes in key order (each with its loads' effects), whether
-    physics ran, its substeps, the work counters (§10) and the tick's digest (§9, ``sha256/raw-2``, 32 bytes).
+    physics ran, its substeps, the work counters (§10) and the tick's digest (§9, ``sha256/raw-3``, 32 bytes).
     Host-side: never a stimulus."""
 
     tick: int

@@ -82,16 +82,17 @@ WALL_POINT = (1500, 400, 1200)  # on wall_south's north face, in reach of a body
 
 def session() -> dict[int, list[Record]]:
     """Forty ticks in vocabulary v1: a body joins with its torch and its agent reports ready, walks to the south wall
-    and kindles it, a wall is struck and a shed imagined, a second body joins and its agent fails, the first walks to
-    the extinguisher, crouches, drops its torch and grabs the extinguisher, looks, stands, walks back and douses its own
-    pilot,
-    holds a direction and stops, and leaves. Refused at stage 2 (kept in the log, recomputed on replay): a douse with
-    a torch (``act_not_offered``), a ``regulate`` (``no_regulation``) and an act in its actor's ``leave`` tick."""
+    and kindles it, a wall is struck, a shed imagined and the wall struck again, destroying cells, a second body joins
+    and its agent fails, the first walks to the extinguisher, crouches, drops its torch and grabs the extinguisher,
+    looks, stands, walks back and douses its own pilot, holds a direction and stops, and leaves. Refused at stage 2
+    (kept in the log, recomputed on replay): a douse with a torch (``act_not_offered``), a ``regulate``
+    (``no_regulation``) and an act in its actor's ``leave`` tick."""
     return {
         1: [join(1, tick=1, key="runner_a"), AgentReady(apply_tick=1, actor_id=1, npc="runner_a")],
         2: [act(acts.MoveTo((1500, 900)), tick=2, seq=1)],
         3: [record(Strike(5.0e5, 0.2, (11.6, 2.0, 1.5)), "wall_end", tick=3, seq=1, actor=9)],
         4: [record(SHED, "shed", tick=4, seq=2, actor=9)],
+        5: [record(Strike(5.0e6, 0.2, (11.6, 2.0, 1.5)), "wall_end", tick=5, seq=3, actor=9)],  # destroys (D4)
         11: [act(acts.Kindle(WALL_POINT, 30), tick=11, seq=2), act(acts.Douse(WALL_POINT), tick=11, seq=3)],
         12: [join(2, tick=12, key="runner_b"), AgentFailed(apply_tick=12, actor_id=2, npc="runner_b", reason="hung")],
         13: [

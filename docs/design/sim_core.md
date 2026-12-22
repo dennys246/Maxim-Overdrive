@@ -213,10 +213,10 @@ Simulation.frames -> FrameView                                   # the latest pu
 
 ## 9. The per-tick digest
 
-- **Scheme `sha256/raw-2` (5b), two-level,** versioned in the header. Each member has its own SHA-256 over its bytes.
-  The tick digest is a SHA-256 over: the scheme tag; the tick and `topology_version`; then, per member in order, its
-  name, its numpy `dtype.str`, its ndim, its shape and its 32-byte member digest. Integers are signed 64-bit
-  little-endian; a string is its u64 length and its UTF-8 bytes.
+- **Scheme `sha256/raw-3` (O251), two-level,** versioned in the header. Each member has its own SHA-256 over its
+  bytes. The tick digest is a SHA-256 over: the scheme tag; the tick and `topology_version`; then, per member in order,
+  its name, `dtype.str`, ndim, shape and 32-byte member digest. Integers are signed 64-bit little-endian; a string is
+  its u64 length and UTF-8 bytes.
 - **A member's bytes:** an array's C-order little-endian bytes. A record member (`dtype.str` `"rec"`, shape its row
   count) writes each row, its columns in declared order (a vector component by component), strings and integers as
   above, reals as f64 little-endian, a list as its u64 length then its items; trailing counters follow as a
@@ -226,7 +226,8 @@ Simulation.frames -> FrameView                                   # the latest pu
   2. `sources`, by key: key, point, radius, power and the tick it took effect;
   3. `source_exposure`, closed segments by key, then tick: key, point, radius, power and ticks stood;
   4. `regions`, by name: name, id, solid (0 or 1) and the c14n-1 digest text of
-     `{"bounds_m": [min, max], "centroid_m": c}` in metres;
+     `{"bounds_m": [min, max], "centroid_m": c}` in metres; then `debris_pool` (material id, kg, J),
+     `air_fill` (kg, J);
   5. `records`, the tick's in key order, lines included: index, refusal number
      (`refusals.py`'s enum order from 1; 0 none), effect count, each effect's destroyed cells, volume and absorbed
      energy, then a lifecycle line's `actor_id` and reason number (O221);
@@ -242,8 +243,7 @@ Simulation.frames -> FrameView                                   # the latest pu
   rows; records every tick; 6–9 a version their window bumps on close), so a replay hashes the live run's bytes.
 - **A checkpoint** holds members 1–4's and 6–9's state and digests, the tick and the last published frame, in memory,
   taken only where the live digest reflects it; step 9's save serializes it (O113).
-- **Cost on the T3 tile** (step 6a, `reviews/sim_digest/delta_performance.md`): 30–40% more per physics or strike
-  tick.
+- **Cost** (T3, step 6a, `reviews/sim_digest/delta_performance.md`): 30–40% on a physics or strike tick.
 
 ## 10. The work counters
 

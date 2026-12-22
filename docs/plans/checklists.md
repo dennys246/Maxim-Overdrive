@@ -983,7 +983,7 @@ Tests to write first, by step. Each cites the design section it serves and the r
 - each check's cost per spec measured at the spike's scene (Physics S3, Executor S9), under the owner's ruling (§11.1,
   the 0.05 m reference on every spec), every check included: U3s's band sweep, U10, U8 and the 0.1 m runs (delta Physics
   F5);
-- the `sha256/raw-1` tick digest (`sim_core.md` §9) built, for U8 (delta Wire F6).
+- the tick digest (`sim_core.md` §9) built, for U8 (delta Wire F6).
 
 **H1, the package, the gates, the client and the runner (§4, §5):**
 - the `generation-surface` contract refuses a planted `simcore.core.grid` import, and `overdrive_tools` is absent from
