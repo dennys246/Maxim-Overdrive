@@ -213,10 +213,8 @@ def spawn_worker(
         ring = StderrRing(process.stderr)
     except BaseException:  # the drain couldn't start: end the worker rather than leak it (round 1 CL-N1)
         host_end.close()
-        process.kill()
-        process.wait()
-        if process.stderr is not None:  # the pipe no drain will close (delta 1 CL-D4)
-            process.stderr.close()
+        with process:  # Popen's exit closes the stderr pipe no drain will (delta 1 CL-D4), then reaps
+            process.kill()
         raise
     return Worker(process, host_end, ring)
 
