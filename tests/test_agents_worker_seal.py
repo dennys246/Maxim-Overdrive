@@ -13,15 +13,17 @@ worker exactly as the shipped one would.
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import fcntl
 import os
+import resource
 import signal
 import socket
 import subprocess
 import sys
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 import pytest
@@ -70,12 +72,12 @@ def _spawn(
     runs ``seal`` then a planted act, inherited stdout, other interpreter flags, an extra descriptor numbered at least
     ``extra_fd``, or other limits (``caps``, as ``--limits`` takes them)."""
     home = prepare_home(tmp_path / "home") if (tmp_path / "home").exists() else _new_home(tmp_path)
-    host_end, worker_end = socket.socketpair()
     env = worker_environment(home=home, run_seed=7, inherited=_inherited())
     if edit is not None:
         edit(env)
+    extra = _descriptor_at_least(extra_fd) if extra_fd is not None else None  # before the pair: a failure leaks none
+    host_end, worker_end = socket.socketpair()
     fd = worker_end.fileno()
-    extra = _descriptor_at_least(extra_fd) if extra_fd is not None else None
     args = argv if argv is not None else worker_argv(fd, LIMITS)[5:]
     if caps is not None:
         args[3] = caps
@@ -250,9 +252,23 @@ def test_a_worker_whose_stderr_is_not_the_hosts_pipe_refuses_to_start(tmp_path):
     assert exit_refusal(process.wait(timeout=TIMEOUT_S)) is WorkerRefusal.STDIO
 
 
+@contextlib.contextmanager
+def _soft_open_files_at_least(count: int) -> Iterator[None]:
+    """This process's soft open-files limit raised to ``count`` within its hard limit, and restored: a gate's shell
+    may start pytest at 256, below a descriptor the test must open."""
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    assert hard == resource.RLIM_INFINITY or hard >= count, f"this process's hard limit {hard} is below {count}"
+    resource.setrlimit(resource.RLIMIT_NOFILE, (max(soft, count), hard))
+    try:
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+
+
 @pytest.mark.parametrize("lowest", [3, 400])  # 400: above the worker's open-files limit (round 1 TB-S1, CL-S3)
 def test_a_worker_holding_a_descriptor_beyond_stdio_and_its_channel_refuses_to_start(tmp_path, lowest):
-    assert _refused(tmp_path, extra_fd=lowest) is WorkerRefusal.STDIO
+    with _soft_open_files_at_least(lowest + 1):
+        assert _refused(tmp_path, extra_fd=lowest) is WorkerRefusal.STDIO
 
 
 @pytest.mark.parametrize(

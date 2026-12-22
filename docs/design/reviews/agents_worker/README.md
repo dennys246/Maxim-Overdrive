@@ -91,3 +91,12 @@ Each fold, broken, turned its test red, and each break was restored: stdio scann
 relative homes admitted, fixed values unchecked, the hash seed unchecked, limits outside the format, the group never
 killed, no session of its own, a hung worker not killed, and a drain that can't start leaving its worker. A changed
 agent namespace turns the pinned draws red, and dropping `Philox` from the seeded set turns its test red.
+
+### The gate on the fold (20e3d020): failed, then fixed
+
+The mini's gate failed 2 of 10,673 tests. Both failures were the fold's. The fd-400 test couldn't open its descriptor:
+the gate's shell starts pytest at a soft open-files limit of 256 (hard unlimited), which this Mac's shell didn't, so
+`F_DUPFD` at 400 failed with `EINVAL`. `_spawn` had already opened its socketpair, so both ends leaked, and a bodies
+test on the same pytest worker then failed on their `ResourceWarning`. The test now raises its own soft limit within
+the hard one, and restores it after; `_spawn` opens the extra descriptor before the pair. Under `ulimit -Sn 256`, the
+fold's version fails and the fix passes.
