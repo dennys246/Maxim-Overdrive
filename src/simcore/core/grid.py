@@ -20,7 +20,7 @@ import numpy as np
 import numpy.typing as npt
 
 from simcore.core import fields as registry
-from simcore.core.checks import entity_key, finite_real, shown
+from simcore.core.checks import finite_real, shown
 from simcore.core.debris import Debris, booked, checked, nothing_destroyed
 from simcore.core.geometry import Field, GridGeometry, Mask, whole_micrometres
 from simcore.core.materials import AIR_ID, MaterialTable
@@ -342,8 +342,6 @@ class MaterialGrid(GridGeometry, CellStore):
 
         A named region needs its ``footprint``, its authored shape in metres (see ``Region``).
         """
-        if region is not None and any(entity_key(r) == entity_key(region) for r in self._regions):
-            raise Refused(f"region {shown(region)} already exists", code=RefusalCode.NAME_TAKEN)
         if region is not None and footprint is None:
             raise Refused(
                 f"region {shown(region)} needs its authored footprint in metres", code=RefusalCode.MISSING_FIELD

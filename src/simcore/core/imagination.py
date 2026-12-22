@@ -20,7 +20,7 @@ from typing import ClassVar
 import numpy as np
 
 from simcore.core import regions, topology
-from simcore.core.checks import IDENTITY_KEY_CHARS, entity_key, finite_vector, identity_key, known_keys, shown
+from simcore.core.checks import IDENTITY_KEY_CHARS, finite_vector, identity_key, known_keys, shown
 from simcore.core.grid import MaterialGrid
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.regions import REGION_NAME, Footprint
@@ -250,10 +250,10 @@ def judge(grid: MaterialGrid, action: Imagine, budget: Budget) -> Judged:
     one more region, which Topology would otherwise refuse inside the window and so abort the tick), the materials,
     then extent, ownership and mass from authored geometry (no cell allocated), and occupancy last, from the cells."""
     _within_budget({"name": action.name, "primitives": action.primitives}, budget)
-    clash = next((r for r in grid.regions if entity_key(r) == entity_key(action.name)), None)
+    clash = regions.taken(grid.regions, action.name)
     if clash is not None:  # by Maxim's name rule, checked before anything is painted
         raise SpecRejected(f"something called {shown(clash)} already exists", code=RefusalCode.NAME_TAKEN)
-    if len(grid.regions) >= regions.MAX_REGION_ID:  # Topology would refuse its name inside the window (round 1 E2, T1)
+    if regions.full(grid.regions):  # Topology would refuse its name inside the window (round 1 E2, T1)
         message = f"this world holds as many regions as it can ({regions.MAX_REGION_ID})"
         raise SpecRejected(message, code=RefusalCode.OUT_OF_RANGE)
     placed = action.placed

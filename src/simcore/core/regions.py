@@ -55,7 +55,7 @@ class RegionEntry:
 class Region(RegionEntry):
     """A named part of the world. ``cells`` move with the grid spacing (and lose cells to later paints);
     ``footprint``, the authored shape, doesn't, so "where is it" and "is this point on it" get the same answer at
-    every spacing. The cells are the region's ``region_id`` cells (world_v2.md §2.4's one accessor), found once, when
+    every spacing. The cells are the region's ``region_id`` cells (world_model.md §5's one accessor), found once, when
     first read, from ``ids``: a read-only array (the store's owner at rest, its frozen view in a window), so a region
     is a snapshot of the moment it was taken and no holder can write the ids through it."""
 
@@ -71,16 +71,26 @@ class Region(RegionEntry):
         return frozen(self.ids == self.id)
 
 
+def taken(table: Mapping[str, RegionEntry], region: str) -> str | None:
+    """The name in ``table`` that ``region`` clashes with under Maxim's name normalisation (``entity_key``), or None:
+    Maxim resolves an NPC's "crate" to whichever entity normalises to it, so "Crate" and "crate" can't both be named."""
+    return next((r for r in table if entity_key(r) == entity_key(region)), None)
+
+
+def full(table: Mapping[str, RegionEntry]) -> bool:
+    """Whether ``table`` has no id left for another row: ids are given from 1 and never reused (sim_core.md §7)."""
+    return len(table) >= MAX_REGION_ID
+
+
 def new_row(table: Mapping[str, RegionEntry], region: str, footprint: Footprint, *, solid: bool) -> RegionEntry:
-    """The row ``region`` would take in ``table``, or a Refused: its name broken or taken under Maxim's name
-    normalisation, or no id left. Ids are given in naming order from 1 (sim_core.md §7). Writes nothing: the cells'
-    owner adds the row, inside its window."""
+    """The row ``region`` would take in ``table``, or a Refused: its name broken or ``taken``, or the table ``full``.
+    Ids are given in naming order from 1 (sim_core.md §7). Writes nothing: the cells' owner adds the row, inside its
+    window, and stage 2 asks ``taken`` and ``full`` before the window, so the two refuse by one rule."""
     REGION_NAME.convert(region, "a region's name")
-    clash = next((r for r in table if entity_key(r) == entity_key(region)), None)
+    clash = taken(table, region)
     if clash is not None:
         message = f"region {shown(region)} already exists" + ("" if clash == region else f" (as {shown(clash)})")
         raise Refused(message, code=RefusalCode.NAME_TAKEN)
-    rid = len(table) + 1  # no region is ever removed, so the count is the highest id
-    if rid > MAX_REGION_ID:
+    if full(table):
         raise Refused(f"a world holds at most {MAX_REGION_ID} regions", code=RefusalCode.OUT_OF_RANGE)
-    return RegionEntry(rid, footprint, solid)
+    return RegionEntry(len(table) + 1, footprint, solid)  # no region is ever removed, so the count is the highest id

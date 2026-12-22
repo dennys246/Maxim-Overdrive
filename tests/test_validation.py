@@ -11,6 +11,7 @@ import dataclasses
 import math
 from collections.abc import Callable
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import numpy as np
@@ -34,7 +35,7 @@ from simcore.adapters.loaders import (
     read_yaml,
 )
 from simcore.adapters.sem import bridge
-from simcore.core import damage, physics, reductions
+from simcore.core import damage, physics, reductions, regions
 from simcore.core.body.spec import ARCHETYPE
 from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Cutoff, Reaction, Species, Transition
 from simcore.core.config import T3
@@ -49,7 +50,7 @@ from simcore.core.law import STATELESS, LawInputs
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.regions import Footprint
+from simcore.core.regions import Footprint, RegionEntry
 from simcore.core.scene import Box, Cylinder, Scene, SceneItem, Spawn, constructing
 from simcore.core.world import HeatSource
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile
@@ -389,6 +390,35 @@ def test_a_named_region_needs_its_authored_bounds(dx_m, materials):
             solid=True,
         )
     assert Cylinder((0.5, 0.5), 0.2, (0.0, 1.0), "wood").bounds_m == ((0.3, 0.3, 0.0), (0.7, 0.7, 1.0))
+
+
+def test_a_paint_naming_a_taken_region_is_refused_before_anything_changes(materials):
+    """The split's review, A2: `paint` keeps no copy of the name rule; `regions.new_row` refuses for it, and the
+    refusal still comes before any cell or row is written."""
+    g = MaterialGrid.empty((1.0, 1.0, 1.0), materials, dx_m=0.2)
+    x, _, _ = g.mesh()
+    footprint = Footprint(((0, 0, 0), (0.5, 1, 1)), (0.25, 0.5, 0.5))
+    with constructing(g):
+        paint(g, np.broadcast_to(x < 0.5, g.shape), "wood", region="crate", footprint=footprint)
+    material, owners = g.material.copy(), g.field("region_id").copy()
+    with pytest.raises(Refused, match=r"region 'Crate' already exists \(as 'crate'\)") as refused, constructing(g):
+        paint(g, np.broadcast_to(x >= 0.5, g.shape), "steel", region="Crate", footprint=footprint)
+    assert refused.value.code is RefusalCode.NAME_TAKEN
+    assert list(g.regions) == ["crate"]
+    assert (g.material == material).all()
+    assert (g.field("region_id") == owners).all()
+
+
+def test_new_row_writes_nothing_and_gives_the_next_id():
+    """The split's review, Executor N2: `regions.new_row` is pure. It reads a table it can't write (a read-only
+    mapping here) and returns the row the next name would take; `taken` and `full` answer by the same rules."""
+    footprint = Footprint(((0, 0, 0), (1, 1, 1)), (0.5, 0.5, 0.5))
+    table = MappingProxyType({"crate": RegionEntry(1, footprint, True)})
+    assert regions.new_row(table, "wall", footprint, solid=False) == RegionEntry(2, footprint, False)
+    assert dict(table) == {"crate": RegionEntry(1, footprint, True)}
+    assert regions.taken(table, " CRATE ") == "crate"
+    assert regions.taken(table, "wall") is None
+    assert not regions.full(table)
 
 
 def test_an_imagined_objects_size_budget_is_judged_the_same_at_every_rig(spacings, materials):
