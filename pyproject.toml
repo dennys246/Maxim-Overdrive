@@ -319,9 +319,10 @@ forbidden_modules = [
 ]
 ignore_imports = ["simcore.adapters.agents.clock -> time"]
 
-# ...and only the host's channel reaches that clock: no step-path module, nor any other host or protocol module, at
-# any depth (npcs_and_sem.md §1; round 1 DR-S2, AR-S2, AR-S3). The step path is handed a clock, never imports one.
-# Protected is direct imports only, and the sealed set above bans `time` itself.
+# ...and only the host's channel imports that clock: no step-path module, nor any other host or protocol module,
+# imports it (npcs_and_sem.md §1; round 1 DR-S2, AR-S2, AR-S3). The step path is handed a clock, never imports one.
+# Protected sees direct imports only: once the channel imports the clock, a module importing the channel reaches
+# it, which that import must close (delta 1 DR-D1, `checklists.md`). The sealed set above bans `time` itself.
 [[tool.importlinter.contracts]]
 id = "agents-clock-is-the-hosts"
 name = "only the host's agent channel imports the agents' wall clock (npcs_and_sem.md §1)"

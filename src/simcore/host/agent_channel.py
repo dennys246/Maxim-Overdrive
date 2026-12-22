@@ -60,7 +60,8 @@ class WorkerRefusal(IntEnum):
     append-only; the host reads anything else as a crash."""
 
     ARGV = 64  # its argv isn't ``--fd <n> --limits <nofile>,<fsize>,<as>``
-    ENVIRONMENT = 65  # a variable outside the allowlist, one missing, one not at its fixed value, or a flag not -s -P
+    ENVIRONMENT = 65  # a variable outside the allowlist, missing or not at its fixed value, a hash seed outside
+    # [1, HASH_SEED_MODULUS], or a flag not -s -P (delta 1 WI-D5)
     REAL_HOME = 66  # a home variable not its place, or leading out, or ``~`` outside: the real home could be read
     STDIO = 67  # stdin or stdout isn't /dev/null, or a descriptor beyond stdio and the channel is open
     LIMITS = 68  # a hard limit couldn't be set where the OS allows it
@@ -155,8 +156,9 @@ class Worker:
         still running after its drain gets the same; a stderr open even then is a ``WorkerOutlivedItsKill``, raised
         once the worker is reaped. The group is killed only before the worker is reaped: an unreaped worker, even
         exited, keeps its pid, so the group's id can't name another process's group (delta 1 EX-D1, WI-D3, CL-D2).
-        A drain slower than ``timeout_s`` reads as a hung worker, as §11 says, and its status is the kill's. A
-        worker the kernel can't end even then raises ``subprocess.TimeoutExpired`` (CL-D6)."""
+        A drain slower than ``timeout_s`` reads as a hung worker, even one that exited 0; part 8 bounds the drain
+        apart from the kill (CL-D2, `checklists.md`). Every wait is ``timeout_s``, so close can block for four of
+        them. A worker the kernel can't end even then raises ``subprocess.TimeoutExpired`` (CL-D6)."""
         self.channel.close()
         drained = self.stderr.join(timeout_s=timeout_s)
         if not drained:

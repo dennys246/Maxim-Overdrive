@@ -25,7 +25,7 @@ def test_one_npcs_stream_draws_the_same_numbers_every_time():
 
 def test_adding_an_npc_or_a_stream_leaves_every_other_npcs_draws_bit_identical():
     alone = _draws("vera", "percept_noise")
-    for other in ("ada", "zed"):  # built before and after, in either order: no spawn() counter to move
+    for other in ("ada", "zed"):  # other NPCs' streams built between two of vera's: no spawn() counter to move
         _draws(other, "speed_trait")
     assert np.array_equal(_draws("vera", "percept_noise", MORE), alone)
     assert np.array_equal(_draws("vera", "percept_noise"), alone)

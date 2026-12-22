@@ -643,7 +643,16 @@ triggers, under Precedence below (owner, 2026-12-22). Left by its review for lat
 it through the channel (AR-D1, DR-D1); `npc_stream`'s first caller keys percept noise by tick and sensor and pins the
 draws of the distribution it uses (DR-S5, DR-D5); part 8, the production caller, ends every worker's group at host
 shutdown, since a worker in its own session misses the terminal's Ctrl-C (CL-D3), and handles
-`WorkerOutlivedItsKill` (WI-D2).
+`WorkerOutlivedItsKill` (WI-D2). Deferred by the owner (2026-12-22), from the status pass: part 8 bounds `close`'s
+stderr drain apart from its kill, since today a drain slower than `timeout_s` on a loaded host kills a worker that
+exited 0 and raises `WorkerOutlivedItsKill` (CL-D2's open half); and part 8 makes `_kill_group` tell macOS's `EPERM` for
+a zombie-only group from Linux's for a live member it may not signal, since today a setuid program the worker ran
+survives the kill unreported (Linux `EPERM`). Part 4 decides `hash_seed`'s `TypeError` for an out-of-range run seed with
+DD-N3, where the run seed first comes from a log (DR-D4, TB-D2). Part 3's pump budgets `close` at four `timeout_s`
+(join, join, wait, wait), not the three in `delta1_concurrency.md`'s CL-N2 note. Part 3's codec leaf module (AR-N1)
+imports no numpy through `agent_data`'s `Citation` (AR-N5, AR-D2), since the worker loads numpy before its seals today.
+The next edit of `tests/test_agents_worker_seal.py::_closed_within` reports any exception `close` raises, since one
+outside the three it catches reads as a hang today.
 
 **State (part 0, `phase1/agents-design`, 2026-12-19):** the agent half is folded against `reviews/npcs_v3_1/` and
 every format's fields settled, each at its one owner (`reviews/agents_design/README.md` lists them). Its rulings close

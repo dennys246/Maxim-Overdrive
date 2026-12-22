@@ -132,3 +132,39 @@ status-only pass, in which the six delta readers each read the fold commit's dif
 Each was red with its fold removed and green with it back: a home directory linking out admitted (2 failed), the group
 killed after the reap (1 failed), `EPERM` treated as a failure (1 failed), a drain failure leaving stderr open (1
 failed), a shipped stream key renumbered. No worker process outlived the runs.
+
+## Status pass (on 2e64fe9f)
+
+The fold failed the mini's gate once, at 99.99% coverage: CL-D4's `is not None` check had no false branch, and
+2e64fe9f replaced it with `with process:`. The gate then passed on 2e64fe9f. The six delta readers each read the fold's
+diff (e5ebdce1..2e64fe9f) in an export and set statuses only, with no new review; their tables are
+`status_d1_<lens>.md`.
+
+| Status (reviewer's) | Findings |
+|---|---|
+| fixed (14) | EX-D1, EX-D2, AR-D3, AR-D4, WI-D1, WI-D3, WI-D4, CL-D1, CL-D4, CL-D5, CL-D6, TB-D1, DR-D2, DR-D3 |
+| deferred (6) | AR-D1, AR-D2, WI-D2, CL-D3, DR-D1, DR-D5 |
+| rejected (1) | TB-D2 |
+| open (3) | CL-D2 (half: the kill now precedes the reap; a slow drain still kills a clean worker), WI-D5, DR-D4 |
+
+Two readers checked a fold by breaking it: TB-D1 (the `is_relative_to` clause removed, symlinked homes seal) and DR-D2
+(a shipped key renumbered, the pin goes red).
+
+Three of the author's claims above were wrong, and the readers caught each: CL-D2 was claimed fixed and is half fixed;
+"the overstated texts point at the checklist item" is false for WI-D5's comments; AR-D2's "not folded" named no
+trigger.
+
+The owner ruled (2026-12-22): no third fold of code. Deferred by the owner's ruling, each in `checklists.md`'s part 2
+paragraph with its failure scenario: CL-D2's open half and the pass's new Linux `EPERM` item, to part 8; DR-D4 and TB-D2
+(an out-of-range run seed's `TypeError`), to part 4 with DD-N3; AR-D2's trigger (part 3's leaf module); and the
+`_closed_within` item below. Reviewers keep the statuses they set.
+
+The author's edits in the status commit, on the same ruling (text only, no code path): WI-D5's `ENVIRONMENT` comment
+names the hash-seed cause; the streams test's "in either order" comment says what the loop does; the
+`agents-clock-is-the-hosts` comment no longer says "at any depth" and names DR-D1's trigger; `close`'s docstring no
+longer cites §11 for the drain and states the four-`timeout_s` worst case, which the checklist gives part 3's pump in
+place of the CL-N2 note's three.
+
+The readers' other new items: `_closed_within` catches three exception types, so any other one `close` raises reads as
+a hang (Executor, Concurrency; deferred above). The Executor reader ran one read-only `git rev-parse HEAD` in the
+author's worktree, outside its export and against its brief; it returned 2e64fe9f.
