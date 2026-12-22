@@ -72,6 +72,22 @@ ALLOWED: dict[str, dict[str, str]] = {
         "typing": "types only",
         "maxim": "the SEM membrane, the only engine code that imports maxim",
     },
+    # agents part 2: data/agents/'s gate, which reads every file through loaders.read_yaml (ST-S5)
+    "simcore.adapters.agent_files": {"__future__": "postponed annotations"},
+    # the agent step path, a second sealed set (boundaries §3): numbers and digests only
+    "simcore.adapters.agents": {
+        "__future__": "postponed annotations",
+        "hashlib": "sha256: an NPC key's spawn-key word, never hash() (npcs_and_sem.md §3.4)",
+        "numpy": "Philox, SeedSequence and Generator: Overdrive's per-NPC streams",
+    },
+    # ...less its one host-only module: the injected wall clock (npcs_and_sem.md §1)
+    "simcore.adapters.agents.clock": {
+        "__future__": "postponed annotations",
+        "collections": "Callable, a type only",
+        "dataclasses": "the clock's frozen type",
+        "time": "monotonic: the host's one wall clock for the agent line, handed in, never read by the step path",
+        "typing": "HostClock, a Protocol",
+    },
     "simcore.protocol": {
         "__future__": "postponed annotations",
         "collections": "Mapping and Sequence",
@@ -97,6 +113,35 @@ ALLOWED: dict[str, dict[str, str]] = {
         "hashlib": "sha256 for the log's lane chains (sim_core §14, the log's own section); not hash()",
         "types": "MappingProxyType, the log header's empty SEM slots, read-only",
         "typing": "TimeAuthority, a Protocol",
+    },
+    # the NPC worker's spawn (agent_channel.md §2, §3): a fresh interpreter over a socketpair, its stderr drained
+    "simcore.host.agent_channel": {
+        "__future__": "postponed annotations",
+        "collections": "Mapping, a type only",
+        "dataclasses": "the spawned worker's frozen handle",
+        "enum": "WorkerRefusal, the worker's exit statuses",
+        "os": "os.name: the host refuses to spawn off POSIX",
+        "pathlib": "the agent home, its variables' directories made",
+        "socket": "the channel's socketpair",
+        "subprocess": "Popen of a fresh interpreter, -s -P, never multiprocessing (it unpickles)",
+        "sys": "the running interpreter, sys.executable",
+        "threading": "the stderr ring's drain thread and its lock",
+    },
+    # the NPC worker's entry (agent_channel.md §1-§3): its seals, then Maxim's offline latch; the one agent module
+    # that imports maxim (boundaries §8.1)
+    "simcore.host.agent_worker": {
+        "__future__": "postponed annotations",
+        "collections": "Callable, Mapping and Sequence, types only",
+        "dataclasses": "the worker's argv and surroundings, frozen",
+        "errno": "EBADF: a closed descriptor",
+        "maxim": "_offline: the latch it engages before its first frame",
+        "os": "its environment, ~, /dev/null and fstat of its descriptors",
+        "pathlib": "its cwd, the agent home, and the paths its home variables name",
+        "resource": "its hard limits",
+        "signal": "SIGXFSZ ignored, so a write past the file-size limit fails rather than kills it",
+        "socket": "adopting its end of the channel",
+        "stat": "whether stdin and stdout are /dev/null and stderr a pipe",
+        "sys": "argv, flags, platform, stderr and its exit status",
     },
     # the recording environment (boundaries §6.3): what a log says it ran on, reported on replay, never refused
     "simcore.host.environment": {
@@ -238,6 +283,29 @@ _NAMES_HOST_TOKENS = frozenset({
     "os.O_CREAT", "os.O_EXCL", "os.O_WRONLY", "os.fdopen", "os.open", "pathlib.Path", "secrets.token_urlsafe",
 })  # fmt: skip
 
+# agents part 2: the gate, the step path's streams and clock, the worker's spawn and its entry
+_NAMES_AGENT_FILES = frozenset({"__future__.annotations"})
+_NAMES_AGENTS = frozenset({
+    "__future__.annotations", "hashlib.sha256", "numpy.random.Generator", "numpy.random.Philox",
+    "numpy.random.SeedSequence",
+})  # fmt: skip
+_NAMES_AGENTS_CLOCK = frozenset({
+    "__future__.annotations", "collections.abc.Callable", "dataclasses.dataclass", "time.monotonic", "typing.Protocol",
+})  # fmt: skip
+_NAMES_HOST_AGENT_CHANNEL = frozenset({
+    "__future__.annotations", "collections.abc.Mapping", "dataclasses.dataclass", "enum.IntEnum", "os.name",
+    "pathlib.Path", "socket.socket", "socket.socketpair", "subprocess.DEVNULL", "subprocess.PIPE", "subprocess.Popen",
+    "subprocess.TimeoutExpired", "sys.executable", "threading.Lock", "threading.Thread",
+})  # fmt: skip
+_NAMES_HOST_AGENT_WORKER = frozenset({
+    "__future__.annotations", "collections.abc.Callable", "collections.abc.Mapping", "collections.abc.Sequence",
+    "dataclasses.dataclass", "errno.EBADF", "maxim._offline", "maxim._offline.engage", "maxim._offline.is_offline",
+    "os.devnull", "os.environ", "os.fstat", "os.path.expanduser", "os.stat", "pathlib.Path", "pathlib.Path.cwd",
+    "resource", "resource.RLIM_INFINITY", "resource.getrlimit", "resource.setrlimit", "signal.SIGXFSZ",
+    "signal.SIG_IGN", "signal.signal", "socket.AF_UNIX", "socket.SOCK_STREAM", "socket.socket", "stat.S_ISCHR",
+    "stat.S_ISFIFO", "sys.argv", "sys.exit", "sys.flags", "sys.platform", "sys.stderr",
+})  # fmt: skip
+
 # path arithmetic and the rig-name check
 _NAMES_DATA = frozenset({
     "__future__.annotations", "pathlib.Path", "re.compile",
@@ -246,9 +314,14 @@ EXTERNAL_NAMES: dict[str, frozenset[str]] = {
     "simcore.core": _NAMES_CORE,
     "simcore.adapters.loaders": _NAMES_LOADERS,
     "simcore.adapters.sem": _NAMES_SEM,
+    "simcore.adapters.agent_files": _NAMES_AGENT_FILES,
+    "simcore.adapters.agents": _NAMES_AGENTS,
+    "simcore.adapters.agents.clock": _NAMES_AGENTS_CLOCK,
     "simcore.protocol": _NAMES_PROTOCOL,
     "simcore.protocol.strict_json": _NAMES_STRICT_JSON,
     "simcore.host": _NAMES_HOST,
+    "simcore.host.agent_channel": _NAMES_HOST_AGENT_CHANNEL,
+    "simcore.host.agent_worker": _NAMES_HOST_AGENT_WORKER,
     "simcore.host.environment": _NAMES_HOST_ENVIRONMENT,
     "simcore.host.server": _NAMES_HOST_SERVER,
     "simcore.host.tokens": _NAMES_HOST_TOKENS,
@@ -290,7 +363,7 @@ def external_name_violations(module: str, source: str) -> list[str]:
 
 
 # Gate modules: code elsewhere imports from these only the names in their __all__.
-GATES = ("simcore.adapters.loaders", "maxim_overdrive.data")
+GATES = ("simcore.adapters.loaders", "simcore.adapters.agent_files", "maxim_overdrive.data")
 
 # The modules that hold a path for the game, and every attribute each may use (delta rounds 4 and 5): path
 # arithmetic, and the few calls each makes on values that aren't paths. Any other method on a path could open it.

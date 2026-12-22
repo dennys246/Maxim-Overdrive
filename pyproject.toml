@@ -194,6 +194,7 @@ name = "the SEM membrane reads frames and writes through its port only (boundari
 type = "forbidden"
 source_modules = ["simcore.adapters.sem", "simcore.adapters.sem.**"]
 forbidden_modules = [
+    "simcore.core.agent_data",
     "simcore.core.body", "simcore.core.body.need_files", "simcore.core.body.spec",
     "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.motion", "simcore.core.body.part",
     "simcore.core.body.paths", "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.world",
@@ -293,10 +294,40 @@ allowed_importers = [
 
 [[tool.importlinter.contracts]]
 id = "maxim-through-adapters"
-name = "only the SEM membrane imports maxim (boundaries §8.1)"
+name = "only the SEM membrane and the NPC worker's entry import maxim (boundaries §8.1; agent_channel.md §1)"
 type = "protected"
 protected_modules = ["maxim"]
-allowed_importers = ["simcore.adapters.sem"]
+allowed_importers = ["simcore.adapters.sem", "simcore.host.agent_worker"]
+
+# The agent step path is a second sealed set (boundaries §3, DR-S10; npcs_and_sem.md §1): the core's banned list,
+# less the one host-only module for timeouts, whose clock import alone is ignored. tests/test_tooling_config.py holds
+# the list to sealed-core's.
+[[tool.importlinter.contracts]]
+id = "agents-step-path-sealed"
+name = "the agent step path imports no clock, entropy, OS, file IO, concurrency or Maxim (boundaries §3)"
+type = "forbidden"
+source_modules = ["simcore.adapters.agents", "simcore.adapters.agents.**"]
+forbidden_modules = [
+    "time", "timeit", "datetime", "zoneinfo", "random", "secrets", "uuid",
+    "os", "importlib", "sys", "platform", "locale", "signal", "gc", "weakref", "ctypes",
+    "pathlib", "io", "yaml", "json", "tempfile", "shutil", "glob", "pickle", "marshal", "shelve", "dbm", "sqlite3",
+    "mmap", "logging", "builtins", "codecs", "fileinput", "linecache", "tokenize", "zipfile", "tarfile", "gzip",
+    "bz2", "lzma",
+    "threading", "_thread", "asyncio", "concurrent", "multiprocessing", "subprocess", "queue", "sched",
+    "socket", "select", "selectors", "ssl", "http", "urllib", "websockets",
+    "maxim",
+]
+ignore_imports = ["simcore.adapters.agents.clock -> time"]
+
+# ...and no step-path module reaches that clock: it is handed one (npcs_and_sem.md §1). Modules, not packages:
+# tests/test_tooling_config.py holds the sources to every module of the package but the clock.
+[[tool.importlinter.contracts]]
+id = "agents-step-path-has-no-clock"
+name = "no agent step-path module imports the host's wall clock (npcs_and_sem.md §1)"
+type = "forbidden"
+source_modules = ["simcore.adapters.agents", "simcore.adapters.agents.streams"]
+forbidden_modules = ["simcore.adapters.agents.clock"]
+as_packages = false
 
 [[tool.importlinter.contracts]]
 id = "tests-out"
@@ -328,6 +359,9 @@ ignore_missing_imports = true
 [tool.coverage.run]
 source = ["src", "scripts"]  # by directory, so a new package under src/ is measured without an edit here
 branch = true
+# Coverage follows the child (ST-S2): an NPC worker runs only in a process the tests spawn, so coverage's own patch
+# measures it. Its variables reach the worker only through the allowlist, by name (agent_channel.COVERAGE_VARIABLES).
+patch = ["subprocess"]
 
 [tool.coverage.report]
 fail_under = 100

@@ -2,7 +2,7 @@
 
 **Status:** split out of `npcs_and_sem.md` §6.6 by agent line part 0 (O241), whose review is
 `reviews/agents_design/`; that round's finding ids (Exec, Arch, Wire, TB3, ATR, DET) are cited where they bound a
-rule. Reviewed whole in part 0's delta round (`delta1_*.md` there) and folded. The `codec.kinds` marker that part 0's brief (its exit test) looks
+rule. The `codec.kinds` marker that part 0's brief (its exit test) looks
 for in `npcs_and_sem.md` moved here with the channel (§6).
 
 **What it owns** (one owner per contract, B36): the channel's modules, the worker process and its environment,
@@ -22,9 +22,11 @@ and every frame it receives, decoded through `agent_channel`'s codec. It is the 
 
 ## 2. The process (Exec B1, TB3-B1)
 
-`subprocess.Popen([sys.executable, "-s", "-P", "-m", "simcore.host.agent_worker", "--fd", <n>], env=<allowlist>,
+`subprocess.Popen([sys.executable, "-s", "-P", "-m", "simcore.host.agent_worker", "--fd", <n>, "--limits",
+<nofile>,<fsize>,<as>], env=<allowlist>,
 cwd=<agent home>, stdin=DEVNULL, stdout=DEVNULL, stderr=PIPE, close_fds=True, pass_fds=(<n>,))` over a
-`socket.socketpair()`. The host closes its copy of the child end at once and reaps with `wait()` (ATR-N1). The pump
+`socket.socketpair()`; `--limits` carries `data/agents/worker.yaml`'s rlimits, set hard before the first frame
+(O254). The host closes its child end at once and reaps with `wait()` (ATR-N1). The pump
 drains stderr into a 64 KiB ring per agent, oldest bytes dropped, never written to disk, cleared by a purge.
 
 - Never `-I`: it implies `-E`, which ignores `PYTHONHASHSEED` (ATR-B1). `-s -P` keeps the agent home, which the

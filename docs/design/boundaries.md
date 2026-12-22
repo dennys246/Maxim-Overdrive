@@ -117,15 +117,16 @@ module sits inside the core (`core/body`, `core/stimuli`) is `sem_stimuli.md` §
 ## 3. The sealed core (B-3)
 
 - **Rule:** the core is the code that runs on the simulation lane: layers 0–6 (§2.2). It is defined by exclusion,
-  matching today's scan: every engine module except an explicit non-simulation list (`engine.loaders`,
-  `engine.encoding`, `engine.protocol`, `engine.adapters`, `engine.tiers`, `engine.host`, `engine.verify`) (S4, D-B1).
+  matching today's scan: every `simcore` module except an explicit non-simulation list (`simcore.adapters.loaders`,
+  `simcore.protocol.encoding`, `simcore.protocol`, `simcore.adapters`, `simcore.protocol.tiers`, `simcore.host`,
+  `simcore.verify`) (S4, D-B1).
 - **The writers are inside it.** The bridge's write half (`apply`, `_strike`, `_ignite`, douse) moves into
-  `engine.sim` as the intent applier. An `imagine` intent's stage 2 is `imagination.judge` (§5.3). A non-vacuity
+  `simcore.core.applier`, the intent applier. An `imagine` intent's stage 2 is `imagination.judge` (§5.3). A non-vacuity
   test asserts that every function assigning into a cell array, `regions` or `sources` is defined in a core module
   (D-B1).
 - **Agents are not in the core** (O3, O6, BF-2). The core defines `AgentPort` (§7.1) and never imports `maxim`.
-  Agents run on the agent lane (§7.1) through `engine.adapters.agents`.
-- **A second sealed set: the agent step path (foundations DR-S10).** `engine.adapters.agents` is under the same banned list and AST scan as the core (wall ceilings are
+  Agents run on the agent lane (§7.1) through `simcore.adapters.agents`.
+- **A second sealed set: the agent step path (DR-S10).** `simcore.adapters.agents` is under the same banned list and AST scan as the core (wall ceilings are
   `agent_channel.md` §11's, in the host), and the tripwire also runs
   on the agent lane's thread. It owns the strip, the push, per-NPC noise and step scheduling, which decide dial
   invisibility and tier-2 reruns, so a `time.monotonic()` there must go red. Each entry is proven by a planted call.
@@ -525,14 +526,14 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 
 ### 7.1 `AgentPort` and the agent lane (O3, O6; foundations Arch B1, B3, DR-B1, Wire B2, B3)
 
-The core defines the port; `engine.adapters.agents` implements it; the **host** calls it. Detail of the embeddable
+The core defines the port; `simcore.adapters.agents` implements it; the **host** calls it. Detail of the embeddable
 contract Maxim must offer is in `npcs_and_sem.md` §6.1.
 
 **One port, called by the host (`npcs_and_sem.md` O6a, superseding the v2 split of foundations Arch B3):**
 
 | Interface | Defined in | Called by | Calls |
 |---|---|---|---|
-| `AgentPort` | `engine.sim` | the host | `npcs_and_sem.md` §6.6's one signature (O39) |
+| `AgentPort` | `simcore.core` | the host | `npcs_and_sem.md` §6.6's one signature (O39) |
 
 - **`StepOutput`** is a frozen value, `agent_channel.md` §6's `step_output`.
   The agent never applies anything and never runs on its own thread (O6): `settle` is the only writer, host-called,
@@ -544,7 +545,7 @@ contract Maxim must offer is in `npcs_and_sem.md` §6.1.
   tool call is an intent, and its result comes back as the next tick's follow-up.
 - **The membrane factory** takes a frame source and returns intents in `StepOutput`, never `World` (foundations Arch
   S3, Wire B2).
-- **The host's thinking lane** in `engine.host` executes request values, by deadline, writing the response cache, with
+- **The host's thinking lane** in `simcore.host` executes request values, by deadline, writing the response cache, with
   cancel as a reply. It is the only path to a model and owns placement; host-owned gateways make the calls through
   Maxim's backends, never its router (`inference_placement.md`, `inference_gateway.md`).
 
@@ -630,18 +631,18 @@ Fields and tests laid now (detail and test designs in `npcs_and_sem.md` §2–§
 
 | Adapter | Package | Surface |
 |---|---|---|
-| SEM membrane | `engine.adapters.sem` | bodies, percepts, acts (`Entity`, `Modulator`, `SensorReading`, `ModulatorResult`, `AffordanceSchema`) |
-| Agent stepping | `engine.adapters.agents` | host-called `step`, `think` and `settle`, the request/reply values (model calls run by the host, never injected into Maxim), the worker's step path (§3), the tool-roster check, the per-agent home, clock and RNG injection, the experience driver, agent-state save (foundations Arch B3, DR-B2) |
-| Inference gateways | `engine.adapters.inference` | backends and types of `maxim.models.language`, never calling `LLMRouter` (`inference_gateway.md` §1) |
+| SEM membrane | `simcore.adapters.sem` | bodies, percepts, acts (`Entity`, `Modulator`, `SensorReading`, `ModulatorResult`, `AffordanceSchema`) |
+| Agent stepping | `simcore.adapters.agents` | host-called `step`, `think` and `settle`, the request/reply values (model calls run by the host, never injected into Maxim), the worker's step path (§3), the tool-roster check, the per-agent home, clock and RNG injection, the experience driver, agent-state save; `maxim` is imported by `simcore.host.agent_worker` alone (`agent_channel.md` §1; Arch B3, DR-B2) |
+| Inference gateways | `simcore.adapters.inference` | backends and types of `maxim.models.language`, never calling `LLMRouter` (`inference_gateway.md` §1) |
 | NPC authoring | game, when it exists | `AgentFactory`, seed memory, the arc loader |
 | Experiment harness | Maxim-owned (`npcs_and_sem.md` §10) | the experiment and ledger tooling |
 
 - **Enforced** by import-linter's `protected` contract on `maxim` (allowed importers listed; verified on 2.15 without
   pymaxim installed; the gate pins 2.17, `constraints/py3.12.txt`), plus a lint comparing each adapter's imported
   symbols against its declared list.
-- **As built,** `maxim-through-adapters` allows `simcore.adapters.sem` alone. Each adapter joins `allowed_importers`
-  by name, with its test, when it is built: `simcore.host.agent_worker` (`agent_channel.md` §1) and `engine.adapters.inference`
-  (`inference_gateway.md` §1). Once the adapter is split, the host imports Maxim's types only through
+- **As built,** `maxim-through-adapters` allows `simcore.adapters.sem` and `simcore.host.agent_worker` (agents part 2).
+  `simcore.adapters.inference` joins by name, with its test, when built (`inference_gateway.md` §1). Once the adapter
+  is split, the host imports Maxim's types only through
   `simcore/adapters/sem/_compat.py`, and `maxim` itself only in workers and inference gateways (`agent_channel.md` §1).
 - **New root packages are not covered automatically** (foundations X-12, verified): grimp builds no graph for a root
   not listed in `root_packages`, so an unlisted `game` importing `maxim` passed. A test asserts `root_packages` equals

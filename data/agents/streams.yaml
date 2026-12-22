@@ -1,0 +1,10 @@
+# Overdrive's per-NPC random streams (npcs_and_sem.md §3.4): each name's fixed key, a spawn-key word under the agent
+# namespace. Never renumber a stream: its NPCs' draws would change. A name holds no ':'.
+version: 1  # the agent streams format (simcore.core.agent_data.AGENT_STREAMS)
+streams:
+  percept_noise:
+    key: 1
+    provenance: {key: {tag: engineering, source: "npcs_and_sem.md §3.4: percept noise, keyed (npc, stream, tick, sensor)"}}
+  speed_trait:
+    key: 2
+    provenance: {key: {tag: engineering, source: "npcs_and_sem.md §3.4: the speed trait"}}

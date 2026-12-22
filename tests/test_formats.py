@@ -25,6 +25,14 @@ import maxim_overdrive
 import simcore
 from simcore.core import frames
 from simcore.core import schema as schema_module
+from simcore.core.agent_data import (
+    AGENT_STREAMS,
+    THOUGHT_BUDGET,
+    WORKER_LIMITS,
+    StreamKeys,
+    ThoughtBudget,
+    WorkerLimits,
+)
 from simcore.core.body.need_files import COUPLING_FILE, NEED_FILE, CouplingFile, NeedFile
 from simcore.core.body.spec import ARCHETYPE, BODY_INSTANCE, Archetype, BodyInstance
 from simcore.core.chemistry import CHEMISTRY, Chemistry
@@ -146,6 +154,10 @@ SAMPLES: dict[str, tuple[Format, dict[str, Any], Callable[[Any], object]]] = {
         _yaml("tests/fixtures/needs/probe.yaml"),
         lambda doc: NeedFile.from_document(doc, name="probe"),
     ),
+    # agents part 2 (ST-S5): data/agents/'s three files
+    "agent worker limits": (WORKER_LIMITS, _yaml("data/agents/worker.yaml"), WorkerLimits.from_document),
+    "agent thought budget": (THOUGHT_BUDGET, _yaml("data/agents/thought_budget.yaml"), ThoughtBudget.from_document),
+    "agent streams": (AGENT_STREAMS, _yaml("data/agents/streams.yaml"), StreamKeys.from_document),
     "coupling file": (
         COUPLING_FILE,
         _yaml("tests/fixtures/needs/couplings/probe_coupling.yaml"),

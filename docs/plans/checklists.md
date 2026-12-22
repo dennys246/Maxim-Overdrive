@@ -627,6 +627,18 @@ Each item is a test to write in the step named.
 parts, with what each waits on, in `docs/design/reviews/agents_audit/audit.md` §3, its one owner; each approved part
 has a brief (`agents_*.md` in `docs/plans/next_steps/`). BF5's mechanism was probed: OD-I15.
 
+**State (part 2, `phase1/agents-worker`, 2026-12-21):** the worker is built where the contract puts it (O253):
+`simcore.host.agent_channel` spawns it and `simcore.host.agent_worker` seals it. Its seals are each tested as its exit
+status in `tests/test_agents_worker_seal.py`: the allowlist, the agent home (red-first test 2), stdio, hard limits,
+the latch, the pair that survives the latch, the stderr ring and EFBIG. Real Maxim stays off pytest's process
+(`tests/conftest.py`, after every test). There is one agent per worker, and `data/agents/` has its tagged files and
+gate. The per-NPC Philox streams and the injected host clock are `simcore.adapters.agents`, a second sealed set.
+Coverage follows the child. Of the items deferred to part 2 below, D-N2, D-N3 and Executor N5 are done, and so is
+A-N1 for §3, §7.1 and §8.1. DD-N4 (the reference child of `hello.hash_probe`) needs `hello` and moves to part 3,
+"once per host process" being what can be built. D-N4's value refusals all need the codec, and move to part 3, except
+the OS-level one: a write past the file-size limit fails and the worker lives. The `socketpair` residual goes to the
+upstream lane (lesson 87).
+
 **State (part 0, `phase1/agents-design`, 2026-12-19):** the agent half is folded against `reviews/npcs_v3_1/` and
 every format's fields settled, each at its one owner (`reviews/agents_design/README.md` lists them). Its rulings close
 items other sections track: guest text's Unicode pin (step 7; `npcs_and_sem.md` §6.6); a refused agent build's line form (5b: the

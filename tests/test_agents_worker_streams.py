@@ -1,0 +1,78 @@
+"""Overdrive's per-NPC streams (npcs_and_sem.md §3.4; checklists "Determinism" ST-S3; agents part 2): keyed by stable
+identity, never by order, so adding an NPC or a stream leaves every other NPC's draws bit-identical; an NPC key holding
+a ``:`` is refused as ``bad_identity_key`` (step 3b)."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from simcore.adapters.agents.streams import AGENT_NAMESPACE, WORLD_NAMESPACE, npc_stream, npc_word
+from simcore.core.agent_data import StreamKeys
+from simcore.core.refusals import RefusalCode, Refused
+
+KEYS = StreamKeys({"percept_noise": 1, "speed_trait": 2})
+MORE = StreamKeys({"percept_noise": 1, "speed_trait": 2, "gait": 3})
+
+
+def _draws(npc: str, stream: str, keys: StreamKeys = KEYS, run_seed: int = 7) -> np.ndarray:
+    return npc_stream(run_seed=run_seed, npc_key=npc, stream=stream, keys=keys).random(8)
+
+
+def test_one_npcs_stream_draws_the_same_numbers_every_time():
+    assert np.array_equal(_draws("vera", "percept_noise"), _draws("vera", "percept_noise"))
+
+
+def test_adding_an_npc_or_a_stream_leaves_every_other_npcs_draws_bit_identical():
+    alone = _draws("vera", "percept_noise")
+    for other in ("ada", "zed"):  # built before and after, in either order: no spawn() counter to move
+        _draws(other, "speed_trait")
+    assert np.array_equal(_draws("vera", "percept_noise", MORE), alone)
+    assert np.array_equal(_draws("vera", "percept_noise"), alone)
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        (("vera", "percept_noise", 7), ("vera", "speed_trait", 7)),
+        (("vera", "percept_noise", 7), ("ada", "percept_noise", 7)),
+        (("vera", "percept_noise", 7), ("vera", "percept_noise", 8)),
+    ],
+)
+def test_streams_differ_by_npc_by_stream_and_by_run_seed(a, b):
+    assert not np.array_equal(_draws(a[0], a[1], run_seed=a[2]), _draws(b[0], b[1], run_seed=b[2]))
+
+
+def test_a_stream_is_philox_under_the_agent_namespace_never_the_worlds():
+    gen = npc_stream(run_seed=7, npc_key="vera", stream="percept_noise", keys=KEYS)
+    assert isinstance(gen.bit_generator, np.random.Philox)
+    seed = gen.bit_generator.seed_seq
+    assert isinstance(seed, np.random.SeedSequence)
+    assert seed.spawn_key == (AGENT_NAMESPACE, npc_word("vera"), 1)
+    assert AGENT_NAMESPACE != WORLD_NAMESPACE
+
+
+def test_an_npc_word_is_the_first_8_bytes_of_its_sha256_not_hash():
+    assert npc_word("vera") == int.from_bytes(__import__("hashlib").sha256(b"vera").digest()[:8], "big")
+
+
+@pytest.mark.parametrize("npc", ["a:b", "vera:percept_noise", "", " vera", 7])
+def test_an_npc_key_holding_a_colon_or_not_a_key_is_refused_as_bad_identity_key(npc):
+    with pytest.raises(Refused) as e:
+        npc_stream(run_seed=7, npc_key=npc, stream="percept_noise", keys=KEYS)
+    assert e.value.code is RefusalCode.BAD_IDENTITY_KEY
+
+
+@pytest.mark.parametrize(
+    ("seed", "code"),
+    [
+        (-1, RefusalCode.OUT_OF_RANGE),
+        (2**53, RefusalCode.OUT_OF_RANGE),
+        (1.0, RefusalCode.NOT_INT),
+        (True, RefusalCode.NOT_INT),
+    ],
+)
+def test_a_run_seed_outside_0_to_2_to_the_53_is_refused(seed, code):
+    with pytest.raises(Refused) as e:
+        npc_stream(run_seed=seed, npc_key="vera", stream="percept_noise", keys=KEYS)
+    assert e.value.code is code

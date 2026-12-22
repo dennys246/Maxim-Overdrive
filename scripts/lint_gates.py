@@ -24,8 +24,17 @@ import ast
 from dataclasses import dataclass
 
 from gate_row import Gate
-from gate_rows import GATE_MODULES, GATES
+from gate_rows import GATE_MODULES as _MODULES
+from gate_rows import GATES as _ROWS
+from gate_rows_agents import AGENT_GATE_MODULES, AGENT_GATES
 from lint_inputs import INPUT_GATES
+
+# The agent line's rows live in their own table, so no part grows gate_rows.py (agents part 2); a row both define is a
+# programming error, not a choice between them.
+if _both := sorted(set(_ROWS) & set(AGENT_GATES)):
+    raise TypeError(f"gate rows defined in both tables: {_both}")
+GATE_MODULES = (*_MODULES, *AGENT_GATE_MODULES)
+GATES = {**_ROWS, **AGENT_GATES}
 
 KINDS = {"authentication", "authorization", "validation"}
 # The members of Maxim's SEM protocols (maxim.embodiment.sem); tests/test_lint_gates.py holds them to Maxim's own.

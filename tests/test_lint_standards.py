@@ -37,6 +37,7 @@ _load("lint_inputs")  # lint_standards imports these siblings by name
 _load("gate_row")
 _load("gate_rows_bodies")
 _load("gate_rows")
+_load("gate_rows_agents")  # lint_gates merges the agent line's rows (agents part 2)
 _load("lint_gates")
 _load("lint_contracts")
 _load("lint_ids")

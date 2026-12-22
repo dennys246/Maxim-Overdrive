@@ -101,7 +101,8 @@ On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Ch
 - `src/simcore/adapters/`: `loaders.py` (the file gates: material table, action limits, strict YAML, and `DataPath`,
   the only kind of path the game's data locator hands out) and
   `sem/bridge.py` (the membrane's gate half: environment regions as Maxim SEM Entities, reading frames and writing
-  through a submit-and-step `Port`; the only engine code that imports `maxim`)
+  through a submit-and-step `Port`; with `simcore.host.agent_worker`, the NPC worker's entry, one of the two engine
+  modules that import `maxim`, boundaries §8.1)
 - `src/simcore/protocol/`: what the client receives: `tiers.py` (rig profiles as rendering tiers, no physics),
   `encoding.py` (`snapshot` of a published frame, display quantization), `strict_json.py` (the wire's one JSON
   parser: integers below 2⁵³, no repeated keys), `messages.py` (decode and stage 1 of client messages),
@@ -297,9 +298,10 @@ prints how many rules a check enforces and how many only review holds.
 ### Game engineering
 
 - **Determinism.** The same scene, grid spacing and intents give bit-identical state on one machine. Across machines
-  only the outcome class is promised, as across grid spacings. Randomness, when it arrives, comes from one seeded
-  `numpy.random.Generator` owned by `World`. Time comes from `Simulation.step`'s integer tick, never the wall
-  clock. No builtin `hash()` in the simulation. Guard:
+  only the outcome class is promised, as across grid spacings. The world's randomness, when it arrives, comes from
+  one seeded `numpy.random.Generator` owned by `World`; an NPC's from keyed per-NPC streams (`Philox`,
+  `simcore.adapters.agents.streams`) from the same run seed, never by spawn order (npcs_and_sem.md §3.4). Time
+  comes from `Simulation.step`'s integer tick, never the wall clock. No builtin `hash()` in the simulation. Guard:
   `tests/test_determinism.py::test_runs_in_processes_with_different_hash_seeds_agree`,
   `tests/test_determinism.py::test_the_simulation_and_tests_have_no_hidden_sources_of_nondeterminism`
 - **Replays are first-class.** The intent log plus the scene, the data files and the grid spacing reproduce any
