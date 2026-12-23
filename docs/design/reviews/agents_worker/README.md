@@ -179,5 +179,6 @@ the fix and passes after it. The macOS 3.12 job was cancelled for runner capacit
 Executor and Architecture read c26a2e24's diff (`delta2_<lens>.md`): no BLOCKER or SHOULD-FIX, no other `sys.platform`
 site mypy narrows, and one NIT both found, AR2-1 = EX2-1: nothing tested that `seal` hands `set_limits` its
 surroundings' OS (a planted `"darwin"` stayed green). Folded on the coordinator's ruling, with
-`test_seal_hands_set_limits_the_os_its_surroundings_name`, which a planted `"darwin"` or `sys.platform` turns red. Its
-status is for a reader to set.
+`test_seal_hands_set_limits_the_os_its_surroundings_name`, which a planted `"darwin"` or `sys.platform` turns red.
+An Executor reader set it **fixed** (`delta2_fold_status.md`): each planted mutant failed on the test's own assertion,
+and the restored code passed.
