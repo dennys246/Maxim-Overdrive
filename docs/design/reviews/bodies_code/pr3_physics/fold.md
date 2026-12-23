@@ -109,3 +109,27 @@ of 2026-12-21 is recorded as O266. Plant proofs named below were run on the fold
   `held.py` instead, whose inline check is the same rule, since nothing else called `pays`; the owner accepted it
   (2026-12-23).
 - The 3a commit's crate-lag margin stays thin: 15.7% against 15%, red by 3.5 s.
+
+## The delta round on a581d600
+
+Eight readers, one per lens, in an export of a581d600 (after `prepush: PASS a581d60035c3`, every tier); reports in
+`delta/`. **The readers set round 1's statuses** (O25): every finding `fixed`, or `deferred` or `rejected` with the
+reason accepted, except Physics N4, which they left `open` (an `ignite` sentence still read as current). No new
+BLOCKER. The rounds stop here; the folds below are **the author's**, after the round, and no reader has checked them.
+
+| New finding | Author's status | Where |
+|---|---|---|
+| A joiner's read of another need's field depends on need order; §4.1's new sentence is false (Architecture S1, Bio-faithful S1, Determinism N-1, Executor S-1) | fixed | `PointsDraft.found`: the need laws read one view taken after the records and motion, before any law writes, a joiner at its join's values; `tests/test_need_run.py::test_a_joiner_reads_another_need_s_store_as_its_join_set_it_though_that_need_stepped_first`, red with the old `held` |
+| `ticks` is not in the closed unit vocabulary (Architecture S2) | fixed | `fields.UNITS` gains `ticks` beside the other counts; `tests/test_need_laws.py::test_every_field_a_need_registry_assembles_has_a_unit_of_the_closed_vocabulary`, red without it |
+| A joiner's effector mean is untested (Bio-faithful S2, Executor N-1) | fixed | `test_a_joiner_s_first_effector_mean_is_over_the_ticks_it_lived`, red with the mean over the full period |
+| An item resting on the extent's top face crashes every later imagine (Trust TB2-1) | fixed | `stage2.room_for`: that point is in the cell above, outside the world, so no edit fills it; `tests/test_bodies.py::test_room_for_passes_an_item_resting_on_the_extent_s_top_face`, red without the guard. Whether a body may stand with its head above the extent (tile §2.3's predicate checks x and y only) is open for 3b's design, not ruled (owner, 2026-12-23; checklists) |
+| Physics N4, the gap's `ignite` sentence | fixed | the gap's opening marks the 900 s values as `ignite`'s and gives `kindle`'s |
+| The linear bars omit their reference's rounding; mixed units (Physics NIT 1) | fixed | one more `STEP_ERROR_G` each; the comment in grams |
+| "The coarsest rig lags in the burn" (Physics NIT 2) | fixed in part | the gate's reason says the 0.7 crossing; the gap's title, its id's source, stays |
+| `grid_points` counted beside the calls (Performance NIT 1) | fixed | counted inside `_walkable_points`; ten extra calls turn the perf test red |
+| The perf test's 0.1 m reference costs seconds (Performance NIT 2) | fixed | the reference legs at 0.2 m only; `test_walk`'s leg test covers them |
+| Dropped "(derived)" tags and "1.0% slow" (Architecture, Wire NIT) | fixed | restored; tile §3.1's held-direction line moves into §2.3's precedence (5221 words, main's 5221) |
+| §8.2's sweat example and coupling arity (Bio-faithful NITs) | fixed | "delivered sweat below `sweat_rate`'s command"; "the plant inputs it writes, each one's only writer" (5368 words) |
+| A stale "PR 3" for PR (1)'s Bio tests (Bio-faithful NIT) | fixed | the checklist line names 3b, O263 R3. `item_types.py`'s `held_type` names the designed row, which lands in PR (4) |
+| §4.1 and `NeedLaw.step`'s comment disagree in scope (Architecture NIT) | fixed | one rule, one view |
+| Member 8's "to the last bit" test compares rows before packing (Determinism N-2) | open | the golden-bytes test covers the packing; a rename is left for 3b's member-8 form decision |

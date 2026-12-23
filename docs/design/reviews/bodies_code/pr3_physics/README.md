@@ -42,4 +42,5 @@ On the brief's points, as the readers found them: point 2 confirmed by Trust bou
 divergence that §8.2 does not record (Architecture A3, Bio-faithful S2); point 3 found the gated crossing entangled
 with the burnt-fuel gap (Physics SF-1); point 5 found the fields have no writer at all (Architecture A4, Wire W4).
 
-The fold, and each finding's status, follow in `fold.md` and the delta round (O25: a reviewer sets each status).
+The fold, and each finding's status, follow in `fold.md`. The delta round's eight reports, on a581d600, are in
+`delta/`: its readers set round 1's statuses (O25), and `fold.md`'s last section folds what they found.

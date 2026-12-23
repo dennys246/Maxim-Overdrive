@@ -934,6 +934,20 @@ def test_a_solid_may_be_imagined_where_a_held_item_was_last_let_go():
     assert _step(sim, record(box, "box", tick=sim.tick, seq=1, actor=9)).outcomes[0].success
 
 
+def test_room_for_passes_an_item_resting_on_the_extent_s_top_face():
+    """Delta Trust TB2-1 (PR 3a): a body may stand on the top cell layer and drop its item there, at z = the extent's
+    top. That point is in the cell above, outside the world, so no edit can bury it; every imagine crashed the tick."""
+    sim = _world()
+    _joined(sim)
+    t = sim._body.start(sim.tick, tick_us=sim.config.tick_us, grid=world_of(sim).grid)
+    shape = world_of(sim).grid.shape
+    (item,) = [r for r in t.items.rows.values() if r.holder == 0][:1]
+    t.items.set(item, pos_mm=(item.pos_mm[0], item.pos_mm[1], shape[2] * t.solids().dx_mm))
+    solid = np.zeros(shape, dtype=np.bool_)
+    solid[:, :, -1] = True  # the top layer itself, under the item
+    stage2.room_for(t, solid)
+
+
 @pytest.mark.parametrize(
     ("cell", "message"),
     [((15, 6, 2), "item 1 rests there"), ((3, 10, 3), "actor 1's body stands there"), ((3, 10, 12), None)],

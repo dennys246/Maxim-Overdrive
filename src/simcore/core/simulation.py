@@ -381,7 +381,7 @@ class Simulation:
             outcomes = tuple(self._applier.apply_record(r, t, sources=sources, resolve=resolve) for r in batch)
             motion.step(t, sources)  # step 2: bodies move, items rest, expired pilots end
             exposure.end_tick(tick, sources)
-            held = self._body.points  # other needs' fields and plant inputs as the tick found them (bodies.md §8.2)
+            held = t.points.found()  # other needs' fields and plant inputs as the tick found them (§4.1, O263 R1)
             self._physics.run_tick(self._config.tick_seconds, cells=cells, tick=tick, store=t.points, held=held)
             lanes = self._lane_digests()  # §4.1's step 4: what the tick's stimuli read, before physics
             if physics:

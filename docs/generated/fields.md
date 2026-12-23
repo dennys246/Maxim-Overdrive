@@ -73,6 +73,7 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `objects` | a count of objects |
 | `primitives` | a count of primitives |
 | `segments` | a count of segments |
+| `ticks` | a count of ticks |
 
 | Input | appended by | resolved by | ended by |
 |---|---|---|---|

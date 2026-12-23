@@ -63,7 +63,7 @@ by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation st
 
 - **A posture is world state, from a closed, ordered per-archetype list; a body joins in the first.** Each declares
   its cylinder's height (radius: the archetype's), a walking speed, loaded as a step in whole mm per tick, at
-  least 2 mm and under the radius (tile §2.3: no tunnelling), and each site set's positions and normals, inside the
+  least 2 mm, under the radius (tile §2.3: no tunnelling), and each site set's positions and normals, inside the
   cylinder. **Every
   posture has the same site sets with the same points** (ids, count, depths, areas), so tissue's columns carry across
   a change; the loader refuses otherwise. **Reach** is within the posture's `reach_m` of either shoulder site
@@ -305,13 +305,13 @@ their parameters:
   with their wire column, decided each tick in the simulation lane, their state world state (tile §4's dial rule).
 
 **A coupling** is likewise a registered module naming its law (`coupling/<name>`), the stores it reads and the plant
-input it writes, as its only writer (O261 R1), its
+inputs it writes, each one's only writer (O261 R1), its
 parameters in `data/needs/couplings/<name>.yaml` (the author's reading of D2): its tick place is `sem_stimuli.md`
 §4.1's, its version the header's (`boundaries.md` §6.3), its writes `boundaries.md` §6.4's.
 **It writes plant inputs only, never an effector or anything that scales one:** shivering and the
 metabolic draw are the controller's `metabolic_rate` (`sem_stimuli.md` §3.1), which the energy law reads, so cold
-raises hunger with no coupling. A coupling is plant physics, such as dehydration capping the sweat `sweat_rate`
-commands. Adding a need, or a coupling into an existing plant input, edits no other need. A
+raises hunger with no coupling. A coupling is plant physics, such as dehydration capping delivered sweat below
+`sweat_rate`'s command. Adding a need, or a coupling into an existing plant input, edits no other need. A
 coupling into a plant input a law doesn't yet read is an edit to that law, versioned, which moves its
 lanes (`sem_stimuli.md` §5).
 

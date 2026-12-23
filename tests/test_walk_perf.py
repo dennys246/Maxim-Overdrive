@@ -77,4 +77,5 @@ def test_a_walk_grid_judges_each_node_once_and_only_the_footfalls_of_legs_toward
         ]
         steps = [len(footfalls((0, 0), (di * WALK_MM, dj * WALK_MM), stride)) - 1 for di, dj in LEGS]
         assert tally.grid_points == free.size + sum(n * k for n, k in zip(toward, steps, strict=True)), (dx_m, stride)
-        assert np.array_equal(grid.legs, reference_legs(s, 400, c, stride)), (dx_m, stride)
+        if dx_m == 0.2:  # a by-hand reference costs seconds at 0.1 m; test_walk's leg test covers the masks too
+            assert np.array_equal(grid.legs, reference_legs(s, 400, c, stride)), (dx_m, stride)

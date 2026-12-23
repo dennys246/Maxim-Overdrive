@@ -8,8 +8,9 @@ kind: physics
 gate: tests/test_cross_tier.py::test_the_crate_is_badly_burned_at_the_same_time_at_every_rig
 closes_at: 6.1b, the torch pilot (TP6), deletes its gate, and the 6.2 design restates the crate's bar (`docs/roadmap.md`, Phase 2)
 ---
-Late in a burn the coarsest rig lags (crate integrity 0.550 at 0.2 m vs 0.370 at 0.1 m after 900 s): a coarse cell
-degrades as one block. On `ignite`, onset agreed to within 5%. It falls below 0.7 at 830 s at 0.2 m against 629.5 s at 0.1 m
+On `ignite`, late in a burn the coarsest rig lagged (crate integrity 0.550 at 0.2 m vs 0.370 at 0.1 m after 900 s): a
+coarse cell degrades as one block. Onset agreed to within 5%. On `kindle` the 900 s values are 0.4663 against 0.6296,
+the coarse grid ahead, and the lag holds only at the gated 0.7 crossing (below). It falls below 0.7 at 830 s at 0.2 m against 629.5 s at 0.1 m
 (31.9%, the bar 15%; 2026-11-22).
 - **On `kindle`** (5b PR (3a), O260 R1, 2026-12-22): the gate's fires are 60 kW pilots kindled on the crate's top face
   and the wall's face (`tests/_kindled.py`), since no v1 log carries `ignite`. The crate falls below 0.7 at 559.5 s at

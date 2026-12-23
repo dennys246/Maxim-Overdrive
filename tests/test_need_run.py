@@ -24,7 +24,7 @@ from simcore.core.simulation import Simulation
 from simcore.host.intent_log import read_log
 from simcore.host.replay import replay
 from tests._log import ENVIRONMENT, Tape, join, recorder, run, start
-from tests._needs import probe_registry
+from tests._needs import Meter, SetsAndReads, need_file, probe_registry
 from tests.test_determinism import MATERIALS
 
 FIELDS = ["probe.level", "probe.draw", "probe.draw.sum", "probe.period.ticks", "probe.capacity"]
@@ -46,16 +46,18 @@ def _quiet(sim: Simulation, ticks: int) -> None:
         sim.step([])
 
 
-# The `linear` step's error at the probe's values (10 g, 0.1 g/s, a period of at most 1 s), derived: the period, the
-# product rate times period and the difference each round once, by at most half an ulp of 1 s, 0.1 g and 10 g, so a
-# step is off by under 6 eps (eps = 2^-52), and n steps by under 6n eps (Physics N3, PR 3a's review).
+# The `linear` step's error in grams at the probe's values (10 g, 0.1 g/s, a period of at most 1 s), derived: the
+# period rounds once (half an ulp of 1 s, which the 0.1 g/s rate scales to under 0.1 eps g), the product rate times
+# period once (half an ulp of 0.1 g) and the difference once (half an ulp of 10 g, 4 eps g), so a step is off by
+# under 6 eps g (eps = 2^-52) and n steps by under 6n eps g. A bar adds one more for its own reference float's rounding
+# (half an ulp of 10 g at most) (Physics N3, PR 3a's review; delta Physics NIT 1).
 STEP_ERROR_G = 6 * float(np.finfo(float).eps)
 
 
 def test_a_joined_body_s_store_drains_in_the_needs_table():
     sim = _joined()
     _quiet(sim, 59)  # ticks 2 to 60: six cadence steps of 1 s at 0.1 g/s
-    assert _level(sim) == pytest.approx(9.4, rel=0.0, abs=6 * STEP_ERROR_G)  # six steps
+    assert _level(sim) == pytest.approx(9.4, rel=0.0, abs=7 * STEP_ERROR_G)  # six steps, and the bar's own
     needs = sim.frames.latest.bodies.needs
     assert {name: column.tolist() for name, column in needs.items()} == {
         "actor_id": [1], "store": [1], "value": [9],  # 9.4 g at 1/1, rounded half to even
@@ -203,6 +205,34 @@ def test_a_store_law_run_without_the_store_s_window_raises():
     orchestrator = Physics(grid, need_laws(registry), fields=(*FIELDS_OF_CELLS, *registry.fields))
     with pytest.raises(RuntimeError, match="writes the body store"):
         orchestrator.run_tick(T3.tick_seconds, cells=False, tick=1)
+
+
+def test_a_joiner_reads_another_need_s_store_as_its_join_set_it_though_that_need_stepped_first():
+    """Delta Architecture S1, Bio-faithful S1 (PR 3a): on a due tick ``alpha`` steps before ``beta`` and sets its own
+    store to 3; ``beta`` must still read the joiner's ``alpha.level`` as the join set it, 10, as it does for a body
+    that was there, so need order changes no result."""
+    alpha = SetsAndReads("alpha", reads=("beta.level",), value=3.0)
+    beta = SetsAndReads("beta", reads=("alpha.level",), value=4.0)
+    files = (need_file("alpha", law="meter", cadence_s=0.1), need_file("beta", law="meter", cadence_s=0.1))
+    sim = start(needs=NeedRegistry(((files[0], alpha), (files[1], beta)), (), tick_us=T3.tick_us))
+    (joined,) = sim.step([join(1, tick=sim.tick, key="runner_a")]).outcomes
+    assert joined.success, joined
+    assert [g[3] for g in alpha.given] == [(10.0,)]
+    assert [g[3] for g in beta.given] == [(10.0,)]
+
+
+def test_a_joiner_s_first_effector_mean_is_over_the_ticks_it_lived():
+    """Delta Bio-faithful S2 (PR 3a): the period and the effector's sum both count from the join, so a body joining at
+    tick 9 of a 1 s cadence is stepped at tick 10 over two ticks with its draw's mean, not a tenth of it twice over."""
+    meter = Meter("probe")
+    sim = start(needs=NeedRegistry(((need_file("probe", law="meter", cadence_s=1.0), meter),), (), tick_us=T3.tick_us))
+    _quiet(sim, 9 - sim.tick)
+    (joined,) = sim.step([join(1, tick=sim.tick, key="runner_a")]).outcomes
+    assert joined.success, joined
+    _quiet(sim, 1)  # tick 10, the cadence's (the join applied at tick 9)
+    ((dt_s, mean, _, _),) = meter.given
+    assert dt_s == pytest.approx(2 * T3.tick_seconds, rel=0.0, abs=STEP_ERROR_G)
+    assert mean == pytest.approx(1.0, rel=0.0, abs=STEP_ERROR_G)  # the draw's initial, held both ticks
 
 
 @pytest.mark.parametrize(("join_tick", "lived"), [(10, 1), (9, 2), (1, 10)])

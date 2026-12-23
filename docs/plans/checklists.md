@@ -264,7 +264,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   a law's `cadence_s` a whole number of ticks, refused at registration (Trust N5; PR 3); the tissue node's capacity
   (about 72 kJ/K over 2.007 m², unverified) in O201 R2's Known gap, and the archetype's mass beside the core store's
   70 kg (Physics SF4, note 1; PR 3); no need law and no stand-in reads a band, and no plant law reads `stand_in`
-  (plant: a recording reader; Bio-faithful SF-2, SF-3; PR 3); a per-archetype floor on `metabolic_rate` at basal
+  (plant: a recording reader; Bio-faithful SF-2, SF-3; PR 3b, O263 R3); a per-archetype floor on `metabolic_rate` at basal
   (Bio-faithful N-2; PR 3); the 58-point count converged before a region outcome is gated (Physics note 2).
 - From PR 1's delta round (`reviews/bodies_code/pr1_data/delta_*.md`), each with its trigger: every archetype that
   joins has an initial value for every store and effector of every registered need, refused at the join (Bio-faithful
@@ -323,6 +323,9 @@ Deferred from PR (3a)'s review round, each to its trigger (`docs/design/reviews/
   from terrain by its field and text, which names the actor; make the two refusals one (Wire N3).
 - **Save v1:** `NeedRegistry`, checkpoint state today, becomes frozen data plus module names, not a shared mutable
   object (Architecture N2).
+- **Open for 3b's design, not ruled (owner, 2026-12-23):** whether a body may stand with its head above the
+  extent's top. Tile §2.3's predicate tests the extent in x and y only, so a body can stand on the top cell layer and
+  rest an item on the top face; `room_for` skips such a point, outside the world (delta Trust TB2-1).
 
 ## Step 6, fire (D30, T13; `tile_and_client.md` §5)
 

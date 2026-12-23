@@ -97,14 +97,10 @@ class NeedLaw(_PerTick):
     def step(self, grid: MaterialGrid, dt_s: float, inputs: LawInputs, state: LawState) -> Changes:
         store, held = _store(inputs)
         due = inputs.tick % self.need.every == 0
-        found = set(held.actors())
         for actor in store.actors():
             sums, ticks = self._accumulate(store, actor, dt_s)
-            if due:
-                # A body that joined this tick is not in the store the tick found: its own rows, as its join set
-                # them, are what the tick found for it (O263 R1).
-                before = held if actor in found else store
-                self._step_body(store, before, actor, sums, ticks, period=float(ticks[0]) * dt_s)
+            if due:  # ``held`` holds a joiner too, at its join's values (`PointsDraft.found`, O263 R1)
+                self._step_body(store, held, actor, sums, ticks, period=float(ticks[0]) * dt_s)
         return Changes()
 
     def _accumulate(self, store: StoreDraft, actor: int, dt_s: float) -> tuple[dict[str, Array], Array]:

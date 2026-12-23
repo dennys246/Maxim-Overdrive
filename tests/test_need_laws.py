@@ -17,7 +17,7 @@ from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.body.needs.run import NeedLaw, StoreBoundExceeded, laws
 from simcore.core.body.store import Points
 from simcore.core.config import T3
-from simcore.core.fields import APPLIER, LOADER
+from simcore.core.fields import APPLIER, LOADER, UNITS
 from simcore.core.law import STATELESS, LawInputs
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.writers import UndeclaredWriter
@@ -232,14 +232,16 @@ def test_a_cadence_ten_law_reads_a_per_tick_square_wave_as_its_mean_over_the_per
 
 def test_a_plant_input_is_read_as_the_tick_found_it_and_a_joiner_s_as_its_join_set_it():
     """Two stores that differ (Executor S1, PR 3a's review): actor 1 was there when the tick began, actor 2 joined
-    in it, so only the draft holds actor 2 (O263 R1)."""
+    in it; the store as the tick found it (`PointsDraft.found`) holds both, the joiner at its join's values, and the
+    draft has moved both since (O263 R1)."""
     meter = Meter("probe")
     registry = _registry((need_file("probe", law="meter", cadence_s=0.1), meter))
-    held = Store(_rows(registry))
+    held = Store(_rows(registry, actors=(1, 2)))
     held.rows["probe.capacity"][1][:] = 0.25
+    held.rows["probe.capacity"][2][:] = 0.5  # the joiner's, as its join set it
     draft = Store(_rows(registry, actors=(1, 2)))
-    draft.rows["probe.capacity"][1][:] = 0.75  # as if a coupling had moved it earlier in the tick
-    draft.rows["probe.capacity"][2][:] = 0.5  # the joiner's, as its join set it
+    draft.rows["probe.capacity"][1][:] = 0.75  # as if a coupling had moved them earlier in the tick
+    draft.rows["probe.capacity"][2][:] = 0.9
     (law,) = laws(registry)
     _run(law, LawInputs(tick=1, store=draft, held=held))
     assert [given[2] for given in meter.given] == [0.25, 0.5]
@@ -266,8 +268,8 @@ def test_the_linear_law_drains_at_its_rate_and_stops_at_empty():
     (law,) = laws(registry)
     for tick in range(1, 11):
         _step(law, store, tick)
-    # One step, so test_need_run.py's STEP_ERROR_G once.
-    assert store.rows["probe.level"][1].tolist() == [pytest.approx(9.9, rel=0.0, abs=6 * EPS)]
+    # One step and the bar's own rounding: test_need_run.py's STEP_ERROR_G twice.
+    assert store.rows["probe.level"][1].tolist() == [pytest.approx(9.9, rel=0.0, abs=12 * EPS)]
     for tick in range(11, 1201):  # 120 s at 0.1 g/s from 9.9 g: past empty by 21 s
         _step(law, store, tick)
     assert store.rows["probe.level"][1].tolist() == [0.0]
@@ -305,6 +307,14 @@ def test_a_need_reads_another_need_s_store_as_the_tick_found_it_whatever_the_ord
             _run(by_name[name], LawInputs(tick=1, store=draft, held=held))
         seen.append((alpha.given, beta.given))
     assert seen[0] == seen[1] == ([(DT, 1.0, 1.0, (10.0,))], [(DT, 1.0, 1.0, (10.0,))])
+
+
+def test_every_field_a_need_registry_assembles_has_a_unit_of_the_closed_vocabulary():
+    """Delta Architecture S2 (PR 3a): `test_fields` holds the engine's own fields to `fields.UNITS`; a need's fields,
+    stores, effectors, sums, period and plant inputs, are assembled by its registry, so they are held here."""
+    registry, _, _ = _two_needs()
+    for reg in (probe_registry(), registry):
+        assert {f.name: f.units for f in reg.fields if f.units not in UNITS} == {}
 
 
 def test_need_laws_are_need_laws_and_name_their_need():
@@ -365,6 +375,23 @@ def test_a_narrowed_law_writes_its_own_fields_only_and_keeps_no_array_past_its_s
             draft.writable("probe.capacity", 1)  # the coupling's
     assert not level.flags.writeable
     assert draft.read("probe.level", 1).tolist() == [5.0]
+
+
+def test_the_store_as_found_holds_a_joiner_drops_a_leaver_and_keeps_still_while_the_draft_moves():
+    """`PointsDraft.found` (O263 R1, delta Architecture S1): taken after the joins and leaves, before any law writes,
+    and unmoved by a law's write afterwards (the draft copies a row on its first write)."""
+    from simcore.core import physics  # noqa: PLC0415 - the token's holder, only to show the store honours it
+
+    registry = probe_registry()
+    draft = _draft()
+    draft.add(2, initial_values(registry, _human(), {}))
+    draft.remove(1)
+    found = draft.found()
+    assert found.actors() == (2,)
+    with draft.narrow(physics._STORE_TOKEN, "need/probe"):
+        draft.writable("probe.level", 2)[:] = 5.0
+    assert draft.read("probe.level", 2).tolist() == [5.0]
+    assert found.read("probe.level", 2).tolist() == [10.0]  # the join's value
 
 
 def test_a_join_sets_every_field_once():

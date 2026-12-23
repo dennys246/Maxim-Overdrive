@@ -287,7 +287,7 @@ class WalkGrid:
         ii, jj = np.meshgrid(np.arange(ex // WALK_MM), np.arange(ey // WALK_MM), indexing="ij")
         xs, ys = ii * WALK_MM + WALK_MM // 2, jj * WALK_MM + WALK_MM // 2
         tally.grid_builds += 1
-        free = _walkable_points(s, xs, ys, z, c)
+        free = _walkable_points(s, xs, ys, z, c, tally=tally)
         legs = np.zeros((len(LEGS), *xs.shape), dtype=np.bool_)
         # A leg is read only toward a free node (`astar`), so only those legs' footfalls are judged: one flat batch.
         nodes, points = [], []
@@ -296,11 +296,9 @@ class WalkGrid:
             steps = footfalls((0, 0), (di * WALK_MM, dj * WALK_MM), stride)[:-1]
             nodes.append((k, at, len(steps)))
             points += [(xs[at] + ox, ys[at] + oy) for ox, oy in steps]
-        tally.grid_points += xs.size
         if points:
             x, y = np.concatenate([p[0] for p in points]), np.concatenate([p[1] for p in points])
-            ok = _walkable_points(s, x, y, z, c)
-            tally.grid_points += x.size
+            ok = _walkable_points(s, x, y, z, c, tally=tally)
         start = 0
         for k, at, n in nodes:
             size = len(at[0])
@@ -369,9 +367,11 @@ def _toward(free: npt.NDArray[np.bool_], di: int, dj: int) -> npt.NDArray[np.boo
     return out
 
 
-def _walkable_points(s: Solids, x: Ints, y: Ints, z: int, c: Cylinder) -> npt.NDArray[np.bool_]:
+def _walkable_points(s: Solids, x: Ints, y: Ints, z: int, c: Cylinder, *, tally: WalkTally) -> npt.NDArray[np.bool_]:
     """`walkable` at many points of one height: not blocked, and supported, the support judged only where the body
-    fits (the same decision, at a fraction of the cost)."""
+    fits (the same decision, at a fraction of the cost). Each point is counted here, where it is judged, so no
+    evaluation escapes the tally (delta Performance NIT 1)."""
+    tally.grid_points += x.size
     out = ~blocked_at(s, x, y, z, c)
     fits = np.nonzero(out)
     out[fits] = supported_at(s, x[fits], y[fits], z, c.radius)

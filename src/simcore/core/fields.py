@@ -109,6 +109,7 @@ UNITS = MappingProxyType(
         "objects": "a count of objects",
         "primitives": "a count of primitives",
         "segments": "a count of segments",
+        "ticks": "a count of ticks",
     }
 )
 

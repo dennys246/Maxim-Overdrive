@@ -159,6 +159,19 @@ def _same(a: Mapping[int, npt.NDArray[np.float64]], b: Mapping[int, npt.NDArray[
     return a.keys() == b.keys() and all(a[k].shape == b[k].shape and a[k].tobytes() == b[k].tobytes() for k in a)
 
 
+@dataclass(frozen=True)
+class Found:
+    """`PointsDraft.found`'s view: each field's rows as they stood when it was taken, read-only."""
+
+    rows: Mapping[str, Mapping[int, npt.NDArray[np.float64]]]
+
+    def actors(self) -> tuple[int, ...]:
+        return tuple(sorted({a for rows in self.rows.values() for a in rows}))
+
+    def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
+        return self.rows[field][actor_id]
+
+
 class PointsDraft:
     """The ``body_points`` fields as one tick's window changes them (the store's own window, sem_stimuli.md §7.1). A
     join adds an actor's rows and a leave removes them (the applier's stage 2, boundaries.md §6.4); a law writes only
@@ -193,6 +206,13 @@ class PointsDraft:
 
     def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
         return self.rows[field][actor_id]
+
+    def found(self) -> Found:
+        """The store as the tick's per-tick laws find it (sem_stimuli.md §4.1, O263 R1): taken after step 1's joins and
+        leaves, before any law writes, so a body that was there reads its rows as the tick began and a joiner its
+        rows as its join set them, whatever order the laws then run in. Every row is read-only and `writable` hands
+        out a copy, so the view is the rows themselves, not a copy of them."""
+        return Found({f: MappingProxyType(dict(rows)) for f, rows in self.rows.items()})
 
     @contextmanager
     def narrow(self, token: object, writer: str) -> Iterator[None]:

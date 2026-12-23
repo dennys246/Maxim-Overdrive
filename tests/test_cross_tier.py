@@ -113,7 +113,8 @@ def _kindled_time_below(dx_m, level, *, power_w=60_000.0, limit_s=1800.0):
     raises=AssertionError,
     reason=(
         "Known gap `late-in-a-burn-the-coarsest-rig-lags` (docs/known_gaps.md): "
-        "the coarsest rig lags in the burn, because a coarse cell degrades as one block. Measured 2026-12-22 with "
+        "the coarsest rig lags at the crate's 0.7 crossing, because a coarse cell degrades as one block. Measured "
+        "2026-12-22 with "
         "60 kW fires kindled on the crate's top face and the wall's face: the crate falls below 0.7 at 559.5 s at "
         "0.2 m against 483.5 s at 0.1 m (15.7%, against tile §6.3's 15%), just before the pilot's sphere holds no "
         "crate cell (about 500 s at 0.1 m, 610 s at 0.2 m); the 0.5 times after it (762.5 s, 1676.5 s) are the "

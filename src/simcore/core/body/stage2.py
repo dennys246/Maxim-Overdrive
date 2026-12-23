@@ -259,9 +259,12 @@ def room_for(t: BodyTick, solid: Mask) -> None:
     go with their bodies. No body or item is pushed aside: there is no displacement rule."""
     now = t.solids()
     d = now.dx_mm
+    top = solid.shape[2]
     for item in t.items.rows.values():
         x, y, z = item.pos_mm
-        if item.holder == 0 and solid[x // d, y // d, z // d]:
+        # An item resting on the extent's top face is in the cell above, outside the world: no edit fills it (delta
+        # Trust TB2-1: a body can stand on the top layer and drop its item there).
+        if item.holder == 0 and z // d < top and solid[x // d, y // d, z // d]:
             raise _refuse(RefusalCode.SPACE_TAKEN, f"item {item.item_id} rests there", "primitives")
     if not t.bodies.rows:
         return  # no body stands anywhere: no need for the world's solids after the edit (Performance N1)

@@ -72,6 +72,18 @@ class Meter:
 
 
 @dataclass(frozen=True)
+class SetsAndReads(Meter):
+    """A `Meter` that also sets its own store to ``value`` once it has recorded its step, so a need law that ran
+    before another moves what that other would read if it read the draft (O263 R1)."""
+
+    value: float = 0.0
+
+    def step(self, s: NeedStep) -> None:
+        super().step(s)
+        s.stores["level"][:] = self.value
+
+
+@dataclass(frozen=True)
 class Sets:
     """A need whose law sets its store to ``value``: past its bounds, it is the engine error §8.2 raises on."""
 
