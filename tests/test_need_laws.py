@@ -17,7 +17,7 @@ from simcore.core.body.needs.run import NeedLaw, StoreBoundExceeded, laws
 from simcore.core.body.store import Points
 from simcore.core.config import T3
 from simcore.core.fields import APPLIER, LOADER
-from simcore.core.law import LawInputs
+from simcore.core.law import STATELESS, LawInputs
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.writers import UndeclaredWriter
 from tests._needs import Meter, ProbeCap, Sets, coupling_file, need_file, probe_file, probe_registry, reading
@@ -294,6 +294,26 @@ def test_only_the_store_token_s_holder_narrows_the_store():
         pass
     with pytest.raises(UndeclaredWriter, match="not a declared writer"):
         draft.writable("probe.level", 1)  # not narrowed: no writer
+
+
+def test_the_store_narrows_to_one_writer_at_a_time():
+    from simcore.core import physics  # noqa: PLC0415 - the token's holder, only to show the store honours it
+
+    draft = _draft()
+    token = physics._STORE_TOKEN
+    with draft.narrow(token, "need/probe"), pytest.raises(UndeclaredWriter, match="narrowed already"):
+        draft.narrow(token, "need/probe").__enter__()
+
+
+def test_a_store_law_refuses_prepared_inputs_and_a_step_without_the_store():
+    """A per-tick law takes no ``prepare`` and steps only with the store's window and the store as the tick found
+    it (``LawInputs``' per-tick contract); either missing raises rather than step on nothing."""
+    need, coupling = laws(probe_registry())
+    with pytest.raises(RuntimeError, match="no prepared inputs"):
+        need.prepare(None, STATELESS, None)  # type: ignore[arg-type]
+    for law in (need, coupling):
+        with pytest.raises(RuntimeError, match="store's window"):
+            law.step(None, DT, LawInputs(tick=1), STATELESS)  # type: ignore[arg-type]
 
 
 def test_a_narrowed_law_writes_its_own_fields_only_and_keeps_no_array_past_its_step():

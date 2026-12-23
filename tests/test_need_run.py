@@ -11,14 +11,20 @@ import numpy as np
 import pytest
 
 from simcore.core.body.needs.run import NeedLaw
+from simcore.core.body.needs.run import laws as need_laws
 from simcore.core.body.spec import BodyInstance
-from simcore.core.physics import UnstableAtTick
+from simcore.core.config import T3
+from simcore.core.fields import FIELDS as FIELDS_OF_CELLS
+from simcore.core.grid import MaterialGrid
+from simcore.core.lines import Leave
+from simcore.core.physics import Physics, UnstableAtTick
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation
 from simcore.host.intent_log import read_log
 from simcore.host.replay import replay
 from tests._log import ENVIRONMENT, Tape, join, recorder, run, start
 from tests._needs import probe_registry
+from tests.test_determinism import MATERIALS
 
 FIELDS = ["probe.level", "probe.draw", "probe.draw.sum", "probe.capacity"]
 
@@ -146,3 +152,30 @@ def test_the_need_laws_step_after_the_shipped_laws_need_order_then_couplings():
     names = [law["name"] for law in start(needs=probe_registry()).identity["laws"]]  # type: ignore[attr-defined]
     shipped = [law["name"] for law in start().identity["laws"]]  # type: ignore[attr-defined]
     assert names == [*shipped, "need/probe", "coupling/probe_coupling"]
+
+
+def test_a_leaver_s_store_rows_go_with_its_body():
+    sim = _joined()
+    (left,) = sim.step([Leave(apply_tick=sim.tick, actor_id=1)]).outcomes
+    assert left.success, left
+    assert all(rows == {} for rows in sim.checkpoint().bodies.points.values())  # type: ignore[attr-defined]
+
+
+def test_a_registry_at_another_tick_than_the_world_s_is_refused():
+    with pytest.raises(ValueError, match="need registry is at 200000 us a tick"):
+        start(needs=probe_registry(tick_us=2 * T3.tick_us))
+
+
+def test_a_checkpoint_whose_store_fields_are_not_its_registry_s_is_refused():
+    checkpoint = _joined().checkpoint()
+    bodies = dataclasses.replace(checkpoint.bodies, points={})  # type: ignore[type-var]
+    with pytest.raises(ValueError, match="not its need registry's"):
+        Simulation.restore(dataclasses.replace(checkpoint, bodies=bodies))
+
+
+def test_a_store_law_run_without_the_store_s_window_raises():
+    registry = probe_registry()
+    grid = MaterialGrid.empty((1.0, 1.0, 1.0), MATERIALS, dx_m=0.2)
+    orchestrator = Physics(grid, need_laws(registry), fields=(*FIELDS_OF_CELLS, *registry.fields))
+    with pytest.raises(RuntimeError, match="writes the body store"):
+        orchestrator.run_tick(T3.tick_seconds, cells=False, tick=1)

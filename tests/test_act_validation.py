@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+import types
 from collections.abc import Callable
 from decimal import Decimal
 from fractions import Fraction
@@ -26,6 +27,7 @@ from maxim_overdrive import data
 from simcore.adapters.loaders import load_action_limits, read_yaml
 from simcore.adapters.sem.bridge import region_parts
 from simcore.core import acts, damage, physics
+from simcore.core import applier as applier_module
 from simcore.core.acts import (
     ActionRefused,
     Douse,
@@ -892,6 +894,14 @@ def test_apply_refuses_what_is_not_a_region_action_loudly(action):
     applier = Applier(world_of(_world()), tick_us=TICK_US)
     with pytest.raises(TypeError, match=f"not a region action: {type(action).__name__}"):
         applier._region_act("crate", action, sources={}, resolve=lambda loads: ())  # type: ignore[arg-type]
+
+
+def test_the_body_dispatch_refuses_what_is_not_a_v1_act_loudly():
+    # `apply_record` routes only `acts.V1_ACTS` here, so no record reaches the dispatch's last case; it is called
+    # directly, and raises before it reads the tick, the limits or the sources.
+    record = types.SimpleNamespace(actor_id=1, seq=0)
+    with pytest.raises(TypeError, match="not a v1 act: object"):
+        applier_module._body_stage2(None, record, object(), None, {})  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(

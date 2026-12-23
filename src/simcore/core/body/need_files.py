@@ -296,9 +296,7 @@ def _range_doc(r: Range) -> list[float]:
 
 
 def _plain_doc(value: object) -> object:
-    """Read-only mappings and tuples as dicts and lists, the scalars as they are."""
+    """Read-only mappings as dicts, the scalars as they are: every value a need or coupling file holds is one."""
     if isinstance(value, Mapping):
         return {str(k): _plain_doc(v) for k, v in value.items()}
-    if isinstance(value, tuple | list):
-        return [_plain_doc(v) for v in value]
     return value
