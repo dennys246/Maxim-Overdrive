@@ -115,8 +115,10 @@ def _kindled_time_below(dx_m, level, *, power_w=60_000.0, limit_s=1800.0):
         "Known gap `late-in-a-burn-the-coarsest-rig-lags` (docs/known_gaps.md): "
         "the coarsest rig lags in the burn, because a coarse cell degrades as one block. Measured 2026-12-22 with "
         "60 kW fires kindled on the crate's top face and the wall's face: the crate falls below 0.7 at 559.5 s at "
-        "0.2 m against 483.5 s at 0.1 m (15.7%, against tile §6.3's 15%); below 0.5 at 762.5 s against 1676.5 s, the "
-        "coarse grid first. With v0's ignite at the centroids it was 830 s against 629.5 s (31.9%). The fix is the "
+        "0.2 m against 483.5 s at 0.1 m (15.7%, against tile §6.3's 15%), just before the pilot's sphere holds no "
+        "crate cell (about 500 s at 0.1 m, 610 s at 0.2 m); the 0.5 times after it (762.5 s, 1676.5 s) are the "
+        "burnt-fuel gap's, and a burnt-fuel fix may flip this gate without closing the lag: re-measure then. With "
+        "v0's ignite at the centroids it was 830 s against 629.5 s (31.9%). The fix is the "
         "reconstructed burn rate (roadmap Phase 2, 'Close the known gap'); this gate then flips and must be removed."
     ),
 )

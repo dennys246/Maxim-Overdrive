@@ -30,12 +30,21 @@ SHIPPED = {"data/needs/probe.yaml": PROBE, "data/needs/couplings/probe_coupling.
         "probe.draw",
         "probe.draw.sum",
         "probe.capacity",
+        "probe.period.ticks",
     ],
 )
 def test_a_consumer_that_names_a_shipped_need_fails(name):
     planted = {**SHIPPED, "src/simcore/core/body/part.py": f"X = {name!r}\n"}
     (finding,) = check_need_names(planted)
     assert finding.startswith("src/simcore/core/body/part.py:1: names need"), finding
+
+
+def test_a_plant_input_written_as_a_bare_name_is_still_a_name_the_lint_holds():
+    # Trust N-3 (PR 3a's review): `[capacity]` for `[{name: capacity}]` raised a TypeError in the lint, not a finding.
+    bare = {**SHIPPED, "data/needs/probe.yaml": PROBE.replace("[{name: capacity}]", "[capacity]")}
+    assert bare["data/needs/probe.yaml"] != PROBE
+    (finding,) = check_need_names({**bare, "src/simcore/core/body/part.py": "X = 'capacity'\n"})
+    assert "names need 'probe'" in finding
 
 
 def test_a_script_is_a_consumer_too():

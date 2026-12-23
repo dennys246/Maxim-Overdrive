@@ -20,8 +20,6 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `fuel_pending` | table keyed by object_id u32 | - | fuel table | yes | yes | no | - | reserved |
 | `contact_exchange` | table keyed by (contact component, object_id) | J | exchange | yes | yes | no | - | reserved |
 | `radiant_emitters` | table keyed by (writer law, object_id, primitive id) | W | emitter table | no | no | no | - | reserved |
-| `held_type` | u1 per body | index | held rows | no | no | yes | - | applier |
-| `held_charged` | 3 x u1 per body | flag | held rows | no | no | yes | - | applier |
 
 | Unit | meaning |
 |---|---|

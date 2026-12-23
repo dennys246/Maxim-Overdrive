@@ -12,7 +12,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from simcore.core.acts import ActionRefused, Douse, Kindle
-from simcore.core.body.held_rows import pays
 from simcore.core.body.stage2 import body_of, check_reach
 from simcore.core.body.store import Body
 from simcore.core.body.world import BodyTick, Event
@@ -36,9 +35,8 @@ def _offered(t: BodyTick, body: Body, act: str, *, nothing: RefusalCode, not_off
     kind = t.content.item_types.types[held.type_number]
     if act not in kind.acts:
         raise ActionRefused(f"the {kind.name} does not offer {act}", code=not_offered)
-    if not pays(kind, held.charge):  # the rule held_charged's flag reads too (held_rows)
-        consumable = kind.consumable.name if kind.consumable is not None else "charge"
-        raise ActionRefused(f"the {kind.name}'s {consumable} is spent", code=RefusalCode.ITEM_SPENT)
+    if kind.consumable is not None and held.charge < kind.consumable.per_act:
+        raise ActionRefused(f"the {kind.name}'s {kind.consumable.name} is spent", code=RefusalCode.ITEM_SPENT)
     return held
 
 

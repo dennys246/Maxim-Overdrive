@@ -46,6 +46,7 @@ from simcore.core.acts import (
 )
 from simcore.core.applier import Applier
 from simcore.core.deposit import sphere_overlap
+from simcore.core.geometry import whole_micrometres
 from simcore.core.imagination import Budget, Imagine
 from simcore.core.intents import CALL_KEYS, V0_IGNITE_RADIUS_M, Extinguish, Ignite, Strike, parse_action
 from simcore.core.limits import ActionLimits
@@ -1138,7 +1139,9 @@ def test_an_aimless_strike_on_a_region_carved_hollow_lands_on_the_region(spacing
         if act(w, "wall", Strike(1.0e5, 0.2, None)).success:  # a fix may refuse it, or land it on the wall
             g = world_of(w).grid
             (load,) = loads
-            cell = tuple(int(c // dx_m) for c in load.point_m)
+            # whole micrometres, as cells are placed (`geometry`): float floor division put 1.0 // 0.1 in cell 9
+            d = whole_micrometres(dx_m, "dx")
+            cell = tuple(round(c * 1e6) // d for c in load.point_m)
             assert (g.regions["wall"].cells & g.solid)[cell], (dx_m, load.point_m)
 
 

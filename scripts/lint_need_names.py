@@ -21,6 +21,7 @@ NEEDS = "data/needs/"
 COUPLINGS = "data/needs/couplings/"
 MODULES = "src/simcore/core/body/needs/"
 SUM = "sum"  # an effector's running sum, `simcore.core.body.needs.registry.SUM`
+PERIOD = "period.ticks"  # the ticks lived of the period, `simcore.core.body.needs.registry.PERIOD`
 SCANNED = ("src/", "scripts/")
 
 
@@ -39,6 +40,7 @@ def need_names(files: Mapping[str, str]) -> dict[str, str]:
             names[member] = names[f"{stem}.{member}"] = stem
         for effector in doc.get("effectors") or {}:
             names[f"{stem}.{effector}.{SUM}"] = stem
+        names[f"{stem}.{PERIOD}"] = stem
     return names
 
 
@@ -46,7 +48,8 @@ def _members(doc: Mapping[str, object]) -> Iterator[str]:
     yield from doc.get("stores") or {}  # type: ignore[misc]  # a need file's mapping of stores
     yield from doc.get("effectors") or {}  # type: ignore[misc]
     for entry in doc.get("plant_inputs") or []:  # type: ignore[attr-defined]
-        yield str(entry["name"])
+        # a bare string is the file's error, which its loader refuses; the lint still reads the name it gives
+        yield str(entry["name"]) if isinstance(entry, dict) else str(entry)
 
 
 def check_need_names(files: Mapping[str, str]) -> list[str]:

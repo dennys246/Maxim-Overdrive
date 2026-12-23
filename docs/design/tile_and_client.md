@@ -142,7 +142,7 @@ Frozen per tick, replaced by `Simulation.step`; column-major, integer keys, no s
 | `held`, `appearance_version` | u32, u16 | item held, 0 none, from the item table (`bodies.md` §5.2); §4 there |
 
 Body temperature is warmth's store (`bodies.md` §8); `energy` and `dose` (DC-N2) wait for stores of their own. 36 B
-per actor (derived).
+per actor.
 **Pilots** are a second per-tick table (DC-S4): `actor_id` (u32), `seq` (u32), `region_id` (u16), `object_id` (u32),
 `centre_mm` (3 × i32) and `end_tick` (u32), 30 B each: one row per live pilot of `torch_pilot.md` §2 (TP5), `centre_mm`
 rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bump and a refusal for ticks past 2³² − 1
@@ -154,18 +154,18 @@ rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bu
 - **Direction (T7; DC-S8):** stage 1 canonicalises `dir` = (dx, dy), integers, not both zero, to m = max(|dx|, |dy|)
   = 1000: d'_i = sign(d_i)·((2000·|d_i| + m) // (2m)). Only the canonical form is logged, so (1, 1) and (1000, 1000)
   are one record. The core's step: n = isqrt((dx'² + dy'²)·10⁶), step_i = sign·(140·|d'_i|·1000 // n); axis steps
-  140 mm, (1000, 1000) gives (98, 98), 1.0% slow (derived). The vector is allocentric on the wire; Phase 4's adapter
+  140 mm, (1000, 1000) gives (98, 98). The vector is allocentric on the wire; Phase 4's adapter
   reduces egocentric commands to it (OD-C11).
 - **One blocked predicate** (AR-S4): the cylinder overlaps a solid truth cell in [feet + 0.05 m, feet + the
   posture's height (`bodies.md` §3.2)], or leaves the extent less the radius; disc–square in integer mm. A fuel-bed
   cell counts as solid while its remaining fuel fraction is above zero. **Sliding:** full step, else x part, else y
   part, else stay; every posture's step (140 mm standing) < the radius.
-- **Walk grid:** 2-D, 0.1 m, one per posture height, a node free iff the blocked predicate is false at its centre
-  and the disc has support within 50 mm below (O252 R1).
+- **Walk grid:** 2-D, 0.1 m, one per (height, step), a node free iff the blocked predicate is false at its
+  centre and the disc has support within 50 mm below (O252 R1); a leg is open iff its footfalls are (O266).
   **A\*:** 8-connected, octile 10/14, no corner cutting, ties (f, h, j, i), cap = the grid's nodes.
 - **Path walking** (EX-S6): first leg from the exact position; last waypoint the exact target if free, else the
   nearest free node within 0.3 m (ties (distance², j, i)), else `unreachable`; pruning keeps the farthest of the 16
-  waypoints after the next (O224 R7) whose segment passes the node test sampled every ≤ 50 mm; each tick steps by the
+  waypoints after the next (O224 R7) whose footfalls pass the node test; each tick steps by the
   normalisation, landing exactly when the remainder ≤ 140 mm, and a step failing the node test replans.
 - **Precedence:** a non-null `move` cancels a path; `move {dir: null}` clears a held direction; `move_to` replaces
   a path.
@@ -304,8 +304,8 @@ exit pass:** one changes only with a new citation, and the exit's outcome follow
 - **6c the porous bed:** pyrolysis's rate law is `fire_solid.md` §4.2's. Volatiles burn at ΔH_c,eff; the flame
   deposits q''_f per m² of burning surface; the rest of the release leaves as plume. Char accumulates at χ per kg
   pyrolysed.
-- **6d char oxidation:** diffusion-limited, m''_c = h_m·Y_O₂·ρ_air·(12/32), with h_m = h_c/(ρ_air·c_p) = 8.3 mm/s
-  (derived): **0.86 g/m²s, 28 kW/m²** of char surface (derived, CO₂ assumed).
+- **6d char oxidation:** diffusion-limited, m''_c = h_m·Y_O₂·ρ_air·(12/32), with h_m = h_c/(ρ_air·c_p) = 8.3 mm/s:
+  **0.86 g/m²s, 28 kW/m²** of char surface (derived, CO₂ assumed).
 - **Thresholds on cell means:** `thermal_degrade` no longer drives fuel. It still drives concrete, a recorded D25
   Known gap.
 

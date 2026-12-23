@@ -286,12 +286,12 @@ grids outside O224 R1's band; `move` and `move_to` as intents; the per-tick body
 pilots table, `path_version` and the refusal of a tick past 2³² − 1; the lifecycle kinds, keyed and digested (O221 R3),
 and what `agent_failed` does to a body (O224 R2); intent log v2, its v0 and v1 migrations and goldens, and the `v2/`
 golden; held acts, kindle's interim deposit and pilots, `regulate` refused; the planning meters (`WorkCounters`). Still
-open in step 5b: body heat exchange and radiation, `body_points` and the first per-tick law (PR 3); the dial-invariance
-test; the first golden with non-null `lanes` and the lane difference on a raising tick; the pilots' wire `i32` and the
-protocol bump (PR 4); the content store's case-folding check; the four `ignite` red gates still use `ignite`, not
-`kindle` (Physics F6); the motion property test (every per-tick step passes the predicate) and "at most one plan per
-actor per tick" as a check (Performance S3); the host's actor-id counter, whose module had no caller and went
-(Executor N6), until step 7's host joins bodies.
+open in step 5b: body heat exchange and radiation (PR 3b; `body_points` and the first per-tick law are 3a's); the
+dial-invariance test; the first golden with non-null `lanes` and the lane difference on a raising tick; the pilots' wire
+`i32` and the protocol bump (PR 4); the content store's case-folding check; the hollow-centroid red gate still uses
+`ignite` until 6.1b (three moved to `kindle` in 3a); the motion property test (every per-tick step passes the predicate)
+and "at most one plan per actor per tick" as a check (Performance S3); the host's actor-id counter, whose module had no
+caller and went (Executor N6), until step 7's host joins bodies.
 
 Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodies_code/pr2_state/fold.md`):
 - **PR (3):** the four `ignite` red gates' precondition (Physics F6); `Applier.apply` made private and `_body_act`'s two
@@ -306,6 +306,23 @@ Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodie
 - **The B5 budget pass:** the walk-grid cache rebuilt on a rollback, `Solids` built for a world with nothing to place,
   no A\* expansion cap below the grid's nodes, the predicate's cost per body, and `clear_calls` counting segments, not
   samples (Performance N1–N4, delta N2, N3).
+
+Deferred from PR (3a)'s review round, each to its trigger (`docs/design/reviews/bodies_code/pr3_physics/fold.md`):
+- **PR (3b), with warmth:** a need's step split into plant and stand-in controller, each handed only its part of
+  the file, with PR (1)'s two deferred Bio-faithful tests, no law or stand-in reads a band and no plant law reads
+  `stand_in` (O263 R3, Bio-faithful S3); a need field declared perceivable through the need file or its module, for
+  `core_temperature` (Bio-faithful N1); the `v2/` golden re-recorded on CI's image with warmth registered, so a
+  cross-machine comparison reaches the need laws, the couplings and member 8 (Determinism F4); member 8's form
+  decided before that re-record, since its record rows cost about 40× one array's bytes (Performance N4).
+- **PR (4):** `held_type` and `held_charged` with their writer, their storage and their first reader (O263 R2); the
+  header's 64-law cap refused at registration, not at the first log (Wire N4).
+- **The first stimulus row that reads a `body_points` field** (the tissue row, or 3b): store laws declare their store
+  reads apart from their cell reads, the producer closure uses both, and the store's read is gated on them while
+  narrowed (Architecture A2).
+- **The first receipt for `imagine` that depends on its target:** `room_for`'s `space_taken` tells a body or item
+  from terrain by its field and text, which names the actor; make the two refusals one (Wire N3).
+- **Save v1:** `NeedRegistry`, checkpoint state today, becomes frozen data plus module names, not a shared mutable
+  object (Architecture N2).
 
 ## Step 6, fire (D30, T13; `tile_and_client.md` §5)
 

@@ -439,6 +439,8 @@ def test_an_objects_solid_cells_are_the_union_its_requests_name(materials):
     )
     judged = imagination.judge(g, spec, BUDGET)
     (named,) = [r for r in imagination.requests(g, judged) if isinstance(r, topology.NameRegion)]
-    cells = imagination.solid_cells(g, judged)
-    assert np.array_equal(cells, named.mask)
+    cells = imagination.solid_cells(judged)
+    assert np.array_equal(cells, np.logical_or.reduce([p.mask(g) for p in judged.placed]))  # built apart, here
+    assert np.array_equal(named.mask, cells)
     assert cells.sum() > max(p.mask(g).sum() for p in judged.placed)  # both primitives count
+    assert not cells.flags.writeable

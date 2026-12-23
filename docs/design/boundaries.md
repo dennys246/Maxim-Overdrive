@@ -444,9 +444,9 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 
 ### 6.3 The log header (D-B2, D-S4)
 
-- Content digests of the scene, the registry, the truth constants (including `tick_us`), the material files (next
-  bullet), the action limits (with the imagination budget, §12 item 4), and of the body archetypes, item types, need
-  and coupling files, spawns and the navigation constants (tile WT-S3); the run seed; the host's initial
+- Content digests of the scene, the registry (need and coupling files included), the truth constants (including
+  `tick_us`), the material files, the action limits (with the imagination budget, §12 item 4), and of the body
+  archetypes, item types, spawns and the navigation constants (tile WT-S3); the run seed; the host's initial
   `latency_policy` and thought-pace table (later changes are control records, §6.2). Rate limits are pre-log and stay
   out.
 - **Each material data file** (`fire_solid.md` §5.1) by logical name (no path), its version and its digest, plus

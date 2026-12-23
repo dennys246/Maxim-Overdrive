@@ -168,8 +168,7 @@ source_modules = [
 ]  # fmt: skip
 forbidden_modules = [
     "simcore.core.body",
-    "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.held_rows",
-    "simcore.core.body.motion", "simcore.core.body.part",
+    "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.motion", "simcore.core.body.part",
     "simcore.core.body.paths", "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.world",
     "simcore.core.body.needs", "simcore.core.body.needs.initial", "simcore.core.body.needs.registry",
     "simcore.core.body.needs.run",
@@ -198,8 +197,7 @@ type = "forbidden"
 source_modules = ["simcore.adapters.sem", "simcore.adapters.sem.**"]
 forbidden_modules = [
     "simcore.core.body", "simcore.core.body.need_files", "simcore.core.body.spec",
-    "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.held_rows",
-    "simcore.core.body.motion", "simcore.core.body.part",
+    "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.motion", "simcore.core.body.part",
     "simcore.core.body.paths", "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.world",
     "simcore.core.body.needs", "simcore.core.body.needs.initial", "simcore.core.body.needs.registry",
     "simcore.core.body.needs.run",

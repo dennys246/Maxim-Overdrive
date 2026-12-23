@@ -157,7 +157,7 @@ class Applier:
         grid = self._world.grid
         try:
             judged = imagination.judge(grid, action, self._world.limits.imagine)
-            stage2.room_for(t, imagination.solid_cells(grid, judged))
+            stage2.room_for(t, imagination.solid_cells(judged))
         except (imagination.SpecRejected, ActionRefused) as exc:
             return _refused("imagine", params, exc)
         resolve((), imagination.requests(grid, judged))

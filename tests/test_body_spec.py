@@ -125,6 +125,15 @@ def test_a_step_not_below_the_radius_is_refused_at_the_world_s_tick():
     _refused(RefusalCode.OUT_OF_RANGE, lambda: _build(doc))
 
 
+def test_a_step_below_two_millimetres_is_refused_since_a_diagonal_one_walks_nowhere():
+    # Physics B1 (PR 3a's review): a 1 mm step floors to (0, 0) along a diagonal, and the walk never ends.
+    doc = _probe()
+    _posture(doc, "stand")["speed_m_s"] = 0.01  # 1 mm a tick
+    assert _refused(RefusalCode.OUT_OF_RANGE, lambda: _build(doc)).field == "speed_m_s"
+    _posture(doc, "stand")["speed_m_s"] = 0.02  # 2 mm: every direction advances
+    assert _build(doc).postures["stand"].step_mm == 2
+
+
 def test_a_step_of_exactly_the_radius_is_refused_and_one_millimetre_less_is_kept():
     # Executor S1, the edge: a step must be below the radius (tile §2.3). Proven by `<` to `<=`: this went red.
     doc = _probe()

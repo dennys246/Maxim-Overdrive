@@ -29,7 +29,7 @@ LAW_NAMES = ("damage.loads", "heat", "damage.thermal")
 # The body store's window (sem_stimuli.md §7.1, O195): its holder, the orchestrator, narrows the store to one per-tick
 # law at a time, and the store checks the law against its fields' writers in the registry the simulation assembled.
 STORE = "store"
-# The applier writes the body store's rows at a record's stage 2 (a join's initial values, a hold, a charge;
+# The applier writes the body store's rows at a record's stage 2 (a join's initial values, a leave's removal;
 # boundaries.md §6.4), after the loader in a field's writers; it is also an input appender (below).
 APPLIER = "applier"
 WRITERS = (*LAW_NAMES, TOPOLOGY, CONSTRUCTION, LOADER, APPLIER, STORE)
@@ -199,12 +199,6 @@ FIELDS = (
         (),
         reserved=True,
     ),
-    # sem_stimuli.md §2.2's held-thing rows (O174), derived from the item table as step 1 left it
-    # (`simcore.core.body.held_rows`): the applier's stage 2 (grab, drop, an act, a leave) is the one writer of what
-    # they derive from, and member 9 digests that, so they are neither saved nor digested. Perceivable: a stimulus
-    # model may read them, and only them of a held thing (§7.4).
-    FieldSpec("held_type", "u1 per body", "index", "held rows", False, False, (APPLIER,), perceivable=True),
-    FieldSpec("held_charged", "3 x u1 per body", "flag", "held rows", False, False, (APPLIER,), perceivable=True),
 )
 
 

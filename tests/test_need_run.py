@@ -10,6 +10,7 @@ import dataclasses
 import numpy as np
 import pytest
 
+from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.body.needs.run import NeedLaw
 from simcore.core.body.needs.run import laws as need_laws
 from simcore.core.body.spec import BodyInstance
@@ -26,7 +27,7 @@ from tests._log import ENVIRONMENT, Tape, join, recorder, run, start
 from tests._needs import probe_registry
 from tests.test_determinism import MATERIALS
 
-FIELDS = ["probe.level", "probe.draw", "probe.draw.sum", "probe.capacity"]
+FIELDS = ["probe.level", "probe.draw", "probe.draw.sum", "probe.period.ticks", "probe.capacity"]
 
 
 def _joined() -> Simulation:
@@ -45,10 +46,16 @@ def _quiet(sim: Simulation, ticks: int) -> None:
         sim.step([])
 
 
+# The `linear` step's error at the probe's values (10 g, 0.1 g/s, a period of at most 1 s), derived: the period, the
+# product rate times period and the difference each round once, by at most half an ulp of 1 s, 0.1 g and 10 g, so a
+# step is off by under 6 eps (eps = 2^-52), and n steps by under 6n eps (Physics N3, PR 3a's review).
+STEP_ERROR_G = 6 * float(np.finfo(float).eps)
+
+
 def test_a_joined_body_s_store_drains_in_the_needs_table():
     sim = _joined()
     _quiet(sim, 59)  # ticks 2 to 60: six cadence steps of 1 s at 0.1 g/s
-    assert _level(sim) == pytest.approx(9.4, abs=1e-12)
+    assert _level(sim) == pytest.approx(9.4, rel=0.0, abs=6 * STEP_ERROR_G)  # six steps
     needs = sim.frames.latest.bodies.needs
     assert {name: column.tolist() for name, column in needs.items()} == {
         "actor_id": [1], "store": [1], "value": [9],  # 9.4 g at 1/1, rounded half to even
@@ -70,16 +77,33 @@ def test_the_need_moves_the_header_s_registry_and_its_laws_but_nothing_else():
     ]
 
 
-def test_a_need_parameter_alone_moves_the_registry_digest():
+def _changed(part: str) -> NeedRegistry:
+    """The probe registry with one input of its digest changed: a need's store parameter or cadence, or a coupling's
+    parameter or cadence."""
     registry = probe_registry()
     (need,) = registry.needs
-    store = need.file.stores["level"]
-    faster = dataclasses.replace(store, params={"rate": {"value": 0.2, "unit": "g/s"}})
-    other = dataclasses.replace(need.file, stores={"level": faster})
-    from simcore.core.body.needs.registry import NeedRegistry  # noqa: PLC0415
+    (coupling,) = registry.couplings
+    nf, cf = need.file, coupling.file
+    if part == "need rate":
+        faster = dataclasses.replace(nf.stores["level"], params={"rate": {"value": 0.2, "unit": "g/s"}})
+        nf = dataclasses.replace(nf, stores={"level": faster})
+    elif part == "need cadence":
+        nf = dataclasses.replace(nf, law={**nf.law, "cadence_s": 0.5})
+    elif part == "coupling gain":
+        cf = dataclasses.replace(cf, params={"gain": {"value": 0.25, "unit": "1"}})
+    else:
+        cf = dataclasses.replace(cf, law={**cf.law, "cadence_s": 0.5})
+    return NeedRegistry(((nf, None),), ((cf, coupling.module),), tick_us=registry.tick_us)
 
-    moved = NeedRegistry(((other, None),), [(c.file, c.module) for c in registry.couplings], tick_us=registry.tick_us)
-    assert start(needs=moved).identity["registry"] != start(needs=registry).identity["registry"]
+
+@pytest.mark.parametrize("part", ["need rate", "need cadence", "coupling gain", "coupling cadence"])
+def test_each_need_or_coupling_parameter_alone_moves_the_registry_digest(part):
+    """Determinism F6 (PR 3a's review): every input of the header's `registry` digest moves it, the rest unchanged."""
+    moved, same = start(needs=_changed(part)).identity, start(needs=probe_registry()).identity
+    assert moved["registry"] != same["registry"]
+    assert {k: v for k, v in moved.items() if k not in ("registry", "laws")} == {
+        k: v for k, v in same.items() if k not in ("registry", "laws")
+    }
 
 
 def test_a_need_run_replays_bit_for_bit_and_a_world_without_the_need_refuses_its_log():
@@ -179,3 +203,18 @@ def test_a_store_law_run_without_the_store_s_window_raises():
     orchestrator = Physics(grid, need_laws(registry), fields=(*FIELDS_OF_CELLS, *registry.fields))
     with pytest.raises(RuntimeError, match="writes the body store"):
         orchestrator.run_tick(T3.tick_seconds, cells=False, tick=1)
+
+
+@pytest.mark.parametrize(("join_tick", "lived"), [(10, 1), (9, 2), (1, 10)])
+def test_a_body_is_charged_only_the_ticks_it_lived_of_its_first_period(join_tick, lived):
+    """O263 R1: a body that joins mid-period, on a cadence tick included, is stepped at the period's end over the
+    ticks it lived, reading its own rows as its join set them; 10 g at 0.1 g/s loses 0.01 g a tick."""
+    sim = start(needs=probe_registry())
+    _quiet(sim, join_tick - sim.tick)
+    (joined,) = sim.step([join(1, tick=sim.tick, key="runner_a")]).outcomes
+    assert joined.success, joined
+    _quiet(sim, 10 - join_tick)  # to the end of tick 10, the probe's first cadence tick
+    assert _level(sim) == pytest.approx(
+        10.0 - 0.01 * lived, rel=0.0, abs=2 * STEP_ERROR_G
+    )  # one step, and the bar's own
+    assert sim.checkpoint().bodies.points["probe.period.ticks"][1].tolist() == [0.0]  # type: ignore[attr-defined]

@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import hashlib
+import struct
 from types import SimpleNamespace
 from typing import Any, cast
 
+import numpy as np
 import pytest
 
 from simcore.core import acts, physics
@@ -31,6 +34,7 @@ from simcore.core.refusals import RefusalCode
 from simcore.core.scene import Box
 from simcore.core.simulation import T3, Simulation
 from tests._log import WALL_POINT, act, documents, join, record, start
+from tests._needs import probe_registry
 from tests._sim import world_of
 from tests.test_bodies import (
     _POST,
@@ -412,3 +416,27 @@ def test_a_checkpoint_holding_a_ready_tick_restores_to_the_live_run():
     assert sim._body.pilots.ready
     restored = Simulation.restore(sim.checkpoint(), documents=sim_documents(sim))
     assert [sim.step([]).digest for _ in range(3)] == [restored.step([]).digest for _ in range(3)]
+
+
+def _with_level(level: float) -> Any:
+    registry = probe_registry()
+    values = {f.name: {1: np.array([level if f.name == "probe.level" else 0.0])} for f in registry.fields}
+    return _state(needs=registry, points=Points(values))
+
+
+def test_member_8_hashes_each_body_s_store_values_to_the_last_bit():
+    """Determinism F1 (PR 3a's review): a store one ulp apart moves its member 8 row; a dropped row or a rounded value
+    would not (plants: ``_points`` returning no rows, or rounding to three places, both red)."""
+    rows = {name: rows() for name, _, rows in digest_rows.members(cast(Any, _with_level(9.9)))}
+    assert rows["probe.level"] == ([(1, [9.9])], ())
+    assert _rows(_with_level(9.9)) != _rows(_with_level(float(np.nextafter(9.9, 0.0))))
+
+
+def test_member_8_s_row_is_its_golden_bytes_in_a_live_run():
+    """One member 8 row as the tick digest hashes it, its bytes written out here: actor 1's level, 10 g at its join."""
+    sim = start(needs=probe_registry())
+    (joined,) = sim.step([join(1, tick=sim.tick, key="runner_a")]).outcomes
+    assert joined.success, joined
+    member = {m.name: m for m in sim.checkpoint().members}["probe.level"]
+    expected = struct.pack("<QQd", 1, 1, 10.0)  # actor_id, the row's length, its one value
+    assert (member.dtype, member.shape, member.digest) == ("rec", (1,), hashlib.sha256(expected).digest())

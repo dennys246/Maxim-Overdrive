@@ -263,6 +263,8 @@ def room_for(t: BodyTick, solid: Mask) -> None:
         x, y, z = item.pos_mm
         if item.holder == 0 and solid[x // d, y // d, z // d]:
             raise _refuse(RefusalCode.SPACE_TAKEN, f"item {item.item_id} rests there", "primitives")
+    if not t.bodies.rows:
+        return  # no body stands anywhere: no need for the world's solids after the edit (Performance N1)
     after = Solids.of(now.solid | solid, d * 1000)
     for body in t.bodies.rows.values():
         shape = cylinder(t.content.archetype(body.archetype), t.content.posture(body))

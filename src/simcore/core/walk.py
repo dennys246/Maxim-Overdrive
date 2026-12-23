@@ -44,6 +44,7 @@ class WalkTally:
     run starts with none) and is read here: a steady walk builds no grid, a topology change one per posture height."""
 
     grid_builds: int = 0
+    grid_points: int = 0  # points the walk grids' builds judged walkable or not: cache-dependent, as builds are
     plans: int = 0
     astar_nodes: int = 0  # nodes A\* expanded
     clear_calls: int = 0  # segments pruning tested
@@ -172,11 +173,15 @@ def footfall(at: Point2, to: Point2, stride: int) -> Point2:
 
 
 def footfalls(a: Point2, b: Point2, stride: int) -> list[Point2]:
-    """Every footfall walking from ``a`` to ``b``, ``b`` last; none when they are one point. Each is at least
-    ``stride`` - 1 mm nearer ``b`` than the last (`step_of` floors), so the walk ends."""
+    """Every footfall walking from ``a`` to ``b``, ``b`` last; none when they are one point. A stride of at least
+    2 mm (the archetype's least step, `spec.MIN_STEP_MM`) puts each nearer ``b`` than the last, so the walk ends; a
+    footfall that stays put is an engine error and raises, never loops."""
     steps, here = [], a
     while here != b:
-        here = footfall(here, b, stride)
+        there = footfall(here, b, stride)
+        if there == here:
+            raise ValueError(f"a stride of {stride} mm makes no progress from {here} toward {b}")
+        here = there
         steps.append(here)
     return steps
 
@@ -264,8 +269,9 @@ def supported_at(s: Solids, xs: Ints, ys: Ints, z: int, radius: int) -> npt.NDAr
 class WalkGrid:
     """A posture's 2-D walk grid at one floor height and stride (tile §2.3): node (i, j) at ((i + ½)·100,
     (j + ½)·100) mm is free iff it is `walkable` there: the blocked predicate is false and the disc has support within
-    the foot clearance. ``legs[k, i, j]`` is whether every footfall short of the neighbour along `LEGS`' k-th leg is
-    walkable: a leg longer than the stride (a diagonal at any posture, every leg crouched) stands between nodes."""
+    the foot clearance. ``legs[k, i, j]`` is whether the neighbour along `LEGS`' k-th leg is inside the grid and
+    free and every footfall short of it is walkable: a leg longer than the stride (a diagonal at any posture, every leg
+    crouched) stands between nodes. A leg toward a node not free is False: the search never takes one."""
 
     free: npt.NDArray[np.bool_]
     legs: npt.NDArray[np.bool_]
@@ -274,21 +280,33 @@ class WalkGrid:
     def build(cls, s: Solids, z: int, c: Cylinder, *, stride: int, tally: WalkTally) -> WalkGrid:
         """Every node's centre, and every leg's footfalls between nodes, through `blocked_at` and `supported_at`,
         vectorised: the grid `walkable` gives node by node and footfall by footfall. A leg's footfalls are the same
-        offsets from every node (`footfall` depends on the difference alone)."""
+        offsets from every node (`footfall` depends on the difference alone). Only a leg toward a free node is judged
+        (none other is read), and all of them in one call: a call per footfall made a crouched build 6x slower (PR 3a's
+        review, Performance SF-1). A leg toward a blocked node or past the grid is False."""
         ex, ey, _ = s.extent_mm
         ii, jj = np.meshgrid(np.arange(ex // WALK_MM), np.arange(ey // WALK_MM), indexing="ij")
         xs, ys = ii * WALK_MM + WALK_MM // 2, jj * WALK_MM + WALK_MM // 2
         tally.grid_builds += 1
-
-        def walkable_at(ox: int, oy: int) -> npt.NDArray[np.bool_]:
-            x, y = xs + ox, ys + oy
-            return ~blocked_at(s, x, y, z, c) & supported_at(s, x, y, z, c.radius)
-
-        legs = np.ones((len(LEGS), *xs.shape), dtype=np.bool_)
+        free = _walkable_points(s, xs, ys, z, c)
+        legs = np.zeros((len(LEGS), *xs.shape), dtype=np.bool_)
+        # A leg is read only toward a free node (`astar`), so only those legs' footfalls are judged: one flat batch.
+        nodes, points = [], []
         for k, (di, dj) in enumerate(LEGS):
-            for ox, oy in footfalls((0, 0), (di * WALK_MM, dj * WALK_MM), stride)[:-1]:
-                legs[k] &= walkable_at(ox, oy)
-        return cls(walkable_at(0, 0), legs)
+            at = np.nonzero(_toward(free, di, dj))
+            steps = footfalls((0, 0), (di * WALK_MM, dj * WALK_MM), stride)[:-1]
+            nodes.append((k, at, len(steps)))
+            points += [(xs[at] + ox, ys[at] + oy) for ox, oy in steps]
+        tally.grid_points += xs.size
+        if points:
+            x, y = np.concatenate([p[0] for p in points]), np.concatenate([p[1] for p in points])
+            ok = _walkable_points(s, x, y, z, c)
+            tally.grid_points += x.size
+        start = 0
+        for k, at, n in nodes:
+            size = len(at[0])
+            legs[k][at] = ok[start : start + n * size].reshape(n, size).all(axis=0) if n else True
+            start += n * size
+        return cls(free, legs)
 
     def node_of(self, x: int, y: int) -> Point2:
         nx, ny = self.free.shape
@@ -341,6 +359,25 @@ class WalkGrid:
         return None
 
 
+def _toward(free: npt.NDArray[np.bool_], di: int, dj: int) -> npt.NDArray[np.bool_]:
+    """Per node, whether its neighbour (i + di, j + dj) is inside the grid and free."""
+    out = np.zeros_like(free)
+    ni, nj = free.shape
+    out[max(-di, 0) : ni - max(di, 0), max(-dj, 0) : nj - max(dj, 0)] = free[
+        max(di, 0) : ni + min(di, 0) or None, max(dj, 0) : nj + min(dj, 0) or None
+    ]
+    return out
+
+
+def _walkable_points(s: Solids, x: Ints, y: Ints, z: int, c: Cylinder) -> npt.NDArray[np.bool_]:
+    """`walkable` at many points of one height: not blocked, and supported, the support judged only where the body
+    fits (the same decision, at a fraction of the cost)."""
+    out = ~blocked_at(s, x, y, z, c)
+    fits = np.nonzero(out)
+    out[fits] = supported_at(s, x[fits], y[fits], z, c.radius)
+    return out
+
+
 def centre(node: Point2) -> Point2:
     return node[0] * WALK_MM + WALK_MM // 2, node[1] * WALK_MM + WALK_MM // 2
 
@@ -370,7 +407,9 @@ def pruned(
 ) -> tuple[Point2, ...]:
     """The waypoints after pruning (EX-S6, bounded by O224 R7): from each kept point, the farthest of the next
     `PRUNE_AHEAD` waypoints whose segment is clear, so a plan tests at most 16 segments per waypoint. The next
-    waypoint is always kept, so a path never skips a step that isn't clear."""
+    waypoint is kept when none is clear: between node centres the grid's legs cleared it, but the first leg, from the
+    body's own position, and the last, into a target off a node, are left to the motion step, which checks each
+    footfall and replans (PR 3a's review, Physics N1: no probe found such a plan)."""
     kept, here, rest = [], start, list(waypoints)
     while rest:
         ahead = min(len(rest) - 1, PRUNE_AHEAD)

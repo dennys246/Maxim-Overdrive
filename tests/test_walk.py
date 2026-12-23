@@ -283,6 +283,16 @@ def test_footfalls_are_the_motion_step_s_landing_points_and_end_on_the_target():
     assert footfalls((7, 7), (7, 7), 140) == []
 
 
+@pytest.mark.parametrize("to", [(100, 100), (100, -37), (-1, 100), (-100, 0), (3, 2)])
+def test_a_two_millimetre_stride_reaches_any_target_and_a_one_millimetre_one_raises_rather_than_loop(to):
+    """Physics B1 (PR 3a's review): the larger component canonicalises to 1000, so ``n`` <= 1414213 and a 2 mm step
+    moves that component by 2·10⁶ // n >= 1 mm; a 1 mm diagonal step floors to (0, 0), which is an error, not a hang."""
+    assert footfalls((0, 0), to, 2)[-1] == to
+    if abs(to[0]) == abs(to[1]):
+        with pytest.raises(ValueError, match="makes no progress"):
+            footfalls((0, 0), to, 1)
+
+
 def test_a_star_takes_no_leg_whose_footfalls_between_nodes_fall_in_a_gap():
     """Nodes at x = 150 and 250 both stand on the trench [100, 300)'s rims, but a 70 mm stride's footfall between them,
     at 220, has no support. The trench crosses the whole extent: crouched there is no path; standing, the 100 mm leg
@@ -296,14 +306,17 @@ def test_a_star_takes_no_leg_whose_footfalls_between_nodes_fall_in_a_gap():
 
 
 def reference_legs(s: Solids, z: int, c: Cylinder, stride: int) -> np.ndarray:
-    """Each leg's footfalls short of its neighbour, `walkable` one by one: what `WalkGrid.build` computes at once."""
+    """Each leg toward a neighbour inside the grid whose centre is `walkable`, its footfalls short of that neighbour
+    `walkable` one by one: what `WalkGrid.build` computes at once (a leg toward any other node is never read)."""
     nx, ny = s.extent_mm[0] // 100, s.extent_mm[1] // 100
-    legs = np.ones((len(LEGS), nx, ny), dtype=np.bool_)
+    legs = np.zeros((len(LEGS), nx, ny), dtype=np.bool_)
     for k, (di, dj) in enumerate(LEGS):
         between = footfalls((0, 0), (100 * di, 100 * dj), stride)[:-1]
         for i in range(nx):
             for j in range(ny):
                 x, y = centre((i, j))
+                if not (0 <= i + di < nx and 0 <= j + dj < ny and walkable(s, (x + 100 * di, y + 100 * dj, z), c)):
+                    continue
                 legs[k, i, j] = all(walkable(s, (x + ox, y + oy, z), c) for ox, oy in between)
     return legs
 
@@ -316,8 +329,10 @@ def test_every_leg_mask_is_its_footfalls_walkable_one_by_one(dx_mm: int):
     solid[:, :, : 400 // dx_mm] = (rng.random((nx, ny)) < 0.85)[:, :, None]  # a floor with holes
     solid |= rng.random((nx, ny, nz)) < 0.005
     s = Solids.of(solid, dx_mm * 1000)
-    c = Cylinder(120, 1800)
-    for stride in (140, 70, 45):
+    # A step of 150 mm passes every leg's neighbour, so no leg has a footfall between nodes: its legs are the free
+    # neighbours alone (a posture's step may be anything below its radius, bodies.md §3.2).
+    for c, stride in ((Cylinder(120, 1800), 140), (Cylinder(120, 1800), 70), (Cylinder(120, 1800), 45),
+                      (Cylinder(250, 1800), 150)):  # fmt: skip
         grid = WalkGrid.build(s, 400, c, stride=stride, tally=WalkTally())
         want = reference_legs(s, 400, c, stride)
         assert np.array_equal(grid.legs, want), (dx_mm, stride)

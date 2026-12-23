@@ -3,11 +3,12 @@ how the registry's needs join the law tuple, need order then couplings.
 
 Each steps one body at a time, in ascending ``actor_id`` and at that body's own shape (`sem_stimuli.md` §7.2: stacking
 bodies moved a value by 1 ulp). A need law adds each effector's value times the tick to its running sum every tick and,
-on its cadence's ticks (``tick % every == 0``), steps its module over the whole period with each effector's mean,
-then resets the sums (§8.2: a cadence-N law reads a per-tick input as its integral). It reads other needs' fields and
-its plant inputs as the tick found them (``LawInputs.held``) and body laws' fields as step 3 left them, so need order
-changes no result. A store outside its bounds after a step is an engine error and raises (§8.2). A coupling runs after
-every need law, on its own cadence, reading stores as the need laws left them and writing its plant inputs.
+on its cadence's ticks (``tick % every == 0``), steps its module over the part of the period the body lived (a joiner's
+first period is shorter, O263 R1) with each effector's mean over it, then resets the sums (§8.2: a cadence-N law reads a
+per-tick input as its integral). It reads other needs' fields and its plant inputs as the tick found them
+(``LawInputs.held``; a body joined this tick, as its join set them) and body laws' fields as step 3 left them, so need
+order changes no result. A store outside its bounds after a step is an engine error and raises (§8.2). A coupling runs
+after every need law, on its own cadence, reading stores as the need laws left them and writing its plant inputs.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from simcore.core.body.needs.registry import (
+    PERIOD,
     SUM,
     Array,
     Coupling,
@@ -90,28 +92,43 @@ class NeedLaw(_PerTick):
         own = [field_name(n, s) for s in f.stores]
         for e in f.effectors:
             own += [field_name(n, e), field_name(n, e, SUM)]
-        return tuple(own)
+        return (*own, field_name(n, *PERIOD))
 
     def step(self, grid: MaterialGrid, dt_s: float, inputs: LawInputs, state: LawState) -> Changes:
         store, held = _store(inputs)
         due = inputs.tick % self.need.every == 0
+        found = set(held.actors())
         for actor in store.actors():
-            sums = self._accumulate(store, actor, dt_s)
+            sums, ticks = self._accumulate(store, actor, dt_s)
             if due:
-                self._step_body(store, held, actor, sums, period=self.need.every * dt_s)
+                # A body that joined this tick is not in the store the tick found: its own rows, as its join set
+                # them, are what the tick found for it (O263 R1).
+                before = held if actor in found else store
+                self._step_body(store, before, actor, sums, ticks, period=float(ticks[0]) * dt_s)
         return Changes()
 
-    def _accumulate(self, store: StoreDraft, actor: int, dt_s: float) -> dict[str, Array]:
+    def _accumulate(self, store: StoreDraft, actor: int, dt_s: float) -> tuple[dict[str, Array], Array]:
+        """Add this tick to the body's running sums and to the ticks it has lived of the period."""
+        ticks = store.writable(field_name(self.need.name, *PERIOD), actor)
+        ticks += 1.0
         sums = {}
         for e in self.need.file.effectors:
             total = store.writable(field_name(self.need.name, e, SUM), actor)
             total += store.read(field_name(self.need.name, e), actor) * dt_s
             sums[e] = total
-        return sums
+        return sums, ticks
 
     def _step_body(
-        self, store: StoreDraft, held: StoreReader, actor: int, sums: Mapping[str, Array], *, period: float
+        self,
+        store: StoreDraft,
+        held: StoreReader,
+        actor: int,
+        sums: Mapping[str, Array],
+        ticks: Array,
+        *,
+        period: float,
     ) -> None:
+        """Step the module over the part of the period the body lived (a joiner's first is shorter: O263 R1)."""
         n, f, module = self.need.name, self.need.file, self.need.module
         stores = {s: store.writable(field_name(n, s), actor) for s in f.stores}
         effectors = {e: store.writable(field_name(n, e), actor) for e in f.effectors}
@@ -121,6 +138,7 @@ class NeedLaw(_PerTick):
         module.step(NeedStep(period, f, stores, effectors, means, plant, reads))
         for total in sums.values():
             total[:] = 0.0
+        ticks[:] = 0.0
         for s, value in stores.items():
             bounds = f.stores[s].bounds
             if not (np.all(value >= bounds.lo) and np.all(value <= bounds.hi)):

@@ -161,6 +161,15 @@ def test_a_planned_walk_past_a_crater_arrives_at_0_05_m_as_at_the_coarser_grids(
     assert w.arrived
 
 
+def _before(dx: float, *, joined: bool) -> Simulation:
+    """The world `_imagined` builds, stepped as far, with no imagine."""
+    sim = Simulation.from_documents(documents(), dx_m=dx, config=T3, needs=no_needs(T3))
+    if joined:
+        sim.step([join(1, tick=sim.tick, key="runner_a")])
+    sim.step([])
+    return sim
+
+
 def _imagined(dx: float, at_m: tuple[float, float, float], *, joined: bool) -> Any:
     """A 0.4 m concrete box imagined with its lower corner at ``at_m``, in the alley at ``dx``, with the runner joined
     at its spawn (600, 2000, 400) mm or not; the scene's extinguisher rests at (3000, 1200, 400) mm."""
@@ -169,7 +178,15 @@ def _imagined(dx: float, at_m: tuple[float, float, float], *, joined: bool) -> A
         sim.step([join(1, tick=sim.tick, key="runner_a")])
     box = Imagine("box", at_m, (Box((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), "concrete"),))
     (made,) = sim.step([record(box, "box", tick=sim.tick, seq=1, actor=9)]).outcomes
-    return made
+    return made, _cells(sim)
+
+
+_CELL_MEMBERS = ("material", "original_material", "integrity", "region_id", "regions")
+
+
+def _cells(sim: Simulation) -> dict[str, bytes]:
+    """The cell members' digests: equal before and after a refused imagine, so it changed no cell."""
+    return {m.name: m.digest for m in sim.checkpoint().members if m.name in _CELL_MEMBERS}
 
 
 @pytest.mark.parametrize(
@@ -190,5 +207,8 @@ def test_a_solid_imagined_where_an_item_rests_or_a_body_stands_is_refused_at_eve
     600, 500 and 450 mm at 0.2, 0.1 and 0.05 m, inside the plinth, and a box over the body stranded it. The authored
     faces fall on cell faces at every grid, so every grid makes one decision."""
     for dx in ALL_SPACINGS:
-        made = _imagined(dx, at_m, joined=joined)
+        made, after = _imagined(dx, at_m, joined=joined)
         assert (made.success, made.code) == ((False, RefusalCode.SPACE_TAKEN) if refused else (True, None)), dx
+        # Executor S3 (PR 3a's review): a refusal changes no cell, so the check ran before Topology applied the box
+        before = _cells(_before(dx, joined=joined))
+        assert (after == before) is refused, dx

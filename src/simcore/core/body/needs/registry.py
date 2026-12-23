@@ -5,8 +5,9 @@ A **need** is its file (`body.need_files.NeedFile`) and its module: a `NeedModul
 never shipped, O172 R2), or none for a need whose law is ``linear``, which needs no module. A **coupling** is its file
 and its `CouplingModule`. Registration refuses, before anything runs: an unknown law name; a module whose law, version
 or names aren't its file's; a cadence that is not a whole number of ticks (Trust N5); a store, effector or parameter
-whose unit is no quantity (Architecture N5, Trust N3); and a coupling that writes anything but a plant input, or reads a
-field no need registered (bodies.md §8.2: "it writes plant inputs only, never an effector").
+whose unit is no quantity (Architecture N5, Trust N3); a ``linear`` store with no rate, a negative one or one in another
+unit; a coupling that writes anything but a plant input or reads anything but a store (bodies.md §8.2: "it writes plant
+inputs only, never an effector"); and a plant input two couplings write (O261 R1).
 
 Needs run in **need order**, by name, then couplings by name (`sem_stimuli.md` §4.1). Each brings its fields, named
 ``<need>.<member>``: a store per store, an effector per effector with its running sum (the integral a cadence-N law
@@ -30,6 +31,7 @@ from simcore.core.refusals import RefusalCode, Refused
 LINEAR = "linear"  # the law a need needs no module for (bodies.md §8.2)
 CONTAINER = "body_points"  # sim_core.md §6's container of the body's fields (boundaries.md §9.1)
 SUM = "sum"  # an effector's running sum, `<need>.<effector>.sum`
+PERIOD = ("period", "ticks")  # `<need>.period.ticks`: the ticks a body has lived of the law's period (O263 R1)
 # Units that name no quantity, so no store, effector or parameter may carry one: a count, an index, a flag, an id or a
 # table's units can't be a charge (PR 1's delta, Architecture N5, Trust N3).
 NOT_QUANTITIES = frozenset(
@@ -234,6 +236,7 @@ def _need(file: NeedFile, module: NeedModule | None, tick_us: int) -> Need:
             message = f"{what}: law {law['name']!r} is no registered need law (only {LINEAR!r} needs no module)"
             raise Refused(message, code=RefusalCode.UNKNOWN_KIND, field="law")
         module = Linear(file)
+        _linear_rates(what, file)
     _matches(what, file.name, file.law, module)
     for kind, mine, theirs in (
         ("store", module.stores, tuple(file.stores)),
@@ -245,6 +248,22 @@ def _need(file: NeedFile, module: NeedModule | None, tick_us: int) -> Need:
             raise Refused(message, code=RefusalCode.DANGLING_REFERENCE, field=f"{kind}s")
     _quantities(what, file)
     return Need(file, module, _ticks(what, law, tick_us))
+
+
+def _linear_rates(what: str, file: NeedFile) -> None:
+    """The ``linear`` law's parameters, checked by the law that reads them: each store's ``rate``, in its unit a
+    second and not below zero (a store falls toward its lower bound and never rises past its upper one). Refused at
+    registration, never at a tick (PR 3a's review, Trust SF-2: a missing rate raised inside the window every tick)."""
+    for name, store in file.stores.items():
+        rate = store.params.get("rate")
+        if rate is None:
+            raise Refused(
+                f"{what}: store {name} gives the linear law no rate", code=RefusalCode.MISSING_FIELD, field="rate"
+            )
+        unit, value = str(rate["unit"]), float(rate["value"])  # type: ignore[arg-type]  # a checked parameter
+        if unit != f"{store.unit}/s" or value < 0.0:
+            message = f"{what}: store {name}'s rate must be at least 0 {store.unit}/s, not {value:g} {unit}"
+            raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="rate")
 
 
 def _coupling(file: CouplingFile, module: CouplingModule, tick_us: int) -> Coupling:
@@ -299,7 +318,8 @@ def _unique(names: list[str], kind: str) -> None:
 
 
 def _need_fields(need: Need, couplings: Sequence[Coupling]) -> tuple[FieldSpec, ...]:
-    """A need's fields, in its file's order: stores, then each effector and its running sum, then plant inputs. A
+    """A need's fields, in its file's order: stores, then each effector and its running sum, then the ticks of the
+    period a body has lived (O263 R1), then plant inputs. A
     store and an effector are the need law's (and the join's, and the save's loader's); a plant input is the
     couplings' that declare it (bodies.md §8.2), the join's and the loader's."""
     law, f = law_name(need.name), need.file
@@ -312,6 +332,7 @@ def _need_fields(need: Need, couplings: Sequence[Coupling]) -> tuple[FieldSpec, 
     for e, effector in f.effectors.items():
         out.append(spec((e,), effector.unit, (law, *built)))  # the stand-in sets it; regulate joins at M20
         out.append(spec((e, SUM), effector.unit, (law, *built)))  # the law adds each tick and resets at its cadence
+    out.append(spec(PERIOD, "ticks", (law, *built)))  # one more each tick lived; reset with the sums
     for p in f.plant_inputs:
         name = field_name(need.name, p)
         writers = tuple(coupling_name(c.name) for c in couplings if name in c.module.writes)

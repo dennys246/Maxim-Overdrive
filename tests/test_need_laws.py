@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+import yaml
 
 from simcore.core.body.needs.initial import initial_values
 from simcore.core.body.needs.registry import NeedRegistry
@@ -20,7 +21,17 @@ from simcore.core.fields import APPLIER, LOADER
 from simcore.core.law import STATELESS, LawInputs
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.writers import UndeclaredWriter
-from tests._needs import Meter, ProbeCap, Sets, coupling_file, need_file, probe_file, probe_registry, reading
+from tests._needs import (
+    PROBE,
+    Meter,
+    ProbeCap,
+    Sets,
+    coupling_file,
+    need_file,
+    probe_file,
+    probe_registry,
+    reading,
+)
 
 DT = T3.tick_seconds
 
@@ -30,6 +41,9 @@ def _refused(code: RefusalCode, call: Any) -> Refused:
         call()
     assert caught.value.code is code, caught.value
     return caught.value
+
+
+EPS = float(np.finfo(float).eps)
 
 
 def _registry(*needs: Any, couplings: Any = ()) -> NeedRegistry:
@@ -42,6 +56,7 @@ def test_the_probe_registers_its_fields_in_its_file_s_order_with_their_writers()
         ("probe.level", "body_points", ("need/probe", LOADER, APPLIER)),
         ("probe.draw", "body_points", ("need/probe", LOADER, APPLIER)),
         ("probe.draw.sum", "body_points", ("need/probe", LOADER, APPLIER)),
+        ("probe.period.ticks", "body_points", ("need/probe", LOADER, APPLIER)),
         ("probe.capacity", "body_points", ("coupling/probe_coupling", LOADER, APPLIER)),
     ]
     assert registry.stores() == (("probe", "level"),)
@@ -142,7 +157,8 @@ def _human() -> Any:
 def test_a_join_s_values_start_at_the_archetype_s_or_the_instance_s():
     values = initial_values(probe_registry(), _human(), {})
     assert {k: v.tolist() for k, v in values.items()} == {
-        "probe.level": [10.0], "probe.draw": [1.0], "probe.draw.sum": [0.0], "probe.capacity": [1.0],
+        "probe.level": [10.0], "probe.draw": [1.0], "probe.draw.sum": [0.0], "probe.period.ticks": [0.0],
+        "probe.capacity": [1.0],
     }  # fmt: skip
     assert initial_values(probe_registry(), _human(), {("probe", "level"): 4.0})["probe.level"].tolist() == [4.0]
 
@@ -214,14 +230,34 @@ def test_a_cadence_ten_law_reads_a_per_tick_square_wave_as_its_mean_over_the_per
     assert store.rows["probe.draw.sum"][1].tolist() == [0.0]  # reset on the cadence's tick
 
 
-def test_a_plant_input_is_read_as_the_tick_found_it():
+def test_a_plant_input_is_read_as_the_tick_found_it_and_a_joiner_s_as_its_join_set_it():
+    """Two stores that differ (Executor S1, PR 3a's review): actor 1 was there when the tick began, actor 2 joined
+    in it, so only the draft holds actor 2 (O263 R1)."""
     meter = Meter("probe")
     registry = _registry((need_file("probe", law="meter", cadence_s=0.1), meter))
-    store = Store(_rows(registry))
-    store.rows["probe.capacity"][1][:] = 0.25
+    held = Store(_rows(registry))
+    held.rows["probe.capacity"][1][:] = 0.25
+    draft = Store(_rows(registry, actors=(1, 2)))
+    draft.rows["probe.capacity"][1][:] = 0.75  # as if a coupling had moved it earlier in the tick
+    draft.rows["probe.capacity"][2][:] = 0.5  # the joiner's, as its join set it
     (law,) = laws(registry)
-    _step(law, store, 1)
-    assert meter.given[0][2] == 0.25
+    _run(law, LawInputs(tick=1, store=draft, held=held))
+    assert [given[2] for given in meter.given] == [0.25, 0.5]
+
+
+def test_a_coupling_steps_only_on_its_cadence_s_ticks():
+    """Executor N1 (PR 3a's review): the coupling's 1 s cadence is ten ticks, so between them its plant input keeps
+    the value its last step wrote, whatever the store does meanwhile."""
+    registry = probe_registry()
+    store = Store(_rows(registry))
+    coupling = next(law for law in laws(registry) if law.name == "coupling/probe_coupling")
+    store.rows["probe.level"][1][:] = 40.0
+    seen = []
+    for tick in range(1, 21):
+        _step(coupling, store, tick)
+        seen.append(float(store.rows["probe.capacity"][1][0]))
+    assert seen[:9] == [1.0] * 9  # the default until its first cadence tick
+    assert seen[9:] == [0.5 * 40.0 / 100.0] * 11  # gain times the fill, held to tick 20, its next
 
 
 def test_the_linear_law_drains_at_its_rate_and_stops_at_empty():
@@ -230,7 +266,8 @@ def test_the_linear_law_drains_at_its_rate_and_stops_at_empty():
     (law,) = laws(registry)
     for tick in range(1, 11):
         _step(law, store, tick)
-    assert store.rows["probe.level"][1].tolist() == [pytest.approx(9.9, abs=1e-12)]
+    # One step, so test_need_run.py's STEP_ERROR_G once.
+    assert store.rows["probe.level"][1].tolist() == [pytest.approx(9.9, rel=0.0, abs=6 * EPS)]
     for tick in range(11, 1201):  # 120 s at 0.1 g/s from 9.9 g: past empty by 21 s
         _step(law, store, tick)
     assert store.rows["probe.level"][1].tolist() == [0.0]
@@ -274,7 +311,7 @@ def test_need_laws_are_need_laws_and_name_their_need():
     registry = probe_registry()
     need_law = laws(registry)[0]
     assert isinstance(need_law, NeedLaw)
-    assert need_law.writes == ("probe.level", "probe.draw", "probe.draw.sum")
+    assert need_law.writes == ("probe.level", "probe.draw", "probe.draw.sum", "probe.period.ticks")
 
 
 # -- the store's window (O195) -----------------------------------------------------------------------------------------
@@ -361,3 +398,27 @@ class _Cadenced:
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.law, name)
+
+
+@pytest.mark.parametrize(
+    ("rate", "code"),
+    [
+        (None, RefusalCode.MISSING_FIELD),
+        ({"value": -0.1, "unit": "g/s"}, RefusalCode.OUT_OF_RANGE),
+        ({"value": 0.1, "unit": "K"}, RefusalCode.OUT_OF_RANGE),
+        ({"value": 0.1, "unit": "g/min"}, RefusalCode.OUT_OF_RANGE),
+    ],
+)
+def test_the_linear_law_refuses_a_store_rate_missing_below_zero_or_in_another_unit_at_registration(rate, code):
+    """Trust SF-2 (PR 3a's review): each refused before any tick, where a missing rate raised every tick and a
+    negative one ran a store past its upper bound; the probe's own rate, 0.1 g/s, and zero register."""
+    doc = yaml.safe_load(PROBE.read_text())
+    stores = doc["stores"]
+    if rate is None:
+        del stores["level"]["params"]["rate"]
+    else:
+        stores["level"]["params"]["rate"] = rate
+    refusal = _refused(code, lambda: _registry((need_file("probe", law="linear", cadence_s=1.0, stores=stores), None)))
+    assert refusal.field == "rate"
+    stores["level"]["params"]["rate"] = {"value": 0.0, "unit": "g/s"}
+    assert _registry((need_file("probe", law="linear", cadence_s=1.0, stores=stores), None)).needs
