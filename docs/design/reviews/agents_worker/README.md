@@ -168,3 +168,16 @@ place of the CL-N2 note's three.
 The readers' other new items: `_closed_within` catches three exception types, so any other one `close` raises reads as
 a hang (Executor, Concurrency; deferred above). The Executor reader ran one read-only `git rev-parse HEAD` in the
 author's worktree, outside its export and against its brief; it returned 2e64fe9f.
+
+## CI on #197, and delta 2 (on c26a2e24)
+
+CI's two Ubuntu gates on ba3ce6c2 failed at mypy: on Linux, mypy reads `if sys.platform != "darwin": raise` in
+`set_limits` as always raising, so its macOS branch was unreachable. Every gate before ran on a Mac, which can't see
+this. c26a2e24 passes the OS in, as `check_environment` takes it; `mypy --platform linux` reproduced CI's error before
+the fix and passes after it. The macOS 3.12 job was cancelled for runner capacity, not failed.
+
+Executor and Architecture read c26a2e24's diff (`delta2_<lens>.md`): no BLOCKER or SHOULD-FIX, no other `sys.platform`
+site mypy narrows, and one NIT both found, AR2-1 = EX2-1: nothing tested that `seal` hands `set_limits` its
+surroundings' OS (a planted `"darwin"` stayed green). Folded on the coordinator's ruling, with
+`test_seal_hands_set_limits_the_os_its_surroundings_name`, which a planted `"darwin"` or `sys.platform` turns red. Its
+status is for a reader to set.

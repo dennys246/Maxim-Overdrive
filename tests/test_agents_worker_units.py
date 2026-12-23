@@ -4,6 +4,7 @@ is never engaged here: ``engage_latch`` is replaced wherever ``seal`` would reac
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import signal
 import socket
@@ -360,6 +361,18 @@ def test_seal_refuses_a_limit_the_os_refuses(monkeypatch, tmp_path):
     host_end, argv, around = _sealing(monkeypatch, tmp_path, limits=_raise(OSError("setrlimit")))
     with host_end:
         assert _code(agent_worker.seal, argv, around=around) is WorkerRefusal.LIMITS
+
+
+def test_seal_hands_set_limits_the_os_its_surroundings_name(monkeypatch, tmp_path):
+    # delta 2 AR2-1, EX2-1: a platform not the host's, so a literal or sys.platform in the wiring goes red
+    seen: list[str] = []
+    host_end, argv, around = _sealing(
+        monkeypatch, tmp_path, limits=lambda args, resource, platform: seen.append(platform)
+    )
+    around = dataclasses.replace(around, platform="no-host-has-this-os")
+    with host_end:
+        agent_worker.seal(argv, around=around).close()
+    assert seen == ["no-host-has-this-os"]
 
 
 def test_surroundings_are_this_processs_read_once():
