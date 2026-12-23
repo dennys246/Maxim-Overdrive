@@ -109,21 +109,19 @@ class _Resource:
 def test_a_hard_limit_already_lower_stays_and_an_infinite_one_takes_the_cap(monkeypatch):
     monkeypatch.setattr("simcore.host.agent_worker.signal.signal", lambda *a: None)  # SIGXFSZ stays as pytest has it
     low = _Resource(hard=100)
-    set_limits(ARGS, resource=low)
+    set_limits(ARGS, resource=low, platform="linux")
     assert low.set == {"nofile": (100, 100), "fsize": (100, 100), "as": (100, 100)}
     infinite = _Resource(hard=_Resource.RLIM_INFINITY)
-    set_limits(ARGS, resource=infinite)
+    set_limits(ARGS, resource=infinite, platform="linux")
     assert infinite.set["fsize"] == (2**30, 2**30)
 
 
 def test_address_space_refused_is_a_known_gap_on_macos_and_a_refusal_elsewhere(monkeypatch, capsys):
     monkeypatch.setattr("simcore.host.agent_worker.signal.signal", lambda *a: None)
-    monkeypatch.setattr("simcore.host.agent_worker.sys.platform", "darwin")
-    set_limits(ARGS, resource=_Resource(hard=-1, refuse=frozenset({"as"})))
+    set_limits(ARGS, resource=_Resource(hard=-1, refuse=frozenset({"as"})), platform="darwin")
     assert "no memory cap" in capsys.readouterr().err
-    monkeypatch.setattr("simcore.host.agent_worker.sys.platform", "linux")
     with pytest.raises(ValueError, match="exceeds"):
-        set_limits(ARGS, resource=_Resource(hard=-1, refuse=frozenset({"as"})))
+        set_limits(ARGS, resource=_Resource(hard=-1, refuse=frozenset({"as"})), platform="linux")
 
 
 def _sealing(monkeypatch, tmp_path, *, limits=None, latch=None) -> tuple[socket.socket, list[str], Surroundings]:
@@ -134,7 +132,7 @@ def _sealing(monkeypatch, tmp_path, *, limits=None, latch=None) -> tuple[socket.
     home.mkdir()
     env = worker_environment(home=home.resolve(), run_seed=1, inherited={})
     monkeypatch.setattr(agent_worker, "check_stdio", lambda fd: None)  # pytest's own stdio is the host's
-    monkeypatch.setattr(agent_worker, "set_limits", limits or (lambda args, resource: None))
+    monkeypatch.setattr(agent_worker, "set_limits", limits or (lambda args, resource, platform: None))
     monkeypatch.setattr(agent_worker, "engage_latch", latch or (lambda: None))  # pytest stays online
     around = Surroundings(env, FLAGS, home, env["HOME"], sys.platform)
     return host_end, ["--fd", str(worker_end.detach()), "--limits", "256,1073741824,8589934592"], around

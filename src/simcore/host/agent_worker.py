@@ -157,7 +157,7 @@ def _is_open(fd: int) -> bool:
     return True
 
 
-def set_limits(args: Args, *, resource: object) -> None:
+def set_limits(args: Args, *, resource: object, platform: str) -> None:
     """Hard limits, soft equal to hard (§3): open files, file size and, where the OS allows it, address space.
     A hard limit already below the one asked for stays (no process can raise its own). A write past the file-size
     limit fails with ``EFBIG`` rather than killing the worker: ``SIGXFSZ`` is ignored (Trust D-N2). CPython ignores it
@@ -169,7 +169,7 @@ def set_limits(args: Args, *, resource: object) -> None:
     try:
         _set(resource, "RLIMIT_AS", args.limits.address_space_bytes)
     except ValueError:  # macOS refuses RLIMIT_AS: a known gap, so the worker runs on with no memory cap
-        if sys.platform != "darwin":
+        if platform != "darwin":  # a parameter, as check_environment's: mypy reads no OS into it
             raise
         print("agent worker: this OS refuses RLIMIT_AS; no memory cap (a known gap)", file=sys.stderr)
 
@@ -221,7 +221,7 @@ def _seal_process(args: Args, around: Surroundings) -> None:
     import resource  # noqa: PLC0415  # POSIX's; the host never spawns a worker elsewhere
 
     try:
-        set_limits(args, resource=resource)
+        set_limits(args, resource=resource, platform=around.platform)
     except (ValueError, OSError) as e:
         raise Refusal(WorkerRefusal.LIMITS, str(e)) from e
     try:
