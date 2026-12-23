@@ -231,8 +231,8 @@ def test_a_joiner_s_first_effector_mean_is_over_the_ticks_it_lived():
     assert joined.success, joined
     _quiet(sim, 1)  # tick 10, the cadence's (the join applied at tick 9)
     ((dt_s, mean, _, _),) = meter.given
-    assert dt_s == pytest.approx(2 * T3.tick_seconds, rel=0.0, abs=STEP_ERROR_G)
-    assert mean == pytest.approx(1.0, rel=0.0, abs=STEP_ERROR_G)  # the draw's initial, held both ticks
+    assert dt_s == 2.0 * T3.tick_seconds  # the period: the ticks lived times the tick, one product, as the law forms it
+    assert mean == 1.0  # the draw's initial held both ticks: its sum, 2 x 0.1, over that same period
 
 
 @pytest.mark.parametrize(("join_tick", "lived"), [(10, 1), (9, 2), (1, 10)])

@@ -948,6 +948,23 @@ def test_room_for_passes_an_item_resting_on_the_extent_s_top_face():
     stage2.room_for(t, solid)
 
 
+def test_an_imagine_after_a_leave_at_the_extent_s_top_drops_its_item_outside_the_world_and_applies():
+    """Executor verify N-2 (PR 3a): the shipped path of the case above. A body joins standing on a roof whose top is
+    the extent's top face (a spawn stands on what is under it), leaves, and its torch rests at z = 4800 mm, the cell
+    above the world; an imagine on the floor then applies (the guard removed, it raised ``IndexError`` here)."""
+    docs = documents()
+    scene: Any = copy.deepcopy(docs.scene)
+    top_m = scene["extent_m"][2]
+    roof = {"kind": "box", "name": "roof", "material": "concrete", "min_m": [0.0, 1.6, top_m - 0.4]}
+    scene["primitives"].append(roof | {"max_m": [1.2, 2.4, top_m]})  # two cells of the coarsest grid thick
+    scene["spawns"][0]["at_m"] = [0.6, 2.0, top_m]
+    sim = start(dataclasses.replace(docs, scene=scene))
+    _joined(sim)
+    assert _codes(_step(sim, Leave(apply_tick=sim.tick, actor_id=1))) == [None]
+    assert [i["pos_mm"] for i in _items(sim) if i["pos_mm"][2] == round(top_m * 1000)] == [[600, 2000, 4800]]
+    assert _codes(_step(sim, record(_BLOCK, "block", tick=sim.tick, seq=1, actor=9))) == [None]
+
+
 @pytest.mark.parametrize(
     ("cell", "message"),
     [((15, 6, 2), "item 1 rests there"), ((3, 10, 3), "actor 1's body stands there"), ((3, 10, 12), None)],

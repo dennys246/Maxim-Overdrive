@@ -424,9 +424,10 @@ def _with_level(level: float) -> Any:
     return _state(needs=registry, points=Points(values))
 
 
-def test_member_8_hashes_each_body_s_store_values_to_the_last_bit():
-    """Determinism F1 (PR 3a's review): a store one ulp apart moves its member 8 row; a dropped row or a rounded value
-    would not (plants: ``_points`` returning no rows, or rounding to three places, both red)."""
+def test_member_8_rows_carry_each_body_s_store_values_to_the_last_bit():
+    """Determinism F1 (PR 3a's review): a store one ulp apart moves its member 8 row, before packing (the next test
+    holds the packed bytes); a dropped row or a rounded value would not (plants: ``_points`` returning no rows, or
+    rounding to three places, both red)."""
     rows = {name: rows() for name, _, rows in digest_rows.members(cast(Any, _with_level(9.9)))}
     assert rows["probe.level"] == ([(1, [9.9])], ())
     assert _rows(_with_level(9.9)) != _rows(_with_level(float(np.nextafter(9.9, 0.0))))

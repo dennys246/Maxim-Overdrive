@@ -9,7 +9,7 @@ of 2026-12-21 is recorded as O266. Plant proofs named below were run on the fold
 | Finding | Status | Where |
 |---|---|---|
 | Joiner on a cadence tick crashes the tick (Executor B1, Architecture A1, Bio-faithful B1, Determinism F2) | fixed | `needs/run.py::NeedLaw.step` reads a joiner's rows from the draft (O263 R1); `tests/test_need_run.py::test_a_body_is_charged_only_the_ticks_it_lived_of_its_first_period` (join at ticks 10, 9 and 1); before=held turns one case red |
-| Member 8 has no test that can fail (Determinism F1) | fixed | `tests/test_bodies_guards.py::test_member_8_hashes_each_body_s_store_values_to_the_last_bit` and `::test_member_8_s_row_is_its_golden_bytes_in_a_live_run`; empty rows turn two red, rounding one |
+| Member 8 has no test that can fail (Determinism F1) | fixed | `tests/test_bodies_guards.py::test_member_8_rows_carry_each_body_s_store_values_to_the_last_bit` and `::test_member_8_s_row_is_its_golden_bytes_in_a_live_run`; empty rows turn two red, rounding one |
 | A 1 mm stride never ends on a diagonal (Physics B1) | fixed | `body/spec.py::MIN_STEP_MM` (2 mm, refused at load); `walk.py::footfalls` raises on a footfall that stays put; `tests/test_body_spec.py`, `tests/test_walk.py` |
 
 ## Executor
@@ -132,4 +132,21 @@ BLOCKER. The rounds stop here; the folds below are **the author's**, after the r
 | §8.2's sweat example and coupling arity (Bio-faithful NITs) | fixed | "delivered sweat below `sweat_rate`'s command"; "the plant inputs it writes, each one's only writer" (5368 words) |
 | A stale "PR 3" for PR (1)'s Bio tests (Bio-faithful NIT) | fixed | the checklist line names 3b, O263 R3. `item_types.py`'s `held_type` names the designed row, which lands in PR (4) |
 | §4.1 and `NeedLaw.step`'s comment disagree in scope (Architecture NIT) | fixed | one rule, one view |
-| Member 8's "to the last bit" test compares rows before packing (Determinism N-2) | open | the golden-bytes test covers the packing; a rename is left for 3b's member-8 form decision |
+| Member 8's "to the last bit" test compares rows before packing (Determinism N-2) | open | the golden-bytes test covers the packing; renamed after the verifier (below) |
+
+## The verifier on a5d52f22
+
+Three readers (Executor, Physics and resolution, Determinism and replay), as the owner agreed, in an export of
+a5d52f22 after `prepush: PASS a5d52f22151b` (every tier), on the delta fold's diff only; reports in `verify/`. **The
+readers set the delta folds' statuses** (O25): `PointsDraft.found` and §4.1's step 3, the `ticks` unit, the joiner's
+effector mean and `room_for`'s top-face skip `fixed`, each plant-proved again by a reader; no new BLOCKER. Physics
+N4 stayed `open` (the 830 s sentence still read as `kindle`'s) and Determinism N-2 `open` (a rename is no deferral
+without a trigger). The folds below are **the author's**, and no reader has checked them; the rounds stop here.
+
+| Finding | Author's status | Where |
+|---|---|---|
+| The gap states `ignite`'s 0.7 crossing as `kindle`'s (Physics SHOULD-FIX, Executor N-1) | fixed | the 830 s / 629.5 s crossing moves into the `ignite` sentence, before `kindle`'s values |
+| A grams bar borrowed for a period and a mean (Physics NIT) | fixed | both compared with `==`: each is one product or an exact mean |
+| No shipped path reaches the top-face skip (Executor N-2) | fixed | `tests/test_bodies.py::test_an_imagine_after_a_leave_at_the_extent_s_top_drops_its_item_outside_the_world_and_applies`: a body on a roof at the extent's top leaves, its torch rests at 4800 mm, an imagine applies; red (`IndexError`) without the guard |
+| Member 8's test name says "hashes" (Determinism N-2) | fixed | renamed `test_member_8_rows_carry_each_body_s_store_values_to_the_last_bit`; its docstring points to the golden-bytes test for the packing |
+
