@@ -163,22 +163,33 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   number. The stand-in on: the idle steady state, the `bodies` ledger closing to its tolerance over one world hour,
   dropping the metabolic source turns both red, a cross-tier test of the plant at three grids, validation against
   published two-node data a Known gap if it misses. Sinks: convection to a fixed reservoir, radiation to the fixed
-  ambient with the exact secant coefficient (plant: one fixed at rest), evaporation booking `sweat_rate`'s loss. A
-  joined body's skin at its steady profile doesn't move in its first second at ambient (PH2-N3). With effectors fixed,
+  ambient with the exact secant coefficient (plant: one fixed at rest); evaporation is booked by warmth's exchange (O277). A
+  joined body's skin, its profile solved by tissue's first step from the archetype's initial exchange, doesn't move in
+  its first second at ambient (PH2-N3; plant: land a zero exchange on that step); a data test holds each archetype's
+  initial exchange to warmth's steady value. With effectors fixed,
   the two-node steady state in closed form. `bodies.md` §11's worked figures (13.3 kJ/K skin; now in
   `reviews/bodies_code/pr3_heat/`) are re-derived for a node over the deepest depth and the partitioned scheme
   before measuring (B30; owner-sections delta N-2). The stand-in reads
-  what rows will carry (`core_temperature`, the area-mean skin node), so it moves into Maxim unchanged (M20). O277's
-  mechanisms: the stand-in is Gagge 1971's proportional laws on the core and area-mean skin errors, set points and
+  only perceivable fields through the rows' pooling, units and rounding (`core_temperature`, the area-mean skin
+  node), so it moves into Maxim unchanged (M20; plant: a non-perceivable read handed to `ControlStep` goes red). O277's
+  mechanisms: the stand-in is Gagge 1971's two-node control (skin blood flow a ratio of the warm core and cold skin
+  signals, shivering their product, as Gagge combines them, BF-8), set points and
   gains in `warmth.yaml`'s `stand_in`; tissue reads every exchange registered into `tissue.skin` and none by name
-  (plant: a second test-only exchange is summed); a need file v2's `exchanges:` target that isn't a body-law field
-  is refused. O274: body irradiance books to the `bodies` ledger's residual, with a Known gap of its measured number
-  and a strict red conservation gate (narrowest `raises=`) naming 6.1b's χ_r split as the fix. O276: `blocked` and
-  `blocked_at` refuse a head above the extent's top; `room_for`'s top-face skip becomes an assertion; the goldens
-  don't move.
+  (plant: a second test-only exchange is summed), in sorted key order (plant: three exchanges, need order reversed,
+  bit-identical); an exchange is J per landing (plant: a cadence-N writer's exchange lands all its energy);
+  `warmth.skin` is saved and digested (plant: drop it from the checkpoint, and the restored run diverges); a need
+  file v2's `exchanges:` target that isn't a body-law field is refused. O274: body irradiance is its own unfunded ledger term, and the `bodies` ledger closes with it (plant: double
+  perfusion near a flame goes red); world plus bodies without it is a strict red gate (narrowest `raises=`) in a
+  named fire scene with a derived tolerance, naming 6.1b's χ_r split, and a Known gap carries its number per body
+  and per scene (PHYS-4: 12 bodies on a 1 m ring create about 111 kW). Radiation's integrated coefficient is
+  validated against de Dear 1997's whole-body h_r 4.5 W/m²·K (O279), a Known gap if it misses. O276: `blocked` and
+  `blocked_at` refuse a head above the extent's top; `room_for`'s top-face skip becomes an assertion only once every
+  vertical move is shown to pass the top test: a posture change, a join's spawn and a re-rest onto a raised support
+  near the top, each tested refused or held (PHYS-10), else the client can crash the server; the goldens don't move.
 - **The core node** (§3.1; N-F2; `bodies.md` §11): its transient against the two-node closed form, the law's step
   refined apart from the tick through `simcore.verify`, the bar (Δt/2)·∫|T″| dt for a first-order step, order 1
-  observed; plants: a 10× capacity, and a cadence-N law stepping one tick, each go red (the steady state catches
+  observed, the exchange's one-law-step lag refined with the step and its own term derived before measuring (O277
+  amendment 2a); plants: a 10× capacity, and a cadence-N law stepping one tick, each go red (the steady state catches
   neither); drop the metabolic source, and the `bodies` ledger's residual goes red.
 - **Posture, gaze and the effector kind `regulate`** (W12, §3.1; `bodies.md` §6.1, which moves breath to the air
   need): stage-1 integer checks, ceilings per `bodies.md` §6.4, a gate-registry row each, every rejection path
@@ -271,7 +282,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   initial stores held to the registered needs' stores and bounds, refused at stage 2 (Trust S6; PR 3's registry);
   a law's `cadence_s` a whole number of ticks, refused at registration (Trust N5; PR 3); the tissue node's capacity
   (about 72 kJ/K over 2.007 m², unverified) in O201 R2's Known gap, and the archetype's mass beside the core store's
-  70 kg (Physics SF4, note 1; PR 3); no need law and no stand-in reads a band, and no plant law reads `stand_in`
+  84.6 kg (O279) (Physics SF4, note 1; PR 3); no need law and no stand-in reads a band, and no plant law reads `stand_in`
   (plant: a recording reader; Bio-faithful SF-2, SF-3; PR 3b, O263 R3); a per-archetype floor on `metabolic_rate` at basal
   (Bio-faithful N-2; PR 3); the 58-point count converged before a region outcome is gated (Physics note 2).
 - From PR 1's delta round (`reviews/bodies_code/pr1_data/delta_*.md`), each with its trigger: every archetype that
@@ -319,8 +330,9 @@ Deferred from PR (3a)'s review round, each to its trigger (`docs/design/reviews/
 - **PR (3b), with warmth:** a need's step split into plant and stand-in controller, each handed only its part of
   the file, with PR (1)'s two deferred Bio-faithful tests, no law or stand-in reads a band and no plant law reads
   `stand_in` (O263 R3, Bio-faithful S3; done, aae00927, structural: neither step type carries them); a need field
-  declared perceivable through its module (O278), for
-  `core_temperature` (Bio-faithful N1); the `v2/` golden re-recorded on CI's image with warmth registered, so a
+  declared perceivable through its own module (O278), for
+  `core_temperature` (Bio-faithful N1), and `tissue.skin` through tissue's registration, citing the slower-surface
+  Known gap (BF-12); every digested `body_points` field is `<f8` (ARCH-15); the `v2/` golden re-recorded on CI's image with warmth registered, so a
   cross-machine comparison reaches the need laws, the couplings and member 8 (Determinism F4); member 8's form
   decided before that re-record, since its record rows cost about 40× one array's bytes (Performance N4; ruled
   `<f8` arrays under raw-3, O275).
@@ -531,7 +543,8 @@ capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_
   (the clothing palette, the second cue) before the figure step uses them.
 - Direct control (O171 R3), in the client step that first sends a held thing's act, here unless an earlier step
   does: `client_rendering.md` §3 is edited in place, its left-click row (`move_to` leaves M1) and its F row
-  (`kindle` is a held thing's act, T4) among them, and the exit script and its playtest use the new bindings.
+  (`kindle` is a held thing's act, T4) among them, and the exit script and its playtest use the new bindings. The author read an item type's act order as binding
+  M1, M2 and shift+M1 in turn (moved from `bodies.md` §5.1); this step settles it.
 
 - The game package and its `content/` (AR-S6).
 - `NetClient.open` takes the host's address with its port and token (O155 (4)), its first caller `main.tscn`, and
@@ -965,8 +978,8 @@ measured in the research (L3) or the reviews, **M** are from memory and must be 
   joined NPC's tissue doesn't move in its first second at ambient (PH2-N3).
 - **The core and thermoregulation** (PH2-S2 re-ruled (c), owner, 2026-11-21; Physics S1, B-F-S3; its tests are Step 5b's
   "Warmth's plant", O201; the ranges below stay its source): a free core node,
-  every watt booked signed in `bodies`. The plant (**M**, cite before `data/`): basal metabolism about 80 W (about
-  45 W/m² over 1.8 m²); skin blood flow from strong vasoconstriction (tens of mL/min) to full vasodilation (about
+  every watt booked signed in `bodies`. The plant (**M**, cite before `data/`): basal metabolism about 80 W (unsourced; 45 W/m²
+  over tile §2.1's 2.0 m² would be 90 W, BF-14); skin blood flow from strong vasoconstriction (tens of mL/min) to full vasodilation (about
   6–8 L/min, Rowell); sweat up to about 1–2 L/h, 1 L/h evaporated being about 675 W at 2.43 MJ/kg; shivering up to
   about 3–5× basal. The **ANALOG stand-in controller** follows Gagge's two-node model (Gagge, Stolwijk & Nishi 1971,
   **M**): set points, proportional effector commands within those ranges, marked to move into Maxim (M20).

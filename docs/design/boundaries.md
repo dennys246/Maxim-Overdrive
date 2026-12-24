@@ -507,7 +507,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 | the applier: strike | a damage `Load` (`sim_core.md` §5.1) | intent application |
 | the applier: kindle, douse | `sources`, pilots | intent application |
 | the applier: `imagine` (stage 2, `imagination.judge`) | topology requests, in its record's batch | intent application |
-| the applier: join, leave, lifecycle, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors, `failed`, motion state; a leaver's pilots, sources | intent application |
+| the applier: join, leave, lifecycle, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors, `failed`, motion state, archetype initials (`tissue.skin`, exchanges); a leaver's pilots, sources | intent application |
 | the motion step | motion state, pose, resting items' points; expired pilots, their sources | motion |
 | `Topology` | cells, regions: every world edit, per batch | world edit (`sim_core.md` §5.1) |
 | the laws in `Simulation.step`; the body laws (`contact.py`, `tissue.py`, `irradiance.py`), need laws and couplings | their declared fields | physics |
@@ -643,7 +643,7 @@ Fields and tests laid now (detail and test designs in `npcs_and_sem.md` §2–§
   by name, with its test, when it is built: `simcore.host.agent_worker` (`agent_channel.md` §1) and `engine.adapters.inference`
   (`inference_gateway.md` §1). Once the adapter is split, the host imports Maxim's types only through
   `simcore/adapters/sem/_compat.py`, and `maxim` itself only in workers and inference gateways (`agent_channel.md` §1).
-- **New root packages are not covered automatically** (foundations X-12, verified): grimp builds no graph for a root
+- **New root packages are not covered automatically** (foundations X-12): grimp builds no graph for a root
   not listed in `root_packages`, so an unlisted `game` importing `maxim` passed. A test asserts `root_packages` equals
   the set of top-level packages under `src/`.
 - **Behaviour, not only shape (BF-10).** A behavioural contract test runs a real `ModulatorAffordanceTool` (and the
@@ -770,7 +770,7 @@ OD-I1–OD-I5; each row's content and path are the roadmap's.
 
 ### 11.1 The migration PRs
 
-2b `phase1/boundaries` and 2c `phase1/gates` are merged (`world_model.md` §10 holds their rows).
+2b `phase1/boundaries` and 2c `phase1/gates` are merged.
 
 - **The agent foundations, `phase1/agents`** (a new row in world_model §10, after sim-clock and before lanes): the
   `AgentPort` (`step`, `think`, `settle`), `StepOutput`, `Pending`, `Reply`, the continuation blob, receipts and settle, thought request types, the
