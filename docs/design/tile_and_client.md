@@ -104,7 +104,7 @@ measurement. `stable_dt` is 46.9 s at 0.1 m: one substep per 0.5 s physics step.
 | reach | per posture, from its shoulder sites (`bodies.md` §3.2; O194) | cited source |
 | heat store | per archetype (`bodies.md` §3.1): 84.6 kg × 2,980 J/kg·K = 252 kJ/K | ANSUR II; Xu 2023, calculated |
 | convection | `data/world/tissue.yaml`'s h, 3.4 W/m²·K, over 2.0 m² | de Dear 1997; DuBois |
-| radiation | ε = 0.98; projected area 0.5 m² toward a source | Steketee 1973 (**S**); area *from memory* |
+| radiation | ε = 0.98; projected area 0.5 m² toward a source | Steketee 1973 (secondhand); area *from memory* |
 | exchange volume | the cylinder grown by 0.2 m radially and on top | ≥ 0.4 m across: two coarse cells |
 
 - **Convection** is superseded by `sem_stimuli.md` §3.1: per skin point, against a fixed reservoir in Phase 1.

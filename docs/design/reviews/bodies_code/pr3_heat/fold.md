@@ -79,3 +79,39 @@ Each was checked for a rule word before it went (lesson: word-budget cuts drop r
   receipt path carried.
 - `tile_and_client.md`: §2.1's 1.53 kJ/K exchange-volume argument (see ARCH-12) and a date.
 - `boundaries.md`: "verified" after foundations X-12; §11.1's pointer to world_model §10's rows.
+
+## The delta round, and Wire's first reading (on 1ead7f4a and the branch)
+
+Round-1 statuses in the delta reports (`delta_architecture.md`, `delta_physics.md`, `delta_bio_faithful.md`) are the
+readers' own (O25) and stand as they set them. Wire integrity had no round-1 reader, so `round1_wire.md` is its first
+reading of the whole branch against main. Every status below is **the author's**, on the fold after them; this is the
+last paper round, so no reader reviews it, and the build's code round reads it as the tree. The owner agreed with the
+coordinator's recommendations on three questions, "agreed with your recommendations on Q-A, Q-B and Q-C"
+(2026-12-24, relayed); O274 (amendment 2) and O277 (amendment 6) record them.
+
+| Finding | Status | Where |
+|---|---|---|
+| Wire W-1 BLOCKER: `tissue.yaml` not in the header | fixed | `boundaries.md` §6.3's content digests and versions name the tissue reservoir |
+| Wire W-2, Arch N4: the join's first step | fixed (Q-C) | tissue solves the steady profile at step 3 of the join tick, no saved flag; §3.1 drops the initial `tissue.skin`; O277 C1; `boundaries.md` §6.4; checklist: a join-tick checkpoint restores bit-identical |
+| Wire W-3: the initial's unit | fixed | §8.2: J per m² of each point's area |
+| Wire W-4: two writes before landing | fixed in part | §8.2: a second write adds; where a landing enters the step is deferred with Physics N6 |
+| Wire W-5: "one writer" | fixed | §8.2: its law, the applier at `join` and a restore; the law bullet says "one writing law" |
+| Wire W-6: the old `v2/` golden | fixed | checklist: kept, renamed, as a refusal fixture |
+| Wire W-7, W-8 | deferred to the build | checklist PR (3b) item; trigger: the archetype format's change, member 8's code |
+| Wire W-9 | no change | 6.0b settled the order (3b first, raw-4 after) |
+| Arch N1, Bio N1: the stand-in's timing and rows | fixed in part (Q-B) | one tick late is contract (§8.2, O277 C7); the read through the rows is a strict red gate until "The SEM stimulus laws" step, its row in that checklist section; 3b freezes `tissue_temperature`'s range and rounding (§2.2), derived and with a cited depth; `core_temperature`'s likewise: "at the prompt for 3b, 3b freezes core_temperature too" (owner, 2026-12-24), O278 amendment 2 |
+| Arch N2: booked when it lands | fixed | §8.2's law bullet: in flight counted as held, as warmth's paragraph |
+| Arch N3, Phys N2: the gate can't flip | fixed (Q-A) | O274 amendment 2; §11: the reservoir exchange and latent heat are boundary outflows; post-6.1b overdraw deferred, trigger 6.1b's χ_r split |
+| Arch N5, Phys N4/N6, Bio N4, PHYS-7 | deferred to the build | checklist "Warmth's plant", each named |
+| Arch N6, Phys N5: 111 kW | fixed | 109 kW, 46% |
+| Arch N7, Bio N7: validating inputs | fixed | §11: basal 80 W dropped; per-point convection against de Dear's per-segment values |
+| Phys N1: the join's energy | fixed | §8.2 and O277 C5: a join term; checklist plant |
+| Phys N3, Bio N2: h_r's number | fixed | the gap: 5.87–6.16 W/m²·K, 1.30–1.37× (recomputed); checklist: tolerance from de Dear's scatter, at its conditions and area basis |
+| PHYS-6 remainder | fixed | the gap's emissivity-band bullet: 47% of skin emission beyond 14 μm, 10–18% of a flame's below 2 μm (Planck, computed) |
+| Bio N3: sweat gap | fixed | E_max marked **M**; the Maxim claim worded as a prediction; checklist line for its number |
+| Bio N5, N6, N8 | fixed | checklist "two-node effector commands"; tile "(secondhand)"; lesson 99 notes full-area radiation |
+
+Word deltas against `main` f6783644: `bodies.md` −2, `boundaries.md` 0, `sem_stimuli.md` −3, `tile_and_client.md`
+−1, `sim_core.md` −2. Cuts: `bodies.md`'s status history (fold 3, fold 4), the data-test clause (checklist), the
+restated golden rule (`sim_core.md` §12), §14's sentence (to its records); `boundaries.md`'s "foundations Wire S7".
+O277 is at 400 words.

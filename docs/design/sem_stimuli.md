@@ -46,9 +46,9 @@ body YAML does, and `world_set_axis` clamps (`audio_localization.py:748-761`) ye
 
 ### 2.2 The rows and cadence
 
-**v1, frozen now:** `tissue_temperature`, `celsius`, at each declared depth of each `skin` point, cadence `tick`; its
-`valid` range and rounding freeze with the tissue law's PR; `core_temperature`, `celsius`, at the core node, cadence
-`tick` (§3.1). **The held thing (O174),** site set `body`, cadence `tick`, as step 1 left it, before any receipt it
+**v1, frozen now:** `tissue_temperature`, `celsius`, at each declared depth of each `skin` point, cadence `tick`;
+`core_temperature`, `celsius`, at the core node, cadence `tick` (§3.1); each one's `valid` range and rounding freeze
+with its producer's PR (O278). **The held thing (O174),** site set `body`, cadence `tick`, as step 1 left it, before any receipt it
 explains: `held_type`, `index`, the type's permanent number (`bodies.md` §5.1; 0 empty); `held_charged`, `flag`, three
 slots in the item's act order (`bodies.md` §5.1's limit), 1 if the charge pays that act, 0 for an empty slot or hand.
 **Leak rule:** charge is only that flag, never a level (a hand feels a trigger give, not grams left), what `item_spent`

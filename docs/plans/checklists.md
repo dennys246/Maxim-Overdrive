@@ -164,14 +164,22 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   dropping the metabolic source turns both red, a cross-tier test of the plant at three grids, validation against
   published two-node data a Known gap if it misses. Sinks: convection to a fixed reservoir, radiation to the fixed
   ambient with the exact secant coefficient (plant: one fixed at rest); evaporation is booked by warmth's exchange (O277). A
-  joined body's skin, its profile solved by tissue's first step from the archetype's initial exchange, doesn't move in
-  its first second at ambient (PH2-N3; plant: land a zero exchange on that step); a data test holds each archetype's
+  joined body's skin, its profile solved by tissue at step 3 of the join tick from the archetype's initial exchange,
+  doesn't move in its first second at ambient (PH2-N3; plant: land a zero exchange on that step); a checkpoint taken
+  on the join tick restores bit-identical (Wire W-2); the join term closes the ledger at join (delta Physics N1); a data test holds each archetype's
   initial exchange to warmth's steady value. With effectors fixed,
   the two-node steady state in closed form. `bodies.md` §11's worked figures (13.3 kJ/K skin; now in
   `reviews/bodies_code/pr3_heat/`) are re-derived for a node over the deepest depth and the partitioned scheme
   before measuring (B30; owner-sections delta N-2). The stand-in reads
-  only perceivable fields through the rows' pooling, units and rounding (`core_temperature`, the area-mean skin
-  node), so it moves into Maxim unchanged (M20; plant: a non-perceivable read handed to `ControlStep` goes red). O277's
+  only perceivable fields, one tick late as an agent does (plant: a same-tick read goes red), and (plant: a
+  non-perceivable read handed to `ControlStep` goes red); its read through the rows' pooling, units and rounding is
+  a strict red gate, reason "The SEM stimulus laws step (checklists.md; sem_stimuli §499)", `raises=` narrower than a missing
+  module, flipped by "The SEM stimulus laws" row below (O277 amendment 6). 3b freezes `tissue_temperature`'s valid
+  range and rounding (`sem_stimuli.md` §2.2): the rounding derived from the skin solve's error at the step, written
+  before measuring; the depth named with a citation, or the surface node named as the nearest representable depth
+  with its offset in mm, checked by a Bio-faithful reader. 3b freezes `core_temperature`'s valid range and rounding likewise, derived from
+  warmth's core-node solve error at the step, written before measuring (O278 amendment 2); agents part 1 starts once
+  both rows are frozen. O277's
   mechanisms: the stand-in is Gagge 1971's two-node control (skin blood flow a ratio of the warm core and cold skin
   signals, shivering their product, as Gagge combines them, BF-8), set points and
   gains in `warmth.yaml`'s `stand_in`; tissue reads every exchange registered into `tissue.skin` and none by name
@@ -181,8 +189,15 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   file v2's `exchanges:` target that isn't a body-law field is refused. O274: body irradiance is its own unfunded ledger term, and the `bodies` ledger closes with it (plant: double
   perfusion near a flame goes red); world plus bodies without it is a strict red gate (narrowest `raises=`) in a
   named fire scene with a derived tolerance, naming 6.1b's χ_r split, and a Known gap carries its number per body
-  and per scene (PHYS-4: 12 bodies on a 1 m ring create about 111 kW). Radiation's integrated coefficient is
-  validated against de Dear 1997's whole-body h_r 4.5 W/m²·K (O279), a Known gap if it misses. O276: `blocked` and
+  and per scene (PHYS-4: 12 bodies on a 1 m ring create about 109 kW at ε 0.98, 46% of the source's radiant output). Radiation's integrated coefficient is
+  validated against de Dear 1997's whole-body h_r 4.5 W/m²·K (O279) at de Dear's conditions and area basis, its
+  tolerance derived from de Dear's scatter before measuring (delta Physics N3), a Known gap if it misses (predicted
+  1.30–1.37×). The sweat gap's number: the commanded latent loss against E_max at 100% relative humidity at the
+  stand-in's set points (delta Bio-faithful N3). Deferred here by the delta round: whether a landed exchange enters
+  at tissue's first substep or spread over the step, stated with the partitioned scheme's term (Physics N6); the
+  lag counted in the writer's or the target's steps (Architecture N5); the stand-in sampling every tick where Maxim
+  under D14 acts at the cognition rate, named an ANALOG beside the read rule (Bio-faithful N4); per-point convection
+  against de Dear's per-segment values (PHYS-7). O276: `blocked` and
   `blocked_at` refuse a head above the extent's top; `room_for`'s top-face skip becomes an assertion only once every
   vertical move is shown to pass the top test: a posture change, a join's spawn and a re-rest onto a raised support
   near the top, each tested refused or held (PHYS-10), else the client can crash the server; the goldens don't move.
@@ -332,7 +347,10 @@ Deferred from PR (3a)'s review round, each to its trigger (`docs/design/reviews/
   `stand_in` (O263 R3, Bio-faithful S3; done, aae00927, structural: neither step type carries them); a need field
   declared perceivable through its own module (O278), for
   `core_temperature` (Bio-faithful N1), and `tissue.skin` through tissue's registration, citing the slower-surface
-  Known gap (BF-12); every digested `body_points` field is `<f8` (ARCH-15); the `v2/` golden re-recorded on CI's image with warmth registered, so a
+  Known gap (BF-12); every digested `body_points` field is `<f8`, a non-`<f8` field refused at registration, each
+  member-8 array named for its field and ordered by field name in code-point order (ARCH-15, Wire W-8); a v1
+  archetype file refused, not migrated, and where the thermal fields sit in its schema settled before it changes
+  (Wire W-7); the current `v2/` golden kept, renamed, as a refusal fixture beside `alley-raw2.log` (Wire W-6); the `v2/` golden re-recorded on CI's image with warmth registered, so a
   cross-machine comparison reaches the need laws, the couplings and member 8 (Determinism F4); member 8's form
   decided before that re-record, since its record rows cost about 40× one array's bytes (Performance N4; ruled
   `<f8` arrays under raw-3, O275).
@@ -987,6 +1005,10 @@ each a test its part writes:
 
 Moved out of the design by the owner's split (2026-11-21). Each item is a test to write; numbers marked **D** were
 measured in the research (L3) or the reviews, **M** are from memory and must be cited before `data/`.
+- **Warmth's stand-in reads through the rows** (from 5b PR (3b), O277 amendment 6, Q-B): when
+  `core/stimuli/reduce.py` pools `thermo_skin` and `core_temperature` has its rounding, the stand-in reads both
+  through the rows' pooling, units (celsius) and rounding, one tick late, and 3b's strict red gate on that read flips
+  and is removed; until then `bodies.md` §8.2's M20 promise ("moves into Maxim unchanged") is pending, not met.
 - **`radiant_emitters`** (`sem_stimuli.md` §7.1; from step 5a, whose keying #165 reserved): the first emitter's rows,
   keyed `(writer, …)`, are summed in sorted key order, with a test that appending them in another order gives the same
   bits.
@@ -1014,7 +1036,7 @@ measured in the research (L3) or the reviews, **M** are from memory and must be 
   over tile §2.1's 2.0 m² would be 90 W, BF-14); skin blood flow from strong vasoconstriction (tens of mL/min) to full vasodilation (about
   6–8 L/min, Rowell); sweat up to about 1–2 L/h, 1 L/h evaporated being about 675 W at 2.43 MJ/kg; shivering up to
   about 3–5× basal. The **ANALOG stand-in controller** follows Gagge's two-node model (Gagge, Stolwijk & Nishi 1971,
-  **M**): set points, proportional effector commands within those ranges, marked to move into Maxim (M20).
+  **M**): set points, two-node effector commands (O277 C7) within those ranges, marked to move into Maxim (M20).
   Verification: with effectors fixed, the two-node steady state in closed form; with the stand-in on, the idle
   steady state where production plus regulation balances losses, and the `bodies` ledger closing to its tolerance
   over one world hour; plant: drop the metabolic source and both go red. A cross-tier test of the plant at three

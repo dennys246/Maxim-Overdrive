@@ -446,16 +446,16 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 ### 6.3 The log header (D-B2, D-S4)
 
 - Content digests of the scene, the registry (need and coupling files included), the truth constants (including
-  `tick_us`), the material files, the action limits (with the imagination budget, §12 item 4), and of the body
-  archetypes, item types, spawns and the navigation constants (tile WT-S3); the run seed; the host's initial
-  `latency_policy` and thought-pace table (later changes are control records, §6.2). Rate limits are pre-log and stay
-  out.
+  `tick_us`), the material files, the action limits (with the imagination budget, §12 item 4), and the body
+  archetypes, item types, spawns, tissue reservoir (`bodies.md` §8.2) and navigation constants (tile WT-S3); the run
+  seed; the host's initial `latency_policy` and thought-pace table (later changes are control records, §6.2). Rate
+  limits are pre-log and stay out.
 - **Each material data file** (`fire_solid.md` §5.1) by logical name (no path), its version and its digest, plus
   one digest over the sorted recipe set (Wire S7).
 - **Every version:** vocabulary, scene format, action limits (`actions.yaml`), protocol, registry, materials
-  (world_model F16), the body instance; and each law's name, version and cadence in tuple order (body, need and coupling
-  laws in `sem_stimuli.md` §4.1's), and derived fields' F15 `derivation_version`s as they land, in the world part,
-  refused on mismatch.
+  (world_model F16), the body instance, the tissue reservoir; and each law's name, version and cadence in tuple order
+  (body, need and coupling laws in `sem_stimuli.md` §4.1's), and derived fields' F15 `derivation_version`s as they land,
+  in the world part, refused on mismatch.
 - **The agent fields** (O43, O45, O243; other documents link here). The host mints `root_id`, 32 lowercase hex, from
   the OS's random source when a lineage is constructed, and hands it to `Simulation` as a required keyword; it is
   logged, so a lineage shares it and tests pin it. `segment` is 0 from construction and one more per restore. Every
@@ -478,7 +478,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 - **One digest form:** SHA-256 over a canonical serialisation of the loaded, typed value (sorted keys, fixed number
   format). It is stored versioned, as `sha256/c14n-1:<hex>`, so a change of hash or serialisation is a new prefix a
   reader refuses by name. One canonicalizer, in `simcore/core/digest.py`.
-- **Dilation by cause** is log metadata the `Simulation` never reads (foundations Wire S7; `npcs_and_sem.md` §5.4).
+- **Dilation by cause** is log metadata the `Simulation` never reads (`npcs_and_sem.md` §5.4).
 - The environment: Python, numpy, scipy and BLAS versions, `platform.machine()`, the OS with its libc or macOS
   release, numpy's CPU dispatch features, the BLAS thread count, `unicodedata.unidata_version`, and a dirty flag (world_model F16, DLP S-7).
 - **A content mismatch is refused, loudly.** An environment mismatch downgrades the replay to an outcome-class check,
@@ -508,7 +508,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 | the applier: strike | a damage `Load` (`sim_core.md` §5.1) | intent application |
 | the applier: kindle, douse | `sources`, pilots | intent application |
 | the applier: `imagine` (stage 2, `imagination.judge`) | topology requests, in its record's batch | intent application |
-| the applier: join, leave, lifecycle, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors, `failed`, motion state, archetype initials (`tissue.skin`, exchanges); a leaver's pilots, sources | intent application |
+| the applier: join, leave, lifecycle, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors, `failed`, motion state, the exchanges' archetype initials; a leaver's pilots, sources | intent application |
 | the motion step | motion state, pose, resting items' points; expired pilots, their sources | motion |
 | `Topology` | cells, regions: every world edit, per batch | world edit (`sim_core.md` §5.1) |
 | the laws in `Simulation.step`; the body laws (`contact.py`, `tissue.py`, `irradiance.py`), need laws and couplings | their declared fields | physics |

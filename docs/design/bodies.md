@@ -1,7 +1,7 @@
 # Bodies, held things and needs (step 5b): the composition and its contract
 
-**Status:** step 5b's composition note (O115), accepted with named open items (O209); rounds stopped after fold 3
-(O175), fold 4 is unchecked (`reviews/bodies/`). It holds only what other modules and tests depend on; mechanisms that
+**Status:** step 5b's composition note (O115), accepted with named open items (O209).
+It holds only what other modules and tests depend on; mechanisms that
 only running can check are tests in `docs/plans/checklists.md` ("Step 5b"), each citing its section here. It adds no
 second body: `tile_and_client.md` §2–§4 and `sem_stimuli.md` §3.1, §4.5, §7.1 and §7.3 stay the owners of what they
 state, edited in place where this step changes them, and linked, never restated.
@@ -51,11 +51,11 @@ after 5b's code, O137); the save (step 9).
 ### 3.1 The part-level spec is the base
 
 The base is the part-level body spec, and a skeleton is one view of it (O91). An archetype (`content/bodies/
-<name>.yaml`, an engine format with a strict loader, tile §2.1) declares its parts, each part's site sets in
-body-local metres (`sem_stimuli.md` §3.1's grammar), its postures (§3.2), its gaze range (§3.3) and its thermal fields: mass, whole-body specific heat (the core's
-capacity is their product less the skin columns'), skin ε and ρc, and an initial `tissue.skin` (O277). **Body-local
-frame:** origin at the centre of the feet, x along `facing`, y to its left, z up; integer micrometres after load,
-by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation state is world state (R2 of
+<name>.yaml`, an engine format with a strict loader, tile §2.1) declares its parts, each part's site sets in body-local
+metres (`sem_stimuli.md` §3.1's grammar), its postures (§3.2), its gaze range (§3.3) and its thermal fields: mass,
+whole-body specific heat (the core's capacity is their product less the skin columns'), skin ε and ρc (O277).
+**Body-local frame:** origin at the centre of the feet, x along `facing`, y to its left, z up; integer micrometres after
+load, by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation state is world state (R2 of
 `body_standard_note.md`: joints live in a controller beneath the agent, never in Maxim).
 
 ### 3.2 Postures
@@ -285,18 +285,19 @@ their parameters:
   (`sem_stimuli.md` §4.1); cell fields at its sites as reductions over a declared volume in metres through the
   `FieldReader`, never a cell; effector fields. A law at cadence N reads a per-tick input as its integral over the N
   ticks, from a declared accumulator its writer adds to each tick and the law reads and resets. **Writes:** its own
-  stores, and declared exchange fields, each with one writer and one reader that resets it, ledgered
-  antisymmetrically and booked when it lands (`sim_core.md` §5.1's `contact_exchange`). An exchange into cells is
+  stores, and declared exchange fields, each with one writing law and one reader that resets it, ledgered
+  antisymmetrically, in flight counted as held (`sim_core.md` §5.1's `contact_exchange`). An exchange into cells is
   deposited over a declared volume in metres by overlap, summed over bodies in `(actor_id, point)` order
   (`boundaries.md` §6.2). The `linear` law (a constant rate per store, from data, ≥ 0 in its unit per second) needs no
   module. Each law ships a
   closed-form test, and a cross-grid test when it reads or writes cells;
 - **effectors**: the commands an agent sets (a name, unit, range, wire scale and per-archetype initial), carried by `regulate` keyed by
   registered need and effector names (§6.1), their ranges the ceiling (§6.4). Until an agent drives them, the need's
-  ANALOG stand-in controller sets them (`sem_stimuli.md` §3.1), reading only perceivable fields through the rows'
-  pooling, units and rounding. Adding an effector edits no vocabulary;
-- **exchanges** (need file v2; a v1 file has none): a name, a target body-law field and its site set, J landed per
-  writer step, and an initial per archetype; saved and digested, one writer, landed and reset by the target's law at
+  ANALOG stand-in controller sets them (`sem_stimuli.md` §3.1), reading only perceivable fields, one tick late as
+  an agent does, through the rows' pooling, units and rounding. Adding an effector edits no vocabulary;
+- **exchanges** (need file v2; a v1 file has none): a name, a target body-law field and its site set, J per writer
+  step (a second write before landing adds), and an initial per archetype in J per m² of each point's area; saved and
+  digested; written by its law, the applier at `join` and a restore; landed and reset by the target's law at
   its next step, which sums a field's exchanges in sorted key order. Any other target is refused; an exchange into
   cells is the write above;
 - **plant inputs**: named per-body fields its law reads, default 1, written only by couplings;
@@ -315,16 +316,15 @@ raises hunger with no coupling. A coupling is plant physics, such as dehydration
 coupling into a plant input a law doesn't yet read is an edit to that law, versioned, which moves its
 lanes (`sem_stimuli.md` §5).
 
-**Warmth through the interface** (O277): `core/body/needs/warmth.py` and `data/needs/warmth.yaml`, cadence one
-tick; one store, the core; effectors `skin_blood_flow`, `sweat_rate` and `metabolic_rate`; its module holds the
-stand-in controller. Its law adds the metabolic source, reads its core and `tissue.skin` (K per `skin` point, saved
-and digested), debits perfusion from the core and writes per point the exchange `warmth.skin`: that perfusion less
-the point's evaporation, computed once. Tissue lands it at its next step, so the coupling lags one law step
-(`sem_stimuli.md` §4.1); its sinks are convection and the exact radiative secant per point against a fixed reservoir
-(`data/world/tissue.yaml`: T_a, h_c). At `join` the applier writes the archetype's initials; tissue's first step on
-a body solves the steady skin profile for the initial exchange, which a data test holds to warmth's steady value.
-The `bodies` ledger is derived per-body J accumulators, one per signed term: warmth books evaporation as it writes,
-and an exchange in flight counts as held.
+**Warmth through the interface** (O277): `core/body/needs/warmth.py` and `data/needs/warmth.yaml`, cadence one tick; one
+store, the core; effectors `skin_blood_flow`, `sweat_rate` and `metabolic_rate`; its module holds the stand-in
+controller. Its law adds the metabolic source, reads its core and `tissue.skin` (K per `skin` point, saved and
+digested), debits perfusion from the core and writes per point the exchange `warmth.skin`: that perfusion less the
+point's evaporation, computed once, landed one law step late (`sem_stimuli.md` §4.1); its sinks are convection and the
+exact radiative secant per point against a fixed reservoir (`data/world/tissue.yaml`: T_a, h_c). At `join` the applier
+writes the exchanges' initials; tissue, at step 3 of the join tick, solves the steady skin profile for them. The
+`bodies` ledger is derived per-body J accumulators, one per signed term: warmth books evaporation as it writes, an
+exchange in flight counts as held, and the join's steady solve books a join term.
 
 **Every consumer iterates the registry and names no need:** the body law step (§2), the needs table and `welcome`'s
 store list (§7), the header (`boundaries.md` §6.3), the tick
@@ -388,8 +388,9 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
     first-order step Δt, |error| ≤ (Δt/2)·∫|T″| dt, with T″ from the closed form, and observed order 1 under
     refinement; a higher-order or partitioned scheme (the exchange's one-step lag, §8.2) states its own term before
     measuring.
-  - **Conservation:** the `bodies` ledger closes with body irradiance its own unfunded term; world plus bodies
-    without it is a strict red gate in a named fire scene until 6.1b (O274).
+  - **Conservation:** the `bodies` ledger closes with body irradiance its own unfunded term; world plus bodies,
+    without it and with the reservoir exchange and latent heat as boundary outflows, is a strict red gate in a named
+    fire scene until 6.1b (O274).
   - Body radiation against a fixed point source and a clamped two-capacity box (DPH-S4); each posture's
     grid-dependent outcomes across grids with an outcome margin (checklist); a dropped item's rest height across
     grids within the cell it rests on (§5.2); each need law's closed form (§8.2). Bars are derived from each
@@ -397,8 +398,8 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
 - **Property tests** (invariants, not a bar kind): every per-tick step passes the blocked predicate; stage 1 never
   crashes.
 - **Validation** (a miss ships as a Known gap), on outcomes, never on an input copied from its source: walk speed;
-  the integrated radiative coefficient against de Dear 1997's whole-body 4.5 W/m²·K; cooling and warming transients,
-  per-point convection and basal 80 W against cited human data.
+  the integrated radiative coefficient against de Dear 1997's whole-body 4.5 W/m²·K; cooling and warming transients
+  against cited human data, and per-point convection against de Dear's per-segment values.
 - **Perception and learning:** none in 5b, which has no NPC; the agent line carries them.
 - **Determinism** (not a bar kind): replay from construction equals every tick with bodies, items and needs; need
   order forward and reversed is bit-identical; the `Frame`'s actor table at tick T is identical at 1×, at 20× and
@@ -414,7 +415,7 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
   (`sim_core.md` §14) and the tick digest's new members (`sim_core.md` §9).
 - **The header's world part** (`boundaries.md` §6.3): scene v2 (tile §1.3), `actions.yaml` (tile §3.2), protocol 1, the
   `registry` digest (new `body_points` fields), the new content and the body and need laws.
-5b's commit names each break, as `sim_core.md` §12 asks; goldens change only on a recorded change.
+5b's commit names each break (`sim_core.md` §12).
 
 ## 13. Owner sections this step edits
 
@@ -425,4 +426,4 @@ The contracts 5b changes are edited in place where they are owned (O172 R1): `bo
 
 ## 14. Questions for the owner
 
-None open: the review's four were ruled in O172, this design's in O173.
+None open (O172, O173).
