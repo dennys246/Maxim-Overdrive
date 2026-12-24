@@ -164,12 +164,20 @@ CORE_BANNED_BUILTINS = {"open", "__import__", "exec", "eval", "input", "compile"
 NUMPY_FILE_IO = {"load", "save", "savez", "savez_compressed", "fromfile", "memmap", "loadtxt", "savetxt", "genfromtxt"}
 NUMPY_NAMES = {"np", "numpy"}
 CORE = "simcore/core"
-NUMPY_RANDOM_ALLOWED = {"default_rng", "Generator", "SeedSequence", "PCG64"}  # seeded construction only
-SEEDED_CONSTRUCTORS = {"default_rng", "PCG64", "SeedSequence"}
+NUMPY_RANDOM_ALLOWED = {"default_rng", "Generator", "SeedSequence", "PCG64", "Philox"}  # seeded construction only
+# Philox is Overdrive's per-NPC streams' bit generator alone (npcs_and_sem.md §3.4; checklists "Determinism" ST-S3):
+# named anywhere else, the scan refuses it, so the World's generator stays PCG64.
+PHILOX_SITES = {"src/simcore/adapters/agents/streams.py", "tests/test_agents_worker_streams.py"}
+SEEDED_CONSTRUCTORS = {"default_rng", "PCG64", "Philox", "SeedSequence"}
 # Package-qualified directories or files under src/ that may read the clock or OS entropy because nothing they read
 # reaches the world (docs/standards_backlog.md B14). The per-launch tokens draw from secrets and only admit sessions;
 # the rest of the host stays scanned, since its pacing loop will feed the world.
-NOT_SIMULATION: set[str] = {"simcore/host/tokens.py"}
+NOT_SIMULATION: set[str] = {
+    "simcore/host/tokens.py",
+    # the agent line's one injected host wall clock (npcs_and_sem.md §1; inference_placement.md §6.4): the worker's
+    # and the gateway's ceilings read it; only the host's channel imports it (contract agents-clock-is-the-hosts)
+    "simcore/adapters/agents/clock.py",
+}
 # Non-vacuity: the scan must reach the turn loop and the laws, wherever a move puts them (boundaries §11.2, W14).
 MUST_SCAN = {
     "simcore/core/world.py",
@@ -313,7 +321,18 @@ def findings(path: Path, source: str) -> list[str]:
         else:
             hits = []
         out += [f"{path}:{getattr(node, 'lineno', 0)}: {h}" for h in hits]
-    return out
+    return out + _philox_findings(path, tree)
+
+
+def _philox_findings(path: Path, tree: ast.AST) -> list[str]:
+    """Philox named outside Overdrive's per-NPC streams (``PHILOX_SITES``), as an attribute or a bare name."""
+    if path.as_posix() in PHILOX_SITES:
+        return []
+    lines = sorted(
+        {n.lineno for n in ast.walk(tree) if (isinstance(n, ast.Attribute) and n.attr == "Philox")}
+        | {n.lineno for n in ast.walk(tree) if (isinstance(n, ast.Name) and n.id == "Philox")}
+    )
+    return [f"{path}:{line}: names Philox outside Overdrive's per-NPC streams" for line in lines]
 
 
 # asyncio's clock in src/ (review D1, delta D1): a sleep, a timeout or the loop, whose time() is monotonic wall time,
@@ -472,6 +491,44 @@ def core_findings(path: Path, source: str) -> list[str]:
     return out
 
 
+# The agent step path, a second sealed set under the core's scan (boundaries §3, DR-S10; npcs_and_sem.md §1), less its
+# one host-only module, the injected wall clock.
+STEP_PATH = "simcore/adapters/agents"
+STEP_PATH_HOST_ONLY = {"simcore/adapters/agents/clock.py"}
+
+
+def step_path_files() -> list[Path]:
+    return sorted(
+        p for p in (SRC / STEP_PATH).rglob("*.py") if p.relative_to(SRC).as_posix() not in STEP_PATH_HOST_ONLY
+    )
+
+
+def test_the_agent_step_path_is_scanned_as_the_core_is_but_its_clock():
+    scanned = {p.relative_to(SRC).as_posix() for p in step_path_files()}
+    assert "simcore/adapters/agents/streams.py" in scanned
+    assert not scanned & STEP_PATH_HOST_ONLY
+    assert STEP_PATH_HOST_ONLY <= NOT_SIMULATION
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["import time\nt = time.monotonic()", "from time import monotonic", "import os\nos.urandom(8)", "f = open('x')"],
+)
+def test_a_planted_clock_or_os_call_in_the_step_path_is_refused(source):
+    assert core_findings(Path("src/simcore/adapters/agents/streams.py"), source)
+
+
+@pytest.mark.parametrize("source", ["g = np.random.Philox(1)", "from numpy.random import Philox", "b = Philox(1)"])
+def test_philox_named_outside_the_per_npc_streams_is_refused(source):
+    assert findings(Path("src/simcore/core/world.py"), source)
+    assert not _philox_findings(Path("src/simcore/adapters/agents/streams.py"), ast.parse(source))
+
+
+def test_an_unseeded_philox_in_the_per_npc_streams_is_refused():
+    # round 1 DR-S1: an unseeded Philox draws OS entropy, so a rerun's NPC draws would differ
+    assert findings(Path("src/simcore/adapters/agents/streams.py"), "g = np.random.Philox()")
+
+
 def test_the_simulation_and_tests_have_no_hidden_sources_of_nondeterminism():
     scanned = scanned_files()
     assert {p.relative_to(SRC).as_posix() for p in scanned if p.is_relative_to(SRC)} >= MUST_SCAN
@@ -479,7 +536,7 @@ def test_the_simulation_and_tests_have_no_hidden_sources_of_nondeterminism():
     hits = scan_hits({p: p.read_text() for p in scanned})
     core = sorted((SRC / CORE).rglob("*.py"))
     assert {p.relative_to(SRC).as_posix() for p in core} >= MUST_SCAN
-    hits += [f for p in core for f in core_findings(p.relative_to(ROOT), p.read_text())]
+    hits += [f for p in [*core, *step_path_files()] for f in core_findings(p.relative_to(ROOT), p.read_text())]
     assert not hits, "\n".join(hits)
 
 

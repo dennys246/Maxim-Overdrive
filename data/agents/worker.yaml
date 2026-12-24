@@ -1,0 +1,12 @@
+# An NPC worker's hard resource limits (agent_channel.md §3; ATR-S10): soft equal to hard, set by the worker before it
+# imports Maxim, so it can't raise them. Each value's tag says where it came from (TB-S6): verified, to_verify or
+# engineering. address_space_bytes holds only where the OS allows it: macOS refuses RLIMIT_AS
+# (known_gaps/real-npcs-run-on-macos-and-linux-only.md).
+version: 1  # the agent worker limits format (simcore.core.agent_data.WORKER_LIMITS)
+open_files: 256
+file_size_bytes: 1207959552      # 1.125 GiB: above thought_budget.yaml's agent_home_bytes, which its check will hold
+address_space_bytes: 8589934592  # 8 GiB: a local model runs in the host's gateway, never in the worker
+provenance:
+  open_files: {tag: engineering, source: "agents part 2: the stdlib, numpy and Maxim's stores, with headroom"}
+  file_size_bytes: {tag: engineering, source: "agent_channel.md §3: above the home budget, which is to refuse a write first"}
+  address_space_bytes: {tag: engineering, source: "agents part 2: a worker holds one agent and no model weights"}

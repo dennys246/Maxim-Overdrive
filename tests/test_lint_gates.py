@@ -254,3 +254,12 @@ def test_no_registered_gate_raises_an_uncoded_value_error():
     planted = "class HeatSource:\n    def __post_init__(self):\n        raise ValueError('x')\n"
     assert uncoded(planted, "HeatSource") == [3]
     assert uncoded("async def read(r):\n    raise KeyError\n", "read") == [2]
+
+
+def test_gate_tables_merge_into_one_and_a_row_two_define_is_refused():
+    # agents part 2 (round 1 AR-S1): the agent line's table joins gate_rows.py's; a duplicate is never a silent win
+    first = {"src/a.py::f": gates.Gate("validation", "tests/test_a.py", "meets")}
+    second = {"src/b.py::g": gates.Gate("validation", "tests/test_b.py", "meets")}
+    assert gates.merged(first, second) == {**first, **second}
+    with pytest.raises(TypeError, match=r"two tables: \['src/a.py::f'\]"):
+        gates.merged(first, second, first)

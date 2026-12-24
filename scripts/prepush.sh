@@ -4,7 +4,7 @@
 #
 #   scripts/prepush.sh                       # base: main if it exists, else origin/main
 #   BASE=origin/main scripts/prepush.sh
-#   PYTHON=/path/to/venv/bin/python scripts/prepush.sh   # e.g. from a worktree without its own .venv
+#   PYTHON=/path/to/venv/bin/python scripts/prepush.sh   # a venv installed from this worktree (CLAUDE.md, Commands)
 #   ALLOW_DIRTY=1 scripts/prepush.sh         # check work in progress; the result does not clear a hand-off
 set -euo pipefail
 

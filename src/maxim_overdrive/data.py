@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from simcore.adapters.agent_files import load_agent_data
 from simcore.adapters.loaders import (
     DataPath,
     existing_directory,
@@ -17,6 +18,7 @@ from simcore.adapters.loaders import (
     load_materials,
     load_world_limits,
 )
+from simcore.core.agent_data import AgentData
 from simcore.core.checks import shown
 from simcore.core.chemistry import Chemistry
 from simcore.core.fuel_catalogue import FuelCatalogue
@@ -27,6 +29,7 @@ from simcore.protocol.tiers import RigProfile
 
 __all__ = [
     "action_limits",
+    "agents",
     "chemistry",
     "data_dir",
     "fuel_catalogue",
@@ -49,6 +52,12 @@ def data_dir(here: Path | None = None) -> DataPath:
     # Executor N-h), and hands back only a DataPath.
     package = Path(__file__).parent if here is None else here
     return existing_directory(package, ("_data", "../../data"), "no game data (installed, then checkout)")
+
+
+def agents() -> AgentData:
+    """The game's NPC worker data (``data/agents/``): the limits a host's ``spawn_worker`` passes as ``--limits``
+    (agent_channel.md §2, O254), the thought budget and the stream keys."""
+    return load_agent_data(data_dir() / "agents")
 
 
 def materials() -> MaterialTable:

@@ -262,10 +262,14 @@ def test_the_game_package_holds_only_its_data_until_the_lab():
     assert {p.name for p in game.iterdir() if p.name != "__pycache__"} == {"__init__.py", "data.py"}
 
 
-def test_only_the_sem_membrane_may_import_maxim():
+def test_only_the_sem_membrane_and_the_npc_workers_entry_may_import_maxim():
+    # boundaries §8.1, agent_channel.md §1: the worker's entry joins by name (agents part 2, O253). An allowed importer
+    # that doesn't exist matches nothing, so each must exist. Proven by the planted `import maxim` in agent_channel.
     protected = _contracts()["maxim-through-adapters"]
     assert (protected["type"], protected["protected_modules"]) == ("protected", ["maxim"])
-    assert protected["allowed_importers"] == ["simcore.adapters.sem"]
+    assert protected["allowed_importers"] == ["simcore.adapters.sem", "simcore.host.agent_worker"]
+    assert (ROOT / "src" / "simcore" / "adapters" / "sem").is_dir()
+    assert (ROOT / "src" / "simcore" / "host" / "agent_worker.py").is_file()
 
 
 def test_only_layer_6_the_stimuli_and_the_adapters_may_import_the_body():
@@ -316,6 +320,24 @@ PLANTED = [
     ("simcore/adapters/sem/bridge.py", "from simcore.core import materials", "the SEM membrane reads frames"),
     ("simcore/verify/runs.py", "from simcore.core import grid", "the verification harness imports nothing"),
     ("maxim_overdrive/data.py", "from simcore import verify", "the game never imports the verification harness"),
+    # agents part 2: the step path's second sealed set (a planted call per banned family), its clock, and maxim's door
+    ("simcore/adapters/agents/streams.py", "import time", "the agent step path imports no clock"),
+    ("simcore/adapters/agents/streams.py", "import socket", "the agent step path imports no clock"),
+    ("simcore/adapters/agents/_plant.py", "import os", "the agent step path imports no clock"),
+    (
+        "simcore/adapters/agents/streams.py",
+        "from simcore.adapters.agents import clock",
+        "only the host's agent channel",
+    ),
+    (
+        "simcore/adapters/agents/sched/step.py",
+        "from simcore.adapters.agents import clock",
+        "only the host's agent channel",
+    ),
+    ("simcore/host/server.py", "from simcore.adapters.agents.clock import HOST_CLOCK", "only the host's agent channel"),
+    ("simcore/protocol/encoding.py", "from simcore.adapters.agents import clock", "only the host's agent channel"),
+    ("simcore/host/server.py", "from simcore.host import agent_worker", "no engine module imports the NPC worker"),
+    ("simcore/host/agent_channel.py", "import maxim", "only the SEM membrane and the NPC worker's entry import maxim"),
 ]
 
 
@@ -325,10 +347,33 @@ def test_a_planted_violation_fails_the_gates_import_command(tmp_path, module, li
     shutil.copy(ROOT / "pyproject.toml", tmp_path)
     assert _lint_imports(tmp_path).returncode == 0
     target = tmp_path / "src" / module
+    for package in target.relative_to(tmp_path / "src").parents[:-1]:  # a planted subpackage is a package
+        (tmp_path / "src" / package).mkdir(exist_ok=True)
+        (tmp_path / "src" / package / "__init__.py").touch()
     target.write_text((target.read_text() if target.exists() else "") + line + "\n")
     broken = _lint_imports(tmp_path)
     assert broken.returncode == 1, broken.stdout
     assert contract in broken.stdout
+
+
+def test_the_agent_step_paths_banned_list_is_the_cores():
+    # boundaries §3: one banned list, read by both sealed sets (DR-S10)
+    contracts = _contracts()
+    assert contracts["agents-step-path-sealed"]["forbidden_modules"] == contracts["sealed-core"]["forbidden_modules"]
+    assert contracts["agents-step-path-sealed"]["ignore_imports"] == ["simcore.adapters.agents.clock -> time"]
+
+
+def test_only_the_hosts_channel_may_import_the_agents_clock_and_nothing_imports_the_workers_entry():
+    # npcs_and_sem.md §1, agent_channel.md §2/§12 (round 1 DR-S2, AR-S2, AR-S3, AR-S4): an allowed importer that
+    # doesn't exist matches nothing, so it must exist. Proven by the planted imports in PLANTED.
+    contracts = _contracts()
+    clock = contracts["agents-clock-is-the-hosts"]
+    assert (clock["type"], clock["protected_modules"]) == ("protected", ["simcore.adapters.agents.clock"])
+    assert clock["allowed_importers"] == ["simcore.host.agent_channel"]
+    assert importlib.util.find_spec("simcore.host.agent_channel") is not None
+    worker = contracts["agent-worker-is-run-not-imported"]
+    assert (worker["type"], worker["protected_modules"]) == ("protected", ["simcore.host.agent_worker"])
+    assert worker["allowed_importers"] == []
 
 
 def _core_modules() -> set[str]:
@@ -382,6 +427,7 @@ CORE_PUBLIC_SURFACE = {
     "simcore.core.body.need_files",  # 5b: need and coupling files' formats, which the file gates read (O214 R6)
     "simcore.core.item_types",  # 5b: item types and their numbers, which the file gates build (bodies.md §5.1)
     "simcore.core.acts",  # 5b: vocabulary v1's acts, which the membrane and the log parse (bodies.md §6.1)
+    "simcore.core.agent_data",  # agents part 2: data/agents/ formats, which the gate reads and the host spawns by
     "simcore.core.lines",  # 5b: the lifecycle lines the host stamps and its log reads (boundaries.md §6.2)
 }
 # What the membrane may import from the core (B-13): frames to read, the intents to parse, and the applier's Outcome its
@@ -405,6 +451,7 @@ MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
     "simcore.core.body.need_files",  # a need reaches an NPC as its stores' stimuli, never as its file (O214 R6)
     "simcore.core.item_types",  # an item reaches an NPC through the held-thing rows, never its type file (O174)
     "simcore.core.lines",  # join, leave and the agent lifecycle are the host's records, never an NPC's (§6.2)
+    "simcore.core.agent_data",  # a worker's limits and budgets are the host's; the membrane reads frames
 }
 
 
