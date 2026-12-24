@@ -1,0 +1,25 @@
+---
+version: 1
+id: O279
+slug: the-body-s-cited-values
+title: 'The body''s cited values replace tile §2.1''s numbers from memory; unsourced values go in marked (owner, 2026-12-23).'
+date: '2026-12-23'
+who: owner
+owner_section:
+- log: tile_and_client
+  path: docs/design/tile_and_client.md
+  cell: §2.1
+---
+**The body's cited values replace tile §2.1's numbers from memory; unsourced values go in marked (owner,
+2026-12-23).** Source: the owner, relayed by the coordinating session: "at the prompt for 3b, accept the cited values",
+then on ε "accept 0.98 on the two reviews". Found building 5b PR (3b): tile §2.1's body numbers, tagged "from memory,
+to verify", were off by up to 3× against the sources (lesson 99).
+- **Cited, into `data/`:** convection h_c 3.4 W/m²·K (de Dear et al. 1997, a standing thermal manikin in still air,
+  read at the abstract); specific heat 2,980 J/kg·K (Xu, Rioux and Castellani 2023, calculated, read at the abstract)
+  times the archetype's 84.6 kg (ANSUR II's median), 252 kJ/K; skin ε 0.98 (Steketee 1973, read through two reviews,
+  PMC7110787 and PMC4769707: the paper has no abstract the author could read).
+- **tile §2.1 is corrected in place** with those sources, word-neutral, and its derived figures recomputed; the old
+  numbers are not Known gaps.
+- **No primary source:** basal 80 W, the skin-blood-flow gains, the layer depths and the vasoconstricted floor go in
+  marked as unsourced, never as cited, and are listed in `known_gaps/warmth-s-unsourced-body-values.md`.
+- `bodies.md` §11's worked figures are re-derived for the partitioned scheme (O277) before measuring (B30).

@@ -158,7 +158,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   `item_types`, O214 R4); the store's writer allowlist and its ownership scan (A3-S6); `store.py` implementing
   `body_points` with no copy, and a save–load plant of a carried field marked `derived` (A3-S4).
 - **Warmth's plant, its stand-in and the skin sinks** (moved from "The SEM stimulus laws" by O201): one skin node per
-  point over the column's declared depths, its capacity the points' area × deepest depth × ρc and the core 245 kJ/K
+  point over the column's declared depths, its capacity the points' area × deepest depth × ρc and the core tile §2.1's store
   less it, so the three-layer column later keeps the core's capacity; that surface's slowness a Known gap with its
   number. The stand-in on: the idle steady state, the `bodies` ledger closing to its tolerance over one world hour,
   dropping the metabolic source turns both red, a cross-tier test of the plant at three grids, validation against

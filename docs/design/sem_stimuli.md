@@ -79,7 +79,7 @@ holds them to five rules:
 ### 3.1 One body model
 
 **This extends `tile_and_client.md` §2.1's body, superseding by name its exchange-volume convection, "no metabolism" and
-closed forms (2026-11-21); it adds no second body.** The tile's 245 kJ/K store, less its skin columns', is the **core
+closed forms (2026-11-21); it adds no second body.** The tile's heat store, less its skin columns', is the **core
 node**, sole producer of `core_temperature`; skin columns, area × [0, deepest declared depth], are its surface layer:
 one node in 5b, which the column splits exactly (O201). One ledger line, `bodies`, books every watt, signed: radiant
 flux (debited from the flame's unreceived share, a residual until 6.1b, O274), contact heat (against the object),
