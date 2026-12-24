@@ -20,6 +20,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from maxim_overdrive import data
+from simcore.adapters.agent_files import load_agent_streams, load_thought_budget, load_worker_limits
 from simcore.adapters.loaders import (
     DataPath,
     load_action_limits,
@@ -35,6 +36,7 @@ from simcore.adapters.loaders import (
 )
 from simcore.adapters.sem import bridge
 from simcore.core import damage, physics, reductions
+from simcore.core.agent_data import AGENT_STREAMS, THOUGHT_BUDGET, WORKER_LIMITS
 from simcore.core.body.spec import ARCHETYPE
 from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Cutoff, Reaction, Species, Transition
 from simcore.core.config import T3
@@ -942,6 +944,10 @@ def _reader_of(rel: str) -> tuple[Callable[[Path], object], int] | None:
         "materials/chemistry.yaml": (load_chemistry, CHEMISTRY.version),
         "world/actions.yaml": (load_action_limits, ACTION_LIMITS.version),
         "world/limits.yaml": (load_world_limits, WORLD_LIMITS.version),
+        # agents part 2 (ST-S5): data/agents/'s files, each through its gate
+        "agents/worker.yaml": (load_worker_limits, WORKER_LIMITS.version),
+        "agents/thought_budget.yaml": (load_thought_budget, THOUGHT_BUDGET.version),
+        "agents/streams.yaml": (load_agent_streams, AGENT_STREAMS.version),
     }
     if rel in named:
         return named[rel]

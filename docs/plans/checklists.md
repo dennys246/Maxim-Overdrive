@@ -627,6 +627,33 @@ Each item is a test to write in the step named.
 parts, with what each waits on, in `docs/design/reviews/agents_audit/audit.md` §3, its one owner; each approved part
 has a brief (`agents_*.md` in `docs/plans/next_steps/`). BF5's mechanism was probed: OD-I15.
 
+**State (part 2, `phase1/agents-worker`, 2026-12-21):** the worker is built where the contract puts it (O253):
+`simcore.host.agent_channel` spawns it and `simcore.host.agent_worker` seals it. Its seals are each tested as its exit
+status in `tests/test_agents_worker_seal.py`: the allowlist, the agent home (red-first test 2), stdio, hard limits,
+the latch, the pair that survives the latch, the stderr ring and EFBIG. Real Maxim stays off pytest's process
+(`tests/conftest.py`, after every test). There is one agent per worker, and `data/agents/` has its tagged files and
+gate. The per-NPC Philox streams and the injected host clock are `simcore.adapters.agents`, a second sealed set.
+Coverage follows the child. Of the items deferred to part 2 below, D-N2, D-N3 and Executor N5 are done, and so is
+A-N1 for §3, §7.1 and §8.1. DD-N4 (the reference child of `hello.hash_probe`) needs `hello` and moves to part 3,
+"once per host process" being what can be built. D-N4's value refusals all need the codec, and move to part 3, except
+the OS-level one: a write past the file-size limit fails and the worker lives. The `socketpair` residual goes to the
+upstream lane (lesson 87). ATR-S10's home and body budgets ship as values only; their check is deferred, with its two
+triggers, under Precedence below (owner, 2026-12-22). Left by its review for later triggers
+(`reviews/agents_worker/`): the first import of the clock by `agent_channel` must stop any other host module reading
+it through the channel (AR-D1, DR-D1); `npc_stream`'s first caller keys percept noise by tick and sensor and pins the
+draws of the distribution it uses (DR-S5, DR-D5); part 8, the production caller, ends every worker's group at host
+shutdown, since a worker in its own session misses the terminal's Ctrl-C (CL-D3), and handles
+`WorkerOutlivedItsKill` (WI-D2). Deferred by the owner (2026-12-22), from the status pass: part 8 bounds `close`'s
+stderr drain apart from its kill, since today a drain slower than `timeout_s` on a loaded host kills a worker that
+exited 0 and raises `WorkerOutlivedItsKill` (CL-D2's open half); and part 8 makes `_kill_group` tell macOS's `EPERM` for
+a zombie-only group from Linux's for a live member it may not signal, since today a setuid program the worker ran
+survives the kill unreported (Linux `EPERM`). Part 4 decides `hash_seed`'s `TypeError` for an out-of-range run seed with
+DD-N3, where the run seed first comes from a log (DR-D4, TB-D2). Part 3's pump budgets `close` at four `timeout_s`
+(join, join, wait, wait), not the three in `delta1_concurrency.md`'s CL-N2 note. Part 3's codec leaf module (AR-N1)
+imports no numpy through `agent_data`'s `Citation` (AR-N5, AR-D2), since the worker loads numpy before its seals today.
+The next edit of `tests/test_agents_worker_seal.py::_closed_within` reports any exception `close` raises, since one
+outside the three it catches reads as a hang today.
+
 **State (part 0, `phase1/agents-design`, 2026-12-19):** the agent half is folded against `reviews/npcs_v3_1/` and
 every format's fields settled, each at its one owner (`reviews/agents_design/README.md` lists them). Its rulings close
 items other sections track: guest text's Unicode pin (step 7; `npcs_and_sem.md` §6.6); a refused agent build's line form (5b: the
@@ -738,12 +765,17 @@ contradicts (TB-S5). Before the codec's fixtures freeze, each of these is a test
 - ATR-S6 (the `purge(actor, session)` kind, and a host-computed lower bound on provenance; TB-B3);
 - ATR-S8 (snapshot save; cancel pending intents);
 - ATR-S9 (a frame per perceiver, not the whole world);
-- ATR-S10 (budgets for body, home and rlimits);
+- ATR-S10 (budgets for body, home and rlimits): part 2 ships the rlimits and the budgets' values
+  (`data/agents/thought_budget.yaml`), not their check (owner, 2026-12-22). Deferred with two triggers: the store-side
+  check (a continuation body's and the home's bytes, refused before the host stores them) lands with the first code
+  that stores either; the save-side check lands with the save step (part 11, step 9). `npcs_and_sem.md` §4.7 owns the
+  rule;
 - ATR-N1;
 - ATR-N2 (a `hello` kind).
 
 **Real Maxim stays off the test process (TB-S4).**
-- Every real-Maxim red gate builds its agent only inside a spawned worker, with the allowlist and `MAXIM_OFFLINE`.
+- Every real-Maxim red gate builds its agent only inside a spawned worker, with the allowlist and Maxim's offline latch
+  (`MAXIM_OFFLINE` is outside the allowlist, `agent_channel.md` §3).
 - Tests 1–3 are green before the first such gate is written.
 - A test asserts that `maxim.runtime` and `maxim.agents` are absent from pytest's `sys.modules` after the agent
   suite.
