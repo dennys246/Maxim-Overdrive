@@ -20,6 +20,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
+import numpy as np
+import numpy.typing as npt
+
 from simcore.core.checks import finite_real, finite_vector
 from simcore.core.exposure import Exposure, Source
 from simcore.core.geometry import Field, Point
@@ -68,12 +71,35 @@ class LoadEffect:
     absorbed_j: float
 
 
+class StoreReader(Protocol):
+    """The body store as a per-tick law reads it (`simcore.core.body.store`, behind ``body-protected``, so a law sees
+    only this): each actor's row of a ``body_points`` field, read-only, actors in ascending ``actor_id``."""
+
+    def actors(self) -> tuple[int, ...]: ...
+
+    def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]: ...
+
+
+class StoreDraft(StoreReader, Protocol):
+    """The store's open window as the narrowed per-tick law writes it (sem_stimuli.md §7.1, O195)."""
+
+    def writable(self, field: str, actor_id: int) -> npt.NDArray[np.float64]: ...
+
+
 @dataclass(frozen=True)
 class LawInputs:
-    """A step's inputs: the heat sources' power per cell (heat resolves sources), and the loads (damage resolves)."""
+    """A step's inputs: the heat sources' power per cell (heat resolves sources), and the loads (damage resolves).
+
+    **A per-tick law's input contract** (sem_stimuli.md §4.1's step 3; O195): no ``prepare`` and no power field; the
+    tick it steps, the store's open window narrowed to it (``store``, its writes) and the store as the tick found it
+    (``held``: other needs' fields and its plant inputs, so need order changes no result). Cells it reads at rest, or
+    in the tick's cell window."""
 
     power_w: Field | None = None
     loads: tuple[Load, ...] = ()
+    tick: int = 0
+    store: StoreDraft | None = None
+    held: StoreReader | None = None
 
 
 @dataclass(frozen=True)

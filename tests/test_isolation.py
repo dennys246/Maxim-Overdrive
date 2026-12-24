@@ -151,6 +151,9 @@ ALLOWED_SPAWNS = {
     ("tests/test_client_project.py", "_detected"): "given",  # ci/install_godot.sh --platform, PATH only
     ("scripts/remote_gate.py", "_run"): "given",  # git, scp and ssh, with a whitelisted env (no GIT_*, no proxy)
     ("tests/test_readme.py", "test_the_readmes_python_example_runs_and_prints_a_reading"): "given",  # Python, tmp_path
+    # agents part 2: an NPC worker, -s -P, with the host's allowlist (HOME in tmp_path) and one thing planted
+    ("tests/test_agents_worker_seal.py", "_spawn"): "given",
+    ("tests/test_agents_worker_seal.py", "test_a_worker_whose_stderr_is_not_the_hosts_pipe_refuses_to_start"): "given",
     ("spikes/specgen1b/scorer.py", "check"): "given",  # the scorer twice, under PYTHONHASHSEED 1 and 2 (plan §7)
     (  # a frozen copy's scorer, in tmp_path, with PATH, HOME and PYTHONPATH only
         "spikes/specgen1b/tests/test_specgen1b_scorer.py",

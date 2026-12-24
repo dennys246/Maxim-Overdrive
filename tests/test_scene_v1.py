@@ -127,7 +127,10 @@ def test_an_item_is_stored_in_whole_millimetres_rounded_to_the_nearest():
     assert Scene.from_dict(_raw(items=[item])).items == (SceneItem("torch", (300, 0, 2)),)
 
 
-@pytest.mark.parametrize(("at_m", "inside"), [([0.0, 0.0, 0.0], True), ([3.0, 2.0, 2.0], True), ([1, 2.001, 1], False)])
+@pytest.mark.parametrize(
+    ("at_m", "inside"),
+    [([0.0, 0.0, 0.0], True), ([2.999, 1.999, 1.999], True), ([3.0, 2.0, 2.0], False), ([1, 2.001, 1], False)],
+)
 def test_an_item_must_lie_inside_the_extent_judged_in_millimetres(at_m, inside):
     raw = _raw(items=[{"type": "torch", "at_m": at_m}])
     if inside:
@@ -155,7 +158,9 @@ def test_a_scene_built_in_code_holds_its_items_to_the_same_rules():
     def scene(*items: object) -> Scene:
         return Scene((1.0, 1.0, 1.0), (), 20.0, (), items)  # type: ignore[arg-type]
 
-    assert scene(SceneItem("torch", (1000, 1000, 1000))).items == (SceneItem("torch", (1000, 1000, 1000)),)
+    assert scene(SceneItem("torch", (999, 999, 999))).items == (SceneItem("torch", (999, 999, 999)),)
+    for face in ((1000, 0, 0), (0, 1000, 0), (0, 0, 1000)):  # half-open, as cells are (PR 3a's review, Trust SF-1)
+        assert _code(scene, SceneItem("torch", face)) is RefusalCode.OUTSIDE_EXTENT
     assert _code(scene, "torch") is RefusalCode.BAD_SHAPE
     assert _code(scene, SceneItem("torch", (1001, 0, 0))) is RefusalCode.OUTSIDE_EXTENT
     assert _code(scene, *(SceneItem("torch", (0, 0, 0)),) * (MAX_SPAWNS + 1)) is RefusalCode.OVER_BUDGET

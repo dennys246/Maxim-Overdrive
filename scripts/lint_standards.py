@@ -31,6 +31,7 @@ from lint_guards import check_guards
 from lint_ids import check_ids
 from lint_inputs import check_inputs
 from lint_markers import check_markers
+from lint_need_names import check_need_names
 from lint_paths import check_paths
 from lint_records import BASE_PATHS, Base, check_records
 from lint_repo import base_pyproject, tracked_text_files
@@ -81,6 +82,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     designs = any(rel.startswith("docs/design/") for rel in files)
     problems += check_contracts(files) if designs else []
     problems += check_ids(files)
+    problems += check_need_names(files)
     problems += record_problems(files, root, args.base)
     engine = any(rel.startswith("src/simcore/") for rel in files)
     problems += check_gates(files) if engine else []

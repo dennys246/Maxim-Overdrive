@@ -3,23 +3,23 @@
 Generated from `src/simcore/core/fields.py` by `simcore.core.fields.render()`; `tests/test_fields.py`
 compares it byte for byte. Edit the code, never this file. The contract is `docs/design/sim_core.md` §6.
 
-| Field | dtype | units | container | saved | digested | default | writers, in order |
-|---|---|---|---|---|---|---|---|
-| `material` | uint8 | material id | cells | yes | yes | 0 | topology, construction, loader |
-| `original_material` | uint8 | material id | cells | yes | yes | 0 | topology, construction, loader |
-| `integrity` | float32 | 1 | cells | yes | yes | 0 | damage.loads, damage.thermal, topology, construction, loader |
-| `temperature` | float64 | celsius | cells | yes | yes | 20 | heat, construction, loader |
-| `region_id` | uint16 | region id | cells | yes | yes | 0 | topology, construction, loader |
-| `regions` | region table | - | table | yes | yes | - | topology, construction, loader |
-| `debris_pool` | table keyed by material id | - | pool | yes | yes | - | topology, loader |
-| `air_fill` | kg and J | - | pool | yes | yes | - | topology, loader |
-| `fuel_objects` | table keyed by object_id u32 | - | fuel table | yes | yes | - | reserved |
-| `fuel_segments` | table keyed by (object_id, seg) | - | fuel table | yes | yes | - | reserved |
-| `fuel_nodes` | table keyed by (object_id, seg, part, node) | - | fuel table | yes | yes | - | reserved |
-| `fuel_contact` | table keyed by (cell, object_id, seg) | - | fuel table | no | no | - | reserved |
-| `fuel_pending` | table keyed by object_id u32 | - | fuel table | yes | yes | - | reserved |
-| `contact_exchange` | table keyed by (contact component, object_id) | J | exchange | yes | yes | - | reserved |
-| `radiant_emitters` | table keyed by (writer law, object_id, primitive id) | W | emitter table | no | no | - | reserved |
+| Field | dtype | units | container | saved | digested | perceivable | default | writers, in order |
+|---|---|---|---|---|---|---|---|---|
+| `material` | uint8 | material id | cells | yes | yes | no | 0 | topology, construction, loader |
+| `original_material` | uint8 | material id | cells | yes | yes | no | 0 | topology, construction, loader |
+| `integrity` | float32 | 1 | cells | yes | yes | no | 0 | damage.loads, damage.thermal, topology, construction, loader |
+| `temperature` | float64 | celsius | cells | yes | yes | no | 20 | heat, construction, loader |
+| `region_id` | uint16 | region id | cells | yes | yes | no | 0 | topology, construction, loader |
+| `regions` | region table | - | table | yes | yes | no | - | topology, construction, loader |
+| `debris_pool` | table keyed by material id | - | pool | yes | yes | no | - | topology, loader |
+| `air_fill` | kg and J | - | pool | yes | yes | no | - | topology, loader |
+| `fuel_objects` | table keyed by object_id u32 | - | fuel table | yes | yes | no | - | reserved |
+| `fuel_segments` | table keyed by (object_id, seg) | - | fuel table | yes | yes | no | - | reserved |
+| `fuel_nodes` | table keyed by (object_id, seg, part, node) | - | fuel table | yes | yes | no | - | reserved |
+| `fuel_contact` | table keyed by (cell, object_id, seg) | - | fuel table | no | no | no | - | reserved |
+| `fuel_pending` | table keyed by object_id u32 | - | fuel table | yes | yes | no | - | reserved |
+| `contact_exchange` | table keyed by (contact component, object_id) | J | exchange | yes | yes | no | - | reserved |
+| `radiant_emitters` | table keyed by (writer law, object_id, primitive id) | W | emitter table | no | no | no | - | reserved |
 
 | Unit | meaning |
 |---|---|
@@ -73,6 +73,7 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `objects` | a count of objects |
 | `primitives` | a count of primitives |
 | `segments` | a count of segments |
+| `ticks` | a count of ticks |
 
 | Input | appended by | resolved by | ended by |
 |---|---|---|---|

@@ -46,8 +46,10 @@ gates on 3.14 (O188).
 `[maxim]` is optional for running the server, but the gate needs it: mypy checks the SEM bridge against Maxim's own
 classes, and `tests/test_sem_compat.py` compares the mirror with whichever pymaxim is installed. The gate runs on the
 locked pymaxim; the weekly drift job (`.github/workflows/drift.yml`) runs it against the newest release, and when a
-release changes those classes that job turns red: update the mirror then, never pin the release away (O32). In a
-worktree without its own `.venv`, run `PYTHON=<venv>/bin/python scripts/prepush.sh`.
+release changes those classes that job turns red: update the mirror then, never pin the release away (O32). Every
+worktree needs its own `.venv` (owner, 2026-12-22): a spawned NPC worker imports `simcore` from the venv's install, so
+a venv borrowed from another checkout runs that checkout's code, which
+`tests/test_agents_worker_seal.py::test_a_worker_runs_the_code_under_test` refuses.
 
 Godot 4.7.2 is installed at `/Applications/Godot.app` (binary: `Contents/MacOS/Godot`); elsewhere set `GODOT`, or
 install the pinned build with `ci/install_godot.sh` (CI does). The gate needs it: `scripts/godot_check.py` fails without
@@ -102,7 +104,8 @@ On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Ch
 - `src/simcore/adapters/`: `loaders.py` (the file gates: material table, action limits, strict YAML, and `DataPath`,
   the only kind of path the game's data locator hands out) and
   `sem/bridge.py` (the membrane's gate half: environment regions as Maxim SEM Entities, reading frames and writing
-  through a submit-and-step `Port`; the only engine code that imports `maxim`)
+  through a submit-and-step `Port`; with `simcore.host.agent_worker`, the NPC worker's entry, one of the two engine
+  modules that import `maxim`, boundaries §8.1)
 - `src/simcore/protocol/`: what the client receives: `tiers.py` (rig profiles as rendering tiers, no physics),
   `encoding.py` (`snapshot` of a published frame, display quantization), `strict_json.py` (the wire's one JSON
   parser: integers below 2⁵³, no repeated keys), `messages.py` (decode and stage 1 of client messages),
@@ -298,11 +301,14 @@ prints how many rules a check enforces and how many only review holds.
 ### Game engineering
 
 - **Determinism.** The same scene, grid spacing and intents give bit-identical state on one machine. Across machines
-  only the outcome class is promised, as across grid spacings. Randomness, when it arrives, comes from one seeded
-  `numpy.random.Generator` owned by `World`. Time comes from `Simulation.step`'s integer tick, never the wall
-  clock. No builtin `hash()` in the simulation. Guard:
+  only the outcome class is promised, as across grid spacings. The world's randomness, when it arrives, comes from
+  one seeded `numpy.random.Generator` owned by `World`; every NPC stream is keyed by stable identity from the same
+  run seed, never by spawn order, as `docs/design/npcs_and_sem.md` §3.4, its one owner, says. Time
+  comes from `Simulation.step`'s integer tick, never the wall clock. No builtin `hash()` in the simulation. Guard:
   `tests/test_determinism.py::test_runs_in_processes_with_different_hash_seeds_agree`,
-  `tests/test_determinism.py::test_the_simulation_and_tests_have_no_hidden_sources_of_nondeterminism`
+  `tests/test_determinism.py::test_the_simulation_and_tests_have_no_hidden_sources_of_nondeterminism`,
+  `tests/test_agents_worker_streams.py::test_adding_an_npc_or_a_stream_leaves_every_other_npcs_draws_bit_identical`,
+  `tests/test_agents_worker_streams.py::test_one_npcs_first_draws_are_pinned`
 - **Replays are first-class.** The intent log plus the scene, the data files and the grid spacing reproduce any
   session's world, bit for bit on the recording environment; the agents need a tier-2 rerun
   (`docs/design/boundaries.md` §6.2, §6.3). It is the bug report, the regression test and the save format's backbone. Guard:

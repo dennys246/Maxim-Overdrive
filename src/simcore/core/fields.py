@@ -26,14 +26,19 @@ LOADER = "loader"
 # The laws' names, in the law tuple's order: a mirror of `simcore.core.physics.DEFAULT_LAWS`, its owner, kept here
 # because the registry sits below the laws (tests hold the two to each other).
 LAW_NAMES = ("damage.loads", "heat", "damage.thermal")
-WRITERS = (*LAW_NAMES, TOPOLOGY, CONSTRUCTION, LOADER)
+# The body store's window (sem_stimuli.md §7.1, O195): its holder, the orchestrator, narrows the store to one per-tick
+# law at a time, and the store checks the law against its fields' writers in the registry the simulation assembled.
+STORE = "store"
+# The applier writes the body store's rows at a record's stage 2 (a join's initial values, a leave's removal;
+# boundaries.md §6.4), after the loader in a field's writers; it is also an input appender (below).
+APPLIER = "applier"
+WRITERS = (*LAW_NAMES, TOPOLOGY, CONSTRUCTION, LOADER, APPLIER, STORE)
 # Who appends an input's rows (§5.1), and who ends them: the applier, from a v0 record's stage 2; `body.held`, a held
 # act's stage 2 (kindle, douse); `body.stage2`, a leave's, and `body.motion`, step 2's expiry, which end a pilot and its
 # source through the pilots table; and Simulation, which records which source value stood at the end of each tick
 # (§3). Each names the `simcore.core` module whose code asks for the write; the table's own methods are its mechanism,
 # not a writer. An ownership scan holds each write it can read in the source (not through an alias or a dunder call)
 # and every table call to them (tests/test_ownership.py).
-APPLIER = "applier"
 HELD = "body.held"
 STAGE2 = "body.stage2"
 MOTION = "body.motion"
@@ -104,6 +109,7 @@ UNITS = MappingProxyType(
         "objects": "a count of objects",
         "primitives": "a count of primitives",
         "segments": "a count of segments",
+        "ticks": "a count of ticks",
     }
 )
 
@@ -124,6 +130,7 @@ class FieldSpec:
     writers: tuple[str, ...]
     default: float = 0.0
     reserved: bool = False
+    perceivable: bool = False  # a stimulus model may read it (sem_stimuli.md §7.4): a reviewed choice, never a default
 
 
 @dataclass(frozen=True)
@@ -230,14 +237,15 @@ def render() -> str:
         "Generated from `src/simcore/core/fields.py` by `simcore.core.fields.render()`; `tests/test_fields.py`",
         "compares it byte for byte. Edit the code, never this file. The contract is `docs/design/sim_core.md` §6.",
         "",
-        "| Field | dtype | units | container | saved | digested | default | writers, in order |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Field | dtype | units | container | saved | digested | perceivable | default | writers, in order |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for f in FIELDS:
         default = f"{f.default:g}" if f.container == "cells" else "-"
         lines.append(
             f"| `{f.name}` | {f.dtype} | {f.units} | {f.container} | {'yes' if f.saved else 'no'} | "
-            f"{'yes' if f.digested else 'no'} | {default} | {', '.join(f.writers) or 'reserved'} |"
+            f"{'yes' if f.digested else 'no'} | {'yes' if f.perceivable else 'no'} | {default} | "
+            f"{', '.join(f.writers) or 'reserved'} |"
         )
     lines += ["", "| Unit | meaning |", "|---|---|"]
     lines += [f"| `{name}` | {meaning} |" for name, meaning in UNITS.items()]

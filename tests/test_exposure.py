@@ -15,7 +15,7 @@ from simcore.core.intents import Extinguish, Ignite, LogRecord
 from simcore.core.scene import Box, Scene
 from simcore.core.simulation import T3, Simulation
 from simcore.core.world import HeatSource, World
-from tests._sim import make, world_of
+from tests._sim import make, no_needs, world_of
 from tests.test_determinism import LIMITS, MATERIALS
 
 SLAB = Scene((2.0, 2.0, 1.0), (Box((0.6, 0.6, 0.0), (1.4, 1.4, 0.6), "concrete", "slab"),))
@@ -37,7 +37,11 @@ def _run(schedule: dict[int, list[LogRecord]], ticks: int, world: World | None =
     """Run ``ticks`` ticks of ``schedule``; returns the simulation and the heat its world gained, in joules. A given
     ``world`` (construction's sources) is wrapped through Simulation's constructor for a built world, as from_scene
     does."""
-    sim = make(SLAB, MATERIALS, dx_m=0.2, limits=LIMITS) if world is None else Simulation(world, config=T3)
+    sim = (
+        make(SLAB, MATERIALS, dx_m=0.2, limits=LIMITS)
+        if world is None
+        else Simulation(world, config=T3, needs=no_needs(T3))
+    )
     before = heat.heat_energy_j(world_of(sim).grid, 20.0)
     while sim.tick <= ticks:
         sim.step(schedule.get(sim.tick, []))

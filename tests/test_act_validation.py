@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+import types
 from collections.abc import Callable
 from decimal import Decimal
 from fractions import Fraction
@@ -26,6 +27,7 @@ from maxim_overdrive import data
 from simcore.adapters.loaders import load_action_limits, read_yaml
 from simcore.adapters.sem.bridge import region_parts
 from simcore.core import acts, damage, physics
+from simcore.core import applier as applier_module
 from simcore.core.acts import (
     ActionRefused,
     Douse,
@@ -44,7 +46,8 @@ from simcore.core.acts import (
 )
 from simcore.core.applier import Applier
 from simcore.core.deposit import sphere_overlap
-from simcore.core.imagination import Budget
+from simcore.core.geometry import whole_micrometres
+from simcore.core.imagination import Budget, Imagine
 from simcore.core.intents import CALL_KEYS, V0_IGNITE_RADIUS_M, Extinguish, Ignite, Strike, parse_action
 from simcore.core.limits import ActionLimits
 from simcore.core.refusals import RefusalCode, Refused
@@ -53,7 +56,8 @@ from simcore.core.simulation import T3, SimConfig
 from simcore.core.world import HeatSource
 from simcore.verify import agrees, same_class
 from tests._cells import paint
-from tests._sim import SteppingPort, act, make, record, seconds, world_of
+from tests._kindled import CRATE, Kindled
+from tests._sim import SteppingPort, act, make, seconds, world_of
 from tests.conftest import COARSEST_M, TIERED_FAST_SPACINGS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -328,19 +332,17 @@ TURN_S = 6.0  # the sampling interval: the retired 6 s turn, now twelve 0.5 s ph
 
 
 def _burn_every_turn(dx_m, turns):
-    """The fiercest allowed fire on the crate, lit at tick 1 by a record; integrity and the hottest cell sampled
-    every TURN_S of world time on the fixed 0.5 s physics step."""
-    sim = _world(dx_m, config=T3)
-    fire = Ignite(LIMITS.max_power_w, V0_LOW)
-    # Preconditions raise RuntimeError, not the red gates' raises= type, so a refused action can't count as the miss.
-    if not sim.step([record(fire, "crate", tick=1)]).outcomes[0].success:
-        raise RuntimeError("ignite refused: the gate can't reach its bar")
-    seconds(sim, TURN_S - 0.1)  # tick 1 was the first of the first sample's 60 ticks
+    """The fiercest allowed fire on the crate, kindled on its top face as shipped play lights it (`tests/_kindled.py`,
+    O260 R1); integrity and the hottest cell sampled every TURN_S of world time on the fixed 0.5 s physics step. A
+    refused join or kindle raises RuntimeError, not the red gate's raises= type, so it can't count as the miss."""
+    fire = Kindled((CRATE,), power_w=LIMITS.max_power_w, radius_m=V0_LOW, dx_m=dx_m, config=T3)
+    fire.step()  # the kindle's tick, the first of the first sample's 60
+    fire.seconds(TURN_S - 0.1)
     history = []
     for turn in range(turns):
         if turn:
-            seconds(sim, TURN_S)
-        frame = sim.frames.latest
+            fire.seconds(TURN_S)
+        frame = fire.sim.frames.latest
         history.append((frame.reading("crate", "integrity"), float(np.max(frame.cells.temperature))))
     return history
 
@@ -349,11 +351,11 @@ def _burn_every_turn(dx_m, turns):
     strict=True,
     raises=AssertionError,
     reason="Known gap `fires-diverge-across-rigs-mid-burn-so-fire-outcomes-don-t` (docs/known_gaps.md): "
-    "fires diverge across rigs mid-burn: at the allowed corner the 0.2 and 0.1 m spread in crate integrity first "
-    "exceeds 0.1 at 114 s and peaks at 0.259 (2026-11-22), and past about 30 turns (180 s) the fuel gap "
-    "heats air. Burning is a threshold on a cell's "
-    "mean temperature, which lags in coarse cells (docs/known_gaps.md). The Phase 1 fuel model "
-    "(a burn rate driven by heat content) is the fix; this gate then flips.",
+    "fires diverge across rigs mid-burn: the allowed corner (500 kW, 0.3 m) kindled on the crate's top face, the 0.2 "
+    "and 0.1 m spread in crate integrity first exceeds 0.1 at turn 25 (150 s) and peaks at 0.296 at turn 34 "
+    "(2026-12-22; 114 s and 0.259 with v0's ignite at the centroid), and the fuel gap heats a cell past 2000 C from "
+    "turn 34 at 0.2 m and turn 20 at 0.1 m. Burning is a threshold on a cell's mean temperature, which lags in coarse "
+    "cells. The Phase 1 fuel model (a burn rate driven by heat content) is the fix; this gate then flips.",
 )
 def test_the_fiercest_allowed_fire_has_the_same_outcome_at_every_rig_on_every_turn(spacings):
     grids = sorted(spacings, reverse=True)
@@ -881,12 +883,26 @@ def test_a_hand_built_action_with_bad_numbers_cannot_be_made(build, name):
         build()
 
 
-def test_apply_refuses_what_is_not_an_action_loudly():
-    # No record can carry one (a record's params must be its typed action), so the applier's own check is called
-    # directly: it raises before it reads the window's sources or resolves anything.
+@pytest.mark.parametrize(
+    "action",
+    [object(), Imagine("shed", (0.0, 0.0, 0.0), (Box((0, 0, 0), (0.4, 0.4, 0.4), "wood"),))],
+    ids=["object", "Imagine"],
+)
+def test_apply_refuses_what_is_not_a_region_action_loudly(action):
+    # No record can carry one (a record's params must be its typed action, and `apply_record` sends an imagine to its
+    # own path with the body drafts, O262), so the applier's own check is called directly: it raises before it reads
+    # the window's sources or resolves anything.
     applier = Applier(world_of(_world()), tick_us=TICK_US)
-    with pytest.raises(TypeError, match="not an action: object"):
-        applier.apply("crate", object(), sources={}, resolve=lambda loads: ())  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match=f"not a region action: {type(action).__name__}"):
+        applier._region_act("crate", action, sources={}, resolve=lambda loads: ())  # type: ignore[arg-type]
+
+
+def test_the_body_dispatch_refuses_what_is_not_a_v1_act_loudly():
+    # `apply_record` routes only `acts.V1_ACTS` here, so no record reaches the dispatch's last case; it is called
+    # directly, and raises before it reads the tick, the limits or the sources.
+    record = types.SimpleNamespace(actor_id=1, seq=0)
+    with pytest.raises(TypeError, match="not a v1 act: object"):
+        applier_module._body_stage2(None, record, object(), None, {})  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -1077,9 +1093,10 @@ def test_region_names_that_maxim_would_confuse_are_refused(materials, first, sec
     strict=True,
     raises=AssertionError,
     reason="Known gap `a-region-carved-hollow-keeps-its-authored-centroid` (docs/known_gaps.md): "
-    "a region carved hollow keeps its authored centroid, so a fire on a wall with a doorway through its middle "
-    "lands in the doorway and heats only air (docs/known_gaps.md). Deciding from the region's cells "
-    "would move with the grid spacing; per-cell ownership with authored geometry (design v2) is the fix.",
+    "a region carved hollow keeps its authored centroid, so v0's region `ignite` on a wall with a doorway through its "
+    "middle lands in the doorway and heats only air. `ignite` is vocabulary 0 only: no v1 log carries one, so shipped "
+    "play can't reach this, and 6.1b deletes `ignite` and this gate (torch_pilot.md §9.4; owner, 2026-12-22). A "
+    "`kindle` can't stand in: it lights only a point on a solid's surface.",
 )
 def test_a_fire_on_a_region_carved_hollow_heats_the_region_not_air(spacings):
     wall = Box((1.0, 0.0, 0.0), (1.6, 3.0, 2.0), "concrete", "wall")
@@ -1092,6 +1109,40 @@ def test_a_fire_on_a_region_carved_hollow_heats_the_region_not_air(spacings):
             source = _sources(w)["fire:wall"]
             own = g.regions["wall"].cells & g.solid
             assert (sphere_overlap(g, source.point_m, source.radius_m) * own).any(), dx_m
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="Known gap `an-aimless-strike-on-a-region-carved-hollow-lands-in-its-air` (docs/known_gaps.md): a strike "
+    "record with no point_m, which v1 logs carry, aims at the region's authored centroid, so on a wall with a doorway "
+    "through its middle it lands in the doorway's air at every grid (2026-12-22). Per-cell ownership with authored "
+    "geometry (design v2) is the fix.",
+)
+def test_an_aimless_strike_on_a_region_carved_hollow_lands_on_the_region(spacings, monkeypatch):
+    # The v1-reachable half of the gap the ignite gate above holds for v0 (5b PR (3a), 2026-12-22). The bar is the
+    # ignite gate's: applied, the strike's load lands in a solid cell the region owns. The doorway's faces are cell
+    # faces at every grid, so the bar is exact.
+    loads = []
+    resolve = physics.Physics.resolve_loads
+
+    def spy(self, ls, *rest):
+        loads.extend(ls)
+        return resolve(self, ls, *rest)
+
+    monkeypatch.setattr(physics.Physics, "resolve_loads", spy)
+    wall = Box((1.0, 0.0, 0.0), (1.6, 3.0, 2.0), "concrete", "wall")
+    doorway = Box((1.0, 1.0, 0.0), (1.6, 2.0, 2.0), "air", "doorway")
+    for dx_m in spacings:
+        loads.clear()
+        w = _world(dx_m, scene=Scene((3.0, 3.0, 2.0), (wall, doorway)))
+        if act(w, "wall", Strike(1.0e5, 0.2, None)).success:  # a fix may refuse it, or land it on the wall
+            g = world_of(w).grid
+            (load,) = loads
+            # whole micrometres, as cells are placed (`geometry`): float floor division put 1.0 // 0.1 in cell 9
+            d = whole_micrometres(dx_m, "dx")
+            cell = tuple(round(c * 1e6) // d for c in load.point_m)
+            assert (g.regions["wall"].cells & g.solid)[cell], (dx_m, load.point_m)
 
 
 def test_an_entity_that_only_shares_the_regions_name_is_not_the_region():

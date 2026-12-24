@@ -138,7 +138,7 @@ def test_the_protocol_members_are_maxims_own():
 @pytest.mark.parametrize(
     "name",
     [
-        "src/simcore/core/applier.py::Applier.apply",
+        "src/simcore/core/applier.py::Applier.apply_record",
         "src/simcore/core/scene.py::primitives_from_data",
         "src/simcore/core/scene.py::Box",
         "src/simcore/core/scene.py::Cylinder",
@@ -179,7 +179,7 @@ def test_an_agent_facing_gate_claims_the_closed_code_vocabulary_only_because_it_
         "src/simcore/core/imagination.py::parse",
         "src/simcore/core/imagination.py::validate",
         "src/simcore/core/intents.py::parse_action",
-        "src/simcore/core/applier.py::Applier.apply",
+        "src/simcore/core/applier.py::Applier.apply_record",
     ):
         assert gates.GATES[name].status == "meets", name
     scene = Scene((2.0, 2.0, 2.0), (Box((0.6, 0.6, 0.0), (1.2, 1.2, 0.6), "wood", "crate"),))
@@ -254,3 +254,12 @@ def test_no_registered_gate_raises_an_uncoded_value_error():
     planted = "class HeatSource:\n    def __post_init__(self):\n        raise ValueError('x')\n"
     assert uncoded(planted, "HeatSource") == [3]
     assert uncoded("async def read(r):\n    raise KeyError\n", "read") == [2]
+
+
+def test_gate_tables_merge_into_one_and_a_row_two_define_is_refused():
+    # agents part 2 (round 1 AR-S1): the agent line's table joins gate_rows.py's; a duplicate is never a silent win
+    first = {"src/a.py::f": gates.Gate("validation", "tests/test_a.py", "meets")}
+    second = {"src/b.py::g": gates.Gate("validation", "tests/test_b.py", "meets")}
+    assert gates.merged(first, second) == {**first, **second}
+    with pytest.raises(TypeError, match=r"two tables: \['src/a.py::f'\]"):
+        gates.merged(first, second, first)

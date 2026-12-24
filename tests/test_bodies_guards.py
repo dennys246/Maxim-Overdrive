@@ -10,15 +10,19 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import hashlib
+import struct
 from types import SimpleNamespace
 from typing import Any, cast
 
+import numpy as np
 import pytest
 
 from simcore.core import acts, physics
 from simcore.core.body import digest_rows
+from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.body.spec import SHOULDERS
-from simcore.core.body.store import Body
+from simcore.core.body.store import Body, Points
 from simcore.core.exposure import Exposure
 from simcore.core.grid import MaterialGrid
 from simcore.core.imagination import Imagine
@@ -28,8 +32,9 @@ from simcore.core.law import STATELESS, Changes, LawInputs, LawState
 from simcore.core.lines import AgentFailed, AgentReady
 from simcore.core.refusals import RefusalCode
 from simcore.core.scene import Box
-from simcore.core.simulation import Simulation
+from simcore.core.simulation import T3, Simulation
 from tests._log import WALL_POINT, act, documents, join, record, start
+from tests._needs import probe_registry
 from tests._sim import world_of
 from tests.test_bodies import (
     _POST,
@@ -177,6 +182,19 @@ def test_an_igniter_whose_radius_is_under_the_world_s_floor_is_out_of_range():
     assert _one(sim, acts.Kindle(WALL_POINT, 30), seq=2).code is RefusalCode.OUT_OF_RANGE
 
 
+def test_a_restrike_wait_that_is_not_whole_ticks_rounds_up():
+    """tile §3.2: the igniter is not ready again until its whole restrike has passed, so a wait between ticks rounds
+    up. The torch's 5 s is 50 ticks either way (Executor N3: an equivalent mutant on the shipped data), so this torch
+    waits 5.05 s, 51 ticks. Plant: round down, and it waits 50 (red)."""
+    docs = sim_documents(_world())
+    torch: Any = copy.deepcopy(docs.item_types["torch"])
+    torch["acts"][0]["restrike_s"] = 5.05
+    sim = start(dataclasses.replace(docs, item_types={**docs.item_types, "torch": torch}))
+    _at_wall(sim)
+    assert _one(sim, acts.Kindle(WALL_POINT, 30), seq=2).success
+    assert sim._body.pilots.live[1].restrike_ticks == 51
+
+
 # -- the digest's rows: every field that decides a later tick (sim_core §9; Executor S6, S7) ---------------------------
 
 
@@ -205,7 +223,9 @@ def _state(**tables: object) -> Any:
     pilots = SimpleNamespace(live={}, ready={}, version=0)
     items = SimpleNamespace(rows={}, next_item_id=1, rested_version=0, version=0)
     bodies = SimpleNamespace(rows={}, last_actor_id=0, version=0)
-    return SimpleNamespace(**{"pilots": pilots, "items": items, "bodies": bodies, **tables})
+    needs = NeedRegistry(tick_us=T3.tick_us)  # no need: member 8 has its own guard (test_needs)
+    base = {"pilots": pilots, "items": items, "bodies": bodies, "needs": needs, "points": Points()}
+    return SimpleNamespace(**{**base, **tables})
 
 
 def _rows(state: Any) -> list[object]:
@@ -396,3 +416,28 @@ def test_a_checkpoint_holding_a_ready_tick_restores_to_the_live_run():
     assert sim._body.pilots.ready
     restored = Simulation.restore(sim.checkpoint(), documents=sim_documents(sim))
     assert [sim.step([]).digest for _ in range(3)] == [restored.step([]).digest for _ in range(3)]
+
+
+def _with_level(level: float) -> Any:
+    registry = probe_registry()
+    values = {f.name: {1: np.array([level if f.name == "probe.level" else 0.0])} for f in registry.fields}
+    return _state(needs=registry, points=Points(values))
+
+
+def test_member_8_rows_carry_each_body_s_store_values_to_the_last_bit():
+    """Determinism F1 (PR 3a's review): a store one ulp apart moves its member 8 row, before packing (the next test
+    holds the packed bytes); a dropped row or a rounded value would not (plants: ``_points`` returning no rows, or
+    rounding to three places, both red)."""
+    rows = {name: rows() for name, _, rows in digest_rows.members(cast(Any, _with_level(9.9)))}
+    assert rows["probe.level"] == ([(1, [9.9])], ())
+    assert _rows(_with_level(9.9)) != _rows(_with_level(float(np.nextafter(9.9, 0.0))))
+
+
+def test_member_8_s_row_is_its_golden_bytes_in_a_live_run():
+    """One member 8 row as the tick digest hashes it, its bytes written out here: actor 1's level, 10 g at its join."""
+    sim = start(needs=probe_registry())
+    (joined,) = sim.step([join(1, tick=sim.tick, key="runner_a")]).outcomes
+    assert joined.success, joined
+    member = {m.name: m for m in sim.checkpoint().members}["probe.level"]
+    expected = struct.pack("<QQd", 1, 1, 10.0)  # actor_id, the row's length, its one value
+    assert (member.dtype, member.shape, member.digest) == ("rec", (1,), hashlib.sha256(expected).digest())

@@ -145,7 +145,9 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   refusal narrows, with its own test.
 - Action vocabulary v1 with `actions.yaml`'s next version (tile §3.2), an older one refused by version, not migrated
   (DC-S5), and an interim sphere-overlap `kindle` deposit: a marked band-aid, its file listed under Phase 1 in the
-  roadmap, removed by 6.1b. The four `ignite` red gates' precondition moves to it here (`torch_pilot.md` §9.4).
+  roadmap, removed by 6.1b. The `ignite` red gates' precondition moves to it here (`torch_pilot.md` §9.4): three
+  moved in PR (3a) (`tests/_kindled.py`); the hollow-centroid gate stays on `ignite` until 6.1b, since a `kindle`
+  can't land in a doorway (owner, 2026-12-22), and the aimless strike's half is its own gap and gate.
 
 - **The SEM stimulus contract's 5b half** (`sem_stimuli.md` v5 §3.1, §4.5, §7.1, §7.3): `body-protected` with layer 6's
   modules (`Simulation`, the applier, the frame publisher) as allowed importers, `body-layers` in the order `contact`,
@@ -262,7 +264,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   a law's `cadence_s` a whole number of ticks, refused at registration (Trust N5; PR 3); the tissue node's capacity
   (about 72 kJ/K over 2.007 m², unverified) in O201 R2's Known gap, and the archetype's mass beside the core store's
   70 kg (Physics SF4, note 1; PR 3); no need law and no stand-in reads a band, and no plant law reads `stand_in`
-  (plant: a recording reader; Bio-faithful SF-2, SF-3; PR 3); a per-archetype floor on `metabolic_rate` at basal
+  (plant: a recording reader; Bio-faithful SF-2, SF-3; PR 3b, O263 R3); a per-archetype floor on `metabolic_rate` at basal
   (Bio-faithful N-2; PR 3); the 58-point count converged before a region outcome is gated (Physics note 2).
 - From PR 1's delta round (`reviews/bodies_code/pr1_data/delta_*.md`), each with its trigger: every archetype that
   joins has an initial value for every store and effector of every registered need, refused at the join (Bio-faithful
@@ -284,12 +286,12 @@ grids outside O224 R1's band; `move` and `move_to` as intents; the per-tick body
 pilots table, `path_version` and the refusal of a tick past 2³² − 1; the lifecycle kinds, keyed and digested (O221 R3),
 and what `agent_failed` does to a body (O224 R2); intent log v2, its v0 and v1 migrations and goldens, and the `v2/`
 golden; held acts, kindle's interim deposit and pilots, `regulate` refused; the planning meters (`WorkCounters`). Still
-open in step 5b: body heat exchange and radiation, `body_points` and the first per-tick law (PR 3); the dial-invariance
-test; the first golden with non-null `lanes` and the lane difference on a raising tick; the pilots' wire `i32` and the
-protocol bump (PR 4); the content store's case-folding check; the four `ignite` red gates still use `ignite`, not
-`kindle` (Physics F6); the motion property test (every per-tick step passes the predicate) and "at most one plan per
-actor per tick" as a check (Performance S3); the host's actor-id counter, whose module had no caller and went
-(Executor N6), until step 7's host joins bodies.
+open in step 5b: body heat exchange and radiation (PR 3b; `body_points` and the first per-tick law are 3a's); the
+dial-invariance test; the first golden with non-null `lanes` and the lane difference on a raising tick; the pilots' wire
+`i32` and the protocol bump (PR 4); the content store's case-folding check; the hollow-centroid red gate still uses
+`ignite` until 6.1b (three moved to `kindle` in 3a); the motion property test (every per-tick step passes the predicate)
+and "at most one plan per actor per tick" as a check (Performance S3); the host's actor-id counter, whose module had no
+caller and went (Executor N6), until step 7's host joins bodies.
 
 Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodies_code/pr2_state/fold.md`):
 - **PR (3):** the four `ignite` red gates' precondition (Physics F6); `Applier.apply` made private and `_body_act`'s two
@@ -304,6 +306,26 @@ Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodie
 - **The B5 budget pass:** the walk-grid cache rebuilt on a rollback, `Solids` built for a world with nothing to place,
   no A\* expansion cap below the grid's nodes, the predicate's cost per body, and `clear_calls` counting segments, not
   samples (Performance N1–N4, delta N2, N3).
+
+Deferred from PR (3a)'s review round, each to its trigger (`docs/design/reviews/bodies_code/pr3_physics/fold.md`):
+- **PR (3b), with warmth:** a need's step split into plant and stand-in controller, each handed only its part of
+  the file, with PR (1)'s two deferred Bio-faithful tests, no law or stand-in reads a band and no plant law reads
+  `stand_in` (O263 R3, Bio-faithful S3); a need field declared perceivable through the need file or its module, for
+  `core_temperature` (Bio-faithful N1); the `v2/` golden re-recorded on CI's image with warmth registered, so a
+  cross-machine comparison reaches the need laws, the couplings and member 8 (Determinism F4); member 8's form
+  decided before that re-record, since its record rows cost about 40× one array's bytes (Performance N4).
+- **PR (4):** `held_type` and `held_charged` with their writer, their storage and their first reader (O263 R2); the
+  header's 64-law cap refused at registration, not at the first log (Wire N4).
+- **The first stimulus row that reads a `body_points` field** (the tissue row, or 3b): store laws declare their store
+  reads apart from their cell reads, the producer closure uses both, and the store's read is gated on them while
+  narrowed (Architecture A2).
+- **The first receipt for `imagine` that depends on its target:** `room_for`'s `space_taken` tells a body or item
+  from terrain by its field and text, which names the actor; make the two refusals one (Wire N3).
+- **Save v1:** `NeedRegistry`, checkpoint state today, becomes frozen data plus module names, not a shared mutable
+  object (Architecture N2).
+- **Open for 3b's design, not ruled (owner, 2026-12-23):** whether a body may stand with its head above the
+  extent's top. Tile §2.3's predicate tests the extent in x and y only, so a body can stand on the top cell layer and
+  rest an item on the top face; `room_for` skips such a point, outside the world (delta Trust TB2-1).
 
 ## Step 6, fire (D30, T13; `tile_and_client.md` §5)
 
@@ -627,6 +649,33 @@ Each item is a test to write in the step named.
 parts, with what each waits on, in `docs/design/reviews/agents_audit/audit.md` §3, its one owner; each approved part
 has a brief (`agents_*.md` in `docs/plans/next_steps/`). BF5's mechanism was probed: OD-I15.
 
+**State (part 2, `phase1/agents-worker`, 2026-12-21):** the worker is built where the contract puts it (O253):
+`simcore.host.agent_channel` spawns it and `simcore.host.agent_worker` seals it. Its seals are each tested as its exit
+status in `tests/test_agents_worker_seal.py`: the allowlist, the agent home (red-first test 2), stdio, hard limits,
+the latch, the pair that survives the latch, the stderr ring and EFBIG. Real Maxim stays off pytest's process
+(`tests/conftest.py`, after every test). There is one agent per worker, and `data/agents/` has its tagged files and
+gate. The per-NPC Philox streams and the injected host clock are `simcore.adapters.agents`, a second sealed set.
+Coverage follows the child. Of the items deferred to part 2 below, D-N2, D-N3 and Executor N5 are done, and so is
+A-N1 for §3, §7.1 and §8.1. DD-N4 (the reference child of `hello.hash_probe`) needs `hello` and moves to part 3,
+"once per host process" being what can be built. D-N4's value refusals all need the codec, and move to part 3, except
+the OS-level one: a write past the file-size limit fails and the worker lives. The `socketpair` residual goes to the
+upstream lane (lesson 87). ATR-S10's home and body budgets ship as values only; their check is deferred, with its two
+triggers, under Precedence below (owner, 2026-12-22). Left by its review for later triggers
+(`reviews/agents_worker/`): the first import of the clock by `agent_channel` must stop any other host module reading
+it through the channel (AR-D1, DR-D1); `npc_stream`'s first caller keys percept noise by tick and sensor and pins the
+draws of the distribution it uses (DR-S5, DR-D5); part 8, the production caller, ends every worker's group at host
+shutdown, since a worker in its own session misses the terminal's Ctrl-C (CL-D3), and handles
+`WorkerOutlivedItsKill` (WI-D2). Deferred by the owner (2026-12-22), from the status pass: part 8 bounds `close`'s
+stderr drain apart from its kill, since today a drain slower than `timeout_s` on a loaded host kills a worker that
+exited 0 and raises `WorkerOutlivedItsKill` (CL-D2's open half); and part 8 makes `_kill_group` tell macOS's `EPERM` for
+a zombie-only group from Linux's for a live member it may not signal, since today a setuid program the worker ran
+survives the kill unreported (Linux `EPERM`). Part 4 decides `hash_seed`'s `TypeError` for an out-of-range run seed with
+DD-N3, where the run seed first comes from a log (DR-D4, TB-D2). Part 3's pump budgets `close` at four `timeout_s`
+(join, join, wait, wait), not the three in `delta1_concurrency.md`'s CL-N2 note. Part 3's codec leaf module (AR-N1)
+imports no numpy through `agent_data`'s `Citation` (AR-N5, AR-D2), since the worker loads numpy before its seals today.
+The next edit of `tests/test_agents_worker_seal.py::_closed_within` reports any exception `close` raises, since one
+outside the three it catches reads as a hang today.
+
 **State (part 0, `phase1/agents-design`, 2026-12-19):** the agent half is folded against `reviews/npcs_v3_1/` and
 every format's fields settled, each at its one owner (`reviews/agents_design/README.md` lists them). Its rulings close
 items other sections track: guest text's Unicode pin (step 7; `npcs_and_sem.md` §6.6); a refused agent build's line form (5b: the
@@ -738,12 +787,17 @@ contradicts (TB-S5). Before the codec's fixtures freeze, each of these is a test
 - ATR-S6 (the `purge(actor, session)` kind, and a host-computed lower bound on provenance; TB-B3);
 - ATR-S8 (snapshot save; cancel pending intents);
 - ATR-S9 (a frame per perceiver, not the whole world);
-- ATR-S10 (budgets for body, home and rlimits);
+- ATR-S10 (budgets for body, home and rlimits): part 2 ships the rlimits and the budgets' values
+  (`data/agents/thought_budget.yaml`), not their check (owner, 2026-12-22). Deferred with two triggers: the store-side
+  check (a continuation body's and the home's bytes, refused before the host stores them) lands with the first code
+  that stores either; the save-side check lands with the save step (part 11, step 9). `npcs_and_sem.md` §4.7 owns the
+  rule;
 - ATR-N1;
 - ATR-N2 (a `hello` kind).
 
 **Real Maxim stays off the test process (TB-S4).**
-- Every real-Maxim red gate builds its agent only inside a spawned worker, with the allowlist and `MAXIM_OFFLINE`.
+- Every real-Maxim red gate builds its agent only inside a spawned worker, with the allowlist and Maxim's offline latch
+  (`MAXIM_OFFLINE` is outside the allowlist, `agent_channel.md` §3).
 - Tests 1–3 are green before the first such gate is written.
 - A test asserts that `maxim.runtime` and `maxim.agents` are absent from pytest's `sys.modules` after the agent
   suite.
@@ -762,6 +816,23 @@ contradicts (TB-S5). Before the codec's fixtures freeze, each of these is a test
   on this path. A missing local model with guests present refuses the session at start (typed, shown in the client); it
   never falls through to a remote placement. IG doesn't define that start check yet: the agent line's part 6 adds the
   check and its error code to IG as its first commit (O239).
+- **Gaps in accepted IG, from the IG errata review (O259, `../design/reviews/ig_worker_errata/fold.md`; trigger:
+  part 6's first commit states each contract item in IG §3 or §4, for review, before code relies on it):**
+  - *Contract.* C-5: how the gateway runs concurrent attempts (whether `open` carries `max_in_flight`, no queue inside
+    the gateway, when an attempt's cancel state exists); else a gateway-side queue turns its own wait into
+    `call_timeout` kills, and a `cancel` read before its call starts is a no-op, so the call runs whole and ends `ok`.
+    W-6: each kind's ceiling and the frame budget defined, the reply's other fields within it; else a guest who
+    steers a reply's length makes it over budget, a protocol error that kills a placement every NPC on it shares.
+    Start counting (owner, 2026-12-22): which failed starts count toward `max_failed_starts`, namely an `error` other
+    than the two session-down codes (A-9); a failed lookup's `error(transport_unavailable)`, which a short network
+    drop can repeat until a cloud placement is down for the session while a slow start never counts (C-10); an
+    `error` and its process's exit as one start or two (W-10); a gateway exiting after `ready` (W-3). W-3: what
+    `shutdown` waits for; C-8: `shutdown` with attempts in flight, and a `dispatch` after it. W-8: the kinds and codes registered as
+    vocabularies, `attempt_id`'s JSON form, and a pymaxim version in `ready` that differs from the host's. W-1:
+    when the gateway codec's `codec_version` bumps, and its committed golden frames.
+  - *Tests.* C-4: an attempt finishes once when a decoded `reply` races its gateway's kill (else its slot frees twice
+    and the host dispatches past `max_in_flight`). C-2: the log pipe drained without blocking the child, under a
+    burst. C-6: the outbox sized for 2 × `max_in_flight` frames plus pings.
 - Tests (IP §2–§6, IG §1–§9): every rejection of the three files (an uncovered function, an unfitting envelope, a tier a
   no-degrade function forbids, an uncovered tokenizer family, `call_ceiling_s` not below the liveness ceiling, a
   `server` member declaring `max_in_flight`, mismatched endpoint ids); per-placement and per-group queues; `single`,

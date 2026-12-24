@@ -218,7 +218,7 @@ class _Law:
         ((_Law(cadence=Cadence.PER_TICK, reads=None),), "declares no reads"),  # type: ignore[arg-type]  # X1
         (
             (_Law(cadence=Cadence.PER_TICK, writes=("contact_exchange",)),),
-            r"per-tick .*\['contact_exchange'\].*Step 5b",
+            r"\['contact_exchange'\]: outside the cells only a per-tick law writes body_points",
         ),
         ((_Law(reads=("material",), bound_reads=("material", "temperature")),), "bound reads .* beyond its reads"),
     ],

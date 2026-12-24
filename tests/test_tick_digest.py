@@ -33,7 +33,7 @@ from simcore.core.tick_digest import (
 )
 from simcore.core.world import HeatSource, World
 from simcore.protocol.encoding import snapshot
-from tests._sim import imagine, record, world_of
+from tests._sim import imagine, no_needs, record, world_of
 from tests.test_determinism import FIRE_W, LIMITS, MATERIALS, SCENE
 
 IGNITE = Ignite(power_w=FIRE_W, radius_m=0.3)
@@ -41,7 +41,7 @@ IGNITE = Ignite(power_w=FIRE_W, radius_m=0.3)
 
 def _sim(dx_m: float = 0.2, sources: Mapping[str, HeatSource] | None = None) -> Simulation:
     world = World(SCENE.build(MATERIALS, dx_m=dx_m), limits=LIMITS, sources=sources)
-    return Simulation(world, config=T3)
+    return Simulation(world, config=T3, needs=no_needs(T3))
 
 
 def _members(sim: Simulation) -> dict[str, Member]:

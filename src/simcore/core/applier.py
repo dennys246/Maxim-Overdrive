@@ -13,7 +13,7 @@ with the grid spacing, so a reach built from them would accept a strike at one s
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from types import MappingProxyType
 from typing import Protocol
@@ -27,6 +27,7 @@ from simcore.core.geometry import Point
 from simcore.core.imagination import Imagine, Requests
 from simcore.core.intents import AFFORDANCE_OF, Action, Extinguish, Ignite, LogRecord, Record, Strike
 from simcore.core.law import Load, LoadEffect
+from simcore.core.limits import ActionLimits
 from simcore.core.lines import Join, Leave, Line
 from simcore.core.refusals import RefusalCode, Refused, agent_text
 from simcore.core.world import HeatSource, World
@@ -76,18 +77,6 @@ def _refused(affordance: str, params: Mapping[str, object], exc: Refused) -> Out
     return Outcome(affordance, params, False, str(exc), code=exc.code, field=exc.field)
 
 
-# The body acts that read and write only the tick's body drafts (bodies.md §3, §5.2, §6.1).
-_BODY: Mapping[type, Callable[..., None]] = MappingProxyType(
-    {
-        acts.Posture: stage2.posture,
-        acts.Gaze: stage2.gaze,
-        acts.Regulate: stage2.regulate,
-        acts.Grab: stage2.grab,
-        acts.Drop: stage2.drop,
-    }
-)
-
-
 class Resolve(Protocol):
     """One record's batch (sim_core.md §5.1): its loads resolved by the per-record laws, then its stage 2's world-edit
     requests and the laws' applied by Topology as one batch (`Physics.resolve_loads`)."""
@@ -103,13 +92,15 @@ class Applier:
 
     def apply_record(self, record: Record, t: BodyTick, *, sources: dict[str, HeatSource], resolve: Resolve) -> Outcome:
         """Stage 2 of one record of a tick's batch: a line or a v1 act against the tick's body drafts ``t``, any other
-        action against its target region (`apply`). Each intent's outcome carries its id (boundaries.md §6.1)."""
+        action against its target region. Each intent's outcome carries its id (boundaries.md §6.1)."""
         if isinstance(record, Join | Leave) or not isinstance(record, LogRecord):
             return self._line(record, t, sources)
         if isinstance(record.params, acts.V1_ACTS):
             outcome = self._body_act(record, t, sources)
         elif (refused := stage2.down(t, record.actor_id)) is not None:  # O224 R2: a failed agent's every act
             outcome = _refused(_NAME_OF[type(record.params)], _params(record.params), refused)
+        elif isinstance(record.params, Imagine):  # its region doesn't exist yet: the target is the name it would take
+            outcome = self._imagine(record.params, _params(record.params), t, resolve)
         else:
             outcome = self._region_act(record.target, record.params, sources=sources, resolve=resolve)  # type: ignore[arg-type]
         return replace(outcome, intent=(record.actor_id, record.seq))
@@ -128,41 +119,24 @@ class Applier:
         return Outcome(line.kind, params, True)
 
     def _body_act(self, record: LogRecord, t: BodyTick, sources: dict[str, HeatSource]) -> Outcome:
-        act, actor = record.params, record.actor_id
-        params = _params(act)
-        region = None
+        act, params = record.params, _params(record.params)
         try:
             act.check(self._world.limits, tick_us=self._tick_us)
-            stage2.acting(t, actor)
-            match act:
-                case acts.Kindle():
-                    region = held.kindle(t, (actor, record.seq), act, limits=self._world.limits, sources=sources)
-                case acts.Douse():
-                    held.douse(t, (actor, record.seq), act, sources=sources)
-                case acts.Move():
-                    stage2.move(t, actor, act, (actor, record.seq))
-                case acts.MoveTo():
-                    stage2.move_to(t, actor, act, (actor, record.seq))
-                case _:
-                    _BODY[type(act)](t, actor, act)
+            stage2.acting(t, record.actor_id)
+            region = _body_stage2(t, record, act, self._world.limits, sources)
         except ActionRefused as exc:
             return _refused(record.kind, params, exc)
         return Outcome(record.kind, params, True, region=region)
 
-    def apply(self, region: str, action: Action, *, sources: dict[str, HeatSource], resolve: Resolve) -> Outcome:
-        """Apply a typed action to ``region``: re-checked against this world's limits, then against the world now.
-        ``sources`` is the open window's sources table, and ``resolve`` the per-record laws (sim_core.md §5.1)."""
-        return self._region_act(region, action, sources=sources, resolve=resolve)
-
     def _region_act(self, region: str, action: Action, *, sources: dict[str, HeatSource], resolve: Resolve) -> Outcome:
-        """``apply``'s body, by a name of its own: ``apply`` is topology's word for a world edit, which the ownership
-        scan holds this module to never calling (tests/test_ownership.py)."""
-        if type(action) not in _NAME_OF:
-            raise TypeError(f"not an action: {type(action).__name__}")  # a programming error, not untrusted input
+        """A v0 action against ``region``: re-checked against this world's limits, then against the world now.
+        ``sources`` is the open window's sources table, and ``resolve`` the per-record laws (sim_core.md §5.1).
+        `apply_record` is the one way in (Architecture N2, 5b PR (2)): its tests reach this path directly only for
+        a region no record can carry."""
+        if type(action) not in _NAME_OF or isinstance(action, Imagine):  # imagine's stage 2 needs the body drafts
+            raise TypeError(f"not a region action: {type(action).__name__}")  # a programming error, not untrusted input
         affordance = _NAME_OF[type(action)]
         params = _params(action)
-        if isinstance(action, Imagine):  # its region doesn't exist yet: the target is the name it would take
-            return self._imagine(action, params, resolve)
         try:
             action.check(self._world.limits, tick_us=self._tick_us)
             self._check_region(region)
@@ -174,14 +148,17 @@ class Applier:
             return self._ignite(region, action, params, sources)
         return self._extinguish(region, params, sources)
 
-    def _imagine(self, action: Imagine, params: Mapping[str, object], resolve: Resolve) -> Outcome:
+    def _imagine(self, action: Imagine, params: Mapping[str, object], t: BodyTick, resolve: Resolve) -> Outcome:
         """Stage 2 of ``imagine``: the world's one judgement (`imagination.judge`) against the world as it is now and
-        its budget (`ActionLimits.imagine`), then the object's paints and name as its record's Topology batch. A refusal
-        changes nothing."""
+        its budget (`ActionLimits.imagine`), then room for what stands there (O262: no resting item's point and no
+        body's place made solid, `stage2.room_for`, which needs the tick's body drafts that `judge`, grid-only so the
+        spec generator's scorer can call it, never sees), then the object's paints and name as its record's Topology
+        batch. A refusal changes nothing."""
         grid = self._world.grid
         try:
             judged = imagination.judge(grid, action, self._world.limits.imagine)
-        except imagination.SpecRejected as exc:
+            stage2.room_for(t, imagination.solid_cells(judged))
+        except (imagination.SpecRejected, ActionRefused) as exc:
             return _refused("imagine", params, exc)
         resolve((), imagination.requests(grid, judged))
         return Outcome("imagine", params, True)
@@ -248,3 +225,33 @@ class Applier:
             return _refused("extinguish", params, refusal)
         del sources[f"fire:{region}"]
         return Outcome("extinguish", params, True)
+
+
+def _body_stage2(
+    t: BodyTick, record: LogRecord, act: Action, limits: ActionLimits, sources: dict[str, HeatSource]
+) -> str | None:
+    """Each v1 act's stage 2 against the tick's body drafts (bodies.md §3, §5.2, §5.3, §6.1), one dispatch for all
+    (Architecture N3, 5b PR (2)). A kindle returns the region its pilot lights; the rest, None."""
+    intent = (record.actor_id, record.seq)
+    match act:
+        case acts.Kindle():
+            return held.kindle(t, intent, act, limits=limits, sources=sources)
+        case acts.Douse():
+            held.douse(t, intent, act, sources=sources)
+        case acts.Move():
+            stage2.move(t, record.actor_id, act, intent)
+        case acts.MoveTo():
+            stage2.move_to(t, record.actor_id, act, intent)
+        case acts.Posture():
+            stage2.posture(t, record.actor_id, act)
+        case acts.Gaze():
+            stage2.gaze(t, record.actor_id, act)
+        case acts.Regulate():
+            stage2.regulate(t, record.actor_id, act)
+        case acts.Grab():
+            stage2.grab(t, record.actor_id, act)
+        case acts.Drop():
+            stage2.drop(t, record.actor_id, act)
+        case _:
+            raise TypeError(f"not a v1 act: {type(act).__name__}")  # apply_record routes only acts.V1_ACTS here
+    return None

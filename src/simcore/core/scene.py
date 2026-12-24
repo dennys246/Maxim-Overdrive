@@ -384,14 +384,15 @@ class Scene:
                 )
 
     def _check_items(self) -> None:
-        """Each item is a ``SceneItem`` inside the extent, in whole millimetres (F13)."""
+        """Each item is a ``SceneItem`` inside the extent, in whole millimetres (F13): half-open, as every cell is, so
+        an item on the far face is outside it (a point there indexed past the grid: PR 3a's review, Trust SF-1)."""
         if len(self.items) > MAX_SPAWNS:
             raise Refused(f"a scene holds at most {MAX_SPAWNS} items", code=RefusalCode.OVER_BUDGET)
         extent_mm = [to_mm(e) for e in self.extent_m]
         for item in self.items:
             if not isinstance(item, SceneItem):
                 raise Refused(f"a scene's items must be SceneItems, got {shown(item)}", code=RefusalCode.BAD_SHAPE)
-            if not all(0 <= c <= e for c, e in zip(item.at_mm, extent_mm, strict=True)):
+            if not all(0 <= c < e for c, e in zip(item.at_mm, extent_mm, strict=True)):
                 raise Refused(
                     f"item {item.type} at {item.at_mm} mm lies outside the scene's {extent_mm} mm",
                     code=RefusalCode.OUTSIDE_EXTENT,

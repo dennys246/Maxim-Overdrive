@@ -166,11 +166,13 @@ def _sim():
 
 
 def _apply(w: World, region: object, action: Action) -> Outcome:
-    """The applier's own check, called the way `Simulation.step` calls it, inside the tick's window: a region that is
-    not a name never reaches it through a record (`LogRecord` refuses it), so these tests call it directly."""
+    """The applier's region checks, inside the tick's window, as `Applier.apply_record` reaches them for a v0 record: a
+    region that is not a name never reaches them through a record (`LogRecord` refuses it), so these tests call the
+    region path directly."""
     resolve = Physics(w.grid).resolve_loads
     with w.writing(cells=isinstance(action, Strike)) as sources:
-        return Applier(w, tick_us=T3.tick_us).apply(region, action, sources=sources, resolve=resolve)  # type: ignore[arg-type]
+        applier = Applier(w, tick_us=T3.tick_us)
+        return applier._region_act(region, action, sources=sources, resolve=resolve)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -188,6 +190,23 @@ def test_the_applier_refuses_a_region_it_cannot_act_on_and_changes_nothing(regio
     for name in ("material", "integrity", "temperature"):
         assert np.array_equal(getattr(sim.frames.latest.cells, name), getattr(frame.cells, name)), name
     assert dict(world_of(sim).sources) == {}
+
+
+def test_a_tick_s_records_reach_the_world_through_apply_record_alone(monkeypatch):
+    """Stage 2's one way in (Architecture N2, 5b PR (2)): each record of the tick, in its order, and the refusal it
+    returns is the record's outcome."""
+    seen: list[object] = []
+    real = Applier.apply_record
+
+    def spy(self: Applier, record: Any, t: Any, **kwargs: Any) -> Outcome:
+        seen.append(record)
+        return real(self, record, t, **kwargs)
+
+    monkeypatch.setattr(Applier, "apply_record", spy)
+    sim = _sim()
+    out = act(sim, "door", Strike(1.0, 0.2, None))
+    assert [type(r.params) for r in seen] == [Strike]  # type: ignore[attr-defined]
+    assert (out.success, out.error) == (False, "there is no 'door' in this world")
 
 
 def test_an_outcome_reports_the_applied_values_and_is_read_only():

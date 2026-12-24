@@ -19,6 +19,7 @@ from simcore.core.imagination import Imagine
 from simcore.core.scene import Box
 from simcore.core.simulation import Simulation
 from tests._log import act, documents, join, record
+from tests._sim import no_needs
 from tests.conftest import ALL_SPACINGS
 
 BODY_M = 0.5  # the human's cylinder, 0.25 m radius (content/bodies/human.yaml)
@@ -29,7 +30,7 @@ OFFSETS_M = (0.0, 0.07, 0.15)  # where the gap's edges fall within a coarse cell
 def _walks_through(dx_m: float, width_m: float, offset_m: float) -> bool:
     """Whether a body at the spawn can plan past a 0.4 m wall (two coarse cells) across the alley at x = 2.4 m,
     open in a gap of ``width_m``."""
-    sim = Simulation.from_documents(documents(), dx_m=dx_m, config=T3)
+    sim = Simulation.from_documents(documents(), dx_m=dx_m, config=T3, needs=no_needs(T3))
     sim.step([join(1, tick=sim.tick, key="runner_a")])
     low = round(2.0 + offset_m - width_m / 2, 4)
     high = round(low + width_m, 4)

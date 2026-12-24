@@ -1,8 +1,10 @@
 import os
+import sys
 
 import pytest
 
 from maxim_overdrive import data
+from tests._maxim_off import leaked
 
 # Physics runs over grid spacings, not rig names: every machine simulates one truth (world_model D20), and the 0.2 m
 # and 0.05 m grids are verification grids around it. 0.05 m takes about a minute per fire scenario, so it runs with
@@ -36,3 +38,13 @@ def spacings():
 @pytest.fixture(scope="session")
 def limits():
     return data.action_limits()
+
+
+@pytest.fixture(autouse=True)
+def _real_maxim_stays_off_the_test_process():
+    """After every test, no Maxim agent or runtime module is loaded in pytest's process (TB-S4): an agent is built
+    only inside a spawned worker. Checked per test, so a leak names the test that made it."""
+    yield
+    assert not leaked(sys.modules), (
+        f"a test imported Maxim's agent or runtime in pytest's process: {leaked(sys.modules)}"
+    )

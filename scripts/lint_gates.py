@@ -21,11 +21,29 @@ Each gate module is held at 100% branch coverage by the repository's floor (``py
 from __future__ import annotations
 
 import ast
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from gate_row import Gate
-from gate_rows import GATE_MODULES, GATES
+from gate_rows import GATE_MODULES as _MODULES
+from gate_rows import GATES as _ROWS
+from gate_rows_agents import AGENT_GATE_MODULES, AGENT_GATES
 from lint_inputs import INPUT_GATES
+
+
+def merged(*tables: Mapping[str, Gate]) -> dict[str, Gate]:
+    """The gate tables as one: a row two of them define is a programming error, not a choice between them."""
+    rows: dict[str, Gate] = {}
+    for table in tables:
+        if both := sorted(set(rows) & set(table)):
+            raise TypeError(f"gate rows defined in two tables: {both}")
+        rows.update(table)
+    return rows
+
+
+# The agent line's rows live in their own table, so no part grows gate_rows.py (agents part 2).
+GATE_MODULES = (*_MODULES, *AGENT_GATE_MODULES)
+GATES = merged(_ROWS, AGENT_GATES)
 
 KINDS = {"authentication", "authorization", "validation"}
 # The members of Maxim's SEM protocols (maxim.embodiment.sem); tests/test_lint_gates.py holds them to Maxim's own.

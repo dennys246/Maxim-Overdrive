@@ -138,7 +138,7 @@ class MemberDigests:
 # A refusal code's number in a record row: its place in the append-only enum, from 1; 0 is no refusal (§9 member 5).
 REFUSAL_NUMBER = {code: n for n, code in enumerate(RefusalCode, start=1)}
 PER_TICK = ("records",)  # the member that doesn't outlive its tick; a checkpoint carries the others (§9)
-# A body member (5b; members 6, 7 and 9): its name, its key and its rows and trailing counters, which only layer 6 reads
+# A body member (5b; members 6 to 9): its name, its key and its rows and trailing counters, which only layer 6 reads
 # (`simcore.core.body.digest_rows`), so this module never imports the body.
 BodyMember = tuple[str, object, Callable[[], tuple[Sequence[Row], Row]]]
 
@@ -214,7 +214,7 @@ class StateDigest:
         return n + held.refresh("air_fill", grid.field_version("air_fill"), partial(_air_fill, grid))
 
     def _bodies(self, body: Sequence[BodyMember]) -> int:
-        """Members 6, 7 and 9, each rehashed when its table's version moves; 8 has no field yet (5b PR 3)."""
+        """Members 6 to 9, each rehashed when its table's or its field's version moves."""
         return sum(self._held.refresh(name, key, partial(_body_member, name, rows)) for name, key, rows in body)
 
     def members(self) -> tuple[Member, ...]:

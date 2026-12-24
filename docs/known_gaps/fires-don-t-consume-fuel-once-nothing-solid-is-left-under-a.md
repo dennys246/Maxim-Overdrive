@@ -21,3 +21,6 @@ power went into cells destroyed mid-turn (16,619 °C by turn 30); it is now reco
 cells (peaks 538 °C at 0.2 m, 613 °C at 0.1 m). Guards:
 `tests/test_heat.py::test_a_cell_destroyed_mid_turn_gets_no_more_source_power` and
 `tests/test_cross_tier.py::test_a_fierce_fire_never_heats_any_cell_past_the_flame_temperature`.
+- **On `kindle`** (5b PR (3a), O260 R1, 2026-12-22): the gate's fire is a 500 kW, 0.3 m pilot kindled on the crate's
+  top face (`tests/_kindled.py`), since no v1 log carries `ignite`. A cell passes 2000 °C at 207.5 s at 0.2 m and
+  126 s at 0.1 m; peaks reach 530,973 and 836,639 °C by 360 s.

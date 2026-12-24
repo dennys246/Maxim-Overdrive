@@ -14,13 +14,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import ClassVar
 
 import numpy as np
 
 from simcore.core import regions, topology
 from simcore.core.checks import IDENTITY_KEY_CHARS, finite_vector, identity_key, known_keys, shown
+from simcore.core.geometry import Mask
 from simcore.core.grid import MaterialGrid
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.regions import REGION_NAME, Footprint
@@ -189,12 +190,14 @@ def parse(spec: object, origin_m: object, budget: Budget) -> Imagine:
 
 @dataclass(frozen=True)
 class Judged:
-    """An imagined object the world accepted: what `requests` paints and names, and its mass in kg."""
+    """An imagined object the world accepted: what `requests` paints and names, its mass in kg, and the cells it
+    makes solid (its primitives' masks unioned once, by the occupancy check: PR 3a's review, Performance SF-2)."""
 
     name: str
     placed: tuple[Primitive, ...]
     footprint: Footprint
     mass_kg: float
+    cells: Mask = field(compare=False, repr=False)  # read-only
 
 
 def _materials(grid: MaterialGrid, placed: tuple[Primitive, ...]) -> None:
@@ -227,10 +230,11 @@ def _within_world_rules(grid: MaterialGrid, placed: tuple[Primitive, ...], budge
     return footprint, float(mass)
 
 
-def _occupies(grid: MaterialGrid, placed: tuple[Primitive, ...]) -> None:
-    """Refuse an object that would overlap a solid cell, or that covers no cell at this spacing. Each primitive's
-    full-grid mask is made, read and dropped in turn, so no more than one mask and the union are held at once. Overlap
-    among the object's own primitives is allowed: the solid is read before anything is painted."""
+def _occupies(grid: MaterialGrid, placed: tuple[Primitive, ...]) -> Mask:
+    """Refuse an object that would overlap a solid cell, or that covers no cell at this spacing; else the cells it
+    makes solid, read-only. Each primitive's full-grid mask is made, read and dropped in turn, so no more than one
+    mask and the union are held at once. Overlap among the object's own primitives is allowed: the solid is read
+    before anything is painted."""
     solid = grid.solid
     union = np.zeros(grid.shape, dtype=np.bool_)
     for p in placed:
@@ -241,6 +245,8 @@ def _occupies(grid: MaterialGrid, placed: tuple[Primitive, ...]) -> None:
     if not union.any():
         message = "the object is smaller than one cell at this resolution, or outside the world"
         raise SpecRejected(message, code=RefusalCode.TOO_SMALL)
+    union.flags.writeable = False
+    return union
 
 
 def judge(grid: MaterialGrid, action: Imagine, budget: Budget) -> Judged:
@@ -259,26 +265,28 @@ def judge(grid: MaterialGrid, action: Imagine, budget: Budget) -> Judged:
     placed = action.placed
     _materials(grid, placed)
     footprint, mass = _within_world_rules(grid, placed, budget)
-    _occupies(grid, placed)
-    return Judged(action.name, placed, footprint, mass)
+    return Judged(action.name, placed, footprint, mass, _occupies(grid, placed))
 
 
 def requests(grid: MaterialGrid, judged: Judged) -> Iterator[topology.Request]:
     """A judged object as Topology requests (sim_core.md §5.1): each primitive painted in the spec's order, so where
-    two overlap the later one's material is the cell's, then the union named as one solid region (imagined objects
-    are never air). Each mask is made as it is painted, so the batch never holds every primitive's mask at once. It
-    judges nothing: `judge` has."""
-    union = np.zeros(grid.shape, dtype=np.bool_)
+    two overlap the later one's material is the cell's, then the union `judge` made named as one solid region
+    (imagined objects are never air). Each mask is made as it is painted, so the batch never holds every primitive's
+    mask at once. It judges nothing: `judge` has."""
     for p in judged.placed:
-        mask = p.mask(grid)
-        union |= mask
-        yield topology.Paint(mask, p.material)
-    yield topology.NameRegion(judged.name, union, judged.footprint, solid=True)
+        yield topology.Paint(p.mask(grid), p.material)
+    yield topology.NameRegion(judged.name, judged.cells, judged.footprint, solid=True)
+
+
+def solid_cells(judged: Judged) -> Mask:
+    """The cells a judged object would make solid, read-only: the union `requests` names (`judge` made it)."""
+    return judged.cells
 
 
 def validate(grid: MaterialGrid, spec: object, origin_m: object, budget: Budget) -> float:
     """Whether ``grid``'s world would accept the imagined object, without changing it: its mass in kg, or SpecRejected
-    with its code and field. Stage 1 then `judge`, the one judgement stage 2 makes too; at a world's budget
-    (`ActionLimits.imagine`), the verdict is the one a record gets in that world. The spec generator's scorer reads its
-    verdicts on a fresh grid, at the game data's budget."""
+    with its code and field. Stage 1 then `judge`, the grid's one judgement, which stage 2 makes too before it refuses
+    burying a resting item or a standing body (`body.stage2.room_for`, O262: a fresh grid holds neither); at a world's
+    budget (`ActionLimits.imagine`), the verdict is the one a record gets in that world. The spec generator's scorer
+    reads its verdicts on a fresh grid, at the game data's budget."""
     return judge(grid, parse(spec, origin_m, budget), budget).mass_kg

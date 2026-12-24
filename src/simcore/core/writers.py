@@ -66,6 +66,12 @@ def claim(name: str) -> WriterToken:
     return token
 
 
+def holds(token: object, name: str) -> bool:
+    """Whether ``token`` is ``name``'s token as `claim` granted it: how a store with its own window (the body store,
+    sem_stimuli.md §7.1) checks who narrows it, as `Gate` does for the cells."""
+    return isinstance(token, WriterToken) and token.name == name and _claimed.get(name) is token
+
+
 def _granted(token: object) -> WriterToken:
     if not isinstance(token, WriterToken) or _claimed.get(token.name) is not token:
         raise UndeclaredWriter(f"{token!r} is not a writer's token that writers.claim granted")

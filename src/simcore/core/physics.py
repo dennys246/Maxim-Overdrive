@@ -15,13 +15,26 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Iterator, Sequence
+from contextlib import AbstractContextManager
+from typing import Protocol
 
 from simcore.core import damage, heat, topology
 from simcore.core.exposure import Exposure, Source
-from simcore.core.fields import FIELDS, LAW_NAMES, cell_fields, requests_of
+from simcore.core.fields import FIELDS, LAW_NAMES, STORE, FieldSpec, requests_of
 from simcore.core.geometry import Point
 from simcore.core.grid import MaterialGrid
-from simcore.core.law import STATELESS, Cadence, Changes, Law, LawInputs, LawState, Load, LoadEffect
+from simcore.core.law import (
+    STATELESS,
+    Cadence,
+    Changes,
+    Law,
+    LawInputs,
+    LawState,
+    Load,
+    LoadEffect,
+    StoreDraft,
+    StoreReader,
+)
 from simcore.core.stepping import substep_loop
 from simcore.core.work import Work
 from simcore.core.writers import UndeclaredWriter, WriterToken, claim
@@ -33,27 +46,44 @@ DEFAULT_LAWS: tuple[Law, ...] = (damage.LOADS, heat.HEAT, damage.THERMAL)
 _RUN = (Cadence.PER_RECORD, Cadence.PER_TICK, Cadence.PER_SUBSTEP)
 
 _TOKENS = {name: claim(name) for name in LAW_NAMES}
+_STORE_TOKEN = claim(STORE)  # the body store's window: narrowed here, to one per-tick law at a time (O195)
+POINTS = "body_points"
+
+
+class UnstableAtTick(RuntimeError):
+    """A per-tick law whose stable step is under the tick it takes whole: a programming or data error."""
+
+
+class StoreWindow(StoreDraft, Protocol):
+    """The body store's open window as its token's holder narrows it (`simcore.core.body.store.PointsDraft`)."""
+
+    def narrow(self, token: object, writer: str) -> AbstractContextManager[None]: ...
+
+
 # A token goes to the registered law object itself, never to whatever carries its name (PR 2 delta, SF-1 and D1): an
 # impostor named "damage.thermal" gets no token, so it writes nothing. A reordered tuple of the same objects still runs.
 _REGISTERED: dict[str, Law] = {law.name: law for law in DEFAULT_LAWS}
 
 
-def check_laws(laws: Sequence[Law]) -> None:
-    """Refuse a law tuple the registry doesn't agree with: a repeated name, a law that declares no reads, a per-tick
-    law that writes a field outside the cells, a law whose ``writes`` aren't exactly the fields the registry declares
-    it a writer of, a bound that reads beyond ``reads``, or a cadence nothing runs yet. A programming error, never
-    untrusted input. Refused here, once, so a law is refused alike on every tick, whatever else the tick carries."""
+def check_laws(laws: Sequence[Law], fields: Sequence[FieldSpec] = FIELDS) -> None:
+    """Refuse a law tuple the registry doesn't agree with: a repeated name, a law that declares no reads, a law that
+    writes outside the cells unless it is a per-tick law writing ``body_points`` fields (under the store token, O195),
+    a law whose ``writes`` aren't exactly the fields the registry declares it a writer of, a bound that reads beyond
+    ``reads``, or a cadence nothing runs yet. ``fields`` is the registry the simulation assembled (sim_core.md §6). A
+    programming error, never untrusted input. Refused here, once, so a law is refused alike on every tick."""
     names = [law.name for law in laws]
     if len(set(names)) != len(names):
         raise ValueError(f"a law tuple names each law once, got {names}")
-    cells = {f.name for f in cell_fields()}
+    cells = {f.name for f in fields if f.container == "cells"}
+    points = {f.name for f in fields if f.container == POINTS}
     for law in laws:
         if law.reads is None:  # only Topology reads anything; a law declares what it reads (PR 2 delta, D1)
             raise ValueError(f"{law.name} declares no reads; a law names the fields it reads")
-        stores = sorted(set(law.writes) - cells)
-        if law.cadence is Cadence.PER_TICK and stores:  # O195: no store token yet; 5b gives one (checklist "Step 5b")
-            raise ValueError(f"{law.name} is a per-tick law writing {stores}, outside the cells: refused until Step 5b")
-        declared = {f.name for f in FIELDS if law.name in f.writers}
+        outside = set(law.writes) - cells
+        if outside and (law.cadence is not Cadence.PER_TICK or outside - points):
+            message = f"{law.name} writes {sorted(outside)}: outside the cells only a per-tick law writes body_points"
+            raise ValueError(message)
+        declared = {f.name for f in fields if law.name in f.writers}
         if set(law.writes) != declared:
             message = f"{law.name} writes {sorted(law.writes)}, but the field registry declares {sorted(declared)}"
             raise ValueError(message)
@@ -114,8 +144,11 @@ def _one_batch(requests: Iterable[topology.Request], changes: Sequence[Changes])
 class Physics:
     """One simulation's orchestrator: its law tuple, each law's state, the bound cache and the work tally."""
 
-    def __init__(self, grid: MaterialGrid, laws: Sequence[Law] = DEFAULT_LAWS) -> None:
-        check_laws(laws)
+    def __init__(self, grid: MaterialGrid, laws: Sequence[Law] = DEFAULT_LAWS, *, fields: Sequence[FieldSpec] = FIELDS):
+        check_laws(laws, fields)
+        self._store_laws = frozenset(
+            law.name for law in laws if set(law.writes) & {f.name for f in fields if f.container == POINTS}
+        )
         self._grid, self._laws = grid, tuple(laws)
         self._states: dict[str, LawState] = {law.name: law.new_state(grid) for law in self._laws}
         self._bounds: dict[
@@ -158,24 +191,48 @@ class Physics:
             raise RuntimeError(f"the loads reported {predicted} destroyed cells, but Topology destroyed {destroyed}")
         return effects
 
-    def run_tick(self, seconds: float, *, cells: bool) -> None:
+    def run_tick(
+        self,
+        seconds: float,
+        *,
+        cells: bool,
+        tick: int = 0,
+        store: StoreWindow | None = None,
+        held: StoreReader | None = None,
+    ) -> None:
         """Step each per-tick law once over the tick, in tuple order, inside the window (``sem_stimuli.md`` §4.1's
-        step 3: after the records apply, before physics). Each counts one substep. It moves no clock. Without
-        ``cells`` (no cell window this tick), each steps reading its declared fields at rest.
+        step 3: after the records apply, before physics). Each counts one substep. It moves no clock.
 
-        A per-tick law gets no prepared inputs and no stability bound: ``prepare`` and its exposure, and the bound the
-        substep loop refines to, are a per-substep law's (sim_core.md §5). The step that builds the first per-tick law
-        (5b) gives it an input contract and holds it stable at ``tick_seconds`` (checklist "Step 5b")."""
+        Its input contract is `LawInputs`' per-tick one: no ``prepare``, the tick, and for a law writing
+        ``body_points`` the store's window narrowed to it under the store token (O195), on every tick, a cell window
+        or none. A law that writes cells runs as itself in the cell window; without ``cells`` it writes no cell. Each
+        is held stable at ``seconds``: a per-tick law takes the whole tick as one step, so a bound below it raises
+        (`UnstableAtTick`) rather than run unstable."""
+        inputs = LawInputs(tick=tick, store=store, held=held)
+        for law in self.group(Cadence.PER_TICK):
+            state = self._states[law.name]
+            self._check_stable(law, state, seconds)
+            if law.name in self._store_laws:
+                if store is None:
+                    raise RuntimeError(f"{law.name} writes the body store: run_tick needs the store's window")
+                with store.narrow(_STORE_TOKEN, law.name), self._grid.reading(reads=law.reads):
+                    _declared(law, law.step(self._grid, seconds, inputs, state))
+            elif cells:
+                run_law(self._grid, law, seconds, inputs, state=state)
+            else:  # no cell window this tick, so the law writes no cell and requests nothing (O195)
+                with self._grid.reading(reads=law.reads):
+                    _declared(law, law.step(self._grid, seconds, inputs, state))
         group = self.group(Cadence.PER_TICK)
         for law in group:
-            if cells:
-                run_law(self._grid, law, seconds, LawInputs(), state=self._states[law.name])
-            else:  # no cell window this tick, so the law writes nothing at all: no cell, no request, no store (O195)
-                with self._grid.reading(reads=law.reads):
-                    _declared(law, law.step(self._grid, seconds, LawInputs(), self._states[law.name]))
-        for law in group:
             self.work.substeps[law.name] += 1
-            self.work.cell_substeps[law.name] += math.prod(self._grid.shape)
+            if law.name not in self._store_laws:  # a store law steps bodies, not cells (§10)
+                self.work.cell_substeps[law.name] += math.prod(self._grid.shape)
+
+    def _check_stable(self, law: Law, state: LawState, seconds: float) -> None:
+        with self._grid.reading(reads=law.bound_reads):
+            bound = law.stable_dt(self._grid, state)
+        if bound < seconds:
+            raise UnstableAtTick(f"{law.name} is stable to {bound:g} s, under the {seconds:g} s tick it steps")
 
     def bound(self, group: Sequence[Law]) -> float:
         """The tightest stable step of ``group`` now, each law's bound cached on its ``bound_reads``' versions."""

@@ -25,3 +25,5 @@ pass and is a band-aid; the law itself is held by a closed-form test at every ri
 fuel model, with burning as a rate driven by heat content. Its red gate checks the spread on every turn for 60 turns. Until
 then, `ignite`'s ceilings in `data/world/actions.yaml` (at most 500 kW, a radius of at least 0.3 m) keep fires at the
 powers this physics has been measured at; they make no claim about agreement across rigs.
+- **On `kindle`** (O260 R1, 2026-12-22; on the crate's top face): the spread first exceeds 0.1 at turn 25 and
+  peaks at 0.296 at turn 34; a cell passes 2000 °C from turn 34 at 0.2 m and turn 20 at 0.1 m, where the gate fails.

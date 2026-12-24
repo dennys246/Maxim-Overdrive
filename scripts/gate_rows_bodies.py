@@ -12,6 +12,7 @@ _LOG = "tests/test_intent_log.py"
 _ITEMS = "tests/test_item_types.py"
 _BODY = "tests/test_body_spec.py"
 _NEEDS = "tests/test_needs.py"
+_NEED_LAWS = "tests/test_need_laws.py"
 
 BODY_GATE_MODULES = (
     "src/simcore/core/item_types.py",
@@ -55,8 +56,15 @@ BODY_GATES: dict[str, Gate] = {
             "Store",
             "Effector",
             "Band",
+            "need_document",  # a read file as plain data for the header's digest: it reads nothing new (5b PR 3)
+            "coupling_document",
         )
     },
+    # 5b PR (3a) (bodies.md §8.2, O261, O263): registration refuses a need or coupling its file and module disagree on,
+    # and a linear store's rate; a join's starting values refuse an override or an archetype with no initial value
+    # (PR 3a's review, Trust SF-3).
+    "src/simcore/core/body/needs/registry.py::NeedRegistry": Gate(_V, _NEED_LAWS, "meets"),
+    "src/simcore/core/body/needs/initial.py::initial_values": Gate(_V, _NEED_LAWS, "meets"),
     # vocabulary v1 (5b, O221): the lifecycle lines and the body acts, each refused at its own constructor
     "src/simcore/core/lines.py::read_line": Gate(_V, _LOG, "meets"),
     **{

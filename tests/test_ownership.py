@@ -785,6 +785,7 @@ TOKENS = {"_TOKENS": "simcore/core/physics.py", "_TOPOLOGY": "simcore/core/topol
     "_CONSTRUCTION": "simcore/core/scene.py",
     "_run_as": "simcore/core/physics.py",  # runs a body holding a law's token; tests use it, shipped code may not
     "_claimed": "simcore/core/writers.py",  # every granted token (PR 2 delta, N1)
+    "_STORE_TOKEN": "simcore/core/physics.py",  # the body store's window: only the orchestrator narrows it (O195)
 }
 OWNED_CALLS = {
     "as_writer": NARROWERS,
@@ -846,8 +847,11 @@ def test_each_owned_call_is_made_by_one_of_its_owners(name):
         ("simcore/core/applier.py", "def f(g):\n    with constructing(g):\n        pass\n"),
         ("simcore/core/damage/loads.py", "from simcore.core import physics\nT = physics._TOKENS['heat']\n"),
         ("simcore/core/world.py", "def f(w):\n    w.grid.adopt()\n"),
+        # 5b PR 3: a body module that narrows the store itself writes as any law it names.
+        ("simcore/core/body/stage2.py", "from simcore.core import physics\nT = physics._STORE_TOKEN\n"),
+        ("simcore/core/body/needs/run.py", "from simcore.core.writers import claim\nT = claim('store')\n"),
     ],
-    ids=["g3", "g4", "claim", "import-token", "construct", "law-token", "adopt"],
+    ids=["g3", "g4", "claim", "import-token", "construct", "law-token", "adopt", "store-token", "store-claim"],
 )
 def test_the_token_scan_catches(rel, planted):
     assert token_uses(rel, planted), planted
