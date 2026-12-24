@@ -24,7 +24,7 @@ from typing import Protocol
 import numpy as np
 import numpy.typing as npt
 
-from simcore.core.body.need_files import CouplingFile, NeedFile, Store, coupling_document, need_document
+from simcore.core.body.need_files import CouplingFile, NeedFile, Range, Store, coupling_document, need_document
 from simcore.core.fields import APPLIER, LOADER, FieldSpec
 from simcore.core.refusals import RefusalCode, Refused
 
@@ -57,18 +57,34 @@ def coupling_name(coupling: str) -> str:
 
 
 @dataclass(frozen=True)
-class NeedStep:
-    """What one need law's step is given for one body (each body at its own shape, `sem_stimuli.md` §7.2): its own
-    stores and effectors, writable; each effector's mean over the law's period (its running sum over the period);
-    its plant inputs; and the registered fields it declared it reads, read-only, as step 3 left them."""
+class PlantStep:
+    """What a need's plant is given for one body (each body at its own shape, `sem_stimuli.md` §7.2): its own stores,
+    writable, and their specs; the plant's parameters; each effector's mean over the law's period (its running sum
+    over the period), the command it obeys; its plant inputs; and the registered fields it declared it reads,
+    read-only, as step 3 left them. Neither the stand-in's parameters nor a band is here, and no effector is
+    writable: the plant is the world's physics, never the NPC's (O263 R3; PR 1's Bio-faithful SF-2, SF-3)."""
 
     dt_s: float
-    file: NeedFile
+    specs: Mapping[str, Store]
+    params: Mapping[str, Mapping[str, object]]
     stores: Mapping[str, Array]
-    effectors: Mapping[str, Array]
     means: Mapping[str, float]
     plant: Mapping[str, float]
     reads: Mapping[str, Array]
+
+
+@dataclass(frozen=True)
+class ControlStep:
+    """What a need's ANALOG stand-in controller is given for one body once the plant has stepped (`sem_stimuli.md`
+    §3.1): the stand-in's parameters, the stores and declared reads read-only, and the effectors, writable within
+    their ranges. It moves into Maxim unchanged at M20, so it gets nothing an NPC's controller couldn't: no band,
+    which is a player's cue, and no store to write (O263 R3)."""
+
+    stand_in: Mapping[str, Mapping[str, object]]
+    ranges: Mapping[str, Range]
+    stores: Mapping[str, Array]
+    reads: Mapping[str, Array]
+    effectors: Mapping[str, Array]
 
 
 @dataclass(frozen=True)
@@ -102,7 +118,13 @@ class NeedModule(Protocol):
         """Registered fields of body laws and other needs, by field name (bodies.md §8.2's declared reads)."""
         ...
 
-    def step(self, s: NeedStep) -> None: ...
+    def plant(self, s: PlantStep) -> None:
+        """Step the stores over ``s.dt_s`` under the effectors' means: the world's physics."""
+        ...
+
+    def control(self, s: ControlStep) -> None:
+        """Set the effectors from what the plant left: the ANALOG stand-in, until an agent drives them."""
+        ...
 
 
 class CouplingModule(Protocol):
@@ -157,11 +179,14 @@ class Linear:
     def reads(self) -> tuple[str, ...]:
         return ()
 
-    def step(self, s: NeedStep) -> None:
+    def plant(self, s: PlantStep) -> None:
         for name, store in s.stores.items():
-            spec = s.file.stores[name]
+            spec = s.specs[name]
             rate = float(spec.params["rate"]["value"])  # type: ignore[arg-type]  # a parameter's value is a float
             np.maximum(store - rate * s.dt_s, spec.bounds.lo, out=store)
+
+    def control(self, s: ControlStep) -> None:
+        """``linear`` has no controller: its effectors keep their join's values until an agent sets them."""
 
 
 @dataclass(frozen=True)

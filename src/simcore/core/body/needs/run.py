@@ -3,11 +3,13 @@ how the registry's needs join the law tuple, need order then couplings.
 
 Each steps one body at a time, in ascending ``actor_id`` and at that body's own shape (`sem_stimuli.md` §7.2: stacking
 bodies moved a value by 1 ulp). A need law adds each effector's value times the tick to its running sum every tick and,
-on its cadence's ticks (``tick % every == 0``), steps its module over the part of the period the body lived (a joiner's
-first period is shorter, O263 R1) with each effector's mean over it, then resets the sums (§8.2: a cadence-N law reads a
-per-tick input as its integral). It reads other needs' fields and its plant inputs as the tick found them
+on its cadence's ticks (``tick % every == 0``), steps its module's plant over the part of the period the body lived (a
+joiner's first period is shorter, O263 R1) with each effector's mean over it, then its stand-in from what the plant
+left, then resets the sums (§8.2: a cadence-N law reads a per-tick input as its integral). Plant and stand-in are each
+handed only their part of the file (O263 R3). It reads other needs' fields and its plant inputs as the tick found them
 (``LawInputs.held``; a body joined this tick, as its join set them) and body laws' fields as step 3 left them, so need
-order changes no result. A store outside its bounds after a step is an engine error and raises (§8.2). A coupling runs
+order changes no result. A store outside its bounds after the plant, or a command outside its range after the
+stand-in, is an engine error and raises (§8.2, §6.4). A coupling runs
 after every need law, on its own cadence, reading stores as the need laws left them and writing its plant inputs.
 """
 
@@ -19,15 +21,17 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from simcore.core.body.need_files import Range
 from simcore.core.body.needs.registry import (
     PERIOD,
     SUM,
     Array,
+    ControlStep,
     Coupling,
     CouplingStep,
     Need,
     NeedRegistry,
-    NeedStep,
+    PlantStep,
     coupling_name,
     field_name,
     law_name,
@@ -35,10 +39,16 @@ from simcore.core.body.needs.registry import (
 from simcore.core.exposure import Exposure
 from simcore.core.grid import MaterialGrid
 from simcore.core.law import STATELESS, Cadence, Changes, Law, LawInputs, LawState, StoreDraft, StoreReader
+from simcore.core.readonly import frozen
 
 
 class StoreBoundExceeded(RuntimeError):
     """A need law left a store outside its physical bounds: an engine error, never input (bodies.md §8.2)."""
+
+
+class EffectorOutOfRange(RuntimeError):
+    """A stand-in set a command outside its effector's range, the ceiling `regulate` is held to (bodies.md §6.4): an
+    engine error, never input."""
 
 
 @dataclass(frozen=True)
@@ -124,22 +134,33 @@ class NeedLaw(_PerTick):
         *,
         period: float,
     ) -> None:
-        """Step the module over the part of the period the body lived (a joiner's first is shorter: O263 R1)."""
+        """Step the plant over the part of the period the body lived (a joiner's first is shorter: O263 R1), then
+        the stand-in from what the plant left, then reset the period's sums."""
         n, f, module = self.need.name, self.need.file, self.need.module
+        reads = {r: frozen((held if r in self.others else store).read(r, actor)) for r in module.reads}
         stores = {s: store.writable(field_name(n, s), actor) for s in f.stores}
-        effectors = {e: store.writable(field_name(n, e), actor) for e in f.effectors}
         means = {e: float(total[0]) / period for e, total in sums.items()}
         plant = {p: float(held.read(field_name(n, p), actor)[0]) for p in f.plant_inputs}
-        reads = {r: (held if r in self.others else store).read(r, actor) for r in module.reads}
-        module.step(NeedStep(period, f, stores, effectors, means, plant, reads))
+        module.plant(PlantStep(period, f.stores, f.params, stores, means, plant, reads))
+        self._check(actor, stores, {s: spec.bounds for s, spec in f.stores.items()}, "store", StoreBoundExceeded)
+        effectors = {e: store.writable(field_name(n, e), actor) for e in f.effectors}
+        ranges = {e: spec.range for e, spec in f.effectors.items()}
+        module.control(ControlStep(f.stand_in, ranges, {s: frozen(v) for s, v in stores.items()}, reads, effectors))
+        self._check(actor, effectors, ranges, "effector", EffectorOutOfRange)
         for total in sums.values():
             total[:] = 0.0
         ticks[:] = 0.0
-        for s, value in stores.items():
-            bounds = f.stores[s].bounds
-            if not (np.all(value >= bounds.lo) and np.all(value <= bounds.hi)):
-                message = f"need {n}'s store {s} left [{bounds.lo:g}, {bounds.hi:g}] for actor {actor}: {value}"
-                raise StoreBoundExceeded(message)
+
+    def _check(
+        self, actor: int, values: Mapping[str, Array], ranges: Mapping[str, Range], kind: str, error: type[Exception]
+    ) -> None:
+        """A store past its bounds after the plant, or a command past its range after the stand-in, is an engine
+        error and raises (bodies.md §8.2, §6.4)."""
+        for name, value in values.items():
+            r = ranges[name]
+            if not (np.all(value >= r.lo) and np.all(value <= r.hi)):
+                where = f"need {self.need.name}'s {kind} {name}"
+                raise error(f"{where} left [{r.lo:g}, {r.hi:g}] for actor {actor}: {value}")
 
 
 @dataclass(frozen=True)

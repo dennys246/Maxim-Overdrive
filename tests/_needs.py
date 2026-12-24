@@ -14,7 +14,7 @@ import yaml
 
 from simcore.adapters.loaders import load_coupling_file, load_need_file
 from simcore.core.body.need_files import NEED_FILE, CouplingFile, NeedFile
-from simcore.core.body.needs.registry import CouplingStep, NeedModule, NeedRegistry, NeedStep
+from simcore.core.body.needs.registry import ControlStep, CouplingStep, NeedModule, NeedRegistry, PlantStep
 from simcore.core.config import T3
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,9 +66,12 @@ class Meter:
     reads: tuple[str, ...] = ()
     given: list[tuple[float, float, float, tuple[float, ...]]] = field(default_factory=list, compare=False)
 
-    def step(self, s: NeedStep) -> None:
+    def plant(self, s: PlantStep) -> None:
         reads = tuple(float(v[0]) for v in s.reads.values())
         self.given.append((s.dt_s, s.means["draw"], s.plant["capacity"], reads))
+
+    def control(self, s: ControlStep) -> None:
+        """No stand-in: the effector keeps its join's value."""
 
 
 @dataclass(frozen=True)
@@ -78,8 +81,8 @@ class SetsAndReads(Meter):
 
     value: float = 0.0
 
-    def step(self, s: NeedStep) -> None:
-        super().step(s)
+    def plant(self, s: PlantStep) -> None:
+        super().plant(s)
         s.stores["level"][:] = self.value
 
 
@@ -96,8 +99,31 @@ class Sets:
     plant_inputs: tuple[str, ...] = ("capacity",)
     reads: tuple[str, ...] = ()
 
-    def step(self, s: NeedStep) -> None:
+    def plant(self, s: PlantStep) -> None:
         s.stores["level"][:] = self.value
+
+    def control(self, s: ControlStep) -> None:
+        """No stand-in."""
+
+
+@dataclass(frozen=True)
+class Steers(Meter):
+    """A `Meter` whose stand-in sets ``draw`` to ``command`` and records the store it saw; with ``writes_store`` it
+    tries to write the store instead, which a stand-in is never handed writable (O263 R3)."""
+
+    command: float = 2.0
+    writes_store: bool = False
+    saw: list[float] = field(default_factory=list, compare=False)
+
+    def plant(self, s: PlantStep) -> None:
+        super().plant(s)
+        s.stores["level"][:] = s.stores["level"] - 1.0
+
+    def control(self, s: ControlStep) -> None:
+        self.saw.append(float(s.stores["level"][0]))
+        if self.writes_store:
+            s.stores["level"][:] = 0.0
+        s.effectors["draw"][:] = self.command
 
 
 def module(kind: type[Any], name: str, **values: Any) -> NeedModule:

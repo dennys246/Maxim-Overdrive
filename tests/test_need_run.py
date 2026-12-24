@@ -10,8 +10,8 @@ import dataclasses
 import numpy as np
 import pytest
 
-from simcore.core.body.needs.registry import NeedRegistry
-from simcore.core.body.needs.run import NeedLaw
+from simcore.core.body.needs.registry import ControlStep, NeedRegistry, PlantStep
+from simcore.core.body.needs.run import EffectorOutOfRange, NeedLaw
 from simcore.core.body.needs.run import laws as need_laws
 from simcore.core.body.spec import BodyInstance
 from simcore.core.config import T3
@@ -24,7 +24,7 @@ from simcore.core.simulation import Simulation
 from simcore.host.intent_log import read_log
 from simcore.host.replay import replay
 from tests._log import ENVIRONMENT, Tape, join, recorder, run, start
-from tests._needs import Meter, SetsAndReads, need_file, probe_registry
+from tests._needs import Meter, SetsAndReads, Steers, need_file, probe_registry
 from tests.test_determinism import MATERIALS
 
 FIELDS = ["probe.level", "probe.draw", "probe.draw.sum", "probe.period.ticks", "probe.capacity"]
@@ -248,3 +248,54 @@ def test_a_body_is_charged_only_the_ticks_it_lived_of_its_first_period(join_tick
         10.0 - 0.01 * lived, rel=0.0, abs=2 * STEP_ERROR_G
     )  # one step, and the bar's own
     assert sim.checkpoint().bodies.points["probe.period.ticks"][1].tolist() == [0.0]  # type: ignore[attr-defined]
+
+
+# -- the plant and its stand-in (O263 R3; PR 1's Bio-faithful SF-2, SF-3) ---------------------------------------------
+
+
+def test_the_plant_is_handed_no_stand_in_no_band_and_no_command_and_the_stand_in_no_band_and_no_store():
+    """The rule is structural: what each half is handed is all it can read. A plant that could read ``stand_in`` folds
+    an NPC's set point into the world's physics, and a stand-in that reads a band moves an NPC's threshold into the
+    world (plants: a ``bands`` or ``stand_in`` field on `PlantStep`, or ``bands`` on `ControlStep`, each red)."""
+    plant = {f.name for f in dataclasses.fields(PlantStep)}
+    control = {f.name for f in dataclasses.fields(ControlStep)}
+    assert plant == {"dt_s", "specs", "params", "stores", "means", "plant", "reads"}
+    assert control == {"stand_in", "ranges", "stores", "reads", "effectors"}
+
+
+def _mean_of(value: float, ticks: int) -> float:
+    total = 0.0
+    for _ in range(ticks):
+        total += value * T3.tick_seconds
+    return total / (float(ticks) * T3.tick_seconds)
+
+
+def _steered(module: Steers) -> Simulation:
+    file = need_file(module.name, law="meter", cadence_s=1.0)
+    sim = start(needs=NeedRegistry(((file, module),), (), tick_us=T3.tick_us))
+    (joined,) = sim.step([join(1, tick=sim.tick, key="runner_a")]).outcomes
+    assert joined.success, joined
+    return sim
+
+
+def test_the_stand_in_sets_the_commands_from_what_the_plant_left_and_the_next_period_obeys_them():
+    steers = Steers("probe", command=2.5)
+    sim = _steered(steers)
+    _quiet(sim, 21 - sim.tick)  # through tick 20: two cadence ticks, 10 and 20
+    assert steers.saw == [9.0, 8.0]  # each after its plant's step took 1 g from the join's 10 g
+    # the first period obeys the join's draw, the next the command: each mean is the law's running sum, one value
+    # times the tick added ten times, over the period it lived, ten ticks times the tick
+    assert [g[1] for g in steers.given] == [_mean_of(1.0, 10), _mean_of(2.5, 10)]
+    assert sim.checkpoint().bodies.points["probe.draw"][1].tolist() == [2.5]  # type: ignore[attr-defined]
+
+
+def test_a_stand_in_is_never_handed_a_store_it_can_write():
+    sim = _steered(Steers("probe", writes_store=True))
+    with pytest.raises(ValueError, match="read-only"):
+        _quiet(sim, 11 - sim.tick)  # through tick 10, the first cadence tick
+
+
+def test_a_command_past_its_effector_s_range_after_the_stand_in_raises():
+    sim = _steered(Steers("probe", command=6.5))  # the probe's draw ranges over [0, 6] g/min
+    with pytest.raises(EffectorOutOfRange, match="effector draw left \\[0, 6\\] for actor 1"):
+        _quiet(sim, 11 - sim.tick)  # through tick 10, the first cadence tick
