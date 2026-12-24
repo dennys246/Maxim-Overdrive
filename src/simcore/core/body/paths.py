@@ -74,7 +74,7 @@ def plan(t: BodyTick, body: Body, posture: Posture, target: Point2) -> tuple[Poi
     tally = t.navigation.tally
     tally.plans += 1
     c = cylinder(t.content.archetype(body.archetype), posture)
-    grid = t.navigation.walk_grid(t.grid, z=z, cylinder=c)
+    grid = t.navigation.walk_grid(t.grid, z=z, cylinder=c, stride=posture.step_mm)
     solids = t.solids()
     if walkable(solids, (*target, z), c):
         goal_node, last = grid.node_of(*target), target
@@ -87,4 +87,4 @@ def plan(t: BodyTick, body: Body, posture: Posture, target: Point2) -> tuple[Poi
     if nodes is None:
         return RefusalCode.NO_PATH
     waypoints = [centre(n) for n in nodes[1:-1]] + [last]
-    return pruned(solids, (x, y), waypoints, z, c, tally=tally)
+    return pruned(solids, (x, y), waypoints, z, c, stride=posture.step_mm, tally=tally)

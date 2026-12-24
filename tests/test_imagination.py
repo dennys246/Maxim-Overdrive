@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from maxim_overdrive import data
-from simcore.core import imagination, intents, physics, reductions
+from simcore.core import imagination, intents, physics, reductions, topology
 from simcore.core.config import T3
 from simcore.core.digest import digest
 from simcore.core.imagination import Imagine, Judged, SpecRejected, parse, validate
@@ -429,3 +429,18 @@ def test_validate_and_the_action_limits_take_a_budget_never_a_default_or_a_mappi
     shipped = data.action_limits()
     with pytest.raises(TypeError, match="imagine must be a Budget"):
         dataclasses.replace(shipped, imagine=dataclasses.asdict(shipped.imagine))  # type: ignore[arg-type]
+
+
+def test_an_objects_solid_cells_are_the_union_its_requests_name(materials):
+    # O262: stage 2 refuses an object whose cells bury something, so the cells it checks must be the ones painted.
+    g = _grid(0.2, materials)
+    spec = Imagine(
+        "arch", (1.2, 1.2, 0.0), (Box((0, 0, 0), (0.4, 0.4, 0.8), "wood"), Box((0.2, 0, 0.6), (0.8, 0.4, 0.8), "wood"))
+    )
+    judged = imagination.judge(g, spec, BUDGET)
+    (named,) = [r for r in imagination.requests(g, judged) if isinstance(r, topology.NameRegion)]
+    cells = imagination.solid_cells(judged)
+    assert np.array_equal(cells, np.logical_or.reduce([p.mask(g) for p in judged.placed]))  # built apart, here
+    assert np.array_equal(named.mask, cells)
+    assert cells.sum() > max(p.mask(g).sum() for p in judged.placed)  # both primitives count
+    assert not cells.flags.writeable

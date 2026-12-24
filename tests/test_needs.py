@@ -4,6 +4,7 @@ an unknown unit, missing bounds, a margin not above zero. The need registry and 
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,8 @@ from simcore.core.body.need_files import (
     NeedFile,
     Range,
     Store,
+    coupling_document,
+    need_document,
 )
 from simcore.core.refusals import RefusalCode, Refused
 
@@ -202,3 +205,26 @@ def test_the_stand_in_s_and_the_plant_s_parameters_are_kept_apart():
     doc = _probe()
     doc["stand_in"]["ambient_draw"] = doc["params"]["ambient_draw"]
     assert _refused(RefusalCode.DUPLICATE_KEY, lambda: _build(doc)).field == "stand_in"
+
+
+def test_need_document_and_coupling_document_spell_out_every_field_of_their_files():
+    """The header's registry digest reads these documents (boundaries.md §6.3): a field one of them leaves out is a
+    parameter a replay would not compare, so each document's keys are its type's fields, nested types included."""
+    need = need_document(load_need_file(PROBE))
+    assert list(need) == [f.name for f in dataclasses.fields(NeedFile)]
+    assert list(need["stores"]["level"]) == [f.name for f in dataclasses.fields(Store)]  # type: ignore[index]
+    assert list(need["effectors"]["draw"]) == [f.name for f in dataclasses.fields(Effector)]  # type: ignore[index]
+    assert list(need["bands"]["low"]) == [f.name for f in dataclasses.fields(Band)]  # type: ignore[index]
+    assert need["stores"]["level"]["params"] == {"rate": {"value": 0.1, "unit": "g/s"}}  # type: ignore[index]
+    coupling = coupling_document(load_coupling_file(COUPLING))
+    assert list(coupling) == [f.name for f in dataclasses.fields(CouplingFile)]
+    assert coupling["params"] == {"gain": {"value": 0.5, "unit": "1"}}
+
+
+def test_a_store_over_a_site_set_takes_no_wire_scale():
+    doc = _probe()
+    doc["stores"]["level"]["site_set"] = "skin"
+    refusal = _refused(RefusalCode.BAD_SHAPE, lambda: _build(doc))
+    assert refusal.field == "wire_scale"
+    doc["stores"]["level"]["wire_scale"] = None
+    assert _build(doc).stores["level"].site_set == "skin"

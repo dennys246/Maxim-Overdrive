@@ -18,6 +18,7 @@ import numpy as np
 
 from maxim_overdrive import data
 from simcore.core.applier import Outcome
+from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.checks import shown
 from simcore.core.frames import CellFrame
 from simcore.core.intents import RECORD_KIND_OF, V0_IGNITE_RADIUS_M, Action, Extinguish, Ignite, LogRecord
@@ -51,7 +52,7 @@ class Sim:
         self.config, self.tick_s, self.tick = config, tick_s, 0
         scene, table = alley.scene(), data.materials()
         self._world = World(scene.build(table, dx_m=dx_m), limits=data.action_limits())  # read only for its sources
-        self._engine = Simulation(self._world, config=ENGINE)
+        self._engine = Simulation(self._world, config=ENGINE, needs=NeedRegistry(tick_us=ENGINE.tick_us))  # no need
         self._pending: list[tuple[int, str, Action]] = []  # this tick's records: actor, target, action
         self._seq = {PLAYER: 0, FIRE: 0}
         self.body = Body(*alley.SPAWN_M, feet_z=alley.FLOOR_TOP_M)

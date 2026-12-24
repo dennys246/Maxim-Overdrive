@@ -17,8 +17,9 @@ from types import MappingProxyType
 import numpy as np
 import numpy.typing as npt
 
+from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.body.spec import Archetype, Posture
-from simcore.core.body.store import Bodies, BodiesDraft, Body
+from simcore.core.body.store import Bodies, BodiesDraft, Body, Points, PointsDraft
 from simcore.core.checks import shown
 from simcore.core.grid import MaterialGrid
 from simcore.core.item_types import ItemType, ItemTypes
@@ -84,7 +85,7 @@ class Navigation:
     def __init__(self) -> None:
         self._key: object = None
         self._solids: Solids | None = None
-        self._grids: dict[tuple[int, Cylinder], WalkGrid] = {}
+        self._grids: dict[tuple[int, Cylinder, int], WalkGrid] = {}
         self.tally = WalkTally()  # planning's work, a meter (walk.WalkTally), never state
 
     def solids(self, grid: MaterialGrid) -> Solids:
@@ -93,11 +94,13 @@ class Navigation:
             self._key, self._solids, self._grids = key, solids_of(grid), {}
         return self._solids
 
-    def walk_grid(self, grid: MaterialGrid, *, z: int, cylinder: Cylinder) -> WalkGrid:
+    def walk_grid(self, grid: MaterialGrid, *, z: int, cylinder: Cylinder, stride: int) -> WalkGrid:
+        """The walk grid at floor height ``z`` for ``cylinder`` walking at ``stride`` (its legs' footfalls)."""
         solids = self.solids(grid)
-        found = self._grids.get((z, cylinder))
+        key = (z, cylinder, stride)
+        found = self._grids.get(key)
         if found is None:
-            found = self._grids[(z, cylinder)] = WalkGrid.build(solids, z, cylinder, tally=self.tally)
+            found = self._grids[key] = WalkGrid.build(solids, z, cylinder, stride=stride, tally=self.tally)
         return found
 
 
@@ -124,6 +127,8 @@ class BodyTick:
     bodies: BodiesDraft
     items: ItemsDraft
     pilots: PilotsDraft
+    needs: NeedRegistry
+    points: PointsDraft
     events: list[Event] = field(default_factory=list)
 
     def solids(self) -> Solids:
@@ -138,8 +143,9 @@ class BodyTick:
 
 @dataclass(frozen=True)
 class BodySnapshot:
-    """The body state at rest, as a checkpoint carries it (sim_core.md §9: members 6, 7 and 9's state): frozen rows,
-    the counters, and the content they were made from."""
+    """The body state at rest, as a checkpoint carries it (sim_core.md §9: members 6, 7, 8 and 9's state): frozen
+    rows, the counters, the content they were made from, and the need registry its ``body_points`` are held to, so
+    a restore steps the run's needs and no caller can hand it others."""
 
     content: BodyContent
     bodies: Mapping[int, Body]
@@ -149,6 +155,8 @@ class BodySnapshot:
     rested_version: int
     pilots: Mapping[int, Pilot]
     ready: Mapping[int, int]
+    points: Mapping[str, Mapping[int, npt.NDArray[np.float64]]]
+    needs: NeedRegistry
 
 
 class BodyState:
@@ -159,24 +167,30 @@ class BodyState:
         self,
         content: BodyContent,
         *,
+        needs: NeedRegistry,
         bodies: Bodies | None = None,
         items: Items | None = None,
         pilots: Pilots | None = None,
+        points: Points | None = None,
     ) -> None:
-        self.content = content
+        self.content, self.needs = content, needs
         self.bodies = bodies if bodies is not None else Bodies()
         self.items = items if items is not None else _scene_items(content)
         self.pilots = pilots if pilots is not None else Pilots()
+        self.points = points if points is not None else Points({f.name: {} for f in needs.fields})
         self.navigation = Navigation()
+        self._writers = {f.name: f.writers for f in needs.fields}
 
     def start(self, tick: int, *, tick_us: int, grid: MaterialGrid) -> BodyTick:
         drafts = self.bodies.draft(), self.items.draft(), self.pilots.draft()
-        return BodyTick(tick, tick_us, grid, self.navigation, self.content, *drafts)
+        points = self.points.draft(self._writers)
+        return BodyTick(tick, tick_us, grid, self.navigation, self.content, *drafts, self.needs, points)
 
     def commit(self, t: BodyTick) -> None:
         self.bodies.commit(t.bodies)
         self.items.commit(t.items)
         self.pilots.commit(t.pilots)
+        self.points.commit(t.points)
 
     def busy(self, tick: int, topology_version: int) -> bool:
         """Whether ``tick`` must run for the bodies even with no record: a body moves, a pilot ends, or an item or a
@@ -188,16 +202,22 @@ class BodyState:
     def snapshot(self) -> BodySnapshot:
         b, i, p = self.bodies, self.items, self.pilots
         return BodySnapshot(
-            self.content, b.rows, b.last_actor_id, i.rows, i.next_item_id, i.rested_version, p.live, p.ready
-        )
+            self.content, b.rows, b.last_actor_id, i.rows, i.next_item_id, i.rested_version, p.live, p.ready,
+            self.points.values, self.needs,
+        )  # fmt: skip
 
     @classmethod
     def restored(cls, snap: BodySnapshot) -> BodyState:
+        """The state a checkpoint carries, its ``body_points`` held to its need registry's fields (sim_core.md §6)."""
+        if list(snap.points) != [f.name for f in snap.needs.fields]:
+            raise ValueError("the checkpoint's body_points fields are not its need registry's (sim_core.md §6)")
         return cls(
             snap.content,
+            needs=snap.needs,
             bodies=Bodies(snap.bodies, last_actor_id=snap.last_actor_id),
             items=Items(snap.items, next_item_id=snap.next_item_id, rested_version=snap.rested_version),
             pilots=Pilots(snap.pilots, snap.ready),
+            points=Points(snap.points),
         )
 
 

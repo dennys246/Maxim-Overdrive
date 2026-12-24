@@ -22,11 +22,14 @@ import pytest
 from simcore.core import acts
 from simcore.core.body.store import ARRIVED
 from simcore.core.config import T3
+from simcore.core.imagination import Imagine
 from simcore.core.intents import Strike
+from simcore.core.refusals import RefusalCode
+from simcore.core.scene import Box
 from simcore.core.simulation import Simulation
 from simcore.core.walk import Cylinder, Solids, blocked, open_point
 from tests._log import act, documents, join, record
-from tests._sim import world_of
+from tests._sim import no_needs, world_of
 from tests.conftest import ALL_SPACINGS, ALL_TIERS, FAST_SPACINGS
 
 BODY_M = 0.5  # the human's disc, 0.25 m radius (content/bodies/human.yaml)
@@ -59,7 +62,7 @@ def _walked(dx_m: float, width_m: float, offset_m: float) -> tuple[int, int]:
     scene["primitives"][1:1] = [
         {"kind": "box", "name": "far", "material": "concrete", "min_m": [end_m, 0.0, 0.0], "max_m": [12.0, 4.0, 0.4]},
     ]
-    sim = Simulation.from_documents(dataclasses.replace(docs, scene=scene), dx_m=dx_m, config=T3)
+    sim = Simulation.from_documents(dataclasses.replace(docs, scene=scene), dx_m=dx_m, config=T3, needs=no_needs(T3))
     sim.step([join(1, tick=sim.tick, key="runner_a")])
     (walking,) = sim.step([act(acts.Move((1000, 0)), tick=sim.tick, seq=1)]).outcomes
     if not walking.success:
@@ -93,7 +96,7 @@ def test_a_body_and_an_item_on_a_floor_top_off_a_cell_face_stand_free_at_every_g
     scene["spawns"][0].pop("holding", None)
     scene["items"] = [{"type": "torch", "at_m": [1.0, 2.0, top_m]}]
     for dx in ALL_SPACINGS:
-        sim = Simulation.from_documents(dataclasses.replace(docs, scene=scene), dx_m=dx, config=T3)
+        sim = Simulation.from_documents(dataclasses.replace(docs, scene=scene), dx_m=dx, config=T3, needs=no_needs(T3))
         sim.step([join(1, tick=sim.tick, key="runner_a")])
         sim.step([])
         grid = world_of(sim).grid
@@ -119,7 +122,7 @@ class _CraterWalk:
 def _walk_past_crater(dx: float) -> _CraterWalk:
     """A 200 MJ strike opens a crater in the floor at x = 1.6 m; the body plans past it to (2600, 2000), walks 60
     ticks, then plans back."""
-    sim = Simulation.from_documents(documents(), dx_m=dx, config=T3)
+    sim = Simulation.from_documents(documents(), dx_m=dx, config=T3, needs=no_needs(T3))
     sim.step([join(1, tick=sim.tick, key="runner_a")])
     sim.step([record(Strike(2.0e8, 0.3, (1.6, 2.0, 0.3)), "floor", tick=sim.tick, seq=1, actor=9)])
     for _ in range(3):
@@ -138,7 +141,7 @@ def test_a_planned_walk_past_a_crater_never_strands_the_body_in_it():
     """Delta 2 Physics S2 (owner, 2026-12-19, "plan over floor"): a plan crossed a crater, the walking settle dropped
     the body in, and it couldn't step out. A plan, and each step along it, keeps to where the body has support within
     the foot clearance, so the body never drops and can always walk back, at every grid. The plan routes round the
-    crater and arrives at 0.2 and 0.1 m; arrival at 0.05 m is the strict red gate below."""
+    crater and arrives at 0.2 and 0.1 m; at 0.05 m, a slow test, below."""
     for dx in ALL_SPACINGS:
         w = _walk_past_crater(dx)
         assert (w.planned.success, w.lowest, w.back.success) == (True, FLOOR_TOP_MM, True), (dx, w.lowest, w.back.error)
@@ -148,17 +151,64 @@ def test_a_planned_walk_past_a_crater_never_strands_the_body_in_it():
 
 @pytest.mark.slow
 @pytest.mark.skipif(not ALL_TIERS, reason="the 0.05 m grid; set MAXIM_OVERDRIVE_ALL_TIERS=1")
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known gap `a-step-down-or-a-spawn-near-a-cell-face-depends-on-the-grid` (docs/known_gaps.md): at 0.05 m "
-    "the crater's rim has slivers the plan's 50 mm samples miss, so the step check stops the body on the rim at "
-    "(1678, 2495, 400) where 0.2 and 0.1 m arrive at (2600, 2000, 400). Fixed in 5b PR (3) (owner, 2026-12-21).",
-)
 def test_a_planned_walk_past_a_crater_arrives_at_0_05_m_as_at_the_coarser_grids():
-    """The cross-grid rule (world_model §1.1): the outcome, arrival, is the same at every grid. A strict red gate
-    until 5b PR (3) fixes it; its precondition raises `RuntimeError`, so only the arrival itself counts as the red."""
+    """The cross-grid rule (world_model §1.1): the outcome, arrival, is the same at every grid. At 0.05 m the crater's
+    rim has a 32 mm stretch without support that 50 mm samples along a segment straddled and a 140 mm footfall landed
+    on, stopping the body at (1678, 2495, 400); a plan now clears the footfalls its walk makes (`walk.footfall`, 5b PR
+    (3), owner 2026-12-21), so it arrives at (2600, 2000, 400) as at 0.2 and 0.1 m."""
     w = _walk_past_crater(0.05)
-    if not (w.planned.success and w.lowest == FLOOR_TOP_MM and w.back.success):
-        raise RuntimeError(f"precondition: the plan applies and the body never drops ({w.lowest}, {w.planned.error})")
+    assert (w.planned.success, w.lowest, w.back.success) == (True, FLOOR_TOP_MM, True), (w.lowest, w.back.error)
     assert w.arrived
+
+
+def _before(dx: float, *, joined: bool) -> Simulation:
+    """The world `_imagined` builds, stepped as far, with no imagine."""
+    sim = Simulation.from_documents(documents(), dx_m=dx, config=T3, needs=no_needs(T3))
+    if joined:
+        sim.step([join(1, tick=sim.tick, key="runner_a")])
+    sim.step([])
+    return sim
+
+
+def _imagined(dx: float, at_m: tuple[float, float, float], *, joined: bool) -> Any:
+    """A 0.4 m concrete box imagined with its lower corner at ``at_m``, in the alley at ``dx``, with the runner joined
+    at its spawn (600, 2000, 400) mm or not; the scene's extinguisher rests at (3000, 1200, 400) mm."""
+    sim = Simulation.from_documents(documents(), dx_m=dx, config=T3, needs=no_needs(T3))
+    if joined:
+        sim.step([join(1, tick=sim.tick, key="runner_a")])
+    box = Imagine("box", at_m, (Box((0.0, 0.0, 0.0), (0.4, 0.4, 0.4), "concrete"),))
+    (made,) = sim.step([record(box, "box", tick=sim.tick, seq=1, actor=9)]).outcomes
+    return made, _cells(sim)
+
+
+_CELL_MEMBERS = ("material", "original_material", "integrity", "region_id", "regions")
+
+
+def _cells(sim: Simulation) -> dict[str, bytes]:
+    """The cell members' digests: equal before and after a refused imagine, so it changed no cell."""
+    return {m.name: m.digest for m in sim.checkpoint().members if m.name in _CELL_MEMBERS}
+
+
+@pytest.mark.parametrize(
+    ("at_m", "joined", "refused"),
+    [
+        ((2.8, 1.0, 0.4), False, True),  # over the resting extinguisher
+        ((3.0, 1.0, 0.4), False, True),  # its point on the box's west face: the cell east of it, the box's
+        ((2.6, 1.0, 0.4), False, False),  # its east face at the point: the item's cell stays open
+        ((0.5, 1.9, 0.4), True, True),  # over the standing body
+        ((0.7, 2.1, 0.4), True, True),  # a corner inside the body's disc
+        ((0.5, 1.9, 0.4), False, False),  # the same place with no body there
+        ((1.0, 1.9, 0.4), True, False),  # beside the body: 150 mm clear of its 250 mm disc, on a cell face
+    ],
+)
+def test_a_solid_imagined_where_an_item_rests_or_a_body_stands_is_refused_at_every_grid(at_m, joined, refused):
+    """O262 (bodies.md §5.2): an edit that would make solid a resting item's cell, or cells that block a standing
+    body, is refused ``space_taken``, so nothing is buried. Before it, a 0.4 m plinth over the extinguisher left it at
+    600, 500 and 450 mm at 0.2, 0.1 and 0.05 m, inside the plinth, and a box over the body stranded it. The authored
+    faces fall on cell faces at every grid, so every grid makes one decision."""
+    for dx in ALL_SPACINGS:
+        made, after = _imagined(dx, at_m, joined=joined)
+        assert (made.success, made.code) == ((False, RefusalCode.SPACE_TAKEN) if refused else (True, None)), dx
+        # Executor S3 (PR 3a's review): a refusal changes no cell, so the check ran before Topology applied the box
+        before = _cells(_before(dx, joined=joined))
+        assert (after == before) is refused, dx

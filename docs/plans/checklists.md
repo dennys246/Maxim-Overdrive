@@ -145,7 +145,9 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   refusal narrows, with its own test.
 - Action vocabulary v1 with `actions.yaml`'s next version (tile §3.2), an older one refused by version, not migrated
   (DC-S5), and an interim sphere-overlap `kindle` deposit: a marked band-aid, its file listed under Phase 1 in the
-  roadmap, removed by 6.1b. The four `ignite` red gates' precondition moves to it here (`torch_pilot.md` §9.4).
+  roadmap, removed by 6.1b. The `ignite` red gates' precondition moves to it here (`torch_pilot.md` §9.4): three
+  moved in PR (3a) (`tests/_kindled.py`); the hollow-centroid gate stays on `ignite` until 6.1b, since a `kindle`
+  can't land in a doorway (owner, 2026-12-22), and the aimless strike's half is its own gap and gate.
 
 - **The SEM stimulus contract's 5b half** (`sem_stimuli.md` v5 §3.1, §4.5, §7.1, §7.3): `body-protected` with layer 6's
   modules (`Simulation`, the applier, the frame publisher) as allowed importers, `body-layers` in the order `contact`,
@@ -262,7 +264,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   a law's `cadence_s` a whole number of ticks, refused at registration (Trust N5; PR 3); the tissue node's capacity
   (about 72 kJ/K over 2.007 m², unverified) in O201 R2's Known gap, and the archetype's mass beside the core store's
   70 kg (Physics SF4, note 1; PR 3); no need law and no stand-in reads a band, and no plant law reads `stand_in`
-  (plant: a recording reader; Bio-faithful SF-2, SF-3; PR 3); a per-archetype floor on `metabolic_rate` at basal
+  (plant: a recording reader; Bio-faithful SF-2, SF-3; PR 3b, O263 R3); a per-archetype floor on `metabolic_rate` at basal
   (Bio-faithful N-2; PR 3); the 58-point count converged before a region outcome is gated (Physics note 2).
 - From PR 1's delta round (`reviews/bodies_code/pr1_data/delta_*.md`), each with its trigger: every archetype that
   joins has an initial value for every store and effector of every registered need, refused at the join (Bio-faithful
@@ -284,12 +286,12 @@ grids outside O224 R1's band; `move` and `move_to` as intents; the per-tick body
 pilots table, `path_version` and the refusal of a tick past 2³² − 1; the lifecycle kinds, keyed and digested (O221 R3),
 and what `agent_failed` does to a body (O224 R2); intent log v2, its v0 and v1 migrations and goldens, and the `v2/`
 golden; held acts, kindle's interim deposit and pilots, `regulate` refused; the planning meters (`WorkCounters`). Still
-open in step 5b: body heat exchange and radiation, `body_points` and the first per-tick law (PR 3); the dial-invariance
-test; the first golden with non-null `lanes` and the lane difference on a raising tick; the pilots' wire `i32` and the
-protocol bump (PR 4); the content store's case-folding check; the four `ignite` red gates still use `ignite`, not
-`kindle` (Physics F6); the motion property test (every per-tick step passes the predicate) and "at most one plan per
-actor per tick" as a check (Performance S3); the host's actor-id counter, whose module had no caller and went
-(Executor N6), until step 7's host joins bodies.
+open in step 5b: body heat exchange and radiation (PR 3b; `body_points` and the first per-tick law are 3a's); the
+dial-invariance test; the first golden with non-null `lanes` and the lane difference on a raising tick; the pilots' wire
+`i32` and the protocol bump (PR 4); the content store's case-folding check; the hollow-centroid red gate still uses
+`ignite` until 6.1b (three moved to `kindle` in 3a); the motion property test (every per-tick step passes the predicate)
+and "at most one plan per actor per tick" as a check (Performance S3); the host's actor-id counter, whose module had no
+caller and went (Executor N6), until step 7's host joins bodies.
 
 Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodies_code/pr2_state/fold.md`):
 - **PR (3):** the four `ignite` red gates' precondition (Physics F6); `Applier.apply` made private and `_body_act`'s two
@@ -304,6 +306,26 @@ Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodie
 - **The B5 budget pass:** the walk-grid cache rebuilt on a rollback, `Solids` built for a world with nothing to place,
   no A\* expansion cap below the grid's nodes, the predicate's cost per body, and `clear_calls` counting segments, not
   samples (Performance N1–N4, delta N2, N3).
+
+Deferred from PR (3a)'s review round, each to its trigger (`docs/design/reviews/bodies_code/pr3_physics/fold.md`):
+- **PR (3b), with warmth:** a need's step split into plant and stand-in controller, each handed only its part of
+  the file, with PR (1)'s two deferred Bio-faithful tests, no law or stand-in reads a band and no plant law reads
+  `stand_in` (O263 R3, Bio-faithful S3); a need field declared perceivable through the need file or its module, for
+  `core_temperature` (Bio-faithful N1); the `v2/` golden re-recorded on CI's image with warmth registered, so a
+  cross-machine comparison reaches the need laws, the couplings and member 8 (Determinism F4); member 8's form
+  decided before that re-record, since its record rows cost about 40× one array's bytes (Performance N4).
+- **PR (4):** `held_type` and `held_charged` with their writer, their storage and their first reader (O263 R2); the
+  header's 64-law cap refused at registration, not at the first log (Wire N4).
+- **The first stimulus row that reads a `body_points` field** (the tissue row, or 3b): store laws declare their store
+  reads apart from their cell reads, the producer closure uses both, and the store's read is gated on them while
+  narrowed (Architecture A2).
+- **The first receipt for `imagine` that depends on its target:** `room_for`'s `space_taken` tells a body or item
+  from terrain by its field and text, which names the actor; make the two refusals one (Wire N3).
+- **Save v1:** `NeedRegistry`, checkpoint state today, becomes frozen data plus module names, not a shared mutable
+  object (Architecture N2).
+- **Open for 3b's design, not ruled (owner, 2026-12-23):** whether a body may stand with its head above the
+  extent's top. Tile §2.3's predicate tests the extent in x and y only, so a body can stand on the top cell layer and
+  rest an item on the top face; `room_for` skips such a point, outside the world (delta Trust TB2-1).
 
 ## Step 6, fire (D30, T13; `tile_and_client.md` §5)
 

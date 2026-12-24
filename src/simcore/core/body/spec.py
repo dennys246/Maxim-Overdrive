@@ -57,6 +57,9 @@ _POSTURE = Schema(
         Field("poses", Nested(_POSES)),
     )
 )
+# The least step a tick walks in every direction: `walk.step_of` floors each component, so a 1 mm step along a
+# diagonal is no step at all and a walk toward a point never ends (PR 3a's review, Physics B1). 2 mm advances >= 1 mm.
+MIN_STEP_MM = 2
 _GAZE = Schema((Field("yaw_rad", Vector(2, math.pi)), Field("pitch_rad", Vector(2, math.pi / 2))))
 ARCHETYPE = Format(
     "body archetype",
@@ -180,8 +183,10 @@ def _posture(
     posture = str(doc["name"])
     what = f"archetype {name}: posture {posture}"
     step_mm = round(float(doc["speed_m_s"]) * tick_us / 1000)  # type: ignore[arg-type]  # m/s times us is um; to mm
-    if not 0 < step_mm * 1000 < radius_um:
-        message = f"{what}: a step of {step_mm} mm a tick must be above 0 and below the radius (tile §2.3)"
+    if not (step_mm >= MIN_STEP_MM and step_mm * 1000 < radius_um):
+        message = (
+            f"{what}: a step of {step_mm} mm a tick must be at least {MIN_STEP_MM} mm and below the radius (tile §2.3)"
+        )
         raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="speed_m_s")
     poses: Mapping[str, Mapping[str, Mapping[str, object]]] = doc["poses"]  # type: ignore[assignment]
     height_um = _um(doc["height_m"])

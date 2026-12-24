@@ -56,6 +56,7 @@ from tests._log import (
     INSTANCE,
     ROOT_ID,
     SHED,
+    TICKS,
     WALL_POINT,
     Tape,
     act,
@@ -361,7 +362,8 @@ def test_each_outcome_carries_its_records_id_as_its_receipt_id():
     ids = [o.intent for r in reports for o in r.outcomes]
     assert ids == [
         None, None, (1, 1), (9, 1), (9, 2), (9, 3), (1, 2), (1, 3), None, None, (1, 4), (2, 1), (1, 5), (1, 6), (1, 7),
-        (1, 8), (1, 9), (1, 10), (1, 11), (1, 12), (1, 13), None, (1, 14),
+        (1, 8), (1, 9), (1, 10), (1, 11), (1, 12), (1, 13), None, (1, 14), None, (2, 2), (9, 4), (2, 3), (2, 4),
+        (9, 5), (2, 5), (2, 6),
     ]  # fmt: skip
 
 
@@ -495,9 +497,9 @@ def test_a_recorded_session_reads_back_tick_by_tick():
     text, reports = recorded()
     log = read_log(text)
     assert isinstance(log, Log)
-    assert [b.tick for b in log.batches] == list(range(1, 41))
+    assert [b.tick for b in log.batches] == list(range(1, TICKS + 1))
     assert [b.digest for b in log.batches] == [r.digest for r in reports]
-    assert [b.records for b in log.batches] == [tuple(session().get(t, [])) for t in range(1, 41)]
+    assert [b.records for b in log.batches] == [tuple(session().get(t, [])) for t in range(1, TICKS + 1)]
     assert log.tail == ()
     assert log.batches[0] == TickBatch(1, tuple(session()[1]), "published", reports[0].digest)
 
@@ -525,9 +527,9 @@ assert (T1, R, T) == (3, 4, 5)
     [
         (lambda ls: ls[:T1] + ls[T1 + 1 :], RefusalCode.BAD_SHAPE),  # tick 1's line gone: tick 2's comes when 1 is due
         (lambda ls: [*ls[:R], ls[T], ls[R], *ls[T + 1 :]], RefusalCode.BAD_SHAPE),  # a record after its tick's line
-        (lambda ls: [*ls, ls[R], {**ls[T], "tick": 41}], RefusalCode.BAD_SHAPE),  # tick 41 holds a tick-2 record
-        (lambda ls: [*ls, ls[1], {**ls[T], "tick": 41}], RefusalCode.BAD_SHAPE),  # tick 41 holds a tick-1 line
-        (lambda ls: [*ls, {**ls[R], "apply_tick": 41}, {**ls[T], "tick": 41}], RefusalCode.DUPLICATE_KEY),
+        (lambda ls: [*ls, ls[R], {**ls[T], "tick": TICKS + 1}], RefusalCode.BAD_SHAPE),  # the next tick holds a tick-2
+        (lambda ls: [*ls, ls[1], {**ls[T], "tick": TICKS + 1}], RefusalCode.BAD_SHAPE),  # ... a tick-1 line
+        (lambda ls: [*ls, {**ls[R], "apply_tick": TICKS + 1}, {**ls[T], "tick": TICKS + 1}], RefusalCode.DUPLICATE_KEY),
         (lambda ls: [*ls[:R], {**ls[R], "apply_us": 100_000}, *ls[R + 1 :]], RefusalCode.OUT_OF_RANGE),
         (lambda ls: [*ls[:R], {**ls[R], "schema_version": 0}, *ls[R + 1 :]], RefusalCode.BAD_SHAPE),
         (lambda ls: [*ls[:T], {**ls[T], "digest": None}, *ls[T + 1 :]], RefusalCode.BAD_SHAPE),

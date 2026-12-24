@@ -375,8 +375,8 @@ GATES: dict[str, Gate] = {
     **{
         f"src/simcore/host/log_step.py::{n}": Gate(_V, _LOG, "no input") for n in ("raised_name", "Ending", "step_tick")
     },
-    # stage 2: the world checks, which the host's step will call directly from phase1/agents
-    "src/simcore/core/applier.py::Applier.apply": Gate("authorization", _CON, "meets"),
+    # stage 2: the world checks, reached through Simulation.step one record at a time (5b PR (2), Architecture N2)
+    "src/simcore/core/applier.py::Applier.apply_record": Gate("authorization", _CON, "meets"),
     # imagined objects: stage 1 (spec constructors, budgets before allocation), then stage 2, the world's one judgement
     "src/simcore/core/imagination.py::Budget": Gate(_V, _CON, "meets"),
     "src/simcore/core/imagination.py::parse": Gate(_V, _IMG, "meets"),
@@ -386,6 +386,9 @@ GATES: dict[str, Gate] = {
     "src/simcore/core/imagination.py::judge": Gate("authorization", _IMG, "meets"),
     "src/simcore/core/imagination.py::Judged": Gate(_V, _IMG, "no input"),
     "src/simcore/core/imagination.py::requests": Gate(_V, _IMG, "no input"),
+    "src/simcore/core/imagination.py::solid_cells": Gate(_V, _IMG, "no input"),
+    # O262: imagine's stage 2 past judge, against the tick's body drafts that judge (grid-only) never sees
+    "src/simcore/core/body/stage2.py::room_for": Gate("authorization", "tests/test_bodies.py", "meets"),
     "src/simcore/core/imagination.py::validate": Gate(_V, _IMG, "meets"),
     "src/simcore/core/scene.py::primitives_from_data": Gate(_V, _VAL, "meets"),
     "src/simcore/core/scene.py::Box": Gate(_V, _EXT, "meets"),

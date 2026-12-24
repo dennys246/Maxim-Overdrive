@@ -62,8 +62,9 @@ by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation st
 ### 3.2 Postures
 
 - **A posture is world state, from a closed, ordered per-archetype list; a body joins in the first.** Each declares
-  its cylinder's height (radius: the archetype's), a walking speed, loaded as a step in whole mm per tick under
-  the radius (tile §2.3: no tunnelling), and each site set's positions and normals, inside the cylinder. **Every
+  its cylinder's height (radius: the archetype's), a walking speed, loaded as a step in whole mm per tick, at
+  least 2 mm, under the radius (tile §2.3: no tunnelling), and each site set's positions and normals, inside the
+  cylinder. **Every
   posture has the same site sets with the same points** (ids, count, depths, areas), so tissue's columns carry across
   a change; the loader refuses otherwise. **Reach** is within the posture's `reach_m` of either shoulder site
   (`joints`), from a cited anthropometric source (O194); a fixed envelope, not a moving arm: ANALOG, a Known gap.
@@ -147,9 +148,8 @@ A player's gaze is sent on change and coalesced (tile §3.4), never at frame rat
   a solid truth cell (`space_taken`). The applier records the drop point. The motion step (step 2) rests the item on
   the top face of the first solid truth cell at or below it, in integer mm rounded half to even, and re-rests every resting
   item when `topology_version` moves, so the applier writes no outcome (`sim_core.md` §5.1). Cells are half-open.
+  An `imagine` that would bury a resting item's point or block a standing body is refused `space_taken` (O262).
 - **`leave`** drops the held item at the body's feet, to rest in step 2.
-- **Neither act has a wire message yet:** each joins as a versioned addition with its first client caller (tile
-  §3.3).
 
 ### 5.3 A held thing's acts
 
@@ -281,17 +281,20 @@ effectors, plant inputs) and its law, and its data file, `data/needs/<name>.yaml
 their parameters:
 - **stores**, one or more: a name, a unit from the closed unit vocabulary (`sim_core.md` §6), a site set (`body` for a whole-body store,
   or a declared one), physical bounds, an initial value per archetype that a body instance may override (its
-  cradle's past), and a wire scale as an integer rational, or none (never sent). A law owns what happens at a bound
+  cradle's past), and a wire scale as an integer rational, or none (never sent; none off `body`, O261 R4). A law owns
+  what happens at a bound
   (a sink stops at an empty store); a value outside the bounds after a law step is an engine error and fails loudly;
-- **a law**, by registered name and version: a module in `core/body/needs/` with a cadence in seconds, a whole number of ticks. **Reads**, each
-  declared: its own stores; registered fields of body laws (tissue's skin temperatures) and of other needs (held at
-  the tick's start, §2); cell fields at its sites as reductions over a declared volume in metres through the
+- **a law**, by registered name (`need/<need>`, O261 R5) and version: a module in `core/body/needs/` with a cadence
+  in seconds, a whole number of ticks. **Reads**, each
+  declared: its own stores; registered fields of body laws (tissue's skin temperatures) and of other needs
+  (`sem_stimuli.md` §4.1); cell fields at its sites as reductions over a declared volume in metres through the
   `FieldReader`, never a cell; effector fields. A law at cadence N reads a per-tick input as its integral over the N
   ticks, from a declared accumulator its writer adds to each tick and the law reads and resets. **Writes:** its own
   stores, and declared exchange fields, each with one writer and one reader that resets it, ledgered
   antisymmetrically and booked when it lands (`sim_core.md` §5.1's `contact_exchange`). An exchange into cells is
   deposited over a declared volume in metres by overlap, summed over bodies in `(actor_id, point)` order
-  (`boundaries.md` §6.2). The `linear` law (a constant rate per store, from data) needs no module. Each law ships a
+  (`boundaries.md` §6.2). The `linear` law (a constant rate per store, from data, ≥ 0 in its unit per second) needs no
+  module. Each law ships a
   closed-form test, and a cross-grid test when it reads or writes cells;
 - **effectors**: the commands an agent sets (a name, unit, range, wire scale and per-archetype initial), carried by `regulate` keyed by
   registered need and effector names (§6.1), their ranges the ceiling (§6.4). Until an agent drives them, the need's
@@ -301,14 +304,14 @@ their parameters:
   NPC gets none, its thresholds being Maxim's. Cues are built with their first consumer (step 8's display or slice 3),
   with their wire column, decided each tick in the simulation lane, their state world state (tile §4's dial rule).
 
-**A coupling** is likewise a registered module naming its law, the stores it reads and the plant input it writes, its
+**A coupling** is likewise a registered module naming its law (`coupling/<name>`), the stores it reads and the plant
+inputs it writes, each one's only writer (O261 R1), its
 parameters in `data/needs/couplings/<name>.yaml` (the author's reading of D2): its tick place is `sem_stimuli.md`
 §4.1's, its version the header's (`boundaries.md` §6.3), its writes `boundaries.md` §6.4's.
 **It writes plant inputs only, never an effector or anything that scales one:** shivering and the
-metabolic draw are the controller's `metabolic_rate` (`sem_stimuli.md` §3.1), and the energy a body burns follows
-from that effector, which the energy law reads, so cold raises hunger through the controller's output with no
-coupling. A coupling is plant physics, such as dehydration capping the sweat the plant can deliver below what
-`sweat_rate` commands. Adding a need, or a coupling into an existing plant input, edits no other need. A
+metabolic draw are the controller's `metabolic_rate` (`sem_stimuli.md` §3.1), which the energy law reads, so cold
+raises hunger with no coupling. A coupling is plant physics, such as dehydration capping delivered sweat below
+`sweat_rate`'s command. Adding a need, or a coupling into an existing plant input, edits no other need. A
 coupling into a plant input a law doesn't yet read is an edit to that law, versioned, which moves its
 lanes (`sem_stimuli.md` §5).
 

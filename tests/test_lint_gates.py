@@ -138,7 +138,7 @@ def test_the_protocol_members_are_maxims_own():
 @pytest.mark.parametrize(
     "name",
     [
-        "src/simcore/core/applier.py::Applier.apply",
+        "src/simcore/core/applier.py::Applier.apply_record",
         "src/simcore/core/scene.py::primitives_from_data",
         "src/simcore/core/scene.py::Box",
         "src/simcore/core/scene.py::Cylinder",
@@ -179,7 +179,7 @@ def test_an_agent_facing_gate_claims_the_closed_code_vocabulary_only_because_it_
         "src/simcore/core/imagination.py::parse",
         "src/simcore/core/imagination.py::validate",
         "src/simcore/core/intents.py::parse_action",
-        "src/simcore/core/applier.py::Applier.apply",
+        "src/simcore/core/applier.py::Applier.apply_record",
     ):
         assert gates.GATES[name].status == "meets", name
     scene = Scene((2.0, 2.0, 2.0), (Box((0.6, 0.6, 0.0), (1.2, 1.2, 0.6), "wood", "crate"),))

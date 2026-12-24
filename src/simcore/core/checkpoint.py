@@ -54,8 +54,9 @@ class Checkpoint:
     # What the run's world was built from (`inputs.Identity`), or None for a world built without its documents: a
     # restored world inherits it, so a later segment's header names its run's documents (O152; step 6c delta, D1).
     named: Identity | None = None
-    # The bodies, items and pilots at rest (§9 members 6, 7 and 9's state), a `body.world.BodySnapshot`: carried, never
-    # read here, since only layer 6 imports the body (sem_stimuli.md §7.3); `Simulation.restore` checks its type.
+    # The bodies, items, pilots and need stores at rest (§9 members 6 to 9's state, with the need registry), a
+    # `body.world.BodySnapshot`: carried, never read here, since only layer 6 imports the body (sem_stimuli.md §7.3);
+    # `Simulation.restore` checks its type.
     # TEMPORARY(phase1/bodies): typed `object` because the body's types are protected. Step 5b's wire PR (4) places
     # them for readers outside the core (the save at step 9, the encoder in `simcore.protocol`), and this field with
     # them (PR (2) review, Architecture S4).

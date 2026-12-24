@@ -10,13 +10,15 @@ reads it as of the tick's start (tile §2.3).
 from __future__ import annotations
 
 from simcore.core.acts import ActionRefused, Drop, Gaze, Grab, Move, MoveTo, Posture, Regulate
-from simcore.core.body.paths import in_reach, plan, stands
+from simcore.core.body.needs.initial import initial_values
+from simcore.core.body.paths import cylinder, in_reach, plan, stands
 from simcore.core.body.store import BLOCKED, HELD, IDLE, NO_PATH, PATH, U16, WALKING, Body
 from simcore.core.body.world import BodyTick, Event
+from simcore.core.geometry import Mask
 from simcore.core.items import UNRESTED
 from simcore.core.lines import AgentFailed, Join, Leave, Lifecycle
 from simcore.core.refusals import RefusalCode
-from simcore.core.walk import open_point
+from simcore.core.walk import Solids, blocked, open_point
 from simcore.core.world import HeatSource
 
 GRAB_MARGIN_MM = 50  # an item's centre within its radius plus 50 mm of the point (bodies.md §5.2)
@@ -37,8 +39,8 @@ def body_of(t: BodyTick, actor_id: int) -> Body:
 
 def join(t: BodyTick, line: Join) -> None:
     """bodies.md §6.2: ``duplicate_id`` (an id, or a ``body_key`` a live body holds: O224 R9), then ``no_spawn``,
-    then ``space_taken``. Past the id's check, applied or refused, the join raises ``last_actor_id`` to its id, so a
-    refused join consumes it."""
+    then ``space_taken``, then the body's initial ``body_points`` values (`body.needs.initial`). Past the id's
+    check, applied or refused, the join raises ``last_actor_id`` to its id, so a refused join consumes it."""
     if line.actor_id <= t.bodies.last_actor_id:
         raise _refuse(RefusalCode.DUPLICATE_ID, f"actor {line.actor_id} is not above {t.bodies.last_actor_id}")
     t.bodies.last_actor_id = line.actor_id
@@ -65,7 +67,9 @@ def join(t: BodyTick, line: Join) -> None:
     )
     if not stands(t, body, t.content.posture(body), spawn.at_mm):
         raise _refuse(RefusalCode.SPACE_TAKEN, f"spawn {spawn.name} has no room for a body", "spawn")
+    points = initial_values(t.needs, t.content.archetype(number), line.instance.initial_stores)  # last: it can refuse
     t.bodies.rows[body.actor_id] = body
+    t.points.add(body.actor_id, points)
     if spawn.holding is not None:
         kind = t.content.item_type(spawn.holding, "a spawn's holding")
         charge = kind.consumable.capacity if kind.consumable is not None else 0
@@ -116,6 +120,7 @@ def leave(t: BodyTick, line: Leave, sources: dict[str, HeatSource]) -> None:
     if ended is not None:
         t.events.append(Event("pilot_ended", body.actor_id, (ended.actor_id, ended.seq)))
     del t.bodies.rows[body.actor_id]
+    t.points.remove(body.actor_id)
 
 
 def move(t: BodyTick, actor_id: int, act: Move, cause: tuple[int, int]) -> None:
@@ -245,3 +250,26 @@ def drop(t: BodyTick, actor_id: int, act: Drop) -> None:
 def check_reach(t: BodyTick, body: Body, point_mm: tuple[int, int, int]) -> None:
     if not in_reach(body, t.content.posture(body), point_mm):
         raise _refuse(RefusalCode.OUT_OF_REACH, f"{list(point_mm)} is out of reach", "point_mm")
+
+
+def room_for(t: BodyTick, solid: Mask) -> None:
+    """O262 (bodies.md §5.2): an edit that would make ``solid`` cells where something stands is refused
+    ``space_taken``: a cell holding a resting item's point (a point on a cell face is the cell above's, as resting
+    reads it), or cells that would block a body standing free now (tile §2.3's predicate, in its posture). Held items
+    go with their bodies. No body or item is pushed aside: there is no displacement rule."""
+    now = t.solids()
+    d = now.dx_mm
+    top = solid.shape[2]
+    for item in t.items.rows.values():
+        x, y, z = item.pos_mm
+        # An item resting on the extent's top face is in the cell above, outside the world: no edit fills it (delta
+        # Trust TB2-1: a body can stand on the top layer and drop its item there).
+        if item.holder == 0 and z // d < top and solid[x // d, y // d, z // d]:
+            raise _refuse(RefusalCode.SPACE_TAKEN, f"item {item.item_id} rests there", "primitives")
+    if not t.bodies.rows:
+        return  # no body stands anywhere: no need for the world's solids after the edit (Performance N1)
+    after = Solids.of(now.solid | solid, d * 1000)
+    for body in t.bodies.rows.values():
+        shape = cylinder(t.content.archetype(body.archetype), t.content.posture(body))
+        if blocked(after, body.pos_mm, shape) and not blocked(now, body.pos_mm, shape):
+            raise _refuse(RefusalCode.SPACE_TAKEN, f"actor {body.actor_id}'s body stands there", "primitives")

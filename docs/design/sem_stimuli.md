@@ -136,8 +136,9 @@ A flat body YAML in Maxim's format: root skin sensors (`skin_hand_left_temp`), `
 ### 4.1 The tick (D10, amended by insertion)
 
 1. apply records; 2. move bodies; **3. contact and tissue substeps** over (T−1, T] against held fields, then
-need laws, then couplings (each in name order; a need law reads body laws' fields as step 3 left them, other needs'
-fields and its plant inputs as held at the tick's start, so the order changes no result); **4. build,
+need laws, then couplings (name order; need laws read body laws' fields as step 3 left them, other needs' fields and
+plant inputs at tick start (a joiner's: at its join), so order changes nothing; a joiner's first period is prorated,
+O263); **4. build,
 reduce and digest every body's frames**; 5. agents step on tick T's `BoundFrame`; 6. physics, on physics ticks;
 **7. merge** step outputs; 8. outputs.
 
@@ -186,7 +187,7 @@ class BoundFrame:
   `tick` rises, then drops `tick` (D4).
 - **Per tick, independent of delivery:** `BodyFrame`, the bound values and their digests (§5); a push is never
   logged. A `BoundFrame` message
-  concatenates the undelivered ticks' events and receipts and adds no loss, so its content is the same at every
+  concatenates the undelivered ticks' events and receipts, so its content is the same at every
   divisor (toy, **D**); the only loss is §4.3's per-tick coalescing, which the events lane digests.
 - **`StimulusEvent`** is `(tick, offset_us, kind, site_id, local_id, value, caused_by)`, sorted by `(tick, offset_us,
   kind rank, local_id)`; `local_id` is assigned per NPC after sorting by (source id, site); `caused_by` is the causing

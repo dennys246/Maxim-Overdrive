@@ -17,7 +17,7 @@ from simcore.core.readonly import frozen
 from simcore.core.scene import constructing
 from simcore.core.simulation import T3, Simulation, TickReport
 from simcore.core.world import World
-from tests._sim import record, world_of
+from tests._sim import no_needs, record, world_of
 from tests.conftest import FAST_SPACINGS
 from tests.test_determinism import FIRE_W, LIMITS, MATERIALS, SCENE
 
@@ -34,7 +34,7 @@ RECORDS: Mapping[int, Sequence[Action]] = {
 
 
 def _sim(dx_m: float) -> Simulation:
-    return Simulation.from_scene(SCENE, MATERIALS, dx_m=dx_m, config=T3, limits=LIMITS)
+    return Simulation.from_scene(SCENE, MATERIALS, dx_m=dx_m, config=T3, needs=no_needs(T3), limits=LIMITS)
 
 
 def _batch(sim: Simulation, records: Mapping[int, Sequence[Action]]) -> list[LogRecord]:
@@ -141,7 +141,7 @@ def test_a_mid_run_state_is_refused_as_an_authored_world():
     sim = _sim(0.2)
     _run(sim, 20)
     with pytest.raises(ValueError, match="enters through restore"):
-        Simulation(sim.checkpoint().world(), config=T3)
+        Simulation(sim.checkpoint().world(), config=T3, needs=no_needs(T3))
     assert Simulation.restore(sim.checkpoint()).frames.latest.tick == sim.frames.latest.tick
 
 

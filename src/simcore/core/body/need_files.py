@@ -22,6 +22,7 @@ from simcore.core.schema import Field, Format, Identity, ListOf, MapOf, Nested, 
 
 # -- need and coupling files ------------------------------------------------------------------------------------------
 
+WHOLE_BODY = "body"  # the site set of a store that holds one value for the whole body
 I32 = 2**31 - 1  # a needs row's value and an effector's setting are i32 on the wire, at their wire scale (§7.1)
 _LAW = Schema(
     (
@@ -199,6 +200,9 @@ def _scale(doc: object, within: Range, what: str) -> tuple[int, int] | None:
 
 def _store(doc: Mapping[str, object], what: str) -> Store:
     bounds = _range(doc["bounds"], f"{what} bounds", "bounds")
+    if doc["wire_scale"] is not None and doc["site_set"] != WHOLE_BODY:  # a needs row holds one value (bodies.md §7.1)
+        message = f"{what}: a store over the {doc['site_set']} points has no needs row, so it takes no wire scale"
+        raise Refused(message, code=RefusalCode.BAD_SHAPE, field="wire_scale")
     return Store(
         unit=str(doc["unit"]),
         site_set=str(doc["site_set"]),
@@ -246,3 +250,53 @@ class CouplingFile:
     @classmethod
     def from_document(cls, doc: Mapping[str, object], *, name: str) -> CouplingFile:
         return cls(name=name, law=doc["law"], params=doc["params"])  # type: ignore[arg-type]
+
+
+# -- as plain data, for the header's registry digest (boundaries.md §6.3) --------------------------------------------
+
+
+def need_document(f: NeedFile) -> dict[str, object]:
+    """A need file as plain data, every field of it (a test holds this to ``NeedFile``'s fields)."""
+    return {
+        "name": f.name,
+        "law": _plain_doc(f.law),
+        "stores": {name: _store_doc(s) for name, s in f.stores.items()},
+        "effectors": {name: _effector_doc(e) for name, e in f.effectors.items()},
+        "plant_inputs": list(f.plant_inputs),
+        "bands": {name: _band_doc(b) for name, b in f.bands.items()},
+        "params": _plain_doc(f.params),
+        "stand_in": _plain_doc(f.stand_in),
+    }
+
+
+def coupling_document(f: CouplingFile) -> dict[str, object]:
+    """A coupling file as plain data, every field of it."""
+    return {"name": f.name, "law": _plain_doc(f.law), "params": _plain_doc(f.params)}
+
+
+def _store_doc(s: Store) -> dict[str, object]:
+    scale = None if s.wire_scale is None else list(s.wire_scale)
+    return {
+        "unit": s.unit, "site_set": s.site_set, "bounds": _range_doc(s.bounds), "initial": _plain_doc(s.initial),
+        "wire_scale": scale, "params": _plain_doc(s.params),
+    }  # fmt: skip
+
+
+def _effector_doc(e: Effector) -> dict[str, object]:
+    initial, scale = _plain_doc(e.initial), list(e.wire_scale)
+    return {"unit": e.unit, "range": _range_doc(e.range), "initial": initial, "wire_scale": scale}
+
+
+def _band_doc(b: Band) -> dict[str, object]:
+    return {"store": b.store, "range": _range_doc(b.range), "margin": b.margin}
+
+
+def _range_doc(r: Range) -> list[float]:
+    return [r.lo, r.hi]
+
+
+def _plain_doc(value: object) -> object:
+    """Read-only mappings as dicts, the scalars as they are: every value a need or coupling file holds is one."""
+    if isinstance(value, Mapping):
+        return {str(k): _plain_doc(v) for k, v in value.items()}
+    return value

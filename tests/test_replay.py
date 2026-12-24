@@ -419,10 +419,11 @@ def test_an_older_golden_reads_and_migrates_but_its_world_is_refused(version):
 
 def test_5bs_raw_2_golden_reads_but_its_world_is_refused():
     """sha256/raw-2 (5b) predates the debris members (O251): 5b's golden, kept byte for byte as v0's and v1's are,
-    reads whole, and replay refuses it before any tick, naming the registry (the debris fields) and the scheme."""
+    reads whole, and replay refuses it before any tick, naming navigation (5b PR (3a)'s footfalls), the registry (the
+    debris fields, and 3a's need files) and the scheme."""
     log = read_log(read_log_text(REPLAY / "v2" / "alley-raw2.log"))
     assert (len(log.batches), log.header.doc["tick_digest"]) == (40, "sha256/raw-2")
-    with pytest.raises(Refused, match=r"not the log's: registry, tick_digest$") as caught:
+    with pytest.raises(Refused, match=r"not the log's: navigation, registry, tick_digest$") as caught:
         replay(log, start(config=log.header.config), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
@@ -435,6 +436,36 @@ def test_the_session_destroys_solid_mass_so_the_golden_digests_the_debris():
     pool, fill = world_of(sim).grid.debris
     assert pool.total_kg > 0.0
     assert fill.kg > 0.0
+
+
+def _frames_of_the_session() -> dict[int, Any]:
+    sim, frames = start(), {}
+    rec = recorder(sim, Tape())
+    for t in range(1, TICKS + 1):
+        rec.step(session().get(t, []))
+        frames[t] = sim.frames.latest.bodies
+    return frames
+
+
+def _row(table: Any, key: str, value: int) -> dict[str, Any]:
+    (k,) = np.flatnonzero(table[key] == value)
+    return {name: column[k].tolist() for name, column in table.items()}
+
+
+def test_the_session_reaches_a_re_rest_an_expiry_a_replan_and_a_slide():
+    # 5b PR (2)'s Determinism N1: the golden and bar 4 are the only cross-environment comparison of these paths.
+    f = _frames_of_the_session()
+    before, after = (_row(f[t].items, "item_id", 2)["pos_mm"][2] for t in (39, 41))
+    assert after < before == 400  # the dropped torch re-rests in the crater the floor strike opened
+    assert ("pilot_ended", 2, (2, 3)) in {(e.kind, e.actor_id, e.cause) for e in f[57].events}  # expired: no douse
+    versions = [_row(f[t].actors, "actor_id", 2)["path_version"] for t in (58, 59)]
+    assert versions == [2, 3]  # replanned round the post, at a tick with no record of actor 2
+    held = [_row(f[t].actors, "actor_id", 2) for t in range(67, 72)]
+    assert {a["motion"] for a in held} == {1}
+    (y,) = {a["pos_mm"][1] for a in held}
+    assert 650 <= y < 650 + 140  # against wall_south's face (400 mm, plus the body's 250 mm radius), within a stride
+    assert [a["pos_mm"][0] for a in held] == sorted((a["pos_mm"][0] for a in held), reverse=True)  # still moving west
+    assert held[0]["pos_mm"][0] > held[-1]["pos_mm"][0]
 
 
 def test_the_golden_is_the_scripted_session_recorded_on_linux():

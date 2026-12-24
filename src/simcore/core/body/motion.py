@@ -11,13 +11,11 @@ R1).
 
 from __future__ import annotations
 
-import math
-
 from simcore.core.body.paths import cylinder
 from simcore.core.body.stage2 import replan
 from simcore.core.body.store import ARRIVED, FACING_SCALE, HELD, IDLE, PATH, Body
 from simcore.core.body.world import BodyTick, Event
-from simcore.core.walk import Cylinder, rest_z, slide, step_of, support_z, walkable
+from simcore.core.walk import Cylinder, footfall, rest_z, slide, step_of, support_z, walkable
 from simcore.core.world import HeatSource
 
 
@@ -56,14 +54,9 @@ def _hold(t: BodyTick, body: Body) -> None:
 
 def _follow(t: BodyTick, body: Body) -> None:
     c, stride = _size(t, body)
-    (wx, wy), (x, y, z) = body.waypoints[0], body.pos_mm
-    dx, dy = wx - x, wy - y
-    lands = math.isqrt(dx * dx + dy * dy) <= stride
-    if lands:
-        to = (wx, wy, z)
-    else:
-        sx, sy = step_of(dx, dy, stride)
-        to = (x + sx, y + sy, z)
+    (x, y, z), waypoint = body.pos_mm, body.waypoints[0]
+    to = (*footfall((x, y), waypoint, stride), z)  # the footfall the plan cleared (`walk.clear`)
+    lands = to[:2] == waypoint
     if to != body.pos_mm and not walkable(t.solids(), to, c):  # a path never steps off a ledge (delta 2 Physics S2)
         replan(t, body, blocked=True)
         return

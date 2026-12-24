@@ -1,16 +1,17 @@
-"""The bodies' digest members as rows (`sim_core.md` §9 members 6, 7 and 9): what `simcore.core.tick_digest` hashes,
+"""The bodies' digest members as rows (`sim_core.md` §9 members 6 to 9): what `simcore.core.tick_digest` hashes,
 built here because only layer 6 reads the body (`sem_stimuli.md` §7.3).
 
 Each member is its name, the key it is rehashed on (its table's ``version``, which a window that changed the table
 bumps) and a function giving its rows and its trailing counters. A missing value has a form no present one has: a
 held direction and a cause are (0, 0) when absent, since a canonical direction is never (0, 0) and an ``actor_id``
 starts at 1.
-Member 8 (each digested ``body_points`` field) has no field until the need registry (5b PR 3), so it has no member.
+Member 8 is each digested ``body_points`` field of the need registry, named for it, keyed on its version.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from functools import partial
 
 from simcore.core.body.store import Body
 from simcore.core.body.world import BodyState
@@ -20,10 +21,12 @@ Rows = tuple[Sequence[Row], Row]  # the rows, then the trailing counters
 
 
 def members(state: BodyState) -> tuple[BodyMember, ...]:
-    """Members 6, 7 and 9, in member order."""
+    """Members 6 to 9, in member order."""
+    points = state.points
     return (
         ("pilots", state.pilots.version, lambda: _pilots(state)),
         ("actors", state.bodies.version, lambda: _actors(state)),
+        *((f.name, points.version(f.name), partial(_points, state, f.name)) for f in state.needs.fields if f.digested),
         ("items", state.items.version, lambda: _items(state)),
     )
 
@@ -49,6 +52,12 @@ def _actor(b: Body) -> Row:
 def _actors(state: BodyState) -> Rows:
     """Member 7: the actor table's columns and its motion state, by ``actor_id``, then ``last_actor_id``."""
     return [_actor(b) for b in state.bodies.rows.values()], (state.bodies.last_actor_id,)
+
+
+def _points(state: BodyState, field: str) -> Rows:
+    """Member 8, one field: each body's values by ``actor_id``, its points in site-set order (one for the body)."""
+    rows = state.points.values[field]
+    return [(actor_id, [float(v) for v in rows[actor_id]]) for actor_id in sorted(rows)], ()
 
 
 def _items(state: BodyState) -> Rows:

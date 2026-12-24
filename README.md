@@ -28,12 +28,14 @@ MAXIM_OVERDRIVE_ALL_TIERS=1 pytest       # adds the 0.05 m verification grid (sl
 ```python
 from maxim_overdrive import data
 from simcore.adapters.sem.bridge import RegionInstrument
+from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.intents import Ignite, LogRecord
 from simcore.core.scene import Box, Scene
 from simcore.core.simulation import T3, Simulation
 
 scene = Scene((3.0, 3.0, 2.0), (Box((1.2, 1.2, 0), (1.8, 1.8, 0.6), "wood", "crate"),))
-sim = Simulation.from_scene(scene, data.materials(), dx_m=0.1, config=T3, limits=data.action_limits())
+needs = NeedRegistry(tick_us=T3.tick_us)                # no bodies here, so no needs
+sim = Simulation.from_scene(scene, data.materials(), dx_m=0.1, config=T3, limits=data.action_limits(), needs=needs)
 fire = Ignite(power_w=60_000.0, radius_m=0.3)
 sim.step([LogRecord(apply_tick=1, apply_us=0, actor_id=1, seq=0, kind="ignite", target="crate", params=fire)])
 for _ in range(6000):
