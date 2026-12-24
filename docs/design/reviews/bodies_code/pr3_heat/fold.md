@@ -111,7 +111,20 @@ coordinator's recommendations on three questions, "agreed with your recommendati
 | Bio N3: sweat gap | fixed | E_max marked **M**; the Maxim claim worded as a prediction; checklist line for its number |
 | Bio N5, N6, N8 | fixed | checklist "two-node effector commands"; tile "(secondhand)"; lesson 99 notes full-area radiation |
 
-Word deltas against `main` f6783644: `bodies.md` −2, `boundaries.md` 0, `sem_stimuli.md` −3, `tile_and_client.md`
+Word deltas against `main` f6783644: `bodies.md` −2, `boundaries.md` 0, `sem_stimuli.md` −2 (−3 here at first; corrected, Architecture status check), `tile_and_client.md`
 −1, `sim_core.md` −2. Cuts: `bodies.md`'s status history (fold 3, fold 4), the data-test clause (checklist), the
 restated golden rule (`sim_core.md` §12), §14's sentence (to its records); `boundaries.md`'s "foundations Wire S7".
 O277 is at 400 words.
+
+## O25's status check on e555d998
+
+One reader per lens set the statuses above from the committed tree (`status_wire.md`, `status_architecture.md`,
+`status_physics.md`, `status_bio_faithful.md`); theirs stand where they differ from the author's. Architecture agreed
+with every one. Physics marks N4's first half fixed (Q-C made it contract). Bio-faithful marks N1 fixed in part,
+the pooled read deferred to its red gate and row, which keep M20 visibly pending; its residual, a whole-body
+`thermo_skin` binding at M20, is a build-checklist line. Wire marks W-5 fixed in part, W-8 open and W-9 rejected
+(not 3b's), and found **WS-1 (BLOCKER, from the fold):** the checklist ordered member 8 by code point where
+`sim_core.md` §9 says registry order. Folded by the author after it (status the author's): the checklist now cites §9's
+registry order, `bodies.md` §8.2 states its exchange sum in code-point order of the keys (W-8), and its writer list
+names the target's reset (W-5). `bodies.md` is at 0 against main. Each reader's build-checklist lines go to the
+checklist's PR (3b) item.

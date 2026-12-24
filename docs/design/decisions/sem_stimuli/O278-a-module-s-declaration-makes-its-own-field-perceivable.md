@@ -20,6 +20,7 @@ ships with a planted test.
 - Amended before merge: the first ruling had warmth's module declare `tissue.skin` too. The paper round (ARCH-7,
   BF-2) showed that splits one field's flag from its owner, so a registry without warmth changes tissue's rows.
 - Amended before merge, after 3b's delta round (amendment 2): "at the prompt for 3b, 3b freezes core_temperature too"
-  (owner, 2026-12-24, relayed, the coordinator's recommendation). The module that makes a field perceivable freezes
+  (owner, 2026-12-24, relayed, the coordinator's recommendation); the general rule below, for every perceivable row,
+  then "agreed with your recommendations" (owner, 2026-12-24, relayed). The module that makes a field perceivable freezes
   its row's `valid` range and rounding in its own PR, derived from its solve's error at the step before measuring:
   tissue's for `tissue_temperature`, warmth's core node, its sole producer, for `core_temperature`.

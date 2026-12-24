@@ -297,8 +297,8 @@ their parameters:
   an agent does, through the rows' pooling, units and rounding. Adding an effector edits no vocabulary;
 - **exchanges** (need file v2; a v1 file has none): a name, a target body-law field and its site set, J per writer
   step (a second write before landing adds), and an initial per archetype in J per m² of each point's area; saved and
-  digested; written by its law, the applier at `join` and a restore; landed and reset by the target's law at
-  its next step, which sums a field's exchanges in sorted key order. Any other target is refused; an exchange into
+  digested; written by its law, the applier at `join`, a restore and the target's law, which lands and resets it at
+  its next step, summing a field's exchanges in code-point order of their keys. Any other target is refused; an exchange into
   cells is the write above;
 - **plant inputs**: named per-body fields its law reads, default 1, written only by couplings;
 - **bands**: named ranges over a store, each with a hysteresis margin, for the player's cues only (slice 3 §3.5); an

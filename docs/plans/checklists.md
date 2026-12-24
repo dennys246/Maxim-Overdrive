@@ -173,7 +173,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   before measuring (B30; owner-sections delta N-2). The stand-in reads
   only perceivable fields, one tick late as an agent does (plant: a same-tick read goes red), and (plant: a
   non-perceivable read handed to `ControlStep` goes red); its read through the rows' pooling, units and rounding is
-  a strict red gate, reason "The SEM stimulus laws step (checklists.md; sem_stimuli §499)", `raises=` narrower than a missing
+  a strict red gate, reason "The SEM stimulus laws step (checklists.md)", `raises=` narrower than a missing
   module, flipped by "The SEM stimulus laws" row below (O277 amendment 6). 3b freezes `tissue_temperature`'s valid
   range and rounding (`sem_stimuli.md` §2.2): the rounding derived from the skin solve's error at the step, written
   before measuring; the depth named with a citation, or the surface node named as the nearest representable depth
@@ -348,9 +348,18 @@ Deferred from PR (3a)'s review round, each to its trigger (`docs/design/reviews/
   declared perceivable through its own module (O278), for
   `core_temperature` (Bio-faithful N1), and `tissue.skin` through tissue's registration, citing the slower-surface
   Known gap (BF-12); every digested `body_points` field is `<f8`, a non-`<f8` field refused at registration, each
-  member-8 array named for its field and ordered by field name in code-point order (ARCH-15, Wire W-8); a v1
+  member-8 array named for its field, in registry order as `sim_core.md` §9 owns (ARCH-15, Wire W-8, WS-1); a v1
   archetype file refused, not migrated, and where the thermal fields sit in its schema settled before it changes
-  (Wire W-7); the current `v2/` golden kept, renamed, as a refusal fixture beside `alley-raw2.log` (Wire W-6); the `v2/` golden re-recorded on CI's image with warmth registered, so a
+  (Wire W-7); the current `v2/` golden kept, renamed, as a refusal fixture beside `alley-raw2.log` (Wire W-6); from O25's status check
+  (`reviews/bodies_code/pr3_heat/status_*.md`): a `tissue.yaml` key edited refuses a log on `content` (W-1); the
+  J-per-m² initial matches warmth's steady value only if that value per m² is equal at every point, else the data test
+  is per point, at named conditions (W-3, Physics); dropping tissue's reset from its declared writes goes red (W-5);
+  §9's member 8 says "named for it" (W-8); the join term's reference point; tile §2.1's 260 W retaken at 34 °C; the
+  named fire scene checked not to overdraw, and the O274 gate's reason naming the open overdraw question; the stand-in's
+  read tick stated in `sem_stimuli.md` §4.1, its owner for reads; a per-term ledger plant holding perfusion apart from
+  evaporation; a fixed starting guess for the join-tick solve; whose step the core-node lag counts; the stand-in's red
+  gate reaching its bar without `reduce.py` (a missing module is not its `raises=`) and citing the step by name, not a
+  line; a whole-body `thermo_skin` binding required at M20; de Dear's per-segment values read past the abstract; the `v2/` golden re-recorded on CI's image with warmth registered, so a
   cross-machine comparison reaches the need laws, the couplings and member 8 (Determinism F4); member 8's form
   decided before that re-record, since its record rows cost about 40× one array's bytes (Performance N4; ruled
   `<f8` arrays under raw-3, O275).
