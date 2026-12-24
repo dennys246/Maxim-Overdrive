@@ -67,7 +67,7 @@ The block gives:
 - **`travel_m`**: `[min, max]`, its allowed offsets from the authored position along the axis, each a multiple of
   0.2 m, min ≤ 0 ≤ max;
 - **`poses`** (optional): up to 8 named offsets along the axis, each a multiple of 0.2 m within `travel_m`. A door
-  authors `closed: 0` and `open: 1.0`. Pose names follow the region-name rule (`grid.REGION_NAME`), match exactly and
+  authors `closed: 0` and `open: 1.0`. Pose names follow the region-name rule (`regions.REGION_NAME`), match exactly and
   are unique within the region;
 - **`max_step_m`**: the most it moves in one act, a multiple of 0.2 m, at least 0.2 m. `shift_max_m` bounds every
   act as well, at stage 1 for `steps` and at stage 2 for `to` (§3.1), so the scene never needs the action limits to
@@ -104,7 +104,7 @@ player can't jam a door with an imagined crate. K2's review revisits that with t
 
 **`pose_um`** is one int64 per movable region: its offset along its axis from the authored position, a multiple of
 `STEP_UM`, zero at construction. It is the region's one position state:
-- It lives in the **region table** (`grid.Region`), beside the cells, so a window that rolls back rolls the pose back
+- It lives in the **region table** (`regions.Region`), beside the cells, so a window that rolls back rolls the pose back
   with the cells, and the `regions` field's registry entry (writers Topology and construction) covers it.
 - The region's **present footprint** is derived from the authored footprint plus `pose_um`, by one accessor that
   recomputes it from integers each time. Nothing adds a translation to a float, so moving there and back returns the

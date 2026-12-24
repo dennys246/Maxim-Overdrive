@@ -25,8 +25,8 @@ import numpy.typing as npt
 
 from simcore.core.checks import finite_real, finite_vector
 from simcore.core.exposure import Exposure, Source
-from simcore.core.geometry import Field
-from simcore.core.grid import MaterialGrid, Point
+from simcore.core.geometry import Field, Point
+from simcore.core.grid import MaterialGrid
 from simcore.core.topology import Request
 
 

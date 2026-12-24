@@ -27,8 +27,9 @@ from simcore.core import fields as registry
 from simcore.core.applier import Outcome
 from simcore.core.digest import digest as content_digest
 from simcore.core.exposure import SourceExposure
-from simcore.core.grid import Footprint, MaterialGrid
+from simcore.core.grid import MaterialGrid
 from simcore.core.refusals import RefusalCode
+from simcore.core.regions import Footprint
 
 SCHEME = "sha256/raw-3"
 RECORD = "rec"  # a record member's dtype string

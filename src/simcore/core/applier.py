@@ -23,7 +23,7 @@ from simcore.core.acts import ActionRefused
 from simcore.core.body import held, stage2
 from simcore.core.body.world import BodyTick
 from simcore.core.checks import shown
-from simcore.core.grid import Point
+from simcore.core.geometry import Point
 from simcore.core.imagination import Imagine, Requests
 from simcore.core.intents import AFFORDANCE_OF, Action, Extinguish, Ignite, LogRecord, Record, Strike
 from simcore.core.law import Load, LoadEffect

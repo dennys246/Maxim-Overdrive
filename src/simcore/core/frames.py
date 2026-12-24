@@ -27,8 +27,9 @@ from simcore.core import reductions
 from simcore.core.body.part import BodiesPart
 from simcore.core.checks import shown
 from simcore.core.geometry import Field, Mask
-from simcore.core.grid import MaterialGrid, Region
+from simcore.core.grid import MaterialGrid
 from simcore.core.materials import AIR_ID
+from simcore.core.regions import Region
 from simcore.core.writers import WindowClosed
 
 # Each quantity a region reading may report, with its unit.

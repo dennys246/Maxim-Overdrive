@@ -21,7 +21,8 @@ from typing import Protocol
 from simcore.core import damage, heat, topology
 from simcore.core.exposure import Exposure, Source
 from simcore.core.fields import FIELDS, LAW_NAMES, STORE, FieldSpec, requests_of
-from simcore.core.grid import MaterialGrid, Point
+from simcore.core.geometry import Point
+from simcore.core.grid import MaterialGrid
 from simcore.core.law import (
     STATELESS,
     Cadence,

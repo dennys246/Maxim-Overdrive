@@ -11,6 +11,7 @@ import dataclasses
 import math
 from collections.abc import Callable
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import numpy as np
@@ -35,7 +36,7 @@ from simcore.adapters.loaders import (
     read_yaml,
 )
 from simcore.adapters.sem import bridge
-from simcore.core import damage, physics, reductions
+from simcore.core import damage, physics, reductions, regions
 from simcore.core.agent_data import AGENT_STREAMS, THOUGHT_BUDGET, WORKER_LIMITS
 from simcore.core.body.spec import ARCHETYPE
 from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Cutoff, Reaction, Species, Transition
@@ -44,13 +45,14 @@ from simcore.core.deposit import Deposit
 from simcore.core.exposure import standing
 from simcore.core.fuel_catalogue import RECIPE, Recipe
 from simcore.core.fuel_thermal import Ramp
-from simcore.core.grid import Footprint, MaterialGrid
+from simcore.core.grid import MaterialGrid
 from simcore.core.imagination import Budget, Imagine, SpecRejected, parse, validate
 from simcore.core.item_types import ITEM_TYPE, ITEM_TYPE_INDEX
 from simcore.core.law import STATELESS, LawInputs
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.regions import Footprint, RegionEntry
 from simcore.core.scene import Box, Cylinder, Scene, SceneItem, Spawn, constructing
 from simcore.core.world import HeatSource
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile
@@ -392,6 +394,18 @@ def test_a_named_region_needs_its_authored_bounds(dx_m, materials):
     assert Cylinder((0.5, 0.5), 0.2, (0.0, 1.0), "wood").bounds_m == ((0.3, 0.3, 0.0), (0.7, 0.7, 1.0))
 
 
+def test_new_row_writes_nothing_and_gives_the_next_id():
+    """The split's review, Executor N2: `regions.new_row` is pure. It reads a table it can't write (a read-only
+    mapping here) and returns the row the next name would take; `taken` and `full` answer by the same rules."""
+    footprint = Footprint(((0, 0, 0), (1, 1, 1)), (0.5, 0.5, 0.5))
+    table = MappingProxyType({"crate": RegionEntry(1, footprint, True)})
+    assert regions.new_row(table, "wall", footprint, solid=False) == RegionEntry(2, footprint, False)
+    assert dict(table) == {"crate": RegionEntry(1, footprint, True)}
+    assert regions.taken(table, " CRATE ") == "crate"
+    assert regions.taken(table, "wall") is None
+    assert not regions.full(table)
+
+
 def test_an_imagined_objects_size_budget_is_judged_the_same_at_every_rig(spacings, materials):
     # A 1.5 m slab whose faces sit off the 0.2 m grid: measured from cells it spans 1.6 m at laptop, and was refused
     # there only. Measured from its authored geometry it is 1.5 m at every rig.
@@ -431,10 +445,12 @@ def test_a_later_paint_takes_cells_from_earlier_regions_and_a_refused_paint_chan
         paint(g, left, "wood", region="left", footprint=Footprint(((0, 0, 0), (0.6, 1, 1)), (0.3, 0.5, 0.5)))
         paint(g, np.broadcast_to(x >= 0.4, g.shape), "concrete")  # unnamed, and it overlaps "left"
     assert not (g.regions["left"].cells & np.broadcast_to(x >= 0.4, g.shape)).any()
-    before = g.material.copy()
-    with pytest.raises(ValueError, match="already exists"), constructing(g):
-        paint(g, np.ones(g.shape, dtype=bool), "steel", region="left", footprint=g.regions["left"].footprint)
-    assert np.array_equal(g.material, before)  # refused before anything was painted
+    material, owners = g.material.copy(), g.field("region_id").copy()
+    with constructing(g):  # caught inside the window, so a rollback can't hide a write made before the refusal
+        with pytest.raises(ValueError, match="already exists"):
+            paint(g, np.ones(g.shape, dtype=bool), "steel", region="left", footprint=g.regions["left"].footprint)
+        assert np.array_equal(g.material, material)  # refused before anything was painted
+        assert np.array_equal(g.field("region_id"), owners)
 
 
 @pytest.mark.parametrize(
@@ -575,10 +591,15 @@ def test_paint_refuses_a_confusable_name_before_painting(dx_m, materials):
     footprint = Footprint(((0, 0, 0), (0.5, 1, 1)), (0.25, 0.5, 0.5))
     with constructing(g):
         paint(g, np.broadcast_to(x < 0.5, g.shape), "wood", region="crate", footprint=footprint)
-    before = g.material.copy()
-    with pytest.raises(ValueError, match="already exists"), constructing(g):
-        paint(g, np.ones(g.shape, dtype=bool), "steel", region="Crate", footprint=footprint)
-    assert np.array_equal(g.material, before)
+    material, owners = g.material.copy(), g.field("region_id").copy()
+    # Caught inside the window: a rollback on the way out would hide a write made before the refusal.
+    with constructing(g):
+        with pytest.raises(Refused, match=r"region 'Crate' already exists \(as 'crate'\)") as refused:
+            paint(g, np.ones(g.shape, dtype=bool), "steel", region="Crate", footprint=footprint)
+        assert refused.value.code is RefusalCode.NAME_TAKEN
+        assert np.array_equal(g.material, material)
+        assert np.array_equal(g.field("region_id"), owners)
+    assert list(g.regions) == ["crate"]
 
 
 # -- closed schemas: every loader refuses a key it doesn't know, at every level (B12) ----------------------------------
