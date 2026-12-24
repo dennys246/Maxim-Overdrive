@@ -45,6 +45,11 @@ import re
 INPUT_GATES = {
     "src/simcore/adapters/loaders.py": "the file gates: strict YAML from an explicit path",
     "src/simcore/host/server.py": "the transport: client messages, capped by the socket and decoded by the protocol",
+    "src/simcore/adapters/agent_files.py": "data/agents/'s gate: each file through loaders.read_yaml and its format",
+    # agent_channel.md §1: the channel's host side (the worker's home made, its stderr and status read) and the
+    # worker's entry, whose rows are its argv, its surroundings and, from part 3, every frame it receives
+    "src/simcore/host/agent_channel.py": "the NPC worker's spawn: its home made, its stderr ringed, its status read",
+    "src/simcore/host/agent_worker.py": "the NPC worker's entry: its argv, environment, descriptors and channel",
 }
 
 EVERYWHERE = {
