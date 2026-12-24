@@ -165,9 +165,17 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   published two-node data a Known gap if it misses. Sinks: convection to a fixed reservoir, radiation to the fixed
   ambient with the exact secant coefficient (plant: one fixed at rest), evaporation booking `sweat_rate`'s loss. A
   joined body's skin at its steady profile doesn't move in its first second at ambient (PH2-N3). With effectors fixed,
-  the two-node steady state in closed form. `bodies.md` §11's worked figures (13.3 kJ/K skin) are re-derived for a
-  node over the deepest depth before measuring (B30; owner-sections delta N-2). The stand-in reads
-  what rows will carry (`core_temperature`, the area-mean skin node), so it moves into Maxim unchanged (M20).
+  the two-node steady state in closed form. `bodies.md` §11's worked figures (13.3 kJ/K skin; now in
+  `reviews/bodies_code/pr3_heat/`) are re-derived for a node over the deepest depth and the partitioned scheme
+  before measuring (B30; owner-sections delta N-2). The stand-in reads
+  what rows will carry (`core_temperature`, the area-mean skin node), so it moves into Maxim unchanged (M20). O277's
+  mechanisms: the stand-in is Gagge 1971's proportional laws on the core and area-mean skin errors, set points and
+  gains in `warmth.yaml`'s `stand_in`; tissue reads every exchange registered into `tissue.skin` and none by name
+  (plant: a second test-only exchange is summed); a need file v2's `exchanges:` target that isn't a body-law field
+  is refused. O274: body irradiance books to the `bodies` ledger's residual, with a Known gap of its measured number
+  and a strict red conservation gate (narrowest `raises=`) naming 6.1b's χ_r split as the fix. O276: `blocked` and
+  `blocked_at` refuse a head above the extent's top; `room_for`'s top-face skip becomes an assertion; the goldens
+  don't move.
 - **The core node** (§3.1; N-F2; `bodies.md` §11): its transient against the two-node closed form, the law's step
   refined apart from the tick through `simcore.verify`, the bar (Δt/2)·∫|T″| dt for a first-order step, order 1
   observed; plants: a 10× capacity, and a cadence-N law stepping one tick, each go red (the steady state catches
@@ -235,7 +243,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   `test_needs.py`);
   registration, in code, refuses an unknown law name and a coupling that declares an effector write; a store past its bound after a law step fails loudly; a `linear`
   sink stops at an empty store; a cadence-10 law reads a square-wave effector's integral (plant: read its value at the
-  law's tick); warmth's `perfusion_exchange` closes the `bodies` ledger (plant: compute perfusion in tissue too); a
+  law's tick); warmth's exchange `warmth.skin` closes the `bodies` ledger (plant: compute perfusion in tissue too; O277); a
   literal need, store or effector name in a consumer fails the lint.
 - §8.2, couplings (delta1_determinism DD-S4, delta1_architecture DA-S2), with the first coupling: they run after the
   need laws; need and coupling order forward and reversed is bit-identical; each coupling's name, version and
@@ -310,10 +318,12 @@ Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodie
 Deferred from PR (3a)'s review round, each to its trigger (`docs/design/reviews/bodies_code/pr3_physics/fold.md`):
 - **PR (3b), with warmth:** a need's step split into plant and stand-in controller, each handed only its part of
   the file, with PR (1)'s two deferred Bio-faithful tests, no law or stand-in reads a band and no plant law reads
-  `stand_in` (O263 R3, Bio-faithful S3); a need field declared perceivable through the need file or its module, for
+  `stand_in` (O263 R3, Bio-faithful S3; done, aae00927, structural: neither step type carries them); a need field
+  declared perceivable through its module (O278), for
   `core_temperature` (Bio-faithful N1); the `v2/` golden re-recorded on CI's image with warmth registered, so a
   cross-machine comparison reaches the need laws, the couplings and member 8 (Determinism F4); member 8's form
-  decided before that re-record, since its record rows cost about 40× one array's bytes (Performance N4).
+  decided before that re-record, since its record rows cost about 40× one array's bytes (Performance N4; ruled
+  `<f8` arrays under raw-3, O275).
 - **PR (4):** `held_type` and `held_charged` with their writer, their storage and their first reader (O263 R2); the
   header's 64-law cap refused at registration, not at the first log (Wire N4).
 - **The first stimulus row that reads a `body_points` field** (the tissue row, or 3b): store laws declare their store

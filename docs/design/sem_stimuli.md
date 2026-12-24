@@ -82,18 +82,17 @@ holds them to five rules:
 closed forms (2026-11-21); it adds no second body.** The tile's 245 kJ/K store, less its skin columns', is the **core
 node**, sole producer of `core_temperature`; skin columns, area × [0, deepest declared depth], are its surface layer:
 one node in 5b, which the column splits exactly (O201). One ledger line, `bodies`, books every watt, signed: radiant
-flux (debited from the flame's unreceived share), contact heat (against the object), convection and radiation at each
-skin point against the ambient (in Phase 1 a fixed reservoir, PH2-S1), perfusion (skin–core), evaporation and metabolic
-heat. Absorption overdrawing a flame's share is a ledger residual, never a prorated flux, which would make A's flux
-depend on B. Bodies don't shade in v1 (ANALOG, Q4). **`npc_key` is `body_key`.**
+flux (debited from the flame's unreceived share, a residual until 6.1b, O274), contact heat (against the object),
+convection and radiation at each skin point against the ambient (in Phase 1 a fixed reservoir, PH2-S1), perfusion
+(skin–core), evaporation and metabolic heat. Overdrawn absorption is a residual, never a prorated flux, which would
+make A's flux depend on B. Bodies don't shade in v1 (ANALOG, Q4). **`npc_key` is `body_key`.**
 
 **Thermoregulation: the world is the plant, the NPC the controller** (PH2-S2 (c), owner, 2026-11-21). The core is free.
 The plant is a metabolic source (about 80 W basal, **M**), skin blood flow as skin–core conductance, sweat as
 evaporative loss and shivering as raised metabolism, each within a cited range. **The effector commands are contract:**
 `skin_blood_flow` (L/min), `sweat_rate` (g/min) and `metabolic_rate` (W), per body (ANALOG; real control is regional),
-an intent kind (§4.5). Until Maxim drives them (M20), an ANALOG stand-in controller in the body law sets them, to move
-into Maxim; an NPC's command is refused `no_regulation` until its body declares agent regulation, a reserved
-body-instance field.
+an intent kind (§4.5). Until Maxim drives them (M20), an ANALOG stand-in controller sets them, to move into Maxim; an
+NPC's command is refused `no_regulation` until its body declares agent regulation, a reserved body-instance field.
 
 **Tissue has one home:** `body/store.py` implements the field registry's `body_points` container kind, registering
 its arrays as fields (`boundaries.md` §9.1). The `FieldReader` opens read-only views of them, with no copy; save
@@ -438,7 +437,8 @@ and break on `spec → store` and `models → run`; part 1 reruns the toy at 2.1
 
 - **Completeness:** every model is in `STIMULI` once; every `reads` names a **perceivable** registered field; every
   law declares its reads, writes and version (§5's producers). `perceivable` defaults false; material ids and
-  table constants never are; making a field perceivable is a reviewed data change with a planted test.
+  table constants never are; a reviewed data change or need-module declaration (O278), with a planted test, makes a
+  field perceivable.
 - **Honest reads:** a recording `FieldReader` asserts each model opened exactly its `reads`.
 - **No central switch:** an AST lint fails on a registered name as a literal comparison or key outside its module,
   schema, data, the generated vocabulary, the binding loader and `tests/`.

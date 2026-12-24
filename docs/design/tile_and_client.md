@@ -157,9 +157,9 @@ rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bu
   140 mm, (1000, 1000) gives (98, 98), 1.0% slow (derived). The vector is allocentric on the wire; Phase 4's adapter
   reduces egocentric commands to it (OD-C11).
 - **One blocked predicate** (AR-S4): the cylinder overlaps a solid truth cell in [feet + 0.05 m, feet + the
-  posture's height (`bodies.md` §3.2)], or leaves the extent less the radius; disc–square in integer mm. A fuel-bed
-  cell counts as solid while its remaining fuel fraction is above zero. **Sliding:** full step, else x part, else y
-  part, else stay; every posture's step (140 mm standing) < the radius.
+  posture's height (`bodies.md` §3.2)], leaves the extent less the radius, or rises above its top (O276); disc–square
+  in integer mm. A fuel-bed cell is solid while any fuel remains. **Sliding:** full step, else x part, else y part,
+  else stay; every posture's step (140 mm standing) < the radius.
 - **Walk grid:** 2-D, 0.1 m, one per (height, step), a node free iff the blocked predicate is false at its
   centre and the disc has support within 50 mm below (O252 R1); a leg is open iff its footfalls are (O266).
   **A\*:** 8-connected, octile 10/14, no corner cutting, ties (f, h, j, i), cap = the grid's nodes.

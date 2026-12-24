@@ -234,10 +234,10 @@ Simulation.frames -> FrameView                                   # the latest pu
   6. `pilots` (`torch_pilot.md` §2): live rows, then `(actor_id, ready tick)` rows, then the live count;
   7. `actors` (`tile_and_client.md` §2.2's columns, `body_key`, appearance), its motion state
      (waypoints a list) and `failed`, by `actor_id`, then `last_actor_id`;
-  8. each digested `body_points` field, in registry order, points in site-set order (from 5b PR 3);
+  8. each digested `body_points` field in registry order, an `<f8` array: bodies by `actor_id`, points in site-set
+     order (O275);
   9. `items`, the item table by `item_id`, then `next_item_id` and `rested_version`.
-- **Not members:** `WorkCounters` (bar 6 checks them), loads (they never outlive their record) and
-  `sem_stimuli.md` §5's per-lane digests.
+- **Not members:** `WorkCounters` (bar 6 checks them), loads and `sem_stimuli.md` §5's per-lane digests.
 - **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest.
   A member is rehashed only when its key moves (a field's `field_version`, the regions' included; a source member's
   rows; records every tick; 6–9 a version their window bumps on close), so a replay hashes the live run's bytes.

@@ -315,10 +315,14 @@ raises hunger with no coupling. A coupling is plant physics, such as dehydration
 coupling into a plant input a law doesn't yet read is an edit to that law, versioned, which moves its
 lanes (`sem_stimuli.md` §5).
 
-**Warmth through the interface:** one store, the core; effectors `skin_blood_flow`, `sweat_rate` and
-`metabolic_rate`; its module holds the stand-in controller. Its law adds the metabolic source, reads tissue's skin
-temperatures and its own core, applies perfusion to the core, and writes it per skin point to `perfusion_exchange`,
-which tissue reads and resets on its next step. So each store has one writer, and perfusion is computed once.
+**Warmth through the interface** (O277): `core/body/needs/warmth.py` and `data/needs/warmth.yaml`, cadence one
+tick; one store, the core; effectors `skin_blood_flow`, `sweat_rate` and `metabolic_rate`; its module holds the
+stand-in controller. Its law adds the metabolic source, reads its core and `tissue.skin` (K per `skin` point, saved
+and digested, written by the `tissue` law and at `join` by the applier), applies perfusion to the core, and writes
+per point its exchange `warmth.skin` (W: perfusion less the point's evaporation), declared in its file's
+`exchanges:` (need file v2). Tissue sums every exchange registered into its field, then resets it; its sinks read a
+fixed reservoir from `data/world/tissue.yaml`, skin ε and ρc from the archetype. The `bodies` ledger is derived
+per-body J accumulators, one per signed term.
 
 **Every consumer iterates the registry and names no need:** the body law step (§2), the needs table and `welcome`'s
 store list (§7), the header (`boundaries.md` §6.3), the tick
@@ -382,11 +386,9 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
     two-node system's closed form (a sum of two exponentials), with the law's step refined apart from the 0.1 s tick
     through `simcore.verify`, and a cadence-N law integrating N ticks. The bar is the scheme's error: for a
     first-order step Δt, |error| ≤ (Δt/2)·∫|T″| dt, with T″ from the closed form, and observed order 1 under
-    refinement; a higher-order scheme states its own term before measuring. *Derived* for an illustrative body (core
-    231.7 kJ/K, skin 13.3 kJ/K, perfusion 20 W/K, surface 30 W/K; time constants 264 s and 19,500 s) over 600 s:
-    backward Euler at 0.1 s errs 6.3 × 10⁻⁴ K against a bound of 1.5 × 10⁻³ K, order 1 from 0.4 s to 0.05 s, while a
-    10× capacity error moves the core 2.2 K and a cadence-5 law stepping one tick 5.0 K; neither moves the
-    steady state.
+    refinement; a higher-order scheme states its own term before measuring. It is derived for warmth's
+    partitioned scheme (O277's one-tick exchange lag); the joint backward-Euler figures it replaces are kept in
+    `reviews/bodies_code/pr3_heat/`.
   - Body radiation against a fixed point source and a clamped two-capacity box (DPH-S4); each posture's
     grid-dependent outcomes across grids with an outcome margin (checklist); a dropped item's rest height across
     grids within the cell it rests on (§5.2); each need law's closed form (§8.2). Bars are derived from each
