@@ -25,6 +25,7 @@ import numpy as np
 import pytest
 import yaml
 
+from maxim_overdrive import data
 from simcore.adapters.loaders import read_log_text, read_yaml
 from simcore.core import heat
 from simcore.core.config import T3
@@ -58,6 +59,8 @@ from tests._sim import world_of
 GOLDEN_IMAGE = ("ubuntu-26.04", "Linux-glibc-2.43")  # the runner test.yml pins, and its C library
 REPLAY = Path(__file__).resolve().parent / "fixtures" / "replay"
 GOLDEN = REPLAY / f"v{INTENT_LOG.version}" / "alley.log"  # the newest: its regeneration writes this directory
+# the game's needs (warmth), so a cross-machine comparison reaches the need laws and member 8 (5b PR (3b), F4)
+SHIPPED_NEEDS = data.needs(T3.tick_us)
 
 
 @pytest.fixture
@@ -369,7 +372,7 @@ def test_a_log_ending_mid_tick_replays_its_whole_ticks_and_reports_the_tail():
 def record_golden() -> str:
     """The scripted session, recorded with this machine's environment: the golden's text."""
     tape = Tape()
-    rec = Recorder(start(config=T3), root_id=ROOT_ID, segment=0, environment=capture(), sink=tape)
+    rec = Recorder(start(config=T3, needs=SHIPPED_NEEDS), root_id=ROOT_ID, segment=0, environment=capture(), sink=tape)
     run(rec, TICKS, session())
     return tape.text
 
@@ -388,7 +391,7 @@ def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
     one whose don't (an AVX-512 host, say) no digest is compared. On ``v0/``, X86_V2 and X86_V3 gave equal digests on
     every tick (``NPY_DISABLE_CPU_FEATURES``); on ``v1/`` that is unmeasured, as X86_V4 is (the known gap)."""
     log = read_log(read_log_text(GOLDEN))
-    result = replay(log, start(config=log.header.config), environment=capture())
+    result = replay(log, start(config=log.header.config, needs=SHIPPED_NEEDS), environment=capture())
     bits = [k for k in result.environment if k in BIT_ENTRIES]
     if _on_ci_linux():  # the image and the lock fix all but the host's CPU, which GitHub varies between runs
         image = [k for k in bits if k != "cpu_features"]

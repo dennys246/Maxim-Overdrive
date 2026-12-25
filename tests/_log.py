@@ -137,7 +137,7 @@ def start(
     needs: NeedRegistry | None = None,
 ) -> Simulation:
     """``docs``' world at construction, under ``laws`` (the splitting bar's reversed tuple, say), with ``rows`` and
-    ``needs`` (none: no need, as shipped play until 5b PR (3b))."""
+    ``needs`` (none: no need; the game passes `maxim_overdrive.data.needs`, as the replay golden does)."""
     docs = documents() if docs is None else docs
     needs = no_needs(config) if needs is None else needs
     return Simulation.from_documents(docs, dx_m=DX_M, config=config, needs=needs, laws=laws, rows=rows)
