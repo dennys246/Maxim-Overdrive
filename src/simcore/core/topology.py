@@ -11,7 +11,11 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
+import numpy as np
+
 from simcore.core.fields import TOPOLOGY
+from simcore.core.fuel import FuelDraft
+from simcore.core.fuel_rows import NewObject
 from simcore.core.geometry import Mask
 from simcore.core.grid import MaterialGrid
 from simcore.core.regions import Footprint
@@ -47,12 +51,24 @@ class NameRegion:
     solid: bool
 
 
-Request = Destroy | Paint | NameRegion
+@dataclass(frozen=True)
+class InsertFuel:
+    """Insert one fuel object as a new region ``region`` (fire_solid §1.3, §1.4): admitted against the fuel tables and
+    the world limits first, then its region named (no cell: an object owns none) and its rows appended, so a refused
+    object names no region and takes no id."""
+
+    region: str
+    new: NewObject
+
+
+Request = Destroy | Paint | NameRegion | InsertFuel
 
 
 # Each request type's kind, as the field registry names the kinds a law may request (`fields.REQUEST_KINDS`): one
 # entry per member of `Request`, so a new request type is refused until it is given a kind (delta round X3).
-KINDS: Mapping[type, str] = MappingProxyType({Destroy: "destroy", Paint: "paint", NameRegion: "name_region"})
+KINDS: Mapping[type, str] = MappingProxyType(
+    {Destroy: "destroy", Paint: "paint", NameRegion: "name_region", InsertFuel: "insert_fuel"}
+)
 
 
 def kind_of(request: Request) -> str:
@@ -63,11 +79,12 @@ def kind_of(request: Request) -> str:
     return kind
 
 
-def apply(grid: MaterialGrid, requests: Iterable[Request]) -> int:
+def apply(grid: MaterialGrid, requests: Iterable[Request], *, fuel: FuelDraft | None = None) -> int:
     """Carry out one batch of world-edit requests, in the order they come, inside the open window. Returns the cells
     destroyed. The batch is one block of Topology's, so the grid bumps ``topology_version`` once if it changed
     anything. ``requests`` may be a generator: each request is made as it is applied, so a batch never holds every
-    request's mask at once (construction's hundreds of full-grid masks)."""
+    request's mask at once (construction's hundreds of full-grid masks). ``fuel`` is the fuel store's draft, the
+    tables an `InsertFuel` writes: Topology is their one writer (fire_solid §1.4)."""
     destroyed = 0
     with grid.as_writer(_TOPOLOGY):
         for request in requests:
@@ -75,6 +92,17 @@ def apply(grid: MaterialGrid, requests: Iterable[Request]) -> int:
                 destroyed += grid.destroy(request.mask)
             elif isinstance(request, Paint):
                 grid.paint(request.mask, request.material, region=request.region, footprint=request.footprint)
-            else:
+            elif isinstance(request, NameRegion):
                 grid.name_region(request.region, request.mask, request.footprint, solid=request.solid)
+            else:
+                _insert_fuel(grid, request, fuel)
     return destroyed
+
+
+def _insert_fuel(grid: MaterialGrid, request: InsertFuel, fuel: FuelDraft | None) -> None:
+    if fuel is None:
+        raise TypeError("a fuel insert needs the fuel store's draft: apply(..., fuel=draft)")
+    rows = fuel.admit(request.new)
+    placement = request.new.placement
+    grid.name_region(request.region, np.zeros(grid.shape, dtype=np.bool_), placement.footprint, solid=True)
+    fuel.append(rows, region_id=grid.regions[request.region].id)

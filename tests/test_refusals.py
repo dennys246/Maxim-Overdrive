@@ -40,6 +40,9 @@ SHIPPED = (
     "atom_balance", "heat_balance", "node_count",
     "hands_full", "no_item", "empty_handed", "act_not_offered", "item_spent", "no_regulation", "no_spawn",
     "agent_down",
+    "unknown_recipe", "kind_not_admitted", "bad_axis",
+    "world_limit_objects", "world_limit_segments", "world_limit_nodes", "world_limit_area", "world_limit_contact",
+    "object_ids_exhausted",
 )  # fmt: skip
 
 

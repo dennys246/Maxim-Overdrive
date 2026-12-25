@@ -1,0 +1,399 @@
+"""Step 6.0b's fuel objects (fire_solid §1): the store, its segments and nodes, and how objects enter the world."""
+
+from __future__ import annotations
+
+import dataclasses
+import math
+from collections.abc import Callable
+from typing import Any
+
+import numpy as np
+import pytest
+from hypothesis import assume, given
+from hypothesis import strategies as st
+
+from maxim_overdrive import data
+from simcore.core import topology
+from simcore.core.fuel import FuelDraft, FuelStore, Tables, judge
+from simcore.core.fuel_catalogue import Recipe, first_node_m, node_reach_m
+from simcore.core.fuel_geometry import ROD, SLAB, Axis, Placement, axis_of, node_thicknesses_m, strips_um
+from simcore.core.fuel_rows import (
+    MAX_OBJECT_ID,
+    NewObject,
+    Placed,
+    Rows,
+    build_rows,
+    initial_density,
+    placement_of,
+)
+from simcore.core.grid import MaterialGrid
+from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.scene import constructing
+from simcore.core.world_limits import WorldLimits
+from tests._fuel import BOARD, CHEMISTRY_FIXTURE, COMPONENTS, LIMITS, STICK, empty_store
+
+MOST_NODES = 256  # NODE_RULE's bound on max_nodes_per_part
+
+
+def test_a_strip_cut_is_whole_strips_then_the_remainder() -> None:
+    assert strips_um(0.05, 0.02) == (20_000, 20_000, 10_000)
+    assert strips_um(0.04, 0.02) == (20_000, 20_000)
+    assert strips_um(0.01, 0.02) == (10_000,)
+
+
+def test_a_strip_cut_refuses_a_length_off_the_micrometre() -> None:
+    with pytest.raises(Refused, match="whole number of micrometres"):
+        strips_um(0.0400005, 0.02)
+
+
+@given(st.integers(1, 10_000_000), st.integers(1, 1_000_000))
+def test_strips_sum_to_the_length_and_only_the_last_is_short(total_um: int, strip_um: int) -> None:
+    cut = strips_um(total_um / 1e6, strip_um / 1e6)
+    assert sum(cut) == total_um
+    assert all(s == strip_um for s in cut[:-1])
+    assert 0 < cut[-1] <= strip_um
+
+
+def test_nodes_grow_by_the_stretch_and_the_last_is_the_remainder() -> None:
+    assert node_thicknesses_m(0.007, 0.001, 2.0, 8) == pytest.approx((0.001, 0.002, 0.004))
+    nodes = node_thicknesses_m(0.01, 0.001, 2.0, 8)
+    assert nodes[:3] == (0.001, 0.002, 0.004)
+    assert nodes[3] == pytest.approx(0.003)
+
+
+def test_one_node_when_the_first_reaches_the_depth() -> None:
+    assert node_thicknesses_m(0.0005, 0.001, 1.5, 4) == (0.0005,)
+
+
+def test_more_nodes_than_the_recipe_allows_is_a_programming_error() -> None:
+    with pytest.raises(ValueError, match="past the recipe's 2"):
+        node_thicknesses_m(0.01, 0.001, 1.0, 2)
+
+
+@pytest.mark.parametrize(("depth", "first"), [(0.0, 0.001), (0.01, 0.0), (float("nan"), 0.001)])
+def test_a_part_needs_a_positive_depth_and_first_node(depth: float, first: float) -> None:
+    with pytest.raises(ValueError, match="must be positive"):
+        node_thicknesses_m(depth, first, 1.2, 8)
+
+
+@given(
+    st.floats(1e-4, 0.5),
+    st.floats(1e-5, 1e-2),
+    st.floats(1.0, 3.0),
+)
+def test_nodes_sum_to_the_depth_and_agree_with_the_catalogues_reach(depth: float, first: float, stretch: float) -> None:
+    assume(node_reach_m(first, stretch, MOST_NODES) >= depth)  # only recipes the catalogue admits
+    nodes = node_thicknesses_m(depth, first, stretch, MOST_NODES)
+    assert all(n > 0 for n in nodes)
+    assert sum(nodes) == pytest.approx(depth, rel=1e-12)
+    # the catalogue judges a recipe by node_reach_m; the store's count must be the least that reaches by it
+    assert node_reach_m(first, stretch, len(nodes)) >= depth or len(nodes) == 1
+    assert len(nodes) == 1 or node_reach_m(first, stretch, len(nodes) - 1) < depth
+
+
+# -- placement (fire_solid §1.1, O267) -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("vector", "axis"), [((0, 0, 2), Axis(2, 1)), ((-0.5, 0, 0), Axis(0, -1)), ((0, 3, 0), Axis(1, 1))]
+)
+def test_an_axis_is_its_direction_along_x_y_or_z(vector: tuple[float, float, float], axis: Axis) -> None:
+    assert axis_of(vector, "axis") == axis
+
+
+@pytest.mark.parametrize("vector", [(0, 0, 0), (1, 1, 0), (0.6, 0, 0.8), (0, 1e-9, 1)])
+def test_a_zero_or_tilted_axis_is_refused_bad_axis(vector: tuple[float, float, float]) -> None:
+    with pytest.raises(Refused, match="O267") as refused:
+        axis_of(vector, "a rod's axis")
+    assert refused.value.code is RefusalCode.BAD_AXIS
+
+
+def test_a_non_finite_axis_is_refused_before_its_direction_is_read() -> None:
+    with pytest.raises(Refused) as refused:
+        axis_of((float("nan"), 0, 1), "axis")
+    assert refused.value.code is RefusalCode.NOT_FINITE
+
+
+def test_a_slab_needs_two_different_axes() -> None:
+    with pytest.raises(Refused, match="must differ") as refused:
+        Placement(SLAB, (0, 0, 0), (Axis(0, 1), Axis(0, -1)), (1.0, 0.5, 0.01))
+    assert refused.value.code is RefusalCode.BAD_AXIS
+
+
+def test_a_placement_takes_its_kinds_number_of_axes_and_sizes() -> None:
+    with pytest.raises(ValueError, match="takes 1 axes and 2 sizes"):
+        Placement(ROD, (0, 0, 0), (Axis(0, 1), Axis(1, 1)), (1.0, 0.01))
+
+
+@pytest.mark.parametrize(
+    ("origin", "size"), [((0.0000005, 0, 0), (1.0, 0.01)), ((0, 0, 0), (1.0, 0.0100004)), ((2000.0, 0, 0), (1.0, 0.01))]
+)
+def test_a_placement_off_the_micrometre_or_past_the_extent_is_refused(
+    origin: tuple[float, ...], size: tuple[float, ...]
+) -> None:
+    with pytest.raises(Refused) as refused:
+        Placement(ROD, origin, (Axis(0, 1),), size)  # type: ignore[arg-type]  # three coordinates
+    assert refused.value.code is RefusalCode.OUT_OF_RANGE
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "normal"),
+    [
+        (Axis(0, 1), Axis(1, 1), Axis(2, 1)),
+        (Axis(1, 1), Axis(0, 1), Axis(2, -1)),
+        (Axis(1, 1), Axis(2, 1), Axis(0, 1)),
+        (Axis(2, 1), Axis(0, 1), Axis(1, 1)),
+        (Axis(0, -1), Axis(1, 1), Axis(2, -1)),
+        (Axis(0, -1), Axis(2, -1), Axis(1, -1)),
+    ],
+)
+def test_a_slabs_face_normal_is_its_length_axis_cross_its_width_axis(a: Axis, b: Axis, normal: Axis) -> None:
+    placement = Placement(SLAB, (0, 0, 0), (a, b), (1.0, 0.5, 0.01))
+    assert placement.face_axis == normal
+    assert normal.unit == tuple(np.cross(a.unit, b.unit))
+
+
+def test_a_rods_orientation_is_its_axis_and_its_box_is_its_cylinders() -> None:
+    rod = Placement(ROD, (1.0, 2.0, 0.5), (Axis(2, -1),), (0.4, 0.01))
+    assert rod.face_axis == Axis(2, -1)
+    assert rod.depth_m == 0.01
+    assert rod.box_um() == ((990_000, 1_990_000, 100_000), (1_010_000, 2_010_000, 500_000))
+
+
+def test_a_slabs_box_runs_from_its_origin_along_each_signed_axis() -> None:
+    slab = Placement(SLAB, (1.0, 1.0, 0.0), (Axis(0, -1), Axis(1, 1)), (0.6, 0.3, 0.02))
+    # length along -x, width along +y: the face normal is -x cross +y = -z, so the thickness runs down from z = 0
+    assert slab.box_um() == ((400_000, 1_000_000, -20_000), (1_000_000, 1_300_000, 0))
+    assert slab.length_m == 0.6
+    assert slab.depth_m == 0.02
+
+
+# -- rows (fire_solid §1.1, §1.2) ------------------------------------------------------------------------------------
+
+T_K = 293.15
+
+
+def _placed(recipe: Recipe, placement: Placement, object_id: int = 1, region_id: int = 7) -> Placed:
+    first = first_node_m(recipe, CHEMISTRY_FIXTURE)
+    return Placed(object_id, recipe, region_id, placement, T_K, first)
+
+
+def test_the_density_columns_run_in_component_id_order() -> None:
+    assert COMPONENTS == ("cellulose_like", "char_like", "wax_like", "wax_liquid_like")
+
+
+def test_a_boards_density_is_its_skeleton_by_fraction_plus_its_loadings() -> None:
+    density = initial_density(BOARD, COMPONENTS)
+    assert density.tolist() == [0.8 * BOARD.bulk_density_kg_m3, 0.2 * BOARD.bulk_density_kg_m3, 50.0, 0.0]
+
+
+def test_a_rods_rows_are_its_strips_along_its_axis_each_with_two_full_profiles() -> None:
+    rod = Placement(ROD, (1.0, 2.0, 0.5), (Axis(1, -1),), (0.05, 0.01))
+    rows = build_rows(_placed(STICK, rod), COMPONENTS, node_base=40)
+    profile = node_thicknesses_m(0.01, first_node_m(STICK, CHEMISTRY_FIXTURE), STICK.stretch, STICK.max_nodes_per_part)
+    n = len(profile)
+    seg = rows.segments
+    assert seg["seg"].tolist() == [0, 1, 2]
+    assert seg["centre"].tolist() == [[1.0, 1.99, 0.5], [1.0, 1.97, 0.5], [1.0, 1.955, 0.5]]
+    assert seg["orientation"].tolist() == [[0.0, -1.0, 0.0]] * 3
+    assert seg["area"].tolist() == [2 * math.pi * 0.01 * s for s in (0.02, 0.02, 0.01)]
+    assert seg["part_area"][:, 1].tolist() == [0.0] * 3
+    assert seg["node_offset"].tolist() == [[40, 40 + n], [40 + 2 * n, 40 + 3 * n], [40 + 4 * n, 40 + 5 * n]]
+    nodes = rows.nodes
+    assert len(nodes["node"]) == 3 * 2 * n
+    assert nodes["thickness"][:n].tolist() == list(profile)
+    assert nodes["part"][: 2 * n].tolist() == [0] * n + [1] * n
+    assert nodes["density"][:, 0].tolist() == [600.0] * (6 * n)
+    assert set(nodes["t_k"].tolist()) == {T_K}
+    assert rows.widest_part == n
+    assert rows.area_m2 == pytest.approx(2 * math.pi * 0.01 * 0.05, rel=1e-15)
+    obj = rows.objects
+    assert (int(obj["object_id"][0]), int(obj["recipe_id"][0]), int(obj["region_id"][0]), int(obj["kind"][0])) == (
+        1,
+        1,
+        7,
+        0,
+    )
+    assert obj["geometry"][0].tolist() == [1.0, 2.0, 0.5, 0.0, -1.0, 0.0, 0.05, 0.01, 0.0, 0.0, 0.0, 0.0]
+
+
+def test_a_slabs_strips_lie_on_its_exposed_face_spanning_its_width() -> None:
+    # length along +x, width along -z: the face normal is +x cross -z = +y, so the face is thickness up y from origin
+    slab = Placement(SLAB, (0.0, 1.0, 0.4), (Axis(0, 1), Axis(2, -1)), (0.03, 0.1, 0.02))
+    rows = build_rows(_placed(BOARD, slab), COMPONENTS, node_base=0)
+    assert rows.segments["centre"].tolist() == [[0.01, 1.02, 0.35], [0.025, 1.02, 0.35]]
+    assert rows.segments["orientation"].tolist() == [[0.0, 1.0, 0.0]] * 2
+    assert rows.segments["area"].tolist() == [0.02 * 0.1, 0.01 * 0.1]
+    assert rows.objects["geometry"][0].tolist() == [0.0, 1.0, 0.4, 1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.03, 0.1, 0.02]
+    assert int(rows.objects["kind"][0]) == 1
+
+
+# -- the store (fire_solid §1.1, §1.3, §1.4) -------------------------------------------------------------------------
+
+
+def _rod_at(y_m: float, radius_m: float = 0.01) -> Placement:
+    """A 5 cm rod along x at (1, y_m, 0.5)."""
+    return Placement(ROD, (1.0, y_m, 0.5), (Axis(0, 1),), (0.05, radius_m))
+
+
+def _new(placement: Placement, recipe: Recipe = STICK) -> NewObject:
+    return NewObject(recipe, placement, T_K, first_node_m(recipe, CHEMISTRY_FIXTURE))
+
+
+def _rows(object_id: int, placement: Placement, recipe: Recipe = STICK) -> Rows:
+    return build_rows(_placed(recipe, placement, object_id), COMPONENTS, node_base=0)
+
+
+def _store(limits: WorldLimits = LIMITS) -> FuelStore:
+    return empty_store(limits)
+
+
+def _insert(draft: FuelDraft, placement: Placement, region_id: int = 9) -> None:
+    draft.append(draft.admit(_new(placement)), region_id=region_id)
+
+
+def test_an_insert_appends_in_id_order_names_its_region_and_moves_the_counter() -> None:
+    store = _store()
+    draft = store.draft()
+    _insert(draft, _rod_at(0.1), region_id=4)
+    _insert(draft, _rod_at(0.2), region_id=5)
+    store.commit(draft)
+    t = store.tables
+    assert t.objects["object_id"].tolist() == [1, 2]
+    assert t.objects["region_id"].tolist() == [4, 5]
+    assert t.segments["object_id"].tolist() == [1, 1, 1, 2, 2, 2]
+    assert t.next_object_id == 3
+    assert store.version == 1
+    assert store.components == COMPONENTS
+    assert t.nodes["object_id"].tolist() == sorted(t.nodes["object_id"].tolist())
+    assert int(t.segments["node_offset"][3, 0]) == t.nodes_count // 2  # object 2's first node row
+    assert not t.nodes["t_k"].flags.writeable
+
+
+def test_a_draft_left_uncommitted_changes_nothing_and_an_unchanged_one_keeps_the_version() -> None:
+    store = _store()
+    _insert(store.draft(), _rod_at(0.1))
+    assert store.tables.objects_count == 0
+    store.commit(store.draft())
+    assert store.version == 0
+
+
+def test_rows_admitted_against_another_state_are_refused() -> None:
+    draft = _store().draft()
+    stale = draft.admit(_new(_rod_at(0.1)))
+    _insert(draft, _rod_at(0.3))
+    with pytest.raises(ValueError, match="another state"):
+        draft.append(stale, region_id=1)
+
+
+def test_a_store_holds_its_nodes_densities_one_per_component() -> None:
+    with pytest.raises(ValueError, match="hold 4 densities, not 3"):
+        FuelStore(Tables.empty(4), limits=LIMITS, components=COMPONENTS[:3])
+
+
+# Each limit set just above what one 5 cm rod needs (1 object, 3 segments, 2 x 3 x its widest part padded nodes, its
+# side's area), so the first fits and the second, its twin beside it, passes the limit.
+_ONE_ROD: dict[RefusalCode, Callable[[Rows], dict[str, Any]]] = {
+    RefusalCode.WORLD_LIMIT_OBJECTS: lambda r: {"max_objects": 1},
+    RefusalCode.WORLD_LIMIT_SEGMENTS: lambda r: {"max_segments": 5},
+    RefusalCode.WORLD_LIMIT_NODES: lambda r: {"max_padded_nodes": 2 * 6 * r.widest_part - 1},
+    RefusalCode.WORLD_LIMIT_AREA: lambda r: {"max_surface_m2": 1.5 * r.area_m2},
+}
+
+
+@pytest.mark.parametrize("code", list(_ONE_ROD))
+def test_the_second_object_past_a_world_limit_is_refused_and_the_draft_is_unchanged(code: RefusalCode) -> None:
+    draft = _store(dataclasses.replace(LIMITS, **_ONE_ROD[code](_rows(1, _rod_at(0.1))))).draft()
+    _insert(draft, _rod_at(0.1))
+    before = draft.tables
+    with pytest.raises(Refused) as refused:
+        draft.admit(_new(_rod_at(0.2)))
+    assert refused.value.code is code
+    assert draft.tables is before
+    assert draft.next_object_id == 2  # a refusal consumes no id
+
+
+def test_the_padded_count_takes_the_widest_part_in_the_world() -> None:
+    # a thin rod after a thick one: the thin one is padded to the thick one's width
+    thick, thin = _rows(1, _rod_at(1.0, 0.02)), _rows(2, _rod_at(1.5, 0.002))
+    assert thin.widest_part < thick.widest_part
+    exact = 2 * 6 * thick.widest_part
+    draft = _store(dataclasses.replace(LIMITS, max_padded_nodes=exact)).draft()
+    _insert(draft, _rod_at(1.0, 0.02))
+    _insert(draft, _rod_at(1.5, 0.002))
+    assert draft.tables.padded_nodes(segments=6, widest=draft.tables.widest_part) == exact
+
+
+def test_the_counter_is_refused_at_its_end_never_wrapped() -> None:
+    tables = dataclasses.replace(Tables.empty(len(COMPONENTS)), next_object_id=MAX_OBJECT_ID + 1)
+    with pytest.raises(Refused, match="never wrapped") as refused:
+        judge(tables, _rows(1, _rod_at(0.1)), LIMITS)
+    assert refused.value.code is RefusalCode.OBJECT_IDS_EXHAUSTED
+
+
+def test_an_empty_store_has_no_widest_part() -> None:
+    assert Tables.empty(4).widest_part == 0
+
+
+@pytest.mark.parametrize(("y_m", "refused"), [(0.1185, True), (0.119, False), (0.121, False)])
+def test_a_rod_overlapping_another_by_more_than_a_millimetre_takes_its_space(y_m: float, refused: bool) -> None:
+    # two parallel rods of radius 1 cm: axes 18.5 mm apart overlap by 1.5 mm (refused); 19 mm apart by exactly 1 mm,
+    # which §1.3 allows; 21 mm apart, not at all
+    draft = _store().draft()
+    _insert(draft, _rod_at(0.1))
+    if not refused:
+        _insert(draft, _rod_at(y_m))
+        assert draft.tables.objects_count == 2
+        return
+    before = draft.tables
+    with pytest.raises(Refused, match="overlaps fuel object 1") as caught:
+        draft.admit(_new(_rod_at(y_m)))
+    assert caught.value.code is RefusalCode.SPACE_TAKEN
+    assert draft.tables is before
+
+
+def test_a_stored_placement_reads_back_as_it_was_placed() -> None:
+    for where, recipe in (
+        (_rod_at(0.3), STICK),
+        (Placement(SLAB, (0.0, 1.0, 0.4), (Axis(0, 1), Axis(2, -1)), (0.3, 0.1, 0.02)), BOARD),
+    ):
+        rows = _rows(1, where, recipe)
+        assert placement_of(int(rows.objects["kind"][0]), rows.objects["geometry"][0]) == where
+
+
+# -- Topology inserts (fire_solid §1.4, O216) ------------------------------------------------------------------------
+
+
+def _grid() -> MaterialGrid:
+    return MaterialGrid.empty((2.0, 2.0, 1.0), data.materials(), dx_m=0.2)
+
+
+def test_an_insert_names_a_cellless_solid_region_with_the_objects_box_then_appends_its_rows() -> None:
+    g, draft = _grid(), _store().draft()
+    v = g.topology_version
+    with constructing(g):
+        topology.apply(g, [topology.InsertFuel("stick", _new(_rod_at(0.1)))], fuel=draft)
+    region = g.regions["stick"]
+    assert region.solid
+    assert region.footprint.bounds_m == ((1.0, 0.09, 0.49), (1.05, 0.11, 0.51))
+    assert region.footprint.centroid_m == (1.025, 0.1, 0.5)
+    assert not region.cells.any()  # an object owns no cell (world_model §5)
+    assert draft.tables.objects["region_id"].tolist() == [region.id]
+    assert g.topology_version == v + 1
+
+
+def test_a_refused_insert_names_no_region_and_takes_no_id() -> None:
+    g, draft = _grid(), _store().draft()
+    with constructing(g):
+        topology.apply(g, [topology.InsertFuel("first", _new(_rod_at(0.1)))], fuel=draft)
+        with pytest.raises(Refused) as refused:
+            topology.apply(g, [topology.InsertFuel("second", _new(_rod_at(0.1)))], fuel=draft)
+        assert refused.value.code is RefusalCode.SPACE_TAKEN
+        assert list(g.regions) == ["first"]  # inside the window: a rollback can't hide a row named before the refusal
+        assert draft.next_object_id == 2
+
+
+def test_a_fuel_insert_without_the_fuel_draft_is_a_programming_error() -> None:
+    g = _grid()
+    with constructing(g), pytest.raises(TypeError, match="fuel store's draft"):
+        topology.apply(g, [topology.InsertFuel("stick", _new(_rod_at(0.1)))])

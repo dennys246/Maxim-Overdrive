@@ -228,8 +228,8 @@ GATES: dict[str, Gate] = {
     "src/simcore/core/materials.py::Material": Gate(_V, _CON, "meets"),
     "src/simcore/core/materials.py::MaterialTable": Gate(_V, _CON, "meets"),
     "src/simcore/core/limits.py::ActionLimits": Gate(_V, _ACT, "meets"),
-    "src/simcore/core/limits.py::WorldLimits": Gate(_V, _FUEL, "meets"),
-    "src/simcore/core/limits.py::WorldLimits.from_document": Gate(_V, _FMT, "no input"),
+    "src/simcore/core/world_limits.py::WorldLimits": Gate(_V, _FUEL, "meets"),
+    "src/simcore/core/world_limits.py::WorldLimits.from_document": Gate(_V, _FMT, "no input"),
     # fire's chemistry and recipes: converters, validating constructors and the catalogue over all the tables (6.0a)
     **{
         f"src/simcore/core/fuel_fields.py::{n}": Gate(_V, _FUEL, "meets")

@@ -1,0 +1,20 @@
+# Golden scene at format version 3 (simcore.core.scene.SCENE): v2's, plus the fuel objects the scene places (fire_solid
+# §5.2, simcore.core.scene_fuel), along x, y or z only (O267). The recipes are tests/fixtures/fire's. Never edit it to
+# match a newer format: tests/test_scene_v1.py holds the reader to it; a change that breaks it needs a version bump and
+# a refusal test.
+version: 3
+extent_m: [3.0, 2.0, 2.0]
+ambient_c: 20.0
+spawns:
+  - {name: runner, archetype: human, holding: torch, at_m: [0.6, 1.0, 0.4]}
+  - {name: guard, archetype: human, at_m: [2.4, 1.0, 0.4]}
+items:
+  - {type: extinguisher, at_m: [1.0, 0.5, 0.4]}
+primitives:
+  - {kind: box, name: floor, material: concrete, min_m: [0.0, 0.0, 0.0], max_m: [3.0, 2.0, 0.4]}
+  - {kind: cylinder, name: post, material: wood, center_xy_m: [1.5, 1.0], radius_m: 0.2, z_m: [0.4, 1.6]}
+fuel:
+  - {kind: rod, recipe: stick_like, region: kindling, origin_m: [2.0, 0.5, 0.41], axis: [1, 0, 0], length_m: 0.3,
+     radius_m: 0.01}
+  - {kind: slab, recipe: board_like, region: plank, origin_m: [0.2, 1.5, 0.4], length_axis: [1, 0, 0],
+     width_axis: [0, 1, 0], length_m: 0.5, width_m: 0.2, thickness_m: 0.02}

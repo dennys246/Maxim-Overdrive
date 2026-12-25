@@ -106,6 +106,18 @@ class RefusalCode(StrEnum):
     NO_SPAWN = "no_spawn"
     # O224 R2: an act from an actor whose agent failed and hasn't readied since
     AGENT_DOWN = "agent_down"
+    # step 6.0b (fire_solid §5.3): a fuel entry or spec naming no recipe, a kind its recipe doesn't admit, an axis off
+    # x, y or z (O267)
+    UNKNOWN_RECIPE = "unknown_recipe"
+    KIND_NOT_ADMITTED = "kind_not_admitted"
+    BAD_AXIS = "bad_axis"
+    # step 6.0b (fire_solid §1.3, §5.3): the world's fuel limits, judged before allocation, and the object-id counter
+    WORLD_LIMIT_OBJECTS = "world_limit_objects"
+    WORLD_LIMIT_SEGMENTS = "world_limit_segments"
+    WORLD_LIMIT_NODES = "world_limit_nodes"
+    WORLD_LIMIT_AREA = "world_limit_area"
+    WORLD_LIMIT_CONTACT = "world_limit_contact"
+    OBJECT_IDS_EXHAUSTED = "object_ids_exhausted"
 
 
 class Refused(ValueError):
@@ -247,6 +259,15 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.NO_REGULATION: _c(_2),
         RefusalCode.NO_SPAWN: _c(_2),
         RefusalCode.AGENT_DOWN: _c(_2),
+        RefusalCode.UNKNOWN_RECIPE: _c(_L),
+        RefusalCode.KIND_NOT_ADMITTED: _c(_L),
+        RefusalCode.BAD_AXIS: _c(_L),
+        RefusalCode.WORLD_LIMIT_OBJECTS: _c(_L),
+        RefusalCode.WORLD_LIMIT_SEGMENTS: _c(_L),
+        RefusalCode.WORLD_LIMIT_NODES: _c(_L),
+        RefusalCode.WORLD_LIMIT_AREA: _c(_L),
+        RefusalCode.WORLD_LIMIT_CONTACT: _c(_L, producer="step 6.0b PR (6), contact (fire_solid §3.2)"),
+        RefusalCode.OBJECT_IDS_EXHAUSTED: _c(_L),
     }
 )
 

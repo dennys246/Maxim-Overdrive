@@ -137,7 +137,7 @@ def _edited(field: str, edit: Any) -> WorldDocuments:
 
 
 def _other_ambient(doc: Any) -> None:
-    doc["ambient_c"] += 30.0
+    doc["ambient_c"] -= 5.0  # cooler: chemistry's ambient cap (O179 R1) refuses a warmer scene before it is compared
 
 
 def _other_fuel_cap(doc: Any) -> None:
@@ -420,10 +420,10 @@ def test_an_older_golden_reads_and_migrates_but_its_world_is_refused(version):
 def test_5bs_raw_2_golden_reads_but_its_world_is_refused():
     """sha256/raw-2 (5b) predates the debris members (O251): 5b's golden, kept byte for byte as v0's and v1's are,
     reads whole, and replay refuses it before any tick, naming navigation (5b PR (3a)'s footfalls), the registry (the
-    debris fields, and 3a's need files) and the scheme."""
+    debris fields, and 3a's need files), the scene (v3's fuel entries, 6.0b) and the scheme."""
     log = read_log(read_log_text(REPLAY / "v2" / "alley-raw2.log"))
     assert (len(log.batches), log.header.doc["tick_digest"]) == (40, "sha256/raw-2")
-    with pytest.raises(Refused, match=r"not the log's: navigation, registry, tick_digest$") as caught:
+    with pytest.raises(Refused, match=r"not the log's: navigation, registry, scene, tick_digest$") as caught:
         replay(log, start(config=log.header.config), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 

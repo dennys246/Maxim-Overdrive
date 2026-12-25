@@ -203,6 +203,17 @@ def test_fuel_tables_their_own_types_refuse_are_refused_before_a_world_is_named(
     assert _refused(_with(recipes=(recipe,))).code is RefusalCode.DANGLING_REFERENCE
 
 
+def test_a_scene_warmer_than_the_chemistrys_ambient_cap_refuses_the_world_fuel_or_none():
+    """O179 R1: the scene loader refuses an ambient above the declared cap, here judged with the chemistry it is
+    built beside, so the alley (which places no fuel) is refused as well as a scene that does."""
+    docs = _with()
+    cap = build(docs).catalogue.chemistry.cutoff.ambient_cap_c
+    assert isinstance(docs.scene, dict)
+    assert build(replace(docs, scene={**docs.scene, "ambient_c": cap})).scene.ambient_c == cap
+    refused = _refused(replace(docs, scene={**docs.scene, "ambient_c": cap + 0.5}))
+    assert (refused.code, refused.field) == (RefusalCode.OUT_OF_RANGE, "ambient_c")
+
+
 def test_a_document_formatted_differently_names_the_same_world():
     docs = documents()
     assert isinstance(docs.materials, dict)

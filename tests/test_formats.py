@@ -40,7 +40,7 @@ from simcore.core.config import T3
 from simcore.core.fields import UNITS
 from simcore.core.fuel_catalogue import RECIPE, Recipe
 from simcore.core.item_types import ITEM_TYPE, ITEM_TYPE_INDEX, ItemType, type_numbers
-from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
+from simcore.core.limits import ACTION_LIMITS, ActionLimits
 from simcore.core.materials import MATERIAL, MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import PRIMITIVE, SCENE, Scene
@@ -61,6 +61,7 @@ from simcore.core.schema import (
     read_version,
     schemas_within,
 )
+from simcore.core.world_limits import WORLD_LIMITS, WorldLimits
 from simcore.host.log_header import INTENT_LOG, Header
 from simcore.protocol import catalogue
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile
@@ -79,11 +80,17 @@ def _scene(doc: Mapping[str, object]) -> Scene:
 
 
 def _scene_sample() -> dict[str, Any]:
-    """The alley fixture plus one primitive of every kind it lacks, so the walk reaches each tagged kind's fields
-    (step 3b(b) review, Executor S1: the alley is all boxes, so the cylinder went unwalked)."""
+    """The alley fixture plus one primitive and one fuel object of every kind it lacks, so the walk reaches each
+    tagged kind's fields (step 3b(b) review, Executor S1: the alley is all boxes, so the cylinder went unwalked)."""
     doc = _yaml("tests/fixtures/scenes/alley_box.yaml")
     post = {"kind": "cylinder", "name": "post", "material": "wood", "center_xy_m": [3.0, 2.0], "radius_m": 0.2}
     doc["primitives"].append({**post, "z_m": [0.4, 1.6]})
+    rod = {"kind": "rod", "recipe": "stick_like", "region": "kindling", "axis": [1, 0, 0], "radius_m": 0.01}
+    slab = {"kind": "slab", "recipe": "board_like", "region": "plank", "length_axis": [1, 0, 0], "width_m": 0.2}
+    doc["fuel"] = [
+        {**rod, "origin_m": [0.5, 3.0, 0.45], "length_m": 0.3},
+        {**slab, "origin_m": [4.0, 3.0, 0.4], "width_axis": [0, 1, 0], "length_m": 0.5, "thickness_m": 0.02},
+    ]  # one fuel object of each kind: the alley places none
     return doc
 
 
@@ -306,7 +313,7 @@ def test_the_walk_reaches_every_level_of_every_format():
     reached = {(c[0], c[1].split(":")[0]) for c in CASES}
     assert ("material table", "materials/air") in reached
     assert {("action limits", "kindle"), ("action limits", "strike"), ("action limits", "gaze")} <= reached
-    assert {("scene", "spawns/0"), ("scene", "items/0"), ("scene", "primitives/0")} <= reached
+    assert {("scene", "spawns/0"), ("scene", "items/0"), ("scene", "primitives/0"), ("scene", "fuel/1")} <= reached
     assert len(CASES) > 250
     tagged = {id(c): c for fmt, _, _ in SAMPLES.values() for f in _walk_fields(fmt.schema) for c in _tagged(f.convert)}
     missing = {(t.tag, k) for i, t in tagged.items() for k in t.schemas if (i, k) not in VISITED}
@@ -489,13 +496,13 @@ def test_only_the_intent_log_and_what_it_carries_are_held_by_others_and_only_the
     migration, and v2 (5b) migrates v1; saves (step 9) and bug reports come next. The body instance (5b) rides inside a
     join line, so it is held by others too, with no older version to migrate yet; it is read at the header's version,
     not its own inline one (boundaries.md §6.2; Wire S4). Each repo-only format refuses an old version instead (scene
-    v0 and v1, action limits v0 and v1, rig v0), with a test."""
+    v0 to v2, action limits v0 and v1, rig v0), with a test."""
     held = [f.name for f, _, _ in SAMPLES.values() if f.held_by_others]
     assert held == ["intent log", "body instance"]
     assert (INTENT_LOG.version, set(INTENT_LOG.migrations)) == (2, {0, 1})
     for fmt, _, _ in SAMPLES.values():
         assert fmt is INTENT_LOG or not fmt.migrations, fmt.name
-    assert set(SCENE.refused) == {0, 1}
+    assert set(SCENE.refused) == {0, 1, 2}
     assert set(ACTION_LIMITS.refused) == {0, 1}
     assert set(RIG_PROFILE.refused) == {0}
 

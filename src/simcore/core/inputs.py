@@ -23,11 +23,13 @@ from simcore.core.chemistry import CHEMISTRY, Chemistry
 from simcore.core.digest import digest
 from simcore.core.fuel_catalogue import RECIPE, FuelCatalogue, Recipe
 from simcore.core.item_types import ITEM_TYPE, ITEM_TYPE_INDEX, ItemTypes, type_numbers
-from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
+from simcore.core.limits import ACTION_LIMITS, ActionLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import SCENE, Scene
+from simcore.core.scene_fuel import check_ambient
 from simcore.core.schema import Format
+from simcore.core.world_limits import WORLD_LIMITS, WorldLimits
 
 __all__ = ["Entry", "Identity", "WorldDocuments", "WorldInputs", "build"]
 
@@ -86,14 +88,16 @@ class Identity:
 
 @dataclass(frozen=True)
 class WorldInputs:
-    """The documents built: the scene, the material table and the action limits a simulation is made from, and the
-    identity a log's header records of all of them (``scene`` and ``content``, boundaries.md §6.3)."""
+    """The documents built: the scene, the material table, the action limits and the fuel catalogue a simulation is
+    made from, and the identity a log's header records of all of them (``scene`` and ``content``, boundaries.md
+    §6.3)."""
 
     scene: Scene
     materials: MaterialTable
     limits: ActionLimits
     identity: Identity
     body: BodyContent
+    catalogue: FuelCatalogue
 
 
 def _entry(fmt: Format, read: object) -> Entry:
@@ -145,13 +149,14 @@ def build(documents: WorldDocuments, *, tick_us: int) -> WorldInputs:
     actions = ACTION_LIMITS.read(documents.actions, ACTION_LIMITS.name)
     recipes = sorted((RECIPE.read(r, RECIPE.name) for r in documents.recipes), key=lambda r: str(r["name"]))
     table = MaterialTable.from_document(materials)
-    FuelCatalogue(
+    catalogue = FuelCatalogue(
         table,
         Chemistry.from_document(chemistry),
         tuple(Recipe.from_document(r) for r in recipes),
         WorldLimits.from_document(world_limits),
     )  # judged, all or nothing, so the header never names fuel tables their own types refuse
     built = Scene.from_dict(documents.scene)
+    check_ambient(built.ambient_c, catalogue.chemistry)
     body, bodies = _body(documents, built, tick_us=tick_us)
     content = (
         _entry(MATERIAL_TABLE, materials),
@@ -167,4 +172,5 @@ def build(documents: WorldDocuments, *, tick_us: int) -> WorldInputs:
         limits=ActionLimits.from_document(actions),
         identity=Identity(_entry(SCENE, scene), content),
         body=body,
+        catalogue=catalogue,
     )

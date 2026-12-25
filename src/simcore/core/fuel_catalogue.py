@@ -36,10 +36,10 @@ from simcore.core.fuel_fields import (
     sums_to_one,
 )
 from simcore.core.geometry import whole_micrometres
-from simcore.core.limits import WorldLimits
 from simcore.core.materials import MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Bad, Field, Format, MapOf, Nested, Real, Schema, Tagged, Whole, item_count
+from simcore.core.world_limits import WorldLimits
 
 MAX_VARIANTS = 8  # the joint check visits every corner of the variant box: 2**8 = 256 corners at most
 MAX_LENGTH_M = 1000.0  # a scene's extent bound (scene v1), so no recipe admits an object no world could hold
