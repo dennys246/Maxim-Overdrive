@@ -247,17 +247,23 @@ def _fuelled(**entry: object) -> WorldDocuments:
     ids=["unknown recipe", "out of range"],
 )
 def test_a_fuel_entry_its_catalogue_refuses_refuses_the_world(entry: dict[str, object], code: RefusalCode) -> None:
-    """The header never names a scene the build would refuse (review T1): each entry is judged against its recipe."""
+    """Each entry is judged against its recipe before any grid is built (review T1; overlap, extent and the store's
+    limits are construction's, review Ad1)."""
     assert _refused(_fuelled(**entry)).code is code
 
 
 @pytest.mark.xfail(
     strict=True,
     raises=TypeError,
-    reason="6.0b PR (2) is not whole yet (O265; owner, (c), 2026-12-25): Simulation doesn't own the fuel store, so a "
+    reason="6.0b PR (2) is not whole yet (O265; owner, (c), 2026-12-24): Simulation doesn't own the fuel store, so a "
     "scene with fuel passes inputs.build and from_documents builds it with no catalogue or draft. The commit in which "
     "Simulation owns the store (draft and commit, checkpoint, replay) flips it",
 )
 def test_a_world_with_fuel_runs_with_its_fuel_in_the_store() -> None:
-    sim = Simulation.from_documents(_fuelled(), dx_m=0.2, config=T3, needs=no_needs(T3))
+    try:
+        sim = Simulation.from_documents(_fuelled(), dx_m=0.2, config=T3, needs=no_needs(T3))
+    except TypeError as unwired:  # only the precondition this gate names counts as red (review Ad5)
+        if "built with the fuel catalogue and the fuel store's draft" not in str(unwired):
+            raise AssertionError(f"a TypeError this gate does not name: {unwired}") from unwired
+        raise
     assert "kindling" in world_of(sim).grid.regions

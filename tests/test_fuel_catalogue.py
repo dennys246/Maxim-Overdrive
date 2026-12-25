@@ -479,8 +479,8 @@ def test_range_exceeds_limits_a_slab_recipe_admitting_two_millimetres():
     ],
 )
 def test_range_exceeds_limits_any_size_overlap_cannot_see(recipe, kind, size, lowest, what):
-    """fire_solid §1.3 (review P1): a size at or below twice the 1 mm tolerance leaves nothing to overlap once shrunk
-    by half of it on each side, so the object could lie unseen inside a wall; just above it is admitted."""
+    """fire_solid §1.3 (review P1, Pd2): an extent at or below twice the 1 mm tolerance (a rod's diameter, not its
+    radius) is refused, a factor-2 margin over the 1 mm overlap needs to see containment; just above it is admitted."""
 
     def edit(docs: list[dict[str, Any]], low: float = lowest) -> None:
         docs[recipe]["kinds"][kind][size] = [low, docs[recipe]["kinds"][kind][size][1]]

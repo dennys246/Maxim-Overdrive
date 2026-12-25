@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -180,6 +181,56 @@ def test_an_unnamed_solid_primitive_takes_space_too():
     assert _code(_raw(_slab(origin_m=[0.2, 0.1, 0.15]), primitives=[unnamed])) is RefusalCode.SPACE_TAKEN
 
 
+def _slat(across_m: float, axis: int, **change: Any) -> dict[str, Any]:
+    """A concrete slat 0.2 m on its other sides, ``across_m`` thick along ``axis``, from (0.5, 0.4, 0.3)."""
+    lo, hi = [0.5, 0.4, 0.3], [0.7, 0.6, 0.5]
+    hi[axis] = lo[axis] + across_m
+    return {"kind": "box", "name": "slat", "material": "concrete", "min_m": lo, "max_m": hi, **change}
+
+
+def _post(radius_m: float = 0.05, tall_m: float = 0.2, **change: Any) -> dict[str, Any]:
+    post = {"kind": "cylinder", "name": "post", "material": "wood", "center_xy_m": [0.5, 0.5], "radius_m": radius_m}
+    return {**post, "z_m": [0.3, 0.3 + tall_m], **change}
+
+
+_AT_2_MM = [_slat(0.002, 0), _slat(0.002, 1), _slat(0.002, 2), _post(radius_m=0.001), _post(tall_m=0.002)]
+
+
+@pytest.mark.parametrize("thin", _AT_2_MM, ids=["box x", "box y", "box z", "cylinder diameter", "cylinder height"])
+def test_a_solid_primitive_2_mm_across_is_refused_with_or_without_fuel(thin: dict[str, Any]):
+    """fire_solid §1.3 (Ed5, owner 2026-12-24): every extent of a solid primitive exceeds 2 mm, so overlap sees fuel
+    inside it. A scene with no fuel is refused too: the rule is the scene's, read before any entry."""
+    for fuel in ((), (_rod(),)):
+        with pytest.raises(Refused, match=f"solid primitive '{thin['name']}' is 2000 µm across") as caught:
+            Scene.from_dict(_raw(*fuel, primitives=[FLOOR, thin]))
+        assert (caught.value.code, caught.value.field) == (RefusalCode.TOO_SMALL, "primitives")
+
+
+@pytest.mark.parametrize(
+    "thick",
+    [_slat(0.002001, 0), _slat(0.002001, 1), _slat(0.002001, 2), _post(radius_m=0.0010005), _post(tall_m=0.002001)],
+    ids=["box x", "box y", "box z", "cylinder diameter", "cylinder height"],
+)
+def test_a_solid_primitive_a_micrometre_over_2_mm_is_read(thick: dict[str, Any]):
+    assert Scene.from_dict(_raw(_rod(), primitives=[FLOOR, thick])).primitives[1].name == thick["name"]
+
+
+def test_a_stick_through_a_paper_thin_slat_is_refused_by_the_slat():
+    """Ed5's failure scenario: a 0.4 mm slat across the stick's path is under the tolerance, so overlap alone would
+    admit the stick through it; the slat is refused before the stick is judged."""
+    slat = _slat(0.0004, 0, min_m=[0.25, 0.0, 0.2], max_m=[0.2504, 1.0, 0.5])
+    with pytest.raises(Refused, match="'slat' is 400 µm across") as caught:
+        Scene.from_dict(_raw(_rod(), primitives=[FLOOR, slat]))
+    assert caught.value.code is RefusalCode.TOO_SMALL
+
+
+def test_an_unnamed_thin_solid_is_named_by_its_kind_and_thin_air_is_read():
+    unnamed = {k: v for k, v in _post(radius_m=0.001).items() if k != "name"}
+    with pytest.raises(Refused, match="solid primitive 'cylinder' is 2000 µm across"):
+        Scene.from_dict(_raw(primitives=[FLOOR, unnamed]))
+    assert Scene.from_dict(_raw(_rod(), primitives=[FLOOR, _slat(0.0004, 0, material="air")])).fuel
+
+
 # -- building ---------------------------------------------------------------------------------------------------------
 
 
@@ -267,7 +318,7 @@ def test_a_cell_edit_after_a_fuel_insert_in_one_batch_is_refused():
     store = empty_store()
     draft = store.draft()
     late = topology.Paint(np.ones(grid.shape, dtype=np.bool_), "concrete")
-    with pytest.raises(ValueError, match="inserts come last"), constructing(grid):
+    with pytest.raises(TypeError, match="inserts come last"), constructing(grid):
         topology.apply(grid, [insert, late], fuel=draft)
     assert "kindling" not in grid.regions  # the window rolled back
 
@@ -283,13 +334,27 @@ def test_entries_past_the_object_limit_are_refused_before_anything_is_painted(mo
     assert painted == []
 
 
-def test_two_spellings_of_one_placement_store_the_same_geometry_bytes():
-    """The geometry column holds whole micrometres (review D4): the digest will hash its bytes."""
-    spellings = (0.41, float(np.nextafter(0.41, 1.0)))  # two floats one µm rounds alike
-    a, b = (
-        _build(Scene.from_dict(_raw(_rod(origin_m=[0.1, 0.5, z]))))[1].tables.objects["geometry"] for z in spellings
-    )
-    assert a.tobytes() == b.tobytes()
+@pytest.mark.parametrize(
+    ("spell", "value"),
+    [
+        (lambda z: _rod(origin_m=[0.1, 0.5, z]), 0.41),
+        (lambda r: _rod(radius_m=r), 0.01),
+        (lambda length: _rod(length_m=length), 0.3),
+    ],
+    ids=["origin", "radius", "length"],
+)
+def test_two_spellings_of_one_placement_store_the_same_bytes(spell: Callable[[float], dict[str, Any]], value: float):
+    """A placement holds whole micrometres (review D4, Pd1), so every table built from it is the same bytes: the
+    digest will hash them."""
+    spellings = (value, float(np.nextafter(value, 1.0)))  # two floats one µm rounds alike
+    assert spellings[0] != spellings[1]
+    a, b = (_build(Scene.from_dict(_raw(spell(v))))[1].tables for v in spellings)
+    for table in ("objects", "segments", "nodes"):
+        left, right = getattr(a, table), getattr(b, table)
+        assert left.keys() == right.keys()
+        for column in left:
+            assert left[column].tobytes() == right[column].tobytes(), (table, column)
+    assert a.area_m2 == b.area_m2
 
 
 # -- the ambient cap (O179 R1) ----------------------------------------------------------------------------------------

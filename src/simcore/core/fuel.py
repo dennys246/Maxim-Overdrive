@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
 import numpy as np
+import numpy.typing as npt
 
 from simcore.core.fuel_geometry import OVERLAP_TOLERANCE_UM, solid_of
 from simcore.core.fuel_rows import (
@@ -40,23 +41,36 @@ from simcore.core.world_limits import WorldLimits
 
 
 @dataclass(frozen=True)
+class _Built:
+    """An overlap index and the geometry column it was built from (`Tables.solids`)."""
+
+    geometry: npt.NDArray[np.generic]
+    index: OverlapIndex
+
+
+@dataclass(frozen=True)
 class Tables:
     """The three tables and the counter: what the store holds at rest, and what a draft changes. ``area_m2`` is the
     fuel surface, the sum of the segments' areas, kept in insertion order so it is the same float on a rebuild.
-    ``solids`` is derived, never stored: each object's shape, in row order, for the overlap test's broad phase; given
-    tables without it, it is rebuilt from the objects' geometry."""
+    ``solids`` is derived, never stored: each object's shape, in row order, for the overlap test's broad phase. It is
+    kept with the geometry column it was built from and rebuilt, when read, for any other: a column is read-only, so
+    the same array is the same geometry. Tables made with new objects (a restore, ``dataclasses.replace``) can't
+    judge by another table's shapes (review Dd1, Ad6, Wd5), and tables that keep their objects keep it (Fd2)."""
 
     objects: Columns
     segments: Columns
     nodes: Columns
     next_object_id: int
     area_m2: float = 0.0
-    solids: OverlapIndex = field(default_factory=OverlapIndex, compare=False, repr=False)
+    _built: _Built | None = field(default=None, compare=False, repr=False)
 
-    def __post_init__(self) -> None:
-        if len(self.solids) != self.objects_count:
+    @property
+    def solids(self) -> OverlapIndex:
+        if self._built is None or self._built.geometry is not self.objects["geometry"]:
             shapes = (_solid(self.objects, i) for i in range(self.objects_count))
-            object.__setattr__(self, "solids", OverlapIndex(shapes))
+            object.__setattr__(self, "_built", _Built(self.objects["geometry"], OverlapIndex(shapes)))
+        assert self._built is not None  # set just above; for the type checker
+        return self._built.index
 
     @classmethod
     def empty(cls, components: int) -> Tables:
@@ -91,8 +105,9 @@ def _solid(objects: Columns, i: int) -> Solid:
 
 
 def judge(tables: Tables, rows: Rows, limits: WorldLimits) -> None:
-    """Refuse ``rows`` before anything is allocated when the store with them would pass a world limit (§1.3), or the
-    counter is spent (§1.1). Nothing is changed either way."""
+    """Refuse ``rows`` before they are stored when the store with them would pass a world limit (§1.3), or the counter
+    is spent (§1.1). Nothing is changed either way; the rows, one object's, bounded by its kind's largest size, are
+    already built (review A6)."""
     if tables.next_object_id > MAX_OBJECT_ID:
         message = f"no object id is left: the counter reached {MAX_OBJECT_ID} and is never wrapped (fire_solid §1.1)"
         raise Refused(message, code=RefusalCode.OBJECT_IDS_EXHAUSTED)
@@ -117,13 +132,14 @@ def appended(tables: Tables, rows: Rows) -> Tables:
     def joined(old: Columns, new: Columns) -> Columns:
         return frozen_columns({n: np.concatenate([old[n], new[n]]) for n in old})
 
+    objects = joined(tables.objects, rows.objects)
     return Tables(
-        joined(tables.objects, rows.objects),
+        objects,
         joined(tables.segments, rows.segments),
         joined(tables.nodes, rows.nodes),
         next_object_id=int(rows.objects["object_id"][0]) + 1,
         area_m2=tables.area_m2 + rows.area_m2,
-        solids=tables.solids.with_solid(_solid(rows.objects, 0)),
+        _built=_Built(objects["geometry"], tables.solids.with_solid(_solid(rows.objects, 0))),  # one box, no rebuild
     )
 
 

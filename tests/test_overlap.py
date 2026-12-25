@@ -39,6 +39,25 @@ def test_a_solid_thinner_than_the_tolerance_overlaps_nothing() -> None:
     assert not overlaps(thin, box((0, 10 * MM), (0, 10 * MM), (0, 10 * MM)), tol_um=TOL)
 
 
+@pytest.mark.parametrize(("radius_um", "expected"), [(TOL // 2 - 100, False), (TOL // 2, False), (TOL // 2 + 1, True)])
+def test_a_rod_thinner_than_the_tolerance_overlaps_nothing(radius_um: int, expected: bool) -> None:
+    """A rod is shrunk by half the tolerance too: one of radius 0.5 mm or less has nothing left, not a negative radius
+    whose square looks like a rod (review E6; an authored scene post can be 0.4 mm, Ed5), one a micrometre thicker
+    keeps a line inside the box it crosses."""
+    rod = Cylinder(0, (0, 10 * MM), (5 * MM, 5 * MM), radius_um)
+    assert overlaps(rod, box((0, 10 * MM), (0, 10 * MM), (0, 10 * MM)), tol_um=TOL) is expected
+
+
+@pytest.mark.parametrize(("reach_um", "expected"), [(0, False), (1, True)])
+def test_crossed_rods_whose_reach_is_spent_at_the_others_end_do_not_overlap(reach_um: int, expected: bool) -> None:
+    """Review E6: a rod along x whose axis lies exactly its radius before the end of a rod along y shares no point with
+    it (``a2 == 0``, an empty set); a micrometre nearer, it does."""
+    r = 2 * MM
+    along_x = Cylinder(0, (0, 10 * MM), (5 * MM, 0), r)
+    along_y = Cylinder(1, (5 * MM + r - reach_um, 20 * MM), (5 * MM, 0), r)
+    assert overlaps(along_x, along_y, tol_um=0) is expected
+
+
 @pytest.mark.parametrize(("gap_um", "expected"), [(TOL, False), (TOL - 2, False), (TOL + 2, True)])
 def test_a_rod_beside_a_box_overlaps_by_its_disc_against_the_rectangle(gap_um: int, expected: bool) -> None:
     # a rod along x of radius 5 mm, its axis 5 mm - depth outside the box's y = 0 face

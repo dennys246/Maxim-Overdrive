@@ -351,6 +351,16 @@ From 6.0b PR (2)'s review (`reviews/fuel_objects/store_*.md`), for the solid's b
 - **P4, a rod's ends:** a rod's two end discs belong to no segment, 40% of the side area at the stick fixture's
   shortest, thickest rod. The skin (PR (5)) says whether they exchange heat, and the area ledger counts them or names
   the omission.
+For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd6), each a test where it lands:
+- **Simulation owns the store:** the red gate flips, and its test also asserts the store holds the object (Wd6);
+  the store is built from the catalogue, so the limits and components have one holder (A7).
+- **The digest commit (after O275):** the registry declares Topology the fuel tables' writer, `FuelDraft` takes its
+  token and `fuel_pending` retires (A2), each read by a test; `fields.py`'s docstring then says so.
+- **A loader of stored fuel tables (checkpoint, save):** the nodes' density width and an unknown stored kind
+  (`placement_of`) get coded refusals, and their gate rows move from `no input` to `meets` (Td2).
+- **PR (4), `imagine` and the variants:** a spec passes the range check before its object is built, or a size past
+  the range reaches `node_thicknesses_m`'s invariant (Trust delta); a recipe with a variant whose loading isn't
+  written tests `initial_density`'s default (E7).
 
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before

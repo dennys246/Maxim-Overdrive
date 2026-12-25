@@ -1,10 +1,11 @@
 """A scene's ``fuel:`` entries (fire_solid §5.2; scene v3): fuel objects the scene places, each a new region.
 
 An entry names a recipe, an admitted kind (``rod`` or ``slab``), its geometry in metres along x, y or z (O267) and the
-new region it becomes. What the scene alone can judge is judged when it is read: a region name no primitive, spawn or
-other entry has, an object wholly inside the extent (§1.3: one partly outside the world is refused), and no overlap
-past 1 mm with a solid primitive, exactly in µm (`simcore.core.overlap`). What needs the fuel catalogue (the recipe,
-its kinds and their ranges) is judged as the scene is built, when each entry becomes a Topology request (§1.4).
+new region it becomes. What the scene alone can judge is judged when it is read: every solid primitive over 2 mm in
+every extent, so overlap sees inside it; a region name no primitive, spawn or other entry has; an object wholly inside
+the extent (§1.3: one partly outside the world is refused); and no overlap past 1 mm with a solid primitive, exactly in
+µm (`simcore.core.overlap`). What needs the fuel catalogue (the recipe, its kinds and their ranges) is judged as the
+scene is built, when each entry becomes a Topology request (§1.4).
 
 Against solid primitives as authored: a later air primitive carving one isn't subtracted, so an entry in a carved
 gap is refused. Present geometry with craters is subcell_solids §4.1's, after S1.
@@ -18,10 +19,10 @@ from dataclasses import dataclass
 from simcore.core.checks import entity_key, shown
 from simcore.core.chemistry import ZERO_C_K, Chemistry
 from simcore.core.fuel_catalogue import FuelCatalogue, first_node_m
-from simcore.core.fuel_geometry import OVERLAP_TOLERANCE_UM, ROD, SLAB, Placement, axis_of, solid_of
+from simcore.core.fuel_geometry import OVERLAP_TOLERANCE_UM, ROD, SEEN_EXTENT_UM, SLAB, Placement, axis_of, solid_of
 from simcore.core.fuel_rows import NewObject
 from simcore.core.geometry import MAX_LENGTH_M, UM_PER_M
-from simcore.core.overlap import Solid
+from simcore.core.overlap import Box, Solid
 from simcore.core.overlap_index import OverlapIndex
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.regions import REGION_NAME
@@ -70,13 +71,34 @@ class FuelEntry:
         return cls(str(doc["recipe"]), str(doc["region"]), placement)
 
 
+def _seen_by_overlap(what: str, solid: Solid) -> None:
+    """fire_solid §1.3: a solid primitive's every extent (a box's sides, a cylinder's diameter and height) exceeds
+    2 mm in whole micrometres, as a fuel object's does, so overlap sees a fuel object inside it; at 0.4 mm a rod passed
+    through a slat unseen (the 6.0b PR (2) delta review, Ed5; owner, 2026-12-24). The two-cell rule at read is B95."""
+    across = _extents_um(solid)
+    if min(across) <= SEEN_EXTENT_UM:
+        message = (
+            f"solid primitive {shown(what)} is {min(across)} µm across, at or below {SEEN_EXTENT_UM} µm: overlap "
+            "can't see fuel inside it (fire_solid §1.3)"
+        )
+        raise Refused(message, code=RefusalCode.TOO_SMALL, field="primitives")
+
+
+def _extents_um(solid: Solid) -> tuple[int, ...]:
+    if isinstance(solid, Box):
+        return tuple(hi - lo for lo, hi in solid.spans)
+    return (2 * solid.radius, solid.span[1] - solid.span[0])
+
+
 def check_entries(entries: Sequence[FuelEntry], *, extent_m: Sequence[float], taken: set[str],
-                  solids: Sequence[Solid]) -> None:  # fmt: skip
-    """What a scene alone can judge of its fuel entries: each region's name new (``taken`` holds the primitives' and
-    spawns' names under Maxim's rule, and grows), each object inside the extent, and none overlapping a solid primitive
-    by more than 1 mm."""
+                  solids: Sequence[tuple[str, Solid]]) -> None:  # fmt: skip
+    """What a scene alone can judge of its fuel entries: every solid primitive, named or by its kind, thick enough for
+    overlap to see; each region's name new (``taken`` holds the primitives' and spawns' names under Maxim's rule, and
+    grows), each object inside the extent, and none overlapping a solid primitive by more than 1 mm."""
+    for what, solid in solids:
+        _seen_by_overlap(what, solid)
     extent_um = [round(e * UM_PER_M) for e in extent_m]
-    index = OverlapIndex(solids)
+    index = OverlapIndex(s for _, s in solids)
     for entry in entries:
         key = entity_key(entry.region)
         if key in taken:

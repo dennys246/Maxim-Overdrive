@@ -27,7 +27,7 @@ FUEL_GATES: dict[str, Gate] = {
     # a placement refuses an axis off x, y and z, and a coordinate or size not a whole number of micrometres
     **{
         f"src/simcore/core/fuel_geometry.py::{n}": Gate(_V, _STORE, "meets")
-        for n in ("Placement", "axis_of", "coordinate_um", "strips_um", "node_thicknesses_m")
+        for n in ("Placement", "axis_of", "coordinate_um", "strips_um")
     },
     # what a placement derives, after it has refused
     **{
@@ -35,6 +35,7 @@ FUEL_GATES: dict[str, Gate] = {
         for n in (
             "Axis",
             "Axis.unit",
+            "node_thicknesses_m",  # its raises are invariants no input reaches (delta review Td2)
             "Placement.box_um",
             "Placement.depth_m",
             "Placement.face_axis",
@@ -46,8 +47,10 @@ FUEL_GATES: dict[str, Gate] = {
     # the store: the world limits, the counter and fuel against fuel refuse an object before anything is appended
     **{
         f"src/simcore/core/fuel.py::{n}": Gate(_V, _STORE, "meets")
-        for n in ("judge", "FuelDraft.admit", "FuelDraft.append", "FuelDraft.refuse_past_objects", "FuelStore")
+        for n in ("judge", "FuelDraft.admit", "FuelDraft.refuse_past_objects")
     },
+    # their raises are invariants no input reaches until a save loader or `imagine` does (delta review Td2)
+    **{f"src/simcore/core/fuel.py::{n}": Gate(_V, _STORE, "no input") for n in ("FuelDraft.append", "FuelStore")},
     **{
         f"src/simcore/core/fuel.py::{n}": Gate(_V, _STORE, "no input")
         for n in (
@@ -65,6 +68,7 @@ FUEL_GATES: dict[str, Gate] = {
             "Tables.objects_count",
             "Tables.padded_nodes",
             "Tables.segments_count",
+            "Tables.solids",
             "Tables.widest_part",
         )
     },

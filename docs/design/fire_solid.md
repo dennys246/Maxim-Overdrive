@@ -57,17 +57,17 @@ The tables are column-major numpy arrays, registered and sorted by integer key:
 
 ### 1.2 Segments and nodes
 
-- **A segment is a strip,** 0.02 m along a rod, or 0.02 m along a slab's length spanning its width, fixed in metres per
-  recipe class, from the origin, the last the remainder: ⌈L/ℓ⌉ in whole micrometres (F13), as integers.
-- **In 6.1 a segment flips whole at flash.** Its area and node profile move to the ignited part as a copy, so the
-  front moves segment by segment. Partial transfer, with an enthalpy merge, is 6.2's (DP FS-S9). A zero-area part
-  keeps its profile and is skipped; no flux is ever a mass rate over a vanishing area.
+- **A segment is a 0.02 m strip** along a rod, or along a slab's length spanning its width, fixed in metres per recipe
+  class, from the origin, the last the remainder: ⌈L/ℓ⌉ in whole micrometres (F13), as integers.
+- **In 6.1 a segment flips whole at flash.** Its area and node profile move to the ignited part, so the front moves
+  segment by segment. Partial transfer, with an enthalpy merge, is 6.2's (DP FS-S9). A zero-area part keeps its profile
+  and is skipped; no flux is ever a mass rate over a vanishing area.
 - **Nodes** are sized per recipe and allocated at insertion, so preheating is kept: the first √(α·1 s) (FDS's rule,
   V), α the least k/(ρc) of the recipe's components and loadings at T∞,max + δ, each next the stated stretch times
   the last. `max_nodes_per_part` of them reach the thickest admitted slab's thickness or rod's radius, or the
-  catalogue refuses it (`node_count`).
-- **Layout:** padded to the largest node count with decoupled identity rows, bit-identical to unpadded (D, DP probe
-  f); the padded fraction is a work counter.
+  catalogue refuses it (`node_count`). A rod's nodes are cylindrical shells.
+- **Layout:** padded to the largest node count with decoupled identity rows, bit-identical to unpadded (DP probe f); the
+  padded fraction is a work counter.
 
 ### 1.3 Representation, overlap, regions and limits
 
@@ -80,18 +80,19 @@ fire law; a burning wall is out of Phase 1, a Known gap (D-S4).
   judged on its geometry, never its box: today's box footprint refusal (`imagination._within_world_rules`) judges cell
   regions only. Containers come with 6.2's bed.
 - Overlap with any part is `space_taken`.
-- An object partly outside the world is refused. Admitted sizes exceed 2 mm, so overlap sees containment.
+- An object partly outside the world is refused. Fuel's and solid primitives' extents exceed 2 mm, so overlap sees
+  containment.
 
 **Contact** between a segment face and a solid region's present face (`subcell_solids.md` §4.1; before S1, its authored
 primitives) needs a separation ≤ 1 mm and an overlap over 1 mm along each face axis, in integer micrometres (F13; D,
-DP FS-S2). `holds_fuel` uses the same metric threshold. It has no 6.0–6.1 consumer, so it is built with its first (6.2);
+DP FS-S2). `holds_fuel` uses the same metric threshold. It has no 6.0–6.1 consumer; 6.2, its first, builds it;
 6.1b's `kindle` uses geometry.
 
 **Regions.** In 6.0–6.1 each fuel object names a new region (a scene's `region:` must not exist yet; a spec's `name`, as
 today), its row `solid` on both routes, its footprint the object's box in µm. Mixed regions come with
 `subcell_solids.md` S1 (its §4.3).
 
-**World limits** (`data/world/limits.yaml`; structure's in `subcell_solids.md` §3.1) are checked before allocation by
+**World limits** (`data/world/limits.yaml`; structure's in `subcell_solids.md` §3.1) are checked before storing, by
 scene build and `judge`:
 
 | Limit | Value | Basis |
@@ -338,7 +339,7 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 - **`FuelCatalogue`** (`core/fuel_catalogue.py`), all or nothing, gate row, refuses each with a test:
   `dangling_reference`; `name_in_two_namespaces` (materials, components, species, recipes; Wire N-S6);
   `duplicate_id`; `variant_bounds` (min > max, default outside, two variants on one loading, a written loading off its
-  default; recipe-level); `range_exceeds_limits` (each kind's largest object, slabs ≤ 2 mm); `joint_loading` at every
+  default; recipe-level); `range_exceeds_limits` (each kind's largest object, sizes ≤ 2 mm); `joint_loading` at every
   corner (loadings past the void, bulk density within a derived tolerance); retention caps (a skeleton that can
   become liquid; loadings as their least dense liquid); `node_count` (§1.2).
 - **Recipes load in sorted file name order,** ids from the files. Game recipes arrive with step 8's `content/`; engine

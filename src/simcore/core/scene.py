@@ -422,10 +422,10 @@ class Scene:
                 )
 
     def _check_fuel(self) -> None:
-        """Each fuel entry's new region named once among the primitives, spawns and entries, inside the extent, and
-        clear of every solid primitive (``scene_fuel.check_entries``)."""
+        """Every solid primitive thick enough for overlap to see, and each fuel entry's new region named once among the
+        primitives, spawns and entries, inside the extent, and clear of every solid primitive (``check_entries``)."""
         taken = {entity_key(p.name) for p in self.primitives if p.name} | {entity_key(s.name) for s in self.spawns}
-        solids = [p.solid() for p in self.primitives if p.material != "air"]
+        solids = [(p.name or p.kind, p.solid()) for p in self.primitives if p.material != "air"]
         check_entries(self.fuel, extent_m=self.extent_m, taken=taken, solids=solids)
 
     def _check_items_in_open_space(self) -> None:

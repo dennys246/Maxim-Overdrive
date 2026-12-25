@@ -13,7 +13,7 @@ from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from maxim_overdrive import data
-from simcore.core import topology
+from simcore.core import fuel, topology
 from simcore.core.fuel import FuelDraft, FuelStore, Tables, appended, judge
 from simcore.core.fuel_catalogue import Recipe, first_node_m, node_reach_m
 from simcore.core.fuel_geometry import (
@@ -37,7 +37,7 @@ from simcore.core.fuel_rows import (
     placement_of,
 )
 from simcore.core.grid import MaterialGrid
-from simcore.core.overlap import Box, Cylinder
+from simcore.core.overlap import Box, Cylinder, overlaps
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import constructing
 from simcore.core.world_limits import WorldLimits
@@ -431,6 +431,62 @@ def test_tables_given_without_their_solids_rebuild_them_and_still_refuse_an_over
     assert refused.value.code is RefusalCode.SPACE_TAKEN
 
 
+def test_the_broad_phase_sends_no_far_solid_to_the_exact_test_and_an_append_adds_one_box(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review Ed1: the broad phase and the index grown by appends are what make the build linear (F2); with either
+    deleted the answers stay right and only these counts see it."""
+    counts = {"exact": 0, "solid": 0}
+
+    def counted(name: str, real: Callable[..., Any]) -> Callable[..., Any]:
+        def call(*args: Any, **kwargs: Any) -> Any:
+            counts[name] += 1
+            return real(*args, **kwargs)
+
+        return call
+
+    monkeypatch.setattr("simcore.core.overlap_index.overlaps", counted("exact", overlaps))
+    monkeypatch.setattr(fuel, "_solid", counted("solid", fuel._solid))
+    draft = _store().draft()
+    for k in range(20):
+        _insert(draft, _rod_at(0.05 + 0.08 * k))  # 1 cm rods 8 cm apart: no two boxes near
+    assert counts == {"exact": 0, "solid": 20}
+
+
+def test_an_overlap_refusal_names_the_object_it_overlaps() -> None:
+    """Review Ed3: the id is the overlapped row's, not the first row's."""
+    draft = _store().draft()
+    for y in (0.1, 0.5, 0.9):
+        _insert(draft, _rod_at(y))
+    with pytest.raises(Refused, match="overlaps fuel object 2 by"):
+        draft.admit(_new(_rod_at(0.5)))
+
+
+def test_tables_replaced_at_the_same_count_judge_overlap_by_their_own_objects() -> None:
+    """A table made by ``dataclasses.replace`` can't carry another table's index (review Dd1, Ad6, Wd5): one object
+    swapped for another at the same count is judged by the new object's shape, not the old one's."""
+    here, there = _store().draft(), _store().draft()
+    _insert(here, _rod_at(1.0))
+    _insert(there, _rod_at(2.0))
+    assert len(here.tables.solids) == 1  # read, so the index the replace starts from is built
+    t = there.tables
+    swapped = dataclasses.replace(here.tables, objects=t.objects, segments=t.segments, nodes=t.nodes)
+    with pytest.raises(Refused) as refused:
+        FuelDraft(swapped, LIMITS, COMPONENTS).admit(_new(_rod_at(2.0)))
+    assert refused.value.code is RefusalCode.SPACE_TAKEN
+    FuelDraft(swapped, LIMITS, COMPONENTS).admit(_new(_rod_at(1.0)))  # the old shape no longer stands there
+
+
+def test_tables_that_keep_their_objects_keep_their_overlap_index() -> None:
+    """A write that leaves the objects alone (the solid law's nodes, each tick) doesn't rebuild the index (review
+    Fd2): it is kept with the geometry column it was built from."""
+    draft = _store().draft()
+    _insert(draft, _rod_at(1.0))
+    _insert(draft, _rod_at(2.0))
+    t = draft.tables
+    assert dataclasses.replace(t, nodes=t.nodes).solids is t.solids
+
+
 def test_a_coordinate_is_whole_micrometres_within_the_largest_length() -> None:
     assert coordinate_um(-0.25, "x") == -250_000
     cases = ((0.0000005, RefusalCode.OUT_OF_RANGE), (1e9, RefusalCode.OUT_OF_RANGE), (math.nan, RefusalCode.NOT_FINITE))
@@ -460,3 +516,27 @@ def test_more_objects_at_once_than_the_store_has_room_for_are_refused() -> None:
     with pytest.raises(Refused) as refused:
         draft.refuse_past_objects(2)
     assert refused.value.code is RefusalCode.WORLD_LIMIT_OBJECTS
+
+
+@pytest.mark.parametrize("radius_m", [0.002, 0.01, 0.02])
+def test_a_rods_nodes_as_cylindrical_shells_hold_its_volume(radius_m: float) -> None:
+    """fire_solid §1.2 (review P2): a rod's node is the cylindrical shell between its depths. Read so, the stored rows
+    hold the rod's volume, πr²L for length L, to rounding; read as planar thickness times the segment's side area they
+    would hold 2πr²L, twice it."""
+    placement = _rod_at(1.0, radius_m)
+    rows = _rows(1, placement)
+    seg, nodes = rows.segments, rows.nodes
+    shells = planar = 0.0
+    for s in range(len(seg["seg"])):
+        length = float(seg["area"][s]) / (2 * math.pi * radius_m)  # a strip's side is 2πr times its length
+        mine = (nodes["seg"] == seg["seg"][s]) & (nodes["part"] == 0)  # the unignited part holds the whole area
+        outer = radius_m
+        for t in nodes["thickness"][mine]:
+            inner = outer - float(t)
+            shells += math.pi * (outer * outer - inner * inner) * length
+            planar += float(t) * float(seg["area"][s])
+            outer = inner
+        assert abs(outer) < 1e-12  # the profile reaches the axis
+    volume = math.pi * radius_m * radius_m * placement.length_m
+    assert shells == pytest.approx(volume, rel=1e-12)
+    assert planar == pytest.approx(2 * volume, rel=1e-12)

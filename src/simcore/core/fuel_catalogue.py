@@ -35,7 +35,7 @@ from simcore.core.fuel_fields import (
     names_once,
     sums_to_one,
 )
-from simcore.core.fuel_geometry import OVERLAP_TOLERANCE_UM
+from simcore.core.fuel_geometry import SEEN_EXTENT_UM
 from simcore.core.geometry import UM_PER_M, whole_micrometres
 from simcore.core.materials import MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
@@ -323,10 +323,11 @@ def _within_limits(cat: FuelCatalogue) -> None:
 
 
 def _seen_by_overlap(name: str, kind: str, ranges: Mapping[str, tuple[float, float]]) -> None:
-    """fire_solid §1.3: every admitted size, a rod's diameter among them, exceeds twice the overlap tolerance. One
-    thinner, shrunk by half the tolerance on each side, would leave nothing to overlap, so it could lie unseen inside
-    a wall or another object (the 6.0b PR (2) review, P1)."""
-    least = 2 * OVERLAP_TOLERANCE_UM / UM_PER_M
+    """fire_solid §1.3: every admitted extent across an object (a slab's sizes, a rod's length and diameter, not its
+    radius) exceeds twice the overlap tolerance. Shrunk by half the tolerance on each side, an extent ``s`` keeps
+    ``s - tol`` inside, so overlap sees containment for any ``s`` above 1 mm; 2 mm is a factor-2 margin over that, as
+    subcell_solids §2.2 keeps (the 6.0b PR (2) review, P1 and Pd2)."""
+    least = SEEN_EXTENT_UM / UM_PER_M
     for size, (lo, _) in ranges.items():
         across = 2.0 * lo if size == "radius_m" else lo
         if across <= least:

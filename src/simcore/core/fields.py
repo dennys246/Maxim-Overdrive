@@ -8,7 +8,8 @@ Every reader takes its fields from here (§6): the cell store makes one array pe
 each, the snapshot draws each field's channels (`simcore.protocol.encoding`, which owns the channels' names, O119) and
 the per-tick digest hashes each digested one (`simcore.core.tick_digest`), so a field added here appears in all four.
 The keyed fuel tables (fire_solid §1.1) are declared reserved since 6.0a, as world_model §7 reserves its channels:
-named, typed and owned here, with no storage and no writer until 6.0b builds `FuelStore`. The body tables (5b) and the
+named, typed and owned here. 6.0b's `FuelStore` stores them (PR (2)); they have no writer here until the commit
+that gives Topology the store's token (6.0b PR (2)'s digest commit, after O275). The body tables (5b) and the
 save's column (step 9) join as their steps land.
 """
 

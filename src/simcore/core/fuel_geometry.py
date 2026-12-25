@@ -52,7 +52,11 @@ def node_thicknesses_m(depth_m: float, first_m: float, stretch: float, most: int
 
 ROD, SLAB = "rod", "slab"
 AXES = ("x", "y", "z")
+_SIZES = ("length", "second", "third")
 OVERLAP_TOLERANCE_UM = 1000  # fire_solid §1.3: overlap past 1 mm is space taken (subcell_solids §4.1's tolerance)
+# fire_solid §1.3: every extent overlap judges (a fuel object's, a solid primitive's) exceeds this, so it sees
+# containment: shrunk by half the tolerance on each side, an extent s keeps s - tol inside; twice that is the margin
+SEEN_EXTENT_UM = 2 * OVERLAP_TOLERANCE_UM
 
 
 @dataclass(frozen=True)
@@ -103,10 +107,12 @@ class Placement:
         if self.kind == SLAB and self.axes[0].index == self.axes[1].index:
             message = f"a slab's length and width axes must differ, got two along {AXES[self.axes[0].index]}"
             raise Refused(message, code=RefusalCode.BAD_AXIS)
-        for i, c in enumerate(self.origin_m):
-            coordinate_um(c, f"a fuel object's origin_m[{i}]")
-        for n, s in zip(("length", "second", "third"), self.size_m, strict=False):
-            whole_micrometres(s, f"a {self.kind}'s {n} size")
+        origin = (coordinate_um(c, f"a fuel object's origin_m[{i}]") for i, c in enumerate(self.origin_m))
+        sizes = (whole_micrometres(s, f"a {self.kind}'s {n} size") for n, s in zip(_SIZES, self.size_m, strict=False))
+        # held as their whole micrometres in metres, so two spellings of one placement are one placement, and every
+        # row built from it (geometry, strips, nodes, areas) is the same bytes (6.0b PR (2) review, D4 and Pd1)
+        object.__setattr__(self, "origin_m", tuple(um / UM_PER_M for um in origin))
+        object.__setattr__(self, "size_m", tuple(um / UM_PER_M for um in sizes))
 
     @property
     def length_m(self) -> float:

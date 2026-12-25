@@ -91,7 +91,7 @@ def apply(grid: MaterialGrid, requests: Iterable[Request], *, fuel: FuelDraft | 
         for request in requests:
             if inserting and not isinstance(request, InsertFuel):
                 message = f"a {kind_of(request)} request follows a fuel insert: inserts come last in a batch (§1.4)"
-                raise ValueError(message)
+                raise TypeError(message)  # a programming error: no input orders a batch
             if isinstance(request, Destroy):
                 destroyed += grid.destroy(request.mask)
             elif isinstance(request, Paint):

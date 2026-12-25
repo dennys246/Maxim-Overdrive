@@ -157,8 +157,9 @@ def build(documents: WorldDocuments, *, tick_us: int) -> WorldInputs:
     )  # judged, all or nothing, so the header never names fuel tables their own types refuse
     built = Scene.from_dict(documents.scene)
     check_ambient(built.ambient_c, catalogue.chemistry)
-    requests(built.fuel, catalogue, ambient_c=built.ambient_c)  # each entry against its recipe, so the header never
-    # names a scene the build would refuse
+    requests(built.fuel, catalogue, ambient_c=built.ambient_c)  # each entry against its recipe, before any grid is
+    # built; overlap, the world's extent and the store's limits are judged at construction. A header names only a
+    # built simulation's world (`recorder.header_of`), so it never names a scene the build refuses
     body, bodies = _body(documents, built, tick_us=tick_us)
     content = (
         _entry(MATERIAL_TABLE, materials),

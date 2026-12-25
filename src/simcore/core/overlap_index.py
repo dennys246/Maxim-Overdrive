@@ -4,8 +4,10 @@
 primitives took about a minute to read (the 6.0b PR (2) review, F2 and F3). Each solid lies inside its axis-aligned box,
 and a solid shrunk by half the tolerance lies inside its box shrunk by as much, so two solids can overlap by more than
 the tolerance only if their boxes, each shrunk by half of it, share an interior point. That is one vectorised test
-over every box at once; the exact test then runs on the few that pass. The answer is the exact test's, unchanged: the
-box test only skips pairs the exact test would clear.
+over every box at once; the exact test then runs on those that pass. The answer is the exact test's, unchanged: the
+box test only skips pairs the exact test would clear. Few pass for disjoint, catalogue-sized fuel; a scene can make
+every pair pass (rods and boxes in the corners of each other's squares: 16.8 M exact tests, about 95 s, at the caps;
+B94, the delta review's Fd1).
 
 Integers throughout (µm), so it is the same on every machine. An index is immutable: `with_solid` returns a new one.
 """
