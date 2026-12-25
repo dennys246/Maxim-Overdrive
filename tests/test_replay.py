@@ -8,7 +8,12 @@ The golden is recorded in CI's pinned Linux image (O152, O153): across machines 
 recording's, and a Linux job on GitHub Actions requires every entry its image and lock fix to match, so a drifted
 image shows red. Regenerate it only on a recorded content or environment change, in a commit that says which (§6.3),
 with ``python -m tests.test_replay`` run inside a linux/amd64 ``ubuntu:26.04`` container on the locked stack, the
-image ``.github/workflows/test.yml`` pins.
+image ``.github/workflows/test.yml`` pins. The route that works on an arm64 Mac's Docker (2026-12-24): pack the tracked
+files, ``spikes/`` excluded, with ``COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs``; in the container install
+``python3.14`` and ``python3.14-venv``, and unpack with Python's ``tarfile`` (``extractall(..., filter="data")``),
+because GNU tar under amd64 emulation fails "Function not implemented" on almost every file; make a venv, install
+``-c constraints/py3.14.txt -e '.[dev]'``, record twice and ``cmp`` the two logs. Then run this file's golden test in
+the same image: its bits match there, so it asserts ``exact`` on every tick.
 """
 
 from __future__ import annotations

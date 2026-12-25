@@ -589,7 +589,7 @@ def test_a_body_beside_a_fire_books_the_radiant_flux_it_absorbs():
     """O274: in the shipped session's fires (the pilot kindled at the south wall, its bodies a metre or two away),
     every tick a source burns books a positive `irradiance` term for each body (`bodies.md` §8.2)."""
     sim, schedule = start(needs=data.needs(T3.tick_us)), session()
-    burning = []
+    burning: list[float] = []
     for tick in range(1, TICKS + 1):
         report = sim.step(schedule.get(tick, []))
         if world_of(sim).sources:

@@ -238,6 +238,20 @@ def test_the_skin_radiates_over_its_archetype_s_radiating_fraction_of_its_area()
     assert store.read(SKIN, 1).tolist() == advance(before, col, np.array([0.6, 0.0]), RES, 0.1).tolist()
 
 
+def test_only_a_narrowed_law_books_the_ledger_and_only_its_own_terms():
+    """`bodies.md` §8.2: a term is booked by the store law that moves the heat, narrowed as itself, and is one of the
+    ledger's terms; an unnarrowed booking and a term the ledger doesn't name are refused, and nothing is booked."""
+    from simcore.core import physics  # noqa: PLC0415 - the store token's holder, only to narrow as it does
+
+    store = _store(joined=True)
+    with pytest.raises(UndeclaredWriter, match="only a narrowed store law"):
+        store.book("reservoir", 1, -1.0)
+    with store.narrow(physics._STORE_TOKEN, "tissue"), pytest.raises(ValueError, match="'radiant'"):
+        store.book("radiant", 1, 1.0)
+    assert 1 not in store.booked or "radiant" not in store.booked[1]
+    assert "reservoir" not in store.booked.get(1, {})
+
+
 def test_exchanges_land_in_code_point_order_whatever_order_they_were_registered_in():
     assert Tissue((), RES, ("b.heat", "a.heat")).exchanges == ("a.heat", "b.heat")
     assert Tissue((), RES, ("b.heat", "a.heat")).writes == ("a.heat", "b.heat", SKIN)
