@@ -48,7 +48,7 @@ ENDERS = (APPLIER, HELD, STAGE2, MOTION)
 # The world-edit requests each law may hand Topology (§5.1), by kind. Topology writes its fields on these laws' behalf,
 # so a lane's producers count a requesting law upstream of every field Topology writes (O195), and the orchestrator
 # refuses a law's request of a kind not listed here (`simcore.core.physics`).
-REQUEST_KINDS = ("destroy", "paint", "name_region")
+REQUEST_KINDS = ("destroy", "paint", "name_region", "insert_fuel")
 REQUESTS = MappingProxyType({"damage.loads": ("destroy",), "damage.thermal": ("destroy",)})
 
 

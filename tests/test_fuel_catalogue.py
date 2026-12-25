@@ -46,9 +46,9 @@ from simcore.core.fuel_fields import (
     names_once,
     sums_to_one,
 )
-from simcore.core.limits import WORLD_LIMITS, WorldLimits
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Real, Schema, Text
+from simcore.core.world_limits import WORLD_LIMITS, WorldLimits
 
 FIRE = Path(__file__).parent / "fixtures" / "fire"
 DATA = Path(__file__).resolve().parents[1] / "data"

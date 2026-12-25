@@ -74,10 +74,11 @@ class Kindled:
             for t in targets
         ]
         scene = {
-            "version": 2,
+            "version": 3,
             "extent_m": [3.0, 3.0, 2.0],
             "spawns": spawns,
             "items": [],
+            "fuel": [],
             "primitives": [_BOXES["crate"], *([_BOXES["wall"]] if WALL in targets else [])],
         }
         types = {**docs.item_types, "torch": _torch(power_w, radius_m)}

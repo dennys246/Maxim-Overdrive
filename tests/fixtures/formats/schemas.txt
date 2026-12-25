@@ -414,7 +414,7 @@ recipe v0 held_by_others=False content=True old={}
   recipe.provenance.bulk_density_kg_m3.source: Citation Citation(max_chars=512) (required)
 rig profile v1 held_by_others=False content=True old={0: 'refused'}
   rig profile.name: Text Text(max_chars=128, reserved=()) (required)
-scene v2 held_by_others=False content=True old={0: 'refused', 1: 'refused'}
+scene v3 held_by_others=False content=True old={0: 'refused', 1: 'refused', 2: 'refused'}
   scene reserved ['gaps', 'vents', 'zones']
   scene.extent_m: Vector Vector(n=3, bound=1000.0, positive=True) (required)
   scene.ambient_c: Real Real(lo=-273.15, hi=3000.0, lo_open=True) (optional, default 20.0)
@@ -436,6 +436,21 @@ scene v2 held_by_others=False content=True old={0: 'refused', 1: 'refused'}
   scene.items: ListOf max 64 (required)
   scene.items.type: Identity Identity(max_chars=64) (required)
   scene.items.at_m: Vector Vector(n=3, bound=1000.0, positive=False) (required)
+  scene.fuel: ListOf max 4096 (required)
+  scene.fuel[kind=rod].recipe: Text Text(max_chars=128, reserved=()) (required)
+  scene.fuel[kind=rod].region: Text Text(max_chars=128, reserved=('aut', 'player', 'self')) (required)
+  scene.fuel[kind=rod].origin_m: Vector Vector(n=3, bound=1000.0, positive=False) (required)
+  scene.fuel[kind=rod].axis: Vector Vector(n=3, bound=1000.0, positive=False) (required)
+  scene.fuel[kind=rod].length_m: Real Real(lo=0.0, hi=1000.0, lo_open=True) (required, units m)
+  scene.fuel[kind=rod].radius_m: Real Real(lo=0.0, hi=1000.0, lo_open=True) (required, units m)
+  scene.fuel[kind=slab].recipe: Text Text(max_chars=128, reserved=()) (required)
+  scene.fuel[kind=slab].region: Text Text(max_chars=128, reserved=('aut', 'player', 'self')) (required)
+  scene.fuel[kind=slab].origin_m: Vector Vector(n=3, bound=1000.0, positive=False) (required)
+  scene.fuel[kind=slab].length_axis: Vector Vector(n=3, bound=1000.0, positive=False) (required)
+  scene.fuel[kind=slab].width_axis: Vector Vector(n=3, bound=1000.0, positive=False) (required)
+  scene.fuel[kind=slab].length_m: Real Real(lo=0.0, hi=1000.0, lo_open=True) (required, units m)
+  scene.fuel[kind=slab].width_m: Real Real(lo=0.0, hi=1000.0, lo_open=True) (required, units m)
+  scene.fuel[kind=slab].thickness_m: Real Real(lo=0.0, hi=1000.0, lo_open=True) (required, units m)
 world limits v0 held_by_others=False content=True old={}
   world limits reserved ['structure']
   world limits.fuel: Nested  (required)

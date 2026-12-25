@@ -414,6 +414,7 @@ CORE_PUBLIC_SURFACE = {
     "simcore.core.materials",
     "simcore.core.chemistry",  # step 6.0a: fire's data types, which the file gates build
     "simcore.core.fuel_catalogue",  # step 6.0a: recipes and the catalogue over every fuel table
+    "simcore.core.world_limits",  # step 6.0b: the world's fuel limits, apart from the action limits, a file gate's
     "simcore.core.checks",
     "simcore.core.refusals",  # the closed vocabulary every refusal answers in
     "simcore.core.schema",  # the format declarations and their one reader, which the file gates and tiers apply
@@ -435,6 +436,7 @@ CORE_PUBLIC_SURFACE = {
 MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
     "simcore.core.chemistry",  # fire's data reaches an NPC through the world's state, never its files' types
     "simcore.core.fuel_catalogue",
+    "simcore.core.world_limits",
     "simcore.core.converters",
     "simcore.core.text",
     "simcore.core.materials",

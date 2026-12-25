@@ -6,8 +6,9 @@ object is made of the same cells, burns and breaks like anything else, and needs
 
 A cell belongs to a primitive when its centre lies inside it; later primitives overwrite earlier ones.
 
-The scene file is format ``SCENE`` (v1: world_model F13's strict reader plus the bodies' ``spawns``, tile §1.3). Its
-fields are declared once, below, and read by ``simcore.core.schema``; the primitives' constructors run the same rules.
+The scene file is format ``SCENE`` (v3: world_model F13's strict reader, the bodies' ``spawns`` and ``items``, tile
+§1.3, and ``fuel``, fire_solid §5.2, whose entries are ``simcore.core.scene_fuel``'s). Its fields are declared once,
+below, and read by ``simcore.core.schema``; the primitives' constructors run the same rules.
 """
 
 from __future__ import annotations
@@ -18,14 +19,17 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from simcore.core import topology
+from simcore.core import overlap, topology
 from simcore.core.checks import MAXIM_TARGET_ALIASES, entity_key, shown
 from simcore.core.fields import CONSTRUCTION
+from simcore.core.fuel import FuelDraft
+from simcore.core.fuel_catalogue import FuelCatalogue
 from simcore.core.geometry import MAX_LENGTH_M, Mask, Point, whole_micrometres
 from simcore.core.grid import MaterialGrid
 from simcore.core.materials import MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.regions import REGION_NAME, Bounds, Footprint
+from simcore.core.scene_fuel import FUEL_ENTRIES, FuelEntry, check_entries, requests
 from simcore.core.schema import Field, Format, Identity, ListOf, Nested, Real, Schema, Tagged, Text, Vector, Whole
 from simcore.core.writers import claim
 
@@ -99,6 +103,11 @@ class Box:
         """Whether the authored box holds the point, in whole micrometres, half-open as its mask (O237 R2)."""
         return all(_um(a) <= c < _um(b) for a, b, c in zip(self.min_m, self.max_m, at_um, strict=True))
 
+    def solid(self) -> overlap.Box:
+        """The authored box in whole micrometres, as fuel objects are judged against it exactly."""
+        lo, hi = self.min_m, self.max_m
+        return overlap.Box(((_um(lo[0]), _um(hi[0])), (_um(lo[1]), _um(hi[1])), (_um(lo[2]), _um(hi[2]))))
+
     @property
     def volume_m3(self) -> float:
         return math.prod(b - a for a, b in zip(self.min_m, self.max_m, strict=True))  # floats: inf, not a warning
@@ -151,6 +160,11 @@ class Cylinder:
         (x, y, z), (cx, cy), r = at_um, self.center_xy_m, _um(self.radius_m)
         dx, dy = x - _um(cx), y - _um(cy)
         return dx * dx + dy * dy < r * r and _um(self.z_m[0]) <= z < _um(self.z_m[1])
+
+    def solid(self) -> overlap.Cylinder:
+        """The authored cylinder in whole micrometres: its axis is z."""
+        (cx, cy), (z0, z1) = self.center_xy_m, self.z_m
+        return overlap.Cylinder(2, (_um(z0), _um(z1)), (_um(cx), _um(cy)), _um(self.radius_m))
 
     @property
     def volume_m3(self) -> float:
@@ -302,17 +316,21 @@ class SceneItem:
 
 
 _V0_REFUSED = (
-    "scene files are repo-only, so an old version is refused, never migrated (step 3b): add its spawns and items and "
-    "set version 2"
+    "scene files are repo-only, so an old version is refused, never migrated (step 3b): add its spawns, items and "
+    "fuel and set version 3"
 )
 _V1_REFUSED = (
-    "scene files are repo-only, so an old version is refused, never migrated (step 3b): add its items (none is an "
-    "empty list) and set version 2"
+    "scene files are repo-only, so an old version is refused, never migrated (step 3b): add its items and its fuel "
+    "(none is an empty list) and set version 3"
+)
+_V2_REFUSED = (
+    "scene files are repo-only, so an old version is refused, never migrated (step 6.0b): add its fuel (none is an "
+    "empty list) and set version 3"
 )
 _LATER = "zones, vents and gaps arrive with a later scene version in Phase 2 (world_model F13)"
 SCENE = Format(
     "scene",
-    2,
+    3,
     Schema(
         (
             Field("extent_m", Vector(3, MAX_EXTENT_M, positive=True)),
@@ -320,10 +338,11 @@ SCENE = Format(
             Field("primitives", PRIMITIVES, required=False, default=()),
             Field("spawns", ListOf(Nested(SPAWN), MAX_SPAWNS)),
             Field("items", ListOf(Nested(ITEM), MAX_SPAWNS)),
+            Field("fuel", FUEL_ENTRIES),
         ),
         reserved={"zones": _LATER, "vents": _LATER, "gaps": _LATER},
     ),
-    refused={0: _V0_REFUSED, 1: _V1_REFUSED},
+    refused={0: _V0_REFUSED, 1: _V1_REFUSED, 2: _V2_REFUSED},
 )
 
 
@@ -334,6 +353,7 @@ class Scene:
     ambient_c: float = 20.0
     spawns: tuple[Spawn, ...] = field(default_factory=tuple)
     items: tuple[SceneItem, ...] = field(default_factory=tuple)
+    fuel: tuple[FuelEntry, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         own = SCENE.schema.by_name
@@ -342,9 +362,11 @@ class Scene:
         object.__setattr__(self, "primitives", tuple(self.primitives))
         object.__setattr__(self, "spawns", tuple(self.spawns))
         object.__setattr__(self, "items", tuple(self.items))
+        object.__setattr__(self, "fuel", tuple(self.fuel))
         self._check_alignment()
         self._check_spawns()
         self._check_items()
+        self._check_fuel()
 
     def _check_alignment(self) -> None:
         """Every extent is a whole number of ``ALIGNMENT_M`` cells, so a scene that builds at one verification grid
@@ -398,6 +420,13 @@ class Scene:
                     code=RefusalCode.OUTSIDE_EXTENT,
                 )
 
+    def _check_fuel(self) -> None:
+        """Each fuel entry's new region named once among the primitives, spawns and entries, inside the extent, and
+        clear of every solid primitive (``scene_fuel.check_entries``)."""
+        taken = {entity_key(p.name) for p in self.primitives if p.name} | {entity_key(s.name) for s in self.spawns}
+        solids = [p.solid() for p in self.primitives if p.material != "air"]
+        check_entries(self.fuel, extent_m=self.extent_m, taken=taken, solids=solids)
+
     def _check_items_in_open_space(self) -> None:
         """No item is placed inside an authored solid (O237 R2; Trust S2): the last primitive that holds its point, as
         the paint order decides, is air or there is none. Judged on the authored shapes, so every grid agrees."""
@@ -411,7 +440,17 @@ class Scene:
                     field="items",
                 )
 
-    def build(self, materials: MaterialTable, *, dx_m: float) -> MaterialGrid:
+    def build(
+        self,
+        materials: MaterialTable,
+        *,
+        dx_m: float,
+        catalogue: FuelCatalogue | None = None,
+        fuel: FuelDraft | None = None,
+    ) -> MaterialGrid:
+        """The grid the scene paints at ``dx_m``, its fuel entries inserted into ``fuel`` (the store's draft, which
+        the caller commits) after every paint, in entry order, in the same construction batch (fire_solid §1.4).
+        A scene with fuel entries needs the catalogue and the draft; one without takes neither."""
         for p in self.primitives:
             if p.material not in materials:
                 raise Refused(
@@ -421,13 +460,22 @@ class Scene:
         _check_no_solid_overlaps(self.primitives)
         self._check_items_in_open_space()
         grid = MaterialGrid.empty(self.extent_m, materials, dx_m=dx_m, ambient_c=self.ambient_c)
-        requests = (  # a generator: each primitive's mask is made as Topology paints it, never all at once
+        paints = (  # a generator: each primitive's mask is made as Topology paints it, never all at once
             topology.Paint(p.mask(grid), p.material, region=p.name, footprint=footprint_of([p]) if p.name else None)
             for p in self.primitives
         )
+        inserts = self._fuel_requests(catalogue, fuel)
         with constructing(grid):
-            topology.apply(grid, requests)
+            topology.apply(grid, (*paints, *inserts), fuel=fuel)
         return grid
+
+    def _fuel_requests(self, catalogue: FuelCatalogue | None, fuel: FuelDraft | None) -> list[topology.InsertFuel]:
+        """Each fuel entry as Topology's request, judged against the catalogue first (``scene_fuel.requests``)."""
+        if not self.fuel:
+            return []
+        if catalogue is None or fuel is None:
+            raise TypeError("a scene with fuel entries is built with the fuel catalogue and the fuel store's draft")
+        return requests(self.fuel, catalogue, ambient_c=self.ambient_c)
 
     @classmethod
     def from_dict(cls, raw: object) -> Scene:
@@ -437,4 +485,5 @@ class Scene:
         prims = tuple(_primitive(p) for p in doc["primitives"])
         spawns = tuple(Spawn.from_document(s) for s in doc["spawns"])
         items = tuple(SceneItem.from_document(i) for i in doc["items"])
-        return cls(doc["extent_m"], prims, doc["ambient_c"], spawns, items)
+        fuel = tuple(FuelEntry.from_document(f) for f in doc["fuel"])
+        return cls(doc["extent_m"], prims, doc["ambient_c"], spawns, items, fuel)

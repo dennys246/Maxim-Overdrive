@@ -24,9 +24,10 @@ from simcore.core.checks import identity_key, shown
 from simcore.core.chemistry import CHEMISTRY, Chemistry
 from simcore.core.fuel_catalogue import RECIPE, Recipe
 from simcore.core.item_types import ITEM_TYPE, ITEM_TYPE_INDEX, MAX_ITEM_TYPES, ItemTypes, type_numbers
-from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
+from simcore.core.limits import ACTION_LIMITS, ActionLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.world_limits import WORLD_LIMITS, WorldLimits
 
 # Each data format is a simcore.core.schema.Format declared beside its type (MATERIAL_TABLE in materials,
 # ACTION_LIMITS in limits, RIG_PROFILE in simcore.protocol.tiers, SCENE in scene), so its version, its keys and its

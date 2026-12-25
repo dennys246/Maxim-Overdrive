@@ -216,6 +216,7 @@ _NAMES_CORE = frozenset({
     "numpy.clip", "numpy.int64", "numpy.maximum", "numpy.meshgrid", "numpy.minimum",  # 5b: the vectorised walk grid
     "numpy.concatenate", "numpy.nonzero", "numpy.zeros_like",  # 5b PR (3a): footfalls batched per leg (Perf SF-1)
     "numpy.ones", "numpy.all", "numpy.rint", "contextlib.AbstractContextManager",  # 5b: legs, needs, wire rows
+    "numpy.repeat", "numpy.stack", "numpy.tile",  # 6.0b: a fuel object's segment and node rows, built whole
 })  # fmt: skip
 
 # the file gate: paths, and strict YAML through a SafeLoader subclass

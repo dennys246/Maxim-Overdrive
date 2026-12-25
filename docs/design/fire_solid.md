@@ -38,7 +38,7 @@ The tables are column-major numpy arrays, registered and sorted by integer key:
 | Table | Key | Columns |
 |---|---|---|
 | `objects` | `object_id` u32 | `recipe_id` u16, `region_id` u16, `kind` u8 (`rod`, `slab`), geometry f64 per kind, `state` u8 (live, burnt out), `removed_kg` f64 |
-| `segments` | (`object_id`, `seg`) | centre, normal, area; per part (unignited, ignited): area, `ignited`, node offset |
+| `segments` | (`object_id`, `seg`) | centre, `orientation` (slab: face normal; rod: axis), area; per part (unignited, ignited): area, `ignited`, node offset |
 | `nodes` | (`object_id`, `seg`, part, node) | T f64 (K); per-component density f64 (kg/m³); thickness f64 (m) |
 | `contact` | (cell, `object_id`, `seg`) | contact area f64 (m²); sorted COO, looked up by `searchsorted` |
 
@@ -46,9 +46,9 @@ The tables are column-major numpy arrays, registered and sorted by integer key:
   wrapped.
 - **Geometry per kind** (owner, 2026-11-22): a `rod` is origin (its axis's start), unit axis, length and radius. A
   `slab` is origin, two unit edge axes, length, width and thickness; its segments lie on the face at origin +
-  thickness·(length axis × width axis). `bed` (6.2) adds its own columns.
-- **Geometry is immutable in 6.0–6.1.** Regression changes node thickness only, and node thickness never feeds
-  `contact`.
+  thickness·(length axis × width axis). `bed` (6.2) adds its own columns. Every axis lies along ±x, ±y or ±z, else
+  `bad_axis` (O267).
+- **Geometry is immutable in 6.0–6.1.** Regression changes node thickness, which never feeds `contact`.
 - **Node densities are the one mass truth.** An inventory is a `bincount` over nodes in key order, never stored.
   `removed_kg` (mass gone as gas) is stored, for `removed_with_mass`.
 - **Burnt-out rows stay,** counted against the limits; removal is 6.2's.
@@ -102,8 +102,7 @@ scene build and `judge`:
 | Objects | 2,000 | `[engineering]` |
 | Contact rows | per object, what it would need at 0.05 m | its geometry |
 
-- **The contact bound is one number at every tier,** so a limit can't refuse at one spacing what it admits at another
-  (Wire S10).
+- **The contact bound is one number at every tier** (Wire S10).
 - **The values are provisional** until 6.1 measures the solid under B5. `imagination.Budget` keeps per-spec limits.
 
 ### 1.4 Insertion and `imagine` within the tick
@@ -361,13 +360,11 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 
 ### 5.3 Refusal codes
 
-In `generated/refusals.md`'s enum, each tested at its gate:
-- **Spec and scene:** `unknown_recipe`, `kind_not_admitted`, `bad_axis`, `unknown_variant`, `variant_out_of_range`,
-  `joint_loading`, and the existing `out_of_range`, `space_taken`, `outside_extent`, `name_taken`, `over_budget`; shared
-  with `subcell_solids.md` §11.3.
-- **Limits:** `world_limit_objects`, `_segments`, `_nodes`, `_area`, `_contact`; `object_ids_exhausted`,
-  `region_ids_exhausted`.
-- **Loaders:** 3b's `bad_version` per file, and §5.1's catalogue codes.
+Codes and producers are `generated/refusals.md` §1's, tested at their gates:
+- **Spec and scene** (shared with `subcell_solids.md` §11.3): recipe, kind, axis, variant, loading, range, space,
+  extent, name, budget; `unknown_variant` and `variant_out_of_range` join with spec v1.
+- **Limits:** world limits, object ids, `region_ids_exhausted`.
+- **Loaders:** per-file versions, §5.1's catalogue codes.
 - **Acts and readings:** `object_only_region` (§2, O215).
 
 ### 5.4 Digest and ledger

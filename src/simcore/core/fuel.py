@@ -1,0 +1,188 @@
+"""The fuel store (fire_solid §1.1 to §1.4): every fuel object, its segments and its nodes, as keyed column tables.
+
+Three tables, each a mapping of column name to a read-only numpy array, rows sorted by key: ``objects`` by
+``object_id``, ``segments`` by (``object_id``, ``seg``), ``nodes`` by (``object_id``, ``seg``, ``part``, ``node``).
+``contact`` (§3.2) is derived and arrives with contact (PR (6)). The nodes are kept unpadded, in key order: the padded
+layout the solid steps (§1.2) is derived from them, so the stored state, its digest and its rebuild don't depend on
+the padding; the padded count is what the world limit judges (``padded_nodes``).
+
+An object enters as a Topology request (§1.4, O216): the batch names its region, then appends its rows, all inside the
+tick's one window. The store changes only through a draft (`FuelStore.draft`) that becomes the store once the window
+has committed, as the item and body tables do, so a tick that raises anywhere changes nothing here. Ids come from the
+persisted counter, which only grows, so rows append in key order; a refusal consumes no id.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+import numpy as np
+
+from simcore.core.fuel_geometry import solid_of
+from simcore.core.fuel_rows import (
+    MAX_OBJECT_ID,
+    OBJECTS,
+    SEGMENTS,
+    Columns,
+    NewObject,
+    Placed,
+    Rows,
+    build_rows,
+    empty_columns,
+    frozen_columns,
+    node_spec,
+    placement_of,
+)
+from simcore.core.overlap import overlaps
+from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.world_limits import WorldLimits
+
+OVERLAP_TOLERANCE_UM = 1000  # fire_solid §1.3: overlap past 1 mm is space taken (subcell_solids §4.1's tolerance)
+
+
+@dataclass(frozen=True)
+class Tables:
+    """The three tables and the counter: what the store holds at rest, and what a draft changes. ``area_m2`` is the
+    fuel surface, the sum of the segments' areas, kept in insertion order so it is the same float on a rebuild."""
+
+    objects: Columns
+    segments: Columns
+    nodes: Columns
+    next_object_id: int
+    area_m2: float = 0.0
+
+    @classmethod
+    def empty(cls, components: int) -> Tables:
+        """No object, the counter at 1 (ids are given from 1), the nodes' density ``components`` wide."""
+        return cls(empty_columns(OBJECTS), empty_columns(SEGMENTS), empty_columns(node_spec(components)), 1)
+
+    @property
+    def objects_count(self) -> int:
+        return len(self.objects["object_id"])
+
+    @property
+    def segments_count(self) -> int:
+        return len(self.segments["seg"])
+
+    @property
+    def nodes_count(self) -> int:
+        return len(self.nodes["node"])
+
+    @property
+    def widest_part(self) -> int:
+        """The most nodes any part holds: the padded layout's width (§1.2)."""
+        return int(self.nodes["node"].max()) + 1 if self.nodes_count else 0
+
+    def padded_nodes(self, *, segments: int, widest: int) -> int:
+        """§1.3's padded node count: every part of every segment padded to the widest part."""
+        return 2 * segments * widest
+
+
+def judge(tables: Tables, rows: Rows, limits: WorldLimits) -> None:
+    """Refuse ``rows`` before anything is allocated when the store with them would pass a world limit (§1.3), or the
+    counter is spent (§1.1). Nothing is changed either way."""
+    if tables.next_object_id > MAX_OBJECT_ID:
+        message = f"no object id is left: the counter reached {MAX_OBJECT_ID} and is never wrapped (fire_solid §1.1)"
+        raise Refused(message, code=RefusalCode.OBJECT_IDS_EXHAUSTED)
+    segments = tables.segments_count + len(rows.segments["seg"])
+    widest = max(tables.widest_part, rows.widest_part)
+    after = (
+        (tables.objects_count + 1, limits.max_objects, "objects", RefusalCode.WORLD_LIMIT_OBJECTS),
+        (segments, limits.max_segments, "segments", RefusalCode.WORLD_LIMIT_SEGMENTS),
+        (tables.padded_nodes(segments=segments, widest=widest), limits.max_padded_nodes, "padded nodes",
+         RefusalCode.WORLD_LIMIT_NODES),
+        (tables.area_m2 + rows.area_m2, limits.max_surface_m2, "m² of fuel surface", RefusalCode.WORLD_LIMIT_AREA),
+    )  # fmt: skip
+    for value, most, what, code in after:
+        if value > most:
+            raise Refused(f"the world would hold {value:g} {what}, past its limit of {most:g}", code=code)
+
+
+def appended(tables: Tables, rows: Rows) -> Tables:
+    """``tables`` with ``rows`` appended (rows only append: ids only grow, so the tables stay sorted), the counter
+    moved past the object's id."""
+
+    def joined(old: Columns, new: Columns) -> Columns:
+        return frozen_columns({n: np.concatenate([old[n], new[n]]) for n in old})
+
+    return Tables(
+        joined(tables.objects, rows.objects),
+        joined(tables.segments, rows.segments),
+        joined(tables.nodes, rows.nodes),
+        next_object_id=int(rows.objects["object_id"][0]) + 1,
+        area_m2=tables.area_m2 + rows.area_m2,
+    )
+
+
+class FuelDraft:
+    """The store as the open window's one writer, Topology, changes it. Only `FuelStore.draft` makes one."""
+
+    def __init__(self, tables: Tables, limits: WorldLimits, components: tuple[str, ...]) -> None:
+        self.tables, self._limits, self._components = tables, limits, components
+
+    @property
+    def next_object_id(self) -> int:
+        return self.tables.next_object_id
+
+    def admit(self, new: NewObject) -> Rows:
+        """``new``'s rows under the next id, judged against the limits and the fuel already placed, with every
+        earlier request in the batch counted (§1.4); nothing is appended yet, so its region can be named only once
+        it is admitted. Its ``region_id`` is 0 until `append` gives it one."""
+        placed = Placed(self.next_object_id, new.recipe, 0, new.placement, new.t_k, new.first_node_m)
+        rows = build_rows(placed, self._components, node_base=self.tables.nodes_count)
+        judge(self.tables, rows, self._limits)
+        self._refuse_overlap(rows)
+        return rows
+
+    def append(self, rows: Rows, *, region_id: int) -> None:
+        """Append rows `admit` returned, in the region Topology named for them. Nothing may come between: rows admitted
+        against another state of the tables are refused."""
+        if int(rows.objects["object_id"][0]) != self.next_object_id:  # any append since has moved the id
+            raise ValueError("these rows were admitted against another state of the fuel tables")
+        objects = dict(rows.objects) | {"region_id": np.array([region_id], dtype="<u2")}
+        self.tables = appended(self.tables, replace(rows, objects=frozen_columns(objects)))
+
+    def _refuse_overlap(self, rows: Rows) -> None:
+        """§1.3: a fuel object may not overlap another by more than ``OVERLAP_TOLERANCE_UM``, judged on geometry."""
+        new = placement_of(int(rows.objects["kind"][0]), rows.objects["geometry"][0])
+        shape = solid_of(new)
+        objects = self.tables.objects
+        for i in range(self.tables.objects_count):
+            other = placement_of(int(objects["kind"][i]), objects["geometry"][i])
+            if overlaps(shape, solid_of(other), tol_um=OVERLAP_TOLERANCE_UM):
+                oid = int(objects["object_id"][i])
+                message = f"a {new.kind} here overlaps fuel object {oid} by more than 1 mm (fire_solid §1.3)"
+                raise Refused(message, code=RefusalCode.SPACE_TAKEN)
+
+
+class FuelStore:
+    """The fuel tables at rest and the world limits they are held to. ``version`` counts the windows that changed
+    them, the key their digest members are rehashed on (sim_core §9)."""
+
+    def __init__(self, tables: Tables, *, limits: WorldLimits, components: tuple[str, ...]) -> None:
+        if tables.nodes["density"].shape[1] != len(components):
+            raise ValueError(f"the nodes hold {tables.nodes['density'].shape[1]} densities, not {len(components)}")
+        self._tables, self._limits, self._components, self._version = tables, limits, components, 0
+
+    @property
+    def tables(self) -> Tables:
+        return self._tables
+
+    @property
+    def version(self) -> int:
+        return self._version
+
+    @property
+    def components(self) -> tuple[str, ...]:
+        """The nodes' density columns' component names, in chemistry id order."""
+        return self._components
+
+    def draft(self) -> FuelDraft:
+        """A draft for the open window. It becomes the store only through `commit`, after the world's window has
+        committed, so a tick that raises anywhere changes nothing here (`World.writing`'s rule for sources)."""
+        return FuelDraft(self._tables, self._limits, self._components)
+
+    def commit(self, draft: FuelDraft) -> None:
+        if draft.tables is not self._tables:
+            self._tables = draft.tables
+            self._version += 1
