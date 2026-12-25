@@ -37,7 +37,7 @@ def node_thicknesses_m(depth_m: float, first_m: float, stretch: float, most: int
     as ``fuel_catalogue.node_reach_m`` judges reach, never ``pow``. More than ``most`` nodes is a programming error:
     the catalogue refuses a recipe whose ``most`` nodes don't reach its deepest part."""
     if not depth_m > 0.0 or not first_m > 0.0:
-        raise ValueError(f"a part's depth and first node must be positive, got {depth_m!r} and {first_m!r}")
+        raise TypeError(f"a part's depth and first node must be positive, got {depth_m!r} and {first_m!r}")
     nodes: list[float] = []
     reach, node = 0.0, first_m
     while reach + node < depth_m:
@@ -46,12 +46,13 @@ def node_thicknesses_m(depth_m: float, first_m: float, stretch: float, most: int
         node *= stretch
     nodes.append(depth_m - reach)
     if len(nodes) > most:
-        raise ValueError(f"{len(nodes)} nodes reach {depth_m!r} m, past the recipe's {most}: the catalogue admits none")
+        raise TypeError(f"{len(nodes)} nodes reach {depth_m!r} m, past the recipe's {most}: the catalogue admits none")
     return tuple(nodes)
 
 
 ROD, SLAB = "rod", "slab"
 AXES = ("x", "y", "z")
+OVERLAP_TOLERANCE_UM = 1000  # fire_solid §1.3: overlap past 1 mm is space taken (subcell_solids §4.1's tolerance)
 
 
 @dataclass(frozen=True)
@@ -98,7 +99,7 @@ class Placement:
     def __post_init__(self) -> None:
         arity = {ROD: (1, 2), SLAB: (2, 3)}[self.kind]
         if (len(self.axes), len(self.size_m)) != arity:
-            raise ValueError(f"a {self.kind} takes {arity[0]} axes and {arity[1]} sizes")
+            raise TypeError(f"a {self.kind} takes {arity[0]} axes and {arity[1]} sizes")
         if self.kind == SLAB and self.axes[0].index == self.axes[1].index:
             message = f"a slab's length and width axes must differ, got two along {AXES[self.axes[0].index]}"
             raise Refused(message, code=RefusalCode.BAD_AXIS)

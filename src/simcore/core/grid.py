@@ -368,6 +368,14 @@ class MaterialGrid(GridGeometry, CellStore):
         )
         self._edited = True  # a new name changes the table even when it takes no cell
 
+    def name_object(self, region: str, footprint: Footprint) -> int:
+        """Name a solid region that owns no cell, a fuel object's (fire_solid §1.4), and return its id. The name is
+        held to ``regions.new_row``'s rules; no cell is read or written, so its cost doesn't grow with the grid."""
+        self._require_edit("a region", "regions")
+        rid = self._new_region(region, footprint, solid=True)
+        self._edited = True  # a new name changes the table though it takes no cell
+        return rid
+
     def _new_region(self, region: str, footprint: Footprint, *, solid: bool) -> int:
         """Adds ``region``'s row to the table and returns its id, or a Refused (``regions.new_row``'s rules)."""
         row = new_row(self._regions, region, footprint, solid=solid)

@@ -10,6 +10,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from simcore.core.overlap import Box, Cylinder, Solid, overlaps
+from simcore.core.overlap_index import OverlapIndex, bounds_of
 
 MM = 1000
 TOL = 1 * MM  # fire_solid §1.3's 1 mm
@@ -182,3 +183,30 @@ def test_crossed_rods_agree_with_a_brute_force_search_both_ways(pair: tuple[Cyli
         assert overlaps(a, b, tol_um=0)
     if overlaps(a, b, tol_um=2):
         assert _shared_point(a, b)
+
+
+# -- the broad phase (`simcore.core.overlap_index`) -------------------------------------------------------------------
+
+
+@given(st.lists(_BOXES | _CYLS, max_size=12), _BOXES | _CYLS, st.sampled_from([0, 2, 4, 6]))
+def test_the_index_gives_the_exact_tests_first_overlap(placed: list[Solid], new: Solid, tol_um: int) -> None:
+    """The box prefilter only skips pairs the exact test clears: the answer is the first solid the exact test names,
+    whether the index is built at once or one solid at a time."""
+    expected = next((i for i, s in enumerate(placed) if overlaps(new, s, tol_um=tol_um)), None)
+    grown = OverlapIndex()
+    for s in placed:
+        grown = grown.with_solid(s)
+    assert OverlapIndex(placed).first_overlap(new, tol_um=tol_um) == expected
+    assert grown.first_overlap(new, tol_um=tol_um) == expected
+    assert len(grown) == len(placed)
+
+
+def test_a_solid_lies_inside_its_bounds() -> None:
+    assert bounds_of(box((1, 2), (3, 4), (5, 6))) == ((1, 3, 5), (2, 4, 6))
+    assert bounds_of(Cylinder(1, (0, 9), (4, 6), 2)) == ((2, 0, 4), (6, 9, 8))  # along y: centre (x 4, z 6)
+
+
+def test_the_index_refuses_an_odd_or_negative_tolerance() -> None:
+    for tol in (-2, 3):
+        with pytest.raises(ValueError, match="even"):
+            OverlapIndex().first_overlap(box((0, 1), (0, 1), (0, 1)), tol_um=tol)

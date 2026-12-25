@@ -1,6 +1,6 @@
 # Fire sub-steps 6.0–6.1: fuel objects, the solid and the cone tests (design, 2026-11-20, revised after review)
 
-**Status:** O215–O220, O264, O265 amend it; reviewer-set statuses in `reviews/fire_solid/fold.md` (O208) and
+**Status:** O215–O220, O264, O265, O267, O280 amend it; reviewer-set statuses in `reviews/fire_solid/fold.md` (O208) and
 `amendment.md`.
 
 **Scope** (owner, "B plus C", `reviews/fire_model/fold.md`). The build spec for three pieces:
@@ -76,11 +76,11 @@ parts are objects or cells by their thinnest dimension in µm. Wood cells keep t
 fire law; a burning wall is out of Phase 1, a Known gap (D-S4).
 
 **Overlap and contact are judged on present geometry in µm** (`subcell_solids.md` §4), never on cells:
-- A fuel object may not overlap another fuel object, or any solid region's present geometry, by more than 1 mm,
+- A fuel object may not overlap another fuel object, or a scene's solid primitives as authored (O280), by over 1 mm,
   judged on its geometry, never its box: today's box footprint refusal (`imagination._within_world_rules`) judges cell
   regions only. Containers come with 6.2's bed.
 - Overlap with any part is `space_taken`.
-- An object partly outside the world is refused.
+- An object partly outside the world is refused. Admitted sizes exceed 2 mm, so overlap sees containment.
 
 **Contact** between a segment face and a solid region's present face (`subcell_solids.md` §4.1; before S1, its authored
 primitives) needs a separation ≤ 1 mm and an overlap over 1 mm along each face axis, in integer micrometres (F13; D,
@@ -348,10 +348,10 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 
 ### 5.2 Scene and spec (6.0b)
 
-- **Scene:** `SCENE` is v1 since step 3b part (b), without `bed:`, which tile §1.3 dropped with the acceptance.
-- **`fuel:` entries** enter the scene version after the one on `main` when 6.0b lands: a recipe by name, an admitted
-  `kind` (`rod` with a finite non-zero axis, or `slab`), metric geometry, a new region. Scenes are repo-only, so the
-  older version gets a bump and a refusal test, not a migration (`schema.py`).
+- **Scene:** `SCENE` is v3 (6.0b), without `bed:`, which tile §1.3 dropped with the acceptance.
+- **`fuel:` entries** entered at v3: a recipe by name, an admitted `kind` (`rod` or `slab`, along x, y or z: O267),
+  metric geometry, a new region. Scenes are repo-only, so the older version gets a bump and a refusal test, not a
+  migration (`schema.py`).
 - **Spec v1:** `name`, recipe, admitted kind, geometry in range and closed variant keys; out of range is refused, never
   clamped; checked against `Budget` and the remaining limits with the batch's earlier requests counted. One tagged
   format with structural parts; today's unversioned form is v0, migrated (`subcell_solids.md` §11.2).
@@ -460,7 +460,7 @@ read path for segment temperature; fire_model §2.2's "SEM … read" is correcte
 
 | Code | Layer | Module |
 |---|---|---|
-| Recipe, component, reaction and limit types; `FuelCatalogue` | 1 | `core/chemistry.py`, recipes and `FuelCatalogue` in `core/fuel_catalogue.py`; `WorldLimits` in `core/limits.py` |
+| Recipe, component, reaction and limit types; `FuelCatalogue` | 1 | `core/chemistry.py`, recipes and `FuelCatalogue` in `core/fuel_catalogue.py`; `WorldLimits` in `core/world_limits.py` |
 | Rod and slab geometry; metric overlap and contact tests | 2 | `core/fuel_geometry.py` |
 | `FuelStore`, tables, window | 3 | `core/fuel.py` |
 | The solid: conduction, absorption, kinetics, regression, flash, q''_fl, extinction | 4 | `core/solid.py` |

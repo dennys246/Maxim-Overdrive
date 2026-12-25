@@ -41,6 +41,7 @@ _NUMERIC = {
     "struct": "u64 and f64 little-endian bytes, the per-tick digest's byte form (simcore.core.tick_digest, §9)",
     "functools": "cached_property, a region's cells found once from region_id; partial, a member's deferred hash",
     "re": "the shape of a stored digest",
+    "itertools": "chain, construction's requests made one at a time so no two full-grid masks are held at once",
     "heapq": "A*'s open set, a binary heap over whole-number keys (simcore.core.walk); pure, no IO",
     "math": "scalar maths",
     "numbers": "Real and Integral, to refuse bools and strings posing as numbers",
@@ -217,6 +218,7 @@ _NAMES_CORE = frozenset({
     "numpy.concatenate", "numpy.nonzero", "numpy.zeros_like",  # 5b PR (3a): footfalls batched per leg (Perf SF-1)
     "numpy.ones", "numpy.all", "numpy.rint", "contextlib.AbstractContextManager",  # 5b: legs, needs, wire rows
     "numpy.repeat", "numpy.stack", "numpy.tile",  # 6.0b: a fuel object's segment and node rows, built whole
+    "numpy.flatnonzero", "itertools.chain",  # 6.0b: the overlap broad phase's candidates; lazy construction
 })  # fmt: skip
 
 # the file gate: paths, and strict YAML through a SafeLoader subclass

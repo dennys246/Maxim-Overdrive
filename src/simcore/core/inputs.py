@@ -27,7 +27,7 @@ from simcore.core.limits import ACTION_LIMITS, ActionLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import SCENE, Scene
-from simcore.core.scene_fuel import check_ambient
+from simcore.core.scene_fuel import check_ambient, requests
 from simcore.core.schema import Format
 from simcore.core.world_limits import WORLD_LIMITS, WorldLimits
 
@@ -157,6 +157,8 @@ def build(documents: WorldDocuments, *, tick_us: int) -> WorldInputs:
     )  # judged, all or nothing, so the header never names fuel tables their own types refuse
     built = Scene.from_dict(documents.scene)
     check_ambient(built.ambient_c, catalogue.chemistry)
+    requests(built.fuel, catalogue, ambient_c=built.ambient_c)  # each entry against its recipe, so the header never
+    # names a scene the build would refuse
     body, bodies = _body(documents, built, tick_us=tick_us)
     content = (
         _entry(MATERIAL_TABLE, materials),

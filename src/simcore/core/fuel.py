@@ -14,11 +14,11 @@ persisted counter, which only grows, so rows append in key order; a refusal cons
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from simcore.core.fuel_geometry import solid_of
+from simcore.core.fuel_geometry import OVERLAP_TOLERANCE_UM, solid_of
 from simcore.core.fuel_rows import (
     MAX_OBJECT_ID,
     OBJECTS,
@@ -33,23 +33,30 @@ from simcore.core.fuel_rows import (
     node_spec,
     placement_of,
 )
-from simcore.core.overlap import overlaps
+from simcore.core.overlap import Solid
+from simcore.core.overlap_index import OverlapIndex
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.world_limits import WorldLimits
-
-OVERLAP_TOLERANCE_UM = 1000  # fire_solid §1.3: overlap past 1 mm is space taken (subcell_solids §4.1's tolerance)
 
 
 @dataclass(frozen=True)
 class Tables:
     """The three tables and the counter: what the store holds at rest, and what a draft changes. ``area_m2`` is the
-    fuel surface, the sum of the segments' areas, kept in insertion order so it is the same float on a rebuild."""
+    fuel surface, the sum of the segments' areas, kept in insertion order so it is the same float on a rebuild.
+    ``solids`` is derived, never stored: each object's shape, in row order, for the overlap test's broad phase; given
+    tables without it, it is rebuilt from the objects' geometry."""
 
     objects: Columns
     segments: Columns
     nodes: Columns
     next_object_id: int
     area_m2: float = 0.0
+    solids: OverlapIndex = field(default_factory=OverlapIndex, compare=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if len(self.solids) != self.objects_count:
+            shapes = (_solid(self.objects, i) for i in range(self.objects_count))
+            object.__setattr__(self, "solids", OverlapIndex(shapes))
 
     @classmethod
     def empty(cls, components: int) -> Tables:
@@ -76,6 +83,11 @@ class Tables:
     def padded_nodes(self, *, segments: int, widest: int) -> int:
         """§1.3's padded node count: every part of every segment padded to the widest part."""
         return 2 * segments * widest
+
+
+def _solid(objects: Columns, i: int) -> Solid:
+    """Row ``i``'s object as the overlap test's shape."""
+    return solid_of(placement_of(int(objects["kind"][i]), objects["geometry"][i]))
 
 
 def judge(tables: Tables, rows: Rows, limits: WorldLimits) -> None:
@@ -111,6 +123,7 @@ def appended(tables: Tables, rows: Rows) -> Tables:
         joined(tables.nodes, rows.nodes),
         next_object_id=int(rows.objects["object_id"][0]) + 1,
         area_m2=tables.area_m2 + rows.area_m2,
+        solids=tables.solids.with_solid(_solid(rows.objects, 0)),
     )
 
 
@@ -123,6 +136,14 @@ class FuelDraft:
     @property
     def next_object_id(self) -> int:
         return self.tables.next_object_id
+
+    def refuse_past_objects(self, count: int) -> None:
+        """Refuse ``count`` more objects at once when the store could not hold them (§1.3's object limit), before any
+        is built: a scene's entries are counted before its construction window opens."""
+        total = self.tables.objects_count + count
+        if total > self._limits.max_objects:
+            message = f"the world would hold {total} objects, past its limit of {self._limits.max_objects}"
+            raise Refused(message, code=RefusalCode.WORLD_LIMIT_OBJECTS)
 
     def admit(self, new: NewObject) -> Rows:
         """``new``'s rows under the next id, judged against the limits and the fuel already placed, with every
@@ -138,21 +159,18 @@ class FuelDraft:
         """Append rows `admit` returned, in the region Topology named for them. Nothing may come between: rows admitted
         against another state of the tables are refused."""
         if int(rows.objects["object_id"][0]) != self.next_object_id:  # any append since has moved the id
-            raise ValueError("these rows were admitted against another state of the fuel tables")
+            raise TypeError("these rows were admitted against another state of the fuel tables")
         objects = dict(rows.objects) | {"region_id": np.array([region_id], dtype="<u2")}
         self.tables = appended(self.tables, replace(rows, objects=frozen_columns(objects)))
 
     def _refuse_overlap(self, rows: Rows) -> None:
         """§1.3: a fuel object may not overlap another by more than ``OVERLAP_TOLERANCE_UM``, judged on geometry."""
         new = placement_of(int(rows.objects["kind"][0]), rows.objects["geometry"][0])
-        shape = solid_of(new)
-        objects = self.tables.objects
-        for i in range(self.tables.objects_count):
-            other = placement_of(int(objects["kind"][i]), objects["geometry"][i])
-            if overlaps(shape, solid_of(other), tol_um=OVERLAP_TOLERANCE_UM):
-                oid = int(objects["object_id"][i])
-                message = f"a {new.kind} here overlaps fuel object {oid} by more than 1 mm (fire_solid §1.3)"
-                raise Refused(message, code=RefusalCode.SPACE_TAKEN)
+        hit = self.tables.solids.first_overlap(solid_of(new), tol_um=OVERLAP_TOLERANCE_UM)
+        if hit is not None:
+            oid = int(self.tables.objects["object_id"][hit])
+            message = f"a {new.kind} here overlaps fuel object {oid} by more than 1 mm (fire_solid §1.3)"
+            raise Refused(message, code=RefusalCode.SPACE_TAKEN)
 
 
 class FuelStore:
@@ -161,7 +179,7 @@ class FuelStore:
 
     def __init__(self, tables: Tables, *, limits: WorldLimits, components: tuple[str, ...]) -> None:
         if tables.nodes["density"].shape[1] != len(components):
-            raise ValueError(f"the nodes hold {tables.nodes['density'].shape[1]} densities, not {len(components)}")
+            raise TypeError(f"the nodes hold {tables.nodes['density'].shape[1]} densities, not {len(components)}")
         self._tables, self._limits, self._components, self._version = tables, limits, components, 0
 
     @property

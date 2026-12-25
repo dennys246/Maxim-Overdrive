@@ -6,7 +6,7 @@ title: Imagined fuel has no present geometry to be judged against
 date: '2026-12-24'
 kind: physics
 gate: tests/test_scene_fuel.py::test_a_stick_laid_in_a_doorway_carved_by_air_is_admitted
-closes_at: '`subcell_solids.md` S1, which stores each region''s `region_geometry` (§3.1) and answers the questions below; the first committed scene that lays fuel in a carve trips `tests/test_scene_fuel.py::test_no_committed_scene_lays_fuel_in_a_carve_of_a_named_solid` first (owner, (A), 2026-12-24)'
+closes_at: '`subcell_solids.md` S1, which stores each region''s `region_geometry` (§3.1) and answers the questions below; the first committed scene that lays fuel in a carve trips `tests/test_scene_fuel.py::test_no_committed_scene_lays_fuel_in_a_carve` first (owner, (A), 2026-12-24)'
 ---
 **Imagined fuel has no present geometry to be judged against** (O280). `fire_solid.md` §1.3 refuses a fuel object
 overlapping any solid region's present geometry by more than 1 mm, and `subcell_solids.md` §4.1 defines present geometry

@@ -11,8 +11,6 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-import numpy as np
-
 from simcore.core.fields import TOPOLOGY
 from simcore.core.fuel import FuelDraft
 from simcore.core.fuel_rows import NewObject
@@ -84,10 +82,16 @@ def apply(grid: MaterialGrid, requests: Iterable[Request], *, fuel: FuelDraft | 
     destroyed. The batch is one block of Topology's, so the grid bumps ``topology_version`` once if it changed
     anything. ``requests`` may be a generator: each request is made as it is applied, so a batch never holds every
     request's mask at once (construction's hundreds of full-grid masks). ``fuel`` is the fuel store's draft, the
-    tables an `InsertFuel` writes: Topology is their one writer (fire_solid §1.4)."""
+    tables an `InsertFuel` writes: Topology is their one writer (fire_solid §1.4). Fuel inserts come after every cell
+    edit in their batch (§1.4, O216), so an object is judged against the cells as the batch leaves them: a cell edit
+    after an insert is refused."""
     destroyed = 0
+    inserting = False
     with grid.as_writer(_TOPOLOGY):
         for request in requests:
+            if inserting and not isinstance(request, InsertFuel):
+                message = f"a {kind_of(request)} request follows a fuel insert: inserts come last in a batch (§1.4)"
+                raise ValueError(message)
             if isinstance(request, Destroy):
                 destroyed += grid.destroy(request.mask)
             elif isinstance(request, Paint):
@@ -96,6 +100,7 @@ def apply(grid: MaterialGrid, requests: Iterable[Request], *, fuel: FuelDraft | 
                 grid.name_region(request.region, request.mask, request.footprint, solid=request.solid)
             else:
                 _insert_fuel(grid, request, fuel)
+                inserting = True
     return destroyed
 
 
@@ -103,6 +108,4 @@ def _insert_fuel(grid: MaterialGrid, request: InsertFuel, fuel: FuelDraft | None
     if fuel is None:
         raise TypeError("a fuel insert needs the fuel store's draft: apply(..., fuel=draft)")
     rows = fuel.admit(request.new)
-    placement = request.new.placement
-    grid.name_region(request.region, np.zeros(grid.shape, dtype=np.bool_), placement.footprint, solid=True)
-    fuel.append(rows, region_id=grid.regions[request.region].id)
+    fuel.append(rows, region_id=grid.name_object(request.region, request.new.placement.footprint))

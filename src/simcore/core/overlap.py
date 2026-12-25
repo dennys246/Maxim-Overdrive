@@ -5,7 +5,8 @@ A solid here is a box (a slab, a scene box) or a cylinder along x, y or z (a rod
 along z). Two solids overlap by more than ``tol_um`` when each, shrunk by half of it (a box's faces moved in, a
 cylinder's radius and ends), still shares an interior point with the other. Between two boxes that is §4.2's rule,
 an intersection longer than the tolerance on every axis; between parallel cylinders it is their centres closer than
-the radii's sum less the tolerance. Containment is overlap. Every comparison is between integers (squares of µm
+the radii's sum less the tolerance. Containment is overlap for a solid thicker than the tolerance; the fuel
+catalogue admits no thinner one (fire_solid §1.3). Every comparison is between integers (squares of µm
 differences), so the answer is the same on every machine: no square root, no float.
 
 Pure arithmetic over integers: no grid, no table.

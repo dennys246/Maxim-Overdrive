@@ -108,8 +108,12 @@ def initial_density(recipe: Recipe, components: Sequence[str]) -> npt.NDArray[np
 
 
 def _geometry(p: Placement) -> npt.NDArray[np.float64]:
+    """The geometry column, every length as its whole micrometres in metres: two spellings of one placement (``0.41``
+    and ``0.41000000000000003``) store the same bytes, which the digest will hash."""
     row = np.zeros(GEOMETRY, dtype="<f8")
-    values = [*p.origin_m, *(c for ax in p.axes for c in ax.unit), *p.size_m]
+    origin = (coordinate_um(c, "origin") / UM_PER_M for c in p.origin_m)
+    sizes = (whole_micrometres(s, "size") / UM_PER_M for s in p.size_m)
+    values = [*origin, *(c for ax in p.axes for c in ax.unit), *sizes]
     row[: len(values)] = np.array(values, dtype="<f8")
     return row
 

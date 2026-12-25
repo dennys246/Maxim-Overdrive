@@ -15,7 +15,9 @@ from simcore.core.config import T3
 from simcore.core.inputs import Entry, Identity, WorldDocuments, WorldInputs
 from simcore.core.inputs import build as build_at
 from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.simulation import Simulation
 from tests._log import ROOT, documents, start
+from tests._sim import no_needs, world_of
 
 FIRE = ROOT / "tests" / "fixtures" / "fire"
 RECIPES = FIRE / "recipes"
@@ -229,3 +231,33 @@ def test_recipe_files_are_read_as_parsed_in_file_name_order_under_load_recipes_r
     with pytest.raises(Refused) as caught:
         read_recipe_documents(tmp_path)
     assert caught.value.code is RefusalCode.BAD_NAME
+
+
+def _fuelled(**entry: object) -> WorldDocuments:
+    """The alley with the fire fixture's recipes and one stick lying on its floor, clear of every primitive."""
+    rod = {"kind": "rod", "recipe": "stick_like", "region": "kindling", "origin_m": [2.0, 2.0, 0.45], "axis": [1, 0, 0]}
+    docs = _with(recipes=tuple(read_recipe_documents(RECIPES)))
+    assert isinstance(docs.scene, dict)
+    return replace(docs, scene={**docs.scene, "fuel": [{**rod, "length_m": 0.3, "radius_m": 0.01, **entry}]})
+
+
+@pytest.mark.parametrize(
+    ("entry", "code"),
+    [({"recipe": "no_such_recipe"}, RefusalCode.UNKNOWN_RECIPE), ({"radius_m": 0.03}, RefusalCode.OUT_OF_RANGE)],
+    ids=["unknown recipe", "out of range"],
+)
+def test_a_fuel_entry_its_catalogue_refuses_refuses_the_world(entry: dict[str, object], code: RefusalCode) -> None:
+    """The header never names a scene the build would refuse (review T1): each entry is judged against its recipe."""
+    assert _refused(_fuelled(**entry)).code is code
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=TypeError,
+    reason="6.0b PR (2) is not whole yet (O265; owner, (c), 2026-12-25): Simulation doesn't own the fuel store, so a "
+    "scene with fuel passes inputs.build and from_documents builds it with no catalogue or draft. The commit in which "
+    "Simulation owns the store (draft and commit, checkpoint, replay) flips it",
+)
+def test_a_world_with_fuel_runs_with_its_fuel_in_the_store() -> None:
+    sim = Simulation.from_documents(_fuelled(), dx_m=0.2, config=T3, needs=no_needs(T3))
+    assert "kindling" in world_of(sim).grid.regions

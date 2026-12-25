@@ -1,13 +1,15 @@
 """The gate registry's rows (boundaries §5.2, §5.4; B-4): every entry point untrusted input can reach, its kind, the
 test module holding its rejection paths and its status. ``lint_gates.py`` is the check that holds the tree to them;
 this module is only the table, so a new gate adds a row here and the check doesn't change. Step 5b's rows are
-``gate_rows_bodies.py``'s, merged here; the ``Gate`` row type is ``gate_row.py``'s.
+``gate_rows_bodies.py``'s and the fuel store's ``gate_rows_fuel.py``'s, merged here; the ``Gate`` row type is
+``gate_row.py``'s.
 """
 
 from __future__ import annotations
 
 from gate_row import Gate
 from gate_rows_bodies import BODY_GATE_MODULES, BODY_GATES
+from gate_rows_fuel import FUEL_GATE_MODULES, FUEL_GATES
 
 _V = "validation"
 _ACT = "tests/test_act_validation.py"
@@ -63,6 +65,7 @@ GATE_MODULES = (
     "src/simcore/host/recorder.py",
     "src/simcore/core/inputs.py",
     *BODY_GATE_MODULES,
+    *FUEL_GATE_MODULES,
 )
 
 _SCHEMA_READERS = (
@@ -421,4 +424,5 @@ GATES: dict[str, Gate] = {
     "src/simcore/adapters/sem/bridge.py::region_parts": Gate(_V, _ACT, "meets"),
     "src/simcore/adapters/sem/bridge.py::to_maxim_entity": Gate(_V, _ACT, "meets"),
     **BODY_GATES,
+    **FUEL_GATES,
 }

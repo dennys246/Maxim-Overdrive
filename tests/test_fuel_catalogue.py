@@ -469,6 +469,26 @@ def test_range_exceeds_limits_a_slab_recipe_admitting_two_millimetres():
     FuelCatalogue(data.materials(), _chemistry(), tuple(_recipe(d) for d in docs), data.world_limits())
 
 
+@pytest.mark.parametrize(
+    ("recipe", "kind", "size", "lowest", "what"),
+    [
+        (0, "rod", "radius_m", 0.001, "diameter"),
+        (0, "rod", "length_m", 0.002, "length"),
+        (1, "slab", "length_m", 0.002, "length"),
+        (1, "slab", "width_m", 0.002, "width"),
+    ],
+)
+def test_range_exceeds_limits_any_size_overlap_cannot_see(recipe, kind, size, lowest, what):
+    """fire_solid §1.3 (review P1): a size at or below twice the 1 mm tolerance leaves nothing to overlap once shrunk
+    by half of it on each side, so the object could lie unseen inside a wall; just above it is admitted."""
+
+    def edit(docs: list[dict[str, Any]], low: float = lowest) -> None:
+        docs[recipe]["kinds"][kind][size] = [low, docs[recipe]["kinds"][kind][size][1]]
+
+    _refused(RefusalCode.RANGE_EXCEEDS_LIMITS, lambda: _catalogue(edit), f"{kind}'s {what}")
+    _catalogue(lambda docs: edit(docs, lowest * 1.05))
+
+
 def test_a_segment_length_must_be_whole_micrometres():
     def edit(docs: list[dict[str, Any]]) -> None:
         docs[0]["segment_class"]["length_m"] = 0.0200004

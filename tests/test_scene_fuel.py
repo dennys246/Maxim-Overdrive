@@ -8,6 +8,7 @@ schema can't say."""
 
 from __future__ import annotations
 
+import dataclasses
 import os
 from pathlib import Path
 from typing import Any
@@ -18,12 +19,15 @@ import yaml
 
 from maxim_overdrive import data
 from simcore.adapters.loaders import read_yaml
-from simcore.core.fuel_geometry import ROD, Axis, Placement
+from simcore.core import scene as scene_module
+from simcore.core import topology
+from simcore.core.fuel_geometry import OVERLAP_TOLERANCE_UM, ROD, Axis, Placement
 from simcore.core.grid import MaterialGrid
+from simcore.core.overlap import Cylinder
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.scene import SCENE, Scene, boxes_overlap
-from simcore.core.scene_fuel import OVERLAP_TOLERANCE_UM, FuelEntry, check_ambient
-from tests._fuel import BOARD, CATALOGUE, CHEMISTRY_FIXTURE, STICK, empty_store
+from simcore.core.scene import SCENE, Scene, boxes_overlap, constructing
+from simcore.core.scene_fuel import FuelEntry, check_ambient, check_entries, requests
+from tests._fuel import BOARD, CATALOGUE, CHEMISTRY_FIXTURE, LIMITS, STICK, empty_store
 from tests._log import ROOT
 
 MATERIALS = data.materials()
@@ -74,6 +78,9 @@ def _build_code(raw: dict[str, Any]) -> RefusalCode:
 
 def test_an_entry_reads_as_its_recipe_region_and_placement():
     rod, slab = Scene.from_dict(_raw(_rod(), _slab())).fuel
+    docs = SCENE.read(_raw(_rod()), "scene")["fuel"]
+    assert isinstance(docs, tuple)  # a ListOf reads as a tuple
+    assert FuelEntry.from_document(docs[0]) == rod
     assert rod == FuelEntry("stick_like", "kindling", Placement(ROD, (0.1, 0.5, 0.25), (Axis(0, 1),), (0.3, 0.01)))
     assert slab.placement.face_axis == Axis(2, 1)
     assert slab.placement.box_um() == ((200_000, 100_000, 200_000), (700_000, 300_000, 220_000))
@@ -119,6 +126,17 @@ def test_an_object_partly_outside_the_extent_is_refused(entry):
     assert _code(_raw(entry)) is RefusalCode.OUTSIDE_EXTENT
 
 
+def test_the_scene_alone_judges_its_entries_and_takes_their_names():
+    """``check_entries`` adds each entry's name to ``taken`` under Maxim's rule, so the next clash is found."""
+    taken = {"floor"}
+    entry = Scene.from_dict(_raw(_rod())).fuel[0]
+    check_entries([entry], extent_m=(1.0, 1.0, 1.0), taken=taken, solids=[])
+    assert taken == {"floor", "kindling"}
+    with pytest.raises(Refused) as caught:
+        check_entries([entry], extent_m=(1.0, 1.0, 1.0), taken=taken, solids=[])
+    assert caught.value.code is RefusalCode.NAME_TAKEN
+
+
 def test_an_object_reaching_exactly_to_the_extent_is_inside():
     assert Scene.from_dict(_raw(_rod(length_m=0.9))).fuel[0].placement.box_um()[1][0] == 1_000_000
     back = _rod(origin_m=[0.3, 0.5, 0.25], axis=[-1, 0, 0])
@@ -144,6 +162,12 @@ def test_a_rod_through_an_upright_cylinder_is_refused_and_one_beside_it_is_not()
     assert Scene.from_dict(_raw(beside, primitives=[FLOOR, post])).fuel
     touching = _rod(origin_m=[0.6, 0.39, 0.25], axis=[0, 0, 1])  # 110 mm apart: touching is not overlap
     assert Scene.from_dict(_raw(touching, primitives=[FLOOR, post])).fuel
+
+
+def test_a_scene_cylinder_is_judged_at_its_own_centre():
+    """Its centre is x then y across its z axis (review E5: the other tests' posts sit where x equals y)."""
+    post = scene_module.Cylinder((0.3, 0.7), 0.05, (0.2, 0.6), "concrete", name="post")
+    assert post.solid() == Cylinder(2, (200_000, 600_000), (300_000, 700_000), 50_000)
 
 
 def test_air_primitives_take_no_space_from_fuel():
@@ -214,6 +238,60 @@ def test_a_scene_with_fuel_needs_the_catalogue_and_the_draft_and_one_without_nee
     assert "floor" in Scene.from_dict(_raw()).build(MATERIALS, dx_m=0.2).regions
 
 
+def test_each_primitive_is_masked_as_it_is_painted_and_fuel_inserts_last(monkeypatch):
+    """Construction never holds every primitive's full-grid mask at once (review F1: a tuple of them took 520 MB at
+    400 boxes); every fuel object is named after every primitive's region (§1.4, O216: review D2)."""
+    events: list[str] = []
+
+    def logged(event: str, real: Any) -> Any:
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            events.append(event)
+            return real(*args, **kwargs)
+
+        return wrapper
+
+    monkeypatch.setattr(scene_module.Box, "mask", logged("mask", scene_module.Box.mask))
+    monkeypatch.setattr(MaterialGrid, "paint", logged("paint", MaterialGrid.paint))
+    monkeypatch.setattr(MaterialGrid, "name_object", logged("insert", MaterialGrid.name_object))
+    shelf = {"kind": "box", "name": "shelf", "material": "concrete", "min_m": [0.0, 0.8, 0.2], "max_m": [1.0, 1.0, 0.4]}
+    grid, _ = _build(Scene.from_dict(_raw(_rod(), _slab(), primitives=[FLOOR, shelf])))
+    assert events == ["mask", "paint", "mask", "paint", "insert", "insert"]
+    assert min(grid.regions[f].id for f in ("kindling", "plank")) > max(grid.regions[p].id for p in ("floor", "shelf"))
+
+
+def test_a_cell_edit_after_a_fuel_insert_in_one_batch_is_refused():
+    """Topology holds §1.4's order itself, not only the scene's request order (review A5)."""
+    entry = Scene.from_dict(_raw(_rod())).fuel[0]
+    (insert,) = requests([entry], CATALOGUE, ambient_c=20.0)
+    grid = MaterialGrid.empty((1.0, 1.0, 1.0), MATERIALS, dx_m=0.2, ambient_c=20.0)
+    store = empty_store()
+    draft = store.draft()
+    late = topology.Paint(np.ones(grid.shape, dtype=np.bool_), "concrete")
+    with pytest.raises(ValueError, match="inserts come last"), constructing(grid):
+        topology.apply(grid, [insert, late], fuel=draft)
+    assert "kindling" not in grid.regions  # the window rolled back
+
+
+def test_entries_past_the_object_limit_are_refused_before_anything_is_painted(monkeypatch):
+    painted: list[object] = []
+    monkeypatch.setattr(MaterialGrid, "paint", lambda *a, **k: painted.append(a))
+    store = empty_store(dataclasses.replace(LIMITS, max_objects=1))
+    scene = Scene.from_dict(_raw(_rod(), _slab()))
+    with pytest.raises(Refused) as caught:
+        scene.build(MATERIALS, dx_m=0.2, catalogue=CATALOGUE, fuel=store.draft())
+    assert caught.value.code is RefusalCode.WORLD_LIMIT_OBJECTS
+    assert painted == []
+
+
+def test_two_spellings_of_one_placement_store_the_same_geometry_bytes():
+    """The geometry column holds whole micrometres (review D4): the digest will hash its bytes."""
+    spellings = (0.41, float(np.nextafter(0.41, 1.0)))  # two floats one µm rounds alike
+    a, b = (
+        _build(Scene.from_dict(_raw(_rod(origin_m=[0.1, 0.5, z]))))[1].tables.objects["geometry"] for z in spellings
+    )
+    assert a.tobytes() == b.tobytes()
+
+
 # -- the ambient cap (O179 R1) ----------------------------------------------------------------------------------------
 
 
@@ -226,8 +304,10 @@ def test_an_ambient_above_the_chemistrys_cap_is_refused_and_one_at_it_is_not():
     assert caught.value.field == "ambient_c"
 
 
-def test_a_scene_with_fuel_is_built_only_under_the_cap():
-    warm = _raw(_rod(), ambient_c=CHEMISTRY_FIXTURE.cutoff.ambient_cap_c + 1.0)
+@pytest.mark.parametrize("fuel", [[_rod()], []], ids=["with fuel", "without fuel"])
+def test_a_scene_built_with_the_catalogue_is_built_only_under_the_cap(fuel):
+    """Held to the cap whether or not it has fuel (review T3): imagined fuel may land in it later."""
+    warm = _raw(*fuel, ambient_c=CHEMISTRY_FIXTURE.cutoff.ambient_cap_c + 1.0)
     assert _build_code(warm) is RefusalCode.OUT_OF_RANGE
 
 
@@ -278,8 +358,9 @@ def _scene_files(roots: list[Path]) -> list[Path]:
 
 
 def _carves_holding_fuel(path: Path) -> list[str]:
-    """Each fuel entry within a carve's footprint, grown by the tolerance: an air primitive painted after a named solid
-    it cuts. A scene older than v3 places no fuel, so only the current version is built."""
+    """Each fuel entry within a carve's footprint, grown by the tolerance: an air primitive painted after a solid it
+    cuts, named or not (an unnamed solid takes fuel's space too). A scene older than v3 places no fuel, so only the
+    current version is built."""
     raw = read_yaml(path)
     if not isinstance(raw, dict) or raw.get("version") != SCENE.version:
         return []
@@ -289,15 +370,15 @@ def _carves_holding_fuel(path: Path) -> list[str]:
         carves = [
             a for a in scene.primitives[i + 1 :] if a.material == "air" and boxes_overlap(a.bounds_m, solid.bounds_m)
         ]
-        for air in carves if solid.name and solid.material != "air" else []:
+        for air in carves if solid.material != "air" else []:
             (lo, hi) = air.bounds_m
             grown = ((lo[0] - grow, lo[1] - grow, lo[2] - grow), (hi[0] + grow, hi[1] + grow, hi[2] + grow))
-            out += [f"{path.name}: {f.region} in a carve of {solid.name}" for f in scene.fuel
+            out += [f"{path.name}: {f.region} in a carve of {solid.name or solid.kind}" for f in scene.fuel
                     if boxes_overlap(grown, f.placement.footprint.bounds_m)]  # fmt: skip
     return out
 
 
-def test_no_committed_scene_lays_fuel_in_a_carve_of_a_named_solid():
+def test_no_committed_scene_lays_fuel_in_a_carve():
     """Known gap `imagined-fuel-has-no-present-geometry-to-be-judged-against`, question 2: scene fuel is judged against
     solids as authored, so fuel in a carved doorway is refused. No committed scene carves today; this fails the day one
     lays fuel in a carve, before content ships a scene the rule would wrongly refuse or that would need S1's fix."""
@@ -306,21 +387,42 @@ def test_no_committed_scene_lays_fuel_in_a_carve_of_a_named_solid():
     assert [hit for f in files for hit in _carves_holding_fuel(f)] == []
 
 
-def test_the_carve_tripwire_names_a_planted_scene(tmp_path):
-    wall = {"kind": "box", "name": "wall", "material": "concrete", "min_m": [0.0, 0.4, 0.2], "max_m": [1.0, 0.6, 1.0]}
-    door = {"kind": "box", "material": "air", "min_m": [0.4, 0.4, 0.2], "max_m": [0.6, 0.6, 1.0]}
-    # 0.5 mm into the doorway, within the 1 mm the read check allows; one deeper is refused at read, and then the scan
-    # fails too, with that refusal
-    stick = _rod(origin_m=[0.5, 0.2, 0.25], axis=[0, 1, 0], length_m=0.2005)
+WALL = {"kind": "box", "name": "wall", "material": "concrete", "min_m": [0.0, 0.4, 0.2], "max_m": [1.0, 0.6, 1.0]}
+DOOR = {"kind": "box", "material": "air", "min_m": [0.4, 0.4, 0.2], "max_m": [0.6, 0.6, 1.0]}
+ACROSS: dict[str, Any] = {"origin_m": [0.5, 0.2, 0.25], "axis": [0, 1, 0]}  # a stick running toward the doorway along y
+
+
+def _planted(tmp_path: Path) -> list[str]:
+    """Scenes planted under a ``content/scenes`` of ``tmp_path``, each named for what it holds, and the hits."""
+    unnamed_wall = {k: v for k, v in WALL.items() if k != "name"}
+    # an unnamed base and a later solid block over it (allowed: only a named solid is protected), the stick 0.5 mm
+    # into the block: no air carves anything, so nothing is in a carve
+    base = {"kind": "box", "material": "concrete", "min_m": [0.0, 0.0, 0.2], "max_m": [1.0, 1.0, 0.3]}
+    block = {"kind": "box", "material": "concrete", "min_m": [0.4, 0.4, 0.25], "max_m": [0.6, 0.6, 0.5]}
+    room = {"kind": "box", "material": "air", "min_m": [0.0, 0.0, 0.2], "max_m": [1.0, 0.6, 1.0]}
+    plants = {
+        "aired": _raw(_rod(**ACROSS, length_m=0.2005), primitives=[FLOOR, room, DOOR]),  # air after air carves nothing
+        "before": _raw(_rod(**ACROSS, length_m=0.2005), primitives=[FLOOR, DOOR, WALL]),  # the wall paints over it
+        "carved": _raw(_rod(**ACROSS, length_m=0.2005), primitives=[FLOOR, WALL, DOOR]),  # 0.5 mm into the doorway
+        "clear": _raw(_rod(origin_m=[0.1, 0.1, 0.25]), primitives=[FLOOR, WALL, DOOR]),
+        "near": _raw(_rod(**ACROSS, length_m=0.1995), primitives=[FLOOR, WALL, DOOR]),  # 0.5 mm short: the growth
+        "stacked": _raw(_rod(**{**ACROSS, "origin_m": [0.5, 0.2, 0.31]}, length_m=0.2005), primitives=[base, block]),
+        "unnamed": _raw(_rod(**ACROSS, length_m=0.2005), primitives=[FLOOR, unnamed_wall, DOOR]),
+    }
     scenes = tmp_path / "content" / "scenes"
     scenes.mkdir(parents=True)
-    (scenes / "carved.yaml").write_text(yaml.safe_dump(_raw(stick, primitives=[FLOOR, wall, door])))
-    (scenes / "clear.yaml").write_text(
-        yaml.safe_dump(_raw(_rod(origin_m=[0.1, 0.1, 0.25]), primitives=[FLOOR, wall, door]))
-    )
-    near = _rod(origin_m=[0.5, 0.2, 0.25], axis=[0, 1, 0], length_m=0.1995)  # 0.5 mm short: only the growth reaches it
-    (scenes / "near.yaml").write_text(yaml.safe_dump(_raw(near, primitives=[FLOOR, wall, door])))
+    for name, raw in plants.items():
+        (scenes / f"{name}.yaml").write_text(yaml.safe_dump(raw))
     files = _scene_files([tmp_path / "content"])
-    assert [f.name for f in files] == ["carved.yaml", "clear.yaml", "near.yaml"]
-    hits = [hit for f in files for hit in _carves_holding_fuel(f)]
-    assert hits == ["carved.yaml: kindling in a carve of wall", "near.yaml: kindling in a carve of wall"]
+    assert [f.stem for f in files] == sorted(plants)
+    return [hit for f in files for hit in _carves_holding_fuel(f)]
+
+
+def test_the_carve_tripwire_names_a_planted_scene(tmp_path):
+    """The planted carves are found (in the doorway, 0.5 mm short of it, and in a doorway of an unnamed wall). No carve
+    is: air after air, air a later wall paints over, a later solid over an unnamed one, a stick clear of every carve."""
+    assert _planted(tmp_path) == [
+        "carved.yaml: kindling in a carve of wall",
+        "near.yaml: kindling in a carve of wall",
+        "unnamed.yaml: kindling in a carve of box",
+    ]

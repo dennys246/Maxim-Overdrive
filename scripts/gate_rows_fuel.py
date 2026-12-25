@@ -1,0 +1,71 @@
+"""The gate registry's rows for step 6.0b's fuel store (fire_solid §1, §5.2): a scene's ``fuel:`` entries, the
+placements they make and the store that admits them. ``gate_rows.py`` merges them into its table; ``lint_gates.py``
+checks both (the 6.0b PR (2) review, W2 and T4).
+"""
+
+from __future__ import annotations
+
+from gate_row import Gate
+
+_V = "validation"
+_STORE = "tests/test_fuel_objects.py"
+_SCENE = "tests/test_scene_fuel.py"
+
+FUEL_GATE_MODULES = (
+    "src/simcore/core/fuel_geometry.py",
+    "src/simcore/core/scene_fuel.py",
+    "src/simcore/core/fuel.py",
+)
+
+FUEL_GATES: dict[str, Gate] = {
+    # a scene's entries: the axis rule (O267) at the entry, then what the scene alone and the catalogue judge
+    **{
+        f"src/simcore/core/scene_fuel.py::{n}": Gate(_V, _SCENE, "meets")
+        for n in ("FuelEntry.from_document", "check_entries", "check_ambient", "requests")
+    },
+    "src/simcore/core/scene_fuel.py::FuelEntry": Gate(_V, _SCENE, "no input"),
+    # a placement refuses an axis off x, y and z, and a coordinate or size not a whole number of micrometres
+    **{
+        f"src/simcore/core/fuel_geometry.py::{n}": Gate(_V, _STORE, "meets")
+        for n in ("Placement", "axis_of", "coordinate_um", "strips_um", "node_thicknesses_m")
+    },
+    # what a placement derives, after it has refused
+    **{
+        f"src/simcore/core/fuel_geometry.py::{n}": Gate(_V, _STORE, "no input")
+        for n in (
+            "Axis",
+            "Axis.unit",
+            "Placement.box_um",
+            "Placement.depth_m",
+            "Placement.face_axis",
+            "Placement.footprint",
+            "Placement.length_m",
+            "solid_of",
+        )
+    },
+    # the store: the world limits, the counter and fuel against fuel refuse an object before anything is appended
+    **{
+        f"src/simcore/core/fuel.py::{n}": Gate(_V, _STORE, "meets")
+        for n in ("judge", "FuelDraft.admit", "FuelDraft.append", "FuelDraft.refuse_past_objects", "FuelStore")
+    },
+    **{
+        f"src/simcore/core/fuel.py::{n}": Gate(_V, _STORE, "no input")
+        for n in (
+            "appended",
+            "FuelDraft",
+            "FuelDraft.next_object_id",
+            "FuelStore.commit",
+            "FuelStore.components",
+            "FuelStore.draft",
+            "FuelStore.tables",
+            "FuelStore.version",
+            "Tables",
+            "Tables.empty",
+            "Tables.nodes_count",
+            "Tables.objects_count",
+            "Tables.padded_nodes",
+            "Tables.segments_count",
+            "Tables.widest_part",
+        )
+    },
+}

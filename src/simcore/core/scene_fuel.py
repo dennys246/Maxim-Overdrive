@@ -18,16 +18,16 @@ from dataclasses import dataclass
 from simcore.core.checks import entity_key, shown
 from simcore.core.chemistry import ZERO_C_K, Chemistry
 from simcore.core.fuel_catalogue import FuelCatalogue, first_node_m
-from simcore.core.fuel_geometry import ROD, SLAB, Placement, axis_of, solid_of
+from simcore.core.fuel_geometry import OVERLAP_TOLERANCE_UM, ROD, SLAB, Placement, axis_of, solid_of
 from simcore.core.fuel_rows import NewObject
 from simcore.core.geometry import MAX_LENGTH_M, UM_PER_M
-from simcore.core.overlap import Solid, overlaps
+from simcore.core.overlap import Solid
+from simcore.core.overlap_index import OverlapIndex
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.regions import REGION_NAME
 from simcore.core.schema import Field, ListOf, Real, Schema, Tagged, Text, Vector
 from simcore.core.topology import InsertFuel
 
-OVERLAP_TOLERANCE_UM = 1000  # fire_solid §1.3's 1 mm, as the store judges fuel against fuel
 MAX_FUEL_ENTRIES = 4096  # a list's length is counted before any entry is built (boundaries §5.4), as primitives are
 
 _COORD3 = Vector(3, MAX_LENGTH_M)
@@ -76,6 +76,7 @@ def check_entries(entries: Sequence[FuelEntry], *, extent_m: Sequence[float], ta
     spawns' names under Maxim's rule, and grows), each object inside the extent, and none overlapping a solid primitive
     by more than 1 mm."""
     extent_um = [round(e * UM_PER_M) for e in extent_m]
+    index = OverlapIndex(solids)
     for entry in entries:
         key = entity_key(entry.region)
         if key in taken:
@@ -86,8 +87,7 @@ def check_entries(entries: Sequence[FuelEntry], *, extent_m: Sequence[float], ta
         if not all(a >= 0 and b <= e for a, b, e in zip(lo, hi, extent_um, strict=True)):
             message = f"fuel entry {entry.region} reaches outside the scene's extent (fire_solid §1.3)"
             raise Refused(message, code=RefusalCode.OUTSIDE_EXTENT, field="fuel")
-        shape = solid_of(entry.placement)
-        if any(overlaps(shape, s, tol_um=OVERLAP_TOLERANCE_UM) for s in solids):
+        if index.first_overlap(solid_of(entry.placement), tol_um=OVERLAP_TOLERANCE_UM) is not None:
             message = f"fuel entry {entry.region} overlaps a solid primitive by more than 1 mm (fire_solid §1.3)"
             raise Refused(message, code=RefusalCode.SPACE_TAKEN, field="fuel")
 
@@ -102,10 +102,9 @@ def check_ambient(ambient_c: float, chemistry: Chemistry) -> None:
 
 
 def requests(entries: Sequence[FuelEntry], catalogue: FuelCatalogue, *, ambient_c: float) -> list[InsertFuel]:
-    """Each entry as a Topology request, judged against the catalogue: the scene's ambient within the chemistry's cap,
-    a recipe the catalogue holds, a kind the recipe admits, each size within that kind's range (never clamped). Nodes
-    start at the scene's ambient."""
-    check_ambient(ambient_c, catalogue.chemistry)
+    """Each entry as a Topology request, judged against the catalogue: a recipe the catalogue holds, a kind the recipe
+    admits, each size within that kind's range (never clamped). Nodes start at the scene's ambient, which the caller
+    has held to the chemistry's cap (`check_ambient`)."""
     out = []
     for entry in entries:
         recipe = catalogue.by_name.get(entry.recipe)

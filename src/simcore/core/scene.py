@@ -13,6 +13,7 @@ below, and read by ``simcore.core.schema``; the primitives' constructors run the
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -29,7 +30,7 @@ from simcore.core.grid import MaterialGrid
 from simcore.core.materials import MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.regions import REGION_NAME, Bounds, Footprint
-from simcore.core.scene_fuel import FUEL_ENTRIES, FuelEntry, check_entries, requests
+from simcore.core.scene_fuel import FUEL_ENTRIES, FuelEntry, check_ambient, check_entries, requests
 from simcore.core.schema import Field, Format, Identity, ListOf, Nested, Real, Schema, Tagged, Text, Vector, Whole
 from simcore.core.writers import claim
 
@@ -466,15 +467,20 @@ class Scene:
         )
         inserts = self._fuel_requests(catalogue, fuel)
         with constructing(grid):
-            topology.apply(grid, (*paints, *inserts), fuel=fuel)
+            topology.apply(grid, itertools.chain(paints, inserts), fuel=fuel)  # lazy: one mask at a time
         return grid
 
     def _fuel_requests(self, catalogue: FuelCatalogue | None, fuel: FuelDraft | None) -> list[topology.InsertFuel]:
-        """Each fuel entry as Topology's request, judged against the catalogue first (``scene_fuel.requests``)."""
+        """Each fuel entry as Topology's request, judged against the catalogue first (``scene_fuel.requests``), and
+        their count against the store's object limit before any is built. Given a catalogue, the scene's ambient is
+        held to its chemistry's cap (O179 R1) whether or not it has fuel."""
+        if catalogue is not None:
+            check_ambient(self.ambient_c, catalogue.chemistry)
         if not self.fuel:
             return []
         if catalogue is None or fuel is None:
             raise TypeError("a scene with fuel entries is built with the fuel catalogue and the fuel store's draft")
+        fuel.refuse_past_objects(len(self.fuel))
         return requests(self.fuel, catalogue, ambient_c=self.ambient_c)
 
     @classmethod

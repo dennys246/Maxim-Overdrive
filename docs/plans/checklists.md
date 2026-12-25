@@ -342,6 +342,15 @@ reaction's `t_valid_k` with its rate exactly 0 below it, the truncation bounds a
 `cutoff_truncates` classed `retired`; its review is `docs/design/reviews/validity_floor_build/`.
 From step 6c's review: `inputs.build` judges `FuelCatalogue` and then drops it; 6.1, the catalogue's first reader,
 takes it from `WorldInputs` rather than judging it again (Architecture A2's residual).
+From 6.0b PR (2)'s review (`reviews/fuel_objects/store_*.md`), for the solid's build (6.0b PR (5), 6.1):
+- **P3, the last node:** `node_thicknesses_m` keeps the remainder whatever its size: 64 nm behind a 13.6 mm node
+  in the board fixture (354 of its 45,001 admitted depths end under 1% of the node before), 0.87 µm behind 5.47 mm
+  in the stick fixture (140 of 18,001). Before the
+  conduction step, test its stability at the smallest remainder or merge a remainder under a stated fraction into the
+  node before it, and compare with FDS's own cell rule for §4.6.
+- **P4, a rod's ends:** a rod's two end discs belong to no segment, 40% of the side area at the stick fixture's
+  shortest, thickest rod. The skin (PR (5)) says whether they exchange heat, and the area ledger counts them or names
+  the omission.
 
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before

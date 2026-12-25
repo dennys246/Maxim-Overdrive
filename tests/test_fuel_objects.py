@@ -14,9 +14,19 @@ from hypothesis import strategies as st
 
 from maxim_overdrive import data
 from simcore.core import topology
-from simcore.core.fuel import FuelDraft, FuelStore, Tables, judge
+from simcore.core.fuel import FuelDraft, FuelStore, Tables, appended, judge
 from simcore.core.fuel_catalogue import Recipe, first_node_m, node_reach_m
-from simcore.core.fuel_geometry import ROD, SLAB, Axis, Placement, axis_of, node_thicknesses_m, strips_um
+from simcore.core.fuel_geometry import (
+    ROD,
+    SLAB,
+    Axis,
+    Placement,
+    axis_of,
+    coordinate_um,
+    node_thicknesses_m,
+    solid_of,
+    strips_um,
+)
 from simcore.core.fuel_rows import (
     MAX_OBJECT_ID,
     NewObject,
@@ -27,6 +37,7 @@ from simcore.core.fuel_rows import (
     placement_of,
 )
 from simcore.core.grid import MaterialGrid
+from simcore.core.overlap import Box, Cylinder
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import constructing
 from simcore.core.world_limits import WorldLimits
@@ -66,13 +77,13 @@ def test_one_node_when_the_first_reaches_the_depth() -> None:
 
 
 def test_more_nodes_than_the_recipe_allows_is_a_programming_error() -> None:
-    with pytest.raises(ValueError, match="past the recipe's 2"):
+    with pytest.raises(TypeError, match="past the recipe's 2"):
         node_thicknesses_m(0.01, 0.001, 1.0, 2)
 
 
 @pytest.mark.parametrize(("depth", "first"), [(0.0, 0.001), (0.01, 0.0), (float("nan"), 0.001)])
 def test_a_part_needs_a_positive_depth_and_first_node(depth: float, first: float) -> None:
-    with pytest.raises(ValueError, match="must be positive"):
+    with pytest.raises(TypeError, match="must be positive"):
         node_thicknesses_m(depth, first, 1.2, 8)
 
 
@@ -121,7 +132,7 @@ def test_a_slab_needs_two_different_axes() -> None:
 
 
 def test_a_placement_takes_its_kinds_number_of_axes_and_sizes() -> None:
-    with pytest.raises(ValueError, match="takes 1 axes and 2 sizes"):
+    with pytest.raises(TypeError, match="takes 1 axes and 2 sizes"):
         Placement(ROD, (0, 0, 0), (Axis(0, 1), Axis(1, 1)), (1.0, 0.01))
 
 
@@ -282,12 +293,12 @@ def test_rows_admitted_against_another_state_are_refused() -> None:
     draft = _store().draft()
     stale = draft.admit(_new(_rod_at(0.1)))
     _insert(draft, _rod_at(0.3))
-    with pytest.raises(ValueError, match="another state"):
+    with pytest.raises(TypeError, match="another state"):
         draft.append(stale, region_id=1)
 
 
 def test_a_store_holds_its_nodes_densities_one_per_component() -> None:
-    with pytest.raises(ValueError, match="hold 4 densities, not 3"):
+    with pytest.raises(TypeError, match="hold 4 densities, not 3"):
         FuelStore(Tables.empty(4), limits=LIMITS, components=COMPONENTS[:3])
 
 
@@ -314,7 +325,8 @@ def test_the_second_object_past_a_world_limit_is_refused_and_the_draft_is_unchan
 
 
 def test_the_padded_count_takes_the_widest_part_in_the_world() -> None:
-    # a thin rod after a thick one: the thin one is padded to the thick one's width
+    # a thin rod after a thick one is padded to the thick one's width: one node under that count refuses it, which an
+    # undercount (the thin rod's own width) would admit (review E2)
     thick, thin = _rows(1, _rod_at(1.0, 0.02)), _rows(2, _rod_at(1.5, 0.002))
     assert thin.widest_part < thick.widest_part
     exact = 2 * 6 * thick.widest_part
@@ -322,6 +334,11 @@ def test_the_padded_count_takes_the_widest_part_in_the_world() -> None:
     _insert(draft, _rod_at(1.0, 0.02))
     _insert(draft, _rod_at(1.5, 0.002))
     assert draft.tables.padded_nodes(segments=6, widest=draft.tables.widest_part) == exact
+    short = _store(dataclasses.replace(LIMITS, max_padded_nodes=exact - 1)).draft()
+    _insert(short, _rod_at(1.0, 0.02))
+    with pytest.raises(Refused) as refused:
+        _insert(short, _rod_at(1.5, 0.002))
+    assert refused.value.code is RefusalCode.WORLD_LIMIT_NODES
 
 
 def test_the_counter_is_refused_at_its_end_never_wrapped() -> None:
@@ -397,3 +414,49 @@ def test_a_fuel_insert_without_the_fuel_draft_is_a_programming_error() -> None:
     g = _grid()
     with constructing(g), pytest.raises(TypeError, match="fuel store's draft"):
         topology.apply(g, [topology.InsertFuel("stick", _new(_rod_at(0.1)))])
+
+
+def test_tables_given_without_their_solids_rebuild_them_and_still_refuse_an_overlap() -> None:
+    """``solids`` is derived, never stored: tables made from their columns alone (as a checkpoint will make them)
+    rebuild it, so the store still refuses fuel overlapping fuel it already holds."""
+    store = _store()
+    draft = store.draft()
+    _insert(draft, _rod_at(1.0))
+    t = draft.tables
+    bare = Tables(t.objects, t.segments, t.nodes, t.next_object_id, t.area_m2)
+    assert len(bare.solids) == 1
+    rebuilt = FuelDraft(bare, LIMITS, COMPONENTS)
+    with pytest.raises(Refused) as refused:
+        rebuilt.admit(_new(_rod_at(1.0)))
+    assert refused.value.code is RefusalCode.SPACE_TAKEN
+
+
+def test_a_coordinate_is_whole_micrometres_within_the_largest_length() -> None:
+    assert coordinate_um(-0.25, "x") == -250_000
+    cases = ((0.0000005, RefusalCode.OUT_OF_RANGE), (1e9, RefusalCode.OUT_OF_RANGE), (math.nan, RefusalCode.NOT_FINITE))
+    for bad, code in cases:
+        with pytest.raises(Refused) as refused:
+            coordinate_um(bad, "x")
+        assert refused.value.code is code
+
+
+def test_a_placement_becomes_the_overlap_tests_shape() -> None:
+    rod = solid_of(_rod_at(1.0, 0.02))
+    assert rod == Cylinder(0, (1_000_000, 1_050_000), (1_000_000, 500_000), 20_000)
+    slab = Placement(SLAB, (0.0, 0.0, 0.0), (Axis(0, 1), Axis(1, 1)), (0.5, 0.2, 0.02))
+    assert solid_of(slab) == Box(((0, 500_000), (0, 200_000), (0, 20_000)))
+
+
+def test_rows_append_after_the_tables_and_move_the_counter() -> None:
+    tables = appended(Tables.empty(len(COMPONENTS)), _rows(1, _rod_at(1.0)))
+    assert (tables.objects_count, tables.next_object_id) == (1, 2)
+    assert tables.segments_count == len(_rows(1, _rod_at(1.0)).segments["seg"])
+
+
+def test_more_objects_at_once_than_the_store_has_room_for_are_refused() -> None:
+    draft = _store(dataclasses.replace(LIMITS, max_objects=2)).draft()
+    _insert(draft, _rod_at(1.0))
+    draft.refuse_past_objects(1)
+    with pytest.raises(Refused) as refused:
+        draft.refuse_past_objects(2)
+    assert refused.value.code is RefusalCode.WORLD_LIMIT_OBJECTS
