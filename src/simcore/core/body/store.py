@@ -21,7 +21,7 @@ from types import MappingProxyType
 import numpy as np
 import numpy.typing as npt
 
-from simcore.core.fields import STORE
+from simcore.core.fields import APPLIER, LOADER, STORE, FieldSpec
 from simcore.core.writers import UndeclaredWriter, holds
 
 IDLE, HELD, PATH = 0, 1, 2  # `motion` (tile §2.2)
@@ -105,6 +105,39 @@ class Bodies:
 # -- the body_points fields (sem_stimuli.md §3.1; sim_core.md §2, §6) -------------------------------------------------
 
 
+@dataclass(frozen=True)
+class BodyField:
+    """A body law's ``body_points`` field (`bodies.md` §8.2) and the site set its rows run over: what a need's exchange
+    may target, and the registry's entry for it."""
+
+    spec: FieldSpec
+    site_set: str
+
+    @property
+    def law(self) -> str:
+        """The body law that writes it, the first of its writers: the one that lands an exchange into it."""
+        return self.spec.writers[0]
+
+
+# The body laws' fields (sem_stimuli.md §7.1: the store owns tissue's state), in their laws' tuple order. Tissue's
+# skin node: K per `skin` point, saved and digested, perceivable as `tissue_temperature` (sem_stimuli.md §2.2; one node
+# per point under-reads the surface, the slower-surface Known gap, BF-12). Its writers are its law and the save's
+# loader; a join writes none of it (boundaries.md §6.4), so the law makes a joiner's row (`PointsDraft.create`).
+# The `bodies` ledger's terms (bodies.md §8.2, O277 C5; sem_stimuli.md §3.1's line), J, signed, per body: each is
+# booked by the law that moves the heat, as it moves it, and a tick's report carries what was booked in it (derived,
+# never saved). Heat inside a body (perfusion, an exchange in flight) is held, not booked. ``join`` is the skin's heat
+# above 0 °C, the world's reference (`heat.heat_energy_j`), when its steady solve makes it; ``irradiance`` is unfunded
+# until 6.1b (O274).
+LEDGER_TERMS = ("evaporation", "irradiance", "join", "metabolic", "reservoir")
+TISSUE_LAW = "tissue"
+SKIN = "tissue.skin"
+BODY_FIELDS = (
+    BodyField(
+        FieldSpec(SKIN, "float64", "K", "body_points", True, True, (TISSUE_LAW, LOADER), perceivable=True), "skin"
+    ),
+)
+
+
 def _frozen(values: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
     out = np.array(values, dtype=np.float64)
     out.flags.writeable = False
@@ -137,13 +170,16 @@ class Points:
     def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
         return self._values[field][actor_id]
 
-    def draft(self, writers: Mapping[str, tuple[str, ...]]) -> PointsDraft:
+    def draft(self, writers: Mapping[str, tuple[str, ...]], *, bodies: BodiesDraft) -> PointsDraft:
         """A draft the window's writers change. ``writers`` is each field's declared writers in the assembled
-        registry (sim_core.md §6), the only registry the draft's gate consults."""
-        return PointsDraft(self._values, writers)
+        registry (sim_core.md §6), the only registry the draft's gate consults; ``bodies`` the tick's body rows."""
+        return PointsDraft(self._values, writers, bodies=bodies)
 
     def commit(self, draft: PointsDraft) -> None:
         """Make the draft the state, bumping the version of each field it changed."""
+        actors = {f: set(rows) for f, rows in draft.rows.items()}
+        if len({frozenset(a) for a in actors.values()}) > 1:
+            raise ValueError(f"a window left body_points fields over different actors: {actors}")
         changed = {f for f, rows in draft.rows.items() if not _same(rows, self._values.get(f, {}))}
         if not changed:
             return
@@ -164,6 +200,7 @@ class Found:
     """`PointsDraft.found`'s view: each field's rows as they stood when it was taken, read-only."""
 
     rows: Mapping[str, Mapping[int, npt.NDArray[np.float64]]]
+    archetypes: Mapping[int, int]
 
     def actors(self) -> tuple[int, ...]:
         return tuple(sorted({a for rows in self.rows.values() for a in rows}))
@@ -171,30 +208,49 @@ class Found:
     def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
         return self.rows[field][actor_id]
 
+    def has(self, field: str, actor_id: int) -> bool:
+        return actor_id in self.rows[field]
+
+    def archetype(self, actor_id: int) -> int:
+        return self.archetypes[actor_id]
+
 
 class PointsDraft:
     """The ``body_points`` fields as one tick's window changes them (the store's own window, sem_stimuli.md §7.1). A
     join adds an actor's rows and a leave removes them (the applier's stage 2, boundaries.md §6.4); a law writes only
     inside `narrow`, which the holder of the store token opens for one law at a time, and only the fields the
-    registry declares that law a writer of. Every other array it hands out is read-only."""
+    registry declares that law a writer of. Every other array it hands out is read-only. A field the applier doesn't
+    write (a body law's, such as tissue's skin) gets a joiner's row from its law, at step 3 of the join tick
+    (`create`); `Points.commit` refuses a window that leaves the fields over different actors. ``bodies`` is the
+    tick's body rows, live, so a law reads a joiner's archetype as its join set it."""
 
     def __init__(
-        self, values: Mapping[str, Mapping[int, npt.NDArray[np.float64]]], writers: Mapping[str, tuple[str, ...]]
+        self,
+        values: Mapping[str, Mapping[int, npt.NDArray[np.float64]]],
+        writers: Mapping[str, tuple[str, ...]],
+        *,
+        bodies: BodiesDraft,
     ) -> None:
         self.rows: dict[str, dict[int, npt.NDArray[np.float64]]] = {f: dict(r) for f, r in values.items()}
         for f in writers:
             self.rows.setdefault(f, {})
         self._writers = MappingProxyType(dict(writers))
+        self._bodies = bodies
         self._narrowed: str | None = None
         self._handed: dict[tuple[str, int], npt.NDArray[np.float64]] = {}
+        self.booked: dict[int, dict[str, float]] = {}  # the tick's `bodies` ledger terms, by actor then term
 
-    def add(self, actor_id: int, values: Mapping[str, npt.NDArray[np.float64]]) -> None:
-        """A joined actor's rows, one per registered field: a join's stage 2 (boundaries.md §6.4)."""
-        if set(values) != set(self.rows):
-            missing, extra = sorted(set(self.rows) - set(values)), sorted(set(values) - set(self.rows))
-            raise ValueError(f"a join sets every body_points field once: missing {missing}, unknown {extra}")
+    def add(self, actor_id: int, values: Mapping[str, npt.NDArray[np.float64]], *, joined_j: float) -> None:
+        """A joined actor's rows, one per field the applier writes: a join's stage 2 (boundaries.md §6.4); and the
+        heat they bring, ``joined_j``, booked as the `bodies` ledger's `join` (bodies.md §8.2, O277 amendment 7)."""
+        joined = {f for f in self.rows if APPLIER in self._writers.get(f, ())}
+        if set(values) != joined:
+            missing, extra = sorted(joined - set(values)), sorted(set(values) - joined)
+            raise ValueError(f"a join sets every field the applier writes once: missing {missing}, unknown {extra}")
         for f, v in values.items():
             self.rows[f][actor_id] = _frozen(v)
+        terms = self.booked.setdefault(actor_id, {})
+        terms["join"] = terms.get("join", 0.0) + joined_j
 
     def remove(self, actor_id: int) -> None:
         """A leaver's rows go with its body (boundaries.md §6.4)."""
@@ -207,12 +263,19 @@ class PointsDraft:
     def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
         return self.rows[field][actor_id]
 
+    def has(self, field: str, actor_id: int) -> bool:
+        return actor_id in self.rows[field]
+
+    def archetype(self, actor_id: int) -> int:
+        return self._bodies.rows[actor_id].archetype
+
     def found(self) -> Found:
         """The store as the tick's per-tick laws find it (sem_stimuli.md §4.1, O263 R1): taken after step 1's joins and
         leaves, before any law writes, so a body that was there reads its rows as the tick began and a joiner its
         rows as its join set them, whatever order the laws then run in. Every row is read-only and `writable` hands
         out a copy, so the view is the rows themselves, not a copy of them."""
-        return Found({f: MappingProxyType(dict(rows)) for f, rows in self.rows.items()})
+        archetypes = MappingProxyType({a: b.archetype for a, b in sorted(self._bodies.rows.items())})
+        return Found({f: MappingProxyType(dict(rows)) for f, rows in self.rows.items()}, archetypes)
 
     @contextmanager
     def narrow(self, token: object, writer: str) -> Iterator[None]:
@@ -233,9 +296,30 @@ class PointsDraft:
     def writable(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
         """``field``'s row for ``actor_id``, writable, for the narrowed writer if the registry declares it one: one
         array per row and narrowing, so a second ask is handed the first array and no write is lost."""
-        if self._narrowed is None or self._narrowed not in self._writers.get(field, ()):
-            raise UndeclaredWriter(f"{self._narrowed!r} is not a declared writer of {field!r} (sim_core.md §6)")
+        self._check_writer(field)
         if (field, actor_id) not in self._handed:
             array = np.array(self.rows[field][actor_id], dtype=np.float64)
             self.rows[field][actor_id] = self._handed[field, actor_id] = array
         return self._handed[field, actor_id]
+
+    def create(self, field: str, actor_id: int, points: int) -> npt.NDArray[np.float64]:
+        """A joiner's row of ``field``, made by the field's narrowed writer, writable and zero until it writes: only
+        for an actor whose body the tick holds and who has no row of it yet."""
+        self._check_writer(field)
+        if actor_id not in self._bodies.rows or actor_id in self.rows[field]:
+            raise ValueError(f"{self._narrowed} makes a row of {field!r} only for a joiner, not actor {actor_id}")
+        self.rows[field][actor_id] = self._handed[field, actor_id] = np.zeros(points, dtype=np.float64)
+        return self._handed[field, actor_id]
+
+    def book(self, term: str, actor_id: int, joules: float) -> None:
+        """A signed term of the `bodies` ledger for ``actor_id``, booked by the narrowed law as it moves the heat."""
+        if self._narrowed is None:
+            raise UndeclaredWriter("only a narrowed store law books the bodies ledger (bodies.md §8.2)")
+        if term not in LEDGER_TERMS:
+            raise ValueError(f"{self._narrowed} books {term!r}, which is no term of the bodies ledger {LEDGER_TERMS}")
+        terms = self.booked.setdefault(actor_id, {})
+        terms[term] = terms.get(term, 0.0) + joules
+
+    def _check_writer(self, field: str) -> None:
+        if self._narrowed is None or self._narrowed not in self._writers.get(field, ()):
+            raise UndeclaredWriter(f"{self._narrowed!r} is not a declared writer of {field!r} (sim_core.md §6)")

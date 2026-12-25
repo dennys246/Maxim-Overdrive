@@ -16,6 +16,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from simcore.core.body.need_files import NEED_FILE, NeedFile
+from simcore.core.body.needs.registry import NeedRegistry
+from simcore.core.body.needs.shipped import SHIPPED
+from simcore.core.body.reservoir import TISSUE, Reservoir
 from simcore.core.body.spec import ARCHETYPE, Archetype
 from simcore.core.body.world import BodyContent
 from simcore.core.checks import shown
@@ -29,7 +33,9 @@ from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import SCENE, Scene
 from simcore.core.schema import Format
 
-__all__ = ["Entry", "Identity", "WorldDocuments", "WorldInputs", "build"]
+__all__ = ["SHIPPED_NEEDS", "Entry", "Identity", "NeedRegistry", "WorldDocuments", "WorldInputs", "build", "needs"]
+
+SHIPPED_NEEDS = tuple(m.name for m in SHIPPED)  # each one's file is ``data/needs/<name>.yaml`` (bodies.md §8.4)
 
 
 @dataclass(frozen=True)
@@ -50,6 +56,7 @@ class WorldDocuments:
     type_index: object = field(
         default_factory=lambda: MappingProxyType({"version": ITEM_TYPE_INDEX.version, "types": ()})
     )
+    tissue: object | None = None  # the tissue reservoir (bodies.md §8.2), which a world with an archetype needs
 
 
 @dataclass(frozen=True)
@@ -123,14 +130,16 @@ def _body(documents: WorldDocuments, scene: Scene, *, tick_us: int) -> tuple[Bod
     built: dict[str, Archetype] = {
         n: Archetype.from_document(d, name=n, tick_us=tick_us) for n, d in archetypes.items()
     }
+    tissue = None if documents.tissue is None else TISSUE.read(documents.tissue, TISSUE.name)
     content = BodyContent(
         archetypes=built,
         item_types=ItemTypes.build(numbers, kinds),
         spawns={spawn.name: spawn for spawn in scene.spawns},
         items=scene.items,
+        reservoir=None if tissue is None else Reservoir.from_document(tissue),
     )
     entries = (_entry(ARCHETYPE, archetypes), _entry(ITEM_TYPE, kinds), _entry(ITEM_TYPE_INDEX, index))
-    return content, entries
+    return content, entries if tissue is None else (*entries, _entry(TISSUE, tissue))
 
 
 def build(documents: WorldDocuments, *, tick_us: int) -> WorldInputs:
@@ -168,3 +177,19 @@ def build(documents: WorldDocuments, *, tick_us: int) -> WorldInputs:
         identity=Identity(_entry(SCENE, scene), content),
         body=body,
     )
+
+
+def needs(documents: Mapping[str, object], *, tick_us: int) -> NeedRegistry:
+    """The shipped needs (bodies.md §8.4): each module with its file's document as parsed, read by the need file's
+    format here and registered at the world's tick, which judges each cadence. A document for every shipped need and
+    no other, or refused."""
+    if missing := sorted(set(SHIPPED_NEEDS) - set(documents)):
+        raise Refused(f"no need file for {missing}", code=RefusalCode.MISSING_FIELD, field="needs")
+    if unknown := sorted(set(documents) - set(SHIPPED_NEEDS)):
+        raise Refused(
+            f"need files for {unknown}, which the engine doesn't ship", code=RefusalCode.UNKNOWN_KIND, field="needs"
+        )
+    files = (
+        NeedFile.from_document(NEED_FILE.read(documents[m.name], f"need file {m.name}"), name=m.name) for m in SHIPPED
+    )
+    return NeedRegistry(tuple(zip(files, SHIPPED, strict=True)), tick_us=tick_us)

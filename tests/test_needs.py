@@ -18,12 +18,15 @@ from simcore.core.body.need_files import (
     Band,
     CouplingFile,
     Effector,
+    Exchange,
     NeedFile,
     Range,
     Store,
     coupling_document,
     need_document,
 )
+from simcore.core.body.needs.registry import NeedRegistry
+from simcore.core.config import T3
 from simcore.core.refusals import RefusalCode, Refused
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,10 +59,39 @@ def test_the_test_only_need_s_file_loads_by_name():
     assert need.effectors["draw"] == Effector("g/min", Range(0.0, 6.0), {"human": 1.0, "probe": 0.0}, (100, 1))
     assert need.bands["low"] == Band("level", Range(0.0, 2.0), 0.5)
     assert need.plant_inputs == ("capacity",)
-    assert (dict(need.params), dict(need.stand_in)) == (
+    assert (dict(need.params), dict(need.stand_in)) == (  # each value's provenance is checked at read, then dropped
         {"ambient_draw": {"value": 0.0, "unit": "g/s"}},
         {"set_point": {"value": 50.0, "unit": "g"}},
     )
+
+
+@pytest.mark.parametrize(
+    ("path", "cited"),
+    [
+        (("stores", "level"), "initial"),
+        (("stores", "level", "params", "rate"), "value"),
+        (("effectors", "draw"), "range"),
+        (("effectors", "draw"), "initial"),
+        (("exchanges", "heat"), "initial"),
+        (("params", "ambient_draw"), "value"),
+        (("stand_in", "set_point"), "value"),
+    ],
+)
+def test_every_value_a_need_file_holds_says_where_it_came_from(path, cited):
+    """world_model §1.1 (O281): each initial, range and parameter value carries a tag and a source; one dropped is
+    refused by name, and a tag outside the five is refused."""
+    doc = yaml.safe_load(PROBE.read_text())
+    entry = doc
+    for key in path:
+        entry = entry[key]
+    del entry["provenance"][cited]
+    _refused(RefusalCode.MISSING_FIELD, lambda: _build(doc))
+    doc = yaml.safe_load(PROBE.read_text())
+    entry = doc
+    for key in path:
+        entry = entry[key]
+    entry["provenance"][cited]["tag"] = "folklore"
+    _refused(RefusalCode.UNKNOWN_KIND, lambda: _build(doc))
 
 
 def test_a_coupling_file_loads_by_name():
@@ -228,3 +260,45 @@ def test_a_store_over_a_site_set_takes_no_wire_scale():
     assert refusal.field == "wire_scale"
     doc["stores"]["level"]["wire_scale"] = None
     assert _build(doc).stores["level"].site_set == "skin"
+
+
+# -- exchanges (need file v2; bodies.md §8.2) --------------------------------------------------------------------------
+
+
+def test_a_need_file_s_exchange_reads_with_its_target_site_set_and_initial_per_m2():
+    need = load_need_file(PROBE)
+    assert need.exchanges["heat"] == Exchange("tissue.skin", "skin", {"human": 2.0, "probe": 0.0})
+
+
+def test_a_version_1_need_file_is_refused_never_migrated():
+    doc = _probe()
+    doc["version"] = 1
+    _refused(RefusalCode.BAD_VERSION, lambda: _build(doc))
+
+
+def _registry_with(**exchange: Any) -> NeedRegistry:
+    doc = _probe()
+    doc["exchanges"]["heat"].update(exchange)
+    return NeedRegistry(((_build(doc), None),), tick_us=T3.tick_us)
+
+
+@pytest.mark.parametrize(
+    ("exchange", "code"),
+    [
+        ({"target": "tissue.core"}, RefusalCode.DANGLING_REFERENCE),  # no body law registers it
+        ({"target": "probe.level"}, RefusalCode.DANGLING_REFERENCE),  # a need's store is no body law's field
+        ({"site_set": "body"}, RefusalCode.OUT_OF_RANGE),  # an initial is per m2 of skin area
+    ],
+    ids=["unknown-target", "need-field", "not-skin"],
+)
+def test_an_exchange_into_anything_but_a_body_law_s_skin_field_is_refused_at_registration(exchange, code):
+    refused = _refused(code, lambda: _registry_with(**exchange))
+    assert refused.field == "exchanges"
+
+
+def test_a_body_law_lands_its_exchanges_in_code_point_order_of_their_fields():
+    doc = _probe()
+    doc["exchanges"] = {name: doc["exchanges"]["heat"] for name in ("heat", "Zap", "cool")}
+    registry = NeedRegistry(((_build(doc), None),), tick_us=T3.tick_us)
+    assert registry.exchanges_into("tissue.skin") == ("probe.Zap", "probe.cool", "probe.heat")  # "Z" < "c" < "h"
+    assert registry.exchanges_into("probe.level") == ()

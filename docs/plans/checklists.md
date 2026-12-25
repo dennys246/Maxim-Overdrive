@@ -180,7 +180,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   with its offset in mm, checked by a Bio-faithful reader. 3b freezes `core_temperature`'s valid range and rounding likewise, derived from
   warmth's core-node solve error at the step, written before measuring (O278 amendment 2); agents part 1 starts once
   both rows are frozen. O277's
-  mechanisms: the stand-in is Gagge 1971's two-node control (skin blood flow a ratio of the warm core and cold skin
+  mechanisms: the stand-in is Gagge 1986's two-node control (O277 amendment 8) (skin blood flow a ratio of the warm core and cold skin
   signals, shivering their product, as Gagge combines them, BF-8), set points and
   gains in `warmth.yaml`'s `stand_in`; tissue reads every exchange registered into `tissue.skin` and none by name
   (plant: a second test-only exchange is summed), in sorted key order (plant: three exchanges, need order reversed,
@@ -363,6 +363,15 @@ Deferred from PR (3a)'s review round, each to its trigger (`docs/design/reviews/
   cross-machine comparison reaches the need laws, the couplings and member 8 (Determinism F4); member 8's form
   decided before that re-record, since its record rows cost about 40× one array's bytes (Performance N4; ruled
   `<f8` arrays under raw-3, O275).
+- **The irradiance PR, stacked on PR (3b)** (O238; owner, 2026-12-24, relayed: "agreed on splitting irradiance out, at
+  the prompt for 3b"): body irradiance leaves 3b, which ships O274's `irradiance` term at zero behind the strict red
+  gate `tests/test_warmth.py::test_a_body_beside_a_fire_books_the_radiant_flux_it_absorbs`, and builds no χ_r file.
+  This PR builds `radiant_emitters`' first writer (each heat source's χ_r·P), `core/body/irradiance.py`'s per-point
+  flux from a point source, its closed-form and cross-tier tests, O274's world-plus-bodies red gate in a named fire
+  scene with the overdraw check and question listed under 3b above, and the PHYS-4 per-body Known gap, and it flips
+  3b's gate. Open owner questions: χ_r's value and tag (NIST TN 2314's Douglas fir trees, 0.29 ± 0.10, read at
+  source, tagged engineering; or 0.3 unsourced; either with a Known gap spanning about 0.15–0.45) and its data file;
+  whether occlusion ships in it or as a strict red gate and a Known gap.
 - **PR (4):** `held_type` and `held_charged` with their writer, their storage and their first reader (O263 R2); the
   header's 64-law cap refused at registration, not at the first log (Wire N4).
 - **The first stimulus row that reads a `body_points` field** (the tissue row, or 3b): store laws declare their store
@@ -1016,7 +1025,8 @@ Moved out of the design by the owner's split (2026-11-21). Each item is a test t
 measured in the research (L3) or the reviews, **M** are from memory and must be cited before `data/`.
 - **Warmth's stand-in reads through the rows** (from 5b PR (3b), O277 amendment 6, Q-B): when
   `core/stimuli/reduce.py` pools `thermo_skin` and `core_temperature` has its rounding, the stand-in reads both
-  through the rows' pooling, units (celsius) and rounding, one tick late, and 3b's strict red gate on that read flips
+  through the rows' pooling, units (celsius) and rounding, one tick late, and 3b's strict red gate on that read
+  (`tests/test_warmth.py::test_the_stand_in_reads_the_core_and_the_skin_through_their_rows_one_tick_late`) flips
   and is removed; until then `bodies.md` §8.2's M20 promise ("moves into Maxim unchanged") is pending, not met.
 - **`radiant_emitters`** (`sem_stimuli.md` §7.1; from step 5a, whose keying #165 reserved): the first emitter's rows,
   keyed `(writer, …)`, are summed in sorted key order, with a test that appending them in another order gives the same
@@ -1044,8 +1054,8 @@ measured in the research (L3) or the reviews, **M** are from memory and must be 
   every watt booked signed in `bodies`. The plant (**M**, cite before `data/`): basal metabolism about 80 W (unsourced; 45 W/m²
   over tile §2.1's 2.0 m² would be 90 W, BF-14); skin blood flow from strong vasoconstriction (tens of mL/min) to full vasodilation (about
   6–8 L/min, Rowell); sweat up to about 1–2 L/h, 1 L/h evaporated being about 675 W at 2.43 MJ/kg; shivering up to
-  about 3–5× basal. The **ANALOG stand-in controller** follows Gagge's two-node model (Gagge, Stolwijk & Nishi 1971,
-  **M**): set points, two-node effector commands (O277 C7) within those ranges, marked to move into Maxim (M20).
+  about 3–5× basal. The **ANALOG stand-in controller** follows Gagge's two-node model (Gagge, Fobelets & Berglund 1986,
+  O277 amendment 8): set points, two-node effector commands (O277 C7) within those ranges, marked to move into Maxim (M20).
   Verification: with effectors fixed, the two-node steady state in closed form; with the stand-in on, the idle
   steady state where production plus regulation balances losses, and the `bodies` ledger closing to its tolerance
   over one world hour; plant: drop the metabolic source and both go red. A cross-tier test of the plant at three

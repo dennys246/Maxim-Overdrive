@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -49,7 +49,7 @@ def test_a_worlds_identity_names_its_scene_and_each_data_file_by_logical_name():
     assert identity.scene.name == "scene"
     assert [entry.name for entry in identity.content] == [
         "material table", "chemistry", "world limits", "action limits", "recipe", "body archetype", "item type",
-        "item type index",
+        "item type index", "tissue reservoir",
     ]  # fmt: skip
 
 
@@ -86,7 +86,9 @@ def test_an_identity_names_the_scene_first_and_an_entry_only_the_other_has_as_co
     assert ours.document() == {"scene": scene.document(), "content": [table.document()]}
 
 
-@pytest.mark.parametrize("field", ["scene", "materials", "chemistry", "world_limits", "actions", "type_index"])
+@pytest.mark.parametrize(
+    "field", ["scene", "materials", "chemistry", "world_limits", "actions", "type_index", "tissue"]
+)
 def test_each_document_is_refused_at_a_version_its_format_does_not_know(field):
     docs = documents()
     changed: dict[str, Any] = {field: _versioned(getattr(docs, field), 99)}
@@ -111,12 +113,30 @@ def test_the_bodies_content_is_built_from_the_documents_and_the_scene():
     assert [(i.type, i.at_mm) for i in body.items] == [("extinguisher", (3000, 1200, 400))]
 
 
+def test_a_world_with_a_body_archetype_and_no_tissue_reservoir_is_refused():
+    """bodies.md §8.2: every skin point exchanges with the reservoir, so a world that can hold a body needs one."""
+    refused = _refused(replace(documents(), tissue=None))
+    assert (refused.code, refused.field) == (RefusalCode.MISSING_FIELD, "tissue")
+
+
+def test_an_edited_tissue_reservoir_names_a_different_world_by_its_logical_name():
+    """Wire W-1: a log recorded against one reservoir is refused against another, by name, not at tick 1's digest."""
+    docs = documents()
+    edited: Any = {**copy.deepcopy(cast(dict[str, Any], docs.tissue)), "h_c_w_m2_k": 3.5}
+    ours, theirs = build(docs).identity, build(replace(docs, tissue=edited)).identity
+    assert ours.differences(theirs) == ["tissue reservoir"]
+    assert build(replace(docs, tissue=edited)).body.reservoir.h_c_w_m2_k == 3.5  # type: ignore[union-attr]
+
+
 def test_a_world_with_no_body_documents_has_no_archetype_and_no_item_type():
     docs = replace(documents(), archetypes={}, item_types={}, type_index={"version": 1, "types": []})
     scene: Any = copy.deepcopy(docs.scene)
     scene["spawns"], scene["items"] = [{**scene["spawns"][0], "holding": None}], []
     body = build(replace(docs, scene=scene)).body
     assert (dict(body.archetypes), dict(body.item_types.types)) == ({}, {})
+    bare = build(replace(docs, scene=scene, tissue=None))  # no archetype, so no reservoir is needed or named
+    assert "tissue reservoir" not in [entry.name for entry in bare.identity.content]
+    assert bare.body.reservoir is None
 
 
 @pytest.mark.parametrize(

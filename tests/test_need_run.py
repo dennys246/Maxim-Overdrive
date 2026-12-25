@@ -24,10 +24,12 @@ from simcore.core.simulation import Simulation
 from simcore.host.intent_log import read_log
 from simcore.host.replay import replay
 from tests._log import ENVIRONMENT, Tape, join, recorder, run, start
-from tests._needs import Meter, SetsAndReads, Steers, need_file, probe_registry
+from tests._needs import Meter, SetsAndReads, Steers, need_file, probe_file, probe_registry
 from tests.test_determinism import MATERIALS
 
-FIELDS = ["probe.level", "probe.draw", "probe.draw.sum", "probe.period.ticks", "probe.capacity"]
+FIELDS = [
+    "tissue.skin", "probe.level", "probe.draw", "probe.draw.sum", "probe.period.ticks", "probe.heat", "probe.capacity"
+]  # fmt: skip
 
 
 def _joined() -> Simulation:
@@ -202,7 +204,7 @@ def test_a_checkpoint_whose_store_fields_are_not_its_registry_s_is_refused():
 def test_a_store_law_run_without_the_store_s_window_raises():
     registry = probe_registry()
     grid = MaterialGrid.empty((1.0, 1.0, 1.0), MATERIALS, dx_m=0.2)
-    orchestrator = Physics(grid, need_laws(registry), fields=(*FIELDS_OF_CELLS, *registry.fields))
+    orchestrator = Physics(grid, need_laws(registry, archetypes=()), fields=(*FIELDS_OF_CELLS, *registry.fields))
     with pytest.raises(RuntimeError, match="writes the body store"):
         orchestrator.run_tick(T3.tick_seconds, cells=False, tick=1)
 
@@ -259,7 +261,7 @@ def test_the_plant_is_handed_no_stand_in_no_band_and_no_command_and_the_stand_in
     world (plants: a ``bands`` or ``stand_in`` field on `PlantStep`, or ``bands`` on `ControlStep`, each red)."""
     plant = {f.name for f in dataclasses.fields(PlantStep)}
     control = {f.name for f in dataclasses.fields(ControlStep)}
-    assert plant == {"dt_s", "specs", "params", "stores", "means", "plant", "reads"}
+    assert plant == {"dt_s", "specs", "params", "stores", "means", "plant", "reads", "exchanges", "body", "booked"}
     assert control == {"stand_in", "ranges", "stores", "reads", "effectors"}
 
 
@@ -278,15 +280,40 @@ def _steered(module: Steers) -> Simulation:
     return sim
 
 
-def test_the_stand_in_sets_the_commands_from_what_the_plant_left_and_the_next_period_obeys_them():
+def test_the_stand_in_reads_the_store_as_the_tick_found_it_and_the_next_period_obeys_its_commands():
+    """One tick late, as an agent reads (O277 amendment 6, Q-B). Plant: hand `ControlStep` the stores the plant left,
+    and it sees [9, 8] (red, measured)."""
     steers = Steers("probe", command=2.5)
     sim = _steered(steers)
     _quiet(sim, 21 - sim.tick)  # through tick 20: two cadence ticks, 10 and 20
-    assert steers.saw == [9.0, 8.0]  # each after its plant's step took 1 g from the join's 10 g
+    assert steers.saw == [10.0, 9.0]  # the store before each tick's plant took 1 g, from the join's 10 g
     # the first period obeys the join's draw, the next the command: each mean is the law's running sum, one value
     # times the tick added ten times, over the period it lived, ten ticks times the tick
     assert [g[1] for g in steers.given] == [_mean_of(1.0, 10), _mean_of(2.5, 10)]
     assert sim.checkpoint().bodies.points["probe.draw"][1].tolist() == [2.5]  # type: ignore[attr-defined]
+
+
+@dataclasses.dataclass(frozen=True)
+class Peeks(Steers):
+    """A `Steers` that reads another need's field and records what its stand-in was handed."""
+
+    handed: list[tuple[tuple[str, ...], tuple[str, ...]]] = dataclasses.field(default_factory=list, compare=False)
+
+    def control(self, s: ControlStep) -> None:
+        self.handed.append((tuple(s.stores), tuple(s.reads)))
+
+
+@pytest.mark.parametrize(("sensed", "expected"), [(("level",), ("level",)), ((), ())])
+def test_a_stand_in_is_handed_only_perceivable_stores_and_reads(sensed, expected):
+    """O278: what an agent couldn't sense, its stand-in isn't handed, so a stand-in moving into Maxim at M20 needs no
+    field Maxim can't have. ``probe.draw.sum`` is declared read and never perceivable (plant: hand `ControlStep` every
+    declared read and store, and both cases go red, measured)."""
+    peeks = Peeks("meter", reads=("probe.draw.sum",), perceivable=sensed)
+    file = need_file("meter", law="meter", cadence_s=1.0)
+    sim = start(needs=NeedRegistry(((file, peeks), (probe_file(), None)), (), tick_us=T3.tick_us))
+    assert sim.step([join(1, tick=sim.tick, key="runner_a")]).outcomes[0].success
+    _quiet(sim, 11 - sim.tick)
+    assert peeks.handed == [(expected, ())]
 
 
 def test_a_stand_in_is_never_handed_a_store_it_can_write():

@@ -18,7 +18,9 @@ from typing import Any
 
 import yaml
 
+from simcore.core import inputs
 from simcore.core.body.need_files import COUPLING_FILE, NEED_FILE, CouplingFile, NeedFile
+from simcore.core.body.reservoir import TISSUE, Reservoir
 from simcore.core.body.spec import ARCHETYPE, Archetype
 from simcore.core.checks import identity_key, shown
 from simcore.core.chemistry import CHEMISTRY, Chemistry
@@ -46,8 +48,10 @@ __all__ = [
     "load_materials",
     "load_need_file",
     "load_recipes",
+    "load_tissue",
     "load_world_limits",
     "read_log_text",
+    "read_need_documents",
     "read_recipe_documents",
     "read_yaml",
     "read_yaml_text",
@@ -235,6 +239,19 @@ def load_world_limits(path: FilePath) -> WorldLimits:
     """The world limits in the file at ``path`` (fire_solid §1.3), at their format's version, or a ValueError saying
     why not."""
     return WorldLimits.from_document(WORLD_LIMITS.read(read_yaml(path), f"world limits {path}"))
+
+
+def read_need_documents(directory: FilePath) -> dict[str, object]:
+    """Each shipped need's file, ``<name>.yaml`` in ``directory``, as parsed (``read_yaml``), keyed by need: the
+    core reads them by ``NEED_FILE`` and registers each with its module at the world's tick
+    (``simcore.core.inputs.needs``), so a missing file is an error naming it, never a world without that need."""
+    return {n: read_yaml(_path(directory) / f"{n}.yaml") for n in inputs.SHIPPED_NEEDS}
+
+
+def load_tissue(path: FilePath) -> Reservoir:
+    """The tissue reservoir in the file at ``path`` (bodies.md §8.2), at its format's version, or a ValueError saying
+    why not."""
+    return Reservoir.from_document(TISSUE.read(read_yaml(path), f"tissue reservoir {path}"))
 
 
 MAX_RECIPES = 2**16  # one per u16 id, counted while the directory is listed (boundaries §5.4)

@@ -37,15 +37,16 @@ This document's decisions (11 rulings) are kept as records, with their dates, ow
   `rod`, `slab` or `bed` recipes of fuel, never structure (a plank wall stays cells) (docs-contracts ruling 72;
   `fire_solid.md` §1.3).
 - **The 0.2 m and 0.05 m grids stay, as verification grids.** The cross-tier tests become convergence tests: the
-  0.1 m answer must lie within a stated tolerance of the 0.05 m reference, and must converge from 0.2 m. They no
-  longer promise that different machines play different-but-equivalent games. They check that the one game is
-  numerically right.
+  0.1 m answer must lie within a stated tolerance of the 0.05 m reference, and must converge from 0.2 m.
 - **What changes in the standing rules:** the resolution rule ("a rig may change precision, never the outcome
   class") becomes a verification rule: "the truth resolution's outcomes agree with the reference resolution's, within
   a gated tolerance". CLAUDE.md, `docs/architecture.md` and the review charter's Physics lens change with it.
-- **Why this is the root fix:** every resolution finding in PR 1's eight review rounds, and P1 to P5 here, existed
-  because different machines simulated different worlds. One truth removes the class. The sub-cell laws below are
-  still required, now for correctness against the reference rather than for fairness between machines.
+- **Why this is the root fix:** every resolution finding (PR 1's eight rounds; P1 to P5) existed because machines
+  simulated different worlds. The sub-cell laws below are still required, for correctness against the reference.
+<!-- contract: provenance.tags: primary secondhand derived engineering unsourced | not: data/ simcore.core.provenance -->
+- **Where a value in `data/` comes from** (O281): a source and one tag, `primary`, `secondhand`, `derived` (from
+  cited values), `engineering` (chosen) or `unsourced` (none found, never presented as cited). Each format admits a
+  subset (`simcore.core.provenance`).
 
 ### 1.2 Resolution follows the world (D21)
 

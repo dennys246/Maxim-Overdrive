@@ -401,7 +401,7 @@ def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
 # Each older golden's refusal, exact: it fails if any reason goes. Both predate bodies (no body-instance version, no
 # navigation digest, vocabulary 0, 5b), sha256/raw-2 (5b), the celsius unit (O214 R5) and scene v2; v0 also
 # predates the SEM 5a half's registry reservations (O191) and chemistry v2 (O197), which v1 already carries.
-_OLD_GOLDEN_REFUSALS = "body_instance, content, navigation, registry, scene, tick_digest, vocabulary"
+_OLD_GOLDEN_REFUSALS = "body_instance, content, laws, navigation, registry, scene, tick_digest, vocabulary"
 
 
 @pytest.mark.parametrize("version", ["v0", "v1"])
@@ -420,10 +420,11 @@ def test_an_older_golden_reads_and_migrates_but_its_world_is_refused(version):
 def test_5bs_raw_2_golden_reads_but_its_world_is_refused():
     """sha256/raw-2 (5b) predates the debris members (O251): 5b's golden, kept byte for byte as v0's and v1's are,
     reads whole, and replay refuses it before any tick, naming navigation (5b PR (3a)'s footfalls), the registry (the
-    debris fields, and 3a's need files) and the scheme."""
+    debris fields, and 3a's need files) and the scheme, and since 3b the content (the archetype's v2, the tissue
+    reservoir)."""
     log = read_log(read_log_text(REPLAY / "v2" / "alley-raw2.log"))
     assert (len(log.batches), log.header.doc["tick_digest"]) == (40, "sha256/raw-2")
-    with pytest.raises(Refused, match=r"not the log's: navigation, registry, tick_digest$") as caught:
+    with pytest.raises(Refused, match=r"not the log's: content, laws, navigation, registry, tick_digest$") as caught:
         replay(log, start(config=log.header.config), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 

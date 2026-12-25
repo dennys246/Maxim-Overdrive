@@ -109,8 +109,8 @@ measurement. `stable_dt` is 46.9 s at 0.1 m: one substep per 0.5 s physics step.
 
 - **Convection** is superseded by `sem_stimuli.md` §3.1: per skin point, against a fixed reservoir in Phase 1.
 - **So the body also receives radiation** (§9 Q1): the flame's emission is `fire_model.md` §4.4's, and the body
-  side `sem_stimuli.md` §2.3's. It radiates to ambient at εσ(T_b⁴ − T_amb⁴): about 260 W at
-  37 °C in 15 °C surroundings (derived; full-area radiation unsourced, O279). Metabolism and regulation: `sem_stimuli.md` §3.1.
+  side `sem_stimuli.md` §2.3's. It radiates to ambient at εσ(T_b⁴ − T_amb⁴): about 190 W at
+  37 °C in 15 °C surroundings (derived; Ar/AD 0.73, O279). Metabolism and regulation: `sem_stimuli.md` §3.1.
 - **What it feels near the fire (derived from §5's numbers):** in the flaming phase (Q̇ ≈ 780 kW, χ_r 0.3), 18.5 kW/m²
   at 1 m and 2.1 kW/m² at 3 m; absorbed over 0.5 m² at ε, 9.1 kW (+2.2 K/min) and 1.0 kW (+0.24 K/min). In the ember phase,
   4–12 kW/m² at 1 m from a face (envelope 640–920 °C), under 1 kW/m² at 3 m. D28's body is
@@ -265,8 +265,7 @@ Its fields are boundaries §6.3's (WT-S3).
   (cells change at physics steps, every 0.5 s, and at intent apply), shared by reference otherwise. The bodies part
   holds `bodies.md` §7.1's tables and that tick's events (`arrived`, `path_blocked`, `pilot_ended`, each with its new
   state).
-- **A `Frame` is published every tick on which any intent was applied or refused, or any actor, item or pilot changed**
-  (DC-S2; O23), usually the bodies part plus a reference to the unchanged cells. So a receipt's after-frame
+- **A `Frame` is published every tick that runs** (`sim_core.md` §4, O282), usually the bodies part plus a reference to the unchanged cells. So a receipt's after-frame
   always exists.
 - **Perceivers read the `Frame`, never the wire.**
 - **State carries what events announce,** so nothing is lost at speed (a pilot row, `path_version`, `path_state`). The client's events and their bounds are `client_rendering.md` §4.

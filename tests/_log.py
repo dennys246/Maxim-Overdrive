@@ -53,6 +53,7 @@ def documents() -> WorldDocuments:
         archetypes={"human": read_yaml(CONTENT / "bodies" / "human.yaml")},
         item_types={name: read_yaml(CONTENT / "items" / f"{name}.yaml") for name in ("torch", "extinguisher")},
         type_index=read_yaml(CONTENT / "items" / "type_index.yaml"),
+        tissue=read_yaml(DATA / "world" / "tissue.yaml"),
     )
 
 

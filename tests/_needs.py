@@ -6,6 +6,7 @@ directly: a cadence-N need that records the means it was given, and one that rea
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -14,7 +15,8 @@ import yaml
 
 from simcore.adapters.loaders import load_coupling_file, load_need_file
 from simcore.core.body.need_files import NEED_FILE, CouplingFile, NeedFile
-from simcore.core.body.needs.registry import ControlStep, CouplingStep, NeedModule, NeedRegistry, PlantStep
+from simcore.core.body.needs.registry import Array, ControlStep, CouplingStep, NeedModule, NeedRegistry, PlantStep
+from simcore.core.body.spec import Archetype
 from simcore.core.config import T3
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +30,11 @@ def probe_file() -> NeedFile:
 
 def coupling_file() -> CouplingFile:
     return load_coupling_file(COUPLING)
+
+
+def cited(value: float, unit: str) -> dict[str, Any]:
+    """A need file's parameter with the provenance record every value in one carries (world_model §1.1, O281)."""
+    return {"value": value, "unit": unit, "provenance": {"value": {"tag": "engineering", "source": "a test's choice"}}}
 
 
 def need_file(name: str, *, law: str, cadence_s: float, version: int = 1, **changes: Any) -> NeedFile:
@@ -64,6 +71,7 @@ class Meter:
     effectors: tuple[str, ...] = ("draw",)
     plant_inputs: tuple[str, ...] = ("capacity",)
     reads: tuple[str, ...] = ()
+    perceivable: tuple[str, ...] = ("level",)
     given: list[tuple[float, float, float, tuple[float, ...]]] = field(default_factory=list, compare=False)
 
     def plant(self, s: PlantStep) -> None:
@@ -72,6 +80,10 @@ class Meter:
 
     def control(self, s: ControlStep) -> None:
         """No stand-in: the effector keeps its join's value."""
+
+    def content_j(self, stores: Mapping[str, Array], body: Archetype) -> float:
+        """A test's level holds no heat."""
+        return 0.0
 
 
 @dataclass(frozen=True)
@@ -98,12 +110,17 @@ class Sets:
     effectors: tuple[str, ...] = ("draw",)
     plant_inputs: tuple[str, ...] = ("capacity",)
     reads: tuple[str, ...] = ()
+    perceivable: tuple[str, ...] = ()
 
     def plant(self, s: PlantStep) -> None:
         s.stores["level"][:] = self.value
 
     def control(self, s: ControlStep) -> None:
         """No stand-in."""
+
+    def content_j(self, stores: Mapping[str, Array], body: Archetype) -> float:
+        """A test's level holds no heat."""
+        return 0.0
 
 
 @dataclass(frozen=True)

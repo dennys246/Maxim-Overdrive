@@ -53,7 +53,7 @@ after 5b's code, O137); the save (step 9).
 The base is the part-level body spec, and a skeleton is one view of it (O91). An archetype (`content/bodies/
 <name>.yaml`, an engine format with a strict loader, tile §2.1) declares its parts, each part's site sets in body-local
 metres (`sem_stimuli.md` §3.1's grammar), its postures (§3.2), its gaze range (§3.3) and its thermal fields: mass,
-whole-body specific heat (the core's capacity is their product less the skin columns'), skin ε and ρc (O277).
+whole-body specific heat (the core's capacity is their product less the skin columns'), skin ε, Ar/AD and ρc (O277, O279).
 **Body-local frame:** origin at the centre of the feet, x along `facing`, y to its left, z up; integer micrometres after
 load, by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation state is world state (R2 of
 `body_standard_note.md`: joints live in a controller beneath the agent, never in Maxim).
@@ -316,15 +316,19 @@ raises hunger with no coupling. A coupling is plant physics, such as dehydration
 coupling into a plant input a law doesn't yet read is an edit to that law, versioned, which moves its
 lanes (`sem_stimuli.md` §5).
 
-**Warmth through the interface** (O277): `core/body/needs/warmth.py` and `data/needs/warmth.yaml`, cadence one tick; one
-store, the core; effectors `skin_blood_flow`, `sweat_rate` and `metabolic_rate`; its module holds the stand-in
-controller. Its law adds the metabolic source, reads its core and `tissue.skin` (K per `skin` point, saved and
-digested), debits perfusion from the core and writes per point the exchange `warmth.skin`: that perfusion less the
-point's evaporation, computed once, landed one law step late (`sem_stimuli.md` §4.1); its sinks are convection and the
-exact radiative secant per point against a fixed reservoir (`data/world/tissue.yaml`: T_a, h_c). At `join` the applier
-writes the exchanges' initials; tissue, at step 3 of the join tick, solves the steady skin profile for them. The
-`bodies` ledger is derived per-body J accumulators, one per signed term: warmth books evaporation as it writes, an
-exchange in flight counts as held, and the join's steady solve books a join term.
+**Warmth through the interface** (O277): `data/needs/warmth.yaml`, cadence one tick; one store, the core; effectors
+`skin_blood_flow`, `sweat_rate` and `metabolic_rate`; its module holds the stand-in. Its law adds the metabolic source,
+reads `tissue.skin` (K per `skin` point, saved and digested), debits perfusion from the core and writes per point the
+exchange `warmth.skin`: that perfusion less the point's evaporation, computed once, landed one law step late
+(`sem_stimuli.md` §4.1); its sinks are convection and the exact radiative secant per point, over the archetype's Ar/AD,
+against a fixed reservoir (`data/world/tissue.yaml`: T_a, h_c). At `join` the applier writes the exchanges' initials;
+tissue solves the steady skin for them that tick.
+
+<!-- contract: bodies.ledger_terms: metabolic evaporation reservoir irradiance join | not: bodies -->
+**The `bodies` ledger** is per-body J above 0 °C, one signed term each: `metabolic`, `evaporation`, `reservoir`,
+`irradiance` (unfunded, O274) and `join`, each booked as that heat crosses the body's boundary, reported per tick,
+never saved. The applier books `join` from each module's statement of its stores' heat and the exchanges' initials,
+tissue from its steady skin (O277 amendment 7).
 
 **Every consumer iterates the registry and names no need:** the body law step (§2), the needs table and `welcome`'s
 store list (§7), the header (`boundaries.md` §6.3), the tick
@@ -384,10 +388,8 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
 - **Verification** (now, never waiting on Maxim):
   - **The core node's transient:** a test body with one skin node, fixed ambient and fixed effectors, against the
     two-node system's closed form (a sum of two exponentials), with the law's step refined apart from the 0.1 s tick
-    through `simcore.verify`, and a cadence-N law integrating N ticks. The bar is the scheme's error: for a
-    first-order step Δt, |error| ≤ (Δt/2)·∫|T″| dt, with T″ from the closed form, and observed order 1 under
-    refinement; a higher-order or partitioned scheme (the exchange's one-step lag, §8.2) states its own term before
-    measuring.
+    through `simcore.verify`, and a cadence-N law integrating N ticks; its bar the partitioned scheme's own error
+    term (§8.2's one-step lag), and order 1 under refinement.
   - **Conservation:** the `bodies` ledger closes with body irradiance its own unfunded term; world plus bodies,
     without it and with the reservoir exchange and latent heat as boundary outflows, is a strict red gate in a named
     fire scene until 6.1b (O274).
@@ -398,7 +400,8 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
 - **Property tests** (invariants, not a bar kind): every per-tick step passes the blocked predicate; stage 1 never
   crashes.
 - **Validation** (a miss ships as a Known gap), on outcomes, never on an input copied from its source: walk speed;
-  the integrated radiative coefficient against de Dear 1997's whole-body 4.5 W/m²·K; cooling and warming transients
+  the whole-body h_r inside the cited spread, 4.3–4.7 W/m²·K around de Dear 1997's 4.5 (O279
+  amendment 9); cooling and warming transients
   against cited human data, and per-point convection against de Dear's per-segment values.
 - **Perception and learning:** none in 5b, which has no NPC; the agent line carries them.
 - **Determinism** (not a bar kind): replay from construction equals every tick with bodies, items and needs; need

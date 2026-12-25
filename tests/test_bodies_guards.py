@@ -224,7 +224,8 @@ def _state(**tables: object) -> Any:
     items = SimpleNamespace(rows={}, next_item_id=1, rested_version=0, version=0)
     bodies = SimpleNamespace(rows={}, last_actor_id=0, version=0)
     needs = NeedRegistry(tick_us=T3.tick_us)  # no need: member 8 has its own guard (test_needs)
-    base = {"pilots": pilots, "items": items, "bodies": bodies, "needs": needs, "points": Points()}
+    points = Points({f.name: {} for f in needs.fields})  # tissue's skin, a body law's field, is always registered
+    base = {"pilots": pilots, "items": items, "bodies": bodies, "needs": needs, "points": points}
     return SimpleNamespace(**{**base, **tables})
 
 
@@ -399,9 +400,9 @@ def test_reach_runs_from_either_shoulder():
 
 def test_resting_items_that_have_rested_leave_the_next_ticks_quiet():
     """tile §4: a tick with nothing to do publishes nothing. Plant: no ``rested_version`` stamp in the motion step,
-    and every tick with a resting item runs and publishes (red)."""
+    and every tick with a resting item runs and publishes (red). No body joins: tissue steps a body every tick."""
     sim = _world()
-    _joined(sim)
+    sim.step([])  # the scene's items rest on the first tick
     sequence = sim.frames.latest.sequence
     _quiet(sim, 3)
     assert sim.frames.latest.sequence == sequence

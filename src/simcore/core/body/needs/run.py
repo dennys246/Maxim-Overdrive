@@ -16,7 +16,7 @@ after every need law, on its own cadence, reading stores as the need laws left t
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -36,6 +36,7 @@ from simcore.core.body.needs.registry import (
     field_name,
     law_name,
 )
+from simcore.core.body.spec import Archetype
 from simcore.core.exposure import Exposure
 from simcore.core.grid import MaterialGrid
 from simcore.core.law import STATELESS, Cadence, Changes, Law, LawInputs, LawState, StoreDraft, StoreReader
@@ -87,6 +88,8 @@ class NeedLaw(_PerTick):
 
     need: Need
     others: frozenset[str]  # every other need's field: read as held at the tick's start
+    archetypes: Sequence[Archetype]  # the world's, by 1-based number as a body's row holds it (as tissue's)
+    sensed: frozenset[str]  # every perceivable field: all the stand-in is handed (O278)
 
     @property
     def name(self) -> str:
@@ -102,7 +105,7 @@ class NeedLaw(_PerTick):
         own = [field_name(n, s) for s in f.stores]
         for e in f.effectors:
             own += [field_name(n, e), field_name(n, e, SUM)]
-        return (*own, field_name(n, *PERIOD))
+        return (*own, field_name(n, *PERIOD), *(field_name(n, x) for x in f.exchanges))
 
     def step(self, grid: MaterialGrid, dt_s: float, inputs: LawInputs, state: LawState) -> Changes:
         store, held = _store(inputs)
@@ -141,15 +144,31 @@ class NeedLaw(_PerTick):
         stores = {s: store.writable(field_name(n, s), actor) for s in f.stores}
         means = {e: float(total[0]) / period for e, total in sums.items()}
         plant = {p: float(held.read(field_name(n, p), actor)[0]) for p in f.plant_inputs}
-        module.plant(PlantStep(period, f.stores, f.params, stores, means, plant, reads))
+        exchanges = {x: store.writable(field_name(n, x), actor) for x in f.exchanges}
+        body = self.archetypes[store.archetype(actor) - 1]
+        booked: dict[str, float] = {}
+        module.plant(PlantStep(period, f.stores, f.params, stores, means, plant, reads, exchanges, body, booked))
+        for term, joules in sorted(booked.items()):
+            store.book(term, actor, joules)
         self._check(actor, stores, {s: spec.bounds for s, spec in f.stores.items()}, "store", StoreBoundExceeded)
-        effectors = {e: store.writable(field_name(n, e), actor) for e in f.effectors}
-        ranges = {e: spec.range for e, spec in f.effectors.items()}
-        module.control(ControlStep(f.stand_in, ranges, {s: frozen(v) for s, v in stores.items()}, reads, effectors))
-        self._check(actor, effectors, ranges, "effector", EffectorOutOfRange)
+        self._control(store, held, actor)
         for total in sums.values():
             total[:] = 0.0
         ticks[:] = 0.0
+
+    def _control(self, store: StoreDraft, held: StoreReader, actor: int) -> None:
+        """The stand-in, from the perceivable part of the store as the tick found it (O278): one tick late, as an agent
+        reads (O277 amendment 6). A body none of whose declared reads stood when the tick began (a joiner, whose skin
+        tissue makes this tick) keeps its join's commands, as an agent has no reading on its first tick."""
+        n, f, module = self.need.name, self.need.file, self.need.module
+        if not all(held.has(r, actor) for r in module.reads):
+            return
+        stores = {s: frozen(held.read(field_name(n, s), actor)) for s in f.stores if field_name(n, s) in self.sensed}
+        reads = {r: frozen(held.read(r, actor)) for r in module.reads if r in self.sensed}
+        effectors = {e: store.writable(field_name(n, e), actor) for e in f.effectors}
+        ranges = {e: spec.range for e, spec in f.effectors.items()}
+        module.control(ControlStep(f.stand_in, ranges, stores, reads, effectors))
+        self._check(actor, effectors, ranges, "effector", EffectorOutOfRange)
 
     def _check(
         self, actor: int, values: Mapping[str, Array], ranges: Mapping[str, Range], kind: str, error: type[Exception]
@@ -193,11 +212,14 @@ class CouplingLaw(_PerTick):
         return Changes()
 
 
-def laws(registry: NeedRegistry) -> tuple[Law, ...]:
-    """The registry's laws in §4.1's order: each need's in need order, then each coupling's by name."""
+def laws(registry: NeedRegistry, *, archetypes: Sequence[Archetype]) -> tuple[Law, ...]:
+    """The registry's laws in §4.1's order: each need's in need order, then each coupling's by name. ``archetypes``
+    are the world's, numbered from 1 as a body's row holds them."""
     fields_of = {n.name: {f.name for f in registry.fields if f.name.startswith(f"{n.name}.")} for n in registry.needs}
+    sensed = frozenset(f.name for f in registry.fields if f.perceivable)
     need_laws = tuple(
-        NeedLaw(n, frozenset().union(*(v for k, v in fields_of.items() if k != n.name))) for n in registry.needs
+        NeedLaw(n, frozenset().union(*(v for k, v in fields_of.items() if k != n.name)), tuple(archetypes), sensed)
+        for n in registry.needs
     )
     return (*need_laws, *(CouplingLaw(c) for c in registry.couplings))
 

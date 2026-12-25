@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 import yaml
 
-from simcore.adapters.loaders import load_archetype
+from simcore.adapters.loaders import load_archetype, load_tissue
 from simcore.core.body.spec import (
     ARCHETYPE,
     BODY_INSTANCE,
@@ -26,6 +26,7 @@ from simcore.core.body.spec import (
     Pose,
     Posture,
     SkinPoint,
+    Thermal,
 )
 from simcore.core.config import T3
 from simcore.core.refusals import RefusalCode, Refused
@@ -103,6 +104,36 @@ def test_every_posture_poses_every_point_and_shares_the_skin_s_areas_and_depths(
 
 
 # -- the archetype's refusals -----------------------------------------------------------------------------------------
+
+
+def test_the_human_s_heat_store_is_its_cited_mass_times_specific_heat_split_into_skin_columns_and_core():
+    """bodies.md §3.1, O277 C1: 84.6 kg x 2,980 J/(kg K) is about 252 kJ/K (tile §2.1); each skin point's column is
+    its area x deepest depth x skin rho c, and the core is the rest."""
+    human = load_archetype(HUMAN, tick_us=T3.tick_us)
+    doc = yaml.safe_load(HUMAN.read_text())
+    whole = doc["mass_kg"] * doc["specific_heat_j_kg_k"]
+    columns = [p.area_m2 * p.depths_m[-1] * doc["skin_rho_c_j_m3_k"] for p in human.skin]
+    assert whole == pytest.approx(252_108.0)
+    assert human.thermal.skin_capacity_j_k == pytest.approx(columns, rel=0, abs=0)
+    assert human.thermal.core_capacity_j_k == whole - math.fsum(columns)
+    assert isinstance(human.thermal, Thermal)
+    assert human.thermal.skin_emissivity == 0.98
+    assert {doc["provenance"][k]["tag"] for k in ("mass_kg", "specific_heat_j_kg_k")} == {"primary"}
+
+
+def test_skin_columns_that_hold_the_whole_heat_store_leave_no_core_and_are_refused():
+    doc = _probe()
+    doc["mass_kg"] = 1.0  # 3 kJ/K against the chest column's 0.9 m2 x 12.1 mm x 3 MJ/(m3 K), about 32.7 kJ/K
+    error = _refused(RefusalCode.OUT_OF_RANGE, lambda: _build(doc))
+    assert error.field == "mass_kg"
+
+
+@pytest.mark.parametrize(("version", "why"), [(1, "no thermal fields"), (2, "no basal metabolism")])
+def test_an_old_archetype_is_refused_by_its_version_never_migrated(version, why):
+    doc = _probe()
+    doc["version"] = version
+    error = _refused(RefusalCode.BAD_VERSION, lambda: _build(doc))
+    assert why in str(error)
 
 
 def test_the_probe_archetype_loads_in_micrometres_and_milliradians():
@@ -338,3 +369,35 @@ def test_an_initial_store_given_twice_is_refused():
     doc = copy.deepcopy(_instance())
     doc["initial_stores"].append({**doc["initial_stores"][0], "value": 6.0})
     assert _refused(RefusalCode.DUPLICATE_KEY, lambda: BodyInstance.read(doc)).field == "initial_stores"
+
+
+# -- the tissue reservoir (bodies.md §8.2; O277 C4) --------------------------------------------------------------------
+
+TISSUE_FILE = Path(__file__).resolve().parents[1] / "data" / "world" / "tissue.yaml"
+
+
+def test_the_shipped_tissue_reservoir_loads_at_its_values():
+    reservoir = load_tissue(TISSUE_FILE)
+    assert (reservoir.air_k, reservoir.h_c_w_m2_k) == (293.15, 3.4)
+
+
+@pytest.mark.parametrize(
+    ("change", "code", "field"),
+    [
+        ({"version": 2}, RefusalCode.BAD_VERSION, None),
+        ({"air_k": 400.0}, RefusalCode.OUT_OF_RANGE, "air_k"),  # no body stands in boiling air
+        ({"h_c_w_m2_k": 0.0}, RefusalCode.OUT_OF_RANGE, "h_c_w_m2_k"),  # a skin that exchanges nothing by convection
+        ({"spare": 1.0}, RefusalCode.UNKNOWN_FIELD, "spare"),
+    ],
+)
+def test_a_tissue_reservoir_outside_its_format_is_refused(tmp_path, change, code, field):
+    doc = yaml.safe_load(TISSUE_FILE.read_text())
+    for key, value in change.items():
+        doc[key] = {**doc[key], "value": value} if isinstance(doc.get(key), dict) else value
+    path = tmp_path / "tissue.yaml"
+    path.write_text(yaml.safe_dump(doc))
+    with pytest.raises(Refused) as refused:
+        load_tissue(path)
+    assert refused.value.code is code
+    if field is not None:
+        assert field in str(refused.value)

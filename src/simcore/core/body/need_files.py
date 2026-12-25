@@ -11,11 +11,12 @@ so this module names no need.
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from simcore.core.body.spec import MAX_ENTRIES, PARAM, PARAMS, SITE_SETS
+from simcore.core.body.spec import BODY_PROVENANCE, MAX_ENTRIES, PARAM, PARAMS, SITE_SETS
 from simcore.core.converters import Choice, Unit
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, Identity, ListOf, MapOf, Nested, Real, Schema, Vector, Whole
@@ -33,7 +34,12 @@ _LAW = Schema(
 )
 _SCALE = Schema((Field("num", Whole(1, I32)), Field("den", Whole(1, I32))))  # wire value = v * num/den
 _INITIAL_VALUE = Schema((Field("archetype", Identity()), Field("value", Real(-1.0e12, 1.0e12))))
-_INITIAL = Field("initial", ListOf(Nested(_INITIAL_VALUE), MAX_ENTRIES))
+# Every value a need file holds says where it came from (world_model §1.1, O281): each initial, range and parameter
+# value carries a tag and a source in its entry's ``provenance``. A coupling file's parameters keep `spec.PARAM`.
+_INITIAL = Field("initial", ListOf(Nested(_INITIAL_VALUE), MAX_ENTRIES), provenance=BODY_PROVENANCE)
+_CITED_PARAM = Schema(tuple(dataclasses.replace(f, provenance=BODY_PROVENANCE) if f.name == "value" else f
+                            for f in PARAM.fields))  # fmt: skip
+_CITED_PARAMS = dataclasses.replace(PARAMS, convert=MapOf(Identity(), Nested(_CITED_PARAM), MAX_ENTRIES))
 _STORE = Schema(
     (
         Field("unit", Unit()),
@@ -41,37 +47,48 @@ _STORE = Schema(
         Field("bounds", Vector(2, 1.0e12)),  # physical impossibility only (bodies.md §8.1)
         _INITIAL,
         Field("wire_scale", Nested(_SCALE), nullable=True),  # null: never sent
-        PARAMS,  # this store's own law parameters (a linear law's rate, say), checked by the registering module
+        _CITED_PARAMS,  # this store's own law parameters (a linear law's rate, say), checked by the registering module
     )
 )
 # An effector holds a value from `join` on: its per-archetype initial, until a controller first sets it and again
 # after `agent_failed` (O214 R2). Effectors are whole-body, which real vasomotor and sweat control is not: ANALOG.
 _EFFECTOR = Schema(
-    (Field("unit", Unit()), Field("range", Vector(2, 1.0e12)), _INITIAL, Field("wire_scale", Nested(_SCALE)))
+    (
+        Field("unit", Unit()),
+        Field("range", Vector(2, 1.0e12), provenance=BODY_PROVENANCE),
+        _INITIAL,
+        Field("wire_scale", Nested(_SCALE)),
+    )
 )
 _BAND = Schema(
     (Field("store", Identity()), Field("range", Vector(2, 1.0e12)), Field("margin", Real(0.0, lo_open=True)))
 )
+# An exchange (need file v2, bodies.md §8.2; O277 C3): energy a need's law writes per point into a body law's field,
+# J per writer step, which the target's law lands at its next step; its initial per archetype is J per m2 of each
+# point's area (Wire W-3), written at `join`. The registry refuses a target that isn't a body-law field.
+_EXCHANGE = Schema((Field("target", Identity()), Field("site_set", Choice(SITE_SETS)), _INITIAL))
 _NAMED = Schema((Field("name", Identity()),))
 _EMPTY: Mapping[str, object] = MappingProxyType({})
 NEED_FILE = Format(
     "need file",
-    1,
+    2,
     Schema(
         (
             Field("law", Nested(_LAW)),
             Field("stores", MapOf(Identity(), Nested(_STORE), MAX_ENTRIES)),
             Field("effectors", MapOf(Identity(), Nested(_EFFECTOR), MAX_ENTRIES), required=False, default=_EMPTY),
             Field("plant_inputs", ListOf(Nested(_NAMED), MAX_ENTRIES), required=False, default=()),
+            Field("exchanges", MapOf(Identity(), Nested(_EXCHANGE), MAX_ENTRIES), required=False, default=_EMPTY),
             # the player's cues only (bodies.md §8.2): no law and no stand-in reads a band; an NPC's thresholds are
             # Maxim's (Bio-faithful SF-3)
             Field("bands", MapOf(Identity(), Nested(_BAND), MAX_ENTRIES), required=False, default=_EMPTY),
-            PARAMS,  # the plant's: the world's physics
+            _CITED_PARAMS,  # the plant's: the world's physics
             # the stand-in controller's set points and gains: ANALOG, read only by the stand-in, and moving into
             # Maxim unchanged at M20 (O201 R1; Bio-faithful SF-2)
-            Field("stand_in", MapOf(Identity(), Nested(PARAM), MAX_ENTRIES), required=False, default=_EMPTY),
+            Field("stand_in", MapOf(Identity(), Nested(_CITED_PARAM), MAX_ENTRIES), required=False, default=_EMPTY),
         )
     ),
+    refused={1: "need file v2 adds exchanges (O277 C3); a repo-only format is updated, never migrated"},
 )
 COUPLING_FILE = Format("coupling file", 1, Schema((Field("law", Nested(_LAW)), PARAMS)))
 
@@ -109,6 +126,16 @@ class Effector:
 
 
 @dataclass(frozen=True)
+class Exchange:
+    """A need's exchange into a body law's field (bodies.md §8.2): its target field, its site set, and its initial
+    per archetype in J per m2 of each point's area, written at `join`."""
+
+    target: str
+    site_set: str
+    initial: Mapping[str, float]
+
+
+@dataclass(frozen=True)
 class Band:
     """A player's cue on one store (bodies.md §8.2): its range and its hysteresis margin. No law reads it."""
 
@@ -127,6 +154,7 @@ class NeedFile:
     stores: Mapping[str, Store]
     effectors: Mapping[str, Effector]
     plant_inputs: tuple[str, ...]
+    exchanges: Mapping[str, Exchange]
     bands: Mapping[str, Band]
     params: Mapping[str, Mapping[str, object]]
     stand_in: Mapping[str, Mapping[str, object]]
@@ -151,9 +179,12 @@ class NeedFile:
                 {e: _effector(v, f"{what}: effector {e}") for e, v in _entries(doc, "effectors")}
             ),
             plant_inputs=plant,
+            exchanges=MappingProxyType(
+                {x: _exchange(v, f"{what}: exchange {x}") for x, v in _entries(doc, "exchanges")}
+            ),
             bands=MappingProxyType({b: _band(v, stores, f"{what}: band {b}") for b, v in _entries(doc, "bands")}),
-            params=doc["params"],  # type: ignore[arg-type]
-            stand_in=doc["stand_in"],  # type: ignore[arg-type]
+            params=_values(doc["params"]),
+            stand_in=_values(doc["stand_in"]),
         )
 
 
@@ -209,8 +240,15 @@ def _store(doc: Mapping[str, object], what: str) -> Store:
         bounds=bounds,
         initial=_initial(doc["initial"], bounds, what),
         wire_scale=_scale(doc["wire_scale"], bounds, what),
-        params=doc["params"],  # type: ignore[arg-type]
+        params=_values(doc["params"]),
     )
+
+
+def _values(params: object) -> Mapping[str, Mapping[str, object]]:
+    """Parameters as their values and units: each one's provenance is checked where it is read (world_model §1.1)
+    and kept in the file, not in what the laws and the header's registry digest are given, as an archetype's is."""
+    read: Mapping[str, Mapping[str, object]] = params  # type: ignore[assignment]  # the format read a mapping
+    return MappingProxyType({k: MappingProxyType({"value": v["value"], "unit": v["unit"]}) for k, v in read.items()})
 
 
 def _effector(doc: Mapping[str, object], what: str) -> Effector:
@@ -221,6 +259,15 @@ def _effector(doc: Mapping[str, object], what: str) -> Effector:
         range=span,
         initial=_initial(doc["initial"], span, what),
         wire_scale=scale,  # type: ignore[arg-type]
+    )
+
+
+_ANY = Range(-1.0e12, 1.0e12)  # an exchange's initial is energy per area, signed; the format's bound is the only one
+
+
+def _exchange(doc: Mapping[str, object], what: str) -> Exchange:
+    return Exchange(
+        target=str(doc["target"]), site_set=str(doc["site_set"]), initial=_initial(doc["initial"], _ANY, what)
     )
 
 
@@ -263,6 +310,7 @@ def need_document(f: NeedFile) -> dict[str, object]:
         "stores": {name: _store_doc(s) for name, s in f.stores.items()},
         "effectors": {name: _effector_doc(e) for name, e in f.effectors.items()},
         "plant_inputs": list(f.plant_inputs),
+        "exchanges": {name: _exchange_doc(x) for name, x in f.exchanges.items()},
         "bands": {name: _band_doc(b) for name, b in f.bands.items()},
         "params": _plain_doc(f.params),
         "stand_in": _plain_doc(f.stand_in),
@@ -285,6 +333,10 @@ def _store_doc(s: Store) -> dict[str, object]:
 def _effector_doc(e: Effector) -> dict[str, object]:
     initial, scale = _plain_doc(e.initial), list(e.wire_scale)
     return {"unit": e.unit, "range": _range_doc(e.range), "initial": initial, "wire_scale": scale}
+
+
+def _exchange_doc(x: Exchange) -> dict[str, object]:
+    return {"target": x.target, "site_set": x.site_set, "initial": _plain_doc(x.initial)}
 
 
 def _band_doc(b: Band) -> dict[str, object]:
