@@ -11,8 +11,9 @@ Verification first, each bar derived from the scheme's error before measuring (C
 - **The law as it ships** (convection plus the exact radiative secant): the exact time to cool from T₀ to T₁ is
   ∫ C dT / g(T), g = A·(h_c·(T - T_a) + εσ(T⁴ - T_a⁴)), by Gauss-Legendre quadrature to rounding. Expanding the
   step, T₁ - T₀ = -Δt·g/C + Δt²·g·H/C² + O(Δt³), against the exact -Δt·g/C + (Δt²/2)·g·g'/C², so its local error
-  leads with Δt²·g·|H - g'/2|/C². Every step contracts (g' > 0), so the global error is at most that term's left sum
-  over the run, times 1 + Δt·H/C for the next term of 1/(1 + Δt·H/C) (`_secant_bound`).
+  leads with Δt²·g·|H - g'/2|/C². Every step contracts (g' > 0), so the global error's leading-order estimate is that
+  term's left sum over the run, times 1 + Δt·H/C for the next term of 1/(1 + Δt·H/C) (`_secant_bound`): an
+  estimate, not a bound, as the O(Δt³) remainder is unbounded (measured at 0.49 to 0.61 of it; code round P-6).
 
 The law reads no cell and writes none, so it has no cross-grid test (CLAUDE.md: "a cross-grid test when it reads or
 writes cells"); a body's skin is the same on every grid because nothing a grid decides reaches it, which the replay
@@ -119,7 +120,8 @@ def _time_to_cool() -> float:
 
 
 def _secant_bound(col: Columns, run: Run) -> float:
-    """The leading local error, Δt²·g·|H - g'/2|/C², summed along the run from the left, times 1 + Δt·H/C."""
+    """The leading local error, Δt²·g·|H - g'/2|/C², summed along the run from the left, times 1 + Δt·H/C: a
+    leading-order estimate of the global error, not a bound (P-6)."""
     skin, total, h_max = np.array([T0]), 0.0, 0.0
     for _ in range(run.steps):
         t = float(skin[0])

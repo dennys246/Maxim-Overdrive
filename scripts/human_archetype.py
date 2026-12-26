@@ -6,9 +6,10 @@
 **Sources.** Lengths are 50th-percentile medians of ANSUR II's public male data (US Army, 2012; n = 4,082;
 `ANSUR_II_MALE_Public.csv` from Penn State's OpenLab, read 2026-12-18), in millimetres unless noted. Each region's
 share of the skin is Lund and Browder's adult column (1944). The skin's total area is DuBois and DuBois's formula
-(1916) at the medians' stature and mass. The layer depths are those of `docs/design/research/sem_stimuli/
-3_world_side.md` §1.1 (epidermis 0.1 mm, dermis 2 mm, subcutis 10 mm, Torvi and Dale's layer set), to be verified
-against the paper when PR 3 validates tissue. Reach (O194 R2, O214 R1) is the arm, ANSUR II's derived dimension D34
+(1916) at the medians' stature and mass. The layer thicknesses are those of `docs/design/research/sem_stimuli/
+3_world_side.md` §1.1 (epidermis 0.1 mm, dermis 2 mm, subcutis 10 mm, via Jasiński 2003; Torvi and Dale give the
+layers' properties, and a secondary table gives their subcutis as 18 mm), unsourced until read at a paper. Reach
+(O194 R2, O214 R1) is the arm, ANSUR II's derived dimension D34
 (Vertical Grip Reach Down: acromion to the centre of a gripped dowel, standing, arm hanging; acromial height less
 wrist height plus 69.7 mm, NATICK/TR-15/007), plus a lean: standing, Duncan et al. (1990)'s Functional Reach for men
 aged 20 to 40, read through a secondary source; crouched, `[engineering]`. The Known gap
@@ -57,15 +58,15 @@ PROVENANCE = {  # each thermal value's record (the owner, 2026-12-23: cited, or 
     "skin_rho_c_j_m3_k": (  # unsourced as its depths are (O287)
         "unsourced",
         "the layers' rho c, Gowrishankar 2004 Table 1 citing Torvi and Dale 1994 (secondhand), weighted by the layer"
-        " depths 0.1, 2 and 10 mm (unsourced, known gap)",
+        " thicknesses 0.1, 2 and 10 mm (unsourced, known gap)",
     ),
     "basal_metabolic_w": ("unsourced", "about 80 W, from memory; no primary source found (known gap)"),
 }
 # every skin point's depths, one record (O287): no primary source read (known_gaps/warmth-s-unsourced-body-values.md)
 DEPTHS_PROVENANCE = (
     "unsourced",
-    "0.1, 2 and 10 mm layers, Torvi and Dale 1994's layer set as research/sem_stimuli/3_world_side.md §1.1 gives it,"
-    " not read at source",
+    "layer thicknesses 0.1, 2 and 10 mm, as docs/design/research/sem_stimuli/3_world_side.md §1.1 gives them via"
+    " Jasinski 2003, not read at source; Torvi and Dale 1994's subcutis is 18 mm in a secondary table",
 )
 RADIUS_M, STAND_M, CROUCH_M = 0.25, 1.8, 1.2  # [engineering]: tile_and_client.md §2.1's cylinder; crouch, O173 R2
 STAND_SPEED, CROUCH_SPEED = 1.4, 0.7  # m/s: tile §2.1's walk (from memory, to verify); crouched [engineering]

@@ -297,6 +297,21 @@ def test_a_value_edit_names_a_different_world(name):
     assert edited.differences(build(documents()).identity) == [_ENTRY[name]]
 
 
+def test_a_citation_edit_in_a_recipe_leaves_the_set_s_identity_unchanged_and_a_value_edit_moves_it():
+    """O286 for a set read in order (``_set_entry``'s list branch, delta 1 Executor SF-1): a recipe's corrected source
+    names the same world, its value a different one. Plant: digest the list as read (red: the citation moves it)."""
+    recipes = read_recipe_documents(RECIPES)
+    forward = build(_with(recipes=recipes)).identity
+    cited = copy.deepcopy(recipes[0])
+    assert isinstance(cited, dict)
+    cited["provenance"]["void_fraction"]["source"] = "a corrected citation (O286)"
+    assert build(_with(recipes=(cited, *recipes[1:]))).identity == forward
+    valued = copy.deepcopy(recipes[0])
+    assert isinstance(valued, dict)
+    valued["void_fraction"], valued["bulk_density_kg_m3"] = 0.5, 750.0  # from 0.6 and 600: its parts' density 1500
+    assert build(_with(recipes=(valued, *recipes[1:]))).identity.differences(forward) == ["recipe"]
+
+
 def test_a_citation_edit_leaves_the_need_registry_unchanged_and_a_value_edit_moves_it():
     """O286 for the need files: the header's registry digest is over `NeedRegistry.document`, which carries no
     provenance (`need_files._values`)."""

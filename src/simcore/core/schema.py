@@ -323,7 +323,7 @@ class Field:
     what a number is in. ``provenance``, on a required field, is the schema of the record that must say where its
     value came from: the format that cites values owns that record (``fuel_fields.PROVENANCE``), not this module.
     ``cites``, on a cited list of records, names the item field the one record covers in every item, keyed by its
-    path ``<name>[*].<cites>`` (O287): the items keep their own shape."""
+    path ``<name>[*].<cites>`` (world_model §1.1, O287): the items keep their own shape."""
 
     name: str
     convert: Converter

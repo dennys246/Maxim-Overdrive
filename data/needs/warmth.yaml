@@ -13,7 +13,7 @@ stores:
     initial: [{archetype: human, value: 309.75209005}]
     wire_scale: {num: 1000, den: 1}
     provenance:
-      initial: {tag: unsourced, source: "warmth's idle steady state with the stand-in on, solved (tests/test_warmth.py) from the values below, among them unsourced ones (basal and resting metabolism, latent heat): never presented as cited"}
+      initial: {tag: unsourced, source: "warmth's idle steady state with the stand-in on, solved (tests/test_warmth.py) from the values below, among them unsourced ones (basal and resting metabolism): never presented as cited"}
 effectors:
   skin_blood_flow:
     unit: L/min
@@ -56,9 +56,9 @@ params:
     unit: W/(m2 K)
     provenance: {value: {tag: primary, source: "5.28 W/(m2 K), the core-skin conductance at no blood flow, HF_CS = (TCR - TSK)(5.28 + 1.163 SKBF): Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan"}}
   latent_heat:
-    value: 2430000.0
+    value: 2448000.0
     unit: J/kg
-    provenance: {value: {tag: unsourced, source: "water's latent heat of vaporisation near skin temperature, from memory"}}
+    provenance: {value: {tag: primary, source: "0.68 W h/g, ERSW = .68*REGSW: Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan; x 3600 s/h x 1000 g/kg"}}
 stand_in:
   core_set_point:
     value: 309.95

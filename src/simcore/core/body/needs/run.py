@@ -34,14 +34,12 @@ from simcore.core.body.needs.registry import (
     law_name,
 )
 from simcore.core.body.spec import Archetype
+from simcore.core.body.store import StoreBoundExceeded
 from simcore.core.exposure import Exposure
 from simcore.core.grid import MaterialGrid
 from simcore.core.law import STATELESS, Cadence, Changes, Law, LawInputs, LawState, StoreDraft, StoreReader
 from simcore.core.readonly import frozen
-
-
-class StoreBoundExceeded(RuntimeError):
-    """A need law left a store outside its physical bounds: an engine error, never input (bodies.md §8.2)."""
+from simcore.core.refusals import RefusalCode, Refused
 
 
 class EffectorOutOfRange(RuntimeError):
@@ -245,8 +243,9 @@ def _stable_at_their_periods(registry: NeedRegistry, archetypes: Sequence[Archet
         for body in archetypes:
             stable = need.module.stable_period_s(need.file, body)
             if period > stable:
-                raise ValueError(f"need {need.name}'s period {period:g} s is over the {stable:g} s its plant is "
-                                 f"stable at for archetype {body.name}")  # fmt: skip
+                message = (f"need {need.name}'s period {period:g} s is over the {stable:g} s its plant is stable at "
+                           f"for archetype {body.name}")  # fmt: skip
+                raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="cadence_s")
 
 
 def _store(inputs: LawInputs) -> tuple[StoreDraft, StoreReader]:

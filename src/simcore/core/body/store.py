@@ -132,6 +132,13 @@ class BodyField:
 LEDGER_TERMS = ("evaporation", "irradiance", "join", "metabolic", "reservoir")
 TISSUE_LAW = "tissue"
 SKIN = "tissue.skin"
+
+
+class StoreBoundExceeded(RuntimeError):
+    """A law left a body store outside its physical bounds, a need's store or tissue's skin (0 to 10,000 K,
+    `tissue_temperature`'s valid range, sem_stimuli.md §2.2): an engine error, never input (bodies.md §8.2)."""
+
+
 BODY_FIELDS = (
     BodyField(
         FieldSpec(SKIN, "float64", "K", "body_points", True, True, (TISSUE_LAW, LOADER), perceivable=True), "skin"

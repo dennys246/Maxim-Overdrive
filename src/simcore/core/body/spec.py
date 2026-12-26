@@ -67,7 +67,8 @@ BODY_PROVENANCE = admitting(*TAGS)  # a body's values admit every tag, `unsource
 
 
 def _site(s: str) -> Field:
-    """A site set's list of points. The skin's one record cites every point's depths, `skin[*].depths_m` (O287)."""
+    """A site set's list of points. The skin's one record cites every point's depths, `skin[*].depths_m`
+    (world_model §1.1, O287)."""
     if s != "skin":
         return Field(s, ListOf(Nested(_POINT), MAX_POINTS))
     return Field(s, ListOf(Nested(_SKIN_POINT), MAX_POINTS), provenance=BODY_PROVENANCE, cites="depths_m")

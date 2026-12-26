@@ -247,7 +247,8 @@ def read_need_documents(directory: FilePath) -> dict[str, object]:
     """Every need file in ``directory``, ``<name>.yaml``, as parsed (``read_yaml``), keyed by need: the core reads
     them by ``NEED_FILE`` and registers each with its module at the world's tick (``simcore.core.inputs.needs``), so
     a missing shipped need's file is an error naming it, never a world without that need, and an extra one is refused
-    too (AD-8). Anything else in the directory is refused, so no file is silently skipped."""
+    too (AD-8). Anything else in the directory is refused, so no file is silently skipped: ``couplings/`` (§8.2)
+    too, until the first coupling ships with the gate that reads it (checklist, §8.2 couplings)."""
     return {p.stem: read_yaml(p) for p in _yaml_files(_path(directory), "need", most=MAX_NEED_FILES)}
 
 

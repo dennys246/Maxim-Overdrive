@@ -31,7 +31,7 @@ ships with a planted test.
   chose 0.01 °C after that measurement, not as a bar written before it ("agreed with your recommendations on both"),
   if an independent Physics reader re-derived it. The reader found a reachable transient, full sweat without flow
   held about two hours, then full flow: the skin's error there is 62.4 mK, so 0.1 °C was ruled on an incomplete
-  bound, and the skin takes 0.2 °C ("agreed with your recommendations on all five"). The core's worst found is
-  1.884 mK, 2.65 times under its half. The skin's ceiling, 73.6 mK, is a reasoned estimate; a proven bound needs an
-  optimal-control bound. The worst states are unsurvivable (Known gap
-  `body-rows-quanta-are-set-by-unsurvivable-states`).
+  bound, and the skin takes 0.2 °C ("agreed with your recommendations on all five"). The core's worst found,
+  from the state after the hold, is 2.07 mK, 2.42 times under its half. The skin's 73.6 mK ceiling is a reasoned
+  estimate, not a proven bound. The worst states are unsurvivable
+  (`body-rows-quanta-are-set-by-unsurvivable-states`).

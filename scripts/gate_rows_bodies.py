@@ -74,6 +74,10 @@ BODY_GATES: dict[str, Gate] = {
     "src/simcore/core/body/needs/module.py::require_constants": Gate(_V, "tests/test_warmth.py", "meets"),
     "src/simcore/core/body/needs/warmth.py::Warmth.check": Gate(_V, "tests/test_warmth.py", "meets"),
     "src/simcore/core/body/needs/initial.py::initial_values": Gate(_V, _NEED_LAWS, "meets"),
+    # 5b PR (3b) delta 1 (Trust N-B): the world's build refuses exchange initials no steady skin balances (S2) and a
+    # need slower than its plant is stable at (P-2), each with its code, before any tick
+    "src/simcore/core/simulation.py::Simulation.from_documents": Gate(_V, "tests/test_warmth.py", "meets"),
+    "src/simcore/core/body/needs/run.py::laws": Gate(_V, "tests/test_warmth.py", "meets"),
     # vocabulary v1 (5b, O221): the lifecycle lines and the body acts, each refused at its own constructor
     "src/simcore/core/lines.py::read_line": Gate(_V, _LOG, "meets"),
     **{

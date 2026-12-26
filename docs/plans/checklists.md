@@ -273,7 +273,8 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   literal need, store or effector name in a consumer fails the lint.
 - §8.2, couplings (delta1_determinism DD-S4, delta1_architecture DA-S2), with the first coupling: they run after the
   need laws; need and coupling order forward and reversed is bit-identical; each coupling's name, version and
-  cadence are in the header.
+  cadence are in the header; the world reads `data/needs/couplings/` through its own gate, and `read_need_documents`
+  admits that one directory, which it refuses until then (3b delta 1, Architecture SF-1).
 - §8.4 and `sim_core.md` §6: a test-only need, a module passed in its test's `NeedRegistry` at construction, reaches
   the needs table and `welcome`, the header's `registry` digest, member 8 and replay, bit-identical, and runs past
   its depletion; constructing without it changes the `registry` digest and refuses the log; `fields.md` is generated

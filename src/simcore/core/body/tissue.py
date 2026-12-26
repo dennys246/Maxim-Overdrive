@@ -31,7 +31,7 @@ import numpy.typing as npt
 
 from simcore.core.body.reservoir import CELSIUS_ZERO_K, Reservoir
 from simcore.core.body.spec import Archetype
-from simcore.core.body.store import SKIN, TISSUE_LAW
+from simcore.core.body.store import SKIN, TISSUE_LAW, StoreBoundExceeded
 from simcore.core.exposure import Exposure
 from simcore.core.grid import MaterialGrid
 from simcore.core.law import STATELESS, Cadence, Changes, LawInputs, LawState, StoreDraft
@@ -156,6 +156,8 @@ class Tissue:
             store.book("join", actor, math.fsum(col.capacity_j_k * (skin - CELSIUS_ZERO_K)))
         conductance = conductance_w_k(skin, col, res)  # at the step's start, as `advance` takes it
         skin[:] = advance(skin, col, landed, res, dt_s)
+        if not (np.all(skin >= 0.0) and np.all(skin <= SKIN_TOP_K)):  # as a need's store is held (delta 1 Trust N-A)
+            raise StoreBoundExceeded(f"tissue's skin left [0, {SKIN_TOP_K:g}] K for actor {actor}: {skin}")
         store.book("reservoir", actor, -dt_s * math.fsum(conductance * (skin - res.air_k)))  # what the step gave up
 
     def _land(self, store: StoreDraft, actor: int, points: int) -> tuple[Array, Array]:

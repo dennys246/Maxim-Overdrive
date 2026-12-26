@@ -10,7 +10,7 @@ closes_at: 'the stand-in weighting the actual mean body by α(skin blood flow) a
 ---
 **Warmth's stand-in departs from Gagge 1986 in its mean body temperature and its caps.** O277 C7 (amendment 8,
 owner, 2026-12-24) names Gagge, Fobelets and Berglund's 1986 two-node control (ASHRAE Trans 92(2B), appendix B, read
-at an OCR'd scan); the switch from 1971 was built before it was ruled. Two departures stand:
+at an OCR'd scan); the switch from 1971 was built before it was ruled. These departures stand:
 - **The mean body temperature's skin weight.** 1986 weights the set point's skin by 0.10 but the actual mean body by
   α = 0.0417737 + 0.7451832/(SKBF + 0.585417), 0.05 at its 90 L/(m²·h) cap to 0.73 at its 0.5 floor (SKBF in L/(m²·h)); the
   stand-in uses 0.10 for both. At the idle state (SKBF 1.65 L/(m²·h), O284) 1986's α is 0.376, so its warm body
@@ -20,5 +20,6 @@ at an OCR'd scan); the switch from 1971 was built before it was ruled. Two depar
   33.3 g/min, so it can dilate 2.7× and sweat 2.0× past them. 1986 floors skin blood flow at 0.5 L/(m²·h); the
   effector's floor is 0, so the stand-in constricts past it once the cold skin signal passes 23.2 K (skin below
   10.5 °C).
+- **No evaporative cap, drip rule or skin diffusion:** owned by `sweat-evaporates-whatever-the-air-holds`.
 - **Its rate.** The stand-in commands every tick it is due (0.1 s); Maxim acts at its cognition rate (D14), so at M20
   its commands will come slower and be held between (ANALOG), which the stand-in does not model.

@@ -33,7 +33,7 @@ import pytest
 import yaml
 
 from maxim_overdrive import data
-from simcore.adapters.loaders import load_archetype, load_need_file, load_tissue, read_need_documents
+from simcore.adapters.loaders import MAX_NEED_FILES, load_archetype, load_need_file, load_tissue, read_need_documents
 from simcore.core import inputs, physics
 from simcore.core.body.need_files import NEED_FILE, NeedFile
 from simcore.core.body.needs.initial import initial_values, joined_heat_j
@@ -42,7 +42,7 @@ from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.body.needs.run import NeedLaw, laws
 from simcore.core.body.needs.warmth import Warmth
 from simcore.core.body.reservoir import CELSIUS_ZERO_K, Reservoir
-from simcore.core.body.store import SKIN, BodiesDraft, Points
+from simcore.core.body.store import SKIN, BodiesDraft, Points, StoreBoundExceeded
 from simcore.core.body.tissue import SIGMA_W_M2_K4, Tissue
 from simcore.core.config import T3
 from simcore.core.law import LawInputs
@@ -341,8 +341,9 @@ Command = tuple[float, float, float]  # skin blood flow (L/min), sweat (g/min), 
 
 
 def _corners() -> list[Command]:
-    """The effector box's corners, what is made floored at basal as the plant floors it: the error is affine in the
-    start and the command, so its size is convex in them and peaks at a corner."""
+    """The effector box's corners, what is made floored at basal as the plant floors it: where the searches look for
+    each node's worst. The error is not affine in the command (it is concave along a stretch of flow, delta 1 D-3), so
+    a corner is where the worst was found, not where it must be."""
     flow, sweat, made = (FILE.effectors[e].range for e in ("skin_blood_flow", "sweat_rate", "metabolic_rate"))
     basal = HUMAN.thermal.basal_w
     return list(itertools.product((flow.lo, flow.hi), (sweat.lo, sweat.hi), (max(made.lo, basal), made.hi)))
@@ -417,13 +418,13 @@ def _scheme_errors() -> np.ndarray:
     return worst.max(axis=0)
 
 
-HOLD_S = 7319.0  # the hold that opens the widest core-skin gap the searches found (derived below)
+HOLD_S = 7325.1  # the hold that opens the widest core-skin gap the searches found (derived below)
 
 
 def _transient_errors(steps: int = 3000) -> np.ndarray:
     """Each node's worst error after a step from a transient the effector ranges reach: from the steady state of no
     flow, no sweat and the most made, full sweat held ``HOLD_S`` (the skin cools in about 3,000 s, the core in about
-    17,000 s, so the core-skin gap opens to 76 K, over a steady start's 37.7 K), then full flow, no sweat: the old
+    17,000 s, so the core-skin gap opens to 77 K, over a steady start's 37.7 K), then full flow, no sweat: the old
     exchange lands on the widest gap, e = Δt·(ΔK·gap - ΔE)/C_s. The independent Physics reader's searches (corner steps,
     an interior grid, square waves, two-step sequences, `_durable/bodies_heat/core_quantum/report_physics.md`) found
     none worse. The hold is the closed form's, so only the switch's own error is measured."""
@@ -478,14 +479,16 @@ def _shipped(before: Command, after: Command, steps: int) -> tuple[np.ndarray, n
 def test_each_rows_quantum_covers_its_nodes_lagged_bound_and_the_shipped_path_stays_within_it():
     """O278 amendment 3 (D1): each row's rounding is derived from its node's error at the step, with the old
     command's exchange in flight, as the shipped path lands it, over every state the effector ranges admit. From each
-    corner's steady state (the 56 corner-to-corner steps): the skin's componentwise bound, 31.80 mK, is tight (the
-    first step's lag); the core's, 16.77 mK, is loose, its scheme's own error 1.088 mK. From a transient the ranges
-    reach (`_transient_errors`, the independent Physics reader's worst found): the skin's error is 62.1 mK, over
-    half of 0.1 °C, so the skin takes 0.2 °C; the core's is 2.05 mK here, 1.884 mK on the nonlinear model, under
-    half of 0.01 °C. Each peaks at an unsurvivable state (Known gap body-rows-quanta-are-set-by-unsurvivable-states).
+    corner's steady state (the 56 corner-to-corner steps): the skin's componentwise bound, 31.81 mK, is tight (the
+    first step's lag); the core's, 16.78 mK, is loose, its scheme's own error 1.089 mK. From a transient the ranges
+    reach (`_transient_errors`, the independent Physics reader's worst found): the skin's error is 62.4 mK, over
+    half of 0.1 °C, so the skin takes 0.2 °C; the core's is 2.05 mK here, from the exact state after the hold, and
+    2.08 mK on the nonlinear model from that state (1.89 mK over the whole path, where the hold's own error partly
+    cancels), under half of 0.01 °C. Each peaks at an unsurvivable state (Known gap
+    body-rows-quanta-are-set-by-unsurvivable-states).
     No proven bound over every reachable state exists (it needs an optimal-control bound): the skin's ceiling is a
-    reasoned estimate, the lag's closed form at the widest gap a core frozen at its hottest allows: 89.0 K and
-    72.4 mK here, radiation linearised; 90.5 K and 73.6 mK on the nonlinear model (the reader's).
+    reasoned estimate, the lag's closed form at the widest gap a core frozen at its hottest allows: 89.4 K and
+    72.7 mK here, radiation linearised; 90.9 K and 74.0 mK on the nonlinear model (the reader's).
     Measured from the worst start of each node and from idle: the shipped 0.1 s step is the scheme to rounding.
     Plants: write the exchange against the core before its step (red: the shipped path parts from the scheme by
     3.7 mK); a 0.002 °C core quantum (red at the core)."""
@@ -494,7 +497,8 @@ def test_each_rows_quantum_covers_its_nodes_lagged_bound_and_the_shipped_path_st
     core_pair = max(bounds, key=lambda pair: bounds[pair][0])
     core_scheme, skin_scheme = _scheme_errors()
     assert skin_scheme == pytest.approx(bounds[skin_pair][1], rel=1e-6)  # the skin's componentwise bound is tight
-    assert core_scheme <= CORE_QUANTUM_K / 2.0  # the core's is loose (16.77 mK): its rounding is its scheme's error
+    assert bounds[core_pair][0] > CORE_QUANTUM_K / 2.0  # the core's componentwise bound, 16.78 mK, is loose...
+    assert core_scheme <= CORE_QUANTUM_K / 2.0  # ...so its rounding is its scheme's own error, 1.089 mK
     core_transient, skin_transient = _transient_errors()  # a reachable transient: each node's worst found
     assert core_scheme < core_transient <= CORE_QUANTUM_K / 2.0
     assert skin_scheme < 0.1 / 2.0 < skin_transient <= SKIN_QUANTUM_K / 2.0  # the transient sets the skin's quantum
@@ -834,10 +838,23 @@ def test_the_needs_gate_reads_every_need_file_in_its_directory(tmp_path):
     with pytest.raises(Refused) as missing:
         inputs.needs(read_need_documents(tmp_path), tick_us=T3.tick_us)
     assert (missing.value.code, missing.value.field) == (RefusalCode.MISSING_FIELD, "needs")
-    (tmp_path / "couplings").mkdir()
+    (tmp_path / "couplings").mkdir()  # bodies.md §8.2's directory: refused, not skipped, until a coupling ships
     with pytest.raises(Refused) as stray:
         read_need_documents(tmp_path)
     assert stray.value.code is RefusalCode.BAD_NAME
+
+
+def test_the_needs_gate_refuses_a_directory_past_its_count_as_it_lists_it(tmp_path):
+    """Trust N-C: ``MAX_NEED_FILES``, 64, bounds the listing; a 65th entry is refused with its code as the directory is
+    listed, before any file is read. Plants: list with no bound, or raise the bound (red: 65 files read)."""
+    assert MAX_NEED_FILES == 64
+    for n in range(MAX_NEED_FILES):
+        (tmp_path / f"n{n:02d}.yaml").write_text("{}\n")
+    assert len(read_need_documents(tmp_path)) == MAX_NEED_FILES
+    (tmp_path / "n64.yaml").write_text("{}\n")
+    with pytest.raises(Refused) as over:
+        read_need_documents(tmp_path)
+    assert over.value.code is RefusalCode.OVER_BUDGET
 
 
 def _warmth_at(cadence_s: float) -> Any:
@@ -855,8 +872,9 @@ def test_a_need_slower_than_its_plant_is_stable_at_is_refused_as_the_world_is_bu
     under = math.floor(stable / T3.tick_seconds) * T3.tick_seconds
     assert len(laws(_warmth_at(round(under, 1)), archetypes=(HUMAN,))) == 1
     for cadence in (round(under + T3.tick_seconds, 1), 600.0):
-        with pytest.raises(ValueError, match="stable at for archetype human"):
+        with pytest.raises(Refused, match="stable at for archetype human") as over:
             laws(_warmth_at(cadence), archetypes=(HUMAN,))
+        assert (over.value.code, over.value.field) == (RefusalCode.OUT_OF_RANGE, "cadence_s")
 
 
 def _drop(section: str, name: str) -> Any:
@@ -956,6 +974,52 @@ def test_exchange_initials_no_steady_skin_balances_are_refused_as_the_world_is_b
     with pytest.raises(Refused) as refused:
         Simulation.from_documents(documents(), dx_m=0.2, config=T3, needs=needs, laws=DEFAULT_LAWS, rows=())
     assert (refused.value.code, refused.value.field) == (RefusalCode.OUT_OF_RANGE, "exchanges")
+
+
+def _extreme() -> Simulation:
+    """A world whose warmth file the gates accept with set points of 1 K and a sweat ceiling of 2e6 g/min, a human
+    joined: the uncapped evaporation drove its skin to -109.7 K by tick 5 (3b delta 1, Trust N-A)."""
+    document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
+    document["stand_in"]["skin_set_point"]["value"] = 1.0
+    document["stand_in"]["core_set_point"]["value"] = 1.0
+    document["effectors"]["sweat_rate"]["range"] = [0.0, 2.0e6]
+    needs = inputs.needs({"warmth": document}, tick_us=T3.tick_us)
+    sim = Simulation.from_documents(documents(), dx_m=0.2, config=T3, needs=needs, laws=DEFAULT_LAWS, rows=())
+    sim.step([join(1, tick=sim.tick, key="runner_a")])
+    return sim
+
+
+def test_a_skin_driven_below_0_k_raises_as_a_need_store_past_its_bounds_does():
+    """Delta 1 Trust N-A: tissue holds its skin to tissue_temperature's valid range, 0 to 10,000 K, as a need's store
+    is held: an engine error, never a silent unphysical state. The shipped file never reaches it. The extreme file
+    reaches it through the uncapped evaporation; once the cap lands (O288) it may not, and this test then needs a
+    plant that does. Plant: drop the bound (red: ten ticks run, the skin below 0 K)."""
+    sim = _extreme()
+    with pytest.raises(StoreBoundExceeded, match=r"tissue's skin left \[0, 10000\] K for actor 1"):
+        _step(sim, ticks=10)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=StoreBoundExceeded,
+    reason="O288: the evaporative cap's own branch (Gagge 1986's E_max, its drip rule and skin diffusion; design note "
+    "first): the plant evaporates sweat times latent heat at any skin temperature, so an accepted file drives the "
+    "skin below 0 K and the guard raises (Known gap `sweat-evaporates-whatever-the-air-holds`, Known gap "
+    "`body-rows-quanta-are-set-by-unsurvivable-states`)",
+)
+def test_a_skin_under_any_accepted_file_stays_physical_without_raising():
+    """Known gaps sweat-evaporates-whatever-the-air-holds and body-rows-quanta-are-set-by-unsurvivable-states: a body
+    the gates accept stays physical, its skin within 0 to 10,000 K, for a minute, with no guard firing. Red until the
+    plant caps evaporation at E_max; the cap turns it green and this gate is then removed."""
+    sim = _extreme()
+    _step(sim, ticks=600)
+    skin = _points(sim, SKIN)
+    assert np.all((skin >= 0.0) & (skin <= 10_000.0))
+
+
+def _step(sim: Simulation, *, ticks: int) -> None:
+    for _ in range(ticks):
+        sim.step([])
 
 
 def test_a_per_tick_law_writing_body_points_and_cells_is_refused_as_the_world_is_built():

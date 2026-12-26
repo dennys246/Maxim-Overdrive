@@ -15,8 +15,8 @@ import yaml
 
 from simcore.core.body.needs.initial import initial_values
 from simcore.core.body.needs.registry import NeedRegistry
-from simcore.core.body.needs.run import NeedLaw, StoreBoundExceeded, laws
-from simcore.core.body.store import BodiesDraft, Points
+from simcore.core.body.needs.run import NeedLaw, laws
+from simcore.core.body.store import BodiesDraft, Points, StoreBoundExceeded
 from simcore.core.config import T3
 from simcore.core.fields import APPLIER, LOADER, UNITS
 from simcore.core.law import STATELESS, LawInputs
