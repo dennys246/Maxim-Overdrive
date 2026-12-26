@@ -66,8 +66,8 @@ The tables are column-major numpy arrays, registered and sorted by integer key:
   V), α the least k/(ρc) of the recipe's components and loadings at T∞,max + δ, each next the stated stretch times
   the last. `max_nodes_per_part` of them reach the thickest admitted slab's thickness or rod's radius, or the
   catalogue refuses it (`node_count`). A rod's nodes are cylindrical shells.
-- **Layout:** padded to the largest node count with decoupled identity rows, bit-identical to unpadded (DP probe f); the
-  padded fraction is a work counter.
+- **Layout:** padded to the largest node count with decoupled identity rows, bit-identical to unpadded (D, DP probe f);
+  the padded fraction is a work counter.
 
 ### 1.3 Representation, overlap, regions and limits
 
@@ -77,7 +77,7 @@ fire law; a burning wall is out of Phase 1, a Known gap (D-S4).
 
 **Overlap and contact are judged on present geometry in µm** (`subcell_solids.md` §4), never on cells:
 - A fuel object may not overlap another fuel object, or a scene's solid primitives as authored (O280), by over 1 mm,
-  judged on its geometry, never its box: today's box footprint refusal (`imagination._within_world_rules`) judges cell
+  on its geometry, never its box: today's box footprint refusal (`imagination._within_world_rules`) judges cell
   regions only. Containers come with 6.2's bed.
 - Overlap with any part is `space_taken`.
 - An object partly outside the world is refused. Fuel's and solid primitives' extents exceed 2 mm, so overlap sees

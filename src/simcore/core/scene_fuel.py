@@ -74,14 +74,15 @@ class FuelEntry:
 def _seen_by_overlap(what: str, solid: Solid) -> None:
     """fire_solid §1.3: a solid primitive's every extent (a box's sides, a cylinder's diameter and height) exceeds
     2 mm in whole micrometres, as a fuel object's does, so overlap sees a fuel object inside it; at 0.4 mm a rod passed
-    through a slat unseen (the 6.0b PR (2) delta review, Ed5; owner, 2026-12-24). The two-cell rule at read is B95."""
+    through a slat unseen (the 6.0b PR (2) delta review, Ed5; owner, 2026-12-24). The two-cell rule at read is B67.
+    Refused `out_of_range`, not `too_small`: subcell_solids §11.3 retires `too_small` at S1 (delta 2, Ae1)."""
     across = _extents_um(solid)
     if min(across) <= SEEN_EXTENT_UM:
         message = (
             f"solid primitive {shown(what)} is {min(across)} µm across, at or below {SEEN_EXTENT_UM} µm: overlap "
             "can't see fuel inside it (fire_solid §1.3)"
         )
-        raise Refused(message, code=RefusalCode.TOO_SMALL, field="primitives")
+        raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="primitives")
 
 
 def _extents_um(solid: Solid) -> tuple[int, ...]:

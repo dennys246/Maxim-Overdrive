@@ -247,8 +247,9 @@ def _fuelled(**entry: object) -> WorldDocuments:
     ids=["unknown recipe", "out of range"],
 )
 def test_a_fuel_entry_its_catalogue_refuses_refuses_the_world(entry: dict[str, object], code: RefusalCode) -> None:
-    """Each entry is judged against its recipe before any grid is built (review T1; overlap, extent and the store's
-    limits are construction's, review Ad1)."""
+    """Each entry is judged against its recipe before any grid is built (review T1); the scene's read has judged the
+    extent and overlap with solid primitives, and fuel against fuel and the store's limits are construction's (review
+    Ad1, delta 2 Ee1)."""
     assert _refused(_fuelled(**entry)).code is code
 
 

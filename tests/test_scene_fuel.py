@@ -203,12 +203,12 @@ def test_a_solid_primitive_2_mm_across_is_refused_with_or_without_fuel(thin: dic
     for fuel in ((), (_rod(),)):
         with pytest.raises(Refused, match=f"solid primitive '{thin['name']}' is 2000 µm across") as caught:
             Scene.from_dict(_raw(*fuel, primitives=[FLOOR, thin]))
-        assert (caught.value.code, caught.value.field) == (RefusalCode.TOO_SMALL, "primitives")
+        assert (caught.value.code, caught.value.field) == (RefusalCode.OUT_OF_RANGE, "primitives")
 
 
 @pytest.mark.parametrize(
     "thick",
-    [_slat(0.002001, 0), _slat(0.002001, 1), _slat(0.002001, 2), _post(radius_m=0.0010005), _post(tall_m=0.002001)],
+    [_slat(0.002001, 0), _slat(0.002001, 1), _slat(0.002001, 2), _post(radius_m=0.001001), _post(tall_m=0.002001)],
     ids=["box x", "box y", "box z", "cylinder diameter", "cylinder height"],
 )
 def test_a_solid_primitive_a_micrometre_over_2_mm_is_read(thick: dict[str, Any]):
@@ -221,7 +221,15 @@ def test_a_stick_through_a_paper_thin_slat_is_refused_by_the_slat():
     slat = _slat(0.0004, 0, min_m=[0.25, 0.0, 0.2], max_m=[0.2504, 1.0, 0.5])
     with pytest.raises(Refused, match="'slat' is 400 µm across") as caught:
         Scene.from_dict(_raw(_rod(), primitives=[FLOOR, slat]))
-    assert caught.value.code is RefusalCode.TOO_SMALL
+    assert caught.value.code is RefusalCode.OUT_OF_RANGE
+
+
+def test_a_cylinder_is_judged_on_its_diameter_in_whole_micrometres():
+    """A radius of 1000.4 um rounds to 1000, a 2000 um diameter, refused; 1001 um reads (delta 2, Pe2 and Ee4: the
+    radius is rounded before it is doubled, as overlap judges it)."""
+    with pytest.raises(Refused, match="'post' is 2000 µm across"):
+        Scene.from_dict(_raw(primitives=[FLOOR, _post(radius_m=0.0010004)]))
+    assert Scene.from_dict(_raw(primitives=[FLOOR, _post(radius_m=0.001001)])).primitives[1].name == "post"
 
 
 def test_an_unnamed_thin_solid_is_named_by_its_kind_and_thin_air_is_read():

@@ -351,6 +351,9 @@ From 6.0b PR (2)'s review (`reviews/fuel_objects/store_*.md`), for the solid's b
 - **P4, a rod's ends:** a rod's two end discs belong to no segment, 40% of the side area at the stick fixture's
   shortest, thickest rod. The skin (PR (5)) says whether they exchange heat, and the area ledger counts them or names
   the omission.
+- **Pe1, shell volumes:** `test_a_rods_nodes_as_cylindrical_shells_hold_its_volume` computes the shells itself, so a
+  planar node volume in the solid law would pass it. The conduction step takes node volumes from one `fuel_geometry`
+  function, and the test reads that function.
 For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd6), each a test where it lands:
 - **Simulation owns the store:** the red gate flips, and its test also asserts the store holds the object (Wd6);
   the store is built from the catalogue, so the limits and components have one holder (A7).

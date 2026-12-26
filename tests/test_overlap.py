@@ -49,13 +49,17 @@ def test_a_rod_thinner_than_the_tolerance_overlaps_nothing(radius_um: int, expec
 
 
 @pytest.mark.parametrize(("reach_um", "expected"), [(0, False), (1, True)])
-def test_crossed_rods_whose_reach_is_spent_at_the_others_end_do_not_overlap(reach_um: int, expected: bool) -> None:
+@pytest.mark.parametrize("swap", [False, True])
+def test_crossed_rods_whose_reach_is_spent_at_the_others_end_do_not_overlap(
+    reach_um: int, expected: bool, swap: bool
+) -> None:
     """Review E6: a rod along x whose axis lies exactly its radius before the end of a rod along y shares no point with
-    it (``a2 == 0``, an empty set); a micrometre nearer, it does."""
+    it (``a2 == 0``, an empty set); a micrometre nearer, it does. Swapped, the same set is ``b2`` (delta 2, Ee2)."""
     r = 2 * MM
     along_x = Cylinder(0, (0, 10 * MM), (5 * MM, 0), r)
     along_y = Cylinder(1, (5 * MM + r - reach_um, 20 * MM), (5 * MM, 0), r)
-    assert overlaps(along_x, along_y, tol_um=0) is expected
+    pair = (along_y, along_x) if swap else (along_x, along_y)
+    assert overlaps(*pair, tol_um=0) is expected
 
 
 @pytest.mark.parametrize(("gap_um", "expected"), [(TOL, False), (TOL - 2, False), (TOL + 2, True)])
