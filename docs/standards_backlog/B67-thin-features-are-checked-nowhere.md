@@ -15,8 +15,7 @@ Under the old trigger, "the first branch that authors a scene", a strict reading
 `tests/fixtures/formats/v3/scene.yaml`, both without the rule landing. Both are format fixtures, and their solids
 already meet the two-cell rule (0.4 m or more in every extent); the owner reworded the trigger to game scenes
 (2026-12-25). #200 lands a floor below the rule (delta review Ed5 (a); owner, 2026-12-24): a scene refuses a solid
-primitive 2 mm across or less (`scene_fuel.check_entries`, `out_of_range`), so fuel overlap sees inside every solid
-(fire_solid §1.3). That floor holds scenes only; imagined primitives and the two-cell rule itself stay open here. The
+primitive 2 mm across or less, so fuel overlap sees inside every solid (fire_solid §1.3). That floor holds scenes only; imagined primitives and the two-cell rule itself stay open here. The
 rule's known cost: the test scenes that author thin walls on purpose, uncounted. When it lands, the floor and the rule
 are one thickness check where primitives are made, not the floor's place in the fuel entries' check (#200 delta 2,
 Ae2), and it says whether a primitive's corners are held to whole micrometres: each end is rounded on its own, so a
