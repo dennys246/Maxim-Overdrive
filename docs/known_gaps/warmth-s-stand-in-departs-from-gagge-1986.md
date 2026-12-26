@@ -21,5 +21,6 @@ at an OCR'd scan); the switch from 1971 was built before it was ruled. These dep
   effector's floor is 0, so the stand-in constricts past it once the cold skin signal passes 23.2 K (skin below
   10.5 °C).
 - **No evaporative cap, drip rule or skin diffusion:** owned by `sweat-evaporates-whatever-the-air-holds`.
+- **No respiratory heat loss** (the plant's, not the stand-in's): owned by `warmth-s-core-loses-no-heat-through-breath`.
 - **Its rate.** The stand-in commands every tick it is due (0.1 s); Maxim acts at its cognition rate (D14), so at M20
   its commands will come slower and be held between (ANALOG), which the stand-in does not model.

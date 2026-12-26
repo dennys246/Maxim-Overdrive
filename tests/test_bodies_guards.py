@@ -435,6 +435,21 @@ def test_member_8_carries_each_body_s_store_values_to_the_last_bit():
     assert _rows(_with_level(9.9)) != _rows(_with_level(float(np.nextafter(9.9, 0.0))))
 
 
+def test_member_8_orders_its_bodies_by_actor_id_whatever_order_the_store_holds_them_in():
+    """O275: member 8 carries no actor ids (they are member 7's), so its body order alone joins the two; every other
+    member 8 test holds one body (delta-1 Executor N2). Plant: ``sorted(rows, reverse=True)`` in ``_points`` (red)."""
+    registry = probe_registry()
+    levels = {2: 20.0, 1: 10.0, 3: 30.0}  # the store's insertion order is not the actor order
+    values = {
+        f.name: {a: np.array([v if f.name == "probe.level" else 0.0]) for a, v in levels.items()}
+        for f in registry.fields
+    }
+    hashed = {
+        name: make() for name, _, make in digest_rows.members(cast(Any, _state(needs=registry, points=Points(values))))
+    }
+    assert hashed["probe.level"] == array_member("probe.level", np.array([10.0, 20.0, 30.0], dtype="<f8"))
+
+
 def test_a_digested_body_points_field_of_another_dtype_is_refused_at_registration():
     """O275: member 8 is one `<f8` array per digested field, so a body law's field of any other dtype is refused when
     the registry is built, never hashed in another form. Plant: drop the check (red: the registry builds)."""

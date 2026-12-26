@@ -370,14 +370,17 @@ Deferred from PR (3a)'s review round, each to its trigger (`docs/design/reviews/
   This PR builds `radiant_emitters`' first writer (each heat source's χ_r·P), `core/body/irradiance.py`'s per-point
   flux from a point source, its closed-form and cross-tier tests, O274's world-plus-bodies red gate in a named fire
   scene with the overdraw check and question listed under 3b above, and the PHYS-4 per-body Known gap, and it flips
-  3b's gate. Open owner questions: χ_r's value and tag (NIST TN 2314's Douglas fir trees, 0.29 ± 0.10, read at
+  3b's gate. This PR, or the first to add a second body law or body-field writer, revisits `store.py::BodyField.law`
+  (its first writer) and `simulation.py::_body_laws`' hand-built `Tissue` (3b AD-9, deferred by its Architecture
+  reader). Open owner questions: χ_r's value and tag (NIST TN 2314's Douglas fir trees, 0.29 ± 0.10, read at
   source, tagged engineering; or 0.3 unsourced; either with a Known gap spanning about 0.15–0.45) and its data file;
   whether occlusion ships in it or as a strict red gate and a Known gap.
 - **PR (4):** `held_type` and `held_charged` with their writer, their storage and their first reader (O263 R2); the
   header's 64-law cap refused at registration, not at the first log (Wire N4).
 - **The first stimulus row that reads a `body_points` field** (the tissue row, or 3b): store laws declare their store
   reads apart from their cell reads, the producer closure uses both, and the store's read is gated on them while
-  narrowed (Architecture A2).
+  narrowed (Architecture A2). The row reads its quantum (O278 amendment 3) from the one place the quanta's derivation
+  test in `tests/test_warmth.py` also reads, so editing either turns a test red (3b delta-1 Executor N1).
 - **The first receipt for `imagine` that depends on its target:** `room_for`'s `space_taken` tells a body or item
   from terrain by its field and text, which names the actor; make the two refusals one (Wire N3).
 - **Save v1:** `NeedRegistry`, checkpoint state today, becomes frozen data plus module names, not a shared mutable
@@ -1054,7 +1057,7 @@ measured in the research (L3) or the reviews, **M** are from memory and must be 
   "Warmth's plant", O201; the ranges below stay its source): a free core node,
   every watt booked signed in `bodies`. The plant (**M**, cite before `data/`): basal metabolism about 80 W (unsourced; 45 W/m²
   over tile §2.1's 2.0 m² would be 90 W, BF-14); skin blood flow from strong vasoconstriction (tens of mL/min) to full vasodilation (about
-  6–8 L/min, Rowell); sweat up to about 1–2 L/h, 1 L/h evaporated being about 675 W at 2.43 MJ/kg; shivering up to
+  6–8 L/min, Rowell); sweat up to about 1–2 L/h, 1 L/h evaporated being about 680 W at 2.448 MJ/kg (`data/`); shivering up to
   about 3–5× basal. The **ANALOG stand-in controller** follows Gagge's two-node model (Gagge, Fobelets & Berglund 1986,
   O277 amendment 8): set points, two-node effector commands (O277 C7) within those ranges, marked to move into Maxim (M20).
   Verification: with effectors fixed, the two-node steady state in closed form; with the stand-in on, the idle

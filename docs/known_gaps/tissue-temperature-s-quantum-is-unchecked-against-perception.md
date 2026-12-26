@@ -23,5 +23,5 @@ review's "about 0.1 K and above" (`docs/design/reviews/deferred_extent/round1_bi
 
 The quantum is the owner's ruling and is not reopened here. If the dataset shows the quantum is coarser than a
 region's threshold, the choice is the owner's: a finer row where the scheme's error allows it (inside a survivable
-envelope the skin's worst is 22.51 mK, which would admit 0.05 °C), or a perception bar carried as a future bar
+envelope the lag's closed form gives the skin 22.53 mK, `body-rows-quanta-are-set-by-unsurvivable-states`, which would admit 0.05 °C), or a perception bar carried as a future bar
 (CLAUDE.md) until the row can meet it.

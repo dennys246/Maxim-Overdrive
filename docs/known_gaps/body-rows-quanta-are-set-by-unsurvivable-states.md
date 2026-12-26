@@ -24,7 +24,7 @@ linearised model. **The skin's quantum rests on two unsourced ceilings** (`warmt
 skin's error passes 100 mK: sweat to 66.32 g/min (1.99×; 50.69 on the frozen-core estimate), flow to 12.86 L/min
 (1.61×); raised together they share it. Nothing stops an agent holding such commands, so the quanta cover them.
 Inside a physiological envelope (core 35–41 °C, skin 15–40 °C) the lag's closed form at its widest gap, 26 K, gives
-22.52 mK for the skin. Missing: survivable limits on what a body may hold, and a proven bound over every reachable
+22.53 mK for the skin (0.1 s × (558.2 W/K × 26 K + 1,358.6 W) / 70,456 J/K, both ceilings). Missing: survivable limits on what a body may hold, and a proven bound over every reachable
 state (an optimal-control bound); the skin's ceiling, 74.0 mK at a 90.9 K gap, is a reasoned estimate. The cost is
 resolution for an agent's controller: a Gagge-style shiver read through the skin's row moves in steps of about
 1.5 W per skin quantum at idle, and through the core's about 2.2 W per quantum (38.9 W/K² × 0.01 K × the 5.66 K

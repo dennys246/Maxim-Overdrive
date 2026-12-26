@@ -25,8 +25,9 @@ your recommendations on both", reversing a ruling to build the cap in 3b.
 - **The cap's branch.** It starts with a design note choosing where the cap lives: warmth's plant given tissue's
   reservoir (the module contract's `PlantStep`), or evaporation moved into tissue's implicit step (a new exchange,
   ledger term and digest layout). Architecture, Physics and Bio-faithful review it. It adds a constant ambient
-  humidity to `tissue.yaml`, settles skin diffusion, re-derives both quanta and flips the red gate. If agents part 1
-  has merged, a moved quantum changes a row's identity: the row and binding-table versions bump, part 1's goldens
-  are re-recorded and older logs are refused by name.
+  humidity to `tissue.yaml`, settles skin diffusion, takes Gagge 1986's respiratory heat loss, E_res and C_res (scan
+  lines 942–949; owner, 2026-12-26: "agreed, the cap branch takes breathing's heat loss"), re-derives both quanta
+  and flips the red gate. If agents part 1 has merged, a moved quantum changes a row's identity: the row and
+  binding-table versions bump, part 1's goldens are re-recorded and older logs are refused by name.
 - **Dropped:** a build-time refusal of sweat ceilings the skin can't supply, which would guard a law that is wrong
   outside its domain.

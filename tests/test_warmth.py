@@ -24,6 +24,7 @@ from __future__ import annotations
 import dataclasses
 import itertools
 import math
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -42,7 +43,7 @@ from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.body.needs.run import NeedLaw, laws
 from simcore.core.body.needs.warmth import Warmth
 from simcore.core.body.reservoir import CELSIUS_ZERO_K, Reservoir
-from simcore.core.body.store import SKIN, BodiesDraft, Points, StoreBoundExceeded
+from simcore.core.body.store import SKIN, BodiesDraft, Points, SkinBoundExceeded
 from simcore.core.body.tissue import SIGMA_W_M2_K4, Tissue
 from simcore.core.config import T3
 from simcore.core.law import LawInputs
@@ -418,16 +419,20 @@ def _scheme_errors() -> np.ndarray:
     return worst.max(axis=0)
 
 
-HOLD_S = 7325.1  # the hold that opens the widest core-skin gap the searches found (derived below)
+# The hold at which the nonlinear (Radau) reference opens its widest core-skin gap, 77.05 K (3b delta 1 Physics, its
+# addendum 2, measured): this linearised model opens 76.33 K there, and its own widest hold, 6,831.5 s, moves the skin's
+# worst transient by 0.05 mK (delta 2 D2-4)
+HOLD_S = 7325.1
 
 
 def _transient_errors(steps: int = 3000) -> np.ndarray:
     """Each node's worst error after a step from a transient the effector ranges reach: from the steady state of no
     flow, no sweat and the most made, full sweat held ``HOLD_S`` (the skin cools in about 3,000 s, the core in about
-    17,000 s, so the core-skin gap opens to 77 K, over a steady start's 37.7 K), then full flow, no sweat: the old
-    exchange lands on the widest gap, e = Δt·(ΔK·gap - ΔE)/C_s. The independent Physics reader's searches (corner steps,
-    an interior grid, square waves, two-step sequences, `_durable/bodies_heat/core_quantum/report_physics.md`) found
-    none worse. The hold is the closed form's, so only the switch's own error is measured."""
+    17,000 s, so the core-skin gap opens to 76.3 K here, 77 K nonlinear, over a steady start's 37.7 K), then full
+    flow, no sweat: the old exchange lands on the widest gap, e = Δt·(ΔK·gap - ΔE)/C_s. The independent Physics
+    reader's searches (corner steps, an interior grid, square waves, two-step sequences,
+    `_durable/bodies_heat/core_quantum/report_physics.md`) found none worse. The hold is the closed form's, so only
+    the switch's own error is measured."""
     flow, sweat, made = (FILE.effectors[e].range for e in ("skin_blood_flow", "sweat_rate", "metabolic_rate"))
     start, held, after = (_linear_human(c) for c in ((flow.lo, sweat.lo, made.hi), (flow.lo, sweat.hi, made.hi),
                                                       (flow.hi, sweat.lo, made.hi)))  # fmt: skip
@@ -846,12 +851,18 @@ def test_the_needs_gate_reads_every_need_file_in_its_directory(tmp_path):
 
 def test_the_needs_gate_refuses_a_directory_past_its_count_as_it_lists_it(tmp_path):
     """Trust N-C: ``MAX_NEED_FILES``, 64, bounds the listing; a 65th entry is refused with its code as the directory is
-    listed, before any file is read. Plants: list with no bound, or raise the bound (red: 65 files read)."""
+    listed, before any file is read: every file is then made unreadable YAML, which a read would refuse with another
+    code first (delta 2 D2-N3). Plants: list with no bound, or raise the bound (red: 65 files read)."""
     assert MAX_NEED_FILES == 64
     for n in range(MAX_NEED_FILES):
         (tmp_path / f"n{n:02d}.yaml").write_text("{}\n")
     assert len(read_need_documents(tmp_path)) == MAX_NEED_FILES
-    (tmp_path / "n64.yaml").write_text("{}\n")
+    for n in range(MAX_NEED_FILES):
+        (tmp_path / f"n{n:02d}.yaml").write_text("[unclosed\n")
+    with pytest.raises(Refused) as unread:
+        read_need_documents(tmp_path)
+    assert unread.value.code is not RefusalCode.OVER_BUDGET  # 64 unreadable files are refused as unreadable
+    (tmp_path / "n64.yaml").write_text("[unclosed\n")
     with pytest.raises(Refused) as over:
         read_need_documents(tmp_path)
     assert over.value.code is RefusalCode.OVER_BUDGET
@@ -898,6 +909,16 @@ def _aim_exchange_at_store(doc: dict[str, Any]) -> None:
     doc["exchanges"]["skin"]["target"] = "warmth.core"
 
 
+def _range(effector: str, lo: float, hi: float, *, passive: float | None = None) -> Callable[[dict[str, Any]], None]:
+    def edit(doc: dict[str, Any]) -> None:
+        doc["effectors"][effector]["range"] = [lo, hi]  # its initial inside it, so the format's own check passes
+        doc["effectors"][effector]["initial"] = [{"archetype": "human", "value": lo}]
+        if passive is not None:
+            doc["params"]["passive_conductance"]["value"] = passive
+
+    return edit
+
+
 @pytest.mark.parametrize(
     ("edit", "code", "field"),
     [
@@ -914,6 +935,12 @@ def _aim_exchange_at_store(doc: dict[str, Any]) -> None:
         (_set("stand_in", "shivering", "value", -1.0), RefusalCode.OUT_OF_RANGE, "shivering"),
         (_rename_exchange, RefusalCode.DANGLING_REFERENCE, "exchanges"),
         (_aim_exchange_at_store, RefusalCode.DANGLING_REFERENCE, "exchanges"),
+        # delta 2 Trust D2-SF1: a negative rate passed (sweat heating the skin by about 2 kW, a negative metabolism),
+        # or was refused as a cadence, or divided by zero with no passive conductance
+        (_range("sweat_rate", -100.0, -50.0), RefusalCode.OUT_OF_RANGE, "sweat_rate"),
+        (_range("metabolic_rate", -400.0, -300.0), RefusalCode.OUT_OF_RANGE, "metabolic_rate"),
+        (_range("skin_blood_flow", -5.0, -1.0), RefusalCode.OUT_OF_RANGE, "skin_blood_flow"),
+        (_range("skin_blood_flow", -1.0, 0.0, passive=0.0), RefusalCode.OUT_OF_RANGE, "skin_blood_flow"),
     ],
 )
 def test_a_warmth_file_its_law_cannot_run_on_is_refused_at_registration(edit, code, field):
@@ -978,7 +1005,8 @@ def test_exchange_initials_no_steady_skin_balances_are_refused_as_the_world_is_b
 
 def _extreme() -> Simulation:
     """A world whose warmth file the gates accept with set points of 1 K and a sweat ceiling of 2e6 g/min, a human
-    joined: the uncapped evaporation drove its skin to -109.7 K by tick 5 (3b delta 1, Trust N-A)."""
+    joined: the uncapped evaporation drives its skin below 0 K, to -45.9 K on the step after tick 5, where tissue's
+    guard raises; without the guard it bottoms at -103.1 K (at 2.448 MJ/kg; 3b delta 1, Trust N-A; delta 2 D2-2)."""
     document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
     document["stand_in"]["skin_set_point"]["value"] = 1.0
     document["stand_in"]["core_set_point"]["value"] = 1.0
@@ -995,13 +1023,13 @@ def test_a_skin_driven_below_0_k_raises_as_a_need_store_past_its_bounds_does():
     reaches it through the uncapped evaporation; once the cap lands (O288) it may not, and this test then needs a
     plant that does. Plant: drop the bound (red: ten ticks run, the skin below 0 K)."""
     sim = _extreme()
-    with pytest.raises(StoreBoundExceeded, match=r"tissue's skin left \[0, 10000\] K for actor 1"):
+    with pytest.raises(SkinBoundExceeded, match=r"^tissue's skin left \[0, 10000\] K for actor 1: "):
         _step(sim, ticks=10)
 
 
 @pytest.mark.xfail(
     strict=True,
-    raises=StoreBoundExceeded,
+    raises=SkinBoundExceeded,
     reason="O288: the evaporative cap's own branch (Gagge 1986's E_max, its drip rule and skin diffusion; design note "
     "first): the plant evaporates sweat times latent heat at any skin temperature, so an accepted file drives the "
     "skin below 0 K and the guard raises (Known gap `sweat-evaporates-whatever-the-air-holds`, Known gap "
@@ -1009,12 +1037,16 @@ def test_a_skin_driven_below_0_k_raises_as_a_need_store_past_its_bounds_does():
 )
 def test_a_skin_under_any_accepted_file_stays_physical_without_raising():
     """Known gaps sweat-evaporates-whatever-the-air-holds and body-rows-quanta-are-set-by-unsurvivable-states: a body
-    the gates accept stays physical, its skin within 0 to 10,000 K, for a minute, with no guard firing. Red until the
-    plant caps evaporation at E_max; the cap turns it green and this gate is then removed."""
+    the gates accept stays physical, its skin within 0 to 10,000 K after every tick of a minute, with no guard firing.
+    Red until the plant caps evaporation at E_max; the cap turns it green and this gate is then removed. Held after
+    every tick, not at the end: unguarded, the skin falls to -103.1 K and climbs back to 4.8 K by tick 600, which an
+    end-state check reads as passing (delta 2 D2-1). Plants: drop tissue's guard (red: an AssertionError at the first
+    tick below 0 K, not an XPASS); a need store's breach alone (red: StoreBoundExceeded is not its raises=)."""
     sim = _extreme()
-    _step(sim, ticks=600)
-    skin = _points(sim, SKIN)
-    assert np.all((skin >= 0.0) & (skin <= 10_000.0))
+    for _ in range(600):
+        sim.step([])
+        skin = _points(sim, SKIN)
+        assert np.all((skin >= 0.0) & (skin <= 10_000.0)), skin
 
 
 def _step(sim: Simulation, *, ticks: int) -> None:

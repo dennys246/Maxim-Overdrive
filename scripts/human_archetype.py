@@ -7,8 +7,9 @@
 `ANSUR_II_MALE_Public.csv` from Penn State's OpenLab, read 2026-12-18), in millimetres unless noted. Each region's
 share of the skin is Lund and Browder's adult column (1944). The skin's total area is DuBois and DuBois's formula
 (1916) at the medians' stature and mass. The layer thicknesses are those of `docs/design/research/sem_stimuli/
-3_world_side.md` §1.1 (epidermis 0.1 mm, dermis 2 mm, subcutis 10 mm, via Jasiński 2003; Torvi and Dale give the
-layers' properties, and a secondary table gives their subcutis as 18 mm), unsourced until read at a paper. Reach
+3_world_side.md` §1.1 (epidermis 0.1 mm, dermis 2 mm, subcutis 10 mm: Torvi and Dale 1994 as Jasiński 2003
+tabulates them, checked against Jasiński only, `physics_spike/body.md` §3; an unnamed secondary source gave their
+subcutis as 18 mm), unsourced until read at Torvi and Dale. Reach
 (O194 R2, O214 R1) is the arm, ANSUR II's derived dimension D34
 (Vertical Grip Reach Down: acromion to the centre of a gripped dowel, standing, arm hanging; acromial height less
 wrist height plus 69.7 mm, NATICK/TR-15/007), plus a lean: standing, Duncan et al. (1990)'s Functional Reach for men
@@ -62,11 +63,12 @@ PROVENANCE = {  # each thermal value's record (the owner, 2026-12-23: cited, or 
     ),
     "basal_metabolic_w": ("unsourced", "about 80 W, from memory; no primary source found (known gap)"),
 }
-# every skin point's depths, one record (O287): no primary source read (known_gaps/warmth-s-unsourced-body-values.md)
+# every skin point's depths, one record (O287): the primary not read (known_gaps/warmth-s-unsourced-body-values.md)
 DEPTHS_PROVENANCE = (
     "unsourced",
-    "layer thicknesses 0.1, 2 and 10 mm, as docs/design/research/sem_stimuli/3_world_side.md §1.1 gives them via"
-    " Jasinski 2003, not read at source; Torvi and Dale 1994's subcutis is 18 mm in a secondary table",
+    "layer thicknesses 0.1, 2 and 10 mm: Torvi and Dale 1994 as Jasinski 2003 tabulates them, checked against"
+    " Jasinski only (docs/design/research/physics_spike/body.md §3), Torvi and Dale not read; an unnamed secondary"
+    " source gave their subcutis as 18 mm",
 )
 RADIUS_M, STAND_M, CROUCH_M = 0.25, 1.8, 1.2  # [engineering]: tile_and_client.md §2.1's cylinder; crouch, O173 R2
 STAND_SPEED, CROUCH_SPEED = 1.4, 0.7  # m/s: tile §2.1's walk (from memory, to verify); crouched [engineering]

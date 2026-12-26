@@ -95,7 +95,7 @@ ARCHETYPE = Format(
             Field("gaze", Nested(_GAZE)),
             Field("sites", Nested(_SITES)),
             Field("postures", ListOf(Nested(_POSTURE), MAX_POSTURES)),  # in order: a list, so the order is digested
-            PARAMS,  # body laws' parameters, named and checked by those laws; tissue's are thermal fields (AD-7)
+            PARAMS,  # laws' parameters by name, read by no shipped law; tissue's are thermal fields (Trust N3, AD-7)
         )
     ),
     refused={

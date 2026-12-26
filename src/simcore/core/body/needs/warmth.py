@@ -117,6 +117,11 @@ class Warmth:
         if set(file.exchanges) != {EXCHANGE} or exchange is None or exchange.target != SKIN:
             message = f"{what}: its plant writes one exchange, {EXCHANGE!r} into {SKIN}, not {sorted(file.exchanges)}"
             raise Refused(message, code=RefusalCode.DANGLING_REFERENCE, field="exchanges")
+        for name in (BLOOD_FLOW, SWEAT, METABOLIC):  # a rate the plant books: never below zero (delta 2 Trust D2-SF1)
+            r = file.effectors[name].range
+            if r.lo < 0.0:
+                message = f"{what}: effector {name}'s range must start at 0 or above, not [{r.lo:g}, {r.hi:g}]"
+                raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field=name)
 
     def stable_period_s(self, file: NeedFile, body: Archetype) -> float:
         """P·Kᵢ ≤ C_sᵢ at every point at the flow range's ceiling: the lagged exchange then never overshoots the

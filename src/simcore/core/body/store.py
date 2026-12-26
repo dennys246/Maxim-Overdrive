@@ -119,6 +119,16 @@ class BodyField:
         return self.spec.writers[0]
 
 
+class StoreBoundExceeded(RuntimeError):
+    """A law left a body store outside its physical bounds: an engine error (bodies.md §8.2), which rolls the tick
+    back. A file the gates accept can still reach it on the skin until the evaporative cap lands (O288)."""
+
+
+class SkinBoundExceeded(StoreBoundExceeded):
+    """Tissue's skin left its valid range (`tissue_temperature`'s, sem_stimuli.md §2.2; ``tissue.SKIN_TOP_K``): its
+    own type, so a red gate on the skin is never held by a need store's breach (delta 2 Physics D2-6)."""
+
+
 # The body laws' fields (sem_stimuli.md §7.1: the store owns tissue's state), in their laws' tuple order. Tissue's
 # skin node: K per `skin` point, saved and digested, perceivable as `tissue_temperature` (sem_stimuli.md §2.2; one node
 # per point under-reads the surface, Known gap tissue-temperature-reads-a-slow-skin-node). Its writers are its law and
@@ -132,11 +142,6 @@ class BodyField:
 LEDGER_TERMS = ("evaporation", "irradiance", "join", "metabolic", "reservoir")
 TISSUE_LAW = "tissue"
 SKIN = "tissue.skin"
-
-
-class StoreBoundExceeded(RuntimeError):
-    """A law left a body store outside its physical bounds, a need's store or tissue's skin (0 to 10,000 K,
-    `tissue_temperature`'s valid range, sem_stimuli.md §2.2): an engine error, never input (bodies.md §8.2)."""
 
 
 BODY_FIELDS = (
