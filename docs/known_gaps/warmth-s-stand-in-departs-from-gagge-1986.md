@@ -13,8 +13,12 @@ owner, 2026-12-24) names Gagge, Fobelets and Berglund's 1986 two-node control (A
 at an OCR'd scan); the switch from 1971 was built before it was ruled. Two departures stand:
 - **The mean body temperature's skin weight.** 1986 weights the set point's skin by 0.10 but the actual mean body by
   α = 0.0417737 + 0.7451832/(SKBF + 0.585417), 0.05 at its 90 L/(m²·h) cap to 0.73 at its 0.5 floor (SKBF in L/(m²·h)); the
-  stand-in uses 0.10 for both. At the idle state (SKBF about 3.0 L/(m²·h)) 1986's α is 0.25, so its warm body signal,
-  which drives sweating, weights the skin 2.5× the stand-in's.
+  stand-in uses 0.10 for both. At the idle state (SKBF 1.65 L/(m²·h), O284) 1986's α is 0.376, so its warm body
+  signal, which drives sweating, weights the skin 3.76× the stand-in's.
 - **The caps.** 1986 caps skin blood flow at 90 L/(m²·h), about 3.0 L/min for this human, and sweating at RGSWL
   (500 g/(m²·h) in ASHRAE 55's form, about 16.7 g/min); the stand-in commands within the effector ranges, 8 L/min and
-  33.3 g/min, so it can dilate 2.7× and sweat 2.0× past them.
+  33.3 g/min, so it can dilate 2.7× and sweat 2.0× past them. 1986 floors skin blood flow at 0.5 L/(m²·h); the
+  effector's floor is 0, so the stand-in constricts past it once the cold skin signal passes 23.2 K (skin below
+  10.5 °C).
+- **Its rate.** The stand-in commands every tick it is due (0.1 s); Maxim acts at its cognition rate (D14), so at M20
+  its commands will come slower and be held between (ANALOG), which the stand-in does not model.

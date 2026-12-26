@@ -128,6 +128,17 @@ def test_skin_columns_that_hold_the_whole_heat_store_leave_no_core_and_are_refus
     assert error.field == "mass_kg"
 
 
+def test_an_archetype_with_no_skin_point_is_refused():
+    """Trust S3: tissue and warmth step a body through its skin points, so a body with none would join and then
+    divide by zero at its first stand-in step. Plant: drop the check (red: the archetype builds)."""
+    doc = _probe()
+    doc["sites"]["skin"] = []
+    for posture in doc["postures"]:
+        posture["poses"]["skin"] = {}
+    error = _refused(RefusalCode.MISSING_FIELD, lambda: _build(doc))
+    assert error.field == "skin"
+
+
 @pytest.mark.parametrize(("version", "why"), [(1, "no thermal fields"), (2, "no basal metabolism")])
 def test_an_old_archetype_is_refused_by_its_version_never_migrated(version, why):
     doc = _probe()

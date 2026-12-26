@@ -4,7 +4,7 @@ its own test, never here (O172 R2)."""
 
 from __future__ import annotations
 
-from simcore.core.body.needs.registry import NeedModule
+from simcore.core.body.needs.module import NeedModule
 from simcore.core.body.needs.warmth import Warmth
 
 SHIPPED: tuple[NeedModule, ...] = (Warmth(),)

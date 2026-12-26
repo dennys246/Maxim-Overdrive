@@ -300,5 +300,7 @@ def test_a_body_law_lands_its_exchanges_in_code_point_order_of_their_fields():
     doc = _probe()
     doc["exchanges"] = {name: doc["exchanges"]["heat"] for name in ("heat", "Zap", "cool")}
     registry = NeedRegistry(((_build(doc), None),), tick_us=T3.tick_us)
-    assert registry.exchanges_into("tissue.skin") == ("probe.Zap", "probe.cool", "probe.heat")  # "Z" < "c" < "h"
-    assert registry.exchanges_into("probe.level") == ()
+    into = registry.exchanges_into("tissue.skin")
+    assert list(into) == ["probe.Zap", "probe.cool", "probe.heat"]  # "Z" < "c" < "h"
+    assert set(into.values()) == {registry.needs[0].every}  # each with its need's ticks between writes
+    assert registry.exchanges_into("probe.level") == {}

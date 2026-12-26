@@ -217,6 +217,8 @@ _NAMES_CORE = frozenset({
     "numpy.concatenate", "numpy.nonzero", "numpy.zeros_like",  # 5b PR (3a): footfalls batched per leg (Perf SF-1)
     "numpy.ones", "numpy.all", "numpy.rint", "contextlib.AbstractContextManager",  # 5b: legs, needs, wire rows
     "numpy.spacing",  # 5b PR (3b): the tissue law's steady solve stops within a few ulps of its root
+    "numpy.empty",  # 5b PR (3b): digest member 8's empty <f8 array (AD-1)
+    "numpy.min",  # 5b PR (3b): the stable period is the stiffest skin point's (P-2)
 })  # fmt: skip
 
 # the file gate: paths, and strict YAML through a SafeLoader subclass

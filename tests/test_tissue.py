@@ -22,15 +22,27 @@ across grids would show.
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
 import pytest
 
-from simcore.core.body.reservoir import Reservoir
+from simcore.adapters.loaders import load_archetype
+from simcore.core.body.reservoir import CELSIUS_ZERO_K, Reservoir
 from simcore.core.body.store import SKIN, BodiesDraft, Points
-from simcore.core.body.tissue import SIGMA_W_M2_K4, Columns, SteadySolveFailed, Tissue, advance, secant, steady
+from simcore.core.body.tissue import (
+    SIGMA_W_M2_K4,
+    Columns,
+    SteadySolveFailed,
+    Tissue,
+    advance,
+    conductance_w_k,
+    secant,
+    steady,
+)
+from simcore.core.config import T3
 from simcore.core.law import LawInputs
 from simcore.core.writers import UndeclaredWriter
 from simcore.verify import Run, converges
@@ -176,7 +188,7 @@ def _human_like(points: int, radiating: float = 1.0) -> Any:
     return SimpleNamespace(skin=skin, thermal=thermal)
 
 
-EXCHANGES = ("b.heat", "a.heat")
+EXCHANGES = {"b.heat": 1, "a.heat": 1}  # each written every tick
 
 
 def _store(*, joined: bool) -> Any:
@@ -253,8 +265,8 @@ def test_only_a_narrowed_law_books_the_ledger_and_only_its_own_terms():
 
 
 def test_exchanges_land_in_code_point_order_whatever_order_they_were_registered_in():
-    assert Tissue((), RES, ("b.heat", "a.heat")).exchanges == ("a.heat", "b.heat")
-    assert Tissue((), RES, ("b.heat", "a.heat")).writes == ("a.heat", "b.heat", SKIN)
+    assert list(Tissue((), RES, {"b.heat": 1, "a.heat": 2}).exchanges) == ["a.heat", "b.heat"]
+    assert Tissue((), RES, {"b.heat": 1, "a.heat": 2}).writes == ("a.heat", "b.heat", SKIN)
 
 
 def test_a_row_is_made_only_by_its_declared_writer_and_only_for_a_joiner():
@@ -269,11 +281,11 @@ def test_a_row_is_made_only_by_its_declared_writer_and_only_for_a_joiner():
         store.create(SKIN, 7, 2)  # no such body
 
 
-def test_a_window_that_leaves_a_body_without_its_skin_row_is_refused_at_commit():
-    """Plant: a tick whose tissue law never ran for a joiner. Points.commit refuses fields over different actors."""
-    store = _store(joined=False)
+def test_a_window_that_leaves_a_body_without_its_skin_row_is_refused_by_its_check():
+    """Plant: a tick whose tissue law never ran for a joiner. The draft's check refuses fields over different
+    actors (the window runs it last, so the tick rolls back: `test_warmth.py`'s live run holds that)."""
     with pytest.raises(ValueError, match="different actors"):
-        Points({f: {} for f in store.rows}).commit(store)
+        _store(joined=False).check()
 
 
 def test_the_law_runs_only_with_the_store_and_a_reservoir():
@@ -299,3 +311,52 @@ def test_the_store_as_found_tells_a_joiner_s_archetype_and_that_it_has_no_skin_r
 def test_the_law_takes_no_prepared_inputs():
     with pytest.raises(RuntimeError, match="no prepared inputs"):
         Tissue((), RES).prepare(cast(Any, None), cast(Any, None), cast(Any, None))
+
+
+def test_the_shipped_skin_s_whole_body_h_r_at_de_dear_s_condition_is_pinned():
+    """O279 amendment 9 (D2): the human's whole-body h_r from the shipped secant, at de Dear et al. 1997's stated
+    condition (33.7 °C skin, air 12 K cooler, no convection), is 4.42 W/m²·K, 1.8% below their 4.5. They report no
+    scatter, so there is no pass band to hold it to; the value is pinned, so a change to ε, Ar/AD or the secant shows
+    here. Plant: radiate over the whole area, Ar/AD 1 (red: 6.06, measured)."""
+    human_yaml = Path(__file__).resolve().parents[1] / "content" / "bodies" / "human.yaml"
+    human = load_archetype(human_yaml, tick_us=T3.tick_us)
+    skin = CELSIUS_ZERO_K + 33.7
+    res = Reservoir(air_k=skin - 12.0, h_c_w_m2_k=0.0)
+    col = Tissue((human,), res, {})._columns[1]
+    h_r = math.fsum(conductance_w_k(np.full(len(col.area_m2), skin), col, res)) / math.fsum(col.area_m2)
+    assert round(h_r, 2) == 4.42, h_r
+    assert round(1.0 - h_r / 4.5, 3) == 0.018, h_r  # the gap's "1.8% below"
+
+
+def _joined_heat(dt_s: float) -> float:
+    """The heat tissue books for a joiner's steady skin at a tick of ``dt_s``, its exchanges written every 0.1 s, so
+    each landing carries 0.1 s of the writer's flux whatever the tick."""
+    from simcore.core import physics  # noqa: PLC0415 - the store token's holder, only to narrow as it does
+
+    every = round(0.1 / dt_s)
+    law = Tissue((_human_like(2),), RES, dict.fromkeys(EXCHANGES, every))
+    store = _store(joined=False)
+    with store.narrow(physics._STORE_TOKEN, "tissue"):
+        law.step(cast(Any, None), dt_s, LawInputs(tick=every, store=store, held=store.found()), cast(Any, None))
+    return float(store.booked[1]["join"])
+
+
+def test_a_joiner_s_steady_skin_is_the_same_at_any_tick_length():
+    """Executor S4: a joiner's skin starts where the writer's flux, its landing over the ticks between its writes,
+    balances the reservoir, so the same body joins at the same skin at a 0.1 s and a 0.05 s tick. Plant: solve the
+    steady skin from the landing over one tick (red: the 0.05 s joiner's skin starts hotter, measured)."""
+    assert _joined_heat(0.05) == pytest.approx(_joined_heat(0.1), rel=1e-12)
+
+
+def test_a_cold_steady_skin_converges_where_the_residual_dwarfs_its_ulp():
+    """Trust S2: for the human (ε·Ar/AD, the shipped reservoir) at q = -1000 W/m² the root is 86.48 K, where the
+    residual's convective h_c·T_a and radiative T_a⁴ terms (about 1300 W/m²) round coarser than T's ulp, so a stop on
+    T's ulp alone raised though Newton had settled (whether it does depends on how the rounding falls: -900 and -1100
+    stopped). The solve now stops within the residual's own rounding, and the root balances the loss. Plant: stop on
+    T's ulp alone (red: SteadySolveFailed, measured)."""
+    col = Columns(np.full(1, CAPACITY), np.full(1, AREA), EMISSIVITY * 0.73)
+    landed = np.array([-1000.0 * AREA * 0.1])
+    t = steady(col, landed, RES, 0.1)
+    loss = RES.h_c_w_m2_k * (t - RES.air_k) + col.radiating_emissivity * SIGMA_W_M2_K4 * (t**4 - RES.air_k**4)
+    assert 0.0 < float(t[0]) < RES.air_k, t
+    assert abs(float(loss[0]) + 1000.0) <= 1e-9, loss

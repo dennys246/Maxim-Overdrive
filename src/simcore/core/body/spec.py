@@ -47,7 +47,6 @@ _SKIN_POINT = Schema(
     )
 )
 _POSE = Schema((Field("at_m", Vector(3, MAX_BODY_M), units="m"), Field("normal", Vector(3, 1.0))))
-_SITES = Schema(tuple(Field(s, ListOf(Nested(_SKIN_POINT if s == "skin" else _POINT), MAX_POINTS)) for s in SITE_SETS))
 _POSES = Schema(tuple(Field(s, MapOf(Identity(), Nested(_POSE), MAX_POINTS)) for s in SITE_SETS))
 _POSTURE = Schema(
     (
@@ -65,6 +64,16 @@ _GAZE = Schema((Field("yaw_rad", Vector(2, math.pi)), Field("pitch_rad", Vector(
 # Where a body value comes from (the owner, 2026-12-23: cited values go into data/, values with no primary source go in
 # marked unsourced, never presented as cited; `known_gaps/warmth-s-unsourced-body-values.md`).
 BODY_PROVENANCE = admitting(*TAGS)  # a body's values admit every tag, `unsourced` included (O281)
+
+
+def _site(s: str) -> Field:
+    """A site set's list of points. The skin's one record cites every point's depths, `skin[*].depths_m` (O287)."""
+    if s != "skin":
+        return Field(s, ListOf(Nested(_POINT), MAX_POINTS))
+    return Field(s, ListOf(Nested(_SKIN_POINT), MAX_POINTS), provenance=BODY_PROVENANCE, cites="depths_m")
+
+
+_SITES = Schema(tuple(_site(s) for s in SITE_SETS))
 ARCHETYPE = Format(
     "body archetype",
     3,
@@ -85,7 +94,7 @@ ARCHETYPE = Format(
             Field("gaze", Nested(_GAZE)),
             Field("sites", Nested(_SITES)),
             Field("postures", ListOf(Nested(_POSTURE), MAX_POSTURES)),  # in order: a list, so the order is digested
-            PARAMS,  # the body laws' parameters (tissue, irradiance), named and checked by those laws (5b PR 3)
+            PARAMS,  # body laws' parameters, named and checked by those laws; tissue's are thermal fields (AD-7)
         )
     ),
     refused={
@@ -189,7 +198,11 @@ class Archetype:
 
 
 def _thermal(doc: Mapping[str, object], skin: Sequence[SkinPoint], name: str) -> Thermal:
-    """The heat store split: refused when the skin columns hold all of it or more, which leaves no core."""
+    """The heat store split: refused when the body has no skin point, which tissue and warmth step (Trust S3), or
+    when the skin columns hold all of it or more, which leaves no core."""
+    if not skin:
+        message = f"archetype {name}: no skin point, where tissue and warmth exchange its heat"
+        raise Refused(message, code=RefusalCode.MISSING_FIELD, field="skin")
     rho_c = float(doc["skin_rho_c_j_m3_k"])  # type: ignore[arg-type]  # the format read a float
     columns = tuple(p.area_m2 * p.depths_m[-1] * rho_c for p in skin)
     whole = float(doc["mass_kg"]) * float(doc["specific_heat_j_kg_k"])  # type: ignore[arg-type]

@@ -22,6 +22,7 @@ Verification first, each bar derived from the scheme's error before measuring (C
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import math
 from pathlib import Path
 from types import SimpleNamespace
@@ -34,9 +35,11 @@ import yaml
 from maxim_overdrive import data
 from simcore.adapters.loaders import load_archetype, load_need_file, load_tissue, read_need_documents
 from simcore.core import inputs, physics
+from simcore.core.body.need_files import NEED_FILE, NeedFile
 from simcore.core.body.needs.initial import initial_values, joined_heat_j
-from simcore.core.body.needs.registry import ControlStep, NeedRegistry, PlantStep
-from simcore.core.body.needs.run import laws
+from simcore.core.body.needs.module import Constant, ControlStep, PlantStep, require_constants
+from simcore.core.body.needs.registry import NeedRegistry
+from simcore.core.body.needs.run import NeedLaw, laws
 from simcore.core.body.needs.warmth import Warmth
 from simcore.core.body.reservoir import CELSIUS_ZERO_K, Reservoir
 from simcore.core.body.store import SKIN, BodiesDraft, Points
@@ -57,6 +60,7 @@ FILE = load_need_file(ROOT / "data" / "needs" / "warmth.yaml")
 RESERVOIR = load_tissue(ROOT / "data" / "world" / "tissue.yaml")
 BLOOD = float(FILE.params["blood_conductance"]["value"])  # type: ignore[arg-type]  # W/K per L/min
 LATENT = float(FILE.params["latent_heat"]["value"])  # type: ignore[arg-type]  # J/kg
+PASSIVE = float(FILE.params["passive_conductance"]["value"])  # type: ignore[arg-type]  # W/(m² K)
 CORE, EXCHANGE = "warmth.core", "warmth.skin"
 
 
@@ -136,9 +140,10 @@ class TwoNode:
         skin = self.t_a + (self.made - self.evaporated) / self.h
         return np.array([skin + self.made / self.k, skin])
 
-    def exact(self, t: float, start: tuple[float, float]) -> np.ndarray:
-        """y(t) = y* + Σ cᵢ·vᵢ·exp(λᵢt): the closed form. Its matrix is similar to a symmetric one, so both
-        eigenvalues are real and negative, λ = tr/2 ± √(tr²/4 - det), each with the eigenvector (a₀₁, λ - a₀₀)."""
+    def _modes(self, start: tuple[float, float]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The eigenvalues λ, the eigenvectors as columns and the start's coefficients on them. The matrix is similar
+        to a symmetric one, so both eigenvalues are real and negative, λ = tr/2 ± √(tr²/4 - det), each with the
+        eigenvector (a₀₁, λ - a₀₀)."""
         a = np.array(
             [[-self.k / self.c_core, self.k / self.c_core], [self.k / self.c_skin, -(self.k + self.h) / self.c_skin]]
         )
@@ -146,8 +151,17 @@ class TwoNode:
         root = math.sqrt(tr * tr / 4.0 - det)
         lam = np.array([tr / 2.0 - root, tr / 2.0 + root])
         v = np.array([[a[0, 1], a[0, 1]], [lam[0] - a[0, 0], lam[1] - a[0, 0]]])
-        c = np.linalg.solve(v, np.array(start) - self.steady())
+        return lam, v, np.linalg.solve(v, np.array(start) - self.steady())
+
+    def exact(self, t: float, start: tuple[float, float]) -> np.ndarray:
+        """y(t) = y* + Σ cᵢ·vᵢ·exp(λᵢt): the closed form."""
+        lam, v, c = self._modes(start)
         return cast(np.ndarray, self.steady() + (v * np.exp(lam * t)) @ c)
+
+    def exact_many(self, times: np.ndarray, start: tuple[float, float]) -> np.ndarray:
+        """`exact` at each of ``times``, one row per time, the modes found once."""
+        lam, v, c = self._modes(start)
+        return cast(np.ndarray, self.steady() + (np.exp(np.outer(times, lam)) * c) @ v.T)
 
     def phi(self, y: np.ndarray, dt: float) -> np.ndarray:
         """The partitioned step as §8.2 states it: the skin against the lagged exchange, then the core against it."""
@@ -171,7 +185,7 @@ class TwoNode:
 
 AREA, C_SKIN, C_CORE = 2.0, 70_000.0, 180_000.0  # about the human's: its skin columns and its core (O277 C1)
 FLOW, SWEAT, MADE = 1.0, 0.5, 100.0  # L/min, g/min, W: fixed effectors
-K = BLOOD * FLOW  # W/K
+K = BLOOD * FLOW + PASSIVE * AREA  # W/K: blood, and the tissue between (Gagge 1986)
 E = SWEAT / 60.0 / 1000.0 * LATENT  # W
 PLANT = TwoNode(K, AREA * RESERVOIR.h_c_w_m2_k, MADE, E, C_CORE, C_SKIN, RESERVOIR.air_k)  # convection alone (ε 0)
 START = (310.15, 303.15)  # (core, skin), K: off the steady state, so both exponentials move
@@ -242,8 +256,10 @@ def _commands(core: float, skin: float) -> dict[str, float]:
     """The shipped stand-in's commands for a body at ``core`` with every skin point at ``skin``."""
     effectors = {e: np.zeros(1) for e in FILE.effectors}
     points = np.full(len(HUMAN.skin), skin)
-    Warmth().control(ControlStep(FILE.stand_in, {e: f.range for e, f in FILE.effectors.items()},
-                                 {"core": np.array([core])}, {SKIN: points}, effectors))  # fmt: skip
+    ranges = {e: f.range for e, f in FILE.effectors.items()}
+    stores = {"core": np.array([core])}
+    Warmth().control(ControlStep(stand_in=FILE.stand_in, ranges=ranges, stores=stores, reads={SKIN: points},
+                                 effectors=effectors))  # fmt: skip
     return {e: float(v[0]) for e, v in effectors.items()}
 
 
@@ -283,9 +299,11 @@ def _idle_steady() -> tuple[float, float]:
     def residual(core: float) -> float:
         skin = _skin_at(core)
         c = _commands(core, skin)
-        return max(c["metabolic_rate"], HUMAN.thermal.basal_w) - BLOOD * c["skin_blood_flow"] * (core - skin)
+        area = math.fsum(p.area_m2 for p in HUMAN.skin)
+        conductance = BLOOD * c["skin_blood_flow"] + PASSIVE * area
+        return max(c["metabolic_rate"], HUMAN.thermal.basal_w) - conductance * (core - skin)
 
-    core = _bisect(residual, 305.0, 311.0)
+    core = _bisect(residual, 300.0, 311.0)
     return core, _skin_at(core)
 
 
@@ -297,7 +315,7 @@ def _digits(written: float) -> float:
 
 
 def test_the_human_s_initials_are_warmth_s_idle_steady_state_with_the_stand_in_on():
-    """The core's, each effector's and the exchange's per m² (the steady perfusion per landing, a tick's net heat
+    """The core's, each effector's and the exchange's per m² (the steady conduction per landing, a tick's net heat
     over the whole skin) each equal the re-solve to the digits the file wrote them with."""
     core, skin = _idle_steady()
     commands = _commands(core, skin)
@@ -309,79 +327,221 @@ def test_the_human_s_initials_are_warmth_s_idle_steady_state_with_the_stand_in_o
     }
     for (name, written), value in solved.items():
         assert abs(written - value) <= _digits(written), (name, written, value)
-    assert (commands["sweat_rate"], commands["metabolic_rate"]) == (0.0, HUMAN.thermal.basal_w)  # idle: no regulation
+    # 20 °C air: no sweat, and the core sits below its set point, so the stand-in shivers (+55%); untuned, as the
+    # owner ruled (O277 amendment 10; known_gaps/warmth-s-resting-skin-is-2-4-k-cold.md)
+    assert commands["sweat_rate"] == 0.0
+    assert commands["metabolic_rate"] > HUMAN.thermal.basal_w
 
 
 # -- the rows' rounding: core_temperature and tissue_temperature (sem_stimuli.md §2.2, O278) --------------------------
 
-QUANTUM_K = 0.01  # both rows' quantum, °C: half of it covers the solve's error bound at the step, derived below
-DILATED = 8.0  # L/min: skin blood flow's ceiling, the effector range's widest step from idle (the bound's worst case)
+SKIN_QUANTUM_K, CORE_QUANTUM_K = 0.2, 0.01  # each row's quantum: its half covers its node's error (O278 am. 3)
+PEAK_S = 600.0  # every corner pair's bound peaks inside it (derived below)
+Command = tuple[float, float, float]  # skin blood flow (L/min), sweat (g/min), made (W)
 
 
-def _linear_human(flow: float) -> tuple[TwoNode, float, tuple[float, float]]:
-    """The human under warmth's plant and tissue at fixed effectors (``flow`` L/min, basal made, nothing evaporated),
-    its radiation linearised at the idle skin, since the closed form needs a linear sink; its skin area; and the idle
-    state it starts from (the core's initial, the skin steady under it)."""
-    core = FILE.stores["core"].initial["human"]
-    start = (core, _skin_at(core))
+def _corners() -> list[Command]:
+    """The effector box's corners, what is made floored at basal as the plant floors it: the error is affine in the
+    start and the command, so its size is convex in them and peaks at a corner."""
+    flow, sweat, made = (FILE.effectors[e].range for e in ("skin_blood_flow", "sweat_rate", "metabolic_rate"))
+    basal = HUMAN.thermal.basal_w
+    return list(itertools.product((flow.lo, flow.hi), (sweat.lo, sweat.hi), (max(made.lo, basal), made.hi)))
+
+
+def _linear_human(command: Command) -> TwoNode:
+    """The human under warmth's plant and tissue at a fixed command, its radiation linearised at the idle skin, since
+    the closed form needs a linear sink."""
+    flow, sweat, made = command
     area = math.fsum(p.area_m2 for p in HUMAN.skin)
-    h_r = 4.0 * RADIATING_EMISSIVITY * SIGMA_W_M2_K4 * start[1] ** 3
+    h_r = 4.0 * RADIATING_EMISSIVITY * SIGMA_W_M2_K4 * _skin_at(FILE.stores["core"].initial["human"]) ** 3
     c_skin, c_core = math.fsum(HUMAN.thermal.skin_capacity_j_k), HUMAN.thermal.core_capacity_j_k
-    made = HUMAN.thermal.basal_w
-    return (
-        TwoNode(BLOOD * flow, area * (RESERVOIR.h_c_w_m2_k + h_r), made, 0.0, c_core, c_skin, RESERVOIR.air_k),
-        area,
-        start,
-    )
+    evaporated = sweat / 60.0 / 1000.0 * LATENT
+    return TwoNode(BLOOD * flow + PASSIVE * area, area * (RESERVOIR.h_c_w_m2_k + h_r), made, evaporated, c_core, c_skin,
+                   RESERVOIR.air_k)  # fmt: skip
 
 
-def test_both_rows_quanta_cover_the_solve_s_error_at_the_step_and_the_shipped_step_stays_within_it():
-    """O278: each row's rounding is derived from its solve's error at the step, before measuring. Derived: the
-    partitioned step's componentwise bound over the widest command step the effector ranges allow (idle to full
-    dilation; it peaks within 600 s), 2.18 mK for the core and 2.39 mK for the skin, under half of 0.01 °C. Measured:
-    the shipped 0.1 s step against the closed form stays within that bound, which is tight here. Plant: couple the
-    exchange to the core before its step (red: 2.83 and 3.40 mK, measured)."""
-    plant, area, start = _linear_human(DILATED)
-    steps = round(600.0 / T3.tick_seconds)
-    bound = plant.bound(start, T3.tick_seconds, steps)
-    assert np.all(bound <= QUANTUM_K / 2.0), bound
-    linear = Reservoir(air_k=RESERVOIR.air_k, h_c_w_m2_k=plant.h / area)  # ε 0 below: all of h in the reservoir
-    tc, ts = start
-    rig = Rig(Fixed(), _body(area=area, c_skin=plant.c_skin, c_core=plant.c_core, emissivity=0.0), linear, {
-        CORE: tc, SKIN: ts, "warmth.skin_blood_flow": DILATED, "warmth.sweat_rate": 0.0,
-        "warmth.metabolic_rate": plant.made, EXCHANGE: T3.tick_seconds * plant.k * (tc - ts),
+def _in_flight(before: TwoNode, start: tuple[float, float]) -> float:
+    """The exchange the old command's plant wrote on the tick before the step, which tissue lands at the step."""
+    return T3.tick_seconds * (before.k * (start[0] - start[1]) - before.evaporated)
+
+
+def _first_step(before: TwoNode, after: TwoNode, start: tuple[float, float]) -> np.ndarray:
+    """The partitioned step at ``after``'s command landing ``before``'s exchange: the skin, then the core against it."""
+    dt, (tc, ts) = T3.tick_seconds, start
+    ts1 = (after.c_skin * ts + _in_flight(before, start) + dt * after.h * after.t_a) / (after.c_skin + dt * after.h)
+    tc1 = (after.c_core * tc + dt * (after.made + after.k * ts1)) / (after.c_core + dt * after.k)
+    return np.array([tc1, ts1])
+
+
+def _lagged_bound(before: TwoNode, after: TwoNode, steps: int) -> np.ndarray:
+    """Each node's error bound from ``before``'s steady state when the command steps to ``after``'s, derived: the
+    first step lands ``before``'s exchange (its defect on the closed form is exact), then e' = G·e + τ componentwise,
+    as `TwoNode.bound`; the most each node's bound reaches over the run."""
+    dt, start = T3.tick_seconds, (float(before.steady()[0]), float(before.steady()[1]))
+    exact = after.exact_many(dt * np.arange(steps + 1), start)
+    origin = after.phi(np.zeros(2), dt)  # the step is affine: φ(y) = G·y + φ(0)
+    signed = np.column_stack([after.phi(np.eye(2)[i], dt) - origin for i in range(2)])
+    g, taus = np.abs(signed), np.abs(exact[2:] - exact[1:-1] @ signed.T - origin)
+    e = np.abs(exact[1] - _first_step(before, after, start))
+    worst = e.copy()
+    for tau in taus:
+        e = g @ e + tau
+        worst = np.maximum(worst, e)
+    return cast(np.ndarray, worst)
+
+
+def _worst_pairs() -> dict[tuple[Command, Command], np.ndarray]:
+    steps = round(PEAK_S / T3.tick_seconds)
+    corners = _corners()
+    return {(c0, c1): _lagged_bound(_linear_human(c0), _linear_human(c1), steps)
+            for c0, c1 in itertools.product(corners, corners) if c0 != c1}  # fmt: skip
+
+
+def _scheme_errors() -> np.ndarray:
+    """Each node's worst error over the corner-to-corner steps, the partitioned scheme itself against the closed form
+    from ``before``'s steady state with its exchange in flight: the scheme's own error at the step, in floating point
+    (its rounding is under a picokelvin here), where `_lagged_bound` bounds it componentwise. All 56 pairs at once:
+    the step is affine, φ(y) = G·y + φ(0)."""
+    steps, dt = round(PEAK_S / T3.tick_seconds), T3.tick_seconds
+    pairs = [(c0, c1) for c0, c1 in itertools.product(_corners(), _corners()) if c0 != c1]
+    olds, news = [_linear_human(c0) for c0, _ in pairs], [_linear_human(c1) for _, c1 in pairs]
+    starts = [(float(o.steady()[0]), float(o.steady()[1])) for o in olds]
+    origins = np.array([n.phi(np.zeros(2), dt) for n in news])
+    gs = np.array([np.column_stack([n.phi(np.eye(2)[i], dt) - n.phi(np.zeros(2), dt) for i in range(2)]) for n in news])
+    exact = np.stack([n.exact_many(dt * np.arange(1, steps + 1), s) for n, s in zip(news, starts, strict=True)], axis=1)
+    y = np.array([_first_step(o, n, s) for o, n, s in zip(olds, news, starts, strict=True)])
+    worst = np.zeros_like(y)
+    for row in exact:
+        worst = np.maximum(worst, np.abs(y - row))
+        y = np.einsum("pij,pj->pi", gs, y) + origins
+    return worst.max(axis=0)
+
+
+HOLD_S = 7319.0  # the hold that opens the widest core-skin gap the searches found (derived below)
+
+
+def _transient_errors(steps: int = 3000) -> np.ndarray:
+    """Each node's worst error after a step from a transient the effector ranges reach: from the steady state of no
+    flow, no sweat and the most made, full sweat held ``HOLD_S`` (the skin cools in about 3,000 s, the core in about
+    17,000 s, so the core-skin gap opens to 76 K, over a steady start's 37.7 K), then full flow, no sweat: the old
+    exchange lands on the widest gap, e = Δt·(ΔK·gap - ΔE)/C_s. The independent Physics reader's searches (corner steps,
+    an interior grid, square waves, two-step sequences, `_durable/bodies_heat/core_quantum/report_physics.md`) found
+    none worse. The hold is the closed form's, so only the switch's own error is measured."""
+    flow, sweat, made = (FILE.effectors[e].range for e in ("skin_blood_flow", "sweat_rate", "metabolic_rate"))
+    start, held, after = (_linear_human(c) for c in ((flow.lo, sweat.lo, made.hi), (flow.lo, sweat.hi, made.hi),
+                                                      (flow.hi, sweat.lo, made.hi)))  # fmt: skip
+    dt, steady = T3.tick_seconds, (float(start.steady()[0]), float(start.steady()[1]))
+    there = held.exact_many(np.array([HOLD_S]), steady)[0]
+    at = (float(there[0]), float(there[1]))
+    y, worst = _first_step(held, after, at), np.zeros(2)
+    for row in after.exact_many(dt * np.arange(1, steps + 1), at):
+        worst = np.maximum(worst, np.abs(y - row))
+        y = after.phi(y, dt)
+    return worst
+
+
+def _skin_ceiling_estimate() -> float:
+    """A reasoned estimate of the skin's worst error, not a bound: the lag's closed form, e = Δt·(ΔK·gap + E)/C_s,
+    at the widest core-skin gap with the core frozen at its hottest steady state (no flow, no sweat, the most made)
+    and the skin at its own steady state under full sweat and no flow against that core."""
+    flow, sweat, made = (FILE.effectors[e].range for e in ("skin_blood_flow", "sweat_rate", "metabolic_rate"))
+    hot, held, after = (_linear_human(c) for c in ((flow.lo, sweat.lo, made.hi), (flow.lo, sweat.hi, made.hi),
+                                                    (flow.hi, sweat.lo, made.hi)))  # fmt: skip
+    core = float(hot.steady()[0])
+    skin = (held.k * core + held.h * held.t_a - held.evaporated) / (held.k + held.h)
+    return T3.tick_seconds * ((after.k - held.k) * (core - skin) + held.evaporated) / held.c_skin
+
+
+def _shipped(before: Command, after: Command, steps: int) -> tuple[np.ndarray, np.ndarray]:
+    """The worst error of each node, the shipped plant and tissue stepping from ``before``'s steady state at
+    ``after``'s command with ``before``'s exchange in flight, against the closed form; and the most they part from
+    the partitioned scheme the bound is derived for, its lagged first step then φ."""
+    old, new = _linear_human(before), _linear_human(after)
+    tc, ts = (float(v) for v in old.steady())
+    area = math.fsum(p.area_m2 for p in HUMAN.skin)
+    linear = Reservoir(air_k=RESERVOIR.air_k, h_c_w_m2_k=new.h / area)  # ε 0 below: all of h in the reservoir
+    rig = Rig(Fixed(), _body(area=area, c_skin=new.c_skin, c_core=new.c_core, emissivity=0.0), linear, {
+        CORE: tc, SKIN: ts, "warmth.skin_blood_flow": after[0], "warmth.sweat_rate": after[1],
+        "warmth.metabolic_rate": after[2], EXCHANGE: _in_flight(old, (tc, ts)),
     })  # fmt: skip
-    worst = np.zeros(2)
+    exact = new.exact_many(T3.tick_seconds * np.arange(1, steps + 1), (tc, ts))
+    worst, parted, scheme = np.zeros(2), np.zeros(2), _first_step(old, new, (tc, ts))
     for n in range(steps):
         rig.step(T3.tick_seconds)
-        worst = np.maximum(worst, np.abs(np.array(rig.state()) - plant.exact((n + 1) * T3.tick_seconds, start)))
-    # the bound is tight here (G ≥ 0 and τ of one sign), so the scheme's rounding gets its allowance
-    assert np.all(worst <= bound + _rounding_bound(tc, steps)), (worst, bound)
+        state = np.array(rig.state())
+        worst = np.maximum(worst, np.abs(state - exact[n]))
+        parted = np.maximum(parted, np.abs(state - scheme))
+        scheme = new.phi(scheme, T3.tick_seconds)
+    return worst, parted
 
 
-def _through_the_row(kelvin: float) -> float:
+def test_each_rows_quantum_covers_its_nodes_lagged_bound_and_the_shipped_path_stays_within_it():
+    """O278 amendment 3 (D1): each row's rounding is derived from its node's error at the step, with the old
+    command's exchange in flight, as the shipped path lands it, over every state the effector ranges admit. From each
+    corner's steady state (the 56 corner-to-corner steps): the skin's componentwise bound, 31.80 mK, is tight (the
+    first step's lag); the core's, 16.77 mK, is loose, its scheme's own error 1.088 mK. From a transient the ranges
+    reach (`_transient_errors`, the independent Physics reader's worst found): the skin's error is 62.1 mK, over
+    half of 0.1 °C, so the skin takes 0.2 °C; the core's is 2.05 mK here, 1.884 mK on the nonlinear model, under
+    half of 0.01 °C. Each peaks at an unsurvivable state (Known gap body-rows-quanta-are-set-by-unsurvivable-states).
+    No proven bound over every reachable state exists (it needs an optimal-control bound): the skin's ceiling is a
+    reasoned estimate, the lag's closed form at the widest gap a core frozen at its hottest allows: 89.0 K and
+    72.4 mK here, radiation linearised; 90.5 K and 73.6 mK on the nonlinear model (the reader's).
+    Measured from the worst start of each node and from idle: the shipped 0.1 s step is the scheme to rounding.
+    Plants: write the exchange against the core before its step (red: the shipped path parts from the scheme by
+    3.7 mK); a 0.002 °C core quantum (red at the core)."""
+    bounds = _worst_pairs()
+    skin_pair = max(bounds, key=lambda pair: bounds[pair][1])
+    core_pair = max(bounds, key=lambda pair: bounds[pair][0])
+    core_scheme, skin_scheme = _scheme_errors()
+    assert skin_scheme == pytest.approx(bounds[skin_pair][1], rel=1e-6)  # the skin's componentwise bound is tight
+    assert core_scheme <= CORE_QUANTUM_K / 2.0  # the core's is loose (16.77 mK): its rounding is its scheme's error
+    core_transient, skin_transient = _transient_errors()  # a reachable transient: each node's worst found
+    assert core_scheme < core_transient <= CORE_QUANTUM_K / 2.0
+    assert skin_scheme < 0.1 / 2.0 < skin_transient <= SKIN_QUANTUM_K / 2.0  # the transient sets the skin's quantum
+    assert _skin_ceiling_estimate() <= SKIN_QUANTUM_K / 2.0  # a reasoned estimate, not a proven bound
+    idle: Command = (FILE.effectors["skin_blood_flow"].initial["human"], 0.0,
+                     FILE.effectors["metabolic_rate"].initial["human"])  # fmt: skip
+    steps = round(PEAK_S / T3.tick_seconds)
+    for pair in {skin_pair, core_pair, (idle, max(_corners()))}:
+        bound = bounds.get(pair, None)
+        if bound is None:
+            bound = _lagged_bound(_linear_human(pair[0]), _linear_human(pair[1]), steps)
+        worst, parted = _shipped(*pair, steps)
+        rounding = _rounding_bound(float(_linear_human(pair[0]).steady()[0]), steps)
+        assert np.all(parted <= rounding), (pair, parted)  # the shipped path is the scheme the bound is derived for
+        assert np.all(worst <= bound + rounding), (pair, worst, bound)
+
+
+def _through_the_row(kelvin: float, quantum: float) -> float:
     """A value as its row carries it: in celsius, an int64 count of the row's quantum, ties to even (§5), back in K."""
-    return float(np.round((kelvin - CELSIUS_ZERO_K) / QUANTUM_K)) * QUANTUM_K + CELSIUS_ZERO_K
+    return float(np.round((kelvin - CELSIUS_ZERO_K) / quantum)) * quantum + CELSIUS_ZERO_K
 
 
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
     reason="The SEM stimulus laws step (checklists.md): the stand-in reads the core and the skin raw, a plain mean "
-    "over points, not through core_temperature's and thermo_skin's rows (area pooling, celsius, the 0.01 °C quantum)",
+    "over points, not through core_temperature's and thermo_skin's rows (area pooling, celsius, their quanta)",
 )
 def test_the_stand_in_reads_the_core_and_the_skin_through_their_rows_one_tick_late():
-    """O277 amendment 6 (Q-B): until Maxim drives the effectors, the stand-in sees what an agent would, the rows as the
-    tick found them: the core's row, and the skin pooled by area. Its commands for a body whose skin varies by point,
-    off the quantum, are the commands for those row values."""
+    """O277 amendment 6 (Q-B; D3): until Maxim drives the effectors, the stand-in sees what an agent would, the rows
+    of tick T's frame: the core's row, and the skin pooled by area, as the tick's step 3 left them. Its commands for a
+    body whose skin varies by point, rising with each point's area so the plain and pooled means round to different
+    quanta (Executor S2), are the commands for those row values. A precondition miss raises RuntimeError, outside the
+    gate's ``raises=``."""
     core = FILE.stores["core"].initial["human"] + 0.0123456
-    skin = np.array([294.0 + 6.0 * (i % 7) / 7.0 + 0.00123 * i for i in range(len(HUMAN.skin))])
     areas = np.array([p.area_m2 for p in HUMAN.skin])
+    skin = 294.0 + 6.0 * (areas - areas.min()) / (areas.max() - areas.min()) + 0.00123 * np.arange(len(areas))
     rig = Rig(Warmth(), HUMAN, RESERVOIR, {CORE: core, SKIN: skin})
     rig.step(T3.tick_seconds)
     commanded = {e: float(rig.store.read(f"warmth.{e}", 1)[0]) for e in FILE.effectors}
-    pooled = math.fsum(areas * skin) / math.fsum(areas)
-    assert commanded == pytest.approx(_commands(_through_the_row(core), _through_the_row(pooled)), rel=1e-9)
+    left_core, left_skin = float(rig.store.read(CORE, 1)[0]), rig.store.read(SKIN, 1)
+    pooled = math.fsum(areas * left_skin) / math.fsum(areas)
+    plain = math.fsum(left_skin) / len(left_skin)
+    if _through_the_row(pooled, SKIN_QUANTUM_K) == _through_the_row(plain, SKIN_QUANTUM_K):
+        raise RuntimeError(f"the pooled and plain skin means round alike: {pooled}, {plain}")
+    rows = _through_the_row(left_core, CORE_QUANTUM_K), _through_the_row(pooled, SKIN_QUANTUM_K)
+    assert commanded == pytest.approx(_commands(*rows), rel=1e-9)
 
 
 # -- on the shipped path: the game's needs in a simulation -------------------------------------------------------------
@@ -418,20 +578,23 @@ def test_a_joined_human_holds_still_through_its_first_second_at_ambient():
 
 
 def _plant(command_w: float) -> tuple[float, float, dict[str, float]]:
-    """One plant step of 1 s with no blood flow and no sweat: the core's gain is what the body made, and booked."""
+    """One plant step of 1 s with no blood flow, no passive conductance and no sweat: the core's gain is what the body
+    made, and booked."""
     body = _body(area=AREA, c_skin=C_SKIN, c_core=C_CORE, emissivity=0.0, basal=80.0)
     core, exchange = np.array([310.0]), np.zeros(1)
     booked: dict[str, float] = {}
     means = {"metabolic_rate": command_w, "skin_blood_flow": 0.0, "sweat_rate": 0.0}
-    Warmth().plant(PlantStep(1.0, FILE.stores, FILE.params, {"core": core}, means, {}, {SKIN: np.array([300.0])},
-                             {"skin": exchange}, body, booked))  # fmt: skip
+    insulated = {**FILE.params, "passive_conductance": {"value": 0.0}}
+    Warmth().plant(PlantStep(dt_s=1.0, specs=FILE.stores, params=insulated, stores={"core": core}, means=means,
+                             plant={}, reads={SKIN: np.array([300.0])}, exchanges={"skin": exchange}, body=body,
+                             booked=booked))  # fmt: skip
     return float(core[0] - 310.0) * C_CORE, float(exchange[0]), booked
 
 
 @pytest.mark.parametrize(("command", "made"), [(0.0, 80.0), (79.0, 80.0), (80.0, 80.0), (250.0, 250.0)])
 def test_the_body_makes_at_least_its_basal_heat_whatever_commands_it(command, made):
     """Bio-faithful N-2: the floor is the plant's, per archetype, so it covers a join's initial and any controller's
-    command alike. With no flow the exchange stays empty and the core gains the heat made, to rounding."""
+    command alike. With nothing conducting the exchange stays empty and the core gains the heat made, to rounding."""
     gained, exchange, booked = _plant(command)
     assert exchange == 0.0
     assert booked == {"metabolic": made, "evaporation": 0.0}
@@ -448,8 +611,9 @@ def test_each_term_is_its_own_heat_and_perfusion_stays_apart_from_evaporation():
     core, skin, exchange = np.array([310.0]), np.array([300.0]), np.zeros(1)
     booked: dict[str, float] = {}
     means = {"metabolic_rate": 100.0, "skin_blood_flow": FLOW, "sweat_rate": SWEAT}
-    Warmth().plant(PlantStep(1.0, FILE.stores, FILE.params, {"core": core}, means, {}, {SKIN: skin},
-                             {"skin": exchange}, body, booked))  # fmt: skip
+    Warmth().plant(PlantStep(dt_s=1.0, specs=FILE.stores, params=FILE.params, stores={"core": core}, means=means,
+                             plant={}, reads={SKIN: skin}, exchanges={"skin": exchange}, body=body,
+                             booked=booked))  # fmt: skip
     perfusion = K * (float(core[0]) - 300.0)  # W, against the core's new value: the core is implicit in it
     rounding = float(np.spacing(310.0)) * C_CORE
     assert math.isclose((float(core[0]) - 310.0) * C_CORE, 100.0 - perfusion, rel_tol=0.0, abs_tol=rounding)
@@ -559,6 +723,42 @@ def test_the_body_s_heat_is_the_same_on_every_grid():
         assert all(np.array_equal(at[name], first[name]) for name in first), dx
 
 
+def test_a_store_its_laws_leave_torn_rolls_the_whole_tick_back(monkeypatch):
+    """Code round AD-2: a join tick on which tissue never makes the joiner's skin row leaves the store over different
+    actors. The window refuses it before anything commits, so the clock, the bodies and the store stay as they were:
+    the same join then gives the digests of a world that never tried it. Plant: run the check after the commit, as
+    `Points.commit` did (red: the retried join is refused as a duplicate id)."""
+    sims = [
+        Simulation.from_documents(
+            documents(), dx_m=0.2, config=T3, needs=data.needs(T3.tick_us), laws=DEFAULT_LAWS, rows=()
+        )
+        for _ in range(2)
+    ]
+    torn, clean = sims
+    for sim in sims:
+        sim.step([])
+    tick, skin_step, need_step = torn.tick, Tissue._step_body, NeedLaw._step_body
+
+    def skip_skinless(step: Any) -> Any:  # a joiner's skin is never made, so no law may step that body
+        def skipping(self: Any, store: Any, *args: Any, **kwargs: Any) -> None:
+            if store.has(SKIN, args[0] if step is skin_step else args[1]):
+                step(self, store, *args, **kwargs)
+
+        return skipping
+
+    with monkeypatch.context() as m:
+        m.setattr(Tissue, "_step_body", skip_skinless(skin_step))
+        m.setattr(NeedLaw, "_step_body", skip_skinless(need_step))
+        with pytest.raises(ValueError, match="different actors"):
+            torn.step([join(1, tick=tick, key="runner_a")])
+    assert torn.tick == tick  # the refused tick never moved the clock
+    for _ in range(3):
+        records = [join(1, tick=tick, key="runner_a")] if torn.tick == tick else []
+        report, expected = torn.step(records), clean.step(records)
+        assert all(o.success for o in report.outcomes), report.outcomes
+        assert report.digest == expected.digest
+
+
 def _runs(sim: Simulation, records: list[Any] | None = None) -> tuple[bool, int]:
     report = sim.step(records or [])
     return report.physics, report.work.frames_published
@@ -587,14 +787,16 @@ def test_a_store_law_runs_a_tick_only_while_its_store_holds_a_row():
 )
 def test_a_body_beside_a_fire_books_the_radiant_flux_it_absorbs():
     """O274: in the shipped session's fires (the pilot kindled at the south wall, its bodies a metre or two away),
-    every tick a source burns books a positive `irradiance` term for each body (`bodies.md` §8.2)."""
+    every tick a source burns books a positive `irradiance` term for each body (`bodies.md` §8.2). A session in which
+    no fire burns beside a body raises RuntimeError, outside the gate's ``raises=`` (Executor S1)."""
     sim, schedule = start(needs=data.needs(T3.tick_us)), session()
     burning: list[float] = []
     for tick in range(1, TICKS + 1):
         report = sim.step(schedule.get(tick, []))
         if world_of(sim).sources:
             burning.extend(terms.get("irradiance", 0.0) for terms in report.ledger.values())
-    assert burning, "the session's fire never burned: the gate would test nothing"
+    if not burning:
+        raise RuntimeError("no fire burned beside a body: the gate would test nothing")
     assert min(burning) > 0.0
 
 
@@ -611,9 +813,11 @@ def test_the_shipped_needs_are_built_from_a_file_for_each_and_no_other():
     assert (unknown.value.code, unknown.value.field) == (RefusalCode.UNKNOWN_KIND, "needs")
 
 
-def test_the_needs_gate_reads_each_shipped_need_s_file_from_its_directory(tmp_path):
-    """`read_need_documents`, the file gate: ``<name>.yaml`` for each shipped need, as parsed, and a missing file is an
-    error naming it, never a world without that need; the core judges each at the tick."""
+def test_the_needs_gate_reads_every_need_file_in_its_directory(tmp_path):
+    """`read_need_documents`, the file gate: every ``<name>.yaml`` in the directory, as parsed, keyed by need; the
+    core judges each at the tick, refusing a missing shipped need (never a world without it) and an extra one (AD-8:
+    a stray file was silently not loaded), and the gate refuses anything else in the directory. Plant: read only the
+    shipped needs' files, as before (red: the stray need loads unseen)."""
     shipped = ROOT / "data" / "needs" / "warmth.yaml"
     (tmp_path / "warmth.yaml").write_bytes(shipped.read_bytes())
     documents = read_need_documents(tmp_path)
@@ -621,6 +825,149 @@ def test_the_needs_gate_reads_each_shipped_need_s_file_from_its_directory(tmp_pa
     with pytest.raises(Refused) as uneven:
         inputs.needs(documents, tick_us=7)  # 0.1 s is no whole number of 7 us ticks
     assert (uneven.value.code, uneven.value.field) == (RefusalCode.OUT_OF_RANGE, "cadence_s")
+    (tmp_path / "hunger.yaml").write_bytes(shipped.read_bytes())
+    with pytest.raises(Refused) as extra:
+        inputs.needs(read_need_documents(tmp_path), tick_us=T3.tick_us)
+    assert (extra.value.code, extra.value.field) == (RefusalCode.UNKNOWN_KIND, "needs")
+    (tmp_path / "hunger.yaml").unlink()
     (tmp_path / "warmth.yaml").unlink()
-    with pytest.raises(FileNotFoundError, match=r"warmth\.yaml"):
+    with pytest.raises(Refused) as missing:
+        inputs.needs(read_need_documents(tmp_path), tick_us=T3.tick_us)
+    assert (missing.value.code, missing.value.field) == (RefusalCode.MISSING_FIELD, "needs")
+    (tmp_path / "couplings").mkdir()
+    with pytest.raises(Refused) as stray:
         read_need_documents(tmp_path)
+    assert stray.value.code is RefusalCode.BAD_NAME
+
+
+def _warmth_at(cadence_s: float) -> Any:
+    document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
+    document["law"]["cadence_s"] = cadence_s
+    return inputs.needs({"warmth": document}, tick_us=T3.tick_us)
+
+
+def test_a_need_slower_than_its_plant_is_stable_at_is_refused_as_the_world_is_built():
+    """Code round P-2: the exchange lands a period late, so the coupling is stable only while P·Kᵢ ≤ C_sᵢ at the flow
+    range's ceiling; the review measured a 600 s cadence diverging (365 K after 40 steps). A cadence just over the
+    human's stable period is refused when the laws are built, never inside a tick; one under it is built. Plant:
+    drop the check (red: the 600 s need is built)."""
+    stable = Warmth().stable_period_s(FILE, HUMAN)
+    under = math.floor(stable / T3.tick_seconds) * T3.tick_seconds
+    assert len(laws(_warmth_at(round(under, 1)), archetypes=(HUMAN,))) == 1
+    for cadence in (round(under + T3.tick_seconds, 1), 600.0):
+        with pytest.raises(ValueError, match="stable at for archetype human"):
+            laws(_warmth_at(cadence), archetypes=(HUMAN,))
+
+
+def _drop(section: str, name: str) -> Any:
+    return lambda doc: doc[section].pop(name)
+
+
+def _set(section: str, name: str, key: str, value: Any) -> Any:
+    return lambda doc: doc[section][name].__setitem__(key, value)
+
+
+def _rename_exchange(doc: dict[str, Any]) -> None:
+    doc["exchanges"]["surface"] = doc["exchanges"].pop("skin")
+
+
+def _add(section: str) -> Any:
+    """A constant the law never reads, a copy of one it does."""
+    return lambda doc: doc[section].__setitem__("gain", dict(next(iter(doc[section].values()))))
+
+
+def _aim_exchange_at_store(doc: dict[str, Any]) -> None:
+    doc["exchanges"]["skin"]["target"] = "warmth.core"
+
+
+@pytest.mark.parametrize(
+    ("edit", "code", "field"),
+    [
+        (_drop("params", "blood_conductance"), RefusalCode.MISSING_FIELD, "params"),
+        (_drop("stand_in", "dilation"), RefusalCode.MISSING_FIELD, "stand_in"),
+        (_add("params"), RefusalCode.UNKNOWN_FIELD, "params"),
+        (_add("stand_in"), RefusalCode.UNKNOWN_FIELD, "stand_in"),
+        (_set("params", "blood_conductance", "unit", "K"), RefusalCode.OUT_OF_RANGE, "blood_conductance"),
+        (_set("params", "blood_conductance", "value", -1e6), RefusalCode.OUT_OF_RANGE, "blood_conductance"),
+        (_set("params", "blood_conductance", "value", 0.0), RefusalCode.OUT_OF_RANGE, "blood_conductance"),
+        (_set("params", "latent_heat", "value", -1e12), RefusalCode.OUT_OF_RANGE, "latent_heat"),
+        (_set("stand_in", "sweat_skin_scale", "value", 0.0), RefusalCode.OUT_OF_RANGE, "sweat_skin_scale"),
+        (_set("stand_in", "skin_weight", "value", 1.5), RefusalCode.OUT_OF_RANGE, "skin_weight"),
+        (_set("stand_in", "shivering", "value", -1.0), RefusalCode.OUT_OF_RANGE, "shivering"),
+        (_rename_exchange, RefusalCode.DANGLING_REFERENCE, "exchanges"),
+        (_aim_exchange_at_store, RefusalCode.DANGLING_REFERENCE, "exchanges"),
+    ],
+)
+def test_a_warmth_file_its_law_cannot_run_on_is_refused_at_registration(edit, code, field):
+    """Trust S1 (PR 3a's SF-2 for every module): each edit passed the gate and raised inside a later tick's window
+    (KeyError, ZeroDivisionError, StoreBoundExceeded) or ran unphysical; now registration refuses it. Plant: skip
+    ``Warmth.check`` (red: every case registers but the exchange aimed at a store, which the registry's own exchange
+    check already refuses, measured). The module's own gate refuses each the same way, so the refusal is its."""
+    document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
+    edit(document)
+    with pytest.raises(Refused) as refused:
+        inputs.needs({"warmth": document}, tick_us=T3.tick_us)
+    assert (refused.value.code, refused.value.field) == (code, field), refused.value
+    file = NeedFile.from_document(NEED_FILE.read(document, "need file warmth"), name="warmth")
+    with pytest.raises(Refused) as direct:
+        Warmth().check(file)
+    assert (direct.value.code, direct.value.field) == (code, field), direct.value
+
+
+_GAIN = {"gain": Constant("W/K", lo=0.0, hi=10.0, lo_open=True)}
+
+
+@pytest.mark.parametrize(
+    ("given", "code", "field"),
+    [
+        ({}, RefusalCode.MISSING_FIELD, "params"),
+        (
+            {"gain": {"unit": "W/K", "value": 1.0}, "spare": {"unit": "W/K", "value": 1.0}},
+            RefusalCode.UNKNOWN_FIELD,
+            "params",
+        ),
+        ({"gain": {"unit": "K", "value": 1.0}}, RefusalCode.OUT_OF_RANGE, "gain"),
+        ({"gain": {"unit": "W/K", "value": 0.0}}, RefusalCode.OUT_OF_RANGE, "gain"),  # an open lower bound excludes it
+        ({"gain": {"unit": "W/K", "value": 10.5}}, RefusalCode.OUT_OF_RANGE, "gain"),
+    ],
+)
+def test_require_constants_refuses_each_constant_its_law_cannot_read(given, code, field):
+    """`require_constants`, the gate every module's ``check`` reads its constants through, on its own edges: a missing
+    or stray constant, another unit, an open lower bound's own value and a value over the upper bound."""
+    with pytest.raises(Refused) as refused:
+        require_constants("need test", "params", given, _GAIN)
+    assert (refused.value.code, refused.value.field) == (code, field), refused.value
+
+
+def test_require_constants_admits_a_closed_bound_and_the_upper_bound_itself():
+    closed = {"gain": Constant("W/K", lo=0.0, hi=10.0)}
+    require_constants("need test", "params", {"gain": {"unit": "W/K", "value": 0.0}}, closed)
+    require_constants("need test", "params", {"gain": {"unit": "W/K", "value": 10.0}}, _GAIN)
+
+
+@pytest.mark.parametrize("per_landing", [-140.0, 1e12])
+def test_exchange_initials_no_steady_skin_balances_are_refused_as_the_world_is_built(per_landing):
+    """Trust S2: an initial the format accepts but no skin between 0 K and 10,000 K balances (below about -130 J/m²
+    a landing at 0.1 s, or far above) raised inside the join tick's window; the world now refuses it as it is built.
+    The shipped initial builds. Plant: skip ``Tissue.check_joins`` (red: both build)."""
+    document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
+    document["exchanges"]["skin"]["initial"] = [{"archetype": "human", "value": per_landing}]
+    needs = inputs.needs({"warmth": document}, tick_us=T3.tick_us)
+    with pytest.raises(Refused) as refused:
+        Simulation.from_documents(documents(), dx_m=0.2, config=T3, needs=needs, laws=DEFAULT_LAWS, rows=())
+    assert (refused.value.code, refused.value.field) == (RefusalCode.OUT_OF_RANGE, "exchanges")
+
+
+def test_a_per_tick_law_writing_body_points_and_cells_is_refused_as_the_world_is_built():
+    """AD-10: O282 classes a per-tick law as a store law, due only while its store holds a row, by its writes; one
+    writing both kinds would stop editing cells in a world with no bodies. Such a law is refused; the shipped kinds
+    classify as before. Plant: drop the refusal (red: the mixed law is not refused, measured)."""
+    from simcore.core import simulation  # noqa: PLC0415 - its private classifier, as the build calls it
+
+    points = {SKIN}
+    mixed = cast(Any, SimpleNamespace(name="mixed", writes=(SKIN, "temperature")))
+    with pytest.raises(ValueError, match=r"\['mixed'\] write both"):
+        simulation._ticking_kinds([mixed], points)
+    store_law, cell_law = (cast(Any, SimpleNamespace(name=n, writes=w)) for n, w in (("t", (SKIN,)), ("h", ("x",))))
+    assert simulation._ticking_kinds([store_law], points) == (False, True)
+    assert simulation._ticking_kinds([cell_law], points) == (True, False)

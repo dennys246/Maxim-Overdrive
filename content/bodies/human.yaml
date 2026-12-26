@@ -10,10 +10,10 @@ skin_rho_c_j_m3_k: 2900893
 basal_metabolic_w: 80.0
 provenance:
   mass_kg: {tag: primary, source: "ANSUR II male public data (US Army, 2012), median"}
-  specific_heat_j_kg_k: {tag: primary, source: "Xu, Rioux and Castellani 2023, Temperature 10(2):235, abstract"}
+  specific_heat_j_kg_k: {tag: primary, source: "Xu, Rioux and Castellani 2023, Temperature 10(2):235 (abstract)"}
   skin_emissivity: {tag: secondhand, source: "Steketee 1973, read through two reviews"}
   radiating_fraction: {tag: secondhand, source: "Ar/AD 0.73 standing, Fanger 1970, as de Dear et al. 1997 (Int J Biometeorol 40) quote it"}
-  skin_rho_c_j_m3_k: {tag: derived, source: "Gowrishankar 2004 Table 1 (citing Torvi and Dale 1994), weighted by depth"}
+  skin_rho_c_j_m3_k: {tag: unsourced, source: "the layers' rho c, Gowrishankar 2004 Table 1 citing Torvi and Dale 1994 (secondhand), weighted by the layer depths 0.1, 2 and 10 mm (unsourced, known gap)"}
   basal_metabolic_w: {tag: unsourced, source: "about 80 W, from memory; no primary source found (known gap)"}
 gaze: {yaw_rad: [-1.57, 1.57], pitch_rad: [-0.87, 0.79]}
 sites:
@@ -76,6 +76,7 @@ sites:
     - {id: lower_leg_right_3, region: lower_leg_right, area_m2: 0.03513, depths_m: [0.0001, 0.0021, 0.0121]}
     - {id: foot_right_0, region: foot_right, area_m2: 0.03513, depths_m: [0.0001, 0.0021, 0.0121]}
     - {id: foot_right_1, region: foot_right, area_m2: 0.03513, depths_m: [0.0001, 0.0021, 0.0121]}
+  provenance: {"skin[*].depths_m": {tag: unsourced, source: "0.1, 2 and 10 mm layers, Torvi and Dale 1994's layer set as research/sem_stimuli/3_world_side.md §1.1 gives it, not read at source"}}
   eyes: [{id: eye_left}, {id: eye_right}]
   ears: [{id: ear_left}, {id: ear_right}]
   nostrils: [{id: nostrils}]

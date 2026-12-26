@@ -1,7 +1,8 @@
 """Tier-1 replay (boundaries.md §6.2, §6.3) and bar 4 (sim_core.md §11): replay with ``maxim`` blocked gives an equal
 digest on every tick, from construction and from a checkpoint; and the replay golden (§12), committed under
 `tests/fixtures/replay/` in the directory of the log version that wrote it: `v0/` (6c) and `v1/` (5a) are kept as the
-reader's migration fixtures, their worlds refused since bodies (5b), and the current version's is the live golden.
+reader's migration fixtures, their worlds refused since bodies (5b); in `v2/`, `alley-raw2.log` (5b) and
+`alley-3a.log` (5b PR (3a)) are kept as refusal fixtures, and `alley.log` is the live golden.
 
 The golden is recorded in CI's pinned Linux image (O152, O153): across machines only the outcome class is promised
 (CLAUDE.md, "Determinism"), so its digests are asserted where every entry that changes a run's bits matches the
@@ -433,6 +434,18 @@ def test_5bs_raw_2_golden_reads_but_its_world_is_refused():
     log = read_log(read_log_text(REPLAY / "v2" / "alley-raw2.log"))
     assert (len(log.batches), log.header.doc["tick_digest"]) == (40, "sha256/raw-2")
     with pytest.raises(Refused, match=r"not the log's: content, laws, navigation, registry, tick_digest$") as caught:
+        replay(log, start(config=log.header.config), environment=capture())
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_3as_golden_reads_but_its_world_is_refused():
+    """5b PR (3a)'s golden (sha256/raw-3, recorded before 3b), kept byte for byte (code round Wire W-6, Executor S3),
+    reads whole, and replay refuses it before any tick, naming what 3b changed: the content (the archetype's v3 with
+    Ar/AD, the tissue reservoir, warmth's file), the laws (tissue and warmth join the tuple) and the registry (their
+    fields)."""
+    log = read_log(read_log_text(REPLAY / "v2" / "alley-3a.log"))
+    assert (len(log.batches), log.header.doc["tick_digest"]) == (74, "sha256/raw-3")
+    with pytest.raises(Refused, match=r"not the log's: content, laws, registry$") as caught:
         replay(log, start(config=log.header.config), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 

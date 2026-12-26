@@ -18,14 +18,16 @@ marked as unsourced, never presented as cited. As of 2026-12-24:
 - **The radiating area:** tissue radiates over Ar/AD 0.73 of the skin (standing, Fanger 1970), read only as de Dear
   et al. (1997) quote it, never at Fanger (O279 amendment 9); tile §2.1's projected area toward a source (0.5 m²) is
   from memory. Measured from the shipped secant (ε 0.98 × 0.73): h_r 4.42 W/m²·K at 33.7 °C skin and air 12 K cooler
-  (de Dear's one stated difference), inside the cited spread 4.3–4.7 (ASHRAE 4.7, Ichihara 4.3, as de Dear quote
-  them) around de Dear's 4.5, which reports no scatter; full area gave 6.05, 1.35×.
+  (de Dear's one stated difference): 4.42, 1.8% below 4.5; no scatter, so no pass band; the range (ASHRAE 4.7,
+  Ichihara 4.3, as de Dear quote them) is context (O279 amendment 9). Full area gave 6.06, 1.37×.
 - **Skin emissivity outside its measured band:** ε 0.98 is Steketee's (1973, read secondhand) to 14 μm, yet about
   47% of 34 °C skin's own emission lies beyond 14 μm, and 10–18% of a 1100–1300 K flame's below 2 μm, where skin
   absorbs short-wave at an unsourced value (derived fractions, Planck; PHYS-6).
 - **Layer depths** (`scripts/human_archetype.py`, [0.0001, 0.0021, 0.0121] m): the subcutis 10 mm against a
-  secondary table's 18 mm attributed to Torvi and Dale (1994), not read at the paper.
+  secondary table's 18 mm attributed to Torvi and Dale (1994), not read at the paper. One record tags every point's
+  depths, and the skin's ρc weighted by them, unsourced (O287).
 - **The vasoconstricted floor of skin blood flow:** no cited value was found. The maximum, 6–8 L/min (Charkoudian
-  2003), and shivering at 4.9× resting metabolism (Eyolfson 2001) have sources, still to be read by the author
-  before they enter `data/`.
+  2003), and shivering at 4.9× resting metabolism (Eyolfson 2001) are in `data/` as the effectors' ceilings, 8 L/min
+  (secondhand: its abstract as a search summary quotes it; the range takes its floor's tag, unsourced, O287) and
+  400 W (unsourced: from memory); neither paper is read.
 Each value's effect on the core is measured when the plant is built, against the cited values' bars (checklist).

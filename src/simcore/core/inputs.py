@@ -12,7 +12,7 @@ Architecture's BLOCKER).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
@@ -29,6 +29,7 @@ from simcore.core.fuel_catalogue import RECIPE, FuelCatalogue, Recipe
 from simcore.core.item_types import ITEM_TYPE, ITEM_TYPE_INDEX, ItemTypes, type_numbers
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
+from simcore.core.provenance import uncited
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import SCENE, Scene
 from simcore.core.schema import Format
@@ -103,8 +104,16 @@ class WorldInputs:
     body: BodyContent
 
 
-def _entry(fmt: Format, read: object) -> Entry:
-    return Entry(fmt.name, fmt.version, digest(read))
+def _entry(fmt: Format, read: Mapping[str, object]) -> Entry:
+    """A document's entry: its digest is over the document `uncited`, so a citation edit moves no identity (O286)."""
+    return Entry(fmt.name, fmt.version, digest(uncited(fmt.schema, read)))
+
+
+def _set_entry(fmt: Format, read: Mapping[str, Mapping[str, object]] | Sequence[Mapping[str, object]]) -> Entry:
+    """One entry over a set of documents of one format, by name or in order, each `uncited`."""
+    if isinstance(read, Mapping):
+        return Entry(fmt.name, fmt.version, digest({n: uncited(fmt.schema, d) for n, d in read.items()}))
+    return Entry(fmt.name, fmt.version, digest([uncited(fmt.schema, d) for d in read]))
 
 
 def _no_case_twins(names: list[str], what: str) -> None:
@@ -138,7 +147,7 @@ def _body(documents: WorldDocuments, scene: Scene, *, tick_us: int) -> tuple[Bod
         items=scene.items,
         reservoir=None if tissue is None else Reservoir.from_document(tissue),
     )
-    entries = (_entry(ARCHETYPE, archetypes), _entry(ITEM_TYPE, kinds), _entry(ITEM_TYPE_INDEX, index))
+    entries = (_set_entry(ARCHETYPE, archetypes), _set_entry(ITEM_TYPE, kinds), _entry(ITEM_TYPE_INDEX, index))
     return content, entries if tissue is None else (*entries, _entry(TISSUE, tissue))
 
 
@@ -167,7 +176,7 @@ def build(documents: WorldDocuments, *, tick_us: int) -> WorldInputs:
         _entry(CHEMISTRY, chemistry),
         _entry(WORLD_LIMITS, world_limits),
         _entry(ACTION_LIMITS, actions),
-        _entry(RECIPE, recipes),
+        _set_entry(RECIPE, recipes),
         *bodies,
     )
     return WorldInputs(

@@ -22,7 +22,7 @@ from simcore.core import acts, physics
 from simcore.core.body import digest_rows
 from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.body.spec import SHOULDERS
-from simcore.core.body.store import Body, Points
+from simcore.core.body.store import BODY_FIELDS, Body, BodyField, Points
 from simcore.core.exposure import Exposure
 from simcore.core.grid import MaterialGrid
 from simcore.core.imagination import Imagine
@@ -33,6 +33,7 @@ from simcore.core.lines import AgentFailed, AgentReady
 from simcore.core.refusals import RefusalCode
 from simcore.core.scene import Box
 from simcore.core.simulation import T3, Simulation
+from simcore.core.tick_digest import array_member
 from tests._log import WALL_POINT, act, documents, join, record, start
 from tests._needs import probe_registry
 from tests._sim import world_of
@@ -425,20 +426,30 @@ def _with_level(level: float) -> Any:
     return _state(needs=registry, points=Points(values))
 
 
-def test_member_8_rows_carry_each_body_s_store_values_to_the_last_bit():
-    """Determinism F1 (PR 3a's review): a store one ulp apart moves its member 8 row, before packing (the next test
-    holds the packed bytes); a dropped row or a rounded value would not (plants: ``_points`` returning no rows, or
-    rounding to three places, both red)."""
-    rows = {name: rows() for name, _, rows in digest_rows.members(cast(Any, _with_level(9.9)))}
-    assert rows["probe.level"] == ([(1, [9.9])], ())
+def test_member_8_carries_each_body_s_store_values_to_the_last_bit():
+    """Determinism F1 (PR 3a's review): a store one ulp apart moves its member 8 array (the next test holds the
+    hashed bytes); a dropped body or a rounded value would not (plants: ``_points`` hashing no values, or rounding to
+    three places, both red)."""
+    hashed = {name: make() for name, _, make in digest_rows.members(cast(Any, _with_level(9.9)))}
+    assert hashed["probe.level"] == array_member("probe.level", np.array([9.9], dtype="<f8"))
     assert _rows(_with_level(9.9)) != _rows(_with_level(float(np.nextafter(9.9, 0.0))))
 
 
+def test_a_digested_body_points_field_of_another_dtype_is_refused_at_registration():
+    """O275: member 8 is one `<f8` array per digested field, so a body law's field of any other dtype is refused when
+    the registry is built, never hashed in another form. Plant: drop the check (red: the registry builds)."""
+    (skin,) = BODY_FIELDS
+    single = BodyField(dataclasses.replace(skin.spec, dtype="float32"), skin.site_set)
+    with pytest.raises(ValueError, match="not <f8"):
+        NeedRegistry(tick_us=T3.tick_us, body=(single,))
+
+
 def test_member_8_s_row_is_its_golden_bytes_in_a_live_run():
-    """One member 8 row as the tick digest hashes it, its bytes written out here: actor 1's level, 10 g at its join."""
+    """One member 8 field as the tick digest hashes it, its bytes written out here: actor 1's level, 10 g at its
+    join, one `<f8` value (O275)."""
     sim = start(needs=probe_registry())
     (joined,) = sim.step([join(1, tick=sim.tick, key="runner_a")]).outcomes
     assert joined.success, joined
     member = {m.name: m for m in sim.checkpoint().members}["probe.level"]
-    expected = struct.pack("<QQd", 1, 1, 10.0)  # actor_id, the row's length, its one value
-    assert (member.dtype, member.shape, member.digest) == ("rec", (1,), hashlib.sha256(expected).digest())
+    expected = struct.pack("<d", 10.0)  # its one value: which body it is, is member 7's
+    assert (member.dtype, member.shape, member.digest) == ("<f8", (1,), hashlib.sha256(expected).digest())

@@ -18,7 +18,6 @@ from typing import Any
 
 import yaml
 
-from simcore.core import inputs
 from simcore.core.body.need_files import COUPLING_FILE, NEED_FILE, CouplingFile, NeedFile
 from simcore.core.body.reservoir import TISSUE, Reservoir
 from simcore.core.body.spec import ARCHETYPE, Archetype
@@ -241,11 +240,15 @@ def load_world_limits(path: FilePath) -> WorldLimits:
     return WorldLimits.from_document(WORLD_LIMITS.read(read_yaml(path), f"world limits {path}"))
 
 
+MAX_NEED_FILES = 64  # far above the shipped needs; a directory listing more is refused as it is listed
+
+
 def read_need_documents(directory: FilePath) -> dict[str, object]:
-    """Each shipped need's file, ``<name>.yaml`` in ``directory``, as parsed (``read_yaml``), keyed by need: the
-    core reads them by ``NEED_FILE`` and registers each with its module at the world's tick
-    (``simcore.core.inputs.needs``), so a missing file is an error naming it, never a world without that need."""
-    return {n: read_yaml(_path(directory) / f"{n}.yaml") for n in inputs.SHIPPED_NEEDS}
+    """Every need file in ``directory``, ``<name>.yaml``, as parsed (``read_yaml``), keyed by need: the core reads
+    them by ``NEED_FILE`` and registers each with its module at the world's tick (``simcore.core.inputs.needs``), so
+    a missing shipped need's file is an error naming it, never a world without that need, and an extra one is refused
+    too (AD-8). Anything else in the directory is refused, so no file is silently skipped."""
+    return {p.stem: read_yaml(p) for p in _yaml_files(_path(directory), "need", most=MAX_NEED_FILES)}
 
 
 def load_tissue(path: FilePath) -> Reservoir:

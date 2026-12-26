@@ -22,16 +22,13 @@ from dataclasses import dataclass
 import numpy as np
 
 from simcore.core.body.need_files import Range
+from simcore.core.body.needs.module import Array, ControlStep, CouplingStep, PlantStep
 from simcore.core.body.needs.registry import (
     PERIOD,
     SUM,
-    Array,
-    ControlStep,
     Coupling,
-    CouplingStep,
     Need,
     NeedRegistry,
-    PlantStep,
     coupling_name,
     field_name,
     law_name,
@@ -147,7 +144,20 @@ class NeedLaw(_PerTick):
         exchanges = {x: store.writable(field_name(n, x), actor) for x in f.exchanges}
         body = self.archetypes[store.archetype(actor) - 1]
         booked: dict[str, float] = {}
-        module.plant(PlantStep(period, f.stores, f.params, stores, means, plant, reads, exchanges, body, booked))
+        module.plant(
+            PlantStep(
+                dt_s=period,
+                specs=f.stores,
+                params=f.params,
+                stores=stores,
+                means=means,
+                plant=plant,
+                reads=reads,
+                exchanges=exchanges,
+                body=body,
+                booked=booked,
+            )
+        )
         for term, joules in sorted(booked.items()):
             store.book(term, actor, joules)
         self._check(actor, stores, {s: spec.bounds for s, spec in f.stores.items()}, "store", StoreBoundExceeded)
@@ -157,17 +167,17 @@ class NeedLaw(_PerTick):
         ticks[:] = 0.0
 
     def _control(self, store: StoreDraft, held: StoreReader, actor: int) -> None:
-        """The stand-in, from the perceivable part of the store as the tick found it (O278): one tick late, as an agent
-        reads (O277 amendment 6). A body none of whose declared reads stood when the tick began (a joiner, whose skin
-        tissue makes this tick) keeps its join's commands, as an agent has no reading on its first tick."""
+        """The stand-in, from the perceivable part of the store as this tick's step 3 leaves it (O278): what an agent
+        reads in tick T's frame, its command first obeyed by T+1's plant, as an agent's is (O277 amendment 6, D3).
+        Another need's field is read as held, as the plant reads it, so the needs' order never shows; each read comes
+        from the source the plant has just read it from, so it is there."""
         n, f, module = self.need.name, self.need.file, self.need.module
-        if not all(held.has(r, actor) for r in module.reads):
-            return
-        stores = {s: frozen(held.read(field_name(n, s), actor)) for s in f.stores if field_name(n, s) in self.sensed}
-        reads = {r: frozen(held.read(r, actor)) for r in module.reads if r in self.sensed}
+        source = {r: held if r in self.others else store for r in module.reads}
+        stores = {s: frozen(store.read(field_name(n, s), actor)) for s in f.stores if field_name(n, s) in self.sensed}
+        reads = {r: frozen(source[r].read(r, actor)) for r in module.reads if r in self.sensed}
         effectors = {e: store.writable(field_name(n, e), actor) for e in f.effectors}
         ranges = {e: spec.range for e, spec in f.effectors.items()}
-        module.control(ControlStep(f.stand_in, ranges, stores, reads, effectors))
+        module.control(ControlStep(stand_in=f.stand_in, ranges=ranges, stores=stores, reads=reads, effectors=effectors))
         self._check(actor, effectors, ranges, "effector", EffectorOutOfRange)
 
     def _check(
@@ -208,13 +218,16 @@ class CouplingLaw(_PerTick):
         for actor in store.actors():
             reads = {r: store.read(r, actor) for r in module.reads}
             writes = {w: store.writable(w, actor) for w in module.writes}
-            module.step(CouplingStep(self.coupling.every * dt_s, self.coupling.file, reads, writes))
+            module.step(
+                CouplingStep(dt_s=self.coupling.every * dt_s, file=self.coupling.file, reads=reads, writes=writes)
+            )
         return Changes()
 
 
 def laws(registry: NeedRegistry, *, archetypes: Sequence[Archetype]) -> tuple[Law, ...]:
     """The registry's laws in §4.1's order: each need's in need order, then each coupling's by name. ``archetypes``
     are the world's, numbered from 1 as a body's row holds them."""
+    _stable_at_their_periods(registry, archetypes)
     fields_of = {n.name: {f.name for f in registry.fields if f.name.startswith(f"{n.name}.")} for n in registry.needs}
     sensed = frozenset(f.name for f in registry.fields if f.perceivable)
     need_laws = tuple(
@@ -222,6 +235,18 @@ def laws(registry: NeedRegistry, *, archetypes: Sequence[Archetype]) -> tuple[La
         for n in registry.needs
     )
     return (*need_laws, *(CouplingLaw(c) for c in registry.couplings))
+
+
+def _stable_at_their_periods(registry: NeedRegistry, archetypes: Sequence[Archetype]) -> None:
+    """Refuse, as the world is built, a need whose period is longer than its plant is stable at for any of the
+    world's archetypes (code round P-2): an unstable coupling would diverge with no refusal at load."""
+    for need in registry.needs:
+        period = need.every * registry.tick_us / 1_000_000
+        for body in archetypes:
+            stable = need.module.stable_period_s(need.file, body)
+            if period > stable:
+                raise ValueError(f"need {need.name}'s period {period:g} s is over the {stable:g} s its plant is "
+                                 f"stable at for archetype {body.name}")  # fmt: skip
 
 
 def _store(inputs: LawInputs) -> tuple[StoreDraft, StoreReader]:

@@ -238,3 +238,74 @@ def test_recipe_files_are_read_as_parsed_in_file_name_order_under_load_recipes_r
     with pytest.raises(Refused) as caught:
         read_recipe_documents(tmp_path)
     assert caught.value.code is RefusalCode.BAD_NAME
+
+
+# -- O286 (owner, 2026-12-24): a citation is no part of a world's identity, a value is -------------------------------
+
+
+def _cite(path: tuple[Any, ...]) -> Any:
+    def edit(doc: dict[str, Any]) -> None:
+        *parents, last = path
+        for key in parents:
+            doc = doc[key]
+        doc[last] = "a corrected citation (O286)"
+
+    return edit
+
+
+_CITATIONS = {
+    "archetypes": (lambda d: d.archetypes["human"], _cite(("provenance", "mass_kg", "source")), ("mass_kg",), 80.0),
+    "tissue": (lambda d: d.tissue, _cite(("provenance", "air_k", "source")), ("air_k",), 290.0),
+    "depths": (lambda d: d.archetypes["human"], _cite(("sites", "provenance", "skin[*].depths_m", "source")),
+               ("sites", "skin", 0, "depths_m"), [0.0001, 0.0021, 0.0122]),
+    "chemistry": (lambda d: d.chemistry, _cite(("cutoff", "provenance", "margin_k", "source")),
+                  ("cutoff", "margin_k"), 4.0),
+}  # fmt: skip
+_ENTRY = {
+    "archetypes": "body archetype",
+    "depths": "body archetype",
+    "tissue": "tissue reservoir",
+    "chemistry": "chemistry",
+}
+
+
+def _edited(name: str, edit: Any) -> WorldDocuments:
+    docs = copy.deepcopy(documents())
+    edit(_CITATIONS[name][0](docs))
+    return docs
+
+
+@pytest.mark.parametrize("name", sorted(_CITATIONS))
+def test_a_citation_edit_leaves_a_worlds_identity_unchanged(name):
+    """O286: a source string corrected names the same world, so no recorded log is refused for it (boundaries.md
+    §6.3), at the top level, in a nested record, in a per-value one and in a path-keyed one (O287). Plant: digest
+    the documents as read, with their provenance (red: each case names its document)."""
+    assert build(_edited(name, _CITATIONS[name][1])).identity == build(documents()).identity
+
+
+@pytest.mark.parametrize("name", sorted(_CITATIONS))
+def test_a_value_edit_names_a_different_world(name):
+    """O286's other half: the value the citation is for still names its world, by its document's logical name."""
+    *parents, last = _CITATIONS[name][2]
+
+    def edit(doc: Any) -> None:
+        for key in parents:
+            doc = doc[key]
+        doc[last] = _CITATIONS[name][3]
+
+    edited = build(_edited(name, edit)).identity
+    assert edited.differences(build(documents()).identity) == [_ENTRY[name]]
+
+
+def test_a_citation_edit_leaves_the_need_registry_unchanged_and_a_value_edit_moves_it():
+    """O286 for the need files: the header's registry digest is over `NeedRegistry.document`, which carries no
+    provenance (`need_files._values`)."""
+    from simcore.core import inputs  # noqa: PLC0415  # the registry is the needs gate's, not the world build's
+
+    shipped: Any = read_yaml(ROOT / "data" / "needs" / "warmth.yaml")
+    cited, valued = copy.deepcopy(shipped), copy.deepcopy(shipped)
+    cited["params"]["passive_conductance"]["provenance"]["value"]["source"] = "a corrected citation (O286)"
+    valued["params"]["passive_conductance"]["value"] = 5.0
+    document = inputs.needs({"warmth": shipped}, tick_us=T3.tick_us).document()
+    assert inputs.needs({"warmth": cited}, tick_us=T3.tick_us).document() == document
+    assert inputs.needs({"warmth": valued}, tick_us=T3.tick_us).document() != document

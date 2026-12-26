@@ -21,18 +21,16 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Protocol
 
 import numpy as np
-import numpy.typing as npt
 
-from simcore.core.body.need_files import CouplingFile, NeedFile, Range, Store, coupling_document, need_document
-from simcore.core.body.spec import Archetype
+from simcore.core.body.need_files import CouplingFile, NeedFile, Store, coupling_document, need_document
+from simcore.core.body.needs.linear import LINEAR, Linear
+from simcore.core.body.needs.module import CouplingModule, Identified, NeedModule
 from simcore.core.body.store import BODY_FIELDS, BodyField
 from simcore.core.fields import APPLIER, LOADER, FieldSpec
 from simcore.core.refusals import RefusalCode, Refused
 
-LINEAR = "linear"  # the law a need needs no module for (bodies.md §8.2)
 CONTAINER = "body_points"  # sim_core.md §6's container of the body's fields (boundaries.md §9.1)
 SUM = "sum"  # an effector's running sum, `<need>.<effector>.sum`
 PERIOD = ("period", "ticks")  # `<need>.period.ticks`: the ticks a body has lived of the law's period (O263 R1)
@@ -42,8 +40,6 @@ NOT_QUANTITIES = frozenset(
     {"-", "flag", "id", "index", "material id", "region id", "K, quantity", "atoms", "characters", "nodes", "objects",
      "primitives", "segments", "cielab_hundredths"}
 )  # fmt: skip
-
-Array = npt.NDArray[np.float64]
 
 
 def field_name(owner: str, *member: str) -> str:
@@ -58,163 +54,6 @@ def law_name(need: str) -> str:
 
 def coupling_name(coupling: str) -> str:
     return f"coupling/{coupling}"
-
-
-@dataclass(frozen=True)
-class PlantStep:
-    """What a need's plant is given for one body (each body at its own shape, `sem_stimuli.md` §7.2): its own stores,
-    writable, and their specs; the plant's parameters; each effector's mean over the law's period (its running sum
-    over the period), the command it obeys; its plant inputs; the registered fields it declared it reads,
-    read-only, as step 3 left them; its exchanges by the file's names, writable, J per point, where a write adds
-    (bodies.md §8.2); the body's archetype, its points' areas and its heat store; and the ledger terms it books.
-    Neither the stand-in's parameters nor a band is here, and no effector is writable: the plant is the world's
-    physics, never the NPC's (O263 R3; PR 1's Bio-faithful SF-2, SF-3)."""
-
-    dt_s: float
-    specs: Mapping[str, Store]
-    params: Mapping[str, Mapping[str, object]]
-    stores: Mapping[str, Array]
-    means: Mapping[str, float]
-    plant: Mapping[str, float]
-    reads: Mapping[str, Array]
-    exchanges: Mapping[str, Array]
-    body: Archetype
-    booked: dict[str, float]  # the `bodies` ledger's terms it moves across the body's boundary, J (bodies.md §8.2)
-
-
-@dataclass(frozen=True)
-class ControlStep:
-    """What a need's ANALOG stand-in controller is given for one body once the plant has stepped (`sem_stimuli.md`
-    §3.1): the stand-in's parameters, its perceivable stores and declared reads, only those (O278), read-only and as
-    the tick found them, one tick late as an agent reads (O277 amendment 6), and the effectors, writable within their
-    ranges. It moves into Maxim unchanged at M20, so it gets nothing an NPC's controller couldn't: no band, which is
-    a player's cue, and no store to write (O263 R3)."""
-
-    stand_in: Mapping[str, Mapping[str, object]]
-    ranges: Mapping[str, Range]
-    stores: Mapping[str, Array]
-    reads: Mapping[str, Array]
-    effectors: Mapping[str, Array]
-
-
-@dataclass(frozen=True)
-class CouplingStep:
-    """What one coupling's step is given for one body: the fields it reads, read-only, and the plant inputs it
-    writes, writable."""
-
-    dt_s: float
-    file: CouplingFile
-    reads: Mapping[str, Array]
-    writes: Mapping[str, Array]
-
-
-class NeedModule(Protocol):
-    """A registered need's code (bodies.md §8.2): the names its file must give, its law and what it reads."""
-
-    @property
-    def name(self) -> str: ...
-    @property
-    def law(self) -> str: ...
-    @property
-    def version(self) -> int: ...
-    @property
-    def stores(self) -> tuple[str, ...]: ...
-    @property
-    def effectors(self) -> tuple[str, ...]: ...
-    @property
-    def plant_inputs(self) -> tuple[str, ...]: ...
-    @property
-    def reads(self) -> tuple[str, ...]:
-        """Registered fields of body laws and other needs, by field name (bodies.md §8.2's declared reads)."""
-        ...
-
-    @property
-    def perceivable(self) -> tuple[str, ...]:
-        """Its stores a stimulus model, and so its stand-in, may read (O278; sem_stimuli.md §7.4): a reviewed choice."""
-        ...
-
-    def plant(self, s: PlantStep) -> None:
-        """Step the stores over ``s.dt_s`` under the effectors' means: the world's physics."""
-        ...
-
-    def control(self, s: ControlStep) -> None:
-        """Set the effectors from what the plant left: the ANALOG stand-in, until an agent drives them."""
-        ...
-
-    def content_j(self, stores: Mapping[str, Array], body: Archetype) -> float:
-        """The heat its stores hold at ``stores``' values in a body of ``body``, J above 0 °C, the world's reference:
-        what a `join` brings into the `bodies` ledger (bodies.md §8.2, O277 amendment 7); 0 if they hold none."""
-        ...
-
-
-class CouplingModule(Protocol):
-    """A registered coupling's code: its law, the stores it reads and the plant inputs it writes, by field name."""
-
-    @property
-    def name(self) -> str: ...
-    @property
-    def law(self) -> str: ...
-    @property
-    def version(self) -> int: ...
-    @property
-    def reads(self) -> tuple[str, ...]: ...
-    @property
-    def writes(self) -> tuple[str, ...]: ...
-
-    def step(self, s: CouplingStep) -> None: ...
-
-
-@dataclass(frozen=True)
-class Linear:
-    """The ``linear`` law (bodies.md §8.2): each store falls at its own ``rate`` a second, from data, and stops at its
-    lower bound (a sink stops at an empty store). It needs no module, so its names are its file's."""
-
-    file: NeedFile
-
-    @property
-    def name(self) -> str:
-        return self.file.name
-
-    @property
-    def law(self) -> str:
-        return LINEAR
-
-    @property
-    def version(self) -> int:
-        return 1
-
-    @property
-    def stores(self) -> tuple[str, ...]:
-        return tuple(self.file.stores)
-
-    @property
-    def effectors(self) -> tuple[str, ...]:
-        return tuple(self.file.effectors)
-
-    @property
-    def plant_inputs(self) -> tuple[str, ...]:
-        return self.file.plant_inputs
-
-    @property
-    def reads(self) -> tuple[str, ...]:
-        return ()
-
-    @property
-    def perceivable(self) -> tuple[str, ...]:
-        return ()  # a linear store is a test's or a resource's: none is sensed until a review says so
-
-    def plant(self, s: PlantStep) -> None:
-        for name, store in s.stores.items():
-            spec = s.specs[name]
-            rate = float(spec.params["rate"]["value"])  # type: ignore[arg-type]  # a parameter's value is a float
-            np.maximum(store - rate * s.dt_s, spec.bounds.lo, out=store)
-
-    def content_j(self, stores: Mapping[str, Array], body: Archetype) -> float:
-        """A linear store is a quantity, not heat."""
-        return 0.0
-
-    def control(self, s: ControlStep) -> None:
-        """``linear`` has no controller: its effectors keep their join's values until an agent sets them."""
 
 
 @dataclass(frozen=True)
@@ -263,6 +102,7 @@ class NeedRegistry:
         _unique([*targets], "body law field")
         need_fields = (spec for need in self.needs for spec in _need_fields(need, self.couplings, targets))
         self.fields = (*(b.spec for b in self.body), *need_fields)
+        _digested_as_f8(self.fields)
         known = {f.name for f in self.fields}
         for need in self.needs:
             _check_reads(need.name, need.module.reads, known)
@@ -278,12 +118,16 @@ class NeedRegistry:
             "couplings": [coupling_document(c.file) for c in self.couplings],
         }
 
-    def exchanges_into(self, target: str) -> tuple[str, ...]:
-        """The exchange fields that target the body law field ``target``, in code-point order: the order its law
-        lands them in (bodies.md §8.2)."""
-        return tuple(
-            sorted(field_name(n.name, x) for n in self.needs for x, e in n.file.exchanges.items() if e.target == target)
-        )
+    def exchanges_into(self, target: str) -> Mapping[str, int]:
+        """The exchange fields that target the body law field ``target``, in code-point order (the order its law
+        lands them in, bodies.md §8.2), each with the ticks between its need's writes."""
+        into = {
+            field_name(n.name, x): n.every
+            for n in self.needs
+            for x, e in n.file.exchanges.items()
+            if e.target == target
+        }
+        return dict(sorted(into.items()))
 
     def store(self, need: str, store: str) -> Store:
         """A registered store's declaration."""
@@ -294,15 +138,22 @@ class NeedRegistry:
         return tuple((n.name, s) for n in self.needs for s in n.file.stores)
 
 
+def _digested_as_f8(specs: Sequence[FieldSpec]) -> None:
+    """Each digested `body_points` field is digest member 8's `<f8` array (O275); another dtype is refused here."""
+    for f in specs:
+        if f.digested and np.dtype(f.dtype).newbyteorder("<") != np.dtype("<f8"):
+            raise ValueError(f"the digested body_points field {f.name} is {f.dtype}, not <f8 (O275, sim_core.md §9)")
+
+
 def _need(file: NeedFile, module: NeedModule | None, tick_us: int) -> Need:
     what, law = f"need {file.name}", file.law
     if module is None:
         if law["name"] != LINEAR:
             message = f"{what}: law {law['name']!r} is no registered need law (only {LINEAR!r} needs no module)"
             raise Refused(message, code=RefusalCode.UNKNOWN_KIND, field="law")
-        module = Linear(file)
-        _linear_rates(what, file)
+        module = Linear.of(file)
     _matches(what, file.name, file.law, module)
+    module.check(file)
     if stray := sorted(set(module.perceivable) - set(file.stores)):
         message = f"{what}: declares {stray} perceivable, which are none of its stores"
         raise Refused(message, code=RefusalCode.DANGLING_REFERENCE, field="perceivable")
@@ -318,22 +169,6 @@ def _need(file: NeedFile, module: NeedModule | None, tick_us: int) -> Need:
     return Need(file, module, _ticks(what, law, tick_us))
 
 
-def _linear_rates(what: str, file: NeedFile) -> None:
-    """The ``linear`` law's parameters, checked by the law that reads them: each store's ``rate``, in its unit a
-    second and not below zero (a store falls toward its lower bound and never rises past its upper one). Refused at
-    registration, never at a tick (PR 3a's review, Trust SF-2: a missing rate raised inside the window every tick)."""
-    for name, store in file.stores.items():
-        rate = store.params.get("rate")
-        if rate is None:
-            raise Refused(
-                f"{what}: store {name} gives the linear law no rate", code=RefusalCode.MISSING_FIELD, field="rate"
-            )
-        unit, value = str(rate["unit"]), float(rate["value"])  # type: ignore[arg-type]  # a checked parameter
-        if unit != f"{store.unit}/s" or value < 0.0:
-            message = f"{what}: store {name}'s rate must be at least 0 {store.unit}/s, not {value:g} {unit}"
-            raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="rate")
-
-
 def _coupling(file: CouplingFile, module: CouplingModule, tick_us: int) -> Coupling:
     what = f"coupling {file.name}"
     _matches(what, file.name, file.law, module)
@@ -342,7 +177,7 @@ def _coupling(file: CouplingFile, module: CouplingModule, tick_us: int) -> Coupl
     return Coupling(file, module, _ticks(what, file.law, tick_us))
 
 
-def _matches(what: str, name: str, law: Mapping[str, object], module: NeedModule | CouplingModule) -> None:
+def _matches(what: str, name: str, law: Mapping[str, object], module: Identified) -> None:
     """The file is the module's: its name, its law's name (an unknown one refused) and its law's version."""
     if module.name != name:
         raise Refused(f"{what}: its module is {module.name!r}'s", code=RefusalCode.DANGLING_REFERENCE, field="name")

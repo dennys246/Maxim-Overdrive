@@ -255,6 +255,9 @@ GATES: dict[str, Gate] = {
         for n in ("Citation", "Citation.convert", "admitting")
     },
     "src/simcore/core/provenance.py::Citation.bad": Gate(_V, "tests/test_provenance.py", "no input"),
+    # what a replay identity digests, a document less its citations (O286): views of a read document, not readers
+    "src/simcore/core/provenance.py::uncited": Gate(_V, "tests/test_provenance.py", "no input"),
+    "src/simcore/core/schema.py::cited": Gate(_V, "tests/test_provenance.py", "no input"),
     **{
         f"src/simcore/core/chemistry.py::{n}": Gate(_V, _FUEL, "meets")
         for n in ("Component", "Species", "Reaction", "Cutoff", "Chemistry")

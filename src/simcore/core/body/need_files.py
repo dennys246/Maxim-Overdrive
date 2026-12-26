@@ -246,7 +246,8 @@ def _store(doc: Mapping[str, object], what: str) -> Store:
 
 def _values(params: object) -> Mapping[str, Mapping[str, object]]:
     """Parameters as their values and units: each one's provenance is checked where it is read (world_model §1.1)
-    and kept in the file, not in what the laws and the header's registry digest are given, as an archetype's is."""
+    and kept in the file, not in what the laws and the header's registry digest are given. No replay identity holds a
+    citation (boundaries.md §6.3, O286): an archetype's entry digests its document `uncited` likewise."""
     read: Mapping[str, Mapping[str, object]] = params  # type: ignore[assignment]  # the format read a mapping
     return MappingProxyType({k: MappingProxyType({"value": v["value"], "unit": v["unit"]}) for k, v in read.items()})
 

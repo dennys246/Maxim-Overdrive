@@ -24,3 +24,14 @@ ships with a planted test.
   then "agreed with your recommendations" (owner, 2026-12-24, relayed). The module that makes a field perceivable freezes
   its row's `valid` range and rounding in its own PR, derived from its solve's error at the step before measuring:
   tissue's for `tissue_temperature`, warmth's core node, its sole producer, for `core_temperature`.
+- Amendment 3 (owner, 2026-12-24, relayed, after 3b's code round P-1): each row's half-quantum covers its node's
+  error with the old command's exchange in flight, over every state the effector ranges admit. The first derivation
+  covered steady starts only: the skin's 31.80 mK gave 0.1 °C ("agreed with your recommendation on D1"), the core's
+  componentwise 16.77 mK gave 0.05 °C ("0.05 is fine"). The core's error was then measured at 1.09 mK, and the owner
+  chose 0.01 °C after that measurement, not as a bar written before it ("agreed with your recommendations on both"),
+  if an independent Physics reader re-derived it. The reader found a reachable transient, full sweat without flow
+  held about two hours, then full flow: the skin's error there is 62.4 mK, so 0.1 °C was ruled on an incomplete
+  bound, and the skin takes 0.2 °C ("agreed with your recommendations on all five"). The core's worst found is
+  1.884 mK, 2.65 times under its half. The skin's ceiling, 73.6 mK, is a reasoned estimate; a proven bound needs an
+  optimal-control bound. The worst states are unsurvivable (Known gap
+  `body-rows-quanta-are-set-by-unsurvivable-states`).

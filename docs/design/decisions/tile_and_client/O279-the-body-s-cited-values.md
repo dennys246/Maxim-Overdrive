@@ -29,5 +29,6 @@ to verify", were off by up to 3× against the sources (lesson 99).
   4.5 W/m²·K, as an outcome bar. Every stand-in parameter, not only the four above, goes in marked unsourced (BF-5).
 - Amendment 9 (owner, 2026-12-24, relayed, on the coordinator's recommendation: "apply Fanger 0.73"): the skin radiates
   from Ar/AD 0.73 of its area (standing; Fanger 1970, secondhand: de Dear et al. 1997 quote it), an archetype value,
-  replacing amendment 4's full area. The bar reads "inside the cited sources' spread" (4.3–4.7): a validation
-  check, not a tolerance derived from scatter, since de Dear report none.
+  replacing amendment 4's full area. The bar reads "4.42, 1.8% below 4.5; no scatter, so no pass band; the range
+  is context" (4.3–4.7; owner, 2026-12-24, relayed: "agreed with your recommendations on D1 through D4", the
+  coordinator's D2), pinned by `tests/test_tissue.py`.

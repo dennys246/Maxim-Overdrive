@@ -6,6 +6,7 @@ directly: a cadence-N need that records the means it was given, and one that rea
 from __future__ import annotations
 
 import dataclasses
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,7 +16,8 @@ import yaml
 
 from simcore.adapters.loaders import load_coupling_file, load_need_file
 from simcore.core.body.need_files import NEED_FILE, CouplingFile, NeedFile
-from simcore.core.body.needs.registry import Array, ControlStep, CouplingStep, NeedModule, NeedRegistry, PlantStep
+from simcore.core.body.needs.module import Array, ControlStep, CouplingStep, NeedModule, PlantStep
+from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.body.spec import Archetype
 from simcore.core.config import T3
 
@@ -85,6 +87,13 @@ class Meter:
         """A test's level holds no heat."""
         return 0.0
 
+    def stable_period_s(self, file: Any, body: Archetype) -> float:
+        """A test's exchange is no coupling a period could destabilise."""
+        return math.inf
+
+    def check(self, file: Any) -> None:
+        """A test's law reads no constant."""
+
 
 @dataclass(frozen=True)
 class SetsAndReads(Meter):
@@ -121,6 +130,13 @@ class Sets:
     def content_j(self, stores: Mapping[str, Array], body: Archetype) -> float:
         """A test's level holds no heat."""
         return 0.0
+
+    def stable_period_s(self, file: Any, body: Archetype) -> float:
+        """A test's exchange is no coupling a period could destabilise."""
+        return math.inf
+
+    def check(self, file: Any) -> None:
+        """A test's law reads no constant."""
 
 
 @dataclass(frozen=True)

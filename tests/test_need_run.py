@@ -10,7 +10,8 @@ import dataclasses
 import numpy as np
 import pytest
 
-from simcore.core.body.needs.registry import ControlStep, NeedRegistry, PlantStep
+from simcore.core.body.needs.module import ControlStep, PlantStep
+from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.body.needs.run import EffectorOutOfRange, NeedLaw
 from simcore.core.body.needs.run import laws as need_laws
 from simcore.core.body.spec import BodyInstance
@@ -280,13 +281,13 @@ def _steered(module: Steers) -> Simulation:
     return sim
 
 
-def test_the_stand_in_reads_the_store_as_the_tick_found_it_and_the_next_period_obeys_its_commands():
-    """One tick late, as an agent reads (O277 amendment 6, Q-B). Plant: hand `ControlStep` the stores the plant left,
-    and it sees [9, 8] (red, measured)."""
+def test_the_stand_in_reads_the_store_as_its_tick_leaves_it_and_the_next_period_obeys_its_commands():
+    """As an agent reads tick T's frame, its command first obeyed by T+1's plant (O277 amendment 6; D3, BF3c-2).
+    Plant: hand `ControlStep` the store as the tick found it, as before D3, and it sees [10, 9] (red, measured)."""
     steers = Steers("probe", command=2.5)
     sim = _steered(steers)
     _quiet(sim, 21 - sim.tick)  # through tick 20: two cadence ticks, 10 and 20
-    assert steers.saw == [10.0, 9.0]  # the store before each tick's plant took 1 g, from the join's 10 g
+    assert steers.saw == [9.0, 8.0]  # the store after each tick's plant took 1 g, from the join's 10 g
     # the first period obeys the join's draw, the next the command: each mean is the law's running sum, one value
     # times the tick added ten times, over the period it lived, ten ticks times the tick
     assert [g[1] for g in steers.given] == [_mean_of(1.0, 10), _mean_of(2.5, 10)]

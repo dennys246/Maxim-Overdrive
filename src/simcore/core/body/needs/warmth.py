@@ -2,15 +2,16 @@
 tissue's skin nodes by blood, with an ANALOG stand-in controller until an agent drives its effectors.
 
 **The plant** (the world's physics) steps the core over the law's period at the effectors' means and writes, per skin
-point, the exchange ``warmth.skin``: that point's perfusion less its share of evaporation, which tissue lands at its
-next step (the exchange's one-step lag, §8.2). With ``k`` the blood's conductance per flow, the perfusion conductance
-to point ``i`` is ``Kᵢ = k · SBF · aᵢ/A``, a share of the skin blood flow by area. The core is stepped implicitly in
-its own temperature against the skin as step 3's tissue law left it,
+point, the exchange ``warmth.skin``: that point's conduction less its share of evaporation, which tissue lands at its
+next step (the exchange's one-step lag, §8.2). With ``k`` the blood's conductance per flow and ``h`` the tissue's
+passive conductance per m², the conductance to point ``i`` is ``Kᵢ = k · SBF · aᵢ/A + h · aᵢ``: a share of the skin
+blood flow by area, and the tissue between (Gagge 1986's ``(5.28 + 1.163·SKBF)``, O284). The core is stepped
+implicitly in its own temperature against the skin as step 3's tissue law left it,
 
     T_c' = (C_c·T_c + Δt·(M + Σ Kᵢ·T_sᵢ)) / (C_c + Δt·ΣKᵢ),
 
-so it is stable at any step, and each point's perfusion is ``Δt·Kᵢ·(T_c' - T_sᵢ)``, which sums to what the core
-lost (equal in exact arithmetic, to rounding in floats): the exchange books perfusion antisymmetrically
+so the core is stable at any step, and each point's conduction is ``Δt·Kᵢ·(T_c' - T_sᵢ)``, which sums to what the core
+lost (equal in exact arithmetic, to rounding in floats): the exchange books conduction antisymmetrically
 (`sim_core.md` §5.1). Evaporation is ``sweat · latent heat``, shared by area; the plant books it and the heat made
 in the `bodies` ledger as it writes them. ``M`` is the
 mean of ``metabolic_rate`` floored at the archetype's basal metabolism (Bio-faithful N-2), so neither a controller
@@ -22,7 +23,7 @@ warm and cold signals of the core and of the mean skin against their set points,
 warm core and cold skin signals and shivering their cold product (BF-8); sweating is the warm mean body's, a weighted
 mean of skin and core, scaled by the warm skin's. The weight is 1986's set-point 0.10 for both, where 1986 weights
 the actual mean body by blood flow (`known_gaps/warmth-s-stand-in-departs-from-gagge-1986.md`). It reads
-the core and the skin as the tick found them, one tick late as an agent reads (O277 amendment 6); it reads them raw,
+the core and the skin as the tick's step 3 left them, as an agent reads tick T's frame (O277 amendment 6, D3); raw,
 not through the rows' pooling, units and rounding, and the skin's plain mean over points, not an area mean: that read
 is the strict red gate "The SEM stimulus laws step (checklists.md)" flips. Every constant is in ``data/needs/
 warmth.yaml``, each marked with where it came from; those with no primary source are listed in `known_gaps/
@@ -37,10 +38,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from simcore.core.body.needs.registry import Array, ControlStep, PlantStep
+from simcore.core.body.need_files import NeedFile
+from simcore.core.body.needs.module import Array, Constant, ControlStep, PlantStep, require_constants
 from simcore.core.body.reservoir import CELSIUS_ZERO_K
 from simcore.core.body.spec import Archetype
 from simcore.core.body.store import SKIN
+from simcore.core.refusals import RefusalCode, Refused
 
 CORE = "core"
 METABOLIC = "metabolic_rate"  # W
@@ -48,6 +51,23 @@ BLOOD_FLOW = "skin_blood_flow"  # L/min
 SWEAT = "sweat_rate"  # g/min
 EXCHANGE = "skin"  # the exchange into tissue.skin, `warmth.skin`
 _G_PER_KG, _S_PER_MIN = 1000.0, 60.0
+_PARAMS = {  # what the plant reads, each in its unit and on the range its law is defined on (Trust S1)
+    "blood_conductance": Constant("W/K per L/min", lo_open=True),
+    "passive_conductance": Constant("W/(m2 K)"),
+    "latent_heat": Constant("J/kg", lo_open=True),
+}
+_STAND_IN = {  # what the stand-in reads, likewise
+    "core_set_point": Constant("K", lo_open=True),
+    "skin_set_point": Constant("K", lo_open=True),
+    "skin_weight": Constant("ratio", hi=1.0),
+    "basal_blood_flow": Constant("L/min"),
+    "dilation": Constant("L/min per K"),
+    "constriction": Constant("1/K"),
+    "sweating": Constant("g/min per K"),
+    "sweat_skin_scale": Constant("K", lo_open=True),  # a divisor
+    "shivering": Constant("W/K2"),
+    "resting_metabolism": Constant("W"),
+}
 
 
 def _param(params: object, name: str) -> float:
@@ -73,7 +93,8 @@ class Warmth:
         areas = np.array([p.area_m2 for p in s.body.skin], dtype=np.float64)
         share = areas / math.fsum(areas)
         made = max(s.means[METABOLIC], s.body.thermal.basal_w)
-        k = _param(s.params, "blood_conductance") * s.means[BLOOD_FLOW] * share  # W/K per point
+        blood = _param(s.params, "blood_conductance") * s.means[BLOOD_FLOW] * share  # W/K per point
+        k = blood + _param(s.params, "passive_conductance") * areas  # with the tissue's own, per m² (Gagge 1986)
         evaporated = s.means[SWEAT] / _S_PER_MIN / _G_PER_KG * _param(s.params, "latent_heat") * share  # W per point
         capacity = s.body.thermal.core_capacity_j_k
         after = (capacity * core + dt * (made + math.fsum(k * skin))) / (capacity + dt * math.fsum(k))
@@ -86,6 +107,25 @@ class Warmth:
     def content_j(self, stores: Mapping[str, Array], body: Archetype) -> float:
         """The core's heat: its capacity, the body's less its skin columns', over its temperature above 0 °C."""
         return body.thermal.core_capacity_j_k * (float(stores[CORE][0]) - CELSIUS_ZERO_K)
+
+    def check(self, file: NeedFile) -> None:
+        """Every constant the plant and the stand-in read, and the one exchange the plant writes, into tissue's skin."""
+        what = f"need {file.name}"
+        require_constants(what, "params", file.params, _PARAMS)
+        require_constants(what, "stand_in", file.stand_in, _STAND_IN)
+        exchange = file.exchanges.get(EXCHANGE)
+        if set(file.exchanges) != {EXCHANGE} or exchange is None or exchange.target != SKIN:
+            message = f"{what}: its plant writes one exchange, {EXCHANGE!r} into {SKIN}, not {sorted(file.exchanges)}"
+            raise Refused(message, code=RefusalCode.DANGLING_REFERENCE, field="exchanges")
+
+    def stable_period_s(self, file: NeedFile, body: Archetype) -> float:
+        """P·Kᵢ ≤ C_sᵢ at every point at the flow range's ceiling: the lagged exchange then never overshoots the
+        skin's own step (the closed-form test's ‖G‖∞ ≤ 1), so the coupling neither oscillates nor diverges."""
+        areas = np.array([p.area_m2 for p in body.skin], dtype=np.float64)
+        flow = file.effectors[BLOOD_FLOW].range.hi
+        k = _param(file.params, "blood_conductance") * flow * areas / math.fsum(areas)
+        k += _param(file.params, "passive_conductance") * areas
+        return float(np.min(np.array(body.thermal.skin_capacity_j_k, dtype=np.float64) / k))
 
     def control(self, s: ControlStep) -> None:
         sp = s.stand_in

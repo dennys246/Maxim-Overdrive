@@ -35,9 +35,11 @@ from simcore.core.body.store import SKIN, TISSUE_LAW
 from simcore.core.exposure import Exposure
 from simcore.core.grid import MaterialGrid
 from simcore.core.law import STATELESS, Cadence, Changes, LawInputs, LawState, StoreDraft
+from simcore.core.refusals import RefusalCode, Refused
 
 SIGMA_W_M2_K4 = 5.670374419e-8  # the Stefan-Boltzmann constant (CODATA 2018, exact from the SI's defining constants)
-_NEWTON_MAX = 64  # the steady solve converges quadratically from its guess; a solve still moving after this raises
+_NEWTON_MAX = 64  # from its guess, inside `check_joins`' range, the steady solve converges in under 40 steps
+SKIN_TOP_K = 10_000.0  # the top of tissue_temperature's valid range (sem_stimuli.md §2.2): the hottest steady skin
 
 Array = npt.NDArray[np.float64]
 
@@ -60,12 +62,13 @@ class Columns:
 @dataclass(frozen=True)
 class Tissue:
     """The tissue law over a world's archetypes (by 1-based number, as a body's row holds it) and its reservoir.
-    ``exchanges`` names every registered exchange field that targets ``tissue.skin``; the law lands and resets each,
-    so each is one of its writes (`bodies.md` §8.2)."""
+    ``exchanges`` maps every registered exchange field that targets ``tissue.skin`` to the ticks between its writer's
+    writes; the law lands and resets each, so each is one of its writes (`bodies.md` §8.2), and a joiner's steady
+    solve takes each at its rate, its landing over those ticks (Executor S4)."""
 
     archetypes: Sequence[Archetype]
     reservoir: Reservoir | None  # None only in a world with no archetype, where no body joins (BodyContent)
-    exchanges: tuple[str, ...] = ()
+    exchanges: Mapping[str, int] = field(default_factory=dict)
     _columns: Mapping[int, Columns] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -78,7 +81,8 @@ class Tissue:
             for n, a in enumerate(self.archetypes, start=1)
         }
         object.__setattr__(self, "_columns", MappingProxyType(columns))
-        object.__setattr__(self, "exchanges", tuple(sorted(self.exchanges)))  # code-point order: the sum's (§8.2)
+        ordered = dict(sorted(self.exchanges.items()))  # code-point order: the sum's (§8.2)
+        object.__setattr__(self, "exchanges", MappingProxyType(ordered))
 
     @property
     def name(self) -> str:
@@ -120,30 +124,57 @@ class Tissue:
             self._step_body(inputs.store, actor, dt_s)
         return Changes()
 
+    def check_joins(self, initials: Mapping[str, Mapping[str, float]], dt_s: float) -> None:
+        """Refuse, as the world is built, exchange initials (J/m² a landing, by field and archetype name) that no
+        steady skin between 0 K and ``SKIN_TOP_K`` balances (Trust S2): a joiner's solve would raise inside the
+        window. The flux per m² is the same at every point, each exchange's initial over its writer's period. An
+        archetype an exchange gives no initial can't join, so has nothing to check."""
+        if self.reservoir is None:
+            return
+        for archetype in self.archetypes:
+            q = math.fsum(initials[x].get(archetype.name, 0.0) / every for x, every in self.exchanges.items()) / dt_s
+            emissivity = archetype.thermal.skin_emissivity * archetype.thermal.radiating_fraction
+            coldest, hottest = (_loss(np.array([t]), emissivity, self.reservoir)[0] for t in (0.0, SKIN_TOP_K))
+            if not coldest < q <= hottest:
+                message = (
+                    f"archetype {archetype.name}'s exchange initials give {q:g} W/m², which no steady skin balances: "
+                    f"from {coldest:g} at 0 K to {hottest:g} at {SKIN_TOP_K:g} K"
+                )
+                raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="exchanges")
+
     def _step_body(self, store: StoreDraft, actor: int, dt_s: float) -> None:
         """Land the body's exchanges, start a joiner's nodes at their steady profile, then step every node."""
         if self.reservoir is None:  # BodyContent refuses archetypes without one, so no body could have joined
             raise RuntimeError("a body joined a world with no tissue reservoir")
         col, res = self._columns[store.archetype(actor)], self.reservoir
-        landed = self._land(store, actor, len(col.area_m2))
+        landed, per_tick = self._land(store, actor, len(col.area_m2))
         if store.has(SKIN, actor):
             skin = store.writable(SKIN, actor)
         else:
             skin = store.create(SKIN, actor, len(col.area_m2))
-            skin[:] = steady(col, landed, res, dt_s)
+            skin[:] = steady(col, per_tick, res, dt_s)
             store.book("join", actor, math.fsum(col.capacity_j_k * (skin - CELSIUS_ZERO_K)))
         conductance = conductance_w_k(skin, col, res)  # at the step's start, as `advance` takes it
         skin[:] = advance(skin, col, landed, res, dt_s)
         store.book("reservoir", actor, -dt_s * math.fsum(conductance * (skin - res.air_k)))  # what the step gave up
 
-    def _land(self, store: StoreDraft, actor: int, points: int) -> Array:
-        """Every exchange into the skin, summed in code-point order of its field's name, then reset (§8.2)."""
-        landed = np.zeros(points, dtype=np.float64)
-        for name in self.exchanges:
+    def _land(self, store: StoreDraft, actor: int, points: int) -> tuple[Array, Array]:
+        """Every exchange into the skin, summed in code-point order of its field's name, then reset (§8.2); and the
+        same sum with each exchange over the ticks between its writes, its energy per tick, which a steady skin
+        balances whatever the writer's cadence."""
+        landed, per_tick = np.zeros(points, dtype=np.float64), np.zeros(points, dtype=np.float64)
+        for name, every in self.exchanges.items():
             exchange = store.writable(name, actor)
             landed += exchange
+            per_tick += exchange / every
             exchange[:] = 0.0
-        return landed
+        return landed, per_tick
+
+
+def _loss(skin_k: Array, emissivity: float, res: Reservoir) -> Array:
+    """Each node's loss per m² to the reservoir, W/m²: h_c·(T - T_a) + εσ(T⁴ - T_a⁴)."""
+    t_a = res.air_k
+    return res.h_c_w_m2_k * (skin_k - t_a) + emissivity * SIGMA_W_M2_K4 * (skin_k**4 - t_a**4)
 
 
 def secant(skin_k: Array, emissivity: float, air_k: float) -> Array:
@@ -169,14 +200,17 @@ def steady(col: Columns, landed: Array, res: Reservoir, dt_s: float) -> Array:
     q = E/(A·Δt), equals h_c·(T - T_a) + εσ(T⁴ - T_a⁴) (h_r·(T - T_a) is that radiation exactly). The loss is
     increasing and convex for T > 0, so Newton's method from the convective root (above the answer when q ≥ 0, below
     it when q < 0, after which one step lands above it) converges monotonically from its first step above; a fixed
-    guess and a fixed stopping rule make it deterministic."""
+    guess and a fixed stopping rule make it deterministic. It stops when a step is within what the residual's own
+    rounding moves T by, so a cold root, where the residual's terms dwarf T's ulp, still stops (Trust S2);
+    `Tissue.check_joins` keeps q where a root exists."""
     q, emissivity = landed / (col.area_m2 * dt_s), col.radiating_emissivity
     h_c, t_a = res.h_c_w_m2_k, res.air_k
     t = t_a + q / h_c
     for _ in range(_NEWTON_MAX):
-        loss = h_c * (t - t_a) + emissivity * SIGMA_W_M2_K4 * (t**4 - t_a**4)
-        step = (loss - q) / (h_c + 4.0 * emissivity * SIGMA_W_M2_K4 * t**3)
+        slope = h_c + 4.0 * emissivity * SIGMA_W_M2_K4 * t**3
+        step = (_loss(t, emissivity, res) - q) / slope
         t = t - step
-        if np.all(np.abs(step) <= 4.0 * np.spacing(t)):
+        scale = h_c * (np.abs(t) + t_a) + emissivity * SIGMA_W_M2_K4 * (t**4 + t_a**4) + np.abs(q)
+        if np.all(np.abs(step) <= 4.0 * (np.spacing(t) + np.spacing(scale) / slope)):
             return t
     raise SteadySolveFailed(f"the steady skin solve did not converge in {_NEWTON_MAX} steps: {t}")

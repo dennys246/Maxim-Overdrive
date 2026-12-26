@@ -53,7 +53,8 @@ after 5b's code, O137); the save (step 9).
 The base is the part-level body spec, and a skeleton is one view of it (O91). An archetype (`content/bodies/
 <name>.yaml`, an engine format with a strict loader, tile §2.1) declares its parts, each part's site sets in body-local
 metres (`sem_stimuli.md` §3.1's grammar), its postures (§3.2), its gaze range (§3.3) and its thermal fields: mass,
-whole-body specific heat (the core's capacity is their product less the skin columns'), skin ε, Ar/AD and ρc (O277, O279).
+whole-body specific heat (the core's capacity is their product less the skin columns'), skin ε, Ar/AD, ρc and basal
+metabolism (O277, O279).
 **Body-local frame:** origin at the centre of the feet, x along `facing`, y to its left, z up; integer micrometres after
 load, by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation state is world state (R2 of
 `body_standard_note.md`: joints live in a controller beneath the agent, never in Maxim).
@@ -318,8 +319,8 @@ lanes (`sem_stimuli.md` §5).
 
 **Warmth through the interface** (O277): `data/needs/warmth.yaml`, cadence one tick; one store, the core; effectors
 `skin_blood_flow`, `sweat_rate` and `metabolic_rate`; its module holds the stand-in. Its law adds the metabolic source,
-reads `tissue.skin` (K per `skin` point, saved and digested), debits perfusion from the core and writes per point the
-exchange `warmth.skin`: that perfusion less the point's evaporation, computed once, landed one law step late
+reads `tissue.skin` (K per `skin` point, saved and digested), debits conduction (O284) from the core and writes per point the
+exchange `warmth.skin`: that conduction less the point's evaporation, computed once, landed one law step late
 (`sem_stimuli.md` §4.1); its sinks are convection and the exact radiative secant per point, over the archetype's Ar/AD,
 against a fixed reservoir (`data/world/tissue.yaml`: T_a, h_c). At `join` the applier writes the exchanges' initials;
 tissue solves the steady skin for them that tick.
@@ -400,8 +401,7 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
 - **Property tests** (invariants, not a bar kind): every per-tick step passes the blocked predicate; stage 1 never
   crashes.
 - **Validation** (a miss ships as a Known gap), on outcomes, never on an input copied from its source: walk speed;
-  the whole-body h_r inside the cited spread, 4.3–4.7 W/m²·K around de Dear 1997's 4.5 (O279
-  amendment 9); cooling and warming transients
+  the whole-body h_r against de Dear 1997's 4.5 W/m²·K, no pass band (O279 amendment 9); cooling and warming transients
   against cited human data, and per-point convection against de Dear's per-segment values.
 - **Perception and learning:** none in 5b, which has no NPC; the agent line carries them.
 - **Determinism** (not a bar kind): replay from construction equals every tick with bodies, items and needs; need

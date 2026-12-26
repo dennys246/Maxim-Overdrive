@@ -48,15 +48,25 @@ _THICKNESS_M = (DEPTHS_M[0], DEPTHS_M[1] - DEPTHS_M[0], DEPTHS_M[2] - DEPTHS_M[1
 SKIN_RHO_C = sum(t * rc for t, rc in zip(_THICKNESS_M, LAYER_RHO_C, strict=True)) / DEPTHS_M[-1]
 PROVENANCE = {  # each thermal value's record (the owner, 2026-12-23: cited, or marked unsourced)
     "mass_kg": ("primary", "ANSUR II male public data (US Army, 2012), median"),
-    "specific_heat_j_kg_k": ("primary", "Xu, Rioux and Castellani 2023, Temperature 10(2):235, abstract"),
+    "specific_heat_j_kg_k": ("primary", "Xu, Rioux and Castellani 2023, Temperature 10(2):235 (abstract)"),
     "skin_emissivity": ("secondhand", "Steketee 1973, read through two reviews"),
     "radiating_fraction": (
         "secondhand",
         "Ar/AD 0.73 standing, Fanger 1970, as de Dear et al. 1997 (Int J Biometeorol 40) quote it",
     ),
-    "skin_rho_c_j_m3_k": ("derived", "Gowrishankar 2004 Table 1 (citing Torvi and Dale 1994), weighted by depth"),
+    "skin_rho_c_j_m3_k": (  # unsourced as its depths are (O287)
+        "unsourced",
+        "the layers' rho c, Gowrishankar 2004 Table 1 citing Torvi and Dale 1994 (secondhand), weighted by the layer"
+        " depths 0.1, 2 and 10 mm (unsourced, known gap)",
+    ),
     "basal_metabolic_w": ("unsourced", "about 80 W, from memory; no primary source found (known gap)"),
 }
+# every skin point's depths, one record (O287): no primary source read (known_gaps/warmth-s-unsourced-body-values.md)
+DEPTHS_PROVENANCE = (
+    "unsourced",
+    "0.1, 2 and 10 mm layers, Torvi and Dale 1994's layer set as research/sem_stimuli/3_world_side.md §1.1 gives it,"
+    " not read at source",
+)
 RADIUS_M, STAND_M, CROUCH_M = 0.25, 1.8, 1.2  # [engineering]: tile_and_client.md §2.1's cylinder; crouch, O173 R2
 STAND_SPEED, CROUCH_SPEED = 1.4, 0.7  # m/s: tile §2.1's walk (from memory, to verify); crouched [engineering]
 # m beyond the arm: standing, Duncan et al. (1990), J Gerontol 45(6) M192, men 20-40, mean 16.73 in, through a
@@ -243,6 +253,7 @@ def render() -> str:
             f"    - {{id: {p.id}, region: {p.region}, area_m2: {area[p.region]:.5f}, depths_m: {list(DEPTHS_M)}}}"
             for p in points
         ),
+        f'  provenance: {{"skin[*].depths_m": {{tag: {DEPTHS_PROVENANCE[0]}, source: "{DEPTHS_PROVENANCE[1]}"}}}}',
         *(f"  {name}: [{', '.join(f'{{id: {p.id}}}' for p in pts)}]" for name, pts in sets.items() if name != "skin"),
         "postures:",
     ]

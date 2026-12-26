@@ -177,10 +177,7 @@ class Simulation:
         self._physics = physics = Physics(world.grid, self._laws, fields=self._fields)  # checks them
         ticking = [law for law in self._laws if law.cadence is Cadence.PER_TICK]
         points = {f.name for f in self._fields if f.container == "body_points"}
-        # O282: a per-tick law with no store makes every tick run; a store law (tissue, a need, a coupling) is due
-        # every tick and makes one run while its store holds a row.
-        self._ticking = any(not set(law.writes) & points for law in ticking)
-        self._ticking_store = any(set(law.writes) & points for law in ticking)
+        self._ticking, self._ticking_store = _ticking_kinds(ticking, points)
         cells = {f.name for f in fields.cell_fields()}  # and copies the cells only for one that edits them (O195)
         self._ticking_cells = any(cells & set(law.writes) or fields.requests_of(law.name) for law in ticking)
         check_rows(rows)
@@ -406,6 +403,7 @@ class Simulation:
                     self._config.physics_seconds, refine=self._config.substep_refine, exposure=exposure.step(tick)
                 )
             self._physics.warm(exposure.values())  # the caches follow the state the tick ends in (§7)
+            t.points.check()  # last, inside the window: a refused store rolls the whole tick back
         self._exposure = exposure  # only once the window committed
         self._body.commit(t)
         self._events = tuple(t.events)
@@ -472,9 +470,20 @@ def _part(body: BodyState, events: Sequence[Event]) -> BodiesPart:
     return BodiesPart.of(body, events)
 
 
+def _ticking_kinds(ticking: Sequence[Law], points: set[str]) -> tuple[bool, bool]:
+    """O282: whether a per-tick law with no store makes every tick run, and whether a store law (tissue, a need, a
+    coupling: it writes only ``body_points`` fields) is due every tick, running one while its store holds a row. A law
+    that writes both kinds is refused as the world is built, since O282 classes a law by one (AD-10)."""
+    if mixed := sorted(law.name for law in ticking if set(law.writes) & points and set(law.writes) - points):
+        raise ValueError(f"per-tick laws {mixed} write both body_points fields and others: O282 classes a law by one")
+    return any(not set(law.writes) & points for law in ticking), any(set(law.writes) & points for law in ticking)
+
+
 def _body_laws(content: BodyContent, needs: NeedRegistry) -> tuple[Law, ...]:
     """§4.1's step 3: the tissue law over the world's archetypes and reservoir, landing every registered exchange into
     its skin, then the needs and couplings. Both number the archetypes alike, from 1 as a body's row holds them."""
     archetypes = tuple(content.archetypes.values())
     tissue = Tissue(archetypes, content.reservoir, needs.exchanges_into(SKIN))
+    initials = {f"{n.name}.{x}": e.initial for n in needs.needs for x, e in n.file.exchanges.items()}
+    tissue.check_joins(initials, needs.tick_us / 1_000_000)
     return (tissue, *need_laws(needs, archetypes=archetypes))

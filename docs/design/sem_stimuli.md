@@ -48,7 +48,7 @@ body YAML does, and `world_set_axis` clamps (`audio_localization.py:748-761`) ye
 
 **v1, frozen now:** `tissue_temperature`, `celsius`, at each `skin` point's column-mean node (nearest
 representable depth its midpoint, 6.05 mm on the human; BF-12), cadence `tick`; `core_temperature`, `celsius`, at
-the core node, cadence `tick` (§3.1); both valid over 0–10,000 K, quantum 0.01 °C, its half over the 0.1 s solve's
+the core node, cadence `tick` (§3.1); both valid over 0–10,000 K; quanta 0.2, 0.01 °C, each half over its node's
 error (O278), re-derived as new laws write either node. **The held thing (O174),** site set `body`, cadence `tick`, as step 1 left it, before any receipt it
 explains: `held_type`, `index`, the type's permanent number (`bodies.md` §5.1; 0 empty); `held_charged`, `flag`, three
 slots in the item's act order (`bodies.md` §5.1's limit), 1 if the charge pays that act, 0 for an empty slot or hand.

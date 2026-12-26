@@ -121,8 +121,9 @@ class BodyField:
 
 # The body laws' fields (sem_stimuli.md §7.1: the store owns tissue's state), in their laws' tuple order. Tissue's
 # skin node: K per `skin` point, saved and digested, perceivable as `tissue_temperature` (sem_stimuli.md §2.2; one node
-# per point under-reads the surface, the slower-surface Known gap, BF-12). Its writers are its law and the save's
-# loader; a join writes none of it (boundaries.md §6.4), so the law makes a joiner's row (`PointsDraft.create`).
+# per point under-reads the surface, Known gap tissue-temperature-reads-a-slow-skin-node). Its writers are its law and
+# the save's loader; a join writes none of it (boundaries.md §6.4), so the law makes a joiner's row
+# (`PointsDraft.create`).
 # The `bodies` ledger's terms (bodies.md §8.2, O277 C5; sem_stimuli.md §3.1's line), J, signed, per body: each is
 # booked by the law that moves the heat, as it moves it, and a tick's report carries what was booked in it (derived,
 # never saved). Heat inside a body (perfusion, an exchange in flight) is held, not booked. ``join`` is the skin's heat
@@ -176,10 +177,8 @@ class Points:
         return PointsDraft(self._values, writers, bodies=bodies)
 
     def commit(self, draft: PointsDraft) -> None:
-        """Make the draft the state, bumping the version of each field it changed."""
-        actors = {f: set(rows) for f, rows in draft.rows.items()}
-        if len({frozenset(a) for a in actors.values()}) > 1:
-            raise ValueError(f"a window left body_points fields over different actors: {actors}")
+        """Make the draft the state, bumping the version of each field it changed; the window checked it first
+        (`PointsDraft.check`), so a refused draft never reaches here."""
         changed = {f for f, rows in draft.rows.items() if not _same(rows, self._values.get(f, {}))}
         if not changed:
             return
@@ -221,8 +220,8 @@ class PointsDraft:
     inside `narrow`, which the holder of the store token opens for one law at a time, and only the fields the
     registry declares that law a writer of. Every other array it hands out is read-only. A field the applier doesn't
     write (a body law's, such as tissue's skin) gets a joiner's row from its law, at step 3 of the join tick
-    (`create`); `Points.commit` refuses a window that leaves the fields over different actors. ``bodies`` is the
-    tick's body rows, live, so a law reads a joiner's archetype as its join set it."""
+    (`create`); `check`, the window's last step, refuses one that leaves the fields over different actors.
+    ``bodies`` is the tick's body rows, live, so a law reads a joiner's archetype as its join set it."""
 
     def __init__(
         self,
@@ -268,6 +267,13 @@ class PointsDraft:
 
     def archetype(self, actor_id: int) -> int:
         return self._bodies.rows[actor_id].archetype
+
+    def check(self) -> None:
+        """Refuse a window that leaves the fields over different actors: run inside the window, before anything
+        commits, so the refusal rolls the whole tick back rather than tearing it (code round AD-2)."""
+        actors = {f: set(rows) for f, rows in self.rows.items()}
+        if len({frozenset(a) for a in actors.values()}) > 1:
+            raise ValueError(f"a window left body_points fields over different actors: {actors}")
 
     def found(self) -> Found:
         """The store as the tick's per-tick laws find it (sem_stimuli.md §4.1, O263 R1): taken after step 1's joins and

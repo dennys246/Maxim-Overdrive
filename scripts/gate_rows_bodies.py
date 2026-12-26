@@ -70,6 +70,9 @@ BODY_GATES: dict[str, Gate] = {
     # and a linear store's rate; a join's starting values refuse an override or an archetype with no initial value
     # (PR 3a's review, Trust SF-3).
     "src/simcore/core/body/needs/registry.py::NeedRegistry": Gate(_V, _NEED_LAWS, "meets"),
+    # 5b PR (3b) Trust S1: a need module's constants and exchanges, refused at registration, never at a tick
+    "src/simcore/core/body/needs/module.py::require_constants": Gate(_V, "tests/test_warmth.py", "meets"),
+    "src/simcore/core/body/needs/warmth.py::Warmth.check": Gate(_V, "tests/test_warmth.py", "meets"),
     "src/simcore/core/body/needs/initial.py::initial_values": Gate(_V, _NEED_LAWS, "meets"),
     # vocabulary v1 (5b, O221): the lifecycle lines and the body acts, each refused at its own constructor
     "src/simcore/core/lines.py::read_line": Gate(_V, _LOG, "meets"),

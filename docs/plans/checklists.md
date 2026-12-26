@@ -171,7 +171,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
   the two-node steady state in closed form. `bodies.md` §11's worked figures (13.3 kJ/K skin; now in
   `reviews/bodies_code/pr3_heat/`) are re-derived for a node over the deepest depth and the partitioned scheme
   before measuring (B30; owner-sections delta N-2). The stand-in reads
-  only perceivable fields, one tick late as an agent does (plant: a same-tick read goes red), and (plant: a
+  only perceivable fields, one tick late as an agent does, from the store step 3 leaves (D3; plant: the tick's start goes red), and (plant: a
   non-perceivable read handed to `ControlStep` goes red); its read through the rows' pooling, units and rounding is
   a strict red gate, reason "The SEM stimulus laws step (checklists.md)", `raises=` narrower than a missing
   module, flipped by "The SEM stimulus laws" row below (O277 amendment 6). 3b freezes `tissue_temperature`'s valid

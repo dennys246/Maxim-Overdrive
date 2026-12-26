@@ -456,7 +456,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   (world_model F16), the body instance, the tissue reservoir; and each law's name, version and cadence in tuple order
   (body, need and coupling laws in `sem_stimuli.md` §4.1's), and derived fields' F15 `derivation_version`s as they land,
   in the world part, refused on mismatch.
-- **The agent fields** (O43, O45, O243; other documents link here). The host mints `root_id`, 32 lowercase hex, from
+- **The agent fields** (O43, O45, O243). The host mints `root_id`, 32 lowercase hex, from
   the OS's random source when a lineage is constructed, and hands it to `Simulation` as a required keyword; it is
   logged, so a lineage shares it and tests pin it. `segment` is 0 from construction and one more per restore. Every
   spawn whose `hello` passes logs `agent_ready` (`agent_channel.md` §11); an NPC's `life` counts earlier ones for its
@@ -475,9 +475,9 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   the world part.
 - **Header v2 (O201):** `log_header.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
   environment. Older headers migrate (`sim_core.md` §14).
-- **One digest form:** SHA-256 over a canonical serialisation of the loaded, typed value (sorted keys, fixed number
-  format). It is stored versioned, as `sha256/c14n-1:<hex>`, so a change of hash or serialisation is a new prefix a
-  reader refuses by name. One canonicalizer, in `simcore/core/digest.py`.
+- **One digest form:** SHA-256 over a canonical serialisation (sorted keys, fixed number format) of the loaded, typed
+  value less its citations, which no simulation or membrane code reads (O286). Stored as `sha256/c14n-1:<hex>`; a new
+  hash or serialisation is a new prefix, refused by name. One canonicalizer, in `simcore/core/digest.py`.
 - **Dilation by cause** is log metadata the `Simulation` never reads (`npcs_and_sem.md` §5.4).
 - The environment: Python, numpy, scipy and BLAS versions, `platform.machine()`, the OS with its libc or macOS
   release, numpy's CPU dispatch features, the BLAS thread count, `unicodedata.unidata_version`, and a dirty flag (world_model F16, DLP S-7).

@@ -98,8 +98,8 @@ def test_refusal_numbers_follow_the_append_only_enum_from_one():
 # record's: no float the laws compute). Recorded at step 6a (re-recorded in its round-1 fold, when member 4 gained each
 # region's solid flag; at 5b PR 2 for `sha256/raw-2`: a record row's actor and reason, and members 6, 7 and 9; and for
 # `sha256/raw-3`, member 4's debris pool and air fill, O251; at 5b PR (3b), member 8's `tissue.skin`, a body law's
-# field, registered in every world); a change is a digest break (sim_core.md §12).
-GOLDEN_TICK_1 = "a69fb9a68dd9b3a9658de2802ef533ae0c9c63b465e1a32a16a7c471635a0cf4"
+# field, registered in every world, then member 8 as `<f8` arrays, O275); a change is a digest break (sim_core.md §12).
+GOLDEN_TICK_1 = "d73c1aa5bbbe2bb4598e7ca9f8469e8f087cfba208dcc02cea55d54003c534fe"
 
 
 def test_the_digest_of_one_tick_is_its_golden_bytes():

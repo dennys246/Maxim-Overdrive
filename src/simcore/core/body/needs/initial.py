@@ -18,7 +18,8 @@ import numpy as np
 
 from simcore.core.acts import ActionRefused
 from simcore.core.body.need_files import WHOLE_BODY
-from simcore.core.body.needs.registry import PERIOD, SUM, Array, NeedRegistry, field_name
+from simcore.core.body.needs.module import Array
+from simcore.core.body.needs.registry import PERIOD, SUM, NeedRegistry, field_name
 from simcore.core.body.spec import Archetype
 from simcore.core.refusals import RefusalCode
 
