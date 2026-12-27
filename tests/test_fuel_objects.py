@@ -14,7 +14,7 @@ from hypothesis import strategies as st
 
 from maxim_overdrive import data
 from simcore.core import fuel, topology
-from simcore.core.fuel import FuelDraft, FuelStore, Tables, appended, judge
+from simcore.core.fuel import FuelDraft, FuelSnapshot, FuelStore, Tables, appended, judge
 from simcore.core.fuel_catalogue import Recipe, first_node_m, node_reach_m
 from simcore.core.fuel_geometry import (
     ROD,
@@ -41,7 +41,7 @@ from simcore.core.overlap import Box, Cylinder, overlaps
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import constructing
 from simcore.core.world_limits import WorldLimits
-from tests._fuel import BOARD, CHEMISTRY_FIXTURE, COMPONENTS, LIMITS, STICK, empty_store
+from tests._fuel import BOARD, CATALOGUE, CHEMISTRY_FIXTURE, COMPONENTS, LIMITS, STICK, empty_store
 
 MOST_NODES = 256  # NODE_RULE's bound on max_nodes_per_part
 
@@ -287,6 +287,39 @@ def test_a_draft_left_uncommitted_changes_nothing_and_an_unchanged_one_keeps_the
     assert store.tables.objects_count == 0
     store.commit(store.draft())
     assert store.version == 0
+
+
+def test_a_snapshot_keeps_the_store_it_was_taken_from_and_restores_it_at_its_version() -> None:
+    """A checkpoint's store is a value: a commit after it is taken replaces the store's tables, never the snapshot's."""
+    store = _store()
+    draft = store.draft()
+    _insert(draft, _rod_at(0.1))
+    store.commit(draft)
+    taken = store.snapshot()
+    assert isinstance(taken, FuelSnapshot)
+    later = store.draft()
+    _insert(later, _rod_at(0.3))
+    store.commit(later)
+    assert (taken.tables.objects_count, taken.version) == (1, 1)
+    back = FuelStore.restored(taken)
+    assert (back.tables, back.version, back.components) == (taken.tables, 1, COMPONENTS)
+    assert store.tables.objects_count == 2
+
+
+def test_a_worlds_store_is_built_from_its_catalogue_which_holds_its_limits_and_components() -> None:
+    """Review A7: one holder of the limits and the components, the catalogue."""
+    store = FuelStore.of(CATALOGUE)
+    assert (store.components, store.version, store.tables.objects_count) == (COMPONENTS, 0, 0)
+    assert store.snapshot().limits is CATALOGUE.limits
+
+
+def test_a_store_of_a_chemistry_with_no_component_holds_densities_zero_wide() -> None:
+    """The default documents' chemistry has no component, and every world built from documents holds a store: its
+    density column is a vector column with no entries, never a plain column (a width of 0 once meant both)."""
+    empty = Tables.empty(0)
+    assert empty.nodes["density"].shape == (0, 0)
+    assert empty.nodes["t_k"].shape == (0,)
+    assert FuelStore(empty, limits=LIMITS, components=()).components == ()
 
 
 def test_rows_admitted_against_another_state_are_refused() -> None:

@@ -31,6 +31,8 @@ from simcore.core.config import T3, SimConfig
 from simcore.core.digest import digest
 from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
+from simcore.core.fuel import FuelStore
+from simcore.core.fuel_catalogue import FuelCatalogue
 from simcore.core.geometry import whole_micrometres
 from simcore.core.inputs import Identity, WorldDocuments, WorldInputs, build
 from simcore.core.intents import LogRecord, Record
@@ -201,12 +203,14 @@ class Simulation:
         laws: Sequence[Law] = DEFAULT_LAWS,
         rows: Sequence[Row] = (),
         body: BodyContent | None = None,
+        catalogue: FuelCatalogue | None = None,
     ) -> Simulation:
         """The scene voxelized at ``dx_m``, published as frame 0. Tick 0 is construction: it runs no physics.
         ``laws`` is the law tuple (§5), the default in shipped play; the splitting bar runs it reversed (§11 bar 3).
         ``body`` is what bodies and items are made from (none: no body can join, and the scene places no item).
-        Every law's caches are built here, eagerly, at rest (§2)."""
-        world = World(scene.build(materials, dx_m=dx_m), limits=limits)
+        ``catalogue`` is the fuel catalogue the world's store is built from (none: the world holds no fuel, and a
+        scene with fuel entries is refused). Every law's caches are built here, eagerly, at rest (§2)."""
+        world = _constructed(scene, materials, dx_m=dx_m, limits=limits, catalogue=catalogue)
         return cls(world, config=config, needs=needs, laws=laws, rows=rows, body=body)
 
     @classmethod
@@ -224,7 +228,9 @@ class Simulation:
         `from_scene` builds it, and carrying their identity: how a host, which never reaches the scene build
         (boundaries.md §2.2), makes a world an intent log can name."""
         inputs = build(documents, tick_us=config.tick_us)
-        world = World(inputs.scene.build(inputs.materials, dx_m=dx_m), limits=inputs.limits)
+        world = _constructed(
+            inputs.scene, inputs.materials, dx_m=dx_m, limits=inputs.limits, catalogue=inputs.catalogue
+        )
         sim = cls(world, config=config, needs=needs, laws=laws, rows=rows, body=inputs.body)
         cls._name(sim, inputs.identity)  # the class naming its own new instance
         return sim
@@ -425,6 +431,21 @@ class Simulation:
         keys = [r.key for r in records]
         if any(keys[i + 1] <= keys[i] for i in range(len(keys) - 1)):
             raise ValueError("records must be in strictly increasing key order (boundaries.md §6.2)")
+
+
+def _constructed(
+    scene: Scene, materials: MaterialTable, *, dx_m: float, limits: ActionLimits, catalogue: FuelCatalogue | None
+) -> World:
+    """Construction (tick 0): the scene painted and its fuel inserted in one batch, into a store built from
+    ``catalogue``, whose draft commits only after construction's window has, so a scene the build refuses leaves no
+    store behind (fire_solid §1.4). Without a catalogue the world has no store."""
+    if catalogue is None:
+        return World(scene.build(materials, dx_m=dx_m), limits=limits)
+    store = FuelStore.of(catalogue)
+    draft = store.draft()
+    grid = scene.build(materials, dx_m=dx_m, catalogue=catalogue, fuel=draft)
+    store.commit(draft)
+    return World(grid, limits=limits, fuel=store)
 
 
 def _check_documents(inputs: WorldInputs, checkpoint: Checkpoint) -> None:

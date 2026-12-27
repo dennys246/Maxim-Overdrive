@@ -1,11 +1,11 @@
 """A loaded state (`docs/design/sim_core.md` §2): an in-memory checkpoint, and the parts a simulation is rebuilt from.
 
 A `Checkpoint` is a frozen value holding everything the per-tick digest (§9) and the caches (§7) read at rest between
-ticks: the cells, the region table and topology version, the debris pool and its air fill, the sources,
-`source_exposure`, the tick and the state members' digests, and the frame the run last published. It has no file
-format; step 9's save serializes it (O113). `Simulation.checkpoint` takes one and `Simulation.restore` adopts one at
-its own tick. The cells' arrays are read-only, so a checkpoint shares them with the world it was taken from rather than
-copying them; the next window copies them, as it copies any owner.
+ticks: the cells, the region table and topology version, the debris pool and its air fill, the sources, the fuel store
+(no digest member covers it until the digest commit), `source_exposure`, the tick and the state members' digests, and
+the frame the run last published. It has no file format; step 9's save serializes it (O113). `Simulation.checkpoint`
+takes one and `Simulation.restore` adopts one at its own tick. The cells' arrays are read-only, so a checkpoint shares
+them with the world it was taken from rather than copying them; the next window copies them, as it copies any owner.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from simcore.core.config import SimConfig
 from simcore.core.debris import Debris
 from simcore.core.exposure import Share, Source, SourceExposure
 from simcore.core.frames import Frame
+from simcore.core.fuel import FuelSnapshot, FuelStore
 from simcore.core.grid import MaterialGrid
 from simcore.core.inputs import Identity
 from simcore.core.limits import ActionLimits
@@ -62,6 +63,9 @@ class Checkpoint:
     # them for readers outside the core (the save at step 9, the encoder in `simcore.protocol`), and this field with
     # them (PR (2) review, Architecture S4).
     bodies: object = None
+    # The fuel store at rest (fire_solid §1.1), or None for a world without one. Until the digest commit (6.0b PR (2),
+    # after O275) no member digest covers it, so `Simulation.restore` adopts it unchecked; that commit adds its members.
+    fuel: FuelSnapshot | None = None
 
     def check(self) -> None:
         """Refuse a checkpoint whose parts disagree with each other where the member digests can't see it (the
@@ -92,7 +96,8 @@ class Checkpoint:
             topology_version=self.topology_version,
             debris=self.debris,
         )
-        return World(grid, limits=self.limits, sources=self.sources)
+        fuel = FuelStore.restored(self.fuel) if self.fuel is not None else None
+        return World(grid, limits=self.limits, sources=self.sources, fuel=fuel)
 
     def exposure(self) -> SourceExposure:
         return SourceExposure.restored(start=self.exposure_start, live=self.live, closed=self.closed)
@@ -134,4 +139,5 @@ def take(
         members=members,
         named=named,
         bodies=bodies,
+        fuel=world.fuel.snapshot() if world.fuel is not None else None,
     )

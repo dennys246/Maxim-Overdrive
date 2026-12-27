@@ -60,8 +60,12 @@ FUEL_GATES: dict[str, Gate] = {
             "FuelStore.commit",
             "FuelStore.components",
             "FuelStore.draft",
+            "FuelStore.of",  # from a catalogue `FuelCatalogue` has judged
+            "FuelStore.restored",  # an in-memory checkpoint's; a save's loader moves it to "meets" (Td2)
+            "FuelStore.snapshot",
             "FuelStore.tables",
             "FuelStore.version",
+            "FuelSnapshot",
             "Tables",
             "Tables.empty",
             "Tables.nodes_count",

@@ -355,10 +355,12 @@ From 6.0b PR (2)'s review (`reviews/fuel_objects/store_*.md`), for the solid's b
   planar node volume in the solid law would pass it. The conduction step takes node volumes from one `fuel_geometry`
   function, and the test reads that function.
 For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd6), each a test where it lands:
-- **Simulation owns the store:** the red gate flips, and its test also asserts the store holds the object (Wd6);
-  the store is built from the catalogue, so the limits and components have one holder (A7).
+- **Simulation owns the store:** done. The world holds it (`World.fuel`, fire_solid §1.1), built from the catalogue
+  (`FuelStore.of`, A7); construction commits its draft, and a checkpoint carries its snapshot (Wd6).
 - **The digest commit (after O275):** the registry declares Topology the fuel tables' writer, `FuelDraft` takes its
-  token and `fuel_pending` retires (A2), each read by a test; `fields.py`'s docstring then says so.
+  token and `fuel_pending` retires (A2), each read by a test; `fields.py`'s docstring then says so. Its members cover
+  the checkpoint's fuel, which `Simulation.restore` adopts unchecked until then, and replay's tick digests then see
+  the fuel tables (a test: a restore with one fuel column changed is refused).
 - **A loader of stored fuel tables (checkpoint, save):** the nodes' density width and an unknown stored kind
   (`placement_of`) get coded refusals, and their gate rows move from `no input` to `meets` (Td2).
 - **PR (4), `imagine` and the variants:** a spec passes the range check before its object is built, or a size past

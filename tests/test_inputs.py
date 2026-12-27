@@ -253,18 +253,51 @@ def test_a_fuel_entry_its_catalogue_refuses_refuses_the_world(entry: dict[str, o
     assert _refused(_fuelled(**entry)).code is code
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=TypeError,
-    reason="6.0b PR (2) is not whole yet (O265; owner, (c), 2026-12-24): Simulation doesn't own the fuel store, so a "
-    "scene with fuel passes inputs.build and from_documents builds it with no catalogue or draft. The commit in which "
-    "Simulation owns the store (draft and commit, checkpoint, replay) flips it",
-)
+def _world(docs: WorldDocuments) -> Simulation:
+    return Simulation.from_documents(docs, dx_m=0.2, config=T3, needs=no_needs(T3))
+
+
 def test_a_world_with_fuel_runs_with_its_fuel_in_the_store() -> None:
-    try:
-        sim = Simulation.from_documents(_fuelled(), dx_m=0.2, config=T3, needs=no_needs(T3))
-    except TypeError as unwired:  # only the precondition this gate names counts as red (review Ad5)
-        if "built with the fuel catalogue and the fuel store's draft" not in str(unwired):
-            raise AssertionError(f"a TypeError this gate does not name: {unwired}") from unwired
-        raise
-    assert "kindling" in world_of(sim).grid.regions
+    """The red gate of ruling (c) (O265; owner, 2026-12-24), flipped: the world's store holds the scene's stick, in
+    the region its entry names, and a checkpoint and its restore carry the store as it was (review Wd6)."""
+    sim = _world(_fuelled())
+    taken = sim.checkpoint().fuel
+    assert taken is not None
+    assert taken.version == 1
+    objects = taken.tables.objects
+    assert objects["object_id"].tolist() == [1]
+    assert objects["region_id"].tolist() == [world_of(sim).grid.regions["kindling"].id]
+    assert taken.tables.nodes["density"].shape[1] == len(taken.components) > 0
+    sim.step(())  # no tick writes fuel before `imagine` does (6.0b PR (4))
+    after = Simulation.restore(sim.checkpoint(), documents=_fuelled()).checkpoint().fuel
+    assert after is not None
+    assert after.tables is taken.tables  # shared, read-only: the checkpoint holds the store's own columns
+    assert after.version == 1
+
+
+def test_a_world_whose_scene_has_no_fuel_holds_an_empty_store() -> None:
+    fuel = _world(_with(recipes=tuple(read_recipe_documents(RECIPES)))).checkpoint().fuel
+    assert fuel is not None
+    assert (fuel.version, fuel.tables.objects_count) == (0, 0)
+
+
+def test_a_world_built_twice_holds_the_same_fuel_tables() -> None:
+    one, two = (_world(_fuelled()).checkpoint().fuel for _ in range(2))
+    assert one is not None
+    assert two is not None
+    for table in ("objects", "segments", "nodes"):
+        a, b = getattr(one.tables, table), getattr(two.tables, table)
+        assert a.keys() == b.keys(), table
+        assert all(a[k].tobytes() == b[k].tobytes() for k in a), table
+
+
+def test_fuel_overlapping_fuel_refuses_the_world_at_construction() -> None:
+    """Fuel against fuel is construction's (§1.3, §1.4), so the shipped path reaches it now that the world owns a
+    store: a second stick through the first is refused, and nothing is built."""
+    docs = _fuelled()
+    assert isinstance(docs.scene, dict)
+    first = docs.scene["fuel"][0]
+    second = {**first, "region": "kindling_2", "origin_m": [2.1, 1.9, 0.45], "axis": [0, 1, 0]}
+    with pytest.raises(Refused) as caught:
+        _world(replace(docs, scene={**docs.scene, "fuel": [first, second]}))
+    assert caught.value.code is RefusalCode.SPACE_TAKEN

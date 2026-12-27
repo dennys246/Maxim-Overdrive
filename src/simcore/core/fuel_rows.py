@@ -33,44 +33,47 @@ GEOMETRY = 12  # f64 per object: origin (3) and the kind's axes (3 each) and siz
 Columns = Mapping[str, npt.NDArray[np.generic]]
 
 
-def _columns(width: Mapping[str, tuple[str, int]]) -> Mapping[str, tuple[str, int]]:
+def _columns(width: Mapping[str, tuple[str, int | None]]) -> Mapping[str, tuple[str, int | None]]:
     return MappingProxyType(dict(width))
 
 
-# Each table's columns in order: (dtype, width), width 0 for a plain column. `components` is the nodes' density width.
+# Each table's columns in order: (dtype, width), width None for a plain column; a width of 0 is a vector column
+# with no entries (the nodes' density when the chemistry has no component). `components` is the nodes' density width.
 OBJECTS = _columns(
     {
-        "object_id": ("<u4", 0),
-        "recipe_id": ("<u2", 0),
-        "region_id": ("<u2", 0),
-        "kind": ("u1", 0),
+        "object_id": ("<u4", None),
+        "recipe_id": ("<u2", None),
+        "region_id": ("<u2", None),
+        "kind": ("u1", None),
         "geometry": ("<f8", GEOMETRY),
-        "state": ("u1", 0),
-        "removed_kg": ("<f8", 0),
+        "state": ("u1", None),
+        "removed_kg": ("<f8", None),
     }
 )
 SEGMENTS = _columns(
     {
-        "object_id": ("<u4", 0),
-        "seg": ("<u4", 0),
+        "object_id": ("<u4", None),
+        "seg": ("<u4", None),
         "centre": ("<f8", 3),
         "orientation": ("<f8", 3),
-        "area": ("<f8", 0),
+        "area": ("<f8", None),
         "part_area": ("<f8", 2),
         "ignited": ("u1", 2),
         "node_offset": ("<i8", 2),
     }
 )
-NODE_KEYS = _columns({"object_id": ("<u4", 0), "seg": ("<u4", 0), "part": ("u1", 0), "node": ("<u2", 0)})
+NODE_KEYS = _columns({"object_id": ("<u4", None), "seg": ("<u4", None), "part": ("u1", None), "node": ("<u2", None)})
 
 
-def node_spec(components: int) -> Mapping[str, tuple[str, int]]:
+def node_spec(components: int) -> Mapping[str, tuple[str, int | None]]:
     """The nodes' columns, their density ``components`` wide (one per chemistry component, in id order)."""
-    return MappingProxyType({**NODE_KEYS, "t_k": ("<f8", 0), "density": ("<f8", components), "thickness": ("<f8", 0)})
+    return MappingProxyType(
+        {**NODE_KEYS, "t_k": ("<f8", None), "density": ("<f8", components), "thickness": ("<f8", None)}
+    )
 
 
-def empty_columns(spec: Mapping[str, tuple[str, int]]) -> Columns:
-    return frozen_columns({n: np.zeros((0, w) if w else (0,), dtype=d) for n, (d, w) in spec.items()})
+def empty_columns(spec: Mapping[str, tuple[str, int | None]]) -> Columns:
+    return frozen_columns({n: np.zeros((0,) if w is None else (0, w), dtype=d) for n, (d, w) in spec.items()})
 
 
 def frozen_columns(cols: Mapping[str, npt.NDArray[np.generic]]) -> Columns:

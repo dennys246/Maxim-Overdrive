@@ -19,6 +19,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 import numpy.typing as npt
 
+from simcore.core.fuel_catalogue import FuelCatalogue
 from simcore.core.fuel_geometry import OVERLAP_TOLERANCE_UM, solid_of
 from simcore.core.fuel_rows import (
     MAX_OBJECT_ID,
@@ -29,6 +30,7 @@ from simcore.core.fuel_rows import (
     Placed,
     Rows,
     build_rows,
+    component_order,
     empty_columns,
     frozen_columns,
     node_spec,
@@ -189,14 +191,41 @@ class FuelDraft:
             raise Refused(message, code=RefusalCode.SPACE_TAKEN)
 
 
+@dataclass(frozen=True)
+class FuelSnapshot:
+    """A store at rest, as a value: what a checkpoint carries (sim_core §2). Its tables are read-only columns, so it
+    shares them with the store it was taken from; a later commit there replaces the store's tables, never these."""
+
+    tables: Tables
+    limits: WorldLimits
+    components: tuple[str, ...]
+    version: int
+
+
 class FuelStore:
     """The fuel tables at rest and the world limits they are held to. ``version`` counts the windows that changed
     them, the key their digest members are rehashed on (sim_core §9)."""
 
-    def __init__(self, tables: Tables, *, limits: WorldLimits, components: tuple[str, ...]) -> None:
+    def __init__(self, tables: Tables, *, limits: WorldLimits, components: tuple[str, ...], version: int = 0) -> None:
         if tables.nodes["density"].shape[1] != len(components):
             raise TypeError(f"the nodes hold {tables.nodes['density'].shape[1]} densities, not {len(components)}")
-        self._tables, self._limits, self._components, self._version = tables, limits, components, 0
+        self._tables, self._limits, self._components, self._version = tables, limits, components, version
+
+    @classmethod
+    def of(cls, catalogue: FuelCatalogue) -> FuelStore:
+        """A world's empty store, held to its catalogue's world limits, its nodes one density per chemistry component:
+        the catalogue is the one holder of both (review A7)."""
+        components = component_order(catalogue.chemistry)
+        return cls(Tables.empty(len(components)), limits=catalogue.limits, components=components)
+
+    @classmethod
+    def restored(cls, snapshot: FuelSnapshot) -> FuelStore:
+        """The store ``snapshot`` was taken from, at its version (`Simulation.restore`)."""
+        s = snapshot
+        return cls(s.tables, limits=s.limits, components=s.components, version=s.version)
+
+    def snapshot(self) -> FuelSnapshot:
+        return FuelSnapshot(self._tables, self._limits, self._components, self._version)
 
     @property
     def tables(self) -> Tables:

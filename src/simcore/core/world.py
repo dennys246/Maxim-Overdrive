@@ -1,5 +1,5 @@
-"""The world's cell state (`docs/design/sim_core.md` §2): one grid, its heat sources, and the limits on what one
-action may ask of it.
+"""The world's cell state (`docs/design/sim_core.md` §2): one grid, its heat sources, its fuel store, and the limits
+on what one action may ask of it.
 
 Godot never simulates; it sends intents and draws snapshots (``simcore.protocol.encoding``). Cradles and experiments
 run the same `Simulation` headless, so the physics an NPC grows up in is the physics of the game.
@@ -7,6 +7,10 @@ run the same `Simulation` headless, so the physics an NPC grows up in is the phy
 The world changes only inside its write window (``World.writing``): the cells through the grid's window, the heat
 sources as a private table nobody else holds. One caller opens it, `Simulation.step`, once per tick that needs it;
 ``tests/test_ownership.py`` holds that. Time, construction and publication are the simulation's.
+
+The fuel store (fire_solid §1.1) is the world's, beside the grid, so one world-level window composes both stores. Today
+only construction writes it, through the store's draft (`Scene.build`); no tick does until `imagine` inserts fuel
+(6.0b PR (4)), and the window joins it then.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from simcore.core.checks import finite_real, finite_vector
+from simcore.core.fuel import FuelStore
 from simcore.core.grid import MaterialGrid
 from simcore.core.limits import ActionLimits
 from simcore.core.refusals import RefusalCode, Refused
@@ -44,14 +49,20 @@ class HeatSource:
 
 
 class World:
-    """One grid, its heat sources and the limits on what one action may ask of it."""
+    """One grid, its heat sources, its fuel store and the limits on what one action may ask of it."""
 
     def __init__(
-        self, grid: MaterialGrid, *, limits: ActionLimits, sources: Mapping[str, HeatSource] | None = None
+        self,
+        grid: MaterialGrid,
+        *,
+        limits: ActionLimits,
+        sources: Mapping[str, HeatSource] | None = None,
+        fuel: FuelStore | None = None,
     ) -> None:
         # limits is required, so a world can't run with no limits or two sets of them. sources is construction's
-        # (boundaries §6.4): after it, only the applier changes them.
-        self._grid, self._limits = grid, limits
+        # (boundaries §6.4): after it, only the applier changes them. fuel is None for a world built without a fuel
+        # catalogue (`Simulation.from_scene` given none), which can hold no fuel: its scene has no fuel entries.
+        self._grid, self._limits, self._fuel = grid, limits, fuel
         self._sources: Mapping[str, HeatSource] = MappingProxyType(dict(sources or {}))
 
     @property
@@ -61,6 +72,10 @@ class World:
     @property
     def limits(self) -> ActionLimits:
         return self._limits
+
+    @property
+    def fuel(self) -> FuelStore | None:
+        return self._fuel
 
     @property
     def sources(self) -> Mapping[str, HeatSource]:
