@@ -888,6 +888,22 @@ def test_a_need_slower_than_its_plant_is_stable_at_is_refused_as_the_world_is_bu
         assert (over.value.code, over.value.field) == (RefusalCode.OUT_OF_RANGE, "cadence_s")
 
 
+@pytest.mark.parametrize("coupling", [1e-200, 1e-160])
+def test_a_coupling_too_weak_to_bound_the_period_leaves_it_unbounded_without_a_warning(coupling):
+    """Delta 3 Trust D3-Z: the flow ceiling times the blood conductance underflowed to 0 with no passive conductance,
+    and the period's bound divided by it (a RuntimeWarning, an error under the suite's settings). A point with no
+    coupling bounds no period; one with a subnormal coupling bounds it beyond any cadence. Plant: divide every point
+    (red: the warning)."""
+    document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
+    document["params"]["blood_conductance"]["value"] = coupling
+    document["params"]["passive_conductance"]["value"] = 0.0
+    document["effectors"]["skin_blood_flow"]["range"] = [0.0, coupling]
+    document["effectors"]["skin_blood_flow"]["initial"] = [{"archetype": "human", "value": 0.0}]
+    file = NeedFile.from_document(NEED_FILE.read(document, "need file warmth"), name="warmth")
+    Warmth().check(file)
+    assert Warmth().stable_period_s(file, HUMAN) == math.inf
+
+
 def _drop(section: str, name: str) -> Any:
     return lambda doc: doc[section].pop(name)
 
@@ -909,14 +925,42 @@ def _aim_exchange_at_store(doc: dict[str, Any]) -> None:
     doc["exchanges"]["skin"]["target"] = "warmth.core"
 
 
-def _range(effector: str, lo: float, hi: float, *, passive: float | None = None) -> Callable[[dict[str, Any]], None]:
+def _range(
+    effector: str, lo: float, hi: float, *, initial: float | None = None, passive: float | None = None
+) -> Callable[[dict[str, Any]], None]:
     def edit(doc: dict[str, Any]) -> None:
         doc["effectors"][effector]["range"] = [lo, hi]  # its initial inside it, so the format's own check passes
-        doc["effectors"][effector]["initial"] = [{"archetype": "human", "value": lo}]
+        start = lo if initial is None else initial
+        doc["effectors"][effector]["initial"] = [{"archetype": "human", "value": start}]
         if passive is not None:
             doc["params"]["passive_conductance"]["value"] = passive
 
     return edit
+
+
+def _drop_section(section: str) -> Callable[[dict[str, Any]], None]:
+    return lambda doc: doc.pop(section)
+
+
+@pytest.mark.parametrize(
+    ("edit", "field"),
+    [
+        (_drop("effectors", "skin_blood_flow"), "effectors"),
+        (_drop("effectors", "sweat_rate"), "effectors"),
+        (_drop("effectors", "metabolic_rate"), "effectors"),
+        (_drop_section("effectors"), "effectors"),
+        (_drop("stores", "core"), "stores"),
+    ],
+)
+def test_a_warmth_file_missing_one_of_its_modules_members_is_refused_not_a_crash(edit, field):
+    """Delta 3 Architecture B-1: ``Warmth.check`` reads its effectors by name, and registration called it before it
+    held the file's stores and effectors to the module's, so a file missing one raised a bare ``KeyError`` at the
+    gate. Plant: call ``module.check`` before the member sets in ``registry._need`` (red: ``KeyError``)."""
+    document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
+    edit(document)
+    with pytest.raises(Refused) as refused:
+        inputs.needs({"warmth": document}, tick_us=T3.tick_us)
+    assert refused.value.field == field, refused.value
 
 
 @pytest.mark.parametrize(
@@ -941,6 +985,10 @@ def _range(effector: str, lo: float, hi: float, *, passive: float | None = None)
         (_range("metabolic_rate", -400.0, -300.0), RefusalCode.OUT_OF_RANGE, "metabolic_rate"),
         (_range("skin_blood_flow", -5.0, -1.0), RefusalCode.OUT_OF_RANGE, "skin_blood_flow"),
         (_range("skin_blood_flow", -1.0, 0.0, passive=0.0), RefusalCode.OUT_OF_RANGE, "skin_blood_flow"),
+        # delta 3 Executor SF-1: a range across zero, and one a hair below it, each with an initial at or above zero,
+        # so neither a check on the range's top nor one on the initial passes them
+        (_range("sweat_rate", -1.0, 5.0, initial=0.0), RefusalCode.OUT_OF_RANGE, "sweat_rate"),
+        (_range("metabolic_rate", -1e-9, 300.0, initial=100.0), RefusalCode.OUT_OF_RANGE, "metabolic_rate"),
     ],
 )
 def test_a_warmth_file_its_law_cannot_run_on_is_refused_at_registration(edit, code, field):
@@ -1039,14 +1087,48 @@ def test_a_skin_under_any_accepted_file_stays_physical_without_raising():
     """Known gaps sweat-evaporates-whatever-the-air-holds and body-rows-quanta-are-set-by-unsurvivable-states: a body
     the gates accept stays physical, its skin within 0 to 10,000 K after every tick of a minute, with no guard firing.
     Red until the plant caps evaporation at E_max; the cap turns it green and this gate is then removed. Held after
-    every tick, not at the end: unguarded, the skin falls to -103.1 K and climbs back to 4.8 K by tick 600, which an
-    end-state check reads as passing (delta 2 D2-1). Plants: drop tissue's guard (red: an AssertionError at the first
-    tick below 0 K, not an XPASS); a need store's breach alone (red: StoreBoundExceeded is not its raises=)."""
+    every tick, not at the end: unguarded, the skin falls to -103.1 K and climbs back to 4.8 K 600 steps after the
+    join (tick 602), which an end-state check reads as passing (delta 2 D2-1). Plants: drop tissue's guard (red: an
+    AssertionError at the first tick below 0 K, not an XPASS); a need store's breach alone (red: StoreBoundExceeded
+    is not its raises=)."""
     sim = _extreme()
     for _ in range(600):
         sim.step([])
         skin = _points(sim, SKIN)
         assert np.all((skin >= 0.0) & (skin <= 10_000.0)), skin
+
+
+@pytest.mark.parametrize("scale", [0.4, 1e-3])
+def test_a_sweat_command_past_the_largest_float_is_the_effectors_ceiling(scale):
+    """Delta 3 Trust D3-SF1: the stand-in's sweat command grows as exp(warm skin / scale), and ``math.exp`` raised
+    ``OverflowError`` past about 709.78, so a file the gates accept (a skin set point of 1 K, a scale of 0.4 K) made
+    every join's tick roll back. The shipped file reaches it too, at a skin mean near 7,900 K, inside tissue's valid
+    range. A command past the largest float is past every ceiling: the effector sits at its range's top. Plant: call
+    ``math.exp`` unguarded (red: OverflowError)."""
+    document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
+    document["stand_in"]["skin_set_point"]["value"] = 1.0
+    document["stand_in"]["sweat_skin_scale"]["value"] = scale
+    needs = inputs.needs({"warmth": document}, tick_us=T3.tick_us)
+    sim = Simulation.from_documents(documents(), dx_m=0.2, config=T3, needs=needs, laws=DEFAULT_LAWS, rows=())
+    sim.step([join(1, tick=sim.tick, key="runner_a")])
+    sim.step([])
+    assert _points(sim, "warmth.sweat_rate")[0] == document["effectors"]["sweat_rate"]["range"][1]
+
+
+@pytest.mark.parametrize(
+    ("base", "exponent", "grown"),
+    [
+        (2.0, 1.0, 2.0 * math.e),  # inside the float range: the product as before
+        (0.0, 800.0, 0.0),  # no warm body: no sweat, never 0 · inf
+        (1e-300, 800.0, math.exp(math.log(1e-300) + 800.0)),  # past exp's range, its product inside the float's
+        (1.0, 800.0, math.inf),  # past every ceiling
+    ],
+)
+def test_the_grown_command_is_total_over_its_exponent(base, exponent, grown):
+    """Delta 3 Trust D3-SF1's helper on each branch. Plant: return ``base * math.exp(exponent)`` (red: three raise)."""
+    from simcore.core.body.needs import warmth  # noqa: PLC0415 - its private helper
+
+    assert warmth._grown(base, exponent) == grown
 
 
 def _step(sim: Simulation, *, ticks: int) -> None:

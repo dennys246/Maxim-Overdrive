@@ -486,7 +486,8 @@ catalogue and its hash checked on every frame, `welcome`'s `build` and the versi
 capture, the token, caps, 1009), `HostOnly` with a guest-role view, and `player_text` (O61). Remaining:
 
 - The host logs its session (6c; `sim_core.md` §14): it builds its world with `Simulation.from_documents` from the
-  documents its file gates read (`read_yaml`, `read_recipe_documents`), and steps it only through
+  documents its file gates read (`read_yaml`, `read_recipe_documents`; `loaders.load_tissue` and `data.needs`, which
+  have no `src/` caller until then, 3b round-1 Executor N3), and steps it only through
   `simcore.host.recorder.Recorder`, which closes the log when the world is stepped around it; a log that reaches its
   budget opens the next segment from a checkpoint (step 9). A test: a session over the socket replays tick for tick
   (`simcore.host.replay`).

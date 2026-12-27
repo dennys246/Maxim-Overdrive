@@ -9,7 +9,7 @@ share of the skin is Lund and Browder's adult column (1944). The skin's total ar
 (1916) at the medians' stature and mass. The layer thicknesses are those of `docs/design/research/sem_stimuli/
 3_world_side.md` §1.1 (epidermis 0.1 mm, dermis 2 mm, subcutis 10 mm: Torvi and Dale 1994 as Jasiński 2003
 tabulates them, checked against Jasiński only, `physics_spike/body.md` §3; an unnamed secondary source gave their
-subcutis as 18 mm), unsourced until read at Torvi and Dale. Reach
+subcutis as 18 mm, and Torvi's epidermis is recorded elsewhere as 80 µm), unsourced until read at Torvi and Dale. Reach
 (O194 R2, O214 R1) is the arm, ANSUR II's derived dimension D34
 (Vertical Grip Reach Down: acromion to the centre of a gripped dowel, standing, arm hanging; acromial height less
 wrist height plus 69.7 mm, NATICK/TR-15/007), plus a lean: standing, Duncan et al. (1990)'s Functional Reach for men
@@ -68,7 +68,8 @@ DEPTHS_PROVENANCE = (
     "unsourced",
     "layer thicknesses 0.1, 2 and 10 mm: Torvi and Dale 1994 as Jasinski 2003 tabulates them, checked against"
     " Jasinski only (docs/design/research/physics_spike/body.md §3), Torvi and Dale not read; an unnamed secondary"
-    " source gave their subcutis as 18 mm",
+    " source gave their subcutis as 18 mm, and Torvi's epidermis is recorded elsewhere as 80 um"
+    " (docs/plans/checklists.md, Physics N7)",
 )
 RADIUS_M, STAND_M, CROUCH_M = 0.25, 1.8, 1.2  # [engineering]: tile_and_client.md §2.1's cylinder; crouch, O173 R2
 STAND_SPEED, CROUCH_SPEED = 1.4, 0.7  # m/s: tile §2.1's walk (from memory, to verify); crouched [engineering]

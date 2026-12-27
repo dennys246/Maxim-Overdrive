@@ -437,16 +437,17 @@ def test_member_8_carries_each_body_s_store_values_to_the_last_bit():
 
 def test_member_8_orders_its_bodies_by_actor_id_whatever_order_the_store_holds_them_in():
     """O275: member 8 carries no actor ids (they are member 7's), so its body order alone joins the two; every other
-    member 8 test holds one body (delta-1 Executor N2). Plant: ``sorted(rows, reverse=True)`` in ``_points`` (red)."""
+    member 8 test holds one body (delta-1 Executor N2). The points are a stand-in that keeps its rows unsorted:
+    ``Points`` sorts them itself, which hid a ``_points`` without its own sort (delta 3 Executor N1). Plants:
+    ``sorted(rows, reverse=True)``, or no sort, in ``_points`` (red)."""
     registry = probe_registry()
     levels = {2: 20.0, 1: 10.0, 3: 30.0}  # the store's insertion order is not the actor order
     values = {
         f.name: {a: np.array([v if f.name == "probe.level" else 0.0]) for a, v in levels.items()}
         for f in registry.fields
     }
-    hashed = {
-        name: make() for name, _, make in digest_rows.members(cast(Any, _state(needs=registry, points=Points(values))))
-    }
+    points = SimpleNamespace(values=values, version=lambda f: 0)
+    hashed = {name: make() for name, _, make in digest_rows.members(cast(Any, _state(needs=registry, points=points)))}
     assert hashed["probe.level"] == array_member("probe.level", np.array([10.0, 20.0, 30.0], dtype="<f8"))
 
 

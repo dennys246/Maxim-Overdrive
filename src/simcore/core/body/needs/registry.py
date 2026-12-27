@@ -153,7 +153,6 @@ def _need(file: NeedFile, module: NeedModule | None, tick_us: int) -> Need:
             raise Refused(message, code=RefusalCode.UNKNOWN_KIND, field="law")
         module = Linear.of(file)
     _matches(what, file.name, file.law, module)
-    module.check(file)
     if stray := sorted(set(module.perceivable) - set(file.stores)):
         message = f"{what}: declares {stray} perceivable, which are none of its stores"
         raise Refused(message, code=RefusalCode.DANGLING_REFERENCE, field="perceivable")
@@ -165,6 +164,7 @@ def _need(file: NeedFile, module: NeedModule | None, tick_us: int) -> Need:
         if set(mine) != set(theirs):
             message = f"{what}: its file's {kind}s {sorted(theirs)} are not its module's {sorted(mine)}"
             raise Refused(message, code=RefusalCode.DANGLING_REFERENCE, field=f"{kind}s")
+    module.check(file)  # after the member sets: a module's check may read its own members by name (3b delta 3 B-1)
     _quantities(what, file)
     return Need(file, module, _ticks(what, law, tick_us))
 

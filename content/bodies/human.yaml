@@ -76,7 +76,7 @@ sites:
     - {id: lower_leg_right_3, region: lower_leg_right, area_m2: 0.03513, depths_m: [0.0001, 0.0021, 0.0121]}
     - {id: foot_right_0, region: foot_right, area_m2: 0.03513, depths_m: [0.0001, 0.0021, 0.0121]}
     - {id: foot_right_1, region: foot_right, area_m2: 0.03513, depths_m: [0.0001, 0.0021, 0.0121]}
-  provenance: {"skin[*].depths_m": {tag: unsourced, source: "layer thicknesses 0.1, 2 and 10 mm: Torvi and Dale 1994 as Jasinski 2003 tabulates them, checked against Jasinski only (docs/design/research/physics_spike/body.md §3), Torvi and Dale not read; an unnamed secondary source gave their subcutis as 18 mm"}}
+  provenance: {"skin[*].depths_m": {tag: unsourced, source: "layer thicknesses 0.1, 2 and 10 mm: Torvi and Dale 1994 as Jasinski 2003 tabulates them, checked against Jasinski only (docs/design/research/physics_spike/body.md §3), Torvi and Dale not read; an unnamed secondary source gave their subcutis as 18 mm, and Torvi's epidermis is recorded elsewhere as 80 um (docs/plans/checklists.md, Physics N7)"}}
   eyes: [{id: eye_left}, {id: eye_right}]
   ears: [{id: ear_left}, {id: ear_right}]
   nostrils: [{id: nostrils}]

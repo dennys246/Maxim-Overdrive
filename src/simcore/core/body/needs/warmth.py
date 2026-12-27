@@ -130,7 +130,10 @@ class Warmth:
         flow = file.effectors[BLOOD_FLOW].range.hi
         k = _param(file.params, "blood_conductance") * flow * areas / math.fsum(areas)
         k += _param(file.params, "passive_conductance") * areas
-        return float(np.min(np.array(body.thermal.skin_capacity_j_k, dtype=np.float64) / k))
+        # a point with no coupling bounds no period; a float quotient past the largest float is inf, as it should be
+        # (delta 3 Trust D3-Z: an underflowed or subnormal k divided as an array warned)
+        bounds = (float(c) / float(ki) for c, ki in zip(body.thermal.skin_capacity_j_k, k, strict=True) if ki > 0.0)
+        return min(bounds, default=math.inf)
 
     def control(self, s: ControlStep) -> None:
         sp = s.stand_in
@@ -143,12 +146,26 @@ class Warmth:
         dilate = _param(sp, "basal_blood_flow") + _param(sp, "dilation") * warm_core
         commands = {
             BLOOD_FLOW: dilate / (1.0 + _param(sp, "constriction") * cold_skin),
-            SWEAT: _param(sp, "sweating") * warm_body * math.exp(warm_skin / _param(sp, "sweat_skin_scale")),
+            SWEAT: _grown(_param(sp, "sweating") * warm_body, warm_skin / _param(sp, "sweat_skin_scale")),
             METABOLIC: _param(sp, "resting_metabolism") + _param(sp, "shivering") * cold_core * cold_skin,
         }
         for name, value in commands.items():
             r = s.ranges[name]
             _set(s.effectors[name], min(max(value, r.lo), r.hi))  # the effector's range is the ceiling (§6.4)
+
+
+_LN_FLOAT_MAX = math.log(float.fromhex("0x1.fffffffffffffp+1023"))  # the largest float's, 709.78: exp raises above
+
+
+def _grown(base: float, exponent: float) -> float:
+    """``base · e^exponent``, which the effector's range then clips; past the largest float it is ``inf``, above any
+    ceiling, where ``math.exp`` would raise (3b delta 3 Trust D3-SF1: an accepted file overflowed every join's tick,
+    the shipped one at a skin mean near 7,900 K). Below that, the same product as before, bit for bit."""
+    if exponent <= _LN_FLOAT_MAX:
+        return base * math.exp(exponent)
+    if base <= 0.0:  # no warm body, no sweat, however warm the skin: 0 · e^x, never 0 · inf
+        return 0.0
+    return math.inf if math.log(base) + exponent > _LN_FLOAT_MAX else math.exp(math.log(base) + exponent)
 
 
 def _signals(value: float, set_point: float) -> tuple[float, float]:

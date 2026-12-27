@@ -355,6 +355,9 @@ class Simulation:
             self._publish(tick, work)
         else:
             lanes = self._lane_digests()  # at rest: the state the last tick left
+        # A quiet tick books nothing. No difference today (3b round-1 Executor N4, an equivalent mutant): a quiet
+        # tick follows only a window that booked nothing, as rows make cause (3) run and a leave drops its rows
+        # before the laws book. Kept so the report states its own contract, not O282's quiet-tick causes.
         booked = self._booked if runs else MappingProxyType({})
         return TickReport(tick, outcomes, physics, substeps, work.reading(), digest, lanes, booked)
 

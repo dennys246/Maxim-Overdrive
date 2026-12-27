@@ -24,12 +24,13 @@ unsourced, never presented as cited. As of 2026-12-26:
   34 °C skin's emission lies beyond it, and 10–18% of a 1100–1300 K flame's below 2 μm, where skin absorbs at an
   unsourced value (Planck; PHYS-6).
 - **Layer depths** (`scripts/human_archetype.py`, [0.0001, 0.0021, 0.0121] m): Torvi and Dale (1994) as Jasiński 2003
-  tabulates them, checked against Jasiński only (`physics_spike/body.md` §3); an unnamed secondary source gave the
-  subcutis as 18 mm. One record tags the depths, and the skin's ρc weighted by them, unsourced (O287).
+  tabulates them, checked against Jasiński only (`physics_spike/body.md` §3); an unnamed secondary source gives the
+  subcutis 18 mm, Torvi the epidermis 80 µm (Physics N7). One record tags them, and the skin ρc they weight,
+  unsourced (O287).
 - **The sweat ceiling, 33.3 g/min:** from memory. With the flow ceiling it sets the worst state behind the skin's
-  0.2 °C quantum, which so rests partly on it (headroom: `body-rows-quanta-are-set-by-unsurvivable-states`).
+  0.2 °C quantum, partly resting on it (headroom: `body-rows-quanta-are-set-by-unsurvivable-states`).
 - **The vasoconstricted floor of skin blood flow:** none cited. The maximum, 6–8 L/min (Charkoudian
   2003), and shivering at 4.9× resting metabolism (Eyolfson 2001) are in `data/` as the effectors' ceilings, 8 L/min
   (its abstract as a search summary quoted it, the range unsourced by its floor, O287) and
   400 W (unsourced: from memory); neither paper is read.
-Each value's effect on the core is measured when the plant is built, against the cited values' bars (checklist).
+Each value's effect on the core is measured when the plant is built, against cited values' bars (checklist).
