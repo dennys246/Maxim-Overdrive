@@ -15,7 +15,7 @@ unsourced, never presented as cited. As of 2026-12-26:
 - **CSTR, the vasoconstriction coefficient** (O277 C7): its digit is unreadable in Gagge, Fobelets and Berglund's
   1986 listing (an OCR'd scan, the stand-in's source); 0.5 is held from ASHRAE 55, secondhand,
   and Ji et al. 2021 report 0.1 for 1986.
-- **The radiating area:** tissue radiates over Ar/AD 0.73 of the skin (standing, Fanger 1970), read only as de Dear
+- **Radiating area:** tissue radiates over Ar/AD 0.73 of the skin (standing, Fanger 1970), read only as de Dear
   et al. (1997) quote it, never at Fanger (O279 amendment 9); tile §2.1's projected area toward a source (0.5 m²) is
   from memory. The shipped secant (ε 0.98 × 0.73) at 33.7 °C skin, air 12 K cooler (de Dear's one stated
   difference), gives h_r 4.42 W/m²·K, 1.8% below their 4.5, which may not be independent of the 0.73 they quote; no
@@ -25,11 +25,11 @@ unsourced, never presented as cited. As of 2026-12-26:
   unsourced value (Planck; PHYS-6).
 - **Layer depths** (`scripts/human_archetype.py`, [0.0001, 0.0021, 0.0121] m): Torvi and Dale (1994) as Jasiński 2003
   tabulates them, checked against Jasiński only (`physics_spike/body.md` §3); an unnamed secondary source gives the
-  subcutis 18 mm, Torvi the epidermis 80 µm (Physics N7). One record tags them, and the skin ρc they weight,
-  unsourced (O287).
-- **The sweat ceiling, 33.3 g/min:** from memory. With the flow ceiling it sets the worst state behind the skin's
+  subcutis 18 mm; a review recalls Torvi's epidermis as 80 µm, unverified (Physics N7). One record tags them, and
+  the skin ρc they weight, unsourced (O287).
+- **Sweat ceiling, 33.3 g/min:** from memory. With the flow ceiling it sets the worst state behind the skin's
   0.2 °C quantum, partly resting on it (headroom: `body-rows-quanta-are-set-by-unsurvivable-states`).
-- **The vasoconstricted floor of skin blood flow:** none cited. The maximum, 6–8 L/min (Charkoudian
+- **Skin blood flow's vasoconstricted floor:** none cited. The maximum, 6–8 L/min (Charkoudian
   2003), and shivering at 4.9× resting metabolism (Eyolfson 2001) are in `data/` as the effectors' ceilings, 8 L/min
   (its abstract as a search summary quoted it, the range unsourced by its floor, O287) and
   400 W (unsourced: from memory); neither paper is read.

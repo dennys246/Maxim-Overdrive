@@ -119,7 +119,9 @@ class NeedModule(Identified, Protocol):
 
     def check(self, file: NeedFile) -> None:
         """Refuse, at registration, a file its law can't run on: a constant it reads missing, in another unit or
-        outside the range its law is defined on, or an exchange it writes not declared (Trust S1; PR 3a's SF-2)."""
+        outside the range its law is defined on, or an exchange it writes not declared (Trust S1; PR 3a's SF-2). The
+        registry calls it only after it has held ``file``'s stores, effectors and plant inputs to this module's, so a
+        check may read its own members by name (3b delta 3 B-1, delta 4 N-2)."""
         ...
 
 

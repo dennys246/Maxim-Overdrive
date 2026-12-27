@@ -43,7 +43,7 @@ from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.body.needs.run import NeedLaw, laws
 from simcore.core.body.needs.warmth import Warmth
 from simcore.core.body.reservoir import CELSIUS_ZERO_K, Reservoir
-from simcore.core.body.store import SKIN, BodiesDraft, Points, SkinBoundExceeded
+from simcore.core.body.store import SKIN, BodiesDraft, Points, SkinBoundExceeded, StoreBoundExceeded
 from simcore.core.body.tissue import SIGMA_W_M2_K4, Tissue
 from simcore.core.config import T3
 from simcore.core.law import LawInputs
@@ -943,16 +943,18 @@ def _drop_section(section: str) -> Callable[[dict[str, Any]], None]:
 
 
 @pytest.mark.parametrize(
-    ("edit", "field"),
+    ("edit", "code", "field"),
     [
-        (_drop("effectors", "skin_blood_flow"), "effectors"),
-        (_drop("effectors", "sweat_rate"), "effectors"),
-        (_drop("effectors", "metabolic_rate"), "effectors"),
-        (_drop_section("effectors"), "effectors"),
-        (_drop("stores", "core"), "stores"),
+        (_drop("effectors", "skin_blood_flow"), RefusalCode.DANGLING_REFERENCE, "effectors"),
+        (_drop("effectors", "sweat_rate"), RefusalCode.DANGLING_REFERENCE, "effectors"),
+        (_drop("effectors", "metabolic_rate"), RefusalCode.DANGLING_REFERENCE, "effectors"),
+        (_drop_section("effectors"), RefusalCode.DANGLING_REFERENCE, "effectors"),
+        # refused before the member sets, by the store's own schema: green with either order (the commit says so)
+        (_drop("stores", "core"), RefusalCode.MISSING_FIELD, "stores"),
     ],
+    ids=["no-skin_blood_flow", "no-sweat_rate", "no-metabolic_rate", "no-effectors", "no-core-store"],
 )
-def test_a_warmth_file_missing_one_of_its_modules_members_is_refused_not_a_crash(edit, field):
+def test_a_warmth_file_missing_one_of_its_modules_members_is_refused_not_a_crash(edit, code, field):
     """Delta 3 Architecture B-1: ``Warmth.check`` reads its effectors by name, and registration called it before it
     held the file's stores and effectors to the module's, so a file missing one raised a bare ``KeyError`` at the
     gate. Plant: call ``module.check`` before the member sets in ``registry._need`` (red: ``KeyError``)."""
@@ -960,7 +962,7 @@ def test_a_warmth_file_missing_one_of_its_modules_members_is_refused_not_a_crash
     edit(document)
     with pytest.raises(Refused) as refused:
         inputs.needs({"warmth": document}, tick_us=T3.tick_us)
-    assert refused.value.field == field, refused.value
+    assert (refused.value.code, refused.value.field) == (code, field), refused.value
 
 
 @pytest.mark.parametrize(
@@ -1096,6 +1098,34 @@ def test_a_skin_under_any_accepted_file_stays_physical_without_raising():
         sim.step([])
         skin = _points(sim, SKIN)
         assert np.all((skin >= 0.0) & (skin <= 10_000.0)), skin
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=StoreBoundExceeded,
+    reason="the step that limits admissible states to survivable ones: the format accepts a metabolic floor no body "
+    "survives, so the core leaves its store's bounds and every tick from then on rolls back (Known gap "
+    "`an-accepted-warmth-file-can-heat-the-core-past-its-bound`)",
+)
+def test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds():
+    """Known gap an-accepted-warmth-file-can-heat-the-core-past-its-bound (3b delta 4 Trust D4-SF1): a metabolic
+    floor of 1e9 W, which a wire scale of 1/1000 lets the format accept, heats the core past 10,000 K at tick 18, and
+    the guard raises. Green when registration refuses such a range or the body stays within its stores' bounds. A skin
+    breach fails it outright, so the skin's gate (O288) can't hold this one. Plants: drop the store's bound check (red:
+    AssertionError on the core, not an XPASS); a skin breach instead (red: AssertionError, not this raises=)."""
+    document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
+    _range("metabolic_rate", 1e9, 2e9)(document)
+    document["effectors"]["metabolic_rate"]["wire_scale"] = {"num": 1, "den": 1000}
+    needs = inputs.needs({"warmth": document}, tick_us=T3.tick_us)
+    sim = Simulation.from_documents(documents(), dx_m=0.2, config=T3, needs=needs, laws=DEFAULT_LAWS, rows=())
+    try:
+        sim.step([join(1, tick=sim.tick, key="runner_a")])
+        for _ in range(40):
+            sim.step([])
+            core = _points(sim, "warmth.core")
+            assert np.all((core >= 0.0) & (core <= 10_000.0)), core
+    except SkinBoundExceeded as skin:
+        raise AssertionError(f"the skin, not the core, left its bounds: {skin}") from skin
 
 
 @pytest.mark.parametrize("scale", [0.4, 1e-3])

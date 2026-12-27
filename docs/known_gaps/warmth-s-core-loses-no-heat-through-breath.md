@@ -15,11 +15,16 @@ latent, `eres = 0.017251·rm·(5.8662 - p_a)` (p_a in kPa; 5.8662 kPa is 44 mmHg
 `cres = 0.0014·rm·(34 - t_a)·ata·ff`, both in W/m². Warmth's plant books the heat made and the conduction to the skin
 and nothing through the airway. The world has no humidity, so `p_a` has no source.
 
-The size, derived (3b delta 2, BF3e-1, recomputed by the author and the coordinating session): at the idle state, 123.6 W
-made over 2.007 m² (rm 61.58 W/m²), in `tissue.yaml`'s 20 °C air at sea level (ata = 1; the scan never sets ff, assumed 1 here), the loss is 12.4 W at
-50% relative humidity, 10.1% of the heat made (latent 10.0 W, dry 2.4 W); 9.9 W saturated; 14.9 W dry. The plant
-therefore lacks a 12.4 W sink on the core, a tenth of the idle heat flow, so its regulated idle state (O284) sits
-warmer than Gagge's model would put it, and an agent learning the cost of cold air learns it without breath's share.
+The size, derived (3b delta 2, BF3e-1, recomputed by the author and the coordinating session): at the idle state,
+123.6 W made over 2.007 m² (rm 61.58 W/m²), in `tissue.yaml`'s 20 °C air at sea level (ata = 1; the scan never sets
+ff, assumed 1 here), the loss is 12.4 W at 50% relative humidity, 10.1% of the heat made (latent 10.0 W, dry 2.4 W);
+9.9 W saturated; 14.9 W dry. The plant therefore lacks a 12.4 W sink on the core, a tenth of the idle heat flow.
+
+The error lands in the controller's effort, not in the temperatures it regulates (3b delta 4 BF4-1, the idle state
+re-solved with the terms at 50% RH, rerun by the author): the core moves 59 mK and the skin 33 mK, but the stand-in
+shivers 13.3 W more (136.9 W against 123.6 W, +10.7%), and the sink grows to 13.8 W with it. An agent learning the cost
+of cold air learns it without breath's share, and the step that closes this gap measures the metabolic command, not
+the idle temperatures.
 
 `breathe` is out of body vocabulary v1 (O173 R3); that rules the action, not this heat loss. A step that adds these
 terms moves the idle initials and re-derives the core's quantum (`body-rows-quanta-are-set-by-unsurvivable-states`).
