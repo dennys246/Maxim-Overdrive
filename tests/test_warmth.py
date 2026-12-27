@@ -938,6 +938,10 @@ def _range(
     return edit
 
 
+def _core_bounds(lo: float, hi: float) -> Callable[[dict[str, Any]], None]:
+    return lambda doc: doc["stores"]["core"].__setitem__("bounds", [lo, hi])  # the initial, 309.75 K, stays inside
+
+
 def _drop_section(section: str) -> Callable[[dict[str, Any]], None]:
     return lambda doc: doc.pop(section)
 
@@ -949,7 +953,7 @@ def _drop_section(section: str) -> Callable[[dict[str, Any]], None]:
         (_drop("effectors", "sweat_rate"), RefusalCode.DANGLING_REFERENCE, "effectors"),
         (_drop("effectors", "metabolic_rate"), RefusalCode.DANGLING_REFERENCE, "effectors"),
         (_drop_section("effectors"), RefusalCode.DANGLING_REFERENCE, "effectors"),
-        # refused before the member sets, by the store's own schema: green with either order (the commit says so)
+        # refused before the member sets, by NeedFile.from_document ("declares no store"): green with either order
         (_drop("stores", "core"), RefusalCode.MISSING_FIELD, "stores"),
     ],
     ids=["no-skin_blood_flow", "no-sweat_rate", "no-metabolic_rate", "no-effectors", "no-core-store"],
@@ -991,6 +995,12 @@ def test_a_warmth_file_missing_one_of_its_modules_members_is_refused_not_a_crash
         # so neither a check on the range's top nor one on the initial passes them
         (_range("sweat_rate", -1.0, 5.0, initial=0.0), RefusalCode.OUT_OF_RANGE, "sweat_rate"),
         (_range("metabolic_rate", -1e-9, 300.0, initial=100.0), RefusalCode.OUT_OF_RANGE, "metabolic_rate"),
+        # delta 5 Trust D5-SF1 route d (O289): bounds narrowed to the body's own range passed, and the stand-in drove
+        # the core across them (a set point of 311 K under [0, 309.76] at tick 64; 300 K over [309.75, 10000] at tick
+        # 2); one widened past core_temperature's valid range, 0-10,000 K (sem_stimuli.md §2.2), passed too
+        (_core_bounds(0.0, 309.76), RefusalCode.OUT_OF_RANGE, "bounds"),
+        (_core_bounds(309.75, 10_000.0), RefusalCode.OUT_OF_RANGE, "bounds"),
+        (_core_bounds(0.0, 100_000.0), RefusalCode.OUT_OF_RANGE, "bounds"),
     ],
 )
 def test_a_warmth_file_its_law_cannot_run_on_is_refused_at_registration(edit, code, field):
@@ -1100,32 +1110,99 @@ def test_a_skin_under_any_accepted_file_stays_physical_without_raising():
         assert np.all((skin >= 0.0) & (skin <= 10_000.0)), skin
 
 
+def _warmth_world(edit: Callable[[dict[str, Any]], None]) -> Simulation | None:
+    """A world whose warmth file is the shipped one with ``edit`` applied and runner_a joined, or ``None`` when
+    registration refuses the file: the red gates below count a refusal as their bar met, so the step that refuses
+    such files flips them as surely as one that bounds the body (3b delta 5 Architecture D5-1)."""
+    document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
+    edit(document)
+    try:
+        needs = inputs.needs({"warmth": document}, tick_us=T3.tick_us)
+    except Refused:
+        return None
+    sim = Simulation.from_documents(documents(), dx_m=0.2, config=T3, needs=needs, laws=DEFAULT_LAWS, rows=())
+    sim.step([join(1, tick=sim.tick, key="runner_a")])
+    if 1 not in sim.checkpoint().bodies.points.get("warmth.core", {}):  # type: ignore[attr-defined]
+        raise RuntimeError("runner_a's join did not land")  # a precondition: never a red gate's raises=
+    return sim
+
+
+def _commanded_ceiling(doc: dict[str, Any]) -> None:
+    _range("metabolic_rate", 0.0, 1e12, initial=123.6)(doc)
+    doc["effectors"]["metabolic_rate"]["wire_scale"] = {"num": 1, "den": 2**31 - 1}
+    doc["stand_in"]["shivering"]["value"] = 1e12
+    doc["stand_in"]["core_set_point"]["value"] = 400.0
+
+
+def _metabolic_floor(doc: dict[str, Any]) -> None:
+    _range("metabolic_rate", 1e9, 2e9)(doc)
+    doc["effectors"]["metabolic_rate"]["wire_scale"] = {"num": 1, "den": 1000}
+
+
 @pytest.mark.xfail(
     strict=True,
     raises=StoreBoundExceeded,
-    reason="the step that limits admissible states to survivable ones: the format accepts a metabolic floor no body "
-    "survives, so the core leaves its store's bounds and every tick from then on rolls back (Known gap "
+    reason="The viability law's design step (checklists.md, O289) refuses at registration an effector "
+    "range whose command no body survives. Today the format accepts a metabolic floor or commanded ceiling that heats "
+    "the core past its store's bound, and the tick rolls back (Known gap "
     "`an-accepted-warmth-file-can-heat-the-core-past-its-bound`)",
 )
 def test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds():
-    """Known gap an-accepted-warmth-file-can-heat-the-core-past-its-bound (3b delta 4 Trust D4-SF1): a metabolic
-    floor of 1e9 W, which a wire scale of 1/1000 lets the format accept, heats the core past 10,000 K at tick 18, and
-    the guard raises. Green when registration refuses such a range or the body stays within its stores' bounds. A skin
-    breach fails it outright, so the skin's gate (O288) can't hold this one. Plants: drop the store's bound check (red:
-    AssertionError on the core, not an XPASS); a skin breach instead (red: AssertionError, not this raises=)."""
-    document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
-    _range("metabolic_rate", 1e9, 2e9)(document)
-    document["effectors"]["metabolic_rate"]["wire_scale"] = {"num": 1, "den": 1000}
-    needs = inputs.needs({"warmth": document}, tick_us=T3.tick_us)
-    sim = Simulation.from_documents(documents(), dx_m=0.2, config=T3, needs=needs, laws=DEFAULT_LAWS, rows=())
-    try:
-        sim.step([join(1, tick=sim.tick, key="runner_a")])
-        for _ in range(40):
-            sim.step([])
-            core = _points(sim, "warmth.core")
-            assert np.all((core >= 0.0) & (core <= 10_000.0)), core
-    except SkinBoundExceeded as skin:
-        raise AssertionError(f"the skin, not the core, left its bounds: {skin}") from skin
+    """Known gap an-accepted-warmth-file-can-heat-the-core-past-its-bound (3b delta 4 Trust D4-SF1, delta 5 Trust
+    D5-SF1): a metabolic floor of 1e9 W at a wire scale of 1/1000 heats the core past 10,000 K at tick 18, and a
+    commanded ceiling of 1e12 W (shivering 1e12 W/K2, the core set point 400 K) at tick 2; the guard raises. One fix
+    closes both, so they flip together. Met when registration refuses each file, or the core stays inside its bounds
+    for 40 ticks. A skin breach fails it outright, so the skin's gate (O288) can't hold it. Plants: drop the store's
+    bound check (red: AssertionError on the core, not an XPASS); refuse a metabolic range over 1e7 W in
+    ``Warmth.check`` (XPASS: the refusal meets the bar); a skin breach instead (red: AssertionError)."""
+    for edit in (_metabolic_floor, _commanded_ceiling):
+        sim = _warmth_world(edit)
+        if sim is None:
+            continue
+        try:
+            for _ in range(40):
+                sim.step([])
+                core = _points(sim, "warmth.core")
+                assert np.all((core >= 0.0) & (core <= 10_000.0)), (edit.__name__, core)
+        except SkinBoundExceeded as skin:
+            raise AssertionError(f"{edit.__name__}: the skin, not the core, left its bounds: {skin}") from skin
+
+
+def _cut_off(doc: dict[str, Any]) -> None:
+    doc["params"]["passive_conductance"]["value"] = 0.0
+    doc["stand_in"]["basal_blood_flow"]["value"] = 0.0
+    doc["stand_in"]["dilation"]["value"] = 0.0
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="The viability law's design step (checklists.md, O289) refuses at registration a coupling "
+    "that leaves the core no path to the skin. Today the format accepts one, and the core keeps every joule it makes "
+    "(Known gap `an-accepted-warmth-file-can-cut-the-core-off-from-the-skin`)",
+)
+def test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin():
+    """Known gap an-accepted-warmth-file-can-cut-the-core-off-from-the-skin (3b delta 5 Physics D5-1): passive
+    conductance 0 and a stand-in with no basal flow and no dilation leave the core no path out, at the shipped
+    ranges, so it warms at 6.44e-4 K/s and passes 10,000 K about 174 days after the join. The breach is too slow to
+    step to, and any faster case raises the metabolic floor, which the range fix would refuse and so flip this gate
+    with the cut still open. So the bar is the cut itself: over 100 ticks after the join, the core sheds more of the
+    heat made than rounding can account for, 100 ticks times one ulp of the core times its heat capacity (1.0e-6 J;
+    the cut sheds 3.4e-8 J of 1,229 J, the shipped coupling 1,236 J). Met too when registration refuses the file.
+    Plants: restore the shipped coupling (XPASS); refuse a zero passive conductance in ``Warmth.check`` (XPASS)."""
+    sim = _warmth_world(_cut_off)
+    if sim is None:
+        return
+    start = float(_points(sim, "warmth.core")[0])  # preconditions raise RuntimeError, never this raises= (delta 5)
+    ledgers = [sim.step([]).ledger for _ in range(100)]
+    if any(1 not in ledger for ledger in ledgers):
+        raise RuntimeError("a tick booked nothing for runner_a")
+    made = math.fsum(ledger[1]["metabolic"] for ledger in ledgers)
+    floor = 100 * HUMAN.thermal.core_capacity_j_k * math.ulp(start)
+    if not made > floor:
+        raise RuntimeError(f"the body made {made} J, no more than rounding ({floor} J): nothing to shed")
+    kept = HUMAN.thermal.core_capacity_j_k * (float(_points(sim, "warmth.core")[0]) - start)
+    assert made - kept > floor, (made, kept)
 
 
 @pytest.mark.parametrize("scale", [0.4, 1e-3])

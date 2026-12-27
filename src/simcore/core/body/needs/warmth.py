@@ -50,6 +50,7 @@ METABOLIC = "metabolic_rate"  # W
 BLOOD_FLOW = "skin_blood_flow"  # L/min
 SWEAT = "sweat_rate"  # g/min
 EXCHANGE = "skin"  # the exchange into tissue.skin, `warmth.skin`
+CORE_TOP_K = 10_000.0  # core_temperature's valid range is 0-10,000 K (sem_stimuli.md §2.2): its store's bounds, exactly
 _G_PER_KG, _S_PER_MIN = 1000.0, 60.0
 _PARAMS = {  # what the plant reads, each in its unit and on the range its law is defined on (Trust S1)
     "blood_conductance": Constant("W/K per L/min", lo_open=True),
@@ -117,6 +118,10 @@ class Warmth:
         if set(file.exchanges) != {EXCHANGE} or exchange is None or exchange.target != SKIN:
             message = f"{what}: its plant writes one exchange, {EXCHANGE!r} into {SKIN}, not {sorted(file.exchanges)}"
             raise Refused(message, code=RefusalCode.DANGLING_REFERENCE, field="exchanges")
+        bounds = file.stores[CORE].bounds
+        if (bounds.lo, bounds.hi) != (0.0, CORE_TOP_K):  # physical impossibility only (bodies.md §8.1, O289)
+            message = f"{what}: store {CORE}'s bounds must be [0, {CORE_TOP_K:g}] K, not [{bounds.lo:g}, {bounds.hi:g}]"
+            raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="bounds")
         for name in (BLOOD_FLOW, SWEAT, METABOLIC):  # a rate the plant books: never below zero (delta 2 Trust D2-SF1)
             r = file.effectors[name].range
             if r.lo < 0.0:

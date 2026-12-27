@@ -20,11 +20,12 @@ The size, derived (3b delta 2, BF3e-1, recomputed by the author and the coordina
 ff, assumed 1 here), the loss is 12.4 W at 50% relative humidity, 10.1% of the heat made (latent 10.0 W, dry 2.4 W);
 9.9 W saturated; 14.9 W dry. The plant therefore lacks a 12.4 W sink on the core, a tenth of the idle heat flow.
 
-The error lands in the controller's effort, not in the temperatures it regulates (3b delta 4 BF4-1, the idle state
-re-solved with the terms at 50% RH, rerun by the author): the core moves 59 mK and the skin 33 mK, but the stand-in
-shivers 13.3 W more (136.9 W against 123.6 W, +10.7%), and the sink grows to 13.8 W with it. An agent learning the cost
-of cold air learns it without breath's share, and the step that closes this gap measures the metabolic command, not
-the idle temperatures.
+The error lands mostly in the controller's effort (3b delta 4 BF4-1, the idle state re-solved with the terms at
+50% RH, rerun by the author): the stand-in shivers 13.3 W more (136.9 W against 123.6 W, +10.7%), and the sink grows
+to 13.8 W with it. The temperatures move less, but an agent can feel the core's: 59 mK is about six quanta of
+`core_temperature` (0.01 °C), while the skin's 33 mK is under one of `tissue_temperature`'s (0.2 °C) (delta 5 D5-2).
+An agent learning the cost of cold air learns it without breath's share, and the step that closes this gap measures
+the metabolic command and the core's row, not the skin's.
 
 `breathe` is out of body vocabulary v1 (O173 R3); that rules the action, not this heat loss. A step that adds these
 terms moves the idle initials and re-derives the core's quantum (`body-rows-quanta-are-set-by-unsurvivable-states`).

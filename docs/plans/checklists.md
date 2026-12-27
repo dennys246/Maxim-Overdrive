@@ -1024,6 +1024,21 @@ each a test its part writes:
 - Maxim's review of `embeddable_agent_DRAFT.md` (O36; fired 2026-11-19, folded in npcs v3.2; its delta review in v3.3,
   its review of v5 in v3.4).
 
+## The viability law (`../design/bodies.md` §8.1's later law; O289)
+
+A design step first, reviewed with Physics and Bio-faithful among its lenses. It lands before the rows whose values a
+body plant law writes (today `tissue_temperature` and `core_temperature`) join a real NPC: agents part 8,
+`agents-host` (`../design/reviews/agents_audit/audit.md`:111); `held_type` and `held_charged` don't wait. Part 1's
+thermal row goldens are re-quantized here, as O288's bump does (O289).
+- **Lethal limits from physiological sources:** the core's and the skin's survivable ranges, each cited, never a round
+  number; viability (hypothermia, death) is this law's outcome, never a store's bound (§8.1).
+- **Refusal at registration:** an effector range whose command no body survives, and a coupling that leaves the core
+  no path to the skin at every flow the ranges allow. Both strict red gates flip and are removed:
+  `tests/test_warmth.py::test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds` and
+  `tests/test_warmth.py::test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin`.
+- **The body rows' quanta:** both bounds are re-derived over survivable states only
+  (`body-rows-quanta-are-set-by-unsurvivable-states`).
+
 ## The SEM stimulus laws (with `tissue_temperature`, before Phase 4; `sem_stimuli.md` v5 §2.3, §3.1, §8)
 
 Moved out of the design by the owner's split (2026-11-21). Each item is a test to write; numbers marked **D** were

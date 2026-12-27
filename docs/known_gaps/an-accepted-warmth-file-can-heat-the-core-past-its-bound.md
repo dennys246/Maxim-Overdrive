@@ -2,25 +2,30 @@
 version: 1
 id: an-accepted-warmth-file-can-heat-the-core-past-its-bound
 slug: an-accepted-warmth-file-can-heat-the-core-past-its-bound
-title: An accepted warmth file can heat the core past its store's bound, and every tick from then on rolls back.
+title: An accepted warmth file's effector range can heat the core past its store's bound, or to a state no body survives.
 date: '2026-12-26'
 kind: trust boundary
 gate: tests/test_warmth.py::test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds
-closes_at: 'the step that limits admissible states to survivable ones (`body-rows-quanta-are-set-by-unsurvivable-states`), which refuses at registration an effector range no body survives, or bounds the plant so its stores stay inside their bounds'
+closes_at: 'the viability law''s design step (`docs/plans/checklists.md`, O289), which refuses at registration an effector range whose command no body survives'
 ---
-**An accepted warmth file can heat the core past its store's bound, and every tick from then on rolls back.** The
-format holds each effector's range to its wire scale and to no physiological limit, so a `metabolic_rate` floor of 1e9 W
-with a wire scale of 1/1000 is accepted (3b delta 4 Trust D4-SF1, measured by the reviewer and rerun by the author).
-The core passes its store's 10,000 K bound at tick 18 after the join; `need_laws`'s store check raises
-`StoreBoundExceeded`, the tick rolls back, and so does every later one, so the world stops advancing. A floor of
-1e11 W at a wire scale of 1/(2³¹−1) breaks the bound at the join's tick. The shipped wire scale, 1000/1, refuses a
-range past 2.147e6 W (the wire's i32, rerun by the author); a range of [1e6, 2e6] W holds below the bound, radiation
-keeping the skin near 1,866 K, for 30,000 ticks (the reviewer's run).
+**An accepted warmth file's effector range can heat the core past its store's bound, or to a state no body
+survives.** The format holds each effector's range to its wire scale and to no physiological limit. Measured by the
+reviewers (3b delta 4 Trust D4-SF1; delta 5 Trust D5-SF1, BF5-1) and rerun by the author:
+- **A floor:** `metabolic_rate` [1e9, 2e9] W at a wire scale of 1/1000 passes the core's 10,000 K bound at tick 18
+  (10,189.7 K); [1e11, 1e12] W at 1/(2³¹−1) breaks it at the join's tick.
+- **A commanded ceiling:** [0, 1e12] W at 1/(2³¹−1), with `shivering` 1e12 W/K² and the core set point at 400 K,
+  breaks it at tick 2 (550,809.9 K). The shipped 400 W ceiling clips the same stand-in: 200 ticks at 309.78 K.
+- **No raise, no survivor:** the shipped scale, 1000/1, refuses a range past 2.147e6 W (the wire's i32), but
+  [1e6, 2e6] W never raises: the core climbs past 1,600 K by tick 3,000 toward about 3,620 K, the skin near 1,866 K,
+  and agents keep sensing and learning from a body no one survives.
 
-This is the hot side of the same missing limit as the skin's cold side (`sweat-evaporates-whatever-the-air-holds`,
-red gate `test_a_skin_under_any_accepted_file_stays_physical_without_raising`), but the evaporative cap (O288) does
-not close it: the heat is made, not evaporated. Its red gate fails outright on a skin breach, so the skin's gate can't
-hold it. The data files are authored, not client input, so the exposure is a modder's file or a slip in
-`data/needs/`, not a player; the cost is a stalled world, never a corrupted one, since the tick rolls back whole.
-The owner ruled (2026-12-26) this gap and its strict red gate over a refusal at registration, which needs the
-survivable limits its closing step defines.
+When the bound breaks, `need_laws`'s store check raises `StoreBoundExceeded` and the tick rolls back whole, leaving no
+state behind (Trust measured the checkpoint identical across retries). Under the host's `Recorder` the log closes, so
+a recorded session stalls; a bare `Simulation` whose join tick broke advances without the body (Trust D5-N2). A
+need's file loads only from the game's data directory, so the exposure is a modder's file or a slip in `data/needs/`,
+not a player.
+
+The evaporative cap (O288) closes none of it: the heat is made, not evaporated. Two other routes reach the same
+bound: a cut coupling, its own gap (`an-accepted-warmth-file-can-cut-the-core-off-from-the-skin`), and a store's
+narrowed bounds, which `Warmth.check` refuses (O289). The owner ruled (2026-12-26) a gap and a strict red gate over a refusal at
+registration, which needs survivable limits; O289 gives them the viability law's step.
