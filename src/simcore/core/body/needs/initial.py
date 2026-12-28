@@ -1,7 +1,9 @@
 """A joining body's ``body_points`` values (`bodies.md` §8.2; `boundaries.md` §6.2): what a join's stage 2 sets.
 
 Each store starts at its archetype's initial value, or the body instance's override (its cradle's past); each effector
-at its archetype's initial (O214 R2); each running sum and the period's ticks at zero; each plant input at 1. A store
+at its archetype's initial (O214 R2); each running sum and the period's ticks at zero; each exchange at its archetype's
+initial per m² times each point's area (bodies.md §8.2); each plant input at 1. A body law's field is its law's to
+start (`body.tissue`), not the join's. A store
 over a site set holds one value per point of the archetype's set, a whole-body one a single value. Refused, before the
 join writes anything: an archetype with no initial value for a registered store or effector (Bio-faithful SF-B, Executor
 X2), an override naming no registered store, or one outside its store's bounds (Trust S6).
@@ -9,13 +11,15 @@ X2), an override naming no registered store, or one outside its store's bounds (
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 
 import numpy as np
 
 from simcore.core.acts import ActionRefused
 from simcore.core.body.need_files import WHOLE_BODY
-from simcore.core.body.needs.registry import PERIOD, SUM, Array, NeedRegistry, field_name
+from simcore.core.body.needs.module import Array
+from simcore.core.body.needs.registry import PERIOD, SUM, NeedRegistry, field_name
 from simcore.core.body.spec import Archetype
 from simcore.core.refusals import RefusalCode
 
@@ -41,9 +45,23 @@ def initial_values(
             values[field_name(n, e)] = np.full(1, _initial(effector.initial, archetype.name, f"{n}.{e}"))
             values[field_name(n, e, SUM)] = np.zeros(1)
         values[field_name(n, *PERIOD)] = np.zeros(1)  # a joiner has lived none of the period yet
+        for x, exchange in f.exchanges.items():
+            per_m2 = _initial(exchange.initial, archetype.name, f"{n}.{x}")
+            values[field_name(n, x)] = per_m2 * np.array([p.area_m2 for p in archetype.skin])  # skin: the registry's
         for p in f.plant_inputs:
             values[field_name(n, p)] = np.ones(1)
     return values
+
+
+def joined_heat_j(registry: NeedRegistry, archetype: Archetype, values: Mapping[str, Array]) -> float:
+    """What a join brings into the `bodies` ledger besides tissue's skin, J above 0 °C (bodies.md §8.2, O277
+    amendment 7): each need's stores as its module states their heat, and every exchange's initial, heat in flight."""
+    parts: list[float] = []
+    for need in registry.needs:
+        stores = {s: values[field_name(need.name, s)] for s in need.file.stores}
+        parts.append(need.module.content_j(stores, archetype))
+        parts.extend(math.fsum(values[field_name(need.name, x)]) for x in need.file.exchanges)
+    return math.fsum(parts)
 
 
 def _initial(initial: Mapping[str, float], archetype: str, what: str) -> float:

@@ -73,17 +73,29 @@ class LoadEffect:
 
 class StoreReader(Protocol):
     """The body store as a per-tick law reads it (`simcore.core.body.store`, behind ``body-protected``, so a law sees
-    only this): each actor's row of a ``body_points`` field, read-only, actors in ascending ``actor_id``."""
+    only this): each actor's row of a ``body_points`` field, read-only, actors in ascending ``actor_id``; whether an
+    actor has a row of a field yet (a joiner has none of a body law's until that law makes it); and the actor's
+    archetype, by its 1-based number, the content a body law's constants come from."""
 
     def actors(self) -> tuple[int, ...]: ...
 
     def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]: ...
 
+    def has(self, field: str, actor_id: int) -> bool: ...
+
+    def archetype(self, actor_id: int) -> int: ...
+
 
 class StoreDraft(StoreReader, Protocol):
-    """The store's open window as the narrowed per-tick law writes it (sem_stimuli.md §7.1, O195)."""
+    """The store's open window as the narrowed per-tick law writes it (sem_stimuli.md §7.1, O195): a row, or a
+    joiner's first row of a field the applier doesn't write; and the `bodies` ledger's terms, booked as the law moves
+    heat across a body's boundary (bodies.md §8.2)."""
 
     def writable(self, field: str, actor_id: int) -> npt.NDArray[np.float64]: ...
+
+    def create(self, field: str, actor_id: int, points: int) -> npt.NDArray[np.float64]: ...
+
+    def book(self, term: str, actor_id: int, joules: float) -> None: ...
 
 
 @dataclass(frozen=True)

@@ -219,6 +219,8 @@ _NAMES_CORE = frozenset({
     "numpy.ones", "numpy.all", "numpy.rint", "contextlib.AbstractContextManager",  # 5b: legs, needs, wire rows
     "numpy.repeat", "numpy.stack", "numpy.tile",  # 6.0b: a fuel object's segment and node rows, built whole
     "numpy.flatnonzero", "itertools.chain",  # 6.0b: the overlap broad phase's candidates; lazy construction
+    "numpy.spacing",  # 5b PR (3b): the tissue law's steady solve stops within a few ulps of its root
+    "numpy.empty",  # 5b PR (3b): digest member 8's empty <f8 array (AD-1)
 })  # fmt: skip
 
 # the file gate: paths, and strict YAML through a SafeLoader subclass

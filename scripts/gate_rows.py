@@ -41,6 +41,7 @@ GATE_MODULES = (
     "src/simcore/core/intents.py",
     "src/simcore/core/chemistry.py",
     "src/simcore/core/fuel_fields.py",
+    "src/simcore/core/provenance.py",
     "src/simcore/core/fuel_closure.py",
     "src/simcore/core/fuel_composition.py",
     "src/simcore/core/fuel_thermal.py",
@@ -241,8 +242,6 @@ GATES: dict[str, Gate] = {
             "Element.convert",
             "Amounts",
             "Amounts.convert",
-            "Citation",
-            "Citation.convert",
             "names_once",
             "sums_to_one",
             "checked",
@@ -251,8 +250,17 @@ GATES: dict[str, Gate] = {
     },
     **{
         f"src/simcore/core/fuel_fields.py::{n}": Gate(_V, _FUEL, "no input")
-        for n in ("Element.bad", "Amounts.bad", "Citation.bad", "dangling")
+        for n in ("Element.bad", "Amounts.bad", "dangling")
     },
+    # the one provenance vocabulary and its citation text (world_model §1.1, O281)
+    **{
+        f"src/simcore/core/provenance.py::{n}": Gate(_V, "tests/test_provenance.py", "meets")
+        for n in ("Citation", "Citation.convert", "admitting")
+    },
+    "src/simcore/core/provenance.py::Citation.bad": Gate(_V, "tests/test_provenance.py", "no input"),
+    # what a replay identity digests, a document less its citations (O286): views of a read document, not readers
+    "src/simcore/core/provenance.py::uncited": Gate(_V, "tests/test_provenance.py", "no input"),
+    "src/simcore/core/schema.py::cited": Gate(_V, "tests/test_provenance.py", "no input"),
     **{
         f"src/simcore/core/chemistry.py::{n}": Gate(_V, _FUEL, "meets")
         for n in ("Component", "Species", "Reaction", "Cutoff", "Chemistry")
@@ -350,6 +358,7 @@ GATES: dict[str, Gate] = {
     "src/simcore/core/inputs.py::build": Gate(_V, _INPUTS, "meets"),
     "src/simcore/core/inputs.py::WorldDocuments": Gate(_V, _INPUTS, "no input"),
     "src/simcore/core/inputs.py::WorldInputs": Gate(_V, _INPUTS, "no input"),
+    # the shipped needs' files (5b PR 3b): each read by the need file's format, one for each shipped need and no other
     # their identity (6c delta, O153): values built from documents already read, compared and shown, never parsed
     **{
         f"src/simcore/core/inputs.py::{n}": Gate(_V, _INPUTS, "no input")

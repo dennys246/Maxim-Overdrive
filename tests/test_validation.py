@@ -32,12 +32,15 @@ from simcore.adapters.loaders import (
     load_materials,
     load_need_file,
     load_recipes,
+    load_tissue,
     load_world_limits,
     read_yaml,
 )
 from simcore.adapters.sem import bridge
 from simcore.core import damage, physics, reductions, regions
 from simcore.core.agent_data import AGENT_STREAMS, THOUGHT_BUDGET, WORKER_LIMITS
+from simcore.core.body.need_files import NEED_FILE
+from simcore.core.body.reservoir import TISSUE
 from simcore.core.body.spec import ARCHETYPE
 from simcore.core.chemistry import CHEMISTRY, Chemistry, Component, Cutoff, Reaction, Species, Transition
 from simcore.core.config import T3
@@ -966,6 +969,8 @@ def _reader_of(rel: str) -> tuple[Callable[[Path], object], int] | None:
         "materials/chemistry.yaml": (load_chemistry, CHEMISTRY.version),
         "world/actions.yaml": (load_action_limits, ACTION_LIMITS.version),
         "world/limits.yaml": (load_world_limits, WORLD_LIMITS.version),
+        "world/tissue.yaml": (load_tissue, TISSUE.version),
+        "needs/warmth.yaml": (load_need_file, NEED_FILE.version),
         # agents part 2 (ST-S5): data/agents/'s files, each through its gate
         "agents/worker.yaml": (load_worker_limits, WORKER_LIMITS.version),
         "agents/thought_budget.yaml": (load_thought_budget, THOUGHT_BUDGET.version),

@@ -34,6 +34,7 @@ from simcore.core.agent_data import (
     WorkerLimits,
 )
 from simcore.core.body.need_files import COUPLING_FILE, NEED_FILE, CouplingFile, NeedFile
+from simcore.core.body.reservoir import TISSUE, Reservoir
 from simcore.core.body.spec import ARCHETYPE, BODY_INSTANCE, Archetype, BodyInstance
 from simcore.core.chemistry import CHEMISTRY, Chemistry
 from simcore.core.config import T3
@@ -140,6 +141,7 @@ SAMPLES: dict[str, tuple[Format, dict[str, Any], Callable[[Any], object]]] = {
     "chemistry": (CHEMISTRY, _yaml("tests/fixtures/fire/chemistry.yaml"), Chemistry.from_document),
     "recipe": (RECIPE, _recipe_sample(), Recipe.from_document),
     "world limits": (WORLD_LIMITS, _yaml("data/world/limits.yaml"), WorldLimits.from_document),
+    "tissue reservoir": (TISSUE, _yaml("data/world/tissue.yaml"), Reservoir.from_document),
     # the log's header (6c, O123): its first line, the one document of the log a schema reads whole
     "intent log": (INTENT_LOG, _log_header_sample(), Header),
     # 5b's data (bodies.md §5.1, O176): item types and their numbers

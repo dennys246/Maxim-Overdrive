@@ -327,7 +327,7 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 | `data/world/limits.yaml` | v0 | `load_world_limits` | §1.3's limits and the 2 mm slab floor |
 
 - **Provenance:** densities, kinetics, floors, heats, yields, void and bulk density each need a closed record
-  (`primary`, `secondhand`, `derived`, `engineering`); a remembered value can't enter, and neither can an uncited
+  (`world_model.md` §1.1, no `unsourced`); a remembered value can't enter, and neither can an uncited
   composition.
 - **Closure** (fire_model §9.1): each component and species is a formula (CIAAW 2024 weights), mass fractions, or
   `solved`, fixed by the move (a reaction, or a transition at yield 1) that knows it best, error carried down chains;

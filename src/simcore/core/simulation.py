@@ -13,8 +13,9 @@ log with the simulation actually built rather than with a description of it.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
+from types import MappingProxyType
 
 from simcore.core import fields
 from simcore.core.applier import Applier, Outcome
@@ -25,6 +26,8 @@ from simcore.core.body.needs.run import laws as need_laws
 from simcore.core.body.part import BodiesPart
 from simcore.core.body.paths import check_placements
 from simcore.core.body.spec import BODY_INSTANCE
+from simcore.core.body.store import SKIN
+from simcore.core.body.tissue import Tissue
 from simcore.core.body.world import BodyContent, BodySnapshot, BodyState, Event
 from simcore.core.checkpoint import Checkpoint, take
 from simcore.core.config import T3, SimConfig
@@ -67,6 +70,7 @@ class TickReport:
     work: WorkCounters
     digest: bytes
     lanes: tuple[tuple[str, bytes], ...] = ()  # each row lane's digest by name, in name order (sem_stimuli.md §5)
+    ledger: Mapping[int, Mapping[str, float]] = MappingProxyType({})  # the `bodies` terms it booked (bodies.md §8.2)
 
 
 class Clock:
@@ -168,13 +172,15 @@ class Simulation:
         and no other simulation can own them."""
         self._world, self._config, self._exposure, self._body = world, config, exposure, body
         self._events: tuple[Event, ...] = ()  # the last tick's bodies-part events, published with its frame
+        self._booked: Mapping[int, Mapping[str, float]] = MappingProxyType({})  # the last window's ledger terms
         if needs.tick_us != config.tick_us:
             raise ValueError(f"the need registry is at {needs.tick_us} us a tick, this world at {config.tick_us}")
         self._needs, self._fields = needs, (*fields.FIELDS, *needs.fields)
-        self._laws = (*laws, *need_laws(needs))  # §4.1: need laws in need order, then couplings
+        self._laws = (*laws, *_body_laws(body.content, needs))
         self._physics = physics = Physics(world.grid, self._laws, fields=self._fields)  # checks them
         ticking = [law for law in self._laws if law.cadence is Cadence.PER_TICK]
-        self._ticking = bool(ticking)  # every tick then runs: its per-tick laws step in its window
+        points = {f.name for f in self._fields if f.container == "body_points"}
+        self._ticking, self._ticking_store = _ticking_kinds(ticking, points)
         cells = {f.name for f in fields.cell_fields()}  # and copies the cells only for one that edits them (O195)
         self._ticking_cells = any(cells & set(law.writes) or fields.requests_of(law.name) for law in ticking)
         check_rows(rows)
@@ -319,7 +325,7 @@ class Simulation:
 
     def step(self, records: Iterable[Record]) -> TickReport:
         """Run one tick: apply its records in key order, then the per-tick laws, then physics if it is a physics tick,
-        in one window (``sem_stimuli.md`` §4.1). A tick with no record, no per-tick law and no physics is quiet.
+        in one window (``sem_stimuli.md`` §4.1). It runs on any of ``sim_core.md`` §4's four causes, else is quiet.
 
         The batch is read once and checked whole before any of it applies, so a bad batch raises ``ValueError`` and
         changes nothing, and a one-shot iterable loses no record. A tick that raises before its window commits changes
@@ -330,8 +336,7 @@ class Simulation:
         tick, batch = self._clock.tick, tuple(records)
         self._check_batch(tick, batch)
         physics = tick % self._config.physics_every == 0
-        busy = self._body.busy(tick, self._world.grid.topology_version)  # a body moves, a pilot ends, an item rests
-        runs = bool(batch) or physics or self._ticking or busy
+        runs = bool(batch) or physics or self._ticking or self._store_due() or self._busy(tick)  # O282's causes
         work = self._physics.start_tick()
         before = self._physics.builds()
         planned = self._body.navigation.tally.planning()
@@ -356,7 +361,19 @@ class Simulation:
             self._publish(tick, work)
         else:
             lanes = self._lane_digests()  # at rest: the state the last tick left
-        return TickReport(tick, outcomes, physics, substeps, work.reading(), digest, lanes)
+        # A quiet tick books nothing. No difference today (3b round-1 Executor N4, an equivalent mutant): a quiet
+        # tick follows only a window that booked nothing, as rows make cause (3) run and a leave drops its rows
+        # before the laws book. Kept so the report states its own contract, not O282's quiet-tick causes.
+        booked = self._booked if runs else MappingProxyType({})
+        return TickReport(tick, outcomes, physics, substeps, work.reading(), digest, lanes, booked)
+
+    def _store_due(self) -> bool:
+        """O282 (3): a per-tick store law is due this tick and its store holds a row."""
+        return self._ticking_store and bool(self._body.points.actors())
+
+    def _busy(self, tick: int) -> bool:
+        """O282 (4): the store's declared busy predicate (a body moves, a pilot ends, an item or a body rests)."""
+        return self._body.busy(tick, self._world.grid.topology_version)
 
     def _tick_digest(self, tick: int, batch: tuple[Record, ...], outcomes: tuple[Outcome, ...], work: Work) -> bytes:
         """The digest of the state ``tick`` left (§9), rehashing only the members it moved, every byte counted."""
@@ -395,9 +412,11 @@ class Simulation:
                     self._config.physics_seconds, refine=self._config.substep_refine, exposure=exposure.step(tick)
                 )
             self._physics.warm(exposure.values())  # the caches follow the state the tick ends in (§7)
+            t.points.check()  # last, inside the window: a refused store rolls the whole tick back
         self._exposure = exposure  # only once the window committed
         self._body.commit(t)
         self._events = tuple(t.events)
+        self._booked = MappingProxyType({a: MappingProxyType(terms) for a, terms in sorted(t.points.booked.items())})
         work.cells_copied += self._world.grid.cells_copied - copied  # open, views, revocations and commit
         return outcomes, substeps, lanes
 
@@ -491,3 +510,22 @@ def _lifecycle(record: Record) -> tuple[int, int] | None:
 
 def _part(body: BodyState, events: Sequence[Event]) -> BodiesPart:
     return BodiesPart.of(body, events)
+
+
+def _ticking_kinds(ticking: Sequence[Law], points: set[str]) -> tuple[bool, bool]:
+    """O282: whether a per-tick law with no store makes every tick run, and whether a store law (tissue, a need, a
+    coupling: it writes only ``body_points`` fields) is due every tick, running one while its store holds a row. A law
+    that writes both kinds is refused as the world is built, since O282 classes a law by one (AD-10)."""
+    if mixed := sorted(law.name for law in ticking if set(law.writes) & points and set(law.writes) - points):
+        raise ValueError(f"per-tick laws {mixed} write both body_points fields and others: O282 classes a law by one")
+    return any(not set(law.writes) & points for law in ticking), any(set(law.writes) & points for law in ticking)
+
+
+def _body_laws(content: BodyContent, needs: NeedRegistry) -> tuple[Law, ...]:
+    """§4.1's step 3: the tissue law over the world's archetypes and reservoir, landing every registered exchange into
+    its skin, then the needs and couplings. Both number the archetypes alike, from 1 as a body's row holds them."""
+    archetypes = tuple(content.archetypes.values())
+    tissue = Tissue(archetypes, content.reservoir, needs.exchanges_into(SKIN))
+    initials = {f"{n.name}.{x}": e.initial for n in needs.needs for x, e in n.file.exchanges.items()}
+    tissue.check_joins(initials, needs.tick_us / 1_000_000)
+    return (tissue, *need_laws(needs, archetypes=archetypes))

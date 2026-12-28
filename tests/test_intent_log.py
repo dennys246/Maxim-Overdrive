@@ -431,11 +431,11 @@ def test_the_header_is_its_formats_one_reader_and_round_trips():
 
 def test_the_header_carries_the_law_tuple_in_order_and_each_data_file_by_logical_name():
     doc: dict[str, Any] = _header_doc()
-    assert [law["name"] for law in doc["laws"]] == ["damage.loads", "heat", "damage.thermal"]
+    assert [law["name"] for law in doc["laws"]] == ["damage.loads", "heat", "damage.thermal", "tissue"]
     names = [entry["name"] for entry in doc["content"]]
     assert names == [
         "material table", "chemistry", "world limits", "action limits", "recipe", "body archetype", "item type",
-        "item type index",
+        "item type index", "tissue reservoir",
     ]  # fmt: skip
     assert (doc["vocabulary"], doc["tick_digest"], doc["body_instance"]) == (1, "sha256/raw-3", 1)
     assert str(doc["navigation"]).startswith("sha256/c14n-1:")

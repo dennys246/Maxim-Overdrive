@@ -1,14 +1,20 @@
 """Tier-1 replay (boundaries.md §6.2, §6.3) and bar 4 (sim_core.md §11): replay with ``maxim`` blocked gives an equal
 digest on every tick, from construction and from a checkpoint; and the replay golden (§12), committed under
 `tests/fixtures/replay/` in the directory of the log version that wrote it: `v0/` (6c) and `v1/` (5a) are kept as the
-reader's migration fixtures, their worlds refused since bodies (5b), and the current version's is the live golden.
+reader's migration fixtures, their worlds refused since bodies (5b); in `v2/`, `alley-raw2.log` (5b) and
+`alley-3a.log` (5b PR (3a)) are kept as refusal fixtures, and `alley.log` is the live golden.
 
 The golden is recorded in CI's pinned Linux image (O152, O153): across machines only the outcome class is promised
 (CLAUDE.md, "Determinism"), so its digests are asserted where every entry that changes a run's bits matches the
 recording's, and a Linux job on GitHub Actions requires every entry its image and lock fix to match, so a drifted
 image shows red. Regenerate it only on a recorded content or environment change, in a commit that says which (§6.3),
 with ``python -m tests.test_replay`` run inside a linux/amd64 ``ubuntu:26.04`` container on the locked stack, the
-image ``.github/workflows/test.yml`` pins.
+image ``.github/workflows/test.yml`` pins. The route that works on an arm64 Mac's Docker (2026-12-24): pack the tracked
+files, ``spikes/`` excluded, with ``COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs``; in the container install
+``python3.14`` and ``python3.14-venv``, and unpack with Python's ``tarfile`` (``extractall(..., filter="data")``),
+because GNU tar under amd64 emulation fails "Function not implemented" on almost every file; make a venv, install
+``-c constraints/py3.14.txt -e '.[dev]'``, record twice and ``cmp`` the two logs. Then run this file's golden test in
+the same image: its bits match there, so it asserts ``exact`` on every tick.
 """
 
 from __future__ import annotations
@@ -25,6 +31,7 @@ import numpy as np
 import pytest
 import yaml
 
+from maxim_overdrive import data
 from simcore.adapters.loaders import read_log_text, read_yaml
 from simcore.core import heat
 from simcore.core.config import T3
@@ -58,6 +65,8 @@ from tests._sim import world_of
 GOLDEN_IMAGE = ("ubuntu-26.04", "Linux-glibc-2.43")  # the runner test.yml pins, and its C library
 REPLAY = Path(__file__).resolve().parent / "fixtures" / "replay"
 GOLDEN = REPLAY / f"v{INTENT_LOG.version}" / "alley.log"  # the newest: its regeneration writes this directory
+# the game's needs (warmth), so a cross-machine comparison reaches the need laws and member 8 (5b PR (3b), F4)
+SHIPPED_NEEDS = data.needs(T3.tick_us)
 
 
 @pytest.fixture
@@ -369,7 +378,7 @@ def test_a_log_ending_mid_tick_replays_its_whole_ticks_and_reports_the_tail():
 def record_golden() -> str:
     """The scripted session, recorded with this machine's environment: the golden's text."""
     tape = Tape()
-    rec = Recorder(start(config=T3), root_id=ROOT_ID, segment=0, environment=capture(), sink=tape)
+    rec = Recorder(start(config=T3, needs=SHIPPED_NEEDS), root_id=ROOT_ID, segment=0, environment=capture(), sink=tape)
     run(rec, TICKS, session())
     return tape.text
 
@@ -388,7 +397,7 @@ def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
     one whose don't (an AVX-512 host, say) no digest is compared. On ``v0/``, X86_V2 and X86_V3 gave equal digests on
     every tick (``NPY_DISABLE_CPU_FEATURES``); on ``v1/`` that is unmeasured, as X86_V4 is (the known gap)."""
     log = read_log(read_log_text(GOLDEN))
-    result = replay(log, start(config=log.header.config), environment=capture())
+    result = replay(log, start(config=log.header.config, needs=SHIPPED_NEEDS), environment=capture())
     bits = [k for k in result.environment if k in BIT_ENTRIES]
     if _on_ci_linux():  # the image and the lock fix all but the host's CPU, which GitHub varies between runs
         image = [k for k in bits if k != "cpu_features"]
@@ -401,7 +410,7 @@ def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
 # Each older golden's refusal, exact: it fails if any reason goes. Both predate bodies (no body-instance version, no
 # navigation digest, vocabulary 0, 5b), sha256/raw-2 (5b), the celsius unit (O214 R5) and scene v2; v0 also
 # predates the SEM 5a half's registry reservations (O191) and chemistry v2 (O197), which v1 already carries.
-_OLD_GOLDEN_REFUSALS = "body_instance, content, navigation, registry, scene, tick_digest, vocabulary"
+_OLD_GOLDEN_REFUSALS = "body_instance, content, laws, navigation, registry, scene, tick_digest, vocabulary"
 
 
 @pytest.mark.parametrize("version", ["v0", "v1"])
@@ -420,10 +429,25 @@ def test_an_older_golden_reads_and_migrates_but_its_world_is_refused(version):
 def test_5bs_raw_2_golden_reads_but_its_world_is_refused():
     """sha256/raw-2 (5b) predates the debris members (O251): 5b's golden, kept byte for byte as v0's and v1's are,
     reads whole, and replay refuses it before any tick, naming navigation (5b PR (3a)'s footfalls), the registry (the
-    debris fields, and 3a's need files), the scene (v3's fuel entries, 6.0b) and the scheme."""
+    debris fields, and 3a's need files), the scheme, since 3b the content (the archetype's v2, the tissue
+    reservoir) and the laws, and since 6.0b the scene (v3's fuel entries)."""
     log = read_log(read_log_text(REPLAY / "v2" / "alley-raw2.log"))
     assert (len(log.batches), log.header.doc["tick_digest"]) == (40, "sha256/raw-2")
-    with pytest.raises(Refused, match=r"not the log's: navigation, registry, scene, tick_digest$") as caught:
+    with pytest.raises(
+        Refused, match=r"not the log's: content, laws, navigation, registry, scene, tick_digest$"
+    ) as caught:
+        replay(log, start(config=log.header.config), environment=capture())
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_3as_golden_reads_but_its_world_is_refused():
+    """5b PR (3a)'s golden (sha256/raw-3, recorded before 3b), kept byte for byte (code round Wire W-6, Executor S3),
+    reads whole, and replay refuses it before any tick, naming what 3b changed: the content (the archetype's v3 with
+    Ar/AD, the tissue reservoir, warmth's file), the laws (tissue and warmth join the tuple) and the registry (their
+    fields), and what 6.0b changed: the scene (v3's fuel entries)."""
+    log = read_log(read_log_text(REPLAY / "v2" / "alley-3a.log"))
+    assert (len(log.batches), log.header.doc["tick_digest"]) == (74, "sha256/raw-3")
+    with pytest.raises(Refused, match=r"not the log's: content, laws, registry, scene$") as caught:
         replay(log, start(config=log.header.config), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 

@@ -17,11 +17,14 @@ from simcore.adapters.loaders import (
     load_chemistry,
     load_materials,
     load_world_limits,
+    read_need_documents,
 )
 from simcore.core.agent_data import AgentData
 from simcore.core.checks import shown
 from simcore.core.chemistry import Chemistry
 from simcore.core.fuel_catalogue import FuelCatalogue
+from simcore.core.inputs import NeedRegistry
+from simcore.core.inputs import needs as registered
 from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
@@ -35,6 +38,7 @@ __all__ = [
     "data_dir",
     "fuel_catalogue",
     "materials",
+    "needs",
     "rig_profile",
     "world_limits",
 ]
@@ -75,6 +79,12 @@ def chemistry() -> Chemistry:
     """The game's fire chemistry (``data/materials/chemistry.yaml``): empty until its entries can be cited (owner,
     2026-12-07); the PMMA and pine sets are test fixtures."""
     return load_chemistry(data_dir() / "materials" / "chemistry.yaml")
+
+
+def needs(tick_us: int) -> NeedRegistry:
+    """The game's needs (bodies.md §8.4): each shipped need's file, ``data/needs/<name>.yaml``, parsed at the gate and
+    registered with its module at the world's tick, which judges each cadence (a whole number of ticks)."""
+    return registered(read_need_documents(data_dir() / "needs"), tick_us=tick_us)
 
 
 def world_limits() -> WorldLimits:

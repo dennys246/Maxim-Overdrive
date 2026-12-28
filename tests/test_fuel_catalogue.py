@@ -38,7 +38,6 @@ from simcore.core.fuel_feeds import Feeds
 from simcore.core.fuel_fields import (
     PROVENANCE,
     Amounts,
-    Citation,
     Element,
     checked,
     dangling,
@@ -46,6 +45,7 @@ from simcore.core.fuel_fields import (
     names_once,
     sums_to_one,
 )
+from simcore.core.provenance import Citation
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Real, Schema, Text
 from simcore.core.world_limits import WORLD_LIMITS, WorldLimits

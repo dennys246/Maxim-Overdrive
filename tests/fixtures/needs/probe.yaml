@@ -1,6 +1,6 @@
 # The test-only need's parameters (bodies.md §8.4): a `linear` law draining one store at its own rate, with an
-# effector, a plant input, a band and a stand-in so the format walk reaches every field. Its module lives in its test (5b PR 3), never in shipped code.
-version: 1
+# effector, an exchange, a plant input, a band and a stand-in so the format walk reaches every field. Its module lives in its test (5b PR 3), never in shipped code.
+version: 2
 law: {name: linear, version: 1, cadence_s: 1.0}
 stores:
   level:
@@ -9,18 +9,26 @@ stores:
     bounds: [0.0, 100.0]
     initial: [{archetype: human, value: 10.0}, {archetype: probe, value: 10.0}]
     wire_scale: {num: 1, den: 1}
+    provenance: {initial: {tag: engineering, source: "a test fixture's choice"}}
     params:
-      rate: {value: 0.1, unit: g/s}
+      rate: {value: 0.1, unit: g/s, provenance: {value: {tag: engineering, source: "a test fixture's choice"}}}
 effectors:
   draw:
     unit: g/min
     range: [0.0, 6.0]
     initial: [{archetype: human, value: 1.0}, {archetype: probe, value: 0.0}]
     wire_scale: {num: 100, den: 1}
+    provenance: {range: {tag: engineering, source: "a test fixture's choice"}, initial: {tag: engineering, source: "a test fixture's choice"}}
+exchanges:
+  heat:
+    target: tissue.skin
+    site_set: skin
+    initial: [{archetype: human, value: 2.0}, {archetype: probe, value: 0.0}]
+    provenance: {initial: {tag: engineering, source: "a test fixture's choice"}}
 plant_inputs: [{name: capacity}]
 bands:
   low: {store: level, range: [0.0, 2.0], margin: 0.5}
 params:
-  ambient_draw: {value: 0.0, unit: g/s}
+  ambient_draw: {value: 0.0, unit: g/s, provenance: {value: {tag: engineering, source: "a test fixture's choice"}}}
 stand_in:
-  set_point: {value: 50.0, unit: g}
+  set_point: {value: 50.0, unit: g, provenance: {value: {tag: engineering, source: "a test fixture's choice"}}}
