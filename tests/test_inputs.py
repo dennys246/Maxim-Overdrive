@@ -361,13 +361,15 @@ def _limits_raise(self: object) -> WorldLimits:
     raise RuntimeError("a snapshot subclass whose limits raise")
 
 
-_HostileSnapshot = type("_HostileSnapshot", (FuelSnapshot,), {})
+# The property is the class's from the start, so no call changes the class (review Ef1); the dataclass __init__ can't
+# set a field a read-only property shadows, so the instance's other fields go in through its __dict__.
+_HostileSnapshot = type("_HostileSnapshot", (FuelSnapshot,), {"limits": property(_limits_raise)})
 
 
 def _hostile_snapshot(snapshot: FuelSnapshot) -> FuelSnapshot:
     """A snapshot subclass whose ``limits`` raise when read, past the snapshot's own fields."""
-    out: FuelSnapshot = _HostileSnapshot(snapshot.tables, snapshot.limits, snapshot.components, snapshot.version)
-    type(out).limits = property(_limits_raise)  # type: ignore[assignment]
+    out: FuelSnapshot = object.__new__(_HostileSnapshot)
+    out.__dict__.update(tables=snapshot.tables, components=snapshot.components, version=snapshot.version)
     return out
 
 
@@ -408,3 +410,17 @@ def test_a_restore_refuses_a_fuel_store_of_the_wrong_type_and_never_crashes(
     with pytest.raises(Refused, match="fuel store") as caught:
         Simulation.restore(_forged(forge(taken)), documents=_fuelled())  # type: ignore[arg-type]
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_the_hostile_snapshot_can_be_built_twice_and_each_reaches_the_check() -> None:
+    """Review Ef1: the helper changes no class, so a second build in one process is refused by restore's type check as
+    the first is, never by the dataclass's own __init__ before it gets there."""
+    taken = _world(_fuelled()).checkpoint().fuel
+    assert taken is not None
+    for _ in range(2):
+        hostile = _hostile_snapshot(taken)
+        with pytest.raises(RuntimeError, match="limits raise"):
+            _ = hostile.limits
+        with pytest.raises(Refused, match="fuel store") as caught:
+            Simulation.restore(_forged(hostile), documents=_fuelled())
+        assert caught.value.code is RefusalCode.CONTENT_MISMATCH
