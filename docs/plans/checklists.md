@@ -1031,22 +1031,32 @@ it (its row in `../design/reviews/agents_audit/audit.md` §3 holds the wait; O28
 goldens are re-quantized here, as O288's bump does. It follows the evaporative cap (O288; owner, 2026-12-27), so its
 re-derivation of the quanta runs once, on the capped law.
 - **Lethal limits from physiological sources:** the core's and the skin's survivable ranges, each cited, never a round
-  number; viability (hypothermia, death) is this law's outcome, never a store's bound (§8.1).
+  number; viability (hypothermia, death) is this law's outcome, never a store's bound (§8.1). Two questions from the
+  readers' memory, to cite or drop (3b delta 7 BF7-4, BF7-5): a capacity has a floor as well as a ceiling (the
+  shipped metabolic floor, 0 W, is below basal; the flow floor, 0, is unsourced, O287); and harm is a dose over time,
+  so a fixed range on the mean core would kill a marathoner whose core finishes at 40–41 °C.
 - **The outcome** (3b delta 6 BF6-1): a registration refusal can't stop a body pushed past its limits by the world (a
   fire, cold rain) or by commands an agent holds at their extremes inside accepted ranges (the quanta gap's 83 °C core).
   The law's outcome ends such a body, and the step says what a bound NPC's rows carry after it.
 - **Refusal at registration:** an effector range beyond cited physiological capacity, never one whose held command no
-  body survives (owner, 2026-12-27, O289; 3b delta 6 BF6-2), and a coupling too weak to carry the heat the body
-  makes to the skin, at any flow the ranges allow. Both strict red gates flip and are removed:
+  body survives (owner, 2026-12-27, O289; 3b delta 6 BF6-2), and a coupling below cited physiological capacity: the
+  passive conductance, the stand-in's basal flow and dilation, and the flow range's floor, each against a cited value
+  (owner, 2026-12-27, O289; 3b delta 7 BF7-1). Survival stays the law's outcome.
+  Both strict red gates flip and are removed:
   `tests/test_warmth.py::test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds` and
   `tests/test_warmth.py::test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin`.
-- **The body rows' quanta:** both bounds are re-derived over survivable states only, which the outcome makes the only
-  states a row reports (`body-rows-quanta-are-set-by-unsurvivable-states`).
+- **The body rows' quanta:** both bounds are re-derived over every state a row can report once the outcome is
+  settled, a living body past its limits included (heat stroke, hypothermia; 3b delta 7 BF7-3)
+  (`body-rows-quanta-are-set-by-unsurvivable-states`).
+- **Closing the gates:** a strict pass is necessary, not sufficient: a refusal at any threshold flips a gate. The
+  closer checks the cited capacities against the files each gap measures breaking (a metabolic floor of [9e6, 1e7] W
+  breaks the core 2,596 ticks after the join; a passive conductance of 1e-3 W/(m² K) keeps 6.4 quanta), and adds a
+  margin file per gate that only a refusal at the cited capacity satisfies (3b delta 7 Executor SF1, Trust D7-N3).
 
 ## Warmth's evaporative cap (O288; `../design/bodies.md` §8.2)
 
-A design note first, reviewed by Architecture, Physics and Bio-faithful; O288 holds its scope (Gagge 1986's E_max,
-ambient humidity, skin diffusion, breathing's heat loss) and its row-version bump. It flips
+A design note first, reviewed by Architecture, Physics and Bio-faithful; O288 holds its scope and its row-version
+bump. It flips
 `tests/test_warmth.py::test_a_skin_under_any_accepted_file_stays_physical_without_raising` and closes
 `sweat-evaporates-whatever-the-air-holds` and `warmth-s-core-loses-no-heat-through-breath`. It lands before the
 viability law (owner, 2026-12-27, O289; 3b delta 6 D6-3), whose re-derivation of the quanta then runs once, on the

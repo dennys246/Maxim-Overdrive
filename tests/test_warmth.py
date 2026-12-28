@@ -1115,7 +1115,10 @@ def _warmth_world(edit: Callable[[dict[str, Any]], None], *, subject: frozenset[
     registration refuses the file on one of its gap's ``subject`` fields: the red gates below count that refusal as
     their bar met, so the step that refuses such files flips them as surely as one that bounds the body (3b delta 5
     Architecture D5-1). A refusal on another field is no fix of the gap: it fails, with its message (delta 6
-    Executor SF1, Trust D6-N2)."""
+    Executor SF1, Trust D6-N2). So does a refusal the format reader makes, which names its field ``range``: a fix
+    placed there reads red, never green (delta 7 Trust D7-N2). A strict pass is necessary, not sufficient: a refusal
+    with any threshold flips a gate, so its closer checks the cited capacities against the breaking files its gap
+    measures (delta 7 Executor SF1, Trust D7-N3)."""
     document = yaml.safe_load((ROOT / "data" / "needs" / "warmth.yaml").read_text())
     edit(document)
     try:
@@ -1157,7 +1160,13 @@ def test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds():
     closes both, so they flip together. Met when registration refuses each file, or the core stays inside its bounds
     for 40 ticks. A skin breach fails it outright, so the skin's gate (O288) can't hold it. Plants: drop the store's
     bound check (red: AssertionError on the core, not an XPASS); refuse a metabolic range over 1e7 W in
-    ``Warmth.check`` (XPASS: the refusal meets the bar); a skin breach instead (red: AssertionError)."""
+    ``Warmth.check`` (XPASS: the refusal meets the bar, though [9e6, 1e7] W still breaks the core 2,596 ticks after
+    the join); a skin breach instead (red: AssertionError); an off-subject refusal of the ceiling's file alone (red:
+    RuntimeError, every case runs before the bar, delta 7 Trust D7-N1). ``raises=StoreBoundExceeded`` is exact only
+    while ``warmth.core`` is the one store that raises it plainly (``needs/run.py``'s store check); deferred until a
+    second need store registers under ``DEFAULT_LAWS``, when the exception carries its store and the gate checks it
+    (delta 7, the coordinating session)."""
+    breaches: list[StoreBoundExceeded] = []
     for edit in (_metabolic_floor, _commanded_ceiling):
         try:  # the join tick inside it too: a skin breach there is a StoreBoundExceeded (delta 6 Trust D6-SF1)
             sim = _warmth_world(edit, subject=frozenset({METABOLIC}))
@@ -1169,6 +1178,10 @@ def test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds():
                 assert np.all((core >= 0.0) & (core <= 10_000.0)), (edit.__name__, core)
         except SkinBoundExceeded as skin:
             raise AssertionError(f"{edit.__name__}: the skin, not the core, left its bounds: {skin}") from skin
+        except StoreBoundExceeded as breach:  # the bar, raised once every case has run (delta 7 Trust D7-N1)
+            breaches.append(breach)
+    if breaches:
+        raise breaches[0]
 
 
 def _cut_off(doc: dict[str, Any]) -> None:
@@ -1191,9 +1204,10 @@ _COUPLING = frozenset({"passive_conductance", "blood_conductance", "skin_blood_f
 @pytest.mark.xfail(
     strict=True,
     raises=AssertionError,
-    reason="The viability law's design step (checklists.md, O289) refuses at registration a coupling too weak to "
-    "carry the heat the body makes to the skin, at any flow the ranges allow. Today the format accepts one, and the "
-    "core keeps what it makes (Known gap `an-accepted-warmth-file-can-cut-the-core-off-from-the-skin`)",
+    reason="The viability law's design step (checklists.md, O289) refuses at registration a coupling below cited "
+    "physiological capacity: the passive conductance, the stand-in's basal flow and dilation, and the flow range's "
+    "floor, each against a cited value. Today the format accepts a cut one, and the core keeps what it makes (Known "
+    "gap `an-accepted-warmth-file-can-cut-the-core-off-from-the-skin`)",
 )
 def test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin():
     """Known gap an-accepted-warmth-file-can-cut-the-core-off-from-the-skin (3b delta 5 Physics D5-1, delta 6 P6-1,
@@ -1202,9 +1216,14 @@ def test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin():
     with every other zero a hair above it, it warms the same to 1e-10 K. The breach is too slow to step to, so the
     bar is the heat kept: over 1,000 ticks from the shipped steady state, the core keeps less than one quantum of
     its row, ``core_temperature``'s 0.01 K times its capacity (1,817 J), the least an agent can feel. Each cut keeps
-    11,691 J; the shipped coupling keeps none; the scheme's rounding, three roundings a tick, is under 1.3e-5 J.
-    Met too when registration refuses each file on a coupling field. Plants: restore the shipped coupling (XPASS);
-    refuse a zero passive conductance in ``Warmth.check`` (red: the barely coupled case still keeps it)."""
+    11,691 J; the shipped coupling 5.84e-5 J, its authored start relaxing toward equilibrium (three windows in a row
+    keep 5.84, 5.21 and 4.83e-5 J), above the scheme's rounding, three roundings a tick, under 1.3e-5 J (delta 7
+    Physics P7-3, Executor N1). Met too when registration refuses each file on a coupling field. Plants: restore the
+    shipped coupling (XPASS); refuse a zero passive conductance in ``Warmth.check`` (red: the barely coupled case
+    still keeps it); an off-subject refusal of the barely coupled file alone (red: RuntimeError, every case runs
+    before the bar, delta 7 Trust D7-N1)."""
+    kept_by: dict[str, float] = {}
+    quantum_j = HUMAN.thermal.core_capacity_j_k * CORE_QUANTUM_K
     for edit in (_cut_off, _barely_coupled):
         sim = _warmth_world(edit, subject=_COUPLING)
         if sim is None:
@@ -1214,11 +1233,10 @@ def test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin():
         if any(1 not in ledger for ledger in ledgers):
             raise RuntimeError(f"{edit.__name__}: a tick booked nothing for runner_a")
         made = math.fsum(ledger[1]["metabolic"] for ledger in ledgers)
-        quantum_j = HUMAN.thermal.core_capacity_j_k * CORE_QUANTUM_K
         if not made > quantum_j:
             raise RuntimeError(f"{edit.__name__}: the body made {made} J, under one quantum ({quantum_j} J)")
-        kept = HUMAN.thermal.core_capacity_j_k * (float(_points(sim, "warmth.core")[0]) - start)
-        assert kept < quantum_j, (edit.__name__, made, kept)
+        kept_by[edit.__name__] = HUMAN.thermal.core_capacity_j_k * (float(_points(sim, "warmth.core")[0]) - start)
+    assert all(kept < quantum_j for kept in kept_by.values()), kept_by  # once every case has run (delta 7 D7-N1)
 
 
 @pytest.mark.parametrize("scale", [0.4, 1e-3])

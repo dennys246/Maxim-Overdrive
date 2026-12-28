@@ -122,8 +122,9 @@ class BodyField:
 class StoreBoundExceeded(RuntimeError):
     """A law left a body store outside its physical bounds: an engine error (bodies.md §8.2), which rolls the tick
     back. A file the gates accept can still reach it: on the skin until the evaporative cap lands (O288), and on a
-    need's store until admissible states are limited to survivable ones (Known gap
-    an-accepted-warmth-file-can-heat-the-core-past-its-bound)."""
+    need's store until registration refuses effector ranges beyond cited physiological capacity (O289; Known gap
+    an-accepted-warmth-file-can-heat-the-core-past-its-bound). A body past survivable limits is the viability law's
+    outcome, never this bound (bodies.md §8.1)."""
 
 
 class SkinBoundExceeded(StoreBoundExceeded):
