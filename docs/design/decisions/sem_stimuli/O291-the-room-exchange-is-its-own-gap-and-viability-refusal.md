@@ -26,14 +26,14 @@ stop rule).
   still need an h_c refusal, and its bar sees only the heat the join injects, so the viability step's margin file holds
   the room factors.
 - **The fix.** O289's viability step refuses the room-side factors at registration, each against a cited value: h_c
-  from heat-transfer sources (as O289 records), the skin's optics from skin optics sources. Bounds stay physical
+  from heat-transfer sources (O289), the skin's optics from optics sources. Bounds stay physical
   impossibility only (`bodies.md` §8.1).
 - **O289's lists** gain the stand-in's constriction and the flow range's ceiling, and the archetype's basal
   metabolism, refused beyond cited human capacity like the effector ranges. O289's "cited physiological capacity"
   means bounds that cover every living human, the elderly and children included (3b delta 11 BF11-5). No case at the
   coupling gate's bar can demand dilation's refusal (inert at the join), so its margin file holds it.
 - **Warmth's skin exchange initial** is its own Known gap with a strict red gate
-  (`an-accepted-skin-initial-can-heat-or-cool-the-core`): the viability step refuses an initial whose join skin no
-  living body has, against a cited range.
+  (`an-accepted-skin-initial-can-heat-or-cool-the-core`): the viability step refuses an initial whose join skin at
+  the reference air (293.15 K) no living body has, against a cited range.
 - **The join's skin start** is a validation Known gap, tissue's, with no red gate
   (`the-join-starts-the-skin-from-a-flux-solved-for-one-room`); a design step after 3b, with its own review, closes it.

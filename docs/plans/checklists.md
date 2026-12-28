@@ -1051,16 +1051,18 @@ re-derivation of the quanta runs once, on the capped law.
   `an-accepted-room-exchange-can-heat-the-core`). The room gate's posture cases must stay at or above the cited optics
   floors, and since its bar sees only the heat the join injects, the margin file holds the room factors whatever the
   join does (3b delta 10 Executor SF1). The coupling list gains the stand-in's constriction and the flow range's
-  ceiling, and warmth's skin exchange initial is refused where its join skin is one no living body has, against a cited
-  range (§8.1), never a narrower one (O291; `an-accepted-skin-initial-can-heat-or-cool-the-core`). The stand-in's basal
-  flow alone is a gate case (3b delta 11 Trust SF1). The archetype's `basal_metabolic_w` is refused beyond cited human
-  capacity, like the effector ranges, with a gate case at the format's maximum, 1,000 W (43.6 quanta); the source the
-  step cites from is Schofield 1985 (Hum Nutr Clin Nutr, the basis of the FAO/WHO/UNU basal equations; secondhand, a
-  search summary), and no wattage range is stated before the step reads it (owner, 2026-12-28, O291; delta 11 Trust
-  SF2). Every cited bound covers every living human, the elderly and children included (3b delta 11 BF11-5). No case
-  at this bar can demand dilation's refusal: dilation is inert at the join, whose core starts below its set point
-  (0.000 quanta alone), so its margin file holds it (owner, 2026-12-28). The four strict red gates flip and are
-  removed:
+  ceiling, and warmth's skin exchange initial is refused where its join skin at the reference air (293.15 K) is one no
+  living body has, against a cited range (§8.1), never a narrower one (O291;
+  `an-accepted-skin-initial-can-heat-or-cool-the-core`). The stand-in's basal flow alone is a gate case (3b delta 11
+  Trust SF1). The archetype's `basal_metabolic_w` is refused beyond cited human capacity, like the effector ranges, with
+  a gate case at the format's maximum, 1,000 W (43.6 quanta); the source the step cites from is Schofield 1985 (Hum Nutr
+  Clin Nutr, the basis of the FAO/WHO/UNU basal equations; secondhand, a search summary), and no wattage range is stated
+  before the step reads it (owner, 2026-12-28, O291; delta 11 Trust SF2). Schofield predicts healthy people's basal
+  rate, and fever, burns and sepsis raise it, so the cited ceiling covers those living states too, from a source the
+  step reads (3b delta 12 Bio-faithful NIT12-1). Every cited bound covers every living human, the elderly and children
+  included (3b delta 11 BF11-5). No case at this bar can demand dilation's refusal: dilation is inert at the join, whose
+  core starts below its set point (0.000 quanta alone), so its margin file holds it (owner, 2026-12-28). The four strict
+  red gates flip and are removed:
   `tests/test_warmth.py::test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds`,
   `tests/test_warmth.py::test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin`,
   `tests/test_warmth.py::test_a_core_under_an_accepted_room_exchange_rises_under_a_quantum` and

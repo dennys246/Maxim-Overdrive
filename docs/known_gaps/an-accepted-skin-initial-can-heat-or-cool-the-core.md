@@ -6,7 +6,7 @@ title: An accepted warmth file's skin exchange initial can start the skin hot or
 date: '2026-12-28'
 kind: trust boundary
 gate: tests/test_warmth.py::test_a_core_under_an_accepted_skin_initial_moves_under_a_quantum
-closes_at: 'the viability law''s design step (`docs/plans/checklists.md`, O291), which refuses at registration a skin exchange initial whose join skin no living body has, against a cited range'
+closes_at: 'the viability law''s design step (`docs/plans/checklists.md`, O291), which refuses at registration a skin exchange initial whose join skin at the reference air (293.15 K) no living body has, against a cited range'
 ---
 **An accepted warmth file's skin exchange initial can start the skin hot or cold and move the core.** The warmth file
 authors `exchanges.skin.initial`, the heat per m² each landing carries at the join, and the join starts each skin node

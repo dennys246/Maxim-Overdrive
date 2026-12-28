@@ -1272,19 +1272,22 @@ _COUPLING = frozenset(
         "dilation",
         "constriction",
         "area_m2",
-        "basal_metabolic_w",  # not a coupling factor: a metabolic floor this bar sees (O291)
     }
 )
-_CUTS: tuple[tuple[Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], None] | None], ...] = (
-    (_cut_off, None),
-    (_barely_coupled, None),
-    (_blood_cut, None),
-    (_stand_in_cut, None),
-    (_basal_flow_cut, None),
-    (_flow_ceiling_cut, None),
-    (_constriction_cut, None),
-    (_warmth_as_shipped, _area_cut),
-    (_warmth_as_shipped, _basal_metabolism_at_most),
+# not a coupling factor: a metabolic floor this bar sees (O291), so its case meets the bar only on its own field and the
+# coupling cases never on it (delta 12 Executor N2)
+_BASAL_METABOLISM = frozenset({"basal_metabolic_w"})
+_Edit = Callable[[dict[str, Any]], None]
+_CUTS: tuple[tuple[_Edit, _Edit | None, frozenset[str]], ...] = (
+    (_cut_off, None, _COUPLING),
+    (_barely_coupled, None, _COUPLING),
+    (_blood_cut, None, _COUPLING),
+    (_stand_in_cut, None, _COUPLING),
+    (_basal_flow_cut, None, _COUPLING),
+    (_flow_ceiling_cut, None, _COUPLING),
+    (_constriction_cut, None, _COUPLING),
+    (_warmth_as_shipped, _area_cut, _COUPLING),
+    (_warmth_as_shipped, _basal_metabolism_at_most, _BASAL_METABOLISM),
 )
 
 
@@ -1322,19 +1325,22 @@ def test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin():
     that seal, a mechanism the measurements disproved (delta 9 Physics P9-3, Trust SF2, Executor SF1), so it is gone:
     the bar is the gap's symptom whatever the mechanism. The preconditions left guard against a vacuous pass: the join
     lands, every tick books the joiner, and the body makes more than a quantum of any core. Met too when registration or
-    the world's build refuses a file on one of the coupling's fields; the archetype reader refuses ``area_m2`` with no
-    field, so a floor there reads red off the subject (delta 9 Trust N2). Plants: restore the shipped coupling (XPASS);
-    refuse a zero passive conductance (red); an off-subject refusal of one case alone (red: RuntimeError, every case
-    runs before the bar, delta 7 Trust D7-N1); refuse every factor but blood, but area, or but the stand-in's (red);
-    refuse the list before delta 10 (passive, blood, basal flow, dilation, area), alone or with constriction or with the
-    flow ceiling but not both (red); refuse every factor but basal flow (red), or every coupling factor but not basal
-    metabolism (red); refuse dilation alone (red); refuse every factor and basal metabolism on its field (XPASS); a
-    basal metabolism floor in the archetype format, which names no field (red: RuntimeError); the area case at 1e-9 m2,
-    which the stability check refuses on ``cadence_s`` (red: RuntimeError)."""
+    the world's build refuses a file on one of its case's fields: a coupling case on the coupling's, the basal
+    metabolism case on ``basal_metabolic_w`` alone, so neither meets the bar on the other's (delta 12 Executor N2); the
+    archetype reader refuses ``area_m2`` with no field, so a floor there reads red off the subject (delta 9 Trust N2).
+    Plants: restore the shipped coupling (XPASS); refuse a zero passive conductance (red); an off-subject refusal of one
+    case alone (red: RuntimeError, every case runs before the bar, delta 7 Trust D7-N1); refuse every factor but blood,
+    but area, or but the stand-in's (red); refuse the list before delta 10 (passive, blood, basal flow, dilation, area),
+    alone or with constriction or with the flow ceiling but not both (red); refuse every factor but basal flow (red), or
+    every coupling factor but not basal metabolism (red); refuse dilation alone (red), and every factor and basal
+    metabolism but dilation (XPASS: the dilation limit's proof, delta 12 Executor X1); refuse every factor and basal
+    metabolism on its field (XPASS); a basal metabolism ceiling in the archetype format, which names no field (red:
+    RuntimeError); refuse the basal metabolism case on a coupling field (red: RuntimeError, Executor X5); the area case
+    at 1e-9 m2, which the stability check refuses on ``cadence_s`` (red: RuntimeError)."""
     rise_by: dict[str, float] = {}
-    for edit, body in _CUTS:
+    for edit, body, subject in _CUTS:
         case = edit.__name__ if body is None else body.__name__
-        sim = _warmth_world(edit, subject=_COUPLING, body=body)
+        sim = _warmth_world(edit, subject=subject, body=body)
         if sim is not None:
             rise_by[case] = _core_rise(sim, case)
     assert all(rise < CORE_QUANTUM_K for rise in rise_by.values()), rise_by  # once every case has run (D7-N1)
