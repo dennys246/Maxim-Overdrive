@@ -1026,18 +1026,31 @@ each a test its part writes:
 
 ## The viability law (`../design/bodies.md` §8.1's later law; O289)
 
-A design step first, reviewed with Physics and Bio-faithful among its lenses. It lands before the rows whose values a
-body plant law writes (today `tissue_temperature` and `core_temperature`) join a real NPC: agents part 8,
-`agents-host` (`../design/reviews/agents_audit/audit.md`:111); `held_type` and `held_charged` don't wait. Part 1's
-thermal row goldens are re-quantized here, as O288's bump does (O289).
+A design step first, reviewed with Physics and Bio-faithful among its lenses. Agents part 8, `agents-host`, waits for
+it (its row in `../design/reviews/agents_audit/audit.md` §3 holds the wait; O289 the scope). Part 1's thermal row
+goldens are re-quantized here, as O288's bump does. It follows the evaporative cap (O288; owner, 2026-12-27), so its
+re-derivation of the quanta runs once, on the capped law.
 - **Lethal limits from physiological sources:** the core's and the skin's survivable ranges, each cited, never a round
   number; viability (hypothermia, death) is this law's outcome, never a store's bound (§8.1).
-- **Refusal at registration:** an effector range whose command no body survives, and a coupling that leaves the core
-  no path to the skin at every flow the ranges allow. Both strict red gates flip and are removed:
+- **The outcome** (3b delta 6 BF6-1): a registration refusal can't stop a body pushed past its limits by the world (a
+  fire, cold rain) or by commands an agent holds at their extremes inside accepted ranges (the quanta gap's 83 °C core).
+  The law's outcome ends such a body, and the step says what a bound NPC's rows carry after it.
+- **Refusal at registration:** an effector range beyond cited physiological capacity, never one whose held command no
+  body survives (owner, 2026-12-27, O289; 3b delta 6 BF6-2), and a coupling too weak to carry the heat the body
+  makes to the skin, at any flow the ranges allow. Both strict red gates flip and are removed:
   `tests/test_warmth.py::test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds` and
   `tests/test_warmth.py::test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin`.
-- **The body rows' quanta:** both bounds are re-derived over survivable states only
-  (`body-rows-quanta-are-set-by-unsurvivable-states`).
+- **The body rows' quanta:** both bounds are re-derived over survivable states only, which the outcome makes the only
+  states a row reports (`body-rows-quanta-are-set-by-unsurvivable-states`).
+
+## Warmth's evaporative cap (O288; `../design/bodies.md` §8.2)
+
+A design note first, reviewed by Architecture, Physics and Bio-faithful; O288 holds its scope (Gagge 1986's E_max,
+ambient humidity, skin diffusion, breathing's heat loss) and its row-version bump. It flips
+`tests/test_warmth.py::test_a_skin_under_any_accepted_file_stays_physical_without_raising` and closes
+`sweat-evaporates-whatever-the-air-holds` and `warmth-s-core-loses-no-heat-through-breath`. It lands before the
+viability law (owner, 2026-12-27, O289; 3b delta 6 D6-3), whose re-derivation of the quanta then runs once, on the
+capped law.
 
 ## The SEM stimulus laws (with `tissue_temperature`, before Phase 4; `sem_stimuli.md` v5 §2.3, §3.1, §8)
 
