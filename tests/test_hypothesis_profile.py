@@ -1,4 +1,4 @@
-"""Every Hypothesis test draws fixed examples (O193; CLAUDE.md, "Tests are deterministic and fast"): the profile is
+"""Every Hypothesis test draws fixed examples (O193; AGENTS.md, "Tests are deterministic and fast"): the profile is
 loaded before any test, it empties the local-constants pool, the collection hook refuses a test that draws unfixed
 examples, and no test file reaches past the hook (a ``@given`` inside a test body isn't collected, so it is
 scanned)."""

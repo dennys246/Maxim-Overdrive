@@ -30,7 +30,7 @@ no pyrolysis threshold, so it cannot share the floor. Our model and FDS's theref
 difference is **measured, not bounded at load** (O197 R6): 6.1's §4.6 runs use each set's cited floor, and every
 graded feature (mass lost, surface temperature, peak mass-loss rate and its timing, time to half the peak) must stay
 within §4.6's tolerances, set before the run. A floor that moves one past its tolerance makes that run red, as any
-verification miss does (CLAUDE.md, "Every outcome bar"); the floor is then wrong for verification, and the owner rules.
+verification miss does (AGENTS.md, "Every outcome bar"); the floor is then wrong for verification, and the owner rules.
 
 No load-time check stands in for the run: a bound evaluated at the floor for the whole window admitted `PMMA1` floors
 only up to 309.7 K (O197 R6), refusing any floor cited where data begin, while the physics reviewer's estimate of what

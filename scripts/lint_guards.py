@@ -1,6 +1,6 @@
-"""Standards check 3: guard citations (CLAUDE.md, "Engineering standards").
+"""Standards check 3: guard citations (AGENTS.md, "Engineering standards").
 
-Every rule bullet under CLAUDE.md's "Engineering standards" (and its first principle) ends with ``Guard:`` and names
+Every rule bullet under AGENTS.md's "Engineering standards" (and its first principle) ends with ``Guard:`` and names
 files that exist (``path``, or ``path::symbol`` where the symbol appears as a whole word outside comments, and, in a
 ``.py`` file, as a definition) and/or backlog rows (``B7``), the records in docs/standards_backlog/. A rule whose
 only guards are documents must also cite a backlog row: a document is not a check. The counts returned say how many
@@ -13,9 +13,10 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
+from lint_agent_docs import INSTRUCTIONS
 from records import BY_NAME, load_records
 
-# Every rule in these sections must name its guard. Honesty comes first in CLAUDE.md, and the lint reads it too.
+# Every rule in these sections must name its guard. Honesty comes first in AGENTS.md, and the lint reads it too.
 STANDARDS_HEADINGS = ("## First principle: brutal honesty", "## Engineering standards")
 GUARD = re.compile(r"Guard:\s*(.+)$")
 PATH_REF = re.compile(r"`([^`]+)`")
@@ -23,9 +24,9 @@ BACKLOG_REF = re.compile(r"\bB(\d+)\b")
 COMMENT_PREFIX = {".py": "#", ".toml": "#", ".sh": "#", ".yml": "#", ".yaml": "#", ".gitignore": "#", ".gd": "#"}
 
 
-def standards_bullets(claude_md: str) -> tuple[list[tuple[int, str]], list[str]]:
+def standards_bullets(instructions: str) -> tuple[list[tuple[int, str]], list[str]]:
     """Top-level bullets in every rule section, joined across continuation lines, plus the sections not found."""
-    lines = claude_md.splitlines()
+    lines = instructions.splitlines()
     bullets: list[tuple[int, str]] = []
     missing: list[str] = []
     for heading in STANDARDS_HEADINGS:
@@ -87,7 +88,7 @@ def backlog_numbers(files: Mapping[str, str]) -> list[int]:
     return [int(r.id[1:]) for r in load_records(files)[0] if r.family == "backlog"]
 
 
-def check_guards(claude_md: str, files: Mapping[str, str], root: Path) -> tuple[list[str], int, int]:
+def check_guards(instructions: str, files: Mapping[str, str], root: Path) -> tuple[list[str], int, int]:
     """Findings, plus how many rules a check enforces and how many only review holds. ``files`` are the tracked
     files, which hold the backlog's records; ``root`` is where a guard's path must exist."""
     ids = backlog_numbers(files)
@@ -99,11 +100,11 @@ def check_guards(claude_md: str, files: Mapping[str, str], root: Path) -> tuple[
         for b in sorted(rows)
         if ids.count(b) > 1
     ]
-    bullets, missing = standards_bullets(claude_md)
-    problems += [f"CLAUDE.md: no '{heading}' section with rule bullets" for heading in missing]
+    bullets, missing = standards_bullets(instructions)
+    problems += [f"{INSTRUCTIONS}: no '{heading}' section with rule bullets" for heading in missing]
     checked = review_only = 0
     for lineno, text in bullets:
-        where = f"CLAUDE.md:{lineno}"
+        where = f"{INSTRUCTIONS}:{lineno}"
         g = GUARD.search(text)
         if not g:
             problems.append(f"{where}: rule has no 'Guard:' (cite a test, script or backlog row)")

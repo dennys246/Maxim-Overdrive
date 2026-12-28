@@ -107,7 +107,7 @@ A player's gaze is sent on change and coalesced (tile §3.4), never at frame rat
 - **On the wire:** `appearance_version` starts at 1 at `join` and wraps at 2¹⁶ (a client compares for inequality).
   An appearance row is sent when it moves, and for every actor in a session's first delivery after `welcome` and in
   every resync, so state carries what an event would announce (tile §4). Bodies of one archetype differ on screen
-  only by colour in 5b; telling them apart some other way is step 8's (CLAUDE.md, never colour alone).
+  only by colour in 5b; telling them apart some other way is step 8's (AGENTS.md, never colour alone).
 
 ## 5. Held things (input 2, O171)
 
@@ -390,7 +390,7 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
   - Body radiation against a fixed point source and a clamped two-capacity box (DPH-S4); each posture's
     grid-dependent outcomes across grids with an outcome margin (checklist); a dropped item's rest height across
     grids within the cell it rests on (§5.2); each need law's closed form (§8.2). Bars are derived from each
-    scheme's error at the spacing, written before measuring (CLAUDE.md, B30).
+    scheme's error at the spacing, written before measuring (AGENTS.md, B30).
 - **Property tests** (invariants, not a bar kind): every per-tick step passes the blocked predicate; stage 1 never
   crashes.
 - **Validation** (a miss ships as a Known gap): tile §2.1's walk speed, emissivity and heat store, the last as the

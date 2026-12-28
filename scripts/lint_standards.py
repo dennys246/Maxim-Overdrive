@@ -1,4 +1,4 @@
-"""Mechanical checks for the engineering standards in CLAUDE.md, one module per check.
+"""Mechanical checks for the engineering standards in AGENTS.md, one module per check.
 
 1. ``TEMPORARY(...)`` markers and ``pragma: no cover`` reasons: ``lint_markers.py``.
 2. Guard citations: every standards rule names the check or backlog row that holds it: ``lint_guards.py``.
@@ -11,6 +11,8 @@
 8. Record ids no two branches may share (decisions, lessons) and lesson citations that resolve: ``lint_ids.py``.
 9. No home directory in the tree, in any spelling: ``lint_paths.py``.
 10. The shared records: their format, the changes they allow, their generated files and relations: ``lint_records.py``.
+11. One instructions file, under its ceiling and ending with its marker, and the sealed set kept out of searches:
+    ``lint_agent_docs.py``.
 What they read from git comes from ``lint_repo.py``. This module runs them and says what the ratchets could not
 compare.
 
@@ -24,6 +26,7 @@ import os
 import sys
 from pathlib import Path
 
+from lint_agent_docs import INSTRUCTIONS, check_agent_docs, check_sealed_ignore
 from lint_contracts import check_contracts
 from lint_coverage import check_coverage_ratchet, fail_under
 from lint_gates import check_gates
@@ -75,10 +78,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
 
     files = tracked_text_files(root)
     problems = check_markers(files, (root / "docs/roadmap.md").read_text())
-    guard_problems, checked, review_only = check_guards((root / "CLAUDE.md").read_text(), files, root)
+    guard_problems, checked, review_only = check_guards(files.get(INSTRUCTIONS, ""), files, root)
     problems += guard_problems
     problems += check_inputs(files)
     problems += check_paths(files)
+    problems += check_agent_docs(files) + check_sealed_ignore(files)
     designs = any(rel.startswith("docs/design/") for rel in files)
     problems += check_contracts(files) if designs else []
     problems += check_ids(files)

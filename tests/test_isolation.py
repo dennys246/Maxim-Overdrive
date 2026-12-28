@@ -1,4 +1,4 @@
-"""Nothing a session runs may collide with another session's work (CLAUDE.md, "Assume other agents are working").
+"""Nothing a session runs may collide with another session's work (AGENTS.md, "Assume other agents are working").
 
 Several agents run the gate at once, each in its own worktree. A fixed temp path, a write to the home directory, a
 test server on a fixed port, or a test's git call that inherits another repository's ``GIT_DIR`` is shared between

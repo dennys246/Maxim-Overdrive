@@ -1,4 +1,4 @@
-"""Standards check 1: ``TEMPORARY(...)`` markers and ``pragma: no cover`` reasons (CLAUDE.md, "Fix root causes").
+"""Standards check 1: ``TEMPORARY(...)`` markers and ``pragma: no cover`` reasons (AGENTS.md, "Fix root causes").
 
 A marker is the one allowed exemption to the no-band-aid rule. Each must give a reason and cite a roadmap phase that
 exists, is not done, and lists the marker's file in its section of docs/roadmap.md, so a band-aid can't outlive the

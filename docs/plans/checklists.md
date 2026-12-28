@@ -67,7 +67,7 @@ items 5a's PRs and the SEM 5a half (#165) closed are recorded in `../design/revi
     and tissue share their operator through a module that is not a law, and `sem_stimuli.md` §7.1's module table is
     edited by name (DA-S6, DA-S7);
   - keyed-table rows and the id counter (`fire_solid.md` §1.4, O216) go through `Topology` (DA-S3);
-  - then cite these checks in CLAUDE.md's rule in place of B43.
+  - then cite these checks in AGENTS.md's rule in place of B43.
 - **§7:** a region reduction reads the current temperature after a physics step with no topology change (X-S1 delta):
   moot until `sim_core.md` §7's reduction cache exists, and that cache's test.
 - **§11, bar 7** records 0.2 m and 0.1 m and gates 0.1 m (Perf S2): measured in #49's review, gated by nothing yet,
@@ -863,7 +863,7 @@ name, and test that the worker's main loop is measured.
 **Determinism (ST-S3).**
 - The hash probe calls the builtin `hash()`, so give its module a package-qualified exemption in
   `tests/test_determinism.py`, with a reason.
-- Rewrite CLAUDE.md's rule of one `Generator` owned by `World`: per-NPC streams break it under either derivation.
+- Rewrite AGENTS.md's rule of one `Generator` owned by `World`: per-NPC streams break it under either derivation.
   If MS-S6 keeps ours, admit Philox in `NUMPY_RANDOM_ALLOWED` in the same commit, for Overdrive's streams only.
 
 **Formats and data (ST-S5).**

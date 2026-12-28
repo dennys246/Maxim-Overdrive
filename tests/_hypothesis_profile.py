@@ -1,4 +1,4 @@
-"""One Hypothesis profile for every test in the tree (CLAUDE.md, "Tests are deterministic and fast"; O193).
+"""One Hypothesis profile for every test in the tree (AGENTS.md, "Tests are deterministic and fast"; O193).
 
 A property test draws the same examples on every run and in any selection of tests, so a failure the gate finds
 reproduces when the test is run alone, and a test passes or fails for what it checks, never for the examples it

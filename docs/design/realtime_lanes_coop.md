@@ -34,7 +34,7 @@ server) with four PRs (§8).
 9. **The hybrid plan's revive trigger covers simulated bodies,** as a re-keying proposed to Maxim. The Microduck,
    due in about a month, will meet the physical trigger anyway.
 10. **Push back on Maxim's plans where the game shows they're wrong,** through Maxim's own process. Guiding Maxim
-    through a real application is a pillar goal of this project, and it's now a standing rule in CLAUDE.md
+    through a real application is a pillar goal of this project, and it's now a standing rule in AGENTS.md
     ("Working").
 
 ## 1. What the review changed, in brief

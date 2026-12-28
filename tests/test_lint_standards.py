@@ -29,6 +29,7 @@ def _load(name: str):
 markers = _load("lint_markers")
 _load("records_fields")  # records imports it by name
 _load("records")  # lint_guards and lint_ids read the record files through it
+agent_docs = _load("lint_agent_docs")  # lint_guards reads its file name from it
 guards = _load("lint_guards")
 sizes = _load("lint_sizes")
 ratchet = _load("lint_coverage")
@@ -231,14 +232,14 @@ def test_an_unclosed_fence_is_reported_where_it_opens(text, line):
     assert problems == [f"docs/x.md:{line}: this code fence is never closed, so nothing after it is checked"]
 
 
-def test_two_findings_on_one_line_are_one_finding_and_the_wording_matches_claude_md():
+def test_two_findings_on_one_line_are_one_finding_and_the_wording_matches_agents_md():
     problems = markers.check_markers({"docs/x.md": "TEMPORARY(a): x, and TEMPORARY(b): y"}, ROADMAP)
     assert problems == [
         "docs/x.md:1: a document holds no band-aid markers or pragmas: quote one in a Markdown code span or code "
         "block, and defer a finding with no code to mark as a backlog row or a known gap"
     ]
-    claude_md = " ".join((ROOT / "CLAUDE.md").read_text().split())  # the rule's words, however CLAUDE.md wraps
-    assert "quotes them in a Markdown code span or code block" in claude_md
+    agents_md = " ".join((ROOT / "AGENTS.md").read_text().split())  # the rule's words, however AGENTS.md wraps
+    assert "quotes them in a Markdown code span or code block" in agents_md
 
 
 def test_backticks_in_code_files_do_not_hide_a_marker():
@@ -267,7 +268,7 @@ def test_review_and_research_records_may_quote_markers(rel):
 # -- guard citations --------------------------------------------------------------------------------------------------
 
 STANDARDS = """\
-# CLAUDE.md
+# AGENTS.md
 
 ## Engineering standards
 
@@ -307,10 +308,10 @@ TWICE = {**BACKLOG, **_row(1, "other")}
 
 
 def test_a_backlog_id_defined_twice_is_reported():
-    claude_md = (
+    instructions = (
         "## First principle: brutal honesty\n\n- **H.** Guard: B1\n\n## Engineering standards\n\n- **R.** Guard: B1"
     )
-    problems, _, _ = guards.check_guards(claude_md, TWICE, ROOT)
+    problems, _, _ = guards.check_guards(instructions, TWICE, ROOT)
     assert problems == [
         "docs/standards_backlog/: backlog row B1 is defined 2 times: the branch merged second runs "
         "`scripts/records.py renumber B1=<next free id>`"
@@ -322,17 +323,17 @@ def test_a_backlog_id_defined_twice_is_reported():
 def test_guard_citations_are_checked():
     problems, checked, review_only = guards.check_guards(STANDARDS, BACKLOG, ROOT)
     text = "\n".join(problems)
-    for ok in ("CLAUDE.md:5:", "CLAUDE.md:7:", "CLAUDE.md:15:"):  # rules one, two, ten
+    for ok in ("AGENTS.md:5:", "AGENTS.md:7:", "AGENTS.md:15:"):  # rules one, two, ten
         assert ok not in text, text
-    assert "CLAUDE.md:8: rule has no 'Guard:'" in text
-    assert "CLAUDE.md:9: guard nope/missing.py does not exist" in text
-    assert "CLAUDE.md:10: guard scripts/lint_standards.py has no no_such_symbol outside comments" in text
-    assert "CLAUDE.md:11: backlog row B99" in text
-    assert "CLAUDE.md:12: 'Guard:' names neither" in text
-    assert "CLAUDE.md:13: only documents guard this rule" in text
-    assert "CLAUDE.md:14: guard tests is a directory" in text
-    assert "CLAUDE.md:16: guard scripts/lint_standards.py has no re outside comments" in text  # imported, not defined
-    assert "CLAUDE.md:25: rule has no 'Guard:'" in text  # the honesty section is read like the standards
+    assert "AGENTS.md:8: rule has no 'Guard:'" in text
+    assert "AGENTS.md:9: guard nope/missing.py does not exist" in text
+    assert "AGENTS.md:10: guard scripts/lint_standards.py has no no_such_symbol outside comments" in text
+    assert "AGENTS.md:11: backlog row B99" in text
+    assert "AGENTS.md:12: 'Guard:' names neither" in text
+    assert "AGENTS.md:13: only documents guard this rule" in text
+    assert "AGENTS.md:14: guard tests is a directory" in text
+    assert "AGENTS.md:16: guard scripts/lint_standards.py has no re outside comments" in text  # imported, not defined
+    assert "AGENTS.md:25: rule has no 'Guard:'" in text  # the honesty section is read like the standards
     assert len(problems) == 9
     assert "not a rule" not in text
     # Rules one, two (a directory is a real guard), four, five, nine, ten, eleven cite non-document paths; six,
@@ -345,10 +346,10 @@ HONESTY = "## First principle: brutal honesty\n\n- **H.** Guard: B1\n\n"
 
 
 def test_a_missing_rule_section_is_a_finding():
-    assert guards.check_guards("# CLAUDE.md\n", BACKLOG, ROOT) == (
+    assert guards.check_guards("# AGENTS.md\n", BACKLOG, ROOT) == (
         [
-            "CLAUDE.md: no '## First principle: brutal honesty' section with rule bullets",
-            "CLAUDE.md: no '## Engineering standards' section with rule bullets",
+            "AGENTS.md: no '## First principle: brutal honesty' section with rule bullets",
+            "AGENTS.md: no '## Engineering standards' section with rule bullets",
         ],
         0,
         0,
@@ -357,12 +358,12 @@ def test_a_missing_rule_section_is_a_finding():
 
 def test_a_rule_section_with_no_bullets_is_a_finding():
     problems, _, _ = guards.check_guards(HONESTY + "## Engineering standards\n\nprose only\n", BACKLOG, ROOT)
-    assert problems == ["CLAUDE.md: no '## Engineering standards' section with rule bullets"]
+    assert problems == ["AGENTS.md: no '## Engineering standards' section with rule bullets"]
 
 
 def test_a_standards_section_at_the_end_of_the_file_is_read():
-    claude_md = HONESTY + "## Engineering standards\n\n- **R.** Guard: `tests`"
-    problems, checked, _ = guards.check_guards(claude_md, BACKLOG, ROOT)
+    instructions = HONESTY + "## Engineering standards\n\n- **R.** Guard: `tests`"
+    problems, checked, _ = guards.check_guards(instructions, BACKLOG, ROOT)
     assert (problems, checked) == ([], 1)
 
 
@@ -435,13 +436,14 @@ def _commit(repo: Path, message: str) -> None:
 
 @pytest.fixture
 def repo(tmp_path):
-    """A minimal repository that passes: CLAUDE.md, roadmap, backlog, pyproject, and a binary file."""
+    """A minimal repository that passes: AGENTS.md and .ignore, roadmap, backlog, pyproject, and a binary file."""
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs/roadmap.md").write_text("## Phase 1: Tile (next)\n")
-    (tmp_path / "CLAUDE.md").write_text(
+    (tmp_path / "AGENTS.md").write_text(
         "## First principle: brutal honesty\n\n- **H.** Guard: `pyproject.toml`\n\n"
-        "## Engineering standards\n\n- **R.** Guard: `pyproject.toml::fail_under`\n"
+        "## Engineering standards\n\n- **R.** Guard: `pyproject.toml::fail_under`\n\nEnd of AGENTS.md\n"
     )
+    (tmp_path / ".ignore").write_text("/spikes/specgen1b/labels/\n/spikes/specgen1b/runs/\n")
     (tmp_path / "pyproject.toml").write_text(_pyproject(100))
     (tmp_path / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n\xff\xfe\x00")
     _git(tmp_path, "init", "-q")
@@ -708,4 +710,4 @@ def test_a_tracked_file_deleted_from_disk_is_skipped_not_read(repo):
     (repo / "logo.png").unlink()
     files = gitfiles.tracked_text_files(repo)
     assert "logo.png" not in files
-    assert "CLAUDE.md" in files
+    assert "AGENTS.md" in files

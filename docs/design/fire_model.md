@@ -408,7 +408,7 @@ The files, their versions, loaders and split are `fire_solid.md` §5.1's, and th
 |---|---|
 | world_model §5 (one material per cell), §8 (the (cell, face) table, the save), §0/§4 (the planned per-cell latent state) | fuel objects and segments beside one structural owner per cell; phase-split inventories |
 | world_model D23, D26, D29, D30 | laws 6b–6d replaced; pyrolysis and fusion enter Phase 1; the lab returns as the ladder's rigs; 6a kept |
-| CLAUDE.md thin-features rule; `architecture.md` "How the rule is kept"; `code_review.md`'s Physics question; the imagination Known gap | `world_model.md` §1.1's exemption (docs-contracts ruling 72) |
+| AGENTS.md thin-features rule; `architecture.md` "How the rule is kept"; `code_review.md`'s Physics question; the imagination Known gap | `world_model.md` §1.1's exemption (docs-contracts ruling 72) |
 | tile T4 (`kindle`'s deposit and 0.2 m radius), T5 (one lumped body), T13 (no more paper rounds), T14 (radiation by point source to bodies only), T17 (accelerant ignition) | §5.4, §5.1, this note, §4.4, §7 |
 | tile §5.1–§5.4 (q''_f, T_p, L_g, the ledger lines) | §3, §4.2, §9.2 |
 | tile §5.3's pre-registered failure path | it fired (the three spikes); this design and §11 are its ruling, not a rescue |
@@ -465,7 +465,7 @@ Items 1–3 were ruled (owner, 2026-11-20) and are kept in `decisions/fire_model
 
 - Uncited: flame merging, per-flame extinction, autoignition (refused until cited).
 - Not in hand: R2a/R2b datasets, TN 2102's stick layout, its O₂ regime.
-- The flux → pyrolysis → Q → height loop near threshold: binary outcomes keep CLAUDE.md's band and margin.
+- The flux → pyrolysis → Q → height loop near threshold: binary outcomes keep AGENTS.md's band and margin.
 - Cost scales with flame count, unmeasured; x86 SIMD subset independence untested (CI offset test at 1 and N
   threads).
 - The client may draw flourish (flicker, smoke) no NPC senses: a named asymmetry.

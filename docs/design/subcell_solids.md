@@ -485,7 +485,7 @@ S0's rows are applied on this branch (D37 (2)); the rest are proposed for their 
 | **S0, applied:** `fire_solid.md` §2 and §7 | the object-only refusal, 6.0b to S3 (O215, §11.3) |
 | **S0, applied:** `fire_solid.md` §5.2, §5.3 | one tagged spec v1 (§11.2); `overlaps_fuel` becomes `space_taken`; `geometry_out_of_range` becomes `out_of_range`; `fuel_only_region` is dropped |
 | `fire_solid.md` §1.1, §1.2, §3.1, §4, §5.1, §5.4–§5.6 | `ObjectStore` and §3.1's tables; §3.1's "until zones land" (§5.2); the solid law over every role and object islands (§5.1); `mechanics.yaml`, `MaterialCatalogue`, the digest and save lists, `ObjectFrame` |
-| `world_model.md` §1.1, and CLAUDE.md's thin-features line | thin parts are objects (§2); ruling 72 is superseded |
+| `world_model.md` §1.1, and AGENTS.md's thin-features line | thin parts are objects (§2); ruling 72 is superseded |
 | `world_model.md` §2, §5, §6 | solids live in cells and objects; an object owns no cell; present geometry; gap areas take §6's open fraction |
 | `sim_core.md` §4 | `support_lost` is a host-side log record, not a `TickReport` field |
 | `sim_core.md` §5, §5.1 | the statics law; `damage.loads`'s object resolver; §7.4's request kinds, and which bump `topology_version` |

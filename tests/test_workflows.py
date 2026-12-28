@@ -1,6 +1,6 @@
 """CI-wide checks: the ruleset check (B49) and the workflow that runs it.
 
-The older workflow tests stay where decisions and CLAUDE.md cite them (`tests/test_client_project.py`,
+The older workflow tests stay where decisions and AGENTS.md cite them (`tests/test_client_project.py`,
 `tests/test_check_lock.py`); new CI-wide tests start here.
 """
 

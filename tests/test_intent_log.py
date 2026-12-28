@@ -1078,7 +1078,7 @@ def _golden_header_doc() -> dict[str, object]:
 @pytest.mark.parametrize("name", sorted(GOLDEN))
 def test_each_golden_line_is_what_the_writer_writes_and_reads_back(name):
     """Committed as written: a change to a line's form fails here, and needs a version bump or a migration
-    (CLAUDE.md, "Every format is versioned"). Regenerate one with ``encode_line(GOLDEN[name]())``. Read as a host
+    (AGENTS.md, "Every format is versioned"). Regenerate one with ``encode_line(GOLDEN[name]())``. Read as a host
     reads a log: its bytes through the file gate, no newline translation, and the wire's strict decoder."""
     text = read_log_text(FORMATS / name)
     assert text == encode_line(GOLDEN[name]())

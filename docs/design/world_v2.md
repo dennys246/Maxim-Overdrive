@@ -25,7 +25,7 @@ verified and must be before they go into `data/` or `docs/`.
 7. Neither the world nor the NPC waits for a thought. Needing to wait is evidence for the hybrid experiments.
 8. The dial stays free, with fast-forward presets for waiting and sleeping.
 9. The hybrid plan is revived for simulated bodies (a pushback in Maxim).
-10. Push back on Maxim where the game shows it's wrong (CLAUDE.md).
+10. Push back on Maxim where the game shows it's wrong (AGENTS.md).
 
 **Owner, 2026-11-16:**
 11. **Waiting is defined in world time.** An NPC never waits in world time: it lives from its request to the reply
@@ -153,7 +153,7 @@ Every resolution problem found so far applied a non-linear decision to a coarse 
 - breaching is a threshold on whole cells;
 - reach and fire centres were decided from voxelized cells.
 
-The heat field converges; the decisions on it didn't. So, as a standing rule (CLAUDE.md, owner decision
+The heat field converges; the decisions on it didn't. So, as a standing rule (AGENTS.md, owner decision
 2026-11-16):
 - **No threshold or non-linear rate on a cell's mean** where the outcome depends on structure inside the cell.
 - **Reconstruct the sub-cell profile,** from neighbours or a surface model sized in metres. Evaluate the law on it

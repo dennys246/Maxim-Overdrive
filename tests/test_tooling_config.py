@@ -1,4 +1,4 @@
-"""The settings CLAUDE.md's standards rely on are in force, not merely mentioned in pyproject.toml."""
+"""The settings AGENTS.md's standards rely on are in force, not merely mentioned in pyproject.toml."""
 
 from __future__ import annotations
 
