@@ -63,8 +63,9 @@ class Checkpoint:
     # them for readers outside the core (the save at step 9, the encoder in `simcore.protocol`), and this field with
     # them (PR (2) review, Architecture S4).
     bodies: object = None
-    # The fuel store at rest (fire_solid §1.1), or None for a world without one. Until the digest commit (6.0b PR (2),
-    # after O275) no member digest covers it, so `Simulation.restore` adopts it unchecked; that commit adds its members.
+    # The fuel store at rest (fire_solid §1.1), or None for a world without one. Restore given documents checks its
+    # shape against them; until the digest commit (6.0b PR (2), after O275) no member digest covers its tables or
+    # version, so restore adopts those unchecked, and that commit adds their members (reviews Wd1, Ad3).
     fuel: FuelSnapshot | None = None
 
     def check(self) -> None:

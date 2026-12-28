@@ -33,7 +33,6 @@ from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
 from simcore.core.fuel import FuelSnapshot, FuelStore
 from simcore.core.fuel_catalogue import FuelCatalogue
-from simcore.core.fuel_rows import component_order
 from simcore.core.geometry import whole_micrometres
 from simcore.core.inputs import Identity, WorldDocuments, WorldInputs, build
 from simcore.core.intents import LogRecord, Record
@@ -49,6 +48,7 @@ from simcore.core.tick_digest import PER_TICK, SCHEME, Member, StateDigest, outc
 from simcore.core.walk import NAVIGATION
 from simcore.core.work import Work, WorkCounters
 from simcore.core.world import World
+from simcore.core.world_limits import WorldLimits
 
 # T3 and SimConfig live in simcore.core.config; callers have always taken them from here.
 __all__ = ["T3", "Clock", "SimConfig", "Simulation", "TickReport"]
@@ -466,10 +466,18 @@ def _check_documents(inputs: WorldInputs, checkpoint: Checkpoint) -> None:
 
 
 def _fuel_fits(catalogue: FuelCatalogue, fuel: FuelSnapshot | None) -> bool:
-    """Whether ``fuel`` is a store ``catalogue`` builds: present, with its world limits and density columns."""
-    return (
-        fuel is not None and fuel.limits == catalogue.limits and fuel.components == component_order(catalogue.chemistry)
-    )
+    """Whether ``fuel`` is a store ``catalogue`` builds (`FuelStore.of`, their one holder): present, with its world
+    limits and density columns. Anything not of those exact types is no such store, refused before any comparison
+    could raise (review Td1); a field forged past its own type's constructor is the loader's (Td2)."""
+    if not (
+        type(fuel) is FuelSnapshot
+        and type(fuel.limits) is WorldLimits
+        and type(fuel.components) is tuple
+        and all(type(c) is str for c in fuel.components)
+    ):
+        return False
+    built = FuelStore.of(catalogue).snapshot()
+    return fuel.limits == built.limits and fuel.components == built.components
 
 
 def _edits_cells(record: Record) -> bool:

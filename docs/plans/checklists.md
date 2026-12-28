@@ -367,10 +367,12 @@ For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd
   Do1, then reads the tick digests). The fuel catalogue becomes required (`from_scene`, `World`), so every world
   holds a store and two fuel-less worlds digest alike (Ao2, O290).
 - **A loader of stored fuel tables (checkpoint, save):** the nodes' density width and an unknown stored kind
-  (`placement_of`) get coded refusals, and their gate rows move from `no input` to `meets` (Td2).
+  (`placement_of`) get coded refusals, and their gate rows move from `no input` to `meets` (Td2); a checkpoint
+  without a fuel store, from a run its documents give one, is refused even when restored without documents (Wd2).
 - **PR (4), the composed window (O290; Ao1, To1):** the world-level window (fire_solid §1.1) takes the fuel store,
-  with a rollback across both stores, and an ownership scan holds `FuelStore.commit`'s callers to it. Until then core
-  code can still reach `World._fuel` and commit outside the window, and no scan sees it.
+  with a rollback across both stores, and an ownership scan holds `FuelStore.commit`'s callers to it. Until then code
+  that builds a store, hands it to a world and keeps it can commit outside the window, and no scan sees it (ruff's
+  SLF001 already keeps other code off `World._fuel`; Ad1).
 - **PR (4), `imagine` and the variants:** a spec passes the range check before its object is built, or a size past
   the range reaches `node_thicknesses_m`'s invariant (Trust delta); a recipe with a variant whose loading isn't
   written tests `initial_density`'s default (E7).

@@ -9,6 +9,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
+import numpy as np
 import pytest
 
 from simcore.adapters.loaders import read_recipe_documents, read_yaml
@@ -286,8 +287,9 @@ def test_a_world_whose_scene_has_no_fuel_holds_an_empty_store() -> None:
 
 
 def test_a_world_built_twice_holds_the_same_fuel_tables() -> None:
-    """Two builds in one process: what the hash-seed test can't see (an order by ``id``, an unseeded draw). Six
-    sticks, so an order that varies is all but sure to differ."""
+    """Two builds in one process: what the hash-seed test can't see. Six sticks: an unseeded draw orders them alike
+    in both builds once in 720, so it is caught all but surely; an order by ``id`` comes out the same in both builds
+    about half the time (17 of 30 in-process builds alike, review Dd1), so it is caught only by chance."""
     one, two = (_world(fuelled_documents(SIX_STICKS)).checkpoint().fuel for _ in range(2))
     assert one is not None
     assert two is not None
@@ -333,4 +335,36 @@ def test_a_restore_refuses_a_fuel_store_its_documents_do_not_build(
     assert len(set(taken.components)) > 1  # so reversing them changes them
     with pytest.raises(Refused, match="fuel store") as caught:
         Simulation.restore(_forged(forge(taken)), documents=_fuelled())
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+class _RaisingEq:
+    def __eq__(self, other: object) -> bool:
+        raise RuntimeError("an __eq__ that raises")
+
+    __hash__ = None  # type: ignore[assignment]
+
+
+@pytest.mark.parametrize(
+    "forge",
+    [
+        pytest.param(lambda s: {"limits": s.limits}, id="a dict"),
+        pytest.param(lambda s: object(), id="an object"),
+        pytest.param(lambda s: 7, id="an int"),
+        pytest.param(lambda s: replace(s, limits=np.zeros(3)), id="limits an array"),
+        pytest.param(lambda s: replace(s, limits=_RaisingEq()), id="limits whose eq raises"),
+        pytest.param(lambda s: replace(s, components=np.array(s.components)), id="components an array"),
+        pytest.param(lambda s: replace(s, components=(np.zeros(2), *s.components[1:])), id="a component an array"),
+        pytest.param(lambda s: replace(s, components=list(s.components)), id="components a list"),
+    ],
+)
+def test_a_restore_refuses_a_fuel_store_of_the_wrong_type_and_never_crashes(
+    forge: Callable[[FuelSnapshot], object],
+) -> None:
+    """Review Td1: a forged snapshot of the wrong type, or with a field of the wrong type, is refused as
+    content_mismatch before anything compares it, never an AttributeError or an ambiguous array truth."""
+    taken = _world(_fuelled()).checkpoint().fuel
+    assert taken is not None
+    with pytest.raises(Refused, match="fuel store") as caught:
+        Simulation.restore(_forged(forge(taken)), documents=_fuelled())  # type: ignore[arg-type]
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH

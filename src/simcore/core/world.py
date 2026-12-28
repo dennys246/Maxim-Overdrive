@@ -10,8 +10,9 @@ that needs it; ``tests/test_ownership.py`` holds that for them.
 
 The fuel store (fire_solid §1.1) is the world's, beside the grid, so one world-level window composes both stores. Only
 construction writes it, committing its draft before the world receives the store; the world hands readers a snapshot
-(`World.fuel`), never the store, as the grid hands out read-only arrays at rest (O290). No scan sees a commit yet: core
-code can still reach the private store, until `imagine` inserts fuel (6.0b PR (4)) and the window joins it. Time,
+(`World.fuel`), never the store, as the grid hands out read-only arrays at rest (O290). Ruff's SLF001 keeps other
+code off ``World._fuel``, but no scan sees a commit yet: code that builds a store, hands it to a world and keeps it can
+commit to it later, until `imagine` inserts fuel (6.0b PR (4)) and the window joins it (review Ad1). Time,
 construction and publication are the simulation's.
 """
 

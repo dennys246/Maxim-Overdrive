@@ -30,8 +30,8 @@ def _stick(i: int, y: float) -> dict[str, object]:
             "axis": [1, 0, 0], "length_m": 0.3, "radius_m": 0.01}  # fmt: skip
 
 
-# Six sticks on the alley's floor, clear of every primitive and of each other: 720 orders, so a test that compares two
-# builds sees an insertion order that depends on the process (a hash seed, an id, an unseeded draw) all but surely.
+# Six sticks on the alley's floor, clear of every primitive and of each other: 720 orders, so an insertion order drawn
+# per hash seed or per unseeded draw differs between two builds all but surely; an order by id need not (review Dd1).
 SIX_STICKS = [_stick(i, y) for i, y in enumerate((1.4, 1.7, 2.0, 2.3, 2.6, 2.9))]
 
 
