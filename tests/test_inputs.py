@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import fields, replace
 from typing import Any
 
 import numpy as np
@@ -20,6 +20,7 @@ from simcore.core.inputs import Entry, Identity, WorldDocuments, WorldInputs
 from simcore.core.inputs import build as build_at
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation
+from simcore.core.world_limits import WorldLimits
 from tests._fuel import SIX_STICKS, fuelled_documents
 from tests._log import ROOT, documents, start
 from tests._sim import no_needs, world_of
@@ -345,6 +346,35 @@ class _RaisingEq:
     __hash__ = None  # type: ignore[assignment]
 
 
+def _raises(self: object, other: object) -> bool:
+    raise RuntimeError("a subclass's __eq__ that raises")
+
+
+# Subclasses of the exact types, each with an __eq__ that raises: `type(x) is` refuses them before any comparison,
+# where isinstance would let them through to raise (review Te2).
+_HostileLimits = type("_HostileLimits", (WorldLimits,), {"__eq__": _raises, "__hash__": None})
+_HostileStr = type("_HostileStr", (str,), {"__eq__": _raises, "__hash__": None})
+_HostileTuple = type("_HostileTuple", (tuple,), {"__eq__": _raises, "__hash__": None})
+
+
+def _limits_raise(self: object) -> WorldLimits:
+    raise RuntimeError("a snapshot subclass whose limits raise")
+
+
+_HostileSnapshot = type("_HostileSnapshot", (FuelSnapshot,), {})
+
+
+def _hostile_snapshot(snapshot: FuelSnapshot) -> FuelSnapshot:
+    """A snapshot subclass whose ``limits`` raise when read, past the snapshot's own fields."""
+    out: FuelSnapshot = _HostileSnapshot(snapshot.tables, snapshot.limits, snapshot.components, snapshot.version)
+    type(out).limits = property(_limits_raise)  # type: ignore[assignment]
+    return out
+
+
+def _hostile_limits(limits: WorldLimits) -> WorldLimits:
+    return _HostileLimits(**{f.name: getattr(limits, f.name) for f in fields(limits)})  # type: ignore[no-any-return]
+
+
 @pytest.mark.parametrize(
     "forge",
     [
@@ -356,6 +386,16 @@ class _RaisingEq:
         pytest.param(lambda s: replace(s, components=np.array(s.components)), id="components an array"),
         pytest.param(lambda s: replace(s, components=(np.zeros(2), *s.components[1:])), id="a component an array"),
         pytest.param(lambda s: replace(s, components=list(s.components)), id="components a list"),
+        pytest.param(lambda s: replace(s, components=None), id="components None"),
+        pytest.param(
+            lambda s: replace(s, components=np.array(list(s.components), dtype=object)), id="components an object array"
+        ),
+        pytest.param(_hostile_snapshot, id="a snapshot subclass"),
+        pytest.param(lambda s: replace(s, limits=_hostile_limits(s.limits)), id="a limits subclass"),
+        pytest.param(lambda s: replace(s, components=_HostileTuple(s.components)), id="a components subclass"),
+        pytest.param(
+            lambda s: replace(s, components=(_HostileStr(s.components[0]), *s.components[1:])), id="a str subclass"
+        ),
     ],
 )
 def test_a_restore_refuses_a_fuel_store_of_the_wrong_type_and_never_crashes(

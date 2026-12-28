@@ -368,7 +368,10 @@ For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd
   holds a store and two fuel-less worlds digest alike (Ao2, O290).
 - **A loader of stored fuel tables (checkpoint, save):** the nodes' density width and an unknown stored kind
   (`placement_of`) get coded refusals, and their gate rows move from `no input` to `meets` (Td2); a checkpoint
-  without a fuel store, from a run its documents give one, is refused even when restored without documents (Wd2).
+  without a fuel store, from a run whose documents give one, is refused even when restored without documents (Wd2).
+  It builds the stored `FuelSnapshot` and its `WorldLimits` through their constructors (`WorldLimits.from_document`),
+  never past them: `Simulation.restore`'s type check refuses a wrong type, but a value forged past its constructor
+  (`object.__new__`) still crashes its comparison (a test: a malformed stored limit gets a coded refusal; Te1).
 - **PR (4), the composed window (O290; Ao1, To1):** the world-level window (fire_solid §1.1) takes the fuel store,
   with a rollback across both stores, and an ownership scan holds `FuelStore.commit`'s callers to it. Until then code
   that builds a store, hands it to a world and keeps it can commit outside the window, and no scan sees it (ruff's
