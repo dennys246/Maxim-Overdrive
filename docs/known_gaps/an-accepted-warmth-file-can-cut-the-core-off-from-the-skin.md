@@ -11,18 +11,22 @@ closes_at: 'the viability law''s design step (`docs/plans/checklists.md`, O289),
 **An accepted warmth or archetype file can cut the core off from the skin, or the skin from the room.** The core's only
 sink is its exchange with the skin, `(blood_conductance · skin_blood_flow · share + passive_conductance · area) · (core
 − skin)`, and the skin's is the room's, `area · (h_c + h_r)`. The formats accept each factor at zero or a hair above it.
-Measured by the reviewers (3b delta 5 Physics D5-1; delta 6 P6-1, P6-2; delta 8 P8-1, P8-4) and rerun by the author, as
-the core's rise over 1,000 ticks from the join in `core_temperature`'s 0.01 K quanta:
+Measured by the reviewers (3b delta 5 Physics D5-1; delta 6 P6-1, P6-2; delta 8 P8-1, P8-4; delta 9 Trust SF1) and rerun
+by the author, as the core's rise over 1,000 ticks from the join in `core_temperature`'s 0.01 K quanta:
 - **The cut** (`passive_conductance`, `basal_blood_flow` and `dilation` 0, so the flow stays at its floor, 0): nothing
   leaves the core, 6.44 quanta. Once the stand-in rests at the basal 80 W the core warms at 4.404e-4 K/s, past its
   store's 10,000 K bound about 255 days after the join (the first 100 ticks average 6.767e-4 K/s). At 1e-7 W/(m² K),
   every other zero a hair above it, the same to 1e-10 K. At `metabolic_rate` [2e6, 2.147e6] W the cut core breaks the
   bound at tick 8,802, where the shipped coupling holds below it (5,468 K at 12,000 ticks).
 - **The blood term alone** (`blood_conductance` 1e-300, the rest shipped): 1.695 quanta.
-- **The skin areas** (every point at 1e-4 m², shipped 0.02342; both files otherwise shipped): 2.573 quanta. The area
-  feeds both exchanges, and at 1e-4 it seals the body: 63 J of the 8,729 J it makes reaches the room, and its steady
-  skin would sit far past any body. With the core's coupling held at its shipped value the rise is still 2.211 quanta.
-  The convection coefficient and the emissivity each leave the other path, and the pair is refused today.
+- **The stand-in alone** (`basal_blood_flow` and `dilation` 1e-300, the rest shipped): 1.696 quanta.
+- **The skin areas** (every point at 1e-4 m², shipped 0.01505 to 0.06524; both files otherwise shipped): 2.573 quanta.
+  It acts mostly through the room: with the core's coupling held at shipped, 2.211 quanta remain. It is no seal:
+  counting evaporation, 688 of the 8,729 J made leaves the body, nor is 5e-5 or 3e-4 one (delta 9 Physics P9-3, Trust
+  SF2, Executor SF1). Gate 2's 1% leak precondition guarded that disproved seal and is gone; the bar is the symptom
+  whatever the mechanism.
+- The room side (convection coefficient, emissivities) is its own gap,
+  `an-accepted-room-exchange-can-heat-the-core` (delta 9 Physics P9-2, O291).
 
 The break raises `StoreBoundExceeded` and rolls the tick back, as
 `an-accepted-warmth-file-can-heat-the-core-past-its-bound` says for its route; that gap's fix, refusing effector ranges

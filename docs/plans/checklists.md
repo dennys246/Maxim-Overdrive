@@ -1024,7 +1024,7 @@ each a test its part writes:
 - Maxim's review of `embeddable_agent_DRAFT.md` (O36; fired 2026-11-19, folded in npcs v3.2; its delta review in v3.3,
   its review of v5 in v3.4).
 
-## The viability law (`../design/bodies.md` §8.1's later law; O289)
+## The viability law (`../design/bodies.md` §8.1's later law; O289, O291)
 
 A design step first, reviewed with Physics and Bio-faithful among its lenses. Agents part 8, `agents-host`, waits for
 it (its row in `../design/reviews/agents_audit/audit.md` §3 holds the wait; O289 the scope). Part 1's thermal row
@@ -1044,10 +1044,15 @@ re-derivation of the quanta runs once, on the capped law.
   skin areas in the archetype, the stand-in's basal flow and dilation, the flow range's floor), each against a cited
   value (owner, 2026-12-27, O289; 3b delta 7 BF7-1, delta 8 P8-1, P8-4). Survival stays the law's outcome.
   A cited floor on the convection coefficient joins the list, in addition to tissue's own fix below (owner,
-  2026-12-27; `an-accepted-convection-coefficient-crashes-the-join`).
-  Both strict red gates flip and are removed:
-  `tests/test_warmth.py::test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds` and
-  `tests/test_warmth.py::test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin`.
+  2026-12-27; `an-accepted-convection-coefficient-crashes-the-join`), cited from heat-transfer sources, since it is
+  the air's property, not the body's (the coordinating session, 2026-12-27, after 3b delta 9 Bio-faithful). It lands
+  after that fix, or the convection gate fails on its precondition instead of flipping (3b delta 9 BF9-2). So do the
+  skin's emissivity and radiating fraction, cited from skin optics (owner, 2026-12-28, O291; the room gap,
+  `an-accepted-room-exchange-can-heat-the-core`), with a margin file for the h_c floor, which no room case demands.
+  The three strict red gates flip and are removed:
+  `tests/test_warmth.py::test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds`,
+  `tests/test_warmth.py::test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin` and
+  `tests/test_warmth.py::test_a_core_under_an_accepted_room_exchange_rises_under_a_quantum`.
 - **The body rows' quanta:** both bounds are re-derived over every state a row can report once the outcome is
   settled, a living body past its limits included (heat stroke, hypothermia; 3b delta 7 BF7-3)
   (`body-rows-quanta-are-set-by-unsurvivable-states`).
@@ -1057,14 +1062,20 @@ re-derivation of the quanta runs once, on the capped law.
   flow and dilation cut too, 4.72 with the shipped blood side), and adds a margin file per gate that only a refusal
   at the cited capacity satisfies (3b delta 7 Executor SF1, Trust D7-N3; delta 8 P8-3). The metabolic gate's 40-tick
   run can't host a margin file near capacity (2 kW raises the core about 0.044 K in 40 ticks, a reader's arithmetic),
-  so its margin file runs longer (3b delta 8 BF8-4b).
+  and no run length helps: under the shipped coupling a core near capacity never reaches the 10,000 K bar (5,468 K
+  at 12,000 ticks at about 2e6 W), so its margin is a direct registration test at the cited capacity (3b delta 8
+  BF8-4b, delta 9 Bio-faithful).
 
 ## Tissue's steady solve for every accepted convection coefficient (a step after 5b PR (3b) merges)
 
-The join's steady skin solve diverges for a tiny accepted `h_c_w_m2_k`: Newton starts at the air temperature plus
-`q / h_c`, which overflows (owner, 2026-12-27; Known gap `an-accepted-convection-coefficient-crashes-the-join`).
-- **The root fix:** start Newton where it converges for every accepted coefficient (from the radiative root when
-  `q / h_c` overflows, say), with a closed-form test at the small-coefficient limit.
+The join's steady skin solve runs out of its 64 steps for an accepted `h_c_w_m2_k` at or below about 6e-9: Newton
+starts at the air temperature plus `q / h_c`, far above the answer, and while radiation dominates each step removes
+only about a quarter of the excess; below about 1e-76, t⁴ overflows inside the loop (owner, 2026-12-27; Known gap
+`an-accepted-convection-coefficient-crashes-the-join`; 3b delta 9 Physics P9-1, Bio-faithful SF9-1, Executor SF2).
+- **The root fix:** a start that keeps Newton inside its step budget for every accepted coefficient, with a test at
+  the small-coefficient limit. A sketch, not the design: delta 9 Physics' plant started at the lower of the
+  convective and radiative roots and converged for every h_c tried from 1e-300 to 200; a start that only fixes the
+  overflow leaves the gate red, whose cases span the band (5e-9, 1e-12, 1e-50, 1e-300).
 - It flips `tests/test_warmth.py::test_a_join_under_any_accepted_convection_coefficient_reaches_a_steady_skin`, which
   is removed. The viability step's cited floor is added on top, never instead.
 

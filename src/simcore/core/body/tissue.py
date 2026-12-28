@@ -38,7 +38,7 @@ from simcore.core.law import STATELESS, Cadence, Changes, LawInputs, LawState, S
 from simcore.core.refusals import RefusalCode, Refused
 
 SIGMA_W_M2_K4 = 5.670374419e-8  # the Stefan-Boltzmann constant (CODATA 2018, exact from the SI's defining constants)
-_NEWTON_MAX = 64  # from its guess, inside `check_joins`' range, the steady solve converges in under 40 steps
+_NEWTON_MAX = 64  # at the shipped h_c it converges in under 40 steps; not at or below about 6e-9 W/(m2 K) (Known gap)
 SKIN_TOP_K = 10_000.0  # the top of tissue_temperature's valid range (sem_stimuli.md §2.2): the hottest steady skin
 
 Array = npt.NDArray[np.float64]
