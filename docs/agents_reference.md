@@ -3,6 +3,17 @@
 The reference half of `AGENTS.md` (O292): how to build, test and gate, and where everything lives. The rules stay in
 `AGENTS.md`; this file holds no rule of its own.
 
+## The game
+
+Maxim Overdrive is a cyberpunk RPG set in **Maxim Prime**, where every NPC is a [Maxim](https://github.com/dennys246/Maxim)
+agent (`pymaxim`) with a life it actually lived. This repo holds the **world server** (Python, authoritative) and,
+from Phase 1, a **Godot 4 client** in `client/` that only draws snapshots and sends intents.
+
+### Licensing
+
+Code is Apache-2.0; story, characters, lore, art and audio are all rights reserved (`ASSETS_LICENSE.md`), apart from
+the proof-of-concept slice in `content/poc/`, which is CC BY 4.0 and holds no canon (O151).
+
 ## Commands
 
 ```bash
@@ -119,13 +130,3 @@ On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Ch
 - `docs/code_review.md`: the pre-push review charter. `docs/standards_backlog.md`: rules waiting for a check
 - `docs/maxim_upstream/`: drafts that belong in the Maxim repo (the Exp 64 pre-registration)
 - `docs/lessons_maxim_in_games.md`: what building this game teaches about applying Maxim to games, kept current
-
-## Isolation
-
-The mechanics behind `AGENTS.md`'s "Assume other agents are working in this repository right now":
-
-Nothing a session runs may collide with another's: tests and tools write only inside their worktree or pytest's `tmp_path`, never to a fixed temp path or the home directory; servers in tests bind port 0; in `tests/` and `scripts/` a process is started only at the sites `tests/test_isolation.py::ALLOWED_SPAWNS` names, in any spelling (aliases, `os.system`, `os.exec*`, `asyncio` subprocesses), each with an explicit environment, and Godot only through `godot_check.run_godot` with `godot_env(home)`, which moves HOME, XDG and APPDATA into the work directory; and tests run git only through `tests/_gitutil.py`, so an inherited `GIT_DIR` can't point them at someone else's repository.
-
-## Stacked branches
-
-The mechanics behind `AGENTS.md`'s "Stack dependent branches with GitHub alone" (O238): A child takes a moved parent by merging it in, never by rebase. When the parent merges, the child retargets its PR to `main` (`gh pr edit <n> --base main`), merges `origin/main` and regenerates any conflicting index with `scripts/records.py index`. A stacked parent merges with a merge commit, never squash or rebase, or its child's history no longer matches. Stack only real dependencies; independent work branches from `main`.

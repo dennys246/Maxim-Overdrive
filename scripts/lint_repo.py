@@ -12,13 +12,19 @@ def _git_env() -> dict[str, str]:
     return dict(os.environ)
 
 
-def tracked_text_files(root: Path) -> dict[str, str]:
+def tracked_names(root: Path) -> list[str]:
+    """Every file git sees, tracked or untracked and not ignored, whatever it holds: a name check reads these, since
+    ``tracked_text_files`` drops a file that isn't UTF-8 or a link to nothing (agents_md Trust SF3)."""
     # -z: unquoted names. Without it git quotes a non-ASCII name ("\303\251.md"), no such file exists, and every check
     # skips the file without a word (home_paths review F3).
     cmd = ["git", "ls-files", "-z", "-co", "--exclude-standard"]
     out = subprocess.run(cmd, cwd=root, env=_git_env(), capture_output=True, text=True, check=True)
+    return list(filter(None, out.stdout.split("\0")))
+
+
+def tracked_text_files(root: Path) -> dict[str, str]:
     files = {}
-    for rel in filter(None, out.stdout.split("\0")):
+    for rel in tracked_names(root):
         p = root / rel
         if p.is_file():
             try:

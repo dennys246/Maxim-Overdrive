@@ -179,32 +179,7 @@ def _section_exists(text: str, section: str) -> bool:
     return re.search(rf"^#{{1,6}} {re.escape(section)}(?:[.\s]|$)", text, re.M) is not None
 
 
-def moved_paths(decisions: list[Record]) -> dict[str, str]:
-    """Every path a decision moved, old to new (records_layout §4, ``moves``)."""
-    return {str(m["from"]): str(m["to"]) for r in decisions for m in r.maps("moves")}
-
-
-def resolve(path: str, files: Mapping[str, str], moved: Mapping[str, str]) -> str:
-    """``path`` as the tree holds it now: followed through the moves while the tree lacks it, at most once each."""
-    for _ in range(len(moved)):
-        if path in files or path not in moved:
-            break
-        path = moved[path]
-    return path
-
-
-def _move_problems(decisions: list[Record], files: Mapping[str, str], moved: Mapping[str, str]) -> list[str]:
-    """A move is real: its old path is gone from the tree and its new path is in it, or moved on by a later ruling."""
-    return [
-        f"{r.path}: moves {m['from']} to {m['to']}, but "
-        + (f"{m['from']} is still in the tree" if m["from"] in files else f"{m['to']} is no file in the tree")
-        for r in decisions
-        for m in r.maps("moves")
-        if m["from"] in files or resolve(str(m["to"]), files, moved) not in files
-    ]
-
-
-def _relation_targets(r: Record, ids: set[str], files: Mapping[str, str], moved: Mapping[str, str]) -> list[str]:
+def _relation_targets(r: Record, ids: set[str], files: Mapping[str, str]) -> list[str]:
     problems = [
         f"{r.path}: {rel} names {t}, which no decision record holds"
         for rel in ("supersedes", "amends", "confirms", "corrects")
@@ -215,10 +190,9 @@ def _relation_targets(r: Record, ids: set[str], files: Mapping[str, str], moved:
         m = _SECTION_OF.match(entry)
         if entry in ids:
             continue
-        path = resolve(m.group("path"), files, moved) if m else ""
-        if m is None or path not in files:
+        if m is None or m.group("path") not in files:
             problems.append(f"{r.path}: restates {entry}, which is neither a decision id nor a repository path")
-        elif m.group("section") and not _section_exists(files[path], m.group("section")):
+        elif m.group("section") and not _section_exists(files[m.group("path")], m.group("section")):
             problems.append(f"{r.path}: restates {entry}, but {m.group('path')} has no section §{m.group('section')}")
     for e in r.maps("amended_by_external"):
         text = files.get(str(e["path"]))
@@ -233,10 +207,7 @@ def relations(records: list[Record], files: Mapping[str, str]) -> list[str]:
     """Every relation names something that exists, and no ruling reaches itself through them."""
     decisions = [r for r in records if r.family == "decisions"]
     ids = {r.id for r in decisions}
-    moved = moved_paths(decisions)
-    problems = _move_problems(decisions, files, moved) + [
-        p for r in decisions for p in _relation_targets(r, ids, files, moved) + _owner_sections(r, files, moved)
-    ]
+    problems = [p for r in decisions for p in _relation_targets(r, ids, files) + _owner_sections(r, files)]
     edges: dict[str, set[str]] = defaultdict(set)
     for r in decisions:
         for rel in ("supersedes", "amends", "confirms", "corrects", "restates"):
@@ -244,14 +215,14 @@ def relations(records: list[Record], files: Mapping[str, str]) -> list[str]:
     return problems + [f"decision {c} reaches itself through its relations" for c in _cycles(edges)]
 
 
-def _owner_sections(record: Record, files: Mapping[str, str], moved: Mapping[str, str]) -> list[str]:
+def _owner_sections(record: Record, files: Mapping[str, str]) -> list[str]:
     """Each owner-section entry (RL16) is one of the record's own logs and names a document that exists (R3's A2),
     and each wording is one of its other logs' (DA2): a stray entry never renders, and a decision never changes."""
     out = []
     for entry in record.maps("owner_section"):
         if entry["log"] not in logs_of(record):
             out.append(f"{record.path}: owner_section names log {entry['log']}, which doesn't list this decision")
-        if resolve(str(entry["path"]), files, moved) not in files:
+        if entry["path"] not in files:
             out.append(f"{record.path}: owner_section's path {entry['path']} is no file in the tree")
     worded = [str(w["log"]) for w in record.maps("wordings")]
     for log in worded:  # another log's wording, once each (R3's DA2): an entry under its own log hides the body

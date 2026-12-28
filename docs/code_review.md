@@ -7,7 +7,8 @@ the Maxim repo), where the record shows that the catches came from a *different*
 
 ## How a round runs
 
-1. **Freeze the diff.** The round covers `git diff main...HEAD` as it is when the round starts. Run
+1. **Freeze the diff.** The round covers `git diff main...HEAD -- . ':!spikes/specgen1b'` as it is when the round
+   starts: the sealed set never enters a reader's context (AGENTS.md, "Sealed sets stay unread"). Run
    `scripts/prepush.sh` first; a round is not spent on code that fails its own gate.
 2. **Spawn the readers in parallel.** Each gets the diff range, this charter, AGENTS.md and its lens brief. They do
    **not** get the author's explanation of why the change is right: an agent handed a hypothesis tends to confirm

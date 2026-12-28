@@ -467,7 +467,7 @@ def test_lint_guards_reads_backlog_ids_from_the_tracked_records(tmp_path):
     (tmp_path / "docs/standards_backlog").mkdir(parents=True)
     (tmp_path / "docs/standards_backlog/B9-stray.md").write_text(backlog_row(9, "stray")[1])
     assert sorted(guards.backlog_numbers(files)) == [1, 1, 2]
-    problems, _, _ = guards.check_guards("## Engineering standards\n\n- **A rule.** Guard: B2\n", files, tmp_path)
+    problems, _ = guards.check_guards("## Engineering standards\n\n- **A rule.** Guard: B2\n", files, tmp_path)
     assert any(
         "B1 is defined 2 times: the branch merged second runs `scripts/records.py renumber B1=" in p for p in problems
     )

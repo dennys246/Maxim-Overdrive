@@ -273,17 +273,19 @@ STANDARDS = """\
 ## Engineering standards
 
 - **Rule one.** Text that wraps
-  onto a second line. Guard: `scripts/lint_guards.py::check_guards`
-- **Rule two.** Guard: B1, `tests`
+  onto a second line.
+- **Rule two.** Two.
 - **Rule three.** No guard at all.
-- **Rule four.** Guard: `nope/missing.py`
-- **Rule five.** Guard: `scripts/lint_standards.py::no_such_symbol`
-- **Rule six.** Guard: B99
-- **Rule seven.** Guard: someone remembers
-- **Rule eight.** Guard: `docs/code_review.md`
-- **Rule nine.** Guard: `tests::anything`
-- **Rule ten.** Guard: `pyproject.toml::markers`, `docs/code_review.md`
-- **Rule eleven.** Guard: `scripts/lint_standards.py::re`
+- **Rule four.** Four.
+- **Rule five.**
+- **Rule six.**
+- **Rule seven.**
+- **Rule eight.**
+- **Rule nine.**
+- **Rule ten.**
+- **Rule eleven.**
+- **Rule twelve.** Guard: B1
+- no title here
 
 ## Next section
 
@@ -291,8 +293,27 @@ STANDARDS = """\
 
 ## First principle: brutal honesty
 
-- **Honest rule.** Guard: B1
+- **Honest rule.**
 - **Unguarded honest rule.** Nothing checks it.
+"""
+
+GUARD_TABLE = """\
+| Rule | Guard |
+|---|---|
+| Rule one. | `scripts/lint_guards.py::check_guards` |
+| Rule two. | B1, `tests` |
+| Rule four. | `nope/missing.py` |
+| Rule five. | `scripts/lint_standards.py::no_such_symbol` |
+| Rule six. | B99 |
+| Rule seven. | someone remembers |
+| Rule eight. | `docs/code_review.md` |
+| Rule nine. | `tests::anything` |
+| Rule ten. | `pyproject.toml::markers`, `docs/code_review.md` |
+| Rule eleven. | `scripts/lint_standards.py::re` |
+| Rule twelve. | B1 |
+| Honest rule. | B1 |
+| Rule one. | B1 |
+| No such rule. | B1 |
 """
 
 
@@ -303,46 +324,75 @@ def _row(n: int, slug: str) -> dict[str, str]:
     return {f"docs/standards_backlog/B{n}-{slug}.md": front + "The check.\n"}
 
 
+def _guards(*rows: str) -> dict[str, str]:
+    """The guards table (docs/standards_guards.md) holding ``rows``, each 'title | guard'."""
+    return {"docs/standards_guards.md": "| Rule | Guard |\n|---|---|\n" + "".join(f"| {r} |\n" for r in rows)}
+
+
 BACKLOG = _row(1, "something")
 TWICE = {**BACKLOG, **_row(1, "other")}
+HG = _guards("H. | B1", "R. | B1")
 
 
 def test_a_backlog_id_defined_twice_is_reported():
-    instructions = (
-        "## First principle: brutal honesty\n\n- **H.** Guard: B1\n\n## Engineering standards\n\n- **R.** Guard: B1"
-    )
-    problems, _, _ = guards.check_guards(instructions, TWICE, ROOT)
+    instructions = "## First principle: brutal honesty\n\n- **H.**\n\n## Engineering standards\n\n- **R.**"
+    problems, _ = guards.check_guards(instructions, {**TWICE, **HG}, ROOT)
     assert problems == [
         "docs/standards_backlog/: backlog row B1 is defined 2 times: the branch merged second runs "
         "`scripts/records.py renumber B1=<next free id>`"
     ]
-    problems, _, _ = guards.check_guards("# no standards section\n", TWICE, ROOT)
+    problems, _ = guards.check_guards("# no standards section\n", TWICE, ROOT)
     assert any(p.startswith("docs/standards_backlog/: backlog row B1 is defined 2 times") for p in problems)
 
 
-def test_guard_citations_are_checked():
-    problems, checked, review_only = guards.check_guards(STANDARDS, BACKLOG, ROOT)
-    text = "\n".join(problems)
-    for ok in ("AGENTS.md:5:", "AGENTS.md:7:", "AGENTS.md:15:"):  # rules one, two, ten
-        assert ok not in text, text
-    assert "AGENTS.md:8: rule has no 'Guard:'" in text
-    assert "AGENTS.md:9: guard nope/missing.py does not exist" in text
-    assert "AGENTS.md:10: guard scripts/lint_standards.py has no no_such_symbol outside comments" in text
-    assert "AGENTS.md:11: backlog row B99" in text
-    assert "AGENTS.md:12: 'Guard:' names neither" in text
-    assert "AGENTS.md:13: only documents guard this rule" in text
-    assert "AGENTS.md:14: guard tests is a directory" in text
-    assert "AGENTS.md:16: guard scripts/lint_standards.py has no re outside comments" in text  # imported, not defined
-    assert "AGENTS.md:25: rule has no 'Guard:'" in text  # the honesty section is read like the standards
-    assert len(problems) == 9
-    assert "not a rule" not in text
-    # Rules one, two (a directory is a real guard), four, five, nine, ten, eleven cite non-document paths; six,
-    # eight and the honest rule cite only a backlog row or a document. Three, seven and the unguarded honest rule
-    # never reach the count.
-    assert (checked, review_only) == (7, 3)
+def test_guard_citations_are_joined_from_the_table_and_checked():
+    files = {**BACKLOG, "docs/standards_guards.md": GUARD_TABLE}
+    problems, held = guards.check_guards(STANDARDS, files, ROOT)
+    g = "docs/standards_guards.md"
+    assert sorted(problems) == sorted(
+        [
+            "AGENTS.md:8: 'Rule three.' has no row in docs/standards_guards.md (cite a test, script or backlog row)",
+            f"{g}:5: guard nope/missing.py does not exist",
+            f"{g}:6: guard scripts/lint_standards.py has no no_such_symbol outside comments",
+            f"{g}:7: backlog row B99 is not in docs/standards_backlog/",
+            f"{g}:8: the guard names neither a `path` nor a backlog row",
+            f"{g}:9: only documents guard this rule; cite the backlog row that will check it",
+            f"{g}:10: guard tests is a directory, so ::anything can't be checked",
+            f"{g}:12: guard scripts/lint_standards.py has no re outside comments",  # imported, not defined
+            "AGENTS.md:17: a rule's guard belongs in docs/standards_guards.md, under its title, not in the rule",
+            "AGENTS.md:18: a rule with no bold title has no row in docs/standards_guards.md (cite a test, script or "
+            "backlog row)",
+            f"{g}:15: 'Rule one.' is listed twice; the first row stands",
+            f"{g}:16: 'No such rule.' matches no rule in AGENTS.md",
+            # the honesty section is read like the standards
+            "AGENTS.md:27: 'Unguarded honest rule.' has no row in docs/standards_guards.md (cite a test, script or "
+            "backlog row)",
+        ]
+    )
+    # Rules one, two (a directory is a real guard), four, five, nine, ten, eleven cite non-document paths, and two
+    # cites a backlog row too, so it is partly checked (B35); six, eight, twelve and the honest rule cite only a
+    # backlog row or a document. Three, seven, the untitled rule and the unguarded honest rule never reach the count.
+    assert held == guards.GuardCounts(checked=7, partly=1, review_only=4)
 
 
-HONESTY = "## First principle: brutal honesty\n\n- **H.** Guard: B1\n\n"
+def test_a_rule_whose_row_is_deleted_fails():
+    """The lint fails when a rule loses its guard: here its row (O292)."""
+    instructions = "## First principle: brutal honesty\n\n- **H.**\n\n## Engineering standards\n\n- **R.**"
+    assert guards.check_guards(instructions, {**BACKLOG, **HG}, ROOT) == ([], guards.GuardCounts(review_only=2))
+    problems, _ = guards.check_guards(instructions, {**BACKLOG, **_guards("H. | B1")}, ROOT)
+    assert problems == ["AGENTS.md:7: 'R.' has no row in docs/standards_guards.md (cite a test, script or backlog row)"]
+
+
+def test_every_rule_in_the_repository_has_one_guard_row_and_every_row_one_rule():
+    """The gate's lint runs this too; holding the real table here makes a deleted or orphan row fail the tests."""
+    files = gitfiles.tracked_text_files(ROOT)
+    problems, held = guards.check_guards(files["AGENTS.md"], files, ROOT)
+    assert problems == []
+    assert held.checked > 0
+    assert held.review_only > 0
+
+
+HONESTY = "## First principle: brutal honesty\n\n- **H.**\n\n"
 
 
 def test_a_missing_rule_section_is_a_finding():
@@ -351,20 +401,20 @@ def test_a_missing_rule_section_is_a_finding():
             "AGENTS.md: no '## First principle: brutal honesty' section with rule bullets",
             "AGENTS.md: no '## Engineering standards' section with rule bullets",
         ],
-        0,
-        0,
+        guards.GuardCounts(),
     )
 
 
 def test_a_rule_section_with_no_bullets_is_a_finding():
-    problems, _, _ = guards.check_guards(HONESTY + "## Engineering standards\n\nprose only\n", BACKLOG, ROOT)
+    files = {**BACKLOG, **_guards("H. | B1")}
+    problems, _ = guards.check_guards(HONESTY + "## Engineering standards\n\nprose only\n", files, ROOT)
     assert problems == ["AGENTS.md: no '## Engineering standards' section with rule bullets"]
 
 
 def test_a_standards_section_at_the_end_of_the_file_is_read():
-    instructions = HONESTY + "## Engineering standards\n\n- **R.** Guard: `tests`"
-    problems, checked, _ = guards.check_guards(instructions, BACKLOG, ROOT)
-    assert (problems, checked) == ([], 1)
+    instructions = HONESTY + "## Engineering standards\n\n- **R.**"
+    problems, held = guards.check_guards(instructions, {**BACKLOG, **_guards("H. | B1", "R. | `tests`")}, ROOT)
+    assert (problems, held) == ([], guards.GuardCounts(checked=1, review_only=1))
 
 
 @pytest.mark.parametrize(
@@ -440,8 +490,10 @@ def repo(tmp_path):
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs/roadmap.md").write_text("## Phase 1: Tile (next)\n")
     (tmp_path / "AGENTS.md").write_text(
-        "## First principle: brutal honesty\n\n- **H.** Guard: `pyproject.toml`\n\n"
-        "## Engineering standards\n\n- **R.** Guard: `pyproject.toml::fail_under`\n\nEnd of AGENTS.md\n"
+        "## First principle: brutal honesty\n\n- **H.**\n\n## Engineering standards\n\n- **R.**\n\nEnd of AGENTS.md\n"
+    )
+    (tmp_path / "docs/standards_guards.md").write_text(
+        "| Rule | Guard |\n|---|---|\n| H. | `pyproject.toml` |\n| R. | `pyproject.toml::fail_under` |\n"
     )
     (tmp_path / ".ignore").write_text("/spikes/specgen1b/labels/\n/spikes/specgen1b/runs/\n")
     (tmp_path / "pyproject.toml").write_text(_pyproject(100))
@@ -455,7 +507,8 @@ def repo(tmp_path):
 def test_main_passes_a_clean_repository_and_reports_the_counts(repo, capsys):
     assert lint.main(["--base", "HEAD"], root=repo) == 0
     assert (
-        "PASS (0 finding(s)); rules enforced by a check: 2, held only by review (backlog): 0" in capsys.readouterr().out
+        "PASS (0 finding(s)); rules enforced by a check: 2 (0 of them partly, citing a backlog row too), held only by "
+        "review (backlog): 0" in capsys.readouterr().out
     )
 
 
@@ -703,6 +756,18 @@ def test_main_prints_the_ratchet_notes(repo, capsys):
     _git(repo, "add", "-A")
     assert lint.main(["--base", "bare"], root=repo) == 0
     assert "bare has no pyproject.toml" in capsys.readouterr().out
+
+
+def test_main_runs_the_agent_docs_checks(repo, capsys):
+    """Check 11 is wired into the lint the gate runs, not only defined (agents_md Executor SF1)."""
+    (repo / "GEMINI.md").write_text("x\n")
+    (repo / "CLAUDE.md").write_text("@AGENTS.md\nRule.\n")
+    (repo / ".ignore").write_text("")
+    assert lint.main([], root=repo) == 1
+    err = capsys.readouterr().err
+    assert "GEMINI.md: a second instructions file" in err
+    assert "CLAUDE.md: must hold the one line '@AGENTS.md'" in err
+    assert ".ignore: must name /spikes/specgen1b/labels/" in err
 
 
 def test_a_tracked_file_deleted_from_disk_is_skipped_not_read(repo):

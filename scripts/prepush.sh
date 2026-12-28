@@ -4,7 +4,7 @@
 #
 #   scripts/prepush.sh                       # base: main if it exists, else origin/main
 #   BASE=origin/main scripts/prepush.sh
-#   PYTHON=/path/to/venv/bin/python scripts/prepush.sh   # a venv installed from this worktree (AGENTS.md, Commands)
+#   PYTHON=/path/to/venv/bin/python scripts/prepush.sh   # a venv installed from this worktree (docs/agents_reference.md, Commands)
 #   ALLOW_DIRTY=1 scripts/prepush.sh         # check work in progress; the result does not clear a hand-off
 set -euo pipefail
 
@@ -53,7 +53,7 @@ coverage_choice() {
 coverage_choice
 
 PY="${PYTHON:-.venv/bin/python}"
-command -v "$PY" >/dev/null 2>&1 || die "no Python at '$PY'; create .venv (AGENTS.md, Commands) or set PYTHON"
+command -v "$PY" >/dev/null 2>&1 || die "no Python at '$PY'; create .venv (docs/agents_reference.md, Commands) or set PYTHON"
 if ! "$PY" -c 'import maxim, ruff, mypy, diff_cover, pytest_cov, xdist, markdown_it, importlinter' 2>/dev/null; then
   PYV="$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo '<major.minor>')"
   # An editable install points the venv at one checkout, so installing into a venv another worktree shares re-points

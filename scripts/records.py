@@ -76,11 +76,6 @@ _OWNER_SECTIONS = ListOf(
 )
 
 
-# A path the ruling moved (O292): records never change, so a path an older record cites resolves through the moves
-# the decisions that moved it hold, and a rename never strands a citation.
-_MOVES = ListOf(Nested(Schema((Field("from", _LINE), Field("to", _LINE)))), max_items=16)
-
-
 # A cross-listed decision's ruling as another log worded it, where the wording differs from the record's body (the
 # R3 fold of A3 and W1): those wordings carry content the first log's lacks, and a decision never changes after merge.
 _WORDINGS = ListOf(Nested(Schema((Field("log", LogName()), Field("ruling", Line(max_chars=8000))))), max_items=16)
@@ -120,7 +115,6 @@ DECISION = Format(
             Field("also_in", Strings(LogName(), max_items=16), required=False, default=()),
             Field("restates", Strings(_LINE), required=False, default=()),
             Field("wordings", _WORDINGS, required=False, default=()),
-            Field("moves", _MOVES, required=False, default=()),
         )
     ),
 )

@@ -1,13 +1,11 @@
 # Records layout: one file per record, generated indexes (design, 2026-11-22)
 
 **Scope.** The layout of the repository's shared records: lessons, decisions, Known gaps and standards backlog rows.
-Today each family is one file that every branch appends to, so parallel sessions collide. This design gives each
-record its own file, generates every index from the records, and makes a collision cheap to find and fix. It is
-contract only (AGENTS.md, "A design document holds the contract"). Its mechanisms are build steps (§9).
+This design gives each record its own file, generates every index from the records, and makes a collision cheap
+to find and fix. It is contract only (AGENTS.md, "A design document holds the contract"). Its mechanisms are build steps (§9).
 
 **Status: round 1 and its delta folded at step 1a (2026-11-24).** The owner's rulings are RL1–RL14
 (`docs/design/decisions/records_layout.md`); the fold's record is `docs/design/reviews/records_layout/fold.md`.
-Step 4 builds it.
 
 ## 1. The problem, measured
 
@@ -109,8 +107,6 @@ lesson 29's stays visible where the lesson is read.
 - `also_in`: the other logs that list it (a cross-listed decision, today's "also in").
 - `restates`: for a row that restates others (today's `D26–D28`), each decision id it names, then a repository
   path with an optional section (`docs/design/world_model.md §0`, `AGENTS.md`).
-- `moves`: for a ruling that moves a file, each `{from, to}` path. A record never changes, so a path an older
-  record cites resolves through them (O292).
 
 The body is the ruling's text. The title is the ruling's bold lead sentence; a row without one, or whose lead only
 repeats its id, is given a title by hand, listed in the migration commit. A decision's status (live, superseded,

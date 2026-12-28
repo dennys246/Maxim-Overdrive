@@ -10,5 +10,6 @@ status: open
 ---
 The spec-gen sealed test set is replaced in the tree by one encrypted archive whose key lives outside the repository,
 and a scoring script is the only reader: it decrypts in memory and prints totals, never a label or a prompt. A test
-holds that no other code opens the archive. Until it lands, `.ignore`, the rule's text and a Claude-only hook hold the
+holds that no other code opens the archive, and the gate's corpus check (`tests/_spec_corpus.py`), which today reads
+the folders and prints only counts and hashes, moves to that script. Until it lands, `.ignore`, the rule's text and a Claude-only hook hold the
 set, and none of them stops a deliberate read. Git history keeps the plaintext either way.

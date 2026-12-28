@@ -37,7 +37,7 @@ from lint_markers import check_markers
 from lint_need_names import check_need_names
 from lint_paths import check_paths
 from lint_records import BASE_PATHS, Base, check_records
-from lint_repo import base_pyproject, tracked_text_files
+from lint_repo import base_pyproject, tracked_names, tracked_text_files
 from lint_sizes import check_size_ratchet, check_sizes, size_limits
 from records_git import Git
 
@@ -78,11 +78,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
 
     files = tracked_text_files(root)
     problems = check_markers(files, (root / "docs/roadmap.md").read_text())
-    guard_problems, checked, review_only = check_guards(files.get(INSTRUCTIONS, ""), files, root)
+    guard_problems, held = check_guards(files.get(INSTRUCTIONS, ""), files, root)
     problems += guard_problems
     problems += check_inputs(files)
     problems += check_paths(files)
-    problems += check_agent_docs(files) + check_sealed_ignore(files)
+    problems += check_agent_docs(files, tracked_names(root)) + check_sealed_ignore(files)
     designs = any(rel.startswith("docs/design/") for rel in files)
     problems += check_contracts(files) if designs else []
     problems += check_ids(files)
@@ -109,8 +109,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         print("lint_standards: note: no docs/design/, so the contracts check has nothing to hold")
     verdict = "FAIL" if problems else "PASS"
     print(
-        f"lint_standards: {verdict} ({len(problems)} finding(s)); rules enforced by a check: {checked}, "
-        f"held only by review (backlog): {review_only}"
+        f"lint_standards: {verdict} ({len(problems)} finding(s)); rules enforced by a check: {held.checked} "
+        f"({held.partly} of them partly, citing a backlog row too), held only by review (backlog): {held.review_only}"
     )
     return 1 if problems else 0
 
