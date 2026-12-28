@@ -1052,8 +1052,15 @@ re-derivation of the quanta runs once, on the capped law.
   floors, and since its bar sees only the heat the join injects, the margin file holds the room factors whatever the
   join does (3b delta 10 Executor SF1). The coupling list gains the stand-in's constriction and the flow range's
   ceiling, and warmth's skin exchange initial is refused where its join skin is one no living body has, against a cited
-  range (§8.1), never a narrower one (O291; `an-accepted-skin-initial-can-heat-or-cool-the-core`). The four strict red
-  gates flip and are removed:
+  range (§8.1), never a narrower one (O291; `an-accepted-skin-initial-can-heat-or-cool-the-core`). The stand-in's basal
+  flow alone is a gate case (3b delta 11 Trust SF1). The archetype's `basal_metabolic_w` is refused beyond cited human
+  capacity, like the effector ranges, with a gate case at the format's maximum, 1,000 W (43.6 quanta); the source the
+  step cites from is Schofield 1985 (Hum Nutr Clin Nutr, the basis of the FAO/WHO/UNU basal equations; secondhand, a
+  search summary), and no wattage range is stated before the step reads it (owner, 2026-12-28, O291; delta 11 Trust
+  SF2). Every cited bound covers every living human, the elderly and children included (3b delta 11 BF11-5). No case
+  at this bar can demand dilation's refusal: dilation is inert at the join, whose core starts below its set point
+  (0.000 quanta alone), so its margin file holds it (owner, 2026-12-28). The four strict red gates flip and are
+  removed:
   `tests/test_warmth.py::test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds`,
   `tests/test_warmth.py::test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin`,
   `tests/test_warmth.py::test_a_core_under_an_accepted_room_exchange_rises_under_a_quantum` and
@@ -1085,6 +1092,18 @@ SF2).
   overflow leaves the gate red, whose cases span the band (9e-9, 1e-12, 1e-50, 1e-300).
 - It flips `tests/test_warmth.py::test_a_join_under_any_accepted_convection_coefficient_reaches_a_steady_skin`, which
   is removed. The viability step's cited floor is added on top, never instead.
+
+## The join's skin start (a design step after 5b PR (3b) merges; O291)
+
+A design step with its own design review, Physics and Bio-faithful among its lenses (owner, 2026-12-28). The join
+solves the skin's steady temperature for warmth's authored flux in whatever room the body joins, so one file starts a
+skin at −10.05 °C in −20 °C air and at 47.20 °C in 40 °C air, and the core then moves −6.67 and +17.78 quanta in 1,000
+ticks (Known gap `the-join-starts-the-skin-from-a-flux-solved-for-one-room`; 3b delta 11 Physics P11-1, Bio-faithful
+SF11-1).
+- **The choice:** an authored skin temperature, or the body's own state in its room; the step picks one against cited
+  data and says why.
+- **What it closes:** that gap, a validation miss with no red gate. The skin-initial gate's reference air (293.15 K)
+  is restated against the new start.
 
 ## Warmth's evaporative cap (O288; `../design/bodies.md` §8.2)
 

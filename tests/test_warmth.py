@@ -1229,6 +1229,12 @@ def _stand_in_cut(doc: dict[str, Any]) -> None:
     doc["stand_in"]["dilation"]["value"] = 1e-300
 
 
+def _basal_flow_cut(doc: dict[str, Any]) -> None:
+    """The stand-in's basal flow alone at 1e-300, everything else shipped (delta 11 Trust SF1): dilation alone moves
+    nothing at the join, so the stand-in cut is met by refusing dilation, and only this case demands basal flow's."""
+    doc["stand_in"]["basal_blood_flow"]["value"] = 1e-300
+
+
 def _flow_ceiling_cut(doc: dict[str, Any]) -> None:
     """The flow range's ceiling alone at 1e-300, its floor the shipped 0 and everything else shipped (delta 10 Trust
     SF2): the stand-in commands any flow, and the range holds it at none."""
@@ -1243,6 +1249,12 @@ def _constriction_cut(doc: dict[str, Any]) -> None:
 
 def _warmth_as_shipped(doc: dict[str, Any]) -> None:
     """The warmth file as shipped: the case's cut is in the archetype."""
+
+
+def _basal_metabolism_at_most(archetype: dict[str, Any]) -> None:
+    """The archetype's basal metabolism at 1,000 W, the format's maximum, both files otherwise shipped (delta 11 Trust
+    SF2; owner, 2026-12-28, O291): a floor under the metabolic command no command lowers."""
+    archetype["basal_metabolic_w"] = 1000.0
 
 
 def _area_cut(archetype: dict[str, Any]) -> None:
@@ -1260,6 +1272,7 @@ _COUPLING = frozenset(
         "dilation",
         "constriction",
         "area_m2",
+        "basal_metabolic_w",  # not a coupling factor: a metabolic floor this bar sees (O291)
     }
 )
 _CUTS: tuple[tuple[Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], None] | None], ...] = (
@@ -1267,9 +1280,11 @@ _CUTS: tuple[tuple[Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], 
     (_barely_coupled, None),
     (_blood_cut, None),
     (_stand_in_cut, None),
+    (_basal_flow_cut, None),
     (_flow_ceiling_cut, None),
     (_constriction_cut, None),
     (_warmth_as_shipped, _area_cut),
+    (_warmth_as_shipped, _basal_metabolism_at_most),
 )
 
 
@@ -1279,36 +1294,43 @@ _CUTS: tuple[tuple[Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], 
     reason="The viability law's design step (checklists.md, O289, O291) refuses at registration a coupling below "
     "cited physiological capacity: each factor of the core's exchange with the skin, wherever its file authors it (the "
     "passive and blood conductances, the skin areas in the archetype, the stand-in's basal flow, dilation and "
-    "constriction, the flow range's floor and ceiling), each against a cited value. Today the formats accept a cut "
-    "one, and the core keeps what it makes (Known gap `an-accepted-warmth-file-can-cut-the-core-off-from-the-skin`)",
+    "constriction, the flow range's floor and ceiling), each against a cited value; and the archetype's basal "
+    "metabolism beyond cited human capacity (O291). Today the formats accept a cut coupling or such a floor, and the "
+    "core keeps what it makes (Known gap `an-accepted-warmth-file-can-cut-the-core-off-from-the-skin`)",
 )
 def test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin():
     """Known gap an-accepted-warmth-file-can-cut-the-core-off-from-the-skin (3b delta 5 Physics D5-1, delta 6 P6-1,
-    P6-2, delta 8 P8-1, P8-4, delta 9 Trust SF1, delta 10 Trust SF2): one case per factor a refusal could miss. With
-    passive conductance, basal flow and dilation 0 nothing leaves the core, which warms at 4.40e-4 K/s once the stand-in
-    rests at the basal 80 W and passes 10,000 K about 255 days after the join; at 1e-7 W/(m2 K), every other zero a hair
-    above it, the same to 1e-10 K; the blood term alone at 1e-300; the stand-in's basal flow and dilation alone at
-    1e-300; the flow range's ceiling alone at 1e-300, its floor the shipped 0; the stand-in's constriction alone at 1e3
-    /K (owner, 2026-12-28, O291); and every skin point at 1e-4 m2, the warmth file shipped. The breach is too slow to
-    step to, so the bar is the core's rise over 1,000 ticks from the join, under one quantum of its row,
-    ``core_temperature``'s 0.01 K, the least an agent can feel. In kelvin, not joules: an edited archetype moves the
-    core's capacity (its skin columns' capacity joins the core's), so the shipped human's would misstate it (delta 8).
-    Measured: the cut and the barely coupled core 6.44 quanta, the blood cut 1.695, the stand-in cut 1.696, the flow
-    ceiling cut 1.695, the constriction cut 1.694, the area cut 2.573; the shipped coupling 3.2e-10 K, its authored
-    start relaxing toward equilibrium (three windows in a row keep 5.84, 5.21 and 4.83e-5 J), above the scheme's
-    rounding, under 7.2e-11 K (delta 7 Physics P7-3, Executor N1). The area feeds both the core's exchange and the
-    skin's with the room, mostly the latter (with the core's coupling held at shipped, 2.211 of its 2.573 quanta
-    remain), and it is no seal: counting evaporation, 688 of the 8,729 J made leaves the body. A delta-8 precondition
-    that the case leak under 1% guarded that seal, a mechanism the measurements disproved (delta 9 Physics P9-3, Trust
-    SF2, Executor SF1), so it is gone: the bar is the gap's symptom whatever the mechanism. The preconditions left guard
-    against a vacuous pass: the join lands, every tick books the joiner, and the body makes more than a quantum of any
-    core. Met too when registration or the world's build refuses a file on one of the coupling's fields; the archetype
-    reader refuses ``area_m2`` with no field, so a floor there reads red off the subject (delta 9 Trust N2). Plants:
-    restore the shipped coupling (XPASS); refuse a zero passive conductance (red); an off-subject refusal of one case
-    alone (red: RuntimeError, every case runs before the bar, delta 7 Trust D7-N1); refuse every factor but blood, but
-    area, or but the stand-in's (red); refuse the list before delta 10 (passive, blood, basal flow, dilation, area),
-    alone or with constriction or with the flow ceiling but not both (red); refuse every factor (XPASS); the area case
-    at 1e-9 m2, which the stability check refuses on ``cadence_s`` (red: RuntimeError)."""
+    P6-2, delta 8 P8-1, P8-4, delta 9 Trust SF1, delta 10 Trust SF2, delta 11 Trust SF1, SF2): one case per factor a
+    refusal could miss. With passive conductance, basal flow and dilation 0 nothing leaves the core, which warms at
+    4.40e-4 K/s once the stand-in rests at the basal 80 W and passes 10,000 K about 255 days after the join; at 1e-7
+    W/(m2 K), every other zero a hair above it, the same to 1e-10 K; the blood term alone at 1e-300; the stand-in's
+    basal flow and dilation alone at 1e-300, and its basal flow alone (dilation alone moves the core 0.000 quanta: it is
+    inert at the join, where the core starts below its set point, so no case at this bar can demand its refusal, and the
+    viability step's margin file holds it; owner, 2026-12-28); the flow range's ceiling alone at 1e-300, its floor the
+    shipped 0; the stand-in's constriction alone at 1e3 /K (owner, 2026-12-28, O291); every skin point at 1e-4 m2, the
+    warmth file shipped; and the archetype's basal metabolism at 1,000 W, the format's maximum, a floor under the
+    metabolic command (O291). The breach is too slow to step to, so the bar is the core's rise over 1,000 ticks from the
+    join, under one quantum of its row, ``core_temperature``'s 0.01 K, the least an agent can feel. In kelvin, not
+    joules: an edited archetype moves the core's capacity (its skin columns' capacity joins the core's), so the shipped
+    human's would misstate it (delta 8). Measured: the cut and the barely coupled core 6.44 quanta, the blood cut 1.695,
+    the stand-in cut 1.696, the basal flow cut 1.696, the flow ceiling cut 1.695, the constriction cut 1.694, the area
+    cut 2.573, the basal metabolism 43.607; the shipped coupling 3.2e-10 K, its authored start relaxing toward
+    equilibrium (three windows in a row keep 5.84, 5.21 and 4.83e-5 J), above the scheme's rounding, under 7.2e-11 K
+    (delta 7 Physics P7-3, Executor N1). The area feeds both the core's exchange and the skin's with the room, mostly
+    the latter (with the core's coupling held at shipped, 2.211 of its 2.573 quanta remain), and it is no seal: counting
+    evaporation, 688 of the 8,729 J made leaves the body. A delta-8 precondition that the case leak under 1% guarded
+    that seal, a mechanism the measurements disproved (delta 9 Physics P9-3, Trust SF2, Executor SF1), so it is gone:
+    the bar is the gap's symptom whatever the mechanism. The preconditions left guard against a vacuous pass: the join
+    lands, every tick books the joiner, and the body makes more than a quantum of any core. Met too when registration or
+    the world's build refuses a file on one of the coupling's fields; the archetype reader refuses ``area_m2`` with no
+    field, so a floor there reads red off the subject (delta 9 Trust N2). Plants: restore the shipped coupling (XPASS);
+    refuse a zero passive conductance (red); an off-subject refusal of one case alone (red: RuntimeError, every case
+    runs before the bar, delta 7 Trust D7-N1); refuse every factor but blood, but area, or but the stand-in's (red);
+    refuse the list before delta 10 (passive, blood, basal flow, dilation, area), alone or with constriction or with the
+    flow ceiling but not both (red); refuse every factor but basal flow (red), or every coupling factor but not basal
+    metabolism (red); refuse dilation alone (red); refuse every factor and basal metabolism on its field (XPASS); a
+    basal metabolism floor in the archetype format, which names no field (red: RuntimeError); the area case at 1e-9 m2,
+    which the stability check refuses on ``cadence_s`` (red: RuntimeError)."""
     rise_by: dict[str, float] = {}
     for edit, body in _CUTS:
         case = edit.__name__ if body is None else body.__name__
@@ -1344,7 +1366,7 @@ def _room_pair(value: float) -> tuple[str, Callable[[dict[str, Any]], None], Cal
 
 
 def _h_c_at_posture(fraction: float) -> tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], None]]:
-    """h_c at 1e-6 and the radiating fraction at a cited posture's, the rest shipped (delta 10 P10-1; owner,
+    """h_c at 1e-6 and the radiating fraction at a living posture's, the rest shipped (delta 10 P10-1; owner,
     2026-12-28, O291): the optics are a real body's, so only an h_c refusal meets the bar."""
     return (
         f"h_c 1e-06, radiating fraction {fraction:g}",
@@ -1364,8 +1386,8 @@ _ROOM_CUTS = (
     _room_pair(1e-6),
     _archetype_only("skin_emissivity"),
     _archetype_only("radiating_fraction"),
-    _h_c_at_posture(0.70),  # Fanger's seated Ar/AD
-    _h_c_at_posture(0.613),  # the lowest cited posture's, sideways sitting
+    _h_c_at_posture(0.70),  # seated Ar/AD, Fanger 1970 (secondhand: a calculator page quotes it)
+    _h_c_at_posture(0.613),  # the lowest found, sideways sitting (secondhand: a search summary of AIJ Trans 388)
 )
 
 
@@ -1384,24 +1406,27 @@ def test_a_core_under_an_accepted_room_exchange_rises_under_a_quantum():
     with the room cut the skin starts hot and heats the core. Cases: h_c and the skin's emissivity both at 1e-3 (a join
     skin of 829.00 °C, 56.43 MJ above the shipped join's in the skin, the core up 146.71 K in 1,000 ticks) and at 1e-6
     (5,937.30 °C, up 1,108.51 K); the skin's emissivity alone, and the radiating fraction alone, at 1e-300 (6.2 quanta
-    each); and h_c at 1e-6 with a cited posture's radiating fraction, the rest shipped: Fanger's seated 0.70 (1.51
-    quanta) and the lowest cited, 0.613 sideways sitting (4.08). At those optics a real h_c stays under the bar (0.5 to
-    2 W/(m2 K) at 0.70: 0.2 to 0.4 quanta), so only an h_c refusal meets it; both postures are cases because a refusal
-    on a room field meets the bar, so an optics floor cited at 0.70 refuses the 0.613 case and leaves the 0.70 one
-    (delta 10 P10-1, SF10-1, Trust SF1). These case values must stay at or above the optics floors the closer cites, or
-    no case demands the h_c floor. The bar is the cut-off gate's: the core's rise over 1,000 ticks from the join under
-    one quantum of ``core_temperature``, 0.01 K, at the shipped air; the shipped files rise 0.0 quanta. It sees only the
-    heat the join injects: a join that started the skin no warmer than the shipped join's would flip it with the room
-    still cut (the 1e-3 pair keeps 364 kJ of the 364.4 kJ it makes over an hour, delta 10 Executor SF1, its plant J1),
-    so the viability step's margin file holds the room factors whatever the join does (owner, 2026-12-28, O291). The
-    skin-area case stays in the cut-off gate alone; a tiny h_c at the shipped optics is the convection gate's (it
-    crashes at or below about 9e-9 and rises 0.75 quanta at 1e-6). Met too when registration or the world's build
-    refuses a file on one of the room's fields; a format reader's refusal names none, so a floor placed in the tissue or
-    archetype format reads red (RuntimeError), as does any off-subject refusal and the preconditions (``_core_rise``);
-    every case runs before the bar (delta 7 Trust D7-N1). Plants (field-named refusals planted where the world is
-    built): restore the shipped room factors (XPASS); refuse h_c below 1 alone (red: XFAIL); refuse the optics below 0.9
-    and 0.6 (red: XFAIL, the posture cases stay), or below 0.95 and 0.70 (red: XFAIL, the 0.70 case stays); add h_c
-    below 1 to either (XPASS); an h_c floor of 1 in the tissue format (red: RuntimeError, no field)."""
+    each); and h_c at 1e-6 with a living posture's radiating fraction, the rest shipped: seated, 0.70 (Fanger 1970,
+    secondhand: a calculator page quotes it; 1.51 quanta), and the lowest found, 0.613 sideways sitting (secondhand: a
+    search summary of a Japanese-subject study, AIJ Transactions 388; 4.08). At the shipped, cited h_c (3.4 W/(m2 K), de
+    Dear's still air) both postures stay under the bar (0.023 and 0.095 quanta), so only an h_c refusal meets it; a
+    physiological room that moves the core is correct physics, not this gap (delta 11 Executor N1, Physics P11-2, P11-3,
+    Bio-faithful BF11-3, BF11-4); both postures are cases because a refusal on a room field meets the bar, so an optics
+    floor cited at 0.70 refuses the 0.613 case and leaves the 0.70 one (delta 10 P10-1, SF10-1, Trust SF1). These case
+    values must stay at or above the optics floors the closer cites, or no case demands the h_c floor. The bar is the
+    cut-off gate's: the core's rise over 1,000 ticks from the join under one quantum of ``core_temperature``, 0.01 K, at
+    the shipped air; the shipped files rise 0.0 quanta. It sees only the heat the join injects: a join that started the
+    skin no warmer than the shipped join's would flip it with the room still cut (the 1e-3 pair keeps 364 kJ of the
+    364.4 kJ it makes over an hour, delta 10 Executor SF1, its plant J1), so the viability step's margin file holds the
+    room factors whatever the join does (owner, 2026-12-28, O291). The skin-area case stays in the cut-off gate alone; a
+    tiny h_c at the shipped optics is the convection gate's (it crashes at or below about 9e-9 and rises 0.75 quanta at
+    1e-6). Met too when registration or the world's build refuses a file on one of the room's fields; a format reader's
+    refusal names none, so a floor placed in the tissue or archetype format reads red (RuntimeError), as does any
+    off-subject refusal and the preconditions (``_core_rise``); every case runs before the bar (delta 7 Trust D7-N1).
+    Plants (field-named refusals planted where the world is built): restore the shipped room factors (XPASS); refuse h_c
+    below 1 alone (red: XFAIL); refuse the optics below 0.9 and 0.6 (red: XFAIL, the posture cases stay), or below 0.95
+    and 0.70 (red: XFAIL, the 0.70 case stays); add h_c below 1 to either (XPASS); an h_c floor of 1 in the tissue
+    format (red: RuntimeError, no field)."""
     rise_by: dict[str, float] = {}
     for case, body, tissue in _ROOM_CUTS:
         sim = _warmth_world(_warmth_as_shipped, subject=_ROOM, body=body, tissue=tissue)
@@ -1430,20 +1455,24 @@ def _skin_initial(per_landing: float) -> Callable[[dict[str, Any]], None]:
 def test_a_core_under_an_accepted_skin_initial_moves_under_a_quantum():
     """Known gap an-accepted-skin-initial-can-heat-or-cool-the-core (3b delta 10 Trust; owner, 2026-12-28, O291): the
     warmth file authors the skin exchange's initial, the heat per m2 each landing carries at the join, and the join
-    starts each skin node at its steady temperature for it. The world's build refuses only an initial no skin between
-    0 and 10,000 K balances (``Tissue.check_joins``), so it accepts one whose join skin no living body has, and that
-    skin's heat or cold moves the core. Cases, each outside any living skin: ten times the shipped 6.15839667 J/m2 (a
-    join skin of 87.47 °C, the core up 643.52 quanta in 1,000 ticks), 1e4 (970.59 °C, up 15,827.29) and -50 (-62.46
-    °C, down 36.44). The bar is the room gate's quantum on the core's change either way, since a cold start is the
-    same defect as a hot one: under 0.01 K over 1,000 ticks from the join at the shipped air; the shipped file moves
-    3.2e-10 K. A physiological start moves the core too, correctly (12.3 J/m2, a 35.71 °C skin, up 2.92 quanta), so
-    the fix is no narrow range: it refuses only a join skin no living body has (bodies.md 8.1), and its closer's
-    margin file checks these cases stay outside its cited range (owner, 2026-12-28). Met too when registration or the
-    world's build refuses a case on ``exchanges``, the field both the build's refusal and warmth's exchange check
-    name (a refusal elsewhere fails with RuntimeError, as do the preconditions, ``_core_rise``); every case runs
-    before the bar. Plants (refusals planted in ``Warmth.check``): an initial outside [1, 20] refused on
-    ``exchanges`` (XPASS); refused above 20 only, or below 1 only (red: XFAIL); refused on another field (red:
-    RuntimeError); the shipped initial in every case (XPASS)."""
+    starts each skin node at its steady temperature for it. The world's build refuses only an initial no skin between 0
+    and 10,000 K balances (``Tissue.check_joins``), so it accepts one whose join skin no living body has, and that
+    skin's heat or cold moves the core. Its reference air is the shipped 293.15 K: the join skin depends on the room too
+    (the shipped initial at -20 °C air starts a -10.05 °C skin, -6.67 quanta; at 40 °C, 47.20 °C, +17.78; the ten-times
+    case at -100 °C, 12.46 °C, -1.95), a validation miss of its own (Known gap
+    `the-join-starts-the-skin-from-a-flux-solved-for-one-room`; delta 11 Physics P11-1, Bio-faithful SF11-1). Cases,
+    each outside any living skin at the reference air: ten times the shipped 6.15839667 J/m2 (a join skin of 87.47 °C,
+    the core up 643.52 quanta in 1,000 ticks), 1e4 (970.59 °C, up 15,827.29) and -50 (-62.46 °C, down 36.44). The bar is
+    the room gate's quantum on the core's change either way, since a cold start is the same defect as a hot one: under
+    0.01 K over 1,000 ticks from the join at the shipped air; the shipped file moves 3.2e-10 K. A physiological start
+    moves the core too, correctly (12.3 J/m2, a 35.71 °C skin, up 2.92 quanta), so the fix is no narrow range: it
+    refuses only a join skin no living body has (bodies.md 8.1), and its closer's margin file checks these cases stay
+    outside its cited range (owner, 2026-12-28). Met too when registration or the world's build refuses a case on
+    ``exchanges``, the field both the build's refusal and warmth's exchange check name (a refusal elsewhere fails with
+    RuntimeError, as do the preconditions, ``_core_rise``); every case runs before the bar. Plants (refusals planted in
+    ``Warmth.check``): an initial outside [-10, 30] refused on ``exchanges``, which keeps the physiological 0, 3 and
+    12.3 (XPASS; delta 11 Executor N2); outside [1, 20] likewise (XPASS); refused above 20 only, or below 1 only (red:
+    XFAIL); refused on another field (red: RuntimeError); the shipped initial in every case (XPASS)."""
     moved_by: dict[str, float] = {}
     for edit in (_skin_initial(61.5839667), _skin_initial(1e4), _skin_initial(-50.0)):
         sim = _warmth_world(edit, subject=frozenset({"exchanges"}))
