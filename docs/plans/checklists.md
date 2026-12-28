@@ -1106,6 +1106,10 @@ SF11-1).
   data and says why.
 - **What it closes:** that gap, a validation miss with no red gate. The skin-initial gate's reference air (293.15 K)
   is restated against the new start.
+- **Two edges, not one:** the gap gives 15 to 25 °C air for both a living join skin and a core moving under a quantum,
+  but living join skins run to about 28 °C air (35.69 °C) while the core stays under a quantum only to about 26 °C
+  (+1.719 quanta at 27 °C); the step reads the defect as the skin being the room's, not the body's, at any air
+  (3b delta 13 Bio-faithful NIT13-1, deferred here by its reviewer; owner, 2026-12-28).
 
 ## Warmth's evaporative cap (O288; `../design/bodies.md` §8.2)
 
