@@ -321,7 +321,9 @@ class Field:
     """One field of a format. An optional field takes ``default`` when absent; a ``nullable`` one may be null.
     ``lookup`` is for per-id tables: the value an id with no entry gets in the generated lookup array. ``units`` is
     what a number is in. ``provenance``, on a required field, is the schema of the record that must say where its
-    value came from: the format that cites values owns that record (``fuel_fields.PROVENANCE``), not this module."""
+    value came from: the format that cites values owns that record (``fuel_fields.PROVENANCE``), not this module.
+    ``cites``, on a cited list of records, names the item field the one record covers in every item, keyed by its
+    path ``<name>[*].<cites>`` (world_model §1.1, O287): the items keep their own shape."""
 
     name: str
     convert: Converter
@@ -331,6 +333,7 @@ class Field:
     lookup: float | None = None
     units: str | None = None
     provenance: Schema | None = None
+    cites: str | None = None
 
     def read(self, value: object, what: str) -> object:
         if value is None and self.nullable:
@@ -380,6 +383,11 @@ class _Cited(Nested):
     from another's fields (reordered, narrowed, flattened from two sections) drops it and makes it anew."""
 
 
+def cited(f: Field) -> bool:
+    """Whether ``f`` is the ``provenance`` record a schema made for its cited fields."""
+    return isinstance(f.convert, _Cited)
+
+
 def _with_provenance(fields: tuple[Field, ...], cited: list[Field]) -> tuple[Field, ...]:
     """``fields``, less any ``provenance`` field a schema made, plus one made from ``cited``: idempotent under any
     rebuild (Architecture S1, delta D-S1)."""
@@ -389,8 +397,18 @@ def _with_provenance(fields: tuple[Field, ...], cited: list[Field]) -> tuple[Fie
         raise TypeError(f"cited fields must be required and share one record: {[f.name for f in cited]}")
     if any(f.name == "provenance" for f in authored):
         raise TypeError("provenance is the schema's own field when it cites a value")
-    entries = tuple(Field(f.name, Nested(f.provenance)) for f in cited if f.provenance is not None)
+    entries = tuple(Field(_cited_key(f), Nested(f.provenance)) for f in cited if f.provenance is not None)
     return (*authored, Field("provenance", _Cited(Schema(entries))))
+
+
+def _cited_key(f: Field) -> str:
+    """The key of ``f``'s record: its name, or for a list whose record covers one item field, that field's path."""
+    if f.cites is None:
+        return f.name
+    item = f.convert.item if isinstance(f.convert, ListOf) else None
+    if not isinstance(item, Nested) or f.cites not in item.schema.by_name:
+        raise TypeError(f"{f.name} cites {f.cites!r}, which is no field of its list's records")
+    return f"{f.name}[*].{f.cites}"
 
 
 Migration = Callable[[Mapping[str, object]], Mapping[str, object]]

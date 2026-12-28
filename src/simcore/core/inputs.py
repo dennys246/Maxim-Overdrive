@@ -12,10 +12,14 @@ Architecture's BLOCKER).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from simcore.core.body.need_files import NEED_FILE, NeedFile
+from simcore.core.body.needs.registry import NeedRegistry
+from simcore.core.body.needs.shipped import SHIPPED
+from simcore.core.body.reservoir import TISSUE, Reservoir
 from simcore.core.body.spec import ARCHETYPE, Archetype
 from simcore.core.body.world import BodyContent
 from simcore.core.checks import shown
@@ -25,11 +29,14 @@ from simcore.core.fuel_catalogue import RECIPE, FuelCatalogue, Recipe
 from simcore.core.item_types import ITEM_TYPE, ITEM_TYPE_INDEX, ItemTypes, type_numbers
 from simcore.core.limits import ACTION_LIMITS, WORLD_LIMITS, ActionLimits, WorldLimits
 from simcore.core.materials import MATERIAL_TABLE, MaterialTable
+from simcore.core.provenance import uncited
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import SCENE, Scene
 from simcore.core.schema import Format
 
-__all__ = ["Entry", "Identity", "WorldDocuments", "WorldInputs", "build"]
+__all__ = ["SHIPPED_NEEDS", "Entry", "Identity", "NeedRegistry", "WorldDocuments", "WorldInputs", "build", "needs"]
+
+SHIPPED_NEEDS = tuple(m.name for m in SHIPPED)  # each one's file is ``data/needs/<name>.yaml`` (bodies.md §8.4)
 
 
 @dataclass(frozen=True)
@@ -50,6 +57,7 @@ class WorldDocuments:
     type_index: object = field(
         default_factory=lambda: MappingProxyType({"version": ITEM_TYPE_INDEX.version, "types": ()})
     )
+    tissue: object | None = None  # the tissue reservoir (bodies.md §8.2), which a world with an archetype needs
 
 
 @dataclass(frozen=True)
@@ -96,8 +104,16 @@ class WorldInputs:
     body: BodyContent
 
 
-def _entry(fmt: Format, read: object) -> Entry:
-    return Entry(fmt.name, fmt.version, digest(read))
+def _entry(fmt: Format, read: Mapping[str, object]) -> Entry:
+    """A document's entry: its digest is over the document `uncited`, so a citation edit moves no identity (O286)."""
+    return Entry(fmt.name, fmt.version, digest(uncited(fmt.schema, read)))
+
+
+def _set_entry(fmt: Format, read: Mapping[str, Mapping[str, object]] | Sequence[Mapping[str, object]]) -> Entry:
+    """One entry over a set of documents of one format, by name or in order, each `uncited`."""
+    if isinstance(read, Mapping):
+        return Entry(fmt.name, fmt.version, digest({n: uncited(fmt.schema, d) for n, d in read.items()}))
+    return Entry(fmt.name, fmt.version, digest([uncited(fmt.schema, d) for d in read]))
 
 
 def _no_case_twins(names: list[str], what: str) -> None:
@@ -123,14 +139,16 @@ def _body(documents: WorldDocuments, scene: Scene, *, tick_us: int) -> tuple[Bod
     built: dict[str, Archetype] = {
         n: Archetype.from_document(d, name=n, tick_us=tick_us) for n, d in archetypes.items()
     }
+    tissue = None if documents.tissue is None else TISSUE.read(documents.tissue, TISSUE.name)
     content = BodyContent(
         archetypes=built,
         item_types=ItemTypes.build(numbers, kinds),
         spawns={spawn.name: spawn for spawn in scene.spawns},
         items=scene.items,
+        reservoir=None if tissue is None else Reservoir.from_document(tissue),
     )
-    entries = (_entry(ARCHETYPE, archetypes), _entry(ITEM_TYPE, kinds), _entry(ITEM_TYPE_INDEX, index))
-    return content, entries
+    entries = (_set_entry(ARCHETYPE, archetypes), _set_entry(ITEM_TYPE, kinds), _entry(ITEM_TYPE_INDEX, index))
+    return content, entries if tissue is None else (*entries, _entry(TISSUE, tissue))
 
 
 def build(documents: WorldDocuments, *, tick_us: int) -> WorldInputs:
@@ -158,7 +176,7 @@ def build(documents: WorldDocuments, *, tick_us: int) -> WorldInputs:
         _entry(CHEMISTRY, chemistry),
         _entry(WORLD_LIMITS, world_limits),
         _entry(ACTION_LIMITS, actions),
-        _entry(RECIPE, recipes),
+        _set_entry(RECIPE, recipes),
         *bodies,
     )
     return WorldInputs(
@@ -168,3 +186,19 @@ def build(documents: WorldDocuments, *, tick_us: int) -> WorldInputs:
         identity=Identity(_entry(SCENE, scene), content),
         body=body,
     )
+
+
+def needs(documents: Mapping[str, object], *, tick_us: int) -> NeedRegistry:
+    """The shipped needs (bodies.md §8.4): each module with its file's document as parsed, read by the need file's
+    format here and registered at the world's tick, which judges each cadence. A document for every shipped need and
+    no other, or refused."""
+    if missing := sorted(set(SHIPPED_NEEDS) - set(documents)):
+        raise Refused(f"no need file for {missing}", code=RefusalCode.MISSING_FIELD, field="needs")
+    if unknown := sorted(set(documents) - set(SHIPPED_NEEDS)):
+        raise Refused(
+            f"need files for {unknown}, which the engine doesn't ship", code=RefusalCode.UNKNOWN_KIND, field="needs"
+        )
+    files = (
+        NeedFile.from_document(NEED_FILE.read(documents[m.name], f"need file {m.name}"), name=m.name) for m in SHIPPED
+    )
+    return NeedRegistry(tuple(zip(files, SHIPPED, strict=True)), tick_us=tick_us)

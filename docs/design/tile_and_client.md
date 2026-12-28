@@ -102,22 +102,20 @@ measurement. `stable_dt` is 46.9 s at 0.1 m: one substep per 0.5 s physics step.
 | collision cylinder | radius 0.25 m, height 1.8 m | `[engineering]`; shoulder width *from memory* |
 | walk speed | 140 mm per tick (1.4 m/s) | *from memory, to verify* |
 | reach | per posture, from its shoulder sites (`bodies.md` §3.2; O194) | cited source |
-| heat store | 70 kg × 3,500 J/kg·K = 245 kJ/K | *from memory, to verify* |
-| convection | h = 10 W/m²·K over 1.9 m² | *from memory, to verify* |
-| radiation | ε = 0.95; projected area 0.5 m² toward a source | *from memory, to verify* |
+| heat store | per archetype (`bodies.md` §3.1): 84.6 kg × 2,980 J/kg·K = 252 kJ/K | ANSUR II; Xu 2023, calculated |
+| convection | `data/world/tissue.yaml`'s h, 3.4 W/m²·K, over 2.0 m² | de Dear 1997; DuBois |
+| radiation | ε = 0.98; projected area 0.5 m² toward a source | Steketee 1973 (secondhand); area *from memory* |
 | exchange volume | the cylinder grown by 0.2 m radially and on top | ≥ 0.4 m across: two coarse cells |
 
-- **Convection** is superseded by `sem_stimuli.md` §3.1 (2026-11-21): per skin point, against a fixed reservoir in
-  Phase 1. The exchange volume's air (1.53 kJ/K) reaches the body's temperature in about 80 s (DPH, derived), so a
-  volume-mean sink makes the body fire-blind.
+- **Convection** is superseded by `sem_stimuli.md` §3.1: per skin point, against a fixed reservoir in Phase 1.
 - **So the body also receives radiation** (§9 Q1): the flame's emission is `fire_model.md` §4.4's, and the body
-  side `sem_stimuli.md` §2.3's. It radiates to ambient at εσ(T_b⁴ − T_amb⁴): about 240 W at
-  37 °C in 15 °C surroundings (derived). Metabolism and regulation: `sem_stimuli.md` §3.1.
+  side `sem_stimuli.md` §2.3's. It radiates to ambient at εσ(T_b⁴ − T_amb⁴): about 190 W at
+  37 °C in 15 °C surroundings (derived; Ar/AD 0.73, O279). Metabolism and regulation: `sem_stimuli.md` §3.1.
 - **What it feels near the fire (derived from §5's numbers):** in the flaming phase (Q̇ ≈ 780 kW, χ_r 0.3), 18.5 kW/m²
-  at 1 m and 2.1 kW/m² at 3 m; absorbed over 0.5 m², 9.3 kW (+2.3 K/min) and 1.0 kW (+0.25 K/min). In the ember phase,
-  4–12 kW/m² at 1 m from a face (envelope 640–920 °C), under 1 kW/m² at 3 m. D28's body is therefore
+  at 1 m and 2.1 kW/m² at 3 m; absorbed over 0.5 m² at ε, 9.1 kW (+2.2 K/min) and 1.0 kW (+0.24 K/min). In the ember phase,
+  4–12 kW/m² at 1 m from a face (envelope 640–920 °C), under 1 kW/m² at 3 m. D28's body is
   location-dependent.
-- **Tests:** superseded by `sem_stimuli.md` §3.1 and its checklist (2026-11-21); a cross-grid test at 0.2 / 0.1 /
+- **Tests:** superseded by `sem_stimuli.md` §3.1 and its checklist; a cross-grid test at 0.2 / 0.1 /
   0.05 m.
 - **Receptor volumes** (head, hands) are declared in the schema with no Phase 1 caller (DC-N8); a head is under two
   coarse cells, a Known gap needing the reconstruct-then-integrate path (BF-S6).
@@ -157,9 +155,9 @@ rounded half to even from metres. 5b ships it with an `i32` dtype, a protocol bu
   140 mm, (1000, 1000) gives (98, 98), 1.0% slow (derived). The vector is allocentric on the wire; Phase 4's adapter
   reduces egocentric commands to it (OD-C11).
 - **One blocked predicate** (AR-S4): the cylinder overlaps a solid truth cell in [feet + 0.05 m, feet + the
-  posture's height (`bodies.md` §3.2)], or leaves the extent less the radius; disc–square in integer mm. A fuel-bed
-  cell counts as solid while its remaining fuel fraction is above zero. **Sliding:** full step, else x part, else y
-  part, else stay; every posture's step (140 mm standing) < the radius.
+  posture's height (`bodies.md` §3.2)], leaves the extent less the radius, or rises above its top (O276); disc–square
+  in integer mm. A fuel-bed cell is solid while any fuel remains. Steps, re-rests, posture changes and join placements each refuse or hold on it. **Sliding:** full step, else x part, else y part,
+  else stay; every posture's step (140 mm standing) < the radius.
 - **Walk grid:** 2-D, 0.1 m, one per (height, step), a node free iff the blocked predicate is false at its
   centre and the disc has support within 50 mm below (O252 R1); a leg is open iff its footfalls are (O266).
   **A\*:** 8-connected, octile 10/14, no corner cutting, ties (f, h, j, i), cap = the grid's nodes.
@@ -267,8 +265,7 @@ Its fields are boundaries §6.3's (WT-S3).
   (cells change at physics steps, every 0.5 s, and at intent apply), shared by reference otherwise. The bodies part
   holds `bodies.md` §7.1's tables and that tick's events (`arrived`, `path_blocked`, `pilot_ended`, each with its new
   state).
-- **A `Frame` is published every tick on which any intent was applied or refused, or any actor, item or pilot changed**
-  (DC-S2; O23), usually the bodies part plus a reference to the unchanged cells. So a receipt's after-frame
+- **A `Frame` is published every tick that runs** (`sim_core.md` §4, O282), usually the bodies part plus a reference to the unchanged cells. So a receipt's after-frame
   always exists.
 - **Perceivers read the `Frame`, never the wire.**
 - **State carries what events announce,** so nothing is lost at speed (a pilot row, `path_version`, `path_state`). The client's events and their bounds are `client_rendering.md` §4.

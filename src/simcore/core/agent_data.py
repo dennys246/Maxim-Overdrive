@@ -16,7 +16,7 @@ from types import MappingProxyType
 
 from simcore.core.checks import identity_key
 from simcore.core.converters import Choice
-from simcore.core.fuel_fields import Citation
+from simcore.core.provenance import Citation
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, Identity, MapOf, Nested, Schema, Whole
 

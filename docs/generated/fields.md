@@ -67,6 +67,10 @@ compares it byte for byte. Edit the code, never this file. The contract is `docs
 | `g/min` | grams a minute |
 | `g/s` | grams a second |
 | `K/s` | kelvin a second |
+| `1/K` | per kelvin |
+| `L/min per K` | litres a minute per kelvin: a flow's gain on a temperature signal |
+| `g/min per K` | grams a minute per kelvin: a mass flow's gain on a temperature signal |
+| `W/K2` | watts per kelvin squared: a heat rate's gain on a product of two temperature signals |
 | `atoms` | a count of atoms |
 | `characters` | a count of characters |
 | `nodes` | a count of nodes |

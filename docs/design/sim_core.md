@@ -10,9 +10,6 @@ Mechanisms that only running can check are tests in `docs/plans/checklists.md` (
 topology owner, the region-id array and `topology_version`; the caches; the per-tick digest; the intent log's format,
 writer and replay; the work counters; the move of every writer under `Simulation.step`.
 
-**Lands on its line:** fire's 6.0a (`fire_solid.md` §0, §5.1) and the SEM contract's 5a half (`sem_stimuli.md`
-§7.1, §11.1), whose seams §5 and §6 define.
-
 **Doesn't build:** bodies and movement (5b); the protocol (step 7); agents and lanes (`phase1/agents`,
 `phase1/lanes`); the save (step 9); randomness (seeded, `boundaries.md` §6.3); new physics.
 
@@ -61,9 +58,7 @@ short list of named steps (§3).
   and each value that ended inside the interval is a closed segment `(key, value, ticks)`. It is digested (§9) and
   saved, and cleared by each physics step.
 - **`apply_us` only orders records in 5a.** Time below the tick reaches no law.
-- **The order within a tick** is owned by `sem_stimuli.md` §4.1 (D10 as amended). 5a builds steps 1 (apply), 6
-  (physics on physics ticks) and 8 (outputs), and the `per_record` and `per_tick` cadences (§5); the other steps stay
-  no-op seams.
+- **The order within a tick** is owned by `sem_stimuli.md` §4.1 (D10 as amended).
 
 ## 4. `Simulation`'s public interface
 
@@ -77,8 +72,9 @@ Simulation.frames -> FrameView                                   # the latest pu
 
 - **`step` validates the whole batch before applying any of it:** every record's `apply_tick` is this tick, and the
   records are in the log's key order (`boundaries.md` §6.2). A bad batch raises `ValueError` and changes nothing.
-- **Frame cadence is `tile_and_client.md` §4's,** refusal-only ticks included; a published frame is its tick's, taken
-  at the tick's end. Observers inside a tick read the frame from before it, so an NPC's intent observed at tick T
+- **A tick runs, publishing its frame, on any of four causes** (O282): a record; physics due; a per-tick store law
+  due with a row in its store; a store's busy predicate. A per-tick law with no store runs every tick; any other tick
+  is quiet. A published frame is its tick's, taken at the tick's end. Observers inside a tick read the frame from before it, so an NPC's intent observed at tick T
   applies at T + 1 or later, and its effect is first in that tick's frame.
 - **`TickReport`** is frozen and host-side. It holds the tick, the refusals, the effects of each record (a strike's
   destroyed volume and absorbed energy are effects, logged host-side), the per-tick digest (§9), each lane's digest
@@ -234,10 +230,10 @@ Simulation.frames -> FrameView                                   # the latest pu
   6. `pilots` (`torch_pilot.md` §2): live rows, then `(actor_id, ready tick)` rows, then the live count;
   7. `actors` (`tile_and_client.md` §2.2's columns, `body_key`, appearance), its motion state
      (waypoints a list) and `failed`, by `actor_id`, then `last_actor_id`;
-  8. each digested `body_points` field, in registry order, points in site-set order (from 5b PR 3);
+  8. each digested `body_points` field in registry order, an `<f8` array: bodies by `actor_id`, points in site-set
+     order (O275);
   9. `items`, the item table by `item_id`, then `next_item_id` and `rested_version`.
-- **Not members:** `WorkCounters` (bar 6 checks them), loads (they never outlive their record) and
-  `sem_stimuli.md` §5's per-lane digests.
+- **Not members:** `WorkCounters` (bar 6 checks them), loads and `sem_stimuli.md` §5's per-lane digests.
 - **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest.
   A member is rehashed only when its key moves (a field's `field_version`, the regions' included; a source member's
   rows; records every tick; 6–9 a version their window bumps on close), so a replay hashes the live run's bytes.

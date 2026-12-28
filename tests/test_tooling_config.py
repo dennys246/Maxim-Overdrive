@@ -417,6 +417,7 @@ CORE_PUBLIC_SURFACE = {
     "simcore.core.checks",
     "simcore.core.refusals",  # the closed vocabulary every refusal answers in
     "simcore.core.schema",  # the format declarations and their one reader, which the file gates and tiers apply
+    "simcore.core.provenance",  # the provenance record the formats declare (world_model §1.1, O281)
     "simcore.core.converters",  # the converters beyond schema's numbers and names: the wire's vectors, words, tokens
     "simcore.core.text",  # which characters text may hold: names, and guest text (player_text)
     "simcore.core.digest",  # versioned content digests, which step 5a's log header records
@@ -424,6 +425,7 @@ CORE_PUBLIC_SURFACE = {
     "simcore.core.work",  # the work counters every TickReport carries (sim_core.md §10)
     "simcore.core.inputs",  # step 6c: a world's documents, which the host's file gates read and the simulation builds
     "simcore.core.body.spec",  # 5b: the body's formats, which the file gates read (sem_stimuli.md §7.3)
+    "simcore.core.body.reservoir",  # 5b PR (3b): the tissue reservoir's format, which the file gates read
     "simcore.core.body.need_files",  # 5b: need and coupling files' formats, which the file gates read (O214 R6)
     "simcore.core.item_types",  # 5b: item types and their numbers, which the file gates build (bodies.md §5.1)
     "simcore.core.acts",  # 5b: vocabulary v1's acts, which the membrane and the log parse (bodies.md §6.1)
@@ -441,6 +443,7 @@ MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
     "simcore.core.world",
     "simcore.core.simulation",
     "simcore.core.schema",
+    "simcore.core.provenance",  # a value's source is the data's, never a stimulus
     "simcore.core.digest",
     "simcore.core.work",  # a TickReport is never a stimulus (sim_core.md §4)
     "simcore.core.checkpoint",  # it holds the world's cells: the membrane is handed frames and a port only
@@ -448,6 +451,7 @@ MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
     "simcore.core.tick_digest",
     "simcore.core.inputs",  # a world is built from its documents by the host, never by an NPC
     "simcore.core.body.spec",  # a body reaches an NPC as stimuli, never as its data (sem_stimuli.md §7.3)
+    "simcore.core.body.reservoir",  # the reservoir reaches an NPC as its skin's stimuli, never as its file
     "simcore.core.body.need_files",  # a need reaches an NPC as its stores' stimuli, never as its file (O214 R6)
     "simcore.core.item_types",  # an item reaches an NPC through the held-thing rows, never its type file (O174)
     "simcore.core.lines",  # join, leave and the agent lifecycle are the host's records, never an NPC's (§6.2)

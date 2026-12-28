@@ -137,9 +137,9 @@ class MemberDigests:
 # A refusal code's number in a record row: its place in the append-only enum, from 1; 0 is no refusal (§9 member 5).
 REFUSAL_NUMBER = {code: n for n, code in enumerate(RefusalCode, start=1)}
 PER_TICK = ("records",)  # the member that doesn't outlive its tick; a checkpoint carries the others (§9)
-# A body member (5b; members 6 to 9): its name, its key and its rows and trailing counters, which only layer 6 reads
-# (`simcore.core.body.digest_rows`), so this module never imports the body.
-BodyMember = tuple[str, object, Callable[[], tuple[Sequence[Row], Row]]]
+# A body member (5b; members 6 to 9): its name, its key and how to hash it (a record member, or member 8's `<f8` array,
+# O275), which only layer 6 builds (`simcore.core.body.digest_rows`), so this module never imports the body.
+BodyMember = tuple[str, object, Callable[[], Hashed]]
 
 
 def source_row(key: str, point_m: Sequence[float], radius_m: float, power_w: float, ticks: int) -> Row:
@@ -214,18 +214,13 @@ class StateDigest:
 
     def _bodies(self, body: Sequence[BodyMember]) -> int:
         """Members 6 to 9, each rehashed when its table's or its field's version moves."""
-        return sum(self._held.refresh(name, key, partial(_body_member, name, rows)) for name, key, rows in body)
+        return sum(self._held.refresh(name, key, hashed) for name, key, hashed in body)
 
     def members(self) -> tuple[Member, ...]:
         return self._held.members()
 
     def tick_digest(self, tick: int, topology_version: int) -> Hashed:
         return combine(tick, topology_version, self.members())
-
-
-def _body_member(name: str, rows: Callable[[], tuple[Sequence[Row], Row]]) -> Hashed:
-    listed, trailer = rows()
-    return record_member(name, listed, trailer)
 
 
 def _cell_member(grid: MaterialGrid, name: str) -> Hashed:

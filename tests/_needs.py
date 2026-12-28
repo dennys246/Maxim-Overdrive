@@ -6,6 +6,8 @@ directly: a cadence-N need that records the means it was given, and one that rea
 from __future__ import annotations
 
 import dataclasses
+import math
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -14,7 +16,9 @@ import yaml
 
 from simcore.adapters.loaders import load_coupling_file, load_need_file
 from simcore.core.body.need_files import NEED_FILE, CouplingFile, NeedFile
-from simcore.core.body.needs.registry import CouplingStep, NeedModule, NeedRegistry, NeedStep
+from simcore.core.body.needs.module import Array, ControlStep, CouplingStep, NeedModule, PlantStep
+from simcore.core.body.needs.registry import NeedRegistry
+from simcore.core.body.spec import Archetype
 from simcore.core.config import T3
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +32,11 @@ def probe_file() -> NeedFile:
 
 def coupling_file() -> CouplingFile:
     return load_coupling_file(COUPLING)
+
+
+def cited(value: float, unit: str) -> dict[str, Any]:
+    """A need file's parameter with the provenance record every value in one carries (world_model §1.1, O281)."""
+    return {"value": value, "unit": unit, "provenance": {"value": {"tag": "engineering", "source": "a test's choice"}}}
 
 
 def need_file(name: str, *, law: str, cadence_s: float, version: int = 1, **changes: Any) -> NeedFile:
@@ -64,11 +73,26 @@ class Meter:
     effectors: tuple[str, ...] = ("draw",)
     plant_inputs: tuple[str, ...] = ("capacity",)
     reads: tuple[str, ...] = ()
+    perceivable: tuple[str, ...] = ("level",)
     given: list[tuple[float, float, float, tuple[float, ...]]] = field(default_factory=list, compare=False)
 
-    def step(self, s: NeedStep) -> None:
+    def plant(self, s: PlantStep) -> None:
         reads = tuple(float(v[0]) for v in s.reads.values())
         self.given.append((s.dt_s, s.means["draw"], s.plant["capacity"], reads))
+
+    def control(self, s: ControlStep) -> None:
+        """No stand-in: the effector keeps its join's value."""
+
+    def content_j(self, stores: Mapping[str, Array], body: Archetype) -> float:
+        """A test's level holds no heat."""
+        return 0.0
+
+    def stable_period_s(self, file: Any, body: Archetype) -> float:
+        """A test's exchange is no coupling a period could destabilise."""
+        return math.inf
+
+    def check(self, file: Any) -> None:
+        """A test's law reads no constant."""
 
 
 @dataclass(frozen=True)
@@ -78,8 +102,8 @@ class SetsAndReads(Meter):
 
     value: float = 0.0
 
-    def step(self, s: NeedStep) -> None:
-        super().step(s)
+    def plant(self, s: PlantStep) -> None:
+        super().plant(s)
         s.stores["level"][:] = self.value
 
 
@@ -95,9 +119,44 @@ class Sets:
     effectors: tuple[str, ...] = ("draw",)
     plant_inputs: tuple[str, ...] = ("capacity",)
     reads: tuple[str, ...] = ()
+    perceivable: tuple[str, ...] = ()
 
-    def step(self, s: NeedStep) -> None:
+    def plant(self, s: PlantStep) -> None:
         s.stores["level"][:] = self.value
+
+    def control(self, s: ControlStep) -> None:
+        """No stand-in."""
+
+    def content_j(self, stores: Mapping[str, Array], body: Archetype) -> float:
+        """A test's level holds no heat."""
+        return 0.0
+
+    def stable_period_s(self, file: Any, body: Archetype) -> float:
+        """A test's exchange is no coupling a period could destabilise."""
+        return math.inf
+
+    def check(self, file: Any) -> None:
+        """A test's law reads no constant."""
+
+
+@dataclass(frozen=True)
+class Steers(Meter):
+    """A `Meter` whose stand-in sets ``draw`` to ``command`` and records the store it saw; with ``writes_store`` it
+    tries to write the store instead, which a stand-in is never handed writable (O263 R3)."""
+
+    command: float = 2.0
+    writes_store: bool = False
+    saw: list[float] = field(default_factory=list, compare=False)
+
+    def plant(self, s: PlantStep) -> None:
+        super().plant(s)
+        s.stores["level"][:] = s.stores["level"] - 1.0
+
+    def control(self, s: ControlStep) -> None:
+        self.saw.append(float(s.stores["level"][0]))
+        if self.writes_store:
+            s.stores["level"][:] = 0.0
+        s.effectors["draw"][:] = self.command
 
 
 def module(kind: type[Any], name: str, **values: Any) -> NeedModule:

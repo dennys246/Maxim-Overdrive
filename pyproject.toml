@@ -169,9 +169,10 @@ source_modules = [
 forbidden_modules = [
     "simcore.core.body",
     "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.motion", "simcore.core.body.part",
-    "simcore.core.body.paths", "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.world",
-    "simcore.core.body.needs", "simcore.core.body.needs.initial", "simcore.core.body.needs.registry",
-    "simcore.core.body.needs.run",
+    "simcore.core.body.paths", "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.tissue",
+    "simcore.core.body.world", "simcore.core.body.needs", "simcore.core.body.needs.initial",
+    "simcore.core.body.needs.linear", "simcore.core.body.needs.module", "simcore.core.body.needs.registry",
+    "simcore.core.body.needs.run", "simcore.core.body.needs.shipped", "simcore.core.body.needs.warmth",
     "simcore.core.items", "simcore.core.kindle", "simcore.core.walk",
     "simcore.core.damage", "simcore.core.damage.loads", "simcore.core.damage.strike", "simcore.core.damage.thermal",
     "simcore.core.debris",
@@ -196,12 +197,13 @@ name = "the SEM membrane reads frames and writes through its port only (boundari
 type = "forbidden"
 source_modules = ["simcore.adapters.sem", "simcore.adapters.sem.**"]
 forbidden_modules = [
-    "simcore.core.agent_data",
-    "simcore.core.body", "simcore.core.body.need_files", "simcore.core.body.spec",
+    "simcore.core.agent_data", "simcore.core.provenance",
+    "simcore.core.body", "simcore.core.body.need_files", "simcore.core.body.spec", "simcore.core.body.reservoir",
     "simcore.core.body.digest_rows", "simcore.core.body.held", "simcore.core.body.motion", "simcore.core.body.part",
-    "simcore.core.body.paths", "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.world",
-    "simcore.core.body.needs", "simcore.core.body.needs.initial", "simcore.core.body.needs.registry",
-    "simcore.core.body.needs.run",
+    "simcore.core.body.paths", "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.tissue",
+    "simcore.core.body.world", "simcore.core.body.needs", "simcore.core.body.needs.initial",
+    "simcore.core.body.needs.linear", "simcore.core.body.needs.module", "simcore.core.body.needs.registry",
+    "simcore.core.body.needs.run", "simcore.core.body.needs.shipped", "simcore.core.body.needs.warmth",
     "simcore.core.items", "simcore.core.kindle", "simcore.core.walk",
     "simcore.core.item_types", "simcore.core.lines",
     "simcore.core.checkpoint", "simcore.core.chemistry", "simcore.core.config", "simcore.core.converters",
@@ -292,7 +294,7 @@ id = "body-layers"
 name = "the body's modules import only downward: needs, store, need files, spec (sem_stimuli.md §7.3)"
 type = "layers"
 containers = ["simcore.core.body"]
-layers = ["needs", "store", "need_files", "spec"]
+layers = ["tissue | needs", "store", "need_files", "spec"]
 
 # Protected is direct imports only; tests/test_tooling_config.py asserts every allowed importer exists, since a
 # missing one matches nothing.

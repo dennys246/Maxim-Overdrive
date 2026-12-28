@@ -2,20 +2,24 @@
 built here because only layer 6 reads the body (`sem_stimuli.md` §7.3).
 
 Each member is its name, the key it is rehashed on (its table's ``version``, which a window that changed the table
-bumps) and a function giving its rows and its trailing counters. A missing value has a form no present one has: a
+bumps) and a function hashing it: a record member's rows and trailing counters, or member 8's array. A missing
+value has a form no present one has: a
 held direction and a cause are (0, 0) when absent, since a canonical direction is never (0, 0) and an ``actor_id``
 starts at 1.
-Member 8 is each digested ``body_points`` field of the need registry, named for it, keyed on its version.
+Member 8 is each digested ``body_points`` field of the need registry, named for it, keyed on its version: one `<f8`
+array, bodies by ``actor_id`` and each body's points in site-set order (O275); which values are whose is member 7's.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from functools import partial
+
+import numpy as np
 
 from simcore.core.body.store import Body
 from simcore.core.body.world import BodyState
-from simcore.core.tick_digest import BodyMember, Row
+from simcore.core.tick_digest import BodyMember, Hashed, Row, array_member, record_member
 
 Rows = tuple[Sequence[Row], Row]  # the rows, then the trailing counters
 
@@ -24,10 +28,10 @@ def members(state: BodyState) -> tuple[BodyMember, ...]:
     """Members 6 to 9, in member order."""
     points = state.points
     return (
-        ("pilots", state.pilots.version, lambda: _pilots(state)),
-        ("actors", state.bodies.version, lambda: _actors(state)),
+        ("pilots", state.pilots.version, _record("pilots", lambda: _pilots(state))),
+        ("actors", state.bodies.version, _record("actors", lambda: _actors(state))),
         *((f.name, points.version(f.name), partial(_points, state, f.name)) for f in state.needs.fields if f.digested),
-        ("items", state.items.version, lambda: _items(state)),
+        ("items", state.items.version, _record("items", lambda: _items(state))),
     )
 
 
@@ -54,10 +58,16 @@ def _actors(state: BodyState) -> Rows:
     return [_actor(b) for b in state.bodies.rows.values()], (state.bodies.last_actor_id,)
 
 
-def _points(state: BodyState, field: str) -> Rows:
-    """Member 8, one field: each body's values by ``actor_id``, its points in site-set order (one for the body)."""
+def _record(name: str, rows: Callable[[], Rows]) -> Callable[[], Hashed]:
+    """A record member: its rows, then its trailing counters."""
+    return lambda: record_member(name, *rows())
+
+
+def _points(state: BodyState, field: str) -> Hashed:
+    """Member 8, one field: one `<f8` array, each body's values by ``actor_id``, its points in site-set order."""
     rows = state.points.values[field]
-    return [(actor_id, [float(v) for v in rows[actor_id]]) for actor_id in sorted(rows)], ()
+    values = [rows[actor_id] for actor_id in sorted(rows)]
+    return array_member(field, np.concatenate(values) if values else np.empty(0, dtype="<f8"))
 
 
 def _items(state: BodyState) -> Rows:

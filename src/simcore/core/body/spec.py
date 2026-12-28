@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from simcore.core.converters import Unit
+from simcore.core.provenance import TAGS, admitting
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, Identity, ListOf, MapOf, Nested, Real, Schema, Vector, Whole
 
@@ -46,7 +47,6 @@ _SKIN_POINT = Schema(
     )
 )
 _POSE = Schema((Field("at_m", Vector(3, MAX_BODY_M), units="m"), Field("normal", Vector(3, 1.0))))
-_SITES = Schema(tuple(Field(s, ListOf(Nested(_SKIN_POINT if s == "skin" else _POINT), MAX_POINTS)) for s in SITE_SETS))
 _POSES = Schema(tuple(Field(s, MapOf(Identity(), Nested(_POSE), MAX_POINTS)) for s in SITE_SETS))
 _POSTURE = Schema(
     (
@@ -61,18 +61,47 @@ _POSTURE = Schema(
 # diagonal is no step at all and a walk toward a point never ends (PR 3a's review, Physics B1). 2 mm advances >= 1 mm.
 MIN_STEP_MM = 2
 _GAZE = Schema((Field("yaw_rad", Vector(2, math.pi)), Field("pitch_rad", Vector(2, math.pi / 2))))
+# Where a body value comes from (the owner, 2026-12-23: cited values go into data/, values with no primary source go in
+# marked unsourced, never presented as cited; `known_gaps/warmth-s-unsourced-body-values.md`).
+BODY_PROVENANCE = admitting(*TAGS)  # a body's values admit every tag, `unsourced` included (O281)
+
+
+def _site(s: str) -> Field:
+    """A site set's list of points. The skin's one record cites every point's depths, `skin[*].depths_m`
+    (world_model §1.1, O287)."""
+    if s != "skin":
+        return Field(s, ListOf(Nested(_POINT), MAX_POINTS))
+    return Field(s, ListOf(Nested(_SKIN_POINT), MAX_POINTS), provenance=BODY_PROVENANCE, cites="depths_m")
+
+
+_SITES = Schema(tuple(_site(s) for s in SITE_SETS))
 ARCHETYPE = Format(
     "body archetype",
-    1,
+    3,
     Schema(
         (
             Field("radius_m", Real(0.05, 1.0), units="m"),
+            # the thermal fields (bodies.md §3.1, O277 C1, C4): the core's capacity is mass x specific heat less the
+            # skin columns' (area x deepest depth x skin rho c), which must leave a positive core
+            Field("mass_kg", Real(1.0, 1000.0), units="kg", provenance=BODY_PROVENANCE),
+            Field("specific_heat_j_kg_k", Real(500.0, 5000.0), units="J/(kg K)", provenance=BODY_PROVENANCE),
+            Field("skin_emissivity", Real(0.0, 1.0, lo_open=True), units="1", provenance=BODY_PROVENANCE),
+            # the share of its skin a standing body radiates from, Ar/AD: the rest sees itself (O279 amendment 9)
+            Field("radiating_fraction", Real(0.0, 1.0, lo_open=True), units="ratio", provenance=BODY_PROVENANCE),
+            Field("skin_rho_c_j_m3_k", Real(1.0e5, 1.0e7), units="J/(m3 K)", provenance=BODY_PROVENANCE),
+            # the least heat the body makes, whatever commands its `metabolic_rate` (Bio-faithful N-2): warmth's plant
+            # floors the command at it, so neither a controller nor a join's initial can take a body below it
+            Field("basal_metabolic_w", Real(1.0, 1000.0), units="W", provenance=BODY_PROVENANCE),
             Field("gaze", Nested(_GAZE)),
             Field("sites", Nested(_SITES)),
             Field("postures", ListOf(Nested(_POSTURE), MAX_POSTURES)),  # in order: a list, so the order is digested
-            PARAMS,  # the body laws' parameters (tissue, irradiance), named and checked by those laws (5b PR 3)
+            PARAMS,  # laws' parameters by name, read by no shipped law; tissue's are thermal fields (Trust N3, AD-7)
         )
     ),
+    refused={
+        1: "a version-1 archetype has no thermal fields (O277 C4); regenerate it, never migrate (repo-only)",
+        2: "a version-2 archetype has no basal metabolism (warmth's floor, O277); regenerate it, never migrate",
+    },
 )
 
 
@@ -107,6 +136,20 @@ class SkinPoint:
 
 
 @dataclass(frozen=True)
+class Thermal:
+    """An archetype's heat store (bodies.md §3.1; O277 C1): the whole body's capacity, mass x specific heat, split
+    into the skin columns' (each point's area x deepest depth x skin rho c, 5b's one skin node, O201) and the core's,
+    the rest; the skin's emissivity and the share of its area it radiates from (Ar/AD); and the basal metabolism, the
+    floor of the heat it makes."""
+
+    skin_emissivity: float
+    radiating_fraction: float  # Ar/AD: the skin's area that radiates to the surroundings, over its whole area
+    skin_capacity_j_k: tuple[float, ...]  # per skin point, in the site set's declared order
+    core_capacity_j_k: float
+    basal_w: float  # the least heat the body makes (Bio-faithful N-2)
+
+
+@dataclass(frozen=True)
 class Archetype:
     """A body archetype, read by ``ARCHETYPE`` at a world's tick: what a body of it is in every posture."""
 
@@ -118,6 +161,7 @@ class Archetype:
     points: Mapping[str, tuple[str, ...]]  # each site set's point ids, in declared order
     postures: Mapping[str, Posture]  # in authored order: the actor table's 1-based `posture` (bodies.md §3.2)
     params: Mapping[str, Mapping[str, object]]
+    thermal: Thermal
 
     @classmethod
     def from_document(cls, doc: Mapping[str, object], *, name: str, tick_us: int) -> Archetype:
@@ -140,16 +184,35 @@ class Archetype:
             postures[posture.name] = posture
         _first_posture_reaches_below_its_shoulders(next(iter(postures.values())), name)
         gaze: Mapping[str, tuple[float, float]] = doc["gaze"]  # type: ignore[assignment]
+        skin = tuple(_skin_point(p, name) for p in sites["skin"])
         return cls(
             name=name,
             radius_um=radius_um,
             gaze_yaw_mrad=_range_mrad(gaze["yaw_rad"], f"archetype {name}: gaze", "yaw_rad"),
             gaze_pitch_mrad=_range_mrad(gaze["pitch_rad"], f"archetype {name}: gaze", "pitch_rad"),
-            skin=tuple(_skin_point(p, name) for p in sites["skin"]),
+            skin=skin,
             points=points,
             postures=MappingProxyType(postures),
             params=doc["params"],  # type: ignore[arg-type]
+            thermal=_thermal(doc, skin, name),
         )
+
+
+def _thermal(doc: Mapping[str, object], skin: Sequence[SkinPoint], name: str) -> Thermal:
+    """The heat store split: refused when the body has no skin point, which tissue and warmth step (Trust S3), or
+    when the skin columns hold all of it or more, which leaves no core."""
+    if not skin:
+        message = f"archetype {name}: no skin point, where tissue and warmth exchange its heat"
+        raise Refused(message, code=RefusalCode.MISSING_FIELD, field="skin")
+    rho_c = float(doc["skin_rho_c_j_m3_k"])  # type: ignore[arg-type]  # the format read a float
+    columns = tuple(p.area_m2 * p.depths_m[-1] * rho_c for p in skin)
+    whole = float(doc["mass_kg"]) * float(doc["specific_heat_j_kg_k"])  # type: ignore[arg-type]
+    core = whole - math.fsum(columns)
+    if core <= 0.0:
+        message = f"archetype {name}: the skin columns hold {math.fsum(columns):.6g} J/K of a {whole:.6g} J/K body"
+        raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="mass_kg")
+    emissivity, radiating = float(doc["skin_emissivity"]), float(doc["radiating_fraction"])  # type: ignore[arg-type]
+    return Thermal(emissivity, radiating, columns, core, float(doc["basal_metabolic_w"]))  # type: ignore[arg-type]
 
 
 def _um(value_m: object) -> int:
