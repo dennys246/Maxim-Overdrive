@@ -23,7 +23,7 @@ short list of named steps (§3).
 
 | Part | Type | Holds | Changes through |
 |---|---|---|---|
-| Cell state | `World` | the `MaterialGrid`, `sources`, regions, `topology_version`; `Simulation` holds `source_exposure` (owner, 2026-11-22, `reviews/sim_tick/fold.md`) | declared writers (§5.1), inside the write window |
+| Cell state | `World` | the `MaterialGrid`, `sources`, regions, `topology_version`, fuel (`fire_solid.md` §1.1); `Simulation` holds `source_exposure` (owner, 2026-11-22, `reviews/sim_tick/fold.md`) | declared writers (§5.1), inside the write window |
 | Topology | `Topology` | nothing of its own; it applies world-edit requests | requests, applied per batch (§5.1) |
 | Bodies | `Bodies` | the actor table, motion state, `last_actor_id`, the `body_points` fields | its writers (`boundaries.md` §6.4), in the window |
 | Items | `Items` | the item table, the one record of holds, `next_item_id` | the applier, the motion step, construction |
@@ -35,9 +35,9 @@ short list of named steps (§3).
 - **`Simulation` is a pure function of the records it is given.** The intent log's writer and replay reader live in
   `engine.host` (`boundaries.md` §2.2, layer 8); `Simulation` writes no log.
 - **Constructors:** `from_scene` builds the world through the topology owner; `Simulation(world)` adopts an authored
-  world (`MaterialGrid.empty`'s) at tick 0, publishing frame 0; `restore(checkpoint)` adopts a checkpoint (§9) at its
-  own tick, republishing the run's last frame, refusing one whose parts or digests disagree (config, materials and
-  limits are trusted until step 9). Cells have one simulation; each constructor builds caches and digests eagerly.
+  world (`MaterialGrid.empty`'s) at tick 0; `restore(checkpoint)` adopts a checkpoint (§9) at its own tick, republishing
+  the run's last frame, refusing one whose parts or digests disagree (config, materials and limits are trusted until
+  step 9). Cells have one simulation; each constructor builds caches and digests eagerly.
 - **One owner of time,** `Simulation` (`boundaries.md` §7.3).
 - **Where the new types live** (`boundaries.md` §2.2's layers): `FieldSpec`, `Topology` and its request type with
   the cells, since laws (a layer above) emit requests; `Load` and `Changes` (with load effects) with

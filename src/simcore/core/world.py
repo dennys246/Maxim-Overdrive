@@ -4,13 +4,15 @@ on what one action may ask of it.
 Godot never simulates; it sends intents and draws snapshots (``simcore.protocol.encoding``). Cradles and experiments
 run the same `Simulation` headless, so the physics an NPC grows up in is the physics of the game.
 
-The world changes only inside its write window (``World.writing``): the cells through the grid's window, the heat
-sources as a private table nobody else holds. One caller opens it, `Simulation.step`, once per tick that needs it;
-``tests/test_ownership.py`` holds that. Time, construction and publication are the simulation's.
+The cells and heat sources change only inside the world's write window (``World.writing``): the cells through the
+grid's window, the sources as a private table nobody else holds. One caller opens it, `Simulation.step`, once per tick
+that needs it; ``tests/test_ownership.py`` holds that for them.
 
-The fuel store (fire_solid §1.1) is the world's, beside the grid, so one world-level window composes both stores. Today
-only construction writes it, through the store's draft (`Scene.build`); no tick does until `imagine` inserts fuel
-(6.0b PR (4)), and the window joins it then.
+The fuel store (fire_solid §1.1) is the world's, beside the grid, so one world-level window composes both stores. Only
+construction writes it, committing its draft before the world receives the store; the world hands readers a snapshot
+(`World.fuel`), never the store, as the grid hands out read-only arrays at rest (O290). No scan sees a commit yet: core
+code can still reach the private store, until `imagine` inserts fuel (6.0b PR (4)) and the window joins it. Time,
+construction and publication are the simulation's.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from simcore.core.checks import finite_real, finite_vector
-from simcore.core.fuel import FuelStore
+from simcore.core.fuel import FuelSnapshot, FuelStore
 from simcore.core.grid import MaterialGrid
 from simcore.core.limits import ActionLimits
 from simcore.core.refusals import RefusalCode, Refused
@@ -61,7 +63,7 @@ class World:
     ) -> None:
         # limits is required, so a world can't run with no limits or two sets of them. sources is construction's
         # (boundaries §6.4): after it, only the applier changes them. fuel is None for a world built without a fuel
-        # catalogue (`Simulation.from_scene` given none), which can hold no fuel: its scene has no fuel entries.
+        # catalogue (`Simulation.from_scene`'s), which can hold no fuel: its scene has no fuel entries.
         self._grid, self._limits, self._fuel = grid, limits, fuel
         self._sources: Mapping[str, HeatSource] = MappingProxyType(dict(sources or {}))
 
@@ -74,8 +76,9 @@ class World:
         return self._limits
 
     @property
-    def fuel(self) -> FuelStore | None:
-        return self._fuel
+    def fuel(self) -> FuelSnapshot | None:
+        """The store as it stands, a value: nothing done to it reaches the world's store (O290)."""
+        return self._fuel.snapshot() if self._fuel is not None else None
 
     @property
     def sources(self) -> Mapping[str, HeatSource]:

@@ -31,8 +31,9 @@ from simcore.core.config import T3, SimConfig
 from simcore.core.digest import digest
 from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
-from simcore.core.fuel import FuelStore
+from simcore.core.fuel import FuelSnapshot, FuelStore
 from simcore.core.fuel_catalogue import FuelCatalogue
+from simcore.core.fuel_rows import component_order
 from simcore.core.geometry import whole_micrometres
 from simcore.core.inputs import Identity, WorldDocuments, WorldInputs, build
 from simcore.core.intents import LogRecord, Record
@@ -203,14 +204,13 @@ class Simulation:
         laws: Sequence[Law] = DEFAULT_LAWS,
         rows: Sequence[Row] = (),
         body: BodyContent | None = None,
-        catalogue: FuelCatalogue | None = None,
     ) -> Simulation:
         """The scene voxelized at ``dx_m``, published as frame 0. Tick 0 is construction: it runs no physics.
         ``laws`` is the law tuple (§5), the default in shipped play; the splitting bar runs it reversed (§11 bar 3).
         ``body`` is what bodies and items are made from (none: no body can join, and the scene places no item).
-        ``catalogue`` is the fuel catalogue the world's store is built from (none: the world holds no fuel, and a
-        scene with fuel entries is refused). Every law's caches are built here, eagerly, at rest (§2)."""
-        world = _constructed(scene, materials, dx_m=dx_m, limits=limits, catalogue=catalogue)
+        The world holds no fuel store, so a scene with fuel entries raises TypeError (`from_documents` builds one
+        from the documents' catalogue). Every law's caches are built here, eagerly, at rest (§2)."""
+        world = _constructed(scene, materials, dx_m=dx_m, limits=limits, catalogue=None)
         return cls(world, config=config, needs=needs, laws=laws, rows=rows, body=body)
 
     @classmethod
@@ -450,16 +450,26 @@ def _constructed(
 
 def _check_documents(inputs: WorldInputs, checkpoint: Checkpoint) -> None:
     """Refuse ``inputs`` unless they are the documents ``checkpoint``'s run was built from: every entry of its
-    identity, and the material table and action limits its world holds."""
+    identity, the material table and action limits its world holds, and the fuel store's shape the catalogue gives
+    (its world limits and density columns; its tables are the digest's to check)."""
     if checkpoint.named is None:
         raise Refused("the checkpoint's run was built without its documents", code=RefusalCode.CONTENT_MISMATCH)
     differ = inputs.identity.differences(checkpoint.named)
     if dict(inputs.materials.by_name) != dict(checkpoint.materials.by_name) or inputs.limits != checkpoint.limits:
         differ = differ or ["material table or action limits"]
+    if not _fuel_fits(inputs.catalogue, checkpoint.fuel):
+        differ = differ or ["fuel store"]
     if differ:
         raise Refused(
             f"the documents are not the checkpoint's run's: {', '.join(differ)}", code=RefusalCode.CONTENT_MISMATCH
         )
+
+
+def _fuel_fits(catalogue: FuelCatalogue, fuel: FuelSnapshot | None) -> bool:
+    """Whether ``fuel`` is a store ``catalogue`` builds: present, with its world limits and density columns."""
+    return (
+        fuel is not None and fuel.limits == catalogue.limits and fuel.components == component_order(catalogue.chemistry)
+    )
 
 
 def _edits_cells(record: Record) -> bool:

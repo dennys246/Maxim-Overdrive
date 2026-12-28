@@ -14,6 +14,7 @@ from hypothesis import strategies as st
 
 from maxim_overdrive import data
 from simcore.core import fuel, topology
+from simcore.core.config import T3
 from simcore.core.fuel import FuelDraft, FuelSnapshot, FuelStore, Tables, appended, judge
 from simcore.core.fuel_catalogue import Recipe, first_node_m, node_reach_m
 from simcore.core.fuel_geometry import (
@@ -40,8 +41,20 @@ from simcore.core.grid import MaterialGrid
 from simcore.core.overlap import Box, Cylinder, overlaps
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import constructing
+from simcore.core.simulation import Simulation
 from simcore.core.world_limits import WorldLimits
-from tests._fuel import BOARD, CATALOGUE, CHEMISTRY_FIXTURE, COMPONENTS, LIMITS, STICK, empty_store
+from tests._fuel import (
+    BOARD,
+    CATALOGUE,
+    CHEMISTRY_FIXTURE,
+    COMPONENTS,
+    LIMITS,
+    SIX_STICKS,
+    STICK,
+    empty_store,
+    fuelled_documents,
+)
+from tests._sim import no_needs, world_of
 
 MOST_NODES = 256  # NODE_RULE's bound on max_nodes_per_part
 
@@ -303,6 +316,7 @@ def test_a_snapshot_keeps_the_store_it_was_taken_from_and_restores_it_at_its_ver
     assert (taken.tables.objects_count, taken.version) == (1, 1)
     back = FuelStore.restored(taken)
     assert (back.tables, back.version, back.components) == (taken.tables, 1, COMPONENTS)
+    assert back.snapshot().limits is taken.limits  # review Eo2: the restored store keeps the world limits
     assert store.tables.objects_count == 2
 
 
@@ -573,3 +587,20 @@ def test_a_rods_nodes_as_cylindrical_shells_hold_its_volume(radius_m: float) -> 
     volume = math.pi * radius_m * radius_m * placement.length_m
     assert shells == pytest.approx(volume, rel=1e-12)
     assert planar == pytest.approx(2 * volume, rel=1e-12)
+
+
+def test_a_reader_of_a_worlds_fuel_holds_a_value_and_cannot_change_the_worlds_store() -> None:
+    """O290 (Question W, reviews Ao1, To1): `World.fuel` hands out a snapshot, never the store, so a reader that builds
+    a store from it and commits changes that store alone; the world's tables and version stand."""
+    world = world_of(Simulation.from_documents(fuelled_documents(SIX_STICKS), dx_m=0.2, config=T3, needs=no_needs(T3)))
+    seen = world.fuel
+    assert isinstance(seen, FuelSnapshot)
+    theirs = FuelStore.restored(seen)
+    draft = theirs.draft()
+    _insert(draft, _rod_at(1.0))
+    theirs.commit(draft)
+    assert (theirs.version, theirs.tables.objects_count) == (2, len(SIX_STICKS) + 1)
+    now = world.fuel
+    assert now is not None
+    assert now.tables is seen.tables
+    assert (now.version, now.tables.objects_count) == (1, len(SIX_STICKS))

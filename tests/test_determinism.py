@@ -18,11 +18,13 @@ import pytest
 
 from maxim_overdrive import data
 from simcore.adapters.sem.bridge import region_parts
+from simcore.core.config import T3
 from simcore.core.intents import Ignite, Strike
 from simcore.core.scene import Box, Cylinder, Scene
 from simcore.core.simulation import SimConfig, Simulation
+from tests._fuel import SIX_STICKS, fuelled_documents
 from tests._log import DX_M, recorded
-from tests._sim import SteppingPort, make, physics_steps, record, world_of
+from tests._sim import SteppingPort, make, no_needs, physics_steps, record, world_of
 from tests._testroots import root_test_files, spike_roots
 from tests.conftest import FAST_SPACINGS
 
@@ -110,11 +112,31 @@ def seeded(scenario: str, dx_m: float) -> str:
     items, pilots and lifecycle lines (PR 2 review, S2), on the session's own 0.2 m grid."""
     if scenario == "cells":
         return digest(run(dx_m))
+    if scenario == "fuel":
+        return fuel_digest(dx_m)
     _, reports = recorded()
     return " ".join(r.digest.hex() for r in reports)
 
 
-@pytest.mark.parametrize(("scenario", "dx_m"), [*(("cells", dx) for dx in FAST_SPACINGS), ("bodies", DX_M)], ids=str)
+def fuel_digest(dx_m: float) -> str:
+    """The fuel store a world builds from documents with six sticks, every column's shape, dtype and bytes: no tick
+    digest covers the fuel until raw-4 (Determinism review Do1). Plant: the fuel requests ordered through a set of
+    their regions in `scene_fuel.requests`, and a seed disagrees (red)."""
+    docs = fuelled_documents(SIX_STICKS)
+    fuel = Simulation.from_documents(docs, dx_m=dx_m, config=T3, needs=no_needs(T3)).checkpoint().fuel
+    assert fuel is not None
+    assert fuel.tables.objects_count == len(SIX_STICKS)
+    h = hashlib.sha256()
+    for table in (fuel.tables.objects, fuel.tables.segments, fuel.tables.nodes):
+        for name, column in table.items():
+            h.update(f"{name}{column.shape}{column.dtype.str}".encode())
+            h.update(column.tobytes())
+    return h.hexdigest()
+
+
+@pytest.mark.parametrize(
+    ("scenario", "dx_m"), [*(("cells", dx) for dx in FAST_SPACINGS), ("bodies", DX_M), ("fuel", DX_M)], ids=str
+)
 def test_runs_in_processes_with_different_hash_seeds_agree(scenario, dx_m):
     """Catches state that depends on PYTHONHASHSEED (iterating a set of names, a builtin ``hash``), which one process
     cannot see. Plant (bodies): a joined body's facing from ``hash(body_key)`` in `stage2.join`, and a seed disagrees

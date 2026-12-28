@@ -139,5 +139,5 @@ def take(
         members=members,
         named=named,
         bodies=bodies,
-        fuel=world.fuel.snapshot() if world.fuel is not None else None,
+        fuel=world.fuel,
     )

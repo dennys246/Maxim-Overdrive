@@ -5,17 +5,21 @@ records of them. A gate: every rejection path."""
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from simcore.adapters.loaders import read_recipe_documents, read_yaml
+from simcore.core.checkpoint import Checkpoint
 from simcore.core.config import T3
+from simcore.core.fuel import FuelSnapshot
 from simcore.core.inputs import Entry, Identity, WorldDocuments, WorldInputs
 from simcore.core.inputs import build as build_at
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation
+from tests._fuel import SIX_STICKS, fuelled_documents
 from tests._log import ROOT, documents, start
 from tests._sim import no_needs, world_of
 
@@ -282,13 +286,16 @@ def test_a_world_whose_scene_has_no_fuel_holds_an_empty_store() -> None:
 
 
 def test_a_world_built_twice_holds_the_same_fuel_tables() -> None:
-    one, two = (_world(_fuelled()).checkpoint().fuel for _ in range(2))
+    """Two builds in one process: what the hash-seed test can't see (an order by ``id``, an unseeded draw). Six
+    sticks, so an order that varies is all but sure to differ."""
+    one, two = (_world(fuelled_documents(SIX_STICKS)).checkpoint().fuel for _ in range(2))
     assert one is not None
     assert two is not None
     for table in ("objects", "segments", "nodes"):
         a, b = getattr(one.tables, table), getattr(two.tables, table)
         assert a.keys() == b.keys(), table
-        assert all(a[k].tobytes() == b[k].tobytes() for k in a), table
+        same = [(a[k].shape, a[k].dtype, a[k].tobytes()) == (b[k].shape, b[k].dtype, b[k].tobytes()) for k in a]
+        assert all(same), table  # shape too: an empty (0,) and (0, 0) column hold the same bytes (review Eo4)
 
 
 def test_fuel_overlapping_fuel_refuses_the_world_at_construction() -> None:
@@ -301,3 +308,29 @@ def test_fuel_overlapping_fuel_refuses_the_world_at_construction() -> None:
     with pytest.raises(Refused) as caught:
         _world(replace(docs, scene={**docs.scene, "fuel": [first, second]}))
     assert caught.value.code is RefusalCode.SPACE_TAKEN
+    assert "overlaps fuel object 1" in str(caught.value)  # the stick, not a solid (review To3)
+
+
+def _forged(fuel: FuelSnapshot | None) -> Checkpoint:
+    return replace(_world(_fuelled()).checkpoint(), fuel=fuel)
+
+
+@pytest.mark.parametrize(
+    "forge",
+    [
+        pytest.param(lambda s: None, id="no store"),
+        pytest.param(lambda s: replace(s, limits=replace(s.limits, max_objects=1)), id="limits"),
+        pytest.param(lambda s: replace(s, components=s.components[::-1]), id="components"),
+    ],
+)
+def test_a_restore_refuses_a_fuel_store_its_documents_do_not_build(
+    forge: Callable[[FuelSnapshot], FuelSnapshot | None],
+) -> None:
+    """Restore checks the store's shape against the documents' catalogue: present, its world limits, its density
+    columns (reviews Wo1, To2, Eo1, Do2). Its tables are the digest commit's to check."""
+    taken = _world(_fuelled()).checkpoint().fuel
+    assert taken is not None
+    assert len(set(taken.components)) > 1  # so reversing them changes them
+    with pytest.raises(Refused, match="fuel store") as caught:
+        Simulation.restore(_forged(forge(taken)), documents=_fuelled())
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
