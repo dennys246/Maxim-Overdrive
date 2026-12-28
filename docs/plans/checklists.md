@@ -1039,9 +1039,12 @@ re-derivation of the quanta runs once, on the capped law.
   fire, cold rain) or by commands an agent holds at their extremes inside accepted ranges (the quanta gap's 83 °C core).
   The law's outcome ends such a body, and the step says what a bound NPC's rows carry after it.
 - **Refusal at registration:** an effector range beyond cited physiological capacity, never one whose held command no
-  body survives (owner, 2026-12-27, O289; 3b delta 6 BF6-2), and a coupling below cited physiological capacity: the
-  passive conductance, the stand-in's basal flow and dilation, and the flow range's floor, each against a cited value
-  (owner, 2026-12-27, O289; 3b delta 7 BF7-1). Survival stays the law's outcome.
+  body survives (owner, 2026-12-27, O289; 3b delta 6 BF6-2), and a coupling below cited physiological capacity: each
+  factor of the core's exchange with the skin, wherever its file authors it (the passive and blood conductances, the
+  skin areas in the archetype, the stand-in's basal flow and dilation, the flow range's floor), each against a cited
+  value (owner, 2026-12-27, O289; 3b delta 7 BF7-1, delta 8 P8-1, P8-4). Survival stays the law's outcome.
+  A cited floor on the convection coefficient joins the list, in addition to tissue's own fix below (owner,
+  2026-12-27; `an-accepted-convection-coefficient-crashes-the-join`).
   Both strict red gates flip and are removed:
   `tests/test_warmth.py::test_a_core_under_an_accepted_metabolic_range_stays_inside_its_bounds` and
   `tests/test_warmth.py::test_a_core_under_an_accepted_coupling_sheds_heat_to_the_skin`.
@@ -1050,8 +1053,20 @@ re-derivation of the quanta runs once, on the capped law.
   (`body-rows-quanta-are-set-by-unsurvivable-states`).
 - **Closing the gates:** a strict pass is necessary, not sufficient: a refusal at any threshold flips a gate. The
   closer checks the cited capacities against the files each gap measures breaking (a metabolic floor of [9e6, 1e7] W
-  breaks the core 2,596 ticks after the join; a passive conductance of 1e-3 W/(m² K) keeps 6.4 quanta), and adds a
-  margin file per gate that only a refusal at the cited capacity satisfies (3b delta 7 Executor SF1, Trust D7-N3).
+  breaks the core 2,596 ticks after the join; a passive conductance of 1e-3 W/(m² K) keeps 6.4 quanta with the basal
+  flow and dilation cut too, 4.72 with the shipped blood side), and adds a margin file per gate that only a refusal
+  at the cited capacity satisfies (3b delta 7 Executor SF1, Trust D7-N3; delta 8 P8-3). The metabolic gate's 40-tick
+  run can't host a margin file near capacity (2 kW raises the core about 0.044 K in 40 ticks, a reader's arithmetic),
+  so its margin file runs longer (3b delta 8 BF8-4b).
+
+## Tissue's steady solve for every accepted convection coefficient (a step after 5b PR (3b) merges)
+
+The join's steady skin solve diverges for a tiny accepted `h_c_w_m2_k`: Newton starts at the air temperature plus
+`q / h_c`, which overflows (owner, 2026-12-27; Known gap `an-accepted-convection-coefficient-crashes-the-join`).
+- **The root fix:** start Newton where it converges for every accepted coefficient (from the radiative root when
+  `q / h_c` overflows, say), with a closed-form test at the small-coefficient limit.
+- It flips `tests/test_warmth.py::test_a_join_under_any_accepted_convection_coefficient_reaches_a_steady_skin`, which
+  is removed. The viability step's cited floor is added on top, never instead.
 
 ## Warmth's evaporative cap (O288; `../design/bodies.md` §8.2)
 

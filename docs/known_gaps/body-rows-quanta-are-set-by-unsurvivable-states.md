@@ -6,7 +6,7 @@ title: The body rows' quanta are set by unsurvivable states the engine allows.
 date: '2026-12-24'
 kind: physics
 gate: tests/test_warmth.py::test_a_skin_under_any_accepted_file_stays_physical_without_raising
-closes_at: 'the evaporative-cap branch (O288), which re-derives both quanta on the capped law, then the viability law''s design step (`docs/plans/checklists.md`, O289), whose outcome ends a body past survivable limits (never a bound, §8.1); there both bounds are re-derived over the states a row then reports, 0.1 °C likely holds for the skin again, and a proven optimal-control bound replaces the searches'
+closes_at: 'the evaporative-cap branch (O288), which re-derives both quanta on the capped law, then the viability law''s design step (`docs/plans/checklists.md`, O289), whose outcome ends a body past survivable limits (never a bound, §8.1); there both bounds are re-derived over the states a row then reports, and a proven optimal-control bound replaces the searches'
 ---
 **The body rows' quanta are set by unsurvivable states the engine allows.** `tissue_temperature` takes 0.2 °C and
 `core_temperature` 0.01 °C (O278 amendment 3), each quantum's half over its node's error with the old command's
