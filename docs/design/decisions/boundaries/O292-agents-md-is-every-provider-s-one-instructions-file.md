@@ -8,10 +8,7 @@ who: owner
 owner_section:
 - log: boundaries
   path: AGENTS.md
-  cell: Working, "One instructions file"
-- log: boundaries
-  path: AGENTS.md
-  cell: Working, "CI reruns need the owner's go"
+  cell: Working, "One instructions file" and "CI reruns need the owner's go"
 ---
 **AGENTS.md is every provider's one instructions file; CLAUDE.md is a one-line pointer to it (owner,
 2026-12-28).** The owner asked for the repository to work the same with every coding agent (Codex, Cursor,

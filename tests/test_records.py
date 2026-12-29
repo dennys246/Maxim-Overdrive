@@ -704,6 +704,15 @@ def test_an_owner_section_under_a_foreign_log_or_naming_no_file_is_refused():
     assert any("owner_section's path docs/no/such.md is no file in the tree" in p for p in found)
 
 
+def test_an_owner_section_naming_its_log_twice_is_refused():
+    """The index shows a log's first entry alone, so a second would never render (agents_md delta 3, D3-W1)."""
+    twice = [{"log": "alpha", "path": "AGENTS.md", "cell": "§1"}, {"log": "alpha", "path": "AGENTS.md", "cell": "§2"}]
+    found = _check(tree(decision("O1", "one", owner_section=twice)))
+    assert any("owner_section names log alpha twice" in p for p in found)
+    found = _check(tree(decision("O1", "one", owner_section=twice[:1])))
+    assert not any("twice" in p for p in found)
+
+
 @pytest.mark.parametrize(
     ("lands_with", "body"),
     [("open", "The check.\n"), ("**done** (PR #1)", "The check.\n"), ("step 9", "**done in part** (x): more.\n")],

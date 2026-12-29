@@ -26,7 +26,7 @@ Codex loads by default (owner, 2026-12-28).
 | Every branch that changes code gets a pre-push review round: | B1 |
 | A design that changes the architecture is reviewed before code, | `docs/code_review.md` ("Design reviews"), B1 |
 | A design document holds the contract | B32 |
-| One owner per contract | `scripts/lint_contracts.py::check_contracts` (the registered vocabularies and signatures, and no fold or decision table in a design), B36 (prose restatements) |
+| One owner per contract | `scripts/lint_contracts.py::check_contracts` (the registered vocabularies and signatures, and no fold or decision table in a design), B36 (prose restatements), B98 (its fences) |
 | Review finds; it doesn't design | B33 |
 | A reviewer, not the author, sets each finding's fold status | B23 |
 | Documents have a word budget | B24 |

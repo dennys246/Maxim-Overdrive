@@ -418,6 +418,17 @@ def test_a_second_rule_with_a_title_already_used_is_refused():
         "**Guard**: B1",
         "Guard\\: B1",
         "Guard&#58; B1",
+        "Guard&#x3A; B1",
+        "Guard\u200b: B1",
+        "Guard&#8203;: B1",
+        "Guard&shy;: B1",
+        "Guard<span></span>: B1",
+        "`Guard`: B1",
+        "Guard`:` B1",
+        "<b>Guard</b>: B1",
+        "[Guard](x): B1",
+        "Guard <!-- x -->: B1",
+        "Guard\n  : B1",
     ],
 )
 def test_an_inline_guard_in_any_spelling_is_refused(spelling):
@@ -432,6 +443,13 @@ def test_an_inline_guard_on_a_lazy_continuation_line_is_refused():
     problems = _held(HONESTY + "## Engineering standards\n\n- **R.** Text.\nGuard: B1\n", "H. | B1", "R. | B1")
     assert problems == [
         "AGENTS.md:8: a rule's guard belongs in docs/standards_guards.md, under its title, not in the rule"
+    ]
+    # A comment across lines keeps the count of the lines below it.
+    problems = _held(
+        HONESTY + "## Engineering standards\n\n- **R.** Text <!-- a\nb -->\n  Guard: B1\n", "H. | B1", "R. | B1"
+    )
+    assert problems == [
+        "AGENTS.md:9: a rule's guard belongs in docs/standards_guards.md, under its title, not in the rule"
     ]
 
 
@@ -452,14 +470,40 @@ def test_a_rule_markdown_hides_is_not_a_rule():
         "\t- **S.** A rule.",
         "+ **S.** A rule.",
         "1. **S.** A rule.",
-        "-\t**S.** A rule.",
         "**S.** A rule.",
+        "<div>**S.** A rule.</div>",
+        "> - **S.** A rule.",
     ],
 )
 def test_a_rule_the_lint_would_not_read_is_refused(line):
     """A rule written in another bullet form would drop out of the count without a word (agents_md delta 1)."""
-    problems = _held(HONESTY + f"## Engineering standards\n\n- **R.**\n{line}\n", "H. | B1", "R. | B1")
-    assert problems == ["AGENTS.md:8: write a rule as a '- **Title.**' bullet, so the lint reads it"]
+    problems = _held(HONESTY + f"## Engineering standards\n\n- **R.**\n\n{line}\n", "H. | B1", "R. | B1")
+    assert problems == ["AGENTS.md:9: write a rule as a '- **Title.**' bullet, so the lint reads it"]
+
+
+@pytest.mark.parametrize(
+    ("rule", "line"),
+    [
+        ("-\t**S.** A rule.", 8),  # a dash and a tab is a '-' bullet
+        ("- **S.** A rule. <!-- a note -->", 8),  # an inline comment hides only itself (agents_md delta 3)
+        ("```x``` is a code span\n- **S.** A rule.", 9),  # a run of backticks closed on its line opens no fence
+        ("  `<!--` in a code span\n- **S.** A rule.", 9),  # a code span holds no comment
+        ("\n  ```\n  code\n  ```\n- **S.** A rule.", 12),  # a fence in a list item closes in it
+    ],
+)
+def test_a_rule_markdown_shows_is_read(rule, line):
+    """What a reader sees as a rule is one, however its line is spelled; the hand-rolled reader dropped these
+    without a finding (agents_md delta 3, T3-1)."""
+    problems = _held(HONESTY + f"## Engineering standards\n\n- **R.**\n{rule}\n", "H. | B1", "R. | B1")
+    assert problems == [
+        f"AGENTS.md:{line}: 'S.' has no row in docs/standards_guards.md (cite a test, script or backlog row)"
+    ]
+
+
+def test_a_fence_closed_by_a_line_with_an_info_string_stays_open():
+    """CommonMark closes a fence only with a bare run of its mark, so a rule after '```py' is still code."""
+    instructions = HONESTY + "## Engineering standards\n\n- **R.**\n\n```\n- **S.** Code.\n```py\n- **T.** Code.\n```\n"
+    assert _held(instructions, "H. | B1", "R. | B1") == []
 
 
 def test_table_rows_tolerate_spacing_and_refuse_a_third_cell():
@@ -472,9 +516,37 @@ def test_table_rows_tolerate_spacing_and_refuse_a_third_cell():
     )
 
 
-def test_a_line_shaped_like_a_row_that_is_not_one_is_refused():
-    rows, problems = guards.guard_rows("| Rule | Guard |\n|---|---|\n| R. | B1\n")
-    assert (rows, problems) == ({}, ["docs/standards_guards.md:3: not a row of two cells, '| rule | guard |'"])
+@pytest.mark.parametrize(
+    ("table", "line"),
+    [
+        ("| Rule | Guard |\n|---|---|\n| H. | B1 |\n\n| R. | B1 |\n", 5),  # after a blank line: text, not a row
+        ("| Rule | Guard |\n|---|---|\n| H. | B1 |\n| R. |\n", 4),  # one cell, which GitHub pads
+        ("| Rule | Guard |\n|---|---|\n| H. | B1 |\n```\n```\n| R. | B1 |\n", 6),  # a fence ends the table
+    ],
+)
+def test_a_line_shaped_like_a_row_that_is_not_one_is_refused(table, line):
+    rows, problems = guards.guard_rows(table)
+    assert (list(rows), problems) == (
+        ["H."],
+        [f"docs/standards_guards.md:{line}: not a row of two cells, '| rule | guard |'"],
+    )
+
+
+@pytest.mark.parametrize(
+    "table", ["| Rule | Guard | Note |\n|---|---|---|\n| R. | B1 | x |\n", "| Rule |\n|---|\n| R. | B1 |\n"]
+)
+def test_a_table_not_of_two_columns_is_refused_row_by_row(table):
+    """A header of one column drops a row's second cell, which the raw line still shows."""
+    rows, problems = guards.guard_rows(table)
+    assert (rows, len(problems)) == ({}, 2)
+
+
+def test_a_row_is_read_as_markdown_shows_it():
+    """No closing pipe is still a row; a comment in a cell hides itself, so its row and guard stand (E2-5)."""
+    rows, problems = guards.guard_rows(
+        "| Rule | Guard |\n|---|---|\n| R. | B1\n| `a` b. | B2 <!-- B3 --> |\n| P. | a \\| b |\n"
+    )
+    assert (rows, problems) == ({"R.": (3, "B1"), "`a` b.": (4, "B2"), "P.": (5, "a | b")}, [])
 
 
 @pytest.mark.parametrize(
@@ -489,7 +561,7 @@ def test_a_line_shaped_like_a_row_that_is_not_one_is_refused():
     ],
 )
 def test_rows_markdown_hides_are_not_rows(hidden):
-    rows, problems = guards.guard_rows("| Rule | Guard |\n|---|---|\n" + hidden + "| H. | B1 |\n")
+    rows, problems = guards.guard_rows(hidden + "\n| Rule | Guard |\n|---|---|\n| H. | B1 |\n")
     assert (list(rows), problems) == (["H."], [])
 
 

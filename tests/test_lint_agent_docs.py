@@ -31,6 +31,8 @@ SECOND_FILES = (
     *(".github/copilot-instructions.md", "src/AGENTS.md", "claude.md", "Claude.MD", "client/agents.md"),
     *("AGENTS.override.md", "docs/AGENTS.override.md", ".cursor/rules/a.mdc", ".github/instructions/a.instructions.md"),
     *(".claude/rules/a.md", ".clinerules/a.md", ".windsurf/rules/a.md", ".claude/CLAUDE.md"),
+    *(".agents/rules/a.md", ".agent/rules/a.md", ".kiro/steering/a.md", ".roo/rules/a.md", ".roo/rules-code/a.md"),
+    *(".continue/rules/a.md", ".augment/rules/a.md", ".junie/guidelines.md", ".roorules", ".augment-guidelines"),
 )
 
 

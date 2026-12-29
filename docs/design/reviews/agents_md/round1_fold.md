@@ -86,18 +86,18 @@ E2-n for the Executor's Nn, A2 for Architecture's findings in order.
 
 | Id | Lens, severity | Finding | Author: fold | Status |
 |---|---|---|---|---|
-| T2-1 | Trust, SHOULD-FIX | `lint_guards::ROW` joins a third cell to the guard; GitHub drops it, so a guard no reader sees counts | `ROW` takes two cells; a third is "not a row of two cells"; the test now expects the refusal | open |
-| A2-1 | Arch, SHOULD-FIX | No reader's report is in the tree, so statuses have no source (O25) | All twelve reports, recovered from the session's transcript, committed here with home paths redacted | open |
-| T2-2, W2-6, E2-1 | Trust, Wire, Exec NIT | Rows in a `~~~` fence or a fence indented 1–3 spaces are read | `_shown_lines` opens a fence as CommonMark does and closes it with the same mark, at least as long; tests for each | open |
-| T2-3, E2-2 | Trust, Exec NIT | `1. **S.**`, `-<tab>**S.**`, a bare `**S.**` line, and a rule inside a comment slip past the count | `STRAY` refuses the three forms; rules are read from shown lines only, so a hidden rule is not counted | open |
-| T2-4, E2-2 | Trust, Exec NIT | `**Guard**:`, `Guard\:`, `Guard&#58;` and a guard on an unindented continuation pass | Every shown line in a rule section is read with entities decoded and emphasis and escapes dropped | open |
-| T2-5, W2-3 | Trust, Wire NIT | A wholly ignored folder hides the instruction files inside it | Not closed: listing inside would read `.venv/` and other sessions' `.worktrees/`. B97 holds it; the guards row, the module and O292 cite it (22 partly checked) | open |
-| E2-4 | Exec, NIT | The `<!-- \| R. \| B1 \| -->` case can't fail | Replaced by fence cases that fail without `_shown_lines` | open |
-| E2-5 | Exec, NIT | A row with a trailing comment is dropped as "no row" | Now "not a row of two cells": it no longer ends with a pipe | open |
-| E2-3, A2-5 | Exec, Arch NIT | A 147-character line in "One instructions file"; "workflow" twice in the CI rule | Rewrapped; "reruns any workflow" | open |
-| W2-2 | Wire, NIT | The finding message still says "reads it instead" | "instead of AGENTS.md, or beside it" | open |
-| W2-4 | Wire, NIT | O292's `owner_section` names one of its two rules | Names "CI reruns need the owner's go" too | open |
-| W2-5, A2-3 | Wire, Arch NIT | The repository test lists names without the ignored ones; `tracked_names` returns ignored names too | The test passes `ignored=True`; renamed `repository_names` | open |
-| A2-2 | Arch, NIT | The guards header's scope reads as every rule | It names the first principle and the engineering standards | open |
-| A2-4 | Arch, NIT | `_shown_lines` is a third fence tracker beside `lint_contracts`' two | Deferred (author): moving `lint_contracts` to it changes how it reads every design document; trigger: the next change to its fence handling | open |
-| W2-1 | Wire, NIT | `docs/design/bodies.md` §8.2 narrows `AGENTS.md`'s cross-grid rule to laws that touch cells; the contract has two statements | Both are on main; not this branch's. Put to the owner: which one owns it | open |
+| T2-1 | Trust, SHOULD-FIX | `lint_guards::ROW` joins a third cell to the guard; GitHub drops it, so a guard no reader sees counts | `ROW` takes two cells; a third is "not a row of two cells"; the test now expects the refusal | fixed (Trust, Exec, Wire) |
+| A2-1 | Arch, SHOULD-FIX | No reader's report is in the tree, so statuses have no source (O25) | All twelve reports, recovered from the session's transcript, committed here with home paths redacted | fixed (Arch, Exec) |
+| T2-2, W2-6, E2-1 | Trust, Wire, Exec NIT | Rows in a `~~~` fence or a fence indented 1–3 spaces are read | `_shown_lines` opens a fence as CommonMark does and closes it with the same mark, at least as long; tests for each | fixed for the cases named (Trust, Exec, Wire); residue in delta 3 (T3-1, D3-W3) |
+| T2-3, E2-2 | Trust, Exec NIT | `1. **S.**`, `-<tab>**S.**`, a bare `**S.**` line, and a rule inside a comment slip past the count | `STRAY` refuses the three forms; rules are read from shown lines only, so a hidden rule is not counted | open (Trust: its fold made T3-1); fixed with residue (Exec, Wire) |
+| T2-4, E2-2 | Trust, Exec NIT | `**Guard**:`, `Guard\:`, `Guard&#58;` and a guard on an unindented continuation pass | Every shown line in a rule section is read with entities decoded and emphasis and escapes dropped | fixed for the forms named (Trust, Exec, Wire); residue T3-3 |
+| T2-5, W2-3 | Trust, Wire NIT | A wholly ignored folder hides the instruction files inside it | Not closed: listing inside would read `.venv/` and other sessions' `.worktrees/`. B97 holds it; the guards row, the module and O292 cite it (22 partly checked) | deferred to B97 (Trust, Wire, Exec; Arch: its trigger is weak, A3-N3) |
+| E2-4 | Exec, NIT | The `<!-- \| R. \| B1 \| -->` case can't fail | Replaced by fence cases that fail without `_shown_lines` | fixed (Exec) |
+| E2-5 | Exec, NIT | A row with a trailing comment is dropped as "no row" | Now "not a row of two cells": it no longer ends with a pipe | open (Trust, Exec, Wire): the fold's claim was false |
+| E2-3, A2-5 | Exec, Arch NIT | A 147-character line in "One instructions file"; "workflow" twice in the CI rule | Rewrapped; "reruns any workflow" | fixed (Exec, Arch) |
+| W2-2 | Wire, NIT | The finding message still says "reads it instead" | "instead of AGENTS.md, or beside it" | fixed (Trust, Exec, Wire) |
+| W2-4 | Wire, NIT | O292's `owner_section` names one of its two rules | Names "CI reruns need the owner's go" too | open (Wire, Arch: the second entry never renders, D3-W1); fixed (Exec) |
+| W2-5, A2-3 | Wire, Arch NIT | The repository test lists names without the ignored ones; `tracked_names` returns ignored names too | The test passes `ignored=True`; renamed `repository_names` | fixed (Trust, Exec, Wire, Arch) |
+| A2-2 | Arch, NIT | The guards header's scope reads as every rule | It names the first principle and the engineering standards | fixed (Arch, Exec) |
+| A2-4 | Arch, NIT | `_shown_lines` is a third fence tracker beside `lint_contracts`' two | Deferred (author): moving `lint_contracts` to it changes how it reads every design document; trigger: the next change to its fence handling | open: the deferral rejected by all four (delta 3) |
+| W2-1 | Wire, NIT | `docs/design/bodies.md` §8.2 narrows `AGENTS.md`'s cross-grid rule to laws that touch cells; the contract has two statements | Both are on main; not this branch's. Put to the owner: which one owns it | open: the owner's call (Wire, Exec) |
