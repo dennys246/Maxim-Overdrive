@@ -13,13 +13,16 @@ from __future__ import annotations
 import hashlib
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
 from scipy.special import ndtr
 
 from simcore.core import damage, fields, heat, physics, scene, topology
+from simcore.core.body.store import BodiesDraft, Points, PointsDraft
 from simcore.core.deposit import Deposit
 from simcore.core.exposure import Exposure, standing
 from simcore.core.grid import MaterialGrid
@@ -193,6 +196,7 @@ class _Law:
     reads: tuple[str, ...] = ()
     writes: tuple[str, ...] = ()
     bound_reads: tuple[str, ...] = ()
+    store_reads: tuple[str, ...] = ()
 
     def new_state(self, grid: MaterialGrid) -> LawState:
         return STATELESS
@@ -260,6 +264,7 @@ class _Plant:
     reads: tuple[str, ...] = ("material", "temperature")
     writes: tuple[str, ...] = ("temperature",)
     bound_reads: tuple[str, ...] = ()
+    store_reads: tuple[str, ...] = ()
 
     def new_state(self, grid: MaterialGrid) -> LawState:
         return STATELESS
@@ -657,6 +662,7 @@ def test_a_per_record_law_whose_effects_disagree_with_topology_is_refused():
         reads: tuple[str, ...] = ("material",)
         writes: tuple[str, ...] = ("integrity",)
         bound_reads: tuple[str, ...] = ()
+        store_reads: tuple[str, ...] = ()
 
         def new_state(self, grid: MaterialGrid) -> LawState:
             return STATELESS
@@ -724,6 +730,10 @@ class _Bounded:
     @property
     def bound_reads(self) -> tuple[str, ...]:
         return self.reads
+
+    @property
+    def store_reads(self) -> tuple[str, ...]:
+        return ()
 
     def new_state(self, grid: MaterialGrid) -> LawState:
         return STATELESS
@@ -847,7 +857,7 @@ class _DestroyOnce:
     """A per-substep law that asks Topology to destroy ``mask`` on its first substep: a mid-step topology change."""
 
     name, version, cadence = "test.destroy_once", 1, Cadence.PER_SUBSTEP
-    reads, writes, bound_reads = ("material",), (), ()
+    reads, writes, bound_reads, store_reads = ("material",), (), (), ()
 
     def __init__(self, mask: np.ndarray) -> None:
         self.mask, self.steps = mask, 0
@@ -907,3 +917,122 @@ def test_heats_cached_conductances_and_bound_give_the_uncached_bits(monkeypatch)
     rebuild (keep the first build whatever the version): the bits differ after the destruction."""
     cached = _cached_or_not(monkeypatch, cached=True)
     assert cached == _cached_or_not(monkeypatch, cached=False)
+
+
+# -- store reads (O269): a store law declares the body_points rows it reads, and is held to them -----------------------
+
+
+_PROBE_FIELDS = tuple(
+    fields.FieldSpec(name, "float64", "J", physics.POINTS, saved=True, digested=True, writers=(writer,))
+    for name, writer in (("t.own", "t.law"), ("t.other", "t.elsewhere"))
+)
+
+
+@dataclass(frozen=True)
+class _StoreLaw:
+    """A per-tick store law that reads ``read`` from the window and ``held_read`` as held, declaring ``store_reads``."""
+
+    store_reads: tuple[str, ...]
+    read: str | None = None
+    held_read: str | None = None
+    name: str = "t.law"
+    version: int = 1
+    cadence: Cadence = Cadence.PER_TICK
+    reads: tuple[str, ...] = ()
+    writes: tuple[str, ...] = ("t.own",)
+    bound_reads: tuple[str, ...] = ()
+
+    def new_state(self, grid: MaterialGrid) -> LawState:
+        return STATELESS
+
+    def prepare(self, grid: MaterialGrid, state: LawState, exposure: Exposure) -> LawInputs:
+        raise AssertionError("a per-tick law is given no prepared inputs")
+
+    def stable_dt(self, grid: MaterialGrid, state: LawState) -> float:
+        return math.inf
+
+    def step(self, grid: MaterialGrid, dt_s: float, inputs: LawInputs, state: LawState) -> Changes:
+        assert inputs.store is not None
+        assert inputs.held is not None
+        if self.read is not None:
+            inputs.store.read(self.read, 1)
+        if self.held_read is not None:
+            inputs.held.read(self.held_read, 1)
+        inputs.store.writable("t.own", 1)[:] = 1.0
+        return Changes()
+
+
+def _probe_store() -> PointsDraft:
+    rows = {f.name: {1: np.zeros(2)} for f in _PROBE_FIELDS}
+    bodies = BodiesDraft({1: cast(Any, SimpleNamespace(archetype=1))}, 1)
+    return Points(rows).draft({f.name: f.writers for f in _PROBE_FIELDS}, bodies=bodies)
+
+
+def _tick(law: _StoreLaw) -> PointsDraft:
+    store = _probe_store()
+    orchestrator = physics.Physics(_grid(), (law,), fields=(*fields.FIELDS, *_PROBE_FIELDS))
+    orchestrator.run_tick(1.0, cells=False, tick=1, store=store, held=store.found())
+    return store
+
+
+@pytest.mark.parametrize(
+    ("law", "match"),
+    [
+        (_StoreLaw(store_reads=("t.own",), read="t.other"), "t.law read 't.other', which its store_reads"),
+        (_StoreLaw(store_reads=("t.own",), held_read="t.other"), "t.law read 't.other' as held"),
+        (_StoreLaw(store_reads=()), "t.law read 't.own', which its store_reads"),  # writable hands out the row: a read
+    ],
+    ids=["window", "held", "writable"],
+)
+def test_a_store_law_reads_only_the_rows_its_store_reads_declare(law, match):
+    """O269 (A2): a store law's reads of the store are declared, from the window and as held, so its lanes' keys see
+    them. Proven by deleting each check (`PointsDraft._check_read` in `read`, in `writable`, and the orchestrator's
+    `HeldFor`): each row goes green without its check."""
+    with pytest.raises(UndeclaredRead, match=match):
+        _tick(law)
+
+
+def test_a_store_law_reads_what_it_declares_and_the_store_is_open_to_reads_outside_a_narrowing():
+    store = _tick(_StoreLaw(store_reads=("t.other", "t.own"), read="t.other", held_read="t.other"))
+    assert store.read("t.own", 1).tolist() == [1.0, 1.0]  # not narrowed: the window's own reader reads any row
+
+
+@pytest.mark.parametrize(
+    "law",
+    [
+        _StoreLaw(store_reads=("material",)),  # a cell field
+        replace(_StoreLaw(store_reads=("t.own",)), name="t.reader", writes=()),  # by a law that writes no row
+    ],
+    ids=["a-cell-field", "a-law-writing-no-row"],
+)
+def test_the_tuple_refuses_store_reads_beyond_body_points_or_by_a_law_that_writes_none(law):
+    """O269: store reads name body_points fields, and only a law that writes some declares any. Plant: delete the
+    check in `physics.check_laws` (red)."""
+    with pytest.raises(ValueError, match=r"store reads .* only a store law"):
+        physics.check_laws((law,), (*fields.FIELDS, *_PROBE_FIELDS))
+
+
+def test_a_lane_is_keyed_on_a_law_upstream_only_through_store_reads():
+    """O269 (A2): a row reading a need's field is downstream of every law whose output that need reads from the
+    store, though no cell field joins them: before, a store law's ``reads`` were empty and the closure stopped at it.
+    Plant: drop ``store_reads`` from `lanes.lane_key`'s closure (red)."""
+    from simcore.core.stimuli.lanes import lane_key  # noqa: PLC0415 - the lanes are another module's subject
+
+    need = _StoreLaw(store_reads=("t.other", "t.own"))
+    feeder = replace(_StoreLaw(store_reads=()), name="t.elsewhere", writes=("t.other",))
+    row = SimpleNamespace(name="r", derivation_version=1, reads=("t.own",))
+    assert lane_key(row, (need, feeder)).producers == (("t.elsewhere", 1), ("t.law", 1))
+
+
+def test_a_law_s_held_view_answers_as_the_store_it_wraps_but_for_undeclared_reads():
+    """O269: `HeldFor` narrows only reads; who is there, which rows a joiner has and each body's archetype are the
+    held store's own answers."""
+    from simcore.core.law import HeldFor  # noqa: PLC0415 - the orchestrator builds it; this test holds its passthrough
+
+    found = _probe_store().found()
+    view = HeldFor(found, "t.law", frozenset({"t.own"}))
+    assert view.actors() == found.actors() == (1,)
+    assert view.has("t.other", 1)
+    assert not view.has("t.other", 2)
+    assert view.archetype(1) == found.archetype(1) == 1
+    assert view.read("t.own", 1).tolist() == [0.0, 0.0]

@@ -1,0 +1,26 @@
+---
+version: 1
+id: O268
+slug: the-binding-table-s-field-set
+title: 'The binding table is {version, bindings}, each {sensor, row, sites, receptor} (owner, 2026-12-28).'
+date: '2026-12-28'
+who: owner
+owner_section:
+- log: sem_stimuli
+  path: docs/design/sem_stimuli.md
+  cell: §3.2
+---
+**The binding table is `{version, bindings}`, each binding `{sensor, row, sites, receptor}` (owner, 2026-12-28).**
+Source: the owner, relayed by the coordinating session: "agreed on all ten, no other session on agents-stimuli", item
+4, the author's recommendation, found building agent line part 1 (`phase1/agents-stimuli`).
+`sem_stimuli.md` §3.2 called the table "plain data" and named no field, so part 1 could not write its format, its
+golden or its digest without choosing them. Settled:
+- **Fields.** A document `{version, bindings}`; each binding names the Maxim `sensor`, the stimulus `row`, its
+  `sites` (a non-empty list of site ids in the row's site set, at most 256, each once) and its `receptor` class.
+  Bindings keep list order, which is the order a `BoundFrame`'s values follow, and a sensor is bound once.
+- **No pooling or mode field.** Pooling is fixed by receptor class (§3.2), so a field for it could only disagree
+  with the class. A `single` class takes exactly one site.
+- **`bindings_digest`** is the table document's `sha256/c14n-1:` digest.
+- **Its format** is the declarative `binding table` v1 in `core/stimuli/schema.py`, held by others (the intent
+  log carries it in a `join`), with a golden under `tests/fixtures/formats/v1/` and a gate-registry row. Its
+  validation against the body refuses with `bindings_invalid`, a new refusal code.

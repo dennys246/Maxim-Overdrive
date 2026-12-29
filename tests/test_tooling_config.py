@@ -431,6 +431,8 @@ CORE_PUBLIC_SURFACE = {
     "simcore.core.acts",  # 5b: vocabulary v1's acts, which the membrane and the log parse (bodies.md §6.1)
     "simcore.core.agent_data",  # agents part 2: data/agents/ formats, which the gate reads and the host spawns by
     "simcore.core.lines",  # 5b: the lifecycle lines the host stamps and its log reads (boundaries.md §6.2)
+    "simcore.core.stimuli.wire",  # agents part 1: what crosses the agent channel (sem_stimuli.md §7.3)
+    "simcore.core.stimuli.schema",  # agents part 1: the rows and the binding table's format, which the host reads
 }
 # What the membrane may import from the core (B-13): frames to read, the intents to parse, and the applier's Outcome its
 # port returns. Not the world or the simulation: it is handed a port and a frame view instead (sim_core.md §13).
@@ -456,6 +458,8 @@ MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
     "simcore.core.item_types",  # an item reaches an NPC through the held-thing rows, never its type file (O174)
     "simcore.core.lines",  # join, leave and the agent lifecycle are the host's records, never an NPC's (§6.2)
     "simcore.core.agent_data",  # a worker's limits and budgets are the host's; the membrane reads frames
+    "simcore.core.stimuli.wire",  # a stimulus reaches an NPC through its worker's channel, never the membrane (§7.3)
+    "simcore.core.stimuli.schema",
 }
 
 
@@ -475,6 +479,48 @@ def test_the_membrane_contract_leaves_it_frames_the_applier_and_the_intents_only
     expected = (_core_modules() - MEMBRANE_SURFACE) | {"simcore.adapters.loaders"}
     assert set(contract["forbidden_modules"]) == expected
     assert contract["allow_indirect_imports"] is True
+
+
+# What the agents package may import of the core (sem_stimuli.md §7.3, O270): the stimulus wire and the leaves it
+# stands on. A module joins it only with a ruling, and every other core module is in the contract's list.
+AGENTS_SURFACE = {
+    "simcore.core.stimuli.wire",
+    "simcore.core.checks",
+    "simcore.core.readonly",
+    "simcore.core.refusals",  # O270: the wire refuses with its codes
+}
+
+
+def test_the_agents_contract_forbids_every_core_module_outside_its_surface_and_the_membrane():
+    contract = _contracts()["agents-reads-body-frames"]
+    sources = _as_modules(["simcore.adapters.agents"])
+    assert (contract["type"], contract["source_modules"], contract["as_packages"]) == ("forbidden", sources, False)
+    assert _core_modules() >= AGENTS_SURFACE
+    expected = (_core_modules() - AGENTS_SURFACE) | {"simcore.adapters.sem.bridge"}
+    assert set(contract["forbidden_modules"]) == expected
+    assert len(contract["forbidden_modules"]) == len(expected)  # each once
+    assert contract["allow_indirect_imports"] is False  # through a surface module counts too
+    # with `as_packages = false`, import-linter 2.17 skips a module in both lists (§7.3): none is
+    assert not {m for m in expected if m.startswith("simcore.adapters.agents")}
+
+
+def _parents(module: str) -> set[str]:
+    parts = module.split(".")
+    return {".".join(parts[:i]) for i in range(1, len(parts))}
+
+
+def test_the_agents_surface_with_its_parent_packages_is_closed_under_imports():
+    """sem_stimuli.md §7.3 (W9, Y4, A3-S1): importing a surface module runs its parent packages' ``__init__``, which
+    the forbidden contract never sees, so the surface and every parent must import nothing of the engine beyond
+    them. Proven by two plants (commit message): `import simcore.core.body.spec` in `core/stimuli/wire.py`, and a
+    re-export of `body.spec.Archetype` in `core/stimuli/__init__.py`, which lint-imports alone passes."""
+    import grimp  # noqa: PLC0415 - only the import-graph tests need it
+
+    graph = grimp.build_graph(*sorted(_src_packages()), cache_dir=None)
+    closed = AGENTS_SURFACE | {p for m in AGENTS_SURFACE for p in _parents(m)}
+    for module in sorted(closed):
+        engine = {m for m in graph.find_modules_directly_imported_by(module) if m.split(".")[0] in _src_packages()}
+        assert engine <= closed, f"{module} imports {sorted(engine - closed)}, outside the agents surface"
 
 
 def test_the_laws_independent_contract_covers_every_law_in_the_tuple():

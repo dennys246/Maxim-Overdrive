@@ -203,7 +203,7 @@ def _store(*, joined: bool) -> Any:
         return draft
     from simcore.core import physics  # noqa: PLC0415 - the store token's holder, only to narrow as it does
 
-    with draft.narrow(physics._STORE_TOKEN, "tissue"):
+    with draft.narrow(physics._STORE_TOKEN, "tissue", reads=()):
         draft.create(SKIN, 1, 2)[:] = 300.0
     return draft
 
@@ -211,7 +211,7 @@ def _store(*, joined: bool) -> Any:
 def _step(law: Tissue, store: Any) -> None:
     from simcore.core import physics  # noqa: PLC0415
 
-    with store.narrow(physics._STORE_TOKEN, "tissue"):
+    with store.narrow(physics._STORE_TOKEN, "tissue", reads=law.store_reads):
         law.step(cast(Any, None), 0.1, LawInputs(tick=1, store=store, held=store.found()), cast(Any, None))
 
 
@@ -260,7 +260,7 @@ def test_only_a_narrowed_law_books_the_ledger_and_only_its_own_terms():
     store = _store(joined=True)
     with pytest.raises(UndeclaredWriter, match="only a narrowed store law"):
         store.book("reservoir", 1, -1.0)
-    with store.narrow(physics._STORE_TOKEN, "tissue"), pytest.raises(ValueError, match="'radiant'"):
+    with store.narrow(physics._STORE_TOKEN, "tissue", reads=()), pytest.raises(ValueError, match="'radiant'"):
         store.book("radiant", 1, 1.0)
     assert 1 not in store.booked or "radiant" not in store.booked[1]
     assert "reservoir" not in store.booked.get(1, {})
@@ -277,9 +277,9 @@ def test_a_row_is_made_only_by_its_declared_writer_and_only_for_a_joiner():
     store = _store(joined=True)
     with pytest.raises(UndeclaredWriter):
         store.create(SKIN, 1, 2)  # not narrowed
-    with store.narrow(physics._STORE_TOKEN, "tissue"), pytest.raises(ValueError, match="only for a joiner"):
+    with store.narrow(physics._STORE_TOKEN, "tissue", reads=()), pytest.raises(ValueError, match="only for a joiner"):
         store.create(SKIN, 1, 2)  # it has a row
-    with store.narrow(physics._STORE_TOKEN, "tissue"), pytest.raises(ValueError, match="only for a joiner"):
+    with store.narrow(physics._STORE_TOKEN, "tissue", reads=()), pytest.raises(ValueError, match="only for a joiner"):
         store.create(SKIN, 7, 2)  # no such body
 
 
@@ -338,7 +338,7 @@ def _joined_heat(dt_s: float) -> float:
     every = round(0.1 / dt_s)
     law = Tissue((_human_like(2),), RES, dict.fromkeys(EXCHANGES, every))
     store = _store(joined=False)
-    with store.narrow(physics._STORE_TOKEN, "tissue"):
+    with store.narrow(physics._STORE_TOKEN, "tissue", reads=law.store_reads):
         law.step(cast(Any, None), dt_s, LawInputs(tick=every, store=store, held=store.found()), cast(Any, None))
     return float(store.booked[1]["join"])
 

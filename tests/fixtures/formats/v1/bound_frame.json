@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "registry_digest": "sha256/c14n-1:abababababababababababababababababababababababababababababababab",
+  "bindings_digest": "sha256/c14n-1:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+  "npc_key": "vera",
+  "tick": 12,
+  "value": [
+    "404099999999999a",
+    "8000000000000000",
+    "40428147ae147ae1"
+  ],
+  "events": [],
+  "receipts": [
+    {
+      "seq": 7,
+      "pid": null,
+      "kind": "accepted"
+    },
+    {
+      "seq": 8,
+      "pid": "vera:life1:3",
+      "kind": "empty_handed"
+    }
+  ]
+}

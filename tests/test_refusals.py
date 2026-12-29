@@ -39,7 +39,7 @@ SHIPPED = (
     "retention_cap",
     "atom_balance", "heat_balance", "node_count",
     "hands_full", "no_item", "empty_handed", "act_not_offered", "item_spent", "no_regulation", "no_spawn",
-    "agent_down",
+    "agent_down", "bindings_invalid",
 )  # fmt: skip
 
 

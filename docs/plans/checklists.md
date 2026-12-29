@@ -797,12 +797,12 @@ named it `engine.text`).
 - The held-thing rows' delivery (`sem_stimuli.md` §2.2; O174, O175 R4): the stimulus model and `held_type` and
   `held_charged` reach an NPC in this PR at the latest, before any self-state receipt kind does (plant: emit
   `empty_handed` for an actor whose binding lacks the rows; a test refuses it).
-- `stimuli/wire.py` (importing only `checks`, `readonly` and numpy), and `schema.py`'s rows, site sets and binding
-  validation, land here, before the codec (Y3, S-F2); `CORE_PUBLIC_SURFACE` gains both and `MEMBRANE_SURFACE`
-  subtracts them (N-N1); `agents-reads-body-frames` with `allow_indirect_imports = false` and a grimp closure test over
-  `AGENTS_SURFACE` (`stimuli.wire`, `checks`, `readonly`) and each member's parent packages, planted with a surface
-  module importing `body.spec` and with a re-export in `core/stimuli/__init__.py` (W9, Y4, A3-S1, N-N2, W-N5). The
-  worker sends intents as wire data; stage 1 parses them host-side (N-S2).
+- `stimuli/wire.py` (importing only `checks`, `readonly`, `refusals` and numpy, O270), and `schema.py`'s rows, site sets
+  and binding validation, land here, before the codec (Y3, S-F2); `CORE_PUBLIC_SURFACE` gains both and
+  `MEMBRANE_SURFACE` subtracts them (N-N1); `agents-reads-body-frames` with `allow_indirect_imports = false` and a grimp
+  closure test over `AGENTS_SURFACE` (`stimuli.wire`, `checks`, `readonly`, `refusals`) and each member's parent
+  packages, planted with a surface module importing `body.spec` and with a re-export in `core/stimuli/__init__.py` (W9,
+  Y4, A3-S1, N-N2, W-N5). The worker sends intents as wire data; stage 1 parses them host-side (N-S2).
 - Versions and gate rows: binding table, `BoundFrame` (a receipt's format rides it), the channel codec (W13; its kinds
   are `agent_channel.md` §6's, `welcome` there being the codec's `load`);
   replay refuses an unknown format version by name, planted by bumping the `BoundFrame` version (W11, D-BIO-4).

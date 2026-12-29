@@ -52,6 +52,7 @@ from simcore.core.lines import Leave
 from simcore.core.physics import DEFAULT_LAWS
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation
+from simcore.core.stimuli.schema import CORE_TEMPERATURE, TISSUE_TEMPERATURE
 from simcore.verify import Run, converges
 from tests._log import TICKS, documents, join, session, start
 from tests._sim import world_of
@@ -108,7 +109,7 @@ class Rig:
         self.tick = 0
 
     def _as(self, writer: str, call: Any) -> None:
-        with self.store.narrow(physics._STORE_TOKEN, writer):
+        with self.store.narrow(physics._STORE_TOKEN, writer, reads=self.store.rows):  # stands in for any law
             call()
 
     def step(self, dt_s: float) -> None:
@@ -337,7 +338,9 @@ def test_the_human_s_initials_are_warmth_s_idle_steady_state_with_the_stand_in_o
 
 # -- the rows' rounding: core_temperature and tissue_temperature (sem_stimuli.md §2.2, O278) --------------------------
 
-SKIN_QUANTUM_K, CORE_QUANTUM_K = 0.2, 0.01  # each row's quantum: its half covers its node's error (O278 am. 3)
+# Each row's quantum, read from its one declaration so this derivation and the rows can't disagree (checklists.md):
+# its half covers its node's error (O278 am. 3). A step in celsius is a step in kelvin.
+SKIN_QUANTUM_K, CORE_QUANTUM_K = TISSUE_TEMPERATURE.quantum, CORE_TEMPERATURE.quantum
 PEAK_S = 600.0  # every corner pair's bound peaks inside it (derived below)
 Command = tuple[float, float, float]  # skin blood flow (L/min), sweat (g/min), made (W)
 

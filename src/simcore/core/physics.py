@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import AbstractContextManager
+from dataclasses import replace
 from typing import Protocol
 
 from simcore.core import damage, heat, topology
@@ -26,6 +27,7 @@ from simcore.core.law import (
     STATELESS,
     Cadence,
     Changes,
+    HeldFor,
     Law,
     LawInputs,
     LawState,
@@ -56,7 +58,7 @@ class UnstableAtTick(RuntimeError):
 class StoreWindow(StoreDraft, Protocol):
     """The body store's open window as its token's holder narrows it (`simcore.core.body.store.PointsDraft`)."""
 
-    def narrow(self, token: object, writer: str) -> AbstractContextManager[None]: ...
+    def narrow(self, token: object, writer: str, *, reads: Iterable[str]) -> AbstractContextManager[None]: ...
 
 
 # A token goes to the registered law object itself, never to whatever carries its name (PR 2 delta, SF-1 and D1): an
@@ -67,9 +69,10 @@ _REGISTERED: dict[str, Law] = {law.name: law for law in DEFAULT_LAWS}
 def check_laws(laws: Sequence[Law], fields: Sequence[FieldSpec] = FIELDS) -> None:
     """Refuse a law tuple the registry doesn't agree with: a repeated name, a law that declares no reads, a law that
     writes outside the cells unless it is a per-tick law writing ``body_points`` fields (under the store token, O195),
-    a law whose ``writes`` aren't exactly the fields the registry declares it a writer of, a bound that reads beyond
-    ``reads``, or a cadence nothing runs yet. ``fields`` is the registry the simulation assembled (sim_core.md §6). A
-    programming error, never untrusted input. Refused here, once, so a law is refused alike on every tick."""
+    a law whose ``writes`` aren't exactly the fields the registry declares it a writer of, store reads beyond
+    ``body_points`` or by a law that writes none of them (O269), a bound that reads beyond ``reads``, or a cadence
+    nothing runs yet. ``fields`` is the registry the simulation assembled (sim_core.md §6). A programming error,
+    never untrusted input. Refused here, once, so a law is refused alike on every tick."""
     names = [law.name for law in laws]
     if len(set(names)) != len(names):
         raise ValueError(f"a law tuple names each law once, got {names}")
@@ -85,6 +88,9 @@ def check_laws(laws: Sequence[Law], fields: Sequence[FieldSpec] = FIELDS) -> Non
         declared = {f.name for f in fields if law.name in f.writers}
         if set(law.writes) != declared:
             message = f"{law.name} writes {sorted(law.writes)}, but the field registry declares {sorted(declared)}"
+            raise ValueError(message)
+        if not set(law.store_reads) <= (points if set(law.writes) & points else set()):
+            message = f"{law.name}'s store reads {sorted(law.store_reads)}: only a store law reads body_points fields"
             raise ValueError(message)
         if not set(law.bound_reads) <= set(law.reads or ()):
             raise ValueError(f"{law.name}'s bound reads {sorted(law.bound_reads)}, beyond its reads")
@@ -214,8 +220,9 @@ class Physics:
             if law.name in self._store_laws:
                 if store is None:
                     raise RuntimeError(f"{law.name} writes the body store: run_tick needs the store's window")
-                with store.narrow(_STORE_TOKEN, law.name), self._grid.reading(reads=law.reads):
-                    _declared(law, law.step(self._grid, seconds, inputs, state))
+                own = replace(inputs, held=held and HeldFor(held, law.name, frozenset(law.store_reads)))
+                with store.narrow(_STORE_TOKEN, law.name, reads=law.store_reads), self._grid.reading(reads=law.reads):
+                    _declared(law, law.step(self._grid, seconds, own, state))
             elif cells:
                 run_law(self._grid, law, seconds, inputs, state=state)
             else:  # no cell window this tick, so the law writes no cell and requests nothing (O195)

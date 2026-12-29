@@ -13,7 +13,7 @@ inputs, one array per actor over its site set's points, behind the store's own w
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from types import MappingProxyType
@@ -22,7 +22,7 @@ import numpy as np
 import numpy.typing as npt
 
 from simcore.core.fields import APPLIER, LOADER, STORE, FieldSpec
-from simcore.core.writers import UndeclaredWriter, holds
+from simcore.core.writers import UndeclaredRead, UndeclaredWriter, holds
 
 IDLE, HELD, PATH = 0, 1, 2  # `motion` (tile §2.2)
 NO_PATH, WALKING, ARRIVED, BLOCKED = 0, 1, 2, 3  # `path_state`
@@ -252,6 +252,7 @@ class PointsDraft:
         self._writers = MappingProxyType(dict(writers))
         self._bodies = bodies
         self._narrowed: str | None = None
+        self._reads: frozenset[str] = frozenset()  # the narrowed law's store_reads (O269)
         self._handed: dict[tuple[str, int], npt.NDArray[np.float64]] = {}
         self.booked: dict[int, dict[str, float]] = {}  # the tick's `bodies` ledger terms, by actor then term
 
@@ -276,6 +277,9 @@ class PointsDraft:
         return tuple(sorted({a for rows in self.rows.values() for a in rows}))
 
     def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
+        """``field``'s row for ``actor_id``, read-only: while narrowed, only a field the law's ``store_reads``
+        declare (O269)."""
+        self._check_read(field)
         return self.rows[field][actor_id]
 
     def has(self, field: str, actor_id: int) -> bool:
@@ -300,25 +304,28 @@ class PointsDraft:
         return Found({f: MappingProxyType(dict(rows)) for f, rows in self.rows.items()}, archetypes)
 
     @contextmanager
-    def narrow(self, token: object, writer: str) -> Iterator[None]:
-        """Narrow the store to ``writer`` for the block: only the store token's holder may (O195)."""
+    def narrow(self, token: object, writer: str, *, reads: Iterable[str]) -> Iterator[None]:
+        """Narrow the store to ``writer`` for the block, reading only ``reads``, its ``store_reads``: only the store
+        token's holder may (O195, O269)."""
         if not holds(token, STORE):
             raise UndeclaredWriter("the body store is narrowed by the store token's holder only (O195)")
         if self._narrowed is not None:
             raise UndeclaredWriter("the store is narrowed already: one writer at a time")
-        self._narrowed = writer
+        self._narrowed, self._reads = writer, frozenset(reads)
         try:
             yield
         finally:
-            self._narrowed = None
+            self._narrowed, self._reads = None, frozenset()
             for array in self._handed.values():  # a law keeps no writable array past its step (sim_core.md §5)
                 array.flags.writeable = False
             self._handed.clear()
 
     def writable(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
         """``field``'s row for ``actor_id``, writable, for the narrowed writer if the registry declares it one: one
-        array per row and narrowing, so a second ask is handed the first array and no write is lost."""
+        array per row and narrowing, so a second ask is handed the first array and no write is lost. It hands out the
+        row as it stands, so it is a read too, of a field the writer's ``store_reads`` must declare (O269)."""
         self._check_writer(field)
+        self._check_read(field)
         if (field, actor_id) not in self._handed:
             array = np.array(self.rows[field][actor_id], dtype=np.float64)
             self.rows[field][actor_id] = self._handed[field, actor_id] = array
@@ -341,6 +348,10 @@ class PointsDraft:
             raise ValueError(f"{self._narrowed} books {term!r}, which is no term of the bodies ledger {LEDGER_TERMS}")
         terms = self.booked.setdefault(actor_id, {})
         terms[term] = terms.get(term, 0.0) + joules
+
+    def _check_read(self, field: str) -> None:
+        if self._narrowed is not None and field not in self._reads:
+            raise UndeclaredRead(f"{self._narrowed} read {field!r}, which its store_reads don't declare (O269)")
 
     def _check_writer(self, field: str) -> None:
         if self._narrowed is None or self._narrowed not in self._writers.get(field, ()):
