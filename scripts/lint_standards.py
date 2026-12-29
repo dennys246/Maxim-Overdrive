@@ -82,7 +82,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     problems += guard_problems
     problems += check_inputs(files)
     problems += check_paths(files)
-    problems += check_agent_docs(files, tracked_names(root)) + check_sealed_ignore(files)
+    problems += check_agent_docs(files, tracked_names(root, ignored=True)) + check_sealed_ignore(files)
     designs = any(rel.startswith("docs/design/") for rel in files)
     problems += check_contracts(files) if designs else []
     problems += check_ids(files)

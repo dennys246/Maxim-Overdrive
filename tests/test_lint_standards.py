@@ -395,6 +395,58 @@ def test_every_rule_in_the_repository_has_one_guard_row_and_every_row_one_rule()
 HONESTY = "## First principle: brutal honesty\n\n- **H.**\n\n"
 
 
+def _held(instructions: str, *rows: str) -> list[str]:
+    """The findings for ``instructions`` with a guards table of ``rows``, each 'title | guard'."""
+    problems: list[str] = guards.check_guards(instructions, {**BACKLOG, **_guards(*rows)}, ROOT)[0]
+    return problems
+
+
+def test_a_second_rule_with_a_title_already_used_is_refused():
+    """Two bullets would otherwise share one row and one guard, both counted (agents_md delta 1)."""
+    problems = _held(HONESTY + "## Engineering standards\n\n- **H.** Another rule.\n", "H. | B1")
+    assert problems == ["AGENTS.md:7: a second rule titled 'H.'; each rule needs its own title and row"]
+
+
+@pytest.mark.parametrize("spelling", ["Guard: B1", "Guard : B1", "guard: B1", "Guards: B1", "Guard\uff1a B1"])
+def test_an_inline_guard_in_any_spelling_is_refused(spelling):
+    problems = _held(HONESTY + f"## Engineering standards\n\n- **R.** Text. {spelling}\n", "H. | B1", "R. | B1")
+    assert problems == [
+        "AGENTS.md:7: a rule's guard belongs in docs/standards_guards.md, under its title, not in the rule"
+    ]
+
+
+@pytest.mark.parametrize("line", ["* **S.** A rule.", "  - **S.** A rule.", "\t- **S.** A rule.", "+ **S.** A rule."])
+def test_a_rule_the_lint_would_not_read_is_refused(line):
+    """A rule written in another bullet form would drop out of the count without a word (agents_md delta 1)."""
+    problems = _held(HONESTY + f"## Engineering standards\n\n- **R.**\n{line}\n", "H. | B1", "R. | B1")
+    assert problems == ["AGENTS.md:8: write a rule as a '- **Title.**' bullet, so the lint reads it"]
+
+
+def test_table_rows_tolerate_spacing_and_join_a_third_cell_to_the_guard():
+    table = "| Rule | Guard |\n| --- | :-- |\n|  H.  |  B1  |  \n| R. | B1 | a note |\n"
+    rows, problems = guards.guard_rows(table)
+    assert (rows, problems) == ({"H.": (3, "B1"), "R.": (4, "B1 | a note")}, [])
+
+
+def test_a_line_shaped_like_a_row_that_is_not_one_is_refused():
+    rows, problems = guards.guard_rows("| Rule | Guard |\n|---|---|\n| R. | B1\n")
+    assert (rows, problems) == ({}, ["docs/standards_guards.md:3: not a row of two cells, '| rule | guard |'"])
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        "```\n| R. | B1 |\n```\n",
+        "<!--\n| R. | B1 |\n-->\n",
+        "<!-- | R. | B1 | -->\n",
+        "text <!-- open\n| R. | B1 |\nclose --> text\n",
+    ],
+)
+def test_rows_markdown_hides_are_not_rows(hidden):
+    rows, problems = guards.guard_rows("| Rule | Guard |\n|---|---|\n" + hidden + "| H. | B1 |\n")
+    assert (list(rows), problems) == (["H."], [])
+
+
 def test_a_missing_rule_section_is_a_finding():
     assert guards.check_guards("# AGENTS.md\n", BACKLOG, ROOT) == (
         [
@@ -756,6 +808,17 @@ def test_main_prints_the_ratchet_notes(repo, capsys):
     _git(repo, "add", "-A")
     assert lint.main(["--base", "bare"], root=repo) == 0
     assert "bare has no pyproject.toml" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("ignore_file", [".gitignore", ".git/info/exclude"])
+def test_an_ignored_instructions_file_is_still_refused(repo, capsys, ignore_file):
+    """An ignore file hides CLAUDE.local.md from git, not from Claude Code (agents_md delta 1, Trust F1)."""
+    (repo / ignore_file).parent.mkdir(parents=True, exist_ok=True)
+    (repo / ignore_file).write_text("CLAUDE.local.md\n")
+    (repo / "CLAUDE.local.md").write_text("A rule only Claude sees.\n")
+    assert "CLAUDE.local.md" not in gitfiles.tracked_names(repo)
+    assert lint.main([], root=repo) == 1
+    assert "CLAUDE.local.md: a second instructions file" in capsys.readouterr().err
 
 
 def test_main_runs_the_agent_docs_checks(repo, capsys):

@@ -27,7 +27,7 @@ serious depends on it.
 ## Commands and layout
 
 Read `docs/agents_reference.md` before your first command: the install, test and gate commands, the Godot and Chrome
-pins, the map of every package, what the game is and how it is licensed. Every worktree needs its own `.venv` (owner, 2026-12-22).
+pins, the map of every package and what the game is. Every worktree needs its own `.venv` (owner, 2026-12-22).
 
 ## Rules that matter here
 
@@ -66,12 +66,12 @@ pins, the map of every package, what the game is and how it is licensed. Every w
 
 ## Engineering standards
 
-Treat this as a serious engineering project from the first commit. Each rule's guard is its row, under the rule's
-bold title, in `docs/standards_guards.md`, naming the check that enforces it, or, for a rule held only by review or
-attention today, a row in `docs/standards_backlog/` (one file per row; `docs/standards_backlog.md` is generated), so
-the gap is visible. A document is not a check: a rule
-guarded only by `docs/` must cite a backlog row too. `scripts/lint_standards.py` fails if a rule loses its guard, and
-prints how many rules a check enforces and how many only review holds.
+Treat this as a serious engineering project from the first commit. Each rule's guard is its row, under the rule's bold
+title, in `docs/standards_guards.md`, naming the check that enforces it, or, for a rule held only by review or attention
+today, a row in `docs/standards_backlog/` (one file per row; `docs/standards_backlog.md` is generated), so the gap is
+visible. A document is not a check: a rule guarded only by `docs/` must cite a backlog row too.
+`scripts/lint_standards.py` fails if a rule loses its guard, and prints how many rules a check enforces and how many
+only review holds.
 
 ### Fix root causes
 
@@ -238,6 +238,8 @@ prints how many rules a check enforces and how many only review holds.
   only raises the prompt. If the second fails too, stop and ask the owner to answer the prompt; they're probably in
   another window. Don't retry beyond that, and don't change the GPG cache settings. Keep working on anything that
   doesn't need a commit, and say what's waiting.
+- **CI reruns need the owner's go** (owner, 2026-12-28, O292). No session reruns a workflow, by `gh run rerun` or
+  from GitHub's site, any workflow, even after a capacity cancel: it reports the cancel and waits.
 - **Stack dependent branches with GitHub alone** (owner, 2026-12-19, O238). A branch built on another unmerged
   branch is created from it, and its PR's base is that parent branch, so the PR shows only its own diff. No stacking
   tool (Graphite, git-town, `gh stack`): they restack by rebase and force-push. A child takes a moved parent by
@@ -271,10 +273,9 @@ prints how many rules a check enforces and how many only review holds.
   rg-based tools out of its folders, and nothing else does.
 - **One instructions file** (owner, 2026-12-28, O292): `AGENTS.md` alone, read by every provider. No `GEMINI.md`,
   `.cursorrules`, `.rules`, Copilot instructions file or other `CLAUDE.md` anywhere in the tree, since a tool that
-  finds one reads it instead. Claude Code reads `CLAUDE.md` in place of `AGENTS.md`, so the root keeps one holding the
+  finds one reads it instead of `AGENTS.md`, or beside it. Claude Code reads `CLAUDE.md` in place of `AGENTS.md`, so the root keeps one holding the
   single line `@AGENTS.md`, which imports this file, and nothing more. The file stays under its byte ceiling and ends
-  with its marker; reference text moves to `docs/agents_reference.md`, never a rule. `.ignore` keeps rg-based tools
-  out of the sealed folders.
+  with its marker; reference text moves to `docs/agents_reference.md`, never a rule.
 - **Keep Maxim untouched from here.** Anything that needs a Maxim change goes under Phase 3 in `docs/roadmap.md` and
   follows Maxim's own process, which depends on the kind of change: a sub-plan or a change to Maxim's `src/` gets a
   three-lens review before its PR opens (Maxim `CONTRIBUTING.md`); a new experiment gets a pre-registration, a
@@ -317,5 +318,10 @@ prints how many rules a check enforces and how many only review holds.
   authoritative servers, save systems, asset pipelines, simulation stability. Say what the concept is, why games
   do it that way, and what it costs or trades off, and tie it to what it means here. Don't explain general software
   or ML.
+
+## Licensing
+
+Code is Apache-2.0; story, characters, lore, art and audio are all rights reserved (`ASSETS_LICENSE.md`), apart from
+the proof-of-concept slice in `content/poc/`, which is CC BY 4.0 and holds no canon (O151).
 
 End of AGENTS.md

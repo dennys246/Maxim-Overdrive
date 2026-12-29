@@ -1,15 +1,16 @@
 """Standards check 11: one instructions file every provider reads, and the sealed set kept out of searches (O292).
 
 ``AGENTS.md`` is the one instructions file (AGENTS.md, "One instructions file"). A tool that finds another one, a
-``CLAUDE.md`` or a ``GEMINI.md`` anywhere on its path, reads that instead and never sees the rules, so no other is
-in the tree, tracked or not (an untracked ``CLAUDE.local.md`` takes over Claude Code as surely as a tracked one),
-but ``POINTER``: a root ``CLAUDE.md`` whose one line imports ``AGENTS.md`` for Claude Code, and nothing more. Names
-are compared case-folded, since macOS and Windows open ``claude.md`` for ``CLAUDE.md``, and read from git's list of
-names, so a file that isn't UTF-8 or a link to nothing is still seen. ``AGENTS.md`` stays under ``MAX_BYTES``, below
-the 32 KiB some tools load, and ends with ``MARKER``, which is how an agent knows its copy was cut off. ``.ignore``
-names the two folders the sealed spec-gen set lives in, and no ``!`` line in it or in ``.rgignore`` opens them
-again, so rg-based search tools skip them by default (AGENTS.md, "Sealed sets stay unread"); ruff reads ``.ignore``
-too, so it names only folders that hold no code.
+``CLAUDE.md`` or a ``GEMINI.md`` anywhere on its path, reads it instead of ``AGENTS.md`` or beside it, so no other
+is in the tree, tracked, untracked or ignored (Claude Code loads a ``CLAUDE.local.md`` that a global gitignore
+hides, and adds its Claude-only rules), but ``POINTER``: a root ``CLAUDE.md`` whose one line imports ``AGENTS.md``
+for Claude Code, and nothing more. Names are compared case-folded, since macOS and Windows open ``claude.md`` for
+``CLAUDE.md``, and read from git's list of names, so a file that isn't UTF-8 or a link to nothing is still seen.
+``AGENTS.md`` stays under ``MAX_BYTES``, below the 32 KiB some tools load, and ends with ``MARKER``, which is how an
+agent knows its copy was cut off. ``.ignore`` names the two folders the sealed spec-gen set lives in, and no ``!``
+line in it or in ``.rgignore`` opens them again, so rg-based search tools skip them by default (AGENTS.md, "Sealed
+sets stay unread"); ruff reads ``.ignore`` too, so it names only folders that hold no code. A wholly ignored folder
+is seen as its own name, not its files, so a file inside one escapes the check.
 """
 
 from __future__ import annotations
@@ -38,8 +39,16 @@ OTHER_INSTRUCTIONS = frozenset(
         "copilot-instructions.md",
     )
 )
-# Folders whose every file is another tool's instructions (Cursor's rules, Copilot's path instructions).
-OTHER_INSTRUCTION_DIRS = (".cursor/rules/", ".github/instructions/")
+# Folders whose every file is another tool's instructions: Cursor's, Copilot's path instructions, Claude Code's own
+# rules (which reach Claude alone), Cline's and Windsurf's. A list like this is never complete: a tool that adds a
+# folder needs a line here, and review is what notices it.
+OTHER_INSTRUCTION_DIRS = (
+    ".cursor/rules/",
+    ".github/instructions/",
+    ".claude/rules/",
+    ".clinerules/",
+    ".windsurf/rules/",
+)
 # The one other file allowed: Claude Code reads CLAUDE.md in place of AGENTS.md, so the root keeps one that only
 # imports it (owner, 2026-12-28, O292). A rule written here would reach Claude alone.
 POINTER = "CLAUDE.md"

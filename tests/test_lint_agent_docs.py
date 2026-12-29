@@ -30,6 +30,7 @@ SECOND_FILES = (
     *("client/CLAUDE.md", "CLAUDE.local.md", "GEMINI.md", ".cursorrules", ".rules", "AGENT.md"),
     *(".github/copilot-instructions.md", "src/AGENTS.md", "claude.md", "Claude.MD", "client/agents.md"),
     *("AGENTS.override.md", "docs/AGENTS.override.md", ".cursor/rules/a.mdc", ".github/instructions/a.instructions.md"),
+    *(".claude/rules/a.md", ".clinerules/a.md", ".windsurf/rules/a.md", ".claude/CLAUDE.md"),
 )
 
 
@@ -72,6 +73,15 @@ def test_a_missing_file_is_refused():
 def test_the_ceiling_leaves_a_kib_below_what_codex_loads():
     """Codex loads 32 KiB of AGENTS.md by default; the owner asked for about 1 KiB of headroom (O292)."""
     assert docs.MAX_BYTES <= 32 * 1024 - 1024
+
+
+@pytest.mark.parametrize(("extra", "refused"), [(0, False), (1, True)])
+def test_the_ceiling_is_exact(extra, refused):
+    """A file of exactly MAX_BYTES passes and one byte more is refused (agents_md delta 1, Executor F3)."""
+    marker = "\nEnd of AGENTS.md\n"
+    text = "x" * (docs.MAX_BYTES + extra - len(marker)) + marker
+    assert len(text.encode()) == docs.MAX_BYTES + extra
+    assert bool(docs.check_agent_docs({"AGENTS.md": text}, ["AGENTS.md"])) is refused
 
 
 def test_a_file_over_its_ceiling_is_refused():

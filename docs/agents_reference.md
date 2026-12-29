@@ -9,11 +9,6 @@ Maxim Overdrive is a cyberpunk RPG set in **Maxim Prime**, where every NPC is a 
 agent (`pymaxim`) with a life it actually lived. This repo holds the **world server** (Python, authoritative) and,
 from Phase 1, a **Godot 4 client** in `client/` that only draws snapshots and sends intents.
 
-### Licensing
-
-Code is Apache-2.0; story, characters, lore, art and audio are all rights reserved (`ASSETS_LICENSE.md`), apart from
-the proof-of-concept slice in `content/poc/`, which is CC BY 4.0 and holds no canon (O151).
-
 ## Commands
 
 ```bash

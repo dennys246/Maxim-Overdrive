@@ -203,8 +203,8 @@ with the old id and the branch leaves one.
 
 **Citation forms.** Lesson citations are resolved, in the spellings and files `lint_ids::check_lessons` reads today
 (`docs/**/*.md` and `tests/*.py` `reason=` strings; frozen files skipped). Decision citations are not resolved,
-because Maxim's decision ids and frozen pre-registrations share their shapes. Backlog citations in AGENTS.md's
-`Guard:` lines stay `lint_guards`'. A Known gap is cited by `docs/known_gaps.md` and its slug. At R3, red-gate
+because Maxim's decision ids and frozen pre-registrations share their shapes. Backlog citations in
+`docs/standards_guards.md` stay `lint_guards`'. A Known gap is cited by `docs/known_gaps.md` and its slug. At R3, red-gate
 `reason=` strings name their gap's slug, and a test checks each names a real gap.
 
 ## 6. Generated indexes

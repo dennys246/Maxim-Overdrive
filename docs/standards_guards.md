@@ -1,11 +1,8 @@
 # Standards guards
 
-Each rule in `AGENTS.md` (its first principle and its engineering standards) and what holds it, by the rule's bold
-title (O292): a check (`path`, or `path::symbol`) that enforces it, and/or the backlog row (`B7`) that will. A rule
-whose only guards are documents cites a backlog row too, since a document is not a check.
-`scripts/lint_guards.py::check_guards` joins this table to the rules: a rule with no row, a row whose title matches no
-rule, a title listed twice and a citation that doesn't resolve each fail the gate. Moved out of `AGENTS.md` so that
-file fits the 32 KiB every tool loads (owner, 2026-12-28).
+Each rule in `AGENTS.md` and what holds it, keyed by the rule's bold title (O292). What a guard may cite is
+`AGENTS.md`'s, in its "Engineering standards" preface; `scripts/lint_guards.py::check_guards` joins this table to the
+rules. The rows moved here so `AGENTS.md` fits the 32 KiB Codex loads by default (owner, 2026-12-28).
 
 | Rule | Guard |
 |---|---|
@@ -50,10 +47,11 @@ file fits the 32 KiB every tool loads (owner, 2026-12-28).
 | Push invariants into types. | `docs/code_review.md` (Architecture lens), B1 |
 | A fix ships with a caller. | `docs/code_review.md` (Wire integrity lens), B1 |
 | Branches and commits. | B1 |
+| CI reruns need the owner's go | B96 |
 | Stack dependent branches with GitHub alone | `.github` ruleset "session-branches: no force-push", B74 |
 | Assume other agents are working in this repository right now. | `scripts/prepush.sh::refuse_main_branch`, `tests/test_isolation.py::test_nothing_writes_outside_its_worktree_or_binds_a_fixed_port`, `tests/test_prepush.py::test_the_tests_cannot_reach_a_repository_named_in_the_environment`, B20 |
-| Sealed sets stay unread | B95 (until it lands, review alone holds this rule) |
-| One instructions file | `scripts/lint_agent_docs.py::check_agent_docs`, `scripts/lint_agent_docs.py::check_sealed_ignore` |
+| Sealed sets stay unread | `scripts/lint_agent_docs.py::check_sealed_ignore` (rg-based tools only), B95 (the rest, until it lands) |
+| One instructions file | `scripts/lint_agent_docs.py::check_agent_docs` |
 | Keep Maxim untouched from here. | `docs/roadmap.md`, B1 |
 | Run Maxim when integration needs it | B44 |
 | Push back on Maxim where the game shows it's wrong. | `docs/code_review.md` (the Bio-faithful integration lens asks it), B15 |

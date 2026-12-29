@@ -13,9 +13,10 @@ rest) and how many only review holds, so no number hides (B35).
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from lint_agent_docs import INSTRUCTIONS
 from records import BY_NAME, load_records
@@ -24,7 +25,14 @@ from records import BY_NAME, load_records
 STANDARDS_HEADINGS = ("## First principle: brutal honesty", "## Engineering standards")
 GUARDS = "docs/standards_guards.md"
 TITLE = re.compile(r"- \*\*(.+?)\*\*")
-ROW = re.compile(r"^\| (.+?) \| (.+) \|$")
+ROW = re.compile(r"^\|\s*(.+?)\s*\|\s*(.+?)\s*\|\s*$")
+SEPARATOR = re.compile(r"^\|[\s|:-]*\|\s*$")
+# Any spelling of an inline guard, so a rule can't carry one the table never sees.
+INLINE_GUARD = re.compile(r"\bguards?\s*[:\uff1a]", re.IGNORECASE)
+# A rule-section line shaped like a rule that standards_bullets would not read: another bullet mark, an indented bold
+# bullet, or a tab-indented line.
+STRAY = re.compile(r"^(?:[*+]\s|\s+[-*+]\s+\*\*|\t)")
+Held = Literal["checked", "partly", "review_only"]
 PATH_REF = re.compile(r"`([^`]+)`")
 BACKLOG_REF = re.compile(r"\bB(\d+)\b")
 COMMENT_PREFIX = {".py": "#", ".toml": "#", ".sh": "#", ".yml": "#", ".yaml": "#", ".gitignore": "#", ".gd": "#"}
@@ -94,19 +102,48 @@ def backlog_numbers(files: Mapping[str, str]) -> list[int]:
     return [int(r.id[1:]) for r in load_records(files)[0] if r.family == "backlog"]
 
 
+def _shown_lines(text: str) -> Iterator[tuple[int, str]]:
+    """The numbered lines Markdown shows as text: none inside a code fence or an HTML comment, nor the lines that open
+    or close one."""
+    fence = comment = False
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if line.startswith("```"):
+            fence = not fence
+        elif comment or "<!--" in line:
+            comment = "-->" not in line.rpartition("<!--")[2] if "<!--" in line else "-->" not in line
+        elif not fence:
+            yield lineno, line
+
+
 def guard_rows(table: str) -> tuple[dict[str, tuple[int, str]], list[str]]:
-    """Each row of the guards table, title -> (line, guard), plus the titles listed twice."""
+    """Each row of the guards table, title -> (line, guard), plus findings: a title listed twice, and a line that
+    starts like a row but isn't one. Rows inside a code fence or an HTML comment are not rows: Markdown hides them."""
     rows: dict[str, tuple[int, str]] = {}
     problems: list[str] = []
-    for lineno, line in enumerate(table.splitlines(), 1):
+    for lineno, line in _shown_lines(table):
+        if not line.startswith("|") or SEPARATOR.match(line):
+            continue
         m = ROW.match(line)
-        if m is None or m.group(1) == "Rule":
-            continue
-        if m.group(1) in rows:
+        if m is None:
+            problems.append(f"{GUARDS}:{lineno}: not a row of two cells, '| rule | guard |'")
+        elif m.group(1) in rows:
             problems.append(f"{GUARDS}:{lineno}: '{m.group(1)}' is listed twice; the first row stands")
-            continue
-        rows[m.group(1)] = (lineno, m.group(2))
+        elif m.group(1) != "Rule":
+            rows[m.group(1)] = (lineno, m.group(2))
     return rows, problems
+
+
+def stray_rules(instructions: str) -> list[str]:
+    """Lines in a rule section shaped like a rule that the lint would not read, so no rule drops out of the count
+    without a finding."""
+    problems: list[str] = []
+    section = False
+    for lineno, line in enumerate(instructions.splitlines(), 1):
+        if line.startswith("## "):
+            section = line.strip() in STANDARDS_HEADINGS
+        elif section and STRAY.match(line):
+            problems.append(f"{INSTRUCTIONS}:{lineno}: write a rule as a '- **Title.**' bullet, so the lint reads it")
+    return problems
 
 
 @dataclass(frozen=True)
@@ -119,7 +156,7 @@ class GuardCounts:
     review_only: int = 0
 
 
-def _rule_problems(where: str, cited: str, root: Path, rows: set[int]) -> tuple[list[str], str | None]:
+def _rule_problems(where: str, cited: str, root: Path, rows: set[int]) -> tuple[list[str], Held | None]:
     """The findings for one rule's guard, and what holds it: "checked", "partly" (a check and a backlog row) or
     "review_only"; None when the guard names nothing."""
     paths = PATH_REF.findall(cited)
@@ -154,14 +191,18 @@ def check_guards(instructions: str, files: Mapping[str, str], root: Path) -> tup
     bullets, missing = standards_bullets(instructions)
     problems += [f"{INSTRUCTIONS}: no '{heading}' section with rule bullets" for heading in missing]
     rows, twice = guard_rows(files.get(GUARDS, ""))
-    problems += twice
-    counts = {"checked": 0, "partly": 0, "review_only": 0}
-    titles = set()
+    problems += twice + stray_rules(instructions)
+    # "checked" here counts the rules a check alone holds; GuardCounts.checked adds the partly checked ones.
+    counts: dict[Held, int] = {"checked": 0, "partly": 0, "review_only": 0}
+    titles: set[str] = set()
     for lineno, text in bullets:
         where = f"{INSTRUCTIONS}:{lineno}"
         title = TITLE.match(text)
-        if "Guard:" in text:
+        if INLINE_GUARD.search(text):
             problems.append(f"{where}: a rule's guard belongs in {GUARDS}, under its title, not in the rule")
+        if title is not None and title.group(1) in titles:
+            problems.append(f"{where}: a second rule titled '{title.group(1)}'; each rule needs its own title and row")
+            continue
         if title is None or title.group(1) not in rows:
             name = "a rule with no bold title" if title is None else f"'{title.group(1)}'"
             problems.append(f"{where}: {name} has no row in {GUARDS} (cite a test, script or backlog row)")
