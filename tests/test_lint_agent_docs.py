@@ -18,7 +18,7 @@ IGNORE = "# why\n/spikes/specgen1b/labels/\nspikes/specgen1b/runs\n"
 
 def test_the_repository_passes_both_checks():
     files = gitfiles.tracked_text_files(ROOT)
-    assert docs.check_agent_docs(files, gitfiles.tracked_names(ROOT)) == []
+    assert docs.check_agent_docs(files, gitfiles.repository_names(ROOT, ignored=True)) == []
     assert docs.check_sealed_ignore(files) == []
 
 

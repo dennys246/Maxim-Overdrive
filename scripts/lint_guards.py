@@ -12,6 +12,7 @@ rest) and how many only review holds, so no number hides (B35).
 
 from __future__ import annotations
 
+import html
 import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
@@ -25,13 +26,16 @@ from records import BY_NAME, load_records
 STANDARDS_HEADINGS = ("## First principle: brutal honesty", "## Engineering standards")
 GUARDS = "docs/standards_guards.md"
 TITLE = re.compile(r"- \*\*(.+?)\*\*")
-ROW = re.compile(r"^\|\s*(.+?)\s*\|\s*(.+?)\s*\|\s*$")
+# Exactly two cells: GitHub drops any cell past the header's two, so a third would be a guard no reader sees.
+ROW = re.compile(r"^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$")
 SEPARATOR = re.compile(r"^\|[\s|:-]*\|\s*$")
-# Any spelling of an inline guard, so a rule can't carry one the table never sees.
+# Any spelling of an inline guard, so a rule can't carry one the table never sees; read after _plain.
 INLINE_GUARD = re.compile(r"\bguards?\s*[:\uff1a]", re.IGNORECASE)
-# A rule-section line shaped like a rule that standards_bullets would not read: another bullet mark, an indented bold
-# bullet, or a tab-indented line.
-STRAY = re.compile(r"^(?:[*+]\s|\s+[-*+]\s+\*\*|\t)")
+# A rule-section line shaped like a rule that standards_bullets would not read: another bullet mark, a numbered item,
+# a dash and a tab, an indented bold bullet, a tab-indented line or a bold line standing alone.
+STRAY = re.compile(r"^(?:[*+]\s|\d+[.)]\s|-\t|\s+[-*+]\s+\*\*|\t|\*\*)")
+# A code fence as CommonMark opens one: up to three spaces, then three or more backticks or tildes.
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 Held = Literal["checked", "partly", "review_only"]
 PATH_REF = re.compile(r"`([^`]+)`")
 BACKLOG_REF = re.compile(r"\bB(\d+)\b")
@@ -40,21 +44,20 @@ COMMENT_PREFIX = {".py": "#", ".toml": "#", ".sh": "#", ".yml": "#", ".yaml": "#
 
 def standards_bullets(instructions: str) -> tuple[list[tuple[int, str]], list[str]]:
     """Top-level bullets in every rule section, joined across continuation lines, plus the sections not found."""
-    lines = instructions.splitlines()
+    lines = list(_shown_lines(instructions))
     bullets: list[tuple[int, str]] = []
     missing: list[str] = []
     for heading in STANDARDS_HEADINGS:
-        start = next((i for i, ln in enumerate(lines) if ln.strip() == heading), None)
+        start = next((i for i, (_, ln) in enumerate(lines) if ln.strip() == heading), None)
         if start is None:
             missing.append(heading)
             continue
         section: list[tuple[int, str]] = []
-        for i in range(start + 1, len(lines)):
-            ln = lines[i]
+        for lineno, ln in lines[start + 1 :]:
             if ln.startswith("## "):
                 break
             if ln.startswith("- "):
-                section.append((i + 1, ln))
+                section.append((lineno, ln))
             elif section and ln.startswith("  ") and ln.strip():
                 section[-1] = (section[-1][0], section[-1][1] + " " + ln.strip())
         if not section:
@@ -103,15 +106,20 @@ def backlog_numbers(files: Mapping[str, str]) -> list[int]:
 
 
 def _shown_lines(text: str) -> Iterator[tuple[int, str]]:
-    """The numbered lines Markdown shows as text: none inside a code fence or an HTML comment, nor the lines that open
-    or close one."""
-    fence = comment = False
+    """The numbered lines Markdown shows as text: none inside a code fence (backticks or tildes, indented up to three
+    spaces, closed by a run of the same mark at least as long) or an HTML comment, nor the lines that open or close
+    one."""
+    fence = ""
+    comment = False
     for lineno, line in enumerate(text.splitlines(), 1):
-        if line.startswith("```"):
-            fence = not fence
+        mark = FENCE.match(line)
+        if mark and not comment and (not fence or (mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence))):
+            fence = "" if fence else mark.group(1)
+        elif fence:
+            continue
         elif comment or "<!--" in line:
             comment = "-->" not in line.rpartition("<!--")[2] if "<!--" in line else "-->" not in line
-        elif not fence:
+        else:
             yield lineno, line
 
 
@@ -138,12 +146,21 @@ def stray_rules(instructions: str) -> list[str]:
     without a finding."""
     problems: list[str] = []
     section = False
-    for lineno, line in enumerate(instructions.splitlines(), 1):
+    for lineno, line in _shown_lines(instructions):
         if line.startswith("## "):
             section = line.strip() in STANDARDS_HEADINGS
         elif section and STRAY.match(line):
             problems.append(f"{INSTRUCTIONS}:{lineno}: write a rule as a '- **Title.**' bullet, so the lint reads it")
+        elif section and INLINE_GUARD.search(_plain(line)):
+            problems.append(
+                f"{INSTRUCTIONS}:{lineno}: a rule's guard belongs in {GUARDS}, under its title, not in the rule"
+            )
     return problems
+
+
+def _plain(line: str) -> str:
+    """The text Markdown shows: entities decoded, then emphasis marks and backslash escapes dropped."""
+    return re.sub(r"[*_\\]", "", html.unescape(line))
 
 
 @dataclass(frozen=True)
@@ -198,8 +215,6 @@ def check_guards(instructions: str, files: Mapping[str, str], root: Path) -> tup
     for lineno, text in bullets:
         where = f"{INSTRUCTIONS}:{lineno}"
         title = TITLE.match(text)
-        if INLINE_GUARD.search(text):
-            problems.append(f"{where}: a rule's guard belongs in {GUARDS}, under its title, not in the rule")
         if title is not None and title.group(1) in titles:
             problems.append(f"{where}: a second rule titled '{title.group(1)}'; each rule needs its own title and row")
             continue

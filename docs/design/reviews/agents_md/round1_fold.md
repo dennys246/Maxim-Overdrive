@@ -44,23 +44,23 @@ passed on bb4666cd. Correction first: the author's claim that only `Guard:` text
 
 | Id | Lens, severity | Finding | Author: fold | Status |
 |---|---|---|---|---|
-| D-E1 | Exec, SHOULD-FIX | O292 and the commit say one sentence was reworded; this record's two rules were rewritten, A2 restored two, the pointer sentence and the blurb moved | O292 now names what changed; the next commit message corrects bb4666cd's | open |
-| D-E2, D-W1, D-A4 | Exec, Wire SHOULD-FIX, Arch NIT | Round 1's author column (A3, A4, A6) and its deletion-proof paragraph are stale | Corrected above | open |
-| D-E3 | Exec, NIT | The ceiling's boundary is untested (`> MAX_BYTES + 1` stays green) | `test_the_ceiling_is_exact`: MAX_BYTES passes, one more is refused | open |
-| D-E4, D-T3, D-W3 | Exec NIT, Trust SHOULD-FIX, Wire NIT | Two rules with one bold title share a row, both counted | Refused: "a second rule titled ..." | open |
-| D-E5, D-T4 | Exec, Trust NIT | A malformed row is invisible; rows in a code fence or HTML comment are read; nothing tests a third cell | A line starting with a pipe that isn't a row is refused; hidden rows are skipped; spacing tolerated; a third cell joins the guard (tested) | open |
-| D-E6, D-T5 | Exec, Trust NIT | A rule written `* **R.**`, indented or tab-indented drops out silently; `Guard :`, `guard:`, `Guards:`, `Guard：` escape the inline refusal | `stray_rules` refuses the other bullet forms; the inline check reads every spelling | open |
-| D-E7 | Exec, NIT | The preface says the lint prints two counts; ragged and long lines | Rewrapped. Rejected (author) for the wording: it prints those two, still true, plus the third | open |
-| D-E8, D-T1, D-A7 | Exec NIT, Trust SHOULD-FIX, Arch NIT | `--exclude-standard` hides an ignored `CLAUDE.local.md` (a `.gitignore`, `info/exclude` or a global gitignore) | `tracked_names(root, ignored=True)` adds ignored names, a wholly ignored folder as its name; tested with `.gitignore` and `info/exclude`; the docstring says what a wholly ignored folder hides | open |
-| D-T2 | Trust, SHOULD-FIX | `.claude/rules/`, `.clinerules/`, `.windsurf/rules/` pass | Refused; the module says the list is never complete | open |
-| D-A1, D-W2 | Arch SHOULD-FIX, Wire NIT | The backlog header says to cite a landed check in AGENTS.md | It names the rule's row in `docs/standards_guards.md` | open |
-| D-A2 | Arch, SHOULD-FIX | records_layout §5 still names AGENTS.md's `Guard:` lines | Names `docs/standards_guards.md`; 3,910 words, under its parent's | open |
-| D-A3 | Arch, SHOULD-FIX | "One instructions file" restates the sealed rule's `.ignore` sentence and carries its check | Sentence removed; `check_sealed_ignore` guards the sealed rule with B95, partly checked (28 checked, 21 partly; 27 review with B96) | open |
-| D-A5 | Arch, NIT | The guards table's header says "every tool" and restates the preface | Rewritten to point at the preface and name Codex | open |
-| D-A6 | Arch, NIT | The held kind is a bare string; "checked" means two things | `Held` is a `Literal`; a comment says which count is which | open |
-| D-A8 | Arch, NIT | The licence's "holds no canon (O151)" constrains `content/poc/` | The owner ruled (2026-12-28): the licence sentence stays in `AGENTS.md` | open |
-| D-W4 | Wire, NIT | Claude Code loads every `CLAUDE.md` above it and adds `CLAUDE.local.md`; "reads it instead" is wrong for it | The rule says "instead of `AGENTS.md`, or beside it"; the docstring too. The double load under the main checkout predates this branch | open |
-| D-N1 | Author, SHOULD-FIX | Since 19d2cc9c `lint_guards` imports `lint_agent_docs`; `tests/test_records.py` and `tests/test_records_branches.py` run alone fail to load it, and the full suite passed only by file order | `tests/_records.py` loads `lint_agent_docs` first; both files pass alone | open |
+| D-E1 | Exec, SHOULD-FIX | O292 and the commit say one sentence was reworded; this record's two rules were rewritten, A2 restored two, the pointer sentence and the blurb moved | O292 now names what changed; the next commit message corrects bb4666cd's | fixed (Exec, Wire) |
+| D-E2, D-W1, D-A4 | Exec, Wire SHOULD-FIX, Arch NIT | Round 1's author column (A3, A4, A6) and its deletion-proof paragraph are stale | Corrected above | fixed (Exec, Wire, Arch) |
+| D-E3 | Exec, NIT | The ceiling's boundary is untested (`> MAX_BYTES + 1` stays green) | `test_the_ceiling_is_exact`: MAX_BYTES passes, one more is refused | fixed (Exec) |
+| D-E4, D-T3, D-W3 | Exec NIT, Trust SHOULD-FIX, Wire NIT | Two rules with one bold title share a row, both counted | Refused: "a second rule titled ..." | fixed (Exec, Trust, Wire) |
+| D-E5, D-T4 | Exec, Trust NIT | A malformed row is invisible; rows in a code fence or HTML comment are read; nothing tests a third cell | A line starting with a pipe that isn't a row is refused; hidden rows are skipped; spacing tolerated; a third cell joins the guard (tested) | open (Exec: `~~~` and indented fences still read, N1; Trust: the third cell is T2-1) |
+| D-E6, D-T5 | Exec, Trust NIT | A rule written `* **R.**`, indented or tab-indented drops out silently; `Guard :`, `guard:`, `Guards:`, `Guard：` escape the inline refusal | `stray_rules` refuses the other bullet forms; the inline check reads every spelling | fixed for the forms named (Exec, Trust); the rest are delta 2's N2, T2-3, T2-4 |
+| D-E7 | Exec, NIT | The preface says the lint prints two counts; ragged and long lines | Rewrapped. Rejected (author) for the wording: it prints those two, still true, plus the third | open (Exec: the fold's rewrap added a 147-character line, N3) |
+| D-E8, D-T1, D-A7 | Exec NIT, Trust SHOULD-FIX, Arch NIT | `--exclude-standard` hides an ignored `CLAUDE.local.md` (a `.gitignore`, `info/exclude` or a global gitignore) | `tracked_names(root, ignored=True)` adds ignored names, a wholly ignored folder as its name; tested with `.gitignore` and `info/exclude`; the docstring says what a wholly ignored folder hides | fixed (Exec, Trust, Arch, Wire); a wholly ignored folder is T2-5, W2-3 |
+| D-T2 | Trust, SHOULD-FIX | `.claude/rules/`, `.clinerules/`, `.windsurf/rules/` pass | Refused; the module says the list is never complete | fixed (Trust, Exec) |
+| D-A1, D-W2 | Arch SHOULD-FIX, Wire NIT | The backlog header says to cite a landed check in AGENTS.md | It names the rule's row in `docs/standards_guards.md` | fixed (Arch, Wire) |
+| D-A2 | Arch, SHOULD-FIX | records_layout §5 still names AGENTS.md's `Guard:` lines | Names `docs/standards_guards.md`; 3,910 words, under its parent's | fixed (Arch, Wire) |
+| D-A3 | Arch, SHOULD-FIX | "One instructions file" restates the sealed rule's `.ignore` sentence and carries its check | Sentence removed; `check_sealed_ignore` guards the sealed rule with B95, partly checked (28 checked, 21 partly; 27 review with B96) | fixed (Arch, Wire) |
+| D-A5 | Arch, NIT | The guards table's header says "every tool" and restates the preface | Rewritten to point at the preface and name Codex | fixed (Arch, Wire) |
+| D-A6 | Arch, NIT | The held kind is a bare string; "checked" means two things | `Held` is a `Literal`; a comment says which count is which | fixed (Arch) |
+| D-A8 | Arch, NIT | The licence's "holds no canon (O151)" constrains `content/poc/` | The owner ruled (2026-12-28): the licence sentence stays in `AGENTS.md` | rejected (Arch): the owner ruled to keep the licence sentence, as O292 records |
+| D-W4 | Wire, NIT | Claude Code loads every `CLAUDE.md` above it and adds `CLAUDE.local.md`; "reads it instead" is wrong for it | The rule says "instead of `AGENTS.md`, or beside it"; the docstring too. The double load under the main checkout predates this branch | fixed (Wire); the finding message kept the old wording, W2-2 |
+| D-N1 | Author, SHOULD-FIX | Since 19d2cc9c `lint_guards` imports `lint_agent_docs`; `tests/test_records.py` and `tests/test_records_branches.py` run alone fail to load it, and the full suite passed only by file order | `tests/_records.py` loads `lint_agent_docs` first; both files pass alone | fixed (Arch, Exec, Wire); Exec: it goes red only under the configured `pythonpath`, `src` |
 
 Folded with it, on the owner's rulings (2026-12-28): CI reruns need the owner's go, a rule under Working guarded by
 B96, recorded in O292.
@@ -75,4 +75,29 @@ history, and keep the name. The twelve live ones now cite `AGENTS.md`: `docs/des
 
 | Id | Lens, severity | Finding | Fold | Status |
 |---|---|---|---|---|
-| M-N1 | Author, SHOULD-FIX | `tests/test_tissue.py` quoted `CLAUDE.md` for "a cross-grid test when it reads or writes cells"; the merge read it as no rule and removed the quote | Wrong: `docs/design/bodies.md` §8.2 states it (the coordinator found it). The follow-up cites §8.2 with the quote restored; only the file name was wrong. No owner question | rejected, the finding was wrong (the author's status) |
+| M-N1 | Author, SHOULD-FIX | `tests/test_tissue.py` quoted `CLAUDE.md` for "a cross-grid test when it reads or writes cells"; the merge read it as no rule and removed the quote | Wrong: `docs/design/bodies.md` §8.2 states it (the coordinator found it). 52ca9522 cites §8.2 with the quote restored; only the file name was wrong. That §8.2 narrows `AGENTS.md`'s verification rule is delta 2's W2-1 | rejected (Exec, Arch); fixed for the citation (Wire) |
+
+## Delta 2 and its fold
+
+Delta 2 reviewed c8da66a1, 246c8c96 and 52ca9522 with the same four readers, in an export of 52ca9522 made without
+`spikes/specgen1b/`. Totals: 0 BLOCKER, 2 SHOULD-FIX, 19 NIT. The gate passed on 246c8c96 and 52ca9522. Every
+reader's report, from round 1 on, is now in this folder (A2-1). Ids are the reports' own: T2 (Trust), W2 (Wire),
+E2-n for the Executor's Nn, A2 for Architecture's findings in order.
+
+| Id | Lens, severity | Finding | Author: fold | Status |
+|---|---|---|---|---|
+| T2-1 | Trust, SHOULD-FIX | `lint_guards::ROW` joins a third cell to the guard; GitHub drops it, so a guard no reader sees counts | `ROW` takes two cells; a third is "not a row of two cells"; the test now expects the refusal | open |
+| A2-1 | Arch, SHOULD-FIX | No reader's report is in the tree, so statuses have no source (O25) | All twelve reports, recovered from the session's transcript, committed here with home paths redacted | open |
+| T2-2, W2-6, E2-1 | Trust, Wire, Exec NIT | Rows in a `~~~` fence or a fence indented 1–3 spaces are read | `_shown_lines` opens a fence as CommonMark does and closes it with the same mark, at least as long; tests for each | open |
+| T2-3, E2-2 | Trust, Exec NIT | `1. **S.**`, `-<tab>**S.**`, a bare `**S.**` line, and a rule inside a comment slip past the count | `STRAY` refuses the three forms; rules are read from shown lines only, so a hidden rule is not counted | open |
+| T2-4, E2-2 | Trust, Exec NIT | `**Guard**:`, `Guard\:`, `Guard&#58;` and a guard on an unindented continuation pass | Every shown line in a rule section is read with entities decoded and emphasis and escapes dropped | open |
+| T2-5, W2-3 | Trust, Wire NIT | A wholly ignored folder hides the instruction files inside it | Not closed: listing inside would read `.venv/` and other sessions' `.worktrees/`. B97 holds it; the guards row, the module and O292 cite it (22 partly checked) | open |
+| E2-4 | Exec, NIT | The `<!-- \| R. \| B1 \| -->` case can't fail | Replaced by fence cases that fail without `_shown_lines` | open |
+| E2-5 | Exec, NIT | A row with a trailing comment is dropped as "no row" | Now "not a row of two cells": it no longer ends with a pipe | open |
+| E2-3, A2-5 | Exec, Arch NIT | A 147-character line in "One instructions file"; "workflow" twice in the CI rule | Rewrapped; "reruns any workflow" | open |
+| W2-2 | Wire, NIT | The finding message still says "reads it instead" | "instead of AGENTS.md, or beside it" | open |
+| W2-4 | Wire, NIT | O292's `owner_section` names one of its two rules | Names "CI reruns need the owner's go" too | open |
+| W2-5, A2-3 | Wire, Arch NIT | The repository test lists names without the ignored ones; `tracked_names` returns ignored names too | The test passes `ignored=True`; renamed `repository_names` | open |
+| A2-2 | Arch, NIT | The guards header's scope reads as every rule | It names the first principle and the engineering standards | open |
+| A2-4 | Arch, NIT | `_shown_lines` is a third fence tracker beside `lint_contracts`' two | Deferred (author): moving `lint_contracts` to it changes how it reads every design document; trigger: the next change to its fence handling | open |
+| W2-1 | Wire, NIT | `docs/design/bodies.md` §8.2 narrows `AGENTS.md`'s cross-grid rule to laws that touch cells; the contract has two statements | Both are on main; not this branch's. Put to the owner: which one owns it | open |

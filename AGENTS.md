@@ -238,8 +238,8 @@ only review holds.
   only raises the prompt. If the second fails too, stop and ask the owner to answer the prompt; they're probably in
   another window. Don't retry beyond that, and don't change the GPG cache settings. Keep working on anything that
   doesn't need a commit, and say what's waiting.
-- **CI reruns need the owner's go** (owner, 2026-12-28, O292). No session reruns a workflow, by `gh run rerun` or
-  from GitHub's site, any workflow, even after a capacity cancel: it reports the cancel and waits.
+- **CI reruns need the owner's go** (owner, 2026-12-28, O292). No session reruns any workflow, by `gh run rerun` or
+  from GitHub's site, even after a capacity cancel: it reports the cancel and waits.
 - **Stack dependent branches with GitHub alone** (owner, 2026-12-19, O238). A branch built on another unmerged
   branch is created from it, and its PR's base is that parent branch, so the PR shows only its own diff. No stacking
   tool (Graphite, git-town, `gh stack`): they restack by rebase and force-push. A child takes a moved parent by
@@ -272,10 +272,10 @@ only review holds.
   Only code that prints counts and hashes reads it (the gate's corpus check, B95). The committed `.ignore` keeps
   rg-based tools out of its folders, and nothing else does.
 - **One instructions file** (owner, 2026-12-28, O292): `AGENTS.md` alone, read by every provider. No `GEMINI.md`,
-  `.cursorrules`, `.rules`, Copilot instructions file or other `CLAUDE.md` anywhere in the tree, since a tool that
-  finds one reads it instead of `AGENTS.md`, or beside it. Claude Code reads `CLAUDE.md` in place of `AGENTS.md`, so the root keeps one holding the
-  single line `@AGENTS.md`, which imports this file, and nothing more. The file stays under its byte ceiling and ends
-  with its marker; reference text moves to `docs/agents_reference.md`, never a rule.
+  `.cursorrules`, `.rules`, Copilot instructions file or other `CLAUDE.md` anywhere in the tree, since a tool that finds
+  one reads it instead of `AGENTS.md`, or beside it. Claude Code reads `CLAUDE.md` in place of `AGENTS.md`, so the root
+  keeps one holding the single line `@AGENTS.md`, which imports this file, and nothing more. The file stays under its
+  byte ceiling and ends with its marker; reference text moves to `docs/agents_reference.md`, never a rule.
 - **Keep Maxim untouched from here.** Anything that needs a Maxim change goes under Phase 3 in `docs/roadmap.md` and
   follows Maxim's own process, which depends on the kind of change: a sub-plan or a change to Maxim's `src/` gets a
   three-lens review before its PR opens (Maxim `CONTRIBUTING.md`); a new experiment gets a pre-registration, a

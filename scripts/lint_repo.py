@@ -12,7 +12,7 @@ def _git_env() -> dict[str, str]:
     return dict(os.environ)
 
 
-def tracked_names(root: Path, *, ignored: bool = False) -> list[str]:
+def repository_names(root: Path, *, ignored: bool = False) -> list[str]:
     """Every file git sees, tracked or untracked and not ignored, whatever it holds: a name check reads these, since
     ``tracked_text_files`` drops a file that isn't UTF-8 or a link to nothing (agents_md Trust SF3). With ``ignored``,
     the ignored names too, a wholly ignored folder as its own name ending in ``/``: an ignore file, the repository's
@@ -30,7 +30,7 @@ def tracked_names(root: Path, *, ignored: bool = False) -> list[str]:
 
 def tracked_text_files(root: Path) -> dict[str, str]:
     files = {}
-    for rel in tracked_names(root):
+    for rel in repository_names(root):
         p = root / rel
         if p.is_file():
             try:

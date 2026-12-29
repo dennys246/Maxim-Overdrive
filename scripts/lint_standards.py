@@ -37,7 +37,7 @@ from lint_markers import check_markers
 from lint_need_names import check_need_names
 from lint_paths import check_paths
 from lint_records import BASE_PATHS, Base, check_records
-from lint_repo import base_pyproject, tracked_names, tracked_text_files
+from lint_repo import base_pyproject, repository_names, tracked_text_files
 from lint_sizes import check_size_ratchet, check_sizes, size_limits
 from records_git import Git
 
@@ -82,7 +82,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     problems += guard_problems
     problems += check_inputs(files)
     problems += check_paths(files)
-    problems += check_agent_docs(files, tracked_names(root, ignored=True)) + check_sealed_ignore(files)
+    problems += check_agent_docs(files, repository_names(root, ignored=True)) + check_sealed_ignore(files)
     designs = any(rel.startswith("docs/design/") for rel in files)
     problems += check_contracts(files) if designs else []
     problems += check_ids(files)

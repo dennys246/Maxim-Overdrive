@@ -9,6 +9,9 @@ owner_section:
 - log: boundaries
   path: AGENTS.md
   cell: Working, "One instructions file"
+- log: boundaries
+  path: AGENTS.md
+  cell: Working, "CI reruns need the owner's go"
 ---
 **AGENTS.md is every provider's one instructions file; CLAUDE.md is a one-line pointer to it (owner,
 2026-12-28).** The owner asked for the repository to work the same with every coding agent (Codex, Cursor,
@@ -24,7 +27,7 @@ place on the local machine, outside the repository. Consequences, built on `phas
   with about 1 KiB of headroom: each rule's guard moved to `docs/standards_guards.md`, under the rule's title, which
   `lint_guards` joins; the licence sentence stays, since it tells an agent what it may write. The lint holds a 31 KiB
   ceiling, the last line `End of AGENTS.md`, and no second instructions file, by name, case-folded, tracked, untracked
-  or ignored.
+  or ignored; a file inside a wholly ignored folder escapes it (B97).
 - The owner ruled (2026-12-28) that CI reruns need the owner's go: any workflow, by `gh run rerun` or GitHub's site,
   even after a capacity cancel. No check can see a rerun (B96).
 - The sealed set's rule, held until now by a Claude-only hook and a session's memory, is written in `AGENTS.md`.

@@ -407,7 +407,19 @@ def test_a_second_rule_with_a_title_already_used_is_refused():
     assert problems == ["AGENTS.md:7: a second rule titled 'H.'; each rule needs its own title and row"]
 
 
-@pytest.mark.parametrize("spelling", ["Guard: B1", "Guard : B1", "guard: B1", "Guards: B1", "Guard\uff1a B1"])
+@pytest.mark.parametrize(
+    "spelling",
+    [
+        "Guard: B1",
+        "Guard : B1",
+        "guard: B1",
+        "Guards: B1",
+        "Guard\uff1a B1",
+        "**Guard**: B1",
+        "Guard\\: B1",
+        "Guard&#58; B1",
+    ],
+)
 def test_an_inline_guard_in_any_spelling_is_refused(spelling):
     problems = _held(HONESTY + f"## Engineering standards\n\n- **R.** Text. {spelling}\n", "H. | B1", "R. | B1")
     assert problems == [
@@ -415,17 +427,49 @@ def test_an_inline_guard_in_any_spelling_is_refused(spelling):
     ]
 
 
-@pytest.mark.parametrize("line", ["* **S.** A rule.", "  - **S.** A rule.", "\t- **S.** A rule.", "+ **S.** A rule."])
+def test_an_inline_guard_on_a_lazy_continuation_line_is_refused():
+    """Markdown shows an unindented line after a bullet inside it, so its guard is the rule's (agents_md delta 2)."""
+    problems = _held(HONESTY + "## Engineering standards\n\n- **R.** Text.\nGuard: B1\n", "H. | B1", "R. | B1")
+    assert problems == [
+        "AGENTS.md:8: a rule's guard belongs in docs/standards_guards.md, under its title, not in the rule"
+    ]
+
+
+def test_a_rule_markdown_hides_is_not_a_rule():
+    """A rule inside an HTML comment or a fence is not shown, so it is neither counted nor stray (agents_md delta 2)."""
+    hidden = "<!--\n- **S.** Hidden.\n-->\n~~~\n- **T.** Fenced.\n~~~\n"
+    problems, held = guards.check_guards(
+        HONESTY + "## Engineering standards\n\n- **R.**\n" + hidden, {**BACKLOG, **_guards("H. | B1", "R. | B1")}, ROOT
+    )
+    assert (problems, held) == ([], guards.GuardCounts(review_only=2))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "* **S.** A rule.",
+        "  - **S.** A rule.",
+        "\t- **S.** A rule.",
+        "+ **S.** A rule.",
+        "1. **S.** A rule.",
+        "-\t**S.** A rule.",
+        "**S.** A rule.",
+    ],
+)
 def test_a_rule_the_lint_would_not_read_is_refused(line):
     """A rule written in another bullet form would drop out of the count without a word (agents_md delta 1)."""
     problems = _held(HONESTY + f"## Engineering standards\n\n- **R.**\n{line}\n", "H. | B1", "R. | B1")
     assert problems == ["AGENTS.md:8: write a rule as a '- **Title.**' bullet, so the lint reads it"]
 
 
-def test_table_rows_tolerate_spacing_and_join_a_third_cell_to_the_guard():
-    table = "| Rule | Guard |\n| --- | :-- |\n|  H.  |  B1  |  \n| R. | B1 | a note |\n"
+def test_table_rows_tolerate_spacing_and_refuse_a_third_cell():
+    """GitHub drops a cell past the header's two, so a guard there is one no reader sees (agents_md delta 2)."""
+    table = "| Rule | Guard |\n| --- | :-- |\n|  H.  |  B1  |  \n| R. | B1 | `scripts/lint_repo.py` |\n"
     rows, problems = guards.guard_rows(table)
-    assert (rows, problems) == ({"H.": (3, "B1"), "R.": (4, "B1 | a note")}, [])
+    assert (rows, problems) == (
+        {"H.": (3, "B1")},
+        ["docs/standards_guards.md:4: not a row of two cells, '| rule | guard |'"],
+    )
 
 
 def test_a_line_shaped_like_a_row_that_is_not_one_is_refused():
@@ -438,7 +482,9 @@ def test_a_line_shaped_like_a_row_that_is_not_one_is_refused():
     [
         "```\n| R. | B1 |\n```\n",
         "<!--\n| R. | B1 |\n-->\n",
-        "<!-- | R. | B1 | -->\n",
+        "~~~\n| R. | B1 |\n~~~\n",
+        "   ```\n| R. | B1 |\n   ```\n",
+        "````\n```\n| R. | B1 |\n````\n",
         "text <!-- open\n| R. | B1 |\nclose --> text\n",
     ],
 )
@@ -816,7 +862,7 @@ def test_an_ignored_instructions_file_is_still_refused(repo, capsys, ignore_file
     (repo / ignore_file).parent.mkdir(parents=True, exist_ok=True)
     (repo / ignore_file).write_text("CLAUDE.local.md\n")
     (repo / "CLAUDE.local.md").write_text("A rule only Claude sees.\n")
-    assert "CLAUDE.local.md" not in gitfiles.tracked_names(repo)
+    assert "CLAUDE.local.md" not in gitfiles.repository_names(repo)
     assert lint.main([], root=repo) == 1
     assert "CLAUDE.local.md: a second instructions file" in capsys.readouterr().err
 

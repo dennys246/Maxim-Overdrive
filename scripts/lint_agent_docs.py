@@ -10,7 +10,7 @@ for Claude Code, and nothing more. Names are compared case-folded, since macOS a
 agent knows its copy was cut off. ``.ignore`` names the two folders the sealed spec-gen set lives in, and no ``!``
 line in it or in ``.rgignore`` opens them again, so rg-based search tools skip them by default (AGENTS.md, "Sealed
 sets stay unread"); ruff reads ``.ignore`` too, so it names only folders that hold no code. A wholly ignored folder
-is seen as its own name, not its files, so a file inside one escapes the check.
+is seen as its own name, not its files, so a file inside one escapes the check (B97).
 """
 
 from __future__ import annotations
@@ -74,7 +74,8 @@ def check_agent_docs(files: Mapping[str, str], names: Iterable[str]) -> list[str
     its one line."""
     names = set(names)
     problems = [
-        f"{rel}: a second instructions file; a tool that finds it reads it instead of {INSTRUCTIONS} (O292)"
+        f"{rel}: a second instructions file; a tool that finds it reads it instead of {INSTRUCTIONS}, or beside it "
+        "(O292)"
         for rel in sorted(names)
         if _second_file(rel)
     ]
