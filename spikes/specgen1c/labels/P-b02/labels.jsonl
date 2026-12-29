@@ -1,0 +1,24 @@
+{"kind":"header","format":"specgen1c-labels","version":1,"label_set":"P-b02","draw":"sha256:9a60b8355ac3f027614d1411163d1a97ca9bd392c23d86b9d3549070d97af928","rater":"owner"}
+{"id":"r001","value":"yes","reason":null}
+{"id":"r002","value":"yes","reason":null}
+{"id":"r003","value":"not_yes","reason":"other","note":"Somewhat correct, can't rotate objects and the legs are straight up and one of the sets of legs is disconnected, I'm guessing it's because the AI thought it would just rotate the legs to finish but couldn't do the method\n"}
+{"id":"r004","value":"not_yes","reason":"another_object","note":"weirdly has arms standing up"}
+{"id":"r005","value":"not_yes","reason":"missing_part","note":"missing the base to the window frame, overall pretty good though"}
+{"id":"r006","value":"yes","reason":null}
+{"id":"r007","value":"yes","reason":null}
+{"id":"r008","value":"not_yes","reason":"placement","note":"another rotation issue I think"}
+{"id":"r009","value":"yes","reason":null}
+{"id":"r010","value":"not_yes","reason":"other","note":"very off"}
+{"id":"r011","value":"yes","reason":null}
+{"id":"r012","value":"not_yes","reason":"missing_part","note":"missing fence posts"}
+{"id":"r013","value":"not_yes","reason":"another_object","note":"weird arms hanging above the parking spot"}
+{"id":"r014","value":"not_yes","reason":"missing_part","note":"only two legs and the box isn't fully enclosed, it's front is open"}
+{"id":"r015","value":"yes","reason":null}
+{"id":"r016","value":"not_yes","reason":"placement","note":"close, isn't rotating the legs like a normal sawhorse"}
+{"id":"r017","value":"yes","reason":null,"note":"st"}
+{"id":"r018","value":"yes","reason":null}
+{"id":"r019","value":"yes","reason":null}
+{"id":"r020","value":"yes","reason":null}
+{"id":"r021","value":"not_yes","reason":"placement","note":"detached legs"}
+{"id":"r022","value":"not_yes","reason":"missing_part","note":"missing the post for putting up signs, good form though"}
+{"id":"r023","value":"yes","reason":null}
