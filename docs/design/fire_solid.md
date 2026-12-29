@@ -370,8 +370,8 @@ Codes and producers are `generated/refusals.md` §1's, tested at their gates:
 
 ### 5.4 Digest and ledger
 
-- **Digested:** every `FuelStore` table but `contact` (derived), with the counter and the skins' nodes (§3.2). The
-  members change every tick's digest, empty or not: a break 6.0b names (O219).
+- **Digested:** as `sim_core.md` §9's member 10 says, its one owner; `contact` stays out (derived), and the skins'
+  nodes (§3.2) are fuel-table columns. A break 6.0b names (O219).
 - **Reductions** over objects or nodes are `bincount` or fixed-order sums over the full table in key order, never
   `np.sum` over a gathered subset (DP-S2: 56 of 200 mismatches).
 - **Ledger,** in tile §5.4's equation:

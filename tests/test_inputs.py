@@ -15,7 +15,7 @@ import pytest
 from simcore.adapters.loaders import read_recipe_documents, read_yaml
 from simcore.core.checkpoint import Checkpoint
 from simcore.core.config import T3
-from simcore.core.fuel import FuelSnapshot
+from simcore.core.fuel import FuelSnapshot, Tables
 from simcore.core.fuel_rows import frozen_columns
 from simcore.core.inputs import Entry, Identity, WorldDocuments, WorldInputs
 from simcore.core.inputs import build as build_at
@@ -296,7 +296,6 @@ def test_a_world_with_fuel_runs_with_its_fuel_in_the_store() -> None:
     assert taken.tables.nodes["density"].shape[1] == len(taken.components) > 0
     sim.step(())  # no tick writes fuel before `imagine` does (6.0b PR (4))
     after = Simulation.restore(sim.checkpoint(), documents=_fuelled()).checkpoint().fuel
-    assert after is not None
     assert after.tables is taken.tables  # shared, read-only: the checkpoint holds the store's own columns
     assert after.version == 1
 
@@ -491,6 +490,34 @@ def test_a_restore_without_documents_refuses_a_checkpoint_with_no_fuel_store(fue
     anything reads it even when no documents are given to check it against."""
     with pytest.raises(TypeError, match="a FuelSnapshot"):
         Simulation.restore(_forged(fuel))
+
+
+@pytest.mark.parametrize("tables", [None, {}], ids=["none", "a dict"])
+@pytest.mark.parametrize("with_documents", [False, True], ids=["alone", "with its documents"])
+def test_a_restore_refuses_a_fuel_snapshot_whose_tables_are_not_tables(tables: object, with_documents: bool) -> None:
+    """Review Tr4: member 10 can check only columns it can read, so a snapshot whose tables are of another type is
+    refused as a TypeError before the store is built, never an AttributeError from inside it."""
+    forged = replace(_world(_fuelled()).checkpoint().fuel, tables=cast(Tables, tables))
+    with pytest.raises(TypeError, match="a FuelSnapshot of Tables, got a FuelSnapshot of"):
+        Simulation.restore(_forged(forged), documents=_fuelled() if with_documents else None)
+
+
+@pytest.mark.parametrize(
+    ("surface", "refusal", "match"),
+    [
+        pytest.param(str, ValueError, "does not match its digests", id="as text"),
+        pytest.param(np.float64, TypeError, "no form for a float64", id="a numpy float"),
+    ],
+)
+def test_a_restore_refuses_a_fuel_surface_of_another_type_that_holds_the_same_value(
+    surface: Callable[[float], object], refusal: type[Exception], match: str
+) -> None:
+    """Review Tr2: member 10 hashes the surface as held, so one of another type that converts to the same float is
+    no longer taken for it: text hashes as text, and a numpy scalar has no form in a record row."""
+    taken = _world(_fuelled()).checkpoint().fuel
+    forged = replace(taken, tables=replace(taken.tables, area_m2=cast(float, surface(taken.tables.area_m2))))
+    with pytest.raises(refusal, match=match):
+        Simulation.restore(_forged(forged))
 
 
 # -- O286 (owner, 2026-12-24): a citation is no part of a world's identity, a value is -------------------------------

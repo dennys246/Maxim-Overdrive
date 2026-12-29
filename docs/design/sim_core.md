@@ -209,7 +209,7 @@ Simulation.frames -> FrameView                                   # the latest pu
 
 ## 9. The per-tick digest
 
-- **Scheme `sha256/raw-4` (O219), two-level,** versioned in the header. Each member has its own SHA-256 over its
+- **Scheme `sha256/raw-4` (O219), two-level,** versioned in the header. Each member has a SHA-256 over its
   bytes. The tick digest is a SHA-256 over: the scheme tag; the tick and `topology_version`; then, per member in order,
   its name, `dtype.str`, ndim, shape and 32-byte member digest. Integers are signed 64-bit little-endian; a string is
   its u64 length and UTF-8 bytes.
@@ -226,14 +226,14 @@ Simulation.frames -> FrameView                                   # the latest pu
      `air_fill` (kg, J);
   5. `records`, the tick's in key order, lines included: index, refusal number
      (`refusals.py`'s enum order from 1; 0 none), effect count, each effect's destroyed cells, volume and absorbed
-     energy, then a lifecycle line's `actor_id` and reason number (O221);
+     energy, then a lifecycle line's `actor_id` and reason number (O221); trailer: ran (§4), 1 or 0;
   6. `pilots` (`torch_pilot.md` §2): live rows, then `(actor_id, ready tick)` rows, then the live count;
   7. `actors` (`tile_and_client.md` §2.2's columns, `body_key`, appearance), its motion state
      (waypoints a list) and `failed`, by `actor_id`, then `last_actor_id`;
   8. each digested `body_points` field in registry order, an `<f8` array: bodies by `actor_id`, points in site-set
      order (O275);
   9. `items`, the item table by `item_id`, then `next_item_id` and `rested_version`;
-  10. the fuel tables' columns (`fire_solid.md` §5.4), arrays `<table>.<column>` as declared; then
+  10. the fuel tables' columns, arrays `<table>.<column>` as declared; then
       `fuel_store`: counter, surface, version.
 - **Not members:** `WorkCounters` (bar 6 checks them), loads and `sem_stimuli.md` §5's per-lane digests.
 - **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest.
@@ -274,7 +274,7 @@ Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a c
 
 ## 12. Recording a digest break
 
-A step's PR names each break in its commit, re-recording the newest replay golden directory
+A step's commit names each break, re-recording the newest replay golden directory
 (`tests/fixtures/replay/`, §14; O114). Goldens change only on a recorded change (`boundaries.md` §6.3).
 
 ## 13. Writers under `Simulation`

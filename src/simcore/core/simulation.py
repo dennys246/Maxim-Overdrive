@@ -34,7 +34,7 @@ from simcore.core.config import T3, SimConfig
 from simcore.core.digest import digest
 from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
-from simcore.core.fuel import FuelSnapshot
+from simcore.core.fuel import FuelSnapshot, Tables
 from simcore.core.fuel_catalogue import FuelCatalogue
 from simcore.core.geometry import whole_micrometres
 from simcore.core.inputs import Identity, WorldDocuments, build
@@ -131,8 +131,11 @@ class Simulation:
             world_of_inputs.check_documents(build(documents, tick_us=checkpoint.config.tick_us), checkpoint)
         if not isinstance(checkpoint.bodies, BodySnapshot):  # the checkpoint carries it without reading it
             raise TypeError(f"a checkpoint's bodies are a BodySnapshot, got {type(checkpoint.bodies).__name__}")
-        if type(checkpoint.fuel) is not FuelSnapshot:  # every world has a store (O290); member 10 checks its tables
-            raise TypeError(f"a checkpoint's fuel is a FuelSnapshot, got {type(checkpoint.fuel).__name__}")
+        fuel, want = checkpoint.fuel, "a checkpoint's fuel is a FuelSnapshot of Tables"  # every world has one (O290)
+        if type(fuel) is not FuelSnapshot:
+            raise TypeError(f"{want}, got a {type(fuel).__name__}")
+        if type(fuel.tables) is not Tables:  # member 10 checks the columns of Tables alone (review Tr4)
+            raise TypeError(f"{want}, got a FuelSnapshot of {type(fuel.tables).__name__}")
         sim = cls.__new__(cls)
         cls._adopt(  # the class initialising its own new instance, as __init__ would
             sim,
@@ -191,7 +194,9 @@ class Simulation:
         self._feed = FrameFeed(first)
         self._frames = FrameView(self._feed)
         self._digest = StateDigest()
-        self._digest.update(world.grid, exposure, body_members(body), fuel=world.fuel, tick=tick - 1, records=())
+        # The records member is per tick and never combined from here: the next step rehashes it with its own ``ran``.
+        bodies = body_members(body)
+        self._digest.update(world.grid, exposure, bodies, fuel=world.fuel, tick=tick - 1, records=(), ran=True)
         if members is not None and self._state_members() != members:
             raise ValueError("the checkpoint's state does not match its digests (sim_core.md §9)")
         physics.warm(exposure.values())
@@ -358,7 +363,7 @@ class Simulation:
         work.rebuilds.update({name: n - before.get(name, 0) for name, n in after.items()})
         work.planning.update({name: n - planned[name] for name, n in self._body.navigation.tally.planning().items()})
         self._clock.advance()
-        digest = self._tick_digest(tick, batch, outcomes, work)
+        digest = self._tick_digest(tick, batch, outcomes, work, ran=runs)
         if runs:  # a tick that ran publishes; a quiet one has no window and no frame (tile_and_client.md §4)
             self._publish(tick, work)
         else:
@@ -377,12 +382,15 @@ class Simulation:
         """O282 (4): the store's declared busy predicate (a body moves, a pilot ends, an item or a body rests)."""
         return self._body.busy(tick, self._world.grid.topology_version)
 
-    def _tick_digest(self, tick: int, batch: tuple[Record, ...], outcomes: tuple[Outcome, ...], work: Work) -> bytes:
-        """The digest of the state ``tick`` left (§9), rehashing only the members it moved, every byte counted."""
+    def _tick_digest(
+        self, tick: int, batch: tuple[Record, ...], outcomes: tuple[Outcome, ...], work: Work, *, ran: bool
+    ) -> bytes:
+        """The digest of the state ``tick`` left and whether it ran (§9), rehashing only the members it moved, every
+        byte counted."""
         grid = self._world.grid
         rows = [outcome_row(i, o, _lifecycle(r)) for i, (r, o) in enumerate(zip(batch, outcomes, strict=True))]
         work.digest_bytes_hashed += self._digest.update(
-            grid, self._exposure, body_members(self._body), fuel=self._world.fuel, tick=tick, records=rows
+            grid, self._exposure, body_members(self._body), fuel=self._world.fuel, tick=tick, records=rows, ran=ran
         )
         hashed = self._digest.tick_digest(tick, grid.topology_version)
         work.digest_bytes_hashed += hashed.nbytes

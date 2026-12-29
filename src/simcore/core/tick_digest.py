@@ -184,12 +184,13 @@ class StateDigest:
         fuel: FuelSnapshot,
         tick: int,
         records: Sequence[Row],
+        ran: bool,
     ) -> int:
-        """Bring every member to the state ``tick`` left, its records' rows (`outcome_row`) included; returns the
-        bytes hashed."""
-        rows = tuple(records)
+        """Bring every member to the state ``tick`` left, its records' rows (`outcome_row`) included, then whether it
+        ran (sim_core §4's causes, O282) as their trailer; returns the bytes hashed."""
+        rows, trailer = tuple(records), (int(ran),)
         n = self._cells(grid, exposure)
-        n += self._held.refresh("records", tick, lambda: record_member("records", rows))  # always new
+        n += self._held.refresh("records", tick, lambda: record_member("records", rows, trailer))  # always new
         return n + self._bodies(body) + self._fuel(fuel)
 
     def rest(
@@ -254,7 +255,7 @@ def _regions(grid: MaterialGrid) -> Hashed:
     return record_member("regions", rows)
 
 
-# -- member 10: the fuel store (fire_solid §5.4) -----------------------------------------------------------------------
+# -- member 10: the fuel store (sim_core §9) ---------------------------------------------------------------------------
 
 FUEL_TABLES = ("fuel_objects", "fuel_segments", "fuel_nodes")  # the registry's names; `fuel_contact` is derived
 FUEL_STORE = "fuel_store"
@@ -271,5 +272,5 @@ def fuel_members(fuel: FuelSnapshot) -> tuple[tuple[str, Callable[[], Hashed]], 
         for name, values in cols.items()
     ]
     parts: list[tuple[str, Callable[[], Hashed]]] = [(name, partial(array_member, name, v)) for name, v in columns]
-    store = [(t.next_object_id, float(t.area_m2), fuel.version)]
+    store = [(t.next_object_id, t.area_m2, fuel.version)]  # each as held: a forged type is refused (review Tr2)
     return (*parts, (FUEL_STORE, partial(record_member, FUEL_STORE, store)))

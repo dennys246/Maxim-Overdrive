@@ -152,7 +152,12 @@ class FuelDraft:
     makes one."""
 
     def __init__(self, tables: Tables, limits: WorldLimits, components: tuple[str, ...]) -> None:
-        self.tables, self._limits, self._components = tables, limits, components
+        self._tables, self._limits, self._components = tables, limits, components
+
+    @property
+    def tables(self) -> Tables:
+        """The tables as drafted so far; only `append` changes them (Topology's token)."""
+        return self._tables
 
     @property
     def next_object_id(self) -> int:
@@ -185,7 +190,7 @@ class FuelDraft:
         if int(rows.objects["object_id"][0]) != self.next_object_id:  # any append since has moved the id
             raise TypeError("these rows were admitted against another state of the fuel tables")
         objects = dict(rows.objects) | {"region_id": np.array([region_id], dtype="<u2")}
-        self.tables = appended(self.tables, replace(rows, objects=frozen_columns(objects)))
+        self._tables = appended(self._tables, replace(rows, objects=frozen_columns(objects)))
 
     def _refuse_overlap(self, rows: Rows) -> None:
         """§1.3: a fuel object may not overlap another by more than ``OVERLAP_TOLERANCE_UM``, judged on geometry."""
@@ -216,6 +221,7 @@ class FuelStore:
         if tables.nodes["density"].shape[1] != len(components):
             raise TypeError(f"the nodes hold {tables.nodes['density'].shape[1]} densities, not {len(components)}")
         self._tables, self._limits, self._components, self._version = tables, limits, components, version
+        self._issued: FuelDraft | None = None
 
     @classmethod
     def of(cls, catalogue: FuelCatalogue) -> FuelStore:
@@ -249,9 +255,15 @@ class FuelStore:
     def draft(self) -> FuelDraft:
         """A draft for the open window. It becomes the store only through `commit`, after the world's window has
         committed, so a tick that raises anywhere changes nothing here (`World.writing`'s rule for sources)."""
-        return FuelDraft(self._tables, self._limits, self._components)
+        self._issued = FuelDraft(self._tables, self._limits, self._components)
+        return self._issued
 
     def commit(self, draft: FuelDraft) -> None:
+        """Make ``draft`` the store: only the draft this store handed out last, once, so tables reach the store only
+        through `FuelDraft.append`, Topology's (review Ar2, Tr1)."""
+        if draft is not self._issued:
+            raise TypeError("only the draft this store handed out last commits to it, once")
+        self._issued = None
         if draft.tables is not self._tables:
             self._tables = draft.tables
             self._version += 1

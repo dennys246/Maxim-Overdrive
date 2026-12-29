@@ -16,7 +16,7 @@ import pytest
 from simcore.core import fields, imagination, topology
 from simcore.core.exposure import SourceExposure
 from simcore.core.fields import CONSTRUCTION, LOADER, FieldSpec
-from simcore.core.fuel import FuelStore
+from simcore.core.fuel import FuelSnapshot, FuelStore
 from simcore.core.grid import MaterialGrid
 from simcore.core.intents import Ignite, Strike
 from simcore.core.refusals import RefusalCode
@@ -106,14 +106,22 @@ def test_refusal_numbers_follow_the_append_only_enum_from_one():
 # region's solid flag; at 5b PR 2 for `sha256/raw-2`: a record row's actor and reason, and members 6, 7 and 9; and for
 # `sha256/raw-3`, member 4's debris pool and air fill, O251; at 5b PR (3b), member 8's `tissue.skin`, a body law's
 # field, registered in every world, then member 8 as `<f8` arrays, O275; at 6.0b for `sha256/raw-4`, member 10, the fuel
-# store, empty here, O219); a change is a digest break (sim_core.md §12).
-GOLDEN_TICK_1 = "f0d9b4cd975e4932846f561d476eaef7ec20232b2bf4a1de8c06d79dc4353733"
+# store, empty here, O219, and member 5's trailer, whether the tick ran, O282); a change is a digest break (sim_core.md
+# §12).
+GOLDEN_TICK_1 = "6563fe51b8d64f7fbfbf367574282af14a6cc2febd4bfb78dd46d7d0fd84f60e"
+# Review Wr1: member 10 holding fuel, pinned. The six sticks at 0.2 m from their documents, tick 1 (no physics).
+GOLDEN_FUELLED_TICK_1 = "988a10f1ac84a86b37823b44a944f66c53339bee99d3b8b40ae55a2cc0d68a38"
 
 
 def test_the_digest_of_one_tick_is_its_golden_bytes():
     sim = _sim()
     report = sim.step([record(IGNITE, "crate", tick=1)])
     assert report.digest.hex() == GOLDEN_TICK_1
+
+
+def test_the_digest_of_one_tick_of_a_world_with_fuel_is_its_golden_bytes():
+    sim = Simulation.from_documents(fuelled_documents(SIX_STICKS), dx_m=0.2, config=T3, needs=no_needs(T3))
+    assert sim.step(()).digest.hex() == GOLDEN_FUELLED_TICK_1
 
 
 # -- what moves it -----------------------------------------------------------------------------------------------------
@@ -150,18 +158,21 @@ def _combined_bytes(sim: Simulation, tick: int) -> int:
     return combine(tick, world_of(sim).grid.topology_version, sim._digest.members()).nbytes
 
 
+RAN_BYTES = 8  # member 5's trailer, whether the tick ran (O282): one u64, hashed every tick
+
+
 def test_an_unchanged_member_reuses_its_digest_and_a_written_one_is_rehashed():
     sim = _sim()
     before = _members(sim)
-    quiet = sim.step(())  # no window: nothing is rehashed, the tick's empty records cost no byte
+    quiet = sim.step(())  # no window: nothing is rehashed; the tick's empty records cost only their trailer
     assert _members(sim) == before
-    assert quiet.work.digest_bytes_hashed == _combined_bytes(sim, 1)
+    assert quiet.work.digest_bytes_hashed == RAN_BYTES + _combined_bytes(sim, 1)
     for _ in range(3):
         sim.step(())
     physics = sim.step(())  # tick 5: heat is handed temperature; with no fire, nothing else is written
     assert physics.physics
     grid = world_of(sim).grid
-    assert physics.work.digest_bytes_hashed == grid.temperature.nbytes + _combined_bytes(sim, 5)
+    assert physics.work.digest_bytes_hashed == grid.temperature.nbytes + RAN_BYTES + _combined_bytes(sim, 5)
     assert _members(sim) == before  # rehashed because it was written; at ambient with no fire, to the same bytes
 
 
@@ -312,9 +323,9 @@ def test_every_fuel_free_world_of_one_catalogue_digests_member_10_alike_and_its_
     assert moved == {"fuel_nodes.density"}
 
 
-def test_a_world_with_fuel_moves_member_10_and_a_tick_that_leaves_the_store_rehashes_none_of_it():
-    """Member 10 is keyed on the store's version (sim_core §9): construction's commit moved it, and the ticks after,
-    which change no fuel, reuse every one of its digests."""
+def test_a_world_with_fuel_moves_member_10_and_a_rest_that_leaves_the_store_rehashes_none_of_it():
+    """Member 10 is keyed on the store's version (sim_core §9): construction's commit moved it, and a rest after,
+    which changes no fuel, reuses every one of its digests (the stepped path is the next test's)."""
     sim = Simulation.from_documents(fuelled_documents(SIX_STICKS), dx_m=0.2, config=T3, needs=no_needs(T3))
     empty = Simulation.from_documents(fuelled_documents([]), dx_m=0.2, config=T3, needs=no_needs(T3))
     before = _fuel(_members(sim))
@@ -328,3 +339,26 @@ def test_a_world_with_fuel_moves_member_10_and_a_tick_that_leaves_the_store_reha
     assert held.rest(world.grid, SourceExposure({}, tick=1), (), fuel=moved) > 0  # the key moved: rehashed
     after = _fuel({m.name: m for m in held.members()})
     assert {n for n in after if after[n] != before[n]} == {FUEL_STORE}  # only the version's own record moved
+
+
+def test_ticks_that_leave_the_store_rehash_none_of_member_10_and_a_restore_steps_on_bit_for_bit(monkeypatch):
+    """Review Er2, Dr2, on the shipped path (`Simulation.step`): with fuel in the store, a tick that changes no fuel
+    rehashes no part of member 10, live or restored from a checkpoint with its documents, and the restored run steps
+    to the live run's digests and byte counts."""
+    docs = fuelled_documents(SIX_STICKS)
+    live = Simulation.from_documents(docs, dx_m=0.2, config=T3, needs=no_needs(T3))
+    for _ in range(3):
+        live.step(())
+    restored = Simulation.restore(live.checkpoint(), documents=docs)
+    rehashed: list[int] = []
+    spied = StateDigest._fuel
+
+    def spy(self: StateDigest, fuel: FuelSnapshot) -> int:
+        rehashed.append(spied(self, fuel))
+        return rehashed[-1]
+
+    monkeypatch.setattr(StateDigest, "_fuel", spy)
+    ahead = [(r.digest, r.work.digest_bytes_hashed) for r in (live.step(()) for _ in range(7))]
+    behind = [(r.digest, r.work.digest_bytes_hashed) for r in (restored.step(()) for _ in range(7))]
+    assert ahead == behind
+    assert rehashed == [0] * 14

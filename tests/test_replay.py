@@ -1,8 +1,8 @@
 """Tier-1 replay (boundaries.md §6.2, §6.3) and bar 4 (sim_core.md §11): replay with ``maxim`` blocked gives an equal
 digest on every tick, from construction and from a checkpoint; and the replay golden (§12), committed under
 `tests/fixtures/replay/` in the directory of the log version that wrote it: `v0/` (6c) and `v1/` (5a) are kept as the
-reader's migration fixtures, their worlds refused since bodies (5b); in `v2/`, `alley-raw2.log` (5b) and
-`alley-3a.log` (5b PR (3a)) are kept as refusal fixtures, and `alley.log` is the live golden.
+reader's migration fixtures, their worlds refused since bodies (5b); in `v2/`, `alley-raw2.log` (5b), `alley-3a.log`
+(5b PR (3a)) and `alley-raw3.log` (6.0b) are kept as refusal fixtures, and `alley.log` is the live golden.
 
 The golden is recorded in CI's pinned Linux image (O152, O153): across machines only the outcome class is promised
 (CLAUDE.md, "Determinism"), so its digests are asserted where every entry that changes a run's bits matches the
@@ -272,6 +272,17 @@ def test_replay_names_the_first_tick_a_one_quantum_law_change_moves(monkeypatch)
     text, _ = recorded()
     _one_ulp_hotter(monkeypatch)
     assert _replayed(text).first_difference == 5  # physics runs every fifth tick (T3)
+
+
+def test_replay_names_the_first_tick_the_recording_left_quiet_when_its_run_rule_differs(monkeypatch):
+    """O282's gap, closed in raw-4 (owner, 2026-12-29): a tick's digest says whether it ran, so a replay whose run rule
+    differs is found. The gap's probe: cause (3) planted to hold on every tick runs the ticks the recording left quiet,
+    which change no state, so before the bit the replay reported exact over all of them."""
+    text, reports = recorded()
+    quiet = [r.tick for r in reports if r.work.frames_published == 0]
+    assert len(quiet) == 5  # the gap's count on this session: no needs, tissue alone
+    monkeypatch.setattr(Simulation, "_store_due", lambda self: True)
+    assert _replayed(text).first_difference == quiet[0]
 
 
 class Planted(RuntimeError):

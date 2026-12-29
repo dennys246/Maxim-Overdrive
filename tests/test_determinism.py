@@ -121,8 +121,9 @@ def seeded(scenario: str, dx_m: float) -> str:
 def fuel_digest(dx_m: float) -> str:
     """The tick digests of a world built from documents with six sticks, over its first ticks: member 10 (sim_core §9)
     holds the fuel store's every column, so they cover its construction (Determinism review Do1, which until raw-4
-    hashed the columns here). Plant: the fuel requests ordered through a set of their regions in
-    `scene_fuel.requests`, and a seed disagrees (red)."""
+    hashed the columns here). Plant (review Dr1): the nodes' density columns ordered through a set of the chemistry's
+    components in `fuel_rows.component_order`, which moves only the store's bytes: a seed disagrees (red), and with
+    member 10 dropped every seed agrees (green), so member 10 is what catches it."""
     docs = fuelled_documents(SIX_STICKS)
     sim = Simulation.from_documents(docs, dx_m=dx_m, config=T3, needs=no_needs(T3))
     assert world_of(sim).fuel.tables.objects_count == len(SIX_STICKS)

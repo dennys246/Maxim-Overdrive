@@ -359,6 +359,43 @@ def test_only_topologys_token_appends_to_the_fuel_tables(token: object) -> None:
     assert draft.tables.objects_count == 1
 
 
+def _with_a_rod(store: FuelStore) -> Tables:
+    """Tables holding one rod, built off ``store``'s own draft, which is left uncommitted."""
+    side = store.draft()
+    _insert(side, _rod_at(0.1))
+    return side.tables
+
+
+def test_a_drafts_tables_change_only_through_append() -> None:
+    """Review Ar2, Tr1: the token holds only if `append` is the one way in, so a draft's tables are not settable."""
+    store = _store()
+    draft = store.draft()
+    with pytest.raises(AttributeError):
+        draft.tables = _with_a_rod(_store())  # type: ignore[misc]
+    store.commit(draft)
+    assert (store.tables.objects_count, store.version) == (0, 0)
+
+
+def test_a_store_commits_only_the_draft_it_handed_out_last_and_only_once() -> None:
+    """Review Ar2, Tr1: a draft built by hand, a superseded draft, or one already committed is refused, and the store
+    is unchanged, so no tables reach it without Topology's token."""
+    store = _store()
+    forged = FuelDraft(_with_a_rod(_store()), LIMITS, COMPONENTS)
+    with pytest.raises(TypeError, match="handed out last"):
+        store.commit(forged)
+    superseded = store.draft()
+    _insert(superseded, _rod_at(0.1))
+    store.draft()
+    with pytest.raises(TypeError, match="handed out last"):
+        store.commit(superseded)
+    draft = store.draft()
+    _insert(draft, _rod_at(0.1))
+    store.commit(draft)
+    with pytest.raises(TypeError, match="once"):
+        store.commit(draft)
+    assert (store.tables.objects_count, store.version) == (1, 1)
+
+
 def test_a_store_holds_its_nodes_densities_one_per_component() -> None:
     with pytest.raises(TypeError, match="hold 4 densities, not 3"):
         FuelStore(Tables.empty(4), limits=LIMITS, components=COMPONENTS[:3])
