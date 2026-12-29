@@ -63,7 +63,7 @@ short list of named steps (§3).
 ## 4. `Simulation`'s public interface
 
 ```
-Simulation.from_scene(scene, materials, *, dx_m, config: SimConfig, limits, needs, laws=DEFAULT_LAWS) -> Simulation
+Simulation.from_scene(scene, materials, *, dx_m, config: SimConfig, limits, needs, catalogue, laws=DEFAULT_LAWS) -> Simulation
 Simulation(world, *, config: SimConfig, needs, laws=DEFAULT_LAWS)  # a built world, adopted (§2); needs from 5b (§6)
 Simulation.step(records: Sequence[LogRecord]) -> TickReport    # exactly one tick
 Simulation.tick -> int
@@ -233,7 +233,7 @@ Simulation.frames -> FrameView                                   # the latest pu
   8. each digested `body_points` field in registry order, an `<f8` array: bodies by `actor_id`, points in site-set
      order (O275);
   9. `items`, the item table by `item_id`, then `next_item_id` and `rested_version`;
-  10. the fuel tables' columns (`fire_solid.md` §5.4), arrays `<table>.<column>` in declared order; then
+  10. the fuel tables' columns (`fire_solid.md` §5.4), arrays `<table>.<column>` as declared; then
       `fuel_store`: counter, surface, version.
 - **Not members:** `WorkCounters` (bar 6 checks them), loads and `sem_stimuli.md` §5's per-lane digests.
 - **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest.
