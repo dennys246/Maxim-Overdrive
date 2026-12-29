@@ -1,0 +1,102 @@
+# Warmth (bodies.md §8.2, O277): the core as one node, tissue's skin nodes its surface, and Gagge's two-node control as
+# the ANALOG stand-in. Read by simcore.core.body.needs.warmth. Every value says where it came from (world_model §1.1);
+# docs/known_gaps/warmth-s-unsourced-body-values.md lists those with no primary source. The human's initials are its
+# idle steady state with the stand-in on, in data/world/tissue.yaml's reservoir at a 0.1 s tick, and a data test
+# re-solves them (tests/test_warmth.py): a body joins steady.
+version: 2
+law: {name: two_node, version: 1, cadence_s: 0.1}
+stores:
+  core:
+    unit: K
+    site_set: body
+    bounds: [0.0, 10000.0]  # physical impossibility only (bodies.md §8.1): no kelvin below zero
+    initial: [{archetype: human, value: 309.75209005}]
+    wire_scale: {num: 1000, den: 1}
+    provenance:
+      initial: {tag: unsourced, source: "warmth's idle steady state with the stand-in on, solved (tests/test_warmth.py) from the values below, among them unsourced ones (basal and resting metabolism): never presented as cited"}
+effectors:
+  skin_blood_flow:
+    unit: L/min
+    range: [0.0, 8.0]
+    initial: [{archetype: human, value: 0.0550334229}]
+    wire_scale: {num: 1000, den: 1}
+    provenance:
+      range: {tag: unsourced, source: "unsourced as its floor is (O287): the floor 0, no flow, unsourced; the ceiling 8, Charkoudian 2003, Mayo Clin Proc 78:603: 6 to 8 L/min in hyperthermia, its abstract as a search summary quotes it, not read at source (secondhand)"}
+      initial: {tag: unsourced, source: "the idle steady state, solved from partly unsourced values as the core's is (tests/test_warmth.py)"}
+  sweat_rate:
+    unit: g/min
+    range: [0.0, 33.3]
+    initial: [{archetype: human, value: 0.0}]
+    wire_scale: {num: 1000, den: 1}
+    provenance:
+      range: {tag: unsourced, source: "about 2 L/h, from memory (checklists.md, the core and thermoregulation)"}
+      initial: {tag: unsourced, source: "the idle steady state, solved from partly unsourced values as the core's is (tests/test_warmth.py)"}
+  metabolic_rate:
+    unit: W
+    range: [0.0, 400.0]
+    initial: [{archetype: human, value: 123.61503301}]
+    wire_scale: {num: 1000, den: 1}
+    provenance:
+      range: {tag: unsourced, source: "about 5x basal: shivering at 4.9x resting (Eyolfson 2001), not read at source"}
+      initial: {tag: unsourced, source: "the idle steady state, solved from partly unsourced values as the core's is, shivering above the archetype's basal metabolism (tests/test_warmth.py)"}
+exchanges:
+  skin:
+    target: tissue.skin
+    site_set: skin
+    initial: [{archetype: human, value: 6.15839667}]
+    provenance:
+      initial: {tag: unsourced, source: "the idle steady state's conduction per landing, solved from partly unsourced values as the core's is: 0.1 s x the net heat made over the human's 2.00726 m2 of points (tests/test_warmth.py)"}
+params:
+  blood_conductance:
+    value: 69.78
+    unit: W/K per L/min
+    provenance: {value: {tag: primary, source: "1.163 W h/(L K), the blood's term in HF_CS = (TCR - TSK)(5.28 + 1.163 SKBF): Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan; x 60 min/h"}}
+  passive_conductance:
+    value: 5.28
+    unit: W/(m2 K)
+    provenance: {value: {tag: primary, source: "5.28 W/(m2 K), the core-skin conductance at no blood flow, HF_CS = (TCR - TSK)(5.28 + 1.163 SKBF): Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan"}}
+  latent_heat:
+    value: 2448000.0
+    unit: J/kg
+    provenance: {value: {tag: primary, source: "0.68 W h/g, ERSW = .68*REGSW: Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan; x 3600 s/h x 1000 g/kg"}}
+stand_in:
+  core_set_point:
+    value: 309.95
+    unit: K
+    provenance: {value: {tag: primary, source: "36.8 C, TTCR: Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan"}}
+  skin_set_point:
+    value: 306.85
+    unit: K
+    provenance: {value: {tag: primary, source: "33.7 C, TTSK: Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan"}}
+  skin_weight:
+    value: 0.1
+    unit: ratio
+    provenance: {value: {tag: primary, source: "0.10, BZ, the set point's skin weight: Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan; its actual weight varies with blood flow, which this stand-in does not (known gap)"}}
+  basal_blood_flow:
+    value: 0.21076036
+    unit: L/min
+    provenance: {value: {tag: primary, source: "6.3 L/(m2 h): Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan; x the human's 2.00724 m2 (its DuBois area, scripts/human_archetype.py; its rounded points sum to 2.00726) over 60"}}
+  dilation:
+    value: 6.6908052
+    unit: L/min per K
+    provenance: {value: {tag: primary, source: "CDIL 200 L/(m2 h K): Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan (ASHRAE 55-2023 errata agrees; pythermalcomfort keeps 120); x 2.00724 m2 (its DuBois area, scripts/human_archetype.py; its rounded points sum to 2.00726) over 60"}}
+  constriction:
+    value: 0.5
+    unit: 1/K
+    provenance: {value: {tag: secondhand, source: "CSTR 0.5: ASHRAE 55-2020 addendum g and 55-2023 errata, read at source; the 1986 scan's digit is unreadable (Ji et al. 2021 report 0.1 for it)"}}
+  sweating:
+    value: 5.68718442
+    unit: g/min per K
+    provenance: {value: {tag: primary, source: "CSW 170 g/(m2 h), per K of the body's warm signal: Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan; x 2.00724 m2 (its DuBois area, scripts/human_archetype.py; its rounded points sum to 2.00726) over 60"}}
+  sweat_skin_scale:
+    value: 10.7
+    unit: K
+    provenance: {value: {tag: primary, source: "exp(WARMS/10.7): Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan"}}
+  shivering:
+    value: 38.94048627
+    unit: W/K2
+    provenance: {value: {tag: primary, source: "19.4 W/(m2 K2) (Stolwijk and Hardy, as cited): Gagge, Fobelets and Berglund 1986, ASHRAE Trans 92(2B), appendix B listing, read at an OCR scan; x 2.00724 m2 (its DuBois area, scripts/human_archetype.py; its rounded points sum to 2.00726)"}}
+  resting_metabolism:
+    value: 80.0
+    unit: W
+    provenance: {value: {tag: unsourced, source: "the human's basal 80 W, from memory, as the stand-in's resting command"}}

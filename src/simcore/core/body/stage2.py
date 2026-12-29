@@ -10,7 +10,7 @@ reads it as of the tick's start (tile §2.3).
 from __future__ import annotations
 
 from simcore.core.acts import ActionRefused, Drop, Gaze, Grab, Move, MoveTo, Posture, Regulate
-from simcore.core.body.needs.initial import initial_values
+from simcore.core.body.needs.initial import initial_values, joined_heat_j
 from simcore.core.body.paths import cylinder, in_reach, plan, stands
 from simcore.core.body.store import BLOCKED, HELD, IDLE, NO_PATH, PATH, U16, WALKING, Body
 from simcore.core.body.world import BodyTick, Event
@@ -69,7 +69,7 @@ def join(t: BodyTick, line: Join) -> None:
         raise _refuse(RefusalCode.SPACE_TAKEN, f"spawn {spawn.name} has no room for a body", "spawn")
     points = initial_values(t.needs, t.content.archetype(number), line.instance.initial_stores)  # last: it can refuse
     t.bodies.rows[body.actor_id] = body
-    t.points.add(body.actor_id, points)
+    t.points.add(body.actor_id, points, joined_j=joined_heat_j(t.needs, t.content.archetype(number), points))
     if spawn.holding is not None:
         kind = t.content.item_type(spawn.holding, "a spawn's holding")
         charge = kind.consumable.capacity if kind.consumable is not None else 0

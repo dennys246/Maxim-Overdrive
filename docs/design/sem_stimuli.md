@@ -46,9 +46,10 @@ body YAML does, and `world_set_axis` clamps (`audio_localization.py:748-761`) ye
 
 ### 2.2 The rows and cadence
 
-**v1, frozen now:** `tissue_temperature`, `celsius`, at each declared depth of each `skin` point, cadence `tick`; its
-`valid` range and rounding freeze with the tissue law's PR; `core_temperature`, `celsius`, at the core node, cadence
-`tick` (§3.1). **The held thing (O174),** site set `body`, cadence `tick`, as step 1 left it, before any receipt it
+**v1, frozen now:** `tissue_temperature`, `celsius`, at each `skin` point's column-mean node (nearest
+representable depth its midpoint, 6.05 mm on the human; BF-12), cadence `tick`; `core_temperature`, `celsius`, at
+the core node, cadence `tick` (§3.1); both valid over 0–10,000 K; quanta 0.2, 0.01 °C, each half over its node's
+error (O278), re-derived as new laws write either node. **The held thing (O174),** site set `body`, cadence `tick`, as step 1 left it, before any receipt it
 explains: `held_type`, `index`, the type's permanent number (`bodies.md` §5.1; 0 empty); `held_charged`, `flag`, three
 slots in the item's act order (`bodies.md` §5.1's limit), 1 if the charge pays that act, 0 for an empty slot or hand.
 **Leak rule:** charge is only that flag, never a level (a hand feels a trigger give, not grams left), what `item_spent`
@@ -79,24 +80,22 @@ holds them to five rules:
 ### 3.1 One body model
 
 **This extends `tile_and_client.md` §2.1's body, superseding by name its exchange-volume convection, "no metabolism" and
-closed forms (2026-11-21); it adds no second body.** The tile's 245 kJ/K store, less its skin columns', is the **core
+closed forms (2026-11-21); it adds no second body.** The body's heat store (`bodies.md` §3.1), less its skin columns', is the **core
 node**, sole producer of `core_temperature`; skin columns, area × [0, deepest declared depth], are its surface layer:
-one node in 5b, which the column splits exactly (O201). One ledger line, `bodies`, books every watt, signed: radiant
-flux (debited from the flame's unreceived share), contact heat (against the object), convection and radiation at each
-skin point against the ambient (in Phase 1 a fixed reservoir, PH2-S1), perfusion (skin–core), evaporation and metabolic
-heat. Absorption overdrawing a flame's share is a ledger residual, never a prorated flux, which would make A's flux
-depend on B. Bodies don't shade in v1 (ANALOG, Q4). **`npc_key` is `body_key`.**
+one node in 5b, which the column splits exactly (O201). One ledger line, `bodies` (`bodies.md` §8.2), books every
+watt crossing the body, signed: radiant flux debited from the flame's unreceived share (unfunded until 6.1b, O274),
+contact heat against the object, and the ambient, in Phase 1 a fixed reservoir (PH2-S1). Overdrawn absorption is booked unfunded, never prorated, which would
+make A's flux depend on B. Bodies don't shade in v1 (ANALOG, Q4). **`npc_key` is `body_key`.**
 
-**Thermoregulation: the world is the plant, the NPC the controller** (PH2-S2 (c), owner, 2026-11-21). The core is free.
+**Thermoregulation: the world is the plant, the NPC the controller** (PH2-S2 (c)). The core is free.
 The plant is a metabolic source (about 80 W basal, **M**), skin blood flow as skin–core conductance, sweat as
-evaporative loss and shivering as raised metabolism, each within a cited range. **The effector commands are contract:**
+evaporative loss and shivering as raised metabolism, each within a range. **The effector commands are contract:**
 `skin_blood_flow` (L/min), `sweat_rate` (g/min) and `metabolic_rate` (W), per body (ANALOG; real control is regional),
-an intent kind (§4.5). Until Maxim drives them (M20), an ANALOG stand-in controller in the body law sets them, to move
-into Maxim; an NPC's command is refused `no_regulation` until its body declares agent regulation, a reserved
-body-instance field.
+an intent kind (§4.5). Until Maxim drives them (M20), an ANALOG stand-in controller sets them; an
+NPC's command is refused `no_regulation` until its body declares agent regulation, a reserved body-instance field.
 
 **Tissue has one home:** `body/store.py` implements the field registry's `body_points` container kind, registering
-its arrays as fields (`boundaries.md` §9.1). The `FieldReader` opens read-only views of them, with no copy; save
+its arrays as fields (`boundaries.md` §9.1). The `FieldReader` opens read-only views of them; save
 status comes from the registry entry.
 
 **The grammar is engine code; body instances are game data** (`boundaries.md` §2.1, BF-15). Site sets are in
@@ -107,8 +106,7 @@ body-local metres: `skin` (regions of points: position, normal, area, depths), `
 
 Maxim's bodies are root-only (`audio_localization.py:727-762`; `modality:` on a sub-sensor raises, `spec.py:556`), so
 the contract delivers per site and bindings reduce in the core, in fixed order, in `core/stimuli/reduce.py`.
-**Pooling is fixed by receptor class:** `thermo_skin` by area mean, `noci_heat` by maximum (else a 60 °C fingertip
-beside a 33 °C palm reads 46 °C); it belongs in Maxim's receptor registry, **EARN** on GL3.B1 and OD-C10.
+**Pooling is fixed by receptor class:** `thermo_skin` by area mean, `noci_heat` by maximum; it belongs in Maxim's receptor registry, **EARN** on GL3.B1 and OD-C10.
 
 **A binding table is plain data in `core/stimuli/wire.py`; its validation against the body is in `schema.py`, run
 when `join` is applied:** the row exists; sites lie in its site set and the body; `single` has one site; no mean spans
@@ -136,9 +134,10 @@ A flat body YAML in Maxim's format: root skin sensors (`skin_hand_left_temp`), `
 ### 4.1 The tick (D10, amended by insertion)
 
 1. apply records; 2. move bodies; **3. contact and tissue substeps** over (T−1, T] against held fields, then
-need laws, then couplings (name order; need laws read body laws' fields as step 3 left them, other needs' fields and
-plant inputs at tick start (a joiner's: at its join), so order changes nothing; a joiner's first period is prorated,
-O263); **4. build,
+need laws, then couplings (name order; need laws read body laws' fields as step 3 left them, and a body law lands
+their exchanges one law step late; other needs' fields and plant inputs at tick start (a joiner's: at its join), so
+order changes nothing; a joiner's first period prorates, O263; stand-ins follow plants, reading tick start,
+`bodies.md` §8.2); **4. build,
 reduce and digest every body's frames**; 5. agents step on tick T's `BoundFrame`; 6. physics, on physics ticks;
 **7. merge** step outputs; 8. outputs.
 
@@ -151,7 +150,7 @@ observed_tick` and step 5 writes nothing step 6 reads. `npcs_and_sem.md` §9 sta
 wall timing; its legs are the checklist's.
 
 **Threads:** step 4 runs in the simulation lane. A host pump thread encodes, sends, receives and stamps arrivals,
-handing off only through a queue step 7 drains, so it touches no world state.
+handing off only through a queue step 7 drains, touching no world state.
 
 ### 4.2 The frames
 
@@ -305,8 +304,7 @@ environment entity is the agent line's (T8, T13).
 
 ### 6.2 Receipts
 
-**The receipt path is a stimulus path:** today it carries `absorbed_j`, fire text, existence by name and footprint
-bounds by bisection. Instead:
+**The receipt path is a stimulus path:**
 - **`execute` returns `pending`;** a **receipt is `(seq, pid, kind)`**, keyed by its intent's `(actor_id, seq)`
   (`boundaries.md` §6.1), never the pid, which it only copies (null until G17), in the first delivery
   after the merge that refused or applied its intent (`L_us ≥ 1`, §4.1).
@@ -438,7 +436,8 @@ and break on `spec → store` and `models → run`; part 1 reruns the toy at 2.1
 
 - **Completeness:** every model is in `STIMULI` once; every `reads` names a **perceivable** registered field; every
   law declares its reads, writes and version (§5's producers). `perceivable` defaults false; material ids and
-  table constants never are; making a field perceivable is a reviewed data change with a planted test.
+  table constants never are; a reviewed data change or a module's declaration of its own field (O278), with a planted
+  test, makes a field perceivable; exchanges and effectors never are.
 - **Honest reads:** a recording `FieldReader` asserts each model opened exactly its `reads`.
 - **No central switch:** an AST lint fails on a registered name as a literal comparison or key outside its module,
   schema, data, the generated vocabulary, the binding loader and `tests/`.

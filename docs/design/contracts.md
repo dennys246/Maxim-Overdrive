@@ -32,6 +32,8 @@ contract not listed, passes unseen and stays with review (B36). Marker lines don
 | `pilot.fields` | `design/torch_pilot.md` §2 | vocabulary | 6 |
 | `mind_record.kinds` | `design/npc_inspector.md` §2 | vocabulary | 3 |
 | `mind_record.gaps` | `design/npc_inspector.md` §2 | vocabulary | 3 |
+| `provenance.tags` | `design/world_model.md` §1.1 | vocabulary | 3 |
+| `bodies.ledger_terms` | `design/bodies.md` §8.2 | vocabulary | 3 |
 
 Not registered yet, and why:
 - The log header and the tiers are prose and table text, not code-span vocabularies.

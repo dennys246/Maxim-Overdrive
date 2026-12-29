@@ -16,7 +16,7 @@ Deferred extent, first proposed in its place, was reviewed and superseded (O197 
   §4.2's frozen-T update. One temperature per reaction, so no band is under two rules.
 - **T_valid ≥ T∞,max + δ,** refused otherwise, so a cooling surface crosses it in finite time, reaches zero rates and
   holds still, the bitwise equilibrium `fire_model.md` §8.2 asks of sleep, which is 6.2's and unchanged.
-- **Any closed provenance tag loads,** including `engineering`, so fixtures and drafts can. A floor is evidence of
+- **Any tag fire admits loads** (`world_model.md` §1.1), so fixtures and drafts can. A floor is evidence of
   stability below it only when it is `primary` or `secondhand`; until every shipped reaction's floor is, the known gap
   `fire-s-cutoff-rests-on-unvalidated-room-temperature-kinetics` stays open.
 - **What it claims:** that the material is stable below T_valid. The fitted law says otherwise: `PMMA1`'s fit, from data

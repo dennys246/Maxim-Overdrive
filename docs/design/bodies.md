@@ -1,19 +1,17 @@
 # Bodies, held things and needs (step 5b): the composition and its contract
 
-**Status:** step 5b's composition note (O115), accepted with named open items (O209); rounds stopped after fold 3
-(O175), fold 4 is unchecked (`reviews/bodies/`). It holds only what other modules and tests depend on; mechanisms that
+**Status:** step 5b's composition note (O115), accepted with named open items (O209).
+It holds only what other modules and tests depend on; mechanisms that
 only running can check are tests in `docs/plans/checklists.md` ("Step 5b"), each citing its section here. It adds no
 second body: `tile_and_client.md` §2–§4 and `sem_stimuli.md` §3.1, §4.5, §7.1 and §7.3 stay the owners of what they
-state, edited in place where this step changes them, and linked, never restated. Rulings it rests on: O91–O96 (the body
-standard), O137 (the creator is a `body_key`), O143–O146 (needs), O152–O153 (the log and its golden), O171 (held things;
-#133 merged), O172 (the review's four questions), O173 (its §14 questions) and O174 (the held-thing stimulus).
+state, edited in place where this step changes them, and linked, never restated.
 
 **Numbers** are *measured*, *derived*, *from memory, to verify*, or `[engineering]`, as in `tile_and_client.md`.
 
 ## 1. What 5b builds, and what it doesn't
 
 **Builds:** the actor table, body motion, the walk grids and A\* (tile §2.3); body archetypes and items as data with
-their loaders (roadmap row 3b); postures with their own sites (§3); gaze (§3.3); appearance as server state (§4); one
+their loaders; postures with their own sites (§3); gaze (§3.3); appearance as server state (§4); one
 held thing per body, grabbed and dropped, and the acts a held thing offers (§5, O171 R1); action vocabulary v1 with
 `actions.yaml` (tile §3.2) and the `join` and `leave` records (§6); the `Frame`'s bodies part (§7); the need registry,
 with warmth (the core node and a skin node per point, O201) as its first need and a test-only need (§8); the SEM
@@ -53,10 +51,12 @@ after 5b's code, O137); the save (step 9).
 ### 3.1 The part-level spec is the base
 
 The base is the part-level body spec, and a skeleton is one view of it (O91). An archetype (`content/bodies/
-<name>.yaml`, an engine format with a strict loader, tile §2.1) declares its parts, each part's site sets in
-body-local metres (`sem_stimuli.md` §3.1's grammar), its postures (§3.2) and its gaze range (§3.3). **Body-local
-frame:** origin at the centre of the feet, x along `facing`, y to its left, z up; integer micrometres after load,
-by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation state is world state (R2 of
+<name>.yaml`, an engine format with a strict loader, tile §2.1) declares its parts, each part's site sets in body-local
+metres (`sem_stimuli.md` §3.1's grammar), its postures (§3.2), its gaze range (§3.3) and its thermal fields: mass,
+whole-body specific heat (the core's capacity is their product less the skin columns'), skin ε, Ar/AD, ρc and basal
+metabolism (O277, O279).
+**Body-local frame:** origin at the centre of the feet, x along `facing`, y to its left, z up; integer micrometres after
+load, by `subcell_solids.md` §2.1's one quantum. No joint angle, bone or animation state is world state (R2 of
 `body_standard_note.md`: joints live in a controller beneath the agent, never in Maxim).
 
 ### 3.2 Postures
@@ -117,7 +117,7 @@ A player's gaze is sent on change and coalesced (tile §3.4), never at frame rat
   `radius_m` (converted once at load to integer mm, rounded half to even), its mass, its **acts** (one to three held
   acts of §6.1, each with its item maximum, refused `over_item_max` past it, tile §3.2) and at most one
   **consumable**: a name, a unit from the closed unit vocabulary (`sim_core.md` §6), a capacity and the amount each act
-  spends. That the act order binds to M1, M2 and shift+M1 is the author's reading of O171 R3, step 8's to settle.
+  spends.
   **Its number** is permanent (O176): `content/items/type_index.yaml` is an append-only list of type names, a type's
   number its 1-based line; a retired type keeps its line, so no number is reused, and the loader refuses a type the
   list lacks. `held_type` and the items table's `item` column carry it.
@@ -165,8 +165,7 @@ A player's gaze is sent on change and coalesced (tile §3.4), never at frame rat
 - **The held acts in 5b:** the torch offers `kindle`; an extinguisher offers `douse`, its consumable the agent's
   mass. `strike` keeps v0's record until fire makes it a held act for the NPC builder (`fire_model.md` §5.4).
 - **The NPC side is the agent line's:** its NPC builder (`fire_model.md` §5.4) owns each held act's tool name and
-  whether it shows only while held, checking names against Maxim's drive-affinity words (lesson 62; a `douse` named
-  after `fire` would steer a cold NPC to it).
+  whether it shows only while held, checking names against Maxim's drive-affinity words (lesson 62).
 - **An item's limits** are the ceiling intersected with the item's maximum (`boundaries.md` §6.1 rule 3).
 
 ## 6. Intents and records
@@ -192,14 +191,11 @@ The moves and the kindle keep tile §3.3's; the strike and imagine records keep 
   warmth's stand-in controller sets the effectors. An NPC's receipt for it is `accepted`, for `sem_stimuli.md` §6.2's reason.
 - **The bridge:** 5b removes the shipped bridge's `ignite` and `extinguish` affordances (`fire_model.md` §5.4: both
   leave), with their tests; NPCs reach v1's kinds through `phase1/agents`.
-- **A vocabulary-v0 log is refused by its vocabulary**, never migrated (DC-S5). The test reads a fixture at `intent log`
-  v2 whose only difference from a valid header is `vocabulary: 0`, and asserts the refusal names `vocabulary` (plant:
-  delete the check, and it goes red); an older format migrates first (`sim_core.md` §14). K1's `shift` is v2
+- **A vocabulary-v0 log is refused by its vocabulary**, never migrated (DC-S5). An older format migrates first (`sim_core.md` §14). K1's `shift` is v2
   (`kinematics.md` §3.4).
 - **Ranks** are `boundaries.md` §6.2's. So a crouch and a step in one tick step crouched, and an actor's own act in
   its `leave` tick is `no_body`.
-- **Stage 1** checks types, canonical forms and the ceiling; every new kind gets a gate-registry row, every rejection
-  path a test and a Hypothesis "never crashes" property (checklist).
+- **Stage 1** checks types, canonical forms and the ceiling (checklist).
 
 ### 6.2 `join` and `leave`
 
@@ -290,15 +286,21 @@ their parameters:
   (`sem_stimuli.md` §4.1); cell fields at its sites as reductions over a declared volume in metres through the
   `FieldReader`, never a cell; effector fields. A law at cadence N reads a per-tick input as its integral over the N
   ticks, from a declared accumulator its writer adds to each tick and the law reads and resets. **Writes:** its own
-  stores, and declared exchange fields, each with one writer and one reader that resets it, ledgered
-  antisymmetrically and booked when it lands (`sim_core.md` §5.1's `contact_exchange`). An exchange into cells is
+  stores, and declared exchange fields, each with one writing law and one reader that resets it, ledgered
+  antisymmetrically, in flight counted as held (`sim_core.md` §5.1's `contact_exchange`). An exchange into cells is
   deposited over a declared volume in metres by overlap, summed over bodies in `(actor_id, point)` order
   (`boundaries.md` §6.2). The `linear` law (a constant rate per store, from data, ≥ 0 in its unit per second) needs no
   module. Each law ships a
   closed-form test, and a cross-grid test when it reads or writes cells;
 - **effectors**: the commands an agent sets (a name, unit, range, wire scale and per-archetype initial), carried by `regulate` keyed by
   registered need and effector names (§6.1), their ranges the ceiling (§6.4). Until an agent drives them, the need's
-  ANALOG stand-in controller sets them (`sem_stimuli.md` §3.1). Adding an effector edits no vocabulary;
+  ANALOG stand-in controller sets them (`sem_stimuli.md` §3.1), reading only perceivable fields, one tick late as
+  an agent does, through the rows' pooling, units and rounding. Adding an effector edits no vocabulary;
+- **exchanges** (need file v2; a v1 file has none): a name, a target body-law field and its site set, J per writer
+  step (a second write before landing adds), and an initial per archetype in J per m² of each point's area; saved and
+  digested; written by its law, the applier at `join`, a restore and the target's law, which lands and resets it at
+  its next step, summing a field's exchanges in code-point order of their keys. Any other target is refused; an exchange into
+  cells is the write above;
 - **plant inputs**: named per-body fields its law reads, default 1, written only by couplings;
 - **bands**: named ranges over a store, each with a hysteresis margin, for the player's cues only (slice 3 §3.5); an
   NPC gets none, its thresholds being Maxim's. Cues are built with their first consumer (step 8's display or slice 3),
@@ -306,7 +308,7 @@ their parameters:
 
 **A coupling** is likewise a registered module naming its law (`coupling/<name>`), the stores it reads and the plant
 inputs it writes, each one's only writer (O261 R1), its
-parameters in `data/needs/couplings/<name>.yaml` (the author's reading of D2): its tick place is `sem_stimuli.md`
+parameters in `data/needs/couplings/<name>.yaml`: its tick place is `sem_stimuli.md`
 §4.1's, its version the header's (`boundaries.md` §6.3), its writes `boundaries.md` §6.4's.
 **It writes plant inputs only, never an effector or anything that scales one:** shivering and the
 metabolic draw are the controller's `metabolic_rate` (`sem_stimuli.md` §3.1), which the energy law reads, so cold
@@ -315,10 +317,19 @@ raises hunger with no coupling. A coupling is plant physics, such as dehydration
 coupling into a plant input a law doesn't yet read is an edit to that law, versioned, which moves its
 lanes (`sem_stimuli.md` §5).
 
-**Warmth through the interface:** one store, the core; effectors `skin_blood_flow`, `sweat_rate` and
-`metabolic_rate`; its module holds the stand-in controller. Its law adds the metabolic source, reads tissue's skin
-temperatures and its own core, applies perfusion to the core, and writes it per skin point to `perfusion_exchange`,
-which tissue reads and resets on its next step. So each store has one writer, and perfusion is computed once.
+**Warmth through the interface** (O277): `data/needs/warmth.yaml`, cadence one tick; one store, the core; effectors
+`skin_blood_flow`, `sweat_rate` and `metabolic_rate`; its module holds the stand-in. Its law adds the metabolic source,
+reads `tissue.skin` (K per `skin` point, saved and digested), debits conduction (O284) from the core and writes per point the
+exchange `warmth.skin`: that conduction less the point's evaporation, computed once, landed one law step late
+(`sem_stimuli.md` §4.1); its sinks are convection and the exact radiative secant per point, over the archetype's Ar/AD,
+against a fixed reservoir (`data/world/tissue.yaml`: T_a, h_c). At `join` the applier writes the exchanges' initials;
+tissue solves the steady skin for them that tick.
+
+<!-- contract: bodies.ledger_terms: metabolic evaporation reservoir irradiance join | not: bodies -->
+**The `bodies` ledger** is per-body J above 0 °C, one signed term each: `metabolic`, `evaporation`, `reservoir`,
+`irradiance` (unfunded, O274) and `join`, each booked as that heat crosses the body's boundary, reported per tick,
+never saved. The applier books `join` from each module's statement of its stores' heat and the exchanges' initials,
+tissue from its steady skin (O277 amendment 7).
 
 **Every consumer iterates the registry and names no need:** the body law step (§2), the needs table and `welcome`'s
 store list (§7), the header (`boundaries.md` §6.3), the tick
@@ -361,10 +372,8 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
 ## 10. Slice 1's four findings (input 3)
 
 - **A player `douse`:** engine contract here: an extinguisher is an item type whose act is `douse` with a
-  consumable (§5.3). Its key is step 8's (O171 R3). **Said plainly:** `douse` today removes a heat source; at 6.1b the
-  sources go, and until 6.2's water sink a `douse` is applied and fruitless (`torch_pilot.md` §9.4). So
-  the player can put out a 5b-era sphere fire, then, from 6.1b to 6.2, nothing: a Known gap the owner accepted
-  (O173 R4, `known_gaps/a-player-cannot-put-a-fire-out-from-6-1b-to-phase-2.md`).
+  consumable (§5.3). Its key is step 8's (O171 R3). From 6.1b until 6.2's water sink a `douse` is applied
+  and fruitless (`torch_pilot.md` §9.4), a Known gap the owner accepted (O173 R4).
 - **A voice that sees its affordances and its last action's result (lesson 46):** the agent line's. The world's half
   for a player is here: a refusal names its cause (`item_spent`, §6.3) in `intent_result`, and an act's result is
   state. For an NPC, the self-state refusals of §5 map to receipt kinds (`sem_stimuli.md` §6.2, O172 R3,
@@ -380,22 +389,20 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
 - **Verification** (now, never waiting on Maxim):
   - **The core node's transient:** a test body with one skin node, fixed ambient and fixed effectors, against the
     two-node system's closed form (a sum of two exponentials), with the law's step refined apart from the 0.1 s tick
-    through `simcore.verify`, and a cadence-N law integrating N ticks. The bar is the scheme's error: for a
-    first-order step Δt, |error| ≤ (Δt/2)·∫|T″| dt, with T″ from the closed form, and observed order 1 under
-    refinement; a higher-order scheme states its own term before measuring. *Derived* for an illustrative body (core
-    231.7 kJ/K, skin 13.3 kJ/K, perfusion 20 W/K, surface 30 W/K; time constants 264 s and 19,500 s) over 600 s:
-    backward Euler at 0.1 s errs 6.3 × 10⁻⁴ K against a bound of 1.5 × 10⁻³ K, order 1 from 0.4 s to 0.05 s, while a
-    10× capacity error moves the core 2.2 K and a cadence-5 law stepping one tick 5.0 K; neither moves the
-    steady state.
+    through `simcore.verify`, and a cadence-N law integrating N ticks; its bar the partitioned scheme's own error
+    term (§8.2's one-step lag), and order 1 under refinement.
+  - **Conservation:** the `bodies` ledger closes with body irradiance its own unfunded term; world plus bodies,
+    without it and with the reservoir exchange and latent heat as boundary outflows, is a strict red gate in a named
+    fire scene until 6.1b (O274).
   - Body radiation against a fixed point source and a clamped two-capacity box (DPH-S4); each posture's
     grid-dependent outcomes across grids with an outcome margin (checklist); a dropped item's rest height across
     grids within the cell it rests on (§5.2); each need law's closed form (§8.2). Bars are derived from each
     scheme's error at the spacing, written before measuring (AGENTS.md, B30).
 - **Property tests** (invariants, not a bar kind): every per-tick step passes the blocked predicate; stage 1 never
   crashes.
-- **Validation** (a miss ships as a Known gap): tile §2.1's walk speed, emissivity and heat store, the last as the
-  body's total capacity (the core plus its skin columns), and `sem_stimuli.md` §3.1's per-point convection and basal
-  80 W, each against cited data at build.
+- **Validation** (a miss ships as a Known gap), on outcomes, never on an input copied from its source: walk speed;
+  the whole-body h_r against de Dear 1997's 4.5 W/m²·K, no pass band (O279 amendment 9); cooling and warming transients
+  against cited human data, and per-point convection against de Dear's per-segment values.
 - **Perception and learning:** none in 5b, which has no NPC; the agent line carries them.
 - **Determinism** (not a bar kind): replay from construction equals every tick with bodies, items and needs; need
   order forward and reversed is bit-identical; the `Frame`'s actor table at tick T is identical at 1×, at 20× and
@@ -408,18 +415,18 @@ re-rests them when K1 changes topology (§5.2); K1 states anything further it do
 - **The vocabulary:** 6c's and 5a's goldens (`tests/fixtures/replay/v0/`, `v1/`) are in vocabulary v0 and stay
   committed as its refusal fixtures (§6.1); 5b records `v2/` on CI's Linux image (O152, O153).
 - **The record, the log format and the tick digest:** record v1 (`boundaries.md` §6.2), `intent log` v2
-  (`sim_core.md` §14) and scheme `sha256/raw-2` with its new members (`sim_core.md` §9).
+  (`sim_core.md` §14) and the tick digest's new members (`sim_core.md` §9).
 - **The header's world part** (`boundaries.md` §6.3): scene v2 (tile §1.3), `actions.yaml` (tile §3.2), protocol 1, the
   `registry` digest (new `body_points` fields), the new content and the body and need laws.
-5b's commit names each break, as `sim_core.md` §12 asks; goldens change only on a recorded change.
+5b's commit names each break (`sim_core.md` §12).
 
 ## 13. Owner sections this step edits
 
 The contracts 5b changes are edited in place where they are owned (O172 R1): `boundaries.md` §6.2–§6.4;
 `sim_core.md` §2, §4, §6, §9, §14; `client_rendering.md` §4.1; `tile_and_client.md` §1.3, §2.2, §2.3, §3.1–§3.3, §4;
-`sem_stimuli.md` §2.1, §2.2, §3.1, §4.1, §4.5, §6.2, §7.1, §7.3, §11.1.
+`sem_stimuli.md` §2.1, §2.2, §3.1, §4.1, §4.5, §6.2, §7.1, §7.3, §7.4, §11.1; tile §2.1 (O279).
 `refusals.py`'s class strings (§6.3) move in 5b's code.
 
 ## 14. Questions for the owner
 
-None open: the review's four were ruled in O172, this design's in O173.
+None open (O172, O173).

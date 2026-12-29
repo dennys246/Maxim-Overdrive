@@ -1,13 +1,13 @@
 """The field vocabulary fire's data files share (fire_solid §5.1): the chemistry file and the recipe files both name
 entries, number them with u16 ids, cite where a value came from, and write amounts that sum to 1.
 
-Here are the converters for those fields (``Element``, ``Amounts``, ``Citation``), the provenance record, and the rules
-both files' constructors apply (``checked``, ``sums_to_one``, ``names_once``, ``duplicate_ids``, ``dangling``), the
-tolerances more than one fuel module reads (``SUM_TOLERANCE``, ``AUTHORED_RELATIVE_ERROR``, ``KELVIN``), so none imports
-another's checks for a constant, and the Hess tolerance (``SURFACE_T_HALF_DIGIT_K``). ``Element`` is here because
-``Amounts`` keys by it; only compositions (``simcore.core.fuel_composition``) use it. It sits below
-``simcore.core.chemistry`` and ``simcore.core.fuel_catalogue``, which judge their own files' tables; it holds no table
-of its own.
+Here are the converters for those fields (``Element``, ``Amounts``; ``Citation`` is `simcore.core.provenance`'s), the
+provenance record fire admits, and the rules both files' constructors apply (``checked``, ``sums_to_one``,
+``names_once``, ``duplicate_ids``, ``dangling``), the tolerances more than one fuel module reads (``SUM_TOLERANCE``,
+``AUTHORED_RELATIVE_ERROR``, ``KELVIN``), so none imports another's checks for a constant, and the Hess tolerance
+(``SURFACE_T_HALF_DIGIT_K``). ``Element`` is here because ``Amounts`` keys by it; only compositions
+(``simcore.core.fuel_composition``) use it. It sits below ``simcore.core.chemistry`` and
+``simcore.core.fuel_catalogue``, which judge their own files' tables; it holds no table of its own.
 """
 
 from __future__ import annotations
@@ -18,9 +18,9 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from simcore.core.checks import entity_key, shown
-from simcore.core.converters import Choice
+from simcore.core.provenance import admitting
 from simcore.core.refusals import RefusalCode, Refused
-from simcore.core.schema import Bad, Field, Real, Schema, Text, Whole, item_count
+from simcore.core.schema import Bad, Real, Schema, Text, Whole, item_count
 
 # fire_model §9.1: yields and fractions sum to 1 within this, by math.fsum in key-sorted order, so the sum is one number
 # whatever order the file wrote them in.
@@ -94,30 +94,10 @@ class Amounts:
         return (([], RefusalCode.BAD_SHAPE), ({7: 1.0}, self.key.bad[0][1]), ({key: value}, code))
 
 
-@dataclass(frozen=True)
-class Citation:
-    """Where a value came from: printable text of 1 to ``max_chars`` characters with no outer spaces. Never shown to
-    an agent, so punctuation is fine; a control or bidi character (``str.isprintable``) is still refused."""
-
-    max_chars: int = 512
-
-    def convert(self, value: object, what: str) -> str:
-        ok = type(value) is str and 0 < len(value) <= self.max_chars and value.isprintable() and value == value.strip()
-        if not ok:
-            rule = f"printable text of 1 to {self.max_chars} characters with no outer spaces"
-            raise Refused(f"{what} must be {rule}, got {shown(value)}", code=RefusalCode.BAD_TEXT)
-        return str(value)
-
-    @property
-    def bad(self) -> Bad:
-        return tuple((v, RefusalCode.BAD_TEXT) for v in (7, "", " x", "a\u202eb", "x" * (self.max_chars + 1)))
-
-
-# A cited value's record (fire_model §9.1; tile §5.1). The tags are fire_solid's evidence tags V, S and D spelt out,
-# plus `[engineering]`, the tag its tables give a chosen number; M is not one: a value from memory is verified before
-# it enters data/, so `memory` is refused as an unknown kind.
-PROVENANCE_TAGS = ("derived", "engineering", "primary", "secondhand")
-PROVENANCE = Schema((Field("tag", Choice(PROVENANCE_TAGS)), Field("source", Citation())))
+# A cited value's record (fire_model §9.1; tile §5.1), from the one vocabulary (`simcore.core.provenance`, O281): fire
+# admits fire_solid's evidence tags V, S and D spelt out, plus `[engineering]`, the tag its tables give a chosen
+# number; not `unsourced`, since a value from memory is verified before it enters data/.
+PROVENANCE = admitting("derived", "engineering", "primary", "secondhand")
 
 
 def sums_to_one(amounts: Mapping[str, float], what: str, field: str) -> None:

@@ -97,8 +97,9 @@ def test_refusal_numbers_follow_the_append_only_enum_from_one():
 # The determinism scene at 0.2 m, its crate lit at tick 1 (not a physics tick, so every value is construction's or the
 # record's: no float the laws compute). Recorded at step 6a (re-recorded in its round-1 fold, when member 4 gained each
 # region's solid flag; at 5b PR 2 for `sha256/raw-2`: a record row's actor and reason, and members 6, 7 and 9; and for
-# `sha256/raw-3`, member 4's debris pool and air fill, O251); a change is a digest break (sim_core.md §12).
-GOLDEN_TICK_1 = "f398e04b4969f80d36d11d0071d10eaa86175bc743a70dcf2b92f58029bb48f2"
+# `sha256/raw-3`, member 4's debris pool and air fill, O251; at 5b PR (3b), member 8's `tissue.skin`, a body law's
+# field, registered in every world, then member 8 as `<f8` arrays, O275); a change is a digest break (sim_core.md §12).
+GOLDEN_TICK_1 = "d73c1aa5bbbe2bb4598e7ca9f8469e8f087cfba208dcc02cea55d54003c534fe"
 
 
 def test_the_digest_of_one_tick_is_its_golden_bytes():

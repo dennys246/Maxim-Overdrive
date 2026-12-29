@@ -18,6 +18,7 @@ import numpy as np
 import numpy.typing as npt
 
 from simcore.core.body.needs.registry import NeedRegistry
+from simcore.core.body.reservoir import Reservoir
 from simcore.core.body.spec import Archetype, Posture
 from simcore.core.body.store import Bodies, BodiesDraft, Body, Points, PointsDraft
 from simcore.core.checks import shown
@@ -36,14 +37,19 @@ MM = 1000  # micrometres per millimetre
 class BodyContent:
     """What bodies and items are made from: every archetype by name (numbered in name order), every item type, the
     scene's spawns by name and its items, each checked against the others here, so a join can't name content the
-    world lacks."""
+    world lacks; and the tissue reservoir every skin point exchanges with, which a world with an archetype needs
+    (bodies.md §8.2)."""
 
     archetypes: Mapping[str, Archetype] = field(default_factory=lambda: MappingProxyType({}))
     item_types: ItemTypes = field(default_factory=lambda: ItemTypes(MappingProxyType({}), MappingProxyType({})))
     spawns: Mapping[str, Spawn] = field(default_factory=lambda: MappingProxyType({}))
     items: tuple[SceneItem, ...] = ()
+    reservoir: Reservoir | None = None
 
     def __post_init__(self) -> None:
+        if self.archetypes and self.reservoir is None:
+            message = "a world with a body archetype needs the tissue reservoir (data/world/tissue.yaml)"
+            raise Refused(message, code=RefusalCode.MISSING_FIELD, field="tissue")
         object.__setattr__(self, "archetypes", MappingProxyType(dict(sorted(self.archetypes.items()))))
         object.__setattr__(self, "spawns", MappingProxyType(dict(self.spawns)))
         object.__setattr__(self, "items", tuple(self.items))
@@ -183,7 +189,7 @@ class BodyState:
 
     def start(self, tick: int, *, tick_us: int, grid: MaterialGrid) -> BodyTick:
         drafts = self.bodies.draft(), self.items.draft(), self.pilots.draft()
-        points = self.points.draft(self._writers)
+        points = self.points.draft(self._writers, bodies=drafts[0])
         return BodyTick(tick, tick_us, grid, self.navigation, self.content, *drafts, self.needs, points)
 
     def commit(self, t: BodyTick) -> None:
