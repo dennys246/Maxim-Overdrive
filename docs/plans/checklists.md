@@ -435,7 +435,8 @@ For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd
   never past them: `Simulation.restore`'s type check refuses a wrong type, but a value forged past its constructor
   (`object.__new__`) still crashes its comparison (a test: a malformed stored limit gets a coded refusal; Te1).
 - **PR (4), the composed window (O290; Ao1, To1):** the world-level window (fire_solid §1.1) takes the fuel store,
-  with a rollback across both stores, and an ownership scan holds `FuelStore.commit`'s callers to it. Until then code
+  with a rollback across both stores, and an ownership scan holds `FuelStore.commit`'s callers to it (today one,
+  `world_of_inputs.constructed`). Until then code
   that builds a store, hands it to a world and keeps it can commit outside the window, and no scan sees it (ruff's
   SLF001 already keeps other code off `World._fuel`; Ad1).
 - **PR (4), `imagine` and the variants:** a spec passes the range check before its object is built, or a size past

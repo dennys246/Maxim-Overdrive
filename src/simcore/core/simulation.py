@@ -17,7 +17,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from types import MappingProxyType
 
-from simcore.core import fields
+from simcore.core import fields, world_of_inputs
 from simcore.core.applier import Applier, Outcome
 from simcore.core.body import motion
 from simcore.core.body.digest_rows import members as body_members
@@ -34,24 +34,20 @@ from simcore.core.config import T3, SimConfig
 from simcore.core.digest import digest
 from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
-from simcore.core.fuel import FuelSnapshot, FuelStore
-from simcore.core.fuel_catalogue import FuelCatalogue
 from simcore.core.geometry import whole_micrometres
-from simcore.core.inputs import Identity, WorldDocuments, WorldInputs, build
+from simcore.core.inputs import Identity, WorldDocuments, build
 from simcore.core.intents import LogRecord, Record
 from simcore.core.law import Cadence, Law
 from simcore.core.limits import ActionLimits
 from simcore.core.lines import AgentFailed, AgentReady
 from simcore.core.materials import MaterialTable
 from simcore.core.physics import DEFAULT_LAWS, Physics
-from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Scene
 from simcore.core.stimuli.lanes import LaneKey, Row, check_rows, lane_digest, lane_key
 from simcore.core.tick_digest import PER_TICK, SCHEME, Member, StateDigest, outcome_row
 from simcore.core.walk import NAVIGATION
 from simcore.core.work import Work, WorkCounters
 from simcore.core.world import World
-from simcore.core.world_limits import WorldLimits
 
 # T3 and SimConfig live in simcore.core.config; callers have always taken them from here.
 __all__ = ["T3", "Clock", "SimConfig", "Simulation", "TickReport"]
@@ -130,7 +126,7 @@ class Simulation:
         are the run's (O152; step 6c delta round, Architecture D1)."""
         checkpoint.check()
         if documents is not None:
-            _check_documents(build(documents, tick_us=checkpoint.config.tick_us), checkpoint)
+            world_of_inputs.check_documents(build(documents, tick_us=checkpoint.config.tick_us), checkpoint)
         if not isinstance(checkpoint.bodies, BodySnapshot):  # the checkpoint carries it without reading it
             raise TypeError(f"a checkpoint's bodies are a BodySnapshot, got {type(checkpoint.bodies).__name__}")
         sim = cls.__new__(cls)
@@ -216,7 +212,7 @@ class Simulation:
         ``body`` is what bodies and items are made from (none: no body can join, and the scene places no item).
         The world holds no fuel store, so a scene with fuel entries raises TypeError (`from_documents` builds one
         from the documents' catalogue). Every law's caches are built here, eagerly, at rest (§2)."""
-        world = _constructed(scene, materials, dx_m=dx_m, limits=limits, catalogue=None)
+        world = world_of_inputs.constructed(scene, materials, dx_m=dx_m, limits=limits, catalogue=None)
         return cls(world, config=config, needs=needs, laws=laws, rows=rows, body=body)
 
     @classmethod
@@ -234,7 +230,7 @@ class Simulation:
         `from_scene` builds it, and carrying their identity: how a host, which never reaches the scene build
         (boundaries.md §2.2), makes a world an intent log can name."""
         inputs = build(documents, tick_us=config.tick_us)
-        world = _constructed(
+        world = world_of_inputs.constructed(
             inputs.scene, inputs.materials, dx_m=dx_m, limits=inputs.limits, catalogue=inputs.catalogue
         )
         sim = cls(world, config=config, needs=needs, laws=laws, rows=rows, body=inputs.body)
@@ -450,53 +446,6 @@ class Simulation:
         keys = [r.key for r in records]
         if any(keys[i + 1] <= keys[i] for i in range(len(keys) - 1)):
             raise ValueError("records must be in strictly increasing key order (boundaries.md §6.2)")
-
-
-def _constructed(
-    scene: Scene, materials: MaterialTable, *, dx_m: float, limits: ActionLimits, catalogue: FuelCatalogue | None
-) -> World:
-    """Construction (tick 0): the scene painted and its fuel inserted in one batch, into a store built from
-    ``catalogue``, whose draft commits only after construction's window has, so a scene the build refuses leaves no
-    store behind (fire_solid §1.4). Without a catalogue the world has no store."""
-    if catalogue is None:
-        return World(scene.build(materials, dx_m=dx_m), limits=limits)
-    store = FuelStore.of(catalogue)
-    draft = store.draft()
-    grid = scene.build(materials, dx_m=dx_m, catalogue=catalogue, fuel=draft)
-    store.commit(draft)
-    return World(grid, limits=limits, fuel=store)
-
-
-def _check_documents(inputs: WorldInputs, checkpoint: Checkpoint) -> None:
-    """Refuse ``inputs`` unless they are the documents ``checkpoint``'s run was built from: every entry of its
-    identity, the material table and action limits its world holds, and the fuel store's shape the catalogue gives
-    (its world limits and density columns; its tables are the digest's to check)."""
-    if checkpoint.named is None:
-        raise Refused("the checkpoint's run was built without its documents", code=RefusalCode.CONTENT_MISMATCH)
-    differ = inputs.identity.differences(checkpoint.named)
-    if dict(inputs.materials.by_name) != dict(checkpoint.materials.by_name) or inputs.limits != checkpoint.limits:
-        differ = differ or ["material table or action limits"]
-    if not _fuel_fits(inputs.catalogue, checkpoint.fuel):
-        differ = differ or ["fuel store"]
-    if differ:
-        raise Refused(
-            f"the documents are not the checkpoint's run's: {', '.join(differ)}", code=RefusalCode.CONTENT_MISMATCH
-        )
-
-
-def _fuel_fits(catalogue: FuelCatalogue, fuel: FuelSnapshot | None) -> bool:
-    """Whether ``fuel`` is a store ``catalogue`` builds (`FuelStore.of`, their one holder): present, with its world
-    limits and density columns. Anything not of those exact types is no such store, refused before any comparison
-    could raise (review Td1); a field forged past its own type's constructor is the loader's (Td2)."""
-    if not (
-        type(fuel) is FuelSnapshot
-        and type(fuel.limits) is WorldLimits
-        and type(fuel.components) is tuple
-        and all(type(c) is str for c in fuel.components)
-    ):
-        return False
-    built = FuelStore.of(catalogue).snapshot()
-    return fuel.limits == built.limits and fuel.components == built.components
 
 
 def _edits_cells(record: Record) -> bool:

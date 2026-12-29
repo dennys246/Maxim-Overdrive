@@ -90,7 +90,8 @@ On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Ch
   orchestrator, which runs each law as itself and holds each law's caches), `work.py` (the work counters), `intents.py`
   (typed actions, stage-1 parsing and the log record), `frames.py` (published frames and the `Observation` protocol
   observers read), `world.py` (the cell state: the grid, heat sources and the world's window), `simulation.py`
-  (`Simulation`, the integer clock, `step` and its one window per tick, frame publication), `config.py` (`SimConfig`,
+  (`Simulation`, the integer clock, `step` and its one window per tick, frame publication), `world_of_inputs.py`
+  (construction from a world's inputs, and a restore's documents checked against its run's), `config.py` (`SimConfig`,
   the truth constants), `tick_digest.py` (the per-tick `sha256/raw-3` digest every `TickReport` carries),
   `checkpoint.py` (a loaded state, which `Simulation.restore` adopts at its own tick), `inputs.py` (a world's
   documents read by their formats, and their `Identity`; not `fields.INPUTS`), `applier.py` (stage 2: the

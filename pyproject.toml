@@ -185,7 +185,7 @@ forbidden_modules = [
     "simcore.core.physics", "simcore.core.readonly", "simcore.core.reductions", "simcore.core.regions",
     "simcore.core.scene",
     "simcore.core.stepping", "simcore.core.stimuli", "simcore.core.stimuli.lanes", "simcore.core.text_tables",
-    "simcore.core.topology", "simcore.core.window", "simcore.core.writers",
+    "simcore.core.topology", "simcore.core.window", "simcore.core.writers", "simcore.core.world_of_inputs",
 ]  # fmt: skip
 as_packages = false
 allow_indirect_imports = true
@@ -223,7 +223,7 @@ forbidden_modules = [
     "simcore.core.imagination", "simcore.core.inputs", "simcore.core.law", "simcore.core.materials", "simcore.core.physics",
     "simcore.core.readonly", "simcore.core.reductions", "simcore.core.regions",
     "simcore.core.scene", "simcore.core.schema",
-    "simcore.core.simulation",
+    "simcore.core.simulation", "simcore.core.world_of_inputs",
     "simcore.core.stepping", "simcore.core.stimuli", "simcore.core.stimuli.lanes", "simcore.core.tick_digest",
     "simcore.core.topology", "simcore.core.window",
     "simcore.core.work", "simcore.core.world", "simcore.core.writers",
