@@ -2,7 +2,7 @@
 
 A `Checkpoint` is a frozen value holding everything the per-tick digest (§9) and the caches (§7) read at rest between
 ticks: the cells, the region table and topology version, the debris pool and its air fill, the sources, the fuel store
-(no digest member covers it until the digest commit), `source_exposure`, the tick and the state members' digests, and
+(the digest's member 10), `source_exposure`, the tick and the state members' digests, and
 the frame the run last published. It has no file format; step 9's save serializes it (O113). `Simulation.checkpoint`
 takes one and `Simulation.restore` adopts one at its own tick. The cells' arrays are read-only, so a checkpoint shares
 them with the world it was taken from rather than copying them; the next window copies them, as it copies any owner.
@@ -53,6 +53,9 @@ class Checkpoint:
     closed: tuple[Share, ...]  # source_exposure's closed segments, by key and then tick
     frame: Frame  # the frame the run last published: immutable, republished as the restored run's first
     members: tuple[Member, ...]  # the state members' digests (§9), in member order, taken from this state
+    # The fuel store at rest (fire_solid §1.1). Restore given documents checks its shape against them (its world
+    # limits and density columns); its tables, counter and version are member 10's, so a forged one fails the digests.
+    fuel: FuelSnapshot
     # What the run's world was built from (`inputs.Identity`), or None for a world built without its documents: a
     # restored world inherits it, so a later segment's header names its run's documents (O152; step 6c delta, D1).
     named: Identity | None = None
@@ -63,10 +66,6 @@ class Checkpoint:
     # them for readers outside the core (the save at step 9, the encoder in `simcore.protocol`), and this field with
     # them (PR (2) review, Architecture S4).
     bodies: object = None
-    # The fuel store at rest (fire_solid §1.1), or None for a world without one. Restore given documents checks its
-    # shape against them; until the digest commit (6.0b PR (2), after O275) no member digest covers its tables or
-    # version, so restore adopts those unchecked, and that commit adds their members (reviews Wd1, Ad3).
-    fuel: FuelSnapshot | None = None
 
     def check(self) -> None:
         """Refuse a checkpoint whose parts disagree with each other where the member digests can't see it (the
@@ -97,8 +96,7 @@ class Checkpoint:
             topology_version=self.topology_version,
             debris=self.debris,
         )
-        fuel = FuelStore.restored(self.fuel) if self.fuel is not None else None
-        return World(grid, limits=self.limits, sources=self.sources, fuel=fuel)
+        return World(grid, limits=self.limits, sources=self.sources, fuel=FuelStore.restored(self.fuel))
 
     def exposure(self) -> SourceExposure:
         return SourceExposure.restored(start=self.exposure_start, live=self.live, closed=self.closed)

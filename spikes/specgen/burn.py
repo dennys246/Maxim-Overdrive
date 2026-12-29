@@ -18,9 +18,10 @@ from typing import Any
 import numpy as np
 import protocol
 
-from maxim_overdrive.data import action_limits
+from maxim_overdrive.data import action_limits, fuel_catalogue
 from simcore.core import reductions
 from simcore.core.body.needs.registry import NeedRegistry
+from simcore.core.fuel import FuelStore
 from simcore.core.imagination import parse
 from simcore.core.intents import Ignite, LogRecord
 from simcore.core.simulation import SimConfig, Simulation
@@ -47,7 +48,7 @@ def solid_in_sphere(world: World, name: str) -> int:
 def lit(spec: dict[str, Any]) -> tuple[Simulation, World, Any]:
     """The spec imagined in a fresh world and the ignite applied after it on tick 1: the simulation, its world and the
     ignite's outcome (a refused imagine leaves nothing to ignite, so the ignite is refused too)."""
-    world = World(protocol.empty_grid(), limits=action_limits())
+    world = World(protocol.empty_grid(), limits=action_limits(), fuel=FuelStore.of(fuel_catalogue()))  # no fuel
     sim = Simulation(world, config=CONFIG, needs=NeedRegistry(tick_us=CONFIG.tick_us))  # no bodies, no needs
     thing = parse(spec, protocol.OFFSET_M, world.limits.imagine)
     fire = Ignite(POWER_W, RADIUS_M)

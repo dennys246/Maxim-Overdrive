@@ -16,6 +16,7 @@ from simcore.adapters.loaders import read_recipe_documents, read_yaml
 from simcore.core.checkpoint import Checkpoint
 from simcore.core.config import T3
 from simcore.core.fuel import FuelSnapshot
+from simcore.core.fuel_rows import frozen_columns
 from simcore.core.inputs import Entry, Identity, WorldDocuments, WorldInputs
 from simcore.core.inputs import build as build_at
 from simcore.core.refusals import RefusalCode, Refused
@@ -288,7 +289,6 @@ def test_a_world_with_fuel_runs_with_its_fuel_in_the_store() -> None:
     the region its entry names, and a checkpoint and its restore carry the store as it was (review Wd6)."""
     sim = _world(_fuelled())
     taken = sim.checkpoint().fuel
-    assert taken is not None
     assert taken.version == 1
     objects = taken.tables.objects
     assert objects["object_id"].tolist() == [1]
@@ -303,7 +303,6 @@ def test_a_world_with_fuel_runs_with_its_fuel_in_the_store() -> None:
 
 def test_a_world_whose_scene_has_no_fuel_holds_an_empty_store() -> None:
     fuel = _world(_with(recipes=tuple(read_recipe_documents(RECIPES)))).checkpoint().fuel
-    assert fuel is not None
     assert (fuel.version, fuel.tables.objects_count) == (0, 0)
 
 
@@ -334,8 +333,8 @@ def test_fuel_overlapping_fuel_refuses_the_world_at_construction() -> None:
     assert "overlaps fuel object 1" in str(caught.value)  # the stick, not a solid (review To3)
 
 
-def _forged(fuel: FuelSnapshot | None) -> Checkpoint:
-    return replace(_world(_fuelled()).checkpoint(), fuel=fuel)
+def _forged(fuel: object) -> Checkpoint:
+    return replace(_world(_fuelled()).checkpoint(), fuel=cast(FuelSnapshot, fuel))
 
 
 @pytest.mark.parametrize(
@@ -350,9 +349,8 @@ def test_a_restore_refuses_a_fuel_store_its_documents_do_not_build(
     forge: Callable[[FuelSnapshot], FuelSnapshot | None],
 ) -> None:
     """Restore checks the store's shape against the documents' catalogue: present, its world limits, its density
-    columns (reviews Wo1, To2, Eo1, Do2). Its tables are the digest commit's to check."""
+    columns (reviews Wo1, To2, Eo1, Do2). Its tables, counter and version are member 10's (below)."""
     taken = _world(_fuelled()).checkpoint().fuel
-    assert taken is not None
     assert len(set(taken.components)) > 1  # so reversing them changes them
     with pytest.raises(Refused, match="fuel store") as caught:
         Simulation.restore(_forged(forge(taken)), documents=_fuelled())
@@ -426,9 +424,8 @@ def test_a_restore_refuses_a_fuel_store_of_the_wrong_type_and_never_crashes(
     """Review Td1: a forged snapshot of the wrong type, or with a field of the wrong type, is refused as
     content_mismatch before anything compares it, never an AttributeError or an ambiguous array truth."""
     taken = _world(_fuelled()).checkpoint().fuel
-    assert taken is not None
     with pytest.raises(Refused, match="fuel store") as caught:
-        Simulation.restore(_forged(forge(taken)), documents=_fuelled())  # type: ignore[arg-type]
+        Simulation.restore(_forged(forge(taken)), documents=_fuelled())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 
@@ -436,7 +433,6 @@ def test_the_hostile_snapshot_can_be_built_twice_and_each_reaches_the_check() ->
     """Review Ef1: the helper changes no class, so a second build in one process is refused by restore's type check as
     the first is, never by the dataclass's own __init__ before it gets there."""
     taken = _world(_fuelled()).checkpoint().fuel
-    assert taken is not None
     for _ in range(2):
         hostile = _hostile_snapshot(taken)
         with pytest.raises(RuntimeError, match="limits raise"):
@@ -444,6 +440,57 @@ def test_the_hostile_snapshot_can_be_built_twice_and_each_reaches_the_check() ->
         with pytest.raises(Refused, match="fuel store") as caught:
             Simulation.restore(_forged(hostile), documents=_fuelled())
         assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def _column(snapshot: FuelSnapshot, table: str, name: str, edit: Callable[[np.ndarray], None]) -> FuelSnapshot:
+    """``snapshot`` with one column of one table changed by ``edit``, on a writable copy."""
+    tables = snapshot.tables
+    columns = dict(getattr(tables, table))
+    column = columns[name].copy()
+    edit(column)
+    columns[name] = column
+    changed: dict[str, Any] = {table: frozen_columns(columns)}
+    return replace(snapshot, tables=replace(tables, **changed))
+
+
+def _bump(column: np.ndarray) -> None:
+    column.flat[0] += 1
+
+
+@pytest.mark.parametrize(
+    "forge",
+    [
+        pytest.param(lambda s: _column(s, "objects", "removed_kg", _bump), id="an object's column"),
+        pytest.param(lambda s: _column(s, "segments", "area", _bump), id="a segment's column"),
+        pytest.param(lambda s: _column(s, "nodes", "t_k", _bump), id="a node's temperature"),
+        pytest.param(lambda s: _column(s, "nodes", "density", _bump), id="a node's density"),
+        pytest.param(lambda s: replace(s, tables=replace(s.tables, next_object_id=9)), id="the counter"),
+        pytest.param(lambda s: replace(s, tables=replace(s.tables, area_m2=s.tables.area_m2 * 2)), id="the surface"),
+        pytest.param(lambda s: replace(s, version=s.version + 1), id="the version"),
+    ],
+)
+@pytest.mark.parametrize("with_documents", [False, True], ids=["alone", "with its documents"])
+def test_a_restore_refuses_a_fuel_store_its_digests_do_not_hold(
+    forge: Callable[[FuelSnapshot], FuelSnapshot], with_documents: bool
+) -> None:
+    """The digest commit (6.0b; reviews Wd1, Ad3, Wo1): member 10 holds every fuel column, the object counter, the
+    fuel surface and the store's version, so a checkpoint whose store was changed after its digests were taken is
+    refused, with or without its documents, before anything is adopted. Each forge here passed restore before raw-4.
+    """
+    taken = _world(_fuelled()).checkpoint().fuel
+    assert (taken.version, taken.tables.objects_count) == (1, 1)  # construction's one commit, one stick
+    checkpoint = _forged(forge(taken))
+    with pytest.raises(ValueError, match="does not match its digests"):
+        Simulation.restore(checkpoint, documents=_fuelled() if with_documents else None)
+    assert Simulation.restore(_forged(taken)).tick == checkpoint.tick  # the same checkpoint, unforged, restores
+
+
+@pytest.mark.parametrize("fuel", [None, {"tables": None}], ids=["none", "a dict"])
+def test_a_restore_without_documents_refuses_a_checkpoint_with_no_fuel_store(fuel: object) -> None:
+    """Every world holds a store (O290), so a checkpoint without one is no world's (review Wd2), refused before
+    anything reads it even when no documents are given to check it against."""
+    with pytest.raises(TypeError, match="a FuelSnapshot"):
+        Simulation.restore(_forged(fuel))
 
 
 # -- O286 (owner, 2026-12-24): a citation is no part of a world's identity, a value is -------------------------------

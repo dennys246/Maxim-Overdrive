@@ -444,11 +444,22 @@ def test_3as_golden_reads_but_its_world_is_refused():
     """5b PR (3a)'s golden (sha256/raw-3, recorded before 3b), kept byte for byte (code round Wire W-6, Executor S3),
     reads whole, and replay refuses it before any tick, naming what 3b changed: the content (the archetype's v3 with
     Ar/AD, the tissue reservoir, warmth's file), the laws (tissue and warmth join the tuple) and the registry (their
-    fields), and what 6.0b changed: the scene (v3's fuel entries)."""
+    fields), and what 6.0b changed: the scene (v3's fuel entries) and the scheme (raw-4's member 10)."""
     log = read_log(read_log_text(REPLAY / "v2" / "alley-3a.log"))
     assert (len(log.batches), log.header.doc["tick_digest"]) == (74, "sha256/raw-3")
-    with pytest.raises(Refused, match=r"not the log's: content, laws, registry, scene$") as caught:
+    with pytest.raises(Refused, match=r"not the log's: content, laws, registry, scene, tick_digest$") as caught:
         replay(log, start(config=log.header.config), environment=capture())
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_the_last_raw_3_golden_reads_but_its_world_is_refused():
+    """The golden as 3b and 6.0b's scene left it (sha256/raw-3), kept byte for byte, reads whole; replay refuses it
+    before any tick, naming exactly what 6.0b's digest commit changed: the registry (the fuel tables written by
+    Topology, `fuel_pending` retired) and the scheme (member 10, the fuel store; O219)."""
+    log = read_log(read_log_text(REPLAY / "v2" / "alley-raw3.log"))
+    assert (len(log.batches), log.header.doc["tick_digest"]) == (74, "sha256/raw-3")
+    with pytest.raises(Refused, match=r"not the log's: registry, tick_digest$") as caught:
+        replay(log, start(config=log.header.config, needs=SHIPPED_NEEDS), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 

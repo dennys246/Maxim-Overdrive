@@ -420,17 +420,17 @@ For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd
 - **Simulation owns the store:** done. The world holds it (fire_solid §1.1), built from the catalogue
   (`FuelStore.of`, A7); construction commits its draft, and a checkpoint carries its snapshot (Wd6). Readers get a
   snapshot (`World.fuel`, O290), never the store.
-- **The digest commit (after O275):** the registry declares Topology the fuel tables' writer, `FuelDraft` takes its
-  token and `fuel_pending` retires (A2), each read by a test; `fields.py`'s docstring then says so. Its members cover
-  the fuel tables and version: `StateDigest.rest` and `update` take the store, keyed on `FuelStore.version` (Do3).
-  Until then `Simulation.restore` checks only the store's shape against its documents (present, limits, components;
-  Wo1, To2, Eo1, Do2) and adopts its tables and version unchecked. Replay's tick digests then see the fuel tables
-  (tests: a restore with one fuel column changed, or its version, is refused; the hash-seed test's fuel scenario,
-  Do1, then reads the tick digests). The fuel catalogue becomes required (`from_scene`, `World`), so every world
-  holds a store and two fuel-less worlds digest alike (Ao2, O290).
+- **The digest commit (after O275):** done (`sha256/raw-4`, O219). The registry declares Topology the fuel tables'
+  writer, `FuelDraft.append` takes its token and `fuel_pending` retired (A2). Member 10 holds every fuel column, the
+  counter, the surface and the version, keyed on `FuelStore.version` in `StateDigest.rest` and `update` (Do3), so a
+  restore refuses a forged column, counter, surface or version, with or without its documents (Wo1, Wd1, Ad3); the
+  hash-seed test's fuel scenario reads the tick digests (Do1). The fuel catalogue is required (`from_scene`,
+  `World`, `Checkpoint`), so every world holds a store and fuel-less worlds of one catalogue digest member 10 alike
+  (Ao2, O290); a checkpoint without one is refused, documents or none (Wd2).
 - **A loader of stored fuel tables (checkpoint, save):** the nodes' density width and an unknown stored kind
-  (`placement_of`) get coded refusals, and their gate rows move from `no input` to `meets` (Td2); a checkpoint
-  without a fuel store, from a run whose documents give one, is refused even when restored without documents (Wd2).
+  (`placement_of`) get coded refusals, and their gate rows move from `no input` to `meets` (Td2); a stored
+  checkpoint without a fuel store gets one too (Wd2; in memory, restore's type check refuses it since the digest
+  commit).
   It builds the stored `FuelSnapshot` and its `WorldLimits` through their constructors (`WorldLimits.from_document`),
   never past them: `Simulation.restore`'s type check refuses a wrong type, but a value forged past its constructor
   (`object.__new__`) still crashes its comparison (a test: a malformed stored limit gets a coded refusal; Te1).

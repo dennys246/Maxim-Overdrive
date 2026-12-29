@@ -19,6 +19,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 import numpy.typing as npt
 
+from simcore.core.fields import TOPOLOGY
 from simcore.core.fuel_catalogue import FuelCatalogue
 from simcore.core.fuel_geometry import OVERLAP_TOLERANCE_UM, solid_of
 from simcore.core.fuel_rows import (
@@ -40,6 +41,7 @@ from simcore.core.overlap import Solid
 from simcore.core.overlap_index import OverlapIndex
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.world_limits import WorldLimits
+from simcore.core.writers import UndeclaredWriter, holds
 
 
 @dataclass(frozen=True)
@@ -146,7 +148,8 @@ def appended(tables: Tables, rows: Rows) -> Tables:
 
 
 class FuelDraft:
-    """The store as the open window's one writer, Topology, changes it. Only `FuelStore.draft` makes one."""
+    """The store as the open window's one writer, Topology, changes it (its token, `append`). Only `FuelStore.draft`
+    makes one."""
 
     def __init__(self, tables: Tables, limits: WorldLimits, components: tuple[str, ...]) -> None:
         self.tables, self._limits, self._components = tables, limits, components
@@ -173,9 +176,12 @@ class FuelDraft:
         self._refuse_overlap(rows)
         return rows
 
-    def append(self, rows: Rows, *, region_id: int) -> None:
-        """Append rows `admit` returned, in the region Topology named for them. Nothing may come between: rows admitted
+    def append(self, rows: Rows, *, region_id: int, token: object) -> None:
+        """Append rows `admit` returned, in the region Topology named for them, by Topology alone: ``token`` is its
+        writer's token, the tables' one runtime writer in the field registry. Nothing may come between: rows admitted
         against another state of the tables are refused."""
+        if not holds(token, TOPOLOGY):
+            raise UndeclaredWriter(f"the fuel tables are written by Topology alone, holding its token, not {token!r}")
         if int(rows.objects["object_id"][0]) != self.next_object_id:  # any append since has moved the id
             raise TypeError("these rows were admitted against another state of the fuel tables")
         objects = dict(rows.objects) | {"region_id": np.array([region_id], dtype="<u2")}

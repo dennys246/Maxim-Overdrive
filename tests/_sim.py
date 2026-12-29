@@ -9,9 +9,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 
+from maxim_overdrive import data
 from simcore.core import imagination
 from simcore.core.applier import Outcome
 from simcore.core.body.needs.registry import NeedRegistry
+from simcore.core.fuel import FuelStore
+from simcore.core.fuel_catalogue import FuelCatalogue
 from simcore.core.intents import RECORD_KIND_OF, Action, LogRecord
 from simcore.core.law import Law
 from simcore.core.limits import ActionLimits
@@ -20,6 +23,15 @@ from simcore.core.physics import DEFAULT_LAWS
 from simcore.core.scene import Scene
 from simcore.core.simulation import T3, SimConfig, Simulation, TickReport
 from simcore.core.world import World
+
+# The game's fuel catalogue, which has no recipe: what a test world without fuel is built with (every world holds a
+# fuel store, O290).
+SHIPPED_FUEL = data.fuel_catalogue()
+
+
+def no_fuel() -> FuelStore:
+    """A new, empty fuel store of the game's catalogue, for a test that builds a `World` itself."""
+    return FuelStore.of(SHIPPED_FUEL)
 
 
 def make(
@@ -30,9 +42,12 @@ def make(
     limits: ActionLimits,
     config: SimConfig = T3,
     laws: Sequence[Law] = DEFAULT_LAWS,
+    catalogue: FuelCatalogue = SHIPPED_FUEL,
 ) -> Simulation:
     needs = no_needs(config)
-    return Simulation.from_scene(scene, materials, dx_m=dx_m, config=config, limits=limits, needs=needs, laws=laws)
+    return Simulation.from_scene(
+        scene, materials, dx_m=dx_m, config=config, limits=limits, needs=needs, catalogue=catalogue, laws=laws
+    )
 
 
 def no_needs(config: SimConfig = T3) -> NeedRegistry:

@@ -7,10 +7,10 @@ a declared writer holding its token (`simcore.core.writers`). Each input names i
 Every reader takes its fields from here (§6): the cell store makes one array per cell field, a published frame carries
 each, the snapshot draws each field's channels (`simcore.protocol.encoding`, which owns the channels' names, O119) and
 the per-tick digest hashes each digested one (`simcore.core.tick_digest`), so a field added here appears in all four.
-The keyed fuel tables (fire_solid §1.1) are declared reserved since 6.0a, as world_model §7 reserves its channels:
-named, typed and owned here. 6.0b's `FuelStore` stores them (PR (2)); they have no writer here until the commit
-that gives Topology the store's token (6.0b PR (2)'s digest commit, after O275). The body tables (5b) and the
-save's column (step 9) join as their steps land.
+The keyed fuel tables (fire_solid §1.1), declared reserved at 6.0a as world_model §7 reserves its channels, are
+6.0b's `FuelStore`'s: Topology writes them, holding its token (`FuelDraft.append`), and the digest hashes them as its
+member 10. `fuel_contact`, derived, stays reserved until contact (6.0b PR (6)). The body tables (5b) and the save's
+column (step 9) join as their steps land.
 """
 
 from __future__ import annotations
@@ -171,16 +171,19 @@ FIELDS = (
     # books them as it destroys; a checkpoint's loader restores them; construction destroys nothing.
     FieldSpec("debris_pool", "table keyed by material id", "-", "pool", True, True, (TOPOLOGY, LOADER)),
     FieldSpec("air_fill", "kg and J", "-", "pool", True, True, (TOPOLOGY, LOADER)),
-    # fire_solid §1.1's keyed tables, reserved (6.0a): `contact` is derived (F15), so neither saved nor digested
+    # fire_solid §1.1's keyed tables: Topology inserts an object's rows (§1.4), and a checkpoint's loader restores
+    # them (sim_core §2); construction inserts through Topology. `contact` is derived (F15), so neither saved nor
+    # digested, and reserved until contact (6.0b PR (6)).
     *(
-        FieldSpec(name, f"table keyed by {key}", "-", "fuel table", saved, saved, (), reserved=True)
-        for name, key, saved in (
-            ("fuel_objects", "object_id u32", True),
-            ("fuel_segments", "(object_id, seg)", True),
-            ("fuel_nodes", "(object_id, seg, part, node)", True),
-            ("fuel_contact", "(cell, object_id, seg)", False),
-            ("fuel_pending", "object_id u32", True),
+        FieldSpec(name, f"table keyed by {key}", "-", "fuel table", True, True, (TOPOLOGY, LOADER))
+        for name, key in (
+            ("fuel_objects", "object_id u32"),
+            ("fuel_segments", "(object_id, seg)"),
+            ("fuel_nodes", "(object_id, seg, part, node)"),
         )
+    ),
+    FieldSpec(
+        "fuel_contact", "table keyed by (cell, object_id, seg)", "-", "fuel table", False, False, (), reserved=True
     ),
     # sem_stimuli.md §7.1's seams, reserved by the SEM 5a half (O177). The exchange is contact's two-rate flux, booked
     # antisymmetrically (world_model §4): written by contact each tick it runs and read by the solid law at its physics

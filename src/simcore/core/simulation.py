@@ -34,6 +34,8 @@ from simcore.core.config import T3, SimConfig
 from simcore.core.digest import digest
 from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
+from simcore.core.fuel import FuelSnapshot
+from simcore.core.fuel_catalogue import FuelCatalogue
 from simcore.core.geometry import whole_micrometres
 from simcore.core.inputs import Identity, WorldDocuments, build
 from simcore.core.intents import LogRecord, Record
@@ -56,7 +58,7 @@ __all__ = ["T3", "Clock", "SimConfig", "Simulation", "TickReport"]
 @dataclass(frozen=True)
 class TickReport:
     """What one tick did (sim_core.md §4): its records' outcomes in key order (each with its loads' effects), whether
-    physics ran, its substeps, the work counters (§10) and the tick's digest (§9, ``sha256/raw-3``, 32 bytes).
+    physics ran, its substeps, the work counters (§10) and the tick's digest (§9, ``sha256/raw-4``, 32 bytes).
     Host-side: never a stimulus."""
 
     tick: int
@@ -129,6 +131,8 @@ class Simulation:
             world_of_inputs.check_documents(build(documents, tick_us=checkpoint.config.tick_us), checkpoint)
         if not isinstance(checkpoint.bodies, BodySnapshot):  # the checkpoint carries it without reading it
             raise TypeError(f"a checkpoint's bodies are a BodySnapshot, got {type(checkpoint.bodies).__name__}")
+        if type(checkpoint.fuel) is not FuelSnapshot:  # every world has a store (O290); member 10 checks its tables
+            raise TypeError(f"a checkpoint's fuel is a FuelSnapshot, got {type(checkpoint.fuel).__name__}")
         sim = cls.__new__(cls)
         cls._adopt(  # the class initialising its own new instance, as __init__ would
             sim,
@@ -187,7 +191,7 @@ class Simulation:
         self._feed = FrameFeed(first)
         self._frames = FrameView(self._feed)
         self._digest = StateDigest()
-        self._digest.update(world.grid, exposure, body_members(body), tick=tick - 1, records=())  # the last tick's end
+        self._digest.update(world.grid, exposure, body_members(body), fuel=world.fuel, tick=tick - 1, records=())
         if members is not None and self._state_members() != members:
             raise ValueError("the checkpoint's state does not match its digests (sim_core.md §9)")
         physics.warm(exposure.values())
@@ -203,6 +207,7 @@ class Simulation:
         config: SimConfig,
         limits: ActionLimits,
         needs: NeedRegistry,
+        catalogue: FuelCatalogue,
         laws: Sequence[Law] = DEFAULT_LAWS,
         rows: Sequence[Row] = (),
         body: BodyContent | None = None,
@@ -210,9 +215,9 @@ class Simulation:
         """The scene voxelized at ``dx_m``, published as frame 0. Tick 0 is construction: it runs no physics.
         ``laws`` is the law tuple (§5), the default in shipped play; the splitting bar runs it reversed (§11 bar 3).
         ``body`` is what bodies and items are made from (none: no body can join, and the scene places no item).
-        The world holds no fuel store, so a scene with fuel entries raises TypeError (`from_documents` builds one
-        from the documents' catalogue). Every law's caches are built here, eagerly, at rest (§2)."""
-        world = world_of_inputs.constructed(scene, materials, dx_m=dx_m, limits=limits, catalogue=None)
+        ``catalogue`` builds the world's fuel store, which every world holds (O290), and judges the scene's fuel.
+        Every law's caches are built here, eagerly, at rest (§2)."""
+        world = world_of_inputs.constructed(scene, materials, dx_m=dx_m, limits=limits, catalogue=catalogue)
         return cls(world, config=config, needs=needs, laws=laws, rows=rows, body=body)
 
     @classmethod
@@ -302,7 +307,7 @@ class Simulation:
         counts other work on its next ticks than this one, so it is refused until the next tick (delta DD1). Hashing
         here touches none of this simulation's digests or counters."""
         fresh = StateDigest()
-        fresh.rest(self._world.grid, self._exposure, body_members(self._body))
+        fresh.rest(self._world.grid, self._exposure, body_members(self._body), fuel=self._world.fuel)
         if fresh.members() != self._state_members():
             raise ValueError("the state changed since the last tick ended: take a checkpoint after the next tick")
         return take(
@@ -346,7 +351,8 @@ class Simulation:
                 # tick of fires alone moved none. Either way the caches still hold what it built: bring them back to
                 # the restored state at rest, so a retry counts the work an uninterrupted run counts (§7, §10).
                 self._physics.warm(self._exposure.values())
-                self._digest.rest(self._world.grid, self._exposure, body_members(self._body))  # at rest, no tick (§9)
+                world = self._world  # at rest, no tick (§9)
+                self._digest.rest(world.grid, self._exposure, body_members(self._body), fuel=world.fuel)
                 raise
         after = self._physics.builds()
         work.rebuilds.update({name: n - before.get(name, 0) for name, n in after.items()})
@@ -376,7 +382,7 @@ class Simulation:
         grid = self._world.grid
         rows = [outcome_row(i, o, _lifecycle(r)) for i, (r, o) in enumerate(zip(batch, outcomes, strict=True))]
         work.digest_bytes_hashed += self._digest.update(
-            grid, self._exposure, body_members(self._body), tick=tick, records=rows
+            grid, self._exposure, body_members(self._body), fuel=self._world.fuel, tick=tick, records=rows
         )
         hashed = self._digest.tick_digest(tick, grid.topology_version)
         work.digest_bytes_hashed += hashed.nbytes

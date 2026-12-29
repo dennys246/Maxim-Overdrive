@@ -119,19 +119,14 @@ def seeded(scenario: str, dx_m: float) -> str:
 
 
 def fuel_digest(dx_m: float) -> str:
-    """The fuel store a world builds from documents with six sticks, every column's shape, dtype and bytes: no tick
-    digest covers the fuel until raw-4 (Determinism review Do1). Plant: the fuel requests ordered through a set of
-    their regions in `scene_fuel.requests`, and a seed disagrees (red)."""
+    """The tick digests of a world built from documents with six sticks, over its first ticks: member 10 (sim_core §9)
+    holds the fuel store's every column, so they cover its construction (Determinism review Do1, which until raw-4
+    hashed the columns here). Plant: the fuel requests ordered through a set of their regions in
+    `scene_fuel.requests`, and a seed disagrees (red)."""
     docs = fuelled_documents(SIX_STICKS)
-    fuel = Simulation.from_documents(docs, dx_m=dx_m, config=T3, needs=no_needs(T3)).checkpoint().fuel
-    assert fuel is not None
-    assert fuel.tables.objects_count == len(SIX_STICKS)
-    h = hashlib.sha256()
-    for table in (fuel.tables.objects, fuel.tables.segments, fuel.tables.nodes):
-        for name, column in table.items():
-            h.update(f"{name}{column.shape}{column.dtype.str}".encode())
-            h.update(column.tobytes())
-    return h.hexdigest()
+    sim = Simulation.from_documents(docs, dx_m=dx_m, config=T3, needs=no_needs(T3))
+    assert world_of(sim).fuel.tables.objects_count == len(SIX_STICKS)
+    return " ".join(sim.step(()).digest.hex() for _ in range(3))
 
 
 @pytest.mark.parametrize(

@@ -16,12 +16,14 @@ import pytest
 from simcore.core import fields, imagination, topology
 from simcore.core.exposure import SourceExposure
 from simcore.core.fields import CONSTRUCTION, LOADER, FieldSpec
+from simcore.core.fuel import FuelStore
 from simcore.core.grid import MaterialGrid
 from simcore.core.intents import Ignite, Strike
 from simcore.core.refusals import RefusalCode
 from simcore.core.regions import RegionEntry
 from simcore.core.simulation import T3, Simulation
 from simcore.core.tick_digest import (
+    FUEL_STORE,
     REFUSAL_NUMBER,
     SCHEME,
     Member,
@@ -29,18 +31,22 @@ from simcore.core.tick_digest import (
     StateDigest,
     array_member,
     combine,
+    fuel_members,
     record_member,
 )
 from simcore.core.world import HeatSource, World
 from simcore.protocol.encoding import snapshot
-from tests._sim import imagine, no_needs, record, world_of
+from tests._fuel import COMPONENTS, SIX_STICKS, empty_store, fuelled_documents
+from tests._sim import imagine, no_fuel, no_needs, record, world_of
 from tests.test_determinism import FIRE_W, LIMITS, MATERIALS, SCENE
 
 IGNITE = Ignite(power_w=FIRE_W, radius_m=0.3)
 
 
-def _sim(dx_m: float = 0.2, sources: Mapping[str, HeatSource] | None = None) -> Simulation:
-    world = World(SCENE.build(MATERIALS, dx_m=dx_m), limits=LIMITS, sources=sources)
+def _sim(
+    dx_m: float = 0.2, sources: Mapping[str, HeatSource] | None = None, fuel: FuelStore | None = None
+) -> Simulation:
+    world = World(SCENE.build(MATERIALS, dx_m=dx_m), limits=LIMITS, sources=sources, fuel=fuel or no_fuel())
     return Simulation(world, config=T3, needs=no_needs(T3))
 
 
@@ -99,8 +105,9 @@ def test_refusal_numbers_follow_the_append_only_enum_from_one():
 # record's: no float the laws compute). Recorded at step 6a (re-recorded in its round-1 fold, when member 4 gained each
 # region's solid flag; at 5b PR 2 for `sha256/raw-2`: a record row's actor and reason, and members 6, 7 and 9; and for
 # `sha256/raw-3`, member 4's debris pool and air fill, O251; at 5b PR (3b), member 8's `tissue.skin`, a body law's
-# field, registered in every world, then member 8 as `<f8` arrays, O275); a change is a digest break (sim_core.md §12).
-GOLDEN_TICK_1 = "d73c1aa5bbbe2bb4598e7ca9f8469e8f087cfba208dcc02cea55d54003c534fe"
+# field, registered in every world, then member 8 as `<f8` arrays, O275; at 6.0b for `sha256/raw-4`, member 10, the fuel
+# store, empty here, O219); a change is a digest break (sim_core.md §12).
+GOLDEN_TICK_1 = "f0d9b4cd975e4932846f561d476eaef7ec20232b2bf4a1de8c06d79dc4353733"
 
 
 def test_the_digest_of_one_tick_is_its_golden_bytes():
@@ -243,7 +250,7 @@ def test_a_regions_solidity_is_in_its_member():
 
 def _regions_member(grid: MaterialGrid) -> Member:
     held = StateDigest()
-    held.rest(grid, SourceExposure({}, tick=1), ())
+    held.rest(grid, SourceExposure({}, tick=1), (), fuel=no_fuel().snapshot())
     return {m.name: m for m in held.members()}["regions"]
 
 
@@ -256,12 +263,68 @@ def test_every_digested_registry_field_is_a_member_and_every_saved_one_a_checkpo
     # cell field is one the checkpoint's `fields` holds.
     sim = _sim()
     checkpoint = sim.checkpoint()
-    members = {m.name for m in checkpoint.members}
+    # A fuel table is digested column by column (member 10), each member named `<table>.<column>`.
+    members = {m.name.partition(".")[0] if m.name.startswith("fuel_") else m.name for m in checkpoint.members}
     live = [f for f in fields.FIELDS if not f.reserved]
     digested = {f.name for f in live if f.digested}
     assert digested <= members
     assert members & {f.name for f in fields.FIELDS} <= digested
-    slot = {"regions": "regions", "debris_pool": "debris", "air_fill": "debris"}  # each non-cell field's slot
+    fuel = dict.fromkeys(("fuel_objects", "fuel_segments", "fuel_nodes"), "fuel")
+    slot = {"regions": "regions", "debris_pool": "debris", "air_fill": "debris", **fuel}  # each non-cell field's slot
     slots = {f.name for f in dataclasses.fields(checkpoint)}
     cells = {f.name for f in fields.cell_fields()}
     assert all(f.name in checkpoint.fields if f.name in cells else slot.get(f.name) in slots for f in live if f.saved)
+
+
+# -- member 10, the fuel store (6.0b's digest commit, O219) -----------------------------------------------------------
+
+
+def _fuel(members: Mapping[str, Member]) -> dict[str, Member]:
+    return {name: m for name, m in members.items() if name.startswith("fuel_")}
+
+
+def test_member_10_is_every_fuel_column_in_table_order_then_the_store_record_last():
+    store = no_fuel()
+    names = [name for name, _ in fuel_members(store.snapshot())]
+    t = store.tables
+    columns = [f"{table}.{c}" for table, cols in (("fuel_objects", t.objects), ("fuel_segments", t.segments),
+               ("fuel_nodes", t.nodes)) for c in cols]  # fmt: skip
+    assert names == [*columns, FUEL_STORE]
+    assert list(_members(_sim()))[-len(names) :] == names  # after the body members, 6 to 9
+
+
+def test_the_store_record_holds_the_counter_the_surface_and_the_version():
+    snap = no_fuel().snapshot()
+    (store,) = [make for name, make in fuel_members(snap) if name == FUEL_STORE]
+    assert store().member == record_member(FUEL_STORE, [(1, 0.0, 0)]).member
+
+
+def test_every_fuel_free_world_of_one_catalogue_digests_member_10_alike_and_its_other_members_ignore_the_store():
+    """Ao2 (O290): every world holds a store, so two fuel-free worlds of one catalogue hash the same member 10 however
+    they differ elsewhere; and a store of another chemistry (its nodes' density another width) moves member 10
+    alone: no member before it reads the store."""
+    shipped, here = _members(_sim()), _members(_sim(dx_m=0.1))
+    assert _fuel(shipped) == _fuel(here)
+    assert shipped["material"] != here["material"]
+    other = _members(_sim(fuel=empty_store()))
+    assert len(COMPONENTS) > 0  # the shipped chemistry has none: the density columns differ in width
+    moved = {name for name in shipped if shipped[name] != other[name]}
+    assert moved == {"fuel_nodes.density"}
+
+
+def test_a_world_with_fuel_moves_member_10_and_a_tick_that_leaves_the_store_rehashes_none_of_it():
+    """Member 10 is keyed on the store's version (sim_core §9): construction's commit moved it, and the ticks after,
+    which change no fuel, reuse every one of its digests."""
+    sim = Simulation.from_documents(fuelled_documents(SIX_STICKS), dx_m=0.2, config=T3, needs=no_needs(T3))
+    empty = Simulation.from_documents(fuelled_documents([]), dx_m=0.2, config=T3, needs=no_needs(T3))
+    before = _fuel(_members(sim))
+    assert {n for n in before if before[n] != _fuel(_members(empty))[n]} == set(before)  # every part, even the kinds
+    held = StateDigest()
+    world = world_of(sim)
+    held.rest(world.grid, SourceExposure({}, tick=1), (), fuel=world.fuel)
+    assert held.rest(world.grid, SourceExposure({}, tick=1), (), fuel=world.fuel) == 0
+    snap = world.fuel
+    moved = dataclasses.replace(snap, version=snap.version + 1)
+    assert held.rest(world.grid, SourceExposure({}, tick=1), (), fuel=moved) > 0  # the key moved: rehashed
+    after = _fuel({m.name: m for m in held.members()})
+    assert {n for n in after if after[n] != before[n]} == {FUEL_STORE}  # only the version's own record moved

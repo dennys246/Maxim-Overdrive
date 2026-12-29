@@ -14,6 +14,7 @@ from hypothesis import strategies as st
 
 from maxim_overdrive import data
 from simcore.core import fuel, topology
+from simcore.core import scene as scene_module
 from simcore.core.config import T3
 from simcore.core.fuel import FuelDraft, FuelSnapshot, FuelStore, Tables, appended, judge
 from simcore.core.fuel_catalogue import Recipe, first_node_m, node_reach_m
@@ -43,6 +44,7 @@ from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import constructing
 from simcore.core.simulation import Simulation
 from simcore.core.world_limits import WorldLimits
+from simcore.core.writers import UndeclaredWriter
 from tests._fuel import (
     BOARD,
     CATALOGUE,
@@ -273,7 +275,7 @@ def _store(limits: WorldLimits = LIMITS) -> FuelStore:
 
 
 def _insert(draft: FuelDraft, placement: Placement, region_id: int = 9) -> None:
-    draft.append(draft.admit(_new(placement)), region_id=region_id)
+    draft.append(draft.admit(_new(placement)), region_id=region_id, token=topology._TOPOLOGY)
 
 
 def test_an_insert_appends_in_id_order_names_its_region_and_moves_the_counter() -> None:
@@ -341,7 +343,20 @@ def test_rows_admitted_against_another_state_are_refused() -> None:
     stale = draft.admit(_new(_rod_at(0.1)))
     _insert(draft, _rod_at(0.3))
     with pytest.raises(TypeError, match="another state"):
-        draft.append(stale, region_id=1)
+        draft.append(stale, region_id=1, token=topology._TOPOLOGY)
+
+
+@pytest.mark.parametrize("token", [None, object(), "topology", scene_module._CONSTRUCTION])
+def test_only_topologys_token_appends_to_the_fuel_tables(token: object) -> None:
+    """The registry names Topology the fuel tables' one runtime writer (digest commit, A2): an append holding any
+    other token, construction's included, or a look-alike, is refused, and the draft is unchanged."""
+    draft = _store().draft()
+    rows = draft.admit(_new(_rod_at(0.1)))
+    with pytest.raises(UndeclaredWriter, match="Topology alone"):
+        draft.append(rows, region_id=1, token=token)
+    assert draft.tables.objects_count == 0
+    draft.append(rows, region_id=1, token=topology._TOPOLOGY)
+    assert draft.tables.objects_count == 1
 
 
 def test_a_store_holds_its_nodes_densities_one_per_component() -> None:

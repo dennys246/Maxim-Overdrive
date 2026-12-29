@@ -209,7 +209,7 @@ Simulation.frames -> FrameView                                   # the latest pu
 
 ## 9. The per-tick digest
 
-- **Scheme `sha256/raw-3` (O251), two-level,** versioned in the header. Each member has its own SHA-256 over its
+- **Scheme `sha256/raw-4` (O219), two-level,** versioned in the header. Each member has its own SHA-256 over its
   bytes. The tick digest is a SHA-256 over: the scheme tag; the tick and `topology_version`; then, per member in order,
   its name, `dtype.str`, ndim, shape and 32-byte member digest. Integers are signed 64-bit little-endian; a string is
   its u64 length and UTF-8 bytes.
@@ -232,12 +232,14 @@ Simulation.frames -> FrameView                                   # the latest pu
      (waypoints a list) and `failed`, by `actor_id`, then `last_actor_id`;
   8. each digested `body_points` field in registry order, an `<f8` array: bodies by `actor_id`, points in site-set
      order (O275);
-  9. `items`, the item table by `item_id`, then `next_item_id` and `rested_version`.
+  9. `items`, the item table by `item_id`, then `next_item_id` and `rested_version`;
+  10. the fuel tables' columns (`fire_solid.md` §5.4), arrays `<table>.<column>` in declared order; then
+      `fuel_store`: counter, surface, version.
 - **Not members:** `WorkCounters` (bar 6 checks them), loads and `sem_stimuli.md` §5's per-lane digests.
 - **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest.
   A member is rehashed only when its key moves (a field's `field_version`, the regions' included; a source member's
-  rows; records every tick; 6–9 a version their window bumps on close), so a replay hashes the live run's bytes.
-- **A checkpoint** holds members 1–4's and 6–9's state and digests, the tick and the last published frame, in memory,
+  rows; records every tick; 6–10 their version, bumped as their window closes), so a replay hashes the live run's bytes.
+- **A checkpoint** holds members 1–4's and 6–10's state and digests, the tick and the last published frame, in memory,
   taken only where the live digest reflects it; step 9's save serializes it (O113).
 - **Cost** (T3, step 6a, `reviews/sim_digest/delta_performance.md`): 30–40% on a physics or strike tick.
 
@@ -270,11 +272,10 @@ budgets and step 4's deferred counters (`verify_harness.md` §7) read them.
 
 Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a clamp before and after a source).
 
-## 12. Bit-identity: which digests 5a breaks, and how that is recorded
+## 12. Recording a digest break
 
-- **How it's recorded:** a step's PR names each break in its commit; 6c commits the first replay golden
-  (`tests/fixtures/replay/v0/`, §14; O114); a later step re-records the newest directory. Goldens change only on a
-  recorded change (`boundaries.md` §6.3).
+A step's PR names each break in its commit, re-recording the newest replay golden directory
+(`tests/fixtures/replay/`, §14; O114). Goldens change only on a recorded change (`boundaries.md` §6.3).
 
 ## 13. Writers under `Simulation`
 

@@ -24,13 +24,11 @@ __all__ = ["check_documents", "constructed"]
 
 
 def constructed(
-    scene: Scene, materials: MaterialTable, *, dx_m: float, limits: ActionLimits, catalogue: FuelCatalogue | None
+    scene: Scene, materials: MaterialTable, *, dx_m: float, limits: ActionLimits, catalogue: FuelCatalogue
 ) -> World:
     """Construction (tick 0): the scene painted and its fuel inserted in one batch, into a store built from
     ``catalogue``, whose draft commits only after construction's window has, so a scene the build refuses leaves no
-    store behind (fire_solid §1.4). Without a catalogue the world has no store."""
-    if catalogue is None:
-        return World(scene.build(materials, dx_m=dx_m), limits=limits)
+    store behind (fire_solid §1.4). Every world has a store, empty when its scene places no fuel (O290)."""
     store = FuelStore.of(catalogue)
     draft = store.draft()
     grid = scene.build(materials, dx_m=dx_m, catalogue=catalogue, fuel=draft)
@@ -55,10 +53,11 @@ def check_documents(inputs: WorldInputs, checkpoint: Checkpoint) -> None:
         )
 
 
-def _fuel_fits(catalogue: FuelCatalogue, fuel: FuelSnapshot | None) -> bool:
-    """Whether ``fuel`` is a store ``catalogue`` builds (`FuelStore.of`, their one holder): present, with its world
-    limits and density columns. Anything not of those exact types is no such store, refused before any comparison
-    could raise (review Td1); a field forged past its own type's constructor is the loader's (Td2)."""
+def _fuel_fits(catalogue: FuelCatalogue, fuel: FuelSnapshot) -> bool:
+    """Whether ``fuel`` is a store ``catalogue`` builds (`FuelStore.of`, their one holder): its world limits and
+    density columns (its tables and version are the digest's member 10). Anything not of those exact types is no such
+    store, refused before any comparison could raise (review Td1); a field forged past its own type's constructor is
+    the loader's (Td2)."""
     if not (
         type(fuel) is FuelSnapshot
         and type(fuel.limits) is WorldLimits

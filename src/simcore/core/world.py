@@ -8,8 +8,9 @@ The cells and heat sources change only inside the world's write window (``World.
 grid's window, the sources as a private table nobody else holds. One caller opens it, `Simulation.step`, once per tick
 that needs it; ``tests/test_ownership.py`` holds that for them.
 
-The fuel store (fire_solid §1.1) is the world's, beside the grid, so one world-level window composes both stores. Only
-construction writes it, committing its draft before the world receives the store; the world hands readers a snapshot
+The fuel store (fire_solid §1.1) is the world's, beside the grid, so one world-level window composes both stores. Every
+world holds one, empty when its scene places no fuel, so every world digests it alike (O290). Only construction writes
+it, committing its draft before the world receives the store; the world hands readers a snapshot
 (`World.fuel`), never the store, as the grid hands out read-only arrays at rest (O290). Ruff's SLF001 keeps other
 code off ``World._fuel``, but no scan sees a commit yet: code that builds a store, hands it to a world and keeps it can
 commit to it later, until `imagine` inserts fuel (6.0b PR (4)) and the window joins it (review Ad1). Time,
@@ -59,12 +60,12 @@ class World:
         grid: MaterialGrid,
         *,
         limits: ActionLimits,
+        fuel: FuelStore,
         sources: Mapping[str, HeatSource] | None = None,
-        fuel: FuelStore | None = None,
     ) -> None:
-        # limits is required, so a world can't run with no limits or two sets of them. sources is construction's
-        # (boundaries §6.4): after it, only the applier changes them. fuel is None for a world built without a fuel
-        # catalogue (`Simulation.from_scene`'s), which can hold no fuel: its scene has no fuel entries.
+        # limits and fuel are required, so a world can't run with no limits, two sets of them, or no fuel store (the
+        # digest's member 10 reads it). sources is construction's (boundaries §6.4): after it, only the applier
+        # changes them.
         self._grid, self._limits, self._fuel = grid, limits, fuel
         self._sources: Mapping[str, HeatSource] = MappingProxyType(dict(sources or {}))
 
@@ -77,9 +78,9 @@ class World:
         return self._limits
 
     @property
-    def fuel(self) -> FuelSnapshot | None:
+    def fuel(self) -> FuelSnapshot:
         """The store as it stands, a value: nothing done to it reaches the world's store (O290)."""
-        return self._fuel.snapshot() if self._fuel is not None else None
+        return self._fuel.snapshot()
 
     @property
     def sources(self) -> Mapping[str, HeatSource]:

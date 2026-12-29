@@ -108,4 +108,4 @@ def _insert_fuel(grid: MaterialGrid, request: InsertFuel, fuel: FuelDraft | None
     if fuel is None:
         raise TypeError("a fuel insert needs the fuel store's draft: apply(..., fuel=draft)")
     rows = fuel.admit(request.new)
-    fuel.append(rows, region_id=grid.name_object(request.region, request.new.placement.footprint))
+    fuel.append(rows, region_id=grid.name_object(request.region, request.new.placement.footprint), token=_TOPOLOGY)
