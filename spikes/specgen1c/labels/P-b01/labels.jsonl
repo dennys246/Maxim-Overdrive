@@ -1,0 +1,27 @@
+{"kind":"header","format":"specgen1c-labels","version":1,"label_set":"P-b01","draw":"sha256:f5742be6121d71b67aefe69126dc20709f821394916651979f734a60fa8283b3","rater":"owner"}
+{"id":"r001","value":"yes","reason":null}
+{"id":"r002","value":"not_yes","reason":"proportions","note":"more like three stacked blocks, not really stairs"}
+{"id":"r003","value":"not_yes","reason":"proportions","note":"portions are a bit weird but technically correct for a manhole"}
+{"id":"r004","value":"yes","reason":null}
+{"id":"r005","value":"yes","reason":null}
+{"id":"r006","value":"yes","reason":null}
+{"id":"r007","value":"not_yes","reason":"other","note":"No rocking chair legs, although not sure the system is even capable of generting this kind of object given it can't produced curved objects other than circles which would be a wheel chair"}
+{"id":"r008","value":"yes","reason":null}
+{"id":"r009","value":"yes","reason":null}
+{"id":"r010","value":"yes","reason":null}
+{"id":"r011","value":"not_yes","reason":"missing_part","note":"no well opening"}
+{"id":"r012","value":"yes","reason":null}
+{"id":"r013","value":"yes","reason":null}
+{"id":"r014","value":"yes","reason":null}
+{"id":"r015","value":"yes","reason":null}
+{"id":"r016","value":"yes","reason":null}
+{"id":"r017","value":"yes","reason":null,"note":"Looks more like a table, but could technically be correct"}
+{"id":"r018","value":"not_yes","reason":"placement","note":"planter frame is not joined and enclosed"}
+{"id":"r019","value":"yes","reason":null}
+{"id":"r020","value":"yes","reason":null}
+{"id":"r021","value":"yes","reason":null}
+{"id":"r022","value":"yes","reason":null}
+{"id":"r023","value":"not_yes","reason":"proportions","note":"I would think the display case would be wide and thin, instead it's a square"}
+{"id":"r024","value":"yes","reason":null}
+{"id":"r025","value":"yes","reason":null}
+{"id":"r026","value":"yes","reason":null}
