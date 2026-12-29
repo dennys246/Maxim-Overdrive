@@ -18,7 +18,9 @@ golden or its digest without choosing them. Settled:
 - **Fields.** A document `{version, bindings}`; each binding names the Maxim `sensor`, the stimulus `row`, its
   `sites` (a non-empty list of at most 256 sites in the row's site set, each once, each an `{id}` object as an
   archetype lists one) and its `receptor` class. A table holds at most 768 bindings, every receptor class of v1's rows
-  bound alone at every point a site set holds.
+  bound alone at every point a site set holds. The `join` line that carries a table holds it within the intent log's
+  line budget too, which the largest table these counts admit exceeds; agent line part 4 refuses such a table on
+  §3.2's logged path, `bindings_invalid`, never the recorder's `over_budget` (delta review, Wire N-WI-1).
   Bindings keep list order, which is the order a `BoundFrame`'s values follow, and a sensor is bound once.
 - **No pooling or mode field.** Pooling is fixed by receptor class (§3.2), so a field for it could only disagree
   with the class. A `single` class takes exactly one site.

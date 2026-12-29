@@ -193,16 +193,28 @@ def test_only_the_stimulus_core_builds_a_bound_frame():
     `BoundFrame(`, so the adapters only read one. Plant: build one in `adapters/agents/streams.py` (red)."""
     import ast  # noqa: PLC0415 - this scan's tool
 
-    src = Path(__file__).resolve().parents[1] / "src"
-    stimuli = src / "simcore" / "core" / "stimuli"
-    builders = [
-        path.relative_to(src).as_posix()
-        for path in sorted(src.rglob("*.py"))
-        if stimuli not in path.parents
-        for node in ast.walk(ast.parse(path.read_text()))
-        if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", None)) == "BoundFrame"
-    ]
+    root = Path(__file__).resolve().parents[1]
+    stimuli = root / "src" / "simcore" / "core" / "stimuli"
+    paths = [p for d in ("src", "scripts") for p in sorted((root / d).rglob("*.py")) if stimuli not in p.parents]
+    builders = [p.relative_to(root).as_posix() for p in paths if _builds_a_bound_frame(ast.parse(p.read_text()))]
     assert builders == []
+
+
+def _builds_a_bound_frame(tree: object) -> bool:
+    """A call of ``BoundFrame``, an alias of it at all, or a module that imports it and calls ``replace`` by any
+    name an import gives it (delta review, D-EX-2; delta 2, D2-EX-1). Plants: ``BoundFrame as X``; ``replace as r;
+    r(frame, ...)``; ``replace(frame, ...)`` (red)."""
+    import ast  # noqa: PLC0415 - this scan's tool
+
+    nodes = list(ast.walk(tree))  # type: ignore[arg-type]
+    names = {"BoundFrame"}
+    for n in nodes:
+        if isinstance(n, ast.alias) and n.name == "BoundFrame" and n.asname:
+            return True  # an alias hides the constructor from a reader, so none is allowed
+    replaces = {"replace"} | {n.asname for n in nodes if isinstance(n, ast.alias) and n.name == "replace" and n.asname}
+    called = {getattr(n.func, "id", getattr(n.func, "attr", None)) for n in nodes if isinstance(n, ast.Call)}
+    imports = any(isinstance(n, ast.alias) and n.name == "BoundFrame" for n in nodes)
+    return bool(called & names) or (imports and bool(called & replaces))
 
 
 def test_a_bound_frames_receipts_are_receipts_and_its_values_cannot_be_written():
@@ -251,6 +263,10 @@ def test_a_frames_document_holding_more_values_than_bindings_is_refused_not_cut(
     """Review round 1, TB-1 and WI-4: the reader counts one value past the limit before reading any, so an over-long
     list is refused, never read cut to the limit. Plant: slice to ``[:MAX_BINDINGS]`` (red)."""
     doc = bound_frame_document(_frame()) | {"value": ["0" * 16] * (MAX_BINDINGS + 44)}
+    _refused(RefusalCode.OVER_BUDGET, read_bound_frame, doc)
+    # Delta review, TB N3: counted before any is decoded, so a bad value past the limit is still over budget. Plant:
+    # decode before counting (red: bad_shape).
+    doc = bound_frame_document(_frame()) | {"value": ["0" * 16] * MAX_BINDINGS + ["not hex"]}
     _refused(RefusalCode.OVER_BUDGET, read_bound_frame, doc)
 
 

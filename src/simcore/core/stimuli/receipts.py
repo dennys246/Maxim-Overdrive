@@ -21,6 +21,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from types import MappingProxyType
 
+from simcore.core.checks import shown
 from simcore.core.refusals import CLASSES, RefusalCode, Stage
 from simcore.core.stimuli.wire import ReceiptKind
 
@@ -63,7 +64,7 @@ def _member[E: (RefusalCode, Stage)](kind: type[E], value: E | str) -> E:
     try:
         return kind(value)
     except ValueError:
-        raise TypeError(f"no {kind.__name__} {value!r}") from None
+        raise TypeError(f"no {kind.__name__} {shown(value)}") from None  # bounded (delta review, TB N5)
 
 
 def _refused(code: RefusalCode, stage: Stage, hand_empty: bool | None) -> ReceiptKind:

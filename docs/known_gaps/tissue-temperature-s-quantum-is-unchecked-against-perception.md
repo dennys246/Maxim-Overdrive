@@ -6,7 +6,7 @@ title: tissue_temperature's 0.2 °C quantum is derived from the scheme's error a
 date: '2026-12-26'
 kind: physics
 gate: 'none: validation against cited data (CLAUDE.md, outcome bars); no threshold dataset has been read at source'
-closes_at: 'a regional detection-threshold dataset read at source (Stevens and Choo 1998 or a successor), compared in quanta with the change a threshold-sized surface step makes at the row''s site as it then stands, per region; before NPC thermal perception is a bar: agents part 8, `agents-host` (O289)'
+closes_at: 'a regional detection-threshold dataset read at source (Stevens and Choo 1998 or a successor), compared in quanta with the change a threshold-sized surface step makes at the row''s site as it then stands, within the dataset''s ramp and detection time, per region; before NPC thermal perception is a bar: agents part 8, `agents-host` (O289)'
 ---
 **tissue_temperature's 0.2 °C quantum is derived from the scheme's error alone, never checked against how finely skin
 senses temperature.** O278 amendment 3 sets the row's quantum so its half covers the skin node's worst lag error

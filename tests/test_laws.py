@@ -1001,6 +1001,19 @@ def test_a_narrowed_store_hands_out_a_row_to_write_only_if_it_is_declared_read()
         store.writable("t.own", 1)
 
 
+def test_a_narrowed_store_hands_no_law_its_rows_whole():
+    """Delta review, EX-6: a narrowed law reads only through `read`, so the draft keeps its rows private and refuses
+    `found` while narrowed; outside a narrowing the window's owner takes them whole. Plant: drop the refusal (red)."""
+    store = _probe_store()
+    assert not hasattr(store, "rows")
+    with (
+        store.narrow(physics._STORE_TOKEN, "t.law", reads=("t.own",)),
+        pytest.raises(UndeclaredRead, match=r"read\(\)"),
+    ):
+        store.found()
+    assert set(store.found().rows) >= {"t.own", "t.other"}
+
+
 @dataclass(frozen=True)
 class _BlindLaw:
     """A per-tick law that writes no body field and records which store it is handed."""
@@ -1040,6 +1053,30 @@ def test_a_law_that_writes_no_body_field_is_handed_no_store(cells):
     with constructing(grid) if cells else contextlib.nullcontext():
         orchestrator.run_tick(1.0, cells=cells, tick=1, store=store, held=store.found())
     assert law.seen == [(None, None)]
+
+
+class _FalsyHeld:
+    """A held store that is falsy, as an empty mapping-like reader may be: it is still a store, and still gated."""
+
+    def __init__(self, found: object) -> None:
+        self.found = found
+
+    def __bool__(self) -> bool:
+        return False
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self.found, name)
+
+
+def test_a_falsy_held_store_is_still_handed_through_the_laws_view():
+    """Delta review, TB-8: the held store is wrapped whenever there is one, tested by ``is None``, not truthiness, so
+    a falsy reader can't reach a law unwrapped and let it read a row its store reads don't declare. Plant: wrap it as
+    ``held and HeldFor(...)`` (red)."""
+    law = _StoreLaw(store_reads=("t.own",), held_read="t.other")
+    store = _probe_store()
+    orchestrator = physics.Physics(_grid(), (law,), fields=(*fields.FIELDS, *_PROBE_FIELDS))
+    with pytest.raises(UndeclaredRead, match=r"'t\.other' as held"):
+        orchestrator.run_tick(1.0, cells=False, tick=1, store=store, held=cast(Any, _FalsyHeld(store.found())))
 
 
 def test_a_store_law_reads_what_it_declares_and_the_store_is_open_to_reads_outside_a_narrowing():

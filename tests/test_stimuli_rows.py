@@ -156,6 +156,15 @@ def test_a_table_that_doesnt_fit_its_row_set_or_body_is_bindings_invalid(human, 
     assert caught.value.code is C.BINDINGS_INVALID
 
 
+def test_a_binding_naming_many_stray_sites_is_refused_with_a_bounded_echo(human):
+    """Delta review, TB-5: the stray sites are echoed ``shown``, however many a binding names. Plant: echo them raw."""
+    strays = tuple(f"stray_{i:03d}_{'x' * 40}" for i in range(256))
+    with pytest.raises(Refused, match="outside human's skin sites") as caught:
+        validate_bindings(_table(("s", "tissue_temperature", strays, "thermo_skin")), human)
+    assert caught.value.code is C.BINDINGS_INVALID
+    assert len(str(caught.value)) < 400
+
+
 def test_a_single_site_class_over_two_sites_is_bindings_invalid(human):
     class _TwoBodies:  # the human declares one body site; a body declaring two shows the rule
         name, points = "two", {"body": ("body", "torso")}
@@ -276,6 +285,9 @@ def test_a_code_or_stage_given_as_its_logged_string_maps_as_its_member():
         receipt_kind("no_such_code", "stage 2")
     with pytest.raises(TypeError, match="no Stage"):
         receipt_kind("hands_full", "no_such_stage")
+    with pytest.raises(TypeError, match="no RefusalCode") as caught:  # delta review, TB N5. Plant: echo it raw (red)
+        receipt_kind("x" * 10**6, "stage 2")
+    assert len(str(caught.value)) < 200
 
 
 def test_the_held_acts_and_regulate_map_as_section_6_2_says():
@@ -317,18 +329,25 @@ def test_an_agent_intent_applies_after_the_tick_it_observed(observed, latency_us
     assert apply_tick(observed_tick=observed, latency_us=latency_us, tick_us=100_000) == applies
 
 
-@pytest.mark.parametrize("latency_us", [0, -1])
+@pytest.mark.parametrize("latency_us", [0, -1, -(10**5000)], ids=["zero", "minus-one", "minus-10**5000"])
 def test_an_agent_intent_with_l_us_below_one_is_refused(latency_us):
-    # The plant: without the L_us >= 1 check, L_us = 0 applies at the observed tick itself, 5 here
+    # The plant: without the L_us >= 1 check, L_us = 0 applies at the observed tick itself, 5 here. Its echo is
+    # bounded however large the value (delta 2, Trust D2-T2; plant: echo it raw, red)
     with pytest.raises(Refused) as caught:
         apply_tick(observed_tick=5, latency_us=latency_us, tick_us=100_000)
     assert (caught.value.code, caught.value.field) == (C.OUT_OF_RANGE, "L_us")
+    assert len(str(caught.value)) < 200
 
 
-@pytest.mark.parametrize(("observed", "latency_us"), [(2**53 - 1, 1), (0, 2**80)])
+@pytest.mark.parametrize(
+    ("observed", "latency_us"),
+    [(2**53 - 1, 1), (0, 2**80), (0, 10**5000)],
+    ids=["at-2**53", "L-2**80", "L-10**5000"],
+)
 def test_an_agent_intent_that_would_apply_at_or_past_tick_2_53_is_refused(observed, latency_us):
     """Review round 1, TB-9 and WI-7: an applied tick stays below 2**53, as every logged tick does (boundaries.md
-    §9.1); the echo is bounded however large ``L_us`` is. Plant: drop the ceiling (red)."""
+    §9.1); the echo is bounded however large ``L_us`` is (10**5000: delta review TB N2, whose repr alone is 5,001
+    characters). Plants: drop the ceiling (red); echo ``L_us`` raw (red)."""
     with pytest.raises(Refused) as caught:
         apply_tick(observed_tick=observed, latency_us=latency_us, tick_us=100_000)
     assert (caught.value.code, caught.value.field) == (C.OUT_OF_RANGE, "L_us")
@@ -336,10 +355,20 @@ def test_an_agent_intent_that_would_apply_at_or_past_tick_2_53_is_refused(observ
 
 
 def test_the_apply_rule_refuses_a_bad_observed_tick_and_a_bad_tick_size():
-    for bad, code in ((-1, C.OUT_OF_RANGE), (2**53, C.OUT_OF_RANGE), (1.5, C.NOT_INT), (True, C.NOT_INT)):
+    """The observed tick's own refusal names no field, so it is told apart from the applied tick's, which names L_us
+    (delta review TB N2, EX D-EX-1). Plants: drop the observed bound, or echo it raw (red)."""
+    bad_ticks = (
+        (-1, C.OUT_OF_RANGE),
+        (2**53, C.OUT_OF_RANGE),
+        (10**5000, C.OUT_OF_RANGE),
+        (1.5, C.NOT_INT),
+        (True, C.NOT_INT),
+    )
+    for bad, code in bad_ticks:
         with pytest.raises(Refused) as caught:
             apply_tick(observed_tick=bad, latency_us=1, tick_us=100_000)  # type: ignore[arg-type]
-        assert caught.value.code is code
+        assert (caught.value.code, caught.value.field) == (code, None)
+        assert len(str(caught.value)) < 200
     with pytest.raises(Refused):
         apply_tick(observed_tick=1, latency_us=1.0, tick_us=100_000)  # type: ignore[arg-type]
     for tick_us in (0, -1, 1.0):

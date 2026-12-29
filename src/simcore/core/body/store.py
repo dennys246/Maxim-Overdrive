@@ -195,11 +195,12 @@ class Points:
     def commit(self, draft: PointsDraft) -> None:
         """Make the draft the state, bumping the version of each field it changed; the window checked it first
         (`PointsDraft.check`), so a refused draft never reaches here."""
-        changed = {f for f, rows in draft.rows.items() if not _same(rows, self._values.get(f, {}))}
+        given = draft.found().rows
+        changed = {f for f, rows in given.items() if not _same(rows, self._values.get(f, {}))}
         if not changed:
             return
         self._values = MappingProxyType(
-            {f: MappingProxyType({a: _frozen(v) for a, v in sorted(rows.items())}) for f, rows in draft.rows.items()}
+            {f: MappingProxyType({a: _frozen(v) for a, v in sorted(rows.items())}) for f, rows in given.items()}
         )
         for f in changed:
             self._versions[f] = self._versions.get(f, 0) + 1
@@ -246,9 +247,9 @@ class PointsDraft:
         *,
         bodies: BodiesDraft,
     ) -> None:
-        self.rows: dict[str, dict[int, npt.NDArray[np.float64]]] = {f: dict(r) for f, r in values.items()}
+        self._rows: dict[str, dict[int, npt.NDArray[np.float64]]] = {f: dict(r) for f, r in values.items()}
         for f in writers:
-            self.rows.setdefault(f, {})
+            self._rows.setdefault(f, {})
         self._writers = MappingProxyType(dict(writers))
         self._bodies = bodies
         self._narrowed: str | None = None
@@ -259,31 +260,31 @@ class PointsDraft:
     def add(self, actor_id: int, values: Mapping[str, npt.NDArray[np.float64]], *, joined_j: float) -> None:
         """A joined actor's rows, one per field the applier writes: a join's stage 2 (boundaries.md §6.4); and the
         heat they bring, ``joined_j``, booked as the `bodies` ledger's `join` (bodies.md §8.2, O277 amendment 7)."""
-        joined = {f for f in self.rows if APPLIER in self._writers.get(f, ())}
+        joined = {f for f in self._rows if APPLIER in self._writers.get(f, ())}
         if set(values) != joined:
             missing, extra = sorted(joined - set(values)), sorted(set(values) - joined)
             raise ValueError(f"a join sets every field the applier writes once: missing {missing}, unknown {extra}")
         for f, v in values.items():
-            self.rows[f][actor_id] = _frozen(v)
+            self._rows[f][actor_id] = _frozen(v)
         terms = self.booked.setdefault(actor_id, {})
         terms["join"] = terms.get("join", 0.0) + joined_j
 
     def remove(self, actor_id: int) -> None:
         """A leaver's rows go with its body (boundaries.md §6.4)."""
-        for rows in self.rows.values():
+        for rows in self._rows.values():
             rows.pop(actor_id, None)
 
     def actors(self) -> tuple[int, ...]:
-        return tuple(sorted({a for rows in self.rows.values() for a in rows}))
+        return tuple(sorted({a for rows in self._rows.values() for a in rows}))
 
     def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
         """``field``'s row for ``actor_id``, read-only: while narrowed, only a field the law's ``store_reads``
         declare (O269)."""
         self._check_read(field)
-        return self.rows[field][actor_id]
+        return self._rows[field][actor_id]
 
     def has(self, field: str, actor_id: int) -> bool:
-        return actor_id in self.rows[field]
+        return actor_id in self._rows[field]
 
     def archetype(self, actor_id: int) -> int:
         return self._bodies.rows[actor_id].archetype
@@ -291,7 +292,7 @@ class PointsDraft:
     def check(self) -> None:
         """Refuse a window that leaves the fields over different actors: run inside the window, before anything
         commits, so the refusal rolls the whole tick back rather than tearing it (code round AD-2)."""
-        actors = {f: set(rows) for f, rows in self.rows.items()}
+        actors = {f: set(rows) for f, rows in self._rows.items()}
         if len({frozenset(a) for a in actors.values()}) > 1:
             raise ValueError(f"a window left body_points fields over different actors: {actors}")
 
@@ -300,8 +301,10 @@ class PointsDraft:
         leaves, before any law writes, so a body that was there reads its rows as the tick began and a joiner its
         rows as its join set them, whatever order the laws then run in. Every row is read-only and `writable` hands
         out a copy, so the view is the rows themselves, not a copy of them."""
+        if self._narrowed is not None:  # a law reads only through `read`, held to its store_reads (delta EX-6)
+            raise UndeclaredRead(f"{self._narrowed} takes the store's rows through read(), which its store_reads gate")
         archetypes = MappingProxyType({a: b.archetype for a, b in sorted(self._bodies.rows.items())})
-        return Found({f: MappingProxyType(dict(rows)) for f, rows in self.rows.items()}, archetypes)
+        return Found({f: MappingProxyType(dict(rows)) for f, rows in self._rows.items()}, archetypes)
 
     @contextmanager
     def narrow(self, token: object, writer: str, *, reads: Iterable[str]) -> Iterator[None]:
@@ -327,17 +330,17 @@ class PointsDraft:
         self._check_writer(field)
         self._check_read(field)
         if (field, actor_id) not in self._handed:
-            array = np.array(self.rows[field][actor_id], dtype=np.float64)
-            self.rows[field][actor_id] = self._handed[field, actor_id] = array
+            array = np.array(self._rows[field][actor_id], dtype=np.float64)
+            self._rows[field][actor_id] = self._handed[field, actor_id] = array
         return self._handed[field, actor_id]
 
     def create(self, field: str, actor_id: int, points: int) -> npt.NDArray[np.float64]:
         """A joiner's row of ``field``, made by the field's narrowed writer, writable and zero until it writes: only
         for an actor whose body the tick holds and who has no row of it yet."""
         self._check_writer(field)
-        if actor_id not in self._bodies.rows or actor_id in self.rows[field]:
+        if actor_id not in self._bodies.rows or actor_id in self._rows[field]:
             raise ValueError(f"{self._narrowed} makes a row of {field!r} only for a joiner, not actor {actor_id}")
-        self.rows[field][actor_id] = self._handed[field, actor_id] = np.zeros(points, dtype=np.float64)
+        self._rows[field][actor_id] = self._handed[field, actor_id] = np.zeros(points, dtype=np.float64)
         return self._handed[field, actor_id]
 
     def book(self, term: str, actor_id: int, joules: float) -> None:

@@ -15,9 +15,7 @@ _UNITS = "tests/test_agents_worker_units.py"
 _FMT = "tests/test_formats.py"
 _STIM = "tests/test_stimuli_wire.py"
 _ROWS = "tests/test_stimuli_rows.py"
-_REPEATED = (
-    "partial: a repeated key is refused by the strict JSON codec that parses its document (strict_json), not here"
-)
+_REPEATED = "partial: a repeated key is refused by the codec that parses its document (agent line part 3), not here"
 
 AGENT_GATE_MODULES = (
     "src/simcore/adapters/agent_files.py",

@@ -291,7 +291,9 @@ def read_bound_frame(raw: object) -> BoundFrame:
     """A `BoundFrame` from its document, or a Refused naming the first thing wrong with it."""
     doc = known_keys(raw, "a BoundFrame", required=_FRAME_KEYS)
     _version(doc, BOUND_FRAME_VERSION, "a BoundFrame")
-    hexes = _list(doc["value"], "a BoundFrame's value")[: MAX_BINDINGS + 1]
+    hexes = _list(doc["value"], "a BoundFrame's value")
+    if len(hexes) > MAX_BINDINGS:  # counted before any is decoded (delta review, TB N3)
+        raise Refused(f"a BoundFrame holds at most {MAX_BINDINGS} values", code=RefusalCode.OVER_BUDGET)
     values = frozen(np.array([read_hex_float(h, "a BoundFrame's value") for h in hexes], dtype=np.float64))
     if _list(doc["events"], "a BoundFrame's events"):
         raise Refused("a v1 BoundFrame carries no stimulus event (§4.2)", code=RefusalCode.UNKNOWN_KIND, field="events")

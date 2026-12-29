@@ -162,6 +162,20 @@ def test_a_stored_digest_is_held_to_the_scheme_this_reader_knows():
         assert caught.value.code is code, stored
 
 
+def test_a_refused_digest_echoes_its_scheme_bounded():
+    """Delta review, TB N1: a scheme's parts are bounded in the pattern, so one echoed by name is short and a longer
+    one is no digest. Plant: unbound the pattern's parts (red)."""
+    hexes = "0" * 64
+    with pytest.raises(Refused, match=r"is a md5abcdefghijklm/c14n-1 digest") as caught:
+        check_digest(f"md5abcdefghijklm/c14n-1:{hexes}", "d")  # sixteen characters: a scheme, refused by name
+    assert caught.value.code is RefusalCode.BAD_VERSION
+    for long in (f"{'a' * 10**6}/c14n-1:{hexes}", f"sha256/{'a' * 17}-1:{hexes}", f"sha256/c14n-{'1' * 7}:{hexes}"):
+        with pytest.raises(Refused) as caught:
+            check_digest(long, "d")
+        assert caught.value.code is RefusalCode.BAD_SHAPE
+        assert len(str(caught.value)) < 200
+
+
 def test_the_digest_module_reads_nothing_and_keeps_no_state():
     assert {"open", "Path", "os", "json"}.isdisjoint(vars(digest_module))
 

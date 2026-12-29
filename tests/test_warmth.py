@@ -109,7 +109,7 @@ class Rig:
         self.tick = 0
 
     def _as(self, writer: str, call: Any) -> None:
-        with self.store.narrow(physics._STORE_TOKEN, writer, reads=self.store.rows):  # stands in for any law
+        with self.store.narrow(physics._STORE_TOKEN, writer, reads=self.store.found().rows):  # stands in for any law
             call()
 
     def step(self, dt_s: float) -> None:

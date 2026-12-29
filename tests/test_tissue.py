@@ -211,8 +211,9 @@ def _store(*, joined: bool) -> Any:
 def _step(law: Tissue, store: Any) -> None:
     from simcore.core import physics  # noqa: PLC0415
 
+    held = store.found()  # taken before any law runs, as the tick takes it (sem_stimuli.md §4.1)
     with store.narrow(physics._STORE_TOKEN, "tissue", reads=law.store_reads):
-        law.step(cast(Any, None), 0.1, LawInputs(tick=1, store=store, held=store.found()), cast(Any, None))
+        law.step(cast(Any, None), 0.1, LawInputs(tick=1, store=store, held=held), cast(Any, None))
 
 
 def test_a_joiner_starts_at_its_steady_profile_under_the_exchanges_its_join_wrote_and_they_are_reset():
@@ -338,8 +339,9 @@ def _joined_heat(dt_s: float) -> float:
     every = round(0.1 / dt_s)
     law = Tissue((_human_like(2),), RES, dict.fromkeys(EXCHANGES, every))
     store = _store(joined=False)
+    held = store.found()  # taken before any law runs, as the tick takes it (sem_stimuli.md §4.1)
     with store.narrow(physics._STORE_TOKEN, "tissue", reads=law.store_reads):
-        law.step(cast(Any, None), dt_s, LawInputs(tick=every, store=store, held=store.found()), cast(Any, None))
+        law.step(cast(Any, None), dt_s, LawInputs(tick=every, store=store, held=held), cast(Any, None))
     return float(store.booked[1]["join"])
 
 
