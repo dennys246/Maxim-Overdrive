@@ -15,9 +15,9 @@ Verification first, each bar derived from the scheme's error before measuring (A
   term's left sum over the run, times 1 + Δt·H/C for the next term of 1/(1 + Δt·H/C) (`_secant_bound`): an
   estimate, not a bound, as the O(Δt³) remainder is unbounded (measured at 0.49 to 0.61 of it; code round P-6).
 
-The law reads no cell and writes none, so it has no cross-grid test (`AGENTS.md`'s verification rule names no such
-exemption; raised with the owner, 2026-12-28); a body's skin is the same on every grid because nothing a grid
-decides reaches it, which the replay across grids would show.
+The law reads no cell and writes none, so it has no cross-grid test (`docs/design/bodies.md` §8.2: "a cross-grid test
+when it reads or writes cells"); a body's skin is the same on every grid because nothing a grid decides reaches it,
+which the replay across grids would show.
 """
 
 from __future__ import annotations

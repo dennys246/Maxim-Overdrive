@@ -75,4 +75,4 @@ history, and keep the name. The twelve live ones now cite `AGENTS.md`: `docs/des
 
 | Id | Lens, severity | Finding | Fold | Status |
 |---|---|---|---|---|
-| M-N1 | Author, SHOULD-FIX | `tests/test_tissue.py` quoted `CLAUDE.md` as asking "a cross-grid test when it reads or writes cells"; no version on main says that, and the verification rule asks one of any new physics. Renaming the file would put a false quote in `AGENTS.md`'s name | The quote is gone; the docstring says the rule names no such exemption and that it went to the owner. Whether the tissue law needs a cross-grid test is the owner's ruling, not this branch's | open |
+| M-N1 | Author, SHOULD-FIX | `tests/test_tissue.py` quoted `CLAUDE.md` for "a cross-grid test when it reads or writes cells"; the merge read it as no rule and removed the quote | Wrong: `docs/design/bodies.md` §8.2 states it (the coordinator found it). The follow-up cites §8.2 with the quote restored; only the file name was wrong. No owner question | rejected, the finding was wrong (the author's status) |
