@@ -48,7 +48,7 @@ agent worker limits v1 held_by_others=False content=True old={}
   agent worker limits.provenance.address_space_bytes.tag: Choice Choice(words=('verified', 'to_verify', 'engineering')) (required)
   agent worker limits.provenance.address_space_bytes.source: Citation Citation(max_chars=512) (required)
 binding table v1 held_by_others=True content=True old={}
-  binding table.bindings: ListOf max 256 (required)
+  binding table.bindings: ListOf max 768 (required)
   binding table.bindings.sensor: Identity Identity(max_chars=64) (required)
   binding table.bindings.row: Identity Identity(max_chars=64) (required)
   binding table.bindings.sites: ListOf max 256 (required)

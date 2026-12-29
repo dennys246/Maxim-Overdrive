@@ -4,8 +4,10 @@ with a document form in `agent_channel.md` §4's encodings: a float as
 its IEEE-754 bits in 16 lowercase hex, a digest as its ``scheme:hex`` string, a dataclass as an object keyed by its
 field names.
 
-The worker reads this module, so it imports only `checks`, `readonly`, `refusals` and numpy (``AGENTS_SURFACE``,
-§7.3): nothing here reaches a body, a field or the world. Rows, sites and receptors are names here; what a row
+The worker reads this module, so it imports only `checks`, `digest`, `readonly`, `refusals` and numpy
+(``AGENTS_SURFACE``, §7.3): nothing here reaches a body, a field or the world. A digest is `core.digest`'s, its one
+owner, so a scheme this reader doesn't know is refused by name, and the worker recomputes ``bindings_digest`` itself
+(O270). Rows, sites and receptors are names here; what a row
 measures, whether a binding fits a body, and the binding table's reader (a join logs the table, so it is a
 declared `Format`) are `schema.py`'s.
 """
@@ -23,6 +25,7 @@ import numpy as np
 import numpy.typing as npt
 
 from simcore.core.checks import identity_key, known_keys, shown, whole_number
+from simcore.core.digest import check_digest, digest
 from simcore.core.readonly import frozen
 from simcore.core.refusals import RefusalCode, Refused
 
@@ -30,6 +33,7 @@ __all__ = [
     "BINDING_TABLE_VERSION",
     "BOUND_FRAME_VERSION",
     "MAX_BINDINGS",
+    "MAX_SITES",
     "RECEIPT_VERSION",
     "Binding",
     "BindingTable",
@@ -37,6 +41,7 @@ __all__ = [
     "Receipt",
     "ReceiptKind",
     "binding_table_document",
+    "bindings_digest",
     "bound_frame_document",
     "hex_float",
     "read_bound_frame",
@@ -47,11 +52,13 @@ BINDING_TABLE_VERSION = 1
 BOUND_FRAME_VERSION = 1  # a receipt's format rides it (§5)
 RECEIPT_VERSION = 1  # the receipt vocabulary's version, the log header's `receipt_version` (§6.2)
 
-MAX_BINDINGS = 256  # a body declares at most 256 points per site set (`body.spec.MAX_POINTS`): one binding each
+# Counts, each refused `over_budget` wherever it is met (a document's list or a constructor's), each counted before
+# its items are read. The worker can't import the body, so `test_stimuli_rows` ties them to it.
+MAX_SITES = 256  # a binding's sites lie in one site set, which holds at most `body.spec.MAX_POINTS` points
+MAX_BINDINGS = 768  # every receptor class v1's rows feed (3), each bound alone at every point a site set holds
 MAX_PID_BYTES = 128  # `agent_channel.md` §9; the channel checks the rest of a pid, the receipt only copies it
 SEQ_LIMIT = 2**53  # a record's seq, like every integer on the wire, is below 2**53 (`boundaries.md` §9.1)
 
-_DIGEST = re.compile(r"[a-z0-9]+/[a-z0-9]+-[0-9]+:[0-9a-f]{64}")
 _HEX64 = re.compile(r"[0-9a-f]{16}")
 
 
@@ -81,7 +88,7 @@ class Receipt:
     def __post_init__(self) -> None:
         seq = whole_number(self.seq, "a receipt's seq")
         if not 0 <= seq < SEQ_LIMIT:
-            raise Refused(f"a receipt's seq must be in [0, 2**53), got {seq}", code=RefusalCode.OUT_OF_RANGE)
+            raise Refused(f"a receipt's seq must be in [0, 2**53), got {shown(seq)}", code=RefusalCode.OUT_OF_RANGE)
         if self.pid is not None and not _pid_shape(self.pid):
             raise Refused(
                 f"a pid is ASCII of 1 to {MAX_PID_BYTES} bytes, got {shown(self.pid)}", code=RefusalCode.NOT_A_PID
@@ -112,8 +119,8 @@ class Binding:
             raise Refused(
                 f"binding {self.sensor}: sites is a non-empty list, got {shown(self.sites)}", code=RefusalCode.BAD_SHAPE
             )
-        if len(self.sites) > MAX_BINDINGS:
-            raise Refused(f"binding {self.sensor}: at most {MAX_BINDINGS} sites", code=RefusalCode.OUT_OF_RANGE)
+        if len(self.sites) > MAX_SITES:
+            raise Refused(f"binding {self.sensor}: at most {MAX_SITES} sites", code=RefusalCode.OVER_BUDGET)
         sites = tuple(identity_key(s, f"binding {self.sensor}'s site") for s in self.sites)
         if len(set(sites)) != len(sites):
             raise Refused(f"binding {self.sensor} names a site twice", code=RefusalCode.DUPLICATE_KEY, field="sites")
@@ -130,7 +137,7 @@ class BindingTable:
     def __post_init__(self) -> None:
         bindings = tuple(self.bindings)
         if len(bindings) > MAX_BINDINGS:
-            raise Refused(f"a binding table holds at most {MAX_BINDINGS} bindings", code=RefusalCode.OUT_OF_RANGE)
+            raise Refused(f"a binding table holds at most {MAX_BINDINGS} bindings", code=RefusalCode.OVER_BUDGET)
         if not all(type(b) is Binding for b in bindings):
             raise TypeError("a binding table holds Bindings")
         sensors = [b.sensor for b in bindings]
@@ -152,7 +159,7 @@ class BoundFrame:
     value: npt.NDArray[np.float64]
     receipts: tuple[Receipt, ...]
     events: tuple[object, ...] = ()
-    schema_version: int = BOUND_FRAME_VERSION
+    schema_version: int = BOUND_FRAME_VERSION  # its document keys it by this name, as an intent record does
 
     def __post_init__(self) -> None:
         if self.schema_version != BOUND_FRAME_VERSION:
@@ -160,12 +167,13 @@ class BoundFrame:
                 f"a BoundFrame is version {BOUND_FRAME_VERSION}, got {shown(self.schema_version)}",
                 code=RefusalCode.BAD_VERSION,
             )
-        _digest(self.registry_digest, "a BoundFrame's registry_digest")
-        _digest(self.bindings_digest, "a BoundFrame's bindings_digest")
+        check_digest(self.registry_digest, "a BoundFrame's registry_digest")
+        check_digest(self.bindings_digest, "a BoundFrame's bindings_digest")
         object.__setattr__(self, "npc_key", identity_key(self.npc_key, "a BoundFrame's npc_key"))
         tick = whole_number(self.tick, "a BoundFrame's tick")
         if not 0 <= tick < SEQ_LIMIT:
-            raise Refused(f"a BoundFrame's tick must be in [0, 2**53), got {tick}", code=RefusalCode.OUT_OF_RANGE)
+            message = f"a BoundFrame's tick must be in [0, 2**53), got {shown(tick)}"
+            raise Refused(message, code=RefusalCode.OUT_OF_RANGE)
         object.__setattr__(self, "tick", tick)
         object.__setattr__(self, "value", _values(self.value))
         if self.events != ():
@@ -178,19 +186,32 @@ class BoundFrame:
 
 
 def _values(value: object) -> npt.NDArray[np.float64]:
-    """A frame's values as a one-dimensional, finite float64 array nothing can write (§4.3: a non-finite value in the
-    core is a world bug, and the decoder refuses one)."""
-    arr = np.asarray(value)
+    """A frame's values: a one-dimensional, finite float64 array that is deep frozen already, its memory an immutable
+    ``bytes`` (`readonly.frozen`), never copied here (§4.2; §4.3: a non-finite value in the core is a world bug, and
+    the decoder refuses one)."""
+    if not isinstance(value, np.ndarray) or not _deep_frozen(value):
+        raise TypeError("a BoundFrame's value is an array `readonly.frozen` made (§4.2)")
+    arr = value
     if arr.dtype != np.float64 or arr.ndim != 1:
         raise Refused(
             f"a BoundFrame's value is one-dimensional float64, got {arr.dtype}, {arr.ndim}-D",
             code=RefusalCode.BAD_SHAPE,
         )
-    if len(arr) > MAX_BINDINGS:
-        raise Refused(f"a BoundFrame holds at most {MAX_BINDINGS} values", code=RefusalCode.OUT_OF_RANGE)
+    if len(arr) > MAX_BINDINGS:  # one value per binding
+        raise Refused(f"a BoundFrame holds at most {MAX_BINDINGS} values", code=RefusalCode.OVER_BUDGET)
     if not np.all(np.isfinite(arr)):
         raise Refused("a BoundFrame's values are finite", code=RefusalCode.NOT_FINITE, field="value")
-    return frozen(arr)
+    return arr
+
+
+def _deep_frozen(arr: npt.NDArray[np.generic]) -> bool:
+    """True if nothing can make ``arr`` writable: not writeable, and its memory, down its bases, an immutable bytes."""
+    base: object = arr
+    while isinstance(base, np.ndarray):
+        if base.flags.writeable:
+            return False
+        base = base.base
+    return isinstance(base, bytes)
 
 
 def _choice[E: StrEnum](kind: type[E], value: object, what: str) -> E:
@@ -202,17 +223,11 @@ def _choice[E: StrEnum](kind: type[E], value: object, what: str) -> E:
         raise Refused(f"{what}: no such kind {shown(value)}", code=RefusalCode.UNKNOWN_KIND) from None
 
 
-def _digest(value: object, what: str) -> str:
-    if type(value) is not str or _DIGEST.fullmatch(value) is None:
-        raise Refused(f"{what} must be a scheme:hex digest, got {shown(value)}", code=RefusalCode.BAD_SHAPE)
-    return value
-
-
 # -- documents (`agent_channel.md` §4) --------------------------------------------------------------------------------
 
 
 def _version(doc: Mapping[str, object], current: int, what: str) -> None:
-    version = doc["version"]
+    version = doc["schema_version"]
     if type(version) is not int or version != current:
         raise Refused(f"{what} is version {current}; got {shown(version)}", code=RefusalCode.BAD_VERSION)
 
@@ -231,6 +246,12 @@ def binding_table_document(table: BindingTable) -> dict[str, object]:
         for b in table.bindings
     ]
     return {"version": BINDING_TABLE_VERSION, "bindings": rows}
+
+
+def bindings_digest(table: BindingTable) -> str:
+    """The table's digest, which ``load`` and every `BoundFrame` carry and the worker recomputes from its own table
+    (§3.2, O270): its document's ``sha256/c14n-1:`` digest."""
+    return digest(binding_table_document(table))
 
 
 def hex_float(value: float) -> str:
@@ -252,7 +273,7 @@ def bound_frame_document(frame: BoundFrame) -> dict[str, object]:
     """The frame as its document, every field by name, its values in hex and its receipts as objects."""
     receipts = [{"seq": r.seq, "pid": r.pid, "kind": r.kind.value} for r in frame.receipts]
     return {
-        "version": frame.schema_version,
+        "schema_version": frame.schema_version,
         "registry_digest": frame.registry_digest,
         "bindings_digest": frame.bindings_digest,
         "npc_key": frame.npc_key,
@@ -263,7 +284,7 @@ def bound_frame_document(frame: BoundFrame) -> dict[str, object]:
     }
 
 
-_FRAME_KEYS = ("version", "registry_digest", "bindings_digest", "npc_key", "tick", "value", "events", "receipts")
+_FRAME_KEYS = ("schema_version", "registry_digest", "bindings_digest", "npc_key", "tick", "value", "events", "receipts")
 
 
 def read_bound_frame(raw: object) -> BoundFrame:
@@ -271,7 +292,7 @@ def read_bound_frame(raw: object) -> BoundFrame:
     doc = known_keys(raw, "a BoundFrame", required=_FRAME_KEYS)
     _version(doc, BOUND_FRAME_VERSION, "a BoundFrame")
     hexes = _list(doc["value"], "a BoundFrame's value")[: MAX_BINDINGS + 1]
-    values = np.array([read_hex_float(h, "a BoundFrame's value") for h in hexes], dtype=np.float64)
+    values = frozen(np.array([read_hex_float(h, "a BoundFrame's value") for h in hexes], dtype=np.float64))
     if _list(doc["events"], "a BoundFrame's events"):
         raise Refused("a v1 BoundFrame carries no stimulus event (§4.2)", code=RefusalCode.UNKNOWN_KIND, field="events")
     receipts = []

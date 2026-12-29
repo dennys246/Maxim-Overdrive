@@ -68,11 +68,11 @@ _REGISTERED: dict[str, Law] = {law.name: law for law in DEFAULT_LAWS}
 
 def check_laws(laws: Sequence[Law], fields: Sequence[FieldSpec] = FIELDS) -> None:
     """Refuse a law tuple the registry doesn't agree with: a repeated name, a law that declares no reads, a law that
-    writes outside the cells unless it is a per-tick law writing ``body_points`` fields (under the store token, O195),
-    a law whose ``writes`` aren't exactly the fields the registry declares it a writer of, store reads beyond
-    ``body_points`` or by a law that writes none of them (O269), a bound that reads beyond ``reads``, or a cadence
-    nothing runs yet. ``fields`` is the registry the simulation assembled (sim_core.md §6). A programming error,
-    never untrusted input. Refused here, once, so a law is refused alike on every tick."""
+    writes outside the cells unless it is a per-tick law writing ``body_points`` fields (under the store token, O195), a
+    law whose ``writes`` aren't exactly the fields the registry declares it a writer of, store reads beyond
+    ``body_points``, by a law that writes none of them, or leaving out a row it writes (O269), a bound that reads beyond
+    ``reads``, or a cadence nothing runs yet. ``fields`` is the registry the simulation assembled (sim_core.md §6). A
+    programming error, never untrusted input. Refused here, once, so a law is refused alike on every tick."""
     names = [law.name for law in laws]
     if len(set(names)) != len(names):
         raise ValueError(f"a law tuple names each law once, got {names}")
@@ -89,13 +89,24 @@ def check_laws(laws: Sequence[Law], fields: Sequence[FieldSpec] = FIELDS) -> Non
         if set(law.writes) != declared:
             message = f"{law.name} writes {sorted(law.writes)}, but the field registry declares {sorted(declared)}"
             raise ValueError(message)
-        if not set(law.store_reads) <= (points if set(law.writes) & points else set()):
-            message = f"{law.name}'s store reads {sorted(law.store_reads)}: only a store law reads body_points fields"
-            raise ValueError(message)
+        _check_store_reads(law, points)
         if not set(law.bound_reads) <= set(law.reads or ()):
             raise ValueError(f"{law.name}'s bound reads {sorted(law.bound_reads)}, beyond its reads")
         if law.cadence not in _RUN:
             raise ValueError(f"{law.name} runs {law.cadence.value}, a cadence nothing runs yet")
+
+
+def _check_store_reads(law: Law, points: set[str]) -> None:
+    """Refuse store reads beyond ``body_points``, store reads by a law that writes none of them, and a store law
+    whose ``store_reads`` leave out a row it writes: it reads what it writes, so it would raise `UndeclaredRead`
+    on the first tick with an actor rather than here (O269)."""
+    writes = set(law.writes) & points
+    if not set(law.store_reads) <= (points if writes else set()):
+        message = f"{law.name}'s store reads {sorted(law.store_reads)}: only a store law reads body_points fields"
+        raise ValueError(message)
+    if not writes <= set(law.store_reads):
+        message = f"{law.name} writes {sorted(writes)}, but its store reads {sorted(law.store_reads)} leave them out"
+        raise ValueError(message)
 
 
 check_laws(DEFAULT_LAWS)
@@ -205,29 +216,30 @@ class Physics:
         store: StoreWindow | None = None,
         held: StoreReader | None = None,
     ) -> None:
-        """Step each per-tick law once over the tick, in tuple order, inside the window (``sem_stimuli.md`` §4.1's
-        step 3: after the records apply, before physics). Each counts one substep. It moves no clock.
-
-        Its input contract is `LawInputs`' per-tick one: no ``prepare``, the tick, and for a law writing
-        ``body_points`` the store's window narrowed to it under the store token (O195), on every tick, a cell window
-        or none. A law that writes cells runs as itself in the cell window; without ``cells`` it writes no cell. Each
-        is held stable at ``seconds``: a per-tick law takes the whole tick as one step, so a bound below it raises
-        (`UnstableAtTick`) rather than run unstable."""
+        """Step each per-tick law once over the tick, in tuple order, inside the window (``sem_stimuli.md`` §4.1's step
+        3: after the records apply, before physics). Each counts one substep. It moves no clock. Its input contract is
+        `LawInputs`' per-tick one: no ``prepare``, the tick, and for a law writing ``body_points`` the store's window
+        narrowed to it under the store token (O195) and the held store as its `HeldFor`, on every tick, a cell window or
+        none; any other law is handed neither (O269). A law that writes cells runs as itself in the cell window; without
+        ``cells`` it writes no cell. Each is held stable at ``seconds``: a per-tick law takes the whole tick as one
+        step, so a bound below it raises (`UnstableAtTick`) rather than run unstable."""
         inputs = LawInputs(tick=tick, store=store, held=held)
+        blind = replace(inputs, store=None, held=None)  # a law that writes no body field reads no body row (O269)
         for law in self.group(Cadence.PER_TICK):
             state = self._states[law.name]
             self._check_stable(law, state, seconds)
             if law.name in self._store_laws:
                 if store is None:
                     raise RuntimeError(f"{law.name} writes the body store: run_tick needs the store's window")
-                own = replace(inputs, held=held and HeldFor(held, law.name, frozenset(law.store_reads)))
+                view = None if held is None else HeldFor(held, law.name, frozenset(law.store_reads))
+                own = replace(inputs, held=view)
                 with store.narrow(_STORE_TOKEN, law.name, reads=law.store_reads), self._grid.reading(reads=law.reads):
                     _declared(law, law.step(self._grid, seconds, own, state))
             elif cells:
-                run_law(self._grid, law, seconds, inputs, state=state)
+                run_law(self._grid, law, seconds, blind, state=state)
             else:  # no cell window this tick, so the law writes no cell and requests nothing (O195)
                 with self._grid.reading(reads=law.reads):
-                    _declared(law, law.step(self._grid, seconds, inputs, state))
+                    _declared(law, law.step(self._grid, seconds, blind, state))
         group = self.group(Cadence.PER_TICK)
         for law in group:
             self.work.substeps[law.name] += 1

@@ -15,6 +15,9 @@ _UNITS = "tests/test_agents_worker_units.py"
 _FMT = "tests/test_formats.py"
 _STIM = "tests/test_stimuli_wire.py"
 _ROWS = "tests/test_stimuli_rows.py"
+_REPEATED = (
+    "partial: a repeated key is refused by the strict JSON codec that parses its document (strict_json), not here"
+)
 
 AGENT_GATE_MODULES = (
     "src/simcore/adapters/agent_files.py",
@@ -88,26 +91,28 @@ AGENT_GATES: dict[str, Gate] = {
         )
     },
     # the stimulus contract's core half (agents part 1, sem_stimuli.md §3.2, §4.2, §6.2): what crosses the agent
-    # channel is refused at its type and its reader, every rejection path tested; writers take typed values only
+    # channel is refused at its type and its reader, every rejection path tested; writers take typed values only.
+    # Its readers take a document the channel's strict JSON codec parsed, which alone refuses a repeated key.
     **{
         f"src/simcore/core/stimuli/wire.py::{n}": Gate(_V, _STIM, "meets")
-        for n in ("Receipt", "Binding", "BindingTable", "BoundFrame", "read_bound_frame", "read_hex_float")
+        for n in ("Receipt", "Binding", "BindingTable", "BoundFrame", "read_hex_float")
     },
+    "src/simcore/core/stimuli/wire.py::read_bound_frame": Gate(_V, _STIM, _REPEATED),
     **{
         f"src/simcore/core/stimuli/wire.py::{n}": Gate(_V, _STIM, "no input")
-        for n in ("ReceiptKind", "binding_table_document", "bound_frame_document", "hex_float")
+        for n in ("ReceiptKind", "binding_table_document", "bindings_digest", "bound_frame_document", "hex_float")
     },
-    # the rows and the binding table's format (O268): a table is read by its Format, then held to the body's sites
-    **{
-        f"src/simcore/core/stimuli/schema.py::{n}": Gate(_V, _ROWS, "meets")
-        for n in ("StimulusRow", "row", "validate_bindings", "read_binding_table")
-    },
+    # the rows and the binding table's format (O268): a table is read by its Format, then held to the body's sites;
+    # a row and its lookup take only the code's own names (review round 1, TB-4)
+    "src/simcore/core/stimuli/schema.py::validate_bindings": Gate(_V, _ROWS, "meets"),
+    "src/simcore/core/stimuli/schema.py::read_binding_table": Gate(_V, _ROWS, _REPEATED),
     "src/simcore/core/stimuli/schema.py::binding_table_from_document": Gate(_V, _FMT, "no input"),
     **{
         f"src/simcore/core/stimuli/schema.py::{n}": Gate(_V, _ROWS, "no input")
-        for n in ("Cadence", "Pooling", "Tag", "bindings_digest")
+        for n in ("Cadence", "Pooling", "Tag", "StimulusRow", "row")
     },
-    # a refusal's code and stage, mapped to a receipt kind; and an agent intent's apply tick, refused at L_us < 1
-    "src/simcore/core/stimuli/receipts.py::receipt_kind": Gate(_V, _ROWS, "meets"),
+    # a refusal's code and stage, from the code's own outcome, mapped to a receipt kind; an agent intent's apply
+    # tick, refused at L_us < 1 or at an applied tick of 2**53
+    "src/simcore/core/stimuli/receipts.py::receipt_kind": Gate(_V, _ROWS, "no input"),
     "src/simcore/core/stimuli/timing.py::apply_tick": Gate(_V, _ROWS, "meets"),
 }

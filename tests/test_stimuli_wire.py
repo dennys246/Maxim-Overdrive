@@ -14,17 +14,20 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from simcore.core.readonly import frozen
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.stimuli.wire import (
     BOUND_FRAME_VERSION,
     MAX_BINDINGS,
     MAX_PID_BYTES,
+    MAX_SITES,
     Binding,
     BindingTable,
     BoundFrame,
     Receipt,
     ReceiptKind,
     binding_table_document,
+    bindings_digest,
     bound_frame_document,
     hex_float,
     read_bound_frame,
@@ -43,7 +46,7 @@ def _frame(**edit: object) -> BoundFrame:
         "bindings_digest": D2,
         "npc_key": "vera",
         "tick": 12,
-        "value": np.array([33.2, 37.0]),
+        "value": frozen(np.array([33.2, 37.0])),
         "receipts": (Receipt(4, None, ReceiptKind.ACCEPTED),),
     }
     return BoundFrame(**(fields | edit))  # type: ignore[arg-type]
@@ -102,7 +105,10 @@ def test_a_receipt_takes_a_pid_at_its_limit_and_a_kind_by_its_name():
         (("s", "tissue_temperature", (), "thermo_skin"), RefusalCode.BAD_SHAPE),
         (("s", "tissue_temperature", "palm", "thermo_skin"), RefusalCode.BAD_SHAPE),
         (("s", "tissue_temperature", ("palm", "palm"), "thermo_skin"), RefusalCode.DUPLICATE_KEY),
-        (("s", "tissue_temperature", ("p",) * (MAX_BINDINGS + 1), "thermo_skin"), RefusalCode.OUT_OF_RANGE),
+        (
+            ("s", "tissue_temperature", tuple(f"p{i}" for i in range(MAX_SITES + 1)), "thermo_skin"),
+            RefusalCode.OVER_BUDGET,
+        ),
         (("s", "tissue_temperature", ("palm", "a:b"), "thermo_skin"), RefusalCode.BAD_IDENTITY_KEY),
     ],
 )
@@ -114,7 +120,7 @@ def test_a_binding_table_refuses_two_bindings_of_one_sensor_and_too_many_binding
     one = Binding("skin_palm", "tissue_temperature", ("palm",), "thermo_skin")
     _refused(RefusalCode.DUPLICATE_KEY, BindingTable, (one, one))
     many = tuple(Binding(f"s{i}", "core_temperature", ("body",), "thermo_core") for i in range(MAX_BINDINGS + 1))
-    _refused(RefusalCode.OUT_OF_RANGE, BindingTable, many)
+    _refused(RefusalCode.OVER_BUDGET, BindingTable, many)
     with pytest.raises(TypeError):
         BindingTable(({"sensor": "s"},))  # type: ignore[arg-type]
 
@@ -127,6 +133,16 @@ def test_a_binding_tables_document_lists_its_bindings_in_order():
     }
 
 
+def test_a_tables_digest_is_its_documents_and_one_a_frame_accepts():
+    """O270 (owner, review round 1): the worker recomputes ``bindings_digest`` from the surface it imports, and a
+    frame carrying it reads back."""
+    from simcore.core.digest import digest  # noqa: PLC0415 - the digest's one owner
+
+    table = BindingTable((Binding("a", "core_temperature", ("body",), "thermo_core"),))
+    assert bindings_digest(table) == digest(binding_table_document(table))
+    assert _frame(bindings_digest=bindings_digest(table)).bindings_digest == bindings_digest(table)
+
+
 # -- BoundFrame -------------------------------------------------------------------------------------------------------
 
 
@@ -135,21 +151,58 @@ def test_a_binding_tables_document_lists_its_bindings_in_order():
     [
         ({"schema_version": BOUND_FRAME_VERSION + 1}, RefusalCode.BAD_VERSION),
         ({"registry_digest": "ab" * 32}, RefusalCode.BAD_SHAPE),
+        ({"registry_digest": "md5/c14n-1:" + "ab" * 32}, RefusalCode.BAD_VERSION),  # a scheme core.digest doesn't know
+        ({"bindings_digest": "sha256/raw-1:" + "ab" * 32}, RefusalCode.BAD_VERSION),
         ({"bindings_digest": b"x"}, RefusalCode.BAD_SHAPE),
         ({"npc_key": "a:b"}, RefusalCode.BAD_IDENTITY_KEY),
         ({"tick": -1}, RefusalCode.OUT_OF_RANGE),
         ({"tick": 2**53}, RefusalCode.OUT_OF_RANGE),
         ({"tick": 1.0}, RefusalCode.NOT_INT),
-        ({"value": np.array([1, 2])}, RefusalCode.BAD_SHAPE),
-        ({"value": np.zeros((1, 2))}, RefusalCode.BAD_SHAPE),
-        ({"value": np.zeros(MAX_BINDINGS + 1)}, RefusalCode.OUT_OF_RANGE),
-        ({"value": np.array([1.0, math.nan])}, RefusalCode.NOT_FINITE),
-        ({"value": np.array([math.inf])}, RefusalCode.NOT_FINITE),
+        ({"value": frozen(np.array([1, 2]))}, RefusalCode.BAD_SHAPE),
+        ({"value": frozen(np.zeros((1, 2)))}, RefusalCode.BAD_SHAPE),
+        ({"value": frozen(np.zeros(MAX_BINDINGS + 1))}, RefusalCode.OVER_BUDGET),
+        ({"value": frozen(np.array([1.0, math.nan]))}, RefusalCode.NOT_FINITE),
+        ({"value": frozen(np.array([math.inf]))}, RefusalCode.NOT_FINITE),
         ({"events": ({"kind": "sound"},)}, RefusalCode.UNKNOWN_KIND),
     ],
 )
 def test_a_bound_frame_refuses_what_its_fields_refuse(edit, code):
     _refused(code, _frame, **edit)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        np.array([1.0]),  # writable
+        np.frombuffer(bytearray(8), dtype=np.float64),  # read-only flag, but its memory is mutable
+        [1.0],  # not an array
+    ],
+    ids=["writable", "mutable-memory", "a-list"],
+)
+def test_a_bound_frame_refuses_values_not_deep_frozen_rather_than_copying_them(value):
+    """§4.2 (review round 1, EX-4): a frame refuses an array anything could write, never copying it. Plant: accept
+    any array (red)."""
+    if isinstance(value, np.ndarray) and value.flags.writeable and value.base is not None:
+        value.flags.writeable = False
+    with pytest.raises(TypeError, match=r"readonly\.frozen"):
+        _frame(value=value)
+
+
+def test_only_the_stimulus_core_builds_a_bound_frame():
+    """§4.2's constructor-site scan (review round 1, EX-4): outside `simcore.core.stimuli`, no shipped module calls
+    `BoundFrame(`, so the adapters only read one. Plant: build one in `adapters/agents/streams.py` (red)."""
+    import ast  # noqa: PLC0415 - this scan's tool
+
+    src = Path(__file__).resolve().parents[1] / "src"
+    stimuli = src / "simcore" / "core" / "stimuli"
+    builders = [
+        path.relative_to(src).as_posix()
+        for path in sorted(src.rglob("*.py"))
+        if stimuli not in path.parents
+        for node in ast.walk(ast.parse(path.read_text()))
+        if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", None)) == "BoundFrame"
+    ]
+    assert builders == []
 
 
 def test_a_bound_frames_receipts_are_receipts_and_its_values_cannot_be_written():
@@ -176,9 +229,9 @@ def test_a_float_crosses_as_its_bits_in_hex_and_a_non_finite_one_is_refused():
 @pytest.mark.parametrize(
     ("edit", "code"),
     [
-        ({"version": BOUND_FRAME_VERSION + 1}, RefusalCode.BAD_VERSION),  # the plant: bump the version
-        ({"version": 0}, RefusalCode.BAD_VERSION),
-        ({"version": True}, RefusalCode.BAD_VERSION),
+        ({"schema_version": BOUND_FRAME_VERSION + 1}, RefusalCode.BAD_VERSION),  # the plant: bump the version
+        ({"schema_version": 0}, RefusalCode.BAD_VERSION),
+        ({"schema_version": True}, RefusalCode.BAD_VERSION),
         ({"extra": 1}, RefusalCode.UNKNOWN_FIELD),
         ({"value": "00"}, RefusalCode.BAD_SHAPE),
         ({"value": [1.0]}, RefusalCode.BAD_SHAPE),
@@ -192,6 +245,22 @@ def test_a_float_crosses_as_its_bits_in_hex_and_a_non_finite_one_is_refused():
 )
 def test_a_bound_frames_document_is_refused_on_every_path(edit, code):
     _refused(code, read_bound_frame, bound_frame_document(_frame()) | edit)
+
+
+def test_a_frames_document_holding_more_values_than_bindings_is_refused_not_cut():
+    """Review round 1, TB-1 and WI-4: the reader counts one value past the limit before reading any, so an over-long
+    list is refused, never read cut to the limit. Plant: slice to ``[:MAX_BINDINGS]`` (red)."""
+    doc = bound_frame_document(_frame()) | {"value": ["0" * 16] * (MAX_BINDINGS + 44)}
+    _refused(RefusalCode.OVER_BUDGET, read_bound_frame, doc)
+
+
+def test_a_frame_echoes_a_huge_integer_bounded():
+    """Review round 1, TB-3: a refusal echoes its value through `shown`, so even an integer past Python's digit limit
+    for text gives a bounded message, never one that raises building itself."""
+    caught = _refused(RefusalCode.OUT_OF_RANGE, _frame, tick=10**5000)
+    assert len(str(caught)) < 300
+    caught = _refused(RefusalCode.OUT_OF_RANGE, Receipt, 10**5000, None, "accepted")
+    assert len(str(caught)) < 300
 
 
 def test_a_document_missing_a_field_or_not_a_mapping_is_refused():
@@ -216,7 +285,7 @@ _receipts = st.builds(
     tick=st.integers(0, 2**53 - 1),
 )
 def test_every_frame_survives_its_document_and_json_bit_for_bit(values, receipts, tick):
-    frame = _frame(value=np.array(values, dtype=np.float64), receipts=tuple(receipts), tick=tick)
+    frame = _frame(value=frozen(np.array(values, dtype=np.float64)), receipts=tuple(receipts), tick=tick)
     back = read_bound_frame(json.loads(json.dumps(bound_frame_document(frame))))
     assert back.value.tobytes() == frame.value.tobytes()  # bits, so -0.0 and the last ulp survive
     assert (back.receipts, back.tick, back.npc_key, back.registry_digest) == (
@@ -229,7 +298,7 @@ def test_every_frame_survives_its_document_and_json_bit_for_bit(values, receipts
 
 def _golden_frame() -> BoundFrame:
     receipts = (Receipt(7, None, ReceiptKind.ACCEPTED), Receipt(8, "vera:life1:3", ReceiptKind.EMPTY_HANDED))
-    return _frame(value=np.array([33.2, -0.0, 37.01]), receipts=receipts)
+    return _frame(value=frozen(np.array([33.2, -0.0, 37.01])), receipts=receipts)
 
 
 def test_the_committed_bound_frame_golden_reads_and_is_what_v1_writes():

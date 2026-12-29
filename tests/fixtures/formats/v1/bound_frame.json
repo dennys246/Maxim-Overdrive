@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "schema_version": 1,
   "registry_digest": "sha256/c14n-1:abababababababababababababababababababababababababababababababab",
   "bindings_digest": "sha256/c14n-1:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
   "npc_key": "vera",

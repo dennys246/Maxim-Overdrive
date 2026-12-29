@@ -356,7 +356,7 @@ forbidden_modules = [
     "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.tissue", "simcore.core.body.world",
     "simcore.core.checkpoint", "simcore.core.chemistry", "simcore.core.config", "simcore.core.converters",
     "simcore.core.damage", "simcore.core.damage.loads", "simcore.core.damage.strike", "simcore.core.damage.thermal",
-    "simcore.core.debris", "simcore.core.deposit", "simcore.core.digest", "simcore.core.exposure",
+    "simcore.core.debris", "simcore.core.deposit", "simcore.core.exposure",
     "simcore.core.fields", "simcore.core.frames", "simcore.core.fuel_catalogue", "simcore.core.fuel_closure",
     "simcore.core.fuel_composition", "simcore.core.fuel_feeds", "simcore.core.fuel_fields", "simcore.core.fuel_thermal",
     "simcore.core.geometry", "simcore.core.grid", "simcore.core.heat", "simcore.core.imagination",

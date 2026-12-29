@@ -26,16 +26,16 @@ from simcore.core.body.needs.warmth import CORE, CORE_TOP_K, Warmth
 from simcore.core.body.spec import SITE_SETS, Archetype
 from simcore.core.body.store import SKIN
 from simcore.core.body.tissue import SKIN_TOP_K
-from simcore.core.digest import digest
+from simcore.core.checks import shown
 from simcore.core.fields import UNITS
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Format, Identity, ListOf, Nested, Schema
 from simcore.core.stimuli.wire import (
     BINDING_TABLE_VERSION,
     MAX_BINDINGS,
+    MAX_SITES,
     Binding,
     BindingTable,
-    binding_table_document,
 )
 
 __all__ = [
@@ -49,7 +49,6 @@ __all__ = [
     "StimulusRow",
     "Tag",
     "binding_table_from_document",
-    "bindings_digest",
     "read_binding_table",
     "row",
     "validate_bindings",
@@ -147,7 +146,7 @@ def validate_bindings(table: BindingTable, archetype: Archetype) -> None:
         if r is None:
             _refuse(b.sensor, f"names no row {b.row}")
         if stray := [s for s in b.sites if s not in archetype.points[r.site_set]]:
-            _refuse(b.sensor, f"names {stray}, outside {archetype.name}'s {r.site_set} sites")
+            _refuse(b.sensor, f"names {shown(stray)}, outside {archetype.name}'s {r.site_set} sites")
         pooling = r.receptors.get(b.receptor)
         if pooling is None:
             _refuse(b.sensor, f"names receptor {b.receptor}, which row {r.name} doesn't feed ({sorted(r.receptors)})")
@@ -166,7 +165,7 @@ _BINDING = Schema(
     (
         Field("sensor", Identity()),
         Field("row", Identity()),
-        Field("sites", ListOf(Nested(_SITE), MAX_BINDINGS)),
+        Field("sites", ListOf(Nested(_SITE), MAX_SITES)),
         Field("receptor", Identity()),
     )
 )
@@ -174,7 +173,7 @@ BINDING_TABLE = Format(
     "binding table",
     BINDING_TABLE_VERSION,
     Schema((Field("bindings", ListOf(Nested(_BINDING), MAX_BINDINGS)),)),
-    held_by_others=True,  # a join carries it inline (boundaries.md §6.2), read at the header's version as its body is
+    held_by_others=True,  # a join carries it inline (boundaries.md §6.2); it carries its own version (O268)
 )
 
 
@@ -192,8 +191,3 @@ def binding_table_from_document(doc: Mapping[str, object]) -> BindingTable:
 def _binding(doc: Mapping[str, object]) -> Binding:
     sites: tuple[Mapping[str, str], ...] = doc["sites"]  # type: ignore[assignment]  # ListOf's read
     return Binding(doc["sensor"], doc["row"], tuple(s["id"] for s in sites), doc["receptor"])  # type: ignore[arg-type]
-
-
-def bindings_digest(table: BindingTable) -> str:
-    """The table's digest, which ``load`` and every `BoundFrame` carry (§3.2): its document in c14n-1."""
-    return digest(binding_table_document(table))

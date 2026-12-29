@@ -102,25 +102,26 @@ class StoreDraft(StoreReader, Protocol):
 @dataclass(frozen=True)
 class HeldFor:
     """The store as the tick found it (``LawInputs.held``), as one law may read it: only the rows of the fields its
-    ``store_reads`` declares (O269), so a read it didn't declare raises rather than go unseen by its lanes' keys."""
+    ``store_reads`` declares (O269), so a read it didn't declare raises rather than go unseen by its lanes' keys. The
+    store it wraps is private, so a law reaching round the view fails ruff SLF001 (review round 1, EX-6)."""
 
-    held: StoreReader
+    _held: StoreReader
     law: str
     fields: frozenset[str]
 
     def actors(self) -> tuple[int, ...]:
-        return self.held.actors()
+        return self._held.actors()
 
     def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
         if field not in self.fields:
             raise UndeclaredRead(f"{self.law} read {field!r} as held, which its store_reads don't declare (O269)")
-        return self.held.read(field, actor_id)
+        return self._held.read(field, actor_id)
 
     def has(self, field: str, actor_id: int) -> bool:
-        return self.held.has(field, actor_id)
+        return self._held.has(field, actor_id)
 
     def archetype(self, actor_id: int) -> int:
-        return self.held.archetype(actor_id)
+        return self._held.archetype(actor_id)
 
 
 @dataclass(frozen=True)

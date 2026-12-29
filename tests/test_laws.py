@@ -10,6 +10,7 @@ isn't committed, because only the outcome class is promised across machines.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import math
 from collections.abc import Callable
@@ -980,16 +981,65 @@ def _tick(law: _StoreLaw) -> PointsDraft:
     [
         (_StoreLaw(store_reads=("t.own",), read="t.other"), "t.law read 't.other', which its store_reads"),
         (_StoreLaw(store_reads=("t.own",), held_read="t.other"), "t.law read 't.other' as held"),
-        (_StoreLaw(store_reads=()), "t.law read 't.own', which its store_reads"),  # writable hands out the row: a read
     ],
-    ids=["window", "held", "writable"],
+    ids=["window", "held"],
 )
 def test_a_store_law_reads_only_the_rows_its_store_reads_declare(law, match):
     """O269 (A2): a store law's reads of the store are declared, from the window and as held, so its lanes' keys see
-    them. Proven by deleting each check (`PointsDraft._check_read` in `read`, in `writable`, and the orchestrator's
-    `HeldFor`): each row goes green without its check."""
+    them. Proven by deleting each check (`PointsDraft._check_read` in `read`, and the orchestrator's `HeldFor`):
+    each row goes green without its check."""
     with pytest.raises(UndeclaredRead, match=match):
         _tick(law)
+
+
+def test_a_narrowed_store_hands_out_a_row_to_write_only_if_it_is_declared_read():
+    """O269: `writable` hands out the row as it stands, so it is a read too. `check_laws` already refuses a store law
+    whose store reads leave out a row it writes, so this holds the store's own check, the line behind it. Plant:
+    delete `_check_read` in `PointsDraft.writable` (red)."""
+    store = _probe_store()
+    with store.narrow(physics._STORE_TOKEN, "t.law", reads=()), pytest.raises(UndeclaredRead, match=r"'t\.own'"):
+        store.writable("t.own", 1)
+
+
+@dataclass(frozen=True)
+class _BlindLaw:
+    """A per-tick law that writes no body field and records which store it is handed."""
+
+    seen: list[tuple[object, object]]
+    name: str = "t.blind"
+    version: int = 1
+    cadence: Cadence = Cadence.PER_TICK
+    reads: tuple[str, ...] = ("material",)
+    writes: tuple[str, ...] = ()
+    bound_reads: tuple[str, ...] = ()
+    store_reads: tuple[str, ...] = ()
+
+    def new_state(self, grid: MaterialGrid) -> LawState:
+        return STATELESS
+
+    def prepare(self, grid: MaterialGrid, state: LawState, exposure: Exposure) -> LawInputs:
+        raise AssertionError("a per-tick law is given no prepared inputs")
+
+    def stable_dt(self, grid: MaterialGrid, state: LawState) -> float:
+        return math.inf
+
+    def step(self, grid: MaterialGrid, dt_s: float, inputs: LawInputs, state: LawState) -> Changes:
+        self.seen.append((inputs.store, inputs.held))
+        return Changes()
+
+
+@pytest.mark.parametrize("cells", [True, False], ids=["a-cell-window", "no-cell-window"])
+def test_a_law_that_writes_no_body_field_is_handed_no_store(cells):
+    """O269 (review round 1, ARCH-1, TB-2, EX-1): a law that writes no ``body_points`` field declares no store
+    reads, so it is handed neither the store's window nor the held store, and can't read a row its lanes' keys
+    don't see. Plant: hand it ``inputs`` as the store laws are (red, both ways)."""
+    law = _BlindLaw(seen=[])
+    store = _probe_store()
+    grid = _grid()
+    orchestrator = physics.Physics(grid, (law,), fields=(*fields.FIELDS, *_PROBE_FIELDS))
+    with constructing(grid) if cells else contextlib.nullcontext():
+        orchestrator.run_tick(1.0, cells=cells, tick=1, store=store, held=store.found())
+    assert law.seen == [(None, None)]
 
 
 def test_a_store_law_reads_what_it_declares_and_the_store_is_open_to_reads_outside_a_narrowing():
@@ -1002,13 +1052,15 @@ def test_a_store_law_reads_what_it_declares_and_the_store_is_open_to_reads_outsi
     [
         _StoreLaw(store_reads=("material",)),  # a cell field
         replace(_StoreLaw(store_reads=("t.own",)), name="t.reader", writes=()),  # by a law that writes no row
+        _StoreLaw(store_reads=()),  # a store law leaving out the row it writes: it would raise on the first actor
     ],
-    ids=["a-cell-field", "a-law-writing-no-row"],
+    ids=["a-cell-field", "a-law-writing-no-row", "a-store-law-not-reading-its-own-row"],
 )
 def test_the_tuple_refuses_store_reads_beyond_body_points_or_by_a_law_that_writes_none(law):
-    """O269: store reads name body_points fields, and only a law that writes some declares any. Plant: delete the
-    check in `physics.check_laws` (red)."""
-    with pytest.raises(ValueError, match=r"store reads .* only a store law"):
+    """O269: store reads name body_points fields, only a law that writes some declares any, and a store law declares
+    the rows it writes, since `writable` reads them (review round 1, EX-2). Plant: delete each check in
+    `physics._check_store_reads` (its row red)."""
+    with pytest.raises(ValueError, match=r"store reads .* (only a store law|leave them out)"):
         physics.check_laws((law,), (*fields.FIELDS, *_PROBE_FIELDS))
 
 
@@ -1019,7 +1071,7 @@ def test_a_lane_is_keyed_on_a_law_upstream_only_through_store_reads():
     from simcore.core.stimuli.lanes import lane_key  # noqa: PLC0415 - the lanes are another module's subject
 
     need = _StoreLaw(store_reads=("t.other", "t.own"))
-    feeder = replace(_StoreLaw(store_reads=()), name="t.elsewhere", writes=("t.other",))
+    feeder = replace(_StoreLaw(store_reads=("t.other",)), name="t.elsewhere", writes=("t.other",))
     row = SimpleNamespace(name="r", derivation_version=1, reads=("t.own",))
     assert lane_key(row, (need, feeder)).producers == (("t.elsewhere", 1), ("t.law", 1))
 

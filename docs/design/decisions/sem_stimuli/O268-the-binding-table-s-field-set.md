@@ -16,7 +16,9 @@ Source: the owner, relayed by the coordinating session: "agreed on all ten, no o
 `sem_stimuli.md` §3.2 called the table "plain data" and named no field, so part 1 could not write its format, its
 golden or its digest without choosing them. Settled:
 - **Fields.** A document `{version, bindings}`; each binding names the Maxim `sensor`, the stimulus `row`, its
-  `sites` (a non-empty list of site ids in the row's site set, at most 256, each once) and its `receptor` class.
+  `sites` (a non-empty list of at most 256 sites in the row's site set, each once, each an `{id}` object as an
+  archetype lists one) and its `receptor` class. A table holds at most 768 bindings, every receptor class of v1's rows
+  bound alone at every point a site set holds.
   Bindings keep list order, which is the order a `BoundFrame`'s values follow, and a sensor is bound once.
 - **No pooling or mode field.** Pooling is fixed by receptor class (§3.2), so a field for it could only disagree
   with the class. A `single` class takes exactly one site.

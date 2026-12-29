@@ -89,7 +89,7 @@ Simulation.frames -> FrameView                                   # the latest pu
 - **A law is anything in the declared tuple,** whatever its cadence. Each has `name`, `version`, `cadence`, `reads`
   and `writes` (sorted registry field names, §6), and:
   - `store_reads`: the `body_points` fields its step reads, written ones included; only a law writing some has
-    any. The narrowed store refuses others, and lanes close over them (O269);
+    any, no other law is handed the store, and it refuses undeclared reads (lanes: `sem_stimuli.md` §5, O269);
   - `stable_dt(views) -> float` over `bound_reads`, a declared subset of `reads`, so its cache keys on those fields'
     versions (§7);
   - later, `prepare(views)` and a kernel: arrays and scalars in, preallocated outputs, every order-sensitive
@@ -97,7 +97,7 @@ Simulation.frames -> FrameView                                   # the latest pu
   - `step(grid, dt_s, inputs) -> Changes`, run narrowed to the law's writer token: a read outside `reads` or a
     write outside `writes` raises, and its writable arrays are revoked on return (owner, 2026-11-22,
     `reviews/sim_laws/fold.md`). A ledger handle joins when the ledger lands (§2).
-- **`Changes`** holds the topology requests the law made (§5.1) and, per load, the effect it resolved.
+- **`Changes`** holds the law's topology requests (§5.1) and each load's resolved effect.
 - **Cadence** is one of:
   - `per_record`: in the apply phase (D10 step 1), right after each record's stage 2;
   - `per_tick`: at `sem_stimuli.md` §4.1's step 3, for the body laws;

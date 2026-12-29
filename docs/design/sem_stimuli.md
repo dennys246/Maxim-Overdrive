@@ -7,9 +7,8 @@ the final round (`reviews/sem_stimuli/final/fold.md`). Laws and their tests are 
 **Read at:** Overdrive `ceb04fd`; Maxim at local `origin/main` **`043eab8f`**, not fetched. **Tags:** **V** primary,
 **S** secondhand, **M** memory, **D** derivation or measurement; ANALOG, EARN, OPEN as §2.1's `tag` defines them.
 
-**Bars** (`phase1/standards-bars`): verification now; a validation miss is a Known gap; a perception or learning bar
-may be a future bar (a strict red gate naming the issue, a Phase 3 row, a passing world-side test). Every strict red
-gate states `raises=`; every gate's plant is in the checklist.
+**Bars** (`phase1/standards-bars`): the standards' three kinds, strict red gates with `raises=`; every
+gate's plant is in the checklist.
 
 ## 0. The answer in one page
 
@@ -268,7 +267,7 @@ Frames are recomputed, not logged (`boundaries.md` §6.2).
 - **Lanes, never dense ids.** A **row lane** exists per row the world is built with, over its sites: the NPCs' site sets
   (`phase1/agents`), or a test-only row's probe points in metres (O191). It is keyed by `(name, derivation_version,
   producers)`, `producers` being the sorted `(law, version)` closure upstream of its `reads` over the laws' declared
-  reads, writes and Topology requests (O195). Each tick, step 4 digests each lane's `(site key, site index, value)` rows
+  reads, store reads, writes and Topology requests (O195, O269). Each tick, step 4 digests each lane's `(site key, site index, value)` rows
   in site-key order, encoded as `sim_core.md` §9's members with values as int64 counts of the row's quantum, ties to
   even; the `TickReport` carries them, and the log chains them (§14 there). An **events lane** per NPC covers
   `BodyFrame.events`, as coalesced. Each NPC's **bound lane** chains, independent of delivery, the reduced values in
@@ -309,7 +308,7 @@ environment entity is the agent line's (T8, T13).
 - **`execute` returns `pending`;** a **receipt is `(seq, pid, kind)`**, keyed by its intent's `(actor_id, seq)`
   (`boundaries.md` §6.1), never the pid, which it only copies (null until G17), in the first delivery
   after the merge that refused or applied its intent (`L_us ≥ 1`, §4.1).
-- **One home:** `stimuli.wire`. `intents` keeps its refusal codes and layer 6 maps them to kinds; this supersedes by
+- **One home:** `stimuli.wire`. `intents` keeps its refusal codes and layer 6 maps them to kinds (`stimuli.receipts`); this supersedes by
   name `boundaries.md` §2.2's "receipts" in 5b and `settle`'s receipt type. The header's `receipt_version` is the
   receipt-vocabulary version.
 <!-- contract: receipt.kinds: malformed limit accepted hands_full empty_handed act_not_offered item_spent superseded agent_down | not: applied unavailable bodies.md grab no_igniter over_item_max regulate -->
@@ -373,7 +372,8 @@ between-NPC dose–response, pre-registered in a Maxim harness; M19 asks to with
 | `core/body/tissue.py` | the column operator and per-point error estimate; steps untouched sub-columns | body: laws |
 | `core/body/irradiance.py` | radiant flux per point: view factors, occlusion, visibility and its refresh | body: laws |
 | `core/body/contact.py` | each touched component on one time grid it owns, from tissue's operator and the carried sub-mesh | body: above tissue |
-| `core/stimuli/wire.py` | `BoundFrame`, `StimulusEvent`, `Receipt` and kinds, the binding table's types; imports only `checks`, `readonly`, `refusals` and numpy | stimuli: leaf |
+| `core/stimuli/wire.py` | `BoundFrame`, `StimulusEvent`, `Receipt` and kinds, the binding table's types and digest; imports only `checks`, `digest`, `readonly`, `refusals` and numpy | stimuli: leaf |
+| `core/stimuli/receipts.py`, `timing.py` | layer 6's map to receipt kinds (§6.2); the apply tick (§4.1) | stimuli |
 | `core/stimuli/schema.py`, `frame.py` | rows, site sets, the binding table's format and validation; the `StimulusModel` protocol (the tissue row); `BodyFrame` | stimuli |
 | `core/stimuli/models/<name>.py` | one per row family; reads perceivable fields; writes nothing | stimuli: models |
 | `registry.py`, `run.py`, `reduce.py`, `events.py` | the tuple, order and handout; reduction; the pending-event and coalescing state, saved by layer 6, written only by `events.py` in step 4 (`boundaries.md` §6.4) | stimuli |
@@ -421,12 +421,12 @@ no contract below has (a test asserts it).
 | Contract | Rule | Lands |
 |---|---|---|
 | `body-protected` | `protected` on `simcore.core.body`; allowed: layer 6's modules (`Simulation`, applier, frame publisher), `simcore.core.inputs`, `simcore.core.lines` (O221), `simcore.core.stimuli`, `simcore.adapters` | 5b PR (1) |
-| `body-layers`, `stimuli-layers` | `layers` with `containers`: body `contact`, `tissue \| irradiance \| needs`, `store`, `need_files`, `spec \| sites`, `geometry`; stimuli `run`, `registry \| reduce \| events`, `models`, `frame \| schema`, `wire` (top to bottom) | 5b; the tissue row's PR |
+| `body-layers`, `stimuli-layers` | `layers` with `containers`: body `contact`, `tissue \| irradiance \| needs`, `store`, `need_files`, `spec \| sites`, `geometry`; stimuli `run`, `registry \| reduce \| events`, `models`, `frame \| schema \| receipts \| timing`, `wire` (top to bottom) | 5b; the tissue row's PR |
 | `stimuli-protected` | `protected` on `simcore.core.stimuli`; allowed: layer 6's modules, `simcore.adapters` | the tissue row's PR |
 | adapters' reach | skip-layer holds adapters to `CORE_PUBLIC_SURFACE`, gaining only `body.spec`, `body.need_files`, `item_types` (O214), `stimuli.wire`, `stimuli.schema` (`phase1/agents`); `MEMBRANE_SURFACE` subtracts each on landing | each module's step |
 | models allowlist | a grimp test: models import only `stimuli.schema`, the field-reader type, `body.geometry`, `body.sites`, `checks` | the tissue row's PR |
 | `stimuli-independent` | `independence` over `simcore.core.stimuli.models.*` | the tissue row's PR |
-| `agents-reads-body-frames` | `forbidden`, `allow_indirect_imports = false`; its list equals `_core_modules() − AGENTS_SURFACE` plus `adapters.sem.bridge`; `AGENTS_SURFACE` = `stimuli.wire`, `checks`, `readonly`, `refusals`; a grimp test requires the surface, with each member's parent packages, closed under imports | `phase1/agents` |
+| `agents-reads-body-frames` | `forbidden`, `allow_indirect_imports = false`; its list equals `_core_modules() − AGENTS_SURFACE` plus `adapters.sem.bridge`; `AGENTS_SURFACE` = `stimuli.wire`, `checks`, `digest`, `readonly`, `refusals`; a grimp test requires the surface, with each member's parent packages, closed under imports | `phase1/agents` |
 | `maxim-through-adapters` | the worker module joins `allowed_importers`, its test with it (`boundaries.md` §8.1) | `phase1/agents` |
 
 Every `forbidden` list derived from `_core_modules()` sets `as_packages = false`, and its equality test asserts it; a
@@ -440,8 +440,8 @@ and break on `spec → store` and `models → run`; part 1 reruns the toy at 2.1
   table constants never are; a reviewed data change or a module's declaration of its own field (O278), with a planted
   test, makes a field perceivable; exchanges and effectors never are.
 - **Honest reads:** a recording `FieldReader` asserts each model opened exactly its `reads`.
-- **No central switch:** an AST lint fails on a registered name as a literal comparison or key outside its module,
-  schema, data, the generated vocabulary, the binding loader and `tests/`.
+- **No central switch:** an AST lint fails on a registered name as a literal comparison or key outside the module
+  declaring it, data, the generated vocabulary, the binding loader and `tests/`.
 - **Purity:** the writer scan, a golden vocabulary; `core/stimuli/__init__.py` imports nothing.
 
 ## 8. Budget

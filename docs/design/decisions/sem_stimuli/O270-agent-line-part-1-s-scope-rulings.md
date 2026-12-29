@@ -23,6 +23,10 @@ and "agreed on all ten, no other session on agents-stimuli", the author's recomm
   whole number; the host resolves a stream's name to it. `RUN_SEED_LIMIT` and `STREAM_KEY_MAX` move to
   `core/checks.py`, so the agents package imports nothing of `core/agent_data.py`. `AGENTS_SURFACE` gains
   `refusals` (`sem_stimuli.md` §7.3, an erratum: `wire.py` refuses with its codes).
+- **The digest joins the surface** (review round 1, ARCH-5 and WI-1; the owner: "agreed on (a)"). `AGENTS_SURFACE`
+  gains `digest`, which imports only `refusals`: `wire.py` checks a frame's digests with `check_digest`, their one
+  owner, so a scheme it doesn't know is refused by name, and holds `bindings_digest`, which the worker recomputes from
+  its own table rather than comparing strings.
 - **`thermo_core`** is `core_temperature`'s receptor class: single-site, no pooling, standing for central
   thermoreceptors.
 - **The tags.** `sem_stimuli.md` said its tags were "as in `fire_model.md` §5.1", which does not define them; §2.1's

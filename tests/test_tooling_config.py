@@ -486,6 +486,7 @@ def test_the_membrane_contract_leaves_it_frames_the_applier_and_the_intents_only
 AGENTS_SURFACE = {
     "simcore.core.stimuli.wire",
     "simcore.core.checks",
+    "simcore.core.digest",  # O270 (owner, review round 1): the wire checks digests and the worker recomputes one
     "simcore.core.readonly",
     "simcore.core.refusals",  # O270: the wire refuses with its codes
 }

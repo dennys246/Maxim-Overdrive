@@ -11,7 +11,9 @@ arrives as stimuli, never as a receipt. An agent that failed or died before the 
 host's call (§6.2).
 
 Stages that never answer an agent's intent (decode, the membrane, the time authority, the handshake, a load) have
-no receipt kind, and asking for one is a programming error.
+no receipt kind, and asking for one is a programming error. So do the stage-2 codes only a ``join`` is refused with,
+``no_spawn`` and ``bindings_invalid``: the host logs a join, no agent exists yet to perceive its refusal, and an
+``agent_failed(build)`` line follows (§3.2, §4.5).
 """
 
 from __future__ import annotations
@@ -40,14 +42,31 @@ _SELF_STATE: Mapping[RefusalCode, ReceiptKind] = MappingProxyType(
 )
 
 
-def receipt_kind(code: RefusalCode | None, stage: Stage | None, *, hand_empty: bool | None = None) -> ReceiptKind:
+# The stage-2 codes only a join is refused with: no agent's intent is, so none has a receipt kind (§4.5).
+_JOIN_ONLY = frozenset({_C.NO_SPAWN, _C.BINDINGS_INVALID})
+
+
+def receipt_kind(
+    code: RefusalCode | str | None, stage: Stage | str | None, *, hand_empty: bool | None = None
+) -> ReceiptKind:
     """The kind of an intent's receipt: ``accepted`` when it applied (``code`` and ``stage`` both None), else the
-    kind its refusal maps to at the stage that gave it. ``hand_empty`` says what the actor held when ``no_igniter``
-    refused it, and is required for that code alone."""
+    kind its refusal maps to at the stage that gave it. A code or stage as its logged string is read as its member.
+    ``hand_empty`` says what the actor held when ``no_igniter`` refused it, and is required for that code alone."""
     if code is None and stage is None:
         return _K.ACCEPTED
     if code is None or stage is None:
         raise TypeError("an applied intent has neither a code nor a stage; a refused one has both")
+    return _refused(_member(RefusalCode, code), _member(Stage, stage), hand_empty)
+
+
+def _member[E: (RefusalCode, Stage)](kind: type[E], value: E | str) -> E:
+    try:
+        return kind(value)
+    except ValueError:
+        raise TypeError(f"no {kind.__name__} {value!r}") from None
+
+
+def _refused(code: RefusalCode, stage: Stage, hand_empty: bool | None) -> ReceiptKind:
     if stage not in CLASSES[code].stages:
         raise TypeError(f"{code.value} is never given at {stage.value}")
     if (code is _C.NO_IGNITER) != (hand_empty is not None):
@@ -56,8 +75,8 @@ def receipt_kind(code: RefusalCode | None, stage: Stage | None, *, hand_empty: b
         return _K.MALFORMED
     if stage is Stage.VALUE:
         return _K.SUPERSEDED if code is _C.COALESCED else _K.LIMIT
-    if stage is Stage.STAGE_2:
+    if stage is Stage.STAGE_2 and code not in _JOIN_ONLY:
         if code is _C.NO_IGNITER:
             return _K.EMPTY_HANDED if hand_empty else _K.ACT_NOT_OFFERED
         return _SELF_STATE.get(code, _K.ACCEPTED)
-    raise TypeError(f"no agent's intent is answered at {stage.value}, so it has no receipt kind")
+    raise TypeError(f"no agent's intent is refused {code.value} at {stage.value}, so it has no receipt kind")
