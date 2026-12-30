@@ -169,6 +169,8 @@ def finite_vector(value: object, n: int, what: str) -> tuple[float, ...]:
 MAXIM_TARGET_ALIASES = frozenset({"self", "aut", "player"})
 
 IDENTITY_KEY_CHARS = 64
+RUN_SEED_LIMIT = 2**53  # boundaries.md §6.3: a run seed is a whole number below 2**53 (the streams' and workers')
+STREAM_KEY_MAX = 2**63 - 1  # a per-NPC stream's fixed key (npcs_and_sem.md §3.4): a SeedSequence word in 64 bits
 
 
 def identity_key(value: object, what: str) -> str:

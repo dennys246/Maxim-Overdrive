@@ -106,6 +106,8 @@ class RefusalCode(StrEnum):
     NO_SPAWN = "no_spawn"
     # O224 R2: an act from an actor whose agent failed and hasn't readied since
     AGENT_DOWN = "agent_down"
+    # agents part 1 (sem_stimuli.md §3.2): a join whose binding table doesn't fit its row set or its body
+    BINDINGS_INVALID = "bindings_invalid"
     # step 6.0b (fire_solid §5.3): a fuel entry or spec naming no recipe, a kind its recipe doesn't admit, an axis off
     # x, y or z (O267)
     UNKNOWN_RECIPE = "unknown_recipe"
@@ -259,6 +261,7 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.NO_REGULATION: _c(_2),
         RefusalCode.NO_SPAWN: _c(_2),
         RefusalCode.AGENT_DOWN: _c(_2),
+        RefusalCode.BINDINGS_INVALID: _c(_2),  # the join's stage 2 (sem_stimuli.md §3.2)
         RefusalCode.UNKNOWN_RECIPE: _c(_L),
         RefusalCode.KIND_NOT_ADMITTED: _c(_L),
         RefusalCode.BAD_AXIS: _c(_L),

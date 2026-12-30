@@ -175,6 +175,7 @@ class _EditOnce:
     reads: tuple[str, ...] = ()
     writes: tuple[str, ...] = ()
     bound_reads: tuple[str, ...] = ()
+    store_reads: tuple[str, ...] = ()
 
     def new_state(self, grid: MaterialGrid) -> LawState:
         return STATELESS
