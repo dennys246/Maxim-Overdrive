@@ -22,7 +22,7 @@ import pytest
 import test_specgen1c_panel as panel_tests
 from _runs1c import STAGE1B_PROVENANCE, tree
 from specgen1b import provenance as provenance_1b
-from specgen1c import labelpage, labels, panelpage, runsets
+from specgen1c import judgepage, labelpage, labels, panelpage, runsets
 from test_specgen1c_labels import DRAWN, TEXTS
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -285,3 +285,85 @@ def test_the_panel_names_a_row_with_no_object(browser: Any, rs: runsets.RunSet, 
     said = tab.evaluate("document.getElementById('empty').textContent")
     assert said.startswith("No pipeline made an object for f16 at seed 0, f16 at seed 1, f16 at seed 2")
     assert tab.settled_errors() == []
+
+
+# --- the blind judging page (step P, owner 2026-12-29) ---------------------------------------------------------------
+
+_JUDGE_SAVE = _SAVE.replace('getElementById("save")', 'getElementById("jsave")').replace(
+    'getElementById("status")', 'getElementById("jstatus")'
+)
+
+
+def test_the_judging_page_saves_judgements_the_decoder_takes_and_resumes_them(
+    browser: Any, rs: runsets.RunSet, tmp_path: Path
+) -> None:
+    html, b = judgepage.build(rs, BOTH)
+    page = _page(tmp_path, html, "judge.html")
+    tab = browser.open(page)
+    tab.evaluate("judge('A');")
+    tab.evaluate("jnote.value = 'a note \\u2028 across'; jnote.dispatchEvent(new Event('input')); judge('bad');")
+    tab.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', {key: 's', bubbles: true}))")
+    text, status, name = tab.evaluate(_JUDGE_SAVE)
+    judged = tab.evaluate("JROWS.length")  # a row with no object at all is left out
+    assert (status, name) == (f"Saved 3; {judged - 3} row(s) still unjudged.", "judgements.jsonl")
+    assert "\u2028" not in text
+    path = tmp_path / "judgements.jsonl"
+    path.write_text(text, encoding="utf-8")
+    got = judgepage.read_verdicts(path, b)
+    assert got == {b.labels[0]: ("A", None), b.labels[1]: ("bad", "a note \u2028 across"), b.labels[2]: ("same", None)}
+    again = browser.open(page)  # the same profile: the browser's storage
+    assert again.evaluate("[Object.keys(verdicts).length, jlabel()]") == [3, b.labels[3]]
+    assert tab.settled_errors() == again.settled_errors() == []
+
+
+def test_typing_a_judging_note_fires_none_of_the_pages_keys(browser: Any, rs: runsets.RunSet, tmp_path: Path) -> None:
+    tab = browser.open(_page(tmp_path, judgepage.build(rs, BOTH)[0], "judge.html"))
+    fired = tab.evaluate(
+        """(() => { const before = [xray, units, i]; jnote.focus();
+        for (const key of ['x', 'a', 'm', '1', '.'])
+          jnote.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true}));
+        return [before, [xray, units, i], Object.keys(verdicts).length]; })()"""
+    )
+    assert fired[0] == fired[1]
+    assert fired[2] == 0
+    assert tab.settled_errors() == []
+
+
+_SHORT = {"width": 1280, "height": 720, "deviceScaleFactor": 1, "mobile": False}  # a laptop window: height is short
+
+
+def _viewer_at_short(browser: Any, page: Path) -> tuple[Any, list[Any]]:
+    """The page loaded at the browser's narrow default, where the sidebar falls below the viewer, then at a short
+    window, moved two rows on with each row's strip drawn: where the strip is, the viewer's height and the most the
+    window ever scrolled (the strip's highlight scrolled it down to the strip on a narrow load, owner 2026-12-29)."""
+    tab = browser.open(page)
+    _strip_ready(tab)
+    loaded = tab.evaluate("[innerWidth < 900, scrollY]")
+    assert loaded[0]  # narrow, or the load below doesn't test the fall-below layout
+    browser.call("Emulation.setDeviceMetricsOverride", _SHORT, session=tab.session)
+    _strip_ready(tab)
+    tab.evaluate(f"window.scrollTo(0, 0); window.maxScroll = {loaded[1]};")
+    for _ in range(2):
+        tab.evaluate("document.getElementById('next').click(); window.maxScroll = Math.max(maxScroll, scrollY);")
+        _strip_ready(tab)
+        tab.evaluate("window.maxScroll = Math.max(maxScroll, scrollY);")
+    got = tab.evaluate(
+        "[!!document.getElementById('strip').closest('#judge'), Math.round(mainCanvas.getBoundingClientRect().height),"
+        " maxScroll, scrollY]"
+    )
+    return tab, got
+
+
+def test_the_judging_page_keeps_the_viewer_tall_and_the_window_still(
+    browser: Any, rs: runsets.RunSet, tmp_path: Path
+) -> None:
+    panel, (p_in_card, p_height, p_scroll, _) = _viewer_at_short(
+        browser, _page(tmp_path, panelpage.build(rs, BOTH), "panel.html")
+    )
+    judge, (j_in_card, j_height, j_scroll, j_now) = _viewer_at_short(
+        browser, _page(tmp_path, judgepage.build(rs, BOTH)[0], "judge.html")
+    )
+    assert (p_in_card, j_in_card) == (False, True)  # the judging page's strip is in the card, beside the viewer
+    assert j_height > p_height  # so its viewer takes the height the strip took
+    assert (p_scroll, j_scroll, j_now) == (0, 0, 0)  # and moving rows never scrolls the window
+    assert panel.settled_errors() == judge.settled_errors() == []
