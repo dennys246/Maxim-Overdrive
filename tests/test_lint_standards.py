@@ -47,7 +47,7 @@ _load("lint_need_names")
 _load("records_index")
 _load("records_git")
 _load("lint_records")
-_load("lint_refusals")
+_load("lint_digest_numbers")
 lint = _load("lint_standards")
 
 ROADMAP = """\
@@ -812,15 +812,15 @@ def test_the_repository_itself_passes(capsys):
     assert lint.main([], root=ROOT) == 0, capsys.readouterr().err
 
 
-# -- the refusal codes' ratchet, against a real repository (review As1) ------------------------------------------------
+# -- the digest numbers' ratchet, against a real repository (review As1, ruling (b)) ----------------------------------
 
-REFUSALS = "src/simcore/core/refusals.py"
+NUMBERS = "docs/generated/digest_numbers.md"
 
 
 def _codes(repo: Path, *values: str) -> None:
-    members = "".join(f"    {v.upper()} = {v!r}\n" for v in values)
-    (repo / REFUSALS).parent.mkdir(parents=True, exist_ok=True)
-    (repo / REFUSALS).write_text(f"class RefusalCode:\n{members}")
+    rows = "".join(f"| `refusal` | {n} | `{v}` |\n" for n, v in enumerate(values, start=1))
+    (repo / NUMBERS).parent.mkdir(parents=True, exist_ok=True)
+    (repo / NUMBERS).write_text(f"| Vocabulary | Number | Value |\n|---|---|---|\n{rows}")
     _git(repo, "add", "-A")
 
 
@@ -834,45 +834,98 @@ def coded(repo):
     return repo
 
 
-def _refused(repo: Path) -> list[str]:
-    """The ratchet's findings alone: a temp repository holding ``src/simcore/`` also wakes the gate registry."""
-    return lint.refusal_problems(gitfiles.tracked_text_files(repo), repo, "main")
+def _numbered(repo: Path) -> tuple[list[str], list[str]]:
+    problems, notes = lint.number_problems(gitfiles.tracked_text_files(repo), repo, "main")
+    return list(problems), list(notes)
 
 
-def test_main_refuses_a_branch_that_moves_a_published_refusal_code(coded, capsys):
+def _main_appends(repo: Path, *values: str, branch: str = "work") -> None:
+    _git(repo, "checkout", "-q", "main")
+    _codes(repo, *values)
+    _commit(repo, f"main has {values}")
+    _git(repo, "checkout", "-q", branch)
+
+
+def test_main_refuses_a_branch_that_moves_a_published_number(coded, capsys):
     _codes(coded, "a", "fuel", "b")
     _commit(coded, "a code put before a published one")
     assert lint.main(["--base", "main"], root=coded) == 1
-    assert "'b' is number 2 on the base and number 3 here" in capsys.readouterr().err
+    assert "refusal 'b' is number 2 on the base and number 3 here" in capsys.readouterr().err
     _codes(coded, "a", "b", "fuel")
     _commit(coded, "appended instead")
-    assert _refused(coded) == []
-    assert lint.refusal_problems({}, coded, None) == []  # no base, nothing to compare
+    assert _numbered(coded) == ([], [])
+    assert lint.number_problems({}, coded, None) == ([], [])  # no base, nothing to compare
 
 
-def test_main_holds_a_branch_to_the_codes_it_has_merged_not_to_mains_tip(coded):
+def test_main_holds_a_branch_to_the_numbers_it_has_merged_not_to_mains_tip(coded):
     _codes(coded, "a", "b", "fuel")
     _commit(coded, "the branch appends fuel")
-    _git(coded, "checkout", "-q", "main")
-    _codes(coded, "a", "b", "bindings")
-    _commit(coded, "main appends bindings")
-    _git(coded, "checkout", "-q", "work")
-    assert _refused(coded) == []  # behind main, not wrong
+    _main_appends(coded, "a", "b", "bindings")
+    assert _numbered(coded) == ([], [])  # behind main, not wrong
 
 
 def test_main_refuses_an_uncommitted_merge_that_puts_its_own_code_before_mains(coded):
     _codes(coded, "a", "b", "fuel")
     _commit(coded, "the branch appends fuel")
-    _git(coded, "checkout", "-q", "main")
-    _codes(coded, "a", "b", "bindings")
-    _commit(coded, "main appends bindings")
-    _git(coded, "checkout", "-q", "work")
+    _main_appends(coded, "a", "b", "bindings")
     assert git(coded, "merge", "--no-commit", "main", check=False).returncode != 0  # both appended: a conflict
     _codes(coded, "a", "b", "fuel", "bindings")  # the resolver keeps the branch's code first
-    assert len(_refused(coded)) == 1  # HEAD's merge base is before bindings: only MERGE_HEAD's holds it
-    assert "'bindings' is number 3 on the base and number 4 here" in _refused(coded)[0]
+    problems, _ = _numbered(coded)
+    assert len(problems) == 1  # HEAD's merge base is before bindings: only MERGE_HEAD's holds it
+    assert "'bindings' is number 3 on the base and number 4 here" in problems[0]
     _codes(coded, "a", "b", "bindings", "fuel")  # main's first, as the merge of #198 into #200 did
-    assert _refused(coded) == []
+    assert _numbered(coded) == ([], [])
+
+
+def test_an_upper_branch_merging_a_stale_lower_one_is_held_by_its_own_merge_base(coded):
+    """Review Ex1, the shape of #200 taking #198: only HEAD's merge base has main's newer code."""
+    _git(coded, "checkout", "-q", "-b", "lower")
+    _codes(coded, "a", "b", "fuel")
+    _commit(coded, "lower appends fuel")
+    _git(coded, "checkout", "-q", "-b", "upper")
+    _main_appends(coded, "a", "b", "z", branch="upper")
+    assert git(coded, "merge", "-q", "--no-edit", "main", check=False).returncode != 0
+    _codes(coded, "a", "b", "z", "fuel")
+    _commit(coded, "upper merges main, z first")
+    _git(coded, "checkout", "-q", "lower")
+    _codes(coded, "a", "b", "fuel", "pilot")
+    _commit(coded, "lower appends pilot")
+    _git(coded, "checkout", "-q", "upper")
+    assert git(coded, "merge", "--no-commit", "lower", check=False).returncode != 0
+    _codes(coded, "a", "b", "fuel", "pilot", "z")  # the resolver takes the stale lower's order
+    problems, _ = _numbered(coded)
+    assert len(problems) == 1  # MERGE_HEAD's merge base predates z: only HEAD's holds it
+    assert "'z' is number 3 on the base and number 5 here" in problems[0]
+
+
+def test_a_finding_both_merge_bases_share_is_reported_once(coded):
+    """Review Ex2 and Dt5: a merge of main again, each merge base holding the same codes."""
+    _main_appends(coded, "a", "b", "c")
+    _git(coded, "merge", "-q", "--no-edit", "main")
+    _codes(coded, "a", "b", "c", "fuel")
+    _commit(coded, "the branch appends fuel")
+    _main_appends(coded, "a", "b", "c", "d")
+    assert git(coded, "merge", "--no-commit", "main", check=False).returncode != 0
+    _codes(coded, "b", "a", "c", "d", "fuel")
+    problems, _ = _numbered(coded)
+    assert len(problems) == 2  # a and b, once each, though HEAD's and MERGE_HEAD's merge bases both hold them
+
+
+def test_a_base_with_no_table_is_said_aloud(repo, capsys):
+    """Review Ar3 and Wi4: nothing to compare shows as a note, never a silent pass."""
+    (repo / "README.md").write_text("no table yet\n")
+    _git(repo, "add", "-A")
+    _commit(repo, "before the table")
+    _git(repo, "branch", "-M", "main")
+    _git(repo, "checkout", "-q", "-b", "work")
+    _codes(repo, "a")
+    _commit(repo, "the table arrives")
+    problems, notes = _numbered(repo)
+    assert problems == []
+    assert len(notes) == 1
+    assert f"has no {NUMBERS} it can read, so the digest-number ratchet has nothing to compare there yet" in notes[0]
+    lint.main(["--base", "main"], root=repo)
+    assert "digest-number ratchet has nothing to compare there yet" in capsys.readouterr().out
 
 
 # -- Separation of concerns: size and complexity tripwires -------------------------------------------------------------

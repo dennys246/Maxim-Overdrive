@@ -13,6 +13,7 @@
 10. The shared records: their format, the changes they allow, their generated files and relations: ``lint_records.py``.
 11. One instructions file, under its ceiling and ending with its marker, and the sealed set kept out of searches:
     ``lint_agent_docs.py``.
+12. The tick digest's numbers: every number the base has published keeps its value: ``lint_digest_numbers.py``.
 What they read from git comes from ``lint_repo.py``. This module runs them and says what the ratchets could not
 compare.
 
@@ -29,6 +30,7 @@ from pathlib import Path
 from lint_agent_docs import INSTRUCTIONS, check_agent_docs, check_sealed_ignore
 from lint_contracts import check_contracts
 from lint_coverage import check_coverage_ratchet, fail_under
+from lint_digest_numbers import NUMBERS, check_number_ratchet, digest_numbers
 from lint_gates import check_gates
 from lint_guards import check_guards
 from lint_ids import check_ids
@@ -37,7 +39,6 @@ from lint_markers import check_markers
 from lint_need_names import check_need_names
 from lint_paths import check_paths
 from lint_records import BASE_PATHS, Base, check_records
-from lint_refusals import REFUSALS, check_refusal_ratchet
 from lint_repo import base_pyproject, repository_names, tracked_text_files
 from lint_sizes import check_size_ratchet, check_sizes, size_limits
 from records_git import Git
@@ -57,17 +58,30 @@ def record_problems(files: dict[str, str], root: Path, base: str | None) -> list
     return check_records(files, base=at, merging=git.merging())
 
 
-def refusal_problems(files: dict[str, str], root: Path, base: str | None) -> list[str]:
-    """The refusal codes' ratchet (review As1): the codes published where this tree meets ``base`` keep their places.
-    It compares with the merge base, not ``base``'s tip, so a branch behind main isn't held to codes it hasn't merged;
-    during an uncommitted merge it also compares with the merge base of what is being merged, which is when a
-    resolver reorders codes. The gate's own environment, on purpose, as ``record_problems``."""
+def published_at(git: Git, base: str) -> list[str]:
+    """Where this tree's digest numbers were published: the merge base of ``base`` with HEAD, and during an
+    uncommitted merge with what is being merged too (when a resolver reorders), each once. A merge base, not ``base``'s
+    tip, so a branch behind main isn't held to numbers it hasn't merged. Only ``base`` publishes: a value on an
+    unmerged stack parent may still move (review Dt2; held by adding ``MERGE_HEAD`` itself here)."""
+    heads = ["HEAD", "MERGE_HEAD"] if git.merging() else ["HEAD"]
+    return list(dict.fromkeys(git.merge_base(base, head) for head in heads))
+
+
+def number_problems(files: dict[str, str], root: Path, base: str | None) -> tuple[list[str], list[str]]:
+    """The digest numbers' ratchet (review As1) against each place they were published, and a note for each that has
+    no table to compare. The gate's own environment, on purpose, as ``record_problems``."""
     git = Git(root, os.environ)
     if base is None or not git.ok("rev-parse", "--verify", "-q", f"{base}^{{commit}}"):
-        return []  # base_pyproject already reports an unknown --base as a finding
-    heads = ["HEAD", "MERGE_HEAD"] if git.merging() else ["HEAD"]
-    published = git.texts_at([f"{git.merge_base(base, head)}:{REFUSALS}" for head in heads])
-    return [p for text in published for p in check_refusal_ratchet(files.get(REFUSALS), text)]
+        return [], []  # base_pyproject already reports an unknown --base as a finding
+    revs = published_at(git, base)
+    texts = git.texts_at([f"{rev}:{NUMBERS}" for rev in revs])
+    problems = [p for text in texts for p in check_number_ratchet(files.get(NUMBERS), text)]
+    notes = [
+        f"note: {rev[:12]} has no {NUMBERS} it can read, so the digest-number ratchet has nothing to compare there yet"
+        for rev, text in zip(revs, texts, strict=True)
+        if text is None or digest_numbers(text) is None
+    ]
+    return list(dict.fromkeys(problems)), notes
 
 
 def size_problems(files: dict[str, str], pyproject: str, base_text: str | None) -> list[str]:
@@ -96,7 +110,10 @@ def ratchet_notes(base: str | None, base_text: str | None) -> list[str]:
 
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--base", help="git ref whose coverage floor and size limits this branch may not loosen")
+    parser.add_argument(
+        "--base",
+        help="git ref whose coverage floor and size limits this branch may not loosen, nor its digest numbers move",
+    )
     args = parser.parse_args(argv)
 
     files = tracked_text_files(root)
@@ -117,11 +134,11 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     problems += base_problems
     pyproject = (root / "pyproject.toml").read_text()
     problems += check_coverage_ratchet(pyproject, base_text)
-    problems += refusal_problems(files, root, args.base)
-    problems += size_problems(files, pyproject, base_text)
+    numbered, number_notes = number_problems(files, root, args.base)
+    problems += numbered + size_problems(files, pyproject, base_text)
     for p in problems:
         print(p, file=sys.stderr)
-    for n in [] if base_problems else ratchet_notes(args.base, base_text):  # a bad ref is already a finding
+    for n in ([] if base_problems else ratchet_notes(args.base, base_text)) + number_notes:  # a bad ref: a finding
         print(f"lint_standards: {n}")
     if not engine:
         print("lint_standards: note: no engine under src/simcore/, so the gate registry has nothing to hold")
