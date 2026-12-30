@@ -1,6 +1,6 @@
 """The pymaxim-free stand-ins match Maxim's frozen SEM types, and the bridge works on them.
 
-CLAUDE.md promises `simcore/adapters/sem/_compat.py` mirrors Maxim "field for field". Until this test existed the
+AGENTS.md promises `simcore/adapters/sem/_compat.py` mirrors Maxim "field for field". Until this test existed the
 promise was held by attention, and AffordanceSchema had drifted to two of Maxim's eight fields.
 """
 

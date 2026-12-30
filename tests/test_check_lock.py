@@ -267,7 +267,7 @@ NUMERICAL_STACK = tuple(e for e in BIT_ENTRIES if e in check.pins((ROOT / "const
 
 
 def test_every_lockfile_pins_one_numerical_stack() -> None:
-    # CLAUDE.md "Dependencies are locked": both lockfiles resolve one numerical stack, and a split is a decision. Until
+    # AGENTS.md "Dependencies are locked": both lockfiles resolve one numerical stack, and a split is a decision. Until
     # velocity cuts (round 1, Determinism D1) only the replay golden's image check on each Linux leg caught a split,
     # and only on the leg whose lock moved.
     assert NUMERICAL_STACK == ("numpy", "scipy")  # a new bit entry a lock pins joins it; one that leaves, this line

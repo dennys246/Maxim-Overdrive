@@ -1,7 +1,7 @@
 # The verification harness (step 4): the contract
 
 **Status:** the contract for plan step 4 (`phase1/verify`), 2026-11-21. It holds only what other modules and tests
-depend on (CLAUDE.md, "A design document holds the contract"). How each function computes its answer is the code's,
+depend on (AGENTS.md, "A design document holds the contract"). How each function computes its answer is the code's,
 checked by its tests. Sources: `world_model.md` §1.1 and §10 row 3 (E2); `world_v2.md` row 2;
 `boundaries.md` layer 8; `research/physics_spike/splitting.md` §6 and `physics_spike.md` (step 4's harness);
 `research/hot_surface_spike/preregistration.md` D3.
@@ -86,7 +86,7 @@ counter to report, and its budgets (B5), which read them. Every observable retur
   - **The full tier (`MAXIM_OVERDRIVE_ALL_TIERS=1`):** 0.1 m within the gate's tolerance of 0.05 m, converging from
     0.2 m. Measured: the fire's onset at turns 94, 92 and 90.
   - **The fast tier:** 0.2 m against 0.1 m, which is the same check one level coarser.
-  - **Tolerances are unchanged** in this step: no band loosens (CLAUDE.md). The strict red gates stay strict.
+  - **Tolerances are unchanged** in this step: no band loosens (AGENTS.md). The strict red gates stay strict.
 - **Determinism:** each harness function is pure given its callables, and a rerun gives identical results.
 
 ## 6. What this step changes outside the harness

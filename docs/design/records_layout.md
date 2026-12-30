@@ -1,13 +1,11 @@
 # Records layout: one file per record, generated indexes (design, 2026-11-22)
 
 **Scope.** The layout of the repository's shared records: lessons, decisions, Known gaps and standards backlog rows.
-Today each family is one file that every branch appends to, so parallel sessions collide. This design gives each
-record its own file, generates every index from the records, and makes a collision cheap to find and fix. It is
-contract only (CLAUDE.md, "A design document holds the contract"). Its mechanisms are build steps (§9).
+This design gives each record its own file, generates every index from the records, and makes a collision cheap
+to find and fix. It is contract only (AGENTS.md, "A design document holds the contract"). Its mechanisms are build steps (§9).
 
 **Status: round 1 and its delta folded at step 1a (2026-11-24).** The owner's rulings are RL1–RL14
 (`docs/design/decisions/records_layout.md`); the fold's record is `docs/design/reviews/records_layout/fold.md`.
-Step 4 builds it.
 
 ## 1. The problem, measured
 
@@ -108,7 +106,7 @@ lesson 29's stays visible where the lesson is read.
   provisional" or "re-ruled": a historical label, never its current standing (RL18).
 - `also_in`: the other logs that list it (a cross-listed decision, today's "also in").
 - `restates`: for a row that restates others (today's `D26–D28`), each decision id it names, then a repository
-  path with an optional section (`docs/design/world_model.md §0`, `CLAUDE.md`).
+  path with an optional section (`docs/design/world_model.md §0`, `AGENTS.md`).
 
 The body is the ruling's text. The title is the ruling's bold lead sentence; a row without one, or whose lead only
 repeats its id, is given a title by hand, listed in the migration commit. A decision's status (live, superseded,
@@ -125,7 +123,7 @@ the commit that flips its gate (#52's rule). A partly closed gap keeps one recor
 bold lead is given a title by hand in the migration commit, listed there.
 
 **Backlog rows:**
-- `rule`: the CLAUDE.md rule it holds.
+- `rule`: the AGENTS.md rule it holds.
 - `lands_with`: as the table's column.
 - `status`: `open`, `done in part` or `done`; and `done_in`, when not open, a commit, a PR or a named step, as the
   source states it.
@@ -205,8 +203,8 @@ with the old id and the branch leaves one.
 
 **Citation forms.** Lesson citations are resolved, in the spellings and files `lint_ids::check_lessons` reads today
 (`docs/**/*.md` and `tests/*.py` `reason=` strings; frozen files skipped). Decision citations are not resolved,
-because Maxim's decision ids and frozen pre-registrations share their shapes. Backlog citations in CLAUDE.md's
-`Guard:` lines stay `lint_guards`'. A Known gap is cited by `docs/known_gaps.md` and its slug. At R3, red-gate
+because Maxim's decision ids and frozen pre-registrations share their shapes. Backlog citations in
+`docs/standards_guards.md` stay `lint_guards`'. A Known gap is cited by `docs/known_gaps.md` and its slug. At R3, red-gate
 `reason=` strings name their gap's slug, and a test checks each names a real gap.
 
 ## 6. Generated indexes

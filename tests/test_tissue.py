@@ -1,7 +1,7 @@
 """The tissue law (`bodies.md` §8.2, §11; O201, O277): each skin node against the reservoir, its exchanges landed and
 reset, and a joiner's steady start.
 
-Verification first, each bar derived from the scheme's error before measuring (CLAUDE.md, B30):
+Verification first, each bar derived from the scheme's error before measuring (AGENTS.md, B30):
 
 - **Convection alone** (emissivity 0, through `advance` itself): C·T' = -h·A·(T - T_a) is linear decay, and the step is
   backward Euler on it. Each step's local error is at most (Δt²/2)·max|T''| over the step, which for decay is at its
@@ -15,9 +15,9 @@ Verification first, each bar derived from the scheme's error before measuring (C
   term's left sum over the run, times 1 + Δt·H/C for the next term of 1/(1 + Δt·H/C) (`_secant_bound`): an
   estimate, not a bound, as the O(Δt³) remainder is unbounded (measured at 0.49 to 0.61 of it; code round P-6).
 
-The law reads no cell and writes none, so it has no cross-grid test (CLAUDE.md: "a cross-grid test when it reads or
-writes cells"); a body's skin is the same on every grid because nothing a grid decides reaches it, which the replay
-across grids would show.
+The law reads no cell and writes none, so it has no cross-grid test (`docs/design/bodies.md` §8.2: "a cross-grid test
+when it reads or writes cells"); a body's skin is the same on every grid because nothing a grid decides reaches it,
+which the replay across grids would show.
 """
 
 from __future__ import annotations

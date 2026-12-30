@@ -1,0 +1,5 @@
+# Search tools that read this file (ripgrep and the agents built on it) skip these paths by default. ruff reads it too,
+# so name only folders that hold no code. The sealed spec-gen test set lives in these two: AGENTS.md, "Sealed sets stay
+# unread" (O292).
+/spikes/specgen1b/labels/
+/spikes/specgen1b/runs/

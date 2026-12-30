@@ -19,7 +19,7 @@ cause is measured:** the crate's mean temperature agrees between laptop and rig 
 crate's heat content agrees, but the degradation driver (the mean of the excess of each cell's temperature over the
 limit, in `damage/thermal.py`) is 1.3–1.5× larger at rig. The law does converge, slowly (integrity at turn 22 is 0.703
 / 0.567 / 0.514, roughly first order), but the coarse rig sits far off, because a threshold is applied to cell means
-(CLAUDE.md, "Reconstruct, decide at the point, integrate upward"). Scaling the rate by cell size would make the gate
+(AGENTS.md, "Reconstruct, decide at the point, integrate upward"). Scaling the rate by cell size would make the gate
 pass and is a band-aid; the law itself is held by a closed-form test at every rig
 (`tests/test_validation.py::test_thermal_degradation_follows_its_closed_form_at_every_rig`). The fix is the Phase 1
 fuel model, with burning as a rate driven by heat content. Its red gate checks the spread on every turn for 60 turns. Until

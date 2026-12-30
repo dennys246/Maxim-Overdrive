@@ -5,7 +5,7 @@ slug: the-human-archetypes-lean-and-crouch-are-not-from-cited-data
 title: The human archetype's lean and crouch are not from cited data, its reach is one sphere, and its arms overlap its trunk.
 date: '2026-12-18'
 kind: physics
-gate: 'none: validation against cited data (CLAUDE.md, outcome bars); tests/test_body_spec.py pins the numbers below'
+gate: 'none: validation against cited data (AGENTS.md, outcome bars); tests/test_body_spec.py pins the numbers below'
 closes_at: 'a cited 50th-percentile adult male squatting or kneeling dataset (acromion height and floor reach), and Duncan et al. (1990) read at the source; a moving arm replacing the fixed envelope (O221 R1); checklist "Step 5b", O194 R2'
 ---
 **The human archetype's lean and crouch are not from cited data, its reach is one sphere, and its arms overlap its trunk.**
