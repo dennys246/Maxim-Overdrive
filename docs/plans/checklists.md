@@ -455,8 +455,8 @@ For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd
 - **PR (4), the fuel refusal codes' numbers:** a code's number in member 5 is its place in `RefusalCode`
   (`tick_digest.REFUSAL_NUMBER`). The merge of #198 into #200 put main's `bindings_invalid` (65) before the nine
   fuel codes, which moved to 66–74; none had reached main, and no tick could yet record one. `imagine`d fuel makes
-  them tick-recordable: from then on a fuel code's number is frozen once it is on main, and a later merge puts
-  main's new codes after them, never before.
+  them tick-recordable. Until #200 is on main, main's codes go before them in any merge; once it is, their numbers
+  are frozen like any other (review As2).
 
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before
