@@ -41,3 +41,5 @@ def test_the_panel_runs_chains_count_the_overlap_as_o293_records() -> None:
     # faults; next attempts that reached the overlap check, cleared there; retries stopped before it; the attempts
     # with an overlap, of all attempts
     assert got == {"p4-b3": (174, 15, 2, 9, 31, 88), "p5-b3": (239, 26, 8, 9, 41, 94)}
+    # Delta 2, Exec NIT 1 and Wire D2-1: the line O293 cites counts attempts, not fault instances
+    assert "- faults, of 94 attempts: parts_overlap 239 (in 41 attempts)" in "\n".join(chains.report(name, t))

@@ -131,7 +131,7 @@ def substitutions(page: str) -> list[tuple[str, str]]:
     return [
         ("<title>Spec Labelling 3D</title>", "<title>Stage 1c evolution panel</title>"),
         ("<h1>Spec labelling, blind (3D)</h1>", "<h1>Stage 1c evolution panel (3D): it decides nothing</h1>"),
-        ("<style>\n:root {", _CSS),
+        ("<style>" + CSS_TAIL, _CSS),  # stage 1's first rule opens: one spelling, CSS_TAIL
         _guide(page),
         (saving, ""),
         (

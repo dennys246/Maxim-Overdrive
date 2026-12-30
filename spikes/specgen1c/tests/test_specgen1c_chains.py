@@ -108,8 +108,8 @@ def test_the_tool_reports_each_run_and_refuses_what_it_cant_read(
     assert chains.main([str(batch)]) == 2
     assert "isn't a panel run" in capsys.readouterr().err
     garbled = tmp_path / "garbled.jsonl"
-    garbled.write_bytes(
-        b"\xff\xfe\n"
-    )  # unreadable as text on every OS and user (a chmod is not, as root or on Windows)
-    assert chains.main([str(garbled)]) == 2  # the run reader refuses it, no traceback
+    garbled.write_bytes(b"\xff\xfe\n")  # undecodable on every OS and user (a chmod is not, as root or on Windows)
+    # The run reader refuses it, no traceback. That reader turns an OS error into the same refusal, which
+    # test_specgen1c_judge.py's missing verdicts file shows; so chains needs no catch of its own (Arch N5)
+    assert chains.main([str(garbled)]) == 2
     assert "not a readable" in capsys.readouterr().err

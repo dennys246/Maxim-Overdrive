@@ -319,8 +319,8 @@ def decode(verdicts: Mapping[str, tuple[str, str | None]], b: Blinding) -> tuple
         said = {"A": f"{pair[0]} better", "B": f"{pair[1]} better", "same": "same", "bad": "both bad"}[v]
         if v in SIDES and not made[SIDES.index(v)]:  # a pick of the side with nothing to judge: said as such
             said = f"{pair[SIDES.index(v)]} picked, though it made no object"
-        elif v in SIDES and not all(made):  # the only side with an object, picked: a forfeit, not a judged win
-            said += ", the other made no object"
+        elif not all(made):  # a forfeit row: kept apart from the rows where both sides made an object
+            said += ", the other made no object" if v in SIDES else ", one side made no object"
         tally[said] += 1
         lines.append(f"{label}: {said} (A was {pair[0]})" + (f": {shown(note)}" if note else ""))
     return lines, tally
