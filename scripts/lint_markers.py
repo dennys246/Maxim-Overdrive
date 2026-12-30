@@ -1,4 +1,4 @@
-"""Standards check 1: ``TEMPORARY(...)`` markers and ``pragma: no cover`` reasons (CLAUDE.md, "Fix root causes").
+"""Standards check 1: ``TEMPORARY(...)`` markers and ``pragma: no cover`` reasons (AGENTS.md, "Fix root causes").
 
 A marker is the one allowed exemption to the no-band-aid rule. Each must give a reason and cite a roadmap phase that
 exists, is not done, and lists the marker's file in its section of docs/roadmap.md, so a band-aid can't outlive the
@@ -59,7 +59,9 @@ DOC_FINDING = (
 
 def _inline_text(children: list[Token]) -> str:
     """The rendered text of an inline token: code spans are left out (a space keeps their neighbours apart), breaks
-    render as newlines so a marker split across lines still matches, and image alt text counts."""
+    render as newlines so a marker split across lines still matches, and image alt text counts. Not
+    lint_guards._shown, which keeps code and drops raw HTML, since a guard is quoted in code: each reads for its
+    own check."""
     text = []
     for child in children:
         if child.type == "code_inline":

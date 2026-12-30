@@ -1,4 +1,4 @@
-"""scripts/lint_paths.py: no home directory in the tree (CLAUDE.md, "No personal details in the tree"; B45).
+"""scripts/lint_paths.py: no home directory in the tree (AGENTS.md, "No personal details in the tree"; B45).
 
 Each spelling is proven by planting it and watching the check refuse it. The samples are joined at run time, because
 this file is itself in the tree the check scans: a literal sample would be a finding against it.

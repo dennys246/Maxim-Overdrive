@@ -3,7 +3,7 @@
 A scenario's outcome (an onset turn, an integrity) is not smooth in the spacing, so it gets no order of accuracy. What
 it gets is agreement: how far apart the grids land, how far each is from the finest (the reference), and whether the
 coarse grid's error is no smaller than the truth grid's. A test keeps its own tolerance on the spread, because "each
-grid within tol of the reference" would let two grids sit 2 * tol apart (CLAUDE.md: no band loosens).
+grid within tol of the reference" would let two grids sit 2 * tol apart (AGENTS.md: no band loosens).
 
 An agreement study is indexed by spacing alone. Its physics step is whatever the scenario takes at that spacing: until
 step 5a's fixed physics step, ``World`` substeps at a floor that scales as 1 / dx**2, so these studies refine space and

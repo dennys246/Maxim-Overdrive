@@ -5,7 +5,7 @@ reader's migration fixtures, their worlds refused since bodies (5b); in `v2/`, `
 `alley-3a.log` (5b PR (3a)) are kept as refusal fixtures, and `alley.log` is the live golden.
 
 The golden is recorded in CI's pinned Linux image (O152, O153): across machines only the outcome class is promised
-(CLAUDE.md, "Determinism"), so its digests are asserted where every entry that changes a run's bits matches the
+(AGENTS.md, "Determinism"), so its digests are asserted where every entry that changes a run's bits matches the
 recording's, and a Linux job on GitHub Actions requires every entry its image and lock fix to match, so a drifted
 image shows red. Regenerate it only on a recorded content or environment change, in a commit that says which (§6.3),
 with ``python -m tests.test_replay`` run inside a linux/amd64 ``ubuntu:26.04`` container on the locked stack, the

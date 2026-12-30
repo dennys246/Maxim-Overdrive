@@ -1,6 +1,6 @@
 """Determinism: the same scene, grid spacing and actions give bit-identical state on the same machine.
 
-Replays, saves, bug reports and Maxim cradles all depend on it (CLAUDE.md, "Determinism"). Across machines only the
+Replays, saves, bug reports and Maxim cradles all depend on it (AGENTS.md, "Determinism"). Across machines only the
 outcome class is promised, as under the resolution rule.
 """
 

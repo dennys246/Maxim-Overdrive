@@ -2,7 +2,7 @@
 //
 // Emission is HDR: it may exceed 1.0, and the WorldEnvironment's glow (bloom) spreads what does into the pixels
 // around it, which is how a screen suggests something brighter than white. So glow changes brightness, not only hue
-// (CLAUDE.md, "never colour alone"), and §6.4's check measures it in greyscale.
+// (AGENTS.md, "never colour alone"), and §6.4's check measures it in greyscale.
 
 // The sampler's filter is fixed at compile time in Godot, so the tier's choice is a #define (CR-N1, EX-N3): the
 // top-level shader file defines GLOW_LINEAR or not before including this.

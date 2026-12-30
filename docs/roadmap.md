@@ -625,7 +625,7 @@ scripting. It is an input for the third planning session, and nothing is schedul
 ## Standing rules
 
 The engineering standards (no band-aids, testing, the pre-push review, determinism, formats, budgets, client
-rules) live in `CLAUDE.md`, each with the check that enforces it; unenforced ones are rows in
+rules) live in `AGENTS.md`, each with the check that enforces it; unenforced ones are rows in
 `docs/standards_backlog.md`. The rules below are the design rules.
 
 - **The verification rule:** stated in `docs/design/world_model.md` §1.1.

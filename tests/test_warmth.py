@@ -1,6 +1,6 @@
 """Warmth (`bodies.md` §8.2, §11; O277): the core node and tissue's skin nodes, coupled through ``warmth.skin``.
 
-Verification first, each bar derived from the scheme's error before measuring (CLAUDE.md, B30):
+Verification first, each bar derived from the scheme's error before measuring (AGENTS.md, B30):
 
 - **The core node's transient** (§11), effectors fixed, one skin node with emissivity 0 so the system is linear:
   C_c·T_c' = M - K·(T_c - T_s), C_s·T_s' = K·(T_c - T_s) - E - H·(T_s - T_a), a sum of two exponentials. The

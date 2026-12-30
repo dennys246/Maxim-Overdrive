@@ -19,6 +19,9 @@ act on the environment. There is no game client yet.
 
 ## Quick start
 
+Working in the repository, as a person or a coding agent: read `AGENTS.md` first. The commands, the gate and the
+map of the tree are in `docs/agents_reference.md`.
+
 ```bash
 pip install -c constraints/py3.12.txt -e '.[dev,maxim]'   # Python 3.12 or 3.14; match the lockfile
 pytest                                   # the 0.2 m and 0.1 m grids

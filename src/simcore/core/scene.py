@@ -237,7 +237,7 @@ def to_mm(value_m: float) -> int:
     return round(value_m * MM_PER_M)
 
 
-ALIGNMENT_M = 0.2  # the coarsest verification grid's cell (CLAUDE.md, the resolution rule): every extent's quantum
+ALIGNMENT_M = 0.2  # the coarsest verification grid's cell (AGENTS.md, the resolution rule): every extent's quantum
 ALIGNMENT_UM = round(ALIGNMENT_M * 1_000_000)
 
 
