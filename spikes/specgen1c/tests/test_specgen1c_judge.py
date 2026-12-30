@@ -67,11 +67,11 @@ def test_a_panel_of_other_than_two_arms_is_refused(rs: runsets.RunSet) -> None:
     rows = panelpage.panel_rows()
     for cols in ([("P", "p5-b3")], [("P", "p5-b3"), ("T1", "aa-t1"), ("T1", "zz")]):
         with pytest.raises(FileRefused, match="compares two arms"):
-            judgepage.blind_order(rs, cols, rows)
+            judgepage.blind_order(rs, cols, rows, [])
 
 
 def test_a_row_side_with_no_object_stays_empty() -> None:
-    b = judgepage.Blinding((("x", "y"),), ("f1 at seed 0",), "sha256:0")
+    b = judgepage.Blinding((("x", "y"),), ("f1 at seed 0",), "sha256:0", ((False, True),))
     row = {
         "label": "f1 at seed 0",
         "prompt": "p",
@@ -110,10 +110,12 @@ def test_saved_judgements_decode_to_the_arms_they_name(built: tuple[str, judgepa
     [
         ([], {"format": judgepage.FORMAT, "version": 1, "sides": "sha256:other"}, "isn't the judgements of this"),
         ([], {"format": judgepage.FORMAT, "version": 2, "sides": None}, "isn't the judgements of this"),
-        (["{not json"], None, "line 2: not JSON"),
-        (['{"row": "f1", "row": "f1", "verdict": "A"}'], None, "line 2: a key twice"),
-        ([{"row": "LABEL0", "verdict": "A", "extra": 1}], None, "a row, its verdict and an optional note"),
-        ([["LABEL0", "A"]], None, "a row, its verdict and an optional note"),
+        ([], {"format": judgepage.FORMAT, "version": True, "sides": None}, "isn't the judgements of this"),
+        (["{not json"], None, "line 2: not strict JSON"),
+        (['{"row": "f1", "row": "f1", "verdict": "A"}'], None, "line 2: not strict JSON .a key appears twice"),
+        ([{"row": "LABEL0", "verdict": "A", "extra": 1}], None, "line 2: missing keys .., unknown keys .'extra'."),
+        ([{"row": "LABEL0"}], None, "line 2: missing keys .'verdict'."),
+        ([["LABEL0", "A"]], None, "line 2: not a JSON object"),
         ([{"row": "nowhere", "verdict": "A"}], None, "not a row of this panel, or a row twice"),
         ([{"row": "LABEL0", "verdict": "A"}, {"row": "LABEL0", "verdict": "B"}], None, "a row twice"),
         ([{"row": "LABEL0", "verdict": "better"}], None, "a verdict is one of"),
@@ -138,7 +140,7 @@ def test_an_empty_or_non_utf8_file_is_refused(built: tuple[str, judgepage.Blindi
     with pytest.raises(FileRefused, match="isn't the judgements"):
         judgepage.read_verdicts(path, b)
     path.write_bytes(b"\xff\xfe")
-    with pytest.raises(FileRefused, match="isn't UTF-8"):
+    with pytest.raises(FileRefused, match="not a readable UTF-8 file"):
         judgepage.read_verdicts(path, b)
 
 
@@ -153,10 +155,31 @@ def test_the_tool_writes_the_page_decodes_and_refuses_without_a_traceback(
     assert judgepage.main([*argv, "--out", str(out)]) == 0
     digest = re.search(r'const SIDES_DIGEST = "([^"]+)"', out.read_text(encoding="utf-8"))[1]  # type: ignore[index]
     assert digest in capsys.readouterr().out
-    b = judgepage.Blinding((), (), digest)
+    b = judgepage.Blinding((), (), digest, ())
     assert judgepage.main([*argv, "--verdicts", str(_file(tmp_path, b, []))]) == 0
     assert f"tally: unjudged {len(panelpage.panel_rows())}" in capsys.readouterr().out
     assert judgepage.main(["--runs", str(tmp_path / "nowhere.jsonl"), "--out", str(out)]) == 2
     assert "isn't a run file" in capsys.readouterr().err
     assert judgepage.main([*argv, "--verdicts", str(tmp_path / "missing.jsonl")]) == 2
+    assert "missing.jsonl: not a readable" in capsys.readouterr().err
+    assert judgepage.main([*argv, "--out", str(tmp_path / "no" / "such" / "page.html")]) == 2
     assert "a local file" in capsys.readouterr().err
+
+
+def test_a_pick_of_the_only_side_with_an_object_is_a_forfeit_and_a_row_with_none_is_refused(tmp_path: Path) -> None:
+    labels = ("f1 at seed 0", "f2 at seed 0", "f3 at seed 0")
+    made = ((False, True), (True, True), (False, False))
+    b = judgepage.Blinding((("x", "y"), ("y", "x"), ("x", "y")), labels, "sha256:0", made)
+    got = judgepage.read_verdicts(
+        _file(tmp_path, b, [{"row": labels[0], "verdict": "B"}, {"row": labels[1], "verdict": "B"}]), b
+    )
+    _, tally = judgepage.decode(got, b)
+    assert dict(tally) == {"y better, the other made no object": 1, "x better": 1, "unjudged": 1}
+    with pytest.raises(FileRefused, match="line 2: neither side of this row made an object"):
+        judgepage.read_verdicts(_file(tmp_path, b, [{"row": labels[2], "verdict": "bad"}]), b)
+
+
+def test_a_note_prints_without_a_terminals_escapes() -> None:
+    b = judgepage.Blinding((("x", "y"),), ("f1 at seed 0",), "sha256:0", ((True, True),))
+    lines, _ = judgepage.decode({"f1 at seed 0": ("same", "ok\x1b[2Kforged\ud800 é")}, b)
+    assert lines == ["f1 at seed 0: same (A was x): ok\\u001b[2Kforged\\ud800 é"]

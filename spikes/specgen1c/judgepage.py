@@ -9,8 +9,12 @@ with no pipeline named, so the owner's "do its objects look better" (brief §7) 
   the browser's storage, under this blinding's digest, and saves ``judgements.jsonl``: a header naming the format
   and that digest, then one line per judged row.
 - **The decode:** ``--verdicts`` reads that file against the same runs, refused unless its digest is this
-  blinding's, and prints each row's verdict as the pipeline it names, and the tally. Nothing here is a label: it
-  feeds the owner's keep or drop of the arm, which they record.
+  blinding's, and prints each row's verdict as the pipeline it names, and the tally, with a pick of the only side
+  that made an object counted apart from a judged win. Nothing here is a label: it feeds the owner's keep or drop of
+  the arm, which they record.
+- **What blind means here:** blind to a glance, for the owner judging alone. The page holds the blinding's digest and
+  the run headers hold the pipelines' digests, so anyone with the runs can work the sides out; the digest names the
+  rows and pipelines, not the runs' contents, so keep the runs a judgements file was made from beside it.
 
 Run from ``spikes/``:
 
@@ -23,6 +27,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -30,9 +35,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from specgen1b.strict import FileRefused
+from specgen1b.strict import FileRefused, exact_keys, read_jsonl
 
-from specgen1c import closed, panelpage, runsets
+from specgen1c import closed, labelpage, panelpage, runsets
 
 FORMAT, VERSION = "specgen1c-judgements", 1
 SIDES = ("A", "B")
@@ -44,23 +49,30 @@ class Blinding:
     sides: tuple[tuple[str, str], ...]  # each row's pipeline names, side A first
     labels: tuple[str, ...]  # each row's label, as the page and the saved file name it
     digest: str  # of the rows' labels and sides: a saved file decodes only against the blinding that made it
+    made: tuple[tuple[bool, bool], ...]  # whether each row's side A, side B made an object (not in the digest)
 
 
-def blind_order(rs: runsets.RunSet, cols: Sequence[tuple[str, str]], rows: Sequence[Any]) -> Blinding:
-    """Each row's two pipelines in side order, by the SHA-256 of the row's prompt, seed and the pipeline's digest."""
+def blind_order(
+    rs: runsets.RunSet, cols: Sequence[tuple[str, str]], rows: Sequence[Any], page_rows: Sequence[Mapping[str, Any]]
+) -> Blinding:
+    """Each row's two pipelines in side order, by the SHA-256 of the row's prompt, seed and the pipeline's digest;
+    each row's label and objects as the panel's page has them (``panelpage.page_data``, their one owner)."""
     if len(cols) != len(SIDES):
         raise FileRefused(f"the judging page compares two arms; these panel runs are {len(cols)}")
-    sides, labels = [], []
-    for row, seed in rows:
+    sides, labels, made = [], [], []
+    for (row, seed), page_row in zip(rows, page_rows, strict=True):
 
         def rank(name: str, row: Mapping[str, Any] = row, seed: int = seed) -> str:
             return hashlib.sha256(f"{row['id']}\0{seed}\0{rs.digests[name]}".encode()).hexdigest()
 
         a, b = sorted((name for _, name in cols), key=rank)
         sides.append((a, b))
-        labels.append(f"{row['id']} at seed {seed}")
+        labels.append(page_row["label"])
+        item = {c["name"]: c["item"] for c in page_row["cols"]}
+        made.append((item[a] >= 0, item[b] >= 0))
     body = json.dumps([[label, *pair] for label, pair in zip(labels, sides, strict=True)])
-    return Blinding(tuple(sides), tuple(labels), "sha256:" + hashlib.sha256(body.encode()).hexdigest())
+    digest = "sha256:" + hashlib.sha256(body.encode()).hexdigest()
+    return Blinding(tuple(sides), tuple(labels), digest, tuple(made))
 
 
 def blind(
@@ -87,9 +99,9 @@ def blind(
 def build(rs: runsets.RunSet, c: closed.Closed) -> tuple[str, Blinding]:
     cols = panelpage.columns(rs, c)
     rows = panelpage.panel_rows()
-    b = blind_order(rs, cols, rows)
-    items, page_rows = blind(*panelpage.page_data(rs, cols, rows), b)
-    return panelpage.render(items, page_rows, substitutions(b.digest)), b
+    items, page_rows = panelpage.page_data(rs, cols, rows)
+    b = blind_order(rs, cols, rows, page_rows)
+    return panelpage.render(*blind(items, page_rows, b), substitutions(b.digest)), b
 
 
 GUIDE = (
@@ -103,8 +115,7 @@ GUIDE = (
 _CARD = """    <div class="card judge" id="judge">
       <h2>Which is the better answer?</h2>
       <div class="jhead"><b id="jrow"></b> <span id="jcount"></span></div>
-      <div class="strip" id="strip"></div>
-      <div class="empty" id="empty"></div>
+      __STRIP__
       <div class="jchoices">
         <button data-v="A"><kbd>A</kbd> A is better</button>
         <button data-v="B"><kbd>B</kbd> B is better</button>
@@ -120,9 +131,10 @@ _CARD = """    <div class="card judge" id="judge">
       <div class="nav"><button id="jsave">Save judgements.jsonl</button></div>
       <div class="status" id="jstatus"></div>
     </div>
-"""
+""".replace("__STRIP__", "\n      ".join(panelpage.STRIP))
+_MAIN_STRIP = "".join(f"\n    {h}" for h in panelpage.STRIP)
+_LINE_AS = ("const line = ", "const jline = ")  # stage 1c's line writer (labelpage.LINE), named apart from stage 1's
 _ALL_ITEMS = '    <div class="card">\n      <h2>All items</h2>'
-_MAIN_STRIP = '\n    <div class="strip" id="strip"></div>\n    <div class="empty" id="empty"></div>'
 _CSS = """
 .judge .jhead { font-size: 13.5px; margin-bottom: 6px; }
 .judge .jhead span { color: var(--muted); }
@@ -143,7 +155,7 @@ _STORE = '"specgen1c-judge-" + SIDES_DIGEST'
 JUDGE_JS = r"""// Step P's blind judging (specgen1c/judgepage.py): one verdict per row, kept in this browser under
 // the blinding's digest and saved as judgements.jsonl, which judgepage.py --verdicts decodes.
 // Nothing here names a pipeline.
-let verdicts = {}, jnotes = {};
+let verdicts = {}, jnotes = {}, jshown = -1;
 const jnote = document.getElementById("jnote");
 // A row with no object can't be judged.
 const JROWS = ROWS.map((row, r) => r).filter(r => ROWS[r].cols.some(c => c.item >= 0));
@@ -161,7 +173,10 @@ function jshow() {
   document.getElementById("jcount").textContent = `(${done} of ${JROWS.length} rows judged)`;
   document.querySelectorAll("#judge .jchoices button")
     .forEach(b => b.classList.toggle("on", verdicts[label] === b.dataset.v));
-  if (document.activeElement !== jnote) jnote.value = jnotes[label] || "";
+  // A new row always shows its own note: a browser that leaves the box focused on a button's click (Safari,
+  // Firefox) would otherwise save one row's note under the next.
+  if (r !== jshown || document.activeElement !== jnote) jnote.value = jnotes[label] || "";
+  jshown = r;
 }
 const panelRender = render;
 render = function () { panelRender(); jshow(); };
@@ -202,9 +217,7 @@ document.addEventListener("keydown", e => {
   else return;
   e.preventDefault();
 });
-// Each line separator escaped: Python's splitlines splits on them, and JSON leaves them bare.
-const jline = o => JSON.stringify(o)
-  .replace(/[\u2028\u2029\u0085]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+__LINE__
 document.getElementById("jsave").onclick = () => {
   const lines = [jline({ format: FORMAT, version: FORMAT_VERSION, sides: SIDES_DIGEST })];
   for (const r of JROWS) {
@@ -246,71 +259,70 @@ def substitutions(digest: str) -> list[tuple[str, str]]:
         (panelpage.GUIDE, GUIDE),
         (_MAIN_STRIP, ""),  # the strip moves into the card, so the viewer keeps the window's height
         (_ALL_ITEMS, _CARD + _ALL_ITEMS),
-        (
-            ".empty { color: var(--muted); font-size: 13px; }\n:root {",
-            ".empty { color: var(--muted); font-size: 13px; }" + _CSS,
-        ),
+        (panelpage.CSS_END, panelpage.CSS_END.removesuffix("\n:root {") + _CSS),
         (
             "restore();\nif (labels[ITEMS[0].id]) nextUnlabelled();\nrender();",
             f"const SIDES_DIGEST = {json.dumps(digest)}, JUDGE_KEY = {_STORE}, FORMAT = {json.dumps(FORMAT)};\n"
             f"const FORMAT_VERSION = {VERSION}, VERDICT_SET = {json.dumps(list(VERDICTS))};\n"
-            + JUDGE_JS
+            + JUDGE_JS.replace("__LINE__", _jline())
             + "\nrestore();\nif (labels[ITEMS[0].id]) nextUnlabelled();\nrender();\njudgeStart();",
         ),
     ]
 
 
-def _strict_json(line: str, where: str) -> Any:
-    def no_repeats(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-        if len({k for k, _ in pairs}) != len(pairs):
-            raise FileRefused(f"{where}: a key twice")
-        return dict(pairs)
-
-    try:
-        return json.loads(line, object_pairs_hook=no_repeats)
-    except ValueError as exc:
-        raise FileRefused(f"{where}: not JSON: {exc}") from exc
+def _jline() -> str:
+    old, new = _LINE_AS
+    if labelpage.LINE.count(old) != 1:
+        raise FileRefused(
+            f"stage 1c's line writer has {labelpage.LINE.count(old)} copies of {old!r}; the page needs one"
+        )
+    return labelpage.LINE.replace(old, new)
 
 
 def read_verdicts(path: Path, b: Blinding) -> dict[str, tuple[str, str | None]]:
-    """Each judged row's verdict and note, by label; refused unless the file is this blinding's, whole."""
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except UnicodeDecodeError as exc:
-        raise FileRefused(f"{path.name} isn't UTF-8") from exc
-    if not lines or _strict_json(lines[0], f"{path.name} line 1") != {
-        "format": FORMAT,
-        "version": VERSION,
-        "sides": b.digest,
-    }:
+    """Each judged row's verdict and note, by label; refused unless the file is this blinding's, whole, and judges
+    only rows with an object to judge. Read by stage 1b's strict JSON-lines reader."""
+    lines = read_jsonl(path)
+    head = {"format": FORMAT, "version": VERSION, "sides": b.digest}
+    if not lines or lines[0] != head or type(lines[0]["version"]) is not int:  # 1 == True == 1.0 in Python
         raise FileRefused(f"{path.name} isn't the judgements of this page's blinding (its header differs)")
     out: dict[str, tuple[str, str | None]] = {}
-    for n, line in enumerate(lines[1:], start=2):
+    for n, row in enumerate(lines[1:], start=2):
         where = f"{path.name} line {n}"
-        row = _strict_json(line, where)
-        if not isinstance(row, dict) or not {"row", "verdict"} <= row.keys() <= {"row", "verdict", "note"}:
-            raise FileRefused(f"{where}: a row, its verdict and an optional note")
+        exact_keys(row, {"row", "verdict"}, where, optional={"note"})
         if row["row"] not in b.labels or row["row"] in out:
             raise FileRefused(f"{where}: not a row of this panel, or a row twice")
+        if not any(b.made[b.labels.index(row["row"])]):
+            raise FileRefused(f"{where}: neither side of this row made an object, so the page never judges it")
         if row["verdict"] not in VERDICTS or not isinstance(row.get("note", ""), str):
             raise FileRefused(f"{where}: a verdict is one of {list(VERDICTS)}, a note is text")
         out[row["row"]] = (row["verdict"], row.get("note"))
     return out
 
 
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]")  # a terminal's escapes, and what UTF-8 can't print
+
+
+def shown(note: str) -> str:
+    """A note as the terminal may print it: control characters and lone surrogates escaped."""
+    return _CONTROL.sub(lambda m: f"\\u{ord(m.group()):04x}", note)
+
+
 def decode(verdicts: Mapping[str, tuple[str, str | None]], b: Blinding) -> tuple[list[str], Counter[str]]:
     """Each row's verdict with its sides named, in panel order, and the tally by pipeline."""
     lines: list[str] = []
     tally: Counter[str] = Counter()
-    for label, pair in zip(b.labels, b.sides, strict=True):
+    for label, pair, made in zip(b.labels, b.sides, b.made, strict=True):
         if label not in verdicts:
             tally["unjudged"] += 1
             lines.append(f"{label}: unjudged")
             continue
         v, note = verdicts[label]
         said = {"A": f"{pair[0]} better", "B": f"{pair[1]} better", "same": "same", "bad": "both bad"}[v]
+        if v in SIDES and not all(made):  # the only side with an object, picked: a forfeit, not a judged win
+            said += ", the other made no object"
         tally[said] += 1
-        lines.append(f"{label}: {said} (A was {pair[0]})" + (f": {note}" if note else ""))
+        lines.append(f"{label}: {said} (A was {pair[0]})" + (f": {shown(note)}" if note else ""))
     return lines, tally
 
 

@@ -22,8 +22,15 @@ def _fixed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(runsets, "current_tree", tree)
 
 
-def _a(codes: tuple[str, ...] = (), prims: int | None = 4, h: float = 1.0, m1: bool = True) -> chains.Attempt:
-    return chains.Attempt("accepted" if prims else "refused", codes, None if prims is None else (prims, h), m1)
+OV, PR, OB = (5, "parts_overlap"), (3, "plan_rest"), (3, "plan_budget")  # a step-5 rule fault; two step-3 faults
+
+
+def _a(
+    faults: tuple[tuple[int, str], ...] = (), prims: int | None = 4, h: float = 1.0, m1: bool = True
+) -> chains.Attempt:
+    stop = next((step for step, _ in faults if step < 5), chains.ALL_RAN)  # a step 1-4 fault stops the attempt
+    klass = "plan_fault" if stop < 5 else "accepted" if prims else "refused"
+    return chains.Attempt(klass, faults, stop, None if prims is None else (prims, h), m1)
 
 
 def test_height_spans_boxes_and_cylinders() -> None:
@@ -38,7 +45,7 @@ def test_height_spans_boxes_and_cylinders() -> None:
 
 def test_a_fault_counts_as_cleared_only_when_the_next_attempt_lacks_its_code() -> None:
     t = chains.Tally()
-    chain = [_a(("parts_overlap", "parts_overlap", "plan_rest")), _a(("parts_overlap",)), _a()]
+    chain = [_a((OV, OV, PR)), _a((OV,)), _a()]
     chains.add(t, "f44", chain, 2)
     # overlap seen before two retries (counted once per attempt), cleared on the second; plan_rest cleared at once
     assert (t.seen_before_retry["parts_overlap"], t.cleared["parts_overlap"]) == (2, 1)
@@ -46,9 +53,24 @@ def test_a_fault_counts_as_cleared_only_when_the_next_attempt_lacks_its_code() -
     assert t.faults["parts_overlap"] == 3
 
 
+def test_a_retry_that_stops_before_the_faults_step_neither_clears_nor_keeps_it() -> None:
+    t = chains.Tally()
+    # an overlap, then a plan fault: step 5 never ran, so the overlap is unknown; then an overlap again, then none
+    chains.add(t, "f44", [_a((OV,)), _a((PR,), prims=None, m1=False), _a((OV,)), _a()], 3)
+    assert (t.seen_before_retry["parts_overlap"], t.cleared["parts_overlap"]) == (1, 1)
+    assert t.unchecked["parts_overlap"] == 1
+    # a step-3 fault, then another step-3 fault: step 3 ran but stopped on the other, so this one is unknown too
+    chains.add(t, "m23", [_a((PR,), prims=None), _a((OB,), prims=None)], None)
+    assert (t.seen_before_retry["plan_rest"], t.unchecked["plan_rest"]) == (1, 1)
+    assert (
+        "- not counted, the next attempt stopped before the fault's step: parts_overlap 1, plan_rest 1"
+        in chains.report("p", t)
+    )
+
+
 def test_the_object_counted_is_the_scored_attempt_not_the_last() -> None:
     t = chains.Tally()
-    chains.add(t, "g19", [_a(prims=7, h=1.1), _a(("over_budget",), prims=None, m1=False)], 0)
+    chains.add(t, "g19", [_a(prims=7, h=1.1), _a(((5, "over_budget"),), prims=None, m1=False)], 0)
     chains.add(t, "g19", [_a(prims=3, h=0.2, m1=False)], None)  # nothing scored: no object
     assert t.made == 1
     assert t.by_prompt == {"g19": [(7, 1.1)]}
@@ -60,6 +82,9 @@ def test_shrinking_compares_a_chains_first_and_last_checked_objects() -> None:
     chains.add(t, "f16", [_a(prims=6, h=0.8)], 0)  # one object: nothing to compare
     assert t.shrink == [(10, 5, 1.2, 0.22)]
     assert any("1 end with fewer primitives, 1 lower" in line for line in chains.report("p", t))
+    flat = chains.Tally()
+    chains.add(flat, "g07", [_a(prims=2, h=0.0), _a(prims=1, h=0.0)], 1)  # no height to divide by: said, not a crash
+    assert any("height none (every first object is flat)" in line for line in chains.report("p", flat))
 
 
 def test_the_objects_it_counts_are_the_ones_the_scorer_scored(runs: list[Path], rs: runsets.RunSet) -> None:
@@ -81,3 +106,8 @@ def test_the_tool_reports_each_run_and_refuses_what_it_cant_read(
     batch = make_run(tmp_path, entry("p5-b3"), "P", 1)
     assert chains.main([str(batch)]) == 2
     assert "isn't a panel run" in capsys.readouterr().err
+    locked = tmp_path / "locked.jsonl"
+    locked.write_text("{}\n", encoding="utf-8")
+    locked.chmod(0)
+    assert chains.main([str(locked)]) == 2  # unreadable: the run reader refuses it, no traceback
+    assert "not a readable" in capsys.readouterr().err

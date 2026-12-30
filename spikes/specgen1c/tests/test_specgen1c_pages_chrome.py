@@ -329,13 +329,55 @@ def test_typing_a_judging_note_fires_none_of_the_pages_keys(browser: Any, rs: ru
     assert tab.settled_errors() == []
 
 
+def test_a_new_row_shows_its_own_note_while_the_note_box_keeps_focus(
+    browser: Any, rs: runsets.RunSet, tmp_path: Path
+) -> None:
+    # Review round 1, client S1: Safari and Firefox leave the box focused when a button is clicked, and the box kept
+    # the last row's note, saved then under the next row. Here the box keeps focus through the verdict, as there.
+    tab = browser.open(_page(tmp_path, judgepage.build(rs, BOTH)[0], "judge.html"))
+    got = tab.evaluate(
+        """(() => { jnote.focus(); jnote.value = 'row one only'; jnote.dispatchEvent(new Event('input'));
+        const first = jlabel(); judge('A');
+        return [document.activeElement === jnote, jlabel() !== first, jnote.value, jnotes[jlabel()] ?? null]; })()"""
+    )
+    assert got[:2] == [True, True]  # still focused, on another row: the case under test is reached
+    assert got[2:] == ["", None]
+    assert tab.settled_errors() == []
+
+
+def test_the_panel_strip_scrolls_itself_sideways_to_the_column_shown(
+    browser: Any, rs: runsets.RunSet, tmp_path: Path
+) -> None:
+    # Review round 1, client S2: the fixture's two columns never overflow the strip, so its scroll never ran in a
+    # test. A strip narrower than one column makes it run, both ways.
+    tab = browser.open(_page(tmp_path, panelpage.build(rs, BOTH), "panel.html"))
+    _strip_ready(tab)
+    got = tab.evaluate(
+        """(() => {
+        const s = document.getElementById('strip'), cols = ROWS[stripRow].cols.filter(c => c.item >= 0);
+        s.style.width = '120px'; window.scrollTo(0, 0);
+        const edge = (k, side) => Math.round(s.children[k].getBoundingClientRect()[side]
+          - s.getBoundingClientRect()[side]);  // 0: the column's edge is at the strip's
+        go(cols[1].item); const right = [s.scrollLeft > 0, edge(1, 'right')];
+        go(cols[0].item); const left = [s.scrollLeft, edge(0, 'left')];
+        return [cols.length, right, left, scrollY]; })()"""
+    )
+    assert got[0] == 2
+    right, left, window_y = got[1], got[2], got[3]
+    assert right == [True, 0]  # scrolled right until the second column's right edge shows
+    assert left == [0, 0]  # and back to the first
+    assert window_y == 0  # the window itself never moved
+    assert tab.settled_errors() == []
+
+
 _SHORT = {"width": 1280, "height": 720, "deviceScaleFactor": 1, "mobile": False}  # a laptop window: height is short
 
 
 def _viewer_at_short(browser: Any, page: Path) -> tuple[Any, list[Any]]:
     """The page loaded at the browser's narrow default, where the sidebar falls below the viewer, then at a short
-    window, moved two rows on with each row's strip drawn: where the strip is, the viewer's height and the most the
-    window ever scrolled (the strip's highlight scrolled it down to the strip on a narrow load, owner 2026-12-29)."""
+    window, moved two items on (``next`` twice) with each item's strip drawn: where the strip is, the viewer's height
+    and the most the window ever scrolled (the strip's highlight scrolled it down to the strip on a narrow load,
+    owner 2026-12-29)."""
     tab = browser.open(page)
     _strip_ready(tab)
     loaded = tab.evaluate("[innerWidth < 900, scrollY]")
@@ -364,6 +406,6 @@ def test_the_judging_page_keeps_the_viewer_tall_and_the_window_still(
         browser, _page(tmp_path, judgepage.build(rs, BOTH)[0], "judge.html")
     )
     assert (p_in_card, j_in_card) == (False, True)  # the judging page's strip is in the card, beside the viewer
-    assert j_height > p_height  # so its viewer takes the height the strip took
+    assert j_height - p_height >= 150  # so its viewer takes the height the strip took (about 190 px at 720)
     assert (p_scroll, j_scroll, j_now) == (0, 0, 0)  # and moving rows never scrolls the window
     assert panel.settled_errors() == judge.settled_errors() == []

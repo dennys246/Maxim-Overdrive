@@ -5,8 +5,9 @@ Every attempt of every sample is checked again as the scorer checks one (``resco
 ``check_attempt`` under the setting its run's header names), never parsed by hand. It reports, per pipeline:
 
 - **How attempts ended:** each class and step 1-4 fault, and each step-5 rule fault, counted.
-- **Repair:** after an attempt with a fault, did the next attempt clear that fault's code? Counted per code, so a
-  fault the feedback never clears shows as such.
+- **Repair:** after an attempt with a fault, did the next attempt clear that fault's code? Counted per code, and
+  only where the next attempt reached the step that checks it: an attempt that stops at a plan fault never runs
+  step 5, so its overlap is unknown, not cleared. Those retries are counted apart, as unchecked.
 - **Shrinking:** a chain's first checked object against its last, in primitives and in height: does fixing a fault
   by retry make the object smaller and simpler (pack 5's f44 cabinet at seed 1 ended 22 cm tall with one drawer)?
 - **Per prompt:** each prompt's shown object (the scored attempt's), median over its seeds, so a prompt whose
@@ -39,9 +40,22 @@ from specgen1c import alone, records, rescore
 @dataclass(frozen=True)
 class Attempt:
     klass: str
-    codes: tuple[str, ...]  # its step 1-4 fault's code, then its rule faults' codes, in order
+    faults: tuple[tuple[int, str], ...]  # its step 1-4 fault's (step, code), then its rule faults', in order
+    stop: int  # the step its one step 1-4 fault stopped it at, or ALL_RAN when it has none
     shape: tuple[int, float] | None  # its checked object's primitives and height (m), when it has one
     m1_pass: bool
+
+    @property
+    def codes(self) -> tuple[str, ...]:
+        return tuple(code for _, code in self.faults)
+
+    def checked(self, step: int, code: str) -> bool:
+        """Whether this attempt shows if it has ``code``, a fault of ``step``: it has it, or it got past that step
+        (an attempt stopped at a step by another fault of it says nothing of this one)."""
+        return code in self.codes or self.stop > step
+
+
+ALL_RAN = 6  # past the last step: steps 1 to 5 all ran
 
 
 @dataclass
@@ -52,6 +66,7 @@ class Tally:
     faults: Counter[str] = field(default_factory=Counter)
     seen_before_retry: Counter[str] = field(default_factory=Counter)
     cleared: Counter[str] = field(default_factory=Counter)
+    unchecked: Counter[str] = field(default_factory=Counter)  # the next attempt stopped before the fault's step
     shrink: list[tuple[int, int, float, float]] = field(default_factory=list)  # first and last primitives, heights
     by_prompt: dict[str, list[tuple[int, float]]] = field(default_factory=lambda: defaultdict(list))
 
@@ -67,11 +82,12 @@ def height(spec: Mapping[str, Any]) -> float:
 
 
 def attempt(c: Checked) -> Attempt:
-    codes = ((c.fault.code,) if c.fault else ()) + tuple(f.code for f in c.rule_faults)
+    faults = ((c.fault,) if c.fault else ()) + c.rule_faults
+    found = tuple((f.step, f.code) for f in faults)
+    stop = c.fault.step if c.fault else ALL_RAN
     spec = c.spec
-    if spec is None or not spec["primitives"]:
-        return Attempt(c.klass, codes, None, c.m1_pass)
-    return Attempt(c.klass, codes, (len(spec["primitives"]), height(spec)), c.m1_pass)
+    shape = None if spec is None or not spec["primitives"] else (len(spec["primitives"]), height(spec))
+    return Attempt(c.klass, found, stop, shape, c.m1_pass)
 
 
 def chain(head: Mapping[str, Any], rec: Mapping[str, Any], name: str) -> list[Attempt]:
@@ -82,7 +98,8 @@ def chain(head: Mapping[str, Any], rec: Mapping[str, Any], name: str) -> list[At
     out = []
     for n in range(len(rec["calls"])):
         checked = rescore.scored_object(r, rec["calls"], n, {}, rec["key"]["seed"])  # each, as the scorer checks one
-        assert checked is not None  # an index always gives a check
+        if checked is None:  # an index in range always gives a check; never None here
+            raise FileRefused(f"{name}: attempt {n} of {rec['key']} gave no check")
         out.append(attempt(checked))
     return out
 
@@ -96,7 +113,10 @@ def add(t: Tally, prompt_id: str, attempts: Sequence[Attempt], scored: int | Non
         t.endings[a.klass] += 1
         t.faults.update(a.codes)
     for a, b in itertools.pairwise(attempts):
-        for code in set(a.codes):
+        for step, code in set(a.faults):
+            if not b.checked(step, code):
+                t.unchecked[code] += 1
+                continue
             t.seen_before_retry[code] += 1
             t.cleared[code] += code not in b.codes
     shapes = [a.shape for a in attempts if a.shape is not None]
@@ -123,10 +143,11 @@ def _shrink_lines(t: Tally) -> list[str]:
     fewer = sum(b < a for a, b, _, _ in t.shrink)
     lower = sum(h2 < h1 - 1e-9 for _, _, h1, h2 in t.shrink)
     prim = statistics.median(b / a for a, b, _, _ in t.shrink)
-    tall = statistics.median(h2 / h1 for _, _, h1, h2 in t.shrink if h1 > 0)
+    tall = [h2 / h1 for _, _, h1, h2 in t.shrink if h1 > 0]
+    height_text = f"{statistics.median(tall):.2f}" if tall else "none (every first object is flat)"
     return [
         f"- shrinking, over {len(t.shrink)} chains with two or more checked objects: {fewer} end with fewer"
-        f" primitives, {lower} lower; median last/first: primitives {prim:.2f}, height {tall:.2f}"
+        f" primitives, {lower} lower; median last/first: primitives {prim:.2f}, height {height_text}"
     ]
 
 
@@ -135,9 +156,14 @@ def report(name: str, t: Tally) -> list[str]:
     lines.append("- attempts ended: " + ", ".join(f"{k} {v}" for k, v in sorted(t.endings.items())))
     lines.append("- faults: " + ", ".join(f"{k} {v}" for k, v in t.faults.most_common()))
     lines.append(
-        "- cleared on the next attempt: "
+        "- cleared on the next attempt, where it reached the fault's step: "
         + ", ".join(f"{k} {t.cleared[k]}/{n}" for k, n in sorted(t.seen_before_retry.items()))
     )
+    if t.unchecked:
+        lines.append(
+            "- not counted, the next attempt stopped before the fault's step: "
+            + ", ".join(f"{k} {n}" for k, n in sorted(t.unchecked.items()))
+        )
     lines += _shrink_lines(t)
     lines.append("- per prompt, the objects shown, median primitives and height (m):")
     for pid in sorted(t.by_prompt):

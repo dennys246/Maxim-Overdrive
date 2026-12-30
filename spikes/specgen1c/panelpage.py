@@ -91,7 +91,10 @@ function drawStrip(r) {{
   if (none.length) document.getElementById("empty").textContent =
     `No pipeline made an object for ${{none.join(", ")}}: those rows have nothing to show.`;
 }})();"""
-_CSS = """<style>
+STRIP = ('<div class="strip" id="strip"></div>', '<div class="empty" id="empty"></div>')  # the strip, its notice
+CSS_END = ".empty { color: var(--muted); font-size: 13px; }\n:root {"  # the panel's CSS ends here; a page may add after
+_CSS = (
+    """<style>
 .counts, .bar, aside .choices, aside .notes, aside .tools, #jump, #clear { display: none !important; }
 .strip { display: flex; gap: 8px; overflow-x: auto; margin: 8px 0; }
 .strip .col { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; flex: none;
@@ -99,8 +102,9 @@ _CSS = """<style>
 .strip .col.cur { border: 2px solid var(--accent); }
 .strip .col:disabled { opacity: 0.6; }
 .strip canvas { width: 160px; height: 160px; }
-.empty { color: var(--muted); font-size: 13px; }
-:root {"""
+"""
+    + CSS_END
+)
 
 
 GUIDE = (
@@ -130,8 +134,7 @@ def substitutions(page: str) -> list[tuple[str, str]]:
         (saving, ""),
         (
             '<div class="gone" id="gone"></div>',
-            '<div class="gone" id="gone"></div>\n    <div class="strip" id="strip"></div>\n'
-            '    <div class="empty" id="empty"></div>',
+            '<div class="gone" id="gone"></div>' + "".join(f"\n    {h}" for h in STRIP),
         ),
         (
             _KEYS_OLD,
@@ -238,7 +241,7 @@ def render(
         raise FileRefused(f"stage 1's page lacks an anchor the panel replaces: {exc}") from exc
     for old, new in [*subs, *extra]:
         if page.count(old) != 1:
-            raise FileRefused(f"stage 1's page has {page.count(old)} copies of {old[:60]!r}; the delta needs one")
+            raise FileRefused(f"the page has {page.count(old)} copies of {old[:60]!r}; the delta needs one")
         page = page.replace(old, new)
     fill = {
         "__THREE__": (page_1b.TOOLS / "three.min.js").read_text(encoding="utf-8"),
