@@ -26,7 +26,8 @@ from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
 
-from simcore.core.agent_data import RUN_SEED_LIMIT, WorkerLimits
+from simcore.core.agent_data import WorkerLimits
+from simcore.core.checks import RUN_SEED_LIMIT
 
 WORKER_MODULE = "simcore.host.agent_worker"
 STDERR_RING_BYTES = 64 * 2**10  # per agent, oldest bytes dropped (§2)

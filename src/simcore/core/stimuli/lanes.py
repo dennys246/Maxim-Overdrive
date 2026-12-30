@@ -2,9 +2,9 @@
 ``(name, derivation_version, producers)``, and digested at the tick's step 4 (§4.1).
 
 ``producers`` is the sorted ``(law, version)`` set of every law upstream of the row's ``reads``: the closure over the
-laws' declared reads and writes, at any cadence, a law that may request world edits writing what Topology writes
-(O195). A law bumped anywhere upstream changes the key, so a replay can say which lanes a law change reaches (D13),
-while the world part refuses the change first.
+laws' declared reads, store reads (O269) and writes, at any cadence, a law that may request world edits writing what
+Topology writes (O195). A law bumped anywhere upstream changes the key, so a replay can say which lanes a law change
+reaches (D13), while the world part refuses the change first.
 
 A lane's digest is SHA-256 over its rows in site-key order, each row its site key (a u64 length and its UTF-8 bytes),
 its site index (a u64) and its value as an int64 count of the row's quantum (little-endian; `sim_core.md` §9's
@@ -96,7 +96,7 @@ def lane_key(row: Row, laws: Sequence[Law]) -> LaneKey:
         for law in laws:
             if law.name not in found and wanted & _writes(law):
                 found[law.name] = law.version
-                wanted |= set(law.reads or ())
+                wanted |= set(law.reads or ()) | set(law.store_reads)  # a store law's reads are its store_reads (O269)
                 grew = True
     return LaneKey(row.name, row.derivation_version, tuple(sorted(found.items())))
 

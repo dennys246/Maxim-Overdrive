@@ -51,6 +51,7 @@ class _AsLaw:
     version: int = 1
     cadence: Cadence = Cadence.PER_SUBSTEP
     bound_reads: tuple[str, ...] = ()
+    store_reads: tuple[str, ...] = ()
 
     def new_state(self, grid: MaterialGrid) -> LawState:
         return STATELESS

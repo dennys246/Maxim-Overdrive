@@ -16,7 +16,7 @@ MORE = StreamKeys({"percept_noise": 1, "speed_trait": 2, "gait": 3})
 
 
 def _draws(npc: str, stream: str, keys: StreamKeys = KEYS, run_seed: int = 7) -> np.ndarray:
-    return npc_stream(run_seed=run_seed, npc_key=npc, stream=stream, keys=keys).random(8)
+    return npc_stream(run_seed=run_seed, npc_key=npc, stream_key=keys.key(stream)).random(8)
 
 
 def test_one_npcs_stream_draws_the_same_numbers_every_time():
@@ -44,7 +44,7 @@ def test_streams_differ_by_npc_by_stream_and_by_run_seed(a, b):
 
 
 def test_a_stream_is_philox_under_the_agent_namespace_never_the_worlds():
-    gen = npc_stream(run_seed=7, npc_key="vera", stream="percept_noise", keys=KEYS)
+    gen = npc_stream(run_seed=7, npc_key="vera", stream_key=KEYS.key("percept_noise"))
     assert isinstance(gen.bit_generator, np.random.Philox)
     seed = gen.bit_generator.seed_seq
     assert isinstance(seed, np.random.SeedSequence)
@@ -59,7 +59,7 @@ def test_an_npc_word_is_the_first_8_bytes_of_its_sha256_not_hash():
 @pytest.mark.parametrize("npc", ["a:b", "vera:percept_noise", "", " vera", 7])
 def test_an_npc_key_holding_a_colon_or_not_a_key_is_refused_as_bad_identity_key(npc):
     with pytest.raises(Refused) as e:
-        npc_stream(run_seed=7, npc_key=npc, stream="percept_noise", keys=KEYS)
+        npc_stream(run_seed=7, npc_key=npc, stream_key=KEYS.key("percept_noise"))
     assert e.value.code is RefusalCode.BAD_IDENTITY_KEY
 
 
@@ -74,17 +74,28 @@ def test_an_npc_key_holding_a_colon_or_not_a_key_is_refused_as_bad_identity_key(
 )
 def test_a_run_seed_outside_0_to_2_to_the_53_is_refused(seed, code):
     with pytest.raises(Refused) as e:
-        npc_stream(run_seed=seed, npc_key="vera", stream="percept_noise", keys=KEYS)
+        npc_stream(run_seed=seed, npc_key="vera", stream_key=KEYS.key("percept_noise"))
+    assert e.value.code is code
+
+
+@pytest.mark.parametrize(
+    ("key", "code"),
+    [(-1, RefusalCode.OUT_OF_RANGE), (2**63, RefusalCode.OUT_OF_RANGE), ("percept_noise", RefusalCode.NOT_INT)],
+)
+def test_a_stream_key_outside_its_formats_range_is_refused(key, code):
+    # The worker takes the key, never the name (O270): the host resolved the name, so a bad key is the host's error
+    with pytest.raises(Refused) as e:
+        npc_stream(run_seed=7, npc_key="vera", stream_key=key)
     assert e.value.code is code
 
 
 def test_one_npcs_first_draws_are_pinned():
     # round 1 DR-S3: a golden, so a changed namespace, key word or numpy's Philox or SeedSequence turns this red
     # instead of moving every NPC's draws in silence (the drift job then reads it). Raw words, then doubles.
-    generator = npc_stream(run_seed=7, npc_key="vera", stream="percept_noise", keys=KEYS)
+    generator = npc_stream(run_seed=7, npc_key="vera", stream_key=KEYS.key("percept_noise"))
     raw = [10966029745326824635, 3658537296890576798, 2941548093778919649, 3259896281637788246]
     assert generator.bit_generator.random_raw(4).tolist() == raw
-    again = npc_stream(run_seed=7, npc_key="vera", stream="percept_noise", keys=KEYS).random(2)
+    again = npc_stream(run_seed=7, npc_key="vera", stream_key=KEYS.key("percept_noise")).random(2)
     assert again.tolist() == [0.5944696636712002, 0.1983297042704003]
     assert npc_word("vera") == 14408936203957067558
 

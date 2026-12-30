@@ -275,6 +275,7 @@ class _Raises:
     reads = ("material", "temperature")
     writes = ("temperature",)
     bound_reads = ()
+    store_reads = ()
 
     def new_state(self, grid):
         return STATELESS
@@ -518,6 +519,7 @@ class _Logged:
     reads: tuple[str, ...] = ("material",)
     writes: tuple[str, ...] = ()
     bound_reads: tuple[str, ...] = ()
+    store_reads: tuple[str, ...] = ()
 
     def new_state(self, grid: MaterialGrid) -> LawState:
         return STATELESS

@@ -25,7 +25,9 @@ from collections.abc import Mapping, Sequence
 from simcore.core.refusals import RefusalCode, Refused
 
 SCHEME = "sha256/c14n-1"
-_DIGEST = re.compile(r"(?P<scheme>[a-z0-9]+/[a-z0-9]+-[0-9]+):(?P<hex>[0-9a-f]{64})")
+# A scheme's parts are bounded, so the scheme a refusal echoes by name is short (delta review, Trust N1); one past them
+# is no digest at all.
+_DIGEST = re.compile(r"(?P<scheme>[a-z0-9]{1,16}/[a-z0-9]{1,16}-[0-9]{1,6}):(?P<hex>[0-9a-f]{64})")
 _ESCAPES = {'"': '\\"', "\\": "\\\\"} | {chr(c): f"\\u{c:04x}" for c in range(0x20)}
 
 

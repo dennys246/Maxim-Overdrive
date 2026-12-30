@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-from simcore.core.checks import identity_key
+from simcore.core.checks import STREAM_KEY_MAX, identity_key
 from simcore.core.converters import Choice
 from simcore.core.provenance import Citation
 from simcore.core.refusals import RefusalCode, Refused
@@ -25,7 +25,6 @@ UNVERIFIED = "to_verify"
 PROVENANCE = Schema((Field("tag", Choice(TAGS)), Field("source", Citation())))
 
 _GIB = 2**30
-RUN_SEED_LIMIT = 2**53  # boundaries.md §6.3: a run seed is a whole number below 2**53 (the streams' and workers')
 # A worker's hard limits (agent_channel.md §3): soft equal to hard, set before Maxim is imported. The bounds are
 # the formats' sanity range, not the values: those are the files'.
 WORKER_LIMITS = Format(
@@ -47,7 +46,6 @@ THOUGHT_BUDGET = Format(
         Field("continuation_body_bytes", Whole(1024, _GIB), provenance=PROVENANCE),
     )),
 )  # fmt: skip
-STREAM_KEY_MAX = 2**63 - 1  # a SeedSequence spawn key word: a whole number that fits in 64 bits
 _STREAM = Schema((Field("key", Whole(0, STREAM_KEY_MAX), provenance=PROVENANCE),))
 MAX_STREAMS = 256
 # Overdrive's per-NPC streams by name (npcs_and_sem.md §3.4): each name's fixed integer, never hash(), so renaming

@@ -373,7 +373,7 @@ def _draft() -> Any:
 
 def test_only_the_store_token_s_holder_narrows_the_store():
     draft = _draft()
-    with pytest.raises(UndeclaredWriter, match="store token"), draft.narrow(object(), "need/probe"):
+    with pytest.raises(UndeclaredWriter, match="store token"), draft.narrow(object(), "need/probe", reads=()):
         pass
     with pytest.raises(UndeclaredWriter, match="not a declared writer"):
         draft.writable("probe.level", 1)  # not narrowed: no writer
@@ -384,8 +384,8 @@ def test_the_store_narrows_to_one_writer_at_a_time():
 
     draft = _draft()
     token = physics._STORE_TOKEN
-    with draft.narrow(token, "need/probe"), pytest.raises(UndeclaredWriter, match="narrowed already"):
-        draft.narrow(token, "need/probe").__enter__()
+    with draft.narrow(token, "need/probe", reads=()), pytest.raises(UndeclaredWriter, match="narrowed already"):
+        draft.narrow(token, "need/probe", reads=()).__enter__()
 
 
 def test_a_store_law_refuses_prepared_inputs_and_a_step_without_the_store():
@@ -403,7 +403,7 @@ def test_a_narrowed_law_writes_its_own_fields_only_and_keeps_no_array_past_its_s
     from simcore.core import physics  # noqa: PLC0415 - the token's holder, only to show the store honours it
 
     draft = _draft()
-    with draft.narrow(physics._STORE_TOKEN, "need/probe"):
+    with draft.narrow(physics._STORE_TOKEN, "need/probe", reads=("probe.level",)):
         level = draft.writable("probe.level", 1)
         assert draft.writable("probe.level", 1) is level  # asked twice, one array: no write is lost
         level[:] = 5.0
@@ -424,7 +424,7 @@ def test_the_store_as_found_holds_a_joiner_drops_a_leaver_and_keeps_still_while_
     draft.remove(1)
     found = draft.found()
     assert found.actors() == (2,)
-    with draft.narrow(physics._STORE_TOKEN, "need/probe"):
+    with draft.narrow(physics._STORE_TOKEN, "need/probe", reads=("probe.level",)):
         draft.writable("probe.level", 2)[:] = 5.0
     assert draft.read("probe.level", 2).tolist() == [5.0]
     assert found.read("probe.level", 2).tolist() == [10.0]  # the join's value
