@@ -12,13 +12,25 @@ def _git_env() -> dict[str, str]:
     return dict(os.environ)
 
 
-def tracked_text_files(root: Path) -> dict[str, str]:
+def repository_names(root: Path, *, ignored: bool = False) -> list[str]:
+    """Every file git sees, tracked or untracked and not ignored, whatever it holds: a name check reads these, since
+    ``tracked_text_files`` drops a file that isn't UTF-8 or a link to nothing (agents_md Trust SF3). With ``ignored``,
+    the ignored names too, a wholly ignored folder as its own name ending in ``/``: an ignore file, the repository's
+    or the user's own, hides a file from git, not from a tool that loads it (agents_md delta 1, Trust F1)."""
     # -z: unquoted names. Without it git quotes a non-ASCII name ("\303\251.md"), no such file exists, and every check
     # skips the file without a word (home_paths review F3).
-    cmd = ["git", "ls-files", "-z", "-co", "--exclude-standard"]
-    out = subprocess.run(cmd, cwd=root, env=_git_env(), capture_output=True, text=True, check=True)
+    lists = [["-co", "--exclude-standard"]] + ([["-oi", "--exclude-standard", "--directory"]] if ignored else [])
+    names: list[str] = []
+    for args in lists:
+        cmd = ["git", "ls-files", "-z", *args]
+        out = subprocess.run(cmd, cwd=root, env=_git_env(), capture_output=True, text=True, check=True)
+        names += filter(None, out.stdout.split("\0"))
+    return names
+
+
+def tracked_text_files(root: Path) -> dict[str, str]:
     files = {}
-    for rel in filter(None, out.stdout.split("\0")):
+    for rel in repository_names(root):
         p = root / rel
         if p.is_file():
             try:

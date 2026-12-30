@@ -1,6 +1,6 @@
 """The stimulus wire (`sem_stimuli.md` §3.2, §4.2, §6.2; agents part 1): receipts, binding tables and `BoundFrame`,
 each refused on every path its reader has, a round trip, a property over the space of frames, and committed goldens
-(CLAUDE.md: wire formats get a round trip plus golden fixtures)."""
+(AGENTS.md: wire formats get a round trip plus golden fixtures)."""
 
 from __future__ import annotations
 

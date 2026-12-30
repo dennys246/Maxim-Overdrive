@@ -218,7 +218,7 @@ def test_a_descriptor_failing_otherwise_than_ebadf_counts_as_open(monkeypatch):
 def test_the_host_clock_reads_the_monotonic_clock_and_a_test_hands_in_a_script():
     from simcore.adapters.agents.clock import HOST_CLOCK, HostClock, WallClock  # noqa: PLC0415
 
-    # named, not called: a test never reads the wall clock (CLAUDE.md, Testing)
+    # named, not called: a test never reads the wall clock (AGENTS.md, Testing)
     assert (HOST_CLOCK.read.__module__, HOST_CLOCK.read.__name__) == ("time", "monotonic")
     ticks = iter([1.0, 2.5])
     scripted: HostClock = WallClock(lambda: next(ticks))

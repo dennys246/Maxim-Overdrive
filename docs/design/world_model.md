@@ -38,7 +38,7 @@ Its decisions (11 rulings) are records, with dates, owner sections and status, i
   0.1 m answer must lie within a stated tolerance of the 0.05 m reference, and must converge from 0.2 m.
 - **What changes in the standing rules:** the resolution rule ("a rig may change precision, never the outcome
   class") becomes a verification rule: "the truth resolution's outcomes agree with the reference resolution's, within
-  a gated tolerance". CLAUDE.md, `docs/architecture.md` and the review charter link here.
+  a gated tolerance". `AGENTS.md`, `docs/architecture.md` and the review charter link here.
 - **Why this is the root fix:** every resolution finding (PR 1's eight rounds; P1 to P5) existed because machines
   simulated different worlds. The sub-cell laws below are still required, for correctness against the reference.
 <!-- contract: provenance.tags: primary secondhand derived engineering unsourced | not: data/ simcore.core.provenance list[*].field -->

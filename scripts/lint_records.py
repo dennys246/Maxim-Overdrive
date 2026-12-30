@@ -216,9 +216,13 @@ def relations(records: list[Record], files: Mapping[str, str]) -> list[str]:
 
 
 def _owner_sections(record: Record, files: Mapping[str, str]) -> list[str]:
-    """Each owner-section entry (RL16) is one of the record's own logs and names a document that exists (R3's A2),
-    and each wording is one of its other logs' (DA2): a stray entry never renders, and a decision never changes."""
+    """Each owner-section entry (RL16) is one of the record's own logs, named once (the index shows a log's first
+    entry alone), and names a document that exists (R3's A2), and each wording is one of its other logs' (DA2): a
+    stray entry never renders, and a decision never changes."""
     out = []
+    named = [str(e["log"]) for e in record.maps("owner_section")]
+    out += [f"{record.path}: owner_section names log {log} twice; one entry's cell names every section, since the "
+            "index shows only the first" for log in sorted(set(named)) if named.count(log) > 1]  # fmt: skip
     for entry in record.maps("owner_section"):
         if entry["log"] not in logs_of(record):
             out.append(f"{record.path}: owner_section names log {entry['log']}, which doesn't list this decision")

@@ -4,7 +4,7 @@ Each row names a contract, the one section that owns it, and its kind. The owner
 `<!-- contract: <name>: <members> | not: <spans> -->`, and `scripts/lint_contracts.py` fails when the marker and its
 text disagree either way, when another block in a design, plan, the roadmap or `architecture.md` holds the row's
 "restates at" count of members or the signature, or when a design holds a fold or decision table or a list of rulings
-(CLAUDE.md, "One owner per contract"). "Restates at" is how many members one block must hold to count as a copy:
+(AGENTS.md, "One owner per contract"). "Restates at" is how many members one block must hold to count as a copy:
 three, or one more than the largest reference outside the owner, whichever is greater (owner, 2026-11-21, round 1
 ruling 1). A list counts item by item, plus the members its items lead with, so mentions scattered through a long list
 don't add up. Each count above three is justified below, for re-judging. A copy below a row's count, or of a

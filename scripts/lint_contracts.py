@@ -1,4 +1,4 @@
-"""Standards check 7: one owner per contract (CLAUDE.md, "One owner per contract"; B36).
+"""Standards check 7: one owner per contract (AGENTS.md, "One owner per contract"; B36).
 
 A contract that other modules depend on is stated in one section of one design document, its owner; every other
 document links to it. ``docs/design/contracts.md`` registers each checked contract as a table row:

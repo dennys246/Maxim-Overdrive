@@ -1,4 +1,4 @@
-"""Nothing a session runs may collide with another session's work (CLAUDE.md, "Assume other agents are working").
+"""Nothing a session runs may collide with another session's work (AGENTS.md, "Assume other agents are working").
 
 Several agents run the gate at once, each in its own worktree. A fixed temp path, a write to the home directory, a
 test server on a fixed port, or a test's git call that inherits another repository's ``GIT_DIR`` is shared between
@@ -138,7 +138,7 @@ def _git_outside_helper(node: ast.Call) -> bool:
 #   "given": an env= must be written (a deliberate choice, reviewed when the site was added).
 ALLOWED_SPAWNS = {
     ("scripts/godot_check.py", "run_godot"): "godot",  # the one way Godot runs
-    ("scripts/lint_repo.py", "tracked_text_files"): "given",  # git, on the repository the gate runs in
+    ("scripts/lint_repo.py", "repository_names"): "given",  # git, on the repository the gate runs in
     ("scripts/lint_repo.py", "base_pyproject"): "given",  # git, the same
     ("scripts/records_git.py", "_git"): "given",  # git, with the environment its caller hands in (records_layout §5)
     ("tests/_gitutil.py", "git"): "given",  # git with every GIT_* dropped and no global config

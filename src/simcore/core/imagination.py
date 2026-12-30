@@ -250,7 +250,7 @@ def _occupies(grid: MaterialGrid, placed: tuple[Primitive, ...]) -> Mask:
 
 
 def judge(grid: MaterialGrid, action: Imagine, budget: Budget) -> Judged:
-    """The world's one judgement of an imagined object (CLAUDE.md: imagined objects enter only through it), or
+    """The world's one judgement of an imagined object (AGENTS.md: imagined objects enter only through it), or
     SpecRejected. It writes nothing, so it serves both stage 2, inside the tick's window, and `validate`, on any grid
     at rest. Its order is the order `place` always judged in: the counts, the name against the world's (and room for
     one more region, which Topology would otherwise refuse inside the window and so abort the tick), the materials,

@@ -8,7 +8,7 @@ fail on the owner's Mac as they would in CI.
   every flagged wall cut away (the crate and floor still drawn), must be at least 95% at every sample position and
   yaw, and every expected (sample, yaw) pair must be there. The reference keeps the never-cut crate, so its honest
   occlusion counts on both sides and the ratio measures only what the walls hide (owner decision, 2026-11-21).
-- **Never colour alone** (§6.4, CLAUDE.md), at every tier: measured in CIE L*, lightness, which is what a viewer with
+- **Never colour alone** (§6.4, AGENTS.md), at every tier: measured in CIE L*, lightness, which is what a viewer with
   no colour vision still sees. Over the cells a crack mask marks, the cracked frame must differ from the cold one by a
   mean of at least 8 L* and have at least twice its Sobel edge density (crack changes *shape*). Over the glow mask,
   the glowing frame must be at least 15 L* brighter (glow changes *brightness*). The masks come from the shader's own

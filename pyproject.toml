@@ -72,11 +72,11 @@ packages = ["src/simcore", "src/maxim_overdrive"]
 testpaths = ["tests", "spikes/slice/tests", "spikes/slice2/tests", "spikes/specgen1b/tests", "spikes/specgen1c/tests"]  # every tests directory in the tree (tests/test_tooling_config.py)
 pythonpath = ["src"]
 addopts = ["--strict-markers", "--strict-config"]
-markers = ["slow: takes more than a few seconds; gate it behind a tier variable (CLAUDE.md, Testing)"]
+markers = ["slow: takes more than a few seconds; gate it behind a tier variable (AGENTS.md, Testing)"]
 xfail_strict = true          # a red gate that unexpectedly passes is a failure, not a silent pass
 filterwarnings = ["error"]   # warnings are bugs until proven otherwise
 
-# Ruff: lint and format. The rule set is in CLAUDE.md ("Engineering standards"); BLE and S110 are the
+# Ruff: lint and format. The rule set is in AGENTS.md ("Engineering standards"); BLE and S110 are the
 # no-silent-swallow rule, B905 makes every zip say whether lengths must match.
 [tool.ruff]
 line-length = 120
@@ -96,7 +96,7 @@ ignore = [
 "spikes/specgen1b/tests/**" = ["PLR0915", "SLF001"]  # stage 1b's tests, likewise
 "spikes/specgen1c/tests/**" = ["PLR0915"]  # stage 1c's, likewise; SLF001 holds: a private name only under a noqa
 
-# Separation of concerns (CLAUDE.md, "Code"). Ruff's PL rules already cap returns, branches and statements per function;
+# Separation of concerns (AGENTS.md, "Code"). Ruff's PL rules already cap returns, branches and statements per function;
 # mccabe caps the paths through it. scripts/lint_sizes.py::check_sizes holds the limits ruff has no rule for, and
 # refuses a noqa for any of these codes in src/ and scripts/.
 [tool.ruff.lint.mccabe]
@@ -420,7 +420,7 @@ check_untyped_defs = true
 module = ["scipy.*"]
 ignore_missing_imports = true
 
-# Coverage: branch coverage, with a floor that only ratchets up (CLAUDE.md, "Testing").
+# Coverage: branch coverage, with a floor that only ratchets up (AGENTS.md, "Testing").
 [tool.coverage.run]
 source = ["src", "scripts"]  # by directory, so a new package under src/ is measured without an edit here
 branch = true
