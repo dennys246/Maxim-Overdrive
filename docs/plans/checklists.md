@@ -434,9 +434,17 @@ For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd
   It builds the stored `FuelSnapshot` and its `WorldLimits` through their constructors (`WorldLimits.from_document`),
   never past them: `Simulation.restore`'s type check refuses a wrong type, but a value forged past its constructor
   (`object.__new__`) still crashes its comparison (a test: a malformed stored limit gets a coded refusal; Te1).
+  The raw-4 round's deferrals that fall here (`reviews/fuel_objects/raw4_fold.md`, "Deferred"): the store's limits
+  and components outside member 10 (Dr3), `Tables` rebuilt without a stored overlap index (Tr3), and a `Tables`
+  with malformed columns refused, coded, before the store is built (Tr4's rest). It builds `Checkpoint` and each
+  `Member` itself, so restore never compares through an `__eq__` or a `check` the stored data brings (Tx3).
 - **PR (4), the composed window (O290; Ao1, To1):** the world-level window (fire_solid §1.1) takes the fuel store,
   with a rollback across both stores, and an ownership scan holds `FuelStore.commit`'s callers to it (today one,
-  `world_of_inputs.constructed`). Until then code
+  `world_of_inputs.constructed`), and `world_of_inputs.constructed`'s and `check_documents`' callers to `Simulation`
+  (review Ar5, Ax1). The raw-4 round's other deferrals here (`raw4_fold.md`): an insert into a store restored
+  without documents meets Dr3 and Tr3, and its world may lack the ambient cap (Tr6); restore's type checks move to
+  `Checkpoint.check` with the next part's (Ar4); the window, not `FuelStore.commit`, decides whether a draft whose
+  window rolled back commits (Tx1). Until then code
   that builds a store, hands it to a world and keeps it can commit outside the window, and no scan sees it (ruff's
   SLF001 already keeps other code off `World._fuel`; Ad1).
 - **PR (4), `imagine` and the variants:** a spec passes the range check before its object is built, or a size past

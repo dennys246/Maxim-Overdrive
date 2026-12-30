@@ -261,7 +261,7 @@ class FuelStore:
     def commit(self, draft: FuelDraft) -> None:
         """Make ``draft`` the store: only the draft this store handed out last, once, so tables reach the store only
         through `FuelDraft.append`, Topology's (review Ar2, Tr1)."""
-        if draft is not self._issued:
+        if draft is None or draft is not self._issued:  # none is out before the first draft and after a commit
             raise TypeError("only the draft this store handed out last commits to it, once")
         self._issued = None
         if draft.tables is not self._tables:

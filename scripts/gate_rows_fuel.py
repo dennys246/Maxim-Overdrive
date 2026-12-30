@@ -77,7 +77,8 @@ FUEL_GATES: dict[str, Gate] = {
             "Tables.widest_part",
         )
     },
-    # a checkpoint's restore: its parts' types, its documents against its run's, every member against its digests.
-    # An in-memory checkpoint's today; step 9's save loader moves it to "meets" with `FuelStore.restored` (review Tr5)
+    # a checkpoint's restore: its parts' types, its documents against its run's, its state against its digests, for
+    # a checkpoint `take` built. An in-memory one's today; step 9's save loader, which builds `Checkpoint` and `Member`
+    # itself, moves it to "meets" with `FuelStore.restored` (reviews Tr5, Tx3)
     "src/simcore/core/simulation.py::Simulation.restore": Gate(_V, "tests/test_inputs.py", "no input"),
 }

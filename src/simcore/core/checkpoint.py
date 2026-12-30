@@ -69,7 +69,10 @@ class Checkpoint:
 
     def check(self) -> None:
         """Refuse a checkpoint whose parts disagree with each other where the member digests can't see it (the
-        digests then hold the state itself, `Simulation.restore`): a ValueError, before anything is built."""
+        digests then hold the state itself, `Simulation.restore`): a ValueError, before anything is built. Its
+        digests are a tuple, or restore would adopt it unchecked (a TypeError; review Tx2)."""
+        if type(self.members) is not tuple:
+            raise TypeError(f"a checkpoint's members are a tuple of digests, got a {type(self.members).__name__}")
         last, cells = self.tick - 1, self.frame.cells
         if self.tick < 1 or not 0 <= self.frame.tick <= last:
             raise ValueError(f"a checkpoint for tick {self.tick} holds a frame from tick {self.frame.tick}")

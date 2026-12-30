@@ -21,6 +21,7 @@ from simcore.core.inputs import Entry, Identity, WorldDocuments, WorldInputs
 from simcore.core.inputs import build as build_at
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation
+from simcore.core.tick_digest import Member
 from simcore.core.world_limits import WorldLimits
 from tests._fuel import SIX_STICKS, fuelled_documents
 from tests._log import ROOT, documents, start
@@ -310,8 +311,6 @@ def test_a_world_built_twice_holds_the_same_fuel_tables() -> None:
     in both builds once in 720, so it is caught all but surely; an order by ``id`` comes out the same in both builds
     about half the time (17 of 30 in-process builds alike, review Dd1), so it is caught only by chance."""
     one, two = (_world(fuelled_documents(SIX_STICKS)).checkpoint().fuel for _ in range(2))
-    assert one is not None
-    assert two is not None
     for table in ("objects", "segments", "nodes"):
         a, b = getattr(one.tables, table), getattr(two.tables, table)
         assert a.keys() == b.keys(), table
@@ -492,11 +491,21 @@ def test_a_restore_without_documents_refuses_a_checkpoint_with_no_fuel_store(fue
         Simulation.restore(_forged(fuel))
 
 
+@pytest.mark.parametrize("members", [None, []], ids=["none", "a list"])
+def test_a_restore_refuses_a_checkpoint_whose_digests_are_not_a_tuple(members: object) -> None:
+    """Review Tx2: with no digests, restore adopted any state as an authored world, unchecked, so every forge member 10
+    refuses passed; a checkpoint's digests are a tuple, or it is refused before anything is built."""
+    forged = replace(_world(_fuelled()).checkpoint(), members=cast(tuple[Member, ...], members))
+    with pytest.raises(TypeError, match="members are a tuple of digests"):
+        Simulation.restore(forged)
+
+
 @pytest.mark.parametrize("tables", [None, {}], ids=["none", "a dict"])
 @pytest.mark.parametrize("with_documents", [False, True], ids=["alone", "with its documents"])
 def test_a_restore_refuses_a_fuel_snapshot_whose_tables_are_not_tables(tables: object, with_documents: bool) -> None:
     """Review Tr4: member 10 can check only columns it can read, so a snapshot whose tables are of another type is
-    refused as a TypeError before the store is built, never an AttributeError from inside it."""
+    refused as a TypeError before the store is built. Tables of the right type with malformed columns wait for step
+    9's loader, which builds them through their schema (delta review, Tr4)."""
     forged = replace(_world(_fuelled()).checkpoint().fuel, tables=cast(Tables, tables))
     with pytest.raises(TypeError, match="a FuelSnapshot of Tables, got a FuelSnapshot of"):
         Simulation.restore(_forged(forged), documents=_fuelled() if with_documents else None)

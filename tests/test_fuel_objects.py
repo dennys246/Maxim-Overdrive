@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 import math
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -383,6 +383,8 @@ def test_a_store_commits_only_the_draft_it_handed_out_last_and_only_once() -> No
     forged = FuelDraft(_with_a_rod(_store()), LIMITS, COMPONENTS)
     with pytest.raises(TypeError, match="handed out last"):
         store.commit(forged)
+    with pytest.raises(TypeError, match="handed out last"):  # review Tx1: none is out yet, and none is no draft
+        store.commit(cast(FuelDraft, None))
     superseded = store.draft()
     _insert(superseded, _rod_at(0.1))
     store.draft()

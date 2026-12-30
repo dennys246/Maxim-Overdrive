@@ -85,3 +85,37 @@ reached main, and no log recorded from 0820a521..7700091a is kept.
   recorded twice, `cmp` SAME, and 39 replay tests passed in the image. Against the pushed raw-4 log, the header is
   unchanged, and only the 74 tick lines' `digest` moves.
 - The header fixture and `schemas.txt` are unchanged.
+
+## The delta round on cc2f1d54
+
+Four readers read the fold from the tree: Architecture, Wire integrity, Determinism and replay, and Trust boundary.
+The Trust reader was added on the coordinating session's instruction, so a reviewer would rule on Tr3 and Tr6.
+Their reports are `raw4_delta_*.md`. Each status below is the reader's:
+- **Fixed:** Ar1, Ar2 = Tr1, Ar3, Wr1, Wr2, Wr3, Dr1, Dr2 = Er2, Tr2 and Tr5. Er1 is fixed in Determinism's reading;
+  no Executor read the delta.
+- **Deferral accepted:** Ar4, Ar5, Dr3, Tr3 and Tr6.
+- **Tr4:** fixed for a `tables` of another type. A `Tables` with malformed columns stays open, and the reader
+  accepts a deferral to step 9's loader once it is recorded. It is now recorded (author's status: deferred).
+
+New findings: 0 BLOCKER, 0 SHOULD-FIX, 6 NIT. The delta fold takes all six:
+- **Wx1:** two more dead `is not None` asserts are removed.
+- **Ax1, Dx2:** the round's deferrals are on the `docs/plans/checklists.md` items their triggers name. Ar4, Ar5,
+  Tr6, Tx1's note and Dr3/Tr3 go on PR (4)'s composed window; Dr3, Tr3 and Tr4's rest go on the loader of stored
+  fuel tables.
+- **Tx1:** `FuelStore.commit(None)` is refused by the guard, not with an `AttributeError`. The window, not `commit`,
+  decides whether a rolled-back draft commits, and PR (4)'s item says so.
+- **Tx2:** `Checkpoint.check` refuses a checkpoint whose digests aren't a tuple. Before, `members=None` was adopted
+  unchecked, and every member-10 forge passed. This is pre-existing, and the fold's gate row said otherwise. It
+  also makes 0820a521's claim, "a restore of a checkpoint whose fuel column, counter, surface or version was changed
+  ... is refused", false until this fold: through `members=None`, each of those forges was adopted.
+- **Dx1:** cc2f1d54's message put its two corrections of 0820a521 in the middle. The delta fold's message leads with
+  them, and so will the PR body.
+
+The new tests run red against cc2f1d54's code: Tx1 has 1 case and Tx2 has 2.
+
+The Trust reader then read the staged fold (git tree 75cab797) and set Tx1 and Tx2 to `fixed` (its report's "Fold
+check"). It raised Tx3 (NIT, pre-existing): `_adopt` compares members with `!=`, so a member's own `__eq__`
+decides, and `restore` calls the checkpoint's own `check`, so a checkpoint subclass or members whose `__eq__` lies
+is adopted unchecked. Only an in-memory object built to lie reaches it; step 9's loader builds `Checkpoint` and
+`Member` itself. Deferred (author's status) to that loader's checklist item, where it is recorded; the restore gate
+row's comment now says it holds for a checkpoint `take` built.
