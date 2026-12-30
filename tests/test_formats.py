@@ -62,6 +62,7 @@ from simcore.core.schema import (
     read_version,
     schemas_within,
 )
+from simcore.core.stimuli.schema import BINDING_TABLE, binding_table_from_document
 from simcore.host.log_header import INTENT_LOG, Header
 from simcore.protocol import catalogue
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile
@@ -160,6 +161,12 @@ SAMPLES: dict[str, tuple[Format, dict[str, Any], Callable[[Any], object]]] = {
     "agent worker limits": (WORKER_LIMITS, _yaml("data/agents/worker.yaml"), WorkerLimits.from_document),
     "agent thought budget": (THOUGHT_BUDGET, _yaml("data/agents/thought_budget.yaml"), ThoughtBudget.from_document),
     "agent streams": (AGENT_STREAMS, _yaml("data/agents/streams.yaml"), StreamKeys.from_document),
+    # agents part 1 (sem_stimuli.md §3.2): a join carries its binding table inline, so others hold it
+    "binding table": (
+        BINDING_TABLE,
+        json.loads((ROOT / "tests" / "fixtures" / "formats" / "v1" / "binding_table.json").read_text()),
+        binding_table_from_document,
+    ),
     "coupling file": (
         COUPLING_FILE,
         _yaml("tests/fixtures/needs/couplings/probe_coupling.yaml"),
@@ -490,10 +497,11 @@ def test_only_the_intent_log_and_what_it_carries_are_held_by_others_and_only_the
     """The intent log (6c) is the first format other people hold; v1 (the SEM 5a half, O191) migrates v0, the first
     migration, and v2 (5b) migrates v1; saves (step 9) and bug reports come next. The body instance (5b) rides inside a
     join line, so it is held by others too, with no older version to migrate yet; it is read at the header's version,
-    not its own inline one (boundaries.md §6.2; Wire S4). Each repo-only format refuses an old version instead (scene
-    v0 and v1, action limits v0 and v1, rig v0), with a test."""
+    not its own inline one (boundaries.md §6.2; Wire S4). A join's binding table (agents part 1) carries and is read
+    at its own version (O268). Each
+    repo-only format refuses an old version instead (scene v0 and v1, action limits v0 and v1, rig v0), with a test."""
     held = [f.name for f, _, _ in SAMPLES.values() if f.held_by_others]
-    assert held == ["intent log", "body instance"]
+    assert held == ["intent log", "body instance", "binding table"]
     assert (INTENT_LOG.version, set(INTENT_LOG.migrations)) == (2, {0, 1})
     for fmt, _, _ in SAMPLES.values():
         assert fmt is INTENT_LOG or not fmt.migrations, fmt.name

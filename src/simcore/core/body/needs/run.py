@@ -102,6 +102,12 @@ class NeedLaw(_PerTick):
             own += [field_name(n, e), field_name(n, e, SUM)]
         return (*own, field_name(n, *PERIOD), *(field_name(n, x) for x in f.exchanges))
 
+    @property
+    def store_reads(self) -> tuple[str, ...]:
+        """Its own fields, each read before it is written; its module's reads; its plant inputs, as held (O269)."""
+        plant = (field_name(self.need.name, p) for p in self.need.file.plant_inputs)
+        return tuple(sorted({*self.writes, *self.need.module.reads, *plant}))
+
     def step(self, grid: MaterialGrid, dt_s: float, inputs: LawInputs, state: LawState) -> Changes:
         store, held = _store(inputs)
         due = inputs.tick % self.need.every == 0
@@ -207,6 +213,12 @@ class CouplingLaw(_PerTick):
     @property
     def writes(self) -> tuple[str, ...]:
         return tuple(self.coupling.module.writes)
+
+    @property
+    def store_reads(self) -> tuple[str, ...]:
+        """Its module's reads and its writes, each handed to the module as it stands (O269)."""
+        module = self.coupling.module
+        return tuple(sorted({*module.reads, *module.writes}))
 
     def step(self, grid: MaterialGrid, dt_s: float, inputs: LawInputs, state: LawState) -> Changes:
         store, _ = _store(inputs)

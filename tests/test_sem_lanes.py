@@ -51,6 +51,7 @@ class _Law:
     version: int
     reads: tuple[str, ...]
     writes: tuple[str, ...]
+    store_reads: tuple[str, ...] = ()
 
 
 def test_a_lanes_producers_are_every_law_upstream_of_its_reads():
@@ -61,7 +62,7 @@ def test_a_lanes_producers_are_every_law_upstream_of_its_reads():
         _Law("aside", 1, ("temperature",), ("integrity",)),  # reads the row's field, writes elsewhere
     )
     row = ProbeRow()
-    key = lane_key(row, laws)  # type: ignore[arg-type]  # the key reads only name, version, reads and writes
+    key = lane_key(row, laws)  # type: ignore[arg-type]  # the key reads only name, version, reads, store reads and writes
     assert key == LaneKey("probe", 0, (("far", 1), ("near", 1)))
     bumped = (laws[0], replace(laws[1], version=2), laws[2])
     assert lane_key(row, bumped).producers == (("far", 2), ("near", 1))  # type: ignore[arg-type]

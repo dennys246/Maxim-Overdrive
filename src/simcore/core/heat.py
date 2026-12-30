@@ -122,6 +122,7 @@ class HeatLaw:
     reads: tuple[str, ...] = ("material", "temperature")
     writes: tuple[str, ...] = ("temperature",)
     bound_reads: tuple[str, ...] = ("material",)
+    store_reads: tuple[str, ...] = ()  # no body_points field
 
     def new_state(self, grid: MaterialGrid) -> HeatState:
         return HeatState(grid)
