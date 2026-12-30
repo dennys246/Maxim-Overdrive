@@ -316,6 +316,7 @@ class _Armed:
     reads = ("material", "temperature")
     writes = ("temperature",)
     bound_reads = ()
+    store_reads = ()
     armed = False
 
     def new_state(self, grid: MaterialGrid) -> LawState:

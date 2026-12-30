@@ -380,7 +380,9 @@ Deferred from PR (3a)'s review round, each to its trigger (`docs/design/reviews/
 - **The first stimulus row that reads a `body_points` field** (the tissue row, or 3b): store laws declare their store
   reads apart from their cell reads, the producer closure uses both, and the store's read is gated on them while
   narrowed (Architecture A2). The row reads its quantum (O278 amendment 3) from the one place the quanta's derivation
-  test in `tests/test_warmth.py` also reads, so editing either turns a test red (3b delta-1 Executor N1).
+  test in `tests/test_warmth.py` also reads, so editing either turns a test red (3b delta-1 Executor N1). The models allowlist
+  (`sem_stimuli.md` §7.3) lands with it and settles `CORE_TEMPERATURE`'s import of warmth's core field, which the
+  allowlist would refuse (agents part 1, ARCH-6).
 - **The first receipt for `imagine` that depends on its target:** `room_for`'s `space_taken` tells a body or item
   from terrain by its field and text, which names the actor; make the two refusals one (Wire N3).
 - **Save v1:** `NeedRegistry`, checkpoint state today, becomes frozen data plus module names, not a shared mutable
@@ -740,6 +742,18 @@ imports no numpy through `agent_data`'s `Citation` (AR-N5, AR-D2), since the wor
 The next edit of `tests/test_agents_worker_seal.py::_closed_within` reports any exception `close` raises, since one
 outside the three it catches reads as a hang today.
 
+**State (part 1, `phase1/agents-stimuli`, 2026-12-29):** the stimulus contract's core half is in the tree
+(`core/stimuli/`), with A2's store reads (O269). Its reviews (`reviews/agents_stimuli/`) left these to later parts,
+each deferred by its reviewer with the trigger named. Part 3, the codec: a frame's receipts are bounded where the codec
+bounds a message's size (TB-6), and a repeated key in a frame's or a binding table's document is refused by the codec
+that parses it, with its test (delta Trust N4). Part 4, the log: `RECEIPT_VERSION` and `STIMULUS_SCHEMA_VERSION` get
+their reader with the header's fields, and an unknown one is refused (EX-5); an agent intent's `L_us` gets a contract
+ceiling where a model first sets it (TB-9); and once `join` carries a binding table, the largest table the format
+accepts takes §3.2's logged `bindings_invalid` → `agent_failed(build)` path, never the recorder's `over_budget`, with
+its test (O268; delta Wire N-WI-1). Deferred by the author: 2**53 named once, in `checks`, when part 4 next touches a
+tick bound (delta Architecture NEW-1); and `_deep_frozen` moves beside `readonly.frozen` at that module's next change
+(NEW-2).
+
 **State (part 0, `phase1/agents-design`, 2026-12-19):** the agent half is folded against `reviews/npcs_v3_1/` and
 every format's fields settled, each at its one owner (`reviews/agents_design/README.md` lists them). Its rulings close
 items other sections track: guest text's Unicode pin (step 7; `npcs_and_sem.md` §6.6); a refused agent build's line form (5b: the
@@ -797,12 +811,13 @@ named it `engine.text`).
 - The held-thing rows' delivery (`sem_stimuli.md` §2.2; O174, O175 R4): the stimulus model and `held_type` and
   `held_charged` reach an NPC in this PR at the latest, before any self-state receipt kind does (plant: emit
   `empty_handed` for an actor whose binding lacks the rows; a test refuses it).
-- `stimuli/wire.py` (importing only `checks`, `readonly` and numpy), and `schema.py`'s rows, site sets and binding
-  validation, land here, before the codec (Y3, S-F2); `CORE_PUBLIC_SURFACE` gains both and `MEMBRANE_SURFACE`
-  subtracts them (N-N1); `agents-reads-body-frames` with `allow_indirect_imports = false` and a grimp closure test over
-  `AGENTS_SURFACE` (`stimuli.wire`, `checks`, `readonly`) and each member's parent packages, planted with a surface
-  module importing `body.spec` and with a re-export in `core/stimuli/__init__.py` (W9, Y4, A3-S1, N-N2, W-N5). The
-  worker sends intents as wire data; stage 1 parses them host-side (N-S2).
+- `stimuli/wire.py` (importing only `checks`, `digest`, `readonly`, `refusals` and numpy, O270), and `schema.py`'s rows,
+  site sets and binding validation, land here, before the codec (Y3, S-F2); `CORE_PUBLIC_SURFACE` gains both and
+  `MEMBRANE_SURFACE` subtracts them (N-N1); `agents-reads-body-frames` with `allow_indirect_imports = false` and a grimp
+  closure test over `AGENTS_SURFACE` (`stimuli.wire`, `checks`, `digest`, `readonly`, `refusals`) and each member's
+  parent packages, planted with a surface module importing `body.spec` and with a re-export in
+  `core/stimuli/__init__.py` (W9, Y4, A3-S1, N-N2, W-N5). The worker sends intents as wire data; stage 1 parses them
+  host-side (N-S2).
 - Versions and gate rows: binding table, `BoundFrame` (a receipt's format rides it), the channel codec (W13; its kinds
   are `agent_channel.md` §6's, `welcome` there being the codec's `load`);
   replay refuses an unknown format version by name, planted by bumping the `BoundFrame` version (W11, D-BIO-4).
@@ -1118,7 +1133,8 @@ bump. It flips
 `tests/test_warmth.py::test_a_skin_under_any_accepted_file_stays_physical_without_raising` and closes
 `sweat-evaporates-whatever-the-air-holds` and `warmth-s-core-loses-no-heat-through-breath`. It lands before the
 viability law (owner, 2026-12-27, O289; 3b delta 6 D6-3), whose re-derivation of the quanta then runs once, on the
-capped law.
+capped law. That re-derivation compares the `core_temperature` quantum with a cited central thermosensitivity value,
+and records a Known gap if the quantum is finer or coarser (agents part 1, BF-3).
 
 ## The SEM stimulus laws (with `tissue_temperature`, before Phase 4; `sem_stimuli.md` v5 §2.3, §3.1, §8)
 

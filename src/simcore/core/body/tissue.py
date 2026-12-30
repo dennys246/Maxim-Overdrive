@@ -105,6 +105,10 @@ class Tissue:
         return tuple(sorted((SKIN, *self.exchanges)))
 
     @property
+    def store_reads(self) -> tuple[str, ...]:
+        return self.writes  # it steps the skin from its row and lands each exchange from its row (O269)
+
+    @property
     def bound_reads(self) -> tuple[str, ...]:
         return ()
 

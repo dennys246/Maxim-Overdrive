@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "bindings": [
+    {
+      "sensor": "core_temperature",
+      "row": "core_temperature",
+      "sites": [{"id": "body"}],
+      "receptor": "thermo_core"
+    }
+  ]
+}

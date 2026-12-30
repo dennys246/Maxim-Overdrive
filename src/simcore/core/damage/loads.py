@@ -32,6 +32,7 @@ class LoadsLaw:
     reads: tuple[str, ...] = ("material", "integrity")
     writes: tuple[str, ...] = ("integrity",)
     bound_reads: tuple[str, ...] = ()  # unconditionally stable
+    store_reads: tuple[str, ...] = ()  # no body_points field
 
     def new_state(self, grid: MaterialGrid) -> LawState:
         return STATELESS

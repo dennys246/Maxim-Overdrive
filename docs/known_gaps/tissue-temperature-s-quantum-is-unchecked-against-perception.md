@@ -6,13 +6,14 @@ title: tissue_temperature's 0.2 °C quantum is derived from the scheme's error a
 date: '2026-12-26'
 kind: physics
 gate: 'none: validation against cited data (CLAUDE.md, outcome bars); no threshold dataset has been read at source'
-closes_at: 'a regional warm and cool detection-threshold dataset read at source (Stevens and Choo 1998 or a successor), compared with the row''s quantum at each region the skin points stand for; before an NPC''s thermal perception is a bar (agents part 1)'
+closes_at: 'a regional detection-threshold dataset read at source (Stevens and Choo 1998 or a successor), compared in quanta with the change a threshold-sized surface step makes at the row''s site as it then stands, within the dataset''s ramp and detection time, per region; before NPC thermal perception is a bar: agents part 8, `agents-host` (O289)'
 ---
 **tissue_temperature's 0.2 °C quantum is derived from the scheme's error alone, never checked against how finely skin
 senses temperature.** O278 amendment 3 sets the row's quantum so its half covers the skin node's worst lag error
 (`body-rows-quanta-are-set-by-unsurvivable-states`): a numerical bar, so replay and the row agree. Nothing compares the
 quantum with perception. A drift inside one 0.2 °C step moves no row, so a change a real receptor would feel can
-reach an agent as no change at all.
+reach an agent as no change at all. The row's site makes it worse: it reads a column node far slower than the
+surface (`tissue-temperature-reads-a-slow-skin-node`), so a surface change at threshold reaches it smaller still.
 
 What the tree has is not data. `docs/design/research/sem_stimuli/1_receptors.md` §1 cites Stevens and Choo (1998,
 *Somatosens Mot Res* 15:13), read at its abstract only, for the pattern: detection thresholds differ about 100-fold
