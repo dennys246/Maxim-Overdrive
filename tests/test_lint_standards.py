@@ -422,15 +422,10 @@ def test_a_second_rule_with_a_title_already_used_is_refused():
         "Guard\u200b: B1",
         "Guard&#8203;: B1",
         "Guard&shy;: B1",
-        "Guard<span></span>: B1",
         "`Guard`: B1",
         "Guard`:` B1",
-        "<b>Guard</b>: B1",
         "[Guard](x): B1",
-        "Guard <!-- x -->: B1",
         "Guard\n  : B1",
-        "<!-- Guard: B1 -->",  # an agent reads a comment's text (agents_md delta 4, N1)
-        "![Guard: B1](x.png)",  # and an image's alt text
     ],
 )
 def test_an_inline_guard_in_any_spelling_is_refused(spelling):
@@ -440,22 +435,42 @@ def test_an_inline_guard_in_any_spelling_is_refused(spelling):
     ]
 
 
+@pytest.mark.parametrize(
+    "spelling",
+    [
+        "Guard <!-- x -->: B1",
+        "<!-- Guard: B1 -->",  # an agent reads a comment's text (agents_md delta 4, N1)
+        "Guard<span></span>: B1",
+        "<b>Guard</b>: B1",
+        "![Guard: B1](x.png)",  # and an image's alt text
+    ],
+)
+def test_an_inline_guard_in_a_form_the_lint_does_not_read_is_refused_and_so_is_the_form(spelling):
+    """The guard is found however it is hidden, and the form hiding it is outside the allowlist (the owner, delta 5)."""
+    problems = _held(HONESTY + f"## Engineering standards\n\n- **R.** Text. {spelling}\n", "H. | B1", "R. | B1")
+    assert problems == [
+        f"AGENTS.md:7: {UNREAD}",
+        "AGENTS.md:7: a rule's guard belongs in docs/standards_guards.md, under its title, not in the rule",
+    ]
+
+
 def test_an_inline_guard_on_a_lazy_continuation_line_is_refused():
     """Markdown shows an unindented line after a bullet inside it, so its guard is the rule's (agents_md delta 2)."""
     problems = _held(HONESTY + "## Engineering standards\n\n- **R.** Text.\nGuard: B1\n", "H. | B1", "R. | B1")
     assert problems == [
         "AGENTS.md:8: a rule's guard belongs in docs/standards_guards.md, under its title, not in the rule"
     ]
-    # A comment across lines keeps the count of the lines below it.
+    # A comment across lines is refused, and keeps the count of the lines below it.
     problems = _held(
         HONESTY + "## Engineering standards\n\n- **R.** Text <!-- a\nb -->\n  Guard: B1\n", "H. | B1", "R. | B1"
     )
     assert problems == [
-        "AGENTS.md:9: a rule's guard belongs in docs/standards_guards.md, under its title, not in the rule"
+        f"AGENTS.md:7: {UNREAD}",
+        "AGENTS.md:9: a rule's guard belongs in docs/standards_guards.md, under its title, not in the rule",
     ]
 
 
-RAW = "a rule section holds no code or HTML block: an agent reads what it holds, so a rule there goes uncounted"
+UNREAD = "a rule section holds only headings, paragraphs, bullet lists and quotes: a rule anywhere else goes uncounted"
 
 
 @pytest.mark.parametrize(
@@ -468,17 +483,50 @@ RAW = "a rule section holds no code or HTML block: an agent reads what it holds,
         ("Text.\n\n    - **S.** An indented code block.", [11]),
         ("```\n- **S.** Code.\n```py\n- **T.** Code.\n```", [9]),  # a closer with an info string closes nothing
         ("  <!--\n  - **S.** In R's own item.\n  -->", [9]),
+        ("Text. <!-- - **S.** Hidden. --> More.", [9]),  # an inline comment (delta 5, T5-1: the owner's ruling)
+        ("  Text. <!--\n  **S.** Hidden in R's own item.\n  -->", [9]),  # across lines (X5-1)
+        ("Text.\nMore. <!-- a --> and <!-- b -->", [10]),  # one finding a line, on the line it opens on
+        ("Text. <!--\na\n--> then <!-- b -->", [9, 11]),  # a comment's own lines count
+        # The allowlist (the owner, delta 5): T5-2, X5-4 and D5-W2, then the forms a denylist would miss next.
+        ("Text ![**S.** A rule](x.png).", [9]),  # an image's alt text
+        ('[x]: https://example.org/u "**S.** A rule."', [9]),  # a link-reference definition makes no token
+        ('  [x]: https://example.org/u "**S.** In R\'s own item."', [9]),  # nor inside an item, whose lines hold it
+        ("| A | B |\n|---|---|\n| **S.** A rule. | x |", [9]),  # a table
+        ("1. **S.** A rule.", [9]),  # an ordered list
+        ("---", [9]),  # a thematic break
+        ('[a](https://example.org "**S.** A rule.")', [9]),  # a link's title
+        ("Text <span title='**S.** A rule.'>x</span>.", [9]),  # inline HTML and its attributes
     ],
 )
-def test_a_rule_section_holds_no_code_or_html_block(block, lines):
-    """A page hides what a comment or a fence holds, but an agent reads the file's bytes, so a rule written there would
-    bind every agent with no guard row asked of it (agents_md delta 4, Trust F2). The rules it holds aren't counted."""
+def test_a_rule_section_holds_only_what_the_lint_reads(block, lines):
+    """A page hides what a comment, a fence or a link's title holds, but an agent reads the file's bytes, so a rule
+    written there would bind every agent with no guard row asked of it (agents_md delta 4, Trust F2). A rule section
+    holds only what the lint reads (the owner's allowlist, delta 5), so the rules any other form holds aren't counted
+    and the form is refused."""
     problems, held = guards.check_guards(
         HONESTY + f"## Engineering standards\n\n- **R.**\n\n{block}\n",
         {**BACKLOG, **_guards("H. | B1", "R. | B1")},
         ROOT,
     )
-    assert (problems, held) == ([f"AGENTS.md:{n}: {RAW}" for n in lines], guards.GuardCounts(review_only=2))
+    assert (problems, held) == ([f"AGENTS.md:{n}: {UNREAD}" for n in lines], guards.GuardCounts(review_only=2))
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "### A subheading\n\nText.",
+        "> A quote.\n>\n> More of it.",
+        "  - A nested bullet.\n\n    Its second paragraph.",
+        "Text with *emphasis*, ~~strikethrough~~, `code`, [a link](https://example.org) and <https://example.org>.",
+        "Text.  \nA hard break, and a lazy\ncontinuation.",
+        "  >\n  > A quote in R's own item.",
+    ],
+)
+def test_what_the_lint_reads_passes_the_allowlist(body):
+    """Each form the allowlist names is held without a finding, so the allowlist can't tighten past what the rule
+    sections hold unseen."""
+    problems = _held(HONESTY + f"## Engineering standards\n\n- **R.**\n\n{body}\n", "H. | B1", "R. | B1")
+    assert problems == []
 
 
 @pytest.mark.parametrize(
@@ -488,7 +536,6 @@ def test_a_rule_section_holds_no_code_or_html_block(block, lines):
         "  - **S.** A rule.",
         "\t- **S.** A rule.",
         "+ **S.** A rule.",
-        "1. **S.** A rule.",
         "**S.** A rule.",
         "> - **S.** A rule.",
         "> **S.** A rule.",
@@ -505,7 +552,6 @@ def test_a_rule_the_lint_would_not_read_is_refused(line):
     ("rule", "line"),
     [
         ("-\t**S.** A rule.", 8),  # a dash and a tab is a '-' bullet
-        ("- **S.** A rule. <!-- a note -->", 8),  # an inline comment hides only itself (agents_md delta 3)
         ("```x``` is a code span\n- **S.** A rule.", 9),  # a run of backticks closed on its line opens no fence
         ("  `<!--` in a code span\n- **S.** A rule.", 9),  # a code span holds no comment
         ("> ## A heading in a quote ends no section\n\n- **S.** A rule.", 10),

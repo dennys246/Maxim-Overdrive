@@ -59,7 +59,9 @@ DOC_FINDING = (
 
 def _inline_text(children: list[Token]) -> str:
     """The rendered text of an inline token: code spans are left out (a space keeps their neighbours apart), breaks
-    render as newlines so a marker split across lines still matches, and image alt text counts."""
+    render as newlines so a marker split across lines still matches, and image alt text counts. Not
+    lint_guards._shown, which keeps code and drops raw HTML, since a guard is quoted in code: each reads for its
+    own check."""
     text = []
     for child in children:
         if child.type == "code_inline":
