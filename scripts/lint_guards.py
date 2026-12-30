@@ -1,16 +1,16 @@
 """Standards check 3: guard citations (AGENTS.md, "Engineering standards").
 
 Every rule bullet under AGENTS.md's "Engineering standards" (and its first principle) has a row, under its bold title,
-in ``GUARDS`` (docs/standards_guards.md, O292), and the row names files that exist (``path``, or ``path::symbol``
-where the symbol appears as a whole word outside comments, and, in a ``.py`` file, as a definition) and/or backlog
-rows (``B7``), the records in docs/standards_backlog/. A row whose title matches no rule, a title listed twice and a
-rule still carrying its own ``Guard:`` are refused, so each guard has one place. A rule section holds only what the
-lint reads (headings, paragraphs, '-' bullet lists and quotes, owner, 2026-12-29), so no rule goes uncounted: a
-block, inline form or line outside that allowlist is refused (unread_forms), and so is a rule-shaped block the lint
-would not read as one (stray_rules). A rule whose only guards are
-documents must also cite a backlog row: a document is not a check. The counts returned say how many rules a check
-enforces, how many of those also cite a backlog row (partly checked: the check holds part of the rule, the row the
-rest) and how many only review holds, so no number hides (B35).
+in ``GUARDS`` (docs/standards_guards.md, O292), and the row names files that exist (``path``, or ``path::symbol`` where
+the symbol appears as a whole word outside comments, and, in a ``.py`` file, as a definition) and/or backlog rows
+(``B7``), the records in docs/standards_backlog/. A row whose title matches no rule, a title listed twice and a rule
+still carrying its own ``Guard:`` are refused, so each guard has one place. A rule section holds only what the lint
+reads (headings, paragraphs, bullet lists and quotes, owner, 2026-12-29), so no rule goes uncounted: a block, inline
+form or line outside that allowlist is refused (unread_forms), and so is a rule-shaped block the lint would not read as
+one (stray_rules): a top-level bullet list marked other than '-', or a heading or paragraph opening in bold anywhere but
+as a top-level item's first. A rule whose only guards are documents must also cite a backlog row: a document is not a
+check. The counts returned say how many rules a check enforces, how many of those also cite a backlog row (partly
+checked: the check holds part of the rule, the row the rest) and how many only review holds, so no number hides (B35).
 """
 
 from __future__ import annotations
@@ -93,10 +93,10 @@ def _shown(children: list[Token], *, raw: bool = False) -> str:
     """The text Markdown shows for an inline run: entities and escapes as the parser decodes them, code spans in
     backticks, emphasis, strikethrough and link marks dropped, format characters (a zero-width space, a soft hyphen)
     dropped, and each line break a newline, so a newline counts the source lines a match sits below its block's first,
-    except a break inside a code span or an image, which markdown-it folds into a space (X4-4). HTML (a comment, a tag)
-    shows nothing; with ``raw``, a comment's text and an image's alt text count too, as an agent reading the file's
-    bytes sees them. Not lint_markers._inline_text, which keeps raw HTML and drops code, since a marker quoted in code
-    is allowed: each reads for its own check."""
+    except a break inside a code span, which markdown-it folds into a space, or, without ``raw``, inside an image, whose
+    text is dropped (X4-4). HTML (a comment, a tag) shows nothing; with ``raw``, a comment's text and an image's alt
+    text count too, as an agent reading the file's bytes sees them. Not lint_markers._inline_text, which keeps raw HTML
+    and drops code, since a marker quoted in code is allowed: each reads for its own check."""
     text = []
     for child in children:
         if child.type == "text":
@@ -270,11 +270,14 @@ def guard_rows(table: str) -> tuple[dict[str, tuple[int, str]], list[str]]:
 
 def _is_stray(section: list[Token], i: int) -> bool:
     """Whether block token ``i`` of a section is shaped like a rule that standards_rules would not read: a top-level
-    bullet list marked other than '-' (an ordered list is outside the allowlist, unread_forms), or a paragraph opening
-    in bold anywhere but as a top-level item's first (alone, in a blockquote, in a nested item, or later in a rule)."""
+    bullet list marked other than '-' (an ordered list is outside the allowlist, unread_forms), a heading opening in
+    bold, or a paragraph opening in bold anywhere but as a top-level item's first (alone, in a blockquote, in a nested
+    item, or later in a rule)."""
     tok = section[i]
     if tok.type == "bullet_list_open":
         return tok.level == 0 and tok.markup != "-"
+    if tok.type == "heading_open":
+        return _title(section[i + 1]) is not None
     if tok.type == "paragraph_open":
         first_of_item = i > 0 and section[i - 1].type == "list_item_open" and section[i - 1].level == 1
         return not first_of_item and _title(section[i + 1]) is not None

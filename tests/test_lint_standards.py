@@ -540,6 +540,7 @@ def test_what_the_lint_reads_passes_the_allowlist(body):
         "> - **S.** A rule.",
         "> **S.** A rule.",
         "  **S.** A second paragraph opening in bold.",
+        "### **S.** A rule.",  # a heading opening in bold (agents_md delta 6, T6-1)
     ],
 )
 def test_a_rule_the_lint_would_not_read_is_refused(line):
