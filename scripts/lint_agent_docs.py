@@ -10,7 +10,8 @@ for Claude Code, and nothing more. Names are compared case-folded, since macOS a
 agent knows its copy was cut off. ``.ignore`` names the two folders the sealed spec-gen set lives in, and no ``!``
 line in it or in ``.rgignore`` opens them again, so rg-based search tools skip them by default (AGENTS.md, "Sealed
 sets stay unread"); ruff reads ``.ignore`` too, so it names only folders that hold no code. A wholly ignored folder
-is seen as its own name, not its files, so a file inside one escapes the check (B97).
+is seen as its own name, not its files, and a symlinked folder's files are named by their real paths or not at
+all, so a file inside either escapes the check (B97).
 """
 
 from __future__ import annotations
@@ -41,11 +42,12 @@ OTHER_INSTRUCTIONS = frozenset(
         "copilot-instructions.md",
     )
 )
-# Folders whose every file is another tool's instructions: Cursor's, Copilot's path instructions, Claude Code's own
-# rules (which reach Claude alone), Cline's, Windsurf's, Antigravity's (and its legacy one), Kiro's steering, Roo's
-# (`.roo/rules/` and its per-mode `.roo/rules-<mode>/`), Continue's, Augment's and Junie's, as each tool's own
-# documentation named them on 2026-12-29 (agents_md delta 3, T3-6). A list like this is never complete: a tool that
-# adds a folder needs a line here, and review is what notices it.
+# Path prefixes whose every file is another tool's instructions: Cursor's, Copilot's path instructions, Claude Code's
+# own rules (which reach Claude alone), Cline's, Windsurf's, Antigravity's (and its legacy one), Kiro's steering,
+# Roo's (`.roo/rules/`, its per-mode `.roo/rules-<mode>/` and `.roorules-<mode>` files), Continue's, Augment's, and
+# Junie's guidelines, rules and playbook (not all of `.junie/`, which holds its other settings too), as each tool's
+# own documentation named them on 2026-12-29 (agents_md delta 3, T3-6). A list like this is never complete: a tool
+# that adds a folder needs a line here, and review is what notices it.
 OTHER_INSTRUCTION_DIRS = (
     ".cursor/rules/",
     ".github/instructions/",
@@ -55,10 +57,14 @@ OTHER_INSTRUCTION_DIRS = (
     ".agents/rules/",
     ".agent/rules/",
     ".kiro/steering/",
-    ".roo/rules",
+    ".roo/rules/",
+    ".roo/rules-",
     ".continue/rules/",
     ".augment/rules/",
-    ".junie/",
+    ".roorules-",
+    ".junie/guidelines",
+    ".junie/rules/",
+    ".junie/playbook.md",
 )
 # The one other file allowed: Claude Code reads CLAUDE.md in place of AGENTS.md, so the root keeps one that only
 # imports it (owner, 2026-12-28, O292). A rule written here would reach Claude alone.

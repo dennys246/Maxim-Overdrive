@@ -429,6 +429,8 @@ def test_a_second_rule_with_a_title_already_used_is_refused():
         "[Guard](x): B1",
         "Guard <!-- x -->: B1",
         "Guard\n  : B1",
+        "<!-- Guard: B1 -->",  # an agent reads a comment's text (agents_md delta 4, N1)
+        "![Guard: B1](x.png)",  # and an image's alt text
     ],
 )
 def test_an_inline_guard_in_any_spelling_is_refused(spelling):
@@ -453,13 +455,30 @@ def test_an_inline_guard_on_a_lazy_continuation_line_is_refused():
     ]
 
 
-def test_a_rule_markdown_hides_is_not_a_rule():
-    """A rule inside an HTML comment or a fence is not shown, so it is neither counted nor stray (agents_md delta 2)."""
-    hidden = "<!--\n- **S.** Hidden.\n-->\n~~~\n- **T.** Fenced.\n~~~\n"
+RAW = "a rule section holds no code or HTML block: an agent reads what it holds, so a rule there goes uncounted"
+
+
+@pytest.mark.parametrize(
+    ("block", "lines"),
+    [
+        ("<!--\n- **S.** Hidden.\n-->", [9]),
+        ("~~~\n- **T.** Fenced.\n~~~", [9]),
+        ("<!-- a note --> **S.** A rule.", [9]),  # the text after the comment is part of the HTML block
+        ("<div>**S.** A rule.</div>", [9]),
+        ("Text.\n\n    - **S.** An indented code block.", [11]),
+        ("```\n- **S.** Code.\n```py\n- **T.** Code.\n```", [9]),  # a closer with an info string closes nothing
+        ("  <!--\n  - **S.** In R's own item.\n  -->", [9]),
+    ],
+)
+def test_a_rule_section_holds_no_code_or_html_block(block, lines):
+    """A page hides what a comment or a fence holds, but an agent reads the file's bytes, so a rule written there would
+    bind every agent with no guard row asked of it (agents_md delta 4, Trust F2). The rules it holds aren't counted."""
     problems, held = guards.check_guards(
-        HONESTY + "## Engineering standards\n\n- **R.**\n" + hidden, {**BACKLOG, **_guards("H. | B1", "R. | B1")}, ROOT
+        HONESTY + f"## Engineering standards\n\n- **R.**\n\n{block}\n",
+        {**BACKLOG, **_guards("H. | B1", "R. | B1")},
+        ROOT,
     )
-    assert (problems, held) == ([], guards.GuardCounts(review_only=2))
+    assert (problems, held) == ([f"AGENTS.md:{n}: {RAW}" for n in lines], guards.GuardCounts(review_only=2))
 
 
 @pytest.mark.parametrize(
@@ -471,8 +490,9 @@ def test_a_rule_markdown_hides_is_not_a_rule():
         "+ **S.** A rule.",
         "1. **S.** A rule.",
         "**S.** A rule.",
-        "<div>**S.** A rule.</div>",
         "> - **S.** A rule.",
+        "> **S.** A rule.",
+        "  **S.** A second paragraph opening in bold.",
     ],
 )
 def test_a_rule_the_lint_would_not_read_is_refused(line):
@@ -488,7 +508,7 @@ def test_a_rule_the_lint_would_not_read_is_refused(line):
         ("- **S.** A rule. <!-- a note -->", 8),  # an inline comment hides only itself (agents_md delta 3)
         ("```x``` is a code span\n- **S.** A rule.", 9),  # a run of backticks closed on its line opens no fence
         ("  `<!--` in a code span\n- **S.** A rule.", 9),  # a code span holds no comment
-        ("\n  ```\n  code\n  ```\n- **S.** A rule.", 12),  # a fence in a list item closes in it
+        ("> ## A heading in a quote ends no section\n\n- **S.** A rule.", 10),
     ],
 )
 def test_a_rule_markdown_shows_is_read(rule, line):
@@ -500,10 +520,14 @@ def test_a_rule_markdown_shows_is_read(rule, line):
     ]
 
 
-def test_a_fence_closed_by_a_line_with_an_info_string_stays_open():
-    """CommonMark closes a fence only with a bare run of its mark, so a rule after '```py' is still code."""
-    instructions = HONESTY + "## Engineering standards\n\n- **R.**\n\n```\n- **S.** Code.\n```py\n- **T.** Code.\n```\n"
-    assert _held(instructions, "H. | B1", "R. | B1") == []
+def test_a_heading_inside_a_list_item_ends_no_section_and_crashes_nothing():
+    """A heading token one level down once ended the section mid-list, so reading the item after it raised IndexError
+    (agents_md delta 4, D4-W1)."""
+    problems = _held(HONESTY + "## Engineering standards\n\n- **R.**\n- # A heading\n", "H. | B1", "R. | B1")
+    assert problems == [
+        "AGENTS.md:8: a rule with no bold title has no row in docs/standards_guards.md (cite a test, script or backlog "
+        "row)"
+    ]
 
 
 def test_table_rows_tolerate_spacing_and_refuse_a_third_cell():
@@ -957,3 +981,50 @@ def test_a_tracked_file_deleted_from_disk_is_skipped_not_read(repo):
     files = gitfiles.tracked_text_files(repo)
     assert "logo.png" not in files
     assert "AGENTS.md" in files
+
+
+def test_a_nested_bold_run_is_part_of_the_title():
+    """The title runs to the bold close that matches its open, as a reader sees it (agents_md delta 4, N2)."""
+    rules, _ = guards.standards_rules(HONESTY + "## Engineering standards\n\n- **A **B.** C.** Text.\n")
+    assert rules == [(3, "H."), (7, "A B. C.")]
+
+
+def test_titles_drop_format_characters_so_two_rules_cannot_share_a_title_unseen():
+    """'R.' and 'R<zero-width space>.' read alike, so they are one title, refused the second time (N3)."""
+    problems = _held(HONESTY + "## Engineering standards\n\n- **R.**\n- **R\u200b.**\n", "H. | B1", "R. | B1")
+    assert problems == ["AGENTS.md:8: a second rule titled 'R.'; each rule needs its own title and row"]
+
+
+@pytest.mark.parametrize(
+    ("table", "problem"),
+    [
+        ("| Rule | Guard |\n|---|---|\n| H. | B1 |\n| ~~R.~~ | B1 |\n", "4: a struck-through row reads as removed"),
+        ("| Rule | Guard |\n|---|---|\n| H. | B1 |\n\n| X | Y |\n|---|---|\n| R. | B1 |\n", "5: a second table"),
+    ],
+)
+def test_a_struck_row_and_a_second_table_are_refused(table, problem):
+    """A struck row reads as removed, and a row in a second table as another table's (agents_md delta 4, N3, N5)."""
+    rows, problems = guards.guard_rows(table)
+    assert "H." in rows
+    assert len(problems) == 1
+    assert problems[0].startswith(f"docs/standards_guards.md:{problem}")
+
+
+def test_table_lines_are_counted_as_markdown_counts_them():
+    """A line separator inside a comment above the table splits a line for str.splitlines() but not for markdown-it,
+    so the third cell below must still be read from its own line (N4)."""
+    table = "<!--\u2028x\n-->\n\n| Rule | Guard |\n|---|---|\n| R. | B1 | x |\n"
+    assert guards.guard_rows(table) == ({}, ["docs/standards_guards.md:6: not a row of two cells, '| rule | guard |'"])
+
+
+def test_a_table_inside_a_blockquote_is_read_cell_by_cell():
+    """The quote marks are not a cell (agents_md delta 4, X4-5)."""
+    assert guards.guard_rows("> | Rule | Guard |\n> |---|---|\n> | R. | B1 |\n") == ({"R.": (3, "B1")}, [])
+
+
+def test_an_h1_ends_a_rule_section_and_a_title_is_trimmed():
+    """Two of delta 4's surviving mutants (X4-3): a top-level h1 ends the section, and a title loses its spaces."""
+    rules, _ = guards.standards_rules(
+        HONESTY + "## Engineering standards\n\n- **&#32;R.&#32;** Text.\n\n# Next\n\n- **S.**\n"
+    )
+    assert rules == [(3, "H."), (7, "R.")]

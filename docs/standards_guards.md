@@ -52,7 +52,7 @@ Codex loads by default (owner, 2026-12-28).
 | Stack dependent branches with GitHub alone | `.github` ruleset "session-branches: no force-push", B74 |
 | Assume other agents are working in this repository right now. | `scripts/prepush.sh::refuse_main_branch`, `tests/test_isolation.py::test_nothing_writes_outside_its_worktree_or_binds_a_fixed_port`, `tests/test_prepush.py::test_the_tests_cannot_reach_a_repository_named_in_the_environment`, B20 |
 | Sealed sets stay unread | `scripts/lint_agent_docs.py::check_sealed_ignore` (rg-based tools only), B95 (the rest, until it lands) |
-| One instructions file | `scripts/lint_agent_docs.py::check_agent_docs`, B97 (a file inside a wholly ignored folder) |
+| One instructions file | `scripts/lint_agent_docs.py::check_agent_docs`, B97 (a file inside a wholly ignored or a symlinked folder) |
 | Keep Maxim untouched from here. | `docs/roadmap.md`, B1 |
 | Run Maxim when integration needs it | B44 |
 | Push back on Maxim where the game shows it's wrong. | `docs/code_review.md` (the Bio-faithful integration lens asks it), B15 |

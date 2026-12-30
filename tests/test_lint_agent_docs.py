@@ -33,6 +33,7 @@ SECOND_FILES = (
     *(".claude/rules/a.md", ".clinerules/a.md", ".windsurf/rules/a.md", ".claude/CLAUDE.md"),
     *(".agents/rules/a.md", ".agent/rules/a.md", ".kiro/steering/a.md", ".roo/rules/a.md", ".roo/rules-code/a.md"),
     *(".continue/rules/a.md", ".augment/rules/a.md", ".junie/guidelines.md", ".roorules", ".augment-guidelines"),
+    *(".roorules-code", "x/.roorules-architect", ".junie/guidelines/a.md", ".junie/rules/a.md", ".junie/playbook.md"),
 )
 
 
@@ -65,7 +66,20 @@ def test_a_root_pointer_spelled_in_another_case_is_a_second_file():
 
 
 def test_a_folder_whose_name_only_resembles_another_tools_is_not_refused():
-    assert docs.check_agent_docs({"AGENTS.md": GOOD}, ["AGENTS.md", "docs/cursor/rules.md", "x/.cursor/notes.md"]) == []
+    assert (
+        docs.check_agent_docs(
+            {"AGENTS.md": GOOD},
+            [
+                "AGENTS.md",
+                "docs/cursor/rules.md",
+                "x/.cursor/notes.md",
+                ".junie/mcp/mcp.json",
+                ".roo/rulesbook.md",
+                ".roo/mcp.json",
+            ],
+        )
+        == []
+    )
 
 
 def test_a_missing_file_is_refused():

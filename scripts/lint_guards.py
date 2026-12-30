@@ -16,6 +16,7 @@ import re
 import unicodedata
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from itertools import accumulate
 from pathlib import Path
 from typing import Literal
 
@@ -33,6 +34,9 @@ INLINE_GUARD = re.compile(r"\bguards?\s*[:\uff1a]", re.IGNORECASE)
 # A table line's cells as GitHub splits them, on every pipe a backslash doesn't escape. markdown-it drops a cell past
 # the header's two, as GitHub does, so the raw line is what shows a third: a guard there is one no reader sees.
 CELL = re.compile(r"(?<!\\)\|")
+# An inline HTML comment, whose text an agent reads though a page shows none of it.
+COMMENT = re.compile(r"<!--(.*?)-->", re.DOTALL)
+RAW_BLOCK = "a rule section holds no code or HTML block: an agent reads what it holds, so a rule there goes uncounted"
 STRAY = "write a rule as a '- **Title.**' bullet, so the lint reads it"
 Held = Literal["checked", "partly", "review_only"]
 PATH_REF = re.compile(r"`([^`]+)`")
@@ -46,10 +50,13 @@ def _line(tok: Token) -> int:
     return tok.map[0] + 1
 
 
-def _shown(children: list[Token]) -> str:
+def _shown(children: list[Token], *, raw: bool = False) -> str:
     """The text Markdown shows for an inline run: entities and escapes as the parser decodes them, code spans in
-    backticks, emphasis and link marks dropped, HTML (a comment, a tag) dropped, and each line break a newline, so a
-    newline counts the source lines a match sits below its block's first."""
+    backticks, emphasis, strikethrough and link marks dropped, format characters (a zero-width space, a soft hyphen)
+    dropped, and each line break a newline, so a newline counts the source lines a match sits below its block's
+    first. HTML (a comment, a tag) shows nothing; with ``raw``, a comment's text and an image's alt text count too,
+    as an agent reading the file's bytes sees them. Not lint_markers._inline_text, which keeps raw HTML and drops
+    code, since a marker quoted in code is allowed: each reads for its own check."""
     text = []
     for child in children:
         if child.type == "text":
@@ -59,27 +66,33 @@ def _shown(children: list[Token]) -> str:
         elif child.type in ("softbreak", "hardbreak"):
             text.append("\n")
         elif child.type == "html_inline":
-            text.append("\n" * child.content.count("\n"))
-    return "".join(text)
+            inner = COMMENT.fullmatch(child.content) if raw else None
+            text.append(inner.group(1) if inner else "\n" * child.content.count("\n"))
+        elif child.type == "image" and raw:
+            text.append(_shown(child.children or [], raw=raw))
+    return "".join(c for c in "".join(text) if unicodedata.category(c) != "Cf")
 
 
 def _title(inline: Token) -> str | None:
-    """A rule's bold title: the shown text of the bold run its paragraph opens with, or None if it opens otherwise."""
+    """A rule's bold title: the shown text of the bold run its paragraph opens with, to the close that matches it (a
+    bold run inside it is part of it), or None if it opens otherwise."""
     children = [c for c in inline.children or [] if c.type != "text" or c.content]
     if not children or children[0].type != "strong_open":
         return None
-    close = next(i for i, c in enumerate(children) if c.type == "strong_close")
+    depths = accumulate({"strong_open": 1, "strong_close": -1}.get(c.type, 0) for c in children)
+    close = next(i for i, depth in enumerate(depths) if depth == 0)  # markdown-it closes every bold run it opens
     return _shown(children[1:close]).strip()
 
 
 def _sections(instructions: str) -> dict[str, list[Token]]:
-    """The block tokens of each rule section Markdown shows, from its heading to the next heading of level one or
-    two. Code and HTML blocks are tokens of their own, so a rule a fence or a comment hides is in none of them."""
+    """The block tokens of each rule section Markdown shows, from its heading to the next top-level heading of level
+    one or two (one inside a blockquote or a list item ends nothing). Code and HTML blocks are tokens of their own:
+    standards_rules reads no rule in one, and raw_blocks refuses them."""
     tokens = MARKDOWN.parse(instructions)
     sections: dict[str, list[Token]] = {}
     current: list[Token] | None = None
     for i, tok in enumerate(tokens):
-        if tok.type == "heading_open" and tok.tag in ("h1", "h2"):
+        if tok.type == "heading_open" and tok.level == 0 and tok.tag in ("h1", "h2"):
             heading = f"## {tokens[i + 1].content}"
             current = sections.setdefault(heading, []) if tok.tag == "h2" and heading in STANDARDS_HEADINGS else None
         elif current is not None:
@@ -175,12 +188,20 @@ def guard_rows(table: str) -> tuple[dict[str, tuple[int, str]], list[str]]:
     reader sees as anything but a row of two cells. Markdown decides what is a row (markdown-it, as lint_markers reads
     documents), so a fence or a comment hides one and a row with a comment in a cell is still a row."""
     tokens = MARKDOWN.parse(table)
-    source = table.splitlines()
+    source = table.replace("\r\n", "\n").replace("\r", "\n").split("\n")  # lines as markdown-it counts them
     rows: dict[str, tuple[int, str]] = {}
     problems = [f"{GUARDS}:{n}: not a row of two cells, '| rule | guard |'" for n in _pipe_lines(tokens)]
+    tables = [_line(t) for t in tokens if t.type == "table_open"]
+    problems += [f"{GUARDS}:{n}: a second table; every guard row belongs in the first" for n in tables[1:]]
     for line, body, cells in _table_rows(tokens):
-        if len(cells) != 2 or len(CELL.split(source[line - 1].strip().removeprefix("|").removesuffix("|"))) != 2:
+        if (
+            len(cells) != 2
+            or len(CELL.split(source[line - 1].strip().lstrip("> \t").removeprefix("|").removesuffix("|"))) != 2
+        ):
             problems.append(f"{GUARDS}:{line}: not a row of two cells, '| rule | guard |'")
+            continue
+        if any(c.type == "s_open" for cell in cells for c in cell.children or []):
+            problems.append(f"{GUARDS}:{line}: a struck-through row reads as removed; delete it instead")
             continue
         title, guard = (_shown(c.children or []).strip() for c in cells)
         if body and title in rows:
@@ -190,28 +211,53 @@ def guard_rows(table: str) -> tuple[dict[str, tuple[int, str]], list[str]]:
     return rows, problems
 
 
+def _is_stray(section: list[Token], i: int) -> bool:
+    """Whether block token ``i`` of a section is shaped like a rule that standards_rules would not read: a top-level
+    list of another kind, or a paragraph opening in bold anywhere but as a top-level item's first (alone, in a
+    blockquote, in a nested item, or later in a rule)."""
+    tok = section[i]
+    if tok.type in ("ordered_list_open", "bullet_list_open"):
+        return tok.level == 0 and (tok.type == "ordered_list_open" or tok.markup != "-")
+    if tok.type == "paragraph_open":
+        first_of_item = i > 0 and section[i - 1].type == "list_item_open" and section[i - 1].level == 1
+        return not first_of_item and _title(section[i + 1]) is not None
+    return False
+
+
 def stray_rules(instructions: str) -> list[str]:
-    """Blocks in a rule section shaped like a rule that standards_rules would not read, so no rule drops out of the
-    count without a finding: a top-level list of another kind, a bold paragraph standing alone, a nested item that
-    opens in bold, and HTML a reader sees (a comment hides what it holds)."""
-    lines: list[int] = []
-    for section in _sections(instructions).values():
-        for i, tok in enumerate(section):
-            other_list = tok.type == "ordered_list_open" or (tok.type == "bullet_list_open" and tok.markup != "-")
-            nested = section[i - 1].type == "list_item_open" and section[i - 1].level > 1
-            bold = tok.type == "paragraph_open" and (tok.level == 0 or nested) and _title(section[i + 1]) is not None
-            shown_html = tok.type == "html_block" and not tok.content.lstrip().startswith("<!--")
-            if (other_list and tok.level == 0) or bold or shown_html:
-                lines.append(_line(tok))
+    """Blocks in a rule section shaped like a rule that standards_rules would not read (_is_stray), so no rule drops
+    out of the count without a finding."""
+    lines = [
+        _line(section[i])
+        for section in _sections(instructions).values()
+        for i in range(len(section))
+        if _is_stray(section, i)
+    ]
     return [f"{INSTRUCTIONS}:{n}: {STRAY}" for n in lines]
 
 
+def raw_blocks(instructions: str) -> list[str]:
+    """Code and HTML blocks in a rule section, comments included. A reader of the rendered page doesn't see what a
+    comment or a fence holds, but an agent reads the file's bytes, so a rule written there would bind every agent
+    with no guard row asked of it (agents_md delta 4, Trust F2): the rule sections hold none."""
+    lines = [
+        _line(tok)
+        for section in _sections(instructions).values()
+        for tok in section
+        if tok.type in ("html_block", "fence", "code_block")
+    ]
+    return [f"{INSTRUCTIONS}:{n}: {RAW_BLOCK}" for n in lines]
+
+
 def _guard_line(inline: Token) -> int | None:
-    """The line an inline guard sits on, searched in the shown text without code marks or format characters (a
-    zero-width space, a soft hyphen), so neither a spelling nor a line break hides one."""
-    shown = "".join(c for c in _shown(inline.children or []) if c != "`" and unicodedata.category(c) != "Cf")
-    found = INLINE_GUARD.search(shown)  # \s matches a line break, so a split guard is found
-    return None if found is None else _line(inline) + shown.count("\n", 0, found.start())
+    """The line an inline guard sits on, searched without code marks or format characters in the shown text and then
+    in what an agent reads (a comment's text and alt text too), so no spelling, line break or comment hides one."""
+    for raw in (False, True):  # the shown text, where a comment splits nothing, then what an agent reads
+        text = _shown(inline.children or [], raw=raw).replace("`", "")
+        found = INLINE_GUARD.search(text)  # \s matches a line break, so a split guard is found
+        if found is not None:
+            return _line(inline) + text.count("\n", 0, found.start())
+    return None
 
 
 def inline_guards(instructions: str) -> list[str]:
@@ -270,7 +316,7 @@ def check_guards(instructions: str, files: Mapping[str, str], root: Path) -> tup
     rules, missing = standards_rules(instructions)
     problems += [f"{INSTRUCTIONS}: no '{heading}' section with rule bullets" for heading in missing]
     rows, twice = guard_rows(files.get(GUARDS, ""))
-    problems += twice + stray_rules(instructions) + inline_guards(instructions)
+    problems += twice + stray_rules(instructions) + raw_blocks(instructions) + inline_guards(instructions)
     # "checked" here counts the rules a check alone holds; GuardCounts.checked adds the partly checked ones.
     counts: dict[Held, int] = {"checked": 0, "partly": 0, "review_only": 0}
     titles: set[str] = set()
