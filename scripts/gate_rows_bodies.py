@@ -37,13 +37,18 @@ BODY_GATES: dict[str, Gate] = {
     "src/simcore/adapters/loaders.py::load_archetype": Gate(_V, _BODY, "meets"),
     "src/simcore/adapters/loaders.py::load_need_file": Gate(_V, _NEEDS, "meets"),
     "src/simcore/adapters/loaders.py::load_coupling_file": Gate(_V, _NEEDS, "meets"),
+    # 5b PR (3b) (bodies.md §8.2, O277 C4): the tissue reservoir, each refusal
+    "src/simcore/adapters/loaders.py::load_tissue": Gate(_V, _BODY, "meets"),
+    # the shipped needs, a file for each and no other, each judged at the world's tick
+    "src/simcore/adapters/loaders.py::read_need_documents": Gate(_V, "tests/test_warmth.py", "meets"),
+    "src/simcore/core/inputs.py::needs": Gate(_V, "tests/test_warmth.py", "meets"),
     # a join carries the instance inline from a log others hold: it reads its own document (Trust S1)
     "src/simcore/core/body/spec.py::BodyInstance.read": Gate(_V, _BODY, "meets"),
     # builders from a document their Format has already read: the Format is the gate, and the cross-field rules a
     # format can't state are each tested by its refusal (Trust S1)
     **{
         f"src/simcore/core/body/spec.py::{n}": Gate(_V, _BODY, "no input")
-        for n in ("Archetype", "Archetype.from_document", "BodyInstance", "Pose", "Posture", "SkinPoint")
+        for n in ("Archetype", "Archetype.from_document", "BodyInstance", "Pose", "Posture", "SkinPoint", "Thermal")
     },
     **{
         f"src/simcore/core/body/need_files.py::{n}": Gate(_V, _NEEDS, "no input")
@@ -55,6 +60,7 @@ BODY_GATES: dict[str, Gate] = {
             "Range",
             "Store",
             "Effector",
+            "Exchange",
             "Band",
             "need_document",  # a read file as plain data for the header's digest: it reads nothing new (5b PR 3)
             "coupling_document",
@@ -64,7 +70,14 @@ BODY_GATES: dict[str, Gate] = {
     # and a linear store's rate; a join's starting values refuse an override or an archetype with no initial value
     # (PR 3a's review, Trust SF-3).
     "src/simcore/core/body/needs/registry.py::NeedRegistry": Gate(_V, _NEED_LAWS, "meets"),
+    # 5b PR (3b) Trust S1: a need module's constants and exchanges, refused at registration, never at a tick
+    "src/simcore/core/body/needs/module.py::require_constants": Gate(_V, "tests/test_warmth.py", "meets"),
+    "src/simcore/core/body/needs/warmth.py::Warmth.check": Gate(_V, "tests/test_warmth.py", "meets"),
     "src/simcore/core/body/needs/initial.py::initial_values": Gate(_V, _NEED_LAWS, "meets"),
+    # 5b PR (3b) delta 1 (Trust N-B): the world's build refuses exchange initials no steady skin balances (S2) and a
+    # need slower than its plant is stable at (P-2), each with its code, before any tick
+    "src/simcore/core/simulation.py::Simulation.from_documents": Gate(_V, "tests/test_warmth.py", "meets"),
+    "src/simcore/core/body/needs/run.py::laws": Gate(_V, "tests/test_warmth.py", "meets"),
     # vocabulary v1 (5b, O221): the lifecycle lines and the body acts, each refused at its own constructor
     "src/simcore/core/lines.py::read_line": Gate(_V, _LOG, "meets"),
     **{

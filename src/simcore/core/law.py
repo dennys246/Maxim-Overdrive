@@ -28,6 +28,7 @@ from simcore.core.exposure import Exposure, Source
 from simcore.core.geometry import Field, Point
 from simcore.core.grid import MaterialGrid
 from simcore.core.topology import Request
+from simcore.core.writers import UndeclaredRead
 
 
 class Cadence(StrEnum):
@@ -73,17 +74,54 @@ class LoadEffect:
 
 class StoreReader(Protocol):
     """The body store as a per-tick law reads it (`simcore.core.body.store`, behind ``body-protected``, so a law sees
-    only this): each actor's row of a ``body_points`` field, read-only, actors in ascending ``actor_id``."""
+    only this): each actor's row of a ``body_points`` field, read-only, actors in ascending ``actor_id``; whether an
+    actor has a row of a field yet (a joiner has none of a body law's until that law makes it); and the actor's
+    archetype, by its 1-based number, the content a body law's constants come from."""
 
     def actors(self) -> tuple[int, ...]: ...
 
     def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]: ...
 
+    def has(self, field: str, actor_id: int) -> bool: ...
+
+    def archetype(self, actor_id: int) -> int: ...
+
 
 class StoreDraft(StoreReader, Protocol):
-    """The store's open window as the narrowed per-tick law writes it (sem_stimuli.md §7.1, O195)."""
+    """The store's open window as the narrowed per-tick law writes it (sem_stimuli.md §7.1, O195): a row, or a
+    joiner's first row of a field the applier doesn't write; and the `bodies` ledger's terms, booked as the law moves
+    heat across a body's boundary (bodies.md §8.2)."""
 
     def writable(self, field: str, actor_id: int) -> npt.NDArray[np.float64]: ...
+
+    def create(self, field: str, actor_id: int, points: int) -> npt.NDArray[np.float64]: ...
+
+    def book(self, term: str, actor_id: int, joules: float) -> None: ...
+
+
+@dataclass(frozen=True)
+class HeldFor:
+    """The store as the tick found it (``LawInputs.held``), as one law may read it: only the rows of the fields its
+    ``store_reads`` declares (O269), so a read it didn't declare raises rather than go unseen by its lanes' keys. The
+    store it wraps is private, so a law reaching round the view fails ruff SLF001 (review round 1, EX-6)."""
+
+    _held: StoreReader
+    law: str
+    fields: frozenset[str]
+
+    def actors(self) -> tuple[int, ...]:
+        return self._held.actors()
+
+    def read(self, field: str, actor_id: int) -> npt.NDArray[np.float64]:
+        if field not in self.fields:
+            raise UndeclaredRead(f"{self.law} read {field!r} as held, which its store_reads don't declare (O269)")
+        return self._held.read(field, actor_id)
+
+    def has(self, field: str, actor_id: int) -> bool:
+        return self._held.has(field, actor_id)
+
+    def archetype(self, actor_id: int) -> int:
+        return self._held.archetype(actor_id)
 
 
 @dataclass(frozen=True)
@@ -159,6 +197,14 @@ class Law(Protocol):
     def bound_reads(self) -> tuple[str, ...]:
         """The fields `stable_dt` reads, a declared subset of ``reads``: the orchestrator caches the bound on their
         versions (sim_core.md §5, §7), so a bound that reads anything else would be served stale."""
+        ...
+
+    @property
+    def store_reads(self) -> tuple[str, ...]:
+        """The ``body_points`` fields whose rows this law's step reads, from the store's window or as held, its own
+        writes included where it reads a row before writing it, as ``reads`` is for cells (sim_core.md §5, O269):
+        the store refuses any other read while narrowed to the law, and a lane's producers close over these as over
+        ``reads`` (sem_stimuli.md §5). Empty for a law that writes no ``body_points`` field."""
         ...
 
     def new_state(self, grid: MaterialGrid) -> LawState:

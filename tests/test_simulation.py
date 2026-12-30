@@ -275,6 +275,7 @@ class _Raises:
     reads = ("material", "temperature")
     writes = ("temperature",)
     bound_reads = ()
+    store_reads = ()
 
     def new_state(self, grid):
         return STATELESS
@@ -422,7 +423,7 @@ def test_the_work_counters_hold_their_exact_values_and_repeat_on_a_rerun():
     assert (lit.windows_opened, lit.cells_copied, lit.frames_published) == (0, 0, 1)
     step = first[0]
     assert step.physics_steps == 1
-    assert step.substeps == (("damage.thermal", 1), ("heat", 1))
+    assert step.substeps == (("damage.thermal", 1), ("heat", 1), ("tissue", 1))  # each per-tick law, once
     assert step.cell_substeps == (("damage.thermal", cells), ("heat", cells))
     # Every copy the window made, counted where it is made (PR 4a review, Performance S3): the five cell fields at open
     # and again at commit (region_id joined in 6a), read-only views of material and temperature for the laws that read
@@ -518,6 +519,7 @@ class _Logged:
     reads: tuple[str, ...] = ("material",)
     writes: tuple[str, ...] = ()
     bound_reads: tuple[str, ...] = ()
+    store_reads: tuple[str, ...] = ()
 
     def new_state(self, grid: MaterialGrid) -> LawState:
         return STATELESS

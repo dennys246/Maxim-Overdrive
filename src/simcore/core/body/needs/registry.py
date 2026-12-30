@@ -9,9 +9,11 @@ whose unit is no quantity (Architecture N5, Trust N3); a ``linear`` store with n
 unit; a coupling that writes anything but a plant input or reads anything but a store (bodies.md §8.2: "it writes plant
 inputs only, never an effector"); and a plant input two couplings write (O261 R1).
 
-Needs run in **need order**, by name, then couplings by name (`sem_stimuli.md` §4.1). Each brings its fields, named
-``<need>.<member>``: a store per store, an effector per effector with its running sum (the integral a cadence-N law
-reads and resets, §8.2), and a plant input per plant input. Every consumer iterates the registry and names no need
+Needs run in **need order**, by name, then couplings by name (`sem_stimuli.md` §4.1), after the body laws, whose
+fields come first. Each need brings its fields, named ``<need>.<member>``: a store per store, an effector per effector
+with its running sum (the integral a cadence-N law reads and resets, §8.2), an exchange per exchange (written by its
+law, landed and reset by its target's body law; a target no body law registers over that site set is refused), and a
+plant input per plant input. Every consumer iterates the registry and names no need
 (§8.2's "no central switch", `scripts/lint_need_names.py`).
 """
 
@@ -19,16 +21,16 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Protocol
 
 import numpy as np
-import numpy.typing as npt
 
 from simcore.core.body.need_files import CouplingFile, NeedFile, Store, coupling_document, need_document
+from simcore.core.body.needs.linear import LINEAR, Linear
+from simcore.core.body.needs.module import CouplingModule, Identified, NeedModule
+from simcore.core.body.store import BODY_FIELDS, BodyField
 from simcore.core.fields import APPLIER, LOADER, FieldSpec
 from simcore.core.refusals import RefusalCode, Refused
 
-LINEAR = "linear"  # the law a need needs no module for (bodies.md §8.2)
 CONTAINER = "body_points"  # sim_core.md §6's container of the body's fields (boundaries.md §9.1)
 SUM = "sum"  # an effector's running sum, `<need>.<effector>.sum`
 PERIOD = ("period", "ticks")  # `<need>.period.ticks`: the ticks a body has lived of the law's period (O263 R1)
@@ -38,8 +40,6 @@ NOT_QUANTITIES = frozenset(
     {"-", "flag", "id", "index", "material id", "region id", "K, quantity", "atoms", "characters", "nodes", "objects",
      "primitives", "segments", "cielab_hundredths"}
 )  # fmt: skip
-
-Array = npt.NDArray[np.float64]
 
 
 def field_name(owner: str, *member: str) -> str:
@@ -54,114 +54,6 @@ def law_name(need: str) -> str:
 
 def coupling_name(coupling: str) -> str:
     return f"coupling/{coupling}"
-
-
-@dataclass(frozen=True)
-class NeedStep:
-    """What one need law's step is given for one body (each body at its own shape, `sem_stimuli.md` §7.2): its own
-    stores and effectors, writable; each effector's mean over the law's period (its running sum over the period);
-    its plant inputs; and the registered fields it declared it reads, read-only, as step 3 left them."""
-
-    dt_s: float
-    file: NeedFile
-    stores: Mapping[str, Array]
-    effectors: Mapping[str, Array]
-    means: Mapping[str, float]
-    plant: Mapping[str, float]
-    reads: Mapping[str, Array]
-
-
-@dataclass(frozen=True)
-class CouplingStep:
-    """What one coupling's step is given for one body: the fields it reads, read-only, and the plant inputs it
-    writes, writable."""
-
-    dt_s: float
-    file: CouplingFile
-    reads: Mapping[str, Array]
-    writes: Mapping[str, Array]
-
-
-class NeedModule(Protocol):
-    """A registered need's code (bodies.md §8.2): the names its file must give, its law and what it reads."""
-
-    @property
-    def name(self) -> str: ...
-    @property
-    def law(self) -> str: ...
-    @property
-    def version(self) -> int: ...
-    @property
-    def stores(self) -> tuple[str, ...]: ...
-    @property
-    def effectors(self) -> tuple[str, ...]: ...
-    @property
-    def plant_inputs(self) -> tuple[str, ...]: ...
-    @property
-    def reads(self) -> tuple[str, ...]:
-        """Registered fields of body laws and other needs, by field name (bodies.md §8.2's declared reads)."""
-        ...
-
-    def step(self, s: NeedStep) -> None: ...
-
-
-class CouplingModule(Protocol):
-    """A registered coupling's code: its law, the stores it reads and the plant inputs it writes, by field name."""
-
-    @property
-    def name(self) -> str: ...
-    @property
-    def law(self) -> str: ...
-    @property
-    def version(self) -> int: ...
-    @property
-    def reads(self) -> tuple[str, ...]: ...
-    @property
-    def writes(self) -> tuple[str, ...]: ...
-
-    def step(self, s: CouplingStep) -> None: ...
-
-
-@dataclass(frozen=True)
-class Linear:
-    """The ``linear`` law (bodies.md §8.2): each store falls at its own ``rate`` a second, from data, and stops at its
-    lower bound (a sink stops at an empty store). It needs no module, so its names are its file's."""
-
-    file: NeedFile
-
-    @property
-    def name(self) -> str:
-        return self.file.name
-
-    @property
-    def law(self) -> str:
-        return LINEAR
-
-    @property
-    def version(self) -> int:
-        return 1
-
-    @property
-    def stores(self) -> tuple[str, ...]:
-        return tuple(self.file.stores)
-
-    @property
-    def effectors(self) -> tuple[str, ...]:
-        return tuple(self.file.effectors)
-
-    @property
-    def plant_inputs(self) -> tuple[str, ...]:
-        return self.file.plant_inputs
-
-    @property
-    def reads(self) -> tuple[str, ...]:
-        return ()
-
-    def step(self, s: NeedStep) -> None:
-        for name, store in s.stores.items():
-            spec = s.file.stores[name]
-            rate = float(spec.params["rate"]["value"])  # type: ignore[arg-type]  # a parameter's value is a float
-            np.maximum(store - rate * s.dt_s, spec.bounds.lo, out=store)
 
 
 @dataclass(frozen=True)
@@ -198,13 +90,19 @@ class NeedRegistry:
         couplings: Sequence[tuple[CouplingFile, CouplingModule]] = (),
         *,
         tick_us: int,
+        body: Sequence[BodyField] = BODY_FIELDS,
     ) -> None:
         self.tick_us = tick_us  # a cadence in whole ticks holds only at the tick it was judged at
+        self.body = tuple(body)  # the body laws' fields, in their laws' tuple order: an exchange's targets
         self.needs = tuple(sorted((_need(f, m, tick_us) for f, m in needs), key=lambda n: n.name))
         self.couplings = tuple(sorted((_coupling(f, m, tick_us) for f, m in couplings), key=lambda c: c.name))
         _unique([n.name for n in self.needs], "need")
         _unique([c.name for c in self.couplings], "coupling")
-        self.fields = tuple(spec for need in self.needs for spec in _need_fields(need, self.couplings))
+        targets = {b.spec.name: b for b in self.body}
+        _unique([*targets], "body law field")
+        need_fields = (spec for need in self.needs for spec in _need_fields(need, self.couplings, targets))
+        self.fields = (*(b.spec for b in self.body), *need_fields)
+        _digested_as_f8(self.fields)
         known = {f.name for f in self.fields}
         for need in self.needs:
             _check_reads(need.name, need.module.reads, known)
@@ -220,6 +118,17 @@ class NeedRegistry:
             "couplings": [coupling_document(c.file) for c in self.couplings],
         }
 
+    def exchanges_into(self, target: str) -> Mapping[str, int]:
+        """The exchange fields that target the body law field ``target``, in code-point order (the order its law
+        lands them in, bodies.md §8.2), each with the ticks between its need's writes."""
+        into = {
+            field_name(n.name, x): n.every
+            for n in self.needs
+            for x, e in n.file.exchanges.items()
+            if e.target == target
+        }
+        return dict(sorted(into.items()))
+
     def store(self, need: str, store: str) -> Store:
         """A registered store's declaration."""
         return next(n for n in self.needs if n.name == need).file.stores[store]
@@ -229,15 +138,24 @@ class NeedRegistry:
         return tuple((n.name, s) for n in self.needs for s in n.file.stores)
 
 
+def _digested_as_f8(specs: Sequence[FieldSpec]) -> None:
+    """Each digested `body_points` field is digest member 8's `<f8` array (O275); another dtype is refused here."""
+    for f in specs:
+        if f.digested and np.dtype(f.dtype).newbyteorder("<") != np.dtype("<f8"):
+            raise ValueError(f"the digested body_points field {f.name} is {f.dtype}, not <f8 (O275, sim_core.md §9)")
+
+
 def _need(file: NeedFile, module: NeedModule | None, tick_us: int) -> Need:
     what, law = f"need {file.name}", file.law
     if module is None:
         if law["name"] != LINEAR:
             message = f"{what}: law {law['name']!r} is no registered need law (only {LINEAR!r} needs no module)"
             raise Refused(message, code=RefusalCode.UNKNOWN_KIND, field="law")
-        module = Linear(file)
-        _linear_rates(what, file)
+        module = Linear.of(file)
     _matches(what, file.name, file.law, module)
+    if stray := sorted(set(module.perceivable) - set(file.stores)):
+        message = f"{what}: declares {stray} perceivable, which are none of its stores"
+        raise Refused(message, code=RefusalCode.DANGLING_REFERENCE, field="perceivable")
     for kind, mine, theirs in (
         ("store", module.stores, tuple(file.stores)),
         ("effector", module.effectors, tuple(file.effectors)),
@@ -246,24 +164,9 @@ def _need(file: NeedFile, module: NeedModule | None, tick_us: int) -> Need:
         if set(mine) != set(theirs):
             message = f"{what}: its file's {kind}s {sorted(theirs)} are not its module's {sorted(mine)}"
             raise Refused(message, code=RefusalCode.DANGLING_REFERENCE, field=f"{kind}s")
+    module.check(file)  # after the member sets, as NeedModule.check's contract says (3b delta 3 B-1)
     _quantities(what, file)
     return Need(file, module, _ticks(what, law, tick_us))
-
-
-def _linear_rates(what: str, file: NeedFile) -> None:
-    """The ``linear`` law's parameters, checked by the law that reads them: each store's ``rate``, in its unit a
-    second and not below zero (a store falls toward its lower bound and never rises past its upper one). Refused at
-    registration, never at a tick (PR 3a's review, Trust SF-2: a missing rate raised inside the window every tick)."""
-    for name, store in file.stores.items():
-        rate = store.params.get("rate")
-        if rate is None:
-            raise Refused(
-                f"{what}: store {name} gives the linear law no rate", code=RefusalCode.MISSING_FIELD, field="rate"
-            )
-        unit, value = str(rate["unit"]), float(rate["value"])  # type: ignore[arg-type]  # a checked parameter
-        if unit != f"{store.unit}/s" or value < 0.0:
-            message = f"{what}: store {name}'s rate must be at least 0 {store.unit}/s, not {value:g} {unit}"
-            raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="rate")
 
 
 def _coupling(file: CouplingFile, module: CouplingModule, tick_us: int) -> Coupling:
@@ -274,7 +177,7 @@ def _coupling(file: CouplingFile, module: CouplingModule, tick_us: int) -> Coupl
     return Coupling(file, module, _ticks(what, file.law, tick_us))
 
 
-def _matches(what: str, name: str, law: Mapping[str, object], module: NeedModule | CouplingModule) -> None:
+def _matches(what: str, name: str, law: Mapping[str, object], module: Identified) -> None:
     """The file is the module's: its name, its law's name (an unknown one refused) and its law's version."""
     if module.name != name:
         raise Refused(f"{what}: its module is {module.name!r}'s", code=RefusalCode.DANGLING_REFERENCE, field="name")
@@ -317,27 +220,46 @@ def _unique(names: list[str], kind: str) -> None:
         raise Refused(f"a {kind} is registered twice: {sorted(names)}", code=RefusalCode.DUPLICATE_KEY, field=kind)
 
 
-def _need_fields(need: Need, couplings: Sequence[Coupling]) -> tuple[FieldSpec, ...]:
+def _need_fields(need: Need, couplings: Sequence[Coupling], targets: Mapping[str, BodyField]) -> tuple[FieldSpec, ...]:
     """A need's fields, in its file's order: stores, then each effector and its running sum, then the ticks of the
-    period a body has lived (O263 R1), then plant inputs. A
-    store and an effector are the need law's (and the join's, and the save's loader's); a plant input is the
+    period a body has lived (O263 R1), then exchanges, then plant inputs. A
+    store and an effector are the need law's (and the join's, and the save's loader's); an exchange is the need
+    law's, its target's law's, which lands and resets it, the join's and the loader's; a plant input is the
     couplings' that declare it (bodies.md §8.2), the join's and the loader's."""
     law, f = law_name(need.name), need.file
     built = (LOADER, APPLIER)  # the save's loader restores each; a join sets it from its archetype (fields.WRITERS)
 
-    def spec(member: tuple[str, ...], unit: str, writers: tuple[str, ...]) -> FieldSpec:
-        return FieldSpec(field_name(need.name, *member), "float64", unit, CONTAINER, True, True, writers)
+    def spec(member: tuple[str, ...], unit: str, writers: tuple[str, ...], *, sensed: bool = False) -> FieldSpec:
+        name = field_name(need.name, *member)
+        return FieldSpec(name, "float64", unit, CONTAINER, True, True, writers, perceivable=sensed)
 
-    out = [spec((s,), store.unit, (law, *built)) for s, store in f.stores.items()]
+    sensed = set(need.module.perceivable)
+    out = [spec((s,), store.unit, (law, *built), sensed=s in sensed) for s, store in f.stores.items()]
     for e, effector in f.effectors.items():
         out.append(spec((e,), effector.unit, (law, *built)))  # the stand-in sets it; regulate joins at M20
         out.append(spec((e, SUM), effector.unit, (law, *built)))  # the law adds each tick and resets at its cadence
     out.append(spec(PERIOD, "ticks", (law, *built)))  # one more each tick lived; reset with the sums
+    for x, exchange in f.exchanges.items():
+        target = _target(need.name, x, exchange.target, exchange.site_set, targets)
+        out.append(spec((x,), "J", (law, target.law, *built)))
     for p in f.plant_inputs:
         name = field_name(need.name, p)
         writers = tuple(coupling_name(c.name) for c in couplings if name in c.module.writes)
         out.append(spec((p,), "1", (*writers, *built)))
     return tuple(out)
+
+
+def _target(need: str, name: str, target: str, site_set: str, targets: Mapping[str, BodyField]) -> BodyField:
+    """An exchange's target: a registered body law's field over the exchange's site set (bodies.md §8.2), or refused.
+    The set is ``skin``, the one whose points carry an area, since an initial is J per m² of each point's (§8.2)."""
+    if site_set != "skin":
+        message = f"need {need}: exchange {name} is over {site_set!r}; an exchange's initial is per m2 of skin area"
+        raise Refused(message, code=RefusalCode.OUT_OF_RANGE, field="exchanges")
+    found = targets.get(target)
+    if found is None or found.site_set != site_set:
+        message = f"need {need}: exchange {name} targets {target!r} over {site_set!r}, which no body law registers"
+        raise Refused(message, code=RefusalCode.DANGLING_REFERENCE, field="exchanges")
+    return found
 
 
 def _check_reads(owner: str, reads: Sequence[str], known: set[str]) -> None:

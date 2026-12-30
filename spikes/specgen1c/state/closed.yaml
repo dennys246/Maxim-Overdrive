@@ -1,4 +1,9 @@
 # Stage 1c's closed R&D steps: written by `scorer --close`, never by hand. The rule is O189's.
 format: specgen1c-closed
 version: 2
-steps: {}
+steps:
+  P:
+    pipelines: ["sha256/c14n-1:1f393804ea7601b4603e198820ee732768cc3130a85adf37cd2f0686e4663bc2", "sha256/c14n-1:d5dffecef1e9126fa4f344f7c4471c2e4771c78b33ffd6e27c3f7c510a2010b3"]
+    sets:
+      P-b01: {draw: "sha256:f5742be6121d71b67aefe69126dc20709f821394916651979f734a60fa8283b3", labels: "sha256:99300a73750b3e08b7003c9918988dd788ebb153bba9979b3b586a74fdc49708"}
+      P-b02: {draw: "sha256:9a60b8355ac3f027614d1411163d1a97ca9bd392c23d86b9d3549070d97af928", labels: "sha256:ab9628acbee22675cb1981ff4543afde1e1a9d74aefb4ac99025fc2ddb7966f6"}

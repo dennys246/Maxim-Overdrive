@@ -1,26 +1,24 @@
 # The world model (design v3, part 1 of 3, 2026-11-16)
 
 **Status:** §1.1 as amended (O203; X1 and Physics B1 open), and §3's principle are accepted; the rest awaits round 1's
-BLOCKER rulings (`reviews/world_model/`). It is the first of three documents that replace `world_v2.md`, whose review
-(`reviews/world_v2/`) found that v2 overreached. This part covers:
-- how matter, energy and time are represented and stepped;
-- the laws that change them;
-- the formats that carry them.
+BLOCKER rulings (`reviews/world_model/`). It is the first of three replacing `world_v2.md`, whose review
+(`reviews/world_v2/`) found that v2 overreached. This part covers how matter, energy and time are represented and
+stepped, the laws that change them and their formats.
 
-Part 2, `npcs_and_sem.md`, covers what NPCs sense, how they act, and SEM. Part 3, `lab_and_core_loop.md`, covers the
-development tile and the core loop. `world_v2.md` and `realtime_lanes_coop.md` stay as records.
+Part 2, `npcs_and_sem.md`, covers NPC senses, actions and SEM; part 3, `lab_and_core_loop.md`, the development tile
+and the core loop. `world_v2.md` and `realtime_lanes_coop.md` stay as records.
 
 **How the review is folded.** Each v2 finding this part covers is cited by its id (P1 = `physics.md`, A-B2 =
 `architecture.md`, F1 = `wire_trust.md`, DLP-B1 = `determinism_lanes_performance.md`, E1 = `executor.md`). The fold
-table (Review records) maps every finding in scope to where it lands, or says why it doesn't. v2 claimed folds it hadn't made
-(A-B1, BF-13); its fold table (Review records) lets the claim be checked.
+table (Review records) maps every finding in scope to where it lands, or says why not, so a claimed fold can be checked
+(v2's weren't: A-B1, BF-13).
 
 **Numbers.** Every number is marked as measured (with its probe in `research/states_of_matter/probes/` or a review
 file), derived, or *from memory* and to be verified before it reaches `data/` or `docs/`.
 
 ## 0. Decisions this part rests on
 
-This document's decisions (11 rulings) are kept as records, with their dates, owner sections and status, in `decisions/world_model.md`.
+Its decisions (11 rulings) are records, with dates, owner sections and status, in `decisions/world_model.md`.
 
 ## 1. Resolution: one truth
 
@@ -37,15 +35,17 @@ This document's decisions (11 rulings) are kept as records, with their dates, ow
   `rod`, `slab` or `bed` recipes of fuel, never structure (a plank wall stays cells) (docs-contracts ruling 72;
   `fire_solid.md` §1.3).
 - **The 0.2 m and 0.05 m grids stay, as verification grids.** The cross-tier tests become convergence tests: the
-  0.1 m answer must lie within a stated tolerance of the 0.05 m reference, and must converge from 0.2 m. They no
-  longer promise that different machines play different-but-equivalent games. They check that the one game is
-  numerically right.
+  0.1 m answer must lie within a stated tolerance of the 0.05 m reference, and must converge from 0.2 m.
 - **What changes in the standing rules:** the resolution rule ("a rig may change precision, never the outcome
   class") becomes a verification rule: "the truth resolution's outcomes agree with the reference resolution's, within
-  a gated tolerance". CLAUDE.md, `docs/architecture.md` and the review charter's Physics lens change with it.
-- **Why this is the root fix:** every resolution finding in PR 1's eight review rounds, and P1 to P5 here, existed
-  because different machines simulated different worlds. One truth removes the class. The sub-cell laws below are
-  still required, now for correctness against the reference rather than for fairness between machines.
+  a gated tolerance". CLAUDE.md, `docs/architecture.md` and the review charter link here.
+- **Why this is the root fix:** every resolution finding (PR 1's eight rounds; P1 to P5) existed because machines
+  simulated different worlds. The sub-cell laws below are still required, for correctness against the reference.
+<!-- contract: provenance.tags: primary secondhand derived engineering unsourced | not: data/ simcore.core.provenance list[*].field -->
+- **Where a value in `data/` comes from** (O281, O287): a source and one tag, `primary` (an abstract read too, the
+  source saying "(abstract)"), `secondhand`, `derived` (from cited values), `engineering` (chosen) or `unsourced` (none
+  found, never presented as cited); a value with an unsourced part is unsourced. A list's one record may cite a field
+  of every item, keyed `list[*].field`. Each format admits a subset (`simcore.core.provenance`).
 
 ### 1.2 Resolution follows the world (D21)
 
@@ -80,9 +80,8 @@ Solids live in cells; gas, and later liquid, in zones; no gas in cells; no per-c
 
 ## 3. Every law reconstructs, decides at the point, and integrates
 
-**v2 applied the principle to one law** (ignition). The physics review measured five more that still decide on a
-cell's mean or a cell's boundary, and prototyped fixes for most (P1–P5, S1–S10). Each law below states its
-reconstruction.
+**v2 applied the principle to one law** (ignition). The physics review measured five more deciding on a cell's mean
+or boundary, and prototyped fixes for most (P1–P5, S1–S10). Each law below states its reconstruction.
 
 | Law | v2 | This part | Evidence |
 |---|---|---|---|
@@ -110,7 +109,7 @@ with a ramp from 15% to 10% (*from memory*; the sources conflict, so both are ci
 
 - **Temperature plus phase-change progress** (v2 decision 18) stands, with two corrections:
   - Converting every cell takes 63.9 ms at 0.05 m. The 5.1 ms v2 quoted applies only when 0.1% of cells are
-    mid-transition and a per-cell cache exists (E3). At the truth resolution, 0.1 m, one eighth of the cells, it is
+    mid-transition and a per-cell cache exists (E3); at the truth resolution, 0.1 m, an eighth of the cells, it is
     proportionally less.
   - Caches must be float64, or "matches the old tests to 1e-12" doesn't hold: float32 caches gave a 2.5e-6 °C
     difference (DLP S-9, measured).
@@ -119,7 +118,7 @@ with a ramp from 15% to 10% (*from memory*; the sources conflict, so both are ci
 - **Every process is one transfer:** limited by what the donor holds, applied antisymmetrically, never clamped
   afterwards (clamping created mass in SS13; from `world_v2.md` §2.6).
 - **The ledger's tolerance is relative,** not 1e-10 absolute, because a tile holds about 1e11 J (DLP S-3): changes
-  close to 1e-12 of the tile's total energy, per substep.
+  near 1e-12 of the tile's total energy, per substep.
 
 ## 5. Ownership: one owner per cell, authored shapes in metres
 

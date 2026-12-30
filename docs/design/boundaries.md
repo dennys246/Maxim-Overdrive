@@ -446,17 +446,17 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 ### 6.3 The log header (D-B2, D-S4)
 
 - Content digests of the scene, the registry (need and coupling files included), the truth constants (including
-  `tick_us`), the material files, the action limits (with the imagination budget, §12 item 4), and of the body
-  archetypes, item types, spawns and the navigation constants (tile WT-S3); the run seed; the host's initial
-  `latency_policy` and thought-pace table (later changes are control records, §6.2). Rate limits are pre-log and stay
-  out.
+  `tick_us`), the material files, the action limits (with the imagination budget, §12 item 4), and the body
+  archetypes, item types, spawns, tissue reservoir (`bodies.md` §8.2) and navigation constants (tile WT-S3); the run
+  seed; the host's initial `latency_policy` and thought-pace table (later changes are control records, §6.2). Rate
+  limits are pre-log and stay out.
 - **Each material data file** (`fire_solid.md` §5.1) by logical name (no path), its version and its digest, plus
   one digest over the sorted recipe set (Wire S7).
 - **Every version:** vocabulary, scene format, action limits (`actions.yaml`), protocol, registry, materials
-  (world_model F16), the body instance; and each law's name, version and cadence in tuple order (body, need and coupling
-  laws in `sem_stimuli.md` §4.1's), and derived fields' F15 `derivation_version`s as they land, in the world part,
-  refused on mismatch.
-- **The agent fields** (O43, O45, O243; other documents link here). The host mints `root_id`, 32 lowercase hex, from
+  (world_model F16), the body instance, the tissue reservoir; and each law's name, version and cadence in tuple order
+  (body, need and coupling laws in `sem_stimuli.md` §4.1's), and derived fields' F15 `derivation_version`s as they land,
+  in the world part, refused on mismatch.
+- **The agent fields** (O43, O45, O243). The host mints `root_id`, 32 lowercase hex, from
   the OS's random source when a lineage is constructed, and hands it to `Simulation` as a required keyword; it is
   logged, so a lineage shares it and tests pin it. `segment` is 0 from construction and one more per restore. Every
   spawn whose `hello` passes logs `agent_ready` (`agent_channel.md` §11); an NPC's `life` counts earlier ones for its
@@ -475,10 +475,10 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   the world part.
 - **Header v2 (O201):** `log_header.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
   environment. Older headers migrate (`sim_core.md` §14).
-- **One digest form:** SHA-256 over a canonical serialisation of the loaded, typed value (sorted keys, fixed number
-  format). It is stored versioned, as `sha256/c14n-1:<hex>`, so a change of hash or serialisation is a new prefix a
-  reader refuses by name. One canonicalizer, in `simcore/core/digest.py`.
-- **Dilation by cause** is log metadata the `Simulation` never reads (foundations Wire S7; `npcs_and_sem.md` §5.4).
+- **One digest form:** SHA-256 over a canonical serialisation (sorted keys, fixed number format) of the loaded, typed
+  value less its citations, which no simulation or membrane code reads (O286). Stored as `sha256/c14n-1:<hex>`; a new
+  hash or serialisation is a new prefix, refused by name. One canonicalizer, in `simcore/core/digest.py`.
+- **Dilation by cause** is log metadata the `Simulation` never reads (`npcs_and_sem.md` §5.4).
 - The environment: Python, numpy, scipy and BLAS versions, `platform.machine()`, the OS with its libc or macOS
   release, numpy's CPU dispatch features, the BLAS thread count, `unicodedata.unidata_version`, and a dirty flag (world_model F16, DLP S-7).
 - **A content mismatch is refused, loudly.** An environment mismatch downgrades the replay to an outcome-class check,
@@ -508,7 +508,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 | the applier: strike | a damage `Load` (`sim_core.md` §5.1) | intent application |
 | the applier: kindle, douse | `sources`, pilots | intent application |
 | the applier: `imagine` (stage 2, `imagination.judge`) | topology requests, in its record's batch | intent application |
-| the applier: join, leave, lifecycle, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors, `failed`, motion state; a leaver's pilots, sources | intent application |
+| the applier: join, leave, lifecycle, body and held kinds (`bodies.md` §6) | body and item rows, holds, charges, pose, effectors, `failed`, motion state, the exchanges' archetype initials; a leaver's pilots, sources | intent application |
 | the motion step | motion state, pose, resting items' points; expired pilots, their sources | motion |
 | `Topology` | cells, regions: every world edit, per batch | world edit (`sim_core.md` §5.1) |
 | the laws in `Simulation.step`; the body laws (`contact.py`, `tissue.py`, `irradiance.py`), need laws and couplings | their declared fields | physics |
@@ -644,7 +644,7 @@ Fields and tests laid now (detail and test designs in `npcs_and_sem.md` §2–§
   `simcore.adapters.inference` joins by name, with its test, when built (`inference_gateway.md` §1). Once the adapter
   is split, the host imports Maxim's types only through
   `simcore/adapters/sem/_compat.py`, and `maxim` itself only in workers and inference gateways (`agent_channel.md` §1).
-- **New root packages are not covered automatically** (foundations X-12, verified): grimp builds no graph for a root
+- **New root packages are not covered automatically** (foundations X-12): grimp builds no graph for a root
   not listed in `root_packages`, so an unlisted `game` importing `maxim` passed. A test asserts `root_packages` equals
   the set of top-level packages under `src/`.
 - **Behaviour, not only shape (BF-10).** A behavioural contract test runs a real `ModulatorAffordanceTool` (and the
@@ -771,7 +771,7 @@ OD-I1–OD-I5; each row's content and path are the roadmap's.
 
 ### 11.1 The migration PRs
 
-2b `phase1/boundaries` and 2c `phase1/gates` are merged (`world_model.md` §10 holds their rows).
+2b `phase1/boundaries` and 2c `phase1/gates` are merged.
 
 - **The agent foundations, `phase1/agents`** (a new row in world_model §10, after sim-clock and before lanes): the
   `AgentPort` (`step`, `think`, `settle`), `StepOutput`, `Pending`, `Reply`, the continuation blob, receipts and settle, thought request types, the

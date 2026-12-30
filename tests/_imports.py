@@ -203,8 +203,8 @@ _NAMES_CORE = frozenset({
     "functools.partial", "hashlib.sha256", "math.ceil", "math.exp", "math.fsum", "math.nextafter",
     "math.inf", "math.isfinite", "math.log", "math.nan", "math.pi", "math.prod", "math.sqrt", "numbers.Integral",
     "numbers.Real", "numpy.arange", "numpy.argmin", "numpy.argwhere", "numpy.asarray",
-    "numpy.ascontiguousarray", "struct.pack",
-    "numpy.bincount", "numpy.bool_", "numpy.diff", "numpy.errstate", "numpy.float32", "numpy.float64",
+    "numpy.ascontiguousarray", "numpy.ndarray", "struct.pack", "struct.unpack",
+    "numpy.bincount", "numpy.bool_", "numpy.diff", "numpy.errstate", "numpy.float32", "numpy.float64", "numpy.isfinite",
     "numpy.floating", "numpy.floor", "numpy.frombuffer", "numpy.full", "numpy.generic", "numpy.inf", "numpy.integer",
     "numpy.intersect1d", "numpy.max", "numpy.mean", "numpy.take", "numpy.typing.NDArray",
     "numpy.abs", "numpy.array", "numpy.linalg.LinAlgError", "numpy.linalg.norm", "numpy.linalg.svd", "numpy.sum",
@@ -216,6 +216,8 @@ _NAMES_CORE = frozenset({
     "numpy.clip", "numpy.int64", "numpy.maximum", "numpy.meshgrid", "numpy.minimum",  # 5b: the vectorised walk grid
     "numpy.concatenate", "numpy.nonzero", "numpy.zeros_like",  # 5b PR (3a): footfalls batched per leg (Perf SF-1)
     "numpy.ones", "numpy.all", "numpy.rint", "contextlib.AbstractContextManager",  # 5b: legs, needs, wire rows
+    "numpy.spacing",  # 5b PR (3b): the tissue law's steady solve stops within a few ulps of its root
+    "numpy.empty",  # 5b PR (3b): digest member 8's empty <f8 array (AD-1)
 })  # fmt: skip
 
 # the file gate: paths, and strict YAML through a SafeLoader subclass
