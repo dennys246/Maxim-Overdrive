@@ -32,7 +32,7 @@ Codex loads by default (owner, 2026-12-28).
 | Documents have a word budget | B24 |
 | `scripts/prepush.sh` must print `prepush: PASS <sha>` for the exact commit handed over. | `scripts/prepush.sh::HEAD_SHA`, B11 |
 | Determinism. | `tests/test_determinism.py::test_runs_in_processes_with_different_hash_seeds_agree`, `tests/test_determinism.py::test_the_simulation_and_tests_have_no_hidden_sources_of_nondeterminism`, `tests/test_agents_worker_streams.py::test_adding_an_npc_or_a_stream_leaves_every_other_npcs_draws_bit_identical`, `tests/test_agents_worker_streams.py::test_one_npcs_first_draws_are_pinned` |
-| Replays are first-class. | `tests/test_replay.py::test_bar_4_replay_from_construction_equals_every_tick`, `tests/test_replay.py::test_replay_names_the_first_tick_a_one_quantum_law_change_moves`, B2 |
+| Replays are first-class. | `tests/test_replay.py::test_bar_4_replay_from_construction_equals_every_tick`, `tests/test_replay.py::test_replay_names_the_first_tick_a_one_quantum_law_change_moves`, `scripts/lint_refusals.py::check_refusal_ratchet` (a published refusal code keeps its number in the tick digest), B2 |
 | Every format is versioned: | `tests/test_validation.py::test_every_shipped_data_file_is_at_its_formats_current_version`, `tests/test_formats.py::test_every_format_refuses_a_version_it_does_not_know`, B3, B4 |
 | The client is untrusted input. | `tests/test_imagination.py::test_the_world_refuses_impossible_objects`, `tests/test_input_allowlist.py::test_every_layer_imports_only_the_externals_its_allowlist_names`, `tests/test_input_allowlist.py::test_code_outside_the_gates_takes_only_their_api`, `scripts/lint_inputs.py::check_inputs`, B3, B14 |
 | Performance has budgets, measured, not guessed: | B5 |

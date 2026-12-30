@@ -37,6 +37,7 @@ from lint_markers import check_markers
 from lint_need_names import check_need_names
 from lint_paths import check_paths
 from lint_records import BASE_PATHS, Base, check_records
+from lint_refusals import REFUSALS, check_refusal_ratchet
 from lint_repo import base_pyproject, repository_names, tracked_text_files
 from lint_sizes import check_size_ratchet, check_sizes, size_limits
 from records_git import Git
@@ -54,6 +55,28 @@ def record_problems(files: dict[str, str], root: Path, base: str | None) -> list
         return []  # base_pyproject already reports an unknown --base as a finding
     at = Base(git.files_at(git.merge_base(base), BASE_PATHS))
     return check_records(files, base=at, merging=git.merging())
+
+
+def refusal_problems(files: dict[str, str], root: Path, base: str | None) -> list[str]:
+    """The refusal codes' ratchet (review As1): the codes published where this tree meets ``base`` keep their places.
+    It compares with the merge base, not ``base``'s tip, so a branch behind main isn't held to codes it hasn't merged;
+    during an uncommitted merge it also compares with the merge base of what is being merged, which is when a
+    resolver reorders codes. The gate's own environment, on purpose, as ``record_problems``."""
+    git = Git(root, os.environ)
+    if base is None or not git.ok("rev-parse", "--verify", "-q", f"{base}^{{commit}}"):
+        return []  # base_pyproject already reports an unknown --base as a finding
+    heads = ["HEAD", "MERGE_HEAD"] if git.merging() else ["HEAD"]
+    published = git.texts_at([f"{git.merge_base(base, head)}:{REFUSALS}" for head in heads])
+    return [p for text in published for p in check_refusal_ratchet(files.get(REFUSALS), text)]
+
+
+def size_problems(files: dict[str, str], pyproject: str, base_text: str | None) -> list[str]:
+    """The size tripwires and their ratchet, both read from ``pyproject.toml``'s limits; with none, the limits' own
+    finding alone."""
+    limits, problems = size_limits(pyproject)
+    if limits is None:
+        return problems
+    return problems + check_sizes(files, limits) + check_size_ratchet(limits, base_text)
 
 
 def ratchet_notes(base: str | None, base_text: str | None) -> list[str]:
@@ -94,11 +117,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     problems += base_problems
     pyproject = (root / "pyproject.toml").read_text()
     problems += check_coverage_ratchet(pyproject, base_text)
-    limits, limit_problems = size_limits(pyproject)
-    problems += limit_problems
-    if limits is not None:
-        problems += check_sizes(files, limits)
-        problems += check_size_ratchet(limits, base_text)
+    problems += refusal_problems(files, root, args.base)
+    problems += size_problems(files, pyproject, base_text)
     for p in problems:
         print(p, file=sys.stderr)
     for n in [] if base_problems else ratchet_notes(args.base, base_text):  # a bad ref is already a finding
