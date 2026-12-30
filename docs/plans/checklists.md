@@ -823,6 +823,9 @@ named it `engine.text`).
   replay refuses an unknown format version by name, planted by bumping the `BoundFrame` version (W11, D-BIO-4).
 - A `BoundFrame` push is never logged (`sem_stimuli.md` §4.2): a rerun that re-derives every frame from the world and
   the `join` bindings reproduces each per-tick digest, and a frame built from one perturbed input turns a digest red.
+- Delivery against the bound lane (`npc_lanes.md` §6; S5 delta D-1, D-6): a test that a delivered `BoundFrame`'s values
+  count to the lane's and its receipts are the lane's less a logged `agent_down`, plus the stage-1 ones, planted with a
+  frame built from a second producer call; and, in part 4, a test that every shipped world builds with no producer.
 - A stale intent gets no credit (`sem_stimuli.md` §6.2): its settle books nothing, while its receipt still reads
   `accepted`.
 - Receipts: `pid` per NPC (W14); kinds per D15, decided by stage 1, every stage-2 result `accepted`; one `Receipt` in
@@ -1145,6 +1148,12 @@ measured in the research (L3) or the reviews, **M** are from memory and must be 
   through the rows' pooling, units (celsius) and rounding, one tick late, and 3b's strict red gate on that read
   (`tests/test_warmth.py::test_the_stand_in_reads_the_core_and_the_skin_through_their_rows_one_tick_late`) flips
   and is removed; until then `bodies.md` §8.2's M20 promise ("moves into Maxim unchanged") is pending, not met.
+- **The per-NPC lanes' real producer** (from agent line part 4, O271; `npc_lanes.md` §4's producer seam):
+  `frame.py`, `reduce.py` and `events.py` become the producer the `Simulation` is built with, stating their reduce and
+  events versions. Part 4's lane tests, written against stub producers, rerun on it, with a test that a reduced value
+  one quantum off moves that NPC's bound lane and no other lane, one that each bound value is its binding's pooling of
+  that tick's digested per-site values (S5 delta D-3), and one that a shipped world builds with this producer, never a
+  test's.
 - **`radiant_emitters`** (`sem_stimuli.md` §7.1; from step 5a, whose keying #165 reserved): the first emitter's rows,
   keyed `(writer, …)`, are summed in sorted key order, with a test that appending them in another order gives the same
   bits.

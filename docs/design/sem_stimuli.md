@@ -269,13 +269,11 @@ Frames are recomputed, not logged (`boundaries.md` §6.2).
   producers)`, `producers` being the sorted `(law, version)` closure upstream of its `reads` over the laws' declared
   reads, store reads, writes and Topology requests (O195, O269). Each tick, step 4 digests each lane's `(site key, site index, value)` rows
   in site-key order, encoded as `sim_core.md` §9's members with values as int64 counts of the row's quantum, ties to
-  even; the `TickReport` carries them, and the log chains them (§14 there). An **events lane** per NPC covers
-  `BodyFrame.events`, as coalesced. Each NPC's **bound lane** chains, independent of delivery, the reduced values in
-  binding order plus the receipts produced that tick, keyed by `(npc_key, BoundFrame version, receipt-vocabulary
-  version, bindings_digest, reduce version, bound row keys)`; T9 holds delivery to it. Per-NPC lanes' log form is
-  `sim_core.md` §14's.
-- **Replay compares lanes by name.** A lane in one header only or with a changed key is reported; differing chains under
-  an equal key make the replay inexact; either is refused if a logged NPC bound the lane (from `phase1/agents`).
+  even; the `TickReport` carries them, and the log chains them (§14 there). Each joined body's **events** and
+  **bound lanes**, their keys, what they digest and their producer are `npc_lanes.md`'s, their one owner (O271).
+- **Replay compares lanes by name.** A lane in one header or `join` only, or with a changed key, is reported; differing
+  chains under an equal key make the replay inexact; either is refused if the lane is bound: a row lane a logged NPC's
+  table binds, or any per-NPC lane (`npc_lanes.md` §5).
   Replay chains the log's unchanged-key lanes, naming the first tick their combined chain differs when they are
   all the log's, else the first `lane_chains` line showing it; ticks no kept chain reached are unchecked (all, if none
   kept): inexact (O195). It names every lane whose `lane_chains` differ; an unnamed difference or unchecked tick counts
