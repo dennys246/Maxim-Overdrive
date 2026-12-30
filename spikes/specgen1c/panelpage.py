@@ -92,7 +92,9 @@ function drawStrip(r) {{
     `No pipeline made an object for ${{none.join(", ")}}: those rows have nothing to show.`;
 }})();"""
 STRIP = ('<div class="strip" id="strip"></div>', '<div class="empty" id="empty"></div>')  # the strip, its notice
-CSS_END = ".empty { color: var(--muted); font-size: 13px; }\n:root {"  # the panel's CSS ends here; a page may add after
+CSS_LAST, CSS_TAIL = ".empty { color: var(--muted); font-size: 13px; }", "\n:root {"  # the panel's last rule, then
+CSS_END = CSS_LAST + CSS_TAIL  # stage 1's next rule opens: a page adds its own CSS between the two
+STRIP_MAIN = "".join(f"\n    {h}" for h in STRIP)  # the strip as the panel places it, under the viewer
 _CSS = (
     """<style>
 .counts, .bar, aside .choices, aside .notes, aside .tools, #jump, #clear { display: none !important; }
@@ -134,7 +136,7 @@ def substitutions(page: str) -> list[tuple[str, str]]:
         (saving, ""),
         (
             '<div class="gone" id="gone"></div>',
-            '<div class="gone" id="gone"></div>' + "".join(f"\n    {h}" for h in STRIP),
+            '<div class="gone" id="gone"></div>' + STRIP_MAIN,
         ),
         (
             _KEYS_OLD,

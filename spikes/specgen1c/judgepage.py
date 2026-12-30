@@ -132,7 +132,6 @@ _CARD = """    <div class="card judge" id="judge">
       <div class="status" id="jstatus"></div>
     </div>
 """.replace("__STRIP__", "\n      ".join(panelpage.STRIP))
-_MAIN_STRIP = "".join(f"\n    {h}" for h in panelpage.STRIP)
 _LINE_AS = ("const line = ", "const jline = ")  # stage 1c's line writer (labelpage.LINE), named apart from stage 1's
 _ALL_ITEMS = '    <div class="card">\n      <h2>All items</h2>'
 _CSS = """
@@ -148,8 +147,7 @@ _CSS = """
 .jchoices button.on::before { content: "✓ "; }
 .judge textarea { width: 100%; min-height: 64px; resize: vertical; padding: 8px; border-radius: 8px; margin-top: 10px;
   border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; box-sizing: border-box; }
-.judge textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; }
-:root {"""
+.judge textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; }"""
 _STORE = '"specgen1c-judge-" + SIDES_DIGEST'
 
 JUDGE_JS = r"""// Step P's blind judging (specgen1c/judgepage.py): one verdict per row, kept in this browser under
@@ -257,9 +255,9 @@ def substitutions(digest: str) -> list[tuple[str, str]]:
             "<h1>Step P, blind: which object is the better answer?</h1>",
         ),
         (panelpage.GUIDE, GUIDE),
-        (_MAIN_STRIP, ""),  # the strip moves into the card, so the viewer keeps the window's height
+        (panelpage.STRIP_MAIN, ""),  # the strip moves into the card, so the viewer keeps the window's height
         (_ALL_ITEMS, _CARD + _ALL_ITEMS),
-        (panelpage.CSS_END, panelpage.CSS_END.removesuffix("\n:root {") + _CSS),
+        (panelpage.CSS_END, panelpage.CSS_LAST + _CSS + panelpage.CSS_TAIL),
         (
             "restore();\nif (labels[ITEMS[0].id]) nextUnlabelled();\nrender();",
             f"const SIDES_DIGEST = {json.dumps(digest)}, JUDGE_KEY = {_STORE}, FORMAT = {json.dumps(FORMAT)};\n"
@@ -319,7 +317,9 @@ def decode(verdicts: Mapping[str, tuple[str, str | None]], b: Blinding) -> tuple
             continue
         v, note = verdicts[label]
         said = {"A": f"{pair[0]} better", "B": f"{pair[1]} better", "same": "same", "bad": "both bad"}[v]
-        if v in SIDES and not all(made):  # the only side with an object, picked: a forfeit, not a judged win
+        if v in SIDES and not made[SIDES.index(v)]:  # a pick of the side with nothing to judge: said as such
+            said = f"{pair[SIDES.index(v)]} picked, though it made no object"
+        elif v in SIDES and not all(made):  # the only side with an object, picked: a forfeit, not a judged win
             said += ", the other made no object"
         tally[said] += 1
         lines.append(f"{label}: {said} (A was {pair[0]})" + (f": {shown(note)}" if note else ""))

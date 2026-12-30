@@ -1,12 +1,13 @@
 """Step P's committed evidence (O293): the owner's saved judgements decode against the committed panel runs, under
-the blinding they were made with, to the tally O293 records. A change to the draw, the side order or a digest that
-would orphan the owner's file goes red here."""
+the blinding they were made with, to the tally O293 records, and the runs' retry chains count as O293 says. A change
+to the draw, the side order or a digest that would orphan the owner's file, or to how a chain is counted, goes red
+here."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from specgen1c import closed, judgepage, runsets
+from specgen1c import chains, closed, judgepage, runsets
 
 PANEL = Path(judgepage.__file__).parent / "runs" / "panel"
 RUNS = [PANEL / "panel-p4-b3.jsonl", PANEL / "panel-p5-b3.jsonl"]
@@ -28,3 +29,15 @@ def test_the_owners_judgements_decode_to_the_tally_o293_records() -> None:
         "p5-b3 better, the other made no object": 5,
         "p4-b3 better, the other made no object": 2,
     }  # every one of the 30 rows judged
+
+
+def test_the_panel_runs_chains_count_the_overlap_as_o293_records() -> None:
+    # Delta 1, Exec S1: the unit tests build attempts by hand, so only the real runs hold where an attempt stopped.
+    got = {}
+    for path in RUNS:
+        name, t = chains.tally(path)
+        got[name] = (t.faults["parts_overlap"], t.seen_before_retry["parts_overlap"], t.cleared["parts_overlap"])
+        got[name] += (t.unchecked["parts_overlap"], t.attempts_with["parts_overlap"], t.attempts)
+    # faults; next attempts that reached the overlap check, cleared there; retries stopped before it; the attempts
+    # with an overlap, of all attempts
+    assert got == {"p4-b3": (174, 15, 2, 9, 31, 88), "p5-b3": (239, 26, 8, 9, 41, 94)}

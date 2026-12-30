@@ -175,6 +175,8 @@ def test_a_pick_of_the_only_side_with_an_object_is_a_forfeit_and_a_row_with_none
     )
     _, tally = judgepage.decode(got, b)
     assert dict(tally) == {"y better, the other made no object": 1, "x better": 1, "unjudged": 1}
+    empty = judgepage.read_verdicts(_file(tmp_path, b, [{"row": labels[0], "verdict": "A"}]), b)
+    assert judgepage.decode(empty, b)[1]["x picked, though it made no object"] == 1  # never a win for x
     with pytest.raises(FileRefused, match="line 2: neither side of this row made an object"):
         judgepage.read_verdicts(_file(tmp_path, b, [{"row": labels[2], "verdict": "bad"}]), b)
 

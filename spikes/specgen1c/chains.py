@@ -63,7 +63,9 @@ class Tally:
     samples: int = 0
     made: int = 0  # samples whose scored attempt passes M1: the objects the panel shows
     endings: Counter[str] = field(default_factory=Counter)
+    attempts: int = 0
     faults: Counter[str] = field(default_factory=Counter)
+    attempts_with: Counter[str] = field(default_factory=Counter)  # the attempts with each fault, once each
     seen_before_retry: Counter[str] = field(default_factory=Counter)
     cleared: Counter[str] = field(default_factory=Counter)
     unchecked: Counter[str] = field(default_factory=Counter)  # the next attempt stopped before the fault's step
@@ -110,8 +112,10 @@ def add(t: Tally, prompt_id: str, attempts: Sequence[Attempt], scored: int | Non
     shown = None if scored is None else attempts[scored]
     t.made += shown is not None and shown.m1_pass
     for a in attempts:
+        t.attempts += 1
         t.endings[a.klass] += 1
         t.faults.update(a.codes)
+        t.attempts_with.update(set(a.codes))
     for a, b in itertools.pairwise(attempts):
         for step, code in set(a.faults):
             if not b.checked(step, code):
@@ -154,7 +158,10 @@ def _shrink_lines(t: Tally) -> list[str]:
 def report(name: str, t: Tally) -> list[str]:
     lines = [f"## {name}", f"- samples {t.samples}, objects (the scored attempt passes M1): {t.made}"]
     lines.append("- attempts ended: " + ", ".join(f"{k} {v}" for k, v in sorted(t.endings.items())))
-    lines.append("- faults: " + ", ".join(f"{k} {v}" for k, v in t.faults.most_common()))
+    lines.append(
+        f"- faults, of {t.attempts} attempts: "
+        + ", ".join(f"{k} {v} (in {t.attempts_with[k]} attempts)" for k, v in t.faults.most_common())
+    )
     lines.append(
         "- cleared on the next attempt, where it reached the fault's step: "
         + ", ".join(f"{k} {t.cleared[k]}/{n}" for k, n in sorted(t.seen_before_retry.items()))

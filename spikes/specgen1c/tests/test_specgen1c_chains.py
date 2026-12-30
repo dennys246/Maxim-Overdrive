@@ -23,6 +23,7 @@ def _fixed(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 OV, PR, OB = (5, "parts_overlap"), (3, "plan_rest"), (3, "plan_budget")  # a step-5 rule fault; two step-3 faults
+BUDGET = (4, "over_budget")  # step 4's, as the panel runs record it
 
 
 def _a(
@@ -70,7 +71,7 @@ def test_a_retry_that_stops_before_the_faults_step_neither_clears_nor_keeps_it()
 
 def test_the_object_counted_is_the_scored_attempt_not_the_last() -> None:
     t = chains.Tally()
-    chains.add(t, "g19", [_a(prims=7, h=1.1), _a(((5, "over_budget"),), prims=None, m1=False)], 0)
+    chains.add(t, "g19", [_a(prims=7, h=1.1), _a((BUDGET,), prims=None, m1=False)], 0)
     chains.add(t, "g19", [_a(prims=3, h=0.2, m1=False)], None)  # nothing scored: no object
     assert t.made == 1
     assert t.by_prompt == {"g19": [(7, 1.1)]}
@@ -106,8 +107,9 @@ def test_the_tool_reports_each_run_and_refuses_what_it_cant_read(
     batch = make_run(tmp_path, entry("p5-b3"), "P", 1)
     assert chains.main([str(batch)]) == 2
     assert "isn't a panel run" in capsys.readouterr().err
-    locked = tmp_path / "locked.jsonl"
-    locked.write_text("{}\n", encoding="utf-8")
-    locked.chmod(0)
-    assert chains.main([str(locked)]) == 2  # unreadable: the run reader refuses it, no traceback
+    garbled = tmp_path / "garbled.jsonl"
+    garbled.write_bytes(
+        b"\xff\xfe\n"
+    )  # unreadable as text on every OS and user (a chmod is not, as root or on Windows)
+    assert chains.main([str(garbled)]) == 2  # the run reader refuses it, no traceback
     assert "not a readable" in capsys.readouterr().err
