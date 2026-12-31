@@ -27,7 +27,7 @@ def _table(*refusals: str, reasons: tuple[str, ...] = ("hung", "crashed")) -> st
 
 
 def test_it_reads_the_committed_table():
-    rows = lint.digest_numbers((ROOT / lint.NUMBERS).read_text())
+    rows = lint.digest_numbers((ROOT / lint.NUMBERS).read_text(encoding="utf-8"))
     assert rows is not None
     assert rows[("refusal", 1)] == "bad_json"
     assert rows[("failure_reason", 1)] == "hung"

@@ -83,3 +83,28 @@ delta round 2.
 Guard proofs (the author's runs, each restored byte for byte): rendering reasons by place instead of `reason_number`,
 1 red; publishing `MERGE_HEAD`'s own table, 1 red; an unreadable base passing, 4 red; the version ignored, 3 red; the
 marker dropped from the generated table, 2 red.
+
+## Delta round 2 on 4e463f86, and its close
+
+The readers set every delta-1 status in their reports (`ratchet_4e46_*.md`). Fixed: Dt7, Ar7 (and the version line),
+Wi5, Ar8, Ex6, Ex7, Ex8, Dt9, Dt10, Ar9 and Ar11. Deferred and accepted: Dt8, Wi6 (B101) and Ar10. The round found
+0 BLOCKER, 0 SHOULD-FIX and five new NITs, each deferred by its reader with a trigger. Under the stop rule no further
+round runs.
+
+**Correction.** 4e463f86's commit message says the docstrings name member 5's two vocabularies and point to O296.
+Until this commit that was true only of the docstrings that fold edited. Wi7 and Ar12 found
+`scripts/digest_numbers.py`'s first docstring line (still "position-numbered vocabularies" and "the owner's ruling
+(b)"), `scripts/lint_standards.py`'s module list item 12 and `tests/test_digest_numbers.py`'s module docstring still
+claiming the digest's numbers at large.
+
+The coordinator chose to fix the small known items now, rather than leave them deferred ("filing is not fixing"). The
+fix touches docstrings, item 12's text and one encoding keyword, with no change in behaviour. The coordinator read the
+`.py` diff in place of a round. The statuses below are the author's, for a later reader to confirm.
+
+| Id | Claim (author's status) | Where |
+|---|---|---|
+| Wi7, Ar12 | fixed (author's status) at the docstring sites: the generator, the lint, item 12 and the test module now name the refusal and failure-reason numbers, cite O296 and say item types are not held (B101) | `scripts/digest_numbers.py`, `scripts/lint_digest_numbers.py`, `scripts/lint_standards.py`, `tests/test_digest_numbers.py` |
+| Wi7 (other sites) | deferred as its reader set it: the guards row, O296's title and `docs/agents_reference.md` still say "member 5's numbers"; trigger: B101's landing | as Wi7 |
+| Ex9 | fixed (author's status): the read-back test reads the table as UTF-8 | `tests/test_lint_digest_numbers.py::test_it_reads_the_committed_table` |
+| Ar13 | deferred as its reader set it: sim_core §9 points to the rule at the next `SCHEME` change | `docs/design/sim_core.md` §9 |
+| Ex10 | deferred as its reader set it: a v2 reader keeps a v1 path; trigger: the first `VERSION` change | `scripts/lint_digest_numbers.py::VERSION` |

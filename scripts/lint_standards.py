@@ -13,7 +13,8 @@
 10. The shared records: their format, the changes they allow, their generated files and relations: ``lint_records.py``.
 11. One instructions file, under its ceiling and ending with its marker, and the sealed set kept out of searches:
     ``lint_agent_docs.py``.
-12. The tick digest's numbers: every number the base has published keeps its value: ``lint_digest_numbers.py``.
+12. Digest member 5's refusal and failure-reason numbers, as the generated table lists them: every number the base has
+    published keeps its value (O296): ``lint_digest_numbers.py``.
 What they read from git comes from ``lint_repo.py``. This module runs them and says what the ratchets could not
 compare.
 

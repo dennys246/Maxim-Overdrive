@@ -1,5 +1,6 @@
-"""The committed table of the numbers the tick digest writes (scripts/digest_numbers.py; review As1, the owner's ruling
-(b)): it is the code's numbering, byte for byte, so a renumbering can't reach the digest without changing it."""
+"""The committed table of the refusal and failure-reason numbers digest member 5 writes (scripts/digest_numbers.py;
+review As1, O296): it is the code's numbering, byte for byte, so a renumbering can't reach the digest without changing
+it."""
 
 from __future__ import annotations
 

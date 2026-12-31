@@ -1,4 +1,5 @@
-"""The digest numbers' ratchet: O296 holds digest member 5's numbers to the table ``scripts/digest_numbers.py`` makes.
+"""The digest numbers' ratchet: O296 holds the refusal and failure-reason numbers digest member 5 writes to the table
+``scripts/digest_numbers.py`` makes.
 
 Every row of ``docs/generated/digest_numbers.md`` at the base keeps its number and value here; the check reads the
 file, never the code. A base with no table has nothing to compare; a base table this reader can't read, or of a version

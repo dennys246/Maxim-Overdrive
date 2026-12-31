@@ -1,11 +1,12 @@
-"""The numbers the tick digest writes for its position-numbered vocabularies, as the committed artifact
-``docs/generated/digest_numbers.md`` (review As1 on the merge of #198 into #200, the owner's ruling (b)).
+"""The numbers digest member 5 writes for refusal codes and agent failure reasons, as the committed artifact
+``docs/generated/digest_numbers.md`` (review As1 on the merge of #198 into #200; O296). Other numbered vocabularies,
+such as item types (member 9), are not in it (B101).
 
 Digest member 5 numbers a refusal code and an agent's failure reason by place (``docs/design/sim_core.md`` §9). The
 table is read from the numbers the code writes (``tick_digest.REFUSAL_NUMBER`` and ``AgentFailed.reason_number``),
 not from the order the vocabularies are written in, so a change to either the vocabulary or its numbering changes the
 table. ``tests/test_digest_numbers.py`` holds the committed file to ``render()``, and ``scripts/lint_digest_numbers.py``
-holds every row the base branch has to its number.
+holds the table to the rule O296 records.
 
 Run: ``python scripts/digest_numbers.py > docs/generated/digest_numbers.md`` (with ``src/`` importable).
 """
