@@ -16,9 +16,10 @@ import pytest
 from simcore.core import fields, imagination, topology
 from simcore.core.exposure import SourceExposure
 from simcore.core.fields import CONSTRUCTION, LOADER, FieldSpec
-from simcore.core.grid import MaterialGrid, RegionEntry
+from simcore.core.grid import MaterialGrid
 from simcore.core.intents import Ignite, Strike
 from simcore.core.refusals import RefusalCode
+from simcore.core.regions import RegionEntry
 from simcore.core.simulation import T3, Simulation
 from simcore.core.tick_digest import (
     REFUSAL_NUMBER,

@@ -13,7 +13,8 @@ from types import MappingProxyType
 
 from simcore.core.fields import TOPOLOGY
 from simcore.core.geometry import Mask
-from simcore.core.grid import Footprint, MaterialGrid
+from simcore.core.grid import MaterialGrid
+from simcore.core.regions import Footprint
 from simcore.core.writers import claim
 
 _TOPOLOGY = claim(TOPOLOGY)

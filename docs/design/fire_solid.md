@@ -1,6 +1,7 @@
 # Fire sub-steps 6.0–6.1: fuel objects, the solid and the cone tests (design, 2026-11-20, revised after review)
 
-**Status:** O215–O220 amend it; reviewers set the statuses in `reviews/fire_solid/fold.md` (O208) and `amendment.md`.
+**Status:** O215–O220, O264, O265 amend it; reviewer-set statuses in `reviews/fire_solid/fold.md` (O208) and
+`amendment.md`.
 
 **Scope** (owner, "B plus C", `reviews/fire_model/fold.md`). The build spec for three pieces:
 - **6.0a:** the data formats, their loaders and versions, and the field-registry entries;
@@ -20,10 +21,9 @@ scripts or FDS runs, under `_durable/fire_solid_review/scratch/`).
 
 ## 0. Landing order
 
-**The order:**
 1. **6.0a: built before step 6c's first golden** (`phase1/fire-data`): data files, loaders, catalogue, and the fuel
    tables reserved in the registry (§5.1).
-2. **6.0b lands after step 5b.** **6.1 follows 6.0b.**
+2. **6.0b runs beside 5b's PR (3) (O264).** **6.1 follows 6.0b.**
 
 ## 1. Fuel objects (6.0b)
 
