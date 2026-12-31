@@ -23,8 +23,8 @@ def _load(name: str):
     return module
 
 
+lint = _load("lint_digest_numbers")  # first: the generator imports its marker
 numbers = _load("digest_numbers")
-lint = _load("lint_digest_numbers")
 
 
 def test_the_committed_table_is_the_digests_numbering():
@@ -38,14 +38,22 @@ def test_a_refusal_number_swapped_in_the_digest_changes_the_table(monkeypatch):
     a, b = list(swapped)[:2]
     swapped[a], swapped[b] = swapped[b], swapped[a]
     monkeypatch.setattr("simcore.core.tick_digest.REFUSAL_NUMBER", swapped)
-    assert numbers.render() != (ROOT / numbers.ARTIFACT).read_text()
+    assert numbers.render() != (ROOT / numbers.ARTIFACT).read_text(encoding="utf-8")  # Dt9: never the locale's
 
 
 def test_a_failure_reason_moved_changes_the_table(monkeypatch):
     # Review Ar2 and Wi1: member 5 numbers failure reasons by place too.
     first, second, *rest = FAILURE_REASONS
     monkeypatch.setattr("simcore.core.lines.FAILURE_REASONS", (second, first, *rest))
-    assert numbers.render() != (ROOT / numbers.ARTIFACT).read_text()
+    assert numbers.render() != (ROOT / numbers.ARTIFACT).read_text(encoding="utf-8")
+
+
+def test_a_failure_reason_renumbered_in_the_digest_changes_the_table(monkeypatch):
+    # Review Ex6: the number the digest writes is reason_number, not the reason's place in FAILURE_REASONS.
+    swap = {"hung": 2, "crashed": 1}
+    renumbered = property(lambda self: swap.get(self.reason, FAILURE_REASONS.index(self.reason) + 1))
+    monkeypatch.setattr("simcore.core.lines.AgentFailed.reason_number", renumbered)
+    assert numbers.render() != (ROOT / numbers.ARTIFACT).read_text(encoding="utf-8")
 
 
 def test_the_table_reads_back_as_every_number_the_digest_writes():

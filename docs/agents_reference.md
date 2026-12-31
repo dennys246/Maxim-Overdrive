@@ -118,8 +118,9 @@ On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Ch
   in `lint_inputs.py` and the gate registry's check in `lint_gates.py`, over its rows in `gate_rows.py` and
   `gate_rows_bodies.py`, among them),
   `check_lock.py`, `godot_check.py` (the gate's Godot step), `chrome.py` (the gate's pinned headless Chrome), `golden_run.py` (the golden job), `golden_compare.py` (the golden
-  tolerance), `golden_measures.py` (the cut-away, never-colour-alone and tier checks) and `client_fixtures.py` (the
-  snapshot fixtures); `constraints/`: the lockfiles
+  tolerance), `golden_measures.py` (the cut-away, never-colour-alone and tier checks), `client_fixtures.py` (the
+  snapshot fixtures) and `digest_numbers.py` (its artifact is `docs/generated/digest_numbers.md`, the numbers digest
+  member 5 writes, which `lint_digest_numbers.py` holds against the base); `constraints/`: the lockfiles
 - `conftest.py` (the root one) loads `tests/_hypothesis_profile.py`, the one Hypothesis profile every test runs
   under, and refuses a test that leaves it (O193)
 - `docs/code_review.md`: the pre-push review charter. `docs/standards_backlog.md`: rules waiting for a check

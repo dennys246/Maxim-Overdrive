@@ -22,7 +22,7 @@ _spec.loader.exec_module(lint)
 def _table(*refusals: str, reasons: tuple[str, ...] = ("hung", "crashed")) -> str:
     rows = [f"| `refusal` | {n} | `{v}` |" for n, v in enumerate(refusals, start=1)]
     rows += [f"| `failure_reason` | {n} | `{v}` |" for n, v in enumerate(reasons, start=1)]
-    head = "# Digest numbers (generated)\n\nProse.\n\n| Vocabulary | Number | Value |\n|---|---|---|\n"
+    head = f"# Digest numbers\n\n{lint.marker()}\nProse.\n\n| Vocabulary | Number | Value |\n|---|---|---|\n"
     return head + "\n".join(rows)
 
 
@@ -65,22 +65,42 @@ def test_a_lost_vocabulary_is_refused():
     assert len(lint.check_number_ratchet(_table("a", "b", reasons=()), _table("a", "b"))) == 2
 
 
+NO_MARKER = "no one version marker, v1 expected"
+BAD_ROW = "a row it can't read, or none"
+
+
 @pytest.mark.parametrize(
-    "tree",
+    ("tree", "why"),
     [
-        None,
-        "no table",
-        _table("a", "b") + "\n| `refusal` | 2 | `b` |",  # a number read twice
-        _table("a", "b") + "\n| `refusal` | two | `c` |",  # a row it can't read
-        _table("a", "b") + "\n| `refusal` | 0 | `c` |",  # numbers start at 1
+        (None, NO_MARKER),
+        ("no table", NO_MARKER),
+        (_table("a", "b") + "\n| `refusal` | 2 | `b` |", BAD_ROW),  # a number read twice
+        (_table("a", "b") + "\n| `refusal` | two | `c` |", BAD_ROW),  # a row it can't read
+        (_table("a", "b") + "\n| `refusal` | 0 | `c` |", BAD_ROW),  # numbers start at 1
+        (_table("a", "b").replace("v1", "v2"), "version v2, this reader's is v1"),
+        (_table("a", "b") + "\n" + lint.marker(), NO_MARKER),  # two markers
     ],
 )
-def test_a_tree_with_no_table_it_can_read_is_refused(tree):
+def test_a_tree_with_no_table_it_can_read_is_refused(tree, why):
     assert lint.check_number_ratchet(tree, _table("a", "b")) == [
-        f"{lint.NUMBERS}: the base lists the digest's numbers and this tree has no table it can read"
+        f"{lint.NUMBERS}: the base lists the digest's numbers and this tree's table can't be read ({why})"
     ]
 
 
-@pytest.mark.parametrize("base", [None, "no table", "| `refusal` | x | `a` |"])
-def test_a_base_with_no_table_it_can_read_has_nothing_to_compare(base):
-    assert lint.check_number_ratchet(_table("b", "a"), base) == []
+def test_a_base_with_no_table_has_nothing_to_compare():
+    assert lint.check_number_ratchet(_table("b", "a"), None) == []
+
+
+@pytest.mark.parametrize(
+    ("base", "why"),
+    [
+        ("no table", NO_MARKER),
+        (_table("a") + "\n| `refusal` | 2 | `b` | new column |", BAD_ROW),
+        (_table("a").replace("v1", "v2"), "version v2, this reader's is v1"),  # O296: a version it doesn't know
+    ],
+)
+def test_a_base_table_this_reader_cannot_read_is_refused_never_passed(base, why):
+    # Reviews Dt7 and Ar7: a layout change made with its reader must not switch the check off.
+    assert lint.check_number_ratchet(_table("b", "a"), base) == [
+        f"{lint.NUMBERS}: the base's table can't be read here ({why}), so nothing holds its numbers"
+    ]

@@ -55,3 +55,31 @@ Q2 (Dt2), "agreed stack codes stay unfrozen": a value is frozen only once it is 
   leave it out while the digest writes its number. `test_the_table_reads_back_as_every_number_the_digest_writes` holds
   that case, as the table's reasons must equal `FAILURE_REASONS`. A vocabulary added to the table needs the same
   read-back, or a hard-coded loop over it is live.
+
+## Delta round 1 on 262fe656, and its fold
+
+The readers set every round-1 status in their reports (`ratchet_262f_*.md`): fixed, rejected (Dt2, the owner's
+ruling) or deferred and accepted. Ex4's trigger moves to the next change to `.github/workflows/` or
+`scripts/check_ruleset.py`, since its reader found "the next read of the ruleset" isn't an event. The round found
+0 BLOCKER, 4 SHOULD-FIX (Dt7 and Ar7 are one) and 9 NIT. The owner ruled the delta's four questions, "agreed with your
+recommendations on all four", recorded with the earlier rulings as O296. Statuses below are the author's claims, for
+delta round 2.
+
+| Id | Severity | Claim (author) | Where |
+|---|---|---|---|
+| Dt7, Ar7 | SHOULD-FIX | fixed: a base table this reader can't read, or of an unknown version, is a finding; only a missing one is a note | `tests/test_lint_standards.py::test_an_unreadable_table_on_main_is_a_finding_not_a_note` |
+| Ar7 (version) | SHOULD-FIX | fixed, O296: the table carries `<!-- digest-numbers: v1 -->`, owned by `lint_digest_numbers.VERSION` | `tests/test_lint_digest_numbers.py::test_a_base_table_this_reader_cannot_read_is_refused_never_passed` |
+| Wi5, Ar8 | SHOULD-FIX | fixed: the guards row, docstrings and table header name member 5's two vocabularies, and point to O296 | `docs/standards_guards.md` |
+| Ex6 | SHOULD-FIX | fixed: a renumbered `reason_number` changes the table | `tests/test_digest_numbers.py::test_a_failure_reason_renumbered_in_the_digest_changes_the_table` |
+| Ex7, Dt10 | NIT | fixed: the ruling is held by a test; the docstring no longer reads the other way | `tests/test_lint_standards.py::test_a_stack_parents_own_values_stay_unfrozen` |
+| Ex8 | NIT | fixed: with Dt7 | as Dt7 |
+| Dt9 | NIT | fixed: the "changes the table" tests read UTF-8 | `tests/test_digest_numbers.py` |
+| Ar9 | NIT | fixed: the map names the generator and its artifact | `docs/agents_reference.md` |
+| Ar11 | NIT | fixed: O296 records the rulings; the docstrings and guards row point to it | `docs/design/decisions/world_model/O296-*.md` |
+| Dt8 | NIT | deferred, O296: the table learns the digest's `SCHEME` at the next `SCHEME` change | `scripts/lint_digest_numbers.py` docstring |
+| Wi6 | NIT | deferred, O296: B101, triggered by the next change to the item type index | `docs/standards_backlog/B101-*.md` |
+| Ar10 | NIT | deferred: two places say what a ratchet couldn't compare; trigger: Ar4's, the next ratchet in `lint_standards` | `scripts/lint_standards.py` |
+
+Guard proofs (the author's runs, each restored byte for byte): rendering reasons by place instead of `reason_number`,
+1 red; publishing `MERGE_HEAD`'s own table, 1 red; an unreadable base passing, 4 red; the version ignored, 3 red; the
+marker dropped from the generated table, 2 red.

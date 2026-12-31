@@ -820,7 +820,7 @@ NUMBERS = "docs/generated/digest_numbers.md"
 def _codes(repo: Path, *values: str) -> None:
     rows = "".join(f"| `refusal` | {n} | `{v}` |\n" for n, v in enumerate(values, start=1))
     (repo / NUMBERS).parent.mkdir(parents=True, exist_ok=True)
-    (repo / NUMBERS).write_text(f"| Vocabulary | Number | Value |\n|---|---|---|\n{rows}")
+    (repo / NUMBERS).write_text(f"<!-- digest-numbers: v1 -->\n| Vocabulary | Number | Value |\n|---|---|---|\n{rows}")
     _git(repo, "add", "-A")
 
 
@@ -911,6 +911,39 @@ def test_a_finding_both_merge_bases_share_is_reported_once(coded):
     assert len(problems) == 2  # a and b, once each, though HEAD's and MERGE_HEAD's merge bases both hold them
 
 
+def test_a_stack_parents_own_values_stay_unfrozen(coded):
+    """The owner's ruling on review Dt2, "agreed stack codes stay unfrozen", held (review Ex7): only main publishes."""
+    _git(coded, "checkout", "-q", "-b", "lower")
+    _codes(coded, "a", "b", "fuel")
+    _commit(coded, "lower appends fuel")
+    _git(coded, "checkout", "-q", "-b", "upper")
+    _codes(coded, "a", "b", "fuel", "x")
+    _commit(coded, "upper appends x")
+    _git(coded, "checkout", "-q", "lower")
+    _codes(coded, "a", "b", "fuel", "pilot")
+    _commit(coded, "lower appends pilot")
+    _git(coded, "checkout", "-q", "upper")
+    assert git(coded, "merge", "--no-commit", "lower", check=False).returncode != 0
+    _codes(coded, "a", "b", "fuel", "x", "pilot")  # pilot moves from 4 on lower to 5: lower isn't on main
+    assert _numbered(coded) == ([], [])
+
+
+def test_an_unreadable_table_on_main_is_a_finding_not_a_note(coded):
+    """Reviews Dt7, Ar7 and Ex8: a table main has but this reader can't read fails closed."""
+    _git(coded, "checkout", "-q", "main")
+    (coded / NUMBERS).write_text("| `refusal` | one | `a` |\n")
+    _git(coded, "add", "-A")
+    _commit(coded, "main's table in a layout this reader can't read")
+    _git(coded, "checkout", "-q", "work")
+    _git(coded, "merge", "-q", "--no-edit", "main")
+    _codes(coded, "b", "a")
+    _commit(coded, "the branch swaps a and b")
+    problems, notes = _numbered(coded)
+    why = "no one version marker, v1 expected"
+    assert problems == [f"{NUMBERS}: the base's table can't be read here ({why}), so nothing holds its numbers"]
+    assert notes == []
+
+
 def test_a_base_with_no_table_is_said_aloud(repo, capsys):
     """Review Ar3 and Wi4: nothing to compare shows as a note, never a silent pass."""
     (repo / "README.md").write_text("no table yet\n")
@@ -923,7 +956,7 @@ def test_a_base_with_no_table_is_said_aloud(repo, capsys):
     problems, notes = _numbered(repo)
     assert problems == []
     assert len(notes) == 1
-    assert f"has no {NUMBERS} it can read, so the digest-number ratchet has nothing to compare there yet" in notes[0]
+    assert f"has no {NUMBERS}, so the digest-number ratchet has nothing to compare there yet" in notes[0]
     lint.main(["--base", "main"], root=repo)
     assert "digest-number ratchet has nothing to compare there yet" in capsys.readouterr().out
 

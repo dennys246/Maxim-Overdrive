@@ -30,7 +30,7 @@ from pathlib import Path
 from lint_agent_docs import INSTRUCTIONS, check_agent_docs, check_sealed_ignore
 from lint_contracts import check_contracts
 from lint_coverage import check_coverage_ratchet, fail_under
-from lint_digest_numbers import NUMBERS, check_number_ratchet, digest_numbers
+from lint_digest_numbers import NUMBERS, check_number_ratchet
 from lint_gates import check_gates
 from lint_guards import check_guards
 from lint_ids import check_ids
@@ -61,15 +61,15 @@ def record_problems(files: dict[str, str], root: Path, base: str | None) -> list
 def published_at(git: Git, base: str) -> list[str]:
     """Where this tree's digest numbers were published: the merge base of ``base`` with HEAD, and during an
     uncommitted merge with what is being merged too (when a resolver reorders), each once. A merge base, not ``base``'s
-    tip, so a branch behind main isn't held to numbers it hasn't merged. Only ``base`` publishes: a value on an
-    unmerged stack parent may still move (review Dt2; held by adding ``MERGE_HEAD`` itself here)."""
+    tip, so a branch behind main isn't held to numbers it hasn't merged. Only ``base`` publishes, so ``MERGE_HEAD``'s
+    own table is never held (O296)."""
     heads = ["HEAD", "MERGE_HEAD"] if git.merging() else ["HEAD"]
     return list(dict.fromkeys(git.merge_base(base, head) for head in heads))
 
 
 def number_problems(files: dict[str, str], root: Path, base: str | None) -> tuple[list[str], list[str]]:
-    """The digest numbers' ratchet (review As1) against each place they were published, and a note for each that has
-    no table to compare. The gate's own environment, on purpose, as ``record_problems``."""
+    """The digest numbers' ratchet (O296) against each place they were published, and a note for each that has no
+    table to compare. The gate's own environment, on purpose, as ``record_problems``."""
     git = Git(root, os.environ)
     if base is None or not git.ok("rev-parse", "--verify", "-q", f"{base}^{{commit}}"):
         return [], []  # base_pyproject already reports an unknown --base as a finding
@@ -77,9 +77,9 @@ def number_problems(files: dict[str, str], root: Path, base: str | None) -> tupl
     texts = git.texts_at([f"{rev}:{NUMBERS}" for rev in revs])
     problems = [p for text in texts for p in check_number_ratchet(files.get(NUMBERS), text)]
     notes = [
-        f"note: {rev[:12]} has no {NUMBERS} it can read, so the digest-number ratchet has nothing to compare there yet"
+        f"note: {rev[:12]} has no {NUMBERS}, so the digest-number ratchet has nothing to compare there yet"
         for rev, text in zip(revs, texts, strict=True)
-        if text is None or digest_numbers(text) is None
+        if text is None
     ]
     return list(dict.fromkeys(problems)), notes
 
