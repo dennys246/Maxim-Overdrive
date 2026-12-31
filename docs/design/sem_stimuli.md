@@ -108,7 +108,8 @@ the contract delivers per site and bindings reduce in the core, in fixed order, 
 **Pooling is fixed by receptor class:** `thermo_skin` by area mean, `noci_heat` by maximum; it belongs in Maxim's receptor registry, **EARN** on GL3.B1 and OD-C10.
 
 **A binding table is `{version, bindings}`, each `{sensor, row, sites, receptor}` in list order, no pooling field
-(O268); `wire.py` holds its types, `schema.py` its format and validation, run at `join`:** the row exists; sites lie
+(O268), its c14n-1 document at most what the longest `join` line leaves of the line budget, refused `over_budget` at
+stage 1 past it (O295); validation, run at `join`:** the row exists; sites lie
 in its site set and the body; `single` has one site; no mean spans
 depths; pooling is the class's. An invalid table: the `join` line is logged, stage 2 refuses it `bindings_invalid` (its id consumed), and an
 `agent_failed(build)` line follows; replay reads `join` through the same gate. **The worker checks only what it alone sees:** Maxim sensor names, equal unit strings

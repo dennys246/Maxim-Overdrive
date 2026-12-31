@@ -182,6 +182,7 @@ forbidden_modules = [
     "simcore.core.imagination", "simcore.core.law",
     "simcore.core.physics", "simcore.core.readonly", "simcore.core.reductions", "simcore.core.scene",
     "simcore.core.stepping", "simcore.core.stimuli", "simcore.core.stimuli.lanes", "simcore.core.stimuli.receipts",
+    "simcore.core.stimuli.npc_lanes", "simcore.core.stimuli.standing", "simcore.core.batch",
     "simcore.core.stimuli.timing", "simcore.core.text_tables",
     "simcore.core.topology", "simcore.core.window", "simcore.core.writers",
 ]  # fmt: skip
@@ -220,6 +221,8 @@ forbidden_modules = [
     "simcore.core.readonly", "simcore.core.reductions", "simcore.core.scene", "simcore.core.schema",
     "simcore.core.simulation",
     "simcore.core.stepping", "simcore.core.stimuli", "simcore.core.stimuli.lanes", "simcore.core.stimuli.receipts",
+    "simcore.core.stimuli.npc_lanes", "simcore.core.stimuli.standing", "simcore.core.batch",
+    "simcore.core.stimuli.lane_names",
     "simcore.core.stimuli.schema", "simcore.core.stimuli.timing", "simcore.core.stimuli.wire", "simcore.core.tick_digest",
     "simcore.core.topology", "simcore.core.window",
     "simcore.core.work", "simcore.core.world", "simcore.core.writers",
@@ -307,7 +310,7 @@ type = "protected"
 protected_modules = ["simcore.core.body"]
 allowed_importers = [
     "simcore.core.simulation", "simcore.core.applier", "simcore.core.frames", "simcore.core.stimuli", "simcore.adapters",
-    "simcore.core.inputs", "simcore.core.lines",
+    "simcore.core.inputs", "simcore.core.lines", "simcore.core.batch",  # the step's batch half, split from simulation
 ]  # fmt: skip
 
 [[tool.importlinter.contracts]]
@@ -365,6 +368,8 @@ forbidden_modules = [
     "simcore.core.physics", "simcore.core.provenance", "simcore.core.reductions", "simcore.core.scene",
     "simcore.core.schema", "simcore.core.simulation", "simcore.core.stepping", "simcore.core.stimuli",
     "simcore.core.stimuli.lanes", "simcore.core.stimuli.receipts", "simcore.core.stimuli.schema",
+    "simcore.core.stimuli.npc_lanes", "simcore.core.stimuli.standing", "simcore.core.batch",
+    "simcore.core.stimuli.lane_names",
     "simcore.core.stimuli.timing", "simcore.core.text", "simcore.core.text_tables", "simcore.core.tick_digest",
     "simcore.core.topology", "simcore.core.walk", "simcore.core.window", "simcore.core.work", "simcore.core.world",
     "simcore.core.writers", "simcore.adapters.sem.bridge"

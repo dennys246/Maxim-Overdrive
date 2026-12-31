@@ -417,7 +417,7 @@ def test_a_checkpoint_holding_a_ready_tick_restores_to_the_live_run():
     assert _one(sim, acts.Kindle(WALL_POINT, 1), seq=2).success
     sim.step([])  # its one covered tick is over: it ends, and its actor waits for the restrike
     assert sim._body.pilots.ready
-    restored = Simulation.restore(sim.checkpoint(), documents=sim_documents(sim))
+    restored = Simulation.restore(sim.checkpoint(), documents=sim_documents(sim), tables={})
     assert [sim.step([]).digest for _ in range(3)] == [restored.step([]).digest for _ in range(3)]
 
 

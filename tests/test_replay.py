@@ -40,9 +40,10 @@ from simcore.core.intents import LogRecord, Strike
 from simcore.core.physics import DEFAULT_LAWS
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.simulation import Simulation
+from simcore.host import log_header
 from simcore.host.environment import capture
 from simcore.host.intent_log import encode_line, read_log
-from simcore.host.log_header import BIT_ENTRIES, INTENT_LOG
+from simcore.host.log_header import BIT_ENTRIES, INTENT_LOG, SEM_VERSIONS
 from simcore.host.recorder import Recorder, header_of
 from simcore.host.replay import replay
 from tests._log import (
@@ -50,9 +51,11 @@ from tests._log import (
     ENVIRONMENT,
     ROOT,
     ROOT_ID,
+    RUN_SEED,
     TICKS,
     Tape,
     documents,
+    logged,
     recorded,
     recorder,
     run,
@@ -102,7 +105,12 @@ def _segment_from_checkpoint(at: int, ticks: int, schedule=None):
     run(recorder(sim, Tape()), at - 1, schedule)
     checkpoint = sim.checkpoint()
     tape = Tape()
-    run(recorder(Simulation.restore(checkpoint, documents=documents()), tape, segment=1), ticks, schedule, first=at)
+    run(
+        recorder(Simulation.restore(checkpoint, documents=documents(), tables={}), tape, segment=1),
+        ticks,
+        schedule,
+        first=at,
+    )
     return checkpoint, tape.text
 
 
@@ -111,7 +119,7 @@ def test_bar_4_replay_from_a_checkpoint_equals_every_tick():
     checkpoint, text = _segment_from_checkpoint(at=4, ticks=10)  # restored mid physics step
     log = read_log(text)
     assert (log.header.doc["segment"], log.header.first_tick) == (1, 4)
-    result = replay(log, Simulation.restore(checkpoint, documents=documents()), environment=ENVIRONMENT)
+    result = replay(log, Simulation.restore(checkpoint, documents=documents(), tables={}), environment=ENVIRONMENT)
     assert result.exact, result
     assert result.ticks == 10
 
@@ -127,7 +135,7 @@ def test_a_restored_state_that_differs_fails_the_segments_first_tick_digest():
     other[2] = [*other[2], dataclasses.replace(struck, apply_tick=2, issued_tick=2, observed_tick=1, seq=99)]
     sim = start()
     run(recorder(sim, Tape()), 3, other)
-    restored = Simulation.restore(sim.checkpoint(), documents=documents())
+    restored = Simulation.restore(sim.checkpoint(), documents=documents(), tables={})
     assert replay(read_log(text), restored, environment=ENVIRONMENT).first_difference == 4
 
 
@@ -175,20 +183,20 @@ def test_documents_other_than_the_checkpoints_run_are_refused_at_restore(name):
     sim = start()
     run(recorder(sim, Tape()), 3, session())
     with pytest.raises(Refused, match=name) as caught:
-        Simulation.restore(sim.checkpoint(), documents=OTHER_DOCUMENTS[name]())
+        Simulation.restore(sim.checkpoint(), documents=OTHER_DOCUMENTS[name](), tables={})
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 
 def test_a_restored_world_inherits_its_runs_documents_and_names_them():
     sim = start()
     run(recorder(sim, Tape()), 3, session())
-    restored = Simulation.restore(sim.checkpoint())  # no documents given: the run's, from the checkpoint
+    restored = Simulation.restore(sim.checkpoint(), tables={})  # no documents given: the run's, from the checkpoint
     assert restored.identity == sim.identity
     tape = Tape()
     run(recorder(restored, tape, segment=1), 3, session(), first=4)
     log = read_log(tape.text)
     assert log.header.world["scene"] == sim.identity["scene"]  # the run's scene, though no scene was given
-    again = Simulation.restore(sim.checkpoint(), documents=documents())
+    again = Simulation.restore(sim.checkpoint(), documents=documents(), tables={})
     assert replay(log, again, environment=ENVIRONMENT).first_difference is None
 
 
@@ -196,7 +204,7 @@ def test_documents_cannot_name_a_checkpoint_whose_run_had_none():
     sim = unnamed()
     sim.step([])
     with pytest.raises(Refused, match="without its documents") as caught:
-        Simulation.restore(sim.checkpoint(), documents=documents())
+        Simulation.restore(sim.checkpoint(), documents=documents(), tables={})
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 
@@ -214,9 +222,9 @@ def test_a_world_built_from_other_documents_is_refused_before_any_tick():
 
 def test_a_world_built_without_its_documents_can_be_neither_logged_nor_replayed():
     text, _ = recorded(ticks=1)
-    restored = Simulation.restore(unnamed().checkpoint())  # its run had no documents: no identity
+    restored = Simulation.restore(unnamed().checkpoint(), tables={})  # its run had no documents: no identity
     with pytest.raises(ValueError, match="no identity"):
-        header_of(restored, root_id=ROOT_ID, segment=0, environment=ENVIRONMENT)
+        header_of(restored, root_id=ROOT_ID, segment=0, run_seed=RUN_SEED, environment=ENVIRONMENT)
     with pytest.raises(ValueError, match="no identity"):
         replay(read_log(text), restored, environment=ENVIRONMENT)
 
@@ -232,19 +240,42 @@ def test_a_log_recorded_under_the_reversed_law_tuple_is_refused():
 
 def test_a_replay_reports_the_environment_and_only_bit_entries_break_exactness():
     text, _ = recorded(ticks=3)
-    patch = _replayed(text, {**ENVIRONMENT, "python": "3.12.99", "hash_seed": "7"})
-    assert (patch.environment, patch.exact) == (("hash_seed", "python"), True)
+    patch = _replayed(text, {**ENVIRONMENT, "python": "3.12.99", "unidata_version": "15.1.0"})
+    assert (patch.environment, patch.exact) == (("python", "unidata_version"), True)
     machine = _replayed(text, {**ENVIRONMENT, "numpy": "9.9.9", "machine": "other"})
     assert (machine.environment, machine.first_difference, machine.exact) == (("machine", "numpy"), None, False)
 
 
 def test_the_sem_slots_are_reported_never_refused():
-    """Step 6c review BF1 (owner, 2026-12-07): sem_stimuli.md §5 compares them lane by lane, so they aren't world."""
+    """Step 6c review BF1 (owner, 2026-12-07): sem_stimuli.md §5 compares them lane by lane, so they aren't world. A
+    log that predates the SEM formats (a null slot) replays against a world that names them, and says so."""
     lines = recorded(ticks=2)[0].splitlines(keepends=True)
     head = read_log("".join(lines)).header.document()
-    filled = encode_line({**head, "sem": {**head["sem"], "stimulus_schema_version": 3}})  # type: ignore[dict-item]
-    result = _replayed(filled + "".join(lines[1:]))
+    older = encode_line({**head, "sem": {**head["sem"], "stimulus_schema_version": None}})  # type: ignore[dict-item]
+    result = _replayed(older + "".join(lines[1:]))
     assert (result.sem, result.first_difference) == (("stimulus_schema_version",), None)
+
+
+@pytest.mark.parametrize("slot", sorted(SEM_VERSIONS))
+def test_a_reader_refuses_a_sem_format_version_it_does_not_know_by_name(slot):
+    """W11, D-BIO-4 (part 4's item 6): a log naming a SEM format version later than this reader's is refused
+    ``bad_version`` naming the slot, before any tick, never replayed as if the versions agreed."""
+    text, _ = recorded(ticks=2)
+    lines = text.splitlines(keepends=True)
+    head = read_log(text).header.document()
+    later = encode_line({**head, "sem": {**head["sem"], slot: SEM_VERSIONS[slot] + 1}})  # type: ignore[dict-item]
+    with pytest.raises(Refused, match=rf"sem\.{slot} {SEM_VERSIONS[slot] + 1}; this reader knows") as caught:
+        read_log(later + "".join(lines[1:]))
+    assert (caught.value.code, caught.value.field) == (RefusalCode.BAD_VERSION, f"sem.{slot}")
+
+
+@pytest.mark.parametrize("slot", sorted(SEM_VERSIONS))
+def test_a_log_from_before_a_sem_format_bump_reads_and_its_replay_reports_the_slot(slot, monkeypatch):
+    """Wire S-5: a reader built after a bump (the plant: the slot's version one more) reads a log written before it,
+    and its replay reports the slot; refusing every other version would orphan each log at a bump."""
+    text, _ = recorded(ticks=2)
+    monkeypatch.setattr(log_header, "SEM_VERSIONS", {**SEM_VERSIONS, slot: SEM_VERSIONS[slot] + 1})
+    assert _replayed(text).sem == (slot,)
 
 
 def test_a_replay_starts_where_its_log_does():
@@ -378,7 +409,8 @@ def test_a_log_ending_mid_tick_replays_its_whole_ticks_and_reports_the_tail():
 def record_golden() -> str:
     """The scripted session, recorded with this machine's environment: the golden's text."""
     tape = Tape()
-    rec = Recorder(start(config=T3, needs=SHIPPED_NEEDS), root_id=ROOT_ID, segment=0, environment=capture(), sink=tape)
+    sim = start(config=T3, needs=SHIPPED_NEEDS)
+    rec = Recorder(sim, root_id=ROOT_ID, segment=0, run_seed=RUN_SEED, environment=capture(), sink=tape)
     run(rec, TICKS, session())
     return tape.text
 
@@ -405,6 +437,19 @@ def test_the_committed_golden_replays_digest_for_digest_where_its_bits_match():
     if not bits:
         assert result.exact, result
         assert result.ticks == TICKS
+
+
+def test_v2s_golden_replays_through_its_joins_where_its_bits_match():
+    """Determinism D-5, Executor M15: v2's golden, the last recorded before v3 and kept byte for byte, carries real
+    joins and leaves, and its world is still today's. Its joins migrate with null lanes, open lanes in this world that
+    the log never chained, and replay compares them with nothing (npc_lanes.md §2, O297): none is named. Plant: drop
+    replay's exclusion of those lanes (red: a lane difference no lane names)."""
+    log = read_log(read_log_text(REPLAY / "v2" / "alley.log"))
+    assert log.header.written == 2
+    result = replay(log, start(config=log.header.config, needs=SHIPPED_NEEDS), environment=capture())
+    assert (result.lanes, result.lane_difference) == ((), None)
+    if not [k for k in result.environment if k in BIT_ENTRIES]:
+        assert result.exact, result
 
 
 # Each older golden's refusal, exact: it fails if any reason goes. Both predate bodies (no body-instance version, no
@@ -495,8 +540,8 @@ def test_the_golden_is_the_scripted_session_recorded_on_linux():
     the lock moves numpy, scipy or the BLAS, which are bit entries, so it re-records the golden in the same commit
     (the unpinned drift job goes red on such a release until then). Python is not a bit entry: 3.14 replayed the
     earlier 24.04 recording digest for digest (step 6c's delta round); on this recording CI's 3.14 job measures it."""
-    log = read_log(read_log_text(GOLDEN))
-    assert [b.records for b in log.batches] == [tuple(session().get(t, [])) for t in range(1, TICKS + 1)]
+    log, written = read_log(read_log_text(GOLDEN)), logged(session(), start(config=T3, needs=SHIPPED_NEEDS))
+    assert [b.records for b in log.batches] == [tuple(written.get(t, [])) for t in range(1, TICKS + 1)]
     assert log.header.environment["machine"] == "x86_64"  # recorded in CI's Linux image
     pinned = yaml.safe_load((ROOT / ".github" / "workflows" / "test.yml").read_text())["jobs"]["prepush"]
     assert GOLDEN_IMAGE[0] in pinned["strategy"]["matrix"]["os"]  # re-record when the pin moves (O153)

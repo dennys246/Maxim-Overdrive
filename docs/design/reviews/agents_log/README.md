@@ -91,3 +91,79 @@ round reads them; the code round's Architecture and Bio-faithful readers check t
 
 The existing designs do not grow: `boundaries.md` 10,637 words (main 10,638), `sim_core.md` 3,737 (equal),
 `sem_stimuli.md` below main. `npc_lanes.md` is new, at about 1,400 words.
+
+## The code round, and the author's fold
+
+Reports: `code_executor.md`, `code_architecture.md`, `code_wire.md`, `code_determinism.md`, `code_bio_faithful.md`.
+Counts: Executor 2 BLOCKER, 8 SHOULD-FIX, 4 NIT; Architecture 0, 6, 7; Wire 2, 6, 4; Determinism 1, 4, 3;
+Bio-faithful 0, 2, 5. Two owner rulings came in during the fold: O295 (O268's option A, the table's byte cap) and O297
+(option A for the `body_key` rule). Each fold below is the author's claim, each with a plant that turned its test red
+with the fix removed; the delta readers set the statuses.
+
+| Finding | Author's fold |
+|---|---|
+| Wire B-1 = Executor B2 (unknown row crashes the writer) | `npc_lanes.bound_rows` keys only rows the world has; the join takes stage 2's `bindings_invalid` |
+| Wire B-2 = Executor B1 (standing order) | `log_header._check_standing` compares with the lanes' name order |
+| Determinism D-1 = Executor S2 (unpublished join) | replay binds and key-checks every committed tick's joins; the writer's reserve counts the world's standing lanes |
+| A-3 = Wire S-1 = Determinism D-2 = Executor S1 (rejoin) | `Chains` pairs a per-NPC lane by name and `actor_id` (`LaneKeys.owners`) |
+| A-5 = Wire S-3 = Determinism D-4 = Executor S4 (`body_key`) | O297: `Join` holds it to `WireName`; the reader refuses an older log's by name; `npc_lanes.md` §2 amended |
+| A-1 (mutable `Standing` reachable) | `LaneKeys` holds it privately |
+| A-2 = BF-1 = Determinism D-6 = Executor S6 (restore tables) | `tables` required; refused without a producer or when the archetype can't hold it; the rest a `TEMPORARY(phase4/agent-save)` marker, listed in the roadmap and part 11's row |
+| A-4 = BF-2 (per-site values) | non-finite values refused; the rest Known gap `per-npc-site-values-are-not-digested`, closing in the stimulus-laws row |
+| A-6 (three call sites feed the rule) | `Chains.saw(records)` is the one call |
+| Wire S-2 (v2 held to v3's chain rule) | `Chains(joins_carry_lanes=...)` from the log's forms |
+| Wire S-4 (lane count) | the writer refuses a batch past `MAX_LANES` |
+| Wire S-5 (SEM version orphaning) | a later version is refused, an earlier one read and reported |
+| Wire S-6 (goldens) | four v3 goldens: a restored header, a bound join with real keys, a pid record, per-NPC chains |
+| Determinism D-3 (`check_bound` skipped) | bound lanes are refused whatever later tick differs |
+| Determinism D-5 = Executor M15 (v2 golden) | `test_v2s_golden_replays_through_its_joins_where_its_bits_match` |
+| Executor S3, S7 (phantom lane) | every per-NPC lane is bound in replay |
+| Executor S5 (null run seed) | v3's header form refuses a null `run_seed` or `unidata_version` |
+| Executor S8 (survivors M9, M10, M12, M16, M20; uncovered paths) | a test for each, each planted red |
+| O268's red gate | O295: `MAX_TABLE_BYTES` 1,010,861, derived exactly; the gate flipped and is an ordinary test |
+| Executor N1 (unreachable check) | removed |
+| Executor N2 = A NIT (`NpcLanes.keys`) | removed |
+| Executor N3 (pid length case) | the case's comment says what refuses it |
+| Executor N4 (docstring's plant) | the test was rewritten for S-5 and patches nothing |
+| Wire N-1 (constants twice) | `MAX_PID_BYTES` in `checks.py`; `RUN_SEED_MAX` from `RUN_SEED_LIMIT` |
+| Wire N-2 (key rows inline) | built by `LaneKey.document()` |
+| Wire N-3 (restatements) | `boundaries.md` §6.2 and `npc_lanes.md` §2 link their owners |
+| Wire N-4 (restored row lanes) | part 11's row names it |
+| Determinism D-8 (unpublished receipts) | `npc_lanes.md` §7 |
+| BF-6 (no lesson) | lessons 97 and 98 |
+| BF-7 (another producer) | `test_a_replay_against_another_producer_or_none_is_refused` |
+| A NIT (v2 join with a table read) | the reader refuses it `bad_shape`, as v2 did |
+| A NIT (`_imports.py` comment) | fixed |
+| A NITs not folded | `Header.forms`' rule is the record-line form, not `FORMS`' header-line form; `apply_batch`'s in-place `joined`, `lifecycle` and `edits_cells` in `batch.py`, and the back-migrations' `written` argument: left, trigger the next change to `batch.py` or a v4; `unidata_version` stays out of `BIT_ENTRIES`, which would stop 3.12's job comparing any digest (its Unicode data differs), trigger a key rule that reads Unicode beyond ASCII |
+| BF-3, BF-4, BF-5, Determinism D-7 | not folded; triggers as their readers gave: part 8's first shipped producer, OD-A18 or G17, the World's first draw from `run_seed`, the first `speak` or rank-35 record |
+
+## The code delta, and the author's fold
+
+Five readers reviewed the code fold's diff: `delta_executor.md`, `delta_architecture.md`, `delta_wire.md`,
+`delta_determinism.md` and `delta_bio_faithful.md`. Each sets the round-1 statuses in its own report; every round-1
+finding there is `fixed` or `deferred` with a trigger, none `open`. The rounds stop here (the stop rule above): the
+delta's one BLOCKER went to the owner. The statuses below are the author's, after the fold, for a reader to check.
+
+| Delta finding | Author's fold |
+| --- | --- |
+| Determinism N-1 = Executor N-B1, BLOCKER (a leave tick restarted its body's chains) | this tick's owners fall back to the stored owner before the restart is decided; `test_a_leaving_bodys_lanes_extend_their_chains_on_its_leave_tick`, red first |
+| Architecture DA-1 = Wire W-D1 = Determinism N-2 (a restored segment's rejoin kept the old chain) | `Chains(owners=...)` from the world, in the writer and in replay; a test, planted red |
+| DA-N1 (`joins_carry_lanes` defaulted) | required |
+| DA-N2 = Determinism N-3 = Executor N-N1 (a refused duplicate join counted applied) | replay counts a join applied only if its body stands now and did not before the tick; a test, planted red |
+| Wire W-N1 (unassigned code points in the cap's derivation) | assigned ones, and the longest join reads back; planted red |
+| Wire W-N2 (the header form's refusal names no line) | named `intent log line 1` |
+| Bio-faithful delta N-1, N-3 (lessons 97, 98), N-2 (BF-4, BF-5 in the checklist) | fixed |
+| Bio-faithful delta N-4 (the gap gives no numbers) | the gap sizes it: two bindable rows, at most 256 values each per NPC per tick, zero shipped; its kind stays `trust boundary` (no replay kind exists) |
+| Not folded | Wire W-N3, W-N4 (a design text each; the documents are at their budgets): trigger the next edit of `boundaries.md` §6.3 or `sim_core.md` §14; Determinism N-4 (a join and a leave of one actor in one unpublished tick are never key-checked): part 11's save step |
+
+The owner's ruling (2026-12-30, relayed and quoted, "yes please"): the BLOCKER's fold is accepted without a third
+round, on the Determinism reader's re-check of the whole delta fold in its own export, blocking only on a false
+claim, a broken gate or a shipped-behaviour defect (`recheck_determinism.md`).
+
+The shared export was changed under the readers (a plant restored over another's, about 10:25–10:29); Wire,
+Determinism and Executor each reran on a private copy checked against the fold patch, and their reports say so.
+
+The re-check (`recheck_determinism.md`) set every delta fold `fixed` and blocked nothing; its one NIT, R-1 (no test
+pinned a leave tick's logged chain on the writer's path), it deferred to the v3 golden. The author added
+`test_a_recorded_leave_ticks_chains_extend_the_bodys_chains` instead, planted red (the author's status, for the
+golden's reader to check).

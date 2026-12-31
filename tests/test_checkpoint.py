@@ -61,7 +61,7 @@ def test_a_restore_matches_the_live_run_on_every_tick_after_it(dx_m, at):
     _run(live, at)
     checkpoint = live.checkpoint()
     assert checkpoint.tick == at + 1
-    restored = Simulation.restore(checkpoint)
+    restored = Simulation.restore(checkpoint, tables={})
     _same_cells(live, restored)
     for a, b in zip(_run(live, UNTIL), _run(restored, UNTIL), strict=True):
         assert a.tick == b.tick
@@ -76,7 +76,7 @@ def test_a_loaded_state_publishes_its_first_frame_at_its_own_tick():
     assert (sim.frames.latest.sequence, sim.frames.latest.tick) == (0, 0)  # frame 0 is the authored world
     _run(sim, 4)  # tick 2's record publishes one frame; ticks 3 and 4 are quiet
     assert (sim.frames.latest.sequence, sim.frames.latest.tick) == (1, 2)
-    restored = Simulation.restore(sim.checkpoint())
+    restored = Simulation.restore(sim.checkpoint(), tables={})
     first = restored.frames.latest
     assert (first.sequence, first.tick, first.time_s) == (1, 2, 0.2)  # the frame the run last published, not frame 0
     assert restored.tick == sim.tick == 5
@@ -93,7 +93,7 @@ def test_re_ignites_then_a_checkpoint_replays_the_live_runs_rebuilds():
     records = {t: (Ignite(power_w=FIRE_W, radius_m=r),) for t, r in radii.items()}
     live = _sim(0.2)
     _run(live, 6, records)
-    restored = Simulation.restore(live.checkpoint())
+    restored = Simulation.restore(live.checkpoint(), tables={})
     a, b = _run(live, 10, records), _run(restored, 10, records)
     assert [r.work.rebuilds for r in a] == [r.work.rebuilds for r in b]
     assert any(r.work.rebuilds for r in a)  # the re-ignite at 0.3 m rebuilt something: the comparison is not empty
@@ -107,10 +107,10 @@ def test_a_checkpoint_whose_state_does_not_match_its_digests_is_refused():
     hot = frozen(np.full(good.shape, 99.0))
     bad = dataclasses.replace(good, fields={**good.fields, "temperature": hot})
     with pytest.raises(ValueError, match="does not match its digests"):
-        Simulation.restore(bad)
+        Simulation.restore(bad, tables={})
     exposure = dataclasses.replace(good, closed=())  # a closed segment lost: source_exposure's member moves
     with pytest.raises(ValueError, match="does not match its digests"):
-        Simulation.restore(exposure)
+        Simulation.restore(exposure, tables={})
 
 
 def test_a_checkpoint_shares_read_only_arrays_and_restores_more_than_once():
@@ -122,7 +122,7 @@ def test_a_checkpoint_shares_read_only_arrays_and_restores_more_than_once():
     assert all(not a.flags.writeable for a in checkpoint.fields.values())
     with pytest.raises(dataclasses.FrozenInstanceError):
         checkpoint.tick = 1  # type: ignore[misc]
-    one, two = Simulation.restore(checkpoint), Simulation.restore(checkpoint)
+    one, two = Simulation.restore(checkpoint, tables={}), Simulation.restore(checkpoint, tables={})
     assert world_of(one).grid is not world_of(two).grid  # each restore builds cells of its own
     assert [r.digest for r in _run(one, 9)] == [r.digest for r in _run(two, 9)] == [r.digest for r in _run(sim, 9)]
 
@@ -142,7 +142,7 @@ def test_a_mid_run_state_is_refused_as_an_authored_world():
     _run(sim, 20)
     with pytest.raises(ValueError, match="enters through restore"):
         Simulation(sim.checkpoint().world(), config=T3, needs=no_needs(T3))
-    assert Simulation.restore(sim.checkpoint()).frames.latest.tick == sim.frames.latest.tick
+    assert Simulation.restore(sim.checkpoint(), tables={}).frames.latest.tick == sim.frames.latest.tick
 
 
 def test_a_restore_after_a_publication_that_raised_republishes_the_frame_the_run_showed(monkeypatch):
@@ -160,7 +160,7 @@ def test_a_restore_after_a_publication_that_raised_republishes_the_frame_the_run
     with pytest.raises(RuntimeError, match="publication failed"):
         _run(sim, 11)
     monkeypatch.setattr(Simulation, "_publish", real)
-    restored = Simulation.restore(sim.checkpoint())
+    restored = Simulation.restore(sim.checkpoint(), tables={})
     assert restored.frames.latest is shown
     later_live, later_restored = _run(sim, UNTIL), _run(restored, UNTIL)
     assert [r.digest for r in later_live] == [r.digest for r in later_restored]
@@ -212,7 +212,7 @@ def test_a_checkpoint_whose_parts_disagree_is_refused(change, match):
     _run(sim, 8)
     good = sim.checkpoint()
     with pytest.raises(ValueError, match=match):
-        Simulation.restore(dataclasses.replace(good, **change(good)))
+        Simulation.restore(dataclasses.replace(good, **change(good)), tables={})
 
 
 def _other_grid_frame():

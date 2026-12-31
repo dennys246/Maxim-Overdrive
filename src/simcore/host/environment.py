@@ -4,7 +4,9 @@ reporting: nothing the simulation computes reads it.
 
 Python, numpy and scipy versions, the machine, the OS and its maths libraries' release (macOS's, which ships
 Accelerate and libm; glibc's on Linux), the SIMD target each numpy loop runs on, the BLAS numpy was built against,
-and the worker's ``PYTHONHASHSEED``. Which of these change a run's bits is ``log_header.BIT_ENTRIES``. The BLAS
+and the Unicode tables' version (``unicodedata.unidata_version``). The host's ``PYTHONHASHSEED``, which said nothing
+about a run, is no longer recorded: the workers' seed derives from the header's run seed (O272). Which of these change
+a run's bits is ``log_header.BIT_ENTRIES``. The BLAS
 thread count needs ``threadpoolctl``, which the engine doesn't depend on, so it is recorded unknown (None); the
 engine's commit and dirty flag are the caller's to give (a host built from a checkout knows them, an installed wheel
 doesn't), and unknown otherwise.
@@ -12,8 +14,8 @@ doesn't), and unknown otherwise.
 
 from __future__ import annotations
 
-import os
 import platform
+import unicodedata
 from collections.abc import Mapping
 
 import numpy as np
@@ -60,7 +62,7 @@ def capture(*, engine_sha: str | None = None, dirty: bool | None = None) -> dict
         "cpu_features": digest(_dispatch()),
         "blas": _blas(),
         "blas_threads": None,
-        "hash_seed": os.environ.get("PYTHONHASHSEED") or None,  # unset or empty: unknown
+        "unidata_version": unicodedata.unidata_version,  # NFC and identity keys rest on its tables (§6.3)
         "engine_sha": engine_sha,
         "dirty": dirty,
     }

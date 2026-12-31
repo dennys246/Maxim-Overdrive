@@ -14,12 +14,12 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from simcore.core.checks import MAX_PID_BYTES
 from simcore.core.readonly import frozen
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.stimuli.wire import (
     BOUND_FRAME_VERSION,
     MAX_BINDINGS,
-    MAX_PID_BYTES,
     MAX_SITES,
     Binding,
     BindingTable,

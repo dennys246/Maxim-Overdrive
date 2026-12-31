@@ -42,6 +42,7 @@ __all__ = [
     "BINDING_TABLE",
     "CORE_TEMPERATURE",
     "ROWS",
+    "ROW_NAMES",
     "STIMULUS_SCHEMA_VERSION",
     "TISSUE_TEMPERATURE",
     "Cadence",
@@ -130,6 +131,7 @@ CORE_TEMPERATURE = StimulusRow(
 
 ROWS: tuple[StimulusRow, ...] = (CORE_TEMPERATURE, TISSUE_TEMPERATURE)  # by name
 _BY_NAME: Mapping[str, StimulusRow] = MappingProxyType({r.name: r for r in ROWS})
+ROW_NAMES: frozenset[str] = frozenset(_BY_NAME)
 
 
 def row(name: str) -> StimulusRow:

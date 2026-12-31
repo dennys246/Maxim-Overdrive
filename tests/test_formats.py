@@ -97,12 +97,11 @@ def _recipe_sample() -> dict[str, Any]:
 
 
 def _log_header_sample() -> dict[str, Any]:
-    """The v1 golden header at the current version, with the members v2 adds (5b: the body instance's version and
-    the navigation constants' digest) and every SEM slot filled, so the walk reaches their typed fields (null but
-    lanes in v1)."""
-    doc: dict[str, Any] = json.loads((FORMATS / "v1" / "intent_log_header.json").read_text())
+    """The v3 golden header with a producer (v3's, O272) and every SEM slot filled, a restored segment's standing
+    per-NPC lane among its lanes, so the walk reaches their typed fields (null but lanes in the golden)."""
+    doc: dict[str, Any] = json.loads((FORMATS / "v3" / "intent_log_header.json").read_text())
     digest = "sha256/c14n-1:" + "0" * 64
-    doc |= {"version": INTENT_LOG.version, "body_instance": BODY_INSTANCE.version, "navigation": digest}
+    doc |= {"producer": {"name": "probe", "reduce_version": 0, "events_version": 0}}
     constants: dict[str, object] = {
         "k_tolerance": 1.0,
         "k_omega_error": 1.0,
@@ -113,7 +112,8 @@ def _log_header_sample() -> dict[str, Any]:
     versions = {"stimulus_schema_version": 0, "bound_frame_version": 0, "receipt_version": 0}
     slots = dict.fromkeys(("binding_vocabulary", "rows", "id_maps"), digest)
     lanes = [{"name": "probe", "derivation_version": 0, "producers": [{"law": "heat", "version": 1}]}]
-    doc["sem"] = versions | slots | {"lanes": lanes, "constants": constants}
+    standing = [{"name": f"runner_a:{lane}", "key": digest} for lane in ("bound", "events")]  # npc_lanes.md §2
+    doc["sem"] = versions | slots | {"lanes": lanes, "standing": standing, "constants": constants}
     return doc
 
 
@@ -495,14 +495,14 @@ def test_a_migration_or_refusal_must_name_an_older_version(version):
 
 def test_only_the_intent_log_and_what_it_carries_are_held_by_others_and_only_the_log_migrates():
     """The intent log (6c) is the first format other people hold; v1 (the SEM 5a half, O191) migrates v0, the first
-    migration, and v2 (5b) migrates v1; saves (step 9) and bug reports come next. The body instance (5b) rides inside a
-    join line, so it is held by others too, with no older version to migrate yet; it is read at the header's version,
-    not its own inline one (boundaries.md §6.2; Wire S4). A join's binding table (agents part 1) carries and is read
-    at its own version (O268). Each
+    migration, v2 (5b) migrates v1, and v3 (O272) v2; saves (step 9) and bug reports come next. The body instance (5b)
+    rides inside a join line, so it is held by others too, with no older version to migrate yet; it is read at the
+    header's version, not its own inline one (boundaries.md §6.2; Wire S4). A join's binding table (agents part 1)
+    carries and is read at its own version (O268). Each
     repo-only format refuses an old version instead (scene v0 and v1, action limits v0 and v1, rig v0), with a test."""
     held = [f.name for f, _, _ in SAMPLES.values() if f.held_by_others]
     assert held == ["intent log", "body instance", "binding table"]
-    assert (INTENT_LOG.version, set(INTENT_LOG.migrations)) == (2, {0, 1})
+    assert (INTENT_LOG.version, set(INTENT_LOG.migrations)) == (3, {0, 1, 2})
     for fmt, _, _ in SAMPLES.values():
         assert fmt is INTENT_LOG or not fmt.migrations, fmt.name
     assert set(SCENE.refused) == {0, 1}

@@ -413,7 +413,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   7, checkpointed) at construction and at each restore; a join stamped for a tick past the checkpoint isn't in the
   resumed lineage. Replay reads stamped ids and runs no counter. A `join` carries the tick, id,
   `body_key` (`npc_lanes.md` §2), archetype, spawn, the body instance inline (read through its `Format`, at the header's version, §6.3), the binding table or
-  null, and `lanes`, its per-NPC lanes as `{name, key}` (`npc_lanes.md` §2); a `leave`, the tick and id. Stage 2: `bodies.md` §6.2.
+  null, and `lanes`, its per-NPC lanes (`npc_lanes.md` §2); a `leave`, the tick and id. Stage 2: `bodies.md` §6.2.
 - **Derived, never input:** receipts, refusal reasons, destroyed volume, `ModulatorResult`s, spec ids, provenance
   (within a segment, `ip_and_licensing.md` §6). Replay recomputes and digest-checks them.
 - **What is logged, kind by kind (foundations TB2-S2, DR-S8):**
@@ -464,8 +464,8 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   actor_id}`. The run seed is its own input, a whole number below 2⁵³ that a caller chooses (paired arms share it)
   or the host draws like `root_id` (`npcs_and_sem.md` §3.4); the workers'
   `PYTHONHASHSEED` is `(run_seed mod 4294967295) + 1`, the one seed in an environment.
-- **The SEM stimulus slots:** `lanes`, each row lane's key once, in name order, from the rows (null without), and in a
-  restored segment each standing per-NPC lane's `{name, key}`
+- **The SEM stimulus slots:** `lanes`, each row lane's key once, in name order, from the rows (null without), and `standing`,
+  a restored segment's per-NPC lanes as `{name, key}`
   (`npc_lanes.md` §5). Null until `phase1/agents`, then judged through the lane keys holding them, else reported:
   `stimulus_schema_version`, `rows` (by sorted name, with unit, site set and version), `binding_vocabulary`, `id_maps`,
   the `BoundFrame` version and `receipt_version` (§6.2 there). `constants` (K tolerance and its Ω error, the event byte

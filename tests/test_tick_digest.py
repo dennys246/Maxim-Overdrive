@@ -203,7 +203,7 @@ def test_a_region_an_imagine_record_names_moves_the_regions_member_in_its_tick()
     before = _members(sim)["regions"]
     assert imagine(sim, BOX, (2.4, 2.4, 0.0)).success
     assert _members(sim)["regions"] != before
-    restored = Simulation.restore(sim.checkpoint())
+    restored = Simulation.restore(sim.checkpoint(), tables={})
     assert [r.work for r in (sim.step(()), sim.step(()))] == [r.work for r in (restored.step(()), restored.step(()))]
 
 
@@ -224,7 +224,7 @@ def test_a_write_between_ticks_refuses_a_checkpoint_until_the_next_tick():
     sim.step(())  # the live run's member 4 follows: its key is the topology version, which the write moved
     checkpoint = sim.checkpoint()
     assert {m.name: m for m in checkpoint.members}["regions"] != before
-    restored = Simulation.restore(checkpoint)
+    restored = Simulation.restore(checkpoint, tables={})
     assert [r.work for r in (sim.step(()), sim.step(()))] == [r.work for r in (restored.step(()), restored.step(()))]
 
 

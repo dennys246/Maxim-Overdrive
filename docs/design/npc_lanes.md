@@ -23,24 +23,27 @@ What a lane does not cover is §7's.
 
 ## 2. Names and keys
 
-- **Every joined body has both lanes,** from its `join`'s tick through its `leave`'s (`sim_core.md` §14's standing
-  set), whether or not its `join` carries a binding table. A body with no table has an empty bound value list, so its
-  bound lane digests its receipts alone. A `join` stage 2 refuses opens no lanes, and replay compares its `lanes`
-  with none; nor does a `join` read from a log before v3 (`sim_core.md` §14 migrates it with `lanes` `[]`).
+- **Every joined body has both lanes,** for as long as `sim_core.md` §14's standing set holds it, whether or not its
+  `join` carries a binding table. A body with no table has an empty bound value list, so its bound lane digests its
+  receipts alone. A `join` stage 2 refuses opens no lanes, and replay compares its `lanes`
+  with none. A `join` read from a log before v3 (`sim_core.md` §14 migrates it with null `lanes`) opens its lanes in
+  the replaying world, which replay compares with nothing (O297).
 - **Names:** `<body_key>:bound` and `<body_key>:events`. A per-NPC lane's `body_key` is a `WireName` (printable ASCII,
-  no `:`); a `join` whose `body_key` is not one is refused `bad_identity_key` at stage 1. A row's name is a `WireName`
-  too, so no row lane's name holds a `:` and the two never collide. Lanes sort by their names' bytes.
+  no `:`); a `join` whose `body_key` is not one is refused `bad_identity_key` at stage 1, from a log before v3 too
+  (O297). A row's name is a `WireName` too, so no row lane's name holds a `:` and the two never collide. Lanes sort
+  by their names' bytes.
 - **The bound lane's key** is the document
   `{lane: "bound", npc_key, bound_frame_version, receipt_version, bindings_digest, producer, reduce_version, rows}`:
   `receipt_version` is the receipt vocabulary's (`sem_stimuli.md` §6.2); `bindings_digest` the binding table's
   (`stimuli.wire.bindings_digest`), null without a table; `producer` and `reduce_version` the world's producer (§4),
-  null without one; `rows` each distinct row the table binds as its row-lane key document (`sem_stimuli.md` §5: name,
-  `derivation_version`, producers), by name, empty without a table.
+  null without one; `rows` each distinct row the table binds that the world has (a `join` naming another is refused
+  at stage 2) as its row-lane key document (`sem_stimuli.md` §5: name, `derivation_version`, producers), by name,
+  empty without a table.
 - **The events lane's key** is `{lane: "events", npc_key, bound_frame_version, producer, events_version, producers}`,
   `producers` being the sorted `(law, version)` closure upstream of the fields the events read (none in v1).
 - **A `join` carries** `lanes`, `{name, key}` per lane in name order, each `key` the `sha256/c14n-1` digest of its key
   document (`core.digest`). A restored segment's header lists each standing per-NPC lane
-  alike (`boundaries.md` §6.3), and an agent home records its bound lane's key (`sem_stimuli.md` §5, D13).
+  alike, in `sem.standing` (`boundaries.md` §6.3), and an agent home records its bound lane's key (`sem_stimuli.md` §5, D13).
 - **A key changes** when any member does: a law upstream of a bound row, the table, a version, or the producer.
 
 ## 3. What each lane digests
@@ -108,6 +111,10 @@ anything from a life before a restart (`sem_stimuli.md` §4.5, §6.2), plus thos
   `agent_down` for an agent that failed before the merge. Their intents are never logged, so replay can't rebuild them:
   2 of the 9 v1 receipt kinds are never checked, and 2 more only in part. Known gap
   `stage-1-receipts-are-outside-replay`.
+- **An unpublished tick's receipts:** its window committed and no report came, so no lane digests that tick
+  (Determinism D-8).
+- **Per-site values:** the pooled values are digested, the per-site values they pool are not. Known gap
+  `per-npc-site-values-are-not-digested`.
 - **Heard speech** reaches an NPC through `step.heard` (`npcs_and_sem.md` §6.6), outside `BoundFrame`; it gets a lane
   when sound lands.
 - **Sub-quantum differences** (§1) and the float64 an NPC is pushed: a tier-2 rerun's bit-identity rests on the

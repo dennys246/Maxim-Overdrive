@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from simcore.core.intents import Ignite
+from simcore.core.intents import Ignite, Record
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.stimuli.lanes import LaneKey, Site, check_rows, lane_digest, lane_key
 from simcore.host.intent_log import encode_line, read_log
@@ -32,9 +32,16 @@ FIXTURE = Path(__file__).resolve().parent / "fixtures" / "formats" / "v1" / "lan
 TICKS = INTERVAL + 5  # past the second lane_chains line: ticks 1 and 101 carry them
 
 
-def _recorded(rows, ticks=TICKS) -> str:
+def _unjoined() -> dict[int, list[Record]]:
+    """The session's world acts alone (actor 9's strikes and imagined objects): no body joins, so every lane is a row
+    lane, and a row no table binds is unbound (`sem_stimuli.md` §5). A per-NPC lane is always bound (`npc_lanes.md`
+    §5): `test_agents_log` holds those."""
+    return {t: [r for r in records if r.actor_id == 9] for t, records in session().items()}
+
+
+def _recorded(rows, ticks=TICKS, schedule=None) -> str:
     tape = Tape()
-    run(recorder(start(rows=rows), tape), ticks, session())
+    run(recorder(start(rows=rows), tape), ticks, _unjoined() if schedule is None else schedule)
     return tape.text
 
 
@@ -79,9 +86,9 @@ def test_a_law_that_may_request_world_edits_is_upstream_of_every_field_topology_
 
 
 def test_the_shipped_world_builds_no_lane_and_a_probe_row_is_keyed_on_the_laws_upstream():
-    assert start().lanes == ()
+    assert start().lanes.rows == ()
     upstream = (("damage.loads", 1), ("damage.thermal", 1), ("heat", 1))  # damage through Topology's material (O195)
-    assert start(rows=(ProbeRow(),)).lanes == (LaneKey("probe", 0, upstream),)
+    assert start(rows=(ProbeRow(),)).lanes.rows == (LaneKey("probe", 0, upstream),)
 
 
 @pytest.mark.parametrize(
@@ -149,10 +156,10 @@ def test_the_format_fixture_pins_two_lanes_over_three_ticks():
     """DR N-new-1: each lane digest, chain, `lanes` and `lane_chains` in hex, from fixed values, one on a tie."""
     rows = (ProbeRow(name="a", quantum=0.5), ProbeRow(name="b", quantum=0.25))
     values = {1: ((1.0, 2.0), (0.125, 3.0)), 2: ((1.25, 2.0), (0.125, 3.0)), 3: ((1.25, 2.5), (0.5, -3.0))}
-    chains, ticks = Chains(("a", "b")), []
+    chains, ticks = Chains(("a", "b"), joins_carry_lanes=True), []
     for tick, per_row in values.items():
         digests = tuple((row.name, lane_digest(row, v)) for row, v in zip(rows, per_row, strict=True))
-        line = chains.advance(tick, digests)
+        line = chains.advance(tick, digests, {})
         pairs = None if line.lane_chains is None else {n: c.hex() for n, c in line.lane_chains}
         lanes = line.lanes.hex() if line.lanes else None
         ticks.append({"tick": tick, "digests": {n: d.hex() for n, d in digests}, "lanes": lanes, "lane_chains": pairs})
@@ -163,12 +170,18 @@ def test_the_format_fixture_pins_two_lanes_over_three_ticks():
 
 
 def test_a_log_lists_its_lanes_and_carries_chains_where_the_rule_puts_them():
-    lines = _lines(_recorded((ProbeRow(),)))
+    lines = _lines(_recorded((ProbeRow(),), schedule=session()))  # with joins and a leave, which move the standing set
     producers = [{"law": law, "version": 1} for law in ("damage.loads", "damage.thermal", "heat")]
     assert lines[0]["sem"]["lanes"] == [{"name": "probe", "derivation_version": 0, "producers": producers}]
     ticks = [line for line in lines if line.get("kind") == "tick_digest"]
     assert all(t["lanes"] for t in ticks)
-    assert [t["tick"] for t in ticks if t["lane_chains"]] == [1, 1 + INTERVAL]
+    moves = sorted({line["apply_tick"] for line in lines if line.get("kind") in ("join", "leave")})
+    due, last = [], None  # sim_core.md §14: the first published line, the first after a join or leave, then every 100
+    for t in ticks:
+        if last is None or t["tick"] in moves or t["tick"] - last >= INTERVAL:
+            due.append(last := t["tick"])
+    assert moves
+    assert [t["tick"] for t in ticks if t["lane_chains"]] == due
     assert read_log("".join(encode_line(line) for line in lines)).header.lanes == ("probe",)
 
 
@@ -191,7 +204,7 @@ def _edit(text: str, tick: int, **members) -> str:
         (2, {"lanes": None}, "carries its lanes"),
         (2, {"lane_chains": [{"name": "probe", "chain": "0" * 64}]}, "lane_chains ride"),
         (1, {"lane_chains": None}, "lane_chains ride"),
-        (1, {"lane_chains": [{"name": "other", "chain": "0" * 64}]}, "exactly the header's lanes"),
+        (1, {"lane_chains": [{"name": "other", "chain": "0" * 64}]}, "name every row lane"),
         (1, {"lane_chains": [{"name": "probe", "chain": "0" * 64}]}, "don't combine"),
         (2, {"lanes": "AB" * 32}, "64 lowercase hex"),
         (2, {"lanes": "ab"}, "64 lowercase hex"),
@@ -207,15 +220,15 @@ def test_the_reader_refuses_lane_members_out_of_place_or_form(tick, members, mat
 def test_the_reader_refuses_lanes_on_a_line_whose_header_lists_none_or_that_didnt_publish():
     with pytest.raises(Refused, match="carries none"):
         read_log(_edit(_recorded((), ticks=2), 2, lanes="0" * 64))
-    chains = Chains(("probe",))
+    chains = Chains(("probe",), joins_carry_lanes=True)
     with pytest.raises(Refused, match="carries none"):
         chains.placed(3, "unpublished", LaneLine(bytes(32)))
     chains.placed(3, "rolled_back", NO_LANES)  # null off a published line: no refusal
 
 
 def test_chains_refuse_a_report_whose_lanes_are_not_the_headers():
-    with pytest.raises(RuntimeError, match="the header lists"):
-        Chains(("probe",)).advance(1, (("other", bytes(32)),))
+    with pytest.raises(RuntimeError, match="the header's rows are"):
+        Chains(("probe",), joins_carry_lanes=True).advance(1, (("other", bytes(32)),), {})
 
 
 def test_the_writers_reserve_covers_a_tick_line_with_every_lanes_chain():
