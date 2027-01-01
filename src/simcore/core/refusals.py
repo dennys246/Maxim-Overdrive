@@ -6,9 +6,10 @@ Anything agent-facing (a modulator's error, later a receipt) answers with a code
 ``checks.shown`` bounds an echo but doesn't scrub it. The message stays on the exception for logs and tests.
 
 The enum is append-only: a code's value is its wire spelling and part of the intent log, so a code is never
-renamed, reused or removed (``tests/test_refusals.py`` pins every value in order). Codes are listed before they have
-a producer, so bodies (5) and fire (6) add producers, not codes; each such code's class names the step that brings
-its producer, and a test holds the class to the tree: a built code has a producer in ``src/``, a planned one none.
+renamed, reused, removed or moved (``tests/test_refusals.py`` pins every value in order; a code's place is its
+number in the tick digest, listed in ``docs/generated/digest_numbers.md``). Codes are listed before they have a
+producer, so bodies (5) and fire (6) add producers, not codes; each such code's class names the step that brings its
+producer, and a test holds the class to the tree: a built code has a producer in ``src/``, a planned one none.
 A code whose check is gone is ``RETIRED``, not removed: its value stays reserved, and nothing in ``src/`` produces it
 (``cutoff_truncates``, whose truncation bounds the validity floor replaced, O197 R6).
 """
