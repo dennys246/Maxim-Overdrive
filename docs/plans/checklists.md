@@ -337,7 +337,9 @@ Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodie
   Physics; owner, 2026-12-21).
 - **PR (4):** the header's version and vocabulary paired (Trust N3); `TickRule` admits by kind, not by word (Wire N1);
   the `bodies` members of `checkpoint.py` and `frames.py` typed, removing their `TEMPORARY(phase1/bodies)` markers
-  (Architecture S4, D5); the store writer scan (A3-S6) holds every writer of the body store (Architecture D4).
+  (Architecture S4, D5); the store writer scan (A3-S6) holds every writer of the body store (Architecture D4);
+  `Frame.bodies` made required and `part.py`'s default `BodiesPart` tables removed: no shipped code builds them, and
+  until then only `test_frames.py::test_the_feed_publishes_frames_in_order_only` covers them (6.0b PR (3) mini gate).
 - **The B5 budget pass:** the walk-grid cache rebuilt on a rollback, `Solids` built for a world with nothing to place,
   no A\* expansion cap below the grid's nodes, the predicate's cost per body, and `clear_calls` counting segments, not
   samples (Performance N1–N4, delta N2, N3).

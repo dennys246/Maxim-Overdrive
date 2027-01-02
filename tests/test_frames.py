@@ -126,9 +126,10 @@ def test_the_feed_publishes_frames_in_order_only():
     # One frame per tick at most, in tick order (sim_core.md §4): the next sequence stamped with no later tick is
     # refused, and a later tick is accepted.
     with pytest.raises(ValueError, match="can't follow tick 0"):
-        feed.publish(dataclasses.replace(first, cells=dataclasses.replace(first.cells, sequence=1)))
-    later = dataclasses.replace(first.cells, sequence=1, tick=1, time_us=100_000)
-    feed.publish(dataclasses.replace(first, cells=later))
+        feed.publish(frames.Frame(dataclasses.replace(first.cells, sequence=1), object_only=frozenset()))
+    feed.publish(
+        frames.Frame(dataclasses.replace(first.cells, sequence=1, tick=1, time_us=100_000), object_only=frozenset())
+    )
     assert feed.latest.tick == 1
 
 
