@@ -2,7 +2,8 @@
 whole.
 
 What a window holds, and who may write inside it, are its owner's (`simcore.core.grid.CellStore` and its gate,
-`simcore.core.writers.Gate`); this is only the protocol every window follows, so it lives once.
+`simcore.core.writers.Gate`; `simcore.core.fuel.FuelStore` and its draft); this is only the protocol every window
+follows, so it lives once.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ class WindowOwner[Saved]:
 
     def _refuse_a_second_owner(self) -> None:
         if self._open or self._held:
-            raise WindowClosed("the write window is already open: it has one owner at a time")
+            raise WindowClosed(f"{type(self).__name__}'s write window is already open: it has one owner at a time")
 
     @contextmanager
     def holding(self) -> Iterator[None]:
@@ -63,16 +64,16 @@ class WindowOwner[Saved]:
 
     def _open_window(self, writer: WriterToken | None) -> Saved:
         """Open for ``writer``; return what a rollback restores."""
-        raise NotImplementedError  # pragma: no cover - abstract: the cell store implements it (no abc in the core)
+        raise NotImplementedError  # pragma: no cover - abstract: each owner implements it (no abc in the core)
 
     def _prepare_commit(self) -> Callable[[], None]:
         """Build everything the commit installs (it may raise: nothing is committed yet); return the install step."""
-        raise NotImplementedError  # pragma: no cover - abstract: the cell store implements it (no abc in the core)
+        raise NotImplementedError  # pragma: no cover - abstract: each owner implements it (no abc in the core)
 
     def _roll_back(self, saved: Saved) -> None:
         """Restore what ``_open_window`` saved."""
-        raise NotImplementedError  # pragma: no cover - abstract: the cell store implements it (no abc in the core)
+        raise NotImplementedError  # pragma: no cover - abstract: each owner implements it (no abc in the core)
 
     def _close_window(self) -> None:
         """Release whatever only an open window holds, committed or not."""
-        raise NotImplementedError  # pragma: no cover - abstract: the cell store implements it (no abc in the core)
+        raise NotImplementedError  # pragma: no cover - abstract: each owner implements it (no abc in the core)

@@ -11,7 +11,7 @@ from maxim_overdrive import data
 from simcore.adapters.loaders import read_recipe_documents, read_yaml
 from simcore.core.chemistry import CHEMISTRY, Chemistry
 from simcore.core.config import T3
-from simcore.core.fuel import FuelStore, Tables
+from simcore.core.fuel import FuelDraft, FuelStore, Tables
 from simcore.core.fuel_catalogue import RECIPE, FuelCatalogue, Recipe
 from simcore.core.fuel_rows import component_order
 from simcore.core.inputs import WorldDocuments
@@ -52,6 +52,11 @@ def fuelled_documents(fuel: Sequence[dict[str, object]]) -> WorldDocuments:
 
 def empty_store(limits: WorldLimits = LIMITS) -> FuelStore:
     return FuelStore(Tables.empty(len(COMPONENTS)), limits=limits, components=COMPONENTS)
+
+
+def draft_of(store: FuelStore) -> FuelDraft:
+    """A draft of ``store``'s tables that no window holds, for tests of a draft's own rules: it changes no store."""
+    return FuelDraft(store.tables, store.snapshot().limits, store.components)
 
 
 # A rod standing on the alley's floor against wall_south's face (y = 0.4 m): its box spans x 1.98 to 2.02 m and y 0.40

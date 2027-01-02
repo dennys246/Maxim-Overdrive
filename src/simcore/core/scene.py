@@ -449,9 +449,10 @@ class Scene:
         catalogue: FuelCatalogue | None = None,
         fuel: FuelDraft | None = None,
     ) -> MaterialGrid:
-        """The grid the scene paints at ``dx_m``, its fuel entries inserted into ``fuel`` (the store's draft, which
-        the caller commits) after every paint, in entry order, in the same construction batch (fire_solid §1.4).
-        A scene with fuel entries needs the catalogue and the draft; one without takes neither."""
+        """The grid the scene paints at ``dx_m``, its fuel entries inserted into ``fuel`` (the draft of the store's
+        window the caller holds, `FuelStore.drafting`) after every paint, in entry order, in the same construction
+        batch (fire_solid §1.4). A scene with fuel entries needs the catalogue and the draft; one without takes
+        neither."""
         for p in self.primitives:
             if p.material not in materials:
                 raise Refused(

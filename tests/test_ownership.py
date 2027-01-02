@@ -474,6 +474,7 @@ WINDOW_OWNERS = {
     "simcore/core/simulation.py::Simulation._run": "the tick's one window: its records, then physics",
     "simcore/core/world.py::World.writing": "the world's window opens the grid's",
     "simcore/core/scene.py::constructing": "construction (Scene.build is its shipped caller)",
+    "simcore/core/fuel.py::FuelStore.drafting": "the fuel store's window, held by the world's and construction's",
 }
 
 
@@ -679,9 +680,19 @@ def test_the_reexport_scan_catches(line):
 
 
 def test_the_world_window_has_one_owner_at_a_time_too():
+    # 6.0b PR (4a): the world's window opens the fuel store's first, so that store refuses a nested world window before
+    # the grid is asked; the grid's own refusal of a second holding is held below (4a's round 1: E1, D2, W1, A5).
     w = _world()
-    with w.writing(cells=False), pytest.raises(WindowClosed, match="one owner at a time"), w.writing(cells=False):
+    # The fuel store's refusal, not the grid's (4a's delta 1, Executor N2).
+    refused = "FuelStore's write window is already open"
+    with w.writing(cells=False), pytest.raises(WindowClosed, match=refused), w.writing(cells=False):
         pass  # pragma: no cover - the nested window is refused before its body runs
+
+
+def test_the_grid_refuses_a_second_holding_while_one_is_held():
+    g = _world().grid
+    with g.holding(), pytest.raises(WindowClosed, match="MaterialGrid's write window is already open"), g.holding():
+        pass  # pragma: no cover - the second holding is refused before its body runs
 
 
 # B43: inputs never write outcomes. The applier appends a record's inputs (a heat source, a load) and the laws resolve
@@ -792,6 +803,13 @@ OWNED_CALLS = {
     "claim": set(TOKENS.values()),
     "constructing": {"simcore/core/scene.py"},
     "adopt": {"simcore/core/simulation.py"},  # only a simulation adopts cells: a stray adoption orphans them (D4-N4)
+    # fire_solid §1.1 (review Ad1): the fuel store's window is the world's and construction's; code that kept a store
+    # it handed to a world and opened its window would commit fuel outside the world's one rollback.
+    "drafting": {"simcore/core/world.py", "simcore/core/world_of_inputs.py"},
+    # Review Ar5: construction as a whole and a restore's document check are the simulation's alone (and their module's
+    # own `__all__` names them).
+    "constructed": {"simcore/core/simulation.py"},
+    "check_documents": {"simcore/core/simulation.py"},
 }
 
 
@@ -803,13 +821,35 @@ def _named(node: ast.AST) -> str | None:
     return node.name if isinstance(node, ast.alias) else None
 
 
+def _referenced(node: ast.AST) -> str | None:
+    """The name a node reaches an owned call by: a call's, an attribute's, a bare name's, an import's, or a string that
+    is exactly the name (``getattr(store, "drafting")``), so an alias or a bound reference is found as a call is
+    (4a's round 1, Architecture A4, Wire W5)."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return _named(node)
+
+
+def _exported(tree: ast.Module) -> set[int]:
+    """The string nodes of a module's own ``__all__``: a declaration of what it defines, not a reach for an owned
+    call, so a module that defines one is not made its owner (4a's delta 1, Architecture N-A2, Executor N3)."""
+    return {
+        id(element)
+        for statement in tree.body
+        if isinstance(statement, ast.Assign) and any(_named(t) == "__all__" for t in statement.targets)
+        for element in ast.walk(statement.value)
+        if isinstance(element, ast.Constant) and isinstance(element.value, str)
+    }
+
+
 def token_uses(rel: str, source: str) -> list[str]:
     found = []
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Call):
-            name = _named(node.func)
-            if name in OWNED_CALLS and rel not in OWNED_CALLS[name]:
-                found.append(f"{rel}:{node.lineno}: calls {name}")
+    tree = ast.parse(source)
+    exported = _exported(tree)
+    for node in ast.walk(tree):
+        name = None if id(node) in exported else _referenced(node)
+        if name in OWNED_CALLS and rel not in OWNED_CALLS[name]:
+            found.append(f"{rel}:{getattr(node, 'lineno', 0)}: reaches {name}")
         held = _named(node)
         if held in TOKENS and TOKENS[held] != rel:
             found.append(f"{rel}: uses {held}")
@@ -850,8 +890,38 @@ def test_each_owned_call_is_made_by_one_of_its_owners(name):
         # 5b PR 3: a body module that narrows the store itself writes as any law it names.
         ("simcore/core/body/stage2.py", "from simcore.core import physics\nT = physics._STORE_TOKEN\n"),
         ("simcore/core/body/needs/run.py", "from simcore.core.writers import claim\nT = claim('store')\n"),
+        # 6.0b PR (4a): an actor opening the fuel store's window; a module constructing a world or judging documents.
+        ("simcore/core/applier.py", "def f(w):\n    with w._fuel.drafting() as d:\n        pass\n"),
+        ("simcore/core/checkpoint.py", "from simcore.core import world_of_inputs\nW = world_of_inputs.constructed()\n"),
+        ("simcore/core/body/held.py", "from simcore.core.world_of_inputs import check_documents\ncheck_documents()\n"),
+        # 4a's round 1, Architecture A4, Wire W5: the same reached by an alias, a bound reference or a name in a string.
+        ("simcore/core/applier.py", "def f(s):\n    opens = s.drafting\n    with opens():\n        pass\n"),
+        ("simcore/core/applier.py", "def f(s):\n    with getattr(s, 'drafting')():\n        pass\n"),
+        ("simcore/core/checkpoint.py", "from simcore.core.world_of_inputs import constructed as build\n"),
+        # 4a's delta 1, Architecture N-A2: the module that defines `constructed` exports it; a call there still reaches.
+        ("simcore/core/world_of_inputs.py", "__all__ = ['constructed']\ndef f():\n    return constructed()\n"),
+        # 4a's delta 2, Concurrency N4: only `__all__`'s strings are exempt, not a call written inside it.
+        ("simcore/core/applier.py", "__all__ = [str(constructed())]\n"),
     ],
-    ids=["g3", "g4", "claim", "import-token", "construct", "law-token", "adopt", "store-token", "store-claim"],
+    ids=[
+        "g3",
+        "g4",
+        "claim",
+        "import-token",
+        "construct",
+        "law-token",
+        "adopt",
+        "store-token",
+        "store-claim",
+        "fuel-window",
+        "constructed",
+        "check-documents",
+        "bound",
+        "getattr",
+        "alias",
+        "definer",
+        "in-all",
+    ],
 )
 def test_the_token_scan_catches(rel, planted):
     assert token_uses(rel, planted), planted

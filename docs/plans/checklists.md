@@ -442,19 +442,35 @@ For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd
   and components outside member 10 (Dr3), `Tables` rebuilt without a stored overlap index (Tr3), and a `Tables`
   with malformed columns refused, coded, before the store is built (Tr4's rest). It builds `Checkpoint` and each
   `Member` itself, so restore never compares through an `__eq__` or a `check` the stored data brings (Tx3).
-- **PR (4), the composed window (O290; Ao1, To1):** the world-level window (fire_solid §1.1) takes the fuel store,
-  with a rollback across both stores, and an ownership scan holds `FuelStore.commit`'s callers to it (today one,
-  `world_of_inputs.constructed`), and `world_of_inputs.constructed`'s and `check_documents`' callers to `Simulation`
-  (review Ar5, Ax1). The raw-4 round's other deferrals here (`raw4_fold.md`): an insert into a store restored
-  without documents meets Dr3 and Tr3, and its world may lack the ambient cap (Tr6); restore's type checks move to
-  `Checkpoint.check` with the next part's (Ar4); the window, not `FuelStore.commit`, decides whether a draft whose
-  window rolled back commits (Tx1). Until then code
-  that builds a store, hands it to a world and keeps it can commit outside the window, and no scan sees it (ruff's
-  SLF001 already keeps other code off `World._fuel`; Ad1).
-- **PR (4), `imagine` and the variants:** a spec passes the range check before its object is built, or a size past
+- **PR (4a), the composed window (O290; Ao1, To1; owner, 2027-01-02, split PR (4) in two):** the store's window,
+  `FuelStore.drafting`, replaces its public `draft` and `commit`: it commits its own draft only if its body returns, one
+  at a time, so a rolled-back draft never commits later (Tx1). `World.writing` holds it around the grid's window and
+  construction around its own; `tests/test_ownership.py` holds its callers to those two, and `constructed`'s and
+  `check_documents`' to `Simulation` (Ad1, Ar5, Ax1; a module's own `__all__` is no reach, 4a's delta 1, Architecture
+  N-A2). The world's window hands its draft to no one yet: 4b's `imagine` is its first writer. Ar4's rest keeps its
+  trigger (the next part's type check, or the size lint).
+- **The store's state, beyond its source scan (4a's delta 3; stopped there by the coordinator's stop rule,
+  2027-01-02):** `test_the_stores_tables_and_version_change_only_in_its_commit` holds `fuel.py` alone. Open, each with
+  no writer today: another module writing the store's fields by reflection (`vars(store).update(...)`,
+  `store.__dict__[...]`, `object.__setattr__`), which ruff's SLF001 does not flag (Executor E7, Wire W3-1); a string
+  `getattr` written inside `__all__`, which ruff's PLE0604 and B009 refuse in the gate (Executor E8); a store method
+  calling its window's hooks directly, past the one-owner check, which still changes tables only through
+  `FuelDraft.append` and Topology's token (Wire delta 3, not raised); and a name computed at run time. Trigger: PR (4b),
+  when `imagine` becomes the store's first writer beyond construction: scan all of `src/` then, with a per-module
+  allowlist.
+- **PR (4b), inserts into a restored store (`raw4_fold.md`):** an `imagine` into a store restored without documents
+  meets Dr3 and Tr3, and its world may lack the ambient cap (Tr6).
+- **PR (4b), the world window's first writer (4a's round 1):** a `Simulation.step` that rolls back and retries while its
+  fuel draft holds an insert leaves the store, its version and the digests as an uninterrupted run's (D1; its reader's
+  probe, as run on 4a's folded code, is a verified candidate: `reviews/fuel_objects/window_4a_delta1_determinism.md`,
+  "The probe, for 4b"). An asynchronous interrupt between the grid's commit and the fuel's would leave a region whose
+  rows never landed; the sources share the gap today (D's note): say whether that is accepted or closed. With its first
+  writer, `World.writing` yields the fuel draft, and the tests that reach the draft by wrapping `FuelStore.drafting`
+  (`_six_sticks_world`) take it from there instead (O301; 4a's delta 1, Architecture N-A4).
+- **PR (4b), `imagine` and the variants:** a spec passes the range check before its object is built, or a size past
   the range reaches `node_thicknesses_m`'s invariant (Trust delta); a recipe with a variant whose loading isn't
   written tests `initial_density`'s default (E7).
-- **PR (4), the fuel refusal codes' numbers:** a code's number in member 5 is its place in `RefusalCode`
+- **PR (4b), the fuel refusal codes' numbers:** a code's number in member 5 is its place in `RefusalCode`
   (`tick_digest.REFUSAL_NUMBER`). The merge of #198 into #200 put main's `bindings_invalid` (65) before the nine
   fuel codes, which moved to 66–74; none had reached main, and no tick could yet record one. `imagine`d fuel makes
   them tick-recordable. Until #200 is on main, main's codes go before them in any merge; once it is, their numbers
@@ -472,13 +488,14 @@ From 6.0b PR (3), for 6.1:
 - **No shipped fuel before PR (3)** (the coordinating session, 2027-01-01): the first shipped placement of fuel, a
   scene with `fuel:` entries or PR (4)'s `imagine`, lands after PR (3), which refuses acts and readings on objects
   and keeps them out of `kindle`'s targets (delta NIT-1).
-- **Mid-tick fuel** (review D2, E5), for PR (4): `_check_region`, `_on_region`, `Frame.object_only` and `_body_act`'s
-  kindle exclusion read the committed store, so a fuel object inserted this tick is `region_gone`, owns by its box and
-  can be a kindle's target until the tick ends (delta 3, SF1). Read the draft's tables once `imagine` inserts fuel
-  mid-tick. Then a tick whose publication raises leaves the last frame behind its store: restore still accepts it when
-  the object's region was named in that tick too, since the frame doesn't name it, and refuses it when the region was
-  named earlier (delta DW-2; delta 2, N-1). An entity or instrument built before its region gained an object row keeps
-  reading cells (review W-4): decide both with it.
+- **Mid-tick fuel** (review D2, E5; 4a's round 1, C1, A2), for PR (4b): `_check_region`, `_on_region`,
+  `Frame.object_only` and `_body_act`'s kindle exclusion read the committed store, so a fuel object inserted this tick
+  is `region_gone`, owns by its box and can be a kindle's target until the tick ends (delta 3, SF1). Read the draft's
+  tables once `imagine` inserts fuel mid-tick (owner, O301: option (b); trigger PR (4b); test it there on the real
+  path, an `imagine` that inserts and a read in the same tick, never a planted draft). Then a tick whose publication raises leaves the last frame behind its
+  store: restore still accepts it when the object's region was named in that tick too, since the frame doesn't name
+  it, and refuses it when the region was named earlier (delta DW-2; delta 2, N-1). An entity or instrument built
+  before its region gained an object row keeps reading cells (review W-4): decide both with it.
 - **`held.M_PER_MM` reads backwards** (delta 6, N1): it holds millimetres per metre. Rename it when 6.1b rewrites
   `held.kindle`'s sphere deposit, which is its one reader.
 - **Kindle's target** (review E1, T3): PR (3) keeps object-only regions out of `kindle.target`'s candidates and refuses
