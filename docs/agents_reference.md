@@ -51,6 +51,39 @@ remote gate passes `PATH`, `HOME`, `LANG` and `GODOT` but not `CHROME`, so the m
 On a Linux whose AppArmor restricts user namespaces (Ubuntu 23.10 and later), Chrome's sandbox can't start until
 `ci/chrome_apparmor.sh install <binary>` grants that one binary a namespace; CI runs it, and so must any such machine.
 
+The gate's sealed-set tests need the pinned age (`ci/age.env`, B95): install it once per machine with
+`ci/install_age.sh "$HOME/.cache/maxim-overdrive/age/<AGE_VERSION>"`, where `scripts/age_cli.py` looks by default, or
+set `AGE`.
+
+### The sealed set's key
+
+The spec generator's sealed test set (AGENTS.md, "Sealed sets stay unread") is sealed by the owner into one age
+archive, `spikes/specgen1b/sealed/test.tar.age`, with its `manifest.json` beside it (owner, 2026-12-30). Only the
+owner's two commands read it, each run by the owner in their own terminal and printing counts and digests alone:
+`scripts/score_sealed.py` and `scripts/seal_set.py`. No session runs either, and no session can decrypt the archive:
+
+- **The owner's key** is a Secure Enclave key that asks for Touch ID at every decryption and can't leave the Mac
+  that made it: `brew install age age-plugin-se`, then
+  `age-plugin-se keygen --access-control=any-biometry -o ~/.agents/keys/sealed-se.txt`. That file holds only a
+  reference to the enclave's key, so it is no secret, but it decrypts nothing on another machine and nothing
+  without the owner's finger. Its `age1se1...` public key is a recipient.
+- **The recovery key** is an ordinary age identity encrypted with a passphrase and kept offline, on the external
+  drive, for a lost or replaced Mac: `age-keygen | age -p -o <drive>/sealed-recovery.age` (the public key is printed;
+  it is the second recipient). Scoring with it asks for the passphrase first:
+  `scripts/score_sealed.py --identity <drive>/sealed-recovery.age`, never `age -d` on the file, which prints the key.
+- **Sealing**, once, in the sealing branch's worktree (both commands refuse a shell with no terminal, as a
+  session's is): `scripts/score_sealed.py --baseline` splits the corpus fixture into the gate's half and the
+  set's (`tests/fixtures/imagination/sealed_verdicts.json`), refusing unless the halves make the old fixture; commit
+  that, then `scripts/seal_set.py --recipient <age1se1...> --recipient <age1...>` encrypts the set, writes the
+  archive and manifest and stages the plaintext's removal, for the owner to commit. It refuses a file in the set that
+  git ignores, which its removal would leave in the clear, and a set it could not read back.
+- **Scoring**, whenever the validator changes or before a rescore:
+  `scripts/score_sealed.py --identity ~/.agents/keys/sealed-se.txt` (Touch ID) checks the archive against its
+  manifest and the set's verdicts against their baseline.
+
+This stops an accidental read, by an agent or an ordinary gate run. It is not secrecy: the repository is public and
+its history keeps the plaintext (known gap `sealed-set-plaintext-in-public-history`).
+
 ## Layout
 
 - `src/simcore/`: the engine, in layers that import only downward (`docs/design/boundaries.md` O24; the contracts are
