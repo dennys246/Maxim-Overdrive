@@ -152,12 +152,10 @@ fresh cache was clean, so the worktree's `.mypy_cache` was cleared.
 
 ## The owner's rulings, delta round 3 and its fold
 
-The owner ruled on four points (2027-01-01, relayed by the coordinating session): §3.1's guard wording, kindle's
-option (a), `to_maxim_entity` refusing, and O299 point 3's scope. O299's ten points and point 8 stay pending. The
-fold's kindle change reached `body/held.py`, `target`'s only caller, by one parameter. DW-4 was settled on the
-*author*'s reading of the entity ruling: `region_parts` refuses through its builders. The coordinator puts both before
-the owner. Bio N3 was folded into OD-C19's row on the coordinator's word. One reader (Executor and Architecture)
-reviewed the fold: `occupancy_delta3_rulings.md`, no BLOCKER; every action below is the *author*'s claim.
+The owner ruled (2027-01-01, relayed): §3.1's guard wording, kindle's option (a), `to_maxim_entity` refusing, O299
+point 3's scope. The kindle change reached `body/held.py` by one parameter, and DW-4 was settled by `region_parts`
+refusing; the owner accepted both. Bio N3 went into OD-C19's row. One reader reviewed the fold
+(`occupancy_delta3_rulings.md`), no BLOCKER; every action below is the *author*'s claim.
 
 | Id | Severity | Author's action |
 |---|---|---|
@@ -172,14 +170,13 @@ reviewed the fold: `occupancy_delta3_rulings.md`, no BLOCKER; every action below
 The owner ruled again (2027-01-01, relayed): "agreed with your recommendations overall" (O299's ten points, floats for
 point 8, the guard's four bounds) and "agreed, refuse for now and find out what 6.1 does" (a kindle point inside a fuel
 object is refused until 6.1b). The author chose `object_only_region`, field `point_mm`, in `held._target` before the
-candidate search. One reader reviewed it: `occupancy_delta4_refuse.md`, no BLOCKER; every action below is the
-*author*'s claim.
+candidate search. One reader reviewed it (`occupancy_delta4_refuse.md`), no BLOCKER; actions are the *author*'s.
 
 | Id | Severity | Author's action |
 |---|---|---|
 | SF1 | SHOULD-FIX | the *author*'s test had sidestepped it. A kindle's whole-mm point is now judged by `fuel_geometry.holds_um`, exact in integers (`fuel.object_shape` feeds both it and `object_holds`); the test kindles exactly on the rod's side, twice, and `holds_um` has its own test. Put back to the float test, the two rim cases go red; with `<` for `<=`, three go red |
 | NIT 1 | NIT | a `TEMPORARY(phase1/torch-pilot)` marker on the refusal, and `kindle.py`'s marker names it, so 6.1b's removal is linted |
-| NIT 2 | NIT | the test also holds the restrike ready ticks unchanged; a spent charge stays unobservable while the torch has no consumable |
+| NIT 2 | NIT | the test also holds the restrike ready ticks; a spent charge stays unobservable while the torch has no consumable |
 
 ## Delta round 5, the owner's docs rulings and the fold
 
@@ -188,8 +185,15 @@ NIT 1 and NIT 2 to **fixed**. Its own findings, with the *author*'s actions:
 
 | Id | Severity | Author's action |
 |---|---|---|
-| SF1 | SHOULD-FIX | the reader's assertions: a rod's end face, an x-axis cylinder at negative coordinates, a y-axis one; a strict span and an axis fixed at z now go red |
+| SF1 | SHOULD-FIX | the reader's assertions (an end face, x- and y-axis cylinders, negative coordinates); a strict span or an axis fixed at z goes red |
 | NIT 1 | NIT | `fuel.object_shapes` builds the object-only names and their shapes in one pass, so `_target` has no unreachable None |
 
 The owner's docs rulings ("agreed with your recommendations on both"): a Known gap, no spread between objects in
-Phase 1; §3.3 and hot-gas preheating are 6.2's (`fire_model.md` §10.2), which `subcell_solids.md` §5.2 now links to.
+Phase 1; §3.2's front, §3.3 and hot-gas preheating are 6.2's (`fire_model.md` §10.2), which `subcell_solids.md` §5.2
+now links to.
+
+## Delta round 6
+
+One reader (Executor) read delta 5's fold (`occupancy_delta6.md`): no BLOCKER, and delta 5's SF1 and
+NIT 1 **fixed**. The *author* folded N2 (§7.3's rewrap) and N3 (a test over three and six objects), and made N1
+(`M_PER_MM`'s name) a checklist line for 6.1b.

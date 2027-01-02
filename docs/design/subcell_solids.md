@@ -259,9 +259,10 @@ interim row applies.
 ### 7.3 Readings
 
 - **`frames.QUANTITIES` keeps its cell meaning,** pinned by test. A mixed region reduces over its cells only.
-- **An object-only region is refused,** as `fire_solid.md` §2 has it for fuel: never 0.0 and never NaN. A region that becomes object-only during play is refused from that step, and an
-  already-built `RegionInstrument` reports it as unavailable, never raising into Maxim (§13). So the bridge's
-  surface, `QUANTITIES` and the affordances are unchanged (D36 (2)).
+- **An object-only region is refused,** as `fire_solid.md` §2 has it for fuel: never 0.0 and never NaN. A region that
+  becomes object-only during play is refused from that step, and an already-built `RegionInstrument` reports it as
+  unavailable, never raising into Maxim (§13). So the bridge's surface, `QUANTITIES` and the affordances are unchanged
+  (D36 (2)).
 - **Object readings get new names on a lab surface,** under `tests/` or a lab builder, never in `QUANTITIES` or on an
   NPC builder. They reduce over cells by flat index, then objects by key, by `bincount`.
 

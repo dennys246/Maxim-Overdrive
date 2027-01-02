@@ -32,7 +32,7 @@ from simcore.core.regions import Region
 from simcore.core.scene import constructing
 from simcore.core.simulation import Simulation
 from tests._cells import paint
-from tests._fuel import fuelled_sim, rod
+from tests._fuel import SIX_STICKS, fuelled_sim, rod
 from tests._log import act as body_act
 from tests._log import join
 from tests._sim import SteppingPort, act, world_of
@@ -249,9 +249,19 @@ def test_a_kindle_never_targets_an_object_only_region() -> None:
     tables = world_of(sim).fuel.tables
     assert fuel.object_shape(tables, regions["rod"].id) == Cylinder(2, (400_000, 900_000), (2_000_000, 420_000), 20_000)
     assert fuel.object_shape(tables, regions["wall_south"].id) is None  # a cell region: no object row
+
+
+@pytest.mark.parametrize("fuel_entries", [[rod(), BOARD, DOWEL], SIX_STICKS], ids=["rod, board, dowel", "six sticks"])
+def test_object_shapes_names_every_object_only_region_with_its_own_shape(fuel_entries: list[dict[str, object]]) -> None:
+    """``fuel.object_shapes`` (delta 5, NIT 1; delta 6, N3): exactly the object-only regions, in name order, each with
+    the shape ``object_shape`` gives its region."""
+    sim = fuelled_sim(fuel_entries)
+    regions, tables = world_of(sim).grid.regions, world_of(sim).fuel.tables
     shapes = fuel.object_shapes(tables, regions)
-    assert set(shapes) == objects
-    assert shapes["rod"] == fuel.object_shape(tables, regions["rod"].id)
+    assert list(shapes) == sorted(sim.frames.latest.object_only)
+    assert len(shapes) == len(fuel_entries)
+    for name, shape in shapes.items():
+        assert shape == fuel.object_shape(tables, regions[name].id), name
 
 
 def _crouched_beside_the_rod() -> Simulation:

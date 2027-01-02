@@ -477,6 +477,8 @@ From 6.0b PR (3), for 6.1:
   the object's region was named in that tick too, since the frame doesn't name it, and refuses it when the region was
   named earlier (delta DW-2; delta 2, N-1). An entity or instrument built before its region gained an object row keeps
   reading cells (review W-4): decide both with it.
+- **`held.M_PER_MM` reads backwards** (delta 6, N1): it holds millimetres per metre. Rename it when 6.1b rewrites
+  `held.kindle`'s sphere deposit, which is its one reader.
 - **Kindle's target** (review E1, T3): PR (3) keeps object-only regions out of `kindle.target`'s candidates and refuses
   a point a fuel object's shape holds, `object_only_region`, rather than passing it to the cell region behind (owner,
   2027-01-01; delta 3, NIT 1); 6.1b's `torch_pilot.md` §3 rule replaces both and judges an object's own face.
