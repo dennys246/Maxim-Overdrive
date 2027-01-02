@@ -1,7 +1,8 @@
 """The gate registry's rows for the agent line (agent_channel.md; agents part 2 onward), so no part grows
 ``gate_rows.py``: ``lint_gates.py`` merges them with its table and refuses a row both define. Part 2's are
 ``data/agents/``'s gate and formats, and the worker's own gate, its argv and its surroundings (agent_channel.md §1);
-the channel's codec is part 3's.
+the channel's codec is part 3's; part 4's are the log's SEM side: the pid, the lane names, a restored segment's
+standing lanes and log v2's migration.
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ _UNITS = "tests/test_agents_worker_units.py"
 _FMT = "tests/test_formats.py"
 _STIM = "tests/test_stimuli_wire.py"
 _ROWS = "tests/test_stimuli_rows.py"
+_AGLOG = "tests/test_agents_log.py"
+_LOG = "tests/test_intent_log.py"
 _REPEATED = "partial: a repeated key is refused by the codec that parses its document (agent line part 3), not here"
 
 AGENT_GATE_MODULES = (
@@ -26,6 +29,8 @@ AGENT_GATE_MODULES = (
     "src/simcore/core/stimuli/schema.py",
     "src/simcore/core/stimuli/receipts.py",
     "src/simcore/core/stimuli/timing.py",
+    "src/simcore/core/stimuli/lane_names.py",
+    "src/simcore/host/intent_log_v2.py",
 )
 
 AGENT_GATES: dict[str, Gate] = {
@@ -113,4 +118,25 @@ AGENT_GATES: dict[str, Gate] = {
     # tick, refused at L_us < 1 or at an applied tick of 2**53
     "src/simcore/core/stimuli/receipts.py::receipt_kind": Gate(_V, _ROWS, "no input"),
     "src/simcore/core/stimuli/timing.py::apply_tick": Gate(_V, _ROWS, "meets"),
+    "src/simcore/core/stimuli/receipts.py::logged_receipt": Gate(_V, _AGLOG, "no input"),
+    # part 4 (O271, O272): record v2's pid, held to its grammar on every record line; a lane's name, read on every
+    # tick line and header; log v2's header migrated to v3, its dropped hash seed checked, then held to v2's one form
+    "src/simcore/core/intents.py::check_pid": Gate(_V, _AGLOG, "meets"),
+    **{
+        f"src/simcore/core/stimuli/lane_names.py::{n}": Gate(_V, _AGLOG, "meets")
+        for n in ("LaneName", "LaneName.convert", "NpcLaneName", "NpcLaneName.convert", "lane_names")
+    },
+    **{
+        f"src/simcore/core/stimuli/lane_names.py::{n}": Gate(_V, _AGLOG, "no input")
+        for n in ("LaneName.bad", "NpcLaneName.bad", "per_npc")
+    },
+    "src/simcore/host/intent_log_v2.py::from_v2": Gate(_V, _LOG, "meets"),
+    "src/simcore/host/intent_log_v2.py::to_v2": Gate(_V, _LOG, "no input"),
+    "src/simcore/core/lines.py::Join.stamped": Gate(_V, _AGLOG, "meets"),  # each lane's name and key checked
+    **{f"src/simcore/host/log_header.py::{n}": Gate(_V, _LOG, "no input") for n in ("Forms", "Header.forms")},
+    "src/simcore/host/log_header.py::Header.standing": Gate(_V, _AGLOG, "no input"),
+    **{
+        f"src/simcore/host/lane_chains.py::{n}": Gate(_V, _AGLOG, "no input")
+        for n in ("Chains.names", "Chains.saw", "moved")
+    },
 }

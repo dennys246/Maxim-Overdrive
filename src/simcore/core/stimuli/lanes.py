@@ -30,7 +30,7 @@ from simcore.core.converters import WireName
 from simcore.core.grid import MaterialGrid
 from simcore.core.law import Law
 
-__all__ = ["LaneKey", "Row", "Site", "check_rows", "lane_digest", "lane_key"]
+__all__ = ["LaneKey", "Row", "Site", "check_rows", "count_quanta", "lane_digest", "lane_key", "producers_of"]
 
 
 @dataclass(frozen=True)
@@ -89,7 +89,14 @@ def _writes(law: Law) -> set[str]:
 
 def lane_key(row: Row, laws: Sequence[Law]) -> LaneKey:
     """``row``'s key under ``laws``: every law that writes what the row reads, or what such a law reads, and so on."""
-    wanted, found = set(row.reads), dict[str, int]()
+    return LaneKey(row.name, row.derivation_version, producers_of(row.reads, laws))
+
+
+def producers_of(reads: Sequence[str], laws: Sequence[Law]) -> tuple[tuple[str, int], ...]:
+    """The sorted ``(law, version)`` closure upstream of ``reads`` under ``laws``: every law that writes what is read,
+    or what such a law reads, and so on (O195, O269). A row's lane key holds it, and so does each per-NPC lane's key
+    for the rows its table binds (`npc_lanes.md` §2)."""
+    wanted, found = set(reads), dict[str, int]()
     grew = True
     while grew:
         grew = False
@@ -98,7 +105,7 @@ def lane_key(row: Row, laws: Sequence[Law]) -> LaneKey:
                 found[law.name] = law.version
                 wanted |= set(law.reads or ()) | set(law.store_reads)  # a store law's reads are its store_reads (O269)
                 grew = True
-    return LaneKey(row.name, row.derivation_version, tuple(sorted(found.items())))
+    return tuple(sorted(found.items()))
 
 
 def check_rows(rows: Sequence[Row]) -> None:
@@ -121,7 +128,8 @@ def check_rows(rows: Sequence[Row]) -> None:
             raise ValueError(f"row {row.name} repeats a site key")
 
 
-def _quanta(value: float, quantum: float, where: str) -> int:
+def count_quanta(value: float, quantum: float, where: str) -> int:
+    """``value`` as a whole count of ``quantum``, ties to even: how every lane digests a value (§5)."""
     if not math.isfinite(value):
         raise ValueError(f"{where} is {value}: a lane digests finite values only")
     count = value / quantum
@@ -138,6 +146,6 @@ def lane_digest(row: Row, values: Sequence[float]) -> bytes:
     data = bytearray()
     for i in order:
         key = row.sites[i].key.encode("utf-8")
-        count = _quanta(float(values[i]), row.quantum, f"row {row.name} at {row.sites[i].key}")
+        count = count_quanta(float(values[i]), row.quantum, f"row {row.name} at {row.sites[i].key}")
         data += struct.pack("<Q", len(key)) + key + struct.pack("<Qq", i, count)
     return hashlib.sha256(data).digest()

@@ -279,9 +279,10 @@ def test_only_layer_6_the_stimuli_and_the_adapters_may_import_the_body():
     protected = _contracts()["body-protected"]
     assert (protected["type"], protected["protected_modules"]) == ("protected", ["simcore.core.body"])
     allowed = protected["allowed_importers"]
-    layer_6 = ["simcore.core.simulation", "simcore.core.applier", "simcore.core.frames"]
+    layer_6 = ["simcore.core.simulation", "simcore.core.applier", "simcore.core.frames"]  # and simulation's batch half
     # O221 R5: the world's inputs build a body's content from its formats, and a join line reads its instance's
-    with_readers = [*layer_6, "simcore.core.stimuli", "simcore.adapters", "simcore.core.inputs", "simcore.core.lines"]
+    readers = ["simcore.core.stimuli", "simcore.adapters", "simcore.core.inputs", "simcore.core.lines"]
+    with_readers = [*layer_6, *readers, "simcore.core.batch"]
     assert allowed == with_readers
     for name in allowed:
         assert importlib.util.find_spec(name) is not None, name
@@ -434,6 +435,7 @@ CORE_PUBLIC_SURFACE = {
     "simcore.core.lines",  # 5b: the lifecycle lines the host stamps and its log reads (boundaries.md §6.2)
     "simcore.core.stimuli.wire",  # agents part 1: what crosses the agent channel (sem_stimuli.md §7.3)
     "simcore.core.stimuli.schema",  # agents part 1: the rows and the binding table's format, which the host reads
+    "simcore.core.stimuli.lane_names",  # agents part 4: the lane names the host's log reads (npc_lanes.md §2)
 }
 # What the membrane may import from the core (B-13): frames to read, the intents to parse, and the applier's Outcome its
 # port returns. Not the world or the simulation: it is handed a port and a frame view instead (sim_core.md §13).
@@ -462,6 +464,7 @@ MEMBRANE_SURFACE = CORE_PUBLIC_SURFACE - {
     "simcore.core.agent_data",  # a worker's limits and budgets are the host's; the membrane reads frames
     "simcore.core.stimuli.wire",  # a stimulus reaches an NPC through its worker's channel, never the membrane (§7.3)
     "simcore.core.stimuli.schema",
+    "simcore.core.stimuli.lane_names",  # the log's lane names: an NPC's lanes are the host's, never the membrane's
 }
 
 

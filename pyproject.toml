@@ -185,6 +185,7 @@ forbidden_modules = [
     "simcore.core.physics", "simcore.core.readonly", "simcore.core.reductions", "simcore.core.regions",
     "simcore.core.scene",
     "simcore.core.stepping", "simcore.core.stimuli", "simcore.core.stimuli.lanes", "simcore.core.stimuli.receipts",
+    "simcore.core.stimuli.npc_lanes", "simcore.core.stimuli.standing", "simcore.core.batch",
     "simcore.core.stimuli.timing", "simcore.core.text_tables",
     "simcore.core.topology", "simcore.core.window", "simcore.core.writers", "simcore.core.world_of_inputs",
 ]  # fmt: skip
@@ -226,6 +227,8 @@ forbidden_modules = [
     "simcore.core.scene", "simcore.core.schema",
     "simcore.core.simulation", "simcore.core.world_of_inputs",
     "simcore.core.stepping", "simcore.core.stimuli", "simcore.core.stimuli.lanes", "simcore.core.stimuli.receipts",
+    "simcore.core.stimuli.npc_lanes", "simcore.core.stimuli.standing", "simcore.core.batch",
+    "simcore.core.stimuli.lane_names",
     "simcore.core.stimuli.schema", "simcore.core.stimuli.timing", "simcore.core.stimuli.wire", "simcore.core.tick_digest",
     "simcore.core.topology", "simcore.core.window",
     "simcore.core.work", "simcore.core.world", "simcore.core.writers",
@@ -313,7 +316,7 @@ type = "protected"
 protected_modules = ["simcore.core.body"]
 allowed_importers = [
     "simcore.core.simulation", "simcore.core.applier", "simcore.core.frames", "simcore.core.stimuli", "simcore.adapters",
-    "simcore.core.inputs", "simcore.core.lines",
+    "simcore.core.inputs", "simcore.core.lines", "simcore.core.batch",  # the step's batch half, split from simulation
 ]  # fmt: skip
 
 [[tool.importlinter.contracts]]
@@ -362,7 +365,7 @@ forbidden_modules = [
     "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.tissue", "simcore.core.body.world",
     "simcore.core.checkpoint", "simcore.core.chemistry", "simcore.core.config", "simcore.core.converters",
     "simcore.core.damage", "simcore.core.damage.loads", "simcore.core.damage.strike", "simcore.core.damage.thermal",
-    "simcore.core.debris", "simcore.core.deposit", "simcore.core.exposure", "simcore.core.fields",
+    "simcore.core.batch", "simcore.core.debris", "simcore.core.deposit", "simcore.core.exposure", "simcore.core.fields",
     "simcore.core.frames", "simcore.core.fuel", "simcore.core.fuel_catalogue", "simcore.core.fuel_closure",
     "simcore.core.fuel_composition", "simcore.core.fuel_feeds", "simcore.core.fuel_fields",
     "simcore.core.fuel_geometry", "simcore.core.fuel_rows", "simcore.core.fuel_thermal", "simcore.core.geometry",
@@ -371,8 +374,9 @@ forbidden_modules = [
     "simcore.core.lines", "simcore.core.materials", "simcore.core.overlap", "simcore.core.overlap_index",
     "simcore.core.physics", "simcore.core.provenance", "simcore.core.reductions", "simcore.core.regions",
     "simcore.core.scene", "simcore.core.scene_fuel", "simcore.core.schema", "simcore.core.simulation",
-    "simcore.core.stepping", "simcore.core.stimuli", "simcore.core.stimuli.lanes", "simcore.core.stimuli.receipts",
-    "simcore.core.stimuli.schema", "simcore.core.stimuli.timing", "simcore.core.text", "simcore.core.text_tables",
+    "simcore.core.stepping", "simcore.core.stimuli", "simcore.core.stimuli.lane_names", "simcore.core.stimuli.lanes",
+    "simcore.core.stimuli.npc_lanes", "simcore.core.stimuli.receipts", "simcore.core.stimuli.schema",
+    "simcore.core.stimuli.standing", "simcore.core.stimuli.timing", "simcore.core.text", "simcore.core.text_tables",
     "simcore.core.tick_digest", "simcore.core.topology", "simcore.core.walk", "simcore.core.window",
     "simcore.core.work", "simcore.core.world", "simcore.core.world_limits", "simcore.core.world_of_inputs",
     "simcore.core.writers", "simcore.adapters.sem.bridge"

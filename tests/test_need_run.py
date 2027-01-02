@@ -125,7 +125,7 @@ def test_a_need_run_replays_bit_for_bit_and_a_world_without_the_need_refuses_its
 def test_a_run_restored_mid_need_steps_as_the_live_run_does():
     live = _joined()
     _quiet(live, 14)
-    restored = Simulation.restore(live.checkpoint())
+    restored = Simulation.restore(live.checkpoint(), tables={})
     for _ in range(16):
         assert restored.step([]).digest == live.step([]).digest
 
@@ -199,7 +199,7 @@ def test_a_checkpoint_whose_store_fields_are_not_its_registry_s_is_refused():
     checkpoint = _joined().checkpoint()
     bodies = dataclasses.replace(checkpoint.bodies, points={})  # type: ignore[type-var]
     with pytest.raises(ValueError, match="not its need registry's"):
-        Simulation.restore(dataclasses.replace(checkpoint, bodies=bodies))
+        Simulation.restore(dataclasses.replace(checkpoint, bodies=bodies), tables={})
 
 
 def test_a_store_law_run_without_the_store_s_window_raises():
