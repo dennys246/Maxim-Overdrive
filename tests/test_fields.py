@@ -65,17 +65,19 @@ def test_an_unknown_field_has_no_writers():
         fields.writers_of("pressure")
 
 
-def test_the_fuel_tables_are_reserved_owned_here_and_read_by_nothing_yet():
-    # fire_solid §1.1 (6.0a): named and typed before FuelStore exists. No reader allocates, publishes or digests a
-    # reserved table, because every reader takes cell_fields(); its writers arrive with 6.0b.
-    reserved = [spec for spec in fields.FIELDS if spec.reserved and spec.container == "fuel table"]
-    assert [s.name for s in reserved] == ["fuel_objects", "fuel_segments", "fuel_nodes", "fuel_contact", "fuel_pending"]
-    assert all(s.writers == () for s in reserved)
-    assert not set(fields.cell_fields()) & set(reserved)
+def test_topology_writes_the_fuel_tables_and_contact_alone_stays_reserved():
+    # fire_solid §1.1: reserved at 6.0a; at 6.0b's digest commit Topology becomes the tables' one runtime writer (its
+    # token, `FuelDraft.append`) and a checkpoint's loader restores them, and `fuel_pending` retired (A2). `contact`,
+    # derived (F15), is neither saved nor digested, and stays reserved until contact (PR (6)). None is a cell field.
+    tables = [spec for spec in fields.FIELDS if spec.container == "fuel table"]
+    assert [s.name for s in tables] == ["fuel_objects", "fuel_segments", "fuel_nodes", "fuel_contact"]
+    stored, (contact,) = tables[:3], tables[3:]
+    assert all(
+        (s.writers, s.saved, s.digested, s.reserved) == (("topology", "loader"), True, True, False) for s in stored
+    )
+    assert (contact.writers, contact.saved, contact.digested, contact.reserved) == ((), False, False, True)
+    assert not set(fields.cell_fields()) & set(tables)
     assert all(spec.writers for spec in fields.FIELDS if not spec.reserved)
-    contact = next(s for s in reserved if s.name == "fuel_contact")
-    assert not contact.saved  # derived (F15)
-    assert not contact.digested
 
 
 def test_the_sem_seams_are_reserved_and_every_reserved_field_is_named_here():
@@ -88,8 +90,7 @@ def test_the_sem_seams_are_reserved_and_every_reserved_field_is_named_here():
     assert (exchange.saved, exchange.digested, emitters.saved, emitters.digested) == (True, True, False, False)
     assert (seams["contact_exchange"].units, seams["radiant_emitters"].units) == ("J", "W")
     assert not set(fields.cell_fields()) & set(seams.values())
-    fuel = {"fuel_objects", "fuel_segments", "fuel_nodes", "fuel_contact", "fuel_pending"}
-    assert {s.name for s in fields.FIELDS if s.reserved} == fuel | set(seams)
+    assert {s.name for s in fields.FIELDS if s.reserved} == {"fuel_contact"} | set(seams)
 
 
 def test_only_the_laws_the_registry_lists_may_request_world_edits_and_only_of_known_kinds():

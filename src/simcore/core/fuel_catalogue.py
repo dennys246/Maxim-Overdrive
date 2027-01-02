@@ -35,11 +35,12 @@ from simcore.core.fuel_fields import (
     names_once,
     sums_to_one,
 )
-from simcore.core.geometry import whole_micrometres
-from simcore.core.limits import WorldLimits
+from simcore.core.fuel_geometry import SEEN_EXTENT_UM
+from simcore.core.geometry import UM_PER_M, whole_micrometres
 from simcore.core.materials import MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Bad, Field, Format, MapOf, Nested, Real, Schema, Tagged, Whole, item_count
+from simcore.core.world_limits import WorldLimits
 
 MAX_VARIANTS = 8  # the joint check visits every corner of the variant box: 2**8 = 256 corners at most
 MAX_LENGTH_M = 1000.0  # a scene's extent bound (scene v1), so no recipe admits an object no world could hold
@@ -318,6 +319,21 @@ def _within_limits(cat: FuelCatalogue) -> None:
             if kind == "slab" and ranges["thickness_m"][0] <= lim.min_slab_thickness_m:
                 message = f"recipe {recipe.name}: a slab may not be {lim.min_slab_thickness_m:g} m thick or thinner"
                 raise Refused(message, code=RefusalCode.RANGE_EXCEEDS_LIMITS, field="kinds")
+            _seen_by_overlap(recipe.name, kind, ranges)
+
+
+def _seen_by_overlap(name: str, kind: str, ranges: Mapping[str, tuple[float, float]]) -> None:
+    """fire_solid §1.3: every admitted extent across an object (a slab's sizes, a rod's length and diameter, not its
+    radius) exceeds twice the overlap tolerance. Shrunk by half the tolerance on each side, an extent ``s`` keeps
+    ``s - tol`` inside, so overlap sees containment for any ``s`` above 1 mm; 2 mm is a factor-2 margin over that, as
+    subcell_solids §2.2 keeps (the 6.0b PR (2) review, P1 and Pd2)."""
+    least = SEEN_EXTENT_UM / UM_PER_M
+    for size, (lo, _) in ranges.items():
+        across = 2.0 * lo if size == "radius_m" else lo
+        if across <= least:
+            what = "diameter" if size == "radius_m" else size.removesuffix("_m")
+            message = f"recipe {name}: a {kind}'s {what} may be {across:g} m, at or below {least:g} m (fire_solid §1.3)"
+            raise Refused(message, code=RefusalCode.RANGE_EXCEEDS_LIMITS, field="kinds")
 
 
 def first_node_m(recipe: Recipe, chemistry: Chemistry) -> float:

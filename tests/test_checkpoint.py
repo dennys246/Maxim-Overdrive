@@ -17,7 +17,7 @@ from simcore.core.readonly import frozen
 from simcore.core.scene import constructing
 from simcore.core.simulation import T3, Simulation, TickReport
 from simcore.core.world import World
-from tests._sim import no_needs, record, world_of
+from tests._sim import make, no_fuel, no_needs, record, world_of
 from tests.conftest import FAST_SPACINGS
 from tests.test_determinism import FIRE_W, LIMITS, MATERIALS, SCENE
 
@@ -34,7 +34,7 @@ RECORDS: Mapping[int, Sequence[Action]] = {
 
 
 def _sim(dx_m: float) -> Simulation:
-    return Simulation.from_scene(SCENE, MATERIALS, dx_m=dx_m, config=T3, needs=no_needs(T3), limits=LIMITS)
+    return make(SCENE, MATERIALS, dx_m=dx_m, limits=LIMITS)
 
 
 def _batch(sim: Simulation, records: Mapping[int, Sequence[Action]]) -> list[LogRecord]:
@@ -129,7 +129,7 @@ def test_a_checkpoint_shares_read_only_arrays_and_restores_more_than_once():
 
 def test_a_checkpoint_is_taken_at_rest():
     grid = SCENE.build(MATERIALS, dx_m=0.2)
-    world = World(grid, limits=LIMITS)
+    world = World(grid, limits=LIMITS, fuel=no_fuel())
     sim = _sim(0.2)
     with constructing(grid), pytest.raises(ValueError, match="at rest"):
         take(world, sim._exposure, tick=1, config=T3, frame=sim.frames.latest, members=(), named=None, bodies=None)

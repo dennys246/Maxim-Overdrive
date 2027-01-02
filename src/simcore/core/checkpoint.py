@@ -1,11 +1,11 @@
 """A loaded state (`docs/design/sim_core.md` §2): an in-memory checkpoint, and the parts a simulation is rebuilt from.
 
 A `Checkpoint` is a frozen value holding everything the per-tick digest (§9) and the caches (§7) read at rest between
-ticks: the cells, the region table and topology version, the debris pool and its air fill, the sources,
-`source_exposure`, the tick and the state members' digests, and the frame the run last published. It has no file
-format; step 9's save serializes it (O113). `Simulation.checkpoint` takes one and `Simulation.restore` adopts one at
-its own tick. The cells' arrays are read-only, so a checkpoint shares them with the world it was taken from rather than
-copying them; the next window copies them, as it copies any owner.
+ticks: the cells, the region table and topology version, the debris pool and its air fill, the sources, the fuel store
+(the digest's member 10), `source_exposure`, the tick and the state members' digests, and
+the frame the run last published. It has no file format; step 9's save serializes it (O113). `Simulation.checkpoint`
+takes one and `Simulation.restore` adopts one at its own tick. The cells' arrays are read-only, so a checkpoint shares
+them with the world it was taken from rather than copying them; the next window copies them, as it copies any owner.
 """
 
 from __future__ import annotations
@@ -22,10 +22,12 @@ from simcore.core.config import SimConfig
 from simcore.core.debris import Debris
 from simcore.core.exposure import Share, Source, SourceExposure
 from simcore.core.frames import Frame
-from simcore.core.grid import MaterialGrid, RegionEntry
+from simcore.core.fuel import FuelSnapshot, FuelStore
+from simcore.core.grid import MaterialGrid
 from simcore.core.inputs import Identity
 from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
+from simcore.core.regions import RegionEntry
 from simcore.core.tick_digest import Member
 from simcore.core.world import HeatSource, World
 
@@ -51,6 +53,9 @@ class Checkpoint:
     closed: tuple[Share, ...]  # source_exposure's closed segments, by key and then tick
     frame: Frame  # the frame the run last published: immutable, republished as the restored run's first
     members: tuple[Member, ...]  # the state members' digests (§9), in member order, taken from this state
+    # The fuel store at rest (fire_solid §1.1). Restore given documents checks its shape against them (its world
+    # limits and density columns); its tables, counter and version are member 10's, so a forged one fails the digests.
+    fuel: FuelSnapshot
     # What the run's world was built from (`inputs.Identity`), or None for a world built without its documents: a
     # restored world inherits it, so a later segment's header names its run's documents (O152; step 6c delta, D1).
     named: Identity | None = None
@@ -64,7 +69,10 @@ class Checkpoint:
 
     def check(self) -> None:
         """Refuse a checkpoint whose parts disagree with each other where the member digests can't see it (the
-        digests then hold the state itself, `Simulation.restore`): a ValueError, before anything is built."""
+        digests then hold the state itself, `Simulation.restore`): a ValueError, before anything is built. Its
+        digests are a tuple, or restore would adopt it unchecked (a TypeError; review Tx2)."""
+        if type(self.members) is not tuple:
+            raise TypeError(f"a checkpoint's members are a tuple of digests, got a {type(self.members).__name__}")
         last, cells = self.tick - 1, self.frame.cells
         if self.tick < 1 or not 0 <= self.frame.tick <= last:
             raise ValueError(f"a checkpoint for tick {self.tick} holds a frame from tick {self.frame.tick}")
@@ -91,7 +99,7 @@ class Checkpoint:
             topology_version=self.topology_version,
             debris=self.debris,
         )
-        return World(grid, limits=self.limits, sources=self.sources)
+        return World(grid, limits=self.limits, sources=self.sources, fuel=FuelStore.restored(self.fuel))
 
     def exposure(self) -> SourceExposure:
         return SourceExposure.restored(start=self.exposure_start, live=self.live, closed=self.closed)
@@ -133,4 +141,5 @@ def take(
         members=members,
         named=named,
         bodies=bodies,
+        fuel=world.fuel,
     )

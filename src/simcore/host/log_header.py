@@ -28,7 +28,9 @@ from simcore.protocol.messages import PROTOCOL
 _INT = 2**31 - 1
 TICK_MAX = 2**53 - 1
 RUN_SEED_MAX = RUN_SEED_LIMIT - 1  # Whole's bound is inclusive: a run seed is below 2**53 (boundaries.md §6.3; O272)
-SCHEMES = ("sha256/raw-1", "sha256/raw-2", TICK_SCHEME)  # a header may name: raw-1 predates bodies, raw-2 debris
+# The schemes a header may name. Each older one predates a member: raw-1 the bodies, raw-2 the debris, raw-3 the fuel
+# store (member 10). A log under one reads, and replay refuses its world (``tick_digest`` among the differences).
+SCHEMES = ("sha256/raw-1", "sha256/raw-2", "sha256/raw-3", TICK_SCHEME)
 
 # -- the header (boundaries.md §6.3, as O123 rules it for v0) ------------------------------------------------------
 

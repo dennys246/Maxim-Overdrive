@@ -295,7 +295,7 @@ def test_a_pilot_that_differs_only_in_its_intent_changes_the_next_tick_s_digest(
     ids=["reason", "actor"],
 )  # fmt: skip
 def test_a_lifecycle_line_s_actor_and_reason_reach_its_tick_s_digest(lines):
-    """O221 R3's member-5 row. Plant: `simulation._lifecycle` returns None, and the two ticks digest alike (red)."""
+    """O221 R3's member-5 row. Plant: `batch.lifecycle` returns None, and the two ticks digest alike (red)."""
     digests = []
     for line in lines:
         sim = _world()

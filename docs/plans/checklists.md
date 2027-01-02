@@ -406,6 +406,57 @@ reaction's `t_valid_k` with its rate exactly 0 below it, the truncation bounds a
 `cutoff_truncates` classed `retired`; its review is `docs/design/reviews/validity_floor_build/`.
 From step 6c's review: `inputs.build` judges `FuelCatalogue` and then drops it; 6.1, the catalogue's first reader,
 takes it from `WorldInputs` rather than judging it again (Architecture A2's residual).
+From 6.0b PR (2)'s review (`reviews/fuel_objects/store_*.md`), for the solid's build (6.0b PR (5), 6.1):
+- **P3, the last node:** `node_thicknesses_m` keeps the remainder whatever its size: 64 nm behind a 13.6 mm node
+  in the board fixture (354 of its 45,001 admitted depths end under 1% of the node before), 0.87 µm behind 5.47 mm
+  in the stick fixture (140 of 18,001). Before the
+  conduction step, test its stability at the smallest remainder or merge a remainder under a stated fraction into the
+  node before it, and compare with FDS's own cell rule for §4.6.
+- **P4, a rod's ends:** a rod's two end discs belong to no segment, 40% of the side area at the stick fixture's
+  shortest, thickest rod. The skin (PR (5)) says whether they exchange heat, and the area ledger counts them or names
+  the omission.
+- **Pe1, shell volumes:** `test_a_rods_nodes_as_cylindrical_shells_hold_its_volume` computes the shells itself, so a
+  planar node volume in the solid law would pass it. The conduction step takes node volumes from one `fuel_geometry`
+  function, and the test reads that function.
+For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd6), each a test where it lands:
+- **Simulation owns the store:** done. The world holds it (fire_solid §1.1), built from the catalogue
+  (`FuelStore.of`, A7); construction commits its draft, and a checkpoint carries its snapshot (Wd6). Readers get a
+  snapshot (`World.fuel`, O290), never the store.
+- **The digest commit (after O275):** done (`sha256/raw-4`, O219). The registry declares Topology the fuel tables'
+  writer, `FuelDraft.append` takes its token and `fuel_pending` retired (A2). Member 10 holds every fuel column, the
+  counter, the surface and the version, keyed on `FuelStore.version` in `StateDigest.rest` and `update` (Do3), so a
+  restore refuses a forged column, counter, surface or version, with or without its documents (Wo1, Wd1, Ad3); the
+  hash-seed test's fuel scenario reads the tick digests (Do1). The fuel catalogue is required (`from_scene`,
+  `World`, `Checkpoint`), so every world holds a store and fuel-less worlds of one catalogue digest member 10 alike
+  (Ao2, O290); a checkpoint without one is refused, documents or none (Wd2).
+- **A loader of stored fuel tables (checkpoint, save):** the nodes' density width and an unknown stored kind
+  (`placement_of`) get coded refusals, and their gate rows move from `no input` to `meets` (Td2); a stored
+  checkpoint without a fuel store gets one too (Wd2; in memory, restore's type check refuses it since the digest
+  commit).
+  It builds the stored `FuelSnapshot` and its `WorldLimits` through their constructors (`WorldLimits.from_document`),
+  never past them: `Simulation.restore`'s type check refuses a wrong type, but a value forged past its constructor
+  (`object.__new__`) still crashes its comparison (a test: a malformed stored limit gets a coded refusal; Te1).
+  The raw-4 round's deferrals that fall here (`reviews/fuel_objects/raw4_fold.md`, "Deferred"): the store's limits
+  and components outside member 10 (Dr3), `Tables` rebuilt without a stored overlap index (Tr3), and a `Tables`
+  with malformed columns refused, coded, before the store is built (Tr4's rest). It builds `Checkpoint` and each
+  `Member` itself, so restore never compares through an `__eq__` or a `check` the stored data brings (Tx3).
+- **PR (4), the composed window (O290; Ao1, To1):** the world-level window (fire_solid §1.1) takes the fuel store,
+  with a rollback across both stores, and an ownership scan holds `FuelStore.commit`'s callers to it (today one,
+  `world_of_inputs.constructed`), and `world_of_inputs.constructed`'s and `check_documents`' callers to `Simulation`
+  (review Ar5, Ax1). The raw-4 round's other deferrals here (`raw4_fold.md`): an insert into a store restored
+  without documents meets Dr3 and Tr3, and its world may lack the ambient cap (Tr6); restore's type checks move to
+  `Checkpoint.check` with the next part's (Ar4); the window, not `FuelStore.commit`, decides whether a draft whose
+  window rolled back commits (Tx1). Until then code
+  that builds a store, hands it to a world and keeps it can commit outside the window, and no scan sees it (ruff's
+  SLF001 already keeps other code off `World._fuel`; Ad1).
+- **PR (4), `imagine` and the variants:** a spec passes the range check before its object is built, or a size past
+  the range reaches `node_thicknesses_m`'s invariant (Trust delta); a recipe with a variant whose loading isn't
+  written tests `initial_density`'s default (E7).
+- **PR (4), the fuel refusal codes' numbers:** a code's number in member 5 is its place in `RefusalCode`
+  (`tick_digest.REFUSAL_NUMBER`). The merge of #198 into #200 put main's `bindings_invalid` (65) before the nine
+  fuel codes, which moved to 66–74; none had reached main, and no tick could yet record one. `imagine`d fuel makes
+  them tick-recordable. Until #200 is on main, main's codes go before them in any merge; once it is, their numbers
+  are frozen like any other (review As2).
 
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before

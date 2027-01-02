@@ -464,15 +464,15 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   actor_id}`. The run seed is its own input, a whole number below 2⁵³ that a caller chooses (paired arms share it)
   or the host draws like `root_id` (`npcs_and_sem.md` §3.4); the workers'
   `PYTHONHASHSEED` is `(run_seed mod 4294967295) + 1`, the one seed in an environment.
-- **The SEM stimulus slots:** `lanes`, each row lane's key once, in name order, from the rows (null without), and `standing`,
-  a restored segment's per-NPC lanes as `{name, key}`
-  (`npc_lanes.md` §5). Null until `phase1/agents`, then judged through the lane keys holding them, else reported:
+- **The SEM stimulus slots:** `lanes`, each row lane's key once, in name order, from the rows (null without), and
+  `standing`, a restored segment's per-NPC lanes as `{name, key}` (`npc_lanes.md` §5). Null until `phase1/agents`, then
+  judged through the lane keys holding them, else reported; a later version is refused:
   `stimulus_schema_version`, `rows` (by sorted name, with unit, site set and version), `binding_vocabulary`, `id_maps`,
   the `BoundFrame` version and `receipt_version` (§6.2 there). `constants` (K tolerance and its Ω error, the event byte
   budget, the largest cognition divisor, the maximum emitter count, refresh and clustering parameters, cutoff floors),
   null until every member has a source (checklist "The SEM stimulus laws"); a member that shapes world state then joins
   the world part.
-- **Header v2 (O201):** `log_header.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
+- **Header (O201, O272):** `log_header.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
   environment. Older headers migrate (`sim_core.md` §14).
 - **One digest form:** SHA-256 over a canonical serialisation (sorted keys, fixed number format) of the loaded, typed
   value less its citations, which no simulation or membrane code reads (O286). Stored as `sha256/c14n-1:<hex>`; a new

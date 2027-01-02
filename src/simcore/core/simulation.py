@@ -17,7 +17,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from types import MappingProxyType
 
-from simcore.core import fields
+from simcore.core import fields, world_of_inputs
 from simcore.core.applier import Applier, Outcome
 from simcore.core.batch import apply_batch, check_batch, edits_cells, lifecycle
 from simcore.core.body import motion
@@ -35,14 +35,15 @@ from simcore.core.config import T3, SimConfig
 from simcore.core.digest import digest
 from simcore.core.exposure import SourceExposure
 from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
+from simcore.core.fuel import FuelSnapshot, Tables
+from simcore.core.fuel_catalogue import FuelCatalogue
 from simcore.core.geometry import whole_micrometres
-from simcore.core.inputs import Identity, WorldDocuments, WorldInputs, build
+from simcore.core.inputs import Identity, WorldDocuments, build
 from simcore.core.intents import Record
 from simcore.core.law import Cadence, Law
 from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
 from simcore.core.physics import DEFAULT_LAWS, Physics
-from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Scene
 from simcore.core.stimuli.lanes import Row
 from simcore.core.stimuli.npc_lanes import Joined, Producer, producer_document
@@ -61,7 +62,7 @@ __all__ = ["T3", "Clock", "SimConfig", "Simulation", "TickReport"]
 @dataclass(frozen=True)
 class TickReport:
     """What one tick did (sim_core.md §4): its records' outcomes in key order (each with its loads' effects), whether
-    physics ran, its substeps, the work counters (§10) and the tick's digest (§9, ``sha256/raw-3``, 32 bytes).
+    physics ran, its substeps, the work counters (§10) and the tick's digest (§9, ``sha256/raw-4``, 32 bytes).
     Host-side: never a stimulus."""
 
     tick: int
@@ -137,9 +138,14 @@ class Simulation:
         (code review, Bio-faithful BF-1), and held to stage 2's rules: a producer, and each archetype's body."""
         checkpoint.check()
         if documents is not None:
-            _check_documents(build(documents, tick_us=checkpoint.config.tick_us), checkpoint)
+            world_of_inputs.check_documents(build(documents, tick_us=checkpoint.config.tick_us), checkpoint)
         if not isinstance(checkpoint.bodies, BodySnapshot):  # the checkpoint carries it without reading it
             raise TypeError(f"a checkpoint's bodies are a BodySnapshot, got {type(checkpoint.bodies).__name__}")
+        fuel, want = checkpoint.fuel, "a checkpoint's fuel is a FuelSnapshot of Tables"  # every world has one (O290)
+        if type(fuel) is not FuelSnapshot:
+            raise TypeError(f"{want}, got a {type(fuel).__name__}")
+        if type(fuel.tables) is not Tables:  # member 10 checks the columns of Tables alone (review Tr4)
+            raise TypeError(f"{want}, got a FuelSnapshot of {type(fuel.tables).__name__}")
         body = BodyState.restored(checkpoint.bodies)
         # TEMPORARY(phase4/agent-save): the caller hands the binding tables beside the checkpoint, which doesn't
         # carry them; part 11's save v1 puts each joined body's table in it, and this parameter goes (W8/D6, A-2).
@@ -202,7 +208,9 @@ class Simulation:
         self._feed = FrameFeed(first)
         self._frames = FrameView(self._feed)
         self._digest = StateDigest()
-        self._digest.update(world.grid, exposure, body_members(body), tick=tick - 1, records=())  # the last tick's end
+        # The records member is per tick and never combined from here: the next step rehashes it with its own ``ran``.
+        bodies = body_members(body)
+        self._digest.update(world.grid, exposure, bodies, fuel=world.fuel, tick=tick - 1, records=(), ran=True)
         if members is not None and self._state_members() != members:
             raise ValueError("the checkpoint's state does not match its digests (sim_core.md §9)")
         physics.warm(exposure.values())
@@ -218,6 +226,7 @@ class Simulation:
         config: SimConfig,
         limits: ActionLimits,
         needs: NeedRegistry,
+        catalogue: FuelCatalogue,
         laws: Sequence[Law] = DEFAULT_LAWS,
         rows: Sequence[Row] = (),
         body: BodyContent | None = None,
@@ -226,8 +235,9 @@ class Simulation:
         """The scene voxelized at ``dx_m``, published as frame 0. Tick 0 is construction: it runs no physics.
         ``laws`` is the law tuple (§5), the default in shipped play; the splitting bar runs it reversed (§11 bar 3).
         ``body`` is what bodies and items are made from (none: no body can join, and the scene places no item).
+        ``catalogue`` builds the world's fuel store, which every world holds (O290), and judges the scene's fuel.
         Every law's caches are built here, eagerly, at rest (§2)."""
-        world = World(scene.build(materials, dx_m=dx_m), limits=limits)
+        world = world_of_inputs.constructed(scene, materials, dx_m=dx_m, limits=limits, catalogue=catalogue)
         return cls(world, config=config, needs=needs, laws=laws, rows=rows, body=body, producer=producer)
 
     @classmethod
@@ -246,7 +256,9 @@ class Simulation:
         `from_scene` builds it, and carrying their identity: how a host, which never reaches the scene build
         (boundaries.md §2.2), makes a world an intent log can name."""
         inputs = build(documents, tick_us=config.tick_us)
-        world = World(inputs.scene.build(inputs.materials, dx_m=dx_m), limits=inputs.limits)
+        world = world_of_inputs.constructed(
+            inputs.scene, inputs.materials, dx_m=dx_m, limits=inputs.limits, catalogue=inputs.catalogue
+        )
         sim = cls(world, config=config, needs=needs, laws=laws, rows=rows, body=inputs.body, producer=producer)
         cls._name(sim, inputs.identity)  # the class naming its own new instance
         return sim
@@ -317,7 +329,7 @@ class Simulation:
         counts other work on its next ticks than this one, so it is refused until the next tick (delta DD1). Hashing
         here touches none of this simulation's digests or counters."""
         fresh = StateDigest()
-        fresh.rest(self._world.grid, self._exposure, body_members(self._body))
+        fresh.rest(self._world.grid, self._exposure, body_members(self._body), fuel=self._world.fuel)
         if fresh.members() != self._state_members():
             raise ValueError("the state changed since the last tick ended: take a checkpoint after the next tick")
         return take(
@@ -361,13 +373,14 @@ class Simulation:
                 # tick of fires alone moved none. Either way the caches still hold what it built: bring them back to
                 # the restored state at rest, so a retry counts the work an uninterrupted run counts (§7, §10).
                 self._physics.warm(self._exposure.values())
-                self._digest.rest(self._world.grid, self._exposure, body_members(self._body))  # at rest, no tick (§9)
+                world = self._world  # at rest, no tick (§9)
+                self._digest.rest(world.grid, self._exposure, body_members(self._body), fuel=world.fuel)
                 raise
         after = self._physics.builds()
         work.rebuilds.update({name: n - before.get(name, 0) for name, n in after.items()})
         work.planning.update({name: n - planned[name] for name, n in self._body.navigation.tally.planning().items()})
         self._clock.advance()
-        digest = self._tick_digest(tick, batch, outcomes, work)
+        digest = self._tick_digest(tick, batch, outcomes, work, ran=runs)
         if runs:  # a tick that ran publishes; a quiet one has no window and no frame (tile_and_client.md §4)
             self._publish(tick, work)
         else:  # at rest: the state the last tick left
@@ -387,12 +400,15 @@ class Simulation:
         """O282 (4): the store's declared busy predicate (a body moves, a pilot ends, an item or a body rests)."""
         return self._body.busy(tick, self._world.grid.topology_version)
 
-    def _tick_digest(self, tick: int, batch: tuple[Record, ...], outcomes: tuple[Outcome, ...], work: Work) -> bytes:
-        """The digest of the state ``tick`` left (§9), rehashing only the members it moved, every byte counted."""
+    def _tick_digest(
+        self, tick: int, batch: tuple[Record, ...], outcomes: tuple[Outcome, ...], work: Work, *, ran: bool
+    ) -> bytes:
+        """The digest of the state ``tick`` left and whether it ran (§9), rehashing only the members it moved, every
+        byte counted."""
         grid = self._world.grid
         rows = [outcome_row(i, o, lifecycle(r)) for i, (r, o) in enumerate(zip(batch, outcomes, strict=True))]
         work.digest_bytes_hashed += self._digest.update(
-            grid, self._exposure, body_members(self._body), tick=tick, records=rows
+            grid, self._exposure, body_members(self._body), fuel=self._world.fuel, tick=tick, records=rows, ran=ran
         )
         hashed = self._digest.tick_digest(tick, grid.topology_version)
         work.digest_bytes_hashed += hashed.nbytes
@@ -440,20 +456,6 @@ class Simulation:
         cells = CellFrame.of(self._world.grid, sequence, tick=tick, time_us=tick * self._config.tick_us)
         self._feed.publish(Frame(cells, _part(self._body, self._events)))
         work.frames_published += 1
-
-
-def _check_documents(inputs: WorldInputs, checkpoint: Checkpoint) -> None:
-    """Refuse ``inputs`` unless they are the documents ``checkpoint``'s run was built from: every entry of its
-    identity, and the material table and action limits its world holds."""
-    if checkpoint.named is None:
-        raise Refused("the checkpoint's run was built without its documents", code=RefusalCode.CONTENT_MISMATCH)
-    differ = inputs.identity.differences(checkpoint.named)
-    if dict(inputs.materials.by_name) != dict(checkpoint.materials.by_name) or inputs.limits != checkpoint.limits:
-        differ = differ or ["material table or action limits"]
-    if differ:
-        raise Refused(
-            f"the documents are not the checkpoint's run's: {', '.join(differ)}", code=RefusalCode.CONTENT_MISMATCH
-        )
 
 
 def _part(body: BodyState, events: Sequence[Event]) -> BodiesPart:

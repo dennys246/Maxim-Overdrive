@@ -15,7 +15,7 @@ from simcore.core.intents import Extinguish, Ignite, LogRecord
 from simcore.core.scene import Box, Scene
 from simcore.core.simulation import T3, Simulation
 from simcore.core.world import HeatSource, World
-from tests._sim import make, no_needs, world_of
+from tests._sim import make, no_fuel, no_needs, world_of
 from tests.test_determinism import LIMITS, MATERIALS
 
 SLAB = Scene((2.0, 2.0, 1.0), (Box((0.6, 0.6, 0.0), (1.4, 1.4, 0.6), "concrete", "slab"),))
@@ -95,7 +95,7 @@ def test_the_physics_step_clears_the_closed_segments_and_a_value_replaced_at_a_s
 
 
 def test_constructions_sources_stand_from_tick_1():
-    world = World(SLAB.build(MATERIALS, dx_m=0.2), limits=LIMITS, sources={"fire:slab": _source(P1)})
+    world = World(SLAB.build(MATERIALS, dx_m=0.2), limits=LIMITS, sources={"fire:slab": _source(P1)}, fuel=no_fuel())
     _, gained = _run({}, 5, world)
     assert gained == pytest.approx(5 * TICK_S * P1, rel=REL)
 

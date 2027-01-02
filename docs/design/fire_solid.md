@@ -1,6 +1,7 @@
 # Fire sub-steps 6.0–6.1: fuel objects, the solid and the cone tests (design, 2026-11-20, revised after review)
 
-**Status:** O215–O220 amend it; reviewers set the statuses in `reviews/fire_solid/fold.md` (O208) and `amendment.md`.
+**Status:** O215–O220, O264, O265, O267, O280 amend it; reviewer-set statuses in `reviews/fire_solid/fold.md` (O208) and
+`amendment.md`.
 
 **Scope** (owner, "B plus C", `reviews/fire_model/fold.md`). The build spec for three pieces:
 - **6.0a:** the data formats, their loaders and versions, and the field-registry entries;
@@ -20,10 +21,9 @@ scripts or FDS runs, under `_durable/fire_solid_review/scratch/`).
 
 ## 0. Landing order
 
-**The order:**
 1. **6.0a: built before step 6c's first golden** (`phase1/fire-data`): data files, loaders, catalogue, and the fuel
    tables reserved in the registry (§5.1).
-2. **6.0b lands after step 5b.** **6.1 follows 6.0b.**
+2. **6.0b runs beside 5b's PR (3) (O264).** **6.1 follows 6.0b.**
 
 ## 1. Fuel objects (6.0b)
 
@@ -38,7 +38,7 @@ The tables are column-major numpy arrays, registered and sorted by integer key:
 | Table | Key | Columns |
 |---|---|---|
 | `objects` | `object_id` u32 | `recipe_id` u16, `region_id` u16, `kind` u8 (`rod`, `slab`), geometry f64 per kind, `state` u8 (live, burnt out), `removed_kg` f64 |
-| `segments` | (`object_id`, `seg`) | centre, normal, area; per part (unignited, ignited): area, `ignited`, node offset |
+| `segments` | (`object_id`, `seg`) | centre, `orientation` (slab: face normal; rod: axis), area; per part (unignited, ignited): area, `ignited`, node offset |
 | `nodes` | (`object_id`, `seg`, part, node) | T f64 (K); per-component density f64 (kg/m³); thickness f64 (m) |
 | `contact` | (cell, `object_id`, `seg`) | contact area f64 (m²); sorted COO, looked up by `searchsorted` |
 
@@ -46,9 +46,9 @@ The tables are column-major numpy arrays, registered and sorted by integer key:
   wrapped.
 - **Geometry per kind** (owner, 2026-11-22): a `rod` is origin (its axis's start), unit axis, length and radius. A
   `slab` is origin, two unit edge axes, length, width and thickness; its segments lie on the face at origin +
-  thickness·(length axis × width axis). `bed` (6.2) adds its own columns.
-- **Geometry is immutable in 6.0–6.1.** Regression changes node thickness only, and node thickness never feeds
-  `contact`.
+  thickness·(length axis × width axis). `bed` (6.2) adds its own columns. Every axis lies along ±x, ±y or ±z, else
+  `bad_axis` (O267).
+- **Geometry is immutable in 6.0–6.1.** Regression changes node thickness, which never feeds `contact`.
 - **Node densities are the one mass truth.** An inventory is a `bincount` over nodes in key order, never stored.
   `removed_kg` (mass gone as gas) is stored, for `removed_with_mass`.
 - **Burnt-out rows stay,** counted against the limits; removal is 6.2's.
@@ -57,17 +57,17 @@ The tables are column-major numpy arrays, registered and sorted by integer key:
 
 ### 1.2 Segments and nodes
 
-- **A segment is a strip,** 0.02 m along a rod, or 0.02 m along a slab's length spanning its width, fixed in metres per
-  recipe class, from the origin, the last the remainder: ⌈L/ℓ⌉ in whole micrometres (F13), as integers.
-- **In 6.1 a segment flips whole at flash.** Its area and node profile move to the ignited part as a copy, so the
-  front moves segment by segment. Partial transfer, with an enthalpy merge, is 6.2's (DP FS-S9). A zero-area part
-  keeps its profile and is skipped; no flux is ever a mass rate over a vanishing area.
+- **A segment is a 0.02 m strip** along a rod, or along a slab's length spanning its width, fixed in metres per recipe
+  class, from the origin, the last the remainder: ⌈L/ℓ⌉ in whole micrometres (F13), as integers.
+- **In 6.1 a segment flips whole at flash.** Its area and node profile move to the ignited part, so the front moves
+  segment by segment. Partial transfer, with an enthalpy merge, is 6.2's (DP FS-S9). A zero-area part keeps its profile
+  and is skipped; no flux is ever a mass rate over a vanishing area.
 - **Nodes** are sized per recipe and allocated at insertion, so preheating is kept: the first √(α·1 s) (FDS's rule,
   V), α the least k/(ρc) of the recipe's components and loadings at T∞,max + δ, each next the stated stretch times
   the last. `max_nodes_per_part` of them reach the thickest admitted slab's thickness or rod's radius, or the
-  catalogue refuses it (`node_count`).
-- **Layout:** padded to the largest node count with decoupled identity rows, bit-identical to unpadded (D, DP probe
-  f); the padded fraction is a work counter.
+  catalogue refuses it (`node_count`). A rod's nodes are cylindrical shells.
+- **Layout:** padded to the largest node count with decoupled identity rows, bit-identical to unpadded (D, DP probe f);
+  the padded fraction is a work counter.
 
 ### 1.3 Representation, overlap, regions and limits
 
@@ -76,22 +76,23 @@ parts are objects or cells by their thinnest dimension in µm. Wood cells keep t
 fire law; a burning wall is out of Phase 1, a Known gap (D-S4).
 
 **Overlap and contact are judged on present geometry in µm** (`subcell_solids.md` §4), never on cells:
-- A fuel object may not overlap another fuel object, or any solid region's present geometry, by more than 1 mm,
-  judged on its geometry, never its box: today's box footprint refusal (`imagination._within_world_rules`) judges cell
+- A fuel object may not overlap another fuel object, or a scene's solid primitives as authored (O280), by over 1 mm,
+  on its geometry, never its box: today's box footprint refusal (`imagination._within_world_rules`) judges cell
   regions only. Containers come with 6.2's bed.
 - Overlap with any part is `space_taken`.
-- An object partly outside the world is refused.
+- An object partly outside the world is refused. Fuel's and solid primitives' extents exceed 2 mm, so overlap sees
+  containment.
 
 **Contact** between a segment face and a solid region's present face (`subcell_solids.md` §4.1; before S1, its authored
 primitives) needs a separation ≤ 1 mm and an overlap over 1 mm along each face axis, in integer micrometres (F13; D,
-DP FS-S2). `holds_fuel` uses the same metric threshold. It has no 6.0–6.1 consumer, so it is built with its first (6.2);
+DP FS-S2). `holds_fuel` uses the same metric threshold. It has no 6.0–6.1 consumer; 6.2, its first, builds it;
 6.1b's `kindle` uses geometry.
 
 **Regions.** In 6.0–6.1 each fuel object names a new region (a scene's `region:` must not exist yet; a spec's `name`, as
 today), its row `solid` on both routes, its footprint the object's box in µm. Mixed regions come with
 `subcell_solids.md` S1 (its §4.3).
 
-**World limits** (`data/world/limits.yaml`; structure's in `subcell_solids.md` §3.1) are checked before allocation by
+**World limits** (`data/world/limits.yaml`; structure's in `subcell_solids.md` §3.1) are checked before storing, by
 scene build and `judge`:
 
 | Limit | Value | Basis |
@@ -102,8 +103,7 @@ scene build and `judge`:
 | Objects | 2,000 | `[engineering]` |
 | Contact rows | per object, what it would need at 0.05 m | its geometry |
 
-- **The contact bound is one number at every tier,** so a limit can't refuse at one spacing what it admits at another
-  (Wire S10).
+- **The contact bound is one number at every tier** (Wire S10).
 - **The values are provisional** until 6.1 measures the solid under B5. `imagination.Budget` keeps per-spec limits.
 
 ### 1.4 Insertion and `imagine` within the tick
@@ -339,7 +339,7 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 - **`FuelCatalogue`** (`core/fuel_catalogue.py`), all or nothing, gate row, refuses each with a test:
   `dangling_reference`; `name_in_two_namespaces` (materials, components, species, recipes; Wire N-S6);
   `duplicate_id`; `variant_bounds` (min > max, default outside, two variants on one loading, a written loading off its
-  default; recipe-level); `range_exceeds_limits` (each kind's largest object, slabs ≤ 2 mm); `joint_loading` at every
+  default; recipe-level); `range_exceeds_limits` (each kind's largest object, sizes ≤ 2 mm); `joint_loading` at every
   corner (loadings past the void, bulk density within a derived tolerance); retention caps (a skeleton that can
   become liquid; loadings as their least dense liquid); `node_count` (§1.2).
 - **Recipes load in sorted file name order,** ids from the files. Game recipes arrive with step 8's `content/`; engine
@@ -349,10 +349,10 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 
 ### 5.2 Scene and spec (6.0b)
 
-- **Scene:** `SCENE` is v1 since step 3b part (b), without `bed:`, which tile §1.3 dropped with the acceptance.
-- **`fuel:` entries** enter the scene version after the one on `main` when 6.0b lands: a recipe by name, an admitted
-  `kind` (`rod` with a finite non-zero axis, or `slab`), metric geometry, a new region. Scenes are repo-only, so the
-  older version gets a bump and a refusal test, not a migration (`schema.py`).
+- **Scene:** `SCENE` is v3 (6.0b), without `bed:`, which tile §1.3 dropped with the acceptance.
+- **`fuel:` entries** entered at v3: a recipe by name, an admitted `kind` (`rod` or `slab`, along x, y or z: O267),
+  metric geometry, a new region. Scenes are repo-only, so the older version gets a bump and a refusal test, not a
+  migration (`schema.py`).
 - **Spec v1:** `name`, recipe, admitted kind, geometry in range and closed variant keys; out of range is refused, never
   clamped; checked against `Budget` and the remaining limits with the batch's earlier requests counted. One tagged
   format with structural parts; today's unversioned form is v0, migrated (`subcell_solids.md` §11.2).
@@ -361,19 +361,17 @@ Built in 6.0a (O125). Loaders are in `adapters/loaders.py`; each format starts a
 
 ### 5.3 Refusal codes
 
-In `generated/refusals.md`'s enum, each tested at its gate:
-- **Spec and scene:** `unknown_recipe`, `kind_not_admitted`, `bad_axis`, `unknown_variant`, `variant_out_of_range`,
-  `joint_loading`, and the existing `out_of_range`, `space_taken`, `outside_extent`, `name_taken`, `over_budget`; shared
-  with `subcell_solids.md` §11.3.
-- **Limits:** `world_limit_objects`, `_segments`, `_nodes`, `_area`, `_contact`; `object_ids_exhausted`,
-  `region_ids_exhausted`.
-- **Loaders:** 3b's `bad_version` per file, and §5.1's catalogue codes.
+Codes and producers are `generated/refusals.md` §1's, tested at their gates:
+- **Spec and scene** (shared with `subcell_solids.md` §11.3): recipe, kind, axis, variant, loading, range, space,
+  extent, name, budget; `unknown_variant` and `variant_out_of_range` join with spec v1.
+- **Limits:** world limits, object ids, `region_ids_exhausted`.
+- **Loaders:** per-file versions, §5.1's catalogue codes.
 - **Acts and readings:** `object_only_region` (§2, O215).
 
 ### 5.4 Digest and ledger
 
-- **Digested:** every `FuelStore` table but `contact` (derived), with the counter and the skins' nodes (§3.2). The
-  members change every tick's digest, empty or not: a break 6.0b names (O219).
+- **Digested:** as `sim_core.md` §9's member 10 says, its one owner; `contact` stays out (derived), and the skins'
+  nodes (§3.2) are fuel-table columns. A break 6.0b names (O219).
 - **Reductions** over objects or nodes are `bincount` or fixed-order sums over the full table in key order, never
   `np.sum` over a gathered subset (DP-S2: 56 of 200 mismatches).
 - **Ledger,** in tile §5.4's equation:
@@ -463,7 +461,7 @@ read path for segment temperature; fire_model §2.2's "SEM … read" is correcte
 
 | Code | Layer | Module |
 |---|---|---|
-| Recipe, component, reaction and limit types; `FuelCatalogue` | 1 | `core/chemistry.py`, recipes and `FuelCatalogue` in `core/fuel_catalogue.py`; `WorldLimits` in `core/limits.py` |
+| Recipe, component, reaction and limit types; `FuelCatalogue` | 1 | `core/chemistry.py`, recipes and `FuelCatalogue` in `core/fuel_catalogue.py`; `WorldLimits` in `core/world_limits.py` |
 | Rod and slab geometry; metric overlap and contact tests | 2 | `core/fuel_geometry.py` |
 | `FuelStore`, tables, window | 3 | `core/fuel.py` |
 | The solid: conduction, absorption, kinetics, regression, flash, q''_fl, extinction | 4 | `core/solid.py` |

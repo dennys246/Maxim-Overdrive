@@ -454,7 +454,7 @@ def test_the_header_carries_the_law_tuple_in_order_and_each_data_file_by_logical
         "material table", "chemistry", "world limits", "action limits", "recipe", "body archetype", "item type",
         "item type index", "tissue reservoir",
     ]  # fmt: skip
-    assert (doc["vocabulary"], doc["tick_digest"], doc["body_instance"]) == (1, "sha256/raw-3", 1)
+    assert (doc["vocabulary"], doc["tick_digest"], doc["body_instance"]) == (1, "sha256/raw-4", 1)
     assert str(doc["navigation"]).startswith("sha256/c14n-1:")
     assert doc["sem"] == {**dict.fromkeys(doc["sem"]), **SEM_VERSIONS}  # no rows, so no lane (O191); the versions
     assert doc["dx_um"] == 200_000
@@ -464,7 +464,7 @@ def test_the_header_carries_the_law_tuple_in_order_and_each_data_file_by_logical
     ("edit", "code"),
     [
         (lambda d: {**d, "version": 4}, RefusalCode.BAD_VERSION),
-        (lambda d: {**d, "tick_digest": "sha256/raw-4"}, RefusalCode.BAD_VERSION),
+        (lambda d: {**d, "tick_digest": "sha256/raw-5"}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "vocabulary": 2}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "body_instance": 1.0}, RefusalCode.NOT_INT),
         (lambda d: {**d, "navigation": "sha1/c14n-1:" + "0" * 64}, RefusalCode.BAD_VERSION),

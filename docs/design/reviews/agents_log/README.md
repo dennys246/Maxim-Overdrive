@@ -167,3 +167,21 @@ The re-check (`recheck_determinism.md`) set every delta fold `fixed` and blocked
 pinned a leave tick's logged chain on the writer's path), it deferred to the v3 golden. The author added
 `test_a_recorded_leave_ticks_chains_extend_the_bodys_chains` instead, planted red (the author's status, for the
 golden's reader to check).
+
+## The merge of main (ce45044b), and its review
+
+Main brought the fuel store (`sha256/raw-4`) and moved world construction to `world_of_inputs`; the resolution and
+its fallout are in the merge commit. The owner's ruling (2027-01-01, relayed and quoted, "agreed with your
+recommendations, re-record and review the merge"): the v3 replay golden is re-recorded under raw-4 in the Linux image,
+twice, byte-identical (sha256 `af9accd2…` to `8d84943a…`), with no raw-3 copy kept, and the resolution gets one round
+of Determinism and replay plus Architecture, each in its own export (`merge_determinism.md`, `merge_architecture.md`).
+The statuses are the readers'.
+
+| Merge finding | Reader's status |
+| --- | --- |
+| MA-1 = MD-1, BLOCKER (main's `_edits_cells` and `_lifecycle` kept in `simulation.py`: dead, undefined names, 502 lines) | fixed (both readers) |
+| MD-1's NIT (the member-5 guard's plant named the dead copy) | fixed; planted red |
+| MA-2, NIT (`_check_tables` could sit beside `Standing`) | deferred: trigger `phase4/agent-save` |
+| MA-3, NIT (§6.3 named the header v2) | fixed |
+| Wire W-N3 (above; its trigger was MA-3's edit of §6.3) | fixed (Architecture reader) |
+| MD-2, NIT (`test_replay` asserts exactness only on Linux) | fixed (Determinism reader, on the author's Docker run: 46 passed; the author's probe there found no bit entry differing and `exact` on all 74 ticks of v3's and v2's goldens) |

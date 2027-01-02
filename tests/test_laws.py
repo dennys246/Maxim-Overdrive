@@ -35,7 +35,7 @@ from simcore.core.simulation import SimConfig, Simulation
 from simcore.core.world import HeatSource, World
 from simcore.core.writers import UndeclaredRead, UndeclaredWriter, WindowClosed, WriterToken, claim
 from tests._cells import NO_SOURCES, destroy, paint
-from tests._sim import make, record, world_of
+from tests._sim import make, no_fuel, record, world_of
 from tests.conftest import FAST_SPACINGS
 from tests.test_determinism import FIRE_W, LIMITS, MATERIALS, SCENE
 
@@ -136,7 +136,7 @@ def _reference(dx_m: float) -> World:
     """The reference's world: the crate's fire set as the applier sets it, at the crate's authored centroid."""
     grid = SCENE.build(MATERIALS, dx_m=dx_m)
     fire = HeatSource(grid.regions["crate"].footprint.centroid_m, 0.3, FIRE_W)
-    return World(grid, limits=LIMITS, sources={"fire:crate": fire})
+    return World(grid, limits=LIMITS, sources={"fire:crate": fire}, fuel=no_fuel())
 
 
 @fast_spacings
