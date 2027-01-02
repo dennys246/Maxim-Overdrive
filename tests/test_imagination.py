@@ -357,10 +357,10 @@ def test_a_full_region_table_refuses_the_imagine_and_keeps_the_ticks_other_recor
     """Round 1 E2 and T1: Topology refuses a region past the u16 id range inside the window, which would abort the
     tick; stage 2 refuses it first, with a code, so the tick and its other records stand. The cap is lowered here to
     the regions the scene names."""
-    from simcore.core import grid as cells  # noqa: PLC0415
+    from simcore.core import regions  # noqa: PLC0415
 
     sim = make(SCENE, materials, dx_m=0.2, limits=limits)
-    monkeypatch.setattr(cells, "MAX_REGION_ID", len(world_of(sim).grid.regions) + 1)  # room for one more: accepted
+    monkeypatch.setattr(regions, "MAX_REGION_ID", len(world_of(sim).grid.regions) + 1)  # room for one more: accepted
     assert imagine(sim, {**CRATE, "name": "first"}, (2.0, 2.0, 0.0)).success  # delta DE3: the boundary's other side
     tick, crate = sim.tick, parse(CRATE, (1.2, 1.2, 0.0), BUDGET)
     fire = record(intents.Ignite(1.0e3, 0.3), "wall", tick=tick, actor=1)
@@ -413,7 +413,7 @@ def test_a_checkpoint_refuses_documents_whose_budget_differs():
     sim = start()
     sim.step(())
     with pytest.raises(Refused, match="action limits") as caught:
-        Simulation.restore(sim.checkpoint(), documents=_documents_with_mass_budget(BUDGET.max_mass_kg / 2))
+        Simulation.restore(sim.checkpoint(), documents=_documents_with_mass_budget(BUDGET.max_mass_kg / 2), tables={})
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 

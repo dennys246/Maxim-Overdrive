@@ -1,6 +1,6 @@
 """The intent log (sim_core.md §14; boundaries.md §6.2, §6.3): its record, header and tick lines, its reader (a gate:
-every rejection path), its writer, and the golden lines in `tests/fixtures/formats/v2/`, with v0's and v1's kept as the
-migration's fixtures."""
+every rejection path), its writer, and the golden lines in `tests/fixtures/formats/v3/`, with v0's, v1's and v2's kept
+as the migration's fixtures."""
 
 from __future__ import annotations
 
@@ -41,12 +41,17 @@ from simcore.core.intents import (
 from simcore.core.lines import FAILURE_REASONS, AgentFailed, AgentReady, Join, Leave, read_line
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Cylinder
+from simcore.core.stimuli.npc_lanes import BodyReading, Produced
+from simcore.core.stimuli.schema import read_binding_table
+from simcore.core.stimuli.wire import BindingTable
 from simcore.host import recorder as recorder_module
 from simcore.host.intent_log import FORMS, MAX_LINE_BYTES, Log, TickBatch, TickRule, encode_line, read_log, tick_line
 from simcore.host.intent_log_v0 import from_v0, to_v0
 from simcore.host.intent_log_v1 import ADDED, from_v1, to_v1
-from simcore.host.lane_chains import NO_LANES, Chains
-from simcore.host.log_header import INTENT_LOG, SEM_SLOTS, WORLD_KEYS, Header, sem_of, world_of
+from simcore.host.intent_log_v2 import ADDED as V3_ADDED
+from simcore.host.intent_log_v2 import from_v2, to_v2
+from simcore.host.lane_chains import NO_LANES, Chains, LaneLine
+from simcore.host.log_header import INTENT_LOG, SEM_SLOTS, SEM_VERSIONS, WORLD_KEYS, Forms, Header, sem_of, world_of
 from simcore.host.log_step import Ending, TickRaised, raised_name, step_tick
 from simcore.host.recorder import Recorder, header_of, tick_line_bytes
 from simcore.host.replay import replay
@@ -55,12 +60,15 @@ from tests._log import (
     ENVIRONMENT,
     INSTANCE,
     ROOT_ID,
+    RUN_SEED,
     SHED,
     TICKS,
     WALL_POINT,
     Tape,
     act,
     join,
+    laned,
+    logged,
     record,
     recorded,
     recorder,
@@ -71,7 +79,8 @@ from tests._log import (
 )
 from tests._rows import ProbeRow
 
-FORMATS = Path(__file__).resolve().parent / "fixtures" / "formats" / "v2"
+FORMATS = Path(__file__).resolve().parent / "fixtures" / "formats" / "v3"
+FORMATS_V2 = FORMATS.parent / "v2"  # v2's lines, kept as the reader's migration fixtures (sim_core.md §14)
 FORMATS_V1 = FORMATS.parent / "v1"  # v1's lines, kept as the reader's migration fixtures (sim_core.md §14)
 FORMATS_V0 = FORMATS.parent / "v0"  # v0's lines, likewise
 
@@ -90,9 +99,16 @@ def _refused(text: str) -> RefusalCode:
     return caught.value.code
 
 
-def _read(doc: object, *, vocabulary: int = VOCABULARY, body_instance_version: int | None = BODY_INSTANCE.version):
-    """A line's document read as a current log's header reads it: vocabulary 1, the body-instance format's version."""
-    return read_record(doc, "a line", vocabulary=vocabulary, body_instance_version=body_instance_version)
+def _read(
+    doc: object,
+    *,
+    vocabulary: int = VOCABULARY,
+    body_instance_version: int | None = BODY_INSTANCE.version,
+    v3: bool = True,
+):
+    """A line's document read as a current log's header reads it: vocabulary 1, the body-instance format's version, and
+    joins carrying their lanes (``v3``; an older log's carry none)."""
+    return read_record(doc, "a line", vocabulary=vocabulary, body_instance_version=body_instance_version, join_lanes=v3)
 
 
 # -- the record --------------------------------------------------------------------------------------------------------
@@ -113,7 +129,7 @@ RECORDS: list[Record] = [
     act(acts.Drop((2700, 1500, 600)), tick=9, seq=15),
     act(acts.Regulate("warmth", "shiver", 1), tick=9, seq=16),
     act(acts.Gaze(0, 0), tick=10, seq=0),  # an actor's first intent may be seq 0
-    join(1, tick=1, key="runner_a"),
+    laned(join(1, tick=1, key="runner_a")),
     AgentReady(apply_tick=1, actor_id=1, npc="runner_a"),
     AgentFailed(apply_tick=12, actor_id=2, npc="runner_b", reason="crashed"),
     Leave(apply_tick=38, actor_id=2**32 - 1),
@@ -139,7 +155,7 @@ def test_a_record_carries_boundaries_6_2s_fields_and_a_submit_and_step_hosts_def
         "target", "params", "invocation",
     }  # fmt: skip
     assert (rec.schema_version, rec.observed_tick, rec.issued_tick, rec.invocation) == (RECORD_VERSION, 6, 7, None)
-    assert (rec.schema_version, rec.target) == (1, None)  # record v1: an act aimed at a point names no region
+    assert rec.target is None  # since record v1: an act aimed at a point names no region
     tracked = LogRecord(7, 0, 1, 2, "ignite", "crate", Ignite(2.0e4, 0.3), observed_tick=3, issued_tick=5)
     assert (tracked.observed_tick, tracked.issued_tick) == (3, 5)
 
@@ -182,7 +198,7 @@ def test_a_non_null_invocation_is_refused_until_maxim_has_a_pid(invocation):
 @pytest.mark.parametrize(
     ("edit", "code"),
     [
-        (lambda d: {**d, "schema_version": 2}, RefusalCode.BAD_VERSION),
+        (lambda d: {**d, "schema_version": 3}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "schema_version": True}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "kind": "ignite"}, RefusalCode.UNKNOWN_KIND),  # vocabulary v0's, not v1's
         (lambda d: {**d, "kind": "torch"}, RefusalCode.UNKNOWN_KIND),  # an item type, never a kind
@@ -211,7 +227,7 @@ def test_the_record_reader_refuses_what_no_writer_logs(edit, code):
 
 
 _KINDLE: dict[str, Any] = record_document(act(acts.Kindle(WALL_POINT, 30), tick=1, seq=1))
-_JOIN: dict[str, Any] = join(1, tick=1, key="runner_a").document()
+_JOIN: dict[str, Any] = laned(join(1, tick=1, key="runner_a")).document()
 
 
 @pytest.mark.parametrize(
@@ -227,8 +243,9 @@ _JOIN: dict[str, Any] = join(1, tick=1, key="runner_a").document()
         ({**_JOIN, "seq": 1}, RefusalCode.UNKNOWN_FIELD, None),  # a line has no seq: it is never an intent
         ({**_JOIN, "apply_us": 0}, RefusalCode.UNKNOWN_FIELD, None),
         ({**_JOIN, "actor_id": 0}, RefusalCode.OUT_OF_RANGE, "actor_id"),  # ids start at 1
-        ({**_JOIN, "bindings": {}}, RefusalCode.BAD_SHAPE, None),  # null until phase1/agents (O184)
+        ({**_JOIN, "bindings": {}}, RefusalCode.BAD_VERSION, None),  # a binding table names its version
         ({**_JOIN, "spawn": "a:b"}, RefusalCode.BAD_IDENTITY_KEY, None),
+        ({**_JOIN, "body_key": "caf\u00e9"}, RefusalCode.BAD_IDENTITY_KEY, None),  # its lanes' names hold it (O297)
         ({**_JOIN, "instance": {**_JOIN["instance"], "skin_lab": {"l": 1}}}, RefusalCode.MISSING_FIELD, None),
         ({**_JOIN, "kind": "agent_ready"}, RefusalCode.UNKNOWN_FIELD, None),
         (
@@ -274,7 +291,7 @@ def test_a_stage_1_value_is_rebuilt_by_its_own_constructor():
 def test_a_join_line_round_trips_with_its_instance_read_at_the_headers_version():
     """bodies.md §6.2, PR 1 review Wire S4: a join's instance carries no version; it is read at the header's
     ``body_instance``. An instance naming its own version is refused, and so is a join under a header with none."""
-    line = join(2, tick=5, key="runner_b")
+    line = laned(join(2, tick=5, key="runner_b"))
     assert _read(json.loads(encode_line(line.document()))) == line
     assert line.instance == INSTANCE
     assert "version" not in line.document()["instance"]  # type: ignore[operator]
@@ -287,7 +304,7 @@ def test_a_join_line_round_trips_with_its_instance_read_at_the_headers_version()
 
 
 def _line(doc: object, version: int | None = BODY_INSTANCE.version):
-    return read_line(doc, "line", body_instance_version=version)
+    return read_line(doc, "line", body_instance_version=version, lanes=True)
 
 
 @pytest.mark.parametrize(
@@ -311,7 +328,7 @@ def _line(doc: object, version: int | None = BODY_INSTANCE.version):
         ),
         ({**_JOIN, "spawn": ""}, RefusalCode.BAD_IDENTITY_KEY, None),
         ({**_JOIN, "body_key": None}, RefusalCode.BAD_IDENTITY_KEY, None),
-        ({**_JOIN, "bindings": {}}, RefusalCode.BAD_SHAPE, None),
+        ({**_JOIN, "bindings": {}}, RefusalCode.BAD_VERSION, None),
         ({**_JOIN, "instance": []}, RefusalCode.BAD_SHAPE, None),
         ({**_JOIN, "instance": {**_JOIN["instance"], "skin_lab": None}}, RefusalCode.BAD_SHAPE, None),
     ],
@@ -326,7 +343,7 @@ def test_the_line_reader_refuses_each_malformed_line_by_code(doc, code, field):
 def test_a_join_is_built_only_from_an_instance_its_format_read():
     """``Join`` takes a ``BodyInstance`` the format read (read_line's), never a raw document: anything else is a
     programming error, not input."""
-    assert _line(_JOIN) == join(1, tick=1, key="runner_a")
+    assert _line(_JOIN) == laned(join(1, tick=1, key="runner_a"))
     with pytest.raises(TypeError, match="BodyInstance"):
         Join(apply_tick=1, actor_id=1, body_key="a", archetype="human", spawn="runner", instance={})  # type: ignore[arg-type]
 
@@ -411,7 +428,7 @@ def test_host_commands_rank_after_every_world_action():
 
 
 def _head() -> Header:
-    return header_of(start(), root_id=ROOT_ID, segment=0, environment=ENVIRONMENT)
+    return header_of(start(), root_id=ROOT_ID, segment=0, run_seed=RUN_SEED, environment=ENVIRONMENT)
 
 
 def _header_doc() -> dict[str, object]:
@@ -421,7 +438,7 @@ def _header_doc() -> dict[str, object]:
 def test_the_header_is_its_formats_one_reader_and_round_trips():
     head = _head()
     assert Header.read(json.loads(encode_line(head.document()))) == head
-    assert head.document()["version"] == INTENT_LOG.version == 2
+    assert head.document()["version"] == INTENT_LOG.version == 3
     assert (head.vocabulary, head.body_instance) == (VOCABULARY, BODY_INSTANCE.version) == (1, 1)
     assert INTENT_LOG.held_by_others  # bug reports carry logs
     assert not INTENT_LOG.content  # it records the simulation's ticks (O123)
@@ -437,17 +454,17 @@ def test_the_header_carries_the_law_tuple_in_order_and_each_data_file_by_logical
         "material table", "chemistry", "world limits", "action limits", "recipe", "body archetype", "item type",
         "item type index", "tissue reservoir",
     ]  # fmt: skip
-    assert (doc["vocabulary"], doc["tick_digest"], doc["body_instance"]) == (1, "sha256/raw-3", 1)
+    assert (doc["vocabulary"], doc["tick_digest"], doc["body_instance"]) == (1, "sha256/raw-4", 1)
     assert str(doc["navigation"]).startswith("sha256/c14n-1:")
-    assert doc["sem"] == dict.fromkeys(doc["sem"])  # no rows, so no lane: every slot null (O191)
+    assert doc["sem"] == {**dict.fromkeys(doc["sem"]), **SEM_VERSIONS}  # no rows, so no lane (O191); the versions
     assert doc["dx_um"] == 200_000
 
 
 @pytest.mark.parametrize(
     ("edit", "code"),
     [
-        (lambda d: {**d, "version": 3}, RefusalCode.BAD_VERSION),
-        (lambda d: {**d, "tick_digest": "sha256/raw-4"}, RefusalCode.BAD_VERSION),
+        (lambda d: {**d, "version": 4}, RefusalCode.BAD_VERSION),
+        (lambda d: {**d, "tick_digest": "sha256/raw-5"}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "vocabulary": 2}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "body_instance": 1.0}, RefusalCode.NOT_INT),
         (lambda d: {**d, "navigation": "sha1/c14n-1:" + "0" * 64}, RefusalCode.BAD_VERSION),
@@ -470,7 +487,7 @@ def test_the_world_part_is_the_simulations_identity_and_the_logs_vocabulary_and_
     world = world_of(sim)
     assert set(world) == set(WORLD_KEYS)
     assert {k: v for k, v in world.items() if k not in ("vocabulary", "protocol")} == sim.identity
-    assert _head().sem == dict.fromkeys(_head().sem)  # reported, never part of the world (O123, BF1)
+    assert not set(_head().sem) & set(WORLD_KEYS)  # reported, never part of the world (O123, BF1)
 
 
 def test_a_v2_header_naming_vocabulary_0_reads_and_its_replay_is_refused_naming_vocabulary():
@@ -495,13 +512,16 @@ def test_a_v2_header_naming_vocabulary_0_reads_and_its_replay_is_refused_naming_
 
 def test_a_recorded_session_reads_back_tick_by_tick():
     text, reports = recorded()
-    log = read_log(text)
+    log, written = read_log(text), logged(session())
     assert isinstance(log, Log)
     assert [b.tick for b in log.batches] == list(range(1, TICKS + 1))
     assert [b.digest for b in log.batches] == [r.digest for r in reports]
-    assert [b.records for b in log.batches] == [tuple(session().get(t, [])) for t in range(1, TICKS + 1)]
+    assert [b.records for b in log.batches] == [tuple(written.get(t, [])) for t in range(1, TICKS + 1)]
     assert log.tail == ()
-    assert log.batches[0] == TickBatch(1, tuple(session()[1]), "published", reports[0].digest)
+    # tick 1's join opens runner_a's two lanes (npc_lanes.md §2)
+    lanes = Chains((), joins_carry_lanes=True).advance(1, reports[0].lanes, {})
+    assert [name for name, _ in lanes.lane_chains or ()] == ["runner_a:bound", "runner_a:events"]
+    assert log.batches[0] == TickBatch(1, tuple(written[1]), "published", reports[0].digest, lanes=lanes)
 
 
 def _session_lines() -> list[dict[str, object]]:
@@ -549,11 +569,12 @@ def test_a_record_line_at_another_record_version_than_its_logs_is_refused():
     lines[R] = record_document(record(Strike(5.0e5, 0.2, None), "wall_end", tick=2, seq=1))
     (strike,) = read_log(_text(lines)).batches[1].records
     assert isinstance(strike, LogRecord)
-    assert strike.schema_version == 1  # strike at record v1 reads
-    lines[R] = {**lines[R], "schema_version": 0}
-    with pytest.raises(Refused, match=f"line {R + 1}: ") as caught:
-        read_log(_text(lines))
-    assert caught.value.code is RefusalCode.BAD_VERSION
+    assert strike.schema_version == 2  # a v3 log's strike reads at record v2 (O272)
+    for older in (0, 1):
+        lines[R] = {**lines[R], "schema_version": older}
+        with pytest.raises(Refused, match=f"line {R + 1}: ") as caught:
+            read_log(_text(lines))
+        assert caught.value.code is RefusalCode.BAD_VERSION
 
 
 @pytest.mark.parametrize(("kind", "tick"), [("posture", 20), ("join", 1)])
@@ -608,13 +629,14 @@ def test_a_log_ending_mid_tick_keeps_its_last_records_as_its_tail():
     text = recorded(ticks=20)[0]
     lines = text.splitlines(keepends=True)
     log = read_log("".join(lines[:-1]))  # tick 20's line lost: its two records are the tail
-    assert log.tail == tuple(session()[20])
+    assert log.tail == tuple(logged(session())[20])
     assert [r.intent for r in log.tail if isinstance(r, LogRecord)] == [(1, 5), (1, 6)]
     assert log.batches[-1].tick == 19
     swapped = "".join([*lines[:-3], lines[-2], lines[-3]])  # the tail is still held to the tick rule
     assert _refused(swapped) is RefusalCode.BAD_SHAPE
     lines = recorded(ticks=12)[0].splitlines(keepends=True)
-    assert read_log("".join(lines[:-1])).tail == tuple(session()[12])  # a tail of lines: a join and its agent's fault
+    tail = read_log("".join(lines[:-1])).tail
+    assert tail == tuple(logged(session())[12])  # a tail of lines: a join and its agent's fault
 
 
 _SESSION = _lines(recorded(ticks=13)[0])  # its header, then the session's lines, records and tick lines
@@ -753,7 +775,7 @@ def test_a_log_file_is_read_whole_under_its_budget(tmp_path, monkeypatch):
 def test_the_recorder_writes_the_header_first_and_each_tick_once():
     text, _ = recorded(ticks=3)
     docs = _lines(text)
-    assert (docs[0]["version"], docs[0]["first_tick"]) == (2, 1)
+    assert (docs[0]["version"], docs[0]["first_tick"]) == (3, 1)
     assert [d["tick"] for d in docs if d.get("kind") == "tick_digest"] == [1, 2, 3]
 
 
@@ -994,7 +1016,7 @@ def test_the_recorder_takes_every_collaborator_by_keyword():
     with pytest.raises(TypeError):
         Recorder(start(), root_id=ROOT_ID, segment=0, environment=ENVIRONMENT)  # type: ignore[call-arg]
     with pytest.raises(ValueError, match="without its documents"):  # no identity, no header
-        Recorder(unnamed(), root_id=ROOT_ID, segment=0, environment=ENVIRONMENT, sink=Tape())
+        Recorder(unnamed(), root_id=ROOT_ID, segment=0, run_seed=RUN_SEED, environment=ENVIRONMENT, sink=Tape())
 
 
 def test_a_publication_that_raises_logs_its_committed_tick_with_no_digest(monkeypatch):
@@ -1043,28 +1065,51 @@ def test_an_interrupt_mid_step_leaves_the_log_ending_mid_tick(monkeypatch):
     monkeypatch.setattr(sim, "step", lambda records: (_ for _ in ()).throw(KeyboardInterrupt()))
     with pytest.raises(KeyboardInterrupt):
         rec.step(session()[1])
-    assert read_log(tape.text).tail == tuple(session()[1])
+    assert read_log(tape.text).tail == tuple(logged(session())[1])
     monkeypatch.undo()
     with pytest.raises(RuntimeError, match="closed"):  # a retry would log the batch twice (delta round, Executor S3)
         rec.step(session()[1])
-    assert read_log(tape.text).tail == tuple(session()[1])
+    assert read_log(tape.text).tail == tuple(logged(session())[1])
 
 
-# -- golden lines (tests/fixtures/formats/v2/, and v0's and v1's kept as the migration's fixtures) --------------------
+# -- golden lines (tests/fixtures/formats/v3/, and v0's, v1's and v2's kept as the migration's fixtures) ------------
 
 
+@dataclasses.dataclass(frozen=True)
+class _GoldenProducer:
+    """A producer's identity, for the goldens' keys: no golden steps it."""
+
+    name: str = "golden"
+    reduce_version: int = 0
+    events_version: int = 0
+
+    def produce(self, reading: BodyReading, table: BindingTable) -> Produced:
+        raise AssertionError("a golden's producer only names itself")
+
+
+_GOLDEN_TABLE = read_binding_table(json.loads((FORMATS_V1 / "binding_table.json").read_text()))
+_GOLDEN_JOIN = join(1, tick=1, key="runner_a")
+_GOLDEN_KEYS = start(producer=_GoldenProducer()).lanes.joining("runner_a", _GOLDEN_TABLE)
 GOLDEN_RECORD = record(Strike(5.0e5, 0.2, (11.6, 2.0, 1.5)), "wall_end", tick=3, seq=2)
 GOLDEN_RECORDS: dict[str, Record] = {
     "intent_log_record.json": GOLDEN_RECORD,  # record v1: a kind that names its region keeps v0's params
     "intent_log_act.json": act(acts.Kindle(WALL_POINT, 30), tick=3, seq=3),  # a v1 act: a null target
-    "intent_log_join.json": join(1, tick=1, key="runner_a"),  # a line: its instance at the header's version
+    "intent_log_join.json": laned(_GOLDEN_JOIN),  # a line: its instance at the header's version
+    # v3's non-null forms (code review, Wire S-6): a record v2 pid, and a join's table with the keys a world gives it
+    "intent_log_record_pid.json": dataclasses.replace(GOLDEN_RECORD, invocation="runner_a:" + "0f" * 16 + ":7"),
+    "intent_log_join_bound.json": dataclasses.replace(_GOLDEN_JOIN, bindings=_GOLDEN_TABLE).stamped(_GOLDEN_KEYS),
 }
 GOLDEN: dict[str, Callable[[], dict[str, object]]] = {
     "intent_log_header.json": lambda: Header.read(_golden_header_doc()).document(),
+    "intent_log_header_restored.json": lambda: Header.read(_restored_header_doc()).document(),
     **{name: functools.partial(record_document, rec) for name, rec in GOLDEN_RECORDS.items()},
     "intent_log_tick.json": lambda: tick_line(
-        1, "published", bytes(range(32)), lanes=Chains(("probe",)).advance(1, (("probe", bytes(range(32, 64))),))
+        1,
+        "published",
+        bytes(range(32)),
+        lanes=Chains(("probe",), joins_carry_lanes=True).advance(1, (("probe", bytes(range(32, 64))),), {}),
     ),
+    "intent_log_tick_npc.json": lambda: tick_line(1, "published", bytes(range(32)), lanes=_npc_chains()),
 }
 GOLDEN_LANE = {"name": "probe", "derivation_version": 0, "producers": [{"law": "heat", "version": 1}]}
 
@@ -1075,6 +1120,21 @@ def _golden_header_doc() -> dict[str, object]:
     return {**doc, "sem": {**doc["sem"], "lanes": [GOLDEN_LANE]}}
 
 
+def _restored_header_doc() -> dict[str, object]:
+    """A restored segment's header golden: a world with a producer, runner_a's two lanes standing with their keys."""
+    doc: dict[str, Any] = _golden_header_doc()
+    standing = [{"name": name, "key": key} for name, key in _GOLDEN_KEYS]
+    producer = {"name": "golden", "reduce_version": 0, "events_version": 0}
+    return {**doc, "producer": producer, "sem": {**doc["sem"], "standing": standing}}
+
+
+def _npc_chains() -> LaneLine:
+    """A first published line's chains: the row lane and runner_a's two per-NPC lanes, by name."""
+    digests = (("probe", bytes(range(32, 64))), ("runner_a:bound", bytes(range(64, 96))),
+               ("runner_a:events", bytes(range(96, 128))))  # fmt: skip
+    return Chains(("probe",), ("runner_a:bound", "runner_a:events"), joins_carry_lanes=True).advance(1, digests, {})
+
+
 @pytest.mark.parametrize("name", sorted(GOLDEN))
 def test_each_golden_line_is_what_the_writer_writes_and_reads_back(name):
     """Committed as written: a change to a line's form fails here, and needs a version bump or a migration
@@ -1083,14 +1143,17 @@ def test_each_golden_line_is_what_the_writer_writes_and_reads_back(name):
     text = read_log_text(FORMATS / name)
     assert text == encode_line(GOLDEN[name]())
     doc = decode(text[:-1], max_bytes=MAX_LINE_BYTES)
-    if name == "intent_log_header.json":
+    if name.startswith("intent_log_header"):
         assert encode_line(Header.read(doc).document()) == text
     elif name in GOLDEN_RECORDS:
         assert _read(doc) == GOLDEN_RECORDS[name]
     else:
-        (batch,) = read_log(encode_line(_golden_header_doc()) + text).batches
+        restored = name == "intent_log_tick_npc.json"
+        head = _restored_header_doc() if restored else _golden_header_doc()
+        (batch,) = read_log(encode_line(head) + text).batches
         assert batch.digest == bytes(range(32))
-        assert [name for name, _ in batch.lanes.lane_chains or ()] == ["probe"]
+        npc = ["runner_a:bound", "runner_a:events"] if restored else []
+        assert [name for name, _ in batch.lanes.lane_chains or ()] == ["probe", *npc]
 
 
 def test_a_v0_log_reads_each_line_in_its_own_form_and_migrates():
@@ -1099,7 +1162,7 @@ def test_a_v0_log_reads_each_line_in_its_own_form_and_migrates():
     tick line gains null lanes."""
     header, tick = (read_log_text(FORMATS_V0 / n) for n in ("intent_log_header.json", "intent_log_tick.json"))
     log = read_log(header + tick)
-    assert log.header.document()["version"] == 2
+    assert log.header.document()["version"] == 3
     assert (log.header.vocabulary, log.header.body_instance, log.header.world["navigation"]) == (0, None, None)
     assert log.header.sem == dict.fromkeys(f.name for f in SEM_SLOTS.fields)
     assert log.header.lanes == ()
@@ -1113,10 +1176,10 @@ def test_a_v1_log_reads_each_line_in_its_own_form_and_migrates():
     vocabulary 0, so its record line is a record v0 line in v0's kinds, and a join in its log is refused by name."""
     header, tick = (read_log_text(FORMATS_V1 / n) for n in ("intent_log_header.json", "intent_log_tick.json"))
     log = read_log(header + tick)
-    assert log.header.document()["version"] == 2
+    assert log.header.document()["version"] == 3
     assert (log.header.vocabulary, log.header.body_instance) == (0, None)
     assert {k: log.header.world[k] for k in ADDED} == dict.fromkeys(ADDED)
-    assert encode_line(to_v1(log.header.document())) == header  # held to v1's one form
+    assert encode_line(FORMS[1][0](log.header.document(), json.loads(header))) == header  # held to v1's one form
     (batch,) = log.batches
     assert batch.digest == bytes(range(32))
     assert [name for name, _ in batch.lanes.lane_chains or ()] == ["probe"]
@@ -1131,6 +1194,70 @@ def test_a_v1_log_reads_each_line_in_its_own_form_and_migrates():
         replay(log, sim, environment=ENVIRONMENT)
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
     assert {"body_instance", "navigation", "vocabulary"} <= set(str(caught.value).rsplit(": ", 1)[1].split(", "))
+
+
+def test_a_v2_log_reads_each_line_in_its_own_form_and_migrates():
+    """sim_core.md §14's "Versions" (O272): v2's committed lines (5b's), never rewritten, read as a log. The header
+    gains v3's run seed and producer as null and trades the host's ``hash_seed`` for a null ``unidata_version``; its
+    intents are record v1's, and its joins carry no lanes, so a migrated join opens none (`npc_lanes.md` §2)."""
+    header, tick = (read_log_text(FORMATS_V2 / n) for n in ("intent_log_header.json", "intent_log_tick.json"))
+    log = read_log(header + tick)
+    doc = log.header.document()
+    assert doc["version"] == 3
+    assert log.header.forms == Forms(record_version=1, joins_carry_lanes=False)
+    assert {k: doc[k] for k in V3_ADDED} == dict.fromkeys(V3_ADDED)
+    environment: dict[str, object] = doc["environment"]  # type: ignore[assignment]
+    assert "hash_seed" not in environment
+    assert environment["unidata_version"] is None
+    assert encode_line(to_v2(doc, json.loads(header))) == header  # held to v2's one form
+    assert from_v2(json.loads(header))["version"] == 2  # the migration renames nothing: the format stamps v3
+    (batch,) = log.batches
+    assert batch.digest == bytes(range(32))
+    for name in ("intent_log_record.json", "intent_log_act.json"):
+        assert _read(json.loads(read_log_text(FORMATS_V2 / name)), v3=False).schema_version == 1
+    v2_join = _read(json.loads(read_log_text(FORMATS_V2 / "intent_log_join.json")), v3=False)
+    assert v2_join == join(1, tick=1, key="runner_a")  # no lanes
+    with pytest.raises(Refused) as caught:  # a v2 log's join is never v3's form, nor a v3 log's v2's
+        _read(json.loads(read_log_text(FORMATS / "intent_log_join.json")), v3=False)
+    assert caught.value.code is RefusalCode.UNKNOWN_FIELD
+    with pytest.raises(Refused) as caught:
+        _read(json.loads(read_log_text(FORMATS_V2 / "intent_log_join.json")))
+    assert caught.value.code is RefusalCode.MISSING_FIELD
+    bound = {**json.loads(read_log_text(FORMATS_V2 / "intent_log_join.json")), "bindings": json.loads(
+        read_log_text(FORMATS_V1 / "binding_table.json"))}  # fmt: skip
+    with pytest.raises(Refused, match="null in a log before v3") as caught:  # a v2 writer logged none (O184)
+        _read(bound, v3=False)
+    assert (caught.value.code, caught.value.field) == (RefusalCode.BAD_SHAPE, "bindings")
+    v2_cafe = {**json.loads(read_log_text(FORMATS_V2 / "intent_log_join.json")), "body_key": "caf\u00e9"}
+    with pytest.raises(Refused, match="a join in a log before v3 whose body_key no lane can name") as caught:  # O297
+        _read(v2_cafe, v3=False)
+    assert (caught.value.code, caught.value.field) == (RefusalCode.BAD_IDENTITY_KEY, "body_key")
+
+
+@pytest.mark.parametrize(
+    ("edit", "match"),
+    [
+        (lambda d: {**d, "environment": {**d["environment"], "hash_seed": "a:b"}}, "environment.hash_seed"),
+        (lambda d: {**d, "run_seed": 7}, "line 1: not the line its header writes"),
+        (lambda d: {**d, "environment": {k: v for k, v in d["environment"].items() if k != "hash_seed"}}, "line 1: "),
+    ],
+)
+def test_a_v2_header_is_held_to_its_own_form(edit, match):
+    """A v2 header whose dropped ``hash_seed`` isn't a wire name is refused by name; one holding a v3 member, or
+    lacking the ``hash_seed`` v2 wrote, migrates but isn't v2's one form, and is refused at line 1."""
+    raw = json.loads(read_log_text(FORMATS_V2 / "intent_log_header.json"))
+    tick = read_log_text(FORMATS_V2 / "intent_log_tick.json")
+    with pytest.raises(Refused, match=match):
+        read_log(encode_line(edit(raw)) + tick)
+
+
+def test_the_v2_migration_leaves_a_header_without_an_environment_to_the_schema():
+    raw = json.loads(read_log_text(FORMATS_V2 / "intent_log_header.json"))
+    bare = {k: v for k, v in raw.items() if k != "environment"}
+    assert from_v2(bare) == {**dict.fromkeys(V3_ADDED), **bare}
+    with pytest.raises(Refused) as caught:
+        Header.read(bare)
+    assert caught.value.code is RefusalCode.MISSING_FIELD
 
 
 def test_a_v1_header_holding_a_member_v2_adds_is_refused_at_line_1():
@@ -1177,5 +1304,6 @@ def test_the_v0_migration_round_trips_and_leaves_a_malformed_part_to_the_schema(
     assert caught.value.code is RefusalCode.BAD_SHAPE
 
 
-def test_a_world_with_no_rows_fills_no_sem_slot():
-    assert sem_of(start()) == dict.fromkeys(f.name for f in SEM_SLOTS.fields)
+def test_a_world_with_no_rows_fills_no_lane_slot_and_every_version_slot():
+    """O191: no rows, no lane; the SEM formats' versions are the code's, filled in every log (part 4, EX-5)."""
+    assert sem_of(start()) == {**dict.fromkeys(f.name for f in SEM_SLOTS.fields), **SEM_VERSIONS}

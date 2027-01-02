@@ -711,7 +711,7 @@ def test_a_checkpoint_taken_on_the_join_tick_restores_and_steps_bit_identical():
     zeros (red, measured: the restore refuses the state against the checkpoint's digests, member 8)."""
     live = start(needs=data.needs(T3.tick_us))
     assert live.step([join(1, tick=live.tick, key="runner_a")]).outcomes[0].success
-    restored = Simulation.restore(live.checkpoint())
+    restored = Simulation.restore(live.checkpoint(), tables={})
     for _ in range(30):
         assert restored.step([]).digest == live.step([]).digest
 

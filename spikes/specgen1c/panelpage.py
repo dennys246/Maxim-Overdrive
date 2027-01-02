@@ -91,7 +91,12 @@ function drawStrip(r) {{
   if (none.length) document.getElementById("empty").textContent =
     `No pipeline made an object for ${{none.join(", ")}}: those rows have nothing to show.`;
 }})();"""
-_CSS = """<style>
+STRIP = ('<div class="strip" id="strip"></div>', '<div class="empty" id="empty"></div>')  # the strip, its notice
+CSS_LAST, CSS_TAIL = ".empty { color: var(--muted); font-size: 13px; }", "\n:root {"  # the panel's last rule, then
+CSS_END = CSS_LAST + CSS_TAIL  # stage 1's next rule opens: a page adds its own CSS between the two
+STRIP_MAIN = "".join(f"\n    {h}" for h in STRIP)  # the strip as the panel places it, under the viewer
+_CSS = (
+    """<style>
 .counts, .bar, aside .choices, aside .notes, aside .tools, #jump, #clear { display: none !important; }
 .strip { display: flex; gap: 8px; overflow-x: auto; margin: 8px 0; }
 .strip .col { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; flex: none;
@@ -99,23 +104,26 @@ _CSS = """<style>
 .strip .col.cur { border: 2px solid var(--accent); }
 .strip .col:disabled { opacity: 0.6; }
 .strip canvas { width: 160px; height: 160px; }
-.empty { color: var(--muted); font-size: 13px; }
-:root {"""
+"""
+    + CSS_END
+)
+
+
+GUIDE = (
+    "    <h2>The evolution panel</h2>\n"
+    "    <p>Each row is one prompt at one seed. The strip shows every pipeline's object side by side, left to right"
+    " by the step each pipeline enters at, in stage order, then by name, all at one scale. Click one to turn"
+    " it in the viewer below.</p>\n"
+    "    <p>Only steps whose labels have closed are shown (O189). Nothing here is counted or labelled: the panel"
+    " shows how the pipeline changes and decides nothing.</p>"
+)
 
 
 def _guide(page: str) -> tuple[str, str]:
     """Stage 1's labelling guide (its first column), replaced by what the panel is."""
     a = page.index("    <h2>Is this the thing the prompt asked for?</h2>")
     b = page.index("</p>", page.index("Judge shape and parts")) + len("</p>")
-    new = (
-        "    <h2>The evolution panel</h2>\n"
-        "    <p>Each row is one prompt at one seed. The strip shows every pipeline's object side by side, left to right"
-        " by the step each pipeline enters at, in stage order, then by name, all at one scale. Click one to turn"
-        " it in the viewer below.</p>\n"
-        "    <p>Only steps whose labels have closed are shown (O189). Nothing here is counted or labelled: the panel"
-        " shows how the pipeline changes and decides nothing.</p>"
-    )
-    return page[a:b], new
+    return page[a:b], GUIDE
 
 
 def substitutions(page: str) -> list[tuple[str, str]]:
@@ -123,13 +131,12 @@ def substitutions(page: str) -> list[tuple[str, str]]:
     return [
         ("<title>Spec Labelling 3D</title>", "<title>Stage 1c evolution panel</title>"),
         ("<h1>Spec labelling, blind (3D)</h1>", "<h1>Stage 1c evolution panel (3D): it decides nothing</h1>"),
-        ("<style>\n:root {", _CSS),
+        ("<style>" + CSS_TAIL, _CSS),  # stage 1's first rule opens: one spelling, CSS_TAIL
         _guide(page),
         (saving, ""),
         (
             '<div class="gone" id="gone"></div>',
-            '<div class="gone" id="gone"></div>\n    <div class="strip" id="strip"></div>\n'
-            '    <div class="empty" id="empty"></div>',
+            '<div class="gone" id="gone"></div>' + STRIP_MAIN,
         ),
         (
             _KEYS_OLD,
@@ -147,7 +154,11 @@ def substitutions(page: str) -> list[tuple[str, str]]:
             "    if (stripRow !== it.row) { stripRow = it.row; drawStrip(it.row); }\n"
             '    document.querySelectorAll("#strip .col").forEach(b => {\n'
             '      b.classList.toggle("cur", +b.dataset.item === i);\n'
-            '      if (+b.dataset.item === i) b.scrollIntoView({ block: "nearest", inline: "nearest" });\n'
+            "      // Scroll the strip alone, sideways: scrollIntoView scrolls the window too.\n"
+            "      if (+b.dataset.item !== i) return;\n"
+            "      const s = b.parentElement, d = b.getBoundingClientRect(), r = s.getBoundingClientRect();\n"
+            "      if (d.left < r.left) s.scrollLeft += d.left - r.left;\n"
+            "      else if (d.right > r.right) s.scrollLeft += d.right - r.right;\n"
             "    });\n"
             '    document.getElementById("pos").textContent = `row ${it.row + 1} of ${ROWS.length}, ${it.id}`;\n'
             '  }\n  document.querySelectorAll(".choices button")',
@@ -207,9 +218,22 @@ def _json(v: object) -> str:
     return json.dumps(v).replace("<", "\\u003c")
 
 
+def panel_rows() -> list[tuple[Mapping[str, Any], int]]:
+    """The panel's rows, its prompts at its seeds, in draw order."""
+    return list(runset.draw(draws.R_AND_D[0], None, panel=True).rows)
+
+
 def build(rs: runsets.RunSet, c: closed.Closed) -> str:
     cols = columns(rs, c)
-    items, rows = page_data(rs, cols, runset.draw(draws.R_AND_D[0], None, panel=True).rows)
+    items, rows = page_data(rs, cols, panel_rows())
+    return render(items, rows)
+
+
+def render(
+    items: Sequence[Mapping[str, Any]], rows: Sequence[Mapping[str, Any]], extra: Sequence[tuple[str, str]] = ()
+) -> str:
+    """The page for these items and rows: stage 1's page, the panel's substitutions, then ``extra`` (each made on
+    the panel's page and required to match once), then the data filled in."""
     if not items:
         raise FileRefused("no panel sample here has an object to show")
     page = page_1b._stage1_page()  # noqa: SLF001 - stage 1's template, read as data
@@ -217,9 +241,9 @@ def build(rs: runsets.RunSet, c: closed.Closed) -> str:
         subs = substitutions(page)
     except ValueError as exc:  # str.index: an anchor of the guide or the saving section is gone
         raise FileRefused(f"stage 1's page lacks an anchor the panel replaces: {exc}") from exc
-    for old, new in subs:
+    for old, new in [*subs, *extra]:
         if page.count(old) != 1:
-            raise FileRefused(f"stage 1's page has {page.count(old)} copies of {old[:60]!r}; the delta needs one")
+            raise FileRefused(f"the page has {page.count(old)} copies of {old[:60]!r}; the delta needs one")
         page = page.replace(old, new)
     fill = {
         "__THREE__": (page_1b.TOOLS / "three.min.js").read_text(encoding="utf-8"),

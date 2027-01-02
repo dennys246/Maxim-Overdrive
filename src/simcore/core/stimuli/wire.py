@@ -24,8 +24,8 @@ from enum import StrEnum
 import numpy as np
 import numpy.typing as npt
 
-from simcore.core.checks import identity_key, known_keys, shown, whole_number
-from simcore.core.digest import check_digest, digest
+from simcore.core.checks import MAX_PID_BYTES, identity_key, known_keys, shown, whole_number
+from simcore.core.digest import canonical, check_digest, digest
 from simcore.core.readonly import frozen
 from simcore.core.refusals import RefusalCode, Refused
 
@@ -34,6 +34,7 @@ __all__ = [
     "BOUND_FRAME_VERSION",
     "MAX_BINDINGS",
     "MAX_SITES",
+    "MAX_TABLE_BYTES",
     "RECEIPT_VERSION",
     "Binding",
     "BindingTable",
@@ -56,7 +57,10 @@ RECEIPT_VERSION = 1  # the receipt vocabulary's version, the log header's `recei
 # its items are read. The worker can't import the body, so `test_stimuli_rows` ties them to it.
 MAX_SITES = 256  # a binding's sites lie in one site set, which holds at most `body.spec.MAX_POINTS` points
 MAX_BINDINGS = 768  # every receptor class v1's rows feed (3), each bound alone at every point a site set holds
-MAX_PID_BYTES = 128  # `agent_channel.md` §9; the channel checks the rest of a pid, the receipt only copies it
+# A table's document in c14n-1 UTF-8 bytes (O295): what the largest join line leaves of the log's MAX_LINE_BYTES once
+# every other member is at its longest, so every join a reader accepts is one the writer logs and §3.2's refusal stays
+# a logged `bindings_invalid`. The core can't import the host's budget; `test_agents_log` derives this exactly.
+MAX_TABLE_BYTES = 1_010_861
 SEQ_LIMIT = 2**53  # a record's seq, like every integer on the wire, is below 2**53 (`boundaries.md` §9.1)
 
 _HEX64 = re.compile(r"[0-9a-f]{16}")
@@ -144,6 +148,10 @@ class BindingTable:
         if len(set(sensors)) != len(sensors):
             raise Refused("two bindings feed one sensor", code=RefusalCode.DUPLICATE_KEY, field="sensor")
         object.__setattr__(self, "bindings", bindings)
+        size = len(canonical(binding_table_document(self)).encode())  # the counts above bound this work
+        if size > MAX_TABLE_BYTES:
+            raise Refused(f"a binding table's document is at most {MAX_TABLE_BYTES} bytes, got {size}",
+                          code=RefusalCode.OVER_BUDGET)  # fmt: skip
 
 
 @dataclass(frozen=True, eq=False)  # an array field makes == ambiguous: a frame is compared by its document

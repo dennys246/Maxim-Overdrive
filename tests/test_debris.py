@@ -86,17 +86,17 @@ def test_a_checkpoint_carries_the_pool_and_one_that_lost_it_is_refused():
     if not (pool.kg[CONCRETE.id] > 0.0 and fill.kg > 0.0):  # a precondition: the strike destroyed concrete
         raise RuntimeError("the strike destroyed no concrete: the test can't reach its bar")
     good = sim.checkpoint()
-    restored = Simulation.restore(good)
+    restored = Simulation.restore(good, tables={})
     assert world_of(restored).grid.debris == (pool, fill)
     for lost in (
         dataclasses.replace(good, debris=(DebrisPool.empty(MATERIALS), fill)),
         dataclasses.replace(good, debris=(pool, AirFill())),
     ):
         with pytest.raises(ValueError, match="does not match its digests"):  # the members hold the pool and the fill
-            Simulation.restore(lost)
+            Simulation.restore(lost, tables={})
     short = DebrisPool(pool.kg[:-1], pool.j[:-1])  # delta 1, Executor NIT 1: the grid refuses another table's pool
     with pytest.raises(ValueError, match="rows, got"):
-        Simulation.restore(dataclasses.replace(good, debris=(short, fill)))
+        Simulation.restore(dataclasses.replace(good, debris=(short, fill)), tables={})
 
 
 @pytest.mark.parametrize(

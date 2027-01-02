@@ -406,6 +406,57 @@ reaction's `t_valid_k` with its rate exactly 0 below it, the truncation bounds a
 `cutoff_truncates` classed `retired`; its review is `docs/design/reviews/validity_floor_build/`.
 From step 6c's review: `inputs.build` judges `FuelCatalogue` and then drops it; 6.1, the catalogue's first reader,
 takes it from `WorldInputs` rather than judging it again (Architecture A2's residual).
+From 6.0b PR (2)'s review (`reviews/fuel_objects/store_*.md`), for the solid's build (6.0b PR (5), 6.1):
+- **P3, the last node:** `node_thicknesses_m` keeps the remainder whatever its size: 64 nm behind a 13.6 mm node
+  in the board fixture (354 of its 45,001 admitted depths end under 1% of the node before), 0.87 µm behind 5.47 mm
+  in the stick fixture (140 of 18,001). Before the
+  conduction step, test its stability at the smallest remainder or merge a remainder under a stated fraction into the
+  node before it, and compare with FDS's own cell rule for §4.6.
+- **P4, a rod's ends:** a rod's two end discs belong to no segment, 40% of the side area at the stick fixture's
+  shortest, thickest rod. The skin (PR (5)) says whether they exchange heat, and the area ledger counts them or names
+  the omission.
+- **Pe1, shell volumes:** `test_a_rods_nodes_as_cylindrical_shells_hold_its_volume` computes the shells itself, so a
+  planar node volume in the solid law would pass it. The conduction step takes node volumes from one `fuel_geometry`
+  function, and the test reads that function.
+For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd6), each a test where it lands:
+- **Simulation owns the store:** done. The world holds it (fire_solid §1.1), built from the catalogue
+  (`FuelStore.of`, A7); construction commits its draft, and a checkpoint carries its snapshot (Wd6). Readers get a
+  snapshot (`World.fuel`, O290), never the store.
+- **The digest commit (after O275):** done (`sha256/raw-4`, O219). The registry declares Topology the fuel tables'
+  writer, `FuelDraft.append` takes its token and `fuel_pending` retired (A2). Member 10 holds every fuel column, the
+  counter, the surface and the version, keyed on `FuelStore.version` in `StateDigest.rest` and `update` (Do3), so a
+  restore refuses a forged column, counter, surface or version, with or without its documents (Wo1, Wd1, Ad3); the
+  hash-seed test's fuel scenario reads the tick digests (Do1). The fuel catalogue is required (`from_scene`,
+  `World`, `Checkpoint`), so every world holds a store and fuel-less worlds of one catalogue digest member 10 alike
+  (Ao2, O290); a checkpoint without one is refused, documents or none (Wd2).
+- **A loader of stored fuel tables (checkpoint, save):** the nodes' density width and an unknown stored kind
+  (`placement_of`) get coded refusals, and their gate rows move from `no input` to `meets` (Td2); a stored
+  checkpoint without a fuel store gets one too (Wd2; in memory, restore's type check refuses it since the digest
+  commit).
+  It builds the stored `FuelSnapshot` and its `WorldLimits` through their constructors (`WorldLimits.from_document`),
+  never past them: `Simulation.restore`'s type check refuses a wrong type, but a value forged past its constructor
+  (`object.__new__`) still crashes its comparison (a test: a malformed stored limit gets a coded refusal; Te1).
+  The raw-4 round's deferrals that fall here (`reviews/fuel_objects/raw4_fold.md`, "Deferred"): the store's limits
+  and components outside member 10 (Dr3), `Tables` rebuilt without a stored overlap index (Tr3), and a `Tables`
+  with malformed columns refused, coded, before the store is built (Tr4's rest). It builds `Checkpoint` and each
+  `Member` itself, so restore never compares through an `__eq__` or a `check` the stored data brings (Tx3).
+- **PR (4), the composed window (O290; Ao1, To1):** the world-level window (fire_solid §1.1) takes the fuel store,
+  with a rollback across both stores, and an ownership scan holds `FuelStore.commit`'s callers to it (today one,
+  `world_of_inputs.constructed`), and `world_of_inputs.constructed`'s and `check_documents`' callers to `Simulation`
+  (review Ar5, Ax1). The raw-4 round's other deferrals here (`raw4_fold.md`): an insert into a store restored
+  without documents meets Dr3 and Tr3, and its world may lack the ambient cap (Tr6); restore's type checks move to
+  `Checkpoint.check` with the next part's (Ar4); the window, not `FuelStore.commit`, decides whether a draft whose
+  window rolled back commits (Tx1). Until then code
+  that builds a store, hands it to a world and keeps it can commit outside the window, and no scan sees it (ruff's
+  SLF001 already keeps other code off `World._fuel`; Ad1).
+- **PR (4), `imagine` and the variants:** a spec passes the range check before its object is built, or a size past
+  the range reaches `node_thicknesses_m`'s invariant (Trust delta); a recipe with a variant whose loading isn't
+  written tests `initial_density`'s default (E7).
+- **PR (4), the fuel refusal codes' numbers:** a code's number in member 5 is its place in `RefusalCode`
+  (`tick_digest.REFUSAL_NUMBER`). The merge of #198 into #200 put main's `bindings_invalid` (65) before the nine
+  fuel codes, which moved to 66–74; none had reached main, and no tick could yet record one. `imagine`d fuel makes
+  them tick-recordable. Until #200 is on main, main's codes go before them in any merge; once it is, their numbers
+  are frozen like any other (review As2).
 
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before
@@ -665,7 +716,10 @@ Content identity's save half is this step's; its tests are in "Content identity"
 - No agent state. Save v1's agent items (Phase 4, part 11): the host header (O230), each NPC's next intent seq
   (`boundaries.md` §6.2), the machinery clock's value with decay-on-load forced off (O243 keeps no seq in a home); and, deferred here by
   the part 0 review, what a load does with the abandoned timeline's in-flight attempts (C-N2) and sibling restores
-  (DR-N2).
+  (DR-N2). From agent line part 4's code round: each joined body's binding table goes into the save, and
+  `Simulation.restore`'s `tables` parameter and its `TEMPORARY(phase4/agent-save)` marker go (Architecture A-2); a
+  segment's replay then binds the row lanes its standing bodies' tables bind (Wire N-4), with a test that a standing
+  body's bound key equals its join's across the restore (Bio-faithful BF-1).
 - From step 6c's review (`../design/reviews/intent_log/`), the first consumer of each being a checkpoint taken from a
   replay: a raise matched by more than its class name (Determinism N1); a raise between the window's commit and the
   clock's advance logged by what happened, not `rolled_back` (N4); frames after an unpublished tick (N5).
@@ -754,6 +808,16 @@ its test (O268; delta Wire N-WI-1). Deferred by the author: 2**53 named once, in
 tick bound (delta Architecture NEW-1); and `_deep_frozen` moves beside `readonly.frozen` at that module's next change
 (NEW-2).
 
+**State (part 4, `phase1/agents-log`, 2026-12-30):** the log's SEM side is in the tree: log v3 with its v2
+migration (O272: `run_seed`, `producer`, `unidata_version` for the host's `hash_seed`, `sem.standing`, record v2's
+pid), per-NPC lanes (`npc_lanes.md`, O271) with stub producers behind the seam, the bound-lane refusals of the
+O191 item above with their plants, W1's `bindings_invalid` (with no producer, or a table the body can't hold), and the
+tick line's reserve counting the per-NPC lanes a line can carry; O268's largest table is held to a byte cap (O295)
+and a join's `body_key` to a wire name at stage 1 (O297). Open: the two rank-35 order tests wait for part 8 (O273);
+`check_pid` never compares a pid's agent id with its actor's `body_key`, trigger OD-A18 or G17 (code round BF-4);
+`run_seed` sits in the header's session part, and moves to the world part when the World first draws from it
+(`npcs_and_sem.md` §3.4; BF-5).
+
 **State (part 0, `phase1/agents-design`, 2026-12-19):** the agent half is folded against `reviews/npcs_v3_1/` and
 every format's fields settled, each at its one owner (`reviews/agents_design/README.md` lists them). Its rulings close
 items other sections track: guest text's Unicode pin (step 7; `npcs_and_sem.md` §6.6); a refused agent build's line form (5b: the
@@ -823,6 +887,9 @@ named it `engine.text`).
   replay refuses an unknown format version by name, planted by bumping the `BoundFrame` version (W11, D-BIO-4).
 - A `BoundFrame` push is never logged (`sem_stimuli.md` §4.2): a rerun that re-derives every frame from the world and
   the `join` bindings reproduces each per-tick digest, and a frame built from one perturbed input turns a digest red.
+- Delivery against the bound lane (`npc_lanes.md` §6; S5 delta D-1, D-6): a test that a delivered `BoundFrame`'s values
+  count to the lane's and its receipts are the lane's less a logged `agent_down`, plus the stage-1 ones, planted with a
+  frame built from a second producer call; and, in part 4, a test that every shipped world builds with no producer.
 - A stale intent gets no credit (`sem_stimuli.md` §6.2): its settle books nothing, while its receipt still reads
   `accepted`.
 - Receipts: `pid` per NPC (W14); kinds per D15, decided by stage 1, every stage-2 result `accepted`; one `Receipt` in
@@ -1145,6 +1212,14 @@ measured in the research (L3) or the reviews, **M** are from memory and must be 
   through the rows' pooling, units (celsius) and rounding, one tick late, and 3b's strict red gate on that read
   (`tests/test_warmth.py::test_the_stand_in_reads_the_core_and_the_skin_through_their_rows_one_tick_late`) flips
   and is removed; until then `bodies.md` §8.2's M20 promise ("moves into Maxim unchanged") is pending, not met.
+- **The per-NPC lanes' real producer** (from agent line part 4, O271; `npc_lanes.md` §4's producer seam):
+  `frame.py`, `reduce.py` and `events.py` become the producer the `Simulation` is built with, stating their reduce and
+  events versions. Part 4's lane tests, written against stub producers, rerun on it, with a test that a reduced value
+  one quantum off moves that NPC's bound lane and no other lane, one that each bound value is its binding's pooling of
+  that tick's digested per-site values (S5 delta D-3), and one that a shipped world builds with this producer, never a
+  test's. It builds what digests those values, row lanes over each joined NPC's site sets (`sem_stimuli.md` §5,
+  S5 delta D-2), and checks each row's tuple is its site set's length; then the known gap
+  `per-npc-site-values-are-not-digested` closes (code review, Bio-faithful BF-2, Architecture A-4).
 - **`radiant_emitters`** (`sem_stimuli.md` §7.1; from step 5a, whose keying #165 reserved): the first emitter's rows,
   keyed `(writer, …)`, are summed in sorted key order, with a test that appending them in another order gives the same
   bits.

@@ -22,7 +22,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from simcore.core.grid import Region
+from simcore.core.regions import Region
 from simcore.core.world import HeatSource
 
 SURFACE_UM = 50_000  # tile §3.2's 50 mm, both outside the box and inside it

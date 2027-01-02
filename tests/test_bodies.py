@@ -330,7 +330,7 @@ def test_a_douse_takes_a_source_out_to_its_radius_plus_50_mm_and_needs_reach():
     sim = _world(holding="extinguisher")
     _joined(sim)
     x, y, z = SPAWN[0] + 300, SPAWN[1], 1000
-    t = sim._body.start(sim.tick, tick_us=sim.config.tick_us, grid=world_of(sim).grid)
+    t = sim._body.start(sim.tick, tick_us=sim.config.tick_us, grid=world_of(sim).grid, binds=False)
     edge = HeatSource(((x + 150) / 1000, y / 1000, z / 1000), 0.1, 1.0)  # exactly radius + 50 mm away
     past = HeatSource(((x - 151) / 1000, y / 1000, z / 1000), 0.1, 1.0)
     sources = {"edge": edge, "past": past}
@@ -411,7 +411,7 @@ def test_a_checkpoint_mid_walk_restores_to_the_live_run_s_next_ticks():
     assert _one(sim, acts.MoveTo((3000, 2000)), seq=1).success
     _quiet(sim, 2)
     assert _actor(sim, 1)["motion"] != 0  # still walking
-    restored = Simulation.restore(sim.checkpoint(), documents=sim_documents(sim))
+    restored = Simulation.restore(sim.checkpoint(), documents=sim_documents(sim), tables={})
     live = [sim.step([]).digest for _ in range(6)]
     again = [restored.step([]).digest for _ in range(6)]
     assert live == again
@@ -485,7 +485,7 @@ def test_a_pilot_that_would_end_past_the_wire_s_last_tick_is_refused():
     sim = _world()
     _joined(sim)
     _walked(sim, (1500, 900), seq=1)
-    t = sim._body.start(2**32 - 100, tick_us=sim.config.tick_us, grid=world_of(sim).grid)
+    t = sim._body.start(2**32 - 100, tick_us=sim.config.tick_us, grid=world_of(sim).grid, binds=False)
     with pytest.raises(ActionRefused) as caught:
         held.kindle(t, (1, 9), acts.Kindle(WALL_POINT, 300), limits=world_of(sim).limits, sources={})
     assert (caught.value.code, caught.value.field) == (RefusalCode.OUT_OF_RANGE, "duration_ticks")
@@ -600,7 +600,7 @@ def test_a_held_direction_into_a_wall_stops_against_it():
 def test_a_held_motion_without_a_direction_is_a_programming_error():
     sim = _world()
     _joined(sim)
-    t = sim._body.start(sim.tick, tick_us=sim.config.tick_us, grid=world_of(sim).grid)
+    t = sim._body.start(sim.tick, tick_us=sim.config.tick_us, grid=world_of(sim).grid, binds=False)
     body = dataclasses.replace(t.bodies.rows[1], motion=HELD, held_dir=None)
     with pytest.raises(ValueError, match="holds no direction"):
         motion._hold(t, body)
@@ -610,7 +610,7 @@ def test_a_restore_refuses_a_checkpoint_whose_bodies_are_not_a_body_snapshot():
     sim = _world()
     _joined(sim)
     with pytest.raises(TypeError, match="BodySnapshot"):
-        Simulation.restore(dataclasses.replace(sim.checkpoint(), bodies=None))
+        Simulation.restore(dataclasses.replace(sim.checkpoint(), bodies=None), tables={})
 
 
 def test_a_region_that_is_no_longer_solid_is_no_kindle_target():
@@ -939,7 +939,7 @@ def test_room_for_passes_an_item_resting_on_the_extent_s_top_face():
     top. That point is in the cell above, outside the world, so no edit can bury it; every imagine crashed the tick."""
     sim = _world()
     _joined(sim)
-    t = sim._body.start(sim.tick, tick_us=sim.config.tick_us, grid=world_of(sim).grid)
+    t = sim._body.start(sim.tick, tick_us=sim.config.tick_us, grid=world_of(sim).grid, binds=False)
     shape = world_of(sim).grid.shape
     (item,) = [r for r in t.items.rows.values() if r.holder == 0][:1]
     t.items.set(item, pos_mm=(item.pos_mm[0], item.pos_mm[1], shape[2] * t.solids().dx_mm))
@@ -974,7 +974,7 @@ def test_room_for_refuses_cells_that_bury_a_resting_item_or_block_a_body(cell, m
     # (600, 2000, 400), and cell (3, 10, 3) is inside its cylinder; (3, 10, 12), at 2.4 m, is above its 1.8 m height.
     sim = _world()
     _joined(sim)
-    t = sim._body.start(sim.tick, tick_us=sim.config.tick_us, grid=world_of(sim).grid)
+    t = sim._body.start(sim.tick, tick_us=sim.config.tick_us, grid=world_of(sim).grid, binds=False)
     solid = np.zeros(world_of(sim).grid.shape, dtype=np.bool_)
     solid[cell] = True
     if message is None:

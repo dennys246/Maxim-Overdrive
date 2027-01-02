@@ -32,6 +32,7 @@ def whole_micrometres(length_m: float, what: str) -> int:
 # supported numpy: older stubs give ndarray no default type parameters.
 Mask = npt.NDArray[np.bool_]
 Field = npt.NDArray[np.float64]
+Point = tuple[float, float, float]  # a position in metres, (x, y, z), z up
 
 
 class GridGeometry:

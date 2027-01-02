@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 inputs = _load("lint_inputs")
 _load("gate_row")
 _load("gate_rows_bodies")
+_load("gate_rows_fuel")
 _load("gate_rows")
 gates = _load("lint_gates")  # after lint_inputs and gate_rows, which it imports by name
 

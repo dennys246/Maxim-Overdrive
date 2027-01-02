@@ -411,10 +411,9 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   together, so ids rise with `apply_tick`. A refused join consumes its id. Ids start at 1 and are never reused in a
   log's lineage (a rejoin is a new id). The counter is seeded from the world's `last_actor_id` (`sim_core.md` §9 member
   7, checkpointed) at construction and at each restore; a join stamped for a tick past the checkpoint isn't in the
-  resumed lineage. Replay reads stamped ids and runs no counter. A `join` carries the tick, id, `body_key`, archetype,
-  spawn, the body instance inline (read through its `Format`, at the header's version, §6.3), the binding table or
-  null, and `lanes`, its per-NPC lanes as `{name, key}` (`npc_key:events` and `npc_key:bound`, each key's digest,
-  `sem_stimuli.md` §5); a `leave`, the tick and id. Stage 2: `bodies.md` §6.2.
+  resumed lineage. Replay reads stamped ids and runs no counter. A `join` carries the tick, id,
+  `body_key` (`npc_lanes.md` §2), archetype, spawn, the body instance inline (read through its `Format`, at the header's version, §6.3), the binding table or
+  null, and `lanes`, its per-NPC lanes (`npc_lanes.md` §2); a `leave`, the tick and id. Stage 2: `bodies.md` §6.2.
 - **Derived, never input:** receipts, refusal reasons, destroyed volume, `ModulatorResult`s, spec ids, provenance
   (within a segment, `ip_and_licensing.md` §6). Replay recomputes and digest-checks them.
 - **What is logged, kind by kind (foundations TB2-S2, DR-S8):**
@@ -453,7 +452,7 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
 - **Each material data file** (`fire_solid.md` §5.1) by logical name (no path), its version and its digest, plus
   one digest over the sorted recipe set (Wire S7).
 - **Every version:** vocabulary, scene format, action limits (`actions.yaml`), protocol, registry, materials
-  (world_model F16), the body instance, the tissue reservoir; and each law's name, version and cadence in tuple order
+  (world_model F16), the body instance, the tissue reservoir, the stimulus producer (`npc_lanes.md` §4); and each law's name, version and cadence in tuple order
   (body, need and coupling laws in `sem_stimuli.md` §4.1's), and derived fields' F15 `derivation_version`s as they land,
   in the world part, refused on mismatch.
 - **The agent fields** (O43, O45, O243). The host mints `root_id`, 32 lowercase hex, from
@@ -465,15 +464,15 @@ Which gates meet this bar is the registry's to say (`scripts/lint_gates.py`; TB-
   actor_id}`. The run seed is its own input, a whole number below 2⁵³ that a caller chooses (paired arms share it)
   or the host draws like `root_id` (`npcs_and_sem.md` §3.4); the workers'
   `PYTHONHASHSEED` is `(run_seed mod 4294967295) + 1`, the one seed in an environment.
-- **The SEM stimulus slots:** `lanes`, each row lane's key once, in name order, from the rows (null without), and in a
-  restored segment each standing per-NPC lane's `{name, key}`, judged
-  by `sem_stimuli.md` §5. Null until `phase1/agents`, then judged through the lane keys holding them, else reported:
+- **The SEM stimulus slots:** `lanes`, each row lane's key once, in name order, from the rows (null without), and
+  `standing`, a restored segment's per-NPC lanes as `{name, key}` (`npc_lanes.md` §5). Null until `phase1/agents`, then
+  judged through the lane keys holding them, else reported; a later version is refused:
   `stimulus_schema_version`, `rows` (by sorted name, with unit, site set and version), `binding_vocabulary`, `id_maps`,
   the `BoundFrame` version and `receipt_version` (§6.2 there). `constants` (K tolerance and its Ω error, the event byte
   budget, the largest cognition divisor, the maximum emitter count, refresh and clustering parameters, cutoff floors),
   null until every member has a source (checklist "The SEM stimulus laws"); a member that shapes world state then joins
   the world part.
-- **Header v2 (O201):** `log_header.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
+- **Header (O201, O272):** `log_header.py`'s `HEADER`, the grid spacing in its world part, the engine SHA in its
   environment. Older headers migrate (`sim_core.md` §14).
 - **One digest form:** SHA-256 over a canonical serialisation (sorted keys, fixed number format) of the loaded, typed
   value less its citations, which no simulation or membrane code reads (O286). Stored as `sha256/c14n-1:<hex>`; a new

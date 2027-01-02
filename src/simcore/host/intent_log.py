@@ -29,12 +29,14 @@ from types import MappingProxyType
 
 from simcore.core.converters import Choice, WireName
 from simcore.core.digest import canonical
-from simcore.core.intents import RECORD_VERSION, VOCABULARIES, LogRecord, Record, read_record, record_document
+from simcore.core.intents import VOCABULARIES, LogRecord, Record, read_record, record_document
 from simcore.core.lines import LINES
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, ListOf, Nested, Schema, Whole
+from simcore.core.stimuli.lane_names import LaneName
 from simcore.host.intent_log_v0 import TICK_V0, to_v0
 from simcore.host.intent_log_v1 import to_v1
+from simcore.host.intent_log_v2 import to_v2
 from simcore.host.lane_chains import NO_LANES, Chains, LaneLine
 from simcore.host.log_header import INTENT_LOG, MAX_LANES, TICK_MAX, Header
 from simcore.host.log_step import Ending
@@ -69,7 +71,7 @@ def tick_line(
     }
 
 
-_CHAIN = Schema((Field("name", WireName()), Field("chain", WireName())))
+_CHAIN = Schema((Field("name", LaneName()), Field("chain", WireName())))
 _TICK = Schema(  # v1's own: v0's (`intent_log_v0.TICK_V0`) stays frozen as v0 wrote it
     (
         Field("kind", Choice(("tick_digest",))),
@@ -158,9 +160,9 @@ class TickRule:
         self.header = header
         self._tick, self._tick_us = header.first_tick, header.config.tick_us
         self._intents: set[tuple[int, int]] = set()
-        self._chains = Chains(header.lanes)
+        self._chains = Chains(header.lanes, header.standing, joins_carry_lanes=header.forms.joins_carry_lanes)
         self._kinds = VOCABULARIES[header.vocabulary]
-        self._version = RECORD_VERSION if header.vocabulary else 0  # vocabulary 0's logs were written at record v0
+        self._version = header.forms.record_version  # each log's intents are at its own record version (§14)
         self.batches: list[TickBatch] = []
 
     def check(self, records: Sequence[Record], where: Sequence[str]) -> None:
@@ -190,7 +192,7 @@ class TickRule:
         if not isinstance(record, LogRecord):
             return
         if record.schema_version != self._version:
-            message = f"{where}: a vocabulary-{self.header.vocabulary} log's records are at version {self._version}"
+            message = f"{where}: a v{self.header.written} log's records are at version {self._version}"
             raise Refused(message, code=RefusalCode.BAD_VERSION, field="schema_version")
         if record.apply_us >= self._tick_us:
             raise Refused(f"{where}: apply_us {record.apply_us} is past its tick", code=RefusalCode.OUT_OF_RANGE)
@@ -201,6 +203,7 @@ class TickRule:
         """End the next tick with ``records`` (already checked), as ``ending`` and with ``lanes`` where the chain rule
         puts them (`Chains.placed`), and return the tick it was."""
         tick = self._tick
+        self._chains.saw(records)
         self._chains.placed(tick, ending.status, lanes)
         self._intents.update(r.intent for r in records if isinstance(r, LogRecord))
         self.batches.append(TickBatch(tick, tuple(records), ending.status, ending.digest, ending.raised, lanes))
@@ -239,24 +242,47 @@ def _record(doc: object, line: str, here: str, header: Header) -> Record:
     """A record line read in ``header``'s vocabulary, refused unless it is the one line its record writes: a value of
     another type that its reader converts (``20000`` for ``20000.0``) is a second form of one record (step 6c review,
     Trust N1)."""
-    record = read_record(doc, here, vocabulary=header.vocabulary, body_instance_version=header.body_instance)
+    record = read_record(
+        doc,
+        here,
+        vocabulary=header.vocabulary,
+        body_instance_version=header.body_instance,
+        join_lanes=header.forms.joins_carry_lanes,
+    )
     if encode_line(record_document(record)) != line + "\n":
         raise Refused(f"{here}: not the line its record writes", code=RefusalCode.BAD_SHAPE)
     return record
 
 
-def _as_written(doc: dict[str, object]) -> dict[str, object]:
+Written = Mapping[str, object]  # a header line's document as written, before its migration
+
+
+def _as_written(doc: dict[str, object], written: Written) -> dict[str, object]:
+    """A v3 header in its one form: its writer always records ``run_seed`` and ``environment.unidata_version``, which
+    are null only in a header migrated from before v3 (code review, Executor S5)."""
+    environment: Mapping[str, object] = doc["environment"]  # type: ignore[assignment]  # the header's Nested
+    for field, value in (
+        ("run_seed", doc["run_seed"]),
+        ("environment.unidata_version", environment["unidata_version"]),
+    ):
+        if value is None:
+            raise Refused(f"a v3 header records its {field}", code=RefusalCode.BAD_SHAPE, field=field)
     return doc
 
 
-def _to_v0(doc: dict[str, object]) -> dict[str, object]:
-    return to_v0(to_v1(doc))  # each version's migration undone in turn
+def _to_v1(doc: dict[str, object], written: Written) -> dict[str, object]:
+    return to_v1(to_v2(doc, written))  # each version's migration undone in turn
+
+
+def _to_v0(doc: dict[str, object], written: Written) -> dict[str, object]:
+    return to_v0(_to_v1(doc, written))
 
 
 # Each version INTENT_LOG reads, with how its header line is written and its tick lines' schema (sim_core §14): an
-# older log's lines are held to their own version's one form. A new version adds its row (a test holds the keys).
-FORMS: Mapping[int, tuple[Callable[[dict[str, object]], dict[str, object]], Schema]] = MappingProxyType(
-    {0: (_to_v0, TICK_V0), 1: (to_v1, _TICK), INTENT_LOG.version: (_as_written, _TICK)}
+# older log's lines are held to their own version's one form, from what its line holds that a migration drops (v2's
+# `hash_seed`). A new version adds its row (a test holds the keys).
+FORMS: Mapping[int, tuple[Callable[[dict[str, object], Written], dict[str, object]], Schema]] = MappingProxyType(
+    {0: (_to_v0, TICK_V0), 1: (_to_v1, _TICK), 2: (to_v2, _TICK), INTENT_LOG.version: (_as_written, _TICK)}
 )
 
 
@@ -271,8 +297,10 @@ def read_log(text: str, what: str = "intent log") -> Log:
     first = next(lines)
     raw = _at(f"{what} line 1", partial(_decoded, first))
     header = _at(f"{what} line 1", lambda: Header.read(raw, "the header"))
-    written, tick_schema = FORMS[raw["version"]]  # type: ignore[index]  # a header INTENT_LOG read is a mapping
-    if encode_line(written(header.document())) != first + "\n":  # each line in its own version's one form
+    as_written: Written = raw  # type: ignore[assignment]  # a header INTENT_LOG read is a mapping
+    written, tick_schema = FORMS[header.written]
+    form = _at(f"{what} line 1", lambda: written(header.document(), as_written))  # delta Wire W-N2: named
+    if encode_line(form) != first + "\n":  # each line in its own version's one form
         raise Refused(f"{what} line 1: not the line its header writes", code=RefusalCode.BAD_SHAPE)
     ticks, records, where = TickRule(header), list[Record](), list[str]()
     for n, line in enumerate(lines, start=2):

@@ -23,9 +23,9 @@ from types import MappingProxyType
 
 from simcore.core.checks import shown
 from simcore.core.refusals import CLASSES, RefusalCode, Stage
-from simcore.core.stimuli.wire import ReceiptKind
+from simcore.core.stimuli.wire import Receipt, ReceiptKind
 
-__all__ = ["receipt_kind"]
+__all__ = ["logged_receipt", "receipt_kind"]
 
 _K = ReceiptKind
 _C = RefusalCode
@@ -81,3 +81,11 @@ def _refused(code: RefusalCode, stage: Stage, hand_empty: bool | None) -> Receip
             return _K.EMPTY_HANDED if hand_empty else _K.ACT_NOT_OFFERED
         return _SELF_STATE.get(code, _K.ACCEPTED)
     raise TypeError(f"no agent's intent is refused {code.value} at {stage.value}, so it has no receipt kind")
+
+
+def logged_receipt(seq: int, pid: str | None, code: RefusalCode | None, *, hand_empty: bool | None) -> Receipt:
+    """The receipt of a logged intent, as its stage 2 decided it at step 1 (`npc_lanes.md` §3): ``accepted`` when it
+    applied (``code`` None), else its stage-2 refusal's kind. ``hand_empty`` is what the actor held as stage 2 refused
+    it, and is required for ``no_igniter`` alone."""
+    stage = None if code is None else Stage.STAGE_2
+    return Receipt(seq, pid, receipt_kind(code, stage, hand_empty=hand_empty if code is _C.NO_IGNITER else None))

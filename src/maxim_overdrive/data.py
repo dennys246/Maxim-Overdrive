@@ -25,9 +25,10 @@ from simcore.core.chemistry import Chemistry
 from simcore.core.fuel_catalogue import FuelCatalogue
 from simcore.core.inputs import NeedRegistry
 from simcore.core.inputs import needs as registered
-from simcore.core.limits import ActionLimits, WorldLimits
+from simcore.core.limits import ActionLimits
 from simcore.core.materials import MaterialTable
 from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.world_limits import WorldLimits
 from simcore.protocol.tiers import RigProfile
 
 __all__ = [

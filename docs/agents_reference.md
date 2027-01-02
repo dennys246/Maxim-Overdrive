@@ -98,7 +98,8 @@ its history keeps the plaintext (known gap `sealed-set-plaintext-in-public-histo
   can make writable), `limits.py` (`ActionLimits`), `writers.py` (writers as tokens their owners claim, and the gate:
   who may read and write inside the window), `window.py` (the window's lifecycle: one owner, commit or roll back),
   `grid.py` (cells: one array per registry cell field, `region_id` each cell's one owner, read-only at rest, written
-  only inside `writing()`), `topology.py` (the one owner of world edits:
+  only inside `writing()`), `regions.py` (the region table's rows, the one rule for a region's name, and the next
+  row's id), `topology.py` (the one owner of world edits:
   paint, name and destroy requests, applied per batch), `scene.py` (authoring in metres; `constructing`, construction's
   window), `law.py` (what a law is: cadence, reads, writes, `step`), `stepping.py` (the substep loop), `heat.py` and
   `damage/` (the laws, one module each, and damage's load resolvers; no law imports another), `exposure.py`
@@ -107,8 +108,9 @@ its history keeps the plaintext (known gap `sealed-set-plaintext-in-public-histo
   orchestrator, which runs each law as itself and holds each law's caches), `work.py` (the work counters), `intents.py`
   (typed actions, stage-1 parsing and the log record), `frames.py` (published frames and the `Observation` protocol
   observers read), `world.py` (the cell state: the grid, heat sources and the world's window), `simulation.py`
-  (`Simulation`, the integer clock, `step` and its one window per tick, frame publication), `config.py` (`SimConfig`,
-  the truth constants), `tick_digest.py` (the per-tick `sha256/raw-3` digest every `TickReport` carries),
+  (`Simulation`, the integer clock, `step` and its one window per tick, frame publication), `world_of_inputs.py`
+  (construction from a world's inputs, and a restore's documents checked against its run's), `config.py` (`SimConfig`,
+  the truth constants), `tick_digest.py` (the per-tick `sha256/raw-4` digest every `TickReport` carries),
   `checkpoint.py` (a loaded state, which `Simulation.restore` adopts at its own tick), `inputs.py` (a world's
   documents read by their formats, and their `Identity`; not `fields.INPUTS`), `applier.py` (stage 2: the
   only code that applies an action, inside the step's window), `imagination.py` (imagined objects as validated specs
@@ -151,8 +153,9 @@ its history keeps the plaintext (known gap `sealed-set-plaintext-in-public-histo
   in `lint_inputs.py` and the gate registry's check in `lint_gates.py`, over its rows in `gate_rows.py` and
   `gate_rows_bodies.py`, among them),
   `check_lock.py`, `godot_check.py` (the gate's Godot step), `chrome.py` (the gate's pinned headless Chrome), `golden_run.py` (the golden job), `golden_compare.py` (the golden
-  tolerance), `golden_measures.py` (the cut-away, never-colour-alone and tier checks) and `client_fixtures.py` (the
-  snapshot fixtures); `constraints/`: the lockfiles
+  tolerance), `golden_measures.py` (the cut-away, never-colour-alone and tier checks), `client_fixtures.py` (the
+  snapshot fixtures) and `digest_numbers.py` (its artifact is `docs/generated/digest_numbers.md`, the numbers digest
+  member 5 writes, which `lint_digest_numbers.py` holds against the base); `constraints/`: the lockfiles
 - `conftest.py` (the root one) loads `tests/_hypothesis_profile.py`, the one Hypothesis profile every test runs
   under, and refuses a test that leaves it (O193)
 - `docs/code_review.md`: the pre-push review charter. `docs/standards_backlog.md`: rules waiting for a check

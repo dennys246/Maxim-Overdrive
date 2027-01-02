@@ -20,11 +20,11 @@ import numpy as np
 import pytest
 
 from maxim_overdrive import data
-from simcore.core import fields, topology
-from simcore.core import grid as grid_module
-from simcore.core.grid import MaterialGrid, Region
+from simcore.core import fields, regions, topology
+from simcore.core.grid import MaterialGrid
 from simcore.core.intents import Extinguish, Ignite, Strike
 from simcore.core.readonly import frozen
+from simcore.core.regions import Region
 from simcore.core.scene import Box, Scene, constructing
 from simcore.core.world import HeatSource, World
 from simcore.core.writers import WindowClosed
@@ -688,7 +688,7 @@ def test_the_world_window_has_one_owner_at_a_time_too():
 # them; it writes no cell field and makes no world edit itself. The writer scan above finds every write, so here it
 # must find only the two that touch the sources table, and no call may reach a cell writer or Topology.
 APPLIER = "simcore/core/applier.py"
-OUTCOME_CALLS = {"destroy", "paint", "name_region", "substep", "as_writer", "apply"}
+OUTCOME_CALLS = {"destroy", "paint", "name_region", "name_object", "substep", "as_writer", "apply"}
 OUTCOME_MODULES = {"simcore.core.topology", "simcore.core.damage", "simcore.core.heat", "simcore.core.grid"}
 # The outcome modules by the names they are bound to (grid's types are the applier's to read): reached through any
 # other module's attribute (``imagination.topology.apply``, round 1 A2) or imported from one, they count as imported.
@@ -749,7 +749,7 @@ def test_the_applier_scan_catches(planted):
 # B43: Topology is the one path to the topology fields (sim_core.md §5.1). The window refuses paint, naming and
 # destruction outside Topology's block; this scan holds the call sites to Topology's own module (and the grid's paint,
 # which names the region it paints), so no requester even spells an edit itself.
-WORLD_EDITS = {"destroy", "paint", "name_region"}
+WORLD_EDITS = {"destroy", "paint", "name_region", "name_object"}
 WORLD_EDITORS = {"simcore/core/topology.py", "simcore/core/grid.py"}
 
 
@@ -886,7 +886,7 @@ def test_cells_of_another_shape_than_the_grids_are_refused():
 def test_a_world_out_of_region_ids_refuses_another_region(monkeypatch):
     # region_id is u16 (sim_core.md §7): the 65,536th region has no id. Lowered here to the regions the scene names.
     g = _world().grid
-    monkeypatch.setattr(grid_module, "MAX_REGION_ID", len(g.regions))
+    monkeypatch.setattr(regions, "MAX_REGION_ID", len(g.regions))
     corner = np.zeros(g.shape, dtype=np.bool_)
     corner[0, 0, 0] = True
     footprint = next(iter(g.regions.values())).footprint

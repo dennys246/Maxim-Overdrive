@@ -12,12 +12,15 @@ from __future__ import annotations
 from simcore.core.acts import ActionRefused, Drop, Gaze, Grab, Move, MoveTo, Posture, Regulate
 from simcore.core.body.needs.initial import initial_values, joined_heat_j
 from simcore.core.body.paths import cylinder, in_reach, plan, stands
+from simcore.core.body.spec import Archetype
 from simcore.core.body.store import BLOCKED, HELD, IDLE, NO_PATH, PATH, U16, WALKING, Body
 from simcore.core.body.world import BodyTick, Event
 from simcore.core.geometry import Mask
 from simcore.core.items import UNRESTED
 from simcore.core.lines import AgentFailed, Join, Leave, Lifecycle
-from simcore.core.refusals import RefusalCode
+from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.stimuli.schema import validate_bindings
+from simcore.core.stimuli.wire import BindingTable
 from simcore.core.walk import Solids, blocked, open_point
 from simcore.core.world import HeatSource
 
@@ -50,6 +53,8 @@ def join(t: BodyTick, line: Join) -> None:
     number = t.content.number_of(line.archetype)
     if spawn is None or number is None or spawn.archetype != line.archetype:
         raise _refuse(RefusalCode.NO_SPAWN, f"no spawn {line.spawn} for archetype {line.archetype}", "spawn")
+    if line.bindings is not None:
+        _check_bindings(t, line.bindings, t.content.archetype(number))
     body = Body(
         actor_id=line.actor_id,
         archetype=number,
@@ -74,6 +79,17 @@ def join(t: BodyTick, line: Join) -> None:
         kind = t.content.item_type(spawn.holding, "a spawn's holding")
         charge = kind.consumable.capacity if kind.consumable is not None else 0
         t.items.add(kind.number, holder=body.actor_id, pos_mm=spawn.at_mm, charge=charge)
+
+
+def _check_bindings(t: BodyTick, table: BindingTable, archetype: Archetype) -> None:
+    """``bindings_invalid`` (`sem_stimuli.md` §3.2): a table in a world with no producer, which would bind an NPC to
+    nothing (`npc_lanes.md` §4), or one its archetype's body can't hold (`stimuli.schema.validate_bindings`)."""
+    if not t.binds:
+        raise _refuse(RefusalCode.BINDINGS_INVALID, "a binding table in a world with no producer", "bindings")
+    try:
+        validate_bindings(table, archetype)
+    except Refused as refused:
+        raise _refuse(RefusalCode.BINDINGS_INVALID, str(refused), "bindings") from None  # an act's refusal type
 
 
 def lifecycle(t: BodyTick, line: Lifecycle) -> None:

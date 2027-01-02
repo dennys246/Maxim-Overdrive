@@ -1,4 +1,4 @@
-"""The per-tick digest (`docs/design/sim_core.md` §9, its one owner): scheme ``sha256/raw-3``, two-level.
+"""The per-tick digest (`docs/design/sim_core.md` §9, its one owner): scheme ``sha256/raw-4``, two-level.
 
 Each member has its own SHA-256 over its bytes; the tick digest is a SHA-256 over the scheme tag, the tick, the topology
 version and, per member in order, its name, dtype string, ndim, shape and 32-byte digest. Integers are 64-bit
@@ -27,10 +27,12 @@ from simcore.core import fields as registry
 from simcore.core.applier import Outcome
 from simcore.core.digest import digest as content_digest
 from simcore.core.exposure import SourceExposure
-from simcore.core.grid import Footprint, MaterialGrid
+from simcore.core.fuel import FuelSnapshot
+from simcore.core.grid import MaterialGrid
 from simcore.core.refusals import RefusalCode
+from simcore.core.regions import Footprint
 
-SCHEME = "sha256/raw-3"
+SCHEME = "sha256/raw-4"
 RECORD = "rec"  # a record member's dtype string
 
 Row = tuple[object, ...]
@@ -179,21 +181,25 @@ class StateDigest:
         exposure: SourceExposure,
         body: Sequence[BodyMember],
         *,
+        fuel: FuelSnapshot,
         tick: int,
         records: Sequence[Row],
+        ran: bool,
     ) -> int:
-        """Bring every member to the state ``tick`` left, its records' rows (`outcome_row`) included; returns the
-        bytes hashed."""
-        rows = tuple(records)
+        """Bring every member to the state ``tick`` left, its records' rows (`outcome_row`) included, then whether it
+        ran (sim_core §4's causes, O282) as their trailer; returns the bytes hashed."""
+        rows, trailer = tuple(records), (int(ran),)
         n = self._cells(grid, exposure)
-        n += self._held.refresh("records", tick, lambda: record_member("records", rows))  # always new
-        return n + self._bodies(body)
+        n += self._held.refresh("records", tick, lambda: record_member("records", rows, trailer))  # always new
+        return n + self._bodies(body) + self._fuel(fuel)
 
-    def rest(self, grid: MaterialGrid, exposure: SourceExposure, body: Sequence[BodyMember]) -> int:
-        """Bring the state's members to ``grid``, ``exposure`` and ``body`` at rest; returns the bytes hashed. After a
-        rolled-back tick the simulation calls it at rest, as it rewarms the caches, so a retry hashes what an
-        uninterrupted run hashes (§10)."""
-        return self._cells(grid, exposure) + self._bodies(body)
+    def rest(
+        self, grid: MaterialGrid, exposure: SourceExposure, body: Sequence[BodyMember], *, fuel: FuelSnapshot
+    ) -> int:
+        """Bring the state's members to ``grid``, ``exposure``, ``body`` and ``fuel`` at rest; returns the bytes
+        hashed. After a rolled-back tick the simulation calls it at rest, as it rewarms the caches, so a retry hashes
+        what an uninterrupted run hashes (§10)."""
+        return self._cells(grid, exposure) + self._bodies(body) + self._fuel(fuel)
 
     def _cells(self, grid: MaterialGrid, exposure: SourceExposure) -> int:
         """Members 1 to 4. A cell field's key is its ``field_version``, the regions' is theirs (the topology version),
@@ -215,6 +221,10 @@ class StateDigest:
     def _bodies(self, body: Sequence[BodyMember]) -> int:
         """Members 6 to 9, each rehashed when its table's or its field's version moves."""
         return sum(self._held.refresh(name, key, hashed) for name, key, hashed in body)
+
+    def _fuel(self, fuel: FuelSnapshot) -> int:
+        """Member 10, each rehashed when the store's version moves: a window that changes the tables bumps it."""
+        return sum(self._held.refresh(name, fuel.version, hashed) for name, hashed in fuel_members(fuel))
 
     def members(self) -> tuple[Member, ...]:
         return self._held.members()
@@ -243,3 +253,24 @@ def _regions(grid: MaterialGrid) -> Hashed:
     table = grid.regions
     rows = [(n, table[n].id, int(table[n].solid), footprint_digest(table[n].footprint)) for n in sorted(table)]
     return record_member("regions", rows)
+
+
+# -- member 10: the fuel store (sim_core §9) ---------------------------------------------------------------------------
+
+FUEL_TABLES = ("fuel_objects", "fuel_segments", "fuel_nodes")  # the registry's names; `fuel_contact` is derived
+FUEL_STORE = "fuel_store"
+
+
+def fuel_members(fuel: FuelSnapshot) -> tuple[tuple[str, Callable[[], Hashed]], ...]:
+    """Member 10's parts in order, each with how to hash it: every column of the objects, segments and nodes tables,
+    in their declared order, an array member named ``<table>.<column>``, then ``fuel_store``, a record of the object
+    counter, the fuel surface and the store's version. An empty store has them all, so every world digests them."""
+    t = fuel.tables
+    columns = [
+        (f"{table}.{name}", values)
+        for table, cols in zip(FUEL_TABLES, (t.objects, t.segments, t.nodes), strict=True)
+        for name, values in cols.items()
+    ]
+    parts: list[tuple[str, Callable[[], Hashed]]] = [(name, partial(array_member, name, v)) for name, v in columns]
+    store = [(t.next_object_id, t.area_m2, fuel.version)]  # each as held: a forged type is refused (review Tr2)
+    return (*parts, (FUEL_STORE, partial(record_member, FUEL_STORE, store)))

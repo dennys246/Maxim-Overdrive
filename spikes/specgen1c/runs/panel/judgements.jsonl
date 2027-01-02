@@ -1,0 +1,31 @@
+{"format":"specgen1c-judgements","version":1,"sides":"sha256:6448c77a952a4e1952c0a0c13626ac25d8c6fa811bf17d3a610a3f354ffcf714"}
+{"row":"f16 at seed 0","verdict":"A"}
+{"row":"f16 at seed 1","verdict":"A","note":"detached parts in B"}
+{"row":"f16 at seed 2","verdict":"B","note":"B is more consistent, the proportions of A are a bit off and uneven between parts"}
+{"row":"f29 at seed 0","verdict":"same"}
+{"row":"f29 at seed 1","verdict":"same"}
+{"row":"f29 at seed 2","verdict":"B","note":"A isn't fully enclosed around the sides, missing one side."}
+{"row":"f30 at seed 0","verdict":"A","note":"both missing a door for the dog to get in, but B has legs weirdly which dog houses typically don't have"}
+{"row":"f30 at seed 1","verdict":"B","note":"weird roof on A, both do not have doors for hte dog to use"}
+{"row":"f30 at seed 2","verdict":"bad","note":"both missing dog doors, about the same otherwise"}
+{"row":"f44 at seed 0","verdict":"B","note":"has actual drawers and openings which A appears to be lacking drawers/doors"}
+{"row":"f44 at seed 1","verdict":"A","note":"not 100% sure what B is, A is much better"}
+{"row":"f44 at seed 2","verdict":"B","note":"no cabinets in A"}
+{"row":"b35 at seed 0","verdict":"same"}
+{"row":"b35 at seed 1","verdict":"same"}
+{"row":"b35 at seed 2","verdict":"same"}
+{"row":"b39 at seed 0","verdict":"A","note":"truss doesn't have slanted supports but is better than B which looks more like a goal post"}
+{"row":"b39 at seed 1","verdict":"bad","note":"neither are like steel trusses, both look like window frames, wonder if it gave up not having rotation cabaility?"}
+{"row":"b39 at seed 2","verdict":"B","note":"B seems better, but looks more like a ladder than anything"}
+{"row":"g07 at seed 0","verdict":"B","note":"A is missing, may have failed altoghether, B is actually pretty good but a little detached from the glass and back steel polls"}
+{"row":"g07 at seed 1","verdict":"A","note":"B is missing, M1 failed, overall A is pretty good, although the glass is a bit short and doesn't go to the roof"}
+{"row":"g07 at seed 2","verdict":"B","note":"odd placement of the glass but general correct, no A though"}
+{"row":"g19 at seed 0","verdict":"B","note":"M1 failed, glass is somewhat hidden in B by a steel sheet over it, other than the random sheet good form but could be helpful to add in shelves to the fridge for placing drinks. Form is overall good. A failed altogether to generate on M1."}
+{"row":"g19 at seed 1","verdict":"A","note":"both good, B interestingly has an open door which likely a refrigerator wouldn't be open given it's function to keep it's inside cold so going with A"}
+{"row":"g19 at seed 2","verdict":"A","note":"B failed to generate at M1, A is overall pretty good but missing shelves"}
+{"row":"m23 at seed 0","verdict":"bad","note":"A is better because it has an actual place to place things in, but failed handles and doesn't have wheels. B was good in that it had handles but no place to place things and no wheels."}
+{"row":"m23 at seed 1","verdict":"B","note":"M1 failed on B, A has weird form with detached wheel, is the system even able to generate a rotated circle (i.e. wheel)"}
+{"row":"m23 at seed 2","verdict":"bad","note":"both are waaaay off the mark."}
+{"row":"m41 at seed 0","verdict":"B","note":"A is slightly detached near the legs, overall both pretty good"}
+{"row":"m41 at seed 1","verdict":"A","note":"B legs are somewhat detached from the grill"}
+{"row":"m41 at seed 2","verdict":"B","note":"\nA failed at M1, B was good overall, could be good to have a empty shell concrete though to have a place to put coals/wood/etc."}
