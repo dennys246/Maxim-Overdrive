@@ -1,10 +1,11 @@
 """A world made from its inputs, and a restore's inputs checked against the run's (6.0b; fire_solid §1.4, O152).
 
-`constructed` is construction, tick 0, as a whole: the scene painted and its fuel inserted into the store, with the
-store's draft committed only after construction's window has. `check_documents` refuses a restore's documents
+`constructed` is construction, tick 0, as a whole: the scene painted and its fuel inserted into the store, inside the
+store's window, which commits only after construction's window has. `check_documents` refuses a restore's documents
 unless they are the ones its checkpoint's run was built from. Neither is one of the steps it calls:
 `scene.constructing` is construction's window alone, `Scene.build` the paint inside it, and `inputs.build` the reading
-of a world's documents into the inputs this module takes. `Simulation` calls both; nothing else does.
+of a world's documents into the inputs this module takes. `Simulation` calls both; nothing else does, which
+``tests/test_ownership.py`` holds (review Ar5).
 """
 
 from __future__ import annotations
@@ -27,12 +28,12 @@ def constructed(
     scene: Scene, materials: MaterialTable, *, dx_m: float, limits: ActionLimits, catalogue: FuelCatalogue
 ) -> World:
     """Construction (tick 0): the scene painted and its fuel inserted in one batch, into a store built from
-    ``catalogue``, whose draft commits only after construction's window has, so a scene the build refuses leaves no
-    store behind (fire_solid §1.4). Every world has a store, empty when its scene places no fuel (O290)."""
+    ``catalogue``, inside the store's window, which commits only after construction's window has, so a scene the build
+    refuses leaves no store behind (fire_solid §1.4). Every world has a store, empty when its scene places no fuel
+    (O290)."""
     store = FuelStore.of(catalogue)
-    draft = store.draft()
-    grid = scene.build(materials, dx_m=dx_m, catalogue=catalogue, fuel=draft)
-    store.commit(draft)
+    with store.drafting() as draft:
+        grid = scene.build(materials, dx_m=dx_m, catalogue=catalogue, fuel=draft)
     return World(grid, limits=limits, fuel=store)
 
 

@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import ast
 import dataclasses
+import inspect
 import math
-from collections.abc import Callable
-from typing import Any, cast
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -40,11 +44,14 @@ from simcore.core.fuel_rows import (
 )
 from simcore.core.grid import MaterialGrid
 from simcore.core.overlap import Box, Cylinder, overlaps
+from simcore.core.readonly import frozen
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import constructing
 from simcore.core.simulation import Simulation
+from simcore.core.world import World
 from simcore.core.world_limits import WorldLimits
-from simcore.core.writers import UndeclaredWriter
+from simcore.core.writers import UndeclaredWriter, WindowClosed
+from tests._cells import as_law
 from tests._fuel import (
     BOARD,
     CATALOGUE,
@@ -53,6 +60,7 @@ from tests._fuel import (
     LIMITS,
     SIX_STICKS,
     STICK,
+    draft_of,
     empty_store,
     fuelled_documents,
 )
@@ -280,10 +288,9 @@ def _insert(draft: FuelDraft, placement: Placement, region_id: int = 9) -> None:
 
 def test_an_insert_appends_in_id_order_names_its_region_and_moves_the_counter() -> None:
     store = _store()
-    draft = store.draft()
-    _insert(draft, _rod_at(0.1), region_id=4)
-    _insert(draft, _rod_at(0.2), region_id=5)
-    store.commit(draft)
+    with store.drafting() as draft:
+        _insert(draft, _rod_at(0.1), region_id=4)
+        _insert(draft, _rod_at(0.2), region_id=5)
     t = store.tables
     assert t.objects["object_id"].tolist() == [1, 2]
     assert t.objects["region_id"].tolist() == [4, 5]
@@ -296,25 +303,49 @@ def test_an_insert_appends_in_id_order_names_its_region_and_moves_the_counter() 
     assert not t.nodes["t_k"].flags.writeable
 
 
-def test_a_draft_left_uncommitted_changes_nothing_and_an_unchanged_one_keeps_the_version() -> None:
+def test_a_window_that_raises_changes_nothing_and_an_unchanged_one_keeps_the_version() -> None:
+    """Review Tx1: a window whose body raises leaves the store as it was, and its draft, kept past it, reaches the
+    store by no later window; a window that changes nothing keeps the version (and so every digest keyed on it)."""
     store = _store()
-    _insert(store.draft(), _rod_at(0.1))
-    assert store.tables.objects_count == 0
-    store.commit(store.draft())
-    assert store.version == 0
+    kept: list[FuelDraft] = []
+    with pytest.raises(RuntimeError, match="midway"):
+        _insert_then_fail(store, kept)
+    assert (store.tables.objects_count, store.version) == (0, 0)
+    with store.drafting() as later:
+        assert later is not kept[0]
+        assert later.tables is store.tables  # the new window drafts the store's tables, not the dropped draft's
+    assert (store.tables.objects_count, store.version) == (0, 0)
+
+
+def _insert_then_fail(store: FuelStore, kept: list[FuelDraft]) -> None:
+    with store.drafting() as draft:
+        _insert(draft, _rod_at(0.1))
+        kept.append(draft)
+        raise RuntimeError("midway")
+
+
+def test_the_store_has_one_window_at_a_time() -> None:
+    """A second window while one is open would be overwritten by the first's commit, so it is refused, and the first
+    still commits what it drafted."""
+    store = _store()
+    with store.drafting() as draft:
+        _insert(draft, _rod_at(0.1))
+        with pytest.raises(WindowClosed, match="one owner at a time"), store.drafting():
+            pass  # pragma: no cover - the second window is refused before its body runs
+    assert (store.tables.objects_count, store.version) == (1, 1)
+    with store.drafting():  # and the window is free again after it closes
+        pass
 
 
 def test_a_snapshot_keeps_the_store_it_was_taken_from_and_restores_it_at_its_version() -> None:
     """A checkpoint's store is a value: a commit after it is taken replaces the store's tables, never the snapshot's."""
     store = _store()
-    draft = store.draft()
-    _insert(draft, _rod_at(0.1))
-    store.commit(draft)
+    with store.drafting() as draft:
+        _insert(draft, _rod_at(0.1))
     taken = store.snapshot()
     assert isinstance(taken, FuelSnapshot)
-    later = store.draft()
-    _insert(later, _rod_at(0.3))
-    store.commit(later)
+    with store.drafting() as later:
+        _insert(later, _rod_at(0.3))
     assert (taken.tables.objects_count, taken.version) == (1, 1)
     back = FuelStore.restored(taken)
     assert (back.tables, back.version, back.components) == (taken.tables, 1, COMPONENTS)
@@ -339,7 +370,7 @@ def test_a_store_of_a_chemistry_with_no_component_holds_densities_zero_wide() ->
 
 
 def test_rows_admitted_against_another_state_are_refused() -> None:
-    draft = _store().draft()
+    draft = draft_of(_store())
     stale = draft.admit(_new(_rod_at(0.1)))
     _insert(draft, _rod_at(0.3))
     with pytest.raises(TypeError, match="another state"):
@@ -350,7 +381,7 @@ def test_rows_admitted_against_another_state_are_refused() -> None:
 def test_only_topologys_token_appends_to_the_fuel_tables(token: object) -> None:
     """The registry names Topology the fuel tables' one runtime writer (digest commit, A2): an append holding any
     other token, construction's included, or a look-alike, is refused, and the draft is unchanged."""
-    draft = _store().draft()
+    draft = draft_of(_store())
     rows = draft.admit(_new(_rod_at(0.1)))
     with pytest.raises(UndeclaredWriter, match="Topology alone"):
         draft.append(rows, region_id=1, token=token)
@@ -360,8 +391,8 @@ def test_only_topologys_token_appends_to_the_fuel_tables(token: object) -> None:
 
 
 def _with_a_rod(store: FuelStore) -> Tables:
-    """Tables holding one rod, built off ``store``'s own draft, which is left uncommitted."""
-    side = store.draft()
+    """Tables holding one rod, built off a draft of ``store`` no window holds, so ``store`` is unchanged."""
+    side = draft_of(store)
     _insert(side, _rod_at(0.1))
     return side.tables
 
@@ -369,33 +400,112 @@ def _with_a_rod(store: FuelStore) -> Tables:
 def test_a_drafts_tables_change_only_through_append() -> None:
     """Review Ar2, Tr1: the token holds only if `append` is the one way in, so a draft's tables are not settable."""
     store = _store()
-    draft = store.draft()
-    with pytest.raises(AttributeError):
+    with store.drafting() as draft, pytest.raises(AttributeError):
         draft.tables = _with_a_rod(_store())  # type: ignore[misc]
-    store.commit(draft)
     assert (store.tables.objects_count, store.version) == (0, 0)
 
 
-def test_a_store_commits_only_the_draft_it_handed_out_last_and_only_once() -> None:
-    """Review Ar2, Tr1: a draft built by hand, a superseded draft, or one already committed is refused, and the store
-    is unchanged, so no tables reach it without Topology's token."""
-    store = _store()
-    forged = FuelDraft(_with_a_rod(_store()), LIMITS, COMPONENTS)
-    with pytest.raises(TypeError, match="handed out last"):
-        store.commit(forged)
-    with pytest.raises(TypeError, match="handed out last"):  # review Tx1: none is out yet, and none is no draft
-        store.commit(cast(FuelDraft, None))
-    superseded = store.draft()
-    _insert(superseded, _rod_at(0.1))
-    store.draft()
-    with pytest.raises(TypeError, match="handed out last"):
-        store.commit(superseded)
-    draft = store.draft()
-    _insert(draft, _rod_at(0.1))
-    store.commit(draft)
-    with pytest.raises(TypeError, match="once"):
-        store.commit(draft)
-    assert (store.tables.objects_count, store.version) == (1, 1)
+def test_no_public_method_of_the_store_takes_a_draft() -> None:
+    """Review Ar2, Tr1 (and 4a's round 1, Executor E2, Wire W3): tables reach a store only as its own window's draft,
+    changed by Topology's `append`, so no public method of the store takes a draft from outside, one built by hand
+    included."""
+    takes_a_draft = [
+        name
+        for name, member in vars(FuelStore).items()
+        if not name.startswith("_")
+        and callable(getattr(FuelStore, name))
+        and "FuelDraft" in str(inspect.signature(getattr(FuelStore, name)).parameters)
+    ]
+    assert takes_a_draft == []
+    assert "drafting" in vars(FuelStore)  # non-vacuity: the scan reads the store's own methods
+
+
+_STORE_STATE = frozenset({"_tables", "_version", "_draft"})
+# Each write as (place, field): a place allowed one field writes no other (4a's delta 3, Architecture N3-A2).
+_STORE_STATE_WRITERS = frozenset(
+    {
+        ("FuelDraft.__init__", "_tables"),  # a draft's own tables, which only its window's commit installs
+        ("FuelDraft.append", "_tables"),
+        ("FuelStore.__init__", "_tables"),
+        ("FuelStore.__init__", "_version"),
+        ("FuelStore.__init__", "_draft"),
+        ("FuelStore._prepare_commit.install", "_tables"),
+        ("FuelStore._prepare_commit.install", "_version"),
+        ("FuelStore._open_window", "_draft"),  # opened and closed with the window (4a's delta 2, Executor E5)
+        ("FuelStore._close_window", "_draft"),
+    }
+)
+
+
+def _written(child: ast.AST) -> str | None:
+    """The state field a node writes or spells: an assigned attribute, a string (a `setattr`, say) or a keyword
+    (`__dict__.update(_tables=...)`; 4a's delta 2, Concurrency N5)."""
+    if isinstance(child, ast.Attribute) and isinstance(child.ctx, ast.Store) and child.attr in _STORE_STATE:
+        return child.attr
+    if isinstance(child, ast.Constant) and isinstance(child.value, str) and child.value in _STORE_STATE:
+        return child.value
+    if isinstance(child, ast.keyword) and child.arg in _STORE_STATE:
+        return child.arg
+    return None
+
+
+def _state_writes(tree: ast.Module) -> set[tuple[str, str]]:
+    """Every write or spelling of a `_tables`, `_version` or `_draft` field in the module, as (`Class.method.inner`,
+    field); a write at module level has the empty path."""
+    found: set[tuple[str, str]] = set()
+
+    def visit(node: ast.AST, path: str) -> None:
+        for child in ast.iter_child_nodes(node):
+            field = _written(child)
+            if field is not None:
+                found.add((path, field))
+            if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                visit(child, f"{path}.{child.name}" if path else child.name)
+            else:
+                visit(child, path)
+
+    visit(tree, "")
+    return found
+
+
+def test_the_stores_tables_and_version_change_only_in_its_commit() -> None:
+    """O301 (4a's delta 1, Architecture N-A1): within `fuel.py`, a store's tables and version are written only as it
+    is built and as its window commits (`_prepare_commit`'s `install`), and its draft only as it is built and its
+    window opens and closes; a write anywhere else in the module, public or not, is a path around the window no scan
+    of calls would see. What this scan does not hold, each recorded in `docs/plans/checklists.md` (4a's delta 3): a
+    name computed at run time (`"_tab" + "les"`), which no scan of the source sees; and another module reaching in by
+    reflection (`vars(store).update(...)`, `store.__dict__[...]`, `object.__setattr__`), which ruff's SLF001 does not
+    flag either (Executor E7, Wire W3-1); `x._tables` from another module is SLF001's, a constant `setattr` B010's.
+    Subclassing the store, however its base is spelt, is mypy's: `FuelStore` is `final` (Architecture N3-A1)."""
+    assert _state_writes(ast.parse(Path(fuel.__file__).read_text(encoding="utf-8"))) == _STORE_STATE_WRITERS
+
+
+def test_a_closed_draft_refuses_an_append_and_keeps_its_tables() -> None:
+    """`FuelDraft.close` is its window's last word: rows admitted before it are refused after it, the tables kept."""
+    draft = draft_of(_store())
+    rows = draft.admit(_new(_rod_at(0.3)))
+    draft.close()
+    with pytest.raises(WindowClosed, match="window has closed"):
+        draft.append(rows, region_id=1, token=topology._TOPOLOGY)
+    assert draft.tables.objects_count == 0
+
+
+@pytest.mark.parametrize("raises", [False, True], ids=["committed", "rolled-back"])
+def test_a_draft_takes_no_append_once_its_window_has_closed(raises: bool) -> None:
+    """4a's round 1, Architecture A1, Concurrency C2: a draft kept past its window would take an append that reaches no
+    store; it raises instead, whether its window committed or rolled back (boundaries §4.1: a write anywhere else
+    raises)."""
+    store, kept = _store(), list[FuelDraft]()
+    if raises:
+        with pytest.raises(RuntimeError, match="midway"):
+            _insert_then_fail(store, kept)
+    else:
+        with store.drafting() as draft:
+            kept.append(draft)
+    rows = kept[0].admit(_new(_rod_at(0.3)))
+    with pytest.raises(WindowClosed, match="window has closed"):
+        kept[0].append(rows, region_id=1, token=topology._TOPOLOGY)
+    assert (store.tables.objects_count, store.version) == (0, 0)
 
 
 def test_a_store_holds_its_nodes_densities_one_per_component() -> None:
@@ -415,7 +525,7 @@ _ONE_ROD: dict[RefusalCode, Callable[[Rows], dict[str, Any]]] = {
 
 @pytest.mark.parametrize("code", list(_ONE_ROD))
 def test_the_second_object_past_a_world_limit_is_refused_and_the_draft_is_unchanged(code: RefusalCode) -> None:
-    draft = _store(dataclasses.replace(LIMITS, **_ONE_ROD[code](_rows(1, _rod_at(0.1))))).draft()
+    draft = draft_of(_store(dataclasses.replace(LIMITS, **_ONE_ROD[code](_rows(1, _rod_at(0.1))))))
     _insert(draft, _rod_at(0.1))
     before = draft.tables
     with pytest.raises(Refused) as refused:
@@ -431,11 +541,11 @@ def test_the_padded_count_takes_the_widest_part_in_the_world() -> None:
     thick, thin = _rows(1, _rod_at(1.0, 0.02)), _rows(2, _rod_at(1.5, 0.002))
     assert thin.widest_part < thick.widest_part
     exact = 2 * 6 * thick.widest_part
-    draft = _store(dataclasses.replace(LIMITS, max_padded_nodes=exact)).draft()
+    draft = draft_of(_store(dataclasses.replace(LIMITS, max_padded_nodes=exact)))
     _insert(draft, _rod_at(1.0, 0.02))
     _insert(draft, _rod_at(1.5, 0.002))
     assert draft.tables.padded_nodes(segments=6, widest=draft.tables.widest_part) == exact
-    short = _store(dataclasses.replace(LIMITS, max_padded_nodes=exact - 1)).draft()
+    short = draft_of(_store(dataclasses.replace(LIMITS, max_padded_nodes=exact - 1)))
     _insert(short, _rod_at(1.0, 0.02))
     with pytest.raises(Refused) as refused:
         _insert(short, _rod_at(1.5, 0.002))
@@ -457,7 +567,7 @@ def test_an_empty_store_has_no_widest_part() -> None:
 def test_a_rod_overlapping_another_by_more_than_a_millimetre_takes_its_space(y_m: float, refused: bool) -> None:
     # two parallel rods of radius 1 cm: axes 18.5 mm apart overlap by 1.5 mm (refused); 19 mm apart by exactly 1 mm,
     # which §1.3 allows; 21 mm apart, not at all
-    draft = _store().draft()
+    draft = draft_of(_store())
     _insert(draft, _rod_at(0.1))
     if not refused:
         _insert(draft, _rod_at(y_m))
@@ -487,7 +597,7 @@ def _grid() -> MaterialGrid:
 
 
 def test_an_insert_names_a_cellless_solid_region_with_the_objects_box_then_appends_its_rows() -> None:
-    g, draft = _grid(), _store().draft()
+    g, draft = _grid(), draft_of(_store())
     v = g.topology_version
     with constructing(g):
         topology.apply(g, [topology.InsertFuel("stick", _new(_rod_at(0.1)))], fuel=draft)
@@ -501,7 +611,7 @@ def test_an_insert_names_a_cellless_solid_region_with_the_objects_box_then_appen
 
 
 def test_a_refused_insert_names_no_region_and_takes_no_id() -> None:
-    g, draft = _grid(), _store().draft()
+    g, draft = _grid(), draft_of(_store())
     with constructing(g):
         topology.apply(g, [topology.InsertFuel("first", _new(_rod_at(0.1)))], fuel=draft)
         with pytest.raises(Refused) as refused:
@@ -521,7 +631,7 @@ def test_tables_given_without_their_solids_rebuild_them_and_still_refuse_an_over
     """``solids`` is derived, never stored: tables made from their columns alone (as a checkpoint will make them)
     rebuild it, so the store still refuses fuel overlapping fuel it already holds."""
     store = _store()
-    draft = store.draft()
+    draft = draft_of(store)
     _insert(draft, _rod_at(1.0))
     t = draft.tables
     bare = Tables(t.objects, t.segments, t.nodes, t.next_object_id, t.area_m2)
@@ -548,7 +658,7 @@ def test_the_broad_phase_sends_no_far_solid_to_the_exact_test_and_an_append_adds
 
     monkeypatch.setattr("simcore.core.overlap_index.overlaps", counted("exact", overlaps))
     monkeypatch.setattr(fuel, "_solid", counted("solid", fuel._solid))
-    draft = _store().draft()
+    draft = draft_of(_store())
     for k in range(20):
         _insert(draft, _rod_at(0.05 + 0.08 * k))  # 1 cm rods 8 cm apart: no two boxes near
     assert counts == {"exact": 0, "solid": 20}
@@ -556,7 +666,7 @@ def test_the_broad_phase_sends_no_far_solid_to_the_exact_test_and_an_append_adds
 
 def test_an_overlap_refusal_names_the_object_it_overlaps() -> None:
     """Review Ed3: the id is the overlapped row's, not the first row's."""
-    draft = _store().draft()
+    draft = draft_of(_store())
     for y in (0.1, 0.5, 0.9):
         _insert(draft, _rod_at(y))
     with pytest.raises(Refused, match="overlaps fuel object 2 by"):
@@ -566,7 +676,7 @@ def test_an_overlap_refusal_names_the_object_it_overlaps() -> None:
 def test_tables_replaced_at_the_same_count_judge_overlap_by_their_own_objects() -> None:
     """A table made by ``dataclasses.replace`` can't carry another table's index (review Dd1, Ad6, Wd5): one object
     swapped for another at the same count is judged by the new object's shape, not the old one's."""
-    here, there = _store().draft(), _store().draft()
+    here, there = draft_of(_store()), draft_of(_store())
     _insert(here, _rod_at(1.0))
     _insert(there, _rod_at(2.0))
     assert len(here.tables.solids) == 1  # read, so the index the replace starts from is built
@@ -581,7 +691,7 @@ def test_tables_replaced_at_the_same_count_judge_overlap_by_their_own_objects() 
 def test_tables_that_keep_their_objects_keep_their_overlap_index() -> None:
     """A write that leaves the objects alone (the solid law's nodes, each tick) doesn't rebuild the index (review
     Fd2): it is kept with the geometry column it was built from."""
-    draft = _store().draft()
+    draft = draft_of(_store())
     _insert(draft, _rod_at(1.0))
     _insert(draft, _rod_at(2.0))
     t = draft.tables
@@ -611,7 +721,7 @@ def test_rows_append_after_the_tables_and_move_the_counter() -> None:
 
 
 def test_more_objects_at_once_than_the_store_has_room_for_are_refused() -> None:
-    draft = _store(dataclasses.replace(LIMITS, max_objects=2)).draft()
+    draft = draft_of(_store(dataclasses.replace(LIMITS, max_objects=2)))
     _insert(draft, _rod_at(1.0))
     draft.refuse_past_objects(1)
     with pytest.raises(Refused) as refused:
@@ -650,11 +760,79 @@ def test_a_reader_of_a_worlds_fuel_holds_a_value_and_cannot_change_the_worlds_st
     seen = world.fuel
     assert isinstance(seen, FuelSnapshot)
     theirs = FuelStore.restored(seen)
-    draft = theirs.draft()
-    _insert(draft, _rod_at(1.0))
-    theirs.commit(draft)
+    with theirs.drafting() as draft:
+        _insert(draft, _rod_at(1.0))
     assert (theirs.version, theirs.tables.objects_count) == (2, len(SIX_STICKS) + 1)
     now = world.fuel
     assert now is not None
     assert now.tables is seen.tables
     assert (now.version, now.tables.objects_count) == (1, len(SIX_STICKS))
+
+
+def _six_sticks_world(monkeypatch: pytest.MonkeyPatch) -> tuple[World, list[FuelDraft]]:
+    """A world holding the six sticks, and the drafts its store's windows hand out from now on: the world's window
+    hands its draft to no one yet (6.0b PR (4b) gives it to `imagine`), so a test takes it as the window opens."""
+    world = world_of(Simulation.from_documents(fuelled_documents(SIX_STICKS), dx_m=0.2, config=T3, needs=no_needs(T3)))
+    real, drafts = FuelStore.drafting, []
+
+    @contextmanager
+    def taken(self: FuelStore) -> Iterator[FuelDraft]:
+        with real(self) as draft:
+            drafts.append(draft)
+            yield draft
+
+    monkeypatch.setattr(FuelStore, "drafting", taken)
+    return world, drafts
+
+
+@pytest.mark.parametrize("cells", [True, False], ids=["cells", "sources-only"])
+def test_the_worlds_window_commits_what_its_fuel_draft_holds(monkeypatch: pytest.MonkeyPatch, cells: bool) -> None:
+    """fire_solid §1.1, O290 (review Ad1): the world's window composes the fuel store's with the grid's, whether it
+    copies the cells or only holds them, so what Topology appends to the tick's draft is the store's once it closes."""
+    world, drafts = _six_sticks_world(monkeypatch)
+    with world.writing(cells=cells):
+        _insert(drafts[-1], _rod_at(1.0))
+    assert (world.fuel.version, world.fuel.tables.objects_count) == (2, len(SIX_STICKS) + 1)
+
+
+def test_a_world_window_that_raises_commits_no_fuel(monkeypatch: pytest.MonkeyPatch) -> None:
+    world, drafts = _six_sticks_world(monkeypatch)
+    before = world.fuel
+    with pytest.raises(RuntimeError, match="midway"):
+        _insert_in_window(world, drafts, lambda: _raise(RuntimeError("midway")))
+    assert _same_store(world.fuel, before)
+
+
+def _same_store(a: FuelSnapshot, b: FuelSnapshot) -> bool:
+    """Two snapshots of one store at one state: the same tables, not equal ones (`==` on numpy columns raises)."""
+    return a.tables is b.tables and a.version == b.version
+
+
+def _raise(exc: Exception) -> None:
+    raise exc
+
+
+def _insert_in_window(world: World, drafts: list[FuelDraft], then: Callable[[], None]) -> None:
+    """A rod appended to the world's window's fuel draft, then ``then`` run inside the same window."""
+    with world.writing(cells=True):
+        _insert(drafts[-1], _rod_at(1.0))
+        then()
+
+
+def test_the_fuel_commits_only_after_the_cells_have(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A window whose cells fail to commit, as the grid freezes its copies, commits no fuel either: the fuel store's
+    window is held around the grid's, never inside it (fire_solid §1.1's one rollback across both stores)."""
+    world, drafts = _six_sticks_world(monkeypatch)
+    before, real, calls = world.fuel, frozen, []
+
+    def fails_second(arr: Any) -> Any:
+        calls.append(1)
+        if len(calls) == 2:
+            raise MemoryError("planted")
+        return real(arr)
+
+    monkeypatch.setattr("simcore.core.grid.frozen", fails_second)  # the grid's freeze, as test_ownership breaks it
+    with pytest.raises(MemoryError, match="planted"):
+        _insert_in_window(world, drafts, lambda: as_law(world.grid, lambda grid: grid.temperature.fill(99.0)))
+    assert calls, "non-vacuity: the grid froze its copies"
+    assert _same_store(world.fuel, before)

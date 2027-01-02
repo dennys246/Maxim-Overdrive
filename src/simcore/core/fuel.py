@@ -7,15 +7,18 @@ layout the solid steps (§1.2) is derived from them, so the stored state, its di
 the padding; the padded count is what the world limit judges (``padded_nodes``).
 
 An object enters as a Topology request (§1.4, O216): the batch names its region, then appends its rows, all inside the
-tick's one window. The store changes only through a draft (`FuelStore.draft`) that becomes the store once the window
-has committed, as the item and body tables do, so a tick that raises anywhere changes nothing here. Ids come from the
-persisted counter, which only grows, so rows append in key order; a refusal consumes no id.
+tick's one window. The store changes only through its window (`FuelStore.drafting`), whose draft becomes the store once
+everything inside it has committed, as the item and body tables do, so a tick that raises inside its window changes
+nothing here (a publication that raises after it leaves the tick standing, `Simulation.step`; 4a's round 1, Wire W6).
+Ids come from the persisted counter, which only grows, so rows append in key order; a refusal consumes no id.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from typing import cast, final
 
 import numpy as np
 import numpy.typing as npt
@@ -43,8 +46,9 @@ from simcore.core.overlap import Solid
 from simcore.core.overlap_index import OverlapIndex
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.regions import RegionEntry
+from simcore.core.window import WindowOwner
 from simcore.core.world_limits import WorldLimits
-from simcore.core.writers import UndeclaredWriter, holds
+from simcore.core.writers import UndeclaredWriter, WindowClosed, holds
 
 
 @dataclass(frozen=True)
@@ -183,11 +187,17 @@ def appended(tables: Tables, rows: Rows) -> Tables:
 
 
 class FuelDraft:
-    """The store as the open window's one writer, Topology, changes it (its token, `append`). Only `FuelStore.draft`
-    makes one."""
+    """The store as the open window's one writer, Topology, changes it (its token, `append`). A draft becomes a store's
+    tables only as `FuelStore.drafting`'s own, so one built anywhere else changes no store."""
 
     def __init__(self, tables: Tables, limits: WorldLimits, components: tuple[str, ...]) -> None:
         self._tables, self._limits, self._components = tables, limits, components
+        self._closed = False
+
+    def close(self) -> None:
+        """Its window has closed, committed or not: an `append` after it would reach no store, so it raises (boundaries
+        §4.1's "a write anywhere else raises"; 4a's round 1, A1, C2)."""
+        self._closed = True
 
     @property
     def tables(self) -> Tables:
@@ -222,6 +232,8 @@ class FuelDraft:
         against another state of the tables are refused."""
         if not holds(token, TOPOLOGY):
             raise UndeclaredWriter(f"the fuel tables are written by Topology alone, holding its token, not {token!r}")
+        if self._closed:
+            raise WindowClosed("this draft's window has closed: an append now would reach no store")
         if int(rows.objects["object_id"][0]) != self.next_object_id:  # any append since has moved the id
             raise TypeError("these rows were admitted against another state of the fuel tables")
         objects = dict(rows.objects) | {"region_id": np.array([region_id], dtype="<u2")}
@@ -248,15 +260,20 @@ class FuelSnapshot:
     version: int
 
 
-class FuelStore:
-    """The fuel tables at rest and the world limits they are held to. ``version`` counts the windows that changed
-    them, the key their digest members are rehashed on (sim_core §9)."""
+@final  # a subclass could write the store's state outside its window (4a's delta 3, Architecture N3-A1)
+class FuelStore(WindowOwner[None]):
+    """The fuel tables at rest and the world limits they are held to. ``version`` counts the windows that changed them,
+    the key their digest members are rehashed on (sim_core §9). Its window's lifecycle is `WindowOwner`'s, the grid's
+    too (4a's round 1, Architecture A3): one owner at a time, on one thread, as the grid's; nothing checks the thread,
+    and the simulation steps on one. `drafting` is the one way in that hands out the draft: the inherited `writing` and
+    `holding` open the same window with no draft to write, so they change nothing (4a's delta 1, Concurrency N1)."""
 
     def __init__(self, tables: Tables, *, limits: WorldLimits, components: tuple[str, ...], version: int = 0) -> None:
         if tables.nodes["density"].shape[1] != len(components):
             raise TypeError(f"the nodes hold {tables.nodes['density'].shape[1]} densities, not {len(components)}")
+        WindowOwner.__init__(self)
         self._tables, self._limits, self._components, self._version = tables, limits, components, version
-        self._issued: FuelDraft | None = None
+        self._draft: FuelDraft | None = None
 
     @classmethod
     def of(cls, catalogue: FuelCatalogue) -> FuelStore:
@@ -287,18 +304,39 @@ class FuelStore:
         """The nodes' density columns' component names, in chemistry id order."""
         return self._components
 
-    def draft(self) -> FuelDraft:
-        """A draft for the open window. It becomes the store only through `commit`, after the world's window has
-        committed, so a tick that raises anywhere changes nothing here (`World.writing`'s rule for sources)."""
-        self._issued = FuelDraft(self._tables, self._limits, self._components)
-        return self._issued
+    @contextmanager
+    def drafting(self) -> Iterator[FuelDraft]:
+        """The store's window (fire_solid §1.1): a draft of the tables, which become the store's, the version counting
+        one more, only if the body returns and the draft changed; a body that raises changes nothing, and its draft,
+        closed with the window, takes no append after it (review Tx1; 4a's round 1, Architecture A1). The world's window
+        holds it around the grid's, so it commits only after the cells have (`World.writing`), and construction holds it
+        around its own (`world_of_inputs.constructed`)."""
+        with self.writing(writer=None):
+            yield self._open_draft()
 
-    def commit(self, draft: FuelDraft) -> None:
-        """Make ``draft`` the store: only the draft this store handed out last, once, so tables reach the store only
-        through `FuelDraft.append`, Topology's (review Ar2, Tr1)."""
-        if draft is None or draft is not self._issued:  # none is out before the first draft and after a commit
-            raise TypeError("only the draft this store handed out last commits to it, once")
-        self._issued = None
-        if draft.tables is not self._tables:
-            self._tables = draft.tables
-            self._version += 1
+    # -- the window (its lifecycle is WindowOwner's) -------------------------------------------------------------
+
+    def _open_draft(self) -> FuelDraft:
+        """The open window's draft: `_open_window` makes one for every window before its body runs."""
+        return cast(FuelDraft, self._draft)
+
+    def _open_window(self, writer: object) -> None:
+        self._draft = FuelDraft(self._tables, self._limits, self._components)
+
+    def _prepare_commit(self) -> Callable[[], None]:
+        tables = self._open_draft().tables
+        if tables is self._tables:
+            return lambda: None
+        version = self._version + 1
+
+        def install() -> None:
+            self._tables, self._version = tables, version
+
+        return install
+
+    def _roll_back(self, saved: None) -> None:
+        """Nothing to restore: the tables change only at the commit."""
+
+    def _close_window(self) -> None:
+        self._open_draft().close()
+        self._draft = None

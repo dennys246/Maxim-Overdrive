@@ -8,13 +8,13 @@ The cells and heat sources change only inside the world's write window (``World.
 grid's window, the sources as a private table nobody else holds. One caller opens it, `Simulation.step`, once per tick
 that needs it; ``tests/test_ownership.py`` holds that for them.
 
-The fuel store (fire_solid §1.1) is the world's, beside the grid, so one world-level window composes both stores. Every
-world holds one, empty when its scene places no fuel, so every world digests it alike (O290). Only construction writes
-it, committing its draft before the world receives the store; the world hands readers a snapshot
-(`World.fuel`), never the store, as the grid hands out read-only arrays at rest (O290). Ruff's SLF001 keeps other
-code off ``World._fuel``, but no scan sees a commit yet: code that builds a store, hands it to a world and keeps it can
-commit to it later, until `imagine` inserts fuel (6.0b PR (4)) and the window joins it (review Ad1). Time,
-construction and publication are the simulation's.
+The fuel store (fire_solid §1.1) is the world's, beside the grid, and the world's window composes both stores: it holds
+the store's window (`FuelStore.drafting`) around the grid's, so the fuel commits only after the cells have, and a
+window that raises anywhere changes neither. Every world holds one, empty when its scene places no fuel, so every world
+digests it alike (O290). The world hands readers a snapshot (`World.fuel`), never the store, as the grid hands out
+read-only arrays at rest (O290). Ruff's SLF001 keeps other code off ``World._fuel``, and ``tests/test_ownership.py``
+holds the store's window to this module and construction's (review Ad1). Time, construction and publication are the
+simulation's.
 """
 
 from __future__ import annotations
@@ -94,13 +94,15 @@ class World:
         grid's window. Without, it holds the same single ownership (``CellStore.holding``) without copying a cell:
         a tick whose records change only sources.
 
-        A window that raises in its body, or while the grid freezes its copies, changes nothing: the sources commit
-        only after the cells committed."""
+        The fuel store's window is held around the grid's, so the fuel commits only after the cells have. A window
+        that raises in its body, or while the grid freezes its copies, changes nothing: the fuel and then the sources
+        commit only after the cells committed."""
         sources = dict(self._sources)
-        if cells:
-            with self._grid.writing(writer=None):  # each law, and Topology, narrow to their own names inside
-                yield sources
-        else:
-            with self._grid.holding():
-                yield sources
+        with self._fuel.drafting():
+            if cells:
+                with self._grid.writing(writer=None):  # each law, and Topology, narrow to their own names inside
+                    yield sources
+            else:
+                with self._grid.holding():
+                    yield sources
         self._sources = MappingProxyType(dict(sources))

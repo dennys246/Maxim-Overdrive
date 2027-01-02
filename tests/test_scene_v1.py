@@ -52,10 +52,9 @@ def test_the_committed_v3_scene_loads_and_builds():
     assert scene.items == (SceneItem("extinguisher", (1000, 500, 400)),)
     assert [p.name for p in scene.primitives] == ["floor", "post"]
     store = empty_store()
-    draft = store.draft()
-    with_fuel = sorted(scene.build(MATERIALS, dx_m=0.2, catalogue=CATALOGUE, fuel=draft).regions)
+    with store.drafting() as draft:
+        with_fuel = sorted(scene.build(MATERIALS, dx_m=0.2, catalogue=CATALOGUE, fuel=draft).regions)
     assert with_fuel == ["floor", "kindling", "plank", "post"]
-    store.commit(draft)
     assert store.tables.objects["recipe_id"].tolist() == [STICK.id, BOARD.id]
 
 

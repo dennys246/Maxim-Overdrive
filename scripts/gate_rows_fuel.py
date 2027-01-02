@@ -65,11 +65,11 @@ FUEL_GATES: dict[str, Gate] = {
         for n in (
             "appended",
             "FuelDraft",
+            "FuelDraft.close",  # by its store's window as it closes (round 1's A1, C2)
             "FuelDraft.next_object_id",
             "FuelDraft.tables",
-            "FuelStore.commit",
             "FuelStore.components",
-            "FuelStore.draft",
+            "FuelStore.drafting",
             "FuelStore.of",  # from a catalogue `FuelCatalogue` has judged
             "FuelStore.restored",  # an in-memory checkpoint's; a save's loader moves it to "meets" (Td2)
             "FuelStore.snapshot",

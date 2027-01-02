@@ -212,6 +212,7 @@ _NAMES_CORE = frozenset({
     "numpy.uint8", "numpy.where", "numpy.zeros", "re.compile", "reprlib.Repr", "scipy.ndimage", "scipy.ndimage.label",
     "scipy.special.ndtr", "types.MappingProxyType", "typing.Any", "typing.ClassVar", "typing.Literal",
     "typing.NoReturn", "typing.Protocol", "idna.IDNAError", "idna.check_label",
+    "typing.cast", "typing.final",  # 6.0b PR (4a): the fuel store's open draft, and the store closed to subclasses
     "unicodedata.category", "unicodedata.digit", "unicodedata.normalize",
     "heapq.heappop", "heapq.heappush", "math.isqrt", "numpy.cumsum", "numpy.dtype", "numpy.int32",  # 5b: walking
     "numpy.clip", "numpy.int64", "numpy.maximum", "numpy.meshgrid", "numpy.minimum",  # 5b: the vectorised walk grid

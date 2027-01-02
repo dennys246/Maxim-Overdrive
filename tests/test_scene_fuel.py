@@ -28,7 +28,7 @@ from simcore.core.overlap import Cylinder
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import SCENE, Scene, boxes_overlap, constructing
 from simcore.core.scene_fuel import FuelEntry, check_ambient, check_entries, requests
-from tests._fuel import BOARD, CATALOGUE, CHEMISTRY_FIXTURE, LIMITS, STICK, empty_store
+from tests._fuel import BOARD, CATALOGUE, CHEMISTRY_FIXTURE, LIMITS, STICK, draft_of, empty_store
 from tests._log import ROOT
 
 MATERIALS = data.materials()
@@ -62,9 +62,8 @@ def _code(raw: dict[str, Any]) -> RefusalCode:
 def _build(scene: Scene) -> tuple[MaterialGrid, Any]:
     """The scene built at 0.2 m into a fresh store's draft, committed: the grid and the store."""
     store = empty_store()
-    draft = store.draft()
-    grid = scene.build(MATERIALS, dx_m=0.2, catalogue=CATALOGUE, fuel=draft)
-    store.commit(draft)
+    with store.drafting() as draft:
+        grid = scene.build(MATERIALS, dx_m=0.2, catalogue=CATALOGUE, fuel=draft)
     return grid, store
 
 
@@ -254,15 +253,15 @@ def test_each_entry_becomes_a_region_with_no_cell_and_an_object_in_entry_order()
 
 
 def test_a_refused_entry_leaves_the_store_unchanged():
-    """fire_solid §1.4: a refusal on a later entry leaves the tables as they were (the draft is never committed)."""
+    """fire_solid §1.4: a refusal on a later entry leaves the tables as they were: the store's window, around the
+    build as construction holds it, commits nothing when the build raises."""
     store = empty_store()
-    draft = store.draft()
     scene = Scene.from_dict(_raw(_rod(), _slab(), _rod(region="twin", origin_m=[0.1, 0.5, 0.255])))
-    with pytest.raises(Refused) as caught:
+    with pytest.raises(Refused) as caught, store.drafting() as draft:
         scene.build(MATERIALS, dx_m=0.2, catalogue=CATALOGUE, fuel=draft)
     assert caught.value.code is RefusalCode.SPACE_TAKEN  # the third overlaps the first: the store's own check
     t = store.tables
-    assert (t.objects_count, t.segments_count, t.nodes_count, t.next_object_id) == (0, 0, 0, 1)
+    assert (t.objects_count, t.segments_count, t.nodes_count, t.next_object_id, store.version) == (0, 0, 0, 1, 0)
 
 
 @pytest.mark.parametrize(
@@ -323,8 +322,7 @@ def test_a_cell_edit_after_a_fuel_insert_in_one_batch_is_refused():
     entry = Scene.from_dict(_raw(_rod())).fuel[0]
     (insert,) = requests([entry], CATALOGUE, ambient_c=20.0)
     grid = MaterialGrid.empty((1.0, 1.0, 1.0), MATERIALS, dx_m=0.2, ambient_c=20.0)
-    store = empty_store()
-    draft = store.draft()
+    draft = draft_of(empty_store())
     late = topology.Paint(np.ones(grid.shape, dtype=np.bool_), "concrete")
     with pytest.raises(TypeError, match="inserts come last"), constructing(grid):
         topology.apply(grid, [insert, late], fuel=draft)
@@ -337,7 +335,7 @@ def test_entries_past_the_object_limit_are_refused_before_anything_is_painted(mo
     store = empty_store(dataclasses.replace(LIMITS, max_objects=1))
     scene = Scene.from_dict(_raw(_rod(), _slab()))
     with pytest.raises(Refused) as caught:
-        scene.build(MATERIALS, dx_m=0.2, catalogue=CATALOGUE, fuel=store.draft())
+        scene.build(MATERIALS, dx_m=0.2, catalogue=CATALOGUE, fuel=draft_of(store))
     assert caught.value.code is RefusalCode.WORLD_LIMIT_OBJECTS
     assert painted == []
 
