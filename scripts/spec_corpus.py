@@ -20,6 +20,12 @@ What each stage reaches ``place`` with:
   rerun's attempts as stage 1's ``classify``. Every stage 1b call is at ``OFFSET_M`` on 0.1 m (``check._world``).
 
 Calls are deduplicated by (canonical spec JSON, offset, spacing); ``source`` names the first site in file order.
+
+**The sealed set** (AGENTS.md "Sealed sets stay unread", B95): a top-level entry of stage 1b's ``runs/`` named
+``test*`` holds the sealed test runs. The gate's corpus (``corpus_calls``) never opens one: ``gate_runs`` skips them by
+name before any file is read. Their calls are judged only through ``scripts/score_sealed.py``, which the owner runs,
+from the plaintext once (``--baseline``) and from the encrypted archive after; ``judge`` with ``redact=True`` reports
+a call that raises by its key alone, so no spec reaches the output.
 """
 
 from __future__ import annotations
@@ -28,17 +34,19 @@ import hashlib
 import importlib
 import json
 import sys
-from collections.abc import Iterator, Mapping, Sequence
+from collections import Counter
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, Protocol
 
 ROOT = Path(__file__).resolve().parents[1]
 SPIKES = ROOT / "spikes"
 STAGE1_RUNS = SPIKES / "specgen" / "runs"
 STAGE1B_RUNS = SPIKES / "specgen1b" / "runs"
+SEALED_PREFIX = "test"  # a top-level entry of runs/ with this name prefix is the sealed set's (B95)
 
 Offset = tuple[float, float, float]
 
@@ -56,6 +64,38 @@ class Call:
     def key(self) -> str:
         """The sha256 of the canonical JSON of ``{spec, offset, dx_m}`` (sorted keys, compact): the call's identity."""
         return hashlib.sha256(canonical(self.spec, self.offset, self.dx_m).encode("utf-8")).hexdigest()
+
+
+class Readable(Protocol):
+    """What the frozen ``records.read_run`` and ``strict.read_jsonl`` read of a run file's ``Path``."""
+
+    @property
+    def name(self) -> str: ...
+
+    def read_text(self, encoding: str = ...) -> str: ...
+
+
+@dataclass(frozen=True)
+class RunFile:
+    """A stage 1b run file: its path from the repository root (a call's ``source``), and what ``records.read_run``
+    reads, a ``Path`` or an archive member with the same ``name`` and ``read_text`` (``sealed_set.Member``)."""
+
+    rel: str
+    source: Readable
+
+
+@dataclass(frozen=True)
+class Summary:
+    """A corpus's verdicts as a fixture holds them: the number of calls, the count per class or code, and the sha256
+    of the sorted verdict lines."""
+
+    calls: int
+    counts: dict[str, int]
+    sha256: str
+
+
+class CorpusError(Exception):
+    """A redacted judgement failed: the message names the calls by key, never by spec."""
 
 
 def canonical(spec: Mapping[str, Any], offset: Offset, dx_m: float) -> str:
@@ -175,15 +215,41 @@ def _instrument() -> Any:
     return _spike("specgen1b.instrument").load_instrument()
 
 
-def _stage1b(bounds: _Bounds) -> Iterator[Call]:
+def is_run_name(name: str) -> bool:
+    """Whether a file of this name is a run: a ``.jsonl`` that isn't a spend ledger (``.spend.jsonl``)."""
+    return name.endswith(".jsonl") and not name.endswith(".spend.jsonl")
+
+
+def _runs(runs: Path, *, sealed: bool) -> list[RunFile]:
+    """The run files under ``runs`` on one side of the seal, sorted by path, choosing each top-level entry by its
+    name before reading anything under it."""
+    found: list[Path] = []
+    for entry in sorted(runs.iterdir()):
+        if entry.name.startswith(SEALED_PREFIX) is not sealed:
+            continue
+        found.extend([entry] if entry.is_file() else entry.rglob("*.jsonl"))
+    root = runs.parents[2]  # <root>/spikes/specgen1b/runs: a call's source is named from the tree's root
+    return [RunFile(p.relative_to(root).as_posix(), p) for p in sorted(found) if p.is_file() and is_run_name(p.name)]
+
+
+def gate_runs(runs: Path = STAGE1B_RUNS) -> list[RunFile]:
+    """Stage 1b's run files outside the sealed set: what the gate's corpus judges."""
+    return _runs(runs, sealed=False)
+
+
+def sealed_runs(runs: Path = STAGE1B_RUNS) -> list[RunFile]:
+    """The sealed set's run files on disk: only ``score_sealed.py --baseline`` and ``seal_set.py`` call this."""
+    return _runs(runs, sealed=True)
+
+
+def _stage1b(bounds: _Bounds, files: Iterable[RunFile]) -> Iterator[Call]:
     protocol, arms_mod = _spike("protocol"), _spike("specgen1b.arms")
     arms = protocol.load_arms()
     packs = _spike("specgen1b.outcomes").packs_by_hash(_instrument())
     base, truth = _offset(protocol.OFFSET_M), float(protocol.TRUTH_DX_M)
-    runs = sorted(p for p in STAGE1B_RUNS.rglob("*.jsonl") if not p.name.endswith(".spend.jsonl"))  # spend: ledgers
-    for path in runs:
-        rel = path.relative_to(ROOT).as_posix()
-        head, samples = _spike("specgen1b.records").read_run(path)
+    for run in files:
+        rel = run.rel
+        head, samples = _spike("specgen1b.records").read_run(run.source)
         for n, rec in enumerate(samples):
             a3 = rec["key"]["pack"] == arms_mod.A3_PACK
             for i, attempt in enumerate(rec["attempts"]):
@@ -203,15 +269,81 @@ def _unique(calls: Iterator[Call]) -> list[Call]:
     return list(seen.values())
 
 
-def stage1_calls() -> list[Call]:
-    return _unique(_stage1(_Bounds()))
-
-
-def stage1b_calls() -> list[Call]:
-    return _unique(_stage1b(_Bounds()))
-
-
-def corpus_calls() -> list[Call]:
-    """Both stages' calls, deduplicated, stage 1's first, each in file, sample and attempt order."""
+def corpus_calls(runs: Path = STAGE1B_RUNS) -> list[Call]:
+    """The gate's corpus: stage 1's calls and stage 1b's outside the sealed set, deduplicated, stage 1's first, each
+    in file, sample and attempt order."""
     bounds = _Bounds()
-    return _unique(iter([*_stage1(bounds), *_stage1b(bounds)]))
+    return _unique(iter([*_stage1(bounds), *_stage1b(bounds, gate_runs(runs))]))
+
+
+def sealed_calls(files: Iterable[RunFile]) -> list[Call]:
+    """The sealed set's calls, from its files on disk or its archive's members, deduplicated among themselves. Any
+    exception while reading, converting or checking them (the frozen reader, the spike's converter, simcore's
+    refusals, which echo values) is raised again as a `CorpusError` naming its type alone: its chain may quote a
+    sealed spec, so the owner's commands print the message and never the traceback."""
+    try:
+        return _unique(_stage1b(_Bounds(), files))
+    except Exception as exc:
+        raise CorpusError(f"reading the sealed runs raised {type(exc).__name__}; its text is withheld") from exc
+
+
+def union(*parts: Sequence[Call]) -> list[Call]:
+    """Calls from several corpora, deduplicated across them, as the corpus was before the split."""
+    return _unique(iter([c for part in parts for c in part]))
+
+
+def verdict_line(key: str, verdict: Any) -> str:
+    """A verdict as the digest's line: its key, class, code, field, agent text and mass, a None as "None", a mass as its
+    repr, as the recorder wrote them at 2109aa1."""
+    v = verdict
+    return f"{key} {v.klass} {v.code} {v.field} {v.agent_text} {v.mass_kg!r}\n"
+
+
+def _verdict(place: Any, call: Call, *, redact: bool) -> Any:
+    """``place``'s verdict on ``call``. With ``redact``, an exception is raised again as a `CorpusError` whose message
+    names the call by its key alone; its chain still holds the original, which may quote a sealed spec, so a caller
+    that redacts prints the message and never the traceback (``score_sealed.main``)."""
+    if not redact:
+        return place(call.spec, call.offset, call.dx_m)
+    try:
+        return place(call.spec, call.offset, call.dx_m)
+    except Exception as exc:
+        raise CorpusError(f"the call with key {call.key} raised {type(exc).__name__}; its text is withheld") from exc
+
+
+def judge(calls: Sequence[Call], *, redact: bool) -> Summary:
+    """Every call's verdict from ``protocol.place_verdict``, as a summary (``_verdict`` says what ``redact`` does)."""
+    place = _spike("protocol").place_verdict
+    lines, counts = [], Counter[str]()
+    for call in calls:
+        verdict = _verdict(place, call, redact=redact)
+        lines.append(verdict_line(call.key, verdict))
+        counts[verdict.code or verdict.klass] += 1
+    digest = hashlib.sha256("".join(sorted(lines)).encode()).hexdigest()
+    return Summary(len(lines), dict(sorted(counts.items())), digest)
+
+
+def read_summary(path: Path) -> Summary:
+    """A verdict fixture (format 1: ``calls``, ``counts``, ``verdicts_sha256``), refused at any other version."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise CorpusError(f"{path.name}: not JSON (line {exc.lineno})") from exc
+    if not isinstance(data, dict) or data.get("version") != 1:
+        raise CorpusError(f"{path.name}: not a version 1 verdict fixture")
+    if set(data) != {"version", "recorded_at", "calls", "verdicts_sha256", "counts"}:
+        raise CorpusError(f"{path.name}: keys {sorted(data)} are not the fixture's")
+    calls, counts, digest = data["calls"], data["counts"], data["verdicts_sha256"]
+    if (
+        type(calls) is not int
+        or not isinstance(digest, str)
+        or not (isinstance(counts, dict) and all(isinstance(k, str) and type(v) is int for k, v in counts.items()))
+    ):
+        raise CorpusError(f"{path.name}: a count is not a whole number, or the digest is not text")
+    return Summary(calls, counts, digest)
+
+
+def write_summary(path: Path, summary: Summary, *, recorded_at: str) -> None:
+    body = {"version": 1, "recorded_at": recorded_at, "calls": summary.calls,
+            "verdicts_sha256": summary.sha256, "counts": summary.counts}  # fmt: skip
+    path.write_text(json.dumps(body, indent=1) + "\n", encoding="utf-8")

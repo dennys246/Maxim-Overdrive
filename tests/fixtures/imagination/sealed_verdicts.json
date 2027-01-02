@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "recorded_at": "2109aa1",
+ "calls": 3277,
+ "verdicts_sha256": "502dd2d3cdfd5e9dd316f6cc720f0e1e5ffc89dd8839a0be7e991ba93117a037",
+ "counts": {
+  "accepted": 1256,
+  "out_of_range": 1007,
+  "over_budget": 759,
+  "too_small": 255
+ }
+}

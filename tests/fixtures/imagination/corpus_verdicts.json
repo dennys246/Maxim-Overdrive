@@ -1,15 +1,15 @@
 {
  "version": 1,
  "recorded_at": "2109aa1",
- "calls": 26041,
- "verdicts_sha256": "b07b8d735b69353980170d7dad7aa3c9f30ea838ed08bd66dd1cebfcc68860f8",
+ "calls": 22769,
+ "verdicts_sha256": "53f19d8f97f6ef98d1a7adc8f9ad24a52221b15c02529611e605391b752156c3",
  "counts": {
-  "accepted": 10439,
+  "accepted": 9187,
   "bad_shape": 11,
   "not_solid": 3,
-  "out_of_range": 4868,
-  "over_budget": 7933,
-  "too_small": 2650,
+  "out_of_range": 3861,
+  "over_budget": 7174,
+  "too_small": 2396,
   "unknown_field": 128,
   "unknown_material": 9
  }
