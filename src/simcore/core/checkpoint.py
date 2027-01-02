@@ -22,7 +22,7 @@ from simcore.core.config import SimConfig
 from simcore.core.debris import Debris
 from simcore.core.exposure import Share, Source, SourceExposure
 from simcore.core.frames import Frame
-from simcore.core.fuel import FuelSnapshot, FuelStore
+from simcore.core.fuel import FuelSnapshot, FuelStore, Tables
 from simcore.core.grid import MaterialGrid
 from simcore.core.inputs import Identity
 from simcore.core.limits import ActionLimits
@@ -70,7 +70,8 @@ class Checkpoint:
     def check(self) -> None:
         """Refuse a checkpoint whose parts disagree with each other where the member digests can't see it (the
         digests then hold the state itself, `Simulation.restore`): a ValueError, before anything is built. Its
-        digests are a tuple, or restore would adopt it unchecked (a TypeError; review Tx2)."""
+        digests are a tuple, or restore would adopt it unchecked (a TypeError; review Tx2). Its fuel store's type is
+        `check_fuel`'s, and its frame's object-only regions are `Simulation._adopt`'s, after the digests (delta N3)."""
         if type(self.members) is not tuple:
             raise TypeError(f"a checkpoint's members are a tuple of digests, got a {type(self.members).__name__}")
         last, cells = self.tick - 1, self.frame.cells
@@ -86,6 +87,16 @@ class Checkpoint:
             raise ValueError("a checkpoint's sources are not its live source values")
         if [entry.id for _, entry in self.regions] != list(range(1, len(self.regions) + 1)):
             raise ValueError("a checkpoint's region ids are not 1 to n in naming order")
+
+    def check_fuel(self) -> None:
+        """Refuse a fuel store that isn't a snapshot of tables (a TypeError: member 10 checks the columns of Tables
+        alone, review Tr4). Its frame's object-only regions are held to the store once the digests hold the store
+        (`Simulation._adopt`, delta DW-1)."""
+        fuel, want = self.fuel, "a checkpoint's fuel is a FuelSnapshot of Tables"  # every world has one (O290)
+        if type(fuel) is not FuelSnapshot:
+            raise TypeError(f"{want}, got a {type(fuel).__name__}")
+        if type(fuel.tables) is not Tables:
+            raise TypeError(f"{want}, got a FuelSnapshot of {type(fuel.tables).__name__}")
 
     def world(self) -> World:
         """A new world over a new grid holding this state's cells, regions and sources. Not authored: it starts a

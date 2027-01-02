@@ -7,7 +7,7 @@ check is gone and nothing produces it; the code stays reserved) or the step that
 
 ## 1. The codes
 
-<!-- contract: refusal.codes: bad_json unknown_kind unknown_field busy not_int bad_shape out_of_range outside_extent rate_limited coalesced out_of_reach not_on_surface ambiguous_point region_gone no_igniter over_item_max pilot_live restrike_wait no_body no_path unreachable missing_field not_finite bad_version bad_identity_key bad_name no_region not_solid not_on_region not_burning wrong_target namesake name_taken unknown_material over_budget space_taken too_small duplicate_key bad_text bad_token token_in_use host_only hello_first dangling_reference name_in_two_namespaces duplicate_id variant_bounds range_exceeds_limits joint_loading not_a_pid content_mismatch cutoff_truncates retention_cap atom_balance heat_balance node_count hands_full no_item empty_handed act_not_offered item_spent no_regulation no_spawn agent_down bindings_invalid unknown_recipe kind_not_admitted bad_axis world_limit_objects world_limit_segments world_limit_nodes world_limit_area world_limit_contact object_ids_exhausted -->
+<!-- contract: refusal.codes: bad_json unknown_kind unknown_field busy not_int bad_shape out_of_range outside_extent rate_limited coalesced out_of_reach not_on_surface ambiguous_point region_gone no_igniter over_item_max pilot_live restrike_wait no_body no_path unreachable missing_field not_finite bad_version bad_identity_key bad_name no_region not_solid not_on_region not_burning wrong_target namesake name_taken unknown_material over_budget space_taken too_small duplicate_key bad_text bad_token token_in_use host_only hello_first dangling_reference name_in_two_namespaces duplicate_id variant_bounds range_exceeds_limits joint_loading not_a_pid content_mismatch cutoff_truncates retention_cap atom_balance heat_balance node_count hands_full no_item empty_handed act_not_offered item_spent no_regulation no_spawn agent_down bindings_invalid unknown_recipe kind_not_admitted bad_axis world_limit_objects world_limit_segments world_limit_nodes world_limit_area world_limit_contact object_ids_exhausted object_only_region -->
 | Code | Stages, in check order | Producer |
 |---|---|---|
 | `bad_json` | decode | built |
@@ -84,6 +84,7 @@ check is gone and nothing produces it; the code stays reserved) or the step that
 | `world_limit_area` | load | built |
 | `world_limit_contact` | load | step 6.0b PR (6), contact (fire_solid §3.2) |
 | `object_ids_exhausted` | load | built |
+| `object_only_region` | membrane, stage 2 | built |
 
 ## 2. The stages
 

@@ -23,6 +23,7 @@ from simcore.core.acts import ActionRefused
 from simcore.core.body import held, stage2
 from simcore.core.body.world import BodyTick
 from simcore.core.checks import shown
+from simcore.core.fuel import Tables, object_holds, object_only
 from simcore.core.geometry import Point
 from simcore.core.imagination import Imagine, Requests
 from simcore.core.intents import AFFORDANCE_OF, Action, Extinguish, Ignite, LogRecord, Record, Strike
@@ -123,7 +124,7 @@ class Applier:
         try:
             act.check(self._world.limits, tick_us=self._tick_us)
             stage2.acting(t, record.actor_id)
-            region = _body_stage2(t, record, act, self._world.limits, sources)
+            region = _body_stage2(t, record, act, self._world.limits, sources, fuel=self._world.fuel.tables)
         except ActionRefused as exc:
             return _refused(record.kind, params, exc)
         return Outcome(record.kind, params, True, region=region)
@@ -173,6 +174,9 @@ class Applier:
             raise ActionRefused(f"there is no {shown(region)} in this world", code=RefusalCode.NO_REGION)
         if not regions[region].solid:  # a name in the table
             raise ActionRefused(f"the {region} is air: there is no structure to act on", code=RefusalCode.NOT_SOLID)
+        if region in object_only(self._world.fuel.tables, regions):  # no cells to act on before S3 (fire_solid §2)
+            message = f"the {region} is a fuel object: acts stay on cells until sub-cell solids"
+            raise ActionRefused(message, code=RefusalCode.OBJECT_ONLY_REGION)
         # Gone: authored geometry (a later paint) took every cell. Not destruction: whether any cell survives a strike
         # depends on the grid spacing, so deciding on it would refuse at one spacing and accept at another (PR 4a
         # review, Exec S2; owner, 2026-11-22). A strike on a destroyed region applies and destroys nothing.
@@ -184,19 +188,23 @@ class Applier:
 
         Reach is the region's footprint plus the strike's width, except that a point outside this footprint but
         inside another solid region's belongs to that region: a strike just past the crate's face, into the wall
-        beside it, is a strike on the wall. Solids can't overlap (``scene._check_no_solid_overlaps``), and air
-        regions such as rooms never own a point.
+        beside it, is a strike on the wall. A fuel object owns by its actual shape, not its footprint's box
+        (``fuel.object_holds``, O299). Solids can't overlap (``scene._check_no_solid_overlaps``), and air regions such
+        as rooms never own a point.
         """
-        regions = self._world.grid.regions
+        regions, tables = self._world.grid.regions, self._world.fuel.tables
 
         def inside(name: str, margin: float) -> bool:
             lo, hi = regions[name].footprint.bounds_m
             return all(a - margin <= p <= b + margin for a, p, b in zip(lo, point, hi, strict=True))
 
+        def owns(name: str) -> bool:  # an object's shape lies in its box: test the box first, and only then the rows
+            return inside(name, 0.0) and object_holds(tables, regions[name].id, point) is not False
+
         if not inside(region, sigma_m):
             return False
         others = (r for r, other in regions.items() if r != region and other.solid)
-        return inside(region, 0.0) or not any(inside(r, 0.0) for r in others)
+        return inside(region, 0.0) or not any(owns(r) for r in others)
 
     def _strike(self, region: str, action: Strike, params: Mapping[str, object], resolve: Resolve) -> Outcome:
         point = action.point_m if action.point_m is not None else self._centroid_m(region)
@@ -228,14 +236,20 @@ class Applier:
 
 
 def _body_stage2(
-    t: BodyTick, record: LogRecord, act: Action, limits: ActionLimits, sources: dict[str, HeatSource]
+    t: BodyTick,
+    record: LogRecord,
+    act: Action,
+    limits: ActionLimits,
+    sources: dict[str, HeatSource],
+    *,
+    fuel: Tables,
 ) -> str | None:
     """Each v1 act's stage 2 against the tick's body drafts (bodies.md §3, §5.2, §5.3, §6.1), one dispatch for all
     (Architecture N3, 5b PR (2)). A kindle returns the region its pilot lights; the rest, None."""
     intent = (record.actor_id, record.seq)
     match act:
         case acts.Kindle():
-            return held.kindle(t, intent, act, limits=limits, sources=sources)
+            return held.kindle(t, intent, act, limits=limits, sources=sources, fuel=fuel)
         case acts.Douse():
             held.douse(t, intent, act, sources=sources)
         case acts.Move():

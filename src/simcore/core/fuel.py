@@ -14,6 +14,7 @@ persisted counter, which only grows, so rows append in key order; a refusal cons
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -21,7 +22,7 @@ import numpy.typing as npt
 
 from simcore.core.fields import TOPOLOGY
 from simcore.core.fuel_catalogue import FuelCatalogue
-from simcore.core.fuel_geometry import OVERLAP_TOLERANCE_UM, solid_of
+from simcore.core.fuel_geometry import OVERLAP_TOLERANCE_UM, holds_m, solid_of
 from simcore.core.fuel_rows import (
     MAX_OBJECT_ID,
     OBJECTS,
@@ -37,9 +38,11 @@ from simcore.core.fuel_rows import (
     node_spec,
     placement_of,
 )
+from simcore.core.geometry import Point
 from simcore.core.overlap import Solid
 from simcore.core.overlap_index import OverlapIndex
 from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.regions import RegionEntry
 from simcore.core.world_limits import WorldLimits
 from simcore.core.writers import UndeclaredWriter, holds
 
@@ -106,6 +109,38 @@ class Tables:
 def _solid(objects: Columns, i: int) -> Solid:
     """Row ``i``'s object as the overlap test's shape."""
     return solid_of(placement_of(int(objects["kind"][i]), objects["geometry"][i]))
+
+
+def object_only(tables: Tables, regions: Mapping[str, RegionEntry]) -> frozenset[str]:
+    """fire_solid §2 (O215): the object-only regions, each with no cells and an object row in any state, burnt-out
+    included. A fuel object's region is named with no cell (`grid.name_object`) and nothing gives it one before
+    `subcell_solids.md` S3, so its row alone names it; a gone cell region has no row and stays ``region_gone``."""
+    ids = frozenset(int(i) for i in tables.objects["region_id"])
+    return frozenset(name for name, entry in regions.items() if entry.id in ids)
+
+
+def object_shape(tables: Tables, region_id: int) -> Solid | None:
+    """The actual shape of region ``region_id``'s fuel object, a slab's box or a rod's cylinder, never its footprint's
+    box (O299, its points ruled by the owner); None when no object row names the region. In 6.0b an object holds its
+    placed shape in every state: nothing changes its shape before 6.1."""
+    rows = np.flatnonzero(tables.objects["region_id"] == region_id)
+    return None if rows.size == 0 else _solid(tables.objects, int(rows[0]))
+
+
+def object_shapes(tables: Tables, regions: Mapping[str, RegionEntry]) -> dict[str, Solid]:
+    """Each object-only region (``object_only``'s) by name, with its object's actual shape, from one pass over the rows,
+    so no name lacks a shape (delta 5, NIT 1)."""
+    first: dict[int, int] = {}
+    for i, region_id in enumerate(tables.objects["region_id"]):
+        first.setdefault(int(region_id), i)
+    return {n: _solid(tables.objects, first[e.id]) for n, e in sorted(regions.items()) if e.id in first}
+
+
+def object_holds(tables: Tables, region_id: int, point: Point) -> bool | None:
+    """Whether region ``region_id``'s fuel object holds ``point``, in metres, its surface included
+    (``fuel_geometry.holds_m``); None when no object row names the region."""
+    shape = object_shape(tables, region_id)
+    return None if shape is None else holds_m(shape, point)
 
 
 def judge(tables: Tables, rows: Rows, limits: WorldLimits) -> None:

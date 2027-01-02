@@ -192,6 +192,10 @@ def test_a_restore_after_a_publication_that_raised_republishes_the_frame_the_run
             lambda c: {"regions": tuple((n, dataclasses.replace(e, solid=not e.solid)) for n, e in c.regions)},
             "does not match its digests",
         ),
+        (
+            lambda c: {"frame": dataclasses.replace(c.frame, object_only=frozenset({c.regions[0][0]}))},
+            "other object-only regions than its fuel store",
+        ),
     ],
     ids=[
         "tick",
@@ -204,6 +208,7 @@ def test_a_restore_after_a_publication_that_raised_republishes_the_frame_the_run
         "sources",
         "region-ids",
         "solid",
+        "object-only",  # review W-2: a frame's derived set must be its fuel store's
     ],
 )
 def test_a_checkpoint_whose_parts_disagree_is_refused(change, match):

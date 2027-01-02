@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from simcore.core.acts import ActionRefused
 from simcore.core.applier import Outcome
 from simcore.core.checks import entity_key, shown
-from simcore.core.frames import QUANTITIES, FrameSource
+from simcore.core.frames import QUANTITIES, FrameSource, Observation
 from simcore.core.intents import AFFORDANCE_OF, Action, parse_action
 from simcore.core.limits import ActionLimits
 from simcore.core.refusals import RefusalCode, Refused, agent_text
@@ -66,6 +66,16 @@ class Port(Protocol):
     def submit(self, region: str, action: Action) -> Outcome: ...
 
 
+def _refuse_object_only(frame: Observation, region: object) -> None:
+    """fire_solid §2 (O215): an object-only region has no cells to sense or act on before sub-cell solids, so the
+    membrane builds nothing for it (review Bio SF2: the rule at each constructor, the one site of this check, delta
+    N5). A name that isn't a string is no region's, left to the caller's own refusal."""
+    if isinstance(region, str) and region in frame.object_only:
+        raise Refused(
+            f"region {region} is a fuel object: nothing to sense or act on", code=RefusalCode.OBJECT_ONLY_REGION
+        )
+
+
 class RegionInstrument:
     """A lab and test instrument: one quantity over one region, read from the latest published frame.
 
@@ -79,6 +89,7 @@ class RegionInstrument:
             raise Refused(f"unknown region quantity {shown(quantity)}", code=RefusalCode.UNKNOWN_KIND)
         if not isinstance(region, str) or region not in frames.latest.region_names:
             raise Refused(f"no region {shown(region)} in this world", code=RefusalCode.NO_REGION)
+        _refuse_object_only(frames.latest, region)
         self._frames, self._region, self._quantity = frames, region, quantity
 
     @property
@@ -138,6 +149,7 @@ class StructureModulator:
             raise Refused(f"no region {shown(region)} in this world", code=RefusalCode.NO_REGION)
         if not frame.is_solid(region):
             raise Refused(f"region {shown(region)} is air: there is no structure to act on", code=RefusalCode.NOT_SOLID)
+        _refuse_object_only(frame, region)
         self._port, self._region = port, region
 
     @property
@@ -223,7 +235,8 @@ def region_parts(
     port: Port, frames: FrameSource, region: str
 ) -> tuple[dict[str, RegionInstrument], dict[str, StructureModulator]]:
     """One region's instruments and modulators, built from the two capabilities the membrane is given: a port to
-    change the world and a frame view to read it. It never receives the simulation (step 3b review, Architecture S1)."""
+    change the world and a frame view to read it. It never receives the simulation (step 3b review, Architecture S1).
+    An object-only region is refused by the builders (fire_solid §2; the owner's Bio SF1 ruling, delta DW-4)."""
     sensors = {q: RegionInstrument(frames, region, q) for q in QUANTITIES}
     # An air region (a room, a doorway) is sensed, but it has no structure: nothing to strike or set alight.
     solid = frames.latest.is_solid(region)
@@ -235,6 +248,8 @@ def to_maxim_entity(port: Port, frames: FrameSource, region: str, entity_type: s
     """A real Maxim Entity for one region, from the membrane's two capabilities. Requires pymaxim."""
     if not HAVE_MAXIM:
         raise RuntimeError("pymaxim is not installed: pip install 'maxim-overdrive[maxim]'")
+    # No entity for an object-only region: region_parts refuses it, since an empty entity still reaches the NPC as a
+    # named thing it never perceived, the existence D15 withholds (review Bio SF1; the owner, 2027-01-01).
     sensors, modulators = region_parts(port, frames, region)
     return Entity(
         region,

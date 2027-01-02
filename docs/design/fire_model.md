@@ -425,8 +425,8 @@ The files, their versions, loaders and split are `fire_solid.md` §5.1's, and th
 | Sub-step | PR content | Before |
 |---|---|---|
 | 6.0 formats | material data v1 and migration; the next scene version; the object, segment and coupling tables in the registry; snapshot and grammar entries | step 5's log writer and step 7's grammar freeze |
-| 6.1 solid | §3 with R0 and R1 | — |
-| 6.2 flame | §4 with R2.5, R2a and R2b; the fire budget | — |
+| 6.1 solid | §3.1–§3.2 but fronts; R0–R1 | — |
+| 6.2 flame | §4, §3.3, §3.2's front, hot-gas preheating; R2.5, R2a–b; fire budget | — |
 | 6.3 two bodies | R3a–c | — |
 | 6.1b torch pilot | `torch_pilot.md`; the Phase 1 slab exit | step 8 |
 | 6.4 crib and exit | R4 and §7's scene (Phase 2) | — |

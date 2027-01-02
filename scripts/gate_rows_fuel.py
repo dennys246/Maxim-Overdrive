@@ -10,6 +10,7 @@ from gate_row import Gate
 _V = "validation"
 _STORE = "tests/test_fuel_objects.py"
 _SCENE = "tests/test_scene_fuel.py"
+_OBJECT_ONLY = "tests/test_object_only.py"
 
 FUEL_GATE_MODULES = (
     "src/simcore/core/fuel_geometry.py",
@@ -51,6 +52,14 @@ FUEL_GATES: dict[str, Gate] = {
     },
     # their raises are invariants no input reaches until a save loader or `imagine` does (delta review Td2)
     **{f"src/simcore/core/fuel.py::{n}": Gate(_V, _STORE, "no input") for n in ("FuelDraft.append", "FuelStore")},
+    # what acts and readings ask of the store and a shape (fire_solid §2, O215, O299): a region name the applier or
+    # the frame has found, and a strike point stage 1 has judged finite, though of any size: a huge coordinate squares
+    # to inf and compares False (review, Trust SF2); none of them raises
+    **{
+        f"src/simcore/core/fuel.py::{n}": Gate(_V, _OBJECT_ONLY, "no input")
+        for n in ("object_only", "object_holds", "object_shape", "object_shapes")
+    },
+    **{f"src/simcore/core/fuel_geometry.py::{n}": Gate(_V, _OBJECT_ONLY, "no input") for n in ("holds_m", "holds_um")},
     **{
         f"src/simcore/core/fuel.py::{n}": Gate(_V, _STORE, "no input")
         for n in (

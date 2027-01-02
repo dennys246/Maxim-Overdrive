@@ -19,10 +19,12 @@ from simcore.adapters.sem import bridge
 from simcore.core import frames
 from simcore.core.grid import MaterialGrid
 from simcore.core.intents import Ignite
+from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import Box, Scene, constructing
 from simcore.core.simulation import Simulation
 from simcore.core.world import World
 from tests._cells import paint
+from tests._fuel import fuelled_sim, rod
 from tests._sim import SteppingPort, act, make, physics_steps, world_of
 
 LIMITS = data.action_limits()
@@ -103,7 +105,7 @@ def test_an_instrument_and_a_modulator_hold_no_world_and_no_grid():
 
 def test_the_observation_protocol_offers_no_way_to_the_world():
     surface = {name for name in vars(frames.Observation) if not name.startswith("_")}
-    assert surface == {"sequence", "tick", "time_s", "region_names", "is_solid", "reading"}
+    assert surface == {"sequence", "tick", "time_s", "region_names", "object_only", "is_solid", "reading"}
     assert not surface & {"advance", "sources", "grid", "cells", "writing"}
     assert {name for name in vars(frames.FrameSource) if not name.startswith("_")} == {"latest"}
 
@@ -124,8 +126,9 @@ def test_the_feed_publishes_frames_in_order_only():
     # One frame per tick at most, in tick order (sim_core.md §4): the next sequence stamped with no later tick is
     # refused, and a later tick is accepted.
     with pytest.raises(ValueError, match="can't follow tick 0"):
-        feed.publish(frames.Frame(dataclasses.replace(first.cells, sequence=1)))
-    feed.publish(frames.Frame(dataclasses.replace(first.cells, sequence=1, tick=1, time_us=100_000)))
+        feed.publish(dataclasses.replace(first, cells=dataclasses.replace(first.cells, sequence=1)))
+    later = dataclasses.replace(first.cells, sequence=1, tick=1, time_us=100_000)
+    feed.publish(dataclasses.replace(first, cells=later))
     assert feed.latest.tick == 1
 
 
@@ -171,3 +174,12 @@ def test_an_unhashable_or_odd_quantity_or_region_is_a_value_error(bad):
         bridge.RegionInstrument(sim.frames, "crate", bad)
     with pytest.raises(ValueError, match="no region"):
         bridge.RegionInstrument(sim.frames, bad, "integrity")
+
+
+def test_a_region_instrument_refuses_an_object_only_region():
+    """fire_solid §2 (O215; review Bio SF2): a fuel object's region has no cells to sense, so no instrument is built
+    for it, refused with the code its reading carries."""
+    sim = fuelled_sim([rod()])
+    with pytest.raises(Refused) as refused:
+        bridge.RegionInstrument(sim.frames, "rod", "integrity")
+    assert refused.value.code is RefusalCode.OBJECT_ONLY_REGION

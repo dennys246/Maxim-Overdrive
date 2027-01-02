@@ -193,13 +193,14 @@ No row changes a refusal code but O215's, until S3.
 ### 5.2 Gas: the first conflict
 
 - **Phase 1:** `fire_solid.md` §3.1's ambient rule applies to every role. It is a Known gap extended to structure,
-  with §3.1's numbers, and it must close (S5) before any NPC contact row reads an object.
+  with §3.1's numbers, and it must close before any NPC contact row reads an object: hot-gas preheating is
+  `fire_model.md` 6.2's (§10.2), not this document's.
 - **When zones land (Phase 2):** each exposed tile exchanges with the gas of the zone it faces: convection, and
   radiation with the gas emissivity `epsilon_gas` (data). It is booked as one antisymmetric transfer to the zone
-  (`object_to_zone`). This revises §3.1's "permanent for Phase 1" to "until zones land" (§12).
+  (`object_to_zone`).
 - **The zone a tile faces** is the authored zone volume containing the point `contact_tolerance_um` outward from its
   centre, judged in µm on authored zones, never on cells.
-- **"No law heats air cells" stays:** zone gas is not air cells.
+- **`fire_solid.md` §3.1's guard stays:** zone gas is not air cells.
 
 ### 5.3 The ledger
 
@@ -258,8 +259,7 @@ interim row applies.
 ### 7.3 Readings
 
 - **`frames.QUANTITIES` keeps its cell meaning,** pinned by test. A mixed region reduces over its cells only.
-- **An object-only region is refused by `Frame.reading` and `region_parts`,** as `fire_solid.md` §2 has it for
-  fuel: never 0.0 and never NaN. A region that becomes object-only during play is refused from that step, and an
+- **An object-only region is refused,** as `fire_solid.md` §2 has it for fuel: never 0.0 and never NaN. A region that becomes object-only during play is refused from that step, and an
   already-built `RegionInstrument` reports it as unavailable, never raising into Maxim (§13). So the bridge's
   surface, `QUANTITIES` and the affordances are unchanged (D36 (2)).
 - **Object readings get new names on a lab surface,** under `tests/` or a lab builder, never in `QUANTITIES` or on an
@@ -444,7 +444,7 @@ One set of codes serves fuel and structure (D36 (4)):
 | `outside_extent` | no | world outcome | a part outside the world, from `judge` and the scorer |
 | `not_on_region` | no | world outcome | a strike point off the region's footprint plus σ |
 | `world_limit_tiles`, `world_limit_object_contact` | yes | world outcome | §3.1's new limits |
-| `object_only_region` | 6.0b's | world outcome | an act but `kindle`, or a reading, on an object-only region (O215, `fire_solid.md` §2) |
+| `object_only_region` | 6.0b's | world outcome | on an object-only region, as `fire_solid.md` §2 states (O215) |
 | `missing_mechanics` | yes | loader | a solid material without a `mechanics.yaml` row |
 | `bad_key` | yes | loader | an `h_contact` pair not in sorted order |
 
@@ -484,7 +484,7 @@ S0's rows are applied on this branch (D37 (2)); the rest are proposed for their 
 | **S0, applied:** `fire_solid.md` §1.3 | representation is §2.2's rule; contact and overlap against present geometry in µm (§4.1); regions may mix; per-role limits |
 | **S0, applied:** `fire_solid.md` §2 and §7 | the object-only refusal, 6.0b to S3 (O215, §11.3) |
 | **S0, applied:** `fire_solid.md` §5.2, §5.3 | one tagged spec v1 (§11.2); `overlaps_fuel` becomes `space_taken`; `geometry_out_of_range` becomes `out_of_range`; `fuel_only_region` is dropped |
-| `fire_solid.md` §1.1, §1.2, §3.1, §4, §5.1, §5.4–§5.6 | `ObjectStore` and §3.1's tables; §3.1's "until zones land" (§5.2); the solid law over every role and object islands (§5.1); `mechanics.yaml`, `MaterialCatalogue`, the digest and save lists, `ObjectFrame` |
+| `fire_solid.md` §1.1, §1.2, §3.1, §4, §5.1, §5.4–§5.6 | `ObjectStore` and §3.1's tables; the solid law over every role and object islands (§5.1); `mechanics.yaml`, `MaterialCatalogue`, the digest and save lists, `ObjectFrame` |
 | `world_model.md` §1.1, and AGENTS.md's thin-features line | thin parts are objects (§2); ruling 72 is superseded |
 | `world_model.md` §2, §5, §6 | solids live in cells and objects; an object owns no cell; present geometry; gap areas take §6's open fraction |
 | `sim_core.md` §4 | `support_lost` is a host-side log record, not a `TickReport` field |

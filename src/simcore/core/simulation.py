@@ -33,8 +33,8 @@ from simcore.core.checkpoint import Checkpoint, take
 from simcore.core.config import T3, SimConfig
 from simcore.core.digest import digest
 from simcore.core.exposure import SourceExposure
-from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView
-from simcore.core.fuel import FuelSnapshot, Tables
+from simcore.core.frames import CellFrame, Frame, FrameFeed, FrameView, check_first
+from simcore.core.fuel import object_only
 from simcore.core.fuel_catalogue import FuelCatalogue
 from simcore.core.geometry import whole_micrometres
 from simcore.core.inputs import Identity, WorldDocuments, build
@@ -107,7 +107,7 @@ class Simulation:
         exposure = SourceExposure(world.sources, tick=1)  # construction's sources stand from tick 1
         state = BodyState(body if body is not None else BodyContent(), needs=needs)  # the scene's items, no body yet
         check_placements(state.content, state.navigation.solids(world.grid))
-        frame0 = Frame(CellFrame.of(world.grid, 0, tick=0, time_us=0), _part(state, ()))
+        frame0 = _frame(world, CellFrame.of(world.grid, 0, tick=0, time_us=0), _part(state, ()))
         self._adopt(world, config, laws, rows, tick=1, exposure=exposure, first=frame0, body=state, needs=needs)
 
     @classmethod
@@ -131,11 +131,7 @@ class Simulation:
             world_of_inputs.check_documents(build(documents, tick_us=checkpoint.config.tick_us), checkpoint)
         if not isinstance(checkpoint.bodies, BodySnapshot):  # the checkpoint carries it without reading it
             raise TypeError(f"a checkpoint's bodies are a BodySnapshot, got {type(checkpoint.bodies).__name__}")
-        fuel, want = checkpoint.fuel, "a checkpoint's fuel is a FuelSnapshot of Tables"  # every world has one (O290)
-        if type(fuel) is not FuelSnapshot:
-            raise TypeError(f"{want}, got a {type(fuel).__name__}")
-        if type(fuel.tables) is not Tables:  # member 10 checks the columns of Tables alone (review Tr4)
-            raise TypeError(f"{want}, got a FuelSnapshot of {type(fuel.tables).__name__}")
+        checkpoint.check_fuel()  # after the documents, which refuse a store they don't build with their own code
         sim = cls.__new__(cls)
         cls._adopt(  # the class initialising its own new instance, as __init__ would
             sim,
@@ -199,6 +195,9 @@ class Simulation:
         self._digest.update(world.grid, exposure, bodies, fuel=world.fuel, tick=tick - 1, records=(), ran=True)
         if members is not None and self._state_members() != members:
             raise ValueError("the checkpoint's state does not match its digests (sim_core.md §9)")
+        check_first(first, world.grid.regions)  # its regions the grid's, so its object-only names mean the store's
+        if first.object_only != object_only(world.fuel.tables, first.cells.regions):  # derived, undigested (W-2, DW-1)
+            raise ValueError("the first frame names other object-only regions than its fuel store (fire_solid §2)")
         physics.warm(exposure.values())
         world.grid.adopt()  # last
 
@@ -441,7 +440,7 @@ class Simulation:
     def _publish(self, tick: int, work: Work) -> None:
         sequence = self._feed.latest.sequence + 1
         cells = CellFrame.of(self._world.grid, sequence, tick=tick, time_us=tick * self._config.tick_us)
-        self._feed.publish(Frame(cells, _part(self._body, self._events)))
+        self._feed.publish(_frame(self._world, cells, _part(self._body, self._events)))
         work.frames_published += 1
 
     def _check_batch(self, tick: int, batch: tuple[object, ...]) -> None:
@@ -473,6 +472,11 @@ def _lifecycle(record: Record) -> tuple[int, int] | None:
 
 def _part(body: BodyState, events: Sequence[Event]) -> BodiesPart:
     return BodiesPart.of(body, events)
+
+
+def _frame(world: World, cells: CellFrame, bodies: BodiesPart) -> Frame:
+    """A frame to publish, its object-only regions read from the world's fuel store (fire_solid §2)."""
+    return Frame(cells, bodies, object_only=object_only(world.fuel.tables, cells.regions))
 
 
 def _ticking_kinds(ticking: Sequence[Law], points: set[str]) -> tuple[bool, bool]:

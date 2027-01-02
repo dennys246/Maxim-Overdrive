@@ -119,13 +119,13 @@ scene build and `judge`:
 
 ## 2. Occupancy, regions and the consumers
 
-**Acts and readings stay on cells until `subcell_solids.md` S3** (its §2.3). An act (but 6.1b's `kindle`,
-`torch_pilot.md` §3) or a reading on an **object-only region**, one with no cells and an object row in any state, is
-refused, `object_only_region` (O215): an act at stage 2, a reading as `Frame`'s one exception type. `region_parts` gives
-it nothing; 6.0b builds all three. `Frame.object_only` (on `Observation`) names them, derived from `objects.region_id`
-at publication, undigested, not a perceivable; a gone region has no rows and stays `region_gone`. `temperature_*` and
-the rest of `frames.QUANTITIES` keep their cell-only meaning, pinned by a test. An object quantity, when needed, gets a
-new name (F1) as a lab instrument under `tests/`, never in `QUANTITIES` or on an NPC builder (`boundaries.md` §4.4).
+**Acts and readings stay on cells until `subcell_solids.md` S3** (its §2.3). An act or a reading on an **object-only
+region**, one with no cells and an object row in any state, is refused, `object_only_region` (O215): an act at stage 2,
+a reading as `Frame`'s one exception type, and the membrane's builders, `region_parts` and `to_maxim_entity` before
+building; `kindle` never targets one, and refuses a point inside one. `Frame.object_only` (on `Observation`) names them,
+derived from `objects.region_id` at publication, undigested, not a perceivable; a gone region has no rows and stays
+`region_gone`. `frames.QUANTITIES` keeps its cell-only meaning, pinned by a test. An object quantity, when needed, gets
+a new name (F1) as a lab instrument under `tests/`, never in `QUANTITIES` or on an NPC builder (`boundaries.md` §4.4).
 
 Each consumer that asks "is something here", read at 396ae10:
 
@@ -133,9 +133,9 @@ Each consumer that asks "is something here", read at 396ae10:
 |---|---|---|
 | `grid.Region.solid` | set once: at `paint` (`solid=mid != AIR_ID`), or `True` when imagined | unchanged |
 | `applier._check_region` | refuses unknown, `not solid` ("is air"), `not cells.any()` ("is gone") | an object-only region: `object_only_region` (O215); S3 widens it (`subcell_solids.md` §4.3) |
-| `applier._on_region` | strike-point ownership from footprints and others' `solid`; refuses nothing | 6.0b states how a fuel box takes part (W2-1) |
+| `applier._on_region` | strike-point ownership from footprints and others' `solid`; refuses nothing | a fuel object owns by its shape (O299) |
 | `Deposit` | `frac * grid.solid`, falling back to air (Known gap) | unchanged; guarded (§3.1) |
-| `bridge.region_parts`, `StructureModulator` | `frame.is_solid`; an instrument per `QUANTITIES` entry; `strike`, `ignite`, `extinguish` | no instruments or modulators for an object-only region; affordances pinned |
+| `bridge.region_parts`, `StructureModulator` | `frame.is_solid`; an instrument per `QUANTITIES` entry; `strike`, `ignite`, `extinguish` | its builders and `to_maxim_entity` refuse an object-only region; affordances pinned |
 | `frames.Frame.reading` | cell reductions; `region_integrity` is 0.0 with no solid cells | refuses an object-only region (`object_only_region`), never 0.0 |
 | `Frame.is_solid`, `Observation.is_solid`, `CellFrame.solid` | cells | unchanged |
 | `damage.strike.loss`, `reductions.region_integrity`, `reductions.region_breached`, `damage.thermal` | `grid.solid` | unchanged; objects take no damage (6.2) |
@@ -143,7 +143,7 @@ Each consumer that asks "is something here", read at 396ae10:
 | `scene._check_no_solid_overlaps`, `imagination._within_world_rules`, `_voxelize` | boxes, footprints, cells | plus §1.3's metric rules |
 | `encoding.snapshot` | `* frame.solid` masks | unchanged; no objects on the wire (§5.6) |
 | The digest (today's helper hashes `region.solid`) | cells, regions, sources, clock | plus `FuelStore`, a named break (O219) |
-| `kindle`'s target | none | 6.1b, `torch_pilot.md` §3 |
+| `kindle`'s target | none | cell regions' boxes; a point in an object refused (O299); 6.1b, `torch_pilot.md` §3 |
 
 ## 3. Coupling between objects and the grid
 
@@ -153,16 +153,14 @@ Each consumer that asks "is something here", read at 396ae10:
 §5.2) on object surfaces, booked as tile §5.4's `open_air_loss`. Nothing an object loses enters an air cell.
 - **Why:** Phase 1 air has no advection, so heat put into it pools by an amount set by dx (as `Deposit`'s refusal).
   For a cone sample the rule is literally true.
-- **It is permanent for Phase 1,** a Known gap rather than a `TEMPORARY` marker, recorded in `docs/known_gaps/`
-  in 6.0b's commit with its costs:
-  - hot gas never preheats fuel: an object at 200 °C inside 200 °C cells still loses about 4.5 kW/m² (Physics §4);
-  - a fire-heated wall radiates nothing to an object;
-  - an object boxed in by solid cells still loses to the outside.
+- **It is permanent for Phase 1,** a Known gap rather than a `TEMPORARY` marker; the gap owns its costs
+  (`docs/known_gaps/fuel-objects-lose-heat-to-a-fixed-ambient-never-to-the-air.md`).
 - **The plume** leaves the open-topped alley (tile §1.2); preheating by hot gas would be 6.2's law.
-- **The guard:** a test sums each law's power into `material == AIR_ID` cells and requires zero, except
-  `Deposit`'s fallback, whose Known gap has its strict red gate
-  (`tests/test_cross_tier.py::test_a_fire_that_has_burned_its_fuel_stops_heating`). Sending an object's loss to its
-  cells turns it red.
+- **The guard** (6.1's): within a step, every writer of `temperature` puts zero power into `material == AIR_ID`
+  cells, except heat's conduction, checked to sum to zero over the grid, and `Deposit`'s fallback for a source an act
+  made, whose Known gap has its strict red gate
+  (`tests/test_cross_tier.py::test_a_fire_that_has_burned_its_fuel_stops_heating`); §3.2's contact writes solid cells
+  only. An object's loss sent there by any law turns it red.
 
 ### 3.2 Contact conduction through a skin sized in metres
 
@@ -429,7 +427,7 @@ Step 7, after 6.0b, builds it with the encoder.
 | Straddle: a slab across a cell boundary at dx/3 and 2dx/3, at 0.2, 0.1, 0.05 m, on concrete | contact area equal to 10⁻¹² relative; floor heat at 600 s within 5% of 0.05 m | cell-centred rows, slivers, a cell-mean law |
 | Contact closed form, slab at fixed T on a concrete block, each dx | k·ΔT/√(παt) at 600 and 1,500 s, and the cells' means under it against the erfc profile's cell averages, within bars from the scheme's error | a cell-mean law, a short skin, a skin outside its cells (NF-D1) |
 | **Coupling frequency:** a slab on the floor heated through contact, per 0.5 s step against fixed 0.05 s substeps | slab and floor-face T at 600 s within 1 K; floor gain = slab loss and > 10% of the slab's heat | deleting coupling fails the second clause |
-| No law heats air cells | the ambient rule | an object's loss sent to cells |
+| Only conduction and an act's source's fallback heat air cells | §3.1's guard | an object's loss sent to air by a second law or a term |
 | No fuel → every pre-6.0b member's digest unchanged | identity; O219's break is the new members' alone | a fuel-free run moved |
 | **Rebuild digest = running digest,** every step of a 0.1 m floor scene with a mid-run `imagine` and a burnout | the tables are the whole state | a missing column or counter |
 | Hypothesis: Σ node mass + `removed_kg` = initial; incremental `contact` = full rebuild | one mass truth; derived rows | yes |

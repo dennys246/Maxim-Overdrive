@@ -121,6 +121,9 @@ class RefusalCode(StrEnum):
     WORLD_LIMIT_AREA = "world_limit_area"
     WORLD_LIMIT_CONTACT = "world_limit_contact"
     OBJECT_IDS_EXHAUSTED = "object_ids_exhausted"
+    # step 6.0b (fire_solid §2, O215): an act or a reading on a region with no cells and a fuel object's row; acts and
+    # readings stay on cells until subcell_solids S3
+    OBJECT_ONLY_REGION = "object_only_region"
 
 
 class Refused(ValueError):
@@ -272,6 +275,7 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.WORLD_LIMIT_AREA: _c(_L),
         RefusalCode.WORLD_LIMIT_CONTACT: _c(_L, producer="step 6.0b PR (6), contact (fire_solid §3.2)"),
         RefusalCode.OBJECT_IDS_EXHAUSTED: _c(_L),
+        RefusalCode.OBJECT_ONLY_REGION: _c(_M, _2),  # the membrane's builders and stage 2 (fire_solid §2)
     }
 )
 

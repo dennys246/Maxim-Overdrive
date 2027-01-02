@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from simcore.core.checks import finite_real, finite_vector, shown
-from simcore.core.geometry import MAX_LENGTH_M, UM_PER_M, whole_micrometres
+from simcore.core.geometry import MAX_LENGTH_M, UM_PER_M, Point, whole_micrometres
 from simcore.core.overlap import Box, Cylinder, Solid
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.regions import Footprint
@@ -185,3 +185,31 @@ def solid_of(p: Placement) -> Solid:
     centre = tuple((lo[i] + hi[i]) // 2 for i in range(3) if i != ax.index)
     radius = (hi[(ax.index + 1) % 3] - lo[(ax.index + 1) % 3]) // 2
     return Cylinder(ax.index, (lo[ax.index], hi[ax.index]), (centre[0], centre[1]), radius)
+
+
+def holds_m(shape: Solid, point: Point) -> bool:
+    """Whether ``point``, in metres, lies in ``shape`` or on its surface (O299): a box's intervals, a cylinder's span
+    and disc. Judged in metres against the shape's whole-micrometre bounds, as footprints are, so the point is never
+    rounded: a flat face is exact against the float nearest its micrometre bound (sub-nanometre off the bound itself,
+    delta D-N2), a cylinder's curved side to the rounding of a squared distance. Squares are products,
+    never ``**``, which reaches the platform's ``pow`` (B28) and could decide a point differently on another machine
+    (review D1); a huge coordinate squares to inf, and compares False."""
+    if isinstance(shape, Box):
+        return all(lo / UM_PER_M <= p <= hi / UM_PER_M for (lo, hi), p in zip(shape.spans, point, strict=True))
+    lo, hi = shape.span
+    off = [x for i, x in enumerate(point) if i != shape.axis]
+    across = [p - c / UM_PER_M for p, c in zip(off, shape.centre, strict=True)]
+    r = shape.radius / UM_PER_M
+    return lo / UM_PER_M <= point[shape.axis] <= hi / UM_PER_M and sum(d * d for d in across) <= r * r
+
+
+def holds_um(shape: Solid, point_um: tuple[int, int, int]) -> bool:
+    """``holds_m`` for a point in whole micrometres, as a kindle's whole-millimetre point is (O299): exact in integers,
+    a cylinder's curved side included, since the shape's bounds are whole micrometres too (delta 4, SF1)."""
+    if isinstance(shape, Box):
+        return all(lo <= p <= hi for (lo, hi), p in zip(shape.spans, point_um, strict=True))
+    lo, hi = shape.span
+    off = [x for i, x in enumerate(point_um) if i != shape.axis]
+    across = [p - c for p, c in zip(off, shape.centre, strict=True)]
+    r = shape.radius
+    return lo <= point_um[shape.axis] <= hi and sum(d * d for d in across) <= r * r

@@ -46,6 +46,7 @@ from simcore.core.acts import (
 )
 from simcore.core.applier import Applier
 from simcore.core.deposit import sphere_overlap
+from simcore.core.frames import QUANTITIES
 from simcore.core.geometry import whole_micrometres
 from simcore.core.imagination import Budget, Imagine
 from simcore.core.intents import CALL_KEYS, V0_IGNITE_RADIUS_M, Extinguish, Ignite, Strike, parse_action
@@ -56,6 +57,7 @@ from simcore.core.simulation import T3, SimConfig
 from simcore.core.world import HeatSource
 from simcore.verify import agrees, same_class
 from tests._cells import paint
+from tests._fuel import empty_store, fuelled_sim, rod
 from tests._kindled import CRATE, Kindled
 from tests._sim import SteppingPort, act, make, seconds, world_of
 from tests.conftest import COARSEST_M, TIERED_FAST_SPACINGS
@@ -902,7 +904,7 @@ def test_the_body_dispatch_refuses_what_is_not_a_v1_act_loudly():
     # directly, and raises before it reads the tick, the limits or the sources.
     record = types.SimpleNamespace(actor_id=1, seq=0)
     with pytest.raises(TypeError, match="not a v1 act: object"):
-        applier_module._body_stage2(None, record, object(), None, {})  # type: ignore[arg-type]
+        applier_module._body_stage2(None, record, object(), None, {}, fuel=empty_store().tables)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -1213,3 +1215,30 @@ def test_an_affordance_that_is_not_a_string_is_refused_not_crashed_on():
     """Delta 2, D-N1: a numpy array as the affordance raised "truth value is ambiguous" before the try."""
     res = _structure(_world()).execute(np.array(["strike", "x"]), {})
     assert (res.success, res.affordance, res.error) == (False, "unknown", "unknown_kind")
+
+
+def test_no_entity_is_built_for_an_object_only_region():
+    """fire_solid §2 (O215; review Bio SF1, the owner's ruling): an empty entity would still name to the NPC a thing it
+    never perceived, the existence D15 withholds, so none is built."""
+    from simcore.adapters.sem.bridge import to_maxim_entity  # noqa: PLC0415 - the gate installs pymaxim
+
+    sim = fuelled_sim([rod()])
+    with pytest.raises(Refused) as refused:
+        to_maxim_entity(SteppingPort(sim), sim.frames, "rod")
+    assert refused.value.code is RefusalCode.OBJECT_ONLY_REGION
+
+
+def test_region_parts_refuses_an_object_only_region():
+    """fire_solid §2 (O215): no instruments or modulators for a fuel object's region, refused as ``to_maxim_entity``
+    refuses it (the owner's Bio SF1 ruling, delta DW-4). A name that isn't a string is still the builders' to refuse
+    (review W-1)."""
+    sim = fuelled_sim([rod()])
+    with pytest.raises(Refused) as refused:
+        region_parts(SteppingPort(sim), sim.frames, "rod")
+    assert refused.value.code is RefusalCode.OBJECT_ONLY_REGION
+    with pytest.raises(Refused) as refused:
+        region_parts(SteppingPort(sim), sim.frames, ["rod"])  # type: ignore[arg-type]
+    assert refused.value.code is RefusalCode.NO_REGION
+    sensors, modulators = region_parts(SteppingPort(sim), sim.frames, "crate")
+    assert set(sensors) == set(QUANTITIES)
+    assert set(modulators) == {"structure"}

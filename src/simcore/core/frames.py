@@ -29,7 +29,8 @@ from simcore.core.checks import shown
 from simcore.core.geometry import Field, Mask
 from simcore.core.grid import MaterialGrid
 from simcore.core.materials import AIR_ID
-from simcore.core.regions import Region
+from simcore.core.refusals import RefusalCode, Refused
+from simcore.core.regions import Region, RegionEntry
 from simcore.core.writers import WindowClosed
 
 # Each quantity a region reading may report, with its unit.
@@ -102,7 +103,8 @@ class CellFrame:
 
 
 class Observation(Protocol):
-    """What a percept or an instrument may read: one published frame. No ``advance``, ``sources`` or ``grid``."""
+    """What a percept or an instrument may read: one published frame. No ``advance``, ``sources`` or ``grid``.
+    ``object_only`` is for the membrane's builders, never a perceivable (fire_solid §2)."""
 
     @property
     def sequence(self) -> int: ...
@@ -115,6 +117,9 @@ class Observation(Protocol):
 
     @property
     def region_names(self) -> tuple[str, ...]: ...
+
+    @property
+    def object_only(self) -> frozenset[str]: ...
 
     def is_solid(self, region: str) -> bool: ...
 
@@ -137,6 +142,9 @@ class Frame:
     # TEMPORARY(phase1/bodies): a protected type on the core's surface; step 5b's wire PR (4) places it for
     # `simcore.protocol`'s encoder (PR (2) review, Architecture S4).
     bodies: BodiesPart = field(default_factory=BodiesPart)
+    # fire_solid §2 (O215): the regions with no cells and a fuel object's row, read from the fuel store when the frame
+    # is published; not digested and not a perceivable. Required, so no publisher can leave it out.
+    object_only: frozenset[str] = field(kw_only=True)
 
     @property
     def sequence(self) -> int:
@@ -161,7 +169,11 @@ class Frame:
         """One quantity of ``QUANTITIES`` over one region's cells, as of this frame."""
         if not isinstance(quantity, str) or quantity not in QUANTITIES:
             raise ValueError(f"unknown region quantity {shown(quantity)}")
-        cells = self._region(region).cells
+        found = self._region(region)
+        if region in self.object_only:  # no cells to reduce: never a 0.0 or a NaN that reads as a measurement
+            message = f"the {region} is a fuel object: readings are of cells until sub-cell solids"
+            raise Refused(message, code=RefusalCode.OBJECT_ONLY_REGION)
+        cells = found.cells
         if quantity == "integrity":
             return reductions.region_integrity(self.cells, region)
         if quantity == "breached":
@@ -175,6 +187,19 @@ class Frame:
         if not isinstance(region, str) or region not in self.cells.regions:  # one exception type (§5.4)
             raise ValueError(f"no region {shown(region)} in this world")
         return self.cells.regions[region]
+
+
+def check_first(frame: Frame, regions: Mapping[str, RegionEntry]) -> None:
+    """Refuse a first frame its world's grid can't have published (delta 2, S-1, DW2-3, DW2-4): its object-only
+    names are a frozenset, and each region it names is the grid's, with the grid's id. No region is ever removed, so
+    a frame from before a region was named passes. The frame's cells are undigested; this holds its region table to
+    the digested one, so its object-only names can be held to the fuel store (`Simulation._adopt`)."""
+    if type(frame.object_only) is not frozenset:
+        raise TypeError(f"a frame's object-only regions are a frozenset, got a {type(frame.object_only).__name__}")
+    for name, region in frame.cells.regions.items():
+        entry = regions.get(name)
+        if entry is None or entry.id != region.id:
+            raise ValueError(f"the first frame names region {shown(name)} other than its grid does")
 
 
 class FrameView:
