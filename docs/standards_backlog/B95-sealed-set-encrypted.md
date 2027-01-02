@@ -6,7 +6,8 @@ title: The sealed set encrypted, read only by a scoring script
 date: '2026-12-28'
 rule: Sealed sets stay unread
 lands_with: the sealed-set encryption branch, after the spec-gen session's timing (O292)
-status: open
+status: done
+done_in: the owner's seal, 2027-01-01 (archive sha256 bb187b7e...)
 ---
 The spec-gen sealed test set is replaced in the tree by one encrypted archive whose key lives outside the repository,
 and a scoring script is the only reader: it decrypts in memory and prints totals, never a label or a prompt. Built on
@@ -16,7 +17,7 @@ code reaches them by an import, a name or a string, `tests/test_isolation.py` th
 allowlisted sites (the owner's age at `scripts/age_cli.py`), and both commands refuse a shell with no terminal, as a
 session's is (`docs/agents_reference.md`, "The sealed set's key"). The terminal check stops an accident, as the hook
 does, not a session set on faking a terminal. The sealing commit runs the spike's `freeze.check()` with the folders
-gone, records the result in O298, and stops for an O111 ruling if it fails. The row closes when the owner runs
-`seal_set.py` and the archive replaces the plaintext. Until then the plaintext is in the tree, held by `.ignore`, the
-rule's text and a Claude-only hook, none of which stops a deliberate read. Git history keeps the plaintext either way
+gone, records the result in O298, and stops for an O111 ruling if it fails. Done 2027-01-01: the owner ran
+`seal_set.py`, and the archive replaced the plaintext in the tree (16 files); `freeze.check()` passed with the folders
+gone (O298). Git history keeps the plaintext either way
 (known gap `sealed-set-plaintext-in-public-history`).

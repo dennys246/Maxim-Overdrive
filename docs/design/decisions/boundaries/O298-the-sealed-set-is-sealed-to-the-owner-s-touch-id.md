@@ -30,4 +30,7 @@ recommendations on all five", five items across sessions, three of them B95's:
   tree), so moving the test labels and runs should change none of it.
 Consequences: the owner runs both commands in their own terminal, since a session must never read the set; `age` is
 pinned (`ci/age.env`) and installed on CI and the mini; and the set's plaintext stays in public history (known gap
-`sealed-set-plaintext-in-public-history`).
+`sealed-set-plaintext-in-public-history`). **Sealed** (2027-01-01): the owner's `--baseline` split the fixture (gate
+22,769 calls, sealed 3,277), then `seal_set.py` sealed 16 files to both keys (archive sha256 `bb187b7e...`).
+`freeze.check()` passed with the folders gone (28 files match), so O111 needs no amendment. Scored with each key
+(Touch ID, then the recovery passphrase), the archive matched the baseline both times.

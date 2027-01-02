@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "tar_sha256": "14bf5392c0ef680d4e9359fb7359e1618ed385a25f90472043f543fc36bf7070",
+ "archive_sha256": "bb187b7e4548cf3cbee5b58ea87bf45e6f861acd4697ea945aea9e831f8bc8d5",
+ "files": {
+  "spikes/specgen1b/labels/test": 5,
+  "spikes/specgen1b/runs/test": 10,
+  "spikes/specgen1b/runs/test-c2": 1
+ }
+}
