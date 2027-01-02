@@ -20,7 +20,7 @@ short list of named steps (§3).
 
 | Part | Type | Holds | Changes through |
 |---|---|---|---|
-| Cell state | `World` | the `MaterialGrid`, `sources`, regions, `topology_version`; `Simulation` holds `source_exposure` (owner, 2026-11-22, `reviews/sim_tick/fold.md`) | declared writers (§5.1), inside the write window |
+| Cell state | `World` | the `MaterialGrid`, `sources`, regions, `topology_version`, fuel (`fire_solid.md` §1.1); `Simulation` holds `source_exposure` (owner, 2026-11-22, `reviews/sim_tick/fold.md`) | declared writers (§5.1), inside the write window |
 | Topology | `Topology` | nothing of its own; it applies world-edit requests | requests, applied per batch (§5.1) |
 | Bodies | `Bodies` | the actor table, motion state, `last_actor_id`, the `body_points` fields | its writers (`boundaries.md` §6.4), in the window |
 | Items | `Items` | the item table, the one record of holds, `next_item_id` | the applier, the motion step, construction |
@@ -32,9 +32,9 @@ short list of named steps (§3).
 - **`Simulation` is a pure function of the records it is given.** The intent log's writer and replay reader live in
   `engine.host` (`boundaries.md` §2.2, layer 8); `Simulation` writes no log.
 - **Constructors:** `from_scene` builds the world through the topology owner; `Simulation(world)` adopts an authored
-  world (`MaterialGrid.empty`'s) at tick 0, publishing frame 0; `restore(checkpoint)` adopts a checkpoint (§9) at its
-  own tick, republishing the run's last frame, refusing one whose parts or digests disagree (config, materials and
-  limits are trusted until step 9). Cells have one simulation; each constructor builds caches and digests eagerly.
+  world (`MaterialGrid.empty`'s) at tick 0; `restore(checkpoint)` adopts a checkpoint (§9) at its own tick, republishing
+  the run's last frame, refusing one whose parts or digests disagree (config, materials and limits are trusted until
+  step 9). Cells have one simulation; each constructor builds caches and digests eagerly.
 - **One owner of time,** `Simulation` (`boundaries.md` §7.3).
 - **Where the new types live** (`boundaries.md` §2.2's layers): `FieldSpec`, `Topology` and its request type with
   the cells, since laws (a layer above) emit requests; `Load` and `Changes` (with load effects) with
@@ -63,7 +63,7 @@ short list of named steps (§3).
 ## 4. `Simulation`'s public interface
 
 ```
-Simulation.from_scene(scene, materials, *, dx_m, config: SimConfig, limits, needs, laws=DEFAULT_LAWS) -> Simulation
+Simulation.from_scene(scene, materials, *, dx_m, config: SimConfig, limits, needs, catalogue, laws=DEFAULT_LAWS) -> Simulation
 Simulation(world, *, config: SimConfig, needs, laws=DEFAULT_LAWS)  # a built world, adopted (§2); needs from 5b (§6)
 Simulation.step(records: Sequence[LogRecord]) -> TickReport    # exactly one tick
 Simulation.tick -> int
@@ -210,7 +210,7 @@ Simulation.frames -> FrameView                                   # the latest pu
 
 ## 9. The per-tick digest
 
-- **Scheme `sha256/raw-3` (O251), two-level,** versioned in the header. Each member has its own SHA-256 over its
+- **Scheme `sha256/raw-4` (O219), two-level,** versioned in the header. Each member has a SHA-256 over its
   bytes. The tick digest is a SHA-256 over: the scheme tag; the tick and `topology_version`; then, per member in order,
   its name, `dtype.str`, ndim, shape and 32-byte member digest. Integers are signed 64-bit little-endian; a string is
   its u64 length and UTF-8 bytes.
@@ -227,18 +227,20 @@ Simulation.frames -> FrameView                                   # the latest pu
      `air_fill` (kg, J);
   5. `records`, the tick's in key order, lines included: index, refusal number
      (`refusals.py`'s enum order from 1; 0 none), effect count, each effect's destroyed cells, volume and absorbed
-     energy, then a lifecycle line's `actor_id` and reason number (O221);
+     energy, then a lifecycle line's `actor_id` and reason number (O221); trailer: ran (§4), 1 or 0;
   6. `pilots` (`torch_pilot.md` §2): live rows, then `(actor_id, ready tick)` rows, then the live count;
   7. `actors` (`tile_and_client.md` §2.2's columns, `body_key`, appearance), its motion state
      (waypoints a list) and `failed`, by `actor_id`, then `last_actor_id`;
   8. each digested `body_points` field in registry order, an `<f8` array: bodies by `actor_id`, points in site-set
      order (O275);
-  9. `items`, the item table by `item_id`, then `next_item_id` and `rested_version`.
+  9. `items`, the item table by `item_id`, then `next_item_id` and `rested_version`;
+  10. the fuel tables' columns, arrays `<table>.<column>` as declared; then
+      `fuel_store`: counter, surface, version.
 - **Not members:** `WorkCounters` (bar 6 checks them), loads and `sem_stimuli.md` §5's per-lane digests.
 - **Member digests are seeded** at construction, on load and after a rolled-back tick, at rest.
   A member is rehashed only when its key moves (a field's `field_version`, the regions' included; a source member's
-  rows; records every tick; 6–9 a version their window bumps on close), so a replay hashes the live run's bytes.
-- **A checkpoint** holds members 1–4's and 6–9's state and digests, the tick and the last published frame, in memory,
+  rows; records every tick; 6–10 their version, bumped as their window closes), so a replay hashes the live run's bytes.
+- **A checkpoint** holds members 1–4's and 6–10's state and digests, the tick and the last published frame, in memory,
   taken only where the live digest reflects it; step 9's save serializes it (O113).
 - **Cost** (T3, step 6a, `reviews/sim_digest/delta_performance.md`): 30–40% on a physics or strike tick.
 
@@ -271,11 +273,10 @@ budgets and step 4's deferred counters (`verify_harness.md` §7) read them.
 
 Bar 3 is proven able to fail by a planted order-sensitive pair of test laws (a clamp before and after a source).
 
-## 12. Bit-identity: which digests 5a breaks, and how that is recorded
+## 12. Recording a digest break
 
-- **How it's recorded:** a step's PR names each break in its commit; 6c commits the first replay golden
-  (`tests/fixtures/replay/v0/`, §14; O114); a later step re-records the newest directory. Goldens change only on a
-  recorded change (`boundaries.md` §6.3).
+A step's commit names each break, re-recording the newest replay golden directory
+(`tests/fixtures/replay/`, §14; O114). Goldens change only on a recorded change (`boundaries.md` §6.3).
 
 ## 13. Writers under `Simulation`
 

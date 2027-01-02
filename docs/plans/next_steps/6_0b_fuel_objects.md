@@ -1,14 +1,14 @@
 # Step 6.0b: fuel objects, contact coupling and spec v1 (`phase1/fuel-objects`)
 
 `fire_solid.md`'s second piece (its scope list and §0's order): fuel objects in their own store, contact coupling,
-insertion and the refusals, with spec v1 and the scene's `fuel:` entries (§5.2). **Start when step 5b's code, the
-imagination budget step, the mass ledger step (O226), the reviewer status pass on `fire_solid.md`'s fold (O208) and the
-fire_solid amendment (O215–O220) have merged, every BLOCKER of that pass and of the amendment's delta rounds set `fixed`
-or `deferred` by a reviewer, or overruled by the owner in a record (O25; `reviews/fire_solid/fold.md`, `amendment.md`)**
-(§0's order before O264; item 3 judges against the budget step's budget); if any hasn't, stop and tell the
-owner. The content store and K1 may run beside you (planning_3 question 6): whichever merges second merges `main` and
-adapts, and names its digest break. 6.1 follows you. O264 overrules this gate for 5b's PRs (3) and (4), and O265 cuts
-the step into six stacked PRs. Follow [`rules.md`](rules.md).
+insertion and the refusals, with spec v1 and the scene's `fuel:` entries (§5.2). **Start when 5b's PRs (1) and (2),
+the imagination budget step, the mass ledger step (O226), the reviewer status pass on `fire_solid.md`'s fold (O208) and
+the fire_solid amendment (O215–O220) have merged, every BLOCKER of that pass and of the amendment's delta rounds set
+`fixed` or `deferred` by a reviewer, or overruled by the owner in a record (O25; `reviews/fire_solid/fold.md`,
+`amendment.md`); run beside 5b's PRs (3) and (4) on O264's terms** (item 3 judges against the budget step's budget); if
+any hasn't, stop and tell the owner. The content store and K1 may run beside you (planning_3 question 6): whichever
+merges second merges `main` and adapts, and names its digest break. 6.1 follows you. O265 cuts the step into six
+stacked PRs. Follow [`rules.md`](rules.md).
 
 **Your one job:** a fuel object is a store row with geometry in metres, coupled to the cells by overlap, entering the
 world through the scene or a logged `imagine` record, and judged all or nothing against the world's limits.

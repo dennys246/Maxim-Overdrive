@@ -147,7 +147,14 @@ def unnamed() -> Simulation:
     """The alley's world built without its documents (`from_scene`): a simulation with no identity to log."""
     inputs = build(documents(), tick_us=T3.tick_us)
     return Simulation.from_scene(
-        inputs.scene, inputs.materials, dx_m=DX_M, config=T3, needs=no_needs(T3), limits=inputs.limits, body=inputs.body
+        inputs.scene,
+        inputs.materials,
+        dx_m=DX_M,
+        config=T3,
+        needs=no_needs(T3),
+        limits=inputs.limits,
+        catalogue=inputs.catalogue,
+        body=inputs.body,
     )
 
 

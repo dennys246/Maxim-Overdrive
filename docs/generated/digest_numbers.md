@@ -73,6 +73,15 @@ byte. Edit the code, never this file. `scripts/lint_digest_numbers.py` holds eve
 | `refusal` | 63 | `no_spawn` |
 | `refusal` | 64 | `agent_down` |
 | `refusal` | 65 | `bindings_invalid` |
+| `refusal` | 66 | `unknown_recipe` |
+| `refusal` | 67 | `kind_not_admitted` |
+| `refusal` | 68 | `bad_axis` |
+| `refusal` | 69 | `world_limit_objects` |
+| `refusal` | 70 | `world_limit_segments` |
+| `refusal` | 71 | `world_limit_nodes` |
+| `refusal` | 72 | `world_limit_area` |
+| `refusal` | 73 | `world_limit_contact` |
+| `refusal` | 74 | `object_ids_exhausted` |
 | `failure_reason` | 1 | `hung` |
 | `failure_reason` | 2 | `crashed` |
 | `failure_reason` | 3 | `protocol` |

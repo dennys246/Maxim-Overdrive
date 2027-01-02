@@ -74,7 +74,8 @@ class Region(RegionEntry):
 def taken(table: Mapping[str, RegionEntry], region: str) -> str | None:
     """The name in ``table`` that ``region`` clashes with under Maxim's name normalisation (``entity_key``), or None:
     Maxim resolves an NPC's "crate" to whichever entity normalises to it, so "Crate" and "crate" can't both be named."""
-    return next((r for r in table if entity_key(r) == entity_key(region)), None)
+    key = entity_key(region)
+    return next((r for r in table if entity_key(r) == key), None)
 
 
 def full(table: Mapping[str, RegionEntry]) -> bool:

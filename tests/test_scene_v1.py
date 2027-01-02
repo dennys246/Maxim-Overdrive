@@ -1,8 +1,9 @@
-"""The scene format (tile §1.3, WT-S8): world_model F13's strict reader plus a required ``spawns`` list (v1) and a
-required ``items`` list (v2, bodies.md §5.1). The module keeps the name it took at v1.
+"""The scene format (tile §1.3, WT-S8): world_model F13's strict reader plus a required ``spawns`` list (v1), a
+required ``items`` list (v2, bodies.md §5.1) and a required ``fuel`` list (v3, fire_solid §5.2; its entries are
+``tests/test_scene_fuel.py``'s). The module keeps the name it took at v1.
 
 The generated tests (``tests/test_formats.py``) feed every field its bad values; these hold what a schema can't say:
-the golden files, v0 and v1 refused by version rather than migrated, spawns and items in whole millimetres inside the
+the golden files, v0 to v2 refused by version rather than migrated, spawns and items in whole millimetres inside the
 extent, unique spawn names, identity keys without ``:``, the Phase 2 keys refused by path, and grid alignment in
 integers.
 """
@@ -20,6 +21,7 @@ from simcore.core.grid import MaterialGrid
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.scene import MAX_SPAWNS, SCENE, Scene, SceneItem, Spawn, constructing, to_mm
 from tests._cells import name_region
+from tests._fuel import BOARD, CATALOGUE, STICK, empty_store
 
 ROOT = Path(__file__).resolve().parents[1]
 FORMATS = ROOT / "tests" / "fixtures" / "formats"
@@ -28,7 +30,7 @@ BUDGET = data.action_limits().imagine  # the game data's imagination budget
 
 
 def _raw(**changes: object) -> dict[str, object]:
-    raw: dict[str, object] = yaml.safe_load((FORMATS / "v2" / "scene.yaml").read_text())
+    raw: dict[str, object] = yaml.safe_load((FORMATS / "v3" / "scene.yaml").read_text())
     return {**raw, **changes}
 
 
@@ -41,7 +43,7 @@ def _code(call, *args) -> RefusalCode:
 # -- the golden files ---------------------------------------------------------------------------------------------
 
 
-def test_the_committed_v2_scene_loads_and_builds():
+def test_the_committed_v3_scene_loads_and_builds():
     scene = Scene.from_dict(_raw())
     assert scene.spawns == (
         Spawn("runner", "human", (600, 1000, 400), "torch"),
@@ -49,15 +51,21 @@ def test_the_committed_v2_scene_loads_and_builds():
     )
     assert scene.items == (SceneItem("extinguisher", (1000, 500, 400)),)
     assert [p.name for p in scene.primitives] == ["floor", "post"]
-    assert sorted(scene.build(MATERIALS, dx_m=0.2).regions) == ["floor", "post"]
+    store = empty_store()
+    draft = store.draft()
+    with_fuel = sorted(scene.build(MATERIALS, dx_m=0.2, catalogue=CATALOGUE, fuel=draft).regions)
+    assert with_fuel == ["floor", "kindling", "plank", "post"]
+    store.commit(draft)
+    assert store.tables.objects["recipe_id"].tolist() == [STICK.id, BOARD.id]
 
 
-@pytest.mark.parametrize("version", [0, 1])
+@pytest.mark.parametrize("version", [0, 1, 2])
 def test_the_committed_older_scenes_are_refused_by_version_not_migrated(version):
-    """A v0 scene has no spawns and a v1 scene no items; scene files are repo-only, so neither is migrated (checklist
-    3b): a v1 scene migrated by ``items: []`` would silently drop the items its author meant to place."""
+    """A v0 scene has no spawns, a v1 scene no items and a v2 scene no fuel; scene files are repo-only, so none is
+    migrated (checklist 3b, 6.0b): a v2 scene migrated by ``fuel: []`` would silently drop the fuel its author meant
+    to place."""
     raw = yaml.safe_load((FORMATS / f"v{version}" / "scene.yaml").read_text())
-    with pytest.raises(Refused, match=f"version must be 2, got {version}: scene files are repo-only") as caught:
+    with pytest.raises(Refused, match=f"version must be 3, got {version}: scene files are repo-only") as caught:
         Scene.from_dict(raw)
     assert caught.value.code is RefusalCode.BAD_VERSION
     assert not SCENE.migrations

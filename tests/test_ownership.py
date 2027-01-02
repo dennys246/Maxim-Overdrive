@@ -688,7 +688,7 @@ def test_the_world_window_has_one_owner_at_a_time_too():
 # them; it writes no cell field and makes no world edit itself. The writer scan above finds every write, so here it
 # must find only the two that touch the sources table, and no call may reach a cell writer or Topology.
 APPLIER = "simcore/core/applier.py"
-OUTCOME_CALLS = {"destroy", "paint", "name_region", "substep", "as_writer", "apply"}
+OUTCOME_CALLS = {"destroy", "paint", "name_region", "name_object", "substep", "as_writer", "apply"}
 OUTCOME_MODULES = {"simcore.core.topology", "simcore.core.damage", "simcore.core.heat", "simcore.core.grid"}
 # The outcome modules by the names they are bound to (grid's types are the applier's to read): reached through any
 # other module's attribute (``imagination.topology.apply``, round 1 A2) or imported from one, they count as imported.
@@ -749,7 +749,7 @@ def test_the_applier_scan_catches(planted):
 # B43: Topology is the one path to the topology fields (sim_core.md §5.1). The window refuses paint, naming and
 # destruction outside Topology's block; this scan holds the call sites to Topology's own module (and the grid's paint,
 # which names the region it paints), so no requester even spells an edit itself.
-WORLD_EDITS = {"destroy", "paint", "name_region"}
+WORLD_EDITS = {"destroy", "paint", "name_region", "name_object"}
 WORLD_EDITORS = {"simcore/core/topology.py", "simcore/core/grid.py"}
 
 

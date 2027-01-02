@@ -29,7 +29,7 @@ from simcore.core.physics import Physics
 from simcore.core.scene import Box, Scene
 from simcore.core.world import World
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile
-from tests._sim import act, make, world_of
+from tests._sim import act, make, no_fuel, world_of
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMITS = data.action_limits()
@@ -158,7 +158,7 @@ _ROOM_SCENE = Scene(
 
 
 def _world():
-    return World(_ROOM_SCENE.build(MATERIALS, dx_m=0.2), limits=LIMITS)
+    return World(_ROOM_SCENE.build(MATERIALS, dx_m=0.2), limits=LIMITS, fuel=no_fuel())
 
 
 def _sim():
