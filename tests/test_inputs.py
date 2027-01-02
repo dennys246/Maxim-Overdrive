@@ -296,7 +296,7 @@ def test_a_world_with_fuel_runs_with_its_fuel_in_the_store() -> None:
     assert objects["region_id"].tolist() == [world_of(sim).grid.regions["kindling"].id]
     assert taken.tables.nodes["density"].shape[1] == len(taken.components) > 0
     sim.step(())  # no tick writes fuel before `imagine` does (6.0b PR (4))
-    after = Simulation.restore(sim.checkpoint(), documents=_fuelled()).checkpoint().fuel
+    after = Simulation.restore(sim.checkpoint(), documents=_fuelled(), tables={}).checkpoint().fuel
     assert after.tables is taken.tables  # shared, read-only: the checkpoint holds the store's own columns
     assert after.version == 1
 
@@ -351,7 +351,7 @@ def test_a_restore_refuses_a_fuel_store_its_documents_do_not_build(
     taken = _world(_fuelled()).checkpoint().fuel
     assert len(set(taken.components)) > 1  # so reversing them changes them
     with pytest.raises(Refused, match="fuel store") as caught:
-        Simulation.restore(_forged(forge(taken)), documents=_fuelled())
+        Simulation.restore(_forged(forge(taken)), documents=_fuelled(), tables={})
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 
@@ -423,7 +423,7 @@ def test_a_restore_refuses_a_fuel_store_of_the_wrong_type_and_never_crashes(
     content_mismatch before anything compares it, never an AttributeError or an ambiguous array truth."""
     taken = _world(_fuelled()).checkpoint().fuel
     with pytest.raises(Refused, match="fuel store") as caught:
-        Simulation.restore(_forged(forge(taken)), documents=_fuelled())
+        Simulation.restore(_forged(forge(taken)), documents=_fuelled(), tables={})
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 
@@ -436,7 +436,7 @@ def test_the_hostile_snapshot_can_be_built_twice_and_each_reaches_the_check() ->
         with pytest.raises(RuntimeError, match="limits raise"):
             _ = hostile.limits
         with pytest.raises(Refused, match="fuel store") as caught:
-            Simulation.restore(_forged(hostile), documents=_fuelled())
+            Simulation.restore(_forged(hostile), documents=_fuelled(), tables={})
         assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 
@@ -480,8 +480,9 @@ def test_a_restore_refuses_a_fuel_store_its_digests_do_not_hold(
     assert (taken.version, taken.tables.objects_count) == (1, 1)  # construction's one commit, one stick
     checkpoint = _forged(forge(taken))
     with pytest.raises(ValueError, match="does not match its digests"):
-        Simulation.restore(checkpoint, documents=_fuelled() if with_documents else None)
-    assert Simulation.restore(_forged(taken)).tick == checkpoint.tick  # the same checkpoint, unforged, restores
+        Simulation.restore(checkpoint, documents=_fuelled() if with_documents else None, tables={})
+    # the same checkpoint, unforged, restores
+    assert Simulation.restore(_forged(taken), tables={}).tick == checkpoint.tick
 
 
 @pytest.mark.parametrize("fuel", [None, {"tables": None}], ids=["none", "a dict"])
@@ -489,7 +490,7 @@ def test_a_restore_without_documents_refuses_a_checkpoint_with_no_fuel_store(fue
     """Every world holds a store (O290), so a checkpoint without one is no world's (review Wd2), refused before
     anything reads it even when no documents are given to check it against."""
     with pytest.raises(TypeError, match="a FuelSnapshot"):
-        Simulation.restore(_forged(fuel))
+        Simulation.restore(_forged(fuel), tables={})
 
 
 @pytest.mark.parametrize("members", [None, []], ids=["none", "a list"])
@@ -498,7 +499,7 @@ def test_a_restore_refuses_a_checkpoint_whose_digests_are_not_a_tuple(members: o
     refuses passed; a checkpoint's digests are a tuple, or it is refused before anything is built."""
     forged = replace(_world(_fuelled()).checkpoint(), members=cast(tuple[Member, ...], members))
     with pytest.raises(TypeError, match="members are a tuple of digests"):
-        Simulation.restore(forged)
+        Simulation.restore(forged, tables={})
 
 
 @pytest.mark.parametrize("tables", [None, {}], ids=["none", "a dict"])
@@ -509,7 +510,7 @@ def test_a_restore_refuses_a_fuel_snapshot_whose_tables_are_not_tables(tables: o
     9's loader, which builds them through their schema (delta review, Tr4)."""
     forged = replace(_world(_fuelled()).checkpoint().fuel, tables=cast(Tables, tables))
     with pytest.raises(TypeError, match="a FuelSnapshot of Tables, got a FuelSnapshot of"):
-        Simulation.restore(_forged(forged), documents=_fuelled() if with_documents else None)
+        Simulation.restore(_forged(forged), documents=_fuelled() if with_documents else None, tables={})
 
 
 @pytest.mark.parametrize(
@@ -527,7 +528,7 @@ def test_a_restore_refuses_a_fuel_surface_of_another_type_that_holds_the_same_va
     taken = _world(_fuelled()).checkpoint().fuel
     forged = replace(taken, tables=replace(taken.tables, area_m2=cast(float, surface(taken.tables.area_m2))))
     with pytest.raises(refusal, match=match):
-        Simulation.restore(_forged(forged))
+        Simulation.restore(_forged(forged), tables={})
 
 
 # -- O286 (owner, 2026-12-24): a citation is no part of a world's identity, a value is -------------------------------

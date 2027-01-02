@@ -413,7 +413,7 @@ def test_a_checkpoint_refuses_documents_whose_budget_differs():
     sim = start()
     sim.step(())
     with pytest.raises(Refused, match="action limits") as caught:
-        Simulation.restore(sim.checkpoint(), documents=_documents_with_mass_budget(BUDGET.max_mass_kg / 2))
+        Simulation.restore(sim.checkpoint(), documents=_documents_with_mass_budget(BUDGET.max_mass_kg / 2), tables={})
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 

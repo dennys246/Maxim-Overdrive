@@ -150,9 +150,9 @@ ALLOWED: dict[str, dict[str, str]] = {
         "__future__": "postponed annotations",
         "collections": "Mapping",
         "numpy": "its version, its build's BLAS (show_config) and the CPU features its dispatch uses (opt_func_info)",
-        "os": "PYTHONHASHSEED, read from the environment",
         "platform": "the machine, the Python version, and the OS with its C library's or macOS's release",
         "scipy": "its version",
+        "unicodedata": "the Unicode tables' version, which NFC and identity keys rest on (O272)",
     },
     # the WebSocket server (boundaries §5.3): the transport, the only module that speaks to a socket
     "simcore.host.server": {
@@ -267,11 +267,12 @@ _NAMES_HOST = frozenset({
     "hashlib.sha256", "types.MappingProxyType", "typing.Protocol",
 })  # fmt: skip
 
-# the recording environment: versions, the machine, the BLAS build and the CPU dispatch, and the hash seed
+# the recording environment: versions, the machine, the BLAS build and the CPU dispatch, and the Unicode data version
 _NAMES_HOST_ENVIRONMENT = frozenset({
     "__future__.annotations", "collections.abc.Mapping", "numpy.__version__", "numpy.lib.introspect.opt_func_info",
-    "numpy.show_config", "os.environ.get", "platform.libc_ver", "platform.mac_ver",
+    "numpy.show_config", "platform.libc_ver", "platform.mac_ver",
     "platform.machine", "platform.python_version", "platform.release", "platform.system", "scipy.__version__",
+    "unicodedata.unidata_version",
 })  # fmt: skip
 
 # the transport: the server, its handshake hook and close codes, and the hello deadline

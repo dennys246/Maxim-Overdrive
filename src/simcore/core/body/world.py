@@ -136,6 +136,7 @@ class BodyTick:
     needs: NeedRegistry
     points: PointsDraft
     events: list[Event] = field(default_factory=list)
+    binds: bool = False  # whether a join may carry a binding table: the world has a producer (npc_lanes.md §4)
 
     def solids(self) -> Solids:
         return self.navigation.solids(self.grid)
@@ -187,10 +188,10 @@ class BodyState:
         self.navigation = Navigation()
         self._writers = {f.name: f.writers for f in needs.fields}
 
-    def start(self, tick: int, *, tick_us: int, grid: MaterialGrid) -> BodyTick:
+    def start(self, tick: int, *, tick_us: int, grid: MaterialGrid, binds: bool) -> BodyTick:
         drafts = self.bodies.draft(), self.items.draft(), self.pilots.draft()
         points = self.points.draft(self._writers, bodies=drafts[0])
-        return BodyTick(tick, tick_us, grid, self.navigation, self.content, *drafts, self.needs, points)
+        return BodyTick(tick, tick_us, grid, self.navigation, self.content, *drafts, self.needs, points, binds=binds)
 
     def commit(self, t: BodyTick) -> None:
         self.bodies.commit(t.bodies)

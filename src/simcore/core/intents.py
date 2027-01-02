@@ -14,7 +14,7 @@ from typing import Any, ClassVar
 
 from simcore.core import acts
 from simcore.core.acts import ActionRefused
-from simcore.core.checks import finite_real, finite_vector, identity_key, known_keys, shown, whole_number
+from simcore.core.checks import MAX_PID_BYTES, finite_real, finite_vector, identity_key, known_keys, shown, whole_number
 from simcore.core.imagination import Imagine
 from simcore.core.limits import ActionLimits
 from simcore.core.lines import LINES, Line, read_line
@@ -192,8 +192,11 @@ VOCABULARIES: Mapping[int, frozenset[str]] = MappingProxyType(
 )
 VOCABULARY = 1  # the vocabulary this engine writes
 
-RECORD_VERSION = 1  # a record's schema_version (boundaries.md §6.2): v1 lets a point-aimed kind's target be null
-_RECORD_VERSIONS = (0, 1)  # what a log may hold: v0's lines are read as written, at their own version
+# A record's schema_version (boundaries.md §6.2): v1 lets a point-aimed kind's target be null; v2 lets an agent's
+# intent carry its Maxim invocation pid (`invocation`), held to the pid's grammar (agent_channel.md §9; O272).
+RECORD_VERSION = 2
+_RECORD_VERSIONS = (0, 1, 2)  # what a log may hold: each log's lines are read as written, at their own version
+_HEX = frozenset("0123456789abcdef")
 _U32 = 2**32
 _TICKS = 2**53  # ticks and microseconds stay below 2**53, the wire and the log's integer limit (strict_json)
 
@@ -226,7 +229,7 @@ class LogRecord:
     schema_version: int = RECORD_VERSION
     observed_tick: int | None = None  # None: the tick before issued_tick
     issued_tick: int | None = None  # None: apply_tick
-    invocation: None = None
+    invocation: str | None = None
 
     def __post_init__(self) -> None:
         # Each is stored back as a plain int, so a numpy integer can't reach the key or the log line.
@@ -242,9 +245,7 @@ class LogRecord:
         object.__setattr__(self, "observed_tick", observed)
         _check_version(self.schema_version, "schema_version")
         if self.invocation is not None:
-            raise Refused(
-                "invocation is a Maxim invocation pid, which no agent has yet (Maxim G17)", code=RefusalCode.NOT_A_PID
-            )
+            check_pid(self.invocation, self.schema_version)
         if not isinstance(self.kind, str) or self.kind not in KIND_RANK or self.kind in LINES:
             raise Refused(f"unknown record kind {shown(self.kind)}", code=RefusalCode.UNKNOWN_KIND)
         if RECORD_KIND_OF.get(type(self.params)) != self.kind:
@@ -283,6 +284,25 @@ class LogRecord:
 
 
 Record = LogRecord | Line  # what a tick's batch holds: intents, and the network lane's and the host's lines
+
+
+def check_pid(pid: object, version: int) -> None:
+    """Refuse (``not_a_pid``) an intent's ``invocation`` unless its record is v2 or later and it is a pid in its join
+    form, ``{agent_id}:{session_id}:{seq}`` (agent_channel.md §9): at most 128 bytes, an agent id a log can name, a
+    session id of 32 lowercase hex digits, and a seq of ASCII digits with no sign or leading zero, below 2**53. Which
+    agent and session it must name is the channel's check, before logging; the log holds its grammar."""
+    if version < 2:
+        raise Refused(f"invocation is record v2's: version {version} has none", code=RefusalCode.NOT_A_PID)
+    parts = pid.split(":") if type(pid) is str and pid.isascii() and len(pid) <= MAX_PID_BYTES else []
+    if len(parts) != 3 or not _pid_parts(*parts):
+        raise Refused(f"invocation {shown(pid)} is not a pid (agent_channel.md §9)", code=RefusalCode.NOT_A_PID)
+
+
+def _pid_parts(agent_id: str, session_id: str, seq: str) -> bool:
+    agent = 0 < len(agent_id) <= 64 and agent_id.strip() == agent_id and all(0x20 <= ord(c) <= 0x7E for c in agent_id)
+    session = len(session_id) == 32 and set(session_id) <= _HEX
+    number = seq.isdigit() and seq.isascii() and (seq == "0" or not seq.startswith("0")) and int(seq) < _TICKS
+    return agent and session and number
 
 
 def _check_version(version: object, what: str) -> None:
@@ -328,11 +348,13 @@ def _action(kind: str, raw: object, what: str, vocabulary: int) -> Action:
     return _v1_act(kind, known_keys(raw, what, required=names))
 
 
-def read_record(raw: object, what: str, *, vocabulary: int, body_instance_version: int | None) -> Record:
+def read_record(
+    raw: object, what: str, *, vocabulary: int, body_instance_version: int | None, join_lanes: bool
+) -> Record:  # fmt: skip
     """A log line's document as a typed record, or a Refused naming what is wrong: the kind first, which must be in
     the log's ``vocabulary`` (a `join` in a vocabulary-0 log is refused by name, never a KeyError), then a line's
     fields or an intent's version, action and rules (``LogRecord``). A join's instance is read at the header's
-    ``body_instance_version``."""
+    ``body_instance_version``; it carries its lanes exactly when ``join_lanes`` (a log from v3)."""
     if not isinstance(raw, Mapping):
         raise Refused(f"{what} must be a mapping, got {shown(raw)}", code=RefusalCode.BAD_SHAPE)
     kind = raw.get("kind")
@@ -340,7 +362,7 @@ def read_record(raw: object, what: str, *, vocabulary: int, body_instance_versio
         message = f"{what}: record kind {shown(kind)} is not in vocabulary {shown(vocabulary)}"
         raise Refused(message, code=RefusalCode.UNKNOWN_KIND, field="kind")
     if kind in LINES:
-        return read_line(raw, what, body_instance_version=body_instance_version)
+        return read_line(raw, what, body_instance_version=body_instance_version, lanes=join_lanes)
     doc = known_keys(raw, what, required=_FIELDS)
     _check_version(doc["schema_version"], f"{what}.schema_version")
     fields = {name: doc[name] for name in _FIELDS if name != "params"}

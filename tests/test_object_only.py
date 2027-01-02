@@ -87,7 +87,7 @@ def test_every_reading_of_an_object_only_region_is_refused_and_a_cell_regions_is
 def test_a_checkpoint_restores_a_frame_with_its_object_only_regions() -> None:
     sim = _sim()
     act(sim, "crate", Strike(1.0, sim.limits.default_sigma_m, None))
-    restored = Simulation.restore(sim.checkpoint())
+    restored = Simulation.restore(sim.checkpoint(), tables={})
     assert restored.frames.latest.object_only == {"rod", "board", "dowel"}
 
 
@@ -132,7 +132,7 @@ def test_a_restore_refuses_a_frame_whose_object_only_regions_are_not_its_worlds(
     checkpoint = _sim().checkpoint()
     forged = dataclasses.replace(checkpoint, frame=dataclasses.replace(checkpoint.frame, **forge(checkpoint.frame)))
     with pytest.raises(error, match=match):
-        Simulation.restore(forged)
+        Simulation.restore(forged, tables={})
 
 
 def test_the_instruments_and_affordances_keep_their_cell_meaning() -> None:

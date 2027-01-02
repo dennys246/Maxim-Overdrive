@@ -295,7 +295,7 @@ def test_a_pilot_that_differs_only_in_its_intent_changes_the_next_tick_s_digest(
     ids=["reason", "actor"],
 )  # fmt: skip
 def test_a_lifecycle_line_s_actor_and_reason_reach_its_tick_s_digest(lines):
-    """O221 R3's member-5 row. Plant: `simulation._lifecycle` returns None, and the two ticks digest alike (red)."""
+    """O221 R3's member-5 row. Plant: `batch.lifecycle` returns None, and the two ticks digest alike (red)."""
     digests = []
     for line in lines:
         sim = _world()
@@ -417,7 +417,7 @@ def test_a_checkpoint_holding_a_ready_tick_restores_to_the_live_run():
     assert _one(sim, acts.Kindle(WALL_POINT, 1), seq=2).success
     sim.step([])  # its one covered tick is over: it ends, and its actor waits for the restrike
     assert sim._body.pilots.ready
-    restored = Simulation.restore(sim.checkpoint(), documents=sim_documents(sim))
+    restored = Simulation.restore(sim.checkpoint(), documents=sim_documents(sim), tables={})
     assert [sim.step([]).digest for _ in range(3)] == [restored.step([]).digest for _ in range(3)]
 
 

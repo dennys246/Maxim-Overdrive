@@ -25,6 +25,7 @@ from simcore.core.physics import DEFAULT_LAWS
 from simcore.core.scene import Box
 from simcore.core.simulation import Simulation, TickReport
 from simcore.core.stimuli.lanes import Row
+from simcore.core.stimuli.npc_lanes import Producer
 from simcore.host.recorder import Recorder
 from tests._sim import no_needs
 
@@ -33,10 +34,11 @@ DATA = ROOT / "data"
 CONTENT = ROOT / "content"
 DX_M = 0.2
 ROOT_ID = "test-root-0001"
+RUN_SEED = 20261230  # a caller-chosen run seed (boundaries.md §6.3)
 # A recorded environment pinned for tests that build a header but don't compare machines.
 ENVIRONMENT: Mapping[str, object] = {
     "python": "3.12.0", "numpy": "2.0.0", "scipy": "1.0.0", "machine": "test", "os": "test",
-    "cpu_features": "sha256/c14n-1:" + "0" * 64, "blas": "none", "blas_threads": None, "hash_seed": None,
+    "cpu_features": "sha256/c14n-1:" + "0" * 64, "blas": "none", "blas_threads": None, "unidata_version": "16.0.0",
     "engine_sha": None, "dirty": None,
 }  # fmt: skip
 
@@ -74,7 +76,16 @@ INSTANCE = BodyInstance.read(
 
 
 def join(actor: int, *, tick: int, key: str) -> Join:
+    """A join as a host builds it: its writer stamps its lanes (`npc_lanes.md` §2)."""
     return Join(apply_tick=tick, actor_id=actor, body_key=key, archetype="human", spawn="runner", instance=INSTANCE)
+
+
+ANY_KEY = "sha256/c14n-1:" + "0" * 64  # a well-formed lane key, for a line read alone, with no world to key it
+
+
+def laned(line: Join) -> Join:
+    """``line`` as a v3 log carries it, its two lanes with a placeholder key: a line test's, with no world."""
+    return line.stamped(((f"{line.body_key}:bound", ANY_KEY), (f"{line.body_key}:events", ANY_KEY)))
 
 
 TICKS = 74  # the session's length: its last record applies at tick 72
@@ -135,12 +146,26 @@ def start(
     laws: Sequence[Law] = DEFAULT_LAWS,
     rows: Sequence[Row] = (),
     needs: NeedRegistry | None = None,
+    producer: Producer | None = None,
 ) -> Simulation:
     """``docs``' world at construction, under ``laws`` (the splitting bar's reversed tuple, say), with ``rows`` and
     ``needs`` (none: no need; the game passes `maxim_overdrive.data.needs`, as the replay golden does)."""
     docs = documents() if docs is None else docs
     needs = no_needs(config) if needs is None else needs
-    return Simulation.from_documents(docs, dx_m=DX_M, config=config, needs=needs, laws=laws, rows=rows)
+    return Simulation.from_documents(
+        docs, dx_m=DX_M, config=config, needs=needs, laws=laws, rows=rows, producer=producer
+    )
+
+
+def logged(schedule: Mapping[int, Sequence[Record]], sim: Simulation | None = None) -> dict[int, list[Record]]:
+    """``schedule`` as a recorder writes it in ``sim``'s world (`start()`'s by default): each join stamped with the two
+    lanes it opens there (`npc_lanes.md` §2), every other record as it is."""
+    sim = start() if sim is None else sim
+
+    def written(r: Record) -> Record:
+        return r.stamped(sim.lanes.joining(r.body_key, r.bindings)) if isinstance(r, Join) else r
+
+    return {t: [written(r) for r in records] for t, records in schedule.items()}
 
 
 def unnamed() -> Simulation:
@@ -159,7 +184,7 @@ def unnamed() -> Simulation:
 
 
 def recorder(simulation: Simulation, sink: Callable[[str], None], *, segment: int = 0) -> Recorder:
-    return Recorder(simulation, root_id=ROOT_ID, segment=segment, environment=ENVIRONMENT, sink=sink)
+    return Recorder(simulation, root_id=ROOT_ID, segment=segment, run_seed=RUN_SEED, environment=ENVIRONMENT, sink=sink)
 
 
 class Tape:

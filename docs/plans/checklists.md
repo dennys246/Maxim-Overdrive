@@ -746,7 +746,10 @@ Content identity's save half is this step's; its tests are in "Content identity"
 - No agent state. Save v1's agent items (Phase 4, part 11): the host header (O230), each NPC's next intent seq
   (`boundaries.md` §6.2), the machinery clock's value with decay-on-load forced off (O243 keeps no seq in a home); and, deferred here by
   the part 0 review, what a load does with the abandoned timeline's in-flight attempts (C-N2) and sibling restores
-  (DR-N2).
+  (DR-N2). From agent line part 4's code round: each joined body's binding table goes into the save, and
+  `Simulation.restore`'s `tables` parameter and its `TEMPORARY(phase4/agent-save)` marker go (Architecture A-2); a
+  segment's replay then binds the row lanes its standing bodies' tables bind (Wire N-4), with a test that a standing
+  body's bound key equals its join's across the restore (Bio-faithful BF-1).
 - From step 6c's review (`../design/reviews/intent_log/`), the first consumer of each being a checkpoint taken from a
   replay: a raise matched by more than its class name (Determinism N1); a raise between the window's commit and the
   clock's advance logged by what happened, not `rolled_back` (N4); frames after an unpublished tick (N5).
@@ -835,6 +838,16 @@ its test (O268; delta Wire N-WI-1). Deferred by the author: 2**53 named once, in
 tick bound (delta Architecture NEW-1); and `_deep_frozen` moves beside `readonly.frozen` at that module's next change
 (NEW-2).
 
+**State (part 4, `phase1/agents-log`, 2026-12-30):** the log's SEM side is in the tree: log v3 with its v2
+migration (O272: `run_seed`, `producer`, `unidata_version` for the host's `hash_seed`, `sem.standing`, record v2's
+pid), per-NPC lanes (`npc_lanes.md`, O271) with stub producers behind the seam, the bound-lane refusals of the
+O191 item above with their plants, W1's `bindings_invalid` (with no producer, or a table the body can't hold), and the
+tick line's reserve counting the per-NPC lanes a line can carry; O268's largest table is held to a byte cap (O295)
+and a join's `body_key` to a wire name at stage 1 (O297). Open: the two rank-35 order tests wait for part 8 (O273);
+`check_pid` never compares a pid's agent id with its actor's `body_key`, trigger OD-A18 or G17 (code round BF-4);
+`run_seed` sits in the header's session part, and moves to the world part when the World first draws from it
+(`npcs_and_sem.md` §3.4; BF-5).
+
 **State (part 0, `phase1/agents-design`, 2026-12-19):** the agent half is folded against `reviews/npcs_v3_1/` and
 every format's fields settled, each at its one owner (`reviews/agents_design/README.md` lists them). Its rulings close
 items other sections track: guest text's Unicode pin (step 7; `npcs_and_sem.md` §6.6); a refused agent build's line form (5b: the
@@ -904,6 +917,9 @@ named it `engine.text`).
   replay refuses an unknown format version by name, planted by bumping the `BoundFrame` version (W11, D-BIO-4).
 - A `BoundFrame` push is never logged (`sem_stimuli.md` §4.2): a rerun that re-derives every frame from the world and
   the `join` bindings reproduces each per-tick digest, and a frame built from one perturbed input turns a digest red.
+- Delivery against the bound lane (`npc_lanes.md` §6; S5 delta D-1, D-6): a test that a delivered `BoundFrame`'s values
+  count to the lane's and its receipts are the lane's less a logged `agent_down`, plus the stage-1 ones, planted with a
+  frame built from a second producer call; and, in part 4, a test that every shipped world builds with no producer.
 - A stale intent gets no credit (`sem_stimuli.md` §6.2): its settle books nothing, while its receipt still reads
   `accepted`.
 - Receipts: `pid` per NPC (W14); kinds per D15, decided by stage 1, every stage-2 result `accepted`; one `Receipt` in
@@ -1226,6 +1242,14 @@ measured in the research (L3) or the reviews, **M** are from memory and must be 
   through the rows' pooling, units (celsius) and rounding, one tick late, and 3b's strict red gate on that read
   (`tests/test_warmth.py::test_the_stand_in_reads_the_core_and_the_skin_through_their_rows_one_tick_late`) flips
   and is removed; until then `bodies.md` §8.2's M20 promise ("moves into Maxim unchanged") is pending, not met.
+- **The per-NPC lanes' real producer** (from agent line part 4, O271; `npc_lanes.md` §4's producer seam):
+  `frame.py`, `reduce.py` and `events.py` become the producer the `Simulation` is built with, stating their reduce and
+  events versions. Part 4's lane tests, written against stub producers, rerun on it, with a test that a reduced value
+  one quantum off moves that NPC's bound lane and no other lane, one that each bound value is its binding's pooling of
+  that tick's digested per-site values (S5 delta D-3), and one that a shipped world builds with this producer, never a
+  test's. It builds what digests those values, row lanes over each joined NPC's site sets (`sem_stimuli.md` §5,
+  S5 delta D-2), and checks each row's tuple is its site set's length; then the known gap
+  `per-npc-site-values-are-not-digested` closes (code review, Bio-faithful BF-2, Architecture A-4).
 - **`radiant_emitters`** (`sem_stimuli.md` §7.1; from step 5a, whose keying #165 reserved): the first emitter's rows,
   keyed `(writer, …)`, are summed in sorted key order, with a test that appending them in another order gives the same
   bits.
