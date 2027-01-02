@@ -269,8 +269,10 @@ only review holds.
   decrypted, in the working tree or at any commit, unless the owner says so in the turn: one read spoils it for good.
   Every search, and every git command that prints file content (grep, diff, log with patches, show), excludes the
   tree: `rg -g '!spikes/specgen1b'`, `grep -r --exclude-dir=specgen1b`, or a git pathspec `-- . ':!spikes/specgen1b'`.
-  Only code that prints counts and hashes reads it (the gate's corpus check, B95). The committed `.ignore` keeps
-  rg-based tools out of its folders, and nothing else does.
+  Only the owner's two commands read it, `scripts/score_sealed.py` and `scripts/seal_set.py`, which the owner runs
+  from their own terminal and which print counts and digests alone; the gate's corpus check skips it, and once sealed
+  it is an archive only the owner's keys decrypt, one behind Touch ID, one offline (`docs/agents_reference.md`, "The
+  sealed set's key"). The committed `.ignore` keeps rg-based tools out of its folders.
 - **One instructions file** (owner, 2026-12-28, O292): `AGENTS.md` alone, read by every provider. No `GEMINI.md`,
   `.cursorrules`, `.rules`, Copilot instructions file or other `CLAUDE.md` anywhere in the tree, since a tool that finds
   one reads it instead of `AGENTS.md`, or beside it. Claude Code reads `CLAUDE.md` in place of `AGENTS.md`, so the root

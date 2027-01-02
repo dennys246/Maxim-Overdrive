@@ -36,6 +36,9 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/pip install -c constraints/py${{ matrix.python-version }}.txt -e '.[dev,maxim]'
+      # The gate's sealed-set tests (tests/test_sealed_set.py, B95) run the pinned age, which the runners don't have.
+      - name: Install age
+        run: age="$(ci/install_age.sh "$RUNNER_TEMP/age")" && echo "AGE=$age" >> "$GITHUB_ENV"
       # The gate's Godot step (scripts/godot_check.py) needs the pinned Godot, which the runners don't have.
       - name: Install Godot
         run: godot="$(ci/install_godot.sh "$RUNNER_TEMP/godot")" && echo "GODOT=$godot" >> "$GITHUB_ENV"

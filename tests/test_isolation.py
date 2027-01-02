@@ -175,6 +175,10 @@ ALLOWED_SPAWNS = {
         "spikes/specgen1c/tests/test_specgen1c_scorer_check.py",
         "test_a_run_set_scores_and_draws_alike_under_two_hash_seeds",
     ): "given",
+    ("scripts/age_cli.py", "_run"): "given",  # age, encrypting or decrypting the sealed set through pipes (B95)
+    ("tests/test_sealed_set.py", "_keygen"): "given",  # age-keygen, a throwaway key in tmp_path (B95)
+    ("tests/test_install_age.py", "_detected"): "given",  # ci/install_age.sh --platform, PATH only (B95)
+    ("tests/test_install_age.py", "_install"): "given",  # a copy of ci/install_age.sh, a stand-in curl, PATH only
     ("scripts/chrome.py", "check_version"): "given",  # the pinned Chrome's --version, with its caller's env (O198)
     ("scripts/chrome.py", "__enter__"): "given",  # the pinned Chrome, its HOME and TMPDIR in the caller's workdir
     ("tests/test_chrome.py", "_detected"): "given",  # ci/install_chrome.sh --platform, PATH only
