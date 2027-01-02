@@ -43,6 +43,7 @@ SHIPPED = (
     "unknown_recipe", "kind_not_admitted", "bad_axis",
     "world_limit_objects", "world_limit_segments", "world_limit_nodes", "world_limit_area", "world_limit_contact",
     "object_ids_exhausted",
+    "object_only_region",
 )  # fmt: skip
 
 

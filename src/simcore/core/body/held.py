@@ -15,6 +15,8 @@ from simcore.core.acts import ActionRefused, Douse, Kindle
 from simcore.core.body.stage2 import body_of, check_reach
 from simcore.core.body.store import Body
 from simcore.core.body.world import BodyTick, Event
+from simcore.core.fuel import Tables, object_shapes
+from simcore.core.fuel_geometry import holds_um
 from simcore.core.items import Item
 from simcore.core.kindle import Pilot, source_key, target
 from simcore.core.limits import ActionLimits
@@ -24,6 +26,7 @@ from simcore.core.world import HeatSource
 DOUSE_MARGIN_UM = 50_000  # a douse takes sources whose centre is within their radius plus 50 mm of its point (O221 R6)
 U32 = 2**32
 M_PER_MM = 1000
+UM_PER_MM = 1000
 
 
 def _offered(t: BodyTick, body: Body, act: str, *, nothing: RefusalCode, not_offered: RefusalCode) -> Item:
@@ -53,10 +56,11 @@ def kindle(
     *,
     limits: ActionLimits,
     sources: dict[str, HeatSource],
+    fuel: Tables,
 ) -> str:
     """tile §3.2: the igniter, its charge, the item's maximum and the ceiling, one live pilot, the restrike wait, reach,
-    the target, then one live pilot on its region (O224 R6). Returns the target region's name; the pilot's source
-    stands from this tick."""
+    the target, never a fuel object's region (``fuel``'s, fire_solid §2), then one live pilot on its region (O224 R6).
+    Returns the target region's name; the pilot's source stands from this tick."""
     actor_id, seq = intent
     body = body_of(t, actor_id)
     held = _offered(t, body, "kindle", nothing=RefusalCode.NO_IGNITER, not_offered=RefusalCode.NO_IGNITER)
@@ -67,7 +71,7 @@ def kindle(
     if t.tick < t.pilots.ready.get(actor_id, 0):
         raise ActionRefused("the igniter is not ready to strike again", code=RefusalCode.RESTRIKE_WAIT)
     check_reach(t, body, act.point_mm)
-    region = _target(t, act.point_mm)
+    region = _target(t, act.point_mm, fuel)
     region_id = t.grid.regions[region].id
     if any(p.region_id == region_id for p in t.pilots.live.values()):
         raise ActionRefused(f"a pilot is lit on {region}", code=RefusalCode.PILOT_LIVE, field="point_mm")
@@ -96,8 +100,19 @@ def _check_kindle_limits(t: BodyTick, act: Kindle, params: Mapping[str, float], 
         raise ActionRefused(message, code=RefusalCode.OUT_OF_RANGE, field="duration_ticks")
 
 
-def _target(t: BodyTick, point_mm: tuple[int, int, int]) -> str:
-    found = target(t.grid.regions, point_mm)
+def _target(t: BodyTick, point_mm: tuple[int, int, int], fuel: Tables) -> str:
+    """tile §3.2's target among the cell regions. A point a fuel object's shape holds is refused, never passed to the
+    region behind it, until 6.1b's rule judges the object's face (fire_solid §2; owner, 2027-01-01)."""
+    regions = t.grid.regions
+    shapes = object_shapes(fuel, regions)
+    # TEMPORARY(phase1/torch-pilot): a point an object's shape holds is refused, since no rule lights an object yet;
+    # 6.1b's torch_pilot.md §3 target rule judges the object's own face and removes this refusal (delta 4, NIT 1).
+    x, y, z = (c * UM_PER_MM for c in point_mm)  # whole micrometres: exact on an object's curved side (delta 4, SF1)
+    for name, shape in shapes.items():
+        if holds_um(shape, (x, y, z)):
+            message = f"the {name} is a fuel object: a kindle lights cells until 6.1b"
+            raise ActionRefused(message, code=RefusalCode.OBJECT_ONLY_REGION, field="point_mm")
+    found = target(regions, point_mm, object_only=shapes.keys())
     if not found:
         raise ActionRefused("no surface there", code=RefusalCode.NOT_ON_SURFACE, field="point_mm")
     if len(found) > 1:

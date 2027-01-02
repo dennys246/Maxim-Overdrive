@@ -459,6 +459,7 @@ def _bump(column: np.ndarray) -> None:
     "forge",
     [
         pytest.param(lambda s: _column(s, "objects", "removed_kg", _bump), id="an object's column"),
+        pytest.param(lambda s: _column(s, "objects", "region_id", _bump), id="an object's region"),  # delta DW-1
         pytest.param(lambda s: _column(s, "segments", "area", _bump), id="a segment's column"),
         pytest.param(lambda s: _column(s, "nodes", "t_k", _bump), id="a node's temperature"),
         pytest.param(lambda s: _column(s, "nodes", "density", _bump), id="a node's density"),

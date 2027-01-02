@@ -487,7 +487,14 @@ def test_a_pilot_that_would_end_past_the_wire_s_last_tick_is_refused():
     _walked(sim, (1500, 900), seq=1)
     t = sim._body.start(2**32 - 100, tick_us=sim.config.tick_us, grid=world_of(sim).grid, binds=False)
     with pytest.raises(ActionRefused) as caught:
-        held.kindle(t, (1, 9), acts.Kindle(WALL_POINT, 300), limits=world_of(sim).limits, sources={})
+        held.kindle(
+            t,
+            (1, 9),
+            acts.Kindle(WALL_POINT, 300),
+            limits=world_of(sim).limits,
+            sources={},
+            fuel=world_of(sim).fuel.tables,
+        )
     assert (caught.value.code, caught.value.field) == (RefusalCode.OUT_OF_RANGE, "duration_ticks")
 
 
@@ -617,9 +624,9 @@ def test_a_region_that_is_no_longer_solid_is_no_kindle_target():
     sim = _world()
     regions = dict(world_of(sim).grid.regions)
     on_floor = (5000, 2000, FLOOR_Z)
-    assert target(regions, on_floor) == ["floor"]
+    assert target(regions, on_floor, object_only=()) == ["floor"]
     regions["floor"] = dataclasses.replace(regions["floor"], solid=False)
-    assert target(regions, on_floor) == []
+    assert target(regions, on_floor, object_only=()) == []
 
 
 @pytest.mark.parametrize(

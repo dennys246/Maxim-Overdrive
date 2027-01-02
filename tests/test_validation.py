@@ -61,6 +61,7 @@ from simcore.core.world import HeatSource
 from simcore.core.world_limits import WORLD_LIMITS, WorldLimits
 from simcore.protocol.tiers import RIG_PROFILE, RigProfile
 from tests._cells import heat_alone, name_region, paint
+from tests._fuel import fuelled_sim, rod
 from tests._gitutil import git
 from tests._sim import SteppingPort, act, imagine, make, physics_steps, world_of
 
@@ -1462,3 +1463,12 @@ def test_a_path_with_a_nul_is_a_coded_refusal(tmp_path):
     with pytest.raises(Refused, match="not a file name") as caught:
         read_yaml(str(tmp_path / "a\x00b.yaml"))
     assert caught.value.code is RefusalCode.BAD_NAME
+
+
+def test_a_structure_modulator_refuses_an_object_only_region():
+    """fire_solid §2 (O215; review Bio SF2): a fuel object's region has no cells to act on before sub-cell solids, so
+    no modulator is built for it, refused as the stage-2 act would be."""
+    sim = fuelled_sim([rod()])
+    with pytest.raises(Refused) as refused:
+        bridge.StructureModulator(SteppingPort(sim), sim.frames, "rod")
+    assert refused.value.code is RefusalCode.OBJECT_ONLY_REGION

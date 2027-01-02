@@ -82,6 +82,7 @@ byte. Edit the code, never this file. `scripts/lint_digest_numbers.py` holds eve
 | `refusal` | 72 | `world_limit_area` |
 | `refusal` | 73 | `world_limit_contact` |
 | `refusal` | 74 | `object_ids_exhausted` |
+| `refusal` | 75 | `object_only_region` |
 | `failure_reason` | 1 | `hung` |
 | `failure_reason` | 2 | `crashed` |
 | `failure_reason` | 3 | `protocol` |

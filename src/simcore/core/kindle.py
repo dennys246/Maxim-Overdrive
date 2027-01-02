@@ -3,11 +3,14 @@
 TEMPORARY(phase1/torch-pilot): until 6.1b, a kindle deposits by sphere volume overlap: a heat source at its point with
 the held torch's radius and power, standing over the pilot's ticks [apply, end). The real deposit is torch_pilot.md
 §4 to §5's flux onto the target's face, which 6.1b builds. It removes the sphere sources (`source_key`, a pilot's
-source) and replaces the box target rule below with torch_pilot §3's; the pilots table stays (torch_pilot §2).
+source) and replaces the box target rule below with torch_pilot §3's, with `body.held._target`'s refusal of a point in
+a fuel object; the pilots table stays (torch_pilot §2).
 
 The target is derived at stage 2 (tile §3.2): the named solid region whose authored box surface lies within 50 mm of
 the point, with the point no deeper than 50 mm inside it; two such regions are ``ambiguous_point``, none is
 ``not_on_surface``. Judged from authored footprints in whole micrometres, never cells, so it doesn't move with the grid.
+An object-only region is never a candidate (`fire_solid.md` §2; owner, 2027-01-01): a fuel object's box is not its
+shape, and a pilot lights cells until 6.1b's rule judges the object's own face.
 
 A pilot is live while its apply tick ≤ τ < its end tick; one per actor and one per region (``pilot_live``; O224
 R6). It ends at its end tick, or when a ``leave`` cuts it (torch_pilot §2), or when a ``douse`` takes its source
@@ -18,7 +21,7 @@ checkpointed (sim_core §9 member 6).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -110,14 +113,14 @@ def _um(v: float) -> int:
     return round(v * 1_000_000)
 
 
-def target(regions: Mapping[str, Region], point_mm: tuple[int, int, int]) -> list[str]:
+def target(regions: Mapping[str, Region], point_mm: tuple[int, int, int], *, object_only: Collection[str]) -> list[str]:
     """The solid regions whose authored box surface lies within 50 mm of ``point_mm``, the point no deeper than 50 mm
-    inside, in name order: tile §3.2's candidates."""
+    inside, in name order: tile §3.2's candidates, never one of ``object_only`` (``fuel.object_only``)."""
     p = tuple(c * 1000 for c in point_mm)
     found = []
     for name in sorted(regions):
         entry = regions[name]
-        if not entry.solid:
+        if not entry.solid or name in object_only:
             continue
         lo, hi = ([_um(v) for v in corner] for corner in entry.footprint.bounds_m)
         outside = sum(max(a - c, 0, c - b) ** 2 for a, c, b in zip(lo, p, hi, strict=True))

@@ -337,7 +337,9 @@ Deferred from PR (2)'s review rounds, each to its PR (`docs/design/reviews/bodie
   Physics; owner, 2026-12-21).
 - **PR (4):** the header's version and vocabulary paired (Trust N3); `TickRule` admits by kind, not by word (Wire N1);
   the `bodies` members of `checkpoint.py` and `frames.py` typed, removing their `TEMPORARY(phase1/bodies)` markers
-  (Architecture S4, D5); the store writer scan (A3-S6) holds every writer of the body store (Architecture D4).
+  (Architecture S4, D5); the store writer scan (A3-S6) holds every writer of the body store (Architecture D4);
+  `Frame.bodies` made required and `part.py`'s default `BodiesPart` tables removed: no shipped code builds them, and
+  until then only `test_frames.py::test_the_feed_publishes_frames_in_order_only` covers them (6.0b PR (3) mini gate).
 - **The B5 budget pass:** the walk-grid cache rebuilt on a rollback, `Solids` built for a world with nothing to place,
   no A\* expansion cap below the grid's nodes, the predicate's cost per body, and `clear_calls` counting segments, not
   samples (Performance N1–N4, delta N2, N3).
@@ -457,6 +459,38 @@ For PR (2)'s own remaining commits (the delta round, `store_delta_*.md`, Ad3, Wd
   fuel codes, which moved to 66–74; none had reached main, and no tick could yet record one. `imagine`d fuel makes
   them tick-recordable. Until #200 is on main, main's codes go before them in any merge; once it is, their numbers
   are frozen like any other (review As2).
+From 6.0b PR (3), for 6.1:
+- **The ambient guard** (`fire_solid.md` §3.1; the owner, 2027-01-01, moved it here): it lands with the first law that
+  moves an object's heat; in 6.0b none does, so it couldn't fail. Read literally ("each law's power") it is red today,
+  since heat conducts into air by design. The recommended "each source's power" misses its own failure, an object's loss
+  written into air cells through `temperature` (review P1, A1), so §3.1 states it for every law within a step, each
+  exemption bounded and contact held to solid cells (delta D-S1, D-N1, N2; delta 2, D2-S1, D2-S2). The owner ruled its
+  core, 2027-01-01 (every writer of temperature but conduction and the fallback puts zero power into air); its bounds
+  (within a step, conduction's zero sum, an act's source, contact on solid cells), the reviews', the owner confirmed the
+  same day (delta 3, SF3). Prove it by sending an object's loss to air cells through a second law (the solid's), a new
+  term of heat, conduction and a source's fallback; "a source an act made" needs a scan of `HeatSource`'s producers.
+- **No shipped fuel before PR (3)** (the coordinating session, 2027-01-01): the first shipped placement of fuel, a
+  scene with `fuel:` entries or PR (4)'s `imagine`, lands after PR (3), which refuses acts and readings on objects
+  and keeps them out of `kindle`'s targets (delta NIT-1).
+- **Mid-tick fuel** (review D2, E5), for PR (4): `_check_region`, `_on_region`, `Frame.object_only` and `_body_act`'s
+  kindle exclusion read the committed store, so a fuel object inserted this tick is `region_gone`, owns by its box and
+  can be a kindle's target until the tick ends (delta 3, SF1). Read the draft's tables once `imagine` inserts fuel
+  mid-tick. Then a tick whose publication raises leaves the last frame behind its store: restore still accepts it when
+  the object's region was named in that tick too, since the frame doesn't name it, and refuses it when the region was
+  named earlier (delta DW-2; delta 2, N-1). An entity or instrument built before its region gained an object row keeps
+  reading cells (review W-4): decide both with it.
+- **`held.M_PER_MM` reads backwards** (delta 6, N1): it holds millimetres per metre. Rename it when 6.1b rewrites
+  `held.kindle`'s sphere deposit, which is its one reader.
+- **Kindle's target** (review E1, T3): PR (3) keeps object-only regions out of `kindle.target`'s candidates and refuses
+  a point a fuel object's shape holds, `object_only_region`, rather than passing it to the cell region behind (owner,
+  2027-01-01; delta 3, NIT 1); 6.1b's `torch_pilot.md` §3 rule replaces both and judges an object's own face.
+- **No entity for an object-only region** (review Bio SF1, delta S2): `to_maxim_entity` refuses one
+  (`object_only_region`, `fire_solid.md` §2; owner, 2027-01-01, over building an empty entity); the agent line's
+  entity builder (`sem_stimuli.md` §6.1) follows the ruling.
+- **A blow felt as contact** (review Bio NIT 1): a strike a fuel object stops is refused `not_on_region`, felt as
+  `accepted`; once a touch row exists, say whether it is felt as contact.
+- **Strike ownership as shapes change** (O299, point 6): whether an object owns by its receding shape or mass, and
+  whether a burnt-out object owns anything; until then it owns by its placed shape in every state.
 
 **Added by D-B2 (owner, 2026-11-22):** the fuel geometry's segment rule, slab face and rod origin are answered
 (`fire_solid.md` §1.1–§1.2). The torch's Phase 1 pilot is `torch_pilot.md`'s, built as 6.1b after 6.1 and before

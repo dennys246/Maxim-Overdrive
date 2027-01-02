@@ -228,6 +228,7 @@ _EXPECTED_STAGE_2: dict[RefusalCode, ReceiptKind | None] = {
             C.NOT_ON_SURFACE,
             C.AMBIGUOUS_POINT,
             C.REGION_GONE,
+            C.OBJECT_ONLY_REGION,  # what the target is, like region_gone: never told (D15)
             C.PILOT_LIVE,
             C.RESTRIKE_WAIT,
             C.NO_BODY,
