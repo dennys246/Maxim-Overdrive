@@ -15,6 +15,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 ORDER = (
+    "lint_agent_docs",  # lint_guards reads its file name from it, so a test that loads lint_guards alone works
+    "lint_markers",  # lint_guards reads Markdown with its parser, so the same holds (agents_md delta 4, X4-2)
     "records_fields",
     "records",
     "records_index",
@@ -42,7 +44,9 @@ def _load(name: str) -> ModuleType:
 
 
 M = {name: _load(name) for name in ORDER}
-_fields, records, index, lint_ids, _repo, rgit, lint, renumber, rtree, claims, cli = (M[n] for n in ORDER)
+_agent_docs, _markers, _fields, records, index, lint_ids, _repo, rgit, lint, renumber, rtree, claims, cli = (
+    M[n] for n in ORDER
+)
 
 HEADERS = {
     "docs/lessons/_header.md": "# Lessons\n\nThe head.\n\n",

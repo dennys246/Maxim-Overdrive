@@ -72,11 +72,11 @@ packages = ["src/simcore", "src/maxim_overdrive"]
 testpaths = ["tests", "spikes/slice/tests", "spikes/slice2/tests", "spikes/specgen1b/tests", "spikes/specgen1c/tests"]  # every tests directory in the tree (tests/test_tooling_config.py)
 pythonpath = ["src"]
 addopts = ["--strict-markers", "--strict-config"]
-markers = ["slow: takes more than a few seconds; gate it behind a tier variable (CLAUDE.md, Testing)"]
+markers = ["slow: takes more than a few seconds; gate it behind a tier variable (AGENTS.md, Testing)"]
 xfail_strict = true          # a red gate that unexpectedly passes is a failure, not a silent pass
 filterwarnings = ["error"]   # warnings are bugs until proven otherwise
 
-# Ruff: lint and format. The rule set is in CLAUDE.md ("Engineering standards"); BLE and S110 are the
+# Ruff: lint and format. The rule set is in AGENTS.md ("Engineering standards"); BLE and S110 are the
 # no-silent-swallow rule, B905 makes every zip say whether lengths must match.
 [tool.ruff]
 line-length = 120
@@ -96,7 +96,7 @@ ignore = [
 "spikes/specgen1b/tests/**" = ["PLR0915", "SLF001"]  # stage 1b's tests, likewise
 "spikes/specgen1c/tests/**" = ["PLR0915"]  # stage 1c's, likewise; SLF001 holds: a private name only under a noqa
 
-# Separation of concerns (CLAUDE.md, "Code"). Ruff's PL rules already cap returns, branches and statements per function;
+# Separation of concerns (AGENTS.md, "Code"). Ruff's PL rules already cap returns, branches and statements per function;
 # mccabe caps the paths through it. scripts/lint_sizes.py::check_sizes holds the limits ruff has no rule for, and
 # refuses a noqa for any of these codes in src/ and scripts/.
 [tool.ruff.lint.mccabe]
@@ -178,12 +178,15 @@ forbidden_modules = [
     "simcore.core.debris",
     "simcore.core.deposit", "simcore.core.exposure", "simcore.core.fuel_closure", "simcore.core.fuel_composition",
     "simcore.core.fuel_feeds", "simcore.core.fuel_fields", "simcore.core.fuel_thermal", "simcore.core.geometry",
+    "simcore.core.fuel", "simcore.core.fuel_geometry", "simcore.core.fuel_rows", "simcore.core.overlap",
+    "simcore.core.overlap_index", "simcore.core.scene_fuel",
     "simcore.core.grid", "simcore.core.heat",
     "simcore.core.imagination", "simcore.core.law",
-    "simcore.core.physics", "simcore.core.readonly", "simcore.core.reductions", "simcore.core.scene",
+    "simcore.core.physics", "simcore.core.readonly", "simcore.core.reductions", "simcore.core.regions",
+    "simcore.core.scene",
     "simcore.core.stepping", "simcore.core.stimuli", "simcore.core.stimuli.lanes", "simcore.core.stimuli.receipts",
     "simcore.core.stimuli.timing", "simcore.core.text_tables",
-    "simcore.core.topology", "simcore.core.window", "simcore.core.writers",
+    "simcore.core.topology", "simcore.core.window", "simcore.core.writers", "simcore.core.world_of_inputs",
 ]  # fmt: skip
 as_packages = false
 allow_indirect_imports = true
@@ -212,13 +215,16 @@ forbidden_modules = [
     "simcore.core.debris",
     "simcore.core.fuel_catalogue", "simcore.core.fuel_closure", "simcore.core.fuel_composition",
     "simcore.core.fuel_feeds", "simcore.core.fuel_fields", "simcore.core.fuel_thermal",
+    "simcore.core.fuel", "simcore.core.fuel_geometry", "simcore.core.fuel_rows", "simcore.core.overlap",
+    "simcore.core.overlap_index", "simcore.core.scene_fuel", "simcore.core.world_limits",
     "simcore.core.deposit",
     "simcore.core.digest",
     "simcore.core.exposure", "simcore.core.geometry", "simcore.core.text", "simcore.core.text_tables",
     "simcore.core.grid", "simcore.core.heat",
     "simcore.core.imagination", "simcore.core.inputs", "simcore.core.law", "simcore.core.materials", "simcore.core.physics",
-    "simcore.core.readonly", "simcore.core.reductions", "simcore.core.scene", "simcore.core.schema",
-    "simcore.core.simulation",
+    "simcore.core.readonly", "simcore.core.reductions", "simcore.core.regions",
+    "simcore.core.scene", "simcore.core.schema",
+    "simcore.core.simulation", "simcore.core.world_of_inputs",
     "simcore.core.stepping", "simcore.core.stimuli", "simcore.core.stimuli.lanes", "simcore.core.stimuli.receipts",
     "simcore.core.stimuli.schema", "simcore.core.stimuli.timing", "simcore.core.stimuli.wire", "simcore.core.tick_digest",
     "simcore.core.topology", "simcore.core.window",
@@ -356,17 +362,19 @@ forbidden_modules = [
     "simcore.core.body.stage2", "simcore.core.body.store", "simcore.core.body.tissue", "simcore.core.body.world",
     "simcore.core.checkpoint", "simcore.core.chemistry", "simcore.core.config", "simcore.core.converters",
     "simcore.core.damage", "simcore.core.damage.loads", "simcore.core.damage.strike", "simcore.core.damage.thermal",
-    "simcore.core.debris", "simcore.core.deposit", "simcore.core.exposure",
-    "simcore.core.fields", "simcore.core.frames", "simcore.core.fuel_catalogue", "simcore.core.fuel_closure",
-    "simcore.core.fuel_composition", "simcore.core.fuel_feeds", "simcore.core.fuel_fields", "simcore.core.fuel_thermal",
-    "simcore.core.geometry", "simcore.core.grid", "simcore.core.heat", "simcore.core.imagination",
-    "simcore.core.inputs", "simcore.core.intents", "simcore.core.item_types", "simcore.core.items",
-    "simcore.core.kindle", "simcore.core.law", "simcore.core.limits", "simcore.core.lines", "simcore.core.materials",
-    "simcore.core.physics", "simcore.core.provenance", "simcore.core.reductions", "simcore.core.scene",
-    "simcore.core.schema", "simcore.core.simulation", "simcore.core.stepping", "simcore.core.stimuli",
-    "simcore.core.stimuli.lanes", "simcore.core.stimuli.receipts", "simcore.core.stimuli.schema",
-    "simcore.core.stimuli.timing", "simcore.core.text", "simcore.core.text_tables", "simcore.core.tick_digest",
-    "simcore.core.topology", "simcore.core.walk", "simcore.core.window", "simcore.core.work", "simcore.core.world",
+    "simcore.core.debris", "simcore.core.deposit", "simcore.core.exposure", "simcore.core.fields",
+    "simcore.core.frames", "simcore.core.fuel", "simcore.core.fuel_catalogue", "simcore.core.fuel_closure",
+    "simcore.core.fuel_composition", "simcore.core.fuel_feeds", "simcore.core.fuel_fields",
+    "simcore.core.fuel_geometry", "simcore.core.fuel_rows", "simcore.core.fuel_thermal", "simcore.core.geometry",
+    "simcore.core.grid", "simcore.core.heat", "simcore.core.imagination", "simcore.core.inputs", "simcore.core.intents",
+    "simcore.core.item_types", "simcore.core.items", "simcore.core.kindle", "simcore.core.law", "simcore.core.limits",
+    "simcore.core.lines", "simcore.core.materials", "simcore.core.overlap", "simcore.core.overlap_index",
+    "simcore.core.physics", "simcore.core.provenance", "simcore.core.reductions", "simcore.core.regions",
+    "simcore.core.scene", "simcore.core.scene_fuel", "simcore.core.schema", "simcore.core.simulation",
+    "simcore.core.stepping", "simcore.core.stimuli", "simcore.core.stimuli.lanes", "simcore.core.stimuli.receipts",
+    "simcore.core.stimuli.schema", "simcore.core.stimuli.timing", "simcore.core.text", "simcore.core.text_tables",
+    "simcore.core.tick_digest", "simcore.core.topology", "simcore.core.walk", "simcore.core.window",
+    "simcore.core.work", "simcore.core.world", "simcore.core.world_limits", "simcore.core.world_of_inputs",
     "simcore.core.writers", "simcore.adapters.sem.bridge"
 ]  # fmt: skip
 as_packages = false
@@ -418,7 +426,7 @@ check_untyped_defs = true
 module = ["scipy.*"]
 ignore_missing_imports = true
 
-# Coverage: branch coverage, with a floor that only ratchets up (CLAUDE.md, "Testing").
+# Coverage: branch coverage, with a floor that only ratchets up (AGENTS.md, "Testing").
 [tool.coverage.run]
 source = ["src", "scripts"]  # by directory, so a new package under src/ is measured without an edit here
 branch = true

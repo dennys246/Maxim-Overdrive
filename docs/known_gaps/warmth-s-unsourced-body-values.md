@@ -5,7 +5,7 @@ slug: warmth-s-unsourced-body-values
 title: Warmth's basal metabolism, CSTR, layer depths, flow floor, sweat ceiling, radiating area and emissivity band have no primary source.
 date: '2026-12-23'
 kind: physics
-gate: 'none: validation against cited data (CLAUDE.md, outcome bars); each value is marked unsourced where data/ holds it'
+gate: 'none: validation against cited data (AGENTS.md, outcome bars); each value is marked unsourced where data/ holds it'
 closes_at: 'a primary source read for each value below, or a measured whole-body two-node dataset the plant is validated against; checklist "Warmth''s plant"'
 ---
 **Warmth's basal metabolism, CSTR, layer depths, flow floor, sweat ceiling, radiating area and emissivity

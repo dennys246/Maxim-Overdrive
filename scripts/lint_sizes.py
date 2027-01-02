@@ -1,4 +1,4 @@
-"""Standards check 4, size tripwires and their ratchet: separation of concerns (CLAUDE.md, "Size tripwires").
+"""Standards check 4, size tripwires and their ratchet: separation of concerns (AGENTS.md, "Size tripwires").
 
 In ``src/`` and ``scripts/``, no function body, module or class may outgrow the limits in
 ``[tool.maxim_overdrive.size_limits]``, and no ``noqa`` may silence the complexity rules. A function that doesn't fit

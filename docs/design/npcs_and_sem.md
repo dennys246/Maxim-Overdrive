@@ -275,7 +275,7 @@ roster), not through the SCN work (BF2-7, X-9).
   under fixed schedules for Maxim's streams, and paired substrate arms (§4.8) lose correlation within a stream from
   the first change in draw count. `NUMPY_RANDOM_ALLOWED` is amended for Philox for Overdrive's streams only.
 - **Test:** adding an NPC, or a stream, leaves every other NPC's draws bit-identical.
-- **CLAUDE.md's rule** ("one seeded `numpy.random.Generator` owned by `World`") and
+- **AGENTS.md's rule** ("one seeded `numpy.random.Generator` owned by `World`") and
   `tests/test_determinism.py::NUMPY_RANDOM_ALLOWED` (which admits `PCG64`, not `Philox`) are amended when this lands
   (BF2-15, Wire S3); `boundaries.md` §11.2 lists both.
 
@@ -555,7 +555,7 @@ rerun manifest's inference items are owned by `inference_placement.md` §4.2–�
 - **The client conforms.** A text-to-speech engine's own timing varies by machine, so the client stretches audio,
   lip sync and subtitles to the server's syllable times, never the reverse. Phonemes and visemes stay client-only.
 - **Caveats:** English syllabification is imperfect (hyphenation dictionaries aren't syllable dictionaries), and the
-  library's licence must be checked and listed before it is committed (CLAUDE.md, Data and assets). Word stamps are the
+  library's licence must be checked and listed before it is committed (AGENTS.md, Data and assets). Word stamps are the
   fallback if the library fails that check.
 - Syllables are about 200–250 ms (~4–6 per second, *to verify*), about two ticks at 0.1 s, so they need the sub-tick
   stamps of §9.
@@ -565,7 +565,7 @@ rerun manifest's inference items are owned by `inference_placement.md` §4.2–�
 - **An analogue clock, no digits.** Hour and minute hands show world time of day. A **smooth-sweep second hand**
   shows the world's actual rate against real time; a faint **ghost second hand** sweeps at the requested rate, so the
   gap between them is the dilation.
-- **Colour plus motion, never colour alone** (CLAUDE.md): blue for slowed, red for fast-forward, always paired with the
+- **Colour plus motion, never colour alone** (AGENTS.md): blue for slowed, red for fast-forward, always paired with the
   sweep speed.
 - **Aliasing:** above a tunable threshold (~60×) the second hand fades into a motion-blurred disc and the minute hand's
   sweep carries the rate.

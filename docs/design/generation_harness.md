@@ -259,7 +259,7 @@ records `not_run: waits_on=S3`.
 ## 7. The checks
 
 Grids: the truth grid is 0.1 m, compared against the 0.05 m reference (`world_model.md` §1.1). 0.2 m is recorded,
-never judged, because its known lags are red gates. Every bar names its kind (CLAUDE.md: verification, validation,
+never judged, because its known lags are red gates. Every bar names its kind (AGENTS.md: verification, validation,
 or process) and its source, or reads "measured at H3, before the first battery run". Binary outcomes are gated with
 an outcome margin from `simcore.verify`'s `band_gate`. Inside the band, the verdict is `within_margin`.
 
@@ -271,7 +271,7 @@ an outcome margin from `simcore.verify`'s `band_gate`. Inside the band, the verd
 | U3 heat | a fixed source (power, radius and position in the battery file) for a named number of turns, at 0.1 m against 0.05 m: the object's reduction in metres and the onset tick | `Simulation`, published frames | verification: cross-grid agreement, its bar derived from the scheme's error before the first battery run | an engine defect (§6) | before S1, cell-centre cases are `engine_gap` (D34) |
 | U3s strike | a fixed strike (energy from the spec's own material and mass): `region_breached` and integrity at 0.1 m against 0.05 m | the applier | verification, band-gated over strike energy | an engine defect (§6); `within_margin` inside the band; no flip at both grids is `world_outcome` | `not_run: waits_on=S3` on object-only regions |
 | U4 fire | `kindle` on the object ignites if and only if it is fuel | `kindle` (`torch_pilot.md` §3) | process | an engine defect (§6) | `not_run` until 6.1b; fire-on-air stays a diagnostic (`engine_gap`) |
-| N5 NPC perception | an NPC body near the object receives its effect as stimuli at receptors (`sem_stimuli.md` §2.2–§2.3, §6.3 T3 and T11) | the perceiver path | verification of our delivery half (CLAUDE.md, a future bar's evidence) | an engine defect (§6) | `not_run` until the first body (Phase 4); strict red gate |
+| N5 NPC perception | an NPC body near the object receives its effect as stimuli at receptors (`sem_stimuli.md` §2.2–§2.3, §6.3 T3 and T11) | the perceiver path | verification of our delivery half (AGENTS.md, a future bar's evidence) | an engine defect (§6) | `not_run` until the first body (Phase 4); strict red gate |
 | N6 NPC act | an NPC intent naming the object goes outbox → `pending` → receipt `accepted` → the effect as stimuli (`sem_stimuli.md` §3.3, §6.1–§6.2) | Overdrive's designed path, never Maxim's tool bridge on a region | verification of the stimuli half | an engine defect (§6) | `not_run` until `phase1/agents` and the first body |
 | T7 name | the name passes `sem_stimuli.md` T7's denylist and `engine.text.player_text` (`npcs_and_sem.md` §6.6), and claims no property the physics contradicts | the text gates | process | `spec_fault` | — |
 | U7 wire | the snapshot carries the object's region identity (`region_id`, the spec id in `welcome`, `ip_and_licensing.md` item 4), and the object is distinguishable from a same-material neighbour by more than colour | the encoder; the client decoder in a test | process | an engine defect (§6) | object tables at `subcell_solids.md` S6; the wire codec |

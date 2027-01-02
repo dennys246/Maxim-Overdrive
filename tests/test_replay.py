@@ -1,11 +1,11 @@
 """Tier-1 replay (boundaries.md §6.2, §6.3) and bar 4 (sim_core.md §11): replay with ``maxim`` blocked gives an equal
 digest on every tick, from construction and from a checkpoint; and the replay golden (§12), committed under
 `tests/fixtures/replay/` in the directory of the log version that wrote it: `v0/` (6c) and `v1/` (5a) are kept as the
-reader's migration fixtures, their worlds refused since bodies (5b); in `v2/`, `alley-raw2.log` (5b) and
-`alley-3a.log` (5b PR (3a)) are kept as refusal fixtures, and `alley.log` is the live golden.
+reader's migration fixtures, their worlds refused since bodies (5b); in `v2/`, `alley-raw2.log` (5b), `alley-3a.log`
+(5b PR (3a)) and `alley-raw3.log` (6.0b) are kept as refusal fixtures, and `alley.log` is the live golden.
 
 The golden is recorded in CI's pinned Linux image (O152, O153): across machines only the outcome class is promised
-(CLAUDE.md, "Determinism"), so its digests are asserted where every entry that changes a run's bits matches the
+(AGENTS.md, "Determinism"), so its digests are asserted where every entry that changes a run's bits matches the
 recording's, and a Linux job on GitHub Actions requires every entry its image and lock fix to match, so a drifted
 image shows red. Regenerate it only on a recorded content or environment change, in a commit that says which (§6.3),
 with ``python -m tests.test_replay`` run inside a linux/amd64 ``ubuntu:26.04`` container on the locked stack, the
@@ -146,7 +146,7 @@ def _edited(field: str, edit: Any) -> WorldDocuments:
 
 
 def _other_ambient(doc: Any) -> None:
-    doc["ambient_c"] += 30.0
+    doc["ambient_c"] -= 5.0  # cooler: chemistry's ambient cap (O179 R1) refuses a warmer scene before it is compared
 
 
 def _other_fuel_cap(doc: Any) -> None:
@@ -272,6 +272,17 @@ def test_replay_names_the_first_tick_a_one_quantum_law_change_moves(monkeypatch)
     text, _ = recorded()
     _one_ulp_hotter(monkeypatch)
     assert _replayed(text).first_difference == 5  # physics runs every fifth tick (T3)
+
+
+def test_replay_names_the_first_tick_the_recording_left_quiet_when_its_run_rule_differs(monkeypatch):
+    """O282's gap, closed in raw-4 (owner, 2026-12-29): a tick's digest says whether it ran, so a replay whose run rule
+    differs is found. The gap's probe: cause (3) planted to hold on every tick runs the ticks the recording left quiet,
+    which change no state, so before the bit the replay reported exact over all of them."""
+    text, reports = recorded()
+    quiet = [r.tick for r in reports if r.work.frames_published == 0]
+    assert len(quiet) == 5  # the gap's count on this session: no needs, tissue alone
+    monkeypatch.setattr(Simulation, "_store_due", lambda self: True)
+    assert _replayed(text).first_difference == quiet[0]
 
 
 class Planted(RuntimeError):
@@ -429,11 +440,13 @@ def test_an_older_golden_reads_and_migrates_but_its_world_is_refused(version):
 def test_5bs_raw_2_golden_reads_but_its_world_is_refused():
     """sha256/raw-2 (5b) predates the debris members (O251): 5b's golden, kept byte for byte as v0's and v1's are,
     reads whole, and replay refuses it before any tick, naming navigation (5b PR (3a)'s footfalls), the registry (the
-    debris fields, and 3a's need files) and the scheme, and since 3b the content (the archetype's v2, the tissue
-    reservoir)."""
+    debris fields, and 3a's need files), the scheme, since 3b the content (the archetype's v2, the tissue
+    reservoir) and the laws, and since 6.0b the scene (v3's fuel entries)."""
     log = read_log(read_log_text(REPLAY / "v2" / "alley-raw2.log"))
     assert (len(log.batches), log.header.doc["tick_digest"]) == (40, "sha256/raw-2")
-    with pytest.raises(Refused, match=r"not the log's: content, laws, navigation, registry, tick_digest$") as caught:
+    with pytest.raises(
+        Refused, match=r"not the log's: content, laws, navigation, registry, scene, tick_digest$"
+    ) as caught:
         replay(log, start(config=log.header.config), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
@@ -442,11 +455,22 @@ def test_3as_golden_reads_but_its_world_is_refused():
     """5b PR (3a)'s golden (sha256/raw-3, recorded before 3b), kept byte for byte (code round Wire W-6, Executor S3),
     reads whole, and replay refuses it before any tick, naming what 3b changed: the content (the archetype's v3 with
     Ar/AD, the tissue reservoir, warmth's file), the laws (tissue and warmth join the tuple) and the registry (their
-    fields)."""
+    fields), and what 6.0b changed: the scene (v3's fuel entries) and the scheme (raw-4's member 10)."""
     log = read_log(read_log_text(REPLAY / "v2" / "alley-3a.log"))
     assert (len(log.batches), log.header.doc["tick_digest"]) == (74, "sha256/raw-3")
-    with pytest.raises(Refused, match=r"not the log's: content, laws, registry$") as caught:
+    with pytest.raises(Refused, match=r"not the log's: content, laws, registry, scene, tick_digest$") as caught:
         replay(log, start(config=log.header.config), environment=capture())
+    assert caught.value.code is RefusalCode.CONTENT_MISMATCH
+
+
+def test_the_last_raw_3_golden_reads_but_its_world_is_refused():
+    """The golden as 3b and 6.0b's scene left it (sha256/raw-3), kept byte for byte, reads whole; replay refuses it
+    before any tick, naming exactly what 6.0b's digest commit changed: the registry (the fuel tables written by
+    Topology, `fuel_pending` retired) and the scheme (member 10, the fuel store; O219)."""
+    log = read_log(read_log_text(REPLAY / "v2" / "alley-raw3.log"))
+    assert (len(log.batches), log.header.doc["tick_digest"]) == (74, "sha256/raw-3")
+    with pytest.raises(Refused, match=r"not the log's: registry, tick_digest$") as caught:
+        replay(log, start(config=log.header.config, needs=SHIPPED_NEEDS), environment=capture())
     assert caught.value.code is RefusalCode.CONTENT_MISMATCH
 
 

@@ -21,6 +21,7 @@ from simcore.core.applier import Outcome
 from simcore.core.body.needs.registry import NeedRegistry
 from simcore.core.checks import shown
 from simcore.core.frames import CellFrame
+from simcore.core.fuel import FuelStore
 from simcore.core.intents import RECORD_KIND_OF, V0_IGNITE_RADIUS_M, Action, Extinguish, Ignite, LogRecord
 from simcore.core.intents import Strike as StrikeAction
 from simcore.core.scene import Box
@@ -52,7 +53,8 @@ class Sim:
         check_no_tunnelling(config.body, tick_s, dx_m)
         self.config, self.tick_s, self.tick = config, tick_s, 0
         scene, table = alley.scene(), data.materials()
-        self._world = World(scene.build(table, dx_m=dx_m), limits=data.action_limits())  # read only for its sources
+        store = FuelStore.of(data.fuel_catalogue())  # empty: the slice places no fuel, but every world has a store
+        self._world = World(scene.build(table, dx_m=dx_m), limits=data.action_limits(), fuel=store)  # read: sources
         self._engine = Simulation(self._world, config=ENGINE, needs=NeedRegistry(tick_us=ENGINE.tick_us))  # no need
         self._pending: list[tuple[int, str, Action]] = []  # this tick's records: actor, target, action
         self._seq = {PLAYER: 0, FIRE: 0}

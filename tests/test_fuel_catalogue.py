@@ -45,10 +45,10 @@ from simcore.core.fuel_fields import (
     names_once,
     sums_to_one,
 )
-from simcore.core.limits import WORLD_LIMITS, WorldLimits
 from simcore.core.provenance import Citation
 from simcore.core.refusals import RefusalCode, Refused
 from simcore.core.schema import Field, Real, Schema, Text
+from simcore.core.world_limits import WORLD_LIMITS, WorldLimits
 
 FIRE = Path(__file__).parent / "fixtures" / "fire"
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -467,6 +467,26 @@ def test_range_exceeds_limits_a_slab_recipe_admitting_two_millimetres():
     docs = [copy.deepcopy(d) for d in RECIPE_DOCS]
     docs[1]["kinds"]["slab"]["thickness_m"] = [0.0021, 0.05]
     FuelCatalogue(data.materials(), _chemistry(), tuple(_recipe(d) for d in docs), data.world_limits())
+
+
+@pytest.mark.parametrize(
+    ("recipe", "kind", "size", "lowest", "what"),
+    [
+        (0, "rod", "radius_m", 0.001, "diameter"),
+        (0, "rod", "length_m", 0.002, "length"),
+        (1, "slab", "length_m", 0.002, "length"),
+        (1, "slab", "width_m", 0.002, "width"),
+    ],
+)
+def test_range_exceeds_limits_any_size_overlap_cannot_see(recipe, kind, size, lowest, what):
+    """fire_solid §1.3 (review P1, Pd2): an extent at or below twice the 1 mm tolerance (a rod's diameter, not its
+    radius) is refused, a factor-2 margin over the 1 mm overlap needs to see containment; just above it is admitted."""
+
+    def edit(docs: list[dict[str, Any]], low: float = lowest) -> None:
+        docs[recipe]["kinds"][kind][size] = [low, docs[recipe]["kinds"][kind][size][1]]
+
+    _refused(RefusalCode.RANGE_EXCEEDS_LIMITS, lambda: _catalogue(edit), f"{kind}'s {what}")
+    _catalogue(lambda docs: edit(docs, lowest * 1.05))
 
 
 def test_a_segment_length_must_be_whole_micrometres():

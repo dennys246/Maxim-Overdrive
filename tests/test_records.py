@@ -467,7 +467,7 @@ def test_lint_guards_reads_backlog_ids_from_the_tracked_records(tmp_path):
     (tmp_path / "docs/standards_backlog").mkdir(parents=True)
     (tmp_path / "docs/standards_backlog/B9-stray.md").write_text(backlog_row(9, "stray")[1])
     assert sorted(guards.backlog_numbers(files)) == [1, 1, 2]
-    problems, _, _ = guards.check_guards("## Engineering standards\n\n- **A rule.** Guard: B2\n", files, tmp_path)
+    problems, _ = guards.check_guards("## Engineering standards\n\n- **A rule.** Guard: B2\n", files, tmp_path)
     assert any(
         "B1 is defined 2 times: the branch merged second runs `scripts/records.py renumber B1=" in p for p in problems
     )
@@ -702,6 +702,15 @@ def test_an_owner_section_under_a_foreign_log_or_naming_no_file_is_refused():
     found = _check(tree(decision("O1", "one", owner_section=bad)))
     assert any("owner_section names log nosuchlog, which doesn't list this decision" in p for p in found)
     assert any("owner_section's path docs/no/such.md is no file in the tree" in p for p in found)
+
+
+def test_an_owner_section_naming_its_log_twice_is_refused():
+    """The index shows a log's first entry alone, so a second would never render (agents_md delta 3, D3-W1)."""
+    twice = [{"log": "alpha", "path": "AGENTS.md", "cell": "§1"}, {"log": "alpha", "path": "AGENTS.md", "cell": "§2"}]
+    found = _check(tree(decision("O1", "one", owner_section=twice)))
+    assert any("owner_section names log alpha twice" in p for p in found)
+    found = _check(tree(decision("O1", "one", owner_section=twice[:1])))
+    assert not any("twice" in p for p in found)
 
 
 @pytest.mark.parametrize(

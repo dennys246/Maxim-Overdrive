@@ -19,6 +19,9 @@ act on the environment. There is no game client yet.
 
 ## Quick start
 
+Working in the repository, as a person or a coding agent: read `AGENTS.md` first. The commands, the gate and the
+map of the tree are in `docs/agents_reference.md`.
+
 ```bash
 pip install -c constraints/py3.12.txt -e '.[dev,maxim]'   # Python 3.12 or 3.14; match the lockfile
 pytest                                   # the 0.2 m and 0.1 m grids
@@ -35,7 +38,8 @@ from simcore.core.simulation import T3, Simulation
 
 scene = Scene((3.0, 3.0, 2.0), (Box((1.2, 1.2, 0), (1.8, 1.8, 0.6), "wood", "crate"),))
 needs = NeedRegistry(tick_us=T3.tick_us)                # no bodies here, so no needs
-sim = Simulation.from_scene(scene, data.materials(), dx_m=0.1, config=T3, limits=data.action_limits(), needs=needs)
+sim = Simulation.from_scene(scene, data.materials(), dx_m=0.1, config=T3, limits=data.action_limits(),
+                            needs=needs, catalogue=data.fuel_catalogue())  # an empty fuel store: no fuel placed
 fire = Ignite(power_w=60_000.0, radius_m=0.3)
 sim.step([LogRecord(apply_tick=1, apply_us=0, actor_id=1, seq=0, kind="ignite", target="crate", params=fire)])
 for _ in range(6000):

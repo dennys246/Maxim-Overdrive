@@ -1,4 +1,4 @@
-"""Where a binary outcome flips, per grid (CLAUDE.md: binary outcomes keep a band near their threshold).
+"""Where a binary outcome flips, per grid (AGENTS.md: binary outcomes keep a band near their threshold).
 
 A test asserts that its operating point clears the band by its margin (``tile_and_client.md`` §6.3 item 7).
 """

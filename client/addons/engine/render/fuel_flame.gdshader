@@ -1,5 +1,5 @@
 // Phase 1 flames (docs/design/client_objects.md §5.3): a client-drawn flame over each flaming segment, a purely visual
-// effect driven by the segment's ignited_fraction (CLAUDE.md, "may add purely visual effects"). One camera-facing quad
+// effect driven by the segment's ignited_fraction (AGENTS.md, "may add purely visual effects"). One camera-facing quad
 // per segment row (INSTANCE_ID is the row), placed by FuelPass at the segment's top edge on a rebuild; a segment that
 // isn't flaming collapses to zero area here, so only flaming segments cost any fill.
 //

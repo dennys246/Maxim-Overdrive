@@ -6,9 +6,10 @@ Anything agent-facing (a modulator's error, later a receipt) answers with a code
 ``checks.shown`` bounds an echo but doesn't scrub it. The message stays on the exception for logs and tests.
 
 The enum is append-only: a code's value is its wire spelling and part of the intent log, so a code is never
-renamed, reused or removed (``tests/test_refusals.py`` pins every value in order). Codes are listed before they have
-a producer, so bodies (5) and fire (6) add producers, not codes; each such code's class names the step that brings
-its producer, and a test holds the class to the tree: a built code has a producer in ``src/``, a planned one none.
+renamed, reused, removed or moved (``tests/test_refusals.py`` pins every value in order; a code's place is its
+number in the tick digest, listed in ``docs/generated/digest_numbers.md``). Codes are listed before they have a
+producer, so bodies (5) and fire (6) add producers, not codes; each such code's class names the step that brings its
+producer, and a test holds the class to the tree: a built code has a producer in ``src/``, a planned one none.
 A code whose check is gone is ``RETIRED``, not removed: its value stays reserved, and nothing in ``src/`` produces it
 (``cutoff_truncates``, whose truncation bounds the validity floor replaced, O197 R6).
 """
@@ -108,6 +109,18 @@ class RefusalCode(StrEnum):
     AGENT_DOWN = "agent_down"
     # agents part 1 (sem_stimuli.md §3.2): a join whose binding table doesn't fit its row set or its body
     BINDINGS_INVALID = "bindings_invalid"
+    # step 6.0b (fire_solid §5.3): a fuel entry or spec naming no recipe, a kind its recipe doesn't admit, an axis off
+    # x, y or z (O267)
+    UNKNOWN_RECIPE = "unknown_recipe"
+    KIND_NOT_ADMITTED = "kind_not_admitted"
+    BAD_AXIS = "bad_axis"
+    # step 6.0b (fire_solid §1.3, §5.3): the world's fuel limits, judged before allocation, and the object-id counter
+    WORLD_LIMIT_OBJECTS = "world_limit_objects"
+    WORLD_LIMIT_SEGMENTS = "world_limit_segments"
+    WORLD_LIMIT_NODES = "world_limit_nodes"
+    WORLD_LIMIT_AREA = "world_limit_area"
+    WORLD_LIMIT_CONTACT = "world_limit_contact"
+    OBJECT_IDS_EXHAUSTED = "object_ids_exhausted"
 
 
 class Refused(ValueError):
@@ -250,6 +263,15 @@ CLASSES: Mapping[RefusalCode, RefusalClass] = MappingProxyType(
         RefusalCode.NO_SPAWN: _c(_2),
         RefusalCode.AGENT_DOWN: _c(_2),
         RefusalCode.BINDINGS_INVALID: _c(_2),  # the join's stage 2 (sem_stimuli.md §3.2)
+        RefusalCode.UNKNOWN_RECIPE: _c(_L),
+        RefusalCode.KIND_NOT_ADMITTED: _c(_L),
+        RefusalCode.BAD_AXIS: _c(_L),
+        RefusalCode.WORLD_LIMIT_OBJECTS: _c(_L),
+        RefusalCode.WORLD_LIMIT_SEGMENTS: _c(_L),
+        RefusalCode.WORLD_LIMIT_NODES: _c(_L),
+        RefusalCode.WORLD_LIMIT_AREA: _c(_L),
+        RefusalCode.WORLD_LIMIT_CONTACT: _c(_L, producer="step 6.0b PR (6), contact (fire_solid §3.2)"),
+        RefusalCode.OBJECT_IDS_EXHAUSTED: _c(_L),
     }
 )
 

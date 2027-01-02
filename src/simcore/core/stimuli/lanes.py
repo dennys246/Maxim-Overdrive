@@ -46,7 +46,7 @@ class Row(Protocol):
 
     Provisional until the agent line builds the first row a sense reads: 5a's only row is a test's probe, which reads
     the cell under each point, a lab instrument (ANALOG), not a sense. A sense's row reads a reduction over a volume in
-    metres, never "a cell" (CLAUDE.md; `sem_stimuli.md` §3)."""
+    metres, never "a cell" (AGENTS.md; `sem_stimuli.md` §3)."""
 
     @property
     def name(self) -> str: ...

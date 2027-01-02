@@ -5,7 +5,7 @@ slug: warmth-s-resting-skin-is-2-4-k-cold
 title: Warmth's resting skin at 20 °C air is about 2.4 K colder than measured, and it shivers where subjects did not.
 date: '2026-12-24'
 kind: physics
-gate: 'none: validation against cited data (CLAUDE.md, outcome bars)'
+gate: 'none: validation against cited data (AGENTS.md, outcome bars)'
 closes_at: 'the radiating area and loss coefficients validated (warmth-s-unsourced-body-values), then the steady skin and metabolism re-measured against the cited values'
 ---
 **Warmth's resting skin at 20 °C air is about 2.4 K colder than measured, and it shivers where subjects did not.**

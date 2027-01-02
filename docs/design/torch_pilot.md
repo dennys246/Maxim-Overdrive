@@ -197,7 +197,7 @@ solid, or far from everything), the act is `not_on_surface`.
 ## 7. Known gaps (into `docs/known_gaps.md` with 6.1b's commit)
 
 - **A strip's mean smears a narrow footprint across its width.** A flash decided on the strip mean is averaging, then
-  thresholding (CLAUDE.md). D, over all centre offsets: the most-covered strip gets 0.195–0.199 of q''_t at r = 0.05 m
+  thresholding (AGENTS.md). D, over all centre offsets: the most-covered strip gets 0.195–0.199 of q''_t at r = 0.05 m
   on a 0.5 m-wide plank, and 0.662–0.666 at r = 0.1 m on 0.3 m. A rod's ring gets at most 1/π: 14.3 kW/m² at a 45 kW/m²
   ceiling, below every graded flux, so every rod `kindle` is an extrapolation.
   - **A strict red gate** (`raises=AssertionError`): a footprint of r = 0.05 m on a 0.5 m-wide plank flashes within

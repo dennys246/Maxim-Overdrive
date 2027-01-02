@@ -268,7 +268,7 @@ The join cap counts the tables at the limits (`client_rendering.md` §4.3), whic
 
 - **Phase 1: a client-drawn flame over each flaming segment.** It is an additive, camera-facing volume rising from
   the segment, its intensity scaled by `ignited_fraction`, at a stylised height `[engineering]` (0.1–0.3 m, the range
-  fire_model §4.1 gives starter flames). It is a purely visual effect from a snapshot column (CLAUDE.md, "may add
+  fire_model §4.1 gives starter flames). It is a purely visual effect from a snapshot column (AGENTS.md, "may add
   purely visual effects"), drawn after opaque geometry. Goldens draw it with flicker off, so §7.2 can measure it.
   - Engine why: a flame is gas with no surface for either pass to hit, so it is drawn as an emissive volume over them.
 - **Phase 2:** the `flames` table (§3.4) sizes each flame, replacing the stylised height.

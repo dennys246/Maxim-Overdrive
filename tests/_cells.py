@@ -13,8 +13,9 @@ from simcore.core import heat, physics, topology
 from simcore.core.exposure import Exposure
 from simcore.core.fields import FIELDS
 from simcore.core.geometry import Mask
-from simcore.core.grid import Footprint, MaterialGrid
+from simcore.core.grid import MaterialGrid
 from simcore.core.law import STATELESS, Cadence, Changes, LawInputs, LawState
+from simcore.core.regions import Footprint
 
 NO_SOURCES = Exposure((), 1)
 

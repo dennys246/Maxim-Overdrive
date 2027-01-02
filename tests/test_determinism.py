@@ -1,6 +1,6 @@
 """Determinism: the same scene, grid spacing and actions give bit-identical state on the same machine.
 
-Replays, saves, bug reports and Maxim cradles all depend on it (CLAUDE.md, "Determinism"). Across machines only the
+Replays, saves, bug reports and Maxim cradles all depend on it (AGENTS.md, "Determinism"). Across machines only the
 outcome class is promised, as under the resolution rule.
 """
 
@@ -18,11 +18,13 @@ import pytest
 
 from maxim_overdrive import data
 from simcore.adapters.sem.bridge import region_parts
+from simcore.core.config import T3
 from simcore.core.intents import Ignite, Strike
 from simcore.core.scene import Box, Cylinder, Scene
 from simcore.core.simulation import SimConfig, Simulation
+from tests._fuel import SIX_STICKS, fuelled_documents
 from tests._log import DX_M, recorded
-from tests._sim import SteppingPort, make, physics_steps, record, world_of
+from tests._sim import SteppingPort, make, no_needs, physics_steps, record, world_of
 from tests._testroots import root_test_files, spike_roots
 from tests.conftest import FAST_SPACINGS
 
@@ -110,11 +112,27 @@ def seeded(scenario: str, dx_m: float) -> str:
     items, pilots and lifecycle lines (PR 2 review, S2), on the session's own 0.2 m grid."""
     if scenario == "cells":
         return digest(run(dx_m))
+    if scenario == "fuel":
+        return fuel_digest(dx_m)
     _, reports = recorded()
     return " ".join(r.digest.hex() for r in reports)
 
 
-@pytest.mark.parametrize(("scenario", "dx_m"), [*(("cells", dx) for dx in FAST_SPACINGS), ("bodies", DX_M)], ids=str)
+def fuel_digest(dx_m: float) -> str:
+    """The tick digests of a world built from documents with six sticks, over its first ticks: member 10 (sim_core §9)
+    holds the fuel store's every column, so they cover its construction (Determinism review Do1, which until raw-4
+    hashed the columns here). Plant (review Dr1): the nodes' density columns ordered through a set of the chemistry's
+    components in `fuel_rows.component_order`, which moves only the store's bytes: a seed disagrees (red), and with
+    member 10 dropped every seed agrees (green), so member 10 is what catches it."""
+    docs = fuelled_documents(SIX_STICKS)
+    sim = Simulation.from_documents(docs, dx_m=dx_m, config=T3, needs=no_needs(T3))
+    assert world_of(sim).fuel.tables.objects_count == len(SIX_STICKS)
+    return " ".join(sim.step(()).digest.hex() for _ in range(3))
+
+
+@pytest.mark.parametrize(
+    ("scenario", "dx_m"), [*(("cells", dx) for dx in FAST_SPACINGS), ("bodies", DX_M), ("fuel", DX_M)], ids=str
+)
 def test_runs_in_processes_with_different_hash_seeds_agree(scenario, dx_m):
     """Catches state that depends on PYTHONHASHSEED (iterating a set of names, a builtin ``hash``), which one process
     cannot see. Plant (bodies): a joined body's facing from ``hash(body_key)`` in `stage2.join`, and a seed disagrees

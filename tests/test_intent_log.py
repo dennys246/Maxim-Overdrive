@@ -437,7 +437,7 @@ def test_the_header_carries_the_law_tuple_in_order_and_each_data_file_by_logical
         "material table", "chemistry", "world limits", "action limits", "recipe", "body archetype", "item type",
         "item type index", "tissue reservoir",
     ]  # fmt: skip
-    assert (doc["vocabulary"], doc["tick_digest"], doc["body_instance"]) == (1, "sha256/raw-3", 1)
+    assert (doc["vocabulary"], doc["tick_digest"], doc["body_instance"]) == (1, "sha256/raw-4", 1)
     assert str(doc["navigation"]).startswith("sha256/c14n-1:")
     assert doc["sem"] == dict.fromkeys(doc["sem"])  # no rows, so no lane: every slot null (O191)
     assert doc["dx_um"] == 200_000
@@ -447,7 +447,7 @@ def test_the_header_carries_the_law_tuple_in_order_and_each_data_file_by_logical
     ("edit", "code"),
     [
         (lambda d: {**d, "version": 3}, RefusalCode.BAD_VERSION),
-        (lambda d: {**d, "tick_digest": "sha256/raw-4"}, RefusalCode.BAD_VERSION),
+        (lambda d: {**d, "tick_digest": "sha256/raw-5"}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "vocabulary": 2}, RefusalCode.BAD_VERSION),
         (lambda d: {**d, "body_instance": 1.0}, RefusalCode.NOT_INT),
         (lambda d: {**d, "navigation": "sha1/c14n-1:" + "0" * 64}, RefusalCode.BAD_VERSION),
@@ -1078,7 +1078,7 @@ def _golden_header_doc() -> dict[str, object]:
 @pytest.mark.parametrize("name", sorted(GOLDEN))
 def test_each_golden_line_is_what_the_writer_writes_and_reads_back(name):
     """Committed as written: a change to a line's form fails here, and needs a version bump or a migration
-    (CLAUDE.md, "Every format is versioned"). Regenerate one with ``encode_line(GOLDEN[name]())``. Read as a host
+    (AGENTS.md, "Every format is versioned"). Regenerate one with ``encode_line(GOLDEN[name]())``. Read as a host
     reads a log: its bytes through the file gate, no newline translation, and the wire's strict decoder."""
     text = read_log_text(FORMATS / name)
     assert text == encode_line(GOLDEN[name]())
